@@ -12,6 +12,16 @@
 # `x64`/`arm64` and Docker says `amd64`/`arm64`, so CI lays the binaries out
 # under docker's spelling and this file does not have to know about either.
 
+# accord (github.com/MiloLug/dine-accord, MIT), which takes Apple's actool's
+# arguments and writes the same `Assets.car` on Linux: an iOS export's icon in
+# the asset catalog App Store Connect requires, where a Mac's Xcode would
+# compile it. Built from one commit, so the image cannot change under it.
+FROM rust:1.89-bookworm AS accord
+ARG ACCORD_REV=b61b5620ff2a80321fe780815e792124b4f9a57d
+RUN cargo install --locked --root /opt/accord \
+        --git https://github.com/MiloLug/dine-accord --rev "${ACCORD_REV}" accord \
+    && /opt/accord/bin/accord --help >/dev/null
+
 FROM debian:bookworm-slim AS engine
 
 ARG TARGETARCH
@@ -48,6 +58,7 @@ RUN for tool in clang ld.lld ld64.lld lld-link; do \
         "${BALAUR_LLVM}/${tool}" --version >/dev/null || exit 1; \
     done
 
+COPY --from=accord /opt/accord/bin/accord /usr/local/bin/accord
 COPY dist/linux-${TARGETARCH}/balaur /usr/local/bin/balaur
 COPY export.sh /usr/local/bin/balaur-export
 

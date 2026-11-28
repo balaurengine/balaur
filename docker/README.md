@@ -118,6 +118,15 @@ scripts as native code (`[export] native_scripts`, on by default): inside the
 `BalaurScripts.dll` beside the executable, and the two go out together in
 `game.zip`; on macOS `libBalaurScripts.dylib` is inside `game.app`.
 
+## The icon's asset catalog
+
+Every tag carries accord (`ARG ACCORD_REV`, MIT), which takes Apple's
+`actool`'s arguments and writes the same `Assets.car` on Linux. An iOS export
+puts its icon in that catalog, the one form App Store Connect takes, where a
+Mac's Xcode would compile it; without one it writes the loose files a device
+install reads, and an iOS device export fails, naming the catalog.
+`BALAUR_ACTOOL` names another compiler in its place.
+
 ## Mount `/work` with a mode
 
 ```

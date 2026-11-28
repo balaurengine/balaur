@@ -260,9 +260,9 @@ impl Icons {
         Ok(keys)
     }
 
-    /// The icon inside an iOS `.app`. On a Mac with Xcode it is an asset
-    /// catalog with the dark and tinted forms, which is what the App Store
-    /// takes; elsewhere it is the loose files a device install reads.
+    /// The icon inside an iOS `.app`. Where an actool runs ([`actool`]) it is
+    /// an asset catalog with the dark and tinted forms, which is what the App
+    /// Store takes; else it is the loose files a device install reads.
     /// Answers the `Info.plist` keys that name them.
     pub(crate) fn write_ios(&self, app: &Path, minimum: &str, simulator: bool) -> Result<String> {
         let platform = if simulator {
@@ -283,7 +283,8 @@ impl Icons {
         }
         tracing::info!(
             "iOS icon written as loose files, which a device install shows; the App Store takes one \
-             only from an asset catalog, which an export on a Mac with Xcode compiles"
+             only from an asset catalog, which an actool compiles: Xcode's on a Mac, elsewhere one \
+             taking its arguments on PATH (accord) or named by {ACTOOL_VAR}"
         );
         Ok(concat!(
             "  <key>CFBundleIcons</key><dict><key>CFBundlePrimaryIcon</key><dict>",
@@ -295,9 +296,9 @@ impl Icons {
         .to_string())
     }
 
-    /// Compile an `AppIcon` asset catalog into `into` with Xcode's `actool`,
-    /// and answer the plist keys it asks for. `None` where there is no
-    /// `actool`, or it refused the catalog: the loose files stand in. The
+    /// Compile an `AppIcon` asset catalog into `into` with an `actool`
+    /// ([`actool`]), and answer the plist keys it asks for. `None` where there
+    /// is none, or it refused the catalog: the loose files stand in. The
     /// catalog is staged beside `bundle`, outside what codesign seals.
     fn compile_catalog(
         &self,
@@ -306,16 +307,12 @@ impl Icons {
         catalog: Catalog,
         minimum: &str,
     ) -> Option<String> {
-        if !cfg!(target_os = "macos") {
-            return None;
-        }
+        let mut command = actool()?;
         let work = tempdir_in(bundle)?;
         let written = self.write_catalog(&work, catalog);
         let answer = written.and_then(|assets| {
             let partial = work.join("partial.plist");
-            let mut command = Command::new(words::native::XCRUN);
             command
-                .arg("actool")
                 .arg(&assets)
                 .arg("--compile")
                 .arg(into)
@@ -328,7 +325,7 @@ impl Icons {
             for device in catalog.devices() {
                 command.args(["--target-device", device]);
             }
-            let ran = command.output().context("running xcrun actool")?;
+            let ran = command.output().context("running actool")?;
             if !ran.status.success() {
                 bail!("actool: {}", String::from_utf8_lossy(&ran.stdout).trim());
             }
@@ -570,6 +567,32 @@ impl Catalog {
             Self::Mac => &["mac"],
         }
     }
+}
+
+/// What names an asset catalog compiler to use in place of the one found.
+pub(crate) const ACTOOL_VAR: &str = "BALAUR_ACTOOL";
+/// The programs on `PATH` taken for one off a Mac, each taking `actool`'s
+/// arguments: Apple's, and accord (github.com/MiloLug/dine-accord), which
+/// writes the same `Assets.car` on Linux.
+const ACTOOLS: [&str; 2] = [ACTOOL, "accord"];
+const ACTOOL: &str = "actool";
+
+/// The asset catalog compiler: the one `BALAUR_ACTOOL` names, else Xcode's
+/// on a Mac (`xcrun actool`), else the first of [`ACTOOLS`] on `PATH`; `None`
+/// where there is none.
+fn actool() -> Option<Command> {
+    if let Some(named) = std::env::var_os(ACTOOL_VAR).filter(|named| !named.is_empty()) {
+        return Some(Command::new(named));
+    }
+    if cfg!(target_os = "macos") {
+        let mut command = Command::new(words::native::XCRUN);
+        command.arg(ACTOOL);
+        return Some(command);
+    }
+    ACTOOLS
+        .iter()
+        .find_map(|name| which::which(name).ok())
+        .map(Command::new)
 }
 
 /// A picture from the project, square, at [`SIDE`]. An SVG is drawn at that
@@ -828,8 +851,33 @@ mod tests {
         );
     }
 
-    // Off a Mac there is no `actool`, so an iOS bundle gets the loose files
-    // and the plist keys that name them.
+    // A compiler `BALAUR_ACTOOL` names is the one run, with actool's
+    // arguments, and its partial plist is the bundle's keys.
+    #[cfg(unix)]
+    #[test]
+    fn an_ios_bundle_takes_its_icon_from_the_actool_named() {
+        use std::os::unix::fs::PermissionsExt;
+        let tools = tempfile::tempdir().unwrap();
+        let tool = tools.path().join("actool");
+        std::fs::write(
+            &tool,
+            "#!/bin/sh\nwhile [ $# -gt 0 ]; do case $1 in --compile) out=$2;; --output-partial-info-plist) plist=$2;; esac; shift; done\n\
+             touch \"$out/Assets.car\"\n\
+             printf '<plist><dict><key>CFBundleIcons</key><dict><key>CFBundleIconName</key><string>AppIcon</string></dict></dict></plist>' > \"$plist\"\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&tool, std::fs::Permissions::from_mode(0o755)).unwrap();
+        // SAFETY: nextest runs each test in a process of its own.
+        unsafe { std::env::set_var(ACTOOL_VAR, &tool) };
+        let dir = tempfile::tempdir().unwrap();
+        let keys = icons().write_ios(dir.path(), "15.0", false).unwrap();
+        unsafe { std::env::remove_var(ACTOOL_VAR) };
+        assert!(keys.contains("CFBundleIconName"), "{keys}");
+        assert!(dir.path().join("Assets.car").exists());
+    }
+
+    // Where no actool runs, an iOS bundle gets the loose files and the plist
+    // keys that name them.
     #[cfg(not(target_os = "macos"))]
     #[test]
     fn an_ios_bundle_off_a_mac_gets_loose_icons_and_their_keys() {

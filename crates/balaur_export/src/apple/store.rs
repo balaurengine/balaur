@@ -32,6 +32,8 @@ pub(crate) const IPHONE_SIMULATOR: &str = "iPhoneSimulator";
 /// `DTPlatformName`, the SDK's name, on a device and on the simulator.
 pub(crate) const DEVICE_SDK: &str = "iphoneos";
 pub(crate) const SIMULATOR_SDK: &str = "iphonesimulator";
+// The key an asset catalog's icon is named by, inside `CFBundleIcons`.
+const ICON_NAME: &str = "<key>CFBundleIconName</key>";
 const PLATFORM_NAME: &str = "DTPlatformName";
 const PLATFORM_VERSION: &str = "DTPlatformVersion";
 const BUILD_MACHINE: &str = "BuildMachineOSBuild";
@@ -197,6 +199,14 @@ pub(crate) fn check(text: &str, template: &IosTemplate, part: Part) -> Result<()
     }
     if part == Part::App {
         app_problems(&keys, &mut problems);
+        if !text.contains(ICON_NAME) {
+            problems.push(format!(
+                "its icon is in no asset catalog, the one form App Store Connect takes (90713): an \
+                 actool compiles it, Xcode's on a Mac, elsewhere accord on PATH or the tool \
+                 {} names",
+                crate::icon::ACTOOL_VAR
+            ));
+        }
     }
     if problems.is_empty() {
         return Ok(());

@@ -669,7 +669,7 @@ fn device_template() -> IosTemplate {
 fn a_device_plist_carries_every_key_app_store_connect_requires() {
     let config = linked("");
     let template = device_template();
-    let text = config.ios_plist("Game", "", &template).unwrap();
+    let text = config.ios_plist("Game", CATALOG, &template).unwrap();
     for line in [
         "<key>CFBundleSupportedPlatforms</key><array><string>iPhoneOS</string></array>",
         "<key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>",
@@ -685,13 +685,27 @@ fn a_device_plist_carries_every_key_app_store_connect_requires() {
     store::check(&text, &template, Part::App).expect("a plist App Store Connect takes");
 }
 
+// The keys an actool's partial plist names an asset catalog's icon by.
+const CATALOG: &str = "  <key>CFBundleIcons</key><dict><key>CFBundlePrimaryIcon</key><dict>\
+<key>CFBundleIconName</key><string>AppIcon</string></dict></dict>\n";
+
+#[test]
+fn a_device_plist_whose_icon_is_in_no_catalog_is_refused() {
+    let template = device_template();
+    let loose = linked("").ios_plist("Game", "", &template).unwrap();
+    let why = store::check(&loose, &template, Part::App)
+        .unwrap_err()
+        .to_string();
+    assert!(why.contains("90713") && why.contains("accord"), "{why}");
+}
+
 #[test]
 fn a_simulator_plist_names_its_platform_and_requires_no_arm64() {
     let template = IosTemplate {
         simulator: true,
         ..IosTemplate::default()
     };
-    let text = linked("").ios_plist("Game", "", &template).unwrap();
+    let text = linked("").ios_plist("Game", CATALOG, &template).unwrap();
     assert!(
         text.contains("<array><string>iPhoneSimulator</string></array>"),
         "{text}"
@@ -707,7 +721,7 @@ fn a_device_plist_app_store_connect_would_refuse_names_each_key() {
     let bare = IosTemplate::default();
     let text =
         linked("[apple.plist]\nUIRequiredDeviceCapabilities = [\"metal\"]\nUIDeviceFamily = []\n")
-            .ios_plist("Game", "", &bare)
+            .ios_plist("Game", CATALOG, &bare)
             .unwrap();
     let why = store::check(&text, &bare, Part::App)
         .unwrap_err()
@@ -731,7 +745,7 @@ fn a_template_whose_plist_names_another_sdk_than_its_binary_is_refused() {
         sdk: Some((26, 5)),
         ..device_template()
     };
-    let text = linked("").ios_plist("Game", "", &template).unwrap();
+    let text = linked("").ios_plist("Game", CATALOG, &template).unwrap();
     let why = store::check(&text, &template, Part::App)
         .unwrap_err()
         .to_string();
@@ -765,7 +779,9 @@ fn the_template_keeps_its_toolchain_keys_and_nothing_else() {
 #[test]
 fn a_project_names_its_devices_and_its_own_plist_keys_win() {
     let phone = linked("devices = [\"iphone\"]\n");
-    let text = phone.ios_plist("Game", "", &device_template()).unwrap();
+    let text = phone
+        .ios_plist("Game", CATALOG, &device_template())
+        .unwrap();
     assert!(
         text.contains("<key>UIDeviceFamily</key><array><integer>1</integer></array>"),
         "{text}"
@@ -779,7 +795,7 @@ fn a_project_names_its_devices_and_its_own_plist_keys_win() {
         "[apple.plist]\nUIDeviceFamily = [2]\nCFBundleSupportedPlatforms = [\"iPhoneOS\"]\n\
          DTXcode = \"2700\"\n",
     );
-    let text = own.ios_plist("Game", "", &device_template()).unwrap();
+    let text = own.ios_plist("Game", CATALOG, &device_template()).unwrap();
     assert_eq!(
         text.matches("<key>UIDeviceFamily</key>").count(),
         1,
@@ -801,7 +817,7 @@ fn a_project_names_its_devices_and_its_own_plist_keys_win() {
 fn an_ipad_build_turns_every_way_or_takes_the_whole_screen() {
     const IPAD: &str = "devices = [\"iphone\", \"ipad\"]\n";
     let template = device_template();
-    let turning = linked(IPAD).ios_plist("Game", "", &template).unwrap();
+    let turning = linked(IPAD).ios_plist("Game", CATALOG, &template).unwrap();
     assert!(
         turning.contains(
             "<key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>"
@@ -818,7 +834,7 @@ fn an_ipad_build_turns_every_way_or_takes_the_whole_screen() {
     let portrait = "UISupportedInterfaceOrientations = [\"UIInterfaceOrientationPortrait\"]\n";
     let named = linked(&format!("{IPAD}[apple.plist]\n{portrait}"));
     for config in [held, named] {
-        let text = config.ios_plist("Game", "", &template).unwrap();
+        let text = config.ios_plist("Game", CATALOG, &template).unwrap();
         assert!(
             text.contains("<key>UIRequiresFullScreen</key><true/>"),
             "{text}"
@@ -829,7 +845,7 @@ fn an_ipad_build_turns_every_way_or_takes_the_whole_screen() {
     let refused = linked(&format!(
         "{IPAD}[apple.plist]\n{portrait}UIRequiresFullScreen = false\n"
     ));
-    let text = refused.ios_plist("Game", "", &template).unwrap();
+    let text = refused.ios_plist("Game", CATALOG, &template).unwrap();
     let why = store::check(&text, &template, Part::App)
         .unwrap_err()
         .to_string();
