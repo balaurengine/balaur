@@ -15,12 +15,29 @@
 # accord (github.com/MiloLug/dine-accord, MIT), which takes Apple's actool's
 # arguments and writes the same `Assets.car` on Linux: an iOS export's icon in
 # the asset catalog App Store Connect requires, where a Mac's Xcode would
-# compile it. Built from one commit, so the image cannot change under it.
-FROM rust:1.89-bookworm AS accord
+# compile it. Built from one commit, so the image cannot change under it, and
+# on the build machine for the image's architecture (its C, lzfse's, with the
+# cross gcc), never under qemu.
+FROM --platform=$BUILDPLATFORM rust:1.89-bookworm AS accord
+ARG BUILDARCH
+ARG TARGETARCH
 ARG ACCORD_REV=b61b5620ff2a80321fe780815e792124b4f9a57d
-RUN cargo install --locked --root /opt/accord \
-        --git https://github.com/MiloLug/dine-accord --rev "${ACCORD_REV}" accord \
-    && /opt/accord/bin/accord --help >/dev/null
+RUN set -eux; \
+    case "${TARGETARCH}" in \
+        amd64) triple=x86_64-unknown-linux-gnu; gnu=x86_64-linux-gnu ;; \
+        arm64) triple=aarch64-unknown-linux-gnu; gnu=aarch64-linux-gnu ;; \
+        *) echo "no accord for ${TARGETARCH}" >&2; exit 1 ;; \
+    esac; \
+    if [ "${TARGETARCH}" != "${BUILDARCH}" ]; then \
+        apt-get update; \
+        apt-get install -y --no-install-recommends "gcc-$(echo "${gnu}" | tr _ -)"; \
+        rm -rf /var/lib/apt/lists/*; \
+    fi; \
+    rustup target add "${triple}"; \
+    upper="$(echo "${triple}" | tr a-z- A-Z_)"; \
+    export "CARGO_TARGET_${upper}_LINKER=${gnu}-gcc" "CC_$(echo "${triple}" | tr - _)=${gnu}-gcc"; \
+    cargo install --locked --root /opt/accord --target "${triple}" \
+        --git https://github.com/MiloLug/dine-accord --rev "${ACCORD_REV}" accord
 
 FROM debian:bookworm-slim AS engine
 
@@ -59,6 +76,7 @@ RUN for tool in clang ld.lld ld64.lld lld-link; do \
     done
 
 COPY --from=accord /opt/accord/bin/accord /usr/local/bin/accord
+RUN accord --help >/dev/null
 COPY dist/linux-${TARGETARCH}/balaur /usr/local/bin/balaur
 COPY export.sh /usr/local/bin/balaur-export
 
