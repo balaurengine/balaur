@@ -99,8 +99,52 @@ fn ios_runtime(dir: &Path, toolchain: &str) -> PathBuf {
     app
 }
 
+/// A stand-in for the asset catalog compiler an iOS export runs, named by
+/// `BALAUR_ACTOOL`: it takes actool's arguments, writes an `Assets.car` and
+/// answers the icon's keys, so a device bundle is exported the same on a
+/// runner with no actool (Windows, a Linux one without accord) as on a Mac.
+fn stand_in_actool(dir: &Path) -> PathBuf {
+    const KEYS: &str = "<plist><dict><key>CFBundleIcons</key><dict><key>CFBundlePrimaryIcon</key>\
+<dict><key>CFBundleIconName</key><string>AppIcon</string></dict></dict></dict></plist>";
+    if cfg!(windows) {
+        let tool = dir.join("actool.cmd");
+        let escaped = KEYS.replace('<', "^<").replace('>', "^>");
+        std::fs::write(
+            &tool,
+            format!(
+                "@echo off\r\nsetlocal\r\n:loop\r\nif \"%~1\"==\"\" goto done\r\n\
+                 if \"%~1\"==\"--compile\" set \"out=%~2\"\r\n\
+                 if \"%~1\"==\"--output-partial-info-plist\" set \"plist=%~2\"\r\n\
+                 shift\r\ngoto loop\r\n:done\r\ntype nul > \"%out%\\Assets.car\"\r\n\
+                 > \"%plist%\" echo {escaped}\r\n"
+            ),
+        )
+        .unwrap();
+        return tool;
+    }
+    let tool = dir.join("actool");
+    std::fs::write(
+        &tool,
+        format!(
+            "#!/bin/sh\nwhile [ $# -gt 0 ]; do case $1 in --compile) out=$2;; \
+             --output-partial-info-plist) plist=$2;; esac; shift; done\n\
+             touch \"$out/Assets.car\"\nprintf '%s' '{KEYS}' > \"$plist\"\n"
+        ),
+    )
+    .unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&tool, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    tool
+}
+
 fn export_ios(dir: &Path, profile: Option<PathBuf>) -> anyhow::Result<PathBuf> {
     let app = dir.join("out").join("t.app");
+    let tool = stand_in_actool(dir);
+    // SAFETY: nextest runs each test in a process of its own.
+    unsafe { std::env::set_var("BALAUR_ACTOOL", &tool) };
     balaur_export::export(&Options {
         path: dir.to_path_buf(),
         output: Some(app.clone()),
