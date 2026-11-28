@@ -83,8 +83,12 @@ const TOOLCHAIN: &str = "<key>BuildMachineOSBuild</key><string>26B131</string>\
     <key>DTXcodeBuild</key><string>27A9275</string>";
 
 /// An iOS template: its plist with `toolchain` in it, and a file standing
-/// for the executable.
+/// for the executable; and the stand-in catalog compiler an export onto it
+/// runs (`stand_in_actool`, named by `BALAUR_ACTOOL`).
 fn ios_runtime(dir: &Path, toolchain: &str) -> PathBuf {
+    let tool = stand_in_actool(dir);
+    // SAFETY: nextest runs each test in a process of its own.
+    unsafe { std::env::set_var("BALAUR_ACTOOL", &tool) };
     let app = dir.join("Balaur.app");
     std::fs::create_dir_all(&app).unwrap();
     std::fs::write(
@@ -142,9 +146,6 @@ fn stand_in_actool(dir: &Path) -> PathBuf {
 
 fn export_ios(dir: &Path, profile: Option<PathBuf>) -> anyhow::Result<PathBuf> {
     let app = dir.join("out").join("t.app");
-    let tool = stand_in_actool(dir);
-    // SAFETY: nextest runs each test in a process of its own.
-    unsafe { std::env::set_var("BALAUR_ACTOOL", &tool) };
     balaur_export::export(&Options {
         path: dir.to_path_buf(),
         output: Some(app.clone()),
