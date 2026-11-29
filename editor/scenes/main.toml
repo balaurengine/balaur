@@ -1200,7 +1200,7 @@ name = "Frame"
 parent = "viewer_picture"
 [nodes.widget]
 kind = "stack"
-anchor = "center"
+anchor = "top_left"
 interactive = false
 padding = 0.0
 fill = "none"

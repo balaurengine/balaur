@@ -18,7 +18,9 @@ const WHEEL_STEP: float = 1.15;
 const FIT_MARGIN: float = 24.0;
 // What a `view_pointer` says the pointer did.
 const WHEEL: str = "wheel";
-const OFFSET: str = "offset";
+// Where a stack places a child, from the corner its anchor names.
+const X: str = "x";
+const Y: str = "y";
 const MOVE: str = "move";
 const STROKE_KEY: str = "stroke";
 const BORDER: str = "border";
@@ -77,7 +79,7 @@ pub fn frame(state: &mut editor::State, host: Node, path: str, pixels: Vec2) {
     let height = pixels.y * scale;
     held.origin = vec2(space.x + (space.width - width) / 2.0 + held.pan.x, space.y + (space.height - height) / 2.0 + held.pan.y);
     let frame = room.get_node("Frame");
-    frame.patch_component(components::WIDGET, { OFFSET: [held.pan.x, held.pan.y], layout_fields::WIDTH: width, layout_fields::HEIGHT: height });
+    frame.patch_component(components::WIDGET, { X: (space.width - width) / 2.0 + held.pan.x, Y: (space.height - height) / 2.0 + held.pan.y, layout_fields::WIDTH: width, layout_fields::HEIGHT: height });
     if scale != before {
         signals::inspector(state);
     }
@@ -185,7 +187,7 @@ pub fn fitted(state: editor::State) -> bool {
 }
 
 const MARK_SCENE: str = "scenes/items/mark_box.toml";
-const LIT_STROKE: str = "primary_bg";
+const LIT_STROKE: str = "primary_text";
 const STROKE: str = "text_muted";
 // A filled box washes what is under it rather than hiding it.
 fn wash(on: bool) -> [float] {
@@ -223,7 +225,8 @@ pub fn marks(state: editor::State, host: Node, marks: [Mark]) {
         let one = marks[at];
         let rect = one.rect;
         boxes[at].patch_component(components::WIDGET, {
-            OFFSET: [rect[0] * scale, rect[1] * scale],
+            X: rect[0] * scale,
+            Y: rect[1] * scale,
             layout_fields::WIDTH: math::max(1.0, rect[2] * scale),
             layout_fields::HEIGHT: math::max(1.0, rect[3] * scale),
             STROKE_KEY: if one.lit { LIT_STROKE } else { STROKE },
