@@ -931,11 +931,15 @@ fn install_file_reads(m: &mut Module<Engine>) {
              last image asked about stays decoded, so a pointer moving over it costs a lookup.",
         ),
     ]);
-    m.records(&[(
-        "ModelInfo",
-        "{ meshes: [{ name: string, triangles: int }], materials: [string], joints: int, clips: [{ name: string, length: float }] }",
-        "What a model file holds: its meshes with their triangles, its materials, its skins' joints and its animations with their lengths.",
-    )]);
+    m.records(&[
+        (
+            "ModelInfo",
+            "{ meshes: [ModelMesh], materials: [string], joints: int, clips: [ModelClip] }",
+            "What a model file holds: its meshes with their triangles, its materials, its skins' joints and its animations with their lengths.",
+        ),
+        ("ModelMesh", "{ name: string, triangles: int }", "One mesh of a model file and its triangles."),
+        ("ModelClip", "{ name: string, length: float }", "One animation of a model file and its length in seconds."),
+    ]);
     m.function(MODEL_INFO, |eng: &Engine, path: String| {
         let Ok(bytes) = eng
             .resource::<balaur_core::project::ProjectFiles>()

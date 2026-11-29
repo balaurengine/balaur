@@ -742,7 +742,7 @@ text_color = "text_on_danger"
 
 ## The `assets` script module
 
-`directory`, `exists`, `invalidate`, `kind_of`, `load`, `reload`, `rename`, `save`, `schema`.
+`directory`, `exists`, `invalidate`, `kind_of`, `load`, `reload`, `rename`, `save`, `schema`, `types`.
 
 ## Import settings
 

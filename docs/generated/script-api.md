@@ -13,8 +13,8 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | --- | ---: | ---: |
 | [`animation`](#animation) | 5 | 79 |
 | [`apple`](#apple) | 8 | 9 |
-| [`assets`](#assets) | 9 | 0 |
-| [`audio`](#audio) | 16 | 1 |
+| [`assets`](#assets) | 10 | 0 |
+| [`audio`](#audio) | 17 | 1 |
 | [`browser`](#browser) | 6 | 0 |
 | [`debugger`](#debugger) | 9 | 4 |
 | [`dependency`](#dependency) | 6 | 0 |
@@ -50,7 +50,7 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`random`](#random) | 6 | 0 |
 | [`regex`](#regex) | 6 | 0 |
 | [`release`](#release) | 4 | 0 |
-| [`render`](#render) | 39 | 41 |
+| [`render`](#render) | 41 | 41 |
 | [`replay`](#replay) | 16 | 4 |
 | [`rollback`](#rollback) | 2 | 0 |
 | [`scene`](#scene) | 26 | 0 |
@@ -63,7 +63,7 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`task`](#task) | 3 | 0 |
 | [`toml`](#toml) | 3 | 0 |
 | [`types`](#types) | 0 | 8 |
-| [`ui`](#ui) | 44 | 66 |
+| [`ui`](#ui) | 45 | 66 |
 | [`websocket`](#websocket) | 6 | 9 |
 | [`window`](#window) | 8 | 0 |
 
@@ -156,6 +156,7 @@ Asset definitions by reference: a project path, `file#entry` for one entry, `#id
 | `rename` | `(str, str) -> [str]` |
 | `save` | `(str, any)` |
 | `schema` | `(str) -> any` |
+| `types` | `() -> [assets::AssetType]` |
 
 ## `audio`
 
@@ -172,6 +173,7 @@ Sound playback: `play` starts a node's `sound` component and returns a handle th
 | `distance_gain` | `(int) -> float?` |
 | `emitter_position` | `(int) -> Vec3?` |
 | `file_info` | `(str) -> audio::FileInfo?` |
+| `file_peaks` | `(str, int) -> [[float]]?` |
 | `is_playing` | `(int) -> bool` |
 | `listener_position` | `() -> Vec3` |
 | `pan` | `(int) -> float?` |
@@ -1063,6 +1065,7 @@ What a frame is made of: the shape, sprite, mesh or emitter a node draws, the 2D
 | `end_retained` | `()` |
 | `hold_cameras` | `(Node?)` |
 | `material_params` | `(str) -> [render::Param]` |
+| `model_info` | `(str) -> render::ModelInfo?` |
 | `mouse_ray` | `() -> render::Ray` |
 | `mouse_world_2d` | `() -> Vec2` |
 | `pick_ray_at` | `(Vec3, Vec3) -> render::Hit?` |
@@ -1073,6 +1076,7 @@ What a frame is made of: the shape, sprite, mesh or emitter a node draws, the 2D
 | `snap_aov` | `(str, str)` |
 | `stats` | `() -> render::Stats` |
 | `text_size` | `(str, render::TextOptions?) -> Vec2` |
+| `texture_pixel` | `(str, int, int) -> Color?` |
 | `texture_pixels_per_unit` | `(str) -> float` |
 | `texture_size` | `(str) -> Vec2` |
 | `trace_texture` | `(str, render::TraceOptions?) -> [[Vec2]]` |
@@ -1368,6 +1372,7 @@ What a script asks of the UI and tells it: where a `widget` node drew, focus, th
 | `focus_right` | `()` |
 | `focus_up` | `()` |
 | `focused_widget` | `() -> Node` |
+| `font_info` | `(str) -> ui::FontInfo?` |
 | `free_picture` | `(str) -> bool` |
 | `glyph` | `(str) -> str` |
 | `height_class` | `() -> str` |

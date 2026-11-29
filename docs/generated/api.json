@@ -4257,6 +4257,10 @@
         "least": 1,
         "signature": "(str) -> any"
       },
+      "assets::types": {
+        "least": 0,
+        "signature": "() -> [assets::AssetType]"
+      },
       "audio::bus_effects": {
         "least": 1,
         "signature": "(str) -> audio::BusEffects?"
@@ -4292,6 +4296,10 @@
       "audio::file_info": {
         "least": 1,
         "signature": "(str) -> audio::FileInfo?"
+      },
+      "audio::file_peaks": {
+        "least": 2,
+        "signature": "(str, int) -> [[float]]?"
       },
       "audio::is_playing": {
         "least": 1,
@@ -6925,6 +6933,10 @@
         "least": 1,
         "signature": "(str) -> [render::Param]"
       },
+      "render::model_info": {
+        "least": 1,
+        "signature": "(str) -> render::ModelInfo?"
+      },
       "render::mouse_ray": {
         "least": 0,
         "signature": "() -> render::Ray"
@@ -6964,6 +6976,10 @@
       "render::text_size": {
         "least": 1,
         "signature": "(str, render::TextOptions?) -> Vec2"
+      },
+      "render::texture_pixel": {
+        "least": 3,
+        "signature": "(str, int, int) -> Color?"
       },
       "render::texture_pixels_per_unit": {
         "least": 1,
@@ -10657,6 +10673,10 @@
         "least": 0,
         "signature": "() -> Node"
       },
+      "ui::font_info": {
+        "least": 1,
+        "signature": "(str) -> ui::FontInfo?"
+      },
       "ui::free_picture": {
         "least": 1,
         "signature": "(str) -> bool"
@@ -10876,6 +10896,11 @@
       },
       "apple::ShowDashboardOptions": {
         "state": "str?"
+      },
+      "assets::AssetType": {
+        "directory": "str",
+        "name": "str",
+        "record": "bool"
       },
       "audio::BusEffects": {
         "auto_gain": "bool",
@@ -11971,6 +11996,20 @@
         "perspective": "bool?",
         "to": "Vec3",
         "width": "float?"
+      },
+      "render::ModelClip": {
+        "length": "float",
+        "name": "str"
+      },
+      "render::ModelInfo": {
+        "clips": "[render::ModelClip]",
+        "joints": "int",
+        "materials": "[str]",
+        "meshes": "[render::ModelMesh]"
+      },
+      "render::ModelMesh": {
+        "name": "str",
+        "triangles": "int"
       },
       "render::MultimeshInstance": {
         "basis": "[float]?",
@@ -14107,6 +14146,19 @@
         "x": "float?",
         "y": "float?"
       },
+      "ui::FontInfo": {
+        "ascent": "float",
+        "characters": "str",
+        "descent": "float",
+        "family": "str",
+        "features": "[str]",
+        "glyphs": "int",
+        "italic": "bool",
+        "line_gap": "float",
+        "monospace": "bool",
+        "style": "str",
+        "weight": "float"
+      },
       "ui::Item": {
         "cells": "[str]?",
         "depth": "int?",
@@ -14115,6 +14167,7 @@
         "label": "str?",
         "marks": "[ui::Mark]?",
         "note": "str?",
+        "picture": "str?",
         "region": "[float]?",
         "tint": "str?"
       },
@@ -15712,7 +15765,8 @@
       "region",
       "angle_degrees",
       "angle_origin",
-      "alt_text"
+      "alt_text",
+      "pixelated"
     ],
     "widget_layout": [
       "gap",
@@ -26436,6 +26490,11 @@
         "description": "The project-relative picture an `image` draws, or the name `ui::picture` gave one made from bytes",
         "type": "string"
       },
+      "pixelated": {
+        "default": false,
+        "description": "Draw an `image`'s texels as squares when it is enlarged, whatever its import filter says, as CSS's `image-rendering: pixelated`: what a picture viewer zooming into pixel art wants",
+        "type": "bool"
+      },
       "region": {
         "default": [
           0.0,
@@ -26834,6 +26893,7 @@
             "label": "",
             "marks": [],
             "note": "",
+            "picture": "",
             "region": [
               0.0,
               0.0,
@@ -26899,6 +26959,11 @@
             "note": {
               "default": "",
               "description": "What the row trails at the right, and on a card its tooltip",
+              "type": "string"
+            },
+            "picture": {
+              "default": "",
+              "description": "On a card, an image file it shows whole in place of its icon, fitted to the card: an asset's picture",
               "type": "string"
             },
             "region": {
@@ -28041,7 +28106,8 @@
         "reload": "Forget a reference so the next load re-reads its file, along with every entry cut from that same file.",
         "rename": "Move a file or directory and rewrite every reference to it in the project's `.toml` files, comments kept; answers the files rewritten. Paths as `fs.*` takes them, so an editor refactors the game it has open by absolute path. Script sources are not rewritten: a path in a `.bs` is the script's own value, and `id://` is the reference that survives a move.",
         "save": "Write a definition table to the project-relative file a reference names; an error unless it names a whole file.",
-        "schema": "The properties a record asset type holds, in the order it writes them; nil for a type that is not a record."
+        "schema": "The properties a record asset type holds, in the order it writes them; nil for a type that is not a record.",
+        "types": "Every registered asset type, in the order the build registered them: what an editor offers to make a new one of."
       },
       "editor": [],
       "functions": [
@@ -28053,7 +28119,8 @@
         "reload",
         "rename",
         "save",
-        "schema"
+        "schema",
+        "types"
       ],
       "methods": {},
       "name": "assets",
@@ -28066,7 +28133,8 @@
         "reload": "(str)",
         "rename": "(str, str) -> [str]",
         "save": "(str, any)",
-        "schema": "(str) -> any"
+        "schema": "(str) -> any",
+        "types": "() -> [assets::AssetType]"
       }
     },
     {
@@ -28104,6 +28172,7 @@
         "distance_gain": "The gain the distance to the listener is costing a positional handle right now: 1 up close, 0 out of range.",
         "emitter_position": "Where a handle played with a `position` is; nil for a flat or unknown one.",
         "file_info": "What a sound file holds, read from its header without playing it: its length in seconds, nil where the container does not say, its sample rate and its channels. Nil for a file no decoder takes.",
+        "file_peaks": "A sound file's loudest sample in each of `buckets` equal stretches of it, 0 to 1, a list per channel: what a waveform is drawn from. Decodes the whole file. Nil for a file no decoder takes.",
         "is_playing": "Whether a handle's sound is still going: false once it plays out or is stopped, on the same tick with or without an output device.",
         "listener_position": "Where the ears are: the current `listener` node's world position, else the current camera's.",
         "pan": "Where a positional handle sits between the speakers: -1 hard left, 0 centred, 1 hard right.",
@@ -28127,6 +28196,7 @@
         "distance_gain",
         "emitter_position",
         "file_info",
+        "file_peaks",
         "is_playing",
         "listener_position",
         "pan",
@@ -28164,6 +28234,7 @@
         "distance_gain": "(int) -> float?",
         "emitter_position": "(int) -> Vec3?",
         "file_info": "(str) -> audio::FileInfo?",
+        "file_peaks": "(str, int) -> [[float]]?",
         "is_playing": "(int) -> bool",
         "listener_position": "() -> Vec3",
         "pan": "(int) -> float?",
@@ -34404,6 +34475,7 @@
         "hold_cameras": "Let no camera under a node drive the view, whatever its `current` says, until it is called with nil: an editor looking at a game through its own camera. The cameras keep what the scene asked of them.",
         "is_on_screen": "Whether any of the notifier's box was on screen at the end of the last frame.",
         "material_params": "The material's editable rows, one `{ name, type, value }` per field its linked shader declares; empty when it will not link.",
+        "model_info": "What a `.glb` or `.gltf` file holds, read from its JSON without building it: each mesh's name and triangles, its materials' names, the joints of its skins and each animation's name and length. Nil for any other file.",
         "mouse_ray": "The picking ray through the mouse position, in world units: where it starts and which way it goes.",
         "mouse_world_2d": "The mouse position in 2D world coordinates, for picking.",
         "outline": "The outline this node blocks 2D light with, as its points in world space, with the first repeated at the end when the outline is closed. Empty on a node with no `occluder2d`.",
@@ -34417,6 +34489,7 @@
         "snap_aov": "Render the 3D scene once more as `render.AOV_DEPTH` (nearest brightest), `AOV_NORMALS` (world space), `AOV_CAMERA_NORMALS` or `AOV_SEGMENTATION` (a colour per object) and save it as a PNG, announcing it as `screenshot` does. A read-back of the GPU, as `screenshot` is.",
         "stats": "What this frame draws: `{ draws, triangles, texture_bytes, textures, nodes }`, where `nodes` is a row per node that drew, each `{ node, draws, triangles, texture_bytes, copies }`. Presentation, never simulation: nothing in the digest reads it.",
         "text_size": "The width and height `text` shapes to, in font pixels, with the project's own fonts and never a system face, so a run with no window open answers as a windowed one does. A width is presentation: writing one into state puts presentation in the digest.",
+        "texture_pixel": "One pixel of an image file as it is stored, counted from the top left, its alpha straight: what a picture viewer says is under the pointer. Nil off the image. The last image asked about stays decoded, so a pointer moving over it costs a lookup.",
         "texture_pixels_per_unit": "How many of an image's pixels make a world unit when a sprite says 0: its own `pixels_per_unit` import setting, else 100.",
         "texture_size": "An image's width and height in pixels, read from the file's own header.",
         "trace_texture": "The outline of an image's opaque pixels, as `[x, y]` points in a node's own space, ready to be a polygon's `positions`. `opts` takes `threshold` (alpha counted as opaque, 0 to 1, default 0.5), `tolerance` (how many pixels of detail to drop, default 2), `pixels_per_unit` (default 100) and `holes` (every loop, largest first: each other island counter-clockwise and each hole clockwise; default false keeps the largest alone). Counter-clockwise with y up, centred on the origin, the way a sprite at the same `pixels_per_unit` is drawn.",
@@ -34453,6 +34526,7 @@
         "hold_cameras",
         "is_on_screen",
         "material_params",
+        "model_info",
         "mouse_ray",
         "mouse_world_2d",
         "outline",
@@ -34466,6 +34540,7 @@
         "snap_aov",
         "stats",
         "text_size",
+        "texture_pixel",
         "texture_pixels_per_unit",
         "texture_size",
         "trace_texture",
@@ -34525,6 +34600,7 @@
         "hold_cameras": "(Node?)",
         "is_on_screen": "(Node) -> bool",
         "material_params": "(str) -> [render::Param]",
+        "model_info": "(str) -> render::ModelInfo?",
         "mouse_ray": "() -> render::Ray",
         "mouse_world_2d": "() -> Vec2",
         "outline": "(Node) -> [Vec2]",
@@ -34538,6 +34614,7 @@
         "snap_aov": "(str, str)",
         "stats": "() -> render::Stats",
         "text_size": "(str, render::TextOptions?) -> Vec2",
+        "texture_pixel": "(str, int, int) -> Color?",
         "texture_pixels_per_unit": "(str) -> float",
         "texture_size": "(str) -> Vec2",
         "trace_texture": "(str, render::TraceOptions?) -> [[Vec2]]",
@@ -48045,6 +48122,7 @@
         "focus_right": "The same to the right, by `neighbour_right`.",
         "focus_up": "Move focus to the nearest widget above, as the up arrow does: the one the focused widget names in `neighbour_up`, else by where the widgets were drawn, round to the bottom past the top. What a stick or a d-pad's action calls.",
         "focused_widget": "The widget node focus is on, or nil.",
+        "font_info": "What a face file is, read from the file: its family and style, its weight, its ascent, descent and line gap as fractions of the em, how many glyphs it holds, the OpenType features its layout names, and the characters it maps in code point order. Nil for a file that is no face.",
         "free_picture": "Let the picture `picture` named go, its texture with it; a widget still naming it draws its `alt_text`. False for a name no picture has.",
         "glyph": "The character the icon font of the theme in force draws the glyph called `name` with, in the running project's own faces (the editor's, in the editor): for text that carries an icon among its words. Empty when the font has no glyph by that name. A widget's `icon`, a row's and a mark's take the name itself.",
         "height_class": "How much height this screen has, as `ui::SHORT` or `ui::TALL`.",
@@ -48092,6 +48170,7 @@
         "focus_right",
         "focus_up",
         "focused_widget",
+        "font_info",
         "free_picture",
         "glyph",
         "height_class",
@@ -48140,6 +48219,7 @@
         "focus_right": "()",
         "focus_up": "()",
         "focused_widget": "() -> Node",
+        "font_info": "(str) -> ui::FontInfo?",
         "free_picture": "(str) -> bool",
         "glyph": "(str) -> str",
         "height_class": "() -> str",

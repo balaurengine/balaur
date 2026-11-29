@@ -50,13 +50,6 @@ const TEXT_ALONE: float = 100.0;
 /// The chips the image viewer carries.
 pub const GRID: str = "grid";
 const SAMPLE_CHIP: str = "sample";
-// What `render::model_info` answers.
-const MESHES: str = "meshes";
-const TRIANGLES: str = "triangles";
-const MATERIALS: str = "materials";
-const JOINTS: str = "joints";
-const CLIPS: str = "clips";
-const LENGTH: str = "length";
 const PREVIEW_CHIP: str = "preview";
 const SPHERE: str = "sphere";
 const BOX: str = "box";
@@ -504,18 +497,17 @@ pub fn model_facts(state: editor::State) -> [[str]] {
         return out;
     }
     let held = read.unwrap();
-    for mesh in util::list_or_empty(held[MESHES]) {
-        out.push(["Mesh " + mesh[fields::NAME].as_str(), "{mesh[TRIANGLES].as_int()} triangles"]);
+    for mesh in held.meshes {
+        out.push(["Mesh " + mesh.name, "{mesh.triangles} triangles"]);
     }
-    for material in util::list_or_empty(held[MATERIALS]) {
-        out.push(["Material", material.as_str()]);
+    for material in held.materials {
+        out.push(["Material", material]);
     }
-    let joints = held[JOINTS].as_int();
-    if joints > 0 {
-        out.push(["Skeleton", "{joints} joints"]);
+    if held.joints > 0 {
+        out.push(["Skeleton", "{held.joints} joints"]);
     }
-    for clip in util::list_or_empty(held[CLIPS]) {
-        out.push(["Clip " + clip[fields::NAME].as_str(), util::fixed(clip[LENGTH].as_float(), 2) + " s"]);
+    for clip in held.clips {
+        out.push(["Clip " + clip.name, util::fixed(clip.length, 2) + " s"]);
     }
     out
 }

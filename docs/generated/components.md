@@ -2811,7 +2811,7 @@ The rows a `grid` reads: its tracks and its named areas.
 
 ### `widget_image`
 
-`ui` · 8 properties
+`ui` · 9 properties
 
 The rows an `image` reads: its picture, the part of it drawn and how it sits in its box.
 
@@ -2826,6 +2826,7 @@ The rows an `image` reads: its picture, the part of it drawn and how it sits in 
 <tr><td><code>angle_degrees</code></td><td>float</td><td><code>0.0</code></td><td>How far an `image` is turned clockwise about `angle_origin`, in degrees; a turned image keeps square corners</td></tr>
 <tr><td><code>angle_origin</code></td><td>vec2</td><td><code>[0.5, 0.5]</code></td><td>The point an `image` turns about, as fractions of its box from the top left: `[0.5, 0.5]` is its middle</td></tr>
 <tr><td><code>alt_text</code></td><td>string</td><td>—</td><td>Text an `image` draws in place of a picture that will not load</td></tr>
+<tr><td><code>pixelated</code></td><td>bool</td><td><code>false</code></td><td>Draw an `image`&#x27;s texels as squares when it is enlarged, whatever its import filter says, as CSS&#x27;s `image-rendering: pixelated`: what a picture viewer zooming into pixel art wants</td></tr>
 </tbody>
 </table>
 
@@ -2932,7 +2933,7 @@ The rows a `list`, `tree` or `table` reads: what it holds and what is picked.
 <table>
 <thead><tr><th>property</th><th>type</th><th>default</th><th>description</th></tr></thead>
 <tbody>
-<tr><td><code>items</code></td><td>list of record · <code>cells, depth, icon, key, label, marks, note, region, tint</code></td><td><code>[]</code></td><td>The rows a `list`, `tree` or `table` holds. `text` is the key of the one picked, and every row event reports a row by its key</td></tr>
+<tr><td><code>items</code></td><td>list of record · <code>cells, depth, icon, key, label, marks, note, picture, region, tint</code></td><td><code>[]</code></td><td>The rows a `list`, `tree` or `table` holds. `text` is the key of the one picked, and every row event reports a row by its key</td></tr>
 <tr><td><code>selection</code></td><td>list of string</td><td><code>[]</code></td><td>The keys of the rows a `list`, `tree` or `table` has picked, one of them where it holds one. `text` is the key of the last row clicked, which is where a shift range measures from; `value_changed` carries the whole list where the widget holds many, and the key where it holds one</td></tr>
 <tr><td><code>multi_select</code></td><td>bool</td><td><code>false</code></td><td>Let a `list`, `tree` or `table` hold more than one row: the platform&#x27;s command key toggles a row and shift takes the run from the last one clicked</td></tr>
 <tr><td><code>row_height</code></td><td>float</td><td><code>0.0</code></td><td>The pitch of a `list`, `tree` or `table` row, in design pixels; 0 takes the font&#x27;s own line height At least 0.0.</td></tr>
