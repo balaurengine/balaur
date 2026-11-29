@@ -891,7 +891,10 @@ fn card(ui: &mut egui::Ui, item: &Item, c: &Card<'_>) -> CardHit {
         let edge = (size.y * 0.6).min(size.x * 0.6).max(1.0);
         let [w, h] = picture.size().map(|side| side.max(1) as f32);
         let fit = edge / w.max(h);
-        let face = egui::Rect::from_center_size(pos2(rect.center().x, head + edge / 2.0), egui::vec2(w * fit, h * fit));
+        let face = egui::Rect::from_center_size(
+            pos2(rect.center().x, head + edge / 2.0),
+            egui::vec2(w * fit, h * fit),
+        );
         let whole = egui::Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
         Brush::of(ui).picture(picture.id(), face, whole, Color32::WHITE);
         head += edge + 4.0;
@@ -1063,9 +1066,7 @@ fn cards(
                         break;
                     };
                     let on = picked_rows.contains(item.key());
-                    let picture = (!item.picture.is_empty())
-                        .then(|| crate::images::texture_of(eng, ui.ctx(), &item.picture).ok())
-                        .flatten();
+                    let picture = card_picture(eng, ui, item);
                     let face = Card {
                         size: cell,
                         font,
@@ -1156,4 +1157,15 @@ fn caret_points(center: egui::Pos2, reach: f32, shut: bool) -> Vec<egui::Pos2> {
             pos2(x, y + reach),
         ]
     }
+}
+
+/// The picture a card's item names, loaded; none for an item naming none.
+fn card_picture(
+    eng: &balaur_core::Engine,
+    ui: &egui::Ui,
+    item: &Item,
+) -> Option<egui::TextureHandle> {
+    (!item.picture.is_empty())
+        .then(|| crate::images::texture_of(eng, ui.ctx(), &item.picture).ok())
+        .flatten()
 }

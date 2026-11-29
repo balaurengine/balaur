@@ -2,6 +2,7 @@
 //! decoded to pixels, and the `texture` asset.
 
 pub mod glb;
+pub mod glb_outline;
 mod glb_checks;
 mod glb_material;
 pub mod pixels;

@@ -738,28 +738,13 @@ impl TraceOpts {
 /// The image's pixel size, from its header: what a tool placing UVs over a
 /// texture needs, in every build.
 pub(crate) fn install_texture_api(m: &mut Module<Engine>) {
+    install_file_reads(m);
     m.describe(&[
         (
             TEXTURE_SIZE,
             &[],
             "(path: string) -> Vec2",
             "An image's width and height in pixels, read from the file's own header.",
-        ),
-        (
-            MODEL_INFO,
-            &[],
-            "(path: string) -> ModelInfo?",
-            "What a `.glb` or `.gltf` file holds, read from its JSON without building it: each \
-             mesh's name and triangles, its materials' names, the joints of its skins and each \
-             animation's name and length. Nil for any other file.",
-        ),
-        (
-            TEXTURE_PIXEL,
-            &[],
-            "(path: string, x: int, y: int) -> color?",
-            "One pixel of an image file as it is stored, counted from the top left, its alpha \
-             straight: what a picture viewer says is under the pointer. Nil off the image. The \
-             last image asked about stays decoded, so a pointer moving over it costs a lookup.",
         ),
         (
             TEXTURE_PIXELS_PER_UNIT,
@@ -782,11 +767,6 @@ pub(crate) fn install_texture_api(m: &mut Module<Engine>) {
         ),
     ]);
     m.records(&[(
-        "ModelInfo",
-        "{ meshes: [{ name: string, triangles: int }], materials: [string], joints: int, clips: [{ name: string, length: float }] }",
-        "What a model file holds: its meshes with their triangles, its materials, its skins' joints and its animations with their lengths.",
-    )]);
-    m.records(&[(
         "TraceOptions",
         "{ threshold: float?, tolerance: float?, pixels_per_unit: float?, holes: bool? }",
         "How `trace_texture` reads an image: the alpha counted as opaque, the pixels of detail dropped, the pixels in a world unit, and whether every loop is kept.",
@@ -794,32 +774,6 @@ pub(crate) fn install_texture_api(m: &mut Module<Engine>) {
     m.function(TEXTURE_SIZE, |eng: &Engine, path: String| {
         let (width, height) = crate::texture::size_of(eng, &path)?;
         Ok(Value::Vec2([width as f32, height as f32]))
-    });
-    m.function(MODEL_INFO, |eng: &Engine, path: String| {
-        let Ok(bytes) = eng.resource::<balaur_core::project::ProjectFiles>().borrow().read(&path) else {
-            return Ok(Value::Nil);
-        };
-        let Ok(outline) = balaur_asset::glb::outline(&bytes) else {
-            return Ok(Value::Nil);
-        };
-        let named = |name: String, key: &str, value: Value| {
-            Value::Map(vec![(NAME.into(), Value::Str(name)), (key.into(), value)])
-        };
-        Ok(Value::Map(vec![
-            (
-                MESHES.into(),
-                Value::List(outline.meshes.into_iter().map(|(name, triangles)| named(name, TRIANGLES, Value::Int(triangles as i64))).collect()),
-            ),
-            (MATERIALS.into(), Value::List(outline.materials.into_iter().map(Value::Str).collect())),
-            (JOINTS.into(), Value::Int(outline.joints as i64)),
-            (
-                CLIPS.into(),
-                Value::List(outline.clips.into_iter().map(|(name, length)| named(name, LENGTH, Value::Num(f64::from(length)))).collect()),
-            ),
-        ]))
-    });
-    m.function(TEXTURE_PIXEL, |eng: &Engine, (path, x, y): (String, i64, i64)| {
-        texture_pixel(eng, &path, x, y)
     });
     m.function(TEXTURE_PIXELS_PER_UNIT, |eng: &Engine, path: String| {
         Ok(crate::texture::pixels_per_unit(eng, &path))
@@ -954,4 +908,87 @@ fn texture_pixel(eng: &Engine, path: &str, x: i64, y: i64) -> anyhow::Result<Val
     };
     let [r, g, b, a] = pixel.0;
     Ok(Value::Color([r, g, b, a].map(|c| f32::from(c) / 255.0)))
+}
+
+/// What a picture viewer and a model viewer read off a file: one pixel's
+/// colour and what a model holds.
+fn install_file_reads(m: &mut Module<Engine>) {
+    m.describe(&[
+        (
+            MODEL_INFO,
+            &[],
+            "(path: string) -> ModelInfo?",
+            "What a `.glb` or `.gltf` file holds, read from its JSON without building it: each \
+             mesh's name and triangles, its materials' names, the joints of its skins and each \
+             animation's name and length. Nil for any other file.",
+        ),
+        (
+            TEXTURE_PIXEL,
+            &[],
+            "(path: string, x: int, y: int) -> color?",
+            "One pixel of an image file as it is stored, counted from the top left, its alpha \
+             straight: what a picture viewer says is under the pointer. Nil off the image. The \
+             last image asked about stays decoded, so a pointer moving over it costs a lookup.",
+        ),
+    ]);
+    m.records(&[(
+        "ModelInfo",
+        "{ meshes: [{ name: string, triangles: int }], materials: [string], joints: int, clips: [{ name: string, length: float }] }",
+        "What a model file holds: its meshes with their triangles, its materials, its skins' joints and its animations with their lengths.",
+    )]);
+    m.function(MODEL_INFO, |eng: &Engine, path: String| {
+        let Ok(bytes) = eng
+            .resource::<balaur_core::project::ProjectFiles>()
+            .borrow()
+            .read(&path)
+        else {
+            return Ok(Value::Nil);
+        };
+        let Ok(outline) = balaur_asset::glb_outline::outline(&bytes) else {
+            return Ok(Value::Nil);
+        };
+        let named = |name: String, key: &str, value: Value| {
+            Value::Map(vec![(NAME.into(), Value::Str(name)), (key.into(), value)])
+        };
+        Ok(Value::Map(vec![
+            (
+                MESHES.into(),
+                Value::List(
+                    outline
+                        .meshes
+                        .into_iter()
+                        .map(|(name, triangles)| {
+                            named(
+                                name,
+                                TRIANGLES,
+                                Value::Int(i64::try_from(triangles).unwrap_or(i64::MAX)),
+                            )
+                        })
+                        .collect(),
+                ),
+            ),
+            (
+                MATERIALS.into(),
+                Value::List(outline.materials.into_iter().map(Value::Str).collect()),
+            ),
+            (
+                JOINTS.into(),
+                Value::Int(i64::try_from(outline.joints).unwrap_or(i64::MAX)),
+            ),
+            (
+                CLIPS.into(),
+                Value::List(
+                    outline
+                        .clips
+                        .into_iter()
+                        .map(|(name, length)| named(name, LENGTH, Value::Num(f64::from(length))))
+                        .collect(),
+                ),
+            ),
+        ]))
+    });
+    m.function(
+        TEXTURE_PIXEL,
+        |eng: &Engine, (path, x, y): (String, i64, i64)| texture_pixel(eng, &path, x, y),
+    );
 }

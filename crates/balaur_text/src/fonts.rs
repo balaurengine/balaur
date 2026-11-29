@@ -939,7 +939,10 @@ impl FaceFacts {
                 .map(|found| found.to_string())
                 .unwrap_or_default()
         };
-        let metrics = face.metrics(skrifa::instance::Size::unscaled(), skrifa::instance::LocationRef::default());
+        let metrics = face.metrics(
+            skrifa::instance::Size::unscaled(),
+            skrifa::instance::LocationRef::default(),
+        );
         let em = f32::from(metrics.units_per_em.max(1));
         let attributes = face.attributes();
         let mut features: Vec<String> = Vec::new();

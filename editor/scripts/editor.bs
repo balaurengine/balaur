@@ -111,8 +111,7 @@ pub class State {
     internal file_rel: str = "",
     // The words the font viewer tries a face on; empty is its sample.
     internal viewer_sample: str = "",
-    // Whether the font viewer shows its glyph grid, and the sound the
-    // waveform was last read from.
+    // The font viewer's glyph grid shown, and the sound its waveform is of.
     internal viewer_glyphs: bool = false,
     // The shape a material is previewed on.
     internal preview_shape: str = "sphere",
@@ -998,7 +997,6 @@ impl Editor {
     pub fn viewer_pointer(said: any) { viewer::canvas_pointer(self.state, said); }
     pub fn viewer_clicked(at: any) { viewer::canvas_clicked(self.state, at); }
     pub fn viewer_text(text: str) { viewer::text_typed(self.state, text); }
-    /// A document's chip strip, by the chip's group and key.
     pub fn strip_pressed(group: str, key: str) { viewer::strip_pressed(self.state, group, key); }
     pub fn strip_option(key: str, value: float) { viewer::strip_option(self.state, key, value); }
     /// A document's tab picked or closed, by the tile it sits in.

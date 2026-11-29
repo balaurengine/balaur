@@ -57,6 +57,7 @@ pub(crate) fn texture_sampled(
     }
     let key = format!("{path}{PIXELATED}");
     let state = eng.resource::<UiState>();
+    // copy: a handle, which shares the texture it names.
     let cached = state.borrow().textures.get(&key).cloned();
     if let Some(found) = cached {
         return Ok(found);
@@ -64,7 +65,13 @@ pub(crate) fn texture_sampled(
     let (bytes, settings) = read(eng, path)?;
     let mut sampler = options(&settings);
     sampler.magnification = egui::TextureFilter::Nearest;
-    Ok(upload(&state, ctx, &key, decoded(&bytes, &settings)?, sampler))
+    Ok(upload(
+        &state,
+        ctx,
+        &key,
+        decoded(&bytes, &settings)?,
+        sampler,
+    ))
 }
 
 /// What a pixelated copy's key ends with: no path holds it.

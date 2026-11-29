@@ -80,7 +80,10 @@ pub(crate) fn assets_types(eng: &Engine, _args: &[Value]) -> Result<Value> {
             .map(|(name, kind)| {
                 Value::Map(vec![
                     (keys::NAME.into(), Value::text(name)),
-                    (words::functions::DIRECTORY.into(), Value::text(&kind.directory)),
+                    (
+                        words::functions::DIRECTORY.into(),
+                        Value::text(&kind.directory),
+                    ),
                     (keys::RECORD.into(), Value::Bool(kind.schema.is_some())),
                 ])
             })
