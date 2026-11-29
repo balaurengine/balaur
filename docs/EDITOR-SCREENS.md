@@ -242,6 +242,47 @@ A `strings/*.toml` opened from the Assets dock lands here. An empty cell reads
 makes `strings/<code>.toml`. A picked key's text in every locale is in the
 inspector. Self-test `test:translations`.
 
+### 4g. Rigging: `polygon.bs`, `polygonchips.bs`, `weightview.bs`, `rig.bs`, `boneedit.bs`, `rigsection.bs`
+
+```
+┌ [Outline|Polygons|UVs|Weights]  [Root ▾] [px 40] [× 0.5] [Auto] [Normalize] [Smooth] ┐
+│                                                                                      │
+│        ◆━━━━━━━━━━━━━◆━━━━━━━━━━━━━━━◇  Root, Tip                                     │
+│     ▓▓▓▓▓▓▓▓▓▓▒▒▒▒▒░░░░░░░░                                                           │
+│     ▓▓▓▓▓▓▓▓▓▒▒▒( ○ )░░░░░░    the picked bone's weights, cold to hot                 │
+│     ▓▓▓▓▓▓▓▓▓▓▒▒▒▒▒░░░░░░░░    ○ the brush, at its radius                            │
+└──────────────────────────────────────────────────────────────────────────────────────┘
+  Inspector, a vertex picked:            Inspector, a bone picked:
+  ▾ vertex                               ▾ bone
+  Picked     3                           Name    [Tip          ]
+  Position   [x -0.17][y -0.36]          Parent  [Root        ▾]
+  UV         [x  0.33][y  0.86]          [Add bone][Reset rest][Set rest][Key pose]
+  ▸ Weights  Root 0.90 · Tip 0.10        ▾ bone2d …
+```
+
+The Polygon tool's modes are strip chips: Outline, Polygons, UVs and Weights.
+Outline adds Auto polygon, which traces the texture's alpha
+(`render::trace_texture`), with its tolerance beside it. Weights adds the bone
+painted, the brush's radius and strength, and Auto, Normalize and Smooth,
+which act on the picked vertices or all of them.
+
+In Weights the picked bone's weights fill the mesh, blue for none through
+green and yellow to red for all of it, each triangle cut four ways a side so
+a weight blends across it. The brush is a ring at its radius under the
+pointer.
+
+A click on a vertex picks it, ⇧ adds to the pick, and the Inspector shows the
+first picked as a `vertex` section. A bone shows a `bone` section above its
+`bone2d`: its name, the bone it hangs from, and Add bone, Reset rest, Set
+rest and, with a clip armed, Key pose. A rename or a reparent moves the skins
+naming the bone with it. With the Rig tool a click on empty ground grows a
+bone, and a drag on a bone turns it about its origin, one `pose bone` undo
+step a drag.
+
+`test:rig_sprite` builds all of it on `examples/rig`, a stage a frame, and
+`rig_sprite:<stage>` stops at `cut`, `uvs`, `bones`, `weighed` or the posed
+rig for a picture. The pictures are in `target/asset-tools-shots/rigging/`.
+
 ---
 
 ## 5. Bottom dock: `panels/dock.bs`

@@ -58,7 +58,7 @@ fn table(state: editor::State) -> Table? {
     Table { mesh: mesh, bones: bones, at: polygon::picked(state) }
 }
 
-fn weight_of(bone: any, at: int) -> float {
+internal fn weight_of(bone: any, at: int) -> float {
     (util::list_or_empty(bone[geometry_fields::WEIGHTS])[at]).as_float()
 }
 
@@ -73,6 +73,18 @@ fn set_weight(bone: any, at: int, value: float) {
     }
     let clamped = math::clamp(value, 0.0, 1.0);
     weights[at] = if clamped < EPSILON { 0.0 } else { clamped };
+}
+
+/// Vertex `at`'s weight on each bone, in the polygon's bone order, as one undo.
+pub fn set_vertex(state: &mut editor::State, at: int, values: [float]) {
+    let bones = polygon::bones(state);
+    if bones.len() == 0 || !begin(state, "set weights") {
+        return;
+    }
+    for bone_index in 0..util::int_min(bones.len(), values.len()) {
+        set_weight(bones[bone_index], at, values[bone_index]);
+    }
+    done(state);
 }
 
 // Every command records first and pushes the polygon after, the one shape every
