@@ -135,6 +135,7 @@ impl Assets {
         patched.widget.tooltip = view.import_tip;
         patched.widget_check.checked = view.importing;
         tools.get_node("Folder").widget_button.icon = view.folder_icon;
+        tools.get_node("New").widget_button.icon = view.folder_icon;
         tools.get_node("Local").set_visible(view.local);
         let patched = tools.get_node("Move");
         patched.set_visible(view.move_to != "");

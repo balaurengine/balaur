@@ -93,9 +93,8 @@ parent = "tools"
 [nodes.widget]
 kind = "menu"
 role = "action_dock"
-tooltip = "Make a new asset"
-[nodes.widget_button]
-icon = "plus"
+text = "asset"
+tooltip = "Make a new asset of any type"
 
 [[nodes]]
 id = "folder"
