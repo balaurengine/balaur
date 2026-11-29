@@ -1,0 +1,284 @@
+// An asset file open as a document: its definition held while it shows, an
+// undo of its own, the part of it picked, and its text beside.
+//
+// Every edit writes the file, so a running scene naming it reads it again,
+// and undo writes the definition before it back.
+
+use editor;
+use signals;
+use util;
+use words::datatypes;
+use words::fields;
+use words::schema_fields;
+use words::tabs;
+
+/// The component the Inspector names the open asset by: no component is
+/// called this, so its rows write the file rather than a node.
+pub const COMPONENT: str = "@asset";
+
+const MAX: int = 100;
+
+// A drag reports a change every frame; writes sharing a key inside this many
+// seconds of the wall clock are one undo.
+const COALESCE: float = 0.4;
+
+/// The open asset: its file, its type, the definition as it stands, the undo
+/// behind and ahead, the steps into it the Inspector shows, and the Text chip.
+pub class AssetDocState {
+    internal rel: str,
+    internal type: str,
+    internal definition: any,
+    internal past: [any],
+    internal future: [any],
+    internal key: str?,
+    internal at: float,
+    internal focus: [any],
+    internal text_on: bool,
+    internal text_error: str,
+}
+
+pub fn state() -> AssetDocState {
+    AssetDocState { rel: "", type: "", definition: {}, past: [], future: [], key: nil, at: -1.0, focus: [], text_on: false, text_error: "" }
+}
+
+/// The type a project file declares, or "" for a file that is not an asset
+/// definition: a `.toml` holding `type` and no `[nodes]`.
+pub fn type_of(state: editor::State, rel: str) -> str {
+    let parsed = toml::parse(fs::read(state.game_root + "/" + rel).or(""));
+    if parsed == nil || parsed.kind() != types::KIND_MAP || parsed.has("nodes") {
+        return "";
+    }
+    let declared = parsed[fields::TYPE];
+    if declared == nil || declared.kind() != types::KIND_STRING { "" } else { declared.as_str() }
+}
+
+/// Whether an asset document is the one showing.
+pub fn showing(state: editor::State) -> bool {
+    state.doctab == tabs::FILE && state.asset.rel != "" && state.asset.rel == state.file_rel
+}
+
+/// Hold `rel` as the open asset, read from its file. The same file held
+/// already keeps its undo and its pick.
+pub fn hold(state: &mut editor::State, rel: str) {
+    let held = state.asset;
+    if held.rel == rel {
+        return;
+    }
+    held.rel = rel;
+    held.type = type_of(state, rel);
+    held.definition = read(state, rel);
+    held.past = [];
+    held.future = [];
+    held.key = nil;
+    held.focus = [];
+    held.text_error = "";
+    held.text_on = true;
+}
+
+fn read(state: editor::State, rel: str) -> any {
+    let parsed = toml::parse(fs::read(state.game_root + "/" + rel).or(""));
+    if parsed == nil || parsed.kind() != types::KIND_MAP { {} } else { parsed }
+}
+
+/// The file changed on disk under the document: what it holds now.
+pub fn reread(state: &mut editor::State) {
+    let held = state.asset;
+    if held.rel != "" {
+        held.definition = read(state, held.rel);
+        signals::inspector(state);
+    }
+}
+
+/// The definition as it stands.
+pub fn definition(state: editor::State) -> any {
+    state.asset.definition
+}
+
+/// What sits at `path` inside the definition, or nil.
+pub fn get(state: editor::State, path: [any]) -> any {
+    let found = state.asset.definition;
+    for step in path {
+        if found == nil {
+            return nil;
+        }
+        if found.kind() == types::KIND_LIST {
+            if step.kind() != types::KIND_INT || step.as_int() < 0 || step.as_int() >= found.len() {
+                return nil;
+            }
+            found = found[step.as_int()];
+        } else if found.kind() == types::KIND_MAP && found.has(step.as_str()) {
+            found = found[step.as_str()];
+        } else {
+            return nil;
+        }
+    }
+    found
+}
+
+/// Write `value` at `path`, making the maps on the way, as one undo; a
+/// `key` folds the writes of one drag into the first one's step. A nil value
+/// takes the entry out.
+pub fn set(state: &mut editor::State, path: [any], value: any, key: str?) {
+    let whole = util::deep(state.asset.definition);
+    let holder = whole;
+    for at in 0..path.len() - 1 {
+        let step = path[at];
+        let next = if holder.kind() == types::KIND_LIST { holder[step.as_int()] } else { holder[step.as_str()] };
+        if next == nil {
+            holder[step.as_str()] = {};
+            next = holder[step.as_str()];
+        }
+        holder = next;
+    }
+    let last = path[path.len() - 1];
+    if value == nil {
+        holder.remove(last);
+    } else if holder.kind() == types::KIND_LIST {
+        holder[last.as_int()] = value;
+    } else {
+        holder[last.as_str()] = value;
+    }
+    replace(state, whole, key);
+}
+
+/// The whole definition replaced, as one undo, and written to the file.
+pub fn replace(state: &mut editor::State, whole: any, key: str?) {
+    let held = state.asset;
+    let now = engine::unix_time();
+    let folds = key != nil && held.key == key && now - held.at < COALESCE;
+    if !folds {
+        held.past.push(held.definition);
+        if held.past.len() > MAX {
+            held.past.remove(0);
+        }
+        held.future = [];
+    }
+    held.key = key;
+    held.at = now;
+    held.definition = whole;
+    held.text_error = "";
+    write(state);
+}
+
+fn write(state: &mut editor::State) {
+    let held = state.asset;
+    assets::save(held.rel, held.definition);
+    signals::inspector(state);
+    signals::bars(state);
+}
+
+/// Step back through the document's own edits, answering what moved or nil.
+pub fn undo(state: &mut editor::State) -> str? {
+    let held = state.asset;
+    if held.past.len() == 0 {
+        return nil;
+    }
+    held.future.push(held.definition);
+    held.definition = held.past.pop();
+    held.key = nil;
+    write(state);
+    "edit of " + util::last_segment(held.rel)
+}
+
+pub fn redo(state: &mut editor::State) -> str? {
+    let held = state.asset;
+    if held.future.len() == 0 {
+        return nil;
+    }
+    held.past.push(held.definition);
+    held.definition = held.future.pop();
+    held.key = nil;
+    write(state);
+    "edit of " + util::last_segment(held.rel)
+}
+
+/// Show the part of the asset at `path` in the Inspector; empty is the whole.
+pub fn pick(state: &mut editor::State, path: [any]) {
+    state.asset.focus = path;
+    signals::inspector(state);
+}
+
+/// The definition as the Text chip shows it.
+pub fn text(state: editor::State) -> str {
+    toml::encode(state.asset.definition)
+}
+
+/// The text beside was edited: a table that parses and keeps its type
+/// replaces the definition; anything else is held as what is wrong with it.
+pub fn text_edited(state: &mut editor::State, typed: str) {
+    let parsed = toml::parse(typed);
+    if parsed == nil || parsed.kind() != types::KIND_MAP {
+        state.asset.text_error = "not a TOML table yet";
+        return;
+    }
+    if parsed[fields::TYPE].as_str() != state.asset.type {
+        state.asset.text_error = "the type must stay {state.asset.type}";
+        return;
+    }
+    replace(state, parsed, "text");
+}
+
+/// A property spec for a value no schema describes, from the value itself:
+/// what the Inspector draws a definition with no schema by.
+pub fn spec_of(value: any) -> any {
+    let kind = value.kind();
+    if kind == types::KIND_BOOL {
+        return { fields::TYPE: datatypes::BOOL, schema_fields::DEFAULT: false };
+    }
+    if kind == types::KIND_INT {
+        return { fields::TYPE: datatypes::INT, schema_fields::DEFAULT: 0 };
+    }
+    if kind == types::KIND_FLOAT {
+        return { fields::TYPE: datatypes::FLOAT, schema_fields::DEFAULT: 0.0 };
+    }
+    if kind == types::KIND_LIST {
+        if numbers(value) && value.len() >= 2 && value.len() <= 4 {
+            let shape = if value.len() == 2 { datatypes::VEC2 } else if value.len() == 3 { datatypes::VEC3 } else { datatypes::VEC4 };
+            return { fields::TYPE: shape, schema_fields::DEFAULT: value };
+        }
+        let of = if value.len() > 0 { spec_of(value[0]) } else { { fields::TYPE: datatypes::STRING, schema_fields::DEFAULT: "" } };
+        return { fields::TYPE: datatypes::LIST, schema_fields::OF: of, schema_fields::DEFAULT: [] };
+    }
+    if kind == types::KIND_MAP {
+        let record: any = {};
+        for key in util::keys_sorted(value) {
+            record[key] = spec_of(value[key]);
+        }
+        return { fields::TYPE: datatypes::RECORD, schema_fields::FIELDS: record, schema_fields::DEFAULT: {} };
+    }
+    { fields::TYPE: datatypes::STRING, schema_fields::DEFAULT: "" }
+}
+
+fn numbers(list: any) -> bool {
+    for one in list {
+        let kind = one.kind();
+        if kind != types::KIND_INT && kind != types::KIND_FLOAT {
+            return false;
+        }
+    }
+    true
+}
+
+/// The fields the Inspector shows for the part picked: the type's schema at
+/// the top of a record asset, else what the definition holds there.
+pub fn fields_shown(state: editor::State) -> any {
+    let held = state.asset;
+    let schema = if held.focus.len() == 0 { assets::schema(held.type) } else { nil };
+    let here = get(state, held.focus);
+    let out: any = {};
+    if schema != nil {
+        for field in schema.keys() {
+            out[field] = schema[field];
+        }
+        return out;
+    }
+    if here == nil || here.kind() != types::KIND_MAP {
+        return out;
+    }
+    for key in util::keys_sorted(here) {
+        if key != fields::TYPE {
+            out[key] = spec_of(here[key]);
+        }
+    }
+    out
+}

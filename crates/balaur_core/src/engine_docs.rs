@@ -171,6 +171,11 @@ pub(crate) fn document_assets(m: &mut balaur_script::Module<Engine>) {
     m.module_doc(
         "Asset definitions by reference: a project path, `file#entry` for one entry, `#id` for a scene block, or `id://<id>` from `assets/index.toml`. A script gets the definition table.",
     );
+    m.records(&[(
+        "AssetType",
+        "{ name: string, directory: string, record: bool }",
+        "A registered asset type: its name, the project-relative directory its files belong in (empty for none), and whether a schema describes it.",
+    )]);
     m.describe(&[
         (words::functions::LOAD, &[], "(reference: string) -> map", "The definition table behind a reference, from the cache: the script's own copy, so editing it disturbs no other holder. An error when the reference resolves to nothing; `reload` first for a fresh read of the file."),
         (words::functions::EXISTS, &[], "(reference: string) -> bool", "Whether a reference resolves to a definition that is really there; false rather than an error when it does not."),
@@ -179,6 +184,7 @@ pub(crate) fn document_assets(m: &mut balaur_script::Module<Engine>) {
         (words::modules::SAVE, &[], "(reference: string, definition: any)", "Write a definition table to the project-relative file a reference names; an error unless it names a whole file."),
         (words::functions::DIRECTORY, &[], "(type_name: string) -> string", "The project-relative directory files of an asset type belong in; empty when the type is unknown or declared none."),
         ("schema", &[], "(type_name: string) -> map?", "The properties a record asset type holds, in the order it writes them; nil for a type that is not a record."),
+        ("types", &[], "() -> [AssetType]", "Every registered asset type, in the order the build registered them: what an editor offers to make a new one of."),
         ("kind_of", &[], "(path: string) -> string", "Which importer kind a file is by its extension — `texture`, `audio`, `font` or `model` — or empty for one none claims. A `.ttf`, `.otf`, `.ttc` or `.fnt` is a font."),
         (words::functions::RENAME, &[], "(from: string, to: string) -> [string]", "Move a file or directory and rewrite every reference to it in the project's `.toml` files, comments kept; answers the files rewritten. Paths as `fs.*` takes them, so an editor refactors the game it has open by absolute path. Script sources are not rewritten: a path in a `.bs` is the script's own value, and `id://` is the reference that survives a move."),
     ]);

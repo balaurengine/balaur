@@ -13,7 +13,7 @@ pub class Viewer {
 impl Viewer {
     pub fn init() {
         self.editor = scene::root().get_node("Editor").script;
-        events::listen(self.node, RESIZED, self.node.get_node("Picture"));
+        events::listen(self.node, RESIZED, self.node.get_node("Body/Main/Picture"));
     }
 
     /// The picture's room moved: its frame is fitted to it again.
@@ -24,6 +24,16 @@ impl Viewer {
     /// A button, named for what it does.
     pub fn pressed(_value: any, node: Node) {
         self.editor.unwrap().viewer_pressed(node.name());
+    }
+
+    /// The canvas's `view` heard the pointer: a move, the wheel or a pinch.
+    pub fn canvas_pointer(said: any) {
+        self.editor.unwrap().viewer_pointer(said);
+    }
+
+    /// The asset's text beside the editor, as it is typed.
+    pub fn text_typed(value: any) {
+        self.editor.unwrap().viewer_text(value.as_str());
     }
 
     /// The sample line a face is tried on, as it is typed.

@@ -2,6 +2,7 @@
 // section, property and value, with the marks and notes each carries. Placing
 // and drawing them is `inspector`'s.
 
+use assetdoc;
 use editor;
 use events;
 use form;
@@ -16,6 +17,7 @@ use selection;
 use shell;
 use style;
 use util;
+use viewer;
 use words::asset_kinds;
 use words::command;
 use words::datatypes;
@@ -40,6 +42,16 @@ internal fn walk(state: &mut editor::State) {
     form.properties = {};
     form.removing = nil;
     form.plugin_values = {};
+    if assetdoc::showing(state) || viewer::up(state) {
+        form.node = scene::root();
+        form.script_rel = "";
+        if assetdoc::showing(state) {
+            asset_section(state);
+        } else {
+            file_section(state);
+        }
+        return;
+    }
     let node = model::selected_node(state);
     form.node = node;
     form.script_rel = inspector::as_text(model::script_rel(node));
@@ -49,6 +61,43 @@ internal fn walk(state: &mut editor::State) {
     component_sections(state);
     script_section(state, node);
     plugin_sections(state, node);
+}
+
+// The open asset's rows: what the part picked holds, by the type's schema
+// where it has one, else by what each value is.
+fn asset_section(state: &mut editor::State) {
+    let held = state.asset;
+    let fields = assetdoc::fields_shown(state);
+    if fields.keys().len() == 0 {
+        note_line(state, inspector::row_height(state), roles::TEXT_NOTE, "nothing to set here: pick a part of it, or open its text");
+        return;
+    }
+    let query = search::query(state, tabs::INSPECTOR);
+    for field in fields.keys() {
+        if query != "" && !property_matches(query, field) {
+            continue;
+        }
+        let spec = util::map_or_empty(fields[field]);
+        let path: [any] = [];
+        for step in held.focus {
+            path.push(step);
+        }
+        path.push(field);
+        let found = assetdoc::get(state, path);
+        let value = if found == nil { spec[schema_fields::DEFAULT] } else { found };
+        walk_value(state, inspector::at_top(assetdoc::COMPONENT, field, value), spec, value);
+    }
+}
+
+// What a file that is not an asset is: a line per fact, read off the file.
+fn file_section(state: &mut editor::State) {
+    for one in viewer::facts(state) {
+        fixed_line(state, "@file.{one[0]}", form::Row {
+            label: one[0],
+            height: inspector::row_height(state),
+            controls: [ui::Control { kind: ui::WIDGET_LABEL, role: roles::TEXT_NOTE, grow: 1, truncate: true, text: one[1], tooltip: one[1] }],
+        });
+    }
 }
 
 fn blank() -> inspector::AtTop {

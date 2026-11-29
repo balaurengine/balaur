@@ -1,0 +1,100 @@
+// What a new asset of each type starts as: the least a definition holds to
+// load, with the schema's defaults filled in for a record type. A type this
+// file does not know starts as its `type` alone.
+
+use util;
+use words::asset_types;
+use words::fields;
+use words::schema_fields;
+
+/// A new definition of `type_name`.
+pub fn starter(type_name: str) -> any {
+    let out: any = { fields::TYPE: type_name };
+    let schema = assets::schema(type_name);
+    if schema != nil {
+        for field in schema.keys() {
+            let spec = util::map_or_empty(schema[field]);
+            if spec.has(schema_fields::DEFAULT) {
+                out[field] = spec[schema_fields::DEFAULT];
+            }
+        }
+        return out;
+    }
+    let own = own_start(type_name);
+    for key in own.keys() {
+        out[key] = own[key];
+    }
+    out
+}
+
+// The types with no schema, each started where it loads and draws nothing.
+fn own_start(type_name: str) -> any {
+    let own: any = {};
+    if type_name == asset_types::SPRITE_SHEET {
+        own = { TEXTURE: "", FRAMES: [] };
+    }
+    if type_name == asset_types::TILESET {
+        own = { TEXTURE: "", TILE_SIZE: 16, COLUMNS: 1 };
+    }
+    if type_name == asset_types::ANIMATION_LIBRARY {
+        own = { CLIPS: {} };
+    }
+    if type_name == asset_types::STATE_MACHINE {
+        own = { START: IDLE, STATES: { IDLE: "" }, TRANSITIONS: [] };
+    }
+    if type_name == asset_types::MATERIAL {
+        own = { PARAMS: {} };
+    }
+    if type_name == asset_types::PATH2D {
+        own = { CLOSED: false, POINTS: [[0.0, 0.0], [1.0, 0.0]] };
+    }
+    if type_name == asset_types::PATH3D {
+        own = { CLOSED: false, POINTS: [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]] };
+    }
+    if type_name == asset_types::MESH {
+        own = { KIND: BOX };
+    }
+    if type_name == asset_types::HEIGHTFIELD {
+        own = { ROWS: 2, COLUMNS: 2, HEIGHTS: [0.0, 0.0, 0.0, 0.0] };
+    }
+    if type_name == asset_types::VOXELS {
+        own = { SIZE: [1.0, 1.0, 1.0], CELLS: [[0, 0, 0]] };
+    }
+    if type_name == asset_types::SKELETON_PROFILE {
+        own = { BONES: [] };
+    }
+    if type_name == asset_types::BONE_MAP {
+        own = { BONES: {} };
+    }
+    if type_name == asset_types::WIDGET_THEME {
+        own = { COLORS: {}, SIZES: {} };
+    }
+    if type_name == asset_types::MULTIMESH {
+        own = { MESH: { fields::TYPE: asset_types::MESH, KIND: BOX }, INSTANCES: [] };
+    }
+    own
+}
+
+const TEXTURE: str = "texture";
+const FRAMES: str = "frames";
+const TILE_SIZE: str = "tile_size";
+const COLUMNS: str = "columns";
+const CLIPS: str = "clips";
+const START: str = "start";
+const IDLE: str = "idle";
+const STATES: str = "states";
+const TRANSITIONS: str = "transitions";
+const PARAMS: str = "params";
+const CLOSED: str = "closed";
+const POINTS: str = "points";
+const KIND: str = "kind";
+const BOX: str = "box";
+const ROWS: str = "rows";
+const HEIGHTS: str = "heights";
+const SIZE: str = "size";
+const CELLS: str = "cells";
+const BONES: str = "bones";
+const COLORS: str = "colors";
+const SIZES: str = "sizes";
+const MESH: str = "mesh";
+const INSTANCES: str = "instances";

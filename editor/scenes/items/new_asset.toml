@@ -1,0 +1,9 @@
+# One row of the Assets dock's New menu: an asset type, named for it.
+
+[[nodes]]
+id = "new_asset_row"
+name = "Type"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../..", value = "new_picked" }] }
+[nodes.widget]
+kind = "button"
+role = "action_tree"

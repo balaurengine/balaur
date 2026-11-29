@@ -1,6 +1,7 @@
 // The open documents, a tab each in the order they opened: `scene:<path>`,
 // `file:<path>`, `script` and `events`. `state.doctab` is the kind showing.
 
+use assetdoc;
 use editor;
 use history;
 use model;
@@ -29,6 +30,8 @@ pub const IMAGE: str = "image";
 pub const FONT: str = "font";
 pub const AUDIO: str = "audio";
 pub const MODEL: str = "model";
+/// A `.toml` declaring a `type`: an asset definition, in its asset editor.
+pub const ASSET: str = "asset";
 pub const OTHER: str = "other";
 
 const SCRIPT_FILE: str = ".bs";
@@ -122,6 +125,9 @@ pub fn show(state: &mut editor::State, id: str) {
 fn show_file(state: &mut editor::State, rel: str) {
     add(state, file_id(rel));
     state.file_rel = rel;
+    if kind_of(state, rel) == ASSET {
+        assetdoc::hold(state, rel);
+    }
     shell::open_doc(state, tabs::FILE);
 }
 
@@ -158,7 +164,10 @@ pub fn kind_of(state: editor::State, rel: str) -> str {
     }
     if lower.ends_with(SETTINGS_FILE) {
         let parsed = toml::parse(fs::read(state.game_root + "/" + rel).or(""));
-        return if parsed != nil && parsed[NODES] != nil { SCENE } else { TEXT };
+        if parsed != nil && parsed[NODES] != nil {
+            return SCENE;
+        }
+        return if assetdoc::type_of(state, rel) != "" { ASSET } else { TEXT };
     }
     if lower.ends_with(JSON_FILE) {
         return TEXT;

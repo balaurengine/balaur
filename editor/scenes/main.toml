@@ -1038,48 +1038,123 @@ kind = "column"
 role = "sheet_doc"
 grow = 1
 
+# The shared chip strip every document carries: modes, toggles and the view,
+# then the Text chip and the zoom. See scripts/strip.bs.
 [[nodes]]
-id = "viewer_head"
-name = "Head"
+id = "viewer_strip"
+name = "Strip"
+parent = "viewer"
+script = { source = "scripts/panels/strip.bs" }
+[nodes.widget]
+kind = "scroll"
+role = "header_stage"
+[nodes.widget_scroll]
+axis = "horizontal"
+
+[[nodes]]
+id = "viewer_strip_row"
+name = "Row"
+parent = "viewer_strip"
+[nodes.widget]
+kind = "row"
+role = "header_stage"
+grow = 1
+[nodes.widget_layout]
+align_items = "center"
+
+[[nodes]]
+id = "viewer_strip_modes"
+name = "Modes"
+parent = "viewer_strip_row"
+[nodes.widget]
+kind = "row"
+role = "layout_chips"
+[nodes.widget_layout]
+align_items = "center"
+
+[[nodes]]
+id = "viewer_strip_toggles"
+name = "Toggles"
+parent = "viewer_strip_row"
+[nodes.widget]
+kind = "row"
+role = "layout_chips"
+[nodes.widget_layout]
+align_items = "center"
+
+[[nodes]]
+id = "viewer_strip_view"
+name = "View"
+parent = "viewer_strip_row"
+[nodes.widget]
+kind = "row"
+role = "layout_chips"
+[nodes.widget_layout]
+align_items = "center"
+
+[[nodes]]
+id = "viewer_strip_spring"
+name = "Spring"
+parent = "viewer_strip_row"
+[nodes.widget]
+kind = "row"
+grow = 1
+interactive = false
+
+[[nodes]]
+id = "viewer_strip_right"
+name = "Right"
+parent = "viewer_strip_row"
+[nodes.widget]
+kind = "row"
+role = "layout_chips"
+[nodes.widget_layout]
+align_items = "center"
+
+# The editor's own room, then the file's text beside it while Text is on.
+[[nodes]]
+id = "viewer_body"
+name = "Body"
 parent = "viewer"
 [nodes.widget]
 kind = "row"
-role = "header_doc"
-[nodes.widget_layout]
-align_items = "center"
-
-[[nodes]]
-id = "viewer_title"
-name = "Title"
-parent = "viewer_head"
-[nodes.widget]
-kind = "label"
-role = "text_code_caption"
-
-[[nodes]]
-id = "viewer_info"
-name = "Info"
-parent = "viewer_head"
-[nodes.widget]
-kind = "label"
-role = "text_code_caption"
+role = "layout_split"
 grow = 1
+interactive = false
 
-# The room a picture is centred in, and its frame, sized by the viewer to the
-# picture fitted or at its own pixels, the checker under what is see-through.
 [[nodes]]
-id = "viewer_picture"
-name = "Picture"
-parent = "viewer"
-visible = false
+id = "viewer_main"
+name = "Main"
+parent = "viewer_body"
 [nodes.widget]
 kind = "column"
 grow = 1
-width_percent = 100.0
 interactive = false
-[nodes.widget_layout]
-align_items = "center"
-justify = "center"
+
+# The zoom canvas: a `view` that hears the wheel and the pointer, and the
+# picture laid over it at the zoom and the pan. See scripts/canvas.bs.
+[[nodes]]
+id = "viewer_picture"
+name = "Picture"
+parent = "viewer_main"
+visible = false
+[nodes.widget]
+kind = "stack"
+grow = 1
+width_percent = 100.0
+padding = 0.0
+fill = "none"
+[nodes.widget_box]
+overflow = "hidden"
+
+[[nodes]]
+id = "viewer_sense"
+name = "Sense"
+parent = "viewer_picture"
+bindings = { rows = [{ event = "emitted:view_pointer", action = "call", target = "../../../..", value = "canvas_pointer" }] }
+[nodes.widget]
+kind = "view"
+anchor = "fill"
 
 [[nodes]]
 id = "viewer_frame"
@@ -1090,6 +1165,7 @@ kind = "stack"
 interactive = false
 padding = 0.0
 fill = "none"
+absolute = true
 
 [[nodes]]
 id = "viewer_checker"
@@ -1098,6 +1174,7 @@ parent = "viewer_frame"
 [nodes.widget]
 kind = "image"
 anchor = "fill"
+interactive = false
 [nodes.widget_image]
 image = "assets/checker.png"
 fit = "fill"
@@ -1109,13 +1186,39 @@ parent = "viewer_frame"
 [nodes.widget]
 kind = "image"
 anchor = "fill"
+interactive = false
+[nodes.widget_image]
+fit = "fill"
+
+# A line per cell edge once a pixel is big enough to see, and the boxes an
+# asset editor draws over the picture: frames, tiles, slices.
+[[nodes]]
+id = "viewer_grid"
+name = "Grid"
+parent = "viewer_frame"
+visible = false
+[nodes.widget]
+kind = "image"
+anchor = "fill"
+interactive = false
 [nodes.widget_image]
 fit = "fill"
 
 [[nodes]]
+id = "viewer_marks"
+name = "Marks"
+parent = "viewer_frame"
+[nodes.widget]
+kind = "stack"
+anchor = "fill"
+interactive = false
+padding = 0.0
+fill = "none"
+
+[[nodes]]
 id = "viewer_sample"
 name = "Sample"
-parent = "viewer"
+parent = "viewer_main"
 visible = false
 [nodes.widget]
 kind = "column"
@@ -1125,7 +1228,7 @@ role = "layout_form"
 id = "viewer_sample_try"
 name = "Try"
 parent = "viewer_sample"
-bindings = { rows = [{ event = "emitted:value_changed", action = "call", target = "../..", value = "sample_typed" }] }
+bindings = { rows = [{ event = "emitted:value_changed", action = "call", target = "../../../..", value = "sample_typed" }] }
 [nodes.widget]
 kind = "text_field"
 role = "input_dock"
@@ -1156,75 +1259,101 @@ parent = "viewer_sample"
 kind = "label"
 font_size = 12.0
 
+# What an asset editor draws that is not a picture: rows, a sheet of widgets,
+# a waveform. Each editor fills it; see scripts/viewer.bs.
 [[nodes]]
-id = "viewer_actions"
-name = "Actions"
-parent = "viewer"
+id = "viewer_room"
+name = "Room"
+parent = "viewer_main"
 visible = false
 [nodes.widget]
-kind = "row"
-role = "layout_actions"
-[nodes.widget_layout]
-align_items = "center"
+kind = "scroll"
+grow = 1
 
 [[nodes]]
-id = "viewer_fit"
-name = "fit"
-parent = "viewer_actions"
-bindings = { rows = [{ event = "pointer_click", action = "call", target = "../..", value = "pressed" }] }
+id = "viewer_room_rows"
+name = "Rows"
+parent = "viewer_room"
 [nodes.widget]
-kind = "button"
-role = "chip"
-text = "Fit"
-
-[[nodes]]
-id = "viewer_actual"
-name = "actual"
-parent = "viewer_actions"
-bindings = { rows = [{ event = "pointer_click", action = "call", target = "../..", value = "pressed" }] }
-[nodes.widget]
-kind = "button"
-role = "chip"
-text = "100 %"
-
-[[nodes]]
-id = "viewer_double"
-name = "double"
-parent = "viewer_actions"
-bindings = { rows = [{ event = "pointer_click", action = "call", target = "../..", value = "pressed" }] }
-[nodes.widget]
-kind = "button"
-role = "chip"
-text = "200 %"
-
-[[nodes]]
-id = "viewer_play"
-name = "play"
-parent = "viewer_actions"
-bindings = { rows = [{ event = "pointer_click", action = "call", target = "../..", value = "pressed" }] }
-[nodes.widget]
-kind = "button"
-role = "chip"
-text = "Play"
-
-[[nodes]]
-id = "viewer_stop"
-name = "stop"
-parent = "viewer_actions"
-bindings = { rows = [{ event = "pointer_click", action = "call", target = "../..", value = "pressed" }] }
-[nodes.widget]
-kind = "button"
-role = "chip"
-text = "Stop"
+kind = "column"
+role = "layout_form"
+width_percent = 100.0
 
 [[nodes]]
 id = "viewer_note"
 name = "Note"
-parent = "viewer"
+parent = "viewer_main"
 visible = false
+[nodes.widget]
+kind = "column"
+role = "layout_form"
+grow = 1
+[nodes.widget_layout]
+align_items = "center"
+justify = "center"
+
+[[nodes]]
+id = "viewer_note_says"
+name = "Says"
+parent = "viewer_note"
 [nodes.widget]
 kind = "label"
 role = "text_note"
+
+[[nodes]]
+id = "viewer_note_open"
+name = "open_text"
+parent = "viewer_note"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../../..", value = "pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "chip"
+text = "Open as text"
+
+# The file's TOML beside the editor, edited in place: a table that parses
+# and keeps its type replaces the asset.
+[[nodes]]
+id = "viewer_text"
+name = "Text"
+parent = "viewer_body"
+visible = false
+[nodes.widget]
+kind = "column"
+width_percent = 42.0
+interactive = false
+
+[[nodes]]
+id = "viewer_text_code"
+name = "Code"
+parent = "viewer_text"
+bindings = { rows = [{ event = "emitted:value_changed", action = "call", target = "../../../..", value = "text_typed" }] }
+[nodes.widget]
+kind = "code"
+role = "input_code"
+grow = 1
+[nodes.widget_code]
+language = "toml"
+gutter_width = 34
+
+[[nodes]]
+id = "viewer_text_says"
+name = "Says"
+parent = "viewer_text"
+[nodes.widget]
+kind = "label"
+role = "text_note"
+
+# Where a document that plays keeps its play bar.
+[[nodes]]
+id = "viewer_foot"
+name = "Foot"
+parent = "viewer"
+visible = false
+[nodes.widget]
+kind = "row"
+role = "header_stage"
+[nodes.widget_layout]
+align_items = "center"
 
 # The centre with no document open: where to open one.
 [[nodes]]

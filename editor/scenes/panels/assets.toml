@@ -84,6 +84,19 @@ role = "action_dock"
 text = "import"
 tooltip = "Bring in a model, a sprite or a level"
 
+# A new asset of any registered type, written with its defaults where the
+# type keeps its files and opened; one row per `assets::types()` entry.
+[[nodes]]
+id = "new_asset"
+name = "New"
+parent = "tools"
+[nodes.widget]
+kind = "menu"
+role = "action_dock"
+tooltip = "Make a new asset"
+[nodes.widget_button]
+icon = "plus"
+
 [[nodes]]
 id = "folder"
 name = "Folder"

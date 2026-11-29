@@ -66,6 +66,28 @@ pub(crate) fn assets_directory(eng: &Engine, args: &[Value]) -> Result<Value> {
     Ok(Value::Str(crate::assets::directory(eng, text(args, 0)?)))
 }
 
+/// Every registered asset type, in registration order: its name, where its
+/// files belong, and whether it is a record a schema describes.
+pub(crate) fn assets_types(eng: &Engine, _args: &[Value]) -> Result<Value> {
+    let Some(registry) = eng.try_resource::<crate::assets::AssetTypeRegistry>() else {
+        return Ok(Value::List(Vec::new()));
+    };
+    let registry = registry.borrow();
+    Ok(Value::List(
+        registry
+            .0
+            .iter()
+            .map(|(name, kind)| {
+                Value::Map(vec![
+                    (keys::NAME.into(), Value::text(name)),
+                    (words::functions::DIRECTORY.into(), Value::text(&kind.directory)),
+                    (keys::RECORD.into(), Value::Bool(kind.schema.is_some())),
+                ])
+            })
+            .collect(),
+    ))
+}
+
 /// Which importer kind a file belongs to by its extension: `texture`,
 /// `audio`, `font` or `model`, or empty for a file none claims.
 pub(crate) fn assets_kind_of(_: &Engine, args: &[Value]) -> Result<Value> {

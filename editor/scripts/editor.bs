@@ -3,6 +3,8 @@
 // `state`, its one `State`.
 
 use anim;
+use assetdoc;
+use canvas;
 use arrange;
 use bench;
 use bonemap;
@@ -104,9 +106,8 @@ pub class State {
     internal file_rel: str = "",
     // The words the font viewer tries a face on; empty is its sample.
     internal viewer_sample: str = "",
-    // The image viewer's scale: 0 fits the picture to the sheet, else its own
-    // pixels times this.
-    internal viewer_scale: float = 0.0,
+    // A file "Open as text" put in the code sheet, whatever its kind.
+    internal text_forced: str = "",
     // Each open scene not showing, by its path: its text, undo and selection.
     internal parked: any,
     internal zoom: float = 100.0,
@@ -341,6 +342,8 @@ pub class State {
     internal machine: statemachine::StatemachineState,
     internal tiles: tiles::TilesState,
     internal anim: anim::AnimState,
+    internal asset: assetdoc::AssetDocState,
+    internal canvas: canvas::CanvasState,
     internal debug: shell::DebugState,
     events: events::EventsState,
     internal exporter: exporter::ExporterState,
@@ -461,6 +464,8 @@ pub fn fresh_state() -> State {
         machine: statemachine::state(),
         tiles: tiles::state(),
         anim: anim::state(),
+        asset: assetdoc::state(),
+        canvas: canvas::state(),
         debug: shell::debug_state(),
         events: events::state(),
         exporter: exporter::state(),
@@ -964,6 +969,10 @@ impl Editor {
     pub fn viewer_pressed(name: str) { viewer::pressed(self.state, name); }
     pub fn viewer_sample(text: str) { viewer::sample(self.state, text); }
     pub fn viewer_refit() { viewer::fill(self.state); }
+    pub fn viewer_pointer(said: any) { viewer::canvas_pointer(self.state, said); }
+    pub fn viewer_text(text: str) { viewer::text_typed(self.state, text); }
+    /// A document's chip strip, by the chip's group and key.
+    pub fn strip_pressed(group: str, key: str) { viewer::strip_pressed(self.state, group, key); }
     /// A document's tab picked or closed, by the tile it sits in.
     pub fn doc_picked(tile: str) { documents::show(self.state, documents::id_of_tile(self.state, tile)); signals::bars(self.state); }
     pub fn doc_closed(tile: str) { documents::close(self.state, documents::id_of_tile(self.state, tile)); signals::bars(self.state); }
@@ -1046,6 +1055,7 @@ impl Editor {
     pub fn assets_pick(row: str) { dock::assets_pick(self.state, row); }
 
     pub fn assets_pressed(name: str, value: str) { dock::assets_pressed(self.state, name, value); }
+    pub fn assets_new(type_name: str) { dock::new_asset(self.state, type_name); }
 
     /// The Library panel's cards or templates, its kind, and what a pick places.
     pub fn library_view() -> library::View { library::view(self.state) }

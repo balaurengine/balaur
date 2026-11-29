@@ -1,0 +1,92 @@
+// The chip strip every document carries, as the viewport has: modes, then
+// toggles, then the view, and the Text chip and the zoom at the far end. A
+// chip is `scenes/items/chip.toml` in the `chip` role, lit while it is on.
+
+const CHIP_SCENE: str = "scenes/items/chip.toml";
+
+/// The strip's groups, left to right.
+pub const MODES: str = "Modes";
+pub const TOGGLES: str = "Toggles";
+pub const VIEW: str = "View";
+pub const RIGHT: str = "Right";
+
+/// One chip: its key, what it says, whether it is lit, and its tooltip.
+pub struct Chip {
+    pub key: str,
+    pub label: str,
+    pub on: bool,
+    pub tooltip: str,
+}
+
+pub fn chip(key: str, label: str, on: bool, tooltip: str) -> Chip {
+    Chip { key: key, label: label, on: on, tooltip: tooltip }
+}
+
+/// What a strip holds, a list of chips per group.
+pub struct Groups {
+    pub modes: [Chip],
+    pub toggles: [Chip],
+    pub view: [Chip],
+    pub right: [Chip],
+}
+
+pub fn empty() -> Groups {
+    Groups { modes: [], toggles: [], view: [], right: [] }
+}
+
+/// Fill the strip at `host` with `groups`; a group with no chips is hidden.
+pub fn fill(host: str, groups: Groups) {
+    let row = scene::root().get_node(host + "/Row");
+    if !row.is_valid() {
+        return;
+    }
+    fill_group(row.get_node(MODES), groups.modes);
+    fill_group(row.get_node(TOGGLES), groups.toggles);
+    fill_group(row.get_node(VIEW), groups.view);
+    fill_group(row.get_node(RIGHT), groups.right);
+}
+
+fn fill_group(group: Node, chips: [Chip]) {
+    if !group.is_valid() {
+        return;
+    }
+    let items: [scene::RepeatItem] = [];
+    for one in chips {
+        items.push(scene::RepeatItem { key: one.key, scene: CHIP_SCENE });
+    }
+    let nodes = scene::repeat(group, items);
+    for at in 0..chips.len() {
+        let one = chips[at];
+        let node = nodes[at];
+        if node.widget.text != one.label {
+            node.widget.text = one.label;
+        }
+        if node.widget.tooltip != one.tooltip {
+            node.widget.tooltip = one.tooltip;
+        }
+        if node.widget_check.checked != one.on {
+            node.widget_check.checked = one.on;
+        }
+    }
+    group.set_visible(chips.len() > 0);
+}
+
+/// The zoom at the far end: out, the scale (which fits), and in.
+pub fn zoom_chips(scale: float, fitted: bool) -> [Chip] {
+    let shown = if fitted { "Fit" } else { "{math::round(scale * 100.0) as int} %" };
+    [
+        chip(ZOOM_OUT, "−", false, "Zoom out (wheel)"),
+        chip(ZOOM_FIT, shown, fitted, "Fit to the room (F)"),
+        chip(ZOOM_IN, "+", false, "Zoom in (wheel)"),
+    ]
+}
+
+pub const ZOOM_OUT: str = "zoom_out";
+pub const ZOOM_FIT: str = "zoom_fit";
+pub const ZOOM_IN: str = "zoom_in";
+/// The chip that shows the file's text beside the editor.
+pub const TEXT: str = "text";
+
+pub fn text_chip(on: bool) -> Chip {
+    chip(TEXT, "Text", on, "The file's TOML beside the editor")
+}

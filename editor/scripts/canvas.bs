@@ -1,0 +1,174 @@
+// The zoom canvas every picture-drawn editor shares: a picture at a scale
+// over a room, the wheel zooming on the pointer, a drag panning, F fitting,
+// and a pixel grid once a pixel is big enough to see. The image, the sprite
+// sheet, the tile set and the glyph grid draw on it.
+
+use editor;
+
+const PICTURE: str = "/Main/Picture";
+const GRID_PICTURE: str = "assets/pixel_grid.png";
+// Texels one cell of the grid picture spans.
+const GRID_CELL: float = 16.0;
+// The scale past which a pixel's edges are drawn.
+const GRID_FROM: float = 8.0;
+
+const WHEEL_STEP: float = 1.15;
+const SMALLEST: float = 0.05;
+const LARGEST: float = 64.0;
+
+/// Left, right and middle, as `input::mouse_down` counts them.
+pub const LEFT_BUTTON: int = 0;
+pub const MIDDLE_BUTTON: int = 2;
+
+/// The canvas's own state: the scale picked (0 fits), the pan from the
+/// fitted centre, the pointer's last place, whether a drag pans, and the
+/// picture's own pixel size and where it was drawn.
+pub class CanvasState {
+    internal scale: float,
+    internal pan: Vec2,
+    internal pointer: Vec2?,
+    internal panning: bool,
+    internal grid: bool,
+    internal pixels: Vec2,
+    internal origin: Vec2,
+    internal drawn: float,
+}
+
+pub fn state() -> CanvasState {
+    CanvasState { scale: 0.0, pan: vec2(0.0, 0.0), pointer: nil, panning: false, grid: true, pixels: vec2(0.0, 0.0), origin: vec2(0.0, 0.0), drawn: 1.0 }
+}
+
+/// Back to fitted and centred: what a newly shown picture starts at.
+pub fn reset(state: &mut editor::State) {
+    state.canvas.scale = 0.0;
+    state.canvas.pan = vec2(0.0, 0.0);
+}
+
+/// The scale the picture is drawn at: the one picked, or the fit.
+pub fn shown_scale(state: editor::State) -> float {
+    state.canvas.drawn
+}
+
+/// Draw `path`, `pixels` big, on the canvas under `host`: its frame placed at
+/// the scale and the pan, the checker and the grid cut to it.
+pub fn frame(state: &mut editor::State, host: Node, path: str, pixels: Vec2) {
+    let room = host.get_node(PICTURE.slice(1, PICTURE.len()));
+    let drawn = ui::widget_rect(room);
+    let held = state.canvas;
+    held.pixels = pixels;
+    if pixels.x <= 0.0 || pixels.y <= 0.0 || drawn == nil {
+        return;
+    }
+    let space = drawn.unwrap();
+    let fit = math::min(space.width / pixels.x, space.height / pixels.y);
+    let scale = if held.scale > 0.0 { held.scale } else { fit };
+    held.drawn = scale;
+    let width = pixels.x * scale;
+    let height = pixels.y * scale;
+    let left = (space.width - width) / 2.0 + held.pan.x;
+    let top = (space.height - height) / 2.0 + held.pan.y;
+    held.origin = vec2(space.x + left, space.y + top);
+    let frame = room.get_node("Frame");
+    frame.patch_component("widget", { "inset": [left, top, -1.0, -1.0], "width": width, "height": height });
+    let shown = frame.get_node("Shown");
+    if shown.widget_image.image != path {
+        shown.widget_image.image = path;
+    }
+    frame.get_node("Checker").widget_image.region = [0.0, 0.0, width, height];
+    let grid = frame.get_node("Grid");
+    let lined = held.grid && scale >= GRID_FROM;
+    grid.set_visible(lined);
+    if lined {
+        if grid.widget_image.image != GRID_PICTURE {
+            grid.widget_image.image = GRID_PICTURE;
+        }
+        grid.widget_image.region = [0.0, 0.0, pixels.x * GRID_CELL, pixels.y * GRID_CELL];
+    }
+}
+
+/// The picture's pixel under a point in the window, or nil off the picture.
+pub fn pixel_at(state: editor::State, at: Vec2) -> Vec2? {
+    let held = state.canvas;
+    let x = (at.x - held.origin.x) / held.drawn;
+    let y = (at.y - held.origin.y) / held.drawn;
+    if x < 0.0 || y < 0.0 || x >= held.pixels.x || y >= held.pixels.y {
+        return nil;
+    }
+    vec2(math::floor(x), math::floor(y))
+}
+
+/// Where a pixel of the picture lands in the frame's own space.
+pub fn in_frame(state: editor::State, pixel: Vec2) -> Vec2 {
+    vec2(pixel.x * state.canvas.drawn, pixel.y * state.canvas.drawn)
+}
+
+/// What the `view` under the picture heard: the wheel zooms on the pointer
+/// and a move with the middle button, or the left one when `left_pans`,
+/// pans. Answers whether the canvas moved.
+pub fn pointer(state: &mut editor::State, said: any, left_pans: bool) -> bool {
+    let held = state.canvas;
+    let what = said["what"].as_str();
+    let at = said["at"];
+    let place = vec2(at["x"].as_float(), at["y"].as_float());
+    if what == "wheel" {
+        let turn = said["turn"];
+        let amount = if turn == nil { 0.0 } else { turn["y"].as_float() };
+        if amount == 0.0 {
+            return false;
+        }
+        zoom_at(state, place, if amount > 0.0 { WHEEL_STEP } else { 1.0 / WHEEL_STEP });
+        return true;
+    }
+    if what != "move" {
+        return false;
+    }
+    let dragging = input::mouse_down(MIDDLE_BUTTON) || (left_pans && input::mouse_down(LEFT_BUTTON));
+    let last = held.pointer;
+    held.pointer = place;
+    if !dragging || last == nil {
+        held.panning = false;
+        return false;
+    }
+    held.panning = true;
+    let was = last.unwrap();
+    held.pan = vec2(held.pan.x + place.x - was.x, held.pan.y + place.y - was.y);
+    true
+}
+
+/// Zoom by `factor` keeping the picture's point under `at` where it is.
+pub fn zoom_at(state: &mut editor::State, at: Vec2, factor: float) {
+    let held = state.canvas;
+    let before = held.drawn;
+    let after = math::clamp(before * factor, SMALLEST, LARGEST);
+    // The point under the pointer, in picture pixels, stays under it.
+    let px = (at.x - held.origin.x) / before;
+    let py = (at.y - held.origin.y) / before;
+    let moved_x = px * (after - before);
+    let moved_y = py * (after - before);
+    // The frame is centred, so growing it moves its corner by half the growth.
+    let grow_x = held.pixels.x * (after - before) / 2.0;
+    let grow_y = held.pixels.y * (after - before) / 2.0;
+    held.pan = vec2(held.pan.x - moved_x + grow_x, held.pan.y - moved_y + grow_y);
+    held.scale = after;
+}
+
+/// A zoom chip: out and in step about the middle, and the scale chip fits.
+pub fn zoom_chip(state: &mut editor::State, factor: float) {
+    let held = state.canvas;
+    if factor == 0.0 {
+        reset(state);
+        return;
+    }
+    let middle = vec2(held.origin.x + held.pixels.x * held.drawn / 2.0, held.origin.y + held.pixels.y * held.drawn / 2.0);
+    zoom_at(state, middle, factor);
+}
+
+/// The zoom out and in chips' factor.
+pub fn step() -> float {
+    WHEEL_STEP * WHEEL_STEP
+}
+
+/// Whether the picked scale is the fit.
+pub fn fitted(state: editor::State) -> bool {
+    state.canvas.scale <= 0.0
+}

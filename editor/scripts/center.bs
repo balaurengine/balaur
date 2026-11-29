@@ -605,7 +605,7 @@ pub fn in_code_sheet(state: editor::State) -> bool {
         return true;
     }
     let kind = if state.doctab == tabs::FILE { documents::kind_of(state, state.file_rel) } else { "" };
-    kind == documents::CODE || kind == documents::TEXT
+    kind == documents::CODE || kind == documents::TEXT || (state.doctab == tabs::FILE && state.file_rel == state.text_forced)
 }
 
 // The file the code sheet shows: a file tab's, a shader a material opened,

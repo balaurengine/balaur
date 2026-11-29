@@ -7,6 +7,7 @@ use words::components;
 use words::roles;
 
 const RENAME_TO: str = "rename_to";
+const NEW_ROW: str = "scenes/items/new_asset.toml";
 // As many cards across as the dock holds, none narrower than this.
 const CARD_GRID: str = "repeat(auto_fill, minmax(88, 1fr))";
 
@@ -30,6 +31,24 @@ impl Assets {
         events::listen(self.node, signals::DOCKS, source);
         events::listen(self.node, signals::ASSETS_CHANGED, source);
         events::listen(self.node, signals::OUTLINE, source);
+        self.fill_new();
+    }
+
+    // The New menu's rows: every asset type the build registered.
+    fn fill_new() {
+        let menu = self.node.get_node("Tools/New");
+        if !menu.is_valid() {
+            return;
+        }
+        let types = assets::types();
+        let items: [scene::RepeatItem] = [];
+        for one in types {
+            items.push(scene::RepeatItem { key: one.name, scene: NEW_ROW });
+        }
+        let rows = scene::repeat(menu, items);
+        for at in 0..types.len() {
+            rows[at].widget.text = types[at].name.replace("_", " ");
+        }
     }
 
     /// A file was made, moved or reloaded, a card picked or an import moved on.
@@ -59,6 +78,11 @@ impl Assets {
 
     pub fn name_submitted(value: any) {
         self.editor.unwrap().assets_pressed(RENAME_TO, value.as_str());
+    }
+
+    /// A type picked from the New menu, by its row's name.
+    pub fn new_picked(_value: any, node: Node) {
+        self.editor.unwrap().assets_new(node.name());
     }
 
     pub fn pressed(_value: any, node: Node) {

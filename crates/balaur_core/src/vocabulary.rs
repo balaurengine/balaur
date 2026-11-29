@@ -192,6 +192,9 @@ pub(crate) mod words {
 pub(crate) mod keys {
     /// `fs.write`'s option for a cache's file, written unsynced.
     pub(crate) const CACHED: &str = "cached";
+    /// An `assets.types` entry's name, and whether a schema describes it.
+    pub(crate) const NAME: &str = "name";
+    pub(crate) const RECORD: &str = "record";
     pub(crate) const IGNORE: &str = "ignore";
     pub(crate) const ROWS: &str = "rows";
     pub(crate) const POSITION: &str = "position";

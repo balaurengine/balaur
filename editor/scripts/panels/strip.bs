@@ -1,0 +1,20 @@
+// A document's chip strip: a chip pressed is handed to the Editor by its
+// group and its name, and the Editor fills the strip again.
+
+use editor;
+
+pub class Strip {
+    node: Node,
+    editor: editor::Editor?,
+}
+
+impl Strip {
+    pub fn init() {
+        self.editor = scene::root().get_node("Editor").script;
+    }
+
+    /// A chip pressed, by the group it sits in and its key.
+    pub fn pressed(_value: any, node: Node) {
+        self.editor.unwrap().strip_pressed(node.parent().name(), node.name());
+    }
+}

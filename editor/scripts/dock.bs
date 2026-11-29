@@ -14,6 +14,7 @@ use session;
 use settings;
 use shell;
 use signals;
+use starters;
 use util;
 use viewport;
 use words::asset_kinds;
@@ -326,6 +327,32 @@ pub fn assets_state() -> AssetsState {
 
 fn asset_path(state: editor::State, relative_path: str) -> str {
     state.game_root + "/" + relative_path
+}
+
+/// A new asset of `type_name`, written where the type keeps its files (else in
+/// the folder showing) with what it starts as, and opened.
+pub fn new_asset(state: &mut editor::State, type_name: str) {
+    let home = assets::directory(type_name);
+    let folder = if home != "" { home } else { state.assets.directory };
+    if refuse_in_dependency(state, folder) {
+        return;
+    }
+    if folder != "" && !fs::exists(asset_path(state, folder)) {
+        fs::create_directory(asset_path(state, folder));
+    }
+    let base = if folder == "" { "new_{type_name}" } else { "{folder}/new_{type_name}" };
+    let rel = base + ".toml";
+    let number = 2;
+    while fs::exists(asset_path(state, rel)) {
+        rel = "{base}_{number}.toml";
+        number += 1;
+    }
+    assets::save(rel, starters::starter(type_name));
+    model::forget(state);
+    state.assets.selected = rel;
+    signals::changed(state, changes::ASSETS);
+    log::info("made res://{rel}");
+    documents::open_path(state, rel);
 }
 
 pub fn new_folder(state: &mut editor::State) {

@@ -2,6 +2,7 @@
 // palette, breakpoints, the pause, and the start-up states.
 
 use anim;
+use assetdoc;
 use center;
 use complete;
 use defs;
@@ -107,11 +108,19 @@ fn stepped(state: &mut editor::State, label: str, moved_or: str?) {
 }
 
 pub fn undo(state: &mut editor::State) {
+    if assetdoc::showing(state) {
+        stepped(state, command::UNDO, assetdoc::undo(state));
+        return;
+    }
     stop_for(state, command::UNDO);
     stepped(state, command::UNDO, history::undo(state));
 }
 
 pub fn redo(state: &mut editor::State) {
+    if assetdoc::showing(state) {
+        stepped(state, command::REDO, assetdoc::redo(state));
+        return;
+    }
     stop_for(state, command::REDO);
     stepped(state, command::REDO, history::redo(state));
 }

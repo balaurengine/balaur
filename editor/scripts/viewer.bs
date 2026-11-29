@@ -1,92 +1,118 @@
-// What a file tab shows when its file is not code, text, a scene or a model:
-// a picture, a face at three sizes, a sound to play, or a file's name and size.
+// What a file tab shows when its file is not code, text, a scene or a model,
+// in the frame every document shares: the chip strip over the editor's own
+// room, the file's text beside it on the Text chip, and a foot for what
+// plays. What the file is goes to the Inspector, as a node's components do.
 
+use assetdoc;
+use canvas;
 use center;
 use documents;
 use editor;
+use form;
+use signals;
+use strip;
 use util;
 use words::tabs;
 
 const PANEL: str = "Editor/Shell/Body/Centre/UpperRow/Stack/Upper/Work/Canvas/Stage/Viewer";
-const PICTURE: str = "/Picture";
-const SAMPLE: str = "/Sample";
-const ACTIONS: str = "/Actions";
-const NOTE: str = "/Note";
+const STRIP: str = "/Strip";
+const PICTURE: str = "/Body/Main/Picture";
+const SAMPLE: str = "/Body/Main/Sample";
+const ROOM: str = "/Body/Main/Room";
+const NOTE: str = "/Body/Main/Note";
+const TEXT: str = "/Body/Text";
+const FOOT: str = "/Foot";
 
-const FIT: str = "fit";
-const ACTUAL: str = "actual";
-const DOUBLE: str = "double";
 const PLAY: str = "play";
 const STOP: str = "stop";
+const OPEN_TEXT: str = "open_text";
 
 const PANGRAM: str = "The quick brown fox jumps over the lazy dog";
 const GLYPHS: str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789";
 
 const BYTES_PER_KB: float = 1024.0;
 
+/// The chips the image viewer carries.
+pub const GRID: str = "grid";
+
+/// Whether the viewer is the document showing.
+pub fn up(state: editor::State) -> bool {
+    state.doctab == tabs::FILE && !center::in_code_sheet(state)
+}
+
 /// Fill the viewer for the file showing, or hide it.
 pub fn fill(state: &mut editor::State) {
     let rel = state.file_rel;
-    let up = state.doctab == tabs::FILE && !center::in_code_sheet(state);
-    util::set_visible(PANEL, up);
-    if !up {
+    let shown = up(state);
+    util::set_visible(PANEL, shown);
+    if !shown {
         let_go();
         return;
     }
     let kind = documents::kind_of(state, rel);
-    let panel = scene::root().get_node(PANEL);
-    panel.get_node("Head/Title").widget.text = util::last_segment(rel);
-    panel.get_node("Head/Info").widget.text = info(state, rel, kind);
-    util::set_visible(PANEL + PICTURE, kind == documents::IMAGE);
-    util::set_visible(PANEL + SAMPLE, kind == documents::FONT);
-    util::set_visible(PANEL + ACTIONS, kind == documents::IMAGE || kind == documents::AUDIO);
-    util::set_visible(PANEL + NOTE, kind == documents::OTHER);
-    // The game's files are not the editor's: each is named by where it is.
     let path = state.game_root + "/" + rel;
-    if kind == documents::IMAGE {
-        frame_picture(state, panel.get_node("Picture"), path);
+    let panel = scene::root().get_node(PANEL);
+    let asset = kind == documents::ASSET;
+    let picture = kind == documents::IMAGE;
+    util::set_visible(PANEL + PICTURE, picture);
+    util::set_visible(PANEL + SAMPLE, kind == documents::FONT);
+    util::set_visible(PANEL + ROOM, asset);
+    util::set_visible(PANEL + NOTE, kind == documents::OTHER || kind == documents::AUDIO);
+    util::set_visible(PANEL + TEXT, asset && state.asset.text_on);
+    util::set_visible(PANEL + FOOT, false);
+    strip::fill(PANEL + STRIP, chips(state, kind));
+    if picture {
+        canvas::frame(state, panel.get_node("Body/Main"), path, render::texture_size(path));
     }
     if kind == documents::FONT {
         let words = if state.viewer_sample == "" { PANGRAM } else { state.viewer_sample };
         for line in ["Large", "Medium", "Small"] {
-            let label = panel.get_node("Sample/" + line);
-            label.widget.font = path;
+            let label = panel.get_node("Body/Main/Sample/" + line);
+            if label.widget.font != path {
+                label.widget.font = path;
+            }
             label.widget.text = if line == "Small" && state.viewer_sample == "" { GLYPHS } else { words };
         }
     }
-    let actions = panel.get_node("Actions");
-    for scale in [[FIT, 0.0], [ACTUAL, 1.0], [DOUBLE, 2.0]] {
-        let chip = actions.get_node(scale[0].as_str());
-        chip.set_visible(kind == documents::IMAGE);
-        chip.widget_check.checked = state.viewer_scale == scale[1].as_float();
+    if kind == documents::AUDIO || kind == documents::OTHER {
+        let says = if kind == documents::AUDIO { util::join(fact_texts(state), " · ") } else { "{util::last_segment(rel)} · {weight(path)} · no editor for this kind of file" };
+        panel.get_node("Body/Main/Note/Says").widget.text = says;
+        panel.get_node("Body/Main/Note/open_text").set_visible(kind == documents::OTHER);
     }
-    actions.get_node(PLAY).set_visible(kind == documents::AUDIO);
-    actions.get_node(STOP).set_visible(kind == documents::AUDIO);
-    panel.get_node("Note").widget.text = "No viewer for this kind of file.";
+    if asset {
+        fill_asset(state, panel);
+    }
 }
 
-// The picture's frame: fitted to the room it is centred in, or its own pixels
-// times the scale picked, and the checker cut to that size so its squares stay
-// the size they are drawn at.
-fn frame_picture(state: editor::State, room: Node, path: str) {
-    let pixels = render::texture_size(path);
-    let drawn = ui::widget_rect(room);
-    if pixels.x <= 0.0 || pixels.y <= 0.0 || drawn == nil {
+// The chips over each kind: the picture's zoom, a sound's play and stop, an
+// asset's Text chip.
+fn chips(state: editor::State, kind: str) -> strip::Groups {
+    let groups = strip::empty();
+    if kind == documents::IMAGE {
+        groups.toggles = [strip::chip(GRID, "Grid", state.canvas.grid, "A line round each pixel once it is 8 screen pixels wide")];
+        groups.right = strip::zoom_chips(canvas::shown_scale(state), canvas::fitted(state));
+    } else if kind == documents::AUDIO {
+        groups.modes = [strip::chip(PLAY, "Play", false, "Play the sound"), strip::chip(STOP, "Stop", false, "Stop every sound")];
+    } else if kind == documents::ASSET {
+        groups.right = [strip::text_chip(state.asset.text_on)];
+    }
+    groups
+}
+
+// An asset's room: what it is and where it lives, then its text when the
+// Text chip is on. Its fields are the Inspector's.
+fn fill_asset(state: &mut editor::State, panel: Node) {
+    let held = state.asset;
+    form::fill(PANEL + ROOM + "/Rows", [form::heading(util::property_label(held.type)), form::note("{held.rel} · its fields are in the Inspector")]);
+    if !held.text_on {
         return;
     }
-    let space = drawn.unwrap();
-    let scale = if state.viewer_scale > 0.0 {
-        state.viewer_scale
-    } else {
-        math::min(1.0, math::min(space.width / pixels.x, space.height / pixels.y))
-    };
-    let width = pixels.x * scale;
-    let height = pixels.y * scale;
-    let frame = room.get_node("Frame");
-    frame.widget.width = width;
-    frame.widget.height = height;
-    frame.get_node("Shown").widget_image.image = path;
-    frame.get_node("Checker").widget_image.region = [0.0, 0.0, width, height];
+    let code = panel.get_node("Body/Text/Code");
+    let typed = assetdoc::text(state);
+    if code.widget.text != typed && held.text_error == "" {
+        code.widget.text = typed;
+    }
+    panel.get_node("Body/Text/Says").widget.text = held.text_error;
 }
 
 // A hidden viewer names no file: one closed and then deleted would be asked
@@ -96,60 +122,110 @@ fn let_go() {
     if !panel.is_valid() {
         return;
     }
-    let picture = panel.get_node("Picture/Frame/Shown");
+    let picture = panel.get_node("Body/Main/Picture/Frame/Shown");
     if picture.widget_image.image != "" {
         picture.widget_image.image = "";
     }
     for line in ["Large", "Medium", "Small"] {
-        let label = panel.get_node("Sample/" + line);
+        let label = panel.get_node("Body/Main/Sample/" + line);
         if label.widget.font != "" {
             label.widget.font = "";
         }
     }
 }
 
-// The line beside the name: what the file is, by kind.
-fn info(state: editor::State, rel: str, kind: str) -> str {
+/// What the file showing is, as rows of a label and a value: what the
+/// Inspector shows for a file that is not an asset.
+pub fn facts(state: editor::State) -> [[str]] {
+    let rel = state.file_rel;
     let path = state.game_root + "/" + rel;
-    let size = fs::size(path);
-    let weight = if size == nil { "" } else { kilobytes(size.unwrap()) };
+    let kind = documents::kind_of(state, rel);
+    let out: [[str]] = [["File", rel], ["Size", weight(path)]];
     if kind == documents::IMAGE {
         let pixels = render::texture_size(path);
-        return "{pixels.x as int} × {pixels.y as int} · {weight}";
+        out.push(["Pixels", "{pixels.x as int} × {pixels.y as int}"]);
+        out.push(["Scale", "{math::round(canvas::shown_scale(state) * 100.0) as int} %"]);
+        let under = state.canvas.pointer;
+        let pixel = if under == nil { nil } else { canvas::pixel_at(state, under.unwrap()) };
+        out.push(["Pointer", if pixel == nil { "—" } else { "{pixel.unwrap().x as int}, {pixel.unwrap().y as int}" }]);
+        out.push(["Pixels per unit", "{render::texture_pixels_per_unit(path)}"]);
     }
     if kind == documents::AUDIO {
         let heard = audio::file_info(path);
-        if heard == nil {
-            return weight;
+        if heard != nil {
+            let sound = heard.unwrap();
+            if sound.seconds != nil {
+                out.push(["Length", "{math::round(sound.seconds.unwrap() * 100.0) / 100.0} s"]);
+            }
+            out.push(["Rate", "{sound.sample_rate} Hz"]);
+            out.push(["Channels", if sound.channels == 1 { "mono" } else { "{sound.channels}" }]);
         }
-        let sound = heard.unwrap();
-        let length = if sound.seconds == nil { "" } else { "{math::round(sound.seconds.unwrap() * 100.0) / 100.0} s · " };
-        let channels = if sound.channels == 1 { "mono" } else { "{sound.channels} channels" };
-        return "{length}{sound.sample_rate} Hz · {channels} · {weight}";
     }
-    weight
+    out
 }
 
-fn kilobytes(bytes: int) -> str {
-    "{math::round(bytes as float / BYTES_PER_KB) as int} KB"
+fn fact_texts(state: editor::State) -> [str] {
+    let out: [str] = [];
+    for one in facts(state) {
+        out.push(one[1]);
+    }
+    out
 }
 
-/// A viewer button pressed, by its name.
-pub fn pressed(state: &mut editor::State, name: str) {
+fn weight(path: str) -> str {
+    let size = fs::size(path);
+    if size == nil { "" } else { "{math::round(size.unwrap() as float / BYTES_PER_KB) as int} KB" }
+}
+
+/// A chip of the strip pressed, by its group and its key.
+pub fn strip_pressed(state: &mut editor::State, _group: str, key: str) {
     let rel = state.file_rel;
-    if name == FIT || name == ACTUAL || name == DOUBLE {
-        state.viewer_scale = if name == FIT { 0.0 } else if name == ACTUAL { 1.0 } else { 2.0 };
-        fill(state);
-    } else if name == PLAY {
+    if key == strip::ZOOM_FIT {
+        canvas::zoom_chip(state, 0.0);
+    } else if key == strip::ZOOM_IN {
+        canvas::zoom_chip(state, canvas::step());
+    } else if key == strip::ZOOM_OUT {
+        canvas::zoom_chip(state, 1.0 / canvas::step());
+    } else if key == GRID {
+        state.canvas.grid = !state.canvas.grid;
+    } else if key == strip::TEXT {
+        state.asset.text_on = !state.asset.text_on;
+        state.asset.text_error = "";
+    } else if key == PLAY {
         audio::stop_all();
         audio::play_file(state.game_root + "/" + rel);
-    } else if name == STOP {
+    } else if key == STOP {
         audio::stop_all();
     }
+    fill(state);
+}
+
+/// A button of the viewer's own, by its name.
+pub fn pressed(state: &mut editor::State, name: str) {
+    if name == OPEN_TEXT {
+        state.text_forced = state.file_rel;
+        center::modes(state);
+    }
+}
+
+/// The canvas heard the pointer: a pan or a zoom draws it again, and the
+/// pixel under the pointer moves the Inspector's row.
+pub fn canvas_pointer(state: &mut editor::State, said: any) {
+    let moved = canvas::pointer(state, said, true);
+    if moved {
+        fill(state);
+    }
+    signals::inspector(state);
 }
 
 /// The words a face is tried on; empty puts the sample text back.
 pub fn sample(state: &mut editor::State, text: str) {
     state.viewer_sample = text;
     fill(state);
+}
+
+/// The text beside the asset, as it is typed.
+pub fn text_typed(state: &mut editor::State, typed: str) {
+    assetdoc::text_edited(state, typed);
+    scene::root().get_node(PANEL + "/Body/Text/Says").widget.text = state.asset.text_error;
 }

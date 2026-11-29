@@ -2,6 +2,8 @@
 // shows changes, a form row only while on screen.
 
 use anim;
+use assetdoc;
+use documents;
 use drawers;
 use editor;
 use form;
@@ -14,6 +16,7 @@ use shell;
 use signals;
 use style;
 use util;
+use viewer;
 use words::datatypes;
 use words::dock_fields;
 use words::fields;
@@ -349,6 +352,32 @@ pub fn add(state: &mut editor::State) {
 /// What the Inspector panel's head says, and whether there is a node to
 /// show at all.
 pub fn view(state: editor::State) -> View {
+    if assetdoc::showing(state) {
+        let held = state.asset;
+        let focus: [str] = [];
+        for step in held.focus {
+            focus.push("{step}");
+        }
+        let place = if focus.len() == 0 { "" } else { " › " + util::join(focus, " › ") };
+        return View {
+            selected: true,
+            icon: icons::asset(held.type),
+            icon_color: state.theme[theme_tokens::PRIMARY_TEXT].as_str(),
+            name: util::last_segment(held.rel) + place,
+            kind: held.type,
+            add_icon: "",
+        };
+    }
+    if viewer::up(state) {
+        return View {
+            selected: true,
+            icon: icons::asset(documents::kind_of(state, state.file_rel)),
+            icon_color: state.theme[theme_tokens::PRIMARY_TEXT].as_str(),
+            name: util::last_segment(state.file_rel),
+            kind: documents::kind_of(state, state.file_rel),
+            add_icon: "",
+        };
+    }
     if !model::has_selection(state) {
         return View { selected: false, icon: "", icon_color: "", name: "", kind: "", add_icon: "" };
     }
@@ -374,7 +403,7 @@ pub fn fill(state: &mut editor::State, query: str) {
 
 /// `fill` with the query it has.
 pub fn refill(state: &mut editor::State) {
-    if !model::has_selection(state) {
+    if !model::has_selection(state) && !assetdoc::showing(state) && !viewer::up(state) {
         util::hide(FORM);
         return;
     }
@@ -731,6 +760,10 @@ pub fn at_step(at: AtTop, step: any, label: str) -> AtTop {
 /// The property's value as it stands now, so one entry's edit keeps the
 /// rest: the row was built before the edit and holds what it started from.
 fn current_whole(state: editor::State, at: AtTop) -> any {
+    if at.component == assetdoc::COMPONENT {
+        let found = assetdoc::get(state, asset_path(state, at.property));
+        return if found == nil { at.whole } else { found };
+    }
     if at.component == SCRIPT {
         let found = model::script_props(model::selected_node(state))[at.property];
         return if found == nil { at.whole } else { found };
@@ -857,6 +890,10 @@ pub fn add_entry(state: &mut editor::State, at: AtTop, of: any, key: str) {
 // Where an edited value goes. Every drawer writes through here, so the same
 // drawers serve a component, a script's exports and a plugin's section.
 fn write(state: &mut editor::State, component: str, property: str, value: any) {
+    if component == assetdoc::COMPONENT {
+        assetdoc::set(state, asset_path(state, property), value, property);
+        return;
+    }
     if component == SCRIPT {
         if property == SCRIPT_SOURCE {
             shell::set_script_path(state, value.as_str());
@@ -880,7 +917,21 @@ fn write(state: &mut editor::State, component: str, property: str, value: any) {
     }
 }
 
+// A property of the open asset, under the part of it picked.
+fn asset_path(state: editor::State, property: str) -> [any] {
+    let path: [any] = [];
+    for step in state.asset.focus {
+        path.push(step);
+    }
+    path.push(property);
+    path
+}
+
 fn read_now(state: editor::State, component: str, property: str, fallback: any) -> any {
+    if component == assetdoc::COMPONENT {
+        let found = assetdoc::get(state, asset_path(state, property));
+        return if found == nil { fallback } else { found };
+    }
     let found = model::selected_node(state);
     if !found.is_valid() {
         return fallback;
