@@ -119,6 +119,8 @@ pub fn fields_for(type_name: str, focus: [any]) -> any {
             out[REPEAT] = spec(datatypes::INT, 0);
         } else if part == SLICES {
             out[RECT] = spec(datatypes::VEC4, [0.0, 0.0, 16.0, 16.0]);
+            out[CENTER] = spec(datatypes::VEC4, [0.0, 0.0, 0.0, 0.0]);
+            out[PIVOT] = spec(datatypes::VEC2, [0.0, 0.0]);
         }
     }
     if type_name == asset_types::TILESET {
@@ -158,6 +160,8 @@ fn texture_spec() -> any {
 }
 
 const RECT: str = "rect";
+const CENTER: str = "center";
+const PIVOT: str = "pivot";
 const DURATION: str = "duration";
 const TAGS: str = "tags";
 const SLICES: str = "slices";

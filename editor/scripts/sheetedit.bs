@@ -11,6 +11,8 @@ const FRAMES: str = "frames";
 const TAGS: str = "tags";
 const SLICES: str = "slices";
 const RECT: str = "rect";
+const CENTER: str = "center";
+const PIVOT: str = "pivot";
 const DURATION: str = "duration";
 const FROM: str = "from";
 const TO: str = "to";
@@ -95,6 +97,15 @@ fn marks(state: editor::State) -> [canvas::Mark] {
             let rect = rect_of(slices[name]);
             let lit = focus.len() == 2 && focus[1].as_str() == name;
             out.push(canvas::mark("s" + name, [origin[0] + rect[0], origin[1] + rect[1], rect[2], rect[3]], name, lit, true));
+            let slice = util::map_or_empty(slices[name]);
+            let centre = util::list_or_empty(slice[CENTER]);
+            if lit && centre.len() >= 4 {
+                out.push(canvas::mark("c" + name, [origin[0] + rect[0] + centre[0].as_float(), origin[1] + rect[1] + centre[1].as_float(), centre[2].as_float(), centre[3].as_float()], "", false, false));
+            }
+            let pivot = util::list_or_empty(slice[PIVOT]);
+            if lit && pivot.len() >= 2 {
+                out.push(canvas::mark("p" + name, [origin[0] + rect[0] + pivot[0].as_float() - 0.5, origin[1] + rect[1] + pivot[1].as_float() - 0.5, 1.0, 1.0], "", true, true));
+            }
         }
     }
     out
@@ -127,7 +138,7 @@ pub fn clicked(state: &mut editor::State, pixel: Vec2) {
         assetdoc::pick(state, []);
         return;
     }
-    if key.starts_with("s") {
+    if key.starts_with("s") || key.starts_with("c") || key.starts_with("p") {
         assetdoc::pick(state, [SLICES, key.slice(1, key.len())]);
         return;
     }
