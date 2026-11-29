@@ -79,7 +79,8 @@ pub fn fill(state: &mut editor::State) {
     util::set_visible(PANEL + NOTE, kind == documents::OTHER);
     util::set_visible(PANEL + WAVE, kind == documents::AUDIO);
     util::set_visible(PANEL + TEXT, asset && state.asset.text_on);
-    util::set_visible(PANEL + FOOT, kind == documents::AUDIO);
+    let sheet_bar = drawn && state.asset.type == asset_types::SPRITE_SHEET && sheetedit::picked_tag(state) != nil;
+    util::set_visible(PANEL + FOOT, kind == documents::AUDIO || sheet_bar);
     strip::fill(PANEL + STRIP, chips(state, kind));
     if picture {
         canvas::frame(state, panel.get_node("Body/Main"), path, render::texture_size(path));
@@ -109,6 +110,7 @@ pub fn fill(state: &mut editor::State) {
         let main = panel.get_node("Body/Main");
         if state.asset.type == asset_types::SPRITE_SHEET {
             sheetedit::fill(state, main);
+            sheetedit::fill_bar(state, panel.get_node("Foot"));
         } else {
             tilesetedit::fill(state, main);
         }
@@ -577,6 +579,9 @@ fn stop_sound(state: &mut editor::State) {
 
 /// A frame: a sound playing moves its playhead, and stops at its end.
 pub fn step(state: &mut editor::State, delta: float) {
+    if sheetedit::step(state, delta) && up(state) {
+        fill(state);
+    }
     let held = state.sound;
     if !held.bar.playing {
         return;

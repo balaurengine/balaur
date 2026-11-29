@@ -5,6 +5,7 @@ use assetdoc;
 use canvas;
 use editor;
 use strip;
+use transport;
 use util;
 
 const FRAMES: str = "frames";
@@ -37,13 +38,14 @@ const DEFAULT_DURATION: float = 0.1;
 pub class SheetState {
     internal mode: str,
     internal frame: int,
+    internal bar: transport::Bar,
     internal cut_width: float,
     internal cut_height: float,
     internal numbers: bool,
 }
 
 pub fn state() -> SheetState {
-    SheetState { mode: FRAMES, frame: 0, cut_width: 32.0, cut_height: 32.0, numbers: true }
+    SheetState { mode: FRAMES, frame: 0, bar: transport::Bar { playing: false, looping: true, time: 0.0, length: 0.0 }, cut_width: 32.0, cut_height: 32.0, numbers: true }
 }
 
 /// The texture the sheet cuts, as a path `fs` reads, or "".
@@ -87,7 +89,8 @@ fn marks(state: editor::State) -> [canvas::Mark] {
     for at in 0..frames.len() {
         let rect = rect_of(frames[at]);
         let in_tag = tag.has(FROM) && at >= tag[FROM].as_int() && at <= tag[TO].as_int();
-        let lit = if held.mode == TAGS { in_tag } else { at == picked_frame };
+        let playing_frame = if held.mode == TAGS && tag.has(FROM) { frame_at(frames, tag, held.bar.time) } else { -1 };
+        let lit = if held.mode == TAGS { if held.bar.time > 0.0 || held.bar.playing { at == playing_frame } else { in_tag } } else { at == picked_frame };
         out.push(canvas::mark("f{at}", rect, if held.numbers { "{at}" } else { "" }, lit, false));
     }
     if held.mode == SLICES && slice_frame < frames.len() {
@@ -313,4 +316,73 @@ fn reading_order(boxes: [[float]]) -> [[float]] {
 
 fn before(a: [float], b: [float]) -> bool {
     if a[1] == b[1] { a[0] < b[0] } else { a[1] < b[1] }
+}
+
+/// The tag picked, or nil: what the play bar plays.
+pub fn picked_tag(state: editor::State) -> any {
+    let focus = state.asset.focus;
+    if focus.len() == 2 && focus[0].as_str() == TAGS { assetdoc::get(state, focus) } else { nil }
+}
+
+// How long a tag runs: its frames' durations added up.
+fn tag_length(frames: any, tag: any) -> float {
+    let sum = 0.0;
+    for at in tag[FROM].as_int()..tag[TO].as_int() + 1 {
+        if at < frames.len() {
+            sum += util::map_or_empty(frames[at])[DURATION].as_float();
+        }
+    }
+    sum
+}
+
+// The frame of a tag showing `time` seconds into it.
+fn frame_at(frames: any, tag: any, time: float) -> int {
+    let left = time;
+    let last = tag[TO].as_int();
+    for at in tag[FROM].as_int()..last + 1 {
+        let lasts = if at < frames.len() { util::map_or_empty(frames[at])[DURATION].as_float() } else { 0.0 };
+        if left < lasts {
+            return at;
+        }
+        left -= lasts;
+    }
+    last
+}
+
+/// The play bar under the sheet, while a tag is picked.
+pub fn fill_bar(state: &mut editor::State, foot: Node) -> bool {
+    let tag = picked_tag(state);
+    if tag == nil {
+        state.sheet.bar.playing = false;
+        return false;
+    }
+    let frames = util::list_or_empty(assetdoc::get(state, [FRAMES]));
+    state.sheet.bar.length = tag_length(frames, util::map_or_empty(tag));
+    transport::fill(state, foot, state.sheet.bar, bar_heard);
+    true
+}
+
+fn bar_heard(state: &mut editor::State, data: any, value: any) {
+    let held = state.sheet;
+    let ask = transport::ask_of(data, value);
+    if ask.kind == transport::PLAY {
+        held.bar.playing = true;
+    } else if ask.kind == transport::PAUSE {
+        held.bar.playing = false;
+    } else if ask.kind == transport::LOOP {
+        held.bar.looping = !held.bar.looping;
+    } else if ask.kind == transport::SEEK {
+        held.bar.time = ask.value;
+    } else if ask.kind == transport::SPEED {
+        held.bar.speed = ask.value;
+    }
+}
+
+/// A frame of the editor: a tag playing moves on.
+pub fn step(state: &mut editor::State, delta: float) -> bool {
+    if !state.sheet.bar.playing {
+        return false;
+    }
+    state.sheet.bar = transport::advance(state.sheet.bar, delta);
+    true
 }

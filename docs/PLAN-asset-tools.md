@@ -18,12 +18,10 @@ the Assets dock. `test:asset_docs` and `test:docs` cover them.
 
 What is left, by step:
 
-- **5.** The play bar is the Timeline session's (`asset-anim`); the sound,
-  model and sprite sheet editors take it once that merges.
 - **7.** Mip levels, and a channel mask on `widget_image` (question 3).
 - **8.** A toggle per OpenType feature: a widget names no features yet.
-- **9.** A loop region and volume, which wait on the play bar.
-- **10.** Playing a model's clip, which waits on the play bar.
+- **9.** A loop region between two times, and volume.
+- **10.** Playing a model's clip: the preview scene has no player yet.
 - **18.** Dragging a slice's centre and pivot in place.
 - **19.** Collision polygons edited point by point; terrain tiles painted on
   the sheet; a `.cells` map painted by the Tiles tool.
