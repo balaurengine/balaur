@@ -126,6 +126,24 @@ kind = "button"
 role = "item_menu"
 
 [[nodes]]
+id = "brand_input_map"
+name = "input_map"
+parent = "brand"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../..", value = "pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "item_menu"
+
+[[nodes]]
+id = "brand_translations"
+name = "translations"
+parent = "brand"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../..", value = "pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "item_menu"
+
+[[nodes]]
 id = "brand_export"
 name = "export"
 parent = "brand"
@@ -1365,6 +1383,48 @@ axis = "vertical"
 id = "doc_rows"
 name = "DocRows"
 parent = "doc_scroll"
+[nodes.widget]
+kind = "column"
+role = "list_doc"
+grow = 1
+
+# A project-data document fills this, over the whole stage: the input map and
+# the translations, each a table. Hidden for every other tab.
+[[nodes]]
+id = "data_panel"
+name = "DataPanel"
+parent = "stage"
+script = { source = "scripts/panels/datadoc.bs" }
+visible = false
+[nodes.widget]
+kind = "panel"
+role = "sheet_doc"
+grow = 1
+
+[[nodes]]
+id = "data_head"
+name = "DataHead"
+parent = "data_panel"
+[nodes.widget]
+kind = "row"
+role = "header_doc"
+[nodes.widget_layout]
+align_items = "center"
+
+[[nodes]]
+id = "data_scroll"
+name = "DataScroll"
+parent = "data_panel"
+[nodes.widget]
+kind = "scroll"
+grow = 1
+[nodes.widget_scroll]
+axis = "vertical"
+
+[[nodes]]
+id = "data_rows"
+name = "DataRows"
+parent = "data_scroll"
 [nodes.widget]
 kind = "column"
 role = "list_doc"

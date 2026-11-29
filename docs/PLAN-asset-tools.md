@@ -182,6 +182,14 @@ The frame, for any asset:
     `test:machine_pick`, `test:machine_nested` and `test:machine_live`, and
     `docs/EDITOR-SCREENS.md` §5c; a box's place is the machine's `[positions]`.
 
+17a. **Polygon, bones and weights in the shared frame.** Built: the
+    Polygon tool's modes, Auto polygon, Triangulate and the weight brush sit
+    on the strip, weights draw as a heat map, and a picked vertex or bone
+    edits in the inspector. A drag on a bone with the Rig tool turns it, as
+    one `pose bone` step. A rename or a reparent moves the skins and inline
+    clip tracks naming the bone; a clip kept in a file of its own keeps its
+    paths. `test:rig_sprite`, `docs/EDITOR-SCREENS.md` section 4i.
+
 ## Assets the editor makes
 
 18. **Sprite sheet.** A new sheet picks a texture, and Cut slices it by

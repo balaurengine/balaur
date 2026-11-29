@@ -2,7 +2,9 @@
 // scene with what it replaced (`scene::keep_changes`); a step is the ones an
 // action made, and undoing it writes each back.
 
+use datadoc;
 use editor;
+use geometry;
 use model;
 use sceneedit;
 use signals;
@@ -153,6 +155,11 @@ fn restore(state: &mut editor::State, into: [Step], from: [Step]) -> str? {
         held.changes.push(change);
     }
     into.push(held);
+    // After the step is taken: a rebuilt preview makes scene changes of its own.
+    if files.len() > 0 {
+        geometry::files_restored(state);
+        datadoc::files_restored(state);
+    }
     if top.assets != nil && blocks_text(top.assets) != blocks_text(state.scene_doc[project_fields::ASSETS]) {
         state.scene_doc[project_fields::ASSETS] = top.assets;
         // A scene's blocks are read when it is built, so it is built again.

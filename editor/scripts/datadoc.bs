@@ -1,0 +1,124 @@
+// The project-data documents, each a centre tab drawn as a table: the input
+// map over `[input.actions]` and the translations over `strings/*.toml`. Both
+// fill one panel, and every edit is a file rewrite `history` can put back.
+
+use editor;
+use form;
+use icons;
+use inputmap;
+use shell;
+use signals;
+use translations;
+use util;
+use words::roles;
+use words::tabs;
+
+/// What the panel's script hears when a table should be drawn again.
+pub const CHANGED: str = "datadoc";
+
+const PANEL: str = "Editor/Shell/Body/Centre/UpperRow/Stack/Upper/Work/Canvas/Stage/DataPanel";
+
+/// Where the head's controls and the table's rows go.
+pub fn head_host() -> str {
+    PANEL + "/DataHead"
+}
+
+pub fn rows_host() -> str {
+    PANEL + "/DataScroll/DataRows"
+}
+
+pub class DataState {
+    /// The action whose binding the next input press becomes, "" for none.
+    internal capturing: str,
+    /// The frame the capture began, whose own click is not the input.
+    internal since: int,
+    /// The action or the key picked, which the inspector shows.
+    internal picked: str,
+    internal missing_only: bool,
+    /// What the head's name fields hold before Add takes them.
+    internal draft: str,
+}
+
+pub fn state() -> DataState {
+    DataState { capturing: "", since: 0, picked: "", missing_only: false, draft: "" }
+}
+
+/// Whether a data document is the tab showing.
+pub fn showing(state: editor::State) -> bool {
+    state.doctab == tabs::INPUT_MAP || state.doctab == tabs::STRINGS
+}
+
+/// Open one, by its tab.
+pub fn open(state: &mut editor::State, id: str) {
+    state.data.picked = "";
+    state.data.capturing = "";
+    state.data.draft = "";
+    shell::open_doc(state, id);
+    signals::changed(state, CHANGED);
+}
+
+/// The panel up while its tab shows, and the table drawn.
+pub fn fill(state: &mut editor::State) {
+    let up = showing(state);
+    util::set_visible(PANEL, up);
+    if !up {
+        return;
+    }
+    let head: [ui::Control] = [];
+    let rows: [form::Row] = [];
+    if state.doctab == tabs::INPUT_MAP {
+        inputmap::fill(state, head, rows);
+    } else {
+        translations::fill(state, head, rows);
+    }
+    form::strip(head_host(), head);
+    form::fill(rows_host(), rows);
+}
+
+/// An undo put a file back: the tables read it again.
+pub fn files_restored(state: &mut editor::State) {
+    inputmap::reread(state);
+    signals::changed(state, CHANGED);
+    signals::inspector(state);
+}
+
+/// The inspector's rows for what is picked, or none.
+pub fn rows(state: editor::State) -> [form::Row] {
+    if !showing(state) || state.data.picked == "" {
+        return [];
+    }
+    if state.doctab == tabs::INPUT_MAP { inputmap::rows(state) } else { translations::rows(state) }
+}
+
+/// A row's or a head's control was used: the table and the inspector follow.
+pub fn moved(state: &mut editor::State) {
+    signals::changed(state, CHANGED);
+    signals::inspector(state);
+}
+
+/// A cell of the table: `controls` in a row `width` wide, or growing for 0.
+pub fn cell(width: float, controls: [ui::Control]) -> ui::Control {
+    ui::Control { kind: ui::WIDGET_ROW, role: roles::LAYOUT_ACTIONS, width: width, grow: if width > 0.0 { 0 } else { 1 }, align_items: ui::ALIGN_CENTER, controls: controls }
+}
+
+pub fn label(text: str, role: str) -> ui::Control {
+    ui::Control { kind: ui::WIDGET_LABEL, role: role, text: text, truncate: true, tooltip: text }
+}
+
+/// The head's name field and the button that adds what it holds.
+pub fn adder(state: editor::State, placeholder: str, button: str, handler: fn(&mut editor::State, any, any)) -> [ui::Control] {
+    let field = form::on(ui::Control { kind: ui::WIDGET_TEXT_FIELD, role: roles::INPUT, width: 160.0, text: state.data.draft, placeholder: placeholder }, on_draft, {});
+    let add = form::on(ui::Control { kind: ui::WIDGET_BUTTON, role: roles::ACTION_FORM_PRIMARY, text: button, icon: icons::ui(icons::ADD) }, handler, {});
+    [form::on_submit(field, handler, {}), add]
+}
+
+fn on_draft(state: &mut editor::State, _data: any, value: any) {
+    state.data.draft = value.as_str();
+}
+
+/// Every frame: an input pressed while a capture waits becomes its binding.
+pub fn update(state: &mut editor::State) {
+    if state.data.capturing != "" && state.frame > state.data.since + 1 {
+        inputmap::capture(state);
+    }
+}

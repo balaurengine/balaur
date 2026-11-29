@@ -6,12 +6,15 @@ use about;
 use anim;
 use animedit;
 use bench;
+use datadoc;
 use defs;
 use disk;
+use dock;
 use docks;
 use documents;
 use dropin;
 use editor;
+use geometry;
 use exporter;
 use history;
 use manager;
@@ -30,12 +33,14 @@ use showcase;
 use signals;
 use statemachine;
 use suite;
+use tests::asset_checks;
 use tests::anim_checks;
 use tests::disk_checks;
 use tests::doc_checks;
 use tests::machine_checks;
 use tests::panel_checks;
 use tests::project_checks;
+use tests::rig_checks;
 use tests::scene_checks;
 use tests::shell_checks;
 use tests::tool_checks;
@@ -134,6 +139,7 @@ fn states() -> any {
         "test:anim_library": anim_checks::library,
         "test:curves": anim_checks::curve_view,
         "test:record": anim_checks::record,
+        "test:rig_sprite": rig_checks::sprite_rig,
         "test:polygons": tool_checks::polygons,
         "test:weights": tool_checks::weighting,
         "test:bone_map": tool_checks::bonemap_panel,
@@ -197,6 +203,13 @@ fn states() -> any {
         "test:change_types": panel_checks::change_types,
         "test:import_job": project_checks::importing,
         "test:pen": tool_checks::pendemo,
+        "test:mesh_preview": asset_checks::mesh_preview,
+        "test:path3d": asset_checks::path3d_pen,
+        "test:heightfield": asset_checks::heightfield_brush,
+        "test:voxels": asset_checks::voxel_brush,
+        "test:skeleton_profile": asset_checks::skeleton_profile,
+        "test:input_map": asset_checks::input_map,
+        "test:translations": asset_checks::translations_table,
         "test:rail": shell_checks::rail,
         "test:plugin_docks": project_checks::plugin_docks,
         "settings": settings::open,
@@ -223,6 +236,8 @@ fn prefixed_states() -> [Prefixed] {
         Prefixed { prefix: "dock:", run: state_dock },
         Prefixed { prefix: "view:", run: state_view },
         Prefixed { prefix: "asset:", run: state_asset },
+        Prefixed { prefix: "chip:", run: state_chip },
+        Prefixed { prefix: "pick:", run: state_pick },
         Prefixed { prefix: "import:", run: state_import },
         Prefixed { prefix: "imports:", run: state_imports },
         Prefixed { prefix: "tab:", run: state_tab },
@@ -231,6 +246,7 @@ fn prefixed_states() -> [Prefixed] {
         Prefixed { prefix: "scale:", run: state_scale },
         Prefixed { prefix: "move:", run: state_move },
         Prefixed { prefix: "mode:", run: state_mode },
+        Prefixed { prefix: "rig_sprite:", run: rig_checks::build_to },
         Prefixed { prefix: "select:", run: state_select },
         Prefixed { prefix: "add:", run: state_add },
         Prefixed { prefix: "bench:", run: state_bench },
@@ -438,6 +454,22 @@ fn state_asset(state: &mut editor::State, rel: str) {
     state.assets.directory = if leaf.len() < rel.len() { rel.slice(0, rel.len() - leaf.len() - 1) } else { "" };
     state.assets.selected = rel;
     signals::changed(state, changes::ASSETS);
+}
+
+// `open:<path>`: a project file opened as the Assets dock opens it.
+// `chip:<name>` presses a geometry asset's chip; `pick:<n>` picks its nth
+// anchor, sample, cell or bone, or a table's action or key, as a click would.
+fn state_chip(state: &mut editor::State, name: str) {
+    geometry::chip(state, name);
+}
+
+fn state_pick(state: &mut editor::State, at: str) {
+    if datadoc::showing(state) {
+        state.data.picked = at;
+        datadoc::moved(state);
+    } else {
+        geometry::pick(state, at.parse_int());
+    }
 }
 
 // `import:<path>`: the Assets dock, and that file imported into it.

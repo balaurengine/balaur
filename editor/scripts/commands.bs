@@ -6,6 +6,7 @@ use about;
 use anim;
 use animedit;
 use arrange;
+use datadoc;
 use defs;
 use docks;
 use editor;
@@ -18,6 +19,7 @@ use model;
 use newnode;
 use pen;
 use polygon;
+use polymirror;
 use populate;
 use recipes;
 use refactor;
@@ -192,6 +194,8 @@ fn shell_commands(state: &mut editor::State) -> [Command] {
         entry(command::COST, "Open the Cost panel", icons::panel(icons::COST)),
         entry(command::LIBRARY, "Open the library", icons::ui(icons::LIBRARY)),
         entry(command::BINDINGS, "Show bindings", icons::ui(icons::EVENTS)),
+        entry(tabs::INPUT_MAP, "Open the input map", icons::ui(icons::KEYBOARD)),
+        entry(tabs::STRINGS, "Open the translations", icons::ui(icons::KEYBOARD)),
         entry(ADD_BINDING, "Add a binding", icons::ui(icons::EVENTS)),
         entry(BINDINGS_TO_SCRIPT, "Convert bindings to a script", icons::ui(icons::SCRIPTFILE)),
         entry(command::INSPECT, if state.inspecting { "Give the pointer back to the game" } else { "Inspect the running game" }, icons::ui(command::INSPECT)),
@@ -424,6 +428,7 @@ fn run_more(state: &mut editor::State, id: str) {
         }
         command::TIMELINE | command::STATEMACHINE | command::COST | command::LIBRARY => { docks::show(state, id); }
         command::BINDINGS => { shell::open_doc(state, tabs::EVENTS); }
+        tabs::INPUT_MAP | tabs::STRINGS => { datadoc::open(state, id); }
         ADD_BINDING => { events::add_row(state); }
         BINDINGS_TO_SCRIPT => { events::convert_to_script(state); }
         command::HOOKS => { shell::toggle_hooks(state); }
@@ -442,7 +447,14 @@ fn run_more(state: &mut editor::State, id: str) {
         CLOSE_PATH => { pen::toggle_closed(state); }
         DUPLICATE => { sceneedit::duplicate_selected(state); }
         command::COPY => { copy(state); }
-        DELETE => { sceneedit::delete_selected(state); }
+        DELETE => {
+            // With points picked in the Polygon tool, Delete takes the points.
+            if state.tool == tools::POLYGON && polygon::has_pick(state) {
+                polygon::remove_picked(state);
+            } else {
+                sceneedit::delete_selected(state);
+            }
+        }
         _ => { run_node(state, id); }
     }
 }
@@ -487,7 +499,7 @@ fn run_with_argument(state: &mut editor::State, id: str) {
     if id.starts_with("mirror_rig:") {
         rig::mirror(state, id.slice(11, id.len()));
     } else if id.starts_with("mirror_vertices:") {
-        polygon::mirror(state, id.slice(16, id.len()));
+        polymirror::mirror(state, id.slice(16, id.len()));
     } else if id.starts_with("align:") {
         let parts = id.split(":");
         arrange::align(state, parts[1].parse_int(), parts[2]);

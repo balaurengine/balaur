@@ -1,0 +1,671 @@
+// The geometry asset editors: a `mesh`, `path3d`, `heightfield`, `voxels` or
+// `skeleton_profile` file opened as a scene tab of its own, built from the
+// file and never written as a scene. Each edit rewrites the file, as one undo.
+
+use defs;
+use editor;
+use documents;
+use form;
+use geobrush;
+use history;
+use model;
+use parked;
+use pen3d;
+use selection;
+use shell;
+use signals;
+use util;
+use words::asset_types;
+use words::components;
+use words::fields;
+use words::geometry_fields;
+use words::inspector_fields;
+use words::roles;
+use words::tabs;
+use words::theme_tokens;
+
+pub class GeoState {
+    internal rel: str,
+    internal kind: str,
+    internal data: any,
+    internal mode: str,
+    internal radius: float,
+    internal strength: float,
+    internal wireframe: bool,
+    internal normals: bool,
+    internal names: bool,
+    /// The anchor, bone, cell or sample picked, which the inspector shows; -1 for none.
+    internal pick: int,
+    internal hover: int,
+    /// What the pointer is over: a sample's `[row, column]` or a cell and its face.
+    internal hit: any,
+    internal drag: bool,
+}
+
+pub fn state() -> GeoState {
+    blank()
+}
+
+fn blank() -> GeoState {
+    GeoState { rel: "", kind: "", data: {}, mode: "", radius: 1.5, strength: 0.1, wireframe: false, normals: false, names: true, pick: -1, hover: -1, hit: nil, drag: false }
+}
+
+/// The chips' names, which are also the brush modes.
+pub const WIREFRAME: str = "Wireframe";
+pub const NORMALS: str = "Normals";
+pub const CLOSED: str = "Closed";
+pub const NAMES: str = "Names";
+pub const RAISE: str = "Raise";
+pub const LOWER: str = "Lower";
+pub const SMOOTH: str = "Smooth";
+pub const HOLE: str = "Hole";
+pub const ADD: str = "Add";
+pub const REMOVE: str = "Remove";
+
+// The strip's brush fields, by their names in `panels/stage.toml`.
+const REACH: str = "Reach";
+const STRENGTH: str = "Strength";
+
+const CHIP_SCENE: str = "scenes/items/chip.toml";
+const PREVIEW: str = "preview";
+const DEBUG_DRAW: str = "debug_draw";
+const LIGHT3D: str = "light3d";
+const ENVIRONMENT: str = "environment";
+const PARENT: str = "parent";
+const NODES: str = "nodes";
+const GROUND: str = "#7f9170";
+const CELLS: str = "#a8957a";
+
+/// The types this module opens.
+pub fn kinds() -> [str] {
+    [asset_types::MESH, asset_types::PATH3D, asset_types::HEIGHTFIELD, asset_types::VOXELS, asset_types::SKELETON_PROFILE]
+}
+
+/// The type a project file declares, or "" when it is no definition.
+pub fn type_of(state: editor::State, rel: str) -> str {
+    if !rel.ends_with(".toml") {
+        return "";
+    }
+    let parsed = toml::parse(fs::read(state.game_root + "/" + rel).or(""));
+    if parsed == nil || parsed.kind() != types::KIND_MAP || parsed[NODES] != nil || parsed[fields::TYPE] == nil {
+        return "";
+    }
+    parsed[fields::TYPE].as_str()
+}
+
+/// Whether a file opens here.
+pub fn opens(state: editor::State, rel: str) -> bool {
+    util::contains(kinds(), type_of(state, rel))
+}
+
+/// Whether a geometry asset is the tab showing.
+pub fn active(state: editor::State) -> bool {
+    state.geo.rel != "" && state.geo.rel == state.scene_rel && state.scene_path == ""
+}
+
+pub fn is(state: editor::State, kind: str) -> bool {
+    active(state) && state.geo.kind == kind
+}
+
+fn absolute(state: editor::State) -> str {
+    state.game_root + "/" + state.geo.rel
+}
+
+/// Open a geometry asset in the viewport: the scene tab shows it, with its
+/// chips in the strip and its rows in the inspector.
+pub fn open(state: &mut editor::State, rel: str) {
+    let parsed = toml::parse(fs::read(state.game_root + "/" + rel).or(""));
+    if parsed == nil || parsed.kind() != types::KIND_MAP {
+        log::warn("{rel} does not parse as TOML");
+        return;
+    }
+    let kind = parsed[fields::TYPE].as_str();
+    if active(state) && state.geo.rel == rel {
+        shell::open_doc(state, tabs::SCENE);
+        return;
+    }
+    parked::park(state);
+    state.geo = blank();
+    state.geo.rel = rel;
+    state.geo.kind = kind;
+    state.geo.data = parsed;
+    state.geo.mode = default_mode(kind);
+    state.scene_rel = rel;
+    state.scene_path = "";
+    state.scene_disk = "";
+    state.scene_doc = {};
+    if state.workspace != defs::WORKSPACE_SCENE {
+        shell::set_workspace(state, defs::WORKSPACE_SCENE);
+    }
+    rebuild(state);
+    selection::only(state, 0);
+    history::reset(state);
+    documents::add(state, documents::scene_id(rel));
+    shell::open_doc(state, tabs::SCENE);
+    frame_view(state);
+    signals::bars(state);
+    log::info("opened {rel} as a {kind}");
+}
+
+fn default_mode(kind: str) -> str {
+    if kind == asset_types::HEIGHTFIELD {
+        RAISE
+    } else if kind == asset_types::VOXELS {
+        ADD
+    } else {
+        ""
+    }
+}
+
+/// Build the preview again from the table held: after an edit, and after an
+/// undo put the file back.
+pub fn rebuild(state: &mut editor::State) {
+    model::build(state, toml::encode(preview_doc(state)));
+    if state.nodes.len() > 0 && !model::has_selection(state) {
+        selection::only(state, 0);
+    }
+}
+
+/// An undo wrote a file back: the table is read from it again.
+pub fn files_restored(state: &mut editor::State) {
+    if !active(state) {
+        return;
+    }
+    let parsed = toml::parse(fs::read(absolute(state)).or(""));
+    if parsed != nil && parsed.kind() == types::KIND_MAP {
+        state.geo.data = parsed;
+    }
+    rebuild(state);
+    history::mark_saved(state);
+    signals::inspector(state);
+}
+
+/// Called before an edit to the table: the step that takes it back.
+pub fn edit(state: &mut editor::State, label: str, key: str?) {
+    history::record(state, label, key);
+    history::note_file(state, absolute(state), fs::read(absolute(state)).or(""));
+}
+
+/// Called after an edit: the file is rewritten and the preview rebuilt.
+pub fn changed(state: &mut editor::State) {
+    let path = absolute(state);
+    fs::write(path, toml::patch(fs::read(path).or(""), state.geo.data));
+    assets::reload(path);
+    rebuild(state);
+    history::mark_saved(state);
+    signals::inspector(state);
+}
+
+// The scene a preview is: the asset's own node, under a light.
+fn preview_doc(state: editor::State) -> any {
+    let shown: any = { fields::ID: PREVIEW, fields::NAME: util::last_segment(state.geo.rel), components::TRANSFORM: { inspector_fields::POSITION: [0.0, 0.0, 0.0] } };
+    let surface = surface_of(state);
+    if surface != nil {
+        shown[components::MESH] = { inspector_fields::SOURCE: surface };
+        // Ground and cells take a mid tone, which the light shades; white washes out.
+        if state.geo.kind != asset_types::MESH {
+            shown[components::MESH][fields::COLOR] = if state.geo.kind == asset_types::HEIGHTFIELD { GROUND } else { CELLS };
+        }
+        if state.geo.wireframe || state.geo.kind == asset_types::HEIGHTFIELD {
+            shown[DEBUG_DRAW] = { "wireframe_width": 1.0, "wireframe_sizing": "screen", "wireframe_color": [0.1, 0.1, 0.1, 0.6] };
+        }
+    }
+    let light: any = {
+        fields::ID: "preview_light",
+        fields::NAME: "Light",
+        PARENT: PREVIEW,
+        components::TRANSFORM: { inspector_fields::POSITION: [4.0, 7.0, 4.0], animation::PROPERTY_ROTATION_EULER: [-0.87266, 0.69813, 0.0] },
+        LIGHT3D: { fields::KIND: "directional", "intensity": 3.0 },
+    };
+    let environment: any = { fields::ID: "preview_environment", fields::NAME: "Environment", PARENT: PREVIEW, ENVIRONMENT: { "ambient_color": "#636970" } };
+    { NODES: [shown, light, environment] }
+}
+
+// What the preview node draws: the file itself for a mesh, a surface made
+// from the heights or the cells, and nothing for a path or a skeleton.
+fn surface_of(state: editor::State) -> any {
+    let kind = state.geo.kind;
+    if kind == asset_types::MESH {
+        return state.geo.rel;
+    }
+    if kind == asset_types::HEIGHTFIELD {
+        return geobrush::surface(state.geo.data);
+    }
+    if kind == asset_types::VOXELS {
+        return geobrush::cells_mesh(state.geo.data);
+    }
+    nil
+}
+
+// Aim the editor's camera at what the asset spans.
+fn frame_view(state: &mut editor::State) {
+    let span = bounds(state);
+    let low = span[0];
+    let high = span[1];
+    let centre = [(low[0] + high[0]) / 2.0, (low[1] + high[1]) / 2.0, (low[2] + high[2]) / 2.0];
+    let reach = math::max(1.0, util::distance(low, high));
+    model::set_view_3d(centre[0] + reach * 1.1, centre[1] + reach * 0.9, centre[2] + reach * 1.4, centre[0], centre[1], centre[2]);
+}
+
+fn bounds(state: editor::State) -> [[float]] {
+    let kind = state.geo.kind;
+    let points: [[float]] = if kind == asset_types::PATH3D {
+        pen3d::points(state)
+    } else if kind == asset_types::SKELETON_PROFILE {
+        bone_points(state)
+    } else if kind == asset_types::HEIGHTFIELD || kind == asset_types::VOXELS {
+        geobrush::corners(state.geo.data)
+    } else {
+        [[-1.0, -1.0, -1.0], [1.0, 1.0, 1.0]]
+    };
+    if points.len() == 0 {
+        return [[-1.0, 0.0, -1.0], [1.0, 1.0, 1.0]];
+    }
+    let low = [points[0][0], points[0][1], points[0][2]];
+    let high = [points[0][0], points[0][1], points[0][2]];
+    for point in points {
+        for axis in 0..3 {
+            low[axis] = math::min(low[axis], point[axis]);
+            high[axis] = math::max(high[axis], point[axis]);
+        }
+    }
+    [low, high]
+}
+
+/// The strip's chips while a geometry asset shows, under `modes`, and the
+/// brush fields under `options`.
+pub fn fill_chips(state: editor::State, modes: Node, options: Node) {
+    let ids = chips(state);
+    let items: [scene::RepeatItem] = [];
+    for id in ids {
+        items.push(scene::RepeatItem { key: id, scene: CHIP_SCENE });
+    }
+    let nodes = scene::repeat(modes, items);
+    for index in 0..ids.len() {
+        nodes[index].widget.text = ids[index];
+        nodes[index].widget_check.checked = chip_on(state, ids[index]);
+    }
+    modes.set_visible(ids.len() > 0);
+    let brush = state.geo.kind == asset_types::HEIGHTFIELD;
+    for child in options.children() {
+        let name = child.name();
+        child.set_visible(brush && (name == REACH || name == STRENGTH));
+    }
+    if brush {
+        options.get_node(REACH).widget_range.value = state.geo.radius;
+        options.get_node(STRENGTH).widget_range.value = state.geo.strength;
+    }
+    options.set_visible(brush);
+}
+
+fn chips(state: editor::State) -> [str] {
+    let kind = state.geo.kind;
+    if kind == asset_types::MESH {
+        [WIREFRAME, NORMALS]
+    } else if kind == asset_types::PATH3D {
+        [CLOSED]
+    } else if kind == asset_types::HEIGHTFIELD {
+        [RAISE, LOWER, SMOOTH, HOLE]
+    } else if kind == asset_types::VOXELS {
+        [ADD, REMOVE]
+    } else {
+        [NAMES]
+    }
+}
+
+fn chip_on(state: editor::State, id: str) -> bool {
+    if id == WIREFRAME {
+        state.geo.wireframe
+    } else if id == NORMALS {
+        state.geo.normals
+    } else if id == NAMES {
+        state.geo.names
+    } else if id == CLOSED {
+        state.geo.data[asset_types::CLOSED].as_bool()
+    } else {
+        state.geo.mode == id
+    }
+}
+
+/// A chip pressed: a view toggle, the path's Closed, or a brush mode.
+pub fn chip(state: &mut editor::State, id: str) {
+    if id == WIREFRAME {
+        state.geo.wireframe = !state.geo.wireframe;
+        rebuild(state);
+    } else if id == NORMALS {
+        state.geo.normals = !state.geo.normals;
+    } else if id == NAMES {
+        state.geo.names = !state.geo.names;
+    } else if id == CLOSED {
+        pen3d::toggle_closed(state);
+    } else {
+        state.geo.mode = id;
+    }
+    state.overlays_key = "";
+    signals::bars(state);
+}
+
+/// A brush field in the strip moved.
+pub fn option_changed(state: &mut editor::State, name: str, value: any) {
+    if name == REACH {
+        state.geo.radius = value.as_float();
+    } else if name == STRENGTH {
+        state.geo.strength = value.as_float();
+    }
+    signals::bars(state);
+}
+
+/// Every frame over the viewport while a geometry asset shows: the pointer
+/// picks, paints, adds and drags.
+pub fn update(state: &mut editor::State, over: bool) {
+    let kind = state.geo.kind;
+    if kind == asset_types::PATH3D {
+        pen3d::update(state, over);
+    } else if kind == asset_types::HEIGHTFIELD || kind == asset_types::VOXELS {
+        geobrush::update(state, over);
+    } else if kind == asset_types::SKELETON_PROFILE {
+        pick_bone(state, over);
+    }
+}
+
+/// The lines the asset draws over the viewport.
+pub fn draw(state: &mut editor::State) {
+    if !active(state) {
+        return;
+    }
+    let kind = state.geo.kind;
+    if kind == asset_types::MESH && state.geo.normals {
+        draw_normals(state);
+    } else if kind == asset_types::PATH3D {
+        pen3d::draw(state);
+    } else if kind == asset_types::HEIGHTFIELD || kind == asset_types::VOXELS {
+        geobrush::draw(state);
+    } else if kind == asset_types::SKELETON_PROFILE {
+        draw_bones(state);
+    }
+}
+
+/// An ink from the theme, as the overlay lines take it.
+pub fn ink(state: editor::State, token: str) -> Color {
+    util::as_color(util::rgb(state.theme[token].as_str()))
+}
+
+/// The pointer's ray, as two lists.
+pub fn ray() -> [[float]] {
+    let ray = render::mouse_ray();
+    [[ray.origin.x, ray.origin.y, ray.origin.z], [ray.direction.x, ray.direction.y, ray.direction.z]]
+}
+
+/// How far from the ray a point at `point` lies, against how far a few
+/// pixels reach at its depth: below 1 is under the pointer.
+pub fn closeness(state: editor::State, ray: [[float]], point: [float], pixels: float) -> float {
+    let to = util::vector_subtract(point, ray[0]);
+    let along = util::vector_dot(to, ray[1]);
+    if along <= 0.0 {
+        return 1e9;
+    }
+    let foot = util::vector_add(ray[0], util::vector_scale(ray[1], along));
+    let pose = render::camera_pose();
+    let per_pixel = 2.0 * along * math::tan(pose.fov / 2.0) / math::max(state.screen_height, 1.0);
+    util::distance(point, foot) / math::max(pixels * per_pixel, 1e-6)
+}
+
+pub fn line(out: [render::Line3d], from: [float], to: [float], ink: Color, width: float) {
+    out.push(render::Line3d { from: vec3(from[0], from[1], from[2]), to: vec3(to[0], to[1], to[2]), color: ink, width: width });
+}
+
+/// A cross of three short lines at `at`: a point marked in 3D.
+pub fn cross(out: [render::Line3d], at: [float], half: float, ink: Color, width: float) {
+    for axis in 0..3 {
+        let from = [at[0], at[1], at[2]];
+        let to = [at[0], at[1], at[2]];
+        from[axis] -= half;
+        to[axis] += half;
+        line(out, from, to, ink, width);
+    }
+}
+
+// A whisker along each triangle's normal, from its middle.
+fn draw_normals(state: editor::State) {
+    if state.scene_root == nil {
+        return;
+    }
+    let corners = render::triangles_of(state.scene_root.unwrap());
+    let whisker = ink(state, theme_tokens::AXIS_Y);
+    let out: [render::Line3d] = [];
+    let count = corners.len() / 3;
+    for at in 0..count {
+        let a = util::xyz(corners[at * 3]);
+        let b = util::xyz(corners[at * 3 + 1]);
+        let c = util::xyz(corners[at * 3 + 2]);
+        let normal = util::vector_normalise(util::vector_cross(util::vector_subtract(b, a), util::vector_subtract(c, a))).direction;
+        let middle = [(a[0] + b[0] + c[0]) / 3.0, (a[1] + b[1] + c[1]) / 3.0, (a[2] + b[2] + c[2]) / 3.0];
+        line(out, middle, util::vector_add(middle, util::vector_scale(normal, 0.15)), whisker, 1.0);
+    }
+    render::draw_lines_3d(out);
+}
+
+/// A skeleton profile's bones: their names and where each rests, placed down
+/// the chain each one's parent starts.
+pub fn bones(state: editor::State) -> [any] {
+    util::list_or_empty(state.geo.data[geometry_fields::BONES])
+}
+
+// A bone's parent: the built-in humanoid's where both are in the profile,
+// else the bone listed before it.
+fn parent_of(names: [str], at: int) -> int {
+    let wanted = humanoid_parent(names[at]);
+    if wanted != "" {
+        let found = util::position(names, wanted);
+        if found != nil {
+            return found.unwrap();
+        }
+    }
+    at - 1
+}
+
+fn humanoid_parent(name: str) -> str {
+    match name {
+        "Hips" => "Root",
+        "Spine" => "Hips",
+        "Chest" => "Spine",
+        "UpperChest" => "Chest",
+        "Neck" => "UpperChest",
+        "Head" => "Neck",
+        "LeftShoulder" | "RightShoulder" => "UpperChest",
+        "LeftUpperArm" => "LeftShoulder",
+        "LeftLowerArm" => "LeftUpperArm",
+        "LeftHand" => "LeftLowerArm",
+        "RightUpperArm" => "RightShoulder",
+        "RightLowerArm" => "RightUpperArm",
+        "RightHand" => "RightLowerArm",
+        "LeftUpperLeg" | "RightUpperLeg" => "Hips",
+        "LeftLowerLeg" => "LeftUpperLeg",
+        "LeftFoot" => "LeftLowerLeg",
+        "LeftToes" => "LeftFoot",
+        "RightLowerLeg" => "RightUpperLeg",
+        "RightFoot" => "RightLowerLeg",
+        "RightToes" => "RightFoot",
+        _ => "",
+    }
+}
+
+/// Every bone's resting place in the preview, in the profile's order.
+pub fn bone_points(state: editor::State) -> [[float]] {
+    let held = bones(state);
+    let names: [str] = [];
+    for bone in held {
+        names.push(bone[fields::NAME].as_str());
+    }
+    let places: [[float]] = [];
+    let bases: [[[float]]] = [];
+    for at in 0..held.len() {
+        let local = util::list3_or(held[at][asset_types::REST_POSITION], [0.0, 0.0, 0.0]);
+        let turn = util::basis_from_euler(util::list3_or(held[at][asset_types::REST_ROTATION], [0.0, 0.0, 0.0]));
+        let parent = if at > 0 { parent_of(names, at) } else { -1 };
+        if parent < 0 || parent >= at {
+            places.push(local);
+            bases.push(turn);
+            continue;
+        }
+        let basis = bases[parent];
+        let offset = util::vector_add(util::vector_add(util::vector_scale(basis[0], local[0]), util::vector_scale(basis[1], local[1])), util::vector_scale(basis[2], local[2]));
+        places.push(util::vector_add(places[parent], offset));
+        bases.push(times(basis, turn));
+    }
+    places
+}
+
+// Two bases as columns, `outer` applied after `inner`.
+fn times(outer: [[float]], inner: [[float]]) -> [[float]] {
+    let out: [[float]] = [];
+    for column in inner {
+        out.push(util::vector_add(util::vector_add(util::vector_scale(outer[0], column[0]), util::vector_scale(outer[1], column[1])), util::vector_scale(outer[2], column[2])));
+    }
+    out
+}
+
+fn bone_parents(state: editor::State) -> [int] {
+    let names: [str] = [];
+    for bone in bones(state) {
+        names.push(bone[fields::NAME].as_str());
+    }
+    let out: [int] = [];
+    for at in 0..names.len() {
+        let parent = if at > 0 { parent_of(names, at) } else { -1 };
+        out.push(if parent >= at { -1 } else { parent });
+    }
+    out
+}
+
+fn draw_bones(state: editor::State) {
+    let places = bone_points(state);
+    let parents = bone_parents(state);
+    let held = bones(state);
+    let accent = ink(state, theme_tokens::PRIMARY_TEXT);
+    let dim = ink(state, theme_tokens::TEXT_MUTED);
+    let out: [render::Line3d] = [];
+    for at in 0..places.len() {
+        let lit = at == state.geo.pick || at == state.geo.hover;
+        if parents[at] >= 0 {
+            line(out, places[parents[at]], places[at], if lit { accent } else { dim }, if lit { 3.0 } else { 2.0 });
+        }
+        cross(out, places[at], 0.03, accent, if lit { 2.5 } else { 1.5 });
+    }
+    render::draw_lines_3d(out);
+    if !state.geo.names {
+        return;
+    }
+    let tokens = state.theme;
+    let text = util::rgb(tokens[theme_tokens::TEXT_MUTED].as_str());
+    let options = render::TextOptions { font_size: 22.0, color: color(text[0], text[1], text[2], 1.0), text_align: ui::ALIGN_CENTER, pixels_per_unit: 900.0 };
+    for at in 0..places.len() {
+        let place = places[at];
+        render::draw_text_3d(vec3(place[0], place[1] + 0.04, place[2]), held[at][fields::NAME].as_str(), options);
+    }
+}
+
+// A click picks the bone under the pointer, which the inspector then shows.
+fn pick_bone(state: &mut editor::State, over: bool) {
+    let places = bone_points(state);
+    let pointer = ray();
+    let best = -1;
+    let nearest = 1.0;
+    for at in 0..places.len() {
+        let near = closeness(state, pointer, places[at], 9.0);
+        if near < nearest {
+            best = at;
+            nearest = near;
+        }
+    }
+    state.geo.hover = if over { best } else { -1 };
+    if over && input::mouse_just_pressed(input::MOUSE_BUTTON_LEFT) {
+        pick(state, best);
+    }
+}
+
+/// Pick an anchor, bone, cell or sample by its place, or -1 for none.
+pub fn pick(state: &mut editor::State, at: int) {
+    state.geo.pick = at;
+    state.overlays_key = "";
+    signals::inspector(state);
+}
+
+/// The inspector's rows while a geometry asset shows: what the file holds,
+/// then the thing picked.
+pub fn rows(state: editor::State) -> [form::Row] {
+    let out: [form::Row] = [form::heading("{state.geo.kind} · {util::last_segment(state.geo.rel)}")];
+    let kind = state.geo.kind;
+    if kind == asset_types::PATH3D {
+        pen3d::rows(state, out);
+    } else if kind == asset_types::HEIGHTFIELD || kind == asset_types::VOXELS {
+        geobrush::rows(state, out);
+    } else if kind == asset_types::SKELETON_PROFILE {
+        bone_rows(state, out);
+    } else {
+        for key in util::keys_sorted(state.geo.data) {
+            if key != fields::TYPE {
+                out.push(read_only(key, inspector_text(state.geo.data[key])));
+            }
+        }
+    }
+    out
+}
+
+fn inspector_text(value: any) -> str {
+    let text = "{value}";
+    if text.len() > 48 { text.slice(0, 45) + "…" } else { text }
+}
+
+pub fn read_only(label: str, text: str) -> form::Row {
+    form::Row { label: label, controls: [ui::Control { kind: ui::WIDGET_LABEL, role: roles::TEXT_CODE, grow: 1, truncate: true, text: text }] }
+}
+
+/// A row of numbers, one a channel, each writing `channel` of what `handler`
+/// edits.
+pub fn numbers(label: str, values: [float], speed: float, handler: fn(&mut editor::State, any, any)) -> form::Row {
+    let letters = ["x", "y", "z"];
+    let inks = [theme_tokens::AXIS_X, theme_tokens::AXIS_Y, theme_tokens::AXIS_Z];
+    let controls: [ui::Control] = [];
+    for slot in 0..values.len() {
+        let spec = ui::Control { kind: ui::WIDGET_NUMBER_FIELD, grow: 1, value: values[slot], drag_speed: speed, prefix: if values.len() > 1 { letters[slot] } else { "" }, icon_color: inks[slot] };
+        controls.push(form::on(spec, handler, { fields::COUNT: slot }));
+    }
+    form::Row { label: label, controls: controls }
+}
+
+fn bone_rows(state: editor::State, out: [form::Row]) {
+    let held = bones(state);
+    out.push(read_only("bones", if held.len() == 0 { "none: the built-in humanoid" } else { "{held.len()}" }));
+    let at = state.geo.pick;
+    if at < 0 || at >= held.len() {
+        out.push(form::note("click a bone to see where it rests"));
+        return;
+    }
+    let bone = held[at];
+    out.push(form::heading(bone[fields::NAME].as_str()));
+    out.push(numbers("rest position", util::list3_or(bone[asset_types::REST_POSITION], [0.0, 0.0, 0.0]), 0.01, on_rest_position));
+    out.push(numbers("rest rotation", util::list3_or(bone[asset_types::REST_ROTATION], [0.0, 0.0, 0.0]), 0.01, on_rest_rotation));
+}
+
+fn on_rest_position(state: &mut editor::State, data: any, value: any) {
+    set_bone(state, asset_types::REST_POSITION, data[fields::COUNT].as_int(), value.as_float());
+}
+
+fn on_rest_rotation(state: &mut editor::State, data: any, value: any) {
+    set_bone(state, asset_types::REST_ROTATION, data[fields::COUNT].as_int(), value.as_float());
+}
+
+/// One channel of the picked bone's rest, as one undo a drag.
+pub fn set_bone(state: &mut editor::State, key: str, channel: int, value: float) {
+    let held = bones(state);
+    let at = state.geo.pick;
+    if at < 0 || at >= held.len() {
+        return;
+    }
+    edit(state, "move bone rest", "bone:{at}:{key}");
+    let now = util::list3_or(held[at][key], [0.0, 0.0, 0.0]);
+    now[channel] = value;
+    held[at][key] = now;
+    changed(state);
+}

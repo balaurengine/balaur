@@ -1,12 +1,14 @@
 //! The Polygon tool's chips in the viewport's strip: one per mode, then the
-//! mode's own settings.
+//! mode's own settings and commands.
 
 use editor;
 use polygon;
 use signals;
 use util;
+use weights;
 use words::project_fields;
 use words::tabs;
+use words::tools;
 
 const CHIP_SCENE: str = "scenes/items/chip.toml";
 
@@ -15,14 +17,34 @@ const BONE: str = "Bone";
 
 const RADIUS: str = "Radius";
 
+// The geometry brush's own field, which the Polygon tool never shows.
+const REACH: str = "Reach";
+
 const STRENGTH: str = "Strength";
 
 const TOLERANCE: str = "Tolerance";
 
+// The commands, by the chip's name.
+const AUTO: str = "Auto";
+
+const NORMALIZE: str = "Normalize";
+
+const SMOOTH: str = "Smooth";
+
+const TRACE: str = "Trace";
+
+const FILL: str = "Fill";
+
+const CLEAR: str = "Clear";
+
+const HINT: str = "Hint";
+
 /// The modes as chips under `modes`, then the mode's own settings under
-/// `options`: the trace's tolerance for the points, and in weights the bone
-/// painted and the brush. Tool state, never a property, so never the
-/// Inspector's. Both hide unless `shown`.
+/// `options`: Auto polygon and its tolerance for the outline, Triangulate and
+/// Clear for polygons, and in weights the bone painted, the brush, and Auto,
+/// Normalize and Smooth. Last, a line saying what the pointer does, which the
+/// Rig bone tool shows too. Tool state, never a property, so never the
+/// Inspector's. The modes hide unless `shown`.
 pub fn fill(state: editor::State, modes: Node, options: Node, shown: bool) {
     let ids: [str] = if shown { polygon::modes(state) } else { [] };
     let items: [scene::RepeatItem] = [];
@@ -37,6 +59,7 @@ pub fn fill(state: editor::State, modes: Node, options: Node, shown: bool) {
     modes.set_visible(shown);
     let weights = shown && state.polygon.mode == tabs::WEIGHTS;
     let points = shown && state.polygon.mode == polygon::POINTS;
+    let rings = shown && state.polygon.mode == polygon::POLYGONS_MODE;
     let names = bone_names(state);
     let bone = options.get_node(BONE);
     bone.set_visible(weights && names.len() > 0);
@@ -48,7 +71,44 @@ pub fn fill(state: editor::State, modes: Node, options: Node, shown: bool) {
     field(options.get_node(RADIUS), weights, state.polygon.radius);
     field(options.get_node(STRENGTH), weights, state.polygon.strength);
     field(options.get_node(TOLERANCE), points, state.polygon.tolerance);
-    options.set_visible(weights || points);
+    options.get_node(REACH).set_visible(false);
+    let weighted = weights && names.len() > 0;
+    command(options.get_node(AUTO), weighted, "Auto");
+    command(options.get_node(NORMALIZE), weighted, "Normalize");
+    command(options.get_node(SMOOTH), weighted, "Smooth");
+    command(options.get_node(TRACE), points && polygon::has_texture(state), "Auto polygon");
+    command(options.get_node(FILL), rings, "Triangulate");
+    command(options.get_node(CLEAR), rings, "Clear");
+    let says = hint(state, shown, names.len());
+    command(options.get_node(HINT), says != "", says);
+    options.set_visible(shown || says != "");
+}
+
+// What the pointer does in the mode or tool in hand, and what the commands
+// reach; empty where neither tool is out.
+fn hint(state: editor::State, shown: bool, bones: int) -> str {
+    if state.tool == tools::BONE {
+        return "Click: add a bone · Drag a bone: turn it · Drag its tip: length";
+    }
+    if !shown {
+        return "";
+    }
+    if polygon::mesh(state) == nil && !polygon::editable(state) {
+        return "This mesh is a file: embed it in the Inspector to edit it";
+    }
+    let mode = state.polygon.mode;
+    let reach = if polygon::has_pick(state) { "{polygon::picked(state).len()} picked (Esc: all)" } else { "all points" };
+    if mode == polygon::POINTS {
+        "Click: add a point on the nearest edge · ⌥-click: inner point · Drag: move · Right-click or Delete: remove"
+    } else if mode == polygon::POLYGONS_MODE {
+        "Click points in turn, the first again to close · Right-click: start over"
+    } else if mode == polygon::UV {
+        "Drag a point over the texture to change what it shows"
+    } else if bones == 0 {
+        "No bones: set Skeleton in the Inspector to the node the bones hang under"
+    } else {
+        "Drag: paint the bone in · Right-drag: paint it out · Commands act on {reach}"
+    }
 }
 
 fn field(node: Node, shown: bool, value: float) {
@@ -56,6 +116,31 @@ fn field(node: Node, shown: bool, value: float) {
     if shown {
         node.widget_range.value = value;
     }
+}
+
+fn command(node: Node, shown: bool, text: str) {
+    node.set_visible(shown);
+    if shown {
+        node.widget.text = text;
+    }
+}
+
+/// One of the commands' chips pressed, by its name: each is one undo.
+pub fn pressed(state: &mut editor::State, name: str) {
+    if name == AUTO {
+        weights::auto(state);
+    } else if name == NORMALIZE {
+        weights::normalize(state);
+    } else if name == SMOOTH {
+        weights::smooth(state);
+    } else if name == TRACE {
+        polygon::trace(state);
+    } else if name == FILL {
+        polygon::fill(state);
+    } else if name == CLEAR {
+        polygon::clear_polygons(state);
+    }
+    signals::bars(state);
 }
 
 fn bone_names(state: editor::State) -> [str] {

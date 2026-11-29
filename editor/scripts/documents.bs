@@ -1,13 +1,16 @@
 // The open documents, a tab each in the order they opened: `scene:<path>`,
 // `file:<path>`, `script` and `events`. `state.doctab` is the kind showing.
 
+use datadoc;
 use editor;
+use geometry;
 use history;
 use model;
 use parked;
 use selection;
 use shell;
 use signals;
+use translations;
 use unsaved;
 use util;
 use window;
@@ -125,12 +128,16 @@ fn show_file(state: &mut editor::State, rel: str) {
     shell::open_doc(state, tabs::FILE);
 }
 
-/// Open a project file in what suits it: a scene, or a model as a scene of
-/// its own, in the viewport; code and text in the code sheet; the rest in a
+/// Open a project file in what suits it: a scene, a model or a geometry asset
+/// as a scene of its own, in the viewport; translations in their table; code and text in the code sheet; the rest in a
 /// viewer.
 pub fn open_path(state: &mut editor::State, rel: str) {
+    if translations::is_strings(rel) {
+        datadoc::open(state, tabs::STRINGS);
+        return;
+    }
     let kind = kind_of(state, rel);
-    if kind == SCENE || kind == MODEL {
+    if kind == SCENE || kind == MODEL || geometry::opens(state, rel) {
         model::open_scene(state, rel);
     } else {
         show_file(state, rel);

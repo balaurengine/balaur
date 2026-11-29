@@ -1,0 +1,19 @@
+// The asset types the geometry editors open, and the keys their tables hold.
+
+internal const HEIGHTFIELD: str = "heightfield";
+internal const MESH: str = "mesh";
+internal const PATH3D: str = "path3d";
+internal const SKELETON_PROFILE: str = "skeleton_profile";
+internal const VOXELS: str = "voxels";
+
+internal const CLOSED: str = "closed";
+internal const COLUMNS: str = "columns";
+internal const HEIGHTS: str = "heights";
+internal const HOLES: str = "holes";
+internal const INDICES: str = "indices";
+internal const POINTS: str = "points";
+internal const PROFILE: str = "profile";
+internal const REST_POSITION: str = "rest_position";
+internal const REST_ROTATION: str = "rest_rotation";
+internal const ROWS: str = "rows";
+internal const SIZE: str = "size";

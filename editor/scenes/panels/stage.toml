@@ -74,7 +74,8 @@ role = "layout_chips"
 [nodes.widget_layout]
 align_items = "center"
 
-# The Polygon tool's modes, and the mode's own settings after them.
+# The Polygon tool's modes, and the mode's own settings and commands after
+# them.
 [[nodes]]
 id = "chips_modes"
 name = "Modes"
@@ -118,7 +119,22 @@ tooltip = "How far the brush reaches"
 drag_speed = 0.5
 min = 2.0
 max = 400.0
-prefix = "px"
+prefix = "Radius"
+
+[[nodes]]
+id = "chips_reach"
+name = "Reach"
+parent = "chips_options"
+bindings = { rows = [{ event = "emitted:value_changed", action = "call", target = "../../..", value = "option_changed" }] }
+[nodes.widget]
+kind = "number_field"
+role = "input_number"
+tooltip = "How many samples the brush reaches"
+[nodes.widget_range]
+drag_speed = 0.05
+min = 0.5
+max = 16.0
+prefix = "r"
 
 [[nodes]]
 id = "chips_strength"
@@ -133,7 +149,49 @@ tooltip = "How much a stroke adds"
 drag_speed = 0.01
 min = 0.01
 max = 2.0
-prefix = "×"
+prefix = "Strength"
+
+[[nodes]]
+id = "chips_auto"
+name = "Auto"
+parent = "chips_options"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../..", value = "pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "chip"
+tooltip = "Weight the vertices by how near each bone is"
+
+[[nodes]]
+id = "chips_normalize"
+name = "Normalize"
+parent = "chips_options"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../..", value = "pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "chip"
+tooltip = "Make each vertex's weights sum to one"
+
+[[nodes]]
+id = "chips_smooth"
+name = "Smooth"
+parent = "chips_options"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../..", value = "pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "chip"
+tooltip = "Blur each vertex's weights with its neighbours'"
+
+# Auto polygon: the sprite's outline traced from its texture's alpha, at the
+# tolerance beside it.
+[[nodes]]
+id = "chips_trace"
+name = "Trace"
+parent = "chips_options"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../..", value = "pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "chip"
+tooltip = "Trace the outline from the texture's alpha"
 
 [[nodes]]
 id = "chips_tolerance"
@@ -148,7 +206,36 @@ tooltip = "How closely a trace follows the texture's alpha"
 drag_speed = 0.1
 min = 0.0
 max = 64.0
-prefix = "px"
+prefix = "Tolerance"
+
+[[nodes]]
+id = "chips_fill"
+name = "Fill"
+parent = "chips_options"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../..", value = "pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "chip"
+tooltip = "Fill the polygon with triangles from its outline and inner points"
+
+[[nodes]]
+id = "chips_clear"
+name = "Clear"
+parent = "chips_options"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../..", value = "pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "chip"
+tooltip = "Take away every polygon drawn on this mesh"
+
+# What a click, a drag and a right click do in the mode or tool in hand.
+[[nodes]]
+id = "chips_hint"
+name = "Hint"
+parent = "chips_options"
+[nodes.widget]
+kind = "label"
+role = "text_caption"
 
 # Shaded, or one channel the engine draws instead.
 [[nodes]]

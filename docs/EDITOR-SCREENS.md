@@ -75,7 +75,7 @@ Selection is workspace-independent.
 
 | | Scene | Script | Animation | Physics | UI |
 |---|---|---|---|---|---|
-| tool rail (`defs::tools`) | select move rotate scale pen tiles zoom | *(none; the rail hides)* | select move rotate scale bone polygon zoom | select move polygon zoom | select move zoom |
+| tool rail (`defs::tools`) | select move rotate scale pen polygon bone tiles zoom | *(none; the rail hides)* | select move rotate scale bone polygon zoom | select move polygon zoom | select move zoom |
 | viewport chips (`defs::chips`) | 3D · Perspective, Snap 0.5, Guides, Lights | none | Motion path, Snap 0.5 | Show colliders, Sleep bodies | Safe area, 1920 × 1080 |
 | left · bottom · right | scene outline · output problems assets · inspector import | scene outline · output problems docs debugger · inspector | scene outline · timeline statemachine output library · inspector | scene · output problems profiler · inspector | scene outline · output problems assets · inspector import |
 | screenshot | `01-scene-3d`, `02-scene-2d` | `03-script` | `04-animate` | `05-physics` | `06-interface` |
@@ -176,6 +176,129 @@ The three docks fold and their handles wait in the code's head; the file's
 hooks list stays. Leaving puts back the layout focus folded. A panel opened under it,
 from `⌘K`, the mark menu or a diagnostic, ends focus rather than being shut
 again.
+
+### 4f. Geometry assets: `geometry.bs`, `geobrush.bs`, `pen3d.bs`
+
+```
+┌ selftest_ground.toml ─────────────────────────────────────────────┐ scene tab
+│ [Raise|Lower|Smooth|Hole]  r 1.5  × 0.10   [Shaded ▾]             │ chip strip
+│                                                                   │
+│             ╱▔▔╲    the surface, its wireframe, the brush ring    │
+│        ____╱    ╲_______                                          │
+└───────────────────────────────────────────────────────────────────┘
+  inspector: rows × columns, holes · the picked sample's height
+```
+
+A `mesh`, `path3d`, `heightfield`, `voxels` or `skeleton_profile` file opened
+from the Assets dock (or `open:<path>`) takes the scene tab as a preview. The
+preview is built from the file and never written as a scene. The strip's Modes
+row carries the asset's chips:
+
+- `mesh`: Wireframe and Normals over the definition's own drawing.
+- `path3d`: the Pen in 3D, Closed. A click appends an anchor on the level plane
+  through the last one, ⇧ drags a point upright, ⌥ breaks a handle pair, a
+  right click removes an anchor.
+- `heightfield`: Raise, Lower, Smooth and Hole under a ring, with the reach
+  (`r`, in samples) and the strength beside them. A right drag in Hole fills one.
+- `voxels`: Add puts a cell on the face under the pointer, Remove takes the
+  cell out.
+- `skeleton_profile`: the bones at rest down the humanoid's chain, Names.
+
+What is picked shows in the inspector: an anchor's position, a sample's height,
+a cell, a bone's rest. Each edit rewrites the file and is one undo
+(`history::record_file`). Self-tests `test:mesh_preview`, `test:path3d`,
+`test:heightfield`, `test:voxels` and `test:skeleton_profile`.
+
+### 4g. Input map: `inputmap.bs`, `datadoc.bs`, `panels/datadoc.bs`
+
+```
+┌ input map  project.toml [input.actions]        [action name] (+ Add action) ┐
+├─────────────────────────────────────────────────────────────────────────────┤
+│ action           keys, buttons and axes                                     │
+│ jump             (Space) (Pad south) (+)                                    │
+│ move_x           (A / D) (Stick left_x) (+ press…)                          │
+└─────────────────────────────────────────────────────────────────────────────┘
+  inspector: the picked action's bindings, each with ×, and Remove action
+```
+
+`[input.actions]` as a centre tab, from the mark menu or `Open the input map`
+in the palette. A chip is a binding; clicking it takes it off. The plus waits
+for the next key, mouse button, pad button or stick pushed past 0.6, and
+Escape gives up. Self-test `test:input_map`.
+
+### 4h. Translations: `translations.bs`, `datadoc.bs`
+
+```
+┌ translations  12 keys · 2 locales · 3 missing  [Missing only]  [key or locale] (+ Add key) (+ Add locale) ┐
+├────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+│ key               en                   ro                                                                  │
+│ menu.title        [SPINNER]            [⚠ missing]                                                         │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+Every `strings/<locale>.toml` as one table, a key a row and a locale a column.
+A `strings/*.toml` opened from the Assets dock lands here. An empty cell reads
+`⚠ missing`, and Missing only keeps the rows some locale lacks. Add locale
+makes `strings/<code>.toml`. A picked key's text in every locale is in the
+inspector. Self-test `test:translations`.
+
+### 4i. Rigging: `polygon.bs`, `polygonchips.bs`, `weightview.bs`, `rig.bs`, `boneedit.bs`, `rigsection.bs`
+
+```
+┌ [Outline|Polygons|UVs|Weights]  [Root ▾] [px 40] [× 0.5] [Auto] [Normalize] [Smooth] ┐
+│                                                                                      │
+│        ◆━━━━━━━━━━━━━◆━━━━━━━━━━━━━━━◇  Root, Tip                                     │
+│     ▓▓▓▓▓▓▓▓▓▓▒▒▒▒▒░░░░░░░░                                                           │
+│     ▓▓▓▓▓▓▓▓▓▒▒▒( ○ )░░░░░░    the picked bone's weights, cold to hot                 │
+│     ▓▓▓▓▓▓▓▓▓▓▒▒▒▒▒░░░░░░░░    ○ the brush, at its radius                            │
+└──────────────────────────────────────────────────────────────────────────────────────┘
+  Inspector, a vertex picked:            Inspector, a bone picked:
+  ▾ vertex                               ▾ bone
+  Picked     3                           Name    [Tip          ]
+  Position   [x -0.17][y -0.36]          Parent  [Root        ▾]
+  UV         [x  0.33][y  0.86]          [Add bone][Reset rest][Set rest][Key pose]
+  ▸ Weights  Root 0.90 · Tip 0.10        ▾ bone2d …
+```
+
+The Polygon tool's modes are strip chips: Outline, Polygons, UVs and Weights.
+Outline adds Auto polygon, which traces the texture's alpha
+(`render::trace_texture`), with its tolerance beside it. Polygons adds
+Triangulate, which fills the mesh from its outline and inner points, and
+Clear. Weights adds the bone painted, the brush's radius and strength, and
+Auto, Normalize and Smooth, which act on the picked vertices or all of them.
+The strip ends in a line saying what a click, a drag and a right click do in
+the mode in hand, and what the commands reach.
+
+In Outline a click adds a point on the nearest edge, taking the mean of that
+edge's weights, and ⌥-click adds an inner one. A click on a point picks it, ⇧
+adds to the pick, a drag moves it, and a right click or Delete removes it.
+Triangles Triangulate made are made again when the outline changes;
+polygons drawn by hand stay. Entering Weights takes into the skin any bone
+the rig has gained.
+
+In Weights the picked bone's weights fill the mesh, blue for none through
+green and yellow to red for all of it, each triangle cut four ways a side so
+a weight blends across it. The brush is a ring at its radius under the
+pointer.
+
+The Inspector shows the first picked point as a `vertex` section. A bone
+shows a `bone` section above its `bone2d`: its name, the bone it hangs from,
+and Add bone, Reset rest, Set rest and, with a clip armed, Key pose. A rename
+or a reparent moves the skins and inline clip tracks naming the bone with it.
+Bones draw and pick first in every 2D workspace. The Rig bone tool, on the
+Scene and Animation rails, grows a bone with a click on empty ground, turns a
+bone with a drag on it, one `pose bone` undo step a drag, and sets a tip
+bone's length and angle with a drag on the ring at its tip. A 2D bone's name
+stands 18 design px tall at any zoom.
+
+A polygon the engine reports no box for, a skinned one, picks over its own
+outline rather than a small box at its origin. In the Scene tab a
+double-click on a row renames it, and a tree level indents half a row,
+squeezed so all the levels together take at most 40% of a row's width.
+
+`test:rig_sprite` builds all of it on `examples/rig`, a stage a frame, and
+`rig_sprite:<stage>` stops at `cut`, `uvs`, `bones`, `weighed` or the posed
+rig for a picture. The pictures are in `target/asset-tools-shots/rigging/`.
 
 ---
 
@@ -353,7 +476,8 @@ selected.
 ## 7. The mark menu: `menu.bs`
 
 The mark at the head of the bar is the shell's one menu, opened with a left
-click. It holds the command palette, Settings, the theme, Export and About,
+click. It holds the command palette, Settings, the theme, the input map, the
+translations, Export and About,
 each a command of `commands.bs` beside its key's chord, then every panel
 with a tick beside the open ones, two to a line. Its last row puts the current
 workspace's panels back. A folded side dock is a rail of the same marks: the

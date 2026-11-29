@@ -5,10 +5,12 @@ use anim;
 use autosave;
 use bench;
 use center;
+use datadoc;
 use defs;
 use docks;
 use dropin;
 use editor;
+use geometry;
 use gizmo;
 use layout;
 use lint;
@@ -289,9 +291,15 @@ internal fn viewport_step(state: &mut editor::State) {
     // The camera's own: two fingers on the stage, or the mouse buttons and
     // wheel the editor drives itself. A gizmo never sees one.
     if !viewport::camera_gesture(state) && !viewport::mouse_camera(state) {
-        gizmo::update(state);
+        if geometry::active(state) {
+            let spot = viewport::pointer(state);
+            geometry::update(state, viewport::owns_pointer(state, spot.x, spot.y));
+        } else {
+            gizmo::update(state);
+        }
     }
     gizmo::fill_marquee(state);
+    datadoc::update(state);
     textedit::update(state);
     // Drawn now rather than on a word: a word is heard the frame after, and
     // the lines would trail the node they are dragging.
@@ -316,7 +324,9 @@ internal fn draw_overlays(state: &mut editor::State) {
     } else {
         overlays::grid3d(state);
     }
-    gizmo::draw(state);
+    if !geometry::active(state) {
+        gizmo::draw(state);
+    }
     plugins::draw_overlays(state);
     rig::draw(state);
     if !session::scrubbing(state) {
@@ -324,6 +334,7 @@ internal fn draw_overlays(state: &mut editor::State) {
     }
     polygon::draw(state);
     pen::draw(state);
+    geometry::draw(state);
     tiles::draw(state);
     if state.workspace == defs::WORKSPACE_SCENE && defs::chip_on(state.chip_state, state.workspace, defs::CHIP_GUIDES) {
         overlays::guides(state);

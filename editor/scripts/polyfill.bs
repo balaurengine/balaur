@@ -1,0 +1,68 @@
+//! A polygon's mesh filled with triangles from its points alone: the outline
+//! triangulated, then each interior point splitting the triangle it falls in.
+
+use util;
+use words::geometry_fields;
+
+fn point_at(items: any, at: int) -> [float] {
+    [items[at][0].as_float(), items[at][1].as_float()]
+}
+
+// Twice the signed area of a, b, c: positive when they turn counter-clockwise.
+fn turn(a: [float], b: [float], c: [float]) -> float {
+    (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+}
+
+fn inside(items: any, triangle: [int], point: [float]) -> bool {
+    let a = point_at(items, triangle[0]);
+    let b = point_at(items, triangle[1]);
+    let c = point_at(items, triangle[2]);
+    let first = turn(a, b, point);
+    let second = turn(b, c, point);
+    let third = turn(c, a, point);
+    (first >= 0.0 && second >= 0.0 && third >= 0.0) || (first <= 0.0 && second <= 0.0 && third <= 0.0)
+}
+
+/// The mesh's triangles as vertex triples, from its outline and its interior
+/// points; none for an outline under three points.
+pub fn triangulate(mesh: any) -> [[int]] {
+    let items = util::list_or_empty(mesh[geometry_fields::POSITIONS]);
+    let interior = util::int_max(0, mesh[geometry_fields::INTERNAL].as_int());
+    let outline = items.len() - interior;
+    let out: [[int]] = [];
+    if outline < 3 {
+        return out;
+    }
+    let flat: [Vec2] = [];
+    for at in 0..outline {
+        let point = point_at(items, at);
+        flat.push(vec2(point[0], point[1]));
+    }
+    for triangle in geometry2d::triangulate(flat) {
+        out.push([triangle[0], triangle[1], triangle[2]]);
+    }
+    for at in outline..items.len() {
+        let point = point_at(items, at);
+        for index in 0..out.len() {
+            let triangle = out[index];
+            if inside(items, triangle, point) {
+                out[index] = [triangle[0], triangle[1], at];
+                out.push([triangle[1], triangle[2], at]);
+                out.push([triangle[2], triangle[0], at]);
+                break;
+            }
+        }
+    }
+    out
+}
+
+/// Whether every drawn polygon is a triangle: a fill this module made, which
+/// an outline edit may make again without losing anything drawn by hand.
+pub fn filled_by_hand(mesh: any) -> bool {
+    for ring in util::list_or_empty(mesh[geometry_fields::POLYGONS]) {
+        if ring.len() != 3 {
+            return true;
+        }
+    }
+    false
+}

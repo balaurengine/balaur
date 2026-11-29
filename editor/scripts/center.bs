@@ -8,6 +8,7 @@ use disk;
 use docks;
 use documents;
 use editor;
+use geometry;
 use icons;
 use layout;
 use lint;
@@ -173,7 +174,8 @@ pub fn modes(state: &mut editor::State) {
     }
     let code = in_code_sheet(state);
     let viewing = state.doctab == tabs::FILE && !code;
-    let document = state.doctab == tabs::EVENTS || code || viewing;
+    let table = state.doctab == tabs::INPUT_MAP || state.doctab == tabs::STRINGS;
+    let document = state.doctab == tabs::EVENTS || code || viewing || table;
     // A document has the centre to itself, so the scene is live only with its
     // own tab showing. Into locals first: a field assigned another field's
     // expression takes its slot, which is the pitfall AGENTS.md names.
@@ -436,7 +438,11 @@ pub fn fill_chips(state: &mut editor::State) -> bool {
     // The Polygon tool's modes sit with the chips: Godot's UV editor tabs, in
     // the viewport rather than a window.
     let polygon = state.tool == tools::POLYGON;
-    polygonchips::fill(state, row.get_node(MODES), row.get_node(OPTIONS), polygon);
+    if geometry::active(state) {
+        geometry::fill_chips(state, row.get_node(MODES), row.get_node(OPTIONS));
+    } else {
+        polygonchips::fill(state, row.get_node(MODES), row.get_node(OPTIONS), polygon);
+    }
     let scene_space = state.workspace == defs::WORKSPACE_SCENE;
     view_chip(row.get_node(VIEW), scene_space);
     // The camera slots are the first thing a small window drops: four
@@ -472,7 +478,7 @@ fn chip_on(state: &mut editor::State, key: str) -> bool {
 }
 
 /// A chip pressed, by the group it sits in and its name: a toggle, a Polygon
-/// mode or a camera slot.
+/// mode or command, or a camera slot.
 pub fn chip_pressed(state: &mut editor::State, group: str, key: str) {
     if group == TOGGLES {
         let workspace = state.workspace;
@@ -481,8 +487,12 @@ pub fn chip_pressed(state: &mut editor::State, group: str, key: str) {
             state.chip_state[workspace][key] = now;
         }
         shell::on_chip(state, workspace, key, now);
+    } else if group == MODES && geometry::active(state) {
+        geometry::chip(state, key);
     } else if group == MODES {
         polygon::set_mode(state, key);
+    } else if group == OPTIONS {
+        polygonchips::pressed(state, key);
     } else if group == VIEWS {
         bookmark(state, key);
     }

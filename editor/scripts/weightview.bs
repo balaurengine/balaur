@@ -1,0 +1,138 @@
+//! What the Polygon tool's Weights mode draws over the viewport: the picked
+//! bone's weights as a heat map, and the brush's reach under the pointer.
+
+use editor;
+use polygon;
+use util;
+use viewport;
+use words::geometry_fields;
+use words::tabs;
+
+const LINE_WIDTH: float = 2.0;
+
+/// The picked bone's weight on each of `count` vertices while Weights paints
+/// it, else none.
+pub fn painted(state: editor::State, count: int) -> [float] {
+    let out: [float] = [];
+    if state.polygon.mode != tabs::WEIGHTS || state.polygon.bone == nil {
+        return out;
+    }
+    let held = util::list_or_empty(polygon::bones(state)[state.polygon.bone.unwrap()][geometry_fields::WEIGHTS]);
+    for at in 0..count {
+        out.push(if at < held.len() { held[at].as_float() } else { 0.0 });
+    }
+    out
+}
+
+// The heat map's stops, cold to hot: a bone with no say over a vertex, then
+// half, then all of it. Spine's and Godot's ramp.
+fn HEAT_STOPS() -> [[float]] {
+    [[0.12, 0.2, 0.85], [0.15, 0.8, 0.35], [0.95, 0.85, 0.15], [0.9, 0.15, 0.1]]
+}
+
+// Translucent, so the sprite reads through it.
+const HEAT_ALPHA: float = 0.55;
+
+// Each triangle is cut this many times along a side, so a weight blends
+// across it rather than jumping at its edges.
+const HEAT_CUTS: int = 4;
+
+// A weight's colour on the ramp, as `[r, g, b]`.
+pub fn heat(weight: float) -> [float] {
+    let stops = HEAT_STOPS();
+    let along = math::clamp(weight, 0.0, 1.0) * (stops.len() - 1) as float;
+    let low = util::int_min(math::floor(along) as int, stops.len() - 2);
+    let blend = along - low as float;
+    let from = stops[low];
+    let to = stops[low + 1];
+    [from[0] + (to[0] - from[0]) * blend, from[1] + (to[1] - from[1]) * blend, from[2] + (to[2] - from[2]) * blend]
+}
+
+/// The mesh's triangles as vertex triples: each drawn polygon's, else the
+/// outline's, as the engine fills them.
+pub fn triangles(mesh: any) -> [[int]] {
+    let items = util::list_or_empty(mesh[geometry_fields::POSITIONS]);
+    let rings: [[int]] = [];
+    for ring in util::list_or_empty(mesh[geometry_fields::POLYGONS]) {
+        let corners: [int] = [];
+        for corner in ring {
+            corners.push(corner.as_int());
+        }
+        rings.push(corners);
+    }
+    if rings.len() == 0 {
+        let outline: [int] = [];
+        for at in 0..(items.len() - polygon::internal_count(mesh)) {
+            outline.push(at);
+        }
+        rings.push(outline);
+    }
+    let out: [[int]] = [];
+    for ring in rings {
+        let flat: [Vec2] = [];
+        for corner in ring {
+            if corner < 0 || corner >= items.len() {
+                return out;
+            }
+            flat.push(vec2(items[corner][0].as_float(), items[corner][1].as_float()));
+        }
+        if flat.len() < 3 {
+            continue;
+        }
+        for triangle in geometry2d::triangulate(flat) {
+            out.push([ring[triangle[0]], ring[triangle[1]], ring[triangle[2]]]);
+        }
+    }
+    out
+}
+
+/// One bone's weights filled over the mesh, each triangle cut into smaller
+// ones coloured by the weight at their middle.
+pub fn heat_map(mesh: any, points: [[float]], weights: [float]) {
+    let cuts = HEAT_CUTS;
+    let step = 1.0 / cuts as float;
+    for triangle in triangles(mesh) {
+        let a = points[triangle[0]];
+        let b = points[triangle[1]];
+        let c = points[triangle[2]];
+        let weight_a = weights[triangle[0]];
+        let weight_b = weights[triangle[1]];
+        let weight_c = weights[triangle[2]];
+        for across in 0..cuts {
+            for up in 0..(cuts - across) {
+                let corners = [[across, up], [across + 1, up], [across, up + 1]];
+                if across + up < cuts - 1 {
+                    corners.push([across + 1, up]);
+                    corners.push([across + 1, up + 1]);
+                    corners.push([across, up + 1]);
+                }
+                let first = 0;
+                while first < corners.len() {
+                    let outline: [Vec2] = [];
+                    let total = 0.0;
+                    for at in first..(first + 3) {
+                        let corner = corners[at];
+                        let u = corner[0] as float * step;
+                        let v = corner[1] as float * step;
+                        outline.push(vec2(a[0] + (b[0] - a[0]) * u + (c[0] - a[0]) * v, a[1] + (b[1] - a[1]) * u + (c[1] - a[1]) * v));
+                        total += weight_a + (weight_b - weight_a) * u + (weight_c - weight_a) * v;
+                    }
+                    let channels = heat(total / 3.0);
+                    render::draw_polygon_2d(outline, color(channels[0], channels[1], channels[2], HEAT_ALPHA));
+                    first += 3;
+                }
+            }
+        }
+    }
+}
+
+/// The brush's reach, a ring under the pointer at the radius it paints.
+pub fn brush(state: editor::State, color: [float]) {
+    let pointer = viewport::pointer(state);
+    if !viewport::owns_pointer(state, pointer.x, pointer.y) {
+        return;
+    }
+    let world = render::mouse_world_2d();
+    let radius = state.polygon.radius * viewport::world_per_pixel();
+    render::draw_arc_2d(world, radius, 0.0, math::TAU, LINE_WIDTH, util::as_color(color));
+}

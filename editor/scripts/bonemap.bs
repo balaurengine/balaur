@@ -10,6 +10,7 @@ use model;
 use rig;
 use signals;
 use util;
+use words::asset_types;
 use words::command;
 use words::fields;
 use words::geometry_fields;
@@ -23,6 +24,8 @@ const BONEMAP: str = "bonemap";
 pub class BonemapState {
     internal bones: any,
     path: str,
+    /// The `skeleton_profile` the names come from, "" for the built-in humanoid.
+    internal profile: str,
     rig: str,
     picking: str?,
 }
@@ -60,9 +63,72 @@ fn HUMANOID() -> [str] {
     ]
 }
 
+const PROFILES: str = "animations";
+const HUMANOID_CHOICE: str = "Humanoid (built-in)";
+
+/// The canonical names the map pairs: the picked profile's bones, else the
+/// built-in humanoid's.
+pub fn canonical(state: editor::State) -> [str] {
+    if state.bonemap.profile == "" {
+        return HUMANOID();
+    }
+    let parsed = util::map_or_empty(toml::parse(fs::read(state.game_root + "/" + state.bonemap.profile).or("")));
+    let names: [str] = [];
+    for bone in util::list_or_empty(parsed[geometry_fields::BONES]) {
+        names.push(bone[fields::NAME].as_str());
+    }
+    if names.len() == 0 { HUMANOID() } else { names }
+}
+
+/// The project's `skeleton_profile` files under `animations/`.
+pub fn profiles(state: editor::State) -> [str] {
+    let out: [str] = [];
+    for entry in util::list_or_empty(fs::list(state.game_root + "/" + PROFILES)) {
+        let name = entry[fields::NAME].as_str();
+        let rel = PROFILES + "/" + name;
+        if !entry[project_fields::IS_DIR].as_bool() && name.ends_with(".toml") {
+            let parsed = util::map_or_empty(toml::parse(fs::read(state.game_root + "/" + rel).or("")));
+            if parsed[fields::TYPE].as_str() == asset_types::SKELETON_PROFILE {
+                out.push(rel);
+            }
+        }
+    }
+    out
+}
+
+/// Pick the profile the map names its bones from; "" for the humanoid. The
+/// rows mapped under names the new one lacks are dropped.
+pub fn use_profile(state: &mut editor::State, rel: str) {
+    state.bonemap.profile = rel;
+    let names = canonical(state);
+    let kept: any = {};
+    for name in state.bonemap.bones.keys() {
+        if util::contains(names, name) {
+            kept[name] = state.bonemap.bones[name];
+        }
+    }
+    state.bonemap.bones = kept;
+    signals::changed(state, BONEMAP);
+}
+
+fn on_profile(state: &mut editor::State, _data: any, value: any) {
+    let picked = value.as_str();
+    use_profile(state, if picked == HUMANOID_CHOICE { "" } else { picked });
+}
+
+fn profile_row(state: editor::State) -> form::Row {
+    let options = [HUMANOID_CHOICE];
+    for rel in profiles(state) {
+        options.push(rel);
+    }
+    let shown = if state.bonemap.profile == "" { HUMANOID_CHOICE } else { state.bonemap.profile };
+    let spec = ui::Control { kind: ui::WIDGET_DROPDOWN, grow: 1, text: shown, options: options, tooltip: "The skeleton profile the canonical names come from" };
+    form::Row { label: "profile", controls: [form::on(spec, on_profile, {})] }
+}
+
 /// The dock's own state, hung on `state.bonemap`.
 pub fn state() -> BonemapState {
-    BonemapState { bones: {}, path: "", rig: "", picking: nil }
+    BonemapState { bones: {}, path: "", profile: "", rig: "", picking: nil }
 }
 
 // The rig this map is being built against: the selection, or the rig above it
@@ -148,14 +214,15 @@ pub fn autofill(state: &mut editor::State) {
         return;
     }
     let found = 0;
-    for name in HUMANOID() {
+    let names = canonical(state);
+    for name in names {
         let matched = guess(name, paths);
         if matched != nil {
             state.bonemap.bones[name] = matched.unwrap();
             found += 1;
         }
     }
-    log::info("{found} of {HUMANOID().len()} canonical bones matched by name");
+    log::info("{found} of {names.len()} canonical bones matched by name");
     signals::changed(state, BONEMAP);
 }
 
@@ -187,6 +254,9 @@ pub fn save(state: &mut editor::State) {
     }
     let path = if state.bonemap.path == "" { default_path(state) } else { state.bonemap.path };
     let doc: any = { fields::TYPE: "bone_map", geometry_fields::BONES: mapped };
+    if state.bonemap.profile != "" {
+        doc[asset_types::PROFILE] = state.bonemap.profile;
+    }
     fs::write(state.game_root + "/" + path, toml::encode(doc));
     state.bonemap.path = path;
     log::info("{mapped.len()} bones written to {path}");
@@ -214,9 +284,10 @@ pub fn fill(state: editor::State) {
             filled += 1;
         }
     }
-    util::set_text(PANEL + "/Body/Buttons/Count", "{filled} of {HUMANOID().len()} mapped · {paths.len()} bones in the rig");
-    let rows: [form::Row] = [];
-    for name in HUMANOID() {
+    let names = canonical(state);
+    util::set_text(PANEL + "/Body/Buttons/Count", "{filled} of {names.len()} mapped · {paths.len()} bones in the rig");
+    let rows: [form::Row] = [profile_row(state)];
+    for name in names {
         for spec in row(state, paths, name) {
             rows.push(spec);
         }

@@ -12,6 +12,7 @@ use chrome;
 use commands;
 use complete;
 use disk;
+use datadoc;
 use dock;
 use docks;
 use documents;
@@ -22,6 +23,7 @@ use fonts;
 use exporter;
 use form;
 use frame;
+use geometry;
 use gizmo;
 use history;
 use importer;
@@ -55,6 +57,7 @@ use statemachine;
 use suite;
 use tests::anim_checks;
 use tests::panel_checks;
+use tests::rig_checks;
 use textedit;
 use theme;
 use themewin;
@@ -339,7 +342,10 @@ pub class State {
     internal empty_note: selftest::EmptyNote?,
     internal reads_check: selftest::ReadsCheck?,
     internal start_check: selftest::StartCheck?,
+    internal rig_run: rig_checks::RigRun?,
     internal pen: pen::PenState,
+    internal geo: geometry::GeoState,
+    internal data: datadoc::DataState,
     weights: weights::WeightsState,
     internal bonemap: bonemap::BonemapState,
     internal machine: statemachine::StatemachineState,
@@ -462,6 +468,8 @@ pub fn fresh_state() -> State {
         rig: rig::state(),
         polygon: polygon::state(),
         pen: pen::state(),
+        geo: geometry::state(),
+        data: datadoc::state(),
         weights: weights::state(),
         bonemap: bonemap::state(),
         machine: statemachine::state(),
@@ -854,6 +862,7 @@ impl Editor {
 
     /// Fill the event bindings tab.
     pub fn events_fill() { events::fill(self.state); }
+    pub fn datadoc_fill() { datadoc::fill(self.state); }
 
     /// An open recording's lanes: fill them, the transport and the scrubber.
     pub fn lanes_fill() { lanes::fill(self.state); }
@@ -964,7 +973,13 @@ impl Editor {
 
     pub fn chips_fill() -> bool { center::fill_chips(self.state) }
     pub fn chip_pressed(group: str, key: str) { center::chip_pressed(self.state, group, key); }
-    pub fn chip_option(name: str, value: any) { polygonchips::option_changed(self.state, name, value); }
+    pub fn chip_option(name: str, value: any) {
+        if geometry::active(self.state) {
+            geometry::option_changed(self.state, name, value);
+        } else {
+            polygonchips::option_changed(self.state, name, value);
+        }
+    }
     pub fn view_picked(label: str) { center::view_picked(self.state, label); }
 
     pub fn hud_view() -> center::HudView { center::hud_view(self.state) }

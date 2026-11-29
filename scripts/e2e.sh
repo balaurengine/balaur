@@ -151,6 +151,7 @@ EXAMPLE_STATES=(
   test:machine_nested test:machine_live     # a nested level; the running state lit
   test:marks                                # the outliner's script, eye and lock
   test:polygons test:weights test:bone_map test:ragdoll  # Polygon tool, rig
+  test:rig_sprite                           # a sprite cut, rigged, weighted, posed
   test:physics test:recipes test:change_types  # the Physics panel's rows
   test:assets test:picking test:camera      # the dock, an aimed pick, the mouse
   test:script_props test:composite_props    # exported script properties
@@ -183,6 +184,10 @@ EDITOR_STATES=(
   test:library test:rows test:controls test:camera_document test:warnings
   test:inspector_rows                       # a row's edit, its log, the window
   test:pen                                  # anchors, a handle, its asset
+  test:mesh_preview test:path3d             # a mesh definition previewed; the 3D Pen
+  test:heightfield test:voxels              # the surface brush; cells on a face
+  test:skeleton_profile                     # bones at rest; the Bone map's profile
+  test:input_map test:translations          # project data as tables
   test:transport test:timeline_play         # the play bar; a clip played, the scene held
   test:clips test:keys test:tracks          # the Timeline's clips, keys and lanes
   test:time_view test:anim_library test:curves  # zoom, frames; a library file; curves, onion
