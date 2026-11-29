@@ -6,7 +6,9 @@
 
 use editor;
 use signals;
+use starters;
 use util;
+use viewer;
 use words::datatypes;
 use words::fields;
 use words::schema_fields;
@@ -72,7 +74,7 @@ pub fn hold(state: &mut editor::State, rel: str) {
     held.key = nil;
     held.focus = [];
     held.text_error = "";
-    held.text_on = true;
+    held.text_on = !viewer::has_editor(held.type);
 }
 
 fn read(state: editor::State, rel: str) -> any {
@@ -272,11 +274,15 @@ pub fn fields_shown(state: editor::State) -> any {
         }
         return out;
     }
+    let offered = starters::fields_for(held.type, held.focus);
+    for field in offered.keys() {
+        out[field] = offered[field];
+    }
     if here == nil || here.kind() != types::KIND_MAP {
         return out;
     }
     for key in util::keys_sorted(here) {
-        if key != fields::TYPE {
+        if key != fields::TYPE && !out.has(key) {
             out[key] = spec_of(here[key]);
         }
     }

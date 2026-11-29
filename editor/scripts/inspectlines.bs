@@ -42,13 +42,13 @@ internal fn walk(state: &mut editor::State) {
     form.properties = {};
     form.removing = nil;
     form.plugin_values = {};
-    if assetdoc::showing(state) || viewer::up(state) {
+    if assetdoc::showing(state) || viewer::up(state) || viewer::model_up(state) {
         form.node = scene::root();
         form.script_rel = "";
         if assetdoc::showing(state) {
             asset_section(state);
         } else {
-            file_section(state);
+            file_section(state, if viewer::model_up(state) { viewer::model_facts(state) } else { viewer::facts(state) });
         }
         return;
     }
@@ -90,8 +90,8 @@ fn asset_section(state: &mut editor::State) {
 }
 
 // What a file that is not an asset is: a line per fact, read off the file.
-fn file_section(state: &mut editor::State) {
-    for one in viewer::facts(state) {
+fn file_section(state: &mut editor::State, facts: [[str]]) {
+    for one in facts {
         fixed_line(state, "@file.{one[0]}", form::Row {
             label: one[0],
             height: inspector::row_height(state),

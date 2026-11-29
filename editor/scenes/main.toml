@@ -1108,6 +1108,16 @@ role = "layout_chips"
 align_items = "center"
 
 [[nodes]]
+id = "viewer_strip_options"
+name = "Options"
+parent = "viewer_strip_row"
+[nodes.widget]
+kind = "row"
+role = "layout_chips"
+[nodes.widget_layout]
+align_items = "center"
+
+[[nodes]]
 id = "viewer_strip_view"
 name = "View"
 parent = "viewer_strip_row"
@@ -1176,7 +1186,10 @@ overflow = "hidden"
 id = "viewer_sense"
 name = "Sense"
 parent = "viewer_picture"
-bindings = { rows = [{ event = "emitted:view_pointer", action = "call", target = "../../../..", value = "canvas_pointer" }] }
+bindings = { rows = [
+    { event = "emitted:view_pointer", action = "call", target = "../../../..", value = "canvas_pointer" },
+    { event = "emitted:view_clicked", action = "call", target = "../../../..", value = "canvas_clicked" },
+] }
 [nodes.widget]
 kind = "view"
 anchor = "fill"
@@ -1246,14 +1259,23 @@ name = "Sample"
 parent = "viewer_main"
 visible = false
 [nodes.widget]
+kind = "scroll"
+grow = 1
+
+[[nodes]]
+id = "viewer_sample_column"
+name = "Column"
+parent = "viewer_sample"
+[nodes.widget]
 kind = "column"
 role = "layout_form"
+width_percent = 100.0
 
 [[nodes]]
 id = "viewer_sample_try"
 name = "Try"
-parent = "viewer_sample"
-bindings = { rows = [{ event = "emitted:value_changed", action = "call", target = "../../../..", value = "sample_typed" }] }
+parent = "viewer_sample_column"
+bindings = { rows = [{ event = "emitted:value_changed", action = "call", target = "../../../../..", value = "sample_typed" }] }
 [nodes.widget]
 kind = "text_field"
 role = "input_dock"
@@ -1263,7 +1285,7 @@ placeholder = "Type to try the face"
 [[nodes]]
 id = "viewer_sample_large"
 name = "Large"
-parent = "viewer_sample"
+parent = "viewer_sample_column"
 [nodes.widget]
 kind = "label"
 font_size = 32.0
@@ -1271,7 +1293,7 @@ font_size = 32.0
 [[nodes]]
 id = "viewer_sample_medium"
 name = "Medium"
-parent = "viewer_sample"
+parent = "viewer_sample_column"
 [nodes.widget]
 kind = "label"
 font_size = 18.0
@@ -1279,10 +1301,35 @@ font_size = 18.0
 [[nodes]]
 id = "viewer_sample_small"
 name = "Small"
-parent = "viewer_sample"
+parent = "viewer_sample_column"
 [nodes.widget]
 kind = "label"
 font_size = 12.0
+
+# Every character the face maps, a cell each: see scenes/items/glyph_cell.toml.
+[[nodes]]
+id = "viewer_glyphs"
+name = "Glyphs"
+parent = "viewer_sample_column"
+[nodes.widget]
+kind = "grid"
+width_percent = 100.0
+[nodes.widget_grid]
+grid_columns = "repeat(auto_fill, minmax(36, 1fr))"
+
+# A sound's loudness across its length, a row of bars per channel.
+[[nodes]]
+id = "viewer_wave"
+name = "Wave"
+parent = "viewer_main"
+visible = false
+[nodes.widget]
+kind = "column"
+role = "layout_form"
+grow = 1
+interactive = false
+[nodes.widget_layout]
+justify = "center"
 
 # What an asset editor draws that is not a picture: rows, a sheet of widgets,
 # a waveform. Each editor fills it; see scripts/viewer.bs.

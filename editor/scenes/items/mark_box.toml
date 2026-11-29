@@ -1,0 +1,24 @@
+# One box an asset editor draws over its picture: a frame, a tile, a slice.
+# Placed and lit by scripts/canvas.bs.
+
+[[nodes]]
+id = "mark_box"
+name = "Box"
+[nodes.widget]
+kind = "stack"
+absolute = true
+interactive = false
+padding = 0.0
+fill = "none"
+border = [1.0, 1.0, 1.0, 1.0]
+stroke = "text_muted"
+
+[[nodes]]
+id = "mark_label"
+name = "Label"
+parent = "mark_box"
+[nodes.widget]
+kind = "label"
+role = "text_caption"
+anchor = "top_left"
+interactive = false

@@ -1,0 +1,9 @@
+# One character of the font viewer's glyph grid, drawn in the face shown.
+
+[[nodes]]
+id = "glyph_cell"
+name = "Cell"
+[nodes.widget]
+kind = "label"
+font_size = 22.0
+interactive = false

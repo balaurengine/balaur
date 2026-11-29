@@ -1,0 +1,180 @@
+// The tile set editor: the set's texture on the canvas cut into its tiles,
+// each boxed by its id. A tile picked shows its keys in the Inspector: its
+// collision, one-way, occluder, animation and chance. Collision mode makes a
+// tile solid with a click; Terrains makes a terrain from the tile picked.
+
+use assetdoc;
+use canvas;
+use editor;
+use strip;
+use tiles;
+use util;
+
+const TILES: str = "tiles";
+const TERRAINS: str = "terrains";
+const COLLISION: str = "collision";
+const ANIMATION: str = "animation";
+const FULL: str = "full";
+const FRAMES: str = "frames";
+const TEXTURE: str = "texture";
+const COLUMNS: str = "columns";
+const LAYOUT: str = "layout";
+const NAME: str = "name";
+const VALUE: str = "value";
+const KIND: str = "kind";
+const FIRST_TILE: str = "first_tile";
+const QUARTERS: str = "quarters";
+
+const ORTHOGONAL: str = "orthogonal";
+const ISOMETRIC: str = "isometric";
+const HEX: str = "hex";
+
+const FIT_COLUMNS: str = "fit_columns";
+const NEW_TERRAIN: str = "new_terrain";
+
+/// The editor's own state: the mode showing.
+pub class TilesetState {
+    internal mode: str,
+}
+
+pub fn state() -> TilesetState {
+    TilesetState { mode: TILES }
+}
+
+fn texture_path(state: editor::State) -> str {
+    let rel = assetdoc::get(state, [TEXTURE]);
+    if rel == nil || rel.as_str() == "" { "" } else { state.game_root + "/" + rel.as_str() }
+}
+
+pub fn chips(state: editor::State) -> strip::Groups {
+    let mode = state.tileset_edit.mode;
+    let layout = assetdoc::get(state, [LAYOUT]);
+    let shape = if layout == nil { ORTHOGONAL } else { layout.as_str() };
+    let groups = strip::empty();
+    groups.modes = [
+        strip::chip(TILES, "Tiles", mode == TILES, "Pick a tile to set its keys"),
+        strip::chip(COLLISION, "Collision", mode == COLLISION, "A click makes a tile solid, or open again"),
+        strip::chip(TERRAINS, "Terrains", mode == TERRAINS, "The tiles each terrain starts at"),
+        strip::chip(ANIMATION, "Animation", mode == ANIMATION, "Tiles that play frames"),
+    ];
+    groups.view = [
+        strip::chip(ORTHOGONAL, "Orthogonal", shape == ORTHOGONAL, "Square cells"),
+        strip::chip(ISOMETRIC, "Isometric", shape == ISOMETRIC, "Diamond cells"),
+        strip::chip(HEX, "Hex", shape == HEX, "Hexagonal cells"),
+        strip::chip(FIT_COLUMNS, "Fit columns", false, "Columns as many as the texture's width holds"),
+        strip::chip(NEW_TERRAIN, "+ Terrain", false, "A terrain starting at the tile picked"),
+    ];
+    groups
+}
+
+// Every tile of the sheet as a box with its id; what the mode shows is lit
+// or filled: the tile picked, a solid tile, a terrain's first tile, a tile
+// that animates.
+fn marks(state: editor::State) -> [canvas::Mark] {
+    let definition = assetdoc::definition(state);
+    let found = tiles::set_of(definition);
+    let path = texture_path(state);
+    if found == nil || path == "" {
+        return [];
+    }
+    let set = found.unwrap();
+    let pixels = render::texture_size(path);
+    let mode = state.tileset_edit.mode;
+    let size = tiles::tile_rect(set, 0);
+    let columns = definition[COLUMNS].as_int();
+    let rows = if size[3] <= 0.0 { 0 } else { math::floor((pixels.y - size[1]) / size[3]) as int };
+    let keyed = util::map_or_empty(definition[TILES]);
+    let firsts: any = {};
+    for terrain in util::list_or_empty(definition[TERRAINS]) {
+        firsts["{util::map_or_empty(terrain)[FIRST_TILE].as_int()}"] = util::map_or_empty(terrain)[NAME].as_str();
+    }
+    let focus = state.asset.focus;
+    let picked = if focus.len() == 2 && focus[0].as_str() == TILES { focus[1].as_str() } else { "" };
+    let out: [canvas::Mark] = [];
+    for id in 0..columns * rows {
+        let key = "{id}";
+        let tile = util::map_or_empty(keyed[key]);
+        let filled = if mode == COLLISION {
+            tile.has(COLLISION)
+        } else if mode == TERRAINS {
+            firsts.has(key)
+        } else if mode == ANIMATION {
+            tile.has(FRAMES)
+        } else {
+            keyed.has(key)
+        };
+        let label = if mode == TERRAINS && firsts.has(key) { firsts[key].as_str() } else { key };
+        out.push(canvas::mark(key, tiles::tile_rect(set, id), label, key == picked, filled));
+    }
+    out
+}
+
+pub fn fill(state: &mut editor::State, main: Node) {
+    let path = texture_path(state);
+    if path == "" {
+        return;
+    }
+    canvas::frame(state, main, path, render::texture_size(path));
+    canvas::marks(state, main, marks(state));
+}
+
+/// A click on the picture: the tile under it picked; in Collision made solid
+/// or open again.
+pub fn clicked(state: &mut editor::State, pixel: Vec2) {
+    let key = canvas::mark_at(marks(state), pixel);
+    if key == "" {
+        assetdoc::pick(state, []);
+        return;
+    }
+    if state.tileset_edit.mode == COLLISION {
+        let solid = assetdoc::get(state, [TILES, key, COLLISION]) != nil;
+        assetdoc::set(state, [TILES, key, COLLISION], if solid { nil } else { FULL });
+    }
+    assetdoc::pick(state, [TILES, key]);
+}
+
+/// A chip of the strip, by its key; answers whether it was the editor's.
+pub fn pressed(state: &mut editor::State, key: str) -> bool {
+    if key == TILES || key == COLLISION || key == TERRAINS || key == ANIMATION {
+        state.tileset_edit.mode = key;
+    } else if key == ORTHOGONAL || key == ISOMETRIC || key == HEX {
+        assetdoc::set(state, [LAYOUT], if key == ORTHOGONAL { nil } else { key });
+    } else if key == FIT_COLUMNS {
+        fit_columns(state);
+    } else if key == NEW_TERRAIN {
+        new_terrain(state);
+    } else {
+        return false;
+    }
+    true
+}
+
+// As many columns as the texture's width holds at the tile size and gaps.
+fn fit_columns(state: &mut editor::State) {
+    let path = texture_path(state);
+    let found = tiles::set_of(util::map_or_empty(assetdoc::definition(state)));
+    if path == "" || found == nil {
+        log::warn("the set needs a texture and a tile size before its columns fit");
+        return;
+    }
+    let first = tiles::tile_rect(found.unwrap(), 0);
+    let second = tiles::tile_rect(found.unwrap(), 1);
+    let step = if second[1] == first[1] { second[0] - first[0] } else { first[2] };
+    let width = render::texture_size(path).x;
+    let columns = math::max(1.0, math::floor((width - first[0] + step - first[2]) / step)) as int;
+    assetdoc::set(state, [COLUMNS], columns);
+}
+
+fn new_terrain(state: &mut editor::State) {
+    let focus = state.asset.focus;
+    let first = if focus.len() == 2 && focus[0].as_str() == TILES { focus[1].as_str().parse_int() } else { 0 };
+    let terrains = util::list_or_empty(assetdoc::get(state, [TERRAINS]));
+    let fresh: [any] = [];
+    for one in terrains {
+        fresh.push(one);
+    }
+    fresh.push({ NAME: "terrain_{terrains.len() + 1}", VALUE: terrains.len() + 1, KIND: QUARTERS, FIRST_TILE: first });
+    assetdoc::set(state, [TERRAINS], fresh);
+    state.tileset_edit.mode = TERRAINS;
+    assetdoc::pick(state, [TERRAINS, terrains.len()]);
+}

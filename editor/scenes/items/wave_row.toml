@@ -1,0 +1,12 @@
+# One channel of the waveform: its bars, side by side.
+
+[[nodes]]
+id = "wave_row"
+name = "Channel"
+[nodes.widget]
+kind = "row"
+interactive = false
+width_percent = 100.0
+[nodes.widget_layout]
+align_items = "center"
+justify = "between"

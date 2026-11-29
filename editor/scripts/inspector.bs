@@ -368,6 +368,16 @@ pub fn view(state: editor::State) -> View {
             add_icon: "",
         };
     }
+    if viewer::model_up(state) {
+        return View {
+            selected: true,
+            icon: icons::asset(documents::MODEL),
+            icon_color: state.theme[theme_tokens::PRIMARY_TEXT].as_str(),
+            name: util::last_segment(state.scene_rel),
+            kind: documents::MODEL,
+            add_icon: "",
+        };
+    }
     if viewer::up(state) {
         return View {
             selected: true,
@@ -403,7 +413,7 @@ pub fn fill(state: &mut editor::State, query: str) {
 
 /// `fill` with the query it has.
 pub fn refill(state: &mut editor::State) {
-    if !model::has_selection(state) && !assetdoc::showing(state) && !viewer::up(state) {
+    if !model::has_selection(state) && !assetdoc::showing(state) && !viewer::up(state) && !viewer::model_up(state) {
         util::hide(FORM);
         return;
     }

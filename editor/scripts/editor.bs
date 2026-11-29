@@ -49,6 +49,7 @@ use sceneedit;
 use selftest;
 use session;
 use settings;
+use sheetedit;
 use shell;
 use showcase;
 use signals;
@@ -59,6 +60,7 @@ use textedit;
 use theme;
 use themewin;
 use tiles;
+use tilesetedit;
 use timeline;
 use unsaved;
 use util;
@@ -106,6 +108,10 @@ pub class State {
     internal file_rel: str = "",
     // The words the font viewer tries a face on; empty is its sample.
     internal viewer_sample: str = "",
+    // Whether the font viewer shows its glyph grid, and the sound the
+    // waveform was last read from.
+    internal viewer_glyphs: bool = false,
+    internal viewer_wave_of: str = "",
     // A file "Open as text" put in the code sheet, whatever its kind.
     internal text_forced: str = "",
     // Each open scene not showing, by its path: its text, undo and selection.
@@ -344,6 +350,8 @@ pub class State {
     internal anim: anim::AnimState,
     internal asset: assetdoc::AssetDocState,
     internal canvas: canvas::CanvasState,
+    internal sheet: sheetedit::SheetState,
+    internal tileset_edit: tilesetedit::TilesetState,
     internal debug: shell::DebugState,
     events: events::EventsState,
     internal exporter: exporter::ExporterState,
@@ -466,6 +474,8 @@ pub fn fresh_state() -> State {
         anim: anim::state(),
         asset: assetdoc::state(),
         canvas: canvas::state(),
+        sheet: sheetedit::state(),
+        tileset_edit: tilesetedit::state(),
         debug: shell::debug_state(),
         events: events::state(),
         exporter: exporter::state(),
@@ -970,9 +980,11 @@ impl Editor {
     pub fn viewer_sample(text: str) { viewer::sample(self.state, text); }
     pub fn viewer_refit() { viewer::fill(self.state); }
     pub fn viewer_pointer(said: any) { viewer::canvas_pointer(self.state, said); }
+    pub fn viewer_clicked(at: any) { viewer::canvas_clicked(self.state, at); }
     pub fn viewer_text(text: str) { viewer::text_typed(self.state, text); }
     /// A document's chip strip, by the chip's group and key.
     pub fn strip_pressed(group: str, key: str) { viewer::strip_pressed(self.state, group, key); }
+    pub fn strip_option(key: str, value: float) { viewer::strip_option(self.state, key, value); }
     /// A document's tab picked or closed, by the tile it sits in.
     pub fn doc_picked(tile: str) { documents::show(self.state, documents::id_of_tile(self.state, tile)); signals::bars(self.state); }
     pub fn doc_closed(tile: str) { documents::close(self.state, documents::id_of_tile(self.state, tile)); signals::bars(self.state); }

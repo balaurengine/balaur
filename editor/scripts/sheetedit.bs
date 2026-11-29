@@ -1,0 +1,232 @@
+// The sprite sheet editor: the sheet's texture on the canvas, its frames
+// boxed and numbered, a tag as a run of them and a slice as a box on one.
+// Cut lays frames over the texture by a cell size. What is picked shows in
+// the Inspector, where its fields are set.
+
+use assetdoc;
+use canvas;
+use editor;
+use strip;
+use util;
+
+const FRAMES: str = "frames";
+const TAGS: str = "tags";
+const SLICES: str = "slices";
+const RECT: str = "rect";
+const DURATION: str = "duration";
+const FROM: str = "from";
+const TO: str = "to";
+const DIRECTION: str = "direction";
+const REPEAT: str = "repeat";
+const TEXTURE: str = "texture";
+const FORWARD: str = "forward";
+
+// Chips and numbers of the strip.
+const CUT: str = "cut";
+const CUT_WIDTH: str = "cut_width";
+const CUT_HEIGHT: str = "cut_height";
+const NEW_TAG: str = "new_tag";
+const NEW_SLICE: str = "new_slice";
+const NUMBERS: str = "numbers";
+
+const DEFAULT_DURATION: float = 0.1;
+
+/// The editor's own state: the mode showing, the cut's cell, and whether the
+/// boxes say their numbers.
+pub class SheetState {
+    internal mode: str,
+    internal frame: int,
+    internal cut_width: float,
+    internal cut_height: float,
+    internal numbers: bool,
+}
+
+pub fn state() -> SheetState {
+    SheetState { mode: FRAMES, frame: 0, cut_width: 32.0, cut_height: 32.0, numbers: true }
+}
+
+/// The texture the sheet cuts, as a path `fs` reads, or "".
+pub fn texture_path(state: editor::State) -> str {
+    let rel = assetdoc::get(state, [TEXTURE]);
+    if rel == nil || rel.as_str() == "" { "" } else { state.game_root + "/" + rel.as_str() }
+}
+
+pub fn chips(state: editor::State) -> strip::Groups {
+    let held = state.sheet;
+    let groups = strip::empty();
+    groups.modes = [
+        strip::chip(FRAMES, "Frames", held.mode == FRAMES, "Pick a frame to set its rect and duration"),
+        strip::chip(TAGS, "Tags", held.mode == TAGS, "Runs of frames that play as one"),
+        strip::chip(SLICES, "Slices", held.mode == SLICES, "Regions on a frame: a hitbox, a nine-patch"),
+    ];
+    groups.toggles = [strip::chip(NUMBERS, "Numbers", held.numbers, "Number each frame")];
+    groups.options = [
+        strip::number(CUT_WIDTH, "The cut's cell width, in pixels", held.cut_width),
+        strip::number(CUT_HEIGHT, "The cut's cell height, in pixels", held.cut_height),
+    ];
+    groups.view = [
+        strip::chip(CUT, "Cut", false, "Lay frames over the texture, a cell each"),
+        strip::chip(NEW_TAG, "+ Tag", false, "A tag over the frame picked"),
+        strip::chip(NEW_SLICE, "+ Slice", false, "A slice over the frame picked"),
+    ];
+    groups
+}
+
+// The frames as boxes, numbered, the picked one lit; in Tags the frames of
+// the picked tag lit; in Slices the picked frame's slices.
+fn marks(state: editor::State) -> [canvas::Mark] {
+    let held = state.sheet;
+    let focus = state.asset.focus;
+    let frames = util::list_or_empty(assetdoc::get(state, [FRAMES]));
+    let out: [canvas::Mark] = [];
+    let picked_frame = if focus.len() == 2 && focus[0].as_str() == FRAMES { focus[1].as_int() } else { -1 };
+    let slice_frame = held.frame;
+    let tag = if focus.len() == 2 && focus[0].as_str() == TAGS { util::map_or_empty(assetdoc::get(state, focus)) } else { {} };
+    for at in 0..frames.len() {
+        let rect = rect_of(frames[at]);
+        let in_tag = tag.has(FROM) && at >= tag[FROM].as_int() && at <= tag[TO].as_int();
+        let lit = if held.mode == TAGS { in_tag } else { at == picked_frame };
+        out.push(canvas::mark("f{at}", rect, if held.numbers { "{at}" } else { "" }, lit, false));
+    }
+    if held.mode == SLICES && slice_frame < frames.len() {
+        let origin = rect_of(frames[slice_frame]);
+        let slices = util::map_or_empty(assetdoc::get(state, [SLICES]));
+        for name in util::keys_sorted(slices) {
+            let rect = rect_of(slices[name]);
+            let lit = focus.len() == 2 && focus[1].as_str() == name;
+            out.push(canvas::mark("s" + name, [origin[0] + rect[0], origin[1] + rect[1], rect[2], rect[3]], name, lit, true));
+        }
+    }
+    out
+}
+
+fn rect_of(holder: any) -> [float] {
+    let rect = util::list_or_empty(util::map_or_empty(holder)[RECT]);
+    if rect.len() < 4 {
+        return [0.0, 0.0, 0.0, 0.0];
+    }
+    return [rect[0].as_float(), rect[1].as_float(), rect[2].as_float(), rect[3].as_float()];
+}
+
+/// Draw the sheet: the texture on the canvas and the boxes over it.
+pub fn fill(state: &mut editor::State, main: Node) {
+    let path = texture_path(state);
+    if path == "" {
+        return;
+    }
+    canvas::frame(state, main, path, render::texture_size(path));
+    canvas::marks(state, main, marks(state));
+}
+
+/// A click on the picture: the frame under it picked, or in Tags the tag
+/// holding it, or in Slices the slice under it.
+pub fn clicked(state: &mut editor::State, pixel: Vec2) {
+    let held = state.sheet;
+    let key = canvas::mark_at(marks(state), pixel);
+    if key == "" {
+        assetdoc::pick(state, []);
+        return;
+    }
+    if key.starts_with("s") {
+        assetdoc::pick(state, [SLICES, key.slice(1, key.len())]);
+        return;
+    }
+    let frame = key.slice(1, key.len()).parse_int();
+    if held.mode == TAGS {
+        let tags = util::map_or_empty(assetdoc::get(state, [TAGS]));
+        for name in util::keys_sorted(tags) {
+            let tag = util::map_or_empty(tags[name]);
+            if frame >= tag[FROM].as_int() && frame <= tag[TO].as_int() {
+                assetdoc::pick(state, [TAGS, name]);
+                return;
+            }
+        }
+    }
+    held.frame = frame;
+    assetdoc::pick(state, [FRAMES, frame]);
+}
+
+/// A chip of the strip, by its key; answers whether it was the editor's.
+pub fn pressed(state: &mut editor::State, key: str) -> bool {
+    let held = state.sheet;
+    if key == FRAMES || key == TAGS || key == SLICES {
+        held.mode = key;
+    } else if key == NUMBERS {
+        held.numbers = !held.numbers;
+    } else if key == CUT {
+        cut(state);
+    } else if key == NEW_TAG {
+        new_tag(state);
+    } else if key == NEW_SLICE {
+        new_slice(state);
+    } else {
+        return false;
+    }
+    true
+}
+
+/// A number of the strip, by its key; answers whether it was the editor's.
+pub fn option(state: &mut editor::State, key: str, value: float) -> bool {
+    if key == CUT_WIDTH {
+        state.sheet.cut_width = math::max(1.0, value);
+    } else if key == CUT_HEIGHT {
+        state.sheet.cut_height = math::max(1.0, value);
+    } else {
+        return false;
+    }
+    true
+}
+
+/// Frames laid over the whole texture, a cell each, left to right then down,
+/// as one undo.
+pub fn cut(state: &mut editor::State) {
+    let path = texture_path(state);
+    if path == "" {
+        log::warn("the sheet names no texture to cut: set its texture first");
+        return;
+    }
+    let pixels = render::texture_size(path);
+    let width = state.sheet.cut_width;
+    let height = state.sheet.cut_height;
+    let across = math::floor(pixels.x / width) as int;
+    let down = math::floor(pixels.y / height) as int;
+    let frames: [any] = [];
+    for row in 0..down {
+        for column in 0..across {
+            frames.push({ RECT: [column as float * width, row as float * height, width, height], DURATION: DEFAULT_DURATION });
+        }
+    }
+    assetdoc::set(state, [FRAMES], frames);
+    log::info("cut {frames.len()} frames of {width as int} × {height as int}");
+}
+
+fn new_tag(state: &mut editor::State) {
+    let focus = state.asset.focus;
+    let frame = if focus.len() == 2 && focus[0].as_str() == FRAMES { focus[1].as_int() } else { 0 };
+    let tags = util::map_or_empty(assetdoc::get(state, [TAGS]));
+    let name = "tag";
+    let number = 2;
+    while tags.has(name) {
+        name = "tag_{number}";
+        number += 1;
+    }
+    assetdoc::set(state, [TAGS, name], { FROM: frame, TO: frame, DIRECTION: FORWARD, REPEAT: 0 });
+    state.sheet.mode = TAGS;
+    assetdoc::pick(state, [TAGS, name]);
+}
+
+fn new_slice(state: &mut editor::State) {
+    let frames = util::list_or_empty(assetdoc::get(state, [FRAMES]));
+    let frame = state.sheet.frame;
+    let whole = if frame < frames.len() { rect_of(frames[frame]) } else { [0.0, 0.0, state.sheet.cut_width, state.sheet.cut_height] };
+    let slices = util::map_or_empty(assetdoc::get(state, [SLICES]));
+    let name = "slice";
+    let number = 2;
+    while slices.has(name) {
+        name = "slice_{number}";
+        number += 1;
+    }
+    assetdoc::set(state, [SLICES, name], { RECT: [0.0, 0.0, whole[2], whole[3]] });
+    state.sheet.mode = SLICES;
+    assetdoc::pick(state, [SLICES, name]);
+}

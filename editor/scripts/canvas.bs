@@ -172,3 +172,63 @@ pub fn step() -> float {
 pub fn fitted(state: editor::State) -> bool {
     state.canvas.scale <= 0.0
 }
+
+const MARK_SCENE: str = "scenes/items/mark_box.toml";
+const LIT_STROKE: str = "primary_bg";
+const STROKE: str = "text_muted";
+const FILLED: str = "grid_minor";
+
+/// A box over the picture, in its pixels: `[x, y, width, height]`, what it
+/// says in its corner, whether it is picked, and whether it is filled in.
+pub struct Mark {
+    pub key: str,
+    pub rect: [float],
+    pub label: str,
+    pub lit: bool,
+    pub filled: bool,
+}
+
+pub fn mark(key: str, rect: [float], label: str, lit: bool, filled: bool) -> Mark {
+    Mark { key: key, rect: rect, label: label, lit: lit, filled: filled }
+}
+
+/// Draw `marks` over the picture under `host`, at the scale it is drawn at.
+pub fn marks(state: editor::State, host: Node, marks: [Mark]) {
+    let layer = host.get_node("Picture/Frame/Marks");
+    if !layer.is_valid() {
+        return;
+    }
+    let items: [scene::RepeatItem] = [];
+    for one in marks {
+        items.push(scene::RepeatItem { key: one.key, scene: MARK_SCENE });
+    }
+    let boxes = scene::repeat(layer, items);
+    let scale = state.canvas.drawn;
+    for at in 0..marks.len() {
+        let one = marks[at];
+        let rect = one.rect;
+        boxes[at].patch_component("widget", {
+            "inset": [rect[0] * scale, rect[1] * scale, -1.0, -1.0],
+            "width": math::max(1.0, rect[2] * scale),
+            "height": math::max(1.0, rect[3] * scale),
+            "stroke": if one.lit { LIT_STROKE } else { STROKE },
+            "border": if one.lit { [2.0, 2.0, 2.0, 2.0] } else { [1.0, 1.0, 1.0, 1.0] },
+            "fill": if one.filled { FILLED } else { "none" },
+        });
+        let label = boxes[at].get_node("Label");
+        if label.widget.text != one.label {
+            label.widget.text = one.label;
+        }
+    }
+}
+
+/// The first mark under a pixel of the picture, by its key, or "".
+pub fn mark_at(marks: [Mark], pixel: Vec2) -> str {
+    for one in marks {
+        let rect = one.rect;
+        if pixel.x >= rect[0] && pixel.y >= rect[1] && pixel.x < rect[0] + rect[2] && pixel.y < rect[1] + rect[3] {
+            return one.key;
+        }
+    }
+    ""
+}

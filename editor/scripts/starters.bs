@@ -4,6 +4,7 @@
 
 use util;
 use words::asset_types;
+use words::datatypes;
 use words::fields;
 use words::schema_fields;
 
@@ -98,3 +99,91 @@ const COLORS: str = "colors";
 const SIZES: str = "sizes";
 const MESH: str = "mesh";
 const INSTANCES: str = "instances";
+
+/// The fields the Inspector offers on a part of an asset with no schema, by
+/// type and the steps to it, with or without a value yet: a tile's keys, a
+/// frame's, a tag's. Empty for a part it does not know.
+pub fn fields_for(type_name: str, focus: [any]) -> any {
+    let part = if focus.len() == 0 { "" } else { focus[0].as_str() };
+    let out: any = {};
+    if type_name == asset_types::SPRITE_SHEET {
+        if focus.len() == 0 {
+            out[TEXTURE] = texture_spec();
+        } else if part == FRAMES {
+            out[RECT] = spec(datatypes::VEC4, [0.0, 0.0, 16.0, 16.0]);
+            out[DURATION] = spec(datatypes::FLOAT, 0.1);
+        } else if part == TAGS {
+            out[FROM] = spec(datatypes::INT, 0);
+            out[TO] = spec(datatypes::INT, 0);
+            out[DIRECTION] = choice([FORWARD, REVERSE, PINGPONG, PINGPONG_REVERSE], FORWARD);
+            out[REPEAT] = spec(datatypes::INT, 0);
+        } else if part == SLICES {
+            out[RECT] = spec(datatypes::VEC4, [0.0, 0.0, 16.0, 16.0]);
+        }
+    }
+    if type_name == asset_types::TILESET {
+        if focus.len() == 0 {
+            out[TEXTURE] = texture_spec();
+            out[TILE_SIZE] = spec(datatypes::INT, 16);
+            out[COLUMNS] = spec(datatypes::INT, 1);
+            out[SPACING] = spec(datatypes::INT, 0);
+            out[MARGIN] = spec(datatypes::INT, 0);
+        } else if part == TILES {
+            out[COLLISION] = choice(["", FULL], "");
+            out[ONE_WAY] = spec(datatypes::BOOL, false);
+            out[OCCLUDER] = spec(datatypes::BOOL, false);
+            out[CHANCE] = spec(datatypes::FLOAT, 1.0);
+            out[FRAMES] = { fields::TYPE: datatypes::LIST, schema_fields::OF: spec(datatypes::INT, 0), schema_fields::DEFAULT: [] };
+            out[FPS] = spec(datatypes::FLOAT, 8.0);
+        } else if part == TERRAINS {
+            out[NAME] = spec(datatypes::STRING, "");
+            out[VALUE] = spec(datatypes::INT, 1);
+            out[KIND] = choice([RULES, SIDES, CORNERS, CORNERS_AND_SIDES, QUARTERS], QUARTERS);
+            out[FIRST_TILE] = spec(datatypes::INT, 0);
+        }
+    }
+    out
+}
+
+fn spec(datatype: str, fallback: any) -> any {
+    { fields::TYPE: datatype, schema_fields::DEFAULT: fallback }
+}
+
+fn choice(options: [str], fallback: str) -> any {
+    { fields::TYPE: datatypes::ENUM, schema_fields::OPTIONS: options, schema_fields::DEFAULT: fallback }
+}
+
+fn texture_spec() -> any {
+    { fields::TYPE: datatypes::ASSET, schema_fields::ASSET: TEXTURE, schema_fields::DEFAULT: "" }
+}
+
+const RECT: str = "rect";
+const DURATION: str = "duration";
+const TAGS: str = "tags";
+const SLICES: str = "slices";
+const FROM: str = "from";
+const TO: str = "to";
+const DIRECTION: str = "direction";
+const REPEAT: str = "repeat";
+const FORWARD: str = "forward";
+const REVERSE: str = "reverse";
+const PINGPONG: str = "pingpong";
+const PINGPONG_REVERSE: str = "pingpong_reverse";
+const SPACING: str = "spacing";
+const MARGIN: str = "margin";
+const TILES: str = "tiles";
+const COLLISION: str = "collision";
+const FULL: str = "full";
+const ONE_WAY: str = "one_way";
+const OCCLUDER: str = "occluder";
+const CHANCE: str = "chance";
+const FPS: str = "fps";
+const TERRAINS: str = "terrains";
+const NAME: str = "name";
+const VALUE: str = "value";
+const FIRST_TILE: str = "first_tile";
+const RULES: str = "rules";
+const SIDES: str = "sides";
+const CORNERS: str = "corners";
+const CORNERS_AND_SIDES: str = "corners_and_sides";
+const QUARTERS: str = "quarters";

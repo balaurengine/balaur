@@ -3,11 +3,13 @@
 // chip is `scenes/items/chip.toml` in the `chip` role, lit while it is on.
 
 const CHIP_SCENE: str = "scenes/items/chip.toml";
+const NUMBER_SCENE: str = "scenes/items/strip_number.toml";
 
 /// The strip's groups, left to right.
 pub const MODES: str = "Modes";
 pub const TOGGLES: str = "Toggles";
 pub const VIEW: str = "View";
+pub const OPTIONS: str = "Options";
 pub const RIGHT: str = "Right";
 
 /// One chip: its key, what it says, whether it is lit, and its tooltip.
@@ -26,12 +28,24 @@ pub fn chip(key: str, label: str, on: bool, tooltip: str) -> Chip {
 pub struct Groups {
     pub modes: [Chip],
     pub toggles: [Chip],
+    pub options: [Number],
     pub view: [Chip],
     pub right: [Chip],
 }
 
+/// A number beside the chips: its key, its tooltip and its value.
+pub struct Number {
+    pub key: str,
+    pub tooltip: str,
+    pub value: float,
+}
+
+pub fn number(key: str, tooltip: str, value: float) -> Number {
+    Number { key: key, tooltip: tooltip, value: value }
+}
+
 pub fn empty() -> Groups {
-    Groups { modes: [], toggles: [], view: [], right: [] }
+    Groups { modes: [], toggles: [], options: [], view: [], right: [] }
 }
 
 /// Fill the strip at `host` with `groups`; a group with no chips is hidden.
@@ -42,6 +56,7 @@ pub fn fill(host: str, groups: Groups) {
     }
     fill_group(row.get_node(MODES), groups.modes);
     fill_group(row.get_node(TOGGLES), groups.toggles);
+    fill_numbers(row.get_node(OPTIONS), groups.options);
     fill_group(row.get_node(VIEW), groups.view);
     fill_group(row.get_node(RIGHT), groups.right);
 }
@@ -69,6 +84,27 @@ fn fill_group(group: Node, chips: [Chip]) {
         }
     }
     group.set_visible(chips.len() > 0);
+}
+
+fn fill_numbers(group: Node, numbers: [Number]) {
+    if !group.is_valid() {
+        return;
+    }
+    let items: [scene::RepeatItem] = [];
+    for one in numbers {
+        items.push(scene::RepeatItem { key: one.key, scene: NUMBER_SCENE });
+    }
+    let nodes = scene::repeat(group, items);
+    for at in 0..numbers.len() {
+        let node = nodes[at];
+        if node.widget.tooltip != numbers[at].tooltip {
+            node.widget.tooltip = numbers[at].tooltip;
+        }
+        if node.widget_range.value != numbers[at].value {
+            node.widget_range.value = numbers[at].value;
+        }
+    }
+    group.set_visible(numbers.len() > 0);
 }
 
 /// The zoom at the far end: out, the scale (which fits), and in.

@@ -1,0 +1,11 @@
+# One stretch of a sound in the waveform: a bar as tall as its loudest sample.
+
+[[nodes]]
+id = "wave_bar"
+name = "Bar"
+[nodes.widget]
+kind = "row"
+fill = "primary_bg"
+interactive = false
+width = 3.0
+align_self = "center"

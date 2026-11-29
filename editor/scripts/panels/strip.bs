@@ -13,6 +13,11 @@ impl Strip {
         self.editor = scene::root().get_node("Editor").script;
     }
 
+    /// A number beside the chips moved, by its key.
+    pub fn option_changed(value: any, node: Node) {
+        self.editor.unwrap().strip_option(node.name(), value.as_float());
+    }
+
     /// A chip pressed, by the group it sits in and its key.
     pub fn pressed(_value: any, node: Node) {
         self.editor.unwrap().strip_pressed(node.parent().name(), node.name());

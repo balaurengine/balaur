@@ -1,0 +1,15 @@
+# A number a document's strip carries beside its chips: a cut's cell size,
+# a brush's radius. Named for its key.
+
+[[nodes]]
+id = "strip_number"
+name = "Number"
+bindings = { rows = [{ event = "emitted:value_changed", action = "call", target = "../../..", value = "option_changed" }] }
+[nodes.widget]
+kind = "number_field"
+role = "input_number"
+width = 72.0
+[nodes.widget_range]
+drag_speed = 1.0
+min = 1.0
+max = 4096.0

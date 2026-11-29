@@ -9,9 +9,13 @@ use center;
 use documents;
 use editor;
 use form;
+use sheetedit;
+use tilesetedit;
+use model;
 use signals;
 use strip;
 use util;
+use words::asset_types;
 use words::tabs;
 
 const PANEL: str = "Editor/Shell/Body/Centre/UpperRow/Stack/Upper/Work/Canvas/Stage/Viewer";
@@ -20,6 +24,13 @@ const PICTURE: str = "/Body/Main/Picture";
 const SAMPLE: str = "/Body/Main/Sample";
 const ROOM: str = "/Body/Main/Room";
 const NOTE: str = "/Body/Main/Note";
+const WAVE: str = "/Body/Main/Wave";
+const GLYPH_SCENE: str = "scenes/items/glyph_cell.toml";
+const BAR_SCENE: str = "scenes/items/wave_bar.toml";
+// The most cells the glyph grid draws, and the bars a waveform is cut into.
+const MOST_GLYPHS: int = 512;
+const BARS: int = 160;
+const BAR_HEIGHT: float = 64.0;
 const TEXT: str = "/Body/Text";
 const FOOT: str = "/Foot";
 
@@ -34,6 +45,9 @@ const BYTES_PER_KB: float = 1024.0;
 
 /// The chips the image viewer carries.
 pub const GRID: str = "grid";
+const SAMPLE_CHIP: str = "sample";
+const GLYPHS_CHIP: str = "glyphs";
+const ROW_SCENE: str = "scenes/items/wave_row.toml";
 
 /// Whether the viewer is the document showing.
 pub fn up(state: editor::State) -> bool {
@@ -53,11 +67,13 @@ pub fn fill(state: &mut editor::State) {
     let path = state.game_root + "/" + rel;
     let panel = scene::root().get_node(PANEL);
     let asset = kind == documents::ASSET;
-    let picture = kind == documents::IMAGE;
+    let drawn = asset && draws_picture(state.asset.type);
+    let picture = kind == documents::IMAGE || drawn;
     util::set_visible(PANEL + PICTURE, picture);
     util::set_visible(PANEL + SAMPLE, kind == documents::FONT);
-    util::set_visible(PANEL + ROOM, asset);
-    util::set_visible(PANEL + NOTE, kind == documents::OTHER || kind == documents::AUDIO);
+    util::set_visible(PANEL + ROOM, asset && !drawn);
+    util::set_visible(PANEL + NOTE, kind == documents::OTHER);
+    util::set_visible(PANEL + WAVE, kind == documents::AUDIO);
     util::set_visible(PANEL + TEXT, asset && state.asset.text_on);
     util::set_visible(PANEL + FOOT, false);
     strip::fill(PANEL + STRIP, chips(state, kind));
@@ -67,20 +83,103 @@ pub fn fill(state: &mut editor::State) {
     if kind == documents::FONT {
         let words = if state.viewer_sample == "" { PANGRAM } else { state.viewer_sample };
         for line in ["Large", "Medium", "Small"] {
-            let label = panel.get_node("Body/Main/Sample/" + line);
+            let label = panel.get_node("Body/Main/Sample/Column/" + line);
             if label.widget.font != path {
                 label.widget.font = path;
             }
             label.widget.text = if line == "Small" && state.viewer_sample == "" { GLYPHS } else { words };
         }
+        fill_glyphs(panel.get_node("Body/Main/Sample/Column/Glyphs"), path, state.viewer_glyphs);
     }
-    if kind == documents::AUDIO || kind == documents::OTHER {
-        let says = if kind == documents::AUDIO { util::join(fact_texts(state), " · ") } else { "{util::last_segment(rel)} · {weight(path)} · no editor for this kind of file" };
-        panel.get_node("Body/Main/Note/Says").widget.text = says;
-        panel.get_node("Body/Main/Note/open_text").set_visible(kind == documents::OTHER);
+    if kind == documents::AUDIO {
+        fill_wave(state, panel.get_node("Body/Main/Wave"), path);
+    }
+    if kind == documents::OTHER {
+        panel.get_node("Body/Main/Note/Says").widget.text = "{util::last_segment(rel)} · {weight(path)} · no editor for this kind of file";
     }
     if asset {
         fill_asset(state, panel);
+    }
+    if drawn {
+        let main = panel.get_node("Body/Main");
+        if state.asset.type == asset_types::SPRITE_SHEET {
+            sheetedit::fill(state, main);
+        } else {
+            tilesetedit::fill(state, main);
+        }
+    }
+}
+
+/// Whether an asset type's editor draws on the canvas: its texture, boxed.
+pub fn draws_picture(type_name: str) -> bool {
+    type_name == asset_types::SPRITE_SHEET || type_name == asset_types::TILESET
+}
+
+/// Whether an asset type has an editor of its own; one that has none opens
+/// with its text beside the Inspector's rows.
+pub fn has_editor(type_name: str) -> bool {
+    draws_picture(type_name)
+}
+
+// Every character the face maps, a cell each, drawn in the face; the grid
+// is shown on the Glyphs chip and left empty otherwise.
+fn fill_glyphs(grid: Node, path: str, shown: bool) {
+    let info = if shown { ui::font_info(path) } else { nil };
+    let characters: [str] = [];
+    if info != nil {
+        let all = info.unwrap().characters;
+        let at = 0;
+        for one in all.chars() {
+            if at >= MOST_GLYPHS {
+                break;
+            }
+            if one != " " {
+                characters.push(one);
+                at += 1;
+            }
+        }
+    }
+    let items: [scene::RepeatItem] = [];
+    for at in 0..characters.len() {
+        items.push(scene::RepeatItem { key: "g{at}", scene: GLYPH_SCENE });
+    }
+    let cells = scene::repeat(grid, items);
+    for at in 0..characters.len() {
+        let cell = cells[at];
+        if cell.widget.font != path {
+            cell.widget.font = path;
+        }
+        cell.widget.text = characters[at];
+    }
+    grid.set_visible(characters.len() > 0);
+}
+
+// A row of bars per channel, each as tall as the loudest sample in its
+// stretch of the sound. Read once per file.
+fn fill_wave(state: &mut editor::State, wave: Node, path: str) {
+    if state.viewer_wave_of == path {
+        return;
+    }
+    state.viewer_wave_of = path;
+    let peaks = audio::file_peaks(path, BARS);
+    let channels = if peaks == nil { [] } else { peaks.unwrap() };
+    let rows: [scene::RepeatItem] = [];
+    for at in 0..channels.len() {
+        rows.push(scene::RepeatItem { key: "c{at}", scene: ROW_SCENE });
+    }
+    let made = scene::repeat(wave, rows);
+    for at in 0..channels.len() {
+        let bars: [scene::RepeatItem] = [];
+        for index in 0..channels[at].len() {
+            bars.push(scene::RepeatItem { key: "b{index}", scene: BAR_SCENE });
+        }
+        let row = made[at];
+        row.patch_component("widget", { "height": BAR_HEIGHT });
+        let drawn = scene::repeat(row, bars);
+        for index in 0..drawn.len() {
+            let tall = math::max(1.0, channels[at][index] * BAR_HEIGHT);
+            drawn[index].patch_component("widget", { "height": tall });
+        }
     }
 }
 
@@ -91,10 +190,23 @@ fn chips(state: editor::State, kind: str) -> strip::Groups {
     if kind == documents::IMAGE {
         groups.toggles = [strip::chip(GRID, "Grid", state.canvas.grid, "A line round each pixel once it is 8 screen pixels wide")];
         groups.right = strip::zoom_chips(canvas::shown_scale(state), canvas::fitted(state));
+    } else if kind == documents::FONT {
+        groups.modes = [strip::chip(SAMPLE_CHIP, "Sample", !state.viewer_glyphs, "The face at three sizes"), strip::chip(GLYPHS_CHIP, "Glyphs", state.viewer_glyphs, "Every character the face holds")];
     } else if kind == documents::AUDIO {
         groups.modes = [strip::chip(PLAY, "Play", false, "Play the sound"), strip::chip(STOP, "Stop", false, "Stop every sound")];
     } else if kind == documents::ASSET {
+        let own = state.asset.type;
+        if own == asset_types::SPRITE_SHEET {
+            groups = sheetedit::chips(state);
+        } else if own == asset_types::TILESET {
+            groups = tilesetedit::chips(state);
+        }
         groups.right = [strip::text_chip(state.asset.text_on)];
+        if draws_picture(own) {
+            for one in strip::zoom_chips(canvas::shown_scale(state), canvas::fitted(state)) {
+                groups.right.push(one);
+            }
+        }
     }
     groups
 }
@@ -127,7 +239,7 @@ fn let_go() {
         picture.widget_image.image = "";
     }
     for line in ["Large", "Medium", "Small"] {
-        let label = panel.get_node("Body/Main/Sample/" + line);
+        let label = panel.get_node("Body/Main/Sample/Column/" + line);
         if label.widget.font != "" {
             label.widget.font = "";
         }
@@ -149,6 +261,28 @@ pub fn facts(state: editor::State) -> [[str]] {
         let pixel = if under == nil { nil } else { canvas::pixel_at(state, under.unwrap()) };
         out.push(["Pointer", if pixel == nil { "—" } else { "{pixel.unwrap().x as int}, {pixel.unwrap().y as int}" }]);
         out.push(["Pixels per unit", "{render::texture_pixels_per_unit(path)}"]);
+        if pixel != nil {
+            let colour = render::texture_pixel(path, pixel.unwrap().x as int, pixel.unwrap().y as int);
+            if colour != nil {
+                out.push(["Colour", hex(colour.unwrap())]);
+            }
+        }
+    }
+    if kind == documents::FONT {
+        let read = ui::font_info(path);
+        if read != nil {
+            let face = read.unwrap();
+            out.push(["Family", face.family]);
+            out.push(["Style", face.style]);
+            out.push(["Weight", "{face.weight as int}"]);
+            out.push(["Ascent", util::fixed(face.ascent, 2)]);
+            out.push(["Descent", util::fixed(face.descent, 2)]);
+            out.push(["Line gap", util::fixed(face.line_gap, 2)]);
+            out.push(["Glyphs", "{face.glyphs}"]);
+            out.push(["Characters", "{face.characters.chars().len()}"]);
+            out.push(["Features", util::join(face.features, " ")]);
+            out.push(["Faces of the family", util::join(family_faces(state, face.family), ", ")]);
+        }
     }
     if kind == documents::AUDIO {
         let heard = audio::file_info(path);
@@ -164,10 +298,29 @@ pub fn facts(state: editor::State) -> [[str]] {
     out
 }
 
-fn fact_texts(state: editor::State) -> [str] {
+// A colour as `#rrggbbaa`.
+fn hex(colour: Color) -> str {
+    let parts: [str] = [];
+    for channel in [colour.r, colour.g, colour.b, colour.a] {
+        let byte = math::round(channel * 255.0) as int;
+        parts.push(DIGITS.slice(byte / 16, byte / 16 + 1) + DIGITS.slice(byte % 16, byte % 16 + 1));
+    }
+    "#" + util::join(parts, "")
+}
+
+const DIGITS: str = "0123456789abcdef";
+const FONTS_FOLDER: str = "fonts";
+
+// The face files under the project's `fonts/` of one family.
+fn family_faces(state: editor::State, family: str) -> [str] {
     let out: [str] = [];
-    for one in facts(state) {
-        out.push(one[1]);
+    let listed = fs::list(state.game_root + "/" + FONTS_FOLDER);
+    for name in util::list_or_empty(listed) {
+        let rel = FONTS_FOLDER + "/" + name.as_str();
+        let read = ui::font_info(state.game_root + "/" + rel);
+        if read != nil && read.unwrap().family == family {
+            out.push(name.as_str());
+        }
     }
     out
 }
@@ -180,12 +333,20 @@ fn weight(path: str) -> str {
 /// A chip of the strip pressed, by its group and its key.
 pub fn strip_pressed(state: &mut editor::State, _group: str, key: str) {
     let rel = state.file_rel;
+    let own = state.asset.type;
+    let editor_took = assetdoc::showing(state) && ((own == asset_types::SPRITE_SHEET && sheetedit::pressed(state, key)) || (own == asset_types::TILESET && tilesetedit::pressed(state, key)));
+    if editor_took {
+        fill(state);
+        return;
+    }
     if key == strip::ZOOM_FIT {
         canvas::zoom_chip(state, 0.0);
     } else if key == strip::ZOOM_IN {
         canvas::zoom_chip(state, canvas::step());
     } else if key == strip::ZOOM_OUT {
         canvas::zoom_chip(state, 1.0 / canvas::step());
+    } else if key == SAMPLE_CHIP || key == GLYPHS_CHIP {
+        state.viewer_glyphs = key == GLYPHS_CHIP;
     } else if key == GRID {
         state.canvas.grid = !state.canvas.grid;
     } else if key == strip::TEXT {
@@ -196,6 +357,28 @@ pub fn strip_pressed(state: &mut editor::State, _group: str, key: str) {
         audio::play_file(state.game_root + "/" + rel);
     } else if key == STOP {
         audio::stop_all();
+    }
+    fill(state);
+}
+
+/// A number of the strip moved, by its key.
+pub fn strip_option(state: &mut editor::State, key: str, value: float) {
+    if assetdoc::showing(state) && state.asset.type == asset_types::SPRITE_SHEET {
+        sheetedit::option(state, key, value);
+    }
+    fill(state);
+}
+
+/// A click on the canvas: the asset editor's, at the picture's pixel under it.
+pub fn canvas_clicked(state: &mut editor::State, at: any) {
+    let pixel = canvas::pixel_at(state, vec2(at["x"].as_float(), at["y"].as_float()));
+    if pixel == nil || !assetdoc::showing(state) {
+        return;
+    }
+    if state.asset.type == asset_types::SPRITE_SHEET {
+        sheetedit::clicked(state, pixel.unwrap());
+    } else if state.asset.type == asset_types::TILESET {
+        tilesetedit::clicked(state, pixel.unwrap());
     }
     fill(state);
 }
@@ -211,7 +394,7 @@ pub fn pressed(state: &mut editor::State, name: str) {
 /// The canvas heard the pointer: a pan or a zoom draws it again, and the
 /// pixel under the pointer moves the Inspector's row.
 pub fn canvas_pointer(state: &mut editor::State, said: any) {
-    let moved = canvas::pointer(state, said, true);
+    let moved = canvas::pointer(state, said, !assetdoc::showing(state));
     if moved {
         fill(state);
     }
@@ -228,4 +411,36 @@ pub fn sample(state: &mut editor::State, text: str) {
 pub fn text_typed(state: &mut editor::State, typed: str) {
     assetdoc::text_edited(state, typed);
     scene::root().get_node(PANEL + "/Body/Text/Says").widget.text = state.asset.text_error;
+}
+
+/// Whether the Inspector shows a model's contents: a model open as a scene
+/// of its own, with no node of it picked.
+pub fn model_up(state: editor::State) -> bool {
+    state.doctab == tabs::SCENE && state.scene_rel != "" && documents::kind_of(state, state.scene_rel) == documents::MODEL && model::selected_ids(state).len() == 0
+}
+
+/// What a model file holds, as rows: its meshes with their triangles, its
+/// materials, its joints and its clips with their lengths.
+pub fn model_facts(state: editor::State) -> [[str]] {
+    let rel = state.scene_rel;
+    let path = state.game_root + "/" + rel;
+    let out: [[str]] = [["File", rel], ["Size", weight(path)]];
+    let read = render::model_info(path);
+    if read == nil {
+        return out;
+    }
+    let held = read.unwrap();
+    for mesh in held.meshes {
+        out.push(["Mesh " + mesh.name, "{mesh.triangles} triangles"]);
+    }
+    for material in held.materials {
+        out.push(["Material", material]);
+    }
+    if held.joints > 0 {
+        out.push(["Skeleton", "{held.joints} joints"]);
+    }
+    for clip in held.clips {
+        out.push(["Clip " + clip.name, util::fixed(clip.length, 2) + " s"]);
+    }
+    out
 }

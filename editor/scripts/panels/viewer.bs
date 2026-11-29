@@ -31,6 +31,11 @@ impl Viewer {
         self.editor.unwrap().viewer_pointer(said);
     }
 
+    /// A click on the canvas, where it landed in the window.
+    pub fn canvas_clicked(at: any) {
+        self.editor.unwrap().viewer_clicked(at);
+    }
+
     /// The asset's text beside the editor, as it is typed.
     pub fn text_typed(value: any) {
         self.editor.unwrap().viewer_text(value.as_str());
