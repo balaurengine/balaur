@@ -888,7 +888,8 @@ fn card(ui: &mut egui::Ui, item: &Item, c: &Card<'_>) -> CardHit {
         .filter(|_| width > 0.0 && height > 0.0)
         .map(|(_, native)| crate::images::region_uv(native, item.region).0);
     if let Some(picture) = c.picture {
-        let edge = (size.y * 0.6).min(size.x * 0.6).max(1.0);
+        // As tall as an icon's line, so the caption under it stays on the card.
+        let edge = (size.y * 0.5).min(size.x * 0.48).max(1.0);
         let [w, h] = picture.size().map(|side| side.max(1) as f32);
         let fit = edge / w.max(h);
         let face = egui::Rect::from_center_size(
