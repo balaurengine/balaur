@@ -796,7 +796,8 @@ pub fn reindex(state: &mut editor::State) {
         }
     }
     state.nodes = rows;
-    state.is_2d_was = nodes_are_2d(rows);
+    // An interface has no depth, so it is shown flat, as a 2D scene is.
+    state.is_2d_was = nodes_are_2d(rows) || nodes_are_interface(rows);
     state.tree_cache.key = "";
     let at: [int] = [];
     for found in picked {

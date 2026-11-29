@@ -307,12 +307,11 @@ fn shape_half_extents(found: Node) -> [float] {
     half_extents
 }
 
-// One row's box before the handle padding: its world centre, its half-extents
-// along its own axes, and those axes. The engine's own bounds first: an
-// authored `size` says nothing about a mesh, nor a body a solver deforms.
+// One row's box before the handle padding, the engine's own bounds first: an
+// authored `size` says nothing about a mesh. None for a node with no transform.
 pub fn extents_at(state: editor::State, row: int) -> ExtentsAt? {
     let found = model::node(state, row);
-    if !found.is_valid() {
+    if !found.is_valid() || !found.has_component(components::TRANSFORM) {
         return nil;
     }
     let scale = found.transform.global_scale();

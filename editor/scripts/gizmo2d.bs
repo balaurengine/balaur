@@ -167,7 +167,11 @@ fn local_box(found: Node) -> LocalBox? {
 
 // A row's box scaled and turned as the node is, its centre carried with the
 // turn. `fallback` is what a node that draws nothing covers; `nil` misses it.
+// A node with no transform sits nowhere, and has nothing to move.
 fn placed_box(found: Node, fallback: LocalBox?) -> PlacedBox? {
+    if !found.has_component(components::TRANSFORM) {
+        return nil;
+    }
     let local = local_box(found);
     let covered = if local != nil { local } else { fallback };
     if covered == nil {
@@ -211,7 +215,11 @@ pub fn extents_at(state: editor::State, row: int) -> WorldBox? {
     if !found.is_valid() {
         return nil;
     }
-    let placed = placed_box(found, bare_box()).unwrap();
+    let placed = placed_box(found, bare_box());
+    if placed == nil {
+        return nil;
+    }
+    let placed = placed.unwrap();
     let cosine = math::abs(math::cos(placed.angle));
     let sine = math::abs(math::sin(placed.angle));
     let half_x = placed.half[0];
@@ -263,7 +271,11 @@ fn selection_geometry(state: editor::State) -> Geometry? {
     if !found.is_valid() {
         return nil;
     }
-    let placed = placed_box(found, bare_box()).unwrap();
+    let placed = placed_box(found, bare_box());
+    if placed == nil {
+        return nil;
+    }
+    let placed = placed.unwrap();
     let half_x = placed.half[0];
     let half_y = placed.half[1];
     let per_pixel = viewport::world_per_pixel();
