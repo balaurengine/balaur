@@ -104,8 +104,8 @@ mod vocabulary;
 pub mod world_text;
 pub use boolean::{Boolean2d, Boolean3d, FillRule2d, Operation2d, Operation3d};
 pub use camera::{Camera2d, Camera3d};
-pub use framing::{drawn_box, frame_scene};
 pub use debug_view::{ChannelView, PreviewRequest, ProbeReading, ProbeRequest};
+pub use framing::{drawn_box, frame_scene};
 pub use lens::{Lens3d, Projection};
 pub use light::{Light2d, LightKind2d, LitLight2d, Occluder2d, Outline2d};
 pub use multimesh::{
