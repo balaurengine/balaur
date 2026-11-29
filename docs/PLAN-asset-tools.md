@@ -13,8 +13,9 @@ section 4f): asset documents with their own undo (`assetdoc.bs`), the
 shared strip (`strip.bs`), the zoom canvas and its boxes (`canvas.bs`), the
 text beside, and New over `assets::types()`. On it sit the image, font,
 sound and model viewers, the sprite sheet and tile set editors, previews for
-materials, camera effects, text styles and game themes, and image cards in
-the Assets dock. `test:asset_docs` and `test:docs` cover them.
+materials, camera effects, text styles and game themes, the Theme window over
+a game's theme, and pictures on the Assets dock's cards. `test:asset_docs`,
+`test:docs`, `test:game_theme` and `test:card_pictures` cover them.
 
 The Timeline (`timeline.bs`, `animedit.bs`, `curves.bs`, `onion.bs`) edits a
 clip or an `animation_library` file: steps 11 to 16a below.
@@ -26,9 +27,6 @@ What is left, by step:
 - **19.** A `rules` terrain's tiles, and each rule's `chance`, are written in
   the Text chip: the sheet paints only `sides`, `corners`,
   `corners_and_sides` and `quarters`.
-- **22.** The Theme window over a project's theme: it wears what it edits,
-  so the editor's own chrome would change with it.
-- **26.** Pictures of materials, models and scenes for their cards.
 
 ## Rules every asset editor keeps
 
@@ -260,8 +258,9 @@ The frame, for any asset:
     kinds are inspector rows. Its document is a sheet: every widget kind in
     rest, hover, pressed, disabled and focus, in the theme. Its tokens show
     as swatches and sizes. The Theme window's pages open a project's
-    `themes/*.toml` as they open the editor's own. Done when an edit in the
-    window redraws the sheet, and a self-test shoots both.
+    `themes/*.toml` as they open the editor's own. Done: the document's Open
+    in Theme window chip shows the file there without wearing it, and each
+    edit writes it as one step of the document's undo. `test:game_theme`.
 
 ```
 ┌ menu_theme.toml ──────────────────────────────────────────────────────┐
@@ -304,7 +303,10 @@ The frame, for any asset:
     dock, tested by `test:translations`.
 26. **Pictures on cards.** The Assets dock draws an image's card as the
     image. A material, a model and a scene each get a picture drawn once and
-    kept in the editor's data folder, dropped when the file changes.
+    kept in the editor's data folder, dropped when the file changes. Done:
+    `cards.bs` draws one at a time through `picture::write`, whose `frame`
+    aims the camera at what a model or a material preview draws, and names
+    each picture by the file's modified time. `test:card_pictures`.
 27. **Anything else.** "Other" shows the file's size and type, with Open as
     text. A plugin's file kind (`PLAN-assets.md`) registers its asset editor
     in the same way a type does.

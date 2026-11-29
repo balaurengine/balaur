@@ -1,0 +1,155 @@
+// Pictures on the Assets dock's cards of materials, models and scenes: each
+// drawn once by a second run of the game, kept in the editor's data folder
+// under the file's modified time, so a file that changes is drawn again.
+
+use assetdoc;
+use documents;
+use editor;
+use signals;
+use util;
+use words::asset_kinds;
+use words::asset_types;
+use words::changes;
+use words::fields;
+use words::log_fields;
+use words::project_fields;
+
+const FOLDER: str = "card_pictures";
+const SCENE_FILE: str = "card_scene.toml";
+const PNG: str = ".png";
+const TOML: str = ".toml";
+const WRITTEN: str = "written";
+const SPHERE: str = "sphere";
+// A card's pixels: twice what the dock draws one at, for a dense screen.
+const SIDE: int = 192;
+// A transform for `frame` to move: a node with none has no pose to write.
+const CAMERA: str = "[[nodes]]\nid = \"preview_camera\"\nname = \"Camera\"\nparent = \"preview\"\n\n[nodes.transform]\n\n[nodes.camera3d]\n";
+
+/// The one picture being drawn, where it lands, the files waiting for theirs,
+/// whether drawing stopped (a run that cannot draw here fails them all), and
+/// what `test:card_pictures` waits on.
+pub class CardsState {
+    internal drawing: str,
+    internal output: str,
+    internal queue: [str],
+    internal off: bool,
+    internal check: any,
+}
+
+pub fn state() -> CardsState {
+    CardsState { drawing: "", output: "", queue: [], off: false, check: nil }
+}
+
+/// The picture `rel`'s card shows, or "" while none is drawn; a missing one
+/// is asked for.
+pub fn picture(state: &mut editor::State, rel: str) -> str {
+    if !drawn(state, rel) {
+        return "";
+    }
+    let path = path_of(state, rel);
+    if path == "" {
+        return "";
+    }
+    if fs::exists(path) {
+        return path;
+    }
+    want(state, rel);
+    ""
+}
+
+/// Whether a file's card gets a drawn picture: a material, a model or a scene.
+pub fn drawn(state: editor::State, rel: str) -> bool {
+    if rel.to_lower().ends_with(TOML) {
+        let kind = documents::kind_of(state, rel);
+        return kind == documents::SCENE || (kind == documents::ASSET && assetdoc::type_of(state, rel) == asset_types::MATERIAL);
+    }
+    assets::kind_of(rel) == asset_kinds::MODEL
+}
+
+fn folder(state: editor::State) -> str {
+    util::editor_data() + "/" + FOLDER + "/" + slug(state.game_root)
+}
+
+fn slug(path: str) -> str {
+    path.replace("/", "_").replace("\\", "_").replace(":", "_").replace(" ", "_")
+}
+
+/// Where `rel`'s picture is kept: named by the file and the millisecond it
+/// was last written. "" for a file that is gone.
+pub fn path_of(state: editor::State, rel: str) -> str {
+    let written = fs::modified_time(state.game_root + "/" + rel);
+    if written == nil {
+        return "";
+    }
+    "{folder(state)}/{slug(rel)}-{(written.unwrap() * 1000.0) as int}{PNG}"
+}
+
+fn want(state: &mut editor::State, rel: str) {
+    let held = state.assets.cards;
+    if held.off || held.drawing == rel || util::contains(held.queue, rel) {
+        return;
+    }
+    held.queue.push(rel);
+    next(state);
+}
+
+// Start the next picture once the last is in: one GPU run at a time.
+fn next(state: &mut editor::State) {
+    let held = state.assets.cards;
+    while held.drawing == "" && held.queue.len() > 0 && !held.off {
+        let rel = held.queue.remove(0);
+        let output = path_of(state, rel);
+        if output != "" && !fs::exists(output) {
+            start(state, rel, output);
+        }
+    }
+}
+
+fn start(state: &mut editor::State, rel: str, output: str) {
+    let held = state.assets.cards;
+    let place = folder(state);
+    fs::create_directory(place);
+    drop_old(place, slug(rel) + "-", util::last_segment(output));
+    let scene = rel;
+    let framed = documents::kind_of(state, rel) != documents::SCENE;
+    if framed {
+        scene = place + "/" + SCENE_FILE;
+        let shown = if rel.to_lower().ends_with(TOML) { rel + documents::PREVIEW } else { rel };
+        fs::write(scene, documents::preview_text(shown, SPHERE) + "\n" + CAMERA);
+    }
+    let asked = picture::Options { output: output, width: SIDE, height: SIDE, frame: framed };
+    if picture::write(state.game_root, scene, asked) == nil {
+        held.off = true;
+        return;
+    }
+    held.drawing = rel;
+    held.output = output;
+}
+
+// The pictures an earlier version of the file left.
+fn drop_old(place: str, stem: str, keep: str) {
+    for entry in util::list_or_empty(fs::list(place)) {
+        let name = entry[fields::NAME].as_str();
+        if name.starts_with(stem) && name != keep {
+            fs::remove(place + "/" + name);
+        }
+    }
+}
+
+/// A picture run reported: one of the cards' is taken here, answering true.
+/// A run that fails turns drawing off for the session, said once.
+pub fn heard(state: &mut editor::State, event: any) -> bool {
+    let held = state.assets.cards;
+    if held.drawing == "" || event[project_fields::PATH].as_str() != held.output {
+        return false;
+    }
+    held.drawing = "";
+    if event[fields::KIND].as_str() == WRITTEN {
+        signals::changed(state, changes::ASSETS);
+    } else {
+        held.off = true;
+        log::info("cards show icons: a run could not draw a picture ({event[log_fields::MESSAGE]})");
+    }
+    next(state);
+    true
+}

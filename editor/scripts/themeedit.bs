@@ -1,7 +1,8 @@
 // The theme window's edits: a key written or cleared, the theme saved,
 // reverted, copied, renamed or removed. Each writes the worn theme and the
-// person's own copy of it.
+// person's own copy of it, or a game's theme file, which nothing wears.
 
+use assetdoc;
 use editor;
 use settings;
 use theme;
@@ -13,12 +14,47 @@ use words::layout_fields;
 const WIDGET_THEME: str = "widget_theme";
 
 internal fn load_own(state: &mut editor::State) {
+    state.themewin.dirty = false;
+    let rel = state.themewin.target;
+    if rel != "" {
+        state.themewin.own = game_doc(state, rel);
+        measure(state);
+        return;
+    }
     let name = state.theme[fields::NAME].as_str();
     let own = if theme::is_bundled(name) { nil } else { theme::own_half(name, state.theme[layout_fields::HALF].as_str()) };
     state.themewin.own = own;
-    state.themewin.dirty = false;
-    state.themewin.pairs = ui::contrast_pairs(state.theme[fields::DOC], themewin::GROUND);
-    state.themewin.apart = ui::colors_apart(state.theme[fields::DOC]);
+    measure(state);
+}
+
+// A game's theme as it stands: the open document's, so an undo shows, else the file's.
+fn game_doc(state: editor::State, rel: str) -> any {
+    if state.asset.rel == rel {
+        return util::deep(state.asset.definition);
+    }
+    let parsed = toml::parse(fs::read(state.game_root + "/" + rel).or(""));
+    if parsed == nil || parsed.kind() != types::KIND_MAP { { fields::TYPE: WIDGET_THEME } } else { parsed }
+}
+
+fn measure(state: &mut editor::State) {
+    if state.themewin.target != "" {
+        state.themewin.game = theme::flat(state.themewin.target, state.theme[layout_fields::HALF].as_str(), state.themewin.own);
+    }
+    let doc = themewin::shown(state)[fields::DOC];
+    state.themewin.pairs = ui::contrast_pairs(doc, themewin::GROUND);
+    state.themewin.apart = ui::colors_apart(doc);
+}
+
+/// Read a game's theme again when its document moved under the window: an
+/// undo, or the text beside.
+internal fn follow_file(state: &mut editor::State) {
+    let rel = state.themewin.target;
+    if rel == "" || state.asset.rel != rel {
+        return;
+    }
+    if toml::encode(state.asset.definition) != toml::encode(state.themewin.own) {
+        load_own(state);
+    }
 }
 
 internal fn table_at(doc: any, path: [str]) -> any {
@@ -47,7 +83,7 @@ pub fn edit(state: &mut editor::State, path: [str], key: str, value: any) {
         table = table[part];
     }
     table[key] = value;
-    changed(state);
+    changed(state, path, key);
 }
 
 internal fn clear(state: &mut editor::State, path: [str], key: str) {
@@ -59,18 +95,38 @@ internal fn clear(state: &mut editor::State, path: [str], key: str) {
     if table.has(key) {
         table.remove(key);
     }
-    changed(state);
+    changed(state, path, key);
 }
 
-fn changed(state: &mut editor::State) {
-    state.themewin.dirty = true;
+fn changed(state: &mut editor::State, path: [str], key: str) {
     state.themewin.said = "";
     let own: any = state.themewin.own;
+    let rel = state.themewin.target;
+    if rel != "" {
+        write_game(state, rel, own, path, key);
+        return;
+    }
+    state.themewin.dirty = true;
     let doc = theme::merge(theme::bundled(theme::base_of(own), state.theme[layout_fields::HALF].as_str()), own);
     theme::wear(state, state.theme[fields::NAME].as_str(), doc);
     let pairs = ui::contrast_pairs(doc, themewin::GROUND);
     state.themewin.pairs = pairs;
     state.themewin.apart = ui::colors_apart(doc);
+}
+
+// A game's theme is written at each edit: through its document when it is
+// the one open, so the edit is an undo there, else straight to the file.
+fn write_game(state: &mut editor::State, rel: str, own: any, path: [str], key: str) {
+    let edit_key = "theme";
+    for part in path {
+        edit_key = edit_key + "." + part;
+    }
+    if state.asset.rel == rel {
+        assetdoc::replace(state, util::deep(own), edit_key + "." + key);
+    } else {
+        assets::save(state.game_root + "/" + rel, own);
+    }
+    measure(state);
 }
 
 internal fn rebase(state: &mut editor::State, picked: any) {
@@ -79,7 +135,7 @@ internal fn rebase(state: &mut editor::State, picked: any) {
         return;
     }
     own[fields::BASE] = picked;
-    changed(state);
+    changed(state, [], fields::BASE);
 }
 
 /// Wear another theme, remembered as the setting.

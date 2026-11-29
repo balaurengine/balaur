@@ -891,7 +891,7 @@ A picture of a project: its scene through its current camera, at its `[window]` 
 
 | Function | Signature |
 | --- | --- |
-| `write` | `(str, str) -> str?` |
+| `write` | `(str, str, picture::Options?) -> str?` |
 
 Every function here is the editor's, called only from a script of the editor, or one under a game's or an addon's `editor/` folder. A game's runtime does not have them, and `balaur check` refuses a call from any other file.
 

@@ -1,0 +1,70 @@
+// Card pictures: a material's card is drawn by a second run into the
+// editor's data folder, shown once it lands, and drawn again when its file
+// changes, the old picture dropped.
+
+use cards;
+use editor;
+use selftest;
+use signals;
+use util;
+use words::changes;
+
+const MATERIAL: str = "materials/selftest_card.toml";
+const FIRST: str = "type = \"material\"\n";
+const SECOND: str = "type = \"material\"\n\n[params]\nroughness = 0.9\n";
+// A GPU run takes a second or two; a loaded machine, far longer.
+const WAIT: float = 90.0;
+pub const STEPPING: str = "card_check";
+
+/// What the wait holds: the picture asked for, the one before it, and when
+/// it gives up.
+pub struct CardCheck {
+    internal path: str,
+    internal before: str,
+    internal until: float,
+}
+
+/// `--state test:card_pictures`: the material's card is drawn, then drawn
+/// again after an edit. The Assets dock is left on its folder for the shot.
+pub fn card_pictures(state: &mut editor::State) {
+    selftest::check(cards::drawn(state, state.scene_rel), "a scene's card is drawn ({state.scene_rel})");
+    selftest::check(!cards::drawn(state, "project.toml"), "project.toml keeps its icon");
+    fs::create_directory(state.game_root + "/" + util::parent_directory(MATERIAL));
+    fs::write(state.game_root + "/" + MATERIAL, FIRST);
+    selftest::check(cards::drawn(state, MATERIAL), "a material's card is drawn");
+    selftest::check(cards::picture(state, MATERIAL) == "" && state.assets.cards.drawing == MATERIAL, "a missing picture shows the icon and is asked for");
+    wait_for(state, "");
+    state.assets.directory = util::parent_directory(MATERIAL);
+    signals::changed(state, changes::ASSETS);
+    selftest::stepping(state, STEPPING);
+}
+
+fn wait_for(state: &mut editor::State, before: str) {
+    state.assets.cards.check = CardCheck { path: cards::path_of(state, MATERIAL), before: before, until: engine::unix_time() + WAIT };
+}
+
+pub fn step(state: &mut editor::State) {
+    if state.assets.cards.check == nil {
+        return;
+    }
+    let waiting: CardCheck = state.assets.cards.check;
+    if fs::exists(waiting.path) && state.assets.cards.drawing == "" {
+        landed(state, waiting);
+    } else if engine::unix_time() > waiting.until || state.assets.cards.off {
+        selftest::check(false, "the picture lands within {WAIT as int} s ({waiting.path})");
+        state.assets.cards.check = nil;
+    }
+}
+
+fn landed(state: &mut editor::State, waiting: CardCheck) {
+    selftest::check(cards::picture(state, MATERIAL) == waiting.path, "the card shows the picture once it lands ({util::last_segment(waiting.path)})");
+    if waiting.before != "" {
+        selftest::check(!fs::exists(waiting.before), "and the picture of the file before the edit is gone");
+        state.assets.cards.check = nil;
+        return;
+    }
+    fs::write(state.game_root + "/" + MATERIAL, SECOND);
+    selftest::check(cards::path_of(state, MATERIAL) != waiting.path, "an edit names a new picture");
+    selftest::check(cards::picture(state, MATERIAL) == "", "and the card waits for it");
+    wait_for(state, waiting.path);
+}

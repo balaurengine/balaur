@@ -1,8 +1,9 @@
-// Asset documents made, edited and undone, and each asset editor's own
-// gestures: cut, pick, slices, collision, terrains, channels, features, a
-// sound's loop region, a model's clip playing.
+// Asset documents made, edited and undone, each asset editor's own
+// gestures (cut, pick, slices, collision, terrains, channels, features, a
+// sound's loop region, a model's clip), and a game's theme in the Theme window.
 
 use assetdoc;
+use canvas;
 use center;
 use dock;
 use documents;
@@ -12,15 +13,18 @@ use modelplay;
 use selftest;
 use sheetedit;
 use shell;
-use canvas;
-use tilesetedit;
-use util;
 use strip;
+use themeedit;
+use themewin;
+use tilesetedit;
 use transport;
 use util;
 use viewer;
+use window;
 use words::asset_types;
+use words::command;
 use words::datatypes;
+use words::fields;
 use words::tabs;
 
 const FRICTION: str = "friction";
@@ -57,6 +61,12 @@ const MODEL_COPY: str = "selftest-column.glb";
 const SWAY: str = "sway";
 const BONE: str = "Root/Mid";
 const VOLUME: str = "volume";
+const GAME_THEME: str = "themes/selftest_theme.toml";
+const BUTTON: str = "button";
+const FILL: str = "fill";
+const RADIUS: str = "corner_radius";
+const WAS_FILL: str = "#242a35";
+const NEW_FILL: str = "#b0413e";
 
 pub fn asset_docs(state: &mut editor::State) {
     let types = assets::types();
@@ -378,4 +388,31 @@ fn model_clips(state: &mut editor::State, examples: str) {
     modelplay::heard(state, { transport::ASK: transport::PAUSE });
     documents::close(state, documents::scene_id(MODEL_COPY));
     fs::remove(state.game_root + "/" + MODEL_COPY);
+}
+
+/// `--state test:game_theme`: a `widget_theme` file opens in the Theme window
+/// from its strip, an edit there writes the file and is undone with the
+/// document, and the editor's own theme is never worn. The file stays, edited,
+/// for the shot of its sheet.
+pub fn game_theme(state: &mut editor::State) {
+    fs::create_directory(state.game_root + "/" + util::parent_directory(GAME_THEME));
+    fs::write(state.game_root + "/" + GAME_THEME, "type = \"{asset_types::WIDGET_THEME}\"\n\n[button]\nfill = \"{WAS_FILL}\"\ncorner_radius = 6\n");
+    documents::open_path(state, GAME_THEME);
+    selftest::check(assetdoc::showing(state) && state.asset.type == asset_types::WIDGET_THEME, "a theme file opens as its document");
+    let worn = state.theme_revision;
+    viewer::strip_pressed(state, strip::VIEW, viewer::THEME_WINDOW_CHIP);
+    selftest::check(window::showing(state, command::THEME) && state.themewin.target == GAME_THEME, "Open in Theme window shows the file in the window");
+    selftest::check(themewin::editable(state) && themewin::shown(state)[fields::DOC][BUTTON][FILL].as_str() == WAS_FILL, "editable, with its button's fill");
+    themeedit::edit(state, [BUTTON], FILL, NEW_FILL);
+    let written = toml::parse(fs::read(state.game_root + "/" + GAME_THEME).or(""));
+    selftest::check(written[BUTTON][FILL].as_str() == NEW_FILL && written[BUTTON][RADIUS].as_int() == 6, "an edit in the window writes the file, keeping the rest");
+    selftest::check(assetdoc::get(state, [BUTTON, FILL]).as_str() == NEW_FILL, "and the document shows it");
+    selftest::check(state.theme_revision == worn, "and the editor wears nothing new");
+    shell::undo(state);
+    themewin::fill(state);
+    selftest::check(assetdoc::get(state, [BUTTON, FILL]).as_str() == WAS_FILL && themewin::shown(state)[fields::DOC][BUTTON][FILL].as_str() == WAS_FILL, "undo takes it back in the document and the window");
+    shell::redo(state);
+    themewin::open(state);
+    selftest::check(state.themewin.target == "" && themewin::shown(state)[fields::NAME] == state.theme[fields::NAME], "the window opened from the menu shows the editor's own theme again");
+    window::hide(state);
 }

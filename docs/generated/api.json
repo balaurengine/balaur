@@ -6628,7 +6628,7 @@
       },
       "picture::write": {
         "least": 2,
-        "signature": "(str, str) -> str?"
+        "signature": "(str, str, picture::Options?) -> str?"
       },
       "platform::backend": {
         "least": 0,
@@ -11892,6 +11892,12 @@
       "physics::WorldTunings": {
         "physics2d": "physics::Tuning",
         "physics3d": "physics::Tuning"
+      },
+      "picture::Options": {
+        "frame": "bool?",
+        "height": "int?",
+        "output": "str?",
+        "width": "int?"
       },
       "platform::FinishPurchaseOptions": {
         "consume": "bool?"
@@ -33961,7 +33967,7 @@
       "constants": [],
       "doc": "A picture of a project: its scene through its current camera, at its `[window]` size, written to a PNG by a second process running `balaur run --offscreen --shot`.",
       "docs": {
-        "write": "Write a picture of the project at `project`, of `scene` (project-relative; its main scene when empty), as the files on disk say. Answers where the PNG will be: `[export] output`'s `picture` folder, or beside the project's manifest. The `picture_event` event reports it, `{ kind: \"written\", path }` or `{ kind: \"failed\", path, message }`. Nil where no second process can run, as in a browser tab."
+        "write": "Write a picture of the project at `project`, of `scene` (project-relative or absolute; its main scene when empty), as the files on disk say. Answers where the PNG will be: `options.output`, else `[export] output`'s `picture` folder, else beside the project's manifest. The `picture_event` event reports it, `{ kind: \"written\", path }` or `{ kind: \"failed\", path, message }`. Nil where no second process can run, as in a browser tab."
       },
       "editor": [
         "write"
@@ -33972,7 +33978,7 @@
       "methods": {},
       "name": "picture",
       "signatures": {
-        "write": "(str, str) -> str?"
+        "write": "(str, str, picture::Options?) -> str?"
       }
     },
     {

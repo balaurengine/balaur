@@ -568,8 +568,8 @@ impl Editor {
     // A release check or install reports here, for the start screen and About.
     pub fn on_release_event(event: any) { versions::heard(self.state, event); }
 
-    // A picture of the scene, written or not.
-    pub fn on_picture_event(event: any) { shell::picture_done(event); }
+    // A picture of the scene or of a card, written or not.
+    pub fn on_picture_event(event: any) { shell::picture_done(self.state, event); }
 
     // A Forge search, add, fetch or copy: the Library and the start screen
     // each keep what they asked for.

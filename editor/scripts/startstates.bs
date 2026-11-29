@@ -36,6 +36,7 @@ use tests::anim_checks;
 use tests::disk_checks;
 use tests::asset_checks;
 use tests::asset_doc_checks;
+use tests::card_checks;
 use tests::doc_checks;
 use tests::machine_checks;
 use tests::panel_checks;
@@ -205,6 +206,8 @@ fn test_states() -> any {
         "test:focus": shell_checks::focusing,
         "test:docs": doc_checks::documents,
         "test:asset_docs": asset_doc_checks::asset_docs,
+        "test:game_theme": asset_doc_checks::game_theme,
+        "test:card_pictures": card_checks::card_pictures,
         "test:fold": shell_checks::folding,
         "test:selection": scene_checks::selecting,
         "test:drop": scene_checks::dropping,

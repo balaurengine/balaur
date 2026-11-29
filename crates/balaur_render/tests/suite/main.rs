@@ -21,6 +21,7 @@ mod camera;
 mod camera_frame;
 #[cfg(feature = "window")]
 mod film;
+mod framing;
 mod light;
 mod material;
 mod mesh;
