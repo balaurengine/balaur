@@ -115,7 +115,7 @@ fn start(state: &mut editor::State, rel: str, output: str) {
     if framed {
         scene = place + "/" + SCENE_FILE;
         let shown = if rel.to_lower().ends_with(TOML) { rel + documents::PREVIEW } else { rel };
-        fs::write(scene, documents::preview_text(shown, SPHERE) + "\n" + CAMERA);
+        fs::write(scene, documents::preview_text(state.game_root, shown, SPHERE) + "\n" + CAMERA);
     }
     let asked = picture::Options { output: output, width: SIDE, height: SIDE, frame: framed };
     if picture::write(state.game_root, scene, asked) == nil {
