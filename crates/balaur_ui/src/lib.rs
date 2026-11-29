@@ -298,6 +298,8 @@ pub struct UiState {
     /// per second, and where the offset has got to. Dropped once it stops.
     pub scroll_flings: HashMap<u64, (egui::Vec2, egui::Vec2)>,
     pub textures: HashMap<String, egui::TextureHandle>,
+    /// The pictures whose sampler repeats, by path: a region past their edge tiles.
+    pub repeating: std::collections::HashSet<String>,
     /// Pictures a preloaded scene names, decoding on a worker thread: each
     /// one's answer and the sampler it is uploaded with.
     pub(crate) decoding: HashMap<String, images::Decoding>,

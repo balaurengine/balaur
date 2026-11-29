@@ -6,7 +6,7 @@ use signals;
 use words::components;
 use words::layout_fields;
 
-const PICTURE: str = "Picture";
+const PICTURE: str = "Picture/Stage";
 const GRID_PICTURE: str = "assets/pixel_grid.png";
 // Texels one cell of the grid picture spans.
 const GRID_CELL: float = 8.0;
@@ -211,7 +211,7 @@ pub fn mark(key: str, rect: [float], label: str, lit: bool, filled: bool) -> Mar
 
 /// Draw `marks` over the picture under `host`, at the scale it is drawn at.
 pub fn marks(state: editor::State, host: Node, marks: [Mark]) {
-    let layer = host.get_node("Picture/Frame/Marks");
+    let layer = host.get_node(PICTURE + "/Frame/Marks");
     if !layer.is_valid() {
         return;
     }

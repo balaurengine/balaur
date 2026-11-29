@@ -83,10 +83,12 @@ pub(crate) fn image(ui: &mut egui::Ui, at: &mut Painting<'_>, index: usize) {
     let style = at.style(index);
     let o = &widget.egui;
     let tint = crate::widget::node::rgba_color(o.tint);
-    let (uv, native) = crate::images::region_uv(
-        crate::images::native_size(at.eng, &widget.source, &texture),
-        o.region,
-    );
+    let natural = crate::images::native_size(at.eng, &widget.source, &texture);
+    let (uv, native) = if crate::images::repeats(at.eng, &widget.source) {
+        crate::images::region_tiled(natural, o.region)
+    } else {
+        crate::images::region_uv(natural, o.region)
+    };
     let size = image_size(solved_of(widget, &style, at.assigned), native);
     let clicked = if widget.slice.iter().any(|v| *v > 0.0) {
         // The borders stay the picture's own size; only the middle

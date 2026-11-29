@@ -1174,21 +1174,32 @@ name = "Picture"
 parent = "viewer_main"
 visible = false
 [nodes.widget]
+kind = "column"
+grow = 1
+width_percent = 100.0
+interactive = false
+[nodes.widget_box]
+overflow = "hidden"
+
+# A stack does not cut what runs past it; the column round it does.
+[[nodes]]
+id = "viewer_canvas"
+name = "Stage"
+parent = "viewer_picture"
+[nodes.widget]
 kind = "stack"
 grow = 1
 width_percent = 100.0
 padding = 0.0
 fill = "none"
-[nodes.widget_box]
-overflow = "hidden"
 
 [[nodes]]
 id = "viewer_sense"
 name = "Sense"
-parent = "viewer_picture"
+parent = "viewer_canvas"
 bindings = { rows = [
-    { event = "emitted:view_pointer", action = "call", target = "../../../..", value = "canvas_pointer" },
-    { event = "emitted:view_clicked", action = "call", target = "../../../..", value = "canvas_clicked" },
+    { event = "emitted:view_pointer", action = "call", target = "../../../../..", value = "canvas_pointer" },
+    { event = "emitted:view_clicked", action = "call", target = "../../../../..", value = "canvas_clicked" },
 ] }
 [nodes.widget]
 kind = "view"
@@ -1197,7 +1208,7 @@ anchor = "fill"
 [[nodes]]
 id = "viewer_frame"
 name = "Frame"
-parent = "viewer_picture"
+parent = "viewer_canvas"
 [nodes.widget]
 kind = "stack"
 anchor = "top_left"

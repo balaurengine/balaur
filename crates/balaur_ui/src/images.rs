@@ -231,11 +231,21 @@ fn upload(
     sampler: egui::TextureOptions,
 ) -> egui::TextureHandle {
     let handle = ctx.load_texture(path, color, sampler);
-    state
-        .borrow_mut()
-        .textures
-        .insert(path.to_string(), handle.clone());
+    let mut held = state.borrow_mut();
+    if sampler.wrap_mode == egui::TextureWrapMode::ClampToEdge {
+        held.repeating.remove(path);
+    } else {
+        held.repeating.insert(path.to_string());
+    }
+    held.textures.insert(path.to_string(), handle.clone());
     handle
+}
+
+/// Whether a picture's sampler repeats past its edge, so a region larger
+/// than it tiles.
+pub(crate) fn repeats(eng: &Engine, path: &str) -> bool {
+    eng.try_resource::<UiState>()
+        .is_some_and(|state| state.borrow().repeating.contains(path))
 }
 
 /// The size a picture measures as: the pixels it was drawn at, which are the
@@ -274,25 +284,46 @@ fn options(settings: &toml::Table) -> egui::TextureOptions {
 /// as egui's unit rect and the size it is drawn at; the whole picture where
 /// the size is zero. A region outside the picture is clamped rather than
 /// refused: an atlas whose last row is short would otherwise cost the frame.
-pub(crate) fn region_uv(native: egui::Vec2, [x, y, w, h]: [f32; 4]) -> (egui::Rect, egui::Vec2) {
+pub(crate) fn region_uv(native: egui::Vec2, region: [f32; 4]) -> (egui::Rect, egui::Vec2) {
+    let (uv, drawn) = region_tiled(native, region);
+    let inside = |v: f32| v.clamp(0.0, 1.0);
+    (
+        egui::Rect::from_min_max(
+            pos2(inside(uv.min.x), inside(uv.min.y)),
+            pos2(inside(uv.max.x), inside(uv.max.y)),
+        ),
+        drawn,
+    )
+}
+
+/// `region_uv` unclamped: a region past the picture's edge reads on, which a
+/// picture whose sampler repeats draws as tiles.
+pub(crate) fn region_tiled(native: egui::Vec2, [x, y, w, h]: [f32; 4]) -> (egui::Rect, egui::Vec2) {
     let full = egui::Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
     if native.x <= 0.0 || native.y <= 0.0 || w <= 0.0 || h <= 0.0 {
         return (full, native);
     }
-    let min = pos2(
-        (x / native.x).clamp(0.0, 1.0),
-        (y / native.y).clamp(0.0, 1.0),
-    );
-    let max = pos2(
-        ((x + w) / native.x).clamp(0.0, 1.0),
-        ((y + h) / native.y).clamp(0.0, 1.0),
-    );
-    (egui::Rect::from_min_max(min, max), vec2(w, h))
+    (
+        egui::Rect::from_min_max(
+            pos2(x / native.x, y / native.y),
+            pos2((x + w) / native.x, (y + h) / native.y),
+        ),
+        vec2(w, h),
+    )
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_region_past_a_pictures_edge_tiles_where_it_repeats_and_clamps_where_not() {
+        let native = vec2(8.0, 8.0);
+        let (tiled, _) = region_tiled(native, [0.0, 0.0, 32.0, 16.0]);
+        assert_eq!(tiled.max, pos2(4.0, 2.0));
+        let (clamped, _) = region_uv(native, [0.0, 0.0, 32.0, 16.0]);
+        assert_eq!(clamped.max, pos2(1.0, 1.0));
+    }
 
     #[test]
     fn unloading_a_widget_lets_its_picture_go_and_no_other() {

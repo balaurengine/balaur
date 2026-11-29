@@ -303,7 +303,7 @@ fn let_go() {
     if !panel.is_valid() {
         return;
     }
-    let picture = panel.get_node("Body/Main/Picture/Frame/Shown");
+    let picture = panel.get_node("Body/Main/Picture/Stage/Frame/Shown");
     if picture.widget_image.image != "" {
         picture.widget_image.image = "";
     }
