@@ -73,6 +73,23 @@ fn kept(
         .is_some_and(|real| out.iter().any(|dir| real.starts_with(dir)))
 }
 
+/// A path written outside the engine and said to it
+/// (`balaur_core::files::hear`), already spelled as `fs` reads it, as a
+/// folder followed for every file hears one: named whole, a script kept for
+/// the reload that reads it again, anything else content the asset cache
+/// forgets. One under a dot folder is a tool's.
+fn hear_told(burst: &mut Burst, path: String) {
+    if path.split('/').any(|part| part.starts_with('.')) {
+        return;
+    }
+    if Path::new(&path).extension().and_then(|e| e.to_str()) == Some(EXTENSION) {
+        burst.keys.insert(key_of(&path));
+    } else {
+        burst.content.insert(path.clone());
+    }
+    burst.named.insert(path);
+}
+
 impl BsHost {
     fn hear(&self, burst: &mut Burst, asides: &[Aside], path: &Path) {
         let extension = path.extension().and_then(|e| e.to_str());
@@ -148,9 +165,36 @@ impl BsHost {
         reason = "how long file writes have been quiet; never a simulation input"
     )]
     fn settled_burst(&self) -> Option<Burst> {
-        let events = self.inner.events.as_ref()?;
-        let asides = self.inner.watch_asides.borrow();
+        let told = balaur_core::files::take_heard();
         let mut burst = self.inner.burst.borrow_mut();
+        let mut heard = !told.is_empty();
+        for path in told {
+            hear_told(&mut burst, path);
+        }
+        if let Some(events) = self.inner.events.as_ref() {
+            heard |= self.drain(&mut burst, events);
+        }
+        let now = Instant::now();
+        if heard {
+            burst.first.get_or_insert(now);
+            burst.last = Some(now);
+            balaur_core::wake::at(now + QUIET);
+        }
+        let (first, last) = (burst.first?, burst.last?);
+        if now - last < QUIET && now - first < LONGEST {
+            return None;
+        }
+        Some(std::mem::take(&mut *burst))
+    }
+
+    /// Everything the watcher sent since the last frame, into `burst`.
+    /// Whether any of it counts.
+    fn drain(
+        &self,
+        burst: &mut Burst,
+        events: &std::sync::mpsc::Receiver<notify::Result<notify::Event>>,
+    ) -> bool {
+        let asides = self.inner.watch_asides.borrow();
         let mut heard = false;
         let mut kept_out: Option<Vec<PathBuf>> = None;
         let mut resolved = std::collections::HashMap::new();
@@ -172,20 +216,10 @@ impl BsHost {
             heard = true;
             burst.rescan |= event.need_rescan();
             for path in paths {
-                self.hear(&mut burst, &asides, path);
+                self.hear(burst, &asides, path);
             }
         }
-        let now = Instant::now();
-        if heard {
-            burst.first.get_or_insert(now);
-            burst.last = Some(now);
-            balaur_core::wake::at(now + QUIET);
-        }
-        let (first, last) = (burst.first?, burst.last?);
-        if now - last < QUIET && now - first < LONGEST {
-            return None;
-        }
-        Some(std::mem::take(&mut *burst))
+        heard
     }
 
     /// The game's own user data folders, where its log and saves are written,

@@ -103,6 +103,7 @@ pub async fn open_project(
         fs.seed_at(Path::new(PROJECT_ROOT), seed.entries());
     }
     fs.seed_at(Path::new(EDITOR_ROOT), editor_pack.entries());
+    fs.arrive(EARLY.with(|early| std::mem::take(&mut *early.borrow_mut())));
     balaur::files::set_default(fs);
     // What the start screen lists, read here because the store is
     // asynchronous and the verb the screen calls is not.
@@ -320,6 +321,40 @@ pub async fn import_project_files(
     name: String,
     files: js_sys::Array,
 ) -> Result<(), JsValue> {
+    crate::web_store::import(&project_id, &name, pairs(&files)).await
+}
+
+thread_local! {
+    /// Files handed to [`add_project_files`] before [`open_project`] had
+    /// opened the store they go into.
+    static EARLY: std::cell::RefCell<Vec<(String, Vec<u8>)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Files of the open project that reach the page after it opened it, one
+/// `[path, bytes]` pair each, project-relative: how a page that fetches a
+/// large project a part at a time hands over the rest once the editor is up.
+/// Each lands as a file a watcher heard written: in the project, kept in this
+/// browser, and said to the editor in `files_changed`, so its lists, its
+/// asset cache and its open scene take it. No edit, so nothing unsaved and
+/// no `balaur-project-kept`. A path the project already holds is the
+/// editor's and stays as it is. Handed before [`open_project`] has opened
+/// the project, they wait for it.
+#[wasm_bindgen]
+#[allow(
+    unreachable_pub,
+    reason = "exported to the page by wasm-bindgen, not to another crate"
+)]
+pub fn add_project_files(files: &js_sys::Array) {
+    let entries = pairs(files);
+    match crate::web_store::ProjectFs::live() {
+        Some(fs) => balaur::files::hear(fs.arrive(entries)),
+        None => EARLY.with(|early| early.borrow_mut().extend(entries)),
+    }
+}
+
+/// A page's `[path, bytes]` pairs; one with no path is skipped.
+fn pairs(files: &js_sys::Array) -> Vec<(String, Vec<u8>)> {
     let mut entries = Vec::with_capacity(files.length() as usize);
     for item in files.iter() {
         let pair = js_sys::Array::from(&item);
@@ -328,7 +363,7 @@ pub async fn import_project_files(
         };
         entries.push((path, js_sys::Uint8Array::new(&pair.get(1)).to_vec()));
     }
-    crate::web_store::import(&project_id, &name, entries).await
+    entries
 }
 
 /// How many files are edited but not yet kept. What a page reads before it
