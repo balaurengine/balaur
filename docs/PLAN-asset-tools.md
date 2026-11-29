@@ -23,8 +23,8 @@ What is left, by step:
 
 - **7.** Mip levels, and a channel mask on `widget_image` (question 3).
 - **8.** A toggle per OpenType feature: a widget names no features yet.
-- **9.** A loop region between two times, and volume.
-- **10.** Playing a model's clip: the preview scene has no player yet.
+- **9.** A sound's import sidecar settings beside its waveform.
+- **10.** A model's material opening in its own editor.
 - **18.** Dragging a slice's centre and pivot in place.
 - **19.** Collision polygons edited point by point; terrain tiles painted on
   the sheet; a `.cells` map painted by the Tiles tool.
@@ -99,8 +99,8 @@ The frame, for any asset:
    each of those zooms and pans the same way in a self-test.
 5. **The transport.** Built: `transport.bs` and
    `scenes/items/transport.toml`, its calls in `EDITOR-SCREENS.md` §5b, held
-   by `test:transport`. The Timeline, the sound viewer and a sprite sheet's
-   tags mount it; a model's clips are left (step 10).
+   by `test:transport`. The Timeline, the sound viewer, a sprite sheet's
+   tags and a model's clips mount it.
 6. **New from nothing.** A host call `assets.types()` lists the registered
    types, each with its directory and whether it has a schema. The Assets
    dock's New menu lists them, and the new file opens at once. Done when a
@@ -119,14 +119,16 @@ The frame, for any asset:
    `fonts/`, and a toggle per OpenType feature it carries. A `.fnt` face
    shows its pages. Needs a host call for a face's family, metrics, coverage
    and features.
-9. **Audio.** A waveform per channel, drawn from a host call returning a
-   file's peaks at a given width, with the transport's playhead over it.
-   Adds a loop region to play between, volume and the import sidecar's
-   settings.
-10. **Model.** The scene preview stays. A side list shows the meshes,
-    materials, skeleton and clips the file holds, with a triangle count per
-    mesh. A clip plays through the transport, and a material opens in its
-    own editor. Needs a host call listing what a model file holds.
+9. **Audio.** Built: a waveform per channel from `audio::file_peaks`, the
+   play bar's playhead over it, a drag across it setting the loop region
+   that looping plays between, and a Volume number on the strip.
+   `test:asset_docs`. Left: the import sidecar's settings.
+10. **Model.** Built: the preview is the scene `balaur import` would write
+    (`render::model_scene`), its clips inline on the root's `animation`. The
+    Inspector lists the meshes with their triangles, the materials, the
+    joints and the clips; a clip picked there, or in the dropdown under the
+    viewport, plays through the play bar with the scene held.
+    `test:asset_docs`. Left: a material opening in its own editor.
 
 ## Animation
 

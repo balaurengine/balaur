@@ -13,6 +13,7 @@ use inspector;
 use keyrows;
 use lint;
 use model;
+use modelplay;
 use plugins;
 use rigsection;
 use sceneedit;
@@ -54,6 +55,9 @@ internal fn walk(state: &mut editor::State) {
             asset_section(state);
         } else {
             file_section(state, if viewer::model_up(state) { viewer::model_facts(state) } else { viewer::facts(state) });
+            if viewer::model_up(state) {
+                asset_lines(state, modelplay::rows(state));
+            }
         }
         return;
     }

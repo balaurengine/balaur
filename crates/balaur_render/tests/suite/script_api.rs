@@ -902,3 +902,65 @@ fn a_theme_colour_is_read_by_its_name_in_the_theme_in_force() {
         "##,
     );
 }
+
+// The rig example's column, whose clip's key times carry no `max`.
+#[test]
+fn a_model_scene_holds_its_bones_and_its_clips() {
+    let _guard = LOG
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    std::fs::create_dir_all(root.join("models")).unwrap();
+    std::fs::create_dir_all(root.join("scripts")).unwrap();
+    let column = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../examples/rig3d/models/column.glb");
+    std::fs::copy(column, root.join("models/column.glb")).unwrap();
+    std::fs::write(
+        root.join("project.toml"),
+        "[application]\nname = \"r\"\nmain_scene = \"main.toml\"\n",
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("main.toml"),
+        "[[nodes]]\nid = \"scenario\"\nname = \"Scenario\"\nscript = { source = \"scripts/scenario.bs\" }\n",
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("scripts/scenario.bs"),
+        r#"pub class Scenario { node: Node }
+impl Scenario {
+    pub fn init() {
+        let made = render::model_scene("models/column.glb").unwrap();
+        let nodes = toml::parse(made.scene)["nodes"];
+        let bones = 0;
+        for node in nodes { if node["bone3d"] != nil { bones += 1; } }
+        if bones != 3 { log::error("the scene has {bones} bones, not 3"); }
+        let clips = toml::parse(made.clips.unwrap())["clips"];
+        if clips["sway"] == nil { log::error("the library has no sway"); }
+        let info = render::model_info("models/column.glb").unwrap();
+        if math::abs(info.clips[0].length - 2.0) > 1e-4 { log::error("sway reads {info.clips[0].length} s"); }
+        if render::model_scene("main.toml") != nil { log::error("a scene file is no model"); }
+        log::error("checked: model scene");
+    }
+}
+"#,
+    )
+    .unwrap();
+    balaur_core::logbuf::capture_for_test();
+    balaur_core::logbuf::clear();
+    let mut config = AppConfig::dev(root.to_string_lossy().as_ref());
+    config.watch = false;
+    let mut app = standard_app(config).unwrap();
+    app.load_project().unwrap();
+    app.tick(1.0 / 60.0);
+    let errors: Vec<String> = balaur_core::logbuf::heard()
+        .into_iter()
+        .filter(|e| e.level.eq_ignore_ascii_case("error"))
+        .map(|e| e.message)
+        .collect();
+    assert!(
+        errors.len() == 1 && errors[0].contains("checked: model scene"),
+        "{errors:#?}"
+    );
+}

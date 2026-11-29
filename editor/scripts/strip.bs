@@ -33,11 +33,16 @@ pub struct Groups {
     pub right: [Chip],
 }
 
-/// A number beside the chips: its key, its tooltip and its value.
+/// A number beside the chips: its key, its tooltip, its value, the range it
+/// is held to, and the words before it and the units after it.
 pub struct Number {
     pub key: str,
     pub tooltip: str,
     pub value: float,
+    pub min: float = 1.0,
+    pub max: float = 4096.0,
+    pub prefix: str = "",
+    pub suffix: str = "",
 }
 
 pub fn number(key: str, tooltip: str, value: float) -> Number {
@@ -99,6 +104,18 @@ fn fill_numbers(group: Node, numbers: [Number]) {
         let node = nodes[at];
         if node.widget.tooltip != numbers[at].tooltip {
             node.widget.tooltip = numbers[at].tooltip;
+        }
+        if node.widget_range.prefix != numbers[at].prefix {
+            node.widget_range.prefix = numbers[at].prefix;
+        }
+        if node.widget_range.suffix != numbers[at].suffix {
+            node.widget_range.suffix = numbers[at].suffix;
+        }
+        if node.widget_range.min != numbers[at].min {
+            node.widget_range.min = numbers[at].min;
+        }
+        if node.widget_range.max != numbers[at].max {
+            node.widget_range.max = numbers[at].max;
         }
         if node.widget_range.value != numbers[at].value {
             node.widget_range.value = numbers[at].value;

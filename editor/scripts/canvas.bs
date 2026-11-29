@@ -16,7 +16,8 @@ const GRID_FROM: float = 8.0;
 const WHEEL_STEP: float = 1.15;
 // The room a fitted picture leaves round it, in design pixels.
 const FIT_MARGIN: float = 24.0;
-// What a `view_pointer` says the pointer did.
+// What a `view_pointer` says the pointer did, and where.
+const WHAT: str = "what";
 const WHEEL: str = "wheel";
 // Where a stack places a child, from the corner its anchor names.
 const X: str = "x";
@@ -120,9 +121,8 @@ pub fn in_frame(state: editor::State, pixel: Vec2) -> Vec2 {
 /// pans. Answers whether the canvas moved.
 pub fn pointer(state: &mut editor::State, said: any, left_pans: bool) -> bool {
     let held = state.viewer.canvas;
-    let what = said["what"].as_str();
-    let at = said["at"];
-    let place = vec2(at["x"].as_float(), at["y"].as_float());
+    let what = said_what(said);
+    let place = said_at(said);
     if what == WHEEL {
         let turn = said["turn"];
         let amount = if turn == nil { 0.0 } else { turn["y"].as_float() };
@@ -146,6 +146,26 @@ pub fn pointer(state: &mut editor::State, said: any, left_pans: bool) -> bool {
     let was = last.unwrap();
     held.pan = vec2(held.pan.x + place.x - was.x, held.pan.y + place.y - was.y);
     true
+}
+
+/// What a `view_pointer` says the pointer did: a move, the wheel, a pinch.
+pub fn said_what(said: any) -> str {
+    said[WHAT].as_str()
+}
+
+/// Where a `view_pointer` says the pointer is, in the window.
+pub fn said_at(said: any) -> Vec2 {
+    point_of(said[layout_fields::AT])
+}
+
+/// A point a `view` says, as `{ x, y }`.
+pub fn point_of(at: any) -> Vec2 {
+    vec2(at[X].as_float(), at[Y].as_float())
+}
+
+/// Whether a `view_pointer` says the pointer moved.
+pub fn said_move(said: any) -> bool {
+    said_what(said) == MOVE
 }
 
 /// Zoom by `factor` keeping the picture's point under `at` where it is.

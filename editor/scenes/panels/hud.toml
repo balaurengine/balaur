@@ -64,6 +64,36 @@ kind = "row"
 grow = 1
 interactive = false
 
+# A model's own clips while its preview shows: the clip, then the play bar.
+# Filled by scripts/modelplay.bs.
+[[nodes]]
+id = "foot"
+name = "Foot"
+parent = "gap"
+visible = false
+[nodes.widget]
+kind = "row"
+role = "sheet_hud"
+grow = 1
+[nodes.widget_layout]
+align_items = "center"
+
+[[nodes]]
+id = "foot_clip"
+name = "Clip"
+parent = "foot"
+[nodes.widget]
+kind = "dropdown"
+role = "choice"
+
+[[nodes]]
+id = "foot_bar"
+name = "Bar"
+parent = "foot"
+[nodes.widget]
+kind = "row"
+grow = 1
+
 [[nodes]]
 id = "zoom"
 name = "Zoom"
