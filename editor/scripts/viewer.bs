@@ -325,7 +325,7 @@ pub fn facts(state: editor::State) -> [[str]] {
     if kind == documents::IMAGE {
         let pixels = render::texture_size(path);
         out.push(["Pixels", "{pixels.x as int} × {pixels.y as int}"]);
-        out.push(["Scale", "{math::round(canvas::shown_scale(state) * 100.0) as int} %"]);
+        out.push(["Scale", if canvas::fitted(state) { "fit to the room" } else { "{math::round(canvas::shown_scale(state) * 100.0) as int} %" }]);
         let under = state.canvas.pointer;
         let pixel = if under == nil { nil } else { canvas::pixel_at(state, under.unwrap()) };
         out.push(["Pointer", if pixel == nil { "—" } else { "{pixel.unwrap().x as int}, {pixel.unwrap().y as int}" }]);
