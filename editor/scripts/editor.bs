@@ -4,11 +4,11 @@
 
 use anim;
 use animedit;
-use assetdoc;
-use canvas;
 use arrange;
+use assetdoc;
 use bench;
 use bonemap;
+use canvas;
 use center;
 use chrome;
 use commands;
