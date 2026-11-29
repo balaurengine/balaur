@@ -1,6 +1,6 @@
 // The Timeline tab's one script: the Editor fills it when the clip, the
-// playhead or the room moved, and it hands back the scrubber, the key commands
-// and a clip asked for. A key's own dot seeks to it.
+// playhead or the room moved, and it hands back the head's and the lanes'
+// commands. Keys are picked and dragged from the pointer, in `timeline.bs`.
 
 use editor;
 use signals;
@@ -40,18 +40,27 @@ impl Timeline {
         self.refresh();
     }
 
-    pub fn seek(value: any) {
-        self.editor.unwrap().timeline_seek(value.as_float());
-    }
-
     pub fn clip_changed(value: any, node: Node) {
         self.editor.unwrap().timeline_clip(node.name(), value);
     }
 
-    /// A mark on a lane pressed: what it stands for is its place.
-    pub fn key_pressed(_value: any, node: Node) {
-        self.editor.unwrap().timeline_key_pressed(node);
-        self.refill();
+    /// A clip picked, or a new name for the shown one typed.
+    pub fn clip_picked(value: any) {
+        self.editor.unwrap().timeline_clip_picked(value.as_str());
+    }
+
+    pub fn renamed(value: any) {
+        self.editor.unwrap().timeline_renamed(value.as_str());
+    }
+
+    /// A lane's mute, solo, move or remove: its lane is the head's row.
+    pub fn lane_pressed(_value: any, node: Node) {
+        self.editor.unwrap().timeline_lane_pressed(node.parent().parent().name(), node.name());
+    }
+
+    /// A property picked from a lane head's plus or the "+ track" row.
+    pub fn property_picked(value: any) {
+        self.editor.unwrap().timeline_property_picked(value.as_str());
     }
 
     pub fn pressed(_value: any, node: Node) {

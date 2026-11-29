@@ -4,6 +4,7 @@
 
 use about;
 use anim;
+use animedit;
 use arrange;
 use defs;
 use docks;
@@ -30,6 +31,8 @@ use signals;
 use theme;
 use themewin;
 use tiles;
+use timeline;
+use transport;
 use unsaved;
 use util;
 use window;
@@ -71,6 +74,8 @@ const OPEN_PROJECT: str = "open_project";
 const OPEN_SCRIPT: str = "open_script";
 const OVERWRITE_REST: str = "overwrite_rest";
 const PICTURE: str = "picture";
+const PLAY_PAUSE: str = "play_pause";
+const DELETE_KEYS: str = "delete_keys";
 const PROMOTE_CLIP: str = "promote_clip";
 const RELOAD_SCRIPTS: str = "reload_scripts";
 const RENAME_SYMBOL: str = "rename_symbol";
@@ -275,6 +280,8 @@ pub fn live(state: &mut editor::State, id: str) -> bool {
         command::INSPECT => state.playing,
         command::BREAK => state.playing && !stopped(state),
         tools::KEY => state.workspace == defs::WORKSPACE_ANIMATION,
+        PLAY_PAUSE => transport::shown_bar(state) != nil,
+        DELETE_KEYS => timeline::keys_in_hand(state),
         _ => true,
     }
 }
@@ -458,6 +465,8 @@ fn run_node(state: &mut editor::State, id: str) {
         SPRITE_TO_POLYGON => { recipes::sprite_to_polygon(state, state.selected); }
         CLIP => { anim::ensure_clip(state); }
         tools::KEY => { anim::add_key(state, state.anim.time); }
+        PLAY_PAUSE => { transport::toggle_shown(state); }
+        DELETE_KEYS => { animedit::delete_picked(state); }
         PROMOTE_CLIP => { anim::promote(state); }
         EMBED_CLIP => { anim::make_inline(state); }
         SCALE_UP => { shell::step_ui_scale(state, shell::UI_SCALE_STEP); }
@@ -501,7 +510,12 @@ fn workspace(state: &mut editor::State, id: str) {
 }
 
 // ⌘V is the paste event the Editor hears; only the copy half is a chord.
-fn copy(state: editor::State) {
+fn copy(state: &mut editor::State) {
+    if timeline::keys_in_hand(state) {
+        animedit::copy_picked(state);
+        ui::set_clipboard(animedit::KEYS_ON_CLIPBOARD);
+        return;
+    }
     if model::has_selection(state) {
         ui::set_clipboard(sceneedit::copy_selected(state));
     }

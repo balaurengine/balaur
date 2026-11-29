@@ -1,6 +1,7 @@
 // What the bottom dock's panels are built from: each tab is a scene with its
 // own script, and these are the views and commands it asks the Editor for.
 
+use animedit;
 use defs;
 use docks;
 use documents;
@@ -307,6 +308,10 @@ fn asset_look(name: str, is_directory: bool) -> AssetLook {
 // workspace, where its debugger and hooks are; any other file opens in a tab
 // of its own, as what it is.
 fn open_asset(state: &mut editor::State, relative_path: str) {
+    if animedit::is_library_file(state, relative_path) {
+        animedit::open_library(state, relative_path);
+        return;
+    }
     for index in 0..state.nodes.len() {
         if model::script_rel(state.nodes[index]).as_str() == relative_path {
             shell::choose(state, index);

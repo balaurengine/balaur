@@ -1,14 +1,14 @@
-# One key on a Timeline track, held down once the playhead has passed it: a
-# press seeks the clip to its time.
+# One key on a Timeline track, in the accent once picked. The Timeline reads
+# the pointer itself: a press picks, a drag moves, a drag from nothing boxes.
 
 [[nodes]]
 id = "mark"
 name = "Mark"
-bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../../../../../..", value = "key_pressed" }] }
 [nodes.widget]
 kind = "button"
-role = "chip_quiet"
+role = "mark_key"
 text = ""
 absolute = true
+interactive = false
 [nodes.widget_button]
-icon = "dot"
+icon = "diamond"

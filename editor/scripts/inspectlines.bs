@@ -8,6 +8,7 @@ use events;
 use form;
 use icons;
 use inspector;
+use keyrows;
 use lint;
 use model;
 use plugins;
@@ -57,6 +58,9 @@ internal fn walk(state: &mut editor::State) {
     form.script_rel = inspector::as_text(model::script_rel(node));
     read_marks(state, node);
     multi_note(state);
+    for row in keyrows::rows(state) {
+        fixed_line(state, "", row);
+    }
     instance_note(state, node);
     component_sections(state);
     script_section(state, node);

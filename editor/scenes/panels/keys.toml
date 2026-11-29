@@ -46,5 +46,8 @@ shortcuts = { rows = [
     { chord = "KeyH", name = "hide", while_typing = false },
     { chord = "Slash", name = "isolate", while_typing = false },
     { chord = "KeyK", name = "key", while_typing = false },
+    { chord = "Space", name = "play_pause", while_typing = false },
+    { chord = "Delete", name = "delete_keys", while_typing = false },
+    { chord = "Backspace", name = "delete_keys", while_typing = false },
     { chord = "Escape", name = "cancel", while_typing = false },
 ] }
