@@ -97,15 +97,15 @@ pub fn fill(state: &mut editor::State) {
         canvas::frame(state, panel.get_node("Body/Main"), path, render::texture_size(path));
     }
     if kind == documents::FONT {
-        let words = if state.viewer_sample == "" { PANGRAM } else { state.viewer_sample };
+        let words = if state.viewer.sample == "" { PANGRAM } else { state.viewer.sample };
         for line in ["Large", "Medium", "Small"] {
             let label = panel.get_node("Body/Main/Sample/Column/" + line);
             if label.widget.font != path {
                 label.widget.font = path;
             }
-            label.widget.text = if line == "Small" && state.viewer_sample == "" { GLYPHS } else { words };
+            label.widget.text = if line == "Small" && state.viewer.sample == "" { GLYPHS } else { words };
         }
-        fill_glyphs(panel.get_node("Body/Main/Sample/Column/Glyphs"), path, state.viewer_glyphs);
+        fill_glyphs(panel.get_node("Body/Main/Sample/Column/Glyphs"), path, state.viewer.glyphs);
     }
     if kind == documents::AUDIO {
         fill_wave(state, panel.get_node("Body/Main/Wave"), path);
@@ -175,10 +175,10 @@ fn fill_glyphs(grid: Node, path: str, shown: bool) {
 // A row of bars per channel, each as tall as the loudest sample in its
 // stretch of the sound. Read once per file.
 fn fill_wave(state: &mut editor::State, wave: Node, path: str) {
-    if state.viewer_wave_of == path {
+    if state.viewer.wave_of == path {
         return;
     }
-    state.viewer_wave_of = path;
+    state.viewer.wave_of = path;
     let peaks = audio::file_peaks(path, BARS);
     let channels = if peaks == nil { [] } else { peaks.unwrap() };
     let rows: [scene::RepeatItem] = [];
@@ -206,10 +206,10 @@ fn fill_wave(state: &mut editor::State, wave: Node, path: str) {
 fn chips(state: editor::State, kind: str) -> strip::Groups {
     let groups = strip::empty();
     if kind == documents::IMAGE {
-        groups.toggles = [strip::chip(GRID, "Grid", state.canvas.grid, "A line round each pixel once it is 8 screen pixels wide")];
+        groups.toggles = [strip::chip(GRID, "Grid", state.viewer.canvas.grid, "A line round each pixel once it is 8 screen pixels wide")];
         groups.right = strip::zoom_chips(canvas::shown_scale(state), canvas::fitted(state));
     } else if kind == documents::FONT {
-        groups.modes = [strip::chip(SAMPLE_CHIP, "Sample", !state.viewer_glyphs, "The face at three sizes"), strip::chip(GLYPHS_CHIP, "Glyphs", state.viewer_glyphs, "Every character the face holds")];
+        groups.modes = [strip::chip(SAMPLE_CHIP, "Sample", !state.viewer.glyphs, "The face at three sizes"), strip::chip(GLYPHS_CHIP, "Glyphs", state.viewer.glyphs, "Every character the face holds")];
     } else if kind == documents::AUDIO {
     } else if kind == documents::ASSET {
         let own = state.asset.type;
@@ -218,7 +218,7 @@ fn chips(state: editor::State, kind: str) -> strip::Groups {
         } else if own == asset_types::TILESET {
             groups = tilesetedit::chips(state);
         } else if own == asset_types::MATERIAL {
-            let shape = state.preview_shape;
+            let shape = state.viewer.preview_shape;
             groups.modes = [
                 strip::chip(SPHERE, "Sphere", shape == SPHERE, "Preview on a sphere"),
                 strip::chip(BOX, "Cube", shape == BOX, "Preview on a cube"),
@@ -252,7 +252,7 @@ fn fill_asset(state: &mut editor::State, panel: Node) {
         preview.widget.text_style = path;
     }
     if styled {
-        preview.widget.text = if state.viewer_sample == "" { STYLE_SAMPLE } else { state.viewer_sample };
+        preview.widget.text = if state.viewer.sample == "" { STYLE_SAMPLE } else { state.viewer.sample };
     }
     fill_theme_sheet(state, column.get_node("Theme"), held.type == asset_types::WIDGET_THEME, path);
     if !held.text_on {
@@ -319,7 +319,7 @@ pub fn facts(state: editor::State) -> [[str]] {
         let pixels = render::texture_size(path);
         out.push(["Pixels", "{pixels.x as int} × {pixels.y as int}"]);
         out.push(["Scale", if canvas::fitted(state) { "fit to the room" } else { "{math::round(canvas::shown_scale(state) * 100.0) as int} %" }]);
-        let under = state.canvas.pointer;
+        let under = state.viewer.canvas.pointer;
         let pixel = if under == nil { nil } else { canvas::pixel_at(state, under.unwrap()) };
         out.push(["Pointer", if pixel == nil { "—" } else { "{pixel.unwrap().x as int}, {pixel.unwrap().y as int}" }]);
         out.push(["Pixels per unit", "{render::texture_pixels_per_unit(path)}"]);
@@ -406,7 +406,7 @@ pub fn strip_pressed(state: &mut editor::State, _group: str, key: str) {
         return;
     }
     if key == SPHERE || key == BOX || key == PLANE {
-        state.preview_shape = key;
+        state.viewer.preview_shape = key;
     } else if key == PREVIEW_CHIP {
         model::open_scene(state, rel + documents::PREVIEW);
         return;
@@ -418,9 +418,9 @@ pub fn strip_pressed(state: &mut editor::State, _group: str, key: str) {
     } else if key == strip::ZOOM_OUT {
         canvas::zoom_chip(state, 1.0 / canvas::step());
     } else if key == SAMPLE_CHIP || key == GLYPHS_CHIP {
-        state.viewer_glyphs = key == GLYPHS_CHIP;
+        state.viewer.glyphs = key == GLYPHS_CHIP;
     } else if key == GRID {
-        state.canvas.grid = !state.canvas.grid;
+        state.viewer.canvas.grid = !state.viewer.canvas.grid;
     } else if key == strip::TEXT {
         state.asset.text_on = !state.asset.text_on;
         state.asset.text_error = "";
@@ -453,7 +453,7 @@ pub fn canvas_clicked(state: &mut editor::State, at: any) {
 /// A button of the viewer's own, by its name.
 pub fn pressed(state: &mut editor::State, name: str) {
     if name == OPEN_TEXT {
-        state.text_forced = state.file_rel;
+        state.viewer.text_forced = state.file_rel;
         center::modes(state);
     }
 }
@@ -470,7 +470,7 @@ pub fn canvas_pointer(state: &mut editor::State, said: any) {
 
 /// The words a face is tried on; empty puts the sample text back.
 pub fn sample(state: &mut editor::State, text: str) {
-    state.viewer_sample = text;
+    state.viewer.sample = text;
     fill(state);
 }
 
@@ -512,6 +512,36 @@ pub fn model_facts(state: editor::State) -> [[str]] {
     out
 }
 
+/// The viewer's own state, hung on `state.viewer`: the words a face is tried
+/// on (empty is its sample), whether the glyph grid shows, the shape a
+/// material previews on, the sound the waveform is of, a file "Open as text"
+/// put in the code sheet, and each picture editor's own.
+pub class ViewerState {
+    internal sample: str,
+    internal glyphs: bool,
+    internal preview_shape: str,
+    internal wave_of: str,
+    internal text_forced: str,
+    internal canvas: canvas::CanvasState,
+    internal sheet: sheetedit::SheetState,
+    internal tileset: tilesetedit::TilesetState,
+    internal sound: SoundState,
+}
+
+pub fn state() -> ViewerState {
+    ViewerState {
+        sample: "",
+        glyphs: false,
+        preview_shape: SPHERE,
+        wave_of: "",
+        text_forced: "",
+        canvas: canvas::state(),
+        sheet: sheetedit::state(),
+        tileset: tilesetedit::state(),
+        sound: sound_state(),
+    }
+}
+
 /// What the sound viewer plays: the bar's state, the file it plays and the
 /// node `play_file` made for it, nil while nothing sounds.
 pub class SoundState {
@@ -526,7 +556,7 @@ pub fn sound_state() -> SoundState {
 
 // The play bar under the waveform, and the playhead over it.
 fn fill_sound_bar(state: &mut editor::State, panel: Node, path: str) {
-    let held = state.sound;
+    let held = state.viewer.sound;
     if held.of != path {
         stop_sound(state);
         held.of = path;
@@ -545,7 +575,7 @@ fn fill_sound_bar(state: &mut editor::State, panel: Node, path: str) {
 }
 
 fn sound_heard(state: &mut editor::State, data: any, value: any) {
-    let held = state.sound;
+    let held = state.viewer.sound;
     let ask = transport::ask_of(data, value);
     if ask.kind == transport::PLAY {
         if held.bar.time >= held.bar.length {
@@ -576,7 +606,7 @@ fn sound_heard(state: &mut editor::State, data: any, value: any) {
 }
 
 fn start_sound(state: &mut editor::State) {
-    let held = state.sound;
+    let held = state.viewer.sound;
     stop_sound(state);
     let node = audio::play_file(held.of, audio::PlayFileOptions { loop: held.bar.looping, pitch_scale: held.bar.speed });
     held.playing = node;
@@ -586,7 +616,7 @@ fn start_sound(state: &mut editor::State) {
 }
 
 fn stop_sound(state: &mut editor::State) {
-    let held = state.sound;
+    let held = state.viewer.sound;
     if held.playing != nil {
         audio::stop_all();
         held.playing = nil;
@@ -598,7 +628,7 @@ pub fn step(state: &mut editor::State, delta: float) {
     if sheetedit::step(state, delta) && up(state) {
         fill(state);
     }
-    let held = state.sound;
+    let held = state.viewer.sound;
     if !held.bar.playing {
         return;
     }

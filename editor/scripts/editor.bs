@@ -8,7 +8,6 @@ use arrange;
 use assetdoc;
 use bench;
 use bonemap;
-use canvas;
 use center;
 use chrome;
 use commands;
@@ -52,7 +51,6 @@ use sceneedit;
 use selftest;
 use session;
 use settings;
-use sheetedit;
 use shell;
 use showcase;
 use signals;
@@ -65,7 +63,6 @@ use textedit;
 use theme;
 use themewin;
 use tiles;
-use tilesetedit;
 use timeline;
 use transport;
 use unsaved;
@@ -112,15 +109,6 @@ pub class State {
     internal closing: str = "",
     // The file a `file` tab shows, while `doctab` is `file`.
     internal file_rel: str = "",
-    // The words the font viewer tries a face on; empty is its sample.
-    internal viewer_sample: str = "",
-    // The font viewer's glyph grid shown, and the sound its waveform is of.
-    internal viewer_glyphs: bool = false,
-    // The shape a material is previewed on.
-    internal preview_shape: str = "sphere",
-    internal viewer_wave_of: str = "",
-    // A file "Open as text" put in the code sheet, whatever its kind.
-    internal text_forced: str = "",
     // Each open scene not showing, by its path: its text, undo and selection.
     internal parked: any,
     internal zoom: float = 100.0,
@@ -360,10 +348,7 @@ pub class State {
     internal tiles: tiles::TilesState,
     internal anim: anim::AnimState,
     internal asset: assetdoc::AssetDocState,
-    internal canvas: canvas::CanvasState,
-    internal sheet: sheetedit::SheetState,
-    internal tileset_edit: tilesetedit::TilesetState,
-    internal sound: viewer::SoundState,
+    internal viewer: viewer::ViewerState,
     // Every play bar filled, by its path: what the space key plays.
     internal transports: { str: transport::Shown },
     internal debug: shell::DebugState,
@@ -489,10 +474,7 @@ pub fn fresh_state() -> State {
         tiles: tiles::state(),
         anim: anim::state(),
         asset: assetdoc::state(),
-        canvas: canvas::state(),
-        sheet: sheetedit::state(),
-        tileset_edit: tilesetedit::state(),
-        sound: viewer::sound_state(),
+        viewer: viewer::state(),
         transports: {},
         debug: shell::debug_state(),
         events: events::state(),
@@ -1115,12 +1097,10 @@ impl Editor {
 
     /// Fill the Tiles panel's chips and answer its atlas, and a tile picked.
     pub fn tiles_fill() -> tiles::Palette { tiles::palette(self.state) }
-
     pub fn tiles_pick(row: str) { tiles::pick(self.state, row); }
 
     /// Fill the State machine panel's header and rows.
     pub fn machine_fill() { statemachine::body(self.state); }
-
     /// What a drag or a click on the State machine's graph did.
     pub fn machine_graph(event: str, value: any) { statemachine::graph_event(self.state, event, value); }
 

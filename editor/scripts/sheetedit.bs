@@ -55,7 +55,7 @@ pub fn texture_path(state: editor::State) -> str {
 }
 
 pub fn chips(state: editor::State) -> strip::Groups {
-    let held = state.sheet;
+    let held = state.viewer.sheet;
     let groups = strip::empty();
     groups.modes = [
         strip::chip(FRAMES, "Frames", held.mode == FRAMES, "Pick a frame to set its rect and duration"),
@@ -79,7 +79,7 @@ pub fn chips(state: editor::State) -> strip::Groups {
 // The frames as boxes, numbered, the picked one lit; in Tags the frames of
 // the picked tag lit; in Slices the picked frame's slices.
 fn marks(state: editor::State) -> [canvas::Mark] {
-    let held = state.sheet;
+    let held = state.viewer.sheet;
     let focus = state.asset.focus;
     let frames = util::list_or_empty(assetdoc::get(state, [FRAMES]));
     let out: [canvas::Mark] = [];
@@ -135,7 +135,7 @@ pub fn fill(state: &mut editor::State, main: Node) {
 /// A click on the picture: the frame under it picked, or in Tags the tag
 /// holding it, or in Slices the slice under it.
 pub fn clicked(state: &mut editor::State, pixel: Vec2) {
-    let held = state.sheet;
+    let held = state.viewer.sheet;
     let key = canvas::mark_at(marks(state), pixel);
     if key == "" {
         assetdoc::pick(state, []);
@@ -162,7 +162,7 @@ pub fn clicked(state: &mut editor::State, pixel: Vec2) {
 
 /// A chip of the strip, by its key; answers whether it was the editor's.
 pub fn pressed(state: &mut editor::State, key: str) -> bool {
-    let held = state.sheet;
+    let held = state.viewer.sheet;
     if key == FRAMES || key == TAGS || key == SLICES {
         held.mode = key;
     } else if key == NUMBERS {
@@ -184,9 +184,9 @@ pub fn pressed(state: &mut editor::State, key: str) -> bool {
 /// A number of the strip, by its key; answers whether it was the editor's.
 pub fn option(state: &mut editor::State, key: str, value: float) -> bool {
     if key == CUT_WIDTH {
-        state.sheet.cut_width = math::max(1.0, value);
+        state.viewer.sheet.cut_width = math::max(1.0, value);
     } else if key == CUT_HEIGHT {
-        state.sheet.cut_height = math::max(1.0, value);
+        state.viewer.sheet.cut_height = math::max(1.0, value);
     } else {
         return false;
     }
@@ -202,8 +202,8 @@ pub fn cut(state: &mut editor::State) {
         return;
     }
     let pixels = render::texture_size(path);
-    let width = state.sheet.cut_width;
-    let height = state.sheet.cut_height;
+    let width = state.viewer.sheet.cut_width;
+    let height = state.viewer.sheet.cut_height;
     let across = math::floor(pixels.x / width) as int;
     let down = math::floor(pixels.y / height) as int;
     let frames: [any] = [];
@@ -227,14 +227,14 @@ fn new_tag(state: &mut editor::State) {
         number += 1;
     }
     assetdoc::set(state, [TAGS, name], { FROM: frame, TO: frame, DIRECTION: FORWARD, REPEAT: 0 });
-    state.sheet.mode = TAGS;
+    state.viewer.sheet.mode = TAGS;
     assetdoc::pick(state, [TAGS, name]);
 }
 
 fn new_slice(state: &mut editor::State) {
     let frames = util::list_or_empty(assetdoc::get(state, [FRAMES]));
-    let frame = state.sheet.frame;
-    let whole = if frame < frames.len() { rect_of(frames[frame]) } else { [0.0, 0.0, state.sheet.cut_width, state.sheet.cut_height] };
+    let frame = state.viewer.sheet.frame;
+    let whole = if frame < frames.len() { rect_of(frames[frame]) } else { [0.0, 0.0, state.viewer.sheet.cut_width, state.viewer.sheet.cut_height] };
     let slices = util::map_or_empty(assetdoc::get(state, [SLICES]));
     let name = "slice";
     let number = 2;
@@ -243,7 +243,7 @@ fn new_slice(state: &mut editor::State) {
         number += 1;
     }
     assetdoc::set(state, [SLICES, name], { RECT: [0.0, 0.0, whole[2], whole[3]] });
-    state.sheet.mode = SLICES;
+    state.viewer.sheet.mode = SLICES;
     assetdoc::pick(state, [SLICES, name]);
 }
 
@@ -353,17 +353,17 @@ fn frame_at(frames: any, tag: any, time: float) -> int {
 pub fn fill_bar(state: &mut editor::State, foot: Node) -> bool {
     let tag = picked_tag(state);
     if tag == nil {
-        state.sheet.bar.playing = false;
+        state.viewer.sheet.bar.playing = false;
         return false;
     }
     let frames = util::list_or_empty(assetdoc::get(state, [FRAMES]));
-    state.sheet.bar.length = tag_length(frames, util::map_or_empty(tag));
-    transport::fill(state, foot, state.sheet.bar, bar_heard);
+    state.viewer.sheet.bar.length = tag_length(frames, util::map_or_empty(tag));
+    transport::fill(state, foot, state.viewer.sheet.bar, bar_heard);
     true
 }
 
 fn bar_heard(state: &mut editor::State, data: any, value: any) {
-    let held = state.sheet;
+    let held = state.viewer.sheet;
     let ask = transport::ask_of(data, value);
     if ask.kind == transport::PLAY {
         held.bar.playing = true;
@@ -380,9 +380,9 @@ fn bar_heard(state: &mut editor::State, data: any, value: any) {
 
 /// A frame of the editor: a tag playing moves on.
 pub fn step(state: &mut editor::State, delta: float) -> bool {
-    if !state.sheet.bar.playing {
+    if !state.viewer.sheet.bar.playing {
         return false;
     }
-    state.sheet.bar = transport::advance(state.sheet.bar, delta);
+    state.viewer.sheet.bar = transport::advance(state.viewer.sheet.bar, delta);
     true
 }

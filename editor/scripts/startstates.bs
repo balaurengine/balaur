@@ -92,14 +92,9 @@ fn select_named(state: &mut editor::State, name: str) {
 // One handler per start-up state, looked up rather than branched on, so a
 // self-test or a plugin registers its own.
 fn states() -> any {
-    {
+    let out: any = {
         "palette": state_palette,
         "newnode": newnode::open,
-        "test:picker": scene_checks::node_picker,
-        "test:every_node": scene_checks::every_node,
-        "test:rename": scene_checks::rename,
-        "test:autosave": scene_checks::autosaving,
-        "test:disk_changed": scene_checks::disk_changed,
         disk::SHEET: scene_checks::disk_sheet,
         LIGHT: state_light,
         panel_keys::DARK: state_dark,
@@ -112,7 +107,6 @@ fn states() -> any {
         "clip_picker": state_clip_picker,
         "playing_clip": state_playing_clip,
         "recording": state_recording,
-        "test:layout": shell_checks::layout,
         MANAGER: manager::open,
         "examples": manager::open_examples,
         "about": about::open,
@@ -121,15 +115,36 @@ fn states() -> any {
         ENGINE: manager::open_versions,
         "newproject": manager::open_new,
         "versions": manager::open_versions,
+        "font_sheet": state_fontdemo,
+        "menu": state_menudemo,
+        "breakpoint": break_demo,
+        "focus": state_focus,
+        "documents": state_documents,
+        "settings": settings::open,
+        EXPORT: exporter::open,
+    };
+    let tests = test_states();
+    for name in tests.keys() {
+        out[name] = tests[name];
+    }
+    out
+}
+
+// The self-tests, `test:<name>` each.
+fn test_states() -> any {
+    {
+        "test:picker": scene_checks::node_picker,
+        "test:every_node": scene_checks::every_node,
+        "test:rename": scene_checks::rename,
+        "test:autosave": scene_checks::autosaving,
+        "test:disk_changed": scene_checks::disk_changed,
+        "test:layout": shell_checks::layout,
         "test:manager": project_checks::manager_screen,
         "test:start_screen": viewport_checks::start_screen,
         "test:gestures": viewport_checks::gestures,
-        "font_sheet": state_fontdemo,
-        "menu": state_menudemo,
         "test:undo": scene_checks::undo,
         "test:populate": scene_checks::populate,
         "test:marks": scene_checks::tree_marks,
-        "breakpoint": break_demo,
         "test:rig": tool_checks::rigging,
         "test:transport": anim_checks::transport_bar,
         "test:timeline_play": anim_checks::timeline_play,
@@ -189,8 +204,6 @@ fn states() -> any {
         "test:docs": doc_checks::documents,
         "test:asset_docs": asset_doc_checks::asset_docs,
         "test:fold": shell_checks::folding,
-        "focus": state_focus,
-        "documents": state_documents,
         "test:selection": scene_checks::selecting,
         "test:drop": scene_checks::dropping,
         "test:events": project_checks::eventviews,
@@ -214,8 +227,6 @@ fn states() -> any {
         "test:translations": asset_checks::translations_table,
         "test:rail": shell_checks::rail,
         "test:plugin_docks": project_checks::plugin_docks,
-        "settings": settings::open,
-        EXPORT: exporter::open,
     }
 }
 

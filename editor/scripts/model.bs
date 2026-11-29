@@ -217,9 +217,8 @@ pub fn set_script_property(state: &mut editor::State, property: str, value: any)
     found.set_script(rel, properties);
 }
 
-// The editors all drag floats, so an export declared as a whole number is
-// rounded back to one: a count that became 2.0 is a different value to the
-// script, and to the file.
+// An export declared whole is rounded back after a float drag: 2.0 is not
+// 2 to the script, or to the file.
 fn as_default_type(state: &mut editor::State, rel: str, property: str, value: any) -> any {
     for export in exports(state, rel) {
         if export[fields::NAME].as_str() == property && export[fields::TYPE].as_str() == datatypes::INT && value.kind() == types::KIND_FLOAT {
@@ -336,8 +335,7 @@ pub fn node_type(found: Node) -> str {
     "Node"
 }
 
-// The Godot 4 class a node's first component reads as, in the order a node
-// carrying several is named by.
+// The Godot 4 class a node's first component reads as, in naming order.
 fn display_types() -> [DisplayType] {
     [
         DisplayType { component: components::WIDGET, class: "Control" },
@@ -514,9 +512,8 @@ pub fn path_in_instance(found: Node) -> str {
     util::join(names, "/")
 }
 
-// Whether this node came from a prefab. Its properties can be overridden; it
-// cannot be renamed, reparented, duplicated or deleted, because structure is
-// the prefab's (ARCHITECTURE.md "Prefabs").
+// Whether this node came from a prefab: its properties can be overridden, its
+// structure is the prefab's (ARCHITECTURE.md "Prefabs").
 pub fn is_instanced(found: Node) -> bool {
     instance_owner(found).is_valid()
 }
@@ -562,7 +559,7 @@ pub fn load(state: &mut editor::State) {
 fn load_scene(state: &mut editor::State, rel: str) {
     state.scene_rel = rel;
     state.scene_path = state.game_root + "/" + rel;
-    let text = if documents::is_model(rel) { documents::preview_text(rel, state.preview_shape) } else { must_read(state.scene_path) };
+    let text = if documents::is_model(rel) { documents::preview_text(rel, state.viewer.preview_shape) } else { must_read(state.scene_path) };
     state.scene_disk = text;
     // The file's other tables: its `[[assets]]`, which a tool writes and a
     // save writes back beside the nodes.
