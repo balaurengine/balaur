@@ -684,6 +684,37 @@ fn a_stack_lays_its_children_over_one_another() {
     );
 }
 
+// A child centred in a stack keeps its size when it is larger than the
+// stack and runs past both edges alike, as a CSS grid item centred in a
+// smaller area does.
+#[test]
+fn a_centred_child_larger_than_its_stack_stays_centred() {
+    let (_dir, app) = app();
+    let stack = add_widget(
+        &app,
+        &toml::toml! { kind = "stack" x = 100.0 y = 100.0 width = 60.0 height = 60.0 padding = 0.0 }.into(),
+    );
+    let big = add_child_widget(
+        &app,
+        stack,
+        "Big",
+        &toml::toml! { kind = "panel" text = "" width = 140.0 height = 100.0 anchor = "center" }
+            .into(),
+    );
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let rect = |entity| balaur_ui::widget_rect(entity).expect("the widget was placed");
+    let (outer, inner) = (rect(stack), rect(big));
+    assert!(
+        (inner.width() - 140.0).abs() < 1.0 && (inner.height() - 100.0).abs() < 1.0,
+        "the child keeps its size: {inner:?}"
+    );
+    assert!(
+        (inner.center() - outer.center()).length() < 1.0,
+        "the child is centred on the stack: {inner:?} in {outer:?}"
+    );
+}
+
 // `fit` is Godot's expand and stretch modes: a picture with one is sized by
 // the box it was given rather than sizing that box itself.
 #[test]

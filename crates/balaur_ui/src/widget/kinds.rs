@@ -977,7 +977,9 @@ fn anchored_in(
 /// One axis of a stack placement: where the child starts and how wide it is.
 ///
 /// The offset runs inward from the edge the anchor names, as it does on a
-/// root; an axis that stretches or centres names no edge and takes none.
+/// root; an axis that stretches or centres names no edge and takes none. A
+/// centred child larger than the room keeps its size and runs past both
+/// edges alike, as a CSS grid item centred in a smaller area does.
 fn along(
     start: f32,
     room: f32,
@@ -986,12 +988,11 @@ fn along(
     offset: f32,
 ) -> (f32, f32) {
     use crate::widget::anchor::In;
-    let want = want.min(room);
     match place {
         In::Stretch => (start, room),
-        In::Start => (start + offset, want),
+        In::Start => (start + offset, want.min(room)),
         In::Middle => (start + (room - want) / 2.0, want),
-        In::End => (start + room - want - offset, want),
+        In::End => (start + room - want.min(room) - offset, want.min(room)),
     }
 }
 
