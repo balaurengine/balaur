@@ -175,8 +175,11 @@ The frame, for any asset:
 
 ## Rigging
 
-17a. **Polygon, bones and weights in the shared frame.** Built, in
-    `test:rig_sprite`. The Polygon tool
+17a. **Polygon, bones and weights in the shared frame.** Built:
+    `test:rig_sprite` and `docs/EDITOR-SCREENS.md` section 4g. A drag on a
+    bone with the Rig tool turns it, as one `pose bone` step for Record to
+    key; a rename or a reparent moves the skins and inline clip tracks naming
+    the bone. The Polygon tool
     (`polygon.bs`), the Rig tool (`rig.bs`) and the Weights dock
     (`weights.bs`) are built; this step makes them one editor. The
     Polygon tool's modes (outline, polygons, UVs, weights) become strip

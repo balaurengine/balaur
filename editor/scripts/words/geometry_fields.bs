@@ -2,6 +2,9 @@
 
 internal const BONES: str = "bones";
 internal const CELLS: str = "cells";
+internal const INTERNAL: str = "internal";
+internal const POLYGONS: str = "polygons";
 internal const POSITIONS: str = "positions";
 internal const SKIN: str = "skin";
+internal const UVS: str = "uvs";
 internal const WEIGHTS: str = "weights";

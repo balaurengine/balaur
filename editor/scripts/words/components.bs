@@ -14,6 +14,7 @@ internal const LINE2D: str = "line2d";
 internal const MESH: str = "mesh";
 internal const MULTIMESH2D: str = "multimesh2d";
 internal const MULTIMESH3D: str = "multimesh3d";
+internal const POLYGON: str = "polygon";
 internal const POSITION: str = "position";
 internal const SHAPE2D: str = "shape2d";
 internal const SHAPE3D: str = "shape3d";

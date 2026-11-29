@@ -37,6 +37,7 @@ use tests::asset_checks;
 use tests::doc_checks;
 use tests::panel_checks;
 use tests::project_checks;
+use tests::rig_checks;
 use tests::scene_checks;
 use tests::shell_checks;
 use tests::tool_checks;
@@ -136,6 +137,7 @@ fn states() -> any {
         "test:anim_library": anim_checks::library,
         "test:curves": anim_checks::curve_view,
         "test:record": anim_checks::record,
+        "test:rig_sprite": rig_checks::sprite_rig,
         "test:polygons": tool_checks::polygons,
         "test:weights": tool_checks::weighting,
         "test:bone_map": tool_checks::bonemap_panel,
@@ -230,6 +232,7 @@ fn prefixed_states() -> [Prefixed] {
         Prefixed { prefix: "scale:", run: state_scale },
         Prefixed { prefix: "move:", run: state_move },
         Prefixed { prefix: "mode:", run: state_mode },
+        Prefixed { prefix: "rig_sprite:", run: rig_checks::build_to },
         Prefixed { prefix: "select:", run: state_select },
         Prefixed { prefix: "add:", run: state_add },
         Prefixed { prefix: "bench:", run: state_bench },

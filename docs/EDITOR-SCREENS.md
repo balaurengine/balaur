@@ -75,7 +75,7 @@ Selection is workspace-independent.
 
 | | Scene | Script | Animation | Physics | UI |
 |---|---|---|---|---|---|
-| tool rail (`defs::tools`) | select move rotate scale pen tiles zoom | *(none; the rail hides)* | select move rotate scale bone polygon zoom | select move polygon zoom | select move zoom |
+| tool rail (`defs::tools`) | select move rotate scale pen polygon bone tiles zoom | *(none; the rail hides)* | select move rotate scale bone polygon zoom | select move polygon zoom | select move zoom |
 | viewport chips (`defs::chips`) | 3D · Perspective, Snap 0.5, Guides, Lights | none | Motion path, Snap 0.5 | Show colliders, Sleep bodies | Safe area, 1920 × 1080 |
 | left · bottom · right | scene outline · output problems assets · inspector import | scene outline · output problems docs debugger · inspector | scene outline · timeline statemachine output library · inspector | scene · output problems profiler · inspector | scene outline · output problems assets · inspector import |
 | screenshot | `01-scene-3d`, `02-scene-2d` | `03-script` | `04-animate` | `05-physics` | `06-interface` |
@@ -176,6 +176,64 @@ The three docks fold and their handles wait in the code's head; the file's
 hooks list stays. Leaving puts back the layout focus folded. A panel opened under it,
 from `⌘K`, the mark menu or a diagnostic, ends focus rather than being shut
 again.
+
+### 4g. Rigging: `polygon.bs`, `polygonchips.bs`, `weightview.bs`, `rig.bs`, `boneedit.bs`, `rigsection.bs`
+
+```
+┌ [Outline|Polygons|UVs|Weights]  [Root ▾] [px 40] [× 0.5] [Auto] [Normalize] [Smooth] ┐
+│                                                                                      │
+│        ◆━━━━━━━━━━━━━◆━━━━━━━━━━━━━━━◇  Root, Tip                                     │
+│     ▓▓▓▓▓▓▓▓▓▓▒▒▒▒▒░░░░░░░░                                                           │
+│     ▓▓▓▓▓▓▓▓▓▒▒▒( ○ )░░░░░░    the picked bone's weights, cold to hot                 │
+│     ▓▓▓▓▓▓▓▓▓▓▒▒▒▒▒░░░░░░░░    ○ the brush, at its radius                            │
+└──────────────────────────────────────────────────────────────────────────────────────┘
+  Inspector, a vertex picked:            Inspector, a bone picked:
+  ▾ vertex                               ▾ bone
+  Picked     3                           Name    [Tip          ]
+  Position   [x -0.17][y -0.36]          Parent  [Root        ▾]
+  UV         [x  0.33][y  0.86]          [Add bone][Reset rest][Set rest][Key pose]
+  ▸ Weights  Root 0.90 · Tip 0.10        ▾ bone2d …
+```
+
+The Polygon tool's modes are strip chips: Outline, Polygons, UVs and Weights.
+Outline adds Auto polygon, which traces the texture's alpha
+(`render::trace_texture`), with its tolerance beside it. Polygons adds
+Triangulate, which fills the mesh from its outline and inner points, and
+Clear. Weights adds the bone painted, the brush's radius and strength, and
+Auto, Normalize and Smooth, which act on the picked vertices or all of them.
+The strip ends in a line saying what a click, a drag and a right click do in
+the mode in hand, and what the commands reach.
+
+In Outline a click adds a point on the nearest edge, taking the mean of that
+edge's weights, and ⌥-click adds an inner one. A click on a point picks it, ⇧
+adds to the pick, a drag moves it, and a right click or Delete removes it.
+Triangles Triangulate made are made again when the outline changes;
+polygons drawn by hand stay. Entering Weights takes into the skin any bone
+the rig has gained.
+
+In Weights the picked bone's weights fill the mesh, blue for none through
+green and yellow to red for all of it, each triangle cut four ways a side so
+a weight blends across it. The brush is a ring at its radius under the
+pointer.
+
+The Inspector shows the first picked point as a `vertex` section. A bone
+shows a `bone` section above its `bone2d`: its name, the bone it hangs from,
+and Add bone, Reset rest, Set rest and, with a clip armed, Key pose. A rename
+or a reparent moves the skins and inline clip tracks naming the bone with it.
+Bones draw and pick first in every 2D workspace. The Rig bone tool, on the
+Scene and Animation rails, grows a bone with a click on empty ground, turns a
+bone with a drag on it, one `pose bone` undo step a drag, and sets a tip
+bone's length and angle with a drag on the ring at its tip. A 2D bone's name
+stands 18 design px tall at any zoom.
+
+A polygon the engine reports no box for, a skinned one, picks over its own
+outline rather than a small box at its origin. In the Scene tab a
+double-click on a row renames it, and a tree level indents half a row,
+squeezed so all the levels together take at most 40% of a row's width.
+
+`test:rig_sprite` builds all of it on `examples/rig`, a stage a frame, and
+`rig_sprite:<stage>` stops at `cut`, `uvs`, `bones`, `weighed` or the posed
+rig for a picture. The pictures are in `target/asset-tools-shots/rigging/`.
 
 ---
 

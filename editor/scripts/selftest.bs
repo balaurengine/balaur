@@ -13,6 +13,7 @@ use tests::viewport_checks;
 use tests::panel_checks;
 use tests::shell_checks;
 use tests::project_checks;
+use tests::rig_checks;
 use util;
 
 pub struct WritableFloat {
@@ -373,6 +374,9 @@ fn step_one(state: &mut editor::State, name: str) -> bool {
         "transport" => {
             anim_checks::play_step(state);
         }
+        rig_checks::STEPPING => {
+            rig_checks::step(state);
+        }
         _ => {}
     }
     under_way(state, name)
@@ -404,6 +408,7 @@ fn under_way(state: editor::State, name: str) -> bool {
         "rows" => state.rows_demo >= 0,
         "import" => state.import_demo >= 0,
         "controls_check" => state.controls_check != nil,
+        rig_checks::STEPPING => state.rig_run != nil,
         "form_check" => state.form_check != nil,
         "machine" => state.machine.demo >= 0,
         "transport" => state.anim_check != nil,
