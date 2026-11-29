@@ -1,0 +1,204 @@
+//! The Inspector's rigging sections, above the node's components: the picked
+//! bone's name, parent and rest commands, and the Polygon tool's picked
+//! vertex with its place, its UV and its weights. Each row writes through the
+//! same edit the viewport makes, so each is one undo.
+
+use anim;
+use boneedit;
+use editor;
+use form;
+use model;
+use polygon;
+use rig;
+use signals;
+use util;
+use weights;
+use words::datatypes;
+use words::fields;
+use words::geometry_fields;
+use words::project_fields;
+use words::roles;
+use words::schema_fields;
+use words::tools;
+
+/// The sections' names, which their heads read and their writes are told by.
+internal const BONE: str = "bone";
+
+internal const VERTEX: str = "vertex";
+
+const NAME: str = "name";
+
+const PARENT: str = "parent";
+
+const POSITION: str = "position";
+
+const UV: str = "uv";
+
+internal const WEIGHTS: str = "weights";
+
+const PICKED: str = "picked";
+
+/// A section: its schema, what its rows hold now, and the commands under it.
+pub struct Section {
+    internal name: str,
+    internal schema: any,
+    internal values: any,
+    internal actions: [ui::Control],
+}
+
+/// Whether a section named `name` is one of these.
+pub fn owns(name: str) -> bool {
+    name == BONE || name == VERTEX
+}
+
+/// The sections `found` shows: Bone for a bone, Vertex while the Polygon
+/// tool has a vertex picked on it.
+pub fn sections(state: &mut editor::State, found: Node) -> [Section] {
+    let out: [Section] = [];
+    if rig::is_bone(found) {
+        out.push(bone_section(state, found));
+    }
+    if state.tool == tools::POLYGON && polygon::mesh(state) != nil && polygon::has_pick(state) {
+        out.push(vertex_section(state));
+    }
+    out
+}
+
+fn spec(datatype: str, default: any, description: str) -> any {
+    { fields::TYPE: datatype, schema_fields::DEFAULT: default, fields::DESCRIPTION: description }
+}
+
+fn bone_section(state: editor::State, found: Node) -> Section {
+    let labels: [str] = [];
+    for choice in boneedit::parent_choices(found) {
+        labels.push(choice.label);
+    }
+    let parent = spec(datatypes::ENUM, boneedit::parent_label(found), "The bone it hangs from; it keeps where it stands, and that becomes its rest");
+    parent[schema_fields::OPTIONS] = labels;
+    let actions = [
+        action("Add bone", "Grow a bone from this one's tip", on_add),
+        action("Reset rest", "Put this bone back at its rest; its chain keeps its pose", on_reset),
+        action("Set rest", "Keep this bone's pose as its rest", on_set_rest),
+    ];
+    if state.clip != nil {
+        actions.push(action("Key pose", "Key this bone's rotation on the clip at the playhead", on_key));
+    }
+    Section {
+        name: BONE,
+        schema: { NAME: spec(datatypes::STRING, "", "The bone's name; a skin naming it follows"), PARENT: parent },
+        values: { NAME: found.name(), PARENT: boneedit::parent_label(found) },
+        actions: actions,
+    }
+}
+
+fn action(text: str, tooltip: str, handler: fn(&mut editor::State, any, any)) -> ui::Control {
+    ui::Control {
+        kind: ui::WIDGET_BUTTON,
+        role: roles::ACTION_FORM,
+        grow: 1,
+        text: text,
+        tooltip: tooltip,
+        on_click: "handle", target: form::editor(),
+        data: { fields::FN: handler },
+    }
+}
+
+fn on_add(state: &mut editor::State, _data: any, _value: any) {
+    let spine = rig::geometry(state, state.selected);
+    if spine != nil {
+        rig::add_bone(state, state.selected, spine.unwrap().tip[0], spine.unwrap().tip[1]);
+        signals::refill_inspector(state);
+    }
+}
+
+fn on_reset(state: &mut editor::State, _data: any, _value: any) {
+    boneedit::reset_rest(state);
+}
+
+fn on_set_rest(state: &mut editor::State, _data: any, _value: any) {
+    boneedit::set_rest(state);
+}
+
+fn on_key(state: &mut editor::State, _data: any, _value: any) {
+    anim::add_key(state, state.anim.time);
+}
+
+// The vertex the section shows: the first picked.
+fn shown_vertex(state: editor::State) -> int {
+    polygon::picked(state)[0]
+}
+
+// Each bone's row key: its last segment, or its whole path where two share one.
+fn bone_keys(state: editor::State) -> [str] {
+    let out: [str] = [];
+    for bone in polygon::bones(state) {
+        let path = bone[project_fields::PATH].as_str();
+        let leaf = util::leaf(path);
+        out.push(if util::contains(out, leaf) { path } else { leaf });
+    }
+    out
+}
+
+fn vertex_section(state: &mut editor::State) -> Section {
+    let at = shown_vertex(state);
+    let mesh = polygon::mesh(state);
+    let point = mesh[geometry_fields::POSITIONS][at];
+    let keys = bone_keys(state);
+    let bones = polygon::bones(state);
+    let fields_of: any = {};
+    let held: any = {};
+    for bone_index in 0..keys.len() {
+        let weight = spec(datatypes::FLOAT, 0.0, "How much {bones[bone_index][project_fields::PATH].as_str()} moves this vertex");
+        weight[schema_fields::MIN] = 0.0;
+        weight[schema_fields::MAX] = 1.0;
+        fields_of[keys[bone_index]] = weight;
+        held[keys[bone_index]] = weights::weight_of(bones[bone_index], at);
+    }
+    let weight_rows = spec(datatypes::RECORD, {}, "This vertex's weight on each bone");
+    weight_rows[schema_fields::FIELDS] = fields_of;
+    let count = polygon::picked(state).len();
+    let schema: any = {
+        PICKED: { fields::TYPE: datatypes::STRING, schema_fields::READONLY: true, schema_fields::DEFAULT: "", fields::DESCRIPTION: "The vertex shown, of those picked" },
+        POSITION: spec(datatypes::VEC2, [0.0, 0.0], "Where it sits, in the polygon's own units"),
+        UV: spec(datatypes::VEC2, [0.0, 0.0], "Where it reads the texture, 0 to 1 across"),
+    };
+    let values: any = {
+        PICKED: if count > 1 { "{at} of {count}" } else { "{at}" },
+        POSITION: [point[0].as_float(), point[1].as_float()],
+        UV: polygon::uv_at(state, at),
+    };
+    if keys.len() > 0 {
+        schema[WEIGHTS] = weight_rows;
+        values[WEIGHTS] = held;
+    }
+    Section { name: VERTEX, schema: schema, values: values, actions: [] }
+}
+
+/// One of the sections' rows edited.
+pub fn write(state: &mut editor::State, name: str, property: str, value: any) {
+    if name == BONE {
+        if property == NAME {
+            boneedit::rename(state, value.as_str());
+        } else if property == PARENT {
+            boneedit::reparent(state, value.as_str());
+        }
+        return;
+    }
+    let at = shown_vertex(state);
+    if property == POSITION {
+        let frame = polygon::world_frame(state);
+        if frame != nil {
+            let world = util::to_world(frame.unwrap(), value[0].as_float(), value[1].as_float());
+            polygon::move_vertex(state, at, world.x, world.y);
+        }
+    } else if property == UV {
+        polygon::set_uv(state, at, value[0].as_float(), value[1].as_float());
+    } else if property == WEIGHTS {
+        let values: [float] = [];
+        for key in bone_keys(state) {
+            values.push(value[key].as_float());
+        }
+        weights::set_vertex(state, at, values);
+    }
+    model::drop_edited(state);
+}

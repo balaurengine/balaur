@@ -9,6 +9,7 @@ use icons;
 use inspectlines;
 use model;
 use plugins;
+use rigsection;
 use sceneedit;
 use shell;
 use signals;
@@ -863,6 +864,11 @@ fn write(state: &mut editor::State, component: str, property: str, value: any) {
         } else {
             model::set_script_property(state, property, value);
         }
+        return;
+    }
+    if rigsection::owns(component) {
+        rigsection::write(state, component, property, value);
+        refill(state);
         return;
     }
     if state.inspect.plugin_values.has(component) {

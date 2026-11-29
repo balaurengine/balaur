@@ -143,11 +143,12 @@ pub fn polygons(state: &mut editor::State) {
     let modes = polygon::modes(state);
     selftest::check(chips_shown(state, MODES) == modes.len(), "the strip holds a chip per mode ({modes.len()})");
     polygon::set_mode(state, polygon::POINTS);
-    selftest::check(chips_shown(state, OPTIONS) == 1, "in Points it offers the trace's tolerance");
+    let outline = if polygon::has_texture(state) { 2 } else { 1 };
+    selftest::check(chips_shown(state, OPTIONS) == outline, "in Outline it offers Auto polygon and its tolerance ({outline})");
     if modes.len() > 1 {
         polygon::set_mode(state, tabs::WEIGHTS);
-        let brush = if polygon::bones(state).len() > 0 { 3 } else { 2 };
-        selftest::check(chips_shown(state, OPTIONS) == brush, "in Weights the bone and the brush ({brush})");
+        let brush = if polygon::bones(state).len() > 0 { 6 } else { 2 };
+        selftest::check(chips_shown(state, OPTIONS) == brush, "in Weights the bone, the brush, Auto, Normalize and Smooth ({brush})");
         polygon::set_mode(state, polygon::POINTS);
     }
     log::info("selftest polygon: done");

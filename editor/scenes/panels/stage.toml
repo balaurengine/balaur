@@ -74,7 +74,8 @@ role = "layout_chips"
 [nodes.widget_layout]
 align_items = "center"
 
-# The Polygon tool's modes, and the mode's own settings after them.
+# The Polygon tool's modes, and the mode's own settings and commands after
+# them.
 [[nodes]]
 id = "chips_modes"
 name = "Modes"
@@ -134,6 +135,48 @@ drag_speed = 0.01
 min = 0.01
 max = 2.0
 prefix = "×"
+
+[[nodes]]
+id = "chips_auto"
+name = "Auto"
+parent = "chips_options"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../..", value = "pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "chip"
+tooltip = "Weight the vertices by how near each bone is"
+
+[[nodes]]
+id = "chips_normalize"
+name = "Normalize"
+parent = "chips_options"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../..", value = "pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "chip"
+tooltip = "Make each vertex's weights sum to one"
+
+[[nodes]]
+id = "chips_smooth"
+name = "Smooth"
+parent = "chips_options"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../..", value = "pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "chip"
+tooltip = "Blur each vertex's weights with its neighbours'"
+
+# Auto polygon: the sprite's outline traced from its texture's alpha, at the
+# tolerance beside it.
+[[nodes]]
+id = "chips_trace"
+name = "Trace"
+parent = "chips_options"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../..", value = "pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "chip"
+tooltip = "Trace the outline from the texture's alpha"
 
 [[nodes]]
 id = "chips_tolerance"

@@ -148,6 +148,7 @@ EXAMPLE_STATES=(
   test:state_machine                        # a state and a transition, undone
   test:marks                                # the outliner's script, eye and lock
   test:polygons test:weights test:bone_map test:ragdoll  # Polygon tool, rig
+  test:rig_sprite                           # a sprite cut, rigged, weighted, posed
   test:physics test:recipes test:change_types  # the Physics panel's rows
   test:assets test:picking test:camera      # the dock, an aimed pick, the mouse
   test:script_props test:composite_props    # exported script properties

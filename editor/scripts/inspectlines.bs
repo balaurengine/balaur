@@ -10,6 +10,7 @@ use inspector;
 use lint;
 use model;
 use plugins;
+use rigsection;
 use sceneedit;
 use search;
 use selection;
@@ -46,6 +47,7 @@ internal fn walk(state: &mut editor::State) {
     read_marks(state, node);
     multi_note(state);
     instance_note(state, node);
+    tool_sections(state, node);
     component_sections(state);
     script_section(state, node);
     plugin_sections(state, node);
@@ -643,6 +645,19 @@ fn script_schema(state: &mut editor::State, node: Node) -> any {
         schema[export[fields::NAME].as_str()] = spec;
     }
     schema
+}
+
+// What a rigging tool has picked on the node, above its components: a bone,
+// a polygon's vertex.
+fn tool_sections(state: &mut editor::State, node: Node) {
+    let form = state.inspect;
+    for entry in rigsection::sections(state, node) {
+        form.plugin_values[entry.name] = entry.values;
+        section(state, entry.name, entry.schema, lay_out(entry.schema), false);
+        if entry.actions.len() > 0 && !state.collapsed.has("inspector/{entry.name}") {
+            fixed_line(state, "@{entry.name}", form::Row { height: role_height(state, roles::ACTION_FORM), controls: entry.actions });
+        }
+    }
 }
 
 // A plugin's section is its own component's rows: the schema it declared,

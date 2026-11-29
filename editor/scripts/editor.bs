@@ -53,6 +53,7 @@ use signals;
 use statemachine;
 use suite;
 use tests::panel_checks;
+use tests::rig_checks;
 use textedit;
 use theme;
 use themewin;
@@ -335,6 +336,7 @@ pub class State {
     internal empty_note: selftest::EmptyNote?,
     internal reads_check: selftest::ReadsCheck?,
     internal start_check: selftest::StartCheck?,
+    internal rig_run: rig_checks::RigRun?,
     internal pen: pen::PenState,
     weights: weights::WeightsState,
     internal bonemap: bonemap::BonemapState,

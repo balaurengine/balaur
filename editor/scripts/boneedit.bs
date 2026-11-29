@@ -1,0 +1,182 @@
+//! One bone's edits, from the viewport and the Inspector alike: rename it,
+//! hang it under another bone, and put it back at its rest or keep where it
+//! is as its rest. Each is one undo, and a polygon's skin naming the bone by
+//! path follows it.
+
+use editor;
+use history;
+use model;
+use rig;
+use sceneedit;
+use selection;
+use signals;
+use util;
+use words::components;
+use words::geometry_fields;
+use words::project_fields;
+
+const SKELETON: str = "skeleton";
+
+/// A bone the selection could hang under: what the Inspector's Parent row
+/// lists, and the node it names.
+pub struct Choice {
+    internal label: str,
+    internal node: Node,
+}
+
+/// The node a bone's chain hangs from: its nearest ancestor that is no bone.
+pub fn rig_root(found: Node) -> Node {
+    let up = found.parent();
+    while up.is_valid() && rig::is_bone(up) {
+        up = up.parent();
+    }
+    up
+}
+
+// The path of `found` from the rig root, or the root's own name for itself.
+fn label_of(root: Node, found: Node) -> str {
+    let base = root.path();
+    let full = found.path();
+    if full == base || !full.starts_with(base + "/") { root.name() } else { full.slice(base.len() + 1, full.len()) }
+}
+
+/// Where bone `found` can hang: the rig root, then every bone under it but
+/// itself and its own children, which would make a loop.
+pub fn parent_choices(found: Node) -> [Choice] {
+    let root = rig_root(found);
+    if !root.is_valid() {
+        return [];
+    }
+    let out = [Choice { label: label_of(root, root), node: root }];
+    let own = found.path();
+    for bone in util::list_or_empty(skeleton::bones(root)) {
+        let candidate = bone.as_node();
+        let path = candidate.path();
+        if path == own || path.starts_with(own + "/") {
+            continue;
+        }
+        out.push(Choice { label: label_of(root, candidate), node: candidate });
+    }
+    out
+}
+
+/// What the Parent row shows for `found`.
+pub fn parent_label(found: Node) -> str {
+    label_of(rig_root(found), found.parent())
+}
+
+/// Rename the selected bone. A skin naming it, or a bone under it, is
+/// renamed with it, inside the same undo.
+pub fn rename(state: &mut editor::State, name: str) {
+    let found = model::selected_node(state);
+    if !rig::is_bone(found) {
+        return;
+    }
+    let was = found.path();
+    sceneedit::rename_selected(state, name);
+    retarget_skins(state, was, found.path());
+    signals::refill_inspector(state);
+}
+
+/// Hang the selected bone under the choice labelled `label`, keeping where it
+/// stands in the world, and make that its rest so a reset leaves it there.
+pub fn reparent(state: &mut editor::State, label: str) {
+    let found = model::selected_node(state);
+    if !rig::is_bone(found) || model::is_instanced(found) {
+        return;
+    }
+    let target: Node = nil;
+    for choice in parent_choices(found) {
+        if choice.label == label {
+            target = choice.node;
+        }
+    }
+    if !target.is_valid() || target == found.parent() {
+        return;
+    }
+    history::record(state, "reparent bone");
+    let was = found.path();
+    found.set_parent(target);
+    keep_rest(found);
+    model::reindex(state);
+    retarget_skins(state, was, found.path());
+    selection::only(state, model::index_of_node(state, found).or(0));
+    history::commit(state);
+    signals::refill_inspector(state);
+    log::info("{found.name()} now hangs under {target.name()}");
+}
+
+/// Put the selected bone back at its rest, alone: its chain keeps its pose.
+pub fn reset_rest(state: &mut editor::State) {
+    let found = model::selected_node(state);
+    if !rig::is_bone(found) {
+        return;
+    }
+    history::record(state, "reset bone to rest");
+    rig::rest_bone(found);
+    model::set_transform(state, state.selected, rig::Parts {
+        position: util::xyz(found.transform.position),
+        rotation_euler: util::xyz(found.transform.rotation_euler),
+        scale: util::xyz(found.transform.scale),
+    });
+    signals::refill_inspector(state);
+}
+
+/// Keep where the selected bone stands now as its rest, alone.
+pub fn set_rest(state: &mut editor::State) {
+    let found = model::selected_node(state);
+    if !rig::is_bone(found) {
+        return;
+    }
+    history::record(state, "set bone rest");
+    keep_rest(found);
+    signals::refill_inspector(state);
+}
+
+// The bone's pose becomes its rest, filed as the component asks for it.
+fn keep_rest(found: Node) {
+    rig::keep_as_rest(found);
+    let component = if found.has_component(components::BONE3D) { components::BONE3D } else { components::BONE2D };
+    found.set_component(component, found.get_component(component));
+}
+
+/// Every polygon skin naming the bone at `was`, or a bone under it, names it
+/// at `now` instead: a rename or a move would leave its weights on nothing.
+pub fn retarget_skins(state: &mut editor::State, was: str, now: str) {
+    if was == now {
+        return;
+    }
+    for row in 0..state.nodes.len() {
+        let found = model::node(state, row);
+        if !found.is_valid() || !found.has_component(components::POLYGON) {
+            continue;
+        }
+        let table = util::map_or_empty(found.authored(components::POLYGON));
+        let mesh = table[components::MESH];
+        if mesh == nil || mesh.kind() != types::KIND_MAP || mesh[geometry_fields::SKIN] == nil {
+            continue;
+        }
+        let skeleton_path = table[SKELETON].as_str();
+        let root = if skeleton_path == "" { found } else { found.get_node(skeleton_path) };
+        if !root.is_valid() {
+            continue;
+        }
+        let base = root.path() + "/";
+        let moved = false;
+        for bone in util::list_or_empty(mesh[geometry_fields::SKIN][geometry_fields::BONES]) {
+            let full = base + bone[project_fields::PATH].as_str();
+            if full != was && !full.starts_with(was + "/") {
+                continue;
+            }
+            let after = now + full.slice(was.len(), full.len());
+            if after.starts_with(base) {
+                bone[project_fields::PATH] = after.slice(base.len(), after.len());
+                moved = true;
+            }
+        }
+        if moved {
+            found.set_component(components::POLYGON, table);
+        }
+    }
+    model::drop_edited(state);
+}

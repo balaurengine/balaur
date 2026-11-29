@@ -12,6 +12,7 @@ use ragdoll;
 use sceneedit;
 use selection;
 use shell;
+use signals;
 use util;
 use viewport;
 use words::components;
@@ -29,7 +30,26 @@ const REST_ROTATION: str = "rest_rotation";
 pub class RigState {
     internal hover: int?,
     drag: int?,
+    internal pose: Pose?,
 }
+
+/// A bone being turned by a drag: its row, the pointer's angle about its
+/// origin and its rotation when the drag began, and whether it has moved.
+pub struct Pose {
+    row: int,
+    origin: [float],
+    angle: float,
+    rotation: [float],
+    moved: bool,
+}
+
+/// What a viewport pose of a bone is called in the history: one step a drag,
+/// which Record keys.
+pub const POSE_BONE: str = "pose bone";
+
+// A drag turns the bone once the pointer has swung this far, in radians, so a
+// click that only picks it records nothing.
+const POSE_DEADBAND: float = 0.002;
 
 pub struct Geometry {
     internal origin: [float],
@@ -58,7 +78,7 @@ pub struct Was {
 /// The rig tool's own state, hung on `state.rig`. `drag` is the modifier target
 /// handle being moved.
 pub fn state() -> RigState {
-    RigState { hover: nil, drag: nil }
+    RigState { hover: nil, drag: nil, pose: nil }
 }
 
 const LINE_WIDTH: float = 2.4;
@@ -681,6 +701,14 @@ pub fn update(state: &mut editor::State, over_viewport: bool, world_x: any, worl
         drag_handle(state, drag, world_x.as_float(), world_y.as_float());
         return;
     }
+    if state.rig.pose != nil {
+        if input::mouse_down(input::MOUSE_BUTTON_LEFT) {
+            pose_to(state, world_x.as_float(), world_y.as_float());
+        } else {
+            end_pose(state);
+        }
+        return;
+    }
     state.rig.hover = if over_viewport { pick(state, world_x, world_y) } else { nil };
     if !(over_viewport && input::mouse_just_pressed(input::MOUSE_BUTTON_LEFT)) {
         return;
@@ -696,9 +724,57 @@ pub fn update(state: &mut editor::State, over_viewport: bool, world_x: any, worl
     if state.rig.hover != nil {
         let hover = state.rig.hover.unwrap();
         shell::choose(state, hover);
+        begin_pose(state, hover, world_x.as_float(), world_y.as_float());
         return;
     }
     add_bone(state, state.selected, world_x.as_float(), world_y.as_float());
+}
+
+/// Take hold of bone `row` at a world point, to turn it about its origin as
+/// the pointer swings round it: Spine's pose, with no gizmo between.
+pub fn begin_pose(state: &mut editor::State, row: int, world_x: float, world_y: float) {
+    let spine = geometry(state, row);
+    if spine == nil {
+        return;
+    }
+    let origin = spine.unwrap().origin;
+    let found = model::node(state, row);
+    state.rig.pose = Pose {
+        row: row,
+        origin: origin,
+        angle: math::atan2(world_y - origin[1], world_x - origin[0]),
+        rotation: util::xyz(found.transform.rotation_euler),
+        moved: false,
+    };
+}
+
+/// Turn the held bone so it follows the pointer. The first move opens the
+/// drag's one history step.
+pub fn pose_to(state: &mut editor::State, world_x: float, world_y: float) {
+    if state.rig.pose == nil {
+        return;
+    }
+    let pose = state.rig.pose.unwrap();
+    let turn = math::atan2(world_y - pose.origin[1], world_x - pose.origin[0]) - pose.angle;
+    if !pose.moved && math::abs(turn) < POSE_DEADBAND {
+        return;
+    }
+    if !pose.moved {
+        history::record(state, POSE_BONE);
+        pose.moved = true;
+        state.rig.pose = pose;
+    }
+    let rotation = [pose.rotation[0], pose.rotation[1], pose.rotation[2] + turn];
+    model::set_transform(state, pose.row, Parts { position: [], rotation_euler: rotation, scale: [] });
+}
+
+/// Let go of the held bone: the step it made is closed.
+pub fn end_pose(state: &mut editor::State) {
+    if state.rig.pose != nil && state.rig.pose.unwrap().moved {
+        history::commit(state);
+        signals::refill_inspector(state);
+    }
+    state.rig.pose = nil;
 }
 
 // How many bones the selection's subtree holds (itself included).
@@ -771,7 +847,7 @@ pub fn apply_rest(state: &mut editor::State) {
 }
 
 // A bone takes the transform its `bone2d` or `bone3d` rests at, unskewed.
-fn rest_bone(bone: Node) {
+internal fn rest_bone(bone: Node) {
     if bone.has_component(components::BONE3D) {
         bone.transform.position = bone.bone3d.rest_position;
         bone.transform.rotation_euler = bone.bone3d.rest_rotation;
@@ -786,7 +862,7 @@ fn rest_bone(bone: Node) {
 }
 
 // A bone's transform becomes the rest its `bone2d` or `bone3d` holds.
-fn keep_as_rest(bone: Node) {
+internal fn keep_as_rest(bone: Node) {
     let position = bone.transform.position;
     let rotation = bone.transform.rotation_euler;
     if bone.has_component(components::BONE3D) {
