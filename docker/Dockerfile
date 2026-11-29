@@ -17,7 +17,8 @@
 # the asset catalog App Store Connect requires, where a Mac's Xcode would
 # compile it. Built from one commit, so the image cannot change under it, and
 # on the build machine for the image's architecture (its C, lzfse's, with the
-# cross gcc), never under qemu.
+# cross gcc and that architecture's C library, whose headers the gcc does not
+# bring), never under qemu.
 FROM --platform=$BUILDPLATFORM rust:1.89-bookworm AS accord
 ARG BUILDARCH
 ARG TARGETARCH
@@ -30,7 +31,8 @@ RUN set -eux; \
     esac; \
     if [ "${TARGETARCH}" != "${BUILDARCH}" ]; then \
         apt-get update; \
-        apt-get install -y --no-install-recommends "gcc-$(echo "${gnu}" | tr _ -)"; \
+        apt-get install -y --no-install-recommends \
+            "gcc-$(echo "${gnu}" | tr _ -)" "libc6-dev-${TARGETARCH}-cross"; \
         rm -rf /var/lib/apt/lists/*; \
     fi; \
     rustup target add "${triple}"; \
