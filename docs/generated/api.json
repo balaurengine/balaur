@@ -30704,7 +30704,7 @@
         "emit": "Emit an event from this node, delivered at the top of the next frame to whoever subscribed to `name` on this node, and to whoever subscribed to `name` from anyone. `call` is the twin that reaches one known script, now.",
         "free": "Destroy the node and its subtree now, scripts detached first: what a tool editing a scene does, where no script of the subtree is running. A game frees with `queue_free`.",
         "get_component": "The named component's properties as a table, nil when the node does not carry it.",
-        "get_node": "The node at an `A/B/C` path relative to this one, `..` climbing to the parent and a leading `/` starting from the root; nil when nothing matches.",
+        "get_node": "The node at an `A/B/C` path relative to this one, `..` climbing to the parent, a leading `/` starting from the root and `%Name` the node this one's scene marks `unique = true` as `Name`; nil when nothing matches.",
         "global_position": "The node's position in world space, as of the last transform sync.",
         "global_rotation_euler": "The node's world rotation as euler angles in radians, as of the last transform sync.",
         "global_scale": "The node's scale in world space, as of the last transform sync.",

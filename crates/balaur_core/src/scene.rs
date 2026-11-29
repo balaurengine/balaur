@@ -12,12 +12,15 @@ use crate::engine::Engine;
 
 mod place;
 mod rank;
+mod unique;
 use place::unplaced;
 pub use place::{
     Placement, appearance_written, placed_since, propagate_transforms, propagate_transforms_at,
     sync_globals,
 };
 pub use rank::{TreeRank, tree_rank};
+pub(crate) use unique::mark as mark_unique;
+pub use unique::{Owner, Unique, UniqueNames};
 
 pub struct Name(pub String);
 /// The node a node is under: the scene tree's relationship.
@@ -676,6 +679,7 @@ pub fn rename(world: &World, entity: Entity, name: &str) {
     };
     unindex(world, parent, &old, entity);
     index_in_place(world, parent, name, entity);
+    unique::renamed(world, entity, &old, name);
 }
 
 /// Append `child`, named `name`, to `parent`'s children and index it.
@@ -782,8 +786,9 @@ fn child_named(world: &World, parent: Entity, name: &str) -> Option<Entity> {
 }
 
 /// Resolve a `A/B/C` path relative to `from` by matching child names; `.`
-/// is the node itself, `..` climbs to the parent, and a leading `/` starts
-/// from the top of the tree, as a Godot NodePath does.
+/// is the node itself, `..` climbs to the parent, a leading `/` starts from
+/// the top of the tree, and `%Name` is the node its scene marks unique as
+/// `Name`, as a Godot NodePath does.
 pub fn find_node(world: &World, from: Entity, path: &str) -> Option<Entity> {
     let mut current = from;
     if path.starts_with('/') {
@@ -794,6 +799,10 @@ pub fn find_node(world: &World, from: Entity, path: &str) -> Option<Entity> {
     for segment in path.split('/').filter(|s| !s.is_empty() && *s != ".") {
         if segment == ".." {
             current = world.get::<&Parent>(current).ok()?.0;
+            continue;
+        }
+        if let Some(name) = segment.strip_prefix('%') {
+            current = unique::unique_named(world, current, name)?;
             continue;
         }
         current = named_child(world, current, segment)?;
@@ -1016,6 +1025,7 @@ pub fn free_node(eng: &Engine, entity: Entity) {
         crate::components::remove_present(eng, e);
     }
     tell_freed(eng, &subtree);
+    unique::freed(&eng.world(), &subtree);
     free_subtree(&mut eng.world_mut(), entity);
 }
 
@@ -1073,6 +1083,7 @@ pub fn free_nodes(eng: &Engine, entities: &[Entity]) {
         crate::components::remove_present(eng, e);
     }
     tell_freed(eng, &subtree);
+    unique::freed(&eng.world(), &subtree);
     let mut world = eng.world_mut();
     let doomed: crate::collections::DetHashSet<Entity> = entities.iter().copied().collect();
     let mut parents: Vec<Entity> = entities

@@ -180,6 +180,10 @@ fn write_node(
         }
         None => write_asked(eng, entity, None, &mut table),
     }
+    // The document's root is its scope, which `unique` cannot mark.
+    if parent.is_some() && eng.world().get::<&crate::scene::Unique>(entity).is_ok() {
+        table.insert(keys::UNIQUE.into(), toml::Value::Boolean(true));
+    }
     if let Ok(unhandled) = eng.world().get::<&Unhandled>(entity) {
         for (key, value) in &unhandled.0 {
             table.entry(key.clone()).or_insert_with(|| value.clone());

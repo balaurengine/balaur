@@ -411,6 +411,9 @@ pub(crate) struct SceneNode {
     /// Names the node is filed under, for `scene.tagged`.
     #[serde(default)]
     tags: Vec<String>,
+    /// Found from any node of this scene as `%Name`, wherever it stands.
+    #[serde(default)]
+    unique: bool,
     pub(crate) script: Option<ScriptRef>,
     /// A prefab: another scene file, and this node *is* its root.
     ///
@@ -926,6 +929,8 @@ fn instantiate_nodes(eng: &Engine, doc: &SceneDoc, base: Entity, build: &mut Bui
         if node.parent.is_empty() {
             scene_root = Some((node.name.as_str(), entity));
         }
+        let scope = scene_root.map_or(entity, |(_, root)| root);
+        own_scene(eng, node, entity, scope)?;
         // The prefab lands first, so the node's own keys win over its root's.
         if let Some(source) = &node.instance {
             instance(eng, node, &ids[index], entity, build)?;
@@ -941,6 +946,35 @@ fn instantiate_nodes(eng: &Engine, doc: &SceneDoc, base: Entity, build: &mut Bui
         } else {
             apply_own_keys(eng, (index, node), entity, handlers, build)?;
         }
+    }
+    Ok(())
+}
+
+/// File the node under the scene `scope` roots: its root holds the index of
+/// its unique names, every other node the root it belongs to.
+fn own_scene(eng: &Engine, node: &SceneNode, entity: Entity, scope: Entity) -> Result<()> {
+    let mut world = eng.world_mut();
+    if entity == scope {
+        if node.unique {
+            bail!(
+                "node '{}' is its scene's root, which `unique` cannot mark: \
+                 a `%Name` names a node under the root",
+                node.name
+            );
+        }
+        // A prefab whose root instances another roots both files' nodes.
+        if world.get::<&scene::UniqueNames>(entity).is_err() {
+            world.insert_one(entity, scene::UniqueNames::default())?;
+        }
+        return Ok(());
+    }
+    world.insert_one(entity, scene::Owner(scope))?;
+    if node.unique && scene::mark_unique(&mut world, scope, entity, &node.name).is_err() {
+        bail!(
+            "two nodes of the scene are unique as '{}': a `%{}` names one",
+            node.name,
+            node.name
+        );
     }
     Ok(())
 }

@@ -203,6 +203,8 @@ pub(crate) mod keys {
     pub(crate) const SOURCE: &str = "source";
     pub(crate) const TAGS: &str = "tags";
     pub(crate) const TINT: &str = "tint";
+    /// A node its scene finds as `%Name`.
+    pub(crate) const UNIQUE: &str = "unique";
     pub(crate) const VISIBLE: &str = "visible";
     pub(crate) const Z_AS_RELATIVE: &str = "z_as_relative";
     pub(crate) const Z_INDEX: &str = "z_index";

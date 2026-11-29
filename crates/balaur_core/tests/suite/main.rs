@@ -52,4 +52,5 @@ mod strings;
 mod task;
 mod timings;
 mod typed_systems;
+mod unique_names;
 mod variant;
