@@ -48,11 +48,22 @@ pub(crate) struct Measure<'a> {
 
 impl<'a> Measure<'a> {
     pub(crate) fn new(eng: &'a Engine, arena: &'a [Placed], ui: &egui::Ui) -> Self {
+        Self::with(eng, arena, Brush::of(ui), ui.spacing().button_padding * 2.0)
+    }
+
+    /// A measure with no `Ui`, between passes: text is laid out through
+    /// `painter`, and `padding` is what egui puts round a button's text.
+    pub(crate) fn with(
+        eng: &'a Engine,
+        arena: &'a [Placed],
+        painter: Brush,
+        padding: egui::Vec2,
+    ) -> Self {
         Self {
             eng,
             arena,
-            painter: Brush::of(ui),
-            padding: ui.spacing().button_padding * 2.0,
+            painter,
+            padding,
             seen: FxHashMap::default(),
             leaves: FxHashMap::default(),
             wraps: FxHashMap::default(),

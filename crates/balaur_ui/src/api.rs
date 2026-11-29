@@ -616,7 +616,7 @@ fn install_rects(m: &mut Module<Engine>) {
             NATURAL_SIZE,
             &[],
             "-> Vec2",
-            "The width and height a `widget` node asks for before its container grows or shrinks it, as CSS's max-content, in design pixels: its content and padding, or what it or its role states, a container's from its children's. What a row of words weighs against its room. Zero until it has been laid out once; a hidden one keeps what it asked for when last shown.",
+            "The width and height a `widget` node asks for before its container grows or shrinks it, as CSS's max-content, in design pixels: its content and padding, or what it or its role states, a container's from its children's. What a row of words weighs against its room. Read at once after a write: a widget not laid out yet, or with a widget in it written since its last layout, is measured on the spot. A hidden one keeps what it asked for when last shown, and one never shown is measured as if shown. Zero before the first UI pass, which binds the fonts text is measured in.",
         ),
         (
             TAB_RECT,
@@ -635,14 +635,11 @@ fn install_rects(m: &mut Module<Engine>) {
             balaur_core::entity_of(node)?,
         )))
     });
-    m.function(
-        NATURAL_SIZE,
-        |_eng: &Engine, node: balaur_script::NodeId| {
-            let size = crate::widget::arrange::natural_of(balaur_core::entity_of(node)?)
-                .unwrap_or(egui::Vec2::ZERO);
-            Ok((size.x, size.y))
-        },
-    );
+    m.function(NATURAL_SIZE, |eng: &Engine, node: balaur_script::NodeId| {
+        let size = crate::widget::natural::natural_size(eng, balaur_core::entity_of(node)?)
+            .unwrap_or(egui::Vec2::ZERO);
+        Ok((size.x, size.y))
+    });
     m.function(TAB_RECT, |_eng: &Engine, node: balaur_script::NodeId| {
         Ok(rect_value(crate::widget::arrange::tab_head_at(
             balaur_core::entity_of(node)?,
