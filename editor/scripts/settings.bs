@@ -30,6 +30,10 @@ const PROJECT: str = "project";
 /// The person's UI scale: Settings, ⌘= and ⌘− and the palette all write it.
 pub const UI_SCALE: str = "editor/appearance/ui_scale";
 const COMPACT: str = "editor/appearance/compact";
+/// How the Assets tab lays out files: `ASSETS_ICONS` or `ASSETS_LIST`.
+pub const ASSETS_VIEW: str = "editor/appearance/assets_view";
+pub const ASSETS_ICONS: str = "icons";
+pub const ASSETS_LIST: str = "list";
 /// How far apart the Snap chip's stops are, in world units.
 pub const SNAP_STEP: str = "editor/viewport/snap_step";
 /// How many recordings a game keeps before the oldest is pruned.
@@ -137,12 +141,19 @@ pub fn declare() {
         fields::ORDER: 4,
         fields::HELP: "Drop labels the icon already says, for a narrow window.",
     });
+    settings::define(ASSETS_VIEW, {
+        fields::TYPE: datatypes::ENUM,
+        schema_fields::DEFAULT: ASSETS_ICONS,
+        schema_fields::OPTIONS: [ASSETS_ICONS, ASSETS_LIST],
+        fields::ORDER: 5,
+        fields::HELP: "How the Assets tab lays out files: a card each with its icon, or a line each. The button beside its search switches.",
+    });
     settings::define(SNAP_STEP, {
         fields::TYPE: datatypes::FLOAT,
         schema_fields::DEFAULT: 0.5,
         schema_fields::MIN: 0.01,
         schema_fields::MAX: 100.0,
-        fields::ORDER: 5,
+        fields::ORDER: 6,
         fields::HELP: "How far apart the Snap chip's stops are, in world units: a node moved with it on lands on a multiple of this.",
     });
     settings::define(RECORDINGS_KEEP, {

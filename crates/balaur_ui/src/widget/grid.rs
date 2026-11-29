@@ -265,6 +265,28 @@ pub(crate) fn track_count(text: &str) -> usize {
     })
 }
 
+/// How many cards a list's `grid_columns` puts across `room`: a lone
+/// `repeat(auto_fill, minmax(88, 1fr))` fits as many of its least width as
+/// the room holds; any other template is its [`track_count`].
+pub(crate) fn columns_across(text: &str, room: f32, gap: f32) -> usize {
+    let least = match words(text).as_slice() {
+        [word] => call(word, t::REPEAT).and_then(|args| match args.as_slice() {
+            [count, one] if *count == t::AUTO_FILL || *count == t::AUTO_FIT => {
+                let low = call(one, t::MINMAX).and_then(|ends| ends.first().copied());
+                number(low.unwrap_or(one)).ok().filter(|least| *least > 0.0)
+            }
+            _ => None,
+        }),
+        _ => None,
+    };
+    match least {
+        // Whole cards only: a count past usize is a room no screen has.
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        Some(least) => (((room + gap) / (least + gap)).floor().max(1.0)) as usize,
+        None => track_count(text),
+    }
+}
+
 /// The named areas, one string a row; a blank row names nothing, which is
 /// what a row the inspector has just added holds, and none is no areas.
 ///
@@ -430,6 +452,16 @@ mod tests {
         assert!(areas(&ragged).is_err());
         let added = ["a a".into(), "".into()];
         assert!(areas(&added).is_ok_and(|grid| grid.is_some_and(|g| g.row_count == 1)));
+    }
+
+    #[test]
+    fn an_auto_fill_of_cards_fits_as_many_as_the_room_holds() {
+        let fill = "repeat(auto_fill, minmax(88, 1fr))";
+        assert_eq!(columns_across(fill, 1000.0, 6.0), 10);
+        assert_eq!(columns_across(fill, 300.0, 6.0), 3);
+        assert_eq!(columns_across(fill, 40.0, 6.0), 1, "never fewer than one");
+        assert_eq!(columns_across("repeat(auto_fit, 120)", 500.0, 0.0), 4);
+        assert_eq!(columns_across("repeat(6, 1fr)", 1000.0, 6.0), 6);
     }
 
     #[test]

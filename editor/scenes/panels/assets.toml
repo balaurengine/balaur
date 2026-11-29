@@ -168,6 +168,20 @@ role = "action_dock_quiet"
 text = "delete"
 tooltip = "Select an item first"
 
+# Cards or lines: the Assets view setting, which this switches.
+[[nodes]]
+id = "view"
+name = "View"
+parent = "tools"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../..", value = "pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "icon_action"
+text = ""
+tooltip = "Show the files as a list"
+[nodes.widget_button]
+icon = "list"
+
 [[nodes]]
 id = "search"
 name = "Search"
@@ -195,4 +209,4 @@ kind = "list"
 grow = 1
 [nodes.widget_list]
 draggable = true
-grid_columns = "repeat(6, 1fr)"
+grid_columns = "repeat(auto_fill, minmax(88, 1fr))"

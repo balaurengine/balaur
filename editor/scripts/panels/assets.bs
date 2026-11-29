@@ -7,6 +7,8 @@ use words::components;
 use words::roles;
 
 const RENAME_TO: str = "rename_to";
+// As many cards across as the dock holds, none narrower than this.
+const CARD_GRID: str = "repeat(auto_fill, minmax(88, 1fr))";
 
 pub class Assets {
     node: Node,
@@ -123,7 +125,11 @@ impl Assets {
         let patched = tools.get_node("Delete");
         patched.widget.role = if view.chosen { roles::ACTION_DOCK_DANGER } else { roles::ACTION_DOCK_QUIET };
         patched.widget.tooltip = if view.chosen { "Delete the selected item" } else { "Select an item first" };
+        let patched = tools.get_node("View");
+        patched.widget_button.icon = view.view_icon;
+        patched.widget.tooltip = if view.list { "Show the files as cards" } else { "Show the files as a list" };
         let patched = self.node.get_node("Cards");
+        patched.widget_list.grid_columns = if view.list { "" } else { CARD_GRID };
         patched.widget_rows.items = view.items;
         patched.widget.text = view.picked;
     }

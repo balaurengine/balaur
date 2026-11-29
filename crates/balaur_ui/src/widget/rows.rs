@@ -1019,7 +1019,6 @@ fn cards(
     let icon = at.look(index).icon.clone();
     let icons = crate::widget::icons::Icons::of(at.eng, &at.look(index));
     let want = solved_of(widget, &at.style(index), at.assigned);
-    let columns = crate::widget::grid::track_count(&widget.layout.grid_columns).max(1);
     let items = widget.items.as_slice();
     let picked_rows = picked_set(widget);
     let ink = Ink::of(ui, &at.theme);
@@ -1032,6 +1031,8 @@ fn cards(
     } else {
         ui.available_width()
     };
+    let columns =
+        crate::widget::grid::columns_across(&widget.layout.grid_columns, room, gap).max(1);
     let cell = card_size(widget, room, gap, columns);
     let lines = items.len().div_ceil(columns);
     let sheet = card_sheet(ui, at, widget);

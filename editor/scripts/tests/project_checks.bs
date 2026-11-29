@@ -21,6 +21,7 @@ use sceneedit;
 use selection;
 use selftest;
 use session;
+use settings;
 use shell;
 use shipped;
 use util;
@@ -63,6 +64,11 @@ pub fn assets(state: &mut editor::State) {
     state.assets.selected = second;
     dock::delete_asset(state);
     selftest::check(!fs::exists(root + second), "the second folder is cleaned up too");
+    let was = settings::get(settings::ASSETS_VIEW);
+    dock::assets_pressed(state, "View", "");
+    selftest::check(dock::assets_view(state, "").list == (was != settings::ASSETS_LIST), "the view button switches cards and lines");
+    dock::assets_pressed(state, "View", "");
+    selftest::check(settings::get(settings::ASSETS_VIEW) == was, "and a second press switches back");
     log::info("selftest assets: done");
 }
 

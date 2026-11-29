@@ -9,6 +9,7 @@ use importer;
 use model;
 use search;
 use session;
+use settings;
 use shell;
 use signals;
 use util;
@@ -98,6 +99,9 @@ pub struct AssetsView {
     internal source_tip: str,
     /// The browser is in a Forge dependency, which Update moves on.
     internal update: bool,
+    /// A line a file rather than a card, as the view button switches.
+    internal list: bool,
+    internal view_icon: str,
 }
 
 pub struct DebuggerView {
@@ -501,7 +505,9 @@ pub fn assets_view(state: &mut editor::State, query: str) -> AssetsView {
             files.push(entry);
         }
     }
-    // One string a card: the mark, the name, the path it opens and its ink.
+    let listed = settings::get(settings::ASSETS_VIEW) == settings::ASSETS_LIST;
+    // One string a card: the mark, the name, the path it opens and its ink. A
+    // line leaves the path out: the breadcrumb over the list already says it.
     let items: [ui::Item] = [];
     let paths: [str] = [];
     let is_folder: [bool] = [];
@@ -517,7 +523,7 @@ pub fn assets_view(state: &mut editor::State, query: str) -> AssetsView {
         if relative_path == state.assets.selected {
             picked = relative_path;
         }
-        items.push(ui::Item { icon: look.icon, label: name, note: relative_path, tint: tokens[ink].as_str(), key: relative_path });
+        items.push(ui::Item { icon: look.icon, label: name, note: if listed { "" } else { relative_path }, tint: tokens[ink].as_str(), key: relative_path });
         paths.push(relative_path);
         is_folder.push(is_directory);
     }
@@ -558,6 +564,8 @@ pub fn assets_view(state: &mut editor::State, query: str) -> AssetsView {
         move_to: if selected_own { shelf(state) } else { "" },
         source_tip: if here == nil { "" } else { source_of(here.unwrap()) },
         update: here != nil && here.unwrap().kind == tabs::FORGE,
+        list: listed,
+        view_icon: if listed { glyphs::SQUARES_FOUR } else { glyphs::LIST },
     }
 }
 
@@ -599,6 +607,10 @@ pub fn assets_pressed(state: &mut editor::State, name: str, value: str) {
         } else {
             import::choose();
         }
+    } else if name == "View" {
+        let listed = settings::get(settings::ASSETS_VIEW) == settings::ASSETS_LIST;
+        settings::set(settings::ASSETS_VIEW, if listed { settings::ASSETS_ICONS } else { settings::ASSETS_LIST });
+        settings::commit_preferences(state);
     } else if name == "Folder" {
         if !refuse_in_dependency(state, state.assets.directory) {
             new_folder(state);
