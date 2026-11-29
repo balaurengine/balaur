@@ -59,6 +59,16 @@ impl SceneTree {
         self.refresh();
     }
 
+    /// A row double-clicked: that node picked, and the rename sheet open on it.
+    pub fn tree_activated(value: any) {
+        let row = value.as_str();
+        if row != "" {
+            self.editor.unwrap().outline_pick(row);
+            self.editor.unwrap().tree_rename();
+        }
+        self.refresh();
+    }
+
     /// Search the tree for `query`, as the `find:` start state does.
     pub fn find(query: str) {
         self.query = query;

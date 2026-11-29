@@ -53,7 +53,7 @@ pub fn heat(weight: float) -> [float] {
 pub fn triangles(mesh: any) -> [[int]] {
     let items = util::list_or_empty(mesh[geometry_fields::POSITIONS]);
     let rings: [[int]] = [];
-    for ring in util::list_or_empty(mesh[polygon::POLYGONS]) {
+    for ring in util::list_or_empty(mesh[geometry_fields::POLYGONS]) {
         let corners: [int] = [];
         for corner in ring {
             corners.push(corner.as_int());

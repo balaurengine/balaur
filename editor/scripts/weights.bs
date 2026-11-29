@@ -171,6 +171,7 @@ pub fn normalize(state: &mut editor::State) {
         }
     }
     done(state);
+    log::info("{listing.at.len()} vertices' weights now sum to one");
 }
 
 // Auto: weight each listed vertex by how near it is to each bone's segment —
@@ -246,6 +247,7 @@ pub fn smooth(state: &mut editor::State) {
         }
     }
     done(state);
+    log::info("{listing.at.len()} vertices' weights smoothed with their neighbours");
 }
 
 // Which vertices share an edge with which, from the outline and every drawn

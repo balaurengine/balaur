@@ -1,7 +1,7 @@
 //! One bone's edits, from the viewport and the Inspector alike: rename it,
 //! hang it under another bone, and put it back at its rest or keep where it
-//! is as its rest. Each is one undo, and a polygon's skin naming the bone by
-//! path follows it.
+//! is as its rest. Each is one undo, and the skins and inline clip tracks
+//! naming the bone by path follow it.
 
 use editor;
 use history;
@@ -13,9 +13,20 @@ use signals;
 use util;
 use words::components;
 use words::geometry_fields;
+use words::inspector_fields;
+use words::panel_keys;
 use words::project_fields;
 
 const SKELETON: str = "skeleton";
+
+// The `animation` component's keys a track's path is read against.
+const COMPONENT: str = "animation";
+
+const ROOT_NODE: str = "root_node";
+
+const CLIPS: str = "clips";
+
+const TRACKS: str = "tracks";
 
 /// A bone the selection could hang under: what the Inspector's Parent row
 /// lists, and the node it names.
@@ -74,7 +85,7 @@ pub fn rename(state: &mut editor::State, name: str) {
     }
     let was = found.path();
     sceneedit::rename_selected(state, name);
-    retarget_skins(state, was, found.path());
+    retarget(state, was, found.path());
     signals::refill_inspector(state);
 }
 
@@ -99,7 +110,7 @@ pub fn reparent(state: &mut editor::State, label: str) {
     found.set_parent(target);
     keep_rest(found);
     model::reindex(state);
-    retarget_skins(state, was, found.path());
+    retarget(state, was, found.path());
     selection::only(state, model::index_of_node(state, found).or(0));
     history::commit(state);
     signals::refill_inspector(state);
@@ -140,6 +151,68 @@ fn keep_rest(found: Node) {
     found.set_component(component, found.get_component(component));
 }
 
+// What names the bone by path follows it: skins and inline clips' tracks.
+fn retarget(state: &mut editor::State, was: str, now: str) {
+    retarget_skins(state, was, now);
+    retarget_tracks(state, was, now);
+}
+
+// `full` moved from under `was` to under `now`, relative to `base`; nil when
+// it was not under `was` or lands outside `base`.
+fn moved(full: str, was: str, now: str, base: str) -> str? {
+    if full != was && !full.starts_with(was + "/") {
+        return nil;
+    }
+    let after = now + full.slice(was.len(), full.len());
+    if after.starts_with(base) { after.slice(base.len(), after.len()) } else { nil }
+}
+
+/// Every inline animation clip's track aimed at the bone at `was`, or at a
+/// node under it, aims at `now` instead. A clip in a file of its own keeps
+/// its paths.
+pub fn retarget_tracks(state: &mut editor::State, was: str, now: str) {
+    for row in 0..state.nodes.len() {
+        let found = model::node(state, row);
+        if !found.is_valid() || !found.has_component(COMPONENT) {
+            continue;
+        }
+        let table = util::map_or_empty(found.authored(COMPONENT));
+        let library = table[panel_keys::LIBRARY];
+        if library == nil || library.kind() != types::KIND_MAP {
+            continue;
+        }
+        let root_path = table[ROOT_NODE].as_str();
+        let root = if root_path == "" { found } else { found.get_node(root_path) };
+        if !root.is_valid() {
+            continue;
+        }
+        let base = root.path() + "/";
+        let clips: [any] = [];
+        if library[CLIPS].kind() == types::KIND_MAP {
+            for name in library[CLIPS].keys() {
+                clips.push(library[CLIPS][name]);
+            }
+        } else {
+            clips.push(library);
+        }
+        let changed = false;
+        for clip in clips {
+            for track in util::list_or_empty(clip[TRACKS]) {
+                let target = track[inspector_fields::TARGET].as_str();
+                let after = moved(if target == "" { root.path() } else { base + target }, was, now, base);
+                if after != nil {
+                    track[inspector_fields::TARGET] = after.unwrap();
+                    changed = true;
+                }
+            }
+        }
+        if changed {
+            found.set_component(COMPONENT, table);
+        }
+    }
+    model::drop_edited(state);
+}
+
 /// Every polygon skin naming the bone at `was`, or a bone under it, names it
 /// at `now` instead: a rename or a move would leave its weights on nothing.
 pub fn retarget_skins(state: &mut editor::State, was: str, now: str) {
@@ -162,19 +235,15 @@ pub fn retarget_skins(state: &mut editor::State, was: str, now: str) {
             continue;
         }
         let base = root.path() + "/";
-        let moved = false;
+        let changed = false;
         for bone in util::list_or_empty(mesh[geometry_fields::SKIN][geometry_fields::BONES]) {
-            let full = base + bone[project_fields::PATH].as_str();
-            if full != was && !full.starts_with(was + "/") {
-                continue;
-            }
-            let after = now + full.slice(was.len(), full.len());
-            if after.starts_with(base) {
-                bone[project_fields::PATH] = after.slice(base.len(), after.len());
-                moved = true;
+            let after = moved(base + bone[project_fields::PATH].as_str(), was, now, base);
+            if after != nil {
+                bone[project_fields::PATH] = after.unwrap();
+                changed = true;
             }
         }
-        if moved {
+        if changed {
             found.set_component(components::POLYGON, table);
         }
     }

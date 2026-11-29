@@ -119,7 +119,7 @@ tooltip = "How far the brush reaches"
 drag_speed = 0.5
 min = 2.0
 max = 400.0
-prefix = "px"
+prefix = "Radius"
 
 [[nodes]]
 id = "chips_strength"
@@ -134,7 +134,7 @@ tooltip = "How much a stroke adds"
 drag_speed = 0.01
 min = 0.01
 max = 2.0
-prefix = "×"
+prefix = "Strength"
 
 [[nodes]]
 id = "chips_auto"
@@ -191,7 +191,36 @@ tooltip = "How closely a trace follows the texture's alpha"
 drag_speed = 0.1
 min = 0.0
 max = 64.0
-prefix = "px"
+prefix = "Tolerance"
+
+[[nodes]]
+id = "chips_fill"
+name = "Fill"
+parent = "chips_options"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../..", value = "pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "chip"
+tooltip = "Fill the polygon with triangles from its outline and inner points"
+
+[[nodes]]
+id = "chips_clear"
+name = "Clear"
+parent = "chips_options"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../..", value = "pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "chip"
+tooltip = "Take away every polygon drawn on this mesh"
+
+# What a click, a drag and a right click do in the mode or tool in hand.
+[[nodes]]
+id = "chips_hint"
+name = "Hint"
+parent = "chips_options"
+[nodes.widget]
+kind = "label"
+role = "text_caption"
 
 # Shaded, or one channel the engine draws instead.
 [[nodes]]

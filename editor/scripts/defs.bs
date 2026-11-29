@@ -123,9 +123,9 @@ pub fn workspace_name(id: str) -> str {
 // advertises an editor that does not exist. Re-add each on its `gizmo` handler.
 pub fn tools(workspace: str) -> [str] {
     if workspace == tabs::SCENE {
-        [SELECT, MOVE, "rotate", SCALE, "pen", TILES, ZOOM]
+        [SELECT, MOVE, tools::ROTATE, SCALE, "pen", POLYGON, BONE, TILES, ZOOM]
     } else if workspace == tabs::ANIMATION {
-        [SELECT, MOVE, BONE, POLYGON, KEY, ZOOM]
+        [SELECT, MOVE, tools::ROTATE, BONE, POLYGON, KEY, ZOOM]
     } else if workspace == tabs::PHYSICS {
         [SELECT, MOVE, POLYGON, ZOOM]
     } else if workspace == tabs::UI {

@@ -201,8 +201,8 @@ The frame, for any asset:
     Built on branch `claude/asset-rig-24b185`, `test:rig_sprite` and
     `docs/EDITOR-SCREENS.md` section 4g. A drag on a bone with the Rig tool
     turns it, as one `pose bone` step for Record to key. A rename or a
-    reparent moves the skins naming the bone, but not the animation tracks
-    naming it; that is left.
+    reparent moves the skins and inline clip tracks naming the bone; a clip
+    kept in a file of its own keeps its paths.
 
 ## Assets the editor makes
 

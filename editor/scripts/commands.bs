@@ -17,6 +17,7 @@ use model;
 use newnode;
 use pen;
 use polygon;
+use polymirror;
 use populate;
 use recipes;
 use refactor;
@@ -435,7 +436,14 @@ fn run_more(state: &mut editor::State, id: str) {
         CLOSE_PATH => { pen::toggle_closed(state); }
         DUPLICATE => { sceneedit::duplicate_selected(state); }
         command::COPY => { copy(state); }
-        DELETE => { sceneedit::delete_selected(state); }
+        DELETE => {
+            // With points picked in the Polygon tool, Delete takes the points.
+            if state.tool == tools::POLYGON && polygon::has_pick(state) {
+                polygon::remove_picked(state);
+            } else {
+                sceneedit::delete_selected(state);
+            }
+        }
         _ => { run_node(state, id); }
     }
 }
@@ -478,7 +486,7 @@ fn run_with_argument(state: &mut editor::State, id: str) {
     if id.starts_with("mirror_rig:") {
         rig::mirror(state, id.slice(11, id.len()));
     } else if id.starts_with("mirror_vertices:") {
-        polygon::mirror(state, id.slice(16, id.len()));
+        polymirror::mirror(state, id.slice(16, id.len()));
     } else if id.starts_with("align:") {
         let parts = id.split(":");
         arrange::align(state, parts[1].parse_int(), parts[2]);
