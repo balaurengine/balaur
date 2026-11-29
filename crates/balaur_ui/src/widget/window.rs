@@ -371,3 +371,24 @@ pub(crate) fn escape_confined(ctx: &egui::Context, painting: &mut Painting<'_>) 
         painting.edits.push((entity, Edit::Open(false)));
     }
 }
+
+/// A `movable` root that is not a window: a drag on its box where no child
+/// takes the press moves it. Sensed before the children are drawn, so theirs
+/// sit on top and keep their own presses.
+pub(crate) fn drag_root(ui: &egui::Ui, painting: &mut Painting<'_>, root: usize) {
+    let (entity, widget) = (painting.arena[root].entity, &painting.arena[root].widget);
+    let Some(rect) = painting.rects.get(&root).copied() else {
+        return;
+    };
+    let held = ui.interact(
+        rect,
+        egui::Id::unique(("balaur-root-drag", entity)),
+        egui::Sense::drag(),
+    );
+    if held.dragged() {
+        let moved = constrained(painting, widget, rect, held.drag_delta());
+        painting
+            .edits
+            .push((entity, Edit::Moved([moved.x, moved.y])));
+    }
+}

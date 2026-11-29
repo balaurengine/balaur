@@ -28,9 +28,8 @@ animation library and a tile set all open as TOML. Elsewhere:
 - The inspector edits an asset through the node naming it. A type with a
   schema shows its fields under the row, and a material its shader,
   `[features]` and `[params]` (`drawers.bs`, `inspectlines.bs`).
-- The Timeline (`timeline.bs`, `anim.bs`) shows a lane per track and its keys,
-  a ruler and a scrubber. It adds and deletes a key at the playhead, and sets
-  the clip's length and loop mode.
+- The Timeline (`timeline.bs`, `animedit.bs`, `curves.bs`, `onion.bs`) edits
+  a clip or an `animation_library` file: steps 11 to 16a below.
 - The State machine dock lists states and transitions as rows.
 - The Tiles tool paints from a palette, with terrains and layers, and sets a
   tile Solid, One-way or Blocks light.
@@ -105,9 +104,10 @@ The frame, for any asset:
    fits. It draws the checker, a pixel grid when zoomed in, and rulers in pixels.
    The image, sprite sheet, tile set and glyph grid draw on it. Done when
    each of those zooms and pans the same way in a self-test.
-5. **The transport.** Play, pause, loop, the time, a scrubber and a speed,
-   for anything that plays. The audio viewer, the Timeline, a sprite sheet's
-   tags and a model's clips use it. Done when space plays and pauses in each.
+5. **The transport.** Built for the Timeline: `transport.bs` and
+   `scenes/items/transport.toml`, its calls in `EDITOR-SCREENS.md` §5b, held
+   by `test:transport`. Left: the audio viewer, a sprite sheet's tags and a
+   model's clips mount it, each in its own step.
 6. **New from nothing.** A host call `assets.types()` lists the registered
    types, each with its directory and whether it has a schema. The Assets
    dock's New menu lists them, and the new file opens at once. Done when a
@@ -137,31 +137,26 @@ The frame, for any asset:
 
 ## Animation
 
-11. **The Timeline plays.** The transport under the lanes plays,
-    pauses and loops the clip on its own, with the scene held. A clip
-    picker lists `anim::clip_names` with New, Rename, Duplicate and Delete.
-12. **Keys are things.** A key is picked with a click and a box, moved
-    with a drag, snapped to frames or to other keys, and copied and
-    pasted at the playhead. The inspector shows a picked key's time, value
-    and `ease`, and the track's `interpolation`.
-13. **Any property is a track.** A plus on a lane head lists the selected
-    node's animatable properties: transform parts, `visible`, `tint` and
-    `<component>/<property>`. A key icon beside an inspector row keys that
-    property at the playhead. A lane can be removed, muted, soloed and
-    moved, and a method track draws its calls by name.
-14. **Time can be read.** The wheel zooms the time axis and a drag pans it.
-    The ruler reads seconds or frames, and a frame rate is set on the clip.
-15. **A library is a document.** An `animation_library` file opens in the
-    Timeline against a preview player, so a clip is edited with no scene
-    naming it.
-16. **Curve editor and onion skin.** A curve view under the lanes draws
-    each track's channels as curves against time. A segment's easing is
-    edited by dragging a handle at the key. The named easings
-    (`animation::ease_names`) stay the storage: a drag picks the nearest
-    one, so the file stays readable. Onion skin ghosts the posed rig at the
-    previous and next keys behind the viewport, from the sampler the
-    preview uses. Done when a handle drag changes a key's easing through
-    history, and a self-test shoots both.
+11. **The Timeline plays.** Built: the play bar under the lanes plays,
+    pauses and loops the clip with the scene held, and the clip picker has
+    New, Rename, Duplicate and Delete. `test:timeline_play`, `test:clips`.
+12. **Keys are things.** Built: a click and a box pick, a drag moves and
+    snaps, copy and paste land at the playhead, and the inspector shows the
+    picked key's rows. `test:keys`.
+13. **Any property is a track.** Built: a lane head's plus, a key icon on an
+    inspector row, remove, mute, solo, move, and method tracks drawn by
+    name. `test:tracks`.
+14. **Time can be read.** Built: the wheel zooms, a middle drag pans, the
+    ruler reads frames, and `fps` on the clip sets their rate. `test:time_view`.
+15. **A library is a document.** Built: an `animation_library` file from the
+    Assets dock opens in the Timeline, written at each edit and undone through
+    `history`. The preview player is the selection's own; a preview of its
+    own waits on open question 1. `test:anim_library`.
+16. **Curve editor and onion skin.** Built: the curve view and its ease
+    handles, and the onion skin from the player's own pose. `test:curves`.
+16a. **Record.** Built: while the Record chip is lit, every edit to a node
+    under the player keys what it changed at the playhead, a bone its
+    rotation alone, in the edit's own undo step. `test:record`.
 
 ```
 ┌ Timeline ─────────────────────────────────────────────────────────────┐
@@ -185,7 +180,7 @@ The frame, for any asset:
     with a breadcrumb back. While the game runs, the live state lights and
     a blend draws its progress along the arrow. Done: `test:machine_graph`,
     `test:machine_pick`, `test:machine_nested` and `test:machine_live`, and
-    `docs/EDITOR-SCREENS.md` §5a; a box's place is the machine's `[positions]`.
+    `docs/EDITOR-SCREENS.md` §5c; a box's place is the machine's `[positions]`.
 
 ## Assets the editor makes
 
@@ -262,15 +257,24 @@ The frame, for any asset:
     - `voxels` shows its cells, with a brush that adds and removes them.
     - A `skeleton_profile` shows its bones at rest, and the Bone map dock
       can pick one in place of the built-in humanoid.
+    Done. `geometry.bs` opens each as a preview in the scene tab, built from
+    the file and never saved as a scene; `geobrush.bs` and `pen3d.bs` edit
+    it, and `history::note_file` makes each edit one undo. Tested by
+    `test:mesh_preview`, `test:path3d`, `test:heightfield`, `test:voxels`
+    and `test:skeleton_profile`.
 
 ## Project data
 
 24. **Input map.** `[input.actions]` in `project.toml` as a table: an
     action per row with its keys, buttons and axes as chips. A chip is added
-    by pressing the input, through the Input overlay's capture.
+    by pressing the input, through the Input overlay's capture. Done:
+    `inputmap.bs`, a centre tab from the mark menu and the palette, tested
+    by `test:input_map`.
 25. **Translations.** `strings/<locale>.toml` as one table, keys down and
     locales across. A missing entry is marked, and a column is added per new
-    locale.
+    locale. Done: `translations.bs`, with a Missing only chip, opened
+    from the mark menu, the palette and any `strings/*.toml` in the Assets
+    dock, tested by `test:translations`.
 26. **Pictures on cards.** The Assets dock draws an image's card as the
     image. A material, a model and a scene each get a picture drawn once and
     kept in the editor's data folder, dropped when the file changes.

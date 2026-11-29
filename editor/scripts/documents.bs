@@ -1,0 +1,315 @@
+// The open documents, a tab each in the order they opened: `scene:<path>`,
+// `file:<path>`, `script` and `events`. `state.doctab` is the kind showing.
+
+use editor;
+use history;
+use model;
+use parked;
+use selection;
+use shell;
+use signals;
+use unsaved;
+use util;
+use window;
+use words::asset_kinds;
+use words::tabs;
+
+const SCENE_ID: str = "scene:";
+const FILE_ID: str = "file:";
+
+// A tab tile's name: its place in the bar. A key cannot hold the `/` a path does.
+const TILE: str = "t";
+
+/// What a file opens in, by its name: `CODE` and `TEXT` in the code sheet,
+/// the rest in a viewer.
+pub const SCENE: str = "scene";
+pub const CODE: str = "code";
+pub const TEXT: str = "text";
+pub const IMAGE: str = "image";
+pub const FONT: str = "font";
+pub const AUDIO: str = "audio";
+pub const MODEL: str = "model";
+pub const OTHER: str = "other";
+
+const SCRIPT_FILE: str = ".bs";
+const SHADER_FILE: str = ".wesl";
+const SHADER_TEXT: str = ".wgsl";
+const SETTINGS_FILE: str = ".toml";
+const JSON_FILE: str = ".json";
+const NODES: str = "nodes";
+
+// The code sheet's languages.
+const BS: str = "bs";
+const WESL: str = "wesl";
+const TOML: str = "toml";
+const JSON: str = "json";
+const PLAIN: str = "text";
+
+// Files that are words to read, opened as text.
+fn text_endings() -> [str] {
+    [".md", ".txt", ".csv", ".po", ".cfg", ".ini", ".yml", ".yaml", ".gitignore", ".html", ".css", ".js", ".log"]
+}
+
+pub fn scene_id(rel: str) -> str {
+    SCENE_ID + rel
+}
+
+pub fn file_id(rel: str) -> str {
+    FILE_ID + rel
+}
+
+/// The path a scene's or a file's id names, or "" for the other tabs.
+pub fn path_of(id: str) -> str {
+    if id.starts_with(SCENE_ID) {
+        return id.slice(SCENE_ID.len(), id.len());
+    }
+    if id.starts_with(FILE_ID) {
+        return id.slice(FILE_ID.len(), id.len());
+    }
+    ""
+}
+
+pub fn is_open(state: editor::State, id: str) -> bool {
+    for open in state.open_docs {
+        if open == id {
+            return true;
+        }
+    }
+    false
+}
+
+/// Give a document its tab, last in the bar, when it has none.
+pub fn add(state: &mut editor::State, id: str) {
+    if !is_open(state, id) {
+        state.open_docs.push(id);
+        signals::bars(state);
+    }
+}
+
+fn without(state: &mut editor::State, id: str) {
+    let left: [str] = [];
+    for open in state.open_docs {
+        if open != id {
+            left.push(open);
+        }
+    }
+    state.open_docs = left;
+    signals::bars(state);
+}
+
+/// The id of the document showing, or "" with none.
+pub fn showing(state: editor::State) -> str {
+    if state.doctab == tabs::SCENE {
+        return scene_id(state.scene_rel);
+    }
+    if state.doctab == tabs::FILE {
+        return file_id(state.file_rel);
+    }
+    state.doctab
+}
+
+/// Show an open document by its id.
+pub fn show(state: &mut editor::State, id: str) {
+    if id.starts_with(SCENE_ID) {
+        model::open_scene(state, path_of(id));
+    } else if id.starts_with(FILE_ID) {
+        show_file(state, path_of(id));
+    } else {
+        shell::open_doc(state, id);
+    }
+}
+
+fn show_file(state: &mut editor::State, rel: str) {
+    add(state, file_id(rel));
+    state.file_rel = rel;
+    shell::open_doc(state, tabs::FILE);
+}
+
+/// Open a project file in what suits it: a scene, or a model as a scene of
+/// its own, in the viewport; code and text in the code sheet; the rest in a
+/// viewer.
+pub fn open_path(state: &mut editor::State, rel: str) {
+    let kind = kind_of(state, rel);
+    if kind == SCENE || kind == MODEL {
+        model::open_scene(state, rel);
+    } else {
+        show_file(state, rel);
+    }
+}
+
+/// Whether a scene tab shows a model file rather than a scene file: read-only,
+/// built from `preview_text`, and never written.
+pub fn is_model(rel: str) -> bool {
+    rel != "" && !rel.to_lower().ends_with(SETTINGS_FILE)
+}
+
+/// A model shown as a scene of its own: the model at the origin, lit.
+pub fn preview_text(rel: str) -> str {
+    "[[nodes]]\nid = \"preview\"\nname = \"{util::last_segment(rel)}\"\n\n[nodes.mesh]\nsource = {{ source = \"{rel}\" }}\n\n"
+        + "[[nodes]]\nid = \"preview_light\"\nname = \"Light\"\nparent = \"preview\"\n\n[nodes.transform]\nposition = [4, 7, 4]\nrotation_euler = [-0.87266, 0.69813, 0]\n\n[nodes.light3d]\nkind = \"directional\"\nintensity = 3\n\n"
+        + "[[nodes]]\nid = \"preview_environment\"\nname = \"Environment\"\nparent = \"preview\"\n\n[nodes.environment]\nambient_color = \"#636970\"\n"
+}
+
+/// What a project file opens as.
+pub fn kind_of(state: editor::State, rel: str) -> str {
+    let lower = rel.to_lower();
+    if lower.ends_with(SCRIPT_FILE) || lower.ends_with(SHADER_FILE) || lower.ends_with(SHADER_TEXT) {
+        return CODE;
+    }
+    if lower.ends_with(SETTINGS_FILE) {
+        let parsed = toml::parse(fs::read(state.game_root + "/" + rel).or(""));
+        return if parsed != nil && parsed[NODES] != nil { SCENE } else { TEXT };
+    }
+    if lower.ends_with(JSON_FILE) {
+        return TEXT;
+    }
+    for ending in text_endings() {
+        if lower.ends_with(ending) {
+            return TEXT;
+        }
+    }
+    let imported = assets::kind_of(rel);
+    if imported == asset_kinds::TEXTURE {
+        IMAGE
+    } else if imported == asset_kinds::FONT {
+        FONT
+    } else if imported == asset_kinds::AUDIO {
+        AUDIO
+    } else if imported == asset_kinds::MODEL {
+        MODEL
+    } else {
+        OTHER
+    }
+}
+
+/// The language the code sheet colours a file in.
+pub fn language_of(rel: str) -> str {
+    let lower = rel.to_lower();
+    if lower.ends_with(SCRIPT_FILE) {
+        BS
+    } else if lower.ends_with(SHADER_FILE) || lower.ends_with(SHADER_TEXT) {
+        WESL
+    } else if lower.ends_with(SETTINGS_FILE) {
+        TOML
+    } else if lower.ends_with(JSON_FILE) {
+        JSON
+    } else {
+        PLAIN
+    }
+}
+
+/// Close a document. A scene with unsaved edits is shown and asked about
+/// first; what shows after is the last tab left, or nothing.
+pub fn close(state: &mut editor::State, id: str) {
+    let scene = path_of(id);
+    if id.starts_with(SCENE_ID) && parked::dirty(state, scene) {
+        model::open_scene(state, scene);
+        state.closing = id;
+        window::show(state, unsaved::SHEET);
+        return;
+    }
+    drop_doc(state, id);
+}
+
+/// Close a document without asking.
+pub fn drop_doc(state: &mut editor::State, id: str) {
+    let was = showing(state);
+    if id.starts_with(SCENE_ID) {
+        let rel = path_of(id);
+        if rel == state.scene_rel {
+            close_scene(state);
+        } else {
+            parked::forget(state, rel);
+        }
+    }
+    without(state, id);
+    if was != id {
+        return;
+    }
+    if state.open_docs.len() == 0 {
+        state.doctab = "";
+        signals::inspector(state);
+        shell::left_documents(state);
+        return;
+    }
+    show(state, state.open_docs[state.open_docs.len() - 1]);
+}
+
+/// One tab of the bar: its tile's name and what it shows.
+pub struct Tab {
+    internal tile: str,
+    internal id: str,
+    internal label: str,
+    internal kind: str,
+    internal active: bool,
+}
+
+/// The bar's tabs, in their order.
+pub fn tabs_of(state: editor::State) -> [Tab] {
+    let lit = showing(state);
+    let out: [Tab] = [];
+    for at in 0..state.open_docs.len() {
+        let id = state.open_docs[at];
+        out.push(Tab { tile: TILE + "{at}", id: id, label: label_of(state, id), kind: tab_kind(state, id), active: id == lit });
+    }
+    out
+}
+
+/// The document a tile names, or "" for none.
+pub fn id_of_tile(state: editor::State, tile: str) -> str {
+    for tab in tabs_of(state) {
+        if tab.tile == tile {
+            return tab.id;
+        }
+    }
+    ""
+}
+
+/// The tile of an open document, or "" when it has none.
+pub fn tile_of(state: editor::State, id: str) -> str {
+    for tab in tabs_of(state) {
+        if tab.id == id {
+            return tab.tile;
+        }
+    }
+    ""
+}
+
+fn tab_kind(state: editor::State, id: str) -> str {
+    if id.starts_with(SCENE_ID) {
+        SCENE
+    } else if id.starts_with(FILE_ID) {
+        kind_of(state, path_of(id))
+    } else {
+        id
+    }
+}
+
+// A tab's words: the file's name, and a dot while it has unsaved edits.
+fn label_of(state: editor::State, id: str) -> str {
+    let unsaved = " ●";
+    if id.starts_with(SCENE_ID) {
+        let rel = path_of(id);
+        return util::last_segment(rel) + (if parked::dirty(state, rel) { unsaved } else { "" });
+    }
+    if id.starts_with(FILE_ID) {
+        let rel = path_of(id);
+        return util::last_segment(rel) + (if state.script_dirty.has(state.game_root + "/" + rel) { unsaved } else { "" });
+    }
+    ""
+}
+
+/// Put the scene away: what a closed scene tab leaves, the tree and the
+/// viewport empty, as a run with no project has them.
+pub fn close_scene(state: &mut editor::State) {
+    log::info("closed " + state.scene_rel);
+    state.scene_rel = "";
+    state.scene_path = "";
+    state.scene_disk = "";
+    state.scene_doc = {};
+    model::clear_scene(state);
+    selection::clear(state);
+    history::reset(state);
+    signals::inspector(state);
+    signals::outline(state);
+}

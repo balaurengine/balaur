@@ -1,0 +1,310 @@
+//! The Timeline's curve view: a track's channels drawn against time under
+//! the lanes, as the engine samples them, with a handle on each segment that
+//! sets the easing of the key it arrives at. A drag picks the nearest named
+//! easing (`animation::ease_names`), so the file keeps a name.
+
+use anim;
+use animedit;
+use editor;
+use history;
+use style;
+use timeline;
+use util;
+use words::components;
+use words::dock_fields;
+use words::fields;
+use words::layout_fields;
+use words::log_fields;
+use words::roles;
+
+const PLOT: str = "Editor/Shell/Body/Centre/Bottom/Timeline/Body/Curves/Plot";
+const HEAD: str = "Editor/Shell/Body/Centre/Bottom/Timeline/Body/Curves/Head";
+const CAPTION: str = "Editor/Shell/Body/Centre/Bottom/Timeline/Body/Curves/Head/Says";
+const DOT_SCENE: str = "scenes/items/curve_dot.toml";
+const HANDLE_SCENE: str = "scenes/items/curve_handle.toml";
+const DOT: str = "d";
+const HANDLE: str = "h";
+const EASE: str = "ease";
+const LINEAR: str = "linear";
+const STEP: str = "step";
+const CUBIC: str = "cubic";
+// Pixels between two samples of a curve, and lanes the view is tall.
+const SAMPLE_PIXELS: float = 4.0;
+const LANES_TALL: float = 4.0;
+// Where along a segment its handle sits: a third of the way, where the
+// named easings differ most.
+const HANDLE_AT: float = 0.333;
+// A press this close to a handle, in pixels, takes it.
+const NEAR: float = 8.0;
+
+/// The track the curve view draws: the picked key's, else the first that
+/// keys a property, else none (-1).
+pub fn shown_track(state: editor::State, definition: any) -> int {
+    let tracks = anim::tracks(definition);
+    if state.anim.picked.len() > 0 && state.anim.picked[0][0] < tracks.len() && !anim::is_method_track(tracks[state.anim.picked[0][0]]) {
+        return state.anim.picked[0][0];
+    }
+    for index in 0..tracks.len() {
+        if !anim::is_method_track(tracks[index]) {
+            return index;
+        }
+    }
+    -1
+}
+
+/// How tall the plot is drawn.
+pub fn plot_height(state: editor::State) -> float {
+    style::role_size_in_pixels(state, roles::LAYOUT_LANE, layout_fields::HEIGHT, 20.0) * LANES_TALL
+}
+
+/// A key's value as numbers, one a channel: a toggle is 0 or 1.
+pub fn channels(value: any) -> [float] {
+    if value == nil {
+        return [];
+    }
+    if value.kind() == types::KIND_LIST {
+        let out: [float] = [];
+        for part in value {
+            out.push(part.as_float());
+        }
+        return out;
+    }
+    if value.kind() == types::KIND_BOOL {
+        return [if value.as_bool() { 1.0 } else { 0.0 }];
+    }
+    return [value.as_float()];
+}
+
+/// Track `track`'s value at second `time`, channel by channel, as the engine
+/// samples it: held before the first key and after the last, eased into each.
+pub fn sample(track: any, time: float) -> [float] {
+    let keys = util::list_or_empty(track[fields::KEYS]);
+    if keys.len() == 0 {
+        return [];
+    }
+    if time <= keys[0][log_fields::TIME].as_float() || keys.len() == 1 {
+        return channels(keys[0][fields::VALUE]);
+    }
+    let last = keys.len() - 1;
+    if time >= keys[last][log_fields::TIME].as_float() {
+        return channels(keys[last][fields::VALUE]);
+    }
+    let index = 0;
+    while index < last - 1 && keys[index + 1][log_fields::TIME].as_float() <= time {
+        index += 1;
+    }
+    let start = keys[index][log_fields::TIME].as_float();
+    let end = keys[index + 1][log_fields::TIME].as_float();
+    let u = if end > start { (time - start) / (end - start) } else { 1.0 };
+    let curve = keys[index + 1][EASE];
+    let eased = if curve == nil { u } else { animation::ease(curve.as_str(), u) };
+    let from = channels(keys[index][fields::VALUE]);
+    let to = channels(keys[index + 1][fields::VALUE]);
+    let mode = timeline::track_interpolation(track);
+    if mode == STEP {
+        return from;
+    }
+    let before = channels(keys[util::int_max(index - 1, 0)][fields::VALUE]);
+    let after = channels(keys[util::int_min(index + 2, last)][fields::VALUE]);
+    let out: [float] = [];
+    for channel in 0..util::int_min(from.len(), to.len()) {
+        if mode == CUBIC && channel < before.len() && channel < after.len() {
+            out.push(catmull(before[channel], from[channel], to[channel], after[channel], eased));
+        } else {
+            out.push(from[channel] + (to[channel] - from[channel]) * eased);
+        }
+    }
+    out
+}
+
+// A Catmull-Rom spline through `b` and `c`, steered by `a` and `d`.
+fn catmull(a: float, b: float, c: float, d: float, u: float) -> float {
+    let u2 = u * u;
+    0.5 * (2.0 * b + (c - a) * u + (2.0 * a - 5.0 * b + 4.0 * c - d) * u2 + (3.0 * b - a - 3.0 * c + d) * u2 * u)
+}
+
+/// The value range the plot is read against, for a track's keys and curve.
+pub struct Range {
+    internal low: float,
+    internal high: float,
+    internal height: float,
+}
+
+fn range_of(state: editor::State, track: any, at: timeline::View) -> Range {
+    let low = 1e9;
+    let high = -1e9;
+    let x = 0.0;
+    while x <= at.width {
+        for value in sample(track, timeline::time_of(at, x)) {
+            low = math::min(low, value);
+            high = math::max(high, value);
+        }
+        x += SAMPLE_PIXELS * 4.0;
+    }
+    for key in util::list_or_empty(track[fields::KEYS]) {
+        for value in channels(key[fields::VALUE]) {
+            low = math::min(low, value);
+            high = math::max(high, value);
+        }
+    }
+    if high < low {
+        low = 0.0;
+        high = 1.0;
+    }
+    // A flat curve reads in the middle; the rest keep a margin top and foot.
+    let margin = math::max((high - low) * 0.1, 0.5);
+    Range { low: low - margin, high: high + margin, height: plot_height(state) }
+}
+
+fn y_of(range: Range, value: float) -> float {
+    range.height * (1.0 - (value - range.low) / (range.high - range.low))
+}
+
+/// A segment's handle: the key it arrives at, where it sits, the share of
+/// the way it eases at the handle, and how many pixels a full share spans.
+pub struct Handle {
+    internal key: int,
+    internal x: float,
+    internal y: float,
+    internal share: float,
+    internal span: float,
+}
+
+/// The handles of track `track`'s segments in the plot, for channel 0.
+pub fn handles(state: editor::State, track: any, at: timeline::View) -> [Handle] {
+    let range = range_of(state, track, at);
+    let keys = util::list_or_empty(track[fields::KEYS]);
+    let out: [Handle] = [];
+    if timeline::track_interpolation(track) == STEP {
+        return out;
+    }
+    for key in 1..keys.len() {
+        let start = keys[key - 1][log_fields::TIME].as_float();
+        let end = keys[key][log_fields::TIME].as_float();
+        let from = channels(keys[key - 1][fields::VALUE]);
+        let to = channels(keys[key][fields::VALUE]);
+        if from.len() == 0 || to.len() == 0 {
+            continue;
+        }
+        let curve = keys[key][EASE];
+        let share = if curve == nil { HANDLE_AT } else { animation::ease(curve.as_str(), HANDLE_AT) };
+        let y_from = y_of(range, from[0]);
+        let y_to = y_of(range, to[0]);
+        let span = if math::abs(y_to - y_from) > 4.0 { y_to - y_from } else { -range.height / 2.0 };
+        let base = if math::abs(y_to - y_from) > 4.0 { y_from } else { range.height * 0.75 };
+        out.push(Handle { key: key, x: timeline::x_of(at, start + (end - start) * HANDLE_AT), y: base + span * share, share: share, span: span });
+    }
+    out
+}
+
+/// Fill the curve view for the shown track: a dot every few pixels per
+/// channel, coloured by channel, and a handle per segment.
+pub fn fill(state: &mut editor::State, definition: any, at: timeline::View) {
+    let plot = scene::root().get_node(PLOT);
+    if !plot.is_valid() {
+        return;
+    }
+    plot.widget.width = at.width;
+    plot.widget.height = plot_height(state);
+    // The caption column is as wide as a lane's head, so the plot sits
+    // under the keys it draws.
+    let gap = style::role_size_in_pixels(state, roles::LAYOUT_DOCK, layout_fields::GAP, 0.0);
+    let head = scene::root().get_node(HEAD);
+    if head.is_valid() {
+        head.widget.width = math::max(at.x - gap, 0.0);
+    }
+    let index = shown_track(state, definition);
+    if index < 0 {
+        scene::repeat(plot, []);
+        util::set_text(CAPTION, "no track keys a property");
+        return;
+    }
+    let track = anim::tracks(definition)[index];
+    util::set_text(CAPTION, "{anim::track_label(track)} · {timeline::track_interpolation(track)}");
+    let range = range_of(state, track, at);
+    let points: [[float]] = [];
+    let x = 0.0;
+    while x <= at.width {
+        let values = sample(track, timeline::time_of(at, x));
+        for channel in 0..util::int_min(values.len(), 4) {
+            points.push([x, y_of(range, values[channel]), channel as float]);
+        }
+        x += SAMPLE_PIXELS;
+    }
+    let grips = handles(state, track, at);
+    let items: [scene::RepeatItem] = [];
+    for point in 0..points.len() {
+        items.push(scene::RepeatItem { key: "{DOT}{point}", scene: DOT_SCENE });
+    }
+    for grip in 0..grips.len() {
+        items.push(scene::RepeatItem { key: "{HANDLE}{grip}", scene: HANDLE_SCENE });
+    }
+    let made = scene::repeat(plot, items);
+    let dot = style::role_size_in_pixels(state, roles::MARK_CURVE_0, layout_fields::WIDTH, 3.0) / 2.0;
+    let roles_of = [roles::MARK_CURVE_0, roles::MARK_CURVE_1, roles::MARK_CURVE_2, roles::MARK_CURVE_3];
+    for point in 0..points.len() {
+        let node = made[point];
+        node.widget.role = roles_of[points[point][2] as int];
+        node.patch_component(components::WIDGET, { dock_fields::INSET: [points[point][0] - dot, points[point][1] - dot, -1.0, -1.0] });
+    }
+    let half = style::role_size_in_pixels(state, roles::MARK_HANDLE, layout_fields::WIDTH, 9.0) / 2.0;
+    for grip in 0..grips.len() {
+        let node = made[points.len() + grip];
+        let curve = util::list_or_empty(track[fields::KEYS])[grips[grip].key][EASE];
+        node.widget.tooltip = if curve == nil { LINEAR } else { curve.as_str() };
+        node.widget.role = if animedit::is_picked(state, index, grips[grip].key) { roles::MARK_HANDLE_PICKED } else { roles::MARK_HANDLE };
+        node.patch_component(components::WIDGET, { dock_fields::INSET: [grips[grip].x - half, grips[grip].y - half, -1.0, -1.0] });
+    }
+}
+
+/// A press on the plot at `x`, `y`: a handle there starts an easing drag.
+pub fn press(state: &mut editor::State, definition: any, at: timeline::View, x: float, y: float) {
+    let index = shown_track(state, definition);
+    if index < 0 {
+        return;
+    }
+    let track = anim::tracks(definition)[index];
+    for grip in handles(state, track, at) {
+        if math::abs(grip.x - x) < NEAR && math::abs(grip.y - y) < NEAR {
+            animedit::pick(state, index, grip.key, false);
+            state.anim.drag = anim::Drag { kind: timeline::EASE, x: x, y: y, times: [index as float, grip.key as float, grip.span], from: grip.share, moved: true };
+            return;
+        }
+    }
+}
+
+/// The easing handle dragged to `y`: the key takes the named easing whose
+/// share at the handle is nearest where it was dragged.
+pub fn drag_ease(state: &mut editor::State, definition: any, drag: anim::Drag, y: float) {
+    if drag.times.len() < 3 || drag.times[2] == 0.0 {
+        return;
+    }
+    let wanted = drag.from + (y - drag.y) / drag.times[2];
+    let name = nearest_ease(wanted);
+    let track = drag.times[0] as int;
+    let key = drag.times[1] as int;
+    let held = animedit::key_at(definition, track, key);
+    let now = if held == nil || held[EASE] == nil { LINEAR } else { held[EASE].as_str() };
+    if now != name {
+        animedit::set_key(state, track, key, EASE, name);
+    }
+}
+
+/// The named easing, or linear, whose share at the handle is nearest `share`.
+pub fn nearest_ease(share: float) -> str {
+    let best = LINEAR;
+    let gap = math::abs(share - HANDLE_AT);
+    for name in animation::ease_names() {
+        let at = animation::ease(name, HANDLE_AT);
+        if math::abs(at - share) < gap - 1e-6 {
+            gap = math::abs(at - share);
+            best = name;
+        }
+    }
+    best
+}
+
+/// An easing drag let go: its edits are one undo step.
+pub fn finish_ease(state: &mut editor::State) {
+    history::commit(state);
+}

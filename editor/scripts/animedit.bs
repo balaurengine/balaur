@@ -1,0 +1,672 @@
+//! What the Timeline edits in a clip, each an undo step through
+//! `anim::record`: the library's clips, the keys picked, and the tracks.
+//! The Timeline's panel and the inspector's key rows call these; nothing
+//! here draws.
+
+use anim;
+use defs;
+use docks;
+use editor;
+use history;
+use model;
+use shell;
+use signals;
+use util;
+use words::changes;
+use words::command;
+use words::components;
+use words::datatypes;
+use words::fields;
+use words::inspector_fields;
+use words::log_fields;
+use words::schema_fields;
+
+const EASE: str = "ease";
+/// What the clipboard holds while copied keys wait for a paste: the keys
+/// stay in the editor, so a paste of text elsewhere is not keys.
+pub const KEYS_ON_CLIPBOARD: str = "balaur:timeline-keys";
+const GROUP: str = "clips";
+const INTERPOLATION: str = "interpolation";
+const NEW_CLIP: str = "clip";
+const COPY: str = "_copy";
+const LINEAR: str = "linear";
+const TINT: str = "tint";
+const TRACKS: str = "tracks";
+const VISIBLE: str = "visible";
+// A clip made from nothing runs this long, and loops.
+const NEW_LENGTH: float = 1.0;
+
+/// The library's group of clips, made where the document has none; nil for
+/// a document that is itself one clip.
+fn clip_group(doc: any) -> any {
+    if doc[TRACKS] != nil || doc[fields::LENGTH] != nil {
+        return nil;
+    }
+    for key in doc.keys() {
+        let group = doc[key];
+        if group.kind() == types::KIND_MAP {
+            for name in group.keys() {
+                if group[name].kind() == types::KIND_MAP {
+                    return group;
+                }
+            }
+        }
+    }
+    if doc[GROUP] == nil {
+        doc[GROUP] = {};
+    }
+    doc[GROUP]
+}
+
+/// A name no clip in `group` has: `base`, else `base_2`, `base_3`.
+fn free_name(group: any, base: str) -> str {
+    if group[base] == nil {
+        return base;
+    }
+    let count = 2;
+    while group["{base}_{count}"] != nil {
+        count += 1;
+    }
+    "{base}_{count}"
+}
+
+pub fn show_clip(state: &mut editor::State, name: str) {
+    anim::shown_clip_moved(state);
+    state.anim.clip = name;
+    anim::seek(state, 0.0);
+    anim::arm(state);
+    signals::changed(state, changes::TIMELINE);
+    signals::inspector(state);
+}
+
+/// The library file at `rel` as a document: its clips in the Timeline, over
+/// the selection's player as the preview where it has one.
+pub fn open_library(state: &mut editor::State, rel: str) {
+    anim::save(state);
+    state.anim.library = rel;
+    state.clip = nil;
+    anim::shown_clip_moved(state);
+    let names = anim::clip_names(state);
+    state.anim.clip = if names.len() > 0 { names[0] } else { "" };
+    state.anim.playing = false;
+    shell::set_workspace(state, defs::WORKSPACE_ANIMATION);
+    docks::show(state, command::TIMELINE);
+    anim::seek(state, 0.0);
+    anim::arm(state);
+    signals::changed(state, changes::TIMELINE);
+    log::info("{rel} opened in the Timeline");
+}
+
+/// Back from a library to the selection's player and its clip.
+pub fn close_library(state: &mut editor::State) {
+    if !anim::in_library(state) {
+        return;
+    }
+    anim::save(state);
+    state.anim.library = "";
+    state.clip = nil;
+    anim::shown_clip_moved(state);
+    state.anim.playing = false;
+    anim::arm(state);
+    signals::changed(state, changes::TIMELINE);
+}
+
+/// Whether the file at `rel` is an animation library, by the `type` it says.
+pub fn is_library_file(state: editor::State, rel: str) -> bool {
+    if !rel.ends_with(".toml") {
+        return false;
+    }
+    let path = util::engine_path(state.game_root, rel);
+    if !fs::exists(path) {
+        return false;
+    }
+    let doc = toml::parse(fs::read(path).or(""));
+    doc != nil && doc.kind() == types::KIND_MAP && doc[fields::TYPE].as_str() == LIBRARY_TYPE
+}
+
+const LIBRARY_TYPE: str = "animation_library";
+
+/// A clip from nothing beside the others, shown at once.
+pub fn new_clip(state: &mut editor::State) {
+    let doc = anim::document(state);
+    if doc == nil {
+        anim::ensure_clip(state);
+        return;
+    }
+    let group = clip_group(doc);
+    if group == nil {
+        log::warn("this file is one clip: a second needs a library, `[clips.<name>]`");
+        return;
+    }
+    anim::record(state, "new clip");
+    let name = free_name(group, NEW_CLIP);
+    group[name] = { fields::LENGTH: NEW_LENGTH, schema_fields::LOOP_MODE: animation::LOOP_LINEAR };
+    anim::touch(state);
+    show_clip(state, name);
+}
+
+/// A copy of the shown clip, under a name of its own, shown at once.
+pub fn duplicate_clip(state: &mut editor::State) {
+    let doc = anim::document(state);
+    let shown = anim::definition(state);
+    let group = if doc == nil { nil } else { clip_group(doc) };
+    if shown == nil || group == nil {
+        return;
+    }
+    anim::record(state, "duplicate clip");
+    let name = free_name(group, shown_name(state) + COPY);
+    group[name] = util::deep(shown);
+    anim::touch(state);
+    show_clip(state, name);
+}
+
+/// The shown clip's name, `name` written in its place among the others.
+/// What started it, the player's `autoplay`, follows the rename.
+pub fn rename_clip(state: &mut editor::State, name: str) {
+    let doc = anim::document(state);
+    let group = if doc == nil { nil } else { clip_group(doc) };
+    let old = shown_name(state);
+    let wanted = name.trim();
+    if group == nil || wanted == "" || wanted == old || group[old] == nil {
+        return;
+    }
+    if group[wanted] != nil {
+        log::warn("a clip called '{wanted}' is in this library already");
+        return;
+    }
+    anim::record(state, "rename clip");
+    let keys = group.keys();
+    let held: any = {};
+    for key in keys {
+        held[key] = group[key];
+        group.remove(key);
+    }
+    for key in keys {
+        group[if key == old { wanted } else { key }] = held[key];
+    }
+    let owner = anim::player(state);
+    let animation_component = anim::component(state, owner.found);
+    if animation_component != nil && animation_component[anim::AUTOPLAY_KEY].as_str() == old && !anim::in_library(state) {
+        animation_component[anim::AUTOPLAY_KEY] = wanted;
+    }
+    state.anim.clip = wanted;
+    anim::touch(state);
+}
+
+/// The shown clip taken out of the library; the next one is shown. The last
+/// clip stays: a library with none is no library.
+pub fn delete_clip(state: &mut editor::State) {
+    let doc = anim::document(state);
+    let group = if doc == nil { nil } else { clip_group(doc) };
+    let old = shown_name(state);
+    if group == nil || group[old] == nil {
+        return;
+    }
+    let names = group.keys();
+    if names.len() < 2 {
+        log::warn("'{old}' is the library's only clip");
+        return;
+    }
+    anim::record(state, "delete clip");
+    group.remove(old);
+    let next = group.keys()[0];
+    let owner = anim::player(state);
+    let animation_component = anim::component(state, owner.found);
+    if animation_component != nil && animation_component[anim::AUTOPLAY_KEY].as_str() == old && !anim::in_library(state) {
+        animation_component[anim::AUTOPLAY_KEY] = next;
+    }
+    state.anim.clip = next;
+    anim::touch(state);
+    show_clip(state, next);
+}
+
+/// The name of the clip the Timeline shows.
+pub fn shown_name(state: editor::State) -> str {
+    anim::clip_name(state, anim::player(state).found)
+}
+
+/// The key `key` of track `track`, or nil.
+pub fn key_at(clip_definition: any, track: int, key: int) -> any {
+    let tracks = anim::tracks(clip_definition);
+    if track < 0 || track >= tracks.len() {
+        return nil;
+    }
+    let keys = util::list_or_empty(tracks[track][fields::KEYS]);
+    if key < 0 || key >= keys.len() { nil } else { keys[key] }
+}
+
+pub fn is_picked(state: editor::State, track: int, key: int) -> bool {
+    for pick in state.anim.picked {
+        if pick[0] == track && pick[1] == key {
+            return true;
+        }
+    }
+    false
+}
+
+/// Pick one key: alone, or beside those picked with `adding`, where a
+/// picked one is let go instead.
+pub fn pick(state: &mut editor::State, track: int, key: int, adding: bool) {
+    if !adding {
+        state.anim.picked = [[track, key]];
+    } else if is_picked(state, track, key) {
+        let kept: [[int]] = [];
+        for held in state.anim.picked {
+            if held[0] != track || held[1] != key {
+                kept.push(held);
+            }
+        }
+        state.anim.picked = kept;
+    } else {
+        state.anim.picked.push([track, key]);
+    }
+    picks_moved(state);
+}
+
+/// Pick every key between `from` and `to` seconds on lanes `first` to
+/// `last`, beside those picked with `adding`.
+pub fn pick_box(state: &mut editor::State, from: float, to: float, first: int, last: int, adding: bool) {
+    let clip_definition = anim::definition(state);
+    if !adding {
+        state.anim.picked = [];
+    }
+    if clip_definition == nil {
+        picks_moved(state);
+        return;
+    }
+    let tracks = anim::tracks(clip_definition);
+    for track in util::int_max(first, 0)..util::int_min(last + 1, tracks.len()) {
+        let keys = util::list_or_empty(tracks[track][fields::KEYS]);
+        for key in 0..keys.len() {
+            let when = keys[key][log_fields::TIME].as_float();
+            if when >= math::min(from, to) - 1e-6 && when <= math::max(from, to) + 1e-6 && !is_picked(state, track, key) {
+                state.anim.picked.push([track, key]);
+            }
+        }
+    }
+    picks_moved(state);
+}
+
+pub fn clear_picks(state: &mut editor::State) {
+    if state.anim.picked.len() > 0 {
+        state.anim.picked = [];
+        picks_moved(state);
+    }
+}
+
+fn picks_moved(state: &mut editor::State) {
+    signals::changed(state, changes::TIMELINE);
+    signals::inspector(state);
+}
+
+/// The picks that still name a key, after an edit the Timeline did not make.
+pub fn valid_picks(state: &mut editor::State, clip_definition: any) {
+    let kept: [[int]] = [];
+    for pick in state.anim.picked {
+        if key_at(clip_definition, pick[0], pick[1]) != nil {
+            kept.push(pick);
+        }
+    }
+    state.anim.picked = kept;
+}
+
+/// The picked keys' times, in pick order: where a move starts from.
+pub fn picked_times(state: &mut editor::State) -> [float] {
+    let clip_definition = anim::definition(state);
+    let out: [float] = [];
+    for pick in state.anim.picked {
+        let key = key_at(clip_definition, pick[0], pick[1]);
+        out.push(if key == nil { 0.0 } else { key[log_fields::TIME].as_float() });
+    }
+    out
+}
+
+/// The picked keys moved `delta` seconds from `times`, inside the clip, as
+/// one undo step however many frames the drag takes.
+pub fn move_picked(state: &mut editor::State, times: [float], delta: float) {
+    let clip_definition = anim::definition(state);
+    if clip_definition == nil || state.anim.picked.len() == 0 {
+        return;
+    }
+    anim::record(state, "move keys", "timeline:move");
+    let length = anim::length(clip_definition);
+    for at in 0..state.anim.picked.len() {
+        let pick = state.anim.picked[at];
+        let key = key_at(clip_definition, pick[0], pick[1]);
+        if key != nil && at < times.len() {
+            key[log_fields::TIME] = math::clamp(times[at] + delta, 0.0, length);
+        }
+    }
+    anim::touch(state);
+}
+
+/// A move let go: each track's keys back in order of time, the picks
+/// following their keys, and the drag's step closed.
+pub fn finish_move(state: &mut editor::State) {
+    let clip_definition = anim::definition(state);
+    history::commit(state);
+    if clip_definition == nil {
+        return;
+    }
+    let tracks = anim::tracks(clip_definition);
+    for pick in state.anim.picked {
+        let key = key_at(clip_definition, pick[0], pick[1]);
+        if key != nil {
+            key[PICKED] = true;
+        }
+    }
+    let picked: [[int]] = [];
+    for track in 0..tracks.len() {
+        let keys = sorted_keys(util::list_or_empty(tracks[track][fields::KEYS]));
+        tracks[track][fields::KEYS] = keys;
+        for key in 0..keys.len() {
+            if keys[key][PICKED] != nil {
+                keys[key].remove(PICKED);
+                picked.push([track, key]);
+            }
+        }
+    }
+    state.anim.picked = picked;
+    anim::touch(state);
+    signals::inspector(state);
+}
+
+// A mark a move leaves on the keys it carries while their tracks are sorted.
+const PICKED: str = "_picked";
+
+// `keys` in order of time, a key keeping its place among equal times.
+fn sorted_keys(keys: [any]) -> [any] {
+    let out: [any] = [];
+    for key in keys {
+        let at = out.len();
+        while at > 0 && out[at - 1][log_fields::TIME].as_float() > key[log_fields::TIME].as_float() {
+            at -= 1;
+        }
+        out.insert(at, key);
+    }
+    out
+}
+
+/// The picked keys taken out; a track left with none goes, since the engine
+/// takes no track without keys.
+pub fn delete_picked(state: &mut editor::State) {
+    let clip_definition = anim::definition(state);
+    if clip_definition == nil || state.anim.picked.len() == 0 {
+        return;
+    }
+    anim::record(state, "delete keys");
+    let tracks = anim::tracks(clip_definition);
+    let kept: [any] = [];
+    for track in 0..tracks.len() {
+        let keys: [any] = [];
+        let held = util::list_or_empty(tracks[track][fields::KEYS]);
+        for key in 0..held.len() {
+            if !is_picked(state, track, key) {
+                keys.push(held[key]);
+            }
+        }
+        tracks[track][fields::KEYS] = keys;
+        if keys.len() > 0 {
+            kept.push(tracks[track]);
+        }
+    }
+    clip_definition[TRACKS] = kept;
+    state.anim.picked = [];
+    anim::touch(state);
+    signals::inspector(state);
+}
+
+/// The picked keys held for a paste, each by its track and its time after
+/// the first of them.
+pub fn copy_picked(state: &mut editor::State) {
+    let clip_definition = anim::definition(state);
+    if clip_definition == nil || state.anim.picked.len() == 0 {
+        return;
+    }
+    let tracks = anim::tracks(clip_definition);
+    let first = 1e9;
+    for time in picked_times(state) {
+        first = math::min(first, time);
+    }
+    let copied: [any] = [];
+    for pick in state.anim.picked {
+        let key = util::deep(key_at(clip_definition, pick[0], pick[1]));
+        let track = tracks[pick[0]];
+        copied.push({
+            inspector_fields::TARGET: track[inspector_fields::TARGET].as_str(),
+            inspector_fields::PROPERTY: track[inspector_fields::PROPERTY],
+            OFFSET: key[log_fields::TIME].as_float() - first,
+            KEY: key,
+        });
+    }
+    state.anim.copied = copied;
+    log::info("copied {copied.len()} keys");
+}
+
+const OFFSET: str = "offset";
+const KEY: str = "key";
+
+/// The copied keys at the playhead, each on its own track, which comes back
+/// if it went; a key already there is replaced. They are picked after.
+pub fn paste(state: &mut editor::State) {
+    let clip_definition = anim::definition(state);
+    if clip_definition == nil || state.anim.copied.len() == 0 {
+        return;
+    }
+    anim::record(state, "paste keys");
+    let length = anim::length(clip_definition);
+    let placed: [any] = [];
+    for held in state.anim.copied {
+        let key = util::deep(held[KEY]);
+        key[log_fields::TIME] = math::clamp(state.anim.time + held[OFFSET].as_float(), 0.0, length);
+        let property = held[inspector_fields::PROPERTY];
+        let track = anim::track_of(clip_definition, if property == nil { "" } else { property.as_str() }, held[inspector_fields::TARGET].as_str(), property == nil);
+        anim::put_key_whole(track, key);
+        placed.push(key);
+    }
+    for key in placed {
+        key[PICKED] = true;
+    }
+    state.anim.picked = [];
+    let tracks = anim::tracks(clip_definition);
+    for track in 0..tracks.len() {
+        let keys = util::list_or_empty(tracks[track][fields::KEYS]);
+        for key in 0..keys.len() {
+            if keys[key][PICKED] != nil {
+                keys[key].remove(PICKED);
+                state.anim.picked.push([track, key]);
+            }
+        }
+    }
+    anim::touch(state);
+    signals::inspector(state);
+}
+
+/// One picked key's field set from the inspector: its `time`, its `value`
+/// or its `ease`, where "linear" takes the ease away.
+pub fn set_key(state: &mut editor::State, track: int, key: int, field: str, value: any) {
+    let clip_definition = anim::definition(state);
+    let held = if clip_definition == nil { nil } else { key_at(clip_definition, track, key) };
+    if held == nil {
+        return;
+    }
+    anim::record(state, "key {field}", "timeline:key:{field}");
+    if field == log_fields::TIME {
+        held[field] = math::clamp(value.as_float(), 0.0, anim::length(clip_definition));
+    } else if field == EASE && (value == nil || value.as_str() == LINEAR || value.as_str() == "") {
+        held.remove(EASE);
+    } else {
+        held[field] = value;
+    }
+    if field == log_fields::TIME {
+        finish_move(state);
+        return;
+    }
+    anim::touch(state);
+}
+
+/// A track's `interpolation`: step, linear or cubic.
+pub fn set_interpolation(state: &mut editor::State, track: int, value: str) {
+    let clip_definition = anim::definition(state);
+    let tracks = if clip_definition == nil { [] } else { anim::tracks(clip_definition) };
+    if track < 0 || track >= tracks.len() {
+        return;
+    }
+    anim::record(state, "track interpolation");
+    tracks[track][INTERPOLATION] = value;
+    anim::touch(state);
+}
+
+/// The track at `track` taken out, with its keys.
+pub fn remove_track(state: &mut editor::State, track: int) {
+    let clip_definition = anim::definition(state);
+    let tracks = if clip_definition == nil { [] } else { anim::tracks(clip_definition) };
+    if track < 0 || track >= tracks.len() {
+        return;
+    }
+    anim::record(state, "remove track");
+    tracks.remove(track);
+    if tracks.len() == 0 {
+        clip_definition.remove(TRACKS);
+    }
+    state.anim.picked = [];
+    anim::touch(state);
+    signals::inspector(state);
+}
+
+/// The track at `track` moved one place up (`by` -1) or down (1).
+pub fn move_track(state: &mut editor::State, track: int, by: int) {
+    let clip_definition = anim::definition(state);
+    let tracks = if clip_definition == nil { [] } else { anim::tracks(clip_definition) };
+    let to = track + by;
+    if track < 0 || track >= tracks.len() || to < 0 || to >= tracks.len() {
+        return;
+    }
+    anim::record(state, "move track");
+    let held = tracks[track];
+    tracks.remove(track);
+    tracks.insert(to, held);
+    state.anim.picked = [];
+    anim::touch(state);
+}
+
+/// A lane held out of the preview, or let back in; nothing is written.
+pub fn toggle_mute(state: &mut editor::State, track: int) {
+    toggle_in(state, track, true);
+}
+
+/// A lane the preview plays alone, beside any other soloed.
+pub fn toggle_solo(state: &mut editor::State, track: int) {
+    toggle_in(state, track, false);
+}
+
+fn toggle_in(state: &mut editor::State, track: int, muting: bool) {
+    let clip_definition = anim::definition(state);
+    let tracks = if clip_definition == nil { [] } else { anim::tracks(clip_definition) };
+    if track < 0 || track >= tracks.len() {
+        return;
+    }
+    let id = anim::track_id(tracks[track]);
+    let held = if muting { state.anim.muted } else { state.anim.solo };
+    let kept: [str] = [];
+    for one in held {
+        if one != id {
+            kept.push(one);
+        }
+    }
+    if kept.len() == held.len() {
+        kept.push(id);
+    }
+    if muting {
+        state.anim.muted = kept;
+    } else {
+        state.anim.solo = kept;
+    }
+    anim::arm(state);
+    signals::changed(state, changes::TIMELINE);
+}
+
+/// What the selection can key, as a track names it: its transform's parts,
+/// `visible`, `tint` where it draws, and `<component>/<property>` for each
+/// number, vector, colour and toggle its components hold.
+pub fn animatable(state: &mut editor::State) -> [str] {
+    let found = model::selected_node(state);
+    if !found.is_valid() {
+        return [];
+    }
+    let out = [animation::PROPERTY_POSITION, animation::PROPERTY_ROTATION_EULER, animation::PROPERTY_SCALE, VISIBLE];
+    for name in found.component_names() {
+        if name == components::TRANSFORM || name == anim::COMPONENT_NAME {
+            continue;
+        }
+        let schema = model::schema(state, name);
+        for property in util::keys_sorted(schema) {
+            let datatype = schema[property][fields::TYPE].as_str();
+            if property == TINT && !util::contains(out, TINT) {
+                out.push(TINT);
+            }
+            if keyable(datatype) && !schema[property][schema_fields::READONLY].as_bool() {
+                out.push("{name}/{property}");
+            }
+        }
+    }
+    out
+}
+
+// A datatype a track can key: a number, a vector, a colour or a toggle.
+fn keyable(datatype: str) -> bool {
+    datatype == datatypes::FLOAT || datatype == datatypes::INT || datatype == datatypes::BOOL || datatype == datatypes::COLOR
+        || datatype == datatypes::VEC2 || datatype == datatypes::VEC3 || datatype == datatypes::VEC4
+}
+
+/// The selection's `property` as it stands, as a key holds it.
+pub fn current_value(found: Node, property: str) -> any {
+    if property == animation::PROPERTY_POSITION {
+        return util::xyz(found.transform.position);
+    }
+    if property == animation::PROPERTY_ROTATION_EULER {
+        return util::xyz(found.transform.rotation_euler);
+    }
+    if property == animation::PROPERTY_SCALE {
+        return util::xyz(found.transform.scale);
+    }
+    if property == VISIBLE {
+        return found.visible();
+    }
+    let parts = property.split_once("/");
+    if parts.len() == 2 {
+        return found.component_property(parts[0], parts[1]);
+    }
+    for name in found.component_names() {
+        let held = found.component_property(name, property);
+        if held != nil {
+            return held;
+        }
+    }
+    nil
+}
+
+/// Key the selection's `property` at the playhead: a track for it if it has
+/// none, which is what a lane head's plus and a row's key icon do.
+pub fn key_property(state: &mut editor::State, property: str) {
+    let found = model::selected_node(state);
+    if !found.is_valid() {
+        return;
+    }
+    let value = current_value(found, property);
+    if value == nil {
+        log::warn("{found.name()} has no {property} to key");
+        return;
+    }
+    anim::key_property(state, state.anim.time, property, value);
+    state.anim.adding = -1;
+}
+
+/// The track a component row's key icon keys: a transform part by its own
+/// name, the rest as `<component>/<property>`.
+pub fn track_property_of(component: str, property: str) -> str {
+    if component == components::TRANSFORM {
+        return property;
+    }
+    "{component}/{property}"
+}

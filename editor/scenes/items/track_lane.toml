@@ -1,0 +1,62 @@
+# One lane of the Timeline: its lamp and name, one menu for what a lane can
+# do, then its keys placed across it by time.
+
+[[nodes]]
+id = "lane"
+name = "Lane"
+[nodes.widget]
+kind = "row"
+role = "layout_lane"
+[nodes.widget_layout]
+align_items = "center"
+
+[[nodes]]
+id = "head"
+name = "Head"
+parent = "lane"
+[nodes.widget]
+kind = "row"
+[nodes.widget_layout]
+align_items = "center"
+
+[[nodes]]
+id = "lamp"
+name = "Lamp"
+parent = "head"
+[nodes.widget]
+kind = "row"
+role = "mark_lamp"
+
+[[nodes]]
+id = "name"
+name = "Name"
+parent = "head"
+[nodes.widget]
+kind = "label"
+role = "text_lane"
+[nodes.widget_text]
+truncate = true
+
+[[nodes]]
+id = "menu"
+name = "Menu"
+parent = "head"
+bindings = { rows = [{ event = "emitted:value_changed", action = "call", target = "../../../../../../..", value = "lane_picked" }] }
+[nodes.widget]
+kind = "menu"
+role = "chip_quiet"
+text = "···"
+tooltip = "Mute, solo, move or remove this lane"
+[nodes.widget_menu]
+placement = "right"
+# Over the lanes, growing up where the window's foot is near: below it, a
+# lane near the foot of a short dock had room for two rows and a scrollbar.
+placement_fallbacks = ["right", "right_end", "above", "below"]
+
+[[nodes]]
+id = "marks"
+name = "Marks"
+parent = "lane"
+[nodes.widget]
+kind = "row"
+interactive = false

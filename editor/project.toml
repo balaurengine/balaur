@@ -10,6 +10,7 @@ splash_seconds = 0.0
 # at the last closed size, else this one, which a 13-inch laptop holds.
 [window]
 low_processor = true
+titlebar = "unified"
 width = 1280
 height = 800
 

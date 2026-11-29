@@ -2114,6 +2114,15 @@ fire = ["mouse:left"]
   tick, where their timers would count twice.
 - The keyboard height lives on `DeviceFacts`, beside the safe area a layout
   reads with it; every root but a backdrop measures its bottom from its top.
+- A see-through Mac title bar (`[window] titlebar`) is a top inset too: its
+  height joins `safe_area`'s top, so a root that never asked keeps clear of
+  the window's buttons. A bar that sits in the strip drops the top edge from
+  its root's `safe_area` and reads `window.titlebar()` for the room the
+  buttons take. It draws no box of its own: the box's top would meet the
+  window's edge while its sides kept the shell's margin. `drags_window` is a
+  widget property, not a script call, because AppKit moves a window only from
+  the mouse event that started the drag, which the backend still holds right
+  after the pass.
 
 ## Showcase: the manual's pictures are a test
 

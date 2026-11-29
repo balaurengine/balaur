@@ -1,0 +1,194 @@
+//! The play bar, for anything that plays: play and pause, loop, the time, a
+//! scrubber and a speed. One module every asset editor drops in.
+//!
+//! A host gives it an empty node, `mount(host)`, and each time what plays
+//! moved, `fill(state, bar, now, heard)`: `now` is the time source, a `Bar`,
+//! and `heard(state, data, value)` hears every press, read with `ask_of`.
+//! `advance(now, delta)` is the clock a host steps its frame with. Space
+//! plays and pauses whichever bar is on screen (`toggle_shown`).
+
+use editor;
+use form;
+use util;
+use words::glyphs;
+use words::roles;
+
+const SCENE: str = "scenes/items/transport.toml";
+const NAME: str = "Transport";
+const ASK: str = "ask";
+
+/// What a press asks: play, pause, loop on or off, a time, a speed.
+pub const PLAY: str = "play";
+pub const PAUSE: str = "pause";
+pub const LOOP: str = "loop";
+pub const SEEK: str = "seek";
+pub const SPEED: str = "speed";
+
+
+/// What plays, as the host knows it: whether it advances, whether it wraps
+/// at its end, where it is and how long it runs in seconds, its rate, and
+/// its frames a second, or 0 to count in seconds.
+pub struct Bar {
+    internal playing: bool,
+    internal looping: bool,
+    internal time: float,
+    internal length: float,
+    internal speed: float = 1.0,
+    internal fps: float = 0.0,
+}
+
+/// A press, as the host's `heard` reads it: what it asks, and the time or
+/// the speed it carries.
+pub struct Ask {
+    internal kind: str,
+    internal value: float,
+}
+
+/// A bar on screen and who hears it, kept by `fill` for the space key.
+pub struct Shown {
+    internal bar: Node,
+    internal heard: fn(&mut editor::State, any, any),
+    internal playing: bool,
+}
+
+/// Put the play bar under `host`, as its one child, and hand it back.
+pub fn mount(host: Node) -> Node {
+    if !host.is_valid() {
+        return host;
+    }
+    let made = scene::repeat(host, [scene::RepeatItem { key: NAME, scene: SCENE }]);
+    made[0]
+}
+
+/// Write `now` onto the bar under `host`, every control answering `heard`.
+pub fn fill(state: &mut editor::State, host: Node, now: Bar, heard: fn(&mut editor::State, any, any)) {
+    let bar = mount(host);
+    if !bar.is_valid() {
+        return;
+    }
+    state.transports[bar.path()] = Shown { bar: bar, heard: heard, playing: now.playing };
+    let length = math::max(now.length, 0.0);
+    let nodes = [bar.get_node("Play"), bar.get_node("Loop"), bar.get_node("Time"), bar.get_node("Scrub"), bar.get_node("Speed")];
+    let controls = [
+        form::on(ui::Control {
+            kind: ui::WIDGET_BUTTON,
+            role: roles::CHIP,
+            icon: if now.playing { glyphs::PAUSE } else { glyphs::PLAY },
+            tooltip: if now.playing { "Pause (Space)" } else { "Play (Space)" },
+        }, heard, { ASK: if now.playing { PAUSE } else { PLAY } }),
+        form::on(ui::Control {
+            kind: ui::WIDGET_BUTTON,
+            role: roles::CHIP,
+            icon: glyphs::REPEAT,
+            checked: now.looping,
+            tooltip: if now.looping { "Looping: plays again from the start" } else { "Plays once and stops" },
+        }, heard, { ASK: LOOP }),
+        ui::Control { kind: ui::WIDGET_LABEL, role: roles::TEXT_CODE_CAPTION, text: time_text(now.time, length, now.fps) },
+        form::on(ui::Control { kind: ui::WIDGET_SLIDER, grow: 1.0, min: 0.0, max: math::max(length, 1e-4), value: math::clamp(now.time, 0.0, length) }, heard, { ASK: SEEK }),
+        form::on(ui::Control { kind: ui::WIDGET_DROPDOWN, role: roles::CHOICE, text: speed_text(now.speed), options: speed_options(), tooltip: "Playback speed" }, heard, { ASK: SPEED }),
+    ];
+    ui::write(nodes, controls);
+}
+
+/// What the press `data` and `value` heard by a bar's `heard` asks.
+pub fn ask_of(data: any, value: any) -> Ask {
+    let kind = data[ASK].as_str();
+    if kind == SEEK {
+        return Ask { kind: kind, value: value.as_float() };
+    }
+    if kind == SPEED {
+        return Ask { kind: kind, value: speed_of(value.as_str()) };
+    }
+    Ask { kind: kind, value: 0.0 }
+}
+
+/// `now` after `delta` seconds of the wall clock: on by its speed, round to
+/// the start when it loops, held at its end and stopped when it does not.
+pub fn advance(now: Bar, delta: float) -> Bar {
+    if !now.playing || now.length <= 0.0 {
+        return now;
+    }
+    let time = now.time + delta * now.speed;
+    if time >= now.length {
+        if now.looping {
+            time -= math::floor(time / now.length) * now.length;
+        } else {
+            time = now.length;
+            now.playing = false;
+        }
+    }
+    now.time = math::max(time, 0.0);
+    now
+}
+
+/// Play or pause the bar on screen, as its play button would: false when no
+/// bar shows. A bar its host stopped filling, or hid, is passed over.
+pub fn toggle_shown(state: &mut editor::State) -> bool {
+    let shown = shown_bar(state);
+    if shown == nil {
+        return false;
+    }
+    let found = shown.unwrap();
+    let heard = found.heard;
+    heard(state, { ASK: if found.playing { PAUSE } else { PLAY } }, nil);
+    true
+}
+
+/// The bar on screen, or nil: what the space key plays.
+pub fn shown_bar(state: editor::State) -> Shown? {
+    for path in state.transports.keys() {
+        let found = state.transports[path].unwrap();
+        if found.bar.is_valid() && visible_up(found.bar) && ui::widget_rect(found.bar) != nil {
+            return found;
+        }
+    }
+    nil
+}
+
+// A node draws only while it and every node above it are visible.
+fn visible_up(found: Node) -> bool {
+    let at = found;
+    while at.is_valid() {
+        if !at.visible() {
+            return false;
+        }
+        at = at.parent();
+    }
+    true
+}
+
+/// The time as the bar writes it: seconds to two places, or the frame of the
+/// frame count at `fps`.
+pub fn time_text(time: float, length: float, fps: float) -> str {
+    if fps > 0.0 {
+        return "{math::round(time * fps) as int} / {math::round(length * fps) as int} f";
+    }
+    "{util::fixed(time, 2)} / {util::fixed(length, 2)} s"
+}
+
+// The speeds the bar offers.
+fn speeds() -> [float] {
+    [0.25, 0.5, 1.0, 2.0]
+}
+
+fn speed_options() -> [str] {
+    let out: [str] = [];
+    for speed in speeds() {
+        out.push(speed_text(speed));
+    }
+    out
+}
+
+fn speed_text(speed: float) -> str {
+    let whole = math::round(speed) as int;
+    if math::abs(speed - (whole as float)) < 1e-6 { "{whole}×" } else { "{speed}×" }
+}
+
+fn speed_of(text: str) -> float {
+    for speed in speeds() {
+        if speed_text(speed) == text {
+            return speed;
+        }
+    }
+    1.0
+}

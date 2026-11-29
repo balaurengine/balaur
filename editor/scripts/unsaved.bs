@@ -1,0 +1,170 @@
+// The question a close asks when there are unsaved edits: a scene's tab, or
+// the window, which asks about every scene and script left unsaved.
+
+use editor;
+use documents;
+use form;
+use history;
+use manager;
+use model;
+use parked;
+use shell;
+use util;
+use window;
+use words::roles;
+
+internal const SHEET: str = "unsaved";
+
+// What `state.closing` holds while the window's close waits on the answer:
+// quitting from the start screen, or leaving a project for it.
+const QUIT: str = "quit";
+const LEAVE: str = "leave";
+
+const LABEL_WIDTH: float = 0.0;
+
+/// Fill the sheet while it is up: what is unsaved and the three answers.
+pub fn fill(state: &mut editor::State) {
+    let leaving = state.closing == LEAVE;
+    let quitting = state.closing == QUIT || leaving;
+    let actions = [
+        chip(if leaving { "Save and close" } else if quitting { "Save and quit" } else { "Save" }, save, {}),
+        chip(if leaving { "Close without saving" } else if quitting { "Quit without saving" } else { "Don't save" }, discard, {}),
+        chip("Cancel", cancel, {}),
+    ];
+    let hosts = window::sheet_form(state, SHEET, "Unsaved changes", actions);
+    if util::is_nil(hosts) {
+        return;
+    }
+    let what = if quitting { util::join(unsaved_names(state), ", ") } else { state.scene_rel };
+    let note = ui::Control { kind: ui::WIDGET_LABEL, role: roles::TEXT_NOTE, text: "{what}: changes not saved." };
+    window::fit(state, 1, roles::CHIP);
+    form::fill(hosts.unwrap().form, [form::Row { slot_role: roles::LAYOUT_ACTIONS, controls: [note] }], LABEL_WIDTH, false);
+}
+
+/// The window was asked to close: hold it while anything is unsaved and ask.
+/// Answers whether it asked.
+pub fn ask_before_quit(state: &mut editor::State) -> bool {
+    if unsaved_names(state).len() == 0 {
+        return false;
+    }
+    engine::hold_quit();
+    state.closing = QUIT;
+    window::show(state, SHEET);
+    true
+}
+
+/// The window was asked to close. With a project showing, the start screen
+/// takes its place, asking first about anything unsaved; on the start screen
+/// the close quits.
+pub fn close_requested(state: &mut editor::State) {
+    if state.game_root == "" || state.manager.on {
+        ask_before_quit(state);
+        return;
+    }
+    engine::hold_quit();
+    if unsaved_names(state).len() == 0 {
+        manager::open_instead(state);
+        return;
+    }
+    state.closing = LEAVE;
+    window::show(state, SHEET);
+}
+
+// Every open scene with unsaved edits, parked or showing, then every script
+// with typing not yet written.
+fn unsaved_names(state: editor::State) -> [str] {
+    let out: [str] = [];
+    for rel in open_scenes(state) {
+        if parked::dirty(state, rel) {
+            out.push(util::last_segment(rel));
+        }
+    }
+    for path in state.script_dirty.keys() {
+        out.push(util::last_segment(path));
+    }
+    out
+}
+
+fn open_scenes(state: editor::State) -> [str] {
+    let out: [str] = [];
+    for id in state.open_docs {
+        if id == documents::scene_id(documents::path_of(id)) {
+            out.push(documents::path_of(id));
+        }
+    }
+    out
+}
+
+/// Save, then close: a save that could not write keeps everything open.
+pub fn save(state: &mut editor::State, _data: any, _value: any) {
+    if state.closing == QUIT || state.closing == LEAVE {
+        save_everything(state);
+        if unsaved_names(state).len() == 0 {
+            end_close(state);
+        }
+        return;
+    }
+    model::save(state);
+    if history::dirty(state) {
+        return;
+    }
+    answer(state, true);
+}
+
+/// Every open scene and file with unsaved edits written, the one showing
+/// still showing after.
+pub fn save_all(state: &mut editor::State) {
+    let showing = state.scene_rel;
+    save_everything(state);
+    if showing != "" && state.scene_rel != showing {
+        model::open_scene(state, showing);
+    }
+}
+
+// Each unsaved scene brought forward and saved, then every script's typing.
+fn save_everything(state: &mut editor::State) {
+    for rel in open_scenes(state) {
+        if parked::dirty(state, rel) {
+            model::open_scene(state, rel);
+            model::save(state);
+        }
+    }
+    shell::save_buffers(state, state.script_dirty.keys());
+}
+
+pub fn discard(state: &mut editor::State, _data: any, _value: any) {
+    if state.closing == QUIT || state.closing == LEAVE {
+        end_close(state);
+        return;
+    }
+    answer(state, true);
+}
+
+// The close the sheet held, carried out: the start screen, or the quit.
+fn end_close(state: &mut editor::State) {
+    let leaving = state.closing == LEAVE;
+    state.closing = "";
+    window::hide(state);
+    if leaving {
+        manager::open_instead(state);
+    } else {
+        engine::quit();
+    }
+}
+
+pub fn cancel(state: &mut editor::State, _data: any, _value: any) {
+    answer(state, false);
+}
+
+fn answer(state: &mut editor::State, close: bool) {
+    let id = state.closing;
+    state.closing = "";
+    window::hide(state);
+    if close && id != "" && id != QUIT && id != LEAVE {
+        documents::drop_doc(state, id);
+    }
+}
+
+fn chip(text: str, handler: fn(&mut editor::State, any, any), data: any) -> ui::Control {
+    form::on(ui::Control { kind: ui::WIDGET_BUTTON, role: roles::CHIP, text: text }, handler, data)
+}

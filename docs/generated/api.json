@@ -4290,6 +4290,10 @@
         "least": 1,
         "signature": "(int) -> Vec3?"
       },
+      "audio::file_info": {
+        "least": 1,
+        "signature": "(str) -> audio::FileInfo?"
+      },
       "audio::is_playing": {
         "least": 1,
         "signature": "(int) -> bool"
@@ -4445,6 +4449,10 @@
       "engine::function_costs": {
         "least": 0,
         "signature": "() -> [engine::FunctionCost]"
+      },
+      "engine::hold_quit": {
+        "least": 0,
+        "signature": "()"
       },
       "engine::open_url": {
         "least": 1,
@@ -10817,6 +10825,10 @@
       "window::set_window_mode": {
         "least": 1,
         "signature": "(str)"
+      },
+      "window::titlebar": {
+        "least": 0,
+        "signature": "() -> window::Titlebar"
       }
     },
     "structs": {
@@ -10897,6 +10909,11 @@
         "limit_knee_db": "float",
         "limit_release_time": "float",
         "limit_threshold_db": "float"
+      },
+      "audio::FileInfo": {
+        "channels": "int",
+        "sample_rate": "int",
+        "seconds": "float?"
       },
       "audio::PlayFileOptions": {
         "bus": "str?",
@@ -14166,6 +14183,11 @@
         "left": "float",
         "right": "float",
         "top": "float"
+      },
+      "window::Titlebar": {
+        "height": "float",
+        "left": "float",
+        "right": "float"
       }
     },
     "unread": []
@@ -15611,6 +15633,7 @@
       "safe_area",
       "movable",
       "constrain",
+      "drags_window",
       "hide_narrower",
       "hide_wider",
       "hide_shorter",
@@ -25592,6 +25615,12 @@
         "group": "paint",
         "type": "bool"
       },
+      "drags_window": {
+        "default": false,
+        "description": "Let a drag on this widget's box, where no child takes the press, move the OS window, and a double-click zoom it as the system's title bar does: a bar drawn under a see-through `[window] titlebar`. Only a Mac moves its window this way today",
+        "group": "placement",
+        "type": "bool"
+      },
       "enabled": {
         "default": true,
         "description": "Off, the widget is greyed out and swallows its clicks",
@@ -27558,7 +27587,7 @@
     [
       "on_quit_requested",
       "()",
-      "The window was asked to close; every script hears it, then the app goes."
+      "The window was asked to close; every script hears it, then the app goes, unless one calls `engine::hold_quit`."
     ],
     [
       "on_suspended_changed",
@@ -28246,6 +28275,7 @@
         "devices": "Every output device's name, as `[audio] device` takes it. Empty when the platform lists none. Recorded, as `device_ready` is.",
         "distance_gain": "The gain the distance to the listener is costing a positional handle right now: 1 up close, 0 out of range.",
         "emitter_position": "Where a handle played with a `position` is; nil for a flat or unknown one.",
+        "file_info": "What a sound file holds, read from its header without playing it: its length in seconds, nil where the container does not say, its sample rate and its channels. Nil for a file no decoder takes.",
         "is_playing": "Whether a handle's sound is still going: false once it plays out or is stopped, on the same tick with or without an output device.",
         "listener_position": "Where the ears are: the current `listener` node's world position, else the current camera's.",
         "pan": "Where a positional handle sits between the speakers: -1 hard left, 0 centred, 1 hard right.",
@@ -28268,6 +28298,7 @@
         "devices",
         "distance_gain",
         "emitter_position",
+        "file_info",
         "is_playing",
         "listener_position",
         "pan",
@@ -28304,6 +28335,7 @@
         "devices": "() -> [str]",
         "distance_gain": "(int) -> float?",
         "emitter_position": "(int) -> Vec3?",
+        "file_info": "(str) -> audio::FileInfo?",
         "is_playing": "(int) -> bool",
         "listener_position": "() -> Vec3",
         "pan": "(int) -> float?",
@@ -28577,6 +28609,7 @@
         "environment": "An environment variable's value, nil when it is unset. Nil on the web, which has none. Outside the simulation, like `args`: a replay does not record it.",
         "focused": "Whether the window is in front of the player this tick; every script's `on_focused_changed(bool)` is called when it changes. True with no window.",
         "function_costs": "What each function has cost since `set_script_profiling(true)`, dearest first: a list of `{ function, calls, instructions }`, a function's own statements without its callees'. A function of a module two files use counts once for the two.",
+        "hold_quit": "Keep the app open through the window's close being asked for now: called from `on_quit_requested`, so a script can ask about unsaved work and call `quit` once it has the answer. Anywhere else it does nothing.",
         "open_url": "Open an http, https or mailto URL in whatever the player browses with: an opener on a desktop, a new tab on the web, the browser on a phone. An effect on the world outside the game: never recorded, and it does nothing while a recording plays.",
         "paused": "Whether the game is paused.",
         "plugin_version": "The version of one loaded plugin, or nil when it did not load: how a game shipped without `http` says so rather than call into a module that is not there.",
@@ -28612,6 +28645,7 @@
         "environment",
         "focused",
         "function_costs",
+        "hold_quit",
         "open_url",
         "paused",
         "plugin_version",
@@ -28648,6 +28682,7 @@
         "environment": "(str) -> str?",
         "focused": "() -> bool",
         "function_costs": "() -> [engine::FunctionCost]",
+        "hold_quit": "()",
         "open_url": "(str)",
         "paused": "() -> bool",
         "plugin_version": "(str) -> str?",
@@ -48385,7 +48420,7 @@
       "acts_on": {},
       "components": [],
       "constants": [],
-      "doc": "The OS window and the display under it: mode, cursor, app icon, keep-awake, the safe area and the refresh rate.",
+      "doc": "The OS window and the display under it: mode, cursor, app icon, keep-awake, the safe area, the title bar and the refresh rate.",
       "docs": {
         "refresh_rate": "Frames per second the display refreshes at, as measured over the last frames; 60 with no window.",
         "safe_area": "The display's insets in pixels, `{ left, top, right, bottom }`: what a notch or a home bar covers, read once per frame and recorded. Zero on a desktop.",
@@ -48393,7 +48428,8 @@
         "set_cursor_grab": "Confine the cursor to the window, for FPS-style mouse look.",
         "set_cursor_hidden": "Hide or show the mouse cursor over the window.",
         "set_keep_awake": "Keep the screen from dimming while the game runs: a page takes a wake lock, a phone its equivalent, a desktop needs nothing.",
-        "set_window_mode": "`windowed`, `maximized`, `fullscreen` (borderless) or `exclusive` (the monitor's largest video mode): the same choice as `[window] mode`."
+        "set_window_mode": "`windowed`, `maximized`, `fullscreen` (borderless) or `exclusive` (the monitor's largest video mode): the same choice as `[window] mode`.",
+        "titlebar": "What a see-through `[window] titlebar` covers, in design pixels: its `height`, and how far the window's buttons reach in from the `left` and the `right` edge. A bar drawn there starts past them. Zero where the system draws its own bar, and in fullscreen; it moves with `on_safe_area_changed`."
       },
       "editor": [],
       "functions": [
@@ -48403,7 +48439,8 @@
         "set_cursor_grab",
         "set_cursor_hidden",
         "set_keep_awake",
-        "set_window_mode"
+        "set_window_mode",
+        "titlebar"
       ],
       "methods": {},
       "name": "window",
@@ -48414,7 +48451,8 @@
         "set_cursor_grab": "(bool)",
         "set_cursor_hidden": "(bool)",
         "set_keep_awake": "(bool)",
-        "set_window_mode": "(str)"
+        "set_window_mode": "(str)",
+        "titlebar": "() -> window::Titlebar"
       }
     }
   ],
@@ -48830,6 +48868,24 @@
         "host": true,
         "order": 8,
         "type": "bool"
+      }
+    },
+    {
+      "host": true,
+      "path": "window/titlebar",
+      "scope": "project",
+      "spec": {
+        "applies": "restart",
+        "default": "system",
+        "help": "How a Mac draws the title bar: the system's own, or see-through with the content under it and only the window's buttons on top. overlay keeps the bar's height; unified is taller, as a window with a toolbar. window.titlebar says how much it covers. Other platforms draw the system's.",
+        "host": true,
+        "options": [
+          "system",
+          "overlay",
+          "unified"
+        ],
+        "order": 9,
+        "type": "enum"
       }
     },
     {

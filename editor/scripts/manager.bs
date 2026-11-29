@@ -200,6 +200,14 @@ pub fn open_over(state: &mut editor::State) {
     told(state);
 }
 
+/// The start screen in place of the project, with no way back to it: what
+/// closing the window does while a project shows.
+pub fn open_instead(state: &mut editor::State) {
+    open(state);
+    state.manager.back = false;
+    told(state);
+}
+
 /// Back to the project the screen was opened over. Opening another quits
 /// this process, so without this the only way out was a restart.
 pub fn close(state: &mut editor::State) {

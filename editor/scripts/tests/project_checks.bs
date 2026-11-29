@@ -410,14 +410,14 @@ pub fn script_paths(state: &mut editor::State) {
     shell::set_script_path(state, fresh);
     selftest::check(model::script_rel(model::node(state, index)).as_str() == fresh, "a new name attaches a new file");
     selftest::check(fs::exists(root + fresh), "and writes it");
-    selftest::check(state.script_open, "attaching opens the script tab");
+    selftest::check(shell::doc_open(state, tabs::SCRIPT), "attaching opens the script tab");
     shell::set_script_path(state, moved);
     selftest::check(model::script_rel(model::node(state, index)).as_str() == moved, "a changed name moves the script");
     selftest::check(fs::exists(root + moved) && !fs::exists(root + fresh), "and the file with it");
     shell::detach_script(state);
     selftest::check(model::script_rel(model::node(state, index)) == nil, "detach takes the script off the node");
     selftest::check(fs::exists(root + moved), "and leaves the file");
-    selftest::check(!state.script_open, "and closes the script tab");
+    selftest::check(!shell::doc_open(state, tabs::SCRIPT), "and closes the script tab");
     shell::undo(state);
     selftest::check(model::script_rel(model::node(state, index)).as_str() == moved, "undo re-attaches it");
     shell::undo(state);

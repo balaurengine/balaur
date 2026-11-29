@@ -6,6 +6,7 @@ use complete;
 use defs;
 use disk;
 use docks;
+use documents;
 use editor;
 use icons;
 use layout;
@@ -18,6 +19,7 @@ use showcase;
 use signals;
 use style;
 use util;
+use viewer;
 use viewport;
 use words::changes;
 use words::command;
@@ -95,6 +97,7 @@ pub struct OpenFile {
     relative_path: str,
     shading: bool,
     note: str,
+    language: str,
 }
 
 pub struct CodeView {
@@ -106,6 +109,18 @@ pub struct CodeView {
     internal text: any,
     internal scroll_to: float,
     internal look: Look,
+    internal head: CodeHead,
+}
+
+/// The sheet's head: the file's name, whether the hooks column shows, how
+/// its size buttons read, and the folded docks' handles, which the code
+/// covers on the stage.
+pub struct CodeHead {
+    internal title: str,
+    internal hooks: bool,
+    internal focus: bool,
+    internal can_focus: bool,
+    internal handles: docks::Handles,
 }
 
 pub struct Look {
@@ -144,28 +159,29 @@ pub fn hud_height(state: editor::State) -> float {
 // The centre: the tool rail, then the viewport's chrome, the code pane or
 // the event bindings over the stage. The document tabs are the top bar's.
 
+// What the centre shows with no document open.
+const EMPTY: str = "Editor/Shell/Body/Centre/UpperRow/Stack/Upper/Work/Canvas/Stage/Empty";
+
 // Which of the centre's surfaces are showing. Decided before the layout is
 // computed, because the rail and the document both change what is left for
 // the scene.
 pub fn modes(state: &mut editor::State) {
     shell::keep_focus(state);
     // A tab the centre is showing is open, whoever pointed it there.
-    if state.doctab == tabs::SCRIPT {
-        state.script_open = true;
-        signals::bars(state);
+    if state.doctab != "" {
+        shell::add_doc(state, state.doctab);
     }
-    if state.doctab == tabs::EVENTS {
-        state.events_open = true;
-        signals::bars(state);
-    }
-    let code = state.doctab == tabs::SCRIPT;
-    let document = state.doctab == tabs::EVENTS || code;
-    let split = state.split && (state.doctab != tabs::EVENTS);
-    let live = split || !document;
+    let code = in_code_sheet(state);
+    let viewing = state.doctab == tabs::FILE && !code;
+    let document = state.doctab == tabs::EVENTS || code || viewing;
+    // A document has the centre to itself, so the scene is live only with its
+    // own tab showing. Into locals first: a field assigned another field's
+    // expression takes its slot, which is the pitfall AGENTS.md names.
+    let live = state.doctab == tabs::SCENE;
     state.viewport_live = live;
-    // Into a local first: `state.doc_open = document || split` writes the result
-    // into `document` too, which is the pitfall AGENTS.md names.
-    let open = document || split;
+    util::set_visible(EMPTY, state.doctab == "");
+    viewer::fill(state);
+    let open = document;
     state.doc_open = open;
     let has_tools = defs::tools(state.workspace).len() > 0;
     // Each shows where its own minimum fits in the room the docks leave: a
@@ -174,15 +190,15 @@ pub fn modes(state: &mut editor::State) {
     let room = layout::stage_room(state);
     let rail = rail_metrics(state);
     let rail_width = 2.0 * rail.padding + rail.diameter;
-    let rail_on = state.viewport_live && has_tools && room.width >= rail_width + STAGE_MIN_WIDTH && !state.chrome_off;
+    let rail_on = state.viewport_live && !game_view(state) && has_tools && room.width >= rail_width + STAGE_MIN_WIDTH && !state.chrome_off;
     state.rail_visible = rail_on;
     // Into a local first: a field assigned a short circuit takes the local's
     // slot too, which is the pitfall AGENTS.md names.
     let chrome = room.width >= STAGE_MIN_WIDTH && room.height >= 2.0 * hud_height(state) + STAGE_MIN_HEIGHT && !state.chrome_off;
     state.stage_chrome = chrome;
-    // The hooks list only earns its 172 px when the code has the centre to
-    // itself; a split is already two columns.
-    let hooks_on = code && !split;
+    // Hooks are a script's: a settings or text file has none to list.
+    let scripted = state.doctab == tabs::SCRIPT || documents::language_of(state.file_rel) == BS;
+    let hooks_on = code && scripted && !state.hooks_hidden;
     state.hooks_open = hooks_on;
 }
 
@@ -192,10 +208,11 @@ pub fn modes(state: &mut editor::State) {
 pub fn rail_metrics(state: editor::State) -> RailMetrics {
     // The theme's tool tile, so a folded dock's handle is the same control on
     // the same sheet, and the sheet's own air.
+    // Folded, the rail is its one mark as the bar's icon button, with no sheet.
     RailMetrics {
-        diameter: style::role_size_in_pixels(state, roles::ICON_ACTION, HEIGHT, 30.0),
+        diameter: style::role_size_in_pixels(state, if state.rail_shut { roles::ICON_ACTION_PRIMARY } else { roles::ICON_ACTION }, HEIGHT, 30.0),
         gap: style::role_size_in_pixels(state, roles::LAYOUT_MARKS, layout_fields::GAP, 4.0),
-        padding: style::role_size_in_pixels(state, roles::SHEET_RAIL, layout_fields::PADDING, 6.0),
+        padding: if state.rail_shut { 0.0 } else { style::role_size_in_pixels(state, roles::SHEET_RAIL, layout_fields::PADDING, 8.0) },
     }
 }
 
@@ -260,6 +277,7 @@ pub fn fill_rail(state: editor::State) {
     for mark in marks {
         items.push(scene::RepeatItem { key: mark, scene: MARK_SCENE });
     }
+    host.parent().widget.role = if state.rail_shut { roles::LAYOUT_RAIL } else { roles::SHEET_RAIL };
     let nodes = scene::repeat(host, items);
     for index in 0..marks.len() {
         rail_mark(state, nodes[index], marks[index], grid.diameter);
@@ -269,6 +287,7 @@ pub fn fill_rail(state: editor::State) {
 // One mark's face: a tool, or the one that folds the rail away or brings it back.
 fn rail_mark(state: editor::State, node: Node, mark: str, side: float) {
     node.widget.width = side;
+    node.widget.role = if state.rail_shut { roles::ICON_ACTION_PRIMARY } else { roles::ICON_ACTION };
     node.widget_check.checked = state.tool == mark;
     if mark == window_marks::RESTORE {
         node.widget_button.icon = icons::ui(icons::RESTORE);
@@ -317,6 +336,7 @@ pub fn stage_key(state: editor::State) -> [any] {
     [
         state.viewport_live,
         state.stage_chrome,
+        game_view(state),
         state.chrome_off,
         state.workspace,
         state.tool,
@@ -336,7 +356,6 @@ pub fn stage_key(state: editor::State) -> [any] {
         handles.bottom.shown,
         state.layout[panel_keys::STAGE][layout_fields::WIDTH],
         state.layout[panel_keys::STAGE][layout_fields::HEIGHT],
-        hud_inset(state),
         docks::fold_inset(state),
     ]
 }
@@ -381,9 +400,15 @@ fn frame_16_9(viewport_rect: any) -> [float] {
     [margin_x, margin_y, margin_x, margin_y]
 }
 
+/// Whether the stage shows the running game alone: playing, and not
+/// inspecting it. The pointer is the game's, and the editor's tools are away.
+pub fn game_view(state: editor::State) -> bool {
+    state.playing && !state.inspecting
+}
+
 /// Fill the chip strip, and say whether it shows.
 pub fn fill_chips(state: &mut editor::State) -> bool {
-    if !(state.viewport_live && state.stage_chrome) {
+    if !(state.viewport_live && state.stage_chrome) || game_view(state) {
         return false;
     }
     let row = scene::root().get_node(CHIPS);
@@ -540,21 +565,13 @@ fn bookmark(state: &mut editor::State, key: str) {
     }
 }
 
-// How far the HUD stops short of the row's right edge: the code beside a
-// split, which the foot does not run under.
-fn hud_inset(state: editor::State) -> any {
-    let row: any = state.layout["upper"];
-    let viewport_rect: any = state.layout[panel_keys::STAGE];
-    math::max(0.0, (row["x"].as_float() + row[layout_fields::WIDTH].as_float() - viewport_rect["x"].as_float() - viewport_rect[layout_fields::WIDTH].as_float()))
-}
-
 /// What the HUD shows along the scene's foot.
 pub fn hud_view(state: editor::State) -> HudView {
     let tokens = state.theme;
     let handles = docks::handles(state);
     HudView {
         shown: state.viewport_live && state.stage_chrome && !state.chrome_off,
-        inset: [0.0, -1.0, hud_inset(state), 0.0],
+        inset: [0.0, -1.0, 0.0, 0.0],
         x_ink: tokens[theme_tokens::AXIS_X].as_str(),
         y_ink: tokens[theme_tokens::AXIS_Y].as_str(),
         zoom: "{state.zoom as int} %",
@@ -581,20 +598,39 @@ pub fn stage_pressed(state: &mut editor::State, name: str) {
     signals::bars(state);
 }
 
-// The file the code sheet shows: a shader a material opened, else the
-// selected node's script. `()` with what to say instead when there is none.
+/// Whether the code sheet is what shows: the script tab, or a file tab whose
+/// file is code or text.
+pub fn in_code_sheet(state: editor::State) -> bool {
+    if state.doctab == tabs::SCRIPT {
+        return true;
+    }
+    let kind = if state.doctab == tabs::FILE { documents::kind_of(state, state.file_rel) } else { "" };
+    kind == documents::CODE || kind == documents::TEXT
+}
+
+// The file the code sheet shows: a file tab's, a shader a material opened,
+// else the selected node's script. `()` with what to say instead when there
+// is none.
 fn open_file(state: editor::State) -> OpenFile {
+    if state.doctab == tabs::FILE {
+        let language = documents::language_of(state.file_rel);
+        return OpenFile { relative_path: state.file_rel, shading: language == WESL, note: "", language: language };
+    }
     if state.shader_rel != "" {
-        return OpenFile { relative_path: state.shader_rel, shading: true, note: "" };
+        return OpenFile { relative_path: state.shader_rel, shading: true, note: "", language: WESL };
     }
     let node = model::selected_node(state);
     let relative_path = model::script_rel(node);
     if relative_path != nil {
-        OpenFile { relative_path: relative_path.as_str(), shading: false, note: "" }
+        OpenFile { relative_path: relative_path.as_str(), shading: false, note: "", language: BS }
     } else {
-        OpenFile { relative_path: "", shading: false, note: "no script attached to " + (if node.is_valid() { node.name() } else { "the selection" }) }
+        OpenFile { relative_path: "", shading: false, note: "no script attached to " + (if node.is_valid() { node.name() } else { "the selection" }), language: BS }
     }
 }
+
+// The code sheet's languages a script or a shader takes.
+const BS: str = "bs";
+const WESL: str = "wesl";
 
 /// The path of the file the code sheet has open, or "" for none.
 pub fn open_path(state: editor::State) -> str {
@@ -610,10 +646,10 @@ pub fn code_written(state: &mut editor::State) {
 }
 
 /// What the code sheet shows: where it sits against the stage, the file, its
-/// text when the buffer moved under it, and the gutter's marks. Not a split's
-/// events tab: that is its own panel.
+/// text when the buffer moved under it, and the gutter's marks. Not the events
+/// tab: that is its own panel.
 pub fn code_view(state: &mut editor::State) -> CodeView {
-    let shown = state.doc_open && state.doctab != tabs::EVENTS;
+    let shown = state.doc_open && in_code_sheet(state);
     if !shown {
         return CodeView {
             shown: false,
@@ -624,6 +660,7 @@ pub fn code_view(state: &mut editor::State) -> CodeView {
             text: nil,
             scroll_to: 0.0,
             look: Look { language: "", breakpoints: nil, problems: [], warnings: [], current_line: 0 },
+            head: code_head(state, ""),
         };
     }
     let tokens = state.theme;
@@ -646,6 +683,7 @@ pub fn code_view(state: &mut editor::State) -> CodeView {
             text: nil,
             scroll_to: 0.0,
             look: Look { language: "", breakpoints: nil, problems: [], warnings: [], current_line: 0 },
+            head: code_head(state, ""),
         };
     }
     let relative_path = file.relative_path;
@@ -661,6 +699,7 @@ pub fn code_view(state: &mut editor::State) -> CodeView {
             text: nil,
             scroll_to: 0.0,
             look: Look { language: "", breakpoints: nil, problems: [], warnings: [], current_line: 0 },
+            head: code_head(state, relative_path),
         };
     }
     let source = on_disk;
@@ -679,7 +718,7 @@ pub fn code_view(state: &mut editor::State) -> CodeView {
         text: text,
         scroll_to: scroll_to,
         look: Look {
-            language: if file.shading { "wesl" } else { "bs" },
+            language: file.language,
             breakpoints: if file.shading {
                 if state.preview_line > 0 { [state.preview_line] } else { [] }
             } else {
@@ -689,6 +728,17 @@ pub fn code_view(state: &mut editor::State) -> CodeView {
             warnings: lint::lines(state, relative_path, WARNING),
             current_line: if stopped_here { state.debug.paused[layout_fields::LINE].as_int() } else { 0 },
         },
+        head: code_head(state, relative_path),
+    }
+}
+
+fn code_head(state: editor::State, relative_path: str) -> CodeHead {
+    CodeHead {
+        title: relative_path,
+        hooks: state.hooks_open,
+        focus: state.focus,
+        can_focus: state.focus || shell::focus_target(state),
+        handles: docks::handles(state),
     }
 }
 
@@ -759,13 +809,13 @@ pub fn code_gutter(state: &mut editor::State, line: int) {
     signals::changed(state, CODE);
 }
 
-// The hooks list beside the code: a pill a function the file declares, read
-// off the live buffer, and whether the buffer is unsaved.
-const HOOKS: str = "Editor/Shell/Body/Centre/UpperRow/Stack/Upper/Work/Canvas/Hooks";
+// The hooks column in the code sheet: a pill a function the file declares,
+// read off the live buffer, and whether the buffer is unsaved.
+const HOOKS: str = "Editor/Shell/Body/Centre/UpperRow/Stack/Upper/Work/Canvas/Stage/Code/Body/Hooks";
 
 const PILL_SCENE: str = "scenes/items/hook_pill.toml";
 
-/// Fill the hooks list: the file's engine-facing surface, beside the code.
+/// Fill the hooks column: the file's engine-facing surface, beside the code.
 pub fn fill_hooks(state: &mut editor::State) {
     let file = open_file(state);
     util::set_text(HOOKS + "/Title", if file.shading { "Shader" } else { "Hooks in file" });

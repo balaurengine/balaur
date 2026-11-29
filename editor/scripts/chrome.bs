@@ -4,6 +4,7 @@
 
 use defs;
 use docks;
+use documents;
 use dropin;
 use editor;
 use history;
@@ -13,11 +14,11 @@ use manager;
 use menu;
 use model;
 use session;
-use shell;
 use util;
 use words::command;
 use words::dock_fields;
 use words::fields;
+use words::glyphs;
 use words::layout_fields;
 use words::log_fields;
 use words::panel_keys;
@@ -164,7 +165,8 @@ pub fn doc_spot(state: editor::State, id: str) -> Spot {
     let per = layout::workspace_width(state);
     let first = workspaces_x(state) + (defs::workspaces().len() as float) * per + 12.0;
     let slot = if id == tabs::SCRIPT { 1.0 } else { 0.0 };
-    let found = spot_of(DOCS_NODE + "/" + id);
+    let shown = if id == tabs::SCENE { documents::scene_id(state.scene_rel) } else { id };
+    let found = spot_of(DOCS_NODE + "/" + documents::tile_of(state, shown));
     if found != nil {
         let spot = found.unwrap();
         return spot;
@@ -172,11 +174,11 @@ pub fn doc_spot(state: editor::State, id: str) -> Spot {
     return Spot { x: first + slot * (TAB_WIDTH + 4.0) + TAB_WIDTH / 2.0, y: bar["y"].as_float() + bar[layout_fields::HEIGHT].as_float() / 2.0 };
 }
 
-/// Where the Focus chip sits, so the showcase's drawn cursor lands on the
-/// control its command presses.
+/// Where the code sheet's Expand sits, so the showcase's drawn cursor lands on
+/// the control its command presses.
 pub fn focus_spot(state: editor::State) -> Spot {
     let bar: any = state.layout[dock_fields::BAR];
-    let found = spot_of(STRIP_NODE + "/" + command::FOCUS);
+    let found = spot_of(CODE_HEAD + "/" + command::FOCUS);
     if found != nil {
         let spot = found.unwrap();
         return spot;
@@ -215,6 +217,7 @@ fn spot_of(path: str) -> Spot? {
 
 // The strip beside the brand, which every control past it lives on.
 const STRIP_NODE: str = "Editor/Shell/Head/HeadRow/HeadScroll/HeadStrip";
+const CODE_HEAD: str = "Editor/Shell/Body/Centre/UpperRow/Stack/Upper/Work/Canvas/Stage/Code/Head";
 
 const DOCS_NODE: str = "Editor/Shell/Head/HeadRow/HeadScroll/HeadStrip/Docs";
 
@@ -277,27 +280,26 @@ fn strip_key(state: editor::State, tokens: any) -> [any] {
     [
         state.workspace,
         state.compact,
-        state.split,
         state.focus,
         state.touchscreen,
         state.selected,
         state.nodes.len(),
         state.history.past.len(),
         state.playing,
+        state.inspecting,
         replaying,
         paused,
         state.theme_revision,
         state.scene_rel,
         history::dirty(state),
-        state.script_open,
+        "{state.open_docs}",
         "{state.script_dirty}",
-        state.events_open,
         state.doctab,
     ]
 }
 
-// What each of the bar's buttons reads now: the workspaces, the split and
-// the focus, the transport, the theme and the palette.
+// What each of the bar's buttons reads now: the workspaces, the transport,
+// the theme and the palette.
 fn strip(state: editor::State, tokens: any) {
     let strip = scene::root().get_node(STRIP_NODE);
     if !strip.is_valid() {
@@ -311,23 +313,6 @@ fn strip(state: editor::State, tokens: any) {
         face(node, if named { workspace.name } else { "" }, workspace.icon, workspace.name);
         node.widget_check.checked = state.workspace == workspace.id;
     }
-    let split = strip.get_node(command::SPLIT);
-    face(split, if named { "Split" } else { "" }, icons::ui(icons::SPLIT), "Show the code and the viewport at once (⌘\\)");
-    split.widget_check.checked = state.split;
-    // Beside the split, because the two are the same question: how much of the
-    // window the code is worth.
-    let can_focus = state.focus || shell::focus_target(state);
-    let focus = strip.get_node(command::FOCUS);
-    let focus_tip = if state.focus {
-        "Put the docks back (⇧⌘\\)"
-    } else if can_focus {
-        "Give the code the whole window (⇧⌘\\)"
-    } else {
-        "The selection has no script to focus"
-    };
-    face(focus, if named { "Focus" } else { "" }, icons::ui(if state.focus { "unfocus" } else { command::FOCUS }), focus_tip);
-    focus.widget_check.checked = state.focus;
-    focus.widget.enabled = can_focus;
     transport(state, strip);
     let dark = tokens[panel_keys::DARK].as_bool();
     face(strip.get_node(DARK_CHROME), "", icons::ui(if dark { icons::DARK } else { icons::LIGHT }), "Toggle theme");
@@ -340,40 +325,64 @@ fn face(node: Node, text: str, icon: str, tooltip: str) {
     node.widget.tooltip = tooltip;
 }
 
-// The open documents: the scene, always; the selection's script and the event
-// bindings while they are open.
+// The open documents, a tile each in the order they opened, the one showing
+// lit. The script slot is named for the selection's script.
 fn docs(state: editor::State) {
     let host = scene::root().get_node(DOCS_NODE);
     if !host.is_valid() {
         return;
     }
-    let scene = util::last_segment(state.scene_rel) + (if history::dirty(state) { " ●" } else { "" });
-    doc_tab(state, host, tabs::SCENE, icons::panel(icons::SCENE), scene, true);
-    let attached = model::script_rel(model::selected_node(state));
-    let label = if attached != nil {
-        let script = attached;
-        let dirty = state.script_dirty.has(state.game_root + "/" + script.as_str());
-        util::last_segment(script.as_str()) + (if dirty { " ●" } else { "" })
-    } else {
-        "no script"
-    };
-    doc_tab(state, host, tabs::SCRIPT, icons::ui(icons::SCRIPTFILE), label, state.script_open);
-    doc_tab(state, host, tabs::EVENTS, icons::ui(icons::EVENTS), command::BINDINGS, state.events_open);
+    let tabs = documents::tabs_of(state);
+    let items: [scene::RepeatItem] = [];
+    for tab in tabs {
+        items.push(scene::RepeatItem { key: tab.tile, scene: DOC_TAB_SCENE });
+    }
+    let tiles = scene::repeat(host, items);
+    for at in 0..tabs.len() {
+        let tab = tabs[at];
+        let tile = tiles[at];
+        tile.widget.role = if tab.active { roles::TILE_TAB_PRIMARY } else { roles::TILE_TAB };
+        let pick = tile.get_node(PICK);
+        pick.widget.text = if tab.id == tabs::SCRIPT { script_label(state) } else if tab.id == tabs::EVENTS { command::BINDINGS } else { tab.label };
+        pick.widget_button.icon = doc_icon(tab.kind);
+        pick.widget_check.checked = tab.active;
+        tile.get_node(CLOSE_TAB).widget.tooltip = "Close " + pick.widget.text;
+    }
 }
 
-// One open document's tab, its tile lit while it is the one showing.
-fn doc_tab(state: editor::State, host: Node, id: str, icon: str, label: str, open: bool) {
-    let tile = host.get_node(id);
-    tile.set_visible(open);
-    if !open {
-        return;
+const DOC_TAB_SCENE: str = "scenes/items/doc_tab.toml";
+const CLOSE_TAB: str = "Close";
+
+// The script slot's words: the selection's script, and a dot while unsaved.
+fn script_label(state: editor::State) -> str {
+    let attached = model::script_rel(model::selected_node(state));
+    if attached == nil {
+        return "no script";
     }
-    let active = state.doctab == id;
-    tile.widget.role = if active { roles::TILE_TAB_PRIMARY } else { roles::TILE_TAB };
-    let pick = tile.get_node(PICK);
-    pick.widget.text = label;
-    pick.widget_button.icon = icon;
-    pick.widget_check.checked = active;
+    let script = attached.as_str();
+    let dirty = state.script_dirty.has(state.game_root + "/" + script);
+    util::last_segment(script) + (if dirty { " ●" } else { "" })
+}
+
+// The glyph a document's tab wears, by what it is.
+fn doc_icon(kind: str) -> str {
+    if kind == documents::SCENE {
+        icons::panel(icons::SCENE)
+    } else if kind == tabs::EVENTS {
+        icons::ui(icons::EVENTS)
+    } else if kind == tabs::SCRIPT || kind == documents::CODE {
+        icons::ui(icons::SCRIPTFILE)
+    } else if kind == documents::IMAGE {
+        glyphs::IMAGE
+    } else if kind == documents::FONT {
+        glyphs::TEXT_AA
+    } else if kind == documents::AUDIO {
+        glyphs::SPEAKER_HIGH
+    } else if kind == documents::MODEL {
+        glyphs::CUBE
+    } else {
+        glyphs::FILE
+    }
 }
 
 // Play, pause and stop; the last two are off until something runs.
@@ -402,6 +411,10 @@ fn transport(state: editor::State, strip: Node) {
     let stop = strip.get_node(command::STOP);
     face(stop, "", icons::ui(command::STOP), if running { "Stop" } else { "Nothing is running" });
     stop.widget.enabled = running;
+    let inspect = strip.get_node(command::INSPECT);
+    inspect.set_visible(state.playing);
+    face(inspect, "", icons::ui(command::INSPECT), if state.inspecting { "Give the pointer back to the game" } else { "Inspect: pick nodes in the running game" });
+    inspect.widget_check.checked = state.inspecting;
 }
 
 /// The status strip: what the editor is doing, how big the scene is, and the

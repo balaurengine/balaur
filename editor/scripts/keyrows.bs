@@ -1,0 +1,152 @@
+//! The inspector's rows for what the Timeline picked: a key's time, value
+//! and `ease`, and its track's `interpolation`, above the node's own rows.
+//! Beside a node's row, the key icon that keys that property at the playhead.
+
+use anim;
+use animedit;
+use defs;
+use editor;
+use form;
+use inspector;
+use timeline;
+use util;
+use words::datatypes;
+use words::fields;
+use words::glyphs;
+use words::log_fields;
+use words::roles;
+
+const TRACK: str = "track";
+const KEY: str = "key";
+const CHANNEL: str = "channel";
+const COMPONENT: str = "component";
+const PROPERTY: str = "property";
+const EASE: str = "ease";
+const LINEAR: str = "linear";
+
+/// The rows for the first picked key, with a note of how many are picked;
+/// none while nothing is picked or the Timeline is out of the workspace.
+pub fn rows(state: &mut editor::State) -> [form::Row] {
+    if state.anim.picked.len() == 0 || state.workspace != defs::WORKSPACE_ANIMATION {
+        return [];
+    }
+    let definition = anim::definition(state);
+    if definition == nil {
+        return [];
+    }
+    let pick = state.anim.picked[0];
+    let key = animedit::key_at(definition, pick[0], pick[1]);
+    if key == nil {
+        return [];
+    }
+    let track = anim::tracks(definition)[pick[0]];
+    let data: any = { TRACK: pick[0], KEY: pick[1] };
+    let picked = state.anim.picked.len();
+    let out = [form::heading(if picked > 1 { "KEY · 1 of {picked} picked" } else { "KEY · {anim::track_label(track)}" })];
+    out.push(form::Row {
+        label: "Time",
+        controls: [form::on(ui::Control { kind: ui::WIDGET_NUMBER_FIELD, grow: 1.0, value: key[log_fields::TIME].as_float(), drag_speed: 0.01, min: 0.0, max: anim::length(definition) }, on_time, data)],
+    });
+    if anim::is_method_track(track) {
+        out.push(form::Row { label: "Call", controls: [form::on(ui::Control { kind: ui::WIDGET_TEXT_FIELD, grow: 1.0, text: key[anim::CALL].as_str() }, on_call, data)] });
+        return out;
+    }
+    out.push(form::Row { label: "Value", controls: value_controls(key[fields::VALUE], data) });
+    let eases = [LINEAR];
+    for name in animation::ease_names() {
+        eases.push(name);
+    }
+    let ease = key[EASE];
+    out.push(form::Row {
+        label: "Ease",
+        tooltip: "How the curve eases into this key",
+        controls: [form::on(ui::Control { kind: ui::WIDGET_DROPDOWN, role: roles::CHOICE, grow: 1.0, text: if ease == nil { LINEAR } else { ease.as_str() }, options: eases }, on_ease, data)],
+    });
+    out.push(form::Row {
+        label: "Interpolation",
+        tooltip: "How the whole track runs between its keys",
+        controls: [form::on(ui::Control {
+            kind: ui::WIDGET_DROPDOWN,
+            role: roles::CHOICE,
+            grow: 1.0,
+            text: timeline::track_interpolation(track),
+            options: [animation::INTERPOLATION_STEP, animation::INTERPOLATION_LINEAR, animation::INTERPOLATION_CUBIC],
+        }, on_interpolation, data)],
+    });
+    out
+}
+
+// A value's controls: a toggle, a number, or a number a channel.
+fn value_controls(value: any, data: any) -> [ui::Control] {
+    if value != nil && value.kind() == types::KIND_BOOL {
+        return [form::on(ui::Control { kind: ui::WIDGET_CHECKBOX, checked: value.as_bool() }, on_value, data)];
+    }
+    if value != nil && value.kind() == types::KIND_LIST {
+        let out: [ui::Control] = [];
+        for channel in 0..value.len() {
+            let carried = util::copy(data);
+            carried[CHANNEL] = channel;
+            out.push(form::on(ui::Control { kind: ui::WIDGET_NUMBER_FIELD, grow: 1.0, value: value[channel].as_float(), drag_speed: 0.01 }, on_value, carried));
+        }
+        return out;
+    }
+    return [form::on(ui::Control { kind: ui::WIDGET_NUMBER_FIELD, grow: 1.0, value: if value == nil { 0.0 } else { value.as_float() }, drag_speed: 0.01 }, on_value, data)];
+}
+
+fn on_time(state: &mut editor::State, data: any, value: any) {
+    animedit::set_key(state, data[TRACK].as_int(), data[KEY].as_int(), log_fields::TIME, value.as_float());
+}
+
+fn on_call(state: &mut editor::State, data: any, value: any) {
+    animedit::set_key(state, data[TRACK].as_int(), data[KEY].as_int(), anim::CALL, value.as_str());
+}
+
+fn on_ease(state: &mut editor::State, data: any, value: any) {
+    animedit::set_key(state, data[TRACK].as_int(), data[KEY].as_int(), EASE, value.as_str());
+}
+
+fn on_interpolation(state: &mut editor::State, data: any, value: any) {
+    animedit::set_interpolation(state, data[TRACK].as_int(), value.as_str());
+}
+
+// A channel's number written into the key's list, or the whole value.
+fn on_value(state: &mut editor::State, data: any, value: any) {
+    let definition = anim::definition(state);
+    let key = if definition == nil { nil } else { animedit::key_at(definition, data[TRACK].as_int(), data[KEY].as_int()) };
+    if key == nil {
+        return;
+    }
+    if data[CHANNEL] == nil {
+        animedit::set_key(state, data[TRACK].as_int(), data[KEY].as_int(), fields::VALUE, value);
+        return;
+    }
+    let held = util::copy(key[fields::VALUE]);
+    held[data[CHANNEL].as_int()] = value.as_float();
+    animedit::set_key(state, data[TRACK].as_int(), data[KEY].as_int(), fields::VALUE, held);
+}
+
+/// The key icon at the end of a node's row: on a property a track can key,
+/// in the Animation workspace. Pressed, it keys that property at the playhead.
+pub fn key_icon(state: editor::State, line: inspector::Line) -> ui::Control? {
+    if state.workspace != defs::WORKSPACE_ANIMATION || line.at.path.len() > 0 || line.at.component == inspector::SCRIPT {
+        return nil;
+    }
+    let datatype = line.spec[fields::TYPE].as_str();
+    let keyable = datatype == datatypes::FLOAT || datatype == datatypes::INT || datatype == datatypes::BOOL || datatype == datatypes::COLOR
+        || datatype == datatypes::VEC2 || datatype == datatypes::VEC3 || datatype == datatypes::VEC4;
+    if !keyable {
+        return nil;
+    }
+    let property = animedit::track_property_of(line.at.component, line.at.property);
+    form::on(ui::Control {
+        kind: ui::WIDGET_BUTTON,
+        text: "",
+        icon: glyphs::KEY,
+        role: roles::ICON_ACTION_FORM_QUIET,
+        tooltip: "Key {property} at the playhead",
+    }, on_key_icon, { COMPONENT: line.at.component, PROPERTY: property })
+}
+
+fn on_key_icon(state: &mut editor::State, data: any, _value: any) {
+    animedit::key_property(state, data[PROPERTY].as_str());
+}

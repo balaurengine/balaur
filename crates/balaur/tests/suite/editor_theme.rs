@@ -172,6 +172,45 @@ fn a_bundled_theme_states_colours_and_the_roles_file_states_none() {
     );
 }
 
+// Two spaces and nothing between: `space` between and around things, and
+// `space_tight` inside one control or one group. A table's grid lines are its
+// cells' gap, so that gap is the stroke's width.
+#[test]
+fn every_padding_and_gap_is_one_of_the_theme_s_two_spaces() {
+    const SPACINGS: &[&str] = &["padding", "padding_x", "padding_y", "gap", "margin"];
+    const NAMED: &[&str] = &["space", "space_tight"];
+    const GRID_LINE: (&str, &str) = ("layout_cells", "stroke_width");
+    let roles = file("roles");
+    let mut failing = Vec::new();
+    let mut checked = 0;
+    for (name, role) in roles["roles"].as_table().unwrap() {
+        let role = role.as_table().unwrap();
+        let states = role.iter().filter_map(|(key, value)| {
+            value
+                .as_table()
+                .map(|state| (format!("{name}.{key}"), state))
+        });
+        for (place, table) in std::iter::once((name.clone(), role)).chain(states) {
+            for key in SPACINGS {
+                let Some(value) = table.get(*key) else {
+                    continue;
+                };
+                checked += 1;
+                let named = value.as_str().is_some_and(|word| {
+                    NAMED.contains(&word) || (place == GRID_LINE.0 && word == GRID_LINE.1)
+                });
+                if !named && value.as_integer() != Some(0) {
+                    failing.push(format!(
+                        "{place}.{key} = {value}: `space`, `space_tight` or 0"
+                    ));
+                }
+            }
+        }
+    }
+    assert!(checked > 100, "the spacings were read: {checked}");
+    assert!(failing.is_empty(), "{}", failing.join("\n"));
+}
+
 // N20: a role is `<component>[_<context>][_<emphasis>]`. A state is never a
 // suffix, a role never takes a widget kind's word, and emphasis comes last.
 #[test]

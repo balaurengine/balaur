@@ -319,18 +319,12 @@ fn draw_root(
     let dragged_by_box = widget.egui.movable && widget.kind != w::WINDOW;
     let fill = |ui: &mut egui::Ui, painting: &mut Painting<'_>| {
         crate::widget::popups::confine(ui, clip);
-        // A root handed a box reserves it before anything draws: its
-        // children are placed at absolute rects and report nothing
-        // back, so the area would otherwise hug the first of them.
-        if assigned != egui::Vec2::ZERO {
-            ui.set_max_size(assigned);
-            ui.advance_cursor_after_rect(egui::Rect::from_min_size(pos, assigned));
-        }
+        reserve(ui, painting, root, egui::Rect::from_min_size(pos, assigned));
         if bled {
             paint_to_the_edge(ui, painting, root, area);
         }
         if dragged_by_box {
-            drag_root(ui, painting, root);
+            crate::widget::window::drag_root(ui, painting, root);
         }
         draw_one(ui, painting, root);
     };
@@ -372,24 +366,24 @@ fn draw_root(
     record_rect(entity, drawn);
 }
 
-/// A `movable` root that is not a window: a drag on its box where no child
-/// takes the press moves it. Sensed before the children are drawn, so theirs
-/// sit on top and keep their own presses.
-fn drag_root(ui: &egui::Ui, painting: &mut Painting<'_>, root: usize) {
-    let (entity, widget) = (painting.arena[root].entity, &painting.arena[root].widget);
-    let Some(rect) = painting.rects.get(&root).copied() else {
+/// The box a root keeps before anything draws: the one it was handed, else
+/// the size a bare row, column or grid solved to. Its children are placed at
+/// absolute rects and report nothing back, and an Area hugs only its shapes.
+fn reserve(ui: &mut egui::Ui, painting: &Painting<'_>, root: usize, handed: egui::Rect) {
+    if handed.size() != egui::Vec2::ZERO {
+        ui.set_max_size(handed.size());
+        ui.advance_cursor_after_rect(handed);
         return;
-    };
-    let held = ui.interact(
-        rect,
-        egui::Id::unique(("balaur-root-drag", entity)),
-        egui::Sense::drag(),
+    }
+    let bare = matches!(
+        painting.arena[root].widget.kind.as_str(),
+        w::ROW | w::COLUMN | w::GRID
     );
-    if held.dragged() {
-        let moved = crate::widget::window::constrained(painting, widget, rect, held.drag_delta());
-        painting
-            .edits
-            .push((entity, Edit::Moved([moved.x, moved.y])));
+    if let Some(solved) = painting.rects.get(&root).copied()
+        && bare
+    {
+        // Solved at the origin, so only its size is taken.
+        ui.advance_cursor_after_rect(egui::Rect::from_min_size(ui.max_rect().min, solved.size()));
     }
 }
 
@@ -829,6 +823,7 @@ fn draw_themed(ui: &mut egui::Ui, at: &mut Painting<'_>, index: usize) {
     let mark = brush.mark();
     crate::widget::kinds::context_sensor(ui, at, index);
     click_sensor(ui, at, index);
+    crate::window_gesture::sensor(ui, at, index);
     draw_kind(ui, at, index);
     let look = at.look(index);
     // A state's own `outline` rings it as focus does: a picked card's.
@@ -881,19 +876,11 @@ fn turned_fold(placed: &[Placed], accepted: Option<Entity>) -> Option<(Entity, E
 fn click_sensor(ui: &egui::Ui, at: &mut Painting<'_>, index: usize) {
     let placed = &at.arena[index];
     let widget = &placed.widget;
-    let passive = matches!(
-        widget.kind.as_str(),
-        w::LABEL
-            | w::PANEL
-            | w::ROW
-            | w::COLUMN
-            | w::GRID
-            | w::STACK
-            | w::SCROLL
-            | w::PROGRESS_BAR
-            | w::VIEWPORT
-    );
-    if !passive || !widget.hears_click || widget.disabled || widget.pointer_through {
+    if !crate::widget::arena::passive(widget)
+        || !widget.hears_click
+        || widget.disabled
+        || widget.pointer_through
+    {
         return;
     }
     let id = sensor_id(ui, "balaur-click", placed.entity);

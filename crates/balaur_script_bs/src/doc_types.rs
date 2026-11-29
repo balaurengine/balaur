@@ -69,6 +69,9 @@ pub(crate) fn schema_ty(t: &str) -> Option<Ty> {
         words::doc_types::INT => Ty::Int,
         words::doc_types::BOOL => Ty::Bool,
         words::doc_types::STRING | words::doc_types::ENUM | words::doc_types::ASSET => Ty::Str,
+        // A set of the schema's `options`, as a widget's `safe_area` names
+        // its edges.
+        words::doc_types::FLAGS => Ty::Array(Box::new(Ty::Str)),
         words::doc_types::VEC2 => Ty::Struct("Vec2".into()),
         words::doc_types::VEC3 => Ty::Struct("Vec3".into()),
         // Four numbers with no struct of their own (a widget's `padding`,
@@ -78,7 +81,6 @@ pub(crate) fn schema_ty(t: &str) -> Option<Ty> {
         words::doc_types::COLOR => Ty::Struct("Color".into()),
         words::doc_types::NODE => Ty::Node,
         words::doc_types::LIST
-        | words::doc_types::FLAGS
         | words::doc_types::MAP
         | words::doc_types::VARIANT
         | words::doc_types::TABLE

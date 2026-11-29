@@ -1,0 +1,10 @@
+# One key of a method track: the call it makes, by name, from its time on.
+
+[[nodes]]
+id = "mark"
+name = "Mark"
+[nodes.widget]
+kind = "button"
+role = "mark_call"
+absolute = true
+interactive = false

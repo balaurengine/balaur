@@ -282,6 +282,8 @@ pub fn viewport_click_step(state: &mut editor::State) {
     }
 }
 
+const HUD_ZOOM: str = "Editor/Shell/Body/Centre/UpperRow/Hud/Zoom";
+
 // The middle of a layout rect.
 internal fn middle(rect: any) -> [float] {
     return [rect["x"].as_float() + rect["width"].as_float() / 2.0, rect["y"].as_float() + rect["height"].as_float() / 2.0];
@@ -304,8 +306,14 @@ fn viewport_owns(state: editor::State, stage: any) {
     }
     let hud = state.layout["hud"];
     if hud["width"].as_float() > 0.0 {
+        // Between its pills the foot's strip is the scene's; on a pill it is not.
         let at = middle(hud);
-        selftest::check(!viewport::owns_pointer(state, at[0], at[1]), "nor is the reading row along its foot");
+        selftest::check(viewport::owns_pointer(state, at[0], at[1]), "between the pills along its foot the stage is the viewport's");
+        let zoom = ui::widget_rect(scene::root().get_node(HUD_ZOOM));
+        if zoom != nil {
+            let pill = zoom.unwrap();
+            selftest::check(!viewport::owns_pointer(state, pill.x + pill.width / 2.0, pill.y + pill.height / 2.0), "the zoom pill along its foot is not");
+        }
     }
     // The seam beside a dock is a handle: a drag there resizes the dock,
     // and a press there selects nothing in the world.

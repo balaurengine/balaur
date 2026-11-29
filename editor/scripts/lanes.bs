@@ -32,7 +32,7 @@ const MARKS: str = "Marks";
 const PADDING_X: str = "padding_x";
 
 // A scroll bar's width, which the marks stay clear of.
-const SCROLL_BAR: float = 16.0;
+internal const SCROLL_BAR: float = 16.0;
 
 /// One lane of the Timeline or a recording: its lamp role, or "" for none,
 /// its name, and its marks.

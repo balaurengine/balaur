@@ -30,7 +30,7 @@ use crate::engine::Engine;
 use crate::vocabulary::words;
 
 /// Bumped when a change makes an older file unplayable.
-pub const FORMAT: u32 = 4;
+pub const FORMAT: u32 = 5;
 
 #[path = "replay_sent.rs"]
 mod sent;

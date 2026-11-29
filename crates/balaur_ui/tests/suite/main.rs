@@ -47,5 +47,6 @@ mod widget_text;
 mod widget_transform;
 mod widget_tree;
 mod widget_typing;
+mod widget_viewports;
 mod widget_window;
 mod widget_write;

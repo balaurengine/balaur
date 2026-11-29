@@ -4,6 +4,7 @@ use anim;
 use arrange;
 use defs;
 use disk;
+use documents;
 use editor;
 use icons;
 use lint;
@@ -90,6 +91,8 @@ const ROW_HEIGHT: str = "row_height";
 const MARK_EYE: str = "eye";
 
 const MARK_LOCK: str = "lock";
+
+const MARK_SCRIPT: str = "script";
 
 /// Rebuilt only when the rows were listed again (`model::reindex` drops the
 /// key) or a fold changed. The rows are the tree in order already, so this is
@@ -232,6 +235,7 @@ fn act(state: &mut editor::State, row: Item) {
                 return;
             }
         }
+        documents::open_path(state, row.rel);
     } else if row.action == tabs::SCENE && state.scene_rel != row.rel {
         model::open_scene(state, row.rel);
     }
@@ -323,26 +327,34 @@ fn tree_items(state: editor::State, tokens: any, rows: [any]) -> [ui::Item] {
     items
 }
 
-/// The eye on every row, open or closed, and the lock only on a locked one,
-/// rightmost: the tree draws them and reports a click as `tree_mark`.
+/// The script on a row whose node has one, the eye on every row, open or
+/// closed, and the lock only on a locked one, rightmost: the tree draws them
+/// and reports a click as `tree_mark`.
 pub fn row_marks(state: editor::State, index: int) -> [ui::Mark] {
+    let marks: [ui::Mark] = [];
+    if model::script_rel(state.nodes[index]) != nil {
+        marks.push(ui::Mark { name: MARK_SCRIPT, icon: icons::ui(icons::SCRIPTFILE) });
+    }
     let eye = if arrange::is_hidden(state, index) { "eye-closed" } else { components::VISIBLE };
-    let marks = [ui::Mark { name: MARK_EYE, icon: icons::ui(eye) }];
+    marks.push(ui::Mark { name: MARK_EYE, icon: icons::ui(eye) });
     if selection::is_locked(state, index) {
         marks.push(ui::Mark { name: MARK_LOCK, icon: icons::ui("lock") });
     }
     marks
 }
 
-/// A mark clicked on a tree row: the eye shows or hides that node, the lock
-/// unlocks it. The row stays as it was picked, or not.
+/// A mark clicked on a tree row: the script opens in the code pane with its
+/// node picked, the eye shows or hides that node, the lock unlocks it. The
+/// last two leave the row as it was picked, or not.
 pub fn mark_clicked(state: &mut editor::State, row: str, mark: str) {
     let index_or = model::index_of_id(state, row);
     if index_or == nil {
         return;
     }
     let index = index_or.unwrap();
-    if mark == MARK_EYE {
+    if mark == MARK_SCRIPT {
+        shell::open_script_of(state, index, 0);
+    } else if mark == MARK_EYE {
         arrange::toggle_hidden_of(state, [index]);
     } else if mark == MARK_LOCK {
         arrange::toggle_locked_of(state, [index]);

@@ -287,6 +287,11 @@ pub struct DeviceFacts {
     /// Left, top, right and bottom insets in pixels: what a notch or a home
     /// bar covers. Zero on a desktop.
     pub safe_area: [f32; 4],
+    /// The see-through title bar's height, then how far the window's own
+    /// buttons reach in from the left edge and from the right, in pixels.
+    /// The height is in `safe_area`'s top too. Zero but on a Mac with
+    /// `[window] titlebar` other than `system`, and in fullscreen.
+    pub titlebar: [f32; 3],
     /// Frames per second the display refreshes at, as measured.
     pub refresh_rate: f32,
     /// The drawing surface in physical pixels, the space `safe_area` and the
@@ -398,6 +403,7 @@ impl Default for DeviceFacts {
             dark_mode: false,
             reduced_motion: false,
             safe_area: [0.0; 4],
+            titlebar: [0.0; 3],
             refresh_rate: 60.0,
             screen_size: [0.0; 2],
             ui_scale: 1.0,

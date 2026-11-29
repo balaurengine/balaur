@@ -13,7 +13,6 @@ pub(crate) mod words {
         pub(crate) const BYTES: &str = "bytes";
         pub(crate) const COLOR: &str = "color";
         pub(crate) const ENUM: &str = "enum";
-        /// A set of an enum's words, as a list of them.
         pub(crate) const FLAGS: &str = "flags";
         pub(crate) const FLOAT: &str = "float";
         pub(crate) const INT: &str = "int";

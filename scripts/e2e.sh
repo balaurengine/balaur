@@ -145,10 +145,11 @@ EXAMPLE_STATES=(
   test:focus                                # the shell folds round the code
   test:fold                                 # a dock folded and opened keeps its tabs
   test:rig test:populate                    # a bone grown and keyed; a multimesh
+  test:record                               # a bone turned with Record lit, keyed, undone
   test:state_machine                        # a state and a transition, undone
   test:machine_graph test:machine_pick      # the graph's boxes and arrows; a pick in the inspector
   test:machine_nested test:machine_live     # a nested level; the running state lit
-  test:marks                                # the outliner's eye and lock
+  test:marks                                # the outliner's script, eye and lock
   test:polygons test:weights test:bone_map test:ragdoll  # Polygon tool, rig
   test:physics test:recipes test:change_types  # the Physics panel's rows
   test:assets test:picking test:camera      # the dock, an aimed pick, the mouse
@@ -182,6 +183,9 @@ EDITOR_STATES=(
   test:library test:rows test:controls test:camera_document test:warnings
   test:inspector_rows                       # a row's edit, its log, the window
   test:pen                                  # anchors, a handle, its asset
+  test:transport test:timeline_play         # the play bar; a clip played, the scene held
+  test:clips test:keys test:tracks          # the Timeline's clips, keys and lanes
+  test:time_view test:anim_library test:curves  # zoom, frames; a library file; curves, onion
   test:tools test:lint                      # the code pane's answers; Problems
   test:palette test:commands test:panels    # the palette; its chords; the menu's panels
   test:imports                              # Import

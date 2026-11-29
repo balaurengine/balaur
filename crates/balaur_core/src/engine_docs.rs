@@ -56,6 +56,7 @@ pub(crate) fn document_engine(m: &mut balaur_script::Module<Engine>) {
         ("time_scale", &[], "() -> float", "What time is being multiplied by; 1.0 is real time."),
         ("tick_hz", &[], "() -> int", "How many fixed steps a second this run takes, from `[time] tick_hz`. 60 unless the project says otherwise."),
         (words::functions::QUIT, &[], "(code: int?)", "Ask the app to shut down; the frame in flight still finishes, and the process exits with `code`, 0 when left out."),
+        (words::functions::HOLD_QUIT, &[], "()", "Keep the app open through the window's close being asked for now: called from `on_quit_requested`, so a script can ask about unsaved work and call `quit` once it has the answer. Anywhere else it does nothing."),
         ("args", &[], "() -> [string]", "The command-line arguments the app was started with, empty when it was given none."),
         ("set_content_root", &[], "(root: string)", "Play the content of the project at `root`: its `strings/` catalogues and its `fonts/` are read from there, and the subtree `debugger.set_scope` names draws in them. For a host running a project other than its own: the editor, whose own root has neither. An empty string plays the project's own again."),
         ("environment", &[], "(name: string) -> string?", "An environment variable's value, nil when it is unset. Nil on the web, which has none. Outside the simulation, like `args`: a replay does not record it."),
