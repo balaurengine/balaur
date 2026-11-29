@@ -123,6 +123,9 @@ fn file_section(state: &mut editor::State, facts: [[str]]) {
             height: inspector::row_height(state),
             controls: [ui::Control { kind: ui::WIDGET_LABEL, role: roles::TEXT_NOTE, grow: 1, truncate: true, text: one[1], tooltip: one[1] }],
         });
+    }
+}
+
 // An asset editor's own rows in place of the node's, each a line of its own.
 fn asset_lines(state: &mut editor::State, rows: [form::Row]) {
     for at in 0..rows.len() {

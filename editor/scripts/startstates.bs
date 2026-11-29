@@ -10,7 +10,6 @@ use bench;
 use datadoc;
 use defs;
 use disk;
-use dock;
 use docks;
 use documents;
 use dropin;
@@ -32,7 +31,6 @@ use settings;
 use shell;
 use showcase;
 use signals;
-use statemachine;
 use suite;
 use tests::anim_checks;
 use tests::disk_checks;
@@ -258,7 +256,6 @@ fn prefixed_states() -> [Prefixed] {
         Prefixed { prefix: "zoom:", run: state_zoom },
         Prefixed { prefix: "open:", run: state_open_file },
         Prefixed { prefix: "strip:", run: state_strip },
-        Prefixed { prefix: "pick:", run: state_pick },
     ]
 }
 
@@ -279,17 +276,6 @@ fn state_open_file(state: &mut editor::State, rel: str) {
 // `strip:<key>`: a chip of the document's strip pressed, as a click would.
 fn state_strip(state: &mut editor::State, key: str) {
     viewer::strip_pressed(state, "", key);
-}
-
-// `pick:<step>/<step>`: a part of the open asset picked, a number a list's
-// index, as a click on the canvas would.
-fn state_pick(state: &mut editor::State, path: str) {
-    let steps: [any] = [];
-    for part in path.split("/") {
-        let number = part.parse_int();
-        steps.push(if "{number}" == part { number } else { part });
-    }
-    assetdoc::pick(state, steps);
 }
 
 // `documents`: a second scene and the project's settings open beside the
@@ -485,8 +471,17 @@ fn state_chip(state: &mut editor::State, name: str) {
     geometry::chip(state, name);
 }
 
+// `pick:<at>`: what a click on an editor's canvas picks: a row of a data
+// table, a geometry point, or a part of an asset as `<step>/<step>`.
 fn state_pick(state: &mut editor::State, at: str) {
-    if datadoc::showing(state) {
+    if assetdoc::showing(state) {
+        let steps: [any] = [];
+        for part in at.split("/") {
+            let number = part.parse_int();
+            steps.push(if "{number}" == part { number } else { part });
+        }
+        assetdoc::pick(state, steps);
+    } else if datadoc::showing(state) {
         state.data.picked = at;
         datadoc::moved(state);
     } else {

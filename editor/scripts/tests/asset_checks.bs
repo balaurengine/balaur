@@ -4,6 +4,7 @@
 
 use bonemap;
 use datadoc;
+use documents;
 use editor;
 use geobrush;
 use geometry;

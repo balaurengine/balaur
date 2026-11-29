@@ -21,7 +21,6 @@ internal const CHIP_KEY_PRIMARY: str = "chip_key_primary";
 internal const CHIP_QUIET: str = "chip_quiet";
 internal const CHOICE: str = "choice";
 internal const CHOICE_FORM: str = "choice_form";
-internal const GRAPH_CANVAS: str = "graph_canvas";
 internal const GRAPH_LINK: str = "graph_link";
 internal const GRAPH_LINK_LIVE: str = "graph_link_live";
 internal const GRAPH_STATE: str = "graph_state";
