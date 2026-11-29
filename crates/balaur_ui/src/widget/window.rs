@@ -114,7 +114,7 @@ pub(crate) fn window(
         plate,
         crate::widget::frame::frame_shape(
             background,
-            egui::CornerRadius::same(style.radius.unwrap_or(8.0) as u8),
+            style.corners(background, 8.0),
             style.fill.unwrap_or(Color32::from_black_alpha(160)),
             &style,
         ),

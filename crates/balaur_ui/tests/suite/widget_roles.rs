@@ -970,3 +970,75 @@ fn a_theme_file_s_dropped_value_names_the_file() {
         "{warned:#?}"
     );
 }
+
+/// A theme whose `pill` role is round at any size and whose `[panel]` fills,
+/// both in red.
+fn pill_theme(dir: &std::path::Path) {
+    std::fs::create_dir_all(dir.join("themes")).unwrap();
+    std::fs::write(
+        dir.join("themes/pill.toml"),
+        "type = \"widget_theme\"\n\n[panel]\nfill = \"#ff0000\"\n\n[roles.pill]\nfill = \"#ff0000\"\ncorner_radius = \"full\"\n",
+    )
+    .unwrap();
+}
+
+/// Every red box a pass painted, with its corners.
+fn red_boxes(out: &egui::FullOutput) -> Vec<(egui::Rect, egui::CornerRadius)> {
+    fn walk(shape: &egui::Shape, into: &mut Vec<(egui::Rect, egui::CornerRadius)>) {
+        match shape {
+            egui::epaint::Shape::Rect(r) if r.fill == egui::Color32::RED => {
+                into.push((r.rect, r.corner_radius));
+            }
+            egui::epaint::Shape::Vec(inner) => inner.iter().for_each(|one| walk(one, into)),
+            _ => {}
+        }
+    }
+    let mut found = Vec::new();
+    for clipped in &out.shapes {
+        walk(&clipped.shape, &mut found);
+    }
+    found
+}
+
+// `corner_radius = "full"` is half the shorter side at whatever size the box
+// is drawn, as CSS's `border-radius: 9999px`: a panel or a stack resized from
+// a circle stays a pill.
+#[test]
+fn a_full_corner_stays_round_as_the_box_is_resized() {
+    for kind in ["panel", "stack"] {
+        let (dir, app) = app();
+        pill_theme(dir.path());
+        let sized = |width: f32, height: f32| {
+            let mut params =
+                toml::toml! { role = "pill" theme = "themes/pill.toml" x = 0.0 y = 0.0 };
+            params.insert("kind".into(), kind.into());
+            params.insert("width".into(), width.into());
+            params.insert("height".into(), height.into());
+            toml::Value::from(params)
+        };
+        let node = add_widget(&app, &sized(40.0, 40.0));
+        add_child_widget(
+            &app,
+            node,
+            "In",
+            &toml::toml! { kind = "label" text = "" }.into(),
+        );
+        let ctx = egui::Context::default();
+        for (width, height) in [(40.0, 40.0), (120.0, 40.0), (40.0, 100.0)] {
+            add_widget_to(&app, node, &sized(width, height));
+            settle(&app, &ctx);
+            let out = pass(&app, &ctx, vec![]);
+            let boxes = red_boxes(&out);
+            assert_eq!(boxes.len(), 1, "one {kind} drawn: {boxes:?}");
+            let (rect, corners) = boxes[0];
+            assert!(
+                (rect.width() - width).abs() < 1.0 && (rect.height() - height).abs() < 1.0,
+                "the {kind} took its size: {rect:?}"
+            );
+            assert!(
+                (f32::from(corners.nw) - 20.0).abs() < 0.5,
+                "a {kind} {width} by {height} is round at its shorter side: {corners:?}"
+            );
+        }
+    }
+}

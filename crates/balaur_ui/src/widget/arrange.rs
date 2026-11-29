@@ -581,7 +581,7 @@ pub(crate) fn scroller(ui: &mut egui::Ui, at: &mut Painting<'_>, index: usize) {
                 plate,
                 crate::widget::frame::frame_shape(
                     used,
-                    egui::CornerRadius::same(style.radius.unwrap_or(0.0) as u8),
+                    style.corners(used, 0.0),
                     style.fill.unwrap_or(Color32::TRANSPARENT),
                     &style,
                 ),
@@ -864,10 +864,9 @@ pub(crate) fn stated_of(widget: &Widget) -> egui::Vec2 {
 pub(crate) fn contain(ui: &mut egui::Ui, at: &mut Painting<'_>, index: usize, axis: Axis) {
     let style = at.style(index);
     if style.paints() {
-        let radius = egui::CornerRadius::same((style.radius.unwrap_or(0.0)) as u8);
         Brush::of(ui).add(crate::widget::frame::frame_shape(
             ui.max_rect(),
-            radius,
+            style.corners(ui.max_rect(), 0.0),
             style.fill.unwrap_or(Color32::TRANSPARENT),
             &style,
         ));
