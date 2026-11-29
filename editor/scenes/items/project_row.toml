@@ -1,12 +1,14 @@
 # One project on the start screen, named for its folder's place in the list:
-# the engine's mark, the name a click opens and the folder under it, when it
-# was opened and with which engine, and the mark that forgets it.
+# the engine's mark, its name and folder, when it was opened and with which
+# engine, Open and the mark that forgets it. A click anywhere on it opens it.
 
 [[nodes]]
 id = "project"
 name = "Project"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../../../..", value = "project_pressed" }] }
 [nodes.widget]
 kind = "column"
+cursor = "hand"
 
 [[nodes]]
 id = "line"
@@ -46,10 +48,9 @@ kind = "column"
 grow = 1
 
 [[nodes]]
-id = "open"
-name = "Open"
+id = "name"
+name = "Name"
 parent = "text"
-bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../../../../../../..", value = "project_pressed" }] }
 [nodes.widget]
 kind = "button"
 role = "item_list"
@@ -79,6 +80,16 @@ parent = "line"
 [nodes.widget]
 kind = "label"
 role = "text_code_caption"
+
+[[nodes]]
+id = "open"
+name = "Open"
+parent = "line"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../../../../../..", value = "project_pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "action_form_primary"
+text = "Open"
 
 [[nodes]]
 id = "forget"

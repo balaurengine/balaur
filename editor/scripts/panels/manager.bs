@@ -41,9 +41,9 @@ impl Manager {
         self.editor.unwrap().manager_tab_picked(node.name());
     }
 
-    /// A project's name pressed, by its row.
+    /// A project's row or its Open pressed, by its row.
     pub fn project_pressed(_value: any, node: Node) {
-        self.editor.unwrap().manager_project_pressed(node.parent().parent().parent().name());
+        self.editor.unwrap().manager_project_pressed(item_in(node, PROJECTS).name());
     }
 
     /// A project's forget mark pressed.
@@ -51,12 +51,26 @@ impl Manager {
         self.editor.unwrap().manager_project_forgotten(node.parent().parent().name());
     }
 
-    /// A card pressed, by its place.
+    /// A card or its Open pressed, by the card's place.
     pub fn card_pressed(_value: any, node: Node) {
-        self.editor.unwrap().manager_card_pressed(node.parent().name());
+        self.editor.unwrap().manager_card_pressed(item_in(node, CARDS).name());
     }
 
     pub fn refill() {
         self.editor.unwrap().manager_fill();
     }
+}
+
+// The lists the start screen repeats its items under.
+const CARDS: str = "Cards";
+const PROJECTS: str = "Projects";
+
+// The item `node` is, or sits in, among the children of `list`: whatever on a
+// card or a row took the click, the card or the row.
+fn item_in(node: Node, list: str) -> Node {
+    let at = node;
+    while at.parent().is_valid() && at.parent().name() != list {
+        at = at.parent();
+    }
+    at
 }

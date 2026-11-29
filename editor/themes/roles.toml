@@ -449,23 +449,6 @@ stroke = "primary_fill_hover"
 [roles.action_form_primary.active]
 offset = [0, 1]
 
-[roles.action_manager]
-font_size = "font_size_small"
-text_color = "text_muted"
-fill = "bg_panel"
-stroke_width = 1
-stroke = "border_default"
-corner_radius = "radius_large"
-height = "control_height_large"
-padding_x = 12
-
-[roles.action_manager.hover]
-text_color = "text_default"
-fill = "bg_control_hover"
-
-[roles.action_manager.active]
-offset = [0, 1]
-
 [roles.action_note]
 font_size = "font_size_small"
 text_color = "text_default"
@@ -1224,6 +1207,11 @@ stroke_width = 1
 corner_radius = "radius_large"
 padding = 12
 gap = 4
+cursor = "hand"
+
+# A card opens on a click anywhere on it.
+[roles.sheet_card.hover]
+fill = "bg_control_hover"
 
 [roles.sheet_dialog]
 fill = "bg_panel"

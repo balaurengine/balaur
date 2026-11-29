@@ -1,6 +1,6 @@
 # One card on the start screen: an example or a project on Forge, named for
-# it. The picture, or the engine's mark where none shipped, the name and the
-# line under it, and a bare button over the lot that a click on any presses.
+# it. The picture, or the engine's mark where none shipped, the name, the
+# line under it and Open; a click anywhere on the card opens it too.
 
 [[nodes]]
 id = "card"
@@ -12,6 +12,7 @@ kind = "column"
 id = "sheet"
 name = "Sheet"
 parent = "card"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../../../../..", value = "card_pressed" }] }
 [nodes.widget]
 kind = "panel"
 role = "sheet_card"
@@ -74,13 +75,20 @@ role = "text_code_caption"
 truncate = true
 
 [[nodes]]
-id = "press"
-name = "Press"
-parent = "card"
-bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../../../../..", value = "card_pressed" }] }
+id = "foot"
+name = "Foot"
+parent = "sheet"
+[nodes.widget]
+kind = "row"
+[nodes.widget_layout]
+justify = "end"
+
+[[nodes]]
+id = "open"
+name = "Open"
+parent = "foot"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../../../../../../..", value = "card_pressed" }] }
 [nodes.widget]
 kind = "button"
-role = "chip_quiet"
-text = ""
-absolute = true
-inset = [0.0, 0.0, 0.0, 0.0]
+role = "action_form_primary"
+text = "Open"

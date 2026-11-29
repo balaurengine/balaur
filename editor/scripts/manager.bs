@@ -471,10 +471,10 @@ fn project_rows(state: editor::State, column_width: float, rows: [any]) {
         let gone = exists != nil && !exists.as_bool();
         let built = row[fields::VERSION].as_str();
         let line = nodes[at].get_node(LINE);
-        let open = line.get_node("Text/Open");
-        open.widget.text = row[fields::NAME].as_str();
-        open.widget_button.icon = if gone { icons::panel(icons::PROBLEMS) } else { "" };
-        open.widget.tooltip = here;
+        let name = line.get_node("Text/Name");
+        name.widget.text = row[fields::NAME].as_str();
+        name.widget_button.icon = if gone { icons::panel(icons::PROBLEMS) } else { "" };
+        name.widget.tooltip = here;
         line.get_node("Text/Path").widget.text = if gone { here + "  ·  disk not mounted" } else { here };
         line.get_node("Opened").widget.text = util::said_ago_since(row[fields::OPENED]);
         let shows = built != "" && !narrow(column_width);
@@ -596,7 +596,7 @@ fn card_grid(state: editor::State, cards: [Card], across: int) {
         blank.widget.height = math::floor(inner / COVER_ASPECT);
         sheet.get_node("Name").widget.text = card.name;
         sheet.get_node("Note").widget.text = card.note;
-        nodes[at].get_node("Press").widget.tooltip = card.tooltip;
+        sheet.get_node("Foot/Open").widget.tooltip = card.tooltip;
     }
 }
 

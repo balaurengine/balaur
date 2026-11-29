@@ -1304,7 +1304,7 @@ visible = false
 bindings = { rows = [{ event = "pointer_click", action = "call", target = "../..", value = "pressed" }] }
 [nodes.widget]
 kind = "button"
-role = "action_manager"
+role = "action_form"
 tooltip = "Esc"
 
 # A pill per page, each named for it; a browser tab has Projects alone.
@@ -1416,7 +1416,7 @@ parent = "manager_tools"
 bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../..", value = "pressed" }] }
 [nodes.widget]
 kind = "button"
-role = "action_manager"
+role = "action_form"
 text = "Open folder"
 
 [[nodes]]
