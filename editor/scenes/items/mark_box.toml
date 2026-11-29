@@ -6,7 +6,7 @@ id = "mark_box"
 name = "Box"
 [nodes.widget]
 kind = "stack"
-absolute = true
+anchor = "top_left"
 interactive = false
 padding = 0.0
 fill = "none"
