@@ -109,6 +109,62 @@ fn of_project(eng: &Engine) -> SmolStr {
     settings.theme.as_str().into()
 }
 
+thread_local! {
+    /// The played content's `[ui] theme` and `theme_dark`, and the root and
+    /// asset generation they were read under.
+    static CONTENT: RefCell<Option<(std::path::PathBuf, u64, [SmolStr; 2])>> = const { RefCell::new(None) };
+}
+
+/// What the played content's widgets start from where it is played apart
+/// from the engine's own project: its `[ui] theme`, or `theme_dark` on a dark
+/// system, made absolute under its root; empty where it names none. `None`
+/// where no other project's content is played.
+pub(crate) fn of_content(eng: &Engine) -> Option<SmolStr> {
+    let root = balaur_text::content_apart(eng)?;
+    let generation = balaur_core::assets::generation(eng);
+    let [light, dark] = CONTENT.with(|held| {
+        let mut held = held.borrow_mut();
+        if let Some((under, read_at, themes)) = held.as_ref()
+            && *under == root
+            && *read_at == generation
+        {
+            return themes.clone();
+        }
+        let themes = content_themes(eng, &root);
+        *held = Some((root.clone(), generation, themes.clone()));
+        themes
+    });
+    let chosen = if !dark.is_empty() && balaur_core::facts::dark_mode(eng) {
+        dark
+    } else {
+        light
+    };
+    if chosen.is_empty() {
+        return Some(chosen);
+    }
+    Some(root.join(chosen.as_str()).to_string_lossy().as_ref().into())
+}
+
+/// `[ui] theme` and `theme_dark` from the `project.toml` under `root`.
+fn content_themes(eng: &Engine, root: &std::path::Path) -> [SmolStr; 2] {
+    let manifest = balaur_core::files::backend(eng)
+        .read(&root.join(balaur_core::project::MANIFEST))
+        .ok()
+        .and_then(|bytes| String::from_utf8(bytes).ok())
+        .and_then(|text| text.parse::<toml::Table>().ok());
+    let ui = manifest
+        .as_ref()
+        .and_then(|doc| doc.get(crate::vocabulary::words::general::UI))
+        .and_then(toml::Value::as_table);
+    let named = |key: &str| {
+        ui.and_then(|ui| ui.get(key))
+            .and_then(toml::Value::as_str)
+            .map(SmolStr::new)
+            .unwrap_or_default()
+    };
+    [named(k::THEME), named(k::THEME_DARK)]
+}
+
 /// The theme a widget starts from where no ancestor names its own.
 pub(crate) fn for_widgets(eng: &Engine) -> SmolStr {
     let asked = eng.try_resource::<crate::UiConfig>().and_then(|config| {

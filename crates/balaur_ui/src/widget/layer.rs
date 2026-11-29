@@ -75,7 +75,8 @@ pub(crate) fn inside_safe_area(
 /// children out of, so a screen's background reaches the edge of the display.
 fn paint_to_the_edge(ui: &mut egui::Ui, at: &mut Painting<'_>, root: usize, kept: egui::Rect) {
     let outer = at.theme.clone();
-    at.theme = theme_of(at.eng, &at.arena[root].widget.theme, &outer);
+    let above = crate::widget::arena::theme_above(at.eng, at.arena, root, &outer);
+    at.theme = theme_of(at.eng, &at.arena[root].widget.theme, &above);
     let fill = at.style(root).fill;
     at.theme = outer;
     let Some(fill) = fill else {
@@ -502,6 +503,14 @@ pub(crate) fn theme_root(eng: &Engine) -> Rc<WidgetTheme> {
     theme_of(eng, &crate::theme::for_widgets(eng), &bare)
 }
 
+/// The theme the played content starts from where it is another project's:
+/// that project's own `[ui] theme`, or the built-in look, never the host's.
+pub(crate) fn content_theme_root(eng: &Engine) -> Option<Rc<WidgetTheme>> {
+    let reference = crate::theme::of_content(eng)?;
+    let bare = BARE.with(Rc::clone);
+    Some(theme_of(eng, &reference, &bare))
+}
+
 /// What one draw pass carries down the widget tree.
 ///
 /// A struct rather than six arguments: the recursion is three functions deep
@@ -785,7 +794,8 @@ pub(crate) fn draw_one(ui: &mut egui::Ui, at: &mut Painting<'_>, index: usize) {
     // Restored before returning, so a themed subtree does not leak its look
     // onto whatever the caller draws next.
     let outer = at.theme.clone();
-    at.theme = theme_of(at.eng, &widget.theme, &outer);
+    let inherited = crate::widget::arena::theme_above(at.eng, at.arena, index, &outer);
+    at.theme = theme_of(at.eng, &widget.theme, &inherited);
     draw_themed(ui, at, index);
     at.theme = outer;
     ui.set_opacity(opacity);

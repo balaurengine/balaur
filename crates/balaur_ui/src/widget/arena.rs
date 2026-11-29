@@ -141,7 +141,33 @@ pub(crate) fn theme_at(
     let inherited = arena[index]
         .parent
         .map_or_else(|| base.clone(), |parent| theme_at(eng, arena, parent, base));
-    theme_of(eng, &arena[index].widget.theme, &inherited)
+    theme_of(
+        eng,
+        &arena[index].widget.theme,
+        &theme_above(eng, arena, index, &inherited),
+    )
+}
+
+/// What a widget's own `theme` folds over: its parent's, `outer`, except on
+/// the first widget of another project's played content, which starts where
+/// that project's roots do, so an edited game looks as it does when it runs.
+pub(crate) fn theme_above(
+    eng: &Engine,
+    arena: &[Placed],
+    index: usize,
+    outer: &Rc<WidgetTheme>,
+) -> Rc<WidgetTheme> {
+    let content = balaur_text::FontProject::Content;
+    let placed = &arena[index];
+    let enters = placed.project == content
+        && placed
+            .parent
+            .is_none_or(|parent| arena[parent].project != content);
+    if enters {
+        crate::widget::layer::content_theme_root(eng).unwrap_or_else(|| outer.clone())
+    } else {
+        outer.clone()
+    }
 }
 
 /// The look of one widget at rest, worked out when what it depends on moved.

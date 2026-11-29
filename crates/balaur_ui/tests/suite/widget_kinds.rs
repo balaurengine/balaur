@@ -866,6 +866,73 @@ fn a_role_cuts_a_button_s_picture_round() {
     assert_eq!(plates.count(), 0, "no disc under a cut picture");
 }
 
+// An editor draws the game it edits under its own widgets: the game's start
+// from the game's `[ui] theme`, so they look as they do when it runs.
+#[test]
+fn played_content_starts_from_its_own_project_s_theme() {
+    let (dir, app) = app();
+    let game = tempfile::tempdir().unwrap();
+    let card = |fill: &str| format!("type = \"widget_theme\"\n\n[roles.card]\nfill = \"{fill}\"\n");
+    for (root, name, fill) in [
+        (dir.path(), "host", "#ff0000"),
+        (game.path(), "game", "#00ff00"),
+    ] {
+        std::fs::create_dir_all(root.join("themes")).unwrap();
+        std::fs::write(root.join(format!("themes/{name}.toml")), card(fill)).unwrap();
+    }
+    std::fs::write(
+        game.path().join("project.toml"),
+        "[ui]\ntheme = \"themes/game.toml\"\n",
+    )
+    .unwrap();
+    balaur_core::settings::set(
+        &app.engine,
+        "ui/theme",
+        toml::Value::String("themes/host.toml".into()),
+    );
+    let host = add_widget(
+        &app,
+        &toml::toml! { kind = "column" x = 0.0 y = 0.0 width = 400.0 height = 400.0 }.into(),
+    );
+    let tool = add_child_widget(
+        &app,
+        host,
+        "Tool",
+        &toml::toml! { kind = "panel" role = "card" width = 60.0 height = 60.0 }.into(),
+    );
+    let mirror = balaur::scene::spawn_node(&mut app.engine.world_mut(), "Game", host);
+    app.engine.set_debug_scope(Some(mirror));
+    balaur_core::project::set_content_root(&app.engine, &game.path().to_string_lossy());
+    let played = add_child_widget(
+        &app,
+        mirror,
+        "Card",
+        &toml::toml! { kind = "panel" role = "card" width = 60.0 height = 60.0 }.into(),
+    );
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let out = pass(&app, &ctx, vec![]);
+    let fill_in = |entity| {
+        let at = balaur_ui::widget_rect(entity).expect("the widget was placed");
+        out.shapes.iter().find_map(|s| match &s.shape {
+            egui::epaint::Shape::Rect(r) if at.contains_rect(r.rect) && r.fill.a() > 0 => {
+                Some(r.fill)
+            }
+            _ => None,
+        })
+    };
+    assert_eq!(
+        fill_in(tool),
+        Some(egui::Color32::RED),
+        "the host's card wears the host's theme"
+    );
+    assert_eq!(
+        fill_in(played),
+        Some(egui::Color32::GREEN),
+        "the game's card wears the game's theme"
+    );
+}
+
 // A `stack` lays its children over one another, each placed in the box by
 // its own `anchor`: Godot's MarginContainer, and the top and bottom bars a
 // phone game pins to the edges of one screen.

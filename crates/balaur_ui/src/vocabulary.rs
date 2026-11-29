@@ -568,6 +568,7 @@ pub(crate) mod keys {
     pub(crate) const SHOW_ICON: &str = "show_icon";
     pub(crate) const TRUNCATE: &str = "truncate";
     pub(crate) const THEME: &str = "theme";
+    pub(crate) const THEME_DARK: &str = "theme_dark";
     pub(crate) const TOOLTIP: &str = "tooltip";
     pub(crate) const CURSOR: &str = "cursor";
     pub(crate) const STATE: &str = "state";

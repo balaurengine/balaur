@@ -809,7 +809,8 @@ fn sync(
 ) -> NodeId {
     let placed = &arena[index];
     let widget = &placed.widget;
-    let theme = crate::widget::theme::theme_of(measure.eng, &widget.theme, theme);
+    let above = crate::widget::arena::theme_above(measure.eng, arena, index, theme);
+    let theme = crate::widget::theme::theme_of(measure.eng, &widget.theme, &above);
     let look = crate::widget::arena::look_of(arena, index, &theme);
     // What it asks for, for `ui.natural_size`, on the walk that looks: a
     // hidden one keeps what it asked for when last shown.
