@@ -34,7 +34,7 @@ mod shape;
 
 use atlas::GlyphAtlas;
 pub use font::{Font, FontSettings};
-pub use fonts::{FontProject, GlyphNames, LoadedFont, ProjectFonts, content_apart};
+pub use fonts::{FaceFacts, FontProject, GlyphNames, LoadedFont, ProjectFonts, content_apart};
 pub use markup::Align;
 pub use options::{
     Case, Decoration, Feature, Hinting, LineBreak, Options, PLAIN, Shaping, Slant, Stretch,

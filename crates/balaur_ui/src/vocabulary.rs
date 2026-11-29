@@ -437,6 +437,20 @@ pub(crate) mod words {
 /// Every property key of the `widget` component and every option a `ui.*` call reads.
 #[allow(dead_code, reason = "a word's only reader may sit behind a feature")]
 pub(crate) mod keys {
+    /// What `font_info` answers about a face file.
+    pub(crate) mod font_info {
+        pub(crate) const FAMILY: &str = "family";
+        pub(crate) const STYLE: &str = "style";
+        pub(crate) const WEIGHT: &str = "weight";
+        pub(crate) const ITALIC: &str = "italic";
+        pub(crate) const MONOSPACE: &str = "monospace";
+        pub(crate) const ASCENT: &str = "ascent";
+        pub(crate) const DESCENT: &str = "descent";
+        pub(crate) const LINE_GAP: &str = "line_gap";
+        pub(crate) const GLYPHS: &str = "glyphs";
+        pub(crate) const FEATURES: &str = "features";
+        pub(crate) const CHARACTERS: &str = "characters";
+    }
     /// Which page a `tabs` widget shows.
     pub(crate) const CURRENT_PAGE: &str = "current_page";
     /// A `fold`'s theme: the picture its header draws for the arrow, and the

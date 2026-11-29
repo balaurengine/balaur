@@ -20,6 +20,7 @@ const DEVICES: &str = "devices";
 const DISTANCE_GAIN: &str = "distance_gain";
 const EMITTER_POSITION: &str = "emitter_position";
 const FILE_INFO: &str = "file_info";
+const FILE_PEAKS: &str = "file_peaks";
 const IS_PLAYING: &str = "is_playing";
 const LISTENER_POSITION: &str = "listener_position";
 const PAN: &str = "pan";
@@ -117,6 +118,7 @@ fn install_mixing_api(m: &mut Module<Engine>) {
         (SET_BUS_VOLUME_LINEAR, &[], "(bus: string, volume: float)", "Set one bus's gain and re-apply it to everything already playing on it: which is what a volume slider is."),
         (BUS_LIMIT, &[], "(bus: string) -> BusLimit?", "One bus's limiter as `[audio.buses]` declares it. Nil for a bus with none."),
         (BUS_EFFECTS, &[], "(bus: string) -> BusEffects?", "One bus's effects as `[audio.buses]` declares them, applied once to everything the bus mixes. Built when the output device opens, as the limiter is. Nil for a bus with none switched on."),
+        (FILE_PEAKS, &[], "(path: string, buckets: int) -> [[float]]?", "A sound file's loudest sample in each of `buckets` equal stretches of it, 0 to 1, a list per channel: what a waveform is drawn from. Decodes the whole file. Nil for a file no decoder takes."),
         (FILE_INFO, &[], "(path: string) -> FileInfo?", "What a sound file holds, read from its header without playing it: its length in seconds, nil where the container does not say, its sample rate and its channels. Nil for a file no decoder takes."),
     ]);
     m.records(&[
@@ -142,6 +144,38 @@ fn install_mixing_api(m: &mut Module<Engine>) {
         ),
     ]);
     install_bus_readers(m);
+    m.function(FILE_PEAKS, |eng: &Engine, (path, buckets): (String, i64)| {
+        let Ok(sound) = crate::cache::read(eng, &path) else {
+            return Ok(Value::Nil);
+        };
+        let len = sound.bytes.len() as u64;
+        let opened = rodio::Decoder::builder()
+            .with_data(std::io::Cursor::new(sound.bytes))
+            .with_byte_len(len)
+            .build();
+        let Ok(decoder) = opened else {
+            return Ok(Value::Nil);
+        };
+        let channels = usize::from(decoder.channels().get());
+        let samples: Vec<f32> = decoder.collect();
+        let buckets = usize::try_from(buckets.max(1)).unwrap_or(1);
+        let frames = samples.len() / channels.max(1);
+        let mut peaks = vec![vec![0.0_f32; buckets]; channels];
+        for (index, sample) in samples.iter().enumerate() {
+            let frame = index / channels;
+            let bucket = (frame * buckets / frames.max(1)).min(buckets - 1);
+            let held = &mut peaks[index % channels][bucket];
+            *held = held.max(sample.abs().min(1.0));
+        }
+        Ok(Value::List(
+            peaks
+                .into_iter()
+                .map(|channel| {
+                    Value::List(channel.into_iter().map(|peak| Value::Num(f64::from(peak))).collect())
+                })
+                .collect(),
+        ))
+    });
     m.function(FILE_INFO, |eng: &Engine, path: String| {
         let Ok(sound) = crate::cache::read(eng, &path) else {
             return Ok(Value::Nil);

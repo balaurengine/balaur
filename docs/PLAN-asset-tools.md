@@ -177,6 +177,13 @@ The frame, for any asset:
 └───────────────────────────────────────────────────────────────────────┘
 ```
 
+16a. **Record.** A Record chip in the Timeline's strip: while it is lit,
+    every edit to a node under the player, a viewport drag or an inspector
+    row, writes a key at the playhead on that property's track, made if it
+    is missing. A bone's rotation is keyed alone, as `anim::add_key` keys it
+    now. The key icon beside an inspector row keys one property without
+    Record. Done when a self-test drags a bone with Record on and finds the
+    key, and one undo takes back the drag and the key together.
 17. **The state machine as a graph.** On the `graph` widget kind
     (`PLAN-widgets.md`, Containers), states are boxes and transitions are
     arrows. A drag between two boxes makes a transition. The transition
@@ -184,6 +191,21 @@ The frame, for any asset:
     now stay as its list view. A nested machine opens as its own level
     with a breadcrumb back. While the game runs, the live state lights and
     a blend draws its progress along the arrow.
+
+## Rigging
+
+17a. **Polygon, bones and weights in the shared frame.** The Polygon tool
+    (`polygon.bs`), the Rig tool (`rig.bs`) and the Weights dock
+    (`weights.bs`) are built; this step makes them one editor. The
+    Polygon tool's modes (outline, polygons, UVs, weights) become strip
+    chips. Auto polygon (`render::trace_texture`) gets a chip with its
+    tolerance beside it. The picked vertex or bone shows in the Inspector.
+    The weight brush shows its radius and strength on the strip and draws
+    the picked bone's weights as a heat map. Auto, Normalize and Smooth sit
+    on the strip. A bone is added, renamed, reparented and its rest pose
+    reset from the viewport and the Inspector. Done when a self-test cuts a
+    sprite from its texture, rigs two bones, weights them with Auto and
+    poses one.
 
 ## Assets the editor makes
 

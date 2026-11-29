@@ -44,6 +44,15 @@ const SNAP_AOV: &str = "snap_aov";
 const TEXT_SIZE: &str = "text_size";
 const TITLEBAR: &str = "titlebar";
 const TEXTURE_PIXELS_PER_UNIT: &str = "texture_pixels_per_unit";
+const TEXTURE_PIXEL: &str = "texture_pixel";
+const MODEL_INFO: &str = "model_info";
+const MESHES: &str = "meshes";
+const MATERIALS: &str = "materials";
+const JOINTS: &str = "joints";
+const CLIPS: &str = "clips";
+const NAME: &str = "name";
+const TRIANGLES: &str = "triangles";
+const LENGTH: &str = "length";
 const TEXTURE_SIZE: &str = "texture_size";
 const TRACE_TEXTURE: &str = "trace_texture";
 
@@ -737,6 +746,22 @@ pub(crate) fn install_texture_api(m: &mut Module<Engine>) {
             "An image's width and height in pixels, read from the file's own header.",
         ),
         (
+            MODEL_INFO,
+            &[],
+            "(path: string) -> ModelInfo?",
+            "What a `.glb` or `.gltf` file holds, read from its JSON without building it: each \
+             mesh's name and triangles, its materials' names, the joints of its skins and each \
+             animation's name and length. Nil for any other file.",
+        ),
+        (
+            TEXTURE_PIXEL,
+            &[],
+            "(path: string, x: int, y: int) -> color?",
+            "One pixel of an image file as it is stored, counted from the top left, its alpha \
+             straight: what a picture viewer says is under the pointer. Nil off the image. The \
+             last image asked about stays decoded, so a pointer moving over it costs a lookup.",
+        ),
+        (
             TEXTURE_PIXELS_PER_UNIT,
             &[],
             "(path: string) -> float",
@@ -757,6 +782,11 @@ pub(crate) fn install_texture_api(m: &mut Module<Engine>) {
         ),
     ]);
     m.records(&[(
+        "ModelInfo",
+        "{ meshes: [{ name: string, triangles: int }], materials: [string], joints: int, clips: [{ name: string, length: float }] }",
+        "What a model file holds: its meshes with their triangles, its materials, its skins' joints and its animations with their lengths.",
+    )]);
+    m.records(&[(
         "TraceOptions",
         "{ threshold: float?, tolerance: float?, pixels_per_unit: float?, holes: bool? }",
         "How `trace_texture` reads an image: the alpha counted as opaque, the pixels of detail dropped, the pixels in a world unit, and whether every loop is kept.",
@@ -764,6 +794,32 @@ pub(crate) fn install_texture_api(m: &mut Module<Engine>) {
     m.function(TEXTURE_SIZE, |eng: &Engine, path: String| {
         let (width, height) = crate::texture::size_of(eng, &path)?;
         Ok(Value::Vec2([width as f32, height as f32]))
+    });
+    m.function(MODEL_INFO, |eng: &Engine, path: String| {
+        let Ok(bytes) = eng.resource::<balaur_core::project::ProjectFiles>().borrow().read(&path) else {
+            return Ok(Value::Nil);
+        };
+        let Ok(outline) = balaur_asset::glb::outline(&bytes) else {
+            return Ok(Value::Nil);
+        };
+        let named = |name: String, key: &str, value: Value| {
+            Value::Map(vec![(NAME.into(), Value::Str(name)), (key.into(), value)])
+        };
+        Ok(Value::Map(vec![
+            (
+                MESHES.into(),
+                Value::List(outline.meshes.into_iter().map(|(name, triangles)| named(name, TRIANGLES, Value::Int(triangles as i64))).collect()),
+            ),
+            (MATERIALS.into(), Value::List(outline.materials.into_iter().map(Value::Str).collect())),
+            (JOINTS.into(), Value::Int(outline.joints as i64)),
+            (
+                CLIPS.into(),
+                Value::List(outline.clips.into_iter().map(|(name, length)| named(name, LENGTH, Value::Num(f64::from(length)))).collect()),
+            ),
+        ]))
+    });
+    m.function(TEXTURE_PIXEL, |eng: &Engine, (path, x, y): (String, i64, i64)| {
+        texture_pixel(eng, &path, x, y)
     });
     m.function(TEXTURE_PIXELS_PER_UNIT, |eng: &Engine, path: String| {
         Ok(crate::texture::pixels_per_unit(eng, &path))
@@ -861,4 +917,41 @@ fn push_lines(eng: &Engine, lines: Value) -> anyhow::Result<()> {
         .lines
         .extend(read);
     Ok(())
+}
+
+/// The image `texture_pixel` last decoded, by its path.
+#[derive(Default)]
+struct DecodedPixels(Option<(String, image::RgbaImage)>);
+
+fn texture_pixel(eng: &Engine, path: &str, x: i64, y: i64) -> anyhow::Result<Value> {
+    if eng.try_resource::<DecodedPixels>().is_none() {
+        eng.insert_resource(DecodedPixels::default());
+    }
+    let held = eng.resource::<DecodedPixels>();
+    let mut held = held.borrow_mut();
+    if held.0.as_ref().is_none_or(|(was, _)| was != path) {
+        let source = balaur_asset::texture_asset::source(eng, path)?;
+        let bytes = eng
+            .resource::<balaur_core::project::ProjectFiles>()
+            .borrow()
+            .read(&source.path)?;
+        let image = balaur_asset::pixels::decode(
+            &bytes,
+            &source.settings.settings,
+            balaur_asset::pixels::Alpha::Straight,
+        )
+        .with_context(|| format!("decoding the image {path}"))?;
+        held.0 = Some((path.to_owned(), image));
+    }
+    let Some((_, image)) = held.0.as_ref() else {
+        return Ok(Value::Nil);
+    };
+    let (Ok(x), Ok(y)) = (u32::try_from(x), u32::try_from(y)) else {
+        return Ok(Value::Nil);
+    };
+    let Some(pixel) = image.get_pixel_checked(x, y) else {
+        return Ok(Value::Nil);
+    };
+    let [r, g, b, a] = pixel.0;
+    Ok(Value::Color([r, g, b, a].map(|c| f32::from(c) / 255.0)))
 }

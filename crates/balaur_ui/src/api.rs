@@ -23,6 +23,7 @@ const FOCUS_RIGHT: &str = "focus_right";
 const FOCUS_UP: &str = "focus_up";
 const FOCUSED_WIDGET: &str = "focused_widget";
 const GLYPH: &str = "glyph";
+const FONT_INFO: &str = "font_info";
 const HEIGHT_CLASS: &str = "height_class";
 const PASTED_TEXT: &str = "pasted_text";
 const SAVE_PASTED_IMAGE: &str = "save_pasted_image";
@@ -196,12 +197,23 @@ fn install_theme(m: &mut Module<Engine>) {
             "The colour the theme in force files under `name` in its `[colors]`, or a `#rrggbb` itself: for a script drawing in 2D in the theme's colours, read again when the system turns dark or light. Nil for a name the theme has no colour by.",
         ),
         (
+            FONT_INFO,
+            &[],
+            "(path: str) -> FontInfo?",
+            "What a face file is, read from the file: its family and style, its weight, its ascent, descent and line gap as fractions of the em, how many glyphs it holds, the OpenType features its layout names, and the characters it maps in code point order. Nil for a file that is no face.",
+        ),
+        (
             GLYPH,
             &[],
             "(name: str) -> str",
             "The character the icon font of the theme in force draws the glyph called `name` with, in the running project's own faces (the editor's, in the editor): for text that carries an icon among its words. Empty when the font has no glyph by that name. A widget's `icon`, a row's and a mark's take the name itself.",
         ),
     ]);
+    m.records(&[(
+        "FontInfo",
+        "{ family: str, style: str, weight: float, italic: bool, monospace: bool, ascent: float, descent: float, line_gap: float, glyphs: int, features: [str], characters: str }",
+        "A face file's family and style, weight, vertical metrics in ems, glyph count, OpenType features and the characters it maps.",
+    )]);
     // No reader by design (N8): the caller holds the document it passed.
     m.function(SET_THEME, |eng: &Engine, asked: Value| {
         let asked = match asked {
@@ -237,6 +249,29 @@ fn install_theme(m: &mut Module<Engine>) {
             let [r, g, b, a] = colour.to_srgba_unmultiplied();
             Value::Color([r, g, b, a].map(|c| f32::from(c) / 255.0))
         }))
+    });
+    m.function(FONT_INFO, |eng: &Engine, path: String| {
+        use crate::vocabulary::keys::font_info as fi;
+        let Ok(bytes) = eng.resource::<balaur_core::project::ProjectFiles>().borrow().read(&path) else {
+            return Ok(Value::Nil);
+        };
+        let Some(facts) = balaur_text::FaceFacts::of(&bytes) else {
+            return Ok(Value::Nil);
+        };
+        let num = |n: f32| Value::Num(f64::from(n));
+        Ok(Value::Map(vec![
+            (fi::FAMILY.into(), Value::Str(facts.family)),
+            (fi::STYLE.into(), Value::Str(facts.style)),
+            (fi::WEIGHT.into(), num(facts.weight)),
+            (fi::ITALIC.into(), Value::Bool(facts.italic)),
+            (fi::MONOSPACE.into(), Value::Bool(facts.monospace)),
+            (fi::ASCENT.into(), num(facts.ascent)),
+            (fi::DESCENT.into(), num(facts.descent)),
+            (fi::LINE_GAP.into(), num(facts.line_gap)),
+            (fi::GLYPHS.into(), Value::Int(i64::from(facts.glyphs))),
+            (fi::FEATURES.into(), Value::List(facts.features.into_iter().map(Value::Str).collect())),
+            (fi::CHARACTERS.into(), Value::Str(facts.characters.into_iter().collect())),
+        ]))
     });
     m.function(GLYPH, |eng: &Engine, name: String| {
         let theme = crate::widget::theme::theme_of(
