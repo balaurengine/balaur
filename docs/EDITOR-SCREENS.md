@@ -277,7 +277,8 @@ first picked as a `vertex` section. A bone shows a `bone` section above its
 rest and, with a clip armed, Key pose. A rename or a reparent moves the skins
 naming the bone with it. With the Rig tool a click on empty ground grows a
 bone, and a drag on a bone turns it about its origin, one `pose bone` undo
-step a drag.
+step a drag. Bones show while Weights paints, and a 2D bone's name stands 18
+design px tall at any zoom.
 
 `test:rig_sprite` builds all of it on `examples/rig`, a stage a frame, and
 `rig_sprite:<stage>` stops at `cut`, `uvs`, `bones`, `weighed` or the posed
