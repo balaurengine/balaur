@@ -295,6 +295,20 @@ impl Style {
             || self.shadows.as_deref().is_some_and(|list| !list.is_empty())
     }
 
+    /// The corners a box drawn over `rect` in this style takes: half its
+    /// shorter side for `corner_radius = "full"`, at whatever size it is
+    /// drawn, as CSS clamps `border-radius: 9999px`; else the radius stated,
+    /// else `fallback`.
+    #[must_use]
+    pub fn corners(&self, rect: egui::Rect, fallback: f32) -> egui::CornerRadius {
+        let radius = if self.round == Some(true) {
+            rect.width().min(rect.height()) / 2.0
+        } else {
+            self.radius.unwrap_or(fallback)
+        };
+        egui::CornerRadius::same(radius.clamp(0.0, 255.0) as u8)
+    }
+
     /// The paint half of a style, for a `hover` or `active` table. A state
     /// that resized would move whatever sits beside the widget, and the
     /// layout is solved before anything knows where the pointer is.
@@ -986,6 +1000,7 @@ pub(crate) fn styled(theme: &WidgetTheme, widget: &Widget, words: Words) -> Rc<S
     }
     if widget.radius >= 0.0 {
         style.radius = Some(widget.radius);
+        style.round = None;
     }
     if widget.fill_over[3] > 0.0 {
         style.fill_over = Some(crate::widget::node::rgba_color(widget.fill_over));

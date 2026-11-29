@@ -86,7 +86,7 @@ pub(super) fn backdrop(ui: &egui::Ui, at: &Painting<'_>, style: &Style, rect: Re
     }
     Brush::of(ui).add(crate::widget::frame::frame_shape(
         rect,
-        egui::CornerRadius::same(style.radius.unwrap_or(0.0) as u8),
+        style.corners(rect, 0.0),
         style.fill.unwrap_or(Color32::TRANSPARENT),
         style,
     ));

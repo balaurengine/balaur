@@ -495,7 +495,7 @@ fn framed(
     if style.paints() {
         Brush::of(ui).add(crate::widget::frame::frame_shape(
             outer,
-            egui::CornerRadius::same((style.radius.unwrap_or(0.0)) as u8),
+            style.corners(outer, 0.0),
             style.fill.unwrap_or(Color32::TRANSPARENT),
             style,
         ));

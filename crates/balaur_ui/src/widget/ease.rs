@@ -27,17 +27,7 @@ pub(crate) fn focus_ring(ui: &egui::Ui, style: &Style) {
     } else {
         ui.max_rect()
     };
-    let radius = if style.round == Some(true) {
-        rect.height() / 2.0
-    } else {
-        style.radius.unwrap_or(0.0)
-    };
-    #[allow(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "a corner in whole points, capped"
-    )]
-    let corner = egui::CornerRadius::same(radius.clamp(0.0, 120.0) as u8);
+    let corner = style.corners(rect, 0.0);
     let (gap, width) = style.ring();
     crate::widget::paint::Brush::of(ui).outline(
         rect.expand(gap),

@@ -796,16 +796,11 @@ fn plate(ui: &egui::Ui, eng: &Engine, slot: crate::widget::paint::Slot, style: &
     if !style.paints() {
         return;
     }
-    let radius = if style.round == Some(true) {
-        rect.height() / 2.0
-    } else {
-        style.radius.unwrap_or(0.0)
-    };
     Brush::of(ui).set(
         slot,
         crate::widget::frame::frame_shape(
             rect,
-            egui::CornerRadius::same(radius.clamp(0.0, 255.0) as u8),
+            style.corners(rect, 0.0),
             style.fill.unwrap_or(Color32::TRANSPARENT),
             style,
         ),
@@ -920,7 +915,7 @@ pub(crate) fn stack(ui: &mut egui::Ui, at: &mut Painting<'_>, index: usize) {
     if style.paints() {
         Brush::of(ui).add(crate::widget::frame::frame_shape(
             outer,
-            egui::CornerRadius::same((style.radius.unwrap_or(0.0)) as u8),
+            style.corners(outer, 0.0),
             style.fill.unwrap_or(Color32::TRANSPARENT),
             &style,
         ));
