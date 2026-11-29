@@ -1,0 +1,229 @@
+// The translations: every `strings/<locale>.toml` as one table, a key a row
+// and a locale a column. A key a locale lacks is marked, and Missing only
+// leaves the rows that lack one.
+
+use datadoc;
+use editor;
+use form;
+use history;
+use icons;
+use util;
+use words::fields;
+use words::project_fields;
+use words::roles;
+
+const DIRECTORY: str = "strings";
+const ENDING: str = ".toml";
+
+const KEY_WIDTH: float = 200.0;
+const LOCALE_WIDTH: float = 220.0;
+
+fn path_of(state: editor::State, locale: str) -> str {
+    state.game_root + "/" + DIRECTORY + "/" + locale + ENDING
+}
+
+/// Whether a project file is one of the translations.
+pub fn is_strings(rel: str) -> bool {
+    rel.starts_with(DIRECTORY + "/") && rel.ends_with(ENDING) && !rel.slice(DIRECTORY.len() + 1, rel.len()).contains("/")
+}
+
+/// The locales there are files for, sorted.
+pub fn locales(state: editor::State) -> [str] {
+    let found: any = {};
+    for entry in util::list_or_empty(fs::list(state.game_root + "/" + DIRECTORY)) {
+        let name = entry[fields::NAME].as_str();
+        if !entry[project_fields::IS_DIR].as_bool() && name.ends_with(ENDING) {
+            found[name.slice(0, name.len() - ENDING.len())] = true;
+        }
+    }
+    util::keys_sorted(found)
+}
+
+/// One locale's strings by key; a nested table reads as dotted keys.
+pub fn strings_of(state: editor::State, locale: str) -> any {
+    let parsed = util::map_or_empty(toml::parse(fs::read(path_of(state, locale)).or("")));
+    let out: any = {};
+    flatten(parsed, "", out);
+    out
+}
+
+fn flatten(table: any, prefix: str, out: any) {
+    for key in table.keys() {
+        let value = table[key];
+        let name = if prefix == "" { key } else { prefix + "." + key };
+        if value.kind() == types::KIND_MAP {
+            flatten(value, name, out);
+        } else {
+            out[name] = "{value}";
+        }
+    }
+}
+
+/// Every key any locale has, sorted.
+pub fn keys(held: any) -> [str] {
+    let seen: any = {};
+    for locale in held.keys() {
+        for key in held[locale].keys() {
+            seen[key] = true;
+        }
+    }
+    util::keys_sorted(seen)
+}
+
+fn all(state: editor::State) -> any {
+    let held: any = {};
+    for locale in locales(state) {
+        held[locale] = strings_of(state, locale);
+    }
+    held
+}
+
+/// Whether some locale lacks `key`.
+pub fn incomplete(held: any, key: str) -> bool {
+    for locale in held.keys() {
+        if held[locale][key] == nil {
+            return true;
+        }
+    }
+    false
+}
+
+/// Set one entry, as one undo a run of typing.
+pub fn set(state: &mut editor::State, locale: str, key: str, text: str) {
+    let path = path_of(state, locale);
+    history::record(state, "translate {key}", "strings:{locale}:{key}");
+    history::note_file(state, path, fs::read(path).or(""));
+    fs::write(path, toml::patch(fs::read(path).or(""), { key: text }));
+}
+
+/// Give every locale an empty entry for a new key, which shows it missing.
+pub fn add_key(state: &mut editor::State, key: str) {
+    let names = locales(state);
+    if key == "" || key.contains(" ") || names.len() == 0 {
+        log::warn("a key is one word, dotted, and needs a locale to live in");
+        return;
+    }
+    let first = names[0];
+    if strings_of(state, first)[key] != nil {
+        log::warn("{key} is already in {first}");
+        return;
+    }
+    set(state, first, key, key);
+    history::commit(state);
+    state.data.picked = key;
+    state.data.draft = "";
+    datadoc::moved(state);
+}
+
+/// A locale of its own, an empty file under `strings/`.
+pub fn add_locale(state: &mut editor::State, locale: str) {
+    if locale == "" || locale.contains("/") || locale.contains(" ") {
+        log::warn("a locale is a code such as fr or pt-BR");
+        return;
+    }
+    let path = path_of(state, locale);
+    if fs::exists(path) {
+        log::warn("{locale} is there already");
+        return;
+    }
+    history::record(state, "add locale {locale}");
+    history::note_file(state, path, "");
+    fs::create_directory(state.game_root + "/" + DIRECTORY);
+    fs::write(path, "");
+    history::commit(state);
+    state.data.draft = "";
+    datadoc::moved(state);
+    log::info("made strings/{locale}.toml");
+}
+
+/// The head, a header of locales and a row a key.
+pub fn fill(state: &mut editor::State, head: [ui::Control], rows: [form::Row]) {
+    let held = all(state);
+    let names = locales(state);
+    let shown = keys(held);
+    let missing = 0;
+    for key in shown {
+        if incomplete(held, key) {
+            missing += 1;
+        }
+    }
+    head.push(datadoc::label("translations", roles::TEXT_HEADING));
+    head.push(datadoc::label("{shown.len()} keys · {names.len()} locales · {missing} missing", roles::TEXT_CODE_CAPTION));
+    head.push(form::on(ui::Control { kind: ui::WIDGET_BUTTON, role: roles::CHIP, text: "Missing only", checked: state.data.missing_only }, on_missing_only, {}));
+    head.push(ui::Control { kind: ui::WIDGET_ROW, grow: 1 });
+    let adders = datadoc::adder(state, "key or locale", "Add key", on_add_key);
+    for control in adders {
+        head.push(control);
+    }
+    head.push(form::on(ui::Control { kind: ui::WIDGET_BUTTON, role: roles::ACTION_FORM, text: "Add locale", icon: icons::ui(icons::ADD) }, on_add_locale, {}));
+    if names.len() == 0 {
+        rows.push(form::note("no strings/<locale>.toml yet: name a locale above"));
+        return;
+    }
+    let header: [ui::Control] = [datadoc::cell(KEY_WIDTH, [datadoc::label("key", roles::TEXT_CAPTION)])];
+    for locale in names {
+        header.push(datadoc::cell(LOCALE_WIDTH, [datadoc::label(locale, roles::TEXT_CAPTION)]));
+    }
+    rows.push(form::Row { controls: header });
+    for key in shown {
+        if !state.data.missing_only || incomplete(held, key) {
+            rows.push(key_row(state, held, names, key));
+        }
+    }
+}
+
+fn key_row(state: editor::State, held: any, names: [str], key: str) -> form::Row {
+    let title = form::on(ui::Control { kind: ui::WIDGET_BUTTON, role: roles::CHIP_QUIET, text: key, checked: state.data.picked == key, tooltip: "Show {key} in the inspector" }, on_pick, { fields::KEY: key });
+    let cells: [ui::Control] = [datadoc::cell(KEY_WIDTH, [title])];
+    for locale in names {
+        cells.push(datadoc::cell(LOCALE_WIDTH, [entry(held, locale, key)]));
+    }
+    form::Row { controls: cells }
+}
+
+// One entry's field, its placeholder warning where the locale lacks the key.
+fn entry(held: any, locale: str, key: str) -> ui::Control {
+    let value = held[locale][key];
+    let spec = ui::Control {
+        kind: ui::WIDGET_TEXT_FIELD,
+        role: if value == nil { roles::INPUT_FORM } else { roles::INPUT },
+        grow: 1,
+        text: if value == nil { "" } else { value.as_str() },
+        placeholder: "⚠ missing",
+        tooltip: if value == nil { "{locale} has no {key}" } else { "{locale}: {key}" },
+    };
+    form::on(spec, on_entry, { fields::NAME: locale, fields::KEY: key })
+}
+
+fn on_entry(state: &mut editor::State, data: any, value: any) {
+    set(state, data[fields::NAME].as_str(), data[fields::KEY].as_str(), value.as_str());
+}
+
+fn on_pick(state: &mut editor::State, data: any, _value: any) {
+    state.data.picked = data[fields::KEY].as_str();
+    datadoc::moved(state);
+}
+
+fn on_missing_only(state: &mut editor::State, _data: any, _value: any) {
+    state.data.missing_only = !state.data.missing_only;
+    datadoc::moved(state);
+}
+
+fn on_add_key(state: &mut editor::State, _data: any, _value: any) {
+    add_key(state, state.data.draft);
+}
+
+fn on_add_locale(state: &mut editor::State, _data: any, _value: any) {
+    add_locale(state, state.data.draft);
+}
+
+/// The inspector's rows for the key picked: its text in every locale.
+pub fn rows(state: editor::State) -> [form::Row] {
+    let key = state.data.picked;
+    let held = all(state);
+    let out: [form::Row] = [form::heading("key · {key}")];
+    for locale in locales(state) {
+        out.push(form::Row { label: locale, label_role: if held[locale][key] == nil { roles::TEXT_LABEL_WARNING } else { roles::TEXT_LABEL }, controls: [entry(held, locale, key)] });
+    }
+    out
+}

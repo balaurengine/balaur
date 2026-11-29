@@ -272,6 +272,10 @@ pub(crate) fn gradient(
 /// A shape built here and painted by a [`Brush`], or kept to paint later.
 pub(crate) type Shape = egui::Shape;
 
+/// The painter a library lends a widget to draw part of itself with, as
+/// `egui-snarl` hands one to each port.
+pub(crate) type Lent = egui::Painter;
+
 /// Where the layer paints: a `Ui`'s layer and clip, or a layer of its own.
 #[derive(Clone)]
 pub(crate) struct Brush(egui::Painter);
@@ -303,6 +307,22 @@ impl Brush {
     /// widget tree: the splash, the touches.
     pub(crate) fn layer(ctx: &egui::Context, layer: egui::LayerId) -> Self {
         Self(ctx.layer_painter(layer))
+    }
+
+    /// A brush over a painter a library lent.
+    pub(crate) fn lent(painter: &Lent) -> Self {
+        Self(painter.clone())
+    }
+
+    /// This brush cut to `rect`.
+    pub(crate) fn within(&self, rect: Rect) -> Self {
+        Self(self.0.with_clip_rect(rect))
+    }
+
+    /// A filled shape with no outline, as an arrow's head.
+    pub(crate) fn polygon(&self, points: Vec<Pos2>, color: Color32) {
+        self.0
+            .add(egui::Shape::convex_polygon(points, color, Stroke::NONE));
     }
 
     pub(crate) fn ctx(&self) -> &egui::Context {

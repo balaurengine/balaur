@@ -343,7 +343,7 @@ fn docs(state: editor::State) {
         let tile = tiles[at];
         tile.widget.role = if tab.active { roles::TILE_TAB_PRIMARY } else { roles::TILE_TAB };
         let pick = tile.get_node(PICK);
-        pick.widget.text = if tab.id == tabs::SCRIPT { script_label(state) } else if tab.id == tabs::EVENTS { command::BINDINGS } else { tab.label };
+        pick.widget.text = if tab.id == tabs::SCRIPT { script_label(state) } else if tab.id == tabs::EVENTS { command::BINDINGS } else if tab.id == tabs::INPUT_MAP { INPUT_MAP_LABEL } else if tab.id == tabs::STRINGS { STRINGS_LABEL } else { tab.label };
         pick.widget_button.icon = doc_icon(tab.kind);
         pick.widget_check.checked = tab.active;
         tile.get_node(CLOSE_TAB).widget.tooltip = "Close " + pick.widget.text;
@@ -352,6 +352,8 @@ fn docs(state: editor::State) {
 
 const DOC_TAB_SCENE: str = "scenes/items/doc_tab.toml";
 const CLOSE_TAB: str = "Close";
+const INPUT_MAP_LABEL: str = "Input map";
+const STRINGS_LABEL: str = "Translations";
 
 // The script slot's words: the selection's script, and a dot while unsaved.
 fn script_label(state: editor::State) -> str {
@@ -370,6 +372,8 @@ fn doc_icon(kind: str) -> str {
         icons::panel(icons::SCENE)
     } else if kind == tabs::EVENTS {
         icons::ui(icons::EVENTS)
+    } else if kind == tabs::INPUT_MAP || kind == tabs::STRINGS {
+        icons::ui(icons::KEYBOARD)
     } else if kind == tabs::SCRIPT || kind == documents::CODE {
         icons::ui(icons::SCRIPTFILE)
     } else if kind == documents::IMAGE {

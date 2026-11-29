@@ -6,6 +6,7 @@ use about;
 use anim;
 use animedit;
 use arrange;
+use datadoc;
 use defs;
 use docks;
 use editor;
@@ -193,6 +194,8 @@ fn shell_commands(state: &mut editor::State) -> [Command] {
         entry(command::COST, "Open the Cost panel", icons::panel(icons::COST)),
         entry(command::LIBRARY, "Open the library", icons::ui(icons::LIBRARY)),
         entry(command::BINDINGS, "Show bindings", icons::ui(icons::EVENTS)),
+        entry(tabs::INPUT_MAP, "Open the input map", icons::ui(icons::KEYBOARD)),
+        entry(tabs::STRINGS, "Open the translations", icons::ui(icons::KEYBOARD)),
         entry(ADD_BINDING, "Add a binding", icons::ui(icons::EVENTS)),
         entry(BINDINGS_TO_SCRIPT, "Convert bindings to a script", icons::ui(icons::SCRIPTFILE)),
         entry(command::INSPECT, if state.inspecting { "Give the pointer back to the game" } else { "Inspect the running game" }, icons::ui(command::INSPECT)),
@@ -425,6 +428,7 @@ fn run_more(state: &mut editor::State, id: str) {
         }
         command::TIMELINE | command::STATEMACHINE | command::COST | command::LIBRARY => { docks::show(state, id); }
         command::BINDINGS => { shell::open_doc(state, tabs::EVENTS); }
+        tabs::INPUT_MAP | tabs::STRINGS => { datadoc::open(state, id); }
         ADD_BINDING => { events::add_row(state); }
         BINDINGS_TO_SCRIPT => { events::convert_to_script(state); }
         command::HOOKS => { shell::toggle_hooks(state); }

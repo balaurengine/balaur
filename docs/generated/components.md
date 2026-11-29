@@ -2371,7 +2371,7 @@ On a node carrying `animation`, as `node.animation.<method>`:
 
 ### `state_machine`
 
-`animation` · 4 properties · 4 methods
+`animation` · 4 properties · 5 methods
 
 Runs the `state_machine` asset in `machine` over the `player` node's clips. `auto` transitions fire when their conditions come on; `state_machine.travel` moves to a state.
 
@@ -2400,6 +2400,7 @@ On a node carrying `state_machine`, as `node.state_machine.<method>`:
 <table>
 <thead><tr><th>method</th><th>gives</th><th>description</th><th>module</th></tr></thead>
 <tbody>
+<tr><td><code>blend()</code></td><td><code>animation::Blend?</code></td><td>The blend into the state the machine is in, or nil while no blend runs.</td><td><code>animation</code></td></tr>
 <tr><td><code>current_state()</code></td><td><code>str?</code></td><td>The state the machine is in, or nil before it has entered one.</td><td><code>animation</code></td></tr>
 <tr><td><code>jump(str)</code></td><td>—</td><td>Cut the state machine to the named state on the next step, with no fade.</td><td><code>animation</code></td></tr>
 <tr><td><code>set_condition(str, bool)</code></td><td>—</td><td>Turn on or off a condition that `auto` transitions wait on.</td><td><code>animation</code></td></tr>
@@ -2529,7 +2530,7 @@ A HUD element drawn every frame: `kind` picks `label`, `button`, `panel` and mor
 <table>
 <thead><tr><th>property</th><th>type</th><th>default</th><th>description</th></tr></thead>
 <tbody>
-<tr><td><code>kind</code></td><td>enum</td><td><code>label</code></td><td>The HUD element the widget layer draws One of <code>label</code>, <code>button</code>, <code>panel</code>, <code>row</code>, <code>column</code>, <code>scroll</code>, <code>tabs</code>, <code>image</code>, <code>text_field</code>, <code>text_area</code>, <code>checkbox</code>, <code>switch</code>, <code>color_picker</code>, <code>dropdown</code>, <code>menu</code>, <code>list</code>, <code>tree</code>, <code>table</code>, <code>slider</code>, <code>number_field</code>, <code>progress_bar</code>, <code>spinner</code>, <code>grid</code>, <code>fold</code>, <code>dialog</code>, <code>window</code>, <code>separator</code>, <code>code</code>, <code>stack</code>, <code>viewport</code>, <code>view</code>.</td></tr>
+<tr><td><code>kind</code></td><td>enum</td><td><code>label</code></td><td>The HUD element the widget layer draws One of <code>label</code>, <code>button</code>, <code>panel</code>, <code>row</code>, <code>column</code>, <code>scroll</code>, <code>tabs</code>, <code>image</code>, <code>text_field</code>, <code>text_area</code>, <code>checkbox</code>, <code>switch</code>, <code>color_picker</code>, <code>dropdown</code>, <code>menu</code>, <code>list</code>, <code>tree</code>, <code>table</code>, <code>slider</code>, <code>number_field</code>, <code>progress_bar</code>, <code>spinner</code>, <code>grid</code>, <code>fold</code>, <code>dialog</code>, <code>window</code>, <code>separator</code>, <code>code</code>, <code>stack</code>, <code>viewport</code>, <code>view</code>, <code>graph</code>.</td></tr>
 <tr><td><code>text</code></td><td>string</td><td>—</td><td>Label or button caption</td></tr>
 <tr><td><code>enabled</code></td><td>bool</td><td><code>true</code></td><td>Off, the widget is greyed out and swallows its clicks</td></tr>
 <tr><td><code>anchor</code></td><td>enum</td><td><code>top_left</code></td><td>Corner, edge or middle the offset is measured from: of the screen for a root (the window, or the `viewport` it sits in), of the parent&#x27;s box inside a `stack`; `fill` takes the whole of it less `inset` One of <code>top_left</code>, <code>top_right</code>, <code>bottom_left</code>, <code>bottom_right</code>, <code>center</code>, <code>center_left</code>, <code>center_right</code>, <code>center_top</code>, <code>center_bottom</code>, <code>fill</code>, <code>fill_top</code>, <code>fill_bottom</code>, <code>fill_left</code>, <code>fill_right</code>, <code>fill_across</code>, <code>fill_down</code>.</td></tr>
@@ -2625,6 +2626,11 @@ Announced from a node carrying `widget`:
 <tr><td><code>closed</code></td><td>nil</td></tr>
 <tr><td><code>scrolled</code></td><td>the offset, <code>[x, y]</code></td></tr>
 <tr><td><code>close_requested</code></td><td>nil</td></tr>
+<tr><td><code>linked</code></td><td><code>{ from, output, to, input }</code></td></tr>
+<tr><td><code>unlinked</code></td><td><code>{ from, output, to, input }</code></td></tr>
+<tr><td><code>node_moved</code></td><td><code>{ node, at }</code></td></tr>
+<tr><td><code>node_picked</code></td><td>the child&#x27;s name</td></tr>
+<tr><td><code>link_picked</code></td><td>the link&#x27;s place in <code>links</code></td></tr>
 <tr><td><code>resized</code></td><td><code>{ x, y, width, height }</code>, while someone listens on the node</td></tr>
 </tbody>
 </table>
@@ -2686,7 +2692,7 @@ The rows a `checkbox`, `switch` or `button` reads: whether it is on, and what a 
 
 ### `widget_child`
 
-`ui` · 5 properties
+`ui` · 8 properties
 
 What a child says to the parent it sits in, whatever its own kind: a `grid`'s cell, a `fold`'s header, a `menu`'s row.
 
@@ -2698,6 +2704,9 @@ What a child says to the parent it sits in, whatever its own kind: a `grid`'s ce
 <tr><td><code>justify_self</code></td><td>enum</td><td><code>auto</code></td><td>On a `grid`&#x27;s child: where it sits in its cell from start to end along its row, as CSS&#x27;s `justify-self`: `start`, `center` or `end` keep its own width there (a number&#x27;s label at the cell&#x27;s end), `stretch` makes it as wide as the cell, `baseline` is `start` along a row, and `auto` stretches a child of no stated width and keeps a sized one, an `image` or one with an `aspect_ratio` at the start, as CSS&#x27;s `normal`. A `row` or a `column` reads none of it One of <code>auto</code>, <code>start</code>, <code>center</code>, <code>end</code>, <code>stretch</code>, <code>baseline</code>.</td></tr>
 <tr><td><code>title_bar</code></td><td>bool</td><td><code>false</code></td><td>On a `fold`&#x27;s child: drawn in the fold&#x27;s header after its arrow and caption, as Godot&#x27;s title bar control is. On a `menu`&#x27;s row: its sheet&#x27;s head, a title and a close, left out where the menu drops down</td></tr>
 <tr><td><code>keep_open</code></td><td>bool</td><td><code>false</code></td><td>On a `menu`&#x27;s row: leave the menu open when clicked, as a toggle does; any other row closes it</td></tr>
+<tr><td><code>graph_position</code></td><td>vec2</td><td><code>[0.0, 0.0]</code></td><td>On a `graph`&#x27;s child: where it sits on the graph&#x27;s canvas, its top left corner in design pixels before the graph&#x27;s `pan` and `zoom`; a drag moves it and writes it back</td></tr>
+<tr><td><code>inputs</code></td><td>int</td><td><code>1</code></td><td>On a `graph`&#x27;s child: how many ports a link may enter it by, down its left side Range 0–64.</td></tr>
+<tr><td><code>outputs</code></td><td>int</td><td><code>1</code></td><td>On a `graph`&#x27;s child: how many ports a link may leave it by, down its right side Range 0–64.</td></tr>
 </tbody>
 </table>
 
@@ -2788,6 +2797,22 @@ The row a `fold` reads: whether it shows what is under its header.
 <thead><tr><th>property</th><th>type</th><th>default</th><th>description</th></tr></thead>
 <tbody>
 <tr><td><code>open</code></td><td>bool</td><td><code>true</code></td><td>Whether a `fold` shows its children; its header flips it and announces `value_changed` with the new state</td></tr>
+</tbody>
+</table>
+
+### `widget_graph`
+
+`ui` · 4 properties
+
+The rows a `graph` reads: its links and where its view is.
+
+<table>
+<thead><tr><th>property</th><th>type</th><th>default</th><th>description</th></tr></thead>
+<tbody>
+<tr><td><code>links</code></td><td>list of record · <code>from, input, output, progress, role, text, to</code></td><td><code>[]</code></td><td>The links a `graph` draws between its children, an arrow from one&#x27;s output port to another&#x27;s input port. A drag from a port to a port adds one and says `linked`; a right click on a port takes its links off and says `unlinked`</td></tr>
+<tr><td><code>pan</code></td><td>vec2</td><td><code>[0.0, 0.0]</code></td><td>Where a `graph`&#x27;s view has moved its children, in design pixels: written as the reader drags the canvas</td></tr>
+<tr><td><code>zoom</code></td><td>float</td><td><code>1.0</code></td><td>How large a `graph` draws its children, 1 at their own size, from 0.25 to 4: written as the reader zooms with the wheel held with Ctrl or pinches Range 0.25–4.0.</td></tr>
+<tr><td><code>picked_link</code></td><td>int</td><td><code>-1</code></td><td>The link drawn picked, by its place in `links`; below zero picks none. A click on a link writes it and says `link_picked` At least -1.</td></tr>
 </tbody>
 </table>
 

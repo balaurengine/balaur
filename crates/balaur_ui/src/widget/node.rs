@@ -497,6 +497,14 @@ pub(crate) struct EguiOptions {
     pub(crate) constrain: bool,
     pub(crate) default_open: bool,
     pub(crate) fade_in: bool,
+    pub(crate) links: Vec<crate::widget::graph::GraphLink>,
+    pub(crate) pan: [f32; 2],
+    pub(crate) zoom: f32,
+    pub(crate) picked_link: i64,
+    /// Where a `graph`'s child sits on its canvas, and how many ports it has.
+    pub(crate) graph_position: [f32; 2],
+    pub(crate) inputs: usize,
+    pub(crate) outputs: usize,
 }
 
 /// Whether this kind is a box that may scroll what runs past it, by its
@@ -539,6 +547,7 @@ pub(crate) fn lays_out(kind: &str) -> bool {
             | w::DIALOG
             | w::WINDOW
             | w::MENU
+            | w::GRAPH
     )
 }
 

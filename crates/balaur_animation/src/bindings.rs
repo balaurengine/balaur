@@ -15,6 +15,7 @@ use crate::tween::{self, TweenId};
 
 const ADD_CLIP: &str = "add_clip";
 const CURRENT_CLIP: &str = "current_clip";
+const BLEND: &str = "blend";
 const CURRENT_STATE: &str = "current_state";
 const EASE: &str = "ease";
 const EASE_NAMES: &str = "ease_names";
@@ -85,7 +86,13 @@ fn install_machine_api(m: &mut Module<Engine>) {
         (JUMP, MACHINE, "", "Cut the state machine to the named state on the next step, with no fade."),
         (SET_CONDITION, MACHINE, "", "Turn on or off a condition that `auto` transitions wait on."),
         (CURRENT_STATE, MACHINE, "(node: node) -> string?", "The state the machine is in, or nil before it has entered one."),
+        (BLEND, MACHINE, "(node: node) -> Blend?", "The blend into the state the machine is in, or nil while no blend runs."),
     ]);
+    m.records(&[(
+        "Blend",
+        "{ from: string, to: string, progress: float }",
+        "A state machine's blend: the state it left, the state it entered, and how far the fade has gone, from 0 to 1.",
+    )]);
     m.function(TRAVEL, |eng: &Engine, (node, to): (NodeId, String)| {
         crate::machine::travel(eng, entity_of(node)?, &to)
     });
@@ -100,6 +107,17 @@ fn install_machine_api(m: &mut Module<Engine>) {
     );
     m.function(CURRENT_STATE, |eng: &Engine, node: NodeId| {
         Ok(crate::machine::current_state(eng, entity_of(node)?).map_or(Value::Nil, Value::text))
+    });
+    m.function(BLEND, |eng: &Engine, node: NodeId| {
+        Ok(
+            crate::machine::blend(eng, entity_of(node)?).map_or(Value::Nil, |(from, to, gone)| {
+                Value::Map(vec![
+                    (k::FROM.into(), Value::text(from)),
+                    (k::TO.into(), Value::text(to)),
+                    (k::PROGRESS.into(), Value::Num(f64::from(gone))),
+                ])
+            }),
+        )
     });
 }
 

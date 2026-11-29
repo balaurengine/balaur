@@ -171,7 +171,17 @@ The frame, for any asset:
     picked shows its fields in the inspector, and the rows the dock shows
     now stay as its list view. A nested machine opens as its own level
     with a breadcrumb back. While the game runs, the live state lights and
-    a blend draws its progress along the arrow.
+    a blend draws its progress along the arrow. Done: `test:machine_graph`,
+    `test:machine_pick`, `test:machine_nested` and `test:machine_live`, and
+    `docs/EDITOR-SCREENS.md` §5c; a box's place is the machine's `[positions]`.
+
+17a. **Polygon, bones and weights in the shared frame.** Built: the
+    Polygon tool's modes, Auto polygon, Triangulate and the weight brush sit
+    on the strip, weights draw as a heat map, and a picked vertex or bone
+    edits in the inspector. A drag on a bone with the Rig tool turns it, as
+    one `pose bone` step. A rename or a reparent moves the skins and inline
+    clip tracks naming the bone; a clip kept in a file of its own keeps its
+    paths. `test:rig_sprite`, `docs/EDITOR-SCREENS.md` section 4i.
 
 ## Rigging
 
@@ -267,15 +277,24 @@ The frame, for any asset:
     - `voxels` shows its cells, with a brush that adds and removes them.
     - A `skeleton_profile` shows its bones at rest, and the Bone map dock
       can pick one in place of the built-in humanoid.
+    Done. `geometry.bs` opens each as a preview in the scene tab, built from
+    the file and never saved as a scene; `geobrush.bs` and `pen3d.bs` edit
+    it, and `history::note_file` makes each edit one undo. Tested by
+    `test:mesh_preview`, `test:path3d`, `test:heightfield`, `test:voxels`
+    and `test:skeleton_profile`.
 
 ## Project data
 
 24. **Input map.** `[input.actions]` in `project.toml` as a table: an
     action per row with its keys, buttons and axes as chips. A chip is added
-    by pressing the input, through the Input overlay's capture.
+    by pressing the input, through the Input overlay's capture. Done:
+    `inputmap.bs`, a centre tab from the mark menu and the palette, tested
+    by `test:input_map`.
 25. **Translations.** `strings/<locale>.toml` as one table, keys down and
     locales across. A missing entry is marked, and a column is added per new
-    locale.
+    locale. Done: `translations.bs`, with a Missing only chip, opened
+    from the mark menu, the palette and any `strings/*.toml` in the Assets
+    dock, tested by `test:translations`.
 26. **Pictures on cards.** The Assets dock draws an image's card as the
     image. A material, a model and a scene each get a picture drawn once and
     kept in the editor's data folder, dropped when the file changes.

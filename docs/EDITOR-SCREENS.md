@@ -178,6 +178,72 @@ from `⌘K`, the mark menu or a diagnostic, ends focus rather than being shut
 again.
 
 ### 4g. Rigging: `polygon.bs`, `polygonchips.bs`, `weightview.bs`, `rig.bs`, `boneedit.bs`, `rigsection.bs`
+### 4f. Geometry assets: `geometry.bs`, `geobrush.bs`, `pen3d.bs`
+
+```
+┌ selftest_ground.toml ─────────────────────────────────────────────┐ scene tab
+│ [Raise|Lower|Smooth|Hole]  r 1.5  × 0.10   [Shaded ▾]             │ chip strip
+│                                                                   │
+│             ╱▔▔╲    the surface, its wireframe, the brush ring    │
+│        ____╱    ╲_______                                          │
+└───────────────────────────────────────────────────────────────────┘
+  inspector: rows × columns, holes · the picked sample's height
+```
+
+A `mesh`, `path3d`, `heightfield`, `voxels` or `skeleton_profile` file opened
+from the Assets dock (or `open:<path>`) takes the scene tab as a preview. The
+preview is built from the file and never written as a scene. The strip's Modes
+row carries the asset's chips:
+
+- `mesh`: Wireframe and Normals over the definition's own drawing.
+- `path3d`: the Pen in 3D, Closed. A click appends an anchor on the level plane
+  through the last one, ⇧ drags a point upright, ⌥ breaks a handle pair, a
+  right click removes an anchor.
+- `heightfield`: Raise, Lower, Smooth and Hole under a ring, with the reach
+  (`r`, in samples) and the strength beside them. A right drag in Hole fills one.
+- `voxels`: Add puts a cell on the face under the pointer, Remove takes the
+  cell out.
+- `skeleton_profile`: the bones at rest down the humanoid's chain, Names.
+
+What is picked shows in the inspector: an anchor's position, a sample's height,
+a cell, a bone's rest. Each edit rewrites the file and is one undo
+(`history::record_file`). Self-tests `test:mesh_preview`, `test:path3d`,
+`test:heightfield`, `test:voxels` and `test:skeleton_profile`.
+
+### 4g. Input map: `inputmap.bs`, `datadoc.bs`, `panels/datadoc.bs`
+
+```
+┌ input map  project.toml [input.actions]        [action name] (+ Add action) ┐
+├─────────────────────────────────────────────────────────────────────────────┤
+│ action           keys, buttons and axes                                     │
+│ jump             (Space) (Pad south) (+)                                    │
+│ move_x           (A / D) (Stick left_x) (+ press…)                          │
+└─────────────────────────────────────────────────────────────────────────────┘
+  inspector: the picked action's bindings, each with ×, and Remove action
+```
+
+`[input.actions]` as a centre tab, from the mark menu or `Open the input map`
+in the palette. A chip is a binding; clicking it takes it off. The plus waits
+for the next key, mouse button, pad button or stick pushed past 0.6, and
+Escape gives up. Self-test `test:input_map`.
+
+### 4h. Translations: `translations.bs`, `datadoc.bs`
+
+```
+┌ translations  12 keys · 2 locales · 3 missing  [Missing only]  [key or locale] (+ Add key) (+ Add locale) ┐
+├────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+│ key               en                   ro                                                                  │
+│ menu.title        [SPINNER]            [⚠ missing]                                                         │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+Every `strings/<locale>.toml` as one table, a key a row and a locale a column.
+A `strings/*.toml` opened from the Assets dock lands here. An empty cell reads
+`⚠ missing`, and Missing only keeps the rows some locale lacks. Add locale
+makes `strings/<code>.toml`. A picked key's text in every locale is in the
+inspector. Self-test `test:translations`.
+
+### 4i. Rigging: `polygon.bs`, `polygonchips.bs`, `weightview.bs`, `rig.bs`, `boneedit.bs`, `rigsection.bs`
 
 ```
 ┌ [Outline|Polygons|UVs|Weights]  [Root ▾] [px 40] [× 0.5] [Auto] [Normalize] [Smooth] ┐
@@ -293,7 +359,7 @@ a dock emptied of tabs gives its room back to the stage.
 | Problems | `panels/problems.bs` | lint findings, errors first, each a clickable `file:line` | `10` |
 | Assets | `panels/assets.bs` | cards over a `res://` breadcrumb; new folder, rename, delete | `11`, `25` |
 | Timeline | `panels/timeline.bs` | the clip picker and chips, a lane per track, the curve view, the play bar; §5a | `15` |
-| State machine | `panels/statemachine.bs` | the animation state machine's states and transitions | — |
+| State machine | `panels/statemachine.bs` | the machine's states as a graph or as rows, one nested level at a time | §5c |
 | Debugger | `panels/debugger.bs` | continue, over, into, out, the pause reason, frames and locals | `12` |
 | Recordings | `panels/recordings.bs`, `panels/lanes.bs` | a row a recording, the verify switch, and the replay's lanes | `13` |
 | Profiler | `panels/meter.bs` | the frame's cost, then per-script cost rows | `14` |
@@ -369,6 +435,39 @@ scrubber and a speed. Space plays and pauses whichever bar is on screen.
 A `Bar` holds `playing`, `looping`, `time`, `length`, `speed` and `fps`, 0
 to count in seconds. The host keeps the time; the bar keeps nothing.
 
+### 5c. State machine: `statemachine.bs`, `panels/statemachine.bs`
+
+```
+┌ State machine ─────────────────────────────────────────────────────────┐
+│ Hero › move  [Graph|List] [Live] [Text]  start [walk ▾]  now run  add state  − 100 % + │
+├────────────────────────────────────────────────────────────────────────┤
+│  ┏━━━━━━┓  fast · 0.2 s    ┌──────┐                                    │ start accented
+│ ○┃ walk ┃●━━━━━━━━━●━━━━━▶○│ run  │●                                   │ a blend's marker
+│  ┃ wave ┃                  │ bow  │                                    │ along the live arrow
+│  ┗━━━━━━┛                  └──────┘                                    │
+│              ┌╌╌╌╌╌╌╌╌╌╌╌┐                                              │
+│             ○╎ jump  ›   ╎●     a nested machine: dashed, double-click │
+│              └╌╌╌╌╌╌╌╌╌╌╌┘                                              │
+└────────────────────────────────────────────────────────────────────────┘
+  inspector: the picked state's clip and start, or the picked transition's fields
+```
+
+The Graph view is a `graph` widget. A state is a box, the start state's
+outlined in the accent and the running one filled with it. A transition is
+an arrow saying its condition and blend time. A drag from a box's right
+port to another's left port adds a transition, a drag of a box writes
+`[positions]` into the machine, and each is one undo. A click picks a state
+or an arrow, and the inspector shows its fields in place of the node's
+components until `node` is pressed. A nested machine opens as its own level
+on a double click, and the breadcrumb goes back. While the game runs with
+Live on, the blend into the running state draws its progress along its
+arrow. List shows the level as rows, one a state and one a transition, and
+Text puts the level's TOML beside either.
+
+Shots: `graph.png`, `nested.png`, `picked.png` and `live.png` under
+`target/asset-tools-shots/statemachine/`, from `test:machine_graph`,
+`test:machine_nested`, `test:machine_pick` and `test:machine_live`.
+
 ---
 
 ## 6. Right dock: `panels/inspector.bs`, `drawers.bs`
@@ -413,7 +512,8 @@ selected.
 ## 7. The mark menu: `menu.bs`
 
 The mark at the head of the bar is the shell's one menu, opened with a left
-click. It holds the command palette, Settings, the theme, Export and About,
+click. It holds the command palette, Settings, the theme, the input map, the
+translations, Export and About,
 each a command of `commands.bs` beside its key's chord, then every panel
 with a tick beside the open ones, two to a line. Its last row puts the current
 workspace's panels back. A folded side dock is a rail of the same marks: the

@@ -1001,7 +1001,7 @@ fn along(
 }
 
 /// Draw one child of a stack in the rect it was given.
-fn place_child(
+pub(crate) fn place_child(
     ui: &mut egui::Ui,
     at: &mut Painting<'_>,
     child: usize,

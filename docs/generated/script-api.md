@@ -64,6 +64,7 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`toml`](#toml) | 3 | 0 |
 | [`types`](#types) | 0 | 8 |
 | [`ui`](#ui) | 45 | 66 |
+| [`ui`](#ui) | 44 | 67 |
 | [`websocket`](#websocket) | 6 | 9 |
 | [`window`](#window) | 8 | 0 |
 
@@ -1402,7 +1403,7 @@ What a script asks of the UI and tells it: where a `widget` node drew, focus, th
 | `window_size` | `() -> Vec2` |
 | `write` | `([Node], [ui::Control]) -> bool` |
 
-**Constants** (66):
+**Constants** (67):
 
 | Name | Value |
 | --- | --- |
@@ -1431,7 +1432,7 @@ What a script asks of the UI and tells it: where a `widget` node drew, focus, th
 | `FONT_STYLE_NORMAL` | `"normal"` |
 | `FONT_STYLE_OBLIQUE` | `"oblique"` |
 
-…and 42 more.
+…and 43 more.
 
 ## `websocket`
 

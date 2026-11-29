@@ -17,7 +17,8 @@ const PARKED_ZOOM: str = "zoom";
 // The scene showing, kept as text beside its undo: a step names nodes by id,
 // so building the text again later leaves every step good.
 pub fn park(state: &mut editor::State) {
-    if state.scene_rel == "" || state.scene_root == nil {
+    // A preview has no scene text of its own: it is built from its file again.
+    if state.scene_rel == "" || state.scene_root == nil || state.scene_path == "" {
         return;
     }
     history::take(state);

@@ -4,6 +4,7 @@
 
 use center;
 use chrome;
+use datadoc;
 use editor;
 use layout;
 use lint;
@@ -88,6 +89,7 @@ event refactor_changed;
 event timeline_changed;
 event weights_changed;
 event bonemap_changed;
+event datadoc_changed;
 
 /// What a panel showing one thing of the Editor's listens for, as
 /// `<what>_changed`: the Problems list, the Docs page, the files, the library,
@@ -96,7 +98,7 @@ fn panels() -> [str] {
     [
         PROBLEMS, DOCS, ASSETS, command::LIBRARY, tools::TILES, MACHINE, tabs::RECORDINGS, DEBUGGER,
         roles::SHEET, "picker", MANAGER, TEXTEDIT, PLUGINS, INPUTVIEW,
-        CODE, COMPLETE, REFACTOR, command::TIMELINE, tabs::WEIGHTS, BONEMAP,
+        CODE, COMPLETE, REFACTOR, command::TIMELINE, tabs::WEIGHTS, BONEMAP, datadoc::CHANGED,
     ]
 }
 
@@ -231,9 +233,10 @@ pub fn overlays_moved(state: &mut editor::State, over: bool) -> bool {
     let tile: any = state.tiles.hover;
     let anchor: any = state.tiles.anchor;
     let polygon: any = state.polygon.hover;
+    let geo: any = "{state.geo.hover} {state.geo.pick} {state.geo.hit}";
     // Their text: a hover the state keeps as a map is the one the last key
     // held, and never differs from it.
-    let key: any = "{[hot, marquee, rig, pen, tile, anchor, polygon]}";
+    let key: any = "{[hot, marquee, rig, pen, tile, anchor, polygon, geo]}";
     let moving = state.gizmo.drag != nil || state.camera_drag >= 0;
     if !over && !moving && key == state.overlays_key {
         return false;

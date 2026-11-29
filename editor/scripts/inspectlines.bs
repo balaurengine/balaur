@@ -3,9 +3,11 @@
 // and drawing them is `inspector`'s.
 
 use assetdoc;
+use datadoc;
 use editor;
 use events;
 use form;
+use geometry;
 use icons;
 use inspector;
 use keyrows;
@@ -17,6 +19,7 @@ use sceneedit;
 use search;
 use selection;
 use shell;
+use statemachine;
 use style;
 use util;
 use viewer;
@@ -57,6 +60,23 @@ internal fn walk(state: &mut editor::State) {
     let node = model::selected_node(state);
     form.node = node;
     form.script_rel = inspector::as_text(model::script_rel(node));
+    if geometry::active(state) {
+        asset_lines(state, geometry::rows(state));
+        return;
+    }
+    let picked = datadoc::rows(state);
+    if picked.len() > 0 {
+        asset_lines(state, picked);
+        return;
+    }
+    // A state or a transition picked in the State machine dock takes the form.
+    let machine_pick = statemachine::inspector_rows(state);
+    if machine_pick != nil {
+        for row in machine_pick.unwrap() {
+            fixed_line(state, "", row);
+        }
+        return;
+    }
     read_marks(state, node);
     multi_note(state);
     for row in keyrows::rows(state) {
@@ -103,6 +123,10 @@ fn file_section(state: &mut editor::State, facts: [[str]]) {
             height: inspector::row_height(state),
             controls: [ui::Control { kind: ui::WIDGET_LABEL, role: roles::TEXT_NOTE, grow: 1, truncate: true, text: one[1], tooltip: one[1] }],
         });
+// An asset editor's own rows in place of the node's, each a line of its own.
+fn asset_lines(state: &mut editor::State, rows: [form::Row]) {
+    for at in 0..rows.len() {
+        fixed_line(state, "asset:{at}", rows[at]);
     }
 }
 

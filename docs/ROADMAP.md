@@ -153,7 +153,7 @@ being built, marked `done`, never back in the shipped one.
 | **Theme states and icons** — `disabled` and `focus` tables in a `widget_theme`, and the icons a check, a spin box, a tab and a slider draw. | 0.3 | [PLAN-widgets.md#theme-icons-and-colours](PLAN-widgets.md#theme-icons-and-colours) |
 | **Dark mode on every platform** — `dark_mode()` and `on_dark_mode_changed` answer on Windows, Linux, iOS and Android, as on macOS and in a browser. | 0.2 done | no plan |
 | **Aspect and camera containers** — an `aspect` box that holds a ratio, and a camera's texture drawn as a widget the layout sizes. | 0.3 | [PLAN-widgets.md#containers](PLAN-widgets.md#containers) |
-| **A graph canvas** — a `graph` kind of nodes, ports and links a drag connects, with pan and zoom, under both the script graph and the shader graph. | 0.5 | [PLAN-widgets.md#containers](PLAN-widgets.md#containers) |
+| **A graph canvas** — a `graph` kind of nodes, ports and links a drag connects, with pan and zoom, under both the script graph and the shader graph. | 0.5 done | [PLAN-widgets.md#containers](PLAN-widgets.md#containers) |
 | **Pickers, and drag and drop** — a file chooser as a widget kind, with a payload one widget offers and another takes. | 0.5 | [PLAN-widgets.md#pickers-and-drag](PLAN-widgets.md#pickers-and-drag) |
 | **Accessibility** — a screen reader on the web and Android to match desktop and iOS, captions, and colour-blind-safe defaults. | 0.6 | no plan |
 | **A controller-only shell** — directional focus between widgets, an on-screen keyboard, safe-area insets applied to layout, and button glyphs that follow the pad. | 0.8 | no plan |

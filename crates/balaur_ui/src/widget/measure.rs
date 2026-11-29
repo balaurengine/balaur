@@ -162,6 +162,8 @@ impl<'a> Measure<'a> {
             }
             w::FOLD => self.fold(index, theme),
             w::STACK => self.stack(index, theme),
+            // A canvas: the box it is given, whatever it holds.
+            w::GRAPH => self.pad(index, theme).taken(),
             w::GRID => self.grid(index, theme),
             w::ROW if widget.layout.wrap_children == w::wrapping::WRAP => self.flow(index, theme),
             w::WINDOW => self.window(index, theme),

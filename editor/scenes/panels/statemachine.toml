@@ -1,6 +1,5 @@
-# The State machine tab: the machine's header, then a row a state and a row a
-# transition, an open one with its fields under it. One script answers them;
-# the rows are made by the Editor, which owns the machine's file.
+# The State machine tab: its header, then the machine as a graph or as rows,
+# with its TOML beside; the Editor, which owns the machine, fills them.
 
 [[nodes]]
 id = "panel"
@@ -21,9 +20,29 @@ kind = "column"
 role = "layout_toolbar"
 
 [[nodes]]
+id = "body"
+name = "Body"
+parent = "panel"
+[nodes.widget]
+kind = "row"
+grow = 1
+
+# A box a state, an arrow a transition: the panel's script hears what a drag
+# or a click on it did.
+[[nodes]]
+id = "graph"
+name = "Graph"
+parent = "body"
+[nodes.widget]
+kind = "graph"
+role = "graph_canvas"
+grow = 1
+
+[[nodes]]
 id = "rows"
 name = "Rows"
-parent = "panel"
+parent = "body"
+visible = false
 [nodes.widget]
 kind = "scroll"
 grow = 1
@@ -38,3 +57,19 @@ parent = "rows"
 kind = "column"
 role = "list_dock"
 grow = 1
+
+# The level shown, as its file says it.
+[[nodes]]
+id = "text"
+name = "Text"
+parent = "body"
+visible = false
+[nodes.widget]
+kind = "code"
+role = "input_code"
+grow = 1
+[nodes.widget_code]
+language = "toml"
+gutter_width = 34
+[nodes.widget_field]
+editable = false

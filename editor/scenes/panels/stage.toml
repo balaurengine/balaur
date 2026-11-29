@@ -122,6 +122,21 @@ max = 400.0
 prefix = "Radius"
 
 [[nodes]]
+id = "chips_reach"
+name = "Reach"
+parent = "chips_options"
+bindings = { rows = [{ event = "emitted:value_changed", action = "call", target = "../../..", value = "option_changed" }] }
+[nodes.widget]
+kind = "number_field"
+role = "input_number"
+tooltip = "How many samples the brush reaches"
+[nodes.widget_range]
+drag_speed = 0.05
+min = 0.5
+max = 16.0
+prefix = "r"
+
+[[nodes]]
 id = "chips_strength"
 name = "Strength"
 parent = "chips_options"

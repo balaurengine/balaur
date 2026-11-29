@@ -481,7 +481,7 @@ rect = [8, 4, 16, 28]
 
 Files: `animations/`. Used by: `state_machine.machine`.
 
-Switches an animation player between clips. `start` is the first state, `[states]` maps states to clips or to nested machines, each `[[transitions]]` entry names `from`, `to`, `blend_time`, `ease` or `blend_curve`, `advance_mode`, `switch_mode`, `condition`, `check`, `priority`, `reset` and `break_loop_at_end`. A transition to `end` stops the machine until a travel or a jump.
+Switches an animation player between clips. `start` is the first state, `[states]` maps states to clips or to nested machines, each `[[transitions]]` entry names `from`, `to`, `blend_time`, `ease` or `blend_curve`, `advance_mode`, `switch_mode`, `condition`, `check`, `priority`, `reset` and `break_loop_at_end`. A transition to `end` stops the machine until a travel or a jump. `[positions]` is where the editor's graph draws each state, and the machine runs the same without it.
 
 ```toml
 type = "state_machine"
@@ -493,6 +493,10 @@ idle = "idle"
 [states.move]                    # a nested machine: its states are move/walk and move/run
 start = "walk"
 states = { walk = "", run = "run_cycle" }
+
+[positions]                      # state = [x, y] on the editor's graph
+idle = [0.0, 0.0]
+move = [200.0, 0.0]
 
 [[transitions]]
 from = "idle"

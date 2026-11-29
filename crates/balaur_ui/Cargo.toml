@@ -21,6 +21,7 @@ balaur_input.workspace = true
 balaur_plugin.workspace = true
 balaur_text.workspace = true
 egui.workspace = true
+egui-snarl.workspace = true
 taffy.workspace = true
 # The widget pass hashes entity bits and arena indices tens of thousands of
 # times a frame; SipHash is most of what that walk costs.

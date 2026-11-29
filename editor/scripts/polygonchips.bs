@@ -17,6 +17,9 @@ const BONE: str = "Bone";
 
 const RADIUS: str = "Radius";
 
+// The geometry brush's own field, which the Polygon tool never shows.
+const REACH: str = "Reach";
+
 const STRENGTH: str = "Strength";
 
 const TOLERANCE: str = "Tolerance";
@@ -68,6 +71,7 @@ pub fn fill(state: editor::State, modes: Node, options: Node, shown: bool) {
     field(options.get_node(RADIUS), weights, state.polygon.radius);
     field(options.get_node(STRENGTH), weights, state.polygon.strength);
     field(options.get_node(TOLERANCE), points, state.polygon.tolerance);
+    options.get_node(REACH).set_visible(false);
     let weighted = weights && names.len() > 0;
     command(options.get_node(AUTO), weighted, "Auto");
     command(options.get_node(NORMALIZE), weighted, "Normalize");

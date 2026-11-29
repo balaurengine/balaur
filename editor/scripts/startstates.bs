@@ -7,12 +7,15 @@ use anim;
 use animedit;
 use assetdoc;
 use bench;
+use datadoc;
 use defs;
 use disk;
+use dock;
 use docks;
 use documents;
 use dropin;
 use editor;
+use geometry;
 use exporter;
 use history;
 use manager;
@@ -34,7 +37,9 @@ use suite;
 use tests::anim_checks;
 use tests::disk_checks;
 use tests::asset_checks;
+use tests::asset_doc_checks;
 use tests::doc_checks;
+use tests::machine_checks;
 use tests::panel_checks;
 use tests::project_checks;
 use tests::rig_checks;
@@ -141,7 +146,11 @@ fn states() -> any {
         "test:polygons": tool_checks::polygons,
         "test:weights": tool_checks::weighting,
         "test:bone_map": tool_checks::bonemap_panel,
-        "test:state_machine": statemachine::selftest,
+        "test:state_machine": machine_checks::rows,
+        "test:machine_graph": machine_checks::graph,
+        "test:machine_pick": machine_checks::pick,
+        "test:machine_nested": machine_checks::nested,
+        "test:machine_live": machine_checks::live,
         "test:ragdoll": tool_checks::physical_bones,
         "test:physics": panel_checks::physics_panel,
         "test:deselect": viewport_checks::deselected,
@@ -180,7 +189,7 @@ fn states() -> any {
         "test:commands": shell_checks::commands_agree,
         "test:focus": shell_checks::focusing,
         "test:docs": doc_checks::documents,
-        "test:asset_docs": asset_checks::asset_docs,
+        "test:asset_docs": asset_doc_checks::asset_docs,
         "test:fold": shell_checks::folding,
         "focus": state_focus,
         "documents": state_documents,
@@ -198,6 +207,13 @@ fn states() -> any {
         "test:change_types": panel_checks::change_types,
         "test:import_job": project_checks::importing,
         "test:pen": tool_checks::pendemo,
+        "test:mesh_preview": asset_checks::mesh_preview,
+        "test:path3d": asset_checks::path3d_pen,
+        "test:heightfield": asset_checks::heightfield_brush,
+        "test:voxels": asset_checks::voxel_brush,
+        "test:skeleton_profile": asset_checks::skeleton_profile,
+        "test:input_map": asset_checks::input_map,
+        "test:translations": asset_checks::translations_table,
         "test:rail": shell_checks::rail,
         "test:plugin_docks": project_checks::plugin_docks,
         "settings": settings::open,
@@ -224,6 +240,8 @@ fn prefixed_states() -> [Prefixed] {
         Prefixed { prefix: "dock:", run: state_dock },
         Prefixed { prefix: "view:", run: state_view },
         Prefixed { prefix: "asset:", run: state_asset },
+        Prefixed { prefix: "chip:", run: state_chip },
+        Prefixed { prefix: "pick:", run: state_pick },
         Prefixed { prefix: "import:", run: state_import },
         Prefixed { prefix: "imports:", run: state_imports },
         Prefixed { prefix: "tab:", run: state_tab },
@@ -458,6 +476,22 @@ fn state_asset(state: &mut editor::State, rel: str) {
     state.assets.directory = if leaf.len() < rel.len() { rel.slice(0, rel.len() - leaf.len() - 1) } else { "" };
     state.assets.selected = rel;
     signals::changed(state, changes::ASSETS);
+}
+
+// `open:<path>`: a project file opened as the Assets dock opens it.
+// `chip:<name>` presses a geometry asset's chip; `pick:<n>` picks its nth
+// anchor, sample, cell or bone, or a table's action or key, as a click would.
+fn state_chip(state: &mut editor::State, name: str) {
+    geometry::chip(state, name);
+}
+
+fn state_pick(state: &mut editor::State, at: str) {
+    if datadoc::showing(state) {
+        state.data.picked = at;
+        datadoc::moved(state);
+    } else {
+        geometry::pick(state, at.parse_int());
+    }
 }
 
 // `import:<path>`: the Assets dock, and that file imported into it.

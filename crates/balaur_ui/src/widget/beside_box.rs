@@ -6,7 +6,7 @@ use balaur_core::components::derived::{Component, Result};
 use smol_str::SmolStr;
 
 use crate::vocabulary::words as w;
-use crate::widget::beside::{Beside, puts};
+use crate::widget::beside::{Beside, egui, puts};
 use crate::widget::grid;
 use crate::widget::node::lays_out;
 use crate::widget::properties::{
@@ -182,6 +182,14 @@ pub(crate) struct WidgetChild {
     pub(crate) title_bar: bool,
     /// On a `menu`'s row: leave the menu open when clicked, as a toggle does; any other row closes it
     pub(crate) keep_open: bool,
+    /// On a `graph`'s child: where it sits on the graph's canvas, its top left corner in design pixels before the graph's `pan` and `zoom`; a drag moves it and writes it back
+    pub(crate) graph_position: [f32; 2],
+    /// On a `graph`'s child: how many ports a link may enter it by, down its left side
+    #[property(default = 1, min = 0, max = 64)]
+    pub(crate) inputs: i64,
+    /// On a `graph`'s child: how many ports a link may leave it by, down its right side
+    #[property(default = 1, min = 0, max = 64)]
+    pub(crate) outputs: i64,
 }
 
 impl Beside for WidgetChild {
@@ -201,6 +209,9 @@ impl Beside for WidgetChild {
         justify_self => widget.layout.justify_self = held.justify_self.0.clone();
         title_bar => widget.title_bar = held.title_bar;
         keep_open => widget.keep_open = held.keep_open;
+        graph_position => egui(widget).graph_position = held.graph_position;
+        inputs => egui(widget).inputs = usize::try_from(held.inputs).unwrap_or(0);
+        outputs => egui(widget).outputs = usize::try_from(held.outputs).unwrap_or(0);
     }
 }
 

@@ -79,7 +79,11 @@ impl Default for Held {
 
 /// Whether taffy lays this kind's children out, or the kind does it itself.
 fn owns_children(kind: &str) -> bool {
-    lays_out(kind) && !matches!(kind, w::TABS | w::SCROLL | w::FOLD | w::MENU | w::STACK)
+    lays_out(kind)
+        && !matches!(
+            kind,
+            w::TABS | w::SCROLL | w::FOLD | w::MENU | w::STACK | w::GRAPH
+        )
 }
 
 /// Which axis a container stacks along, from its kind; `reverse` runs a row

@@ -35,7 +35,10 @@ missing, in the order the roadmap ships them.
    kind implements `SnarlViewer` over its child nodes and keeps the graph in
    the scene's TOML, so the editor's undo and a replay see it. It lands
    before the script graph (`PLAN-authoring-without-code.md`) and the shader
-   graph (`PLAN-shaders.md`), which both draw on it.
+   graph (`PLAN-shaders.md`), which both draw on it. Done: `widget_graph`
+   holds `links`, `pan`, `zoom` and `picked_link`, a child's `widget_child`
+   its `graph_position` and port counts, and a drag between ports says
+   `linked`; the State machine dock is its first user.
 
 ## Pickers and drag
 

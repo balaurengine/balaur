@@ -743,6 +743,15 @@ pub(crate) enum Edit {
     CloseRequested,
     /// A row of a node's `shortcuts` was pressed, by its name.
     Shortcut(String),
+    /// A `graph`'s ports joined and parted, its child and link picked, its
+    /// child let go, its view's pan and zoom, and on a child where it sits.
+    Linked(crate::widget::graph::Wire),
+    Unlinked(crate::widget::graph::Wire),
+    NodePicked(String),
+    LinkPicked(i64),
+    NodeMoved(String, [f32; 2]),
+    GraphView([f32; 2], f32),
+    GraphPlaced([f32; 2]),
 }
 
 /// Draw one widget and, when it is a container, what is laid out inside it.
@@ -962,6 +971,7 @@ fn draw_kind(ui: &mut egui::Ui, at: &mut Painting<'_>, index: usize) {
         // A camera's picture, rendered into its own texture before the
         // frame is presented, across the box the layout gives it.
         w::VIEW => crate::widget::view::view(ui, at, index),
+        w::GRAPH => crate::widget::graph::graph(ui, at, index),
         w::FOLD => crate::widget::kinds::fold(ui, at, index, &caption, &font, color),
         // A picture from the project, sized by what it states or by itself.
         w::IMAGE => crate::widget::picture::image(ui, at, index),

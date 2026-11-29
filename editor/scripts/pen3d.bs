@@ -1,0 +1,269 @@
+// The Pen in 3D: a `path3d` asset's cubic control points, anchor `k` at `3k`
+// and its handles at `3k ± 1`, as the 2D Pen keeps them. A click on the
+// ground plane through the last anchor appends one; ⇧ drags a point upright.
+
+use editor;
+use form;
+use geometry;
+use util;
+use words::asset_types;
+use words::fields;
+use words::theme_tokens;
+
+const PICK_PIXELS: float = 9.0;
+
+// How many straight pieces draw one segment of the curve.
+const PIECES: int = 16;
+
+/// The path's control points.
+pub fn points(state: editor::State) -> [[float]] {
+    let out: [[float]] = [];
+    for point in util::list_or_empty(state.geo.data[asset_types::POINTS]) {
+        out.push(util::list3_or(point, [0.0, 0.0, 0.0]));
+    }
+    out
+}
+
+fn closed(state: editor::State) -> bool {
+    state.geo.data[asset_types::CLOSED].as_bool()
+}
+
+fn store(state: &mut editor::State, held: [[float]]) {
+    state.geo.data[asset_types::POINTS] = held;
+    geometry::changed(state);
+}
+
+fn lerp(from: [float], to: [float], amount: float) -> [float] {
+    util::vector_add(from, util::vector_scale(util::vector_subtract(to, from), amount))
+}
+
+/// Append an anchor, its handles level with the segment it makes.
+pub fn add_anchor(state: &mut editor::State, at: [float]) {
+    if closed(state) {
+        log::info("this path is closed; open it to add a point");
+        return;
+    }
+    geometry::edit(state, "add path point");
+    let held = points(state);
+    if held.len() == 2 {
+        let first = held[0];
+        let second = held[1];
+        held = [first, lerp(first, second, 1.0 / 3.0), lerp(first, second, 2.0 / 3.0), second];
+    }
+    if held.len() >= 2 {
+        let last = held[held.len() - 1];
+        held.push(lerp(last, at, 1.0 / 3.0));
+        held.push(lerp(last, at, 2.0 / 3.0));
+    }
+    held.push(at);
+    store(state, held);
+    state.geo.pick = held.len() - 1;
+}
+
+/// Move one control point: an anchor takes its handles, a handle mirrors its
+/// partner unless `broken`.
+pub fn move_point(state: &mut editor::State, at: int, to: [float], broken: bool) {
+    let held = points(state);
+    if at < 0 || at >= held.len() {
+        return;
+    }
+    geometry::edit(state, "move path point", "pen3d:{at}");
+    let delta = util::vector_subtract(to, held[at]);
+    held[at] = to;
+    let count = held.len();
+    if count > 2 && at % 3 == 0 {
+        for side in [at - 1, at + 1] {
+            if side >= 0 && side < count {
+                held[side] = util::vector_add(held[side], delta);
+            }
+        }
+    } else if count > 2 && !broken {
+        let anchor = if at % 3 == 1 { at - 1 } else { at + 1 };
+        let partner = if at % 3 == 1 { at - 2 } else { at + 2 };
+        if partner >= 0 && anchor < count && partner < count {
+            held[partner] = util::vector_subtract(util::vector_scale(held[anchor], 2.0), to);
+        }
+    }
+    store(state, held);
+}
+
+/// Take an anchor out with the handles that belong to it.
+pub fn remove_anchor(state: &mut editor::State, at: int) {
+    let held = points(state);
+    if at % 3 != 0 || held.len() <= 2 {
+        return;
+    }
+    geometry::edit(state, "remove path point");
+    let from = if at == 0 { 0 } else { at - 1 };
+    let take = if at == 0 || at == held.len() - 1 { 2 } else { 3 };
+    let kept: [[float]] = [];
+    for index in 0..held.len() {
+        if index < from || index >= from + take {
+            kept.push(held[index]);
+        }
+    }
+    state.geo.pick = -1;
+    store(state, kept);
+}
+
+/// Join the last anchor back to the first, or open the loop again.
+pub fn toggle_closed(state: &mut editor::State) {
+    let held = points(state);
+    let was = closed(state);
+    if !was && held.len() < 4 {
+        log::info("a path needs three points before it can close");
+        return;
+    }
+    geometry::edit(state, if was { "open path" } else { "close path" });
+    if was {
+        held.pop();
+        held.pop();
+    } else {
+        held.push(lerp(held[held.len() - 1], held[0], 1.0 / 3.0));
+        held.push(lerp(held[held.len() - 2], held[0], 2.0 / 3.0));
+    }
+    state.geo.data[asset_types::CLOSED] = !was;
+    store(state, held);
+}
+
+// The control point under the pointer, anchors first on a tie, or -1.
+fn under(state: editor::State, held: [[float]], ray: [[float]]) -> int {
+    let best = -1;
+    let nearest = 1.0;
+    for index in 0..held.len() {
+        let near = geometry::closeness(state, ray, held[index], PICK_PIXELS);
+        if near < nearest || (near < 1.0 && index % 3 == 0 && best >= 0 && best % 3 != 0) {
+            best = index;
+            nearest = near;
+        }
+    }
+    best
+}
+
+// Where the ray meets the level plane at `height`, or an upright one facing
+// the camera through `through` while ⇧ is held.
+fn on_plane(ray: [[float]], through: [float], upright: bool) -> [float]? {
+    let normal = if upright { util::vector_normalise([ray[1][0], 0.0, ray[1][2]]).direction } else { [0.0, 1.0, 0.0] };
+    let facing = util::vector_dot(normal, ray[1]);
+    if math::abs(facing) < 1e-6 {
+        return nil;
+    }
+    let t = util::vector_dot(util::vector_subtract(through, ray[0]), normal) / facing;
+    if t <= 0.0 {
+        return nil;
+    }
+    util::vector_add(ray[0], util::vector_scale(ray[1], t))
+}
+
+/// Every frame over the viewport: pick, drag, append, and remove on a right click.
+pub fn update(state: &mut editor::State, over: bool) {
+    let held = points(state);
+    let ray = geometry::ray();
+    state.geo.hover = if over { under(state, held, ray) } else { -1 };
+    let upright = input::key_down(input::KEY_SHIFT);
+    if over && input::mouse_just_pressed(input::MOUSE_BUTTON_LEFT) {
+        let hit = state.geo.hover;
+        if hit == 0 && held.len() >= 4 && !closed(state) {
+            toggle_closed(state);
+        } else if hit >= 0 {
+            geometry::pick(state, hit);
+            state.geo.drag = true;
+        } else {
+            let level = if held.len() > 0 { held[held.len() - 1] } else { [0.0, 0.0, 0.0] };
+            let at = on_plane(ray, level, false);
+            if at != nil {
+                add_anchor(state, at.unwrap());
+                state.geo.drag = true;
+            }
+        }
+    }
+    if over && input::mouse_just_pressed(input::MOUSE_BUTTON_RIGHT) && state.geo.hover >= 0 {
+        remove_anchor(state, state.geo.hover);
+    }
+    if !input::mouse_down(input::MOUSE_BUTTON_LEFT) {
+        state.geo.drag = false;
+        return;
+    }
+    let at = state.geo.pick;
+    if state.geo.drag && at >= 0 && at < held.len() {
+        let to = on_plane(ray, held[at], upright);
+        if to != nil && util::distance(to.unwrap(), held[at]) > 1e-5 {
+            move_point(state, at, to.unwrap(), input::key_down(input::KEY_ALT));
+        }
+    }
+}
+
+fn cubic(a: [float], b: [float], c: [float], d: [float], t: float) -> [float] {
+    let ab = lerp(a, b, t);
+    let bc = lerp(b, c, t);
+    let cd = lerp(c, d, t);
+    lerp(lerp(ab, bc, t), lerp(bc, cd, t), t)
+}
+
+/// The curve, its anchors as crosses and its handles on their tethers.
+pub fn draw(state: &mut editor::State) {
+    let held = points(state);
+    let accent = geometry::ink(state, theme_tokens::PRIMARY_TEXT);
+    let dim = geometry::ink(state, theme_tokens::TEXT_MUTED);
+    let picked = geometry::ink(state, theme_tokens::AXIS_Y);
+    let out: [render::Line3d] = [];
+    if held.len() == 2 {
+        geometry::line(out, held[0], held[1], accent, 2.0);
+    }
+    let segment = 0;
+    while held.len() >= 4 && segment * 3 + 3 < held.len() {
+        let base = segment * 3;
+        let last = held[base];
+        for piece in 1..(PIECES + 1) {
+            let next = cubic(held[base], held[base + 1], held[base + 2], held[base + 3], (piece as float) / (PIECES as float));
+            geometry::line(out, last, next, accent, 2.0);
+            last = next;
+        }
+        segment += 1;
+    }
+    if closed(state) && held.len() >= 6 {
+        let base = held.len() - 3;
+        let last = held[base];
+        for piece in 1..(PIECES + 1) {
+            let next = cubic(held[base], held[base + 1], held[base + 2], held[0], (piece as float) / (PIECES as float));
+            geometry::line(out, last, next, accent, 2.0);
+            last = next;
+        }
+    }
+    for index in 0..held.len() {
+        let anchor = held.len() < 3 || index % 3 == 0;
+        let lit = index == state.geo.pick || index == state.geo.hover;
+        let ink = if index == state.geo.pick { picked } else if lit || anchor { accent } else { dim };
+        if !anchor {
+            let owner = if index % 3 == 1 { index - 1 } else { (index + 1) % held.len() };
+            geometry::line(out, held[owner], held[index], dim, 1.0);
+        }
+        geometry::cross(out, held[index], if anchor { 0.12 } else { 0.07 }, ink, if lit { 3.0 } else { 2.0 });
+    }
+    render::draw_lines_3d(out);
+}
+
+/// The inspector's rows: the path's counts, then the point picked.
+pub fn rows(state: editor::State, out: [form::Row]) {
+    let held = points(state);
+    out.push(geometry::read_only("points", "{held.len()}"));
+    out.push(geometry::read_only("closed", "{closed(state)}"));
+    let at = state.geo.pick;
+    if at < 0 || at >= held.len() {
+        out.push(form::note("click to add an anchor, or pick one to place it"));
+        return;
+    }
+    out.push(form::heading(if held.len() < 3 || at % 3 == 0 { "anchor {at / 3}" } else { "handle {at}" }));
+    out.push(geometry::numbers("position", held[at], 0.01, on_position));
+}
+
+fn on_position(state: &mut editor::State, data: any, value: any) {
+    let held = points(state);
+    let at = state.geo.pick;
+    if at < 0 || at >= held.len() {
+        return;
+    }
+    let to = [held[at][0], held[at][1], held[at][2]];
+    to[data[fields::COUNT].as_int()] = value.as_float();
+    move_point(state, at, to, false);
+}

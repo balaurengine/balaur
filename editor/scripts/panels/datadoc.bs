@@ -1,0 +1,28 @@
+// The data documents' one script: the input map or the translations, filled
+// by the Editor when the tab, the inspector or the table moved.
+
+use editor;
+use signals;
+
+pub class Datadoc {
+    node: Node,
+    editor: editor::Editor?,
+}
+
+impl Datadoc {
+    pub fn init() {
+        let source = scene::root().get_node("Editor");
+        self.editor = source.script;
+        for word in [signals::INSPECTOR, "datadoc_changed"] {
+            events::listen(self.node, word, source);
+        }
+    }
+
+    pub fn on_inspector_changed(_change: any) {
+        self.editor.unwrap().datadoc_fill();
+    }
+
+    pub fn on_datadoc_changed(_change: any) {
+        self.editor.unwrap().datadoc_fill();
+    }
+}

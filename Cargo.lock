@@ -1399,6 +1399,7 @@ dependencies = [
  "balaur_script",
  "balaur_text",
  "egui",
+ "egui-snarl",
  "image",
  "libm",
  "rustc-hash 2.1.3",
@@ -2550,6 +2551,28 @@ dependencies = [
  "profiling",
  "smallvec",
  "unicode-segmentation",
+]
+
+[[package]]
+name = "egui-scale"
+version = "0.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "49d4ccaf5c34649afa3ccded7e3cb581d8ce19d13bbef2f41b884810fd45daa4"
+dependencies = [
+ "egui",
+]
+
+[[package]]
+name = "egui-snarl"
+version = "0.13.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "85f2ff4e282e753cfa316a4a801da56fa6f5a82f3ad9fa0691a66000fcda94b9"
+dependencies = [
+ "ahash",
+ "egui",
+ "egui-scale",
+ "slab",
+ "smallvec",
 ]
 
 [[package]]
