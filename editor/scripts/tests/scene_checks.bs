@@ -584,6 +584,7 @@ pub fn placing(state: &mut editor::State) {
 
 pub fn selecting(state: &mut editor::State) {
     shell_checks::snap_chip(state);
+    scaling_from_identity(state);
     if state.nodes.len() < 2 {
         log::info("selftest selecting: this scene has one node, skipping");
         return;
@@ -1010,4 +1011,24 @@ pub fn populate(state: &mut editor::State) {
     selftest::check(tool_checks::instance_count(state) == before, "undo puts the asset back ({tool_checks::instance_count(state)})");
     selftest::check(history::dirty(state) == false, "undo back to the load point is clean");
     log::info("selftest populate: done");
+}
+
+// A node with no transform is drawn at identity, so scaling a set it is in
+// scales it from one: it once read zero and drew the node at no size.
+fn scaling_from_identity(state: &mut editor::State) {
+    let bare = -1;
+    for index in 0..state.nodes.len() {
+        if !model::node(state, index).has_component(components::TRANSFORM) {
+            bare = index;
+        }
+    }
+    if bare < 0 {
+        log::info("selftest selecting: every node has a transform, skipping the scale from identity");
+        return;
+    }
+    selection::only(state, bare);
+    selection::scale_by(state, selection::snapshot(state), [2.0, 2.0, 1.0], [0.0, 0.0, 0.0]);
+    let scale = model::transform_part(model::node(state, bare), animation::PROPERTY_SCALE, [0.0, 0.0, 0.0]);
+    selftest::check(math::abs(scale[0] - 2.0) < 1e-4 && math::abs(scale[1] - 2.0) < 1e-4, "a node with no transform scales from one ({scale})");
+    model::set_transform(state, bare, rig::Parts { position: [], rotation_euler: [], scale: [1.0, 1.0, 1.0] });
 }

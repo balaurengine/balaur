@@ -188,7 +188,8 @@ pub fn snapshot(state: editor::State) -> [RootPose] {
         out.push(RootPose {
             index: row,
             position: util::xyz(found.transform.position),
-            scale: util::xyz(found.transform.scale),
+            // A node with no transform is drawn at identity, so it scales from one.
+            scale: model::transform_part(found, animation::PROPERTY_SCALE, [1.0, 1.0, 1.0]),
             rotation: model::transform_part(found, animation::PROPERTY_ROTATION_EULER, [0.0, 0.0, 0.0]),
             world: util::xyz(found.transform.global_position()),
         });
@@ -278,8 +279,8 @@ pub fn grow(state: &mut editor::State, factor: float, planar: bool) {
         if is_locked(state, row) || !found.is_valid() {
             continue;
         }
-        let scale = found.transform.scale;
-        let depth = if planar { scale.z } else { scale.z * factor };
-        model::set_transform(state, row, rig::Parts { position: [], rotation_euler: [], scale: [scale.x * factor, scale.y * factor, depth] });
+        let scale = model::transform_part(found, animation::PROPERTY_SCALE, [1.0, 1.0, 1.0]);
+        let depth = if planar { scale[2] } else { scale[2] * factor };
+        model::set_transform(state, row, rig::Parts { position: [], rotation_euler: [], scale: [scale[0] * factor, scale[1] * factor, depth] });
     }
 }
