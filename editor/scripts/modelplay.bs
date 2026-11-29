@@ -1,0 +1,196 @@
+//! A model's own clips on its preview. The clip picked in the Inspector's
+//! list, or in the dropdown under the viewport, plays on the preview's
+//! player through the play bar, the scene held as the Timeline holds it:
+//! the bar keeps the time and the player is posed there each frame.
+
+use documents;
+use editor;
+use form;
+use signals;
+use transport;
+use util;
+use words::glyphs;
+use words::roles;
+use words::tabs;
+
+const FOOT: str = "Editor/Shell/Body/Centre/UpperRow/Hud/Gap/Foot";
+const CLIP: str = "clip";
+
+/// The clips of the model showing, read once a file, the one picked by name
+/// and its play bar, and whether the bar is on screen.
+pub class ModelPlay {
+    internal of: str,
+    internal clips: [render::ModelClip],
+    internal clip: str,
+    internal bar: transport::Bar,
+    internal shown: bool,
+}
+
+pub fn state() -> ModelPlay {
+    ModelPlay { of: "", clips: [], clip: "", bar: idle(0.0), shown: false }
+}
+
+fn idle(length: float) -> transport::Bar {
+    transport::Bar { playing: false, looping: true, time: 0.0, length: length }
+}
+
+/// The preview's player while a model with clips is the scene showing.
+pub fn player(state: editor::State) -> Node? {
+    if state.doctab != tabs::SCENE || state.scene_rel == "" || state.scene_root == nil {
+        return nil;
+    }
+    let root = state.scene_root.unwrap();
+    if !root.is_valid() || !root.has_component(tabs::ANIMATION) || documents::kind_of(state, state.scene_rel) != documents::MODEL {
+        return nil;
+    }
+    root
+}
+
+/// The model's clips, read off the file the first time it shows: the first
+/// is picked.
+fn read(state: &mut editor::State) {
+    let held = state.viewer.model;
+    if held.of == state.scene_rel {
+        return;
+    }
+    held.of = state.scene_rel;
+    let info = render::model_info(state.game_root + "/" + state.scene_rel);
+    held.clips = if info == nil { [] } else { info.unwrap().clips };
+    held.clip = "";
+    held.bar = idle(0.0);
+    if held.clips.len() > 0 {
+        pick(state, held.clips[0].name);
+    }
+}
+
+/// Show the clip `name` at its start, paused.
+pub fn pick(state: &mut editor::State, name: str) {
+    let held = state.viewer.model;
+    let length = 0.0;
+    for clip in held.clips {
+        if clip.name == name {
+            length = clip.length;
+        }
+    }
+    held.clip = name;
+    held.bar = idle(length);
+    pose(state);
+    fill(state);
+    signals::inspector(state);
+}
+
+// The player posed at the bar's time on the clip picked.
+fn pose(state: &mut editor::State) {
+    let found = player(state);
+    let held = state.viewer.model;
+    if found == nil || held.clip == "" {
+        return;
+    }
+    let posed = found.unwrap();
+    let current = posed.animation.current_clip();
+    if current == nil || current.unwrap() != held.clip {
+        posed.animation.play(held.clip);
+        posed.animation.pause();
+    }
+    posed.animation.seek(held.bar.time);
+}
+
+/// The clips as Inspector rows, the one picked lit; a press picks and plays.
+pub fn rows(state: &mut editor::State) -> [form::Row] {
+    if player(state) == nil {
+        return [];
+    }
+    read(state);
+    let out: [form::Row] = [];
+    for clip in state.viewer.model.clips {
+        let picked = clip.name == state.viewer.model.clip;
+        let press = ui::Control {
+            kind: ui::WIDGET_BUTTON,
+            role: roles::CHIP,
+            grow: 1,
+            checked: picked,
+            icon: glyphs::PLAY,
+            text: "{clip.name} · {util::fixed(clip.length, 2)} s",
+            tooltip: "Play {clip.name} on the preview",
+        };
+        out.push(form::Row { label: "Clip", controls: [form::on(press, row_pressed, { CLIP: clip.name })] });
+    }
+    out
+}
+
+fn row_pressed(state: &mut editor::State, data: any, _value: any) {
+    pick(state, data[CLIP].as_str());
+    heard(state, { transport::ASK: transport::PLAY });
+}
+
+fn clip_chosen(state: &mut editor::State, _data: any, value: any) {
+    pick(state, value.as_str());
+}
+
+/// The foot under the viewport: the clip and its play bar while a model
+/// with clips shows, hidden otherwise.
+pub fn fill(state: &mut editor::State) {
+    let foot = scene::root().get_node(FOOT);
+    if !foot.is_valid() {
+        return;
+    }
+    let shown = player(state) != nil && state.viewport_live && state.stage_chrome;
+    state.viewer.model.shown = shown;
+    util::set_visible(FOOT, shown);
+    if !shown {
+        return;
+    }
+    read(state);
+    let held = state.viewer.model;
+    let names: [str] = [];
+    for clip in held.clips {
+        names.push(clip.name);
+    }
+    let choice = form::on(ui::Control { kind: ui::WIDGET_DROPDOWN, role: roles::CHOICE, text: held.clip, options: names, tooltip: "The clip the play bar plays" }, clip_chosen, {});
+    ui::write([foot.get_node("Clip")], [choice]);
+    transport::fill(state, foot.get_node("Bar"), held.bar, heard);
+}
+
+/// A press on the play bar.
+pub fn heard(state: &mut editor::State, data: any, value: any) {
+    let held = state.viewer.model;
+    let ask = transport::ask_of(data, value);
+    if ask.kind == transport::PLAY {
+        if held.bar.time >= held.bar.length {
+            held.bar.time = 0.0;
+        }
+        held.bar.playing = held.bar.length > 0.0;
+    } else if ask.kind == transport::PAUSE {
+        held.bar.playing = false;
+    } else if ask.kind == transport::LOOP {
+        held.bar.looping = !held.bar.looping;
+    } else if ask.kind == transport::SEEK {
+        held.bar.time = ask.value;
+    } else if ask.kind == transport::SPEED {
+        held.bar.speed = ask.value;
+    }
+    pose(state);
+    fill(state);
+}
+
+/// Whether a clip is playing: the frame after is asked for.
+pub fn playing(state: editor::State) -> bool {
+    state.viewer.model.bar.playing
+}
+
+/// A frame: a clip playing moves on and poses the preview; the foot shows
+/// and hides as a model with clips comes and goes.
+pub fn step(state: &mut editor::State, delta: float) {
+    let held = state.viewer.model;
+    let wanted = player(state) != nil && state.viewport_live && state.stage_chrome;
+    if wanted != held.shown {
+        held.bar.playing = held.bar.playing && wanted;
+        fill(state);
+    }
+    if !held.bar.playing {
+        return;
+    }
+    held.bar = transport::advance(held.bar, delta);
+    pose(state);
+    fill(state);
+}

@@ -11,6 +11,7 @@ use sheetedit;
 use tilesetedit;
 use transport;
 use model;
+use modelplay;
 use signals;
 use strip;
 use util;
@@ -245,6 +246,11 @@ fn chips(state: editor::State, kind: str) -> strip::Groups {
             groups.toggles.push(strip::chip(FEATURE_CHIP + tag, tag, feature_on(state, tag), "The OpenType feature {tag} on the sample lines"));
         }
     } else if kind == documents::AUDIO {
+        let held = state.viewer.sound;
+        groups.options = [strip::Number { key: VOLUME, tooltip: "Volume, in percent of the file's own level", value: math::round(held.volume * PERCENT), min: 0.0, max: LOUDEST * PERCENT, prefix: "Volume", suffix: "%" }];
+        if has_region(held) {
+            groups.view = [strip::chip(CLEAR_REGION, "Clear loop", false, "Loop the whole sound again: {util::fixed(held.from, 2)} to {util::fixed(held.to, 2)} s is looped now")];
+        }
     } else if kind == documents::ASSET {
         let own = state.asset.type;
         if own == asset_types::SPRITE_SHEET {
@@ -478,6 +484,8 @@ pub fn strip_pressed(state: &mut editor::State, _group: str, key: str) {
     } else if key == strip::TEXT {
         state.asset.text_on = !state.asset.text_on;
         state.asset.text_error = "";
+    } else if key == CLEAR_REGION {
+        clear_region(state);
     }
     fill(state);
 }
@@ -529,13 +537,20 @@ fn feature_rows(state: editor::State) -> [str] {
 pub fn strip_option(state: &mut editor::State, key: str, value: float) {
     if assetdoc::showing(state) && state.asset.type == asset_types::SPRITE_SHEET {
         sheetedit::option(state, key, value);
+    } else if key == VOLUME {
+        set_volume(state, value / PERCENT);
     }
     fill(state);
 }
 
-/// A click on the canvas: the asset editor's, at the picture's pixel under it.
+/// A click on the canvas: the asset editor's, at the picture's pixel under
+/// it; on a sound's waveform, a seek.
 pub fn canvas_clicked(state: &mut editor::State, at: any) {
-    let pixel = canvas::pixel_at(state, vec2(at["x"].as_float(), at["y"].as_float()));
+    if documents::kind_of(state, state.file_rel) == documents::AUDIO {
+        wave_clicked(state, at);
+        return;
+    }
+    let pixel = canvas::pixel_at(state, canvas::point_of(at));
     if pixel == nil || !assetdoc::showing(state) {
         return;
     }
@@ -569,8 +584,13 @@ pub fn pressed(state: &mut editor::State, name: str) {
 }
 
 /// The canvas heard the pointer: a pan or a zoom draws it again, and the
-/// pixel under the pointer moves the Inspector's row.
+/// pixel under the pointer moves the Inspector's row. Over a sound's
+/// waveform, a drag sets the loop region.
 pub fn canvas_pointer(state: &mut editor::State, said: any) {
+    if documents::kind_of(state, state.file_rel) == documents::AUDIO {
+        wave_pointer(state, said);
+        return;
+    }
     let moved = canvas::pointer(state, said, !assetdoc::showing(state));
     if moved {
         fill(state);
@@ -597,7 +617,7 @@ pub fn model_up(state: editor::State) -> bool {
 }
 
 /// What a model file holds, as rows: its meshes with their triangles, its
-/// materials, its joints and its clips with their lengths.
+/// materials and its joints. Its clips are `modelplay::rows`.
 pub fn model_facts(state: editor::State) -> [[str]] {
     let rel = state.scene_rel;
     let path = state.game_root + "/" + rel;
@@ -615,9 +635,6 @@ pub fn model_facts(state: editor::State) -> [[str]] {
     }
     if held.joints > 0 {
         out.push(["Skeleton", "{held.joints} joints"]);
-    }
-    for clip in held.clips {
-        out.push(["Clip " + clip.name, util::fixed(clip.length, 2) + " s"]);
     }
     out
 }
@@ -638,6 +655,7 @@ pub class ViewerState {
     internal sheet: sheetedit::SheetState,
     internal tileset: tilesetedit::TilesetState,
     internal sound: SoundState,
+    internal model: modelplay::ModelPlay,
 }
 
 pub fn state() -> ViewerState {
@@ -652,19 +670,125 @@ pub fn state() -> ViewerState {
         sheet: sheetedit::state(),
         tileset: tilesetedit::state(),
         sound: sound_state(),
+        model: modelplay::state(),
     }
 }
 
 /// What the sound viewer plays: the bar's state, the file it plays and the
-/// node `play_file` made for it, nil while nothing sounds.
+/// node `play_file` made for it, nil while nothing sounds; the loop region
+/// in seconds, none while `to` is not past `from`, and the drag setting it
+/// from `anchor`; and the volume, 1 the file's own.
 pub class SoundState {
     internal bar: transport::Bar,
     internal of: str,
     internal playing: Node?,
+    internal from: float,
+    internal to: float,
+    internal dragging: bool,
+    internal anchor: float,
+    internal volume: float,
 }
 
 pub fn sound_state() -> SoundState {
-    SoundState { bar: transport::Bar { playing: false, looping: false, time: 0.0, length: 0.0 }, of: "", playing: nil }
+    SoundState { bar: transport::Bar { playing: false, looping: false, time: 0.0, length: 0.0 }, of: "", playing: nil, from: 0.0, to: 0.0, dragging: false, anchor: 0.0, volume: 1.0 }
+}
+
+const VOLUME: str = "volume";
+const CLEAR_REGION: str = "clear_region";
+const PERCENT: float = 100.0;
+// The loudest the volume number goes, twice the file's own level.
+const LOUDEST: float = 2.0;
+
+/// Whether a loop region is set.
+pub fn has_region(held: SoundState) -> bool {
+    held.to > held.from
+}
+
+/// The pointer went down on the waveform at `time`: a region starts there.
+pub fn wave_press(state: &mut editor::State, time: float) {
+    let held = state.viewer.sound;
+    held.dragging = true;
+    held.anchor = time;
+    held.from = time;
+    held.to = time;
+}
+
+/// The pointer, held down, moved to `time`: the region runs from where it
+/// went down to here.
+pub fn wave_drag(state: &mut editor::State, time: float) {
+    let held = state.viewer.sound;
+    held.from = math::min(held.anchor, time);
+    held.to = math::max(held.anchor, time);
+}
+
+/// The pointer came up: a region narrower than one bar of the waveform is a
+/// click, which seeks there instead.
+pub fn wave_release(state: &mut editor::State) {
+    let held = state.viewer.sound;
+    held.dragging = false;
+    if held.to - held.from < held.bar.length / (BARS as float) {
+        clear_region(state);
+        seek_sound(state, held.anchor);
+    }
+}
+
+fn clear_region(state: &mut editor::State) {
+    state.viewer.sound.from = 0.0;
+    state.viewer.sound.to = 0.0;
+}
+
+/// The volume, 1 the file's own level: the sound playing changes with it.
+pub fn set_volume(state: &mut editor::State, volume: float) {
+    let held = state.viewer.sound;
+    held.volume = math::clamp(volume, 0.0, LOUDEST);
+    if held.playing != nil && held.playing.unwrap().is_valid() {
+        held.playing.unwrap().sound.volume_linear = held.volume;
+    }
+}
+
+fn seek_sound(state: &mut editor::State, time: float) {
+    let held = state.viewer.sound;
+    held.bar.time = math::clamp(time, 0.0, held.bar.length);
+    if held.playing != nil {
+        held.playing.unwrap().sound.seek(held.bar.time);
+    }
+}
+
+// The time under a point across the waveform, its left edge 0.
+fn wave_time(state: editor::State, x: float) -> float? {
+    let room = ui::widget_rect(scene::root().get_node(PANEL + WAVE));
+    let length = state.viewer.sound.bar.length;
+    if room == nil || room.unwrap().width <= 0.0 {
+        return nil;
+    }
+    math::clamp((x - room.unwrap().x) / room.unwrap().width, 0.0, 1.0) * length
+}
+
+/// The waveform's `view` heard the pointer: a move with the left button down
+/// drags the loop region out.
+pub fn wave_pointer(state: &mut editor::State, said: any) {
+    if !canvas::said_move(said) || !input::mouse_down(canvas::LEFT_BUTTON) {
+        return;
+    }
+    let time = wave_time(state, canvas::said_at(said).x);
+    if time == nil {
+        return;
+    }
+    if state.viewer.sound.dragging {
+        wave_drag(state, time.unwrap());
+    } else {
+        wave_press(state, time.unwrap());
+    }
+    fill(state);
+}
+
+/// A click on the waveform seeks there.
+pub fn wave_clicked(state: &mut editor::State, at: any) {
+    let time = wave_time(state, canvas::point_of(at).x);
+    if time != nil && !state.viewer.sound.dragging {
+        seek_sound(state, time.unwrap());
+        fill(state);
+    }
 }
 
 // The play bar under the waveform, and the playhead over it.
@@ -676,6 +800,7 @@ fn fill_sound_bar(state: &mut editor::State, panel: Node, path: str) {
         let heard = audio::file_info(path);
         let length = if heard == nil || heard.unwrap().seconds == nil { 0.0 } else { heard.unwrap().seconds.unwrap() };
         held.bar = transport::Bar { playing: false, looping: false, time: 0.0, length: length };
+        clear_region(state);
     }
     let foot = panel.get_node("Foot");
     transport::fill(state, foot, held.bar, sound_heard);
@@ -683,16 +808,26 @@ fn fill_sound_bar(state: &mut editor::State, panel: Node, path: str) {
     let room = ui::widget_rect(wave);
     let head = wave.get_node("Head");
     if room != nil && head.is_valid() && held.bar.length > 0.0 {
-        head.patch_component(components::WIDGET, { dock_fields::INSET: [room.unwrap().width * held.bar.time / held.bar.length - 1.0, 0.0, -1.0, 0.0] });
+        let width = room.unwrap().width;
+        head.patch_component(components::WIDGET, { dock_fields::INSET: [width * held.bar.time / held.bar.length - 1.0, 0.0, -1.0, 0.0] });
+        let region = wave.get_node("Region");
+        region.set_visible(has_region(held));
+        if has_region(held) {
+            region.patch_component(components::WIDGET, { dock_fields::INSET: [width * held.from / held.bar.length, 0.0, width * (1.0 - held.to / held.bar.length), 0.0] });
+        }
     }
 }
 
-fn sound_heard(state: &mut editor::State, data: any, value: any) {
+/// A press on the sound's play bar.
+pub fn sound_heard(state: &mut editor::State, data: any, value: any) {
     let held = state.viewer.sound;
     let ask = transport::ask_of(data, value);
     if ask.kind == transport::PLAY {
         if held.bar.time >= held.bar.length {
             held.bar.time = 0.0;
+        }
+        if held.bar.looping && has_region(held) && (held.bar.time < held.from || held.bar.time >= held.to) {
+            held.bar.time = held.from;
         }
         start_sound(state);
         held.bar.playing = true;
@@ -705,10 +840,7 @@ fn sound_heard(state: &mut editor::State, data: any, value: any) {
             start_sound(state);
         }
     } else if ask.kind == transport::SEEK {
-        held.bar.time = ask.value;
-        if held.playing != nil {
-            held.playing.unwrap().sound.seek(ask.value);
-        }
+        seek_sound(state, ask.value);
     } else if ask.kind == transport::SPEED {
         held.bar.speed = ask.value;
         if held.bar.playing {
@@ -721,7 +853,7 @@ fn sound_heard(state: &mut editor::State, data: any, value: any) {
 fn start_sound(state: &mut editor::State) {
     let held = state.viewer.sound;
     stop_sound(state);
-    let node = audio::play_file(held.of, audio::PlayFileOptions { loop: held.bar.looping, pitch_scale: held.bar.speed });
+    let node = audio::play_file(held.of, audio::PlayFileOptions { loop: held.bar.looping, pitch_scale: held.bar.speed, volume_linear: held.volume });
     held.playing = node;
     if held.bar.time > 0.0 {
         node.sound.seek(held.bar.time);
@@ -736,7 +868,15 @@ fn stop_sound(state: &mut editor::State) {
     }
 }
 
-/// A frame: a sound playing moves its playhead, and stops at its end.
+/// Whether something the viewer shows moves on its own: the frame after is
+/// asked for.
+pub fn moving(state: editor::State) -> bool {
+    state.viewer.sound.bar.playing || state.viewer.sound.dragging || state.viewer.sheet.bar.playing || modelplay::playing(state)
+}
+
+/// A frame: a sound playing moves its playhead, round the loop region when
+/// it loops, and stops at its end; a drag on the waveform ends when the
+/// button comes up.
 pub fn step(state: &mut editor::State, delta: float) {
     if sheetedit::step(state, delta) && up(state) {
         fill(state);
@@ -744,11 +884,25 @@ pub fn step(state: &mut editor::State, delta: float) {
     if canvas_gesture(state) {
         fill(state);
     }
+    modelplay::step(state, delta);
     let held = state.viewer.sound;
+    if held.dragging && !input::mouse_down(canvas::LEFT_BUTTON) {
+        wave_release(state);
+        if up(state) {
+            fill(state);
+        }
+    }
     if !held.bar.playing {
         return;
     }
-    held.bar = transport::advance(held.bar, delta);
+    let ahead = held.bar.time + delta * held.bar.speed;
+    if held.bar.looping && has_region(held) && ahead >= held.to {
+        // Round to the region's start: the sound is moved there with it.
+        let span = held.to - held.from;
+        seek_sound(state, held.from + (ahead - held.to) - math::floor((ahead - held.to) / span) * span);
+    } else {
+        held.bar = transport::advance(held.bar, delta);
+    }
     if !held.bar.playing {
         stop_sound(state);
     }

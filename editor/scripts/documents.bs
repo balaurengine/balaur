@@ -16,6 +16,11 @@ use unsaved;
 use util;
 use window;
 use words::asset_kinds;
+use words::asset_types;
+use words::components;
+use words::fields;
+use words::inspector_fields;
+use words::panel_keys;
 use words::tabs;
 
 const SCENE_ID: str = "scene:";
@@ -170,23 +175,64 @@ pub fn previewed(rel: str) -> str {
     if rel.ends_with(PREVIEW) { rel.slice(0, rel.len() - PREVIEW.len()) } else { "" }
 }
 
-/// A model shown as a scene of its own: the model at the origin, lit. An
-/// asset previewed shows on `shape`, or through a camera, under the same light.
-pub fn preview_text(rel: str, shape: str) -> str {
+/// A model shown as a scene of its own: the model at the origin, lit, with
+/// its bones and its clips on an `animation` when it has any. An asset
+/// previewed shows on `shape`, or through a camera, under the same light.
+pub fn preview_text(root: str, rel: str, shape: str) -> str {
     let asset = previewed(rel);
     if asset != "" {
         return asset_preview_text(asset, shape);
     }
-    "[[nodes]]\nid = \"preview\"\nname = \"{util::last_segment(rel)}\"\n\n[nodes.mesh]\nsource = {{ source = \"{rel}\" }}\n\n"
-        + "[[nodes]]\nid = \"preview_light\"\nname = \"Light\"\nparent = \"preview\"\n\n[nodes.transform]\nposition = [4, 7, 4]\nrotation_euler = [-0.87266, 0.69813, 0]\n\n[nodes.light3d]\nkind = \"directional\"\nintensity = 3\n\n"
-        + "[[nodes]]\nid = \"preview_environment\"\nname = \"Environment\"\nparent = \"preview\"\n\n[nodes.environment]\nambient_color = \"#636970\"\n"
+    let rigged = model_preview_text(root, rel);
+    if rigged != nil {
+        return rigged.unwrap();
+    }
+    "[[nodes]]\nid = \"{PREVIEW_ID}\"\nname = \"{util::last_segment(rel)}\"\n\n[nodes.mesh]\nsource = {{ source = \"{rel}\" }}\n\n" + lights(PREVIEW_ID)
+}
+
+// The scene an import of the model would write, its clips inline on the
+// root and held: the meshes draw the file's own materials, and nothing
+// starts on its own.
+fn model_preview_text(root: str, rel: str) -> str? {
+    let made = render::model_scene(root + "/" + rel);
+    if made == nil || made.unwrap().clips == nil {
+        return nil;
+    }
+    let scene = toml::parse(made.unwrap().scene);
+    let clips = toml::parse(made.unwrap().clips.unwrap());
+    if scene == nil || clips == nil || scene[NODES] == nil {
+        return nil;
+    }
+    let nodes = scene[NODES];
+    for node in nodes {
+        let mesh = node[components::MESH];
+        if mesh != nil {
+            // A file split by material keeps the `part` each node draws.
+            let definition = mesh[inspector_fields::SOURCE];
+            definition[inspector_fields::SOURCE] = rel;
+            mesh[inspector_fields::SOURCE] = definition;
+            mesh.remove(asset_types::MATERIAL);
+        }
+    }
+    let player = nodes[0][tabs::ANIMATION];
+    player.remove(AUTOPLAY);
+    player[panel_keys::LIBRARY] = clips;
+    toml::encode({ NODES: nodes }) + "\n" + lights(nodes[0][fields::ID].as_str())
+}
+
+const PREVIEW_ID: str = "preview";
+const AUTOPLAY: str = "autoplay";
+
+// The light and the sky every preview is lit by, under the node `parent`.
+fn lights(parent: str) -> str {
+    "[[nodes]]\nid = \"preview_light\"\nname = \"Light\"\nparent = \"{parent}\"\n\n[nodes.transform]\nposition = [4, 7, 4]\nrotation_euler = [-0.87266, 0.69813, 0]\n\n[nodes.light3d]\nkind = \"directional\"\nintensity = 3\n\n"
+        + "[[nodes]]\nid = \"preview_environment\"\nname = \"Environment\"\nparent = \"{parent}\"\n\n[nodes.environment]\nambient_color = \"#636970\"\n\n"
 }
 
 // The stock scene an asset previews in: a material on `shape`, or a camera
 // wearing the effects over a ground, a box and a glowing sphere.
 fn asset_preview_text(asset: str, shape: str) -> str {
-    let light = "[[nodes]]\nid = \"preview_light\"\nname = \"Light\"\nparent = \"preview\"\n\n[nodes.transform]\nposition = [4, 7, 4]\nrotation_euler = [-0.87266, 0.69813, 0]\n\n[nodes.light3d]\nkind = \"directional\"\nintensity = 3\n\n"
-        + "[[nodes]]\nid = \"preview_environment\"\nname = \"Environment\"\nparent = \"preview\"\n\n[nodes.environment]\nambient_color = \"#636970\"\n\n";
+    let light = lights(PREVIEW_ID);
     if asset.starts_with(CAMERA_EFFECTS_FOLDER) {
         return "[[nodes]]\nid = \"preview\"\nname = \"Camera\"\n\n[nodes.transform]\nposition = [0, 2, 6]\nrotation_euler = [-0.3, 0, 0]\n\n[nodes.camera3d]\neffects = \"{asset}\"\n\n"
             + "[[nodes]]\nid = \"preview_ground\"\nname = \"Ground\"\nparent = \"preview\"\n\n[nodes.mesh]\nsource = {{ type = \"mesh\", kind = \"plane\" }}\n\n"

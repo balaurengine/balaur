@@ -1017,3 +1017,11 @@ fn only_the_colour_maps_are_marked_srgb() {
         "the normal map is not"
     );
 }
+
+#[test]
+fn an_outline_reads_a_clip_length_off_its_keys_when_the_file_gives_no_bounds() {
+    let outline = balaur_asset::glb_outline::outline(&column()).unwrap();
+    assert_eq!(outline.clips.len(), 1);
+    assert_eq!(outline.clips[0].0, "wave");
+    assert!(close(outline.clips[0].1, 1.0), "{}", outline.clips[0].1);
+}

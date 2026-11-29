@@ -50,6 +50,7 @@ use themewin;
 use tiles;
 use timeline;
 use transport;
+use modelplay;
 use util;
 use viewer;
 use words::changes;
@@ -268,6 +269,8 @@ fn prefixed_states() -> [Prefixed] {
         Prefixed { prefix: "zoom:", run: state_zoom },
         Prefixed { prefix: "open:", run: state_open_file },
         Prefixed { prefix: "strip:", run: state_strip },
+        Prefixed { prefix: "loop:", run: state_loop },
+        Prefixed { prefix: "clip:", run: state_clip },
     ]
 }
 
@@ -288,6 +291,23 @@ fn state_open_file(state: &mut editor::State, rel: str) {
 // `strip:<key>`: a chip of the document's strip pressed, as a click would.
 fn state_strip(state: &mut editor::State, key: str) {
     viewer::strip_pressed(state, "", key);
+}
+
+// `loop:<from>-<to>`: the sound showing loops between two times, playing.
+fn state_loop(state: &mut editor::State, times: str) {
+    let ends = times.split("-");
+    viewer::fill(state);
+    viewer::wave_press(state, ends[0].parse_float());
+    viewer::wave_drag(state, ends[1].parse_float());
+    viewer::wave_release(state);
+    viewer::sound_heard(state, { transport::ASK: transport::LOOP });
+    viewer::sound_heard(state, { transport::ASK: transport::PLAY });
+}
+
+// `clip:<name>`: the model showing plays its clip of that name.
+fn state_clip(state: &mut editor::State, name: str) {
+    modelplay::pick(state, name);
+    modelplay::heard(state, { transport::ASK: transport::PLAY });
 }
 
 // `documents`: a second scene and the project's settings open beside the

@@ -15,7 +15,8 @@ use words::roles;
 
 const SCENE: str = "scenes/items/transport.toml";
 const NAME: str = "Transport";
-const ASK: str = "ask";
+/// The key a press carries what it asks under.
+pub const ASK: str = "ask";
 
 /// What a press asks: play, pause, loop on or off, a time, a speed.
 pub const PLAY: str = "play";

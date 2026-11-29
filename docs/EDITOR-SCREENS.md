@@ -326,8 +326,8 @@ is the Inspector's.
 |---|---|---|
 | image | zoom canvas, pixel grid past 8×, RGB, R, G, B, A, Mip | size, scale, pixel and colour under the pointer, the mip level's size |
 | font | Sample, Glyphs, a chip per OpenType feature | family, style, metrics, features, faces of the family |
-| sound | waveform per channel, Play, Stop | length, rate, channels |
-| model | the preview scene | meshes and triangles, materials, joints, clips |
+| sound | waveform per channel; a drag sets the loop region, a click seeks; Volume, Clear loop | length, rate, channels |
+| model | the preview scene, posed by its own clips; the clip and the play bar under the viewport | meshes and triangles, materials, joints, clips to play |
 | `sprite_sheet` | frames boxed and numbered, Tags, Slices dragged with their centre and pivot, Cut | the frame, tag or slice clicked |
 | `tileset` | tiles boxed by id, Collision points, Terrains painted, Animation, layout | the tile or terrain clicked |
 | `material`, `camera_effects` | Preview opens a read-only scene (`#preview`) | the material's rows |

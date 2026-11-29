@@ -46,6 +46,8 @@ const TITLEBAR: &str = "titlebar";
 const TEXTURE_PIXELS_PER_UNIT: &str = "texture_pixels_per_unit";
 const TEXTURE_PIXEL: &str = "texture_pixel";
 const MODEL_INFO: &str = "model_info";
+const MODEL_SCENE: &str = "model_scene";
+const SCENE: &str = "scene";
 const MESHES: &str = "meshes";
 const MATERIALS: &str = "materials";
 const JOINTS: &str = "joints";
@@ -910,6 +912,32 @@ fn texture_pixel(eng: &Engine, path: &str, x: i64, y: i64) -> anyhow::Result<Val
     Ok(Value::Color([r, g, b, a].map(|c| f32::from(c) / 255.0)))
 }
 
+// A file beside the model, a `.gltf`'s buffer, is read from its folder.
+fn model_scene(eng: &Engine, path: &str) -> anyhow::Result<Value> {
+    let files = eng.resource::<balaur_core::project::ProjectFiles>();
+    let Ok(bytes) = files.borrow().read(path) else {
+        return Ok(Value::Nil);
+    };
+    let file = std::path::Path::new(path);
+    let folder = file
+        .parent()
+        .map(std::path::Path::to_path_buf)
+        .unwrap_or_default();
+    let name = file
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let side = |uri: &str| files.borrow().read(&folder.join(uri).to_string_lossy());
+    let Ok(imported) = balaur_asset::glb::import(&bytes, &name, &side) else {
+        return Ok(Value::Nil);
+    };
+    let clips = imported.clips_toml()?.map_or(Value::Nil, Value::Str);
+    Ok(Value::Map(vec![
+        (SCENE.into(), Value::Str(imported.scene_toml()?)),
+        (CLIPS.into(), clips),
+    ]))
+}
+
 /// What a picture viewer and a model viewer read off a file: one pixel's
 /// colour and what a model holds.
 fn install_file_reads(m: &mut Module<Engine>) {
@@ -921,6 +949,15 @@ fn install_file_reads(m: &mut Module<Engine>) {
             "What a `.glb` or `.gltf` file holds, read from its JSON without building it: each \
              mesh's name and triangles, its materials' names, the joints of its skins and each \
              animation's name and length. Nil for any other file.",
+        ),
+        (
+            MODEL_SCENE,
+            &[],
+            "(path: string) -> ModelScene?",
+            "The scene and the clip library `balaur import` would write for a `.glb` or `.gltf` \
+             file, as their text, with nothing written: a bone node per joint, and the file's \
+             animations as clips keyed by node path. What a model's preview plays its clips on. \
+             Nil for any other file.",
         ),
         (
             TEXTURE_PIXEL,
@@ -939,6 +976,7 @@ fn install_file_reads(m: &mut Module<Engine>) {
         ),
         ("ModelMesh", "{ name: string, triangles: int }", "One mesh of a model file and its triangles."),
         ("ModelClip", "{ name: string, length: float }", "One animation of a model file and its length in seconds."),
+        ("ModelScene", "{ scene: string, clips: string? }", "A model's scene as an import writes it, and its clip library, nil for a file with no animations."),
     ]);
     m.function(MODEL_INFO, |eng: &Engine, path: String| {
         let Ok(bytes) = eng
@@ -995,4 +1033,7 @@ fn install_file_reads(m: &mut Module<Engine>) {
         TEXTURE_PIXEL,
         |eng: &Engine, (path, x, y): (String, i64, i64)| texture_pixel(eng, &path, x, y),
     );
+    m.function(MODEL_SCENE, |eng: &Engine, path: String| {
+        model_scene(eng, &path)
+    });
 }

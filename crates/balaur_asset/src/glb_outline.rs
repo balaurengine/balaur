@@ -2,9 +2,10 @@
 
 use anyhow::Result;
 
-/// What a glTF file holds, counted from its JSON alone: each mesh's name
-/// and triangles, the materials, the joints of its skins, and each
-/// animation's name and length in seconds.
+/// What a glTF file holds, counted from its JSON, and a `.glb`'s buffer where
+/// the JSON leaves a clip's length out: each mesh's name and triangles, the
+/// materials, the joints of its skins, and each animation's name and length
+/// in seconds.
 pub struct ModelOutline {
     pub meshes: Vec<(String, usize)>,
     pub materials: Vec<String>,
@@ -58,22 +59,13 @@ pub fn outline(bytes: &[u8]) -> Result<ModelOutline> {
         .animations()
         .map(|animation| {
             let length = animation
-                .samplers()
-                .filter_map(|sampler| sampler.input().max())
-                .filter_map(|max| {
-                    max.as_array()
-                        .and_then(|values| values.first())
-                        .and_then(serde_json::Value::as_f64)
-                })
-                .fold(0.0_f64, f64::max);
+                .channels()
+                .filter_map(|channel| input_end(&gltf, &channel))
+                .fold(0.0_f32, f32::max);
             let name = animation
                 .name()
                 .map_or_else(|| format!("clip {}", animation.index()), str::to_owned);
-            #[allow(
-                clippy::cast_possible_truncation,
-                reason = "a clip's length in seconds"
-            )]
-            (name, length as f32)
+            (name, length)
         })
         .collect();
     Ok(ModelOutline {
@@ -82,4 +74,26 @@ pub fn outline(bytes: &[u8]) -> Result<ModelOutline> {
         joints,
         clips,
     })
+}
+
+/// The last time a channel keys: its input's `max`, or, where the file leaves
+/// that out, the last key in a `.glb`'s own buffer.
+fn input_end(gltf: &gltf::Gltf, channel: &gltf::animation::Channel<'_>) -> Option<f32> {
+    let bounded = channel.sampler().input().max().and_then(|max| {
+        max.as_array()
+            .and_then(|values| values.first())
+            .and_then(serde_json::Value::as_f64)
+    });
+    if let Some(max) = bounded {
+        #[allow(
+            clippy::cast_possible_truncation,
+            reason = "a clip's length in seconds"
+        )]
+        return Some(max as f32);
+    }
+    let reader = channel.reader(|buffer| match buffer.source() {
+        gltf::buffer::Source::Bin => gltf.blob.as_deref(),
+        gltf::buffer::Source::Uri(_) => None,
+    });
+    reader.read_inputs().and_then(Iterator::last)
 }

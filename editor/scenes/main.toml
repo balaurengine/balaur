@@ -1371,6 +1371,35 @@ role = "layout_form"
 interactive = false
 width_percent = 100.0
 
+# The loop region a drag across the waveform sets, washed over the bars.
+[[nodes]]
+id = "viewer_wave_region"
+name = "Region"
+parent = "viewer_wave"
+visible = false
+[nodes.widget]
+kind = "row"
+fill = "none"
+fill_over = [0.35, 0.65, 1.0, 0.12]
+border = [1.0, 0.0, 1.0, 0.0]
+stroke = "primary_text"
+absolute = true
+interactive = false
+
+# Hears the pointer over the waveform: a drag sets the loop region, a click
+# seeks. Above the bars and the head, which take no pointer.
+[[nodes]]
+id = "viewer_wave_sense"
+name = "Sense"
+parent = "viewer_wave"
+bindings = { rows = [
+    { event = "emitted:view_pointer", action = "call", target = "../../../..", value = "canvas_pointer" },
+    { event = "emitted:view_clicked", action = "call", target = "../../../..", value = "canvas_clicked" },
+] }
+[nodes.widget]
+kind = "view"
+absolute = true
+
 # Where the sound is, a line over the waveform the play bar moves.
 [[nodes]]
 id = "viewer_wave_head"

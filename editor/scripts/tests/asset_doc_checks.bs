@@ -1,5 +1,6 @@
-// Asset documents: New, rows, undo and the text beside; the sheet and tile
-// set editors; and the image and font viewers' chips.
+// Asset documents made, edited and undone, and each asset editor's own
+// gestures: cut, pick, slices, collision, terrains, channels, features, a
+// sound's loop region, a model's clip playing.
 
 use assetdoc;
 use center;
@@ -7,6 +8,7 @@ use dock;
 use documents;
 use editor;
 use inspector;
+use modelplay;
 use selftest;
 use sheetedit;
 use shell;
@@ -14,6 +16,7 @@ use canvas;
 use tilesetedit;
 use util;
 use strip;
+use transport;
 use util;
 use viewer;
 use words::asset_types;
@@ -47,6 +50,13 @@ const SHOWN: str = "/Body/Main/Picture/Stage/Frame/Shown";
 const LARGE: str = "/Body/Main/Sample/Column/Large";
 const LIGATURES: str = "liga";
 const MIP_ROW: str = "Mip level";
+const SOUND: str = "sound/audio/thud.wav";
+const SOUND_COPY: str = "selftest-sound.wav";
+const MODEL: str = "rig3d/models/column.glb";
+const MODEL_COPY: str = "selftest-column.glb";
+const SWAY: str = "sway";
+const BONE: str = "Root/Mid";
+const VOLUME: str = "volume";
 
 pub fn asset_docs(state: &mut editor::State) {
     let types = assets::types();
@@ -66,6 +76,8 @@ pub fn asset_docs(state: &mut editor::State) {
     fs::copy(examples.unwrap() + "/" + FACE, state.game_root + "/" + FACE_COPY);
     font_features(state);
     fs::remove(state.game_root + "/" + FACE_COPY);
+    sound_loop(state, examples.unwrap());
+    model_clips(state, examples.unwrap());
 }
 
 // A physics material made from nothing, a row written, undone and redone.
@@ -306,4 +318,64 @@ fn fact(state: editor::State, label: str) -> str {
         }
     }
     ""
+}
+
+// A drag across the waveform sets a region; looping plays between its ends,
+// a click seeks, and the volume reaches the sound playing.
+fn sound_loop(state: &mut editor::State, examples: str) {
+    fs::copy(examples + "/" + SOUND, state.game_root + "/" + SOUND_COPY);
+    documents::open_path(state, SOUND_COPY);
+    viewer::fill(state);
+    let held = state.viewer.sound;
+    let length = held.bar.length;
+    selftest::check(length > 0.0, "the sound opens with its length ({length} s)");
+    viewer::wave_press(state, length * 0.75);
+    viewer::wave_drag(state, length * 0.25);
+    viewer::wave_release(state);
+    selftest::check(viewer::has_region(held) && held.from == length * 0.25 && held.to == length * 0.75, "a drag sets the loop region, either way across ({held.from} to {held.to})");
+    viewer::sound_heard(state, { transport::ASK: transport::LOOP });
+    viewer::sound_heard(state, { transport::ASK: transport::PLAY });
+    selftest::check(held.bar.playing && held.bar.time == held.from, "play with loop on starts at the region ({held.bar.time})");
+    viewer::step(state, length * 0.6);
+    let wrapped = length * 0.35;
+    selftest::check(math::abs(held.bar.time - wrapped) < 1e-4 && held.bar.playing, "past the region's end it plays from its start again ({held.bar.time}, not {wrapped})");
+    viewer::strip_option(state, VOLUME, 50.0);
+    let node = held.playing;
+    selftest::check(held.volume == 0.5 && node != nil && node.unwrap().sound.volume_linear == 0.5, "the volume number sets the sound playing to half");
+    viewer::wave_press(state, length * 0.5);
+    viewer::wave_release(state);
+    selftest::check(!viewer::has_region(held) && held.bar.time == length * 0.5, "a click on the waveform clears the region and seeks there");
+    viewer::sound_heard(state, { transport::ASK: transport::PAUSE });
+    documents::close(state, documents::file_id(SOUND_COPY));
+    fs::remove(state.game_root + "/" + SOUND_COPY);
+}
+
+// The model's clip, picked, plays on the preview through the play bar.
+fn model_clips(state: &mut editor::State, examples: str) {
+    fs::copy(examples + "/" + MODEL, state.game_root + "/" + MODEL_COPY);
+    documents::open_path(state, MODEL_COPY);
+    let info = render::model_info(state.game_root + "/" + MODEL_COPY);
+    let clips = if info == nil { [] } else { info.unwrap().clips };
+    selftest::check(clips.len() == 1 && clips[0].name == SWAY && math::abs(clips[0].length - 2.0) < 1e-4, "the column's clip sway reads 2.00 s");
+    let found = modelplay::player(state);
+    if !selftest::check(found != nil, "the preview has a player for the model's clips") {
+        documents::close(state, documents::scene_id(MODEL_COPY));
+        fs::remove(state.game_root + "/" + MODEL_COPY);
+        return;
+    }
+    inspector::refill(state);
+    let rows = modelplay::rows(state);
+    selftest::check(rows.len() == 1 && state.viewer.model.clip == SWAY, "the Inspector lists the clip, picked ({rows.len()} rows)");
+    modelplay::heard(state, { transport::ASK: transport::PLAY });
+    let mid = found.unwrap().get_node(BONE);
+    let before = mid.transform.rotation_euler;
+    viewer::step(state, 0.5);
+    let held = state.viewer.model;
+    selftest::check(held.bar.playing && math::abs(held.bar.time - 0.5) < 1e-4 && held.bar.length == 2.0, "play runs the clip's clock over its length ({held.bar.time} / {held.bar.length})");
+    let after = mid.transform.rotation_euler;
+    selftest::check(mid.is_valid() && before != after, "and poses the bones as it plays ({before} to {after})");
+    selftest::check(!state.playing, "with the scene held");
+    modelplay::heard(state, { transport::ASK: transport::PAUSE });
+    documents::close(state, documents::scene_id(MODEL_COPY));
+    fs::remove(state.game_root + "/" + MODEL_COPY);
 }

@@ -50,7 +50,7 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`random`](#random) | 6 | 0 |
 | [`regex`](#regex) | 6 | 0 |
 | [`release`](#release) | 4 | 0 |
-| [`render`](#render) | 41 | 41 |
+| [`render`](#render) | 42 | 41 |
 | [`replay`](#replay) | 16 | 4 |
 | [`rollback`](#rollback) | 2 | 0 |
 | [`scene`](#scene) | 26 | 0 |
@@ -1066,6 +1066,7 @@ What a frame is made of: the shape, sprite, mesh or emitter a node draws, the 2D
 | `hold_cameras` | `(Node?)` |
 | `material_params` | `(str) -> [render::Param]` |
 | `model_info` | `(str) -> render::ModelInfo?` |
+| `model_scene` | `(str) -> render::ModelScene?` |
 | `mouse_ray` | `() -> render::Ray` |
 | `mouse_world_2d` | `() -> Vec2` |
 | `pick_ray_at` | `(Vec3, Vec3) -> render::Hit?` |
