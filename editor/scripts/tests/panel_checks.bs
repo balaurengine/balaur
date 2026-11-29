@@ -631,10 +631,10 @@ fn form_check_rows(state: &mut editor::State, run: FormCheck, node: Node, stage:
     } else if stage == 8 {
         let pill = inspector::row_of_line(state, "body2d.lock_translation").get_node("C1/C0");
         selftest::check(pill.widget.role == "chip_flag", "a set's row is a pill an option");
-        run.past = util::list_or_empty(node.component_property("body2d", "lock_translation")).len();
+        run.past = node.body2d.lock_translation.len();
         ui::click(pill);
     } else if stage == 9 {
-        let held = util::list_or_empty(node.component_property("body2d", "lock_translation"));
+        let held = node.body2d.lock_translation;
         selftest::check(held.len() == run.past + 1, "and a pill turns its option round ({held})");
         form_search("rotation_euler");
     } else if stage == 10 {
