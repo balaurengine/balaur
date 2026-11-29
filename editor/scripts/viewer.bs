@@ -43,6 +43,9 @@ const PANGRAM: str = "The quick brown fox jumps over the lazy dog";
 const GLYPHS: str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789";
 
 const BYTES_PER_KB: float = 1024.0;
+// The text's share of the room beside an editor, and alone.
+const TEXT_BESIDE: float = 42.0;
+const TEXT_ALONE: float = 100.0;
 
 /// The chips the image viewer carries.
 pub const GRID: str = "grid";
@@ -83,10 +86,17 @@ pub fn fill(state: &mut editor::State) {
     let picture = kind == documents::IMAGE || drawn;
     util::set_visible(PANEL + PICTURE, picture);
     util::set_visible(PANEL + SAMPLE, kind == documents::FONT);
-    util::set_visible(PANEL + ROOM, asset && !drawn);
+    // A type with no editor of its own is its text, the whole room wide.
+    let own_editor = asset && has_editor(state.asset.type);
+    util::set_visible(PANEL + ROOM, own_editor && !drawn);
     util::set_visible(PANEL + NOTE, kind == documents::OTHER);
     util::set_visible(PANEL + WAVE, kind == documents::AUDIO);
     util::set_visible(PANEL + TEXT, asset && state.asset.text_on);
+    let text_width = if own_editor { TEXT_BESIDE } else { TEXT_ALONE };
+    let beside = panel.get_node("Body/Text");
+    if beside.widget.width_percent != text_width {
+        beside.widget.width_percent = text_width;
+    }
     let sheet_bar = drawn && state.asset.type == asset_types::SPRITE_SHEET && sheetedit::picked_tag(state) != nil;
     util::set_visible(PANEL + FOOT, kind == documents::AUDIO || sheet_bar);
     strip::fill(PANEL + STRIP, chips(state, kind));

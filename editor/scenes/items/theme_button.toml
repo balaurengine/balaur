@@ -26,6 +26,7 @@ id = "rest"
 name = "Rest"
 parent = "row"
 [nodes.widget]
+width = 120.0
 kind = "button"
 text = "Play"
 tooltip = "rest"
@@ -35,6 +36,7 @@ id = "hover"
 name = "Hover"
 parent = "row"
 [nodes.widget]
+width = 120.0
 kind = "button"
 text = "Play"
 state = "hover"
@@ -45,6 +47,7 @@ id = "pressed"
 name = "Pressed"
 parent = "row"
 [nodes.widget]
+width = 120.0
 kind = "button"
 text = "Play"
 state = "active"
@@ -55,6 +58,7 @@ id = "disabled"
 name = "Disabled"
 parent = "row"
 [nodes.widget]
+width = 120.0
 kind = "button"
 text = "Play"
 enabled = false
@@ -65,6 +69,7 @@ id = "focus"
 name = "Focus"
 parent = "row"
 [nodes.widget]
+width = 120.0
 kind = "button"
 text = "Play"
 state = "focus"

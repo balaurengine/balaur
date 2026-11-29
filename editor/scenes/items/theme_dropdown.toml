@@ -26,9 +26,9 @@ id = "rest"
 name = "Rest"
 parent = "row"
 [nodes.widget]
+width = 120.0
 kind = "dropdown"
 text = "Easy"
-width = 96.0
 tooltip = "rest"
 [nodes.widget_dropdown]
 options = ["Easy", "Hard"]
@@ -38,9 +38,9 @@ id = "hover"
 name = "Hover"
 parent = "row"
 [nodes.widget]
+width = 120.0
 kind = "dropdown"
 text = "Easy"
-width = 96.0
 state = "hover"
 tooltip = "hover"
 [nodes.widget_dropdown]
@@ -51,9 +51,9 @@ id = "pressed"
 name = "Pressed"
 parent = "row"
 [nodes.widget]
+width = 120.0
 kind = "dropdown"
 text = "Easy"
-width = 96.0
 state = "active"
 tooltip = "pressed"
 [nodes.widget_dropdown]
@@ -64,9 +64,9 @@ id = "disabled"
 name = "Disabled"
 parent = "row"
 [nodes.widget]
+width = 120.0
 kind = "dropdown"
 text = "Easy"
-width = 96.0
 enabled = false
 tooltip = "disabled"
 [nodes.widget_dropdown]
@@ -77,9 +77,9 @@ id = "focus"
 name = "Focus"
 parent = "row"
 [nodes.widget]
+width = 120.0
 kind = "dropdown"
 text = "Easy"
-width = 96.0
 state = "focus"
 tooltip = "focus"
 [nodes.widget_dropdown]

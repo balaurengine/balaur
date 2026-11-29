@@ -1415,6 +1415,66 @@ role = "layout_chips"
 interactive = false
 
 [[nodes]]
+id = "viewer_theme_head_0"
+name = "H0"
+parent = "viewer_theme_head"
+[nodes.widget]
+kind = "label"
+role = "text_caption"
+text = ""
+width = 96.0
+
+[[nodes]]
+id = "viewer_theme_head_1"
+name = "H1"
+parent = "viewer_theme_head"
+[nodes.widget]
+kind = "label"
+role = "text_caption"
+text = "rest"
+width = 120.0
+
+[[nodes]]
+id = "viewer_theme_head_2"
+name = "H2"
+parent = "viewer_theme_head"
+[nodes.widget]
+kind = "label"
+role = "text_caption"
+text = "hover"
+width = 120.0
+
+[[nodes]]
+id = "viewer_theme_head_3"
+name = "H3"
+parent = "viewer_theme_head"
+[nodes.widget]
+kind = "label"
+role = "text_caption"
+text = "pressed"
+width = 120.0
+
+[[nodes]]
+id = "viewer_theme_head_4"
+name = "H4"
+parent = "viewer_theme_head"
+[nodes.widget]
+kind = "label"
+role = "text_caption"
+text = "disabled"
+width = 120.0
+
+[[nodes]]
+id = "viewer_theme_head_5"
+name = "H5"
+parent = "viewer_theme_head"
+[nodes.widget]
+kind = "label"
+role = "text_caption"
+text = "focus"
+width = 120.0
+
+[[nodes]]
 id = "viewer_theme_rows"
 name = "Rows"
 parent = "viewer_theme"

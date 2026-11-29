@@ -26,9 +26,9 @@ id = "rest"
 name = "Rest"
 parent = "row"
 [nodes.widget]
+width = 120.0
 kind = "text_field"
 text = "Name"
-width = 96.0
 tooltip = "rest"
 
 [[nodes]]
@@ -36,9 +36,9 @@ id = "hover"
 name = "Hover"
 parent = "row"
 [nodes.widget]
+width = 120.0
 kind = "text_field"
 text = "Name"
-width = 96.0
 state = "hover"
 tooltip = "hover"
 
@@ -47,9 +47,9 @@ id = "pressed"
 name = "Pressed"
 parent = "row"
 [nodes.widget]
+width = 120.0
 kind = "text_field"
 text = "Name"
-width = 96.0
 state = "active"
 tooltip = "pressed"
 
@@ -58,9 +58,9 @@ id = "disabled"
 name = "Disabled"
 parent = "row"
 [nodes.widget]
+width = 120.0
 kind = "text_field"
 text = "Name"
-width = 96.0
 enabled = false
 tooltip = "disabled"
 
@@ -69,8 +69,8 @@ id = "focus"
 name = "Focus"
 parent = "row"
 [nodes.widget]
+width = 120.0
 kind = "text_field"
 text = "Name"
-width = 96.0
 state = "focus"
 tooltip = "focus"

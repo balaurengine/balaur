@@ -26,8 +26,8 @@ id = "rest"
 name = "Rest"
 parent = "row"
 [nodes.widget]
+width = 120.0
 kind = "slider"
-width = 96.0
 tooltip = "rest"
 [nodes.widget_range]
 value = 0.4
@@ -37,8 +37,8 @@ id = "hover"
 name = "Hover"
 parent = "row"
 [nodes.widget]
+width = 120.0
 kind = "slider"
-width = 96.0
 state = "hover"
 tooltip = "hover"
 [nodes.widget_range]
@@ -49,8 +49,8 @@ id = "pressed"
 name = "Pressed"
 parent = "row"
 [nodes.widget]
+width = 120.0
 kind = "slider"
-width = 96.0
 state = "active"
 tooltip = "pressed"
 [nodes.widget_range]
@@ -61,8 +61,8 @@ id = "disabled"
 name = "Disabled"
 parent = "row"
 [nodes.widget]
+width = 120.0
 kind = "slider"
-width = 96.0
 enabled = false
 tooltip = "disabled"
 [nodes.widget_range]
@@ -73,8 +73,8 @@ id = "focus"
 name = "Focus"
 parent = "row"
 [nodes.widget]
+width = 120.0
 kind = "slider"
-width = 96.0
 state = "focus"
 tooltip = "focus"
 [nodes.widget_range]
