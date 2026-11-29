@@ -236,8 +236,11 @@ impl ProjectFiles {
         }
         if self.source != AssetSource::Embedded {
             let full = self.root.join(p);
-            if let Ok(bytes) = self.fs.read(&full) {
-                return Ok(bytes);
+            match self.fs.read(&full) {
+                Ok(bytes) => return Ok(bytes),
+                // There, and on its way: not a missing asset.
+                Err(err) if crate::files::is_not_yet(&err) => return Err(err),
+                Err(_) => {}
             }
             if embedded {
                 return Err(anyhow!(

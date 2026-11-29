@@ -848,3 +848,37 @@ fn an_asset_file_from_another_root_resolves_and_saves_back_relative() {
     );
     assert!(written.contains("pitch = 2.0"), "the edit was not saved");
 }
+
+// A browser backend answers a file it has not fetched yet with `NotYet`, and
+// names it with `files::arrived` once it has it: the next tick forgets what
+// was read from it, as a change on disk does, so it is read again.
+#[test]
+fn a_file_named_as_arrived_is_read_again_on_the_next_tick() {
+    let dir = project();
+    let mut app = app_in(dir.path(), None);
+    let _ = assets::load_typed::<Note>(&app.engine, "notes/scale.toml#high").unwrap();
+    let before = assets::generation(&app.engine);
+
+    balaur_core::files::arrived(["notes/scale.toml".to_string()]);
+    assert_eq!(
+        assets::generation(&app.engine),
+        before,
+        "an arrival waits for the tick"
+    );
+    app.tick(1.0 / 60.0);
+    assert_ne!(
+        assets::generation(&app.engine),
+        before,
+        "the arrived file's entries were not forgotten"
+    );
+}
+
+#[test]
+fn not_yet_is_told_apart_from_a_missing_file() {
+    let late = anyhow::Error::new(balaur_core::files::NotYet("packs/a.png".into()))
+        .context("reading a picture");
+    assert!(balaur_core::files::is_not_yet(&late));
+    assert!(!balaur_core::files::is_not_yet(&anyhow::anyhow!(
+        "no such file"
+    )));
+}

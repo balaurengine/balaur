@@ -170,9 +170,10 @@ fn directory_of(url: &str) -> String {
     unreachable_pub,
     reason = "exported to the page by wasm-bindgen, not to another crate"
 )]
-pub fn download_project() -> Result<js_sys::Array, JsValue> {
+pub async fn download_project() -> Result<js_sys::Array, JsValue> {
     let fs = crate::web_store::ProjectFs::live()
         .ok_or_else(|| JsValue::from_str("no project is open"))?;
+    fs.load_all().await?;
     let (name, bytes) =
         crate::web_export::archive(Path::new(PROJECT_ROOT), &fs.files()).map_err(err)?;
     Ok(js_sys::Array::of2(
@@ -239,20 +240,22 @@ pub fn project_file(path: &str) -> Option<js_sys::Uint8Array> {
 }
 
 /// Every file of the open project as `[path, bytes]` pairs, project-relative.
+/// The bytes are null for a file nothing has read yet, which is as the page
+/// gave it: a tab holds a big project's pictures and data only once read.
 #[wasm_bindgen]
 #[allow(
     unreachable_pub,
     reason = "exported to the page by wasm-bindgen, not to another crate"
 )]
-pub fn project_files() -> Result<js_sys::Array, JsValue> {
+pub fn project_tree() -> Result<js_sys::Array, JsValue> {
     let fs = crate::web_store::ProjectFs::live()
         .ok_or_else(|| JsValue::from_str("no project is open"))?;
     let out = js_sys::Array::new();
-    for (path, bytes) in fs.files() {
-        out.push(&js_sys::Array::of2(
-            &JsValue::from_str(&path),
-            &js_sys::Uint8Array::from(bytes.as_slice()).into(),
-        ));
+    for (path, bytes) in fs.tree() {
+        let bytes = bytes.map_or(JsValue::NULL, |bytes| {
+            js_sys::Uint8Array::from(bytes.as_slice()).into()
+        });
+        out.push(&js_sys::Array::of2(&JsValue::from_str(&path), &bytes));
     }
     Ok(out)
 }
@@ -305,7 +308,11 @@ pub async fn import_project_pack(
     pack_url: String,
 ) -> Result<(), JsValue> {
     let pack = balaur::Pack::decode(&fetch_bytes(&pack_url).await?).map_err(err)?;
-    crate::web_store::import(&project_id, &name, pack.entries()).await
+    let entries = pack
+        .entries()
+        .into_iter()
+        .map(|(path, bytes)| (path, js_sys::Uint8Array::from(bytes.as_slice())));
+    crate::web_store::import(&project_id, &name, entries).await
 }
 
 /// Keep a directory someone chose as a project: `files` is one
@@ -320,14 +327,11 @@ pub async fn import_project_files(
     name: String,
     files: js_sys::Array,
 ) -> Result<(), JsValue> {
-    let mut entries = Vec::with_capacity(files.length() as usize);
-    for item in files.iter() {
+    let entries = files.iter().filter_map(|item| {
         let pair = js_sys::Array::from(&item);
-        let Some(path) = pair.get(0).as_string() else {
-            continue;
-        };
-        entries.push((path, js_sys::Uint8Array::new(&pair.get(1)).to_vec()));
-    }
+        let path = pair.get(0).as_string()?;
+        Some((path, js_sys::Uint8Array::new(&pair.get(1))))
+    });
     crate::web_store::import(&project_id, &name, entries).await
 }
 

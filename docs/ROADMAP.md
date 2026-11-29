@@ -221,7 +221,7 @@ side each step belongs to.
 | **Apple and the `platform` module** — sign-in, achievements, leaderboards, cloud saves and purchases behind one module, over Game Center, iCloud and StoreKit, with an export that signs. | 0.1 done | no plan |
 | **Log files** — each run's log kept in a file that survives a crash, and read by scripts through `log::since`. | 0.2 done | no plan |
 | **An MCP server** — `balaur mcp` over stdio, with the project, `check`, a headless run and a screenshot as tools an agent drives. | 0.5 | [PLAN-mcp.md](PLAN-mcp.md) |
-| **Projects in the cloud** — files on a Gamend account with a version per save, share links with roles, presence in the viewport, and comments anchored to nodes. | 0.7 | [PLAN-collaboration.md](PLAN-collaboration.md) |
+| **Editing together** — a Forge project edited live from the desktop or a browser, with presence, offline changes merged on return, and a commit per version. | 0.7 | [PLAN-collaboration.md](PLAN-collaboration.md) |
 | **A crash report that reproduces itself** — the recording, the log and the build id in one file. | 0.5 | no plan |
 | **A library others publish to** — a Gamend-hosted catalogue over the manifest `editor/library/` already uses, with a hash per entry and a name saying who published it. | 1.1 | [PLAN-collaboration.md](PLAN-collaboration.md) |
 | **Steam** — sign-in, achievements, leaderboards, cloud saves and purchases behind `platform`, with the overlay, Workshop, lobbies and Steam Input beside it. | 0.6 | [PLAN-steam.md](PLAN-steam.md) |

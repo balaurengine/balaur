@@ -534,8 +534,15 @@ impl App {
             }
         });
         app.add_system(Stage::Last, crate::preload::warm_system);
-        app.add_system(Stage::First, crate::pack_tail::arrive_system);
+        app.add_arrivals();
         Ok(app)
+    }
+
+    /// What arrives after the start: a pack's tail, and files a backend
+    /// answered `NotYet` for.
+    fn add_arrivals(&mut self) {
+        self.add_system(Stage::First, crate::pack_tail::arrive_system);
+        self.add_system(Stage::First, crate::files::arrive_system);
     }
 
     /// Note that a plugin finished registering.

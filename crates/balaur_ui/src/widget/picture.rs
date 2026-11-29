@@ -144,6 +144,10 @@ fn picture_of<'a>(
 /// Report a source once. Repeating it sixty times a second buries everything
 /// else in the log.
 fn warn_once(source: &str, err: &anyhow::Error) {
+    // A picture still loading is drawn once it comes; nothing is wrong yet.
+    if balaur_core::files::is_not_yet(err) {
+        return;
+    }
     if balaur_core::logbuf::first_time("widget image", source) {
         tracing::warn!("widget image '{source}': {err:#}");
     }

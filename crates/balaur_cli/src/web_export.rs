@@ -221,6 +221,12 @@ fn start(eng: &Engine, target: &str) -> bool {
 
 /// One export, leaving its bytes for the page to take.
 async fn run(project: &Path, target: &str, runtimes: &str) -> Result<String> {
+    // An export reads every file, and a tab holds one only once it is read.
+    if let Some(fs) = crate::web_store::ProjectFs::live() {
+        fs.load_all()
+            .await
+            .map_err(|why| anyhow!(described(&why)))?;
+    }
     let (name, bytes) = match target {
         words::targets::PACK => {
             let pack = build(project)?;

@@ -48290,7 +48290,7 @@
     [
       "files_changed",
       "the paths, as a list; empty when the watcher lost count",
-      "A burst of file writes under the project, or under a directory `engine::watch` follows, has ended."
+      "A burst of file writes under the project, or under a directory `engine::watch` follows, has ended; or files a browser tab had not loaded can be read now."
     ],
     [
       "debugger_stopped",

@@ -160,6 +160,8 @@ web-sys = { version = "0.3.106", features = [
     # paths that changed (src/web_store.rs).
     "CustomEvent",
     "CustomEventInit",
+    "IdbCursor",
+    "IdbCursorWithValue",
     "IdbDatabase",
     "IdbFactory",
     "IdbKeyRange",

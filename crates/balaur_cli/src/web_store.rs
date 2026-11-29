@@ -17,18 +17,22 @@
 //! a durable commit, which Chromium and Firefox honour and Safari treats as
 //! ordinary.
 //!
-//! Nothing is read back through the mirror while a tab runs. Memory is the
-//! truth; IndexedDB is how the next tab is seeded.
+//! Memory is the truth, and IndexedDB is how the next tab is seeded. A tab
+//! opens with every file's path, size and stamp, and the bytes of what opening
+//! a project reads: its documents, scripts, fonts and sounds. Any other file
+//! answers its first read with [`NotYet`] and is fetched from IndexedDB, then
+//! named with [`balaur::files::arrived`], so a big project's pictures and data
+//! are in memory only once something reads them.
 
 use std::cell::{Cell, RefCell};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::{Rc, Weak};
 
 use crate::vocabulary::keys;
 use crate::vocabulary::words;
 use anyhow::Result;
-use balaur::files::{FileBackend, MemoryFs, lexical};
+use balaur::files::{FileBackend, MemoryFs, NotYet, lexical};
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
@@ -96,6 +100,36 @@ pub(crate) struct ProjectFs {
     timed: Cell<bool>,
     /// Whether the next transaction asks for a durable commit.
     strict: Cell<bool>,
+    /// Files the store holds whose bytes memory does not yet, by path, with
+    /// their size. Memory holds each as an empty file with its stamp, so a
+    /// listing finds it.
+    absent: RefCell<HashMap<PathBuf, u64>>,
+    /// Those already asked of IndexedDB.
+    asked: RefCell<HashSet<PathBuf>>,
+}
+
+/// One record of a store, as an open keeps it.
+enum Stored {
+    /// The marker that keeps an empty directory.
+    Dir(String),
+    /// A file whose bytes are read now.
+    Whole(String, Vec<u8>, f64),
+    /// A file read when something first reads it: its size and stamp.
+    Later(String, u64, f64),
+}
+
+/// Whether opening a project reads `rel`, so a tab holds it from the start:
+/// its scenes, settings and scripts, and the fonts and sounds that are read
+/// once and never again.
+fn whole(rel: &str) -> bool {
+    let extension = Path::new(rel)
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let read_once = [balaur::import::kinds::AUDIO, balaur::import::kinds::FONT];
+    words::web_store::WHOLE_EXTENSIONS.contains(&extension.as_str())
+        || balaur::import::kind_of(rel).is_some_and(|kind| read_once.contains(&kind))
 }
 
 impl ProjectFs {
@@ -109,7 +143,7 @@ impl ProjectFs {
             }
         };
         let stored = match &db {
-            Some(db) => read_all(db, &prefix_of(id)).await?,
+            Some(db) => read_tree(db, &prefix_of(id)).await?,
             None => Vec::new(),
         };
         let fs = Rc::new_cyclic(|me| Self {
@@ -126,16 +160,109 @@ impl ProjectFs {
             queued: Cell::new(false),
             timed: Cell::new(false),
             strict: Cell::new(false),
+            absent: RefCell::new(HashMap::new()),
+            asked: RefCell::new(HashSet::new()),
         });
-        for (rel, bytes, mtime) in stored {
-            match rel.strip_suffix(DIR_MARK) {
-                Some(dir) => {
+        for entry in stored {
+            match entry {
+                Stored::Dir(dir) => {
                     let _ = fs.inner.mkdir(&root.join(dir));
                 }
-                None => fs.inner.restore(&root.join(&rel), &bytes, mtime),
+                Stored::Whole(rel, bytes, mtime) => {
+                    fs.inner.restore(&root.join(&rel), &bytes, mtime);
+                }
+                Stored::Later(rel, size, mtime) => {
+                    let path = lexical(&root.join(&rel));
+                    fs.inner.restore(&path, &[], mtime);
+                    fs.absent.borrow_mut().insert(path, size);
+                }
             }
         }
         Ok(fs)
+    }
+
+    /// The files at or under `path` whose bytes are not here.
+    fn absent_under(&self, path: &Path) -> Vec<PathBuf> {
+        let path = lexical(path);
+        self.absent
+            .borrow()
+            .keys()
+            .filter(|absent| absent.starts_with(&path))
+            .cloned()
+            .collect()
+    }
+
+    /// Ask IndexedDB for a file whose bytes are not here, once; when they
+    /// come, memory takes them and the engine is told, unless it was written
+    /// or removed meanwhile.
+    fn fetch(&self, path: &Path) {
+        let path = lexical(path);
+        let (Some(db), Some(key)) = (self.db.clone(), self.key(&path)) else {
+            return;
+        };
+        if !self.asked.borrow_mut().insert(path.clone()) {
+            return;
+        }
+        let me = self.me.clone();
+        wasm_bindgen_futures::spawn_local(async move {
+            let got = read_one(&db, &key).await;
+            let Some(fs) = me.upgrade() else {
+                return;
+            };
+            fs.asked.borrow_mut().remove(&path);
+            match got {
+                Ok(Some((bytes, mtime))) => {
+                    if fs.absent.borrow_mut().remove(&path).is_some() {
+                        fs.inner.restore(&path, &bytes, mtime);
+                        balaur::files::arrived([path.to_string_lossy().into_owned()]);
+                    }
+                }
+                Ok(None) => tracing::warn!("{}: this browser no longer holds it", path.display()),
+                Err(why) => tracing::warn!(
+                    "{}: this browser did not give it back: {why:?}",
+                    path.display()
+                ),
+            }
+        });
+    }
+
+    /// Read every file whose bytes are not here, for what needs the whole
+    /// project at once: an export, a download.
+    pub(crate) async fn load_all(&self) -> Result<(), JsValue> {
+        let Some(db) = self.db.clone() else {
+            return Ok(());
+        };
+        // copy: the borrow cannot be held across the awaits below.
+        let wanted: Vec<PathBuf> = self.absent.borrow().keys().cloned().collect();
+        let mut came = Vec::new();
+        for path in wanted {
+            let Some(key) = self.key(&path) else {
+                continue;
+            };
+            if let Some((bytes, mtime)) = read_one(&db, &key).await?
+                && self.absent.borrow_mut().remove(&path).is_some()
+            {
+                self.inner.restore(&path, &bytes, mtime);
+                came.push(path.to_string_lossy().into_owned());
+            }
+        }
+        balaur::files::arrived(came);
+        Ok(())
+    }
+
+    /// Every file under the root, root-relative, with its bytes, or `None`
+    /// for one not read yet, which is as the store was given it.
+    pub(crate) fn tree(&self) -> Vec<(String, Option<Vec<u8>>)> {
+        let absent = self.absent.borrow();
+        self.inner
+            .snapshot()
+            .into_iter()
+            .filter_map(|(key, bytes)| {
+                let rel = key.strip_prefix(&self.mounted)?.to_string();
+                let later = absent.contains_key(&lexical(&self.root.join(&rel)));
+                Some((rel, (!later).then_some(bytes)))
+            })
+            .collect()
     }
 
     /// Whether the store held a project. One without a manifest is one the
@@ -381,13 +508,13 @@ impl ProjectFs {
     }
 
     /// One file under the root as it stands, root-relative; `None` for one
-    /// that is not there.
+    /// that is not there, or not read yet, which no write has touched.
     pub(crate) fn file(&self, rel: &str) -> Option<Vec<u8>> {
         let path = self.root.join(rel.trim_start_matches('/'));
         if self.inner.is_dir(&path) {
             return None;
         }
-        self.inner.read(&path).ok()
+        self.read(&path).ok()
     }
 
     /// Every put and delete of one batch, and the record that dates it.
@@ -450,6 +577,10 @@ impl ProjectFs {
 /// synchronous script API keep files.
 impl FileBackend for ProjectFs {
     fn read(&self, path: &Path) -> Result<Vec<u8>> {
+        if self.absent.borrow().contains_key(&lexical(path)) {
+            self.fetch(path);
+            return Err(NotYet(path.to_path_buf()).into());
+        }
         self.inner.read(path)
     }
 
@@ -479,11 +610,18 @@ impl FileBackend for ProjectFs {
 
     fn write_in_place(&self, path: &Path, bytes: &[u8]) -> Result<()> {
         self.inner.write_in_place(path, bytes)?; // whole: the store's own
+        self.absent.borrow_mut().remove(&lexical(path));
         self.mark(path, Change::Wrote);
         Ok(())
     }
 
+    /// One whose bytes are not here grows once they are: appended to the
+    /// empty stand-in, the rest of the file would be lost.
     fn append(&self, path: &Path, bytes: &[u8]) -> Result<()> {
+        if self.absent.borrow().contains_key(&lexical(path)) {
+            self.fetch(path);
+            return Err(NotYet(path.to_path_buf()).into());
+        }
         self.inner.append(path, bytes)?;
         self.mark_appended(path);
         Ok(())
@@ -499,6 +637,12 @@ impl FileBackend for ProjectFs {
 
     fn remove(&self, path: &Path) -> Result<bool> {
         self.mark_tree(path, Change::Removed);
+        let gone = self.absent_under(path);
+        let mut absent = self.absent.borrow_mut();
+        for path in &gone {
+            absent.remove(path);
+        }
+        drop(absent);
         self.inner.remove(path)
     }
 
@@ -508,7 +652,16 @@ impl FileBackend for ProjectFs {
         Ok(())
     }
 
+    /// A file whose bytes are not here moves once they are: the store would
+    /// write its empty stand-in under the new name.
     fn rename(&self, from: &Path, to: &Path) -> Result<()> {
+        let absent = self.absent_under(from);
+        if !absent.is_empty() {
+            for path in &absent {
+                self.fetch(path);
+            }
+            return Err(NotYet(from.to_path_buf()).into());
+        }
         self.mark_tree(from, Change::Removed);
         self.inner.rename(from, to)?;
         if self.inner.is_dir(to) {
@@ -527,6 +680,9 @@ impl FileBackend for ProjectFs {
     }
 
     fn size(&self, path: &Path) -> Option<u64> {
+        if let Some(size) = self.absent.borrow().get(&lexical(path)) {
+            return Some(*size);
+        }
         self.inner.size(path)
     }
 
@@ -590,18 +746,24 @@ fn relative(root: &Path, path: &Path) -> Option<String> {
 
 /// One file's record: its bytes and when they were written.
 fn record(bytes: &[u8], mtime: f64) -> Result<JsValue, JsValue> {
+    record_of(&js_sys::Uint8Array::from(bytes), mtime)
+}
+
+/// The same, of bytes the browser already holds.
+fn record_of(bytes: &js_sys::Uint8Array, mtime: f64) -> Result<JsValue, JsValue> {
     let out = js_sys::Object::new();
-    js_sys::Reflect::set(&out, &"b".into(), &js_sys::Uint8Array::from(bytes).into())?;
-    js_sys::Reflect::set(&out, &"m".into(), &mtime.into())?;
+    js_sys::Reflect::set(&out, &words::web_store::BYTES.into(), bytes)?;
+    js_sys::Reflect::set(&out, &words::web_store::STAMP.into(), &mtime.into())?;
     Ok(out.into())
 }
 
-/// A record's bytes and stamp.
-fn unrecord(value: &JsValue) -> (Vec<u8>, f64) {
-    let bytes = js_sys::Reflect::get(value, &"b".into())
-        .map(|b| js_sys::Uint8Array::new(&b).to_vec())
-        .unwrap_or_default();
-    let mtime = js_sys::Reflect::get(value, &"m".into())
+/// A record's bytes, still the browser's, and its stamp.
+fn record_parts(value: &JsValue) -> (js_sys::Uint8Array, f64) {
+    let bytes = js_sys::Reflect::get(value, &words::web_store::BYTES.into()).map_or_else(
+        |_| js_sys::Uint8Array::new_with_length(0),
+        |b| js_sys::Uint8Array::new(&b),
+    );
+    let mtime = js_sys::Reflect::get(value, &words::web_store::STAMP.into())
         .ok()
         .and_then(|m| m.as_f64())
         .unwrap_or_else(|| js_sys::Date::now() / 1000.0);
@@ -657,39 +819,84 @@ async fn open_db() -> Result<IdbDatabase, JsValue> {
         .map_err(|_| JsValue::from_str("indexedDB opened something that is not a database"))
 }
 
-/// Every file stored under `prefix`: root-relative path, bytes, stamp.
-async fn read_all(db: &IdbDatabase, prefix: &str) -> Result<Vec<(String, Vec<u8>, f64)>, JsValue> {
-    let files = read_only(db, FILES)?;
-    let range = range_of(prefix)?;
-    // Both issued before either is awaited: a transaction commits once its
-    // requests are done and control returns to the loop, so a request made
-    // after an await can arrive at one that has already finished.
-    let wanted_keys = files.get_all_keys_with_key(range.as_ref())?;
-    let wanted_values = files.get_all_with_key(range.as_ref())?;
-    let keys = js_sys::Array::from(&finished(&wanted_keys).await?);
-    let values = js_sys::Array::from(&finished(&wanted_values).await?);
-    let mut out = Vec::with_capacity(keys.length() as usize);
-    for index in 0..keys.length() {
-        let Some(rel) = keys
-            .get(index)
-            .as_string()
-            .and_then(|key| key.strip_prefix(prefix).map(str::to_string))
-        else {
-            continue;
-        };
-        let (bytes, mtime) = unrecord(&values.get(index));
-        out.push((rel, bytes, mtime));
+/// Every file stored under `prefix`, one record at a time, so the bytes of a
+/// file read later are let go as soon as its size is known.
+async fn read_tree(db: &IdbDatabase, prefix: &str) -> Result<Vec<Stored>, JsValue> {
+    let request = read_only(db, FILES)?.open_cursor_with_range(range_of(prefix)?.as_ref())?;
+    let out = Rc::new(RefCell::new(Vec::new()));
+    let promise = js_sys::Promise::new(&mut |resolve, reject| {
+        let collected = Rc::clone(&out);
+        let at = request.clone();
+        let prefix = prefix.to_string();
+        // Called once per record and once more at the end, so it lives as
+        // long as the walk: forgotten, one closure per open.
+        let on_ok = Closure::<dyn FnMut(web_sys::Event)>::new(move |_: web_sys::Event| {
+            let cursor = at
+                .result()
+                .ok()
+                .and_then(|c| c.dyn_into::<web_sys::IdbCursorWithValue>().ok());
+            let Some(cursor) = cursor else {
+                let _ = resolve.call0(&JsValue::NULL);
+                return;
+            };
+            let rel = cursor
+                .key()
+                .ok()
+                .and_then(|key| key.as_string())
+                .and_then(|key| key.strip_prefix(&prefix).map(str::to_string));
+            if let Some(rel) = rel {
+                collected
+                    .borrow_mut()
+                    .push(stored(rel, &cursor.value().unwrap_or(JsValue::UNDEFINED)));
+            }
+            let _ = cursor.continue_();
+        });
+        request.set_onsuccess(Some(on_ok.as_ref().unchecked_ref()));
+        on_ok.forget();
+        let failed = request.clone();
+        let on_err = Closure::once_into_js(move |_: web_sys::Event| {
+            let _ = reject.call1(&JsValue::NULL, &fault(failed.error().ok().flatten()));
+        });
+        request.set_onerror(Some(on_err.unchecked_ref()));
+    });
+    JsFuture::from(promise).await?;
+    Ok(std::mem::take(&mut *out.borrow_mut()))
+}
+
+/// One record as an open keeps it: whole for a file opening reads, else its
+/// size and stamp alone.
+fn stored(rel: String, value: &JsValue) -> Stored {
+    if rel.ends_with(DIR_MARK) {
+        return Stored::Dir(rel.trim_end_matches(DIR_MARK).to_string());
     }
-    Ok(out)
+    let (bytes, mtime) = record_parts(value);
+    if whole(&rel) {
+        Stored::Whole(rel, bytes.to_vec(), mtime)
+    } else {
+        Stored::Later(rel, u64::from(bytes.length()), mtime)
+    }
+}
+
+/// One file's bytes and stamp by its key, or `None` for a key not stored.
+async fn read_one(db: &IdbDatabase, key: &str) -> Result<Option<(Vec<u8>, f64)>, JsValue> {
+    let value = finished(&read_only(db, FILES)?.get(&JsValue::from_str(key))?).await?;
+    if value.is_undefined() {
+        return Ok(None);
+    }
+    let (bytes, mtime) = record_parts(&value);
+    Ok(Some((bytes.to_vec(), mtime)))
 }
 
 /// Write `entries` under `id`, replacing what it held, for a store that is
 /// not open: what a folder someone chose becomes before the editor boots on
 /// it.
+///
+/// The bytes are the page's own arrays, put as they are: a big project never
+/// passes through the module's memory, which never shrinks once grown.
 pub(crate) async fn import(
     id: &str,
     name: &str,
-    entries: Vec<(String, Vec<u8>)>,
+    entries: impl IntoIterator<Item = (String, js_sys::Uint8Array)>,
 ) -> Result<(), JsValue> {
     let db = open_db().await?;
     remove_files(&db, id).await?;
@@ -699,7 +906,7 @@ pub(crate) async fn import(
     let files = transaction.object_store(FILES)?;
     for (rel, bytes) in entries {
         let key = format!("{prefix}{}", rel.trim_start_matches('/'));
-        files.put_with_key(&record(&bytes, now)?, &JsValue::from_str(&key))?;
+        files.put_with_key(&record_of(&bytes, now)?, &JsValue::from_str(&key))?;
     }
     touch(&transaction.object_store(META)?, id, Some(name))?;
     settled(&transaction).await

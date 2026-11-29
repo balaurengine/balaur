@@ -246,7 +246,8 @@ pub const ASSETS_RELOADED: &str = "assets_reloaded";
 /// What a run says from no node when a burst of file writes under a
 /// directory `engine::watch` follows has ended: a list of the paths, spelled
 /// from that directory as it was named, a file written by this run included.
-/// Empty when the watcher lost count, so anything may have changed.
+/// Empty when the watcher lost count, so anything may have changed. Said too
+/// when files a browser tab had not loaded arrive, as their absolute paths.
 pub const FILES_CHANGED: &str = "files_changed";
 
 /// What the debugger says from no node when a script stopped, or stopped

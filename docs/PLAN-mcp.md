@@ -47,6 +47,6 @@ sampling.
 1. **`rmcp`'s pace.** The SDK moves with the protocol; pinning it is a
    `deny.toml` question.
 2. **Concurrent writers.** An agent and a person editing one scene race as two
-   people do; the lock in `docs/PLAN-collaboration.md` answers both.
+   people do; the live project in `docs/PLAN-collaboration.md` answers both.
 3. **What `screenshot` costs.** An offscreen engine per call takes seconds;
    keeping one warm is a process the server owns.

@@ -250,9 +250,12 @@ mod windowed {
         let bytes = match files.borrow().read(&plan.path) {
             Ok(bytes) => bytes,
             // A frame is not the place to abort: say which asset is missing
-            // and keep drawing the rest of the scene.
+            // and keep drawing the rest of the scene. One still loading is
+            // built again when it arrives and moves the asset generation.
             Err(err) => {
-                tracing::error!("{err:#}");
+                if !balaur_core::files::is_not_yet(&err) {
+                    tracing::error!("{err:#}");
+                }
                 return None;
             }
         };

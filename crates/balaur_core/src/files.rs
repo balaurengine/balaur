@@ -10,8 +10,9 @@
 //!
 //! The trait is synchronous because the script API is: `fs::read` returns a
 //! value to a script that is mid-frame, and no amount of plumbing makes
-//! that await. A browser backend therefore has to have the bytes already,
-//! which is why the web entry point seeds one from a pack before booting.
+//! that await. A browser backend that does not have a file's bytes yet
+//! answers [`NotYet`] and names the file with [`arrived`] once it has them,
+//! which the next tick treats as the watcher treats a file changed on disk.
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path, PathBuf};
@@ -182,6 +183,55 @@ pub fn backend(eng: &Engine) -> Rc<dyn FileBackend> {
 /// Give one engine a backend of its own.
 pub fn set_backend(eng: &Engine, fs: Rc<dyn FileBackend>) {
     eng.insert_resource(Files(fs));
+}
+
+/// A read a backend cannot answer yet: the file is there and its bytes are on
+/// their way. [`arrived`] names it when they come, so a reader that reads
+/// again on the asset generation says nothing of this one.
+#[derive(Debug)]
+pub struct NotYet(pub PathBuf);
+
+impl std::fmt::Display for NotYet {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{} is still loading", self.0.display())
+    }
+}
+
+impl std::error::Error for NotYet {}
+
+/// Whether `err` is a [`NotYet`], anywhere in its chain.
+#[must_use]
+pub fn is_not_yet(err: &anyhow::Error) -> bool {
+    err.chain().any(<dyn std::error::Error>::is::<NotYet>)
+}
+
+thread_local! {
+    /// Files a backend has the bytes of now, for the next tick to announce.
+    static ARRIVED: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Name files whose bytes a backend has now, after it answered [`NotYet`]
+/// for them, and wake the engine to read them again.
+pub fn arrived(paths: impl IntoIterator<Item = String>) {
+    ARRIVED.with(|held| held.borrow_mut().extend(paths));
+    crate::wake::wake();
+}
+
+/// At the start of a tick: files that arrived are forgotten as files changed
+/// on disk are, and named in `files_changed`, so what read them reads again.
+pub(crate) fn arrive_system(eng: &Engine, _dt: f32) {
+    let paths = ARRIVED.with(|held| std::mem::take(&mut *held.borrow_mut()));
+    // Empty means everything to `changed_on_disk`, which no arrival is.
+    if paths.is_empty() {
+        return;
+    }
+    crate::assets::changed_on_disk(eng, &paths);
+    let named = paths.into_iter().map(balaur_script::Value::Str).collect();
+    crate::events::emit(
+        eng,
+        crate::events::FILES_CHANGED,
+        balaur_script::Value::List(named),
+    );
 }
 
 /// Whether a path starts at a root rather than at the project.

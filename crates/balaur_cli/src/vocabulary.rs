@@ -83,6 +83,11 @@ pub(crate) mod words {
 
     pub(crate) mod web_store {
         pub(crate) const MODIFIED: &str = "modified";
+        /// A record's bytes, and when they were written.
+        pub(crate) const BYTES: &str = "b";
+        pub(crate) const STAMP: &str = "m";
+        /// What a tab holds from the start: what opening a project reads.
+        pub(crate) const WHOLE_EXTENSIONS: &[&str] = &["toml", "bs"];
     }
 }
 
