@@ -7,7 +7,7 @@ use words::dock_fields;
 use words::general;
 use words::layout_fields;
 
-const PICTURE: str = "/Main/Picture";
+const PICTURE: str = "Picture";
 const GRID_PICTURE: str = "assets/pixel_grid.png";
 // Texels one cell of the grid picture spans.
 const GRID_CELL: float = 16.0;
@@ -60,7 +60,7 @@ pub fn shown_scale(state: editor::State) -> float {
 /// Draw `path`, `pixels` big, on the canvas under `host`: its frame placed at
 /// the scale and the pan, the checker and the grid cut to it.
 pub fn frame(state: &mut editor::State, host: Node, path: str, pixels: Vec2) {
-    let room = host.get_node(PICTURE.slice(1, PICTURE.len()));
+    let room = host.get_node(PICTURE);
     let drawn = ui::widget_rect(room);
     let held = state.canvas;
     held.pixels = pixels;
