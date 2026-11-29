@@ -1163,7 +1163,7 @@ pub(crate) fn context_menu(ui: &mut egui::Ui, at: &mut Painting<'_>, index: usiz
     // The rows draw in the menu's own theme, from its own place in the tree,
     // so they look the same as when its button opens them.
     let outer = at.theme.clone();
-    let root = crate::widget::layer::theme_root(at.eng);
+    let root = crate::widget::theme_files::theme_root(at.eng);
     at.theme = crate::widget::arena::theme_at(at.eng, at.arena, menu, &root);
     // On the menu's `body` plate where its theme draws one, as its dropdown.
     let body = at.style(menu).body.clone();

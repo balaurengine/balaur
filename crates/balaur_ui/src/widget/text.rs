@@ -328,7 +328,7 @@ pub(crate) fn shaped_label(
     }
     spans(ui, at, &response, &shaped, (origin, entity));
     if elided && widget.tooltip.is_empty() && widget.tooltip_key.is_empty() {
-        crate::widget::theme::tip(&response, caption);
+        crate::widget::popups::tip(&response, caption);
     }
     ui.set_clip_rect(held);
 }
@@ -550,7 +550,7 @@ fn spans(
             id,
             egui::Sense::hover(),
         );
-        crate::widget::theme::tip(&over, hint);
+        crate::widget::popups::tip(&over, hint);
     }
     let Some(target) = quad.link.and_then(|i| shaped.links.get(i as usize)) else {
         return;

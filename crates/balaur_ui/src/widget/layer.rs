@@ -23,6 +23,7 @@ use crate::widget::focus::{
 use crate::widget::node::{UiFocus, WidgetLayerConfig};
 use crate::widget::paint::Brush;
 use crate::widget::theme::{Pointer, Style, WidgetState, WidgetTheme, face, rich, theme_of};
+use crate::widget::theme_files::theme_root;
 
 const BALAUR_WIDGET: &str = "balaur-widget";
 
@@ -488,27 +489,6 @@ fn root_ui(ctx: &egui::Context) -> egui::Ui {
             .layer_id(egui::LayerId::background())
             .max_rect(ctx.viewport_rect()),
     )
-}
-
-thread_local! {
-    /// The empty theme, made once. A theme remembers the styles it has
-    /// resolved, so one built fresh every frame remembers nothing.
-    static BARE: Rc<WidgetTheme> = Rc::new(WidgetTheme::default());
-}
-
-/// The theme a root starts from, before it names one of its own: the
-/// project's `ui/theme`, or the built-in look.
-pub(crate) fn theme_root(eng: &Engine) -> Rc<WidgetTheme> {
-    let bare = BARE.with(Rc::clone);
-    theme_of(eng, &crate::theme::for_widgets(eng), &bare)
-}
-
-/// The theme the played content starts from where it is another project's:
-/// that project's own `[ui] theme`, or the built-in look, never the host's.
-pub(crate) fn content_theme_root(eng: &Engine) -> Option<Rc<WidgetTheme>> {
-    let reference = crate::theme::of_content(eng)?;
-    let bare = BARE.with(Rc::clone);
-    Some(theme_of(eng, &reference, &bare))
 }
 
 /// What one draw pass carries down the widget tree.
@@ -1107,7 +1087,7 @@ fn tip(ui: &egui::Ui, entity: Entity, tooltip: &str) {
         egui::Sense::hover(),
     );
     if ui.is_enabled() {
-        crate::widget::theme::tip(&response, tooltip);
+        crate::widget::popups::tip(&response, tooltip);
     } else {
         crate::widget::popups::disabled_text(&response, tooltip);
     }

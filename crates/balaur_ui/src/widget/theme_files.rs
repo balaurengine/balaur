@@ -65,3 +65,24 @@ struct Themes {
     root: Option<std::path::PathBuf>,
     by_reference: rustc_hash::FxHashMap<String, Rc<WidgetTheme>>,
 }
+
+thread_local! {
+    /// The empty theme, made once. A theme remembers the styles it has
+    /// resolved, so one built fresh every frame remembers nothing.
+    static BARE: Rc<WidgetTheme> = Rc::new(WidgetTheme::default());
+}
+
+/// The theme a root starts from, before it names one of its own: the
+/// project's `ui/theme`, or the built-in look.
+pub(crate) fn theme_root(eng: &Engine) -> Rc<WidgetTheme> {
+    let bare = BARE.with(Rc::clone);
+    theme_of(eng, &crate::theme::for_widgets(eng), &bare)
+}
+
+/// The theme the played content starts from where it is another project's:
+/// that project's own `[ui] theme`, or the built-in look, never the host's.
+pub(crate) fn content_theme_root(eng: &Engine) -> Option<Rc<WidgetTheme>> {
+    let reference = crate::theme::of_content(eng)?;
+    let bare = BARE.with(Rc::clone);
+    Some(theme_of(eng, &reference, &bare))
+}

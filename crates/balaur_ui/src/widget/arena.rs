@@ -164,7 +164,7 @@ pub(crate) fn theme_above(
             .parent
             .is_none_or(|parent| arena[parent].project != content);
     if enters {
-        crate::widget::layer::content_theme_root(eng).unwrap_or_else(|| outer.clone())
+        crate::widget::theme_files::content_theme_root(eng).unwrap_or_else(|| outer.clone())
     } else {
         outer.clone()
     }

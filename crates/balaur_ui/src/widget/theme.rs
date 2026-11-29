@@ -631,54 +631,6 @@ pub(crate) fn wash(ui: &egui::Ui, held: bool) -> Color32 {
     }
 }
 
-/// A tooltip a cursor gets by resting and a finger gets by holding.
-///
-/// Touch has no hover: a finger that lands is a click, and egui hides a
-/// tooltip that a click preceded, so `on_hover_text` alone means a phone
-/// never sees one. Held open until the finger lifts, since a long press is
-/// one frame and a tooltip nobody can read is not one.
-pub(crate) fn tip(response: &egui::Response, text: &str) {
-    if text.is_empty() {
-        return;
-    }
-    if !pass_is_touch() {
-        crate::widget::popups::hover_text(response, text);
-        return;
-    }
-    // Timed here rather than taken from `Response::long_touched`, which egui
-    // only sets on a widget that senses a click: a tooltip's own rect senses
-    // hover, and giving it a click would take the press off the control.
-    let (down, now) = response.ctx.input(|i| (i.pointer.any_down(), i.time));
-    let length = response
-        .ctx
-        .options(|options| options.input_options.max_click_duration);
-    let over = response.contains_pointer();
-    HELD_TIP.with(|held| {
-        let mut held = held.borrow_mut();
-        if !down || !over {
-            if held.is_some_and(|(id, _)| id == response.id) {
-                *held = None;
-            }
-            return;
-        }
-        let (_, since) = *held.get_or_insert((response.id, now));
-        if held.is_some_and(|(id, _)| id != response.id) {
-            *held = Some((response.id, now));
-            return;
-        }
-        if now - since >= length {
-            crate::widget::popups::held_text(response, text);
-        }
-    });
-}
-
-thread_local! {
-    /// The widget a finger is resting on, and when it landed. One at a time,
-    /// because one finger drives the pointer.
-    static HELD_TIP: std::cell::RefCell<Option<(egui::Id, f64)>> =
-        const { std::cell::RefCell::new(None) };
-}
-
 /// The colours, sizes and fonts a theme's tables name, resolved from its
 /// `[colors]`, `[sizes]` and `[fonts]`.
 pub(crate) struct Tokens {

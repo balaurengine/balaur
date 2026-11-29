@@ -916,7 +916,7 @@ fn card(ui: &mut egui::Ui, item: &Item, c: &Card<'_>) -> CardHit {
         text,
         color,
     );
-    crate::widget::theme::tip(&response, item.note.as_str());
+    crate::widget::popups::tip(&response, item.note.as_str());
     CardHit {
         clicked: response.clicked(),
         aimed: response.secondary_clicked(),

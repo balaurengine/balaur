@@ -23,6 +23,7 @@ mod widget_code;
 mod widget_controls;
 mod widget_direction;
 mod widget_events;
+mod widget_faces;
 mod widget_fed;
 mod widget_fit;
 mod widget_focus;

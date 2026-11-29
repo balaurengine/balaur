@@ -991,7 +991,7 @@ THEME_STATES = {"hover", "active", "focus", "disabled", "checked", "touch", "poi
                 "narrow", "medium", "wide", "short", "tall"}
 # Theme keys with no widget property of the same name: a part of a widget,
 # or how it moves between states, that no property of its own styles.
-THEME_ONLY = {"icon_fill", "padding_x", "padding_y", "stroke_width", "arrow",
+THEME_ONLY = {"icon_fill", "icon_corner_radius", "padding_x", "padding_y", "stroke_width", "arrow",
               "transition", "offset", "outline", "outline_width", "outline_offset",
               "shadows", "duration", "letter_spacing", "text_transform", "flex_direction"}
 
