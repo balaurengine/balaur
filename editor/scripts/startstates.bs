@@ -28,6 +28,7 @@ use signals;
 use statemachine;
 use suite;
 use tests::disk_checks;
+use tests::asset_checks;
 use tests::doc_checks;
 use tests::panel_checks;
 use tests::project_checks;
@@ -153,6 +154,7 @@ fn states() -> any {
         "test:commands": shell_checks::commands_agree,
         "test:focus": shell_checks::focusing,
         "test:docs": doc_checks::documents,
+        "test:asset_docs": asset_checks::asset_docs,
         "test:fold": shell_checks::folding,
         "focus": state_focus,
         "documents": state_documents,

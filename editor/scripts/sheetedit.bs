@@ -1,7 +1,5 @@
-// The sprite sheet editor: the sheet's texture on the canvas, its frames
-// boxed and numbered, a tag as a run of them and a slice as a box on one.
-// Cut lays frames over the texture by a cell size. What is picked shows in
-// the Inspector, where its fields are set.
+// The sprite sheet editor: frames boxed over the texture, tags as runs, slices
+// as boxes on a frame, Cut by a cell; the part picked is the Inspector's.
 
 use assetdoc;
 use canvas;

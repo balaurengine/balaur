@@ -1,8 +1,5 @@
-// An asset file open as a document: its definition held while it shows, an
-// undo of its own, the part of it picked, and its text beside.
-//
-// Every edit writes the file, so a running scene naming it reads it again,
-// and undo writes the definition before it back.
+// An asset file open as a document: its definition, an undo of its own, the
+// part picked, its text. Every edit writes the file, so a running scene reads it.
 
 use editor;
 use signals;

@@ -1,0 +1,123 @@
+// Asset documents: New makes one of each type; a record type's rows write
+// the file under an undo of its own; the text beside replaces it; and the
+// sprite sheet and tile set editors cut their texture and pick its parts.
+
+use assetdoc;
+use center;
+use dock;
+use documents;
+use editor;
+use inspector;
+use selftest;
+use sheetedit;
+use shell;
+use tilesetedit;
+use strip;
+use viewer;
+use words::asset_types;
+use words::tabs;
+
+const FRICTION: str = "friction";
+const TEXTURE: str = "texture";
+const FRAMES: str = "frames";
+const TAGS: str = "tags";
+const TILES: str = "tiles";
+const COLLISION: str = "collision";
+const FULL: str = "full";
+const PICTURE: str = "interface/assets/cursor.png";
+const COPIED: str = "selftest-sheet.png";
+const CELL: float = 8.0;
+
+pub fn asset_docs(state: &mut editor::State) {
+    let types = assets::types();
+    selftest::check(types.len() > 10, "New offers every registered type ({types.len()})");
+    record_type(state);
+    text_beside(state);
+    let examples = project::examples_directory();
+    if examples == nil {
+        log::info("script: asset_docs skip, no examples beside this build for the sheets");
+        return;
+    }
+    fs::copy(examples.unwrap() + "/" + PICTURE, state.game_root + "/" + COPIED);
+    sprite_sheet(state);
+    tile_set(state);
+    fs::remove(state.game_root + "/" + COPIED);
+}
+
+// A physics material made from nothing, a row written, undone and redone.
+fn record_type(state: &mut editor::State) {
+    dock::new_asset(state, asset_types::PHYSICS_MATERIAL);
+    center::modes(state);
+    let rel = state.file_rel;
+    inspector::refill(state);
+    selftest::check(state.doctab == tabs::FILE && assetdoc::showing(state) && state.asset.type == asset_types::PHYSICS_MATERIAL, "a new physics material opens as its document ({rel})");
+    selftest::check(inspector::line_named(state, assetdoc::COMPONENT + "." + FRICTION) != nil, "and the Inspector shows its friction row");
+    let was = assetdoc::get(state, [FRICTION]);
+    inspector::write_at(state, inspector::at_top(assetdoc::COMPONENT, FRICTION, was), 0.25);
+    let written = toml::parse(fs::read(state.game_root + "/" + rel).or(""));
+    selftest::check(assetdoc::get(state, [FRICTION]).as_float() == 0.25 && written[FRICTION].as_float() == 0.25, "a row's edit writes the file");
+    shell::undo(state);
+    selftest::check(assetdoc::get(state, [FRICTION]) == was, "undo puts the friction back ({was})");
+    shell::redo(state);
+    selftest::check(assetdoc::get(state, [FRICTION]).as_float() == 0.25, "and redo writes it again");
+    documents::close(state, documents::file_id(rel));
+    fs::remove(state.game_root + "/" + rel);
+}
+
+// The text beside: a table that parses replaces the asset, and one that
+// does not is held as what is wrong with it.
+fn text_beside(state: &mut editor::State) {
+    dock::new_asset(state, asset_types::PHYSICS_MATERIAL);
+    let rel = state.file_rel;
+    let before = state.asset.text_on;
+    viewer::strip_pressed(state, strip::RIGHT, strip::TEXT);
+    selftest::check(state.asset.text_on != before, "the Text chip turns the text beside on and off");
+    assetdoc::text_edited(state, "type = \"{asset_types::PHYSICS_MATERIAL}\"\nfriction = 0.75\n");
+    selftest::check(assetdoc::get(state, [FRICTION]).as_float() == 0.75, "typed text replaces the definition");
+    assetdoc::text_edited(state, "type = \"{asset_types::PHYSICS_MATERIAL}\"\nfriction = ");
+    selftest::check(state.asset.text_error != "" && assetdoc::get(state, [FRICTION]).as_float() == 0.75, "text that does not parse leaves it as it was");
+    assetdoc::text_edited(state, "type = \"material\"\n");
+    selftest::check(state.asset.text_error != "", "and the type stays the type");
+    documents::close(state, documents::file_id(rel));
+    fs::remove(state.game_root + "/" + rel);
+}
+
+fn sprite_sheet(state: &mut editor::State) {
+    dock::new_asset(state, asset_types::SPRITE_SHEET);
+    let rel = state.file_rel;
+    assetdoc::set(state, [TEXTURE], COPIED);
+    sheetedit::option(state, "cut_width", CELL);
+    sheetedit::option(state, "cut_height", CELL);
+    sheetedit::cut(state);
+    let pixels = render::texture_size(state.game_root + "/" + COPIED);
+    let expected = (math::floor(pixels.x / CELL) * math::floor(pixels.y / CELL)) as int;
+    let frames = assetdoc::get(state, [FRAMES]);
+    selftest::check(frames != nil && frames.len() == expected, "Cut lays a frame a cell ({expected} of {CELL as int} pixels)");
+    sheetedit::clicked(state, vec2(1.0, 1.0));
+    selftest::check(state.asset.focus.len() == 2 && state.asset.focus[1].as_int() == 0, "a click picks the frame under it");
+    inspector::refill(state);
+    selftest::check(inspector::line_named(state, assetdoc::COMPONENT + ".duration") != nil, "and the Inspector shows its duration");
+    sheetedit::pressed(state, "new_tag");
+    selftest::check(assetdoc::get(state, [TAGS, "tag", "from"]).as_int() == 0, "+ Tag makes a tag over the frame picked");
+    documents::close(state, documents::file_id(rel));
+    fs::remove(state.game_root + "/" + rel);
+}
+
+fn tile_set(state: &mut editor::State) {
+    dock::new_asset(state, asset_types::TILESET);
+    let rel = state.file_rel;
+    assetdoc::set(state, [TEXTURE], COPIED);
+    assetdoc::set(state, ["tile_size"], CELL as int);
+    tilesetedit::pressed(state, "fit_columns");
+    let pixels = render::texture_size(state.game_root + "/" + COPIED);
+    selftest::check(assetdoc::get(state, ["columns"]).as_int() == math::floor(pixels.x / CELL) as int, "Fit columns counts the cells across");
+    tilesetedit::pressed(state, "collision");
+    tilesetedit::clicked(state, vec2(1.0, 1.0));
+    inspector::refill(state);
+    selftest::check(assetdoc::get(state, [TILES, "0", COLLISION]).as_str() == FULL, "a click in Collision makes the tile solid");
+    selftest::check(inspector::line_named(state, assetdoc::COMPONENT + ".one_way") != nil, "and the Inspector shows the tile's keys");
+    tilesetedit::clicked(state, vec2(1.0, 1.0));
+    selftest::check(assetdoc::get(state, [TILES, "0", COLLISION]) == nil, "and a second click opens it again");
+    documents::close(state, documents::file_id(rel));
+    fs::remove(state.game_root + "/" + rel);
+}

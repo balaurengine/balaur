@@ -13,6 +13,8 @@ use parked;
 use selftest;
 use shell;
 use unsaved;
+use util;
+use viewer;
 use window;
 use words::tabs;
 
@@ -111,16 +113,21 @@ fn viewers(state: &mut editor::State) {
     }
     let from = examples.unwrap();
     let shown = [
-        ["interface/assets/cursor.png", "selftest-view.png", "Picture", " × "],
-        ["interface/fonts/SourceSans3-Regular.ttf", "selftest-view.ttf", "Sample", "KB"],
-        ["sound/audio/thud.wav", "selftest-view.wav", "Actions", " Hz"],
+        ["interface/assets/cursor.png", "selftest-view.png", "Body/Main/Picture", " × "],
+        ["interface/fonts/SourceSans3-Regular.ttf", "selftest-view.ttf", "Body/Main/Sample", "Source Sans"],
+        ["sound/audio/thud.wav", "selftest-view.wav", "Body/Main/Wave", " Hz"],
     ];
     for one in shown {
         let rel = one[1];
         fs::copy(from + "/" + one[0], state.game_root + "/" + rel);
         documents::open_path(state, rel);
         center::modes(state);
-        let info = scene::root().get_node(STAGE + "/Viewer/Head/Info").widget.text;
+        // What the file is goes to the Inspector, a row a fact.
+        let said: [str] = [];
+        for fact in viewer::facts(state) {
+            said.push(fact[1]);
+        }
+        let info = util::join(said, " · ");
         selftest::check(state.doctab == tabs::FILE && shows("Viewer") && shows("Viewer/" + one[2]), "{rel} opens in its viewer");
         selftest::check(info.contains(one[3]), "which says what it holds ({info})");
         documents::close(state, documents::file_id(rel));

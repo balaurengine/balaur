@@ -1,7 +1,5 @@
-// The tile set editor: the set's texture on the canvas cut into its tiles,
-// each boxed by its id. A tile picked shows its keys in the Inspector: its
-// collision, one-way, occluder, animation and chance. Collision mode makes a
-// tile solid with a click; Terrains makes a terrain from the tile picked.
+// The tile set editor: the texture cut into tiles boxed by id; a tile picked
+// shows its keys in the Inspector, and Collision makes one solid with a click.
 
 use assetdoc;
 use canvas;

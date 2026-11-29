@@ -7,6 +7,7 @@ internal const HEIGHTFIELD: str = "heightfield";
 internal const MATERIAL: str = "material";
 internal const MESH: str = "mesh";
 internal const MULTIMESH: str = "multimesh";
+internal const PHYSICS_MATERIAL: str = "physics_material";
 internal const PATH2D: str = "path2d";
 internal const PATH3D: str = "path3d";
 internal const SKELETON_PROFILE: str = "skeleton_profile";

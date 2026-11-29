@@ -1,7 +1,5 @@
-// What a file tab shows when its file is not code, text, a scene or a model,
-// in the frame every document shares: the chip strip over the editor's own
-// room, the file's text beside it on the Text chip, and a foot for what
-// plays. What the file is goes to the Inspector, as a node's components do.
+// A file tab that is not code, text or a scene: the chip strip over the
+// editor's room, the text beside it, and what the file is in the Inspector.
 
 use assetdoc;
 use canvas;
@@ -16,6 +14,8 @@ use signals;
 use strip;
 use util;
 use words::asset_types;
+use words::components;
+use words::layout_fields;
 use words::tabs;
 
 const PANEL: str = "Editor/Shell/Body/Centre/UpperRow/Stack/Upper/Work/Canvas/Stage/Viewer";
@@ -178,11 +178,11 @@ fn fill_wave(state: &mut editor::State, wave: Node, path: str) {
             bars.push(scene::RepeatItem { key: "b{index}", scene: BAR_SCENE });
         }
         let row = made[at];
-        row.patch_component("widget", { "height": BAR_HEIGHT });
+        row.patch_component(components::WIDGET, { layout_fields::HEIGHT: BAR_HEIGHT });
         let drawn = scene::repeat(row, bars);
         for index in 0..drawn.len() {
             let tall = math::max(1.0, channels[at][index] * BAR_HEIGHT);
-            drawn[index].patch_component("widget", { "height": tall });
+            drawn[index].patch_component(components::WIDGET, { layout_fields::HEIGHT: tall });
         }
     }
 }
@@ -273,7 +273,7 @@ fn fill_theme_sheet(state: editor::State, sheet: Node, shown: bool, path: str) {
 const STYLE_SAMPLE: str = "Game over";
 // The kinds a theme's sheet draws a row of.
 fn theme_kinds() -> [str] {
-    ["button", "checkbox", "switch", "slider", "text_field", "dropdown", "progress_bar"]
+    [ui::WIDGET_BUTTON, ui::WIDGET_CHECKBOX, ui::WIDGET_SWITCH, ui::WIDGET_SLIDER, ui::WIDGET_TEXT_FIELD, ui::WIDGET_DROPDOWN, ui::WIDGET_PROGRESS_BAR]
 }
 
 // A hidden viewer names no file: one closed and then deleted would be asked
@@ -379,7 +379,6 @@ fn weight(path: str) -> str {
     if size == nil { "" } else { "{math::round(size.unwrap() as float / BYTES_PER_KB) as int} KB" }
 }
 
-/// A chip of the strip pressed, by its group and its key.
 pub fn strip_pressed(state: &mut editor::State, _group: str, key: str) {
     let rel = state.file_rel;
     let own = state.asset.type;

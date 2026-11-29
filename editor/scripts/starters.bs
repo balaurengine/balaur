@@ -3,6 +3,7 @@
 // file does not know starts as its `type` alone.
 
 use util;
+use words::asset_fields;
 use words::asset_types;
 use words::datatypes;
 use words::fields;
@@ -35,7 +36,7 @@ fn own_start(type_name: str) -> any {
         own = { TEXTURE: "", FRAMES: [] };
     }
     if type_name == asset_types::TILESET {
-        own = { TEXTURE: "", TILE_SIZE: 16, COLUMNS: 1 };
+        own = { TEXTURE: "", asset_fields::TILE_SIZE: 16, COLUMNS: 1 };
     }
     if type_name == asset_types::ANIMATION_LIBRARY {
         own = { CLIPS: {} };
@@ -78,7 +79,6 @@ fn own_start(type_name: str) -> any {
 
 const TEXTURE: str = "texture";
 const FRAMES: str = "frames";
-const TILE_SIZE: str = "tile_size";
 const COLUMNS: str = "columns";
 const CLIPS: str = "clips";
 const START: str = "start";
@@ -124,7 +124,7 @@ pub fn fields_for(type_name: str, focus: [any]) -> any {
     if type_name == asset_types::TILESET {
         if focus.len() == 0 {
             out[TEXTURE] = texture_spec();
-            out[TILE_SIZE] = spec(datatypes::INT, 16);
+            out[asset_fields::TILE_SIZE] = spec(datatypes::INT, 16);
             out[COLUMNS] = spec(datatypes::INT, 1);
             out[SPACING] = spec(datatypes::INT, 0);
             out[MARGIN] = spec(datatypes::INT, 0);

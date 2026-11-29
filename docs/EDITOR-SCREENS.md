@@ -179,6 +179,41 @@ again.
 
 ---
 
+### 4f. Documents: `viewer.bs`, `strip.bs`, `canvas.bs`, `assetdoc.bs`
+
+A file tab that is not a scene, code or text shows in one frame. The chip
+strip heads it, its groups left to right: modes, toggles, numbers, the view,
+then the Text chip and the zoom. A chip is `items/chip.toml` in the `chip`
+role, the viewport's own. What the file is, and the part of an asset picked,
+is the Inspector's.
+
+```
+┌──────────────────────────────────────────────────────────────────────┐
+│ [Frames|Tags|Slices] [Numbers] [ 8 ][ 8 ] [Cut][+ Tag]  [Text] − Fit + │ strip.bs
+├──────────────────────────────────────────────────────────────────────┤
+│            the editor's room: a picture on the zoom canvas,  │ TOML   │
+│            boxes over it, a sample, a waveform, a sheet      │ beside │
+├──────────────────────────────────────────────────────────────────────┤
+│ the foot, for what plays                                             │
+└──────────────────────────────────────────────────────────────────────┘
+```
+
+| File | Editor | Picks into the Inspector |
+|---|---|---|
+| image | zoom canvas, pixel grid past 8× | size, scale, pixel and colour under the pointer |
+| font | Sample, Glyphs | family, style, metrics, features, faces of the family |
+| sound | waveform per channel, Play, Stop | length, rate, channels |
+| model | the preview scene | meshes and triangles, materials, joints, clips |
+| `sprite_sheet` | frames boxed and numbered, Tags, Slices, Cut | the frame, tag or slice clicked |
+| `tileset` | tiles boxed by id, Collision, Terrains, Animation, layout | the tile or terrain clicked |
+| `material`, `camera_effects` | Preview opens a read-only scene (`#preview`) | the material's rows |
+| `text_style` | a sample in the style | its fields |
+| `widget_theme` | every kind in rest, hover, pressed, disabled, focus | its tokens |
+| any other asset | its TOML beside | its fields, by schema or by value |
+
+An edit writes the file and is one step of the document's own undo
+(`assetdoc.bs`). New in the Assets dock lists `assets::types()`.
+
 ## 5. Bottom dock: `panels/dock.bs`
 
 Fourteen panels, of eighteen in all; the workspace says which are open, and a

@@ -10,6 +10,7 @@ use model;
 use rig;
 use signals;
 use util;
+use words::asset_types;
 use words::command;
 use words::fields;
 use words::geometry_fields;
@@ -186,7 +187,7 @@ pub fn save(state: &mut editor::State) {
         return;
     }
     let path = if state.bonemap.path == "" { default_path(state) } else { state.bonemap.path };
-    let doc: any = { fields::TYPE: "bone_map", geometry_fields::BONES: mapped };
+    let doc: any = { fields::TYPE: asset_types::BONE_MAP, geometry_fields::BONES: mapped };
     fs::write(state.game_root + "/" + path, toml::encode(doc));
     state.bonemap.path = path;
     log::info("{mapped.len()} bones written to {path}");

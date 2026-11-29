@@ -1,9 +1,11 @@
-// The zoom canvas every picture-drawn editor shares: a picture at a scale
-// over a room, the wheel zooming on the pointer, a drag panning, F fitting,
-// and a pixel grid once a pixel is big enough to see. The image, the sprite
-// sheet, the tile set and the glyph grid draw on it.
+// The zoom canvas the picture-drawn editors share: the wheel zooms on the
+// pointer, a drag pans, and a pixel grid shows once a pixel is 8 wide.
 
 use editor;
+use words::components;
+use words::dock_fields;
+use words::general;
+use words::layout_fields;
 
 const PICTURE: str = "/Main/Picture";
 const GRID_PICTURE: str = "assets/pixel_grid.png";
@@ -13,6 +15,12 @@ const GRID_CELL: float = 16.0;
 const GRID_FROM: float = 8.0;
 
 const WHEEL_STEP: float = 1.15;
+// What a `view_pointer` says the pointer did.
+const WHEEL: str = "wheel";
+const MOVE: str = "move";
+const FILL: str = "fill";
+const STROKE_KEY: str = "stroke";
+const BORDER: str = "border";
 const SMALLEST: float = 0.05;
 const LARGEST: float = 64.0;
 
@@ -69,7 +77,7 @@ pub fn frame(state: &mut editor::State, host: Node, path: str, pixels: Vec2) {
     let top = (space.height - height) / 2.0 + held.pan.y;
     held.origin = vec2(space.x + left, space.y + top);
     let frame = room.get_node("Frame");
-    frame.patch_component("widget", { "inset": [left, top, -1.0, -1.0], "width": width, "height": height });
+    frame.patch_component(components::WIDGET, { dock_fields::INSET: [left, top, -1.0, -1.0], layout_fields::WIDTH: width, layout_fields::HEIGHT: height });
     let shown = frame.get_node("Shown");
     if shown.widget_image.image != path {
         shown.widget_image.image = path;
@@ -110,7 +118,7 @@ pub fn pointer(state: &mut editor::State, said: any, left_pans: bool) -> bool {
     let what = said["what"].as_str();
     let at = said["at"];
     let place = vec2(at["x"].as_float(), at["y"].as_float());
-    if what == "wheel" {
+    if what == WHEEL {
         let turn = said["turn"];
         let amount = if turn == nil { 0.0 } else { turn["y"].as_float() };
         if amount == 0.0 {
@@ -119,7 +127,7 @@ pub fn pointer(state: &mut editor::State, said: any, left_pans: bool) -> bool {
         zoom_at(state, place, if amount > 0.0 { WHEEL_STEP } else { 1.0 / WHEEL_STEP });
         return true;
     }
-    if what != "move" {
+    if what != MOVE {
         return false;
     }
     let dragging = input::mouse_down(MIDDLE_BUTTON) || (left_pans && input::mouse_down(LEFT_BUTTON));
@@ -207,13 +215,13 @@ pub fn marks(state: editor::State, host: Node, marks: [Mark]) {
     for at in 0..marks.len() {
         let one = marks[at];
         let rect = one.rect;
-        boxes[at].patch_component("widget", {
-            "inset": [rect[0] * scale, rect[1] * scale, -1.0, -1.0],
-            "width": math::max(1.0, rect[2] * scale),
-            "height": math::max(1.0, rect[3] * scale),
-            "stroke": if one.lit { LIT_STROKE } else { STROKE },
-            "border": if one.lit { [2.0, 2.0, 2.0, 2.0] } else { [1.0, 1.0, 1.0, 1.0] },
-            "fill": if one.filled { FILLED } else { "none" },
+        boxes[at].patch_component(components::WIDGET, {
+            dock_fields::INSET: [rect[0] * scale, rect[1] * scale, -1.0, -1.0],
+            layout_fields::WIDTH: math::max(1.0, rect[2] * scale),
+            layout_fields::HEIGHT: math::max(1.0, rect[3] * scale),
+            STROKE_KEY: if one.lit { LIT_STROKE } else { STROKE },
+            BORDER: if one.lit { [2.0, 2.0, 2.0, 2.0] } else { [1.0, 1.0, 1.0, 1.0] },
+            FILL: if one.filled { FILLED } else { general::NONE },
         });
         let label = boxes[at].get_node("Label");
         if label.widget.text != one.label {

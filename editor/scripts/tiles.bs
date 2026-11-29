@@ -12,6 +12,7 @@ use selection;
 use signals;
 use util;
 use viewport;
+use words::asset_fields;
 use words::changes;
 use words::components;
 use words::dock_fields;
@@ -378,7 +379,7 @@ pub fn tileset(state: editor::State) -> Set? {
 /// A tile set's definition as its texture, tile size, columns and gaps; nil
 /// for one that names no texture or no size yet.
 pub fn set_of(definition: any) -> Set? {
-    let size = tile_extent(definition["tile_size"]);
+    let size = tile_extent(definition[asset_fields::TILE_SIZE]);
     let columns = definition["columns"].as_int();
     let texture = definition[panel_keys::TEXTURE].as_str();
     if size[0] <= 0.0 || size[1] <= 0.0 || columns < 1 || texture == "" {
