@@ -7,6 +7,7 @@ use anim;
 use animedit;
 use curves;
 use editor;
+use lanes;
 use style;
 use transport;
 use util;
@@ -101,7 +102,7 @@ pub struct View {
 pub fn view(state: editor::State, clip_definition: any) -> View {
     let length = math::max(if clip_definition == nil { 1.0 } else { anim::length(clip_definition) }, 1e-3);
     let x = keys_x(state) + half_mark(state);
-    let width = math::max(120.0, util::drawn_width(TIMELINE) - x - half_mark(state) - lane_padding(state) * 2.0);
+    let width = math::max(120.0, util::drawn_width(TIMELINE) - x - half_mark(state) - lane_padding(state) * 2.0 - lanes::SCROLL_BAR);
     let zoom = math::clamp(state.anim.zoom, 1.0, ZOOM_MOST);
     let span = length / zoom;
     let from = math::clamp(state.anim.from, 0.0, math::max(0.0, length - span));
@@ -305,12 +306,20 @@ fn fill_ruler(state: &mut editor::State, definition: any, at: View) {
         rule_items.push(scene::RepeatItem { key: "{index}", scene: RULE_SCENE });
     }
     let ticks = scene::repeat(scene::root().get_node(BODY + "/Ruler"), items);
+    let shown_end = -1e9;
     let rules = scene::repeat(scene::root().get_node(LANES + "/Rules"), rule_items);
     for index in 0..places.len() {
         let tick_x = at.x + x_of(at, places[index]);
         ticks[index].widget.text = if state.anim.frames { "{math::round(places[index] * fps) as int}" } else { util::fixed(places[index], 2) };
         ticks[index].patch_component(components::WIDGET, { dock_fields::INSET: [tick_x, 2.0, -1.0, -1.0] });
         rules[index].patch_component(components::WIDGET, { dock_fields::INSET: [tick_x, 0.0, -1.0, 0.0] });
+        // A label that would touch the one before it is left out; its rule stays.
+        let wide = math::max(ui::natural_size(ticks[index]).x, room);
+        let clear = tick_x >= shown_end;
+        ticks[index].set_visible(clear);
+        if clear {
+            shown_end = tick_x + wide;
+        }
     }
     let playhead = x_of(at, math::min(state.anim.time, at.length));
     let shown = playhead >= 0.0 && playhead <= at.width;
@@ -709,7 +718,8 @@ pub fn pointer_step(state: &mut editor::State) {
     }
     let ruler = ui::widget_rect(scene::root().get_node(BODY + "/Ruler"));
     let on_ruler = ruler != nil && inside(ruler.unwrap(), px, py) && across >= 0.0;
-    let on_lanes = inside(box, px, py) && across >= 0.0 && across <= at.width;
+    // Half a mark past either end still presses the key drawn there.
+    let on_lanes = inside(box, px, py) && across >= -half_mark(state) && across <= at.width + half_mark(state);
     let plot = ui::widget_rect(scene::root().get_node(BODY + "/Curves/Plot"));
     let on_plot = state.anim.curves && plot != nil && inside(plot.unwrap(), px, py);
     if on_lanes || on_ruler || on_plot {

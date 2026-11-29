@@ -1,6 +1,6 @@
 # The strip along the foot of the rail and the scene: which way the axes run,
-# the bottom dock's handle when it is folded, and the zoom. The strip is
-# chrome end to end, so a press anywhere on it is not the scene's.
+# the bottom dock's handle when it is folded, and the zoom. Between the pills
+# the pointer passes to the scene, so a gizmo there still takes a press.
 
 [[nodes]]
 id = "hud"
@@ -10,6 +10,7 @@ visible = false
 [nodes.widget]
 kind = "row"
 role = "header_stage"
+interactive = false
 absolute = true
 inset = [0.0, -1.0, 0.0, 0.0]
 # Against the strip's foot, so a pill is one gap above the bottom dock.
