@@ -325,6 +325,11 @@ mod imp {
     /// Why this install cannot replace itself, or None when it can. A screen
     /// asks before it offers the press; `install` refuses on the same answer.
     pub(crate) fn held() -> Option<String> {
+        // Unpacked beside a source build, a release leaves its editor and its
+        // native scripts where this binary's next run takes them for its own.
+        if crate::version::build_id().is_none() {
+            return Some("a source build updates with git and cargo, not in place".into());
+        }
         let exe = std::env::current_exe().ok()?;
         let install = exe.parent()?;
         // The archive has the layout of a plain download, not a bundle's, and
@@ -504,6 +509,16 @@ mod imp {
             super::source(tag, channel)
                 .expect("a tag or a channel needs no build id")
                 .base()
+        }
+
+        #[test]
+        fn a_source_build_is_never_replaced_in_place() {
+            assert!(
+                crate::version::build_id().is_none(),
+                "tests run a source build"
+            );
+            let why = super::held().expect("a source build is held");
+            assert!(why.contains("source build"), "{why}");
         }
 
         #[test]
