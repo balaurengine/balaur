@@ -639,13 +639,17 @@ fn asset_row(state: &mut editor::State, line: inspector::Line, spec: any, value:
         controls.push(pick_menu(line, icons::ui(icons::PICK_FONT), "Pick a font", fonts::choices(state), on_font_picked));
     }
     if directory != "" {
+        // An empty field has no file to copy: the button makes one in place.
+        let empty = !inline && reference == "";
         controls.push(ui::Control {
             kind: ui::WIDGET_BUTTON,
             role: roles::ICON_ACTION_FORM,
             text: "",
-            icon: if inline { icons::ui(command::SAVE) } else { icons::ui(icons::EMBED) },
+            icon: if inline { icons::ui(command::SAVE) } else if empty { icons::ui(icons::ADD) } else { icons::ui(icons::EMBED) },
             tooltip: if inline {
                 "Write this {asset_type} to {directory}/ and reference it"
+            } else if empty {
+                "A new {asset_type} on this node"
             } else {
                 "Copy this file's definition onto the node"
             },
@@ -686,9 +690,12 @@ fn on_font_picked(state: &mut editor::State, line: inspector::Line, _data: any, 
 
 fn on_asset_embed_or_save(state: &mut editor::State, line: inspector::Line, data: any, _value: any) {
     let reference = data[inspector_fields::REFERENCE].as_str();
+    let asset_type = line.spec[schema_fields::ASSET].as_str();
     if data[INLINE].as_bool() {
-        let asset_type = line.spec[schema_fields::ASSET].as_str();
         promote_asset(state, line.at, asset_type, assets::directory(asset_type), reference);
+    } else if reference == "" {
+        inspector::write_at(state, line.at, { fields::TYPE: asset_type });
+        log::info("a new {asset_type} on {model::selected_node(state).name()}");
     } else {
         inline_asset(state, line.at, reference);
     }
