@@ -483,6 +483,7 @@ pub(crate) struct EguiOptions {
     pub(crate) angle_degrees: f32,
     pub(crate) angle_origin: [f32; 2],
     pub(crate) alt_text: SmolStr,
+    pub(crate) pixelated: bool,
     pub(crate) popup_gap: f32,
     pub(crate) popup_width: f32,
     pub(crate) placement_fallbacks: Vec<SmolStr>,

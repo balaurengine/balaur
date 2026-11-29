@@ -1,0 +1,3 @@
+# Tiled under a picture by its region, square texels at any zoom.
+filter = "nearest"
+repeat = "repeat"

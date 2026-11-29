@@ -44,6 +44,32 @@ pub(crate) fn texture_of(
     Ok(upload(&state, ctx, path, color, sampler))
 }
 
+/// `texture_of`, or with `pixelated` a copy of it whose texels stay square when
+/// enlarged, kept beside it under its own key.
+pub(crate) fn texture_sampled(
+    eng: &Engine,
+    ctx: &egui::Context,
+    path: &str,
+    pixelated: bool,
+) -> anyhow::Result<egui::TextureHandle> {
+    if !pixelated || crate::pictures::is_picture(path) {
+        return texture_of(eng, ctx, path);
+    }
+    let key = format!("{path}{PIXELATED}");
+    let state = eng.resource::<UiState>();
+    let cached = state.borrow().textures.get(&key).cloned();
+    if let Some(found) = cached {
+        return Ok(found);
+    }
+    let (bytes, settings) = read(eng, path)?;
+    let mut sampler = options(&settings);
+    sampler.magnification = egui::TextureFilter::Nearest;
+    Ok(upload(&state, ctx, &key, decoded(&bytes, &settings)?, sampler))
+}
+
+/// What a pixelated copy's key ends with: no path holds it.
+const PIXELATED: &str = "\u{0}pixelated";
+
 /// A picture decoding on a worker thread, and the sampler it goes up with.
 pub(crate) type Decoding = (
     std::sync::mpsc::Receiver<anyhow::Result<egui::ColorImage>>,

@@ -595,6 +595,8 @@ pub(crate) struct WidgetImage {
     pub(crate) angle_origin: [f32; 2],
     /// Text an `image` draws in place of a picture that will not load
     pub(crate) alt_text: SmolStr,
+    /// Draw an `image`'s texels as squares when it is enlarged, whatever its import filter says, as CSS's `image-rendering: pixelated`: what a picture viewer zooming into pixel art wants
+    pub(crate) pixelated: bool,
 }
 
 impl Beside for WidgetImage {
@@ -611,6 +613,7 @@ impl Beside for WidgetImage {
         angle_degrees => egui(widget).angle_degrees = held.angle_degrees;
         angle_origin => egui(widget).angle_origin = held.angle_origin;
         alt_text => egui(widget).alt_text = held.alt_text.clone();
+        pixelated => egui(widget).pixelated = held.pixelated;
     }
 }
 

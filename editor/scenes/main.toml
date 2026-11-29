@@ -1200,10 +1200,10 @@ name = "Frame"
 parent = "viewer_picture"
 [nodes.widget]
 kind = "stack"
+anchor = "center"
 interactive = false
 padding = 0.0
 fill = "none"
-absolute = true
 
 [[nodes]]
 id = "viewer_checker"
@@ -1227,6 +1227,7 @@ anchor = "fill"
 interactive = false
 [nodes.widget_image]
 fit = "fill"
+pixelated = true
 
 # A line per cell edge once a pixel is big enough to see, and the boxes an
 # asset editor draws over the picture: frames, tiles, slices.

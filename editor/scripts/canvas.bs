@@ -2,6 +2,7 @@
 // pointer, a drag pans, and a pixel grid shows once a pixel is 8 wide.
 
 use editor;
+use signals;
 use words::components;
 use words::dock_fields;
 use words::general;
@@ -15,8 +16,11 @@ const GRID_CELL: float = 16.0;
 const GRID_FROM: float = 8.0;
 
 const WHEEL_STEP: float = 1.15;
+// The room a fitted picture leaves round it, in design pixels.
+const FIT_MARGIN: float = 24.0;
 // What a `view_pointer` says the pointer did.
 const WHEEL: str = "wheel";
+const OFFSET: str = "offset";
 const MOVE: str = "move";
 const FILL: str = "fill";
 const STROKE_KEY: str = "stroke";
@@ -68,16 +72,18 @@ pub fn frame(state: &mut editor::State, host: Node, path: str, pixels: Vec2) {
         return;
     }
     let space = drawn.unwrap();
-    let fit = math::min(space.width / pixels.x, space.height / pixels.y);
+    let fit = math::min((space.width - 2.0 * FIT_MARGIN) / pixels.x, (space.height - 2.0 * FIT_MARGIN) / pixels.y);
     let scale = if held.scale > 0.0 { held.scale } else { fit };
+    let before = held.drawn;
     held.drawn = scale;
     let width = pixels.x * scale;
     let height = pixels.y * scale;
-    let left = (space.width - width) / 2.0 + held.pan.x;
-    let top = (space.height - height) / 2.0 + held.pan.y;
-    held.origin = vec2(space.x + left, space.y + top);
+    held.origin = vec2(space.x + (space.width - width) / 2.0 + held.pan.x, space.y + (space.height - height) / 2.0 + held.pan.y);
     let frame = room.get_node("Frame");
-    frame.patch_component(components::WIDGET, { dock_fields::INSET: [left, top, -1.0, -1.0], layout_fields::WIDTH: width, layout_fields::HEIGHT: height });
+    frame.patch_component(components::WIDGET, { OFFSET: [held.pan.x, held.pan.y], layout_fields::WIDTH: width, layout_fields::HEIGHT: height });
+    if scale != before {
+        signals::inspector(state);
+    }
     let shown = frame.get_node("Shown");
     if shown.widget_image.image != path {
         shown.widget_image.image = path;

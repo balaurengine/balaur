@@ -57,7 +57,7 @@ pub(crate) fn image(ui: &mut egui::Ui, at: &mut Painting<'_>, index: usize) {
         egui::Sense::hover()
     });
     let ctx = ui.ctx().clone();
-    let texture = match crate::images::texture_of(at.eng, &ctx, &widget.source) {
+    let texture = match crate::images::texture_sampled(at.eng, &ctx, &widget.source, widget.egui.pixelated) {
         Ok(texture) => texture,
         Err(err) => {
             warn_once(&widget.source, &err);

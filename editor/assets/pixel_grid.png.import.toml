@@ -1,0 +1,3 @@
+# Tiled over a picture by its region, a line per pixel edge.
+filter = "nearest"
+repeat = "repeat"

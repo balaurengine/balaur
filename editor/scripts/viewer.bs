@@ -386,7 +386,11 @@ fn family_faces(state: editor::State, family: str) -> [str] {
 
 fn weight(path: str) -> str {
     let size = fs::size(path);
-    if size == nil { "" } else { "{math::round(size.unwrap() as float / BYTES_PER_KB) as int} KB" }
+    if size == nil {
+        return "";
+    }
+    let bytes = size.unwrap();
+    if bytes < BYTES_PER_KB as int { "{bytes} bytes" } else { "{math::round(bytes as float / BYTES_PER_KB) as int} KB" }
 }
 
 pub fn strip_pressed(state: &mut editor::State, _group: str, key: str) {
