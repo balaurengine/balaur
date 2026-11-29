@@ -668,6 +668,24 @@ fn a_feature_changes_the_glyphs_it_names() {
 }
 
 #[test]
+fn a_texts_own_feature_overrides_the_fonts() {
+    let off = || vec![Feature::parse("liga=0").unwrap()];
+    let (_, ligature) = shaped_with("office", |_| {});
+    let (_, apart) = shaped_with("office", |r| r.options.features = off());
+    assert!(apart.quads.len() > ligature.quads.len());
+    let (_, back_on) = shaped_in(
+        "office",
+        0,
+        FontSettings {
+            features: off(),
+            ..FontSettings::default()
+        },
+        |r| r.options.features = vec![Feature::parse("liga").unwrap()],
+    );
+    assert_eq!(back_on.quads.len(), ligature.quads.len());
+}
+
+#[test]
 fn a_font_shapes_in_its_own_face() {
     let mono = |text: &str| {
         shaped_in(text, MONO, FontSettings::default(), |_| {})

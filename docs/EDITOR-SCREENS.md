@@ -324,8 +324,8 @@ is the Inspector's.
 
 | File | Editor | Picks into the Inspector |
 |---|---|---|
-| image | zoom canvas, pixel grid past 8× | size, scale, pixel and colour under the pointer |
-| font | Sample, Glyphs | family, style, metrics, features, faces of the family |
+| image | zoom canvas, pixel grid past 8×, RGB, R, G, B, A, Mip | size, scale, pixel and colour under the pointer, the mip level's size |
+| font | Sample, Glyphs, a chip per OpenType feature | family, style, metrics, features, faces of the family |
 | sound | waveform per channel, Play, Stop | length, rate, channels |
 | model | the preview scene | meshes and triangles, materials, joints, clips |
 | `sprite_sheet` | frames boxed and numbered, Tags, Slices dragged with their centre and pivot, Cut | the frame, tag or slice clicked |

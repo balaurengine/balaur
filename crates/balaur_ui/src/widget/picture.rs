@@ -57,29 +57,33 @@ pub(crate) fn image(ui: &mut egui::Ui, at: &mut Painting<'_>, index: usize) {
         egui::Sense::hover()
     });
     let ctx = ui.ctx().clone();
-    let texture =
-        match crate::images::texture_sampled(at.eng, &ctx, &widget.source, widget.egui.pixelated) {
-            Ok(texture) => texture,
-            Err(err) => {
-                warn_once(&widget.source, &err);
-                if !widget.egui.alt_text.is_empty() {
-                    let look = at.look(index);
-                    crate::theme::asked_of_egui(&widget.egui.alt_text);
-                    let words = egui::RichText::new(widget.egui.alt_text.as_str())
-                        .font(look.font.clone())
-                        .color(look.ink);
-                    let galley = egui::WidgetText::from(words).into_galley(
-                        ui,
-                        None,
-                        ui.available_width(),
-                        egui::TextStyle::Body,
-                    );
-                    let (rect, _) = ui.allocate_exact_size(galley.size(), egui::Sense::hover());
-                    Brush::of(ui).galley(rect.min, galley, look.ink);
-                }
-                return;
+    let view = crate::images::View {
+        pixelated: widget.egui.pixelated,
+        channels: &widget.egui.channels,
+        mip_level: widget.egui.mip_level,
+    };
+    let texture = match crate::images::texture_viewed(at.eng, &ctx, &widget.source, view) {
+        Ok(texture) => texture,
+        Err(err) => {
+            warn_once(&widget.source, &err);
+            if !widget.egui.alt_text.is_empty() {
+                let look = at.look(index);
+                crate::theme::asked_of_egui(&widget.egui.alt_text);
+                let words = egui::RichText::new(widget.egui.alt_text.as_str())
+                    .font(look.font.clone())
+                    .color(look.ink);
+                let galley = egui::WidgetText::from(words).into_galley(
+                    ui,
+                    None,
+                    ui.available_width(),
+                    egui::TextStyle::Body,
+                );
+                let (rect, _) = ui.allocate_exact_size(galley.size(), egui::Sense::hover());
+                Brush::of(ui).galley(rect.min, galley, look.ink);
             }
-        };
+            return;
+        }
+    };
     let style = at.style(index);
     let o = &widget.egui;
     let tint = crate::widget::node::rgba_color(o.tint);

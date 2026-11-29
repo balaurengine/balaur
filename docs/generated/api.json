@@ -15822,7 +15822,9 @@
       "angle_degrees",
       "angle_origin",
       "alt_text",
-      "pixelated"
+      "pixelated",
+      "channels",
+      "mip_level"
     ],
     "widget_layout": [
       "gap",
@@ -15932,7 +15934,8 @@
       "line_break",
       "tab_size",
       "selectable",
-      "text_background"
+      "text_background",
+      "font_features"
     ],
     "widget_window": [
       "open",
@@ -26636,6 +26639,18 @@
         "description": "The point an `image` turns about, as fractions of its box from the top left: `[0.5, 0.5]` is its middle",
         "type": "vec2"
       },
+      "channels": {
+        "default": "",
+        "description": "The one channel an `image` shows, as grey: `r`, `g`, `b`, or `a` for its alpha. Empty draws its colour",
+        "options": [
+          "",
+          "r",
+          "g",
+          "b",
+          "a"
+        ],
+        "type": "enum"
+      },
       "fit": {
         "default": "",
         "description": "How an `image` sits in the box it was given: `contain` and `cover` keep its shape, `fill` stretches, `none` leaves it its own size, centred. Empty lets the picture decide the box instead",
@@ -26652,6 +26667,13 @@
         "default": "",
         "description": "The project-relative picture an `image` draws, or the name `ui::picture` gave one made from bytes",
         "type": "string"
+      },
+      "mip_level": {
+        "default": 0,
+        "description": "The mip level an `image` draws over its own box: 1 is half its size each way, read by averaging, as the import's chain would make it. 0 is the picture itself; past the last level draws the last",
+        "max": 16,
+        "min": 0,
+        "type": "int"
       },
       "pixelated": {
         "default": false,
@@ -27396,6 +27418,15 @@
       }
     },
     "widget_text": {
+      "font_features": {
+        "default": [],
+        "description": "OpenType features the text is shaped with, over its font's own: `smcp` turns one on, `liga=0` turns one off, `salt=2` picks an alternate. A `label` and a `button` shape with them",
+        "of": {
+          "default": "",
+          "type": "string"
+        },
+        "type": "list"
+      },
       "line_break": {
         "default": "word_smart",
         "description": "Where a wrapped line may break",

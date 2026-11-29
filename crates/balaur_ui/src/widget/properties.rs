@@ -156,6 +156,8 @@ words! {
     Flow = w::flow::ALL;
     /// How an image sits in its box.
     Fit = w::FITS;
+    /// The channel an image shows alone.
+    Channel = w::channel::ALL;
     /// A slider's handle.
     Handle = w::HANDLES;
     /// Upright, italic or slanted.

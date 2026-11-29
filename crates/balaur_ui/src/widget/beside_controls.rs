@@ -153,6 +153,8 @@ pub(crate) struct WidgetText {
     /// A wash behind the text of the kinds egui draws, a `checkbox`, `dropdown`, `menu`, `tabs`, `panel` and the like, where a `label` and a `button` shape their own; alpha 0 is none
     #[property(color, default = [0.0, 0.0, 0.0, 0.0])]
     pub(crate) text_background: [f32; 4],
+    /// OpenType features the text is shaped with, over its font's own: `smcp` turns one on, `liga=0` turns one off, `salt=2` picks an alternate. A `label` and a `button` shape with them
+    pub(crate) font_features: Vec<SmolStr>,
 }
 
 impl Beside for WidgetText {
@@ -187,6 +189,25 @@ impl Beside for WidgetText {
         tab_size => look(widget).options.tab_size = tab_stops(held.tab_size);
         selectable => widget.selectable = held.selectable;
         text_background => look(widget).background = color_of(held.text_background);
+        font_features => look(widget).options.features = held
+            .font_features
+            .iter()
+            .filter_map(|one| balaur_text::Feature::parse(one))
+            .collect();
+    }
+
+    /// A feature that is not a four-letter tag with an optional value.
+    fn check(&self) -> Result<()> {
+        if let Some(bad) = self
+            .font_features
+            .iter()
+            .find(|one| balaur_text::Feature::parse(one).is_none())
+        {
+            anyhow::bail!(
+                "widget_text: `font_features` `{bad}` is not an OpenType feature, as `smcp` or `liga=0`"
+            );
+        }
+        Ok(())
     }
 }
 

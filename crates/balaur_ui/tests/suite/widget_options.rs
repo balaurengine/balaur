@@ -1013,3 +1013,78 @@ fn a_dialog_makes_room_for_a_line_that_wraps() {
         );
     }
 }
+
+#[test]
+fn a_labels_font_features_change_the_glyphs_it_draws() {
+    let vertices = |features: toml::Value| {
+        let mut params = toml::toml! { kind = "label" text = "office affine" x = 0.0 y = 0.0 };
+        params.insert(
+            "widget_text".into(),
+            toml::Value::Table(toml::toml! { font_features = features }),
+        );
+        let (_dir, _app, _, _, out) = drawn(&params.into());
+        meshes(&out)
+            .iter()
+            .map(|mesh| mesh.vertices.len())
+            .sum::<usize>()
+    };
+    let shaped = vertices(toml::Value::Array(vec![]));
+    let apart = vertices(toml::Value::Array(vec!["liga=0".into()]));
+    assert!(
+        apart > shaped,
+        "liga=0 kept the ligatures: {apart} against {shaped}"
+    );
+}
+
+#[test]
+fn a_font_feature_that_is_no_tag_is_refused() {
+    let (_dir, app) = app();
+    let node = balaur::scene::spawn_node(&mut app.engine.world_mut(), "L", app.engine.root());
+    balaur::components::add(
+        &app.engine,
+        node,
+        "widget",
+        Some(&toml::toml! { kind = "label" }.into()),
+    )
+    .unwrap();
+    let err = balaur::components::add(
+        &app.engine,
+        node,
+        "widget_text",
+        Some(&toml::toml! { font_features = ["ligatures"] }.into()),
+    )
+    .expect_err("no four-letter tag");
+    assert!(format!("{err:#}").contains("font_features"), "{err:#}");
+}
+
+#[test]
+fn an_images_channel_and_mip_level_are_rows_it_takes() {
+    let (_dir, app) = app();
+    let node = balaur::scene::spawn_node(&mut app.engine.world_mut(), "I", app.engine.root());
+    balaur::components::add(
+        &app.engine,
+        node,
+        "widget",
+        Some(&toml::toml! { kind = "image" }.into()),
+    )
+    .unwrap();
+    balaur::components::add(
+        &app.engine,
+        node,
+        "widget_image",
+        Some(&toml::toml! { channels = "a" mip_level = 2 }.into()),
+    )
+    .unwrap();
+    assert_eq!(
+        beside_property(&app, node, "widget_image", "channels").as_str(),
+        Some("a")
+    );
+    let err = balaur::components::add(
+        &app.engine,
+        node,
+        "widget_image",
+        Some(&toml::toml! { channels = "rgb" }.into()),
+    )
+    .expect_err("no such channel");
+    assert!(format!("{err:#}").contains("rgb"), "{err:#}");
+}

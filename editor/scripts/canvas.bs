@@ -39,15 +39,17 @@ pub const RELEASE: str = "release";
 pub const RIGHT_PRESS: str = "right_press";
 
 /// The canvas's own state: the scale picked (0 fits), the pan from the
-/// fitted centre, the pointer's last place, whether a drag pans, and the
-/// picture's own pixel size and where it was drawn, the room it is drawn in,
-/// and where a left drag started.
+/// fitted centre, the pointer's last place, whether a drag pans, the channel
+/// and mip level drawn, the picture's own pixel size and where it was drawn,
+/// the room it is drawn in, and where a left drag started.
 pub class CanvasState {
     internal scale: float,
     internal pan: Vec2,
     internal pointer: Vec2?,
     internal panning: bool,
     internal grid: bool,
+    internal channel: str,
+    internal mip: int,
     internal pixels: Vec2,
     internal origin: Vec2,
     internal drawn: float,
@@ -56,7 +58,7 @@ pub class CanvasState {
 }
 
 pub fn state() -> CanvasState {
-    CanvasState { scale: 0.0, pan: vec2(0.0, 0.0), pointer: nil, panning: false, grid: true, pixels: vec2(0.0, 0.0), origin: vec2(0.0, 0.0), drawn: 1.0, room: [], press: nil }
+    CanvasState { scale: 0.0, pan: vec2(0.0, 0.0), pointer: nil, panning: false, grid: true, channel: "", mip: 0, pixels: vec2(0.0, 0.0), origin: vec2(0.0, 0.0), drawn: 1.0, room: [], press: nil }
 }
 
 /// Back to fitted and centred: what a newly shown picture starts at.
@@ -77,6 +79,17 @@ pub fn frame(state: &mut editor::State, host: Node, path: str, pixels: Vec2) {
     let drawn = ui::widget_rect(room);
     let held = state.viewer.canvas;
     held.pixels = pixels;
+    let shown = room.get_node("Frame/Shown");
+    if shown.widget_image.image != path {
+        shown.widget_image.image = path;
+    }
+    if shown.widget_image.channels != held.channel {
+        shown.widget_image.channels = held.channel;
+    }
+    // A mip level is drawn over the picture's own box, so its pixel grid is not this one.
+    if shown.widget_image.mip_level != held.mip {
+        shown.widget_image.mip_level = held.mip;
+    }
     if pixels.x <= 0.0 || pixels.y <= 0.0 || drawn == nil {
         return;
     }
@@ -94,13 +107,9 @@ pub fn frame(state: &mut editor::State, host: Node, path: str, pixels: Vec2) {
     if scale != before {
         signals::inspector(state);
     }
-    let shown = frame.get_node("Shown");
-    if shown.widget_image.image != path {
-        shown.widget_image.image = path;
-    }
     frame.get_node("Checker").widget_image.region = [0.0, 0.0, width, height];
     let grid = frame.get_node("Grid");
-    let lined = held.grid && scale >= GRID_FROM;
+    let lined = held.grid && scale >= GRID_FROM && held.mip == 0;
     grid.set_visible(lined);
     if lined {
         if grid.widget_image.image != GRID_PICTURE {

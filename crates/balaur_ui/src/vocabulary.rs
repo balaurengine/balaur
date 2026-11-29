@@ -86,6 +86,14 @@ pub(crate) mod words {
     /// closed set: no alpha, no wrapping.
     pub(crate) const NONE: &str = "none";
     pub(crate) const FITS: &[&str] = &["", CONTAIN, COVER, FILL, NONE_FIT];
+    /// The channel an `image` shows alone, as grey; empty draws its colour.
+    pub(crate) mod channel {
+        pub(crate) const RED: &str = "r";
+        pub(crate) const GREEN: &str = "g";
+        pub(crate) const BLUE: &str = "b";
+        pub(crate) const ALPHA: &str = "a";
+        pub(crate) const ALL: &[&str] = &["", RED, GREEN, BLUE, ALPHA];
+    }
 
     pub(crate) const TOP_LEFT: &str = "top_left";
     pub(crate) const TOP_RIGHT: &str = "top_right";

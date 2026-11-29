@@ -2836,7 +2836,7 @@ The rows a `grid` reads: its tracks and its named areas.
 
 ### `widget_image`
 
-`ui` · 9 properties
+`ui` · 11 properties
 
 The rows an `image` reads: its picture, the part of it drawn and how it sits in its box.
 
@@ -2852,6 +2852,8 @@ The rows an `image` reads: its picture, the part of it drawn and how it sits in 
 <tr><td><code>angle_origin</code></td><td>vec2</td><td><code>[0.5, 0.5]</code></td><td>The point an `image` turns about, as fractions of its box from the top left: `[0.5, 0.5]` is its middle</td></tr>
 <tr><td><code>alt_text</code></td><td>string</td><td>—</td><td>Text an `image` draws in place of a picture that will not load</td></tr>
 <tr><td><code>pixelated</code></td><td>bool</td><td><code>false</code></td><td>Draw an `image`&#x27;s texels as squares when it is enlarged, whatever its import filter says, as CSS&#x27;s `image-rendering: pixelated`: what a picture viewer zooming into pixel art wants</td></tr>
+<tr><td><code>channels</code></td><td>enum</td><td>—</td><td>The one channel an `image` shows, as grey: `r`, `g`, `b`, or `a` for its alpha. Empty draws its colour One of <code></code>, <code>r</code>, <code>g</code>, <code>b</code>, <code>a</code>.</td></tr>
+<tr><td><code>mip_level</code></td><td>int</td><td><code>0</code></td><td>The mip level an `image` draws over its own box: 1 is half its size each way, read by averaging, as the import&#x27;s chain would make it. 0 is the picture itself; past the last level draws the last Range 0–16.</td></tr>
 </tbody>
 </table>
 
@@ -3054,7 +3056,7 @@ The row a `tabs` reads: which child it shows.
 
 ### `widget_text`
 
-`ui` · 11 properties
+`ui` · 12 properties
 
 The rows a kind drawing a caption reads: how its lines sit, break and are cut, and what the reader may do to them.
 
@@ -3072,6 +3074,7 @@ The rows a kind drawing a caption reads: how its lines sit, break and are cut, a
 <tr><td><code>tab_size</code></td><td>int</td><td><code>8</code></td><td>Spaces between tab stops Range 1–64.</td></tr>
 <tr><td><code>selectable</code></td><td>bool</td><td><code>false</code></td><td>Let a drag over this label select its text, and the platform&#x27;s copy key take it</td></tr>
 <tr><td><code>text_background</code></td><td>color</td><td><code>[0.0, 0.0, 0.0, 0.0]</code></td><td>A wash behind the text of the kinds egui draws, a `checkbox`, `dropdown`, `menu`, `tabs`, `panel` and the like, where a `label` and a `button` shape their own; alpha 0 is none</td></tr>
+<tr><td><code>font_features</code></td><td>list of string</td><td><code>[]</code></td><td>OpenType features the text is shaped with, over its font&#x27;s own: `smcp` turns one on, `liga=0` turns one off, `salt=2` picks an alternate. A `label` and a `button` shape with them</td></tr>
 </tbody>
 </table>
 

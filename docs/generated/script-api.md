@@ -63,8 +63,7 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`task`](#task) | 3 | 0 |
 | [`toml`](#toml) | 3 | 0 |
 | [`types`](#types) | 0 | 8 |
-| [`ui`](#ui) | 45 | 66 |
-| [`ui`](#ui) | 44 | 67 |
+| [`ui`](#ui) | 45 | 67 |
 | [`websocket`](#websocket) | 6 | 9 |
 | [`window`](#window) | 8 | 0 |
 

@@ -743,6 +743,7 @@ fn options_of(shaping: &Shaping) -> balaur_text::Options {
         max_lines: shaping.max_lines,
         max_height: positive(shaping.max_height),
         tab_size: shaping.tab_size,
+        features: Vec::new(),
     }
 }
 

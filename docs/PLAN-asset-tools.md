@@ -21,8 +21,6 @@ clip or an `animation_library` file: steps 11 to 16a below.
 
 What is left, by step:
 
-- **7.** Mip levels, and a channel mask on `widget_image` (question 3).
-- **8.** A toggle per OpenType feature: a widget names no features yet.
 - **9.** A loop region between two times, and volume.
 - **10.** Playing a model's clip: the preview scene has no player yet.
 - **19.** A `rules` terrain's tiles, and each rule's `chance`, are written in
@@ -111,14 +109,16 @@ The frame, for any asset:
 7. **Image.** On the canvas: a colour and alpha toggle per channel, the
    pixel under the pointer with its colour, and the mip levels. A side note
    says how the sidecar reads it: `filter`, `pixels_per_unit`, the atlas it
-   lands in. Needs a host call for one pixel's colour, and a channel mask on
-   `widget_image`.
+   lands in. Built: R, G, B and A chips beside RGB set `widget_image`'s
+   `channels`, and the Mip chip steps its `mip_level`, a level averaged
+   down from the file, with the level's size in the Inspector.
 8. **Font.** The typed sample stays, at its three sizes. Below it come a
    grid of every glyph the face holds, the scripts it covers, its metrics
    (ascent, descent, line gap), the other faces of its family under
    `fonts/`, and a toggle per OpenType feature it carries. A `.fnt` face
    shows its pages. Needs a host call for a face's family, metrics, coverage
-   and features.
+   and features. Built: a chip per feature `ui::font_info` lists sets a
+   label's `font_features` on the three sample lines.
 9. **Audio.** A waveform per channel, drawn from a host call returning a
    file's peaks at a given width, with the transport's playhead over it.
    Adds a loop region to play between, volume and the import sidecar's
@@ -315,9 +315,8 @@ The frame, for any asset:
 2. **Starting values.** A type without a schema (`tileset`, `sprite_sheet`,
    `animation_library`) has no defaults to start from. Each could register
    a starting table, or the editor could keep one per type.
-3. **Channel view.** A mask on `widget_image`, or a material over the
-   picture. The mask is the smaller primitive; a material also covers mip
-   and colour-space views.
+3. **Channel view.** Settled: `channels` and `mip_level` on `widget_image`.
+   A colour-space view would still need a material over the picture.
 4. **Changing the file itself.** Painting pixels, trimming a sound or
    editing a glyph is an image, sound or font editor's work. Whether any of
    it belongs here is undecided.

@@ -1,5 +1,5 @@
 // Asset documents: New, rows, undo and the text beside; the sheet and tile
-// set editors cut, pick, drag slices, edit collision and paint terrains.
+// set editors; and the image and font viewers' chips.
 
 use assetdoc;
 use center;
@@ -12,6 +12,7 @@ use sheetedit;
 use shell;
 use canvas;
 use tilesetedit;
+use util;
 use strip;
 use util;
 use viewer;
@@ -39,6 +40,13 @@ const QUARTERS: str = "quarters";
 const FIRST_TILE: str = "first_tile";
 // Drawn this many times over, a handle reaches less than a pixel.
 const ZOOMED: float = 8.0;
+const FACE: str = "text/fonts/SourceSans3-Regular.ttf";
+const FACE_COPY: str = "selftest-face.ttf";
+const VIEWER: str = "Editor/Shell/Body/Centre/UpperRow/Stack/Upper/Work/Canvas/Stage/Viewer";
+const SHOWN: str = "/Body/Main/Picture/Stage/Frame/Shown";
+const LARGE: str = "/Body/Main/Sample/Column/Large";
+const LIGATURES: str = "liga";
+const MIP_ROW: str = "Mip level";
 
 pub fn asset_docs(state: &mut editor::State) {
     let types = assets::types();
@@ -53,7 +61,11 @@ pub fn asset_docs(state: &mut editor::State) {
     fs::copy(examples.unwrap() + "/" + PICTURE, state.game_root + "/" + COPIED);
     sprite_sheet(state);
     tile_set(state);
+    image_view(state);
     fs::remove(state.game_root + "/" + COPIED);
+    fs::copy(examples.unwrap() + "/" + FACE, state.game_root + "/" + FACE_COPY);
+    font_features(state);
+    fs::remove(state.game_root + "/" + FACE_COPY);
 }
 
 // A physics material made from nothing, a row written, undone and redone.
@@ -242,4 +254,56 @@ fn terrain_paint(state: &mut editor::State) {
     tilesetedit::pressed(state, "terrain:0");
     tilesetedit::clicked(state, vec2(1.0, 1.0));
     selftest::check(state.asset.focus.len() == 2 && state.asset.focus[0].as_str() == TILES, "with no terrain picked a click picks the tile");
+}
+
+// A channel chip draws that channel alone, and the Mip chip steps down the
+// chain and round to the picture itself.
+fn image_view(state: &mut editor::State) {
+    documents::open_path(state, COPIED);
+    center::modes(state);
+    viewer::fill(state);
+    let shown = scene::root().get_node(VIEWER + SHOWN);
+    selftest::check(viewer::up(state) && shown.widget_image.image != "", "the picture opens in the image viewer");
+    viewer::strip_pressed(state, strip::MODES, viewer::CHANNEL_CHIP + viewer::ALPHA);
+    selftest::check(shown.widget_image.channels == viewer::ALPHA, "the A chip draws the alpha alone");
+    viewer::strip_pressed(state, strip::MODES, viewer::CHANNEL_CHIP);
+    selftest::check(shown.widget_image.channels == "", "and RGB draws the colour again");
+    let pixels = render::texture_size(state.game_root + "/" + COPIED);
+    viewer::strip_pressed(state, strip::VIEW, viewer::MIP_CHIP);
+    let half = viewer::mip_size(pixels, 1);
+    selftest::check(shown.widget_image.mip_level == 1 && fact(state, MIP_ROW).ends_with("{half.x as int} × {half.y as int}"), "the Mip chip draws level 1, its size in the Inspector ({fact(state, MIP_ROW)})");
+    for _ in 1..viewer::mip_levels(pixels) {
+        viewer::strip_pressed(state, strip::VIEW, viewer::MIP_CHIP);
+    }
+    selftest::check(shown.widget_image.mip_level == 0, "and past the last level it is the picture again");
+    documents::close(state, documents::file_id(COPIED));
+}
+
+// A feature's chip turns it on or off on the three sample lines.
+fn font_features(state: &mut editor::State) {
+    documents::open_path(state, FACE_COPY);
+    center::modes(state);
+    viewer::fill(state);
+    let read = ui::font_info(state.game_root + "/" + FACE_COPY);
+    let tags = if read == nil { [] } else { read.unwrap().features };
+    selftest::check(tags.len() > 0 && viewer::up(state), "the face opens with its features ({tags.len()})");
+    let large = scene::root().get_node(VIEWER + LARGE);
+    selftest::check(viewer::feature_on(state, LIGATURES) && util::list_or_empty(large.widget_text.font_features).len() == 0, "ligatures start on, the shaper's own");
+    viewer::strip_pressed(state, strip::TOGGLES, viewer::FEATURE_CHIP + LIGATURES);
+    let shaped = util::list_or_empty(large.widget_text.font_features);
+    selftest::check(!viewer::feature_on(state, LIGATURES) && shaped.len() == 1 && shaped[0].as_str() == LIGATURES + "=0", "the liga chip turns ligatures off ({util::join(shaped, " ")})");
+    viewer::strip_pressed(state, strip::TOGGLES, viewer::FEATURE_CHIP + LIGATURES);
+    selftest::check(util::list_or_empty(large.widget_text.font_features).len() == 0, "and on again");
+    documents::close(state, documents::file_id(FACE_COPY));
+    viewer::fill(state);
+}
+
+// The Inspector's value for a file's row, or "".
+fn fact(state: editor::State, label: str) -> str {
+    for row in viewer::facts(state) {
+        if row[0] == label {
+            return row[1];
+        }
+    }
+    ""
 }

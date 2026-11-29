@@ -31,8 +31,8 @@ use crate::widget::beside_controls::{
 use crate::widget::graph::WidgetGraph;
 use crate::widget::node::{EguiOptions, Widget, WidgetFields};
 use crate::widget::properties::{
-    Alpha, Axis, Clamp, CloseOn, Cursor, DragScroll, Fit, Handle, LineBreak, NumberFormat, Numeral,
-    Placement, Scrollbar, SharedProperties, SidePlacement, TextAlign, WidgetProperties,
+    Alpha, Axis, Channel, Clamp, CloseOn, Cursor, DragScroll, Fit, Handle, LineBreak, NumberFormat,
+    Numeral, Placement, Scrollbar, SharedProperties, SidePlacement, TextAlign, WidgetProperties,
 };
 
 /// A component beside `widget`, read by the kinds `reads` names.
@@ -598,6 +598,11 @@ pub(crate) struct WidgetImage {
     pub(crate) alt_text: SmolStr,
     /// Draw an `image`'s texels as squares when it is enlarged, whatever its import filter says, as CSS's `image-rendering: pixelated`: what a picture viewer zooming into pixel art wants
     pub(crate) pixelated: bool,
+    /// The one channel an `image` shows, as grey: `r`, `g`, `b`, or `a` for its alpha. Empty draws its colour
+    pub(crate) channels: Channel,
+    /// The mip level an `image` draws over its own box: 1 is half its size each way, read by averaging, as the import's chain would make it. 0 is the picture itself; past the last level draws the last
+    #[property(min = 0, max = 16)]
+    pub(crate) mip_level: i64,
 }
 
 impl Beside for WidgetImage {
@@ -615,6 +620,8 @@ impl Beside for WidgetImage {
         angle_origin => egui(widget).angle_origin = held.angle_origin;
         alt_text => egui(widget).alt_text = held.alt_text.clone();
         pixelated => egui(widget).pixelated = held.pixelated;
+        channels => egui(widget).channels = held.channels.0.clone();
+        mip_level => egui(widget).mip_level = u32::try_from(held.mip_level.clamp(0, 16)).unwrap_or(0);
     }
 }
 
