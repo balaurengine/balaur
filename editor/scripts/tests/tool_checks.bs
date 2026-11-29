@@ -80,7 +80,7 @@ pub fn rigging(state: &mut editor::State) {
     selftest::check(found_rotation, "keying {bone_name} writes a rotation track at '{target}'");
     selftest::check(!positioned, "a bone keys no position track");
     timeline::fill(state);
-    let head = scene::root().get_node("Editor/Shell/Body/Centre/Bottom/Timeline/Body/Head/Clips");
+    let head = scene::root().get_node("Editor/Shell/Body/Centre/Bottom/Timeline/Body/HeadScroll/Head/Clips");
     let says = if head.is_valid() { head.widget.text } else { "" };
     let lives = if head.is_valid() { head.widget.tooltip } else { "" };
     selftest::check(says != "" && lives != "", "the Timeline's picker names the keyed clip and where it lives ('{says}', '{lives}')");

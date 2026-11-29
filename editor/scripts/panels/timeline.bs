@@ -53,9 +53,14 @@ impl Timeline {
         self.editor.unwrap().timeline_renamed(value.as_str());
     }
 
-    /// A lane's mute, solo, move or remove: its lane is the head's row.
-    pub fn lane_pressed(_value: any, node: Node) {
-        self.editor.unwrap().timeline_lane_pressed(node.parent().parent().name(), node.name());
+    /// A lane's menu picked: its lane is the head's row.
+    pub fn lane_picked(value: any, node: Node) {
+        self.editor.unwrap().timeline_lane_pressed(node.parent().parent().name(), value.as_str());
+    }
+
+    /// The time bar dragged: the second at the lanes' left edge.
+    pub fn panned(value: any) {
+        self.editor.unwrap().timeline_panned(value.as_float());
     }
 
     /// A property picked from a lane head's plus or the "+ track" row.

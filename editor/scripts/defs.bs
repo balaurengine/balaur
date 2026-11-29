@@ -10,7 +10,6 @@ const DEBUGGER: str = "debugger";
 const DOCS: str = "docs";
 const IMPORT: str = "import";
 const INSPECTOR: str = "inspector";
-const KEY: str = "key";
 const LIBRARY: str = "library";
 const MOVE: str = "move";
 const OUTLINE: str = "outline";
@@ -123,9 +122,9 @@ pub fn workspace_name(id: str) -> str {
 // advertises an editor that does not exist. Re-add each on its `gizmo` handler.
 pub fn tools(workspace: str) -> [str] {
     if workspace == tabs::SCENE {
-        [SELECT, MOVE, "rotate", SCALE, "pen", TILES, ZOOM]
+        [SELECT, MOVE, tools::ROTATE, SCALE, "pen", TILES, ZOOM]
     } else if workspace == tabs::ANIMATION {
-        [SELECT, MOVE, BONE, POLYGON, KEY, ZOOM]
+        [SELECT, MOVE, tools::ROTATE, SCALE, BONE, POLYGON, ZOOM]
     } else if workspace == tabs::PHYSICS {
         [SELECT, MOVE, POLYGON, ZOOM]
     } else if workspace == tabs::UI {

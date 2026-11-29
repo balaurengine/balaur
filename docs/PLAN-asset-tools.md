@@ -16,6 +16,9 @@ sound and model viewers, the sprite sheet and tile set editors, previews for
 materials, camera effects, text styles and game themes, and image cards in
 the Assets dock. `test:asset_docs` and `test:docs` cover them.
 
+The Timeline (`timeline.bs`, `animedit.bs`, `curves.bs`, `onion.bs`) edits a
+clip or an `animation_library` file: steps 11 to 16a below.
+
 What is left, by step:
 
 - **7.** Mip levels, and a channel mask on `widget_image` (question 3).
@@ -94,9 +97,10 @@ The frame, for any asset:
    fits. It draws the checker, a pixel grid when zoomed in, and rulers in pixels.
    The image, sprite sheet, tile set and glyph grid draw on it. Done when
    each of those zooms and pans the same way in a self-test.
-5. **The transport.** Play, pause, loop, the time, a scrubber and a speed,
-   for anything that plays. The audio viewer, the Timeline, a sprite sheet's
-   tags and a model's clips use it. Done when space plays and pauses in each.
+5. **The transport.** Built: `transport.bs` and
+   `scenes/items/transport.toml`, its calls in `EDITOR-SCREENS.md` §5b, held
+   by `test:transport`. The Timeline, the sound viewer and a sprite sheet's
+   tags mount it; a model's clips are left (step 10).
 6. **New from nothing.** A host call `assets.types()` lists the registered
    types, each with its directory and whether it has a schema. The Assets
    dock's New menu lists them, and the new file opens at once. Done when a
@@ -126,31 +130,26 @@ The frame, for any asset:
 
 ## Animation
 
-11. **The Timeline plays.** The transport under the lanes plays,
-    pauses and loops the clip on its own, with the scene held. A clip
-    picker lists `anim::clip_names` with New, Rename, Duplicate and Delete.
-12. **Keys are things.** A key is picked with a click and a box, moved
-    with a drag, snapped to frames or to other keys, and copied and
-    pasted at the playhead. The inspector shows a picked key's time, value
-    and `ease`, and the track's `interpolation`.
-13. **Any property is a track.** A plus on a lane head lists the selected
-    node's animatable properties: transform parts, `visible`, `tint` and
-    `<component>/<property>`. A key icon beside an inspector row keys that
-    property at the playhead. A lane can be removed, muted, soloed and
-    moved, and a method track draws its calls by name.
-14. **Time can be read.** The wheel zooms the time axis and a drag pans it.
-    The ruler reads seconds or frames, and a frame rate is set on the clip.
-15. **A library is a document.** An `animation_library` file opens in the
-    Timeline against a preview player, so a clip is edited with no scene
-    naming it.
-16. **Curve editor and onion skin.** A curve view under the lanes draws
-    each track's channels as curves against time. A segment's easing is
-    edited by dragging a handle at the key. The named easings
-    (`animation::ease_names`) stay the storage: a drag picks the nearest
-    one, so the file stays readable. Onion skin ghosts the posed rig at the
-    previous and next keys behind the viewport, from the sampler the
-    preview uses. Done when a handle drag changes a key's easing through
-    history, and a self-test shoots both.
+11. **The Timeline plays.** Built: the play bar under the lanes plays,
+    pauses and loops the clip with the scene held, and the clip picker has
+    New, Rename, Duplicate and Delete. `test:timeline_play`, `test:clips`.
+12. **Keys are things.** Built: a click and a box pick, a drag moves and
+    snaps, copy and paste land at the playhead, and the inspector shows the
+    picked key's rows. `test:keys`.
+13. **Any property is a track.** Built: a lane head's plus, a key icon on an
+    inspector row, remove, mute, solo, move, and method tracks drawn by
+    name. `test:tracks`.
+14. **Time can be read.** Built: the wheel zooms, a middle drag pans, the
+    ruler reads frames, and `fps` on the clip sets their rate. `test:time_view`.
+15. **A library is a document.** Built: an `animation_library` file from the
+    Assets dock opens in the Timeline, written at each edit and undone through
+    `history`. The preview player is the selection's own; a preview of its
+    own waits on open question 1. `test:anim_library`.
+16. **Curve editor and onion skin.** Built: the curve view and its ease
+    handles, and the onion skin from the player's own pose. `test:curves`.
+16a. **Record.** Built: while the Record chip is lit, every edit to a node
+    under the player keys what it changed at the playhead, a bone its
+    rotation alone, in the edit's own undo step. `test:record`.
 
 ```
 ┌ Timeline ─────────────────────────────────────────────────────────────┐
@@ -166,13 +165,6 @@ The frame, for any asset:
 └───────────────────────────────────────────────────────────────────────┘
 ```
 
-16a. **Record.** A Record chip in the Timeline's strip: while it is lit,
-    every edit to a node under the player, a viewport drag or an inspector
-    row, writes a key at the playhead on that property's track, made if it
-    is missing. A bone's rotation is keyed alone, as `anim::add_key` keys it
-    now. The key icon beside an inspector row keys one property without
-    Record. Done when a self-test drags a bone with Record on and finds the
-    key, and one undo takes back the drag and the key together.
 17. **The state machine as a graph.** On the `graph` widget kind
     (`PLAN-widgets.md`, Containers), states are boxes and transitions are
     arrows. A drag between two boxes makes a transition. The transition
@@ -183,7 +175,8 @@ The frame, for any asset:
 
 ## Rigging
 
-17a. **Polygon, bones and weights in the shared frame.** The Polygon tool
+17a. **Polygon, bones and weights in the shared frame.** Built, in
+    `test:rig_sprite`. The Polygon tool
     (`polygon.bs`), the Rig tool (`rig.bs`) and the Weights dock
     (`weights.bs`) are built; this step makes them one editor. The
     Polygon tool's modes (outline, polygons, UVs, weights) become strip

@@ -295,11 +295,6 @@ internal fn viewport_step(state: &mut editor::State) {
     }
     gizmo::fill_marquee(state);
     textedit::update(state);
-    if state.tool == "key" && state.workspace == defs::WORKSPACE_ANIMATION
-        && input::mouse_just_pressed(input::MOUSE_BUTTON_LEFT)
-    {
-        anim::add_key(state, state.anim.time);
-    }
     // Drawn now rather than on a word: a word is heard the frame after, and
     // the lines would trail the node they are dragging.
     let mouse = viewport::pointer(state);

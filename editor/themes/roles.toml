@@ -212,6 +212,14 @@ font = "mono"
 font_size = "font_size_small"
 text_color = "text_subtle"
 
+# A Timeline ruler's label: the code caption, wide enough for "12.50" or a
+# frame count, which is also how far apart the ticks are kept.
+[roles.text_tick]
+font = "mono"
+font_size = "font_size_small"
+text_color = "text_subtle"
+width = 48
+
 [roles.text_heading]
 font = "heading"
 font_size = "font_size_small"

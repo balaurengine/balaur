@@ -19,6 +19,7 @@ use selection;
 use selftest;
 use shell;
 use timeline;
+use viewport;
 use transport;
 use util;
 use words::command;
@@ -150,8 +151,16 @@ const PICKER_PHASE: int = 20;
 pub fn play_step(state: &mut editor::State) {
     let check = state.anim_check.unwrap();
     check.frames += 1;
+    if check.phase == PROBE_PHASE {
+        probe_step(state, check);
+        return;
+    }
+    if check.phase == WHEEL_PHASE {
+        wheel_step(state, check);
+        return;
+    }
     if check.phase == PICKER_PHASE {
-        let picker = scene::root().get_node(BODY + "/Head/Clips");
+        let picker = scene::root().get_node(BODY + "/HeadScroll/Head/Clips");
         if ui::widget_rect(picker) != nil && ui::click(picker) || check.frames > WAIT_FRAMES {
             state.anim_check = nil;
         }
@@ -211,7 +220,7 @@ pub fn clips(state: &mut editor::State) {
     animedit::delete_clip(state);
     selftest::check(!util::contains(anim::clip_names(state), "walk_copy"), "Delete takes the shown clip out");
     timeline::fill(state);
-    let picker = scene::root().get_node(BODY + "/Head/Clips");
+    let picker = scene::root().get_node(BODY + "/HeadScroll/Head/Clips");
     selftest::check(picker.widget_dropdown.options.len() == count + 1, "the picker lists every clip ({picker.widget_dropdown.options.len()})");
     timeline::clip_picked(state, first);
     selftest::check(animedit::shown_name(state) == first, "picking a clip shows it");
@@ -261,8 +270,76 @@ pub fn keys(state: &mut editor::State) {
     selftest::check(key["ease"] == "in_out_sine" && timeline::track_interpolation(anim::tracks(anim::definition(state))[picked[0]]) == animation::INTERPOLATION_CUBIC, "the key's ease and the track's interpolation are written");
     animedit::delete_picked(state);
     selftest::check(times(state, track).len() == 3, "Delete takes the picked key out");
-    selftest::undo_all(state);
-    log::info("selftest keys: done");
+    animedit::clear_picks(state);
+    state.anim_check = PlayCheck { phase: PROBE_PHASE, frames: 0, started: 0.0, posed: [] };
+    selftest::stepping(state, "transport");
+}
+
+// Every drawn key pressed where it is drawn, as a mouse would press it.
+const PROBE_PHASE: int = 40;
+
+// The key marks drawn on the lanes, each as its lane, its key and its rect's middle.
+fn drawn_keys() -> [[float]] {
+    let out: [[float]] = [];
+    for lane in scene::root().get_node(BODY + "/Lanes/Scroll/Tracks").children() {
+        if !lane.name().starts_with("L") {
+            continue;
+        }
+        for mark in lane.get_node("Marks").children() {
+            let rect = ui::widget_rect(mark);
+            if mark.visible() && rect != nil {
+                let box = rect.unwrap();
+                out.push([lane.name().slice(1, lane.name().len()).parse_int() as float, mark.name().parse_int() as float, box.x + box.width / 2.0, box.y + box.height / 2.0]);
+            }
+        }
+    }
+    out
+}
+
+// `started` walks the keys once the marks stand still: 3n places the pointer
+// on key n and presses, 3n+1 lets the press land, 3n+2 reads the pick and
+// lets go. `posed` holds the marks' places until they settle, then the misses.
+fn probe_step(state: &mut editor::State, check: PlayCheck) {
+    let keys = drawn_keys();
+    if check.started < 0.5 {
+        let places: [float] = [];
+        for key in keys {
+            places.push(key[2]);
+            places.push(key[3]);
+        }
+        if keys.len() > 0 && places == check.posed {
+            check.started = 1.0;
+            check.posed = [];
+        } else if check.frames > WAIT_FRAMES {
+            selftest::check(false, "the lanes draw their keys to press, and they settle");
+            state.anim_check = nil;
+        } else {
+            check.posed = places;
+        }
+        return;
+    }
+    let step = (check.started as int) - 1;
+    let at = step / 3;
+    if at >= keys.len() {
+        selftest::check(check.posed.len() == 0, "a press on every drawn key picks it ({keys.len()} keys, missed {check.posed})");
+        state.anim_check = nil;
+        selftest::undo_all(state);
+        log::info("selftest keys: done");
+        return;
+    }
+    let key = keys[at];
+    let per_design = ui::pixels_per_design();
+    if step % 3 == 0 {
+        input::set_mouse_position(vec2(key[2] * per_design, key[3] * per_design));
+        input::set_mouse_down(input::MOUSE_BUTTON_LEFT, true);
+    } else if step % 3 == 2 {
+        input::set_mouse_down(input::MOUSE_BUTTON_LEFT, false);
+        if !animedit::is_picked(state, key[0] as int, key[1] as int) {
+            check.posed.push(key[0] * 100.0 + key[1]);
+            log::info("selftest keys: lane {key[0]} key {key[1]} at {key[2]},{key[3]} missed; picked {state.anim.picked}");
+        }
+    }
+    check.started += 1.0;
 }
 
 // The labels of the inspector's rows, walked again.
@@ -314,7 +391,10 @@ pub fn tracks(state: &mut editor::State) {
     }
     let definition = anim::definition(state);
     let first = anim::track_id(anim::tracks(definition)[0]);
-    animedit::toggle_mute(state, 0);
+    timeline::fill(state);
+    let menu = scene::root().get_node(BODY + "/Lanes/Scroll/Tracks/L0/Head/Menu");
+    selftest::check(menu.is_valid() && util::contains(menu.widget_menu.options, "Mute") && util::contains(menu.widget_menu.options, "Remove track"), "a lane head holds one menu: mute, solo, move and remove");
+    timeline::lane_pressed(state, "L0", "Mute");
     let preview = anim::preview_definition(state, anim::definition(state));
     selftest::check(anim::tracks(preview).len() == count, "a muted lane is left out of the preview");
     animedit::toggle_mute(state, 0);
@@ -360,10 +440,90 @@ pub fn time_view(state: &mut editor::State) {
     let label = if tick.is_valid() { tick.widget.text } else { "" };
     selftest::check(label.parse_int() > 0 && util::index_of(label, ".") == nil, "in frames the ruler counts frames ('{label}')");
     timeline::pressed(state, "Frames");
+    timeline::zoom_by(state, 2.0, 0.0);
+    timeline::fill(state);
+    selftest::check(scene::root().get_node(BODY + "/TimeBar").visible(), "zoomed in, the time bar shows under the lanes");
     state.anim.zoom = 1.0;
     state.anim.from = 0.0;
-    selftest::undo_all(state);
-    log::info("selftest time view: done");
+    timeline::fill(state);
+    selftest::check(!scene::root().get_node(BODY + "/TimeBar").visible(), "fitted, it goes");
+    selftest::check(util::contains(defs::tools(defs::WORKSPACE_ANIMATION), "rotate") && util::contains(defs::tools(defs::WORKSPACE_ANIMATION), "scale"), "the Animation rail has rotate and scale");
+    state.anim_check = PlayCheck { phase: WHEEL_PHASE, frames: 0, started: 0.0, posed: [] };
+    selftest::stepping(state, "transport");
+}
+
+// Between the viewport's axis pill and its zoom pill the pointer is the
+// scene's, so a gizmo drawn there takes a press; on a pill it is the UI's.
+fn strip_passes() {
+    let axes = ui::widget_rect(scene::root().get_node(HUD + "/Axes"));
+    let zoom = ui::widget_rect(scene::root().get_node(HUD + "/Zoom"));
+    if axes == nil || zoom == nil {
+        selftest::check(false, "the viewport's axis and zoom pills are drawn");
+        return;
+    }
+    let left = axes.unwrap();
+    let right = zoom.unwrap();
+    let between = vec2((left.x + left.width + right.x) / 2.0, right.y + right.height / 2.0);
+    let on_pill = vec2(right.x + right.width / 2.0, right.y + right.height / 2.0);
+    selftest::check(!ui::takes_pointer_at(between) && ui::takes_pointer_at(on_pill), "between the viewport's pills the pointer reaches the scene; on a pill it does not");
+}
+
+const HUD: str = "Editor/Shell/Body/Centre/UpperRow/Hud";
+
+// Whether each ruler label drawn ends before the next drawn one starts.
+fn labels_clear() -> bool {
+    let end = -1e9;
+    let drawn = 0;
+    for label in scene::root().get_node(BODY + "/Ruler").children() {
+        let rect = ui::widget_rect(label);
+        if label.visible() && rect != nil {
+            if rect.unwrap().x < end {
+                return false;
+            }
+            end = rect.unwrap().x + ui::natural_size(label).x;
+            drawn += 1;
+        }
+    }
+    drawn > 1
+}
+
+// The wheel over the ruler, fed a frame before the Timeline reads it.
+const WHEEL_PHASE: int = 30;
+
+fn wheel_step(state: &mut editor::State, check: PlayCheck) {
+    // `started` counts the stages: the pointer placed once the ruler is drawn,
+    // the wheel turned the frame after, read two frames on.
+    let ruler = ui::widget_rect(scene::root().get_node(BODY + "/Ruler"));
+    if check.started == 0.0 {
+        // Placed again each frame until the ruler stands where it stood the
+        // frame before: the shell settles a few passes after a fill.
+        if ruler != nil {
+            let per_design = ui::pixels_per_design();
+            let box = ruler.unwrap();
+            input::set_mouse_position(vec2((box.x + box.width * 0.75) * per_design, (box.y + box.height / 2.0) * per_design));
+            if check.posed == [box.x, box.y] {
+                check.started = 1.0;
+                check.frames = 0;
+            }
+            check.posed = [box.x, box.y];
+        } else if check.frames > WAIT_FRAMES {
+            selftest::check(false, "the ruler is drawn to wheel over within {WAIT_FRAMES} frames");
+            state.anim_check = nil;
+        }
+    } else if check.started == 1.0 {
+        input::set_scroll_delta(vec2(0.0, 1.0 / (math::ln(viewport::dolly_step()) * 20.0)));
+        check.started = 2.0;
+        check.frames = 0;
+    } else if check.frames >= 2 {
+        selftest::check(state.anim.zoom > 2.0 && state.anim.from > 0.0, "the wheel over the ruler zooms in on the pointer ({state.anim.zoom}, from {state.anim.from})");
+        selftest::check(labels_clear(), "no two ruler labels drawn overlap");
+        strip_passes();
+        state.anim.zoom = 1.0;
+        state.anim.from = 0.0;
+        state.anim_check = nil;
+        selftest::undo_all(state);
+        log::info("selftest time view: done");
+    }
 }
 
 // A library of two clips, as a file would hold one.

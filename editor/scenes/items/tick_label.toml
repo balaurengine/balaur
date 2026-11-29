@@ -5,5 +5,5 @@ id = "tick"
 name = "Tick"
 [nodes.widget]
 kind = "label"
-role = "text_code_caption"
+role = "text_tick"
 absolute = true
