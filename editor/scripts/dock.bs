@@ -2,6 +2,7 @@
 // own script, and these are the views and commands it asks the Editor for.
 
 use defs;
+use docks;
 use dropin;
 use editor;
 use icons;
@@ -313,6 +314,8 @@ fn open_asset(state: &mut editor::State, relative_path: str) {
         if model::script_rel(state.nodes[index]).as_str() == relative_path {
             shell::choose(state, index);
             shell::set_workspace(state, defs::WORKSPACE_SCRIPT);
+            // The tab the file was opened from stays the one showing.
+            docks::show(state, project_fields::ASSETS);
             return;
         }
     }

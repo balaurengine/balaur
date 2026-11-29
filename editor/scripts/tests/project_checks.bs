@@ -27,6 +27,9 @@ use shipped;
 use util;
 use versions;
 use window;
+use words::dock_fields;
+use words::project_fields;
+use words::tabs;
 use panels::scene_tree;
 use tests::scene_checks;
 
@@ -69,7 +72,33 @@ pub fn assets(state: &mut editor::State) {
     selftest::check(dock::assets_view(state, "").list == (was != settings::ASSETS_LIST), "the view button switches cards and lines");
     dock::assets_pressed(state, "View", "");
     selftest::check(settings::get(settings::ASSETS_VIEW) == was, "and a second press switches back");
+    opening_a_script_keeps_assets(state);
     log::info("selftest assets: done");
+}
+
+// A node's script opened from the Assets tab goes to the Script workspace,
+// and the tab it was opened from is still the one showing.
+fn opening_a_script_keeps_assets(state: &mut editor::State) {
+    let scripted = "";
+    for found in state.nodes {
+        if scripted == "" && model::script_rel(found).as_str() != "" {
+            scripted = model::script_rel(found).as_str();
+        }
+    }
+    if scripted == "" {
+        log::info("selftest assets: no node runs a script, skipping the open");
+        return;
+    }
+    let workspace = state.workspace;
+    docks::show(state, project_fields::ASSETS);
+    state.assets.directory = util::parent_directory(scripted);
+    state.assets.selected = scripted;
+    dock::assets_view(state, "");
+    dock::assets_pick(state, scripted);
+    selftest::check(state.workspace == tabs::SCRIPT, "a node's script opens in the Script workspace");
+    let bottom = state.docks[dock_fields::BOTTOM][dock_fields::ACTIVE];
+    selftest::check(bottom == project_fields::ASSETS, "and the Assets tab is still showing ({bottom})");
+    shell::set_workspace(state, workspace);
 }
 
 /// The Import panel: what it writes beside a picture, and what clearing a key
