@@ -77,7 +77,7 @@ internal const PAN: str = "pan";
 internal const SCRUB: str = "scrub";
 internal const EASE: str = "ease";
 
-// How far zoom goes, and what one press of − or ＋ does.
+// How far zoom goes, and what one press of − or + does.
 const ZOOM_MOST: float = 64.0;
 const ZOOM_STEP: float = 1.5;
 // A press this close to a key, in pixels, is on it; a key this close snaps.

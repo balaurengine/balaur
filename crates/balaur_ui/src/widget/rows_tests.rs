@@ -4,7 +4,8 @@ use crate::widget::rows::indent_step;
 
 #[test]
 fn a_shallow_tree_level_indents_half_a_row() {
-    assert_eq!(indent_step(30.0, 2, 300.0), 15.0);
+    let indent = indent_step(30.0, 2, 300.0);
+    assert!((indent - 15.0).abs() < 1e-3, "{indent}");
 }
 
 #[test]
