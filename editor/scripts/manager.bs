@@ -61,6 +61,8 @@ pub class ManagerState {
     /// Public projects on Forge, as the last search answered.
     forge: [any],
     forge_asked: bool,
+    /// Whether Forge answered the search, with projects or with none.
+    forge_answered: bool,
     /// The project a copy is being made of, or "".
     copying: str,
 }
@@ -114,6 +116,7 @@ pub fn state() -> ManagerState {
         back: false,
         forge: [],
         forge_asked: false,
+        forge_answered: false,
         copying: "",
     }
 }
@@ -641,7 +644,8 @@ fn forge_lead(state: editor::State) -> [form::Row] {
         out.push(say("Copying {state.manager.copying} into {state.manager.parent}"));
     }
     if state.manager.forge.len() == 0 {
-        out.push(say(if state.manager.forge_asked { "Asking " + forge::url() } else { "No public projects yet." }));
+        let waiting = state.manager.forge_asked && !state.manager.forge_answered;
+        out.push(say(if waiting { "Asking " + forge::url() } else { "No public projects yet." }));
     }
     out
 }
@@ -659,12 +663,14 @@ pub fn forge_heard(state: &mut editor::State, event: any) {
     let kind = event[fields::KIND].as_str();
     if kind == statuses::LISTED {
         state.manager.forge = util::list_or_empty(event[fields::ROWS]);
+        state.manager.forge_answered = true;
     } else if kind == COPIED {
         state.manager.copying = "";
         go(state, event[project_fields::PATH].as_str());
         return;
     } else if kind == statuses::FAILED && (event[log_fields::JOB].as_str() == command::COPY || event[log_fields::JOB].as_str() == command::SEARCH) {
         state.manager.copying = "";
+        state.manager.forge_answered = true;
         state.manager.failed = event[log_fields::MESSAGE].as_str();
     } else {
         return;
