@@ -117,8 +117,8 @@ only what the editor reads:
   `files::NotYet` and asks IndexedDB for it. `files::arrived` names it once
   there, and the next tick forgets it as a change on disk and says
   `files_changed`. A rename or append of one fails with `NotYet` until it
-  is there; an export and a download load every file first, which takes
-  Polyglot to 624 MB. The page's `project_tree` gives null bytes for a file
+  is there; an export loads every file first, and a download reads one at
+  a time. The page's `project_tree` gives null bytes for a file
   not read.
 - **F5. Sign-in for the desktop.** The editor opens Forge's sign-in in the
   browser and Forge answers a token to a port on localhost, the flow RFC 8252
@@ -175,10 +175,11 @@ needs the file; the live project has no stale copy for them to protect.
 
 ## Open questions
 
-1. **A download's memory.** An export or a download loads every file and
-   builds its archive in the module, which took Polyglot from 204 MB to
-   624 MB, and wasm memory never shrinks. Writing the archive a file at a
-   time from IndexedDB would keep it out.
+1. **An export's memory.** A download writes its archive a file at a time,
+   reading a file not yet read from IndexedDB and letting it go: Polyglot's
+   67 MB archive took wasm memory from 213 MB to 366 MB. An export builds a
+   pack through the engine's synchronous reads, so it loads every file
+   first, and wasm memory never shrinks.
 2. **The text CRDT.** `yrs` in the engine. Forge has to read the same
    documents to write the file on a pause, through `y_ex` (Elixir over
    `yrs`) or by a client writing it. Measured before F8.

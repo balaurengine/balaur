@@ -327,16 +327,28 @@ impl ProjectFs {
         self.pending.borrow().len() + self.appended.borrow().len() + self.in_flight.get()
     }
 
-    /// Everything under the root as it stands, root-relative, for a download.
-    pub(crate) fn files(&self) -> Vec<(String, Vec<u8>)> {
-        self.inner
-            .snapshot()
-            .into_iter()
-            .filter_map(|(key, bytes)| {
-                let rel = key.strip_prefix(&self.mounted)?;
-                Some((rel.to_string(), bytes))
-            })
-            .collect()
+    /// Every file under the root as it stands, root-relative, handed to
+    /// `each` one at a time. One not read yet comes from IndexedDB for the
+    /// call and is not kept, so a download holds its archive, not the project.
+    pub(crate) async fn each_file(
+        &self,
+        mut each: impl FnMut(&str, &[u8]) -> Result<()>,
+    ) -> Result<(), JsValue> {
+        for (rel, bytes) in self.tree() {
+            let bytes = if let Some(bytes) = bytes {
+                bytes
+            } else {
+                let (Some(db), Some(key)) = (&self.db, self.key(&self.root.join(&rel))) else {
+                    continue;
+                };
+                let Some((bytes, _)) = read_one(db, &key).await? else {
+                    continue;
+                };
+                bytes
+            };
+            each(&rel, &bytes).map_err(|why| JsValue::from_str(&format!("{why:#}")))?;
+        }
+        Ok(())
     }
 
     /// Issue what is pending and resolve once the browser has committed it.

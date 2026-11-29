@@ -173,9 +173,9 @@ fn directory_of(url: &str) -> String {
 pub async fn download_project() -> Result<js_sys::Array, JsValue> {
     let fs = crate::web_store::ProjectFs::live()
         .ok_or_else(|| JsValue::from_str("no project is open"))?;
-    fs.load_all().await?;
-    let (name, bytes) =
-        crate::web_export::archive(Path::new(PROJECT_ROOT), &fs.files()).map_err(err)?;
+    let (name, bytes) = crate::web_export::archive(Path::new(PROJECT_ROOT), &fs)
+        .await
+        .map_err(err)?;
     Ok(js_sys::Array::of2(
         &JsValue::from_str(&name),
         &js_sys::Uint8Array::from(bytes.as_slice()).into(),

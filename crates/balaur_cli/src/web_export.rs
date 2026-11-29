@@ -303,16 +303,26 @@ async fn bundle(project: &Path, runtimes: &str) -> Result<(String, Vec<u8>)> {
 /// same bytes twice.
 fn zip(files: &[(String, Vec<u8>)]) -> Result<Vec<u8>> {
     let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    for (name, bytes) in files {
+        add(&mut writer, name, bytes)?;
+    }
+    Ok(writer.finish()?.into_inner())
+}
+
+/// One file into an archive, deflated and dated from nothing.
+fn add(
+    writer: &mut zip::ZipWriter<std::io::Cursor<Vec<u8>>>,
+    name: &str,
+    bytes: &[u8],
+) -> Result<()> {
     let options: zip::write::SimpleFileOptions = zip::write::SimpleFileOptions::default()
         .compression_method(zip::CompressionMethod::Deflated)
         .last_modified_time(zip::DateTime::default());
-    for (name, bytes) in files {
-        writer
-            .start_file(name.as_str(), options)
-            .with_context(|| format!("adding {name} to the bundle"))?;
-        writer.write_all(bytes)?;
-    }
-    Ok(writer.finish()?.into_inner())
+    writer
+        .start_file(name, options)
+        .with_context(|| format!("adding {name} to the archive"))?;
+    writer.write_all(bytes)?;
+    Ok(())
 }
 
 /// A URL beside the one the editor's own files came from.
@@ -359,8 +369,18 @@ fn name_of(project: &Path) -> String {
 ///
 /// # Errors
 /// If a file cannot be added to the archive.
-pub(crate) fn archive(project: &Path, files: &[(String, Vec<u8>)]) -> Result<(String, Vec<u8>)> {
-    Ok((format!("{}.zip", name_of(project)), zip(files)?))
+pub(crate) async fn archive(
+    project: &Path,
+    fs: &crate::web_store::ProjectFs,
+) -> Result<(String, Vec<u8>)> {
+    let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    fs.each_file(|name, bytes| add(&mut writer, name, bytes))
+        .await
+        .map_err(|why| anyhow!(described(&why)))?;
+    Ok((
+        format!("{}.zip", name_of(project)),
+        writer.finish()?.into_inner(),
+    ))
 }
 
 /// What the last export produced, taken rather than read: the page downloads
