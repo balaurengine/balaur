@@ -10,6 +10,7 @@ use editor;
 use style;
 use transport;
 use util;
+use viewport;
 use words::components;
 use words::dock_fields;
 use words::fields;
@@ -23,7 +24,7 @@ const INLINE: str = "inline";
 
 internal const TIMELINE: str = "Editor/Shell/Body/Centre/Bottom/Timeline";
 const BODY: str = "Editor/Shell/Body/Centre/Bottom/Timeline/Body";
-const HEAD: str = "Editor/Shell/Body/Centre/Bottom/Timeline/Body/Head";
+const HEAD: str = "Editor/Shell/Body/Centre/Bottom/Timeline/Body/HeadScroll/Head";
 const LANES: str = "Editor/Shell/Body/Centre/Bottom/Timeline/Body/Lanes";
 const TRACKS: str = "Editor/Shell/Body/Centre/Bottom/Timeline/Body/Lanes/Scroll/Tracks";
 
@@ -49,11 +50,14 @@ const DELETE_CLIP: str = "DeleteClip";
 const ZOOM_IN: str = "ZoomIn";
 const ZOOM_OUT: str = "ZoomOut";
 const CLOSE_LIBRARY: str = "CloseLibrary";
+// A lane menu's words: what each does, said for the lane as it stands.
 const MUTE: str = "Mute";
+const UNMUTE: str = "Unmute";
 const SOLO: str = "Solo";
-const UP: str = "Up";
-const DOWN: str = "Down";
-const REMOVE: str = "Remove";
+const UNSOLO: str = "Unsolo";
+const UP: str = "Move up";
+const DOWN: str = "Move down";
+const REMOVE: str = "Remove track";
 const LENGTH: str = "Length";
 const FPS: str = "Fps";
 const PADDING_X: str = "padding_x";
@@ -77,8 +81,10 @@ const ZOOM_MOST: float = 64.0;
 const ZOOM_STEP: float = 1.5;
 // A press this close to a key, in pixels, is on it; a key this close snaps.
 const NEAR: float = 6.0;
-// A wheel step's zoom, per pixel of scroll.
-const WHEEL_ZOOM: float = 0.01;
+// The wheel's zoom as powers of the viewport's dolly step, which counts a
+// macOS wheel in pixels and the others in notches; and a pan's pixels a step.
+const WHEEL_ZOOM: float = 20.0;
+const WHEEL_PAN: float = 1.0;
 
 /// The lanes against time: where the keys start across the panel, how wide
 /// they run, the second at their left edge, pixels a second, and the clip's
@@ -131,8 +137,8 @@ fn half_mark(state: editor::State) -> float {
     style::role_size_in_pixels(state, roles::CHIP_QUIET, layout_fields::HEIGHT, 20.0) / 2.0
 }
 
-// The chips on a lane's head, besides its name: plus, M, S, up, down, remove.
-const HEAD_CHIPS: float = 9.0;
+// A lane head's room past its name: the lamp and the lane's menu.
+const HEAD_CHIPS: float = 3.0;
 
 fn lane_padding(state: editor::State) -> float {
     style::role_size_in_pixels(state, roles::LAYOUT_LANE, PADDING_X, 8.0)
@@ -155,11 +161,28 @@ pub fn fill(state: &mut editor::State) {
     fill_head(state, node, definition);
     fill_ruler(state, definition, at);
     fill_lanes(state, definition, at);
+    fill_time_bar(state, at);
     util::set_visible(BODY + "/Curves", state.anim.curves);
     if state.anim.curves {
         curves::fill(state, definition, at);
     }
     transport::fill(state, scene::root().get_node(BODY + "/Foot"), anim::bar(state, definition), transport_heard);
+}
+
+// The time bar, under the keys, while the lanes show less than the clip.
+fn fill_time_bar(state: &mut editor::State, at: View) {
+    let span = at.width / at.scale;
+    let zoomed = span < at.length - 1e-4;
+    util::set_visible(BODY + "/TimeBar", zoomed);
+    if !zoomed {
+        return;
+    }
+    util::fill(BODY + "/TimeBar", { layout_fields::PADDING: [at.x, 0.0, 0.0, 0.0] });
+    let bar = scene::root().get_node(BODY + "/TimeBar/Pan");
+    if bar.is_valid() {
+        bar.widget.width = at.width;
+    }
+    util::fill_beside(BODY + "/TimeBar/Pan", components::WIDGET_RANGE, { fields::VALUE: at.from, schema_fields::MAX: at.length - span });
 }
 
 /// What the play bar at the Timeline's foot heard.
@@ -267,7 +290,8 @@ fn chip(name: str, on: bool) {
 fn fill_ruler(state: &mut editor::State, definition: any, at: View) {
     let fps = anim::fps(definition);
     let span = at.width / at.scale;
-    let step = if state.anim.frames { frame_step(span * fps) / fps } else { tick_step(span) };
+    let room = tick_room(state);
+    let step = if state.anim.frames { frame_step(room * fps / at.scale) / fps } else { tick_step(room / at.scale) };
     let places: [float] = [];
     let seconds = math::ceil(at.from / step - 1e-6) * step;
     while seconds <= math::min(at.length, at.from + span) + 1e-4 {
@@ -306,7 +330,7 @@ fn fill_lanes(state: &mut editor::State, definition: any, at: View) {
     let rows = scene::repeat(scene::root().get_node(TRACKS), items);
     let properties = animedit::animatable(state);
     for index in 0..tracks.len() {
-        fill_lane(state, rows[index], tracks[index], index, at, properties);
+        fill_lane(state, rows[index], tracks[index], index, at);
     }
     let adding = rows[tracks.len()].get_node("Head/Add");
     if adding.is_valid() {
@@ -314,19 +338,19 @@ fn fill_lanes(state: &mut editor::State, definition: any, at: View) {
     }
 }
 
-fn fill_lane(state: &mut editor::State, row: Node, track: any, index: int, at: View, properties: [str]) {
+fn fill_lane(state: &mut editor::State, row: Node, track: any, index: int, at: View) {
     let id = anim::track_id(track);
     let muted = util::contains(state.anim.muted, id);
     let soloed = util::contains(state.anim.solo, id);
     let quiet = muted || state.anim.solo.len() > 0 && !soloed;
+    // The lamp says how the preview hears the lane: grey held out, green soloed.
     let lamp = row.get_node("Head/Lamp");
-    lamp.widget.role = if quiet { roles::MARK_LAMP } else if index % 2 == 0 { roles::MARK_LAMP_PRIMARY } else { roles::MARK_LAMP_SECONDARY };
+    lamp.widget.role = if quiet { roles::MARK_LAMP } else if soloed { roles::MARK_LAMP_SUCCESS } else if index % 2 == 0 { roles::MARK_LAMP_PRIMARY } else { roles::MARK_LAMP_SECONDARY };
     let name = row.get_node("Head/Name");
     name.widget.text = anim::track_label(track);
-    name.widget.tooltip = "{anim::track_label(track)} · {track_interpolation(track)}";
-    row.get_node("Head/Mute").widget_check.checked = muted;
-    row.get_node("Head/Solo").widget_check.checked = soloed;
-    row.get_node("Head/Add").widget_menu.options = properties;
+    let heard = if muted { " · muted" } else if soloed { " · solo" } else { "" };
+    name.widget.tooltip = "{anim::track_label(track)} · {track_interpolation(track)}{heard}";
+    row.get_node("Head/Menu").widget_menu.options = [if muted { UNMUTE } else { MUTE }, if soloed { UNSOLO } else { SOLO }, UP, DOWN, REMOVE];
     let strip = row.get_node("Marks");
     strip.widget.width = at.width + half_mark(state) * 2.0;
     strip.widget.height = style::role_size_in_pixels(state, roles::LAYOUT_LANE, layout_fields::HEIGHT, 20.0);
@@ -435,15 +459,15 @@ pub fn renamed(state: &mut editor::State, name: str) {
     anim::changed(state);
 }
 
-/// A lane's button: its mute, solo, move or remove, by the lane it sits on.
+/// A lane's menu: its mute, solo, move or remove, by the lane it sits on.
 pub fn lane_pressed(state: &mut editor::State, lane: str, name: str) {
     if !lane.starts_with(LANE) {
         return;
     }
     let track = lane.slice(LANE.len(), lane.len()).parse_int();
-    if name == MUTE {
+    if name == MUTE || name == UNMUTE {
         animedit::toggle_mute(state, track);
-    } else if name == SOLO {
+    } else if name == SOLO || name == UNSOLO {
         animedit::toggle_solo(state, track);
     } else if name == UP {
         animedit::move_track(state, track, -1);
@@ -689,13 +713,7 @@ pub fn pointer_step(state: &mut editor::State) {
     let plot = ui::widget_rect(scene::root().get_node(BODY + "/Curves/Plot"));
     let on_plot = state.anim.curves && plot != nil && inside(plot.unwrap(), px, py);
     if on_lanes || on_ruler || on_plot {
-        let wheel = input::scroll_delta();
-        if wheel.y != 0.0 {
-            zoom_by(state, 1.0 + wheel.y * WHEEL_ZOOM, math::clamp(across / at.width, 0.0, 1.0));
-        }
-        if wheel.x != 0.0 {
-            pan_to(state, at.from - wheel.x / at.scale);
-        }
+        wheel(state, at, across, on_ruler);
     }
     if input::mouse_just_pressed(input::MOUSE_BUTTON_MIDDLE) && (on_lanes || on_ruler) {
         state.anim.drag = anim::Drag { kind: PAN, x: across, y: 0.0, times: [], from: at.from, moved: false };
@@ -711,6 +729,23 @@ pub fn pointer_step(state: &mut editor::State) {
         curves::press(state, definition, at, px - plot.unwrap().x, py - plot.unwrap().y);
     } else if on_lanes {
         press_at(state, across, py - box.y, lane_at(state, py), input::key_down(input::KEY_SHIFT));
+    }
+}
+
+// The wheel over the Timeline: over the ruler, or with ⌘ or Ctrl held, it
+// zooms on the pointer; sideways, or with Shift held, it pans. A plain wheel
+// over the lanes is left to scroll them.
+fn wheel(state: &mut editor::State, at: View, across: float, on_ruler: bool) {
+    let turned = input::scroll_delta();
+    let held = input::key_down(input::KEY_META) || input::key_down(input::KEY_CONTROL);
+    let shifted = input::key_down(input::KEY_SHIFT);
+    if turned.y != 0.0 && (on_ruler || held) && !shifted {
+        zoom_by(state, math::pow(viewport::dolly_step(), turned.y * WHEEL_ZOOM), math::clamp(across / at.width, 0.0, 1.0));
+        return;
+    }
+    let sideways = turned.x + if shifted { turned.y } else { 0.0 };
+    if sideways != 0.0 {
+        pan_to(state, at.from - sideways * WHEEL_PAN / at.scale);
     }
 }
 
@@ -730,22 +765,28 @@ fn lane_at(state: editor::State, y: float) -> int {
     if rows.len() > 0 && y < 0.0 { 0 } else { -1 }
 }
 
-// A tick every 0.25/0.5/1/2/5 s, whichever gives four to eight labels.
-fn tick_step(length: float) -> float {
-    for step in [0.05, 0.1, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0] {
-        if length / step <= 8.0 {
+// The fewest seconds between ticks whose labels clear each other: a step of
+// 0.05 s up, the first at least `least` seconds wide.
+fn tick_step(least: float) -> float {
+    for step in [0.05, 0.1, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 30.0, 60.0] {
+        if step >= least {
             return step;
         }
     }
-    length / 8.0
+    math::ceil(least / 60.0) * 60.0
 }
 
-// A tick every 1/2/5/10/15/30/60 frames, whichever gives eight labels or fewer.
-fn frame_step(frames: float) -> float {
+// The same in frames: 1, 2, 5 and on, the first at least `least` frames wide.
+fn frame_step(least: float) -> float {
     for step in [1.0, 2.0, 5.0, 10.0, 15.0, 30.0, 60.0, 120.0] {
-        if frames / step <= 8.0 {
+        if step >= least {
             return step;
         }
     }
-    math::ceil(frames / 8.0)
+    math::ceil(least / 120.0) * 120.0
+}
+
+// The pixels a tick's label takes: its role's width.
+fn tick_room(state: editor::State) -> float {
+    style::role_size_in_pixels(state, roles::TEXT_TICK, layout_fields::WIDTH, 0.0)
 }

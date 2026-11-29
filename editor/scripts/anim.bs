@@ -814,6 +814,9 @@ pub fn update(state: &mut editor::State) {
     if state.anim.recording {
         record_step(state);
     }
+    if !state.anim.playing {
+        hold_still(state);
+    }
     if state.anim.playing {
         let clip_definition = definition(state);
         let now = transport::advance(bar(state, clip_definition), engine::delta());
@@ -987,6 +990,20 @@ pub fn set_recording(state: &mut editor::State, on: bool) {
     state.anim.read_steps = open.steps;
     state.anim.read_changes = open.changes.len();
     changed(state);
+}
+
+// A scene is built with its players paused, but `autoplay` starts a clip on
+// the engine's first tick after that: every player is held until play.
+fn hold_still(state: &mut editor::State) {
+    let shown = player(state).found;
+    for found in state.nodes {
+        if found.is_valid() && found.has_component(COMPONENT) && found.animation.is_playing() {
+            found.animation.pause();
+            if found == shown {
+                found.animation.seek(state.anim.time);
+            }
+        }
+    }
 }
 
 /// Another clip is shown: nothing of the last one's stays picked, and the

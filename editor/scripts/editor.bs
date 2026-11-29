@@ -876,6 +876,8 @@ impl Editor {
 
     pub fn timeline_property_picked(property: str) { timeline::property_picked(self.state, property); }
 
+    pub fn timeline_panned(from: float) { timeline::pan_to(self.state, from); }
+
     /// A clip setting the Timeline's head changed: its length or its loop.
     pub fn timeline_clip(setting: str, value: any) { timeline::clip(self.state, setting, value); }
 

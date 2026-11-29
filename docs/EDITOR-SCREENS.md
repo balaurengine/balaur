@@ -75,7 +75,7 @@ Selection is workspace-independent.
 
 | | Scene | Script | Animation | Physics | UI |
 |---|---|---|---|---|---|
-| tool rail (`defs::tools`) | select move rotate scale pen tiles zoom | *(none; the rail hides)* | select move bone polygon key zoom | select move polygon zoom | select move zoom |
+| tool rail (`defs::tools`) | select move rotate scale pen tiles zoom | *(none; the rail hides)* | select move rotate scale bone polygon zoom | select move polygon zoom | select move zoom |
 | viewport chips (`defs::chips`) | 3D · Perspective, Snap 0.5, Guides, Lights | none | Motion path, Snap 0.5 | Show colliders, Sleep bodies | Safe area, 1920 × 1080 |
 | left · bottom · right | scene outline · output problems assets · inspector import | scene outline · output problems docs debugger · inspector | scene outline · timeline statemachine output library · inspector | scene · output problems profiler · inspector | scene outline · output problems assets · inspector import |
 | screenshot | `01-scene-3d`, `02-scene-2d` | `03-script` | `04-animate` | `05-physics` | `06-interface` |
@@ -217,17 +217,20 @@ a dock emptied of tabs gives its room back to the stage.
 The clip the selection's player plays, or an `animation_library` file opened
 from the Assets dock (its × goes back to the player). A press on a key picks
 it, Shift adds, a drag from nothing boxes, and a drag on a picked key moves
-every picked one. The wheel zooms time on the pointer and a middle drag pans
-it. A press on the ruler scrubs. Delete, ⌘C and ⌘V act on the picked keys.
+every picked one, and a middle drag pans. A press on the ruler scrubs.
+Delete, ⌘C and ⌘V act on the picked keys. The wheel over the ruler, or with ⌘
+or Ctrl held, zooms time on the pointer; a sideways swipe or Shift and the
+wheel pans it, as does the time bar under the lanes once zoomed in. A lane's
+lamp is grey while it is held out of the preview and green while soloed.
 
 ```
 ┌ Timeline ───────────────────────────────────────────────────────────────┐
-│ [walk ▾] ＋ ⧉ ✎ 🗑  [● Record] [Snap] [Frames] [Curves] [Onion]   ⚿Key −Key 2.00 s [linear ▾] − 100 % ＋ │
+│ [walk ▾] ＋ ⧉ ✎ 🗑  (●)(⌁)(▦)(∿)(👻)   (⚿)(−) 2.00 s [linear ▾] − 100 % ＋ │ icon chips; the row scrolls
 ├────────────────────────────┬────────────────────────────────────────────┤
 │                            │ 0.00    0.50    1.00    1.50    2.00       │ ruler
-│ ● rotation_euler ＋ M S ↑↓×│ ◆───────────────◆───────────────◆          │
-│ ● position       ＋ M S ↑↓×│ ◆───────────────◆═══════════════◆          │ picked keys in the accent
-│ ● call           ＋ M S ↑↓×│         ▸on_step                           │ a method track by name
+│ ● rotation_euler       ··· │ ◆───────────────◆───────────────◆          │ ··· mute, solo, move, remove
+│ ● position             ··· │ ◆───────────────◆═══════════════◆          │ picked keys in the accent
+│ ● call                 ··· │         ▸on_step                           │ a method track by name
 │ ＋ track                    │                 │ playhead                 │
 ├────────────────────────────┼────────────────────────────────────────────┤
 │ position · linear          │ ·.·:·.·  curves, a colour a channel  ○     │ Curves on; ○ an ease handle

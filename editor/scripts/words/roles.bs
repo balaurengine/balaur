@@ -104,6 +104,7 @@ internal const TEXT_LABEL_OVERRIDE: str = "text_label_override";
 internal const TEXT_LABEL_WARNING: str = "text_label_warning";
 internal const TEXT_LANE: str = "text_lane";
 internal const TEXT_NOTE: str = "text_note";
+internal const TEXT_TICK: str = "text_tick";
 internal const TEXT_TITLE: str = "text_title";
 internal const TEXT_TITLE_DIALOG: str = "text_title_dialog";
 internal const TILE_FOLD: str = "tile_fold";
