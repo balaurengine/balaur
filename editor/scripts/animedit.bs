@@ -6,6 +6,7 @@
 use anim;
 use defs;
 use docks;
+use documents;
 use editor;
 use history;
 use model;
@@ -19,6 +20,7 @@ use words::datatypes;
 use words::fields;
 use words::inspector_fields;
 use words::log_fields;
+use words::panel_keys;
 use words::schema_fields;
 
 const EASE: str = "ease";
@@ -79,10 +81,12 @@ pub fn show_clip(state: &mut editor::State, name: str) {
     signals::inspector(state);
 }
 
-/// The library file at `rel` as a document: its clips in the Timeline, over
-/// the selection's player as the preview where it has one.
+/// The library file at `rel` as a document: its clips in the Timeline, played
+/// on a preview scene of its own, `preview_doc`.
 pub fn open_library(state: &mut editor::State, rel: str) {
     anim::save(state);
+    model::open_scene(state, rel + documents::PREVIEW);
+    model::select_ids(state, [PREVIEW]);
     state.anim.library = rel;
     state.clip = nil;
     anim::shown_clip_moved(state);
@@ -113,10 +117,15 @@ pub fn close_library(state: &mut editor::State) {
 
 /// Whether the file at `rel` is an animation library, by the `type` it says.
 pub fn is_library_file(state: editor::State, rel: str) -> bool {
+    is_library_at(state.game_root, rel)
+}
+
+/// Whether `rel` under the project at `root` is an animation library.
+pub fn is_library_at(root: str, rel: str) -> bool {
     if !rel.ends_with(".toml") {
         return false;
     }
-    let path = util::engine_path(state.game_root, rel);
+    let path = util::engine_path(root, rel);
     if !fs::exists(path) {
         return false;
     }
@@ -125,6 +134,73 @@ pub fn is_library_file(state: editor::State, rel: str) -> bool {
 }
 
 const LIBRARY_TYPE: str = "animation_library";
+const PREVIEW: str = "preview";
+const PREVIEW_PLAYER: str = "Player";
+const AUTOPLAY: str = "autoplay";
+const PARENT: str = "parent";
+const NODES: str = "nodes";
+const SHAPE_BOX: str = "box";
+// Each node a track names stands this far above its parent, so a turn up the
+// chain bends the boxes under it.
+const LINK: float = 1.2;
+
+/// The scene a library at `rel` plays in: a player holding it, and a box for
+/// every node its tracks name, nested as their paths say.
+pub fn preview_doc(root: str, rel: str) -> any {
+    let doc = toml::parse(fs::read(util::engine_path(root, rel)).or(""));
+    let player: any = { fields::ID: PREVIEW, fields::NAME: PREVIEW_PLAYER, components::TRANSFORM: { inspector_fields::POSITION: [0.0, 0.0, 0.0] }, components::MESH: { inspector_fields::SOURCE: box_mesh() }, anim::COMPONENT: { panel_keys::LIBRARY: rel, AUTOPLAY: first_clip(doc) } };
+    let nodes: [any] = [player];
+    let made: any = {};
+    for path in target_paths(doc) {
+        let parent = PREVIEW;
+        let reached = "";
+        for name in path.split("/") {
+            reached = if reached == "" { name } else { reached + "/" + name };
+            if made[reached] == nil {
+                let id = "{PREVIEW}_{nodes.len()}";
+                made[reached] = id;
+                nodes.push({ fields::ID: id, fields::NAME: name, PARENT: parent, components::TRANSFORM: { inspector_fields::POSITION: [0.0, LINK, 0.0] }, components::MESH: { inspector_fields::SOURCE: box_mesh() } });
+            }
+            parent = made[reached].as_str();
+        }
+    }
+    { NODES: nodes }
+}
+
+// The clip a library's preview starts on, as a scene's player names one.
+fn first_clip(doc: any) -> str {
+    let group = if doc == nil || doc.kind() != types::KIND_MAP { nil } else { doc[GROUP] };
+    if group == nil || group.kind() != types::KIND_MAP {
+        return "";
+    }
+    let names = group.keys();
+    if names.len() > 0 { names[0] } else { "" }
+}
+
+fn box_mesh() -> any {
+    { fields::TYPE: components::MESH, fields::KIND: SHAPE_BOX }
+}
+
+// Every node path a track of the library's clips names, once each, in order.
+fn target_paths(doc: any) -> [str] {
+    let paths: [str] = [];
+    if doc == nil || doc.kind() != types::KIND_MAP {
+        return paths;
+    }
+    let group = doc[GROUP];
+    if group == nil || group.kind() != types::KIND_MAP {
+        return paths;
+    }
+    for name in group.keys() {
+        for track in util::list_or_empty(group[name][TRACKS]) {
+            let target = track[inspector_fields::TARGET];
+            if target != nil && target.as_str() != "" && !util::contains(paths, target.as_str()) {
+                paths.push(target.as_str());
+            }
+        }
+    }
+    paths
+}
 
 /// A clip from nothing beside the others, shown at once.
 pub fn new_clip(state: &mut editor::State) {

@@ -1,6 +1,7 @@
 // The open documents, a tab each in the order they opened: `scene:<path>`,
 // `file:<path>`, `script` and `events`. `state.doctab` is the kind showing.
 
+use animedit;
 use assetdoc;
 use datadoc;
 use editor;
@@ -177,11 +178,12 @@ pub fn previewed(rel: str) -> str {
 
 /// A model shown as a scene of its own: the model at the origin, lit, with
 /// its bones and its clips on an `animation` when it has any. An asset
-/// previewed shows on `shape`, or through a camera, under the same light.
+/// previewed shows on `shape`, through a camera, or as a library's player,
+/// under the same light.
 pub fn preview_text(root: str, rel: str, shape: str) -> str {
     let asset = previewed(rel);
     if asset != "" {
-        return asset_preview_text(asset, shape);
+        return asset_preview_text(root, asset, shape);
     }
     let rigged = model_preview_text(root, rel);
     if rigged != nil {
@@ -229,10 +231,14 @@ fn lights(parent: str) -> str {
         + "[[nodes]]\nid = \"preview_environment\"\nname = \"Environment\"\nparent = \"{parent}\"\n\n[nodes.environment]\nambient_color = \"#636970\"\n\n"
 }
 
-// The stock scene an asset previews in: a material on `shape`, or a camera
-// wearing the effects over a ground, a box and a glowing sphere.
-fn asset_preview_text(asset: str, shape: str) -> str {
+// The stock scene an asset previews in: a material on `shape`, a camera
+// wearing the effects over a ground, a box and a glowing sphere, or a
+// library's player over the nodes its tracks name.
+fn asset_preview_text(root: str, asset: str, shape: str) -> str {
     let light = lights(PREVIEW_ID);
+    if animedit::is_library_at(root, asset) {
+        return toml::encode(animedit::preview_doc(root, asset)) + "\n" + light;
+    }
     if asset.starts_with(CAMERA_EFFECTS_FOLDER) {
         return "[[nodes]]\nid = \"preview\"\nname = \"Camera\"\n\n[nodes.transform]\nposition = [0, 2, 6]\nrotation_euler = [-0.3, 0, 0]\n\n[nodes.camera3d]\neffects = \"{asset}\"\n\n"
             + "[[nodes]]\nid = \"preview_ground\"\nname = \"Ground\"\nparent = \"preview\"\n\n[nodes.mesh]\nsource = {{ type = \"mesh\", kind = \"plane\" }}\n\n"
@@ -314,6 +320,10 @@ pub fn drop_doc(state: &mut editor::State, id: str) {
     let was = showing(state);
     if id.starts_with(SCENE_ID) {
         let rel = path_of(id);
+        // A library's preview is where its Timeline plays, so the two close together.
+        if state.anim.library != "" && previewed(rel) == state.anim.library {
+            animedit::close_library(state);
+        }
         if rel == state.scene_rel {
             close_scene(state);
         } else {

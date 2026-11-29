@@ -268,7 +268,6 @@ fn prefixed_states() -> [Prefixed] {
         Prefixed { prefix: "idle:", run: bench::begin_idle },
         Prefixed { prefix: "zoom:", run: state_zoom },
         Prefixed { prefix: "open:", run: state_open_file },
-        Prefixed { prefix: "strip:", run: state_strip },
         Prefixed { prefix: "loop:", run: state_loop },
         Prefixed { prefix: "clip:", run: state_clip },
     ]
@@ -286,11 +285,6 @@ fn state_focus(state: &mut editor::State) {
 // `open:<path>`: a project file open in its tab, as Assets opens it.
 fn state_open_file(state: &mut editor::State, rel: str) {
     documents::open_path(state, rel);
-}
-
-// `strip:<key>`: a chip of the document's strip pressed, as a click would.
-fn state_strip(state: &mut editor::State, key: str) {
-    viewer::strip_pressed(state, "", key);
 }
 
 // `loop:<from>-<to>`: the sound showing loops between two times, playing.
@@ -496,11 +490,14 @@ fn state_asset(state: &mut editor::State, rel: str) {
     signals::changed(state, changes::ASSETS);
 }
 
-// `open:<path>`: a project file opened as the Assets dock opens it.
-// `chip:<name>` presses a geometry asset's chip; `pick:<n>` picks its nth
-// anchor, sample, cell or bone, or a table's action or key, as a click would.
-fn state_chip(state: &mut editor::State, name: str) {
-    geometry::chip(state, name);
+// `chip:<key>`: a chip pressed as a click would, a geometry asset's or else
+// the open document's strip.
+fn state_chip(state: &mut editor::State, key: str) {
+    if geometry::active(state) {
+        geometry::chip(state, key);
+    } else {
+        viewer::strip_pressed(state, "", key);
+    }
 }
 
 // `pick:<at>`: what a click on an editor's canvas picks: a row of a data

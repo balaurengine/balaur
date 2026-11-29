@@ -145,8 +145,8 @@ The frame, for any asset:
     ruler reads frames, and `fps` on the clip sets their rate. `test:time_view`.
 15. **A library is a document.** Built: an `animation_library` file from the
     Assets dock opens in the Timeline, written at each edit and undone through
-    `history`. The preview player is the selection's own; a preview of its
-    own waits on open question 1. `test:anim_library`.
+    `history`. It plays on a preview scene of its own: a player holding the
+    file, and a box for every node its tracks name. `test:anim_library`.
 16. **Curve editor and onion skin.** Built: the curve view and its ease
     handles, and the onion skin from the player's own pose. `test:curves`.
 16a. **Record.** Built: while the Record chip is lit, every edit to a node
@@ -311,9 +311,10 @@ The frame, for any asset:
 
 ## Open questions
 
-1. **Where a preview draws.** In the viewport now, as the model preview
-   does, or inside the document once the `view` widget lands. Either way a
-   preview has to stay out of the game's scene and its digest.
+1. **Where a preview draws.** In the viewport, as a scene tab of its own
+   that is never written: a model, a material, a camera's effects and an
+   animation library each build one. Inside the document waits on the
+   `view` widget.
 2. **Starting values.** A type without a schema (`tileset`, `sprite_sheet`,
    `animation_library`) has no defaults to start from. Each could register
    a starting table, or the editor could keep one per type.
