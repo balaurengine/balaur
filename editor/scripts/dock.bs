@@ -4,7 +4,9 @@
 use defs;
 use docks;
 use dropin;
+use datadoc;
 use editor;
+use geometry;
 use icons;
 use importer;
 use model;
@@ -13,6 +15,7 @@ use session;
 use settings;
 use shell;
 use signals;
+use translations;
 use util;
 use viewport;
 use words::asset_kinds;
@@ -303,11 +306,19 @@ fn asset_look(name: str, is_directory: bool) -> AssetLook {
 
 // Opening a file means the thing the editor can actually do with it: jump to
 // the node running a script, or open a scene. Anything else just selects.
-fn open_asset(state: &mut editor::State, relative_path: str) {
+pub fn open_asset(state: &mut editor::State, relative_path: str) {
     if relative_path.ends_with(".toml") && relative_path.starts_with("scenes/") {
         if state.scene_rel != relative_path {
             model::open_scene(state, relative_path);
         }
+        return;
+    }
+    if translations::is_strings(relative_path) {
+        datadoc::open(state, tabs::STRINGS);
+        return;
+    }
+    if geometry::opens(state, relative_path) {
+        geometry::open(state, relative_path);
         return;
     }
     for index in 0..state.nodes.len() {

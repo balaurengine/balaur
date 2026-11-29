@@ -137,6 +137,14 @@ pub fn open_doc(state: &mut editor::State, id: str) {
         state.events_open = true;
         signals::bars(state);
     }
+    if id == tabs::INPUT_MAP {
+        state.input_map_open = true;
+        signals::bars(state);
+    }
+    if id == tabs::STRINGS {
+        state.strings_open = true;
+        signals::bars(state);
+    }
     state.doctab = id;
     signals::inspector(state);
 }
@@ -149,6 +157,14 @@ pub fn close_doc(state: &mut editor::State, id: str) {
     }
     if id == tabs::EVENTS {
         state.events_open = false;
+        signals::bars(state);
+    }
+    if id == tabs::INPUT_MAP {
+        state.input_map_open = false;
+        signals::bars(state);
+    }
+    if id == tabs::STRINGS {
+        state.strings_open = false;
         signals::bars(state);
     }
     if state.doctab == id {

@@ -180,6 +180,10 @@ EDITOR_STATES=(
   test:library test:rows test:controls test:camera_document test:warnings
   test:inspector_rows                       # a row's edit, its log, the window
   test:pen                                  # anchors, a handle, its asset
+  test:mesh_preview test:path3d             # a mesh definition previewed; the 3D Pen
+  test:heightfield test:voxels              # the surface brush; cells on a face
+  test:skeleton_profile                     # bones at rest; the Bone map's profile
+  test:input_map test:translations          # project data as tables
   test:tools test:lint                      # the code pane's answers; Problems
   test:palette test:commands test:panels    # the palette; its chords; the menu's panels
   test:imports                              # Import

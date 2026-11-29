@@ -113,6 +113,11 @@ fn KEYS() -> [str] {
     ]
 }
 
+/// The keys a capture listens for, as their W3C codes.
+pub fn keys() -> [str] {
+    KEYS()
+}
+
 pub fn state() -> any {
     {}
 }

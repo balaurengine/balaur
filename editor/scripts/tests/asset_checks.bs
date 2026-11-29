@@ -1,0 +1,251 @@
+// Self-tests of the asset editors over geometry and project data: a mesh
+// preview, the Pen in 3D, a heightfield's brush, voxels, a skeleton profile,
+// the input map and the translations. Each writes its own file and takes it away.
+
+use bonemap;
+use datadoc;
+use editor;
+use geobrush;
+use geometry;
+use history;
+use inputmap;
+use model;
+use pen3d;
+use selftest;
+use shell;
+use translations;
+use util;
+use words::asset_types;
+use words::components;
+use words::fields;
+use words::geometry_fields;
+use words::tabs;
+
+// Write a definition into the project, open it, and answer its path.
+fn opened(state: &mut editor::State, rel: str, table: any) -> str {
+    let path = state.game_root + "/" + rel;
+    fs::create_directory(util::parent_directory(path));
+    fs::write(path, toml::encode(table));
+    geometry::open(state, rel);
+    path
+}
+
+fn on_disk(path: str) -> any {
+    util::map_or_empty(toml::parse(fs::read(path).or("")))
+}
+
+// Put the scene that was open back, and the file written away.
+fn leave(state: &mut editor::State, scene: str, path: str) {
+    fs::remove(path);
+    if scene != "" && fs::exists(state.game_root + "/" + scene) {
+        model::open_scene(state, scene);
+    }
+}
+
+/// A `mesh` definition opens as a preview: the scene tab shows it, the strip
+/// offers Wireframe and Normals, and the inspector holds the file's rows.
+pub fn mesh_preview(state: &mut editor::State) {
+    let scene = state.scene_rel;
+    let rel = "models/selftest_ring.toml";
+    let path = opened(state, rel, { fields::TYPE: asset_types::MESH, fields::KIND: "torus", "radius": 1.0, "tube_radius": 0.3 });
+    selftest::check(geometry::active(state), "a mesh definition opens as a geometry preview");
+    selftest::check(state.scene_rel == rel && state.scene_path == "", "in the scene tab, with no scene file under it");
+    selftest::check(state.nodes.len() == 3, "the mesh, its light and its environment ({state.nodes.len()})");
+    let drawn = model::node(state, 0);
+    selftest::check(drawn.has_component(components::MESH), "the preview node draws the mesh");
+    selftest::check(render::triangles_of(drawn).len() > 0, "and it has triangles to draw");
+    selftest::check(!drawn.has_component("debug_draw"), "no wireframe until the chip asks");
+    geometry::chip(state, geometry::WIREFRAME);
+    selftest::check(model::node(state, 0).has_component("debug_draw"), "the Wireframe chip draws the edges");
+    geometry::chip(state, geometry::NORMALS);
+    selftest::check(state.geo.normals, "the Normals chip turns its whiskers on");
+    let rows = geometry::rows(state);
+    selftest::check(rows.len() >= 3, "the inspector holds the file's keys ({rows.len()})");
+    model::write(state);
+    selftest::check(on_disk(path)[fields::KIND].as_str() == "torus", "a save leaves the definition as it was");
+    leave(state, scene, path);
+    selftest::check(!geometry::active(state), "opening the scene again leaves the preview");
+    log::info("selftest mesh_preview: done");
+}
+
+/// The Pen in 3D: anchors appended, one moved, the loop closed, an undo,
+/// every step in the file on disk.
+pub fn path3d_pen(state: &mut editor::State) {
+    let scene = state.scene_rel;
+    let path = opened(state, "paths/selftest_path3d.toml", { fields::TYPE: asset_types::PATH3D, asset_types::POINTS: [], asset_types::CLOSED: false });
+    selftest::check(geometry::is(state, asset_types::PATH3D), "a path3d opens in the 3D Pen");
+    pen3d::add_anchor(state, [0.0, 0.0, 0.0]);
+    pen3d::add_anchor(state, [1.0, 0.0, 0.0]);
+    pen3d::add_anchor(state, [1.0, 0.5, 1.0]);
+    selftest::check(pen3d::points(state).len() == 7, "three anchors make two cubic segments ({pen3d::points(state).len()})");
+    pen3d::move_point(state, 3, [1.5, 0.0, 0.0], false);
+    selftest::check(math::abs(pen3d::points(state)[3][0] - 1.5) < 1e-4, "an anchor moves where it is put");
+    pen3d::toggle_closed(state);
+    selftest::check(on_disk(path)[asset_types::CLOSED].as_bool(), "Closed is written to the file");
+    selftest::check(util::list_or_empty(on_disk(path)[asset_types::POINTS]).len() == 9, "with the closing segment's handles");
+    shell::undo(state);
+    selftest::check(!on_disk(path)[asset_types::CLOSED].as_bool(), "one undo opens it again on disk");
+    selftest::check(!state.geo.data[asset_types::CLOSED].as_bool(), "and in the editor");
+    geometry::pick(state, 3);
+    selftest::check(geometry::rows(state).len() >= 4, "the picked anchor's position is in the inspector");
+    leave(state, scene, path);
+    log::info("selftest path3d: done");
+}
+
+/// A heightfield's brush: a raise lifts the samples under it and fades to its
+/// edge, a smooth evens them out, a hole leaves a cell bare, each one undo.
+pub fn heightfield_brush(state: &mut editor::State) {
+    let scene = state.scene_rel;
+    let heights: [float] = [];
+    for _ in 0..81 {
+        heights.push(0.0);
+    }
+    let path = opened(state, "heightfields/selftest_ground.toml", { fields::TYPE: asset_types::HEIGHTFIELD, asset_types::ROWS: 9, asset_types::COLUMNS: 9, asset_types::HEIGHTS: heights, asset_types::HOLES: [] });
+    selftest::check(geometry::is(state, asset_types::HEIGHTFIELD), "a heightfield opens as a surface");
+    let surface = geobrush::surface(state.geo.data);
+    selftest::check(util::list_or_empty(surface[asset_types::INDICES]).len() == 128, "two triangles a cell of the 8 × 8");
+    state.geo.mode = geometry::RAISE;
+    state.geo.radius = 2.0;
+    geobrush::dab(state, 4, 4);
+    let held = util::list_or_empty(on_disk(path)[asset_types::HEIGHTS]);
+    let middle = held[40].as_float();
+    let side = held[41].as_float();
+    selftest::check(middle > 0.0 && side > 0.0 && side < middle, "a raise lifts the middle most ({middle}, {side})");
+    selftest::check(held[0].as_float() == 0.0, "and leaves the corner alone");
+    state.geo.mode = geometry::SMOOTH;
+    history::commit(state);
+    geobrush::dab(state, 4, 4);
+    selftest::check(state.geo.data[asset_types::HEIGHTS][40].as_float() < middle, "a smooth lowers the peak toward its neighbours");
+    state.geo.mode = geometry::HOLE;
+    history::commit(state);
+    geobrush::dab(state, 2, 2);
+    selftest::check(geobrush::holed(on_disk(path), 2, 2), "a hole is written for the cell");
+    selftest::check(util::list_or_empty(geobrush::surface(state.geo.data)[asset_types::INDICES]).len() == 126, "and its two triangles are gone");
+    shell::undo(state);
+    shell::undo(state);
+    shell::undo(state);
+    selftest::check(util::list_or_empty(on_disk(path)[asset_types::HEIGHTS])[40].as_float() == 0.0, "three undos put the ground back flat");
+    selftest::check(!geobrush::holed(on_disk(path), 2, 2), "with no hole");
+    leave(state, scene, path);
+    log::info("selftest heightfield: done");
+}
+
+/// Voxels: a cell added on a face, one taken out, and each undone.
+pub fn voxel_brush(state: &mut editor::State) {
+    let scene = state.scene_rel;
+    let path = opened(state, "voxels/selftest_pillar.toml", { fields::TYPE: asset_types::VOXELS, asset_types::SIZE: [1.0, 1.0, 1.0], geometry_fields::CELLS: [[0, 0, 0]] });
+    selftest::check(geometry::is(state, asset_types::VOXELS), "voxels open as their cells");
+    let faces = util::list_or_empty(geobrush::cells_mesh(state.geo.data)[asset_types::INDICES]).len();
+    selftest::check(faces == 12, "one cell draws its six faces ({faces})");
+    let ray = [[0.5, 5.0, 0.5], [0.0, -1.0, 0.0]];
+    let hit = geobrush::cell_hit(state.geo.data, ray);
+    selftest::check(hit != nil && hit[asset_types::POINTS][1].as_int() == 1, "a ray from above meets the top face");
+    geobrush::set_cell(state, [0, 1, 0], true);
+    selftest::check(util::list_or_empty(on_disk(path)[geometry_fields::CELLS]).len() == 2, "Add puts a cell on that face");
+    let shared = util::list_or_empty(geobrush::cells_mesh(state.geo.data)[asset_types::INDICES]).len();
+    selftest::check(shared == 20, "the face the two share is not drawn ({shared})");
+    geobrush::set_cell(state, [0, 0, 0], false);
+    selftest::check(util::list_or_empty(on_disk(path)[geometry_fields::CELLS]).len() == 1, "Remove takes one out");
+    shell::undo(state);
+    shell::undo(state);
+    let back = util::list_or_empty(on_disk(path)[geometry_fields::CELLS]);
+    selftest::check(back.len() == 1 && back[0][1].as_int() == 0, "two undos leave the one cell it started with");
+    leave(state, scene, path);
+    log::info("selftest voxels: done");
+}
+
+/// A skeleton profile shows its bones at rest down their chain, a bone's
+/// rest is edited in the inspector, and the Bone map names its bones from it.
+pub fn skeleton_profile(state: &mut editor::State) {
+    let scene = state.scene_rel;
+    let rel = "animations/selftest_profile.toml";
+    let bones: [any] = [
+        { fields::NAME: "Hips", asset_types::REST_POSITION: [0.0, 1.0, 0.0] },
+        { fields::NAME: "Spine", asset_types::REST_POSITION: [0.0, 0.2, 0.0] },
+        { fields::NAME: "Tail", asset_types::REST_POSITION: [0.0, 0.0, -0.4] },
+    ];
+    let path = opened(state, rel, { fields::TYPE: asset_types::SKELETON_PROFILE, geometry_fields::BONES: bones });
+    selftest::check(geometry::is(state, asset_types::SKELETON_PROFILE), "a skeleton profile opens as its bones");
+    let places = geometry::bone_points(state);
+    selftest::check(places.len() == 3 && math::abs(places[1][1] - 1.2) < 1e-4, "Spine rests on the Hips ({places})");
+    selftest::check(math::abs(places[2][2] + 0.4) < 1e-4, "and a bone the humanoid lacks hangs from the one before");
+    geometry::pick(state, 1);
+    geometry::set_bone(state, asset_types::REST_POSITION, 1, 0.5);
+    selftest::check(math::abs(util::list_or_empty(on_disk(path)[geometry_fields::BONES])[1][asset_types::REST_POSITION][1].as_float() - 0.5) < 1e-4, "a rest edited in the inspector is written");
+    shell::undo(state);
+    selftest::check(math::abs(geometry::bone_points(state)[1][1] - 1.2) < 1e-4, "and one undo puts it back");
+    selftest::check(util::contains(bonemap::profiles(state), rel), "the Bone map lists the profile");
+    bonemap::use_profile(state, rel);
+    selftest::check(bonemap::canonical(state).len() == 3, "and names its rows from it ({bonemap::canonical(state).len()})");
+    bonemap::use_profile(state, "");
+    selftest::check(bonemap::canonical(state).len() == 23, "the built-in humanoid is the default");
+    leave(state, scene, path);
+    log::info("selftest skeleton_profile: done");
+}
+
+/// The input map: an action added from the head, a key bound as a press
+/// would bind it, both written to project.toml and undone one at a time.
+pub fn input_map(state: &mut editor::State) {
+    let path = state.game_root + "/project.toml";
+    let was = fs::read(path).or("");
+    datadoc::open(state, tabs::INPUT_MAP);
+    selftest::check(state.doctab == tabs::INPUT_MAP && state.input_map_open, "the input map opens as a centre tab");
+    inputmap::add_action(state, "selftest_jump");
+    selftest::check(inputmap::actions(state)["selftest_jump"] != nil, "Add action adds a row");
+    inputmap::start_capture(state, "selftest_jump");
+    selftest::check(state.data.capturing == "selftest_jump", "the row's plus waits for an input");
+    inputmap::bind(state, "selftest_jump", "Space");
+    inputmap::stop_capture(state);
+    inputmap::bind(state, "selftest_jump", "gamepad:south");
+    let written = on_disk(path)["input"]["actions"]["selftest_jump"];
+    selftest::check(util::list_or_empty(written).len() == 2, "both bindings are in project.toml ({written})");
+    selftest::check(inputmap::chip_text("gamepad:south") == "Pad south" && inputmap::chip_text("KeyA") == "A", "chips read as the input");
+    datadoc::fill(state);
+    selftest::check(scene::root().get_node(datadoc::rows_host()).children().len() >= 2, "the table has a header and a row");
+    state.data.picked = "selftest_jump";
+    selftest::check(datadoc::rows(state).len() >= 4, "the picked action's bindings are in the inspector");
+    shell::undo(state);
+    selftest::check(util::list_or_empty(on_disk(path)["input"]["actions"]["selftest_jump"]).len() == 1, "one undo takes the last binding off");
+    shell::undo(state);
+    shell::undo(state);
+    selftest::check(inputmap::actions(state)["selftest_jump"] == nil, "and two more take the action away");
+    fs::write(path, was);
+    inputmap::reread(state);
+    shell::close_doc(state, tabs::INPUT_MAP);
+    log::info("selftest input_map: done");
+}
+
+/// The translations: a locale added, a key missing from it marked, filled,
+/// and undone.
+pub fn translations_table(state: &mut editor::State) {
+    let directory = state.game_root + "/strings";
+    let first = state.game_root + "/strings/selftest_aa.toml";
+    let second = state.game_root + "/strings/selftest_zz.toml";
+    fs::create_directory(directory);
+    fs::write(first, "\"selftest.hello\" = \"Hello\"\n");
+    datadoc::open(state, tabs::STRINGS);
+    selftest::check(state.doctab == tabs::STRINGS, "the translations open as a centre tab");
+    translations::add_locale(state, "selftest_zz");
+    selftest::check(fs::exists(second), "Add locale makes its file");
+    let held: any = {};
+    for locale in translations::locales(state) {
+        held[locale] = translations::strings_of(state, locale);
+    }
+    selftest::check(translations::incomplete(held, "selftest.hello"), "the key the new locale lacks is missing");
+    state.data.missing_only = true;
+    datadoc::fill(state);
+    let rows = scene::root().get_node(datadoc::rows_host()).children().len();
+    selftest::check(rows >= 2, "Missing only keeps the header and the missing row ({rows})");
+    translations::set(state, "selftest_zz", "selftest.hello", "Salut");
+    history::commit(state);
+    selftest::check(translations::strings_of(state, "selftest_zz")["selftest.hello"].as_str() == "Salut", "a cell typed into is written to its locale");
+    shell::undo(state);
+    selftest::check(translations::strings_of(state, "selftest_zz")["selftest.hello"] == nil, "one undo takes the entry back out");
+    shell::undo(state);
+    selftest::check(!fs::exists(second), "and another the locale's file");
+    state.data.missing_only = false;
+    fs::remove(first);
+    fs::remove(second);
+    shell::close_doc(state, tabs::STRINGS);
+    log::info("selftest translations: done");
+}

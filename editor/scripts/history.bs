@@ -2,21 +2,28 @@
 // scene with what it replaced (`scene::keep_changes`); a step is the ones an
 // action made, and undoing it writes each back.
 
+use datadoc;
 use editor;
+use geometry;
 use model;
 use sceneedit;
 use signals;
 use util;
 use words::project_fields;
 
-/// One undo step: the changes the action made, the selection and the scene's
-/// `[[assets]]` as they were before it, and what it was called.
+/// One undo step: the changes the action made, the selection, the scene's
+/// `[[assets]]` and the files it rewrote as they were before it, and its name.
 pub struct Step {
     changes: [any],
     selected: [str],
     assets: any,
+    files: any,
     label: str,
 }
+
+// A file's text as a step holds it, and whether it was there at all.
+const TEXT: str = "text";
+const EXISTED: str = "existed";
 
 /// The steps behind and ahead, where the last save sits among them, and the
 /// drag a record may still fold into.
@@ -39,7 +46,7 @@ const COALESCE: float = 0.4;
 fn step(state: editor::State, label: str, changes: [any]) -> Step {
     let assets = state.scene_doc[project_fields::ASSETS];
     let kept = if assets == nil { assets } else { util::deep(assets) };
-    Step { changes: changes, selected: model::selected_ids(state), assets: kept, label: label }
+    Step { changes: changes, selected: model::selected_ids(state), assets: kept, files: {}, label: label }
 }
 
 pub fn reset(state: &mut editor::State) {
@@ -83,6 +90,36 @@ pub fn record(state: &mut editor::State, label: str, key: str?) {
     stack.future = [];
 }
 
+/// `record` for an edit that rewrites the file at `path`: the step keeps the
+/// text it had, and undoing it writes that text back.
+pub fn record_file(state: &mut editor::State, label: str, path: str, key: str?) {
+    record(state, label, key);
+    let open = state.history.past[state.history.past.len() - 1];
+    if !open.files.has(path) {
+        open.files[path] = held_file(path);
+    }
+}
+
+fn held_file(path: str) -> any {
+    let text = fs::read(path);
+    { TEXT: text.or(""), EXISTED: text != nil }
+}
+
+// Put the files a step kept back, answering what they held before it.
+fn restore_files(files: any) -> any {
+    let was: any = {};
+    for path in files.keys() {
+        was[path] = held_file(path);
+        let kept = files[path];
+        if kept[EXISTED].as_bool() {
+            fs::write(path, kept[TEXT].as_str());
+        } else {
+            fs::remove(path);
+        }
+    }
+    was
+}
+
 // Break any open coalescing run, so the next edit starts its own step. Called
 // when the selection moves or a drag ends.
 pub fn commit(state: &mut editor::State) {
@@ -106,7 +143,15 @@ fn restore(state: &mut editor::State, into: [Step], from: [Step]) -> str? {
         sceneedit::undo_change(state, changes[changes.len() - 1 - at]);
     }
     held.changes = scene::take_changes();
+    let restored = top.files.len() > 0;
+    if restored {
+        held.files = restore_files(top.files);
+    }
     into.push(held);
+    if restored {
+        geometry::files_restored(state);
+        datadoc::files_restored(state);
+    }
     if top.assets != nil && blocks_text(top.assets) != blocks_text(state.scene_doc[project_fields::ASSETS]) {
         state.scene_doc[project_fields::ASSETS] = top.assets;
         // A scene's blocks are read when it is built, so it is built again.

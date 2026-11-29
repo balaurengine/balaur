@@ -1,0 +1,304 @@
+// The input map: `[input.actions]` in project.toml as a table, an action a
+// row and its bindings as chips. A chip is added by pressing the input, read
+// the way the Input overlay reads it.
+
+use datadoc;
+use editor;
+use form;
+use history;
+use icons;
+use inputview;
+use util;
+use words::fields;
+use words::roles;
+
+const INPUT: str = "input";
+const ACTIONS: str = "actions";
+const MANIFEST: str = "/project.toml";
+
+// The binding forms `balaur_input` reads, by their prefix.
+const MOUSE: str = "mouse:";
+const GAMEPAD: str = "gamepad:";
+const AXIS: str = "axis:";
+const KEYS: str = "keys:";
+
+const NAME_WIDTH: float = 180.0;
+
+// How far a stick moves before a capture takes it.
+const THROW: float = 0.6;
+
+fn manifest_path(state: editor::State) -> str {
+    state.game_root + MANIFEST
+}
+
+/// The actions, by name, each its list of bindings.
+pub fn actions(state: editor::State) -> any {
+    let manifest = util::map_or_empty(state.settings.manifest);
+    util::map_or_empty(util::map_or_empty(manifest[INPUT])[ACTIONS])
+}
+
+pub fn bindings(state: editor::State, action: str) -> [str] {
+    let out: [str] = [];
+    for one in util::list_or_empty(actions(state)[action]) {
+        out.push(one.as_str());
+    }
+    out
+}
+
+/// project.toml read again, after an undo wrote it back.
+pub fn reread(state: &mut editor::State) {
+    let parsed = toml::parse(fs::read(manifest_path(state)).or(""));
+    if parsed != nil && parsed.kind() == types::KIND_MAP {
+        state.settings.manifest = parsed;
+    }
+}
+
+// Write the actions back, as one undo.
+fn write(state: &mut editor::State, label: str, held: any) {
+    history::record_file(state, label, manifest_path(state));
+    if state.settings.manifest == nil {
+        state.settings.manifest = {};
+    }
+    let manifest = state.settings.manifest;
+    if manifest[INPUT] == nil {
+        manifest[INPUT] = {};
+    }
+    manifest[INPUT][ACTIONS] = held;
+    let path = manifest_path(state);
+    fs::write(path, toml::patch(fs::read(path).or(""), { INPUT: { ACTIONS: held } }));
+    history::commit(state);
+    datadoc::moved(state);
+}
+
+/// Add an action with no bindings yet.
+pub fn add_action(state: &mut editor::State, name: str) {
+    let clean = name;
+    if clean == "" || clean.contains(" ") || clean.contains(".") {
+        log::warn("an action's name is one word, with no spaces or dots");
+        return;
+    }
+    let held = util::copy(actions(state));
+    if held[clean] != nil {
+        log::warn("there is already an action called {clean}");
+        return;
+    }
+    held[clean] = [];
+    write(state, "add action", held);
+    state.data.picked = clean;
+    state.data.draft = "";
+}
+
+/// Add a binding to an action, once.
+pub fn bind(state: &mut editor::State, action: str, binding: str) {
+    let now = bindings(state, action);
+    if util::contains(now, binding) {
+        return;
+    }
+    now.push(binding);
+    let held = util::copy(actions(state));
+    held[action] = now;
+    write(state, "bind {action}", held);
+}
+
+/// Take one binding off an action.
+pub fn unbind(state: &mut editor::State, action: str, binding: str) {
+    let kept: [str] = [];
+    for one in bindings(state, action) {
+        if one != binding {
+            kept.push(one);
+        }
+    }
+    let held = util::copy(actions(state));
+    held[action] = kept;
+    write(state, "unbind {action}", held);
+}
+
+/// Take an action out.
+pub fn remove_action(state: &mut editor::State, action: str) {
+    let held = util::copy(actions(state));
+    held.remove(action);
+    write(state, "remove action", held);
+    if state.data.picked == action {
+        state.data.picked = "";
+    }
+}
+
+/// Wait for the next input pressed, which becomes the action's binding.
+pub fn start_capture(state: &mut editor::State, action: str) {
+    state.data.capturing = action;
+    state.data.since = state.frame;
+    state.data.picked = action;
+    datadoc::moved(state);
+}
+
+pub fn stop_capture(state: &mut editor::State) {
+    state.data.capturing = "";
+    datadoc::moved(state);
+}
+
+/// The input pressed this frame, as a binding, or "" for none: a key, a
+/// mouse button, a pad's button or a stick pushed past its throw.
+pub fn pressed_binding() -> str {
+    for key in inputview::keys() {
+        if input::key_just_pressed(key) {
+            return key;
+        }
+    }
+    if input::mouse_just_pressed(input::MOUSE_BUTTON_LEFT) {
+        return MOUSE + "left";
+    }
+    if input::mouse_just_pressed(input::MOUSE_BUTTON_RIGHT) {
+        return MOUSE + "right";
+    }
+    if input::mouse_just_pressed(input::MOUSE_BUTTON_MIDDLE) {
+        return MOUSE + "middle";
+    }
+    for pad in input::gamepads() {
+        for button in pad_buttons() {
+            if input::gamepad_just_pressed(pad, button) {
+                return GAMEPAD + button;
+            }
+        }
+        for axis in pad_axes() {
+            let value = input::gamepad_axis(pad, axis);
+            if math::abs(value) > THROW {
+                return AXIS + axis + (if value > 0.0 { "+" } else { "-" });
+            }
+        }
+    }
+    ""
+}
+
+fn pad_buttons() -> [str] {
+    [
+        input::GAMEPAD_BUTTON_SOUTH, input::GAMEPAD_BUTTON_EAST, input::GAMEPAD_BUTTON_WEST, input::GAMEPAD_BUTTON_NORTH,
+        input::GAMEPAD_BUTTON_LEFT_SHOULDER, input::GAMEPAD_BUTTON_RIGHT_SHOULDER, input::GAMEPAD_BUTTON_LEFT_TRIGGER, input::GAMEPAD_BUTTON_RIGHT_TRIGGER,
+        input::GAMEPAD_BUTTON_START, input::GAMEPAD_BUTTON_BACK, input::GAMEPAD_BUTTON_LEFT_STICK, input::GAMEPAD_BUTTON_RIGHT_STICK,
+        input::GAMEPAD_BUTTON_DPAD_UP, input::GAMEPAD_BUTTON_DPAD_DOWN, input::GAMEPAD_BUTTON_DPAD_LEFT, input::GAMEPAD_BUTTON_DPAD_RIGHT,
+    ]
+}
+
+fn pad_axes() -> [str] {
+    [input::GAMEPAD_AXIS_LEFT_X, input::GAMEPAD_AXIS_LEFT_Y, input::GAMEPAD_AXIS_RIGHT_X, input::GAMEPAD_AXIS_RIGHT_Y]
+}
+
+/// A capture's frame: Escape gives up, anything else pressed is bound.
+pub fn capture(state: &mut editor::State) {
+    if input::key_just_pressed(input::KEY_ESCAPE) {
+        stop_capture(state);
+        return;
+    }
+    let binding = pressed_binding();
+    if binding == "" {
+        return;
+    }
+    let action = state.data.capturing;
+    state.data.capturing = "";
+    bind(state, action, binding);
+}
+
+/// A binding as a chip reads it: `A`, `Mouse left`, `Pad south`, `Stick left_x +`.
+pub fn chip_text(binding: str) -> str {
+    if binding.starts_with(MOUSE) {
+        return "Mouse " + binding.slice(MOUSE.len(), binding.len());
+    }
+    if binding.starts_with(GAMEPAD) {
+        return "Pad " + binding.slice(GAMEPAD.len(), binding.len());
+    }
+    if binding.starts_with(AXIS) {
+        return "Stick " + binding.slice(AXIS.len(), binding.len());
+    }
+    if binding.starts_with(KEYS) {
+        let pair = binding.slice(KEYS.len(), binding.len()).split(",");
+        let names: [str] = [];
+        for key in pair {
+            let shown = inputview::chip_of(key);
+            names.push(if shown == "" { key } else { shown });
+        }
+        return util::join(names, " / ");
+    }
+    let shown = inputview::chip_of(binding);
+    if shown == "" { binding } else { shown }
+}
+
+/// The head and a row an action.
+pub fn fill(state: &mut editor::State, head: [ui::Control], rows: [form::Row]) {
+    let held = actions(state);
+    head.push(datadoc::label("input map", roles::TEXT_HEADING));
+    head.push(datadoc::label(if state.data.capturing == "" { "project.toml [input.actions]" } else { "press an input for {state.data.capturing} · Esc gives up" }, roles::TEXT_CODE_CAPTION));
+    head.push(ui::Control { kind: ui::WIDGET_ROW, grow: 1 });
+    for control in datadoc::adder(state, "action name", "Add action", on_add) {
+        head.push(control);
+    }
+    let names = util::keys_sorted(held);
+    if names.len() == 0 {
+        rows.push(form::note("no actions yet: name one above"));
+        return;
+    }
+    rows.push(form::Row { controls: [datadoc::cell(NAME_WIDTH, [datadoc::label("action", roles::TEXT_CAPTION)]), datadoc::cell(0.0, [datadoc::label("keys, buttons and axes", roles::TEXT_CAPTION)])] });
+    for name in names {
+        rows.push(action_row(state, name));
+    }
+}
+
+fn action_row(state: editor::State, name: str) -> form::Row {
+    let picked = state.data.picked == name;
+    let title = form::on(ui::Control { kind: ui::WIDGET_BUTTON, role: roles::CHIP_QUIET, text: name, checked: picked, tooltip: "Show {name} in the inspector" }, on_pick, { fields::NAME: name });
+    let chips: [ui::Control] = [];
+    for binding in bindings(state, name) {
+        chips.push(form::on(ui::Control { kind: ui::WIDGET_BUTTON, role: roles::CHIP_KEY, text: chip_text(binding), tooltip: "{binding} · click to take it off" }, on_unbind, { fields::NAME: name, fields::KEY: binding }));
+    }
+    let waiting = state.data.capturing == name;
+    chips.push(form::on(ui::Control { kind: ui::WIDGET_BUTTON, role: if waiting { roles::CHIP_KEY_PRIMARY } else { roles::CHIP }, text: if waiting { "press…" } else { "" }, icon: icons::ui(icons::ADD), tooltip: "Press the input to bind" }, on_capture, { fields::NAME: name }));
+    form::Row { controls: [datadoc::cell(NAME_WIDTH, [title]), datadoc::cell(0.0, chips)] }
+}
+
+fn on_add(state: &mut editor::State, _data: any, _value: any) {
+    add_action(state, state.data.draft);
+}
+
+fn on_pick(state: &mut editor::State, data: any, _value: any) {
+    state.data.picked = data[fields::NAME].as_str();
+    datadoc::moved(state);
+}
+
+fn on_unbind(state: &mut editor::State, data: any, _value: any) {
+    unbind(state, data[fields::NAME].as_str(), data[fields::KEY].as_str());
+}
+
+fn on_capture(state: &mut editor::State, data: any, _value: any) {
+    let name = data[fields::NAME].as_str();
+    if state.data.capturing == name {
+        stop_capture(state);
+    } else {
+        start_capture(state, name);
+    }
+}
+
+fn on_remove(state: &mut editor::State, data: any, _value: any) {
+    remove_action(state, data[fields::NAME].as_str());
+}
+
+/// The inspector's rows for the action picked: its bindings, each taken off
+/// by its button, and the press that adds one.
+pub fn rows(state: editor::State) -> [form::Row] {
+    let name = state.data.picked;
+    if actions(state)[name] == nil {
+        return [];
+    }
+    let out: [form::Row] = [form::heading("action · {name}")];
+    for binding in bindings(state, name) {
+        out.push(form::Row {
+            label: chip_text(binding),
+            controls: [
+                datadoc::label(binding, roles::TEXT_CODE),
+                ui::Control { kind: ui::WIDGET_ROW, grow: 1 },
+                form::on(ui::Control { kind: ui::WIDGET_BUTTON, role: roles::ICON_ACTION_FORM_QUIET, text: "", icon: icons::ui(icons::CLOSE), tooltip: "Take this binding off" }, on_unbind, { fields::NAME: name, fields::KEY: binding }),
+            ],
+        });
+    }
+    let waiting = state.data.capturing == name;
+    out.push(form::Row { controls: [form::on(ui::Control { kind: ui::WIDGET_BUTTON, role: roles::ACTION_FORM, grow: 1, text: if waiting { "Press an input…" } else { "Bind by pressing" }, icon: icons::ui(icons::ADD) }, on_capture, { fields::NAME: name })] });
+    out.push(form::Row { controls: [form::on(ui::Control { kind: ui::WIDGET_BUTTON, role: roles::ACTION_FORM_DANGER, grow: 1, text: "Remove action" }, on_remove, { fields::NAME: name })] });
+    out
+}

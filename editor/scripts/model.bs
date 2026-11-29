@@ -1028,6 +1028,10 @@ pub fn selected_node(state: editor::State) -> Node {
 // scene is its project's: the game changes what it uses through an
 // instance's overrides, or takes the file over in Assets.
 pub fn save(state: &mut editor::State) {
+    // A preview is no scene file: its edits went to their asset already.
+    if state.scene_path == "" {
+        return;
+    }
     let owner = dependency::of(state.scene_path);
     if owner != nil {
         log::warn("{state.scene_rel} is in the dependency {owner.unwrap()}, which is read-only here: make it local in Assets to change it, or edit the dependency");
@@ -1046,6 +1050,9 @@ pub fn read_only(state: editor::State) -> bool {
 // watcher's business; the editor is a plain writer). Quiet: the autosave runs
 // after every edit that settles.
 pub fn write(state: &mut editor::State) {
+    if state.scene_path == "" {
+        return;
+    }
     // `patch`, not `encode`: a scene file is hand-written as often as not,
     // and encoding over it would drop its comments, its key order and every
     // table the engine does not write.

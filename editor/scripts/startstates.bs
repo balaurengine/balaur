@@ -5,11 +5,14 @@
 use about;
 use anim;
 use bench;
+use datadoc;
 use defs;
 use disk;
+use dock;
 use docks;
 use dropin;
 use editor;
+use geometry;
 use exporter;
 use manager;
 use model;
@@ -26,6 +29,7 @@ use showcase;
 use signals;
 use statemachine;
 use suite;
+use tests::asset_checks;
 use tests::disk_checks;
 use tests::panel_checks;
 use tests::project_checks;
@@ -167,6 +171,13 @@ fn states() -> any {
         "test:change_types": panel_checks::change_types,
         "test:import_job": project_checks::importing,
         "test:pen": tool_checks::pendemo,
+        "test:mesh_preview": asset_checks::mesh_preview,
+        "test:path3d": asset_checks::path3d_pen,
+        "test:heightfield": asset_checks::heightfield_brush,
+        "test:voxels": asset_checks::voxel_brush,
+        "test:skeleton_profile": asset_checks::skeleton_profile,
+        "test:input_map": asset_checks::input_map,
+        "test:translations": asset_checks::translations_table,
         "test:rail": shell_checks::rail,
         "test:plugin_docks": project_checks::plugin_docks,
         "settings": settings::open,
@@ -193,6 +204,9 @@ fn prefixed_states() -> [Prefixed] {
         Prefixed { prefix: "dock:", run: state_dock },
         Prefixed { prefix: "view:", run: state_view },
         Prefixed { prefix: "asset:", run: state_asset },
+        Prefixed { prefix: "open:", run: state_open },
+        Prefixed { prefix: "chip:", run: state_chip },
+        Prefixed { prefix: "pick:", run: state_pick },
         Prefixed { prefix: "import:", run: state_import },
         Prefixed { prefix: "imports:", run: state_imports },
         Prefixed { prefix: "tab:", run: state_tab },
@@ -400,6 +414,26 @@ fn state_asset(state: &mut editor::State, rel: str) {
     state.assets.directory = if leaf.len() < rel.len() { rel.slice(0, rel.len() - leaf.len() - 1) } else { "" };
     state.assets.selected = rel;
     signals::changed(state, changes::ASSETS);
+}
+
+// `open:<path>`: a project file opened as the Assets dock opens it.
+fn state_open(state: &mut editor::State, rel: str) {
+    dock::open_asset(state, rel);
+}
+
+// `chip:<name>` presses a geometry asset's chip; `pick:<n>` picks its nth
+// anchor, sample, cell or bone, or a table's action or key, as a click would.
+fn state_chip(state: &mut editor::State, name: str) {
+    geometry::chip(state, name);
+}
+
+fn state_pick(state: &mut editor::State, at: str) {
+    if datadoc::showing(state) {
+        state.data.picked = at;
+        datadoc::moved(state);
+    } else {
+        geometry::pick(state, at.parse_int());
+    }
 }
 
 // `import:<path>`: the Assets dock, and that file imported into it.

@@ -7,6 +7,7 @@ use defs;
 use disk;
 use docks;
 use editor;
+use geometry;
 use icons;
 use layout;
 use lint;
@@ -158,9 +159,18 @@ pub fn modes(state: &mut editor::State) {
         state.events_open = true;
         signals::bars(state);
     }
+    if state.doctab == tabs::INPUT_MAP && !state.input_map_open {
+        state.input_map_open = true;
+        signals::bars(state);
+    }
+    if state.doctab == tabs::STRINGS && !state.strings_open {
+        state.strings_open = true;
+        signals::bars(state);
+    }
     let code = state.doctab == tabs::SCRIPT;
-    let document = state.doctab == tabs::EVENTS || code;
-    let split = state.split && (state.doctab != tabs::EVENTS);
+    let table = state.doctab == tabs::INPUT_MAP || state.doctab == tabs::STRINGS;
+    let document = state.doctab == tabs::EVENTS || code || table;
+    let split = state.split && (state.doctab != tabs::EVENTS) && !table;
     let live = split || !document;
     state.viewport_live = live;
     // Into a local first: `state.doc_open = document || split` writes the result
@@ -411,7 +421,11 @@ pub fn fill_chips(state: &mut editor::State) -> bool {
     // The Polygon tool's modes sit with the chips: Godot's UV editor tabs, in
     // the viewport rather than a window.
     let polygon = state.tool == tools::POLYGON;
-    polygonchips::fill(state, row.get_node(MODES), row.get_node(OPTIONS), polygon);
+    if geometry::active(state) {
+        geometry::fill_chips(state, row.get_node(MODES), row.get_node(OPTIONS));
+    } else {
+        polygonchips::fill(state, row.get_node(MODES), row.get_node(OPTIONS), polygon);
+    }
     let scene_space = state.workspace == defs::WORKSPACE_SCENE;
     view_chip(row.get_node(VIEW), scene_space);
     // The camera slots are the first thing a small window drops: four
@@ -456,6 +470,8 @@ pub fn chip_pressed(state: &mut editor::State, group: str, key: str) {
             state.chip_state[workspace][key] = now;
         }
         shell::on_chip(state, workspace, key, now);
+    } else if group == MODES && geometry::active(state) {
+        geometry::chip(state, key);
     } else if group == MODES {
         polygon::set_mode(state, key);
     } else if group == VIEWS {

@@ -8,6 +8,7 @@ use editor;
 use icons;
 use words::command;
 use words::roles;
+use words::tabs;
 
 const PANEL_SCENE: str = "scenes/items/menu_panel.toml";
 
@@ -16,7 +17,7 @@ const PANELS: str = "Panels";
 /// Write the menu's rows under `brand`, each the command it is named for as
 /// the palette shows it, then one row a panel, ticked where it is open.
 pub fn fill(state: &mut editor::State, brand: Node) {
-    for id in [command::PALETTE, command::SETTINGS, command::THEME, command::EXPORT, command::ABOUT, command::RESET] {
+    for id in [command::PALETTE, command::SETTINGS, command::THEME, tabs::INPUT_MAP, tabs::STRINGS, command::EXPORT, command::ABOUT, command::RESET] {
         let found = commands::find(state, id).unwrap();
         let row = brand.get_node(id);
         row.widget.text = found.label;

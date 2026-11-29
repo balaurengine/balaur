@@ -170,6 +170,71 @@ stays. Leaving puts back the layout focus folded. A panel opened under it,
 from `⌘K`, the mark menu or a diagnostic, ends focus rather than being shut
 again.
 
+### 4f. Geometry assets: `geometry.bs`, `geobrush.bs`, `pen3d.bs`
+
+```
+┌ selftest_ground.toml ─────────────────────────────────────────────┐ scene tab
+│ [Raise|Lower|Smooth|Hole]  r 1.5  × 0.10   [Shaded ▾]             │ chip strip
+│                                                                   │
+│             ╱▔▔╲    the surface, its wireframe, the brush ring    │
+│        ____╱    ╲_______                                          │
+└───────────────────────────────────────────────────────────────────┘
+  inspector: rows × columns, holes · the picked sample's height
+```
+
+A `mesh`, `path3d`, `heightfield`, `voxels` or `skeleton_profile` file opened
+from the Assets dock (or `open:<path>`) takes the scene tab as a preview. The
+preview is built from the file and never written as a scene. The strip's Modes
+row carries the asset's chips:
+
+- `mesh`: Wireframe and Normals over the definition's own drawing.
+- `path3d`: the Pen in 3D, Closed. A click appends an anchor on the level plane
+  through the last one, ⇧ drags a point upright, ⌥ breaks a handle pair, a
+  right click removes an anchor.
+- `heightfield`: Raise, Lower, Smooth and Hole under a ring, with the reach
+  (`r`, in samples) and the strength beside them. A right drag in Hole fills one.
+- `voxels`: Add puts a cell on the face under the pointer, Remove takes the
+  cell out.
+- `skeleton_profile`: the bones at rest down the humanoid's chain, Names.
+
+What is picked shows in the inspector: an anchor's position, a sample's height,
+a cell, a bone's rest. Each edit rewrites the file and is one undo
+(`history::record_file`). Self-tests `test:mesh_preview`, `test:path3d`,
+`test:heightfield`, `test:voxels` and `test:skeleton_profile`.
+
+### 4g. Input map: `inputmap.bs`, `datadoc.bs`, `panels/datadoc.bs`
+
+```
+┌ input map  project.toml [input.actions]        [action name] (+ Add action) ┐
+├─────────────────────────────────────────────────────────────────────────────┤
+│ action           keys, buttons and axes                                     │
+│ jump             (Space) (Pad south) (+)                                    │
+│ move_x           (A / D) (Stick left_x) (+ press…)                          │
+└─────────────────────────────────────────────────────────────────────────────┘
+  inspector: the picked action's bindings, each with ×, and Remove action
+```
+
+`[input.actions]` as a centre tab, from the mark menu or `Open the input map`
+in the palette. A chip is a binding; clicking it takes it off. The plus waits
+for the next key, mouse button, pad button or stick pushed past 0.6, and
+Escape gives up. Self-test `test:input_map`.
+
+### 4h. Translations: `translations.bs`, `datadoc.bs`
+
+```
+┌ translations  12 keys · 2 locales · 3 missing  [Missing only]  [key or locale] (+ Add key) (+ Add locale) ┐
+├────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+│ key               en                   ro                                                                  │
+│ menu.title        [SPINNER]            [⚠ missing]                                                         │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+Every `strings/<locale>.toml` as one table, a key a row and a locale a column.
+A `strings/*.toml` opened from the Assets dock lands here. An empty cell reads
+`⚠ missing`, and Missing only keeps the rows some locale lacks. Add locale
+makes `strings/<code>.toml`. A picked key's text in every locale is in the
+inspector. Self-test `test:translations`.
+
 ---
 
 ## 5. Bottom dock: `panels/dock.bs`
@@ -249,7 +314,8 @@ selected.
 ## 7. The mark menu: `menu.bs`
 
 The mark at the head of the bar is the shell's one menu, opened with a left
-click. It holds the command palette, Settings, the theme, Export and About,
+click. It holds the command palette, Settings, the theme, the input map, the
+translations, Export and About,
 each a command of `commands.bs` beside its key's chord, then every panel
 with a tick beside the open ones, two to a line. Its last row puts the current
 workspace's panels back. A folded side dock is a rail of the same marks: the

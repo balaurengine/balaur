@@ -359,6 +359,8 @@ fn docs(state: editor::State) {
     };
     doc_tab(state, host, tabs::SCRIPT, icons::ui(icons::SCRIPTFILE), label, state.script_open);
     doc_tab(state, host, tabs::EVENTS, icons::ui(icons::EVENTS), command::BINDINGS, state.events_open);
+    doc_tab(state, host, tabs::INPUT_MAP, icons::ui(icons::KEYBOARD), "Input map", state.input_map_open);
+    doc_tab(state, host, tabs::STRINGS, icons::ui(icons::KEYBOARD), "Translations", state.strings_open);
 }
 
 // One open document's tab, its tile lit while it is the one showing.
