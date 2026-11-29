@@ -535,10 +535,15 @@ impl Bench {
         self.show_status();
     }
 
+    // What runs, and what waits behind it: a pick while a case runs queues.
     fn show_status() {
         let label = self.node.get_node("Menu/Status");
         if label.is_valid() {
-            label.widget.text = self.status;
+            let waiting = "";
+            for e in self.queue {
+                waiting = if waiting == "" { e.key } else { "{waiting}, {e.key}" };
+            }
+            label.widget.text = if waiting == "" { self.status } else { "{self.status} · next: {waiting}" };
         }
     }
 
@@ -562,6 +567,8 @@ impl Bench {
         self.queue.push(found.unwrap());
         if self.state == IDLE {
             self.start_next();
+        } else {
+            self.show_status();
         }
     }
 

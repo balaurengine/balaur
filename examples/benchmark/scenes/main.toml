@@ -79,6 +79,18 @@ text = "Draw the shapes"
 [nodes.widget_check]
 checked = true
 
+# Each finished case's numbers, above the list so a short window shows them.
+[[nodes]]
+id = "n_menu_results"
+name = "Results"
+parent = "n_menu"
+
+[nodes.widget]
+kind = "label"
+role = "caption"
+[nodes.widget_text]
+wrap = true
+
 # A pick queues the case; the script fills the rows with the catalogue.
 [[nodes]]
 id = "n_menu_cases"
@@ -88,15 +100,6 @@ bindings = { rows = [{ event = "emitted:value_changed", action = "call", target 
 
 [nodes.widget]
 kind = "list"
-height = 600
+grow = 1
 [nodes.widget_rows]
 row_height = 22
-
-[[nodes]]
-id = "n_menu_results"
-name = "Results"
-parent = "n_menu"
-
-[nodes.widget]
-kind = "label"
-role = "caption"
