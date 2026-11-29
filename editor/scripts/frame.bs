@@ -210,8 +210,8 @@ internal fn widget_layer(state: editor::State) {
 /// that moved none of it, as a frame of play does, lays nothing out.
 fn layout_key(state: editor::State) -> any {
     [
-        state.workspace, state.doctab, state.split, state.focus, state.expanded, state.settings.compact, state.touchscreen,
-        "{state.docks}", state.rail_shut, state.chrome_off, state.script_open, state.events_open,
+        state.workspace, state.doctab, state.focus, state.expanded, state.hooks_hidden, state.playing, state.inspecting, state.settings.compact, state.touchscreen,
+        "{state.docks}", state.rail_shut, state.chrome_off, "{state.open_docs}",
         state.selected, state.shader_rel, ui::scale(), manager::showing(state),
     ]
 }
@@ -280,7 +280,7 @@ internal fn viewport_step(state: &mut editor::State) {
         return;
     }
     state.stepped = state.frame;
-    if session::scrubbing(state) || showcase::feeding(state) {
+    if session::scrubbing(state) || showcase::feeding(state) || center::game_view(state) {
         return;
     }
     // The camera's own: two fingers on the stage, or the mouse buttons and
@@ -308,7 +308,7 @@ internal fn viewport_step(state: &mut editor::State) {
 // gizmo, the rig, the tools, the guides and a plugin's overlays.
 internal fn draw_overlays(state: &mut editor::State) {
     state.overlays_frame = state.frame;
-    if manager::showing(state) {
+    if manager::showing(state) || center::game_view(state) {
         render::clear_retained(VIEWPORT);
         return;
     }

@@ -166,3 +166,87 @@ fn a_code_editor_colours_a_line_by_its_words() {
     );
     assert_eq!(wearing(egui::Color32::from_rgb(0, 0xff, 0)), 8, "`go`");
 }
+
+// Scrolled sideways, the line numbers stay at the scroll's left edge, the
+// code is clipped short of them, and a click on them still reports its line.
+#[test]
+fn a_code_editor_scrolled_sideways_keeps_its_gutter_in_view() {
+    let script = "pub class Owner { node: Node, hit: int }
+impl Owner {
+    pub fn on_hit(line: int) { self.hit = line; }
+    pub fn hit() -> int { self.hit }
+    pub fn sideways() { self.node.get_node(\"Sheet/Scroll\").widget_scroll.scroll_offset = vec2(150.0, 0.0); }
+}
+";
+    let (_dir, mut app) = app_with_script("owner.bs", script);
+    let root = app.engine.root();
+    let owner = balaur::scene::spawn_node(&mut app.engine.world_mut(), "Owner", root);
+    let host = app.engine.script_host().unwrap();
+    host.attach(balaur::node_id_of(owner), "scripts/owner.bs")
+        .unwrap();
+    let sheet = add_child_widget(
+        &app,
+        owner,
+        "Sheet",
+        &toml::toml! { kind = "column" x = 0.0 y = 0.0 width = 200.0 height = 120.0 padding = 0.0 }
+            .into(),
+    );
+    let scroll = add_child_widget(
+        &app,
+        sheet,
+        "Scroll",
+        &toml::toml! { kind = "scroll" grow = 1 padding = 0.0 widget_scroll = { axis = "both" } }
+            .into(),
+    );
+    let long = format!("{}\nshort", "x".repeat(200));
+    let params = toml::toml! {
+        kind = "code" text = long
+        bindings = { rows = [{ event = "emitted:gutter_clicked", action = "call", target = "../../..", value = "on_hit" }] }
+    };
+    add_child_widget(&app, scroll, "Code", &params.into());
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    host.call_on(balaur::node_id_of(owner), "sideways", &[]);
+    for _ in 0..3 {
+        pass(&app, &ctx, vec![]);
+    }
+    let out = pass(&app, &ctx, vec![]);
+    let first_letter = glyphs(&out)
+        .iter()
+        .map(|(at, _)| at.left())
+        .fold(f32::INFINITY, f32::min);
+    assert!(
+        first_letter < 0.0,
+        "the code is scrolled sideways: {first_letter}"
+    );
+    let number = texts(&out)
+        .into_iter()
+        .find(|(text, _)| text == "1")
+        .map(|(_, at)| at)
+        .expect("the first line's number is drawn");
+    assert!(
+        (0.0..40.0).contains(&number.x),
+        "and its number stays at the scroll's left edge: {number:?}"
+    );
+    let code_clip = out
+        .shapes
+        .iter()
+        .filter(|clipped| {
+            matches!(&clipped.shape, egui::Shape::Mesh(mesh) if mesh.texture_id != egui::TextureId::default())
+        })
+        .map(|clipped| clipped.clip_rect.left())
+        .fold(f32::INFINITY, f32::min);
+    assert!(
+        code_clip > number.x,
+        "the code is clipped short of the numbers: {code_clip}"
+    );
+    let at = pos2(number.x + 2.0, number.y + 4.0);
+    pass(&app, &ctx, press(at, true));
+    pass(&app, &ctx, press(at, false));
+    consume_input(&mut app);
+    assert_eq!(
+        host.call_on(balaur::node_id_of(owner), "hit", &[]),
+        Some(balaur_script::Value::Int(1)),
+        "a click on the pinned gutter reports its line"
+    );
+}

@@ -624,6 +624,7 @@ pub(crate) mod keys {
     /// What a `window` root takes.
     pub(crate) const MOVABLE: &str = "movable";
     pub(crate) const CONSTRAIN: &str = "constrain";
+    pub(crate) const DRAGS_WINDOW: &str = "drags_window";
     pub(crate) const FADE_IN: &str = "fade_in";
 }
 

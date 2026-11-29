@@ -1,0 +1,152 @@
+// The document tabs: every one closes, a scene with unsaved edits asking
+// first; two scenes keep their own undo; any file opens as what it is; and
+// with none open the centre says where to open one.
+
+use center;
+use disk;
+use documents;
+use editor;
+use history;
+use model;
+use palette;
+use parked;
+use selftest;
+use shell;
+use unsaved;
+use window;
+use words::tabs;
+
+const STAGE: str = "Editor/Shell/Body/Centre/UpperRow/Stack/Upper/Work/Canvas/Stage";
+const SECOND: str = "scenes/crate.toml";
+const NOTES: str = "selftest-notes.toml";
+const VIEW_3D: str = "EditorView3D";
+
+pub fn documents(state: &mut editor::State) {
+    if !fs::exists(state.game_root + "/" + SECOND) {
+        log::info("script: docs skip, the project has no {SECOND}");
+        return;
+    }
+    let main = state.scene_rel;
+    selftest::check(main != "" && documents::is_open(state, documents::scene_id(main)), "a scene opens with its tab");
+    shell::open_doc(state, tabs::EVENTS);
+    shell::close_doc(state, tabs::EVENTS);
+    selftest::check(!shell::doc_open(state, tabs::EVENTS) && state.doctab == tabs::SCENE, "closing the bindings shows the scene");
+    two_scenes(state, main);
+    closing(state, main);
+    files(state);
+    viewers(state);
+    model::open_scene(state, main);
+    center::modes(state);
+    selftest::check(shell::doc_open(state, tabs::SCENE) && state.doctab == tabs::SCENE, "opening a scene again brings its tab back");
+    selftest::check(state.viewport_live && !shows("Empty"), "and the scene, not the note, fills the centre");
+    unsaved::close_requested(state);
+    selftest::check(state.manager.on && !window::showing(state, unsaved::SHEET), "with nothing unsaved, closing the window shows the start screen");
+    state.manager.on = false;
+}
+
+fn two_scenes(state: &mut editor::State, main: str) {
+    history::record(state, "an edit");
+    let past = state.history.past.len();
+    let eye = looking_from(state);
+    state.zoom = 150.0;
+    model::open_scene(state, SECOND);
+    state.zoom = 100.0;
+    model::set_view_3d(30.0, 30.0, 30.0, 0.0, 0.0, 0.0);
+    model::set_view_2d(30.0, 30.0, 2.0);
+    selftest::check(state.scene_rel == SECOND && documents::is_open(state, documents::scene_id(main)) && documents::is_open(state, documents::scene_id(SECOND)), "a second scene opens in a tab of its own beside the first");
+    selftest::check(!history::dirty(state) && parked::dirty(state, main), "with its own undo, the first keeping its unsaved edit");
+    unsaved::close_requested(state);
+    selftest::check(window::showing(state, unsaved::SHEET) && !state.manager.on, "closing the window asks about the parked scene's edit");
+    unsaved::cancel(state);
+    selftest::check(!window::showing(state, unsaved::SHEET) && !state.manager.on, "and Cancel keeps the project open");
+    model::open_scene(state, main);
+    selftest::check(state.scene_rel == main && state.history.past.len() == past && history::dirty(state), "and switching back brings the first's undo back");
+    let back = looking_from(state);
+    let still = math::abs(back.x - eye.x) + math::abs(back.y - eye.y) + math::abs(back.z - eye.z) < 0.01;
+    selftest::check(still && state.zoom == 150.0, "and its camera and zoom, where they were left");
+}
+
+fn closing(state: &mut editor::State, main: str) {
+    shell::close_doc(state, tabs::SCENE);
+    selftest::check(window::showing(state, unsaved::SHEET) && state.scene_rel == main, "closing an edited scene asks first");
+    unsaved::cancel(state);
+    selftest::check(documents::is_open(state, documents::scene_id(main)), "and Cancel keeps it open");
+    shell::close_doc(state, tabs::SCENE);
+    unsaved::discard(state);
+    selftest::check(!documents::is_open(state, documents::scene_id(main)) && state.scene_rel == SECOND, "Don't save closes it and shows the tab left");
+    documents::close(state, documents::scene_id(SECOND));
+    center::modes(state);
+    selftest::check(state.scene_rel == "" && state.nodes.len() == 0, "closing the last scene unloads it");
+    selftest::check(state.open_docs.len() == 0 && state.doctab == "", "and leaves no document open");
+    selftest::check(!state.viewport_live && shows("Empty"), "so the centre says where to open one");
+}
+
+fn files(state: &mut editor::State) {
+    let path = state.game_root + "/" + NOTES;
+    fs::write(path, "[notes]\nfirst = 1\n");
+    documents::open_path(state, NOTES);
+    center::modes(state);
+    selftest::check(state.doctab == tabs::FILE && center::in_code_sheet(state) && documents::language_of(NOTES) == "toml", "a settings file opens in the code sheet, coloured as TOML");
+    state.script_buffers[path] = "[notes]\nfirst = 2\n";
+    shell::save_active(state);
+    selftest::check(fs::read(path).or("") == "[notes]\nfirst = 2\n", "and saves what was typed into it");
+    disk::edit(state, path, "[notes]\nfirst = 3\n");
+    unsaved::save_all(state);
+    selftest::check(fs::read(path).or("") == "[notes]\nfirst = 3\n" && state.scene_rel == "", "Save all writes it too");
+    documents::close(state, documents::file_id(NOTES));
+    selftest::check(state.open_docs.len() == 0, "and its tab closes");
+    fs::remove(path);
+    state.palette_cache = nil;
+    palette::submitted(state, "project.toml");
+    palette::fill(state);
+    selftest::check(state.doctab == tabs::FILE && state.file_rel == "project.toml", "the palette opens a project file by its name");
+    documents::close(state, documents::file_id("project.toml"));
+}
+
+fn viewers(state: &mut editor::State) {
+    let examples = project::examples_directory();
+    if examples == nil {
+        log::info("selftest: no examples beside this build; the viewers skipped");
+        return;
+    }
+    let from = examples.unwrap();
+    let shown = [
+        ["interface/assets/cursor.png", "selftest-view.png", "Picture", " × "],
+        ["interface/fonts/SourceSans3-Regular.ttf", "selftest-view.ttf", "Sample", "KB"],
+        ["sound/audio/thud.wav", "selftest-view.wav", "Actions", " Hz"],
+    ];
+    for one in shown {
+        let rel = one[1];
+        fs::copy(from + "/" + one[0], state.game_root + "/" + rel);
+        documents::open_path(state, rel);
+        center::modes(state);
+        let info = scene::root().get_node(STAGE + "/Viewer/Head/Info").widget.text;
+        selftest::check(state.doctab == tabs::FILE && shows("Viewer") && shows("Viewer/" + one[2]), "{rel} opens in its viewer");
+        selftest::check(info.contains(one[3]), "which says what it holds ({info})");
+        documents::close(state, documents::file_id(rel));
+        fs::remove(state.game_root + "/" + rel);
+    }
+    center::modes(state);
+    selftest::check(!shows("Viewer"), "and the viewer goes with the last file's tab");
+    let model_rel = "selftest-view.glb";
+    fs::copy(from + "/rig3d/models/column.glb", state.game_root + "/" + model_rel);
+    documents::open_path(state, model_rel);
+    selftest::check(state.scene_rel == model_rel && state.nodes.len() > 0 && model::read_only(state), "a model opens as a scene of its own, saved nowhere");
+    history::record(state, "an edit");
+    documents::close(state, documents::scene_id(model_rel));
+    selftest::check(!window::showing(state, unsaved::SHEET) && !documents::is_open(state, documents::scene_id(model_rel)), "and closes without asking, having nothing to lose");
+    fs::remove(state.game_root + "/" + model_rel);
+}
+
+// Where the viewport looks from: a 3D scene's eye, a 2D one's centre and zoom.
+fn looking_from(state: editor::State) -> Vec3 {
+    if model::is_2d(state) {
+        let flat = render::camera_2d();
+        return vec3(flat.center.x, flat.center.y, flat.zoom);
+    }
+    scene::root().get_node(VIEW_3D).transform.position
+}
+
+fn shows(part: str) -> bool {
+    scene::root().get_node(STAGE + "/" + part).visible()
+}

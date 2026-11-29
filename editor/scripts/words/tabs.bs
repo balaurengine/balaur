@@ -2,6 +2,7 @@
 
 internal const ANIMATION: str = "animation";
 internal const EVENTS: str = "events";
+internal const FILE: str = "file";
 internal const FORGE: str = "forge";
 internal const IMPORT: str = "import";
 internal const INSPECTOR: str = "inspector";

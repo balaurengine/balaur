@@ -8,12 +8,12 @@ script = { source = "scripts/panels/keys.bs" }
 shortcuts = { rows = [
     { chord = "cmd+KeyK", name = "palette" },
     { chord = "cmd+KeyS", name = "save" },
+    { chord = "cmd+alt+KeyS", name = "save_all" },
     { chord = "alt+shift+KeyF", name = "format" },
     { chord = "cmd+KeyB", name = "definition" },
     { chord = "cmd+shift+KeyR", name = "rename_symbol" },
     { chord = "cmd+shift+KeyF", name = "replace" },
     { chord = "cmd+shift+Backslash", name = "focus" },
-    { chord = "cmd+Backslash", name = "split" },
     { chord = "cmd+Equal", name = "scale_up" },
     { chord = "cmd+Minus", name = "scale_down" },
     { chord = "cmd+Comma", name = "settings" },

@@ -721,6 +721,45 @@ fn a_movable_root_moves_with_a_drag_on_its_box() {
 }
 
 #[test]
+fn a_drag_on_a_bar_that_drags_the_window_asks_the_window_to_follow() {
+    let (_dir, mut app) = app();
+    let bar = add_widget(
+        &app,
+        &toml::toml! { kind = "panel" drags_window = true x = 0.0 y = 0.0 width = 400.0 height = 52.0 }.into(),
+    );
+    add_child_widget(
+        &app,
+        bar,
+        "Run",
+        &toml::toml! { kind = "button" text = "Run" width = 60.0 }.into(),
+    );
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    drag(&app, &ctx, pos2(20.0, 20.0), egui::vec2(30.0, 10.0));
+    consume_input(&mut app);
+    assert_eq!(
+        balaur_ui::take_window_gesture(&app.engine),
+        None,
+        "a drag that starts on the bar's button stays the button's"
+    );
+    drag(&app, &ctx, pos2(300.0, 26.0), egui::vec2(30.0, 10.0));
+    consume_input(&mut app);
+    assert_eq!(
+        balaur_ui::take_window_gesture(&app.engine),
+        Some(balaur_ui::WindowGesture::Drag)
+    );
+    for _ in 0..2 {
+        pass(&app, &ctx, press(pos2(300.0, 26.0), true));
+        pass(&app, &ctx, press(pos2(300.0, 26.0), false));
+    }
+    consume_input(&mut app);
+    assert_eq!(
+        balaur_ui::take_window_gesture(&app.engine),
+        Some(balaur_ui::WindowGesture::DoubleClick)
+    );
+}
+
+#[test]
 fn a_none_cursor_hides_the_pointer_over_the_widget() {
     let (_dir, app, _, ctx, _) =
         drawn(&toml::toml! { kind = "button" text = "go" cursor = "none" x = 0.0 y = 0.0 }.into());

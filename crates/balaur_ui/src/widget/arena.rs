@@ -687,3 +687,19 @@ pub(crate) fn takes_pointer(root: &Placed) -> bool {
         root.widget.pointer_through || root.widget.kind == crate::vocabulary::words::VIEWPORT;
     !(through && root.children.is_empty())
 }
+
+/// A kind that draws and lays out but takes no press of its own.
+pub(crate) fn passive(widget: &crate::widget::node::Widget) -> bool {
+    matches!(
+        widget.kind.as_str(),
+        crate::vocabulary::words::LABEL
+            | crate::vocabulary::words::PANEL
+            | crate::vocabulary::words::ROW
+            | crate::vocabulary::words::COLUMN
+            | crate::vocabulary::words::GRID
+            | crate::vocabulary::words::STACK
+            | crate::vocabulary::words::SCROLL
+            | crate::vocabulary::words::PROGRESS_BAR
+            | crate::vocabulary::words::VIEWPORT
+    )
+}

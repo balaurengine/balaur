@@ -128,6 +128,12 @@ pub(crate) mod words {
         pub(crate) const PAUSABLE: &str = "pausable";
     }
 
+    pub(crate) mod titlebars {
+        pub(crate) const OVERLAY: &str = "overlay";
+        pub(crate) const SYSTEM: &str = "system";
+        pub(crate) const UNIFIED: &str = "unified";
+    }
+
     pub(crate) mod window_modes {
         pub(crate) const DUPLICATE: &str = "duplicate";
         pub(crate) const EXCLUSIVE: &str = "exclusive";
@@ -158,6 +164,7 @@ pub(crate) mod words {
         pub(crate) const PRELOAD: &str = "preload";
         pub(crate) const PRELOADED: &str = "preloaded";
         pub(crate) const QUIT: &str = "quit";
+        pub(crate) const HOLD_QUIT: &str = "hold_quit";
         pub(crate) const READ: &str = "read";
         pub(crate) const REMOVE: &str = "remove";
         pub(crate) const RENAME: &str = "rename";

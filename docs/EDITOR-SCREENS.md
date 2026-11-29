@@ -31,7 +31,7 @@ it back.
 ┌──────────────────────────────────────────────────────────────────────────────┐
 │ ● balaur  (Scene Script Animation Physics UI)        ▶ ⏸ ■   ⌕ command   ☾  │ 40
 ├───────────────┬──┬─────────────────────────────────────────┬─────────────────┤
-│ Scene Outline │  │ ◇ main.toml  ‹›spinner.bs  ⚯events  ◫Split│ Inspector Import│
+│ Scene Outline │  │ ◇ main.toml  ‹›spinner.bs  ⚯events       │ Inspector Import│
 │               │t │─────────────────────────────────────────│ ◉ NodeName      │
 │  World        │o │                                         │ ▾ SECTION ──────│
 │   ├ Ground    │o │                                         │  label  [value] │
@@ -59,9 +59,9 @@ it back.
 | right dock | 288 px, at least 220 | `RightSheet`, `panels/dock.bs` | no |
 | tool rail | 44 px | `RailSlot`, `panels/rail.bs` | no, hides with the viewport |
 | bottom dock | 174 px, at least 84 | `Bottom`, `panels/dock.bs` | no |
-| hooks list | 172 px | `Hooks`, `panels/hooks.bs` | no |
+| hooks column | 136 px, inside the code sheet | `Code/Body/Hooks`, `panels/hooks.bs` | no, hidden from the sheet's head |
 | stage | fills, at least 260 | `panels/stage.bs`, `panels/chips.bs` | no |
-| split code pane | `split_width` | `panels/code.bs` | **yes**, the only one |
+| code sheet | the stage | `panels/code.bs` | no |
 
 ---
 
@@ -134,20 +134,23 @@ the `ViewportLines` node.
 ### 4b. Code: `panels/code.bs`, `panels/hooks.bs` (`03`, `24`)
 
 ```
-┌────────────────────────────────────────────┬──────────────┐
-│  1 // Spins in place; the `reverse` action │ HOOKS IN FILE│ 172
-│  2                                         │ ┌──────────┐ │
-│  4 pub class Spinner {                     │ │● init    │ │
-│  5     pub speed: float = 2.0,             │ ├──────────┤ │
-│  6     pub clockwise: bool = true,         │ │● reverse │ │
-│    breakpoints, problems, warnings and the │ │● update  │ │
-│    stopped line all live in the gutter     │ └──────────┘ │
-│                                            │ ● unsaved·⌘S │
-└────────────────────────────────────────────┴──────────────┘
+┌───────────────────────────────────────────────────────────┐
+│ scripts/spinner.bs                         ☰  ▥  ⛶  —     │ head
+│  1 // Spins in place; the `reverse` action   HOOKS IN FILE│ 136
+│  2                                           ┌──────────┐ │
+│  4 pub class Spinner {                       │● init    │ │
+│  5     pub speed: float = 2.0,               ├──────────┤ │
+│  6     pub clockwise: bool = true,           │● reverse │ │
+│    breakpoints, problems, warnings and the   │● update  │ │
+│    stopped line all live in the gutter       └──────────┘ │
+│                                              ● unsaved·⌘S │
+└───────────────────────────────────────────────────────────┘
 ```
 
-One pane for `.bs` and `.wesl`; a shader swaps the hooks list for a `SHADER`
-label and turns gutter clicks into value previews.
+One pane for `.bs` and `.wesl`, one sheet with the hooks down its right; a
+shader swaps the hooks list for a `SHADER` label and turns gutter clicks into
+value previews. The code scrolls both ways, and the line numbers stay put
+when it scrolls sideways.
 
 ### 4c. Events: `events.bs`, `panels/events.bs` (`16`, `33`)
 
@@ -157,16 +160,20 @@ its variables, a value, and a delete. *Add row* and *Convert to script* sit in
 the header; the scene's variables and the node's own script hooks are listed
 below the rows.
 
-### 4d. Split (`17`)
+### 4d. The code sheet's head (`17`)
 
-Code as a resizable right panel, viewport in what is left. The only resizable
-region in the shell.
+The code has the centre to itself; the scene and the code never share it. The
+head names the file and carries three buttons: the hooks column, expand
+(focus) and minimize, which folds the code back to the scene and leaves its
+tab open. Hidden, the hooks column goes and the code takes the sheet's width.
+A folded dock's handle sits in the head, at the end the dock folded towards,
+since the code covers the stage edge it sits on otherwise.
 
 ### 4e. Focus: `shell::toggle_focus` (`37`)
 
-The code pane with the window to itself: `⇧⌘\`, or the chip beside Split.
-The three docks fold and the split goes off; the file's hooks list
-stays. Leaving puts back the layout focus folded. A panel opened under it,
+The code pane with the window to itself: `⇧⌘\`, or the code sheet's expand.
+The three docks fold and their handles wait in the code's head; the file's
+hooks list stays. Leaving puts back the layout focus folded. A panel opened under it,
 from `⌘K`, the mark menu or a diagnostic, ends focus rather than being shut
 again.
 

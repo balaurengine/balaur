@@ -158,6 +158,8 @@ mod device;
 mod image_api;
 #[cfg(feature = "window")]
 mod motion;
+#[cfg(feature = "window")]
+mod titlebar;
 #[cfg(all(feature = "window", target_os = "android"))]
 pub use appearance::{android_activity, keep_android_app};
 #[cfg(feature = "window")]

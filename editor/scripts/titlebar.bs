@@ -1,0 +1,63 @@
+// A bar laid in a see-through `[window] titlebar`, beside the window's
+// buttons; ARCHITECTURE.md's Touch section says why it has no box of its own.
+
+use words::sides;
+
+const TOP: str = "top";
+// A side the theme decides.
+const THEMED: float = -1.0;
+// No fill, or the theme's own.
+const NO_FILL: str = "none";
+const THEMED_FILL: str = "";
+
+/// Whether the window's content runs under a see-through title bar now.
+pub fn shown() -> bool {
+    return window::titlebar().height > 0.0;
+}
+
+/// Lay `root` up to the window's top edge and fit `bar`, its row along the
+/// top, into the title bar's strip.
+pub fn fit(root: Node, bar: Node) {
+    let strip = window::titlebar();
+    bar.widget.drags_window = strip.height > 0.0;
+    if strip.height <= 0.0 {
+        root.widget.safe_area = [sides::LEFT, TOP, sides::RIGHT, sides::BOTTOM];
+        root.widget.padding = [THEMED, THEMED, THEMED, THEMED];
+        bar.widget.min_height = 0.0;
+        bar.widget.padding = [THEMED, THEMED, THEMED, THEMED];
+        bar.widget.margin = [0.0, 0.0, 0.0, 0.0];
+        bar.widget.fill = THEMED_FILL;
+        return;
+    }
+    root.widget.safe_area = [sides::LEFT, sides::RIGHT, sides::BOTTOM];
+    bar.widget.min_height = strip.height;
+    bar.widget.fill = NO_FILL;
+    // The strip centres the controls; what is below them is given back, so
+    // the root's own gap is all that parts them from what follows.
+    let rows = tallest(bar);
+    let below = if rows > 0.0 { (strip.height - rows) / 2.0 } else { 0.0 };
+    bar.widget.margin = [0.0, 0.0, 0.0, if below > 0.0 { -below } else { 0.0 }];
+    root.widget.padding = [THEMED, 0.0, THEMED, THEMED];
+    // Before the bar has drawn, its edges stand at the window's.
+    let drawn = ui::widget_rect(bar);
+    let window = ui::window_size();
+    let start = if drawn == nil { 0.0 } else { drawn.unwrap().x };
+    let end = if drawn == nil { window.x } else { drawn.unwrap().x + drawn.unwrap().width };
+    bar.widget.padding = [room(strip.left - start), 0.0, room(strip.right - (window.x - end)), 0.0];
+}
+
+// What a side of the bar keeps clear of the buttons, or nothing where they
+// are already behind it, so its ends line up with the root's other rows.
+fn room(covered: float) -> float {
+    if covered > 0.0 { covered } else { 0.0 }
+}
+
+// The tallest of the bar's rows as they ask, before the strip stretches them;
+// zero before they have been laid out.
+fn tallest(bar: Node) -> float {
+    let mut most = 0.0;
+    for child in bar.children() {
+        most = math::max(most, ui::natural_size(child).y);
+    }
+    return most;
+}

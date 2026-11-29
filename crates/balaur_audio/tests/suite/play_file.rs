@@ -183,3 +183,32 @@ fn the_app_sent_away_holds_its_sounds_and_brings_them_back() {
     assert!(state.is_paused(handles[0]), "the game's own pause stands");
     assert!(!state.is_paused(handles[1]) && !state.is_paused(handles[2]));
 }
+
+// The script reports through the node's name, which the test reads back.
+const READS_INFO: &str = r#"
+pub class Plays { node: Node }
+impl Plays {
+    pub fn init() {
+        let info = audio::file_info("hit.wav").unwrap();
+        let none = audio::file_info("plays.bs") == nil;
+        self.node.set_name("s{info.seconds.unwrap()}_r{info.sample_rate}_c{info.channels}_none{none}");
+    }
+}
+"#;
+
+#[test]
+fn file_info_reads_a_sound_s_length_rate_and_channels_without_playing_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let (app, attached) = played(dir.path(), READS_INFO);
+    attached.unwrap();
+    let named = app
+        .engine
+        .world()
+        .query::<&balaur_core::scene::Name>()
+        .iter()
+        .map(|name| name.0.clone())
+        .find(|name| name.starts_with('s'))
+        .expect("the script named its node");
+    assert_eq!(named, "s0.1_r8000_c1_nonetrue");
+    assert!(voices(&app).is_empty(), "reading a file plays nothing");
+}

@@ -14,13 +14,13 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`animation`](#animation) | 5 | 79 |
 | [`apple`](#apple) | 8 | 9 |
 | [`assets`](#assets) | 9 | 0 |
-| [`audio`](#audio) | 15 | 1 |
+| [`audio`](#audio) | 16 | 1 |
 | [`browser`](#browser) | 6 | 0 |
 | [`debugger`](#debugger) | 9 | 4 |
 | [`dependency`](#dependency) | 6 | 0 |
 | [`device`](#device) | 5 | 13 |
 | [`encoding`](#encoding) | 3 | 0 |
-| [`engine`](#engine) | 32 | 0 |
+| [`engine`](#engine) | 33 | 0 |
 | [`events`](#events) | 4 | 0 |
 | [`export`](#export) | 5 | 0 |
 | [`forge`](#forge) | 5 | 0 |
@@ -65,7 +65,7 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`types`](#types) | 0 | 8 |
 | [`ui`](#ui) | 44 | 66 |
 | [`websocket`](#websocket) | 6 | 9 |
-| [`window`](#window) | 7 | 0 |
+| [`window`](#window) | 8 | 0 |
 
 ## `animation`
 
@@ -171,6 +171,7 @@ Sound playback: `play` starts a node's `sound` component and returns a handle th
 | `devices` | `() -> [str]` |
 | `distance_gain` | `(int) -> float?` |
 | `emitter_position` | `(int) -> Vec3?` |
+| `file_info` | `(str) -> audio::FileInfo?` |
 | `is_playing` | `(int) -> bool` |
 | `listener_position` | `() -> Vec3` |
 | `pan` | `(int) -> float?` |
@@ -295,6 +296,7 @@ The running app: its clock, command-line `args`, `user_data_dir`, loaded `plugin
 | `environment` | `(str) -> str?` |
 | `focused` | `() -> bool` |
 | `function_costs` | `() -> [engine::FunctionCost]` |
+| `hold_quit` | `()` |
 | `open_url` | `(str)` |
 | `paused` | `() -> bool` |
 | `plugin_version` | `(str) -> str?` |
@@ -1455,7 +1457,7 @@ A long-lived socket for text or binary frames. Events reach the node's `on_webso
 
 ## `window`
 
-The OS window and the display under it: mode, cursor, app icon, keep-awake, the safe area and the refresh rate.
+The OS window and the display under it: mode, cursor, app icon, keep-awake, the safe area, the title bar and the refresh rate.
 
 | Function | Signature |
 | --- | --- |
@@ -1466,4 +1468,5 @@ The OS window and the display under it: mode, cursor, app icon, keep-awake, the 
 | `set_cursor_hidden` | `(bool)` |
 | `set_keep_awake` | `(bool)` |
 | `set_window_mode` | `(str)` |
+| `titlebar` | `() -> window::Titlebar` |
 

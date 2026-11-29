@@ -42,6 +42,7 @@ const SET_KEEP_AWAKE: &str = "set_keep_awake";
 const SET_WINDOW_MODE: &str = "set_window_mode";
 const SNAP_AOV: &str = "snap_aov";
 const TEXT_SIZE: &str = "text_size";
+const TITLEBAR: &str = "titlebar";
 const TEXTURE_PIXELS_PER_UNIT: &str = "texture_pixels_per_unit";
 const TEXTURE_SIZE: &str = "texture_size";
 const TRACE_TEXTURE: &str = "trace_texture";
@@ -51,8 +52,11 @@ const DIRECTION: &str = "direction";
 const EYE: &str = "eye";
 const FOV: &str = "fov";
 const FROM: &str = "from";
+const HEIGHT: &str = "height";
+const LEFT: &str = "left";
 const ON_TOP: &str = "on_top";
 const PERSPECTIVE: &str = "perspective";
+const RIGHT: &str = "right";
 const SCALE_FACTOR: &str = "scale_factor";
 const TARGET: &str = "target";
 const TO: &str = "to";
@@ -345,7 +349,7 @@ fn install_screenshot_api(m: &mut Module<Engine>) {
 pub(crate) fn register_window_module(reg: &mut Registry<'_>) -> anyhow::Result<()> {
     let mut m = reg.script_module("window")?;
     m.module_doc(
-        "The OS window and the display under it: mode, cursor, app icon, keep-awake, the safe area and the refresh rate.",
+        "The OS window and the display under it: mode, cursor, app icon, keep-awake, the safe area, the title bar and the refresh rate.",
     );
     install_window_api(&mut m);
     Ok(())
@@ -360,6 +364,7 @@ fn install_window_api(m: &mut Module<Engine>) {
         (SET_CURSOR_HIDDEN, &[], "", "Hide or show the mouse cursor over the window."),
         (SET_KEEP_AWAKE, &[], "(on: bool)", "Keep the screen from dimming while the game runs: a page takes a wake lock, a phone its equivalent, a desktop needs nothing."),
         (SAFE_AREA, &[], "() -> SafeArea", "The display's insets in pixels, `{ left, top, right, bottom }`: what a notch or a home bar covers, read once per frame and recorded. Zero on a desktop."),
+        (TITLEBAR, &[], "() -> Titlebar", "What a see-through `[window] titlebar` covers, in design pixels: its `height`, and how far the window's buttons reach in from the `left` and the `right` edge. A bar drawn there starts past them. Zero where the system draws its own bar, and in fullscreen; it moves with `on_safe_area_changed`."),
         (REFRESH_RATE, &[], "() -> float", "Frames per second the display refreshes at, as measured over the last frames; 60 with no window."),
     ]);
     m.records(&[
@@ -372,6 +377,11 @@ fn install_window_api(m: &mut Module<Engine>) {
             "SafeArea",
             "{ left: float, top: float, right: float, bottom: float }",
             "The display's insets in pixels: what a notch or a home bar covers.",
+        ),
+        (
+            "Titlebar",
+            "{ height: float, left: float, right: float }",
+            "What a see-through title bar covers, in design pixels: its height, and the room the window's buttons take from each edge.",
         ),
     ]);
     // OS application icon (dock icon on macOS) from a PNG in the project.
@@ -434,10 +444,20 @@ fn install_window_api(m: &mut Module<Engine>) {
         let [left, top, right, bottom] = balaur_core::facts::device(eng).safe_area;
         let num = |v: f32| balaur_script::Value::Num(f64::from(v));
         Ok(balaur_script::Value::Map(vec![
-            ("left".into(), num(left)),
+            (LEFT.into(), num(left)),
             ("top".into(), num(top)),
-            ("right".into(), num(right)),
+            (RIGHT.into(), num(right)),
             ("bottom".into(), num(bottom)),
+        ]))
+    });
+    m.function(TITLEBAR, |eng: &Engine, ()| {
+        let facts = balaur_core::facts::device(eng);
+        let per_point = facts.ui_scale.max(f32::EPSILON);
+        let [height, left, right] = facts.titlebar.map(|v| f64::from(v / per_point));
+        Ok(balaur_script::Value::Map(vec![
+            (HEIGHT.into(), balaur_script::Value::Num(height)),
+            (LEFT.into(), balaur_script::Value::Num(left)),
+            (RIGHT.into(), balaur_script::Value::Num(right)),
         ]))
     });
     m.function(REFRESH_RATE, |eng: &Engine, ()| {

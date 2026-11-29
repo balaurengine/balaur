@@ -353,6 +353,9 @@ impl Frontend {
                 balaur_ui::draw_touch_controls(&app.engine, ctx);
             });
         }
+        if let Some(gesture) = balaur_ui::take_window_gesture(&app.engine) {
+            crate::titlebar::answer(gesture);
+        }
         crate::access::answer_reader(&app.engine, window);
         // The on-screen keyboard follows UI focus, and a tap in a focused field
         // asks again: Android's back key hides it and tells the field nothing.
@@ -462,6 +465,7 @@ pub async fn run_windowed_async(
     let mut window =
         Window::new_with_setup(title, window_settings.width, window_settings.height, setup).await;
     boot_cost::note_window_opened(&phase);
+    crate::titlebar::apply(window_settings.titlebar);
     // A lazy UI builds no widgets on an idle frame, so the last pass's shapes
     // have to be drawn again. kiss3d stopped doing that by default.
     window.set_ui_retained(true);

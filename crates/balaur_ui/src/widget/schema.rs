@@ -428,6 +428,7 @@ cache_fields! {
         k::SAFE_AREA => widget.safe_area = edges(&asked.safe_area);
         k::MOVABLE => egui(widget).movable = asked.movable;
         k::CONSTRAIN => egui(widget).constrain = asked.constrain;
+        k::DRAGS_WINDOW => widget.drags_window = asked.drags_window;
         k::HIDE_NARROWER => widget.hide_narrower = asked.hide_narrower;
         k::HIDE_WIDER => widget.hide_wider = asked.hide_wider;
         k::HIDE_SHORTER => widget.hide_shorter = asked.hide_shorter;

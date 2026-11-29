@@ -1195,11 +1195,12 @@ stateDiagram-v2
 
 | From | Trigger | To | What it does |
 |---|---|---|---|
-| `edit` | `toggle_play`: F5, the Play button, `--state play` | `starting` | `begin_play` commits history, keeps the scene's text as `played` and rebuilds from it. Then `session::start`, `attach_game_scripts`, `hold_game_cameras(true)`, `playing` true, output dock, `release_at` next frame. |
+| `edit` | `toggle_play`: F5, the Play button, `--state play` | `starting` | `begin_play` commits history, keeps the scene's text as `played` and rebuilds from it. Then `session::start`, `attach_game_scripts`, `hold_game_cameras(true)`, `playing` true, output as the bottom dock's tab, `clear_for_play` (leaves focus, keeps the docks and the centre in `play_was`, folds every dock, shows the scene, `inspecting` false), `release_at` next frame. While `playing` and not `inspecting` the stage is the game's: no tool rail, chips, overlays or picking. |
 | `starting` | `release_world`, from the frame | `running` | `physics::set_paused(false)`, `anim::resume_all`. |
 | `running` | `on_pause_pressed` | `paused` | `physics::set_paused(true)`. |
 | `paused` | `on_pause_pressed` | `running` | `physics::set_paused(false)`. |
-| any but `edit` | `toggle_play`, `stop_play`, `on_stop_pressed` | `edit` | Calls `debugger::resume(CONTINUE)` until `debugger::stop_location()` is nil. Then `debug.paused` nil, `release_at` -1, `apply_ui_scale`, `session::end("stop")`, rebuild from `played`, `played` "", `playing` false, `theme::apply`, `apply_camera`. |
+| `starting`, `running`, `paused` | `toggle_inspect`: the bar's Inspect | same | Flips `inspecting`. On, the inspector dock opens and the pointer picks nodes; off, the side docks fold again. |
+| any but `edit` | `toggle_play`, `stop_play`, `on_stop_pressed` | `edit` | Calls `debugger::resume(CONTINUE)` until `debugger::stop_location()` is nil. Then `debug.paused` nil, `release_at` -1, `apply_ui_scale`, `session::end("stop")`, rebuild from `played`, `played` "", `playing` false, `inspecting` false, `put_back_after_play` (the docks, expand and tab from `play_was`), `theme::apply`, `apply_camera`. |
 | any but `edit` | `shell::undo`, `shell::redo` | `edit` | `stop_for` logs and calls `stop_play`. |
 | any but `edit` | suite `reopen` | `edit` | Calls `stop_play`. |
 | any | `session::open` | `replaying` | See [Session replay](#session-replay). When `replay::load` answers nil it ends in `edit`, with `played` kept. |
