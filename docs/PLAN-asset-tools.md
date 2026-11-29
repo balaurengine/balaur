@@ -8,37 +8,28 @@ step builds, and a step starts once its mockup is agreed.
 
 ## What there is
 
-`documents::kind_of` (`editor/scripts/documents.bs`) sorts a file into one of
-eight kinds, and the kind picks what opens it.
+The shared frame is built on branch `asset-frame` (`docs/EDITOR-SCREENS.md`
+section 4f): asset documents with their own undo (`assetdoc.bs`), the
+shared strip (`strip.bs`), the zoom canvas and its boxes (`canvas.bs`), the
+text beside, and New over `assets::types()`. On it sit the image, font,
+sound and model viewers, the sprite sheet and tile set editors, previews for
+materials, camera effects, text styles and game themes, and image cards in
+the Assets dock. `test:asset_docs` and `test:docs` cover them.
 
-| Kind | Opens in | What it shows |
-| --- | --- | --- |
-| scene | the viewport | the scene, its chip strip, its tools |
-| model | the viewport, read-only | the model at the origin under one light |
-| code | the code sheet | `.bs`, `.wesl`, `.wgsl` |
-| text | the code sheet | `.json`, and every `.toml` with no `[nodes]` |
-| image | `viewer.bs` | fit, 1× and 2×, a checker, the size |
-| font | `viewer.bs` | a sample typed in, at three sizes |
-| audio | `viewer.bs` | play, stop, length, rate, channels |
-| other | `viewer.bs` | "No viewer for this kind of file." |
+What is left, by step:
 
-An asset definition, a `.toml` with `type = "…"`, is text: a material, an
-animation library and a tile set all open as TOML. Elsewhere:
-
-- The inspector edits an asset through the node naming it. A type with a
-  schema shows its fields under the row, and a material its shader,
-  `[features]` and `[params]` (`drawers.bs`, `inspectlines.bs`).
-- The Timeline (`timeline.bs`, `anim.bs`) shows a lane per track and its keys,
-  a ruler and a scrubber. It adds and deletes a key at the playhead, and sets
-  the clip's length and loop mode.
-- The State machine dock lists states and transitions as rows.
-- The Tiles tool paints from a palette, with terrains and layers, and sets a
-  tile Solid, One-way or Blocks light.
-- The Pen tool edits `path2d`, Populate writes `multimesh`, and Bone map,
-  Weights, Polygon and Rig cover rigging.
-- The Theme window edits the editor's own themes, never a game's
-  `widget_theme`.
-- The Assets dock draws an icon per card, never a picture of the file.
+- **5.** The play bar is the Timeline session's (`asset-anim`); the sound,
+  model and sprite sheet editors take it once that merges.
+- **7.** Mip levels, and a channel mask on `widget_image` (question 3).
+- **8.** A toggle per OpenType feature: a widget names no features yet.
+- **9.** A loop region and volume, which wait on the play bar.
+- **10.** Playing a model's clip, which waits on the play bar.
+- **18.** Dragging a slice's centre and pivot in place.
+- **19.** Collision polygons edited point by point; terrain tiles painted on
+  the sheet; a `.cells` map painted by the Tiles tool.
+- **22.** The Theme window over a project's theme: it wears what it edits,
+  so the editor's own chrome would change with it.
+- **26.** Pictures of materials, models and scenes for their cards.
 
 ## Rules every asset editor keeps
 

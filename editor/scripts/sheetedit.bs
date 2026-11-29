@@ -21,6 +21,7 @@ const FORWARD: str = "forward";
 
 // Chips and numbers of the strip.
 const CUT: str = "cut";
+const CUT_ISLANDS: str = "cut_islands";
 const CUT_WIDTH: str = "cut_width";
 const CUT_HEIGHT: str = "cut_height";
 const NEW_TAG: str = "new_tag";
@@ -64,6 +65,7 @@ pub fn chips(state: editor::State) -> strip::Groups {
     ];
     groups.view = [
         strip::chip(CUT, "Cut", false, "Lay frames over the texture, a cell each"),
+        strip::chip(CUT_ISLANDS, "Cut islands", false, "A frame round each opaque island of the texture"),
         strip::chip(NEW_TAG, "+ Tag", false, "A tag over the frame picked"),
         strip::chip(NEW_SLICE, "+ Slice", false, "A slice over the frame picked"),
     ];
@@ -153,6 +155,8 @@ pub fn pressed(state: &mut editor::State, key: str) -> bool {
         held.numbers = !held.numbers;
     } else if key == CUT {
         cut(state);
+    } else if key == CUT_ISLANDS {
+        cut_islands(state);
     } else if key == NEW_TAG {
         new_tag(state);
     } else if key == NEW_SLICE {
@@ -227,4 +231,75 @@ fn new_slice(state: &mut editor::State) {
     assetdoc::set(state, [SLICES, name], { RECT: [0.0, 0.0, whole[2], whole[3]] });
     state.sheet.mode = SLICES;
     assetdoc::pick(state, [SLICES, name]);
+}
+
+// The pixels a traced point is in: `trace_texture` answers y up and centred,
+// at the pixels per unit it was given.
+const TRACE_SCALE: float = 1.0;
+
+/// A frame round each opaque island of the texture, in reading order, as one
+/// undo.
+pub fn cut_islands(state: &mut editor::State) {
+    let path = texture_path(state);
+    if path == "" {
+        log::warn("the sheet names no texture to cut: set its texture first");
+        return;
+    }
+    let pixels = render::texture_size(path);
+    let loops = render::trace_texture(path, render::TraceOptions { holes: true, pixels_per_unit: TRACE_SCALE, tolerance: 0.0 });
+    let boxes: [[float]] = [];
+    for outline in loops {
+        if signed_area(outline) <= 0.0 {
+            continue;
+        }
+        let left = pixels.x;
+        let top = pixels.y;
+        let right = 0.0;
+        let bottom = 0.0;
+        for point in outline {
+            let x = point.x + pixels.x / 2.0;
+            let y = pixels.y / 2.0 - point.y;
+            left = math::min(left, x);
+            top = math::min(top, y);
+            right = math::max(right, x);
+            bottom = math::max(bottom, y);
+        }
+        boxes.push([math::floor(left), math::floor(top), math::ceil(right) - math::floor(left), math::ceil(bottom) - math::floor(top)]);
+    }
+    let frames: [any] = [];
+    for one in reading_order(boxes) {
+        frames.push({ RECT: one, DURATION: DEFAULT_DURATION });
+    }
+    assetdoc::set(state, [FRAMES], frames);
+    log::info("cut {frames.len()} frames round the texture's islands");
+}
+
+// Twice the area a loop encloses, positive counter-clockwise: an island,
+// where a hole runs clockwise.
+fn signed_area(outline: any) -> float {
+    let sum = 0.0;
+    let count = outline.len();
+    for at in 0..count {
+        let a = outline[at];
+        let b = outline[(at + 1) % count];
+        sum += a["x"].as_float() * b["y"].as_float() - b["x"].as_float() * a["y"].as_float();
+    }
+    sum
+}
+
+// Boxes top to bottom, then left to right where two start on one line.
+fn reading_order(boxes: [[float]]) -> [[float]] {
+    let out: [[float]] = [];
+    for one in boxes {
+        let at = out.len();
+        while at > 0 && before(one, out[at - 1]) {
+            at -= 1;
+        }
+        out.insert(at, one);
+    }
+    out
+}
+
+fn before(a: [float], b: [float]) -> bool {
+    if a[1] == b[1] { a[0] < b[0] } else { a[1] < b[1] }
 }
