@@ -1042,3 +1042,38 @@ fn a_full_corner_stays_round_as_the_box_is_resized() {
         }
     }
 }
+
+// A kind takes its own theme table alone: a `stack` with no role paints
+// nothing where the theme fills a `[panel]`, as an unstyled div.
+#[test]
+fn a_stack_with_no_role_paints_nothing() {
+    let (dir, app) = app();
+    pill_theme(dir.path());
+    let stack = add_widget(
+        &app,
+        &toml::toml! { kind = "stack" theme = "themes/pill.toml" x = 0.0 y = 0.0 width = 80.0 height = 80.0 }.into(),
+    );
+    add_child_widget(
+        &app,
+        stack,
+        "In",
+        &toml::toml! { kind = "label" text = "" }.into(),
+    );
+    let panel = add_widget(
+        &app,
+        &toml::toml! { kind = "panel" theme = "themes/pill.toml" x = 200.0 y = 0.0 width = 80.0 height = 80.0 }.into(),
+    );
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let out = pass(&app, &ctx, vec![]);
+    let boxes = red_boxes(&out);
+    let at = |entity| balaur_ui::widget_rect(entity).expect("it drew");
+    assert!(
+        boxes.iter().any(|(rect, _)| at(panel).contains_rect(*rect)),
+        "the panel is filled, so the theme was read: {boxes:?}"
+    );
+    assert!(
+        !boxes.iter().any(|(rect, _)| at(stack).intersects(*rect)),
+        "the stack painted the panel's fill: {boxes:?}"
+    );
+}

@@ -455,20 +455,11 @@ impl WidgetTheme {
     }
 
     /// The style for a kind, or the empty one — which means "as before".
+    /// A kind takes its own table alone: a `stack` with no `[stack]` and no
+    /// role paints nothing, as a bare `row` does.
     #[must_use]
     pub fn style(&self, kind: &str) -> Style {
-        if let Some(style) = self.kinds.get(kind) {
-            return style.clone();
-        }
-        // A stack is a panel that lays its children over one another, so
-        // either takes the other's entry when the theme names only one.
-        let sibling = match kind {
-            // A stack is a panel that lays its children over one another.
-            w::STACK => w::PANEL,
-            w::PANEL => w::STACK,
-            _ => return Style::default(),
-        };
-        self.kinds.get(sibling).cloned().unwrap_or_default()
+        self.kinds.get(kind).cloned().unwrap_or_default()
     }
 
     /// A kind's style with the named role over it, under the window's
