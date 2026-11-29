@@ -1,0 +1,92 @@
+// The open scenes not showing, by path: each kept as its text beside its
+// undo and selection. A step names nodes by id, so building it again keeps them.
+
+use documents;
+use editor;
+use history;
+use model;
+
+const PARKED_TEXT: str = "text";
+const PARKED_DISK: str = "disk";
+const PARKED_DOC: str = "doc";
+const PARKED_HISTORY: str = "history";
+const PARKED_SELECTED: str = "selected";
+const PARKED_VIEW: str = "view";
+const PARKED_ZOOM: str = "zoom";
+
+// The scene showing, kept as text beside its undo: a step names nodes by id,
+// so building the text again later leaves every step good.
+pub fn park(state: &mut editor::State) {
+    // A preview has no scene text of its own: it is built from its file again.
+    if state.scene_rel == "" || state.scene_root == nil || state.scene_path == "" {
+        return;
+    }
+    history::take(state);
+    state.parked[state.scene_rel] = {
+        PARKED_TEXT: model::scene_text(state),
+        PARKED_DISK: state.scene_disk,
+        PARKED_DOC: state.scene_doc,
+        PARKED_HISTORY: state.history,
+        PARKED_SELECTED: model::selected_ids(state),
+        PARKED_VIEW: view_now(state),
+        PARKED_ZOOM: state.zoom,
+    };
+}
+
+// Where the viewport looks: a 2D scene's centre and zoom, a 3D one's eye and
+// target, as the renderer drew them last.
+fn view_now(state: editor::State) -> [float] {
+    if model::is_2d(state) {
+        let flat = render::camera_2d();
+        return [flat.center.x, flat.center.y, flat.zoom];
+    }
+    let pose = render::camera_pose();
+    [pose.eye.x, pose.eye.y, pose.eye.z, pose.target.x, pose.target.y, pose.target.z]
+}
+
+fn look_again(view: any) {
+    if view.len() == 3 {
+        model::set_view_2d(view[0].as_float(), view[1].as_float(), view[2].as_float());
+    } else if view.len() == 6 {
+        model::set_view_3d(view[0].as_float(), view[1].as_float(), view[2].as_float(), view[3].as_float(), view[4].as_float(), view[5].as_float());
+    }
+}
+
+/// Bring the scene at `rel` back as it was parked; false when it is not.
+pub fn unpark(state: &mut editor::State, rel: str) -> bool {
+    let held = state.parked[rel];
+    if held == nil {
+        return false;
+    }
+    state.parked.remove(rel);
+    state.scene_rel = rel;
+    state.scene_path = state.game_root + "/" + rel;
+    state.scene_disk = held[PARKED_DISK].as_str();
+    state.scene_doc = held[PARKED_DOC];
+    model::build(state, held[PARKED_TEXT].as_str());
+    // What building made is no edit.
+    scene::take_changes();
+    state.history = held[PARKED_HISTORY];
+    model::select_ids(state, held[PARKED_SELECTED]);
+    state.zoom = held[PARKED_ZOOM].as_float();
+    look_again(held[PARKED_VIEW]);
+    true
+}
+
+/// Whether the scene at `rel` has edits not saved, showing or parked.
+pub fn dirty(state: editor::State, rel: str) -> bool {
+    // A model's scene is never written, so there is nothing to lose.
+    if documents::is_model(rel) {
+        return false;
+    }
+    if rel == state.scene_rel {
+        return history::dirty(state);
+    }
+    let held = state.parked[rel];
+    held != nil && history::stack_dirty(held[PARKED_HISTORY])
+}
+
+/// Forget a parked scene and its edits.
+pub fn forget(state: &mut editor::State, rel: str) {
+    state.parked.remove(rel);
+}

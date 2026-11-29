@@ -4,6 +4,10 @@
 
 use editor;
 use signals;
+use titlebar;
+
+const RESIZED: str = "resized";
+const SHELL: str = "Editor/Shell";
 
 pub class Topbar {
     node: Node,
@@ -15,6 +19,22 @@ impl Topbar {
         let source = scene::root().get_node("Editor");
         self.editor = source.script;
         events::listen(self.node, signals::CHROME, source);
+        // The bar's own box and its row's: the row's first box is when the
+        // controls in it have a size to centre.
+        events::listen(self.node, RESIZED, self.node);
+        events::listen(self.node, RESIZED, self.node.get_node("HeadRow"));
+        titlebar::fit(scene::root().get_node(SHELL), self.node);
+    }
+
+    /// The bar's own box moved: the room it keeps for the window's buttons
+    /// is measured from where it drew.
+    pub fn on_resized(_box: any) {
+        titlebar::fit(scene::root().get_node(SHELL), self.node);
+    }
+
+    /// The window's title bar came or went, as fullscreen does.
+    pub fn on_safe_area_changed(_insets: any) {
+        titlebar::fit(scene::root().get_node(SHELL), self.node);
     }
 
     pub fn on_chrome_changed(_change: any) {

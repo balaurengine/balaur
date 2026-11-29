@@ -3,6 +3,7 @@
 // `state`, its one `State`.
 
 use anim;
+use animedit;
 use arrange;
 use bench;
 use bonemap;
@@ -14,6 +15,7 @@ use disk;
 use datadoc;
 use dock;
 use docks;
+use documents;
 use docs;
 use dropin;
 use events;
@@ -53,13 +55,17 @@ use showcase;
 use signals;
 use statemachine;
 use suite;
+use tests::anim_checks;
 use tests::panel_checks;
 use textedit;
 use theme;
 use themewin;
 use tiles;
 use timeline;
+use transport;
+use unsaved;
 use util;
+use viewer;
 use versions;
 use weights;
 use window;
@@ -83,7 +89,10 @@ pub class Editor {
 /// and so is a key: what a cache was built from, compared whole.
 pub class State {
     internal workspace: str,
+    // The workspace the Script workspace was entered from, to go back to.
+    internal workspace_before: str = "",
     internal tool: str,
+    // The open document showing, or empty with none open.
     internal doctab: str,
     // A shader opened from a material; empty means the code pane shows
     // the selected node's script instead.
@@ -92,14 +101,19 @@ pub class State {
     internal preview_line: int = 0,
     internal preview_rel: str = "",
     internal docks: any,
-    // The centre split: code and viewport side by side, instead of the
-    // document tabs swapping one for the other.
-    internal split: bool = false,
-    // The closable document tabs; the scene's is always there.
-    internal script_open: bool = false,
-    internal events_open: bool = false,
-    internal input_map_open: bool = false,
-    internal strings_open: bool = false,
+    // The open documents, one tab each, in the order they opened.
+    internal open_docs: [str],
+    // A document whose close waits on the unsaved question.
+    internal closing: str = "",
+    // The file a `file` tab shows, while `doctab` is `file`.
+    internal file_rel: str = "",
+    // The words the font viewer tries a face on; empty is its sample.
+    internal viewer_sample: str = "",
+    // The image viewer's scale: 0 fits the picture to the sheet, else its own
+    // pixels times this.
+    internal viewer_scale: float = 0.0,
+    // Each open scene not showing, by its path: its text, undo and selection.
+    internal parked: any,
     internal zoom: float = 100.0,
     internal playing: bool = false,
     internal formed: bool = false,
@@ -246,13 +260,19 @@ pub class State {
     internal chrome_off: bool = false,
     internal fontdemo: bool = false,
     internal menu_open: bool = false,
-    // A document is over the scene; the hooks list is beside it.
+    // A document is over the scene; the hooks column is in its sheet, unless
+    // the reader hid it.
     internal doc_open: bool = false,
     internal hooks_open: bool = false,
+    internal hooks_hidden: bool = false,
     // The code with the window to itself. `focus_was` is the layout it
     // folded, and nothing but leaving focus reads it.
     internal focus: bool = false,
     internal focus_was: any,
+    // The docks and the centre play cleared away, which stop puts back.
+    internal play_was: any,
+    // While playing, whether the pointer picks nodes rather than plays.
+    internal inspecting: bool = false,
     // The dock given the whole body by its expand mark, or "".
     internal expanded: str = "",
     internal layout: any,
@@ -316,6 +336,7 @@ pub class State {
     internal picture_check: selftest::PictureCheck?,
     internal controls_check: selftest::ControlsCheck?,
     internal form_check: panel_checks::FormCheck?,
+    internal anim_check: anim_checks::PlayCheck?,
     internal reselect: selftest::Reselect?,
     internal empty_note: selftest::EmptyNote?,
     internal reads_check: selftest::ReadsCheck?,
@@ -328,6 +349,8 @@ pub class State {
     internal machine: statemachine::StatemachineState,
     internal tiles: tiles::TilesState,
     internal anim: anim::AnimState,
+    // Every play bar filled, by its path: what the space key plays.
+    internal transports: { str: transport::Shown },
     internal debug: shell::DebugState,
     events: events::EventsState,
     internal exporter: exporter::ExporterState,
@@ -404,6 +427,8 @@ pub fn fresh_state() -> State {
         workspace: tabs::SCENE,
         tool: tools::SELECT,
         doctab: tabs::SCENE,
+        open_docs: [],
+        parked: {},
         docks: docks::state(),
         chip_state: {},
         script_buffers: {},
@@ -448,6 +473,7 @@ pub fn fresh_state() -> State {
         machine: statemachine::state(),
         tiles: tiles::state(),
         anim: anim::state(),
+        transports: {},
         debug: shell::debug_state(),
         events: events::state(),
         exporter: exporter::state(),
@@ -554,7 +580,10 @@ impl Editor {
     pub fn on_import_event(event: any) { dropin::report(self.state, event); }
 
     // The window is closing: the next run opens at its size.
-    pub fn on_quit_requested() { settings::keep_window_size(self.state); }
+    pub fn on_quit_requested() {
+        settings::keep_window_size(self.state);
+        unsaved::close_requested(self.state);
+    }
 
     /// The window changed size.
     pub fn on_resize(_width: float, _height: float) { frame::relayout(self.state); }
@@ -840,14 +869,21 @@ impl Editor {
 
     pub fn lanes_seek(time: float) { lanes::seek(self.state, time); }
     pub fn lane_mark_pressed(node: Node) { lanes::mark_pressed(self.state, node); }
-    pub fn timeline_key_pressed(node: Node) { timeline::key_pressed(self.state, node); }
 
-    /// The Timeline tab: fill it, seek the scrubber, and its commands.
+    /// The Timeline tab: fill it, and its commands.
     pub fn timeline_fill() { timeline::fill(self.state); }
 
-    pub fn timeline_seek(time: float) { anim::seek(self.state, time); }
-
     pub fn timeline_pressed(name: str) { timeline::pressed(self.state, name); }
+
+    pub fn timeline_clip_picked(name: str) { timeline::clip_picked(self.state, name); }
+
+    pub fn timeline_renamed(name: str) { timeline::renamed(self.state, name); }
+
+    pub fn timeline_lane_pressed(lane: str, name: str) { timeline::lane_pressed(self.state, lane, name); }
+
+    pub fn timeline_property_picked(property: str) { timeline::property_picked(self.state, property); }
+
+    pub fn timeline_panned(from: float) { timeline::pan_to(self.state, from); }
 
     /// A clip setting the Timeline's head changed: its length or its loop.
     pub fn timeline_clip(setting: str, value: any) { timeline::clip(self.state, setting, value); }
@@ -868,7 +904,7 @@ impl Editor {
 
     pub fn on_bonemap_changed(_change: any) { signals::heard(self.state, "bonemap_changed"); }
 
-    /// Fill the hooks list beside the code.
+    /// Fill the hooks column beside the code.
     pub fn hooks_fill() { center::fill_hooks(self.state); }
 
     /// The completion list: what it shows, its keys, and a row clicked.
@@ -951,8 +987,13 @@ impl Editor {
     /// Fill the top bar: the brand, its menu and the strip.
     pub fn chrome_fill() { chrome::fill(self.state); }
     pub fn panel_toggled(id: str) { docks::toggle(self.state, id); signals::bars(self.state); }
-    pub fn doc_picked(id: str) { shell::open_doc(self.state, id); signals::bars(self.state); }
-    pub fn doc_closed(id: str) { shell::close_doc(self.state, id); signals::bars(self.state); }
+    /// The viewer's buttons and its sample field.
+    pub fn viewer_pressed(name: str) { viewer::pressed(self.state, name); }
+    pub fn viewer_sample(text: str) { viewer::sample(self.state, text); }
+    pub fn viewer_refit() { viewer::fill(self.state); }
+    /// A document's tab picked or closed, by the tile it sits in.
+    pub fn doc_picked(tile: str) { documents::show(self.state, documents::id_of_tile(self.state, tile)); signals::bars(self.state); }
+    pub fn doc_closed(tile: str) { documents::close(self.state, documents::id_of_tile(self.state, tile)); signals::bars(self.state); }
 
     /// Fill the import list and say what its bar and clock read.
     pub fn imports_fill() -> chrome::FillImports { chrome::fill_imports(self.state) }
@@ -1000,7 +1041,13 @@ impl Editor {
 
     /// Text pasted where no field took it: ⌘V anywhere in the shell pastes a
     /// copied node.
-    pub fn on_pasted(text: str) { sceneedit::paste_nodes(self.state, text); }
+    pub fn on_pasted(text: str) {
+        if text == animedit::KEYS_ON_CLIPBOARD {
+            animedit::paste(self.state);
+        } else {
+            sceneedit::paste_nodes(self.state, text);
+        }
+    }
 
     /// An image pasted where no field took it is a sprite at the pointer, as
     /// a dropped one is.

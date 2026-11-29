@@ -10,7 +10,7 @@ visible = false
 kind = "panel"
 role = "sheet_refactor"
 absolute = true
-inset = [-1.0, 16.0, 20.0, -1.0]
+inset = [-1.0, 8.0, 8.0, -1.0]
 
 [[nodes]]
 id = "title"

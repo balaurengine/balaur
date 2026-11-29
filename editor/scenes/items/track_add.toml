@@ -1,0 +1,31 @@
+# The Timeline's last row: a menu of what the selection can key, which adds
+# that track with a key at the playhead.
+
+[[nodes]]
+id = "lane"
+name = "Lane"
+[nodes.widget]
+kind = "row"
+role = "layout_lane"
+[nodes.widget_layout]
+align_items = "center"
+
+[[nodes]]
+id = "head"
+name = "Head"
+parent = "lane"
+[nodes.widget]
+kind = "row"
+[nodes.widget_layout]
+align_items = "center"
+
+[[nodes]]
+id = "add"
+name = "Add"
+parent = "head"
+bindings = { rows = [{ event = "emitted:value_changed", action = "call", target = "../../../../../../..", value = "property_picked" }] }
+[nodes.widget]
+kind = "menu"
+role = "chip_quiet"
+text = "+ track"
+tooltip = "Add a track for a property of the selection"

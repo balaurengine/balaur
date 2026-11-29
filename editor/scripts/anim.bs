@@ -4,10 +4,13 @@
 //! An inline clip is the player's `animation` table as asked, held for the
 //! frame (`model::edited`) and handed back whole by `arm`.
 
+use animedit;
 use editor;
+use frame;
 use history;
 use model;
 use signals;
+use transport;
 use util;
 use words::changes;
 use words::components;
@@ -19,13 +22,63 @@ use words::schema_fields;
 use words::tabs;
 
 const AUTOPLAY: str = "autoplay";
+/// The component's property naming the clip it starts.
+pub const AUTOPLAY_KEY: str = "autoplay";
+internal const CALL: str = "call";
+// The cache's index for a library open as a document: no node's row.
+const LIBRARY_INDEX: int = -2;
 const ROOT_NODE: str = "root_node";
 const SPEED_SCALE: str = "speed_scale";
 const TRACKS: str = "tracks";
+internal const FPS: str = "fps";
+const EASE: str = "ease";
+const DEFAULT_FPS: float = 30.0;
 
-/// The animation timeline's own state, hung on `state.anim`.
+/// The animation timeline's own state, hung on `state.anim`: the playhead
+/// and the preview's clock, the clip shown, the keys picked and copied, the
+/// view of time, the chips, the lanes held quiet, and a gesture under way.
 pub class AnimState {
     internal time: float,
+    internal playing: bool = false,
+    internal looping: bool = true,
+    internal speed: float = 1.0,
+    /// The clip the Timeline shows by name; empty is the one the player starts.
+    internal clip: str = "",
+    /// An `animation_library` file open as a document, or empty.
+    internal library: str = "",
+    /// Picked keys as `[track, key]`.
+    internal picked: [[int]],
+    internal copied: [any],
+    /// 1 fits the clip to the lanes; `from` is the second at their left edge.
+    internal zoom: float = 1.0,
+    internal from: float = 0.0,
+    internal snap: bool = true,
+    internal frames: bool = false,
+    internal curves: bool = false,
+    internal onion: bool = false,
+    /// Record: every edit to a node under the player keys what it changed.
+    internal recording: bool = false,
+    /// How far Record has read: the steps behind, and the open step's changes.
+    internal read_steps: int = 0,
+    internal read_changes: int = 0,
+    /// Lanes by `track_id`: held out of the preview, or the only ones in it.
+    internal muted: [str],
+    internal solo: [str],
+    internal drag: Drag?,
+    internal renaming: bool = false,
+    /// The lane whose property menu is open, or -1; -2 is the "+ track" row's.
+    internal adding: int = -1,
+}
+
+/// A gesture on the lanes: moving keys, boxing them, panning time, or an
+/// ease handle, from where the pointer went down, with what each key held.
+pub struct Drag {
+    internal kind: str,
+    internal x: float,
+    internal y: float,
+    internal times: [float],
+    internal from: float,
+    internal moved: bool,
 }
 
 /// The library the Timeline edits, cached for the player at `index`: what
@@ -46,11 +99,33 @@ pub struct Player {
 }
 
 pub fn state() -> AnimState {
-    AnimState { time: 0.0 }
+    AnimState { time: 0.0, picked: [], copied: [], muted: [], solo: [], drag: nil }
+}
+
+/// A track's name among the lanes, for what is kept of it across edits: its
+/// target and its property, or its first call for a method track.
+pub fn track_id(track: any) -> str {
+    "{track[inspector_fields::TARGET].as_str()}|{track_property(track)}"
+}
+
+/// A track's property, or the call its first key makes on a method track.
+pub fn track_property(track: any) -> str {
+    let property = track[inspector_fields::PROPERTY];
+    if property != nil {
+        return property.as_str();
+    }
+    let keys = util::list_or_empty(track[fields::KEYS]);
+    if keys.len() > 0 && keys[0][CALL] != nil { "{CALL}:{keys[0][CALL].as_str()}" } else { CALL }
+}
+
+/// Whether a track calls methods rather than keying a property.
+pub fn is_method_track(track: any) -> bool {
+    track[inspector_fields::PROPERTY] == nil
 }
 
 /// The component a player is.
 const COMPONENT: str = "animation";
+pub const COMPONENT_NAME: str = "animation";
 
 // The asset type `balaur_animation` registers, written into the document so a
 // promoted file declares what it is.
@@ -96,6 +171,22 @@ pub fn player_index(state: editor::State) -> int {
     state.selected
 }
 
+/// The player row `row` keys into: itself or its nearest ancestor with a
+/// clip, else `row`.
+pub fn player_index_of(state: editor::State, row: int) -> int {
+    let current = model::node(state, row);
+    for _depth in 0..MAX_DEPTH {
+        if !current.is_valid() || model::is_scene_root(state, current) {
+            break;
+        }
+        if current.has_component(COMPONENT) {
+            return model::index_of_node(state, current).or(row);
+        }
+        current = current.parent();
+    }
+    row
+}
+
 pub fn player(state: editor::State) -> Player {
     let index = player_index(state);
     Player { found: model::node(state, index), index: index }
@@ -124,6 +215,9 @@ pub fn target_path(state: editor::State, player_node_index: int) -> str {
 /// the library reference is itself the clip, which is what a single-clip file
 /// and an anonymous inline table each are.
 pub fn clip_name(state: editor::State, found: Node) -> str {
+    if state.anim.clip != "" {
+        return state.anim.clip;
+    }
     let animation_component = component(state, found);
     if animation_component == nil {
         return "";
@@ -179,6 +273,9 @@ fn cache(state: &mut editor::State, index: int, source: any, doc: any, path: str
 /// it *is* the player's own table, as held for the frame; external it is
 /// written back by `save`.
 pub fn document(state: &mut editor::State) -> any {
+    if state.anim.library != "" {
+        return library_document(state);
+    }
     let owner = player(state);
     let animation_component = component(state, owner.found);
     if animation_component == nil {
@@ -220,6 +317,26 @@ pub fn document(state: &mut editor::State) -> any {
     nil
 }
 
+// The library open as a document, read once and kept on the cache.
+fn library_document(state: &mut editor::State) -> any {
+    let path = state.anim.library;
+    if state.clip != nil && state.clip.unwrap().index == LIBRARY_INDEX && state.clip.unwrap().path == path {
+        return state.clip.unwrap().doc;
+    }
+    let loaded = assets::load(util::engine_path(state.game_root, path));
+    let doc = if loaded.kind() == types::KIND_MAP { loaded } else { nil };
+    if doc == nil {
+        log::warn("clip {path}: {loaded}");
+    }
+    cache(state, LIBRARY_INDEX, path, doc, path);
+    doc
+}
+
+/// Whether the Timeline edits a library file rather than a player's clip.
+pub fn in_library(state: editor::State) -> bool {
+    state.anim.library != ""
+}
+
 /// Every clip the player's library holds, by name: the entries one level
 /// down, as the engine finds them.
 pub fn clip_names(state: &mut editor::State) -> [str] {
@@ -256,7 +373,7 @@ pub fn tracks(clip_definition: any) -> any {
 /// A lane's name: the property, prefixed by the node it drives when that is
 /// not the player itself.
 pub fn track_label(track: any) -> str {
-    let property = if track[inspector_fields::PROPERTY] == nil { "call" } else { track[inspector_fields::PROPERTY].as_str() };
+    let property = if track[inspector_fields::PROPERTY] == nil { CALL } else { track[inspector_fields::PROPERTY].as_str() };
     let target = track[inspector_fields::TARGET].as_str();
     if target == "" { property } else { "{target} · {property}" }
 }
@@ -290,6 +407,13 @@ fn component_parameters(animation_component: any, library: any) -> any {
 pub fn arm(state: &mut editor::State) {
     let owner = player(state);
     let animation_component = component(state, owner.found);
+    if in_library(state) {
+        document(state);
+        if animation_component != nil && owner.found.is_valid() {
+            preview_on(state, owner.found);
+        }
+        return;
+    }
     if animation_component == nil {
         cache(state, owner.index, "");
         return;
@@ -306,30 +430,77 @@ pub fn arm(state: &mut editor::State) {
         library = util::engine_path(state.game_root, library.as_str());
     }
     owner.found.set_component(tabs::ANIMATION, component_parameters(animation_component, library));
+    preview_on(state, owner.found);
+}
+
+// The shown clip handed to the player `found`, less its quiet lanes, and
+// held at the playhead.
+fn preview_on(state: &mut editor::State, found: Node) {
     let clip_definition = definition(state);
     if clip_definition == nil {
         return;
     }
-    let name = clip_name(state, owner.found);
-    owner.found.animation.add_clip(name, clip_definition);
+    let name = clip_name(state, found);
+    found.animation.add_clip(name, preview_definition(state, clip_definition));
     // While the scene is running it is the game's transport, not the editor's:
     // restarting the clip to show the playhead would be the editor animating
     // over the thing it is supposed to be previewing.
     if state.playing {
         return;
     }
-    owner.found.animation.play(name);
-    owner.found.animation.pause();
-    owner.found.animation.seek(state.anim.time);
+    found.animation.play(name);
+    found.animation.pause();
+    found.animation.seek(state.anim.time);
 }
 
-/// The clip changed: the scene needs saving, an external clip needs writing,
-/// and the engine needs the new table.
+/// The clip as the preview plays it: a muted lane left out, and with a lane
+/// soloed, only the soloed ones. The file keeps every lane.
+pub fn preview_definition(state: editor::State, clip_definition: any) -> any {
+    if state.anim.muted.len() == 0 && state.anim.solo.len() == 0 {
+        return clip_definition;
+    }
+    let out = util::copy(clip_definition);
+    let kept: [any] = [];
+    for track in tracks(clip_definition) {
+        let id = track_id(track);
+        let heard = if state.anim.solo.len() > 0 { util::contains(state.anim.solo, id) } else { !util::contains(state.anim.muted, id) };
+        if heard {
+            kept.push(track);
+        }
+    }
+    out[TRACKS] = kept;
+    out
+}
+
+/// What an edit of the clip records first: the undo step, and for a clip
+/// in a file of its own, the file as it was, which undo writes back.
+pub fn record(state: &mut editor::State, label: str, key: str?) {
+    history::record(state, label, key);
+    if state.clip == nil {
+        return;
+    }
+    let clip = state.clip.unwrap();
+    if clip.path != nil && clip.doc != nil {
+        history::note_file(state, util::engine_path(state.game_root, clip.path.unwrap()), toml::encode(clip.doc));
+    }
+}
+
+/// Undo or redo wrote a clip's file back: read it again.
+pub fn file_restored(state: &mut editor::State) {
+    state.clip = nil;
+    state.anim.picked = [];
+    arm(state);
+    signals::changed(state, changes::TIMELINE);
+}
+
+/// The clip changed: the scene needs saving, a clip in a file of its own is
+/// written now, and the engine needs the new table.
 pub fn touch(state: &mut editor::State) {
     if state.clip != nil {
         let clip = state.clip.unwrap();
         clip.dirty = true;
     }
+    save(state);
     arm(state);
     signals::changed(state, changes::TIMELINE);
 }
@@ -337,6 +508,9 @@ pub fn touch(state: &mut editor::State) {
 /// Create an inline clip on the player, named after it. With no player above
 /// the selection, the selection becomes one.
 pub fn ensure_clip(state: &mut editor::State) -> any {
+    if in_library(state) {
+        return definition(state);
+    }
     let found = model::node(state, player_index(state));
     if !found.is_valid() {
         return nil;
@@ -359,13 +533,18 @@ pub fn ensure_clip(state: &mut editor::State) -> any {
     definition(state)
 }
 
-fn track_for(clip_definition: any, property: str, target: str) -> any {
+/// The track keying `property` on `target`, or calling methods there with
+/// `method`, made at the end of the clip when it has none.
+pub fn track_of(clip_definition: any, property: str, target: str, method: bool) -> any {
+    if !method {
+        return track_for(clip_definition, property, target);
+    }
     for track in tracks(clip_definition) {
-        if track[inspector_fields::TARGET].as_str() == target && track[inspector_fields::PROPERTY].as_str() == property {
+        if track[inspector_fields::TARGET].as_str() == target && is_method_track(track) {
             return track;
         }
     }
-    let track: any = { inspector_fields::PROPERTY: property, "interpolation": animation::INTERPOLATION_LINEAR, fields::KEYS: [] };
+    let track: any = { fields::KEYS: [] };
     if target != "" {
         track[inspector_fields::TARGET] = target;
     }
@@ -376,13 +555,13 @@ fn track_for(clip_definition: any, property: str, target: str) -> any {
     track
 }
 
-fn put_key(track: any, time: float, value: any) {
-    let key: any = { log_fields::TIME: time, fields::VALUE: value };
+/// Put `key` whole on `track` by its time, replacing one at the same time.
+pub fn put_key_whole(track: any, key: any) {
+    let time = key[log_fields::TIME].as_float();
     let keys = util::list_or_empty(track[fields::KEYS]);
     let out: [any] = [];
     let placed = false;
-    for index in 0..keys.len() {
-        let old = keys[index];
+    for old in keys {
         let key_time = old[log_fields::TIME].as_float();
         if !placed && math::abs(key_time - time) < SAME_TIME {
             out.push(key);
@@ -401,6 +580,34 @@ fn put_key(track: any, time: float, value: any) {
     track[fields::KEYS] = out;
 }
 
+fn track_for(clip_definition: any, property: str, target: str) -> any {
+    for track in tracks(clip_definition) {
+        if track[inspector_fields::TARGET].as_str() == target && track[inspector_fields::PROPERTY].as_str() == property {
+            return track;
+        }
+    }
+    let track: any = { inspector_fields::PROPERTY: property, "interpolation": animation::INTERPOLATION_LINEAR, fields::KEYS: [] };
+    if target != "" {
+        track[inspector_fields::TARGET] = target;
+    }
+    if clip_definition[TRACKS].kind() != types::KIND_LIST {
+        clip_definition[TRACKS] = [];
+    }
+    clip_definition[TRACKS].push(track);
+    track
+}
+
+fn put_key(track: any, time: float, value: any) {
+    // A key replaced at its time keeps its ease.
+    let key: any = { log_fields::TIME: time, fields::VALUE: value };
+    for old in util::list_or_empty(track[fields::KEYS]) {
+        if math::abs(old[log_fields::TIME].as_float() - time) < SAME_TIME && old[EASE] != nil {
+            key[EASE] = old[EASE];
+        }
+    }
+    put_key_whole(track, key);
+}
+
 /// Insert (or replace) a key at `time` from the selection's current transform,
 /// on the player's clip, addressed by path. A bone keys its rotation alone:
 /// its position is its rest, and a key there would tear the rig.
@@ -415,7 +622,7 @@ pub fn add_key(state: &mut editor::State, time: float) {
         log::warn("{found.name()}: the library has no clip called '{clip_name(state, model::node(state, player_node_index))}'");
         return;
     }
-    history::record(state, "insert keyframe");
+    record(state, "insert keyframe");
     let target = target_path(state, player_node_index);
     put_key(track_for(clip_definition, animation::PROPERTY_ROTATION_EULER, target), time, util::xyz(found.transform.rotation_euler));
     if !found.has_component(components::BONE2D) && !found.has_component(components::BONE3D) {
@@ -445,7 +652,7 @@ pub fn key_property(state: &mut editor::State, time: float, property: str, value
         log::warn("the library has no clip called '{clip_name(state, model::node(state, player_node_index))}'");
         return;
     }
-    history::record(state, "key {property}");
+    record(state, "key {property}");
     put_key(track_for(clip_definition, property, target_path(state, player_node_index)), time, value);
     if time > length(clip_definition) {
         clip_definition["length"] = time;
@@ -460,7 +667,7 @@ pub fn delete_key_at(state: &mut editor::State, time: float) {
     if clip_definition == nil {
         return;
     }
-    history::record(state, "delete keyframe");
+    record(state, "delete keyframe");
     let target = target_path(state, player_index(state));
     let kept: [any] = [];
     for track in tracks(clip_definition) {
@@ -485,14 +692,27 @@ pub fn delete_key_at(state: &mut editor::State, time: float) {
     touch(state);
 }
 
+/// The Timeline shows something new, and the viewport's onion skin with it.
+pub fn changed(state: &mut editor::State) {
+    signals::changed(state, changes::TIMELINE);
+    if state.anim.onion {
+        overlays_moved(state);
+    }
+}
+
+/// The viewport's lines drawn again: what the onion skin ghosts moved.
+pub fn overlays_moved(state: &mut editor::State) {
+    frame::draw_overlays(state);
+}
+
 /// Move the playhead. The engine poses the node; the editor samples nothing.
 pub fn seek(state: &mut editor::State, time: float) {
     state.anim.time = time;
-    signals::changed(state, changes::TIMELINE);
     let owner = player(state);
     if owner.found.is_valid() && component(state, owner.found) != nil {
         owner.found.animation.seek(time);
     }
+    changed(state);
 }
 
 /// Inline to external: the same table, in a file of its own.
@@ -591,14 +811,230 @@ pub fn update(state: &mut editor::State) {
         }
         return;
     }
+    if state.anim.recording {
+        record_step(state);
+    }
+    if !state.anim.playing {
+        hold_still(state);
+    }
+    if state.anim.playing {
+        let clip_definition = definition(state);
+        let now = transport::advance(bar(state, clip_definition), engine::delta());
+        state.anim.playing = now.playing;
+        seek(state, now.time);
+    }
+    if in_library(state) {
+        if state.clip == nil {
+            arm(state);
+        }
+        return;
+    }
     let stale = state.clip == nil || state.clip.unwrap().index != player_node_index;
     if stale {
         // The cache is about to be replaced, so an external clip edited but
         // not yet written goes to its file now rather than being dropped.
         save(state);
+        let moved = state.clip != nil;
         state.clip = nil;
+        if moved {
+            shown_clip_moved(state);
+        }
         signals::inspector(state);
         signals::changed(state, changes::TIMELINE);
         arm(state);
     }
+}
+
+/// One frame of Record: what the open undo step gained since the last frame,
+/// each property an edit wrote on a node under the player keyed at the
+/// playhead into that same step, so one undo takes back the edit and its key.
+pub fn record_step(state: &mut editor::State) {
+    let open = history::open_step(state);
+    // An undo moved the steps back: what it wrote is no edit to key.
+    let back = open.steps < state.anim.read_steps;
+    let from = if open.steps == state.anim.read_steps { state.anim.read_changes } else { 0 };
+    state.anim.read_steps = open.steps;
+    state.anim.read_changes = open.changes.len();
+    if !state.anim.recording || state.playing || state.anim.playing || back {
+        return;
+    }
+    let owner = player(state);
+    if !owner.found.is_valid() || in_library(state) {
+        return;
+    }
+    let keyed = false;
+    for at in from..open.changes.len() {
+        let change = open.changes[at];
+        if change[fields::KIND].as_str() != COMPONENT_CHANGE {
+            continue;
+        }
+        let found = model::node_by_id(state, change[fields::ID].as_str());
+        if !found.is_valid() || !under(found, owner.found) {
+            continue;
+        }
+        for property in recorded(found, change) {
+            let value = animedit::current_value(found, property);
+            if value != nil && key_quietly(state, owner, found, property, value) {
+                keyed = true;
+            }
+        }
+    }
+    if keyed {
+        touch(state);
+        // The key's own writes are the step's too, and read already.
+        state.anim.read_changes = history::open_step(state).changes.len();
+    }
+}
+
+// A write's kind, as the engine keeps it, for a component's properties.
+const COMPONENT_CHANGE: str = "component";
+const PROPERTIES: str = "properties";
+
+fn under(found: Node, player: Node) -> bool {
+    let at = found;
+    for _depth in 0..MAX_DEPTH {
+        if !at.is_valid() {
+            return false;
+        }
+        if at == player {
+            return true;
+        }
+        at = at.parent();
+    }
+    false
+}
+
+// The tracks a kept write names: a transform's parts by their own names, a
+// bone's rotation alone, and another component's keyable properties as
+// `<component>/<property>`. The player's own clip and script are not keyed.
+fn recorded(found: Node, change: any) -> [str] {
+    let component = change[COMPONENT_NAME_KEY].as_str();
+    let named = change[PROPERTIES];
+    let out: [str] = [];
+    if component == components::TRANSFORM {
+        let bone = found.has_component(components::BONE2D) || found.has_component(components::BONE3D);
+        for part in [animation::PROPERTY_POSITION, animation::PROPERTY_ROTATION_EULER, animation::PROPERTY_SCALE] {
+            let asked = named == nil || util::contains(names_of(named), part);
+            if asked && (!bone || part == animation::PROPERTY_ROTATION_EULER) && moved(change, found, part) {
+                out.push(part);
+            }
+        }
+        return out;
+    }
+    if component == COMPONENT || component == tabs::SCRIPT || named == nil {
+        return out;
+    }
+    for property in names_of(named) {
+        out.push("{component}/{property}");
+    }
+    out
+}
+
+fn names_of(list: any) -> [str] {
+    let out: [str] = [];
+    for one in util::list_or_empty(list) {
+        out.push(one.as_str());
+    }
+    out
+}
+
+// Whether a transform part differs from what the write replaced: a whole
+// transform written names every part, and only the moved ones are keyed.
+fn moved(change: any, found: Node, part: str) -> bool {
+    let was = change[WAS_KEY];
+    if was == nil || was[part] == nil {
+        return true;
+    }
+    util::list_or_empty(was[part]) != animedit::current_value(found, part)
+}
+
+const COMPONENT_NAME_KEY: str = "component";
+const WAS_KEY: str = "was";
+
+// A key at the playhead on `found`'s `property`, its track made if missing,
+// written into the open step rather than one of its own.
+fn key_quietly(state: &mut editor::State, owner: Player, found: Node, property: str, value: any) -> bool {
+    let clip_definition = definition(state);
+    if clip_definition == nil {
+        return false;
+    }
+    if state.clip != nil && state.clip.unwrap().path != nil {
+        history::note_file(state, util::engine_path(state.game_root, state.clip.unwrap().path.unwrap()), toml::encode(state.clip.unwrap().doc));
+    }
+    let target = path_from(owner.found, found);
+    put_key(track_for(clip_definition, property, target), state.anim.time, value);
+    if state.anim.time > length(clip_definition) {
+        clip_definition[fields::LENGTH] = state.anim.time;
+    }
+    true
+}
+
+// `found`'s path from `player`, as a track's `target` says it.
+fn path_from(player: Node, found: Node) -> str {
+    let names: [str] = [];
+    let at = found;
+    for _depth in 0..MAX_DEPTH {
+        if !at.is_valid() || at == player {
+            break;
+        }
+        names.insert(0, at.name());
+        at = at.parent();
+    }
+    util::join(names, "/")
+}
+
+/// Record lit or put out; lit, it reads only edits made from now on.
+pub fn set_recording(state: &mut editor::State, on: bool) {
+    state.anim.recording = on;
+    let open = history::open_step(state);
+    state.anim.read_steps = open.steps;
+    state.anim.read_changes = open.changes.len();
+    changed(state);
+}
+
+// A scene is built with its players paused, but `autoplay` starts a clip on
+// the engine's first tick after that: every player is held until play.
+fn hold_still(state: &mut editor::State) {
+    let shown = player(state).found;
+    for found in state.nodes {
+        if found.is_valid() && found.has_component(COMPONENT) && found.animation.is_playing() {
+            found.animation.pause();
+            if found == shown {
+                found.animation.seek(state.anim.time);
+            }
+        }
+    }
+}
+
+/// Another clip is shown: nothing of the last one's stays picked, and the
+/// preview loops as the clip does.
+pub fn shown_clip_moved(state: &mut editor::State) {
+    state.anim.picked = [];
+    state.anim.muted = [];
+    state.anim.solo = [];
+    state.anim.drag = nil;
+    state.anim.clip = "";
+    state.anim.zoom = 1.0;
+    state.anim.from = 0.0;
+    let clip_definition = definition(state);
+    state.anim.looping = clip_definition == nil || clip_definition[schema_fields::LOOP_MODE].as_str() != animation::LOOP_NONE;
+}
+
+/// The preview as the play bar shows it.
+pub fn bar(state: editor::State, clip_definition: any) -> transport::Bar {
+    let held = if clip_definition == nil { 0.0 } else { length(clip_definition) };
+    transport::Bar {
+        playing: state.anim.playing,
+        looping: state.anim.looping,
+        time: state.anim.time,
+        length: held,
+        speed: state.anim.speed,
+        fps: if state.anim.frames { fps(clip_definition) } else { 0.0 },
+    }
+}
+
+/// Frames a second the clip is counted and snapped in: its `fps`, else 30.
+pub fn fps(clip_definition: any) -> float {
+    let held = if clip_definition == nil { nil } else { clip_definition[FPS] };
+    if held == nil { DEFAULT_FPS } else { math::max(held.as_float(), 1.0) }
 }

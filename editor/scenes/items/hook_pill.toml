@@ -23,4 +23,4 @@ name = "Name"
 parent = "pill"
 [nodes.widget]
 kind = "label"
-role = "text_code"
+role = "text_code_small"

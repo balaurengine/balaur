@@ -799,6 +799,45 @@ log::info("insets {inset.top} {inset.bottom} at {window::refresh_rate()}");"#,
     );
 }
 
+// A Mac's see-through bar is reported in physical pixels and read in design
+// pixels, so a bar laid out from it lines up at any display scale.
+#[test]
+fn the_window_reads_the_titlebar_in_design_pixels() {
+    let _guard = LOG
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let dir = project(
+        r#"}
+pub fn update(dt: float) {
+let bar = window::titlebar();
+log::info("bar {bar.height} {bar.left} {bar.right}");"#,
+    );
+    balaur_core::logbuf::capture_for_test();
+    balaur_core::logbuf::clear();
+    let mut config = AppConfig::dev(dir.path().to_string_lossy().as_ref());
+    config.watch = false;
+    let mut app = standard_app(config).unwrap();
+    app.load_project().unwrap();
+    app.tick(1.0 / 60.0);
+    balaur_core::facts::update_device(&app.engine, |facts| {
+        facts.titlebar = [104.0, 196.0, 0.0];
+        facts.ui_scale = 2.0;
+    });
+    app.tick(1.0 / 60.0);
+    let lines: Vec<String> = balaur_core::logbuf::heard()
+        .into_iter()
+        .map(|e| e.message)
+        .collect();
+    assert!(
+        lines.iter().any(|l| l == "bar 0.0 0.0 0.0"),
+        "the system's own bar covers nothing: {lines:#?}"
+    );
+    assert!(
+        lines.iter().any(|l| l == "bar 52.0 98.0 0.0"),
+        "the reported bar never reached the script in design pixels: {lines:#?}"
+    );
+}
+
 #[test]
 fn a_painted_terrain_value_reads_back_at_its_cell_and_nowhere_else() {
     let _guard = LOG

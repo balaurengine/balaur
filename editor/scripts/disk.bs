@@ -60,6 +60,27 @@ pub fn files_under(state: &mut editor::State, rel: str, suffix: str) -> [str] {
     out
 }
 
+/// Every file in the project, by its path from the project's folder, the
+/// hidden ones and the build's own output left out.
+pub fn project_files(state: &mut editor::State) -> [str] {
+    let out: [str] = [];
+    for entry in model::list(state, "") {
+        let name = util::map_or_empty(entry)[fields::NAME].as_str();
+        if name.starts_with(".") || name.starts_with("_") {
+            continue;
+        }
+        if entry[project_fields::IS_DIR].as_bool() {
+            for inner in files_under(state, name, "") {
+                out.push(inner);
+            }
+        } else {
+            out.push(name);
+        }
+    }
+    out.sort();
+    out
+}
+
 /// Every scene file under `scenes/` and its subfolders, which is what a prefab
 /// can be: a `.toml` there is a scene, anything else is an asset.
 pub fn scene_files(state: &mut editor::State) -> [str] {

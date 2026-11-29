@@ -1,7 +1,6 @@
 // The shell's three docks — left, bottom, right — and the panels in them. A
 // panel lives in exactly one dock; its tab menu moves it to another.
 
-use center;
 use defs;
 use editor;
 use form;
@@ -100,8 +99,7 @@ const PADDING_X: str = "padding_x";
 /// A side dock's handle is the tool rail's tile: an icon button on a sheet,
 /// with the rail's own inset, so the two sit in one column at one size.
 fn tile(state: editor::State) -> float {
-    let metrics = center::rail_metrics(state);
-    metrics.diameter + 2.0 * metrics.padding
+    style::role_size_in_pixels(state, roles::ICON_ACTION_PRIMARY, layout_fields::HEIGHT, 30.0)
 }
 
 pub fn sides() -> [str] {
@@ -781,10 +779,10 @@ fn tabs_width(state: &mut editor::State, side: str, frame: float) -> float {
 // What a tile adds to its name, from the theme: the tile's and the label's
 // padding, the close mark, and the gap to the next tile.
 fn tab_frame(state: editor::State) -> float {
-    let tile = style::role_size_in_pixels(state, roles::TILE_TAB, PADDING_X, 2.0);
-    let label = style::role_size_in_pixels(state, roles::TAB_LABEL, PADDING_X, 6.0);
+    let tile = style::role_size_in_pixels(state, roles::TILE_TAB, PADDING_X, 4.0);
+    let label = style::role_size_in_pixels(state, roles::TAB_LABEL, PADDING_X, 4.0);
     let close = style::role_size_in_pixels(state, roles::ICON_ACTION_TAB, layout_fields::HEIGHT, 20.0);
-    2.0 * (tile + label) + close + style::role_size_in_pixels(state, roles::LAYOUT_DOCK, layout_fields::GAP, 3.0)
+    2.0 * (tile + label) + close + style::role_size_in_pixels(state, roles::LAYOUT_TABS, layout_fields::GAP, 4.0)
 }
 
 // A semibold character is about half the type size wide.

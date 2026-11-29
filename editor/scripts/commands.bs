@@ -4,6 +4,7 @@
 
 use about;
 use anim;
+use animedit;
 use arrange;
 use datadoc;
 use defs;
@@ -31,6 +32,9 @@ use signals;
 use theme;
 use themewin;
 use tiles;
+use timeline;
+use transport;
+use unsaved;
 use util;
 use window;
 use words::changes;
@@ -71,6 +75,8 @@ const OPEN_PROJECT: str = "open_project";
 const OPEN_SCRIPT: str = "open_script";
 const OVERWRITE_REST: str = "overwrite_rest";
 const PICTURE: str = "picture";
+const PLAY_PAUSE: str = "play_pause";
+const DELETE_KEYS: str = "delete_keys";
 const PROMOTE_CLIP: str = "promote_clip";
 const RELOAD_SCRIPTS: str = "reload_scripts";
 const RENAME_SYMBOL: str = "rename_symbol";
@@ -170,6 +176,7 @@ fn shell_commands(state: &mut editor::State) -> [Command] {
         // One save behind one label: ⌘S writes whichever of the scene, the
         // open script and the open shader the centre is showing.
         entry(command::SAVE, "Save", icons::ui(command::SAVE)),
+        entry(command::SAVE_ALL, "Save all", icons::ui(command::SAVE)),
         entry(FORMAT, "Format the selection's script", icons::ui(icons::SCRIPTFILE)),
         entry(DEFINITION, "Go to definition", icons::ui(icons::SCRIPTFILE)),
         entry(RENAME_SYMBOL, "Rename the symbol at the caret…", icons::ui(icons::SCRIPTFILE)),
@@ -190,8 +197,9 @@ fn shell_commands(state: &mut editor::State) -> [Command] {
         entry(tabs::STRINGS, "Open the translations", icons::ui(icons::KEYBOARD)),
         entry(ADD_BINDING, "Add a binding", icons::ui(icons::EVENTS)),
         entry(BINDINGS_TO_SCRIPT, "Convert bindings to a script", icons::ui(icons::SCRIPTFILE)),
-        entry(command::SPLIT, "Split code and scene", icons::ui(icons::SPLIT)),
-        entry(command::FOCUS, if state.focus { "Put the docks back" } else { "Focus the code" }, icons::ui(if state.focus { "unfocus" } else { command::FOCUS })),
+        entry(command::INSPECT, if state.inspecting { "Give the pointer back to the game" } else { "Inspect the running game" }, icons::ui(command::INSPECT)),
+        entry(command::HOOKS, if state.hooks_hidden { "Show the file's hooks" } else { "Hide the file's hooks" }, icons::ui(command::HOOKS)),
+        entry(command::FOCUS, if state.focus { "Put the docks back" } else { "Focus the code" }, icons::ui(if state.focus { icons::UNFOCUS } else { command::FOCUS })),
         entry(command::SELECT_ALL, "Select all nodes", icons::ui("select-all")),
         entry(command::GROUP, "Group selection", icons::ui("group")),
         entry(command::UNGROUP, "Ungroup", icons::ui("ungroup")),
@@ -272,8 +280,11 @@ pub fn live(state: &mut editor::State, id: str) -> bool {
         command::CONTINUE | command::STEP_OVER | command::STEP_INTO | command::STEP_OUT => stopped(state),
         command::PLAY => !stopped(state),
         command::PAUSE | command::STOP => state.playing || session::loaded(state),
+        command::INSPECT => state.playing,
         command::BREAK => state.playing && !stopped(state),
         tools::KEY => state.workspace == defs::WORKSPACE_ANIMATION,
+        PLAY_PAUSE => transport::shown_bar(state) != nil,
+        DELETE_KEYS => timeline::keys_in_hand(state),
         _ => true,
     }
 }
@@ -392,6 +403,7 @@ pub fn run(state: &mut editor::State, id: str) {
         command::STEP_OUT => { shell::resume(state, debugger::STEP_OUT); }
         command::BREAK => { debugger::request_break(); }
         command::SAVE => { shell::save_active(state); }
+        command::SAVE_ALL => { unsaved::save_all(state); }
         FORMAT => { shell::format_active(state); }
         DEFINITION => { shell::goto_definition(state); }
         RENAME_SYMBOL => { refactor::open(state, "rename"); }
@@ -418,8 +430,10 @@ fn run_more(state: &mut editor::State, id: str) {
         tabs::INPUT_MAP | tabs::STRINGS => { datadoc::open(state, id); }
         ADD_BINDING => { events::add_row(state); }
         BINDINGS_TO_SCRIPT => { events::convert_to_script(state); }
-        command::SPLIT => { shell::toggle_split(state); }
+        command::HOOKS => { shell::toggle_hooks(state); }
+        command::INSPECT => { shell::toggle_inspect(state); }
         command::FOCUS => { shell::toggle_focus(state); }
+        command::MINIMIZE => { shell::minimize_code(state); }
         command::SELECT_ALL => { selection::select_all(state); }
         command::GROUP => { arrange::group(state); }
         command::UNGROUP => { arrange::ungroup(state); }
@@ -455,6 +469,8 @@ fn run_node(state: &mut editor::State, id: str) {
         SPRITE_TO_POLYGON => { recipes::sprite_to_polygon(state, state.selected); }
         CLIP => { anim::ensure_clip(state); }
         tools::KEY => { anim::add_key(state, state.anim.time); }
+        PLAY_PAUSE => { transport::toggle_shown(state); }
+        DELETE_KEYS => { animedit::delete_picked(state); }
         PROMOTE_CLIP => { anim::promote(state); }
         EMBED_CLIP => { anim::make_inline(state); }
         SCALE_UP => { shell::step_ui_scale(state, shell::UI_SCALE_STEP); }
@@ -498,7 +514,12 @@ fn workspace(state: &mut editor::State, id: str) {
 }
 
 // ⌘V is the paste event the Editor hears; only the copy half is a chord.
-fn copy(state: editor::State) {
+fn copy(state: &mut editor::State) {
+    if timeline::keys_in_hand(state) {
+        animedit::copy_picked(state);
+        ui::set_clipboard(animedit::KEYS_ON_CLIPBOARD);
+        return;
+    }
     if model::has_selection(state) {
         ui::set_clipboard(sceneedit::copy_selected(state));
     }

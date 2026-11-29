@@ -31,7 +31,7 @@ it back.
 ┌──────────────────────────────────────────────────────────────────────────────┐
 │ ● balaur  (Scene Script Animation Physics UI)        ▶ ⏸ ■   ⌕ command   ☾  │ 40
 ├───────────────┬──┬─────────────────────────────────────────┬─────────────────┤
-│ Scene Outline │  │ ◇ main.toml  ‹›spinner.bs  ⚯events  ◫Split│ Inspector Import│
+│ Scene Outline │  │ ◇ main.toml  ‹›spinner.bs  ⚯events       │ Inspector Import│
 │               │t │─────────────────────────────────────────│ ◉ NodeName      │
 │  World        │o │                                         │ ▾ SECTION ──────│
 │   ├ Ground    │o │                                         │  label  [value] │
@@ -59,9 +59,9 @@ it back.
 | right dock | 288 px, at least 220 | `RightSheet`, `panels/dock.bs` | no |
 | tool rail | 44 px | `RailSlot`, `panels/rail.bs` | no, hides with the viewport |
 | bottom dock | 174 px, at least 84 | `Bottom`, `panels/dock.bs` | no |
-| hooks list | 172 px | `Hooks`, `panels/hooks.bs` | no |
+| hooks column | 136 px, inside the code sheet | `Code/Body/Hooks`, `panels/hooks.bs` | no, hidden from the sheet's head |
 | stage | fills, at least 260 | `panels/stage.bs`, `panels/chips.bs` | no |
-| split code pane | `split_width` | `panels/code.bs` | **yes**, the only one |
+| code sheet | the stage | `panels/code.bs` | no |
 
 ---
 
@@ -75,7 +75,7 @@ Selection is workspace-independent.
 
 | | Scene | Script | Animation | Physics | UI |
 |---|---|---|---|---|---|
-| tool rail (`defs::tools`) | select move rotate scale pen tiles zoom | *(none; the rail hides)* | select move bone polygon key zoom | select move polygon zoom | select move zoom |
+| tool rail (`defs::tools`) | select move rotate scale pen tiles zoom | *(none; the rail hides)* | select move rotate scale bone polygon zoom | select move polygon zoom | select move zoom |
 | viewport chips (`defs::chips`) | 3D · Perspective, Snap 0.5, Guides, Lights | none | Motion path, Snap 0.5 | Show colliders, Sleep bodies | Safe area, 1920 × 1080 |
 | left · bottom · right | scene outline · output problems assets · inspector import | scene outline · output problems docs debugger · inspector | scene outline · timeline statemachine output library · inspector | scene · output problems profiler · inspector | scene outline · output problems assets · inspector import |
 | screenshot | `01-scene-3d`, `02-scene-2d` | `03-script` | `04-animate` | `05-physics` | `06-interface` |
@@ -134,20 +134,23 @@ the `ViewportLines` node.
 ### 4b. Code: `panels/code.bs`, `panels/hooks.bs` (`03`, `24`)
 
 ```
-┌────────────────────────────────────────────┬──────────────┐
-│  1 // Spins in place; the `reverse` action │ HOOKS IN FILE│ 172
-│  2                                         │ ┌──────────┐ │
-│  4 pub class Spinner {                     │ │● init    │ │
-│  5     pub speed: float = 2.0,             │ ├──────────┤ │
-│  6     pub clockwise: bool = true,         │ │● reverse │ │
-│    breakpoints, problems, warnings and the │ │● update  │ │
-│    stopped line all live in the gutter     │ └──────────┘ │
-│                                            │ ● unsaved·⌘S │
-└────────────────────────────────────────────┴──────────────┘
+┌───────────────────────────────────────────────────────────┐
+│ scripts/spinner.bs                         ☰  ▥  ⛶  —     │ head
+│  1 // Spins in place; the `reverse` action   HOOKS IN FILE│ 136
+│  2                                           ┌──────────┐ │
+│  4 pub class Spinner {                       │● init    │ │
+│  5     pub speed: float = 2.0,               ├──────────┤ │
+│  6     pub clockwise: bool = true,           │● reverse │ │
+│    breakpoints, problems, warnings and the   │● update  │ │
+│    stopped line all live in the gutter       └──────────┘ │
+│                                              ● unsaved·⌘S │
+└───────────────────────────────────────────────────────────┘
 ```
 
-One pane for `.bs` and `.wesl`; a shader swaps the hooks list for a `SHADER`
-label and turns gutter clicks into value previews.
+One pane for `.bs` and `.wesl`, one sheet with the hooks down its right; a
+shader swaps the hooks list for a `SHADER` label and turns gutter clicks into
+value previews. The code scrolls both ways, and the line numbers stay put
+when it scrolls sideways.
 
 ### 4c. Events: `events.bs`, `panels/events.bs` (`16`, `33`)
 
@@ -157,16 +160,20 @@ its variables, a value, and a delete. *Add row* and *Convert to script* sit in
 the header; the scene's variables and the node's own script hooks are listed
 below the rows.
 
-### 4d. Split (`17`)
+### 4d. The code sheet's head (`17`)
 
-Code as a resizable right panel, viewport in what is left. The only resizable
-region in the shell.
+The code has the centre to itself; the scene and the code never share it. The
+head names the file and carries three buttons: the hooks column, expand
+(focus) and minimize, which folds the code back to the scene and leaves its
+tab open. Hidden, the hooks column goes and the code takes the sheet's width.
+A folded dock's handle sits in the head, at the end the dock folded towards,
+since the code covers the stage edge it sits on otherwise.
 
 ### 4e. Focus: `shell::toggle_focus` (`37`)
 
-The code pane with the window to itself: `⇧⌘\`, or the chip beside Split.
-The three docks fold and the split goes off; the file's hooks list
-stays. Leaving puts back the layout focus folded. A panel opened under it,
+The code pane with the window to itself: `⇧⌘\`, or the code sheet's expand.
+The three docks fold and their handles wait in the code's head; the file's
+hooks list stays. Leaving puts back the layout focus folded. A panel opened under it,
 from `⌘K`, the mark menu or a diagnostic, ends focus rather than being shut
 again.
 
@@ -257,7 +264,7 @@ a dock emptied of tabs gives its room back to the stage.
 | Output | `panels/output.bs` | timestamp · tag · message, filtered by level and a query | `01` |
 | Problems | `panels/problems.bs` | lint findings, errors first, each a clickable `file:line` | `10` |
 | Assets | `panels/assets.bs` | cards over a `res://` breadcrumb; new folder, rename, delete | `11`, `25` |
-| Timeline | `panels/timeline.bs` | keys, a scrubber, then one lane per track | `15` |
+| Timeline | `panels/timeline.bs` | the clip picker and chips, a lane per track, the curve view, the play bar; §5a | `15` |
 | State machine | `panels/statemachine.bs` | the animation state machine's states and transitions | — |
 | Debugger | `panels/debugger.bs` | continue, over, into, out, the pause reason, frames and locals | `12` |
 | Recordings | `panels/recordings.bs`, `panels/lanes.bs` | a row a recording, the verify switch, and the replay's lanes | `13` |
@@ -269,6 +276,70 @@ a dock emptied of tabs gives its room back to the stage.
 | Weights | `panels/weights.bs` | a polygon's bone weights | — |
 | Bone map | `panels/bonemap.bs` | a rig's bones matched to a skeleton's | — |
 | *plugin* | `panels/plugin.bs` | whatever the plugin's panel fills | `19` |
+
+### 5a. Timeline: `timeline.bs`, `animedit.bs`, `curves.bs`, `onion.bs`
+
+The clip the selection's player plays, or an `animation_library` file opened
+from the Assets dock (its × goes back to the player). A press on a key picks
+it, Shift adds, a drag from nothing boxes, and a drag on a picked key moves
+every picked one, and a middle drag pans. A press on the ruler scrubs.
+Delete, ⌘C and ⌘V act on the picked keys. The wheel over the ruler, or with ⌘
+or Ctrl held, zooms time on the pointer; a sideways swipe or Shift and the
+wheel pans it, as does the time bar under the lanes once zoomed in. A lane's
+lamp is grey while it is held out of the preview and green while soloed.
+
+```
+┌ Timeline ───────────────────────────────────────────────────────────────┐
+│ [walk ▾] ＋ ⧉ ✎ 🗑  (●)(⌁)(▦)(∿)(👻)   (⚿)(−) 2.00 s [linear ▾] − 100 % ＋ │ icon chips; the row scrolls
+├────────────────────────────┬────────────────────────────────────────────┤
+│                            │ 0.00    0.50    1.00    1.50    2.00       │ ruler
+│ ● rotation_euler       ··· │ ◆───────────────◆───────────────◆          │ ··· mute, solo, move, remove
+│ ● position             ··· │ ◆───────────────◆═══════════════◆          │ picked keys in the accent
+│ ● call                 ··· │         ▸on_step                           │ a method track by name
+│ ＋ track                    │                 │ playhead                 │
+├────────────────────────────┼────────────────────────────────────────────┤
+│ position · linear          │ ·.·:·.·  curves, a colour a channel  ○     │ Curves on; ○ an ease handle
+├────────────────────────────┴────────────────────────────────────────────┤
+│ ▶ ⟲  0.42 / 2.00 s  ━━━━━━━━━●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  1× ▾   │ the play bar
+└─────────────────────────────────────────────────────────────────────────┘
+  inspector, a key picked: KEY · Time · Value · Ease · Interpolation
+```
+
+While Record is lit (in the danger colour), every edit to a node under the
+player keys what it changed at the playhead, its track made where missing: a
+drag in the viewport, a bone's turn (its rotation alone) or an inspector row.
+The key lands in the edit's own undo step. Scrubbing keys nothing.
+
+A picked key's time, value and `ease`, and its track's `interpolation`, are
+rows at the head of the inspector (`keyrows.bs`). In the Animation workspace
+a node's row that a track can key carries a key icon, which keys it at the
+playhead. Mute and Solo change the preview only; the file keeps every lane.
+Onion skin ghosts the rig at the keys before and after the playhead in the
+viewport, posed by the engine's own player.
+
+Shots: `target/asset-tools-shots/animation/`. States: `test:transport`,
+`test:timeline_play`, `test:clips`, `test:keys`, `test:tracks`,
+`test:time_view`, `test:anim_library`, `test:curves`, `test:record`.
+
+### 5b. The play bar: `transport.bs`, `scenes/items/transport.toml`
+
+One module for anything that plays: play and pause, loop, the time, a
+scrubber and a speed. Space plays and pauses whichever bar is on screen.
+
+```
+│ ▶ ⟲  0.42 / 1.20 s  ━━━━━━━●━━━━━━━━━━━━━━━  1× ▾ │
+```
+
+| Call | What it does |
+| --- | --- |
+| `transport::mount(host)` | puts the bar under `host`, an empty node, as its one child |
+| `transport::fill(state, host, now, heard)` | writes `now`, a `transport::Bar`, onto the bar; every press calls `heard(state, data, value)` |
+| `transport::ask_of(data, value)` | what a press asks: `PLAY`, `PAUSE`, `LOOP`, `SEEK` with a time, `SPEED` with a rate |
+| `transport::advance(now, delta)` | the clock a host steps its frame with: on by `speed`, wrapped when `looping`, stopped at the end when not |
+| `transport::toggle_shown(state)` | what Space runs: plays or pauses the bar on screen |
+
+A `Bar` holds `playing`, `looping`, `time`, `length`, `speed` and `fps`, 0
+to count in seconds. The host keeps the time; the bar keeps nothing.
 
 ---
 

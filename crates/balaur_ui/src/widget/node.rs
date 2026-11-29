@@ -350,6 +350,8 @@ pub struct WidgetFields {
     /// Which edges this root keeps clear of the display's insets, left, top,
     /// right then bottom, the order an `inset` is spelled in.
     pub safe_area: [bool; 4],
+    /// A drag on its box moves the OS window; see [`crate::WindowGesture`].
+    pub drags_window: bool,
     /// The class tables it was written with, each over the properties while
     /// the screen answers to its word, so a rotation can resolve it again.
     /// `None` is the common case and costs nothing.

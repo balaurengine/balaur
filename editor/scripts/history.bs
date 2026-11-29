@@ -9,21 +9,17 @@ use model;
 use sceneedit;
 use signals;
 use util;
+use words::fields;
 use words::project_fields;
 
-/// One undo step: the changes the action made, the selection, the scene's
-/// `[[assets]]` and the files it rewrote as they were before it, and its name.
+/// One undo step: the changes the action made, the selection and the scene's
+/// `[[assets]]` as they were before it, and what it was called.
 pub struct Step {
     changes: [any],
     selected: [str],
     assets: any,
-    files: any,
     label: str,
 }
-
-// A file's text as a step holds it, and whether it was there at all.
-const TEXT: str = "text";
-const EXISTED: str = "existed";
 
 /// The steps behind and ahead, where the last save sits among them, and the
 /// drag a record may still fold into.
@@ -37,6 +33,11 @@ pub class History {
 
 const MAX: int = 100;
 
+/// A change that wrote a file rather than the scene, and what it held.
+pub const FILE: str = "file";
+const PATH: str = "path";
+const WAS: str = "was";
+
 // A drag reports a change every frame; records sharing a key inside this many
 // seconds of the wall clock are one step.
 const COALESCE: float = 0.4;
@@ -46,7 +47,7 @@ const COALESCE: float = 0.4;
 fn step(state: editor::State, label: str, changes: [any]) -> Step {
     let assets = state.scene_doc[project_fields::ASSETS];
     let kept = if assets == nil { assets } else { util::deep(assets) };
-    Step { changes: changes, selected: model::selected_ids(state), assets: kept, files: {}, label: label }
+    Step { changes: changes, selected: model::selected_ids(state), assets: kept, label: label }
 }
 
 pub fn reset(state: &mut editor::State) {
@@ -90,34 +91,33 @@ pub fn record(state: &mut editor::State, label: str, key: str?) {
     stack.future = [];
 }
 
-/// `record` for an edit that rewrites the file at `path`: the step keeps the
-/// text it had, and undoing it writes that text back.
-pub fn record_file(state: &mut editor::State, label: str, path: str, key: str?) {
-    record(state, label, key);
-    let open = state.history.past[state.history.past.len() - 1];
-    if !open.files.has(path) {
-        open.files[path] = held_file(path);
+/// A file the step about to change is written as: `text`, which undoing the
+/// step puts back. Kept once a step, so a drag keeps the file as it began.
+pub fn note_file(state: &mut editor::State, path: str, text: str) {
+    if state.history.past.len() == 0 {
+        return;
     }
-}
-
-fn held_file(path: str) -> any {
-    let text = fs::read(path);
-    { TEXT: text.or(""), EXISTED: text != nil }
-}
-
-// Put the files a step kept back, answering what they held before it.
-fn restore_files(files: any) -> any {
-    let was: any = {};
-    for path in files.keys() {
-        was[path] = held_file(path);
-        let kept = files[path];
-        if kept[EXISTED].as_bool() {
-            fs::write(path, kept[TEXT].as_str());
-        } else {
-            fs::remove(path);
+    let open = state.history.past[state.history.past.len() - 1];
+    for change in open.changes {
+        if change[fields::KIND] == FILE && change[PATH] == path {
+            return;
         }
     }
-    was
+    open.changes.push({ fields::KIND: FILE, PATH: path, WAS: text });
+}
+
+/// Where the open step stands: how many steps are behind, and the changes
+/// the open one holds so far, every write up to now taken in.
+pub fn open_step(state: &mut editor::State) -> OpenStep {
+    take(state);
+    let past = state.history.past;
+    OpenStep { steps: past.len(), changes: if past.len() == 0 { [] } else { past[past.len() - 1].changes } }
+}
+
+/// The open step's place among the steps, and its changes.
+pub struct OpenStep {
+    internal steps: int,
+    internal changes: [any],
 }
 
 // Break any open coalescing run, so the next edit starts its own step. Called
@@ -139,16 +139,24 @@ fn restore(state: &mut editor::State, into: [Step], from: [Step]) -> str? {
     let held = step(state, top.label, []);
     model::drop_edited(state);
     let changes = top.changes;
+    // A file's write is no scene change: what undoing it replaces is read
+    // off the disk first, so the step back writes that again.
+    let files: [any] = [];
     for at in 0..changes.len() {
-        sceneedit::undo_change(state, changes[changes.len() - 1 - at]);
+        let change = changes[changes.len() - 1 - at];
+        if change[fields::KIND] == FILE {
+            let path = change[PATH].as_str();
+            files.insert(0, { fields::KIND: FILE, PATH: path, WAS: if fs::exists(path) { fs::read(path) } else { "" } });
+        }
+        sceneedit::undo_change(state, change);
     }
     held.changes = scene::take_changes();
-    let restored = top.files.len() > 0;
-    if restored {
-        held.files = restore_files(top.files);
+    for change in files {
+        held.changes.push(change);
     }
     into.push(held);
-    if restored {
+    // After the step is taken: a rebuilt preview makes scene changes of its own.
+    if files.len() > 0 {
         geometry::files_restored(state);
         datadoc::files_restored(state);
     }
@@ -202,6 +210,10 @@ pub fn mark_saved(state: &mut editor::State) {
 // Position in the stack, not a latch: undoing back to the last save is clean
 // again, which a boolean set by every mutator could never say.
 pub fn dirty(state: editor::State) -> bool {
-    let stack = state.history;
+    stack_dirty(state.history)
+}
+
+/// Whether a history has steps past its save: a parked scene's too.
+pub fn stack_dirty(stack: History) -> bool {
     stack.saved < 0 || stack.past.len() != stack.saved
 }

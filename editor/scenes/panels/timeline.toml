@@ -1,6 +1,5 @@
-# The Timeline tab: the clip's keys over time, a lane a track, with the ruler
-# they are read against, the playhead and the scrubber under them. One script
-# fills it from the Editor, which owns the clip, and answers its commands.
+# The Timeline tab: the clip picker and chips, a lane a track over the ruler,
+# the curve view, and the play bar at the foot; `timeline.bs` fills it.
 
 [[nodes]]
 id = "panel"
@@ -17,7 +16,6 @@ grow = 1
 id = "missing"
 name = "Missing"
 parent = "panel"
-visible = false
 [nodes.widget]
 kind = "row"
 role = "layout_actions"
@@ -51,10 +49,21 @@ kind = "column"
 role = "layout_dock"
 grow = 1
 
+# The clip picker and its commands, the chips, the keys, the clip's own
+# settings and the zoom.
+[[nodes]]
+id = "head_scroll"
+name = "HeadScroll"
+parent = "body"
+[nodes.widget]
+kind = "scroll"
+[nodes.widget_scroll]
+axis = "horizontal"
+
 [[nodes]]
 id = "head"
 name = "Head"
-parent = "body"
+parent = "head_scroll"
 [nodes.widget]
 kind = "row"
 role = "toolbar_dock"
@@ -62,52 +71,145 @@ role = "toolbar_dock"
 align_items = "center"
 
 [[nodes]]
-id = "add"
-name = "AddKey"
+id = "clips"
+name = "Clips"
 parent = "head"
-bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../..", value = "pressed" }] }
-[nodes.widget]
-kind = "button"
-role = "chip"
-text = "Key"
-tooltip = "Insert keyframe at playhead (or press K)"
-
-[[nodes]]
-id = "delete"
-name = "DeleteKey"
-parent = "head"
-bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../..", value = "pressed" }] }
-[nodes.widget]
-kind = "button"
-role = "chip"
-text = "Key"
-tooltip = "Delete keyframe at playhead"
-[nodes.widget_button]
-icon = "minus"
-
-# The clip's own settings: how long it runs and what it does at its end.
-[[nodes]]
-id = "length"
-name = "Length"
-parent = "head"
-bindings = { rows = [{ event = "emitted:value_changed", action = "call", target = "../../..", value = "clip_changed" }] }
-[nodes.widget]
-kind = "number_field"
-role = "input_number"
-tooltip = "How long the clip runs"
-[nodes.widget_range]
-drag_speed = 0.01
-suffix = " s"
-
-[[nodes]]
-id = "loop"
-name = "Loop"
-parent = "head"
-bindings = { rows = [{ event = "emitted:value_changed", action = "call", target = "../../..", value = "clip_changed" }] }
+bindings = { rows = [{ event = "emitted:value_changed", action = "call", target = "../../../..", value = "clip_picked" }] }
 [nodes.widget]
 kind = "dropdown"
 role = "choice"
-tooltip = "What the clip does at its end"
+tooltip = "The clip shown"
+
+[[nodes]]
+id = "rename_field"
+name = "RenameField"
+parent = "head"
+bindings = { rows = [{ event = "emitted:submitted", action = "call", target = "../../../..", value = "renamed" }] }
+visible = false
+[nodes.widget]
+kind = "text_field"
+role = "input_form"
+
+[[nodes]]
+id = "close_library"
+name = "CloseLibrary"
+parent = "head"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../../..", value = "pressed" }] }
+visible = false
+[nodes.widget]
+kind = "button"
+role = "chip_quiet"
+tooltip = "Close the library and show the selection's clip"
+[nodes.widget_button]
+icon = "x-bold"
+
+[[nodes]]
+id = "new_clip"
+name = "NewClip"
+parent = "head"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../../..", value = "pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "chip_quiet"
+tooltip = "New clip"
+[nodes.widget_button]
+icon = "plus-bold"
+
+[[nodes]]
+id = "duplicate_clip"
+name = "DuplicateClip"
+parent = "head"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../../..", value = "pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "chip_quiet"
+tooltip = "Duplicate the clip"
+[nodes.widget_button]
+icon = "copy"
+
+[[nodes]]
+id = "rename_clip"
+name = "RenameClip"
+parent = "head"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../../..", value = "pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "chip_quiet"
+tooltip = "Rename the clip"
+[nodes.widget_button]
+icon = "pencil-simple"
+
+[[nodes]]
+id = "delete_clip"
+name = "DeleteClip"
+parent = "head"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../../..", value = "pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "chip_quiet"
+tooltip = "Delete the clip"
+[nodes.widget_button]
+icon = "trash"
+
+[[nodes]]
+id = "chip_record"
+name = "Record"
+parent = "head"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../../..", value = "pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "chip_record"
+tooltip = "Record: every edit to a node under the player keys it at the playhead"
+[nodes.widget_button]
+icon = "record"
+
+[[nodes]]
+id = "chip_snap"
+name = "Snap"
+parent = "head"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../../..", value = "pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "chip"
+tooltip = "Snap keys to frames and to other keys"
+[nodes.widget_button]
+icon = "magnet"
+
+[[nodes]]
+id = "chip_frames"
+name = "Frames"
+parent = "head"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../../..", value = "pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "chip"
+tooltip = "Count time in frames"
+[nodes.widget_button]
+icon = "film-strip"
+
+[[nodes]]
+id = "chip_curves"
+name = "Curves"
+parent = "head"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../../..", value = "pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "chip"
+tooltip = "Show the curve view"
+[nodes.widget_button]
+icon = "chart-line"
+
+[[nodes]]
+id = "chip_onion"
+name = "Onion"
+parent = "head"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../../..", value = "pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "chip"
+tooltip = "Ghost the pose at the keys either side"
+[nodes.widget_button]
+icon = "ghost"
 
 [[nodes]]
 id = "gap"
@@ -119,22 +221,100 @@ grow = 1
 interactive = false
 
 [[nodes]]
-id = "clip"
-name = "Clip"
+id = "add"
+name = "AddKey"
+parent = "head"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../../..", value = "pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "chip"
+tooltip = "Key the selection at the playhead (K)"
+[nodes.widget_button]
+icon = "key"
+
+[[nodes]]
+id = "delete"
+name = "DeleteKey"
+parent = "head"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../../..", value = "pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "chip"
+tooltip = "Delete the picked keys, or the selection's at the playhead"
+[nodes.widget_button]
+icon = "minus-bold"
+
+[[nodes]]
+id = "length"
+name = "Length"
+parent = "head"
+bindings = { rows = [{ event = "emitted:value_changed", action = "call", target = "../../../..", value = "clip_changed" }] }
+[nodes.widget]
+kind = "number_field"
+role = "input_number"
+tooltip = "How long the clip runs"
+[nodes.widget_range]
+drag_speed = 0.01
+suffix = " s"
+
+[[nodes]]
+id = "fps"
+name = "Fps"
+parent = "head"
+bindings = { rows = [{ event = "emitted:value_changed", action = "call", target = "../../../..", value = "clip_changed" }] }
+[nodes.widget]
+kind = "number_field"
+role = "input_number"
+tooltip = "Frames a second the clip counts and snaps in"
+[nodes.widget_range]
+drag_speed = 0.1
+min = 1.0
+max = 240.0
+suffix = " fps"
+
+[[nodes]]
+id = "loop"
+name = "Loop"
+parent = "head"
+bindings = { rows = [{ event = "emitted:value_changed", action = "call", target = "../../../..", value = "clip_changed" }] }
+[nodes.widget]
+kind = "dropdown"
+role = "choice"
+tooltip = "What the clip does at its end"
+
+[[nodes]]
+id = "zoom_out"
+name = "ZoomOut"
+parent = "head"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../../..", value = "pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "chip_quiet"
+tooltip = "Zoom time out"
+[nodes.widget_button]
+icon = "minus-bold"
+
+[[nodes]]
+id = "zoom"
+name = "Zoom"
 parent = "head"
 [nodes.widget]
 kind = "label"
 role = "text_code_caption"
 
 [[nodes]]
-id = "time"
-name = "Time"
+id = "zoom_in"
+name = "ZoomIn"
 parent = "head"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../../..", value = "pressed" }] }
 [nodes.widget]
-kind = "label"
-role = "text_code_caption"
+kind = "button"
+role = "chip_quiet"
+tooltip = "Zoom time in (the wheel over the lanes)"
+[nodes.widget_button]
+icon = "plus-bold"
 
-# The ticks along the top, placed by time, a lane high.
+# The ticks along the top, placed by time, a lane high. A press scrubs.
 [[nodes]]
 id = "ruler"
 name = "Ruler"
@@ -144,7 +324,8 @@ kind = "row"
 role = "layout_lane"
 interactive = false
 
-# The lanes, with a rule per tick and the playhead straight down through them.
+# The lanes, with a rule per tick, the playhead and the box being dragged
+# out straight down through them.
 [[nodes]]
 id = "lanes"
 name = "Lanes"
@@ -174,6 +355,17 @@ absolute = true
 interactive = false
 
 [[nodes]]
+id = "box"
+name = "Box"
+parent = "lanes"
+visible = false
+[nodes.widget]
+kind = "row"
+role = "mark_marquee"
+absolute = true
+interactive = false
+
+[[nodes]]
 id = "tracks_scroll"
 name = "Scroll"
 parent = "lanes"
@@ -191,23 +383,67 @@ parent = "tracks_scroll"
 kind = "column"
 role = "layout_dock"
 
-# The scrubber, spanning exactly the lane column.
+# Where the lanes sit in the clip once zoomed in: dragged, it pans time.
 [[nodes]]
-id = "scrub_row"
-name = "ScrubRow"
+id = "time_bar"
+name = "TimeBar"
 parent = "body"
+visible = false
 [nodes.widget]
 kind = "row"
 role = "layout_lane"
 
 [[nodes]]
-id = "scrub"
-name = "Scrub"
-parent = "scrub_row"
-bindings = { rows = [{ event = "emitted:value_changed", action = "call", target = "../../..", value = "seek" }] }
+id = "pan"
+name = "Pan"
+parent = "time_bar"
+bindings = { rows = [{ event = "emitted:value_changed", action = "call", target = "../../..", value = "panned" }] }
 [nodes.widget]
 kind = "slider"
+tooltip = "Drag to move along the clip; the wheel over the ruler zooms"
 [nodes.widget_range]
 value = 0.0
 min = 0.0
 max = 1.0
+
+# The curve view: the shown track's channels against time, and a handle a
+# segment for its easing.
+[[nodes]]
+id = "curves"
+name = "Curves"
+parent = "body"
+visible = false
+[nodes.widget]
+kind = "row"
+role = "layout_dock"
+
+[[nodes]]
+id = "curves_head"
+name = "Head"
+parent = "curves"
+[nodes.widget]
+kind = "column"
+
+[[nodes]]
+id = "curves_says"
+name = "Says"
+parent = "curves_head"
+[nodes.widget]
+kind = "label"
+role = "text_code_caption"
+
+[[nodes]]
+id = "plot"
+name = "Plot"
+parent = "curves"
+[nodes.widget]
+kind = "row"
+interactive = false
+
+# The play bar, mounted by `transport.bs`.
+[[nodes]]
+id = "foot"
+name = "Foot"
+parent = "body"
+[nodes.widget]
+kind = "column"

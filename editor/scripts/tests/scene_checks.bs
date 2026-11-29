@@ -31,6 +31,7 @@ use util;
 use window;
 use words::components;
 use words::project_fields;
+use words::tabs;
 
 /// `--state test:autosave`: an edit is written to the scene's file once the
 /// edits settle, not before, and leaves nothing to save. Driven with its own
@@ -954,7 +955,37 @@ pub fn tree_marks(state: &mut editor::State) {
     left::mark_clicked(state, row, "lock");
     selftest::check(!selection::is_locked(state, index), "the lock unlocks it");
     selftest::check(!shows_mark(left::row_marks(state, index), icons::ui("lock")), "and the lock goes");
+    script_mark(state);
     log::info("selftest marks: done");
+}
+
+// The script mark is on the rows of nodes with a script, and a click on it
+// picks that node and shows its script.
+fn script_mark(state: &mut editor::State) {
+    let scripted = -1;
+    let plain = -1;
+    for at in 0..state.nodes.len() {
+        let has = model::script_rel(model::node(state, at)) != nil;
+        if has && scripted < 0 {
+            scripted = at;
+        } else if !has && plain < 0 {
+            plain = at;
+        }
+    }
+    if scripted < 0 || plain < 0 {
+        log::info("selftest marks: no node with a script beside one without, script mark skipped");
+        return;
+    }
+    let icon = icons::ui(icons::SCRIPTFILE);
+    selftest::check(shows_mark(left::row_marks(state, scripted), icon), "a node with a script shows the script mark");
+    selftest::check(!shows_mark(left::row_marks(state, plain), icon), "a node with none does not");
+    let workspace = state.workspace;
+    shell::choose(state, plain);
+    state.doctab = tabs::SCENE;
+    left::mark_clicked(state, model::node(state, scripted).stable_id(), "script");
+    selftest::check(state.selected == scripted, "the script mark picks its node");
+    selftest::check(state.doctab == tabs::SCRIPT, "and shows its script");
+    shell::set_workspace(state, workspace);
 }
 
 fn shows_mark(marks: [ui::Mark], icon: str) -> bool {

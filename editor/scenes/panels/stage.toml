@@ -52,6 +52,7 @@ inset = [0.0, 0.0, 0.0, -1.0]
 [nodes.widget_scroll]
 axis = "horizontal"
 
+# Against the strip's top, so a chip lines up with the rail beside it.
 [[nodes]]
 id = "chips_row"
 name = "Row"
@@ -60,7 +61,7 @@ parent = "chips"
 kind = "row"
 role = "header_stage"
 [nodes.widget_layout]
-align_items = "center"
+align_items = "start"
 
 # The workspace's toggles, one `scenes/items/chip.toml` a chip.
 [[nodes]]
@@ -225,15 +226,15 @@ kind = "button"
 role = "chip"
 text = "4"
 
-# A folded side dock's way back, at the edge it folded towards.
+# A folded side dock's way back, at the edge it folded towards: the bar's
+# icon button, alone.
 [[nodes]]
 id = "left"
 name = "Left"
 parent = "chrome"
 visible = false
 [nodes.widget]
-kind = "panel"
-role = "sheet_rail"
+kind = "row"
 absolute = true
 inset = [0.0, 0.0, -1.0, -1.0]
 
@@ -244,7 +245,7 @@ parent = "left"
 bindings = { rows = [{ event = "pointer_click", action = "call", target = "../..", value = "open" }] }
 [nodes.widget]
 kind = "button"
-role = "icon_action_caret"
+role = "icon_action_primary"
 
 [[nodes]]
 id = "right"
@@ -252,8 +253,7 @@ name = "Right"
 parent = "chrome"
 visible = false
 [nodes.widget]
-kind = "panel"
-role = "sheet_rail"
+kind = "row"
 absolute = true
 inset = [-1.0, 0.0, 0.0, -1.0]
 
@@ -264,4 +264,4 @@ parent = "right"
 bindings = { rows = [{ event = "pointer_click", action = "call", target = "../..", value = "open" }] }
 [nodes.widget]
 kind = "button"
-role = "icon_action_caret"
+role = "icon_action_primary"

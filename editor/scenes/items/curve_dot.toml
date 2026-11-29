@@ -1,0 +1,10 @@
+# One sample of a curve in the Timeline's curve view, coloured by channel.
+
+[[nodes]]
+id = "dot"
+name = "Dot"
+[nodes.widget]
+kind = "row"
+role = "mark_curve_0"
+absolute = true
+interactive = false

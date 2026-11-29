@@ -95,6 +95,11 @@ pub const KERNEL_OPS: [&[EngineOp]; 4] = [
         },
         EngineOp {
             module: words::modules::ENGINE,
+            name: words::functions::HOLD_QUIT,
+            call: hold_quit,
+        },
+        EngineOp {
+            module: words::modules::ENGINE,
             name: "args",
             call: args,
         },
@@ -738,6 +743,11 @@ fn time_scale(eng: &Engine, _: &[Value]) -> Result<Value> {
 
 fn tick_hz(_: &Engine, _: &[Value]) -> Result<Value> {
     Ok(Value::Int(i64::from(crate::tick_hz())))
+}
+
+fn hold_quit(eng: &Engine, _: &[Value]) -> Result<Value> {
+    eng.hold_quit();
+    Ok(Value::Nil)
 }
 
 fn quit(eng: &Engine, args: &[Value]) -> Result<Value> {

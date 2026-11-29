@@ -115,7 +115,10 @@ impl SyntaxColors {
 /// What the highlighter needs to know about one language. The tokenizer is
 /// shared; only these differ.
 pub(crate) struct Syntax {
+    /// Empty for a language with none.
     line_comment: &'static str,
+    /// Whether words, strings and numbers are coloured; prose is one colour.
+    tokens: bool,
     keywords: &'static [&'static str],
     /// Every script module (`docs/generated/script-api.md`) plus the
     /// language's own globals.
@@ -125,6 +128,7 @@ pub(crate) struct Syntax {
 /// balaur_bs's `.bs` scripts: Rust's look, its own types and built-ins.
 const BS: Syntax = Syntax {
     line_comment: "//",
+    tokens: true,
     keywords: &[
         "fn", "let", "if", "else", "while", "for", "in", "loop", "struct", "impl", "pub",
         "internal", "return", "break", "continue", "const", "async", "await", "true", "false",
@@ -165,6 +169,7 @@ const BS: Syntax = Syntax {
 /// Shaders: WGSL plus what WESL adds to it (`import`, the `@if` family).
 const WESL: Syntax = Syntax {
     line_comment: "//",
+    tokens: true,
     keywords: &[
         "fn",
         "let",
@@ -248,13 +253,37 @@ const WESL: Syntax = Syntax {
 ///
 /// An unknown name falls back to Balaur Script rather than rendering the editor
 /// as plain punctuation.
+/// A project's settings and data: tables, keys and values.
+const TOML: Syntax = Syntax {
+    line_comment: "#",
+    tokens: true,
+    keywords: &["true", "false"],
+    builtins: &[],
+};
+
+const JSON: Syntax = Syntax {
+    line_comment: "",
+    tokens: true,
+    keywords: &["true", "false", "null"],
+    builtins: &[],
+};
+
+/// Prose: an apostrophe is not a string.
+const TEXT: Syntax = Syntax {
+    line_comment: "",
+    tokens: false,
+    keywords: &[],
+    builtins: &[],
+};
+
 pub(crate) const fn syntax_for(language: &str) -> &'static Syntax {
-    // `match` on a `&str` is not const, and two languages do not warrant a
-    // table.
-    if matches!(language.as_bytes(), b"wesl" | b"wgsl") {
-        &WESL
-    } else {
-        &BS
+    // `match` on a `&str` is not const.
+    match language.as_bytes() {
+        b"wesl" | b"wgsl" => &WESL,
+        b"toml" => &TOML,
+        b"json" => &JSON,
+        b"text" => &TEXT,
+        _ => &BS,
     }
 }
 
@@ -294,7 +323,10 @@ impl Marks {
 /// tokenizer rules.
 pub(crate) fn spans(line: &str, syntax: &Syntax, colors: &SyntaxColors) -> Vec<(u32, Color32)> {
     let at = |pos: usize| u32::try_from(pos).unwrap_or(u32::MAX);
-    if line.trim_start().starts_with(syntax.line_comment) {
+    if !syntax.tokens {
+        return vec![(0, colors.ident)];
+    }
+    if !syntax.line_comment.is_empty() && line.trim_start().starts_with(syntax.line_comment) {
         return vec![(0, colors.comment)];
     }
     let mut out = Vec::new();
@@ -388,16 +420,19 @@ impl Gutter {
         }
     }
 
-    /// Paint `n_lines` rows from the top of `rect`; returns the row clicked
-    /// this frame, if any.
-    fn paint(&self, ui: &mut egui::Ui, rect: Rect, n_lines: usize, row_h: f32) -> Option<i64> {
+    /// The row of `rect` clicked this frame, if any. Asked after the text is
+    /// laid out, so the gutter is on top where the text runs under it.
+    fn clicked(ui: &egui::Ui, rect: Rect, n_lines: usize, row_h: f32) -> Option<i64> {
         let response = ui.interact(rect, ui.scope_id().with("gutter"), Sense::click());
-        let clicked = response
+        response
             .interact_pointer_pos()
             .filter(|_| response.clicked())
             .map(|pos| ((pos.y - rect.min.y) / row_h).floor().max(0.0) as usize + 1)
             .filter(|line| *line <= n_lines)
-            .and_then(|line| i64::try_from(line).ok());
+            .and_then(|line| i64::try_from(line).ok())
+    }
+
+    fn paint(&self, ui: &egui::Ui, rect: Rect, n_lines: usize, row_h: f32) {
         if self.current_line > 0 && self.current_line <= n_lines {
             let top = rect.min.y + row_h * (self.current_line - 1) as f32;
             let row = egui::Rect::from_min_max(
@@ -435,7 +470,6 @@ impl Gutter {
                 self.color,
             );
         }
-        clicked
     }
 }
 
@@ -561,11 +595,16 @@ pub(crate) fn code_editor(
     let lines = typeset.blocks.len().max(1);
     let margin = code_margin(widget.padding);
     let origin = ui.max_rect().min;
+    // Scrolled sideways, the gutter stays at the visible left edge and the
+    // code is clipped short of it. Unscrolled the clip leaves the gap, where a
+    // caret in the first column is drawn.
+    let held = ui.clip_rect();
+    let scrolled = held.left() > origin.x;
     let rows = Rect::from_min_size(
-        origin + vec2(0.0, margin.top),
+        pos2(origin.x.max(held.left()), origin.y + margin.top),
         vec2(gutter.width, row * lines as f32),
     );
-    let gutter_hit = gutter.paint(ui, rows, lines, row);
+    gutter.paint(ui, rows, lines, row);
     let left = origin.x + gutter.width + GUTTER_GAP;
     let size = vec2(
         (ui.max_rect().right() - left).max(typeset.size.x + margin.taken().x),
@@ -574,6 +613,8 @@ pub(crate) fn code_editor(
     let rect = Rect::from_min_size(pos2(left, origin.y), size);
     let paint_line = |line: &str| spans(line, syntax, &colors);
     let underline = |line: usize| marks.color(line);
+    let code_from = rows.right() + if scrolled { GUTTER_GAP } else { 0.0 };
+    ui.set_clip_rect(held.intersect(Rect::everything_right_of(code_from)));
     let typed = Typing {
         id: sensor,
         multiline: true,
@@ -598,6 +639,8 @@ pub(crate) fn code_editor(
         underline: Some(&underline),
     }
     .show(ui, eng, rect, &mut field, &setter);
+    ui.set_clip_rect(held);
+    let gutter_hit = Gutter::clicked(ui, rows, lines, row);
     let used = vec2(rect.right() - origin.x, rect.height().max(rows.height()));
     ui.advance_cursor_after_rect(Rect::from_min_size(origin, used));
     let caret = typed
@@ -644,6 +687,13 @@ mod tests {
             assert!(wesl.keywords.contains(&"import"), "{name}");
             assert!(wesl.builtins.contains(&"textureSample"), "{name}");
         }
+    }
+
+    #[test]
+    fn a_settings_file_reads_hash_as_a_comment_and_prose_reads_as_one_colour() {
+        assert_eq!(syntax_for("toml").line_comment, "#");
+        assert!(!syntax_for("text").tokens);
+        assert!(syntax_for("json").keywords.contains(&"null"));
     }
 
     // An unknown or absent language must still highlight something rather

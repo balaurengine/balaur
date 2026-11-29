@@ -10,6 +10,11 @@ pub(crate) mod keys {
     /// A sound file's import keys for its decoder, beside core's own.
     pub(crate) const GAPLESS: &str = "gapless";
 
+    /// What `audio.file_info` answers about a sound file.
+    pub(crate) const SECONDS: &str = "seconds";
+    pub(crate) const SAMPLE_RATE: &str = "sample_rate";
+    pub(crate) const CHANNELS: &str = "channels";
+
     /// A bus's effects, in `[audio.buses]` and in `audio.bus_effects`.
     pub(crate) const AUTO_GAIN: &str = "auto_gain";
     pub(crate) const AUTO_GAIN_ATTACK_TIME: &str = "auto_gain_attack_time";

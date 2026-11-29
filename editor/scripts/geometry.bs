@@ -4,10 +4,12 @@
 
 use defs;
 use editor;
+use documents;
 use form;
 use geobrush;
 use history;
 use model;
+use parked;
 use pen3d;
 use selection;
 use shell;
@@ -19,6 +21,7 @@ use words::fields;
 use words::geometry_fields;
 use words::inspector_fields;
 use words::roles;
+use words::tabs;
 use words::theme_tokens;
 
 pub class GeoState {
@@ -117,6 +120,11 @@ pub fn open(state: &mut editor::State, rel: str) {
         return;
     }
     let kind = parsed[fields::TYPE].as_str();
+    if active(state) && state.geo.rel == rel {
+        shell::open_doc(state, tabs::SCENE);
+        return;
+    }
+    parked::park(state);
     state.geo = blank();
     state.geo.rel = rel;
     state.geo.kind = kind;
@@ -132,6 +140,8 @@ pub fn open(state: &mut editor::State, rel: str) {
     rebuild(state);
     selection::only(state, 0);
     history::reset(state);
+    documents::add(state, documents::scene_id(rel));
+    shell::open_doc(state, tabs::SCENE);
     frame_view(state);
     signals::bars(state);
     log::info("opened {rel} as a {kind}");
@@ -172,7 +182,8 @@ pub fn files_restored(state: &mut editor::State) {
 
 /// Called before an edit to the table: the step that takes it back.
 pub fn edit(state: &mut editor::State, label: str, key: str?) {
-    history::record_file(state, label, absolute(state), key);
+    history::record(state, label, key);
+    history::note_file(state, absolute(state), fs::read(absolute(state)).or(""));
 }
 
 /// Called after an edit: the file is rewritten and the preview rebuilt.

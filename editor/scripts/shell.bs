@@ -6,6 +6,7 @@ use center;
 use complete;
 use defs;
 use disk;
+use documents;
 use docks;
 use docs;
 use editor;
@@ -27,6 +28,7 @@ use words::fields;
 use words::inspector_fields;
 use words::log_fields;
 use words::project_fields;
+use words::sides;
 use words::statuses;
 use words::tabs;
 use words::tools;
@@ -34,10 +36,12 @@ use words::tools;
 const WRITTEN: str = "written";
 const DEBUGGER: str = "debugger";
 const OUTPUT: str = "output";
+const INSPECTOR: str = "inspector";
 internal const RELOAD: str = "reload";
 const SCRIPTS: str = "scripts";
 const SCRIPT_FILE: str = ".bs";
-const SPLIT: str = "split";
+const DOCTAB: str = "doctab";
+const EXPANDED: str = "expanded";
 
 pub class DebugState {
     internal frame: int,
@@ -113,13 +117,16 @@ pub fn redo(state: &mut editor::State) {
 }
 
 pub fn set_workspace(state: &mut editor::State, id: str) {
+    if id == defs::WORKSPACE_SCRIPT && state.workspace != defs::WORKSPACE_SCRIPT {
+        state.workspace_before = state.workspace;
+    }
     state.workspace = id;
     state.tool = tools::SELECT;
     signals::inspector(state);
     if id == tabs::SCRIPT {
         open_doc(state, tabs::SCRIPT);
     } else {
-        state.doctab = tabs::SCENE;
+        state.doctab = if doc_open(state, tabs::SCENE) { tabs::SCENE } else { "" };
         signals::inspector(state);
     }
     // A workspace is a set of open panels and nothing more: what it opens can
@@ -127,64 +134,82 @@ pub fn set_workspace(state: &mut editor::State, id: str) {
     docks::apply_workspace(state, id);
 }
 
-/// Show a document tab, opening it when it was closed.
+/// Whether a kind of document has a tab in the bar: for the scene, whether
+/// one is loaded, and for a file, whether one is chosen.
+pub fn doc_open(state: editor::State, id: str) -> bool {
+    if id == tabs::SCENE {
+        return state.scene_rel != "";
+    }
+    if id == tabs::FILE {
+        return state.file_rel != "" && documents::is_open(state, documents::file_id(state.file_rel));
+    }
+    documents::is_open(state, id)
+}
+
+/// Give the selection's script or the bindings a tab. A scene's and a file's
+/// come with their path, through `documents`.
+pub fn add_doc(state: &mut editor::State, id: str) {
+    if id != tabs::SCENE && id != tabs::FILE {
+        documents::add(state, id);
+    }
+}
+
+/// Show a kind of document, opening its tab when it was closed. A scene's and
+/// a file's open with their path: `documents::open_path`.
 pub fn open_doc(state: &mut editor::State, id: str) {
-    if id == tabs::SCRIPT {
-        state.script_open = true;
-        signals::bars(state);
+    if (id == tabs::SCENE || id == tabs::FILE) && !doc_open(state, id) {
+        return;
     }
-    if id == tabs::EVENTS {
-        state.events_open = true;
-        signals::bars(state);
-    }
-    if id == tabs::INPUT_MAP {
-        state.input_map_open = true;
-        signals::bars(state);
-    }
-    if id == tabs::STRINGS {
-        state.strings_open = true;
-        signals::bars(state);
-    }
+    add_doc(state, id);
     state.doctab = id;
     signals::inspector(state);
+    leave_script_workspace(state);
 }
 
-/// Close a document tab; the scene is what is left.
+/// The Script workspace has no tools for the scene, so showing the scene, or
+/// nothing, goes back to the workspace the code was opened from.
+fn leave_script_workspace(state: &mut editor::State) {
+    let away = state.doctab == tabs::SCENE || state.doctab == "";
+    if state.workspace != defs::WORKSPACE_SCRIPT || !away {
+        return;
+    }
+    let back = state.workspace_before;
+    set_workspace(state, if back == "" || back == defs::WORKSPACE_SCRIPT { defs::WORKSPACE_SCENE } else { back });
+}
+
+/// Close the kind of document showing as `id`: the scene showing, the file
+/// showing, or the script or bindings tab. `documents::close` says how.
 pub fn close_doc(state: &mut editor::State, id: str) {
-    if id == tabs::SCRIPT {
-        state.script_open = false;
-        signals::bars(state);
-    }
-    if id == tabs::EVENTS {
-        state.events_open = false;
-        signals::bars(state);
-    }
-    if id == tabs::INPUT_MAP {
-        state.input_map_open = false;
-        signals::bars(state);
-    }
-    if id == tabs::STRINGS {
-        state.strings_open = false;
-        signals::bars(state);
-    }
-    if state.doctab == id {
-        state.doctab = tabs::SCENE;
-        signals::inspector(state);
+    if id == tabs::SCENE {
+        documents::close(state, documents::scene_id(state.scene_rel));
+    } else if id == tabs::FILE {
+        documents::close(state, documents::file_id(state.file_rel));
+    } else {
+        documents::close(state, id);
     }
 }
 
-// Show the code and the viewport at once, or go back to one at a time. The
-// split is only ever drawn over a document, so turning it on opens one.
-pub fn toggle_split(state: &mut editor::State) {
-    state.split = !state.split;
+/// The last document closed: back out of the Script workspace with it.
+pub fn left_documents(state: &mut editor::State) {
+    leave_script_workspace(state);
+}
+
+/// Hide the hooks column in the code sheet, or show it again: the code takes
+/// the sheet's whole width without it.
+pub fn toggle_hooks(state: &mut editor::State) {
+    state.hooks_hidden = !state.hooks_hidden;
     signals::bars(state);
-    if state.split && state.doctab == tabs::EVENTS {
-        state.doctab = tabs::SCENE;
-        signals::inspector(state);
+}
+
+/// Fold the code back to the scene: its tab stays in the bar, and focus goes.
+pub fn minimize_code(state: &mut editor::State) {
+    if state.focus {
+        leave_focus(state);
     }
-    // Under focus this is the reader asking for the scene back beside the
-    // code, so the record goes rather than undoing it on the way out.
-    drop_focus(state);
+    signals::bars(state);
+    state.doctab = if doc_open(state, tabs::SCENE) { tabs::SCENE } else { "" };
+    signals::inspector(state);
+    leave_script_workspace(state);
 }
 
 /// Select the first node in the scene carrying a script; whether it found one.
@@ -204,8 +229,8 @@ pub fn focus_target(state: editor::State) -> bool {
     state.shader_rel != "" || model::script_rel(model::selected_node(state)) != nil
 }
 
-// The code with the window to itself: the three docks fold, the split goes,
-// and the layout they were in is kept for the way back.
+// The code with the window to itself: the three docks fold, and the layout
+// they were in is kept for the way back.
 pub fn toggle_focus(state: &mut editor::State) {
     if state.focus {
         leave_focus(state);
@@ -215,7 +240,7 @@ pub fn toggle_focus(state: &mut editor::State) {
         log::warn("nothing to focus: the selection has no script");
         return;
     }
-    let was: any = { SPLIT: state.split };
+    let was: any = {};
     state.expanded = "";
     for side in docks::sides() {
         was[side] = state.docks[side][dock_fields::SHUT];
@@ -224,7 +249,6 @@ pub fn toggle_focus(state: &mut editor::State) {
     }
     state.focus_was = was;
     state.focus = true;
-    state.split = false;
     signals::bars(state);
     open_doc(state, tabs::SCRIPT);
 }
@@ -243,7 +267,6 @@ pub fn leave_focus(state: &mut editor::State) {
         state.docks[side][dock_fields::SHUT] = was[side].as_bool();
         signals::docks(state);
     }
-    state.split = was[SPLIT].as_bool();
     signals::bars(state);
 }
 
@@ -347,6 +370,8 @@ pub fn close_palette(state: &mut editor::State) {
 pub fn toggle_play(state: &mut editor::State) {
     if state.playing {
         stop_play(state);
+    } else if state.scene_rel == "" {
+        log::info("play: open a scene to play it");
     } else {
         begin_play(state);
         // Recording starts before the scripts attach: an `init` that opens a
@@ -359,9 +384,11 @@ pub fn toggle_play(state: &mut editor::State) {
         // The game looks through its own camera from here.
         model::hold_game_cameras(state, true);
         state.playing = true;
+        // The output is the bottom dock's tab when it is opened again.
+        docks::show(state, OUTPUT);
+        clear_for_play(state);
         signals::inspector(state);
         signals::changed(state, changes::DEBUGGER);
-        docks::show(state, OUTPUT);
         // Physics and every animation player start next frame: the one a
         // session opens in is not recorded, so nothing may step in it.
         state.release_at = state.frame + 1;
@@ -419,9 +446,63 @@ pub fn stop_play(state: &mut editor::State) {
         state.played = "";
     }
     state.playing = false;
+    state.inspecting = false;
+    put_back_after_play(state);
     // The game may have restyled the viewport (background, camera).
     theme::apply(state);
     apply_camera(state);
+}
+
+/// Give the game the window: every dock folds, the code goes and the scene
+/// shows, as the game and nothing of the editor's. What was there is kept for
+/// stop to put back.
+fn clear_for_play(state: &mut editor::State) {
+    if state.focus {
+        leave_focus(state);
+    }
+    let was: any = { EXPANDED: state.expanded, DOCTAB: state.doctab };
+    for side in docks::sides() {
+        was[side] = state.docks[side][dock_fields::SHUT];
+        state.docks[side][dock_fields::SHUT] = true;
+    }
+    signals::docks(state);
+    state.expanded = "";
+    state.inspecting = false;
+    state.play_was = was;
+    open_doc(state, tabs::SCENE);
+}
+
+/// While playing, let the pointer pick nodes in the running game and open the
+/// inspector on them, or give the pointer back to the game.
+pub fn toggle_inspect(state: &mut editor::State) {
+    if !state.playing {
+        return;
+    }
+    state.inspecting = !state.inspecting;
+    if state.inspecting {
+        docks::show(state, INSPECTOR);
+    } else {
+        for side in [sides::LEFT, sides::RIGHT] {
+            state.docks[side][dock_fields::SHUT] = true;
+        }
+        signals::docks(state);
+    }
+    signals::bars(state);
+}
+
+/// The docks and the centre as they were when play started.
+fn put_back_after_play(state: &mut editor::State) {
+    let was = state.play_was;
+    state.play_was = nil;
+    if was.kind() != types::KIND_MAP {
+        return;
+    }
+    for side in docks::sides() {
+        state.docks[side][dock_fields::SHUT] = was[side].as_bool();
+    }
+    signals::docks(state);
+    state.expanded = was[EXPANDED].as_str();
+    open_doc(state, was[DOCTAB].as_str());
 }
 
 // Viewport chip side effects (chips themselves live in center.bs).
@@ -603,8 +684,7 @@ pub fn set_script_path(state: &mut editor::State, path: str) {
     // The node keeps the properties it set over the exports.
     node.set_script(rel, model::script_props(node));
     model::forget(state);
-    state.script_open = true;
-    signals::bars(state);
+    add_doc(state, tabs::SCRIPT);
     lint::run(state);
     log::info("script: " + rel + " (undo puts it back)");
 }
@@ -721,15 +801,21 @@ fn buffer_of(state: &mut editor::State, rel: str) -> str {
 pub fn open_script_at(state: &mut editor::State, rel: str, line: int) {
     for row in 0..state.nodes.len() {
         if model::script_rel(state.nodes[row]).as_str() == rel {
-            selection::only(state, row);
-            set_workspace(state, defs::WORKSPACE_SCRIPT);
-            state.doctab = tabs::SCRIPT;
-            signals::inspector(state);
-            state.preview_line = line;
+            open_script_of(state, row, line);
             return;
         }
     }
     log::info(rel + " is attached to no node in this scene");
+}
+
+/// Pick the node at `row` alone and show its script in the code pane,
+/// scrolled to `line`.
+pub fn open_script_of(state: &mut editor::State, row: int, line: int) {
+    selection::only(state, row);
+    set_workspace(state, defs::WORKSPACE_SCRIPT);
+    state.doctab = tabs::SCRIPT;
+    signals::inspector(state);
+    state.preview_line = line;
 }
 
 /// Lay the visible script buffer out with the language's own formatter. A
@@ -739,10 +825,12 @@ pub fn format_active(state: &mut editor::State) {
         return;
     }
     let node = model::selected_node(state);
-    if model::script_rel(node) == nil {
+    let attached = model::script_rel(node);
+    let shown = if state.doctab == tabs::FILE { state.file_rel } else if attached == nil { "" } else { attached.as_str() };
+    if !shown.ends_with(SCRIPT_FILE) {
         return;
     }
-    let rel = model::script_rel(node).as_str();
+    let rel = shown;
     if rel == "" {
         return;
     }
@@ -761,6 +849,10 @@ pub fn format_active(state: &mut editor::State) {
 }
 
 pub fn save_active(state: &mut editor::State) {
+    if state.doctab == tabs::FILE && center::in_code_sheet(state) {
+        save_buffer(state, state.game_root + "/" + state.file_rel);
+        return;
+    }
     if state.shader_rel != "" && state.doctab == tabs::SCRIPT {
         save_buffer(state, state.game_root + "/" + state.shader_rel);
         return;
@@ -802,7 +894,7 @@ pub fn save_buffers(state: &mut editor::State, paths: [str]) {
         saved.push(rel);
         if path.ends_with(".wesl") {
             shaders = true;
-        } else {
+        } else if path.ends_with(SCRIPT_FILE) {
             scripts.push(path);
         }
     }

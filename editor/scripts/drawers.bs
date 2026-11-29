@@ -8,6 +8,7 @@ use fonts;
 use form;
 use icons;
 use inspector;
+use keyrows;
 use model;
 use plugins;
 use sceneedit;
@@ -194,6 +195,10 @@ fn apart(state: &mut editor::State, line: inspector::Line, controls: [ui::Contro
 // The chip that takes an entry out of its list, or a script's property back to
 // the default the file gives it.
 fn add_tail(state: &mut editor::State, line: inspector::Line, controls: [ui::Control]) {
+    let key = keyrows::key_icon(state, line);
+    if key != nil {
+        controls.push(key.unwrap());
+    }
     if line.holder != nil {
         controls.push(ui::Control {
             kind: ui::WIDGET_BUTTON,

@@ -5,10 +5,13 @@
 
 use arrange;
 use defs;
+use documents;
 use editor;
+use geometry;
 use history;
 use icons;
 use inspector;
+use parked;
 use rig;
 use selection;
 use shell;
@@ -556,10 +559,10 @@ pub fn load(state: &mut editor::State) {
     open_scene(state, application["main_scene"].as_str());
 }
 
-pub fn open_scene(state: &mut editor::State, rel: str) {
+fn load_scene(state: &mut editor::State, rel: str) {
     state.scene_rel = rel;
     state.scene_path = state.game_root + "/" + rel;
-    let text = must_read(state.scene_path);
+    let text = if documents::is_model(rel) { documents::preview_text(rel) } else { must_read(state.scene_path) };
     state.scene_disk = text;
     // The file's other tables: its `[[assets]]`, which a tool writes and a
     // save writes back beside the nodes.
@@ -567,6 +570,25 @@ pub fn open_scene(state: &mut editor::State, rel: str) {
     build(state, text);
     selection::only(state, 0);
     history::reset(state);
+}
+
+/// Show the scene at `rel`, opening it in a tab of its own. The scene showing
+/// is parked, and one parked comes back as it was left, undo and all.
+pub fn open_scene(state: &mut editor::State, rel: str) {
+    if rel == state.scene_rel && rel != "" {
+        shell::open_doc(state, tabs::SCENE);
+        return;
+    }
+    if geometry::opens(state, rel) {
+        geometry::open(state, rel);
+        return;
+    }
+    parked::park(state);
+    if !parked::unpark(state, rel) {
+        load_scene(state, rel);
+    }
+    documents::add(state, documents::scene_id(rel));
+    shell::open_doc(state, tabs::SCENE);
     // The Scene workspace draws the world, and an interface has none.
     if state.workspace == defs::WORKSPACE_SCENE && nodes_are_interface(state.nodes) {
         shell::set_workspace(state, defs::WORKSPACE_UI);
@@ -717,7 +739,7 @@ fn mirror(state: &mut editor::State) -> Node {
 /// Take down whatever was built under the container: the scene and anything
 /// a tool built beside it, the scripts first, which would otherwise get one
 /// more update against bodies `physics::clear` has already removed.
-fn clear_scene(state: &mut editor::State) {
+pub fn clear_scene(state: &mut editor::State) {
     if state.mirror != nil && state.mirror.unwrap().is_valid() {
         for found in state.mirror.unwrap().descendants() {
             found.detach_script();
@@ -1043,7 +1065,7 @@ pub fn save(state: &mut editor::State) {
 
 /// Whether the scene open is a dependency's, which this project only reads.
 pub fn read_only(state: editor::State) -> bool {
-    dependency::of(state.scene_path) != nil
+    dependency::of(state.scene_path) != nil || documents::is_model(state.scene_rel)
 }
 
 // Write the scene back to its file (hot reload on the game side is the game's

@@ -1,0 +1,155 @@
+// What a file tab shows when its file is not code, text, a scene or a model:
+// a picture, a face at three sizes, a sound to play, or a file's name and size.
+
+use center;
+use documents;
+use editor;
+use util;
+use words::tabs;
+
+const PANEL: str = "Editor/Shell/Body/Centre/UpperRow/Stack/Upper/Work/Canvas/Stage/Viewer";
+const PICTURE: str = "/Picture";
+const SAMPLE: str = "/Sample";
+const ACTIONS: str = "/Actions";
+const NOTE: str = "/Note";
+
+const FIT: str = "fit";
+const ACTUAL: str = "actual";
+const DOUBLE: str = "double";
+const PLAY: str = "play";
+const STOP: str = "stop";
+
+const PANGRAM: str = "The quick brown fox jumps over the lazy dog";
+const GLYPHS: str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789";
+
+const BYTES_PER_KB: float = 1024.0;
+
+/// Fill the viewer for the file showing, or hide it.
+pub fn fill(state: &mut editor::State) {
+    let rel = state.file_rel;
+    let up = state.doctab == tabs::FILE && !center::in_code_sheet(state);
+    util::set_visible(PANEL, up);
+    if !up {
+        let_go();
+        return;
+    }
+    let kind = documents::kind_of(state, rel);
+    let panel = scene::root().get_node(PANEL);
+    panel.get_node("Head/Title").widget.text = util::last_segment(rel);
+    panel.get_node("Head/Info").widget.text = info(state, rel, kind);
+    util::set_visible(PANEL + PICTURE, kind == documents::IMAGE);
+    util::set_visible(PANEL + SAMPLE, kind == documents::FONT);
+    util::set_visible(PANEL + ACTIONS, kind == documents::IMAGE || kind == documents::AUDIO);
+    util::set_visible(PANEL + NOTE, kind == documents::OTHER);
+    // The game's files are not the editor's: each is named by where it is.
+    let path = state.game_root + "/" + rel;
+    if kind == documents::IMAGE {
+        frame_picture(state, panel.get_node("Picture"), path);
+    }
+    if kind == documents::FONT {
+        let words = if state.viewer_sample == "" { PANGRAM } else { state.viewer_sample };
+        for line in ["Large", "Medium", "Small"] {
+            let label = panel.get_node("Sample/" + line);
+            label.widget.font = path;
+            label.widget.text = if line == "Small" && state.viewer_sample == "" { GLYPHS } else { words };
+        }
+    }
+    let actions = panel.get_node("Actions");
+    for scale in [[FIT, 0.0], [ACTUAL, 1.0], [DOUBLE, 2.0]] {
+        let chip = actions.get_node(scale[0].as_str());
+        chip.set_visible(kind == documents::IMAGE);
+        chip.widget_check.checked = state.viewer_scale == scale[1].as_float();
+    }
+    actions.get_node(PLAY).set_visible(kind == documents::AUDIO);
+    actions.get_node(STOP).set_visible(kind == documents::AUDIO);
+    panel.get_node("Note").widget.text = "No viewer for this kind of file.";
+}
+
+// The picture's frame: fitted to the room it is centred in, or its own pixels
+// times the scale picked, and the checker cut to that size so its squares stay
+// the size they are drawn at.
+fn frame_picture(state: editor::State, room: Node, path: str) {
+    let pixels = render::texture_size(path);
+    let drawn = ui::widget_rect(room);
+    if pixels.x <= 0.0 || pixels.y <= 0.0 || drawn == nil {
+        return;
+    }
+    let space = drawn.unwrap();
+    let scale = if state.viewer_scale > 0.0 {
+        state.viewer_scale
+    } else {
+        math::min(1.0, math::min(space.width / pixels.x, space.height / pixels.y))
+    };
+    let width = pixels.x * scale;
+    let height = pixels.y * scale;
+    let frame = room.get_node("Frame");
+    frame.widget.width = width;
+    frame.widget.height = height;
+    frame.get_node("Shown").widget_image.image = path;
+    frame.get_node("Checker").widget_image.region = [0.0, 0.0, width, height];
+}
+
+// A hidden viewer names no file: one closed and then deleted would be asked
+// for again by the image or the face still naming it.
+fn let_go() {
+    let panel = scene::root().get_node(PANEL);
+    if !panel.is_valid() {
+        return;
+    }
+    let picture = panel.get_node("Picture/Frame/Shown");
+    if picture.widget_image.image != "" {
+        picture.widget_image.image = "";
+    }
+    for line in ["Large", "Medium", "Small"] {
+        let label = panel.get_node("Sample/" + line);
+        if label.widget.font != "" {
+            label.widget.font = "";
+        }
+    }
+}
+
+// The line beside the name: what the file is, by kind.
+fn info(state: editor::State, rel: str, kind: str) -> str {
+    let path = state.game_root + "/" + rel;
+    let size = fs::size(path);
+    let weight = if size == nil { "" } else { kilobytes(size.unwrap()) };
+    if kind == documents::IMAGE {
+        let pixels = render::texture_size(path);
+        return "{pixels.x as int} × {pixels.y as int} · {weight}";
+    }
+    if kind == documents::AUDIO {
+        let heard = audio::file_info(path);
+        if heard == nil {
+            return weight;
+        }
+        let sound = heard.unwrap();
+        let length = if sound.seconds == nil { "" } else { "{math::round(sound.seconds.unwrap() * 100.0) / 100.0} s · " };
+        let channels = if sound.channels == 1 { "mono" } else { "{sound.channels} channels" };
+        return "{length}{sound.sample_rate} Hz · {channels} · {weight}";
+    }
+    weight
+}
+
+fn kilobytes(bytes: int) -> str {
+    "{math::round(bytes as float / BYTES_PER_KB) as int} KB"
+}
+
+/// A viewer button pressed, by its name.
+pub fn pressed(state: &mut editor::State, name: str) {
+    let rel = state.file_rel;
+    if name == FIT || name == ACTUAL || name == DOUBLE {
+        state.viewer_scale = if name == FIT { 0.0 } else if name == ACTUAL { 1.0 } else { 2.0 };
+        fill(state);
+    } else if name == PLAY {
+        audio::stop_all();
+        audio::play_file(state.game_root + "/" + rel);
+    } else if name == STOP {
+        audio::stop_all();
+    }
+}
+
+/// The words a face is tried on; empty puts the sample text back.
+pub fn sample(state: &mut editor::State, text: str) {
+    state.viewer_sample = text;
+    fill(state);
+}

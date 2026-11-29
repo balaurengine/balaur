@@ -1,0 +1,33 @@
+// The viewer's one script: its buttons and the sample field, handed to the
+// Editor, which fills the viewer again with what they changed.
+
+use editor;
+
+const RESIZED: str = "resized";
+
+pub class Viewer {
+    node: Node,
+    editor: editor::Editor?,
+}
+
+impl Viewer {
+    pub fn init() {
+        self.editor = scene::root().get_node("Editor").script;
+        events::listen(self.node, RESIZED, self.node.get_node("Picture"));
+    }
+
+    /// The picture's room moved: its frame is fitted to it again.
+    pub fn on_resized(_box: any) {
+        self.editor.unwrap().viewer_refit();
+    }
+
+    /// A button, named for what it does.
+    pub fn pressed(_value: any, node: Node) {
+        self.editor.unwrap().viewer_pressed(node.name());
+    }
+
+    /// The sample line a face is tried on, as it is typed.
+    pub fn sample_typed(value: any) {
+        self.editor.unwrap().viewer_sample(value.as_str());
+    }
+}

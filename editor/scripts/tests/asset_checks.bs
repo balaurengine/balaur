@@ -189,7 +189,7 @@ pub fn input_map(state: &mut editor::State) {
     let path = state.game_root + "/project.toml";
     let was = fs::read(path).or("");
     datadoc::open(state, tabs::INPUT_MAP);
-    selftest::check(state.doctab == tabs::INPUT_MAP && state.input_map_open, "the input map opens as a centre tab");
+    selftest::check(state.doctab == tabs::INPUT_MAP && documents::is_open(state, tabs::INPUT_MAP), "the input map opens as a centre tab");
     inputmap::add_action(state, "selftest_jump");
     selftest::check(inputmap::actions(state)["selftest_jump"] != nil, "Add action adds a row");
     inputmap::start_capture(state, "selftest_jump");

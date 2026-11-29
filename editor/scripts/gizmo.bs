@@ -274,7 +274,7 @@ fn selection_geometry(state: editor::State) -> Geometry3d? {
 
 // The half-extents a row's `shape3d` or `collider3d` describes, before the
 // node's own scale. A row with neither is the default box.
-fn shape_half_extents(found: Node) -> [float] {
+internal fn shape_half_extents(found: Node) -> [float] {
     let half_x = 0.6;
     let half_y = 0.6;
     let half_z = 0.6;

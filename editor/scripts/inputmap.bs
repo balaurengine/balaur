@@ -55,7 +55,8 @@ pub fn reread(state: &mut editor::State) {
 
 // Write the actions back, as one undo.
 fn write(state: &mut editor::State, label: str, held: any) {
-    history::record_file(state, label, manifest_path(state));
+    history::record(state, label);
+    history::note_file(state, manifest_path(state), fs::read(manifest_path(state)).or(""));
     if state.settings.manifest == nil {
         state.settings.manifest = {};
     }

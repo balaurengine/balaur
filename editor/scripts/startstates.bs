@@ -4,16 +4,19 @@
 
 use about;
 use anim;
+use animedit;
 use bench;
 use datadoc;
 use defs;
 use disk;
 use dock;
 use docks;
+use documents;
 use dropin;
 use editor;
 use geometry;
 use exporter;
+use history;
 use manager;
 use model;
 use newnode;
@@ -21,6 +24,7 @@ use panels::scene_tree;
 use plugins;
 use polygon;
 use populate;
+use rig;
 use selection;
 use selftest;
 use settings;
@@ -30,7 +34,9 @@ use signals;
 use statemachine;
 use suite;
 use tests::asset_checks;
+use tests::anim_checks;
 use tests::disk_checks;
+use tests::doc_checks;
 use tests::panel_checks;
 use tests::project_checks;
 use tests::scene_checks;
@@ -40,9 +46,10 @@ use tests::viewport_checks;
 use theme;
 use themewin;
 use tiles;
+use timeline;
+use transport;
 use util;
 use words::changes;
-use words::command;
 use words::dock_fields;
 use words::fields;
 use words::hooks;
@@ -62,6 +69,7 @@ const LIGHT: str = "light";
 const MANAGER: str = "manager";
 const ROLES: str = "roles";
 const SET: str = "set";
+const EASE: str = "ease";
 
 /// A start-up state written `<prefix><argument>`, and what it runs with the
 /// argument.
@@ -95,6 +103,12 @@ fn states() -> any {
         "play": state_play,
         INPUT: state_input,
         "pose": state_animdemo,
+        "picked_keys": state_picked_keys,
+        "curve_view": state_curve_view,
+        "onion_skin": state_onion_skin,
+        "clip_picker": state_clip_picker,
+        "playing_clip": state_playing_clip,
+        "recording": state_recording,
         "test:layout": shell_checks::layout,
         MANAGER: manager::open,
         "examples": manager::open_examples,
@@ -114,6 +128,15 @@ fn states() -> any {
         "test:marks": scene_checks::tree_marks,
         "breakpoint": break_demo,
         "test:rig": tool_checks::rigging,
+        "test:transport": anim_checks::transport_bar,
+        "test:timeline_play": anim_checks::timeline_play,
+        "test:clips": anim_checks::clips,
+        "test:keys": anim_checks::keys,
+        "test:tracks": anim_checks::tracks,
+        "test:time_view": anim_checks::time_view,
+        "test:anim_library": anim_checks::library,
+        "test:curves": anim_checks::curve_view,
+        "test:record": anim_checks::record,
         "test:polygons": tool_checks::polygons,
         "test:weights": tool_checks::weighting,
         "test:bone_map": tool_checks::bonemap_panel,
@@ -155,8 +178,10 @@ fn states() -> any {
         "test:palette": shell_checks::palette_screen,
         "test:commands": shell_checks::commands_agree,
         "test:focus": shell_checks::focusing,
+        "test:docs": doc_checks::documents,
         "test:fold": shell_checks::folding,
         "focus": state_focus,
+        "documents": state_documents,
         "test:selection": scene_checks::selecting,
         "test:drop": scene_checks::dropping,
         "test:events": project_checks::eventviews,
@@ -204,7 +229,6 @@ fn prefixed_states() -> [Prefixed] {
         Prefixed { prefix: "dock:", run: state_dock },
         Prefixed { prefix: "view:", run: state_view },
         Prefixed { prefix: "asset:", run: state_asset },
-        Prefixed { prefix: "open:", run: state_open },
         Prefixed { prefix: "chip:", run: state_chip },
         Prefixed { prefix: "pick:", run: state_pick },
         Prefixed { prefix: "import:", run: state_import },
@@ -220,6 +244,7 @@ fn prefixed_states() -> [Prefixed] {
         Prefixed { prefix: "bench:", run: state_bench },
         Prefixed { prefix: "idle:", run: bench::begin_idle },
         Prefixed { prefix: "zoom:", run: state_zoom },
+        Prefixed { prefix: "open:", run: state_open_file },
     ]
 }
 
@@ -230,6 +255,18 @@ fn state_focus(state: &mut editor::State) {
         shell::select_scripted(state);
     }
     shell::toggle_focus(state);
+}
+
+// `open:<path>`: a project file open in its tab, as Assets opens it.
+fn state_open_file(state: &mut editor::State, rel: str) {
+    documents::open_path(state, rel);
+}
+
+// `documents`: a second scene and the project's settings open beside the
+// first scene, the settings showing.
+fn state_documents(state: &mut editor::State) {
+    model::open_scene(state, "scenes/crate.toml");
+    documents::open_path(state, "project.toml");
 }
 
 fn state_settings(state: &mut editor::State, category: str) {
@@ -337,16 +374,11 @@ fn state_tool(state: &mut editor::State, tool: str) {
     shell::set_tool(state, tool);
 }
 
-// `tab:<id>` picks a document tab; `tab:split` opens the code beside the
-// viewport. Both are shell state a screenshot cannot otherwise reach.
+// `tab:<id>` picks a document tab, shell state a screenshot cannot otherwise
+// reach.
 fn state_tab(state: &mut editor::State, tab: str) {
-    if tab == command::SPLIT {
-        state.split = true;
-        signals::bars(state);
-    } else {
-        state.doctab = tab;
-        signals::inspector(state);
-    }
+    state.doctab = tab;
+    signals::inspector(state);
 }
 
 // `page:<dock>/<name>`: the page a plugin dock's sidebar is on, which the kit
@@ -417,10 +449,6 @@ fn state_asset(state: &mut editor::State, rel: str) {
 }
 
 // `open:<path>`: a project file opened as the Assets dock opens it.
-fn state_open(state: &mut editor::State, rel: str) {
-    dock::open_asset(state, rel);
-}
-
 // `chip:<name>` presses a geometry asset's chip; `pick:<n>` picks its nth
 // anchor, sample, cell or bone, or a table's action or key, as a click would.
 fn state_chip(state: &mut editor::State, name: str) {
@@ -534,6 +562,67 @@ fn state_animdemo(state: &mut editor::State) {
         }
     }
     shell::set_workspace(state, defs::WORKSPACE_ANIMATION);
+}
+
+// The Timeline's poses for a picture: a clip of three keys, then what each
+// shows on top of it.
+fn state_picked_keys(state: &mut editor::State) {
+    if anim_checks::authored(state) {
+        animedit::pick_box(state, 0.5, 2.0, 0, 1, false);
+        anim::seek(state, 0.6);
+    }
+}
+
+fn state_curve_view(state: &mut editor::State) {
+    if !anim_checks::authored(state) {
+        return;
+    }
+    let tracks = anim::tracks(anim::definition(state));
+    animedit::pick(state, tracks.len() - 1, 1, false);
+    animedit::set_key(state, tracks.len() - 1, 1, EASE, animation::EASE_IN_OUT_SINE);
+    anim::seek(state, 0.6);
+    state.anim.curves = true;
+    anim::changed(state);
+}
+
+fn state_onion_skin(state: &mut editor::State) {
+    if anim_checks::authored(state) {
+        state.anim.onion = true;
+        anim::seek(state, 0.6);
+    }
+}
+
+fn state_clip_picker(state: &mut editor::State) {
+    if anim_checks::authored(state) {
+        let first = animedit::shown_name(state);
+        animedit::new_clip(state);
+        animedit::rename_clip(state, "walk");
+        animedit::show_clip(state, first);
+        animedit::duplicate_clip(state);
+        anim_checks::open_picker(state);
+    }
+}
+
+// Record lit, and the first bone under a player turned at the playhead.
+fn state_recording(state: &mut editor::State) {
+    for row in 0..state.nodes.len() {
+        if rig::is_bone(model::node(state, row)) && anim::player_index_of(state, row) != row {
+            shell::set_workspace(state, defs::WORKSPACE_ANIMATION);
+            selection::only(state, row);
+            anim::seek(state, 0.5);
+            anim::set_recording(state, true);
+            history::record(state, "rotate node", "tool:rotate:{row}");
+            selection::spin(state, if model::is_2d(state) { 2 } else { 1 }, 0.4);
+            anim::record_step(state);
+            return;
+        }
+    }
+}
+
+fn state_playing_clip(state: &mut editor::State) {
+    if anim_checks::authored(state) {
+        timeline::transport_heard(state, { "ask": transport::PLAY });
+    }
 }
 
 // A bare name is a workspace; the script workspace also picks a scripted node so
