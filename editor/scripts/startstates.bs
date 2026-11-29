@@ -8,6 +8,7 @@ use bench;
 use defs;
 use disk;
 use docks;
+use documents;
 use dropin;
 use editor;
 use exporter;
@@ -27,6 +28,7 @@ use signals;
 use statemachine;
 use suite;
 use tests::disk_checks;
+use tests::doc_checks;
 use tests::panel_checks;
 use tests::project_checks;
 use tests::scene_checks;
@@ -38,7 +40,6 @@ use themewin;
 use tiles;
 use util;
 use words::changes;
-use words::command;
 use words::dock_fields;
 use words::fields;
 use words::hooks;
@@ -151,8 +152,10 @@ fn states() -> any {
         "test:palette": shell_checks::palette_screen,
         "test:commands": shell_checks::commands_agree,
         "test:focus": shell_checks::focusing,
+        "test:docs": doc_checks::documents,
         "test:fold": shell_checks::folding,
         "focus": state_focus,
+        "documents": state_documents,
         "test:selection": scene_checks::selecting,
         "test:drop": scene_checks::dropping,
         "test:events": project_checks::eventviews,
@@ -206,6 +209,7 @@ fn prefixed_states() -> [Prefixed] {
         Prefixed { prefix: "bench:", run: state_bench },
         Prefixed { prefix: "idle:", run: bench::begin_idle },
         Prefixed { prefix: "zoom:", run: state_zoom },
+        Prefixed { prefix: "open:", run: state_open_file },
     ]
 }
 
@@ -216,6 +220,18 @@ fn state_focus(state: &mut editor::State) {
         shell::select_scripted(state);
     }
     shell::toggle_focus(state);
+}
+
+// `open:<path>`: a project file open in its tab, as Assets opens it.
+fn state_open_file(state: &mut editor::State, rel: str) {
+    documents::open_path(state, rel);
+}
+
+// `documents`: a second scene and the project's settings open beside the
+// first scene, the settings showing.
+fn state_documents(state: &mut editor::State) {
+    model::open_scene(state, "scenes/crate.toml");
+    documents::open_path(state, "project.toml");
 }
 
 fn state_settings(state: &mut editor::State, category: str) {
@@ -323,16 +339,11 @@ fn state_tool(state: &mut editor::State, tool: str) {
     shell::set_tool(state, tool);
 }
 
-// `tab:<id>` picks a document tab; `tab:split` opens the code beside the
-// viewport. Both are shell state a screenshot cannot otherwise reach.
+// `tab:<id>` picks a document tab, shell state a screenshot cannot otherwise
+// reach.
 fn state_tab(state: &mut editor::State, tab: str) {
-    if tab == command::SPLIT {
-        state.split = true;
-        signals::bars(state);
-    } else {
-        state.doctab = tab;
-        signals::inspector(state);
-    }
+    state.doctab = tab;
+    signals::inspector(state);
 }
 
 // `page:<dock>/<name>`: the page a plugin dock's sidebar is on, which the kit

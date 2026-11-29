@@ -1,0 +1,34 @@
+# One open document's tab in the top bar, named for its place there: the name
+# picks it and the mark closes it. The bar's script hears both, the tile
+# telling it which.
+
+[[nodes]]
+id = "tab"
+name = "Tab"
+[nodes.widget]
+kind = "row"
+role = "tile_tab"
+[nodes.widget_layout]
+align_items = "center"
+
+[[nodes]]
+id = "pick"
+name = "Pick"
+parent = "tab"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../../../../..", value = "doc_picked" }] }
+[nodes.widget]
+kind = "button"
+role = "tab_label_bar"
+
+[[nodes]]
+id = "close"
+name = "Close"
+parent = "tab"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../../../../..", value = "doc_closed" }] }
+[nodes.widget]
+kind = "button"
+role = "icon_action_tab"
+text = ""
+tooltip = "Close"
+[nodes.widget_button]
+icon = "x-bold"

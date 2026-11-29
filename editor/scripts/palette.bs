@@ -4,6 +4,7 @@
 use commands;
 use defs;
 use disk;
+use documents;
 use editor;
 use icons;
 use model;
@@ -32,6 +33,7 @@ pub struct Found {
     presets: [Entry],
     components: [Entry],
     channels: [str],
+    files: [str],
 }
 
 /// One line of the palette: what it says, and `run` called with `data`.
@@ -69,7 +71,7 @@ fn catalogue(state: &mut editor::State) -> Found {
         let tags = scene::component_tags(name);
         components.push(Entry { name: name, tags: if tags != nil { util::join(tags.unwrap(), " ") } else { "" } });
     }
-    let found = Found { presets: offered, components: components, channels: render::debug_views() };
+    let found = Found { presets: offered, components: components, channels: render::debug_views(), files: disk::project_files(state) };
     state.palette_cache = found;
     found
 }
@@ -87,6 +89,13 @@ fn lines(state: &mut editor::State) -> [Line] {
         }
     }
     catalogue_lines(state, list);
+    // A file is a line once something is typed: a project's every file at
+    // the top of an empty palette would bury the commands.
+    if state.palette_query != "" {
+        for rel in catalogue(state).files {
+            list.push(line("Open " + rel, icons::ui(icons::SCRIPTFILE), run_open_file, rel));
+        }
+    }
     list
 }
 
@@ -182,6 +191,10 @@ fn run_command(state: &mut editor::State, data: any) {
 
 fn run_instance(state: &mut editor::State, data: any) {
     sceneedit::instance_scene(state, data.as_str());
+}
+
+fn run_open_file(state: &mut editor::State, data: any) {
+    documents::open_path(state, data.as_str());
 }
 
 fn run_view(state: &mut editor::State, data: any) {

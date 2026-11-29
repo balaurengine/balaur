@@ -13,6 +13,93 @@ role = "sheet_code"
 absolute = true
 inset = [0.0, 0.0, 0.0, 0.0]
 
+# The file, the hooks toggle, expand and minimize, named for their command,
+# and each folded dock's handle at the end it folded towards.
+[[nodes]]
+id = "head"
+name = "Head"
+parent = "code"
+[nodes.widget]
+kind = "row"
+role = "header_code"
+[nodes.widget_layout]
+align_items = "center"
+
+[[nodes]]
+id = "open_left"
+name = "open_left"
+parent = "head"
+visible = false
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../..", value = "open" }] }
+[nodes.widget]
+kind = "button"
+role = "icon_action_primary"
+text = ""
+
+[[nodes]]
+id = "title"
+name = "Title"
+parent = "head"
+[nodes.widget]
+kind = "label"
+role = "text_code_caption"
+grow = 1
+
+[[nodes]]
+id = "hooks_toggle"
+name = "hooks"
+parent = "head"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../..", value = "pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "icon_action_primary"
+text = ""
+
+[[nodes]]
+id = "focus"
+name = "focus"
+parent = "head"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../..", value = "pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "icon_action_primary"
+text = ""
+
+[[nodes]]
+id = "minimize"
+name = "minimize"
+parent = "head"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../..", value = "pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "icon_action_primary"
+text = ""
+tooltip = "Minimize: back to the scene"
+[nodes.widget_button]
+icon = "minus-bold"
+
+[[nodes]]
+id = "open_bottom"
+name = "open_bottom"
+parent = "head"
+visible = false
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../..", value = "open" }] }
+[nodes.widget]
+kind = "button"
+role = "icon_action_primary"
+text = ""
+
+[[nodes]]
+id = "open_right"
+name = "open_right"
+parent = "head"
+visible = false
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../..", value = "open" }] }
+[nodes.widget]
+kind = "button"
+role = "icon_action_primary"
+text = ""
+
 [[nodes]]
 id = "note"
 name = "Note"
@@ -22,15 +109,25 @@ visible = false
 kind = "label"
 role = "text_note"
 
+# The code, then the file's hooks down its right. The column goes when it is
+# hidden or the sheet is a split, and the code takes the whole row.
+[[nodes]]
+id = "body"
+name = "Body"
+parent = "code"
+[nodes.widget]
+kind = "row"
+grow = 1
+
 [[nodes]]
 id = "scroll"
 name = "Scroll"
-parent = "code"
+parent = "body"
 [nodes.widget]
 kind = "scroll"
 grow = 1
 [nodes.widget_scroll]
-axis = "vertical"
+axis = "both"
 
 [[nodes]]
 id = "editor"
@@ -46,6 +143,42 @@ kind = "code"
 role = "input_code"
 [nodes.widget_code]
 gutter_width = 34
+
+[[nodes]]
+id = "hooks"
+name = "Hooks"
+parent = "body"
+script = { source = "scripts/panels/hooks.bs" }
+[nodes.widget]
+kind = "column"
+role = "layout_hooks"
+
+[[nodes]]
+id = "hooks_title"
+name = "Title"
+parent = "hooks"
+[nodes.widget]
+kind = "label"
+role = "text_heading"
+text = "Hooks in file"
+
+[[nodes]]
+id = "hooks_pills"
+name = "Pills"
+parent = "hooks"
+[nodes.widget]
+kind = "column"
+role = "list_hooks"
+
+[[nodes]]
+id = "hooks_unsaved"
+name = "Unsaved"
+parent = "hooks"
+visible = false
+[nodes.widget]
+kind = "label"
+role = "text_caption_primary"
+text = "● unsaved · ⌘S"
 
 # Rename a name across the scripts, or find and replace: over the code's top
 # right, with the list of what would change before anything is written.

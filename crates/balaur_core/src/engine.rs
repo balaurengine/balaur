@@ -33,6 +33,8 @@ pub(crate) struct EngineInner {
     /// stamped with and a reader compares against.
     pub(crate) change_tick: Cell<u64>,
     pub(crate) quit: Cell<bool>,
+    /// A script heard the window asked to close and keeps it open, this once.
+    pub(crate) quit_held: Cell<bool>,
     /// What the process exits with once it quits; 0 unless a script said.
     pub(crate) exit_code: Cell<i32>,
     /// One engine-wide counter behind [`Engine::next_token`], so every
@@ -87,6 +89,7 @@ impl Engine {
                 tick: Cell::new(0),
                 change_tick: Cell::new(1),
                 quit: Cell::new(false),
+                quit_held: Cell::new(false),
                 exit_code: Cell::new(0),
                 tokens: Cell::new(1),
                 owners: RefCell::default(),
@@ -482,6 +485,17 @@ impl Engine {
 
     pub fn quit_requested(&self) -> bool {
         self.inner.quit.get()
+    }
+
+    /// Keep the app open through the close being asked now: what a script
+    /// calls from `on_quit_requested` to ask about unsaved work first.
+    pub fn hold_quit(&self) {
+        self.inner.quit_held.set(true);
+    }
+
+    /// Whether a script held the close just asked for, cleared as it answers.
+    pub fn take_quit_held(&self) -> bool {
+        self.inner.quit_held.replace(false)
     }
 }
 

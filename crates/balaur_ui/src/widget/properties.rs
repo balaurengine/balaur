@@ -352,6 +352,9 @@ pub(crate) struct WidgetProperties {
     /// Keep a `movable` root inside its surface while it is dragged
     #[property(group = "placement")]
     pub(crate) constrain: bool,
+    /// Let a drag on this widget's box, where no child takes the press, move the OS window, and a double-click zoom it as the system's title bar does: a bar drawn under a see-through `[window] titlebar`. Only a Mac moves its window this way today
+    #[property(group = "placement")]
+    pub(crate) drags_window: bool,
     /// Not drawn while the room is narrower than this many design pixels. The room is the nearest container that states a size or grows, and the screen for a root: a minimum in numbers, where the class words are not fine enough. Zero is no line
     #[property(min = 0.0, group = "placement")]
     pub(crate) hide_narrower: f32,

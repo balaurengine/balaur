@@ -3,6 +3,7 @@
 
 use defs;
 use docks;
+use documents;
 use dropin;
 use editor;
 use icons;
@@ -301,15 +302,10 @@ fn asset_look(name: str, is_directory: bool) -> AssetLook {
     return AssetLook { icon: glyphs::DOT, ink: theme_tokens::TEXT_SUBTLE };
 }
 
-// Opening a file means the thing the editor can actually do with it: jump to
-// the node running a script, or open a scene. Anything else just selects.
+// Opening a file: a script a node runs selects that node in the Script
+// workspace, where its debugger and hooks are; any other file opens in a tab
+// of its own, as what it is.
 fn open_asset(state: &mut editor::State, relative_path: str) {
-    if relative_path.ends_with(".toml") && relative_path.starts_with("scenes/") {
-        if state.scene_rel != relative_path {
-            model::open_scene(state, relative_path);
-        }
-        return;
-    }
     for index in 0..state.nodes.len() {
         if model::script_rel(state.nodes[index]).as_str() == relative_path {
             shell::choose(state, index);
@@ -319,7 +315,7 @@ fn open_asset(state: &mut editor::State, relative_path: str) {
             return;
         }
     }
-    log::info("{relative_path} is not attached to any node");
+    documents::open_path(state, relative_path);
 }
 
 /// The Assets dock's own state, hung on `state.assets`. `selected` is the card acted
@@ -811,7 +807,7 @@ fn open_at(state: &mut editor::State, finding: any) {
             return;
         }
     }
-    state.doctab = tabs::SCENE;
+    state.doctab = if shell::doc_open(state, tabs::SCENE) { tabs::SCENE } else { "" };
     signals::inspector(state);
 }
 

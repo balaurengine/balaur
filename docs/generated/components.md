@@ -2522,7 +2522,7 @@ Announced from a node carrying `shortcuts`:
 
 ### `widget`
 
-`ui` · 66 properties
+`ui` · 67 properties
 
 A HUD element drawn every frame: `kind` picks `label`, `button`, `panel` and more, `anchor` places it in design pixels. A click on one is its node's `pointer_click`, which a `bindings` row or its script's `on_pointer_click` answers; a `label`, a `panel` or an `image` senses a click only where one is heard.
 
@@ -2559,6 +2559,7 @@ A HUD element drawn every frame: `kind` picks `label`, `button`, `panel` and mor
 <tr><td><code>safe_area</code></td><td>flags</td><td><code>[&quot;left&quot;, &quot;top&quot;, &quot;right&quot;, &quot;bottom&quot;]</code></td><td>The edges this root keeps clear of what a notch, a status bar or a home bar covers. A `fill` root&#x27;s own colour still reaches the edge, and one with no children is a backdrop and reaches it whole One of <code>left</code>, <code>top</code>, <code>right</code>, <code>bottom</code>.</td></tr>
 <tr><td><code>movable</code></td><td>bool</td><td><code>false</code></td><td>Let a drag move this root and write its `x` and `y`: a `window` by its title bar, any other root by its whole box where no child takes the press</td></tr>
 <tr><td><code>constrain</code></td><td>bool</td><td><code>false</code></td><td>Keep a `movable` root inside its surface while it is dragged</td></tr>
+<tr><td><code>drags_window</code></td><td>bool</td><td><code>false</code></td><td>Let a drag on this widget&#x27;s box, where no child takes the press, move the OS window, and a double-click zoom it as the system&#x27;s title bar does: a bar drawn under a see-through `[window] titlebar`. Only a Mac moves its window this way today</td></tr>
 <tr><td><code>hide_narrower</code></td><td>float</td><td><code>0.0</code></td><td>Not drawn while the room is narrower than this many design pixels. The room is the nearest container that states a size or grows, and the screen for a root: a minimum in numbers, where the class words are not fine enough. Zero is no line At least 0.0.</td></tr>
 <tr><td><code>hide_wider</code></td><td>float</td><td><code>0.0</code></td><td>Not drawn while the room is this wide or wider, in design pixels: a control only a small space wants. Zero is no line At least 0.0.</td></tr>
 <tr><td><code>hide_shorter</code></td><td>float</td><td><code>0.0</code></td><td>Not drawn while the room is shorter than this many design pixels. Zero is no line At least 0.0.</td></tr>

@@ -3,8 +3,10 @@
 // The toolbar's commands are this panel's own; a row's run their own handlers.
 
 use editor;
+use titlebar;
 
 const RESIZED: str = "resized";
+const HEAD: str = "ManagerHead";
 
 pub class Manager {
     node: Node,
@@ -17,14 +19,30 @@ impl Manager {
         self.editor = source.script;
         events::listen(self.node, "manager_changed", source);
         events::listen(self.node, RESIZED, self.node.get_node("ManagerBody"));
+        events::listen(self.node, RESIZED, self.node.get_node(HEAD));
+        self.fit_titlebar();
+    }
+
+    /// The window's title bar came or went, as fullscreen does.
+    pub fn on_safe_area_changed(_insets: any) {
+        self.fit_titlebar();
+    }
+
+    // The head sits in the title bar's strip; the whole sheet drags the
+    // window, as a welcome window does.
+    fn fit_titlebar() {
+        titlebar::fit(self.node, self.node.get_node(HEAD));
+        self.node.widget.drags_window = titlebar::shown();
     }
 
     pub fn on_manager_changed(_change: any) {
         self.editor.unwrap().manager_fill();
     }
 
-    /// The page's width moved, which decides how many cards go across.
+    /// The page's width moved, which decides how many cards go across, or
+    /// the head's, which decides the room it keeps for the window's buttons.
     pub fn on_resized(_box: any) {
+        self.fit_titlebar();
         self.editor.unwrap().manager_fill();
     }
 

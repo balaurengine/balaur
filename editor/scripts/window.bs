@@ -18,6 +18,7 @@ use shell;
 use signals;
 use style;
 use themewin;
+use unsaved;
 use util;
 use words::command;
 use words::fields;
@@ -58,7 +59,7 @@ const MIN_HEIGHT: float = 420.0;
 
 // What a sheet leaves of the screen around itself, so it reads as a sheet
 // over the shell rather than a second shell.
-const MARGIN: float = 16.0;
+const MARGIN: float = 8.0;
 
 /// A sheet's own box. The floor is what a form needs and the screen is what
 /// there is: on a phone the second wins, less the margin around it.
@@ -80,7 +81,7 @@ pub fn inner_width(state: editor::State) -> float {
 
 // The air a sheet keeps inside its edge, as its role states it.
 fn padding(state: editor::State) -> float {
-    style::role_size_in_pixels(state, roles::SHEET_DIALOG, layout_fields::PADDING, 18.0)
+    style::role_size_in_pixels(state, roles::SHEET_DIALOG, layout_fields::PADDING, 8.0)
 }
 
 /// Every open window, so one place decides what is on top and `esc` has
@@ -130,6 +131,8 @@ pub fn fill(state: &mut editor::State) {
         manager::new_fill(state);
     } else if state.window.open == disk::SHEET {
         disk::fill(state);
+    } else if state.window.open == unsaved::SHEET {
+        unsaved::fill(state);
     }
 }
 
@@ -221,7 +224,7 @@ pub fn side_searched(state: &mut editor::State, text: str) {
 pub fn fit(state: editor::State, rows: int, role: str) {
     let head = style::role_size_in_pixels(state, roles::HEADER_DIALOG, layout_fields::HEIGHT, 30.0);
     // The sheet's air, under its head and taken again between the rows.
-    let gap = style::role_size_in_pixels(state, roles::SHEET_DIALOG, layout_fields::GAP, 10.0);
+    let gap = style::role_size_in_pixels(state, roles::SHEET_DIALOG, layout_fields::GAP, 8.0);
     let row = style::role_size_in_pixels(state, role, layout_fields::HEIGHT, 24.0);
     let filled = scene::root().get_node(SHEET);
     if filled.is_valid() {

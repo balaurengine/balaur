@@ -5,6 +5,7 @@ use anyhow::bail;
 use balaur_core::glamx::Vec3;
 use balaur_core::{Engine, entity_of};
 use balaur_script::{Module, NodeId, Value};
+use rodio::Source;
 
 use crate::bus::{self, Effects, Limiter};
 use crate::vocabulary::keys as k;
@@ -18,6 +19,7 @@ const DEVICE_READY: &str = "device_ready";
 const DEVICES: &str = "devices";
 const DISTANCE_GAIN: &str = "distance_gain";
 const EMITTER_POSITION: &str = "emitter_position";
+const FILE_INFO: &str = "file_info";
 const IS_PLAYING: &str = "is_playing";
 const LISTENER_POSITION: &str = "listener_position";
 const PAN: &str = "pan";
@@ -115,12 +117,18 @@ fn install_mixing_api(m: &mut Module<Engine>) {
         (SET_BUS_VOLUME_LINEAR, &[], "(bus: string, volume: float)", "Set one bus's gain and re-apply it to everything already playing on it: which is what a volume slider is."),
         (BUS_LIMIT, &[], "(bus: string) -> BusLimit?", "One bus's limiter as `[audio.buses]` declares it. Nil for a bus with none."),
         (BUS_EFFECTS, &[], "(bus: string) -> BusEffects?", "One bus's effects as `[audio.buses]` declares them, applied once to everything the bus mixes. Built when the output device opens, as the limiter is. Nil for a bus with none switched on."),
+        (FILE_INFO, &[], "(path: string) -> FileInfo?", "What a sound file holds, read from its header without playing it: its length in seconds, nil where the container does not say, its sample rate and its channels. Nil for a file no decoder takes."),
     ]);
     m.records(&[
         (
             "PlayFileOptions",
             "{ bus: string?, volume_linear: float?, pitch_scale: float?, loop: bool?, position: Vec3?, min_distance: float?, max_distance: float?, doppler_level: float? }",
             "How `play_file` plays, under the `sound` component's keys: a `position` places it, heard from the `listener` over `min_distance` to `max_distance`.",
+        ),
+        (
+            "FileInfo",
+            "{ seconds: float?, sample_rate: int, channels: int }",
+            "A sound file's length, sample rate and channels.",
         ),
         (
             "BusLimit",
@@ -134,6 +142,33 @@ fn install_mixing_api(m: &mut Module<Engine>) {
         ),
     ]);
     install_bus_readers(m);
+    m.function(FILE_INFO, |eng: &Engine, path: String| {
+        let Ok(sound) = crate::cache::read(eng, &path) else {
+            return Ok(Value::Nil);
+        };
+        let len = sound.bytes.len() as u64;
+        let opened = rodio::Decoder::builder()
+            .with_data(std::io::Cursor::new(sound.bytes))
+            .with_byte_len(len)
+            .build();
+        let Ok(decoder) = opened else {
+            return Ok(Value::Nil);
+        };
+        let seconds = decoder
+            .total_duration()
+            .map_or(Value::Nil, |length| Value::Num(length.as_secs_f64()));
+        Ok(Value::Map(vec![
+            (k::SECONDS.into(), seconds),
+            (
+                k::SAMPLE_RATE.into(),
+                Value::Int(i64::from(decoder.sample_rate().get())),
+            ),
+            (
+                k::CHANNELS.into(),
+                Value::Int(i64::from(decoder.channels().get())),
+            ),
+        ]))
+    });
 }
 
 fn install_bus_readers(m: &mut Module<Engine>) {

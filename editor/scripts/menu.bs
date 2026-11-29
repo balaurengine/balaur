@@ -16,7 +16,7 @@ const PANELS: str = "Panels";
 /// Write the menu's rows under `brand`, each the command it is named for as
 /// the palette shows it, then one row a panel, ticked where it is open.
 pub fn fill(state: &mut editor::State, brand: Node) {
-    for id in [command::PALETTE, command::SETTINGS, command::THEME, command::EXPORT, command::ABOUT, command::RESET] {
+    for id in [command::PROJECTS, command::PALETTE, command::SETTINGS, command::THEME, command::EXPORT, command::ABOUT, command::RESET] {
         let found = commands::find(state, id).unwrap();
         let row = brand.get_node(id);
         row.widget.text = found.label;

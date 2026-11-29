@@ -2,8 +2,12 @@
 // hands it what is typed, where the caret went and which gutter line was
 // clicked, and writes the text again only when the buffer changed under it.
 
+use center;
+use docks;
 use editor;
+use icons;
 use signals;
+use words::command;
 use words::components;
 use words::dock_fields;
 
@@ -26,6 +30,7 @@ impl Code {
             signals::INSPECTOR,
             signals::CHROME,
             signals::STAGE,
+            signals::DOCKS,
             signals::PROBLEMS_CHANGED,
             signals::DEBUGGER_CHANGED,
         ] {
@@ -53,6 +58,10 @@ impl Code {
         self.refresh();
     }
 
+    pub fn on_docks_changed(_change: any) {
+        self.refresh();
+    }
+
     pub fn on_problems_changed(_change: any) {
         self.refresh();
     }
@@ -73,6 +82,16 @@ impl Code {
         self.editor.unwrap().code_gutter(value.as_int());
     }
 
+    /// A button of the head, named for the command it runs.
+    pub fn pressed(_value: any, node: Node) {
+        self.editor.unwrap().command(node.name());
+    }
+
+    /// A folded dock's handle, named for the side it opens.
+    pub fn open(_value: any, node: Node) {
+        self.editor.unwrap().stage_pressed(node.name());
+    }
+
     fn refresh() {
         let view = self.editor.unwrap().code_view();
         self.node.set_visible(view.shown);
@@ -80,11 +99,14 @@ impl Code {
         if !view.shown {
             return;
         }
+        self.head(view.head);
         let patched = self.node.get_node("Note");
         patched.set_visible(view.note != "");
         patched.widget.text = view.note;
-        let scroll = self.node.get_node("Scroll");
-        scroll.set_visible(view.note == "");
+        let body = self.node.get_node("Body");
+        body.set_visible(view.note == "");
+        body.get_node("Hooks").set_visible(view.head.hooks);
+        let scroll = body.get_node("Scroll");
         if view.note != "" {
             return;
         }
@@ -101,4 +123,31 @@ impl Code {
             scroll.widget_scroll.scroll_offset = vec2(0.0, view.scroll_to);
         }
     }
+
+    fn head(head: center::CodeHead) {
+        let row = self.node.get_node("Head");
+        row.get_node("Title").widget.text = head.title;
+        let hooks = row.get_node(command::HOOKS);
+        hooks.widget_button.icon = icons::ui(command::HOOKS);
+        hooks.widget.tooltip = if head.hooks { "Hide the file's hooks" } else { "Show the file's hooks" };
+        show_handle(row.get_node(center::OPEN_LEFT), head.handles.left);
+        show_handle(row.get_node(center::OPEN_RIGHT), head.handles.right);
+        show_handle(row.get_node(center::OPEN_BOTTOM), head.handles.bottom);
+        let focus = row.get_node(command::FOCUS);
+        focus.widget_button.icon = icons::ui(if head.focus { icons::UNFOCUS } else { command::FOCUS });
+        focus.widget.tooltip = if head.focus {
+            "Put the docks back (⇧⌘\\)"
+        } else if head.can_focus {
+            "Expand: the whole window (⇧⌘\\)"
+        } else {
+            "The selection has no script to expand"
+        };
+        focus.widget.enabled = head.can_focus;
+    }
+}
+
+fn show_handle(button: Node, handle: docks::Handle) {
+    button.set_visible(handle.shown);
+    button.widget_button.icon = handle.icon;
+    button.widget.tooltip = handle.tooltip;
 }

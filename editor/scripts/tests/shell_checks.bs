@@ -32,13 +32,18 @@ use words::command;
 use words::components;
 use words::layout_fields;
 use words::sides;
+use words::tabs;
 use words::window_marks;
 
 const BRAND: str = "Editor/Shell/Head/HeadRow/Brand";
 const PICKER_LIST: str = "Editor/Picker/List";
+const BOTTOM_DOCK: str = "Editor/Shell/Body/Centre/Bottom";
+const PLAY_BUTTON: str = "Editor/Shell/Head/HeadRow/HeadScroll/HeadStrip/play";
+const RAIL_HANDLE: str = "Editor/Shell/Body/Centre/UpperRow/RailSlot/RailTop/Handle/Open";
+const STAGE_HANDLE: str = "Editor/Shell/Body/Centre/UpperRow/Stack/Upper/Work/Canvas/Stage/Chrome/Left/Open";
+const CODE_HEAD: str = "Editor/Shell/Body/Centre/UpperRow/Stack/Upper/Work/Canvas/Stage/Code/Head";
 
-// The centre must be showing the viewport when no document is open: a stray
-// split would leave a collapsed code pane over it in every workspace.
+// The centre must be showing the viewport when no document is open.
 pub fn layout(state: &mut editor::State) {
     state.layout_demo = 0;
     selftest::stepping(state, "layout");
@@ -67,7 +72,7 @@ pub fn layout_step(state: &mut editor::State) {
     let stage_y = stage["y"].as_float();
     let stage_width = stage["width"].as_float();
     let stage_height = stage["height"].as_float();
-    selftest::check(!state.split, "the split is off unless asked for");
+    selftest::check(!state.doc_open, "the viewport shows with no document open");
     // What every window owes, whatever room it has: the stage is inside it,
     // no two sheets claim a pixel, and a finger clears its target.
     selftest::check(stage_x >= 0.0 && stage_y >= 0.0 && stage_x + stage_width <= state.screen_width && stage_y + stage_height <= state.screen_height, "the stage is inside the window");
@@ -86,6 +91,7 @@ pub fn layout_step(state: &mut editor::State) {
     selftest::check(gutter > 0.0 && math::abs(bar_x - gutter) < 0.51, "the shell keeps the gutter it asked for ({bar_x} vs {gutter})");
     placed("top bar", placement["bar"]);
     placed("stage", stage);
+    check_bottom_seam(state);
     // A root keeps the box it was handed on a pass that is not a fresh one:
     // restyled with none, it sized itself from its content instead.
     let body = ui::widget_rect(scene::root().get_node("Editor/Shell/Body"));
@@ -216,6 +222,39 @@ fn check_active_tabs(state: &mut editor::State) {
 }
 
 // Sheets may abut, never overlap: an overlap is a rect two owners believe in.
+// A seam drag writes the bottom dock's height onto its box, status strip and
+// all; the layout takes it back as the pointer left it and writes nothing.
+fn check_bottom_seam(state: &mut editor::State) {
+    let bottom = scene::root().get_node(BOTTOM_DOCK);
+    let before = bottom.widget.height;
+    if before <= 0.0 {
+        return;
+    }
+    bottom.widget.height = before - 10.0;
+    layout::compute(state);
+    let after = bottom.widget.height;
+    selftest::check(math::abs(before - 10.0 - after) < 0.51, "a drag on the bottom dock's seam stays where the pointer left it ({before} to {after})");
+    selftest::check(bottom.widget.max_height > after && bottom.widget.min_height > 0.0, "and the dock states the seam's bounds for the engine");
+    bottom.widget.height = before;
+    layout::compute(state);
+}
+
+// A folded dock's handle is the bar's icon button, not a larger tile of its own.
+fn check_handle_size() {
+    let play = ui::widget_rect(scene::root().get_node(PLAY_BUTTON));
+    let drawn = ui::widget_rect(scene::root().get_node(RAIL_HANDLE));
+    if drawn == nil || drawn.unwrap().width <= 0.0 {
+        drawn = ui::widget_rect(scene::root().get_node(STAGE_HANDLE));
+    }
+    if play == nil || drawn == nil {
+        selftest::check(false, "the folded left dock's handle and the play button both drew");
+        return;
+    }
+    let bar = play.unwrap();
+    let handle = drawn.unwrap();
+    selftest::check(math::abs(handle.width - bar.width) < 1.0 && math::abs(handle.height - bar.height) < 1.0, "a folded dock's handle is the size of the bar's buttons ({handle.width} × {handle.height} vs {bar.width} × {bar.height})");
+}
+
 fn overlapping(rects: [any]) -> bool {
     for first_index in 0..rects.len() {
         let first = rects[first_index];
@@ -296,7 +335,7 @@ pub fn font_sheet(state: editor::State) {
     for id in ["output", "problems", "assets", "timeline", "debugger", "recordings", "profiler"] {
         panels.push(big("text_title", ui::glyph(icons::panel(id))));
     }
-    for id in ["add", "close", "minimize", "search", "dark", "play", "pause", "stop", "instance", "split"] {
+    for id in ["add", "close", "minimize", "search", "dark", "play", "pause", "stop", "instance"] {
         panels.push(big("text_title", ui::glyph(icons::ui(id))));
     }
     controls.push(ui::Control { kind: "row", height: 24, controls: panels, gap: vec2(8, 0) });
@@ -480,6 +519,7 @@ pub fn fold_step(state: &mut editor::State) {
         }
     } else if fold_check.stage == 3 {
         selftest::check(!docks::tabs_showing(sides::BOTTOM), "a folded dock hides its tab row");
+        check_handle_size();
         for side in [sides::BOTTOM, sides::LEFT] {
             docks::open_from_handle(state, side);
         }
@@ -533,9 +573,14 @@ pub fn focusing(state: &mut editor::State) {
     shell::toggle_focus(state);
     center::modes(state);
     selftest::check(state.focus && state.doctab == "script", "focus takes, and the code is what shows");
-    selftest::check(!state.split, "the split is off under it");
     selftest::check(docks::all_folded(state), "every dock is folded away");
     selftest::check(state.hooks_open, "and the file's symbols stay beside the code");
+    commands::run(state, command::HOOKS);
+    center::modes(state);
+    selftest::check(!state.hooks_open && state.doc_open, "hiding the hooks keeps the code over the stage");
+    commands::run(state, command::HOOKS);
+    center::modes(state);
+    selftest::check(state.hooks_open, "and showing them brings the column back");
     shell::toggle_focus(state);
     center::modes(state);
     selftest::check(!state.focus, "leaving focus clears it");
@@ -552,6 +597,27 @@ pub fn focusing(state: &mut editor::State) {
     center::modes(state);
     selftest::check(!state.focus, "showing the scene again ends focus");
     selftest::check(!docks::all_folded(state), "and the docks come back with it");
+    // The sheet's own minimize ends focus and keeps the tab.
+    let head = scene::root().get_node(CODE_HEAD);
+    selftest::check(head.get_node(command::FOCUS).is_valid() && head.get_node(command::MINIMIZE).is_valid(), "the code sheet carries its own expand and minimize");
+    shell::open_doc(state, "script");
+    shell::toggle_focus(state);
+    center::modes(state);
+    // The code covers the stage the folded docks' handles sit on, so its head
+    // carries them.
+    let handles = center::code_view(state).head.handles;
+    selftest::check(handles.left.shown && handles.right.shown && handles.bottom.shown, "the code's head carries the folded docks' handles");
+    commands::run(state, command::MINIMIZE);
+    center::modes(state);
+    selftest::check(!state.focus && state.doctab == "scene" && !state.doc_open, "minimize on the code puts the scene back");
+    selftest::check(shell::doc_open(state, tabs::SCRIPT) && !docks::all_folded(state), "with the file's tab and the docks focus folded");
+    // The Script workspace has no scene tools: leaving the code leaves it.
+    let workspace_was = state.workspace;
+    shell::set_workspace(state, defs::WORKSPACE_PHYSICS);
+    shell::set_workspace(state, defs::WORKSPACE_SCRIPT);
+    commands::run(state, command::MINIMIZE);
+    selftest::check(state.workspace == defs::WORKSPACE_PHYSICS && state.doctab == "scene", "minimizing the code in the Script workspace goes back to the one it came from");
+    shell::set_workspace(state, workspace_was);
     // A panel asked for under focus keeps its dock; the record goes instead.
     shell::open_doc(state, "script");
     shell::toggle_focus(state);
@@ -559,6 +625,27 @@ pub fn focusing(state: &mut editor::State) {
     center::modes(state);
     selftest::check(!state.focus, "a panel opened under focus ends it");
     selftest::check(!docks::folded(state, "bottom"), "and stays open");
+    // Play gives the game the room; stop puts the shell back as it was.
+    docks::show(state, "outline");
+    docks::show(state, "inspector");
+    shell::open_doc(state, "script");
+    center::modes(state);
+    shell::toggle_play(state);
+    center::modes(state);
+    selftest::check(docks::all_folded(state), "play folds every dock, the output's too");
+    selftest::check(state.doctab == "scene" && !state.doc_open && center::game_view(state), "and shows the game alone");
+    selftest::check(!state.rail_visible, "with the scene's tools away");
+    commands::run(state, command::INSPECT);
+    center::modes(state);
+    selftest::check(state.inspecting && !docks::folded(state, "right") && !center::game_view(state), "inspect opens the inspector and lets the pointer pick");
+    commands::run(state, command::INSPECT);
+    center::modes(state);
+    selftest::check(!state.inspecting && docks::folded(state, "right"), "and off again folds it back for the game");
+    commands::run(state, command::INSPECT);
+    shell::stop_play(state);
+    center::modes(state);
+    selftest::check(!docks::folded(state, "left") && !docks::folded(state, "right"), "stop opens the side docks again");
+    selftest::check(state.doctab == "script" && !state.inspecting, "and puts the code back, inspect off");
     for side in docks::sides() {
         state.docks[side]["shut"] = was[side];
     }
@@ -1051,7 +1138,7 @@ pub fn commands_agree(state: &mut editor::State) {
     let rows: any = {};
     buttons(scene::root().get_node(BRAND), rows);
     let menu_wrong: [str] = [];
-    for id in [command::PALETTE, command::SETTINGS, command::EXPORT, command::THEME, command::ABOUT] {
+    for id in [command::PROJECTS, command::PALETTE, command::SETTINGS, command::EXPORT, command::THEME, command::ABOUT] {
         let found = commands::find(state, id).unwrap();
         let shown = rows[found.label];
         if shown == nil || shown.as_str() != commands::chord(state, id) {

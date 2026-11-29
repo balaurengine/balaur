@@ -21,7 +21,6 @@ const BODY: str = "body";
 const CANVAS: str = "canvas";
 const CENTRE: str = "centre";
 const CHIPS: str = "chips";
-const HOOKS: str = "hooks";
 const HUD: str = "hud";
 const LEFTSHEET: str = "leftsheet";
 const RAILSLOT: str = "railslot";
@@ -46,13 +45,12 @@ const TREE_WIDTH: str = "tree_width";
 const WIDTH: str = "width";
 const ASKED: str = "asked";
 const GUTTER: str = "gutter";
-const HOOKS_WIDTH: str = "hooks_width";
 const QUIET: str = "quiet";
 const RAIL: str = "rail";
 const SENT: str = "sent";
-const SPLIT_WIDTH: str = "split_width";
 const STATUS_HEIGHT: str = "status_height";
 const TWEENS: str = "tweens";
+const DRAGGED: str = "dragged";
 
 pub struct Chrome {
     width: float,
@@ -70,7 +68,6 @@ pub struct ShellBoxes {
     centre: any,
     canvas: any,
     stage: any,
-    hooks: any,
     upperrow: any,
     chips: any,
     hud: any,
@@ -141,8 +138,6 @@ pub fn state() -> any {
         HUD: rect(0.0, 0.0, 0.0, 0.0),
         UPPER: rect(0.0, 0.0, 0.0, 0.0),
         panel_keys::STAGE_BOX: rect(0.0, 0.0, 0.0, 0.0),
-        HOOKS: rect(0.0, 0.0, 0.0, 0.0),
-        SPLIT_WIDTH: 560.0,
         dock_fields::RAIL_ROOM: 400.0,
         QUIET: 0,
         ASKED: false,
@@ -151,7 +146,6 @@ pub fn state() -> any {
         TREE_WIDTH: 0.0,
         INSPECTOR_WIDTH: 0.0,
         DOCK_HEIGHT: 0.0,
-        HOOKS_WIDTH: 0.0,
         STATUS_HEIGHT: 0.0,
         inspector_fields::NODES: {},
         SENT: {},
@@ -198,7 +192,6 @@ fn shell_path(id: str) -> str {
         WORK => SHELL + "/Body/Centre/UpperRow/Stack/Upper/Work",
         CANVAS => SHELL + "/Body/Centre/UpperRow/Stack/Upper/Work/Canvas",
         STAGE => SHELL + "/Body/Centre/UpperRow/Stack/Upper/Work/Canvas/Stage",
-        HOOKS => SHELL + "/Body/Centre/UpperRow/Stack/Upper/Work/Canvas/Hooks",
         CHIPS => SHELL + "/Body/Centre/UpperRow/Stack/Upper/Work/Canvas/Stage/Chrome/Chips",
         HUD => SHELL + "/Body/Centre/UpperRow/Hud",
         _ => "",
@@ -254,22 +247,21 @@ fn adopt(state: editor::State) {
     }
     // The shell's gutter and seam are the theme's, so one file holds them and
     // a role a node takes cannot drift from the number this arithmetic uses.
-    layout_state[GUTTER] = style::role_size_in_pixels(state, roles::LAYOUT_SHELL, PADDING, 14.0);
-    layout_state[layout_fields::GAP] = style::role_size_in_pixels(state, roles::LAYOUT_SPLIT, layout_fields::GAP, 12.0);
+    layout_state[GUTTER] = style::role_size_in_pixels(state, roles::LAYOUT_SHELL, PADDING, 8.0);
+    layout_state[layout_fields::GAP] = style::role_size_in_pixels(state, roles::LAYOUT_SPLIT, layout_fields::GAP, 8.0);
     layout_state[TREE_WIDTH] = stated(state, sides::LEFT, WIDTH);
     layout_state[INSPECTOR_WIDTH] = stated(state, sides::RIGHT, WIDTH);
     layout_state[STATUS_HEIGHT] = style::role_size_in_pixels(state, roles::BAR_STATUS, HEIGHT, 20.0);
     layout_state[DOCK_HEIGHT] = stated(state, sides::BOTTOM, HEIGHT) - layout_state[STATUS_HEIGHT].as_float();
-    layout_state[HOOKS_WIDTH] = style::role_size_in_pixels(state, roles::SHEET_HOOKS, WIDTH, 172.0);
     layout_state[ASKED] = true;
 }
 
 /// State a box's size, when it has moved. A component write rebuilds the
 /// widget, so the same number twice is a write worth skipping.
 // The boxes that travel when they change rather than jumping: a dock opening,
-// the tool rail folding away, the hooks list arriving beside the code.
+// the tool rail folding away.
 fn eased(mark: str) -> bool {
-    is_among(mark, ["left:width", "right:width", "bottom:height", "railslot:width", "hooks:width"])
+    is_among(mark, ["left:width", "right:width", "bottom:height", "railslot:width"])
 }
 
 fn is_among(mark: str, items: [str]) -> bool {
@@ -309,7 +301,6 @@ pub fn watched() -> [str] {
         CENTRE,
         CANVAS,
         STAGE,
-        HOOKS,
         UPPERROW,
         CHIPS,
         HUD,
@@ -336,8 +327,9 @@ pub fn animating(state: editor::State) -> bool {
     false
 }
 
-/// Take back a size the pointer changed, so the next write agrees with it.
-fn dragged(state: editor::State, id: str, key: str, into: str) {
+/// Take back a size the pointer changed, less what the box carries besides
+/// it, so the next write agrees with it.
+fn dragged(state: editor::State, id: str, key: str, into: str, less: float) {
     let layout_state: any = state.layout;
     let mark = id + ":" + key;
     let running = layout_state[TWEENS][mark];
@@ -348,9 +340,17 @@ fn dragged(state: editor::State, id: str, key: str, into: str) {
     }
     let now = stated(state, id, key);
     if now > 0.0 && layout_state[SENT][mark] != now {
-        layout_state[into] = now;
+        layout_state[into] = now - less;
         layout_state[SENT][mark] = now;
+        layout_state[DRAGGED][mark] = true;
     }
+}
+
+/// A seam's floor and ceiling on the box it sizes, or none where the dock is
+/// folded, expanded or sized by the room rather than by its seam.
+fn seam_bounds(state: editor::State, id: str, key: str, range: [float], on: bool) {
+    size(state, id, "min_" + key, if on { range[0] } else { 0.0 });
+    size(state, id, "max_" + key, if on { math::max(range[0], range[1]) } else { 0.0 });
 }
 
 // A dragged size, held between its floor and what the scene can spare. Kept
@@ -378,7 +378,9 @@ fn size(state: editor::State, id: str, key: str, value: any) {
     let settled = layout_state[SENT].has(mark) && state.formed;
     layout_state[SENT][mark] = value;
     layout_state[QUIET] = 0;
-    if settled && eased(mark) {
+    // What the pointer just set is shown as set: easing it would chase the seam.
+    let pointed = layout_state[DRAGGED] != nil && layout_state[DRAGGED].has(mark);
+    if settled && eased(mark) && !pointed {
         let running = layout_state[TWEENS][mark];
         if running != nil {
             animation::stop_tween(running.as_int());
@@ -440,9 +442,6 @@ pub fn sheets(state: editor::State) -> [any] {
     if state.doc_open {
         all.push(layout_state[fields::DOC]);
     }
-    if state.hooks_open {
-        all.push(layout_state[HOOKS]);
-    }
     all
 }
 
@@ -460,19 +459,27 @@ pub fn compute(state: &mut editor::State) {
     }
     // Counted before the writes below, each of which puts it back to zero.
     layout_state[QUIET] = layout_state[QUIET].as_float() + 1;
-    // A seam the pointer moved wrote straight to the node, so the value it
-    // left there is the new one to keep. A tween is this module's own doing
-    // and is not mistaken for a drag.
-    dragged(state, sides::LEFT, WIDTH, TREE_WIDTH);
-    dragged(state, sides::RIGHT, WIDTH, INSPECTOR_WIDTH);
-    dragged(state, sides::BOTTOM, HEIGHT, DOCK_HEIGHT);
+    layout_state[DRAGGED] = {};
+    // The bottom dock's box carries the status strip and the tall extra under
+    // its body, so they come off what a seam left there.
+    let tall = if docks::bottom_tall(state).as_bool() { TALL_EXTRA } else { 0.0 };
+    let below = tall + layout_state[STATUS_HEIGHT].as_float();
+    // A seam the pointer moved wrote straight to the node: that is the value
+    // to keep. A tween is this module's own and is not taken for a drag.
+    dragged(state, sides::LEFT, WIDTH, TREE_WIDTH, 0.0);
+    dragged(state, sides::RIGHT, WIDTH, INSPECTOR_WIDTH, 0.0);
+    dragged(state, sides::BOTTOM, HEIGHT, DOCK_HEIGHT, below);
     // A seam resizes and only resizes: a dock is put away by the mark in its
     // own tab row, so a drag that reaches the floor stops there. The ceiling is
     // what the other dock and the stage leave.
-    let tree_width = side_width(state, sides::LEFT, screen_width, held(state, TREE_WIDTH, LEFT_MIN, screen_width - STAGE_MIN - RIGHT_MIN).as_float());
-    let inspector_width = side_width(state, sides::RIGHT, screen_width, held(state, INSPECTOR_WIDTH, RIGHT_MIN, screen_width - STAGE_MIN - tree_width).as_float());
-    let tall = if docks::bottom_tall(state).as_bool() { TALL_EXTRA } else { 0.0 };
-    let body_height = held(state, DOCK_HEIGHT, BOTTOM_MIN, state.screen_height - layout_state[dock_fields::BAR][layout_fields::HEIGHT].as_float() - STAGE_MIN - tall - layout_state[STATUS_HEIGHT].as_float());
+    let tree_ceiling = screen_width - STAGE_MIN - RIGHT_MIN;
+    let tree_held = held(state, TREE_WIDTH, LEFT_MIN, tree_ceiling).as_float();
+    let tree_width = side_width(state, sides::LEFT, screen_width, tree_held);
+    let inspector_ceiling = screen_width - STAGE_MIN - tree_width;
+    let inspector_held = held(state, INSPECTOR_WIDTH, RIGHT_MIN, inspector_ceiling).as_float();
+    let inspector_width = side_width(state, sides::RIGHT, screen_width, inspector_held);
+    let body_ceiling = state.screen_height - layout_state[dock_fields::BAR][layout_fields::HEIGHT].as_float() - STAGE_MIN - below;
+    let body_height = held(state, DOCK_HEIGHT, BOTTOM_MIN, body_ceiling);
     // Minimised, the dock is gone: its handle sits beside the zoom reading.
     // Expanded, it takes the centre's whole height and the scene row goes.
     let dock_height = if docks::folded(state, sides::BOTTOM) || docks::crowded_out(state, sides::BOTTOM) {
@@ -484,7 +491,6 @@ pub fn compute(state: &mut editor::State) {
     };
     let grid = center::rail_grid(state, layout_state[dock_fields::RAIL_ROOM].as_float());
     let rail_width = if state.rail_visible { center::rail_span(grid, grid.columns) } else { 0.0 };
-    let hooks_width = if state.hooks_open { layout_state[HOOKS_WIDTH].as_float() } else { 0.0 };
     size(state, sides::LEFT, WIDTH, tree_width);
     size(state, sides::RIGHT, WIDTH, inspector_width);
     // Folded, a side dock's whole column goes. Not the sheet inside it: a
@@ -499,16 +505,19 @@ pub fn compute(state: &mut editor::State) {
     show(state, CENTRE, !(docks::one_at_a_time(state) && docks::side_open(state)) && !side_expanded);
     show(state, UPPERROW, state.expanded != sides::BOTTOM);
     size(state, sides::BOTTOM, HEIGHT, dock_height);
+    // Each seam's bounds, stated on its dock, so the engine holds a drag to
+    // them as it moves instead of this pass pulling it back a frame later.
+    seam_bounds(state, sides::LEFT, WIDTH, [LEFT_MIN, tree_ceiling], tree_width > 0.0 && tree_width == tree_held);
+    seam_bounds(state, sides::RIGHT, WIDTH, [RIGHT_MIN, inspector_ceiling], inspector_width > 0.0 && inspector_width == inspector_held);
+    seam_bounds(state, sides::BOTTOM, HEIGHT, [BOTTOM_MIN + below, body_ceiling + below], dock_height > 0.0 && state.expanded != sides::BOTTOM);
     size(state, RAILSLOT, WIDTH, rail_width);
     size(state, sides::RAIL, HEIGHT, center::rail_span(grid, grid.rows));
     // The folded left dock's handle sits above the tools, so the rail starts
     // below it rather than beside it.
     size(state, RAILTOP, HEIGHT, docks::rail_top_height(state));
-    size(state, HOOKS, WIDTH, hooks_width);
     // The side docks' rule again: a zero-width box still takes its row's gap,
-    // so the rail slot and the hooks list go rather than shrink.
+    // so the rail slot goes rather than shrink.
     show(state, RAILSLOT, rail_width > 0.0);
-    show(state, HOOKS, hooks_width > 0.0);
     // Laid out after the frame's scripts, so a frame behind: a size that just
     // changed shows on the next one, the way `bar_fit` has always worked.
     let boxes = ShellBoxes {
@@ -522,7 +531,6 @@ pub fn compute(state: &mut editor::State) {
         centre: box_of(state, CENTRE),
         canvas: box_of(state, CANVAS),
         stage: box_of(state, STAGE),
-        hooks: box_of(state, HOOKS),
         upperrow: box_of(state, UPPERROW),
         chips: box_of(state, CHIPS),
         hud: box_of(state, HUD),
@@ -540,7 +548,6 @@ fn publish(state: &mut editor::State, boxes: ShellBoxes) {
     layout_state[dock_fields::LEFT] = boxes.left;
     layout_state[dock_fields::RIGHT] = boxes.right;
     layout_state[dock_fields::BOTTOM] = boxes.bottom;
-    layout_state[HOOKS] = boxes.hooks;
     layout_state[UPPER] = boxes.upperrow;
     // The two strips over the stage, as their nodes were laid out: a box the
     // pointer is over is chrome, not scene.
@@ -560,21 +567,16 @@ fn publish(state: &mut editor::State, boxes: ShellBoxes) {
     publish_stage(state, boxes);
 }
 
-// A document is not full-bleed: text under a sheet is unreadable. Sharing
-// with the scene puts the code on the right and the scene on the left.
+// A document is not full-bleed: text under a sheet is unreadable.
 fn publish_stage(state: &mut editor::State, boxes: ShellBoxes) {
     let layout_state: any = state.layout;
     let box: Box = boxes.stage;
     layout_state[panel_keys::STAGE_BOX] = box;
-    if state.doc_open && state.viewport_live {
-        let code_width = math::clamp(layout_state[SPLIT_WIDTH].as_float(), 260.0, math::max(260.0, box.width - 260.0));
-        layout_state[fields::DOC] = rect(box.x + box.width - code_width, box.y, code_width, box.height);
-        layout_state[STAGE] = rect(box.x, box.y, box.width - code_width - layout_state[layout_fields::GAP].as_float(), box.height);
-    } else if state.doc_open {
+    if state.doc_open {
         layout_state[fields::DOC] = box;
         layout_state[STAGE] = box;
     } else {
-        // Nothing to read, so the scene takes the hooks list's width too.
+        // Nothing to read, so the scene takes the whole canvas.
         layout_state[STAGE] = boxes.canvas;
         layout_state[fields::DOC] = layout_state[STAGE];
     }

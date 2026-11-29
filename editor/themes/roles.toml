@@ -3,10 +3,13 @@
 # tokens the two theme files derive from their sources.
 type = "widget_theme"
 
-# The editor is denser than a game: every size derives from these two.
+# Denser than a game. `space` is between and around things, `space_tight`
+# inside one control or group; `every_padding_and_gap_is_one_of_the_theme_s_two_spaces`.
 [sizes]
 font_size = 12
 control_height = 24
+space = 8
+space_tight = 4
 
 # Kinds of node and the axes keep their own hue whatever the brand colour is,
 # so an orange primary cannot make a 3D node read as a bone.
@@ -186,7 +189,7 @@ text_color = "text_subtle"
 [roles.text_code_secondary]
 font = "mono"
 text_color = "secondary_text"
-padding_x = 7
+padding_x = "space"
 
 [roles.text_code_success]
 font = "mono"
@@ -198,6 +201,12 @@ text_color = "success_text"
 
 # A data line under something, as a path or a version is: the mono face,
 # small and quiet.
+# A hook's name in the code sheet's column.
+[roles.text_code_small]
+font = "mono"
+font_size = "font_size_small"
+text_color = "text_default"
+
 [roles.text_code_caption]
 font = "mono"
 font_size = "font_size_small"
@@ -253,7 +262,7 @@ text_color = "secondary_text"
 [roles.text_note]
 font_size = "font_size_small"
 text_color = "text_muted"
-padding_x = 7
+padding_x = "space"
 
 # The status strip's state, a step above the counts beside it.
 [roles.text_status]
@@ -300,7 +309,7 @@ stroke_width = 1
 stroke = "border_default"
 corner_radius = "radius"
 height = "control_height_large"
-padding_x = 6
+padding_x = "space"
 gap = 0
 
 [roles.action_brand.hover]
@@ -325,7 +334,7 @@ stroke_width = 1
 stroke = "border_default"
 corner_radius = "radius"
 height = "control_height_large"
-padding_x = 6
+padding_x = "space"
 gap = 0
 
 [roles.action_brand_icon.hover]
@@ -505,7 +514,7 @@ height = "control_height"
 # A fold's head, which `fold.bs` draws for anything that opens and shuts:
 # the caret, the icon and the title, a caret's width further in a level.
 [roles.layout_fold]
-gap = 4
+gap = "space_tight"
 
 [roles.layout_fold_indent]
 width = 12
@@ -515,14 +524,14 @@ width = 12
 [roles.tile_fold]
 fill = "bg_control"
 corner_radius = "radius_small"
-padding_x = 2
+padding_x = "space_tight"
 gap = 0
 
 [roles.tile_fold_nested]
 stroke = "border_default"
 stroke_width = 1
 corner_radius = "radius_small"
-padding_x = 2
+padding_x = "space_tight"
 gap = 0
 
 # The caret at a head's start: flat, the tile's own ink. A caret is half the
@@ -545,7 +554,7 @@ text_color = "text_muted"
 text_align = "start"
 corner_radius = "radius_small"
 height = "control_height_small"
-padding_x = 4
+padding_x = "space_tight"
 
 [roles.action_fold.hover]
 text_color = "text_default"
@@ -560,7 +569,7 @@ text_color = "text_muted"
 text_align = "start"
 corner_radius = "radius_small"
 height = "control_height_small"
-padding_x = 4
+padding_x = "space_tight"
 
 [roles.action_fold_nested.hover]
 text_color = "text_default"
@@ -701,20 +710,6 @@ fill = "bg_control_hover"
 [roles.icon_action_tab_caret.touch]
 height = "control_height_touch"
 
-# A folded dock's handle: the rail's icon button, its caret a size up.
-[roles.icon_action_caret]
-font_size = "font_size_title"
-text_color = "text_muted"
-corner_radius = "radius"
-height = "control_height_large"
-
-[roles.icon_action_caret.hover]
-text_color = "text_default"
-fill = "bg_control_hover"
-
-[roles.icon_action_caret.touch]
-height = "control_height_touch"
-
 # Chips and tabs: a small toggle, on while `checked`.
 [roles.chip]
 font_size = "font_size_small"
@@ -725,7 +720,7 @@ stroke_width = 1
 stroke = "border_default"
 corner_radius = "radius"
 height = "control_height_small"
-padding_x = 8
+padding_x = "space"
 
 [roles.chip.hover]
 text_color = "text_default"
@@ -772,7 +767,7 @@ stroke_width = 1
 stroke = "border_default"
 corner_radius = "radius_small"
 height = "control_height_large"
-padding_x = 8
+padding_x = "space"
 
 [roles.chip_key_primary]
 font_weight = 700
@@ -782,7 +777,7 @@ stroke_width = 1
 stroke = "primary_text"
 corner_radius = "radius_small"
 height = "control_height_large"
-padding_x = 8
+padding_x = "space"
 
 [roles.chip_quiet]
 font_size = "font_size_small"
@@ -805,7 +800,7 @@ font_weight = 600
 text_color = "text_subtle"
 corner_radius = "radius_small"
 height = "control_height"
-padding_x = 7
+padding_x = "space"
 
 [roles.tab.hover]
 text_color = "text_muted"
@@ -821,7 +816,7 @@ text_color = "text_default"
 text_color = "text_muted"
 corner_radius = "radius_large"
 height = "control_height_large"
-padding_x = 16
+padding_x = "space"
 
 [roles.tab_manager.hover]
 text_color = "text_default"
@@ -840,7 +835,7 @@ height = "control_height_touch"
 text_color = "text_subtle"
 corner_radius = "radius_small"
 height = "control_height_large"
-padding_x = 8
+padding_x = "space"
 
 [roles.tab_workspace.hover]
 text_color = "text_muted"
@@ -858,13 +853,13 @@ text_color = "text_default"
 # corners, and the name and the close mark inside it paint only their ink.
 [roles.tile_tab]
 corner_radius = "radius_small"
-padding_x = 2
+padding_x = "space_tight"
 gap = 0
 
 [roles.tile_tab_primary]
 fill = "primary_bg"
 corner_radius = "radius_small"
-padding_x = 2
+padding_x = "space_tight"
 gap = 0
 
 [roles.tab_label]
@@ -872,7 +867,7 @@ font_weight = 600
 text_color = "text_subtle"
 corner_radius = "radius_small"
 height = "control_height"
-padding_x = 6
+padding_x = "space_tight"
 
 [roles.tab_label.hover]
 text_color = "text_default"
@@ -891,7 +886,7 @@ height = "control_height_touch"
 text_color = "text_subtle"
 corner_radius = "radius_small"
 height = "control_height_large"
-padding_x = 8
+padding_x = "space"
 
 [roles.tab_label_bar.hover]
 text_color = "text_default"
@@ -1191,13 +1186,14 @@ corner_radius = "radius_large"
 [roles.sheet_dock]
 fill = "bg_panel"
 corner_radius = "radius_large"
-padding = 8
+padding = "space"
+gap = "space"
 
 [roles.sheet_dock_bottom]
 fill = "bg_panel"
 corner_radius = "radius_large"
-padding = 8
-gap = 0
+padding = "space"
+gap = "space"
 
 # A card on the start screen: an example or a template to begin from.
 [roles.sheet_card]
@@ -1205,8 +1201,8 @@ fill = "bg_panel"
 stroke = "border_default"
 stroke_width = 1
 corner_radius = "radius_large"
-padding = 12
-gap = 4
+padding = "space"
+gap = "space_tight"
 cursor = "hand"
 
 # A card opens on a click anywhere on it.
@@ -1217,65 +1213,57 @@ fill = "bg_control_hover"
 fill = "bg_panel"
 stroke = "border_default"
 corner_radius = "radius_large"
-padding = 18
-gap = 10
+padding = "space"
+gap = "space"
 
 [roles.sheet_doc]
 fill = "bg_app"
 stroke = "border_default"
 corner_radius = "radius_large"
-padding_x = 20
-padding_y = 14
-gap = 6
+padding_x = "space"
+padding_y = "space"
+gap = "space"
 
 [roles.sheet_hook]
 fill = "bg_control"
 corner_radius = "full"
-height = "control_height_large"
-padding_x = 11
-gap = 6
-
-# The hooks beside the code: their sheet and the list of pills on it.
-[roles.sheet_hooks]
-fill = "bg_panel"
-corner_radius = "radius_large"
-width = 172
-padding = 12
-gap = 6
+height = "control_height_small"
+padding_x = "space_tight"
+gap = "space_tight"
 
 # A pill along the scene's foot: the axes, the zoom, a folded dock's handle.
 [roles.sheet_hud]
 fill = "bg_panel"
 corner_radius = "radius_large"
 height = "control_height"
-padding_x = 6
-gap = 4
+padding_x = "space"
+gap = "space_tight"
 
 [roles.sheet_hud.touch]
 height = "control_height_touch"
 
 [roles.sheet_code]
-fill = "bg_control"
+fill = "bg_panel"
 stroke = "border_default"
 corner_radius = "radius_large"
 padding_x = 0
-padding_y = 12
+padding_y = "space"
 
 [roles.sheet_logo]
 fill = "brand_plate"
 corner_radius = "full"
-padding = 5
+padding = "space_tight"
 
 [roles.sheet_manager]
 fill = "bg_app"
-padding = 14
-gap = 10
+padding = "space"
+gap = "space"
 
 [roles.sheet_note]
 fill = "bg_control"
 corner_radius = "full"
 height = "control_height"
-padding = 4
+padding = "space_tight"
 
 [roles.sheet_note.touch]
 height = "control_height_touch"
@@ -1285,8 +1273,8 @@ width = 520
 fill = "bg_panel"
 stroke = "border_default"
 corner_radius = "radius_large"
-padding = 12
-gap = 8
+padding = "space"
+gap = "space"
 
 # A plugin's dialog, the code completion, the rename sheet, the imports in
 # flight and the text edited in place: each a sheet over the stage.
@@ -1294,54 +1282,55 @@ gap = 8
 fill = "bg_panel"
 corner_radius = "radius_large"
 width = 260
-padding_x = 12
-padding_y = 8
-gap = 6
+padding_x = "space"
+padding_y = "space"
+gap = "space"
 
 [roles.sheet_complete]
 fill = "bg_panel"
 corner_radius = "radius_large"
 width = 320
-padding = 6
+padding = "space"
 
 [roles.sheet_refactor]
 fill = "bg_panel"
 corner_radius = "radius_large"
 width = 420
-padding_x = 14
-padding_y = 12
-gap = 6
+padding_x = "space"
+padding_y = "space"
+gap = "space"
 
 [roles.sheet_imports]
 fill = "bg_panel"
 corner_radius = "radius_large"
-padding_x = 12
-padding_y = 8
-gap = 2
+padding_x = "space"
+padding_y = "space"
+gap = "space_tight"
 
 [roles.sheet_textedit]
 fill = "bg_panel"
 corner_radius = "radius_large"
-padding_x = 8
-padding_y = 4
+padding_x = "space"
+padding_y = "space_tight"
 
 [roles.sheet_prefab]
 fill = "secondary_bg"
 stroke = "secondary_text"
 corner_radius = "full"
 height = "control_height"
-padding = 4
+padding = "space_tight"
 
 [roles.sheet_prefab.touch]
 height = "control_height_touch"
 
 # Headers and toolbars: the strips along the top of a box.
 # The tool rail: a column of tool tiles on its own sheet.
+# The tool rail: its marks edge to edge, a tight inset round them.
 [roles.sheet_rail]
 fill = "bg_panel"
 corner_radius = "radius_large"
-padding = 6
-gap = 4
+padding = "space_tight"
+gap = 0
 
 # A thin bar that fills as an import or a download goes.
 [roles.bar_progress]
@@ -1350,14 +1339,23 @@ height = 4
 
 [roles.header_dialog]
 height = "control_height_large"
-gap = 8
+gap = "space"
 
 [roles.header_doc]
-gap = 6
+gap = "space"
+
+# The code sheet's head: the file, then its split, expand and minimize.
+[roles.header_code]
+height = "control_height_large"
+padding_x = "space"
+gap = "space_tight"
+
+[roles.header_code.touch]
+height = "control_height_touch"
 
 [roles.header_dock]
 height = "control_height"
-gap = 3
+gap = "space_tight"
 
 [roles.header_dock.touch]
 height = "control_height_touch"
@@ -1365,18 +1363,18 @@ height = "control_height_touch"
 [roles.header_manager]
 width = 620
 height = "control_height_large"
-gap = 10
+gap = "space"
 
 [roles.header_picker]
 height = "control_height_large"
-gap = 6
+gap = "space"
 
 [roles.header_plugin]
-gap = 6
+gap = "space"
 
 # The strip along the top of the scene: its chips and its pills.
 [roles.header_stage]
-gap = 6
+gap = "space"
 height = "control_height_large"
 
 [roles.header_stage.touch]
@@ -1384,17 +1382,17 @@ height = 40
 
 # A group of chips inside the strip, spaced as the strip is.
 [roles.layout_chips]
-gap = 6
+gap = "space_tight"
 
 # The shell's head: the bar's sheet, its row and the strip of controls.
 [roles.header_shell]
-padding = 5
+padding = "space_tight"
 
 [roles.layout_bar]
-gap = 8
+gap = "space"
 
 [roles.toolbar_shell]
-gap = 4
+gap = "space_tight"
 
 [roles.header_toolbar]
 height = "control_height_large"
@@ -1405,8 +1403,8 @@ height = "control_height_touch"
 # The strip under the dock: the state, the counts, the tool.
 [roles.bar_status]
 height = "control_height_small"
-padding_x = 6
-gap = 8
+padding_x = 0
+gap = "space"
 
 [roles.bar_status.touch]
 height = "control_height"
@@ -1465,7 +1463,7 @@ width = 1
 
 [roles.toolbar_dock]
 height = "control_height"
-gap = 6
+gap = "space"
 
 [roles.toolbar_dock.touch]
 height = "control_height_touch"
@@ -1473,33 +1471,37 @@ height = "control_height_touch"
 [roles.toolbar_manager]
 width = 620
 height = "control_height_large"
-gap = 6
+gap = "space"
 
 [roles.toolbar_manager.touch]
 height = "control_height_touch"
 
 # Lists and layout: the air between things, and nothing else.
 [roles.layout_about]
-gap = 2
+gap = "space_tight"
 
 [roles.layout_actions]
-gap = 6
+gap = "space"
 
 [roles.layout_cells]
-gap = 1
+gap = "stroke_width"
 
 [roles.layout_dialog]
-gap = 20
+gap = "space"
 
 [roles.layout_dock]
-gap = 3
+gap = "space"
+
+# A dock's tabs, and the buttons at its head's end: one group each.
+[roles.layout_tabs]
+gap = "space_tight"
 
 # A form's row: the label and the controls beside it.
 [roles.layout_form]
-gap = 6
+gap = "space"
 
 [roles.layout_manager]
-gap = 10
+gap = "space"
 width = 620
 
 # One lane of a timeline or a state's lanes: its lamp, its name, its marks.
@@ -1522,48 +1524,54 @@ height = 22
 
 [roles.layout_lane]
 height = "control_height_small"
-padding_x = 8
-gap = 6
+padding_x = "space"
+gap = "space"
 
 # The tool rail's marks, column by column.
 [roles.layout_marks]
-gap = 4
+gap = 0
 
 [roles.layout_mark]
 width = "control_height_large"
 height = "control_height_large"
 
 [roles.layout_plugin]
-padding_x = 10
-padding_y = 6
-gap = 4
+padding_x = "space"
+padding_y = "space"
+gap = "space_tight"
 
 [roles.layout_shader]
-gap = 4
+gap = "space_tight"
+
+# The hooks down the code sheet's right: its title and pills.
+[roles.layout_hooks]
+width = 136
+padding_x = "space"
+gap = "space"
 
 [roles.layout_shell]
-padding = 14
-gap = 12
+padding = "space"
+gap = "space"
 
 [roles.layout_sidebar]
 width = 190
 
 [roles.layout_split]
-gap = 12
+gap = "space"
 
 # The rail's column: the folded dock's handle states its own air above it.
 [roles.layout_rail]
 gap = 0
 
 [roles.layout_toolbar]
-padding_x = 12
-padding_y = 2
-gap = 2
+padding_x = "space"
+padding_y = "space_tight"
+gap = "space_tight"
 
 # A log: the output's lines, a profile's, a debugger's, in the mono face
 # and a small row.
 [roles.list_hooks]
-gap = 6
+gap = "space_tight"
 
 # The names a rename touches, a short list of its own.
 [roles.list_refactor]
@@ -1582,12 +1590,12 @@ row_height = "control_height_small"
 row_height = "control_height_touch"
 
 [roles.list_doc]
-gap = 3
+gap = "space_tight"
 
 [roles.list_dock]
-padding_x = 8
-padding_y = 4
-gap = 2
+padding_x = "space"
+padding_y = "space_tight"
+gap = "space_tight"
 
 [roles.list_picker]
 font_size = "font_size_large"
@@ -1598,7 +1606,7 @@ row_height = "control_height_large"
 row_height = "control_height_touch"
 
 [roles.list_plugin]
-gap = 2
+gap = "space_tight"
 
 [roles.list_sidebar]
 text_color = "text_muted"

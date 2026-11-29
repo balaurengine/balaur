@@ -43,6 +43,7 @@ pub(crate) struct Reading {
     /// `None` where this crate cannot ask the platform.
     pub(crate) reduced_motion: Option<bool>,
     pub(crate) safe_area: [f32; 4],
+    pub(crate) titlebar: [f32; 3],
     pub(crate) keyboard_height: f32,
     pub(crate) text_scale: f32,
 }
@@ -55,6 +56,7 @@ impl Reading {
             dark_mode: crate::appearance::is_dark(),
             reduced_motion: crate::motion::reduced(),
             safe_area: safe_area(window),
+            titlebar: crate::titlebar::covered(),
             keyboard_height: keyboard_height(window),
             text_scale: window.text_scale().max(f32::EPSILON),
         }
@@ -160,6 +162,7 @@ impl Probe {
             dark_mode,
             reduced_motion,
             safe_area,
+            titlebar,
             keyboard_height: keyboard,
             text_scale,
         } = *reading;
@@ -174,6 +177,8 @@ impl Probe {
                 facts.reduced_motion = reduced;
             }
             facts.safe_area = safe_area;
+            facts.safe_area[1] = safe_area[1].max(titlebar[0]);
+            facts.titlebar = titlebar;
             facts.screen_size = screen_size;
             facts.ui_scale = ui_scale;
             facts.text_scale = text_scale;

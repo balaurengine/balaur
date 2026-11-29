@@ -13,6 +13,7 @@ use complete;
 use disk;
 use dock;
 use docks;
+use documents;
 use docs;
 use dropin;
 use events;
@@ -57,7 +58,9 @@ use theme;
 use themewin;
 use tiles;
 use timeline;
+use unsaved;
 use util;
+use viewer;
 use versions;
 use weights;
 use window;
@@ -81,7 +84,10 @@ pub class Editor {
 /// and so is a key: what a cache was built from, compared whole.
 pub class State {
     internal workspace: str,
+    // The workspace the Script workspace was entered from, to go back to.
+    internal workspace_before: str = "",
     internal tool: str,
+    // The open document showing, or empty with none open.
     internal doctab: str,
     // A shader opened from a material; empty means the code pane shows
     // the selected node's script instead.
@@ -90,12 +96,19 @@ pub class State {
     internal preview_line: int = 0,
     internal preview_rel: str = "",
     internal docks: any,
-    // The centre split: code and viewport side by side, instead of the
-    // document tabs swapping one for the other.
-    internal split: bool = false,
-    // The closable document tabs; the scene's is always there.
-    internal script_open: bool = false,
-    internal events_open: bool = false,
+    // The open documents, one tab each, in the order they opened.
+    internal open_docs: [str],
+    // A document whose close waits on the unsaved question.
+    internal closing: str = "",
+    // The file a `file` tab shows, while `doctab` is `file`.
+    internal file_rel: str = "",
+    // The words the font viewer tries a face on; empty is its sample.
+    internal viewer_sample: str = "",
+    // The image viewer's scale: 0 fits the picture to the sheet, else its own
+    // pixels times this.
+    internal viewer_scale: float = 0.0,
+    // Each open scene not showing, by its path: its text, undo and selection.
+    internal parked: any,
     internal zoom: float = 100.0,
     internal playing: bool = false,
     internal formed: bool = false,
@@ -242,13 +255,19 @@ pub class State {
     internal chrome_off: bool = false,
     internal fontdemo: bool = false,
     internal menu_open: bool = false,
-    // A document is over the scene; the hooks list is beside it.
+    // A document is over the scene; the hooks column is in its sheet, unless
+    // the reader hid it.
     internal doc_open: bool = false,
     internal hooks_open: bool = false,
+    internal hooks_hidden: bool = false,
     // The code with the window to itself. `focus_was` is the layout it
     // folded, and nothing but leaving focus reads it.
     internal focus: bool = false,
     internal focus_was: any,
+    // The docks and the centre play cleared away, which stop puts back.
+    internal play_was: any,
+    // While playing, whether the pointer picks nodes rather than plays.
+    internal inspecting: bool = false,
     // The dock given the whole body by its expand mark, or "".
     internal expanded: str = "",
     internal layout: any,
@@ -398,6 +417,8 @@ pub fn fresh_state() -> State {
         workspace: tabs::SCENE,
         tool: tools::SELECT,
         doctab: tabs::SCENE,
+        open_docs: [],
+        parked: {},
         docks: docks::state(),
         chip_state: {},
         script_buffers: {},
@@ -546,7 +567,10 @@ impl Editor {
     pub fn on_import_event(event: any) { dropin::report(self.state, event); }
 
     // The window is closing: the next run opens at its size.
-    pub fn on_quit_requested() { settings::keep_window_size(self.state); }
+    pub fn on_quit_requested() {
+        settings::keep_window_size(self.state);
+        unsaved::ask_before_quit(self.state);
+    }
 
     /// The window changed size.
     pub fn on_resize(_width: float, _height: float) { frame::relayout(self.state); }
@@ -859,7 +883,7 @@ impl Editor {
 
     pub fn on_bonemap_changed(_change: any) { signals::heard(self.state, "bonemap_changed"); }
 
-    /// Fill the hooks list beside the code.
+    /// Fill the hooks column beside the code.
     pub fn hooks_fill() { center::fill_hooks(self.state); }
 
     /// The completion list: what it shows, its keys, and a row clicked.
@@ -936,8 +960,13 @@ impl Editor {
     /// Fill the top bar: the brand, its menu and the strip.
     pub fn chrome_fill() { chrome::fill(self.state); }
     pub fn panel_toggled(id: str) { docks::toggle(self.state, id); signals::bars(self.state); }
-    pub fn doc_picked(id: str) { shell::open_doc(self.state, id); signals::bars(self.state); }
-    pub fn doc_closed(id: str) { shell::close_doc(self.state, id); signals::bars(self.state); }
+    /// The viewer's buttons and its sample field.
+    pub fn viewer_pressed(name: str) { viewer::pressed(self.state, name); }
+    pub fn viewer_sample(text: str) { viewer::sample(self.state, text); }
+    pub fn viewer_refit() { viewer::fill(self.state); }
+    /// A document's tab picked or closed, by the tile it sits in.
+    pub fn doc_picked(tile: str) { documents::show(self.state, documents::id_of_tile(self.state, tile)); signals::bars(self.state); }
+    pub fn doc_closed(tile: str) { documents::close(self.state, documents::id_of_tile(self.state, tile)); signals::bars(self.state); }
 
     /// Fill the import list and say what its bar and clock read.
     pub fn imports_fill() -> chrome::FillImports { chrome::fill_imports(self.state) }

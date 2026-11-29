@@ -795,6 +795,22 @@ fn quit_carries_the_code_the_process_exits_with() {
     assert_eq!(app.engine.exit_code(), 1);
 }
 
+// A script keeps the window open through one close, to ask first; the hold
+// is answered once, and the next close goes through.
+#[test]
+fn hold_quit_keeps_the_app_open_through_one_close() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = app_in(dir.path());
+    assert!(
+        !app.engine.take_quit_held(),
+        "nothing held before a script asks"
+    );
+    call(&app.engine, "engine", "hold_quit", &[]).unwrap();
+    assert!(app.engine.take_quit_held());
+    assert!(!app.engine.take_quit_held(), "a hold is answered once");
+    assert!(!app.engine.quit_requested(), "holding asks for no quit");
+}
+
 #[test]
 fn a_run_from_a_pack_is_not_a_dev_run() {
     let dir = tempfile::tempdir().unwrap();

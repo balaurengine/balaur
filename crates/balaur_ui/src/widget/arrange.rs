@@ -1014,18 +1014,33 @@ fn drag_seam(
     if !handle.dragged() {
         return;
     }
-    let moved = axis.along(handle.drag_delta()) * sign;
-    if moved == 0.0 {
+    let widget = &at.arena[target].widget;
+    let was = axis.along(vec2(widget.width, widget.height));
+    // From the size at the press and the pointer's whole travel since, so a
+    // size held at a bound, or rewritten by its owner, never parts the seam
+    // from the pointer.
+    let start = ui.ctx().data_mut(|data| {
+        if handle.drag_started() {
+            data.insert_temp(handle.id, was);
+        }
+        *data.get_temp_mut_or(handle.id, was)
+    });
+    let travel = ui.input(|input| {
+        input
+            .pointer
+            .press_origin()
+            .zip(input.pointer.latest_pos())
+            .map_or(egui::Vec2::ZERO, |(from, to)| to - from)
+    });
+    let (least, most) = bounds_of(widget, &at.style(target));
+    let asked = start + axis.along(travel) * sign;
+    let now = axis.along(held_within(
+        vec2(asked, asked),
+        (least.max(vec2(1.0, 1.0)), most),
+    ));
+    if (now - was).abs() < f32::EPSILON {
         return;
     }
-    let widget = &at.arena[target].widget;
-    let (least, most) = bounds_of(widget, &at.style(target));
-    let was = axis.along(vec2(widget.width, widget.height));
-    let held = held_within(
-        vec2(was + moved, was + moved),
-        (least.max(vec2(1.0, 1.0)), most),
-    );
-    let now = axis.along(held);
     let entity = at.arena[target].entity;
     at.edits.push((
         entity,

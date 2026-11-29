@@ -157,6 +157,10 @@ pub fn mark_saved(state: &mut editor::State) {
 // Position in the stack, not a latch: undoing back to the last save is clean
 // again, which a boolean set by every mutator could never say.
 pub fn dirty(state: editor::State) -> bool {
-    let stack = state.history;
+    stack_dirty(state.history)
+}
+
+/// Whether a history has steps past its save: a parked scene's too.
+pub fn stack_dirty(stack: History) -> bool {
     stack.saved < 0 || stack.past.len() != stack.saved
 }

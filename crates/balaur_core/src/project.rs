@@ -32,6 +32,7 @@ mod scene_keys;
 mod scene_walks;
 mod script_order;
 mod stamps;
+mod window_kinds;
 
 use crate::vocabulary::keys;
 use crate::vocabulary::words;
@@ -42,6 +43,7 @@ pub(crate) use scene_walks::{instantiate_main_scene, preload_scene, scene_ready,
 use script_order::children_first;
 use stamps::held_stamp_of;
 pub(crate) use stamps::hold_stamps;
+pub use window_kinds::{Orientation, Titlebar, WindowMode};
 
 /// The file that makes a directory a project.
 pub const MANIFEST: &str = "project.toml";
@@ -74,65 +76,6 @@ pub struct CheckSettings {
     pub strict: bool,
 }
 
-/// Which way up a phone may hold the game.
-///
-/// A device decides this before the game runs, so it is written into the
-/// export's own manifest rather than read at startup like the rest.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Orientation {
-    #[default]
-    Any,
-    Portrait,
-    Landscape,
-}
-
-impl Orientation {
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Any => "any",
-            Self::Portrait => words::window_modes::PORTRAIT,
-            Self::Landscape => words::window_modes::LANDSCAPE,
-        }
-    }
-
-    #[must_use]
-    pub fn parse(name: &str) -> Self {
-        match name {
-            words::window_modes::PORTRAIT => Self::Portrait,
-            words::window_modes::LANDSCAPE => Self::Landscape,
-            _ => Self::Any,
-        }
-    }
-}
-
-/// How a window opens, and what `window.set_window_mode` switches between.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub enum WindowMode {
-    #[default]
-    Windowed,
-    Maximized,
-    /// Borderless over the whole screen, at the desktop's own resolution.
-    Fullscreen,
-    /// The monitor's largest video mode. The web has none, so it is
-    /// borderless there.
-    Exclusive,
-}
-
-impl WindowMode {
-    #[must_use]
-    pub fn parse(name: &str) -> Option<Self> {
-        match name {
-            words::window_modes::WINDOWED => Some(Self::Windowed),
-            words::window_modes::MAXIMIZED => Some(Self::Maximized),
-            words::window_modes::FULLSCREEN => Some(Self::Fullscreen),
-            words::window_modes::EXCLUSIVE => Some(Self::Exclusive),
-            _ => None,
-        }
-    }
-}
-
 /// `[window]`: the window a windowed build opens, and how it is drawn.
 ///
 /// A headless run holds these and opens nothing, so a project states them
@@ -158,6 +101,7 @@ pub struct WindowSettings {
     pub orientation: Orientation,
     /// Run a frame only when something asks for one, and sleep between.
     pub low_processor: bool,
+    pub titlebar: Titlebar,
 }
 
 impl Default for WindowSettings {
@@ -170,6 +114,7 @@ impl Default for WindowSettings {
             mode: WindowMode::Windowed,
             orientation: Orientation::Any,
             low_processor: false,
+            titlebar: Titlebar::System,
         }
     }
 }
@@ -192,6 +137,8 @@ impl WindowSettings {
             mode: WindowMode::parse(&setting_string(eng, "window/mode")).unwrap_or(fallback.mode),
             orientation: Orientation::parse(&setting_string(eng, "window/orientation")),
             low_processor: setting_bool(eng, "window/low_processor", fallback.low_processor),
+            titlebar: Titlebar::parse(&setting_string(eng, "window/titlebar"))
+                .unwrap_or(fallback.titlebar),
         }
     }
 }

@@ -112,16 +112,25 @@ pub(crate) fn pump_input(app: &App, window: &Window) -> bool {
         }
         input.file_drop_event(path);
     }
-    // A chance to save, not a veto, and outside the borrow above: a handler
-    // reading input would re-enter that `RefCell`.
+    // Outside the borrow above: a handler reading input would re-enter that
+    // `RefCell`. A handler holds the close to ask about unsaved work first.
     drop(input);
     if closing {
-        if let Some(host) = app.engine.script_host() {
-            host.announce(balaur_core::hooks::ON_QUIT_REQUESTED, &[]);
-        }
-        app.engine.request_quit();
+        close_asked(app);
     }
     seen
+}
+
+/// The window was asked to close: every script hears it, and the app goes
+/// unless one held it. Only a hold asked while this close is heard counts.
+fn close_asked(app: &App) {
+    app.engine.take_quit_held();
+    if let Some(host) = app.engine.script_host() {
+        host.announce(balaur_core::hooks::ON_QUIT_REQUESTED, &[]);
+    }
+    if !app.engine.take_quit_held() {
+        app.engine.request_quit();
+    }
 }
 
 /// Whether the page runs on an Apple platform, where `cmd` is ⌘: a browser

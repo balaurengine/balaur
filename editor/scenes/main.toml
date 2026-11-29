@@ -65,6 +65,15 @@ face_gap = 4
 # The menu's rows, each named for the command it runs; `menu.bs` writes their
 # labels and chords from the command table.
 [[nodes]]
+id = "brand_projects"
+name = "projects"
+parent = "brand"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../..", value = "pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "item_menu"
+
+[[nodes]]
 id = "brand_palette"
 name = "palette"
 parent = "brand"
@@ -223,8 +232,8 @@ bindings = { rows = [{ event = "pointer_click", action = "call", target = "../..
 kind = "button"
 role = "tab_workspace"
 
-# The open documents, each a tab named for its document: the scene, and the
-# script and the bindings while they are open. Only those two close.
+# The open documents, a tab each from `scenes/items/doc_tab.toml` in the order
+# they opened: scenes, files, the selection's script and the bindings.
 [[nodes]]
 id = "head_docs"
 name = "Docs"
@@ -234,107 +243,6 @@ kind = "row"
 role = "toolbar_shell"
 [nodes.widget_layout]
 align_items = "center"
-
-[[nodes]]
-id = "doc_tab_scene"
-name = "scene"
-parent = "head_docs"
-[nodes.widget]
-kind = "row"
-role = "tile_tab"
-[nodes.widget_layout]
-align_items = "center"
-
-[[nodes]]
-id = "doc_pick_scene"
-name = "Pick"
-parent = "doc_tab_scene"
-bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../../../../..", value = "doc_picked" }] }
-[nodes.widget]
-kind = "button"
-role = "tab_label_bar"
-
-[[nodes]]
-id = "doc_tab_script"
-name = "script"
-parent = "head_docs"
-[nodes.widget]
-kind = "row"
-role = "tile_tab"
-[nodes.widget_layout]
-align_items = "center"
-
-[[nodes]]
-id = "doc_pick_script"
-name = "Pick"
-parent = "doc_tab_script"
-bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../../../../..", value = "doc_picked" }] }
-[nodes.widget]
-kind = "button"
-role = "tab_label_bar"
-
-[[nodes]]
-id = "doc_close_script"
-name = "Close"
-parent = "doc_tab_script"
-bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../../../../..", value = "doc_closed" }] }
-[nodes.widget]
-kind = "button"
-role = "icon_action_tab"
-text = ""
-tooltip = "Close"
-[nodes.widget_button]
-icon = "x-bold"
-
-[[nodes]]
-id = "doc_tab_events"
-name = "events"
-parent = "head_docs"
-[nodes.widget]
-kind = "row"
-role = "tile_tab"
-[nodes.widget_layout]
-align_items = "center"
-
-[[nodes]]
-id = "doc_pick_events"
-name = "Pick"
-parent = "doc_tab_events"
-bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../../../../..", value = "doc_picked" }] }
-[nodes.widget]
-kind = "button"
-role = "tab_label_bar"
-
-[[nodes]]
-id = "doc_close_events"
-name = "Close"
-parent = "doc_tab_events"
-bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../../../../..", value = "doc_closed" }] }
-[nodes.widget]
-kind = "button"
-role = "icon_action_tab"
-text = ""
-tooltip = "Close"
-[nodes.widget_button]
-icon = "x-bold"
-
-[[nodes]]
-id = "head_split"
-name = "split"
-parent = "head_strip"
-bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../../..", value = "pressed" }] }
-[nodes.widget]
-kind = "button"
-role = "tab_workspace"
-
-[[nodes]]
-id = "head_focus"
-name = "focus"
-parent = "head_strip"
-bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../../..", value = "pressed" }] }
-[nodes.widget]
-kind = "button"
-role = "tab_workspace"
 
 # What follows sits against the bar's right edge.
 [[nodes]]
@@ -367,6 +275,17 @@ role = "icon_action_primary"
 id = "head_stop"
 name = "stop"
 parent = "head_strip"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../../..", value = "pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "icon_action_primary"
+
+# While playing: the pointer picks nodes in the game instead of playing it.
+[[nodes]]
+id = "head_inspect"
+name = "inspect"
+parent = "head_strip"
+visible = false
 bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../../..", value = "pressed" }] }
 [nodes.widget]
 kind = "button"
@@ -452,7 +371,7 @@ name = "LeftTabsRow"
 parent = "left_tabs"
 [nodes.widget]
 kind = "row"
-role = "layout_dock"
+role = "layout_tabs"
 [nodes.widget_layout]
 align_items = "center"
 
@@ -464,7 +383,7 @@ name = "Tabs"
 parent = "left_tabs_row"
 [nodes.widget]
 kind = "row"
-role = "layout_dock"
+role = "layout_tabs"
 [nodes.widget_layout]
 align_items = "center"
 
@@ -484,7 +403,7 @@ name = "LeftTail"
 parent = "left_head"
 [nodes.widget]
 kind = "row"
-role = "layout_dock"
+role = "layout_tabs"
 [nodes.widget_layout]
 align_items = "center"
 
@@ -611,7 +530,7 @@ name = "RightTabsRow"
 parent = "right_tabs"
 [nodes.widget]
 kind = "row"
-role = "layout_dock"
+role = "layout_tabs"
 [nodes.widget_layout]
 align_items = "center"
 
@@ -623,7 +542,7 @@ name = "Tabs"
 parent = "right_tabs_row"
 [nodes.widget]
 kind = "row"
-role = "layout_dock"
+role = "layout_tabs"
 [nodes.widget_layout]
 align_items = "center"
 
@@ -643,7 +562,7 @@ name = "RightTail"
 parent = "right_head"
 [nodes.widget]
 kind = "row"
-role = "layout_dock"
+role = "layout_tabs"
 [nodes.widget_layout]
 align_items = "center"
 
@@ -715,18 +634,19 @@ parent = "railslot"
 [nodes.widget]
 kind = "row"
 # The handle keeps its own height: the row's is the handle and the gap below.
+# Centred over the rail, which is wider than the button.
 [nodes.widget_layout]
 align_items = "start"
+justify = "center"
 
-# The folded left dock's way back, on the rail's own sheet.
+# The folded left dock's way back: the bar's icon button, over the tools.
 [[nodes]]
 id = "rail_handle"
 name = "Handle"
 parent = "railtop"
 visible = false
 [nodes.widget]
-kind = "panel"
-role = "sheet_rail"
+kind = "row"
 
 [[nodes]]
 id = "rail_handle_open"
@@ -735,7 +655,7 @@ parent = "rail_handle"
 bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../..", value = "open_left" }] }
 [nodes.widget]
 kind = "button"
-role = "icon_action_caret"
+role = "icon_action_primary"
 
 # The rail is only as tall as its tools, so it takes the top of the slot
 # rather than the whole of it; `layout.bs` states the height.
@@ -744,7 +664,7 @@ id = "rail"
 name = "Rail"
 parent = "railslot"
 [nodes.widget]
-kind = "panel"
+kind = "column"
 role = "sheet_rail"
 
 # Filled down each column first, as many rows as the rail has room for.
@@ -825,7 +745,7 @@ name = "BottomTabsRow"
 parent = "bottom_tabs"
 [nodes.widget]
 kind = "row"
-role = "layout_dock"
+role = "layout_tabs"
 [nodes.widget_layout]
 align_items = "center"
 
@@ -837,7 +757,7 @@ name = "Tabs"
 parent = "bottom_tabs_row"
 [nodes.widget]
 kind = "row"
-role = "layout_dock"
+role = "layout_tabs"
 [nodes.widget_layout]
 align_items = "center"
 
@@ -857,7 +777,7 @@ name = "BottomTail"
 parent = "bottom_head"
 [nodes.widget]
 kind = "row"
-role = "layout_dock"
+role = "layout_tabs"
 [nodes.widget_layout]
 align_items = "center"
 
@@ -1079,8 +999,7 @@ role = "layout_split"
 interactive = false
 grow = 1
 
-# What is left of the canvas once the hooks list has taken its width. The
-# code pane and the scene share it; `layout.bs` decides how.
+# The canvas the code pane and the scene share; `layout.bs` decides how.
 [[nodes]]
 id = "stage"
 name = "Stage"
@@ -1105,6 +1024,239 @@ id = "stage_chrome"
 name = "Chrome"
 parent = "stage"
 instance = "scenes/panels/stage.toml"
+
+# A file that is not code, text, a scene or a model, shown as what it is: a
+# picture, a face, a sound, or its name and size. See scripts/viewer.bs.
+[[nodes]]
+id = "viewer"
+name = "Viewer"
+parent = "stage"
+script = { source = "scripts/panels/viewer.bs" }
+visible = false
+[nodes.widget]
+kind = "column"
+role = "sheet_doc"
+grow = 1
+
+[[nodes]]
+id = "viewer_head"
+name = "Head"
+parent = "viewer"
+[nodes.widget]
+kind = "row"
+role = "header_doc"
+[nodes.widget_layout]
+align_items = "center"
+
+[[nodes]]
+id = "viewer_title"
+name = "Title"
+parent = "viewer_head"
+[nodes.widget]
+kind = "label"
+role = "text_code_caption"
+
+[[nodes]]
+id = "viewer_info"
+name = "Info"
+parent = "viewer_head"
+[nodes.widget]
+kind = "label"
+role = "text_code_caption"
+grow = 1
+
+# The room a picture is centred in, and its frame, sized by the viewer to the
+# picture fitted or at its own pixels, the checker under what is see-through.
+[[nodes]]
+id = "viewer_picture"
+name = "Picture"
+parent = "viewer"
+visible = false
+[nodes.widget]
+kind = "column"
+grow = 1
+width_percent = 100.0
+interactive = false
+[nodes.widget_layout]
+align_items = "center"
+justify = "center"
+
+[[nodes]]
+id = "viewer_frame"
+name = "Frame"
+parent = "viewer_picture"
+[nodes.widget]
+kind = "stack"
+interactive = false
+padding = 0.0
+fill = "none"
+
+[[nodes]]
+id = "viewer_checker"
+name = "Checker"
+parent = "viewer_frame"
+[nodes.widget]
+kind = "image"
+anchor = "fill"
+[nodes.widget_image]
+image = "assets/checker.png"
+fit = "fill"
+
+[[nodes]]
+id = "viewer_shown"
+name = "Shown"
+parent = "viewer_frame"
+[nodes.widget]
+kind = "image"
+anchor = "fill"
+[nodes.widget_image]
+fit = "fill"
+
+[[nodes]]
+id = "viewer_sample"
+name = "Sample"
+parent = "viewer"
+visible = false
+[nodes.widget]
+kind = "column"
+role = "layout_form"
+
+[[nodes]]
+id = "viewer_sample_try"
+name = "Try"
+parent = "viewer_sample"
+bindings = { rows = [{ event = "emitted:value_changed", action = "call", target = "../..", value = "sample_typed" }] }
+[nodes.widget]
+kind = "text_field"
+role = "input_dock"
+[nodes.widget_field]
+placeholder = "Type to try the face"
+
+[[nodes]]
+id = "viewer_sample_large"
+name = "Large"
+parent = "viewer_sample"
+[nodes.widget]
+kind = "label"
+font_size = 32.0
+
+[[nodes]]
+id = "viewer_sample_medium"
+name = "Medium"
+parent = "viewer_sample"
+[nodes.widget]
+kind = "label"
+font_size = 18.0
+
+[[nodes]]
+id = "viewer_sample_small"
+name = "Small"
+parent = "viewer_sample"
+[nodes.widget]
+kind = "label"
+font_size = 12.0
+
+[[nodes]]
+id = "viewer_actions"
+name = "Actions"
+parent = "viewer"
+visible = false
+[nodes.widget]
+kind = "row"
+role = "layout_actions"
+[nodes.widget_layout]
+align_items = "center"
+
+[[nodes]]
+id = "viewer_fit"
+name = "fit"
+parent = "viewer_actions"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../..", value = "pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "chip"
+text = "Fit"
+
+[[nodes]]
+id = "viewer_actual"
+name = "actual"
+parent = "viewer_actions"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../..", value = "pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "chip"
+text = "100 %"
+
+[[nodes]]
+id = "viewer_double"
+name = "double"
+parent = "viewer_actions"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../..", value = "pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "chip"
+text = "200 %"
+
+[[nodes]]
+id = "viewer_play"
+name = "play"
+parent = "viewer_actions"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../..", value = "pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "chip"
+text = "Play"
+
+[[nodes]]
+id = "viewer_stop"
+name = "stop"
+parent = "viewer_actions"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../..", value = "pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "chip"
+text = "Stop"
+
+[[nodes]]
+id = "viewer_note"
+name = "Note"
+parent = "viewer"
+visible = false
+[nodes.widget]
+kind = "label"
+role = "text_note"
+
+# The centre with no document open: where to open one.
+[[nodes]]
+id = "empty_doc"
+name = "Empty"
+parent = "stage"
+visible = false
+[nodes.widget]
+kind = "column"
+role = "sheet_doc"
+grow = 1
+[nodes.widget_layout]
+align_items = "center"
+justify = "center"
+
+[[nodes]]
+id = "empty_doc_title"
+name = "Title"
+parent = "empty_doc"
+[nodes.widget]
+kind = "label"
+role = "text_heading"
+text = "No file open"
+
+[[nodes]]
+id = "empty_doc_note"
+name = "Note"
+parent = "empty_doc"
+[nodes.widget]
+kind = "label"
+role = "text_note"
+text = "Open a scene from the Scenes list, or a file from Assets."
 
 # A document tab whose rows are nodes fills this, over the whole stage: the
 # event bindings do. Hidden for the scene and for the code.
@@ -1193,44 +1345,6 @@ kind = "column"
 role = "list_doc"
 grow = 1
 
-# The file's engine-facing surface, beside the code. `layout.bs` writes 0 here
-# when it is closed, and its role's width when it opens.
-[[nodes]]
-id = "hooks"
-name = "Hooks"
-parent = "canvas"
-script = { source = "scripts/panels/hooks.bs" }
-[nodes.widget]
-kind = "panel"
-role = "sheet_hooks"
-
-[[nodes]]
-id = "hooks_title"
-name = "Title"
-parent = "hooks"
-[nodes.widget]
-kind = "label"
-role = "text_heading"
-text = "Hooks in file"
-
-[[nodes]]
-id = "hooks_pills"
-name = "Pills"
-parent = "hooks"
-[nodes.widget]
-kind = "column"
-role = "list_hooks"
-
-[[nodes]]
-id = "hooks_unsaved"
-name = "Unsaved"
-parent = "hooks"
-visible = false
-[nodes.widget]
-kind = "label"
-role = "text_caption_primary"
-text = "● unsaved · ⌘S"
-
 # The start screen, over the shell rather than inside it: its own root on the
 # same surface, drawn after, so it covers the editor and takes every click.
 [[nodes]]
@@ -1253,6 +1367,8 @@ parent = "manager"
 [nodes.widget]
 kind = "row"
 role = "header_manager"
+[nodes.widget_layout]
+align_items = "center"
 
 [[nodes]]
 id = "manager_tabs"

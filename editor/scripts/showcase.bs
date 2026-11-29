@@ -710,7 +710,7 @@ fn drop_file(sequence: Sequence, frame: int, fraction_x: float, fraction_y: floa
     click(sequence, frame, at_place("viewport", [fraction_x, fraction_y]), "import_next", {});
 }
 
-// The code pane taking the window: a node with a script, the Focus chip
+// The code pane taking the window: a node with a script, the code's Expand
 // folding the three docks away, and the shortcut putting them back.
 fn focusing(state: &mut editor::State, sequence: Sequence) {
     act_step(sequence, 1, "workspace", { "id": defs::WORKSPACE_SCRIPT });

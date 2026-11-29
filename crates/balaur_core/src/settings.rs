@@ -908,6 +908,7 @@ vsync = { type = "bool", host = true, default = true, order = 5, help = "Present
 msaa = { type = "int", host = true, default = 1, min = 1, max = 4, order = 6, help = "Samples per pixel. 1 is off and 4 is the only other count the renderer offers; it costs two render targets of four samples each." }
 max_fps = { type = "int", host = true, default = 0, min = 0, max = 1000, order = 7, applies = "restart", help = "The most frames a second the loop draws. Zero paces it against the tick instead, which is what vsync already does on a display that runs at the tick rate." }
 low_processor = { type = "bool", host = true, default = false, order = 8, applies = "restart", help = "Run a frame only while something asks for one: input, ui.request_repaint, a log line, a changed file, work finished on another thread, or simulation still under way. That is a timer or a task wait counting, a clip or a tween playing, a body awake, particles alive, a sound that will end, a replay or a match. With none of them the loop sleeps. What a tool or an app of still screens wants; a game that moves every frame gains nothing from it." }
+titlebar = { type = "enum", host = true, default = "system", options = ["system", "overlay", "unified"], order = 9, applies = "restart", help = "How a Mac draws the title bar: the system's own, or see-through with the content under it and only the window's buttons on top. overlay keeps the bar's height; unified is taller, as a window with a toolbar. window.titlebar says how much it covers. Other platforms draw the system's." }
 "#,
         ),
     );
