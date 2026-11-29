@@ -11,7 +11,7 @@ use words::layout_fields;
 const PICTURE: str = "Picture";
 const GRID_PICTURE: str = "assets/pixel_grid.png";
 // Texels one cell of the grid picture spans.
-const GRID_CELL: float = 16.0;
+const GRID_CELL: float = 8.0;
 // The scale past which a pixel's edges are drawn.
 const GRID_FROM: float = 8.0;
 

@@ -96,7 +96,7 @@ fn asset_section(state: &mut editor::State) {
 // What a file that is not an asset is: a line per fact, read off the file.
 fn file_section(state: &mut editor::State, facts: [[str]]) {
     for one in facts {
-        fixed_line(state, "@file.{one[0]}", form::Row {
+        fixed_line(state, "@file.{one[0]}.{one[1]}", form::Row {
             label: one[0],
             height: inspector::row_height(state),
             controls: [ui::Control { kind: ui::WIDGET_LABEL, role: roles::TEXT_NOTE, grow: 1, truncate: true, text: one[1], tooltip: one[1] }],

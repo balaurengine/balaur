@@ -374,7 +374,8 @@ const FONTS_FOLDER: str = "fonts";
 fn family_faces(state: editor::State, family: str) -> [str] {
     let out: [str] = [];
     let listed = fs::list(state.game_root + "/" + FONTS_FOLDER);
-    for name in util::list_or_empty(listed) {
+    for entry in util::list_or_empty(listed) {
+        let name = if entry.kind() == types::KIND_MAP { entry[fields::NAME] } else { entry };
         let rel = FONTS_FOLDER + "/" + name.as_str();
         let read = ui::font_info(state.game_root + "/" + rel);
         if read != nil && read.unwrap().family == family {

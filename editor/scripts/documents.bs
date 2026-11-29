@@ -138,6 +138,10 @@ pub fn open_path(state: &mut editor::State, rel: str) {
     let kind = kind_of(state, rel);
     if kind == SCENE || kind == MODEL {
         model::open_scene(state, rel);
+        // A model opens on what it holds, its contents in the Inspector.
+        if kind == MODEL {
+            selection::clear(state);
+        }
     } else {
         show_file(state, rel);
     }
