@@ -655,7 +655,7 @@ fn face_theme(dir: &std::path::Path) {
     std::fs::create_dir_all(dir.join("themes")).unwrap();
     std::fs::write(
         dir.join("themes/face.toml"),
-        "type = \"widget_theme\"\n\n[fonts]\nicon = \"fonts/Phosphor.ttf\"\n\n[roles.row]\ntext_align = \"start\"\n\n[roles.mark]\nicon_fill = \"#ffffff\"\n",
+        "type = \"widget_theme\"\n\n[fonts]\nicon = \"fonts/Phosphor.ttf\"\n\n[roles.row]\ntext_align = \"start\"\n\n[roles.mark]\nicon_fill = \"#ffffff\"\n\n[roles.avatar]\nicon_corner_radius = \"full\"\n",
     )
     .unwrap();
 }
@@ -819,6 +819,51 @@ fn a_picture_sits_on_its_role_s_plate() {
         _ => false,
     });
     assert!(plate, "no white disc under the picture");
+}
+
+// `icon_corner_radius = "full"` cuts a button's picture to a circle, with no
+// disc under it.
+#[test]
+fn a_role_cuts_a_button_s_picture_round() {
+    let (dir, app) = app();
+    face_theme(dir.path());
+    image::RgbaImage::from_pixel(8, 8, image::Rgba([200, 40, 120, 255]))
+        .save(dir.path().join("icon.png"))
+        .unwrap();
+    let button = |role: &str| {
+        let params = toml::toml! { kind = "button" text = "B" role = role theme = "themes/face.toml" x = 0.0 y = 0.0 widget_button = { image = "icon.png" } };
+        add_widget(&app, &params.into())
+    };
+    let round = button("avatar");
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let out = pass(&app, &ctx, vec![]);
+    let within = root_rect(&ctx, round);
+    let cut: Vec<_> = out
+        .shapes
+        .iter()
+        .filter_map(|s| match &s.shape {
+            egui::epaint::Shape::Rect(r) if r.brush.is_some() && within.contains_rect(r.rect) => {
+                Some(r.clone())
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(cut.len(), 1, "one picture drawn as a textured box");
+    let side = cut[0].rect.width().min(cut[0].rect.height());
+    assert!(side > 0.0, "the picture has a size: {:?}", cut[0].rect);
+    assert!(
+        (f32::from(cut[0].corner_radius.nw) - side / 2.0).abs() <= 1.0,
+        "a circle: corners {:?} on a side of {side}",
+        cut[0].corner_radius
+    );
+    let plates = out.shapes.iter().filter(|s| match &s.shape {
+        egui::epaint::Shape::Rect(r) => {
+            r.brush.is_none() && r.fill == egui::Color32::WHITE && within.contains_rect(r.rect)
+        }
+        _ => false,
+    });
+    assert_eq!(plates.count(), 0, "no disc under a cut picture");
 }
 
 // A `stack` lays its children over one another, each placed in the box by

@@ -590,6 +590,7 @@ pub(crate) mod keys {
     pub(crate) const DURATION: &str = "duration";
     pub(crate) const ROW_HEIGHT: &str = "row_height";
     pub(crate) const ICON_FILL: &str = "icon_fill";
+    pub(crate) const ICON_CORNER_RADIUS: &str = "icon_corner_radius";
     pub(crate) const VALUE: &str = "value";
     pub(crate) const SCROLL_OFFSET: &str = "scroll_offset";
     pub(crate) const WIDTHS: &str = "widths";

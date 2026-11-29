@@ -118,7 +118,7 @@ fn brand(state: &mut editor::State) -> Brand {
     }
     let logo = brand_logo(state);
     let found = if logo == "" {
-        Brand { logo: "assets/balaur-logo.png", name: "Balaur" }
+        Brand { logo: manager::LOGO, name: "Balaur" }
     } else {
         Brand { logo: logo, name: state.game_name }
     };
@@ -238,6 +238,7 @@ pub fn fill(state: &mut editor::State) {
     let mark = brand(state);
     let node = scene::root().get_node(BRAND_NODE);
     if node.is_valid() {
+        node.widget.role = if mark.logo == manager::LOGO { roles::ACTION_BRAND } else { roles::ACTION_BRAND_ICON };
         node.widget_button.image = mark.logo;
         node.widget.text = mark.name;
         node.widget_button.trailing_icon = icons::ui(icons::CARET_DOWN);

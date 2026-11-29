@@ -1,6 +1,8 @@
 // The theme roles a control wears.
 
 internal const ACTION: str = "action";
+internal const ACTION_BRAND: str = "action_brand";
+internal const ACTION_BRAND_ICON: str = "action_brand_icon";
 internal const ACTION_DOCK: str = "action_dock";
 internal const ACTION_DOCK_DANGER: str = "action_dock_danger";
 internal const ACTION_DOCK_QUIET: str = "action_dock_quiet";

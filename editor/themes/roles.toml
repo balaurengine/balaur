@@ -312,6 +312,31 @@ offset = [0, 1]
 [roles.action_brand.touch]
 height = "control_height_touch"
 
+# The brand when a project names its own icon: the icon cut round, with no
+# plate, which is for the engine's dark-inked mark.
+[roles.action_brand_icon]
+font = "heading"
+font_size = "font_size_title"
+font_weight = 600
+text_color = "text_default"
+icon_corner_radius = "full"
+fill = "bg_control"
+stroke_width = 1
+stroke = "border_default"
+corner_radius = "radius"
+height = "control_height_large"
+padding_x = 6
+gap = 0
+
+[roles.action_brand_icon.hover]
+fill = "bg_control_hover"
+
+[roles.action_brand_icon.active]
+offset = [0, 1]
+
+[roles.action_brand_icon.touch]
+height = "control_height_touch"
+
 [roles.action_dock]
 font_size = "font_size_small"
 font_weight = 600

@@ -142,6 +142,9 @@ pub struct Style {
     /// The disc a control's picture sits on, so a dark mark reads on a dark
     /// sheet.
     pub plate: Option<Color32>,
+    /// How round a control's picture is cut, in design pixels, as a role's
+    /// `icon_corner_radius`; `"full"` is infinite, a circle on a square picture.
+    pub picture_radius: Option<f32>,
     /// Where a control's content sits across it: `left` for a row, else centred.
     pub align: Option<SmolStr>,
     /// A control's picture, icon and caption side by side (`row`, unset) or
@@ -348,6 +351,7 @@ impl Style {
             slice,
             text_color: self.text_color.or(base.text_color),
             plate: self.plate.or(base.plate),
+            picture_radius: self.picture_radius.or(base.picture_radius),
             backdrop: self.backdrop.or(base.backdrop),
             align: self.align.clone().or_else(|| base.align.clone()),
             direction: self.direction.clone().or_else(|| base.direction.clone()),
@@ -692,6 +696,15 @@ impl Tokens {
     }
 }
 
+/// `icon_corner_radius`: a number, or `"full"` as infinite.
+fn picture_radius(body: &toml::Table, tokens: &Tokens) -> Option<f32> {
+    let value = body.get(k::ICON_CORNER_RADIUS)?;
+    if value.as_str() == Some(w::FULL) {
+        return Some(f32::INFINITY);
+    }
+    tokens.number(value)
+}
+
 /// One `[kind]` or `[roles.name]` table as a style, with its state tables
 /// read as styles over it.
 fn style_of(body: &toml::Table, tokens: &Tokens) -> Style {
@@ -728,6 +741,7 @@ fn style_of(body: &toml::Table, tokens: &Tokens) -> Style {
         slice: four_of(body.get(k::SLICE)),
         text_color: colour(k::TEXT_COLOR),
         plate: colour(k::ICON_FILL),
+        picture_radius: picture_radius(body, tokens),
         align: word(body, k::TEXT_ALIGN),
         direction: word(body, k::FLEX_DIRECTION),
         icon_size: number(k::ICON_SIZE)

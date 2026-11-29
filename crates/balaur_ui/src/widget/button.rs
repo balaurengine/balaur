@@ -600,12 +600,12 @@ fn paint_picture(
     let inner = egui::Rect::from_center_size(disc.center(), size);
     // A theme that names an `icon_color` tints the picture with it, the
     // way Godot's `icon_normal_color` dresses a button's icon.
-    painter.add(paint::picture(
-        texture,
-        inner,
-        egui::Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
-        style.icon_color.unwrap_or(Color32::WHITE),
-    ));
+    let uv = egui::Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+    let tint = style.icon_color.unwrap_or(Color32::WHITE);
+    painter.add(match style.picture_radius {
+        Some(radius) => paint::rounded_picture(texture, inner, uv, tint, radius),
+        None => paint::picture(texture, inner, uv, tint),
+    });
     disc.width() + face.gap
 }
 

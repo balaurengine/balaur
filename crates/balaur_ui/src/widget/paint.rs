@@ -855,6 +855,20 @@ pub(crate) fn picture(texture: TextureId, rect: Rect, uv: Rect, tint: Color32) -
     egui::Shape::image(texture, rect, uv, tint)
 }
 
+/// A picture cut to a rounded box, `radius` capped at half its shorter side.
+pub(crate) fn rounded_picture(
+    texture: TextureId,
+    rect: Rect,
+    uv: Rect,
+    tint: Color32,
+    radius: f32,
+) -> egui::Shape {
+    let radius = radius.min(rect.width().min(rect.height()) / 2.0);
+    egui::epaint::RectShape::filled(rect, radius, tint)
+        .with_texture(texture, uv)
+        .into()
+}
+
 pub(crate) fn group(shapes: Vec<egui::Shape>) -> egui::Shape {
     egui::Shape::Vec(shapes)
 }

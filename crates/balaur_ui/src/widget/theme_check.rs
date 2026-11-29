@@ -59,6 +59,7 @@ const KEYS: &[(&str, Shape)] = &[
     (k::TEXT_COLOR, Shape::Color),
     (k::ICON_FILL, Shape::Color),
     (k::ICON_COLOR, Shape::Color),
+    (k::ICON_CORNER_RADIUS, Shape::Radius),
     (k::OUTLINE_WIDTH, Shape::Number),
     (k::OUTLINE_OFFSET, Shape::Number),
     (k::DURATION, Shape::Number),
