@@ -164,6 +164,10 @@ enum Command {
         /// is. Only an `--offscreen` run reads it.
         #[arg(long, value_name = "WIDTHxHEIGHT")]
         size: Option<String>,
+        /// Aim the current 3D camera at everything the scene draws, every
+        /// frame: a picture of a model or a material nobody placed a camera for.
+        #[arg(long)]
+        frame: bool,
         /// Write one `<tick> <digest>` line per frame. Two runs whose traces
         /// differ diverged at the first differing line.
         #[arg(long, value_name = "PATH")]
@@ -490,6 +494,7 @@ fn dispatch(command: Command) -> Result<()> {
             touch,
             shot,
             size,
+            frame,
             trace_digest,
             timings,
             timings_json,
@@ -504,6 +509,7 @@ fn dispatch(command: Command) -> Result<()> {
             frames,
             shot,
             size,
+            frame,
             fixed_tick,
             watch,
             touch,
@@ -628,6 +634,7 @@ struct RunOpts {
     shot: Option<PathBuf>,
     /// An offscreen run's framebuffer, `WIDTHxHEIGHT`, over the project's window size.
     size: Option<String>,
+    frame: bool,
     fixed_tick: bool,
     /// A run with no window follows its files only when asked.
     watch: bool,
@@ -712,6 +719,7 @@ fn run_project(opts: &RunOpts) -> Result<()> {
         frames,
         shot,
         size,
+        frame,
         fixed_tick,
         watch,
         touch,
@@ -793,6 +801,11 @@ fn run_project(opts: &RunOpts) -> Result<()> {
     }
     if let Some(frames) = frames {
         add_frame_budget(&mut app, frames, shot.clone());
+    }
+    if *frame {
+        app.add_system(balaur::Stage::Last, |eng, _| {
+            balaur::render::frame_scene(eng);
+        });
     }
     let ran = if display == Display::Offscreen {
         // The game's own window size, so a shot is framed as a player sees it:

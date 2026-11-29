@@ -3,6 +3,7 @@
 
 use anim;
 use assetdoc;
+use cards;
 use center;
 use complete;
 use defs;
@@ -951,8 +952,12 @@ pub fn write_picture(state: &mut editor::State) {
     log::info("drawing a picture of {state.scene_rel}");
 }
 
-/// A picture the second run finished, or why it could not.
-pub fn picture_done(event: any) {
+/// A picture the second run finished, or why it could not; a card's is the
+/// Assets dock's.
+pub fn picture_done(state: &mut editor::State, event: any) {
+    if cards::heard(state, event) {
+        return;
+    }
     if event[fields::KIND] == WRITTEN {
         log::info("wrote " + event[project_fields::PATH].as_str());
     } else {

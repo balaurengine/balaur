@@ -2,6 +2,7 @@
 // own script, and these are the views and commands it asks the Editor for.
 
 use animedit;
+use cards;
 use defs;
 use docks;
 use documents;
@@ -72,6 +73,7 @@ pub class AssetsState {
     internal selected: str,
     renaming: bool,
     shown: Shown,
+    internal cards: cards::CardsState,
 }
 
 /// The cards the Assets panel shows, and the path and kind of each.
@@ -327,7 +329,7 @@ fn open_asset(state: &mut editor::State, relative_path: str) {
 /// The Assets dock's own state, hung on `state.assets`. `selected` is the card acted
 /// on by rename and delete; `renaming` swaps the breadcrumb for a field.
 pub fn assets_state() -> AssetsState {
-    AssetsState { directory: "", selected: "", renaming: false, shown: Shown { paths: [], is_folder: [] } }
+    AssetsState { directory: "", selected: "", renaming: false, shown: Shown { paths: [], is_folder: [] }, cards: cards::state() }
 }
 
 fn asset_path(state: editor::State, relative_path: str) -> str {
@@ -554,8 +556,15 @@ pub fn assets_view(state: &mut editor::State, query: str) -> AssetsView {
         if relative_path == state.assets.selected {
             picked = relative_path;
         }
-        // An image's card is the image; every other file keeps its icon.
-        let picture = if !listed && !is_directory && assets::kind_of(name) == asset_kinds::TEXTURE { asset_path(state, relative_path) } else { "" };
+        // An image's card is the image, a material's, a model's and a scene's
+        // a picture drawn of it; every other file keeps its icon.
+        let picture = if listed || is_directory {
+            ""
+        } else if assets::kind_of(name) == asset_kinds::TEXTURE {
+            asset_path(state, relative_path)
+        } else {
+            cards::picture(state, relative_path)
+        };
         items.push(ui::Item { icon: look.icon, label: name, note: if listed { "" } else { relative_path }, tint: tokens[ink].as_str(), key: relative_path, picture: picture });
         paths.push(relative_path);
         is_folder.push(is_directory);

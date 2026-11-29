@@ -1,6 +1,6 @@
-// The theme window: every colour, role and kind the worn theme holds, each
-// drawn as itself, with the keys of the one picked listed under it. A bundled
-// theme is read-only; a copy of it in the person's themes folder edits live.
+// The theme window: every colour, role and kind of the worn theme, or of a
+// game's `widget_theme` file, each drawn as itself with the picked one's keys
+// under it. A bundled theme is read-only; a copy edits live; a game's, unworn.
 
 use editor;
 use form;
@@ -77,6 +77,8 @@ pub class ThemewinState {
     internal said: str,
     internal demo: int,
     internal test: Test,
+    internal target: str,
+    internal game: any,
 }
 
 /// What `--state themeeditdemo` keeps to put back: the preferences file as it
@@ -169,12 +171,34 @@ pub fn state() -> ThemewinState {
         // Where `--state themeeditdemo` has got to; -1 when it is not running.
         demo: -1,
         test: Test { kept: nil, name: "" },
+        // The project file shown, "" for the editor's own theme, and its
+        // tokens worked out as the worn theme's are.
+        target: "",
+        game: nil,
     }
 }
 
 pub fn open(state: &mut editor::State) {
+    state.themewin.target = "";
+    show(state);
+}
+
+/// Open over a game's `widget_theme` file, `rel` in the project.
+pub fn open_file(state: &mut editor::State, rel: str) {
+    state.themewin.target = rel;
+    state.themewin.page = KINDS;
+    state.themewin.path = [];
+    show(state);
+}
+
+fn show(state: &mut editor::State) {
     window::show(state, ID);
     themeedit::load_own(state);
+}
+
+/// The tokens the window shows: the worn theme's, or the game file's.
+pub fn shown(state: editor::State) -> any {
+    if state.themewin.target == "" { state.theme } else { state.themewin.game }
 }
 
 /// Open on a page with one entry picked, for a screenshot or a self-test.
@@ -191,8 +215,10 @@ pub fn editable(state: editor::State) -> bool {
 
 /// Fill the sheet: what its script asks for when Theme is up.
 pub fn fill(state: &mut editor::State) {
+    themeedit::follow_file(state);
     let stacked = ui::window_size().x < STACK_BELOW;
-    let hosts = window::sheet_form(state, ID, "Theme", save_button(state));
+    let title = if state.themewin.target == "" { "Theme" } else { "Theme  ·  " + util::last_segment(state.themewin.target) };
+    let hosts = window::sheet_form(state, ID, title, save_button(state));
     if hosts == nil {
         return;
     }
@@ -231,15 +257,15 @@ fn on_save_clicked(state: &mut editor::State, data: any, _value: any) {
 
 fn page_title(state: editor::State, page: str) -> str {
     let count = if page == COLORS {
-        state.theme[COLORS].len()
+        shown(state)[COLORS].len()
     } else if page == SIZES {
-        state.theme[SIZES].len()
+        shown(state)[SIZES].len()
     } else if page == tabs::PROBLEMS {
         problems(state).len() + alike(state).len()
     } else if page == KINDS {
-        kind_names(state.theme[fields::DOC]).len()
+        kind_names(shown(state)[fields::DOC]).len()
     } else {
-        role_names(state.theme[fields::DOC], page).len()
+        role_names(shown(state)[fields::DOC], page).len()
     };
     let word = page.slice(0, 1).to_upper() + page.slice(1, page.len());
     "{word}  {count}"
@@ -346,7 +372,7 @@ fn alike(state: editor::State) -> [ui::ColorsApart] {
 }
 
 fn form_specs(state: editor::State) -> [form::Row] {
-    let doc = state.theme[fields::DOC];
+    let doc = shown(state)[fields::DOC];
     let out = head_specs(state);
     let page = state.themewin.page;
     if page == COLORS {
@@ -368,7 +394,10 @@ fn form_specs(state: editor::State) -> [form::Row] {
 }
 
 fn head_specs(state: editor::State) -> [form::Row] {
-    let name = state.theme[fields::NAME].as_str();
+    if state.themewin.target != "" {
+        return game_head_specs(state);
+    }
+    let name = shown(state)[fields::NAME].as_str();
     let own: any = state.themewin.own;
     let mine = editable(state);
     let controls: [ui::Control] = [
@@ -441,7 +470,7 @@ fn head_specs(state: editor::State) -> [form::Row] {
     }
     let tail = if state.themewin.dirty { "  ·  unsaved" } else { "" };
     out.push(note_spec(if mine {
-        "themes/{name}/{state.theme["half"]}.toml in the editor's data folder  ·  states only what differs from {theme::base_of(own)}{tail}"
+        "themes/{name}/{shown(state)["half"]}.toml in the editor's data folder  ·  states only what differs from {theme::base_of(own)}{tail}"
     } else {
         "Bundled with the editor, so it is read-only. Duplicate it to change a color or a role."
     }));
@@ -449,6 +478,31 @@ fn head_specs(state: editor::State) -> [form::Row] {
         out.push(note_spec(state.themewin.said));
     }
     out
+}
+
+// A game's theme: where it is, and the way back to the editor's own.
+fn game_head_specs(state: editor::State) -> [form::Row] {
+    let controls: [ui::Control] = [
+        ui::Control { kind: ui::WIDGET_ROW, grow: 1 },
+        ui::Control {
+            kind: ui::WIDGET_BUTTON,
+            role: roles::ACTION_FORM,
+            text: "Editor theme",
+            tooltip: "Show the theme the editor wears instead",
+            on_click: "handle", target: form::editor(),
+            data: { fields::FN: on_editor_theme_clicked },
+        },
+    ];
+    let out: [form::Row] = [form::Row { slot_role: roles::LAYOUT_ACTIONS, controls: controls }];
+    out.push(note_spec("{state.themewin.target} in the project  ·  each edit is written to it, one undo each, and the editor's own look stays as it is"));
+    if state.themewin.said != "" {
+        out.push(note_spec(state.themewin.said));
+    }
+    out
+}
+
+fn on_editor_theme_clicked(state: &mut editor::State, data: any, _value: any) {
+    open(state);
 }
 
 fn on_theme_picked(state: &mut editor::State, data: any, picked: any) {
@@ -492,7 +546,7 @@ fn note_spec(text: str) -> form::Row {
 fn color_specs(state: editor::State, doc: any, out: [form::Row]) {
     let mine = editable(state);
     let stated = util::map_or_empty(doc[COLORS]);
-    let colors = state.theme[COLORS];
+    let colors = shown(state)[COLORS];
     let ground = if colors[GROUND] == nil { "#000000" } else { colors[GROUND].as_str() };
     let names = SOURCES();
     for token in sorted_keys(colors) {
@@ -556,7 +610,7 @@ fn on_hex_submitted(state: &mut editor::State, data: any, text: any) {
 fn size_specs(state: editor::State, doc: any, out: [form::Row]) {
     let mine = editable(state);
     let stated = util::map_or_empty(doc[SIZES]);
-    for name in sorted_keys(state.theme[SIZES]) {
+    for name in sorted_keys(shown(state)[SIZES]) {
         out.push(form::Row {
             slot_role: roles::LAYOUT_ACTIONS,
             controls: [
@@ -564,7 +618,7 @@ fn size_specs(state: editor::State, doc: any, out: [form::Row]) {
                     kind: ui::WIDGET_NUMBER_FIELD,
                     role: roles::INPUT_NUMBER,
                     grow: 1,
-                    value: state.theme[SIZES][name].as_float(),
+                    value: shown(state)[SIZES][name].as_float(),
                     min: 0.0,
                     max: 200.0,
                     drag_speed: 1.0,
@@ -840,11 +894,11 @@ fn on_key_cleared(state: &mut editor::State, data: any, _value: any) {
 
 fn words_of(state: editor::State, key: str, value: any) -> [str] {
     if key == components::FONT {
-        sorted_keys(state.theme[project_fields::FONTS])
+        sorted_keys(shown(state)[project_fields::FONTS])
     } else if key == TEXT_ALIGN {
         [START, CENTER, "end"]
     } else if value.kind() == types::KIND_STRING && key_listed(key, SIZE_KEYS()) {
-        let names = sorted_keys(state.theme[SIZES]);
+        let names = sorted_keys(shown(state)[SIZES]);
         if key == CORNER_RADIUS {
             names.push("full");
         }
@@ -865,9 +919,9 @@ fn key_listed(key: str, items: [str]) -> bool {
 
 fn control_for(state: editor::State, doc: any, at: [str], key: str, value: any, mine: bool) -> [ui::Control] {
     if key_listed(key, COLOR_KEYS()) {
-        let resolved = state.theme[COLORS][value.as_str()];
+        let resolved = shown(state)[COLORS][value.as_str()];
         let hex = if resolved == nil { value } else { resolved };
-        let options = sorted_keys(state.theme[COLORS]);
+        let options = sorted_keys(shown(state)[COLORS]);
         return [
             ui::Control {
                 kind: ui::WIDGET_COLOR_PICKER,

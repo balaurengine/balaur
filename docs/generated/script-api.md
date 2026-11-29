@@ -63,8 +63,7 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`task`](#task) | 3 | 0 |
 | [`toml`](#toml) | 3 | 0 |
 | [`types`](#types) | 0 | 8 |
-| [`ui`](#ui) | 45 | 66 |
-| [`ui`](#ui) | 44 | 67 |
+| [`ui`](#ui) | 45 | 67 |
 | [`websocket`](#websocket) | 6 | 9 |
 | [`window`](#window) | 8 | 0 |
 
@@ -892,7 +891,7 @@ A picture of a project: its scene through its current camera, at its `[window]` 
 
 | Function | Signature |
 | --- | --- |
-| `write` | `(str, str) -> str?` |
+| `write` | `(str, str, picture::Options?) -> str?` |
 
 Every function here is the editor's, called only from a script of the editor, or one under a game's or an addon's `editor/` folder. A game's runtime does not have them, and `balaur check` refuses a call from any other file.
 

@@ -20,7 +20,7 @@ use crate::{Renderable3d, Shape3d, Solid};
 /// Every shape carries its size, and a mesh carries the box measured from its
 /// vertices when the asset resolved. `None` is a mesh whose asset would not
 /// load, which is also a mesh that draws nothing.
-fn local_box(renderable: &Renderable3d) -> Option<(Vec3, Vec3)> {
+pub(crate) fn local_box(renderable: &Renderable3d) -> Option<(Vec3, Vec3)> {
     let Some(solid) = renderable.shape.solid() else {
         // A mesh and a built shape are the two not centred on their own
         // origin: both carry the box measured from their vertices.

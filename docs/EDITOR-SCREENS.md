@@ -332,7 +332,7 @@ is the Inspector's.
 | `tileset` | tiles boxed by id, Collision, Terrains, Animation, layout | the tile or terrain clicked |
 | `material`, `camera_effects` | Preview opens a read-only scene (`#preview`) | the material's rows |
 | `text_style` | a sample in the style | its fields |
-| `widget_theme` | every kind in rest, hover, pressed, disabled, focus | its tokens |
+| `widget_theme` | every kind in rest, hover, pressed, disabled, focus; Open in Theme window | its tokens |
 | any other asset | its TOML beside | its fields, by schema or by value |
 
 An edit writes the file and is one step of the document's own undo
@@ -357,7 +357,7 @@ a dock emptied of tabs gives its room back to the stage.
 |---|---|---|---|
 | Output | `panels/output.bs` | timestamp · tag · message, filtered by level and a query | `01` |
 | Problems | `panels/problems.bs` | lint findings, errors first, each a clickable `file:line` | `10` |
-| Assets | `panels/assets.bs` | cards over a `res://` breadcrumb; new folder, rename, delete | `11`, `25` |
+| Assets | `panels/assets.bs`, `cards.bs` | cards over a `res://` breadcrumb, an image's the image, a material's, model's and scene's a picture drawn of it; new folder, rename, delete | `11`, `25` |
 | Timeline | `panels/timeline.bs` | the clip picker and chips, a lane per track, the curve view, the play bar; §5a | `15` |
 | State machine | `panels/statemachine.bs` | the machine's states as a graph or as rows, one nested level at a time | §5c |
 | Debugger | `panels/debugger.bs` | continue, over, into, out, the pause reason, frames and locals | `12` |
@@ -531,13 +531,15 @@ state draws the rows as a sheet, since no offscreen run can click a popup open.
 | Plugin window | `plugins.bs`, `panels/plugin.bs` | `19` | `test:plugin_docks` |
 | Showcase driver | `showcase.bs`: scripted input for the manual's clips | — | `show:<name>` |
 | Font sheet | `shell_checks::font_sheet`: every script the chain covers, the faces, the icon font | `28` | `font_sheet` |
-| Theme window | `themewin.bs` on `window::sheet_form`, pages down the side, each role drawn as itself | `42`, `43` | the mark menu's Theme, or `theme:<page>:<role>` |
+| Theme window | `themewin.bs` on `window::sheet_form`, pages down the side, each role drawn as itself | `42`, `43` | the mark menu's Theme, `theme:<page>:<role>`, or a `widget_theme` document's Open in Theme window (`test:game_theme`) |
 | Populate | `populate.bs` on `window::sheet_form`, one row per option of the layout picked | `44` | Populate… on a `multimesh3d` or `multimesh2d` section, or `populate` |
 | Changed on disk | `disk::fill` on `window::sheet_form`, a row per file with its two answers, and both for all | — | a file changed under unsaved edits, or `test:disk_changed` |
 
 A state is passed as `balaur edit --state <list>`. The theme window is the one
 sheet whose rows change the chrome around them: an edit to a user theme is worn
-at once, and a bundled theme is read-only.
+at once, and a bundled theme is read-only. Opened over a game's `themes/*.toml`
+it wears nothing: each edit is written to the file as one step of its
+document's undo, and the document's sheet draws it.
 
 ```
 ┌ Theme ────────────────────────────────────────────────────── Save  Close ┐

@@ -8,6 +8,7 @@ use documents;
 use editor;
 use form;
 use sheetedit;
+use themewin;
 use tilesetedit;
 use transport;
 use model;
@@ -51,6 +52,7 @@ const TEXT_ALONE: float = 100.0;
 pub const GRID: str = "grid";
 const SAMPLE_CHIP: str = "sample";
 const PREVIEW_CHIP: str = "preview";
+pub const THEME_WINDOW_CHIP: str = "theme_window";
 const SPHERE: str = "sphere";
 const BOX: str = "box";
 const PLANE: str = "plane";
@@ -227,6 +229,8 @@ fn chips(state: editor::State, kind: str) -> strip::Groups {
             groups.view = [strip::chip(PREVIEW_CHIP, "Preview", false, "Open the material on its shape, lit, in a tab of its own")];
         } else if own == asset_types::CAMERA_EFFECTS {
             groups.view = [strip::chip(PREVIEW_CHIP, "Preview", false, "Open a stock scene seen through these effects")];
+        } else if own == asset_types::WIDGET_THEME {
+            groups.view = [strip::chip(THEME_WINDOW_CHIP, "Open in Theme window", false, "Edit its colours, roles and kinds in the Theme window, written to this file")];
         }
         groups.right = [strip::text_chip(state.asset.text_on)];
         if draws_picture(own) {
@@ -409,6 +413,9 @@ pub fn strip_pressed(state: &mut editor::State, _group: str, key: str) {
         state.viewer.preview_shape = key;
     } else if key == PREVIEW_CHIP {
         model::open_scene(state, rel + documents::PREVIEW);
+        return;
+    } else if key == THEME_WINDOW_CHIP {
+        themewin::open_file(state, rel);
         return;
     }
     if key == strip::ZOOM_FIT {

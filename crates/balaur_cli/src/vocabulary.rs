@@ -94,6 +94,10 @@ pub(crate) mod words {
 #[allow(dead_code, reason = "a word's only reader may sit behind a feature")]
 pub(crate) mod keys {
     pub(crate) const NOTE: &str = "note";
+    pub(crate) const FRAME: &str = "frame";
+    pub(crate) const HEIGHT: &str = "height";
+    pub(crate) const OUTPUT: &str = "output";
+    pub(crate) const WIDTH: &str = "width";
     pub(crate) const APPLICATION: &str = "application";
     pub(crate) const DONE: &str = "done";
     pub(crate) const ERROR: &str = "error";

@@ -71,21 +71,59 @@ fn install_picture_api(m: &mut Module<Engine>) {
     m.module_doc(
         "A picture of a project: its scene through its current camera, at its `[window]` size, written to a PNG by a second process running `balaur run --offscreen --shot`.",
     );
+    m.records(&[(
+        "Options",
+        "{ output: string?, width: int?, height: int?, frame: bool? }",
+        "Where a picture goes and how it is framed: `output` an absolute PNG path, `width` and `height` its pixels in place of the project's `[window]` size, and `frame` aims the current 3D camera at everything the scene draws.",
+    )]);
     m.describe(&[
         (
             WRITE,
             &[],
-            "(project: string, scene: string) -> string?",
-            "Write a picture of the project at `project`, of `scene` (project-relative; its main scene when empty), as the files on disk say. Answers where the PNG will be: `[export] output`'s `picture` folder, or beside the project's manifest. The `picture_event` event reports it, `{ kind: \"written\", path }` or `{ kind: \"failed\", path, message }`. Nil where no second process can run, as in a browser tab.",
+            "(project: string, scene: string, options: Options?) -> string?",
+            "Write a picture of the project at `project`, of `scene` (project-relative or absolute; its main scene when empty), as the files on disk say. Answers where the PNG will be: `options.output`, else `[export] output`'s `picture` folder, else beside the project's manifest. The `picture_event` event reports it, `{ kind: \"written\", path }` or `{ kind: \"failed\", path, message }`. Nil where no second process can run, as in a browser tab.",
         ),
     ]);
-    m.function(WRITE, |eng: &Engine, (project, scene): (String, String)| {
-        Ok(
-            write(eng, Path::new(&project), &scene).map_or(Value::Nil, |path| {
-                Value::Str(path.to_string_lossy().into_owned())
-            }),
-        )
-    });
+    m.function(
+        WRITE,
+        |eng: &Engine, (project, scene, opts): (String, String, Option<Value>)| {
+            let asked = Asked::read(opts.as_ref());
+            Ok(
+                write(eng, Path::new(&project), &scene, &asked).map_or(Value::Nil, |path| {
+                    Value::Str(path.to_string_lossy().into_owned())
+                }),
+            )
+        },
+    );
+}
+
+/// What a caller's `Options` asked for.
+#[cfg_attr(
+    target_family = "wasm",
+    allow(dead_code, reason = "a tab starts no run to hand them to")
+)]
+struct Asked {
+    output: Option<PathBuf>,
+    size: Option<(i64, i64)>,
+    frame: bool,
+}
+
+impl Asked {
+    fn read(opts: Option<&Value>) -> Self {
+        let opt = |key| balaur::handler::opt(opts, key);
+        let whole = |key| match opt(key) {
+            Some(Value::Int(n)) if *n > 0 => Some(*n),
+            _ => None,
+        };
+        Self {
+            output: match opt(keys::OUTPUT) {
+                Some(Value::Str(path)) if !path.is_empty() => Some(PathBuf::from(path)),
+                _ => None,
+            },
+            size: whole(keys::WIDTH).zip(whole(keys::HEIGHT)),
+            frame: matches!(opt(keys::FRAME), Some(Value::Bool(true))),
+        }
+    }
 }
 
 /// Where a picture of `scene` lands: the folder `[export] output` names, or
@@ -103,15 +141,17 @@ fn output_of(project: &Path, scene: &str) -> PathBuf {
 }
 
 #[cfg(not(target_family = "wasm"))]
-fn write(eng: &Engine, project: &Path, scene: &str) -> Option<PathBuf> {
-    let output = output_of(
-        project,
-        &if scene.is_empty() {
-            main_scene_of(project)
-        } else {
-            scene.to_string()
-        },
-    );
+fn write(eng: &Engine, project: &Path, scene: &str, asked: &Asked) -> Option<PathBuf> {
+    let output = asked.output.clone().unwrap_or_else(|| {
+        output_of(
+            project,
+            &if scene.is_empty() {
+                main_scene_of(project)
+            } else {
+                scene.to_string()
+            },
+        )
+    });
     let exe = std::env::current_exe().ok()?;
     let mut command = std::process::Command::new(exe);
     command
@@ -124,6 +164,12 @@ fn write(eng: &Engine, project: &Path, scene: &str) -> Option<PathBuf> {
         .arg(&output);
     if !scene.is_empty() {
         command.arg("--scene").arg(scene);
+    }
+    if let Some((width, height)) = asked.size {
+        command.arg("--size").arg(format!("{width}x{height}"));
+    }
+    if asked.frame {
+        command.arg("--frame");
     }
     let state = eng.resource::<PictureState>();
     let state = state.borrow();
@@ -154,7 +200,7 @@ fn write(eng: &Engine, project: &Path, scene: &str) -> Option<PathBuf> {
 
 /// A tab cannot start a second process.
 #[cfg(target_family = "wasm")]
-fn write(_: &Engine, _: &Path, _: &str) -> Option<PathBuf> {
+fn write(_: &Engine, _: &Path, _: &str, _: &Asked) -> Option<PathBuf> {
     None
 }
 
