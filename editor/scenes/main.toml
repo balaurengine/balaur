@@ -1331,6 +1331,28 @@ interactive = false
 [nodes.widget_layout]
 justify = "center"
 
+[[nodes]]
+id = "viewer_wave_channels"
+name = "Channels"
+parent = "viewer_wave"
+[nodes.widget]
+kind = "column"
+role = "layout_form"
+interactive = false
+width_percent = 100.0
+
+# Where the sound is, a line over the waveform the play bar moves.
+[[nodes]]
+id = "viewer_wave_head"
+name = "Head"
+parent = "viewer_wave"
+[nodes.widget]
+kind = "row"
+fill = "primary_bg"
+absolute = true
+width = 2.0
+interactive = false
+
 # What an asset editor draws that is not a picture: rows, a sheet of widgets,
 # a waveform. Each editor fills it; see scripts/viewer.bs.
 [[nodes]]

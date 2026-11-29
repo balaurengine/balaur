@@ -9,12 +9,14 @@ use editor;
 use form;
 use sheetedit;
 use tilesetedit;
+use transport;
 use model;
 use signals;
 use strip;
 use util;
 use words::asset_types;
 use words::components;
+use words::dock_fields;
 use words::layout_fields;
 use words::tabs;
 
@@ -34,8 +36,6 @@ const BAR_HEIGHT: float = 64.0;
 const TEXT: str = "/Body/Text";
 const FOOT: str = "/Foot";
 
-const PLAY: str = "play";
-const STOP: str = "stop";
 const OPEN_TEXT: str = "open_text";
 
 const PANGRAM: str = "The quick brown fox jumps over the lazy dog";
@@ -79,7 +79,7 @@ pub fn fill(state: &mut editor::State) {
     util::set_visible(PANEL + NOTE, kind == documents::OTHER);
     util::set_visible(PANEL + WAVE, kind == documents::AUDIO);
     util::set_visible(PANEL + TEXT, asset && state.asset.text_on);
-    util::set_visible(PANEL + FOOT, false);
+    util::set_visible(PANEL + FOOT, kind == documents::AUDIO);
     strip::fill(PANEL + STRIP, chips(state, kind));
     if picture {
         canvas::frame(state, panel.get_node("Body/Main"), path, render::texture_size(path));
@@ -97,6 +97,7 @@ pub fn fill(state: &mut editor::State) {
     }
     if kind == documents::AUDIO {
         fill_wave(state, panel.get_node("Body/Main/Wave"), path);
+        fill_sound_bar(state, panel, path);
     }
     if kind == documents::OTHER {
         panel.get_node("Body/Main/Note/Says").widget.text = "{util::last_segment(rel)} · {weight(path)} · no editor for this kind of file";
@@ -171,7 +172,7 @@ fn fill_wave(state: &mut editor::State, wave: Node, path: str) {
     for at in 0..channels.len() {
         rows.push(scene::RepeatItem { key: "c{at}", scene: ROW_SCENE });
     }
-    let made = scene::repeat(wave, rows);
+    let made = scene::repeat(wave.get_node("Channels"), rows);
     for at in 0..channels.len() {
         let bars: [scene::RepeatItem] = [];
         for index in 0..channels[at].len() {
@@ -197,7 +198,6 @@ fn chips(state: editor::State, kind: str) -> strip::Groups {
     } else if kind == documents::FONT {
         groups.modes = [strip::chip(SAMPLE_CHIP, "Sample", !state.viewer_glyphs, "The face at three sizes"), strip::chip(GLYPHS_CHIP, "Glyphs", state.viewer_glyphs, "Every character the face holds")];
     } else if kind == documents::AUDIO {
-        groups.modes = [strip::chip(PLAY, "Play", false, "Play the sound"), strip::chip(STOP, "Stop", false, "Stop every sound")];
     } else if kind == documents::ASSET {
         let own = state.asset.type;
         if own == asset_types::SPRITE_SHEET {
@@ -406,11 +406,6 @@ pub fn strip_pressed(state: &mut editor::State, _group: str, key: str) {
     } else if key == strip::TEXT {
         state.asset.text_on = !state.asset.text_on;
         state.asset.text_error = "";
-    } else if key == PLAY {
-        audio::stop_all();
-        audio::play_file(state.game_root + "/" + rel);
-    } else if key == STOP {
-        audio::stop_all();
     }
     fill(state);
 }
@@ -497,4 +492,100 @@ pub fn model_facts(state: editor::State) -> [[str]] {
         out.push(["Clip " + clip.name, util::fixed(clip.length, 2) + " s"]);
     }
     out
+}
+
+/// What the sound viewer plays: the bar's state, the file it plays and the
+/// node `play_file` made for it, nil while nothing sounds.
+pub class SoundState {
+    internal bar: transport::Bar,
+    internal of: str,
+    internal playing: Node?,
+}
+
+pub fn sound_state() -> SoundState {
+    SoundState { bar: transport::Bar { playing: false, looping: false, time: 0.0, length: 0.0 }, of: "", playing: nil }
+}
+
+// The play bar under the waveform, and the playhead over it.
+fn fill_sound_bar(state: &mut editor::State, panel: Node, path: str) {
+    let held = state.sound;
+    if held.of != path {
+        stop_sound(state);
+        held.of = path;
+        let heard = audio::file_info(path);
+        let length = if heard == nil || heard.unwrap().seconds == nil { 0.0 } else { heard.unwrap().seconds.unwrap() };
+        held.bar = transport::Bar { playing: false, looping: false, time: 0.0, length: length };
+    }
+    let foot = panel.get_node("Foot");
+    transport::fill(state, foot, held.bar, sound_heard);
+    let wave = panel.get_node("Body/Main/Wave");
+    let room = ui::widget_rect(wave);
+    let head = wave.get_node("Head");
+    if room != nil && head.is_valid() && held.bar.length > 0.0 {
+        head.patch_component(components::WIDGET, { dock_fields::INSET: [room.unwrap().width * held.bar.time / held.bar.length - 1.0, 0.0, -1.0, 0.0] });
+    }
+}
+
+fn sound_heard(state: &mut editor::State, data: any, value: any) {
+    let held = state.sound;
+    let ask = transport::ask_of(data, value);
+    if ask.kind == transport::PLAY {
+        if held.bar.time >= held.bar.length {
+            held.bar.time = 0.0;
+        }
+        start_sound(state);
+        held.bar.playing = true;
+    } else if ask.kind == transport::PAUSE {
+        stop_sound(state);
+        held.bar.playing = false;
+    } else if ask.kind == transport::LOOP {
+        held.bar.looping = !held.bar.looping;
+        if held.bar.playing {
+            start_sound(state);
+        }
+    } else if ask.kind == transport::SEEK {
+        held.bar.time = ask.value;
+        if held.playing != nil {
+            held.playing.unwrap().sound.seek(ask.value);
+        }
+    } else if ask.kind == transport::SPEED {
+        held.bar.speed = ask.value;
+        if held.bar.playing {
+            start_sound(state);
+        }
+    }
+    fill(state);
+}
+
+fn start_sound(state: &mut editor::State) {
+    let held = state.sound;
+    stop_sound(state);
+    let node = audio::play_file(held.of, audio::PlayFileOptions { loop: held.bar.looping, pitch_scale: held.bar.speed });
+    held.playing = node;
+    if held.bar.time > 0.0 {
+        node.sound.seek(held.bar.time);
+    }
+}
+
+fn stop_sound(state: &mut editor::State) {
+    let held = state.sound;
+    if held.playing != nil {
+        audio::stop_all();
+        held.playing = nil;
+    }
+}
+
+/// A frame: a sound playing moves its playhead, and stops at its end.
+pub fn step(state: &mut editor::State, delta: float) {
+    let held = state.sound;
+    if !held.bar.playing {
+        return;
+    }
+    held.bar = transport::advance(held.bar, delta);
+    if !held.bar.playing {
+        stop_sound(state);
+    }
+    if up(state) {
+        fill(state);
+    }
 }

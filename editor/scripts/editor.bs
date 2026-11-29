@@ -358,6 +358,7 @@ pub class State {
     internal canvas: canvas::CanvasState,
     internal sheet: sheetedit::SheetState,
     internal tileset_edit: tilesetedit::TilesetState,
+    internal sound: viewer::SoundState,
     // Every play bar filled, by its path: what the space key plays.
     internal transports: { str: transport::Shown },
     internal debug: shell::DebugState,
@@ -484,6 +485,7 @@ pub fn fresh_state() -> State {
         canvas: canvas::state(),
         sheet: sheetedit::state(),
         tileset_edit: tilesetedit::state(),
+        sound: viewer::sound_state(),
         transports: {},
         debug: shell::debug_state(),
         events: events::state(),
