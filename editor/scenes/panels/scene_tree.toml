@@ -145,6 +145,7 @@ name = "Tree"
 parent = "panel"
 bindings = { rows = [
     { event = "emitted:value_changed", action = "call", target = "..", value = "tree_picked" },
+    { event = "emitted:activated", action = "call", target = "..", value = "tree_activated" },
     { event = "emitted:marked", action = "call", target = "/Editor", value = "tree_mark" },
 ] }
 [nodes.widget]

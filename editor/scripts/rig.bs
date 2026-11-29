@@ -7,7 +7,7 @@ use editor;
 use gizmo;
 use history;
 use model;
-use polygon;
+use polymirror;
 use ragdoll;
 use sceneedit;
 use selection;
@@ -19,7 +19,6 @@ use words::components;
 use words::fields;
 use words::inspector_fields;
 use words::panel_keys;
-use words::tabs;
 use words::theme_tokens;
 use words::tools;
 
@@ -32,6 +31,8 @@ pub class RigState {
     internal hover: int?,
     drag: int?,
     internal pose: Pose?,
+    internal tip: int?,
+    internal tip_moved: bool,
 }
 
 /// A bone being turned by a drag: its row, the pointer's angle about its
@@ -79,7 +80,7 @@ pub struct Was {
 /// The rig tool's own state, hung on `state.rig`. `drag` is the modifier target
 /// handle being moved.
 pub fn state() -> RigState {
-    RigState { hover: nil, drag: nil, pose: nil }
+    RigState { hover: nil, drag: nil, pose: nil, tip: nil, tip_moved: false }
 }
 
 const LINE_WIDTH: float = 2.4;
@@ -293,13 +294,10 @@ fn draw_bone_3d(spine: Geometry, color: [float]) {
     }
 }
 
-// Every bone, whenever rigging is what the user is doing: the Animate
-// workspace, the tool, painting weights, or a selected bone.
+// Every bone, in every workspace but the script's: a bone is a thing to see
+// and click, as a sprite is.
 pub fn draw(state: editor::State) {
-    let selected_bone = is_bone(model::selected_node(state));
-    let painting = state.tool == tools::POLYGON && state.polygon.mode == tabs::WEIGHTS;
-    let show = state.workspace == defs::WORKSPACE_ANIMATION || state.tool == tools::BONE || selected_bone || painting;
-    if !show {
+    if state.workspace == defs::WORKSPACE_SCRIPT {
         return;
     }
     let tokens = state.theme;
@@ -324,6 +322,9 @@ pub fn draw(state: editor::State) {
                     draw_bone_3d(spine, color);
                 }
                 label_bone(state, row, node, spine, color);
+                if state.mode2d && row == state.selected && node.has_component(components::BONE2D) && first_child_bone(state, row) == nil {
+                    render::draw_arc_2d(vec2(spine.tip[0], spine.tip[1]), HANDLE_PIXELS * viewport::world_per_pixel(), 0.0, math::TAU, LINE_WIDTH, util::as_color(color));
+                }
             }
         }
     }
@@ -544,7 +545,7 @@ fn in_frame(parent: Node, world_x: float, world_y: float) -> Vec2 {
 // The same name on the other side, or `None`. Shared spelling with the
 // Polygon tool's, so a bone and its weights mirror to the same place.
 pub fn mirror_name(path: str) -> str? {
-    polygon::mirror_name(path)
+    polymirror::mirror_name(path)
 }
 
 // Mirror every bone under the selection, handing each bone's rest to the one
@@ -719,8 +720,20 @@ pub fn update(state: &mut editor::State, over_viewport: bool, world_x: any, worl
         }
         return;
     }
+    if state.rig.tip != nil {
+        hold_tip(state, world_x.as_float(), world_y.as_float());
+        return;
+    }
     state.rig.hover = if over_viewport { pick(state, world_x, world_y) } else { nil };
     if !(over_viewport && input::mouse_just_pressed(input::MOUSE_BUTTON_LEFT)) {
+        return;
+    }
+    // A tip bone's tip is a handle of its own: a drag sets its length and angle.
+    let tip_or = pick_tip(state, world_x.as_float(), world_y.as_float());
+    if tip_or != nil {
+        shell::choose(state, tip_or.unwrap());
+        state.rig.tip = tip_or;
+        state.rig.tip_moved = false;
         return;
     }
     // A modifier's target handle wins over the bone under it: the handle is
@@ -738,6 +751,58 @@ pub fn update(state: &mut editor::State, over_viewport: bool, world_x: any, worl
         return;
     }
     add_bone(state, state.selected, world_x.as_float(), world_y.as_float());
+}
+
+/// The 2D tip bone whose tip is under the pointer, or nil: a bone with a
+/// child bone ends where the child starts, and the child is what is dragged.
+pub fn pick_tip(state: editor::State, world_x: float, world_y: float) -> int? {
+    let reach = PICK_PIXELS * viewport::world_per_pixel();
+    for row in 0..state.nodes.len() {
+        let found = state.nodes[row];
+        if !found.is_valid() || !found.has_component(components::BONE2D) || first_child_bone(state, row) != nil {
+            continue;
+        }
+        let spine = geometry(state, row);
+        if spine != nil && math::abs(spine.unwrap().tip[0] - world_x) < reach && math::abs(spine.unwrap().tip[1] - world_y) < reach {
+            return row;
+        }
+    }
+    nil
+}
+
+// The held tip follows the pointer until the button comes up; the drag is one
+// history step, opened by its first move.
+fn hold_tip(state: &mut editor::State, world_x: float, world_y: float) {
+    let row = state.rig.tip.unwrap();
+    if !input::mouse_down(input::MOUSE_BUTTON_LEFT) {
+        if state.rig.tip_moved {
+            history::commit(state);
+            signals::refill_inspector(state);
+        }
+        state.rig.tip = nil;
+        return;
+    }
+    set_tip(state, row, world_x, world_y);
+}
+
+/// Point tip bone `row` at a world point: its `length` reaches it and its
+/// `angle` turns to it, in the bone's own frame.
+pub fn set_tip(state: &mut editor::State, row: int, world_x: float, world_y: float) {
+    let found = model::node(state, row);
+    if !found.is_valid() || !found.has_component(components::BONE2D) {
+        return;
+    }
+    let origin = found.transform.global_position();
+    let reach_x = world_x - origin.x;
+    let reach_y = world_y - origin.y;
+    let scale = math::max(math::abs(found.transform.global_scale().x), 1e-6);
+    if !state.rig.tip_moved {
+        history::record(state, "set bone length");
+        state.rig.tip_moved = true;
+    }
+    found.bone2d.length = math::sqrt(reach_x * reach_x + reach_y * reach_y) / scale;
+    found.bone2d.angle = math::atan2(reach_y, reach_x) - found.transform.global_rotation_euler().z;
+    found.set_component(components::BONE2D, found.get_component(components::BONE2D));
 }
 
 /// Take hold of bone `row` at a world point, to turn it about its origin as

@@ -19,6 +19,11 @@ const DRAG: &str = "drag";
 // How far a tree row's caret reaches from its centre, as a share of the row.
 const CARET_REACH: f32 = 0.16;
 
+// A tree level's indent, as a share of the row's height, and the most of a
+// row's width every level together may take, so a deep row keeps its name.
+const INDENT_SHARE: f32 = 0.5;
+const MAX_INDENT_SHARE: f32 = 0.4;
+
 /// What a row view paints its parts with, past the ink and the face every
 /// widget has: the theme's `[colors]` where it names them, and the built-in
 /// look where it does not. A colour with no alpha draws nothing, which is how
@@ -558,8 +563,9 @@ fn row(ui: &mut egui::Ui, r: &Row<'_>) -> Hit {
     let plate = Brush::of(ui).slot();
     let mut at = rect.min.x;
     if r.depth > 0 {
-        guides(ui, rect.min, step, r.trail, r.ink.guide);
-        at += step * r.depth as f32;
+        let indent = indent_step(step, r.depth, rect.width());
+        guides(ui, rect.min, step, indent, r.trail, r.ink.guide);
+        at += indent * r.depth as f32;
     }
     if r.parent {
         // Interacted after the row, so a click on the caret is the caret's:
@@ -789,7 +795,18 @@ fn branches(items: &[Item], open: &[usize], depth_of: &impl Fn(&Item) -> usize) 
 /// The lines down an outline: a vertical while a branch still has rows below
 /// it, and a dash into the row itself. The last child of a branch gets the
 /// dash alone, so a run of corners does not read as a ladder.
-fn guides(ui: &egui::Ui, head: egui::Pos2, step: f32, trail: &[bool], ink: Color32) {
+/// One tree level's indent for a row `depth` deep in a row `width` wide:
+/// half a row, squeezed once every level together would pass the share of
+/// the width a deep row may give up.
+pub(crate) fn indent_step(step: f32, depth: usize, width: f32) -> f32 {
+    let share = step * INDENT_SHARE;
+    if depth == 0 {
+        return share;
+    }
+    share.min(width * MAX_INDENT_SHARE / depth as f32)
+}
+
+fn guides(ui: &egui::Ui, head: egui::Pos2, step: f32, indent: f32, trail: &[bool], ink: Color32) {
     let Some(own) = trail.len().checked_sub(1) else {
         return;
     };
@@ -803,12 +820,12 @@ fn guides(ui: &egui::Ui, head: egui::Pos2, step: f32, trail: &[bool], ink: Color
     // a wall of pipes.
     let pipe = trail.iter().position(|carries| *carries);
     for level in 0..own {
-        let x = head.x + (level as f32 + 0.5) * step;
+        let x = head.x + (level as f32 + 0.5) * indent;
         if pipe == Some(level) {
             Brush::of(ui).segment([pos2(x, head.y), pos2(x, head.y + step)], stroke);
         }
         // The dash leads in: from the pipe, or from where one would be.
-        Brush::of(ui).segment([pos2(x, middle), pos2(x + step * 0.42, middle)], stroke);
+        Brush::of(ui).segment([pos2(x, middle), pos2(x + indent * 0.42, middle)], stroke);
     }
 }
 

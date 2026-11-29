@@ -186,7 +186,7 @@ The frame, for any asset:
     edits in the inspector. A drag on a bone with the Rig tool turns it, as
     one `pose bone` step. A rename or a reparent moves the skins and inline
     clip tracks naming the bone; a clip kept in a file of its own keeps its
-    paths. `test:rig_sprite`, `docs/EDITOR-SCREENS.md` section 4g.
+    paths. `test:rig_sprite`, `docs/EDITOR-SCREENS.md` section 4i.
 
 ## Assets the editor makes
 

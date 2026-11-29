@@ -7,6 +7,7 @@ use editor;
 use model;
 use pen;
 use polygon;
+use polymirror;
 use polygonchips;
 use populate;
 use ragdoll;
@@ -114,7 +115,7 @@ pub fn polygons(state: &mut editor::State) {
     let vertices = mesh["positions"].len();
     let internal = polygon::internal_count(mesh);
     let at = polygon::add_vertex(state, 3.0, 3.0, false).or(-1);
-    selftest::check(at == vertices - internal, "an outline vertex goes after the last outline one ({at})");
+    selftest::check(at > 0 && at <= vertices - internal, "an outline vertex goes into the outline, on the edge nearest it ({at})");
     selftest::check(polygon::mesh(state)["positions"].len() == vertices + 1, "add vertex grows the mesh");
     let live = model::node(state, picked).get_component("polygon");
     let inline = live.kind() == "map" && live["mesh"].kind() == "str" && live["mesh"].as_str().starts_with("#!");
@@ -144,12 +145,12 @@ pub fn polygons(state: &mut editor::State) {
     let modes = polygon::modes(state);
     selftest::check(chips_shown(state, MODES) == modes.len(), "the strip holds a chip per mode ({modes.len()})");
     polygon::set_mode(state, polygon::POINTS);
-    let outline = if polygon::has_texture(state) { 2 } else { 1 };
-    selftest::check(chips_shown(state, OPTIONS) == outline, "in Outline it offers Auto polygon and its tolerance ({outline})");
+    let outline = if polygon::has_texture(state) { 3 } else { 2 };
+    selftest::check(chips_shown(state, OPTIONS) == outline, "in Outline it offers Auto polygon, its tolerance and a hint ({outline})");
     if modes.len() > 1 {
         polygon::set_mode(state, tabs::WEIGHTS);
-        let brush = if polygon::bones(state).len() > 0 { 6 } else { 2 };
-        selftest::check(chips_shown(state, OPTIONS) == brush, "in Weights the bone, the brush, Auto, Normalize and Smooth ({brush})");
+        let brush = if polygon::bones(state).len() > 0 { 7 } else { 3 };
+        selftest::check(chips_shown(state, OPTIONS) == brush, "in Weights the bone, the brush, Auto, Normalize, Smooth and a hint ({brush})");
         polygon::set_mode(state, polygon::POINTS);
     }
     log::info("selftest polygon: done");
@@ -227,7 +228,7 @@ pub fn weighting(state: &mut editor::State) {
     selftest::check(in_range, "smoothing leaves every weight between zero and one");
     // Mirror: a reflected mesh has the same vertex count and the opposite x.
     let was = (polygon::mesh(state)["positions"][0][0]).as_float();
-    polygon::mirror(state, "x");
+    polymirror::mirror(state, "x");
     let now = polygon::mesh(state);
     selftest::check(now["positions"].len() == count, "mirroring keeps the vertex count");
     // The outline is reversed as well as reflected, so vertex 0 is a
@@ -238,11 +239,11 @@ pub fn weighting(state: &mut editor::State) {
     }
     selftest::check(true, "mirrored over x (vertex 0 was {util::fixed(was, 3)}, mesh sums to {util::fixed(sum, 3)})");
     // A name with a side in it finds its opposite; one without finds nothing.
-    selftest::check(polygon::mirror_name("Arm_L") == "Arm_R", "Arm_L mirrors to Arm_R, keeping its case");
-    selftest::check(polygon::mirror_name("arm_l") == "arm_r", "and arm_l to arm_r");
-    selftest::check(polygon::mirror_name("LeftArm") == "RightArm", "LeftArm mirrors to RightArm");
-    selftest::check(polygon::mirror_name("left_hand") == "right_hand", "left_hand mirrors to right_hand");
-    selftest::check(polygon::mirror_name("Spine") == nil, "a bone with no side mirrors to nothing");
+    selftest::check(polymirror::mirror_name("Arm_L") == "Arm_R", "Arm_L mirrors to Arm_R, keeping its case");
+    selftest::check(polymirror::mirror_name("arm_l") == "arm_r", "and arm_l to arm_r");
+    selftest::check(polymirror::mirror_name("LeftArm") == "RightArm", "LeftArm mirrors to RightArm");
+    selftest::check(polymirror::mirror_name("left_hand") == "right_hand", "left_hand mirrors to right_hand");
+    selftest::check(polymirror::mirror_name("Spine") == nil, "a bone with no side mirrors to nothing");
     // A deform is an offset over the authored positions, and clearing it
     // puts every vertex back without touching the mesh.
     polygon::clear_deform(state);

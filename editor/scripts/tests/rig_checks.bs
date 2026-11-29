@@ -3,6 +3,7 @@
 
 use boneedit;
 use editor;
+use gizmo2d;
 use history;
 use model;
 use polygon;
@@ -58,6 +59,26 @@ fn BRUSH_AT() -> [float] {
 
 // How much of the stage's width a picture gives the sprite.
 const FILL: float = 0.6;
+
+// The example's nodes the checks find by name, and the names they write.
+const LIMB: str = "Limb";
+
+const THIGH: str = "Thigh";
+
+const LEG: str = "Leg";
+
+const HIP_LEG: str = "Hip/Leg";
+
+// How far above its origin the Limb's art reaches, in units: its outline runs
+// from 0 to 2.56.
+const LIMB_REACH: float = 2.0;
+
+// The `animation` component's keys the track check reads.
+const ANIMATION: str = "animation";
+
+const CLIPS: str = "clips";
+
+const TRACKS: str = "tracks";
 
 // How far the tip bone is turned, in radians.
 const POSE_TURN: float = 0.6;
@@ -176,6 +197,12 @@ pub fn step(state: &mut editor::State) {
         6 => {
             undo_and_move(state, run);
         }
+        7 => {
+            edit_mesh(state, run);
+        }
+        8 => {
+            hero_checks(state, run);
+        }
         _ => {
             close(state, run);
             finish(state);
@@ -280,6 +307,90 @@ fn undo_and_move(state: &mut editor::State, run: RigRun) {
     shell::choose(state, row_of(state, run.sprite));
     let named = polygon::bones(state)[1][project_fields::PATH].as_str();
     selftest::check(named == TIP, "a bone moved under the sprite keeps its weights (its skin names '{named}')");
+}
+
+// Points added on an edge and inside, a fill, and a pick deleted.
+fn edit_mesh(state: &mut editor::State, run: RigRun) {
+    shell::choose(state, row_of(state, run.sprite));
+    shell::set_tool(state, tools::POLYGON);
+    polygon::set_mode(state, polygon::POINTS);
+    let frame = polygon::world_frame(state).unwrap();
+    let count = polygon::mesh(state)[geometry_fields::POSITIONS].len();
+    let first = polygon::world_point(state, polygon::mesh(state), frame, 0);
+    let second = polygon::world_point(state, polygon::mesh(state), frame, 1);
+    let ends = [weights::weight_of(polygon::bones(state)[0], 0), weights::weight_of(polygon::bones(state)[0], 1)];
+    let at = polygon::add_vertex(state, (first[0] + second[0]) / 2.0, (first[1] + second[1]) / 2.0, false).or(-1);
+    selftest::check(at == 1, "a click beside an edge adds the point into that edge (at {at})");
+    let blended = weights::weight_of(polygon::bones(state)[0], 1);
+    selftest::check(math::abs(blended - (ends[0] + ends[1]) / 2.0) < 1e-4, "and gives it the mean of its ends' weights ({util::fixed(blended, 3)})");
+    polygon::fill(state);
+    let triangles = util::list_or_empty(polygon::mesh(state)[geometry_fields::POLYGONS]).len();
+    selftest::check(triangles == count + 1 - 2, "Triangulate fills an outline of {count + 1} points with {triangles} triangles");
+    let place = PLACE();
+    polygon::add_vertex(state, place[0], place[1], true);
+    let refilled = util::list_or_empty(polygon::mesh(state)[geometry_fields::POLYGONS]).len();
+    selftest::check(refilled == triangles + 2, "an inner point splits the triangle it falls in ({refilled})");
+    polygon::pick_vertex(state, 0, false);
+    polygon::pick_vertex(state, 2, true);
+    let before = polygon::mesh(state)[geometry_fields::POSITIONS].len();
+    polygon::remove_picked(state);
+    let after = polygon::mesh(state)[geometry_fields::POSITIONS].len();
+    selftest::check(after == before - 2 && !polygon::has_pick(state), "Delete takes the two picked points ({before} to {after})");
+    shell::undo(state);
+    let back = polygon::mesh(state)[geometry_fields::POSITIONS].len();
+    selftest::check(back == before, "and one undo puts both back ({back})");
+}
+
+fn named(state: editor::State, name: str) -> int {
+    for row in 0..state.nodes.len() {
+        if state.nodes[row].is_valid() && state.nodes[row].name() == name {
+            return row;
+        }
+    }
+    -1
+}
+
+// The example's own rig: its limb picked where it is drawn, a rename reaching
+// the clip's tracks, a tip dragged, and a new bone taken into the skin.
+fn hero_checks(state: &mut editor::State, run: RigRun) {
+    let limb = named(state, LIMB);
+    let foot = model::node(state, limb).transform.global_position();
+    selftest::check(limb >= 0 && gizmo2d::covering(state, limb, foot.x, foot.y + LIMB_REACH) != nil, "the Limb picks where it is drawn, {LIMB_REACH} units above its origin");
+    shell::choose(state, named(state, THIGH));
+    boneedit::rename(state, LEG);
+    selftest::check(aims_at(state, HIP_LEG), "renaming Thigh to Leg moves the clip's track to {HIP_LEG}");
+    shell::undo(state);
+    selftest::check(!aims_at(state, HIP_LEG), "and one undo moves it back");
+    let tip = row_of(state, run.tip);
+    shell::choose(state, tip);
+    let origin = run.tip.transform.global_position();
+    state.rig.tip_moved = false;
+    rig::set_tip(state, tip, origin.x, origin.y + 1.0);
+    history::commit(state);
+    let length = run.tip.bone2d.length;
+    let angle = run.tip.bone2d.angle + run.tip.transform.global_rotation_euler().z;
+    selftest::check(math::abs(length - 1.0) < 1e-3 && math::abs(angle - math::PI / 2.0) < 1e-3, "dragging Tip's tip sets its length and angle ({util::fixed(length, 2)}, {util::fixed(angle, 2)})");
+    rig::add_bone(state, row_of(state, run.root), PLACE()[0], PLACE()[1] - 0.5);
+    shell::choose(state, row_of(state, run.sprite));
+    shell::set_tool(state, tools::POLYGON);
+    polygon::set_mode(state, tabs::WEIGHTS);
+    let listed = polygon::bones(state).len();
+    selftest::check(listed == 3, "Weights takes a new bone into the skin on the way in ({listed})");
+}
+
+// Whether a track of an inline clip in the scene aims at `target`.
+fn aims_at(state: editor::State, target: str) -> bool {
+    for found in state.nodes {
+        let clips = util::map_or_empty(util::map_or_empty(util::map_or_empty(found.authored(ANIMATION))[panel_keys::LIBRARY])[CLIPS]);
+        for name in clips.keys() {
+            for track in util::list_or_empty(clips[name][TRACKS]) {
+                if track[inspector_fields::TARGET].as_str() == target {
+                    return true;
+                }
+            }
+        }
+    }
+    false
 }
 
 fn close(state: &mut editor::State, run: RigRun) {
