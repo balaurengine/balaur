@@ -55,6 +55,17 @@ const SPHERE: str = "sphere";
 const BOX: str = "box";
 const PLANE: str = "plane";
 const GLYPHS_CHIP: str = "glyphs";
+/// A channel chip's key is this and the channel `widget_image` takes;
+/// "" draws the colour.
+pub const CHANNEL_CHIP: str = "channel:";
+pub const RED: str = "r";
+pub const GREEN: str = "g";
+pub const BLUE: str = "b";
+pub const ALPHA: str = "a";
+pub const MIP_CHIP: str = "mip";
+/// A feature chip's key is this and the feature's tag.
+pub const FEATURE_CHIP: str = "feature:";
+const TURNED_OFF: str = "=0";
 const ROW_SCENE: str = "scenes/items/wave_row.toml";
 
 /// Whether the viewer is the document showing.
@@ -93,6 +104,10 @@ pub fn fill(state: &mut editor::State) {
     let sheet_bar = drawn && state.asset.type == asset_types::SPRITE_SHEET && sheetedit::picked_tag(state) != nil;
     util::set_visible(PANEL + FOOT, kind == documents::AUDIO || sheet_bar);
     strip::fill(PANEL + STRIP, chips(state, kind));
+    if kind != documents::IMAGE {
+        state.viewer.canvas.channel = "";
+        state.viewer.canvas.mip = 0;
+    }
     if kind == documents::IMAGE {
         canvas::frame(state, panel.get_node("Body/Main"), path, render::texture_size(path));
     }
@@ -104,6 +119,10 @@ pub fn fill(state: &mut editor::State) {
                 label.widget.font = path;
             }
             label.widget.text = if line == "Small" && state.viewer.sample == "" { GLYPHS } else { words };
+            let features = feature_rows(state);
+            if util::join(util::list_or_empty(label.widget_text.font_features), " ") != util::join(features, " ") {
+                label.widget_text.font_features = features;
+            }
         }
         fill_glyphs(panel.get_node("Body/Main/Sample/Column/Glyphs"), path, state.viewer.glyphs);
     }
@@ -206,10 +225,25 @@ fn fill_wave(state: &mut editor::State, wave: Node, path: str) {
 fn chips(state: editor::State, kind: str) -> strip::Groups {
     let groups = strip::empty();
     if kind == documents::IMAGE {
+        let channel = state.viewer.canvas.channel;
+        groups.modes = [
+            strip::chip(CHANNEL_CHIP, "RGB", channel == "", "The picture's colour over the checker"),
+            strip::chip(CHANNEL_CHIP + RED, "R", channel == RED, "The red channel alone, as grey"),
+            strip::chip(CHANNEL_CHIP + GREEN, "G", channel == GREEN, "The green channel alone, as grey"),
+            strip::chip(CHANNEL_CHIP + BLUE, "B", channel == BLUE, "The blue channel alone, as grey"),
+            strip::chip(CHANNEL_CHIP + ALPHA, "A", channel == ALPHA, "The alpha channel, as grey: white is opaque"),
+        ];
         groups.toggles = [strip::chip(GRID, "Grid", state.viewer.canvas.grid, "A line round each pixel once it is 8 screen pixels wide")];
+        let mip = state.viewer.canvas.mip;
+        groups.view = [strip::chip(MIP_CHIP, "Mip {mip}", mip > 0, "Step through the mip levels the import would make")];
         groups.right = strip::zoom_chips(canvas::shown_scale(state), canvas::fitted(state));
     } else if kind == documents::FONT {
         groups.modes = [strip::chip(SAMPLE_CHIP, "Sample", !state.viewer.glyphs, "The face at three sizes"), strip::chip(GLYPHS_CHIP, "Glyphs", state.viewer.glyphs, "Every character the face holds")];
+        let read = ui::font_info(state.game_root + "/" + state.file_rel);
+        let tags = if read == nil { [] } else { read.unwrap().features };
+        for tag in tags {
+            groups.toggles.push(strip::chip(FEATURE_CHIP + tag, tag, feature_on(state, tag), "The OpenType feature {tag} on the sample lines"));
+        }
     } else if kind == documents::AUDIO {
     } else if kind == documents::ASSET {
         let own = state.asset.type;
@@ -323,6 +357,8 @@ pub fn facts(state: editor::State) -> [[str]] {
         let pixel = if under == nil { nil } else { canvas::pixel_at(state, under.unwrap()) };
         out.push(["Pointer", if pixel == nil { "—" } else { "{pixel.unwrap().x as int}, {pixel.unwrap().y as int}" }]);
         out.push(["Pixels per unit", "{render::texture_pixels_per_unit(path)}"]);
+        let level = mip_size(pixels, state.viewer.canvas.mip);
+        out.push(["Mip level", "{state.viewer.canvas.mip} of {mip_levels(pixels) - 1} · {level.x as int} × {level.y as int}"]);
         if pixel != nil {
             let colour = render::texture_pixel(path, pixel.unwrap().x as int, pixel.unwrap().y as int);
             if colour != nil {
@@ -419,6 +455,24 @@ pub fn strip_pressed(state: &mut editor::State, _group: str, key: str) {
         canvas::zoom_chip(state, 1.0 / canvas::step());
     } else if key == SAMPLE_CHIP || key == GLYPHS_CHIP {
         state.viewer.glyphs = key == GLYPHS_CHIP;
+    } else if key.starts_with(CHANNEL_CHIP) {
+        state.viewer.canvas.channel = key.slice(CHANNEL_CHIP.len(), key.len());
+    } else if key == MIP_CHIP {
+        let pixels = render::texture_size(state.game_root + "/" + rel);
+        state.viewer.canvas.mip = (state.viewer.canvas.mip + 1) % mip_levels(pixels);
+        signals::inspector(state);
+    } else if key.starts_with(FEATURE_CHIP) {
+        let tag = key.slice(FEATURE_CHIP.len(), key.len());
+        let flipped: [str] = [];
+        for one in state.viewer.features {
+            if one != tag {
+                flipped.push(one);
+            }
+        }
+        if !util::contains(state.viewer.features, tag) {
+            flipped.push(tag);
+        }
+        state.viewer.features = flipped;
     } else if key == GRID {
         state.viewer.canvas.grid = !state.viewer.canvas.grid;
     } else if key == strip::TEXT {
@@ -426,6 +480,49 @@ pub fn strip_pressed(state: &mut editor::State, _group: str, key: str) {
         state.asset.text_error = "";
     }
     fill(state);
+}
+
+/// The levels an image's mip chain holds: itself, then each half the last,
+/// down to one pixel.
+pub fn mip_levels(pixels: Vec2) -> int {
+    let levels = 1;
+    let side = math::max(pixels.x, pixels.y) as int;
+    while side > 1 {
+        side /= 2;
+        levels += 1;
+    }
+    levels
+}
+
+/// Each side halved `level` times, never under one pixel.
+pub fn mip_size(pixels: Vec2, level: int) -> Vec2 {
+    let size = pixels;
+    for _ in 0..level {
+        size = vec2(math::max(1.0, math::floor(size.x / 2.0)), math::max(1.0, math::floor(size.y / 2.0)));
+    }
+    size
+}
+
+// The features a shaper turns on unasked: their chips start lit, and a
+// press turns one off with `=0`.
+fn on_unasked() -> [str] {
+    ["calt", "ccmp", "clig", "kern", "liga", "locl", "mark", "mkmk", "rlig"]
+}
+
+/// Whether a face's feature is on in the samples: one a shaper turns on
+/// unasked until its chip is pressed, any other once it is.
+pub fn feature_on(state: editor::State, tag: str) -> bool {
+    util::contains(on_unasked(), tag) != util::contains(state.viewer.features, tag)
+}
+
+// What the sample lines are shaped with: each pressed feature turned on, or
+// off where the shaper had it on.
+fn feature_rows(state: editor::State) -> [str] {
+    let out: [str] = [];
+    for tag in state.viewer.features {
+        out.push(if util::contains(on_unasked(), tag) { tag + TURNED_OFF } else { tag });
+    }
+    out
 }
 
 /// A number of the strip moved, by its key.
@@ -515,13 +612,15 @@ pub fn model_facts(state: editor::State) -> [[str]] {
 /// The viewer's own state, hung on `state.viewer`: the words a face is tried
 /// on (empty is its sample), whether the glyph grid shows, the shape a
 /// material previews on, the sound the waveform is of, a file "Open as text"
-/// put in the code sheet, and each picture editor's own.
+/// put in the code sheet, the face's features whose chips were pressed, and
+/// each picture editor's own.
 pub class ViewerState {
     internal sample: str,
     internal glyphs: bool,
     internal preview_shape: str,
     internal wave_of: str,
     internal text_forced: str,
+    internal features: [str],
     internal canvas: canvas::CanvasState,
     internal sheet: sheetedit::SheetState,
     internal tileset: tilesetedit::TilesetState,
@@ -535,6 +634,7 @@ pub fn state() -> ViewerState {
         preview_shape: SPHERE,
         wave_of: "",
         text_forced: "",
+        features: [],
         canvas: canvas::state(),
         sheet: sheetedit::state(),
         tileset: tilesetedit::state(),

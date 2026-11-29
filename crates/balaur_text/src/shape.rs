@@ -113,8 +113,8 @@ fn base_attrs<'a>(request: &RequestRef<'a>, font: &'a LoadedFont, em: f32) -> At
         .weight(Weight(font.weight_for(request.weight)))
         .style(request.slant.style())
         .stretch(font.settings.stretch.cosmic());
-    if !font.settings.features.is_empty() {
-        base = base.font_features(font.settings.font_features());
+    if !font.settings.features.is_empty() || !options.features.is_empty() {
+        base = base.font_features(font.settings.font_features(&options.features));
     }
     let spacing = crate::letter_spacing_for(request.text, request.letter_spacing);
     if spacing != 0.0 {

@@ -5,7 +5,7 @@ use balaur_core::Engine;
 use egui::{pos2, vec2};
 
 use crate::UiState;
-use crate::vocabulary::keys;
+use crate::vocabulary::{keys, words as w};
 
 /// A project image as an egui texture, cached by path, or a picture a script
 /// made from bytes, by its name.
@@ -44,38 +44,114 @@ pub(crate) fn texture_of(
     Ok(upload(&state, ctx, path, color, sampler))
 }
 
-/// `texture_of`, or with `pixelated` a copy of it whose texels stay square when
-/// enlarged, kept beside it under its own key.
-pub(crate) fn texture_sampled(
+/// How a picture is looked at past its own pixels: its texels kept square
+/// when enlarged, one channel alone as grey, and a smaller mip level.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct View<'a> {
+    pub(crate) pixelated: bool,
+    pub(crate) channels: &'a str,
+    pub(crate) mip_level: u32,
+}
+
+impl View<'_> {
+    fn plain(&self) -> bool {
+        !self.pixelated && self.channels.is_empty() && self.mip_level == 0
+    }
+}
+
+/// `texture_of`, or the copy a [`View`] asks for, kept beside it under a key
+/// of its own.
+pub(crate) fn texture_viewed(
     eng: &Engine,
     ctx: &egui::Context,
     path: &str,
-    pixelated: bool,
+    view: View<'_>,
 ) -> anyhow::Result<egui::TextureHandle> {
-    if !pixelated || crate::pictures::is_picture(path) {
+    if view.plain() || crate::pictures::is_picture(path) {
         return texture_of(eng, ctx, path);
     }
-    let key = format!("{path}{PIXELATED}");
+    let key = format!(
+        "{path}\u{0}{}\u{0}{}\u{0}{}",
+        view.pixelated, view.channels, view.mip_level
+    );
     let state = eng.resource::<UiState>();
-    // copy: a handle, which shares the texture it names.
-    let cached = state.borrow().textures.get(&key).cloned();
+    let cached = {
+        let mut held = state.borrow_mut();
+        forget_stale(eng, &mut held);
+        // copy: a handle, which shares the texture it names.
+        held.textures.get(&key).cloned()
+    };
     if let Some(found) = cached {
         return Ok(found);
     }
     let (bytes, settings) = read(eng, path)?;
     let mut sampler = options(&settings);
-    sampler.magnification = egui::TextureFilter::Nearest;
-    Ok(upload(
-        &state,
-        ctx,
-        &key,
-        decoded(&bytes, &settings)?,
-        sampler,
-    ))
+    if view.pixelated {
+        sampler.magnification = egui::TextureFilter::Nearest;
+    }
+    let color = if view.channels.is_empty() && view.mip_level == 0 {
+        decoded(&bytes, &settings)?
+    } else {
+        let rgba =
+            balaur_asset::pixels::decode(&bytes, &settings, balaur_asset::pixels::Alpha::Straight)?;
+        let size = [rgba.width() as usize, rgba.height() as usize];
+        let (size, raw) = viewed(size, rgba.into_raw(), view.channels, view.mip_level);
+        egui::ColorImage::from_rgba_unmultiplied(size, &raw)
+    };
+    Ok(upload(&state, ctx, &key, color, sampler))
 }
 
-/// What a pixelated copy's key ends with: no path holds it.
-const PIXELATED: &str = "\u{0}pixelated";
+/// Straight RGBA pixels at `mip_level`, each level half the last each way
+/// and a 2×2 average of it, with one channel spread to grey where `channels`
+/// names one.
+pub(crate) fn viewed(
+    mut size: [usize; 2],
+    mut raw: Vec<u8>,
+    channels: &str,
+    mip_level: u32,
+) -> ([usize; 2], Vec<u8>) {
+    for _ in 0..mip_level {
+        if size == [1, 1] {
+            break;
+        }
+        (size, raw) = halved(size, &raw);
+    }
+    let pick = match channels {
+        w::channel::RED => Some(0),
+        w::channel::GREEN => Some(1),
+        w::channel::BLUE => Some(2),
+        w::channel::ALPHA => Some(3),
+        _ => None,
+    };
+    if let Some(at) = pick {
+        for texel in raw.as_chunks_mut::<4>().0 {
+            let value = texel[at];
+            texel.copy_from_slice(&[value, value, value, u8::MAX]);
+        }
+    }
+    (size, raw)
+}
+
+fn halved([width, height]: [usize; 2], raw: &[u8]) -> ([usize; 2], Vec<u8>) {
+    let (half_w, half_h) = ((width / 2).max(1), (height / 2).max(1));
+    let mut out = Vec::with_capacity(half_w * half_h * 4);
+    for y in 0..half_h {
+        for x in 0..half_w {
+            let rows = [(2 * y).min(height - 1), (2 * y + 1).min(height - 1)];
+            let columns = [(2 * x).min(width - 1), (2 * x + 1).min(width - 1)];
+            for channel in 0..4 {
+                let mut sum = 0u32;
+                for row in rows {
+                    for column in columns {
+                        sum += u32::from(raw[(row * width + column) * 4 + channel]);
+                    }
+                }
+                out.push(((sum + 2) / 4) as u8);
+            }
+        }
+    }
+    ([half_w, half_h], out)
+}
 
 /// A picture decoding on a worker thread, and the sampler it goes up with.
 pub(crate) type Decoding = (
@@ -323,6 +399,38 @@ mod tests {
         assert_eq!(tiled.max, pos2(4.0, 2.0));
         let (clamped, _) = region_uv(native, [0.0, 0.0, 32.0, 16.0]);
         assert_eq!(clamped.max, pos2(1.0, 1.0));
+    }
+
+    #[test]
+    fn a_channel_view_draws_that_channel_alone_as_opaque_grey() {
+        let texel = vec![10, 20, 30, 40];
+        for (channel, grey) in [
+            (w::channel::RED, 10),
+            (w::channel::GREEN, 20),
+            (w::channel::BLUE, 30),
+            (w::channel::ALPHA, 40),
+        ] {
+            let (_, raw) = viewed([1, 1], texel.clone(), channel, 0);
+            assert_eq!(raw, vec![grey, grey, grey, u8::MAX], "{channel}");
+        }
+        assert_eq!(viewed([1, 1], texel.clone(), "", 0).1, texel);
+    }
+
+    #[test]
+    fn a_mip_level_halves_the_picture_by_averaging_down_to_one_texel() {
+        let raw = [
+            [0, 0, 0, 255],
+            [100, 0, 0, 255],
+            [0, 200, 0, 255],
+            [0, 0, 40, 255],
+        ]
+        .concat();
+        let (size, one) = viewed([2, 2], raw.clone(), "", 1);
+        assert_eq!(size, [1, 1]);
+        assert_eq!(one, vec![25, 50, 10, 255]);
+        let wide = [raw.clone(), raw.clone()].concat();
+        assert_eq!(viewed([4, 2], wide, "", 1).0, [2, 1]);
+        assert_eq!(viewed([2, 2], raw, "", 9).0, [1, 1]);
     }
 
     #[test]

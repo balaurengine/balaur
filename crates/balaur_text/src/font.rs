@@ -31,10 +31,15 @@ pub struct FontSettings {
 }
 
 impl FontSettings {
-    /// The features as cosmic-text takes them.
-    pub(crate) fn font_features(&self) -> cosmic_text::FontFeatures {
+    /// The features as cosmic-text takes them, with a text's own `over` them.
+    pub(crate) fn font_features(&self, over: &[Feature]) -> cosmic_text::FontFeatures {
         let mut features = cosmic_text::FontFeatures::new();
         for feature in &self.features {
+            if !over.iter().any(|own| own.tag == feature.tag) {
+                features.set(cosmic_text::FeatureTag::new(&feature.tag), feature.value);
+            }
+        }
+        for feature in over {
             features.set(cosmic_text::FeatureTag::new(&feature.tag), feature.value);
         }
         features

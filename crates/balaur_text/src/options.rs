@@ -383,6 +383,9 @@ pub struct Options {
     pub max_height: Option<f32>,
     /// Spaces between tab stops.
     pub tab_size: u16,
+    /// OpenType features set over the font's own, a tag the font sets too
+    /// taking this value.
+    pub features: Vec<Feature>,
 }
 
 pub static PLAIN: Options = Options {
@@ -399,6 +402,7 @@ pub static PLAIN: Options = Options {
     max_lines: 0,
     max_height: None,
     tab_size: 8,
+    features: Vec::new(),
 };
 
 impl Default for Options {
@@ -423,6 +427,7 @@ impl Options {
         (self.line_break, self.truncate_at, self.max_lines).hash(hasher);
         self.max_height.map(f32::to_bits).hash(hasher);
         self.tab_size.hash(hasher);
+        self.features.hash(hasher);
     }
 }
 
