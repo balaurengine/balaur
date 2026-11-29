@@ -369,14 +369,39 @@ fn patch(
 }
 
 /// A node on the walk: it, the widget laying it out, whose faces, the
-/// viewport it draws in, and the words the widgets above it put in force.
+/// viewport it draws in, the words the widgets above it put in force, and
+/// whether it is inside what the walk's scope takes whole.
 type Walked = (
     Entity,
     Option<usize>,
     balaur_text::FontProject,
     Option<usize>,
     Words,
+    bool,
 );
+
+/// The part of the forest a walk builds: all of it, for a pass; or the
+/// widgets above `top` and `top`'s whole subtree, for a measure between
+/// passes, `above` holding every node over `top`.
+#[derive(Clone, Copy)]
+enum Scope<'a> {
+    Whole,
+    Under {
+        top: Entity,
+        above: &'a rustc_hash::FxHashSet<Entity>,
+    },
+}
+
+impl Scope<'_> {
+    /// Whether the walk goes down to `child` from a node outside `top`'s
+    /// subtree.
+    fn reaches(self, child: Entity) -> bool {
+        match self {
+            Self::Whole => true,
+            Self::Under { top, above } => child == top || above.contains(&child),
+        }
+    }
+}
 
 /// The widget forest, in scene-tree order.
 ///
@@ -386,17 +411,67 @@ type Walked = (
 /// makes a row read left to right the way the scene reads top to bottom.
 fn forest(
     eng: &Engine,
-    mut arena: Vec<Placed>,
-    mut roots: Vec<usize>,
-    mut index_of: rustc_hash::FxHashMap<u64, usize>,
+    arena: Vec<Placed>,
+    roots: Vec<usize>,
+    index_of: rustc_hash::FxHashMap<u64, usize>,
     classes: [&'static str; 3],
+) -> Arena {
+    crate::widget::screens::forget();
+    walk(eng, (arena, roots, index_of), classes, Scope::Whole)
+}
+
+/// One widget's subtree with the widgets above it, between passes: an arena
+/// of its own, and where the widget sits in it. Each widget under it is shown
+/// as its nodes below the widget say, and the widget itself as if shown, so a
+/// fold measures what it would open to.
+pub(crate) fn under(eng: &Engine, top: Entity) -> Option<(Vec<Placed>, usize)> {
+    let mut above = rustc_hash::FxHashSet::default();
+    {
+        let world = eng.world();
+        let mut at = top;
+        while let Ok(parent) = world.get::<&balaur_core::scene::Parent>(at) {
+            at = parent.0;
+            above.insert(at);
+        }
+    }
+    let scope = Scope::Under { top, above: &above };
+    let empty = (Vec::new(), Vec::new(), rustc_hash::FxHashMap::default());
+    let (mut placed, _, index_of) = walk(eng, empty, pass_classes(), scope);
+    let index = *index_of.get(&top.to_bits().get())?;
+    let world = eng.world();
+    let shown_below = |mut at: Entity| {
+        while at != top {
+            if world
+                .get::<&balaur_core::scene::Appearance>(at)
+                .is_ok_and(|a| !a.visible)
+            {
+                return false;
+            }
+            let Ok(parent) = world.get::<&balaur_core::scene::Parent>(at) else {
+                return false;
+            };
+            at = parent.0;
+        }
+        true
+    };
+    // The walk lays the subtree out after `top`, in tree order.
+    for one in &mut placed[index..] {
+        one.widget.visible = one.draws_itself && one.widget.visible && shown_below(one.entity);
+    }
+    Some((placed, index))
+}
+
+fn walk(
+    eng: &Engine,
+    (mut arena, mut roots, mut index_of): Arena,
+    classes: [&'static str; 3],
+    scope: Scope<'_>,
 ) -> Arena {
     use balaur_core::scene::Children;
     let world = eng.world();
     // Refilled, not rebuilt: last pass's buffers hold room for about as many
     // nodes as this one has, so the walk pushes without growing.
     arena.clear();
-    crate::widget::screens::forget();
     roots.clear();
     index_of.clear();
     // The subtree drawing in the played content's faces, when it has faces
@@ -409,8 +484,10 @@ fn forest(
         balaur_text::FontProject::Host,
         None,
         Words::EMPTY,
+        matches!(scope, Scope::Whole),
     )];
-    while let Some((entity, owner, project, screen, above)) = stack.pop() {
+    while let Some((entity, owner, project, screen, above, inside)) = stack.pop() {
+        let inside = inside || matches!(scope, Scope::Under { top, .. } if top == entity);
         let project = if content_scope == Some(entity) {
             balaur_text::FontProject::Content
         } else {
@@ -466,7 +543,9 @@ fn forest(
         if let Ok(children) = world.get::<&Children>(entity) {
             // Pushed in reverse so the stack pops them in declaration order.
             for child in children.0.iter().rev() {
-                stack.push((*child, next_owner, project, next_screen, next_above));
+                if inside || scope.reaches(*child) {
+                    stack.push((*child, next_owner, project, next_screen, next_above, inside));
+                }
             }
         }
     }

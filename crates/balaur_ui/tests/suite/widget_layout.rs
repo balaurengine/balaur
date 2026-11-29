@@ -808,11 +808,49 @@ fn a_grown_child_still_says_what_it_asked_for() {
     settle(&app, &ctx);
     pass(&app, &ctx, vec![]);
     let drawn = balaur_ui::widget_rect(word).expect("it drew");
-    let asked = balaur_ui::natural_size(word).expect("it was laid out");
+    let asked = balaur_ui::natural_size(&app.engine, word).expect("it was laid out");
     assert!(drawn.width() > 300.0, "it grew: {drawn:?}");
     assert!(
         asked.x > 20.0 && asked.x < 150.0,
         "it asked for its words: {asked:?}"
+    );
+}
+
+// What a widget asks for is there to read at once after a write, as CSS's
+// max-content is: one added since the last pass, and one whose text changed
+// since, are measured on the spot.
+#[test]
+fn a_widget_says_what_it_asks_for_before_it_is_laid_out() {
+    let (_dir, app) = app();
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let row = add_widget(&app, &toml::toml! { kind = "row" x = 0.0 y = 0.0 }.into());
+    let word = add_child_widget(
+        &app,
+        row,
+        "Word",
+        &toml::toml! { kind = "button" text = "Quests" }.into(),
+    );
+    let short = balaur_ui::natural_size(&app.engine, row).expect("measured on the spot");
+    assert!(
+        short.x > 20.0 && short.y > 10.0,
+        "it asked for its words: {short:?}"
+    );
+    pass(&app, &ctx, vec![]);
+    let laid = balaur_ui::natural_size(&app.engine, row).expect("it was laid out");
+    assert!(
+        (laid.x - short.x).abs() < 1.0,
+        "the layout agrees: {short:?} {laid:?}"
+    );
+    add_widget_to(
+        &app,
+        word,
+        &toml::toml! { kind = "button" text = "Quests and treasure" }.into(),
+    );
+    let long = balaur_ui::natural_size(&app.engine, row).expect("measured again");
+    assert!(
+        long.x > short.x + 20.0,
+        "the new words are counted: {short:?} {long:?}"
     );
 }
 
@@ -1023,7 +1061,7 @@ fn a_row_says_what_it_asked_for() {
     let ctx = egui::Context::default();
     settle(&app, &ctx);
     pass(&app, &ctx, vec![]);
-    let asked = balaur_ui::natural_size(row).expect("it was laid out");
+    let asked = balaur_ui::natural_size(&app.engine, row).expect("it was laid out");
     assert!((asked.x - 128.0).abs() < 1.0, "50, 8 and 70: {asked:?}");
 }
 

@@ -298,6 +298,16 @@ impl Brush {
         Self(ui.painter().clone())
     }
 
+    /// A brush over the background of `ctx`, which draws nothing a pass
+    /// shows: what a measure between passes lays text out through.
+    pub(crate) fn unseen(ctx: &egui::Context) -> Self {
+        Self(egui::Painter::new(
+            ctx.clone(),
+            egui::LayerId::background(),
+            egui::Rect::EVERYTHING,
+        ))
+    }
+
     /// `ui`'s brush, cut to `rect` as well as to what `ui` already clips.
     pub(crate) fn clipped(ui: &egui::Ui, rect: Rect) -> Self {
         Self(ui.painter().with_clip_rect(rect.intersect(ui.clip_rect())))

@@ -6,10 +6,21 @@ use std::cell::RefCell;
 
 thread_local! {
     static PASS: RefCell<Option<egui::Context>> = const { RefCell::new(None) };
+    /// The context the last pass drew with, kept past it: its fonts are
+    /// bound, so a widget can be measured between passes.
+    static LAST: RefCell<Option<egui::Context>> = const { RefCell::new(None) };
 }
 
 pub(crate) fn enter_pass(ctx: &egui::Context) {
     PASS.with(|p| *p.borrow_mut() = Some(ctx.clone()));
+    LAST.with(|p| *p.borrow_mut() = Some(ctx.clone()));
+}
+
+/// The context of the pass in progress, else the last one's; `None` before
+/// any pass has drawn.
+pub(crate) fn last_ctx() -> Option<egui::Context> {
+    // copy: a handle, which shares the context it names.
+    LAST.with(|p| p.borrow().clone())
 }
 
 pub(crate) fn leave_pass() {

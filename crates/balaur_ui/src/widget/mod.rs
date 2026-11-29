@@ -27,6 +27,7 @@ pub(crate) mod kinds;
 pub(crate) mod layer;
 pub(crate) mod marks;
 pub(crate) mod measure;
+pub(crate) mod natural;
 pub(crate) mod node;
 pub(crate) mod numbers;
 pub(crate) mod paint;
