@@ -341,6 +341,19 @@ the node's own, and the root's children become the node's.
   one component spelled two ways. Structural edits inside an instance are
   refused, since the file has nowhere to put them.
 
+### Scene-unique names
+
+A node a scene file marks `unique = true` is found from any node of that
+file as `%Name` (`scene::find_node`, so `get_node`, a binding's `target` and
+a node-typed property alike), Godot's scene-unique names. Every node a file
+builds carries `scene::Owner`, the root of that build; the root carries
+`scene::UniqueNames`, its file's index. A prefab's root is both, so `%` read
+from it is its own file's, and a screen's names never reach into a part's.
+A scene made at run time is the root of its own file's build and owns no
+outer name. The index is kept on rename and free, and a hit is checked still
+under its root, so a node moved out of its scene is no longer found. Two
+unique nodes of one name in a file, or a unique root, refuse the load.
+
 ### Hot reload
 
 - The host watches the project (`notify`); on save the file recompiles. A

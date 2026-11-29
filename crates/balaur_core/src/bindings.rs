@@ -96,7 +96,8 @@ pub struct Binding {
     /// The condition as written, so the editor shows what the author typed.
     pub when_source: String,
     pub action: Action,
-    /// A node path relative to the bound node, or a variable name for the
+    /// A node path relative to the bound node (`%Name` its scene's unique
+    /// node), or a variable name for the
     /// variable actions. Empty means the bound node itself, and for `call`
     /// the nearest at or above it whose script has the method.
     pub target: String,
