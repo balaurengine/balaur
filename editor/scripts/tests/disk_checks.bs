@@ -6,6 +6,7 @@ use editor;
 use history;
 use model;
 use selftest;
+use settings;
 use shell;
 use util;
 use words::fields;
@@ -19,6 +20,10 @@ const HIDDEN_SCRIPT: str = "scripts/selftest_nested/.hidden/inner.bs";
 const PARENT: str = "parent";
 const OUTSIDE: str = "SelftestOutside";
 const OUTSIDE_AGAIN: str = "SelftestOutsideAgain";
+const AUDIO: str = "audio";
+const DEVICE: str = "device";
+const DEVICE_PATH: str = "audio/device";
+const PROBE_DEVICE: str = "selftest probe";
 
 /// `--state test:nested_files`: a scene or a script in a subfolder is listed
 /// with the rest, by its path, and one in a dot folder is not.
@@ -108,4 +113,27 @@ pub fn scene_on_disk(state: &mut editor::State) {
 
     fs::write(state.scene_path, before);
     log::info("selftest scene on disk: done");
+}
+
+/// `--state test:manifest_on_disk`: project.toml changed under the editor is
+/// taken up, a key taken out goes back to its default, and a setting that
+/// waits for the next start is named.
+pub fn manifest_on_disk(state: &mut editor::State) {
+    let text = fs::read(state.game_root + "/project.toml");
+    if text == nil {
+        log::info("script: manifest_on_disk skip, the project has no project.toml");
+        return;
+    }
+    let original = text.unwrap();
+    let edited = toml::parse(original);
+    let audio = util::map_or_empty(edited[AUDIO]);
+    audio[DEVICE] = PROBE_DEVICE;
+    edited[AUDIO] = audio;
+    let waiting = settings::manifest_heard(state, toml::encode(edited));
+    selftest::check(settings::get(DEVICE_PATH) == PROBE_DEVICE, "a key written into project.toml is taken up");
+    selftest::check(util::contains(waiting, DEVICE_PATH), "and one that waits for the next start is named: {waiting}");
+    let back = settings::manifest_heard(state, original);
+    selftest::check(settings::get(DEVICE_PATH) == "", "a key taken out goes back to its default");
+    selftest::check(util::contains(back, DEVICE_PATH), "and is named again");
+    selftest::check(settings::manifest_heard(state, original).len() == 0, "the same file again changes nothing");
 }

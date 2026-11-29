@@ -184,6 +184,59 @@ pub fn load_files(state: &mut editor::State) {
     apply(state);
 }
 
+/// Of a burst `files_changed` named, project.toml taken up when it is there.
+pub fn heard(state: &mut editor::State, paths: [any]) {
+    let path = state.game_root + "/project.toml";
+    let named = false;
+    for one in paths {
+        named = named || one.as_str() == path;
+    }
+    let text = if named { fs::read(path) } else { nil };
+    if text == nil {
+        return;
+    }
+    let waiting = manifest_heard(state, text.unwrap());
+    let listed = "";
+    for one in waiting {
+        listed = if listed == "" { one } else { listed + ", " + one };
+    }
+    if listed != "" {
+        log::warn("project.toml: {listed} takes effect once the project is opened again; the rest applies now");
+    }
+}
+
+/// project.toml as it is now on disk, `text`: a key taken out goes back to its
+/// default. Answers the paths that changed but wait for the next start.
+pub fn manifest_heard(state: &mut editor::State, text: str) -> [str] {
+    let after = toml::parse(text);
+    let before = state.settings.manifest;
+    if after == nil || after.kind() != types::KIND_MAP || (before != nil && toml::encode(before) == toml::encode(after)) {
+        return [];
+    }
+    let waiting: [str] = [];
+    for setting in settings::all() {
+        let path = setting.path;
+        if setting.scope != PROJECT || is_host(state, path) {
+            continue;
+        }
+        let was = if before == nil { nil } else { held(before, path) };
+        let now = held(after, path);
+        if "{was}" == "{now}" {
+            continue;
+        }
+        if now == nil {
+            settings::clear(path);
+        }
+        if !setting.applies_now {
+            waiting.push(path);
+        }
+    }
+    state.settings.manifest = after;
+    settings::merge_toml(toml::encode(run_part(state, after)));
+    apply(state);
+    waiting
+}
+
 // The editor's own settings are the person's, in the folder every project shares.
 pub fn preferences_path() -> str {
     util::editor_data() + "/editor.toml"

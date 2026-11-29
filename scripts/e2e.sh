@@ -141,6 +141,7 @@ EXAMPLE_STATES=(
   test:cached_reads                         # a read kept until the watcher names its file
   test:nested_files                         # scenes and scripts in subfolders are listed
   test:scene_on_disk                        # the open scene follows its file, edits kept
+  test:manifest_on_disk                     # project.toml edited by hand is taken up
   test:focus                                # the shell folds round the code
   test:fold                                 # a dock folded and opened keeps its tabs
   test:rig test:populate                    # a bone grown and keyed; a multimesh

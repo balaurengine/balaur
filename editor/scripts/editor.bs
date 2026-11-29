@@ -960,6 +960,7 @@ impl Editor {
             signals::changed(self.state, changes::ASSETS);
         }
         disk::heard(self.state, game);
+        settings::heard(self.state, game);
         let reread = disk::scene_heard(self.state, game);
         if reread != nil {
             self.node.call("scene_reread", reread.unwrap().text, reread.unwrap().fresh);
