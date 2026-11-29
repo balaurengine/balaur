@@ -473,8 +473,7 @@ fn project_rows(state: editor::State, column_width: float, rows: [any]) {
         let line = nodes[at].get_node(LINE);
         let name = line.get_node("Text/Name");
         name.widget.text = row[fields::NAME].as_str();
-        name.widget_button.icon = if gone { icons::panel(icons::PROBLEMS) } else { "" };
-        name.widget.tooltip = here;
+        nodes[at].widget.tooltip = here;
         line.get_node("Text/Path").widget.text = if gone { here + "  ·  disk not mounted" } else { here };
         line.get_node("Opened").widget.text = util::said_ago_since(row[fields::OPENED]);
         let shows = built != "" && !narrow(column_width);

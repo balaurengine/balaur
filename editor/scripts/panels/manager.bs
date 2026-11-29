@@ -48,7 +48,7 @@ impl Manager {
 
     /// A project's forget mark pressed.
     pub fn project_forgotten(_value: any, node: Node) {
-        self.editor.unwrap().manager_project_forgotten(node.parent().parent().name());
+        self.editor.unwrap().manager_project_forgotten(item_in(node, PROJECTS).name());
     }
 
     /// A card or its Open pressed, by the card's place.

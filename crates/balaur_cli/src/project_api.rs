@@ -636,10 +636,12 @@ fn open(eng: &Engine, home: &Path, path: &Path) -> Value {
 #[cfg(not(target_family = "wasm"))]
 fn relaunch(path: &Path) -> Result<()> {
     let exe = std::env::current_exe()?;
-    std::process::Command::new(exe)
-        .arg("edit")
-        .arg(path)
-        .spawn()?;
+    let mut command = std::process::Command::new(exe);
+    command.arg("edit").arg(path);
+    if let Some(editor) = crate::EDITOR_IN_USE.get() {
+        command.arg("--editor").arg(editor);
+    }
+    command.spawn()?;
     Ok(())
 }
 

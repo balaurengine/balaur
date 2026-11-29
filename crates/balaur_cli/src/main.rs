@@ -897,6 +897,11 @@ fn edit_project(opts: &EditOpts) -> Result<()> {
     };
     let editor_root =
         editor_project(editor.clone()).context("no editor project found; pass --editor <dir>")?;
+    let _ = EDITOR_IN_USE.set(
+        editor_root
+            .canonicalize()
+            .unwrap_or_else(|_| editor_root.clone()),
+    );
     let mut config = AppConfig::dev(editor_root.to_string_lossy().as_ref());
     config.script_args = vec![game.to_string_lossy().into_owned()];
     // The start screen is a start-up state like any other, so a caller that
@@ -964,6 +969,10 @@ fn edit_project(opts: &EditOpts) -> Result<()> {
     }
     ran
 }
+
+/// The editor this run edits with, which opening another project keeps: a
+/// new process left to find its own may take another, an installed build's.
+pub(crate) static EDITOR_IN_USE: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
 
 /// The project this binary runs as the editor: `--editor`, `BALAUR_EDITOR`,
 /// the one beside a downloaded build, else the one beside the engine sources.

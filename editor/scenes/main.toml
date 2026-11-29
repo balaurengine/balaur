@@ -1454,7 +1454,7 @@ name = "Projects"
 parent = "manager_page"
 [nodes.widget]
 kind = "column"
-role = "list_doc"
+role = "layout_split"
 
 # What a tab says above its cards: a copy under way, Forge being asked.
 [[nodes]]
