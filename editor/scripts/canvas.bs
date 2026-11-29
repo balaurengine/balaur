@@ -29,11 +29,19 @@ const LARGEST: float = 64.0;
 
 /// Left, right and middle, as `input::mouse_down` counts them.
 pub const LEFT_BUTTON: int = 0;
+pub const RIGHT_BUTTON: int = 1;
 pub const MIDDLE_BUTTON: int = 2;
+
+/// What `gesture` says the buttons did over the picture this frame.
+pub const PRESS: str = "press";
+pub const DRAG: str = "drag";
+pub const RELEASE: str = "release";
+pub const RIGHT_PRESS: str = "right_press";
 
 /// The canvas's own state: the scale picked (0 fits), the pan from the
 /// fitted centre, the pointer's last place, whether a drag pans, and the
-/// picture's own pixel size and where it was drawn.
+/// picture's own pixel size and where it was drawn, the room it is drawn in,
+/// and where a left drag started.
 pub class CanvasState {
     internal scale: float,
     internal pan: Vec2,
@@ -43,10 +51,12 @@ pub class CanvasState {
     internal pixels: Vec2,
     internal origin: Vec2,
     internal drawn: float,
+    internal room: [float],
+    internal press: Vec2?,
 }
 
 pub fn state() -> CanvasState {
-    CanvasState { scale: 0.0, pan: vec2(0.0, 0.0), pointer: nil, panning: false, grid: true, pixels: vec2(0.0, 0.0), origin: vec2(0.0, 0.0), drawn: 1.0 }
+    CanvasState { scale: 0.0, pan: vec2(0.0, 0.0), pointer: nil, panning: false, grid: true, pixels: vec2(0.0, 0.0), origin: vec2(0.0, 0.0), drawn: 1.0, room: [], press: nil }
 }
 
 /// Back to fitted and centred: what a newly shown picture starts at.
@@ -71,6 +81,7 @@ pub fn frame(state: &mut editor::State, host: Node, path: str, pixels: Vec2) {
         return;
     }
     let space = drawn.unwrap();
+    held.room = [space.x, space.y, space.width, space.height];
     let fit = math::min((space.width - 2.0 * FIT_MARGIN) / pixels.x, (space.height - 2.0 * FIT_MARGIN) / pixels.y);
     let scale = if held.scale > 0.0 { held.scale } else { fit };
     let before = held.drawn;
@@ -109,6 +120,60 @@ pub fn pixel_at(state: editor::State, at: Vec2) -> Vec2? {
     }
     vec2(math::floor(x), math::floor(y))
 }
+
+/// The picture's point under a point in the window, in its pixels and
+/// unrounded, on the picture or off it.
+pub fn point_at(state: editor::State, at: Vec2) -> Vec2 {
+    let held = state.viewer.canvas;
+    vec2((at.x - held.origin.x) / held.drawn, (at.y - held.origin.y) / held.drawn)
+}
+
+/// What the buttons did over the picture this frame: a left press, the drag
+/// it became and its release, or a right press, with the picture's points it
+/// ran from and to. Nil when nothing did.
+pub struct Gesture {
+    pub kind: str,
+    pub from: Vec2,
+    pub to: Vec2,
+}
+
+pub fn gesture(state: &mut editor::State) -> Gesture? {
+    let held = state.viewer.canvas;
+    let pointer = input::mouse_position();
+    let per_design = math::max(ui::pixels_per_design(), 0.01);
+    let place = vec2(pointer.x / per_design, pointer.y / per_design);
+    let to = point_at(state, place);
+    let room = held.room;
+    let over = room.len() == 4 && place.x >= room[0] && place.y >= room[1] && place.x < room[0] + room[2] && place.y < room[1] + room[3];
+    if held.press != nil {
+        let from = held.press.unwrap();
+        if input::mouse_down(LEFT_BUTTON) {
+            return Gesture { kind: DRAG, from: from, to: to };
+        }
+        held.press = nil;
+        return Gesture { kind: RELEASE, from: from, to: to };
+    }
+    if !over {
+        return nil;
+    }
+    if input::mouse_just_pressed(LEFT_BUTTON) {
+        held.press = to;
+        return Gesture { kind: PRESS, from: to, to: to };
+    }
+    if input::mouse_just_pressed(RIGHT_BUTTON) {
+        return Gesture { kind: RIGHT_PRESS, from: to, to: to };
+    }
+    nil
+}
+
+/// A handle's reach round a point, in the picture's pixels: the same few
+/// pixels on screen at any zoom.
+pub fn reach(state: editor::State) -> float {
+    HANDLE_REACH / math::max(state.viewer.canvas.drawn, SMALLEST)
+}
+
+// How near the pointer takes a handle, in design pixels.
+const HANDLE_REACH: float = 6.0;
 
 /// Where a pixel of the picture lands in the frame's own space.
 pub fn in_frame(state: editor::State, pixel: Vec2) -> Vec2 {
@@ -249,4 +314,16 @@ pub fn mark_at(marks: [Mark], pixel: Vec2) -> str {
         }
     }
     ""
+}
+
+/// The last mark under a pixel, the one drawn on top, by its key, or "".
+pub fn top_mark_at(marks: [Mark], pixel: Vec2) -> str {
+    let found = "";
+    for one in marks {
+        let rect = one.rect;
+        if pixel.x >= rect[0] && pixel.y >= rect[1] && pixel.x < rect[0] + rect[2] && pixel.y < rect[1] + rect[3] {
+            found = one.key;
+        }
+    }
+    found
 }

@@ -3,6 +3,7 @@
 
 use anim;
 use bonemap;
+use history;
 use editor;
 use model;
 use pen;
@@ -582,6 +583,43 @@ pub fn tiles_tool(state: &mut editor::State) {
     selftest::check(state.nodes.len() == before, "undoing everything removes both maps ({state.nodes.len()})");
     selftest::check(selftest::mirror_resolves(state), "the fully-undone scene resolves in the mirror");
     log::info("selftest tiles: done");
+}
+
+/// A map keeping its cells in a `.cells` file: the Tiles tool paints it,
+/// the file is written back, the node reads it again, and undo puts it back.
+pub fn tiles_cells(state: &mut editor::State) {
+    let rel = "selftest-map.cells";
+    let path = state.game_root + "/" + rel;
+    fs::write(path, "1 -1\n-1 2\n");
+    sceneedit::add_child(state);
+    let node = model::node(state, state.selected);
+    node.set_component("tilemap", {
+        "tileset": { "texture": "assets/cursor.png", "tile_size": 16.0, "columns": 4 },
+        "cells": { "kind": "file", "path": rel },
+        "pixels_per_unit": 16.0,
+    });
+    selftest::check(tiles::editable(state), "a map with a .cells file is paintable");
+    selftest::check(tiles::cell(state, 0, 0) == 1 && tiles::cell(state, 1, 1) == 2, "its cells are read from the file");
+    selftest::check(tiles::paint(state, 0, 1, 3), "painting writes a cell");
+    history::commit(state);
+    let text = fs::read(path).or("");
+    selftest::check(text == "1 -1\n3 2\n", "the file holds the painted rows ({text})");
+    let kept = util::map_or_empty(model::node(state, state.selected).authored("tilemap")["cells"]);
+    selftest::check(kept["kind"].as_str() == "file" && kept["path"].as_str() == rel, "the map still names its file");
+    let live = model::node(state, state.selected).tilemap.cell(0, 1);
+    selftest::check(live == 3, "the node reads the file again ({live})");
+    selftest::check(tiles::paint(state, 2, 0, 1), "painting past the edge grows the map");
+    let grown = fs::read(path).or("");
+    selftest::check(grown == "1 -1 1\n3 2 -1\n", "and the file grows with it ({grown})");
+    shell::undo(state);
+    let back = fs::read(path).or("");
+    selftest::check(back == "1 -1\n3 2\n", "undo puts the file back ({back})");
+    selftest::check(tiles::cell(state, 2, 0) == -1 && tiles::cell(state, 0, 1) == 3, "and the tool reads it back, not the rows it remembered");
+    shell::undo(state);
+    selftest::check(fs::read(path).or("") == "1 -1\n-1 2\n" && model::node(state, state.selected).tilemap.cell(0, 1) == -1, "and again, and the node reads it");
+    selftest::undo_all(state);
+    fs::remove(path);
+    log::info("selftest tiles cells: done");
 }
 
 /// The Pen over a `path2d`: anchors appended, a handle pulled, the loop

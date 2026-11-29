@@ -450,6 +450,19 @@ pub fn canvas_clicked(state: &mut editor::State, at: any) {
     fill(state);
 }
 
+// What the buttons did over the picture, to the asset editor showing.
+fn canvas_gesture(state: &mut editor::State) -> bool {
+    let own = state.asset.type;
+    if !assetdoc::showing(state) || (own != asset_types::SPRITE_SHEET && own != asset_types::TILESET) {
+        return false;
+    }
+    let said = canvas::gesture(state);
+    if said == nil {
+        return false;
+    }
+    if own == asset_types::SPRITE_SHEET { sheetedit::gestured(state, said.unwrap()) } else { tilesetedit::gestured(state, said.unwrap()) }
+}
+
 /// A button of the viewer's own, by its name.
 pub fn pressed(state: &mut editor::State, name: str) {
     if name == OPEN_TEXT {
@@ -626,6 +639,9 @@ fn stop_sound(state: &mut editor::State) {
 /// A frame: a sound playing moves its playhead, and stops at its end.
 pub fn step(state: &mut editor::State, delta: float) {
     if sheetedit::step(state, delta) && up(state) {
+        fill(state);
+    }
+    if canvas_gesture(state) {
         fill(state);
     }
     let held = state.viewer.sound;

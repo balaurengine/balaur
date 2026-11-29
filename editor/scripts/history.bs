@@ -8,6 +8,7 @@ use geometry;
 use model;
 use sceneedit;
 use signals;
+use tiles;
 use util;
 use words::fields;
 use words::project_fields;
@@ -159,6 +160,7 @@ fn restore(state: &mut editor::State, into: [Step], from: [Step]) -> str? {
     if files.len() > 0 {
         geometry::files_restored(state);
         datadoc::files_restored(state);
+        tiles::files_restored(state);
     }
     if top.assets != nil && blocks_text(top.assets) != blocks_text(state.scene_doc[project_fields::ASSETS]) {
         state.scene_doc[project_fields::ASSETS] = top.assets;

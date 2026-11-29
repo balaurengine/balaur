@@ -1,6 +1,5 @@
-// Asset documents: New makes one of each type; a record type's rows write
-// the file under an undo of its own; the text beside replaces it; and the
-// sprite sheet and tile set editors cut their texture and pick its parts.
+// Asset documents: New, rows, undo and the text beside; the sheet and tile
+// set editors cut, pick, drag slices, edit collision and paint terrains.
 
 use assetdoc;
 use center;
@@ -11,10 +10,13 @@ use inspector;
 use selftest;
 use sheetedit;
 use shell;
+use canvas;
 use tilesetedit;
 use strip;
+use util;
 use viewer;
 use words::asset_types;
+use words::datatypes;
 use words::tabs;
 
 const FRICTION: str = "friction";
@@ -27,6 +29,16 @@ const FULL: str = "full";
 const PICTURE: str = "interface/assets/cursor.png";
 const COPIED: str = "selftest-sheet.png";
 const CELL: float = 8.0;
+const SLICES: str = "slices";
+const SLICE: str = "slice";
+const RECT: str = "rect";
+const CENTER: str = "center";
+const PIVOT: str = "pivot";
+const TERRAINS: str = "terrains";
+const QUARTERS: str = "quarters";
+const FIRST_TILE: str = "first_tile";
+// Drawn this many times over, a handle reaches less than a pixel.
+const ZOOMED: float = 8.0;
 
 pub fn asset_docs(state: &mut editor::State) {
     let types = assets::types();
@@ -99,8 +111,53 @@ fn sprite_sheet(state: &mut editor::State) {
     selftest::check(inspector::line_named(state, assetdoc::COMPONENT + ".duration") != nil, "and the Inspector shows its duration");
     sheetedit::pressed(state, "new_tag");
     selftest::check(assetdoc::get(state, [TAGS, "tag", "from"]).as_int() == 0, "+ Tag makes a tag over the frame picked");
+    slice_drags(state);
     documents::close(state, documents::file_id(rel));
     fs::remove(state.game_root + "/" + rel);
+}
+
+// One drag each on a slice, its pivot, its centre's corner, its centre and
+// its own corner; each lands in whole pixels and is one undo.
+fn slice_drags(state: &mut editor::State) {
+    sheetedit::pressed(state, "new_slice");
+    selftest::check(state.viewer.sheet.mode == SLICES && state.asset.focus.len() == 2 && state.asset.focus[1].as_str() == SLICE, "+ Slice makes a slice and picks it");
+    assetdoc::set(state, [SLICES, SLICE, CENTER], [2, 2, 4, 4]);
+    assetdoc::set(state, [SLICES, SLICE, PIVOT], [4, 4]);
+    let was_scale = state.viewer.canvas.drawn;
+    state.viewer.canvas.drawn = ZOOMED;
+    drag(state, vec2(1.0, 1.0), [vec2(2.5, 1.2), vec2(4.0, 4.0)], [SLICES, SLICE, RECT], [3, 3, 8, 8], "a drag inside the slice moves its rect");
+    drag(state, vec2(7.0, 7.0), [vec2(9.0, 8.0)], [SLICES, SLICE, PIVOT], [6, 5], "a drag on the pivot moves the pivot");
+    drag(state, vec2(9.0, 9.0), [vec2(10.0, 10.0)], [SLICES, SLICE, CENTER], [2, 2, 5, 5], "a drag on the centre's corner sizes the centre");
+    drag(state, vec2(6.0, 6.0), [vec2(9.0, 6.0)], [SLICES, SLICE, CENTER], [3, 2, 5, 5], "a drag inside the centre moves it, kept inside the slice");
+    drag(state, vec2(11.0, 11.0), [vec2(13.0, 12.0)], [SLICES, SLICE, RECT], [3, 3, 10, 9], "a drag on the slice's corner sizes it");
+    shell::undo(state);
+    selftest::check(ints(assetdoc::get(state, [SLICES, SLICE, RECT])) == "3 3 8 8", "one undo takes the whole last drag back");
+    state.viewer.canvas.drawn = was_scale;
+}
+
+// A press at `from`, moves through `to` and a release: what lands at `path`,
+// and that it cost one undo.
+fn drag(state: &mut editor::State, from: Vec2, to: [Vec2], path: [any], wanted: [int], says: str) {
+    let steps = state.asset.past.len();
+    let took = sheetedit::gestured(state, canvas::Gesture { kind: canvas::PRESS, from: from, to: from });
+    for one in to {
+        sheetedit::gestured(state, canvas::Gesture { kind: canvas::DRAG, from: from, to: one });
+    }
+    sheetedit::gestured(state, canvas::Gesture { kind: canvas::RELEASE, from: from, to: to[to.len() - 1] });
+    let landed = ints(assetdoc::get(state, path));
+    selftest::check(took && landed == ints(wanted) && state.asset.past.len() == steps + 1, says + " ({landed}, {state.asset.past.len() - steps} undo)");
+}
+
+// A list of numbers as text, to compare two.
+fn ints(list: any) -> str {
+    let out = "";
+    if list == nil {
+        return out;
+    }
+    for one in list {
+        out = if out == "" { "{one.as_float() as int}" } else { out + " {one.as_float() as int}" };
+    }
+    out
 }
 
 fn tile_set(state: &mut editor::State) {
@@ -112,12 +169,77 @@ fn tile_set(state: &mut editor::State) {
     let pixels = render::texture_size(state.game_root + "/" + COPIED);
     selftest::check(assetdoc::get(state, ["columns"]).as_int() == math::floor(pixels.x / CELL) as int, "Fit columns counts the cells across");
     tilesetedit::pressed(state, "collision");
-    tilesetedit::clicked(state, vec2(1.0, 1.0));
-    inspector::refill(state);
-    selftest::check(assetdoc::get(state, [TILES, "0", COLLISION]).as_str() == FULL, "a click in Collision makes the tile solid");
-    selftest::check(inspector::line_named(state, assetdoc::COMPONENT + ".one_way") != nil, "and the Inspector shows the tile's keys");
-    tilesetedit::clicked(state, vec2(1.0, 1.0));
-    selftest::check(assetdoc::get(state, [TILES, "0", COLLISION]) == nil, "and a second click opens it again");
+    let was_scale = state.viewer.canvas.drawn;
+    state.viewer.canvas.drawn = ZOOMED;
+    collision_points(state);
+    terrain_paint(state);
+    state.viewer.canvas.drawn = was_scale;
     documents::close(state, documents::file_id(rel));
     fs::remove(state.game_root + "/" + rel);
+}
+
+// Collision on tile 0: a click picks it, clicks add points, a drag moves one
+// as one undo, a right press takes one out, and Full and Clear set it whole.
+fn collision_points(state: &mut editor::State) {
+    tilesetedit::clicked(state, vec2(1.0, 1.0));
+    inspector::refill(state);
+    selftest::check(state.asset.focus.len() == 2 && state.asset.focus[1].as_str() == "0" && assetdoc::get(state, [TILES, "0", COLLISION]) == nil, "a click in Collision picks the tile");
+    selftest::check(inspector::line_named(state, assetdoc::COMPONENT + ".one_way") != nil, "and the Inspector shows the tile's keys");
+    let offered = assetdoc::fields_shown(state);
+    selftest::check(offered.has("animation") && !offered.has("chance") && !offered.has("fps"), "only keys the engine takes: fps and frames sit under animation");
+    tilesetedit::clicked(state, vec2(1.0, 1.0));
+    tilesetedit::clicked(state, vec2(6.0, 1.0));
+    selftest::check(assetdoc::get(state, [TILES, "0", COLLISION]) == nil, "two points stay in the editor: the engine wants three");
+    tilesetedit::clicked(state, vec2(6.0, 6.0));
+    selftest::check(shape(state) == "1 1 | 6 1 | 6 6", "clicks on the picked tile add points ({shape(state)})");
+    tilesetedit::clicked(state, vec2(1.0, 6.0));
+    selftest::check(shape(state) == "1 1 | 6 1 | 6 6 | 1 6", "a fourth goes in on the nearest edge ({shape(state)})");
+    tilesetedit::clicked(state, vec2(6.2, 6.2));
+    selftest::check(shape(state) == "1 1 | 6 1 | 6 6 | 1 6", "a click on a point adds none");
+    let steps = state.asset.past.len();
+    let took = tilesetedit::gestured(state, canvas::Gesture { kind: canvas::PRESS, from: vec2(6.1, 6.1), to: vec2(6.1, 6.1) });
+    tilesetedit::gestured(state, canvas::Gesture { kind: canvas::DRAG, from: vec2(6.1, 6.1), to: vec2(6.6, 7.0) });
+    tilesetedit::gestured(state, canvas::Gesture { kind: canvas::DRAG, from: vec2(6.1, 6.1), to: vec2(7.2, 7.4) });
+    tilesetedit::gestured(state, canvas::Gesture { kind: canvas::DRAG, from: vec2(6.1, 6.1), to: vec2(20.0, 7.4) });
+    tilesetedit::gestured(state, canvas::Gesture { kind: canvas::RELEASE, from: vec2(6.1, 6.1), to: vec2(20.0, 7.4) });
+    selftest::check(took && shape(state) == "1 1 | 6 1 | 8 7 | 1 6" && state.asset.past.len() == steps + 1, "a drag moves a point, kept on the tile, as one undo ({shape(state)})");
+    tilesetedit::gestured(state, canvas::Gesture { kind: canvas::RIGHT_PRESS, from: vec2(1.0, 6.0), to: vec2(1.0, 6.0) });
+    selftest::check(shape(state) == "1 1 | 6 1 | 8 7", "a right press takes a point out ({shape(state)})");
+    let written = toml::parse(fs::read(state.game_root + "/" + state.asset.rel).or(""));
+    selftest::check(util::list_or_empty(util::map_or_empty(util::map_or_empty(written[TILES])["0"])[COLLISION]).len() == 1, "the file holds the polygon in tile pixels");
+    let shown = assetdoc::fields_shown(state)[COLLISION]["type"].as_str();
+    selftest::check(shown == datatypes::LIST, "the Inspector shows the polygons as a list, not the Full choice ({shown})");
+    tilesetedit::pressed(state, FULL);
+    selftest::check(assetdoc::get(state, [TILES, "0", COLLISION]).as_str() == FULL, "Full makes the tile solid");
+    tilesetedit::pressed(state, "clear");
+    selftest::check(assetdoc::get(state, [TILES, "0", COLLISION]) == nil, "and Clear opens it again");
+}
+
+// The picked tile's first polygon as text.
+fn shape(state: editor::State) -> str {
+    let held = assetdoc::get(state, [TILES, "0", COLLISION]);
+    if held == nil || util::list_or_empty(held).len() == 0 {
+        return "";
+    }
+    let out = "";
+    for point in util::list_or_empty(held[0]) {
+        out = if out == "" { ints(point) } else { out + " | " + ints(point) };
+    }
+    out
+}
+
+// A quartered terrain takes the tiles clicked as its pictures in turn; a
+// sides terrain starts its block at the tile clicked.
+fn terrain_paint(state: &mut editor::State) {
+    tilesetedit::pressed(state, "new_terrain");
+    selftest::check(state.viewer.tileset.mode == TERRAINS && state.asset.focus.len() == 2 && state.asset.focus[0].as_str() == TERRAINS, "+ Terrain makes a terrain and picks it");
+    tilesetedit::clicked(state, vec2(9.0, 1.0));
+    tilesetedit::clicked(state, vec2(17.0, 1.0));
+    selftest::check(ints(assetdoc::get(state, [TERRAINS, 0, QUARTERS])) == "1 2 2 3 4", "clicks paint a quartered terrain's pictures in turn ({ints(assetdoc::get(state, [TERRAINS, 0, QUARTERS]))})");
+    assetdoc::set(state, [TERRAINS, 0, "kind"], "sides");
+    tilesetedit::clicked(state, vec2(25.0, 9.0));
+    selftest::check(assetdoc::get(state, [TERRAINS, 0, FIRST_TILE]).as_int() == 11, "a click starts a sides terrain's block at the tile");
+    tilesetedit::pressed(state, "terrain:0");
+    tilesetedit::clicked(state, vec2(1.0, 1.0));
+    selftest::check(state.asset.focus.len() == 2 && state.asset.focus[0].as_str() == TILES, "with no terrain picked a click picks the tile");
 }

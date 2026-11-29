@@ -1,5 +1,6 @@
 // The tile set editor: the texture cut into tiles boxed by id; a tile picked
-// shows its keys in the Inspector, and Collision makes one solid with a click.
+// shows its keys in the Inspector, Collision edits its polygons point by
+// point, and Terrains paints the tiles a terrain draws from.
 
 use assetdoc;
 use canvas;
@@ -13,7 +14,6 @@ const TERRAINS: str = "terrains";
 const COLLISION: str = "collision";
 const ANIMATION: str = "animation";
 const FULL: str = "full";
-const FRAMES: str = "frames";
 const TEXTURE: str = "texture";
 const COLUMNS: str = "columns";
 const LAYOUT: str = "layout";
@@ -22,6 +22,30 @@ const VALUE: str = "value";
 const KIND: str = "kind";
 const FIRST_TILE: str = "first_tile";
 const QUARTERS: str = "quarters";
+const SIDES: str = "sides";
+const CORNERS: str = "corners";
+const CORNERS_AND_SIDES: str = "corners_and_sides";
+const CLEAR: str = "clear";
+const RULES: str = "rules";
+
+// How many tiles a terrain of each block kind draws from, from its first.
+const MASK_TILES: int = 16;
+const BLOB_TILES: int = 47;
+const QUARTER_TILES: int = 5;
+// What each of a quartered terrain's five pictures is called, in its order.
+fn QUARTER_NAMES() -> [str] {
+    ["Fill", "Across", "Down", "Outer", "Inner"]
+}
+
+// A strip chip's key for a terrain or a quarter is this and its index.
+const TERRAIN_CHIP: str = "terrain:";
+const QUARTER_CHIP: str = "quarter:";
+// A mark's key for a polygon's point, or a dot along an edge.
+const POINT_MARK: str = "v";
+const EDGE_MARK: str = "e";
+// The edge's dots: design pixels apart and across.
+const DOT_STEP: float = 4.0;
+const DOT_SIZE: float = 2.0;
 
 const ORTHOGONAL: str = "orthogonal";
 const ISOMETRIC: str = "isometric";
@@ -30,13 +54,28 @@ const HEX: str = "hex";
 const FIT_COLUMNS: str = "fit_columns";
 const NEW_TERRAIN: str = "new_terrain";
 
-/// The editor's own state: the mode showing.
+/// The editor's own state: the mode showing, the quarter a paint writes
+/// next, the point a drag holds, and a polygon too short to write yet with
+/// its tile.
 pub class TilesetState {
     internal mode: str,
+    internal quarter: int,
+    internal grab: PointGrab?,
+    internal started: [[float]],
+    internal started_tile: str,
+}
+
+/// A collision point taken hold of: its tile, polygon and place in it, and
+/// the undo the drag writes under.
+pub struct PointGrab {
+    internal tile: str,
+    internal polygon: int,
+    internal point: int,
+    internal key: str,
 }
 
 pub fn state() -> TilesetState {
-    TilesetState { mode: TILES }
+    TilesetState { mode: TILES, quarter: 0, grab: nil, started: [], started_tile: "" }
 }
 
 fn texture_path(state: editor::State) -> str {
@@ -51,10 +90,18 @@ pub fn chips(state: editor::State) -> strip::Groups {
     let groups = strip::empty();
     groups.modes = [
         strip::chip(TILES, "Tiles", mode == TILES, "Pick a tile to set its keys"),
-        strip::chip(COLLISION, "Collision", mode == COLLISION, "A click makes a tile solid, or open again"),
-        strip::chip(TERRAINS, "Terrains", mode == TERRAINS, "The tiles each terrain starts at"),
+        strip::chip(COLLISION, "Collision", mode == COLLISION, "The picked tile's polygons: click adds a point, drag moves one, right-click takes one out"),
+        strip::chip(TERRAINS, "Terrains", mode == TERRAINS, "Paint the tiles the picked terrain draws from"),
         strip::chip(ANIMATION, "Animation", mode == ANIMATION, "Tiles that play frames"),
     ];
+    if mode == COLLISION {
+        groups.toggles = [
+            strip::chip(FULL, "Full", false, "The picked tile solid all over"),
+            strip::chip(CLEAR, "Clear", false, "The picked tile open again"),
+        ];
+    } else if mode == TERRAINS {
+        groups.toggles = terrain_chips(state);
+    }
     groups.view = [
         strip::chip(ORTHOGONAL, "Orthogonal", shape == ORTHOGONAL, "Square cells"),
         strip::chip(ISOMETRIC, "Isometric", shape == ISOMETRIC, "Diamond cells"),
@@ -63,6 +110,77 @@ pub fn chips(state: editor::State) -> strip::Groups {
         strip::chip(NEW_TERRAIN, "+ Terrain", false, "A terrain starting at the tile picked"),
     ];
     groups
+}
+
+// A chip per terrain, lit when picked; a quartered terrain adds a chip per
+// picture, lit on the one a paint writes next.
+fn terrain_chips(state: editor::State) -> [strip::Chip] {
+    let out: [strip::Chip] = [];
+    let terrains = util::list_or_empty(assetdoc::get(state, [TERRAINS]));
+    let picked = picked_terrain(state);
+    for at in 0..terrains.len() {
+        out.push(strip::chip(TERRAIN_CHIP + "{at}", util::map_or_empty(terrains[at])[NAME].as_str(), at == picked, "Paint this terrain's tiles on the sheet"));
+    }
+    if picked >= 0 && kind_of(terrains[picked]) == QUARTERS {
+        let names = QUARTER_NAMES();
+        for at in 0..names.len() {
+            out.push(strip::chip(QUARTER_CHIP + "{at}", names[at], at == state.viewer.tileset.quarter, "The picture a click on the sheet sets"));
+        }
+    }
+    out
+}
+
+fn picked_terrain(state: editor::State) -> int {
+    let focus = state.asset.focus;
+    if focus.len() == 2 && focus[0].as_str() == TERRAINS { focus[1].as_int() } else { -1 }
+}
+
+fn picked_tile(state: editor::State) -> str {
+    let focus = state.asset.focus;
+    if focus.len() != 2 || focus[0].as_str() != TILES {
+        return "";
+    }
+    if focus[1].kind() == types::KIND_INT { "{focus[1].as_int()}" } else { focus[1].as_str() }
+}
+
+fn kind_of(terrain: any) -> str {
+    let kind = util::map_or_empty(terrain)[KIND];
+    if kind == nil { RULES } else { kind.as_str() }
+}
+
+// The tiles a terrain draws from, each with what it is to the terrain: its
+// place in the block, or the picture of a quarter it gives.
+fn terrain_tiles(terrain: any) -> any {
+    let table = util::map_or_empty(terrain);
+    let kind = kind_of(terrain);
+    let first = if table[FIRST_TILE] == nil { 0 } else { table[FIRST_TILE].as_int() };
+    let out: any = {};
+    if kind == QUARTERS {
+        let names = QUARTER_NAMES();
+        let tiles = quarter_tiles(terrain);
+        for at in 0..tiles.len() {
+            let key = "{tiles[at]}";
+            out[key] = if out.has(key) { out[key].as_str() + " " + names[at] } else { names[at] };
+        }
+        return out;
+    }
+    let count = if kind == CORNERS_AND_SIDES { BLOB_TILES } else if kind == SIDES || kind == CORNERS { MASK_TILES } else { 0 };
+    for at in 0..count {
+        out["{first + at}"] = "{at}";
+    }
+    out
+}
+
+// A quartered terrain's five tiles: its `quarters`, else five from its first.
+fn quarter_tiles(terrain: any) -> [int] {
+    let table = util::map_or_empty(terrain);
+    let named = util::list_or_empty(table[QUARTERS]);
+    let first = if table[FIRST_TILE] == nil { 0 } else { table[FIRST_TILE].as_int() };
+    let out: [int] = [];
+    for at in 0..QUARTER_TILES {
+        out.push(if named.len() == QUARTER_TILES { named[at].as_int() } else { first + at });
+    }
+    out
 }
 
 // Every tile of the sheet as a box with its id; what the mode shows is lit
@@ -82,12 +200,14 @@ fn marks(state: editor::State) -> [canvas::Mark] {
     let columns = definition[COLUMNS].as_int();
     let rows = if size[3] <= 0.0 { 0 } else { math::floor((pixels.y - size[1]) / size[3]) as int };
     let keyed = util::map_or_empty(definition[TILES]);
+    let terrains = util::list_or_empty(definition[TERRAINS]);
     let firsts: any = {};
-    for terrain in util::list_or_empty(definition[TERRAINS]) {
+    for terrain in terrains {
         firsts["{util::map_or_empty(terrain)[FIRST_TILE].as_int()}"] = util::map_or_empty(terrain)[NAME].as_str();
     }
-    let focus = state.asset.focus;
-    let picked = if focus.len() == 2 && focus[0].as_str() == TILES { focus[1].as_str() } else { "" };
+    let painting = picked_terrain(state);
+    let painted: any = if mode == TERRAINS && painting >= 0 && painting < terrains.len() { terrain_tiles(terrains[painting]) } else { {} };
+    let picked = picked_tile(state);
     let out: [canvas::Mark] = [];
     for id in 0..columns * rows {
         let key = "{id}";
@@ -95,16 +215,174 @@ fn marks(state: editor::State) -> [canvas::Mark] {
         let filled = if mode == COLLISION {
             tile.has(COLLISION)
         } else if mode == TERRAINS {
-            firsts.has(key)
+            if painting >= 0 { painted.has(key) } else { firsts.has(key) }
         } else if mode == ANIMATION {
-            tile.has(FRAMES)
+            tile.has(ANIMATION)
         } else {
             keyed.has(key)
         };
-        let label = if mode == TERRAINS && firsts.has(key) { firsts[key].as_str() } else { key };
+        let label = if mode == TERRAINS && painted.has(key) { painted[key].as_str() } else if mode == TERRAINS && firsts.has(key) { firsts[key].as_str() } else { key };
         out.push(canvas::mark(key, tiles::tile_rect(set, id), label, key == picked, filled));
     }
+    if mode == COLLISION && picked != "" {
+        polygon_marks(state, set, picked, out);
+    }
     out
+}
+
+// The picked tile's polygons over it: a box on each point, dots along each
+// edge, the same size on screen at any zoom.
+fn polygon_marks(state: editor::State, set: tiles::Set, tile: str, out: [canvas::Mark]) {
+    let rect = tiles::tile_rect(set, tile.parse_int());
+    let reach = canvas::reach(state);
+    let scale = math::max(canvas::shown_scale(state), 0.01);
+    let dot = DOT_SIZE / scale;
+    let polygons = shapes_of(state, set, tile);
+    for shape in 0..polygons.len() {
+        let points = polygons[shape];
+        for at in 0..points.len() {
+            let a = points[at];
+            let b = points[(at + 1) % points.len()];
+            let length = math::sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1]));
+            let dots = math::floor(length * scale / DOT_STEP) as int;
+            for step in 1..dots {
+                let share = step as float / dots as float;
+                let x = rect[0] + a[0] + (b[0] - a[0]) * share;
+                let y = rect[1] + a[1] + (b[1] - a[1]) * share;
+                out.push(canvas::mark(EDGE_MARK + "{shape}_{at}_{step}", [x - dot / 2.0, y - dot / 2.0, dot, dot], "", true, true));
+            }
+        }
+        for at in 0..points.len() {
+            let point = points[at];
+            out.push(canvas::mark(POINT_MARK + "{shape}_{at}", [rect[0] + point[0] - reach / 2.0, rect[1] + point[1] - reach / 2.0, reach, reach], "", true, true));
+        }
+    }
+}
+
+/// A tile's collision as polygons in its own pixels: `full` is the whole
+/// tile, and none is no polygon.
+pub fn polygons_of(state: editor::State, set: tiles::Set, tile: str) -> [[[float]]] {
+    let out: [[[float]]] = [];
+    let held = assetdoc::get(state, [TILES, tile, COLLISION]);
+    if held == nil {
+        return out;
+    }
+    if held.kind() == types::KIND_STRING {
+        let rect = tiles::tile_rect(set, tile.parse_int());
+        out.push([[0.0, 0.0], [rect[2], 0.0], [rect[2], rect[3]], [0.0, rect[3]]]);
+        return out;
+    }
+    for shape in util::list_or_empty(held) {
+        let points: [[float]] = [];
+        for point in util::list_or_empty(shape) {
+            let pair = util::list_or_empty(point);
+            if pair.len() >= 2 {
+                points.push([pair[0].as_float(), pair[1].as_float()]);
+            }
+        }
+        out.push(points);
+    }
+    out
+}
+
+// The polygons the editor shows on a tile: the file's, then one being
+// started there.
+fn shapes_of(state: editor::State, set: tiles::Set, tile: str) -> [[[float]]] {
+    let out = polygons_of(state, set, tile);
+    let held = state.viewer.tileset;
+    if held.started_tile == tile && held.started.len() > 0 {
+        out.push(held.started);
+    }
+    out
+}
+
+// The polygons written back as whole tile pixels, under `key`; none left
+// takes `collision` out. The engine refuses one of fewer than three points,
+// so the editor holds it until it has three.
+fn write_polygons(state: &mut editor::State, tile: str, polygons: [[[float]]], key: str?) {
+    let held = state.viewer.tileset;
+    held.started = [];
+    held.started_tile = tile;
+    let kept: [any] = [];
+    for points in polygons {
+        if points.len() < 3 {
+            held.started = points;
+            continue;
+        }
+        let shape: [any] = [];
+        for point in points {
+            shape.push([point[0] as int, point[1] as int]);
+        }
+        kept.push(shape);
+    }
+    if kept.len() == 0 && assetdoc::get(state, [TILES, tile, COLLISION]) == nil {
+        return;
+    }
+    assetdoc::set(state, [TILES, tile, COLLISION], if kept.len() == 0 { nil } else { kept }, key);
+}
+
+// A point of the picture in the picked tile's own pixels, whole and kept on it.
+fn in_tile(set: tiles::Set, tile: str, at: Vec2) -> [float] {
+    let rect = tiles::tile_rect(set, tile.parse_int());
+    [math::clamp(math::round(at.x - rect[0]), 0.0, rect[2]), math::clamp(math::round(at.y - rect[1]), 0.0, rect[3])]
+}
+
+// The point of `polygons` within `reach` of `at`, as `[polygon, point]`, or empty.
+fn point_near(polygons: [[[float]]], at: [float], reach: float) -> [int] {
+    let best: [int] = [];
+    let gap = reach;
+    for shape in 0..polygons.len() {
+        for point in 0..polygons[shape].len() {
+            let one = polygons[shape][point];
+            let away = math::max(math::abs(one[0] - at[0]), math::abs(one[1] - at[1]));
+            if away <= gap {
+                gap = away;
+                best = [shape, point];
+            }
+        }
+    }
+    best
+}
+
+// How far `at` is from the segment `a` to `b`.
+fn segment_distance(at: [float], a: [float], b: [float]) -> float {
+    let dx = b[0] - a[0];
+    let dy = b[1] - a[1];
+    let length = dx * dx + dy * dy;
+    let share = if length <= 0.0 { 0.0 } else { math::clamp(((at[0] - a[0]) * dx + (at[1] - a[1]) * dy) / length, 0.0, 1.0) };
+    let x = a[0] + dx * share - at[0];
+    let y = a[1] + dy * share - at[1];
+    math::sqrt(x * x + y * y)
+}
+
+// `at` put into the polygons on the edge nearest it; a polygon of fewer than
+// three points takes it at its end, and with none it starts one.
+fn with_point(polygons: [[[float]]], at: [float]) -> [[[float]]] {
+    if polygons.len() == 0 {
+        polygons.push([at]);
+        return polygons;
+    }
+    let last = polygons[polygons.len() - 1];
+    if last.len() < 3 {
+        last.push(at);
+        return polygons;
+    }
+    let best_shape = 0;
+    let best_edge = 0;
+    let gap = -1.0;
+    for shape in 0..polygons.len() {
+        let points = polygons[shape];
+        for edge in 0..points.len() {
+            let away = segment_distance(at, points[edge], points[(edge + 1) % points.len()]);
+            if gap < 0.0 || away < gap {
+                gap = away;
+                best_shape = shape;
+                best_edge = edge;
+            }
+        }
+    }
+    polygons[best_shape].insert(best_edge + 1, at);
+    polygons
 }
 
 pub fn fill(state: &mut editor::State, main: Node) {
@@ -116,25 +394,171 @@ pub fn fill(state: &mut editor::State, main: Node) {
     canvas::marks(state, main, marks(state));
 }
 
-/// A click on the picture: the tile under it picked; in Collision made solid
-/// or open again.
+/// A click on the picture: the tile under it picked. In Collision a click on
+/// the picked tile adds a point; in Terrains, with a terrain picked, it
+/// paints the tile into the terrain.
 pub fn clicked(state: &mut editor::State, pixel: Vec2) {
+    let mode = state.viewer.tileset.mode;
+    if mode == COLLISION && add_point(state, pixel) {
+        return;
+    }
     let key = canvas::mark_at(marks(state), pixel);
-    if key == "" {
+    if key == "" || key.starts_with(POINT_MARK) || key.starts_with(EDGE_MARK) {
         assetdoc::pick(state, []);
         return;
     }
-    if state.viewer.tileset.mode == COLLISION {
-        let solid = assetdoc::get(state, [TILES, key, COLLISION]) != nil;
-        assetdoc::set(state, [TILES, key, COLLISION], if solid { nil } else { FULL });
+    if mode == TERRAINS && picked_terrain(state) >= 0 {
+        paint_terrain(state, key.parse_int());
+        return;
+    }
+    if mode == TERRAINS {
+        let terrains = util::list_or_empty(assetdoc::get(state, [TERRAINS]));
+        for at in 0..terrains.len() {
+            if "{util::map_or_empty(terrains[at])[FIRST_TILE].as_int()}" == key {
+                assetdoc::pick(state, [TERRAINS, at]);
+                return;
+            }
+        }
     }
     assetdoc::pick(state, [TILES, key]);
+}
+
+// A point added to the picked tile's polygons where `pixel` is on it; false
+// off the tile, or on a point already there.
+fn add_point(state: &mut editor::State, pixel: Vec2) -> bool {
+    let tile = picked_tile(state);
+    let found = tiles::set_of(assetdoc::definition(state));
+    if tile == "" || found == nil {
+        return false;
+    }
+    let set = found.unwrap();
+    let rect = tiles::tile_rect(set, tile.parse_int());
+    let polygons = shapes_of(state, set, tile);
+    let at = in_tile(set, tile, pixel);
+    if point_near(polygons, at, canvas::reach(state)).len() > 0 {
+        return true;
+    }
+    if pixel.x < rect[0] || pixel.y < rect[1] || pixel.x >= rect[0] + rect[2] || pixel.y >= rect[1] + rect[3] {
+        return false;
+    }
+    write_polygons(state, tile, with_point(polygons, at));
+    true
+}
+
+/// What the buttons did over the picture: in Collision a press on a point of
+/// the picked tile takes it, the drag moves it, and a right press takes it
+/// out. Answers whether the set changed.
+pub fn gestured(state: &mut editor::State, said: canvas::Gesture) -> bool {
+    if said.kind == canvas::PRESS {
+        return grab(state, said.from);
+    }
+    if said.kind == canvas::DRAG {
+        return drag_to(state, said.to);
+    }
+    if said.kind == canvas::RELEASE {
+        state.viewer.tileset.grab = nil;
+    }
+    if said.kind == canvas::RIGHT_PRESS {
+        return remove_point(state, said.from);
+    }
+    false
+}
+
+/// Take hold of the picked tile's point under `at`; answers whether one was.
+pub fn grab(state: &mut editor::State, at: Vec2) -> bool {
+    let held = state.viewer.tileset;
+    held.grab = nil;
+    let tile = picked_tile(state);
+    let found = tiles::set_of(assetdoc::definition(state));
+    if held.mode != COLLISION || tile == "" || found == nil {
+        return false;
+    }
+    let set = found.unwrap();
+    let near = point_near(shapes_of(state, set, tile), in_tile(set, tile, at), canvas::reach(state));
+    if near.len() == 0 {
+        return false;
+    }
+    held.grab = PointGrab { tile: tile, polygon: near[0], point: near[1], key: assetdoc::drag_key(state) };
+    true
+}
+
+/// The point held moved to `at`, kept on its tile, under the drag's undo.
+pub fn drag_to(state: &mut editor::State, at: Vec2) -> bool {
+    let held = state.viewer.tileset.grab;
+    let found = tiles::set_of(assetdoc::definition(state));
+    if held == nil || found == nil {
+        return false;
+    }
+    let grab = held.unwrap();
+    let set = found.unwrap();
+    let polygons = shapes_of(state, set, grab.tile);
+    if grab.polygon >= polygons.len() || grab.point >= polygons[grab.polygon].len() {
+        return false;
+    }
+    let next = in_tile(set, grab.tile, at);
+    let was = polygons[grab.polygon][grab.point];
+    if was[0] == next[0] && was[1] == next[1] {
+        return false;
+    }
+    polygons[grab.polygon][grab.point] = next;
+    write_polygons(state, grab.tile, polygons, grab.key);
+    true
+}
+
+/// The picked tile's point under `at` taken out; answers whether one was.
+pub fn remove_point(state: &mut editor::State, at: Vec2) -> bool {
+    let tile = picked_tile(state);
+    let found = tiles::set_of(assetdoc::definition(state));
+    if state.viewer.tileset.mode != COLLISION || tile == "" || found == nil {
+        return false;
+    }
+    let set = found.unwrap();
+    let polygons = shapes_of(state, set, tile);
+    let near = point_near(polygons, in_tile(set, tile, at), canvas::reach(state));
+    if near.len() == 0 {
+        return false;
+    }
+    polygons[near[0]].remove(near[1]);
+    write_polygons(state, tile, polygons);
+    true
+}
+
+// The tile put into the picked terrain: a block terrain starts at it, and a
+// quartered one takes it as the picture its quarter chip names, then moves on.
+fn paint_terrain(state: &mut editor::State, tile: int) {
+    let at = picked_terrain(state);
+    let terrain = util::map_or_empty(assetdoc::get(state, [TERRAINS, at]));
+    let kind = kind_of(terrain);
+    if kind == QUARTERS {
+        let held = state.viewer.tileset;
+        let tiles = quarter_tiles(terrain);
+        tiles[held.quarter] = tile;
+        assetdoc::set(state, [TERRAINS, at, QUARTERS], tiles);
+        held.quarter = (held.quarter + 1) % QUARTER_TILES;
+    } else if kind == RULES {
+        log::info("a rules terrain names its tiles in its [[rules]]: edit them in the Text chip");
+    } else {
+        assetdoc::set(state, [TERRAINS, at, FIRST_TILE], tile);
+    }
 }
 
 /// A chip of the strip, by its key; answers whether it was the editor's.
 pub fn pressed(state: &mut editor::State, key: str) -> bool {
     if key == TILES || key == COLLISION || key == TERRAINS || key == ANIMATION {
         state.viewer.tileset.mode = key;
+    } else if key == FULL || key == CLEAR {
+        let tile = picked_tile(state);
+        if tile == "" {
+            log::info("pick a tile on the sheet first");
+        } else {
+            assetdoc::set(state, [TILES, tile, COLLISION], if key == FULL { FULL } else { nil });
+        }
+    } else if key.starts_with(TERRAIN_CHIP) {
+        let at = key.slice(TERRAIN_CHIP.len(), key.len()).parse_int();
+        assetdoc::pick(state, if picked_terrain(state) == at { [] } else { [TERRAINS, at] });
+        state.viewer.tileset.quarter = 0;
+    } else if key.starts_with(QUARTER_CHIP) {
+        state.viewer.tileset.quarter = key.slice(QUARTER_CHIP.len(), key.len()).parse_int();
     } else if key == ORTHOGONAL || key == ISOMETRIC || key == HEX {
         assetdoc::set(state, [LAYOUT], if key == ORTHOGONAL { nil } else { key });
     } else if key == FIT_COLUMNS {

@@ -170,6 +170,7 @@ fn test_states() -> any {
         "test:viewport_clicks": viewport_checks::viewport_clicks,
         "test:camera": viewport_checks::camera_keeps_pointer,
         "test:tiles": tool_checks::tiles_tool,
+        "test:tiles_cells": tool_checks::tiles_cells,
         "test:clipboard": scene_checks::clipboard,
         "test:assets": project_checks::assets,
         "test:imports": project_checks::imports,

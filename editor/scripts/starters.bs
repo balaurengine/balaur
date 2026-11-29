@@ -134,9 +134,10 @@ pub fn fields_for(type_name: str, focus: [any]) -> any {
             out[COLLISION] = choice(["", FULL], "");
             out[ONE_WAY] = spec(datatypes::BOOL, false);
             out[OCCLUDER] = spec(datatypes::BOOL, false);
-            out[CHANCE] = spec(datatypes::FLOAT, 1.0);
-            out[FRAMES] = { fields::TYPE: datatypes::LIST, schema_fields::OF: spec(datatypes::INT, 0), schema_fields::DEFAULT: [] };
-            out[FPS] = spec(datatypes::FLOAT, 8.0);
+            let animation: any = {};
+            animation[FRAMES] = { fields::TYPE: datatypes::LIST, schema_fields::OF: spec(datatypes::INT, 0), schema_fields::DEFAULT: [] };
+            animation[FPS] = spec(datatypes::FLOAT, 8.0);
+            out[ANIMATION] = { fields::TYPE: datatypes::RECORD, schema_fields::FIELDS: animation, schema_fields::DEFAULT: {} };
         } else if part == TERRAINS {
             out[NAME] = spec(datatypes::STRING, "");
             out[VALUE] = spec(datatypes::INT, 1);
@@ -180,7 +181,7 @@ const COLLISION: str = "collision";
 const FULL: str = "full";
 const ONE_WAY: str = "one_way";
 const OCCLUDER: str = "occluder";
-const CHANCE: str = "chance";
+const ANIMATION: str = "animation";
 const FPS: str = "fps";
 const TERRAINS: str = "terrains";
 const NAME: str = "name";

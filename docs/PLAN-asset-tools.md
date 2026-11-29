@@ -25,9 +25,9 @@ What is left, by step:
 - **8.** A toggle per OpenType feature: a widget names no features yet.
 - **9.** A loop region between two times, and volume.
 - **10.** Playing a model's clip: the preview scene has no player yet.
-- **18.** Dragging a slice's centre and pivot in place.
-- **19.** Collision polygons edited point by point; terrain tiles painted on
-  the sheet; a `.cells` map painted by the Tiles tool.
+- **19.** A `rules` terrain's tiles, and each rule's `chance`, are written in
+  the Text chip: the sheet paints only `sides`, `corners`,
+  `corners_and_sides` and `quarters`.
 - **22.** The Theme window over a project's theme: it wears what it edits,
   so the editor's own chrome would change with it.
 - **26.** Pictures of materials, models and scenes for their cards.
@@ -209,7 +209,8 @@ The frame, for any asset:
     Frames are boxes on the canvas, in order, each with its `duration`. A
     tag is a run picked across the frame strip, with `direction` and
     `repeat`, and it plays through the transport. A slice is a box on a
-    frame, with its `center` and `pivot` dragged in place.
+    frame, moved and sized by a drag, with its `center` and `pivot` dragged
+    in place; one drag is one undo.
 
 ```
 ┌ walk.toml ────────────────────────────────────────────────────────────┐
@@ -230,13 +231,17 @@ The frame, for any asset:
     `spacing` and `margin`, set on the canvas over the sheet. A tile
     picked on the sheet shows its keys in the inspector. Each is drawn in
     place:
-    - its collision polygons, edited point by point, with `one_way` and a
+    - its collision polygons, edited point by point: a click adds a point
+      on the nearest edge, a drag moves one, a right-click takes one out,
+      and Full and Clear sit on the strip; with `one_way` and a
       `physics_material`
     - its occluder
     - its animation frames and `fps`
-    - its `chance` among tiles of one terrain
+    - its `chance` among tiles of one terrain, which a rule holds
     A terrain is made from the panel, with its `kind`, and its tiles are
-    picked or painted on the sheet. The shape (orthogonal, isometric, hex)
+    painted on the sheet: a chip picks the terrain, a click starts a block
+    kind at the tile, and a quartered one takes the tile as the picture its
+    chip names. The shape (orthogonal, isometric, hex)
     is a chip. The Tiles tool paints a map whose cells live in a `.cells`
     file, written back to that file.
 20. **Material.** A preview drawn on a sphere, a cube, a plane or a 2D quad,

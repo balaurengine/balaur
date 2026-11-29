@@ -1,5 +1,6 @@
 // The sprite sheet editor: frames boxed over the texture, tags as runs, slices
-// as boxes on a frame, Cut by a cell; the part picked is the Inspector's.
+// as boxes on a frame dragged in place, Cut by a cell; the part picked is the
+// Inspector's.
 
 use assetdoc;
 use canvas;
@@ -33,8 +34,23 @@ const NUMBERS: str = "numbers";
 
 const DEFAULT_DURATION: float = 0.1;
 
-/// The editor's own state: the mode showing, the cut's cell, and whether the
-/// boxes say their numbers.
+// The first letter of a mark's key says what it boxes; a slice's name follows.
+const FRAME_MARK: str = "f";
+const SLICE_MARK: str = "s";
+const CENTRE_MARK: str = "c";
+const PIVOT_MARK: str = "p";
+const CORNER_MARK: str = "r";
+const CENTRE_CORNER_MARK: str = "k";
+
+// What a press on a slice took hold of.
+const MOVE_RECT: str = "move_rect";
+const SIZE_RECT: str = "size_rect";
+const MOVE_CENTRE: str = "move_centre";
+const SIZE_CENTRE: str = "size_centre";
+const MOVE_PIVOT: str = "move_pivot";
+
+/// The editor's own state: the mode showing, the cut's cell, whether the
+/// boxes say their numbers, and the slice a drag holds.
 pub class SheetState {
     internal mode: str,
     internal frame: int,
@@ -42,10 +58,21 @@ pub class SheetState {
     internal cut_width: float,
     internal cut_height: float,
     internal numbers: bool,
+    internal grab: Grab?,
+}
+
+/// A slice taken hold of: which part, its name, the numbers it held as the
+/// press began, where the press began, and the undo the drag writes under.
+pub struct Grab {
+    internal part: str,
+    internal name: str,
+    internal was: [float],
+    internal from: Vec2,
+    internal key: str,
 }
 
 pub fn state() -> SheetState {
-    SheetState { mode: FRAMES, frame: 0, bar: transport::Bar { playing: false, looping: true, time: 0.0, length: 0.0 }, cut_width: 32.0, cut_height: 32.0, numbers: true }
+    SheetState { mode: FRAMES, frame: 0, bar: transport::Bar { playing: false, looping: true, time: 0.0, length: 0.0 }, cut_width: 32.0, cut_height: 32.0, numbers: true, grab: nil }
 }
 
 /// The texture the sheet cuts, as a path `fs` reads, or "".
@@ -91,27 +118,65 @@ fn marks(state: editor::State) -> [canvas::Mark] {
         let in_tag = tag.has(FROM) && at >= tag[FROM].as_int() && at <= tag[TO].as_int();
         let playing_frame = if held.mode == TAGS && tag.has(FROM) { frame_at(frames, tag, held.bar.time) } else { -1 };
         let lit = if held.mode == TAGS { if held.bar.time > 0.0 || held.bar.playing { at == playing_frame } else { in_tag } } else { at == picked_frame };
-        out.push(canvas::mark("f{at}", rect, if held.numbers { "{at}" } else { "" }, lit, false));
+        out.push(canvas::mark(FRAME_MARK + "{at}", rect, if held.numbers { "{at}" } else { "" }, lit, false));
     }
     if held.mode == SLICES && slice_frame < frames.len() {
         let origin = rect_of(frames[slice_frame]);
         let slices = util::map_or_empty(assetdoc::get(state, [SLICES]));
+        let reach = canvas::reach(state);
         for name in util::keys_sorted(slices) {
             let rect = rect_of(slices[name]);
-            let lit = focus.len() == 2 && focus[1].as_str() == name;
-            out.push(canvas::mark("s" + name, [origin[0] + rect[0], origin[1] + rect[1], rect[2], rect[3]], name, lit, true));
-            let slice = util::map_or_empty(slices[name]);
-            let centre = util::list_or_empty(slice[CENTER]);
-            if lit && centre.len() >= 4 {
-                out.push(canvas::mark("c" + name, [origin[0] + rect[0] + centre[0].as_float(), origin[1] + rect[1] + centre[1].as_float(), centre[2].as_float(), centre[3].as_float()], "", false, false));
+            let lit = picked_slice(state) == name;
+            let left = origin[0] + rect[0];
+            let top = origin[1] + rect[1];
+            out.push(canvas::mark(SLICE_MARK + name, [left, top, rect[2], rect[3]], name, lit, true));
+            if !lit {
+                continue;
             }
-            let pivot = util::list_or_empty(slice[PIVOT]);
-            if lit && pivot.len() >= 2 {
-                out.push(canvas::mark("p" + name, [origin[0] + rect[0] + pivot[0].as_float() - 0.5, origin[1] + rect[1] + pivot[1].as_float() - 0.5, 1.0, 1.0], "", true, true));
+            out.push(canvas::mark(CORNER_MARK + name, handle(left + rect[2], top + rect[3], reach), "", true, true));
+            let centre = numbers_of(slices[name], CENTER);
+            if centre.len() >= 4 {
+                out.push(canvas::mark(CENTRE_MARK + name, [left + centre[0], top + centre[1], centre[2], centre[3]], "", false, false));
+                out.push(canvas::mark(CENTRE_CORNER_MARK + name, handle(left + centre[0] + centre[2], top + centre[1] + centre[3], reach), "", false, true));
+            }
+            let pivot = numbers_of(slices[name], PIVOT);
+            if pivot.len() >= 2 {
+                out.push(canvas::mark(PIVOT_MARK + name, handle(left + pivot[0], top + pivot[1], reach), "", true, true));
             }
         }
     }
     out
+}
+
+// A handle's box round a point, `reach` across.
+fn handle(x: float, y: float, reach: float) -> [float] {
+    [x - reach / 2.0, y - reach / 2.0, reach, reach]
+}
+
+fn picked_slice(state: editor::State) -> str {
+    let focus = state.asset.focus;
+    if focus.len() == 2 && focus[0].as_str() == SLICES { focus[1].as_str() } else { "" }
+}
+
+// A list of numbers a holder keeps under `key`, as floats; empty if none.
+fn numbers_of(holder: any, key: str) -> [float] {
+    let out: [float] = [];
+    for one in util::list_or_empty(util::map_or_empty(holder)[key]) {
+        out.push(one.as_float());
+    }
+    out
+}
+
+fn same(a: [float], b: [float]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    for at in 0..a.len() {
+        if a[at] != b[at] {
+            return false;
+        }
+    }
+    true
 }
 
 fn rect_of(holder: any) -> [float] {
@@ -136,12 +201,12 @@ pub fn fill(state: &mut editor::State, main: Node) {
 /// holding it, or in Slices the slice under it.
 pub fn clicked(state: &mut editor::State, pixel: Vec2) {
     let held = state.viewer.sheet;
-    let key = canvas::mark_at(marks(state), pixel);
+    let key = canvas::top_mark_at(marks(state), pixel);
     if key == "" {
         assetdoc::pick(state, []);
         return;
     }
-    if key.starts_with("s") || key.starts_with("c") || key.starts_with("p") {
+    if !key.starts_with(FRAME_MARK) {
         assetdoc::pick(state, [SLICES, key.slice(1, key.len())]);
         return;
     }
@@ -158,6 +223,94 @@ pub fn clicked(state: &mut editor::State, pixel: Vec2) {
     }
     held.frame = frame;
     assetdoc::pick(state, [FRAMES, frame]);
+}
+
+/// What the buttons did over the picture: in Slices a press takes hold of a
+/// slice, the drag moves what it took, and the release lets go. Answers
+/// whether the sheet changed.
+pub fn gestured(state: &mut editor::State, said: canvas::Gesture) -> bool {
+    if said.kind == canvas::PRESS {
+        return grab(state, said.from);
+    }
+    if said.kind == canvas::DRAG {
+        return drag_to(state, said.to);
+    }
+    if said.kind == canvas::RELEASE {
+        state.viewer.sheet.grab = nil;
+    }
+    false
+}
+
+/// Take hold of the slice part under `at`, a point of the picture: the picked
+/// slice's pivot, a corner, its centre or the slice itself, else any slice,
+/// which is picked. Answers whether anything was taken.
+pub fn grab(state: &mut editor::State, at: Vec2) -> bool {
+    let held = state.viewer.sheet;
+    held.grab = nil;
+    if held.mode != SLICES {
+        return false;
+    }
+    let key = canvas::top_mark_at(marks(state), at);
+    if key == "" || key.starts_with(FRAME_MARK) {
+        return false;
+    }
+    let name = key.slice(1, key.len());
+    let part = if key.starts_with(PIVOT_MARK) {
+        MOVE_PIVOT
+    } else if key.starts_with(CORNER_MARK) {
+        SIZE_RECT
+    } else if key.starts_with(CENTRE_CORNER_MARK) {
+        SIZE_CENTRE
+    } else if key.starts_with(CENTRE_MARK) {
+        MOVE_CENTRE
+    } else {
+        MOVE_RECT
+    };
+    let slice = assetdoc::get(state, [SLICES, name]);
+    let was = numbers_of(slice, if part == MOVE_PIVOT { PIVOT } else if part == MOVE_CENTRE || part == SIZE_CENTRE { CENTER } else { RECT });
+    held.grab = Grab { part: part, name: name, was: was, from: at, key: assetdoc::drag_key(state) };
+    if picked_slice(state) != name {
+        assetdoc::pick(state, [SLICES, name]);
+    }
+    true
+}
+
+/// Move what the press took to follow `at`, in whole pixels, under one undo.
+pub fn drag_to(state: &mut editor::State, at: Vec2) -> bool {
+    let found = state.viewer.sheet.grab;
+    if found == nil {
+        return false;
+    }
+    let held = found.unwrap();
+    let dx = math::round(at.x - held.from.x);
+    let dy = math::round(at.y - held.from.y);
+    let was = held.was;
+    let rect = rect_of(assetdoc::get(state, [SLICES, held.name]));
+    let field = RECT;
+    let next: [float] = [];
+    if held.part == MOVE_PIVOT {
+        field = PIVOT;
+        next = [was[0] + dx, was[1] + dy];
+    } else if held.part == SIZE_RECT {
+        next = [was[0], was[1], math::max(1.0, was[2] + dx), math::max(1.0, was[3] + dy)];
+    } else if held.part == MOVE_RECT {
+        next = [was[0] + dx, was[1] + dy, was[2], was[3]];
+    } else if held.part == MOVE_CENTRE {
+        field = CENTER;
+        next = [math::clamp(was[0] + dx, 0.0, math::max(0.0, rect[2] - was[2])), math::clamp(was[1] + dy, 0.0, math::max(0.0, rect[3] - was[3])), was[2], was[3]];
+    } else {
+        field = CENTER;
+        next = [was[0], was[1], math::clamp(was[2] + dx, 1.0, math::max(1.0, rect[2] - was[0])), math::clamp(was[3] + dy, 1.0, math::max(1.0, rect[3] - was[1]))];
+    }
+    if same(numbers_of(assetdoc::get(state, [SLICES, held.name]), field), next) {
+        return false;
+    }
+    let whole: [int] = [];
+    for one in next {
+        whole.push(one as int);
+    }
+    assetdoc::set(state, [SLICES, held.name, field], whole, held.key);
+    true
 }
 
 /// A chip of the strip, by its key; answers whether it was the editor's.

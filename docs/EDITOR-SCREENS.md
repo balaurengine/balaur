@@ -328,8 +328,8 @@ is the Inspector's.
 | font | Sample, Glyphs | family, style, metrics, features, faces of the family |
 | sound | waveform per channel, Play, Stop | length, rate, channels |
 | model | the preview scene | meshes and triangles, materials, joints, clips |
-| `sprite_sheet` | frames boxed and numbered, Tags, Slices, Cut | the frame, tag or slice clicked |
-| `tileset` | tiles boxed by id, Collision, Terrains, Animation, layout | the tile or terrain clicked |
+| `sprite_sheet` | frames boxed and numbered, Tags, Slices dragged with their centre and pivot, Cut | the frame, tag or slice clicked |
+| `tileset` | tiles boxed by id, Collision points, Terrains painted, Animation, layout | the tile or terrain clicked |
 | `material`, `camera_effects` | Preview opens a read-only scene (`#preview`) | the material's rows |
 | `text_style` | a sample in the style | its fields |
 | `widget_theme` | every kind in rest, hover, pressed, disabled, focus | its tokens |
