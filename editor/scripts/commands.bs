@@ -30,6 +30,7 @@ use signals;
 use theme;
 use themewin;
 use tiles;
+use unsaved;
 use util;
 use window;
 use words::changes;
@@ -169,6 +170,7 @@ fn shell_commands(state: &mut editor::State) -> [Command] {
         // One save behind one label: ⌘S writes whichever of the scene, the
         // open script and the open shader the centre is showing.
         entry(command::SAVE, "Save", icons::ui(command::SAVE)),
+        entry(command::SAVE_ALL, "Save all", icons::ui(command::SAVE)),
         entry(FORMAT, "Format the selection's script", icons::ui(icons::SCRIPTFILE)),
         entry(DEFINITION, "Go to definition", icons::ui(icons::SCRIPTFILE)),
         entry(RENAME_SYMBOL, "Rename the symbol at the caret…", icons::ui(icons::SCRIPTFILE)),
@@ -391,6 +393,7 @@ pub fn run(state: &mut editor::State, id: str) {
         command::STEP_OUT => { shell::resume(state, debugger::STEP_OUT); }
         command::BREAK => { debugger::request_break(); }
         command::SAVE => { shell::save_active(state); }
+        command::SAVE_ALL => { unsaved::save_all(state); }
         FORMAT => { shell::format_active(state); }
         DEFINITION => { shell::goto_definition(state); }
         RENAME_SYMBOL => { refactor::open(state, "rename"); }

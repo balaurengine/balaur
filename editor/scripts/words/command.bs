@@ -28,6 +28,7 @@ internal const RAGDOLL: str = "ragdoll";
 internal const REDO: str = "redo";
 internal const RESET: str = "reset";
 internal const SAVE: str = "save";
+internal const SAVE_ALL: str = "save_all";
 internal const SEARCH: str = "search";
 internal const SELECT_ALL: str = "select_all";
 internal const SETTINGS: str = "settings";

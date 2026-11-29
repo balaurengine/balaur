@@ -65,6 +65,31 @@ face_gap = 4
 # The menu's rows, each named for the command it runs; `menu.bs` writes their
 # labels and chords from the command table.
 [[nodes]]
+id = "brand_save"
+name = "save"
+parent = "brand"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../..", value = "pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "item_menu"
+
+[[nodes]]
+id = "brand_save_all"
+name = "save_all"
+parent = "brand"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../..", value = "pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "item_menu"
+
+[[nodes]]
+id = "brand_save_rule"
+name = "SaveRule"
+parent = "brand"
+[nodes.widget]
+kind = "separator"
+
+[[nodes]]
 id = "brand_projects"
 name = "projects"
 parent = "brand"

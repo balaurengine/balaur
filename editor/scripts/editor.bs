@@ -574,7 +574,7 @@ impl Editor {
     // The window is closing: the next run opens at its size.
     pub fn on_quit_requested() {
         settings::keep_window_size(self.state);
-        unsaved::ask_before_quit(self.state);
+        unsaved::close_requested(self.state);
     }
 
     /// The window changed size.
