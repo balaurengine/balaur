@@ -374,7 +374,8 @@ a dock emptied of tabs gives its room back to the stage.
 ### 5a. Timeline: `timeline.bs`, `animedit.bs`, `curves.bs`, `onion.bs`
 
 The clip the selection's player plays, or an `animation_library` file opened
-from the Assets dock (its × goes back to the player). A press on a key picks
+from the Assets dock, played on a preview scene of its own (its × goes back
+to the player). A press on a key picks
 it, Shift adds, a drag from nothing boxes, and a drag on a picked key moves
 every picked one, and a middle drag pans. A press on the ruler scrubs.
 Delete, ⌘C and ⌘V act on the picked keys. The wheel over the ruler, or with ⌘

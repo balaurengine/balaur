@@ -559,7 +559,7 @@ pub fn load(state: &mut editor::State) {
 fn load_scene(state: &mut editor::State, rel: str) {
     state.scene_rel = rel;
     state.scene_path = state.game_root + "/" + rel;
-    let text = if documents::is_model(rel) { documents::preview_text(rel, state.viewer.preview_shape) } else { must_read(state.scene_path) };
+    let text = if documents::is_model(rel) { documents::preview_text(state.game_root, rel, state.viewer.preview_shape) } else { must_read(state.scene_path) };
     state.scene_disk = text;
     // The file's other tables: its `[[assets]]`, which a tool writes and a
     // save writes back beside the nodes.

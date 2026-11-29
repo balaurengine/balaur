@@ -124,7 +124,7 @@ pub fn is_method_track(track: any) -> bool {
 }
 
 /// The component a player is.
-const COMPONENT: str = "animation";
+internal const COMPONENT: str = "animation";
 pub const COMPONENT_NAME: str = "animation";
 
 // The asset type `balaur_animation` registers, written into the document so a

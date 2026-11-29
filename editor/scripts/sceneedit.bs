@@ -476,8 +476,12 @@ pub fn undo_change(state: &mut editor::State, change: any) {
     let kind = change[fields::KIND].as_str();
     if kind == history::FILE {
         let path = change[WAS_PATH].as_str();
-        fs::write(path, change[WAS].as_str());
-        assets::reload(path);
+        if change[WAS] == nil {
+            fs::remove(path);
+        } else {
+            fs::write(path, change[WAS].as_str());
+            assets::reload(path);
+        }
         anim::file_restored(state);
         return;
     }

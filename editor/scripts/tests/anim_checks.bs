@@ -8,6 +8,7 @@ use curves;
 use defs;
 use drawers;
 use docks;
+use documents;
 use editor;
 use history;
 use inspector;
@@ -32,6 +33,8 @@ const PLAY_PAUSE: str = "play_pause";
 const POSITION: str = "position";
 const ON_STEP: str = "on_step";
 const LIBRARY: str = "animations/timeline_check.toml";
+const PLAYER: str = "animation";
+const TARGETED: str = "Arm/Hand";
 // Frames the play test waits for the bar to be drawn, then lets the clip run.
 const WAIT_FRAMES: int = 120;
 const RUN_FRAMES: int = 20;
@@ -528,12 +531,12 @@ fn wheel_step(state: &mut editor::State, check: PlayCheck) {
 
 // A library of two clips, as a file would hold one.
 fn library_text() -> str {
-    "type = \"animation_library\"\n\n[clips.bob]\nlength = 1.0\nloop_mode = \"linear\"\n\n[[clips.bob.tracks]]\nproperty = \"position\"\nkeys = [{{ time = 0.0, value = [0.0, 0.0, 0.0] }}, {{ time = 1.0, value = [0.0, 1.0, 0.0] }}]\n\n[clips.spin]\nlength = 2.0\n\n[[clips.spin.tracks]]\nproperty = \"rotation_euler\"\nkeys = [{{ time = 0.0, value = [0.0, 0.0, 0.0] }}, {{ time = 2.0, value = [0.0, 6.28, 0.0] }}]\n"
+    "type = \"animation_library\"\n\n[clips.bob]\nlength = 1.0\nloop_mode = \"linear\"\n\n[[clips.bob.tracks]]\nproperty = \"position\"\nkeys = [{{ time = 0.0, value = [0.0, 0.0, 0.0] }}, {{ time = 1.0, value = [0.0, 1.0, 0.0] }}]\n\n[clips.spin]\nlength = 2.0\n\n[[clips.spin.tracks]]\nproperty = \"rotation_euler\"\nkeys = [{{ time = 0.0, value = [0.0, 0.0, 0.0] }}, {{ time = 2.0, value = [0.0, 6.28, 0.0] }}]\n\n[[clips.spin.tracks]]\ntarget = \"Arm/Hand\"\nproperty = \"rotation_euler\"\nkeys = [{{ time = 0.0, value = [0.0, 0.0, 0.0] }}, {{ time = 2.0, value = [0.0, 0.0, 1.0] }}]\n"
 }
 
 /// `--state test:library`: an `animation_library` file opens in the
-/// Timeline with no scene naming it; an edit is written to the file at once
-/// and one undo writes it back.
+/// Timeline over a preview scene of its own; an edit is written to the file
+/// at once and one undo writes it back.
 pub fn library(state: &mut editor::State) {
     if state.game_root == "" {
         log::info("selftest library: no project open; skipped");
@@ -547,8 +550,12 @@ pub fn library(state: &mut editor::State) {
     fs::create_directory(util::parent_directory(path));
     fs::write(path, library_text());
     selftest::check(animedit::is_library_file(state, LIBRARY), "the file reads as an animation library");
+    let scene_before = state.scene_rel;
     animedit::open_library(state, LIBRARY);
     selftest::check(anim::in_library(state) && anim::clip_names(state) == ["bob", "spin"], "it opens in the Timeline with its clips ({anim::clip_names(state)})");
+    let player = anim::player(state).found;
+    selftest::check(state.scene_rel == LIBRARY + documents::PREVIEW && player.is_valid() && player.has_component(PLAYER), "it plays on a preview scene of its own ({state.scene_rel})");
+    selftest::check(player.get_node(TARGETED).is_valid(), "the preview has the node a track names, {TARGETED}");
     timeline::fill(state);
     selftest::check(scene::root().get_node(BODY).visible() && animedit::shown_name(state) == "bob", "the Timeline shows its first clip");
     let before = fs::read(path).or("");
@@ -564,6 +571,9 @@ pub fn library(state: &mut editor::State) {
     selftest::check(anim::definition(state)["tracks"][0]["keys"][1]["time"].as_float() == 1.0, "and the Timeline reads it again");
     animedit::close_library(state);
     selftest::check(!anim::in_library(state), "closing it goes back to the selection's player");
+    animedit::open_library(state, LIBRARY);
+    documents::drop_doc(state, documents::scene_id(LIBRARY + documents::PREVIEW));
+    selftest::check(!anim::in_library(state) && state.scene_rel == scene_before, "closing the preview's tab closes the library and shows {scene_before} again");
     fs::remove(path);
     history::reset(state);
     log::info("selftest library: done");

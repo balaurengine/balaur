@@ -92,7 +92,7 @@ pub fn record(state: &mut editor::State, label: str, key: str?) {
 }
 
 /// A file the step about to change is written as: `text`, which undoing the
-/// step puts back. Kept once a step, so a drag keeps the file as it began.
+/// step puts back, or removes again when the step makes it. Kept once a step.
 pub fn note_file(state: &mut editor::State, path: str, text: str) {
     if state.history.past.len() == 0 {
         return;
@@ -103,7 +103,12 @@ pub fn note_file(state: &mut editor::State, path: str, text: str) {
             return;
         }
     }
-    open.changes.push({ fields::KIND: FILE, PATH: path, WAS: text });
+    open.changes.push({ fields::KIND: FILE, PATH: path, WAS: was_on_disk(path, text) });
+}
+
+// What a file held before a step, nil while it is not there yet.
+fn was_on_disk(path: str, text: str) -> str? {
+    if fs::exists(path) { text } else { nil }
 }
 
 /// Where the open step stands: how many steps are behind, and the changes
@@ -146,7 +151,7 @@ fn restore(state: &mut editor::State, into: [Step], from: [Step]) -> str? {
         let change = changes[changes.len() - 1 - at];
         if change[fields::KIND] == FILE {
             let path = change[PATH].as_str();
-            files.insert(0, { fields::KIND: FILE, PATH: path, WAS: if fs::exists(path) { fs::read(path) } else { "" } });
+            files.insert(0, { fields::KIND: FILE, PATH: path, WAS: was_on_disk(path, fs::read(path).or("")) });
         }
         sceneedit::undo_change(state, change);
     }
