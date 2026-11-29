@@ -90,7 +90,7 @@ pub fn fill(state: &mut editor::State) {
     let sheet_bar = drawn && state.asset.type == asset_types::SPRITE_SHEET && sheetedit::picked_tag(state) != nil;
     util::set_visible(PANEL + FOOT, kind == documents::AUDIO || sheet_bar);
     strip::fill(PANEL + STRIP, chips(state, kind));
-    if picture {
+    if kind == documents::IMAGE {
         canvas::frame(state, panel.get_node("Body/Main"), path, render::texture_size(path));
     }
     if kind == documents::FONT {
