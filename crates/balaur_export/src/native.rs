@@ -2,6 +2,7 @@
 // clang and lld for any target but an iOS device, beside the game.
 
 use crate::apple::{AppleConfig, IosTemplate, store};
+use crate::cache::Cache;
 use crate::config::NativeScripts;
 use crate::vocabulary::words;
 use anyhow::{Context, Result, bail};
@@ -55,6 +56,8 @@ pub(crate) struct Request {
     pub scripts: balaur::NativeScripts,
     pub mode: NativeScripts,
     pub min_macos: String,
+    /// Where each file's object is kept, by its C, its target and its compiler.
+    pub cache: Option<crate::cache::Cache>,
 }
 
 /// The [`Request`] an export makes, or `None` when the scripts stay on the
@@ -65,6 +68,7 @@ pub(crate) fn request(
     extra: &mut [Box<dyn balaur_plugin::Plugin>],
     pack: &balaur::Pack,
     apple: &AppleConfig,
+    cache: Option<&crate::cache::Cache>,
 ) -> Result<Option<Request>> {
     let (mode, project) = (config.native_scripts, opts.path.as_path());
     let wanted = opts
@@ -81,6 +85,7 @@ pub(crate) fn request(
         scripts,
         mode,
         min_macos: apple.min_macos.clone(),
+        cache: cache.cloned(),
     }))
 }
 
@@ -173,8 +178,9 @@ fn missing(request: &Request, why: &str) -> Result<Option<PathBuf>> {
     Ok(None)
 }
 
-/// A scratch directory for one build, removed when it goes.
-struct Work(PathBuf);
+/// A scratch directory for one build, removed when it goes, holding each of
+/// the scripts' C files.
+struct Work(PathBuf, Vec<PathBuf>);
 
 impl Work {
     fn new(scripts: &balaur::NativeScripts) -> Result<Self> {
@@ -182,14 +188,14 @@ impl Work {
         let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let dir = std::env::temp_dir().join(format!("balaur-native-{}-{n}", std::process::id()));
         std::fs::create_dir_all(&dir).with_context(|| format!("creating {}", dir.display()))?;
-        let work = Self(dir);
-        balaur::whole::write_cached(work.source(), &scripts.c)
-            .with_context(|| format!("writing {}", work.source().display()))?;
+        let mut work = Self(dir, Vec::new());
+        for (i, c) in scripts.files.iter().enumerate() {
+            let source = work.file(&format!("scripts{i}.c"));
+            balaur::whole::write_cached(&source, c)
+                .with_context(|| format!("writing {}", source.display()))?;
+            work.1.push(source);
+        }
         Ok(work)
-    }
-
-    fn source(&self) -> PathBuf {
-        self.0.join("scripts.c")
     }
 
     fn file(&self, name: &str) -> PathBuf {
@@ -213,21 +219,116 @@ fn run(cmd: &mut Command, what: &str) -> Result<()> {
     Ok(())
 }
 
-fn compile(clang: &Path, work: &Work, triple: &str) -> Result<PathBuf> {
-    let obj = work.file(&format!("{triple}.o"));
-    let mut cmd = Command::new(clang);
-    cmd.arg(format!("--target={triple}")).args(FLAGS);
-    if !triple.contains(words::native::WINDOWS) {
-        cmd.arg("-fPIC");
-    }
-    run(
-        cmd.arg("-c").arg("-o").arg(&obj).arg(work.source()),
-        "compiling the scripts' C",
-    )?;
-    Ok(obj)
+/// The C compiler a build runs: LLVM's clang, or Xcode's for an SDK.
+enum Cc<'a> {
+    Clang(&'a Path),
+    Xcode(&'a str),
 }
 
-fn link_elf(ld: &Path, obj: &Path, out: &Path, android: bool) -> Result<()> {
+impl Cc<'_> {
+    fn command(&self) -> Command {
+        match self {
+            Cc::Clang(clang) => Command::new(clang),
+            Cc::Xcode(sdk) => {
+                let mut cmd = Command::new(words::native::XCRUN);
+                cmd.args(["--sdk", sdk, CLANG]);
+                cmd
+            }
+        }
+    }
+
+    /// What names this compiler in a cache key: its version, and an SDK's.
+    fn identity(&self) -> String {
+        let said = |cmd: &mut Command| {
+            cmd.output()
+                .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+                .unwrap_or_default()
+        };
+        let mut identity = said(self.command().arg("--version"));
+        if let Cc::Xcode(sdk) = self {
+            identity.push_str(&said(
+                Command::new(words::native::XCRUN).args(["--sdk", sdk, "--show-sdk-version"]),
+            ));
+        }
+        identity
+    }
+}
+
+/// Each of the scripts' C files compiled for `triple`, as many at once as
+/// the machine has cores, or found in the export cache: the objects, in the
+/// files' order.
+fn compile(cc: &Cc<'_>, work: &Work, triple: &str, cache: Option<&Cache>) -> Result<Vec<PathBuf>> {
+    let mut flags: Vec<&str> = FLAGS.to_vec();
+    if !triple.contains(words::native::WINDOWS) {
+        flags.push("-fPIC");
+    }
+    let identity = cache.map(|_| cc.identity()).unwrap_or_default();
+    let objects: Vec<PathBuf> = (0..work.1.len())
+        .map(|i| work.file(&format!("{triple}-{i}.o")))
+        .collect();
+    // The largest first, so the last to finish is a small one.
+    let mut order: Vec<usize> = (0..work.1.len()).collect();
+    let size = |i: &usize| std::fs::metadata(&work.1[*i]).map_or(0, |m| m.len());
+    order.sort_by_key(|i| std::cmp::Reverse(size(i)));
+    let one = |i: usize| -> Result<()> {
+        let (source, object) = (&work.1[i], &objects[i]);
+        let key = cache
+            .map(|_| -> Result<String> {
+                let c = std::fs::read(source)?;
+                let flags = flags.join(" ");
+                Ok(crate::cache::key(&[
+                    b"object",
+                    identity.as_bytes(),
+                    triple.as_bytes(),
+                    flags.as_bytes(),
+                    &c,
+                ]))
+            })
+            .transpose()?;
+        if let (Some(cache), Some(key)) = (cache, &key)
+            && let Some(bytes) = cache.get(key)
+        {
+            return std::fs::write(object, bytes)
+                .with_context(|| format!("writing {}", object.display()));
+        }
+        run(
+            cc.command()
+                .arg("-target")
+                .arg(triple)
+                .args(&flags)
+                .arg("-c")
+                .arg("-o")
+                .arg(object)
+                .arg(source),
+            "compiling the scripts' C",
+        )?;
+        if let (Some(cache), Some(key)) = (cache, &key) {
+            cache.put(key, &std::fs::read(object)?);
+        }
+        Ok(())
+    };
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let cores = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
+    let failed = std::sync::Mutex::new(None);
+    std::thread::scope(|scope| {
+        for _ in 0..cores.min(order.len()) {
+            scope.spawn(|| {
+                while let Some(&i) = order.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
+                    if let Err(err) = one(i) {
+                        failed.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get_or_insert(err);
+                        next.store(order.len(), std::sync::atomic::Ordering::Relaxed);
+                    }
+                }
+            });
+        }
+    });
+    match failed.into_inner().unwrap_or_else(std::sync::PoisonError::into_inner) {
+        Some(err) => Err(err),
+        None => Ok(objects),
+    }
+}
+
+fn link_elf(ld: &Path, objects: &[PathBuf], out: &Path, android: bool) -> Result<()> {
     let mut cmd = Command::new(ld);
     cmd.args(["-shared", "--no-undefined", "-soname"])
         .arg(native_scripts_file(words::native::LINUX));
@@ -235,12 +336,12 @@ fn link_elf(ld: &Path, obj: &Path, out: &Path, android: bool) -> Result<()> {
     if android {
         cmd.args(["-z", "max-page-size=16384"]);
     }
-    run(cmd.arg("-o").arg(out).arg(obj), "linking the scripts")
+    run(cmd.arg("-o").arg(out).args(objects), "linking the scripts")
 }
 
-fn link_coff(link: &Path, obj: &Path, out: &Path, arch: &str) -> Result<()> {
+fn link_coff(link: &Path, objects: &[PathBuf], work: &Work, out: &Path, arch: &str) -> Result<()> {
     // lld-link writes an import library beside its output; only the DLL ships.
-    let staged = obj.with_extension(words::extensions::DLL);
+    let staged = work.file(&format!("{arch}.{}", words::extensions::DLL));
     let machine = if arch == words::targets::X86_64 {
         "x64"
     } else {
@@ -251,7 +352,7 @@ fn link_coff(link: &Path, obj: &Path, out: &Path, arch: &str) -> Result<()> {
             .args(["/dll", "/noentry", "/nodefaultlib"])
             .arg(format!("/machine:{machine}"))
             .arg(format!("/out:{}", staged.display()))
-            .arg(obj),
+            .args(objects),
         "linking the scripts",
     )?;
     balaur::whole::copy_cached(&staged, out)
@@ -274,16 +375,17 @@ fn apple_slice(
     slice: &AppleSlice<'_>,
     install: &str,
     out: &Path,
+    cache: Option<&Cache>,
 ) -> Result<Option<String>> {
     if has_xcode(slice.sdk) {
+        let cc = Cc::Xcode(slice.sdk);
+        let objects = compile(&cc, work, &slice.triple, cache)?;
         run(
-            Command::new(words::native::XCRUN)
-                .args(["--sdk", slice.sdk, CLANG, "-target", &slice.triple])
-                .args(FLAGS)
-                .args(["-fPIC", "-dynamiclib", "-install_name", install, "-o"])
+            cc.command()
+                .args(["-target", &slice.triple, "-dynamiclib", "-install_name", install, "-o"])
                 .arg(out)
-                .arg(work.source()),
-            "compiling the scripts with Xcode",
+                .args(&objects),
+            "linking the scripts with Xcode",
         )?;
         return Ok(None);
     }
@@ -291,7 +393,7 @@ fn apple_slice(
         Ok(tools) => tools,
         Err(why) => return Ok(Some(format!("no Xcode here, and {why}"))),
     };
-    let obj = compile(clang, work, &slice.triple)?;
+    let objects = compile(&Cc::Clang(clang), work, &slice.triple, cache)?;
     // lld 14 signs a macOS slice of its own accord and an iOS one only when
     // asked, and the simulator loads nothing unsigned.
     run(
@@ -308,7 +410,7 @@ fn apple_slice(
             ])
             .args(["-install_name", install, "-o"])
             .arg(out)
-            .arg(&obj),
+            .args(&objects),
         "linking the scripts",
     )?;
     Ok(None)
@@ -370,6 +472,7 @@ pub(crate) fn build_desktop(
     let base = crate::split_variant(target).0;
     let llvm = Llvm::find();
     let work = Work::new(&request.scripts)?;
+    let cache = request.cache.as_ref();
     let (os, built) = match base {
         words::targets::LINUX_X64 | words::targets::LINUX_ARM64 => {
             let arch = if base == words::targets::LINUX_X64 {
@@ -381,9 +484,10 @@ pub(crate) fn build_desktop(
                 Ok(tools) => tools,
                 Err(why) => return missing(request, &why),
             };
-            let obj = compile(clang, &work, &format!("{arch}-linux-gnu"))?;
+            let cc = Cc::Clang(clang);
+            let objects = compile(&cc, &work, &format!("{arch}-linux-gnu"), cache)?;
             let out = native_scripts_beside(exe, words::native::LINUX);
-            link_elf(ld, &obj, &out, false)?;
+            link_elf(ld, &objects, &out, false)?;
             (words::native::LINUX, out)
         }
         words::targets::WINDOWS_X64 | words::targets::WINDOWS_ARM64 => {
@@ -396,9 +500,10 @@ pub(crate) fn build_desktop(
                 Ok(tools) => tools,
                 Err(why) => return missing(request, &why),
             };
-            let obj = compile(clang, &work, &format!("{arch}-pc-windows-msvc"))?;
+            let cc = Cc::Clang(clang);
+            let objects = compile(&cc, &work, &format!("{arch}-pc-windows-msvc"), cache)?;
             let out = native_scripts_beside(exe, words::native::WINDOWS);
-            link_coff(link, &obj, &out, arch)?;
+            link_coff(link, &objects, &work, &out, arch)?;
             (words::native::WINDOWS, out)
         }
         words::targets::MACOS_UNIVERSAL => {
@@ -414,7 +519,7 @@ pub(crate) fn build_desktop(
                     min: &request.min_macos,
                 };
                 let file = work.file(&format!("{arch}.dylib"));
-                if let Some(why) = apple_slice(&llvm, &work, &slice, &install, &file)? {
+                if let Some(why) = apple_slice(&llvm, &work, &slice, &install, &file, cache)? {
                     return missing(request, &why);
                 }
                 slices.push(std::fs::read(&file)?);
@@ -452,6 +557,7 @@ pub(crate) fn build_android(layout: &Path, request: &Request) -> Result<()> {
     abis.sort();
     let llvm = Llvm::find();
     let work = Work::new(&request.scripts)?;
+    let cache = request.cache.as_ref();
     for abi in abis {
         let arch = match abi.as_str() {
             words::targets::ARM64_V8A => AARCH64,
@@ -465,11 +571,12 @@ pub(crate) fn build_android(layout: &Path, request: &Request) -> Result<()> {
             Ok(tools) => tools,
             Err(why) => return missing(request, &why).map(|_| ()),
         };
-        let obj = compile(clang, &work, &format!("{arch}-linux-android{ANDROID_API}"))?;
+        let triple = format!("{arch}-linux-android{ANDROID_API}");
+        let objects = compile(&Cc::Clang(clang), &work, &triple, cache)?;
         let out = lib
             .join(&abi)
             .join(native_scripts_file(words::targets::ANDROID));
-        link_elf(ld, &obj, &out, true)?;
+        link_elf(ld, &objects, &out, true)?;
         tracing::info!(
             "{} script(s) as native code for {abi} -> {}",
             request.scripts.modules,
@@ -573,7 +680,8 @@ pub(crate) fn build_framework(
         return Ok(());
     }
     let install = format!("@rpath/{}", native_scripts_file(words::targets::IOS));
-    if let Some(why) = apple_slice(&Llvm::find(), &work, &ios, &install, &staged)? {
+    let cache = request.cache.as_ref();
+    if let Some(why) = apple_slice(&Llvm::find(), &work, &ios, &install, &staged, cache)? {
         return missing(request, &why).map(|_| ());
     }
     let toolchain = match xcode.then(|| store::toolchain_here(sdk)).transpose() {
@@ -649,11 +757,12 @@ mod tests {
         Request {
             scripts: balaur::NativeScripts {
                 framework: balaur::standalone::NATIVE_SCRIPTS,
-                c: String::new(),
+                files: Vec::new(),
                 modules: 3,
             },
             mode,
             min_macos: "11.0".into(),
+            cache: None,
         }
     }
 
@@ -719,6 +828,7 @@ mod tests {
             scripts,
             mode: NativeScripts::On,
             min_macos: "11.0".into(),
+            cache: None,
         }
     }
 
@@ -877,7 +987,7 @@ mod tests {
         };
         let linked = out.path().join("lld-ios");
         assert_eq!(
-            apple_slice(&llvm, &work, &simulator, "@rpath/x", &linked).unwrap(),
+            apple_slice(&llvm, &work, &simulator, "@rpath/x", &linked, None).unwrap(),
             None
         );
         assert_eq!(

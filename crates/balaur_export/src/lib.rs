@@ -18,6 +18,7 @@ use anyhow::{Context, Result};
 mod android;
 mod apple;
 mod bundle;
+pub mod cache;
 mod config;
 mod extensions;
 mod fits;
@@ -110,6 +111,10 @@ pub struct Options<'a> {
     /// pack is still built and every script still compiled, because a size
     /// nobody can produce is not a measurement.
     pub dry_run: bool,
+    /// Where the export keeps what its inputs alone decide, for the next
+    /// export of the same game to skip ([`cache`]); `None` reads
+    /// `BALAUR_EXPORT_CACHE`, and keeps nothing where that is unset too.
+    pub cache: Option<PathBuf>,
     /// Called when the target's runtime is on none of the roots. `None`
     /// refuses instead of fetching: a download needs a network stack, a
     /// release to fetch from and somewhere to ask the user, and none of the
@@ -439,6 +444,15 @@ fn write_tail(dir: &Path, tail: Option<Vec<u8>>) -> Result<()> {
 
 /// Write a `.bpak`, or a standalone game when a runtime is in play.
 pub fn export(opts: &Options<'_>) -> Result<()> {
+    let cache = cache::Cache::open(opts.cache.as_deref());
+    exported(opts, cache.as_ref())?;
+    if let Some(cache) = cache {
+        cache.prune();
+    }
+    Ok(())
+}
+
+fn exported(opts: &Options<'_>, cache: Option<&cache::Cache>) -> Result<()> {
     let target = opts.target.as_deref();
     let bundle = target.and_then(|t| Some((Bundle::for_target(t)?, t)));
     let mut extra = opts.plugins.map(|make| make()).unwrap_or_default();
@@ -466,7 +480,7 @@ pub fn export(opts: &Options<'_>) -> Result<()> {
         return Ok(());
     }
     let name = project_name(&opts.path);
-    let native = native::request(opts, &config, &mut extra, &pack, &apple)?;
+    let native = native::request(opts, &config, &mut extra, &pack, &apple, cache)?;
     // Mobile and the web ship a bundle, not an executable: the pack goes
     // inside it as a resource rather than onto the end of a binary.
     if let Some((kind, target)) = bundle {

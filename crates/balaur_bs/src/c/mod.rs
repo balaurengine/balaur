@@ -21,12 +21,47 @@ pub fn translate(modules: &[&[u8]]) -> Result<String, String> {
     let mut entries = vec![];
     for (i, wasm) in modules.iter().enumerate() {
         let prefix = format!("m{i}");
-        let parsed = Module::parse(wasm)?;
-        parsed.emit(&prefix, &mut out)?;
+        Module::parse(wasm)?.emit(&prefix, &mut out)?;
         entries.push((crate::module_hash(wasm), prefix));
     }
+    listed(&entries, &mut out);
+    Ok(out)
+}
+
+/// [`translate`] as C files compiled apart and linked into one library: the
+/// first holds what the modules share and `balaur_bs_modules`, and each
+/// other one module. A module is named by its hash, so its file reads the
+/// same whatever modules sit beside it, and one given twice is written once.
+///
+/// # Errors
+/// As [`translate`].
+pub fn translate_apart(modules: &[&[u8]]) -> Result<Vec<String>, String> {
+    let mut files = vec![String::new()];
+    let mut entries: Vec<(String, String)> = vec![];
+    for wasm in modules {
+        let hash = crate::module_hash(wasm);
+        if entries.iter().any(|(held, _)| *held == hash) {
+            continue;
+        }
+        let prefix = format!("m{hash}");
+        let mut out = format!("#define BS_APART 1\n{PRELUDE}");
+        Module::parse(wasm)?.emit(&prefix, &mut out)?;
+        files.push(out);
+        entries.push((hash, prefix));
+    }
+    let mut first = String::from(PRELUDE);
+    for (_, prefix) in &entries {
+        let _ = writeln!(first, "extern BS_HIDDEN const bs_module {prefix}_module;");
+    }
+    listed(&entries, &mut first);
+    files[0] = first;
+    Ok(files)
+}
+
+/// `balaur_bs_modules`: each module's hash beside its descriptor.
+fn listed(entries: &[(String, String)], out: &mut String) {
     out.push_str("\nstatic const bs_entry bs_entries[] = {\n");
-    for (hash, prefix) in &entries {
+    for (hash, prefix) in entries {
         let _ = writeln!(out, "  {{\"{hash}\", &{prefix}_module}},");
     }
     if entries.is_empty() {
@@ -38,7 +73,6 @@ pub fn translate(modules: &[&[u8]]) -> Result<String, String> {
          *count = {};\n  return bs_entries;\n}}\n",
         entries.len()
     );
-    Ok(out)
 }
 
 pub(crate) struct Module<'a> {
@@ -410,7 +444,7 @@ impl<'a> Module<'a> {
         }
         let _ = writeln!(
             out,
-            "static const bs_module {p}_module = {{BS_ABI, {}u, {p}_fnames, {p}_fres, {}u, {p}_gnames, {p}_gidx, \
+            "BS_MODULE bs_module {p}_module = {{BS_ABI, {}u, {p}_fnames, {p}_fres, {}u, {p}_gnames, {p}_gidx, \
              {}u, {p}_ipar, {p}_ires, {p}_new, {p}_call, bs_destroy, bs_memory, bs_globals, {}u, {}, {}, \
              bs_link_instance, bs_table}};",
             funcs.len(),

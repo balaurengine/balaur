@@ -134,12 +134,18 @@ fn an_exported_spinner_runs_as_native_code() {
     // the platform.
     assert_eq!((scripts.modules, scripts.framework), (5, "BalaurScripts"));
     let work = tempfile::tempdir().unwrap();
-    let (source, lib) = (work.path().join("s.c"), work.path().join("s.lib"));
-    std::fs::write(&source, &scripts.c).unwrap();
+    let lib = work.path().join("s.lib");
+    let sources: Vec<std::path::PathBuf> = (scripts.files.iter().enumerate())
+        .map(|(i, c)| {
+            let source = work.path().join(format!("s{i}.c"));
+            std::fs::write(&source, c).unwrap();
+            source
+        })
+        .collect();
     let built = std::process::Command::new("cc")
         .args(["-O2", "-ffp-contract=off", "-fPIC", "-shared", "-w", "-o"])
         .arg(&lib)
-        .arg(&source)
+        .args(&sources)
         .status()
         .expect("a C compiler");
     assert!(built.success());

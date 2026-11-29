@@ -248,12 +248,13 @@ pub fn builtins() -> Builtins {
     }
 }
 
-/// A game's `.bs` scripts as one C file, for an export to a platform that
-/// runs no JIT: the export compiles it into a framework of this name beside
-/// the app, and each script then runs as native code.
+/// A game's `.bs` scripts as C, for an export to a platform that runs no
+/// JIT: the export compiles each file apart and links them into a framework
+/// of this name beside the app, and each script then runs as native code.
 pub struct NativeScripts {
     pub framework: &'static str,
-    pub c: String,
+    /// The C files, the first listing the modules the others hold.
+    pub files: Vec<String>,
     pub modules: usize,
 }
 
@@ -271,10 +272,10 @@ pub fn native_scripts(
     #[cfg(all(feature = "bs-backend", feature = "compile"))]
     return with_host(project_root, extra, |engine, _| {
         Ok(
-            balaur_script_bs::native_source(engine, &pack.scripts)?.map(|(c, modules)| {
+            balaur_script_bs::native_source(engine, &pack.scripts)?.map(|(files, modules)| {
                 NativeScripts {
                     framework: balaur_core::standalone::NATIVE_SCRIPTS,
-                    c,
+                    files,
                     modules,
                 }
             }),

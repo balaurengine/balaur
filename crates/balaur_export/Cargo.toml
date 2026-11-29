@@ -22,6 +22,8 @@ balaur_text.workspace = true
 anyhow.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+# The export cache's keys, and the hash each entry carries.
+sha2.workspace = true
 toml.workspace = true
 tracing.workspace = true
 zip = { version = "9", default-features = false, features = ["deflate"] }

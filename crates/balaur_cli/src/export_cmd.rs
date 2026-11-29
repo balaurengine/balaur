@@ -88,6 +88,13 @@ pub(crate) struct ExportArgs {
     /// the game, so it starts without the Steam client.
     #[arg(long, requires = "steam")]
     pub(crate) dev: bool,
+    /// Keep what the export makes from its inputs alone, the scripts'
+    /// native code above all, in this directory, and take it from there
+    /// next time: every target of a game, and the next export of the same
+    /// sources. Exports may share one at once. Defaults to
+    /// BALAUR_EXPORT_CACHE; BALAUR_EXPORT_CACHE_MB caps it (4096).
+    #[arg(long, value_name = "DIR")]
+    pub(crate) cache: Option<PathBuf>,
 }
 
 /// A package `export --bundle` makes beside the export.
@@ -142,6 +149,7 @@ pub(crate) fn export_game(args: &ExportArgs) -> Result<()> {
         app_store: args.app_store,
         installer_identity: args.installer_identity.clone(),
         runtime_roots: balaur_export::default_roots(crate::runtimes::cache_dir()),
+        cache: args.cache.clone(),
         plugins,
         obtain: if args.no_download { None } else { Some(&fetch) },
     })

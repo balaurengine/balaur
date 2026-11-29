@@ -8,7 +8,8 @@ use crate::vocabulary::words;
 #[cfg(feature = "c")]
 use anyhow::{Context, Result, anyhow};
 
-/// The `.bs` files among `scripts` as one C file, each file's unit compiled
+/// The `.bs` files among `scripts` as C files to compile apart and link as
+/// one library ([`balaur_bs::c::translate_apart`]), each file's unit compiled
 /// as this game's runtime compiles it, and how many there are; `None` when
 /// there are none or the engine runs no `.bs`.
 ///
@@ -18,7 +19,7 @@ use anyhow::{Context, Result, anyhow};
 pub fn native_source(
     eng: &balaur_core::Engine,
     scripts: &std::collections::BTreeMap<String, Vec<u8>>,
-) -> Result<Option<(String, usize)>> {
+) -> Result<Option<(Vec<String>, usize)>> {
     let Some(host) = BsHost::of(eng) else {
         return Ok(None);
     };
@@ -37,8 +38,9 @@ pub fn native_source(
         return Ok(None);
     }
     let wasm: Vec<&[u8]> = modules.iter().map(Vec::as_slice).collect();
-    let c = balaur_bs::c::translate(&wasm).map_err(|e| anyhow!("translating to C: {e}"))?;
-    Ok(Some((c, modules.len() - 1)))
+    let files =
+        balaur_bs::c::translate_apart(&wasm).map_err(|e| anyhow!("translating to C: {e}"))?;
+    Ok(Some((files, modules.len() - 1)))
 }
 
 /// Opens a native build at `path`, as a game finds one beside it at start;

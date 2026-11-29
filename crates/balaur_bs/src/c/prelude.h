@@ -254,8 +254,27 @@ typedef struct bs_entry {
 #define BS_EXPORT __attribute__((visibility("default")))
 #endif
 
+/* A module compiled apart from the others (`translate_apart`) is reached by
+ * name from the file that lists them, inside the one library they make. */
+#if defined(_WIN32)
+#define BS_HIDDEN
+#else
+#define BS_HIDDEN __attribute__((visibility("hidden")))
+#endif
+#if defined(BS_APART)
+#define BS_MODULE BS_HIDDEN const
+#else
+#define BS_MODULE static const
+#endif
+
 /* What a compiler may still call for a copy, a fill or a square root, so the
- * build links against nothing; hidden, so it never stands in for the host's. */
+ * build links against nothing; hidden, so it never stands in for the host's.
+ * Defined once in a library: a module compiled apart only declares them. */
+#if defined(BS_APART)
+BS_HIDDEN void *memcpy(void *d, const void *s, size_t n);
+BS_HIDDEN void *memmove(void *d, const void *s, size_t n);
+BS_HIDDEN void *memset(void *d, int c, size_t n);
+#else
 #if defined(__clang__)
 #define BS_LIBCALL __attribute__((visibility("hidden"), used, no_builtin))
 #else
@@ -323,6 +342,7 @@ __attribute__((naked, used)) void __chkstk(void) {
       "b.gt 1b\n"
       "ret\n");
 }
+#endif
 #endif
 #endif
 
