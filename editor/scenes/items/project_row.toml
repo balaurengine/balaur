@@ -1,7 +1,5 @@
-# One project on the start screen, a card named for its folder's place in the
-# list: the engine's mark, its name and folder, when it was opened and with
-# which engine, Open and the mark that forgets it. A click anywhere on the
-# card opens it.
+# One project on the start screen: its name and folder, when and with which
+# engine it was opened, Open and Forget. A click anywhere on the card opens it.
 
 [[nodes]]
 id = "project"

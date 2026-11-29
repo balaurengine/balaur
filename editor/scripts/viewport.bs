@@ -6,6 +6,7 @@ use editor;
 use gizmo;
 use history;
 use model;
+use settings;
 use shell;
 use words::tools;
 
@@ -325,6 +326,11 @@ pub fn world_per_pixel() -> float {
     let camera = render::camera_2d();
     let zoom = camera.zoom;
     logical_per_design() / math::max(zoom, 0.01)
+}
+
+/// How far apart the Snap chip's stops are; Settings holds it.
+pub fn snap_step() -> float {
+    settings::get(settings::SNAP_STEP).as_float()
 }
 
 /// Whether the Snap chip is on.

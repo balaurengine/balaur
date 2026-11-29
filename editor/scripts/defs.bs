@@ -170,12 +170,12 @@ pub fn chips(workspace: str) -> [Chip] {
     if workspace == tabs::SCENE {
         [
             chip(CHIP_PROJECTION, "3D · Perspective", true),
-            chip(CHIP_SNAP, "Snap 8 px", false),
+            chip(CHIP_SNAP, "Snap", false),
             chip(CHIP_GUIDES, "Guides", false),
             chip(CHIP_LIGHTS, "Lights", true),
         ]
     } else if workspace == tabs::ANIMATION {
-        [chip(CHIP_PATH, "Motion path", true), chip(CHIP_SNAP, "Snap 8 px", false)]
+        [chip(CHIP_PATH, "Motion path", true), chip(CHIP_SNAP, "Snap", false)]
     } else if workspace == tabs::PHYSICS {
         [chip(CHIP_COLLIDERS, "Show colliders", true), chip(CHIP_SLEEP, "Sleep bodies")]
     } else if workspace == tabs::UI {

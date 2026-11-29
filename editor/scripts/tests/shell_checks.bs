@@ -17,6 +17,7 @@ use left;
 use model;
 use palette;
 use selftest;
+use selection;
 use settings;
 use shell;
 use tests::project_checks;
@@ -906,6 +907,11 @@ internal fn snap_chip(state: &mut editor::State) {
     selftest::check(viewport::snapping(state), "a drag snaps once the Snap chip is on");
     chips[defs::CHIP_SNAP] = false;
     selftest::check(!viewport::snapping(state), "and not once it is off");
+    let step = settings::get(settings::SNAP_STEP);
+    settings::set(settings::SNAP_STEP, 0.25);
+    let landed = selection::snapped([0.3, 0.9, -0.2], viewport::snap_step());
+    selftest::check(landed[0] == 0.25 && landed[1] == 1.0 && landed[2] == -0.25, "a snap lands on the step Settings holds: {landed}");
+    settings::set(settings::SNAP_STEP, step);
     if was == nil {
         chips.remove(defs::CHIP_SNAP);
     } else {

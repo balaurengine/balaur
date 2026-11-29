@@ -76,7 +76,7 @@ Selection is workspace-independent.
 | | Scene | Script | Animation | Physics | UI |
 |---|---|---|---|---|---|
 | tool rail (`defs::tools`) | select move rotate scale pen tiles zoom | *(none; the rail hides)* | select move bone polygon key zoom | select move polygon zoom | select move zoom |
-| viewport chips (`defs::chips`) | 3D · Perspective, Snap 8 px, Guides, Lights | none | Motion path, Snap 8 px | Show colliders, Sleep bodies | Safe area, 1920 × 1080 |
+| viewport chips (`defs::chips`) | 3D · Perspective, Snap 0.5, Guides, Lights | none | Motion path, Snap 0.5 | Show colliders, Sleep bodies | Safe area, 1920 × 1080 |
 | left · bottom · right | scene outline · output problems assets · inspector import | scene outline · output problems docs debugger · inspector | scene outline · timeline statemachine output library · inspector | scene · output problems profiler · inspector | scene outline · output problems assets · inspector import |
 | screenshot | `01-scene-3d`, `02-scene-2d` | `03-script` | `04-animate` | `05-physics` | `06-interface` |
 
@@ -119,7 +119,7 @@ where it has one, and a selected row that is not the active one reads bold.
 
 ```
 ┌────────────────────────────────────────────────────────┐
-│ ┌3D · Perspective┐ ┌Snap 8 px┐ ┌Guides┐ ┌Lights┐       │ chips
+│ ┌3D · Perspective┐ ┌Snap 0.5┐ ┌Guides┐ ┌Lights┐       │ chips
 │                                                        │
 │                    (the game's scene renders here)     │
 │                                                        │

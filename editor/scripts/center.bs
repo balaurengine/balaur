@@ -18,6 +18,7 @@ use showcase;
 use signals;
 use style;
 use util;
+use viewport;
 use words::changes;
 use words::command;
 use words::components;
@@ -397,7 +398,13 @@ pub fn fill_chips(state: &mut editor::State) -> bool {
     let nodes = scene::repeat(row.get_node(TOGGLES), items);
     for index in 0..toggles.len() {
         let definition = toggles[index];
-        let label = if definition.key == defs::CHIP_PROJECTION && state.mode2d { "2D · Orthographic" } else { definition.label };
+        let label = if definition.key == defs::CHIP_PROJECTION && state.mode2d {
+            "2D · Orthographic"
+        } else if definition.key == defs::CHIP_SNAP {
+            "Snap {viewport::snap_step()}"
+        } else {
+            definition.label
+        };
         chip(state, nodes[index], definition.key, label, definition.starts);
     }
     row.get_node(TOGGLES).set_visible(toggles.len() > 0);

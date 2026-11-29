@@ -30,6 +30,8 @@ const PROJECT: str = "project";
 /// The person's UI scale: Settings, ⌘= and ⌘− and the palette all write it.
 pub const UI_SCALE: str = "editor/appearance/ui_scale";
 const COMPACT: str = "editor/appearance/compact";
+/// How far apart the Snap chip's stops are, in world units.
+pub const SNAP_STEP: str = "editor/viewport/snap_step";
 /// How many recordings a game keeps before the oldest is pruned.
 pub const RECORDINGS_KEEP: str = "editor/recordings/keep";
 const RECORDINGS_VERIFY: str = "editor/recordings/verify";
@@ -134,6 +136,14 @@ pub fn declare() {
         schema_fields::DEFAULT: false,
         fields::ORDER: 4,
         fields::HELP: "Drop labels the icon already says, for a narrow window.",
+    });
+    settings::define(SNAP_STEP, {
+        fields::TYPE: datatypes::FLOAT,
+        schema_fields::DEFAULT: 0.5,
+        schema_fields::MIN: 0.01,
+        schema_fields::MAX: 100.0,
+        fields::ORDER: 5,
+        fields::HELP: "How far apart the Snap chip's stops are, in world units: a node moved with it on lands on a multiple of this.",
     });
     settings::define(RECORDINGS_KEEP, {
         fields::TYPE: datatypes::INT,

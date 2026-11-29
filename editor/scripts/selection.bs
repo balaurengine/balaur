@@ -7,6 +7,7 @@ use model;
 use rig;
 use signals;
 use util;
+use viewport;
 
 /// A selected root's pose when a drag began, so each frame applies a delta
 /// to that rather than to where the last frame left it.
@@ -197,18 +198,18 @@ pub fn snapshot(state: editor::State) -> [RootPose] {
     out
 }
 
-// Each axis to the nearest half unit, for the Snap chip.
-fn snapped(position: [float]) -> [float] {
-    [math::round(position[0] * 2.0) / 2.0, math::round(position[1] * 2.0) / 2.0, math::round(position[2] * 2.0) / 2.0]
+/// Each axis to the nearest multiple of `step`, for the Snap chip.
+internal fn snapped(position: [float], step: float) -> [float] {
+    [math::round(position[0] / step) * step, math::round(position[1] / step) * step, math::round(position[2] / step) * step]
 }
 
 /// Offset every row in a snapshot by one world delta. `snap_to` rounds the
-/// result to half units when the Snap chip is on.
+/// result to the snap step when the Snap chip is on.
 pub fn move_by(state: &mut editor::State, snap: [RootPose], delta: [float], snap_to: bool) {
     for entry in snap {
         let position = util::vector_add(entry.position, delta);
         if snap_to {
-            position = snapped(position);
+            position = snapped(position, viewport::snap_step());
         }
         model::set_transform(state, entry.index, rig::Parts { position: position, rotation_euler: [], scale: [] });
     }
@@ -253,7 +254,7 @@ pub fn nudge(state: &mut editor::State, delta: [float], snap_to: bool) {
         }
         let position = util::vector_add(util::xyz(found.transform.position), delta);
         if snap_to {
-            position = snapped(position);
+            position = snapped(position, viewport::snap_step());
         }
         model::set_transform(state, row, rig::Parts { position: position, rotation_euler: [], scale: [] });
     }
