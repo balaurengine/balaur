@@ -1,0 +1,81 @@
+# One row of a theme's sheet: a `switch` in rest, hover, pressed, disabled
+# and focus, drawn in the theme the sheet wears.
+
+[[nodes]]
+id = "row"
+name = "Row"
+[nodes.widget]
+kind = "row"
+role = "layout_chips"
+interactive = false
+[nodes.widget_layout]
+align_items = "center"
+
+[[nodes]]
+id = "kind"
+name = "Kind"
+parent = "row"
+[nodes.widget]
+kind = "label"
+role = "text_code_caption"
+text = "switch"
+width = 96.0
+
+[[nodes]]
+id = "rest"
+name = "Rest"
+parent = "row"
+[nodes.widget]
+kind = "switch"
+text = "On"
+tooltip = "rest"
+[nodes.widget_check]
+checked = true
+
+[[nodes]]
+id = "hover"
+name = "Hover"
+parent = "row"
+[nodes.widget]
+kind = "switch"
+text = "On"
+state = "hover"
+tooltip = "hover"
+[nodes.widget_check]
+checked = true
+
+[[nodes]]
+id = "pressed"
+name = "Pressed"
+parent = "row"
+[nodes.widget]
+kind = "switch"
+text = "On"
+state = "active"
+tooltip = "pressed"
+[nodes.widget_check]
+checked = true
+
+[[nodes]]
+id = "disabled"
+name = "Disabled"
+parent = "row"
+[nodes.widget]
+kind = "switch"
+text = "On"
+enabled = false
+tooltip = "disabled"
+[nodes.widget_check]
+checked = true
+
+[[nodes]]
+id = "focus"
+name = "Focus"
+parent = "row"
+[nodes.widget]
+kind = "switch"
+text = "On"
+state = "focus"
+tooltip = "focus"
+[nodes.widget_check]
+checked = true

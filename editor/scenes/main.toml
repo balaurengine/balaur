@@ -1343,13 +1343,62 @@ kind = "scroll"
 grow = 1
 
 [[nodes]]
-id = "viewer_room_rows"
-name = "Rows"
+id = "viewer_room_column"
+name = "Column"
 parent = "viewer_room"
 [nodes.widget]
 kind = "column"
 role = "layout_form"
 width_percent = 100.0
+
+[[nodes]]
+id = "viewer_room_rows"
+name = "Rows"
+parent = "viewer_room_column"
+[nodes.widget]
+kind = "column"
+role = "layout_form"
+width_percent = 100.0
+
+# A text style's sample, and a theme's sheet: each widget kind in each state,
+# under a column wearing the theme. See scripts/viewer.bs.
+[[nodes]]
+id = "viewer_preview"
+name = "Preview"
+parent = "viewer_room_column"
+visible = false
+[nodes.widget]
+kind = "label"
+font_size = 40.0
+text = "Game over"
+
+[[nodes]]
+id = "viewer_theme"
+name = "Theme"
+parent = "viewer_room_column"
+visible = false
+[nodes.widget]
+kind = "column"
+role = "layout_form"
+padding = [16.0, 16.0, 16.0, 16.0]
+
+[[nodes]]
+id = "viewer_theme_head"
+name = "Head"
+parent = "viewer_theme"
+[nodes.widget]
+kind = "row"
+role = "layout_chips"
+interactive = false
+
+[[nodes]]
+id = "viewer_theme_rows"
+name = "Rows"
+parent = "viewer_theme"
+[nodes.widget]
+kind = "column"
+role = "layout_form"
+interactive = false
 
 [[nodes]]
 id = "viewer_note"

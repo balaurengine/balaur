@@ -1,0 +1,81 @@
+# One row of a theme's sheet: a `progress_bar` in rest, hover, pressed, disabled
+# and focus, drawn in the theme the sheet wears.
+
+[[nodes]]
+id = "row"
+name = "Row"
+[nodes.widget]
+kind = "row"
+role = "layout_chips"
+interactive = false
+[nodes.widget_layout]
+align_items = "center"
+
+[[nodes]]
+id = "kind"
+name = "Kind"
+parent = "row"
+[nodes.widget]
+kind = "label"
+role = "text_code_caption"
+text = "progress_bar"
+width = 96.0
+
+[[nodes]]
+id = "rest"
+name = "Rest"
+parent = "row"
+[nodes.widget]
+kind = "progress_bar"
+width = 96.0
+tooltip = "rest"
+[nodes.widget_range]
+value = 0.6
+
+[[nodes]]
+id = "hover"
+name = "Hover"
+parent = "row"
+[nodes.widget]
+kind = "progress_bar"
+width = 96.0
+state = "hover"
+tooltip = "hover"
+[nodes.widget_range]
+value = 0.6
+
+[[nodes]]
+id = "pressed"
+name = "Pressed"
+parent = "row"
+[nodes.widget]
+kind = "progress_bar"
+width = 96.0
+state = "active"
+tooltip = "pressed"
+[nodes.widget_range]
+value = 0.6
+
+[[nodes]]
+id = "disabled"
+name = "Disabled"
+parent = "row"
+[nodes.widget]
+kind = "progress_bar"
+width = 96.0
+enabled = false
+tooltip = "disabled"
+[nodes.widget_range]
+value = 0.6
+
+[[nodes]]
+id = "focus"
+name = "Focus"
+parent = "row"
+[nodes.widget]
+kind = "progress_bar"
+width = 96.0
+state = "focus"
+tooltip = "focus"
+[nodes.widget_range]
+value = 0.6

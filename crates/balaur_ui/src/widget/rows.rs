@@ -843,6 +843,8 @@ struct Card<'a> {
     on: bool,
     /// The sheet and the pixels its regions are counted in.
     sheet: Option<(&'a egui::TextureHandle, egui::Vec2)>,
+    /// The card's own picture, as its item's `picture` names it.
+    picture: Option<&'a egui::TextureHandle>,
     /// Whether a drag picks the card up, as `draggable` asks.
     carried: bool,
 }
@@ -885,7 +887,15 @@ fn card(ui: &mut egui::Ui, item: &Item, c: &Card<'_>) -> CardHit {
     let region = sheet
         .filter(|_| width > 0.0 && height > 0.0)
         .map(|(_, native)| crate::images::region_uv(native, item.region).0);
-    if let (Some((sheet, _)), Some(uv)) = (sheet, region) {
+    if let Some(picture) = c.picture {
+        let edge = (size.y * 0.6).min(size.x * 0.6).max(1.0);
+        let [w, h] = picture.size().map(|side| side.max(1) as f32);
+        let fit = edge / w.max(h);
+        let face = egui::Rect::from_center_size(pos2(rect.center().x, head + edge / 2.0), egui::vec2(w * fit, h * fit));
+        let whole = egui::Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+        Brush::of(ui).picture(picture.id(), face, whole, Color32::WHITE);
+        head += edge + 4.0;
+    } else if let (Some((sheet, _)), Some(uv)) = (sheet, region) {
         let edge = (size.y * 0.6).min(size.x * 0.6).max(1.0);
         let face = egui::Rect::from_center_size(
             pos2(rect.center().x, head + edge / 2.0),
@@ -1039,6 +1049,7 @@ fn cards(
     let mut picked = None;
     let mut aimed = None;
     let mut took = None;
+    let eng = at.eng;
     let id = egui::Id::unique(("balaur-cards", entity));
     let area = held_to(egui::ScrollArea::vertical(), id, want);
     let area = crate::widget::scroll::dressed(ui, area, widget, entity);
@@ -1052,6 +1063,9 @@ fn cards(
                         break;
                     };
                     let on = picked_rows.contains(item.key());
+                    let picture = (!item.picture.is_empty())
+                        .then(|| crate::images::texture_of(eng, ui.ctx(), &item.picture).ok())
+                        .flatten();
                     let face = Card {
                         size: cell,
                         font,
@@ -1061,6 +1075,7 @@ fn cards(
                         ink: &ink,
                         on,
                         sheet: sheet.as_ref().map(|(texture, native)| (texture, *native)),
+                        picture: picture.as_ref(),
                         carried: widget.draggable,
                     };
                     let hit = card(ui, item, &face);

@@ -46,6 +46,10 @@ const BYTES_PER_KB: float = 1024.0;
 /// The chips the image viewer carries.
 pub const GRID: str = "grid";
 const SAMPLE_CHIP: str = "sample";
+const PREVIEW_CHIP: str = "preview";
+const SPHERE: str = "sphere";
+const BOX: str = "box";
+const PLANE: str = "plane";
 const GLYPHS_CHIP: str = "glyphs";
 const ROW_SCENE: str = "scenes/items/wave_row.toml";
 
@@ -118,7 +122,7 @@ pub fn draws_picture(type_name: str) -> bool {
 /// Whether an asset type has an editor of its own; one that has none opens
 /// with its text beside the Inspector's rows.
 pub fn has_editor(type_name: str) -> bool {
-    draws_picture(type_name)
+    draws_picture(type_name) || type_name == asset_types::TEXT_STYLE || type_name == asset_types::WIDGET_THEME
 }
 
 // Every character the face maps, a cell each, drawn in the face; the grid
@@ -200,6 +204,16 @@ fn chips(state: editor::State, kind: str) -> strip::Groups {
             groups = sheetedit::chips(state);
         } else if own == asset_types::TILESET {
             groups = tilesetedit::chips(state);
+        } else if own == asset_types::MATERIAL {
+            let shape = state.preview_shape;
+            groups.modes = [
+                strip::chip(SPHERE, "Sphere", shape == SPHERE, "Preview on a sphere"),
+                strip::chip(BOX, "Cube", shape == BOX, "Preview on a cube"),
+                strip::chip(PLANE, "Plane", shape == PLANE, "Preview on a plane"),
+            ];
+            groups.view = [strip::chip(PREVIEW_CHIP, "Preview", false, "Open the material on its shape, lit, in a tab of its own")];
+        } else if own == asset_types::CAMERA_EFFECTS {
+            groups.view = [strip::chip(PREVIEW_CHIP, "Preview", false, "Open a stock scene seen through these effects")];
         }
         groups.right = [strip::text_chip(state.asset.text_on)];
         if draws_picture(own) {
@@ -215,7 +229,19 @@ fn chips(state: editor::State, kind: str) -> strip::Groups {
 // Text chip is on. Its fields are the Inspector's.
 fn fill_asset(state: &mut editor::State, panel: Node) {
     let held = state.asset;
-    form::fill(PANEL + ROOM + "/Rows", [form::heading(util::property_label(held.type)), form::note("{held.rel} · its fields are in the Inspector")]);
+    form::fill(PANEL + ROOM + "/Column/Rows", [form::heading(util::property_label(held.type)), form::note("{held.rel} · its fields are in the Inspector")]);
+    let column = panel.get_node("Body/Main/Room/Column");
+    let preview = column.get_node("Preview");
+    let styled = held.type == asset_types::TEXT_STYLE;
+    preview.set_visible(styled);
+    let path = state.game_root + "/" + held.rel;
+    if styled && preview.widget.text_style != path {
+        preview.widget.text_style = path;
+    }
+    if styled {
+        preview.widget.text = if state.viewer_sample == "" { STYLE_SAMPLE } else { state.viewer_sample };
+    }
+    fill_theme_sheet(state, column.get_node("Theme"), held.type == asset_types::WIDGET_THEME, path);
     if !held.text_on {
         return;
     }
@@ -225,6 +251,29 @@ fn fill_asset(state: &mut editor::State, panel: Node) {
         code.widget.text = typed;
     }
     panel.get_node("Body/Text/Says").widget.text = held.text_error;
+}
+
+// A theme's sheet: each widget kind in rest, hover, pressed, disabled and
+// focus, under a column wearing the theme.
+fn fill_theme_sheet(state: editor::State, sheet: Node, shown: bool, path: str) {
+    sheet.set_visible(shown);
+    let worn = if shown { path } else { "" };
+    if sheet.widget.theme != worn {
+        sheet.widget.theme = worn;
+    }
+    let items: [scene::RepeatItem] = [];
+    if shown {
+        for kind in theme_kinds() {
+            items.push(scene::RepeatItem { key: kind, scene: "scenes/items/theme_" + kind + ".toml" });
+        }
+    }
+    scene::repeat(sheet.get_node("Rows"), items);
+}
+
+const STYLE_SAMPLE: str = "Game over";
+// The kinds a theme's sheet draws a row of.
+fn theme_kinds() -> [str] {
+    ["button", "checkbox", "switch", "slider", "text_field", "dropdown", "progress_bar"]
 }
 
 // A hidden viewer names no file: one closed and then deleted would be asked
@@ -337,6 +386,12 @@ pub fn strip_pressed(state: &mut editor::State, _group: str, key: str) {
     let editor_took = assetdoc::showing(state) && ((own == asset_types::SPRITE_SHEET && sheetedit::pressed(state, key)) || (own == asset_types::TILESET && tilesetedit::pressed(state, key)));
     if editor_took {
         fill(state);
+        return;
+    }
+    if key == SPHERE || key == BOX || key == PLANE {
+        state.preview_shape = key;
+    } else if key == PREVIEW_CHIP {
+        model::open_scene(state, rel + documents::PREVIEW);
         return;
     }
     if key == strip::ZOOM_FIT {

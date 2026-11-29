@@ -111,6 +111,8 @@ pub class State {
     // Whether the font viewer shows its glyph grid, and the sound the
     // waveform was last read from.
     internal viewer_glyphs: bool = false,
+    // The shape a material is previewed on.
+    internal preview_shape: str = "sphere",
     internal viewer_wave_of: str = "",
     // A file "Open as text" put in the code sheet, whatever its kind.
     internal text_forced: str = "",

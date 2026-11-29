@@ -164,7 +164,7 @@ pub fn replace(state: &mut editor::State, whole: any, key: str?) {
 
 fn write(state: &mut editor::State) {
     let held = state.asset;
-    assets::save(held.rel, held.definition);
+    assets::save(state.game_root + "/" + held.rel, held.definition);
     signals::inspector(state);
     signals::bars(state);
 }

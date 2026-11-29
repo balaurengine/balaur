@@ -2,6 +2,7 @@
 
 internal const ANIMATION_LIBRARY: str = "animation_library";
 internal const BONE_MAP: str = "bone_map";
+internal const CAMERA_EFFECTS: str = "camera_effects";
 internal const HEIGHTFIELD: str = "heightfield";
 internal const MATERIAL: str = "material";
 internal const MESH: str = "mesh";
@@ -11,6 +12,7 @@ internal const PATH3D: str = "path3d";
 internal const SKELETON_PROFILE: str = "skeleton_profile";
 internal const SPRITE_SHEET: str = "sprite_sheet";
 internal const STATE_MACHINE: str = "state_machine";
+internal const TEXT_STYLE: str = "text_style";
 internal const TILESET: str = "tileset";
 internal const VOXELS: str = "voxels";
 internal const WIDGET_THEME: str = "widget_theme";

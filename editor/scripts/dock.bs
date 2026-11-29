@@ -347,7 +347,7 @@ pub fn new_asset(state: &mut editor::State, type_name: str) {
         rel = "{base}_{number}.toml";
         number += 1;
     }
-    assets::save(rel, starters::starter(type_name));
+    assets::save(asset_path(state, rel), starters::starter(type_name));
     model::forget(state);
     state.assets.selected = rel;
     signals::changed(state, changes::ASSETS);
@@ -549,7 +549,9 @@ pub fn assets_view(state: &mut editor::State, query: str) -> AssetsView {
         if relative_path == state.assets.selected {
             picked = relative_path;
         }
-        items.push(ui::Item { icon: look.icon, label: name, note: if listed { "" } else { relative_path }, tint: tokens[ink].as_str(), key: relative_path });
+        // An image's card is the image; every other file keeps its icon.
+        let picture = if !listed && !is_directory && assets::kind_of(name) == asset_kinds::TEXTURE { asset_path(state, relative_path) } else { "" };
+        items.push(ui::Item { icon: look.icon, label: name, note: if listed { "" } else { relative_path }, tint: tokens[ink].as_str(), key: relative_path, picture: picture });
         paths.push(relative_path);
         is_folder.push(is_directory);
     }

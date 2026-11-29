@@ -37,6 +37,8 @@ pub(crate) struct Item {
     /// On a card in a `list` that names a `sheet`, the part of that picture the card shows in place of its icon, as left, top, width and height in the picture's own pixels, as an `image`'s `region`; a zero width or height shows the icon
     #[property(default = [0.0, 0.0, 0.0, 0.0])]
     pub(crate) region: [f32; 4],
+    /// On a card, an image file it shows whole in place of its icon, fitted to the card: an asset's picture
+    pub(crate) picture: SmolStr,
     /// What the row trails at the right, and on a card its tooltip
     pub(crate) note: SmolStr,
     /// The row's own `#rrggbb`; empty takes the widget's ink
