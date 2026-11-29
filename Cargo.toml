@@ -99,6 +99,8 @@ smol_str = "0.3"
 # egui's bundled faces are the editor's (`balaur/egui-fonts`); a game hands egui
 # balaur_text's.
 egui = { version = "0.37", default-features = false }
+# The `graph` widget kind's canvas, nodes and wires; its release follows egui's.
+egui-snarl = "0.13.0"
 # The widget tree's layout: retained flexbox and grid, so rects are decided
 # before anything draws. Block and float are off: Balaur lays out no blocks.
 taffy = { version = "0.15", default-features = false, features = ["std", "taffy_tree", "flexbox", "flexbox_balance", "grid", "content_size"] }

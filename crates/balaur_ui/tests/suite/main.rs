@@ -27,6 +27,7 @@ mod widget_faces;
 mod widget_fed;
 mod widget_fit;
 mod widget_focus;
+mod widget_graph;
 mod widget_kinds;
 mod widget_layer;
 mod widget_layout;

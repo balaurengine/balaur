@@ -1,8 +1,10 @@
 // The State machine tab's one script: it has the Editor fill the header and
-// the rows when the machine, the selection or a frame of play moved.
+// the graph or the rows when the machine, the selection or a frame of play
+// moved, and hands it what a drag or a click on the graph did.
 
 use editor;
 use signals;
+use statemachine;
 
 pub class Statemachine {
     node: Node,
@@ -18,6 +20,34 @@ impl Statemachine {
         events::listen(self.node, signals::OUTLINE, source);
         // The state a running machine is in moves with play.
         events::listen(self.node, signals::PLAY, source);
+        let graph = self.node.get_node("Body/Graph");
+        for word in [statemachine::LINKED, statemachine::UNLINKED, statemachine::NODE_MOVED, statemachine::NODE_PICKED, statemachine::LINK_PICKED, statemachine::ACTIVATED] {
+            events::listen(self.node, word, graph);
+        }
+    }
+
+    pub fn on_linked(wire: any) {
+        self.editor.unwrap().machine_graph(statemachine::LINKED, wire);
+    }
+
+    pub fn on_unlinked(wire: any) {
+        self.editor.unwrap().machine_graph(statemachine::UNLINKED, wire);
+    }
+
+    pub fn on_node_moved(moved: any) {
+        self.editor.unwrap().machine_graph(statemachine::NODE_MOVED, moved);
+    }
+
+    pub fn on_node_picked(node: any) {
+        self.editor.unwrap().machine_graph(statemachine::NODE_PICKED, node);
+    }
+
+    pub fn on_link_picked(link: any) {
+        self.editor.unwrap().machine_graph(statemachine::LINK_PICKED, link);
+    }
+
+    pub fn on_activated(node: any) {
+        self.editor.unwrap().machine_graph(statemachine::ACTIVATED, node);
     }
 
     pub fn on_machine_changed(_change: any) {

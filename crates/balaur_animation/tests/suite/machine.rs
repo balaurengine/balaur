@@ -690,3 +690,46 @@ break_loop_at_end = true
     machine::check(&value).unwrap();
     machine::parse(&value).unwrap();
 }
+
+#[test]
+fn a_blend_says_the_state_it_left_and_how_far_it_has_gone() {
+    let mut app = app();
+    let hero = rig(
+        &app,
+        &format!(
+            "{STATES}\n[[transitions]]\nfrom = \"idle\"\nto = \"walk\"\nadvance_mode = \"auto\"\ncondition = \"moving\"\nblend_time = 0.5\n"
+        ),
+    );
+    tick(&mut app, 10);
+    assert!(
+        machine::blend(&app.engine, hero).is_none(),
+        "no blend while it sits in its start"
+    );
+    machine::set_condition(&app.engine, hero, "moving", true).unwrap();
+    tick(&mut app, 15);
+    let (from, to, gone) = machine::blend(&app.engine, hero).expect("a blend runs");
+    assert_eq!((from.as_str(), to.as_str()), ("idle", "walk"));
+    assert!(
+        gone > 0.2 && gone < 0.8,
+        "a quarter of a second into half a second: {gone}"
+    );
+    tick(&mut app, 30);
+    assert!(
+        machine::blend(&app.engine, hero).is_none(),
+        "no blend once the fade has run"
+    );
+}
+
+#[test]
+fn a_machine_runs_the_same_with_the_editors_positions_in_it() {
+    let mut app = app();
+    let hero = rig(
+        &app,
+        &format!("{STATES}\n[positions]\nidle = [0.0, 0.0]\nwalk = [200.0, 0.0]\n"),
+    );
+    tick(&mut app, 10);
+    assert_eq!(
+        machine::current_state(&app.engine, hero).as_deref(),
+        Some("idle")
+    );
+}

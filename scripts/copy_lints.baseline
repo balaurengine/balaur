@@ -157,7 +157,6 @@ crates/balaur_cli/src/project_web.rs	copy-per-item	(keys::NAME.into(), Value::St
 crates/balaur_cli/src/project_web.rs	copy-per-item	(keys::PATH.into(), Value::Str(row.id.clone())),
 crates/balaur_cli/src/update.rs	copy-per-item	.map(|release| release.tag.clone())
 crates/balaur_cli/src/web_store.rs	copy-out-of-a-cell	LIVE.with(|live| live.borrow().clone())
-crates/balaur_cli/src/web_store.rs	copy-per-item	.map(|b| js_sys::Uint8Array::new(&b).to_vec())
 crates/balaur_core/src/app.rs	copy-out-of-a-cell	let tags = self.engine.resource::<crate::tags::Tags>().borrow().clone();
 crates/balaur_core/src/assets.rs	copy-out-of-a-cell	let hit = state.borrow().definitions.get(key).cloned();
 crates/balaur_core/src/assets.rs	copy-per-item	.map(|definition| definition.body.clone())

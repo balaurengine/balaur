@@ -27,6 +27,7 @@ use signals;
 use statemachine;
 use suite;
 use tests::disk_checks;
+use tests::machine_checks;
 use tests::panel_checks;
 use tests::project_checks;
 use tests::scene_checks;
@@ -113,7 +114,11 @@ fn states() -> any {
         "test:polygons": tool_checks::polygons,
         "test:weights": tool_checks::weighting,
         "test:bone_map": tool_checks::bonemap_panel,
-        "test:state_machine": statemachine::selftest,
+        "test:state_machine": machine_checks::rows,
+        "test:machine_graph": machine_checks::graph,
+        "test:machine_pick": machine_checks::pick,
+        "test:machine_nested": machine_checks::nested,
+        "test:machine_live": machine_checks::live,
         "test:ragdoll": tool_checks::physical_bones,
         "test:physics": panel_checks::physics_panel,
         "test:deselect": viewport_checks::deselected,

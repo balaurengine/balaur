@@ -193,7 +193,7 @@ a dock emptied of tabs gives its room back to the stage.
 | Problems | `panels/problems.bs` | lint findings, errors first, each a clickable `file:line` | `10` |
 | Assets | `panels/assets.bs` | cards over a `res://` breadcrumb; new folder, rename, delete | `11`, `25` |
 | Timeline | `panels/timeline.bs` | keys, a scrubber, then one lane per track | `15` |
-| State machine | `panels/statemachine.bs` | the animation state machine's states and transitions | — |
+| State machine | `panels/statemachine.bs` | the machine's states as a graph or as rows, one nested level at a time | §5a |
 | Debugger | `panels/debugger.bs` | continue, over, into, out, the pause reason, frames and locals | `12` |
 | Recordings | `panels/recordings.bs`, `panels/lanes.bs` | a row a recording, the verify switch, and the replay's lanes | `13` |
 | Profiler | `panels/meter.bs` | the frame's cost, then per-script cost rows | `14` |
@@ -204,6 +204,39 @@ a dock emptied of tabs gives its room back to the stage.
 | Weights | `panels/weights.bs` | a polygon's bone weights | — |
 | Bone map | `panels/bonemap.bs` | a rig's bones matched to a skeleton's | — |
 | *plugin* | `panels/plugin.bs` | whatever the plugin's panel fills | `19` |
+
+### 5a. State machine: `statemachine.bs`, `panels/statemachine.bs`
+
+```
+┌ State machine ─────────────────────────────────────────────────────────┐
+│ Hero › move  [Graph|List] [Live] [Text]  start [walk ▾]  now run  add state  − 100 % + │
+├────────────────────────────────────────────────────────────────────────┤
+│  ┏━━━━━━┓  fast · 0.2 s    ┌──────┐                                    │ start accented
+│ ○┃ walk ┃●━━━━━━━━━●━━━━━▶○│ run  │●                                   │ a blend's marker
+│  ┃ wave ┃                  │ bow  │                                    │ along the live arrow
+│  ┗━━━━━━┛                  └──────┘                                    │
+│              ┌╌╌╌╌╌╌╌╌╌╌╌┐                                              │
+│             ○╎ jump  ›   ╎●     a nested machine: dashed, double-click │
+│              └╌╌╌╌╌╌╌╌╌╌╌┘                                              │
+└────────────────────────────────────────────────────────────────────────┘
+  inspector: the picked state's clip and start, or the picked transition's fields
+```
+
+The Graph view is a `graph` widget. A state is a box, the start state's
+outlined in the accent and the running one filled with it. A transition is
+an arrow saying its condition and blend time. A drag from a box's right
+port to another's left port adds a transition, a drag of a box writes
+`[positions]` into the machine, and each is one undo. A click picks a state
+or an arrow, and the inspector shows its fields in place of the node's
+components until `node` is pressed. A nested machine opens as its own level
+on a double click, and the breadcrumb goes back. While the game runs with
+Live on, the blend into the running state draws its progress along its
+arrow. List shows the level as rows, one a state and one a transition, and
+Text puts the level's TOML beside either.
+
+Shots: `graph.png`, `nested.png`, `picked.png` and `live.png` under
+`target/asset-tools-shots/statemachine/`, from `test:machine_graph`,
+`test:machine_nested`, `test:machine_pick` and `test:machine_live`.
 
 ---
 

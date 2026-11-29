@@ -862,7 +862,7 @@
     },
     "state_machine": {
       "directory": "animations",
-      "doc": "Switches an animation player between clips. `start` is the first state, `[states]` maps states to clips or to nested machines, each `[[transitions]]` entry names `from`, `to`, `blend_time`, `ease` or `blend_curve`, `advance_mode`, `switch_mode`, `condition`, `check`, `priority`, `reset` and `break_loop_at_end`. A transition to `end` stops the machine until a travel or a jump.\n\n```toml\ntype = \"state_machine\"\nstart = \"idle\"\n\n[states]                         # state = clip in the player's library; \"\" is the state's own name\nidle = \"idle\"\n\n[states.move]                    # a nested machine: its states are move/walk and move/run\nstart = \"walk\"\nstates = { walk = \"\", run = \"run_cycle\" }\n\n[[transitions]]\nfrom = \"idle\"\nto = \"move\"                      # entering a nested machine enters its start\nblend_time = 0.2                 # seconds\nease = \"in_out_sine\"             # the curve the blend follows, or a cubic-bezier(...); linear by default\nadvance_mode = \"auto\"            # disabled, enabled (fires on state_machine.travel) or auto\nswitch_mode = \"immediate\"        # immediate, sync (keeps the playhead) or at_end\ncondition = \"moving\"             # turned on by animation.set_condition\ncheck = \"can_move\"               # a script method that has to answer true, asked each frame\npriority = 1                     # lower wins among auto transitions and on travel\nreset = true                     # false resumes where the state was last left\nbreak_loop_at_end = false        # true holds a looping clip's end while it blends out\n\n[[transitions]]\nfrom = \"move\"                    # leaves from any state inside the nested machine\nto = \"end\"\nblend_curve = [[0.0, 0.0], [0.3, 0.8], [1.0, 1.0]]   # [u, weight] points, in place of ease\n```"
+      "doc": "Switches an animation player between clips. `start` is the first state, `[states]` maps states to clips or to nested machines, each `[[transitions]]` entry names `from`, `to`, `blend_time`, `ease` or `blend_curve`, `advance_mode`, `switch_mode`, `condition`, `check`, `priority`, `reset` and `break_loop_at_end`. A transition to `end` stops the machine until a travel or a jump. `[positions]` is where the editor's graph draws each state, and the machine runs the same without it.\n\n```toml\ntype = \"state_machine\"\nstart = \"idle\"\n\n[states]                         # state = clip in the player's library; \"\" is the state's own name\nidle = \"idle\"\n\n[states.move]                    # a nested machine: its states are move/walk and move/run\nstart = \"walk\"\nstates = { walk = \"\", run = \"run_cycle\" }\n\n[positions]                      # state = [x, y] on the editor's graph\nidle = [0.0, 0.0]\nmove = [200.0, 0.0]\n\n[[transitions]]\nfrom = \"idle\"\nto = \"move\"                      # entering a nested machine enters its start\nblend_time = 0.2                 # seconds\nease = \"in_out_sine\"             # the curve the blend follows, or a cubic-bezier(...); linear by default\nadvance_mode = \"auto\"            # disabled, enabled (fires on state_machine.travel) or auto\nswitch_mode = \"immediate\"        # immediate, sync (keeps the playhead) or at_end\ncondition = \"moving\"             # turned on by animation.set_condition\ncheck = \"can_move\"               # a script method that has to answer true, asked each frame\npriority = 1                     # lower wins among auto transitions and on travel\nreset = true                     # false resumes where the state was last left\nbreak_loop_at_end = false        # true holds a looping clip's end while it blends out\n\n[[transitions]]\nfrom = \"move\"                    # leaves from any state inside the nested machine\nto = \"end\"\nblend_curve = [[0.0, 0.0], [0.3, 0.8], [1.0, 1.0]]   # [u, weight] points, in place of ease\n```"
     },
     "text_style": {
       "directory": "text_styles",
@@ -4132,6 +4132,7 @@
       "ui::WIDGET_DIALOG": "dialog",
       "ui::WIDGET_DROPDOWN": "dropdown",
       "ui::WIDGET_FOLD": "fold",
+      "ui::WIDGET_GRAPH": "graph",
       "ui::WIDGET_GRID": "grid",
       "ui::WIDGET_IMAGE": "image",
       "ui::WIDGET_LABEL": "label",
@@ -6352,6 +6353,10 @@
       "node.stable_id": {
         "least": 1,
         "signature": "(Node) -> str"
+      },
+      "node.state_machine.blend": {
+        "least": 1,
+        "signature": "(Node) -> animation::Blend?"
       },
       "node.state_machine.current_state": {
         "least": 1,
@@ -10815,6 +10820,11 @@
       }
     },
     "structs": {
+      "animation::Blend": {
+        "from": "str",
+        "progress": "float",
+        "to": "str"
+      },
       "animation::Clip": {
         "length": "float?",
         "loop_mode": "str?",
@@ -14039,18 +14049,21 @@
         "font_size": "float?",
         "font_weight": "int?",
         "gap": "Vec2?",
+        "graph_position": "Vec2?",
         "grow": "float?",
         "height": "float?",
         "icon": "str?",
         "icon_color": "str?",
         "icon_size": "float?",
         "image": "str?",
+        "inputs": "int?",
         "inset": "ui::Sides?",
         "interactive": "bool?",
         "items": "[ui::Item]?",
         "justify": "str?",
         "keep_open": "bool?",
         "kind": "str?",
+        "links": "[ui::Link]?",
         "loading": "bool?",
         "margin": "ui::Sides?",
         "max": "float?",
@@ -14061,8 +14074,11 @@
         "on_click": "str?",
         "on_submit": "str?",
         "options": "[str]?",
+        "outputs": "int?",
         "padding": "ui::Sides?",
+        "pan": "Vec2?",
         "picked_color": "Color?",
+        "picked_link": "int?",
         "placeholder": "str?",
         "placeholder_key": "str?",
         "prefix": "str?",
@@ -14088,7 +14104,8 @@
         "width": "float?",
         "wrap": "bool?",
         "x": "float?",
-        "y": "float?"
+        "y": "float?",
+        "zoom": "float?"
       },
       "ui::Item": {
         "cells": "[str]?",
@@ -14100,6 +14117,15 @@
         "note": "str?",
         "region": "[float]?",
         "tint": "str?"
+      },
+      "ui::Link": {
+        "from": "str",
+        "input": "int?",
+        "output": "int?",
+        "progress": "float?",
+        "role": "str?",
+        "text": "str?",
+        "to": "str"
       },
       "ui::Mark": {
         "icon": "str",
@@ -14250,6 +14276,7 @@
     "widget_dropdown": "The rows a `dropdown` reads: what it offers, how tall its list grows and what shuts it; and those a `text_field` hangs a menu of under itself.",
     "widget_field": "The rows a `text_field`, `text_area` or `code` reads: what may be typed and how the editor behaves.",
     "widget_fold": "The row a `fold` reads: whether it shows what is under its header.",
+    "widget_graph": "The rows a `graph` reads: its links and where its view is.",
     "widget_grid": "The rows a `grid` reads: its tracks and its named areas.",
     "widget_image": "The rows an `image` reads: its picture, the part of it drawn and how it sits in its box.",
     "widget_layout": "The rows a container reads: how it lays out what is in it.",
@@ -14564,6 +14591,26 @@
       [
         "close_requested",
         "nil"
+      ],
+      [
+        "linked",
+        "`{ from, output, to, input }`"
+      ],
+      [
+        "unlinked",
+        "`{ from, output, to, input }`"
+      ],
+      [
+        "node_moved",
+        "`{ node, at }`"
+      ],
+      [
+        "node_picked",
+        "the child's name"
+      ],
+      [
+        "link_picked",
+        "the link's place in `links`"
       ],
       [
         "resized",
@@ -15631,7 +15678,10 @@
       "column",
       "justify_self",
       "title_bar",
-      "keep_open"
+      "keep_open",
+      "graph_position",
+      "inputs",
+      "outputs"
     ],
     "widget_code": [
       "language",
@@ -15672,6 +15722,12 @@
     ],
     "widget_fold": [
       "open"
+    ],
+    "widget_graph": [
+      "links",
+      "pan",
+      "zoom",
+      "picked_link"
     ],
     "widget_grid": [
       "grid_columns",
@@ -16191,6 +16247,9 @@
       "ui"
     ],
     "widget_fold": [
+      "ui"
+    ],
+    "widget_graph": [
       "ui"
     ],
     "widget_grid": [
@@ -25700,7 +25759,8 @@
           "code",
           "stack",
           "viewport",
-          "view"
+          "view",
+          "graph"
         ],
         "type": "enum"
       },
@@ -26093,6 +26153,21 @@
         "description": "On a `grid`'s child: the columns it covers, in the words `row` takes",
         "type": "string"
       },
+      "graph_position": {
+        "default": [
+          0.0,
+          0.0
+        ],
+        "description": "On a `graph`'s child: where it sits on the graph's canvas, its top left corner in design pixels before the graph's `pan` and `zoom`; a drag moves it and writes it back",
+        "type": "vec2"
+      },
+      "inputs": {
+        "default": 1,
+        "description": "On a `graph`'s child: how many ports a link may enter it by, down its left side",
+        "max": 64,
+        "min": 0,
+        "type": "int"
+      },
       "justify_self": {
         "default": "auto",
         "description": "On a `grid`'s child: where it sits in its cell from start to end along its row, as CSS's `justify-self`: `start`, `center` or `end` keep its own width there (a number's label at the cell's end), `stretch` makes it as wide as the cell, `baseline` is `start` along a row, and `auto` stretches a child of no stated width and keeps a sized one, an `image` or one with an `aspect_ratio` at the start, as CSS's `normal`. A `row` or a `column` reads none of it",
@@ -26110,6 +26185,13 @@
         "default": false,
         "description": "On a `menu`'s row: leave the menu open when clicked, as a toggle does; any other row closes it",
         "type": "bool"
+      },
+      "outputs": {
+        "default": 1,
+        "description": "On a `graph`'s child: how many ports a link may leave it by, down its right side",
+        "max": 64,
+        "min": 0,
+        "type": "int"
       },
       "row": {
         "default": "",
@@ -26327,6 +26409,87 @@
         "default": true,
         "description": "Whether a `fold` shows its children; its header flips it and announces `value_changed` with the new state",
         "type": "bool"
+      }
+    },
+    "widget_graph": {
+      "links": {
+        "default": [],
+        "description": "The links a `graph` draws between its children, an arrow from one's output port to another's input port. A drag from a port to a port adds one and says `linked`; a right click on a port takes its links off and says `unlinked`",
+        "of": {
+          "default": {
+            "from": "",
+            "input": 0,
+            "output": 0,
+            "progress": -1.0,
+            "role": "",
+            "text": "",
+            "to": ""
+          },
+          "fields": {
+            "from": {
+              "default": "",
+              "description": "The child the link leaves, by its name",
+              "type": "string"
+            },
+            "input": {
+              "default": 0,
+              "description": "The input port it enters, counting from 0",
+              "min": 0,
+              "type": "int"
+            },
+            "output": {
+              "default": 0,
+              "description": "The output port it leaves, counting from 0",
+              "min": 0,
+              "type": "int"
+            },
+            "progress": {
+              "default": -1.0,
+              "description": "How far along the link a marker sits, 0 where it leaves to 1 where it enters, the part behind the marker drawn bolder; below zero draws none",
+              "max": 1.0,
+              "min": -1.0,
+              "type": "float"
+            },
+            "role": {
+              "default": "",
+              "description": "The theme role it is drawn in: its `stroke` is the line, its `text_color` and `fill` the words and the plate under them",
+              "type": "string"
+            },
+            "text": {
+              "default": "",
+              "description": "What the link says at its middle, as a state machine's condition and blend time",
+              "type": "string"
+            },
+            "to": {
+              "default": "",
+              "description": "The child the link enters, by its name",
+              "type": "string"
+            }
+          },
+          "type": "record"
+        },
+        "type": "list"
+      },
+      "pan": {
+        "default": [
+          0.0,
+          0.0
+        ],
+        "description": "Where a `graph`'s view has moved its children, in design pixels: written as the reader drags the canvas",
+        "type": "vec2"
+      },
+      "picked_link": {
+        "default": -1,
+        "description": "The link drawn picked, by its place in `links`; below zero picks none. A click on a link writes it and says `link_picked`",
+        "min": -1,
+        "type": "int"
+      },
+      "zoom": {
+        "default": 1.0,
+        "description": "How large a `graph` draws its children, 1 at their own size, from 0.25 to 4: written as the reader zooms with the wheel held with Ctrl or pinches",
+        "max": 4.0,
+        "min": 0.25,
+        "type": "float"
       }
     },
     "widget_grid": {
@@ -27449,6 +27612,9 @@
         "add_clip": [
           "animation"
         ],
+        "blend": [
+          "state_machine"
+        ],
         "current_clip": [
           "animation"
         ],
@@ -27814,6 +27980,7 @@
       "doc": "Clip playback on a node's `animation` component: play, pause, seek and query. `tween` builds a short clip from a table of steps and returns a handle.",
       "docs": {
         "add_clip": "Give this node a clip of its own under that name, shaped like a scene file's.",
+        "blend": "The blend into the state the machine is in, or nil while no blend runs.",
         "current_clip": "The clip playing or paused on this node, and nil once it has ended, been stopped, or never started.",
         "current_state": "The state the machine is in, or nil before it has entered one.",
         "ease": "The curve `name` spells at `t`, from 0 to 1: what a tween's `ease` does to its progress, for a number a script moves itself. A name is an `EASE_*` constant or CSS's `cubic-bezier(x1, y1, x2, y2)`, solved as a browser solves it.",
@@ -27836,6 +28003,7 @@
       "editor": [],
       "functions": [
         "add_clip",
+        "blend",
         "current_clip",
         "current_state",
         "ease",
@@ -27858,6 +28026,9 @@
       "methods": {
         "add_clip": {
           "animation": "add_clip"
+        },
+        "blend": {
+          "state_machine": "blend"
         },
         "current_clip": {
           "animation": "current_clip"
@@ -27902,6 +28073,7 @@
       "name": "animation",
       "signatures": {
         "add_clip": "(Node, str, animation::Clip)",
+        "blend": "(Node) -> animation::Blend?",
         "current_clip": "(Node) -> str?",
         "current_state": "(Node) -> str?",
         "ease": "(str, float) -> float",
@@ -47886,6 +48058,10 @@
         {
           "name": "WIDGET_FOLD",
           "value": "\"fold\""
+        },
+        {
+          "name": "WIDGET_GRAPH",
+          "value": "\"graph\""
         },
         {
           "name": "WIDGET_GRID",

@@ -28,6 +28,7 @@ use crate::widget::beside_box::{
 use crate::widget::beside_controls::{
     WidgetButton, WidgetCheck, WidgetRows, WidgetShortcut, WidgetText, look, tab_stops,
 };
+use crate::widget::graph::WidgetGraph;
 use crate::widget::node::{EguiOptions, Widget, WidgetFields};
 use crate::widget::properties::{
     Alpha, Axis, Clamp, CloseOn, Cursor, DragScroll, Fit, Handle, LineBreak, NumberFormat, Numeral,
@@ -699,7 +700,8 @@ macro_rules! each_beside {
             WidgetTabs,
             WidgetBox,
             WidgetChild,
-            WidgetShortcut
+            WidgetShortcut,
+            WidgetGraph
         )
     };
 }

@@ -14,6 +14,7 @@ use sceneedit;
 use search;
 use selection;
 use shell;
+use statemachine;
 use style;
 use util;
 use words::asset_kinds;
@@ -43,6 +44,14 @@ internal fn walk(state: &mut editor::State) {
     let node = model::selected_node(state);
     form.node = node;
     form.script_rel = inspector::as_text(model::script_rel(node));
+    // A state or a transition picked in the State machine dock takes the form.
+    let picked = statemachine::inspector_rows(state);
+    if picked != nil {
+        for row in picked.unwrap() {
+            fixed_line(state, "", row);
+        }
+        return;
+    }
     read_marks(state, node);
     multi_note(state);
     instance_note(state, node);

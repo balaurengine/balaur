@@ -50,6 +50,10 @@ pub mod keys {
     pub const TWEEN: &str = "tween";
     /// How many times a tween has run through, in a `tween_looped` payload.
     pub const PLAYED: &str = "played";
+    /// Where the editor's graph draws each state: a table of state to `[x, y]`.
+    pub const POSITIONS: &str = "positions";
+    /// How far a blend has gone, 0 to 1, in what `state_machine.blend` answers.
+    pub const PROGRESS: &str = "progress";
     pub const SWITCH_MODE: &str = "switch_mode";
     pub const TARGET: &str = "target";
     pub const THEN: &str = "then";

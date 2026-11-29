@@ -6,6 +6,7 @@
 //! under `--headless`. The draw now only reports what it saw; this takes that
 //! report at the top of the next tick, from a resource a recording carries.
 
+use crate::widget::graph;
 use crate::widget::view::Pointed;
 use balaur_core::hecs::{Entity, World};
 use balaur_core::{Engine, Stage, hooks, replay};
@@ -470,6 +471,11 @@ pub(crate) const EVENTS: &[(&str, &str)] = &[
     (CLOSED_EVENT, "nil"),
     (SCROLLED_EVENT, "the offset, `[x, y]`"),
     (CLOSE_REQUESTED_EVENT, "nil"),
+    (graph::LINKED_EVENT, "`{ from, output, to, input }`"),
+    (graph::UNLINKED_EVENT, "`{ from, output, to, input }`"),
+    (graph::NODE_MOVED_EVENT, "`{ node, at }`"),
+    (graph::NODE_PICKED_EVENT, "the child's name"),
+    (graph::LINK_PICKED_EVENT, "the link's place in `links`"),
     (
         RESIZED_EVENT,
         "`{ x, y, width, height }`, while someone listens on the node",
@@ -626,6 +632,12 @@ fn settle_one(
         Edit::View(Pointed::Click(point)) => Some((VIEW_CLICKED_EVENT, Value::Vec2(*point))),
         Edit::View(Pointed::Over(said)) => Some((VIEW_POINTER_EVENT, said.clone())),
         Edit::OptionPicked(option) => Some((OPTION_PICKED_EVENT, Value::Str(option.clone()))),
+        Edit::Linked(wire) => Some((graph::LINKED_EVENT, wire.said())),
+        Edit::Unlinked(wire) => Some((graph::UNLINKED_EVENT, wire.said())),
+        Edit::NodePicked(node) => Some((graph::NODE_PICKED_EVENT, Value::Str(node.clone()))),
+        Edit::LinkPicked(link) => Some((graph::LINK_PICKED_EVENT, Value::Int(*link))),
+        Edit::NodeMoved(node, to) => Some((graph::NODE_MOVED_EVENT, graph::moved_said(node, *to))),
+        Edit::GraphView(..) | Edit::GraphPlaced(_) => None,
         _ => heard(edit),
     };
     if let Some((event, value)) = saying {
@@ -680,6 +692,7 @@ fn heard(edit: &Edit) -> Option<(&'static str, Value)> {
         Edit::Blurred => (FOCUS_EXITED_EVENT, Value::Nil),
         Edit::Committed(value) => (COMMITTED_EVENT, Value::Num(f64::from(*value))),
         Edit::ColorCommitted(rgba) => (COMMITTED_EVENT, Value::Color(*rgba)),
+        // A row double-clicked, or a `graph`'s child.
         Edit::Activated(row) => (ACTIVATED_EVENT, Value::Str(row.clone())),
         Edit::Folded(row, open) => {
             let said = vec![
@@ -813,6 +826,39 @@ fn besides_written(eng: &Engine, entity: Entity, edit: &Edit) {
                 held.reverse = *reverse;
             });
         }
+        _ => graph_written(eng, entity, edit),
+    }
+}
+
+/// What an edit of a `graph` writes: its links, its view and the link
+/// picked on the graph, and where a child sits on the child.
+fn graph_written(eng: &Engine, entity: Entity, edit: &Edit) {
+    use crate::vocabulary::keys::graph as g;
+    use crate::widget::beside::edit as write;
+    use crate::widget::beside_box::WidgetChild;
+    use crate::widget::graph::{WidgetGraph, linked, unlinked};
+    match edit {
+        Edit::Linked(wire) => write::<WidgetGraph>(eng, entity, &[g::LINKS], |held| {
+            linked(&mut held.links, wire);
+        }),
+        Edit::Unlinked(wire) => write::<WidgetGraph>(eng, entity, &[g::LINKS], |held| {
+            unlinked(&mut held.links, wire);
+        }),
+        Edit::LinkPicked(link) => write::<WidgetGraph>(eng, entity, &[g::PICKED_LINK], |held| {
+            held.picked_link = *link;
+        }),
+        Edit::NodePicked(_) => write::<WidgetGraph>(eng, entity, &[g::PICKED_LINK], |held| {
+            held.picked_link = -1;
+        }),
+        Edit::GraphView(pan, zoom) => {
+            write::<WidgetGraph>(eng, entity, &[g::PAN, g::ZOOM], |held| {
+                held.pan = *pan;
+                held.zoom = *zoom;
+            });
+        }
+        Edit::GraphPlaced(at) => write::<WidgetChild>(eng, entity, &[g::GRAPH_POSITION], |held| {
+            held.graph_position = *at;
+        }),
         _ => {}
     }
 }

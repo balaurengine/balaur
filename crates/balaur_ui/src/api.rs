@@ -98,6 +98,7 @@ pub const WIDGET_KINDS: &[(&str, &str)] = &[
     ("WIDGET_STACK", w::STACK),
     ("WIDGET_VIEWPORT", w::VIEWPORT),
     ("WIDGET_VIEW", w::VIEW),
+    ("WIDGET_GRAPH", w::GRAPH),
 ];
 
 /// Where a container puts its children, and where text sits in its width.

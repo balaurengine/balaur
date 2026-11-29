@@ -1,0 +1,299 @@
+// The State machine dock's List view, a row a state and a row a transition,
+// and a transition's fields, which the inspector shows for a picked arrow.
+
+use anim;
+use editor;
+use fold;
+use form;
+use icons;
+use statemachine;
+use words::command;
+use words::fields;
+use words::general;
+use words::inspector_fields;
+use words::layout_fields;
+use words::project_fields;
+use words::roles;
+
+const ADVANCE_MODE: str = "advance_mode";
+const BLEND_TIME: str = "blend_time";
+const BREAK_LOOP_AT_END: str = "break_loop_at_end";
+const CHECK: str = "check";
+const CONDITION: str = "condition";
+const EASE: str = "ease";
+const FROM: str = "from";
+const PRIORITY: str = "priority";
+const RESET: str = "reset";
+const STATE: str = "state";
+const STATES: str = "states";
+const SWITCH_MODE: str = "switch_mode";
+const TO: str = "to";
+const TRANSITIONS: str = "transitions";
+
+/// Every row the dock shows: the states, the new-state row, the transitions,
+/// and the fields of whichever transition is open.
+internal fn row_specs(state: &mut editor::State, doc: any) -> [form::Row] {
+    let out = [form::heading(STATES)];
+    let clips = anim::clip_names(state);
+    let machine_states = statemachine::states(doc);
+    for name in machine_states.keys() {
+        let clip = machine_states[name];
+        // Bound afresh: a closure made in a loop captures the binding.
+        let state_name = name;
+        let control: ui::Control = if clip.kind() == types::KIND_STRING {
+            ui::Control {
+                kind: ui::WIDGET_DROPDOWN,
+                role: roles::CHOICE_FORM,
+                grow: 1,
+                text: if clip.as_str() == "" { state_name } else { clip.as_str() },
+                options: clips,
+                on_change: "handle", target: form::editor(),
+                data: { fields::FN: on_state_clip_picked, STATE: state_name },
+            }
+        } else {
+            ui::Control {
+                kind: ui::WIDGET_BUTTON,
+                role: roles::ACTION_FORM,
+                grow: 1,
+                text: "nested machine ›",
+                tooltip: "Show the nested machine as its own level",
+                on_click: "handle", target: form::editor(),
+                data: { fields::FN: statemachine::on_open_pressed, STATE: state_name },
+            }
+        };
+        out.push(form::Row {
+            slot_role: roles::LAYOUT_ACTIONS,
+            controls: [control, remove("Remove the state and its transitions", { fields::FN: on_state_remove_pressed, STATE: state_name })],
+            label: state_name,
+        });
+    }
+    out.push(form::Row {
+        slot_role: roles::LAYOUT_ACTIONS,
+        controls: [
+            ui::Control {
+                kind: ui::WIDGET_TEXT_FIELD,
+                role: roles::INPUT_FORM,
+                grow: 1,
+                text: state.machine.naming,
+                placeholder: "new state",
+                on_change: "handle", target: form::editor(),
+                on_submit: "handle_submit", target: form::editor(),
+                data: { fields::FN: on_new_state_typed, project_fields::SUBMIT: on_new_state_submitted },
+            },
+            ui::Control {
+                kind: ui::WIDGET_BUTTON,
+                role: roles::ACTION_FORM,
+                text: "add state",
+                tooltip: "A state playing the clip of its own name",
+                on_click: "handle", target: form::editor(),
+                data: { fields::FN: on_add_state_pressed },
+            },
+        ],
+    });
+    transition_specs(state, doc, out);
+    out
+}
+
+internal fn on_state_clip_picked(state: &mut editor::State, data: any, picked: any) {
+    let state_name: str = data[STATE].as_str();
+    statemachine::set_state_clip(state, state_name, picked);
+}
+
+internal fn on_state_remove_pressed(state: &mut editor::State, data: any, _value: any) {
+    let state_name: str = data[STATE].as_str();
+    statemachine::remove_state(state, state_name);
+}
+
+fn on_new_state_typed(state: &mut editor::State, data: any, text: any) {
+    state.machine.naming = text.as_str();
+}
+
+fn on_new_state_submitted(state: &mut editor::State, data: any, text: any) {
+    named_state(state, text.as_str());
+}
+
+fn on_add_state_pressed(state: &mut editor::State, data: any, _value: any) {
+    named_state(state, state.machine.naming);
+}
+
+// Add whatever the new-state field holds, and empty it.
+fn named_state(state: &mut editor::State, text: str) {
+    if text == "" {
+        return;
+    }
+    statemachine::add_state(state, text);
+    state.machine.naming = "";
+}
+
+fn transition_specs(state: editor::State, doc: any, out: [form::Row]) {
+    out.push(form::Row {
+        slot_role: roles::LAYOUT_ACTIONS,
+        controls: [
+            ui::Control { kind: ui::WIDGET_LABEL, role: roles::TEXT_HEADING, grow: 1, text: TRANSITIONS },
+            ui::Control {
+                kind: ui::WIDGET_BUTTON,
+                role: roles::ACTION_FORM,
+                text: "add transition",
+                tooltip: "A transition between two states, opened for editing",
+                on_click: "handle", target: form::editor(),
+                data: { fields::FN: on_add_transition_pressed },
+            },
+        ],
+    });
+    let names = statemachine::state_names(doc);
+    // `end` is somewhere a transition goes, never somewhere one leaves.
+    let targets = statemachine::state_names(doc);
+    targets.push(animation::STATE_END);
+    let all_transitions = statemachine::transitions(doc);
+    for at in 0..all_transitions.len() {
+        let transition = all_transitions[at];
+        // Bound afresh: a closure made in a loop captures the binding.
+        let index = at;
+        let open = state.machine.open != nil && state.machine.open.unwrap() == index;
+        let from = statemachine::text_or(transition[FROM], "?");
+        let to = statemachine::text_or(transition[layout_fields::TO], "?");
+        let mode = statemachine::text_or(transition[ADVANCE_MODE], animation::ADVANCE_MODE_ENABLED);
+        let action = ui::Control {
+            kind: ui::WIDGET_BUTTON,
+            on_click: "handle", target: form::editor(),
+            data: { fields::FN: on_transition_picked, project_fields::OPEN: open, fields::INDEX: index },
+        };
+        out.push(form::Row {
+            slot_role: roles::LAYOUT_ACTIONS,
+            controls: [
+                fold::head(open, "{from} → {to}  {mode}", "", "", 1, "Open the transition's fields", action),
+                remove("Remove the transition", { fields::FN: on_transition_remove_pressed, fields::INDEX: index }),
+            ],
+        });
+        if open {
+            field_specs(state, index, transition, names, targets, out, "    ");
+        }
+    }
+}
+
+fn on_add_transition_pressed(state: &mut editor::State, data: any, _value: any) {
+    statemachine::add_transition(state);
+}
+
+fn on_transition_picked(state: &mut editor::State, data: any, _value: any) {
+    let open: bool = data[project_fields::OPEN].as_bool();
+    let index: int = data[fields::INDEX].as_int();
+    state.machine.open = if open { nil } else { index };
+}
+
+internal fn on_transition_remove_pressed(state: &mut editor::State, data: any, _value: any) {
+    let index: int = data[fields::INDEX].as_int();
+    statemachine::remove_transition(state, index);
+}
+
+// A row's close mark, which takes the row out, by `data`.
+fn remove(tooltip: str, data: any) -> ui::Control {
+    ui::Control { kind: ui::WIDGET_BUTTON, role: roles::ICON_ACTION_FORM_QUIET, text: "", icon: icons::ui(icons::CLOSE), tooltip: tooltip, on_click: "handle", target: form::editor(), data: data }
+}
+
+// The label a transition's own field wears: in the rows indented, so the
+// fields read as belonging to the row above them.
+fn field_spec(indent: str, label: str, control: ui::Control) -> form::Row {
+    form::Row { controls: [control], label: indent + label }
+}
+
+fn choice(state: editor::State, at: int, key: str, current: str, choices: [str]) -> ui::Control {
+    ui::Control {
+        kind: ui::WIDGET_DROPDOWN,
+        role: roles::CHOICE_FORM,
+        grow: 1,
+        text: current,
+        options: choices,
+        on_change: "handle", target: form::editor(),
+        data: { fields::FN: on_choice_picked, layout_fields::AT: at, fields::KEY: key },
+    }
+}
+
+fn on_choice_picked(state: &mut editor::State, data: any, picked: any) {
+    let at: int = data[layout_fields::AT].as_int();
+    let key: str = data[fields::KEY].as_str();
+    statemachine::set_field(state, at, key, picked);
+}
+
+fn text_of(state: editor::State, at: int, key: str, current: str, placeholder: str) -> ui::Control {
+    ui::Control {
+        kind: ui::WIDGET_TEXT_FIELD,
+        role: roles::INPUT_FORM,
+        grow: 1,
+        text: current,
+        placeholder: placeholder,
+        on_submit: "handle_submit", target: form::editor(),
+        data: { project_fields::SUBMIT: on_text_submitted, inspector_fields::CURRENT: current, layout_fields::AT: at, fields::KEY: key },
+    }
+}
+
+fn on_text_submitted(state: &mut editor::State, data: any, value: any) {
+    let current: str = data[inspector_fields::CURRENT].as_str();
+    let at: int = data[layout_fields::AT].as_int();
+    let key: str = data[fields::KEY].as_str();
+    if value.as_str() != current {
+        statemachine::set_field(state, at, key, value);
+    }
+}
+
+// `whole` is both how it steps and what it writes: a drag value shows as many
+// decimals as its speed has, and `priority` parses a whole number only.
+fn number(state: editor::State, at: int, key: str, current: float, whole: bool) -> ui::Control {
+    ui::Control {
+        kind: ui::WIDGET_NUMBER_FIELD,
+        role: roles::INPUT_NUMBER,
+        grow: 1,
+        value: current,
+        min: 0.0,
+        max: if whole { 1000.0 } else { 100.0 },
+        drag_speed: if whole { 1.0 } else { 0.01 },
+        on_change: "handle", target: form::editor(),
+        data: { fields::FN: on_number_changed, layout_fields::AT: at, fields::KEY: key, layout_fields::WHOLE: whole },
+    }
+}
+
+fn on_number_changed(state: &mut editor::State, data: any, value: any) {
+    let at: int = data[layout_fields::AT].as_int();
+    let key: str = data[fields::KEY].as_str();
+    let whole: bool = data[layout_fields::WHOLE].as_bool();
+    if whole {
+        statemachine::set_field(state, at, key, (value.as_float() as int));
+    } else {
+        statemachine::set_field(state, at, key, value.as_float());
+    }
+}
+
+fn flag(state: editor::State, at: int, key: str, on: bool) -> ui::Control {
+    ui::Control {
+        kind: ui::WIDGET_SWITCH,
+        role: roles::SWITCH_FORM,
+        checked: on,
+        on_change: "handle", target: form::editor(),
+        data: { fields::FN: on_flag_changed, layout_fields::AT: at, fields::KEY: key },
+    }
+}
+
+fn on_flag_changed(state: &mut editor::State, data: any, value: any) {
+    let at: int = data[layout_fields::AT].as_int();
+    let key: str = data[fields::KEY].as_str();
+    statemachine::set_field(state, at, key, value);
+}
+
+internal fn field_specs(state: editor::State, at: int, transition: any, names: [str], targets: [str], out: [form::Row], indent: str) {
+    let ease = statemachine::text_or(transition[EASE], animation::EASE_LINEAR);
+    let advance = statemachine::text_or(transition[ADVANCE_MODE], animation::ADVANCE_MODE_ENABLED);
+    let switch = statemachine::text_or(transition[SWITCH_MODE], animation::SWITCH_MODE_IMMEDIATE);
+    let priority = if transition[PRIORITY] == nil { 1 } else { transition[PRIORITY].as_int() };
+    let blend = if transition[BLEND_TIME] == nil { 0.0 } else { transition[BLEND_TIME].as_float() };
+    out.push(field_spec(indent, FROM, choice(state, at, FROM, statemachine::text_or(transition[FROM], ""), names)));
+    out.push(field_spec(indent, TO, choice(state, at, TO, statemachine::text_or(transition[layout_fields::TO], ""), targets)));
+    out.push(field_spec(indent, "blend time", number(state, at, BLEND_TIME, blend, false)));
+    out.push(field_spec(indent, EASE, choice(state, at, EASE, ease, animation::ease_names())));
+    out.push(field_spec(indent, "advance mode", choice(state, at, ADVANCE_MODE, advance, [animation::ADVANCE_MODE_DISABLED, animation::ADVANCE_MODE_ENABLED, animation::ADVANCE_MODE_AUTO])));
+    out.push(field_spec(indent, "switch mode", choice(state, at, SWITCH_MODE, switch, [animation::SWITCH_MODE_IMMEDIATE, animation::SWITCH_MODE_SYNC, animation::SWITCH_MODE_AT_END])));
+    out.push(field_spec(indent, CONDITION, text_of(state, at, CONDITION, statemachine::text_or(transition[CONDITION], ""), general::NONE)));
+    out.push(field_spec(indent, CHECK, text_of(state, at, CHECK, statemachine::text_or(transition[CHECK], ""), "no method")));
+    out.push(field_spec(indent, PRIORITY, number(state, at, PRIORITY, priority as float, true)));
+    out.push(field_spec(indent, command::RESET, flag(state, at, command::RESET, transition[RESET] == nil || transition[RESET].as_bool())));
+    out.push(field_spec(indent, "break loop at end", flag(state, at, BREAK_LOOP_AT_END, transition[BREAK_LOOP_AT_END] != nil && transition[BREAK_LOOP_AT_END].as_bool())));
+}

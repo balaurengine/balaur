@@ -78,6 +78,7 @@ pub(crate) fn schema_ty(t: &str) -> Option<Ty> {
         words::doc_types::COLOR => Ty::Struct("Color".into()),
         words::doc_types::NODE => Ty::Node,
         words::doc_types::LIST
+        | words::doc_types::FLAGS
         | words::doc_types::MAP
         | words::doc_types::VARIANT
         | words::doc_types::TABLE

@@ -15,6 +15,7 @@ use crate::widget::beside_box::{
 use crate::widget::beside_controls::{
     WidgetButton, WidgetCheck, WidgetRows, WidgetShortcut, WidgetText,
 };
+use crate::widget::graph::WidgetGraph;
 use crate::widget::node::Widget;
 use crate::widget::properties::WidgetProperties;
 use crate::widget::schema::{changed_value, widget_of};

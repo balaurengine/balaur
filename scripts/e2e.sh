@@ -146,6 +146,8 @@ EXAMPLE_STATES=(
   test:fold                                 # a dock folded and opened keeps its tabs
   test:rig test:populate                    # a bone grown and keyed; a multimesh
   test:state_machine                        # a state and a transition, undone
+  test:machine_graph test:machine_pick      # the graph's boxes and arrows; a pick in the inspector
+  test:machine_nested test:machine_live     # a nested level; the running state lit
   test:marks                                # the outliner's eye and lock
   test:polygons test:weights test:bone_map test:ragdoll  # Polygon tool, rig
   test:physics test:recipes test:change_types  # the Physics panel's rows

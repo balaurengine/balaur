@@ -1033,6 +1033,9 @@ impl Editor {
     /// Fill the State machine panel's header and rows.
     pub fn machine_fill() { statemachine::body(self.state); }
 
+    /// What a drag or a click on the State machine's graph did.
+    pub fn machine_graph(event: str, value: any) { statemachine::graph_event(self.state, event, value); }
+
     /// Fill the Recordings panel's rows, and its verify switch.
     pub fn recordings_fill() -> dock::RecordingsFill { dock::recordings_fill(self.state) }
 

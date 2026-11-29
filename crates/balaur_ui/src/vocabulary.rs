@@ -14,6 +14,9 @@ pub(crate) mod words {
     /// What a `camera2d` naming this widget as its `view` sees, drawn in the
     /// widget's box.
     pub(crate) const VIEW: &str = "view";
+    /// Its children as boxes on a canvas that pans and zooms, joined by links
+    /// a drag between two ports makes.
+    pub(crate) const GRAPH: &str = "graph";
     pub(crate) const COLUMN: &str = "column";
     pub(crate) const SCROLL: &str = "scroll";
     pub(crate) const TEXT_AREA: &str = "text_area";
@@ -71,6 +74,7 @@ pub(crate) mod words {
         STACK,
         VIEWPORT,
         VIEW,
+        GRAPH,
     ];
 
     pub(crate) const CONTAIN: &str = "contain";
@@ -437,6 +441,20 @@ pub(crate) mod words {
 /// Every property key of the `widget` component and every option a `ui.*` call reads.
 #[allow(dead_code, reason = "a word's only reader may sit behind a feature")]
 pub(crate) mod keys {
+    /// The rows a `graph` and its children hold, and what its events carry.
+    pub(crate) mod graph {
+        pub(crate) const LINKS: &str = "links";
+        pub(crate) const PAN: &str = "pan";
+        pub(crate) const ZOOM: &str = "zoom";
+        pub(crate) const PICKED_LINK: &str = "picked_link";
+        pub(crate) const GRAPH_POSITION: &str = "graph_position";
+        pub(crate) const FROM: &str = "from";
+        pub(crate) const TO: &str = "to";
+        pub(crate) const OUTPUT: &str = "output";
+        pub(crate) const INPUT: &str = "input";
+        pub(crate) const NODE: &str = "node";
+        pub(crate) const AT: &str = "at";
+    }
     /// Which page a `tabs` widget shows.
     pub(crate) const CURRENT_PAGE: &str = "current_page";
     /// A `fold`'s theme: the picture its header draws for the arrow, and the

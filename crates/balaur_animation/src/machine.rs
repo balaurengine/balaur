@@ -57,7 +57,7 @@ const DEFAULT_PRIORITY: u32 = 1;
 /// Joins a nested machine's name to its states: `locomotion/walk`.
 pub const GROUP_SEPARATOR: &str = "/";
 
-pub(crate) const MACHINE_ASSET_DOC: &str = r#"Switches an animation player between clips. `start` is the first state, `[states]` maps states to clips or to nested machines, each `[[transitions]]` entry names `from`, `to`, `blend_time`, `ease` or `blend_curve`, `advance_mode`, `switch_mode`, `condition`, `check`, `priority`, `reset` and `break_loop_at_end`. A transition to `end` stops the machine until a travel or a jump.
+pub(crate) const MACHINE_ASSET_DOC: &str = r#"Switches an animation player between clips. `start` is the first state, `[states]` maps states to clips or to nested machines, each `[[transitions]]` entry names `from`, `to`, `blend_time`, `ease` or `blend_curve`, `advance_mode`, `switch_mode`, `condition`, `check`, `priority`, `reset` and `break_loop_at_end`. A transition to `end` stops the machine until a travel or a jump. `[positions]` is where the editor's graph draws each state, and the machine runs the same without it.
 
 ```toml
 type = "state_machine"
@@ -69,6 +69,10 @@ idle = "idle"
 [states.move]                    # a nested machine: its states are move/walk and move/run
 start = "walk"
 states = { walk = "", run = "run_cycle" }
+
+[positions]                      # state = [x, y] on the editor's graph
+idle = [0.0, 0.0]
+move = [200.0, 0.0]
 
 [[transitions]]
 from = "idle"
@@ -234,10 +238,11 @@ const DOCUMENT_KEYS: &[&str] = &[
     k::START,
     k::STATES,
     k::TRANSITIONS,
+    k::POSITIONS,
 ];
 
 /// The keys a machine nested in a state takes.
-const NESTED_KEYS: &[&str] = &[k::START, k::STATES, k::TRANSITIONS];
+const NESTED_KEYS: &[&str] = &[k::START, k::STATES, k::TRANSITIONS, k::POSITIONS];
 
 const TRANSITION_KEYS: &[&str] = &[
     k::FROM,
@@ -480,6 +485,9 @@ pub struct MachineRun {
     /// The state the machine is in; empty until it has entered `start`, and
     /// again once it has reached `end`.
     pub current: String,
+    /// The state it was in before `current`, which a blend into `current`
+    /// leaves; empty before its second state.
+    pub left: String,
     /// Whether it reached `end`: it enters nothing more until a travel or a
     /// jump.
     pub ended: bool,
@@ -787,7 +795,7 @@ fn enter(run: &mut MachineRun, machine: &Machine, playback: &mut Playback, to: &
     if !run.current.is_empty() && playback.active() {
         run.times.insert(run.current.clone(), playback.time);
     }
-    run.current = to.to_string();
+    run.left = std::mem::replace(&mut run.current, to.to_string());
     run.ended = false;
     let Some(clip) = run.clips.get(to).cloned() else {
         return;
@@ -975,6 +983,26 @@ pub fn current_state(eng: &Engine, entity: Entity) -> Option<String> {
         .get(&entity)
         .map(|run| run.current.clone())
         .filter(|current| !current.is_empty())
+}
+
+/// The blend into the state the machine is in while it runs: the state it
+/// left, the state it entered, and how far the fade has gone, 0 to 1.
+#[must_use]
+pub fn blend(eng: &Engine, entity: Entity) -> Option<(String, String, f32)> {
+    let state = eng.try_resource::<AnimationState>()?;
+    let state = state.borrow();
+    let run = state.machines.get(&entity)?;
+    if run.current.is_empty() || run.left.is_empty() {
+        return None;
+    }
+    let player = player_of(&eng.world(), entity, &run.player)?;
+    let fade = state.players.get(&player)?.fades.last()?;
+    let gone = if fade.duration > 0.0 {
+        (fade.elapsed / fade.duration).clamp(0.0, 1.0)
+    } else {
+        1.0
+    };
+    Some((run.left.clone(), run.current.clone(), gone))
 }
 
 /// The run takes what the node now asks. Naming another machine or another
