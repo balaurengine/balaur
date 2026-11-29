@@ -1,0 +1,60 @@
+# The play bar every asset editor that plays drops in: play, loop, the time,
+# the scrubber and the speed. `transport.bs` mounts and fills it.
+
+[[nodes]]
+id = "bar"
+name = "Transport"
+[nodes.widget]
+kind = "row"
+role = "toolbar_dock"
+grow = 1
+[nodes.widget_layout]
+align_items = "center"
+
+[[nodes]]
+id = "play"
+name = "Play"
+parent = "bar"
+[nodes.widget]
+kind = "button"
+role = "chip"
+[nodes.widget_button]
+icon = "play"
+
+[[nodes]]
+id = "loop"
+name = "Loop"
+parent = "bar"
+[nodes.widget]
+kind = "button"
+role = "chip"
+[nodes.widget_button]
+icon = "repeat"
+
+[[nodes]]
+id = "time"
+name = "Time"
+parent = "bar"
+[nodes.widget]
+kind = "label"
+role = "text_code_caption"
+
+[[nodes]]
+id = "scrub"
+name = "Scrub"
+parent = "bar"
+[nodes.widget]
+kind = "slider"
+grow = 1
+[nodes.widget_range]
+value = 0.0
+min = 0.0
+max = 1.0
+
+[[nodes]]
+id = "speed"
+name = "Speed"
+parent = "bar"
+[nodes.widget]
+kind = "dropdown"
+role = "choice"

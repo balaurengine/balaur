@@ -739,6 +739,35 @@ text_color = "text_default"
 [roles.chip.touch]
 height = "control_height_touch"
 
+# The Timeline's Record chip: a chip, lit in the danger colour while it keys.
+[roles.chip_record]
+font_size = "font_size_small"
+font_weight = 600
+text_color = "text_muted"
+fill = "bg_control"
+stroke_width = 1
+stroke = "border_default"
+corner_radius = "radius"
+height = "control_height_small"
+padding_x = 8
+
+[roles.chip_record.hover]
+text_color = "text_default"
+fill = "bg_control_hover"
+
+[roles.chip_record.active]
+offset = [0, 1]
+
+[roles.chip_record.checked]
+text_color = "danger_text"
+stroke = "danger_text"
+
+[roles.chip_record.checked.hover]
+text_color = "danger_text"
+
+[roles.chip_record.touch]
+height = "control_height_touch"
+
 [roles.chip_flag]
 font_size = "font_size_small"
 text_color = "text_muted"
@@ -1456,6 +1485,67 @@ dashed = true
 [roles.mark_playhead]
 fill = "primary_text"
 width = 2
+
+# A key on a Timeline lane, in the accent once picked, and a method track's
+# call by name.
+[roles.mark_key]
+font_size = "font_size_small"
+text_color = "text_muted"
+corner_radius = "radius"
+height = "control_height_small"
+
+[roles.mark_key.checked]
+text_color = "primary_text"
+
+[roles.mark_call]
+font = "mono"
+font_size = "font_size_small"
+text_color = "secondary_text"
+height = "control_height_small"
+
+[roles.mark_call.checked]
+text_color = "primary_text"
+
+# The curve view's samples, a colour a channel, and a segment's easing handle.
+[roles.mark_curve_0]
+fill = "danger_text"
+corner_radius = "full"
+width = 3
+height = 3
+
+[roles.mark_curve_1]
+fill = "success_text"
+corner_radius = "full"
+width = 3
+height = 3
+
+[roles.mark_curve_2]
+fill = "primary_text"
+corner_radius = "full"
+width = 3
+height = 3
+
+[roles.mark_curve_3]
+fill = "warning_text"
+corner_radius = "full"
+width = 3
+height = 3
+
+[roles.mark_handle]
+fill = "bg_control"
+stroke = "text_default"
+stroke_width = 1
+corner_radius = "full"
+width = 9
+height = 9
+
+[roles.mark_handle_picked]
+fill = "primary_fill"
+stroke = "primary_text"
+stroke_width = 1
+corner_radius = "full"
+width = 9
+height = 9
 
 [roles.mark_tick]
 fill = "border_default"

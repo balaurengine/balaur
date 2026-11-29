@@ -80,9 +80,10 @@ pub fn rigging(state: &mut editor::State) {
     selftest::check(found_rotation, "keying {bone_name} writes a rotation track at '{target}'");
     selftest::check(!positioned, "a bone keys no position track");
     timeline::fill(state);
-    let head = scene::root().get_node("Editor/Shell/Body/Centre/Bottom/Timeline/Body/Head/Clip");
+    let head = scene::root().get_node("Editor/Shell/Body/Centre/Bottom/Timeline/Body/Head/Clips");
     let says = if head.is_valid() { head.widget.text } else { "" };
-    selftest::check(util::index_of(says, " · ") != nil, "the Timeline's head names the keyed clip and where it lives ('{says}')");
+    let lives = if head.is_valid() { head.widget.tooltip } else { "" };
+    selftest::check(says != "" && lives != "", "the Timeline's picker names the keyed clip and where it lives ('{says}', '{lives}')");
     selftest::undo_all(state);
     selftest::check(state.nodes.len() == start, "undoing everything returns the original scene ({state.nodes.len()})");
     selftest::check(selftest::mirror_resolves(state), "the fully-undone scene resolves in the mirror");

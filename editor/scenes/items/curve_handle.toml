@@ -1,0 +1,11 @@
+# A segment's easing handle in the curve view: dragged up or down, the key it
+# arrives at takes the nearest named easing.
+
+[[nodes]]
+id = "handle"
+name = "Handle"
+[nodes.widget]
+kind = "row"
+role = "mark_handle"
+absolute = true
+interactive = false

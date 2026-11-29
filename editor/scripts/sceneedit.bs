@@ -2,6 +2,7 @@
 // duplicated, pasted, moved, renamed or deleted, a component added or removed,
 // a prefab placed or opened, and how each change is undone.
 
+use anim;
 use editor;
 use history;
 use model;
@@ -26,6 +27,7 @@ const REMOVED: str = "removed";
 const RENAMED: str = "renamed";
 const VISIBLE: str = "visible";
 const WAS: str = "was";
+const WAS_PATH: str = "path";
 const Z_INDEX: str = "z_index";
 
 // The engine's own id rule (`slug` in project.rs), so an id the editor
@@ -472,6 +474,13 @@ pub fn delete_selected(state: &mut editor::State) {
 /// gone, freed by a change written back before it, is left alone.
 pub fn undo_change(state: &mut editor::State, change: any) {
     let kind = change[fields::KIND].as_str();
+    if kind == history::FILE {
+        let path = change[WAS_PATH].as_str();
+        fs::write(path, change[WAS].as_str());
+        assets::reload(path);
+        anim::file_restored(state);
+        return;
+    }
     if kind == FREED {
         let parent = model::node_by_id(state, change[PARENT].as_str());
         if !parent.is_valid() || change[WAS] == nil {

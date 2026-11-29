@@ -199,7 +199,7 @@ a dock emptied of tabs gives its room back to the stage.
 | Output | `panels/output.bs` | timestamp · tag · message, filtered by level and a query | `01` |
 | Problems | `panels/problems.bs` | lint findings, errors first, each a clickable `file:line` | `10` |
 | Assets | `panels/assets.bs` | cards over a `res://` breadcrumb; new folder, rename, delete | `11`, `25` |
-| Timeline | `panels/timeline.bs` | keys, a scrubber, then one lane per track | `15` |
+| Timeline | `panels/timeline.bs` | the clip picker and chips, a lane per track, the curve view, the play bar; §5a | `15` |
 | State machine | `panels/statemachine.bs` | the animation state machine's states and transitions | — |
 | Debugger | `panels/debugger.bs` | continue, over, into, out, the pause reason, frames and locals | `12` |
 | Recordings | `panels/recordings.bs`, `panels/lanes.bs` | a row a recording, the verify switch, and the replay's lanes | `13` |
@@ -211,6 +211,67 @@ a dock emptied of tabs gives its room back to the stage.
 | Weights | `panels/weights.bs` | a polygon's bone weights | — |
 | Bone map | `panels/bonemap.bs` | a rig's bones matched to a skeleton's | — |
 | *plugin* | `panels/plugin.bs` | whatever the plugin's panel fills | `19` |
+
+### 5a. Timeline: `timeline.bs`, `animedit.bs`, `curves.bs`, `onion.bs`
+
+The clip the selection's player plays, or an `animation_library` file opened
+from the Assets dock (its × goes back to the player). A press on a key picks
+it, Shift adds, a drag from nothing boxes, and a drag on a picked key moves
+every picked one. The wheel zooms time on the pointer and a middle drag pans
+it. A press on the ruler scrubs. Delete, ⌘C and ⌘V act on the picked keys.
+
+```
+┌ Timeline ───────────────────────────────────────────────────────────────┐
+│ [walk ▾] ＋ ⧉ ✎ 🗑  [● Record] [Snap] [Frames] [Curves] [Onion]   ⚿Key −Key 2.00 s [linear ▾] − 100 % ＋ │
+├────────────────────────────┬────────────────────────────────────────────┤
+│                            │ 0.00    0.50    1.00    1.50    2.00       │ ruler
+│ ● rotation_euler ＋ M S ↑↓×│ ◆───────────────◆───────────────◆          │
+│ ● position       ＋ M S ↑↓×│ ◆───────────────◆═══════════════◆          │ picked keys in the accent
+│ ● call           ＋ M S ↑↓×│         ▸on_step                           │ a method track by name
+│ ＋ track                    │                 │ playhead                 │
+├────────────────────────────┼────────────────────────────────────────────┤
+│ position · linear          │ ·.·:·.·  curves, a colour a channel  ○     │ Curves on; ○ an ease handle
+├────────────────────────────┴────────────────────────────────────────────┤
+│ ▶ ⟲  0.42 / 2.00 s  ━━━━━━━━━●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  1× ▾   │ the play bar
+└─────────────────────────────────────────────────────────────────────────┘
+  inspector, a key picked: KEY · Time · Value · Ease · Interpolation
+```
+
+While Record is lit (in the danger colour), every edit to a node under the
+player keys what it changed at the playhead, its track made where missing: a
+drag in the viewport, a bone's turn (its rotation alone) or an inspector row.
+The key lands in the edit's own undo step. Scrubbing keys nothing.
+
+A picked key's time, value and `ease`, and its track's `interpolation`, are
+rows at the head of the inspector (`keyrows.bs`). In the Animation workspace
+a node's row that a track can key carries a key icon, which keys it at the
+playhead. Mute and Solo change the preview only; the file keeps every lane.
+Onion skin ghosts the rig at the keys before and after the playhead in the
+viewport, posed by the engine's own player.
+
+Shots: `target/asset-tools-shots/animation/`. States: `test:transport`,
+`test:timeline_play`, `test:clips`, `test:keys`, `test:tracks`,
+`test:time_view`, `test:anim_library`, `test:curves`, `test:record`.
+
+### 5b. The play bar: `transport.bs`, `scenes/items/transport.toml`
+
+One module for anything that plays: play and pause, loop, the time, a
+scrubber and a speed. Space plays and pauses whichever bar is on screen.
+
+```
+│ ▶ ⟲  0.42 / 1.20 s  ━━━━━━━●━━━━━━━━━━━━━━━  1× ▾ │
+```
+
+| Call | What it does |
+| --- | --- |
+| `transport::mount(host)` | puts the bar under `host`, an empty node, as its one child |
+| `transport::fill(state, host, now, heard)` | writes `now`, a `transport::Bar`, onto the bar; every press calls `heard(state, data, value)` |
+| `transport::ask_of(data, value)` | what a press asks: `PLAY`, `PAUSE`, `LOOP`, `SEEK` with a time, `SPEED` with a rate |
+| `transport::advance(now, delta)` | the clock a host steps its frame with: on by `speed`, wrapped when `looping`, stopped at the end when not |
+| `transport::toggle_shown(state)` | what Space runs: plays or pauses the bar on screen |
+
+A `Bar` holds `playing`, `looping`, `time`, `length`, `speed` and `fps`, 0
+to count in seconds. The host keeps the time; the bar keeps nothing.
 
 ---
 

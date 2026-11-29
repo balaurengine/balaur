@@ -1,0 +1,528 @@
+// Self-tests of the Timeline and the play bar, each on a clip it authors on a
+// node of the open scene and undoes.
+
+use anim;
+use animedit;
+use commands;
+use curves;
+use defs;
+use drawers;
+use docks;
+use editor;
+use history;
+use inspector;
+use inspectlines;
+use model;
+use onion;
+use rig;
+use selection;
+use selftest;
+use shell;
+use timeline;
+use transport;
+use util;
+use words::command;
+use words::fields;
+use words::glyphs;
+use words::log_fields;
+
+const BODY: str = "Editor/Shell/Body/Centre/Bottom/Timeline/Body";
+const PLAY_PAUSE: str = "play_pause";
+const POSITION: str = "position";
+const ON_STEP: str = "on_step";
+const LIBRARY: str = "animations/timeline_check.toml";
+// Frames the play test waits for the bar to be drawn, then lets the clip run.
+const WAIT_FRAMES: int = 120;
+const RUN_FRAMES: int = 20;
+
+/// The play test under way: its phase, the frame count in it, and what it
+/// read at the start.
+pub class PlayCheck {
+    internal phase: int,
+    internal frames: int,
+    internal started: float,
+    internal posed: [float],
+}
+
+/// A clip of three keys on a node of the scene, the Animation workspace up
+/// with the Timeline in front: true when there was a node to key.
+pub fn authored(state: &mut editor::State) -> bool {
+    let pick: int? = nil;
+    for row in 0..state.nodes.len() {
+        if !model::is_scene_root(state, model::node(state, row)) && (pick == nil || state.nodes[row].name() == "Spinner") {
+            pick = row;
+        }
+    }
+    if pick == nil {
+        log::info("selftest timeline: the scene has no node to key; skipped");
+        return false;
+    }
+    shell::set_workspace(state, defs::WORKSPACE_ANIMATION);
+    docks::show(state, command::TIMELINE);
+    selection::only(state, pick.unwrap());
+    anim::ensure_clip(state);
+    let found = model::selected_node(state);
+    let start = found.transform.position;
+    anim::add_key(state, 0.0);
+    found.transform.position = vec3(start.x + 2.0, start.y + 1.0, start.z);
+    anim::add_key(state, 1.0);
+    found.transform.position = vec3(start.x, start.y + 2.0, start.z);
+    anim::add_key(state, 2.0);
+    anim::seek(state, 0.0);
+    timeline::fill(state);
+    true
+}
+
+// The track keying `property` on the player itself.
+fn track_index(state: &mut editor::State, property: str) -> int {
+    let tracks = anim::tracks(anim::definition(state));
+    for index in 0..tracks.len() {
+        if tracks[index]["property"] == property {
+            return index;
+        }
+    }
+    -1
+}
+
+fn has_time(times: [float], time: float) -> bool {
+    for one in times {
+        if math::abs(one - time) < 1e-6 {
+            return true;
+        }
+    }
+    false
+}
+
+// `track`'s key times, in order.
+fn times(state: &mut editor::State, track: int) -> [float] {
+    let out: [float] = [];
+    for key in util::list_or_empty(anim::tracks(anim::definition(state))[track][fields::KEYS]) {
+        out.push(key[log_fields::TIME].as_float());
+    }
+    out
+}
+
+/// `--state test:transport`: the play bar under the Timeline, its clock, and
+/// space playing and pausing it once it is drawn.
+pub fn transport_bar(state: &mut editor::State) {
+    let ticked = transport::advance(transport::Bar { playing: true, looping: true, time: 0.9, length: 1.0, speed: 1.0 }, 0.2);
+    selftest::check(math::abs(ticked.time - 0.1) < 1e-6 && ticked.playing, "a looping bar wraps past its end ({ticked.time})");
+    let ended = transport::advance(transport::Bar { playing: true, looping: false, time: 0.9, length: 1.0, speed: 1.0 }, 0.2);
+    selftest::check(ended.time == 1.0 && !ended.playing, "a bar that does not loop stops at its end");
+    let fast = transport::advance(transport::Bar { playing: true, looping: true, time: 0.1, length: 1.0, speed: 2.0 }, 0.2);
+    selftest::check(math::abs(fast.time - 0.5) < 1e-6, "speed scales the clock ({fast.time})");
+    selftest::check(transport::ask_of({ "ask": transport::SPEED }, "2×").value == 2.0, "the speed menu reads 2×");
+    selftest::check(transport::time_text(0.5, 2.0, 30.0) == "15 / 60 f", "in frames the bar counts frames ({transport::time_text(0.5, 2.0, 30.0)})");
+    if !authored(state) {
+        return;
+    }
+    let bar = scene::root().get_node(BODY + "/Foot/Transport");
+    let parts = bar.is_valid() && bar.get_node("Play").is_valid() && bar.get_node("Scrub").is_valid() && bar.get_node("Speed").is_valid() && bar.get_node("Loop").is_valid();
+    selftest::check(parts, "the Timeline's foot holds the play bar: play, loop, time, scrubber and speed");
+    let said = if parts { bar.get_node("Time").widget.text } else { "" };
+    selftest::check(said == "0.00 / 2.00 s", "the bar says the time and the length ('{said}')");
+    state.anim_check = PlayCheck { phase: 0, frames: 0, started: 0.0, posed: [] };
+    selftest::stepping(state, "transport");
+}
+
+/// `--state test:timeline_play`: the clip plays on its own with the scene
+/// held, loops, and stops at its end once loop is off.
+pub fn timeline_play(state: &mut editor::State) {
+    if !authored(state) {
+        return;
+    }
+    state.anim_check = PlayCheck { phase: 10, frames: 0, started: 0.0, posed: util::xyz(model::selected_node(state).transform.position) };
+    timeline::transport_heard(state, { "ask": transport::PLAY });
+    selftest::check(state.anim.playing && !state.playing, "Play runs the clip and leaves the scene held");
+    selftest::stepping(state, "transport");
+}
+
+/// Open the clip picker's list once it is drawn, for a picture of it.
+pub fn open_picker(state: &mut editor::State) {
+    state.anim_check = PlayCheck { phase: PICKER_PHASE, frames: 0, started: 0.0, posed: [] };
+    selftest::stepping(state, "transport");
+}
+
+// The play tests' phases run from 0 and 10; this one opens the picker.
+const PICKER_PHASE: int = 20;
+
+/// One frame of either play test.
+pub fn play_step(state: &mut editor::State) {
+    let check = state.anim_check.unwrap();
+    check.frames += 1;
+    if check.phase == PICKER_PHASE {
+        let picker = scene::root().get_node(BODY + "/Head/Clips");
+        if ui::widget_rect(picker) != nil && ui::click(picker) || check.frames > WAIT_FRAMES {
+            state.anim_check = nil;
+        }
+        return;
+    }
+    if check.phase == 0 {
+        if transport::shown_bar(state) != nil {
+            commands::run(state, PLAY_PAUSE);
+            selftest::check(state.anim.playing, "space plays the bar on screen");
+            check.phase = 1;
+            check.frames = 0;
+        } else if check.frames > WAIT_FRAMES {
+            selftest::check(false, "the play bar is drawn within {WAIT_FRAMES} frames");
+            state.anim_check = nil;
+        }
+    } else if check.phase == 1 && check.frames >= RUN_FRAMES {
+        selftest::check(state.anim.time > 0.0, "the clip's time runs while it plays ({state.anim.time})");
+        commands::run(state, PLAY_PAUSE);
+        selftest::check(!state.anim.playing, "space again pauses it");
+        finish(state);
+    } else if check.phase == 10 && check.frames >= RUN_FRAMES {
+        let now = util::xyz(model::selected_node(state).transform.position);
+        selftest::check(state.anim.time > 0.0 && now != check.posed, "the node is posed as the clip runs ({state.anim.time} s)");
+        selftest::check(!state.playing, "the scene stays held while the clip plays");
+        state.anim.looping = false;
+        anim::seek(state, 1.95);
+        check.phase = 11;
+        check.frames = 0;
+    } else if check.phase == 11 && check.frames >= RUN_FRAMES {
+        selftest::check(!state.anim.playing && math::abs(state.anim.time - 2.0) < 1e-4, "with loop off it stops at the clip's end ({state.anim.time})");
+        finish(state);
+    }
+}
+
+fn finish(state: &mut editor::State) {
+    state.anim.playing = false;
+    state.anim_check = nil;
+    selftest::undo_all(state);
+    log::info("selftest timeline: done");
+}
+
+/// `--state test:clips`: the picker lists the clips, and New, Rename,
+/// Duplicate and Delete each change them as one undo.
+pub fn clips(state: &mut editor::State) {
+    if !authored(state) {
+        return;
+    }
+    let first = animedit::shown_name(state);
+    let count = anim::clip_names(state).len();
+    animedit::new_clip(state);
+    selftest::check(anim::clip_names(state).len() == count + 1 && animedit::shown_name(state) == "clip", "New adds a clip and shows it ('{animedit::shown_name(state)}')");
+    animedit::rename_clip(state, "walk");
+    let names = anim::clip_names(state);
+    selftest::check(util::contains(names, "walk") && !util::contains(names, "clip"), "Rename renames the shown clip in place");
+    animedit::duplicate_clip(state);
+    selftest::check(animedit::shown_name(state) == "walk_copy" && anim::clip_names(state).len() == count + 2, "Duplicate copies it under a name of its own");
+    animedit::delete_clip(state);
+    selftest::check(!util::contains(anim::clip_names(state), "walk_copy"), "Delete takes the shown clip out");
+    timeline::fill(state);
+    let picker = scene::root().get_node(BODY + "/Head/Clips");
+    selftest::check(picker.widget_dropdown.options.len() == count + 1, "the picker lists every clip ({picker.widget_dropdown.options.len()})");
+    timeline::clip_picked(state, first);
+    selftest::check(animedit::shown_name(state) == first, "picking a clip shows it");
+    shell::undo(state);
+    selftest::check(anim::clip_names(state).len() == count + 2, "one undo puts the deleted clip back");
+    selftest::undo_all(state);
+    log::info("selftest clips: done");
+}
+
+/// `--state test:keys`: a click picks, a box picks, a drag moves as one
+/// undo, snapping to frames and keys, copy and paste at the playhead, and
+/// the inspector's rows for a picked key.
+pub fn keys(state: &mut editor::State) {
+    if !authored(state) {
+        return;
+    }
+    let definition = anim::definition(state);
+    let track = track_index(state, POSITION);
+    let at = timeline::view(state, definition);
+    timeline::press_at(state, timeline::x_of(at, 1.0), 4.0, track, false);
+    selftest::check(state.anim.picked.len() == 1 && state.anim.picked[0] == [track, 1], "a click on a key picks it");
+    timeline::drag_to(state, timeline::x_of(at, 1.31), 4.0, track);
+    timeline::release(state, timeline::x_of(at, 1.31));
+    let moved = times(state, track)[1];
+    let fps = anim::fps(definition);
+    selftest::check(math::abs(moved * fps - math::round(moved * fps)) < 1e-6 && math::abs(moved - 1.31) < 1.0 / fps, "a drag moves it, snapped to a frame ({moved})");
+    shell::undo(state);
+    selftest::check(math::abs(times(state, track)[1] - 1.0) < 1e-6, "one undo takes the whole drag back");
+    let snapped = timeline::snapped(state, anim::definition(state), at, 2.0 + 2.0 / at.scale);
+    selftest::check(snapped == 2.0, "a key snaps to another within a few pixels ({snapped})");
+    timeline::press_at(state, timeline::x_of(at, 0.5), 4.0, 0, false);
+    timeline::drag_to(state, timeline::x_of(at, 2.0) + 4.0, 40.0, track);
+    timeline::release(state, timeline::x_of(at, 2.0) + 4.0);
+    selftest::check(state.anim.picked.len() == 4, "a box from 0.5 s to the end over both lanes picks four keys ({state.anim.picked.len()})");
+    animedit::pick(state, track, 0, false);
+    animedit::copy_picked(state);
+    anim::seek(state, 1.5);
+    animedit::paste(state);
+    selftest::check(times(state, track) == [0.0, 1.0, 1.5, 2.0], "a paste lands the copied key at the playhead ({times(state, track)})");
+    let rows = inspector_labels(state);
+    selftest::check(util::contains(rows, "Time") && util::contains(rows, "Value") && util::contains(rows, "Ease") && util::contains(rows, "Interpolation"), "the inspector shows the picked key's time, value, ease and its track's interpolation ({rows})");
+    let picked = state.anim.picked[0];
+    animedit::set_key(state, picked[0], picked[1], "ease", "in_out_sine");
+    history::commit(state);
+    animedit::set_interpolation(state, picked[0], animation::INTERPOLATION_CUBIC);
+    let key = animedit::key_at(anim::definition(state), picked[0], picked[1]);
+    selftest::check(key["ease"] == "in_out_sine" && timeline::track_interpolation(anim::tracks(anim::definition(state))[picked[0]]) == animation::INTERPOLATION_CUBIC, "the key's ease and the track's interpolation are written");
+    animedit::delete_picked(state);
+    selftest::check(times(state, track).len() == 3, "Delete takes the picked key out");
+    selftest::undo_all(state);
+    log::info("selftest keys: done");
+}
+
+// The labels of the inspector's rows, walked again.
+fn inspector_labels(state: &mut editor::State) -> [str] {
+    inspector::show_panel(state);
+    inspector::refill(state);
+    let out: [str] = [];
+    for line in state.inspect.lines {
+        if line.row != nil && line.row.unwrap().label != nil {
+            out.push(line.row.unwrap().label.unwrap());
+        }
+    }
+    out
+}
+
+/// `--state test:tracks`: what the selection can key, a track added from a
+/// lane's plus, the key icon on an inspector row, mute, solo, move and
+/// remove, and a method track drawn by its calls' names.
+pub fn tracks(state: &mut editor::State) {
+    if !authored(state) {
+        return;
+    }
+    let properties = animedit::animatable(state);
+    selftest::check(util::contains(properties, POSITION) && util::contains(properties, "visible"), "a lane's plus lists the transform's parts and visible ({properties.len()} in all)");
+    let count = anim::tracks(anim::definition(state)).len();
+    timeline::property_picked(state, "scale");
+    selftest::check(anim::tracks(anim::definition(state)).len() == count + 1 && track_index(state, "scale") >= 0, "a property picked adds its track, keyed at the playhead");
+    inspector::show_panel(state);
+    inspector::refill(state);
+    let line = inspector::line_named(state, "transform.rotation_euler");
+    selftest::check(line != nil, "the inspector has a rotation row to key from");
+    if line != nil {
+        let row = drawers::row_of(state, line.unwrap(), inspectlines::held_by(state, line.unwrap()));
+        let icon: ui::Control? = nil;
+        for control in row.controls {
+            if control.icon == glyphs::KEY {
+                icon = control;
+            }
+        }
+        selftest::check(icon != nil, "the rotation row carries a key icon");
+        if icon != nil {
+            anim::seek(state, 0.5);
+            let handler: fn(&mut editor::State, any, any) = icon.unwrap().data["fn"];
+            handler(state, icon.unwrap().data, nil);
+            let turned = track_index(state, "rotation_euler");
+            selftest::check(has_time(times(state, turned), 0.5), "pressed, it keys the rotation at the playhead ({times(state, turned)})");
+            anim::seek(state, 0.0);
+        }
+    }
+    let definition = anim::definition(state);
+    let first = anim::track_id(anim::tracks(definition)[0]);
+    animedit::toggle_mute(state, 0);
+    let preview = anim::preview_definition(state, anim::definition(state));
+    selftest::check(anim::tracks(preview).len() == count, "a muted lane is left out of the preview");
+    animedit::toggle_mute(state, 0);
+    animedit::toggle_solo(state, 1);
+    selftest::check(anim::tracks(anim::preview_definition(state, anim::definition(state))).len() == 1, "a soloed lane plays alone");
+    animedit::toggle_solo(state, 1);
+    animedit::move_track(state, 0, 1);
+    selftest::check(anim::track_id(anim::tracks(anim::definition(state))[1]) == first, "a lane moves down");
+    animedit::remove_track(state, track_index(state, "scale"));
+    selftest::check(anim::tracks(anim::definition(state)).len() == count, "a lane is removed with its keys");
+    anim::record(state, "method key");
+    let calls = anim::track_of(anim::definition(state), "", "", true);
+    anim::put_key_whole(calls, { "time": 0.5, "call": ON_STEP });
+    anim::touch(state);
+    timeline::fill(state);
+    let method = anim::tracks(anim::definition(state)).len() - 1;
+    let mark = scene::root().get_node(BODY + "/Lanes/Scroll/Tracks/L{method}/Marks/0");
+    let drawn = if mark.is_valid() { mark.widget.text } else { "" };
+    selftest::check(drawn == "▸" + ON_STEP, "a method track draws its call by name ('{drawn}')");
+    selftest::undo_all(state);
+    log::info("selftest tracks: done");
+}
+
+/// `--state test:time_view`: zoom keeps the second under the pointer, a pan
+/// stays in the clip, and the ruler counts frames at the clip's rate.
+pub fn time_view(state: &mut editor::State) {
+    if !authored(state) {
+        return;
+    }
+    let before = timeline::view(state, anim::definition(state));
+    timeline::zoom_by(state, 2.0, 0.5);
+    let after = timeline::view(state, anim::definition(state));
+    selftest::check(math::abs(after.scale - before.scale * 2.0) < 1e-3, "zoom doubles the pixels a second");
+    selftest::check(math::abs(timeline::time_of(after, after.width / 2.0) - timeline::time_of(before, before.width / 2.0)) < 1e-4, "zoom keeps the middle second in place");
+    timeline::pan_to(state, 100.0);
+    let panned = timeline::view(state, anim::definition(state));
+    selftest::check(math::abs(panned.from - 1.0) < 1e-4, "a pan stops at the clip's end ({panned.from})");
+    timeline::pressed(state, "Frames");
+    timeline::clip(state, "Fps", 24.0);
+    selftest::check(anim::fps(anim::definition(state)) == 24.0, "the clip takes a frame rate");
+    timeline::fill(state);
+    let tick = scene::root().get_node(BODY + "/Ruler/1");
+    let label = if tick.is_valid() { tick.widget.text } else { "" };
+    selftest::check(label.parse_int() > 0 && util::index_of(label, ".") == nil, "in frames the ruler counts frames ('{label}')");
+    timeline::pressed(state, "Frames");
+    state.anim.zoom = 1.0;
+    state.anim.from = 0.0;
+    selftest::undo_all(state);
+    log::info("selftest time view: done");
+}
+
+// A library of two clips, as a file would hold one.
+fn library_text() -> str {
+    "type = \"animation_library\"\n\n[clips.bob]\nlength = 1.0\nloop_mode = \"linear\"\n\n[[clips.bob.tracks]]\nproperty = \"position\"\nkeys = [{{ time = 0.0, value = [0.0, 0.0, 0.0] }}, {{ time = 1.0, value = [0.0, 1.0, 0.0] }}]\n\n[clips.spin]\nlength = 2.0\n\n[[clips.spin.tracks]]\nproperty = \"rotation_euler\"\nkeys = [{{ time = 0.0, value = [0.0, 0.0, 0.0] }}, {{ time = 2.0, value = [0.0, 6.28, 0.0] }}]\n"
+}
+
+/// `--state test:library`: an `animation_library` file opens in the
+/// Timeline with no scene naming it; an edit is written to the file at once
+/// and one undo writes it back.
+pub fn library(state: &mut editor::State) {
+    if state.game_root == "" {
+        log::info("selftest library: no project open; skipped");
+        return;
+    }
+    let path = util::engine_path(state.game_root, LIBRARY);
+    if fs::exists(path) {
+        log::info("selftest library: {LIBRARY} is already here; skipped rather than overwrite it");
+        return;
+    }
+    fs::create_directory(util::parent_directory(path));
+    fs::write(path, library_text());
+    selftest::check(animedit::is_library_file(state, LIBRARY), "the file reads as an animation library");
+    animedit::open_library(state, LIBRARY);
+    selftest::check(anim::in_library(state) && anim::clip_names(state) == ["bob", "spin"], "it opens in the Timeline with its clips ({anim::clip_names(state)})");
+    timeline::fill(state);
+    selftest::check(scene::root().get_node(BODY).visible() && animedit::shown_name(state) == "bob", "the Timeline shows its first clip");
+    let before = fs::read(path).or("");
+    animedit::pick(state, 0, 1, false);
+    animedit::move_picked(state, animedit::picked_times(state), -0.5);
+    animedit::finish_move(state);
+    let written = fs::read(path).or("");
+    selftest::check(written != before && util::index_of(written, "0.5") != nil, "the edit is written to the file");
+    shell::undo(state);
+    let back = toml::parse(fs::read(path).or(""));
+    let key_time = back["clips"]["bob"]["tracks"][0]["keys"][1]["time"].as_float();
+    selftest::check(key_time == 1.0, "one undo writes the file back ({key_time})");
+    selftest::check(anim::definition(state)["tracks"][0]["keys"][1]["time"].as_float() == 1.0, "and the Timeline reads it again");
+    animedit::close_library(state);
+    selftest::check(!anim::in_library(state), "closing it goes back to the selection's player");
+    fs::remove(path);
+    history::reset(state);
+    log::info("selftest library: done");
+}
+
+/// `--state test:curves`: the curve view samples the shown track, a handle's
+/// drag picks a named easing as one undo, and the onion skin poses the keys
+/// either side of the playhead and puts the player back.
+pub fn curve_view(state: &mut editor::State) {
+    if !authored(state) {
+        return;
+    }
+    selftest::check(curves::nearest_ease(0.333) == "linear", "a handle left at a third is linear");
+    selftest::check(curves::nearest_ease(animation::ease("in_cubic", 0.333)) == "in_cubic", "a handle dragged where in_cubic runs picks it");
+    timeline::pressed(state, "Curves");
+    let track = track_index(state, POSITION);
+    animedit::pick(state, track, 0, false);
+    timeline::fill(state);
+    let plot = scene::root().get_node(BODY + "/Curves/Plot");
+    let definition = anim::definition(state);
+    let at = timeline::view(state, definition);
+    // Three channels of position, sampled every few pixels across the lanes.
+    let samples = 3 * ((at.width / 4.0) as int);
+    selftest::check(plot.is_valid() && plot.children().len() >= samples, "the curve view draws the track's three channels ({plot.children().len()} marks for {samples} samples)");
+    let handles = curves::handles(state, anim::tracks(definition)[track], at);
+    selftest::check(handles.len() == 2, "a handle for each of its two segments");
+    let grip = handles[0];
+    let steps = history::undo_label(state);
+    curves::press(state, definition, at, grip.x, grip.y);
+    selftest::check(state.anim.drag != nil, "a press on the handle takes it");
+    let wanted = animation::ease("in_cubic", 0.333);
+    timeline::drag_to(state, 0.0, grip.y + (wanted - grip.share) * grip.span, track);
+    timeline::release(state, 0.0);
+    let eased = animedit::key_at(anim::definition(state), track, grip.key)["ease"];
+    selftest::check(eased == "in_cubic", "the drag gives the key the nearest named easing ({eased})");
+    shell::undo(state);
+    selftest::check(animedit::key_at(anim::definition(state), track, grip.key)["ease"] == nil && history::undo_label(state) == steps, "one undo takes the easing back");
+    state.anim.onion = true;
+    anim::seek(state, 0.6);
+    let around = onion::around(anim::definition(state), 0.6);
+    selftest::check(around.before == 0.0 && around.after == 1.0, "the onion skin ghosts the keys either side of the playhead");
+    selftest::check(onion::draw(state), "it draws them in the viewport");
+    let player = anim::player(state).found;
+    selftest::check(math::abs(player.animation.time() - 0.6) < 1e-4, "the player is back at the playhead after ({player.animation.time()})");
+    state.anim.onion = false;
+    timeline::pressed(state, "Curves");
+    selftest::undo_all(state);
+    log::info("selftest curves: done");
+}
+
+/// `--state test:record`: with Record lit, a bone turned as the rotate tool
+/// turns it is keyed at the playhead on its rotation alone, a drag over two
+/// frames is one key, and one undo takes back the turn and the key together.
+pub fn record(state: &mut editor::State) {
+    let bone: int? = nil;
+    for row in 0..state.nodes.len() {
+        if bone == nil && rig::is_bone(model::node(state, row)) && anim::player_index_of(state, row) != row {
+            bone = row;
+        }
+    }
+    if bone == nil {
+        log::info("selftest record: no bone under a player; skipped");
+        return;
+    }
+    let row = bone.unwrap();
+    shell::set_workspace(state, defs::WORKSPACE_ANIMATION);
+    docks::show(state, command::TIMELINE);
+    selection::only(state, row);
+    anim::ensure_clip(state);
+    anim::seek(state, 0.5);
+    timeline::pressed(state, "Record");
+    selftest::check(state.anim.recording, "the Record chip lights Record");
+    let before = anim::key_count(anim::definition(state));
+    for time in [0.2, 0.9, 1.4] {
+        anim::seek(state, time);
+        anim::record_step(state);
+    }
+    anim::seek(state, 0.5);
+    anim::record_step(state);
+    selftest::check(anim::key_count(anim::definition(state)) == before, "scrubbing with Record lit keys nothing: only edits are recorded");
+    let found = model::node(state, row);
+    let turned = found.transform.rotation_euler;
+    let steps = history::open_step(state).steps;
+    // The axis a turn in the viewport is about: z on a 2D rig.
+    let axis = if model::is_2d(state) { 2 } else { 1 };
+    for _frame in 0..2 {
+        history::record(state, "rotate node", "tool:rotate:{row}");
+        selection::spin(state, axis, 0.3);
+        anim::record_step(state);
+    }
+    let now = found.transform.rotation_euler;
+    let target = anim::target_path(state, anim::player_index(state));
+    let rotation: any = nil;
+    let positioned = false;
+    for track in anim::tracks(anim::definition(state)) {
+        if track["target"].as_str() == target && track["property"] == "rotation_euler" {
+            rotation = track;
+        }
+        positioned = positioned || track["target"].as_str() == target && track["property"] == POSITION;
+    }
+    let keys = if rotation == nil { [] } else { util::list_or_empty(rotation["keys"]) };
+    let key = if keys.len() == 1 { keys[0] } else { nil };
+    selftest::check(key != nil && math::abs(key["time"].as_float() - 0.5) < 1e-6, "the turned bone is keyed once at the playhead, on a track made for it ({keys.len()} keys)");
+    let held = if key == nil { 0.0 } else { key["value"][axis].as_float() };
+    let want = util::xyz(now)[axis];
+    selftest::check(key != nil && math::abs(held - want) < 1e-4 && math::abs(want - util::xyz(turned)[axis]) > 0.5, "the key holds the turn ({held} vs {want})");
+    selftest::check(!positioned, "a bone keys its rotation alone");
+    selftest::check(history::open_step(state).steps == steps + 1, "the drag and its key are one undo step");
+    shell::undo(state);
+    let back = model::node(state, row).transform.rotation_euler;
+    let left = 0;
+    for track in anim::tracks(anim::definition(state)) {
+        if track["target"].as_str() == target && track["property"] == "rotation_euler" {
+            left += util::list_or_empty(track["keys"]).len();
+        }
+    }
+    let undone = util::xyz(back)[axis];
+    selftest::check(math::abs(undone - util::xyz(turned)[axis]) < 1e-4 && left == 0, "one undo takes back the turn and its key ({undone}, {left} keys left)");
+    timeline::pressed(state, "Record");
+    selftest::undo_all(state);
+    log::info("selftest record: done");
+}

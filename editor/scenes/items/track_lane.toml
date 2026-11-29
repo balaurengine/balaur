@@ -1,0 +1,116 @@
+# One lane of the Timeline: its head, with the track's lamp and name, a plus
+# listing what the selection can key, mute and solo, a move up and down and
+# a remove, then its keys placed across it by time.
+
+[[nodes]]
+id = "lane"
+name = "Lane"
+[nodes.widget]
+kind = "row"
+role = "layout_lane"
+[nodes.widget_layout]
+align_items = "center"
+
+[[nodes]]
+id = "head"
+name = "Head"
+parent = "lane"
+[nodes.widget]
+kind = "row"
+[nodes.widget_layout]
+align_items = "center"
+
+[[nodes]]
+id = "lamp"
+name = "Lamp"
+parent = "head"
+[nodes.widget]
+kind = "row"
+role = "mark_lamp"
+
+[[nodes]]
+id = "name"
+name = "Name"
+parent = "head"
+[nodes.widget]
+kind = "label"
+role = "text_lane"
+[nodes.widget_text]
+truncate = true
+
+[[nodes]]
+id = "add"
+name = "Add"
+parent = "head"
+bindings = { rows = [{ event = "emitted:value_changed", action = "call", target = "../../../../../../..", value = "property_picked" }] }
+[nodes.widget]
+kind = "menu"
+role = "chip_quiet"
+text = "+"
+tooltip = "Key a property of the selection"
+
+[[nodes]]
+id = "mute"
+name = "Mute"
+parent = "head"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../../../../../..", value = "lane_pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "chip_flag"
+text = "M"
+tooltip = "Mute: the preview leaves this lane out"
+
+[[nodes]]
+id = "solo"
+name = "Solo"
+parent = "head"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../../../../../..", value = "lane_pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "chip_flag"
+text = "S"
+tooltip = "Solo: the preview plays the soloed lanes alone"
+
+[[nodes]]
+id = "up"
+name = "Up"
+parent = "head"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../../../../../..", value = "lane_pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "chip_quiet"
+tooltip = "Move the lane up"
+[nodes.widget_button]
+icon = "arrow-up"
+
+[[nodes]]
+id = "down"
+name = "Down"
+parent = "head"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../../../../../..", value = "lane_pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "chip_quiet"
+tooltip = "Move the lane down"
+[nodes.widget_button]
+icon = "arrow-down"
+
+[[nodes]]
+id = "remove"
+name = "Remove"
+parent = "head"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../../../../../..", value = "lane_pressed" }] }
+[nodes.widget]
+kind = "button"
+role = "chip_quiet"
+tooltip = "Remove the track and its keys"
+[nodes.widget_button]
+icon = "x-bold"
+
+[[nodes]]
+id = "marks"
+name = "Marks"
+parent = "lane"
+[nodes.widget]
+kind = "row"
+interactive = false

@@ -3,6 +3,7 @@
 // `state`, its one `State`.
 
 use anim;
+use animedit;
 use arrange;
 use bench;
 use bonemap;
@@ -52,12 +53,14 @@ use showcase;
 use signals;
 use statemachine;
 use suite;
+use tests::anim_checks;
 use tests::panel_checks;
 use textedit;
 use theme;
 use themewin;
 use tiles;
 use timeline;
+use transport;
 use unsaved;
 use util;
 use viewer;
@@ -331,6 +334,7 @@ pub class State {
     internal picture_check: selftest::PictureCheck?,
     internal controls_check: selftest::ControlsCheck?,
     internal form_check: panel_checks::FormCheck?,
+    internal anim_check: anim_checks::PlayCheck?,
     internal reselect: selftest::Reselect?,
     internal empty_note: selftest::EmptyNote?,
     internal reads_check: selftest::ReadsCheck?,
@@ -341,6 +345,8 @@ pub class State {
     internal machine: statemachine::StatemachineState,
     internal tiles: tiles::TilesState,
     internal anim: anim::AnimState,
+    // Every play bar filled, by its path: what the space key plays.
+    internal transports: { str: transport::Shown },
     internal debug: shell::DebugState,
     events: events::EventsState,
     internal exporter: exporter::ExporterState,
@@ -461,6 +467,7 @@ pub fn fresh_state() -> State {
         machine: statemachine::state(),
         tiles: tiles::state(),
         anim: anim::state(),
+        transports: {},
         debug: shell::debug_state(),
         events: events::state(),
         exporter: exporter::state(),
@@ -855,14 +862,19 @@ impl Editor {
 
     pub fn lanes_seek(time: float) { lanes::seek(self.state, time); }
     pub fn lane_mark_pressed(node: Node) { lanes::mark_pressed(self.state, node); }
-    pub fn timeline_key_pressed(node: Node) { timeline::key_pressed(self.state, node); }
 
-    /// The Timeline tab: fill it, seek the scrubber, and its commands.
+    /// The Timeline tab: fill it, and its commands.
     pub fn timeline_fill() { timeline::fill(self.state); }
 
-    pub fn timeline_seek(time: float) { anim::seek(self.state, time); }
-
     pub fn timeline_pressed(name: str) { timeline::pressed(self.state, name); }
+
+    pub fn timeline_clip_picked(name: str) { timeline::clip_picked(self.state, name); }
+
+    pub fn timeline_renamed(name: str) { timeline::renamed(self.state, name); }
+
+    pub fn timeline_lane_pressed(lane: str, name: str) { timeline::lane_pressed(self.state, lane, name); }
+
+    pub fn timeline_property_picked(property: str) { timeline::property_picked(self.state, property); }
 
     /// A clip setting the Timeline's head changed: its length or its loop.
     pub fn timeline_clip(setting: str, value: any) { timeline::clip(self.state, setting, value); }
@@ -1014,7 +1026,13 @@ impl Editor {
 
     /// Text pasted where no field took it: ⌘V anywhere in the shell pastes a
     /// copied node.
-    pub fn on_pasted(text: str) { sceneedit::paste_nodes(self.state, text); }
+    pub fn on_pasted(text: str) {
+        if text == animedit::KEYS_ON_CLIPBOARD {
+            animedit::paste(self.state);
+        } else {
+            sceneedit::paste_nodes(self.state, text);
+        }
+    }
 
     /// An image pasted where no field took it is a sprite at the pointer, as
     /// a dropped one is.
