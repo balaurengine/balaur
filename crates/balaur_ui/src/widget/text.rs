@@ -9,8 +9,53 @@ use crate::widget::node::Widget;
 use crate::widget::paint::Brush;
 use crate::widget::theme::weight_of;
 
-/// A label: its text inside the padding the layout kept round it.
+/// A label: its text inside the padding the layout kept round it, on the
+/// fill and outline its role gives it, as a span with a background.
 pub(crate) fn label(
+    ui: &mut egui::Ui,
+    at: &mut Painting<'_>,
+    index: usize,
+    (caption, font, color): (&str, &egui::FontId, egui::Color32),
+    style: &crate::widget::theme::Style,
+) {
+    if !style.paints() {
+        text_within_padding(ui, at, index, (caption, font, color), style);
+        return;
+    }
+    let plate = Brush::of(ui).slot();
+    let drawn = ui
+        .scope(|ui| text_within_padding(ui, at, index, (caption, font, color), style))
+        .response
+        .rect;
+    let widget = &at.arena[index].widget;
+    let stated = crate::widget::arrange::solved_of(widget, style, at.assigned);
+    let rect = egui::Rect::from_min_size(
+        drawn.min,
+        vec2(
+            if stated.x > 0.0 {
+                stated.x
+            } else {
+                drawn.width()
+            },
+            if stated.y > 0.0 {
+                stated.y
+            } else {
+                drawn.height()
+            },
+        ),
+    );
+    Brush::of(ui).set(
+        plate,
+        crate::widget::frame::frame_shape(
+            rect,
+            style.corners(rect, 0.0),
+            style.fill.unwrap_or(egui::Color32::TRANSPARENT),
+            style,
+        ),
+    );
+}
+
+fn text_within_padding(
     ui: &mut egui::Ui,
     at: &mut Painting<'_>,
     index: usize,

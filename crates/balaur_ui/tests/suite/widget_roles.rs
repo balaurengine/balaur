@@ -1077,3 +1077,37 @@ fn a_stack_with_no_role_paints_nothing() {
         "the stack painted the panel's fill: {boxes:?}"
     );
 }
+
+// A label whose role fills and strokes it paints both round its padded
+// text, as an HTML span with a background does: a badge.
+#[test]
+fn a_label_paints_its_role_s_fill_and_stroke() {
+    let (dir, app) = app();
+    std::fs::create_dir_all(dir.path().join("themes")).unwrap();
+    std::fs::write(
+        dir.path().join("themes/badge.toml"),
+        "type = \"widget_theme\"\n\n[roles.badge]\nfill = \"#ff0000\"\nstroke = \"#000000\"\nstroke_width = 1\ncorner_radius = 4\npadding_x = 4\n",
+    )
+    .unwrap();
+    let badge = add_widget(
+        &app,
+        &toml::toml! { kind = "label" role = "badge" text = "Pro" theme = "themes/badge.toml" x = 0.0 y = 0.0 }.into(),
+    );
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let out = pass(&app, &ctx, vec![]);
+    let drawn = balaur_ui::widget_rect(badge).expect("it drew");
+    let filled = painted(&out, egui::Color32::RED);
+    assert!(
+        filled
+            .iter()
+            .any(|rect| (rect.width() - drawn.width()).abs() < 1.0 && drawn.width() > 20.0),
+        "the fill covers the label {drawn:?}: {filled:?}"
+    );
+    assert!(
+        strokes(&out)
+            .iter()
+            .any(|(_, colour)| *colour == egui::Color32::BLACK),
+        "the outline is drawn"
+    );
+}
