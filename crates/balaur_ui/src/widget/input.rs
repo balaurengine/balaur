@@ -272,14 +272,19 @@ pub const GUTTER_CLICKED_EVENT: &str = "gutter_clicked";
 /// where the click landed in the window's design pixels: what
 /// `render::view_point` turns into the point of the world its camera shows.
 pub const VIEW_CLICKED_EVENT: &str = "view_clicked";
-/// What a `view` emits as the pointer moves over it, the wheel turns over it
-/// and two fingers pinch on it, with `{ what, at, turn, unit, scale, shift,
-/// ctrl, alt, cmd }`: `what` is `move`, `wheel` or `pinch`, `at` where the
-/// pointer is in the window's design pixels, `turn` the wheel's `[x, y]` in
-/// its `unit`, `pixel`, `line` or `page`, `scale` the pinch's factor, as
-/// `pointer_gestured` says it, and the keys held. A view whose wheel is
-/// heard takes it from the page it scrolls in; it says the pointer leaving
-/// as any widget does, `pointer_exit`.
+/// What a `view` emits as the pointer moves over it, a press on it is
+/// dragged, the wheel turns over it and two fingers pinch on it, with
+/// `{ what, at, turn, unit, scale, start, delta, shift, ctrl, alt, cmd }`:
+/// `what` is `move`, `drag`, `wheel` or `pinch`, `at` where the pointer is in
+/// the window's design pixels, `turn` the wheel's `[x, y]` in its `unit`,
+/// `pixel`, `line` or `page`, `scale` the pinch's factor, as
+/// `pointer_gestured` says it, and the keys held. A `drag` is a press moved
+/// past egui's threshold, said each pass it moves with the press's `start`
+/// and the `delta` since the last, held past the view's edge and never also
+/// a click or a `move`. A pass's turns are one `wheel` for each unit, summed,
+/// and its pinches one `pinch`. A view whose wheel is heard takes it from the
+/// page it scrolls in; it says the pointer leaving as any widget does,
+/// `pointer_exit`.
 pub const VIEW_POINTER_EVENT: &str = "view_pointer";
 /// What a `code` widget emits when its caret moved, with `{ x, y, index }`:
 /// where a completion list opens, and what it completes.
@@ -452,7 +457,7 @@ pub(crate) const EVENTS: &[(&str, &str)] = &[
     ),
     (
         VIEW_POINTER_EVENT,
-        "`{ what, at, turn, unit, scale, shift, ctrl, alt, cmd }`",
+        "`{ what, at, turn, unit, scale, start, delta, shift, ctrl, alt, cmd }`",
     ),
     (CARET_CHANGED_EVENT, "`{ x, y, index }`"),
     (MOVED_EVENT, "`[moved, target, side]`"),

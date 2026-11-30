@@ -428,7 +428,7 @@ pub(crate) mod words {
     /// Where `ui::click` lands on a `view`.
     pub(crate) const AT: &str = "at";
     /// What `view_pointer` says: what the pointer did, the wheel's turn and
-    /// what it is counted in.
+    /// what it is counted in, and where a drag began and how far it moved.
     pub(crate) mod view_pointer {
         pub(crate) const WHAT: &str = "what";
         pub(crate) const TURN: &str = "turn";
@@ -440,6 +440,9 @@ pub(crate) mod words {
         pub(crate) const LINE: &str = "line";
         pub(crate) const PAGE: &str = "page";
     }
+        pub(crate) const DRAG: &str = "drag";
+        pub(crate) const START: &str = "start";
+        pub(crate) const DELTA: &str = "delta";
 
     pub(crate) mod general {
         pub(crate) const UI: &str = "ui";
