@@ -286,6 +286,10 @@ fn draw_root(
     };
     let bled = fills && area != painting.edge_to_edge;
     painting.surface = area;
+    let pinned = crate::widget::pin::frame(eng, entity, widget);
+    if pinned == crate::widget::pin::Frame::Unknown {
+        return;
+    }
     let (pos, align, mut assigned, order) = crate::widget::anchor::root_frame(widget, area);
     // A mirrored UI anchors to the mirrored corner: `top_left` is the top
     // right in Arabic, and `x` runs in from that edge.
@@ -295,6 +299,7 @@ fn draw_root(
         pos.y,
     );
     let align = crate::widget::direction::flip_align2(align, flip);
+    let (pos, align) = pinned.or((pos, align));
     // Folded, a window is as tall as its bar whatever height it states.
     if widget.kind == w::WINDOW && crate::widget::window::folded(entity, widget) {
         assigned.y = 0.0;

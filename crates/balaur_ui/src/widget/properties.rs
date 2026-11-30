@@ -353,7 +353,7 @@ pub(crate) struct WidgetProperties {
     /// Let a drag move this root and write its `x` and `y`: a `window` by its title bar, any other root by its whole box where no child takes the press
     #[property(group = "placement")]
     pub(crate) movable: bool,
-    /// Keep a `movable` root inside its surface while it is dragged
+    /// Keep a `movable` root inside its surface while it is dragged, and a `widget_pin`ned one inside its camera's `view`
     #[property(group = "placement")]
     pub(crate) constrain: bool,
     /// Let a drag on this widget's box, where no child takes the press, move the OS window, and a double-click zoom it as the system's title bar does: a bar drawn under a see-through `[window] titlebar`. Only a Mac moves its window this way today
@@ -404,7 +404,7 @@ pub(crate) struct WidgetProperties {
     /// Text color; fully transparent takes the theme's colour for this widget's role or kind, and failing that a near-white
     #[property(color, default = [0.0, 0.0, 0.0, 0.0], group = "paint")]
     pub(crate) text_color: [f32; 4],
-    /// Corner radius in design pixels, a `progress_bar`'s and an `image`'s included; below zero takes the theme's own, which for a button is as round as its text is tall
+    /// Corner radius in design pixels, a `progress_bar`'s, an `image`'s and a `view`'s included; below zero takes the theme's own, which for a button is as round as its text is tall
     #[property(default = -1.0, group = "paint")]
     pub(crate) corner_radius: f32,
     /// Draw the outline in dashes, as a guide over a picture is drawn, rather than whole; square at the corners

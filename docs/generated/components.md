@@ -2559,7 +2559,7 @@ A HUD element drawn every frame: `kind` picks `label`, `button`, `panel` and mor
 <tr><td><code>rotation_y</code></td><td>float</td><td><code>0.0</code></td><td>How far the widget and what it holds are drawn turned about their upright axis, in degrees, as CSS&#x27;s `rotateY` with no perspective: the width narrows to an edge at 90 and shows mirrored past it, as a card turned over</td></tr>
 <tr><td><code>safe_area</code></td><td>flags</td><td><code>[&quot;left&quot;, &quot;top&quot;, &quot;right&quot;, &quot;bottom&quot;]</code></td><td>The edges this root keeps clear of what a notch, a status bar or a home bar covers. A `fill` root&#x27;s own colour still reaches the edge, and one with no children is a backdrop and reaches it whole One of <code>left</code>, <code>top</code>, <code>right</code>, <code>bottom</code>.</td></tr>
 <tr><td><code>movable</code></td><td>bool</td><td><code>false</code></td><td>Let a drag move this root and write its `x` and `y`: a `window` by its title bar, any other root by its whole box where no child takes the press</td></tr>
-<tr><td><code>constrain</code></td><td>bool</td><td><code>false</code></td><td>Keep a `movable` root inside its surface while it is dragged</td></tr>
+<tr><td><code>constrain</code></td><td>bool</td><td><code>false</code></td><td>Keep a `movable` root inside its surface while it is dragged, and a `widget_pin`ned one inside its camera&#x27;s `view`</td></tr>
 <tr><td><code>drags_window</code></td><td>bool</td><td><code>false</code></td><td>Let a drag on this widget&#x27;s box, where no child takes the press, move the OS window, and a double-click zoom it as the system&#x27;s title bar does: a bar drawn under a see-through `[window] titlebar`. Only a Mac moves its window this way today</td></tr>
 <tr><td><code>hide_narrower</code></td><td>float</td><td><code>0.0</code></td><td>Not drawn while the room is narrower than this many design pixels. The room is the nearest container that states a size or grows, and the screen for a root: a minimum in numbers, where the class words are not fine enough. Zero is no line At least 0.0.</td></tr>
 <tr><td><code>hide_wider</code></td><td>float</td><td><code>0.0</code></td><td>Not drawn while the room is this wide or wider, in design pixels: a control only a small space wants. Zero is no line At least 0.0.</td></tr>
@@ -2576,7 +2576,7 @@ A HUD element drawn every frame: `kind` picks `label`, `button`, `panel` and mor
 <tr><td><code>shadow_color</code></td><td>color</td><td><code>[0.0, 0.0, 0.0, 0.0]</code></td><td>The colour of the widget&#x27;s own `shadow`; fully transparent casts none</td></tr>
 <tr><td><code>stroke</code></td><td>string</td><td>—</td><td>The outline around this widget, as `#rrggbb` or a name from the theme&#x27;s `[colors]`; empty takes the theme&#x27;s own</td></tr>
 <tr><td><code>text_color</code></td><td>color</td><td><code>[0.0, 0.0, 0.0, 0.0]</code></td><td>Text color; fully transparent takes the theme&#x27;s colour for this widget&#x27;s role or kind, and failing that a near-white</td></tr>
-<tr><td><code>corner_radius</code></td><td>float</td><td><code>-1.0</code></td><td>Corner radius in design pixels, a `progress_bar`&#x27;s and an `image`&#x27;s included; below zero takes the theme&#x27;s own, which for a button is as round as its text is tall</td></tr>
+<tr><td><code>corner_radius</code></td><td>float</td><td><code>-1.0</code></td><td>Corner radius in design pixels, a `progress_bar`&#x27;s, an `image`&#x27;s and a `view`&#x27;s included; below zero takes the theme&#x27;s own, which for a button is as round as its text is tall</td></tr>
 <tr><td><code>dashed</code></td><td>bool</td><td><code>false</code></td><td>Draw the outline in dashes, as a guide over a picture is drawn, rather than whole; square at the corners</td></tr>
 <tr><td><code>fade_in</code></td><td>bool</td><td><code>false</code></td><td>Fade a root in as it appears, over egui&#x27;s fade time</td></tr>
 <tr><td><code>state</code></td><td>enum</td><td><code>none</code></td><td>Drawn in its theme&#x27;s `hover`, `active` or `focus` table whatever the pointer and the keyboard do, as the web&#x27;s `btn-active` class: a UI page showing each state, a picture of one. `none` follows them. `enabled = false` still wins One of <code>none</code>, <code>hover</code>, <code>active</code>, <code>focus</code>.</td></tr>
@@ -2911,6 +2911,20 @@ The rows a `menu` reads: where its popup opens and what shuts it.
 <tr><td><code>close_on</code></td><td>enum</td><td><code>click_outside</code></td><td>What shuts a `menu`&#x27;s popup besides a row: a click outside it, any click at all, or nothing but Escape One of <code>click_outside</code>, <code>click</code>, <code>never</code>.</td></tr>
 <tr><td><code>showing</code></td><td>bool</td><td><code>false</code></td><td>Holds a menu&#x27;s rows up from the scene, as a click would; for an offscreen run or a tutorial, since nothing can click there</td></tr>
 <tr><td><code>options</code></td><td>list of string</td><td><code>[]</code></td><td>The words a `menu` of strings offers, its `text` being the button&#x27;s caption; `value_changed` carries every pick</td></tr>
+</tbody>
+</table>
+
+### `widget_pin`
+
+`ui` · 2 properties
+
+Holds a root widget to a node of the 2D world, where `camera` draws it into its `view`: the root's `anchor` sits on that point, `x` and `y` in from it, and follows it every frame. A `constrain`ed one stays inside the view. Not drawn while the point is unknown: no window, or a view not drawn yet.
+
+<table>
+<thead><tr><th>property</th><th>type</th><th>default</th><th>description</th></tr></thead>
+<tbody>
+<tr><td><code>node</code></td><td>node</td><td>—</td><td>The node held to, by its path from this one: where its origin is drawn</td></tr>
+<tr><td><code>camera</code></td><td>node</td><td>—</td><td>The `camera2d` it is seen through, by its path from this one: one drawing into a `view`</td></tr>
 </tbody>
 </table>
 

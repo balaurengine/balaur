@@ -171,6 +171,19 @@ pub(crate) fn view_reach(entity: Entity, rect: egui::Rect) -> egui::Rect {
     })
 }
 
+/// Where the point `at` of a `view`'s box was drawn last frame: moved as
+/// what holds it was, innermost first.
+pub(crate) fn view_point_drawn(entity: Entity, at: egui::Pos2) -> egui::Pos2 {
+    VIEWS_DRAWN.with(|views| {
+        views
+            .borrow()
+            .get(&entity.to_bits().get())
+            .map_or(at, |moves| {
+                moves.iter().fold(at, |at, moved| moved.apply(at))
+            })
+    })
+}
+
 /// The point of a `view`'s box drawn at `at` last frame: every move what
 /// holds it was drawn with undone, outermost first. `None` where one
 /// flattens it onto a line.

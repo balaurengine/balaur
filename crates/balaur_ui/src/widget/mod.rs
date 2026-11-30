@@ -32,6 +32,7 @@ pub(crate) mod node;
 pub(crate) mod numbers;
 pub(crate) mod paint;
 pub(crate) mod picture;
+pub(crate) mod pin;
 pub(crate) mod popups;
 pub(crate) mod properties;
 pub(crate) mod rows;
