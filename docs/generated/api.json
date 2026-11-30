@@ -14637,7 +14637,7 @@
       ],
       [
         "view_pointer",
-        "`{ what, at, turn, unit, scale, shift, ctrl, alt, cmd }`"
+        "`{ what, at, turn, unit, scale, start, delta, shift, ctrl, alt, cmd }`"
       ],
       [
         "caret_changed",

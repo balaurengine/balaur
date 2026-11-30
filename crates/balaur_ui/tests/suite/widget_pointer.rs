@@ -199,6 +199,112 @@ fn a_view_says_the_pointer_over_it_its_wheel_and_a_pinch() {
     assert_eq!(of("pinch"), with("pinch", pinched));
 }
 
+// A press held and dragged over a view says `drag` with where it began and
+// how far it moved since the last, held past the view's edge, and is no
+// click; the pointer moving under it says no `move` meanwhile.
+#[test]
+fn a_view_says_a_drag_held_past_its_edge_and_no_click() {
+    let (_dir, mut app) = app();
+    let view = add_widget(
+        &app,
+        &toml::toml! {
+            kind = "view" x = 0.0 y = 0.0 width = 200.0 height = 100.0
+            bindings = { rows = [
+                { event = "emitted:view_pointer", action = "call", target = "..", value = "on_go" },
+                { event = "emitted:view_clicked", action = "call", target = "..", value = "on_go" },
+            ] }
+        }
+        .into(),
+    );
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let start = pos2(50.0, 50.0);
+    pass(&app, &ctx, vec![egui::Event::PointerMoved(start)]);
+    pass(&app, &ctx, press(start, true));
+    for x in [70.0, 120.0, 260.0] {
+        pass(&app, &ctx, vec![egui::Event::PointerMoved(pos2(x, 50.0))]);
+    }
+    pass(&app, &ctx, press(pos2(260.0, 50.0), false));
+    consume_input(&mut app);
+    let said = pointed(&app, view);
+    let drags: Vec<&toml::Value> = said
+        .iter()
+        .filter(|one| one.get("what").and_then(toml::Value::as_str) == Some("drag"))
+        .collect();
+    let xs = |key: &str| -> Vec<f64> {
+        drags
+            .iter()
+            .filter_map(|one| one.get(key)?.as_array()?.first()?.as_float())
+            .collect()
+    };
+    let moved: f64 = xs("delta").iter().sum();
+    assert!((moved - 210.0).abs() < 0.5, "{said:?}");
+    assert!(
+        xs("start").iter().all(|x| (x - 50.0).abs() < 0.5),
+        "{said:?}"
+    );
+    assert_eq!(
+        xs("at").last().copied(),
+        Some(260.0),
+        "past the view's edge: {said:?}"
+    );
+    let first_drag = said
+        .iter()
+        .position(|one| one.get("what").and_then(toml::Value::as_str) == Some("drag"))
+        .expect("a drag");
+    assert!(
+        !said[first_drag..]
+            .iter()
+            .any(|one| one.get("what").and_then(toml::Value::as_str) == Some("move")),
+        "a drag is not also a move: {said:?}"
+    );
+    assert!(
+        balaur_core::events::delivered_from(&app.engine, view, balaur_ui::VIEW_CLICKED_EVENT)
+            .is_empty(),
+        "a drag is no click"
+    );
+}
+
+// A frame's wheel turns are said once, summed, and its pinches once, their
+// factors multiplied.
+#[test]
+fn a_view_says_a_frame_s_wheel_and_pinch_once() {
+    let (_dir, mut app) = app();
+    let view = heard_view(&app, None, (0.0, 0.0, 200.0));
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let here = pos2(30.0, 60.0);
+    pass(&app, &ctx, vec![egui::Event::PointerMoved(here)]);
+    let mut events = wheel(
+        here,
+        egui::MouseWheelUnit::Point,
+        -4.0,
+        egui::Modifiers::NONE,
+    );
+    events.extend(wheel(
+        here,
+        egui::MouseWheelUnit::Point,
+        -6.0,
+        egui::Modifiers::NONE,
+    ));
+    events.extend([egui::Event::Zoom(1.25), egui::Event::Zoom(2.0)]);
+    pass(&app, &ctx, events);
+    consume_input(&mut app);
+    let said = pointed(&app, view);
+    let of = |what: &str| -> Vec<&toml::Value> {
+        said.iter()
+            .filter(|one| one.get("what").and_then(toml::Value::as_str) == Some(what))
+            .collect()
+    };
+    let wheels = of("wheel");
+    assert_eq!(wheels.len(), 1, "{said:?}");
+    let turn = wheels[0]["turn"].as_array().expect("a turn");
+    assert_eq!(turn[1].as_float(), Some(-10.0));
+    let pinches = of("pinch");
+    assert_eq!(pinches.len(), 1, "{said:?}");
+    assert_eq!(pinches[0]["scale"].as_float(), Some(2.5));
+}
+
 // A view whose wheel is heard takes it from the scroll it sits in: the page
 // scrolls by a turn beside the view and stays for one over it.
 #[test]
