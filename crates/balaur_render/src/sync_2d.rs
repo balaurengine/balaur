@@ -610,10 +610,14 @@ fn instance(
     if !appearance.visible {
         return None;
     }
-    let (at, mut deformation) = crate::batch_2d::pose(&renderable, &global);
-    if renderable.on_screen {
-        deformation *= crate::on_screen_scale(&app.engine);
-    }
+    let (mut at, mut deformation) = crate::batch_2d::pose(&renderable, &global);
+    let held = if renderable.on_screen {
+        crate::on_screen_scale(&app.engine)
+    } else {
+        1.0
+    };
+    deformation *= held;
+    at += renderable.offset_in_world(&global, held);
     let color = crate::film::rgba(modulate(renderable.color, appearance.tint.to_array()));
     // A frame, a region or a flip is this instance's corner of the image the
     // whole run shares, so one sheet is still one call.
@@ -905,7 +909,6 @@ fn sync_one_2d(
         slot.overlay = Some((surface, debug));
     }
     let (angle, _, _) = global.rotation.to_euler(glamx::EulerRot::ZYX);
-    let shift = lean_and_shift(slot, renderable, global);
     let visible = appearance.visible
         && draws(renderable, appearance.material)
         && draw_multimesh(app, world, entity, slot, renderable, global);
@@ -914,6 +917,7 @@ fn sync_one_2d(
     } else {
         1.0
     };
+    let shift = lean_and_shift(slot, renderable, global) + renderable.offset_in_world(global, held);
     slot.node
         .set_position(Vec2::new(global.position.x, global.position.y) + shift)
         .set_rotation(angle)

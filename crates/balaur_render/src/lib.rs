@@ -537,6 +537,9 @@ pub struct Renderable2d {
     /// Drawn at its size in the camera's pixels, whatever the zoom
     /// ([`crate::ScreenZoom2d`]), scaled about the node.
     pub on_screen: bool,
+    /// How far it is drawn from its node, in its own units before the node's
+    /// turn and scale, y up; the screen's pixels when `on_screen`.
+    pub offset: [f32; 2],
     pub version: u64,
 }
 
@@ -555,8 +558,23 @@ impl Renderable2d {
             material: String::new(),
             pixels_per_unit: DEFAULT_PIXELS_PER_UNIT,
             on_screen: false,
+            offset: [0.0, 0.0],
             version: 0,
         }
+    }
+
+    /// Where it is drawn from its node in the world: its `offset` held by
+    /// `held`, through the node's turn and scale.
+    pub(crate) fn offset_in_world(
+        &self,
+        global: &balaur_core::GlobalTransform,
+        held: f32,
+    ) -> glamx::Vec2 {
+        let [x, y] = self.offset;
+        if x == 0.0 && y == 0.0 {
+            return glamx::Vec2::ZERO;
+        }
+        (global.affine_2d() * glamx::Vec3::new(x * held, y * held, 0.0)).truncate()
     }
 }
 
@@ -576,6 +594,16 @@ pub(crate) fn set_on_screen_2d(eng: &Engine, entity: Entity, on: bool) {
         && r.on_screen != on
     {
         r.on_screen = on;
+        r.version += 1;
+    }
+}
+
+/// Draw `entity`'s 2D shape `offset` from its node; a change draws it again.
+pub(crate) fn set_offset_2d(eng: &Engine, entity: Entity, offset: [f32; 2]) {
+    if let Ok(mut r) = eng.world().get::<&mut Renderable2d>(entity)
+        && r.offset.map(f32::to_bits) != offset.map(f32::to_bits)
+    {
+        r.offset = offset;
         r.version += 1;
     }
 }

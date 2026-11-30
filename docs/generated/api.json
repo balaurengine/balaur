@@ -15309,7 +15309,8 @@
       "color",
       "texture",
       "material",
-      "on_screen"
+      "on_screen",
+      "offset"
     ],
     "shape3d": [
       "shape",
@@ -15558,7 +15559,8 @@
       "truncate",
       "truncate_at",
       "tab_size",
-      "on_screen"
+      "on_screen",
+      "offset"
     ],
     "text3d": [
       "text",
@@ -20510,7 +20512,7 @@
           0.0,
           0.0
         ],
-        "description": "A dash's length and the gap after it, in world units, as SVG's `stroke-dasharray`; each dash ends in `cap` (round on a tapered line), and [0, 0] draws the line whole",
+        "description": "A dash's length and the gap after it, in `width`'s units (the screen's with `width_on_screen`, as SVG's `vector-effect: non-scaling-stroke`), as SVG's `stroke-dasharray`; each dash ends in `cap` (round on a tapered line), and [0, 0] draws the line whole",
         "type": "vec2"
       },
       "gradient": {
@@ -21844,6 +21846,14 @@
         "default": false,
         "description": "Hold its size on the screen: its dimensions are the camera's pixels, a `view`'s design pixels or the window's, whatever the camera's zoom, scaled about the node",
         "type": "bool"
+      "offset": {
+        "default": [
+          0.0,
+          0.0
+        ],
+        "description": "How far it is drawn from its node, in its dimensions' units (the screen's pixels when `on_screen`), y up; turns and scales with the node, as CSS's `translate`",
+        "type": "vec2"
+      },
       },
       "shape": {
         "default": {
@@ -24390,6 +24400,15 @@
         "default": false,
         "description": "Hold its size on the screen: a font pixel is the camera's pixel, a `view`'s design pixel or the window's, whatever the camera's zoom, in place of `pixels_per_unit`",
         "group": "placement",
+      "offset": {
+        "default": [
+          0.0,
+          0.0
+        ],
+        "description": "How far the block is drawn from its node, in font pixels (the screen's when `on_screen`), y up; turns and scales with the node, as CSS's `translate`",
+        "group": "placement",
+        "type": "vec2"
+      },
         "type": "bool"
       },
       "pixels_per_unit": {

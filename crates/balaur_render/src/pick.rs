@@ -293,12 +293,19 @@ fn under_pointer_2d(eng: &Engine) -> Option<hecs::Entity> {
         let Some((hx, hy)) = half_extents_2d(eng, renderable) else {
             continue;
         };
+        let held = if renderable.on_screen {
+            crate::on_screen_scale(eng)
+        } else {
+            1.0
+        };
+        let centre =
+            glamx::Vec2::new(at.position.x, at.position.y) + renderable.offset_in_world(at, held);
         let hx = hx * at.scale.x;
         let hy = hy * at.scale.y;
         let (angle, _, _) = at.rotation.to_euler(glamx::EulerRot::ZYX);
         let (sin, cos) = angle.sin_cos();
-        let dx = point[0] - at.position.x;
-        let dy = point[1] - at.position.y;
+        let dx = point[0] - centre.x;
+        let dy = point[1] - centre.y;
         let lx = cos * dx + sin * dy;
         let ly = -sin * dx + cos * dy;
         if lx.abs() <= hx && ly.abs() <= hy {
