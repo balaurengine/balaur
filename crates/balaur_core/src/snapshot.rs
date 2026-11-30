@@ -430,11 +430,18 @@ struct AppearanceFrame {
     entity: u64,
     visible: bool,
     tint: [f32; 4],
+    /// Transparent black, laying nothing over, is left out.
+    #[serde(default, skip_serializing_if = "is_clear")]
+    overlay: [f32; 4],
     z_index: i32,
     z_as_relative: bool,
     /// The reference, since ids are per process. Empty is none, and left out.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     material: String,
+}
+
+fn is_clear(overlay: &[f32; 4]) -> bool {
+    overlay.iter().all(|&c| c == 0.0)
 }
 
 fn save_appearance(eng: &Engine) -> serde_json::Value {
@@ -448,6 +455,7 @@ fn save_appearance(eng: &Engine) -> serde_json::Value {
                 entity: entity.to_bits().get(),
                 visible: a.visible,
                 tint: a.tint.into(),
+                overlay: a.overlay.into(),
                 z_index: a.z_index,
                 z_as_relative: a.z_as_relative,
                 material: a.material.reference().to_string(),
@@ -476,6 +484,7 @@ fn load_appearance(eng: &Engine, value: &serde_json::Value) {
         };
         a.visible = frame.visible;
         a.tint = frame.tint.into();
+        a.overlay = frame.overlay.into();
         a.z_index = frame.z_index;
         a.z_as_relative = frame.z_as_relative;
         a.material = crate::scene::MaterialId::intern(&frame.material);

@@ -37,6 +37,8 @@ pub enum TrackValue {
     Discrete(toml::Value),
     /// The node's inherited tint, `[r, g, b, a]`.
     Tint(Vec4),
+    /// The node's inherited overlay, `[r, g, b, a]`.
+    Overlay(Vec4),
     /// A method track holds no value. It is a list of moments, and what
     /// happens at them is dispatched rather than posed.
     None,
@@ -220,6 +222,7 @@ fn sample_track(track: &Track, time: f32) -> TrackValue {
         // clip retimed by a tool may land a hair off either.
         Property::Visible => TrackValue::Visible(sample_channels(track, time).x != 0.0),
         Property::Tint => TrackValue::Tint(sample_channels(track, time)),
+        Property::Overlay => TrackValue::Overlay(sample_channels(track, time)),
         Property::Deform => TrackValue::Deform(sample_wide(track, time)),
         Property::Call => TrackValue::None,
     }
@@ -266,6 +269,7 @@ fn mix_values(a: TrackValue, b: TrackValue, weight: f32) -> TrackValue {
             TrackValue::Rotation(a.slerp(b, weight))
         }
         (TrackValue::Tint(a), TrackValue::Tint(b)) => TrackValue::Tint(a.lerp(b, weight)),
+        (TrackValue::Overlay(a), TrackValue::Overlay(b)) => TrackValue::Overlay(a.lerp(b, weight)),
         (TrackValue::Property { value: a, .. }, TrackValue::Property { value: b, channels }) => {
             TrackValue::Property {
                 value: a.lerp(b, weight),

@@ -655,13 +655,17 @@ fn current_value(
     }
     // Both live on `Appearance`, which a node has even where it has no
     // transform, so they are read before the transform is asked for.
-    if matches!(property, Property::Visible | Property::Tint) {
+    if matches!(
+        property,
+        Property::Visible | Property::Tint | Property::Overlay
+    ) {
         let world = eng.world();
         let appearance = world
             .get::<&balaur_core::scene::Appearance>(entity)
             .map_err(|_| anyhow!("node is dead"))?;
         return Ok(match property {
             Property::Visible => Vec4::new(f32::from(u8::from(appearance.visible)), 0.0, 0.0, 0.0),
+            Property::Overlay => appearance.overlay,
             _ => appearance.tint,
         });
     }
@@ -686,6 +690,7 @@ fn current_value(
         // Visibility and tint were answered above, before the transform.
         Property::Visible
         | Property::Tint
+        | Property::Overlay
         | Property::Component { .. }
         | Property::Call
         | Property::Deform => Vec4::ZERO,

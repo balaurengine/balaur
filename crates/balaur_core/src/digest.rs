@@ -187,6 +187,12 @@ pub fn entries(eng: &Engine) -> Vec<Entry> {
             for channel in a.tint.to_array() {
                 h.write(&channel.to_le_bytes());
             }
+            // Hashed only where set, so a tree with none digests as before.
+            if a.overlay != glamx::Vec4::ZERO {
+                for channel in a.overlay.to_array() {
+                    h.write(&channel.to_le_bytes());
+                }
+            }
             h.write(&a.z_index.to_le_bytes());
             h.write_u64(u64::from(a.z_as_relative));
             // The reference, not the id: ids follow load order.

@@ -12,6 +12,9 @@ struct ObjectUniforms {
     model_0: vec4<f32>, model_1: vec4<f32>, model_2: vec4<f32>,
     color: vec4<f32>,
     scale: vec4<f32>,
+    // As `overlay` and `overlay_blend` in `sprite.wesl`.
+    overlay: vec4<f32>,
+    overlay_blend: vec4<f32>,
     joints: array<vec4<f32>, MAX_JOINTS * 3u>,
 }
 @group(0) @binding(0) var<uniform> frame: FrameUniforms;
@@ -74,5 +77,7 @@ fn vs_main(vertex: VertexInput, instance: InstanceInput) -> VertexOutput {
 
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    return textureSample(t_albedo, s_albedo, in.tex_coord) * obj.color * in.tint;
+    let color = textureSample(t_albedo, s_albedo, in.tex_coord) * obj.color * in.tint;
+    let laid = obj.overlay.rgb * mix(1.0, color.a, obj.overlay_blend.x);
+    return vec4<f32>(mix(color.rgb, laid, obj.overlay.a), color.a);
 }

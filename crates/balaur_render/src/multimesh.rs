@@ -564,6 +564,16 @@ pub(crate) fn draws_nothing(world: &World, entity: Entity) -> bool {
 #[cfg(feature = "window")]
 pub(crate) struct InstanceCustom(pub(crate) Vec<[f32; 4]>);
 
+#[cfg(feature = "window")]
+impl InstanceCustom {
+    /// The floats a 3D object's user data holds, none for one holding none.
+    pub(crate) fn of(user_data: &dyn std::any::Any) -> &[[f32; 4]] {
+        user_data
+            .downcast_ref::<Self>()
+            .map_or(&[], |custom| custom.0.as_slice())
+    }
+}
+
 /// The per-instance buffer of custom data a material binds, grown as the
 /// instance count does.
 #[cfg(feature = "window")]
@@ -575,13 +585,9 @@ pub(crate) struct CustomBuffer {
 
 #[cfg(feature = "window")]
 impl CustomBuffer {
-    /// The buffer holding `copies` instances' custom data from `user_data`,
-    /// zero for an object that carries none.
-    pub(crate) fn fill(
-        &mut self,
-        user_data: &dyn std::any::Any,
-        copies: usize,
-    ) -> &kiss3d::wgpu::Buffer {
+    /// The buffer holding `copies` instances' custom data, zero past the
+    /// end of `custom`.
+    pub(crate) fn fill(&mut self, custom: &[[f32; 4]], copies: usize) -> &kiss3d::wgpu::Buffer {
         use kiss3d::context::Context;
         use kiss3d::wgpu;
         let copies = copies.max(1);
@@ -596,10 +602,8 @@ impl CustomBuffer {
             }));
         }
         let mut floats = vec![[0.0f32; 4]; copies];
-        if let Some(InstanceCustom(custom)) = user_data.downcast_ref::<InstanceCustom>() {
-            for (slot, value) in floats.iter_mut().zip(custom) {
-                *slot = *value;
-            }
+        for (slot, value) in floats.iter_mut().zip(custom) {
+            *slot = *value;
         }
         let buffer = self
             .buffer

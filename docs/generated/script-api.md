@@ -11,7 +11,7 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 
 | Module | Functions | Constants |
 | --- | ---: | ---: |
-| [`animation`](#animation) | 5 | 79 |
+| [`animation`](#animation) | 5 | 80 |
 | [`apple`](#apple) | 8 | 9 |
 | [`assets`](#assets) | 10 | 0 |
 | [`audio`](#audio) | 17 | 1 |
@@ -39,7 +39,7 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`multimesh2d`](#multimesh2d) | 0 | 0 |
 | [`multimesh3d`](#multimesh3d) | 0 | 0 |
 | [`multiplayer`](#multiplayer) | 14 | 18 |
-| [`node`](#node) | 51 | 0 |
+| [`node`](#node) | 54 | 0 |
 | [`physics`](#physics) | 12 | 0 |
 | [`physics2d`](#physics2d) | 13 | 106 |
 | [`physics3d`](#physics3d) | 13 | 113 |
@@ -81,7 +81,7 @@ Clip playback on a node's `animation` component: play, pause, seek and query. `t
 
 Called on a node's component: `animation`, `state_machine`. See [components](components.md).
 
-**Constants** (79):
+**Constants** (80):
 
 | Name | Value |
 | --- | --- |
@@ -110,7 +110,7 @@ Called on a node's component: `animation`, `state_machine`. See [components](com
 | `EASE_IN_QUINT` | `"in_quint"` |
 | `EASE_IN_SINE` | `"in_sine"` |
 
-…and 55 more.
+…and 56 more.
 
 ## `apple`
 
@@ -717,6 +717,7 @@ What every node has: name, path, transform, children, components and script. Eac
 | `component_property` | `(Node, str, str) -> any` |
 | `descendants` | `(Node) -> [Node]` |
 | `detach_script` | `(Node)` |
+| `effective_overlay` | `(Node) -> Color` |
 | `effective_tint` | `(Node) -> Color` |
 | `emit` | `(Node, str, any)` |
 | `free` | `(Node)` |
@@ -729,6 +730,7 @@ What every node has: name, path, transform, children, components and script. Eac
 | `is_valid` | `(Node) -> bool` |
 | `material` | `(Node) -> str` |
 | `name` | `(Node) -> str` |
+| `overlay` | `(Node) -> Color` |
 | `overrides` | `(Node) -> any` |
 | `parent` | `(Node) -> Node` |
 | `patch_component` | `(Node, str, any) -> bool` |
@@ -743,6 +745,7 @@ What every node has: name, path, transform, children, components and script. Eac
 | `script_props` | `(Node) -> any` |
 | `set_component` | `(Node, str, any)` |
 | `set_name` | `(Node, str)` |
+| `set_overlay` | `(Node, Color)` |
 | `set_parent` | `(Node, Node)` |
 | `set_process` | `(Node, str)` |
 | `set_script` | `(Node, str?, any)` |

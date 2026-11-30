@@ -202,6 +202,7 @@ id = "n_box"
 name = "Box"
 parent = "n_world"
 visible = false
+overlay = [1.0, 0.784, 0.235, 0.6]
 z_index = 3
 script = { source = "scripts/spin.bs", props = { speed = 2.0 } }
 plugin_key = { kept = true }
@@ -221,6 +222,13 @@ label = "box"
     assert_eq!(node["visible"].as_bool(), Some(false));
     assert_eq!(node["z_index"].as_integer(), Some(3));
     assert!(node.get("tint").is_none(), "a default is not written");
+    let overlay: Vec<f64> = node["overlay"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(toml::Value::as_float)
+        .collect();
+    assert_eq!(overlay, [1.0, 0.784, 0.235, 0.6]);
     let marker = node["marker"].as_table().unwrap();
     assert_eq!(
         marker.len(),

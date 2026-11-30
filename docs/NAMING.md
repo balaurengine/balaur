@@ -121,7 +121,8 @@ What the principles give in each area, in one place. Every name itself is in
   current.
 - **Scenes and rendering**: An angle a scene stores in degrees ends in
   `_degrees`. `tint` passes down to children and `color` is one drawable's
-  own. A light's switch is `shadow_enabled` and a caster's `cast_shadow`.
+  own; `overlay` passes down too and lays a colour over instead of
+  multiplying. A light's switch is `shadow_enabled` and a caster's `cast_shadow`.
   Layers are numbered 1 to 32.
 - **Physics**: One unit is one metre. `apply_*` lasts one step and
   `add_constant_*` until cleared; an `_at_point` call takes a world point. A

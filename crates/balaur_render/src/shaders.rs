@@ -86,6 +86,18 @@ pub fn skinned_2d() -> Result<String> {
     )
 }
 
+/// The 2D overlay material's shader, linked.
+///
+/// # Errors
+/// As [`light_2d`].
+pub fn overlay_2d() -> Result<String> {
+    engine_shader(
+        &[("package::overlay2d", OVERLAY_2D)],
+        "package::overlay2d",
+        &[],
+    )
+}
+
 /// The 3D skinning shader on a device that does or does not morph, linked.
 ///
 /// # Errors
@@ -151,6 +163,9 @@ pub static CHANNEL: &str = include_str!("shaders/channel.wesl");
 
 /// The 2D counterpart of [`CHANNEL`].
 pub static CHANNEL_2D: &str = include_str!("shaders/channel2d.wesl");
+
+/// What a 2D node laying a colour over draws with when it names no material.
+pub static OVERLAY_2D: &str = include_str!("shaders/overlay2d.wesl");
 
 /// The channels [`CHANNEL`] can draw, in the order a menu lists them.
 pub const CHANNELS: &[&str] = &["albedo", "normals", "uv", "depth"];

@@ -194,6 +194,7 @@ pub(crate) mod keys {
     pub(crate) const CACHED: &str = "cached";
     /// An `assets.types` entry's name, and whether a schema describes it.
     pub(crate) const NAME: &str = "name";
+    pub(crate) const OVERLAY: &str = "overlay";
     pub(crate) const RECORD: &str = "record";
     pub(crate) const IGNORE: &str = "ignore";
     pub(crate) const ROWS: &str = "rows";

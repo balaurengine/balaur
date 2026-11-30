@@ -83,6 +83,7 @@ pub mod words {
     pub const SCALE: &str = "scale";
     pub const VISIBLE: &str = "visible";
     pub const TINT: &str = "tint";
+    pub const OVERLAY: &str = "overlay";
 
     /// A transition's `advance_mode`: never on its own, only by travel, or on its
     /// own too.
@@ -131,6 +132,7 @@ pub const PROPERTIES: &[(&str, &str)] = &[
     ("PROPERTY_SCALE", w::SCALE),
     ("PROPERTY_VISIBLE", w::VISIBLE),
     ("PROPERTY_TINT", w::TINT),
+    ("PROPERTY_OVERLAY", w::OVERLAY),
     ("PROPERTY_DEFORM", crate::clip::DEFORM),
 ];
 

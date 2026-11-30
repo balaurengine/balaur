@@ -511,7 +511,10 @@ pub(crate) fn write_pose<'a>(
         // On `Appearance`, which every node carries, so these are written
         // before the transform below is asked for and a bare grouping node
         // fades and hides like any other.
-        if matches!(value, TrackValue::Visible(_) | TrackValue::Tint(_)) {
+        if matches!(
+            value,
+            TrackValue::Visible(_) | TrackValue::Tint(_) | TrackValue::Overlay(_)
+        ) {
             write_appearance(world, target, &value, effects);
             continue;
         }
@@ -550,6 +553,7 @@ pub(crate) fn write_pose<'a>(
             // The appearance ones were written above, not on the transform.
             TrackValue::Visible(_)
             | TrackValue::Tint(_)
+            | TrackValue::Overlay(_)
             | TrackValue::Discrete(_)
             | TrackValue::Property { .. }
             | TrackValue::None
@@ -575,6 +579,9 @@ fn write_appearance(world: &World, target: Entity, value: &TrackValue, effects: 
             });
         }
         TrackValue::Tint(tint) if appearance.tint != tint => appearance.tint = tint,
+        TrackValue::Overlay(overlay) if appearance.overlay != overlay => {
+            appearance.overlay = overlay;
+        }
         _ => return,
     }
     effects.push(Effect::Restyled { entity: target });
@@ -659,10 +666,11 @@ fn transform_patch(value: &TrackValue) -> Option<(String, toml::Value)> {
                 vector(Vec3::new(roll, pitch, yaw)),
             ))
         }
-        // Not transform properties: visibility and tint are written on the
+        // Not transform properties: visibility, tint and overlay are written on the
         // appearance, which every node has, so they never reach this patch.
         TrackValue::Visible(_)
         | TrackValue::Tint(_)
+        | TrackValue::Overlay(_)
         | TrackValue::Discrete(_)
         | TrackValue::Property { .. }
         | TrackValue::None

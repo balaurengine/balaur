@@ -402,6 +402,9 @@ pub(crate) struct SceneNode {
     /// A colour multiplied into what this node and its descendants draw,
     /// as `[r, g, b, a]` or `#rrggbb` / `#rrggbbaa`.
     tint: Option<toml::Value>,
+    /// A colour laid over the opaque pixels of what this node and its
+    /// descendants draw, `a` of the way, as `[r, g, b, a]` or `#rrggbbaa`.
+    overlay: Option<toml::Value>,
     z_index: Option<i32>,
     /// False makes `z_index` absolute rather than added to the parent's.
     z_as_relative: Option<bool>,
@@ -993,9 +996,10 @@ fn apply_process(eng: &Engine, entity: Entity, named: Option<&str>, node: &str) 
 }
 
 /// The keys every node has, which an override may set like any other.
-const NODE_KEYS: [&str; 6] = [
+const NODE_KEYS: [&str; 7] = [
     keys::VISIBLE,
-    "tint",
+    keys::TINT,
+    keys::OVERLAY,
     keys::Z_INDEX,
     keys::Z_AS_RELATIVE,
     crate::process::KEY,
@@ -1012,6 +1016,9 @@ fn apply_node_keys(eng: &Engine, entity: Entity, table: &toml::Table) {
     }
     if let Some(colour) = table.get(keys::TINT).and_then(crate::components::rgba) {
         appearance.tint = glamx::Vec4::from(colour);
+    }
+    if let Some(colour) = table.get(keys::OVERLAY).and_then(crate::components::rgba) {
+        appearance.overlay = glamx::Vec4::from(colour);
     }
     if let Some(z) = table.get(keys::Z_INDEX).and_then(toml::Value::as_integer) {
         appearance.z_index = z as i32;

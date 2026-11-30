@@ -281,6 +281,48 @@ fn hiding_a_node_hides_everything_under_it() {
 }
 
 #[test]
+fn an_ancestors_overlay_lays_over_the_nodes_own_as_one_colour() {
+    let (engine, a, b, c) = tree();
+    let gold = glamx::Vec4::new(1.0, 0.8, 0.2, 0.6);
+    let white = glamx::Vec4::new(1.0, 1.0, 1.0, 0.5);
+    {
+        let world = engine.world();
+        world.get::<&mut scene::Appearance>(a).unwrap().overlay = gold;
+        world.get::<&mut scene::Appearance>(b).unwrap().overlay = white;
+    }
+    propagate_transforms(&mut engine.world_mut(), engine.root());
+    let world = engine.world();
+    let overlay = |e| world.get::<&scene::GlobalAppearance>(e).unwrap().overlay;
+    assert_eq!(overlay(a), gold);
+    assert_eq!(
+        overlay(c),
+        overlay(b),
+        "a node with none takes its parent's"
+    );
+    // White at a half, then gold at 0.6 over it, on a black pixel.
+    let pixel = glamx::Vec3::ZERO;
+    let twice = pixel
+        .lerp(white.truncate(), white.w)
+        .lerp(gold.truncate(), gold.w);
+    let laid = overlay(b);
+    let once = pixel.lerp(laid.truncate(), laid.w);
+    assert!(
+        (twice - once).abs().max_element() < 1e-6,
+        "{twice} against {once}"
+    );
+    assert!((laid.w - 0.8).abs() < 1e-6, "{laid}");
+}
+
+#[test]
+fn a_transparent_overlay_lays_nothing() {
+    let laid = scene::overlay_under(glamx::Vec4::ZERO, glamx::Vec4::ZERO);
+    assert_eq!(laid, glamx::Vec4::ZERO);
+    let gold = glamx::Vec4::new(1.0, 0.8, 0.2, 0.6);
+    assert_eq!(scene::overlay_under(gold, glamx::Vec4::ZERO), gold);
+    assert_eq!(scene::overlay_under(glamx::Vec4::ZERO, gold), gold);
+}
+
+#[test]
 fn a_tint_multiplies_down_the_subtree() {
     let (engine, a, b, c) = tree();
     {

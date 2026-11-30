@@ -13,6 +13,10 @@ private struct ObjectUniforms {
     model_0: vec4<f32>, model_1: vec4<f32>, model_2: vec4<f32>,
     scale_0: vec4<f32>, scale_1: vec4<f32>,
     color: vec4<f32>,
+    // The node's `overlay` in linear light, transparent black where it has
+    // none; `overlay_blend.x` is one where the object blends premultiplied.
+    overlay: vec4<f32>,
+    overlay_blend: vec4<f32>,
 }
 @group(0) @binding(0) var<uniform> frame: FrameUniforms;
 @group(1) @binding(0) var<uniform> object: ObjectUniforms;
@@ -94,6 +98,14 @@ fn screen_pixel_size() -> vec2<f32> {
 // The node's tint times the instance's own.
 fn tint(in: VertexOutput) -> vec4<f32> {
     return object.color * in.color;
+}
+
+// `color` with the node's `overlay` laid over it: its colour mixed toward
+// the overlay's by the overlay's alpha, its own alpha kept, as a canvas fills
+// `source-atop`. What a fragment returns last; a node with none passes as is.
+fn overlaid(color: vec4<f32>) -> vec4<f32> {
+    let laid = object.overlay.rgb * mix(1.0, color.a, object.overlay_blend.x);
+    return vec4<f32>(mix(color.rgb, laid, object.overlay.a), color.a);
 }
 
 // Where a vertex lands, with `offset` displacing it in the node's own space

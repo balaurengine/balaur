@@ -529,6 +529,7 @@ fn patch(asked: &mut toml::Table, over: &toml::Table) {
 struct NodeKeys {
     visible: bool,
     tint: [f32; 4],
+    overlay: [f32; 4],
     z_index: i64,
     z_as_relative: bool,
     process: ProcessMode,
@@ -540,6 +541,7 @@ impl Default for NodeKeys {
         Self {
             visible: true,
             tint: [1.0; 4],
+            overlay: [0.0; 4],
             z_index: 0,
             z_as_relative: true,
             process: ProcessMode::Inherit,
@@ -555,6 +557,7 @@ impl NodeKeys {
         if let Ok(appearance) = world.get::<&Appearance>(entity) {
             keys.visible = appearance.visible;
             keys.tint = appearance.tint.to_array();
+            keys.overlay = appearance.overlay.to_array();
             keys.z_index = i64::from(appearance.z_index);
             keys.z_as_relative = appearance.z_as_relative;
         }
@@ -573,6 +576,9 @@ impl NodeKeys {
         }
         if let Some(colour) = table.get(keys::TINT).and_then(crate::components::rgba) {
             keys.tint = colour;
+        }
+        if let Some(colour) = table.get(keys::OVERLAY).and_then(crate::components::rgba) {
+            keys.overlay = colour;
         }
         if let Some(z) = table.get(keys::Z_INDEX).and_then(toml::Value::as_integer) {
             keys.z_index = z;
@@ -605,16 +611,16 @@ impl NodeKeys {
         if self.visible != base.visible {
             out.insert(keys::VISIBLE.into(), toml::Value::Boolean(self.visible));
         }
-        let tinted = self
-            .tint
-            .iter()
-            .zip(base.tint)
-            .any(|(a, b)| (a - b).abs() > 1e-5);
-        if tinted {
-            out.insert(
-                keys::TINT.into(),
-                toml::Value::Array(self.tint.iter().map(|&c| short_float(c)).collect()),
-            );
+        for (key, own, based) in [
+            (keys::TINT, self.tint, base.tint),
+            (keys::OVERLAY, self.overlay, base.overlay),
+        ] {
+            if own.iter().zip(based).any(|(a, b)| (a - b).abs() > 1e-5) {
+                out.insert(
+                    key.into(),
+                    toml::Value::Array(own.iter().map(|&c| short_float(c)).collect()),
+                );
+            }
         }
         if self.z_index != base.z_index {
             out.insert(keys::Z_INDEX.into(), toml::Value::Integer(self.z_index));
@@ -656,6 +662,10 @@ pub(crate) fn node_keys_value(eng: &Engine, entity: Entity) -> balaur_script::Va
         (
             keys::TINT.into(),
             Value::List(keys.tint.iter().map(|&c| float(c)).collect()),
+        ),
+        (
+            keys::OVERLAY.into(),
+            Value::List(keys.overlay.iter().map(|&c| float(c)).collect()),
         ),
         (keys::Z_INDEX.into(), Value::Int(keys.z_index)),
         (keys::Z_AS_RELATIVE.into(), Value::Bool(keys.z_as_relative)),

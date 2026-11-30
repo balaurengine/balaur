@@ -1070,6 +1070,7 @@
       "animation::MODIFIER_LOOK_AT": "look_at",
       "animation::MODIFIER_TWO_BONE_IK": "two_bone_ik",
       "animation::PROPERTY_DEFORM": "polygon/deform",
+      "animation::PROPERTY_OVERLAY": "overlay",
       "animation::PROPERTY_POSITION": "position",
       "animation::PROPERTY_ROTATION": "rotation",
       "animation::PROPERTY_ROTATION_EULER": "rotation_euler",
@@ -5730,6 +5731,10 @@
         "least": 1,
         "signature": "(Node)"
       },
+      "node.effective_overlay": {
+        "least": 1,
+        "signature": "(Node) -> Color"
+      },
       "node.effective_tint": {
         "least": 1,
         "signature": "(Node) -> Color"
@@ -5914,6 +5919,10 @@
         "least": 1,
         "signature": "(Node) -> [Vec2]"
       },
+      "node.overlay": {
+        "least": 1,
+        "signature": "(Node) -> Color"
+      },
       "node.overrides": {
         "least": 1,
         "signature": "(Node) -> any"
@@ -5973,6 +5982,10 @@
       "node.set_name": {
         "least": 2,
         "signature": "(Node, str)"
+      },
+      "node.set_overlay": {
+        "least": 2,
+        "signature": "(Node, Color)"
       },
       "node.set_parent": {
         "least": 2,
@@ -28076,6 +28089,10 @@
           "value": "\"polygon/deform\""
         },
         {
+          "name": "PROPERTY_OVERLAY",
+          "value": "\"overlay\""
+        },
+        {
           "name": "PROPERTY_POSITION",
           "value": "\"position\""
         },
@@ -30745,6 +30762,7 @@
         "component_property": "One property of the named component, nil when the node does not carry it: what a caller reading a single value should ask for.",
         "descendants": "Every node under this one, in tree order, the node itself excluded.",
         "detach_script": "Drop the script instance on this node, so no further lifecycle call reaches it; the node and its components stay.",
+        "effective_overlay": "What the renderer lays over: this node's overlay with every ancestor's laid over it, as one colour.",
         "effective_tint": "What the renderer multiplies by: this node's tint with every ancestor's folded in.",
         "emit": "Emit an event from this node, delivered at the top of the next frame to whoever subscribed to `name` on this node, and to whoever subscribed to `name` from anyone. `call` is the twin that reaches one known script, now.",
         "free": "Destroy the node and its subtree now, scripts detached first: what a tool editing a scene does, where no script of the subtree is running. A game frees with `queue_free`.",
@@ -30761,6 +30779,7 @@
         "look_at": "Turn the node so its -z, the way a camera and a light face, points at a world point, with +y up. It faces from where its `position` puts it now, under its parent's pose as of the last transform sync.",
         "material": "The `material` asset the node names itself, empty when it takes its parent's.",
         "name": "The node's own name, empty when it carries none.",
+        "overlay": "The node's own overlay colour as r, g, b, a channel floats; transparent black lays nothing over.",
         "overrides": "What the node changes of what the prefab that built it asks: a table by component of the properties it sets differently, and its script's under `script`. Empty for a node no prefab built.",
         "parent": "The node's parent, nil at the root.",
         "patch_component": "Change the properties the table names and leave the rest of the component where they were. On a node without the component this adds it, the schema defaults being what it currently holds. Answers whether the component took the values: one it refuses goes to the log with its reason, and the script goes on. A component or property nothing has, or a node that is gone, is an error.",
@@ -30776,6 +30795,7 @@
         "set_component": "Give the node the named component, built from the given table over the component's schema defaults. Every property the table leaves out goes back to its default; `patch_component` is the one that changes a property and leaves the rest. A script hears every write to the scene, this one and a node added, freed, renamed or moved, with `events::listen(this.node, \"changed\")`, as `on_changed(entries)` at the top of the next frame.",
         "set_global_position": "Put the node at a world point, Godot's `global_position = point`: it writes the `position` that lands there under its parent's pose as of the last transform sync, so `global_position` reads the point once the next sync has run. An axis a zero scale above flattens, or a point that is not finite, keeps the node's own coordinate.",
         "set_name": "Rename the node, doing nothing when it carries no name.",
+        "set_overlay": "Lay a colour over every pixel the node and its subtree draw, mixing its colour `a` of the way toward it and keeping its alpha, as a canvas fills `source-atop`: `Color(1.0, 0.78, 0.24, 0.6)` gilds a sprite's opaque pixels at 60 %. An ancestor's lays over the node's. Transparent black lays nothing.",
         "set_parent": "Move the node under another, keeping where it is in the world; an error for a cycle or a dead parent.",
         "set_process": "Set when the node and its subtree tick. \"always\" runs through a pause, which is what a pause menu is; \"disabled\" never runs; \"inherit\" goes back to the parent's. Physics is one world and is held whole by a pause whatever this says.",
         "set_script": "Name the node's script and what it sets, without running it: what a scene's `script` key says and `attach_script` also starts. Nil takes the script off.",
@@ -30805,6 +30825,7 @@
         "component_property",
         "descendants",
         "detach_script",
+        "effective_overlay",
         "effective_tint",
         "emit",
         "free",
@@ -30821,6 +30842,7 @@
         "look_at",
         "material",
         "name",
+        "overlay",
         "overrides",
         "parent",
         "patch_component",
@@ -30836,6 +30858,7 @@
         "set_component",
         "set_global_position",
         "set_name",
+        "set_overlay",
         "set_parent",
         "set_process",
         "set_script",
@@ -30885,6 +30908,7 @@
         "component_property": "(Node, str, str) -> any",
         "descendants": "(Node) -> [Node]",
         "detach_script": "(Node)",
+        "effective_overlay": "(Node) -> Color",
         "effective_tint": "(Node) -> Color",
         "emit": "(Node, str, any)",
         "free": "(Node)",
@@ -30901,6 +30925,7 @@
         "look_at": "(Node, Vec3)",
         "material": "(Node) -> str",
         "name": "(Node) -> str",
+        "overlay": "(Node) -> Color",
         "overrides": "(Node) -> any",
         "parent": "(Node) -> Node",
         "patch_component": "(Node, str, any) -> bool",
@@ -30916,6 +30941,7 @@
         "set_component": "(Node, str, any)",
         "set_global_position": "(Node, Vec3)",
         "set_name": "(Node, str)",
+        "set_overlay": "(Node, Color)",
         "set_parent": "(Node, Node)",
         "set_process": "(Node, str)",
         "set_script": "(Node, str?, any)",

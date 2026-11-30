@@ -34,6 +34,8 @@ mod no_present;
 mod notifier;
 #[cfg(feature = "window")]
 mod order_rebuild;
+#[cfg(feature = "window")]
+mod overlay;
 mod particles;
 mod picking;
 mod polygon;

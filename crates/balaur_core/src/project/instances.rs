@@ -46,6 +46,9 @@ pub(super) fn apply_own_keys(
         if let Some(colour) = node.tint.as_ref().and_then(crate::components::rgba) {
             appearance.tint = glamx::Vec4::from(colour);
         }
+        if let Some(colour) = node.overlay.as_ref().and_then(crate::components::rgba) {
+            appearance.overlay = glamx::Vec4::from(colour);
+        }
         if let Some(z) = node.z_index {
             appearance.z_index = z;
         }

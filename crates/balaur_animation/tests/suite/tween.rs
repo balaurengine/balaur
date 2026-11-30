@@ -1095,3 +1095,35 @@ duration = 0.2
         ]))
     );
 }
+
+#[test]
+fn a_tween_lays_an_overlay_in_from_none() {
+    let mut app = app();
+    let crab = spawn(&app, "Crab");
+    let claw = child(&app, crab, "Claw");
+    start(
+        &app,
+        crab,
+        r#"
+[[steps]]
+property = "overlay"
+to = [1.0, 0.784, 0.235, 0.6]
+duration = 0.5
+"#,
+    );
+    tick(&mut app, 15);
+    let halfway = app
+        .engine
+        .world()
+        .get::<&scene::Appearance>(crab)
+        .unwrap()
+        .overlay;
+    near(halfway.w, 0.3, "the overlay's alpha a quarter second in");
+    tick(&mut app, 30);
+    let world = app.engine.world();
+    let laid = world.get::<&scene::Appearance>(crab).unwrap().overlay;
+    near(laid.w, 0.6, "the overlay's alpha at its end");
+    near(laid.y, 0.784, "the overlay's green at its end");
+    let inherited = scene::composed_appearance(&world, claw).overlay;
+    near(inherited.w, 0.6, "the claw lays its parent's overlay");
+}

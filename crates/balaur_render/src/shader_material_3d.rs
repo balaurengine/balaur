@@ -725,7 +725,10 @@ impl Material3d for ShaderMaterial3d {
         }
         // The prepass pipeline reads no custom data, so its draw binds none.
         if self.instance_custom && context.phase != RenderPhase::Prepass {
-            let custom = gpu_data.custom.fill(data.user_data(), copies as usize);
+            let custom = gpu_data.custom.fill(
+                crate::multimesh::InstanceCustom::of(data.user_data()),
+                copies as usize,
+            );
             render_pass.set_vertex_buffer(slot, custom.slice(..));
         }
         render_pass.set_index_buffer(faces.slice(..), VERTEX_INDEX_FORMAT);

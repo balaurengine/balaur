@@ -95,6 +95,8 @@ struct ObjectUniforms {
     color: [f32; 4],
     /// The node's scale, applied before an instance deforms the polygon.
     scale: [f32; 4],
+    /// The overlay and how it blends, as [`crate::laid_over::uniform`] packs them.
+    overlay: [[f32; 4]; 2],
     joints: [[f32; 4]; MAX_JOINTS * 3],
 }
 
@@ -432,7 +434,7 @@ impl SkinnedMaterial {
     }
 
     /// The per-object uniform: the node's pose and scale as one matrix, its
-    /// tint, and the palette, padded to the shader's array with identities.
+    /// tint, its overlay, and the palette, padded to the shader's array with identities.
     fn write_object(&self, transform: Pose2, scale: Vec2, data: &ObjectData2d) {
         let model = transform.to_mat3();
         let color = data.color();
@@ -448,6 +450,7 @@ impl SkinnedMaterial {
             model: padded(&model),
             color: [color.r, color.g, color.b, color.a],
             scale: [scale.x, scale.y, 0.0, 0.0],
+            overlay: crate::laid_over::uniform(data),
             joints,
         };
         Context::get().write_buffer(

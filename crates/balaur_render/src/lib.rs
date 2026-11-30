@@ -179,6 +179,8 @@ mod kiss3d_camera;
 #[cfg(feature = "window")]
 mod kiss3d_input;
 #[cfg(feature = "window")]
+mod laid_over;
+#[cfg(feature = "window")]
 mod light_map;
 #[cfg(feature = "window")]
 mod lods;

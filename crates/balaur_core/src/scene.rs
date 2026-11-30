@@ -15,8 +15,8 @@ mod rank;
 mod unique;
 use place::unplaced;
 pub use place::{
-    Placement, appearance_written, placed_since, propagate_transforms, propagate_transforms_at,
-    sync_globals,
+    Placement, appearance_written, overlay_under, placed_since, propagate_transforms,
+    propagate_transforms_at, sync_globals,
 };
 pub use rank::{TreeRank, tree_rank};
 pub(crate) use unique::mark as mark_unique;
@@ -67,13 +67,14 @@ fn shape_changed() {
     SHAPE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
 }
 
-/// Bumped whenever a node's world visibility or tint changes, so a layer that
-/// caches what it drew knows when the tree hid, showed or faded something.
+/// Bumped whenever a node's world visibility, tint or overlay changes, so a
+/// layer that caches what it drew knows when the tree hid, showed or faded
+/// something.
 /// Outside the digest for the same reason [`SHAPE`] is.
 static APPEARANCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// What the tree's appearance is at now. The same number twice means no node
-/// was hidden, shown or re-tinted in between.
+/// was hidden, shown, re-tinted or overlaid in between.
 #[must_use]
 pub fn appearance_revision() -> u64 {
     APPEARANCE.load(std::sync::atomic::Ordering::Relaxed)
@@ -264,6 +265,10 @@ pub struct Appearance {
     /// descendant's, so one key fades a whole rig. A renderable's own `color`
     /// is the node's alone; this is the one that inherits.
     pub tint: Vec4,
+    /// A colour laid over what the node and its descendants draw, `a` of the
+    /// way, each pixel keeping its own alpha: canvas `source-atop` at that
+    /// alpha. Transparent black lays nothing over.
+    pub overlay: Vec4,
     pub z_index: i32,
     /// Add `z_index` to the parent's rather than replacing it, so moving a
     /// subtree between layers keeps the order inside it.
@@ -278,6 +283,7 @@ impl Appearance {
         Self {
             visible: true,
             tint: Vec4::ONE,
+            overlay: Vec4::ZERO,
             z_index: 0,
             z_as_relative: true,
             material: MaterialId::NONE,
@@ -339,6 +345,10 @@ pub struct GlobalAppearance {
     /// Every `Appearance::tint` from the root down, multiplied channel by
     /// channel. What a renderer multiplies its own colour by.
     pub tint: Vec4,
+    /// Every `Appearance::overlay` from the node up as one colour: the node's
+    /// own laid first and each ancestor's over it. What a renderer mixes
+    /// each pixel's colour toward, `a` of the way.
+    pub overlay: Vec4,
     pub z_index: i32,
     /// The nearest material from this node up; what a renderer draws with.
     pub material: MaterialId,
@@ -349,6 +359,7 @@ impl GlobalAppearance {
         Self {
             visible: true,
             tint: Vec4::ONE,
+            overlay: Vec4::ZERO,
             z_index: 0,
             material: MaterialId::NONE,
         }
@@ -358,6 +369,7 @@ impl GlobalAppearance {
         Self {
             visible: self.visible && local.visible,
             tint: self.tint * local.tint,
+            overlay: overlay_under(local.overlay, self.overlay),
             z_index: if local.z_as_relative {
                 self.z_index.saturating_add(local.z_index)
             } else {

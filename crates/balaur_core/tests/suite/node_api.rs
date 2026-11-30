@@ -617,6 +617,41 @@ fn a_tint_is_one_colour_that_a_childs_effective_tint_multiplies_in() {
 }
 
 #[test]
+fn an_overlay_is_one_colour_a_childs_effective_overlay_lays_under() {
+    let app = app();
+    let parent = spawn(&app, "Parent");
+    let Value::Node(parent_id) = parent else {
+        unreachable!()
+    };
+    let parent_entity = balaur_core::entity_of(balaur_script::NodeId(parent_id)).unwrap();
+    let child = balaur_core::scene::spawn_node(&mut app.engine.world_mut(), "Child", parent_entity);
+    let child = Value::Node(balaur_core::node_id_of(child).0);
+    assert_eq!(
+        call(&app.engine, "overlay", std::slice::from_ref(&parent)).unwrap(),
+        Value::Color([0.0; 4]),
+        "a node lays nothing over until it is asked to"
+    );
+    let gold = Value::Color([1.0, 0.75, 0.25, 0.5]);
+    call(&app.engine, "set_overlay", &[parent.clone(), gold.clone()]).unwrap();
+    assert_eq!(
+        call(&app.engine, "overlay", std::slice::from_ref(&parent)).unwrap(),
+        gold
+    );
+    assert_eq!(
+        call(
+            &app.engine,
+            "effective_overlay",
+            std::slice::from_ref(&child)
+        )
+        .unwrap(),
+        gold
+    );
+    let loose = call(&app.engine, "set_overlay", &[child, Value::Num(1.0)]);
+    let why = format!("{:#}", loose.unwrap_err());
+    assert!(why.contains("Color"), "{why}");
+}
+
+#[test]
 fn global_visible_reports_a_hidden_ancestor() {
     let app = app();
     let parent = spawn(&app, "P");

@@ -25,7 +25,6 @@ pub const LOOP: str = "loop";
 pub const SEEK: str = "seek";
 pub const SPEED: str = "speed";
 
-
 /// What plays, as the host knows it: whether it advances, whether it wraps
 /// at its end, where it is and how long it runs in seconds, its rate, and
 /// its frames a second, or 0 to count in seconds.

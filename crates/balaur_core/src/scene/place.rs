@@ -3,6 +3,7 @@
 
 use std::cell::RefCell;
 
+use glamx::Vec4;
 use hecs::{Entity, World};
 
 use super::{
@@ -253,7 +254,10 @@ fn place_one(
     }
     let appearance = look.map_or(parent_appearance, |local| parent_appearance.mul(*local));
     if let Some(slot) = look_slot {
-        if slot.visible != appearance.visible || slot.tint != appearance.tint {
+        if slot.visible != appearance.visible
+            || slot.tint != appearance.tint
+            || slot.overlay != appearance.overlay
+        {
             APPEARANCE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         }
         *slot = appearance;
@@ -288,4 +292,21 @@ pub fn appearance_written(eng: &Engine, node: Entity) {
     if let Ok(mut placement) = world.get::<&mut Placement>(eng.root()) {
         placement.pending.push(node);
     }
+}
+
+/// `inner` laid over a pixel and `outer` over that, as one colour laid once:
+/// mixing toward the result by its alpha lands where the two mixes in turn do.
+#[must_use]
+pub fn overlay_under(inner: Vec4, outer: Vec4) -> Vec4 {
+    let (a, b) = (inner.w.clamp(0.0, 1.0), outer.w.clamp(0.0, 1.0));
+    // Either alone passes as it is, so a node under one overlay holds it exactly.
+    if b <= 0.0 {
+        return if a > 0.0 { inner } else { Vec4::ZERO };
+    }
+    if a <= 0.0 {
+        return outer;
+    }
+    let alpha = 1.0 - (1.0 - a) * (1.0 - b);
+    let rgb = (inner.truncate() * a * (1.0 - b) + outer.truncate() * b) / alpha;
+    rgb.extend(alpha)
 }

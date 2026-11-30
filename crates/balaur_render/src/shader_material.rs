@@ -43,6 +43,8 @@ struct ObjectUniforms {
     model: [[f32; 4]; 3],
     scale: [[f32; 4]; 2],
     color: [f32; 4],
+    /// The overlay and how it blends, as [`crate::laid_over::uniform`] packs them.
+    overlay: [[f32; 4]; 2],
 }
 
 fn padded_mat3(m: &Mat3) -> [[f32; 4]; 3] {
@@ -426,6 +428,7 @@ impl Material2d for ShaderMaterial {
                 model: padded_mat3(&transform.to_mat3()),
                 scale: padded_mat2(&Mat2::from_diagonal(scale)),
                 color: [color.r, color.g, color.b, color.a],
+                overlay: crate::laid_over::uniform(data),
             }),
         );
         if gpu_data.object_bind_group.is_none() {
@@ -532,7 +535,8 @@ impl Material2d for ShaderMaterial {
         render_pass.set_vertex_buffer(3, colors.slice(..));
         render_pass.set_vertex_buffer(4, deformations.slice(..));
         if self.instance_custom {
-            let custom = gpu_data.custom.fill(data.user_data(), instance_count);
+            let custom = crate::laid_over::Extras2d::of(data).map_or(&[][..], |e| &e.custom);
+            let custom = gpu_data.custom.fill(custom, instance_count);
             render_pass.set_vertex_buffer(5, custom.slice(..));
         }
         render_pass.set_index_buffer(faces.slice(..), VERTEX_INDEX_FORMAT);
@@ -553,7 +557,39 @@ crate::material_cache::define!(
     channel_material = channel_material,
 );
 
-/// The channel view's own material, which takes no params and writes no probe.
+/// What the overlay material is registered under: kept in kiss3d's manager,
+/// so it goes with the window that built it.
+const OVERLAY_MATERIAL: &str = "balaur:overlay";
+
+/// The material a node laying a colour over draws with when it names none:
+/// kiss3d's sprite drawing with the overlay laid last. Linked on first use;
+/// `None` where it cannot link, and such a node draws without its overlay.
+pub(crate) fn overlay_material() -> Option<SharedMaterial> {
+    if let Some(built) = MaterialManager2d::get_global_manager(|m| m.get(OVERLAY_MATERIAL)) {
+        return Some(built);
+    }
+    let wgsl = crate::shaders::overlay_2d()
+        .inspect_err(|why| tracing::error!("the overlay material: {why:#}"))
+        .ok()?;
+    let material = channel_material(&crate::material::Compiled {
+        wgsl,
+        fields: Vec::new(),
+        params: Vec::new(),
+        probes: false,
+        vertex_color: false,
+        instance_custom: false,
+        transparent_wgsl: None,
+        morph: false,
+    });
+    let shared: SharedMaterial = std::rc::Rc::new(std::cell::RefCell::new(Box::new(material)));
+    // Registered, not just attached: kiss3d calls `begin_frame` only over the
+    // manager's own materials.
+    MaterialManager2d::get_global_manager(|m| m.add(shared.clone(), OVERLAY_MATERIAL));
+    Some(shared)
+}
+
+/// The channel view's own material, and the overlay's: neither takes params
+/// nor writes a probe.
 fn channel_material(compiled: &crate::material::Compiled) -> ShaderMaterial {
     ShaderMaterial::new(compiled, None, false, Vec::new())
 }

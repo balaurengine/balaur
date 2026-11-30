@@ -542,6 +542,11 @@ fn restore_keys(found: Node, was: any) {
     if tint.len() == 4 && (now.r != tint[0].as_float() || now.g != tint[1].as_float() || now.b != tint[2].as_float() || now.a != tint[3].as_float()) {
         found.set_tint(color(tint[0].as_float(), tint[1].as_float(), tint[2].as_float(), tint[3].as_float()));
     }
+    let overlay = util::list_or_empty(was["overlay"]);
+    let laid = found.overlay();
+    if overlay.len() == 4 && (laid.r != overlay[0].as_float() || laid.g != overlay[1].as_float() || laid.b != overlay[2].as_float() || laid.a != overlay[3].as_float()) {
+        found.set_overlay(color(overlay[0].as_float(), overlay[1].as_float(), overlay[2].as_float(), overlay[3].as_float()));
+    }
     if found.z_index() != was[Z_INDEX].as_int() {
         found.set_z_index(was[Z_INDEX].as_int(), was["z_as_relative"].as_bool());
     }

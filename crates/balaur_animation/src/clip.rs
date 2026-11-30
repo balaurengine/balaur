@@ -12,7 +12,7 @@
 //! [[tracks]]
 //! target = ""                   # node path relative to the player; "" = self
 //! property = "position"         # position | rotation_euler | rotation | scale
-//!                               # | visible | tint
+//!                               # | visible | tint | overlay
 //!                               # or <component>/<property>: "color/rgba"
 //! interpolation = "linear"      # step | linear | cubic
 //! keys = [
@@ -103,6 +103,9 @@ pub enum Property {
     /// The node's inherited tint, `[r, g, b, a]`, multiplied into what it and
     /// every descendant draw. The property a whole rig fades on.
     Tint,
+    /// The node's inherited overlay, `[r, g, b, a]`, laid over what it and
+    /// every descendant draw `a` of the way. The property a rig flashes on.
+    Overlay,
     /// A registered component's property, addressed `component/property`.
     /// Resolved when the pose is written, not here: a clip may be parsed
     /// before the plugin owning the component has registered it.
@@ -128,7 +131,7 @@ impl Property {
     pub(crate) const fn channels(&self) -> Option<usize> {
         match self {
             Self::Position | Self::RotationEuler | Self::Scale => Some(3),
-            Self::Rotation | Self::Tint => Some(4),
+            Self::Rotation | Self::Tint | Self::Overlay => Some(4),
             Self::Visible => Some(1),
             Self::Component { .. } | Self::Deform => None,
             Self::Call => Some(0),
@@ -143,6 +146,7 @@ impl Property {
             w::SCALE => Ok(Self::Scale),
             w::VISIBLE => Ok(Self::Visible),
             w::TINT => Ok(Self::Tint),
+            w::OVERLAY => Ok(Self::Overlay),
             DEFORM => Ok(Self::Deform),
             other => match other.split_once('/') {
                 Some((component, property))
@@ -155,13 +159,14 @@ impl Property {
                 }
                 _ => Err(anyhow!(
                     "`property = \"{other}\"` is not \"{}\", \"{}\", \"{}\", \"{}\", \"{}\", \
-                     \"{}\" or \"{DEFORM}\", and does not read as `component/property`",
+                     \"{}\", \"{}\" or \"{DEFORM}\", and does not read as `component/property`",
                     w::POSITION,
                     w::ROTATION_EULER,
                     w::ROTATION,
                     w::SCALE,
                     w::VISIBLE,
-                    w::TINT
+                    w::TINT,
+                    w::OVERLAY
                 )),
             },
         }
@@ -177,6 +182,7 @@ impl Property {
             Self::Scale => w::SCALE.to_string(),
             Self::Visible => w::VISIBLE.to_string(),
             Self::Tint => w::TINT.to_string(),
+            Self::Overlay => w::OVERLAY.to_string(),
             Self::Component {
                 component,
                 property,

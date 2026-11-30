@@ -382,7 +382,7 @@ pub(crate) fn build_slot_2d(
     materials: &mut crate::shader_material::MaterialCache,
     channel: &str,
     renderable: &Renderable2d,
-    inherited: balaur_core::scene::MaterialId,
+    (inherited, laid): (balaur_core::scene::MaterialId, bool),
 ) -> Option<Slot2d> {
     let mut pieces = Vec::new();
     let built = match renderable.shape {
@@ -415,6 +415,11 @@ pub(crate) fn build_slot_2d(
         crate::lit_2d::of(&app.engine, reference).filter(|_| renderable.shape != Shape2d::Polygon)
     {
         crate::lit_2d::dress(app, &mut node, &lit);
+    } else if laid
+        && matches!(renderable.shape, Shape2d::Sprite { .. } | Shape2d::Flat(_))
+        && let Some(material) = crate::shader_material::overlay_material()
+    {
+        node.set_material(material);
     }
     Some(Slot2d {
         node,
@@ -429,6 +434,7 @@ pub(crate) fn build_slot_2d(
         overlay: None,
         nine: None,
         companion: None,
+        laid,
     })
 }
 
@@ -468,8 +474,14 @@ fn cut_runs(
             let material = world
                 .get::<&GlobalAppearance>(head)
                 .map_or_else(|_| GlobalAppearance::identity().material, |a| a.material);
-            let Some(slot) = build_slot_2d(app, scene, materials, channel, &renderable, material)
-            else {
+            let Some(slot) = build_slot_2d(
+                app,
+                scene,
+                materials,
+                channel,
+                &renderable,
+                (material, false),
+            ) else {
                 continue;
             };
             let mut node = slot.node;
@@ -538,6 +550,13 @@ fn run_key(
         renderable.material.clone()
     };
     if crate::lit_2d::of(&app.engine, &reference).is_some() {
+        return None;
+    }
+    // A run draws through kiss3d's own material, which cannot lay one over.
+    let laid = world
+        .get::<&GlobalAppearance>(entity)
+        .is_ok_and(|a| crate::laid_over::lays(a.overlay));
+    if laid {
         return None;
     }
     let debug = crate::debug_draw::DebugDraw::of(world, entity);
@@ -821,6 +840,7 @@ fn sync_one_2d(
         .get::<&GlobalAppearance>(entity)
         .map_or_else(|_| GlobalAppearance::identity(), |a| *a);
     let owns_material = !renderable.material.is_empty();
+    let laid = crate::laid_over::lays(appearance.overlay);
     // A sprite's image and a polyline's mesh are both files; a reload
     // re-reads them, as it does in three dimensions.
     let from_file = renderable.sprite.is_some()
@@ -833,6 +853,7 @@ fn sync_one_2d(
                 || (relinked && (owns_material || !appearance.material.is_none()))
                 || (reloaded && from_file)
                 || (!owns_material && slot.inherited != appearance.material)
+                || slot.laid != laid
         }
         None => true,
     };
@@ -846,7 +867,7 @@ fn sync_one_2d(
             materials,
             frame.channel,
             renderable,
-            appearance.material,
+            (appearance.material, laid),
         ) else {
             live.insert(entity);
             return true;
@@ -867,6 +888,9 @@ fn sync_one_2d(
             crate::skinned_2d::write_deform(world, entity, polygon, handle, slot.deformed);
     }
     tint_pieces(slot, renderable, inherited);
+    if let Some(object) = slot.node.data_mut().object_mut() {
+        crate::laid_over::set_overlay(object, appearance.overlay.to_array());
+    }
     let debug = crate::debug_draw::DebugDraw::of(world, entity);
     let reference = if renderable.material.is_empty() {
         appearance.material.reference().to_string()

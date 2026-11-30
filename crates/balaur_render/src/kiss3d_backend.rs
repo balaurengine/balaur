@@ -96,6 +96,9 @@ pub(crate) struct Slot2d {
     pub(crate) nine: Option<crate::sprite::NineKey>,
     /// The child drawing the overlay when a Balaur pipeline draws the surface.
     pub(crate) companion: Option<SceneNode2d>,
+    /// Whether the node was built laying a colour over what it draws, which
+    /// takes Balaur's overlay material where kiss3d's own would draw it.
+    pub(crate) laid: bool,
 }
 
 /// Everything one frame of the render loop reads and writes, so the windowed

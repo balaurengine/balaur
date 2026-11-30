@@ -106,6 +106,9 @@ pub const NODE_OPS: &[NodeOp] = &[
     op("tint", &[], "() -> color", "The node's own tint as r, g, b, a channel floats; an ancestor's multiplies into it on the way to the screen.", tint),
     op("set_tint", &[], "(color: Color)", "Multiply a colour into everything the node and its subtree draw, alpha included, one meaning untinted. A renderable's own `color` is the node's alone; this is the one that inherits.", set_tint),
     op("effective_tint", &[], "() -> color", "What the renderer multiplies by: this node's tint with every ancestor's folded in.", effective_tint),
+    op("overlay", &[], "() -> color", "The node's own overlay colour as r, g, b, a channel floats; transparent black lays nothing over.", overlay),
+    op("set_overlay", &[], "(color: Color)", "Lay a colour over every pixel the node and its subtree draw, mixing its colour `a` of the way toward it and keeping its alpha, as a canvas fills `source-atop`: `Color(1.0, 0.78, 0.24, 0.6)` gilds a sprite's opaque pixels at 60 %. An ancestor's lays over the node's. Transparent black lays nothing.", set_overlay),
+    op("effective_overlay", &[], "() -> color", "What the renderer lays over: this node's overlay with every ancestor's laid over it, as one colour.", effective_overlay),
     op("material", &[], "() -> string", "The `material` asset the node names itself, empty when it takes its parent's.", material),
     op("z_index", &[], "() -> int", "The node's own draw layer, added to its parent's unless set absolute.", z_index),
     op("set_z_index", &[], "(z: int, relative: bool?)", "Put the node and its subtree on a draw layer: higher draws later. It adds to the parent's layer unless `relative` is false, which makes it absolute.", set_z_index),
@@ -274,6 +277,31 @@ fn effective_tint(eng: &Engine, args: &[Value]) -> Result<Value> {
     let world = eng.world();
     Ok(Value::Color(
         scene::composed_appearance(&world, e).tint.into(),
+    ))
+}
+
+fn overlay(eng: &Engine, args: &[Value]) -> Result<Value> {
+    with_appearance(eng, node(args)?, |a| Value::Color(a.overlay.into()))
+}
+
+fn set_overlay(eng: &Engine, args: &[Value]) -> Result<Value> {
+    let colour = match args.get(1) {
+        Some(Value::Color(rgba)) => glamx::Vec4::from_array(*rgba),
+        Some(other) => bail!("an overlay is a Color, not a {}", other.type_name()),
+        None => bail!("an overlay is a Color, and none was given"),
+    };
+    let e = node(args)?;
+    crate::changes::node_keys(eng, e);
+    with_appearance(eng, e, |a| a.overlay = colour)?;
+    scene::appearance_written(eng, e);
+    Ok(Value::Nil)
+}
+
+fn effective_overlay(eng: &Engine, args: &[Value]) -> Result<Value> {
+    let e = node(args)?;
+    let world = eng.world();
+    Ok(Value::Color(
+        scene::composed_appearance(&world, e).overlay.into(),
     ))
 }
 

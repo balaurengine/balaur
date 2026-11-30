@@ -158,7 +158,7 @@ pub(crate) fn draw_multimesh_2d(
     drawn: Option<(u32, u32)>,
 ) -> bool {
     object.set_instances(&instances_2d(multimesh, global, drawn));
-    object.set_user_data(Box::new(custom_of(multimesh)));
+    crate::laid_over::set_custom(object, custom_of(multimesh).0);
     !multimesh.drawn().is_empty()
 }
 
