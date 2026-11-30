@@ -36,7 +36,8 @@ pub(crate) fn set_custom(object: &mut Object2d, custom: Vec<[f32; 4]>) {
 
 /// The node's overlay onto its object, written only when it moved.
 pub(crate) fn set_overlay(object: &mut Object2d, overlay: [f32; 4]) {
-    if Extras2d::of(object.data()).map_or([0.0; 4], |e| e.overlay) != overlay {
+    let held = Extras2d::of(object.data()).map_or([0.0; 4], |e| e.overlay);
+    if held.map(f32::to_bits) != overlay.map(f32::to_bits) {
         update(object, |extras| extras.overlay = overlay);
     }
 }

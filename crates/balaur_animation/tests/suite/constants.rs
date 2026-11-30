@@ -31,7 +31,7 @@ fn every_loop_mode_interp_and_property_parses_in_a_clip() {
     for (name, word) in PROPERTIES {
         let value = match *word {
             "visible" => "[1.0]",
-            "rotation" | "tint" => "[0.0, 0.0, 0.0, 1.0]",
+            "rotation" | "tint" | "overlay" => "[0.0, 0.0, 0.0, 1.0]",
             clip::DEFORM => "[0.0, 0.0]",
             _ => "[0.0, 0.0, 0.0]",
         };
