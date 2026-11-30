@@ -2523,7 +2523,7 @@ Announced from a node carrying `shortcuts`:
 
 ### `widget`
 
-`ui` · 67 properties
+`ui` · 69 properties
 
 A HUD element drawn every frame: `kind` picks `label`, `button`, `panel` and more, `anchor` places it in design pixels. A click on one is its node's `pointer_click`, which a `bindings` row or its script's `on_pointer_click` answers; a `label`, a `panel` or an `image` senses a click only where one is heard.
 
@@ -2572,6 +2572,8 @@ A HUD element drawn every frame: `kind` picks `label`, `button`, `panel` and mor
 <tr><td><code>classes</code></td><td>list of string</td><td><code>[]</code></td><td>Class words this widget puts in force for itself and everything it lays out, beside the screen&#x27;s: the project&#x27;s own, which `[ui] classes` declares. A theme&#x27;s role answers one with a table of its name, as it answers `narrow`, and so does a widget&#x27;s own</td></tr>
 <tr><td><code>fill</code></td><td>string</td><td>—</td><td>What is painted behind this widget, an `image`&#x27;s picture included, as `#rrggbb` or a name from the theme&#x27;s `[colors]`; empty takes the theme&#x27;s own</td></tr>
 <tr><td><code>fill_over</code></td><td>color</td><td><code>[0.0, 0.0, 0.0, 0.0]</code></td><td>A colour laid over the fill or the gradient at its own alpha, in every state, as `#rrggbbaa` or channels: what a tween fades in or out, a row&#x27;s flash or a missed key&#x27;s red; fully transparent lays nothing</td></tr>
+<tr><td><code>stroke_over</code></td><td>color</td><td><code>[0.0, 0.0, 0.0, 0.0]</code></td><td>A colour laid over the edge at its own alpha, in every state, as `fill_over` over the fill: a missed key&#x27;s edge held in its red, then eased out by a tween; fully transparent lays nothing</td></tr>
+<tr><td><code>text_over</code></td><td>color</td><td><code>[0.0, 0.0, 0.0, 0.0]</code></td><td>A colour laid over the words&#x27; ink at its own alpha, in every state, as `fill_over` over the fill; fully transparent lays nothing</td></tr>
 <tr><td><code>shadow</code></td><td>vec4</td><td><code>[0.0, 0.0, 0.0, 0.0]</code></td><td>A shadow this one widget casts beside its role&#x27;s, in every state, `[x, y, blur, spread]` in design pixels, in `shadow_color`: what a tween grows, a ring opening out of an edge</td></tr>
 <tr><td><code>shadow_color</code></td><td>color</td><td><code>[0.0, 0.0, 0.0, 0.0]</code></td><td>The colour of the widget&#x27;s own `shadow`; fully transparent casts none</td></tr>
 <tr><td><code>stroke</code></td><td>string</td><td>—</td><td>The outline around this widget, as `#rrggbb` or a name from the theme&#x27;s `[colors]`; empty takes the theme&#x27;s own</td></tr>

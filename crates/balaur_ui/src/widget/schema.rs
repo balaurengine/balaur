@@ -439,6 +439,8 @@ cache_fields! {
         k::ROLE => widget.role = asked.role.clone();
         k::FILL => widget.fill = asked.fill.clone();
         k::FILL_OVER => widget.fill_over = asked.fill_over;
+        k::STROKE_OVER => widget.stroke_over = asked.stroke_over;
+        k::TEXT_OVER => widget.text_over = asked.text_over;
         k::SHADOW => widget.shadow = asked.shadow;
         k::SHADOW_COLOR => widget.shadow_color = asked.shadow_color;
         k::STROKE => widget.stroke = asked.stroke.clone();

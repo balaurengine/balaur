@@ -336,8 +336,11 @@ pub struct WidgetFields {
     /// from the theme's `[colors]`; empty takes the theme's own.
     pub fill: SmolStr,
     pub stroke: SmolStr,
-    /// A colour laid over the fill at its alpha.
+    /// A colour laid over the fill at its alpha, and over the edge and over
+    /// the words' ink.
     pub fill_over: [f32; 4],
+    pub stroke_over: [f32; 4],
+    pub text_over: [f32; 4],
     /// A shadow of its own, `[x, y, blur, spread]`, in `shadow_color`.
     pub shadow: [f32; 4],
     pub shadow_color: [f32; 4],

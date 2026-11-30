@@ -15725,6 +15725,8 @@
       "classes",
       "fill",
       "fill_over",
+      "stroke_over",
+      "text_over",
       "shadow",
       "shadow_color",
       "stroke",
@@ -26063,6 +26065,17 @@
         "group": "paint",
         "type": "string"
       },
+      "stroke_over": {
+        "default": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "A colour laid over the edge at its own alpha, in every state, as `fill_over` over the fill: a missed key's edge held in its red, then eased out by a tween; fully transparent lays nothing",
+        "group": "paint",
+        "type": "color"
+      },
       "text": {
         "default": "",
         "description": "Label or button caption",
@@ -26084,6 +26097,17 @@
         "description": "A localization key drawn in place of `text`, re-read every frame so a locale switch shows at once",
         "group": "text",
         "type": "string"
+      },
+      "text_over": {
+        "default": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "A colour laid over the words' ink at its own alpha, in every state, as `fill_over` over the fill; fully transparent lays nothing",
+        "group": "paint",
+        "type": "color"
       },
       "text_style": {
         "asset": "text_style",
