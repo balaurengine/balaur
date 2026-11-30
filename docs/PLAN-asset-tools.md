@@ -19,8 +19,6 @@ What is left, by step:
 
 - **9.** A sound's import sidecar settings beside its waveform.
 - **10.** A model's material opening in its own editor.
-- **19.** A `rules` terrain's tiles, and each rule's `chance`, painted on the
-  sheet.
 - **27.** A plugin's file kind registering its asset editor.
 
 ## Rules every asset editor keeps
@@ -219,8 +217,11 @@ The frame, for any asset:
     block kind at the tile, and a quartered one takes the tile as the picture
     its chip names. Orthogonal, Isometric and Hex are chips. The Tiles tool
     paints a map whose cells live in a `.cells` file, written back to it.
-    `test:asset_docs`, `test:tiles`, `test:tiles_cells`. Left: a `rules`
-    terrain's tiles and each rule's `chance`.
+    A `rules` terrain has a chip per rule, with + Rule and − Rule:
+    a click sets the picked rule's tile, a 3×3 grid in the Inspector steps
+    each neighbour through same, empty and any, and the Inspector sets its
+    `chance`, `mirror` and `rotate`. `test:asset_docs`, `test:tiles`,
+    `test:tiles_cells`.
 20. **Material.** Built: Sphere, Cube, Plane and Quad chips pick what
     Preview draws it on, Quad as a 2D `shape2d` rectangle. A Light number,
     dragged, turns the preview's light about the vertical. A new material

@@ -328,7 +328,7 @@ the file is, and the part of an asset picked, is the Inspector's.
 | sound | waveform per channel; a drag sets the loop region, a click seeks; Volume, Clear loop | length, rate, channels |
 | model | the preview scene, posed by its own clips; the clip and the play bar under the viewport | meshes and triangles, materials, joints, clips to play |
 | `sprite_sheet` | frames boxed and numbered, Tags, Slices dragged with their centre and pivot, Cut by size or By count, with Margin and Spacing | the frame, tag or slice clicked |
-| `tileset` | tiles boxed by id, Collision points, Terrains painted, Animation, layout | the tile or terrain clicked |
+| `tileset` | tiles boxed by id, Collision points, Terrains painted, a rules terrain's rules with + Rule, Animation, layout | the tile, terrain or rule clicked; a rule's pattern as a 3×3 grid of chips |
 | `material` | Sphere, Cube, Plane or Quad (2D), a Light number dragged to turn the light; Preview opens a read-only scene (`#preview`) | the material's rows |
 | `camera_effects` | a chip per pass in `post`, off in the preview alone; Preview over a stock scene | its fields |
 | `multimesh` | Preview draws the mesh at its instances | its fields |

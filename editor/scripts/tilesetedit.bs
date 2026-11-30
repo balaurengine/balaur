@@ -1,13 +1,16 @@
 // The tile set editor: the texture cut into tiles boxed by id; a tile picked
 // shows its keys in the Inspector, Collision edits its polygons point by
-// point, and Terrains paints the tiles a terrain draws from.
+// point, and Terrains paints the tiles a terrain draws from or its rules.
 
 use assetdoc;
 use canvas;
 use editor;
+use form;
 use strip;
 use tiles;
 use util;
+use words::asset_types;
+use words::roles;
 
 const TILES: str = "tiles";
 const TERRAINS: str = "terrains";
@@ -27,6 +30,29 @@ const CORNERS: str = "corners";
 const CORNERS_AND_SIDES: str = "corners_and_sides";
 const CLEAR: str = "clear";
 const RULES: str = "rules";
+const TERRAIN: str = "terrain";
+const PATTERN: str = "pattern";
+const TILE: str = "tile";
+const TRANSFORMS: str = "transforms";
+const MIRROR: str = "mirror";
+const ROTATE: str = "rotate";
+
+// A rule's pattern cells: the cell's own terrain, nothing painted, anything.
+const SAME_CELL: str = "#";
+const EMPTY_CELL: str = "x";
+const ANY_CELL: str = "?";
+// A pattern's edge, and its middle cell, which is the cell the rule places.
+const PATTERN_SIZE: int = 3;
+const MIDDLE_CELL: int = 4;
+fn ANY_PATTERN() -> [str] {
+    ["???", "?#?", "???"]
+}
+fn PATTERN_ROWS() -> [str] {
+    ["Above", "Beside", "Below"]
+}
+// What the Inspector's handlers carry.
+const CELL: str = "cell";
+const WORD: str = "word";
 
 // How many tiles a terrain of each block kind draws from, from its first.
 const MASK_TILES: int = 16;
@@ -40,6 +66,9 @@ fn QUARTER_NAMES() -> [str] {
 // A strip chip's key for a terrain or a quarter is this and its index.
 const TERRAIN_CHIP: str = "terrain:";
 const QUARTER_CHIP: str = "quarter:";
+const RULE_CHIP: str = "rule:";
+const NEW_RULE: str = "new_rule";
+const REMOVE_RULE: str = "remove_rule";
 // A mark's key for a polygon's point, or a dot along an edge.
 const POINT_MARK: str = "v";
 const EDGE_MARK: str = "e";
@@ -127,12 +156,85 @@ fn terrain_chips(state: editor::State) -> [strip::Chip] {
             out.push(strip::chip(QUARTER_CHIP + "{at}", names[at], at == state.viewer.tileset.quarter, "The picture a click on the sheet sets"));
         }
     }
+    if picked >= 0 && kind_of(terrains[picked]) == RULES {
+        let rules = util::list_or_empty(assetdoc::get(state, [RULES]));
+        let rule = picked_rule(state);
+        let shown = 0;
+        for at in rules_of(state, picked) {
+            shown += 1;
+            out.push(strip::chip(RULE_CHIP + "{at}", "Rule {shown} · {tile_of(rules[at])}", at == rule, "Pick this rule: a click on the sheet sets its tile, the Inspector its pattern"));
+        }
+        out.push(strip::chip(NEW_RULE, "+ Rule", false, "A rule for this terrain, matching any neighbours"));
+        if rule >= 0 {
+            out.push(strip::chip(REMOVE_RULE, "− Rule", false, "Take the picked rule out"));
+        }
+    }
     out
 }
 
+// The terrain picked, or the one the picked rule paints.
 fn picked_terrain(state: editor::State) -> int {
     let focus = state.asset.focus;
-    if focus.len() == 2 && focus[0].as_str() == TERRAINS { focus[1].as_int() } else { -1 }
+    if focus.len() == 2 && focus[0].as_str() == TERRAINS {
+        return focus[1].as_int();
+    }
+    let rule = picked_rule(state);
+    if rule < 0 {
+        return -1;
+    }
+    let terrains = util::list_or_empty(assetdoc::get(state, [TERRAINS]));
+    let named = util::map_or_empty(assetdoc::get(state, [RULES, rule]))[TERRAIN];
+    for at in 0..terrains.len() {
+        if paints(named, terrains[at], at) {
+            return at;
+        }
+    }
+    -1
+}
+
+fn picked_rule(state: editor::State) -> int {
+    let focus = state.asset.focus;
+    if focus.len() == 2 && focus[0].as_str() == RULES { focus[1].as_int() } else { -1 }
+}
+
+// Whether a rule's `terrain`, a name or a value, is this terrain at `at`.
+fn paints(named: any, terrain: any, at: int) -> bool {
+    let table = util::map_or_empty(terrain);
+    if named == nil {
+        return false;
+    }
+    if named.kind() == types::KIND_STRING {
+        return table[NAME] != nil && named.as_str() == table[NAME].as_str();
+    }
+    let value = if table[VALUE] == nil { at + 1 } else { table[VALUE].as_int() };
+    named.kind() == types::KIND_INT && named.as_int() == value
+}
+
+// The places in `[[rules]]` of the rules painting the terrain at `terrain`.
+fn rules_of(state: editor::State, terrain: int) -> [int] {
+    let out: [int] = [];
+    let found = assetdoc::get(state, [TERRAINS, terrain]);
+    let rules = util::list_or_empty(assetdoc::get(state, [RULES]));
+    for at in 0..rules.len() {
+        if paints(util::map_or_empty(rules[at])[TERRAIN], found, terrain) {
+            out.push(at);
+        }
+    }
+    out
+}
+
+// A rule's tile, or the first of its alternates; -1 for none.
+fn tile_of(rule: any) -> int {
+    let table = util::map_or_empty(rule);
+    if table[TILE] != nil {
+        return table[TILE].as_int();
+    }
+    let alternates = util::list_or_empty(table[TILES]);
+    if alternates.len() == 0 {
+        return -1;
+    }
+    let first = alternates[0];
+    if first.kind() == types::KIND_MAP { first[TILE].as_int() } else { first.as_int() }
 }
 
 fn picked_tile(state: editor::State) -> str {
@@ -167,6 +269,19 @@ fn terrain_tiles(terrain: any) -> any {
     let count = if kind == CORNERS_AND_SIDES { BLOB_TILES } else if kind == SIDES || kind == CORNERS { MASK_TILES } else { 0 };
     for at in 0..count {
         out["{first + at}"] = "{at}";
+    }
+    out
+}
+
+// The tiles a rules terrain's rules place, each labelled by its rules' turns.
+fn rule_tiles(state: editor::State, terrain: int) -> any {
+    let out: any = {};
+    let rules = util::list_or_empty(assetdoc::get(state, [RULES]));
+    let shown = 0;
+    for at in rules_of(state, terrain) {
+        shown += 1;
+        let key = "{tile_of(rules[at])}";
+        out[key] = if out.has(key) { out[key].as_str() + " R{shown}" } else { "R{shown}" };
     }
     out
 }
@@ -207,7 +322,11 @@ fn marks(state: editor::State) -> [canvas::Mark] {
     }
     let painting = picked_terrain(state);
     let painted: any = if mode == TERRAINS && painting >= 0 && painting < terrains.len() { terrain_tiles(terrains[painting]) } else { {} };
-    let picked = picked_tile(state);
+    if mode == TERRAINS && painting >= 0 && kind_of(terrains[painting]) == RULES {
+        painted = rule_tiles(state, painting);
+    }
+    let rule = picked_rule(state);
+    let picked = if rule >= 0 { "{tile_of(assetdoc::get(state, [RULES, rule]))}" } else { picked_tile(state) };
     let out: [canvas::Mark] = [];
     for id in 0..columns * rows {
         let key = "{id}";
@@ -536,10 +655,179 @@ fn paint_terrain(state: &mut editor::State, tile: int) {
         assetdoc::set(state, [TERRAINS, at, QUARTERS], tiles);
         held.quarter = (held.quarter + 1) % QUARTER_TILES;
     } else if kind == RULES {
-        log::info("a rules terrain names its tiles in its [[rules]]: edit them in the Text chip");
+        paint_rule(state, at, tile);
     } else {
         assetdoc::set(state, [TERRAINS, at, FIRST_TILE], tile);
     }
+}
+
+// The picked rule takes the tile as the one it places; with none picked, the
+// rule placing it is picked.
+fn paint_rule(state: &mut editor::State, terrain: int, tile: int) {
+    let rule = picked_rule(state);
+    if rule >= 0 {
+        let fresh = util::deep(util::map_or_empty(assetdoc::get(state, [RULES, rule])));
+        fresh.remove(TILES);
+        fresh[TILE] = tile;
+        assetdoc::set(state, [RULES, rule], fresh);
+        return;
+    }
+    let rules = util::list_or_empty(assetdoc::get(state, [RULES]));
+    for at in rules_of(state, terrain) {
+        if tile_of(rules[at]) == tile {
+            assetdoc::pick(state, [RULES, at]);
+            return;
+        }
+    }
+    log::info("pick a rule, or add one with + Rule, to place this tile");
+}
+
+/// A rule for the picked terrain matching any neighbours, placing the tile
+/// the picked rule does or the terrain's first, and picked.
+pub fn new_rule(state: &mut editor::State) {
+    let terrain = picked_terrain(state);
+    if terrain < 0 {
+        log::info("pick a rules terrain first");
+        return;
+    }
+    let table = util::map_or_empty(assetdoc::get(state, [TERRAINS, terrain]));
+    let rule = picked_rule(state);
+    let tile = if rule >= 0 { tile_of(assetdoc::get(state, [RULES, rule])) } else if table[FIRST_TILE] == nil { 0 } else { table[FIRST_TILE].as_int() };
+    let rules = util::list_or_empty(assetdoc::get(state, [RULES]));
+    let fresh: [any] = [];
+    for one in rules {
+        fresh.push(one);
+    }
+    fresh.push({ TERRAIN: table[NAME].as_str(), PATTERN: ANY_PATTERN(), TILE: math::max(tile as float, 0.0) as int });
+    assetdoc::set(state, [RULES], fresh);
+    assetdoc::pick(state, [RULES, rules.len()]);
+}
+
+/// The picked rule taken out, and its terrain picked again.
+pub fn remove_rule(state: &mut editor::State) {
+    let rule = picked_rule(state);
+    if rule < 0 {
+        return;
+    }
+    let terrain = picked_terrain(state);
+    let rules = util::list_or_empty(assetdoc::get(state, [RULES]));
+    let kept: [any] = [];
+    for at in 0..rules.len() {
+        if at != rule {
+            kept.push(rules[at]);
+        }
+    }
+    assetdoc::set(state, [RULES], if kept.len() == 0 { nil } else { kept });
+    assetdoc::pick(state, if terrain >= 0 { [TERRAINS, terrain] } else { [] });
+}
+
+// A pattern cell's next demand: same, then empty, then any, and round.
+fn next_cell(cell: str) -> str {
+    if cell == SAME_CELL { EMPTY_CELL } else if cell == EMPTY_CELL { ANY_CELL } else { SAME_CELL }
+}
+
+fn cell_name(cell: str) -> str {
+    if cell == SAME_CELL { "Same" } else if cell == EMPTY_CELL { "Empty" } else if cell == ANY_CELL { "Any" } else { cell }
+}
+
+// The picked rule's pattern as rows of cells, or the any pattern where it
+// holds none of three rows of three.
+fn pattern_of(state: editor::State, rule: int) -> [str] {
+    let rows = util::list_or_empty(assetdoc::get(state, [RULES, rule, PATTERN]));
+    if rows.len() != PATTERN_SIZE {
+        return ANY_PATTERN();
+    }
+    let out: [str] = [];
+    for row in rows {
+        if row.kind() != types::KIND_STRING || row.as_str().len() != PATTERN_SIZE {
+            return ANY_PATTERN();
+        }
+        out.push(row.as_str());
+    }
+    out
+}
+
+/// The picked rule's neighbour at `cell`, row by row from the top left,
+/// stepped to its next demand as one undo.
+pub fn cycle_cell(state: &mut editor::State, cell: int) {
+    let rule = picked_rule(state);
+    if rule < 0 || cell == MIDDLE_CELL || cell < 0 || cell >= PATTERN_SIZE * PATTERN_SIZE {
+        return;
+    }
+    let rows = pattern_of(state, rule);
+    let line = rows[cell / PATTERN_SIZE];
+    let column = cell % PATTERN_SIZE;
+    rows[cell / PATTERN_SIZE] = line.slice(0, column) + next_cell(line.slice(column, column + 1)) + line.slice(column + 1, PATTERN_SIZE);
+    assetdoc::set(state, [RULES, rule, PATTERN], rows);
+}
+
+/// The picked rule matched mirrored or turned, by `word`, or no longer.
+pub fn set_transform(state: &mut editor::State, word: str, on: bool) {
+    let rule = picked_rule(state);
+    if rule < 0 {
+        return;
+    }
+    let held = util::list_or_empty(assetdoc::get(state, [RULES, rule, TRANSFORMS]));
+    let kept: [any] = [];
+    for one in [MIRROR, ROTATE] {
+        let had = false;
+        for was in held {
+            had = had || was.as_str() == one;
+        }
+        if (one == word && on) || (one != word && had) {
+            kept.push(one);
+        }
+    }
+    assetdoc::set(state, [RULES, rule, TRANSFORMS], if kept.len() == 0 { nil } else { kept });
+}
+
+/// The keys the rows below draw, which the Inspector's own rows leave out.
+pub fn drawn_here(state: editor::State, field: str) -> bool {
+    picked_rule(state) >= 0 && (field == PATTERN || field == TRANSFORMS)
+}
+
+/// The picked rule's own Inspector rows: its neighbours as a grid of chips,
+/// and whether it matches mirrored or turned.
+pub fn rows(state: editor::State) -> [form::Row] {
+    let rule = picked_rule(state);
+    if state.asset.type != asset_types::TILESET || rule < 0 {
+        return [];
+    }
+    let out: [form::Row] = [];
+    let pattern = pattern_of(state, rule);
+    for row in 0..PATTERN_SIZE {
+        let controls: [ui::Control] = [];
+        for column in 0..PATTERN_SIZE {
+            let cell = row * PATTERN_SIZE + column;
+            let demand = pattern[row].slice(column, column + 1);
+            if cell == MIDDLE_CELL {
+                controls.push(ui::Control { kind: ui::WIDGET_LABEL, role: roles::TEXT_NOTE, grow: 1, text: "Tile", tooltip: "The cell the rule places its tile in" });
+            } else {
+                let chip = ui::Control { kind: ui::WIDGET_BUTTON, role: roles::CHIP, grow: 1, checked: demand == SAME_CELL, text: cell_name(demand), tooltip: "This neighbour: same terrain, nothing painted, or anything. Click for the next" };
+                controls.push(form::on(chip, on_cell, { CELL: cell }));
+            }
+        }
+        out.push(form::Row { label: PATTERN_ROWS()[row], controls: controls });
+    }
+    let held = util::list_or_empty(assetdoc::get(state, [RULES, rule, TRANSFORMS]));
+    for word in [MIRROR, ROTATE] {
+        let on = false;
+        for one in held {
+            on = on || one.as_str() == word;
+        }
+        let mirror = word == MIRROR;
+        let toggle = ui::Control { kind: ui::WIDGET_CHECKBOX, checked: on, tooltip: if mirror { "The pattern also matches mirrored" } else { "The pattern also matches turned a quarter, a half and three quarters" } };
+        out.push(form::Row { label: if mirror { "Mirror" } else { "Rotate" }, controls: [form::on(toggle, on_transform, { WORD: word })] });
+    }
+    out
+}
+
+fn on_cell(state: &mut editor::State, data: any, _value: any) {
+    cycle_cell(state, data[CELL].as_int());
+}
+
+fn on_transform(state: &mut editor::State, data: any, value: any) {
+    set_transform(state, data[WORD].as_str(), value.as_bool());
 }
 
 /// A chip of the strip, by its key; answers whether it was the editor's.
@@ -555,8 +843,16 @@ pub fn pressed(state: &mut editor::State, key: str) -> bool {
         }
     } else if key.starts_with(TERRAIN_CHIP) {
         let at = key.slice(TERRAIN_CHIP.len(), key.len()).parse_int();
-        assetdoc::pick(state, if picked_terrain(state) == at { [] } else { [TERRAINS, at] });
+        let lit = picked_terrain(state) == at && picked_rule(state) < 0;
+        assetdoc::pick(state, if lit { [] } else { [TERRAINS, at] });
         state.viewer.tileset.quarter = 0;
+    } else if key.starts_with(RULE_CHIP) {
+        let at = key.slice(RULE_CHIP.len(), key.len()).parse_int();
+        assetdoc::pick(state, if picked_rule(state) == at { [TERRAINS, picked_terrain(state)] } else { [RULES, at] });
+    } else if key == NEW_RULE {
+        new_rule(state);
+    } else if key == REMOVE_RULE {
+        remove_rule(state);
     } else if key.starts_with(QUARTER_CHIP) {
         state.viewer.tileset.quarter = key.slice(QUARTER_CHIP.len(), key.len()).parse_int();
     } else if key == ORTHOGONAL || key == ISOMETRIC || key == HEX {
