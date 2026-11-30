@@ -830,6 +830,78 @@ fn system_of(faces: &[FontFace], locale: &str) -> (FontSystem, Tweaks, HashMap<f
     (system, tweaks, face_of_id)
 }
 
+/// What one face file is, for a font viewer: its family and style, its
+/// weight, its vertical metrics as fractions of the em, how many glyphs and
+/// characters it holds, the OpenType features its layout tables name, and the
+/// characters it maps, in code point order.
+pub struct FaceFacts {
+    pub family: String,
+    pub style: String,
+    pub weight: f32,
+    pub italic: bool,
+    pub monospace: bool,
+    pub ascent: f32,
+    pub descent: f32,
+    pub line_gap: f32,
+    pub glyphs: u32,
+    pub features: Vec<String>,
+    pub characters: Vec<char>,
+}
+
+impl FaceFacts {
+    /// The facts of `data`, a face file's bytes; none for bytes no face is.
+    #[must_use]
+    pub fn of(data: &[u8]) -> Option<Self> {
+        use skrifa::MetadataProvider as _;
+        use skrifa::raw::TableProvider as _;
+        let face = skrifa::FontRef::new(data).ok()?;
+        let text = |id| {
+            face.localized_strings(id)
+                .english_or_first()
+                .map(|found| found.to_string())
+                .unwrap_or_default()
+        };
+        let metrics = face.metrics(
+            skrifa::instance::Size::unscaled(),
+            skrifa::instance::LocationRef::default(),
+        );
+        let em = f32::from(metrics.units_per_em.max(1));
+        let attributes = face.attributes();
+        let mut features: Vec<String> = Vec::new();
+        let mut take = |list: Option<skrifa::raw::tables::layout::FeatureList<'_>>| {
+            for record in list.iter().flat_map(|list| list.feature_records().to_vec()) {
+                let tag = record.feature_tag().to_string();
+                if !features.contains(&tag) {
+                    features.push(tag);
+                }
+            }
+        };
+        take(face.gsub().ok().and_then(|table| table.feature_list().ok()));
+        take(face.gpos().ok().and_then(|table| table.feature_list().ok()));
+        features.sort();
+        let mut characters: Vec<char> = face
+            .charmap()
+            .mappings()
+            .filter_map(|(code, _)| char::from_u32(code))
+            .collect();
+        characters.sort_unstable();
+        characters.dedup();
+        Some(Self {
+            family: text(skrifa::string::StringId::FAMILY_NAME),
+            style: text(skrifa::string::StringId::SUBFAMILY_NAME),
+            weight: attributes.weight.value(),
+            italic: attributes.style != skrifa::attribute::Style::Normal,
+            monospace: metrics.is_monospace,
+            ascent: metrics.ascent / em,
+            descent: -metrics.descent / em,
+            line_gap: metrics.leading / em,
+            glyphs: u32::from(metrics.glyph_count),
+            features,
+            characters,
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -905,77 +977,5 @@ mod tests {
         let size = crate::TextState::new(&faces, "en-US")
             .measure(&crate::Request::new("measure me", 24.0));
         assert!(size.x > 0.0, "measured no width");
-    }
-}
-
-/// What one face file is, for a font viewer: its family and style, its
-/// weight, its vertical metrics as fractions of the em, how many glyphs and
-/// characters it holds, the OpenType features its layout tables name, and the
-/// characters it maps, in code point order.
-pub struct FaceFacts {
-    pub family: String,
-    pub style: String,
-    pub weight: f32,
-    pub italic: bool,
-    pub monospace: bool,
-    pub ascent: f32,
-    pub descent: f32,
-    pub line_gap: f32,
-    pub glyphs: u32,
-    pub features: Vec<String>,
-    pub characters: Vec<char>,
-}
-
-impl FaceFacts {
-    /// The facts of `data`, a face file's bytes; none for bytes no face is.
-    #[must_use]
-    pub fn of(data: &[u8]) -> Option<Self> {
-        use skrifa::MetadataProvider as _;
-        use skrifa::raw::TableProvider as _;
-        let face = skrifa::FontRef::new(data).ok()?;
-        let text = |id| {
-            face.localized_strings(id)
-                .english_or_first()
-                .map(|found| found.to_string())
-                .unwrap_or_default()
-        };
-        let metrics = face.metrics(
-            skrifa::instance::Size::unscaled(),
-            skrifa::instance::LocationRef::default(),
-        );
-        let em = f32::from(metrics.units_per_em.max(1));
-        let attributes = face.attributes();
-        let mut features: Vec<String> = Vec::new();
-        let mut take = |list: Option<skrifa::raw::tables::layout::FeatureList<'_>>| {
-            for record in list.iter().flat_map(|list| list.feature_records().to_vec()) {
-                let tag = record.feature_tag().to_string();
-                if !features.contains(&tag) {
-                    features.push(tag);
-                }
-            }
-        };
-        take(face.gsub().ok().and_then(|table| table.feature_list().ok()));
-        take(face.gpos().ok().and_then(|table| table.feature_list().ok()));
-        features.sort();
-        let mut characters: Vec<char> = face
-            .charmap()
-            .mappings()
-            .filter_map(|(code, _)| char::from_u32(code))
-            .collect();
-        characters.sort_unstable();
-        characters.dedup();
-        Some(Self {
-            family: text(skrifa::string::StringId::FAMILY_NAME),
-            style: text(skrifa::string::StringId::SUBFAMILY_NAME),
-            weight: attributes.weight.value(),
-            italic: attributes.style != skrifa::attribute::Style::Normal,
-            monospace: metrics.is_monospace,
-            ascent: metrics.ascent / em,
-            descent: -metrics.descent / em,
-            line_gap: metrics.leading / em,
-            glyphs: u32::from(metrics.glyph_count),
-            features,
-            characters,
-        })
     }
 }
