@@ -48,6 +48,8 @@ mod rest;
 mod script_api;
 mod sheet;
 mod sprite;
+#[cfg(feature = "window")]
+mod sprite_pixels;
 mod surfaces;
 mod text;
 mod tilemap;
