@@ -28,6 +28,9 @@ const CUT: str = "cut";
 const CUT_ISLANDS: str = "cut_islands";
 const CUT_WIDTH: str = "cut_width";
 const CUT_HEIGHT: str = "cut_height";
+const CUT_MARGIN: str = "cut_margin";
+const CUT_SPACING: str = "cut_spacing";
+const BY_COUNT: str = "by_count";
 const NEW_TAG: str = "new_tag";
 const NEW_SLICE: str = "new_slice";
 const NUMBERS: str = "numbers";
@@ -49,14 +52,18 @@ const MOVE_CENTRE: str = "move_centre";
 const SIZE_CENTRE: str = "size_centre";
 const MOVE_PIVOT: str = "move_pivot";
 
-/// The editor's own state: the mode showing, the cut's cell, whether the
-/// boxes say their numbers, and the slice a drag holds.
+/// The editor's own state: the mode showing, the cut's cell or its count
+/// across and down, its margin and spacing, whether the boxes say their
+/// numbers, and the slice a drag holds.
 pub class SheetState {
     internal mode: str,
     internal frame: int,
     internal bar: transport::Bar,
     internal cut_width: float,
     internal cut_height: float,
+    internal by_count: bool,
+    internal cut_margin: float,
+    internal cut_spacing: float,
     internal numbers: bool,
     internal grab: Grab?,
 }
@@ -72,7 +79,7 @@ pub struct Grab {
 }
 
 pub fn state() -> SheetState {
-    SheetState { mode: FRAMES, frame: 0, bar: transport::Bar { playing: false, looping: true, time: 0.0, length: 0.0 }, cut_width: 32.0, cut_height: 32.0, numbers: true, grab: nil }
+    SheetState { mode: FRAMES, frame: 0, bar: transport::Bar { playing: false, looping: true, time: 0.0, length: 0.0 }, cut_width: 32.0, cut_height: 32.0, by_count: false, cut_margin: 0.0, cut_spacing: 0.0, numbers: true, grab: nil }
 }
 
 /// The texture the sheet cuts, as a path `fs` reads, or "".
@@ -89,10 +96,17 @@ pub fn chips(state: editor::State) -> strip::Groups {
         strip::chip(TAGS, "Tags", held.mode == TAGS, "Runs of frames that play as one"),
         strip::chip(SLICES, "Slices", held.mode == SLICES, "Regions on a frame: a hitbox, a nine-patch"),
     ];
-    groups.toggles = [strip::chip(NUMBERS, "Numbers", held.numbers, "Number each frame")];
+    groups.toggles = [
+        strip::chip(NUMBERS, "Numbers", held.numbers, "Number each frame"),
+        strip::chip(BY_COUNT, "By count", held.by_count, "Cut by how many cells go across and down, not by a cell's size"),
+    ];
+    let across = if held.by_count { "Cells across the texture" } else { "The cut's cell width, in pixels" };
+    let down = if held.by_count { "Cells down the texture" } else { "The cut's cell height, in pixels" };
     groups.options = [
-        strip::number(CUT_WIDTH, "The cut's cell width, in pixels", held.cut_width),
-        strip::number(CUT_HEIGHT, "The cut's cell height, in pixels", held.cut_height),
+        strip::number(CUT_WIDTH, across, held.cut_width),
+        strip::number(CUT_HEIGHT, down, held.cut_height),
+        strip::Number { key: CUT_MARGIN, tooltip: "Pixels left clear round the texture's edge", value: held.cut_margin, min: 0.0, prefix: "Margin" },
+        strip::Number { key: CUT_SPACING, tooltip: "Pixels between one cell and the next", value: held.cut_spacing, min: 0.0, prefix: "Spacing" },
     ];
     groups.view = [
         strip::chip(CUT, "Cut", false, "Lay frames over the texture, a cell each"),
@@ -320,6 +334,8 @@ pub fn pressed(state: &mut editor::State, key: str) -> bool {
         held.mode = key;
     } else if key == NUMBERS {
         held.numbers = !held.numbers;
+    } else if key == BY_COUNT {
+        held.by_count = !held.by_count;
     } else if key == CUT {
         cut(state);
     } else if key == CUT_ISLANDS {
@@ -340,29 +356,38 @@ pub fn option(state: &mut editor::State, key: str, value: float) -> bool {
         state.viewer.sheet.cut_width = math::max(1.0, value);
     } else if key == CUT_HEIGHT {
         state.viewer.sheet.cut_height = math::max(1.0, value);
+    } else if key == CUT_MARGIN {
+        state.viewer.sheet.cut_margin = math::max(0.0, value);
+    } else if key == CUT_SPACING {
+        state.viewer.sheet.cut_spacing = math::max(0.0, value);
     } else {
         return false;
     }
     true
 }
 
-/// Frames laid over the whole texture, a cell each, left to right then down,
-/// as one undo.
+/// Frames laid over the whole texture inside its margin, a cell each, left
+/// to right then down, as one undo. The two numbers are a cell's size, or
+/// with By count how many go across and down.
 pub fn cut(state: &mut editor::State) {
     let path = texture_path(state);
     if path == "" {
         log::warn("the sheet names no texture to cut: set its texture first");
         return;
     }
+    let held = state.viewer.sheet;
     let pixels = render::texture_size(path);
-    let width = state.viewer.sheet.cut_width;
-    let height = state.viewer.sheet.cut_height;
-    let across = math::floor(pixels.x / width) as int;
-    let down = math::floor(pixels.y / height) as int;
+    let margin = held.cut_margin;
+    let gap = held.cut_spacing;
+    let inside = vec2(pixels.x - 2.0 * margin, pixels.y - 2.0 * margin);
+    let across = if held.by_count { held.cut_width as int } else { math::floor((inside.x + gap) / (held.cut_width + gap)) as int };
+    let down = if held.by_count { held.cut_height as int } else { math::floor((inside.y + gap) / (held.cut_height + gap)) as int };
+    let width = if held.by_count { math::floor((inside.x - gap * (across - 1) as float) / across as float) } else { held.cut_width };
+    let height = if held.by_count { math::floor((inside.y - gap * (down - 1) as float) / down as float) } else { held.cut_height };
     let frames: [any] = [];
     for row in 0..down {
         for column in 0..across {
-            frames.push({ RECT: [column as float * width, row as float * height, width, height], DURATION: DEFAULT_DURATION });
+            frames.push({ RECT: [margin + column as float * (width + gap), margin + row as float * (height + gap), width, height], DURATION: DEFAULT_DURATION });
         }
     }
     assetdoc::set(state, [FRAMES], frames);

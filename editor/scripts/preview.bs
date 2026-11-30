@@ -1,0 +1,137 @@
+// The strip over a material, a camera's effects and a multimesh: the shape a
+// material sits on, the light's turn, a chip per pass, and Preview, which
+// opens the asset as a scene of its own built from these.
+
+use assetdoc;
+use documents;
+use editor;
+use model;
+use strip;
+use util;
+use words::asset_types;
+
+/// The shapes a material previews on; `documents::QUAD` draws it in 2D.
+pub const SPHERE: str = "sphere";
+pub const BOX: str = "box";
+pub const PLANE: str = "plane";
+pub const OPEN: str = "preview";
+/// The light's turn about the vertical, in degrees: a number on the strip.
+pub const LIGHT: str = "light";
+/// A pass chip's key is this and the pass's name.
+pub const PASS_CHIP: str = "pass:";
+const FULL_TURN: float = 360.0;
+
+/// What the previews are drawn with: the material's shape, the light's turn,
+/// and the passes held off, a list by the effects file they belong to.
+pub class PreviewState {
+    internal shape: str,
+    internal light: float,
+    internal off: any,
+}
+
+pub fn state() -> PreviewState {
+    PreviewState { shape: SPHERE, light: documents::LIGHT_TURN, off: {} }
+}
+
+/// How the preview of `rel` is drawn now.
+pub fn look(state: editor::State, rel: str) -> documents::Look {
+    let held = state.viewer.preview;
+    documents::Look { shape: held.shape, light: held.light, off: passes_off(state, documents::previewed(rel)) }
+}
+
+/// The passes of an effects file held off in its preview.
+pub fn passes_off(state: editor::State, rel: str) -> [str] {
+    let out: [str] = [];
+    for one in util::list_or_empty(state.viewer.preview.off[rel]) {
+        out.push(one.as_str());
+    }
+    out
+}
+
+/// The strip's chips over a material or a camera's effects, beside `groups`.
+pub fn chips(state: editor::State, groups: strip::Groups) -> strip::Groups {
+    let own = state.asset.type;
+    let held = state.viewer.preview;
+    if own == asset_types::MATERIAL {
+        let shape = held.shape;
+        groups.modes = [
+            strip::chip(SPHERE, "Sphere", shape == SPHERE, "Preview on a sphere"),
+            strip::chip(BOX, "Cube", shape == BOX, "Preview on a cube"),
+            strip::chip(PLANE, "Plane", shape == PLANE, "Preview on a plane"),
+            strip::chip(documents::QUAD, "Quad", shape == documents::QUAD, "Preview as a 2D rectangle, as a sprite or a shape draws it"),
+        ];
+        if shape != documents::QUAD {
+            groups.options = [strip::Number { key: LIGHT, tooltip: "The light's turn about the vertical; drag to turn it", value: held.light, min: 0.0, max: FULL_TURN, prefix: "Light", suffix: "°" }];
+        }
+        groups.view = [strip::chip(OPEN, "Preview", false, "Open the material on its shape, lit, in a tab of its own")];
+    } else if own == asset_types::MULTIMESH {
+        groups.view = [strip::chip(OPEN, "Preview", false, "Open the mesh at each of its instances, lit, in a tab of its own")];
+    } else if own == asset_types::CAMERA_EFFECTS {
+        let off = passes_off(state, state.asset.rel);
+        for pass in util::list_or_empty(assetdoc::get(state, [documents::POST])) {
+            let name = pass.as_str();
+            groups.toggles.push(strip::chip(PASS_CHIP + name, name, !util::contains(off, name), "The {name} pass in the preview; off leaves the file as it is"));
+        }
+        groups.view = [strip::chip(OPEN, "Preview", false, "Open a stock scene seen through these effects")];
+    }
+    groups
+}
+
+/// Whether an asset type opens a preview scene from its strip.
+pub fn previews(type_name: str) -> bool {
+    type_name == asset_types::MATERIAL || type_name == asset_types::CAMERA_EFFECTS || type_name == asset_types::MULTIMESH
+}
+
+/// A chip of the strip pressed; answers whether it was one of these.
+pub fn pressed(state: &mut editor::State, key: str) -> bool {
+    let own = state.asset.type;
+    if !assetdoc::showing(state) || !previews(own) {
+        return false;
+    }
+    let held = state.viewer.preview;
+    if key == SPHERE || key == BOX || key == PLANE || key == documents::QUAD {
+        held.shape = key;
+    } else if key.starts_with(PASS_CHIP) {
+        flip_pass(state, key.slice(PASS_CHIP.len(), key.len()));
+    } else if key == OPEN {
+        open(state, state.file_rel);
+    } else {
+        return false;
+    }
+    true
+}
+
+/// A number of the strip moved; answers whether it was the light's.
+pub fn option(state: &mut editor::State, key: str, value: float) -> bool {
+    if key != LIGHT {
+        return false;
+    }
+    state.viewer.preview.light = math::clamp(value, 0.0, FULL_TURN);
+    true
+}
+
+/// Open `rel`'s preview, built afresh from the strip: one already open was
+/// built from what the strip said then.
+pub fn open(state: &mut editor::State, rel: str) {
+    let shown = rel + documents::PREVIEW;
+    let id = documents::scene_id(shown);
+    if documents::is_open(state, id) {
+        documents::drop_doc(state, id);
+    }
+    model::open_scene(state, shown);
+}
+
+fn flip_pass(state: &mut editor::State, name: str) {
+    let rel = state.asset.rel;
+    let was = passes_off(state, rel);
+    let kept: [str] = [];
+    for one in was {
+        if one != name {
+            kept.push(one);
+        }
+    }
+    if !util::contains(was, name) {
+        kept.push(name);
+    }
+    state.viewer.preview.off[rel] = kept;
+}

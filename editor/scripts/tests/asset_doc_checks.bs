@@ -8,12 +8,15 @@ use center;
 use dock;
 use documents;
 use editor;
+use fontfacts;
+use importer;
 use inspector;
 use modelplay;
 use selftest;
 use sheetedit;
 use shell;
 use strip;
+use tests::frame_checks;
 use themeedit;
 use themewin;
 use tilesetedit;
@@ -37,6 +40,11 @@ const FULL: str = "full";
 const PICTURE: str = "interface/assets/cursor.png";
 const COPIED: str = "selftest-sheet.png";
 const CELL: float = 8.0;
+const BY_COUNT: str = "by_count";
+const CUT_WIDTH: str = "cut_width";
+const CUT_HEIGHT: str = "cut_height";
+const CUT_MARGIN: str = "cut_margin";
+const CUT_SPACING: str = "cut_spacing";
 const SLICES: str = "slices";
 const SLICE: str = "slice";
 const RECT: str = "rect";
@@ -53,7 +61,15 @@ const VIEWER: str = "Editor/Shell/Body/Centre/UpperRow/Stack/Upper/Work/Canvas/S
 const SHOWN: str = "/Body/Main/Picture/Stage/Frame/Shown";
 const LARGE: str = "/Body/Main/Sample/Column/Large";
 const LIGATURES: str = "liga";
+const SCRIPTS_ROW: str = "Scripts";
+const LATIN: str = "Latin";
+const CYRILLIC: str = "Cyrillic";
+const SECOND_PAGE: str = "hero_1.png";
+const BITMAP_FACE: str = "info face=\"Hero\" size=32\ncommon lineHeight=36 pages=2\npage id=0 file=\"hero_0.png\"\npage id=1 file=\"hero_1.png\"\nchars count=0\n";
 const MIP_ROW: str = "Mip level";
+const FILTER_ROW: str = "Filter";
+const FILTER: str = "filter";
+const NEAREST: str = "nearest";
 const SOUND: str = "sound/audio/thud.wav";
 const SOUND_COPY: str = "selftest-sound.wav";
 const MODEL: str = "rig3d/models/column.glb";
@@ -73,6 +89,7 @@ pub fn asset_docs(state: &mut editor::State) {
     selftest::check(types.len() > 10, "New offers every registered type ({types.len()})");
     record_type(state);
     text_beside(state);
+    frame_checks::frame(state);
     let examples = project::examples_directory();
     if examples == nil {
         log::info("script: asset_docs skip, no examples beside this build for the sheets");
@@ -82,9 +99,10 @@ pub fn asset_docs(state: &mut editor::State) {
     sprite_sheet(state);
     tile_set(state);
     image_view(state);
-    fs::remove(state.game_root + "/" + COPIED);
     fs::copy(examples.unwrap() + "/" + FACE, state.game_root + "/" + FACE_COPY);
     font_features(state);
+    frame_checks::seen(state, COPIED, FACE_COPY);
+    fs::remove(state.game_root + "/" + COPIED);
     fs::remove(state.game_root + "/" + FACE_COPY);
     sound_loop(state, examples.unwrap());
     model_clips(state, examples.unwrap());
@@ -132,13 +150,14 @@ fn sprite_sheet(state: &mut editor::State) {
     dock::new_asset(state, asset_types::SPRITE_SHEET);
     let rel = state.file_rel;
     assetdoc::set(state, [TEXTURE], COPIED);
-    sheetedit::option(state, "cut_width", CELL);
-    sheetedit::option(state, "cut_height", CELL);
+    sheetedit::option(state, CUT_WIDTH, CELL);
+    sheetedit::option(state, CUT_HEIGHT, CELL);
     sheetedit::cut(state);
     let pixels = render::texture_size(state.game_root + "/" + COPIED);
     let expected = (math::floor(pixels.x / CELL) * math::floor(pixels.y / CELL)) as int;
     let frames = assetdoc::get(state, [FRAMES]);
     selftest::check(frames != nil && frames.len() == expected, "Cut lays a frame a cell ({expected} of {CELL as int} pixels)");
+    cut_by_count(state, pixels);
     sheetedit::clicked(state, vec2(1.0, 1.0));
     selftest::check(state.asset.focus.len() == 2 && state.asset.focus[1].as_int() == 0, "a click picks the frame under it");
     inspector::refill(state);
@@ -148,6 +167,29 @@ fn sprite_sheet(state: &mut editor::State) {
     slice_drags(state);
     documents::close(state, documents::file_id(rel));
     fs::remove(state.game_root + "/" + rel);
+}
+
+// Two by two inside a margin of 1 with 2 between cells, then cut by the
+// cell again for what follows.
+fn cut_by_count(state: &mut editor::State, pixels: Vec2) {
+    sheetedit::pressed(state, BY_COUNT);
+    cut_numbers(state, 2.0, 2.0, 1.0, 2.0);
+    sheetedit::cut(state);
+    let frames = util::list_or_empty(assetdoc::get(state, [FRAMES]));
+    let width = math::floor((pixels.x - 4.0) / 2.0) as int;
+    let height = math::floor((pixels.y - 4.0) / 2.0) as int;
+    let second = if frames.len() > 1 { ints(frames[1][RECT]) } else { "" };
+    selftest::check(frames.len() == 4 && second == "{width + 3} 1 {width} {height}", "By count cuts two by two inside the margin, spaced ({second})");
+    sheetedit::pressed(state, BY_COUNT);
+    cut_numbers(state, CELL, CELL, 0.0, 0.0);
+    sheetedit::cut(state);
+}
+
+fn cut_numbers(state: &mut editor::State, across: float, down: float, margin: float, spacing: float) {
+    sheetedit::option(state, CUT_WIDTH, across);
+    sheetedit::option(state, CUT_HEIGHT, down);
+    sheetedit::option(state, CUT_MARGIN, margin);
+    sheetedit::option(state, CUT_SPACING, spacing);
 }
 
 // One drag each on a slice, its pivot, its centre's corner, its centre and
@@ -298,6 +340,9 @@ fn image_view(state: &mut editor::State) {
         viewer::strip_pressed(state, strip::VIEW, viewer::MIP_CHIP);
     }
     selftest::check(shown.widget_image.mip_level == 0, "and past the last level it is the picture again");
+    importer::write(state, COPIED, FILTER, NEAREST);
+    selftest::check(fact(state, FILTER_ROW) == NEAREST, "the Inspector says the filter the sidecar reads it with ({fact(state, FILTER_ROW)})");
+    importer::write(state, COPIED, FILTER);
     documents::close(state, documents::file_id(COPIED));
 }
 
@@ -316,6 +361,10 @@ fn font_features(state: &mut editor::State) {
     selftest::check(!viewer::feature_on(state, LIGATURES) && shaped.len() == 1 && shaped[0].as_str() == LIGATURES + "=0", "the liga chip turns ligatures off ({util::join(shaped, " ")})");
     viewer::strip_pressed(state, strip::TOGGLES, viewer::FEATURE_CHIP + LIGATURES);
     selftest::check(util::list_or_empty(large.widget_text.font_features).len() == 0, "and on again");
+    let covered = fact(state, SCRIPTS_ROW);
+    selftest::check(covered.contains(LATIN) && covered.contains(CYRILLIC), "the Inspector names the scripts the face covers ({covered})");
+    let pages = fontfacts::fnt_pages(BITMAP_FACE);
+    selftest::check(pages.len() == 2 && pages[1] == SECOND_PAGE, "a bitmap face's pages are read off its page lines ({util::join(pages, ", ")})");
     documents::close(state, documents::file_id(FACE_COPY));
     viewer::fill(state);
 }
