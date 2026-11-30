@@ -189,12 +189,18 @@ impl Power {
                 k::THERMAL.to_string(),
                 maybe(self.thermal.map(|t| Value::Str(t.name().into()))),
             ),
-            (k::LOW_POWER.to_string(), maybe(self.low_power.map(Value::Bool))),
+            (
+                k::LOW_POWER.to_string(),
+                maybe(self.low_power.map(Value::Bool)),
+            ),
             (
                 k::BATTERY.to_string(),
                 maybe(self.battery.map(|b| Value::Num(f64::from(b)))),
             ),
-            (k::CHARGING.to_string(), maybe(self.charging.map(Value::Bool))),
+            (
+                k::CHARGING.to_string(),
+                maybe(self.charging.map(Value::Bool)),
+            ),
         ])
     }
 }
@@ -384,7 +390,11 @@ fn install_power(m: &mut Module<Engine>) {
         "What the device's power says now: iOS and a Mac say how hot it runs and whether Low Power Mode is on, an iPhone its battery too; Android all four (its thermal status from Android 10). Read at the call, so every few seconds and not every frame. Presentation only, like `engine::timings`: nothing records it, so a `fixed_update` must not branch on it.",
     )]);
     m.function(POWER, |eng: &Engine, ()| {
-        Ok(eng.resource::<PlatformState>().borrow_mut().power().to_value())
+        Ok(eng
+            .resource::<PlatformState>()
+            .borrow_mut()
+            .power()
+            .to_value())
     });
 }
 

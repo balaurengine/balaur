@@ -1088,9 +1088,10 @@ mod memory {
         let peak = reached(std::mem::offset_of!(task_vm_info, ledger_phys_footprint_peak) + 8)
             .then(|| u64::try_from(info.ledger_phys_footprint_peak).ok())
             .flatten();
-        let graphics = reached(std::mem::offset_of!(task_vm_info, ledger_tag_graphics_footprint) + 8)
-            .then(|| u64::try_from(info.ledger_tag_graphics_footprint).ok())
-            .flatten();
+        let graphics =
+            reached(std::mem::offset_of!(task_vm_info, ledger_tag_graphics_footprint) + 8)
+                .then(|| u64::try_from(info.ledger_tag_graphics_footprint).ok())
+                .flatten();
         // Zero where the OS sets no limit: a Mac.
         let left = reached(std::mem::offset_of!(task_vm_info, limit_bytes_remaining) + 8)
             .then_some(info.limit_bytes_remaining)

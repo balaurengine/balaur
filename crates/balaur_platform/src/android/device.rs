@@ -200,7 +200,11 @@ pub(crate) fn power() -> crate::device::Power {
     let read = super::with_activity(|env, activity| {
         let mut power = crate::device::Power::default();
         let sdk = env
-            .get_static_field(jni_str!("android/os/Build$VERSION"), jni_str!("SDK_INT"), jni_sig!("I"))?
+            .get_static_field(
+                jni_str!("android/os/Build$VERSION"),
+                jni_str!("SDK_INT"),
+                jni_sig!("I"),
+            )?
             .i()?;
         let manager = system_service(env, activity, "power")?;
         if !manager.is_null() {
@@ -210,7 +214,12 @@ pub(crate) fn power() -> crate::device::Power {
             );
             if sdk >= THERMAL_SDK {
                 let status = env
-                    .call_method(&manager, jni_str!("getCurrentThermalStatus"), jni_sig!("()I"), &[])?
+                    .call_method(
+                        &manager,
+                        jni_str!("getCurrentThermalStatus"),
+                        jni_sig!("()I"),
+                        &[],
+                    )?
                     .i()?;
                 power.thermal = Some(thermal(status));
             }

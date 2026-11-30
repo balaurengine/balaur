@@ -521,7 +521,10 @@ fn gpu() -> Value {
         .join(" ");
     Value::Map(vec![
         (NAME.to_string(), Value::text(&info.name)),
-        (BACKEND.to_string(), Value::text(info.backend.to_string().to_lowercase())),
+        (
+            BACKEND.to_string(),
+            Value::text(info.backend.to_string().to_lowercase()),
+        ),
         (KIND.to_string(), Value::text(kind)),
         (DRIVER.to_string(), Value::text(&driver)),
     ])
