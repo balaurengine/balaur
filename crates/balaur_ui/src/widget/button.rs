@@ -340,11 +340,11 @@ pub(crate) fn sensor(
 /// row of a list, framed only when picked or under the pointer.
 pub(crate) fn text_button(
     ui: &mut egui::Ui,
-    text: egui::RichText,
+    text: impl Into<egui::WidgetText>,
     selected: Option<bool>,
 ) -> egui::Response {
     let pad = ui.spacing().button_padding;
-    let galley = egui::WidgetText::from(text).into_galley(
+    let galley = text.into().into_galley(
         ui,
         None,
         ui.available_width() - 2.0 * pad.x,

@@ -427,6 +427,10 @@ pub(crate) mod words {
     pub(crate) const HIDDEN: &str = "hidden";
     /// Where `ui::click` lands on a `view`.
     pub(crate) const AT: &str = "at";
+    /// The option `ui::click` picks on a `text_field`, and what
+    /// `option_picked` says of one: its words and its index.
+    pub(crate) const OPTION: &str = "option";
+    pub(crate) const INDEX: &str = "index";
     /// What `view_pointer` says: what the pointer did, the wheel's turn and
     /// what it is counted in, and where a drag began and how far it moved.
     pub(crate) mod view_pointer {
@@ -436,13 +440,13 @@ pub(crate) mod words {
         pub(crate) const MOVE: &str = "move";
         pub(crate) const WHEEL: &str = "wheel";
         pub(crate) const PINCH: &str = "pinch";
+        pub(crate) const DRAG: &str = "drag";
+        pub(crate) const START: &str = "start";
+        pub(crate) const DELTA: &str = "delta";
         pub(crate) const PIXEL: &str = "pixel";
         pub(crate) const LINE: &str = "line";
         pub(crate) const PAGE: &str = "page";
     }
-        pub(crate) const DRAG: &str = "drag";
-        pub(crate) const START: &str = "start";
-        pub(crate) const DELTA: &str = "delta";
 
     pub(crate) mod general {
         pub(crate) const UI: &str = "ui";
