@@ -719,7 +719,7 @@ pub(crate) fn button(
     let ink = if widget.text_color[3] > 0.0 {
         color
     } else {
-        style.text_color.unwrap_or(color)
+        style.text_color.map_or(color, |ink| style.inked(ink))
     };
     paint_face(ui, (at, index), &face, response.rect, ink, &style, pad);
     if response.clicked() {

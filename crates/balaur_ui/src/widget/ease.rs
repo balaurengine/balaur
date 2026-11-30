@@ -228,11 +228,21 @@ impl Style {
         made
     }
 
+    /// The words' ink with the node's `text_over` laid over it.
+    #[must_use]
+    pub(crate) fn inked(&self, ink: Color32) -> Color32 {
+        self.text_over.map_or(ink, |over| ink.blend(over))
+    }
+
     /// The node's `fill_over` blended into the fill and each gradient stop,
-    /// and its own shadow cast with the shadows, as one more of CSS's list:
-    /// all of them with no `patch`, else only what `patch` states.
+    /// its `stroke_over` into the edge, and its own shadow cast with the
+    /// shadows, as one more of CSS's list: all of them with no `patch`, else
+    /// only what `patch` states.
     pub(crate) fn lay_own(&mut self, patch: Option<&Self>) {
         let states = |part: fn(&Self) -> bool| patch.is_none_or(part);
+        if let Some(over) = self.stroke_over.filter(|_| states(|p| p.stroke.is_some())) {
+            self.stroke = Some(self.stroke.map_or(over, |stroke| stroke.blend(over)));
+        }
         if let Some(over) = self.fill_over {
             if states(|p| p.fill.is_some()) {
                 self.fill = Some(self.fill.map_or(over, |fill| fill.blend(over)));

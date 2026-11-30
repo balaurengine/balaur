@@ -258,6 +258,8 @@ pub struct Style {
     /// beside its role's, never a theme's: laid again over whatever a state
     /// table puts in their place, as an inline style over `:hover`.
     pub fill_over: Option<Color32>,
+    pub stroke_over: Option<Color32>,
+    pub text_over: Option<Color32>,
     pub own_shadow: Option<Shadow>,
 }
 
@@ -408,6 +410,8 @@ impl Style {
             rotation: self.rotation.or(base.rotation),
             rotation_y: self.rotation_y.or(base.rotation_y),
             fill_over: self.fill_over.or(base.fill_over),
+            stroke_over: self.stroke_over.or(base.stroke_over),
+            text_over: self.text_over.or(base.text_over),
             own_shadow: self.own_shadow.or(base.own_shadow),
         }
     }
@@ -763,6 +767,8 @@ fn style_of(body: &toml::Table, tokens: &Tokens) -> Style {
         rotation_y: number(k::ROTATION_Y),
         // A node's own, never a theme's.
         fill_over: None,
+        stroke_over: None,
+        text_over: None,
         own_shadow: None,
     }
 }
@@ -971,6 +977,8 @@ pub(crate) fn styled(theme: &WidgetTheme, widget: &Widget, words: Words) -> Rc<S
         && !bordered
         && weighed.is_none()
         && widget.fill_over[3] <= 0.0
+        && widget.stroke_over[3] <= 0.0
+        && widget.text_over[3] <= 0.0
         && widget.shadow_color[3] <= 0.0
     {
         return settled;
@@ -993,9 +1001,10 @@ pub(crate) fn styled(theme: &WidgetTheme, widget: &Widget, words: Words) -> Rc<S
         style.radius = Some(widget.radius);
         style.round = None;
     }
-    if widget.fill_over[3] > 0.0 {
-        style.fill_over = Some(crate::widget::node::rgba_color(widget.fill_over));
-    }
+    let laid = |over: [f32; 4]| (over[3] > 0.0).then(|| crate::widget::node::rgba_color(over));
+    style.fill_over = laid(widget.fill_over);
+    style.stroke_over = laid(widget.stroke_over);
+    style.text_over = laid(widget.text_over);
     if widget.shadow_color[3] > 0.0 {
         let [x, y, blur, spread] = widget.shadow;
         style.own_shadow = Some(Shadow {
@@ -1059,6 +1068,7 @@ pub(crate) fn face(
             .or_else(|| theme.token(t::TEXT_DEFAULT))
             .unwrap_or(DEFAULT_INK)
     };
+    let ink = style.inked(ink);
     let size = if widget.font_size > 0.0 {
         widget.font_size
     } else {

@@ -392,6 +392,12 @@ pub(crate) struct WidgetProperties {
     /// A colour laid over the fill or the gradient at its own alpha, in every state, as `#rrggbbaa` or channels: what a tween fades in or out, a row's flash or a missed key's red; fully transparent lays nothing
     #[property(color, default = [0.0, 0.0, 0.0, 0.0], group = "paint")]
     pub(crate) fill_over: [f32; 4],
+    /// A colour laid over the edge at its own alpha, in every state, as `fill_over` over the fill: a missed key's edge held in its red, then eased out by a tween; fully transparent lays nothing
+    #[property(color, default = [0.0, 0.0, 0.0, 0.0], group = "paint")]
+    pub(crate) stroke_over: [f32; 4],
+    /// A colour laid over the words' ink at its own alpha, in every state, as `fill_over` over the fill; fully transparent lays nothing
+    #[property(color, default = [0.0, 0.0, 0.0, 0.0], group = "paint")]
+    pub(crate) text_over: [f32; 4],
     /// A shadow this one widget casts beside its role's, in every state, `[x, y, blur, spread]` in design pixels, in `shadow_color`: what a tween grows, a ring opening out of an edge
     #[property(default = [0.0, 0.0, 0.0, 0.0], group = "paint")]
     pub(crate) shadow: [f32; 4],

@@ -1,7 +1,7 @@
 //! A node's `offset`, `scale` and `rotation`, CSS's `translate`, `scale` and
-//! `rotate`, and what a tween eases beside them: a colour over its fill, a
-//! shadow of its own, a box that cuts what it holds. What it draws moves,
-//! grows and turns; its box and what sits beside it stay.
+//! `rotate`, and what a tween eases beside them: a colour over its fill, its
+//! edge or its words, a shadow of its own, a box that cuts what it holds.
+//! What it draws moves, grows and turns; its box and what sits beside it stay.
 
 use crate::support::{add_widget, app, glyphs, painted, pass, settle};
 
@@ -227,6 +227,72 @@ fn a_fill_over_is_laid_on_the_fill_at_its_alpha() {
     assert!(
         !none.iter().any(|c| c.r() > 100 && c.g() < 10),
         "nothing laid: {none:?}"
+    );
+}
+
+/// Every edge a pass strokes and every ink it draws words in.
+fn edges_and_inks(out: &egui::FullOutput) -> (Vec<egui::Color32>, Vec<egui::Color32>) {
+    fn walk(shape: &egui::Shape, edges: &mut Vec<egui::Color32>, inks: &mut Vec<egui::Color32>) {
+        match shape {
+            egui::epaint::Shape::Rect(rect) => edges.push(rect.stroke.color),
+            egui::epaint::Shape::Path(path) => {
+                if let egui::epaint::ColorMode::Solid(color) = path.stroke.color {
+                    edges.push(color);
+                }
+            }
+            // Words are drawn as the font atlas's glyphs.
+            egui::epaint::Shape::Mesh(mesh) if mesh.texture_id != egui::TextureId::default() => {
+                inks.extend(mesh.vertices.iter().map(|v| v.color));
+            }
+            egui::epaint::Shape::Vec(inner) => inner.iter().for_each(|one| walk(one, edges, inks)),
+            _ => {}
+        }
+    }
+    let (mut edges, mut inks) = (Vec::new(), Vec::new());
+    for clipped in &out.shapes {
+        walk(&clipped.shape, &mut edges, &mut inks);
+    }
+    (edges, inks)
+}
+
+// A missed key: its edge and its words held in a colour laid over its own,
+// as `fill_over` lays one over its fill, and nothing laid at alpha 0.
+#[test]
+fn a_stroke_over_and_a_text_over_are_laid_on_the_edge_and_the_words() {
+    let red_half = |c: &egui::Color32| c.r() > 100 && c.r() < 255 && c.g() < 10 && c.b() < 10;
+    let (_dir, laid) = app();
+    add_widget(
+        &laid,
+        &toml::toml! { kind = "button" text = "Go" x = 100.0 y = 100.0 width = 60.0 height = 40.0 fill = "#ffffff" stroke = "#000000" text_color = [0.0, 0.0, 0.0, 1.0] stroke_over = [1.0, 0.0, 0.0, 0.5] text_over = [1.0, 0.0, 0.0, 0.5] }
+            .into(),
+    );
+    let ctx = egui::Context::default();
+    settle(&laid, &ctx);
+    let (edges, inks) = edges_and_inks(&pass(&laid, &ctx, vec![]));
+    assert!(
+        edges.iter().any(red_half),
+        "black edge half under red: {edges:?}"
+    );
+    assert!(
+        inks.iter().any(red_half),
+        "black words half under red: {inks:?}"
+    );
+    let (_dir, app) = app();
+    add_widget(
+        &app,
+        &toml::toml! { kind = "button" text = "Go" x = 100.0 y = 100.0 width = 60.0 height = 40.0 fill = "#ffffff" stroke = "#000000" text_color = [0.0, 0.0, 0.0, 1.0] stroke_over = [1.0, 0.0, 0.0, 0.0] text_over = [1.0, 0.0, 0.0, 0.0] }
+            .into(),
+    );
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let (edges, inks) = edges_and_inks(&pass(&app, &ctx, vec![]));
+    assert!(
+        !edges.iter().chain(&inks).any(|c| c.r() > 100 && c.g() < 10),
+        "nothing laid: {edges:?} {inks:?}"
+    );
+    assert!(
+        inks.iter().any(|c| c.r() < 10 && c.a() == 255),
+        "the words keep their ink: {inks:?}"
     );
 }
 
