@@ -59,7 +59,7 @@ pub fn drawn_box(eng: &Engine) -> Option<(Vec3, Vec3)> {
 }
 
 /// Aim the current 3D camera so the box everything draws fills its frame,
-/// seen from [`FROM`]. False, moving nothing, when there is no such camera,
+/// seen from `FROM`. False, moving nothing, when there is no such camera,
 /// its node has no `transform` to write, or nothing draws.
 pub fn frame_scene(eng: &Engine) -> bool {
     let Some((low, high)) = drawn_box(eng) else {
