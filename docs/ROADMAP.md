@@ -72,7 +72,7 @@ being built, marked `done`, never back in the shipped one.
 | **Theme pairs that follow the system** — Solarized, Gruvbox, Catppuccin and seven more bundled, each a dark and a light half, worn as the system says by default. | 0.2 done | no plan |
 | **An import that does not stop the editor** — a job that writes a few files a frame, a list of what is importing, and an Import button. | 0.2 done | no plan |
 | **The User data dock** — the files a game keeps for its player, saves and prefs among them, opened as trees and edited in place. | 0.2 done | no plan |
-| **Curve editor and onion skin** — tangent handles on keys, and ghosted neighbouring frames in the timeline. | 0.3 | [PLAN-asset-tools.md#animation](PLAN-asset-tools.md#animation) |
+| **Curve editor and onion skin** — tangent handles on keys, and ghosted neighbouring frames in the timeline. | 0.3 done | [PLAN-asset-tools.md#animation](PLAN-asset-tools.md#animation) |
 | **The Physics panel** — every physics component on one panel, and a mesh turned into a hull, convex pieces, voxels or a soft body in one click. | 0.2 done | no plan |
 | **Multiplayer dock and Play as two** — a second instance of the game started from the editor, with each link and its stats in a dock. | 0.4 | [PLAN-multiplayer.md#3-steps](PLAN-multiplayer.md#3-steps) |
 | **The editor in a browser** — native targets exported from a tab, a folder on disk edited in place, and a debugger outside the tab. | 0.6 | [PLAN-web-editor.md](PLAN-web-editor.md) |

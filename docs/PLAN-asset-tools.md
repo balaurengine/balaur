@@ -8,17 +8,12 @@ step builds, and a step starts once its mockup is agreed.
 
 ## What there is
 
-Every step below is built except the four pieces listed below. The frame
+Every step below is built, each with the self-test that holds it. The frame
 (`docs/EDITOR-SCREENS.md` section 4j) is asset documents with their own undo
 (`assetdoc.bs`), the strip the viewport shares (`strip.bs`), the zoom canvas
 (`canvas.bs`), the text beside, and New over `assets::types()`. On it sit
 the viewers, the sheet, tile set and preview editors, the Timeline, the state
 machine graph, the rigging tools and the project's data tables.
-
-What is left, by step:
-
-- **9.** A sound's import sidecar settings beside its waveform.
-- **10.** A model's material opening in its own editor.
 
 ## Rules every asset editor keeps
 
