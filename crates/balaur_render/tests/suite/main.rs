@@ -20,6 +20,8 @@ mod camera;
 #[cfg(feature = "window")]
 mod camera_frame;
 #[cfg(feature = "window")]
+mod drop_shadow;
+#[cfg(feature = "window")]
 mod film;
 mod framing;
 mod light;

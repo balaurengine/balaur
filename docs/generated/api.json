@@ -14300,6 +14300,7 @@
     "convex_decomposition2d": "How the node's `collider2d` cuts its mesh into convex pieces, for a convex_decomposition.",
     "convex_decomposition3d": "How the node's `collider3d` cuts its mesh into convex pieces, for a convex_decomposition or a fit to one.",
     "debug_draw": "A wireframe over every triangle edge of the node's drawing, a point on every vertex, and whether its surface draws at all, for any drawable in either dimension.",
+    "drop_shadow2d": "A blurred copy of the picture the node and its 2D subtree draw, in one colour, laid under them as CSS's `filter: drop-shadow(x y blur color)` lays one: `offset = [0, 0]` with a light `color` is a glow. A shadow under a shadow takes the inner one in, as CSS's chained filters do.",
     "environment": "The scene's atmosphere: `sky`, `ambient_color`, `fog_mode`, `exposure`, `tonemap`, colour grading and how shadows fall. The last `current` one wins; per-view effects stay on `camera.post`, and what the device can afford is `[render]`.",
     "follow2d": "Pulls the node's `body2d` towards the pose of `target` every fixed step, with rapier's PD or PID controller. `node.follow2d.reset()` forgets what a PID summed.",
     "follow3d": "Pulls the node's `body3d` towards the pose of `target` every fixed step, with rapier's PD or PID controller. `node.follow3d.reset()` forgets what a PID summed.",
@@ -14975,6 +14976,11 @@
       "point_size",
       "point_color",
       "point_sizing"
+    ],
+    "drop_shadow2d": [
+      "color",
+      "blur",
+      "offset"
     ],
     "environment": [
       "current",
@@ -16070,6 +16076,10 @@
       "physics"
     ],
     "debug_draw": [
+      "render"
+    ],
+    "drop_shadow2d": [
+      "2d",
       "render"
     ],
     "environment": [
@@ -19371,6 +19381,32 @@
         "description": "Width of a line drawn along every triangle edge; zero draws none. Not on WebGL2",
         "min": 0.0,
         "type": "float"
+      }
+    },
+    "drop_shadow2d": {
+      "blur": {
+        "default": 0.0,
+        "description": "How soft its edge is, in world units: CSS's blur radius, twice the Gaussian's standard deviation; 0 is a sharp copy",
+        "min": 0.0,
+        "type": "float"
+      },
+      "color": {
+        "default": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "description": "The shadow's colour, laid where the picture's alpha is: as channel floats or #rrggbb / #rrggbbaa; transparent lays nothing",
+        "type": "color"
+      },
+      "offset": {
+        "default": [
+          0.0,
+          0.0
+        ],
+        "description": "How far it falls from the picture, [x, y] in world units, y up",
+        "type": "vec2"
       }
     },
     "environment": {

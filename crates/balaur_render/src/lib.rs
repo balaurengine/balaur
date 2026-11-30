@@ -24,6 +24,7 @@ mod config;
 pub mod debug_draw;
 mod debug_view;
 mod draw_2d;
+pub mod drop_shadow;
 pub mod film;
 mod framing;
 mod instancing;
@@ -105,6 +106,7 @@ pub mod world_text;
 pub use boolean::{Boolean2d, Boolean3d, FillRule2d, Operation2d, Operation3d};
 pub use camera::{Camera2d, Camera3d};
 pub use debug_view::{ChannelView, PreviewRequest, ProbeReading, ProbeRequest};
+pub use drop_shadow::DropShadow2d;
 pub use framing::{drawn_box, frame_scene};
 pub use lens::{Lens3d, Projection};
 pub use light::{Light2d, LightKind2d, LitLight2d, Occluder2d, Outline2d};
@@ -196,6 +198,8 @@ mod shader_clock;
 mod shader_material;
 #[cfg(feature = "window")]
 mod shader_material_3d;
+#[cfg(feature = "window")]
+mod shadow_pass;
 #[cfg(feature = "window")]
 mod skinned_2d;
 #[cfg(feature = "window")]
@@ -1095,6 +1099,7 @@ impl balaur_plugin::Plugin for RenderPlugin {
         light3d::register_environment_component(reg);
         reflection::register_reflection_probe_component(reg);
         light::register_occluder2d_component(reg);
+        drop_shadow::register_drop_shadow_component(reg);
         boolean::register_boolean3d_component(reg);
         boolean::register_boolean2d_component(reg);
         multimesh::register_multimesh(reg);

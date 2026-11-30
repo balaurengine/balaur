@@ -362,6 +362,21 @@ How the node's `collider2d` cuts its mesh into convex pieces, for a convex_decom
 </tbody>
 </table>
 
+### `drop_shadow2d`
+
+`2d` · `render` · 3 properties
+
+A blurred copy of the picture the node and its 2D subtree draw, in one colour, laid under them as CSS's `filter: drop-shadow(x y blur color)` lays one: `offset = [0, 0]` with a light `color` is a glow. A shadow under a shadow takes the inner one in, as CSS's chained filters do.
+
+<table>
+<thead><tr><th>property</th><th>type</th><th>default</th><th>description</th></tr></thead>
+<tbody>
+<tr><td><code>color</code></td><td>color</td><td><code>[0.0, 0.0, 0.0, 1.0]</code></td><td>The shadow&#x27;s colour, laid where the picture&#x27;s alpha is: as channel floats or #rrggbb / #rrggbbaa; transparent lays nothing</td></tr>
+<tr><td><code>blur</code></td><td>float</td><td><code>0.0</code></td><td>How soft its edge is, in world units: CSS&#x27;s blur radius, twice the Gaussian&#x27;s standard deviation; 0 is a sharp copy At least 0.0.</td></tr>
+<tr><td><code>offset</code></td><td>vec2</td><td><code>[0.0, 0.0]</code></td><td>How far it falls from the picture, [x, y] in world units, y up</td></tr>
+</tbody>
+</table>
+
 ### `follow2d`
 
 `2d` · `physics` · 12 properties · 1 method

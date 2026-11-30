@@ -337,7 +337,7 @@ crates/balaur_render/src/shader_material_3d.rs	copy-per-item	let (layout, shader
 crates/balaur_render/src/shaders.rs	copy-per-item	.sort_by_cached_key(|decl| declared_name(decl).map(|ident| ident.name().clone()));
 crates/balaur_render/src/sync_2d.rs	copy-per-item	.map(|slot| slot.node.clone())
 crates/balaur_render/src/sync_2d.rs	copy-per-item	.or_else(|| batches.head(entity).map(|run| run.node.clone()))
-crates/balaur_render/src/sync_2d.rs	copy-per-item	.or_else(|| maps.get(&entity).map(|slot| slot.node.clone()))
+crates/balaur_render/src/sync_2d.rs	copy-per-item	.or_else(|| placeable.maps.get(&entity).map(|slot| slot.node.clone()))
 crates/balaur_render/src/sync_2d.rs	copy-per-item	.then(|| node.data().object().map(|object| object.mesh().clone()))
 crates/balaur_script/src/debug.rs	copy-per-item	("function".into(), Value::Str(f.function.clone())),
 crates/balaur_script/src/debug.rs	copy-per-item	("locals".into(), Value::Map(f.locals.clone())),

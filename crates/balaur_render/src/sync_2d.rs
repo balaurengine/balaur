@@ -74,12 +74,14 @@ fn sorted_layers(mut desired: Vec<(i32, f32, Entity)>) -> Vec<(i32, Entity)> {
 }
 
 /// One place in the 2D draw order: a node's own, the holder of what scripts
-/// drew at one `z_index`, or the light map's composite.
+/// drew at one `z_index`, the light map's composite, or the node laying a
+/// `drop_shadow2d` under its subtree.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Placed {
     Node(Entity),
     Layer(i32),
     Composite,
+    Shadow(Entity),
 }
 
 /// The drawing nodes under `root`, in the order they draw: `z_index` first,
@@ -140,6 +142,47 @@ pub(crate) fn arrange(
     out
 }
 
+/// The order with each shadow just before the first node it copies, an outer
+/// shadow before an inner one: under its subtree, and under the shadows in it.
+pub(crate) fn with_shadows(
+    world: &balaur_core::hecs::World,
+    order: Vec<Placed>,
+    shadows: &[Entity],
+) -> Vec<Placed> {
+    if shadows.is_empty() {
+        return order;
+    }
+    let mut placed: HashSet<Entity> = HashSet::new();
+    let mut out = Vec::with_capacity(order.len() + shadows.len());
+    for here in order {
+        if let Placed::Node(entity) = here
+            && placed.len() < shadows.len()
+        {
+            let mut over: Vec<(usize, Entity)> = Vec::new();
+            let mut current = Some(entity);
+            let mut height = 0;
+            while let Some(at) = current {
+                if shadows.contains(&at) && !placed.contains(&at) {
+                    over.push((height, at));
+                }
+                height += 1;
+                current = world
+                    .get::<&balaur_core::scene::Parent>(at)
+                    .ok()
+                    .map(|p| p.0);
+            }
+            // Furthest up first.
+            over.sort_by_key(|(height, _)| std::cmp::Reverse(*height));
+            for (_, shadow) in over {
+                placed.insert(shadow);
+                out.push(Placed::Shadow(shadow));
+            }
+        }
+        out.push(here);
+    }
+    out
+}
+
 /// What the 2D order places beside the sprite slots and runs.
 pub(crate) struct Placeable<'a> {
     pub(crate) maps: &'a HashMap<Entity, crate::tilemap::TilemapSlot>,
@@ -149,6 +192,8 @@ pub(crate) struct Placeable<'a> {
     pub(crate) layers: &'a crate::draw_2d::Layers2d,
     /// The light map's composite, while the scene has a light.
     pub(crate) composite: Option<SceneNode2d>,
+    /// The nodes laying each `drop_shadow2d`.
+    pub(crate) shadows: &'a crate::shadow_pass::Shadows,
     /// What the mirror was told changed this frame.
     pub(crate) dirty: &'a HashSet<Entity>,
 }
@@ -192,7 +237,7 @@ pub(crate) fn order_layer_2d(
     });
     let order = {
         let world = app.engine.world();
-        arrange(
+        let order = arrange(
             nodes,
             layers.indices(),
             |entity| {
@@ -200,7 +245,8 @@ pub(crate) fn order_layer_2d(
                     || crate::lit_2d::lights_itself(&app.engine, &world, entity)
             },
             placeable.composite.is_some(),
-        )
+        );
+        with_shadows(&world, order, &placeable.shadows.entities())
     };
     let kept = order
         .iter()
@@ -216,21 +262,10 @@ pub(crate) fn order_layer_2d(
     let kept = if recut { 0 } else { kept };
     // A node holds its place while the prefix does; the rest is taken off
     // last-first and put back in order, which is the only move kiss3d has.
-    let mut node_of = |placed: &Placed| -> Option<SceneNode2d> {
-        let entity = match *placed {
-            Placed::Layer(z) => return layers.holder(z),
-            Placed::Composite => return placeable.composite.clone(),
-            Placed::Node(entity) => entity,
-        };
-        slots
-            .get(&entity)
-            .map(|slot| slot.node.clone())
-            .or_else(|| maps.get(&entity).map(|slot| slot.node.clone()))
-            .or_else(|| batches.head(entity).map(|run| run.node.clone()))
-            .or_else(|| placeable.text.group_2d(entity))
-            .or_else(|| crate::particles::group_of(placeable.emitters, entity))
-    };
-    let moved: Vec<SceneNode2d> = order[kept..].iter().filter_map(&mut node_of).collect();
+    let moved: Vec<SceneNode2d> = order[kept..]
+        .iter()
+        .filter_map(|placed| node_of(placed, slots, batches, placeable))
+        .collect();
     for mut node in moved.iter().rev().cloned() {
         node.detach();
     }
@@ -238,6 +273,29 @@ pub(crate) fn order_layer_2d(
         scene.add_child(node);
     }
     order_cache.clone_from(&order);
+}
+
+/// The scene node drawing at one place in the order, whichever pass built it.
+pub(crate) fn node_of(
+    placed: &Placed,
+    slots: &HashMap<Entity, Slot2d>,
+    batches: &Batches,
+    placeable: &Placeable<'_>,
+) -> Option<SceneNode2d> {
+    let entity = match *placed {
+        Placed::Layer(z) => return placeable.layers.holder(z),
+        Placed::Composite => return placeable.composite.clone(),
+        Placed::Shadow(entity) => return placeable.shadows.node(entity),
+        Placed::Node(entity) => entity,
+    };
+    // copy: handles onto the scene's nodes, which the order moves.
+    slots
+        .get(&entity)
+        .map(|slot| slot.node.clone())
+        .or_else(|| placeable.maps.get(&entity).map(|slot| slot.node.clone()))
+        .or_else(|| batches.head(entity).map(|run| run.node.clone()))
+        .or_else(|| placeable.text.group_2d(entity))
+        .or_else(|| crate::particles::group_of(placeable.emitters, entity))
 }
 
 /// kiss3d draws 2D nodes in insertion order, so draw order is made explicit
@@ -274,6 +332,7 @@ pub(crate) struct Around {
     drawn: Vec<Entity>,
     layers: Vec<i32>,
     composite: bool,
+    shadows: Vec<Entity>,
 }
 
 impl Around {
@@ -290,6 +349,7 @@ impl Around {
             drawn,
             layers: placeable.layers.indices().collect(),
             composite: placeable.composite.is_some(),
+            shadows: placeable.shadows.entities(),
         }
     }
 }
@@ -321,6 +381,9 @@ pub(crate) struct Batches {
     /// The scale a size held on the screen was last drawn at: a move draws
     /// every one of them again.
     held_at: f32,
+    /// The nodes carrying a `drop_shadow2d` at the last cut: what is under
+    /// one draws alone, so a shadow added or taken away cuts again.
+    shadowed: Vec<Entity>,
 }
 
 impl Batches {
@@ -556,7 +619,9 @@ fn run_key(
     let laid = world
         .get::<&GlobalAppearance>(entity)
         .is_ok_and(|a| crate::laid_over::lays(a.overlay));
-    if laid {
+    // A shadow's pass shows the nodes it copies alone, which a run shared
+    // with nodes outside it would not let it.
+    if laid || crate::drop_shadow::under_a_shadow(world, entity) {
         return None;
     }
     let debug = crate::debug_draw::DebugDraw::of(world, entity);
@@ -702,6 +767,7 @@ pub(crate) fn sync_2d(
     };
     let shape = balaur_core::scene::shape_revision();
     let everything = dirty.all
+        || crate::drop_shadow::shadow_roots(&world) != batches.shadowed
         || relinked
         || channel_changed
         || reloaded
@@ -755,6 +821,7 @@ pub(crate) fn sync_2d(
     }
     let order = draw_order_2d(&world, app.engine.root());
     batches.shape = shape;
+    batches.shadowed = crate::drop_shadow::shadow_roots(&world);
     batches.placing = order
         .iter()
         .filter_map(|&entity| placing_of(app, &world, entity).map(|placing| (entity, placing)))

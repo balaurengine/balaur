@@ -1127,3 +1127,46 @@ duration = 0.5
     let inherited = scene::composed_appearance(&world, claw).overlay;
     near(inherited.w, 0.6, "the claw lays its parent's overlay");
 }
+
+#[test]
+fn a_tween_pulses_a_drop_shadows_blur_and_colour() {
+    let mut app = app();
+    let sail = spawn(&app, "Sail");
+    let params: toml::Value = toml::from_str("color = [1.0, 1.0, 1.0, 0.0]\nblur = 0.1").unwrap();
+    components::add(&app.engine, sail, "drop_shadow2d", Some(&params)).unwrap();
+    start(
+        &app,
+        sail,
+        r#"
+[[steps]]
+property = "drop_shadow2d/blur"
+to = 0.3
+duration = 0.5
+
+[[steps]]
+property = "drop_shadow2d/color"
+to = [0.4, 0.7, 1.0, 0.8]
+duration = 0.5
+"#,
+    );
+    let shadow = |app: &App, key: &str| {
+        components::get(&app.engine, sail, "drop_shadow2d")
+            .and_then(|table| table.get(key).cloned())
+            .unwrap()
+    };
+    tick(&mut app, 15);
+    let blur = balaur_core::components::as_f64(&shadow(&app, "blur")).unwrap() as f32;
+    near(blur, 0.2, "the blur a quarter second in");
+    tick(&mut app, 31);
+    let color: Vec<f64> = shadow(&app, "color")
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(balaur_core::components::as_f64)
+        .collect();
+    near(
+        color[3] as f32,
+        0.4,
+        "the colour's alpha halfway through its step",
+    );
+}

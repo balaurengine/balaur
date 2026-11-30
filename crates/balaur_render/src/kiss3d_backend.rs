@@ -110,6 +110,8 @@ struct Frontend {
     scene_2d: SceneNode2d,
     /// The 2D cameras drawing into `view` widgets, and their surfaces.
     views: crate::view::Views,
+    /// Each `drop_shadow2d`'s picture, as each camera draws it.
+    shadows: crate::shadow_pass::Shadows,
     slots: HashMap<Entity, Slot>,
     slots_2d: HashMap<Entity, Slot2d>,
     batches_2d: crate::sync_2d::Batches,
@@ -169,6 +171,7 @@ impl Frontend {
             scene,
             scene_2d: SceneNode2d::empty(),
             views: crate::view::Views::default(),
+            shadows: crate::shadow_pass::Shadows::default(),
             slots: HashMap::new(),
             slots_2d: HashMap::new(),
             batches_2d: crate::sync_2d::Batches::default(),
@@ -251,21 +254,30 @@ impl Frontend {
         self.layers_2d.want(app);
         let composite = self.light_map.collect(app);
         crate::lit_2d::feed_lights(app);
+        self.shadows.collect(app);
+        let placeable = crate::sync_2d::Placeable {
+            maps: &self.tilemap_slots,
+            text: &self.text,
+            emitters: &self.emitter_slots,
+            layers: &self.layers_2d,
+            composite,
+            shadows: &self.shadows,
+            dirty: &dirty.nodes,
+        };
         crate::sync_2d::order_layer_2d(
             app,
             &mut self.scene_2d,
             &mut self.slots_2d,
             &mut self.batches_2d,
-            &crate::sync_2d::Placeable {
-                maps: &self.tilemap_slots,
-                text: &self.text,
-                emitters: &self.emitter_slots,
-                layers: &self.layers_2d,
-                composite,
-                dirty: &dirty.nodes,
-            },
+            &placeable,
             &mut self.order_2d,
         );
+        let members = self
+            .shadows
+            .members(&app.engine.world(), &self.order_2d, |placed| {
+                crate::sync_2d::node_of(placed, &self.slots_2d, &self.batches_2d, &placeable)
+            });
+        self.shadows.copy(members);
     }
 
     /// One frame: apply what scripts asked for, tick, mirror the world into
@@ -377,6 +389,23 @@ impl Frontend {
         }
         self.frame += 1;
         !app.engine.quit_requested()
+    }
+
+    /// Each shadow as the window's 2D camera draws it, when it draws.
+    async fn shadows_for_window(&mut self, window: &Window, draws_2d: bool) {
+        if !draws_2d {
+            return;
+        }
+        let pair = kiss3d::camera::Camera2d::view_transform_pair(&self.camera_2d);
+        let target = crate::shadow_pass::Target::Window;
+        self.shadows
+            .draw_for(
+                target,
+                pair,
+                (window.width(), window.height()),
+                &mut self.scene_2d,
+            )
+            .await;
     }
 
     /// A screenshot that is due, of the frame just drawn: after the render,
@@ -523,11 +552,14 @@ pub async fn run_windowed_async(
         if !f.step(&mut app, &mut window, dt) {
             break;
         }
-        f.views.render(&app, &mut window, &mut f.scene_2d).await;
+        f.views
+            .render(&app, &mut window, &mut f.scene_2d, &mut f.shadows)
+            .await;
         // The 2D pass is a full-screen load and store of the film whether or
         // not anything draws into it, and the renderer skips it for a scene
         // that is not there or that only views draw.
         let draws_2d = !f.scene_2d.data().children().is_empty() && !views_only(&app);
+        f.shadows_for_window(&window, draws_2d).await;
         let open = window
             .render_chains(
                 Some(&mut f.scene),
@@ -661,10 +693,13 @@ pub fn run_offscreen(mut app: App, title: &str, width: u32, height: u32) -> anyh
                 break;
             }
             in_flight.wait();
-            f.views.render(&app, &mut window, &mut f.scene_2d).await;
+            f.views
+                .render(&app, &mut window, &mut f.scene_2d, &mut f.shadows)
+                .await;
             // After the step, as the windowed loop draws: a capture of frame
             // N is then step N's shell rather than step N-1's.
             let draws_2d = !f.scene_2d.data().children().is_empty() && !views_only(&app);
+            f.shadows_for_window(&window, draws_2d).await;
             let open = window
                 .render_chains(
                     Some(&mut f.scene),

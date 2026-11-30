@@ -168,6 +168,7 @@ pub fn link_everything(eng: &balaur_core::Engine, pack: &balaur_core::Pack) {
     warn("the 2D light map", shaders::light_2d().map(drop));
     warn("2D skinning", shaders::skinned_2d().map(drop));
     warn("the 2D overlay", shaders::overlay_2d().map(drop));
+    warn("the 2D drop shadow", shaders::drop_shadow_2d().map(drop));
     for morph in [false, true] {
         warn("3D skinning", shaders::skinned_3d(morph).map(drop));
         for vertex_color in [false, true] {

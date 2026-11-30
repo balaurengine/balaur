@@ -109,13 +109,14 @@ fn wanted(app: &App) -> Vec<Wanted> {
 
 impl Views {
     /// Render each view's camera into its widget's box, as the layout last
-    /// put it; a view whose widget is not drawn, or whose camera is gone,
-    /// lets its surface go.
+    /// put it, each shadow drawn as that camera sees it first; a view whose
+    /// widget is not drawn, or whose camera is gone, lets its surface go.
     pub(crate) async fn render(
         &mut self,
         app: &App,
         window: &mut Window,
         scene_2d: &mut SceneNode2d,
+        shadows: &mut crate::shadow_pass::Shadows,
     ) {
         for texture in self.retired.drain(..) {
             window.unregister_egui_texture(texture);
@@ -181,6 +182,10 @@ impl Views {
             // would: no tonemap unless the scene's `environment` asks for one.
             *held.surface.window_mut().hdr_settings_mut() = *window.hdr_settings();
             let mut camera = ViewCamera::new(want.center, zoom, size);
+            let target = crate::shadow_pass::Target::View(want.camera);
+            shadows
+                .draw_for(target, (camera.view, camera.proj), size, scene_2d)
+                .await;
             held.surface.render_2d(scene_2d, &mut camera).await;
             balaur_ui::set_view_texture(&app.engine, want.widget, Some(held.texture));
         }
