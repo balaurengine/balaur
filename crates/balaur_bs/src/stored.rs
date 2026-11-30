@@ -8,12 +8,25 @@ use crate::{
 };
 
 impl Compiled {
+    /// The build of the compiler this is, as [`Compiled::to_bytes`] opens
+    /// with: a hash of its source.
+    pub const COMPILER: &str = env!("BALAUR_BS_SOURCE");
+
+    /// The build of the compiler that wrote `bytes`, as [`Compiled::COMPILER`] spells
+    /// it; `None` for bytes [`Compiled::to_bytes`] did not write.
+    #[must_use]
+    pub fn compiler_of(bytes: &[u8]) -> Option<String> {
+        let hash = Reader(bytes).str()?;
+        (hash.len() == Self::COMPILER.len() && hash.bytes().all(|b| b.is_ascii_hexdigit()))
+            .then_some(hash)
+    }
+
     /// This build as bytes: [`Compiled::from_bytes`] reads it back. `linked`
     /// is not kept.
     #[must_use]
     pub fn to_bytes(&self) -> Vec<u8> {
         let mut w = Writer(Vec::with_capacity(self.wasm.len() + 4096));
-        w.str(env!("BALAUR_BS_SOURCE"));
+        w.str(Self::COMPILER);
         w.bytes(&self.wasm);
         w.str(&self.key);
         let m = &self.meta;
@@ -111,7 +124,7 @@ impl Compiled {
     #[must_use]
     pub fn from_bytes(bytes: &[u8]) -> Option<Compiled> {
         let mut r = Reader(bytes);
-        if r.str()? != env!("BALAUR_BS_SOURCE") {
+        if r.str()? != Self::COMPILER {
             return None;
         }
         let wasm = r.bytes()?.to_vec();

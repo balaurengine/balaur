@@ -16,6 +16,25 @@ use std::sync::Arc;
 pub(super) const NO_COMPILER: &str =
     "this build runs the units an export compiled, and has no compiler for a source";
 
+/// What a run says of a pack whose units another build of the compiler
+/// wrote, `theirs`: this one reads none of them.
+pub(super) fn stale_pack(theirs: &str) -> String {
+    format!(
+        "the pack's script units were compiled by balaur_bs {theirs}, and this runtime's compiler is {}: \
+         export the project again with this runtime's engine",
+        Compiled::COMPILER
+    )
+}
+
+/// The compiler build that wrote `pack`'s units, when it is not this one's.
+pub(super) fn other_compiler(pack: &balaur_core::Pack) -> Option<String> {
+    pack.scripts
+        .values()
+        .chain(pack.assets.get(super::PROJECT_UNIT))
+        .filter_map(|bytes| Compiled::compiler_of(bytes))
+        .find(|theirs| theirs != Compiled::COMPILER)
+}
+
 /// More scripts reloaded at once than this are counted in the log, not named.
 const NAMED_RELOADS: usize = 8;
 
@@ -126,6 +145,15 @@ impl BsHost {
     pub(super) fn unit(&self, key: &str) -> Result<Arc<Compiled>> {
         if let Some(u) = self.inner.packed.get(key) {
             return Ok(u.clone());
+        }
+        if let Some(theirs) = &self.inner.pack_compiler
+            && self
+                .inner
+                .pack
+                .as_ref()
+                .is_some_and(|pack| pack.scripts.contains_key(key))
+        {
+            return Err(anyhow!("{key}: {}", stale_pack(theirs)));
         }
         let build = self.build_of(key);
         let kept = self.inner.units.borrow();
