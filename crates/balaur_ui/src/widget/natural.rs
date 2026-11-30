@@ -8,7 +8,8 @@ use balaur_core::hecs::Entity;
 use crate::widget::arrange::{natural_of, record_natural};
 
 /// The size `entity` asks for, in design pixels. `None` before the first
-/// pass, which binds the fonts text is measured in.
+/// pass that draws, which binds the fonts text is measured in, unless the
+/// widget or its role states both sides.
 pub(crate) fn natural_size(eng: &Engine, entity: Entity) -> Option<egui::Vec2> {
     let held = natural_of(entity);
     if held.is_some() && !written_under(eng, entity) {
@@ -39,12 +40,20 @@ fn written_under(eng: &Engine, entity: Entity) -> bool {
 }
 
 /// `entity` measured now, against the widgets above it, and kept as what it
-/// asked for until the next layout says again.
+/// asked for until the next layout says again. Before a pass has bound the
+/// fonts only a size the widget or its role states in full is known.
 fn measured(eng: &Engine, entity: Entity) -> Option<egui::Vec2> {
-    let ctx = crate::bridge::last_ctx()?;
     let (arena, index) = crate::widget::arena::under(eng, entity)?;
     let root = crate::widget::theme_files::theme_root(eng);
     let theme = crate::widget::arena::theme_at(eng, &arena, index, &root);
+    let Some(ctx) = crate::bridge::last_ctx() else {
+        let look = crate::widget::arena::look_of(&arena, index, &theme);
+        let widget = &arena[index].widget;
+        let stated = crate::widget::arrange::size_of(widget, &look.style);
+        let bounds = crate::widget::arrange::bounds_of(widget, &look.style);
+        return (stated.x > 0.0 && stated.y > 0.0)
+            .then(|| crate::widget::arrange::held_within(stated, bounds));
+    };
     let padding = ctx.global_style().spacing.button_padding * 2.0;
     let brush = crate::widget::paint::Brush::unseen(&ctx);
     let size = crate::widget::measure::Measure::with(eng, &arena, brush, padding).of(index, &theme);
