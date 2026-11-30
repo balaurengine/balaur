@@ -470,3 +470,10 @@ pub fn fill(state: &mut editor::State) -> Fill {
     form::fill(FORM, state.form, inspector::label_width(state), inspector::stacked(state));
     Fill { ready: true, says: "", name: util::last_segment(rel), from: "{kind}  ·  {from}" }
 }
+
+/// What a file is read with for `key`: its sidecar's, else the project's
+/// `[import]` default, else nil for the engine's own.
+pub fn setting(state: editor::State, rel: str, key: str) -> any {
+    let own = sidecar(state, rel)[key];
+    if own != nil { own } else { project_default(state, kind_for(state, rel), key) }
+}

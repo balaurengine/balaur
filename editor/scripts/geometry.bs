@@ -14,6 +14,7 @@ use pen3d;
 use selection;
 use shell;
 use signals;
+use strip;
 use util;
 use words::asset_types;
 use words::components;
@@ -66,7 +67,6 @@ pub const REMOVE: str = "Remove";
 const REACH: str = "Reach";
 const STRENGTH: str = "Strength";
 
-const CHIP_SCENE: str = "scenes/items/chip.toml";
 const PREVIEW: str = "preview";
 const DEBUG_DRAW: str = "debug_draw";
 const LIGHT3D: str = "light3d";
@@ -275,17 +275,11 @@ fn bounds(state: editor::State) -> [[float]] {
 /// The strip's chips while a geometry asset shows, under `modes`, and the
 /// brush fields under `options`.
 pub fn fill_chips(state: editor::State, modes: Node, options: Node) {
-    let ids = chips(state);
-    let items: [scene::RepeatItem] = [];
-    for id in ids {
-        items.push(scene::RepeatItem { key: id, scene: CHIP_SCENE });
+    let shown: [strip::Chip] = [];
+    for id in chips(state) {
+        shown.push(strip::chip(id, id, chip_on(state, id), ""));
     }
-    let nodes = scene::repeat(modes, items);
-    for index in 0..ids.len() {
-        nodes[index].widget.text = ids[index];
-        nodes[index].widget_check.checked = chip_on(state, ids[index]);
-    }
-    modes.set_visible(ids.len() > 0);
+    strip::group(modes, shown);
     let brush = state.geo.kind == asset_types::HEIGHTFIELD;
     for child in options.children() {
         let name = child.name();

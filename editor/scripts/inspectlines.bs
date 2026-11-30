@@ -24,6 +24,7 @@ use selection;
 use shell;
 use statemachine;
 use style;
+use tilesetedit;
 use util;
 use viewer;
 use words::asset_kinds;
@@ -55,6 +56,7 @@ internal fn walk(state: &mut editor::State) {
         form.script_rel = "";
         if assetdoc::showing(state) {
             asset_section(state);
+            asset_lines(state, tilesetedit::rows(state));
         } else {
             file_section(state, if viewer::model_up(state) { viewer::model_facts(state) } else { viewer::facts(state) });
             if viewer::model_up(state) {
@@ -109,7 +111,7 @@ fn asset_section(state: &mut editor::State) {
     }
     let query = search::query(state, tabs::INSPECTOR);
     for field in fields.keys() {
-        if query != "" && !property_matches(query, field) {
+        if (query != "" && !property_matches(query, field)) || tilesetedit::drawn_here(state, field) {
             continue;
         }
         let spec = util::map_or_empty(fields[field]);

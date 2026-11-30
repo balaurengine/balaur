@@ -1,0 +1,67 @@
+// A `.csv` file opened as a table: an asset editor a plugin registers for an
+// extension, a row per line and a cell per comma. The Header chip reads the
+// first line as the columns' names.
+
+const ASSET_EDITORS: str = "asset_editors";
+const EXTENSIONS: str = "extensions";
+const TITLE: str = "title";
+const CHIPS: str = "chips";
+const FILL: str = "fill";
+const PRESSED: str = "pressed";
+const TOGGLES: str = "toggles";
+const KEY: str = "key";
+const LABEL: str = "label";
+const ON: str = "on";
+const TOOLTIP: str = "tooltip";
+const CONTROLS: str = "controls";
+const HOST: str = "host";
+const PATH: str = "path";
+const BODY: str = "body";
+const HEADER: str = "header";
+const CSV: str = "csv";
+const HEADING_ROLE: str = "text_caption";
+const CELL_WIDTH: float = 120.0;
+
+pub class Csvtable {
+    node: Node,
+    // The first line drawn as a row like the rest rather than as the names.
+    plain: bool,
+}
+
+impl Csvtable {
+    pub fn register() -> any {
+        { ASSET_EDITORS: [{ EXTENSIONS: [CSV], TITLE: "Table", CHIPS: CHIPS, FILL: FILL, PRESSED: PRESSED }] }
+    }
+
+    pub fn chips(_payload: any) -> any {
+        { TOGGLES: [{ KEY: HEADER, LABEL: "Header", ON: !self.plain, TOOLTIP: "The first line names the columns" }] }
+    }
+
+    pub fn pressed(payload: any) -> bool {
+        if payload[KEY].as_str() != HEADER {
+            return false;
+        }
+        self.plain = !self.plain;
+        true
+    }
+
+    pub fn fill(payload: any) {
+        let text = fs::read(payload[PATH].as_str()).or("");
+        let rows: [any] = [];
+        let first = true;
+        for line in text.split("\n") {
+            let trimmed = line.trim();
+            if trimmed == "" {
+                continue;
+            }
+            let role = if first && !self.plain { HEADING_ROLE } else { "" };
+            let cells: [ui::Control] = [];
+            for cell in trimmed.split(",") {
+                cells.push(ui::Control { kind: ui::WIDGET_LABEL, role: role, text: cell.trim(), width: CELL_WIDTH });
+            }
+            rows.push({ CONTROLS: cells });
+            first = false;
+        }
+        scene::root().get_node("Editor").call("kit_rows", payload[HOST], BODY, rows);
+    }
+}

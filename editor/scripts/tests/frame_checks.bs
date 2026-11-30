@@ -1,0 +1,312 @@
+// The shared frame over every asset: every type made and reopened, the
+// generic editor, the text beside, one strip, the canvas, and the previews.
+
+use assetdoc;
+use canvas;
+use center;
+use dock;
+use documents;
+use editor;
+use inspector;
+use model;
+use preview;
+use selftest;
+use shell;
+use strip;
+use util;
+use viewer;
+use words::asset_types;
+use words::components;
+use words::fields;
+use words::inspector_fields;
+use words::layout_fields;
+
+const VIEWER: str = "Editor/Shell/Body/Centre/UpperRow/Stack/Upper/Work/Canvas/Stage/Viewer";
+const STRIP_ROW: str = "/Strip/Row";
+const ROOM_PREVIEW: str = "/Body/Main/Room/Column/Preview";
+const SHOWN: str = "/Body/Main/Picture/Stage/Frame/Shown";
+const VIEWPORT_ROW: str = "Editor/Shell/Body/Centre/UpperRow/Stack/Upper/Work/Canvas/Stage/Chrome/Chips/Row";
+const FRICTION: str = "friction";
+const OTHER_FILE: str = "selftest-other.bin";
+const OTHER_TEXT: str = "abc";
+const OTHER_TYPE: str = "bin";
+const OTHER_SIZE: str = "3 bytes";
+const FIRST_PASS: str = "bloom";
+const SECOND_PASS: str = "vignette";
+const NODES: str = "nodes";
+const WRITTEN_ROW: str = "friction = 0.5";
+const LIGHT_ID: str = "preview_light";
+const ROTATION: str = "rotation_euler";
+const TURNED: float = 130.0;
+const WHAT: str = "what";
+const WHEEL: str = "wheel";
+const TURN: str = "turn";
+const X: str = "x";
+const Y: str = "y";
+const SPRITE_TEXTURE: str = "texture";
+const TILE_SIZE: str = "tile_size";
+const CELL: int = 8;
+// The Inspector's rows two of the generic editor's types hold, edited once each.
+const BLOOM: str = "bloom_intensity";
+const MONOSPACE: str = "monospace_width";
+
+/// What needs no file of the project's own: every type, the generic
+/// editor, the text beside, the strips, and the previews.
+pub fn frame(state: &mut editor::State) {
+    every_type(state);
+    generic_rows(state, asset_types::CAMERA_EFFECTS, BLOOM, 0.9);
+    generic_rows(state, asset_types::FONT, MONOSPACE, 8.0);
+    both_sides(state);
+    strip_roles(state);
+    material_preview(state);
+    effects_passes(state);
+    other_file(state);
+}
+
+// A file no editor knows says its size and type, and opens as text.
+fn other_file(state: &mut editor::State) {
+    let path = state.game_root + "/" + OTHER_FILE;
+    fs::write(path, OTHER_TEXT);
+    documents::open_path(state, OTHER_FILE);
+    center::modes(state);
+    viewer::fill(state);
+    let said: [str] = [];
+    for fact in viewer::facts(state) {
+        said.push(fact[1]);
+    }
+    let info = util::join(said, " · ");
+    let note = scene::root().get_node(VIEWER + "/Body/Main/Note");
+    selftest::check(viewer::up(state) && note.visible() && info.contains(OTHER_SIZE) && info.contains(OTHER_TYPE), "a file no editor knows says its size and type ({info})");
+    viewer::pressed(state, viewer::OPEN_TEXT);
+    selftest::check(center::in_code_sheet(state), "and Open as text shows it in the code sheet");
+    documents::close(state, documents::file_id(OTHER_FILE));
+    fs::remove(path);
+}
+
+// Each registered type made from the Assets dock's New, then closed and
+// opened again from its file.
+fn every_type(state: &mut editor::State) {
+    let wrong: [str] = [];
+    let types = assets::types();
+    for one in types {
+        dock::new_asset(state, one.name);
+        let rel = state.assets.selected;
+        let first = open_as_tab(state, rel);
+        close_tabs(state, rel);
+        documents::open_path(state, rel);
+        let again = open_as_tab(state, rel);
+        close_tabs(state, rel);
+        fs::remove(state.game_root + "/" + rel);
+        if !first || !again {
+            wrong.push(one.name);
+        }
+    }
+    selftest::check(wrong.len() == 0, "each of the {types.len()} types is made from nothing and opens again from its file ({util::join(wrong, ", ")})");
+}
+
+fn open_as_tab(state: editor::State, rel: str) -> bool {
+    documents::is_open(state, documents::file_id(rel)) || documents::is_open(state, documents::scene_id(rel))
+}
+
+fn close_tabs(state: &mut editor::State, rel: str) {
+    for id in [documents::file_id(rel), documents::scene_id(rel)] {
+        if documents::is_open(state, id) {
+            documents::drop_doc(state, id);
+        }
+    }
+}
+
+// A type with no editor of its own: its rows in the Inspector, a row's edit
+// written to the file, and one undo taking it back.
+fn generic_rows(state: &mut editor::State, type_name: str, key: str, value: float) {
+    dock::new_asset(state, type_name);
+    let rel = state.file_rel;
+    inspector::refill(state);
+    let row = inspector::line_named(state, assetdoc::COMPONENT + "." + key);
+    selftest::check(assetdoc::showing(state) && state.asset.type == type_name && row != nil, "a new {type_name} opens with its {key} row");
+    let was = assetdoc::get(state, [key]);
+    inspector::write_at(state, inspector::at_top(assetdoc::COMPONENT, key, was), value);
+    let written = toml::parse(fs::read(state.game_root + "/" + rel).or(""));
+    selftest::check(written != nil && written[key] != nil && written[key].as_float() == value, "its row's edit writes {key} to the file");
+    shell::undo(state);
+    selftest::check(assetdoc::get(state, [key]) == was, "and one undo puts it back");
+    documents::close(state, documents::file_id(rel));
+    fs::remove(state.game_root + "/" + rel);
+}
+
+// A row's edit rewrites the text, and the text's edit is one undo of its own.
+fn both_sides(state: &mut editor::State) {
+    dock::new_asset(state, asset_types::PHYSICS_MATERIAL);
+    let rel = state.file_rel;
+    viewer::strip_pressed(state, strip::RIGHT, strip::TEXT);
+    let was = assetdoc::get(state, [FRICTION]);
+    inspector::refill(state);
+    inspector::write_at(state, inspector::at_top(assetdoc::COMPONENT, FRICTION, was), 0.5);
+    viewer::fill(state);
+    let code = scene::root().get_node(VIEWER + "/Body/Text/Code");
+    selftest::check(code.widget.text.contains(WRITTEN_ROW), "a row's edit shows in the text beside, the same frame");
+    assetdoc::text_edited(state, "type = \"{asset_types::PHYSICS_MATERIAL}\"\nfriction = 0.125\n");
+    selftest::check(assetdoc::get(state, [FRICTION]).as_float() == 0.125, "a typed edit shows in the rows");
+    shell::undo(state);
+    selftest::check(assetdoc::get(state, [FRICTION]).as_float() == 0.5, "and one undo takes the typed edit back alone");
+    documents::close(state, documents::file_id(rel));
+    fs::remove(state.game_root + "/" + rel);
+}
+
+// The viewport's chips and a document's are one strip: the same chip scene,
+// in the same role, filled by the same call.
+fn strip_roles(state: &mut editor::State) {
+    let scene = state.scene_rel;
+    if scene != "" {
+        model::open_scene(state, scene);
+        center::modes(state);
+    }
+    if !center::fill_chips(state) {
+        log::info("script: strip_roles skip, the viewport shows no chips here ({scene})");
+        return;
+    }
+    let toggles = scene::root().get_node(VIEWPORT_ROW + "/" + strip::TOGGLES).children();
+    dock::new_asset(state, asset_types::PHYSICS_MATERIAL);
+    let rel = state.file_rel;
+    viewer::fill(state);
+    let right = scene::root().get_node(VIEWER + STRIP_ROW + "/" + strip::RIGHT).children();
+    let both = toggles.len() > 0 && right.len() > 0;
+    let roles = if both { "{toggles[0].widget.role} and {right[0].widget.role}" } else { "" };
+    selftest::check(both && toggles[0].widget.role == right[0].widget.role, "the viewport's toggles and a document's Text chip wear one role ({roles})");
+    documents::close(state, documents::file_id(rel));
+    fs::remove(state.game_root + "/" + rel);
+}
+
+// The Quad chip previews a material in 2D, and the Light number turns the
+// light of the next preview.
+fn material_preview(state: &mut editor::State) {
+    dock::new_asset(state, asset_types::MATERIAL);
+    let rel = state.file_rel;
+    viewer::strip_pressed(state, strip::MODES, documents::QUAD);
+    viewer::strip_pressed(state, strip::VIEW, preview::OPEN);
+    let shown = rel + documents::PREVIEW;
+    selftest::check(state.scene_rel == shown && model::nodes_are_2d(state.nodes), "the Quad chip previews the material as a 2D rectangle");
+    selftest::check(state.nodes.len() > 0 && model::node(state, 0).has_component(components::SHAPE2D), "drawn by a shape2d wearing it");
+    documents::drop_doc(state, documents::scene_id(shown));
+    documents::open_path(state, rel);
+    viewer::strip_pressed(state, strip::MODES, preview::SPHERE);
+    viewer::strip_option(state, preview::LIGHT, TURNED);
+    viewer::strip_pressed(state, strip::VIEW, preview::OPEN);
+    let turn = light_turn(state);
+    selftest::check(state.scene_rel == shown && !model::nodes_are_2d(state.nodes), "the Sphere chip previews it in 3D again");
+    selftest::check(math::abs(turn - math::to_radians(TURNED)) < 1e-4, "the Light number turns the preview's light ({turn})");
+    documents::drop_doc(state, documents::scene_id(shown));
+    viewer::strip_option(state, preview::LIGHT, documents::LIGHT_TURN);
+    documents::close(state, documents::file_id(rel));
+    fs::remove(state.game_root + "/" + rel);
+}
+
+// The light's turn about the vertical in the preview showing, as written.
+fn light_turn(state: editor::State) -> float {
+    let read = toml::parse(state.scene_disk);
+    for node in util::list_or_empty(util::map_or_empty(read)[NODES]) {
+        if node[fields::ID] != nil && node[fields::ID].as_str() == LIGHT_ID {
+            return node[components::TRANSFORM][ROTATION][1].as_float();
+        }
+    }
+    -1.0
+}
+
+// A chip per pass: one turned off leaves the preview's camera without it and
+// the file as it was.
+fn effects_passes(state: &mut editor::State) {
+    dock::new_asset(state, asset_types::CAMERA_EFFECTS);
+    let rel = state.file_rel;
+    assetdoc::set(state, [documents::POST], [FIRST_PASS, SECOND_PASS]);
+    viewer::fill(state);
+    let chips = scene::root().get_node(VIEWER + STRIP_ROW + "/" + strip::TOGGLES).children();
+    selftest::check(chips.len() == 2, "a chip per pass ({chips.len()})");
+    viewer::strip_pressed(state, strip::TOGGLES, preview::PASS_CHIP + FIRST_PASS);
+    selftest::check(util::contains(preview::passes_off(state, rel), FIRST_PASS), "a pass's chip turns it off");
+    viewer::strip_pressed(state, strip::VIEW, preview::OPEN);
+    let camera = util::map_or_empty(util::list_or_empty(util::map_or_empty(toml::parse(state.scene_disk))[NODES])[0]);
+    let effects = util::map_or_empty(util::map_or_empty(camera[components::CAMERA3D])[ROW_EFFECTS]);
+    let kept = util::list_or_empty(effects[documents::POST]);
+    selftest::check(kept.len() == 1 && kept[0].as_str() == SECOND_PASS, "the preview's camera runs the passes left ({kept})");
+    let written = toml::parse(fs::read(state.game_root + "/" + rel).or(""));
+    selftest::check(util::list_or_empty(util::map_or_empty(written)[documents::POST]).len() == 2, "and the file keeps both");
+    documents::drop_doc(state, documents::scene_id(rel + documents::PREVIEW));
+    documents::open_path(state, rel);
+    viewer::strip_pressed(state, strip::TOGGLES, preview::PASS_CHIP + FIRST_PASS);
+    selftest::check(preview::passes_off(state, rel).len() == 0, "and pressed again turns it back on");
+    documents::close(state, documents::file_id(rel));
+    fs::remove(state.game_root + "/" + rel);
+}
+
+const ROW_EFFECTS: str = "effects";
+
+/// What needs the copied picture and face: the canvas under the image, a
+/// sheet and a tile set, and the previews of a texture and a font asset.
+pub fn seen(state: &mut editor::State, picture: str, face: str) {
+    canvas_zoom(state, picture);
+    texture_preview(state, picture);
+    font_preview(state, face);
+}
+
+// The wheel and the zoom chips move the same canvas under each editor.
+fn canvas_zoom(state: &mut editor::State, picture: str) {
+    let alike: [str] = [];
+    documents::open_path(state, picture);
+    zooms(state, "image", alike);
+    documents::close(state, documents::file_id(picture));
+    dock::new_asset(state, asset_types::SPRITE_SHEET);
+    let sheet = state.file_rel;
+    assetdoc::set(state, [SPRITE_TEXTURE], picture);
+    zooms(state, asset_types::SPRITE_SHEET, alike);
+    documents::close(state, documents::file_id(sheet));
+    fs::remove(state.game_root + "/" + sheet);
+    dock::new_asset(state, asset_types::TILESET);
+    let set = state.file_rel;
+    assetdoc::set(state, [SPRITE_TEXTURE], picture);
+    assetdoc::set(state, [TILE_SIZE], CELL);
+    zooms(state, asset_types::TILESET, alike);
+    documents::close(state, documents::file_id(set));
+    fs::remove(state.game_root + "/" + set);
+    selftest::check(alike.len() == 3, "the image, the sheet and the tile set zoom alike ({util::join(alike, ", ")})");
+}
+
+fn zooms(state: &mut editor::State, name: str, alike: [str]) {
+    viewer::fill(state);
+    let zoom = scene::root().get_node(VIEWER + STRIP_ROW + "/" + strip::RIGHT + "/" + strip::ZOOM_IN);
+    let before = state.viewer.canvas.drawn;
+    viewer::strip_pressed(state, strip::RIGHT, strip::ZOOM_IN);
+    let stepped = math::abs(state.viewer.canvas.scale - before * canvas::step()) < 1e-4;
+    let held = state.viewer.canvas.scale;
+    canvas::pointer(state, { WHAT: WHEEL, layout_fields::AT: { X: 0.0, Y: 0.0 }, TURN: { Y: 1.0 } }, false);
+    // The wheel steps from the scale last drawn, and no frame has drawn since.
+    let wheeled = state.viewer.canvas.scale > 0.0 && state.viewer.canvas.scale != held;
+    viewer::strip_pressed(state, strip::RIGHT, strip::ZOOM_FIT);
+    let fitted = state.viewer.canvas.scale <= 0.0;
+    if zoom.is_valid() && stepped && wheeled && fitted {
+        alike.push(name);
+    }
+}
+
+// A texture asset's picture draws on the canvas.
+fn texture_preview(state: &mut editor::State, picture: str) {
+    dock::new_asset(state, asset_types::TEXTURE);
+    let rel = state.file_rel;
+    assetdoc::set(state, [inspector_fields::SOURCE], picture);
+    viewer::fill(state);
+    let shown = scene::root().get_node(VIEWER + SHOWN);
+    selftest::check(shown.visible() && shown.widget_image.image.ends_with(picture), "a texture asset draws its picture on the canvas ({shown.widget_image.image})");
+    documents::close(state, documents::file_id(rel));
+    fs::remove(state.game_root + "/" + rel);
+}
+
+// A font definition's sample line is drawn in it.
+fn font_preview(state: &mut editor::State, face: str) {
+    dock::new_asset(state, asset_types::FONT);
+    let rel = state.file_rel;
+    assetdoc::set(state, [inspector_fields::SOURCE], face);
+    viewer::fill(state);
+    let sample = scene::root().get_node(VIEWER + ROOM_PREVIEW);
+    selftest::check(sample.visible() && sample.widget.font.ends_with(rel), "a font definition draws a sample line in itself");
+    documents::close(state, documents::file_id(rel));
+    fs::remove(state.game_root + "/" + rel);
+}

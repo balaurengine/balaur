@@ -1,4 +1,4 @@
-// The chip strip every document carries, as the viewport has: modes, then
+// The chip strip every document carries, the viewport's too: modes, then
 // toggles, then the view, and the Text chip and the zoom at the far end. A
 // chip is `scenes/items/chip.toml` in the `chip` role, lit while it is on.
 
@@ -59,14 +59,16 @@ pub fn fill(host: str, groups: Groups) {
     if !row.is_valid() {
         return;
     }
-    fill_group(row.get_node(MODES), groups.modes);
-    fill_group(row.get_node(TOGGLES), groups.toggles);
+    group(row.get_node(MODES), groups.modes);
+    group(row.get_node(TOGGLES), groups.toggles);
     fill_numbers(row.get_node(OPTIONS), groups.options);
-    fill_group(row.get_node(VIEW), groups.view);
-    fill_group(row.get_node(RIGHT), groups.right);
+    group(row.get_node(VIEW), groups.view);
+    group(row.get_node(RIGHT), groups.right);
 }
 
-fn fill_group(group: Node, chips: [Chip]) {
+/// Fill one group with `chips`, hidden when there are none: the viewport's
+/// strip fills its own groups through this as a document's does.
+pub fn group(group: Node, chips: [Chip]) {
     if !group.is_valid() {
         return;
     }

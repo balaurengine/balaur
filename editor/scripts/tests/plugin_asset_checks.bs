@@ -1,0 +1,48 @@
+// A plugin's asset editor: `plugins/csvtable.bs` registers one for `.csv`,
+// and a `.csv` opens in it rather than as text.
+
+use asseteditors;
+use assetdoc;
+use documents;
+use editor;
+use selftest;
+use strip;
+use viewer;
+
+const TABLE: str = "selftest-scores.csv";
+const LINES: str = "name,score\nada,3\nbo,5\n";
+const ROWS: int = 3;
+const HEADER: str = "header";
+
+/// `--state test:plugin_asset_editor`: the `.csv` opens as a document in the
+/// plugin's editor, its rows on the plugin's host, and its chip answers.
+pub fn plugin_asset_editor(state: &mut editor::State) {
+    fs::write(state.game_root + "/" + TABLE, LINES);
+    selftest::check(asseteditors::claims(state, TABLE), "a plugin claims the .csv extension");
+    selftest::check(documents::kind_of(state, TABLE) == documents::ASSET, "a .csv opens as an asset document, not as text");
+    documents::open_path(state, TABLE);
+    selftest::check(assetdoc::showing(state), "opening it shows its document");
+    let own = asseteditors::held(state);
+    selftest::check(own.plugin != nil && own.title == "Table", "in the plugin's editor ({own.title})");
+    selftest::check(!state.asset.text_on, "with no text beside it");
+    viewer::fill(state);
+    let host = scene::root().get_node(asseteditors::PLUGIN_HOST);
+    selftest::check(host.is_valid() && host.visible(), "the plugin's host shows");
+    let rows = scene::root().get_node(asseteditors::PLUGIN_HOST + "/Split/Body/Rows");
+    let shown = 0;
+    for row in rows.children() {
+        if row.visible() {
+            shown += 1;
+        }
+    }
+    selftest::check(shown == ROWS, "a row per line of the file ({shown} of {ROWS})");
+    let toggles = asseteditors::chips(state, own).toggles;
+    selftest::check(toggles.len() == 1 && toggles[0].key == HEADER && toggles[0].on, "its Header chip is on the strip, lit");
+    viewer::strip_pressed(state, strip::TOGGLES, HEADER);
+    let after = asseteditors::chips(state, own).toggles;
+    selftest::check(after.len() == 1 && !after[0].on, "a press goes to the plugin, which turns it off");
+    viewer::strip_pressed(state, strip::TOGGLES, HEADER);
+    documents::close(state, documents::file_id(TABLE));
+    fs::remove(state.game_root + "/" + TABLE);
+    log::info("selftest plugin asset editor: done");
+}

@@ -4,13 +4,12 @@
 use editor;
 use polygon;
 use signals;
+use strip;
 use util;
 use weights;
 use words::project_fields;
 use words::tabs;
 use words::tools;
-
-const CHIP_SCENE: str = "scenes/items/chip.toml";
 
 // The settings' fields in the strip's Options row, by name.
 const BONE: str = "Bone";
@@ -47,16 +46,11 @@ const HINT: str = "Hint";
 /// Inspector's. The modes hide unless `shown`.
 pub fn fill(state: editor::State, modes: Node, options: Node, shown: bool) {
     let ids: [str] = if shown { polygon::modes(state) } else { [] };
-    let items: [scene::RepeatItem] = [];
+    let chips: [strip::Chip] = [];
     for id in ids {
-        items.push(scene::RepeatItem { key: id, scene: CHIP_SCENE });
+        chips.push(strip::chip(id, polygon::mode_name(id), state.polygon.mode == id, ""));
     }
-    let nodes = scene::repeat(modes, items);
-    for index in 0..ids.len() {
-        nodes[index].widget.text = polygon::mode_name(ids[index]);
-        nodes[index].widget_check.checked = state.polygon.mode == ids[index];
-    }
-    modes.set_visible(shown);
+    strip::group(modes, chips);
     let weights = shown && state.polygon.mode == tabs::WEIGHTS;
     let points = shown && state.polygon.mode == polygon::POINTS;
     let rings = shown && state.polygon.mode == polygon::POLYGONS_MODE;
