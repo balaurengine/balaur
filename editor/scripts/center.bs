@@ -18,6 +18,7 @@ use polygonchips;
 use shell;
 use showcase;
 use signals;
+use strip;
 use style;
 use util;
 use viewer;
@@ -318,17 +319,7 @@ const CHIPS: str = "Editor/Shell/Body/Centre/UpperRow/Stack/Upper/Work/Canvas/St
 
 const CHIPS_BOX: str = "Editor/Shell/Body/Centre/UpperRow/Stack/Upper/Work/Canvas/Stage/Chrome/Chips";
 
-const CHIP_SCENE: str = "scenes/items/chip.toml";
-
-// The strip's groups, which a pressed chip is told apart by.
-const TOGGLES: str = "Toggles";
-
-const MODES: str = "Modes";
-
-const OPTIONS: str = "Options";
-
-const VIEW: str = "View";
-
+// The camera slots, a group the viewport's strip alone has.
 const VIEWS: str = "Views";
 
 /// What the stage chrome, the chips and the HUD are built from, which
@@ -417,14 +408,8 @@ pub fn fill_chips(state: &mut editor::State) -> bool {
     if !row.is_valid() {
         return false;
     }
-    let toggles = defs::chips(state.workspace);
-    let items: [scene::RepeatItem] = [];
-    for definition in toggles {
-        items.push(scene::RepeatItem { key: definition.key, scene: CHIP_SCENE });
-    }
-    let nodes = scene::repeat(row.get_node(TOGGLES), items);
-    for index in 0..toggles.len() {
-        let definition = toggles[index];
+    let toggles: [strip::Chip] = [];
+    for definition in defs::chips(state.workspace) {
         let label = if definition.key == defs::CHIP_PROJECTION && state.mode2d {
             "2D · Orthographic"
         } else if definition.key == defs::CHIP_SNAP {
@@ -432,19 +417,19 @@ pub fn fill_chips(state: &mut editor::State) -> bool {
         } else {
             definition.label
         };
-        chip(state, nodes[index], definition.key, label, definition.starts);
+        toggles.push(chip(state, definition.key, label, definition.starts));
     }
-    row.get_node(TOGGLES).set_visible(toggles.len() > 0);
+    strip::group(row.get_node(strip::TOGGLES), toggles);
     // The Polygon tool's modes sit with the chips: Godot's UV editor tabs, in
     // the viewport rather than a window.
     let polygon = state.tool == tools::POLYGON;
     if geometry::active(state) {
-        geometry::fill_chips(state, row.get_node(MODES), row.get_node(OPTIONS));
+        geometry::fill_chips(state, row.get_node(strip::MODES), row.get_node(strip::OPTIONS));
     } else {
-        polygonchips::fill(state, row.get_node(MODES), row.get_node(OPTIONS), polygon);
+        polygonchips::fill(state, row.get_node(strip::MODES), row.get_node(strip::OPTIONS), polygon);
     }
     let scene_space = state.workspace == defs::WORKSPACE_SCENE;
-    view_chip(row.get_node(VIEW), scene_space);
+    view_chip(row.get_node(strip::VIEW), scene_space);
     // The camera slots are the first thing a small window drops: four
     // numbered pills for what ⌥1-4 already does.
     bookmark_chips(state, row.get_node(VIEWS), scene_space && !state.compact);
@@ -456,7 +441,7 @@ pub fn fill_chips(state: &mut editor::State) -> bool {
     true
 }
 
-fn chip(state: &mut editor::State, node: Node, key: str, label: str, default_on: bool?) {
+fn chip(state: &mut editor::State, key: str, label: str, default_on: bool?) -> strip::Chip {
     if !state.chip_state.has(state.workspace) {
         state.chip_state[state.workspace] = {};
     }
@@ -467,8 +452,7 @@ fn chip(state: &mut editor::State, node: Node, key: str, label: str, default_on:
     if live == nil && !chips.has(key) {
         chips[key] = default_on != nil && default_on.unwrap();
     }
-    node.widget.text = label;
-    node.widget_check.checked = chip_on(state, key);
+    strip::chip(key, label, chip_on(state, key), "")
 }
 
 // Whether the workspace's chip `key` is on now.
@@ -480,18 +464,18 @@ fn chip_on(state: &mut editor::State, key: str) -> bool {
 /// A chip pressed, by the group it sits in and its name: a toggle, a Polygon
 /// mode or command, or a camera slot.
 pub fn chip_pressed(state: &mut editor::State, group: str, key: str) {
-    if group == TOGGLES {
+    if group == strip::TOGGLES {
         let workspace = state.workspace;
         let now = !chip_on(state, key);
         if shell::chip_value(state, workspace, key) == nil {
             state.chip_state[workspace][key] = now;
         }
         shell::on_chip(state, workspace, key, now);
-    } else if group == MODES && geometry::active(state) {
+    } else if group == strip::MODES && geometry::active(state) {
         geometry::chip(state, key);
-    } else if group == MODES {
+    } else if group == strip::MODES {
         polygon::set_mode(state, key);
-    } else if group == OPTIONS {
+    } else if group == strip::OPTIONS {
         polygonchips::pressed(state, key);
     } else if group == VIEWS {
         bookmark(state, key);

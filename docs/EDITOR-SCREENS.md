@@ -177,7 +177,6 @@ hooks list stays. Leaving puts back the layout focus folded. A panel opened unde
 from `⌘K`, the mark menu or a diagnostic, ends focus rather than being shut
 again.
 
-### 4g. Rigging: `polygon.bs`, `polygonchips.bs`, `weightview.bs`, `rig.bs`, `boneedit.bs`, `rigsection.bs`
 ### 4f. Geometry assets: `geometry.bs`, `geobrush.bs`, `pen3d.bs`
 
 ```
@@ -303,13 +302,13 @@ rig for a picture. The pictures are in `target/asset-tools-shots/rigging/`.
 
 ---
 
-### 4f. Documents: `viewer.bs`, `strip.bs`, `canvas.bs`, `assetdoc.bs`
+### 4j. Documents: `viewer.bs`, `strip.bs`, `canvas.bs`, `assetdoc.bs`, `preview.bs`
 
 A file tab that is not a scene, code or text shows in one frame. The chip
 strip heads it, its groups left to right: modes, toggles, numbers, the view,
 then the Text chip and the zoom. A chip is `items/chip.toml` in the `chip`
-role, the viewport's own. What the file is, and the part of an asset picked,
-is the Inspector's.
+role, and the viewport's chips are filled by the same `strip::group`. What
+the file is, and the part of an asset picked, is the Inspector's.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
@@ -324,20 +323,25 @@ is the Inspector's.
 
 | File | Editor | Picks into the Inspector |
 |---|---|---|
-| image | zoom canvas, pixel grid past 8×, RGB, R, G, B, A, Mip | size, scale, pixel and colour under the pointer, the mip level's size |
-| font | Sample, Glyphs, a chip per OpenType feature | family, style, metrics, features, faces of the family |
+| image | zoom canvas, pixel grid past 8×, RGB, R, G, B, A, Mip | size, scale, pixel and colour under the pointer, the mip level's size, the filter it is read with |
+| font | Sample, Glyphs, a chip per OpenType feature | family, style, metrics, features, scripts, faces of the family; a `.fnt` face's pages |
 | sound | waveform per channel; a drag sets the loop region, a click seeks; Volume, Clear loop | length, rate, channels |
 | model | the preview scene, posed by its own clips; the clip and the play bar under the viewport | meshes and triangles, materials, joints, clips to play |
-| `sprite_sheet` | frames boxed and numbered, Tags, Slices dragged with their centre and pivot, Cut | the frame, tag or slice clicked |
-| `tileset` | tiles boxed by id, Collision points, Terrains painted, Animation, layout | the tile or terrain clicked |
-| `material`, `camera_effects` | Preview opens a read-only scene (`#preview`) | the material's rows |
-| `text_style` | a sample in the style | its fields |
+| `sprite_sheet` | frames boxed and numbered, Tags, Slices dragged with their centre and pivot, Cut by size or By count, with Margin and Spacing | the frame, tag or slice clicked |
+| `tileset` | tiles boxed by id, Collision points, Terrains painted, a rules terrain's rules with + Rule, Animation, layout | the tile, terrain or rule clicked; a rule's pattern as a 3×3 grid of chips |
+| `material` | Sphere, Cube, Plane or Quad (2D), a Light number dragged to turn the light; Preview opens a read-only scene (`#preview`) | the material's rows |
+| `camera_effects` | a chip per pass in `post`, off in the preview alone; Preview over a stock scene | its fields |
+| `multimesh` | Preview draws the mesh at its instances | its fields |
+| `texture` | its source picture on the zoom canvas | its keys |
+| `text_style`, `font` | a sample in the style or the face | its fields |
 | `widget_theme` | every kind in rest, hover, pressed, disabled, focus; Open in Theme window | its tokens |
 | any other asset | its TOML beside | its fields, by schema or by value |
 | `.csv` | `plugins/csvtable.bs`: a row per line, Header | its name |
 
 An edit writes the file and is one step of the document's own undo
 (`assetdoc.bs`). New in the Assets dock lists `assets::types()`.
+`test:asset_docs` covers the table. The material strip, its Quad preview and
+the pass chips are in `target/asset-tools-shots/audit/`.
 
 Every editor above is one entry in `asseteditors.bs`: the types and
 extensions it opens, whether it draws on the canvas, and its chips, fill,

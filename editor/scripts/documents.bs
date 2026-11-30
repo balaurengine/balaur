@@ -10,6 +10,7 @@ use geometry;
 use history;
 use model;
 use parked;
+use preview;
 use selection;
 use shell;
 use signals;
@@ -177,26 +178,47 @@ pub fn previewed(rel: str) -> str {
     if rel.ends_with(PREVIEW) { rel.slice(0, rel.len() - PREVIEW.len()) } else { "" }
 }
 
+/// How an asset's preview is drawn: the shape a material sits on, the
+/// light's turn about the vertical in degrees, and the camera passes held off.
+pub struct Look {
+    pub shape: str,
+    pub light: float,
+    pub off: [str],
+}
+
+/// The light's turn every preview starts at, in degrees.
+pub const LIGHT_TURN: float = 40.0;
+
+pub fn look(shape: str) -> Look {
+    Look { shape: shape, light: LIGHT_TURN, off: [] }
+}
+
+/// The scene a model or a previewed asset at `rel` shows as now, drawn as
+/// the strip last said.
+pub fn preview_for(state: editor::State, rel: str) -> str {
+    preview_text(state.game_root, rel, preview::look(state, rel))
+}
+
 /// A model shown as a scene of its own: the model at the origin, lit, with
 /// its bones and its clips on an `animation` when it has any. An asset
-/// previewed shows on `shape`, through a camera, or as a library's player,
-/// under the same light.
-pub fn preview_text(root: str, rel: str, shape: str) -> str {
+/// previewed shows as `look` says, through a camera, or as a library's
+/// player, under the same light.
+pub fn preview_text(root: str, rel: str, look: Look) -> str {
     let asset = previewed(rel);
     if asset != "" {
-        return asset_preview_text(root, asset, shape);
+        return asset_preview_text(root, asset, look);
     }
-    let rigged = model_preview_text(root, rel);
+    let rigged = model_preview_text(root, rel, look.light);
     if rigged != nil {
         return rigged.unwrap();
     }
-    "[[nodes]]\nid = \"{PREVIEW_ID}\"\nname = \"{util::last_segment(rel)}\"\n\n[nodes.mesh]\nsource = {{ source = \"{rel}\" }}\n\n" + lights(PREVIEW_ID)
+    "[[nodes]]\nid = \"{PREVIEW_ID}\"\nname = \"{util::last_segment(rel)}\"\n\n[nodes.mesh]\nsource = {{ source = \"{rel}\" }}\n\n" + lights(PREVIEW_ID, look.light)
 }
 
 // The scene an import of the model would write, its clips inline on the
 // root and held: the meshes draw the file's own materials, and nothing
 // starts on its own.
-fn model_preview_text(root: str, rel: str) -> str? {
+fn model_preview_text(root: str, rel: str, light: float) -> str? {
     let made = render::model_scene(root + "/" + rel);
     if made == nil || made.unwrap().clips == nil {
         return nil;
@@ -220,37 +242,75 @@ fn model_preview_text(root: str, rel: str) -> str? {
     let player = nodes[0][tabs::ANIMATION];
     player.remove(AUTOPLAY);
     player[panel_keys::LIBRARY] = clips;
-    toml::encode({ NODES: nodes }) + "\n" + lights(nodes[0][fields::ID].as_str())
+    toml::encode({ NODES: nodes }) + "\n" + lights(nodes[0][fields::ID].as_str(), light)
 }
 
 const PREVIEW_ID: str = "preview";
 const AUTOPLAY: str = "autoplay";
 
-// The light and the sky every preview is lit by, under the node `parent`.
-fn lights(parent: str) -> str {
-    "[[nodes]]\nid = \"preview_light\"\nname = \"Light\"\nparent = \"{parent}\"\n\n[nodes.transform]\nposition = [4, 7, 4]\nrotation_euler = [-0.87266, 0.69813, 0]\n\n[nodes.light3d]\nkind = \"directional\"\nintensity = 3\n\n"
+// The light and the sky every preview is lit by, under the node `parent`:
+// the light high, turned `turn` degrees about the vertical.
+fn lights(parent: str, turn: float) -> str {
+    let yaw = math::to_radians(turn);
+    let x = LIGHT_REACH * math::sin(yaw);
+    let z = LIGHT_REACH * math::cos(yaw);
+    "[[nodes]]\nid = \"preview_light\"\nname = \"Light\"\nparent = \"{parent}\"\n\n[nodes.transform]\nposition = [{x}, 7.0, {z}]\nrotation_euler = [-0.87266, {yaw}, 0.0]\n\n[nodes.light3d]\nkind = \"directional\"\nintensity = 3\n\n"
         + "[[nodes]]\nid = \"preview_environment\"\nname = \"Environment\"\nparent = \"{parent}\"\n\n[nodes.environment]\nambient_color = \"#636970\"\n\n"
 }
 
-// The stock scene an asset previews in: a material on `shape`, a camera
-// wearing the effects over a ground, a box and a glowing sphere, or a
+// The stock scene an asset previews in: a material on the look's shape, a
+// camera wearing the effects over a ground, a box and a glowing sphere, or a
 // library's player over the nodes its tracks name.
-fn asset_preview_text(root: str, asset: str, shape: str) -> str {
-    let light = lights(PREVIEW_ID);
+fn asset_preview_text(root: str, asset: str, look: Look) -> str {
+    let light = lights(PREVIEW_ID, look.light);
     if animedit::is_library_at(root, asset) {
         return toml::encode(animedit::preview_doc(root, asset)) + "\n" + light;
     }
-    if asset.starts_with(CAMERA_EFFECTS_FOLDER) {
-        return "[[nodes]]\nid = \"preview\"\nname = \"Camera\"\n\n[nodes.transform]\nposition = [0, 2, 6]\nrotation_euler = [-0.3, 0, 0]\n\n[nodes.camera3d]\neffects = \"{asset}\"\n\n"
+    let own = type_at(root, asset);
+    if own == asset_types::MULTIMESH {
+        return "[[nodes]]\nid = \"preview\"\nname = \"{util::last_segment(asset)}\"\n\n[nodes.transform]\n\n[nodes.multimesh3d]\nsource = \"{asset}\"\n\n" + light;
+    }
+    if own == asset_types::CAMERA_EFFECTS {
+        return "[[nodes]]\nid = \"preview\"\nname = \"Camera\"\n\n[nodes.transform]\nposition = [0, 2, 6]\nrotation_euler = [-0.3, 0, 0]\n\n[nodes.camera3d]\n" + effects_text(root, asset, look.off) + "\n"
             + "[[nodes]]\nid = \"preview_ground\"\nname = \"Ground\"\nparent = \"preview\"\n\n[nodes.mesh]\nsource = {{ type = \"mesh\", kind = \"plane\" }}\n\n"
             + "[[nodes]]\nid = \"preview_box\"\nname = \"Box\"\nparent = \"preview\"\n\n[nodes.transform]\nposition = [-1.2, 0.5, 0]\n\n[nodes.mesh]\nsource = {{ type = \"mesh\", kind = \"box\" }}\n\n"
             + "[[nodes]]\nid = \"preview_sphere\"\nname = \"Sphere\"\nparent = \"preview\"\n\n[nodes.transform]\nposition = [1.2, 0.6, 0]\n\n[nodes.mesh]\nsource = {{ type = \"mesh\", kind = \"sphere\" }}\nmaterial = {{ type = \"material\", params = {{ emission_color = \"#ffd27a\" }} }}\n\n"
             + light;
     }
-    "[[nodes]]\nid = \"preview\"\nname = \"{util::last_segment(asset)}\"\n\n[nodes.mesh]\nsource = {{ type = \"mesh\", kind = \"{shape}\" }}\nmaterial = \"{asset}\"\n\n" + light
+    if look.shape == QUAD {
+        return "[[nodes]]\nid = \"preview\"\nname = \"{util::last_segment(asset)}\"\n\n[nodes.transform]\n\n[nodes.shape2d]\nshape = {{ kind = \"rectangle\", size = [2.0, 2.0] }}\ncolor = [1.0, 1.0, 1.0, 1.0]\nmaterial = \"{asset}\"\n";
+    }
+    "[[nodes]]\nid = \"preview\"\nname = \"{util::last_segment(asset)}\"\n\n[nodes.mesh]\nsource = {{ type = \"mesh\", kind = \"{look.shape}\" }}\nmaterial = \"{asset}\"\n\n" + light
 }
 
-const CAMERA_EFFECTS_FOLDER: str = "camera_effects/";
+// The camera's effects row: the file named, or with passes held off, its
+// table written in place without them.
+fn effects_text(root: str, asset: str, off: [str]) -> str {
+    let table = if off.len() == 0 { nil } else { toml::parse(fs::read(root + "/" + asset).or("")) };
+    if table == nil {
+        return "effects = \"{asset}\"\n";
+    }
+    let kept: [str] = [];
+    for pass in util::list_or_empty(table[POST]) {
+        if !util::contains(off, pass.as_str()) {
+            kept.push(pass.as_str());
+        }
+    }
+    table[POST] = kept;
+    "\n[nodes.camera3d.effects]\n" + toml::encode(table)
+}
+
+// The type a definition file declares, or "".
+fn type_at(root: str, asset: str) -> str {
+    let table = toml::parse(fs::read(root + "/" + asset).or(""));
+    if table == nil || table[fields::TYPE] == nil { "" } else { table[fields::TYPE].as_str() }
+}
+
+/// The shape that previews a material in 2D, and the effects' pass list.
+pub const QUAD: str = "quad";
+pub const POST: str = "post";
+// How far from the middle the preview's light hangs, across the ground.
+const LIGHT_REACH: float = 5.657;
 
 /// What a project file opens as.
 pub fn kind_of(state: editor::State, rel: str) -> str {

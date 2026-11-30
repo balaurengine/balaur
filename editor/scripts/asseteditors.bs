@@ -4,6 +4,7 @@
 
 use canvas;
 use editor;
+use preview;
 use sheetedit;
 use strip;
 use tilesetedit;
@@ -121,21 +122,29 @@ pub fn built_in() -> [AssetEditor] {
     tiles.pressed = tilesetedit::pressed;
     tiles.clicked = tilesetedit::clicked;
     tiles.gestured = tilesetedit::gestured;
+    let texture = blank([asset_types::TEXTURE]);
+    texture.picture = true;
+    texture.own = true;
+    texture.fill = viewer::fill_texture;
     let material = blank([asset_types::MATERIAL]);
-    material.chips = viewer::material_chips;
-    material.pressed = viewer::material_pressed;
+    material.chips = preview::material_chips;
+    material.pressed = preview::pressed;
+    material.option = preview::option;
+    let multimesh = blank([asset_types::MULTIMESH]);
+    multimesh.chips = preview::multimesh_chips;
+    multimesh.pressed = preview::pressed;
     let effects = blank([asset_types::CAMERA_EFFECTS]);
-    effects.chips = viewer::effects_chips;
-    effects.pressed = viewer::effects_pressed;
-    let style = blank([asset_types::TEXT_STYLE]);
-    style.own = true;
-    style.room = viewer::style_room;
+    effects.chips = preview::effects_chips;
+    effects.pressed = preview::pressed;
+    let sample = blank([asset_types::TEXT_STYLE, asset_types::FONT]);
+    sample.own = true;
+    sample.room = viewer::sample_room;
     let theme = blank([asset_types::WIDGET_THEME]);
     theme.own = true;
     theme.chips = viewer::theme_chips;
     theme.room = viewer::theme_room;
     theme.pressed = viewer::theme_pressed;
-    [sheet, tiles, material, effects, style, theme]
+    [sheet, tiles, texture, material, multimesh, effects, sample, theme]
 }
 
 fn fill_sheet(state: &mut editor::State, panel: Node) {
