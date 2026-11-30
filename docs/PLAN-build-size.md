@@ -5,8 +5,8 @@
 
 A web game downloads the engine before its first frame. The target is a
 template under 8 MB raw and 2 MB brotli for a game with no physics; the
-`bare` web template is 11.22 MB raw, under an 11.3 MB budget a push fails
-over: the asset editors' host calls (`ui::font_info`, `render::model_info`,
+`bare` web template is 11.22 MB raw; a push past 12 MB warns, and fails
+nothing: the asset editors' host calls (`ui::font_info`, `render::model_info`,
 `render::model_scene`, `audio::file_peaks`), the `graph` widget kind and
 `widget_image`'s `channels`, `mip_level` and `pixelated` took it past 11.1.
 What is left moves toward it on every target: a sweep of `balaur_core`
@@ -28,7 +28,7 @@ Sizes are bytes over 1048576, as `scripts/package_runtime.sh` prints them.
 | A template's code charged to its crates, on every push | `crates-<template>.txt` and the job's summary, from `scripts/wasm_crates.py` or `scripts/native_crates.py` |
 | Native templates shipped without their symbols, the editor binary keeping its own | `strip_template` in `scripts/package_runtime.sh` and `scripts/package.sh` |
 | No build machine's directory in a shipped binary | `remap_flags` in `scripts/features.sh` |
-| A budget the `bare` web template fails a push over | `budget_mb` in `scripts/package_runtime.sh` |
+| A size past which the `bare` web template warns | `budget_mb` in `scripts/package_runtime.sh` |
 | A web export in two pieces, the scenes that wait named by the author | `[export] later`, `balaur_core::pack_tail` |
 | A pack that carries each script's unit, so a game template links no compiler | the `compile` feature puts the compiler, the checker and the language tools back |
 | A component's `#[property]` keys as a static table, one table builder per struct | `balaur_core::components::derived`, `field_spec` |
@@ -156,13 +156,13 @@ so a game with physics would ship more bytes than the one binary does.
    `bare` web template, and the face is absent from the module or the pack.
 3. **A native budget.** A number per native template, held by
    `package_runtime.sh` as the web's is, set from the sizes a release
-   prints. Done: a push whose native template passes its number fails.
+   prints. Done: a push whose native template passes its number warns.
 
 ## 5. What CI can prove, and what it cannot
 
 - Every template boots a game that fits it and logs no warning.
-- The `bare` template's raw and brotli size against the budget, on every
-  push.
+- The `bare` template's raw and brotli size, with a warning past 12 MB, on
+  every push.
 - What it cannot: how long a phone takes to compile the module, and how a
   slow link feels.
 

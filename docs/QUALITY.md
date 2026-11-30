@@ -383,7 +383,7 @@ the same on every machine. A case is one entry in `cases_kinds.bs` or
   (`VARIANT=... scripts/package.sh`); the mobile and web variants go through
   `scripts/export_check.sh`.
 - `scripts/package_runtime.sh web` fails a module under 5 MiB, which has lost
-  its entry point, and a `bare` one over its budget. Every template it and
+  its entry point, and warns on a `bare` one past 12 MB. Every template it and
   `scripts/package.sh` build writes its code by crate to the job's summary,
   from `scripts/wasm_crates.py` or `scripts/native_crates.py`.
 - `scripts/check_web_module.sh` holds both web stagings to what `balaur.js`
