@@ -45,6 +45,14 @@ const PIVOT: str = "pivot";
 const TERRAINS: str = "terrains";
 const QUARTERS: str = "quarters";
 const FIRST_TILE: str = "first_tile";
+const RULES: str = "rules";
+const PATTERN: str = "pattern";
+const TILE: str = "tile";
+const TRANSFORMS: str = "transforms";
+const CHANCE: str = "chance";
+const ROTATE: str = "rotate";
+const MIRROR: str = "mirror";
+const RULES_MAP: str = "SelftestRules";
 // Drawn this many times over, a handle reaches less than a pixel.
 const ZOOMED: float = 8.0;
 const FACE: str = "text/fonts/SourceSans3-Regular.ttf";
@@ -207,6 +215,7 @@ fn tile_set(state: &mut editor::State) {
     state.viewer.canvas.drawn = ZOOMED;
     collision_points(state);
     terrain_paint(state);
+    rules_terrain(state);
     state.viewer.canvas.drawn = was_scale;
     documents::close(state, documents::file_id(rel));
     fs::remove(state.game_root + "/" + rel);
@@ -276,6 +285,84 @@ fn terrain_paint(state: &mut editor::State) {
     tilesetedit::pressed(state, "terrain:0");
     tilesetedit::clicked(state, vec2(1.0, 1.0));
     selftest::check(state.asset.focus.len() == 2 && state.asset.focus[0].as_str() == TILES, "with no terrain picked a click picks the tile");
+}
+
+// A rules terrain built on the sheet: two rules, each a tile clicked, a
+// pattern stepped on its chips, a turn, and a third added and taken out; the
+// engine then resolves a map through what was written.
+fn rules_terrain(state: &mut editor::State) {
+    assetdoc::set(state, [TERRAINS, 0, "kind"], RULES);
+    tilesetedit::pressed(state, "terrain:0");
+    tilesetedit::pressed(state, "new_rule");
+    selftest::check(state.asset.focus.len() == 2 && state.asset.focus[0].as_str() == RULES && assetdoc::get(state, [RULES, 0, TILE]).as_int() == 11, "+ Rule adds a rule at the terrain's first tile and picks it");
+    tilesetedit::clicked(state, vec2(9.0, 1.0));
+    selftest::check(assetdoc::get(state, [RULES, 0, TILE]).as_int() == 1, "a click on the sheet sets the picked rule's tile");
+    let steps = state.asset.past.len();
+    for cell in [1, 1, 3, 3, 5, 7, 7] {
+        tilesetedit::cycle_cell(state, cell);
+    }
+    tilesetedit::cycle_cell(state, 4);
+    let rows = words_of(assetdoc::get(state, [RULES, 0, PATTERN]));
+    selftest::check(rows == "?x? x## ?x?" && state.asset.past.len() == steps + 7, "each chip steps its neighbour, one undo each, and the middle stays ({rows})");
+    tilesetedit::set_transform(state, MIRROR, true);
+    tilesetedit::set_transform(state, ROTATE, true);
+    tilesetedit::set_transform(state, MIRROR, false);
+    selftest::check(words_of(assetdoc::get(state, [RULES, 0, TRANSFORMS])) == ROTATE, "Mirror and Rotate write the rule's transforms");
+    inspector::refill(state);
+    let grid = inspector::line_named(state, "asset:0");
+    let held = if grid == nil { nil } else { grid.unwrap().row };
+    let label = if held == nil { "" } else { held.unwrap().label.or("") };
+    selftest::check(label == "Above" && inspector::line_named(state, assetdoc::COMPONENT + "." + CHANCE) != nil, "the Inspector shows the pattern's chips and the chance");
+    selftest::check(inspector::line_named(state, assetdoc::COMPONENT + "." + PATTERN) == nil, "and not the pattern as a list as well");
+    tilesetedit::pressed(state, "new_rule");
+    tilesetedit::clicked(state, vec2(17.0, 1.0));
+    tilesetedit::pressed(state, "new_rule");
+    inspector::write_at(state, inspector::at_top(assetdoc::COMPONENT, CHANCE, 1.0), 0.25);
+    selftest::check(assetdoc::get(state, [RULES, 2, CHANCE]).as_float() == 0.25, "the Inspector sets a rule's chance");
+    tilesetedit::pressed(state, "remove_rule");
+    selftest::check(util::list_or_empty(assetdoc::get(state, [RULES])).len() == 2 && state.asset.focus[0].as_str() == TERRAINS, "− Rule takes the picked rule out and picks its terrain");
+    let written = toml::parse(fs::read(state.game_root + "/" + state.asset.rel).or(""));
+    let rules = util::list_or_empty(written[RULES]);
+    let first = util::map_or_empty(rules[0]);
+    let second = util::map_or_empty(rules[1]);
+    let named = assetdoc::get(state, [TERRAINS, 0, "name"]).as_str();
+    selftest::check(rules.len() == 2 && first["terrain"].as_str() == named && first[TILE].as_int() == 1 && words_of(first[PATTERN]) == "?x? x## ?x?" && words_of(first[TRANSFORMS]) == ROTATE, "the file holds the first rule as the engine reads it");
+    selftest::check(second[TILE].as_int() == 2 && words_of(second[PATTERN]) == "??? ?#? ???" && !second.has(CHANCE), "and the second");
+    rules_resolve(state);
+}
+
+// The set as written, on an atlas the editor carries, resolved by the engine:
+// a cell alone takes the second rule, and two side by side the first, the
+// right one through its turn.
+fn rules_resolve(state: &mut editor::State) {
+    let inline = util::deep(assetdoc::definition(state));
+    inline.remove("type");
+    inline[TEXTURE] = "assets/cursor.png";
+    inline["tile_size"] = 16;
+    inline["columns"] = 4;
+    let value = assetdoc::get(state, [TERRAINS, 0, "value"]).as_int();
+    let node = scene::root().add_child(RULES_MAP);
+    node.set_component("tilemap", {
+        "tileset": inline,
+        "cells": { "kind": "inline", "rows": [[-1, -1, -1], [-1, -1, -1], [-1, -1, -1]] },
+        "pixels_per_unit": 16.0,
+    });
+    node.tilemap.set_cell_terrain(1, 1, value);
+    let alone = node.tilemap.cell(1, 1);
+    node.tilemap.set_cell_terrain(2, 1, value);
+    let left = node.tilemap.cell(1, 1);
+    let right = node.tilemap.cell(2, 1);
+    node.free();
+    selftest::check(alone == 2 && left == 1 && right == 1, "the engine resolves through both rules and the turn ({alone}, then {left} {right})");
+}
+
+// A list of words as text, to compare two.
+fn words_of(list: any) -> str {
+    let out = "";
+    for one in util::list_or_empty(list) {
+        out = if out == "" { one.as_str() } else { out + " " + one.as_str() };
+    }
+    out
 }
 
 // A channel chip draws that channel alone, and the Mip chip steps down the

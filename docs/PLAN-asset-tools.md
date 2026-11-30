@@ -24,9 +24,6 @@ What is left, by step:
 
 - **9.** A sound's import sidecar settings beside its waveform.
 - **10.** A model's material opening in its own editor.
-- **19.** A `rules` terrain's tiles, and each rule's `chance`, are written in
-  the Text chip: the sheet paints only `sides`, `corners`,
-  `corners_and_sides` and `quarters`.
 
 ## Rules every asset editor keeps
 
@@ -241,8 +238,11 @@ The frame, for any asset:
     A terrain is made from the panel, with its `kind`, and its tiles are
     painted on the sheet: a chip picks the terrain, a click starts a block
     kind at the tile, and a quartered one takes the tile as the picture its
-    chip names. The shape (orthogonal, isometric, hex)
-    is a chip. The Tiles tool paints a map whose cells live in a `.cells`
+    chip names. A `rules` terrain has a chip per rule, with + Rule and
+    − Rule: a click sets the picked rule's tile, a 3×3 grid of chips in the
+    inspector steps each neighbour through same, empty and any, and the
+    inspector sets its `chance`, `mirror` and `rotate`. The shape
+    (orthogonal, isometric, hex) is a chip. The Tiles tool paints a map whose cells live in a `.cells`
     file, written back to that file.
 20. **Material.** A preview drawn on a sphere, a cube, a plane or a 2D quad,
     picked by a chip, with the light turned by a drag. A new material picks

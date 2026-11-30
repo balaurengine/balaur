@@ -143,6 +143,14 @@ pub fn fields_for(type_name: str, focus: [any]) -> any {
             out[VALUE] = spec(datatypes::INT, 1);
             out[KIND] = choice([RULES, SIDES, CORNERS, CORNERS_AND_SIDES, QUARTERS], QUARTERS);
             out[FIRST_TILE] = spec(datatypes::INT, 0);
+        } else if part == RULES {
+            out[TERRAIN] = spec(datatypes::STRING, "");
+            out[TILE] = spec(datatypes::INT, 0);
+            let chance = spec(datatypes::FLOAT, 1.0);
+            chance[schema_fields::MIN] = 0.0;
+            chance[schema_fields::MAX] = 1.0;
+            out[CHANCE] = chance;
+            out[OUTSIDE] = choice([EMPTY, SAME], EMPTY);
         }
     }
     out
@@ -192,3 +200,9 @@ const SIDES: str = "sides";
 const CORNERS: str = "corners";
 const CORNERS_AND_SIDES: str = "corners_and_sides";
 const QUARTERS: str = "quarters";
+const TERRAIN: str = "terrain";
+const TILE: str = "tile";
+const CHANCE: str = "chance";
+const OUTSIDE: str = "outside";
+const EMPTY: str = "empty";
+const SAME: str = "same";
