@@ -38,6 +38,8 @@ mod order_rebuild;
 mod overlay;
 mod particles;
 mod picking;
+#[cfg(feature = "window")]
+mod pinned_widget;
 mod polygon;
 #[cfg(feature = "window")]
 mod preload_textures;

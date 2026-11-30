@@ -39,7 +39,8 @@ pub(crate) fn view(ui: &mut egui::Ui, at: &mut crate::widget::layer::Painting<'_
         egui::Sense::hover()
     };
     let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
-    paint(at.eng, ui, entity, rect);
+    let radius = at.style(index).radius.unwrap_or(0.0);
+    paint(at.eng, ui, entity, rect, radius);
     crate::widget::arrange::record_view(entity, ui.layer_id());
     // The pointer reaches the view where it is drawn, moved as what holds
     // it was last frame, as `view_point` finds its points.
@@ -150,7 +151,8 @@ fn pointer<const N: usize>(
     Value::Map(said)
 }
 
-fn paint(eng: &Engine, ui: &egui::Ui, entity: Entity, rect: egui::Rect) {
+/// The view's picture across `rect`, its corners cut round by `radius`.
+fn paint(eng: &Engine, ui: &egui::Ui, entity: Entity, rect: egui::Rect, radius: f32) {
     let Some(texture) = eng
         .try_resource::<ViewTextures>()
         .and_then(|views| views.borrow().0.get(&entity).copied())
@@ -158,10 +160,11 @@ fn paint(eng: &Engine, ui: &egui::Ui, entity: Entity, rect: egui::Rect) {
         return;
     };
     let whole = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
-    crate::widget::paint::Brush::of(ui).add(crate::widget::paint::picture(
-        texture,
-        rect,
-        whole,
-        egui::Color32::WHITE,
-    ));
+    let tint = egui::Color32::WHITE;
+    let picture = if radius > 0.0 {
+        crate::widget::paint::rounded_picture(texture, rect, whole, tint, radius)
+    } else {
+        crate::widget::paint::picture(texture, rect, whole, tint)
+    };
+    crate::widget::paint::Brush::of(ui).add(picture);
 }

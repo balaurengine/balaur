@@ -14384,6 +14384,7 @@
     "widget_layout": "The rows a container reads: how it lays out what is in it.",
     "widget_list": "The rows a `list` or `tree` reads: its card faces, and what a drag or a mark on a row does.",
     "widget_menu": "The rows a `menu` reads: where its popup opens and what shuts it.",
+    "widget_pin": "Holds a root widget to a node of the 2D world, where `camera` draws it into its `view`: the root's `anchor` sits on that point, `x` and `y` in from it, and follows it every frame. A `constrain`ed one stays inside the view. Not drawn while the point is unknown: no window, or a view not drawn yet.",
     "widget_range": "The rows a `slider`, `number_field` or `progress_bar` reads: where it stands in its range, how it moves and how it is drawn.",
     "widget_rows": "The rows a `list`, `tree` or `table` reads: what it holds and what is picked.",
     "widget_scroll": "The rows a `scroll`, `list`, `tree` or `table` reads, and a `row`, `column`, `grid` or `panel` whose `overflow` is `scroll`: its bars, where it is scrolled to and what scrolls it.",
@@ -15880,6 +15881,10 @@
       "showing",
       "options"
     ],
+    "widget_pin": [
+      "node",
+      "camera"
+    ],
     "widget_range": [
       "value",
       "min",
@@ -16372,6 +16377,9 @@
       "ui"
     ],
     "widget_menu": [
+      "ui"
+    ],
+    "widget_pin": [
       "ui"
     ],
     "widget_range": [
@@ -25634,7 +25642,7 @@
       },
       "constrain": {
         "default": false,
-        "description": "Keep a `movable` root inside its surface while it is dragged",
+        "description": "Keep a `movable` root inside its surface while it is dragged, and a `widget_pin`ned one inside its camera's `view`",
         "group": "placement",
         "type": "bool"
       },
@@ -25646,7 +25654,7 @@
       },
       "corner_radius": {
         "default": -1.0,
-        "description": "Corner radius in design pixels, a `progress_bar`'s and an `image`'s included; below zero takes the theme's own, which for a button is as round as its text is tall",
+        "description": "Corner radius in design pixels, a `progress_bar`'s, an `image`'s and a `view`'s included; below zero takes the theme's own, which for a button is as round as its text is tall",
         "group": "paint",
         "type": "float"
       },
@@ -26938,6 +26946,18 @@
         "default": false,
         "description": "Holds a menu's rows up from the scene, as a click would; for an offscreen run or a tutorial, since nothing can click there",
         "type": "bool"
+      }
+    },
+    "widget_pin": {
+      "camera": {
+        "default": "",
+        "description": "The `camera2d` it is seen through, by its path from this one: one drawing into a `view`",
+        "type": "node"
+      },
+      "node": {
+        "default": "",
+        "description": "The node held to, by its path from this one: where its origin is drawn",
+        "type": "node"
       }
     },
     "widget_range": {

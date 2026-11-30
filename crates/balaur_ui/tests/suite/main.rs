@@ -33,6 +33,7 @@ mod widget_layer;
 mod widget_layout;
 mod widget_menus;
 mod widget_options;
+mod widget_pin;
 mod widget_pointer;
 mod widget_reader;
 mod widget_replay;

@@ -1,0 +1,15 @@
+# The ship sails from one side of the sea to the other and back, past its
+# edges, so the bubble held to its masthead is seen staying on the sea.
+type = "animation_library"
+
+[clips.sail]
+length = 6.0
+loop_mode = "pingpong"
+
+[[clips.sail.tracks]]
+property = "position"
+interpolation = "linear"
+keys = [
+  { time = 0.0, value = [-6.5, -1.5, 0.0] },
+  { time = 6.0, value = [6.5, -1.5, 0.0], ease = "in_out_sine" },
+]

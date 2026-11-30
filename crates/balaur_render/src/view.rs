@@ -210,6 +210,58 @@ pub fn view_point(eng: &balaur_core::Engine, camera: Entity, at: [f32; 2]) -> Op
     ])
 }
 
+/// Where `camera` draws the world point `point` into its view, in the
+/// window's design pixels, moved as the view and what holds it are drawn,
+/// and the view: `None` while it is not current or names no view that is
+/// drawn. The inverse of [`view_point`].
+fn drawn_point(
+    eng: &balaur_core::Engine,
+    camera: Entity,
+    point: Vec2,
+) -> Option<([f32; 2], Entity)> {
+    let world = eng.world();
+    let cam = world.get::<&Camera2d>(camera).ok()?;
+    if cam.view.is_empty() || !cam.current {
+        return None;
+    }
+    let widget = scene::find_node(&world, camera, &cam.view)?;
+    let mid = balaur_ui::widget_rect(widget)?.center();
+    let center = world.get::<&GlobalTransform>(camera).ok()?.position;
+    let zoom = design_zoom(&cam, balaur_core::facts::device(eng).ui_scale);
+    let at = [
+        mid.x + (point.x - center.x) * zoom,
+        mid.y - (point.y - center.y) * zoom,
+    ];
+    Some((balaur_ui::view_point_drawn(widget, at), widget))
+}
+
+/// Hand the widget layer each `widget_pin`ned root's point this frame: where
+/// its camera draws its node. Before the pass, so the root is drawn there
+/// the frame the node moves.
+pub(crate) fn place_pins(eng: &balaur_core::Engine) {
+    let held: Vec<(Entity, Entity, Entity)> = {
+        let world = eng.world();
+        world
+            .query::<(Entity, &balaur_ui::WidgetPin)>()
+            .iter()
+            .filter_map(|(root, pin)| {
+                let node = scene::find_node(&world, root, &pin.node)?;
+                let camera = scene::find_node(&world, root, &pin.camera)?;
+                Some((root, node, camera))
+            })
+            .collect()
+    };
+    let pins: Vec<_> = held
+        .into_iter()
+        .filter_map(|(root, node, camera)| {
+            let position = eng.world().get::<&GlobalTransform>(node).ok()?.position;
+            let (at, view) = drawn_point(eng, camera, Vec2::new(position.x, position.y))?;
+            Some((root, at, view))
+        })
+        .collect();
+    balaur_ui::set_pins(eng, pins);
+}
+
 /// The camera's pixels a world unit takes this frame ([`crate::ScreenZoom2d`]):
 /// a camera drawing into a `view` that is drawn, in the view's design pixels,
 /// else the window's 2D camera, `window_zoom` logical pixels. One zoom for the
