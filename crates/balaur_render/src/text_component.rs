@@ -108,6 +108,9 @@ pub struct Text2d {
     /// Hold its size on the screen: a font pixel is the camera's pixel, a `view`'s design pixel or the window's, whatever the camera's zoom, in place of `pixels_per_unit`
     #[property(group = "placement")]
     pub on_screen: bool,
+    /// How far the block is drawn from its node, in font pixels (the screen's when `on_screen`), y up; turns and scales with the node, as CSS's `translate`
+    #[property(default = [0.0, 0.0], group = "placement")]
+    pub offset: [f32; 2],
 }
 
 /// A block of `text` drawn in the 3D pass on a quad, `pixels_per_unit` font pixels per world unit; `billboard` turns it to the camera.
@@ -228,6 +231,7 @@ macro_rules! renderable_of {
             },
             pixels_per_unit: asked.pixels_per_unit.max(0.01),
             on_screen: false,
+            offset: [0.0, 0.0],
             in_3d: $in_3d,
             in_space: $in_space,
             material: asked.material.clone(),
@@ -263,6 +267,7 @@ fn text2d_written(eng: &Engine, entity: Entity, _written: Written) -> Result<()>
         };
         TextRenderable {
             on_screen: asked.on_screen,
+            offset: asked.offset,
             ..renderable_of!(
                 &*asked,
                 false,
@@ -679,8 +684,12 @@ fn place(
         } else {
             1.0
         };
+        // Font pixels are a unit over `pixels_per_unit` before `held`.
+        let [x, y] = text.offset;
+        let per = held / text.pixels_per_unit.max(0.01);
+        let shift = (global.affine_2d() * glamx::Vec3::new(x * per, y * per, 0.0)).truncate();
         for (layer, node) in slot.two_d.iter_mut().enumerate() {
-            node.set_position(glamx::Vec2::new(global.position.x, global.position.y));
+            node.set_position(glamx::Vec2::new(global.position.x, global.position.y) + shift);
             node.set_rotation(angle);
             node.set_local_scale(global.scale.x * held, global.scale.y * held);
             node.set_visible(visible);

@@ -344,6 +344,9 @@ pub struct Primitive2d {
     pub material: String,
     /// Hold its size on the screen: its dimensions are the camera's pixels, a `view`'s design pixels or the window's, whatever the camera's zoom, scaled about the node
     pub on_screen: bool,
+    /// How far it is drawn from its node, in its dimensions' units (the screen's pixels when `on_screen`), y up; turns and scales with the node, as CSS's `translate`
+    #[property(default = [0.0, 0.0])]
+    pub offset: [f32; 2],
 }
 
 /// A stroked line at the node through its own `points`, or the points of a `mesh` or `path2d` asset, tinted by `color` and drawn with `texture`.
@@ -393,7 +396,7 @@ pub struct Line2d {
     pub segments: i64,
     /// Hold its `width` on the screen: the camera's pixels, a `view`'s design pixels or the window's, whatever the camera's zoom; the line's points stay where they are
     pub width_on_screen: bool,
-    /// A dash's length and the gap after it, in world units, as SVG's `stroke-dasharray`; each dash ends in `cap` (round on a tapered line), and [0, 0] draws the line whole
+    /// A dash's length and the gap after it, in `width`'s units (the screen's with `width_on_screen`, as SVG's `vector-effect: non-scaling-stroke`), as SVG's `stroke-dasharray`; each dash ends in `cap` (round on a tapered line), and [0, 0] draws the line whole
     #[property(default = [0.0, 0.0])]
     pub dashes: [f32; 2],
     /// The colour the line fades to at its far end, from `color` at its start; a zero alpha means no gradient
@@ -456,7 +459,7 @@ fn shape2d_written(eng: &Engine, entity: Entity, _written: Written) -> Result<()
 /// A `shape2d`'s shape, tint, texture and material, worked out again from
 /// what was written.
 fn shape2d_laid_out(eng: &Engine, entity: Entity) -> Result<()> {
-    let (flat, color, texture, material, on_screen) = {
+    let (flat, color, texture, material, (on_screen, offset)) = {
         let world = eng.world();
         let Ok(asked) = world.get::<&Primitive2d>(entity) else {
             return Ok(());
@@ -466,11 +469,12 @@ fn shape2d_laid_out(eng: &Engine, entity: Entity) -> Result<()> {
             asked.color,
             asked.texture.clone(),
             asked.material.clone(),
-            asked.on_screen,
+            (asked.on_screen, asked.offset),
         )
     };
     set_shape2d(eng, entity, Shape2d::Flat(flat?))?;
     crate::set_on_screen_2d(eng, entity, on_screen);
+    crate::set_offset_2d(eng, entity, offset);
     set_color(eng, entity, color)?;
     crate::set_texture_2d(eng, entity, &texture)?;
     crate::material::set_material_2d(eng, entity, &material)
@@ -489,12 +493,14 @@ pub(crate) fn line2d_laid_out(eng: &Engine, entity: Entity) -> Result<()> {
         let Ok(asked) = world.get::<&Line2d>(entity) else {
             return Ok(());
         };
-        // A width held on the screen is the camera's pixels over its zoom.
-        let width = if asked.width_on_screen {
-            asked.width * crate::on_screen_scale(eng)
+        // A width held on the screen, and its dashes, are the camera's pixels
+        // over its zoom.
+        let held = if asked.width_on_screen {
+            crate::on_screen_scale(eng)
         } else {
-            asked.width
+            1.0
         };
+        let width = asked.width * held;
         let stroke = Stroke {
             width: width.max(0.001),
             closed: asked.closed,
@@ -503,7 +509,7 @@ pub(crate) fn line2d_laid_out(eng: &Engine, entity: Entity) -> Result<()> {
             miter_limit: asked.miter_limit,
             taper: asked.taper,
             segments: u32::try_from(asked.segments.max(1)).unwrap_or(u32::MAX),
-            dashes: asked.dashes.map(|side| side.max(0.0)),
+            dashes: asked.dashes.map(|side| side.max(0.0) * held),
         };
         // A gradient with no alpha is no gradient: the schema's default.
         let style = crate::LineStyle {

@@ -205,6 +205,8 @@ pub struct TextRenderable {
     pub pixels_per_unit: f32,
     /// 2D: a font pixel is the camera's pixel, whatever its zoom.
     pub on_screen: bool,
+    /// 2D: how far the block is drawn from its node, in font pixels, y up.
+    pub offset: [f32; 2],
     pub in_3d: bool,
     /// What only the 3D pass reads.
     pub in_space: SpaceOptions,
@@ -225,6 +227,7 @@ impl Default for TextRenderable {
             style: TextStyle::default(),
             pixels_per_unit: 100.0,
             on_screen: false,
+            offset: [0.0, 0.0],
             in_3d: false,
             in_space: SpaceOptions::default(),
             material: String::new(),
