@@ -196,6 +196,40 @@ pub fn click_at(eng: &Engine, entity: Entity, at: Option<[f32; 2]>, hidden: bool
     clickable
 }
 
+/// Pick the option at `index` of a `text_field`'s `options` as Enter or a
+/// press on its menu would, settled at the next tick, the menu hung or not:
+/// the field says `option_picked`. False for a disabled widget or an index
+/// past its options.
+pub fn pick_option(eng: &Engine, entity: Entity, index: usize) -> bool {
+    let option = eng
+        .world()
+        .get::<&Widget>(entity)
+        .ok()
+        .filter(|widget| !widget.disabled && widget.kind == w::TEXT_FIELD)
+        .and_then(|widget| widget.options.get(index).map(ToString::to_string));
+    let Some(option) = option else {
+        return false;
+    };
+    record(
+        eng,
+        &[],
+        vec![(entity, Edit::OptionPicked(index, option))],
+        None,
+    );
+    true
+}
+
+/// What `option_picked` carries: the option's words and its index.
+fn option_picked(index: usize, option: &str) -> Value {
+    Value::Map(vec![
+        (w::OPTION.into(), Value::Str(option.to_owned())),
+        (
+            w::INDEX.into(),
+            Value::Int(i64::try_from(index).unwrap_or(i64::MAX)),
+        ),
+    ])
+}
+
 /// Submit a `text_field` as Enter would, settled at the next tick: the text lands
 /// on the widget and it says `submitted`. What a headless harness types with, and
 /// what proves a written control hears it.
@@ -260,7 +294,8 @@ pub fn edit(eng: &Engine, entity: Entity, value: &Value) -> bool {
 pub const VALUE_CHANGED_EVENT: &str = "value_changed";
 pub const SUBMITTED_EVENT: &str = "submitted";
 /// What a `text_field` emits when one of its `options` is picked from the
-/// menu under it, with the option.
+/// menu under it, or by `ui::click(field, { option: index })`, with
+/// `{ option, index }`: its words and its place in `options`.
 pub const OPTION_PICKED_EVENT: &str = "option_picked";
 
 /// What a `[url]` span emits when it is clicked, with its target.
@@ -448,7 +483,7 @@ fn pointer_edits(eng: &Engine, ctx: &egui::Context, under: &[Entity]) -> Vec<(En
 pub(crate) const EVENTS: &[(&str, &str)] = &[
     (VALUE_CHANGED_EVENT, "the new value"),
     (SUBMITTED_EVENT, "the text"),
-    (OPTION_PICKED_EVENT, "the option"),
+    (OPTION_PICKED_EVENT, "`{ option, index }`"),
     (LINK_CLICKED_EVENT, "the link's target"),
     (GUTTER_CLICKED_EVENT, "the line"),
     (
@@ -636,7 +671,9 @@ fn settle_one(
         Edit::Gutter(line) => Some((GUTTER_CLICKED_EVENT, Value::Int(*line))),
         Edit::View(Pointed::Click(point)) => Some((VIEW_CLICKED_EVENT, Value::Vec2(*point))),
         Edit::View(Pointed::Over(said)) => Some((VIEW_POINTER_EVENT, said.clone())),
-        Edit::OptionPicked(option) => Some((OPTION_PICKED_EVENT, Value::Str(option.clone()))),
+        Edit::OptionPicked(index, option) => {
+            Some((OPTION_PICKED_EVENT, option_picked(*index, option)))
+        }
         Edit::Linked(wire) => Some((graph::LINKED_EVENT, wire.said())),
         Edit::Unlinked(wire) => Some((graph::UNLINKED_EVENT, wire.said())),
         Edit::NodePicked(node) => Some((graph::NODE_PICKED_EVENT, Value::Str(node.clone()))),

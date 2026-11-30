@@ -661,8 +661,15 @@ impl Beside for WidgetList {
 #[derive(Clone, PartialEq, Component)]
 #[component(name = "widget_dropdown")]
 pub(crate) struct WidgetDropdown {
-    /// The words a `dropdown` offers; `text` is the one picked, and `value_changed` carries every pick. On a `text_field`, the words it offers in a menu hung under it, over what sits below, while it holds the keyboard: a search's matches as they are typed. The arrows walk them, Enter or a press picks one, which `option_picked` carries, and Escape folds the menu until the text changes; the field says `opened` and `closed` as it hangs and folds, and the text stays the script's to set
+    /// The words a `dropdown` offers; `text` is the one picked, and `value_changed` carries every pick. On a `text_field`, the words it offers in a menu hung under it, over what sits below, while it holds the keyboard: a search's matches as they are typed. The arrows walk them, Enter or a press picks one, which `option_picked` carries with its index, and Escape folds the menu until the text changes; the field says `opened` and `closed` as it hangs and folds, and the text stays the script's to set
     pub(crate) options: Vec<SmolStr>,
+    /// A second, quieter line under each of `options`, by place, as a `<datalist>` option's `label`: what tells two options of one name apart. One empty, or past the list's end, leaves its row one line
+    pub(crate) option_notes: Vec<SmolStr>,
+    /// The line a `text_field`'s menu hangs while `options` is empty, which nothing picks: a search's "No results."; empty hangs no menu
+    pub(crate) empty_note: SmolStr,
+    /// The row of a `text_field`'s menu lit as it hangs, which the arrows walk on from and Enter picks, as `aria-activedescendant`; below zero lights none
+    #[property(default = -1)]
+    pub(crate) lit_option: i64,
     /// The tallest a `dropdown`'s list, or a `text_field`'s menu, grows before it scrolls, in design pixels; 0 takes egui's
     #[property(min = 0.0)]
     pub(crate) list_height: f32,
@@ -678,6 +685,9 @@ impl Beside for WidgetDropdown {
 
     puts! { held, widget;
         options => widget.options.clone_from(&held.options);
+        option_notes => egui(widget).option_notes.clone_from(&held.option_notes);
+        empty_note => egui(widget).empty_note = held.empty_note.clone();
+        lit_option => egui(widget).lit_option = usize::try_from(held.lit_option).ok();
         list_height => egui(widget).list_height = held.list_height;
         close_on => egui(widget).close_on = held.close_on.0.clone();
     }

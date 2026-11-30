@@ -306,6 +306,14 @@ fn said(
     balaur_core::events::delivered_from(&app.engine, field, event)
 }
 
+/// What `option_picked` says of the option at `index`.
+fn picked(option: &str, index: i64) -> balaur_script::Value {
+    balaur_script::Value::Map(vec![
+        ("option".into(), balaur_script::Value::Str(option.into())),
+        ("index".into(), balaur_script::Value::Int(index)),
+    ])
+}
+
 // A field's `options` hang under it while it holds the keyboard; the arrows
 // walk them and Enter picks the one walked to, leaving the text and the
 // keyboard where they were.
@@ -327,7 +335,7 @@ fn a_field_s_options_hang_under_it_and_the_arrows_pick_one() {
     consume_input(&mut app);
     assert_eq!(
         said(&app, field, balaur_ui::OPTION_PICKED_EVENT),
-        vec![balaur_script::Value::Str("Porto".into())]
+        vec![picked("Porto", 1)]
     );
     assert_eq!(text_of(&app, field), "P", "the text is the script's to set");
     assert!(
@@ -381,7 +389,7 @@ fn a_press_on_a_field_s_option_picks_it() {
     consume_input(&mut app);
     assert_eq!(
         said(&app, field, balaur_ui::OPTION_PICKED_EVENT),
-        vec![balaur_script::Value::Str("Paris".into())]
+        vec![picked("Paris", 0)]
     );
     assert_eq!(
         focused(&app),
@@ -411,4 +419,97 @@ fn tab_folds_a_field_s_options_and_never_reaches_a_row() {
         now.is_none() || now == held,
         "a row took the keyboard: {now:?}"
     );
+}
+
+// Two options of one name are told apart by the notes under them, and a
+// pick says which by its index.
+#[test]
+fn a_field_s_rows_carry_their_notes_and_a_pick_its_index() {
+    let (_dir, mut app, ctx, field) = field_from(toml::toml! {
+        text = "Par"
+        widget_dropdown = { options = ["Paris", "Paris"], option_notes = ["France", "Texas"] }
+    });
+    let shown = texts(&pass(&app, &ctx, vec![]));
+    for note in ["France", "Texas"] {
+        assert!(
+            shown.iter().any(|(text, _)| text.contains(note)),
+            "{note} under its row: {shown:?}"
+        );
+    }
+    pass(&app, &ctx, key(egui::Key::ArrowDown));
+    pass(&app, &ctx, key(egui::Key::ArrowDown));
+    pass(&app, &ctx, key(egui::Key::Enter));
+    consume_input(&mut app);
+    assert_eq!(
+        said(&app, field, balaur_ui::OPTION_PICKED_EVENT),
+        vec![picked("Paris", 1)]
+    );
+}
+
+// With no options, a field's menu hangs its `empty_note`, which no key or
+// press picks; with no note either, it hangs nothing.
+#[test]
+fn an_empty_menu_hangs_its_note_and_nothing_picks_it() {
+    let (_dir, mut app, ctx, field) = field_from(toml::toml! {
+        text = "Zz" widget_dropdown = { empty_note = "No results." }
+    });
+    let shown = texts(&pass(&app, &ctx, vec![]));
+    let (_, line) = shown
+        .iter()
+        .find(|(text, _)| text == "No results.")
+        .unwrap_or_else(|| panic!("the note hangs: {shown:?}"));
+    let at = line.center();
+    pass(&app, &ctx, key(egui::Key::ArrowDown));
+    pass(&app, &ctx, vec![egui::Event::PointerMoved(at)]);
+    pass(&app, &ctx, press(at, true));
+    pass(&app, &ctx, press(at, false));
+    consume_input(&mut app);
+    assert!(said(&app, field, balaur_ui::OPTION_PICKED_EVENT).is_empty());
+    let (_bare_dir, bare_app, bare_ctx, _) = field_from(toml::toml! { text = "Zz" });
+    let bare = texts(&pass(&bare_app, &bare_ctx, vec![]));
+    assert!(
+        !bare.iter().any(|(text, _)| text == "No results."),
+        "{bare:?}"
+    );
+}
+
+// `lit_option` lights its row as the menu hangs: the arrows walk on from
+// it, and Enter picks the row lit.
+#[test]
+fn a_lit_option_is_where_the_arrows_walk_from() {
+    let (_dir, mut app, ctx, field) = field_from(toml::toml! {
+        text = "P" widget_dropdown = { options = ["Paris", "Porto", "Pula"], lit_option = 1 }
+    });
+    pass(&app, &ctx, vec![]);
+    pass(&app, &ctx, key(egui::Key::Enter));
+    consume_input(&mut app);
+    assert_eq!(
+        said(&app, field, balaur_ui::OPTION_PICKED_EVENT),
+        vec![picked("Porto", 1)]
+    );
+    let (_dir, mut app, ctx, field) = field_from(toml::toml! {
+        text = "P" widget_dropdown = { options = ["Paris", "Porto", "Pula"], lit_option = 1 }
+    });
+    pass(&app, &ctx, vec![]);
+    pass(&app, &ctx, key(egui::Key::ArrowDown));
+    pass(&app, &ctx, key(egui::Key::Enter));
+    consume_input(&mut app);
+    assert_eq!(
+        said(&app, field, balaur_ui::OPTION_PICKED_EVENT),
+        vec![picked("Pula", 2)]
+    );
+}
+
+// A script picks a field's option as the reader would, by its words or its
+// index, menu hung or not; an option the field has not is no pick.
+#[test]
+fn a_script_picks_a_field_s_option() {
+    let (_dir, mut app, _ctx, field) = offering_field();
+    assert!(balaur_ui::pick_option(&app.engine, field, 1));
+    consume_input(&mut app);
+    assert_eq!(
+        said(&app, field, balaur_ui::OPTION_PICKED_EVENT),
+        vec![picked("Porto", 1)]
+    );
+    assert!(!balaur_ui::pick_option(&app.engine, field, 2));
 }

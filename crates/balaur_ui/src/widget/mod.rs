@@ -30,6 +30,7 @@ pub(crate) mod measure;
 pub(crate) mod natural;
 pub(crate) mod node;
 pub(crate) mod numbers;
+pub(crate) mod option_rows;
 pub(crate) mod paint;
 pub(crate) mod picture;
 pub(crate) mod pin;

@@ -14098,7 +14098,8 @@
       },
       "ui::ClickOptions": {
         "at": "Vec2?",
-        "hidden": "bool?"
+        "hidden": "bool?",
+        "option": "int?"
       },
       "ui::ColorsApart": {
         "distance": "float",
@@ -14621,7 +14622,7 @@
       ],
       [
         "option_picked",
-        "the option"
+        "`{ option, index }`"
       ],
       [
         "link_clicked",
@@ -15805,6 +15806,9 @@
     ],
     "widget_dropdown": [
       "options",
+      "option_notes",
+      "empty_note",
+      "lit_option",
       "list_height",
       "close_on"
     ],
@@ -21842,6 +21846,14 @@
         "description": "The material this draws with; empty draws with the built-in one",
         "type": "asset"
       },
+      "offset": {
+        "default": [
+          0.0,
+          0.0
+        ],
+        "description": "How far it is drawn from its node, in its dimensions' units (the screen's pixels when `on_screen`), y up; turns and scales with the node, as CSS's `translate`",
+        "type": "vec2"
+      },
       "on_screen": {
         "default": false,
         "description": "Hold its size on the screen: its dimensions are the camera's pixels, a `view`'s design pixels or the window's, whatever the camera's zoom, scaled about the node",
@@ -24396,6 +24408,15 @@
         "min": 0.0,
         "type": "float"
       },
+      "offset": {
+        "default": [
+          0.0,
+          0.0
+        ],
+        "description": "How far the block is drawn from its node, in font pixels (the screen's when `on_screen`), y up; turns and scales with the node, as CSS's `translate`",
+        "group": "placement",
+        "type": "vec2"
+      },
       "on_screen": {
         "default": false,
         "description": "Hold its size on the screen: a font pixel is the camera's pixel, a `view`'s design pixel or the window's, whatever the camera's zoom, in place of `pixels_per_unit`",
@@ -26441,15 +26462,34 @@
         ],
         "type": "enum"
       },
+      "empty_note": {
+        "default": "",
+        "description": "The line a `text_field`'s menu hangs while `options` is empty, which nothing picks: a search's \"No results.\"; empty hangs no menu",
+        "type": "string"
+      },
       "list_height": {
         "default": 0.0,
         "description": "The tallest a `dropdown`'s list, or a `text_field`'s menu, grows before it scrolls, in design pixels; 0 takes egui's",
         "min": 0.0,
         "type": "float"
       },
+      "lit_option": {
+        "default": -1,
+        "description": "The row of a `text_field`'s menu lit as it hangs, which the arrows walk on from and Enter picks, as `aria-activedescendant`; below zero lights none",
+        "type": "int"
+      },
+      "option_notes": {
+        "default": [],
+        "description": "A second, quieter line under each of `options`, by place, as a `<datalist>` option's `label`: what tells two options of one name apart. One empty, or past the list's end, leaves its row one line",
+        "of": {
+          "default": "",
+          "type": "string"
+        },
+        "type": "list"
+      },
       "options": {
         "default": [],
-        "description": "The words a `dropdown` offers; `text` is the one picked, and `value_changed` carries every pick. On a `text_field`, the words it offers in a menu hung under it, over what sits below, while it holds the keyboard: a search's matches as they are typed. The arrows walk them, Enter or a press picks one, which `option_picked` carries, and Escape folds the menu until the text changes; the field says `opened` and `closed` as it hangs and folds, and the text stays the script's to set",
+        "description": "The words a `dropdown` offers; `text` is the one picked, and `value_changed` carries every pick. On a `text_field`, the words it offers in a menu hung under it, over what sits below, while it holds the keyboard: a search's matches as they are typed. The arrows walk them, Enter or a press picks one, which `option_picked` carries with its index, and Escape folds the menu until the text changes; the field says `opened` and `closed` as it hangs and folds, and the text stays the script's to set",
         "of": {
           "default": "",
           "type": "string"
@@ -48410,7 +48450,7 @@
       "docs": {
         "chord_text": "A chord as a widget's `shortcut` and `[input.actions]` spell it, `cmd+shift+KeyS`, in the spelling the platform shows: `\u21e7\u2318S` on a Mac, `Ctrl+Shift+S` elsewhere. What a row naming a command writes beside it. A chord no key reads is an error.",
         "clear_focus": "Focus nothing, as a pad's back button leaves a menu; the widget focus leaves hears `focus_exited`, and a field being typed into lets the keyboard go. A focused widget hidden or freed gives its focus up on its own, a field its keyboard too.",
-        "click": "Click a widget node as the pointer would, at the next tick and with no window needed: what a test harness drives the game with. False for a node a pointer could not click, hidden, disabled or not a widget; `{ hidden: true }` clicks a hidden one anyway, as a test emitting its signal would, and `{ at: Vec2 }` lands on a `view` there, in the window's design pixels, which it says as `view_clicked`.",
+        "click": "Click a widget node as the pointer would, at the next tick and with no window needed: what a test harness drives the game with. False for a node a pointer could not click, hidden, disabled or not a widget; `{ hidden: true }` clicks a hidden one anyway, as a test emitting its signal would, `{ at: Vec2 }` lands on a `view` there, in the window's design pixels, which it says as `view_clicked`, and `{ option: int }` picks the `text_field` option at that index, which it says as `option_picked`; false for an index past its options.",
         "colors_apart": "Every pair of a `widget_theme` document's colours that say something by hue (`primary`, `success`, `warning`, `danger`), closest first, as `{ first, second, distance, vision }`: how far apart they stand in CIELAB for the colour vision that sees them closest. Under 10 the two read as one colour to that reader.",
         "complete_theme": "The theme document with every colour and size it leaves out derived from its sources, and `dark` stated.",
         "contrast": "The WCAG contrast ratio between two `#rrggbb` colours, 1 to 21. Body text wants 4.5, large or bold text 3.",
