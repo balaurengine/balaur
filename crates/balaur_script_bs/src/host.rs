@@ -332,19 +332,7 @@ impl BsHost {
         } else {
             (None, None)
         };
-        let packed: HashMap<String, Arc<Compiled>> = pack
-            .iter()
-            .flat_map(|pack| &pack.scripts)
-            .filter_map(|(key, bytes)| Some((key.clone(), Arc::new(Compiled::from_bytes(bytes)?))))
-            .collect();
-        let packed_project = pack
-            .as_ref()
-            .and_then(|pack| pack.assets.get(PROJECT_UNIT))
-            .and_then(|bytes| Compiled::from_bytes(bytes));
-        let pack_compiler = pack.as_ref().and_then(units::other_compiler);
-        if let Some(theirs) = &pack_compiler {
-            tracing::error!("{}", units::stale_pack(theirs));
-        }
+        let (packed, packed_project, pack_compiler) = units::packed(pack.as_ref());
         BsHost {
             inner: Rc::new(Inner {
                 engine,
@@ -814,6 +802,23 @@ impl BsHost {
             .map_err(|e| anyhow!("{PROJECT_KEY}:{e}"));
         #[cfg(not(feature = "compile"))]
         Err(anyhow!("{PROJECT_KEY}: {}", units::NO_COMPILER))
+    }
+
+    /// The pack's [`PROJECT_UNIT`], and each script's unit in it written
+    /// over that one, so the engine's records every unit holds are written
+    /// once: what a run from the pack reads back.
+    ///
+    /// # Errors
+    /// The project's unit does not compile.
+    pub fn pack_units(&self, pack: &mut Pack) -> Result<()> {
+        let project = self.project_unit()?;
+        for bytes in pack.scripts.values_mut() {
+            if let Some(unit) = Compiled::from_bytes(bytes) {
+                *bytes = unit.to_bytes_over(Some(&project));
+            }
+        }
+        pack.assets.insert(PROJECT_UNIT.into(), project.to_bytes());
+        Ok(())
     }
 
     /// Build the units an export writes for a browser, which count their own

@@ -23,10 +23,12 @@ pub fn native_source(
         return Ok(None);
     };
     // The instance a project's units share starts from a unit of its own.
-    let mut modules = vec![host.project_unit()?.wasm];
+    let project = host.project_unit()?;
+    let mut modules = vec![project.wasm.clone()];
     for (rel, bytes) in scripts.iter().filter(|(rel, _)| BsHost::claims(rel)) {
-        // A pack holds each file's unit, or its source with `--keep-sources`.
-        if let Some(unit) = balaur_bs::Compiled::from_bytes(bytes) {
+        // A pack holds each file's unit over the project's, or its source
+        // with `--keep-sources`.
+        if let Some(unit) = balaur_bs::Compiled::from_bytes_over(bytes, Some(&project)) {
             modules.push(unit.wasm);
             continue;
         }

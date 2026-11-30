@@ -185,13 +185,11 @@ pub fn build_pack_for(
             &plugin,
             variants,
         )?;
-        // The unit every instance starts from, built as the scripts' units were.
+        // The unit every instance starts from, built as the scripts' units
+        // were, and theirs written over it.
         #[cfg(feature = "bs-backend")]
         if !keep_sources {
-            pack.assets.insert(
-                balaur_script_bs::PROJECT_UNIT.into(),
-                host.project_unit()?.to_bytes(),
-            );
+            host.pack_units(&mut pack)?;
         }
         #[cfg(feature = "compile")]
         let pack = with_shaders(engine, pack)?;

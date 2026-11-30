@@ -27,12 +27,45 @@ pub(super) fn stale_pack(theirs: &str) -> String {
 }
 
 /// The compiler build that wrote `pack`'s units, when it is not this one's.
-pub(super) fn other_compiler(pack: &balaur_core::Pack) -> Option<String> {
+fn other_compiler(pack: &balaur_core::Pack) -> Option<String> {
     pack.scripts
         .values()
         .chain(pack.assets.get(super::PROJECT_UNIT))
         .filter_map(|bytes| Compiled::compiler_of(bytes))
         .find(|theirs| theirs != Compiled::COMPILER)
+}
+
+/// The units `pack` carries, by key, each read over its project unit
+/// (`BsHost::pack_units`); that unit; and the compiler build that wrote them
+/// when it is another than this one, which reads none of them.
+pub(super) fn packed(
+    pack: Option<&balaur_core::Pack>,
+) -> (
+    HashMap<String, Arc<Compiled>>,
+    Option<Compiled>,
+    Option<String>,
+) {
+    let Some(pack) = pack else {
+        return (HashMap::new(), None, None);
+    };
+    let project = pack
+        .assets
+        .get(super::PROJECT_UNIT)
+        .and_then(|bytes| Compiled::from_bytes(bytes));
+    let units = pack
+        .scripts
+        .iter()
+        .filter_map(|(key, bytes)| {
+            let unit = Compiled::from_bytes_over(bytes, project.as_ref())?;
+            // copy: the host keeps the pack, so its keys stay where they are.
+            Some((key.clone(), Arc::new(unit)))
+        })
+        .collect();
+    let theirs = other_compiler(pack);
+    if let Some(theirs) = &theirs {
+        tracing::error!("{}", stale_pack(theirs));
+    }
+    (units, project, theirs)
 }
 
 /// More scripts reloaded at once than this are counted in the log, not named.
