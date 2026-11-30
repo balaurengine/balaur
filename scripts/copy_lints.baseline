@@ -354,7 +354,6 @@ crates/balaur_script_bs/src/host.rs	copy-out-of-a-cell	let file = self.inner.fil
 crates/balaur_script_bs/src/host.rs	copy-out-of-a-cell	let inst = self.inner.by_node.borrow().get(&node.0).cloned()?;
 crates/balaur_script_bs/src/host.rs	copy-out-of-a-cell	let mut all: Vec<Rc<Instance>> = self.inner.instances.borrow().clone();
 crates/balaur_script_bs/src/host.rs	copy-out-of-a-cell	let mut all: Vec<Rc<Instance>> = self.inner.instances.borrow().clone();
-crates/balaur_script_bs/src/host.rs	copy-per-item	.filter_map(|(key, bytes)| Some((key.clone(), Arc::new(Compiled::from_bytes(bytes)?))))
 crates/balaur_script_bs/src/host.rs	copy-per-item	.filter_map(|inst| unit_of(&inst.path).map(|unit| (inst.clone(), unit)))
 crates/balaur_script_bs/src/host.rs	copy-per-item	.map(|(_, t)| t.clone())
 crates/balaur_script_bs/src/host.rs	copy-per-item	path: inst.path.clone(),

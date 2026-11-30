@@ -960,7 +960,8 @@ exported symbols.
 debug info, so shipped bytecode is what was tested, and bundles the units,
 scenes and manifest into a `.bpak`, for the web as for every other target. A
 unit for the web counts its own fuel; the project's own empty unit rides at
-`.balaur/bs-project.unit`. Only `--keep-sources` ships source, and only a build
+`.balaur/bs-project.unit`, and each script's unit names the runs of structs and
+`pub` fields that unit holds rather than writing the engine's records again. Only `--keep-sources` ships source, and only a build
 with the `compile` feature runs such an export pack: the editor's, never a
 game template, which has no compiler, checker or language tools.
 

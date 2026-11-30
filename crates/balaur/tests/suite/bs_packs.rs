@@ -54,3 +54,18 @@ fn a_pack_from_another_compiler_names_both_compilers() {
         "the script is not named with both: {refused}"
     );
 }
+
+// A unit in a pack names the runs of the engine's records the project's unit
+// holds rather than writing them again, and still runs as it came
+// (`bs::an_exported_bs_spinner_runs_from_the_pack_alone`).
+#[test]
+fn a_packed_unit_leaves_the_engine_s_records_to_the_project_s_unit() {
+    let dir = project("spinner.bs");
+    let pack = balaur::build_pack(dir.path()).unwrap();
+    let spinner = pack.scripts["scripts/spinner.bs"].len();
+    let project = pack.assets[balaur_script_bs::PROJECT_UNIT].len();
+    assert!(
+        spinner * 4 < project,
+        "the spinner's unit is {spinner} bytes beside the project's {project}"
+    );
+}
