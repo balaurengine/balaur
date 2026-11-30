@@ -1,11 +1,11 @@
 // An asset file open as a document: its definition, an undo of its own, the
 // part picked, its text. Every edit writes the file, so a running scene reads it.
 
+use asseteditors;
 use editor;
 use signals;
 use starters;
 use util;
-use viewer;
 use words::datatypes;
 use words::fields;
 use words::schema_fields;
@@ -74,7 +74,7 @@ pub fn hold(state: &mut editor::State, rel: str) {
     held.key = nil;
     held.focus = [];
     held.text_error = "";
-    held.text_on = !viewer::has_editor(held.type);
+    held.text_on = !asseteditors::held(state).own;
 }
 
 fn read(state: editor::State, rel: str) -> any {

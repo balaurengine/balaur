@@ -40,6 +40,7 @@ use tests::card_checks;
 use tests::doc_checks;
 use tests::machine_checks;
 use tests::panel_checks;
+use tests::plugin_asset_checks;
 use tests::project_checks;
 use tests::rig_checks;
 use tests::scene_checks;
@@ -232,6 +233,7 @@ fn test_states() -> any {
         "test:translations": asset_checks::translations_table,
         "test:rail": shell_checks::rail,
         "test:plugin_docks": project_checks::plugin_docks,
+        "test:plugin_asset_editor": plugin_asset_checks::plugin_asset_editor,
     }
 }
 

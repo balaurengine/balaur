@@ -3,6 +3,7 @@
 
 use animedit;
 use assetdoc;
+use asseteditors;
 use datadoc;
 use editor;
 use geometry;
@@ -263,6 +264,10 @@ pub fn kind_of(state: editor::State, rel: str) -> str {
             return SCENE;
         }
         return if assetdoc::type_of(state, rel) != "" { ASSET } else { TEXT };
+    }
+    // A plugin's editor for an extension wins over reading the file as text.
+    if asseteditors::claims(state, rel) {
+        return ASSET;
     }
     if lower.ends_with(JSON_FILE) {
         return TEXT;

@@ -2,6 +2,7 @@
 // editor's room, the text beside it, and what the file is in the Inspector.
 
 use assetdoc;
+use asseteditors;
 use canvas;
 use center;
 use documents;
@@ -16,7 +17,6 @@ use modelplay;
 use signals;
 use strip;
 use util;
-use words::asset_types;
 use words::components;
 use words::dock_fields;
 use words::fields;
@@ -89,12 +89,14 @@ pub fn fill(state: &mut editor::State) {
     let path = state.game_root + "/" + rel;
     let panel = scene::root().get_node(PANEL);
     let asset = kind == documents::ASSET;
-    let drawn = asset && draws_picture(state.asset.type);
+    let found = if asset { asseteditors::find(state, state.asset.type, state.asset.rel) } else { -1 };
+    let own = asseteditors::at(state, found);
+    let drawn = asset && own.picture;
     let picture = kind == documents::IMAGE || drawn;
     util::set_visible(PANEL + PICTURE, picture);
     util::set_visible(PANEL + SAMPLE, kind == documents::FONT);
     // A type with no editor of its own is its text, the whole room wide.
-    let own_editor = asset && has_editor(state.asset.type);
+    let own_editor = asset && own.own;
     util::set_visible(PANEL + ROOM, own_editor && !drawn);
     util::set_visible(PANEL + NOTE, kind == documents::OTHER);
     util::set_visible(PANEL + WAVE, kind == documents::AUDIO);
@@ -104,9 +106,10 @@ pub fn fill(state: &mut editor::State) {
     if beside.widget.width_percent != text_width {
         beside.widget.width_percent = text_width;
     }
-    let sheet_bar = drawn && state.asset.type == asset_types::SPRITE_SHEET && sheetedit::picked_tag(state) != nil;
-    util::set_visible(PANEL + FOOT, kind == documents::AUDIO || sheet_bar);
-    strip::fill(PANEL + STRIP, chips(state, kind));
+    let foot = own.foot;
+    let editor_foot = asset && foot(state);
+    util::set_visible(PANEL + FOOT, kind == documents::AUDIO || editor_foot);
+    strip::fill(PANEL + STRIP, chips(state, kind, own));
     if kind != documents::IMAGE {
         state.viewer.canvas.channel = "";
         state.viewer.canvas.mip = 0;
@@ -137,28 +140,9 @@ pub fn fill(state: &mut editor::State) {
         panel.get_node("Body/Main/Note/Says").widget.text = "{util::last_segment(rel)} · {weight(path)} · no editor for this kind of file";
     }
     if asset {
-        fill_asset(state, panel);
+        fill_asset(state, panel, found, own);
+        asseteditors::fill(state, own, panel);
     }
-    if drawn {
-        let main = panel.get_node("Body/Main");
-        if state.asset.type == asset_types::SPRITE_SHEET {
-            sheetedit::fill(state, main);
-            sheetedit::fill_bar(state, panel.get_node("Foot"));
-        } else {
-            tilesetedit::fill(state, main);
-        }
-    }
-}
-
-/// Whether an asset type's editor draws on the canvas: its texture, boxed.
-pub fn draws_picture(type_name: str) -> bool {
-    type_name == asset_types::SPRITE_SHEET || type_name == asset_types::TILESET
-}
-
-/// Whether an asset type has an editor of its own; one that has none opens
-/// with its text beside the Inspector's rows.
-pub fn has_editor(type_name: str) -> bool {
-    draws_picture(type_name) || type_name == asset_types::TEXT_STYLE || type_name == asset_types::WIDGET_THEME
 }
 
 // Every character the face maps, a cell each, drawn in the face; the grid
@@ -225,7 +209,7 @@ fn fill_wave(state: &mut editor::State, wave: Node, path: str) {
 
 // The chips over each kind: the picture's zoom, a sound's play and stop, an
 // asset's Text chip.
-fn chips(state: editor::State, kind: str) -> strip::Groups {
+fn chips(state: editor::State, kind: str, own: asseteditors::AssetEditor) -> strip::Groups {
     let groups = strip::empty();
     if kind == documents::IMAGE {
         let channel = state.viewer.canvas.channel;
@@ -254,26 +238,10 @@ fn chips(state: editor::State, kind: str) -> strip::Groups {
             groups.view = [strip::chip(CLEAR_REGION, "Clear loop", false, "Loop the whole sound again: {util::fixed(held.from, 2)} to {util::fixed(held.to, 2)} s is looped now")];
         }
     } else if kind == documents::ASSET {
-        let own = state.asset.type;
-        if own == asset_types::SPRITE_SHEET {
-            groups = sheetedit::chips(state);
-        } else if own == asset_types::TILESET {
-            groups = tilesetedit::chips(state);
-        } else if own == asset_types::MATERIAL {
-            let shape = state.viewer.preview_shape;
-            groups.modes = [
-                strip::chip(SPHERE, "Sphere", shape == SPHERE, "Preview on a sphere"),
-                strip::chip(BOX, "Cube", shape == BOX, "Preview on a cube"),
-                strip::chip(PLANE, "Plane", shape == PLANE, "Preview on a plane"),
-            ];
-            groups.view = [strip::chip(PREVIEW_CHIP, "Preview", false, "Open the material on its shape, lit, in a tab of its own")];
-        } else if own == asset_types::CAMERA_EFFECTS {
-            groups.view = [strip::chip(PREVIEW_CHIP, "Preview", false, "Open a stock scene seen through these effects")];
-        } else if own == asset_types::WIDGET_THEME {
-            groups.view = [strip::chip(THEME_WINDOW_CHIP, "Open in Theme window", false, "Edit its colours, roles and kinds in the Theme window, written to this file")];
-        }
-        groups.right = [strip::text_chip(state.asset.text_on)];
-        if draws_picture(own) {
+        groups = asseteditors::chips(state, own);
+        // A file read by its extension holds no TOML for the Text chip to show.
+        groups.right = if state.asset.type == "" { [] } else { [strip::text_chip(state.asset.text_on)] };
+        if own.picture {
             for one in strip::zoom_chips(canvas::shown_scale(state), canvas::fitted(state)) {
                 groups.right.push(one);
             }
@@ -282,23 +250,81 @@ fn chips(state: editor::State, kind: str) -> strip::Groups {
     groups
 }
 
-// An asset's room: what it is and where it lives, then its text when the
-// Text chip is on. Its fields are the Inspector's.
-fn fill_asset(state: &mut editor::State, panel: Node) {
-    let held = state.asset;
-    form::fill(PANEL + ROOM + "/Column/Rows", [form::heading(util::property_label(held.type)), form::note("{held.rel} · its fields are in the Inspector")]);
-    let column = panel.get_node("Body/Main/Room/Column");
-    let preview = column.get_node("Preview");
-    let styled = held.type == asset_types::TEXT_STYLE;
-    preview.set_visible(styled);
-    let path = state.game_root + "/" + held.rel;
-    if styled && preview.widget.text_style != path {
+/// The material's chips: the shape its preview is drawn on, and Preview.
+pub fn material_chips(state: editor::State) -> strip::Groups {
+    let groups = strip::empty();
+    let shape = state.viewer.preview_shape;
+    groups.modes = [
+        strip::chip(SPHERE, "Sphere", shape == SPHERE, "Preview on a sphere"),
+        strip::chip(BOX, "Cube", shape == BOX, "Preview on a cube"),
+        strip::chip(PLANE, "Plane", shape == PLANE, "Preview on a plane"),
+    ];
+    groups.view = [strip::chip(PREVIEW_CHIP, "Preview", false, "Open the material on its shape, lit, in a tab of its own")];
+    groups
+}
+
+pub fn material_pressed(state: &mut editor::State, key: str) -> bool {
+    if key == SPHERE || key == BOX || key == PLANE {
+        state.viewer.preview_shape = key;
+        return true;
+    }
+    effects_pressed(state, key)
+}
+
+pub fn effects_chips(_state: editor::State) -> strip::Groups {
+    let groups = strip::empty();
+    groups.view = [strip::chip(PREVIEW_CHIP, "Preview", false, "Open a stock scene seen through these effects")];
+    groups
+}
+
+pub fn effects_pressed(state: &mut editor::State, key: str) -> bool {
+    if key != PREVIEW_CHIP {
+        return false;
+    }
+    model::open_scene(state, state.file_rel + documents::PREVIEW);
+    true
+}
+
+pub fn theme_chips(_state: editor::State) -> strip::Groups {
+    let groups = strip::empty();
+    groups.view = [strip::chip(THEME_WINDOW_CHIP, "Open in Theme window", false, "Edit its colours, roles and kinds in the Theme window, written to this file")];
+    groups
+}
+
+pub fn theme_pressed(state: &mut editor::State, key: str) -> bool {
+    if key != THEME_WINDOW_CHIP {
+        return false;
+    }
+    themewin::open_file(state, state.file_rel);
+    true
+}
+
+/// A text style's sample, drawn in the style while `shown`.
+pub fn style_room(state: &mut editor::State, panel: Node, shown: bool) {
+    let preview = panel.get_node("Body/Main/Room/Column/Preview");
+    preview.set_visible(shown);
+    let path = state.game_root + "/" + state.asset.rel;
+    if shown && preview.widget.text_style != path {
         preview.widget.text_style = path;
     }
-    if styled {
+    if shown {
         preview.widget.text = if state.viewer.sample == "" { STYLE_SAMPLE } else { state.viewer.sample };
     }
-    fill_theme_sheet(state, column.get_node("Theme"), held.type == asset_types::WIDGET_THEME, path);
+}
+
+/// A theme's sheet, worn while `shown`.
+pub fn theme_room(state: &mut editor::State, panel: Node, shown: bool) {
+    fill_theme_sheet(state, panel.get_node("Body/Main/Room/Column/Theme"), shown, state.game_root + "/" + state.asset.rel);
+}
+
+// An asset's room: what it is and where it lives, the part its editor draws,
+// then its text when the Text chip is on. Its fields are the Inspector's.
+fn fill_asset(state: &mut editor::State, panel: Node, found: int, own: asseteditors::AssetEditor) {
+    let held = state.asset;
+    let title = if own.title != "" { own.title } else { util::property_label(held.type) };
+    let says = if held.type == "" { held.rel } else { "{held.rel} · its fields are in the Inspector" };
+    form::fill(PANEL + ROOM + "/Column/Rows", [form::heading(title), form::note(says)]);
+    asseteditors::rooms(state, found, panel);
     if !held.text_on {
         return;
     }
@@ -445,19 +471,8 @@ fn weight(path: str) -> str {
 
 pub fn strip_pressed(state: &mut editor::State, _group: str, key: str) {
     let rel = state.file_rel;
-    let own = state.asset.type;
-    let editor_took = assetdoc::showing(state) && ((own == asset_types::SPRITE_SHEET && sheetedit::pressed(state, key)) || (own == asset_types::TILESET && tilesetedit::pressed(state, key)));
-    if editor_took {
+    if assetdoc::showing(state) && asseteditors::pressed(state, asseteditors::held(state), key) {
         fill(state);
-        return;
-    }
-    if key == SPHERE || key == BOX || key == PLANE {
-        state.viewer.preview_shape = key;
-    } else if key == PREVIEW_CHIP {
-        model::open_scene(state, rel + documents::PREVIEW);
-        return;
-    } else if key == THEME_WINDOW_CHIP {
-        themewin::open_file(state, rel);
         return;
     }
     if key == strip::ZOOM_FIT {
@@ -542,8 +557,9 @@ fn feature_rows(state: editor::State) -> [str] {
 
 /// A number of the strip moved, by its key.
 pub fn strip_option(state: &mut editor::State, key: str, value: float) {
-    if assetdoc::showing(state) && state.asset.type == asset_types::SPRITE_SHEET {
-        sheetedit::option(state, key, value);
+    if assetdoc::showing(state) {
+        let option = asseteditors::held(state).option;
+        option(state, key, value);
     } else if key == VOLUME {
         set_volume(state, value / PERCENT);
     }
@@ -561,25 +577,26 @@ pub fn canvas_clicked(state: &mut editor::State, at: any) {
     if pixel == nil || !assetdoc::showing(state) {
         return;
     }
-    if state.asset.type == asset_types::SPRITE_SHEET {
-        sheetedit::clicked(state, pixel.unwrap());
-    } else if state.asset.type == asset_types::TILESET {
-        tilesetedit::clicked(state, pixel.unwrap());
-    }
+    let clicked = asseteditors::held(state).clicked;
+    clicked(state, pixel.unwrap());
     fill(state);
 }
 
 // What the buttons did over the picture, to the asset editor showing.
 fn canvas_gesture(state: &mut editor::State) -> bool {
-    let own = state.asset.type;
-    if !assetdoc::showing(state) || (own != asset_types::SPRITE_SHEET && own != asset_types::TILESET) {
+    if !assetdoc::showing(state) {
+        return false;
+    }
+    let own = asseteditors::held(state);
+    if !own.picture {
         return false;
     }
     let said = canvas::gesture(state);
     if said == nil {
         return false;
     }
-    if own == asset_types::SPRITE_SHEET { sheetedit::gestured(state, said.unwrap()) } else { tilesetedit::gestured(state, said.unwrap()) }
+    let gestured = own.gestured;
+    gestured(state, said.unwrap())
 }
 
 /// A button of the viewer's own, by its name.

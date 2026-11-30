@@ -309,7 +309,9 @@ The frame, for any asset:
     each picture by the file's modified time. `test:card_pictures`.
 27. **Anything else.** "Other" shows the file's size and type, with Open as
     text. A plugin's file kind (`PLAN-assets.md`) registers its asset editor
-    in the same way a type does.
+    in the same way a type does. Done: `asseteditors.bs` holds every editor,
+    the editor's own and a plugin's `asset_editors`, by type or extension;
+    `plugins/csvtable.bs` opens a `.csv` as a table, `test:plugin_asset_editor`.
 
 ## Open questions
 

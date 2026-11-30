@@ -1,0 +1,297 @@
+// Every asset editor, found by the type a file declares or by its extension:
+// the editor's own, and the ones plugins register. A file none claims opens
+// in the generic one, its text the whole room wide.
+
+use canvas;
+use editor;
+use sheetedit;
+use strip;
+use tilesetedit;
+use util;
+use viewer;
+use words::asset_types;
+use words::fields;
+
+/// What a plugin's `register()` lists its asset editors under.
+pub const ASSET_EDITORS: str = "asset_editors";
+
+// The keys of one plugin entry, and of the chips it answers.
+const TYPES: str = "types";
+const EXTENSIONS: str = "extensions";
+const CHIPS: str = "chips";
+const FILL: str = "fill";
+const PRESSED: str = "pressed";
+const OWNER: str = "owner";
+const MODES: str = "modes";
+const TOGGLES: str = "toggles";
+const VIEW: str = "view";
+const ON: str = "on";
+const TOOLTIP: str = "tooltip";
+const HOST: str = "host";
+const FILE: str = "file";
+const PATH: str = "path";
+
+/// Where a plugin's asset editor puts its rows, through the kit's verbs.
+pub const PLUGIN_HOST: str = "Editor/Shell/Body/Centre/UpperRow/Stack/Upper/Work/Canvas/Stage/Viewer/Body/Main/Room/Column/Plugin";
+
+/// One asset editor: the types and extensions it opens, whether it draws on
+/// the canvas and has a room of its own, its heading, and its handlers. A
+/// plugin's sets `plugin` to its node and method names, and the editor's own
+/// handlers are left as they are.
+pub struct AssetEditor {
+    pub types: [str],
+    pub extensions: [str],
+    pub picture: bool,
+    pub own: bool,
+    pub title: str,
+    pub chips: fn(editor::State) -> strip::Groups,
+    pub fill: fn(&mut editor::State, Node),
+    pub room: fn(&mut editor::State, Node, bool),
+    pub foot: fn(editor::State) -> bool,
+    pub pressed: fn(&mut editor::State, str) -> bool,
+    pub clicked: fn(&mut editor::State, Vec2),
+    pub gestured: fn(&mut editor::State, canvas::Gesture) -> bool,
+    pub option: fn(&mut editor::State, str, float) -> bool,
+    pub plugin: any,
+}
+
+fn no_chips(_state: editor::State) -> strip::Groups {
+    strip::empty()
+}
+
+fn no_fill(_state: &mut editor::State, _panel: Node) {}
+
+fn no_room(_state: &mut editor::State, _panel: Node, _shown: bool) {}
+
+fn no_foot(_state: editor::State) -> bool {
+    false
+}
+
+fn no_press(_state: &mut editor::State, _key: str) -> bool {
+    false
+}
+
+fn no_click(_state: &mut editor::State, _pixel: Vec2) {}
+
+fn no_gesture(_state: &mut editor::State, _said: canvas::Gesture) -> bool {
+    false
+}
+
+fn no_option(_state: &mut editor::State, _key: str, _value: float) -> bool {
+    false
+}
+
+/// An editor for `types` that does nothing yet: each handler is set after.
+pub fn blank(types: [str]) -> AssetEditor {
+    AssetEditor {
+        types: types,
+        extensions: [],
+        picture: false,
+        own: false,
+        title: "",
+        chips: no_chips,
+        fill: no_fill,
+        room: no_room,
+        foot: no_foot,
+        pressed: no_press,
+        clicked: no_click,
+        gestured: no_gesture,
+        option: no_option,
+        plugin: nil,
+    }
+}
+
+/// The editor's own asset editors, each registered once.
+pub fn built_in() -> [AssetEditor] {
+    let sheet = blank([asset_types::SPRITE_SHEET]);
+    sheet.picture = true;
+    sheet.own = true;
+    sheet.chips = sheetedit::chips;
+    sheet.fill = fill_sheet;
+    sheet.foot = sheet_foot;
+    sheet.pressed = sheetedit::pressed;
+    sheet.clicked = sheetedit::clicked;
+    sheet.gestured = sheetedit::gestured;
+    sheet.option = sheetedit::option;
+    let tiles = blank([asset_types::TILESET]);
+    tiles.picture = true;
+    tiles.own = true;
+    tiles.chips = tilesetedit::chips;
+    tiles.fill = fill_tiles;
+    tiles.pressed = tilesetedit::pressed;
+    tiles.clicked = tilesetedit::clicked;
+    tiles.gestured = tilesetedit::gestured;
+    let material = blank([asset_types::MATERIAL]);
+    material.chips = viewer::material_chips;
+    material.pressed = viewer::material_pressed;
+    let effects = blank([asset_types::CAMERA_EFFECTS]);
+    effects.chips = viewer::effects_chips;
+    effects.pressed = viewer::effects_pressed;
+    let style = blank([asset_types::TEXT_STYLE]);
+    style.own = true;
+    style.room = viewer::style_room;
+    let theme = blank([asset_types::WIDGET_THEME]);
+    theme.own = true;
+    theme.chips = viewer::theme_chips;
+    theme.room = viewer::theme_room;
+    theme.pressed = viewer::theme_pressed;
+    [sheet, tiles, material, effects, style, theme]
+}
+
+fn fill_sheet(state: &mut editor::State, panel: Node) {
+    sheetedit::fill(state, panel.get_node("Body/Main"));
+    sheetedit::fill_bar(state, panel.get_node("Foot"));
+}
+
+fn sheet_foot(state: editor::State) -> bool {
+    sheetedit::picked_tag(state) != nil
+}
+
+fn fill_tiles(state: &mut editor::State, panel: Node) {
+    tilesetedit::fill(state, panel.get_node("Body/Main"));
+}
+
+/// A plugin's entry: `types`, `extensions` (without the dot), and the names
+/// of its `chips`, `fill` and `pressed` methods, each optional.
+pub fn plugin(owner: Node, entry: any) -> AssetEditor {
+    let one = blank(words_of(entry[TYPES]));
+    one.extensions = words_of(entry[EXTENSIONS]);
+    one.own = true;
+    one.title = entry[fields::TITLE].as_str();
+    one.plugin = { OWNER: owner, CHIPS: entry[CHIPS], FILL: entry[FILL], PRESSED: entry[PRESSED] };
+    one
+}
+
+fn words_of(list: any) -> [str] {
+    let out: [str] = [];
+    if list == nil || list.kind() != types::KIND_LIST {
+        return out;
+    }
+    for one in list {
+        out.push(one.as_str());
+    }
+    out
+}
+
+/// The generic editor: the asset's rows in the Inspector and its text alone.
+pub fn generic() -> AssetEditor {
+    blank([])
+}
+
+/// Which registered editor opens a file of `type_name` at `rel`, by its
+/// place in the registry, or -1 for the generic one. A type is matched
+/// first, then an extension; the last to register wins.
+pub fn find(state: editor::State, type_name: str, rel: str) -> int {
+    let all = state.registry.asset_editors;
+    if type_name != "" {
+        let at = all.len() - 1;
+        while at >= 0 {
+            for one in all[at].types {
+                if one == type_name {
+                    return at;
+                }
+            }
+            at -= 1;
+        }
+        return -1;
+    }
+    let lower = rel.to_lower();
+    let at = all.len() - 1;
+    while at >= 0 {
+        for one in all[at].extensions {
+            if lower.ends_with("." + one.to_lower()) {
+                return at;
+            }
+        }
+        at -= 1;
+    }
+    -1
+}
+
+/// The editor `find` names.
+pub fn at(state: editor::State, index: int) -> AssetEditor {
+    if index < 0 { generic() } else { state.registry.asset_editors[index] }
+}
+
+pub fn held(state: editor::State) -> AssetEditor {
+    at(state, find(state, state.asset.type, state.asset.rel))
+}
+
+/// Whether a file that declares no type opens in a registered editor by its
+/// extension.
+pub fn claims(state: editor::State, rel: str) -> bool {
+    find(state, "", rel) >= 0
+}
+
+pub fn chips(state: editor::State, one: AssetEditor) -> strip::Groups {
+    if one.plugin == nil {
+        let own = one.chips;
+        return own(state);
+    }
+    let said = ask(state, one, CHIPS, {});
+    let groups = strip::empty();
+    if said == nil || said.kind() != types::KIND_MAP {
+        return groups;
+    }
+    groups.modes = chips_of(said[MODES]);
+    groups.toggles = chips_of(said[TOGGLES]);
+    groups.view = chips_of(said[VIEW]);
+    groups
+}
+
+fn chips_of(list: any) -> [strip::Chip] {
+    let out: [strip::Chip] = [];
+    if list == nil || list.kind() != types::KIND_LIST {
+        return out;
+    }
+    for one in list {
+        out.push(strip::chip(one[fields::KEY].as_str(), one[fields::LABEL].as_str(), one[ON].as_bool(), one[TOOLTIP].as_str()));
+    }
+    out
+}
+
+/// Each editor's part of the room drawn for the one showing, at `current`,
+/// and cleared for the rest; a plugin's rows go on its host.
+pub fn rooms(state: &mut editor::State, current: int, panel: Node) {
+    let all = state.registry.asset_editors;
+    for index in 0..all.len() {
+        let room = all[index].room;
+        room(state, panel, index == current);
+    }
+    let one = at(state, current);
+    let hosted = one.plugin != nil;
+    util::set_visible(PLUGIN_HOST, hosted);
+    if hosted {
+        ask(state, one, FILL, { HOST: PLUGIN_HOST });
+    }
+}
+
+/// What the editor draws beyond its room: the picture and its foot.
+pub fn fill(state: &mut editor::State, one: AssetEditor, panel: Node) {
+    if one.plugin == nil {
+        let own = one.fill;
+        own(state, panel);
+    }
+}
+
+/// A chip of the strip pressed; answers whether the editor took it.
+pub fn pressed(state: &mut editor::State, one: AssetEditor, key: str) -> bool {
+    if one.plugin == nil {
+        let own = one.pressed;
+        return own(state, key);
+    }
+    let took = ask(state, one, PRESSED, { fields::KEY: key });
+    took != nil && took.kind() == types::KIND_BOOL && took.as_bool()
+}
+
+// A plugin's method under `key`, with the file it is open on added to the
+// payload; nil where it named none.
+fn ask(state: editor::State, one: AssetEditor, key: str, payload: any) -> any {
+    let method = one.plugin[key];
+    if method == nil {
+        return nil;
+    }
+    payload[FILE] = state.asset.rel;
+    payload[PATH] = state.game_root + "/" + state.asset.rel;
+    one.plugin[OWNER].as_node().call(method.as_str(), payload)
+}

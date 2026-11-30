@@ -334,9 +334,32 @@ is the Inspector's.
 | `text_style` | a sample in the style | its fields |
 | `widget_theme` | every kind in rest, hover, pressed, disabled, focus; Open in Theme window | its tokens |
 | any other asset | its TOML beside | its fields, by schema or by value |
+| `.csv` | `plugins/csvtable.bs`: a row per line, Header | its name |
 
 An edit writes the file and is one step of the document's own undo
 (`assetdoc.bs`). New in the Assets dock lists `assets::types()`.
+
+Every editor above is one entry in `asseteditors.bs`: the types and
+extensions it opens, whether it draws on the canvas, and its chips, fill,
+room, pressed, clicked, gestured and option handlers. A type is matched
+before an extension, the last entry to register wins, and a file no entry
+claims opens in the generic editor. `asseteditors::built_in` registers the
+editor's own.
+
+A plugin registers one from `register()`, naming its methods:
+
+```
+{ asset_editors: [{ extensions: ["csv"], types: [], title: "Table",
+                    chips: "chips", fill: "fill", pressed: "pressed" }] }
+```
+
+Each method hears the file as `file` (project-relative) and `path`. `chips`
+answers `{ modes, toggles, view }`, each a list of `{ key, label, on,
+tooltip }`. `fill` puts rows on `host` with `kit_rows`, as a dock does.
+`pressed` hears a chip's `key` and answers whether it took it. A file
+claimed by its extension opens as a document with no Text chip, and the
+Inspector shows only its name. `test:plugin_asset_editor` opens a `.csv`
+through `plugins/csvtable.bs`.
 
 ## 5. Bottom dock: `panels/dock.bs`
 

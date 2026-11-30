@@ -1541,6 +1541,45 @@ kind = "column"
 role = "layout_form"
 interactive = false
 
+# A plugin's asset editor, filled through the kit's verbs as a dock is:
+# rows go on Split/Body/Rows. See scripts/asseteditors.bs.
+[[nodes]]
+id = "viewer_plugin"
+name = "Plugin"
+parent = "viewer_room_column"
+visible = false
+[nodes.widget]
+kind = "column"
+role = "layout_form"
+width_percent = 100.0
+
+[[nodes]]
+id = "viewer_plugin_split"
+name = "Split"
+parent = "viewer_plugin"
+[nodes.widget]
+kind = "column"
+role = "layout_form"
+width_percent = 100.0
+
+[[nodes]]
+id = "viewer_plugin_body"
+name = "Body"
+parent = "viewer_plugin_split"
+[nodes.widget]
+kind = "column"
+role = "layout_form"
+width_percent = 100.0
+
+[[nodes]]
+id = "viewer_plugin_rows"
+name = "Rows"
+parent = "viewer_plugin_body"
+[nodes.widget]
+kind = "column"
+role = "layout_form"
+width_percent = 100.0
+
 [[nodes]]
 id = "viewer_note"
 name = "Note"

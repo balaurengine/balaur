@@ -6,6 +6,7 @@
 // node with a payload, and the plugin reaches back through the Editor node's
 // methods (`document`, `select`, `open_scene`, `kit_*`).
 
+use asseteditors;
 use docks;
 use editor;
 use inspector;
@@ -48,6 +49,7 @@ pub class PluginsState {
     startup_states: any,
     internal open: any,
     internal loaded: [str],
+    internal asset_editors: [asseteditors::AssetEditor],
 }
 
 /// The registries, before any plugin has been seen.
@@ -62,6 +64,7 @@ pub fn state() -> PluginsState {
         startup_states: {},
         open: {},
         loaded: [],
+        asset_editors: asseteditors::built_in(),
     }
 }
 
@@ -191,6 +194,9 @@ fn add_all(state: &mut editor::State, owner: Node, declared: any) {
     let editors = util::map_or_empty(declared["property_editors"]);
     for datatype in editors.keys() {
         state.registry.property_editors[datatype] = { CONTROLS: editors[datatype], OWNER: owner };
+    }
+    for entry in util::list_or_empty(declared[asseteditors::ASSET_EDITORS]) {
+        state.registry.asset_editors.push(asseteditors::plugin(owner, entry));
     }
     let states = util::map_or_empty(declared["startup_states"]);
     for name in states.keys() {
