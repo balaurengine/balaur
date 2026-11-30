@@ -757,7 +757,7 @@ stroke_width = 1
 stroke = "border_default"
 corner_radius = "radius"
 height = "control_height_small"
-padding_x = 8
+padding_x = "space"
 
 [roles.chip_record.hover]
 text_color = "text_default"
@@ -1725,36 +1725,36 @@ fill = "bg_control"
 stroke = "border_default"
 stroke_width = 1
 corner_radius = "radius"
-padding_x = 8
-padding_y = 4
-gap = 4
+padding_x = "space"
+padding_y = "space_tight"
+gap = "space_tight"
 
 [roles.graph_state_start]
 fill = "bg_control"
 stroke = "primary_fill"
 stroke_width = 1
 corner_radius = "radius"
-padding_x = 8
-padding_y = 4
-gap = 4
+padding_x = "space"
+padding_y = "space_tight"
+gap = "space_tight"
 
 [roles.graph_state_live]
 fill = "primary_bg"
 stroke = "primary_fill"
 stroke_width = 2
 corner_radius = "radius"
-padding_x = 8
-padding_y = 4
-gap = 4
+padding_x = "space"
+padding_y = "space_tight"
+gap = "space_tight"
 
 [roles.graph_state_picked]
 fill = "bg_control_hover"
 stroke = "primary_text"
 stroke_width = 2
 corner_radius = "radius"
-padding_x = 8
-padding_y = 4
-gap = 4
+padding_x = "space"
+padding_y = "space_tight"
+gap = "space_tight"
 
 [roles.graph_state_nested]
 fill = "bg_control"
@@ -1762,9 +1762,9 @@ stroke = "text_subtle"
 stroke_width = 1
 dashed = true
 corner_radius = "radius"
-padding_x = 8
-padding_y = 4
-gap = 4
+padding_x = "space"
+padding_y = "space_tight"
+gap = "space_tight"
 
 [roles.text_graph_state]
 font_weight = 600
