@@ -7,6 +7,7 @@
 mod app_events;
 mod bs;
 mod bs_host;
+mod bs_packs;
 mod bs_types;
 mod bs_units;
 mod chapter;

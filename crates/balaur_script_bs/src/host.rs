@@ -246,6 +246,9 @@ struct Inner {
     packed: HashMap<String, Arc<Compiled>>,
     /// The pack's [`PROJECT_UNIT`], when it carries units.
     packed_project: Option<Compiled>,
+    /// The compiler build the pack's units were written by, when it is
+    /// another than this one's: every one of them is refused.
+    pack_compiler: Option<String>,
     /// An export for a browser: its units count their own fuel.
     browser_units: Cell<bool>,
     /// The module files read for their declarations.
@@ -338,6 +341,10 @@ impl BsHost {
             .as_ref()
             .and_then(|pack| pack.assets.get(PROJECT_UNIT))
             .and_then(|bytes| Compiled::from_bytes(bytes));
+        let pack_compiler = pack.as_ref().and_then(units::other_compiler);
+        if let Some(theirs) = &pack_compiler {
+            tracing::error!("{}", units::stale_pack(theirs));
+        }
         BsHost {
             inner: Rc::new(Inner {
                 engine,
@@ -376,6 +383,7 @@ impl BsHost {
                 units: RefCell::default(),
                 packed,
                 packed_project,
+                pack_compiler,
                 browser_units: Cell::new(false),
                 parsed: balaur_bs::Parsed::default(),
                 sources: RefCell::default(),
@@ -797,6 +805,9 @@ impl BsHost {
     pub fn project_unit(&self) -> Result<Compiled> {
         if let Some(unit) = &self.inner.packed_project {
             return Ok(unit.clone());
+        }
+        if let Some(theirs) = &self.inner.pack_compiler {
+            return Err(anyhow!("{PROJECT_KEY}: {}", units::stale_pack(theirs)));
         }
         #[cfg(feature = "compile")]
         return balaur_bs::compile("", &self.options_of(PROJECT_KEY, units::Build::PLAIN))
