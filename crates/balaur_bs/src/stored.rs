@@ -1,6 +1,7 @@
 // A build as bytes, opened by the hash of the compiler's source: a host skips
 // the compiler when nothing changed, and reads any other compiler's as none.
-// Lengths are little-endian u32s, a type a tag byte and its parts; no `linked`.
+
+use std::collections::HashMap;
 
 use crate::{
     Compiled, ExternInfo, FnInfo, HostSignature, Import, Link, Literal, Meta, Probe, Slot, Ty,
@@ -8,16 +9,40 @@ use crate::{
 };
 
 impl Compiled {
+    /// The build of the compiler this is, as [`Compiled::to_bytes`] opens
+    /// with: a hash of its source.
+    pub const COMPILER: &str = env!("BALAUR_BS_SOURCE");
+
+    /// The build of the compiler that wrote `bytes`, as [`Compiled::COMPILER`] spells
+    /// it; `None` for bytes [`Compiled::to_bytes`] did not write.
+    #[must_use]
+    pub fn compiler_of(bytes: &[u8]) -> Option<String> {
+        let hash = Reader(bytes).str()?;
+        (hash.len() == Self::COMPILER.len() && hash.bytes().all(|b| b.is_ascii_hexdigit()))
+            .then_some(hash)
+    }
+
     /// This build as bytes: [`Compiled::from_bytes`] reads it back. `linked`
     /// is not kept.
     #[must_use]
     pub fn to_bytes(&self) -> Vec<u8> {
+        self.to_bytes_over(None)
+    }
+
+    /// This build as bytes, each run of structs and of `pub` fields that
+    /// `base` holds too written as where it sits there: a pack's units name
+    /// the engine's records its project unit holds, some 600 of them each.
+    /// [`Compiled::from_bytes_over`] reads it back over the same `base`.
+    #[must_use]
+    pub fn to_bytes_over(&self, base: Option<&Compiled>) -> Vec<u8> {
         let mut w = Writer(Vec::with_capacity(self.wasm.len() + 4096));
-        w.str(env!("BALAUR_BS_SOURCE"));
+        let none = Meta::default();
+        let base = base.map_or(&none, |b| &b.meta);
+        w.str(Self::COMPILER);
         w.bytes(&self.wasm);
         w.str(&self.key);
         let m = &self.meta;
-        w.list(&m.structs, |w, (n, fields)| {
+        w.shared(&m.structs, &base.structs, |w, (n, fields)| {
             w.str(n);
             w.list(fields, |w, (f, t)| {
                 w.str(f);
@@ -92,7 +117,7 @@ impl Compiled {
             w.str(class);
             w.str(file);
         });
-        w.list(&m.public_fields, |w, (ty, fields)| {
+        w.shared(&m.public_fields, &base.public_fields, |w, (ty, fields)| {
             w.str(ty);
             w.list(fields, |w, (name, doc)| {
                 w.str(name);
@@ -110,13 +135,24 @@ impl Compiled {
     /// write, or that another build of the compiler did.
     #[must_use]
     pub fn from_bytes(bytes: &[u8]) -> Option<Compiled> {
+        Self::from_bytes_over(bytes, None)
+    }
+
+    /// A build [`Compiled::to_bytes_over`] wrote over `base`, or `None` as
+    /// for [`Compiled::from_bytes`], or for a run past what `base` holds.
+    #[must_use]
+    pub fn from_bytes_over(bytes: &[u8], base: Option<&Compiled>) -> Option<Compiled> {
+        let none = Meta::default();
+        let base = base.map_or(&none, |b| &b.meta);
         let mut r = Reader(bytes);
-        if r.str()? != env!("BALAUR_BS_SOURCE") {
+        if r.str()? != Self::COMPILER {
             return None;
         }
         let wasm = r.bytes()?.to_vec();
         let key = r.str()?;
-        let structs = r.list(|r| Some((r.str()?, r.list(|r| Some((r.str()?, r.ty()?)))?)))?;
+        let structs = r.shared(&base.structs, |r| {
+            Some((r.str()?, r.list(|r| Some((r.str()?, r.ty()?)))?))
+        })?;
         let classes = r.list(Reader::str)?;
         let fns = r.list(|r| {
             Some(FnInfo {
@@ -167,7 +203,7 @@ impl Compiled {
             ))
         })?;
         let unit = if r.bool()? { Some(r.unit()?) } else { None };
-        let (class_files, public_fields, variants) = r.shapes()?;
+        let (class_files, public_fields, variants) = r.shapes(&base.public_fields)?;
         let (by_key, by_owner) = crate::codegen::lookups(&fns);
         let meta = Meta {
             structs,
@@ -200,7 +236,27 @@ impl Compiled {
     }
 }
 
+/// Lengths are little-endian u32s, a type a tag byte and its parts; no
+/// `linked`. A shared list's piece is a tag byte, 0 for an item written out, 1
+/// for a run of a base build's own, its start and length.
 struct Writer(Vec<u8>);
+
+/// One piece of a shared list: an item of its own, or a run of the base's.
+enum Piece {
+    Own(usize),
+    Run(usize, usize),
+}
+
+/// What a shared list's items are found by in the base.
+trait Named {
+    fn name(&self) -> &str;
+}
+
+impl<T> Named for (String, T) {
+    fn name(&self) -> &str {
+        &self.0
+    }
+}
 
 impl Writer {
     fn u32(&mut self, v: u32) {
@@ -223,6 +279,49 @@ impl Writer {
         self.len(items.len());
         for item in items {
             each(self, item);
+        }
+    }
+    /// `items` as pieces: each run `base` holds in the same order as where it
+    /// starts there and how long it is, anything else written out by `each`.
+    fn shared<T: PartialEq + Named>(
+        &mut self,
+        items: &[T],
+        base: &[T],
+        mut each: impl FnMut(&mut Self, &T),
+    ) {
+        let mut at: HashMap<&str, usize> = HashMap::default();
+        for (i, item) in base.iter().enumerate() {
+            at.entry(item.name()).or_insert(i);
+        }
+        let mut pieces = Vec::new();
+        let mut i = 0;
+        while i < items.len() {
+            if let Some(&j) = at.get(items[i].name()).filter(|&&j| base[j] == items[i]) {
+                let run = items[i..]
+                    .iter()
+                    .zip(&base[j..])
+                    .take_while(|(a, b)| a == b)
+                    .count();
+                pieces.push(Piece::Run(j, run));
+                i += run;
+            } else {
+                pieces.push(Piece::Own(i));
+                i += 1;
+            }
+        }
+        self.len(pieces.len());
+        for piece in pieces {
+            match piece {
+                Piece::Own(i) => {
+                    self.0.push(0);
+                    each(self, &items[i]);
+                }
+                Piece::Run(start, len) => {
+                    self.0.push(1);
+                    self.len(start);
+                    self.len(len);
+                }
+            }
         }
     }
     fn slots(&mut self, slots: &[Slot]) {
@@ -318,14 +417,16 @@ impl Reader<'_> {
     )]
     fn shapes(
         &mut self,
+        base: &[(String, Vec<(String, String)>)],
     ) -> Option<(
         Vec<(String, String)>,
         Vec<(String, Vec<(String, String)>)>,
         Vec<(String, Vec<String>)>,
     )> {
         let class_files = self.list(|r| Some((r.str()?, r.str()?)))?;
-        let public_fields =
-            self.list(|r| Some((r.str()?, r.list(|r| Some((r.str()?, r.str()?)))?)))?;
+        let public_fields = self.shared(base, |r| {
+            Some((r.str()?, r.list(|r| Some((r.str()?, r.str()?)))?))
+        })?;
         let variants = self.list(|r| Some((r.str()?, r.list(Reader::str)?)))?;
         Some((class_files, public_fields, variants))
     }
@@ -376,6 +477,30 @@ impl Reader<'_> {
             return None;
         }
         (0..n).map(|_| each(self)).collect()
+    }
+    /// A list [`Writer::shared`] wrote over `base`.
+    fn shared<T: Clone>(
+        &mut self,
+        base: &[T],
+        mut each: impl FnMut(&mut Self) -> Option<T>,
+    ) -> Option<Vec<T>> {
+        let n = self.u32()? as usize;
+        if n > self.0.len() {
+            return None;
+        }
+        let mut out = Vec::with_capacity(n);
+        for _ in 0..n {
+            match self.byte()? {
+                0 => out.push(each(self)?),
+                1 => {
+                    let start = self.u32()? as usize;
+                    let len = self.u32()? as usize;
+                    out.extend_from_slice(base.get(start..start.checked_add(len)?)?);
+                }
+                _ => return None,
+            }
+        }
+        Some(out)
     }
     fn slots(&mut self) -> Option<Vec<Slot>> {
         self.list(|r| match r.byte()? {

@@ -49,9 +49,10 @@ pub use widget::input::{
     GUTTER_CLICKED_EVENT, IMAGE_PASTED_EVENT, LINK_CLICKED_EVENT, MARKED_EVENT, MOVED_EVENT,
     OPENED_EVENT, OPTION_PICKED_EVENT, PASTED_EVENT, RESIZED_EVENT, SCROLLED_EVENT,
     SUBMITTED_EVENT, VALUE_CHANGED_EVENT, VIEW_CLICKED_EVENT, VIEW_POINTER_EVENT,
-    WidgetInputBuffer, WidgetInputSnapshot, click, click_at, edit, submit,
+    WidgetInputBuffer, WidgetInputSnapshot, click, click_at, edit, pick_option, submit,
 };
 pub use widget::node::{Move, UiFocus, Widget, WidgetFields, WidgetLayerConfig};
+pub use widget::pin::WidgetPin;
 pub use widget::scene_rows::{row_of, set_rows};
 pub use widget::theme::WidgetTheme;
 pub use widget::theme::dropped_theme_values;
@@ -94,6 +95,38 @@ pub fn widget_rect(entity: balaur_core::hecs::Entity) -> Option<egui::Rect> {
 #[must_use]
 pub fn view_point_in(view: balaur_core::hecs::Entity, at: [f32; 2]) -> Option<[f32; 2]> {
     widget::arrange::view_point_in(view, egui::pos2(at[0], at[1])).map(|point| [point.x, point.y])
+}
+
+/// Where the point `at` of a `view`'s box is drawn, in the window's design
+/// pixels: the inverse of [`view_point_in`], moved as the view and every
+/// widget holding it were drawn last frame.
+#[must_use]
+pub fn view_point_drawn(view: balaur_core::hecs::Entity, at: [f32; 2]) -> [f32; 2] {
+    let point = widget::arrange::view_point_drawn(view, egui::pos2(at[0], at[1]));
+    [point.x, point.y]
+}
+
+/// Hand the layer where each `widget_pin`ned root's node is drawn this
+/// frame, in the window's design pixels, with the `view` it is drawn in: the
+/// renderer's, every frame. A pinned root left out is not drawn.
+pub fn set_pins(
+    eng: &Engine,
+    pins: impl IntoIterator<
+        Item = (
+            balaur_core::hecs::Entity,
+            [f32; 2],
+            balaur_core::hecs::Entity,
+        ),
+    >,
+) {
+    let points = pins
+        .into_iter()
+        .map(|(root, at, view)| {
+            let at = egui::pos2(at[0], at[1]);
+            (root, widget::pin::Pinned { at, view })
+        })
+        .collect();
+    widget::pin::set(eng, points);
 }
 
 /// The screen the played content draws on, `[x, y, width, height]` in design
@@ -379,6 +412,7 @@ impl balaur_plugin::Plugin for UiPlugin {
         // Before `widget`, so a scene gives a node these first and builds
         // its widget once, with their rows.
         widget::beside::register_all(reg);
+        reg.add_component::<widget::pin::WidgetPin>();
         widget::shortcuts::register(reg);
         widget::scene_rows::register(reg);
         widget::schema::register_widget_component(reg);

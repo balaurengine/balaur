@@ -24,6 +24,7 @@ mod config;
 pub mod debug_draw;
 mod debug_view;
 mod draw_2d;
+pub mod drop_shadow;
 pub mod film;
 mod framing;
 mod instancing;
@@ -105,6 +106,7 @@ pub mod world_text;
 pub use boolean::{Boolean2d, Boolean3d, FillRule2d, Operation2d, Operation3d};
 pub use camera::{Camera2d, Camera3d};
 pub use debug_view::{ChannelView, PreviewRequest, ProbeReading, ProbeRequest};
+pub use drop_shadow::DropShadow2d;
 pub use framing::{drawn_box, frame_scene};
 pub use lens::{Lens3d, Projection};
 pub use light::{Light2d, LightKind2d, LitLight2d, Occluder2d, Outline2d};
@@ -196,6 +198,8 @@ mod shader_clock;
 mod shader_material;
 #[cfg(feature = "window")]
 mod shader_material_3d;
+#[cfg(feature = "window")]
+mod shadow_pass;
 #[cfg(feature = "window")]
 mod skinned_2d;
 #[cfg(feature = "window")]
@@ -509,6 +513,9 @@ pub struct LineStyle {
     pub gradient: Option<[f32; 4]>,
     /// How many colours that blend steps through along the chain.
     pub gradient_steps: u32,
+    /// The points the chain runs through when the line names them itself;
+    /// empty reads them from the asset `polyline` names.
+    pub points: std::sync::Arc<[[f32; 2]]>,
 }
 
 /// 2D renderable, mirrored into the backend's 2D scene. The node's regular
@@ -534,6 +541,9 @@ pub struct Renderable2d {
     /// Drawn at its size in the camera's pixels, whatever the zoom
     /// ([`crate::ScreenZoom2d`]), scaled about the node.
     pub on_screen: bool,
+    /// How far it is drawn from its node, in its own units before the node's
+    /// turn and scale, y up; the screen's pixels when `on_screen`.
+    pub offset: [f32; 2],
     pub version: u64,
 }
 
@@ -552,8 +562,23 @@ impl Renderable2d {
             material: String::new(),
             pixels_per_unit: DEFAULT_PIXELS_PER_UNIT,
             on_screen: false,
+            offset: [0.0, 0.0],
             version: 0,
         }
+    }
+
+    /// Where it is drawn from its node in the world: its `offset` held by
+    /// `held`, through the node's turn and scale.
+    pub(crate) fn offset_in_world(
+        &self,
+        global: &balaur_core::GlobalTransform,
+        held: f32,
+    ) -> glamx::Vec2 {
+        let [x, y] = self.offset;
+        if x == 0.0 && y == 0.0 {
+            return glamx::Vec2::ZERO;
+        }
+        (global.affine_2d() * glamx::Vec3::new(x * held, y * held, 0.0)).truncate()
     }
 }
 
@@ -573,6 +598,16 @@ pub(crate) fn set_on_screen_2d(eng: &Engine, entity: Entity, on: bool) {
         && r.on_screen != on
     {
         r.on_screen = on;
+        r.version += 1;
+    }
+}
+
+/// Draw `entity`'s 2D shape `offset` from its node; a change draws it again.
+pub(crate) fn set_offset_2d(eng: &Engine, entity: Entity, offset: [f32; 2]) {
+    if let Ok(mut r) = eng.world().get::<&mut Renderable2d>(entity)
+        && r.offset.map(f32::to_bits) != offset.map(f32::to_bits)
+    {
+        r.offset = offset;
         r.version += 1;
     }
 }
@@ -1064,6 +1099,7 @@ impl balaur_plugin::Plugin for RenderPlugin {
         light3d::register_environment_component(reg);
         reflection::register_reflection_probe_component(reg);
         light::register_occluder2d_component(reg);
+        drop_shadow::register_drop_shadow_component(reg);
         boolean::register_boolean3d_component(reg);
         boolean::register_boolean2d_component(reg);
         multimesh::register_multimesh(reg);

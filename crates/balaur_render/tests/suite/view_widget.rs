@@ -281,6 +281,51 @@ fn a_shape_held_on_the_screen_keeps_its_size_at_every_zoom() {
     }
 }
 
+// A line through its own points that crosses itself, as a coast may, is
+// stroked as it is: nothing fills it, so nothing refuses it.
+#[test]
+fn a_line_through_its_own_points_draws_where_it_crosses_itself() {
+    if !gpu_present() {
+        return;
+    }
+    let scene = SCENE.replace(
+        "[nodes.shape2d]\ncolor = [1.0, 0.0, 0.0, 1.0]\nshape = { kind = \"rectangle\", size = [1.0, 1.0] }",
+        "[nodes.line2d]\ncolor = [1.0, 0.0, 0.0, 1.0]\nwidth = 0.2\npoints = [[-1.0, -1.0], [1.0, 1.0], [1.0, -1.0], [-1.0, 1.0]]",
+    );
+    assert!(scene.contains("points"));
+    let picture = shot_of(&scene, None);
+    assert!(red(*picture.get_pixel(80, 40)), "nothing where it crosses");
+    assert!(
+        red(*picture.get_pixel(100, 40)),
+        "nothing along its right side"
+    );
+}
+
+// A shape held on the screen sits its `offset` in the screen's pixels from
+// its node at every zoom.
+#[test]
+fn a_shape_held_on_the_screen_sits_its_offset_off_at_every_zoom() {
+    if !gpu_present() {
+        return;
+    }
+    for zoom in [20.0, 40.0] {
+        let scene =
+            held_scene(zoom).replace("on_screen = true", "on_screen = true\noffset = [30.0, 0.0]");
+        assert!(scene.contains("offset"));
+        let picture = shot_of(&scene, None);
+        let xs: Vec<u32> = picture
+            .enumerate_pixels()
+            .filter(|(_, _, p)| red(**p))
+            .map(|(x, _, _)| x)
+            .collect();
+        let middle = (xs.iter().min().unwrap_or(&0) + xs.iter().max().unwrap_or(&0)) as f32 / 2.0;
+        assert!(
+            (middle - 110.0).abs() < 2.0,
+            "30 pixels right of 80 at zoom {zoom}: {middle}"
+        );
+    }
+}
+
 #[test]
 fn a_line_s_width_held_on_the_screen_follows_the_zoom_between_frames() {
     if !gpu_present() {

@@ -83,7 +83,7 @@ pub(crate) fn root_frame(
 
 /// Where a root's own `anchor`, `x` and `y` put it inside its surface. Only a
 /// root is placed this way; every other widget is placed by its container.
-fn root_placement(widget: &Widget, area: egui::Rect) -> (egui::Pos2, Align2) {
+pub(crate) fn root_placement(widget: &Widget, area: egui::Rect) -> (egui::Pos2, Align2) {
     let align = match widget.anchor.as_str() {
         w::TOP_RIGHT => Align2::RIGHT_TOP,
         w::BOTTOM_LEFT => Align2::LEFT_BOTTOM,

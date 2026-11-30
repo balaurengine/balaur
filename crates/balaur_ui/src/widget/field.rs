@@ -221,9 +221,9 @@ pub(crate) fn edit(
         ui.memory_mut(|mem| mem.request_focus(typing.id));
         field.editing.select_all();
     }
-    let offers = !multiline && widget.egui.editable && !widget.options.is_empty();
+    let offers = offers(widget, multiline);
     let walked = offers
-        .then(|| walk_options(ui, typing.id, widget.options.len(), &mut field.offered))
+        .then(|| walk_options(ui, typing.id, widget, &mut field.offered))
         .flatten();
     // Escape is the menu's to fold while it hangs, not egui's to leave by.
     typing.keeps_escape = offers && !field.offered.folded;
@@ -286,21 +286,31 @@ fn keeping_focus<R>(ui: &mut egui::Ui, keep: bool, show: impl FnOnce(&mut egui::
     shown
 }
 
+/// Whether a field hangs a menu: one line, editable, with `options` or an
+/// `empty_note` to show.
+fn offers(widget: &Widget, multiline: bool) -> bool {
+    !multiline
+        && widget.egui.editable
+        && !(widget.options.is_empty() && widget.egui.empty_note.is_empty())
+}
+
 /// The keys a field's menu of `options` takes before the field reads them,
-/// held alone: the arrows walk its rows, Escape folds it, and Enter picks
-/// the row walked to, which it answers. Tab folds it and moves on, so the
-/// keyboard reaches the next control rather than a row.
+/// held alone: the arrows walk its rows on from the one walked to, else its
+/// `lit_option`, Escape folds it, and Enter picks the row walked to or lit,
+/// which it answers. Tab folds it and moves on, so the keyboard reaches the
+/// next control rather than a row. A menu of no rows only folds.
 fn walk_options(
     ui: &mut egui::Ui,
     id: egui::Id,
-    rows: usize,
+    widget: &Widget,
     offered: &mut crate::widget::typing::Offered,
 ) -> Option<usize> {
     use egui::{Key, Modifiers};
     if !offered.hangs(ui, id) {
         return None;
     }
-    let last = rows - 1;
+    let rows = widget.options.len();
+    let lit = widget.egui.lit_option.filter(|row| *row < rows);
     ui.input_mut(|i| {
         if i.key_pressed(Key::Tab) {
             offered.folded = true;
@@ -308,19 +318,22 @@ fn walk_options(
         if !i.modifiers.is_none() {
             return None;
         }
-        if i.consume_key(Modifiers::NONE, Key::ArrowDown) {
-            offered.pointed = false;
-            offered.walked = Some(offered.walked.map_or(0, |row| (row + 1).min(last)));
-        }
-        if i.consume_key(Modifiers::NONE, Key::ArrowUp) {
-            offered.pointed = false;
-            offered.walked = offered.walked.and_then(|row| row.checked_sub(1));
-        }
         if i.consume_key(Modifiers::NONE, Key::Escape) {
             offered.folded = true;
         }
+        let last = rows.checked_sub(1)?;
+        let from = offered.walked.or(lit);
+        if i.consume_key(Modifiers::NONE, Key::ArrowDown) {
+            offered.pointed = false;
+            offered.walked = Some(from.map_or(0, |row| (row + 1).min(last)));
+        }
+        if i.consume_key(Modifiers::NONE, Key::ArrowUp) {
+            offered.pointed = false;
+            offered.walked = from.and_then(|row| row.checked_sub(1));
+        }
         offered
             .walked
+            .or(lit)
             .filter(|row| *row <= last)
             .filter(|_| i.consume_key(Modifiers::NONE, Key::Enter))
     })
@@ -346,7 +359,8 @@ fn offer(
         offered.folded = true;
         let placed = &at.arena[index];
         let option = placed.widget.options[row].to_string();
-        at.edits.push((placed.entity, Edit::OptionPicked(option)));
+        at.edits
+            .push((placed.entity, Edit::OptionPicked(row, option)));
     }
 }
 
@@ -359,8 +373,8 @@ type Faced<'a> = (
     bool,
 );
 
-/// A field's menu of `options`, hung under it over what sits below while the
-/// field holds the keyboard, as wide as it and kept inside its screen as a
+/// A field's menu of `options`, or its `empty_note` alone where it has none,
+/// hung under it over what sits below while the field holds the keyboard, as wide as it and kept inside its screen as a
 /// dropdown's list is, in the role's `body` plate where it states one; the
 /// row a press picked. The pointer moving over a row walks to it, and off
 /// the rows lets go of the row it walked to.
@@ -398,11 +412,16 @@ fn hang_options(
                 egui::ScrollArea::vertical()
                     .max_height(height)
                     .show(ui, |ui| {
-                        let lit = |row| offered.walked == Some(row);
                         let face = (font, ink, slant, &*widget.text_look);
-                        met = Some(crate::widget::kinds::option_rows(
+                        if widget.options.is_empty() {
+                            crate::widget::option_rows::note_row(ui, &widget.egui.empty_note, face);
+                            return;
+                        }
+                        let walked = offered.walked.or(widget.egui.lit_option);
+                        let lit = |row| walked == Some(row);
+                        met = Some(crate::widget::option_rows::option_rows(
                             ui,
-                            &widget.options,
+                            (&widget.options, &widget.egui.option_notes),
                             face,
                             lit,
                         ));

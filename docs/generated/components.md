@@ -362,6 +362,21 @@ How the node's `collider2d` cuts its mesh into convex pieces, for a convex_decom
 </tbody>
 </table>
 
+### `drop_shadow2d`
+
+`2d` · `render` · 3 properties
+
+A blurred copy of the picture the node and its 2D subtree draw, in one colour, laid under them as CSS's `filter: drop-shadow(x y blur color)` lays one: `offset = [0, 0]` with a light `color` is a glow. A shadow under a shadow takes the inner one in, as CSS's chained filters do.
+
+<table>
+<thead><tr><th>property</th><th>type</th><th>default</th><th>description</th></tr></thead>
+<tbody>
+<tr><td><code>color</code></td><td>color</td><td><code>[0.0, 0.0, 0.0, 1.0]</code></td><td>The shadow&#x27;s colour, laid where the picture&#x27;s alpha is: as channel floats or #rrggbb / #rrggbbaa; transparent lays nothing</td></tr>
+<tr><td><code>blur</code></td><td>float</td><td><code>0.0</code></td><td>How soft its edge is, in world units: CSS&#x27;s blur radius, twice the Gaussian&#x27;s standard deviation; 0 is a sharp copy At least 0.0.</td></tr>
+<tr><td><code>offset</code></td><td>vec2</td><td><code>[0.0, 0.0]</code></td><td>How far it falls from the picture, [x, y] in world units, y up</td></tr>
+</tbody>
+</table>
+
 ### `follow2d`
 
 `2d` · `physics` · 12 properties · 1 method
@@ -478,14 +493,15 @@ A 2D light at the node's position. `kind` is `point`, `directional` or `spot`; t
 
 ### `line2d`
 
-`2d` · `render` · 15 properties
+`2d` · `render` · 16 properties
 
-A stroked line at the node through the points of a `mesh` or `path2d` asset, tinted by `color` and drawn with `texture`.
+A stroked line at the node through its own `points`, or the points of a `mesh` or `path2d` asset, tinted by `color` and drawn with `texture`.
 
 <table>
 <thead><tr><th>property</th><th>type</th><th>default</th><th>description</th></tr></thead>
 <tbody>
-<tr><td><code>mesh</code></td><td>asset · <code>mesh</code></td><td>—</td><td>Where the line&#x27;s points come from: a `mesh` asset&#x27;s vertices, or a `path2d` asset, which is sampled into points and so draws as a stroked curve</td></tr>
+<tr><td><code>points</code></td><td>list of vec2</td><td><code>[]</code></td><td>The points the line runs through, in the node&#x27;s units, as SVG&#x27;s `&lt;polyline points&gt;`; any given, `mesh` is not read, and a line that crosses itself is drawn as it is</td></tr>
+<tr><td><code>mesh</code></td><td>asset · <code>mesh</code></td><td>—</td><td>Where the line&#x27;s points come from without `points`: a `mesh` asset&#x27;s vertices, or a `path2d` asset, which is sampled into points and so draws as a stroked curve</td></tr>
 <tr><td><code>color</code></td><td>color</td><td><code>[0.8, 0.8, 0.8, 1.0]</code></td><td>Tint, as channel floats or #rrggbb / #rrggbbaa</td></tr>
 <tr><td><code>texture</code></td><td>asset · <code>texture</code></td><td>—</td><td>An image, or a `texture` asset, the line draws with, repeating once per world unit of its length</td></tr>
 <tr><td><code>material</code></td><td>asset · <code>material</code></td><td>—</td><td>The material this draws with; empty draws with the built-in one</td></tr>
@@ -497,7 +513,7 @@ A stroked line at the node through the points of a `mesh` or `path2d` asset, tin
 <tr><td><code>miter_limit</code></td><td>float</td><td><code>4.0</code></td><td>How far a miter join may reach, in half-widths, before its corner is cut to a bevel At least 1.0.</td></tr>
 <tr><td><code>segments</code></td><td>int</td><td><code>32</code></td><td>Cuts around a round join or cap At least 3.</td></tr>
 <tr><td><code>width_on_screen</code></td><td>bool</td><td><code>false</code></td><td>Hold its `width` on the screen: the camera&#x27;s pixels, a `view`&#x27;s design pixels or the window&#x27;s, whatever the camera&#x27;s zoom; the line&#x27;s points stay where they are</td></tr>
-<tr><td><code>dashes</code></td><td>vec2</td><td><code>[0.0, 0.0]</code></td><td>A dash&#x27;s length and the gap after it, in world units, as SVG&#x27;s `stroke-dasharray`; each dash ends in `cap` (round on a tapered line), and [0, 0] draws the line whole</td></tr>
+<tr><td><code>dashes</code></td><td>vec2</td><td><code>[0.0, 0.0]</code></td><td>A dash&#x27;s length and the gap after it, in `width`&#x27;s units (the screen&#x27;s with `width_on_screen`, as SVG&#x27;s `vector-effect: non-scaling-stroke`), as SVG&#x27;s `stroke-dasharray`; each dash ends in `cap` (round on a tapered line), and [0, 0] draws the line whole</td></tr>
 <tr><td><code>gradient</code></td><td>color</td><td><code>[0.0, 0.0, 0.0, 0.0]</code></td><td>The colour the line fades to at its far end, from `color` at its start; a zero alpha means no gradient</td></tr>
 <tr><td><code>gradient_steps</code></td><td>int</td><td><code>32</code></td><td>How many colours the gradient steps through along the line At least 1.</td></tr>
 </tbody>
@@ -717,7 +733,7 @@ On a node carrying `screen_notifier2d`, as `node.screen_notifier2d.<method>`:
 
 ### `shape2d`
 
-`2d` · `render` · 5 properties
+`2d` · `render` · 6 properties
 
 A 2D primitive at the node, tinted by `color` and drawn with `texture`: `shape` is a `circle`, `rectangle`, `capsule`, `ellipse`, `star` or `ngon`, and the dimensions that kind reads. A stroked line is `line2d`.
 
@@ -729,6 +745,7 @@ A 2D primitive at the node, tinted by `color` and drawn with `texture`: `shape` 
 <tr><td><code>texture</code></td><td>asset · <code>texture</code></td><td>—</td><td>An image, or a `texture` asset, the shape draws with over its own UVs</td></tr>
 <tr><td><code>material</code></td><td>asset · <code>material</code></td><td>—</td><td>The material this draws with; empty draws with the built-in one</td></tr>
 <tr><td><code>on_screen</code></td><td>bool</td><td><code>false</code></td><td>Hold its size on the screen: its dimensions are the camera&#x27;s pixels, a `view`&#x27;s design pixels or the window&#x27;s, whatever the camera&#x27;s zoom, scaled about the node</td></tr>
+<tr><td><code>offset</code></td><td>vec2</td><td><code>[0.0, 0.0]</code></td><td>How far it is drawn from its node, in its dimensions&#x27; units (the screen&#x27;s pixels when `on_screen`), y up; turns and scales with the node, as CSS&#x27;s `translate`</td></tr>
 </tbody>
 </table>
 
@@ -1012,7 +1029,7 @@ A textured 2D quad at the node, sized by `pixels_per_unit`. A `sprite_sheet` in 
 
 ### `text2d`
 
-`2d` · `render` · 20 properties
+`2d` · `render` · 21 properties
 
 A block of `text` drawn in the 2D pass, `pixels_per_unit` font pixels per world unit.
 
@@ -1039,6 +1056,7 @@ A block of `text` drawn in the 2D pass, `pixels_per_unit` font pixels per world 
 <tr><td><code>truncate_at</code></td><td>enum</td><td><code>end</code></td><td>Which part of a cut line the ellipsis stands in for One of <code>end</code>, <code>start</code>, <code>middle</code>.</td></tr>
 <tr><td><code>tab_size</code></td><td>int</td><td><code>8</code></td><td>Spaces between tab stops Range 1–64.</td></tr>
 <tr><td><code>on_screen</code></td><td>bool</td><td><code>false</code></td><td>Hold its size on the screen: a font pixel is the camera&#x27;s pixel, a `view`&#x27;s design pixel or the window&#x27;s, whatever the camera&#x27;s zoom, in place of `pixels_per_unit`</td></tr>
+<tr><td><code>offset</code></td><td>vec2</td><td><code>[0.0, 0.0]</code></td><td>How far the block is drawn from its node, in font pixels (the screen&#x27;s when `on_screen`), y up; turns and scales with the node, as CSS&#x27;s `translate`</td></tr>
 </tbody>
 </table>
 
@@ -2523,7 +2541,7 @@ Announced from a node carrying `shortcuts`:
 
 ### `widget`
 
-`ui` · 67 properties
+`ui` · 69 properties
 
 A HUD element drawn every frame: `kind` picks `label`, `button`, `panel` and more, `anchor` places it in design pixels. A click on one is its node's `pointer_click`, which a `bindings` row or its script's `on_pointer_click` answers; a `label`, a `panel` or an `image` senses a click only where one is heard.
 
@@ -2559,7 +2577,7 @@ A HUD element drawn every frame: `kind` picks `label`, `button`, `panel` and mor
 <tr><td><code>rotation_y</code></td><td>float</td><td><code>0.0</code></td><td>How far the widget and what it holds are drawn turned about their upright axis, in degrees, as CSS&#x27;s `rotateY` with no perspective: the width narrows to an edge at 90 and shows mirrored past it, as a card turned over</td></tr>
 <tr><td><code>safe_area</code></td><td>flags</td><td><code>[&quot;left&quot;, &quot;top&quot;, &quot;right&quot;, &quot;bottom&quot;]</code></td><td>The edges this root keeps clear of what a notch, a status bar or a home bar covers. A `fill` root&#x27;s own colour still reaches the edge, and one with no children is a backdrop and reaches it whole One of <code>left</code>, <code>top</code>, <code>right</code>, <code>bottom</code>.</td></tr>
 <tr><td><code>movable</code></td><td>bool</td><td><code>false</code></td><td>Let a drag move this root and write its `x` and `y`: a `window` by its title bar, any other root by its whole box where no child takes the press</td></tr>
-<tr><td><code>constrain</code></td><td>bool</td><td><code>false</code></td><td>Keep a `movable` root inside its surface while it is dragged</td></tr>
+<tr><td><code>constrain</code></td><td>bool</td><td><code>false</code></td><td>Keep a `movable` root inside its surface while it is dragged, and a `widget_pin`ned one inside its camera&#x27;s `view`</td></tr>
 <tr><td><code>drags_window</code></td><td>bool</td><td><code>false</code></td><td>Let a drag on this widget&#x27;s box, where no child takes the press, move the OS window, and a double-click zoom it as the system&#x27;s title bar does: a bar drawn under a see-through `[window] titlebar`. Only a Mac moves its window this way today</td></tr>
 <tr><td><code>hide_narrower</code></td><td>float</td><td><code>0.0</code></td><td>Not drawn while the room is narrower than this many design pixels. The room is the nearest container that states a size or grows, and the screen for a root: a minimum in numbers, where the class words are not fine enough. Zero is no line At least 0.0.</td></tr>
 <tr><td><code>hide_wider</code></td><td>float</td><td><code>0.0</code></td><td>Not drawn while the room is this wide or wider, in design pixels: a control only a small space wants. Zero is no line At least 0.0.</td></tr>
@@ -2572,11 +2590,13 @@ A HUD element drawn every frame: `kind` picks `label`, `button`, `panel` and mor
 <tr><td><code>classes</code></td><td>list of string</td><td><code>[]</code></td><td>Class words this widget puts in force for itself and everything it lays out, beside the screen&#x27;s: the project&#x27;s own, which `[ui] classes` declares. A theme&#x27;s role answers one with a table of its name, as it answers `narrow`, and so does a widget&#x27;s own</td></tr>
 <tr><td><code>fill</code></td><td>string</td><td>—</td><td>What is painted behind this widget, an `image`&#x27;s picture included, as `#rrggbb` or a name from the theme&#x27;s `[colors]`; empty takes the theme&#x27;s own</td></tr>
 <tr><td><code>fill_over</code></td><td>color</td><td><code>[0.0, 0.0, 0.0, 0.0]</code></td><td>A colour laid over the fill or the gradient at its own alpha, in every state, as `#rrggbbaa` or channels: what a tween fades in or out, a row&#x27;s flash or a missed key&#x27;s red; fully transparent lays nothing</td></tr>
+<tr><td><code>stroke_over</code></td><td>color</td><td><code>[0.0, 0.0, 0.0, 0.0]</code></td><td>A colour laid over the edge at its own alpha, in every state, as `fill_over` over the fill: a missed key&#x27;s edge held in its red, then eased out by a tween; fully transparent lays nothing</td></tr>
+<tr><td><code>text_over</code></td><td>color</td><td><code>[0.0, 0.0, 0.0, 0.0]</code></td><td>A colour laid over the words&#x27; ink at its own alpha, in every state, as `fill_over` over the fill; fully transparent lays nothing</td></tr>
 <tr><td><code>shadow</code></td><td>vec4</td><td><code>[0.0, 0.0, 0.0, 0.0]</code></td><td>A shadow this one widget casts beside its role&#x27;s, in every state, `[x, y, blur, spread]` in design pixels, in `shadow_color`: what a tween grows, a ring opening out of an edge</td></tr>
 <tr><td><code>shadow_color</code></td><td>color</td><td><code>[0.0, 0.0, 0.0, 0.0]</code></td><td>The colour of the widget&#x27;s own `shadow`; fully transparent casts none</td></tr>
 <tr><td><code>stroke</code></td><td>string</td><td>—</td><td>The outline around this widget, as `#rrggbb` or a name from the theme&#x27;s `[colors]`; empty takes the theme&#x27;s own</td></tr>
 <tr><td><code>text_color</code></td><td>color</td><td><code>[0.0, 0.0, 0.0, 0.0]</code></td><td>Text color; fully transparent takes the theme&#x27;s colour for this widget&#x27;s role or kind, and failing that a near-white</td></tr>
-<tr><td><code>corner_radius</code></td><td>float</td><td><code>-1.0</code></td><td>Corner radius in design pixels, a `progress_bar`&#x27;s and an `image`&#x27;s included; below zero takes the theme&#x27;s own, which for a button is as round as its text is tall</td></tr>
+<tr><td><code>corner_radius</code></td><td>float</td><td><code>-1.0</code></td><td>Corner radius in design pixels, a `progress_bar`&#x27;s, an `image`&#x27;s and a `view`&#x27;s included; below zero takes the theme&#x27;s own, which for a button is as round as its text is tall</td></tr>
 <tr><td><code>dashed</code></td><td>bool</td><td><code>false</code></td><td>Draw the outline in dashes, as a guide over a picture is drawn, rather than whole; square at the corners</td></tr>
 <tr><td><code>fade_in</code></td><td>bool</td><td><code>false</code></td><td>Fade a root in as it appears, over egui&#x27;s fade time</td></tr>
 <tr><td><code>state</code></td><td>enum</td><td><code>none</code></td><td>Drawn in its theme&#x27;s `hover`, `active` or `focus` table whatever the pointer and the keyboard do, as the web&#x27;s `btn-active` class: a UI page showing each state, a picture of one. `none` follows them. `enabled = false` still wins One of <code>none</code>, <code>hover</code>, <code>active</code>, <code>focus</code>.</td></tr>
@@ -2607,11 +2627,11 @@ Announced from a node carrying `widget`:
 <tbody>
 <tr><td><code>value_changed</code></td><td>the new value</td></tr>
 <tr><td><code>submitted</code></td><td>the text</td></tr>
-<tr><td><code>option_picked</code></td><td>the option</td></tr>
+<tr><td><code>option_picked</code></td><td><code>{ option, index }</code></td></tr>
 <tr><td><code>link_clicked</code></td><td>the link&#x27;s target</td></tr>
 <tr><td><code>gutter_clicked</code></td><td>the line</td></tr>
 <tr><td><code>view_clicked</code></td><td>where it landed, a <code>Vec2</code> in the window&#x27;s design pixels</td></tr>
-<tr><td><code>view_pointer</code></td><td><code>{ what, at, turn, unit, scale, shift, ctrl, alt, cmd }</code></td></tr>
+<tr><td><code>view_pointer</code></td><td><code>{ what, at, turn, unit, scale, start, delta, shift, ctrl, alt, cmd }</code></td></tr>
 <tr><td><code>caret_changed</code></td><td><code>{ x, y, index }</code></td></tr>
 <tr><td><code>moved</code></td><td><code>[moved, target, side]</code></td></tr>
 <tr><td><code>dropped</code></td><td>the card</td></tr>
@@ -2745,14 +2765,17 @@ The rows a `color_picker` reads: the colour it holds and what it offers.
 
 ### `widget_dropdown`
 
-`ui` · 3 properties
+`ui` · 6 properties
 
 The rows a `dropdown` reads: what it offers, how tall its list grows and what shuts it; and those a `text_field` hangs a menu of under itself.
 
 <table>
 <thead><tr><th>property</th><th>type</th><th>default</th><th>description</th></tr></thead>
 <tbody>
-<tr><td><code>options</code></td><td>list of string</td><td><code>[]</code></td><td>The words a `dropdown` offers; `text` is the one picked, and `value_changed` carries every pick. On a `text_field`, the words it offers in a menu hung under it, over what sits below, while it holds the keyboard: a search&#x27;s matches as they are typed. The arrows walk them, Enter or a press picks one, which `option_picked` carries, and Escape folds the menu until the text changes; the field says `opened` and `closed` as it hangs and folds, and the text stays the script&#x27;s to set</td></tr>
+<tr><td><code>options</code></td><td>list of string</td><td><code>[]</code></td><td>The words a `dropdown` offers; `text` is the one picked, and `value_changed` carries every pick. On a `text_field`, the words it offers in a menu hung under it, over what sits below, while it holds the keyboard: a search&#x27;s matches as they are typed. The arrows walk them, Enter or a press picks one, which `option_picked` carries with its index, and Escape folds the menu until the text changes; the field says `opened` and `closed` as it hangs and folds, and the text stays the script&#x27;s to set</td></tr>
+<tr><td><code>option_notes</code></td><td>list of string</td><td><code>[]</code></td><td>A second, quieter line under each of `options`, by place, as a `&lt;datalist&gt;` option&#x27;s `label`: what tells two options of one name apart. One empty, or past the list&#x27;s end, leaves its row one line</td></tr>
+<tr><td><code>empty_note</code></td><td>string</td><td>—</td><td>The line a `text_field`&#x27;s menu hangs while `options` is empty, which nothing picks: a search&#x27;s &quot;No results.&quot;; empty hangs no menu</td></tr>
+<tr><td><code>lit_option</code></td><td>int</td><td><code>-1</code></td><td>The row of a `text_field`&#x27;s menu lit as it hangs, which the arrows walk on from and Enter picks, as `aria-activedescendant`; below zero lights none</td></tr>
 <tr><td><code>list_height</code></td><td>float</td><td><code>0.0</code></td><td>The tallest a `dropdown`&#x27;s list, or a `text_field`&#x27;s menu, grows before it scrolls, in design pixels; 0 takes egui&#x27;s At least 0.0.</td></tr>
 <tr><td><code>close_on</code></td><td>enum</td><td><code>click</code></td><td>What shuts a `dropdown`&#x27;s list: any click, a pick included, a click outside it, or nothing but Escape. A `text_field`&#x27;s menu folds on a pick, on Escape and as the field lets the keyboard go, whatever this says One of <code>click_outside</code>, <code>click</code>, <code>never</code>.</td></tr>
 </tbody>
@@ -2911,6 +2934,20 @@ The rows a `menu` reads: where its popup opens and what shuts it.
 <tr><td><code>close_on</code></td><td>enum</td><td><code>click_outside</code></td><td>What shuts a `menu`&#x27;s popup besides a row: a click outside it, any click at all, or nothing but Escape One of <code>click_outside</code>, <code>click</code>, <code>never</code>.</td></tr>
 <tr><td><code>showing</code></td><td>bool</td><td><code>false</code></td><td>Holds a menu&#x27;s rows up from the scene, as a click would; for an offscreen run or a tutorial, since nothing can click there</td></tr>
 <tr><td><code>options</code></td><td>list of string</td><td><code>[]</code></td><td>The words a `menu` of strings offers, its `text` being the button&#x27;s caption; `value_changed` carries every pick</td></tr>
+</tbody>
+</table>
+
+### `widget_pin`
+
+`ui` · 2 properties
+
+Holds a root widget to a node of the 2D world, where `camera` draws it into its `view`: the root's `anchor` sits on that point, `x` and `y` in from it, and follows it every frame. A `constrain`ed one stays inside the view. Not drawn while the point is unknown: no window, or a view not drawn yet.
+
+<table>
+<thead><tr><th>property</th><th>type</th><th>default</th><th>description</th></tr></thead>
+<tbody>
+<tr><td><code>node</code></td><td>node</td><td>—</td><td>The node held to, by its path from this one: where its origin is drawn</td></tr>
+<tr><td><code>camera</code></td><td>node</td><td>—</td><td>The `camera2d` it is seen through, by its path from this one: one drawing into a `view`</td></tr>
 </tbody>
 </table>
 

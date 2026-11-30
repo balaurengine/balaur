@@ -375,7 +375,7 @@ fn install_driving(m: &mut Module<Engine>) {
             w::CLICK,
             &[],
             "(node: node, opts: ClickOptions?) -> bool",
-            "Click a widget node as the pointer would, at the next tick and with no window needed: what a test harness drives the game with. False for a node a pointer could not click, hidden, disabled or not a widget; `{ hidden: true }` clicks a hidden one anyway, as a test emitting its signal would, and `{ at: Vec2 }` lands on a `view` there, in the window's design pixels, which it says as `view_clicked`.",
+            "Click a widget node as the pointer would, at the next tick and with no window needed: what a test harness drives the game with. False for a node a pointer could not click, hidden, disabled or not a widget; `{ hidden: true }` clicks a hidden one anyway, as a test emitting its signal would, `{ at: Vec2 }` lands on a `view` there, in the window's design pixels, which it says as `view_clicked`, and `{ option: int }` picks the `text_field` option at that index, which it says as `option_picked`; false for an index past its options.",
         ),
         (
             SET_ROWS,
@@ -398,8 +398,8 @@ fn install_driving(m: &mut Module<Engine>) {
     ]);
     m.records(&[(
         "ClickOptions",
-        "{ hidden: bool?, at: Vec2? }",
-        "How `click` clicks: `hidden` clicks a hidden widget too, as a test emitting its signal would, and `at` is where on a `view` it lands.",
+        "{ hidden: bool?, at: Vec2?, option: int? }",
+        "How `click` clicks: `hidden` clicks a hidden widget too, as a test emitting its signal would, `at` is where on a `view` it lands, and `option` the index of the `text_field` option it picks.",
     )]);
     m.function(
         SET_ROWS,
@@ -444,6 +444,9 @@ fn install_driving(m: &mut Module<Engine>) {
                 Some(other) => anyhow::bail!("`at` is a Vec2, not a {}", other.type_name()),
             };
             let entity = balaur_core::entity_of(node)?;
+            if let Some(option) = fields.iter().find(|(k, _)| k == w::OPTION).map(|(_, v)| v) {
+                return pick_named(eng, entity, option);
+            }
             let on_view = eng
                 .world()
                 .get::<&crate::Widget>(entity)
@@ -454,6 +457,25 @@ fn install_driving(m: &mut Module<Engine>) {
             Ok(crate::click_at(eng, entity, at, hidden))
         },
     );
+}
+
+/// `ui::click(field, { option })`: the option at that index.
+fn pick_named(
+    eng: &Engine,
+    entity: balaur_core::hecs::Entity,
+    option: &balaur_script::Value,
+) -> anyhow::Result<bool> {
+    let is_field = eng
+        .world()
+        .get::<&crate::Widget>(entity)
+        .is_ok_and(|widget| widget.kind == w::TEXT_FIELD);
+    if !is_field {
+        anyhow::bail!("`option` picks a `text_field`'s option, and this node is none");
+    }
+    let balaur_script::Value::Int(index) = option else {
+        anyhow::bail!("`option` is an index, not a {}", option.type_name());
+    };
+    Ok(usize::try_from(*index).is_ok_and(|index| crate::pick_option(eng, entity, index)))
 }
 
 /// `ui.*` bindings: the screen classes.

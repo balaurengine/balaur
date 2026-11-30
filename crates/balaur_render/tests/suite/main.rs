@@ -20,6 +20,8 @@ mod camera;
 #[cfg(feature = "window")]
 mod camera_frame;
 #[cfg(feature = "window")]
+mod drop_shadow;
+#[cfg(feature = "window")]
 mod film;
 mod framing;
 mod light;
@@ -38,6 +40,8 @@ mod order_rebuild;
 mod overlay;
 mod particles;
 mod picking;
+#[cfg(feature = "window")]
+mod pinned_widget;
 mod polygon;
 #[cfg(feature = "window")]
 mod preload_textures;
@@ -46,6 +50,8 @@ mod rest;
 mod script_api;
 mod sheet;
 mod sprite;
+#[cfg(feature = "window")]
+mod sprite_pixels;
 mod surfaces;
 mod text;
 mod tilemap;

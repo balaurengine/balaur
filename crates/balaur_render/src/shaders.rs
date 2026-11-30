@@ -98,6 +98,18 @@ pub fn overlay_2d() -> Result<String> {
     )
 }
 
+/// The `drop_shadow2d` pass's shader, linked: its blur and its composite.
+///
+/// # Errors
+/// As [`light_2d`].
+pub fn drop_shadow_2d() -> Result<String> {
+    engine_shader(
+        &[("package::drop_shadow2d", DROP_SHADOW_2D)],
+        "package::drop_shadow2d",
+        &[],
+    )
+}
+
 /// The 3D skinning shader on a device that does or does not morph, linked.
 ///
 /// # Errors
@@ -166,6 +178,9 @@ pub static CHANNEL_2D: &str = include_str!("shaders/channel2d.wesl");
 
 /// What a 2D node laying a colour over draws with when it names no material.
 pub static OVERLAY_2D: &str = include_str!("shaders/overlay2d.wesl");
+
+/// What blurs a `drop_shadow2d`'s picture and lays it under its subtree.
+pub static DROP_SHADOW_2D: &str = include_str!("shaders/drop_shadow2d.wesl");
 
 /// The channels [`CHANNEL`] can draw, in the order a menu lists them.
 pub const CHANNELS: &[&str] = &["albedo", "normals", "uv", "depth"];

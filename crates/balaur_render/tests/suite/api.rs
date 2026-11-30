@@ -316,6 +316,28 @@ fn a_line_is_a_shape2d_that_keeps_its_reference() {
     );
 }
 
+// A line's own points reach what it draws and a save keeps them; a line
+// that crosses itself is one, as nothing fills it.
+#[test]
+fn a_line_names_its_own_points_and_keeps_them() {
+    let app = app();
+    let e = node(&app);
+    let params: toml::Value =
+        toml::from_str("points = [[0.0, 0.0], [1.0, 1.0], [1.0, 0.0], [0.0, 1.0]]").unwrap();
+    components::add(&app.engine, e, "line2d", Some(&params)).unwrap();
+    {
+        let world = app.engine.world();
+        let r = world.get::<&Renderable2d>(e).expect("no Renderable2d");
+        let points = r.line.as_ref().map(|style| style.points.to_vec());
+        assert_eq!(
+            points,
+            Some(vec![[0.0, 0.0], [1.0, 1.0], [1.0, 0.0], [0.0, 1.0]])
+        );
+    }
+    let back = components::get(&app.engine, e, "line2d").expect("nothing read back");
+    assert_eq!(back["points"].as_array().map(Vec::len), Some(4));
+}
+
 // Every join and cap, and the miter limit and taper, come back out as they
 // went in, so a save keeps the look.
 #[test]
@@ -408,6 +430,58 @@ fn a_line_s_width_held_on_the_screen_is_its_pixels_over_the_zoom() {
         panic!("a line2d draws a polyline");
     };
     assert!((stroke.width - 0.2).abs() < 1e-6, "{}", stroke.width);
+}
+
+// A line held on the screen holds its dashes there too, as SVG's
+// non-scaling stroke does.
+#[test]
+fn a_line_s_dashes_held_on_the_screen_are_its_pixels_over_the_zoom() {
+    let app = app();
+    app.engine
+        .resource::<balaur_render::ScreenZoom2d>()
+        .borrow_mut()
+        .0 = 20.0;
+    let e = node(&app);
+    let params: toml::Value = toml::from_str(
+        "mesh = \"outline\"\nwidth = 4.0\nwidth_on_screen = true\ndashes = [8.0, 4.0]",
+    )
+    .unwrap();
+    components::add(&app.engine, e, "line2d", Some(&params)).unwrap();
+    let world = app.engine.world();
+    let drawn = world
+        .get::<&balaur_render::Renderable2d>(e)
+        .expect("it draws");
+    let balaur_render::Shape2d::Polyline(stroke) = &drawn.shape else {
+        panic!("a line2d draws a polyline");
+    };
+    let [on, off] = stroke.dashes;
+    assert!(
+        (on - 0.4).abs() < 1e-6 && (off - 0.2).abs() < 1e-6,
+        "{on} {off}"
+    );
+}
+
+// A shape's and a text's `offset` reach what they draw.
+#[test]
+fn a_shape_and_a_text_keep_their_offset() {
+    let app = app();
+    let shape = node(&app);
+    let params: toml::Value = toml::from_str(
+        "shape = { kind = \"circle\", radius = 4.0 }\non_screen = true\noffset = [12.0, -3.0]",
+    )
+    .unwrap();
+    components::add(&app.engine, shape, "shape2d", Some(&params)).unwrap();
+    let text = node(&app);
+    let params: toml::Value =
+        toml::from_str("text = \"Athens\"\non_screen = true\noffset = [12.0, -3.0]").unwrap();
+    components::add(&app.engine, text, "text2d", Some(&params)).unwrap();
+    let world = app.engine.world();
+    let drawn = world.get::<&Renderable2d>(shape).expect("it draws");
+    assert!(crate::same(drawn.offset, [12.0, -3.0]));
+    let written = world
+        .get::<&balaur_render::world_text::TextRenderable>(text)
+        .expect("it draws");
+    assert!(crate::same(written.offset, [12.0, -3.0]));
 }
 
 #[test]

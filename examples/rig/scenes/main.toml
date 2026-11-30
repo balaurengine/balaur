@@ -1,6 +1,6 @@
 # A 2D rig: three skinned bones and an arm, with two clips a state machine
-# crossfades, `two_bone_ik`, `jiggle`, a `polygon/deform` track, and a
-# ragdoll that `scripts/fall.bs` tweens in and out.
+# crossfades, `two_bone_ik`, `jiggle`, a `polygon/deform` track, a pulsing
+# `drop_shadow2d` glow, and a ragdoll that `scripts/fall.bs` tweens in and out.
 
 [[nodes]]
 id = "n_main"
@@ -49,6 +49,12 @@ position = [0, -1.25, 0]
 bodies = "../Hero_ragdoll"
 influence = 0.0
 
+# A warm glow round the whole rig as one outline, as CSS's
+# `drop-shadow(0 0 0.2 gold)`; `wave` pulses it.
+[nodes.drop_shadow2d]
+color = [1.0, 0.8, 0.3, 0.0]
+blur = 0.2
+
 [nodes.animation]
 autoplay = "wave"
 speed_scale = 1.0
@@ -88,6 +94,16 @@ keys = [
   { time = 1.0, value = [1.0, 2.5, 0], ease = "in_out_sine" },
   { time = 1.5, value = [1.4, 1.6, 0], ease = "in_out_sine" },
   { time = 2.0, value = [2.0, 1.4, 0], ease = "in_out_sine" },
+]
+
+# The glow swelling and fading with the wave.
+[[nodes.animation.library.clips.wave.tracks]]
+target = ""
+property = "drop_shadow2d/color"
+keys = [
+  { time = 0.0, value = [1.0, 0.8, 0.3, 0.0] },
+  { time = 1.0, value = [1.0, 0.8, 0.3, 0.9], ease = "in_out_sine" },
+  { time = 2.0, value = [1.0, 0.8, 0.3, 0.0], ease = "in_out_sine" },
 ]
 
 # The body's outline breathing, as an [dx, dy] offset per vertex over the
