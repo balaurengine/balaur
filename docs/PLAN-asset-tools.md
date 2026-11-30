@@ -119,14 +119,16 @@ The frame, for any asset:
    label's `font_features` on the three sample lines.
 9. **Audio.** Built: a waveform per channel from `audio::file_peaks`, the
    play bar's playhead over it, a drag across it setting the loop region
-   that looping plays between, and a Volume number on the strip.
-   `test:asset_docs`. Left: the import sidecar's settings.
+   that looping plays between, a Volume number on the strip, and the
+   import sidecar's keys as Inspector rows under the file's facts, the
+   Import tab's own, each edit one undo. `test:asset_docs`.
 10. **Model.** Built: the preview is the scene `balaur import` would write
     (`render::model_scene`), its clips inline on the root's `animation`. The
     Inspector lists the meshes with their triangles, the materials, the
     joints and the clips; a clip picked there, or in the dropdown under the
-    viewport, plays through the play bar with the scene held.
-    `test:asset_docs`. Left: a material opening in its own editor.
+    viewport, plays through the play bar with the scene held. A material
+    pressed there is extracted to `materials/<name>.toml`, as the import
+    writes it, and opens in the material editor. `test:asset_docs`.
 
 ## Animation
 

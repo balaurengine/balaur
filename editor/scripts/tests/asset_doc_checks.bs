@@ -8,7 +8,10 @@ use center;
 use dock;
 use documents;
 use editor;
+use form;
+use importer;
 use inspector;
+use modelmaterial;
 use modelplay;
 use selftest;
 use sheetedit;
@@ -61,6 +64,13 @@ const MODEL_COPY: str = "selftest-column.glb";
 const SWAY: str = "sway";
 const BONE: str = "Root/Mid";
 const VOLUME: str = "volume";
+const LOOP: str = "loop";
+const STONE: str = "Stone";
+const STONE_MODEL: str = "selftest-stone.gltf";
+const PARAMS: str = "params";
+const SHADER: str = "shader";
+// One triangle's three corners, as float32 little-endian.
+const TRIANGLE: str = "AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAA";
 const GAME_THEME: str = "themes/selftest_theme.toml";
 const BUTTON: str = "button";
 const FILL: str = "fill";
@@ -87,7 +97,9 @@ pub fn asset_docs(state: &mut editor::State) {
     font_features(state);
     fs::remove(state.game_root + "/" + FACE_COPY);
     sound_loop(state, examples.unwrap());
+    sound_import(state, examples.unwrap());
     model_clips(state, examples.unwrap());
+    model_material(state);
 }
 
 // A physics material made from nothing, a row written, undone and redone.
@@ -358,6 +370,101 @@ fn sound_loop(state: &mut editor::State, examples: str) {
     viewer::sound_heard(state, { transport::ASK: transport::PAUSE });
     documents::close(state, documents::file_id(SOUND_COPY));
     fs::remove(state.game_root + "/" + SOUND_COPY);
+}
+
+// The sound's import settings sit under its facts; ticking loop there writes
+// the sidecar through the importer, as one undo.
+fn sound_import(state: &mut editor::State, examples: str) {
+    fs::copy(examples + "/" + SOUND, state.game_root + "/" + SOUND_COPY);
+    documents::open_path(state, SOUND_COPY);
+    inspector::refill(state);
+    let side = state.game_root + "/" + importer::sidecar_of(SOUND_COPY);
+    let found = fixed_row(state, LOOP);
+    selftest::check(found != nil && !fs::exists(side), "the sound's Inspector shows its import rows, loop among them");
+    if found != nil {
+        let steps = state.history.past.len();
+        let data = found.unwrap().controls[0].data;
+        let handler: fn(&mut editor::State, any, any) = data[fields::FN];
+        handler(state, data, true);
+        let written = toml::parse(fs::read(side).or(""));
+        selftest::check(written != nil && written[LOOP].as_bool() && state.history.past.len() == steps + 1, "ticking loop writes it to the sidecar, as one undo");
+        inspector::refill(state);
+        selftest::check(fixed_row(state, LOOP).unwrap().controls[0].checked.or(false), "and the row reads it back");
+        shell::undo(state);
+        selftest::check(!fs::exists(side), "undo takes the sidecar away again");
+        shell::redo(state);
+        selftest::check(toml::parse(fs::read(side).or(""))[LOOP].as_bool(), "and redo writes it back");
+    }
+    documents::close(state, documents::file_id(SOUND_COPY));
+    for rel in [SOUND_COPY, importer::sidecar_of(SOUND_COPY)] {
+        if fs::exists(state.game_root + "/" + rel) {
+            fs::remove(state.game_root + "/" + rel);
+        }
+    }
+}
+
+// The Inspector's row built whole under `label`, or nil.
+fn fixed_row(state: editor::State, label: str) -> form::Row? {
+    for line in state.inspect.lines {
+        if line.row != nil && line.row.unwrap().label.or("") == label {
+            return line.row;
+        }
+    }
+    nil
+}
+
+// A glTF of one triangle drawn with the material Stone.
+fn stone_model() -> str {
+    json::encode({
+        "asset": { "version": "2.0" },
+        "buffers": [{ "byteLength": 36, "uri": "data:application/octet-stream;base64," + TRIANGLE }],
+        "bufferViews": [{ "buffer": 0, "byteOffset": 0, "byteLength": 36 }],
+        "accessors": [{ "bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3", "min": [0.0, 0.0, 0.0], "max": [1.0, 1.0, 0.0] }],
+        "materials": [{ "name": STONE, "pbrMetallicRoughness": { "baseColorFactor": [0.5, 0.4, 0.3, 1.0], "roughnessFactor": 0.75 } }],
+        "meshes": [{ "name": "Tri", "primitives": [{ "attributes": { "POSITION": 0 }, "material": 0 }] }],
+        "nodes": [{ "name": "Tri", "mesh": 0 }],
+        "scenes": [{ "nodes": [0] }],
+        "scene": 0,
+    })
+}
+
+// A press on a model's material extracts it to a file of its own and opens
+// it in the material editor; a second press opens that file as it is.
+fn model_material(state: &mut editor::State) {
+    fs::write(state.game_root + "/" + STONE_MODEL, stone_model());
+    let target = modelmaterial::file_of(STONE);
+    let had_shader = fs::exists(state.game_root + "/shaders/imported.wesl");
+    documents::open_path(state, STONE_MODEL);
+    inspector::refill(state);
+    let found = fixed_row(state, "Material");
+    selftest::check(viewer::model_up(state) && found != nil && found.unwrap().controls[0].text.or("").starts_with(STONE), "the model's Inspector lists its material Stone");
+    if found == nil {
+        documents::close(state, documents::scene_id(STONE_MODEL));
+        fs::remove(state.game_root + "/" + STONE_MODEL);
+        return;
+    }
+    let data = found.unwrap().controls[0].data;
+    let handler: fn(&mut editor::State, any, any) = data[fields::FN];
+    handler(state, data, nil);
+    let percents: [float] = [];
+    for channel in util::list_or_empty(assetdoc::get(state, [PARAMS, "base_color"])) {
+        percents.push(math::round(channel.as_float() * 100.0));
+    }
+    let colour = ints(percents);
+    selftest::check(fs::exists(state.game_root + "/" + target) && assetdoc::showing(state) && state.asset.type == asset_types::MATERIAL && state.file_rel == target, "a press extracts it to {target} and opens it in the material editor");
+    selftest::check(math::abs(assetdoc::get(state, [PARAMS, "roughness"]).as_float() - 0.75) < 1e-4 && colour == "50 40 30 100", "with the file's factors ({colour})");
+    let shader = assetdoc::get(state, [SHADER]).as_str();
+    selftest::check(shader != "" && fs::exists(state.game_root + "/" + shader), "and the shader it draws with beside it ({shader})");
+    assetdoc::set(state, [PARAMS, "roughness"], 0.25);
+    documents::close(state, documents::file_id(target));
+    selftest::check(modelmaterial::open(state, STONE_MODEL, STONE) && assetdoc::get(state, [PARAMS, "roughness"]).as_float() == 0.25, "a second press opens the file as it was edited");
+    documents::close(state, documents::file_id(target));
+    documents::close(state, documents::scene_id(STONE_MODEL));
+    fs::remove(state.game_root + "/" + STONE_MODEL);
+    fs::remove(state.game_root + "/" + target);
+    if !had_shader {
+        fs::remove(state.game_root + "/" + shader);
+    }
 }
 
 // The model's clip, picked, plays on the preview through the play bar.

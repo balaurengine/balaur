@@ -52,6 +52,9 @@ const MESHES: &str = "meshes";
 const MATERIALS: &str = "materials";
 const JOINTS: &str = "joints";
 const CLIPS: &str = "clips";
+const DOCUMENTS: &str = "documents";
+const PATH: &str = "path";
+const TEXT: &str = "text";
 const NAME: &str = "name";
 const TRIANGLES: &str = "triangles";
 const LENGTH: &str = "length";
@@ -932,9 +935,20 @@ fn model_scene(eng: &Engine, path: &str) -> anyhow::Result<Value> {
         return Ok(Value::Nil);
     };
     let clips = imported.clips_toml()?.map_or(Value::Nil, Value::Str);
+    let documents = imported
+        .documents
+        .iter()
+        .map(|(at, text)| {
+            Value::Map(vec![
+                (PATH.into(), Value::Str(at.clone())),
+                (TEXT.into(), Value::Str(text.clone())),
+            ])
+        })
+        .collect();
     Ok(Value::Map(vec![
         (SCENE.into(), Value::Str(imported.scene_toml()?)),
         (CLIPS.into(), clips),
+        (DOCUMENTS.into(), Value::List(documents)),
     ]))
 }
 
@@ -956,8 +970,9 @@ fn install_file_reads(m: &mut Module<Engine>) {
             "(path: string) -> ModelScene?",
             "The scene and the clip library `balaur import` would write for a `.glb` or `.gltf` \
              file, as their text, with nothing written: a bone node per joint, and the file's \
-             animations as clips keyed by node path. What a model's preview plays its clips on. \
-             Nil for any other file.",
+             animations as clips keyed by node path, and the text files it would write beside \
+             them, the shader its materials draw with. What a model's preview plays its clips \
+             on. Nil for any other file.",
         ),
         (
             TEXTURE_PIXEL,
@@ -976,7 +991,8 @@ fn install_file_reads(m: &mut Module<Engine>) {
         ),
         ("ModelMesh", "{ name: string, triangles: int }", "One mesh of a model file and its triangles."),
         ("ModelClip", "{ name: string, length: float }", "One animation of a model file and its length in seconds."),
-        ("ModelScene", "{ scene: string, clips: string? }", "A model's scene as an import writes it, and its clip library, nil for a file with no animations."),
+        ("ModelScene", "{ scene: string, clips: string?, documents: [ModelDocument] }", "A model's scene as an import writes it, its clip library, nil for a file with no animations, and the text files written beside them."),
+        ("ModelDocument", "{ path: string, text: string }", "A text file an import writes, at its project-relative path."),
     ]);
     m.function(MODEL_INFO, |eng: &Engine, path: String| {
         let Ok(bytes) = eng

@@ -12034,6 +12034,10 @@
         "length": "float",
         "name": "str"
       },
+      "render::ModelDocument": {
+        "path": "str",
+        "text": "str"
+      },
       "render::ModelInfo": {
         "clips": "[render::ModelClip]",
         "joints": "int",
@@ -12046,6 +12050,7 @@
       },
       "render::ModelScene": {
         "clips": "str?",
+        "documents": "[render::ModelDocument]",
         "scene": "str"
       },
       "render::MultimeshInstance": {
@@ -34719,7 +34724,7 @@
         "is_on_screen": "Whether any of the notifier's box was on screen at the end of the last frame.",
         "material_params": "The material's editable rows, one `{ name, type, value }` per field its linked shader declares; empty when it will not link.",
         "model_info": "What a `.glb` or `.gltf` file holds, read from its JSON without building it: each mesh's name and triangles, its materials' names, the joints of its skins and each animation's name and length. Nil for any other file.",
-        "model_scene": "The scene and the clip library `balaur import` would write for a `.glb` or `.gltf` file, as their text, with nothing written: a bone node per joint, and the file's animations as clips keyed by node path. What a model's preview plays its clips on. Nil for any other file.",
+        "model_scene": "The scene and the clip library `balaur import` would write for a `.glb` or `.gltf` file, as their text, with nothing written: a bone node per joint, and the file's animations as clips keyed by node path, and the text files it would write beside them, the shader its materials draw with. What a model's preview plays its clips on. Nil for any other file.",
         "mouse_ray": "The picking ray through the mouse position, in world units: where it starts and which way it goes.",
         "mouse_world_2d": "The mouse position in 2D world coordinates, for picking.",
         "outline": "The outline this node blocks 2D light with, as its points in world space, with the first repeated at the end when the outline is closed. Empty on a node with no `occluder2d`.",

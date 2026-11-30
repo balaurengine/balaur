@@ -1,0 +1,140 @@
+//! A model's materials in the Inspector, each opened in the material editor.
+//! A glTF's material lives inside the file, so a press extracts it to a
+//! `material` file of its own, as `balaur import` writes it, and opens that.
+
+use documents;
+use editor;
+use form;
+use signals;
+use util;
+use words::asset_types;
+use words::changes;
+use words::components;
+use words::fields;
+use words::inspector_fields;
+use words::project_fields;
+use words::roles;
+
+const NAME: str = "name";
+const PART: str = "part";
+const PARAMS: str = "params";
+const REFERENCE: str = "#";
+
+/// Where the model's material `name` is extracted to.
+pub fn file_of(name: str) -> str {
+    assets::directory(asset_types::MATERIAL) + "/" + name.to_lower().replace(" ", "_") + ".toml"
+}
+
+/// A row a material: a press opens its file, extracting it first when the
+/// project has none yet.
+pub fn rows(state: editor::State, rel: str) -> [form::Row] {
+    let read = render::model_info(state.game_root + "/" + rel);
+    if read == nil {
+        return [];
+    }
+    let out: [form::Row] = [];
+    for name in read.unwrap().materials {
+        let made = fs::exists(state.game_root + "/" + file_of(name));
+        let press = ui::Control {
+            kind: ui::WIDGET_BUTTON,
+            role: roles::CHIP,
+            grow: 1,
+            text: if made { "{name} · open" } else { "{name} · extract" },
+            tooltip: if made { "Open {file_of(name)} in the material editor" } else { "Write this material to {file_of(name)} and open it in the material editor" },
+        };
+        out.push(form::Row { label: "Material", controls: [form::on(press, pressed, { NAME: name })] });
+    }
+    out
+}
+
+fn pressed(state: &mut editor::State, data: any, _value: any) {
+    open(state, state.scene_rel, data[NAME].as_str());
+}
+
+/// Open the material `name` of the model `rel` in the material editor,
+/// extracted first when its file is not there; false when the model has none.
+pub fn open(state: &mut editor::State, rel: str, name: str) -> bool {
+    let target = file_of(name);
+    if !fs::exists(state.game_root + "/" + target) && !extract(state, rel, name, target) {
+        return false;
+    }
+    documents::open_path(state, target);
+    true
+}
+
+// The material block the import writes for `name`, written to `target` with
+// the shader it draws with. A map the file embeds has no file to name, so it
+// stays out.
+fn extract(state: &mut editor::State, rel: str, name: str, target: str) -> bool {
+    let made = render::model_scene(state.game_root + "/" + rel);
+    if made == nil {
+        log::warn("{rel} could not be read for its material {name}");
+        return false;
+    }
+    let scene = toml::parse(made.unwrap().scene);
+    let block = block_of(scene, name);
+    if block == nil {
+        log::warn("{rel} draws nothing with the material {name}");
+        return false;
+    }
+    let definition = util::deep(block);
+    definition.remove(fields::ID);
+    let params = util::map_or_empty(definition[PARAMS]);
+    for key in params.keys() {
+        let value = params[key];
+        if value.kind() == types::KIND_STRING && !fs::exists(state.game_root + "/" + value.as_str()) {
+            log::info("{name}'s {key} map is inside {rel}, so {target} leaves it out");
+            params.remove(key);
+        }
+    }
+    for document in made.unwrap().documents {
+        let path = state.game_root + "/" + document.path;
+        if !fs::exists(path) {
+            folder(util::parent_directory(path));
+            fs::write(path, document.text);
+        }
+    }
+    folder(state.game_root + "/" + util::parent_directory(target));
+    assets::save(state.game_root + "/" + target, definition);
+    log::info("extracted {name} from {rel} to {target}");
+    signals::changed(state, changes::ASSETS);
+    definition[fields::TYPE].as_str() == asset_types::MATERIAL
+}
+
+fn folder(path: str) {
+    if !fs::exists(path) {
+        fs::create_directory(path);
+    }
+}
+
+// The `[[assets]]` block a mesh node of the scene draws `name` with: the one
+// whose `part` is `name`, or the only one when the file is not split.
+fn block_of(scene: any, name: str) -> any {
+    if scene == nil {
+        return nil;
+    }
+    let id = "";
+    let unsplit: [str] = [];
+    for node in util::list_or_empty(scene[inspector_fields::NODES]) {
+        let mesh = node[components::MESH];
+        if mesh == nil || mesh[asset_types::MATERIAL] == nil {
+            continue;
+        }
+        let named = mesh[asset_types::MATERIAL].as_str().replace(REFERENCE, "");
+        let part = util::map_or_empty(mesh[inspector_fields::SOURCE])[PART];
+        if part != nil && part.as_str() == name {
+            id = named;
+        } else if part == nil {
+            unsplit.push(named);
+        }
+    }
+    if id == "" && unsplit.len() == 1 {
+        id = unsplit[0];
+    }
+    for block in util::list_or_empty(scene[project_fields::ASSETS]) {
+        if block[fields::ID].as_str() == id {
+            return block;
+        }
+    }
+    nil
+}

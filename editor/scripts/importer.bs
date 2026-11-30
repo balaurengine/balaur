@@ -4,9 +4,11 @@
 
 use editor;
 use form;
+use history;
 use icons;
 use inspector;
 use recipes;
+use signals;
 use util;
 use words::asset_kinds;
 use words::command;
@@ -79,7 +81,7 @@ fn ROWS() -> any {
             { fields::KEY: RECODE, fields::KIND: datatypes::ENUM, schema_fields::OPTIONS: [ORIGINAL, "webp", "quantized"], FALLBACK: command::EXPORT, fields::HELP: "how an export re-encodes this file, over [export] images" },
             { fields::KEY: "quality", fields::KIND: NUMBER, FALLBACK: 80.0, layout_fields::STEP: 5.0, layout_fields::WHOLE: true, fields::HELP: "the palette's 0 to 100 quality when this file is quantized" },
         ],
-        "audio": [
+        asset_kinds::AUDIO: [
             { fields::KEY: "volume_linear", fields::KIND: NUMBER, FALLBACK: 1.0, layout_fields::STEP: 0.05, fields::HELP: "the file's own level, multiplied into every play of it" },
             { fields::KEY: "loop", fields::KIND: datatypes::BOOL, FALLBACK: false, fields::HELP: "loop wherever it is played" },
             { fields::KEY: "loop_offset", fields::KIND: NUMBER, FALLBACK: 0.0, layout_fields::STEP: 0.1, fields::HELP: "seconds in that each repeat starts from, past an intro" },
@@ -194,13 +196,15 @@ fn project_default(state: editor::State, kind: str, key: str) -> any {
     toml::parse(text.unwrap())[panel_keys::IMPORT][kind][key]
 }
 
-// Write one key, or drop it when `value` is nil. An empty sidecar is removed
-// rather than left behind: a file of no settings is noise in a project.
-pub fn write(state: editor::State, rel: str, key: str, value: any) {
+// Write one key, or drop it when `value` is nil, as one undo. An empty
+// sidecar is removed rather than left behind: a file of no settings is noise.
+pub fn write(state: &mut editor::State, rel: str, key: str, value: any) {
     let cleared = value == nil;
     let what = if cleared { "cleared" } else { "set" };
     let path = full(state, settings_file(state, rel));
     log::info("import: {key} {what} for {rel}");
+    history::record(state, "import {key} of {util::last_segment(rel)}");
+    history::note_file(state, path, fs::read(path).or(""));
     let table = table_at(path);
     if cleared {
         table.remove(key);
@@ -216,12 +220,19 @@ pub fn write(state: editor::State, rel: str, key: str, value: any) {
     }
     // The renderer uploads a texture under a name built from its settings, so
     // the change shows without a restart.
+    history::commit(state);
+    files_restored(state);
+}
+
+/// A sidecar written back by an undo: what each file ships is read again.
+pub fn files_restored(state: &mut editor::State) {
     assets::invalidate();
     state.import_shipped = ImportShipped { rel: "", rows: [] };
+    signals::inspector(state);
 }
 
 // One row: the label, the control, and where the value came from.
-fn row(state: &mut editor::State, tokens: any, rel: str, kind: str, spec: any) {
+fn row(state: editor::State, rel: str, kind: str, spec: any) -> form::Row {
     let key = spec[fields::KEY].as_str();
     let own = table_at(full(state, settings_file(state, rel)))[key];
     let inherited = project_default(state, kind, key);
@@ -303,7 +314,7 @@ fn row(state: &mut editor::State, tokens: any, rel: str, kind: str, spec: any) {
     } else {
         ui::Control { kind: ui::WIDGET_LABEL, text: source, role: roles::TEXT_CAPTION }
     };
-    state.form.push(form::Row { label: key, controls: [control, note] });
+    form::Row { label: key, controls: [control, note] }
 }
 
 fn on_number_changed(state: &mut editor::State, data: any, value: any) {
@@ -331,10 +342,8 @@ fn on_reset_clicked(state: &mut editor::State, data: any, _value: any) {
     write(state, data[REL].as_str(), data[fields::KEY].as_str());
 }
 
-// The rows the selected file offers, empty when nothing is selected or the
-// file is one no importer claims.
-fn specs_for(state: editor::State) -> [any] {
-    let rel = state.assets.selected;
+// The rows a file offers, empty for no file or one no importer claims.
+fn specs_for(state: editor::State, rel: str) -> [any] {
     if rel == "" {
         return [];
     }
@@ -411,6 +420,21 @@ fn shipped(state: editor::State, rel: str) -> [[str]] {
     rows
 }
 
+/// A file's import rows under a heading, for the Inspector beside its viewer:
+/// the Import tab's own, writing the same sidecar.
+pub fn rows(state: editor::State, rel: str) -> [form::Row] {
+    let specs = specs_for(state, rel);
+    if specs.len() == 0 {
+        return [];
+    }
+    let kind = kind_for(state, rel);
+    let out: [form::Row] = [form::heading("Import")];
+    for spec in specs {
+        out.push(row(state, rel, kind, spec));
+    }
+    out
+}
+
 // The Import tab's form, under its own scroll.
 const FORM: str = "Editor/Shell/Body/Right/RightSheet/Import/Scroll/Form";
 
@@ -418,9 +442,8 @@ const FORM: str = "Editor/Shell/Body/Right/RightSheet/Import/Scroll/Form";
 /// on the tab's own node, and what its head says handed back. Empty until a
 /// file is picked, the way the Inspector is empty without a node.
 pub fn fill(state: &mut editor::State) -> Fill {
-    let tokens = state.theme;
     let rel = state.assets.selected;
-    let specs: [any] = specs_for(state);
+    let specs: [any] = specs_for(state, rel);
     if specs.len() == 0 {
         let why = if rel == "" { "select a file in Assets" } else { "nothing to import for this file" };
         util::hide(FORM);
@@ -437,7 +460,7 @@ pub fn fill(state: &mut editor::State) -> Fill {
     };
     state.form = [];
     for spec in specs {
-        row(state, tokens, rel, kind, spec);
+        state.form.push(row(state, rel, kind, spec));
     }
     if kind == asset_kinds::TEXTURE || kind == asset_kinds::AUDIO {
         for pair in shipped(state, image) {

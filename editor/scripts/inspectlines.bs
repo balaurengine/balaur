@@ -9,10 +9,12 @@ use events;
 use form;
 use geometry;
 use icons;
+use importer;
 use inspector;
 use keyrows;
 use lint;
 use model;
+use modelmaterial;
 use modelplay;
 use plugins;
 use rigsection;
@@ -57,6 +59,9 @@ internal fn walk(state: &mut editor::State) {
             file_section(state, if viewer::model_up(state) { viewer::model_facts(state) } else { viewer::facts(state) });
             if viewer::model_up(state) {
                 asset_lines(state, modelplay::rows(state));
+                material_lines(state, modelmaterial::rows(state, state.scene_rel));
+            } else if importer::kind_of(state.file_rel) == asset_kinds::AUDIO {
+                asset_lines(state, importer::rows(state, state.file_rel));
             }
         }
         return;
@@ -127,6 +132,13 @@ fn file_section(state: &mut editor::State, facts: [[str]]) {
             height: inspector::row_height(state),
             controls: [ui::Control { kind: ui::WIDGET_LABEL, role: roles::TEXT_NOTE, grow: 1, truncate: true, text: one[1], tooltip: one[1] }],
         });
+    }
+}
+
+// A model's materials, keyed apart from its clips.
+fn material_lines(state: &mut editor::State, rows: [form::Row]) {
+    for at in 0..rows.len() {
+        fixed_line(state, "material:{at}", rows[at]);
     }
 }
 

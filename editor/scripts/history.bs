@@ -5,6 +5,7 @@
 use datadoc;
 use editor;
 use geometry;
+use importer;
 use model;
 use sceneedit;
 use signals;
@@ -166,6 +167,7 @@ fn restore(state: &mut editor::State, into: [Step], from: [Step]) -> str? {
         geometry::files_restored(state);
         datadoc::files_restored(state);
         tiles::files_restored(state);
+        importer::files_restored(state);
     }
     if top.assets != nil && blocks_text(top.assets) != blocks_text(state.scene_doc[project_fields::ASSETS]) {
         state.scene_doc[project_fields::ASSETS] = top.assets;

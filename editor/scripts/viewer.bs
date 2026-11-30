@@ -623,8 +623,8 @@ pub fn model_up(state: editor::State) -> bool {
     state.doctab == tabs::SCENE && state.scene_rel != "" && documents::kind_of(state, state.scene_rel) == documents::MODEL && model::selected_ids(state).len() == 0
 }
 
-/// What a model file holds, as rows: its meshes with their triangles, its
-/// materials and its joints. Its clips are `modelplay::rows`.
+/// What a model file holds, as rows: its meshes with their triangles and its
+/// joints. Its clips are `modelplay::rows`, its materials `modelmaterial::rows`.
 pub fn model_facts(state: editor::State) -> [[str]] {
     let rel = state.scene_rel;
     let path = state.game_root + "/" + rel;
@@ -636,9 +636,6 @@ pub fn model_facts(state: editor::State) -> [[str]] {
     let held = read.unwrap();
     for mesh in held.meshes {
         out.push(["Mesh " + mesh.name, "{mesh.triangles} triangles"]);
-    }
-    for material in held.materials {
-        out.push(["Material", material]);
     }
     if held.joints > 0 {
         out.push(["Skeleton", "{held.joints} joints"]);

@@ -938,6 +938,7 @@ impl Scenario {
         if bones != 3 { log::error("the scene has {bones} bones, not 3"); }
         let clips = toml::parse(made.clips.unwrap())["clips"];
         if clips["sway"] == nil { log::error("the library has no sway"); }
+        if made.documents.len() != 0 { log::error("a model with no material writes {made.documents.len()} files beside it"); }
         let info = render::model_info("models/column.glb").unwrap();
         if math::abs(info.clips[0].length - 2.0) > 1e-4 { log::error("sway reads {info.clips[0].length} s"); }
         if render::model_scene("main.toml") != nil { log::error("a scene file is no model"); }
