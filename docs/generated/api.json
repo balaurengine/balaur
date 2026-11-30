@@ -14308,7 +14308,7 @@
     "joint3d": "Joins this node's body to `connected_body`. `kind` is `fixed`, `hinge`, `slider`, `ball_socket`, `rope`, `spring` or `generic`; both ends need a `body3d` on or above the node. `axes` limits and drives each free axis.",
     "light2d": "A 2D light at the node's position. `kind` is `point`, `directional` or `spot`; the first `light2d` in a scene drops everything else to the `environment`'s `ambient_color`.",
     "light3d": "A 3D light placed and aimed by the node. `kind` is `directional`, `point` or `spot`; the first `light3d` in a scene retires the engine's default key light.",
-    "line2d": "A stroked line at the node through the points of a `mesh` or `path2d` asset, tinted by `color` and drawn with `texture`.",
+    "line2d": "A stroked line at the node through its own `points`, or the points of a `mesh` or `path2d` asset, tinted by `color` and drawn with `texture`.",
     "listener": "The point positional sounds are heard from: distance sets volume, offset across its right sets pan, and the closing speed against `speed_of_sound` bends pitch. The last `current` listener wins; without one, sounds play flat.",
     "material": "`source` is the `material` asset this node and everything under it draw with. A renderable's own `material` property overrides it for that node alone.",
     "mesh": "3D geometry from the `mesh` asset in `source`, drawn at the node. With a skin, the rig `skeleton` names deforms it.",
@@ -15104,6 +15104,7 @@
       "light_layers"
     ],
     "line2d": [
+      "points",
       "mesh",
       "color",
       "texture",
@@ -20541,7 +20542,7 @@
       "mesh": {
         "asset": "mesh",
         "default": "",
-        "description": "Where the line's points come from: a `mesh` asset's vertices, or a `path2d` asset, which is sampled into points and so draws as a stroked curve",
+        "description": "Where the line's points come from without `points`: a `mesh` asset's vertices, or a `path2d` asset, which is sampled into points and so draws as a stroked curve",
         "type": "asset"
       },
       "miter_limit": {
@@ -20549,6 +20550,18 @@
         "description": "How far a miter join may reach, in half-widths, before its corner is cut to a bevel",
         "min": 1.0,
         "type": "float"
+      },
+      "points": {
+        "default": [],
+        "description": "The points the line runs through, in the node's units, as SVG's `<polyline points>`; any given, `mesh` is not read, and a line that crosses itself is drawn as it is",
+        "of": {
+          "default": [
+            0.0,
+            0.0
+          ],
+          "type": "vec2"
+        },
+        "type": "list"
       },
       "segments": {
         "default": 32,

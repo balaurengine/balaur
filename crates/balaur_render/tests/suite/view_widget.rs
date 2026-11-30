@@ -281,6 +281,26 @@ fn a_shape_held_on_the_screen_keeps_its_size_at_every_zoom() {
     }
 }
 
+// A line through its own points that crosses itself, as a coast may, is
+// stroked as it is: nothing fills it, so nothing refuses it.
+#[test]
+fn a_line_through_its_own_points_draws_where_it_crosses_itself() {
+    if !gpu_present() {
+        return;
+    }
+    let scene = SCENE.replace(
+        "[nodes.shape2d]\ncolor = [1.0, 0.0, 0.0, 1.0]\nshape = { kind = \"rectangle\", size = [1.0, 1.0] }",
+        "[nodes.line2d]\ncolor = [1.0, 0.0, 0.0, 1.0]\nwidth = 0.2\npoints = [[-1.0, -1.0], [1.0, 1.0], [1.0, -1.0], [-1.0, 1.0]]",
+    );
+    assert!(scene.contains("points"));
+    let picture = shot_of(&scene, None);
+    assert!(red(*picture.get_pixel(80, 40)), "nothing where it crosses");
+    assert!(
+        red(*picture.get_pixel(100, 40)),
+        "nothing along its right side"
+    );
+}
+
 #[test]
 fn a_line_s_width_held_on_the_screen_follows_the_zoom_between_frames() {
     if !gpu_present() {

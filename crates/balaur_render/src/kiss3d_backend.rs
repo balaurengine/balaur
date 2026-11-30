@@ -988,7 +988,14 @@ pub(crate) fn build_polyline_node(
     renderable: &Renderable2d,
     stroke: &balaur_geometry::stroke::Stroke,
 ) -> Option<(SceneNode2d, Vec<(SceneNode2d, f32)>)> {
-    let points = polyline_points(app, renderable.polyline.as_deref(), false);
+    let points = match renderable
+        .line
+        .as_ref()
+        .filter(|style| !style.points.is_empty())
+    {
+        Some(style) => style.points.iter().map(|&[x, y]| Vec2::new(x, y)).collect(),
+        None => polyline_points(app, renderable.polyline.as_deref(), false),
+    };
     if points.len() < 2 {
         return None;
     }

@@ -509,6 +509,9 @@ pub struct LineStyle {
     pub gradient: Option<[f32; 4]>,
     /// How many colours that blend steps through along the chain.
     pub gradient_steps: u32,
+    /// The points the chain runs through when the line names them itself;
+    /// empty reads them from the asset `polyline` names.
+    pub points: std::sync::Arc<[[f32; 2]]>,
 }
 
 /// 2D renderable, mirrored into the backend's 2D scene. The node's regular

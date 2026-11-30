@@ -316,6 +316,28 @@ fn a_line_is_a_shape2d_that_keeps_its_reference() {
     );
 }
 
+// A line's own points reach what it draws and a save keeps them; a line
+// that crosses itself is one, as nothing fills it.
+#[test]
+fn a_line_names_its_own_points_and_keeps_them() {
+    let app = app();
+    let e = node(&app);
+    let params: toml::Value =
+        toml::from_str("points = [[0.0, 0.0], [1.0, 1.0], [1.0, 0.0], [0.0, 1.0]]").unwrap();
+    components::add(&app.engine, e, "line2d", Some(&params)).unwrap();
+    {
+        let world = app.engine.world();
+        let r = world.get::<&Renderable2d>(e).expect("no Renderable2d");
+        let points = r.line.as_ref().map(|style| style.points.to_vec());
+        assert_eq!(
+            points,
+            Some(vec![[0.0, 0.0], [1.0, 1.0], [1.0, 0.0], [0.0, 1.0]])
+        );
+    }
+    let back = components::get(&app.engine, e, "line2d").expect("nothing read back");
+    assert_eq!(back["points"].as_array().map(Vec::len), Some(4));
+}
+
 // Every join and cap, and the miter limit and taper, come back out as they
 // went in, so a save keeps the look.
 #[test]
