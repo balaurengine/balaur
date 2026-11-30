@@ -300,6 +300,16 @@ pub const KERNEL_OPS: [&[EngineOp]; 4] = [
             name: "timings",
             call: timings,
         },
+        EngineOp {
+            module: words::modules::ENGINE,
+            name: "memory",
+            call: memory,
+        },
+        EngineOp {
+            module: words::modules::SCENE,
+            name: "node_count",
+            call: node_count,
+        },
     ],
     &[
         EngineOp {
@@ -1015,6 +1025,14 @@ fn user_data_dir_of_project(eng: &Engine, args: &[Value]) -> Result<Value> {
 /// branch the simulation on wall time, which no two machines agree about.
 fn timings(eng: &Engine, _: &[Value]) -> Result<Value> {
     Ok(crate::timings::table(eng))
+}
+
+fn memory(_eng: &Engine, _: &[Value]) -> Result<Value> {
+    Ok(crate::timings::memory_table())
+}
+
+fn node_count(eng: &Engine, _: &[Value]) -> Result<Value> {
+    Ok(Value::Int(i64::from(eng.world().len())))
 }
 
 /// The whole property table a scene key's value stands for.

@@ -37,6 +37,20 @@ impl DeviceBackend for Native {
     fn discard(&mut self) {
         os::discard();
     }
+
+    fn power(&mut self) -> crate::device::Power {
+        power()
+    }
+}
+
+#[cfg(target_os = "android")]
+fn power() -> crate::device::Power {
+    crate::android::device::power()
+}
+
+#[cfg(not(target_os = "android"))]
+fn power() -> crate::device::Power {
+    crate::device::Power::default()
 }
 
 #[cfg(target_os = "android")]

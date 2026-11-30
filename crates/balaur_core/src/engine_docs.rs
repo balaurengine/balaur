@@ -23,8 +23,13 @@ pub(crate) fn document_engine(m: &mut balaur_script::Module<Engine>) {
         ),
         (
             "Timings",
-            "{ frame: float, wall: float, fixed_steps: int, stages: Stages, spans: [Span] }",
-            "What the last frame cost, in seconds, with the spans plugins measured summed by name.",
+            "{ frame: float, wall: float, cpu: float, fixed_steps: int, stages: Stages, spans: [Span] }",
+            "What the last frame cost, in seconds, with the spans plugins measured summed by name. `cpu` is the time every thread of the process spent since the frame before, 0 where the platform does not say: against `wall`, how many cores it kept busy.",
+        ),
+        (
+            "Memory",
+            "{ used: int, peak: int?, left: int?, graphics: int? }",
+            "What the process holds, in bytes: `used` now (the footprint on Apple, which is what ends an iOS app; the resident set elsewhere), the `peak` since it started, what is `left` before the OS ends it (iOS), and the `graphics` part of `used` (Apple). A field the platform does not say is nil.",
         ),
         (
             "Span",
@@ -44,7 +49,8 @@ pub(crate) fn document_engine(m: &mut balaur_script::Module<Engine>) {
     ]);
     m.describe(&[
         (keys::TIME, &[], "() -> float", "Seconds of engine time since the app started, accumulated as a float."),
-        ("timings", &[], "() -> Timings?", "What the last frame cost, in seconds: `{ frame, fixed_steps, stages, spans }`. Presentation only: branching a `fixed_update` on wall time desyncs, and nothing records it."),
+        ("timings", &[], "() -> Timings?", "What the last frame cost, in seconds: `{ frame, wall, cpu, fixed_steps, stages, spans }`. Presentation only: branching a `fixed_update` on wall time desyncs, and nothing records it."),
+        ("memory", &[], "() -> Memory?", "What the process holds now, in bytes, read from the OS at the call: a system call, so read it every few seconds, not every frame. Nil on the web. Presentation only, like `timings`: nothing records it."),
         ("set_script_profiling", &[], "(on: bool)", "Start or stop counting what each script costs. Turning it on clears the tally; on from off, or off from on, rebuilds every Balaur Script file between frames, with counters or without, carrying its fields across."),
         ("script_costs", &[], "() -> [ScriptCost]", "What each script has cost since `set_script_profiling(true)`, dearest first: a list of `{ path, calls, instructions }`, `calls` the engine's calls into it. A file counts the statements it ran: not seconds, so the number is the same on every machine."),
         ("function_costs", &[], "() -> [FunctionCost]", "What each function has cost since `set_script_profiling(true)`, dearest first: a list of `{ function, calls, instructions }`, a function's own statements without its callees'. A function of a module two files use counts once for the two."),
@@ -133,6 +139,7 @@ pub(crate) fn document_scene(m: &mut balaur_script::Module<Engine>) {
         ("node_by_id", &[], "(id: string, under: node?) -> node?", "The node carrying a stable id, which survives the rename and the reparent a path does not; nil when nothing carries it. `under` bounds the search to one subtree, for a tool holding more than one tree."),
         ("with_component", &[], "(component: string) -> [node]", "Every node carrying the named component, in tree order. What a script asks instead of walking the tree itself."),
         ("tagged", &[], "(tag: string) -> [node]", "Every node filed under a tag, in tree order; what a scene's `tags` key and `node.add_tag` feed."),
+        ("node_count", &[], "() -> int", "How many nodes are alive, every scene's: what a page's size costs, read without walking the tree."),
         ("instantiate", &[], "(source: string, parent: node?, opts: InstantiateOptions?)", "Build a scene document (TOML text, not a path) under a parent. `scripts: false` names each node's script without running it; `root` is the project the text names its files from, when it is not this one, and every path is made absolute against it; under a node of the content the engine plays, that project is the default."),
         (words::functions::TO_TOML, &[], "(root: node, opts: ToTomlOptions?) -> string", "The scene under a node, that node its root, as a scene file's text: what `instantiate` builds again. Each component is what was asked of it, a prefab's nodes are their instance's `overrides`, and `root` writes every path under that project's root as it spells it."),
         ("repeat", &[], "(host: node, items: [RepeatItem]) -> [node]", "One instance of each item's scene file under `host`, in the items' order after the host's other children, and the instance's root for each. An instance is kept from call to call: the same key keeps its node, a new key takes a spare of the same scene, and an instance no item asks for is hidden, not freed, so a list asked for every pass builds only when it grows. Each root is named for its item's `key`, so a binding row handing over the node says which item it is; a spare is named `spare0`, `spare1` and on. An instance's stable ids are the file's under `<host id>/<n>/`, as a prefab instance's are. A scene file with more than one root is an error, as are two items sharing a key and a key that is empty or holds a `/`."),

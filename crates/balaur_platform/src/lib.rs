@@ -87,7 +87,7 @@ mod web;
 #[cfg(target_os = "android")]
 pub use android::{capability_available, keep_activity, shim, start_capability, with_activity};
 
-pub use device::{DEVICE, DeviceBackend, DeviceCall, Haptic, set_device};
+pub use device::{DEVICE, DeviceBackend, DeviceCall, Haptic, Power, Thermal, set_device};
 pub use native::start_natively;
 pub use services::{Provider, Service, is_available, provide};
 pub use stand_ins::{StandIns, set_stand_ins, stand_in};
@@ -666,6 +666,11 @@ impl PlatformState {
         if !balaur_core::replay::suppressed(eng) {
             self.device.vibrate(seconds);
         }
+    }
+
+    /// What the device's power says now. Read, never recorded: presentation only.
+    pub fn power(&mut self) -> device::Power {
+        self.device.power()
     }
 
     /// One tap of feedback, held to what [`PlatformState::vibrate`] is.

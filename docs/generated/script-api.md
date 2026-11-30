@@ -18,9 +18,9 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`browser`](#browser) | 6 | 0 |
 | [`debugger`](#debugger) | 9 | 4 |
 | [`dependency`](#dependency) | 6 | 0 |
-| [`device`](#device) | 5 | 13 |
+| [`device`](#device) | 6 | 13 |
 | [`encoding`](#encoding) | 3 | 0 |
-| [`engine`](#engine) | 33 | 0 |
+| [`engine`](#engine) | 34 | 0 |
 | [`events`](#events) | 4 | 0 |
 | [`export`](#export) | 5 | 0 |
 | [`forge`](#forge) | 5 | 0 |
@@ -53,7 +53,7 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`render`](#render) | 42 | 41 |
 | [`replay`](#replay) | 16 | 4 |
 | [`rollback`](#rollback) | 2 | 0 |
-| [`scene`](#scene) | 26 | 0 |
+| [`scene`](#scene) | 27 | 0 |
 | [`script`](#script) | 13 | 0 |
 | [`secrets`](#secrets) | 4 | 6 |
 | [`settings`](#settings) | 10 | 0 |
@@ -65,7 +65,7 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`types`](#types) | 0 | 8 |
 | [`ui`](#ui) | 45 | 67 |
 | [`websocket`](#websocket) | 6 | 9 |
-| [`window`](#window) | 8 | 0 |
+| [`window`](#window) | 9 | 0 |
 
 ## `animation`
 
@@ -253,6 +253,7 @@ What a phone lends a game beyond the store: its motor, the share sheet, the phot
 | --- | --- |
 | `haptic` | `(str)` |
 | `pick_photo` | `() -> int` |
+| `power` | `() -> device::Power` |
 | `request_review` | `() -> int` |
 | `share` | `(device::ShareOptions) -> int` |
 | `vibrate` | `(float)` |
@@ -299,6 +300,7 @@ The running app: its clock, command-line `args`, `user_data_dir`, loaded `plugin
 | `focused` | `() -> bool` |
 | `function_costs` | `() -> [engine::FunctionCost]` |
 | `hold_quit` | `()` |
+| `memory` | `() -> engine::Memory?` |
 | `open_url` | `(str)` |
 | `paused` | `() -> bool` |
 | `plugin_version` | `(str) -> str?` |
@@ -1179,6 +1181,7 @@ The node tree: its root, lookup by path and instancing, plus the component vocab
 | `instantiate` | `(str, Node?, scene::InstantiateOptions?)` |
 | `keep_changes` | `(Node?)` |
 | `node_by_id` | `(str, Node?) -> Node` |
+| `node_count` | `() -> int` |
 | `preload` | `(str)` |
 | `preloaded` | `(str) -> bool` |
 | `repeat` | `(Node, [scene::RepeatItem]) -> [Node]` |
@@ -1466,10 +1469,11 @@ A long-lived socket for text or binary frames. Events reach the node's `on_webso
 
 ## `window`
 
-The OS window and the display under it: mode, cursor, app icon, keep-awake, the safe area, the title bar and the refresh rate.
+The OS window and the display under it: mode, cursor, app icon, keep-awake, the safe area, the title bar, the refresh rate and the GPU.
 
 | Function | Signature |
 | --- | --- |
+| `gpu` | `() -> window::Gpu?` |
 | `refresh_rate` | `() -> float` |
 | `safe_area` | `() -> window::SafeArea` |
 | `set_app_icon` | `(str, window::AppIconOptions?)` |

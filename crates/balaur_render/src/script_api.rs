@@ -32,6 +32,13 @@ const MOUSE_RAY: &str = "mouse_ray";
 const MOUSE_WORLD_2D: &str = "mouse_world_2d";
 const PICK_RAY_AT: &str = "pick_ray_at";
 const REFRESH_RATE: &str = "refresh_rate";
+const GPU: &str = "gpu";
+#[cfg(feature = "window")]
+const BACKEND: &str = "backend";
+#[cfg(feature = "window")]
+const KIND: &str = "kind";
+#[cfg(feature = "window")]
+const DRIVER: &str = "driver";
 const SAFE_AREA: &str = "safe_area";
 const SCREENSHOT: &str = "screenshot";
 const SET_APP_ICON: &str = "set_app_icon";
@@ -363,9 +370,10 @@ fn install_screenshot_api(m: &mut Module<Engine>) {
 pub(crate) fn register_window_module(reg: &mut Registry<'_>) -> anyhow::Result<()> {
     let mut m = reg.script_module("window")?;
     m.module_doc(
-        "The OS window and the display under it: mode, cursor, app icon, keep-awake, the safe area, the title bar and the refresh rate.",
+        "The OS window and the display under it: mode, cursor, app icon, keep-awake, the safe area, the title bar, the refresh rate and the GPU.",
     );
     install_window_api(&mut m);
+    install_gpu(&mut m);
     Ok(())
 }
 
@@ -477,6 +485,51 @@ fn install_window_api(m: &mut Module<Engine>) {
     m.function(REFRESH_RATE, |eng: &Engine, ()| {
         Ok(f64::from(balaur_core::facts::device(eng).refresh_rate))
     });
+}
+
+/// The graphics adapter under the window.
+fn install_gpu(m: &mut Module<Engine>) {
+    m.records(&[(
+        "Gpu",
+        "{ name: string, backend: string, kind: string, driver: string }",
+        "The graphics adapter the window draws with, as its driver names it.",
+    )]);
+    m.describe(&[
+        (GPU, &[], "() -> Gpu?", "The graphics adapter the window draws with: its `name`, the `backend` (`metal`, `vulkan`, `gl`, `dx12`, `webgpu`), its `kind` (`integrated`, `discrete`, `virtual`, `cpu`, `other`) and the `driver` it says, \"\" where none. Nil before the first window and in a headless run."),
+    ]);
+    m.function(GPU, |_eng: &Engine, ()| Ok(gpu()));
+}
+
+/// The adapter the window's context was made on; nil before there is one.
+#[cfg(feature = "window")]
+fn gpu() -> Value {
+    if !kiss3d::context::Context::is_initialized() {
+        return Value::Nil;
+    }
+    let info = kiss3d::context::Context::get().adapter.get_info();
+    let kind = match info.device_type {
+        kiss3d::wgpu::DeviceType::IntegratedGpu => "integrated",
+        kiss3d::wgpu::DeviceType::DiscreteGpu => "discrete",
+        kiss3d::wgpu::DeviceType::VirtualGpu => "virtual",
+        kiss3d::wgpu::DeviceType::Cpu => "cpu",
+        kiss3d::wgpu::DeviceType::Other => "other",
+    };
+    let driver = [info.driver.as_str(), info.driver_info.as_str()]
+        .into_iter()
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
+    Value::Map(vec![
+        (NAME.to_string(), Value::text(&info.name)),
+        (BACKEND.to_string(), Value::text(info.backend.to_string().to_lowercase())),
+        (KIND.to_string(), Value::text(kind)),
+        (DRIVER.to_string(), Value::text(&driver)),
+    ])
+}
+
+#[cfg(not(feature = "window"))]
+fn gpu() -> Value {
+    Value::Nil
 }
 
 /// What is drawn behind and around the scene: clear colour, ground grid,

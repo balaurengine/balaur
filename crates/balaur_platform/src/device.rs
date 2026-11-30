@@ -27,6 +27,7 @@ const CANCEL_NOTIFICATION: &str = "cancel_notification";
 const HAPTIC: &str = "haptic";
 const NOTIFY: &str = "notify";
 const PICK_PHOTO: &str = "pick_photo";
+const POWER: &str = "power";
 const REGISTER_FOR_PUSH: &str = "register_for_push";
 const REQUEST_NOTIFICATIONS: &str = "request_notifications";
 const REQUEST_REVIEW: &str = "request_review";
@@ -145,6 +146,59 @@ impl Haptic {
 
 /// What an OS's plugin implements: the calls that answer later, and the
 /// motor, which answers nothing.
+/// How hot the device runs, as the OS grades it: a hotter one slows the
+/// game down to cool.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Thermal {
+    Nominal,
+    Fair,
+    Serious,
+    Critical,
+}
+
+impl Thermal {
+    /// The word a script reads.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Nominal => words::thermal::NOMINAL,
+            Self::Fair => words::thermal::FAIR,
+            Self::Serious => words::thermal::SERIOUS,
+            Self::Critical => words::thermal::CRITICAL,
+        }
+    }
+}
+
+/// What the device's power says now; a field the OS does not say is `None`.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Power {
+    pub thermal: Option<Thermal>,
+    /// The player turned the OS's battery saver on.
+    pub low_power: Option<bool>,
+    /// The battery's charge, 0 to 1.
+    pub battery: Option<f32>,
+    /// Plugged in, charging or full.
+    pub charging: Option<bool>,
+}
+
+impl Power {
+    fn to_value(self) -> Value {
+        let maybe = |value: Option<Value>| value.unwrap_or(Value::Nil);
+        Value::Map(vec![
+            (
+                k::THERMAL.to_string(),
+                maybe(self.thermal.map(|t| Value::Str(t.name().into()))),
+            ),
+            (k::LOW_POWER.to_string(), maybe(self.low_power.map(Value::Bool))),
+            (
+                k::BATTERY.to_string(),
+                maybe(self.battery.map(|b| Value::Num(f64::from(b)))),
+            ),
+            (k::CHARGING.to_string(), maybe(self.charging.map(Value::Bool))),
+        ])
+    }
+}
+
 pub trait DeviceBackend {
     /// Start one call. What it produces goes down `report`, whenever the OS
     /// answers.
@@ -166,6 +220,11 @@ pub trait DeviceBackend {
     /// Instead of [`DeviceBackend::pump`] on a replayed or re-simulated tick:
     /// what arrived meanwhile is not this run's.
     fn discard(&mut self) {}
+
+    /// What the device's power says now, read at the call.
+    fn power(&mut self) -> Power {
+        Power::default()
+    }
 }
 
 /// Give the loaded engine its OS's services, in place of this crate's own.
@@ -311,6 +370,24 @@ fn install_push(m: &mut Module<Engine>) {
 
 /// `device.*`: the motor, the share sheet, the photo picker and the review
 /// prompt.
+/// `device.power`: read at the call, never recorded.
+fn install_power(m: &mut Module<Engine>) {
+    m.records(&[(
+        "Power",
+        "{ thermal: string?, low_power: bool?, battery: float?, charging: bool? }",
+        "What the device's power says: how hot it runs (`nominal`, `fair`, `serious`, `critical`), whether the battery saver is on, the charge from 0 to 1, and whether it is plugged in. A field the OS does not say is nil.",
+    )]);
+    m.describe(&[(
+        POWER,
+        &[],
+        "() -> Power",
+        "What the device's power says now: iOS and a Mac say how hot it runs and whether Low Power Mode is on, an iPhone its battery too; Android all four (its thermal status from Android 10). Read at the call, so every few seconds and not every frame. Presentation only, like `engine::timings`: nothing records it, so a `fixed_update` must not branch on it.",
+    )]);
+    m.function(POWER, |eng: &Engine, ()| {
+        Ok(eng.resource::<PlatformState>().borrow_mut().power().to_value())
+    });
+}
+
 pub(crate) fn install_device(m: &mut Module<Engine>) {
     m.module_doc(
         "What a phone lends a game beyond the store: its motor, the share sheet, the photo picker and the store's review prompt. A call that answers does so through `task::wait` with a map whose `kind` is `shared`, `picked`, `done`, `cancelled`, `error` or `unsupported`, each an `EVENT_*` constant. `platform::is_available` says which of them work here. A test answers `share`, `pick_photo` and `request_review` from the file `BALAUR_STAND_INS` names.",
@@ -327,6 +404,7 @@ pub(crate) fn install_device(m: &mut Module<Engine>) {
         "{ text: string?, file: string?, title: string? }",
         "What the share sheet hands on: `text`, a `file` the game may read (project-relative, or in the user data directory), or both, and the sheet's `title` where the OS shows one.",
     )]);
+    install_power(m);
     m.describe(&[
         (
             VIBRATE,

@@ -4419,6 +4419,10 @@
         "least": 0,
         "signature": "() -> int"
       },
+      "device::power": {
+        "least": 0,
+        "signature": "() -> device::Power"
+      },
       "device::request_review": {
         "least": 0,
         "signature": "() -> int"
@@ -4462,6 +4466,10 @@
       "engine::hold_quit": {
         "least": 0,
         "signature": "()"
+      },
+      "engine::memory": {
+        "least": 0,
+        "signature": "() -> engine::Memory?"
       },
       "engine::open_url": {
         "least": 1,
@@ -7142,6 +7150,10 @@
       "scene::node_by_id": {
         "least": 1,
         "signature": "(str, Node?) -> Node"
+      },
+      "scene::node_count": {
+        "least": 0,
+        "signature": "() -> int"
       },
       "scene::preload": {
         "least": 1,
@@ -10835,6 +10847,10 @@
         "least": 1,
         "signature": "(int) -> str"
       },
+      "window::gpu": {
+        "least": 0,
+        "signature": "() -> window::Gpu?"
+      },
       "window::refresh_rate": {
         "least": 0,
         "signature": "() -> float"
@@ -10993,6 +11009,12 @@
         "rev": "str",
         "tag": "str"
       },
+      "device::Power": {
+        "battery": "float?",
+        "charging": "bool?",
+        "low_power": "bool?",
+        "thermal": "str?"
+      },
       "device::ShareOptions": {
         "file": "str?",
         "text": "str?",
@@ -11002,6 +11024,12 @@
         "calls": "int",
         "function": "str",
         "instructions": "int"
+      },
+      "engine::Memory": {
+        "graphics": "int?",
+        "left": "int?",
+        "peak": "int?",
+        "used": "int"
       },
       "engine::ScriptCost": {
         "calls": "int",
@@ -11031,6 +11059,7 @@
         "web": "bool"
       },
       "engine::Timings": {
+        "cpu": "float",
         "fixed_steps": "int",
         "frame": "float",
         "spans": "[engine::Span]",
@@ -14263,6 +14292,12 @@
       },
       "window::AppIconOptions": {
         "plate": "Color?"
+      },
+      "window::Gpu": {
+        "backend": "str",
+        "driver": "str",
+        "kind": "str",
+        "name": "str"
       },
       "window::SafeArea": {
         "bottom": "float",
@@ -28823,6 +28858,7 @@
       "docs": {
         "haptic": "One tap of feedback, named by a `HAPTIC_*` constant: iOS's feedback generators, Android's predefined effects, a short buzz on a page. Nothing on a desktop, and never recorded.",
         "pick_photo": "Show the OS's picker of one picture over the game, and return the id its answer carries: `picked` with the file's `bytes` (`[int]`) and its media `type` (`image/jpeg`, `image/png`), `cancelled` when shut with none, `error`, or `unsupported` where there is no picker. iOS's photo picker answers a JPEG; Android's photo picker, a Mac's, Windows' or Linux's file dialog (PNG, JPEG, WebP, GIF, BMP) and a page's file input the file as it is. `image::encode_async` makes it small enough to upload.",
+        "power": "What the device's power says now: iOS and a Mac say how hot it runs and whether Low Power Mode is on, an iPhone its battery too; Android all four (its thermal status from Android 10). Read at the call, so every few seconds and not every frame. Presentation only, like `engine::timings`: nothing records it, so a `fixed_update` must not branch on it.",
         "request_review": "Ask the store to show its prompt to rate the game, and return the id its `done` answer carries. The store decides whether it shows, and says nothing about what the player did. On Android it is Play's review flow, in a build whose `[android] capabilities` has `in-app-review`; `unsupported` anywhere else.",
         "share": "Show the OS's share sheet over the game, and return the id its answer carries: `shared` with the `target` the player picked where the OS names it, `cancelled`, `error`, or `unsupported` where there is no sheet.",
         "vibrate": "Buzz the device's motor for that many seconds: Android's vibrator, a page's `navigator.vibrate`, the iPhone's one system buzz whatever the length. Nothing on a desktop, and never recorded, like rumble."
@@ -28831,6 +28867,7 @@
       "functions": [
         "haptic",
         "pick_photo",
+        "power",
         "request_review",
         "share",
         "vibrate"
@@ -28840,6 +28877,7 @@
       "signatures": {
         "haptic": "(str)",
         "pick_photo": "() -> int",
+        "power": "() -> device::Power",
         "request_review": "() -> int",
         "share": "(device::ShareOptions) -> int",
         "vibrate": "(float)"
@@ -28883,6 +28921,7 @@
         "focused": "Whether the window is in front of the player this tick; every script's `on_focused_changed(bool)` is called when it changes. True with no window.",
         "function_costs": "What each function has cost since `set_script_profiling(true)`, dearest first: a list of `{ function, calls, instructions }`, a function's own statements without its callees'. A function of a module two files use counts once for the two.",
         "hold_quit": "Keep the app open through the window's close being asked for now: called from `on_quit_requested`, so a script can ask about unsaved work and call `quit` once it has the answer. Anywhere else it does nothing.",
+        "memory": "What the process holds now, in bytes, read from the OS at the call: a system call, so read it every few seconds, not every frame. Nil on the web. Presentation only, like `timings`: nothing records it.",
         "open_url": "Open an http, https or mailto URL in whatever the player browses with: an opener on a desktop, a new tab on the web, the browser on a phone. An effect on the world outside the game: never recorded, and it does nothing while a recording plays.",
         "paused": "Whether the game is paused.",
         "plugin_version": "The version of one loaded plugin, or nil when it did not load: how a game shipped without `http` says so rather than call into a module that is not there.",
@@ -28902,7 +28941,7 @@
         "time": "Seconds of engine time since the app started, accumulated as a float.",
         "time_scale": "What time is being multiplied by; 1.0 is real time.",
         "time_zone": "The player's time zone by its IANA name, as `Europe/Madrid`: what a server that keeps a zone by name is sent. macOS's and iOS's system zone, Android's setting, Windows' zone as CLDR names it, a Linux's `TZ` or `/etc/localtime`, a page's `Intl` zone. Nil where the platform names none. Read from the system on each call, never recorded, and no hook says it changed: read it when it is needed. A test names it in the file `BALAUR_STAND_INS` names, `\"engine.time_zone\": \"Europe/Madrid\"`.",
-        "timings": "What the last frame cost, in seconds: `{ frame, fixed_steps, stages, spans }`. Presentation only: branching a `fixed_update` on wall time desyncs, and nothing records it.",
+        "timings": "What the last frame cost, in seconds: `{ frame, wall, cpu, fixed_steps, stages, spans }`. Presentation only: branching a `fixed_update` on wall time desyncs, and nothing records it.",
         "unix_time": "The wall clock at the top of this tick, in seconds since 1970. Read once per frame and recorded, so a replay sees the time the recording saw. A tool's own script, on a node outside the subtree `debugger::set_scope` names, reads the machine's clock, which a replay does not feed.",
         "user_data_directory": "A writable per-user directory for saves and settings, created on first call and named after the project. A game the editor plays answers with its own, the folder it has when run alone.",
         "user_data_directory_of": "The user data directory a project of that name has, not created: where a tool finds another game's saves and logs.",
@@ -28919,6 +28958,7 @@
         "focused",
         "function_costs",
         "hold_quit",
+        "memory",
         "open_url",
         "paused",
         "plugin_version",
@@ -28956,6 +28996,7 @@
         "focused": "() -> bool",
         "function_costs": "() -> [engine::FunctionCost]",
         "hold_quit": "()",
+        "memory": "() -> engine::Memory?",
         "open_url": "(str)",
         "paused": "() -> bool",
         "plugin_version": "(str) -> str?",
@@ -35127,6 +35168,7 @@
         "instantiate": "Build a scene document (TOML text, not a path) under a parent. `scripts: false` names each node's script without running it; `root` is the project the text names its files from, when it is not this one, and every path is made absolute against it; under a node of the content the engine plays, that project is the default.",
         "keep_changes": "Keep every change under a node as it happens, each with what it replaced, until `take_changes` hands them over; nil stops, and what was kept goes. An editor's undo, which the `changed` event serves a frame late and merged.",
         "node_by_id": "The node carrying a stable id, which survives the rename and the reparent a path does not; nil when nothing carries it. `under` bounds the search to one subtree, for a tool holding more than one tree.",
+        "node_count": "How many nodes are alive, every scene's: what a page's size costs, read without walking the tree.",
         "preload": "Ready a scene before a switch to it: its file and every prefab under it read and parsed now, and the pictures they name decoding on a worker thread. No node is built and nothing in the world changes, so a replay that never preloaded builds the same world. An error when a file does not read or parse, said now rather than at the switch.",
         "preloaded": "Whether a scene `preload` readied is ready to show: its file and every prefab under it read, and every picture they name decoded and on the GPU, so its first frame draws it whole with nothing decoded on that frame. Ask it after `preload` until it answers true, a frame or a `task::frames` apart. An error when a file does not read or parse.",
         "repeat": "One instance of each item's scene file under `host`, in the items' order after the host's other children, and the instance's root for each. An instance is kept from call to call: the same key keeps its node, a new key takes a spare of the same scene, and an instance no item asks for is hidden, not freed, so a list asked for every pass builds only when it grows. Each root is named for its item's `key`, so a binding row handing over the node says which item it is; a spare is named `spare0`, `spare1` and on. An instance's stable ids are the file's under `<host id>/<n>/`, as a prefab instance's are. A scene file with more than one root is an error, as are two items sharing a key and a key that is empty or holds a `/`.",
@@ -35156,6 +35198,7 @@
         "instantiate",
         "keep_changes",
         "node_by_id",
+        "node_count",
         "preload",
         "preloaded",
         "repeat",
@@ -35186,6 +35229,7 @@
         "instantiate": "(str, Node?, scene::InstantiateOptions?)",
         "keep_changes": "(Node?)",
         "node_by_id": "(str, Node?) -> Node",
+        "node_count": "() -> int",
         "preload": "(str)",
         "preloaded": "(str) -> bool",
         "repeat": "(Node, [scene::RepeatItem]) -> [Node]",
@@ -48714,8 +48758,9 @@
       "acts_on": {},
       "components": [],
       "constants": [],
-      "doc": "The OS window and the display under it: mode, cursor, app icon, keep-awake, the safe area, the title bar and the refresh rate.",
+      "doc": "The OS window and the display under it: mode, cursor, app icon, keep-awake, the safe area, the title bar, the refresh rate and the GPU.",
       "docs": {
+        "gpu": "The graphics adapter the window draws with: its `name`, the `backend` (`metal`, `vulkan`, `gl`, `dx12`, `webgpu`), its `kind` (`integrated`, `discrete`, `virtual`, `cpu`, `other`) and the `driver` it says, \"\" where none. Nil before the first window and in a headless run.",
         "refresh_rate": "Frames per second the display refreshes at, as measured over the last frames; 60 with no window.",
         "safe_area": "The display's insets in pixels, `{ left, top, right, bottom }`: what a notch or a home bar covers, read once per frame and recorded. Zero on a desktop.",
         "set_app_icon": "Set the application icon, the dock or taskbar one, from a PNG or an SVG in the project. `opts.plate` colours the disc a macOS dock icon sits on, white by default. Replaces `[application] icon` for the run.",
@@ -48727,6 +48772,7 @@
       },
       "editor": [],
       "functions": [
+        "gpu",
         "refresh_rate",
         "safe_area",
         "set_app_icon",
@@ -48739,6 +48785,7 @@
       "methods": {},
       "name": "window",
       "signatures": {
+        "gpu": "() -> window::Gpu?",
         "refresh_rate": "() -> float",
         "safe_area": "() -> window::SafeArea",
         "set_app_icon": "(str, window::AppIconOptions?)",

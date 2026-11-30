@@ -188,3 +188,83 @@ pub(crate) fn follow_reduced_motion_system(eng: &balaur_core::Engine, _: f32) {
         balaur_core::facts::update_device(eng, |facts| facts.reduced_motion = reduced);
     }
 }
+
+// `BatteryManager.BATTERY_PROPERTY_CAPACITY`: the charge in percent.
+const BATTERY_CAPACITY: i32 = 4;
+// Android 10, where `PowerManager.getCurrentThermalStatus` came.
+const THERMAL_SDK: i32 = 29;
+
+/// The power manager's and the battery manager's answers, from the
+/// framework itself: no shim method, so an older template's dex reads it too.
+pub(crate) fn power() -> crate::device::Power {
+    let read = super::with_activity(|env, activity| {
+        let mut power = crate::device::Power::default();
+        let sdk = env
+            .get_static_field(jni_str!("android/os/Build$VERSION"), jni_str!("SDK_INT"), jni_sig!("I"))?
+            .i()?;
+        let manager = system_service(env, activity, "power")?;
+        if !manager.is_null() {
+            power.low_power = Some(
+                env.call_method(&manager, jni_str!("isPowerSaveMode"), jni_sig!("()Z"), &[])?
+                    .z()?,
+            );
+            if sdk >= THERMAL_SDK {
+                let status = env
+                    .call_method(&manager, jni_str!("getCurrentThermalStatus"), jni_sig!("()I"), &[])?
+                    .i()?;
+                power.thermal = Some(thermal(status));
+            }
+        }
+        let battery = system_service(env, activity, "batterymanager")?;
+        if !battery.is_null() {
+            let percent = env
+                .call_method(
+                    &battery,
+                    jni_str!("getIntProperty"),
+                    jni_sig!("(I)I"),
+                    &[JValue::Int(BATTERY_CAPACITY)],
+                )?
+                .i()?;
+            // `Integer.MIN_VALUE` or 0 where the device keeps no count.
+            if (1..=100).contains(&percent) {
+                power.battery = Some(percent as f32 / 100.0);
+            }
+            power.charging = Some(
+                env.call_method(&battery, jni_str!("isCharging"), jni_sig!("()Z"), &[])?
+                    .z()?,
+            );
+        }
+        Ok(power)
+    });
+    read.unwrap_or_else(|err| {
+        tracing::debug!("device: reading the power: {err}");
+        crate::device::Power::default()
+    })
+}
+
+fn system_service<'local>(
+    env: &mut Env<'local>,
+    activity: &JObject<'_>,
+    name: &str,
+) -> jni::errors::Result<JObject<'local>> {
+    let name = env.new_string(name)?;
+    env.call_method(
+        activity,
+        jni_str!("getSystemService"),
+        jni_sig!("(Ljava/lang/String;)Ljava/lang/Object;"),
+        &[JValue::Object(&name)],
+    )?
+    .l()
+}
+
+// Android's seven `THERMAL_STATUS_*` grades in Apple's four: none and light
+// are nominal, moderate fair, severe serious, critical and past it critical.
+const fn thermal(status: i32) -> crate::device::Thermal {
+    use crate::device::Thermal;
+    match status {
+        ..=1 => Thermal::Nominal,
+        2 => Thermal::Fair,
+        3 => Thermal::Serious,
+        _ => Thermal::Critical,
+    }
+}

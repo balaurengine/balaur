@@ -5,17 +5,21 @@
 pub(crate) mod keys {
     pub(crate) const AFTER: &str = "after";
     pub(crate) const ALLOWED: &str = "allowed";
+    pub(crate) const BATTERY: &str = "battery";
     pub(crate) const BODY: &str = "body";
+    pub(crate) const CHARGING: &str = "charging";
     pub(crate) const BYTES: &str = "bytes";
     pub(crate) const DATA: &str = "data";
     pub(crate) const FILE: &str = "file";
     pub(crate) const ID: &str = "id";
+    pub(crate) const LOW_POWER: &str = "low_power";
     pub(crate) const PATH: &str = "path";
     pub(crate) const PLATFORM: &str = "platform";
     pub(crate) const PROVIDER: &str = "provider";
     pub(crate) const START: &str = "start";
     pub(crate) const TARGET: &str = "target";
     pub(crate) const TEXT: &str = "text";
+    pub(crate) const THERMAL: &str = "thermal";
     pub(crate) const TITLE: &str = "title";
     pub(crate) const TOKEN: &str = "token";
     pub(crate) const TYPE: &str = "type";
@@ -37,6 +41,14 @@ pub(crate) mod words {
         pub(crate) const SELECTION: &str = "selection";
         pub(crate) const SUCCESS: &str = "success";
         pub(crate) const WARNING: &str = "warning";
+    }
+
+    /// `device.power`'s thermal states, Apple's four, which Android's seven fold into.
+    pub(crate) mod thermal {
+        pub(crate) const NOMINAL: &str = "nominal";
+        pub(crate) const FAIR: &str = "fair";
+        pub(crate) const SERIOUS: &str = "serious";
+        pub(crate) const CRITICAL: &str = "critical";
     }
 
     /// Who delivers a push token's pushes and where it was registered from,

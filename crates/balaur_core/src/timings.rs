@@ -43,6 +43,12 @@ const NODES: &str = "nodes";
 /// A run's slowest: a column of the report and a point of its spread.
 const WORST: &str = "worst";
 const MEMORY: &str = "memory";
+/// The fields of `engine::memory`'s record.
+const USED: &str = "used";
+const PEAK: &str = "peak";
+const LEFT: &str = "left";
+const GRAPHICS: &str = "graphics";
+const CPU: &str = "cpu";
 /// A stage's cost no span inside it accounts for, as a spike's cause says it.
 const OUTSIDE_SPANS: &str = ", outside a span";
 
@@ -290,6 +296,43 @@ pub fn process_memory() -> Option<u64> {
     memory::resident()
 }
 
+/// What the process holds, as the OS counts it against it, in bytes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Memory {
+    /// Held now: the footprint on Apple, which is what ends an iOS app; the
+    /// resident set elsewhere.
+    pub used: u64,
+    /// The most it has held since it started.
+    pub peak: Option<u64>,
+    /// How much more before the OS ends it: iOS only, as `os_proc_available_memory`.
+    pub left: Option<u64>,
+    /// What of `used` the GPU's buffers and textures hold: Apple only.
+    pub graphics: Option<u64>,
+}
+
+/// What the process holds now; `None` where the platform does not say (the web).
+#[must_use]
+pub fn process_memory_detail() -> Option<Memory> {
+    memory::detail()
+}
+
+/// `engine::memory`'s record, nil where the platform does not say.
+#[must_use]
+pub fn memory_table() -> balaur_script::Value {
+    use balaur_script::Value;
+    let Some(memory) = memory::detail() else {
+        return Value::Nil;
+    };
+    let bytes = |n: u64| Value::Int(i64::try_from(n).unwrap_or(i64::MAX));
+    let maybe = |n: Option<u64>| n.map_or(Value::Nil, bytes);
+    Value::Map(vec![
+        (USED.to_string(), bytes(memory.used)),
+        (PEAK.to_string(), maybe(memory.peak)),
+        (LEFT.to_string(), maybe(memory.left)),
+        (GRAPHICS.to_string(), maybe(memory.graphics)),
+    ])
+}
+
 /// Count every span's CPU time from now on, for [`TimingLog`]'s report.
 pub fn count_cpu() {
     COUNT_CPU.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -435,6 +478,7 @@ pub fn table(eng: &Engine) -> balaur_script::Value {
     Value::Map(vec![
         (FRAME.to_string(), seconds(timings.frame)),
         (WALL.to_string(), seconds(timings.wall)),
+        (CPU.to_string(), seconds(timings.cpu)),
         (
             "fixed_steps".to_string(),
             Value::Int(i64::from(timings.fixed_steps)),
@@ -683,7 +727,7 @@ impl TimingLog {
             .max(6);
         let mut out = format!(
             "\n{:width$}  {:>10}  {:>22}  {:>10}  {:>22}\n",
-            "gauge", "first", "peak", "last", "steepest rise"
+            "gauge", "first", PEAK, "last", "steepest rise"
         );
         for g in &self.gauges {
             let line = format!(
@@ -993,6 +1037,103 @@ mod memory {
         windows
     )))]
     pub(super) fn resident() -> Option<u64> {
+        None
+    }
+
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    pub(super) fn detail() -> Option<super::Memory> {
+        // `status` names the resident set and its high-water mark in kB.
+        let status = std::fs::read_to_string("/proc/self/status").ok()?; // os files: the kernel's, never a game's
+        let field = |name: &str| {
+            status
+                .lines()
+                .find_map(|line| line.strip_prefix(name))
+                .and_then(|rest| rest.split_whitespace().next()?.parse::<u64>().ok())
+                .map(|kb| kb * 1024)
+        };
+        Some(super::Memory {
+            used: field("VmRSS:").or_else(resident)?,
+            peak: field("VmHWM:"),
+            left: None,
+            graphics: None,
+        })
+    }
+
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    pub(super) fn detail() -> Option<super::Memory> {
+        use mach2::task_info::{TASK_VM_INFO, task_vm_info};
+        let mut info = std::mem::MaybeUninit::<task_vm_info>::zeroed();
+        let mut count = u32::try_from(
+            std::mem::size_of::<task_vm_info>() / std::mem::size_of::<mach2::vm_types::natural_t>(),
+        )
+        .ok()?;
+        // SAFETY: the buffer is a zeroed `task_vm_info` of the count passed;
+        // an older kernel fills fewer of its words and says how many.
+        let answered = unsafe {
+            mach2::task::task_info(
+                mach2::traps::mach_task_self(),
+                TASK_VM_INFO,
+                info.as_mut_ptr().cast(),
+                &raw mut count,
+            )
+        };
+        if answered != mach2::kern_return::KERN_SUCCESS {
+            return None;
+        }
+        // SAFETY: `task_info` succeeded and zeroed words stand for the rest.
+        let info = unsafe { info.assume_init() };
+        // A field is the kernel's only when the words it answered reach past it.
+        let filled = count as usize * std::mem::size_of::<mach2::vm_types::natural_t>();
+        let reached = |end: usize| end <= filled;
+        let peak = reached(std::mem::offset_of!(task_vm_info, ledger_phys_footprint_peak) + 8)
+            .then(|| u64::try_from(info.ledger_phys_footprint_peak).ok())
+            .flatten();
+        let graphics = reached(std::mem::offset_of!(task_vm_info, ledger_tag_graphics_footprint) + 8)
+            .then(|| u64::try_from(info.ledger_tag_graphics_footprint).ok())
+            .flatten();
+        // Zero where the OS sets no limit: a Mac.
+        let left = reached(std::mem::offset_of!(task_vm_info, limit_bytes_remaining) + 8)
+            .then_some(info.limit_bytes_remaining)
+            .filter(|left| *left > 0);
+        Some(super::Memory {
+            used: info.phys_footprint,
+            peak,
+            left,
+            graphics,
+        })
+    }
+
+    #[cfg(windows)]
+    pub(super) fn detail() -> Option<super::Memory> {
+        use windows_sys::Win32::System::ProcessStatus::{
+            GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS,
+        };
+        use windows_sys::Win32::System::Threading::GetCurrentProcess;
+        let mut counters = std::mem::MaybeUninit::<PROCESS_MEMORY_COUNTERS>::zeroed();
+        let size = u32::try_from(std::mem::size_of::<PROCESS_MEMORY_COUNTERS>()).ok()?;
+        // SAFETY: as in `resident`.
+        let ok = unsafe { GetProcessMemoryInfo(GetCurrentProcess(), counters.as_mut_ptr(), size) };
+        if ok == 0 {
+            return None;
+        }
+        // SAFETY: the call succeeded, so it filled the struct.
+        let counters = unsafe { counters.assume_init() };
+        Some(super::Memory {
+            used: u64::try_from(counters.WorkingSetSize).ok()?,
+            peak: u64::try_from(counters.PeakWorkingSetSize).ok(),
+            left: None,
+            graphics: None,
+        })
+    }
+
+    #[cfg(not(any(
+        target_os = "linux",
+        target_os = "android",
+        target_os = "macos",
+        target_os = "ios",
+        windows
+    )))]
+    pub(super) fn detail() -> Option<super::Memory> {
         None
     }
 }

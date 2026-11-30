@@ -9,7 +9,7 @@
 use std::path::Path;
 use std::sync::mpsc::Sender;
 
-use balaur_platform::{DeviceBackend, DeviceCall, Haptic, PlatformEvent};
+use balaur_platform::{DeviceBackend, DeviceCall, Haptic, PlatformEvent, Power, Thermal};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject, Bool, NSObject};
 use objc2_foundation::{NSArray, NSString, NSURL};
@@ -69,6 +69,41 @@ impl DeviceBackend for AppleDevice {
 
     fn discard(&mut self) {
         crate::queue::discard_device();
+    }
+
+    fn power(&mut self) -> Power {
+        let mut power = Power::default();
+        if let Some(class) = AnyClass::get(c"NSProcessInfo") {
+            // SAFETY: `processInfo` is the process's one, alive for its life;
+            // both reads are plain getters, the second asked only where it is.
+            unsafe {
+                let info: *mut AnyObject = objc2::msg_send![class, processInfo];
+                if !info.is_null() {
+                    let state: isize = objc2::msg_send![info, thermalState];
+                    power.thermal = Some(thermal(state));
+                    let answers: Bool = objc2::msg_send![
+                        info,
+                        respondsToSelector: objc2::sel!(isLowPowerModeEnabled)
+                    ];
+                    if answers.as_bool() {
+                        let on: Bool = objc2::msg_send![info, isLowPowerModeEnabled];
+                        power.low_power = Some(on.as_bool());
+                    }
+                }
+            }
+        }
+        battery::read(&mut power);
+        power
+    }
+}
+
+// `NSProcessInfoThermalState`'s four, in order.
+const fn thermal(state: isize) -> Thermal {
+    match state {
+        ..=0 => Thermal::Nominal,
+        1 => Thermal::Fair,
+        2 => Thermal::Serious,
+        _ => Thermal::Critical,
     }
 }
 
@@ -484,6 +519,47 @@ mod picker {
                 done,
             });
             unsafe { msg_send![super(this), init] }
+        }
+    }
+}
+
+/// A Mac's battery is IOKit's, which this does not reach.
+#[cfg(not(target_os = "ios"))]
+mod battery {
+    pub(super) const fn read(_power: &mut balaur_platform::Power) {}
+}
+
+#[cfg(target_os = "ios")]
+mod battery {
+    use objc2::msg_send;
+    use objc2::runtime::{AnyClass, AnyObject, Bool};
+
+    // `UIDeviceBatteryState`: unknown, unplugged, charging, full.
+    const UNKNOWN: isize = 0;
+    const UNPLUGGED: isize = 1;
+
+    /// UIKit's charge and state, which it counts only once monitoring is on.
+    pub(super) fn read(power: &mut balaur_platform::Power) {
+        let Some(class) = AnyClass::get(c"UIDevice") else {
+            return;
+        };
+        // SAFETY: `currentDevice` is the process's one; turning monitoring on
+        // twice is a no-op, and both reads are plain getters.
+        unsafe {
+            let device: *mut AnyObject = msg_send![class, currentDevice];
+            if device.is_null() {
+                return;
+            }
+            let _: () = msg_send![device, setBatteryMonitoringEnabled: Bool::YES];
+            let level: f32 = msg_send![device, batteryLevel];
+            // -1 where the device keeps no count: the simulator.
+            if (0.0..=1.0).contains(&level) {
+                power.battery = Some(level);
+            }
+            let state: isize = msg_send![device, batteryState];
+            if state != UNKNOWN {
+                power.charging = Some(state != UNPLUGGED);
+            }
         }
     }
 }
