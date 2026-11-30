@@ -1078,6 +1078,54 @@ fn a_stack_with_no_role_paints_nothing() {
     );
 }
 
+// A role's own size is what a widget asks for, wherever it sits and
+// whatever it holds: a stack a role makes 24 by 24 says so from its first
+// frame.
+#[test]
+fn a_role_s_size_is_what_a_widget_asks_for() {
+    let (dir, app) = app();
+    std::fs::create_dir_all(dir.path().join("themes")).unwrap();
+    std::fs::write(
+        dir.path().join("themes/dot.toml"),
+        "type = \"widget_theme\"\n\n[roles.dot]\nwidth = 24\nheight = 24\n",
+    )
+    .unwrap();
+    let ctx = egui::Context::default();
+    let root = add_widget(
+        &app,
+        &toml::toml! { kind = "row" theme = "themes/dot.toml" x = 0.0 y = 0.0 }.into(),
+    );
+    let dot = toml::Value::from(toml::toml! { kind = "stack" role = "dot" });
+    let empty = add_child_widget(&app, root, "Empty", &dot);
+    let full = add_child_widget(&app, root, "Full", &dot);
+    add_child_widget(
+        &app,
+        full,
+        "In",
+        &toml::toml! { kind = "label" text = "1" }.into(),
+    );
+    let holder = add_child_widget(&app, root, "Holder", &toml::toml! { kind = "stack" }.into());
+    let nested = add_child_widget(&app, holder, "Nested", &dot);
+    let asks = |node| balaur_ui::natural_size(&app.engine, node).expect("its role states its size");
+    let check = |when: &str| {
+        for (name, node) in [("empty", empty), ("full", full), ("nested", nested)] {
+            let size = asks(node);
+            assert!(
+                (size.x - 24.0).abs() < 0.5 && (size.y - 24.0).abs() < 0.5,
+                "{when}, the {name} stack asks for {size:?}"
+            );
+        }
+    };
+    check("before a frame");
+    // The first pass binds the fonts and draws nothing.
+    pass(&app, &ctx, vec![]);
+    check("after the frame that binds the fonts");
+    pass(&app, &ctx, vec![]);
+    check("after the first drawn frame");
+    settle(&app, &ctx);
+    check("once settled");
+}
+
 // A label whose role fills and strokes it paints both round its padded
 // text, as an HTML span with a background does: a badge.
 #[test]

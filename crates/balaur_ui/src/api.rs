@@ -616,7 +616,7 @@ fn install_rects(m: &mut Module<Engine>) {
             NATURAL_SIZE,
             &[],
             "-> Vec2",
-            "The width and height a `widget` node asks for before its container grows or shrinks it, as CSS's max-content, in design pixels: its content and padding, or what it or its role states, a container's from its children's. What a row of words weighs against its room. Read at once after a write: a widget not laid out yet, or with a widget in it written since its last layout, is measured on the spot. A hidden one keeps what it asked for when last shown, and one never shown is measured as if shown. Zero before the first UI pass, which binds the fonts text is measured in.",
+            "The width and height a `widget` node asks for before its container grows or shrinks it, as CSS's max-content, in design pixels: its content and padding, or what it or its role states, a container's from its children's. What a row of words weighs against its room. Read at once after a write: a widget not laid out yet, or with a widget in it written since its last layout, is measured on the spot. A hidden one keeps what it asked for when last shown, and one never shown is measured as if shown. Before the first UI pass that draws, which binds the fonts text is measured in, only a size the node or its role states on both sides is known, and anything else is zero.",
         ),
         (
             TAB_RECT,

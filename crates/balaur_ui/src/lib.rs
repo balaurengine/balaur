@@ -118,7 +118,8 @@ pub fn content_screen(eng: &Engine) -> Option<[f32; 4]> {
 /// What a widget asks for before its container grows or shrinks it, in
 /// design pixels: what its last layout found, or measured on the spot where
 /// it has not been laid out or a widget in it was written since. `None`
-/// before the first UI pass, which binds the fonts text is measured in.
+/// before the first UI pass that draws, which binds the fonts text is
+/// measured in, unless the widget or its role states both sides.
 #[must_use]
 pub fn natural_size(eng: &Engine, entity: balaur_core::hecs::Entity) -> Option<egui::Vec2> {
     widget::natural::natural_size(eng, entity)
