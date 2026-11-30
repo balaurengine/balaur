@@ -346,7 +346,7 @@ pub struct Primitive2d {
     pub on_screen: bool,
 }
 
-/// A stroked line at the node through the points of a `mesh` or `path2d` asset, tinted by `color` and drawn with `texture`.
+/// A stroked line at the node through its own `points`, or the points of a `mesh` or `path2d` asset, tinted by `color` and drawn with `texture`.
 // The node draws the [`Renderable2d`] each write leaves beside it, as a
 // `shape2d` does.
 #[derive(Component)]
@@ -357,7 +357,9 @@ pub struct Primitive2d {
     after_write = line2d_written,
 )]
 pub struct Line2d {
-    /// Where the line's points come from: a `mesh` asset's vertices, or a `path2d` asset, which is sampled into points and so draws as a stroked curve
+    /// The points the line runs through, in the node's units, as SVG's `<polyline points>`; any given, `mesh` is not read, and a line that crosses itself is drawn as it is
+    pub points: Vec<[f32; 2]>,
+    /// Where the line's points come from without `points`: a `mesh` asset's vertices, or a `path2d` asset, which is sampled into points and so draws as a stroked curve
     #[property(asset = "mesh")]
     pub mesh: String,
     /// Tint, as channel floats or #rrggbb / #rrggbbaa
@@ -507,6 +509,7 @@ pub(crate) fn line2d_laid_out(eng: &Engine, entity: Entity) -> Result<()> {
         let style = crate::LineStyle {
             gradient: Some(asked.gradient).filter(|gradient| gradient[3] > 0.0),
             gradient_steps: u32::try_from(asked.gradient_steps.max(1)).unwrap_or(u32::MAX),
+            points: asked.points.as_slice().into(),
         };
         (
             stroke,

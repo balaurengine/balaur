@@ -478,14 +478,15 @@ A 2D light at the node's position. `kind` is `point`, `directional` or `spot`; t
 
 ### `line2d`
 
-`2d` · `render` · 15 properties
+`2d` · `render` · 16 properties
 
-A stroked line at the node through the points of a `mesh` or `path2d` asset, tinted by `color` and drawn with `texture`.
+A stroked line at the node through its own `points`, or the points of a `mesh` or `path2d` asset, tinted by `color` and drawn with `texture`.
 
 <table>
 <thead><tr><th>property</th><th>type</th><th>default</th><th>description</th></tr></thead>
 <tbody>
-<tr><td><code>mesh</code></td><td>asset · <code>mesh</code></td><td>—</td><td>Where the line&#x27;s points come from: a `mesh` asset&#x27;s vertices, or a `path2d` asset, which is sampled into points and so draws as a stroked curve</td></tr>
+<tr><td><code>points</code></td><td>list of vec2</td><td><code>[]</code></td><td>The points the line runs through, in the node&#x27;s units, as SVG&#x27;s `&lt;polyline points&gt;`; any given, `mesh` is not read, and a line that crosses itself is drawn as it is</td></tr>
+<tr><td><code>mesh</code></td><td>asset · <code>mesh</code></td><td>—</td><td>Where the line&#x27;s points come from without `points`: a `mesh` asset&#x27;s vertices, or a `path2d` asset, which is sampled into points and so draws as a stroked curve</td></tr>
 <tr><td><code>color</code></td><td>color</td><td><code>[0.8, 0.8, 0.8, 1.0]</code></td><td>Tint, as channel floats or #rrggbb / #rrggbbaa</td></tr>
 <tr><td><code>texture</code></td><td>asset · <code>texture</code></td><td>—</td><td>An image, or a `texture` asset, the line draws with, repeating once per world unit of its length</td></tr>
 <tr><td><code>material</code></td><td>asset · <code>material</code></td><td>—</td><td>The material this draws with; empty draws with the built-in one</td></tr>
