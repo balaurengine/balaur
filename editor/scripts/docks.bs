@@ -267,7 +267,7 @@ pub fn close(state: &mut editor::State, id: str) {
     state.docks[side][dock_fields::TABS] = kept;
     signals::docks(state);
     if state.docks[side][dock_fields::ACTIVE] == id {
-        state.docks[side][dock_fields::ACTIVE] = if 0 >= 0 && 0 < kept.len() { kept[0] } else { nil }.or("");
+        state.docks[side][dock_fields::ACTIVE] = kept.get(0).or("");
         signals::docks(state);
     }
 }
@@ -348,7 +348,7 @@ pub fn move_to(state: &mut editor::State, id: str, side: str) {
         state.docks[old][dock_fields::TABS] = kept;
         signals::docks(state);
         if state.docks[old][dock_fields::ACTIVE] == id {
-            state.docks[old][dock_fields::ACTIVE] = if 0 >= 0 && 0 < kept.len() { kept[0] } else { nil }.or("");
+            state.docks[old][dock_fields::ACTIVE] = kept.get(0).or("");
             signals::docks(state);
         }
     }

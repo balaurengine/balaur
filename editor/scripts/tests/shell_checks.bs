@@ -30,6 +30,7 @@ use window;
 use tests::viewport_checks;
 use words::command;
 use words::components;
+use words::dock_fields;
 use words::layout_fields;
 use words::sides;
 use words::tabs;
@@ -477,8 +478,14 @@ pub fn menu_panels(state: &mut editor::State) {
     let ids = docks::known(state);
     selftest::check(ids.len() > 10, "the menu lists every panel ({ids.len()})");
     for id in ids {
-        let was = docks::side_of(state, id) != nil;
+        let side = docks::side_of(state, id).or("");
+        let was = side != "";
+        let was_active = was && state.docks[side][dock_fields::ACTIVE].as_str() == id;
         docks::toggle(state, id);
+        if was_active {
+            let first = state.docks[side][dock_fields::TABS][0].as_str();
+            selftest::check(state.docks[side][dock_fields::ACTIVE].as_str() == first, "closing the active panel selects the first remaining tab");
+        }
         let now = docks::side_of(state, id) != nil;
         if !selftest::check(now != was, "{id} toggles ({was} to {now})") {
             continue;
