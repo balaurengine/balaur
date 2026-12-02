@@ -78,7 +78,9 @@ impl Term {
         if let ExprKind::Method(base, name, args) = &expr.kind
             && name == methods::LEN
             && args.is_empty()
-            && sites.checks.contains(&(expr.pos, Site::ListLen))
+            && [Site::ListLen, Site::StringLen]
+                .into_iter()
+                .any(|site| sites.checks.contains(&(expr.pos, site)))
         {
             return Some(Self::Len(Box::new(Self::of(base)?)));
         }
@@ -142,6 +144,7 @@ impl State {
         let present = self.present(value);
         let valid = self.valid(value);
         let length = literal_length(value);
+        let constructed_nonempty = self.constructed_nonempty(value, sites);
         let integer = self.integer(value, sites);
         let measured = Term::relation_operand(value, sites)
             .filter(|term| matches!(term, Term::Len(_)) && !term.names(name));
@@ -170,12 +173,14 @@ impl State {
                 Term::Int(length),
             ));
         }
-        if split_is_nonempty(value, sites) {
-            self.facts.push(Fact::Compare(
-                Term::Int(1),
-                BinOp::Le,
-                Term::Len(Box::new(term.clone())),
-            ));
+        if let Some(nonempty) = constructed_nonempty {
+            let length = Term::Len(Box::new(term.clone()));
+            let fact = if nonempty {
+                Fact::Compare(Term::Int(1), BinOp::Le, length)
+            } else {
+                Fact::Compare(length, BinOp::Eq, Term::Int(0))
+            };
+            self.facts.push(fact);
         }
         if typed_map
             && let ExprKind::MapLit(rows) = &value.kind
@@ -458,10 +463,8 @@ impl State {
     }
 
     pub(super) fn nonempty(&self, base: &Expr, sites: &Sites) -> Option<bool> {
-        if split_is_nonempty(base, sites) {
-            return Some(true);
-        }
-        self.compare(&Term::Int(0), BinOp::Lt, &Self::length(base)?)
+        self.constructed_nonempty(base, sites)
+            .or_else(|| self.compare(&Term::Int(0), BinOp::Lt, &Self::length(base)?))
     }
 
     pub(super) fn after_list_read(&mut self, base: &Expr, index: &Expr, sites: &Sites) {
@@ -508,10 +511,10 @@ impl State {
         let index = Term::resolved(index, sites)?;
         let lower = self.compare(&Term::Int(0), BinOp::Le, &index);
         let op = if insert { BinOp::Le } else { BinOp::Lt };
-        let upper = if split_is_nonempty(base, sites) {
-            self.compare(&index, op, &Term::Int(1)).filter(|safe| *safe)
-        } else {
-            Self::length(base).and_then(|length| self.compare(&index, op, &length))
+        let upper = match self.constructed_nonempty(base, sites) {
+            Some(true) => self.compare(&index, op, &Term::Int(1)).filter(|safe| *safe),
+            Some(false) => self.compare(&index, op, &Term::Int(0)),
+            None => Self::length(base).and_then(|length| self.compare(&index, op, &length)),
         };
         match (lower, upper) {
             (Some(false), _) | (_, Some(false)) => Some(false),
@@ -519,16 +522,26 @@ impl State {
             _ => None,
         }
     }
-}
-
-fn split_is_nonempty(expr: &Expr, sites: &Sites) -> bool {
-    if let ExprKind::Method(_, _, args) = &expr.kind
-        && let [separator] = args.as_slice()
-        && sites.checks.contains(&(expr.pos, Site::StringSplit))
-    {
-        return matches!(Term::resolved(separator, sites), Some(Term::Str(text)) if !text.is_empty());
+    fn constructed_nonempty(&self, expr: &Expr, sites: &Sites) -> Option<bool> {
+        let ExprKind::Method(base, _, args) = &expr.kind else {
+            return None;
+        };
+        if sites.checks.contains(&(expr.pos, Site::StringSplit))
+            && let [separator] = args.as_slice()
+            && matches!(Term::resolved(separator, sites), Some(Term::Str(text)) if !text.is_empty())
+        {
+            return Some(true);
+        }
+        if !sites.checks.contains(&(expr.pos, Site::StringChars)) {
+            return None;
+        }
+        let text = Term::resolved(base, sites)?;
+        if let Term::Str(text) = text {
+            return Some(!text.is_empty());
+        }
+        self.compare(&text, BinOp::Ne, &Term::Str(String::new()))
+            .or_else(|| self.compare(&Term::Int(0), BinOp::Lt, &Term::Len(Box::new(text))))
     }
-    false
 }
 
 fn literal_length(expr: &Expr) -> Option<i64> {

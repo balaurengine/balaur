@@ -574,7 +574,7 @@
       "ignored-failure-result": 2,
       "integer-division": 2,
       "invalid-node": 3,
-      "list-bounds": 67
+      "list-bounds": 66
     },
     "scripts/viewer.bs": {
       "ignored-failure-result": 4,

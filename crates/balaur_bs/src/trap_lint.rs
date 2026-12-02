@@ -60,6 +60,8 @@ pub(crate) enum Site {
     ListPop,
     ListLen,
     StringSplit,
+    StringChars,
+    StringLen,
     IntegerDivision,
     NodeValid,
     NodeMethod,
@@ -469,7 +471,6 @@ impl Check<'_> {
             Site::ListLen,
             Site::NodeValid,
             Site::Read,
-            Site::StringSplit,
         ]
         .into_iter()
         .any(|site| self.site(expr, site))

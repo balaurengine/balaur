@@ -74,6 +74,7 @@ pub(crate) mod words {
         pub(crate) const AS_INT: &str = "as_int";
         pub(crate) const AS_NODE: &str = "as_node";
         pub(crate) const AS_STR: &str = "as_str";
+        pub(crate) const CHARS: &str = "chars";
         pub(crate) const GET: &str = "get";
         pub(crate) const HAS: &str = "has";
         pub(crate) const INSERT: &str = "insert";

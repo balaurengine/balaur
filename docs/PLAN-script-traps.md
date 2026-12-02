@@ -75,7 +75,8 @@ cover cases where a script can run to completion with the wrong answer.
 The first rules are listed in [Errors and traps](language/100-errors.md#checking-for-traps).
 Compiler sites distinguish typed operations from dynamic reads. Facts follow
 local branches and guards. A counted loop retains facts about locals its
-body leaves alone. Calls with unknown effects and suspension clear facts,
+body leaves alone. A nonempty string gives `chars()` at least one entry.
+Calls with unknown effects and suspension clear facts,
 so a guard in a helper or an invariant across containers can still produce
 a finding.
 

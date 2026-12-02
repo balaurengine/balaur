@@ -497,3 +497,43 @@ pub fn replaced(stock: Stock) -> int {
 ";
     assert_eq!(findings(source), [(11, LIST_BOUNDS, false)]);
 }
+
+#[test]
+fn character_list_bounds_follow_string_guards() {
+    let source = r#"pub fn guarded(text: str) -> str {
+    if text == "" { return ""; }
+    text.chars()[0]
+}
+pub fn from_length(text: str) -> str {
+    if text.len() == 0 { return ""; }
+    let letters = text.chars();
+    letters[0]
+}
+pub fn unknown(text: str) -> str { text.chars()[0] }
+pub fn reset(text: str) -> str {
+    let changed = text;
+    if changed == "" { return ""; }
+    changed = "";
+    changed.chars()[0]
+}
+pub fn empty(text: str) -> str {
+    if text.len() != 0 { return ""; }
+    text.chars()[0]
+}
+pub fn second(text: str) -> str {
+    if text.len() < 2 { return ""; }
+    text.chars()[1]
+}
+pub fn empty_literal() -> str { "".chars()[0] }
+"#;
+    assert_eq!(
+        findings(source),
+        [
+            (10, LIST_BOUNDS, false),
+            (15, LIST_BOUNDS, false),
+            (19, LIST_BOUNDS, true),
+            (23, LIST_BOUNDS, false),
+            (25, LIST_BOUNDS, true),
+        ]
+    );
+}

@@ -252,6 +252,7 @@ impl FnGen<'_> {
             Ty::Array(_) => self.array_method(base, name, args, pos),
             Ty::Str if name == methods::LEN => {
                 self.trap_site(pos, crate::trap_lint::Site::Read);
+                self.trap_site(pos, crate::trap_lint::Site::StringLen);
                 self.args(&[], args, pos, vocab::methods::LEN)?;
                 self.expr(base)?;
                 let t = self.temp(&Ty::Str);
@@ -546,8 +547,10 @@ impl FnGen<'_> {
         }
         if ty == vocab::keywords::STR && crate::prelude::is_method(&key) {
             self.trap_site(pos, crate::trap_lint::Site::Read);
-            if name == vocab::methods::SPLIT {
-                self.trap_site(pos, crate::trap_lint::Site::StringSplit);
+            match name {
+                vocab::methods::SPLIT => self.trap_site(pos, crate::trap_lint::Site::StringSplit),
+                vocab::methods::CHARS => self.trap_site(pos, crate::trap_lint::Site::StringChars),
+                _ => {}
             }
         }
         let all: Vec<&Expr> = std::iter::once(base).chain(args).collect();
