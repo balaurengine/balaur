@@ -565,8 +565,7 @@
       "invalid-node": 13
     },
     "scripts/transport.bs": {
-      "list-bounds": 1,
-      "optional-unwrap": 1
+      "list-bounds": 1
     },
     "scripts/unsaved.bs": {
       "optional-unwrap": 1

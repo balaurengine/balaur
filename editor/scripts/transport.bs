@@ -136,8 +136,7 @@ pub fn toggle_shown(state: &mut editor::State) -> bool {
 
 /// The bar on screen, or nil: what the space key plays.
 pub fn shown_bar(state: editor::State) -> Shown? {
-    for path in state.transports.keys() {
-        let found = state.transports[path].unwrap();
+    for found in state.transports.values() {
         if found.bar.is_valid() && visible_up(found.bar) && ui::widget_rect(found.bar) != nil {
             return found;
         }
