@@ -40,6 +40,7 @@ const CASES: &[(&str, u64)] = &[
     (r#"total += greeting.replace("o", "0").len();"#, 5510),
     (r#"total += greeting.split(" ").len();"#, 2100),
     ("total += wide.chars().len();", 7490),
+    (r#"total += wide.char_at(0).or("").len();"#, 605),
     (r#"total += "-12345".parse_int();"#, 1510),
     (r#"total += scores["e"].as_int();"#, 340),
     (r#"scores["e"] = step;"#, 490),

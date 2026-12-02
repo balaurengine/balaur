@@ -128,8 +128,8 @@ pub fn leaf(path: str) -> str {
 pub fn camel(words: str) -> str {
     let out = "";
     for part in words.replace("-", "_").split("_") {
-        if part.len() > 0 {
-            let first = part.chars()[0];
+        let first = part.char_at(0).or("");
+        if first != "" {
             out += first.to_upper() + part.slice(first.len(), part.len());
         }
     }

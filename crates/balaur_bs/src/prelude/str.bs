@@ -177,6 +177,23 @@ pub fn chars(text: str) -> [str] {
     out
 }
 
+pub fn char_at(text: str, index: int) -> str? {
+    let length = text.len();
+    if index < 0 || index >= length {
+        return nil;
+    }
+    let at = 0;
+    let remaining = index;
+    while remaining > 0 && at < length {
+        at += char_len(text, at);
+        remaining -= 1;
+    }
+    if at == length {
+        return nil;
+    }
+    part(text, at, at + char_len(text, at))
+}
+
 // An optional sign, then digits only; past an int's range is 0.
 pub fn parse_int(text: str) -> int {
     let trimmed = trim(text);

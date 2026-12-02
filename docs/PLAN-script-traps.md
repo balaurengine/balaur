@@ -32,6 +32,7 @@ to the caller. [Maps](language/030-types/maps.md) · [Errors and traps](language
    condition the caller needs to check. When many callers need the same
    guard, check whether a safe language operation would express it directly.
    Typed list `get` lets callers choose a fallback for an absent element.
+   String `char_at` reads one Unicode code point with the same fallback.
 3. **Carry rule IDs through existing diagnostics.** Reuse
    [compiler lints](../crates/balaur_bs/src/lib.rs) for
    [project checks](../crates/balaur/src/lib.rs) and

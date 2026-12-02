@@ -81,18 +81,26 @@ pub fn same(a: str, b: str) -> bool { a == b }
 
 ## Length and offsets
 
-`len()` counts bytes, and an offset is a byte offset. `chars()` splits by character. A string
-has no index: `s[0]` does not compile, so use `slice` or `chars`.
+`len()` counts bytes. `slice` takes byte offsets. `chars()` gives a list of Unicode code points,
+each as a string. `char_at(i)` finds one code point by following the same order as `chars()`.
+It stops at the requested index and skips building the list.
 
 ```bs
 pub fn bytes(s: str) -> int { s.len() }
 pub fn letters(s: str) -> int { s.chars().len() }
 pub fn cut(s: str, a: int, b: int) -> str { s.slice(a, b) }
+pub fn letter(s: str, i: int) -> str { s.char_at(i).or("?") }
 
 // bytes("héllo") == 6
 // letters("héllo") == 5
 // cut("hello", 1, 3) == "el"
 // cut("hello", 3, 99) == "lo"
+// letter("é🚀x", 0) == "é"
+// letter("é🚀x", 1) == "🚀"
+// letter("é🚀x", 2) == "x"
+// letter("é🚀x", 3) == "?"
+// letter("é🚀x", -1) == "?"
+// letter("", 0) == "?"
 ```
 
 `slice` is forgiving: an offset past the end stops at the end, and one inside a character moves
@@ -125,6 +133,7 @@ pub fn text(data: [int]) -> str { encoding::from_utf8(data).or("?") }
 | `split(sep)` | a list of the parts |
 | `split_once(sep)` | the two sides of the first match, or a list of one |
 | `chars()` | a list of one-character strings |
+| `char_at(i)` | the code point at zero-based index `i` as a string, or nil outside the string |
 | `trim()` | a copy without whitespace at the ends |
 | `to_upper()`, `to_lower()` | a copy in that case, for all of Unicode |
 | `without_marks()` | a copy decomposed as Unicode's NFD, less its combining marks: `"café"` is `"cafe"`, what a search compares |
