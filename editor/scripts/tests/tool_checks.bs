@@ -550,6 +550,8 @@ pub fn tiles_tool(state: &mut editor::State) {
     }
     selftest::check(tiles::paint(state, 0, 0, 3), "painting writes a cell");
     selftest::check(tiles::cell(state, 0, 0) == 3, "the cell holds the tile ({tiles::cell(state, 0, 0)})");
+    selftest::check(tiles::cell(state, 0, -1) == -1 && tiles::cell(state, -1, 0) == -1, "negative offsets read as empty cells");
+    selftest::check(tiles::cell(state, 0, 2) == -1 && tiles::cell(state, 2, 0) == -1, "offsets past either end read as empty cells");
     selftest::check(!tiles::paint(state, 0, 0, 3), "painting the same tile again changes nothing");
     selftest::check(util::map_or_empty(model::node(state, state.selected).authored("tilemap")["cells"])["rows"].kind() == "list", "the map is written back as rows of ids");
     selftest::check(tiles::paint(state, 0, 0, -1), "erasing writes an empty cell");

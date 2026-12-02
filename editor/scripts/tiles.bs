@@ -697,13 +697,12 @@ pub fn write_cells(state: &mut editor::State, cells: [Cell], tile: int, label: s
         high_y = util::int_max(high_y, at.y + 1);
     }
     let grown: [[int]] = [];
+    let empty: [int] = [];
     for row in low_y..high_y {
+        let old = rows.get(row - start.y).or(empty);
         let line: [int] = [];
         for column in low_x..high_x {
-            let row_offset = row - start.y;
-            let column_offset = column - start.x;
-            let held = if row_offset >= 0 && row_offset < rows.len() && column_offset >= 0 && column_offset < rows[row_offset].len() { rows[row_offset][column_offset] } else { -1 };
-            line.push(held);
+            line.push(old.get(column - start.x).or(-1));
         }
         grown.push(line);
     }
@@ -734,18 +733,9 @@ pub fn write_cells(state: &mut editor::State, cells: [Cell], tile: int, label: s
 
 /// The tile at a cell, or -1 for an empty one or one off the grid.
 pub fn cell(state: editor::State, column: int, row: int) -> int {
-    let rows = grid(state);
     let start = origin(state);
-    let row_offset = row - start.y;
-    let column_offset = column - start.x;
-    if row_offset < 0 || row_offset >= rows.len() {
-        return -1;
-    }
-    let line = rows[row_offset];
-    if column_offset < 0 || column_offset >= line.len() {
-        return -1;
-    }
-    line[column_offset]
+    let line = grid(state).get(row - start.y);
+    if line == nil { -1 } else { line.unwrap().get(column - start.x).or(-1) }
 }
 
 /// One cell. Every cell of one drag shares a history key, so the stroke is
