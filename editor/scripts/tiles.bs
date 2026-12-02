@@ -480,13 +480,13 @@ pub fn set_of(definition: any) -> Set? {
     let size = tile_extent(definition[asset_fields::TILE_SIZE]);
     let columns = definition["columns"].as_int();
     let texture = definition[panel_keys::TEXTURE].as_str();
-    if size[0] <= 0.0 || size[1] <= 0.0 || columns < 1 || texture == "" {
+    if size.x <= 0.0 || size.y <= 0.0 || columns < 1 || texture == "" {
         return nil;
     }
     Set {
         texture: texture,
-        width: size[0],
-        height: size[1],
+        width: size.x,
+        height: size.y,
         columns: columns,
         spacing: gap(definition, "spacing"),
         margin: gap(definition, "margin"),
@@ -495,12 +495,12 @@ pub fn set_of(definition: any) -> Set? {
 
 /// `tile_size` as a width and a height: a number is a square tile, a pair is
 /// a sheet whose tiles are not one. The same two forms the engine reads.
-fn tile_extent(size: any) -> [float] {
+fn tile_extent(size: any) -> Vec2 {
     if size.kind() == types::KIND_LIST && size.len() >= 2 {
-        return [size[0].as_float(), size[1].as_float()];
+        return vec2(size[0].as_float(), size[1].as_float());
     }
     let edge = size.as_float();
-    return [edge, edge];
+    vec2(edge, edge)
 }
 
 /// A gutter or a border in sheet pixels, zero when the sheet names none.
@@ -615,14 +615,14 @@ pub fn frame(state: editor::State) -> Frame? {
     }
 }
 
-fn to_local(frame: Frame, world_x: float, world_y: float) -> [float] {
+fn to_local(frame: Frame, world_x: float, world_y: float) -> Vec2 {
     let offset_x = world_x - frame.x;
     let offset_y = world_y - frame.y;
     let turned_x = frame.cosine * offset_x + frame.sine * offset_y;
     let turned_y = -frame.sine * offset_x + frame.cosine * offset_y;
     let divisor_x = if math::abs(frame.scale_x) > 1e-6 { frame.scale_x } else { 1.0 };
     let divisor_y = if math::abs(frame.scale_y) > 1e-6 { frame.scale_y } else { 1.0 };
-    return [turned_x / divisor_x, turned_y / divisor_y];
+    vec2(turned_x / divisor_x, turned_y / divisor_y)
 }
 
 fn to_world(frame: Frame, local_x: float, local_y: float) -> [float] {
@@ -635,7 +635,7 @@ fn to_world(frame: Frame, local_x: float, local_y: float) -> [float] {
 /// grid is still a cell: painting there is what grows the map.
 pub fn cell_at(state: editor::State, frame: Frame, world_x: float, world_y: float) -> Cell {
     let local = to_local(frame, world_x, world_y);
-    Cell { x: math::floor(local[0] / frame.tile_width) as int, y: math::floor(-local[1] / frame.tile_height) as int }
+    Cell { x: math::floor(local.x / frame.tile_width) as int, y: math::floor(-local.y / frame.tile_height) as int }
 }
 
 /// The coordinate of the map's first stored cell.

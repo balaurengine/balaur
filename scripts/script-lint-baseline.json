@@ -551,7 +551,7 @@
     "scripts/tiles.bs": {
       "integer-division": 3,
       "invalid-node": 4,
-      "list-bounds": 22,
+      "list-bounds": 18,
       "optional-unwrap": 1
     },
     "scripts/tilesetedit.bs": {

@@ -536,6 +536,12 @@ pub fn tiles_tool(state: &mut editor::State) {
     selftest::check(tiles::editable(state), "a node with a tilemap is paintable");
     let set = tiles::tileset(state);
     selftest::check(set != nil, "the inline tile set is read off the node");
+    let rectangular = tiles::set_of({ "texture": "assets/cursor.png", "tile_size": [16, 24], "columns": 4 });
+    selftest::check(rectangular != nil, "a rectangular tile set is accepted");
+    if rectangular != nil {
+        let rect = tiles::tile_rect(rectangular.unwrap(), 0);
+        selftest::check(rect == [0.0, 0.0, 16.0, 24.0], "the tile set keeps distinct width and height");
+    }
     // What the pointer does: a world point in a cell comes back as that cell.
     // Cell 0,0 has its top-left corner on the node, so (0.5, -0.5) is the
     // middle of it and (-0.5, 0.5) is the cell up and to the left.
