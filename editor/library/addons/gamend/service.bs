@@ -4,6 +4,7 @@
 const NAME: str = "GamendClient";
 const SCRIPT: str = "addons/gamend/service.bs";
 const LOCAL: str = "local";
+const SERVICE_TAG: str = "gamend_service";
 
 pub class Service {
     node: Node,
@@ -43,12 +44,33 @@ pub class Service {
 
 /// The client's state.
 internal fn get() -> Service {
-    let at = scene::root().get_node(NAME);
-    if !at.is_valid() {
-        at = scene::root().add_child(NAME);
-        at.add_tag(LOCAL);
-        at.attach_script(SCRIPT);
+    let root = scene::root();
+    let at = root.get_node(NAME);
+    if at.is_valid() {
+        let found: Service? = at.script;
+        if found != nil {
+            return found.unwrap();
+        }
     }
-    let found: Service? = at.script;
+    for child in root.children() {
+        if child.has_tag(SERVICE_TAG) {
+            let found: Service? = child.script;
+            if found != nil {
+                return found.unwrap();
+            }
+        }
+    }
+    let name = NAME;
+    let suffix = 2;
+    while root.get_node(name).is_valid() {
+        name = NAME + "{suffix}";
+        suffix += 1;
+    }
+    let made = root.add_child(name);
+    made.add_tag(LOCAL);
+    made.add_tag(SERVICE_TAG);
+    made.attach_script(SCRIPT);
+    let found: Service? = made.script;
+    // expect-lint optional-unwrap a successful attach of service.bs creates a Service
     found.unwrap()
 }

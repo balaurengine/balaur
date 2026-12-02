@@ -603,9 +603,6 @@
     "addons/gamend/logs.bs": {
       "list-bounds": 1
     },
-    "addons/gamend/service.bs": {
-      "optional-unwrap": 1
-    },
     "scripts/click_to_move.bs": {
       "invalid-node": 4
     },

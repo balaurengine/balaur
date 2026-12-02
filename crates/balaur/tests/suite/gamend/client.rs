@@ -149,6 +149,31 @@ impl Scenario {
 }
 
 #[test]
+fn gamend_keeps_its_session_when_a_scene_node_has_the_service_name() {
+    let source = r#"
+use addons::gamend::auth;
+
+pub class Scenario { node: Node }
+impl Scenario {
+    pub fn init() {
+        let root = scene::root();
+        let name = "GamendClient";
+        let conflict = root.add_child(name);
+        auth::restore({ "user_id": "u1", "access_token": "a" });
+        let kept_node = root.get_node(name) == conflict;
+        conflict.free();
+        log::info("session survived {kept_node} {auth::signed_in()}");
+    }
+}
+"#;
+    run_with_addon(
+        source,
+        &["session survived true true"],
+        Duration::from_secs(20),
+    );
+}
+
+#[test]
 fn a_run_from_the_sources_talks_to_the_local_server_until_someone_picks() {
     if std::env::var_os("GAMEND_URL").is_some() {
         return;
