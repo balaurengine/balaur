@@ -459,6 +459,11 @@ pub fn palette_step(state: &mut editor::State) {
         palette::fill(state);
         selftest::check(state.show_input == (overlay == (turn == 1)), "Enter on 'input overlay' toggles the overlay (turn {turn})");
     }
+    shell::open_palette(state, "input overlay");
+    palette::picked(state, "-1");
+    selftest::check(state.palette && state.show_input == overlay, "an unknown row leaves the palette open");
+    palette::picked(state, "0");
+    selftest::check(!state.palette && state.show_input != overlay, "picking the first row runs its command and closes the palette");
     let chips: [str] = [];
     for key in ["KeyA", "Digit7", "ArrowUp", "ShiftRight", "Backslash", "PageDown", "F5", "NumpadAdd"] {
         chips.push(inputview::chip_of(key));

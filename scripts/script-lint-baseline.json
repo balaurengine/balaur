@@ -204,9 +204,6 @@
       "invalid-node": 12,
       "list-bounds": 37
     },
-    "scripts/palette.bs": {
-      "list-bounds": 2
-    },
     "scripts/panels/assets.bs": {
       "ignored-failure-result": 1,
       "invalid-node": 32,

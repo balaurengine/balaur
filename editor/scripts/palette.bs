@@ -238,9 +238,8 @@ pub fn fill(state: &mut editor::State) {
         }
     }
     let rows: [ui::Item] = [];
-    for at in 0..matched.len() {
-        let line = matched[at];
-        rows.push(ui::Item { label: line.label, icon: line.icon, note: line.key, key: "{at}" });
+    for line in matched {
+        rows.push(ui::Item { label: line.label, icon: line.icon, note: line.key, key: "{rows.len()}" });
     }
     let field: any = {
         fields::MARK: icons::ui(icons::SEARCH),
@@ -252,15 +251,15 @@ pub fn fill(state: &mut editor::State) {
 
 /// A row picked, by its place among the matches: it runs, and the palette shuts.
 pub fn picked(state: &mut editor::State, key: str) {
-    let matched = matches(state);
-    for at in 0..matched.len() {
+    let at = 0;
+    for line in matches(state) {
         if "{at}" == key {
-            let line = matched[at];
             let run = line.run;
             run(state, line.data);
             shell::close_palette(state);
             return;
         }
+        at += 1;
     }
 }
 
