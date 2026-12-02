@@ -51,6 +51,7 @@ pub(crate) enum Site {
     MapUpdate,
     MapSet,
     MapLiteral,
+    LocalFieldWrite,
     MapHas,
     ListIndex,
     BoundedLoopIndex,
@@ -146,6 +147,14 @@ pub(crate) fn check(src: &str, rules: &[String], sites: &Sites) -> Vec<ScriptLin
     found
 }
 
+fn local_field_root(expr: &Expr) -> Option<&str> {
+    match &expr.kind {
+        ExprKind::Var(name) => Some(name),
+        ExprKind::Field(base, _) => local_field_root(base),
+        _ => None,
+    }
+}
+
 struct Check<'a> {
     sites: &'a Sites,
     rules: &'a [String],
@@ -198,37 +207,7 @@ impl Check<'_> {
                 state.bind(name, init, self.site(init, Site::MapLiteral), self.sites);
             }
             StmtKind::Assign { target, op, value } => {
-                self.expr(target, state);
-                if self.sites.checks.contains(&(stmt.pos, Site::MapUpdate)) {
-                    self.finding(
-                        stmt.pos,
-                        MAP_UPDATE,
-                        state.present(target),
-                        "map update needs an existing key",
-                    );
-                }
-                let before_value = state.writes;
-                self.expr(value, state);
-                if self
-                    .sites
-                    .checks
-                    .contains(&(stmt.pos, Site::IntegerDivision))
-                {
-                    self.division(stmt.pos, *op, target, value, state);
-                }
-                if let ExprKind::Var(name) = &target.kind {
-                    if op.is_none() {
-                        state.bind(name, value, self.site(value, Site::MapLiteral), self.sites);
-                    } else {
-                        state.forget(name);
-                    }
-                } else {
-                    let same_key = before_value == state.writes;
-                    state.clear();
-                    if same_key && self.sites.checks.contains(&(stmt.pos, Site::MapSet)) {
-                        state.record_presence(target, true);
-                    }
-                }
+                self.assign(stmt.pos, target, *op, value, state);
             }
             StmtKind::Expr(expr) => {
                 if self.site(expr, Site::CheckedResult) {
@@ -289,6 +268,47 @@ impl Check<'_> {
                 state.reachable = false;
             }
             StmtKind::Break | StmtKind::Continue => state.reachable = false,
+        }
+    }
+
+    fn assign(
+        &mut self,
+        pos: Pos,
+        target: &Expr,
+        op: Option<BinOp>,
+        value: &Expr,
+        state: &mut State,
+    ) {
+        self.expr(target, state);
+        if self.sites.checks.contains(&(pos, Site::MapUpdate)) {
+            self.finding(
+                pos,
+                MAP_UPDATE,
+                state.present(target),
+                "map update needs an existing key",
+            );
+        }
+        let before_value = state.writes;
+        self.expr(value, state);
+        if self.sites.checks.contains(&(pos, Site::IntegerDivision)) {
+            self.division(pos, op, target, value, state);
+        }
+        if let ExprKind::Var(name) = &target.kind {
+            if op.is_none() {
+                state.bind(name, value, self.site(value, Site::MapLiteral), self.sites);
+            } else {
+                state.forget(name);
+            }
+        } else if self.sites.checks.contains(&(pos, Site::LocalFieldWrite))
+            && let Some(name) = local_field_root(target)
+        {
+            state.forget(name);
+        } else {
+            let same_key = before_value == state.writes;
+            state.clear();
+            if same_key && self.sites.checks.contains(&(pos, Site::MapSet)) {
+                state.record_presence(target, true);
+            }
         }
     }
 

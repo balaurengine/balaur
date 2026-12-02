@@ -479,3 +479,21 @@ pub fn checked(rows: [int], at: int) -> int {
 ";
     assert_eq!(findings(source), [(5, LIST_BOUNDS, false)]);
 }
+
+#[test]
+fn writing_a_local_record_field_keeps_guards_about_other_values() {
+    let source = r"pub struct Stock { count: int, rows: [int], }
+pub fn guarded(rows: [int]) -> int {
+    let stock = Stock { count: 0, rows: [] };
+    if rows.len() == 0 { return 0; }
+    stock.count += 1;
+    rows[0]
+}
+pub fn replaced(stock: Stock) -> int {
+    if stock.rows.len() == 0 { return 0; }
+    stock.rows = [];
+    stock.rows[0]
+}
+";
+    assert_eq!(findings(source), [(11, LIST_BOUNDS, false)]);
+}

@@ -139,6 +139,9 @@ impl FnGen<'_> {
             return Ok(());
         }
         if let Some(lv) = self.place(target)? {
+            if matches!(target.kind, ExprKind::Field(..)) {
+                self.trap_site(pos, crate::trap_lint::Site::LocalFieldWrite);
+            }
             if lv.slots.iter().any(|slot| self.lent_slots.contains(slot)) {
                 return err(pos, "a parameter lent to the prelude cannot be assigned");
             }

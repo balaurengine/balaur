@@ -101,8 +101,7 @@
     },
     "scripts/form.bs": {
       "invalid-node": 2,
-      "list-bounds": 5,
-      "optional-unwrap": 1
+      "list-bounds": 5
     },
     "scripts/frame.bs": {
       "integer-division": 1,
@@ -464,7 +463,7 @@
     "scripts/statemachine.bs": {
       "ignored-failure-result": 1,
       "invalid-node": 5,
-      "list-bounds": 9,
+      "list-bounds": 8,
       "optional-unwrap": 4
     },
     "scripts/strip.bs": {
@@ -605,7 +604,7 @@
   },
   "balaur-library": {
     "addons/gamend/logs.bs": {
-      "list-bounds": 5
+      "list-bounds": 4
     },
     "addons/gamend/service.bs": {
       "optional-unwrap": 1

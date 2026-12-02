@@ -434,8 +434,9 @@ fn fold(sink: &mut Sink, line: Line) -> bool {
     if last.message != line.message || last.level != line.level || last.category != line.category || last.lobby_id != line.lobby_id {
         return false;
     }
-    sink.pending[count - 1].repeat += 1;
-    sink.pending[count - 1].at = line.at;
+    last.repeat += 1;
+    last.at = line.at;
+    sink.pending[count - 1] = last;
     true
 }
 
