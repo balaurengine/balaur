@@ -28,8 +28,9 @@ pub(crate) const NATIVES: [(&str, &str); 3] = [
     ),
 ];
 
-const ARRAY: [(&str, &str); 5] = [
+const ARRAY: [(&str, &str); 6] = [
     (words::methods::LEN, "fn len() -> int"),
+    (words::methods::GET, "fn get(index: int) -> element?"),
     (words::methods::PUSH, "fn push(value)"),
     (words::methods::POP, "fn pop() -> element"),
     (words::methods::INSERT, "fn insert(index: int, value)"),
@@ -168,6 +169,7 @@ impl Scope<'_> {
             Recv::Ty(Ty::Any) => prelude_ret(words::keywords::ANY, name)?,
             Recv::Ty(Ty::Array(t)) => match name {
                 words::methods::LEN => Ty::Int,
+                words::methods::GET => Ty::Optional(t.clone()),
                 words::methods::POP | words::methods::REMOVE => (**t).clone(),
                 _ => Ty::Void,
             },

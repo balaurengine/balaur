@@ -47,12 +47,15 @@ pub fn bumped() -> [int] {
 | Method | Does |
 | --- | --- |
 | `len()` | answers how many elements there are |
+| `get(i)` | answers the element as `T?`, or nil when the index is out of range |
 | `push(v)` | adds to the end |
 | `pop()` | takes off the end and answers it; traps when empty |
 | `insert(i, v)` | puts `v` at `i`, moving the rest up; `i` may be `len()` |
 | `remove(i)` | takes out `i`, moving the rest down, and answers it |
 | `extend(other)` | adds every element of another list |
 | `sort()` | puts numbers or strings in order |
+
+Use `get(i).or(default)` when a missing element has a fallback.
 
 If evaluating the value for `insert` shrinks the list, the index still
 needs to be in range after evaluation.

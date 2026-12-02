@@ -1,5 +1,5 @@
 use super::Kind;
-use super::func::{FnGen, R, RefPlace, err, show};
+use super::func::{Addr, FnGen, MemPlace, R, RefPlace, err, show};
 use super::lend::Taker;
 use super::rt::{load, mem, store};
 use crate::Error;
@@ -709,6 +709,13 @@ impl FnGen<'_> {
                 self.emit([I::LocalGet(a), I::I32Load(mem(4, 2)), I::I64ExtendI32U]);
                 Ty::Int
             }
+            methods::GET => {
+                let [index] = args else {
+                    return err(pos, "`get` takes one index");
+                };
+                self.trap_site(pos, crate::trap_lint::Site::Read);
+                self.array_get(a, &et, esz, index, pos)?
+            }
             methods::PUSH => {
                 if args.len() != 1 {
                     return err(pos, "`push` takes one value");
@@ -776,7 +783,7 @@ impl FnGen<'_> {
                 return err(
                     pos,
                     format!(
-                        "arrays have `len`, `push`, `pop`, `insert` and `remove`, not `{name}`"
+                        "arrays have `len`, `get`, `push`, `pop`, `insert` and `remove`, not `{name}`"
                     ),
                 );
             }
@@ -867,6 +874,38 @@ impl FnGen<'_> {
             I::I32Add,
             I::I32Store(mem(4, 2)),
         ]);
+    }
+
+    fn array_get(&mut self, a: u32, et: &Ty, esz: i32, index: &Expr, pos: Pos) -> R<Ty> {
+        let i = self.index_local(index)?;
+        let optional = Ty::Optional(Box::new(et.clone()));
+        let results = self
+            .g
+            .slots(&optional)
+            .into_iter()
+            .map(|(slot, _)| slot)
+            .collect();
+        self.emit([
+            I::LocalGet(i),
+            I::LocalGet(a),
+            I::I32Load(mem(4, 2)),
+            I::I64ExtendI32U,
+            I::I64LtU,
+            I::If(BlockType::FunctionType(self.g.type_idx(vec![], results))),
+        ]);
+        let addr = self.element_at(a, i, esz);
+        self.mem_read(&MemPlace {
+            addr: Addr::Local(addr),
+            ty: et.clone(),
+            off: 0,
+            release: None,
+            stable: false,
+        });
+        self.e(I::I32Const(1));
+        self.e(I::Else);
+        self.nil_as(&optional, pos)?;
+        self.e(I::End);
+        Ok(optional)
     }
 
     // `xs.insert(i, v)`: what was at `i` and after moves up one.

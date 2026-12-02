@@ -29,7 +29,9 @@ to the caller. [Maps](language/030-types/maps.md) · [Errors and traps](language
    relevant mutations and across calls or `await` when shared state can
    change. Test both outcomes of a guard, a guard invalidated by mutation,
    and safe dynamic map reads. A finding should name the operation and the
-   condition the caller needs to check.
+   condition the caller needs to check. When many callers need the same
+   guard, check whether a safe language operation would express it directly.
+   Typed list `get` lets callers choose a fallback for an absent element.
 3. **Carry rule IDs through existing diagnostics.** Reuse
    [compiler lints](../crates/balaur_bs/src/lib.rs) for
    [project checks](../crates/balaur/src/lib.rs) and

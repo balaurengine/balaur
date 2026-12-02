@@ -467,3 +467,15 @@ pub fn never_evaluates_value() {
         [(3, LIST_BOUNDS, false), (11, LIST_BOUNDS, true)]
     );
 }
+
+#[test]
+fn safe_list_lookup_does_not_need_a_bounds_guard() {
+    let source = r"pub fn safe(rows: [int], at: int) -> int {
+    rows.get(at).or(0)
+}
+pub fn checked(rows: [int], at: int) -> int {
+    rows[at]
+}
+";
+    assert_eq!(findings(source), [(5, LIST_BOUNDS, false)]);
+}

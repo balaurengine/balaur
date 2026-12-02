@@ -1,0 +1,26 @@
+pub fn count(category: int, sub: int) -> int {
+    let counts = [[1, 2], [3]];
+    counts.get(category).or([]).get(sub).or(0)
+}
+
+pub fn saved() -> str {
+    let words = ["still held"];
+    let result = words.get(0);
+    words[0] = "changed";
+    result.or("")
+}
+
+pub fn nested_optionals(index: int) -> bool {
+    let values: [int?] = [nil];
+    values.get(index) != nil
+}
+
+// expect: count(0, 1) == 2
+// expect: count(1, 0) == 3
+// expect: count(-1, 0) == 0
+// expect: count(2, 0) == 0
+// expect: count(0, -1) == 0
+// expect: count(1, 1) == 0
+// expect: saved() == "still held"
+// expect: nested_optionals(0) == true
+// expect: nested_optionals(1) == false
