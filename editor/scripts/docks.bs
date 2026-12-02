@@ -725,8 +725,12 @@ pub fn shown_tabs(state: &mut editor::State, side: str) -> [any] {
             end = index;
         }
     }
+    let end_width = widths.get(end);
+    if end_width == nil {
+        return [];
+    }
     let start = end;
-    let used = widths[end];
+    let used = end_width.unwrap();
     while start > 0 && used + widths[start - 1] <= room {
         start -= 1;
         used += widths[start];

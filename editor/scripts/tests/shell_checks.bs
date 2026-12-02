@@ -493,6 +493,13 @@ pub fn menu_panels(state: &mut editor::State) {
         docks::toggle(state, id);
         selftest::check((docks::side_of(state, id) != nil) == was, "and {id} toggles back");
     }
+    let tabs = state.docks[sides::LEFT][dock_fields::TABS];
+    let width = state.layout[sides::LEFT][layout_fields::WIDTH];
+    state.docks[sides::LEFT][dock_fields::TABS] = [];
+    state.layout[sides::LEFT][layout_fields::WIDTH] = 0.0;
+    selftest::check(docks::shown_tabs(state, sides::LEFT).len() == 0, "an empty dock with no room shows no tabs");
+    state.docks[sides::LEFT][dock_fields::TABS] = tabs;
+    state.layout[sides::LEFT][layout_fields::WIDTH] = width;
     let resting = state.workspace;
     let titles: [str] = [];
     for workspace in [defs::WORKSPACE_SCENE, defs::WORKSPACE_SCRIPT, defs::WORKSPACE_PHYSICS, defs::WORKSPACE_ANIMATION, defs::WORKSPACE_UI] {

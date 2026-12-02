@@ -76,7 +76,7 @@
     },
     "scripts/docks.bs": {
       "invalid-node": 10,
-      "list-bounds": 5
+      "list-bounds": 4
     },
     "scripts/documents.bs": {
       "list-bounds": 1,
