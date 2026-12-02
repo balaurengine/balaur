@@ -608,15 +608,19 @@ fn started(sink: &mut Sink) -> bool {
     }
     sink.started_at = now;
     sink.run = core::run_id();
+    let recovered = sink.recovered;
+    sink.recovered = [];
+    for line in recovered {
+        if line.at == 0.0 {
+            line.at = now;
+        }
+        sink.recovered.push(line);
+    }
     // Read now rather than in `setup`: the log file opens after `init`.
     if !engine::target().editor {
         for line in previous_tail() {
+            line.at = now;
             sink.recovered.push(line);
-        }
-    }
-    for i in 0..sink.recovered.len() {
-        if sink.recovered[i].at == 0.0 {
-            sink.recovered[i].at = now;
         }
     }
     true

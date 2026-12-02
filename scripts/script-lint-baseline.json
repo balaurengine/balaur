@@ -600,9 +600,6 @@
     }
   },
   "balaur-library": {
-    "addons/gamend/logs.bs": {
-      "list-bounds": 1
-    },
     "scripts/click_to_move.bs": {
       "invalid-node": 4
     },
