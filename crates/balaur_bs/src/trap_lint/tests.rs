@@ -537,3 +537,90 @@ pub fn empty_literal() -> str { "".chars()[0] }
         ]
     );
 }
+
+#[test]
+fn positive_node_predicates_prove_liveness_until_the_handle_can_change() {
+    let source = r#"pub fn guarded(node: Node) {
+    if !node.has_component("widget") { return; }
+    node.set_visible(true);
+}
+pub fn tagged(node: Node) {
+    if node.has_tag("panel") { node.set_visible(true); }
+}
+pub fn checked(node: Node) {
+    if node.is_valid() && !node.has_component("widget") { node.set_visible(true); }
+}
+pub fn absent(node: Node) {
+    if !node.has_tag("panel") { node.set_visible(true); }
+}
+fn replace(node: &mut Node) -> str { node = nil; "panel" }
+pub fn changed(node: Node) {
+    let at = node;
+    if at.has_tag(replace(at)) { at.set_visible(true); }
+}
+pub fn freed(node: Node) {
+    if node.has_tag("panel") {
+        node.free();
+        node.set_visible(true);
+    }
+}
+"#;
+    let mut options = Options::default();
+    for (name, args, ret) in [
+        ("has_tag", vec![Ty::Node, Ty::Str], Ty::Bool),
+        ("has_component", vec![Ty::Node, Ty::Str], Ty::Bool),
+        ("is_valid", vec![Ty::Node], Ty::Bool),
+        ("set_visible", vec![Ty::Node, Ty::Bool], Ty::Void),
+        ("free", vec![Ty::Node], Ty::Void),
+    ] {
+        options.host.functions.push(HostSignature {
+            key: format!("node.{name}"),
+            params: args,
+            ret,
+            is_async: false,
+            editor: false,
+        });
+    }
+    let findings = all(source, &options)
+        .into_iter()
+        .map(|one| (one.pos.line, one.code, one.definite))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        findings,
+        [
+            (12, INVALID_NODE, false),
+            (17, INVALID_NODE, false),
+            (22, INVALID_NODE, false)
+        ]
+    );
+}
+
+#[test]
+fn a_successful_visibility_read_guards_later_uses() {
+    let source = r"pub fn twice(node: Node) -> bool {
+    if !node.visible() { return false; }
+    node.visible()
+}
+pub fn missing() -> bool {
+    let node: Node = nil;
+    node.visible();
+    node.visible()
+}
+";
+    let mut options = Options::default();
+    options.host.functions.push(HostSignature {
+        key: "node.visible".into(),
+        params: vec![Ty::Node],
+        ret: Ty::Bool,
+        is_async: false,
+        editor: false,
+    });
+    let findings = all(source, &options)
+        .into_iter()
+        .map(|one| (one.pos.line, one.code, one.definite))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        findings,
+        [(2, INVALID_NODE, false), (7, INVALID_NODE, true)]
+    );
+}

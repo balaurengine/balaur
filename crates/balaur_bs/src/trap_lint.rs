@@ -64,6 +64,8 @@ pub(crate) enum Site {
     StringLen,
     IntegerDivision,
     NodeValid,
+    NodePresence,
+    LiveNodeRead,
     NodeMethod,
     NodeComponent,
     CheckedResult,
@@ -81,10 +83,10 @@ pub(crate) struct Sites {
 pub(crate) fn node_method(name: &str) -> Option<Site> {
     match name {
         host_calls::IS_VALID => Some(Site::NodeValid),
+        host_calls::HAS_COMPONENT | host_calls::HAS_TAG => Some(Site::NodePresence),
+        host_calls::VISIBLE => Some(Site::LiveNodeRead),
         host_calls::PATCH_COMPONENT => Some(Site::CheckedResult),
-        host_calls::VISIBLE | host_calls::SET_VISIBLE | host_calls::SET_NAME => {
-            Some(Site::NodeMethod)
-        }
+        host_calls::SET_VISIBLE | host_calls::SET_NAME => Some(Site::NodeMethod),
         _ => None,
     }
 }
@@ -94,6 +96,7 @@ pub(crate) fn reads_node(name: &str) -> bool {
         name,
         host_calls::CHILDREN
             | host_calls::GET_NODE
+            | host_calls::HAS_COMPONENT
             | host_calls::HAS_TAG
             | host_calls::NAME
             | host_calls::PARENT
@@ -456,13 +459,17 @@ impl Check<'_> {
                 "pop needs a nonempty list",
             );
         }
-        if self.site(expr, Site::NodeMethod) {
+        let live_read = self.site(expr, Site::LiveNodeRead);
+        if live_read || self.site(expr, Site::NodeMethod) {
             self.finding(
                 expr.pos,
                 INVALID_NODE,
                 state.valid(base),
                 "node operation needs a valid handle",
             );
+        }
+        if live_read && let Some(node) = Term::of(base) {
+            state.assume_valid(node, true);
         }
         self.component(expr, base, state);
         if ![
@@ -583,19 +590,21 @@ impl Check<'_> {
                 (no, yes)
             }
             _ => {
+                let before_test = state.writes;
                 self.expr(expr, &mut state);
                 if !state.reachable {
                     return (state.clone(), state);
                 }
                 let mut yes = state.clone();
-                self.assume(expr, &mut yes, true);
-                self.assume(expr, &mut state, false);
+                let receiver_unchanged = state.writes == before_test;
+                self.assume(expr, &mut yes, true, receiver_unchanged);
+                self.assume(expr, &mut state, false, receiver_unchanged);
                 (yes, state)
             }
         }
     }
 
-    fn assume(&self, expr: &Expr, state: &mut State, truth: bool) {
+    fn assume(&self, expr: &Expr, state: &mut State, truth: bool, receiver_unchanged: bool) {
         match &expr.kind {
             ExprKind::Bool(value) => state.reachable = *value == truth,
             ExprKind::Bin(op, left, right) => {
@@ -611,6 +620,13 @@ impl Check<'_> {
             ExprKind::Method(base, _, _) if self.site(expr, Site::NodeValid) => {
                 if let Some(node) = Term::of(base) {
                     state.assume_valid(node, truth);
+                }
+            }
+            ExprKind::Method(base, _, _)
+                if truth && receiver_unchanged && self.site(expr, Site::NodePresence) =>
+            {
+                if let Some(node) = Term::of(base) {
+                    state.assume_valid(node, true);
                 }
             }
             _ => {}

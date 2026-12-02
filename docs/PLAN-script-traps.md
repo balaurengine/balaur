@@ -77,7 +77,8 @@ The first rules are listed in [Errors and traps](language/100-errors.md#checking
 Compiler sites distinguish typed operations from dynamic reads. Facts follow
 local branches and guards. A counted loop retains facts about locals its
 body leaves alone. A nonempty string gives `chars()` at least one entry.
-Calls with unknown effects and suspension clear facts,
+Finding a node's tag or component, or reading its visibility, establishes
+that the node is live. Calls with unknown effects and suspension clear facts,
 so a guard in a helper or an invariant across containers can still produce
 a finding.
 

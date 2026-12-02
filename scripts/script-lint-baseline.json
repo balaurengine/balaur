@@ -1,7 +1,7 @@
 {
   "angrynerds": {
     "scripts/game.bs": {
-      "invalid-node": 14
+      "invalid-node": 12
     }
   },
   "balaur-editor": {
@@ -9,7 +9,7 @@
       "optional-unwrap": 1
     },
     "scripts/anim.bs": {
-      "invalid-node": 12,
+      "invalid-node": 9,
       "list-bounds": 1,
       "optional-unwrap": 5
     },
@@ -18,7 +18,7 @@
       "list-bounds": 21
     },
     "scripts/arrange.bs": {
-      "invalid-node": 3,
+      "invalid-node": 2,
       "list-bounds": 14,
       "optional-unwrap": 1
     },
@@ -87,7 +87,6 @@
       "optional-unwrap": 2
     },
     "scripts/dropin.bs": {
-      "invalid-node": 1,
       "optional-unwrap": 1
     },
     "scripts/events.bs": {
@@ -100,7 +99,7 @@
       "optional-unwrap": 5
     },
     "scripts/form.bs": {
-      "invalid-node": 2,
+      "invalid-node": 1,
       "list-bounds": 5
     },
     "scripts/frame.bs": {
@@ -117,12 +116,12 @@
       "list-bounds": 80
     },
     "scripts/gizmo.bs": {
-      "invalid-node": 12,
+      "invalid-node": 10,
       "list-bounds": 202,
       "optional-unwrap": 1
     },
     "scripts/gizmo2d.bs": {
-      "invalid-node": 8,
+      "invalid-node": 6,
       "list-bounds": 108,
       "optional-unwrap": 2
     },
@@ -181,7 +180,7 @@
       "optional-unwrap": 1
     },
     "scripts/model.bs": {
-      "invalid-node": 13,
+      "invalid-node": 12,
       "list-bounds": 5,
       "optional-unwrap": 4
     },
@@ -196,7 +195,7 @@
       "optional-unwrap": 2
     },
     "scripts/onion.bs": {
-      "invalid-node": 6,
+      "invalid-node": 5,
       "list-bounds": 32,
       "optional-unwrap": 1
     },
@@ -401,7 +400,7 @@
       "list-bounds": 3
     },
     "scripts/ragdoll.bs": {
-      "invalid-node": 8,
+      "invalid-node": 7,
       "list-bounds": 11
     },
     "scripts/recipes.bs": {
@@ -409,9 +408,9 @@
       "list-bounds": 23
     },
     "scripts/rig.bs": {
-      "invalid-node": 34,
+      "invalid-node": 30,
       "list-bounds": 89,
-      "optional-unwrap": 4
+      "optional-unwrap": 3
     },
     "scripts/rigsection.bs": {
       "list-bounds": 5
@@ -421,7 +420,7 @@
     },
     "scripts/sceneedit.bs": {
       "ignored-failure-result": 2,
-      "invalid-node": 7,
+      "invalid-node": 6,
       "list-bounds": 7,
       "optional-unwrap": 2
     },
@@ -459,7 +458,7 @@
     },
     "scripts/statemachine.bs": {
       "ignored-failure-result": 1,
-      "invalid-node": 5,
+      "invalid-node": 4,
       "list-bounds": 8,
       "optional-unwrap": 4
     },
@@ -485,11 +484,11 @@
       "list-bounds": 4
     },
     "scripts/tests/frame_checks.bs": {
-      "invalid-node": 11,
+      "invalid-node": 8,
       "list-bounds": 5
     },
     "scripts/tests/machine_checks.bs": {
-      "invalid-node": 7,
+      "invalid-node": 6,
       "list-bounds": 15,
       "optional-unwrap": 6
     },
@@ -517,18 +516,18 @@
       "optional-unwrap": 4
     },
     "scripts/tests/shell_checks.bs": {
-      "invalid-node": 26,
+      "invalid-node": 22,
       "list-bounds": 10,
       "optional-unwrap": 5
     },
     "scripts/tests/tool_checks.bs": {
-      "invalid-node": 17,
+      "invalid-node": 14,
       "list-bounds": 9,
       "optional-unwrap": 5
     },
     "scripts/tests/viewport_checks.bs": {
       "integer-division": 2,
-      "invalid-node": 11,
+      "invalid-node": 10,
       "list-bounds": 79,
       "optional-unwrap": 7
     },
