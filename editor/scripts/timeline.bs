@@ -453,9 +453,10 @@ fn toggle_chip(state: &mut editor::State, name: str) {
 // The rename field over the picker, holding the clip's name, with the keyboard.
 fn start_rename(state: &mut editor::State) {
     state.anim.renaming = true;
+    let name = animedit::shown_name(state);
     let field = scene::root().get_node(HEAD + "/RenameField");
     if field.is_valid() {
-        field.widget.text = animedit::shown_name(state);
+        field.widget.text = name;
         field.set_visible(true);
         ui::set_focus(field);
     }

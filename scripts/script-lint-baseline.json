@@ -60,7 +60,7 @@
     "scripts/curves.bs": {
       "ignored-failure-result": 2,
       "invalid-node": 6,
-      "list-bounds": 25
+      "list-bounds": 23
     },
     "scripts/defs.bs": {
       "list-bounds": 3
@@ -109,7 +109,7 @@
     },
     "scripts/geobrush.bs": {
       "integer-division": 6,
-      "list-bounds": 128
+      "list-bounds": 126
     },
     "scripts/geometry.bs": {
       "invalid-node": 4,
@@ -122,7 +122,7 @@
     },
     "scripts/gizmo2d.bs": {
       "invalid-node": 6,
-      "list-bounds": 108,
+      "list-bounds": 102,
       "optional-unwrap": 2
     },
     "scripts/history.bs": {
@@ -181,7 +181,7 @@
     },
     "scripts/model.bs": {
       "invalid-node": 12,
-      "list-bounds": 5,
+      "list-bounds": 2,
       "optional-unwrap": 4
     },
     "scripts/modelmaterial.bs": {
@@ -390,7 +390,7 @@
     "scripts/polygon.bs": {
       "invalid-node": 4,
       "list-bounds": 46,
-      "optional-unwrap": 12
+      "optional-unwrap": 11
     },
     "scripts/polygonchips.bs": {
       "invalid-node": 9,
@@ -409,7 +409,7 @@
     },
     "scripts/rig.bs": {
       "invalid-node": 30,
-      "list-bounds": 89,
+      "list-bounds": 87,
       "optional-unwrap": 3
     },
     "scripts/rigsection.bs": {
@@ -420,7 +420,7 @@
     },
     "scripts/sceneedit.bs": {
       "ignored-failure-result": 2,
-      "invalid-node": 6,
+      "invalid-node": 4,
       "list-bounds": 7,
       "optional-unwrap": 2
     },
@@ -439,7 +439,7 @@
     },
     "scripts/sheetedit.bs": {
       "integer-division": 1,
-      "list-bounds": 45
+      "list-bounds": 42
     },
     "scripts/shell.bs": {
       "list-bounds": 15
@@ -489,7 +489,7 @@
     },
     "scripts/tests/machine_checks.bs": {
       "invalid-node": 6,
-      "list-bounds": 15,
+      "list-bounds": 14,
       "optional-unwrap": 6
     },
     "scripts/tests/panel_checks.bs": {
@@ -502,7 +502,7 @@
     },
     "scripts/tests/project_checks.bs": {
       "invalid-node": 3,
-      "list-bounds": 8,
+      "list-bounds": 6,
       "optional-unwrap": 6
     },
     "scripts/tests/rig_checks.bs": {
@@ -528,7 +528,7 @@
     "scripts/tests/viewport_checks.bs": {
       "integer-division": 2,
       "invalid-node": 10,
-      "list-bounds": 79,
+      "list-bounds": 78,
       "optional-unwrap": 7
     },
     "scripts/textedit.bs": {
@@ -551,7 +551,7 @@
     },
     "scripts/tilesetedit.bs": {
       "integer-division": 2,
-      "list-bounds": 84,
+      "list-bounds": 80,
       "optional-unwrap": 1
     },
     "scripts/timeline.bs": {
@@ -602,7 +602,7 @@
       "invalid-node": 4
     },
     "scripts/first_person.bs": {
-      "invalid-node": 9
+      "invalid-node": 8
     },
     "scripts/follow.bs": {
       "invalid-node": 3

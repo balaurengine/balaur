@@ -990,23 +990,22 @@ pub fn expects(state: &mut editor::State, name: str) -> any {
 /// without a transform is given one. History is the caller's, because a drag
 /// records once at its start and then writes every frame.
 pub fn set_transform(state: &mut editor::State, row: int, parts: rig::Parts) {
+    let position = util::vec3_of(parts.position);
+    let rotation = util::vec3_of(parts.rotation_euler);
+    let scale = util::vec3_of(parts.scale);
     let target = node(state, row);
     if !target.is_valid() {
         return;
     }
-    if parts.position.len() > 0 {
-        target.transform.position = as_vector(parts.position);
+    if position != nil {
+        target.transform.position = position.unwrap();
     }
-    if parts.rotation_euler.len() > 0 {
-        target.transform.rotation_euler = as_vector(parts.rotation_euler);
+    if rotation != nil {
+        target.transform.rotation_euler = rotation.unwrap();
     }
-    if parts.scale.len() > 0 {
-        target.transform.scale = as_vector(parts.scale);
+    if scale != nil {
+        target.transform.scale = scale.unwrap();
     }
-}
-
-fn as_vector(values: [float]) -> Vec3 {
-    vec3(values[0], values[1], values[2])
 }
 
 /// One of the transform's vectors as the scene asked for it, else as the node

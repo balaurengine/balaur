@@ -101,6 +101,7 @@ pub(super) struct State {
     facts: Vec<Fact>,
     pub(super) reachable: bool,
     pub(super) writes: u64,
+    pub(super) effects: u64,
 }
 
 impl Default for State {
@@ -109,6 +110,7 @@ impl Default for State {
             facts: vec![],
             reachable: true,
             writes: 0,
+            effects: 0,
         }
     }
 }
@@ -116,7 +118,15 @@ impl Default for State {
 impl State {
     pub(super) fn clear(&mut self) {
         self.writes += 1;
+        self.effects += 1;
         self.facts.clear();
+    }
+
+    pub(super) fn write_heap(&mut self) {
+        // Heap writes cannot replace a node handle already held in a local slot.
+        self.writes += 1;
+        self.facts
+            .retain(|fact| matches!(fact, Fact::Valid(Term::Name(_), _)));
     }
 
     pub(super) fn forget(&mut self, name: &str) {
@@ -135,6 +145,7 @@ impl State {
         }
         if other.reachable {
             self.writes = self.writes.max(other.writes);
+            self.effects = self.effects.max(other.effects);
             self.facts.retain(|fact| other.facts.contains(fact));
         }
         self

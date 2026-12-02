@@ -624,3 +624,90 @@ pub fn missing() -> bool {
         [(2, INVALID_NODE, false), (7, INVALID_NODE, true)]
     );
 }
+
+#[test]
+fn component_writes_check_the_captured_node_after_evaluating_the_value() {
+    let source = r"fn erase(node: Node) -> float {
+    node.free();
+    10.0
+}
+pub fn plain(node: Node) {
+    if node.is_valid() { node.widget.width = erase(node); }
+}
+pub fn compound(node: Node) {
+    if node.is_valid() { node.widget.width += erase(node); }
+}
+pub fn local(node: Node) {
+    if node.is_valid() {
+        node.widget.width = if true { let width = 9.0; width + 1.0 } else { 0.0 };
+    }
+}
+pub fn missing(other: Node) {
+    let node: Node = nil;
+    node.widget.width = erase(other);
+}
+";
+    let mut options = Options::default();
+    for (name, ret) in [("is_valid", Ty::Bool), ("free", Ty::Void)] {
+        options.host.functions.push(HostSignature {
+            key: format!("node.{name}"),
+            params: vec![Ty::Node],
+            ret,
+            is_async: false,
+            editor: false,
+        });
+    }
+    options
+        .host
+        .components
+        .push(("widget".into(), vec![("width".into(), Ty::Float)]));
+    let findings = all(source, &options)
+        .into_iter()
+        .map(|one| (one.pos.line, one.code, one.definite))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        findings,
+        [
+            (6, INVALID_NODE, false),
+            (9, INVALID_NODE, false),
+            (18, INVALID_NODE, true)
+        ]
+    );
+}
+
+#[test]
+fn script_heap_writes_keep_only_local_node_liveness() {
+    let source = r#"pub class Selection { pub node: Node, }
+pub fn edit(node: Node, rows: [int], named: {str: Node}, cell: any, selection: Selection) {
+    if !node.is_valid() || !selection.node.is_valid() { return; }
+    rows.push(3);
+    rows[0] = 4;
+    named["first"] = node;
+    cell["first"] = node;
+    selection.node = nil;
+    node.set_visible(cell["enabled"].as_bool());
+    selection.node.set_visible(true);
+}
+"#;
+    let mut options = Options::default();
+    for (name, args, ret) in [
+        ("is_valid", vec![Ty::Node], Ty::Bool),
+        ("set_visible", vec![Ty::Node, Ty::Bool], Ty::Void),
+    ] {
+        options.host.functions.push(HostSignature {
+            key: format!("node.{name}"),
+            params: args,
+            ret,
+            is_async: false,
+            editor: false,
+        });
+    }
+    let findings = all(source, &options)
+        .into_iter()
+        .map(|one| (one.pos.line, one.code, one.definite))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        findings,
+        [(5, LIST_BOUNDS, false), (10, INVALID_NODE, false)]
+    );
+}

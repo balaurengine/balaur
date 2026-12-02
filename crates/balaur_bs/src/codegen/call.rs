@@ -553,6 +553,21 @@ impl FnGen<'_> {
                 _ => {}
             }
         }
+        if ty == vocab::keywords::ANY
+            && crate::prelude::is_method(&key)
+            && matches!(
+                name,
+                vocab::methods::AS_BOOL
+                    | vocab::methods::AS_FLOAT
+                    | vocab::methods::AS_INT
+                    | vocab::methods::AS_NODE
+                    | vocab::methods::AS_STR
+                    | vocab::methods::HAS
+                    | vocab::methods::LEN
+            )
+        {
+            self.trap_site(pos, crate::trap_lint::Site::Read);
+        }
         let all: Vec<&Expr> = std::iter::once(base).chain(args).collect();
         let held = self.lent(&sig.params, &all, Taker::Prelude)?;
         self.spill();
@@ -720,6 +735,7 @@ impl FnGen<'_> {
                 self.array_get(a, &et, esz, index, pos)?
             }
             methods::PUSH => {
+                self.trap_site(pos, crate::trap_lint::Site::ScriptMemoryWrite);
                 if args.len() != 1 {
                     return err(pos, "`push` takes one value");
                 }

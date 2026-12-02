@@ -113,30 +113,9 @@ impl FnGen<'_> {
     }
 
     fn assign(&mut self, target: &Expr, op: Option<BinOp>, value: &Expr, pos: Pos) -> R<()> {
-        if let Some((node, get, set, ty)) = self.component_access(target)? {
+        if let Some(component) = self.component_access(target)? {
             self.trap_site(target.pos, crate::trap_lint::Site::NodeComponent);
-            self.expr(&node)?;
-            let held = if let Some(op) = op {
-                self.expr(&node)?;
-                self.host_call(&get);
-                let vt = self.expr(value)?;
-                self.coerce(&vt, &ty, pos)?;
-                let (i, _) = self.operator(op, &ty).ok_or(Error {
-                    pos,
-                    msg: format!("cannot apply `{}=` to {}", op_text(op), show(&ty)),
-                })?;
-                if ty == Ty::Int && matches!(op, BinOp::Div | BinOp::Rem) {
-                    self.trap_site(pos, crate::trap_lint::Site::IntegerDivision);
-                }
-                self.e(i);
-                self.held_for_call(&ty)
-            } else {
-                self.lent(std::slice::from_ref(&ty), &[value], Taker::Engine)?
-            };
-            self.host_call(&set);
-            // The engine copies what it is written, so the value is still this frame's to let go.
-            self.release_all(held);
-            return Ok(());
+            return self.assign_component(component, op, value, pos);
         }
         if let Some(lv) = self.place(target)? {
             if matches!(target.kind, ExprKind::Field(..)) {
@@ -187,6 +166,7 @@ impl FnGen<'_> {
         }
         // `a[k] = v` on an `any`: set in place.
         if let Some((base, key, method)) = self.any_slot(target)? {
+            self.trap_site(pos, crate::trap_lint::Site::ScriptMemoryWrite);
             let v = match op {
                 Some(op) => Expr {
                     kind: ExprKind::Bin(op, Box::new(target.clone()), Box::new(value.clone())),
@@ -202,6 +182,7 @@ impl FnGen<'_> {
             pos,
             msg: "this cannot be assigned to".into(),
         })?;
+        self.trap_site(pos, crate::trap_lint::Site::ScriptMemoryWrite);
         if let Some(vt) = self.plain_slot(&mp) {
             self.push_addr(mp.addr);
             self.element_value(&mp, op, value, pos)?;
@@ -216,6 +197,38 @@ impl FnGen<'_> {
         if let Some(r) = &mp.release {
             self.release(r);
         }
+        Ok(())
+    }
+
+    fn assign_component(
+        &mut self,
+        component: (Expr, String, String, Ty),
+        op: Option<BinOp>,
+        value: &Expr,
+        pos: Pos,
+    ) -> R<()> {
+        let (node, get, set, ty) = component;
+        self.expr(&node)?;
+        let held = if let Some(op) = op {
+            self.expr(&node)?;
+            self.host_call(&get);
+            let vt = self.expr(value)?;
+            self.coerce(&vt, &ty, pos)?;
+            let (i, _) = self.operator(op, &ty).ok_or(Error {
+                pos,
+                msg: format!("cannot apply `{}=` to {}", op_text(op), show(&ty)),
+            })?;
+            if ty == Ty::Int && matches!(op, BinOp::Div | BinOp::Rem) {
+                self.trap_site(pos, crate::trap_lint::Site::IntegerDivision);
+            }
+            self.e(i);
+            self.held_for_call(&ty)
+        } else {
+            self.lent(std::slice::from_ref(&ty), &[value], Taker::Engine)?
+        };
+        self.host_call(&set);
+        // The engine copies what it is written, so the value is still this frame's to let go.
+        self.release_all(held);
         Ok(())
     }
 

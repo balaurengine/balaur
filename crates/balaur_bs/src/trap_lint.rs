@@ -52,6 +52,7 @@ pub(crate) enum Site {
     MapSet,
     MapLiteral,
     LocalFieldWrite,
+    ScriptMemoryWrite,
     MapHas,
     ListIndex,
     BoundedLoopIndex,
@@ -284,6 +285,13 @@ impl Check<'_> {
         value: &Expr,
         state: &mut State,
     ) {
+        if self.site(target, Site::NodeComponent)
+            && let ExprKind::Field(component, _) = &target.kind
+            && let ExprKind::Field(node, _) = &component.kind
+        {
+            self.assign_component(target, node, op, value, pos, state);
+            return;
+        }
         self.expr(target, state);
         if self.sites.checks.contains(&(pos, Site::MapUpdate)) {
             self.finding(
@@ -310,11 +318,51 @@ impl Check<'_> {
             state.forget(name);
         } else {
             let same_key = before_value == state.writes;
-            state.clear();
-            if same_key && self.sites.checks.contains(&(pos, Site::MapSet)) {
+            let map_set = self.sites.checks.contains(&(pos, Site::MapSet));
+            if map_set || self.sites.checks.contains(&(pos, Site::ScriptMemoryWrite)) {
+                state.write_heap();
+            } else {
+                state.clear();
+            }
+            if same_key && map_set {
                 state.record_presence(target, true);
             }
         }
+    }
+
+    fn assign_component(
+        &mut self,
+        target: &Expr,
+        node: &Expr,
+        op: Option<BinOp>,
+        value: &Expr,
+        pos: Pos,
+        state: &mut State,
+    ) {
+        self.expr(node, state);
+        let captured = state.valid(node);
+        let before = state.effects;
+        if op.is_some() {
+            self.expr(target, state);
+        }
+        self.expr(value, state);
+        if !state.reachable {
+            return;
+        }
+        if self.sites.checks.contains(&(pos, Site::IntegerDivision)) {
+            self.division(pos, op, target, value, state);
+        }
+        // The setter still has the original handle if the right side changes a local.
+        let safe = captured.filter(|valid| !valid || before == state.effects);
+        if op.is_none() || safe != captured {
+            self.finding(
+                target.pos,
+                INVALID_NODE,
+                safe,
+                "component write needs a valid node after evaluating the value",
+            );
+        }
+        state.clear();
     }
 
     fn expr(&mut self, expr: &Expr, state: &mut State) {
@@ -472,7 +520,9 @@ impl Check<'_> {
             state.assume_valid(node, true);
         }
         self.component(expr, base, state);
-        if ![
+        if self.site(expr, Site::ListPop) || self.site(expr, Site::ScriptMemoryWrite) {
+            state.write_heap();
+        } else if ![
             Site::OptionalUnwrap,
             Site::MapHas,
             Site::ListLen,
@@ -525,7 +575,7 @@ impl Check<'_> {
         if safe == Some(false) {
             state.reachable = false;
         }
-        state.clear();
+        state.write_heap();
     }
 
     fn component(&mut self, expr: &Expr, receiver: &Expr, state: &State) {

@@ -1062,5 +1062,9 @@ fn scaling_from_identity(state: &mut editor::State) {
     selection::scale_by(state, selection::snapshot(state), [2.0, 2.0, 1.0], [0.0, 0.0, 0.0]);
     let scale = model::transform_part(model::node(state, bare), animation::PROPERTY_SCALE, [0.0, 0.0, 0.0]);
     selftest::check(math::abs(scale[0] - 2.0) < 1e-4 && math::abs(scale[1] - 2.0) < 1e-4, "a node with no transform scales from one ({scale})");
-    model::set_transform(state, bare, rig::Parts { position: [], rotation_euler: [], scale: [1.0, 1.0, 1.0] });
+    let node = model::node(state, bare);
+    let position = model::transform_part(node, animation::PROPERTY_POSITION, [0.0, 0.0, 0.0]);
+    model::set_transform(state, bare, rig::Parts { position: [13.0], rotation_euler: [], scale: [1.0, 1.0, 1.0] });
+    selftest::check(model::transform_part(node, animation::PROPERTY_POSITION, []) == position &&
+        model::transform_part(node, animation::PROPERTY_SCALE, []) == [1.0, 1.0, 1.0], "a short position leaves that field alone and the scale still changes");
 }

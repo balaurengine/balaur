@@ -274,6 +274,13 @@ pub fn xyz(vector: Vec3) -> [float] {
     [vector.x, vector.y, vector.z]
 }
 
+pub fn vec3_of(values: [float]) -> Vec3? {
+    if values.len() < 3 {
+        return nil;
+    }
+    vec3(values[0], values[1], values[2])
+}
+
 pub fn vector_add(first: [float], second: [float]) -> [float] {
     [first[0] + second[0], first[1] + second[1], first[2] + second[2]]
 }

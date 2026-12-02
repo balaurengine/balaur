@@ -226,9 +226,10 @@ pub fn fit(state: editor::State, rows: int, role: str) {
     // The sheet's air, under its head and taken again between the rows.
     let gap = style::role_size_in_pixels(state, roles::SHEET_DIALOG, layout_fields::GAP, 8.0);
     let row = style::role_size_in_pixels(state, role, layout_fields::HEIGHT, 24.0);
+    let height = 2.0 * padding(state) + head + (rows as float + 1.0) * gap + (rows as float) * row;
     let filled = scene::root().get_node(SHEET);
     if filled.is_valid() {
-        filled.widget.height = 2.0 * padding(state) + head + (rows as float + 1.0) * gap + (rows as float) * row;
+        filled.widget.height = height;
     }
 }
 
