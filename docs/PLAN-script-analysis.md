@@ -4,6 +4,9 @@
 own loader, so a bad call or key is an error before anything runs. One defect
 in how it names a place is left.
 
+See [Balaur Script traps and unchecked failures](PLAN-script-traps.md) for
+checks on code that compiles and can fail at runtime.
+
 ## Steps
 
 1. **An error in a used file names that file.** An error in a file a script

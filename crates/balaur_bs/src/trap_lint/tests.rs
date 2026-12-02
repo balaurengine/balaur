@@ -1,0 +1,469 @@
+use crate::{HostSignature, Options, ScriptLint, Ty, errors, script_lints};
+
+use super::*;
+
+fn all(source: &str, options: &Options) -> Vec<ScriptLint> {
+    let compile = errors(source, options);
+    assert!(compile.is_empty(), "{compile:?}");
+    let rules = SCRIPT_LINT_RULES
+        .iter()
+        .map(|rule| (*rule).to_owned())
+        .collect::<Vec<_>>();
+    script_lints(source, options, &rules)
+}
+
+fn findings(source: &str) -> Vec<(u32, &'static str, bool)> {
+    all(source, &Options::default())
+        .into_iter()
+        .map(|one| (one.pos.line, one.code, one.definite))
+        .collect()
+}
+
+#[test]
+fn nil_guards_follow_short_circuit_branches_and_early_returns() {
+    let source = r#"pub fn guarded(value: int?) -> int {
+    if value == nil { return 0; }
+    value.unwrap()
+}
+pub fn short(value: int?) -> bool {
+    value == nil || value.unwrap() == 0
+}
+pub fn no(value: int?) -> int {
+    if value != nil { return 0; }
+    value.unwrap()
+}
+pub fn unknown(value: int?) -> int { value.unwrap() }
+pub fn no_op(value: any) -> any { value.unwrap() }
+pub fn read(row: any) -> int { row["missing"].as_int() }
+"#;
+    assert_eq!(
+        findings(source),
+        [(10, OPTIONAL_UNWRAP, true), (12, OPTIONAL_UNWRAP, false)]
+    );
+}
+
+#[test]
+fn map_updates_follow_membership_and_mutation() {
+    let source = r#"pub fn guarded(key: str) -> int {
+    let map: {str: int} = {};
+    if !map.has(key) { map[key] = 0; }
+    if map.has(key) { map[key] += 1; }
+    map[key].or(0)
+}
+pub fn missing() {
+    let map: {str: int} = {"here": 7};
+    map["elsewhere"] += 1;
+}
+pub fn after_remove(map: {str: int}, key: str) {
+    if map.has(key) {
+        map.remove(key);
+        map[key] += 1;
+    }
+}
+pub fn written(map: {str: int}, key: str) -> int {
+    map[key] = 9;
+    map[key].unwrap()
+}
+"#;
+    assert_eq!(
+        findings(source),
+        [(9, MAP_UPDATE, true), (14, MAP_UPDATE, false)]
+    );
+}
+
+#[test]
+fn bounds_and_divisors_use_integer_types_and_known_ranges() {
+    let source = r"pub fn guarded(rows: [int], index: int, divisor: int) -> int {
+    if index < 0 || index >= rows.len() || divisor <= 0 { return 0; }
+    rows[index] / divisor
+}
+pub fn empty() {
+    let rows: [int] = [];
+    rows.pop();
+}
+pub fn fixed() -> int { [3, 5][1] % 2 }
+pub fn index(rows: [int], at: int) -> int { rows[at] }
+pub fn divide(divisor: int) -> int { 20 / divisor }
+pub fn float() -> float { 20.0 / 0.0 }
+pub fn zero() -> int { 20 / 0 }
+pub fn change_after_guard(rows: [int], index: int) -> int {
+    if index < 0 || index >= rows.len() { return 0; }
+    rows.remove(0);
+    rows[index]
+}
+";
+    assert_eq!(
+        findings(source),
+        [
+            (7, LIST_BOUNDS, true),
+            (10, LIST_BOUNDS, false),
+            (11, INTEGER_DIVISION, false),
+            (13, INTEGER_DIVISION, true),
+            (17, LIST_BOUNDS, false),
+        ]
+    );
+}
+
+#[test]
+fn host_results_and_node_guards_use_resolved_operations() {
+    let mut options = Options::default();
+    for (name, args, ret) in [
+        ("is_valid", vec![Ty::Node], Ty::Bool),
+        ("set_visible", vec![Ty::Node, Ty::Bool], Ty::Void),
+        (
+            "patch_component",
+            vec![Ty::Node, Ty::Str, Ty::Any],
+            Ty::Bool,
+        ),
+    ] {
+        options.host.functions.push(HostSignature {
+            key: format!("node.{name}"),
+            params: args,
+            ret,
+            is_async: false,
+            editor: false,
+        });
+    }
+    let source = r#"pub fn edit(node: Node) -> bool {
+    if !node.is_valid() { return false; }
+    node.patch_component("draw", {});
+    if node.is_valid() { return node.patch_component("draw", {}); }
+    false
+}
+pub fn unknown(node: Node) { node.set_visible(true); }
+pub fn missing() {
+    let node: Node = nil;
+    node.set_visible(true);
+}
+"#;
+    let found = all(source, &options)
+        .into_iter()
+        .map(|one| (one.pos.line, one.code, one.definite))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        found,
+        [
+            (3, IGNORED_RESULT, false),
+            (7, INVALID_NODE, false),
+            (10, INVALID_NODE, true)
+        ]
+    );
+}
+
+#[test]
+fn exceptions_are_local_and_report_when_the_warning_disappears() {
+    let source = r"pub fn expected(value: int?) -> int {
+    // expect-lint optional-unwrap Caller supplies a value.
+    value.unwrap()
+}
+pub fn stale(value: int?) -> int {
+    // expect-lint optional-unwrap Already checked.
+    value.or(0)
+}
+";
+    assert_eq!(findings(source), [(6, STALE_EXPECTATION, false)]);
+    assert!(script_lints(source, &Options::default(), &[LIST_BOUNDS.to_owned()]).is_empty());
+}
+
+#[test]
+fn a_shared_map_guard_does_not_survive_await() {
+    let source = r"extern async fn wait();
+pub async fn read(map: {str: int}, key: str) -> int {
+    if !map.has(key) { return 0; }
+    await wait();
+    map[key].unwrap()
+}
+";
+    assert_eq!(findings(source), [(5, OPTIONAL_UNWRAP, false)]);
+}
+
+#[test]
+fn a_dynamic_fallback_is_lazy_and_a_typed_fallback_is_eager() {
+    let source = r"pub fn dynamic() -> any {
+    let held: any = 3;
+    held.or([1][3])
+}
+pub fn typed() -> int {
+    let held: int? = 3;
+    held.or([1][3])
+}
+";
+    assert_eq!(findings(source), [(7, LIST_BOUNDS, true)]);
+}
+
+#[test]
+fn bounds_and_division_use_resolved_constants_and_string_split_contract() {
+    let source = r#"const SIZE: int = 200;
+const ZERO: int = 0;
+const SEPARATOR: str = ":";
+pub fn ring(at: int) -> int { at % (2 * SIZE) }
+pub fn zero(at: int) -> int { at / ZERO }
+pub fn shadow(SIZE: int) -> int { 20 / SIZE }
+pub fn split(text: str) -> str { text.split(SEPARATOR)[0] }
+pub fn maybe_empty(text: str, separator: str) -> str { text.split(separator)[0] }
+pub fn second(text: str) -> str { text.split(":")[1] }
+pub fn named_split(text: str) -> str {
+    let parts = text.split(":");
+    parts[0]
+}
+"#;
+    assert_eq!(
+        findings(source),
+        [
+            (5, INTEGER_DIVISION, true),
+            (6, INTEGER_DIVISION, false),
+            (8, LIST_BOUNDS, false),
+            (9, LIST_BOUNDS, false),
+        ]
+    );
+}
+
+#[test]
+fn an_expectation_does_not_hide_a_proven_trap() {
+    let source = r"pub fn divide() -> int {
+    // expect-lint integer-division believed to have a nonzero divisor
+    10 / 0
+}
+";
+    assert_eq!(
+        findings(source),
+        [(2, STALE_EXPECTATION, false), (3, INTEGER_DIVISION, true)]
+    );
+}
+
+#[test]
+fn guarded_end_relative_indices_use_current_length() {
+    let source = r#"pub fn last(rows: [str]) -> str {
+    let count = rows.len();
+    if count == 0 { return ""; }
+    rows[count - 1]
+}
+pub fn after_read(rows: [str]) -> str {
+    if rows.len() != 2 || !rows[1].contains("x") { return ""; }
+    rows[1]
+}
+pub fn second_last(rows: [str]) -> str {
+    if rows.len() < 2 { return ""; }
+    rows[rows.len() - 2]
+}
+pub fn definitely_negative(rows: [str]) -> str {
+    if rows.len() != 1 { return ""; }
+    rows[rows.len() - 2]
+}
+pub fn after_resize(rows: [str]) -> str {
+    let count = rows.len();
+    if count == 0 { return ""; }
+    rows.pop();
+    rows[count - 1]
+}
+pub fn unrelated(rows: [str], other: [str]) -> str {
+    if other.len() == 0 { return ""; }
+    rows[other.len() - 1]
+}
+"#;
+    assert_eq!(
+        findings(source),
+        [
+            (16, LIST_BOUNDS, true),
+            (22, LIST_BOUNDS, false),
+            (26, LIST_BOUNDS, false),
+        ]
+    );
+}
+
+#[test]
+fn counted_traversals_need_a_nonnegative_start_and_stable_list() {
+    let source = r"pub fn total(rows: [int]) -> int {
+    let sum = 0;
+    for i in 0..rows.len() {
+        sum += rows[i];
+    }
+    sum
+}
+pub fn different(rows: [int], other: [int]) -> int {
+    let sum = 0;
+    for i in 0..other.len() {
+        sum += rows[i];
+    }
+    sum
+}
+pub fn resize(rows: [int]) -> int {
+    let sum = 0;
+    let alias = rows;
+    for i in 0..rows.len() {
+        sum += rows[i];
+        alias.pop();
+    }
+    sum
+}
+pub fn negative(rows: [int]) -> int {
+    let sum = 0;
+    for i in -1..rows.len() {
+        sum += rows[i];
+    }
+    sum
+}
+pub fn shadow(rows: [int]) -> int {
+    let sum = 0;
+    for i in 0..rows.len() {
+        let rows: [int] = [];
+        sum += rows[i];
+    }
+    sum
+}
+";
+    assert_eq!(
+        findings(source),
+        [
+            (11, LIST_BOUNDS, false),
+            (19, LIST_BOUNDS, false),
+            (20, LIST_BOUNDS, false),
+            (27, LIST_BOUNDS, false),
+            (35, LIST_BOUNDS, true),
+        ]
+    );
+}
+
+#[test]
+fn node_reads_preserve_guards_but_unknown_calls_invalidate_them() {
+    let mut options = Options::default();
+    for (name, ret) in [
+        ("is_valid", Ty::Bool),
+        ("name", Ty::Str),
+        ("reenter", Ty::Void),
+    ] {
+        options.host.functions.push(HostSignature {
+            key: format!("node.{name}"),
+            params: vec![Ty::Node],
+            ret,
+            is_async: false,
+            editor: false,
+        });
+    }
+    let source = r#"pub fn read(node: Node, count: int?) -> int {
+    if count == nil { return 0; }
+    if node.name().contains("item") { return count.unwrap(); }
+    node.reenter();
+    count.unwrap()
+}
+"#;
+    let found = all(source, &options);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!((found[0].pos.line, found[0].code), (5, OPTIONAL_UNWRAP));
+}
+
+#[test]
+fn updating_one_local_keeps_guards_about_others() {
+    let source = r"pub fn guarded(rows: [int], index: int, total: int) -> int {
+    if index < 0 || index >= rows.len() { return 0; }
+    total += 1;
+    rows[index] + total
+}
+pub fn moved(rows: [int], index: int) -> int {
+    if index < 0 || index >= rows.len() { return 0; }
+    index += 1;
+    rows[index]
+}
+";
+    assert_eq!(findings(source), [(9, LIST_BOUNDS, false)]);
+}
+
+#[test]
+fn counted_loops_preserve_unwritten_guards_and_check_rewritten_counters() {
+    let source = r"pub fn guarded(count: int) -> int {
+    if count <= 0 { return 0; }
+    let sum = 0;
+    for i in 0..3 { sum += i; }
+    sum % count
+}
+pub fn rewritten() -> int {
+    let sum = 0;
+    let first = true;
+    for i in 0..3 {
+        sum += [1, 2, 3][i];
+        if first { first = false; i = -2; }
+    }
+    sum
+}
+pub fn call_between_iterations(rows: [int]) -> int {
+    let sum = 0;
+    for i in 0..rows.len() {
+        sum += [1, 2, 3][i];
+        reset(i);
+    }
+    sum
+}
+fn reset(index: &mut int) { index = -2; }
+";
+    assert_eq!(
+        findings(source),
+        [(11, LIST_BOUNDS, false), (19, LIST_BOUNDS, false)]
+    );
+}
+
+#[test]
+fn successful_reads_guard_later_uses_until_mutation() {
+    let source = r"pub fn list(rows: [int]) -> int {
+    let last = rows[2];
+    let earlier = rows[0];
+    rows.pop();
+    last + earlier + rows[2]
+}
+pub fn optional(value: int?) -> int {
+    value.unwrap() + value.unwrap()
+}
+pub fn changed_receiver() -> int {
+    let rows = [1];
+    rows[if true { rows = []; 0 } else { 0 }]
+}
+";
+    assert_eq!(
+        findings(source),
+        [
+            (2, LIST_BOUNDS, false),
+            (5, LIST_BOUNDS, false),
+            (8, OPTIONAL_UNWRAP, false),
+            (12, LIST_BOUNDS, false),
+        ]
+    );
+}
+
+#[test]
+fn arithmetic_and_vector_construction_keep_guards_in_scope() {
+    let source = r"pub fn guarded(rows: [float]) -> float {
+    if rows.len() != 3 { return 0.0; }
+    let origin = vec2(math::abs(rows[0]), rows[1]);
+    origin.x + rows[2]
+}
+pub fn after_argument_change(rows: [float]) -> float {
+    if rows.len() != 3 { return 0.0; }
+    vec2(remove(rows), rows[2]).x
+}
+fn remove(rows: [float]) -> float { rows.pop() }
+";
+    assert_eq!(
+        findings(source),
+        [(8, LIST_BOUNDS, false), (10, LIST_BOUNDS, false)]
+    );
+}
+
+#[test]
+fn inserting_requires_an_index_that_survives_evaluation_of_the_value() {
+    let source = r"pub fn at_end() {
+    let rows = [1];
+    rows.insert(1, rows.pop());
+}
+pub fn at_start() {
+    let rows = [1];
+    rows.insert(0, rows.pop());
+}
+pub fn never_evaluates_value() {
+    let rows = [1];
+    rows.insert(2, 1 / 0);
+}
+";
+    assert_eq!(
+        findings(source),
+        [(3, LIST_BOUNDS, false), (11, LIST_BOUNDS, true)]
+    );
+}

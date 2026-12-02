@@ -54,6 +54,9 @@ pub fn bumped() -> [int] {
 | `extend(other)` | adds every element of another list |
 | `sort()` | puts numbers or strings in order |
 
+If evaluating the value for `insert` shrinks the list, the index still
+needs to be in range after evaluation.
+
 ```bs
 pub fn shuffle() -> [int] {
     let xs = [1, 2, 3];

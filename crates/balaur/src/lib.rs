@@ -365,6 +365,8 @@ pub struct Finding {
     pub column: usize,
     /// `"error"` or `"warning"`.
     pub severity: &'static str,
+    pub code: Option<&'static str>,
+    pub definite_script_trap: bool,
     pub message: String,
 }
 
@@ -376,6 +378,8 @@ impl Finding {
             line,
             column,
             severity: ERROR,
+            code: None,
+            definite_script_trap: false,
             message,
         }
     }
@@ -419,12 +423,33 @@ pub fn check_project_using(
     project_root: &std::path::Path,
     extra: ExtraPlugins<'_>,
 ) -> Result<Vec<Finding>> {
+    check_project_with_options(project_root, extra, CheckOptions::default())
+}
+
+#[derive(Clone, Copy, Default)]
+pub struct CheckOptions {
+    pub audit_scripts: bool,
+}
+
+/// Check a project, optionally reporting every script lint rule.
+///
+/// # Errors
+/// If the project will not boot.
+#[cfg(feature = "compile")]
+pub fn check_project_with_options(
+    project_root: &std::path::Path,
+    extra: ExtraPlugins<'_>,
+    options: CheckOptions,
+) -> Result<Vec<Finding>> {
     use balaur_script::ScriptCompiler as _;
     with_host(project_root, extra, |engine, host| {
-        let ignored = text_of(&project_root.join("project.toml"))
-            .map(|manifest| balaur_core::ignore::from_manifest_every_target(&manifest))
+        let manifest = text_of(&project_root.join("project.toml"));
+        let ignored = manifest
+            .as_deref()
+            .map(balaur_core::ignore::from_manifest_every_target)
             .unwrap_or_default();
         let mut found = scene_problems(engine, project_root);
+        let rules = script_lint_rules(manifest.as_deref(), options, &mut found);
         let mut linted = std::collections::HashSet::new();
         for rel in scene_scripts(project_root) {
             let Some(source) = text_of(&project_root.join(&rel)) else {
@@ -445,7 +470,7 @@ pub fn check_project_using(
                 if linted.insert(file.clone())
                     && let Some(text) = text_of(&project_root.join(&file))
                 {
-                    found.extend(lint_script(host, &file, &text));
+                    found.extend(lint_script(host, &file, &text, &rules));
                 }
             }
         }
@@ -456,13 +481,43 @@ pub fn check_project_using(
                 && let Some(source) = text_of(&project_root.join(&rel))
             {
                 found.extend(check_module(host, &rel, &source));
-                found.extend(lint_script(host, &rel, &source));
+                found.extend(lint_script(host, &rel, &source, &rules));
                 waiting.extend(host.uses(&rel, &source).unwrap_or_default());
             }
         }
         found.extend(name_findings(engine, host, project_root, &linted));
         Ok(found)
     })
+}
+
+#[cfg(feature = "compile")]
+fn script_lint_rules(
+    manifest: Option<&str>,
+    options: CheckOptions,
+    found: &mut Vec<Finding>,
+) -> Vec<String> {
+    #[cfg(feature = "bs-backend")]
+    let known = balaur_script_bs::SCRIPT_LINT_RULES;
+    #[cfg(not(feature = "bs-backend"))]
+    let known: &[&str] = &[];
+    let configured = manifest
+        .and_then(|text| balaur_core::project::ProjectManifest::parse(text).ok())
+        .map_or_else(Vec::new, |manifest| manifest.check.script_lints);
+    for rule in &configured {
+        if !known.contains(&rule.as_str()) {
+            found.push(Finding::error(
+                "project.toml",
+                0,
+                0,
+                format!("unknown script lint rule `{rule}`"),
+            ));
+        }
+    }
+    if options.audit_scripts {
+        known.iter().copied().map(str::to_owned).collect()
+    } else {
+        configured
+    }
 }
 
 /// A handler, a listener or a row naming an event nothing announces, an
@@ -625,15 +680,36 @@ fn check_module(host: &NoScripts, _: &str, _: &str) -> Vec<Finding> {
 }
 
 #[cfg(all(feature = "bs-backend", feature = "compile"))]
-fn lint_script(host: &balaur_script_bs::BsHost, rel: &str, source: &str) -> Vec<Finding> {
-    host.lints(rel, source)
+fn lint_script(
+    host: &balaur_script_bs::BsHost,
+    rel: &str,
+    source: &str,
+    rules: &[String],
+) -> Vec<Finding> {
+    let mut found: Vec<_> = host
+        .lints(rel, source)
         .into_iter()
         .map(|e| Finding::warning(rel, e.pos.line as usize, e.pos.col as usize, e.msg))
-        .collect()
+        .collect();
+    found.extend(
+        host.script_lints(rel, source, rules)
+            .into_iter()
+            .map(|one| Finding {
+                code: Some(one.code),
+                definite_script_trap: one.definite,
+                ..Finding::warning(
+                    rel,
+                    one.pos.line as usize,
+                    one.pos.col as usize,
+                    one.detail(),
+                )
+            }),
+    );
+    found
 }
 
 #[cfg(all(not(feature = "bs-backend"), feature = "compile"))]
-fn lint_script(host: &NoScripts, _: &str, _: &str) -> Vec<Finding> {
+fn lint_script(host: &NoScripts, _: &str, _: &str, _: &[String]) -> Vec<Finding> {
     match *host {}
 }
 

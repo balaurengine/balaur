@@ -864,8 +864,9 @@ fn header(to: Node) -> [any] {
 /// Who is signed in, over what.
 fn status_line() -> any {
     let link = client::connection();
-    let signed = link.username != nil;
-    let who = if signed { "signed in as " + link.username.unwrap() } else { "not signed in" };
+    let username = link.username;
+    let signed = username != nil;
+    let who = if username != nil { "signed in as " + username.unwrap() } else { "not signed in" };
     let open = 0;
     let topics = 0;
     for socket in link.sockets {
@@ -885,8 +886,9 @@ fn logs(to: Node) -> [any] {
     let out: [any] = [heading("This run")];
     let path = log::file();
     if path != nil {
-        let near = editor().call("kit_short_path", path.unwrap()).as_str();
-        out.push(field("log file", near, { COPY: true, "copy_text": path.unwrap() }));
+        let file = path.unwrap();
+        let near = editor().call("kit_short_path", file).as_str();
+        out.push(field("log file", near, { COPY: true, "copy_text": file }));
     } else {
         out.push(field("log file", "none: [log] file is off", {}));
     }

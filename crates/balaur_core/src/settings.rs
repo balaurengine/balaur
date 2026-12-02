@@ -776,6 +776,7 @@ icon_monochrome = { type = "string", host = true, default = "", order = 10, appl
             "settings.check",
             r#"
 strict = { type = "bool", host = true, default = false, applies = "restart", help = "`balaur check` fails on a warning as well as an error, for this project on every run." }
+script_lints = { type = "list", of = { type = "string" }, host = true, default = [], order = 1, applies = "restart", help = "The Balaur Script failure lint rules that check this project, by rule ID." }
 "#,
         ),
     );

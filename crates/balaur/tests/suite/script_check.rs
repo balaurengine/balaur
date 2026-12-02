@@ -201,6 +201,34 @@ fn a_project_can_ask_for_strict_checking_in_its_manifest() {
     assert!(ProjectManifest::parse(&editor).unwrap().check.strict);
 }
 
+#[test]
+fn script_traps_are_reported_when_the_project_or_audit_asks() {
+    let source = script("        let value: int? = nil;\n        let _read = value.unwrap();");
+    let dir = project(&source);
+    let check = || balaur::check_project(dir.path()).unwrap();
+    assert!(check().is_empty());
+    let audit = balaur::check_project_with_options(
+        dir.path(),
+        &mut [],
+        balaur::CheckOptions {
+            audit_scripts: true,
+        },
+    )
+    .unwrap();
+    let [finding] = audit.as_slice() else {
+        panic!("{audit:?}");
+    };
+    assert_eq!(finding.file, "main.bs");
+    assert_eq!(finding.line, 5);
+    assert_eq!(finding.severity, "warning");
+    assert_eq!(finding.code, Some("optional-unwrap"));
+    let manifest = dir.path().join("project.toml");
+    let mut text = std::fs::read_to_string(&manifest).unwrap();
+    text.push_str("\n[check]\nscript_lints = [\"optional-unwrap\"]\n");
+    std::fs::write(manifest, text).unwrap();
+    assert_eq!(check(), audit);
+}
+
 // A directory with no scenes in it has no roots, and a checker with no roots
 // has nothing to say rather than something to fail on.
 #[test]

@@ -108,8 +108,8 @@ jobs:
         shell: bash
         run: python3 -I docker/pkg_test.py
       # Every script the editor, its library, the templates and the examples
-      # hold, compiled with warnings as errors. Scripts compile the same on
-      # every platform, so one runner is enough.
+      # hold, with a baseline for existing script lint findings. Scripts
+      # compile the same on every platform, so one runner is enough.
       - name: Every script checked
         if: ${{ !cancelled() && runner.os == 'Linux' }}
         shell: bash

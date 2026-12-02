@@ -4,62 +4,146 @@
 //! `balaur::check_project_using`; what is printed and what the exit code says
 //! about it are decided here.
 
-use crate::vocabulary::words;
-use anyhow::Result;
+use std::collections::BTreeMap;
+use std::path::Path;
 
-pub(crate) fn project(path: &std::path::Path, strict: bool) -> Result<()> {
-    // A project that means to stay clean says so in its own manifest; the
-    // flag is for the run that wants it anyway.
-    let strict = strict || project_is_strict(path);
-    let found = findings(path)?;
-    let mut errors = 0;
-    let mut warnings = 0;
+use anyhow::{Context, Result};
+
+use crate::vocabulary::words;
+
+type Counts = BTreeMap<String, BTreeMap<String, usize>>;
+type Baseline = BTreeMap<String, Counts>;
+
+pub(crate) fn project(
+    path: &Path,
+    strict: bool,
+    audit_scripts: bool,
+    script_lint_baseline: Option<&Path>,
+) -> Result<()> {
+    let manifest = read_manifest(path);
+    let strict = strict || manifest.as_ref().is_some_and(|one| one.check.strict);
+    let mut baseline = script_lint_baseline
+        .map(|file| baseline_for(file, manifest.as_ref()))
+        .transpose()?;
+    let found = findings(path, audit_scripts || baseline.is_some())?;
+    let mut failed = false;
+    let mut baselined = 0;
     for one in &found {
-        if one.severity == words::log_levels::ERROR {
-            errors += 1;
+        let severity = if let Some(counts) = &mut baseline
+            && let Some(code) = one.code
+        {
+            if covered(one, code, counts) {
+                baselined += 1;
+                continue;
+            }
+            words::log_levels::ERROR
         } else {
-            warnings += 1;
-        }
+            one.severity
+        };
+        failed |= severity == words::log_levels::ERROR
+            || (strict && !(audit_scripts && one.code.is_some()));
         let at = if one.line > 0 {
             format!("{}:{}:{}", one.file, one.line, one.column)
         } else {
             one.file.clone()
         };
-        println!("{at}: {}: {}", one.severity, one.message);
-    }
-    if errors == 0 && (!strict || warnings == 0) {
-        if warnings == 0 {
-            println!("no problems");
+        if let Some(code) = one.code {
+            println!("{at}: {severity}: [{code}] {}", one.message);
+        } else {
+            println!("{at}: {severity}: {}", one.message);
         }
-        return Ok(());
     }
-    std::process::exit(1);
+    if baselined > 0 {
+        println!("{baselined} script findings within baseline");
+    }
+    if failed {
+        std::process::exit(1);
+    }
+    if found.is_empty() {
+        println!("no problems");
+    }
+    Ok(())
+}
+
+fn baseline_for(
+    file: &Path,
+    manifest: Option<&balaur_core::project::ProjectManifest>,
+) -> Result<Counts> {
+    let read = std::fs::read(file).with_context(|| format!("read {}", file.display()))?;
+    let mut baseline: Baseline =
+        serde_json::from_slice(&read).with_context(|| format!("parse {}", file.display()))?;
+    let name = &manifest
+        .context("script lint baseline needs a valid project.toml")?
+        .name;
+    Ok(baseline.remove(name).unwrap_or_default())
+}
+
+fn covered(finding: &balaur::Finding, code: &str, counts: &mut Counts) -> bool {
+    if finding.definite_script_trap || code == words::script_lints::UNFULFILLED_EXPECTATION {
+        return false;
+    }
+    let Some(count) = counts
+        .get_mut(&finding.file)
+        .and_then(|rules| rules.get_mut(code))
+    else {
+        return false;
+    };
+    if *count == 0 {
+        return false;
+    }
+    *count -= 1;
+    true
+}
+
+#[cfg(test)]
+mod baseline_tests {
+    use super::{Counts, covered};
+
+    #[test]
+    fn baseline_covers_only_existing_possible_findings_in_each_file_and_rule() {
+        let rule = "list-bounds";
+        let mut counts = Counts::from([("game.bs".into(), [(rule.into(), 1)].into())]);
+        let mut finding = balaur::Finding {
+            file: "game.bs".into(),
+            line: 1,
+            column: 1,
+            severity: "warning",
+            code: Some(rule),
+            definite_script_trap: true,
+            message: String::new(),
+        };
+
+        assert!(!covered(&finding, rule, &mut counts));
+        finding.definite_script_trap = false;
+        assert!(!covered(&finding, "optional-unwrap", &mut counts));
+        finding.file = "other.bs".into();
+        assert!(!covered(&finding, rule, &mut counts));
+        finding.file = "game.bs".into();
+        assert!(covered(&finding, rule, &mut counts));
+        assert!(!covered(&finding, rule, &mut counts));
+    }
 }
 
 /// Every finding in the project at `path`, compiled with this binary's own
 /// modules: a script of the editor's may call them, any other is refused.
 #[cfg(not(target_family = "wasm"))]
-fn findings(path: &std::path::Path) -> Result<Vec<balaur::Finding>> {
-    balaur::check_project_using(
+fn findings(path: &std::path::Path, audit_scripts: bool) -> Result<Vec<balaur::Finding>> {
+    balaur::check_project_with_options(
         path,
         &mut crate::own_modules(path, crate::editor_project(None)),
+        balaur::CheckOptions { audit_scripts },
     )
 }
 
 #[cfg(target_family = "wasm")]
-fn findings(path: &std::path::Path) -> Result<Vec<balaur::Finding>> {
-    balaur::check_project(path)
+fn findings(path: &std::path::Path, audit_scripts: bool) -> Result<Vec<balaur::Finding>> {
+    balaur::check_project_with_options(path, &mut [], balaur::CheckOptions { audit_scripts })
 }
 
-/// Whether `project.toml` asked for `[check] strict = true`.
-///
-/// A manifest that will not parse reads as no: booting the project is about
-/// to say so with the error a person can act on.
-fn project_is_strict(path: &std::path::Path) -> bool {
+fn read_manifest(path: &Path) -> Option<balaur_core::project::ProjectManifest> {
     std::fs::read_to_string(path.join("project.toml"))
         .ok()
         .and_then(|text| balaur_core::project::ProjectManifest::parse(&text).ok())
-        .is_some_and(|manifest| manifest.check.strict)
 }
 
 /// Who may call what only the editor has: a file of the editor project, or
@@ -160,7 +244,7 @@ fn installs() {
                 ("editor/typo.bs", "pub fn typo() -> int {\n    true\n}\n"),
             ],
         );
-        let found = super::findings(dir.path()).unwrap();
+        let found = super::findings(dir.path(), false).unwrap();
         let errors: Vec<_> = found.iter().filter(|f| f.severity == ERROR).collect();
         let refused: Vec<_> = errors
             .iter()
@@ -192,7 +276,7 @@ fn installs() {
             "scripts/verbs.bs",
             &[("scripts/verbs.bs", VERBS)],
         );
-        let found = super::findings(dir.path()).unwrap();
+        let found = super::findings(dir.path(), false).unwrap();
         let mut lines: Vec<(usize, String)> = found
             .iter()
             .filter(|f| f.severity == ERROR)
@@ -340,7 +424,7 @@ script = { source = \"editor/tool.bs\" }
     fn check_refuses_a_game_s_use_and_a_scene_s_attach_of_an_editor_file() {
         let dir = tempfile::tempdir().unwrap();
         reaching(dir.path(), true);
-        let found = super::findings(dir.path()).unwrap();
+        let found = super::findings(dir.path(), false).unwrap();
         let errors: Vec<(&str, usize, &str)> = found
             .iter()
             .filter(|f| f.severity == ERROR)
@@ -483,7 +567,7 @@ script = { source = \"editor/tool.bs\" }
                 ("tools/broken.bs", typo),
             ],
         );
-        let found = super::findings(dir.path()).unwrap();
+        let found = super::findings(dir.path(), false).unwrap();
         let errors: Vec<&str> = found
             .iter()
             .filter(|f| f.severity == ERROR)

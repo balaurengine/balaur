@@ -325,13 +325,16 @@ impl Server {
         }
     }
 
-    /// Check every root and send the findings, grouped by the file they are
-    /// in. A root is a script a scene attaches; a file it `use`s is checked
-    /// with it.
+    /// Check scene scripts and open buffers, and send findings by file.
     fn publish(&mut self, writer: &mut impl Write) -> Result<()> {
         let mut by_file: std::collections::BTreeMap<String, Vec<Json>> =
             std::collections::BTreeMap::new();
-        for rel in balaur::scene_scripts(&self.root) {
+        let mut files: BTreeSet<_> = balaur::scene_scripts(&self.root).into_iter().collect();
+        files.extend(self.open.iter().filter_map(|(uri, _)| {
+            let rel = self.rel_of(uri)?;
+            self.scripts.tools_for(&rel).is_some().then_some(rel)
+        }));
+        for rel in files {
             let Some(source) = self.source_of(&rel) else {
                 continue;
             };
@@ -341,6 +344,7 @@ impl Server {
                     line: 1,
                     column: 1,
                     severity: words::log_levels::ERROR,
+                    code: None,
                     message: format!("{rel} is not a script this engine runs"),
                 })],
             };
@@ -461,12 +465,16 @@ fn item_kind(kind: &str) -> u8 {
 /// from one.
 fn diagnostic(one: &balaur_script::Diagnostic) -> Json {
     let start = position(one.line, one.column);
-    json!({
+    let mut diagnostic = json!({
         "range": { "start": start, "end": start },
         "severity": if one.severity == words::log_levels::ERROR { 1 } else { 2 },
         "source": "balaur",
         "message": one.message,
-    })
+    });
+    if let Some(code) = one.code {
+        diagnostic["code"] = json!(code);
+    }
+    diagnostic
 }
 
 fn notification(uri: &str, diagnostics: &[Json]) -> Json {

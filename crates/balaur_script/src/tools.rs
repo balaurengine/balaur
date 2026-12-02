@@ -21,6 +21,7 @@ pub struct Diagnostic {
     pub column: usize,
     /// `"error"` or `"warning"`.
     pub severity: &'static str,
+    pub code: Option<&'static str>,
     pub message: String,
 }
 
@@ -143,12 +144,16 @@ fn place(l: Location) -> Value {
 }
 
 fn finding(key: &str, d: Diagnostic) -> Value {
+    let message = match d.code {
+        Some(code) => format!("[{code}] {}", d.message),
+        None => d.message,
+    };
     Value::Map(vec![
         (FILE.into(), text(key)),
         (keys::LINE.into(), num(d.line)),
         (COLUMN.into(), num(d.column)),
         ("severity".into(), text(d.severity)),
-        ("message".into(), text(d.message)),
+        ("message".into(), text(message)),
     ])
 }
 

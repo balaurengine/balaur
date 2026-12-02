@@ -114,6 +114,7 @@ impl FnGen<'_> {
 
     fn assign(&mut self, target: &Expr, op: Option<BinOp>, value: &Expr, pos: Pos) -> R<()> {
         if let Some((node, get, set, ty)) = self.component_access(target)? {
+            self.trap_site(target.pos, crate::trap_lint::Site::NodeComponent);
             self.expr(&node)?;
             let held = if let Some(op) = op {
                 self.expr(&node)?;
@@ -124,6 +125,9 @@ impl FnGen<'_> {
                     pos,
                     msg: format!("cannot apply `{}=` to {}", op_text(op), show(&ty)),
                 })?;
+                if ty == Ty::Int && matches!(op, BinOp::Div | BinOp::Rem) {
+                    self.trap_site(pos, crate::trap_lint::Site::IntegerDivision);
+                }
                 self.e(i);
                 self.held_for_call(&ty)
             } else {
@@ -156,8 +160,10 @@ impl FnGen<'_> {
         if let ExprKind::Index(base, key) = &target.kind
             && self.map_class(base).is_some()
         {
+            self.trap_site(pos, crate::trap_lint::Site::MapSet);
             let value = match op {
                 Some(op) => {
+                    self.trap_site(pos, crate::trap_lint::Site::MapUpdate);
                     let held = Expr {
                         kind: ExprKind::Method(
                             Box::new(target.clone()),
@@ -233,6 +239,9 @@ impl FnGen<'_> {
                     show(&vt)
                 ),
             })?;
+            if mp.ty == Ty::Int && matches!(op, BinOp::Div | BinOp::Rem) {
+                self.trap_site(pos, crate::trap_lint::Site::IntegerDivision);
+            }
             self.e(i);
         } else {
             self.expr_as(value, &mp.ty)?;
@@ -269,8 +278,9 @@ impl FnGen<'_> {
         self.expr_as(to, &Ty::Int).map_err(as_range)?;
         let end = self.local(ValType::I64);
         self.e(I::LocalSet(end));
+        let bounded = self.lint_loop_bound(from, to)?;
         self.declare(var, i.clone());
-        self.counted_loop(var, &i, end, body)?;
+        self.counted_loop(var, &i, end, body, bounded, pos)?;
         self.scopes.pop();
         Ok(())
     }

@@ -3,7 +3,8 @@
 // interpreter the check and the header loads are most of an access.
 
 use super::func::{FnGen, LVal, R};
-use crate::ast::{Block, Expr, ExprKind, Part, Stmt, StmtKind, Ty};
+use crate::ast::{Block, Expr, ExprKind, Part, Pos, Stmt, StmtKind, Ty};
+use crate::trap_lint::Site;
 use crate::vocabulary::words;
 use wasm_encoder::{BlockType, Instruction as I, ValType};
 
@@ -12,6 +13,7 @@ use wasm_encoder::{BlockType, Instruction as I, ValType};
 pub(crate) struct Fast {
     pub var: u32,
     pub arrays: Vec<(u32, u32)>,
+    bounded: Option<u32>,
     pub scaled: Vec<(i32, u32)>,
 }
 
@@ -26,6 +28,9 @@ struct Scan<'f, 'g> {
     roots: Vec<String>,
     bound: Vec<String>,
     ok: bool,
+    // Hoisting has a runtime fallback. A lint proof only keeps facts through known local writes.
+    writes: Option<Vec<String>>,
+    counter_changed: bool,
 }
 
 impl Scan<'_, '_> {
@@ -77,7 +82,20 @@ impl Scan<'_, '_> {
     // Writing the loop variable or an array itself (not one of its elements)
     // could move what the check vouched for.
     fn assign(&mut self, target: &Expr) {
-        match self.fg.place(target) {
+        let place = self.fg.place(target);
+        self.counter_changed |= self.is_counter(target);
+        if let Some(writes) = &mut self.writes {
+            if let (ExprKind::Var(name), Ok(Some(lv))) = (&target.kind, &place)
+                && matches!(lv.ty, Ty::Int | Ty::Float | Ty::Bool | Ty::Str)
+            {
+                if !writes.contains(name) {
+                    writes.push(name.clone());
+                }
+            } else {
+                self.writes = None;
+            }
+        }
+        match place {
             Ok(Some(lv)) => {
                 let hits = |s: &u32| *s == self.var_slot || self.arrays.iter().any(|(a, _)| a == s);
                 if lv.slots.iter().any(hits) || matches!(lv.ty, Ty::Array(_) | Ty::Struct(_)) {
@@ -89,10 +107,16 @@ impl Scan<'_, '_> {
         }
     }
 
+    fn is_counter(&self, expr: &Expr) -> bool {
+        matches!(&expr.kind, ExprKind::Var(name) if name == &self.var)
+    }
+
     fn expr(&mut self, e: &Expr) {
         match &e.kind {
             // A call could resize an array through another reference to it.
             ExprKind::Call(name, args) => {
+                self.counter_changed |= args.iter().any(|arg| self.is_counter(arg));
+                self.writes = None;
                 if !PURE.contains(&name.as_str()) && !name.starts_with("math::") {
                     self.ok = false;
                 }
@@ -101,12 +125,22 @@ impl Scan<'_, '_> {
                 }
             }
             ExprKind::Method(base, name, args) => {
+                self.counter_changed |=
+                    self.is_counter(base) || args.iter().any(|arg| self.is_counter(arg));
+                self.writes = None;
                 if name != words::methods::LEN || !args.is_empty() {
                     self.ok = false;
                 }
                 self.expr(base);
+                for arg in args {
+                    self.expr(arg);
+                }
             }
-            ExprKind::Await(_) | ExprKind::Resumed(..) => self.ok = false,
+            ExprKind::Await(_) | ExprKind::Resumed(..) => {
+                self.ok = false;
+                self.writes = None;
+                self.counter_changed = true;
+            }
             ExprKind::Index(arr, idx) => {
                 if matches!(&idx.kind, ExprKind::Var(v) if *v == self.var)
                     && let Ok(Some(LVal {
@@ -175,9 +209,16 @@ fn root(e: &Expr) -> Option<String> {
 impl FnGen<'_> {
     /// The arrays `body` indexes by the loop variable `i`, when nothing in it
     /// can resize one. A debug build keeps one copy of each statement.
-    fn hoistable(&self, var: &str, i: &LVal, body: &Block) -> Vec<(u32, i32)> {
+    fn hoistable(
+        &self,
+        var: &str,
+        i: &LVal,
+        body: &Block,
+        bounded: Option<u32>,
+        pos: Pos,
+    ) -> (Vec<(u32, i32)>, Option<u32>) {
         if self.g.imp.dbg_probe != u32::MAX {
-            return vec![];
+            return (vec![], None);
         }
         let mut scan = Scan {
             fg: self,
@@ -187,8 +228,22 @@ impl FnGen<'_> {
             roots: vec![],
             bound: vec![],
             ok: true,
+            writes: self.g.trap_sites.as_ref().map(|_| Vec::new()),
+            counter_changed: false,
         };
         scan.block(body);
+        if !scan.counter_changed {
+            self.trap_site(pos, Site::StableLoopCounter);
+        }
+        let bounded = bounded.filter(|_| scan.writes.is_some());
+        if let Some(sites) = &self.g.trap_sites
+            && let Some(writes) = scan.writes
+            && !self.prelude
+            && self.module.is_empty()
+            && pos.line > 0
+        {
+            sites.borrow_mut().loop_writes.insert(pos, writes);
+        }
         // A name bound inside the body could shadow the loop variable or an
         // array between the scan and the access.
         let shadowed = scan
@@ -196,18 +251,43 @@ impl FnGen<'_> {
             .iter()
             .any(|n| *n == scan.var || scan.roots.contains(n));
         if !scan.ok || shadowed {
-            return vec![];
+            return (vec![], None);
         }
-        scan.arrays
+        let arrays = scan
+            .arrays
             .into_iter()
             .map(|(slot, et)| (slot, self.g.elem_size(&et) as i32))
-            .collect()
+            .collect();
+        (arrays, bounded)
+    }
+
+    pub(crate) fn lint_loop_bound(&self, from: &Expr, to: &Expr) -> R<Option<u32>> {
+        if let Some(sites) = &self.g.trap_sites
+            && matches!(from.kind, ExprKind::Int(start) if start >= 0)
+            && sites.borrow().checks.contains(&(to.pos, Site::ListLen))
+            && let ExprKind::Method(base, name, args) = &to.kind
+            && name == words::methods::LEN
+            && args.is_empty()
+            && let Some(place) = self.place(base)?
+            && matches!(place.ty, Ty::Array(_))
+        {
+            return Ok(Some(place.slots[0]));
+        }
+        Ok(None)
     }
 
     /// `for i in from..to { body }` with `i` and `end` set: the unchecked copy
     /// behind a test that every hoisted array is at least `end` long.
-    pub(crate) fn counted_loop(&mut self, var: &str, i: &LVal, end: u32, body: &Block) -> R<()> {
-        let arrays = self.hoistable(var, i, body);
+    pub(crate) fn counted_loop(
+        &mut self,
+        var: &str,
+        i: &LVal,
+        end: u32,
+        body: &Block,
+        bounded: Option<u32>,
+        pos: Pos,
+    ) -> R<()> {
+        let (arrays, bounded) = self.hoistable(var, i, body, bounded, pos);
         if arrays.is_empty() {
             return self.count(i, end, body);
         }
@@ -225,6 +305,7 @@ impl FnGen<'_> {
         self.open(I::If(BlockType::Empty));
         let mut fast = Fast {
             var: i.slots[0],
+            bounded,
             arrays: vec![],
             scaled: vec![],
         };
@@ -269,7 +350,7 @@ impl FnGen<'_> {
     }
 
     /// `arr[idx]`'s data pointer and scaled index, inside an unchecked copy.
-    pub(crate) fn fast_element(&self, arr: &Expr, idx: &Expr) -> Option<(u32, u32)> {
+    pub(crate) fn fast_element(&self, arr: &Expr, idx: &Expr) -> Option<(u32, u32, bool)> {
         let fast = self.fast.last()?;
         let Ok(Some(i)) = self.place(idx) else {
             return None;
@@ -286,6 +367,6 @@ impl FnGen<'_> {
         let esz = self.g.elem_size(et) as i32;
         let data = fast.arrays.iter().find(|(slot, _)| *slot == a.slots[0])?.1;
         let scaled = fast.scaled.iter().find(|(e, _)| *e == esz)?.1;
-        Some((data, scaled))
+        Some((data, scaled, fast.bounded == Some(a.slots[0])))
     }
 }

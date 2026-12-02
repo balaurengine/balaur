@@ -154,6 +154,7 @@ impl FnGen<'_> {
         match name {
             // A nil one traps, at its line in a debug build.
             words::methods::UNWRAP => {
+                self.trap_site(pos, crate::trap_lint::Site::OptionalUnwrap);
                 self.args(&[], args, pos, name)?;
                 self.expr(base)?;
                 let (t, flag) = self.hold(&ty);
@@ -168,6 +169,7 @@ impl FnGen<'_> {
                 Ok(inner.clone())
             }
             words::methods::OR => {
+                self.trap_site(pos, crate::trap_lint::Site::Read);
                 let [default] = args else {
                     return err(pos, "`or` takes the value to use when it is nil");
                 };

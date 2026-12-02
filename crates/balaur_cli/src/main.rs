@@ -235,6 +235,12 @@ enum Command {
         /// says the same thing for every run.
         #[arg(long)]
         strict: bool,
+        /// Report every script failure lint without counting it against --strict.
+        #[arg(long)]
+        audit_scripts: bool,
+        /// Run all script lints, fail on proven traps or findings above this JSON baseline.
+        #[arg(long, conflicts_with = "audit_scripts")]
+        script_lint_baseline: Option<PathBuf>,
     },
     /// Format every script in a project, or the files given: indents, spaces
     /// and blank lines, the author's line breaks and comments kept.
@@ -529,7 +535,17 @@ fn dispatch(command: Command) -> Result<()> {
         Command::Edit(opts) => edit_project(&opts),
         Command::Export(args) => export_game(&args),
         #[cfg(feature = "compile")]
-        Command::Check { path, strict } => check::project(&path, strict),
+        Command::Check {
+            path,
+            strict,
+            audit_scripts,
+            script_lint_baseline,
+        } => check::project(
+            &path,
+            strict,
+            audit_scripts,
+            script_lint_baseline.as_deref(),
+        ),
         Command::Test {
             path,
             frames,

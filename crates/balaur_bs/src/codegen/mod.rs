@@ -24,7 +24,7 @@ use crate::{
 };
 mod checks;
 use checks::{check_structs, check_types, defaults};
-pub(crate) use checks::{errors, lints, unknown_type};
+pub(crate) use checks::{errors, lints, script_lints, unknown_type};
 pub(crate) use func::show;
 /// Where a module's static data starts: past the scratch space and the
 /// allocator's free lists. A linked script's units put theirs from here.
@@ -215,6 +215,7 @@ pub(crate) struct Gen {
     pub reach: crate::reach::Reach,
     /// What [`crate::lints`] reports, found as the code is made.
     pub lints: RefCell<Vec<Error>>,
+    pub trap_sites: Option<RefCell<crate::trap_lint::Sites>>,
 }
 
 impl Gen {
@@ -561,6 +562,7 @@ fn layout(prog: &Program, options: &Options) -> R<Gen> {
         calls_indirect: std::cell::Cell::new(false),
         reach: prog.reach.clone(),
         lints: RefCell::new(vec![]),
+        trap_sites: None,
         unit: options.unit,
         links: plan.links,
         unused: plan.unused,

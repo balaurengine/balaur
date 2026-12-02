@@ -609,6 +609,36 @@ impl BsHost {
     }
 
     #[cfg(feature = "compile")]
+    /// The enabled rules for operations that can fail at runtime.
+    pub fn script_lints(
+        &self,
+        rel: &str,
+        source: &str,
+        rules: &[String],
+    ) -> Vec<balaur_bs::ScriptLint> {
+        if rules.is_empty() {
+            return vec![];
+        }
+        balaur_bs::script_lints(source, &self.check_options(&key_of(rel)), rules)
+    }
+
+    #[cfg(feature = "compile")]
+    fn script_lint_rules(&self, path: &str) -> Vec<String> {
+        let path = self.inner.root.join(path);
+        let root = balaur_core::file_api::project_roots(&self.inner.engine)
+            .into_iter()
+            .filter(|root| path.starts_with(root))
+            .max_by_key(|root| root.components().count())
+            .unwrap_or_else(|| self.inner.root.clone());
+        balaur_core::files::backend(&self.inner.engine)
+            .read(&root.join("project.toml"))
+            .ok()
+            .and_then(|bytes| String::from_utf8(bytes).ok())
+            .and_then(|text| balaur_core::project::ProjectManifest::parse(&text).ok())
+            .map_or_else(Vec::new, |manifest| manifest.check.script_lints)
+    }
+
+    #[cfg(feature = "compile")]
     /// What the file declares, calls and spells by name, for a checker of
     /// the events a project hears; `None` when it does not parse or link.
     pub fn names(&self, rel: &str, source: &str) -> Option<crate::Names> {

@@ -20,7 +20,8 @@ mod waits;
 pub use balaur_bs::analysis::{builtins, value_types};
 pub use balaur_bs::fmt;
 pub use balaur_bs::{
-    Exports, HostApi, HostSignature, Literal, Names, Pos, exports, unused_exports,
+    Exports, HostApi, HostSignature, Literal, Names, Pos, SCRIPT_LINT_RULES, exports,
+    unused_exports,
 };
 pub use host::{BsHost, EXTENSION, PROJECT_UNIT};
 #[cfg(all(feature = "native", not(target_arch = "wasm32")))]

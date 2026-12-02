@@ -9,8 +9,19 @@ pub(crate) mod words {
     }
 
     pub(crate) mod host_calls {
+        pub(crate) const CHILDREN: &str = "children";
         pub(crate) const COMPONENT_PROPERTY: &str = "component_property";
+        pub(crate) const GET_NODE: &str = "get_node";
+        pub(crate) const HAS_TAG: &str = "has_tag";
+        pub(crate) const IS_VALID: &str = "is_valid";
+        pub(crate) const NAME: &str = "name";
+        pub(crate) const PARENT: &str = "parent";
         pub(crate) const PATCH_COMPONENT: &str = "patch_component";
+        pub(crate) const PATH: &str = "path";
+        pub(crate) const SET_NAME: &str = "set_name";
+        pub(crate) const SET_VISIBLE: &str = "set_visible";
+        pub(crate) const VISIBLE: &str = "visible";
+        pub(crate) const VISIBLE_IN_TREE: &str = "visible_in_tree";
     }
 
     /// The modules the prelude writes, which a script calls by name.
@@ -64,6 +75,7 @@ pub(crate) mod words {
         pub(crate) const AS_NODE: &str = "as_node";
         pub(crate) const AS_STR: &str = "as_str";
         pub(crate) const GET: &str = "get";
+        pub(crate) const HAS: &str = "has";
         pub(crate) const INSERT: &str = "insert";
         pub(crate) const LEN: &str = "len";
         pub(crate) const OR: &str = "or";
@@ -71,6 +83,7 @@ pub(crate) mod words {
         pub(crate) const PUSH: &str = "push";
         pub(crate) const REMOVE: &str = "remove";
         pub(crate) const SET: &str = "set";
+        pub(crate) const SPLIT: &str = "split";
         pub(crate) const UNWRAP: &str = "unwrap";
         pub(crate) const VALUES_IN_ORDER: &str = "values_in_order";
     }

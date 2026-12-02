@@ -4,6 +4,8 @@ use super::{BsHost, key_of};
 use balaur_bs::analysis::{Analysis, Kind, analyze_in};
 use balaur_script::{Diagnostic, Item, LanguageTools, Location, Symbol};
 
+const WARNING: &str = "warning";
+
 fn kind_name(k: Kind) -> &'static str {
     match k {
         Kind::Field => "field",
@@ -39,21 +41,38 @@ impl BsHost {
 impl LanguageTools for BsHost {
     fn check(&self, path: &str, source: &str) -> Vec<Diagnostic> {
         let found = self.check(path, source);
-        let severity = if found.is_empty() { "warning" } else { "error" };
-        let found = if found.is_empty() {
+        let compiles = found.is_empty();
+        let severity = if compiles { WARNING } else { "error" };
+        let found = if compiles {
             self.lints(path, source)
         } else {
             found
         };
-        found
+        let mut findings: Vec<_> = found
             .into_iter()
             .map(|e| Diagnostic {
                 line: e.pos.line as usize,
                 column: e.pos.col as usize,
                 severity,
+                code: None,
                 message: e.msg,
             })
-            .collect()
+            .collect();
+        if compiles {
+            let rules = self.script_lint_rules(path);
+            findings.extend(
+                self.script_lints(path, source, &rules)
+                    .into_iter()
+                    .map(|one| Diagnostic {
+                        line: one.pos.line as usize,
+                        column: one.pos.col as usize,
+                        severity: WARNING,
+                        code: Some(one.code),
+                        message: one.detail(),
+                    }),
+            );
+        }
+        findings
     }
 
     fn complete(&self, path: &str, source: &str, line: usize, column: usize) -> Vec<Item> {

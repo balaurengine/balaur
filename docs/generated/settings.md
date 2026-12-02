@@ -97,6 +97,7 @@ question as an old one is a second way to say it.
 <table>
 <thead><tr><th>key</th><th>type</th><th>default</th><th>notes</th><th>what it does</th></tr></thead>
 <tbody>
+<tr><td><code>script_lints</code></td><td>list of string</td><td><code>[]</code></td><td>host, on restart</td><td>The Balaur Script failure lint rules that check this project, by rule ID.</td></tr>
 <tr><td><code>strict</code></td><td>bool</td><td><code>false</code></td><td>host, on restart</td><td><code>balaur check</code> fails on a warning as well as an error, for this project on every run.</td></tr>
 </tbody>
 </table>

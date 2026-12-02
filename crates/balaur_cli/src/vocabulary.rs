@@ -22,6 +22,10 @@ pub(crate) mod words {
         pub(crate) const WARN: &str = "warn";
     }
 
+    pub(crate) mod script_lints {
+        pub(crate) const UNFULFILLED_EXPECTATION: &str = "unfulfilled-lint-expectation";
+    }
+
     pub(crate) mod lsp {
         pub(crate) const CONSTANT: &str = "constant";
         pub(crate) const EVENT: &str = "event";

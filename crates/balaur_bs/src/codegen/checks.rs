@@ -238,6 +238,24 @@ pub(crate) fn lints(prog: &Program, options: &Options) -> Vec<Error> {
     lints
 }
 
+pub(crate) fn script_lints(
+    prog: &Program,
+    options: &Options,
+    src: &str,
+    rules: &[String],
+) -> Vec<crate::ScriptLint> {
+    let Ok(mut g) = super::layout(prog, options) else {
+        return vec![];
+    };
+    g.trap_sites = Some(std::cell::RefCell::default());
+    let mut errors = vec![];
+    if super::emit_fns(&g, prog, false, Some(&mut errors)).is_err() || !errors.is_empty() {
+        return vec![];
+    }
+    let sites = g.trap_sites.take().unwrap_or_default().into_inner();
+    crate::trap_lint::check(src, rules, &sites)
+}
+
 pub(crate) fn errors(prog: &Program, options: &Options) -> Vec<Error> {
     let g = match super::layout(prog, options) {
         Ok(g) => g,

@@ -74,6 +74,9 @@ pub struct CheckSettings {
     /// Treat a warning as an error, so the next one to arrive fails the run.
     #[serde(default)]
     pub strict: bool,
+    /// Opt-in diagnostics for Balaur Script call failures.
+    #[serde(default)]
+    pub script_lints: Vec<String>,
 }
 
 /// `[window]`: the window a windowed build opens, and how it is drawn.

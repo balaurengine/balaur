@@ -5,3 +5,17 @@ pub fn remove_nothing() -> int { let xs: [int] = []; xs.remove(0) }
 
 // expect: past_the_end() traps unreachable
 // expect: remove_nothing() traps unreachable
+
+pub fn shrinks_past_index() {
+    let rows = [1];
+    rows.insert(1, rows.pop());
+}
+
+pub fn shrinks_to_index() -> int {
+    let rows = [7];
+    rows.insert(0, rows.pop());
+    rows[0]
+}
+
+// expect: shrinks_past_index() traps unreachable
+// expect: shrinks_to_index() == 7

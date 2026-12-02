@@ -49381,6 +49381,23 @@
       }
     },
     {
+      "host": true,
+      "path": "check/script_lints",
+      "scope": "project",
+      "spec": {
+        "applies": "restart",
+        "default": [],
+        "help": "The Balaur Script failure lint rules that check this project, by rule ID.",
+        "host": true,
+        "of": {
+          "default": "",
+          "type": "string"
+        },
+        "order": 1,
+        "type": "list"
+      }
+    },
+    {
       "host": false,
       "path": "locale/initial",
       "scope": "project",

@@ -91,6 +91,26 @@ pub(crate) struct FnGen<'a> {
 }
 
 impl<'a> FnGen<'a> {
+    pub(crate) fn trap_site(&self, pos: Pos, site: crate::trap_lint::Site) {
+        if let Some(sites) = &self.g.trap_sites
+            && !self.prelude
+            && self.module.is_empty()
+            && pos.line > 0
+        {
+            sites.borrow_mut().checks.insert((pos, site));
+        }
+    }
+
+    pub(crate) fn trap_constant(&self, pos: Pos, value: &Expr) {
+        if let Some(sites) = &self.g.trap_sites
+            && !self.prelude
+            && self.module.is_empty()
+            && pos.line > 0
+        {
+            sites.borrow_mut().constants.insert(pos, value.clone());
+        }
+    }
+
     /// Refuses `item`, a method `T.m` or a field `T.f`, where its file keeps
     /// it from this one. The converters and the prelude reach every field.
     pub(crate) fn may_name(&self, item: &str, pos: Pos) -> R<()> {
@@ -304,7 +324,10 @@ impl<'a> FnGen<'a> {
     pub(crate) fn mem_place(&mut self, e: &Expr) -> R<Option<MemPlace>> {
         match &e.kind {
             ExprKind::Index(arr, idx) if self.fast_element(arr, idx).is_some() => {
-                let (data, scaled) = self.fast_element(arr, idx).unwrap_or_default();
+                let (data, scaled, bounded) = self.fast_element(arr, idx).unwrap_or_default();
+                if bounded {
+                    self.trap_site(e.pos, crate::trap_lint::Site::BoundedLoopIndex);
+                }
                 let Some(LVal {
                     ty: Ty::Array(et), ..
                 }) = self.place(arr)?
@@ -321,6 +344,7 @@ impl<'a> FnGen<'a> {
             }
             ExprKind::Index(arr, idx) => {
                 let (a, et, release) = self.array_ref(arr, e.pos)?;
+                self.trap_site(e.pos, crate::trap_lint::Site::ListIndex);
                 let i = self.index_local(idx)?;
                 let esz = self.g.elem_size(&et) as i32;
                 self.emit([
@@ -796,6 +820,7 @@ impl<'a> FnGen<'a> {
         if let ExprKind::MapLit(entries) = &e.kind
             && let Some(class) = map_wanted(want)
         {
+            self.trap_site(e.pos, crate::trap_lint::Site::MapLiteral);
             let (keys, values): (Vec<Expr>, Vec<Expr>) = entries.iter().cloned().unzip();
             let list = |items| Expr {
                 kind: ExprKind::ArrayLit(items),

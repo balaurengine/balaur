@@ -39,6 +39,7 @@ impl FnGen<'_> {
             }
             ExprKind::Var(n) if self.lookup(n).is_none() && self.g.consts.contains_key(n) => {
                 let c = self.g.consts[n].clone();
+                self.trap_constant(e.pos, &c);
                 self.expr(&c)?
             }
             ExprKind::Var(n) if self.lookup(n).is_none() && self.g.sigs.contains_key(n) => {
@@ -116,6 +117,7 @@ impl FnGen<'_> {
             );
         }
         if let Some((node, get, _, ty)) = self.component_access(e)? {
+            self.trap_site(e.pos, crate::trap_lint::Site::NodeComponent);
             self.expr(&node)?;
             self.host_call(&get);
             return Ok(ty);
@@ -723,6 +725,9 @@ impl FnGen<'_> {
             pos,
             msg: format!("`{}` is not defined on {}", op_text(op), show(&ta)),
         })?;
+        if ta == Ty::Int && matches!(op, BinOp::Div | BinOp::Rem) {
+            self.trap_site(pos, crate::trap_lint::Site::IntegerDivision);
+        }
         self.e(i);
         Ok(out)
     }

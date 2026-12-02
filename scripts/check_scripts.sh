@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# `balaur check --strict` over every project in the tree: the editor, its
-# library and templates, and the examples. A warning fails as an error does.
+# Check the editor, library, templates and examples. Script traps and
+# increases above the script lint baseline fail alongside other warnings.
 # The largest body of Balaur Script there is, and it needs no GPU.
 # `BALAUR_BIN` names a built binary; otherwise this builds `balaur_cli`.
 set -euo pipefail
@@ -15,6 +15,7 @@ fi
 
 # A template is checked as the project `balaur new` makes of it: the braces
 # it holds are filled only then, and a scene holding one does not load.
+baseline=$PWD/scripts/script-lint-baseline.json
 made=$(mktemp -d)
 trap 'rm -rf "$made"' EXIT
 check_one() {
@@ -25,7 +26,7 @@ check_one() {
       "$bin" new "$root" --template "${1##*/}" || return 1
       ;;
   esac
-  "$bin" check "$root" --strict
+  "$bin" check "$root" --strict --script-lint-baseline "$baseline"
 }
 
 failed=0

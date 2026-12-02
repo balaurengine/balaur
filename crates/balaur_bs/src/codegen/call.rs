@@ -109,6 +109,7 @@ impl FnGen<'_> {
             None => None,
         };
         if let Some((i, n)) = native {
+            self.trap_site(pos, crate::trap_lint::Site::Read);
             self.args(&vec![Ty::Float; n], args, pos, name)?;
             self.e(i);
             return Ok(Ty::Float);
@@ -119,6 +120,7 @@ impl FnGen<'_> {
             builtins::COLOR => Some(4),
             _ => None,
         } {
+            self.trap_site(pos, crate::trap_lint::Site::Read);
             self.args(&vec![Ty::Float; fields], args, pos, name)?;
             return Ok(Ty::Struct(
                 ["Vec2", "Vec3", "Color"][fields - 2].to_string(),
@@ -238,6 +240,7 @@ impl FnGen<'_> {
                     format!("`{comp}.{name}` is called on a node's `{comp}`"),
                 );
             }
+            self.trap_site(pos, crate::trap_lint::Site::NodeComponent);
             return self.node_call(node, &sig, args, pos, name);
         }
         let place = self.place(base)?;
@@ -248,6 +251,7 @@ impl FnGen<'_> {
         match &bty {
             Ty::Array(_) => self.array_method(base, name, args, pos),
             Ty::Str if name == methods::LEN => {
+                self.trap_site(pos, crate::trap_lint::Site::Read);
                 self.args(&[], args, pos, vocab::methods::LEN)?;
                 self.expr(base)?;
                 let t = self.temp(&Ty::Str);
@@ -272,7 +276,12 @@ impl FnGen<'_> {
                     format!("no method `{name}` on {}", crate::maps::shown(s)),
                 )
             }
-            Ty::Struct(s) => self.script_method(base, place, s, name, args, pos),
+            Ty::Struct(s) => {
+                if crate::maps::is_map(s) && name == methods::HAS {
+                    self.trap_site(pos, crate::trap_lint::Site::MapHas);
+                }
+                self.script_method(base, place, s, name, args, pos)
+            }
             _ => err(pos, format!("{} has no methods", show(&bty))),
         }
     }
@@ -468,6 +477,17 @@ impl FnGen<'_> {
             pos,
             msg: format!("no host function `{name}(node: Node, ..)`"),
         })?;
+        if sig.kind == Kind::Host {
+            if crate::trap_lint::reads_node(name) {
+                self.trap_site(pos, crate::trap_lint::Site::Read);
+            }
+            if let Some(site) = crate::trap_lint::node_method(name) {
+                self.trap_site(pos, site);
+                if site == crate::trap_lint::Site::CheckedResult {
+                    self.trap_site(pos, crate::trap_lint::Site::NodeMethod);
+                }
+            }
+        }
         self.node_call(base, &sig, args, pos, name)
     }
 
@@ -524,6 +544,12 @@ impl FnGen<'_> {
                 ),
             );
         }
+        if ty == vocab::keywords::STR && crate::prelude::is_method(&key) {
+            self.trap_site(pos, crate::trap_lint::Site::Read);
+            if name == vocab::methods::SPLIT {
+                self.trap_site(pos, crate::trap_lint::Site::StringSplit);
+            }
+        }
         let all: Vec<&Expr> = std::iter::once(base).chain(args).collect();
         let held = self.lent(&sig.params, &all, Taker::Prelude)?;
         self.spill();
@@ -556,6 +582,7 @@ impl FnGen<'_> {
         match (name, args.len()) {
             (vocab::methods::UNWRAP, 0) => return self.expr(base),
             (vocab::methods::OR, 1) => {
+                self.trap_site(pos, crate::trap_lint::Site::LazyFallback);
                 self.expr(base)?;
                 let cell = self.temp(&Ty::Any);
                 self.set_raw(&cell);
@@ -677,6 +704,7 @@ impl FnGen<'_> {
         let esz = self.g.elem_size(&et) as i32;
         let out = match name {
             methods::LEN => {
+                self.trap_site(pos, crate::trap_lint::Site::ListLen);
                 self.args(&[], args, pos, vocab::methods::LEN)?;
                 self.emit([I::LocalGet(a), I::I32Load(mem(4, 2)), I::I64ExtendI32U]);
                 Ty::Int
@@ -712,6 +740,7 @@ impl FnGen<'_> {
                 Ty::Void
             }
             methods::POP => {
+                self.trap_site(pos, crate::trap_lint::Site::ListPop);
                 self.args(&[], args, pos, vocab::methods::POP)?;
                 self.emit([
                     I::LocalGet(a),
@@ -735,8 +764,14 @@ impl FnGen<'_> {
                 }
                 et.clone()
             }
-            methods::INSERT => self.array_insert(a, &et, esz, args, pos)?,
-            methods::REMOVE => self.array_remove(a, &et, esz, args, pos)?,
+            methods::INSERT => {
+                self.trap_site(pos, crate::trap_lint::Site::ListInsert);
+                self.array_insert(a, &et, esz, args, pos)?
+            }
+            methods::REMOVE => {
+                self.trap_site(pos, crate::trap_lint::Site::ListIndex);
+                self.array_remove(a, &et, esz, args, pos)?
+            }
             _ => {
                 return err(
                     pos,
@@ -775,6 +810,11 @@ impl FnGen<'_> {
     // Traps unless `i` is below the length, or at it when `room` allows the end.
     fn checked_index(&mut self, a: u32, idx: &Expr, room: bool) -> R<u32> {
         let i = self.index_local(idx)?;
+        self.assert_index(a, i, room);
+        Ok(i)
+    }
+
+    fn assert_index(&mut self, a: u32, i: u32, room: bool) {
         self.emit([
             I::LocalGet(i),
             I::LocalGet(a),
@@ -785,7 +825,6 @@ impl FnGen<'_> {
             I::Unreachable,
             I::End,
         ]);
-        Ok(i)
     }
 
     // The address of element `i`, kept in a local.
@@ -837,6 +876,8 @@ impl FnGen<'_> {
         }
         let i = self.checked_index(a, &args[0], true)?;
         self.expr_as(&args[1], et)?;
+        // The value can resize the same array before we open the gap.
+        self.assert_index(a, i, true);
         let v = self.alloc(et);
         self.set_raw(&v);
         self.emit([

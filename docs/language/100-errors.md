@@ -64,6 +64,39 @@ pub fn split(n: int) -> int { 100 / n }
 A trap is a bug to fix, and nothing in a script catches one. In the editor, break on error stops at the
 line with every variable as it was. See [Debugging](../manual/scripting.md#debugging).
 
+## Checking for traps
+
+Run `balaur check --audit-scripts .` to see script failure diagnostics
+without counting them against `--strict`. Enable the rules a project checks
+in `project.toml`.
+
+```toml
+[check]
+script_lints = ["optional-unwrap", "missing-map-key"]
+```
+
+Enabled rules appear in the editor and language server. In a strict check,
+their warnings fail the run.
+
+Use `balaur check --strict --script-lint-baseline counts.json .` to check
+all rules while working through existing findings. The JSON maps project
+names to project-relative file paths, then rule IDs to counts. A proven
+trap, stale expectation, or count above its limit fails the check.
+
+| Rule | What the caller checks |
+| --- | --- |
+| `optional-unwrap` | The typed optional holds a value. |
+| `missing-map-key` | The key exists before a compound assignment. |
+| `list-bounds` | The index is in range or the list is nonempty for `pop()`. |
+| `integer-division` | The divisor is nonzero and the quotient fits in an int. |
+| `invalid-node` | The handle is valid for a covered node or component operation. |
+| `ignored-failure-result` | The caller uses the result of `node.patch_component`. |
+
+A finding says when the analysis established a failure. Other findings
+name a condition it could not establish. For an invariant the checker
+cannot see, put `// expect-lint RULE-ID reason` immediately before the line.
+The checker reports an expectation for an enabled rule if it stops matching.
+
 ## Expected failures
 
 Where failure is a normal outcome, the call answers it and the caller decides. An optional is the usual

@@ -24,6 +24,7 @@ mod prelude;
 mod reach;
 pub mod runtime;
 mod stored;
+mod trap_lint;
 mod unused;
 mod vocabulary;
 pub mod words;
@@ -32,6 +33,7 @@ pub use ast::{Pos, Ty};
 pub use modules::{EditorFiles, Find, Modules, Parsed};
 pub use names::{Event, NamedCall, Names, events, names};
 use rustc_hash::FxHashMap;
+pub use trap_lint::{SCRIPT_LINT_RULES, ScriptLint};
 pub use unused::{Exports, exports, unused_exports};
 
 /// What a module is known by outside the runtime: a compiled-module cache's
@@ -582,6 +584,17 @@ pub fn lints(src: &str, options: &Options) -> Vec<Error> {
     found.extend(unused::unused(src));
     found.sort_by_key(|e| (e.pos.line, e.pos.col));
     found
+}
+
+/// Possible call failures and discarded results in a file that compiles.
+pub fn script_lints(src: &str, options: &Options, rules: &[String]) -> Vec<ScriptLint> {
+    if rules.is_empty() {
+        return vec![];
+    }
+    let Ok((prog, _)) = front(src, options) else {
+        return vec![];
+    };
+    codegen::script_lints(&prog, options, src, rules)
 }
 
 /// A name a script declares may not start with `__`: the runtime's exports
