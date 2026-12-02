@@ -579,14 +579,15 @@ fn previous_tail() -> [Line] {
 /// A log file line's own level, its second word; a line the engine did not
 /// write, a panic's, counts as an error.
 fn level_in(line: str) -> str {
-    let words: [str] = [];
+    let first_seen = false;
     for word in line.split(" ") {
-        if word != "" && words.len() < 2 {
-            words.push(word);
+        if word == "" {
+            continue;
         }
-    }
-    if words.len() == 2 && (rank(words[1]) != 2 || words[1] == INFO) {
-        return words[1];
+        if first_seen {
+            return if rank(word) != 2 || word == INFO { word } else { ERROR };
+        }
+        first_seen = true;
     }
     ERROR
 }
