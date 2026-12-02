@@ -601,7 +601,7 @@
   },
   "balaur-library": {
     "addons/gamend/logs.bs": {
-      "list-bounds": 4
+      "list-bounds": 1
     },
     "addons/gamend/service.bs": {
       "optional-unwrap": 1

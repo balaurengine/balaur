@@ -555,24 +555,27 @@ fn previous_tail() -> [Line] {
     if text == nil {
         return out;
     }
-    let lines: [str] = [];
-    for line in text.unwrap().split("\n") {
-        if line != "" {
-            lines.push(line);
-        }
-    }
-    let from = if lines.len() > TAIL { lines.len() - TAIL } else { 0 };
+    failed_tail(text.unwrap())
+}
+
+fn failed_tail(text: str) -> [Line] {
+    let lines = text.split("\n");
+    let tail: [str] = [];
     let failed = false;
-    for n in from..lines.len() {
-        if lines[n].contains(" error ") || lines[n].contains("panic") {
-            failed = true;
+    while lines.len() > 0 && tail.len() < TAIL {
+        let line = lines.pop();
+        if line != "" {
+            failed = failed || line.contains(" error ") || line.contains("panic");
+            tail.push(line);
         }
     }
+    let out: [Line] = [];
     if !failed {
         return out;
     }
-    for n in from..lines.len() {
-        out.push(Line { seq: 0, at: 0.0, level: level_in(lines[n]), category: "engine_log", message: lines[n], lobby_id: "", screen: "", repeat: 1 });
+    while tail.len() > 0 {
+        let line = tail.pop();
+        out.push(Line { seq: 0, at: 0.0, level: level_in(line), category: "engine_log", message: line, lobby_id: "", screen: "", repeat: 1 });
     }
     out
 }
