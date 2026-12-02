@@ -110,9 +110,12 @@ pub fn rows(state: &mut editor::State) {
     let node_index = found.unwrap();
     let before = sceneedit::node_text(state, state.nodes[node_index]);
     check(statemachine::source(state) != nil, "the node runs a state machine");
+    let clips = anim::clip_names(state);
     statemachine::add_state(state, SM_PROBE);
     let doc = statemachine::source(state).unwrap().doc;
     check(statemachine::states(doc).has(SM_PROBE), "a state is added");
+    let expected = if util::contains(clips, SM_PROBE) { "" } else { clips.get(0).or("") };
+    check(statemachine::states(doc)[SM_PROBE].as_str() == expected, "a new state uses its own clip or falls back to the first");
     let count = statemachine::transitions(doc).len();
     statemachine::add_transition(state);
     let at = count;

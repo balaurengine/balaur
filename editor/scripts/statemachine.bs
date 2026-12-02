@@ -293,8 +293,7 @@ pub fn add_state(state: &mut editor::State, name: str) {
     // library's first, so a new state plays something from the start.
     let clips = anim::clip_names(state);
     let held = states(change.machine);
-    let own = clips.len() == 0 || util::contains(clips, name);
-    held[name] = if own { "" } else { clips[0] };
+    held[name] = if util::contains(clips, name) { "" } else { clips.get(0).or("") };
     change.machine[STATES] = held;
     if text_or(change.machine[START], "") == "" {
         change.machine[START] = name;
