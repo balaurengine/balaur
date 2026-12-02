@@ -67,6 +67,7 @@ pub(crate) enum Site {
     NodeValid,
     NodePresence,
     LiveNodeRead,
+    FreeNode,
     NodeMethod,
     NodeComponent,
     CheckedResult,
@@ -86,6 +87,7 @@ pub(crate) fn node_method(name: &str) -> Option<Site> {
         host_calls::IS_VALID => Some(Site::NodeValid),
         host_calls::HAS_COMPONENT | host_calls::HAS_TAG => Some(Site::NodePresence),
         host_calls::VISIBLE => Some(Site::LiveNodeRead),
+        host_calls::FREE => Some(Site::FreeNode),
         host_calls::PATCH_COMPONENT => Some(Site::CheckedResult),
         host_calls::SET_VISIBLE | host_calls::SET_NAME => Some(Site::NodeMethod),
         _ => None,
@@ -520,6 +522,13 @@ impl Check<'_> {
             state.assume_valid(node, true);
         }
         self.component(expr, base, state);
+        if self.site(expr, Site::FreeNode)
+            && let ExprKind::Var(name) = &base.kind
+        {
+            state.clear();
+            state.assume_valid(Term::Name(name.clone()), false);
+            return;
+        }
         if self.site(expr, Site::ListPop) || self.site(expr, Site::ScriptMemoryWrite) {
             state.write_heap();
         } else if ![

@@ -590,7 +590,7 @@ pub fn freed(node: Node) {
         [
             (12, INVALID_NODE, false),
             (17, INVALID_NODE, false),
-            (22, INVALID_NODE, false)
+            (22, INVALID_NODE, true)
         ]
     );
 }

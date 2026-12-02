@@ -11,6 +11,7 @@ pub(crate) mod words {
     pub(crate) mod host_calls {
         pub(crate) const CHILDREN: &str = "children";
         pub(crate) const COMPONENT_PROPERTY: &str = "component_property";
+        pub(crate) const FREE: &str = "free";
         pub(crate) const GET_NODE: &str = "get_node";
         pub(crate) const HAS_COMPONENT: &str = "has_component";
         pub(crate) const HAS_TAG: &str = "has_tag";

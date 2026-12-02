@@ -78,8 +78,9 @@ Compiler sites distinguish typed operations from dynamic reads. Facts follow
 local branches and guards. A counted loop retains facts about locals its
 body leaves alone. A nonempty string gives `chars()` at least one entry.
 Finding a node's tag or component, or reading its visibility, establishes
-that the node is live. A component write checks its captured node after
-evaluating the value. Script heap writes keep liveness facts for local handles.
+that the node is live. Freeing a local handle marks it dead. A component
+write checks its captured node after evaluating the value. Script heap
+writes keep liveness facts for local handles.
 Calls with unknown effects and suspension clear facts,
 so a guard in a helper or an invariant across containers can still produce
 a finding.
