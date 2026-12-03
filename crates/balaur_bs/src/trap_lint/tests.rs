@@ -808,3 +808,16 @@ pub fn mixed(swap: bool) -> int {
 ";
     assert_eq!(findings(source), [(14, LIST_BOUNDS, false)]);
 }
+
+#[test]
+fn counted_loops_keep_bounds_when_their_calls_only_read() {
+    let source = r"pub fn guarded(rows: [int]) -> int {
+    let sum = 0;
+    for i in 0..rows.len() {
+        sum += rows[i] + rows.len() + (math::abs(i as float) as int);
+    }
+    sum
+}
+";
+    assert!(findings(source).is_empty());
+}

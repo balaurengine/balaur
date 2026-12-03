@@ -111,13 +111,33 @@ impl Scan<'_, '_> {
         matches!(&expr.kind, ExprKind::Var(name) if name == &self.var)
     }
 
+    fn reads_length(&mut self, base: &Expr, name: &str, args: &[Expr]) -> bool {
+        if name != words::methods::LEN || !args.is_empty() {
+            return false;
+        }
+        let Ok(Some(place)) = self.fg.place(base) else {
+            return false;
+        };
+        let builtin = match place.ty {
+            Ty::Array(_) | Ty::Any | Ty::Str => true,
+            Ty::Struct(name) => crate::maps::is_map(&name),
+            _ => false,
+        };
+        if builtin && let Some(name) = root(base) {
+            self.roots.push(name);
+        }
+        builtin
+    }
+
     fn expr(&mut self, e: &Expr) {
         match &e.kind {
             // A call could resize an array through another reference to it.
             ExprKind::Call(name, args) => {
                 self.counter_changed |= args.iter().any(|arg| self.is_counter(arg));
-                self.writes = None;
-                if !PURE.contains(&name.as_str()) && !name.starts_with("math::") {
+                if PURE.contains(&name.as_str()) && self.fg.lookup(name).is_none() {
+                    self.roots.push(name.clone());
+                } else if self.fg.native_math(name).is_none() {
+                    self.writes = None;
                     self.ok = false;
                 }
                 for a in args {
@@ -125,10 +145,10 @@ impl Scan<'_, '_> {
                 }
             }
             ExprKind::Method(base, name, args) => {
-                self.counter_changed |=
-                    self.is_counter(base) || args.iter().any(|arg| self.is_counter(arg));
-                self.writes = None;
-                if name != words::methods::LEN || !args.is_empty() {
+                if !self.reads_length(base, name, args) {
+                    self.counter_changed |=
+                        self.is_counter(base) || args.iter().any(|arg| self.is_counter(arg));
+                    self.writes = None;
                     self.ok = false;
                 }
                 self.expr(base);
@@ -232,11 +252,17 @@ impl FnGen<'_> {
             counter_changed: false,
         };
         scan.block(body);
+        // A binding can change the receiver or callable the scan resolved.
+        let shadowed = scan
+            .bound
+            .iter()
+            .any(|n| *n == scan.var || scan.roots.contains(n));
         if !scan.counter_changed {
             self.trap_site(pos, Site::StableLoopCounter);
         }
         let bounded = bounded.filter(|_| scan.writes.is_some());
-        if let Some(sites) = &self.g.trap_sites
+        if !shadowed
+            && let Some(sites) = &self.g.trap_sites
             && let Some(writes) = scan.writes
             && !self.prelude
             && self.module.is_empty()
@@ -244,12 +270,6 @@ impl FnGen<'_> {
         {
             sites.borrow_mut().loop_writes.insert(pos, writes);
         }
-        // A name bound inside the body could shadow the loop variable or an
-        // array between the scan and the access.
-        let shadowed = scan
-            .bound
-            .iter()
-            .any(|n| *n == scan.var || scan.roots.contains(n));
         if !scan.ok || shadowed {
             return (vec![], None);
         }

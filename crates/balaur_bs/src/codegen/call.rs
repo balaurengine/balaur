@@ -85,30 +85,7 @@ impl FnGen<'_> {
         if !self.prelude && crate::prelude::is_method(name) {
             return err(pos, format!("unknown function `{name}`"));
         }
-        // `math::sqrt` is wasm's own instruction, and the rest of `math`'s
-        // functions of a float fixed imports, unless a module of the project's
-        // goes by that name.
-        let scripted = self
-            .g
-            .sigs
-            .get(name)
-            .is_some_and(|sig| !matches!(sig.kind, Kind::Extern | Kind::Host));
-        let native = match name.strip_prefix("math::").filter(|_| !scripted) {
-            Some(math::SQRT) => Some((I::F64Sqrt, 1)),
-            Some(math::ABS) => Some((I::F64Abs, 1)),
-            Some(math::FLOOR) => Some((I::F64Floor, 1)),
-            Some(math::CEIL) => Some((I::F64Ceil, 1)),
-            Some(math::MIN) => Some((I::F64Min, 2)),
-            Some(math::MAX) => Some((I::F64Max, 2)),
-            Some(function) => self
-                .g
-                .imp
-                .math
-                .get(host_math_name(function))
-                .map(|(idx, n)| (I::Call(*idx), *n)),
-            None => None,
-        };
-        if let Some((i, n)) = native {
+        if let Some((i, n)) = self.native_math(name) {
             self.trap_site(pos, crate::trap_lint::Site::Read);
             self.args(&vec![Ty::Float; n], args, pos, name)?;
             self.e(i);
@@ -171,6 +148,32 @@ impl FnGen<'_> {
             }
         }
         Ok(sig.ret)
+    }
+
+    pub(super) fn native_math(&self, name: &str) -> Option<(I<'static>, usize)> {
+        // `math::sqrt` is wasm's own instruction, and the rest of `math`'s
+        // functions of a float fixed imports, unless a module of the project's
+        // goes by that name.
+        let scripted = self
+            .g
+            .sigs
+            .get(name)
+            .is_some_and(|sig| !matches!(sig.kind, Kind::Extern | Kind::Host));
+        match name.strip_prefix("math::").filter(|_| !scripted) {
+            Some(math::SQRT) => Some((I::F64Sqrt, 1)),
+            Some(math::ABS) => Some((I::F64Abs, 1)),
+            Some(math::FLOOR) => Some((I::F64Floor, 1)),
+            Some(math::CEIL) => Some((I::F64Ceil, 1)),
+            Some(math::MIN) => Some((I::F64Min, 2)),
+            Some(math::MAX) => Some((I::F64Max, 2)),
+            Some(function) => self
+                .g
+                .imp
+                .math
+                .get(host_math_name(function))
+                .map(|(idx, n)| (I::Call(*idx), *n)),
+            None => None,
+        }
     }
 
     // Why `name` calls nothing.
