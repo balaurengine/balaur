@@ -117,6 +117,8 @@ pub fn level(text: str) -> int {
 ```
 
 Your own functions should do the same, with `T?` or an enum for more detail.
+For external data, [checked decoding](030-types/conversions.md#decode-external-data)
+returns a field error when the input fails validation.
 
 ```bs
 enum Loaded { Ok(str), Missing, Bad { line: int } }

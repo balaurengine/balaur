@@ -9,7 +9,7 @@ sidebar_position: 1
 
 A field marked `required` must be supplied even if its type accepts nil.
 For example, `required expires_at: str?` requires a field named
-`expires_at` in a struct literal or in data passed to `types::decode`.
+`expires_at` in a struct literal or in [checked decoding](../030-types/conversions.md#decode-external-data).
 The field can hold a string or nil.
 
 A `struct` groups named fields into one value. It has no methods, and it copies when assigned

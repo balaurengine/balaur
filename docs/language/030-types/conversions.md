@@ -59,23 +59,92 @@ is not known until the code runs.
 
 ## Decode external data
 
-`types::decode(Record, value)` checks dynamic data against a named struct.
-On success, `.value` holds the struct and `.error` is nil. On failure,
-`.value` is nil and `.error` holds a `DecodeError` with `path`, `expected` and `received`.
+`types::decode(Record, raw)` checks data from sources such as HTTP replies and save files.
+Pass the struct's name as the first argument. On success, `.value` holds that struct
+and `.error` is nil. On failure, `.value` is nil and `.error` holds a `DecodeError`.
 
 ```bs
 struct Wallet { coins: int, pending_bonus: int = 0 }
 
 pub fn balance(raw: any) -> int? {
     let wallet = types::decode(Wallet, raw).value;
-    if wallet != nil { wallet.unwrap().coins + wallet.unwrap().pending_bonus } else { nil }
+    if wallet == nil { return nil; }
+    let value = wallet.unwrap();
+    value.coins + value.pending_bonus
 }
 
-// balance({"coins":7}) == 7
+// balance({"coins":0}) == 0
 // balance({"coins":7,"pending_bonus":4}) == 11
+// balance({"coins":7,"extra":true}) == 7
+// balance({"coins":7,"pending_bonus":"4"}) == nil
 ```
 
-Missing required fields and values of the wrong kind fail decoding. An absent field
-uses its declared default, if any. Optional fields accept nil, integers can fill float
-fields, and extra fields are ignored. Checks also cover nested structs, lists and maps
-with string keys. Classes, enums and recursive structs require a separate reader.
+### Nested structs, lists and maps
+
+The decoder checks each nested record, list element and map value. A `DecodeError`
+reports the first failure with its `path`, `expected` kind and `received` kind.
+Paths start with the struct name and use zero-based indices for list elements.
+
+```bs
+struct CargoItem { quantity: int }
+struct Cargo { items: [CargoItem], by_name: { str: CargoItem } }
+
+pub fn report(raw: any) -> str {
+    let decoded = types::decode(Cargo, raw);
+    let problem = decoded.error;
+    if problem != nil {
+        let error = problem.unwrap();
+        return "{error.path}: expected {error.expected}, got {error.received}";
+    }
+
+    let cargo = decoded.value;
+    if cargo == nil { return ""; }
+    let value = cargo.unwrap();
+    let total = 0;
+    for item in value.items { total += item.quantity; }
+    "total {total}"
+}
+
+// report({"items":[{"quantity":2},{"quantity":3}],"by_name":{}}) == "total 5"
+// report({"items":[],"by_name":{}}) == "total 0"
+// report({"items":[{"quantity":2},{}],"by_name":{}}) == "Cargo.items[1].quantity: expected int, got missing"
+// report({"items":[],"by_name":{"gold":{"quantity":"2"}}}) == "Cargo.by_name.gold.quantity: expected int, got str"
+// report({"items":{},"by_name":{}}) == "Cargo.items: expected list, got map"
+// report([]) == "Cargo: expected map, got list"
+```
+
+### Absent fields and explicit nil
+
+| Declaration | Key absent | Key present with nil |
+| --- | --- | --- |
+| `coins: int` | Error with received kind `missing` | Error with received kind `nil` |
+| `coins: int = 0` | Uses `0` | Error with received kind `nil` |
+| `expires_at: str?` | Uses nil | Accepts nil |
+| `required expires_at: str?` | Error with received kind `missing` | Accepts nil |
+
+```bs
+struct Offer { required expires_at: str? }
+
+pub fn offer_issue(raw: any) -> str {
+    let issue = types::decode(Offer, raw).error;
+    if issue == nil { return ""; }
+    let error = issue.unwrap();
+    "{error.path}: expected {error.expected}, got {error.received}"
+}
+
+pub fn never_expires() -> str {
+    let raw: any = {"expires_at": nil};
+    offer_issue(raw)
+}
+
+// offer_issue({}) == "Offer.expires_at: expected str?, got missing"
+// offer_issue({"expires_at":17}) == "Offer.expires_at: expected str, got int"
+// never_expires() == ""
+```
+
+Extra record fields are ignored. Empty collections are valid and preserve
+their type. An integer can fill a float field. String contents and numeric
+ranges are application checks. An `any` field accepts every kind.
+
+The input for a record must be a map. Nested maps must have string keys.
+Classes, enums and recursive structs are rejected at compile time.
