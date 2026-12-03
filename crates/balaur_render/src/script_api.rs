@@ -991,18 +991,19 @@ fn model_scene(eng: &Engine, path: &str) -> anyhow::Result<Value> {
         return Ok(Value::Nil);
     };
     let clips = imported.clips_toml()?.map_or(Value::Nil, Value::Str);
+    let scene = imported.scene_toml()?;
     let documents = imported
         .documents
-        .iter()
+        .into_iter()
         .map(|(at, text)| {
             Value::Map(vec![
-                (PATH.into(), Value::Str(at.clone())),
-                (TEXT.into(), Value::Str(text.clone())),
+                (PATH.into(), Value::Str(at)),
+                (TEXT.into(), Value::Str(text)),
             ])
         })
         .collect();
     Ok(Value::Map(vec![
-        (SCENE.into(), Value::Str(imported.scene_toml()?)),
+        (SCENE.into(), Value::Str(scene)),
         (CLIPS.into(), clips),
         (DOCUMENTS.into(), Value::List(documents)),
     ]))
