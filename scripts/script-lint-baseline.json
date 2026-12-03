@@ -617,7 +617,7 @@
   "benchmark": {
     "scripts/bench.bs": {
       "integer-division": 2,
-      "invalid-node": 7,
+      "invalid-node": 6,
       "list-bounds": 9,
       "optional-unwrap": 10
     },

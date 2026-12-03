@@ -15,13 +15,15 @@ to the caller. [Maps](language/030-types/maps.md) · [Errors and traps](language
 
 Use ordinary operators where a caller guarantees their inputs. Use an
 optional or a typed result where absence or rejection is part of the call.
-This section marks new API spellings as proposed.
+This section marks proposed APIs and records the parts already in use.
 
 ### 1. Check external data once
 
 Pilot typed boundaries in the Polyglot wallet and map packs, Gamend event
 decoding, and one editor asset loader. Start with shared script decoders
 and typed parameters. Fix Gamend's generator or templates at the source.
+These pilots now pass typed wallets, map points, socket envelopes and
+voxel coordinates to their callers.
 
 Balaur checks required fields and defaults in struct literals. Assignment
 from `any` can fill missing fields with empty values. Test the same checked
@@ -53,11 +55,11 @@ nested fields and older valid data.
 
 ### 2. Add optional component reads and shared constants
 
-Generate script constants from registered component schemas. Provide
-proposed `component::SPRITE` and `component::BODY3D` in completion, hover,
-`balaur api` and the generated reference. Replace editor-owned copies such as
-`components::SPRITE`. Keep string arguments for component names chosen
-at runtime.
+Registered component schemas provide script constants such as
+`component::SPRITE` and `component::BODY3D`. Completion, hover,
+`balaur api` and the generated reference show them. The editor uses the
+engine's `component::SPRITE`. Keep string arguments for component names
+chosen at runtime.
 
 ```rust
 if target.is_valid() && target.has_component(component::SPRITE) {
@@ -73,11 +75,11 @@ to outlive a node or where a component may be absent.
 let offset = (target?.sprite?.offset).or(Vec2::ZERO);
 ```
 
-In this proposed read, the first `?.` handles a missing or stale node.
+The first `?.` handles a missing or stale node.
 The second handles an absent component. Evaluate the receiver once and
 skip the rest of the chain when a step yields nil. Resolve component and
 property names at compile time. Use explicit guards for writes.
-Expose `Vec2::ZERO` for fields where zero has meaning, such as an offset.
+Use `Vec2::ZERO` for fields where zero has meaning, such as an offset.
 Test live, missing and freed nodes, absent components, evaluation order
 and misspelled members.
 
@@ -121,8 +123,8 @@ fallback, whether a write can be skipped, and which work a node owns.
 
 `patch_component()` currently returns true when a change applies and false
 when a component refuses a value. The reason is logged. A stale node or
-unknown component or property can end the call. Check the result in
-the shared inspector path before recording undo.
+unknown component or property can end the call. The single-property edit
+path checks the result and records only applied writes in undo history.
 
 If the field needs the reason, add a structured result for the editor.
 Proposed syntax follows.
@@ -182,6 +184,7 @@ Counted loops keep bounds through resolved built-in reads. A user method
 may resize a list, even when its name is `len`.
 The checker uses the range limits captured at entry and tracks a list length
 as the end while the body preserves it.
+Typed list iteration keeps facts the body preserves.
 The compiler rejects redefinitions of built-in call targets.
 Calls with unknown effects and suspension clear facts,
 so a guard in a helper or an invariant across containers can still produce

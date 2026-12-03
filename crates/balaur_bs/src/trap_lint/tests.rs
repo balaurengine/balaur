@@ -860,6 +860,31 @@ fn counted_loops_keep_bounds_when_their_calls_only_read() {
 }
 
 #[test]
+fn list_iteration_keeps_guards_only_when_its_body_preserves_them() {
+    let source = r"pub fn guarded(rows: [int], values: [int], index: int) -> int {
+    if index < 0 || index >= rows.len() { return 0; }
+    let total = 0;
+    for value in values { total += rows[index] + value; }
+    total + rows[index]
+}
+pub fn resized(rows: [int], values: [int], index: int) -> int {
+    if index < 0 || index >= rows.len() { return 0; }
+    for value in values { if rows.len() > 0 { rows.pop(); } }
+    rows[index]
+}
+pub fn rebound(bounds: [int], values: [int], index: int) -> int {
+    if index < 0 || index >= bounds.len() { return 0; }
+    for value in values { index = value; }
+    bounds[index]
+}
+";
+    assert_eq!(
+        findings(source),
+        [(10, LIST_BOUNDS, false), (15, LIST_BOUNDS, false)]
+    );
+}
+
+#[test]
 fn counted_loops_use_the_bounds_captured_when_entering_the_loop() {
     let source = r"pub fn guarded(rows: [int], start: int) -> int {
     if start < 0 { return 0; }

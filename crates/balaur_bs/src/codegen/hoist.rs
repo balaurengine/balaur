@@ -225,6 +225,12 @@ fn root(e: &Expr) -> Option<String> {
 }
 
 impl FnGen<'_> {
+    pub(crate) fn foreach_writes(&self, var: &str, item: &LVal, body: &Block, pos: Pos) {
+        if self.g.trap_sites.is_some() && !item.slots.is_empty() {
+            self.hoistable(var, item, body, None, pos);
+        }
+    }
+
     /// The arrays `body` indexes by the loop variable `i`, when nothing in it
     /// can resize one. A debug build keeps one copy of each statement.
     fn hoistable(

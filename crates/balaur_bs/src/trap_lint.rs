@@ -240,10 +240,13 @@ impl Check<'_> {
                 to,
                 body,
             } => self.counted_loop(stmt.pos, var, from, to, body, state),
-            StmtKind::ForEach { items, body, .. } => {
+            StmtKind::ForEach { var, items, body } => {
                 self.expr(items, state);
-                state.clear();
-                self.block(body, &mut state.clone());
+                let writes = self.sites.loop_writes.get(&stmt.pos).map(Vec::as_slice);
+                Self::forget_loop_writes(state, var, writes);
+                let mut entered = state.clone();
+                entered.forget(var);
+                self.block(body, &mut entered);
             }
             StmtKind::Loop(body) => {
                 state.clear();
@@ -272,7 +275,7 @@ impl Check<'_> {
         let (minimum, _) = state.integer_bounds(from, self.sites);
         self.expr(to, state);
         let (_, limit) = state.integer_bounds(to, self.sites);
-        let writes = self.sites.loop_writes.get(&pos);
+        let writes = self.sites.loop_writes.get(&pos).map(Vec::as_slice);
         let measured_end = writes
             .filter(|_| self.site(to, Site::ListLen))
             .and_then(|writes| {
@@ -280,6 +283,15 @@ impl Check<'_> {
                     !length.names(var) && !writes.iter().any(|name| length.names(name))
                 })
             });
+        Self::forget_loop_writes(state, var, writes);
+        let mut entered = state.clone();
+        entered.forget(var);
+        let starts_at_from = self.sites.checks.contains(&(pos, Site::StableLoopCounter));
+        entered.range(var, minimum, limit, measured_end, starts_at_from);
+        self.block(body, &mut entered);
+    }
+
+    fn forget_loop_writes(state: &mut State, var: &str, writes: Option<&[String]>) {
         if let Some(writes) = writes {
             for name in writes {
                 if name != var {
@@ -289,11 +301,6 @@ impl Check<'_> {
         } else {
             state.clear();
         }
-        let mut entered = state.clone();
-        entered.forget(var);
-        let starts_at_from = self.sites.checks.contains(&(pos, Site::StableLoopCounter));
-        entered.range(var, minimum, limit, measured_end, starts_at_from);
-        self.block(body, &mut entered);
     }
 
     fn assign(
