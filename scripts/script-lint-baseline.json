@@ -419,7 +419,7 @@
       "list-bounds": 10
     },
     "scripts/sceneedit.bs": {
-      "ignored-failure-result": 2,
+      "ignored-failure-result": 1,
       "invalid-node": 4,
       "list-bounds": 7,
       "optional-unwrap": 2

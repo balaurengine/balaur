@@ -74,9 +74,25 @@ pub fn take(state: &mut editor::State) {
 // drag into the step it started; pass `nil` for a discrete action.
 pub fn record(state: &mut editor::State, label: str, key: str?) {
     take(state);
+    record_changes(state, label, key, []);
+}
+
+/// Keep successful writes made after the caller last drained changes with `take`.
+pub fn record_applied(state: &mut editor::State, label: str, key: str?) {
+    let changes = scene::take_changes();
+    if changes.len() > 0 {
+        record_changes(state, label, key, changes);
+    }
+}
+
+fn record_changes(state: &mut editor::State, label: str, key: str?, changes: [any]) {
     let stack = state.history;
     let now = engine::unix_time();
-    if key != nil && stack.key == key && now - stack.at < COALESCE {
+    if key != nil && stack.key == key && now - stack.at < COALESCE && stack.past.len() > 0 {
+        let open = stack.past[stack.past.len() - 1];
+        for change in changes {
+            open.changes.push(change);
+        }
         stack.at = now;
         return;
     }
@@ -84,7 +100,7 @@ pub fn record(state: &mut editor::State, label: str, key: str?) {
     stack.at = now;
     // A new step: what undo offers, and the unsaved mark, may have moved.
     signals::bars(state);
-    stack.past.push(step(state, label, []));
+    stack.past.push(step(state, label, changes));
     if stack.past.len() > MAX {
         stack.past.remove(0);
         // The saved point scrolled off the end: nothing can reach it again.

@@ -316,14 +316,19 @@ pub fn remove_component(state: &mut editor::State, name: str) {
 /// the component takes the value, and the whole write is one history step.
 /// The engine keeps what each write refused as a warning on the property,
 /// which the inspector marks its row with.
-pub fn set_component_property(state: &mut editor::State, name: str, property: str, value: any) {
-    history::record(state, "set {name}.{property}", "prop:{name}:{property}:{state.selected}");
+pub fn set_component_property(state: &mut editor::State, name: str, property: str, value: any) -> bool {
+    history::take(state);
+    let applied = false;
     for row in selection::all(state) {
         let found = model::node(state, row);
         if found.is_valid() && found.has_component(name) {
-            found.patch_component(name, { property: value });
+            applied = found.patch_component(name, { property: value }) || applied;
         }
     }
+    if applied {
+        history::record_applied(state, "set {name}.{property}", "prop:{name}:{property}:{state.selected}");
+    }
+    applied
 }
 
 /// Set several of a component's properties at once, adding the component when

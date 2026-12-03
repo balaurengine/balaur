@@ -923,10 +923,10 @@ fn write(state: &mut editor::State, component: str, property: str, value: any) {
         refill(state);
         return;
     }
-    sceneedit::set_component_property(state, component, property, value);
+    let applied = sceneedit::set_component_property(state, component, property, value);
     // The clip the Timeline holds was named by the value just written, so the
     // cache goes and the engine is handed the clip again.
-    if component == tabs::ANIMATION {
+    if applied && component == tabs::ANIMATION {
         state.clip = nil;
         signals::inspector(state);
         anim::arm(state);
