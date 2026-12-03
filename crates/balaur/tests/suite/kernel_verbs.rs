@@ -333,6 +333,35 @@ impl Probe {
     );
 }
 
+#[test]
+fn async_dispatch_resumes_with_nil_for_a_missing_method_and_an_empty_reply() {
+    let (_dir, mut app) = booted(
+        r#"pub class Probe { node: Node, missing: bool, empty: bool, invoked: bool }
+impl Probe {
+    pub async fn init() {
+        let missing = await task::wait(self.node.call_async("missing_method"));
+        self.missing = missing == nil;
+        let empty = await task::wait(self.node.call_async("empty_reply"));
+        self.empty = empty == nil;
+    }
+
+    pub async fn empty_reply() -> any {
+        self.invoked = true;
+        nil
+    }
+}
+"#,
+        "",
+        &[],
+    );
+    for _ in 0..4 {
+        app.tick(DEFAULT_FIXED_DT);
+    }
+    assert_eq!(field(&app, "missing"), Some(Value::Bool(true)));
+    assert_eq!(field(&app, "empty"), Some(Value::Bool(true)));
+    assert_eq!(field(&app, "invoked"), Some(Value::Bool(true)));
+}
+
 // Every whole-step wait up to 10 seconds, each beside a `task::frames` wait of
 // its step count asked on the same tick, through a pause that holds both.
 #[test]
