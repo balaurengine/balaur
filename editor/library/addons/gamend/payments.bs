@@ -14,11 +14,22 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
+use addons::gamend::models::entitlement_page;
+use addons::gamend::models::payment_catalog_entry_page;
+use addons::gamend::models::payment_webhook_receipt_response;
+use addons::gamend::models::purchase_response;
+use addons::gamend::models::purchase_validation_response;
+use addons::gamend::models::steam_checkout_response;
+use addons::gamend::models::stripe_checkout_response;
 
 /// Receive App Store Server Notification v2 events
 /// `POST /api/v1/payments/webhooks/apple`
 pub async fn apple_webhook(params: any) -> any {
     let reply = await core::rest("POST", "/api/v1/payments/webhooks/apple", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(payment_webhook_receipt_response::PaymentWebhookReceiptResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -27,6 +38,10 @@ pub async fn apple_webhook(params: any) -> any {
 pub async fn catalog(options: any) -> any {
     let query = core::query(options, ["provider", "page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/payments/catalog{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(payment_catalog_entry_page::PaymentCatalogEntryPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -35,6 +50,10 @@ pub async fn catalog(options: any) -> any {
 pub async fn entitlements(options: any) -> any {
     let query = core::query(options, ["page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/payments/entitlements{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(entitlement_page::EntitlementPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -42,6 +61,10 @@ pub async fn entitlements(options: any) -> any {
 /// `POST /api/v1/payments/webhooks/google`
 pub async fn google_webhook(params: any) -> any {
     let reply = await core::rest("POST", "/api/v1/payments/webhooks/google", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(payment_webhook_receipt_response::PaymentWebhookReceiptResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -49,6 +72,10 @@ pub async fn google_webhook(params: any) -> any {
 /// `POST /api/v1/payments/checkout/steam`
 pub async fn steam_checkout(params: any) -> any {
     let reply = await core::rest("POST", "/api/v1/payments/checkout/steam", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(steam_checkout_response::SteamCheckoutResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -59,6 +86,10 @@ pub async fn steam_finalize(params: any) -> any {
         return core::missing("gamend::payments::steam_finalize", "order_id");
     }
     let reply = await core::rest("POST", "/api/v1/payments/steam/finalize", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(purchase_response::PurchaseResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -66,6 +97,10 @@ pub async fn steam_finalize(params: any) -> any {
 /// `POST /api/v1/payments/checkout/stripe`
 pub async fn stripe_checkout(params: any) -> any {
     let reply = await core::rest("POST", "/api/v1/payments/checkout/stripe", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(stripe_checkout_response::StripeCheckoutResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -73,6 +108,10 @@ pub async fn stripe_checkout(params: any) -> any {
 /// `POST /api/v1/payments/webhooks/stripe`
 pub async fn stripe_webhook(params: any) -> any {
     let reply = await core::rest("POST", "/api/v1/payments/webhooks/stripe", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(payment_webhook_receipt_response::PaymentWebhookReceiptResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -83,5 +122,9 @@ pub async fn validate_store_purchase(provider: str, params: any) -> any {
         return core::missing("gamend::payments::validate_store_purchase", "provider");
     }
     let reply = await core::rest("POST", "/api/v1/payments/validate/{provider}", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(purchase_validation_response::PurchaseValidationResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }

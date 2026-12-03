@@ -14,11 +14,18 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
+use addons::gamend::models::inventory_item_page;
+use addons::gamend::models::ledger_entry_page;
+use addons::gamend::models::wallet_balances_response;
 
 /// Current user's item quantities
 /// `GET /api/v1/me/inventory`
 pub async fn get_current_user_inventory() -> any {
     let reply = await core::rest("GET", "/api/v1/me/inventory");
+    if core::response_is(reply, 200) {
+        let result = types::decode(inventory_item_page::InventoryItemPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -26,6 +33,10 @@ pub async fn get_current_user_inventory() -> any {
 /// `GET /api/v1/me/wallet`
 pub async fn get_current_user_wallet() -> any {
     let reply = await core::rest("GET", "/api/v1/me/wallet");
+    if core::response_is(reply, 200) {
+        let result = types::decode(wallet_balances_response::WalletBalancesResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -34,5 +45,9 @@ pub async fn get_current_user_wallet() -> any {
 pub async fn list_current_user_ledger(options: any) -> any {
     let query = core::query(options, ["currency", "page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/me/wallet/ledger{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(ledger_entry_page::LedgerEntryPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }

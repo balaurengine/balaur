@@ -14,6 +14,10 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
+use addons::gamend::models::admin_tournament_response;
+use addons::gamend::models::ok_response;
+use addons::gamend::models::tournament_match_response;
+use addons::gamend::models::upload_ticket_response;
 
 /// Cancel tournament (admin; terminal, no recurrence spawn)
 /// `POST /api/v1/admin/tournaments/{id}/cancel`
@@ -22,6 +26,10 @@ pub async fn cancel_tournament(id: str) -> any {
         return core::missing("gamend::admin_tournaments::cancel_tournament", "id");
     }
     let reply = await core::rest("POST", "/api/v1/admin/tournaments/{id}/cancel");
+    if core::response_is(reply, 200) {
+        let result = types::decode(admin_tournament_response::AdminTournamentResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -38,6 +46,10 @@ pub async fn create_tournament(params: any) -> any {
         return core::missing("gamend::admin_tournaments::create_tournament", "round_window_sec");
     }
     let reply = await core::rest("POST", "/api/v1/admin/tournaments", params);
+    if core::response_is(reply, 201) {
+        let result = types::decode(admin_tournament_response::AdminTournamentResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -48,6 +60,10 @@ pub async fn delete_tournament(id: str) -> any {
         return core::missing("gamend::admin_tournaments::delete_tournament", "id");
     }
     let reply = await core::rest("DELETE", "/api/v1/admin/tournaments/{id}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -58,6 +74,10 @@ pub async fn draw_tournament(id: str) -> any {
         return core::missing("gamend::admin_tournaments::draw_tournament", "id");
     }
     let reply = await core::rest("POST", "/api/v1/admin/tournaments/{id}/draw");
+    if core::response_is(reply, 200) {
+        let result = types::decode(admin_tournament_response::AdminTournamentResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -68,6 +88,10 @@ pub async fn finish_tournament(id: str) -> any {
         return core::missing("gamend::admin_tournaments::finish_tournament", "id");
     }
     let reply = await core::rest("POST", "/api/v1/admin/tournaments/{id}/finish");
+    if core::response_is(reply, 200) {
+        let result = types::decode(admin_tournament_response::AdminTournamentResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -78,6 +102,10 @@ pub async fn reopen_tournament(id: str) -> any {
         return core::missing("gamend::admin_tournaments::reopen_tournament", "id");
     }
     let reply = await core::rest("POST", "/api/v1/admin/tournaments/{id}/reopen");
+    if core::response_is(reply, 200) {
+        let result = types::decode(admin_tournament_response::AdminTournamentResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -91,6 +119,10 @@ pub async fn resolve_tournament_match(id: str, match_id: str, params: any) -> an
         return core::missing("gamend::admin_tournaments::resolve_tournament_match", "match_id");
     }
     let reply = await core::rest("POST", "/api/v1/admin/tournaments/{id}/matches/{match_id}/resolve", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(tournament_match_response::TournamentMatchResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -104,6 +136,10 @@ pub async fn set_tournament_icon(id: str, params: any) -> any {
         return core::missing("gamend::admin_tournaments::set_tournament_icon", "key");
     }
     let reply = await core::rest("POST", "/api/v1/admin/tournaments/{id}/icon", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(admin_tournament_response::AdminTournamentResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -117,6 +153,10 @@ pub async fn tournament_icon_upload_url(id: str, params: any) -> any {
         return core::missing("gamend::admin_tournaments::tournament_icon_upload_url", "content_type");
     }
     let reply = await core::rest("POST", "/api/v1/admin/tournaments/{id}/icon/upload_url", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(upload_ticket_response::UploadTicketResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -136,5 +176,9 @@ pub async fn update_tournament(id: str, params: any) -> any {
         return core::missing("gamend::admin_tournaments::update_tournament", "round_window_sec");
     }
     let reply = await core::rest("PATCH", "/api/v1/admin/tournaments/{id}", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(admin_tournament_response::AdminTournamentResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }

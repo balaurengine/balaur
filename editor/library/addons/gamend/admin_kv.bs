@@ -14,6 +14,9 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
+use addons::gamend::models::admin_kv_entry_page;
+use addons::gamend::models::admin_kv_entry_response;
+use addons::gamend::models::ok_response;
 
 /// Create KV entry (admin)
 /// `POST /api/v1/admin/kv/entries`
@@ -25,6 +28,10 @@ pub async fn create_kv_entry(params: any) -> any {
         return core::missing("gamend::admin_kv::create_kv_entry", "data");
     }
     let reply = await core::rest("POST", "/api/v1/admin/kv/entries", params);
+    if core::response_is(reply, 201) {
+        let result = types::decode(admin_kv_entry_response::AdminKvEntryResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -36,6 +43,10 @@ pub async fn delete_kv(options: any) -> any {
     }
     let query = core::query(options, ["key", "user_id", "lobby_id"]);
     let reply = await core::rest("DELETE", "/api/v1/admin/kv{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -46,6 +57,10 @@ pub async fn delete_kv_entry(id: str) -> any {
         return core::missing("gamend::admin_kv::delete_kv_entry", "id");
     }
     let reply = await core::rest("DELETE", "/api/v1/admin/kv/entries/{id}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -54,6 +69,10 @@ pub async fn delete_kv_entry(id: str) -> any {
 pub async fn list_kv_entries(options: any) -> any {
     let query = core::query(options, ["page", "page_size", "key", "user_id", "lobby_id", "global_only"]);
     let reply = await core::rest("GET", "/api/v1/admin/kv/entries{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(admin_kv_entry_page::AdminKvEntryPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -64,6 +83,10 @@ pub async fn update_kv_entry(id: str, params: any) -> any {
         return core::missing("gamend::admin_kv::update_kv_entry", "id");
     }
     let reply = await core::rest("PATCH", "/api/v1/admin/kv/entries/{id}", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(admin_kv_entry_response::AdminKvEntryResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -77,5 +100,9 @@ pub async fn upsert_kv(params: any) -> any {
         return core::missing("gamend::admin_kv::upsert_kv", "data");
     }
     let reply = await core::rest("PUT", "/api/v1/admin/kv", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(admin_kv_entry_response::AdminKvEntryResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }

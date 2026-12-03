@@ -14,12 +14,12 @@ const EXPIRES_AT: str = "expires_at";
 /// A signed-in session: who, the token pair, and when the access token
 /// stops working, in seconds since 1970; nil when it is not known.
 pub struct Session {
-    pub user_id: str,
-    pub username: str,
-    pub display_name: str,
+    pub user_id: str = "",
+    pub username: str = "",
+    pub display_name: str = "",
     pub access_token: str,
-    pub refresh_token: str,
-    pub expires_in: int,
+    pub refresh_token: str = "",
+    pub expires_in: int = 0,
     pub expires_at: int?,
 }
 

@@ -14,6 +14,9 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
+use addons::gamend::models::admin_matchmaking_stats_response;
+use addons::gamend::models::admin_matchmaking_ticket_page;
+use addons::gamend::models::admin_matchmaking_ticket_response;
 
 /// Cancel a matchmaking ticket (admin)
 /// `DELETE /api/v1/admin/matchmaking/tickets/{id}`
@@ -22,6 +25,10 @@ pub async fn cancel_matchmaking_ticket(id: str) -> any {
         return core::missing("gamend::admin_matchmaking::cancel_matchmaking_ticket", "id");
     }
     let reply = await core::rest("DELETE", "/api/v1/admin/matchmaking/tickets/{id}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(admin_matchmaking_ticket_response::AdminMatchmakingTicketResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -30,6 +37,10 @@ pub async fn cancel_matchmaking_ticket(id: str) -> any {
 pub async fn list_matchmaking_tickets(options: any) -> any {
     let query = core::query(options, ["status", "user_id", "page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/admin/matchmaking/tickets{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(admin_matchmaking_ticket_page::AdminMatchmakingTicketPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -37,5 +48,9 @@ pub async fn list_matchmaking_tickets(options: any) -> any {
 /// `GET /api/v1/admin/matchmaking/stats`
 pub async fn stats() -> any {
     let reply = await core::rest("GET", "/api/v1/admin/matchmaking/stats");
+    if core::response_is(reply, 200) {
+        let result = types::decode(admin_matchmaking_stats_response::AdminMatchmakingStatsResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }

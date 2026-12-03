@@ -14,11 +14,18 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
+use addons::gamend::models::cancelled_count_response;
+use addons::gamend::models::matchmaking_stats_response;
+use addons::gamend::models::matchmaking_ticket_response;
 
 /// Leave the matchmaking queue
 /// `DELETE /api/v1/matchmaking/tickets`
 pub async fn cancel() -> any {
     let reply = await core::rest("DELETE", "/api/v1/matchmaking/tickets");
+    if core::response_is(reply, 200) {
+        let result = types::decode(cancelled_count_response::CancelledCountResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -26,6 +33,10 @@ pub async fn cancel() -> any {
 /// `POST /api/v1/matchmaking/tickets`
 pub async fn join(params: any) -> any {
     let reply = await core::rest("POST", "/api/v1/matchmaking/tickets", params);
+    if core::response_is(reply, 201) {
+        let result = types::decode(matchmaking_ticket_response::MatchmakingTicketResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -33,6 +44,10 @@ pub async fn join(params: any) -> any {
 /// `GET /api/v1/matchmaking/tickets/me`
 pub async fn my_ticket() -> any {
     let reply = await core::rest("GET", "/api/v1/matchmaking/tickets/me");
+    if core::response_is(reply, 200) {
+        let result = types::decode(matchmaking_ticket_response::MatchmakingTicketResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -40,5 +55,9 @@ pub async fn my_ticket() -> any {
 /// `GET /api/v1/matchmaking/stats`
 pub async fn stats() -> any {
     let reply = await core::rest("GET", "/api/v1/matchmaking/stats");
+    if core::response_is(reply, 200) {
+        let result = types::decode(matchmaking_stats_response::MatchmakingStatsResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }

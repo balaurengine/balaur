@@ -14,6 +14,9 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
+use addons::gamend::models::lobby_page;
+use addons::gamend::models::lobby_response;
+use addons::gamend::models::ok_response;
 
 /// Delete lobby by id (admin)
 /// `DELETE /api/v1/admin/lobbies/{id}`
@@ -22,6 +25,10 @@ pub async fn delete_lobby(id: str) -> any {
         return core::missing("gamend::admin_lobbies::delete_lobby", "id");
     }
     let reply = await core::rest("DELETE", "/api/v1/admin/lobbies/{id}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -30,6 +37,10 @@ pub async fn delete_lobby(id: str) -> any {
 pub async fn list_lobbies(options: any) -> any {
     let query = core::query(options, ["title", "is_hidden", "is_locked", "has_password", "min_users", "max_users", "page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/admin/lobbies{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(lobby_page::LobbyPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -40,5 +51,9 @@ pub async fn update_lobby(id: str, params: any) -> any {
         return core::missing("gamend::admin_lobbies::update_lobby", "id");
     }
     let reply = await core::rest("PATCH", "/api/v1/admin/lobbies/{id}", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(lobby_response::LobbyResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }

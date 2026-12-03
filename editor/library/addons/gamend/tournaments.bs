@@ -14,6 +14,14 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
+use addons::gamend::models::ok_response;
+use addons::gamend::models::tournament_bracket_page;
+use addons::gamend::models::tournament_entry_page;
+use addons::gamend::models::tournament_entry_response;
+use addons::gamend::models::tournament_match_response;
+use addons::gamend::models::tournament_page;
+use addons::gamend::models::tournament_response;
+use addons::gamend::models::tournament_standings_response;
 
 /// Tournament details (with the caller's participation when authenticated)
 /// `GET /api/v1/tournaments/{id}`
@@ -22,6 +30,10 @@ pub async fn get_tournament(id: str) -> any {
         return core::missing("gamend::tournaments::get_tournament", "id");
     }
     let reply = await core::rest("GET", "/api/v1/tournaments/{id}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(tournament_response::TournamentResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -32,6 +44,10 @@ pub async fn join_tournament(id: str) -> any {
         return core::missing("gamend::tournaments::join_tournament", "id");
     }
     let reply = await core::rest("POST", "/api/v1/tournaments/{id}/join");
+    if core::response_is(reply, 200) {
+        let result = types::decode(tournament_entry_response::TournamentEntryResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -42,6 +58,10 @@ pub async fn leave_tournament(id: str) -> any {
         return core::missing("gamend::tournaments::leave_tournament", "id");
     }
     let reply = await core::rest("DELETE", "/api/v1/tournaments/{id}/join");
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -50,6 +70,10 @@ pub async fn leave_tournament(id: str) -> any {
 pub async fn list_tournaments(options: any) -> any {
     let query = core::query(options, ["state", "slug", "page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/tournaments{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(tournament_page::TournamentPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -61,6 +85,10 @@ pub async fn tournament_bracket(id: str, options: any) -> any {
     }
     let query = core::query(options, ["index", "page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/tournaments/{id}/bracket{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(tournament_bracket_page::TournamentBracketPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -72,6 +100,10 @@ pub async fn tournament_entries(id: str, options: any) -> any {
     }
     let query = core::query(options, ["state", "page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/tournaments/{id}/entries{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(tournament_entry_page::TournamentEntryPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -82,6 +114,10 @@ pub async fn tournament_my_match(id: str) -> any {
         return core::missing("gamend::tournaments::tournament_my_match", "id");
     }
     let reply = await core::rest("GET", "/api/v1/tournaments/{id}/my_match");
+    if core::response_is(reply, 200) {
+        let result = types::decode(tournament_match_response::TournamentMatchResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -92,5 +128,9 @@ pub async fn tournament_standings(id: str) -> any {
         return core::missing("gamend::tournaments::tournament_standings", "id");
     }
     let reply = await core::rest("GET", "/api/v1/tournaments/{id}/standings");
+    if core::response_is(reply, 200) {
+        let result = types::decode(tournament_standings_response::TournamentStandingsResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }

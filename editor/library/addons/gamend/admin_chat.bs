@@ -14,6 +14,16 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
+use addons::gamend::models::chat_filter_languages_response;
+use addons::gamend::models::chat_filter_test_response;
+use addons::gamend::models::chat_filter_word_page;
+use addons::gamend::models::chat_filter_word_response;
+use addons::gamend::models::chat_message_page;
+use addons::gamend::models::chat_report_page;
+use addons::gamend::models::chat_report_response;
+use addons::gamend::models::deleted_count_response;
+use addons::gamend::models::imported_count_response;
+use addons::gamend::models::ok_response;
 
 /// Add a blocklist word (admin)
 /// `POST /api/v1/admin/chat/filter_words`
@@ -22,6 +32,10 @@ pub async fn create_chat_filter_word(params: any) -> any {
         return core::missing("gamend::admin_chat::create_chat_filter_word", "word");
     }
     let reply = await core::rest("POST", "/api/v1/admin/chat/filter_words", params);
+    if core::response_is(reply, 201) {
+        let result = types::decode(chat_filter_word_response::ChatFilterWordResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -36,6 +50,10 @@ pub async fn delete_chat_conversation(options: any) -> any {
     }
     let query = core::query(options, ["chat_type", "chat_ref_id"]);
     let reply = await core::rest("DELETE", "/api/v1/admin/chat/conversation{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(deleted_count_response::DeletedCountResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -46,6 +64,10 @@ pub async fn delete_chat_filter_word(id: str) -> any {
         return core::missing("gamend::admin_chat::delete_chat_filter_word", "id");
     }
     let reply = await core::rest("DELETE", "/api/v1/admin/chat/filter_words/{id}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -57,6 +79,10 @@ pub async fn delete_chat_filter_words_by_lang(options: any) -> any {
     }
     let query = core::query(options, ["lang"]);
     let reply = await core::rest("DELETE", "/api/v1/admin/chat/filter_words{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(deleted_count_response::DeletedCountResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -67,6 +93,10 @@ pub async fn delete_chat_message(id: str) -> any {
         return core::missing("gamend::admin_chat::delete_chat_message", "id");
     }
     let reply = await core::rest("DELETE", "/api/v1/admin/chat/{id}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -77,6 +107,10 @@ pub async fn delete_chat_report(id: str) -> any {
         return core::missing("gamend::admin_chat::delete_chat_report", "id");
     }
     let reply = await core::rest("DELETE", "/api/v1/admin/chat/reports/{id}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -87,6 +121,10 @@ pub async fn import_chat_filter_words(params: any) -> any {
         return core::missing("gamend::admin_chat::import_chat_filter_words", "lang");
     }
     let reply = await core::rest("POST", "/api/v1/admin/chat/filter_words/import", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(imported_count_response::ImportedCountResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -94,6 +132,10 @@ pub async fn import_chat_filter_words(params: any) -> any {
 /// `GET /api/v1/admin/chat/filter_words/languages`
 pub async fn list_chat_filter_languages() -> any {
     let reply = await core::rest("GET", "/api/v1/admin/chat/filter_words/languages");
+    if core::response_is(reply, 200) {
+        let result = types::decode(chat_filter_languages_response::ChatFilterLanguagesResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -102,6 +144,10 @@ pub async fn list_chat_filter_languages() -> any {
 pub async fn list_chat_filter_words(options: any) -> any {
     let query = core::query(options, ["word", "severity", "lang", "page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/admin/chat/filter_words{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(chat_filter_word_page::ChatFilterWordPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -110,6 +156,10 @@ pub async fn list_chat_filter_words(options: any) -> any {
 pub async fn list_chat_messages(options: any) -> any {
     let query = core::query(options, ["sender_id", "chat_type", "chat_ref_id", "content", "sort_by", "page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/admin/chat{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(chat_message_page::ChatMessagePage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -118,6 +168,10 @@ pub async fn list_chat_messages(options: any) -> any {
 pub async fn list_chat_reports(options: any) -> any {
     let query = core::query(options, ["status", "reported_user_id", "reporter_id", "page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/admin/chat/reports{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(chat_report_page::ChatReportPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -131,6 +185,10 @@ pub async fn resolve_chat_report(id: str, params: any) -> any {
         return core::missing("gamend::admin_chat::resolve_chat_report", "status");
     }
     let reply = await core::rest("POST", "/api/v1/admin/chat/reports/{id}/resolve", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(chat_report_response::ChatReportResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -141,6 +199,10 @@ pub async fn test_chat_phrase(params: any) -> any {
         return core::missing("gamend::admin_chat::test_chat_phrase", "phrase");
     }
     let reply = await core::rest("POST", "/api/v1/admin/chat/filter_words/test", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(chat_filter_test_response::ChatFilterTestResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -151,5 +213,9 @@ pub async fn update_chat_filter_word(id: str, params: any) -> any {
         return core::missing("gamend::admin_chat::update_chat_filter_word", "id");
     }
     let reply = await core::rest("PATCH", "/api/v1/admin/chat/filter_words/{id}", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(chat_filter_word_response::ChatFilterWordResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }

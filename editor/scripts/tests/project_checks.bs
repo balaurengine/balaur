@@ -182,59 +182,6 @@ pub fn system_fonts(state: &mut editor::State) {
     log::info("selftest system fonts: {face.family} {face.style} copied and taken away");
 }
 
-/// Forge's answer to a request the catalogue sent, stood in for: a desktop
-/// has no Forge to ask.
-fn answer(state: &mut editor::State, purpose: str, extra: any) -> bool {
-    let id = fonts::request_for(state, purpose);
-    if !selftest::check(id != nil, "the catalogue asked for its {purpose}") {
-        return false;
-    }
-    let reply: any = { "kind": http::EVENT_RESPONSE, "request": id, "status": 200 };
-    for key in extra.keys() {
-        reply[key] = extra[key];
-    }
-    fonts::answered(state, reply);
-    true
-}
-
-/// `--state test:font_catalogue`: a family picked from the catalogue lands
-/// under `fonts/` with its licence beside it and is named by the row it was
-/// picked for, with Forge's answers stood in.
-pub fn font_catalogue(state: &mut editor::State) {
-    sceneedit::add_child(state);
-    sceneedit::add_component(state, "text2d");
-    let node = model::node(state, state.selected);
-    fonts::open(state, inspector::at_top("text2d", "font", ""));
-    let listing = "[{{\"id\":\"probe\",\"family\":\"Probe Sans\",\"category\":\"sans-serif\",\"licence\":\"OFL-1.1\"}}]";
-    if !answer(state, "families", { "body": listing }) {
-        return;
-    }
-    selftest::check(util::list_or_empty(state.font_families).len() == 1, "the families are read ({state.font_families})");
-    fonts::take(state, util::list_or_empty(state.font_families)[0]);
-    selftest::check(!fonts::finding(state), "a pick closes the catalogue");
-    let faces = "{{\"files\":[{{\"file\":\"Probe-Bold.ttf\",\"style\":\"normal\",\"weight\":700}},{{\"file\":\"Probe-Regular.ttf\",\"style\":\"normal\",\"weight\":400}}],\"licence\":\"OFL.txt\"}}";
-    if !answer(state, "faces", { "body": faces }) {
-        return;
-    }
-    // The download lands under the user directory, as `save_to` puts it.
-    let saved = util::editor_data() + "/fonts/Probe-Regular.ttf";
-    fs::copy("fonts/SourceSans3-Regular.ttf", saved);
-    answer(state, "face", { "path": saved, "body": "" });
-    answer(state, "licence", { "body": "SIL Open Font License" });
-    // The live node holds the mirror's absolute path; the document, the
-    // project's own.
-    let named = model::relative_file(state, node.text2d.font).as_str();
-    selftest::check(named.starts_with("fonts/Probe-Regular"), "the row names the regular face ({named})");
-    selftest::check(fs::exists(state.game_root + "/" + named), "the face is in the project");
-    let licence = state.game_root + "/fonts/Probe-Regular.OFL.txt";
-    selftest::check(fs::exists(licence), "its licence is beside it");
-    fs::remove(state.game_root + "/" + named);
-    fs::remove(licence);
-    fs::remove(saved);
-    selftest::undo_all(state);
-    log::info("selftest font catalogue: a family fetched, named and taken away");
-}
-
 // The first script the scene attaches, which is what a lint sweep starts from.
 fn first_script(state: editor::State) -> str? {
     for node in state.nodes {

@@ -38,16 +38,20 @@ Beside the generated modules and `events.bs`, written by hand:
 
 ## Typed REST data
 
-OpenAPI generates 286 value structs under [models/](models/). Use `types::decode` on a successful reply with a Balaur version that supports checked decoding.
+OpenAPI generates 286 value structs under [models/](models/). Generated calls check successful JSON replies against their OpenAPI record. `core::ok(reply)` is false for an invalid reply, and `reply.errors` holds its field diagnostics.
+
+Use a Balaur build that supports checked decoding. Assign a successful generated reply's body to its model type to read typed fields.
 
 ```rust
 use addons::gamend::core;
 use addons::gamend::models::server_time_response;
+use addons::gamend::time;
 
-fn read_clock(reply: any) -> int? {
+async fn read_clock() -> int? {
+    let reply = await time::get_server_time();
     if !core::ok(reply) { return nil; }
-    let clock = types::decode(server_time_response::ServerTimeResponse, core::body(reply)).value;
-    if clock != nil { clock.unwrap().data.server_now } else { nil }
+    let clock: server_time_response::ServerTimeResponse = core::body(reply);
+    clock.data.server_now
 }
 ```
 

@@ -14,6 +14,13 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
+use addons::gamend::models::auth_providers_response;
+use addons::gamend::models::current_user_response;
+use addons::gamend::models::o_auth_authorization_response;
+use addons::gamend::models::o_auth_session_status_response;
+use addons::gamend::models::ok_response;
+use addons::gamend::models::provider_link_status_response;
+use addons::gamend::models::registration_response;
 
 /// Link Apple (native iOS)
 /// `POST /api/v1/me/providers/apple/ios`
@@ -22,6 +29,10 @@ pub async fn link_apple_ios(params: any) -> any {
         return core::missing("gamend::authentication::link_apple_ios", "code");
     }
     let reply = await core::rest("POST", "/api/v1/me/providers/apple/ios", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(current_user_response::CurrentUserResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -32,6 +43,10 @@ pub async fn link_device(params: any) -> any {
         return core::missing("gamend::authentication::link_device", "device_id");
     }
     let reply = await core::rest("POST", "/api/v1/me/device", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(current_user_response::CurrentUserResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -42,6 +57,10 @@ pub async fn link_google_id_token(params: any) -> any {
         return core::missing("gamend::authentication::link_google_id_token", "id_token");
     }
     let reply = await core::rest("POST", "/api/v1/me/providers/google/id_token", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(current_user_response::CurrentUserResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -55,6 +74,10 @@ pub async fn link_provider(provider: str, params: any) -> any {
         return core::missing("gamend::authentication::link_provider", "code");
     }
     let reply = await core::rest("POST", "/api/v1/me/providers/{provider}", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(current_user_response::CurrentUserResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -65,6 +88,10 @@ pub async fn link_provider_request(provider: str) -> any {
         return core::missing("gamend::authentication::link_provider_request", "provider");
     }
     let reply = await core::rest("POST", "/api/v1/me/providers/{provider}/authorize");
+    if core::response_is(reply, 200) {
+        let result = types::decode(o_auth_authorization_response::OAuthAuthorizationResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -75,6 +102,10 @@ pub async fn link_session_status(session_id: str) -> any {
         return core::missing("gamend::authentication::link_session_status", "session_id");
     }
     let reply = await core::rest("GET", "/api/v1/me/providers/sessions/{session_id}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(provider_link_status_response::ProviderLinkStatusResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -82,6 +113,10 @@ pub async fn link_session_status(session_id: str) -> any {
 /// `GET /api/v1/auth/providers`
 pub async fn list_auth_providers() -> any {
     let reply = await core::rest("GET", "/api/v1/auth/providers");
+    if core::response_is(reply, 200) {
+        let result = types::decode(auth_providers_response::AuthProvidersResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -89,6 +124,10 @@ pub async fn list_auth_providers() -> any {
 /// `DELETE /api/v1/logout`
 pub async fn logout() -> any {
     let reply = await core::rest("DELETE", "/api/v1/logout");
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -99,6 +138,10 @@ pub async fn oauth_request(provider: str) -> any {
         return core::missing("gamend::authentication::oauth_request", "provider");
     }
     let reply = await core::rest("GET", "/api/v1/auth/{provider}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(o_auth_authorization_response::OAuthAuthorizationResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -109,6 +152,10 @@ pub async fn oauth_session_status(session_id: str) -> any {
         return core::missing("gamend::authentication::oauth_session_status", "session_id");
     }
     let reply = await core::rest("GET", "/api/v1/auth/session/{session_id}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(o_auth_session_status_response::OAuthSessionStatusResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -119,6 +166,10 @@ pub async fn register(params: any) -> any {
         return core::missing("gamend::authentication::register", "email");
     }
     let reply = await core::rest("POST", "/api/v1/register", params);
+    if core::response_is(reply, 201) {
+        let result = types::decode(registration_response::RegistrationResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -129,6 +180,10 @@ pub async fn resend_confirmation(params: any) -> any {
         return core::missing("gamend::authentication::resend_confirmation", "email");
     }
     let reply = await core::rest("POST", "/api/v1/register/resend", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -136,6 +191,10 @@ pub async fn resend_confirmation(params: any) -> any {
 /// `DELETE /api/v1/me/device`
 pub async fn unlink_device() -> any {
     let reply = await core::rest("DELETE", "/api/v1/me/device");
+    if core::response_is(reply, 200) {
+        let result = types::decode(current_user_response::CurrentUserResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -146,5 +205,9 @@ pub async fn unlink_provider(provider: str) -> any {
         return core::missing("gamend::authentication::unlink_provider", "provider");
     }
     let reply = await core::rest("DELETE", "/api/v1/me/providers/{provider}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(current_user_response::CurrentUserResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }

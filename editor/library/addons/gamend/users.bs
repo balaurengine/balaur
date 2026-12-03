@@ -14,6 +14,12 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
+use addons::gamend::models::current_user_response;
+use addons::gamend::models::ok_response;
+use addons::gamend::models::player_stats_response;
+use addons::gamend::models::public_user_page;
+use addons::gamend::models::public_user_response;
+use addons::gamend::models::upload_ticket_response;
 
 /// Request an avatar upload ticket
 /// `POST /api/v1/me/avatar/upload_url`
@@ -22,6 +28,10 @@ pub async fn create_current_user_avatar_upload_url(params: any) -> any {
         return core::missing("gamend::users::create_current_user_avatar_upload_url", "content_type");
     }
     let reply = await core::rest("POST", "/api/v1/me/avatar/upload_url", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(upload_ticket_response::UploadTicketResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -29,6 +39,10 @@ pub async fn create_current_user_avatar_upload_url(params: any) -> any {
 /// `DELETE /api/v1/me`
 pub async fn delete_current_user(params: any) -> any {
     let reply = await core::rest("DELETE", "/api/v1/me", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -36,6 +50,10 @@ pub async fn delete_current_user(params: any) -> any {
 /// `GET /api/v1/me`
 pub async fn get_current_user() -> any {
     let reply = await core::rest("GET", "/api/v1/me");
+    if core::response_is(reply, 200) {
+        let result = types::decode(current_user_response::CurrentUserResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -46,6 +64,10 @@ pub async fn get_user(id: str) -> any {
         return core::missing("gamend::users::get_user", "id");
     }
     let reply = await core::rest("GET", "/api/v1/users/{id}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(public_user_response::PublicUserResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -54,6 +76,10 @@ pub async fn get_user(id: str) -> any {
 pub async fn search_users(options: any) -> any {
     let query = core::query(options, ["q", "page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/users{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(public_user_page::PublicUserPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -64,6 +90,10 @@ pub async fn set_current_user_avatar(params: any) -> any {
         return core::missing("gamend::users::set_current_user_avatar", "key");
     }
     let reply = await core::rest("POST", "/api/v1/me/avatar", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(current_user_response::CurrentUserResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -74,6 +104,10 @@ pub async fn update_current_user_display_name(params: any) -> any {
         return core::missing("gamend::users::update_current_user_display_name", "display_name");
     }
     let reply = await core::rest("PATCH", "/api/v1/me/display_name", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(current_user_response::CurrentUserResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -84,6 +118,10 @@ pub async fn update_current_user_password(params: any) -> any {
         return core::missing("gamend::users::update_current_user_password", "password");
     }
     let reply = await core::rest("PATCH", "/api/v1/me/password", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(current_user_response::CurrentUserResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -94,6 +132,10 @@ pub async fn update_current_user_username(params: any) -> any {
         return core::missing("gamend::users::update_current_user_username", "username");
     }
     let reply = await core::rest("PATCH", "/api/v1/me/username", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(current_user_response::CurrentUserResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -101,5 +143,9 @@ pub async fn update_current_user_username(params: any) -> any {
 /// `GET /api/v1/users/stats`
 pub async fn user_stats() -> any {
     let reply = await core::rest("GET", "/api/v1/users/stats");
+    if core::response_is(reply, 200) {
+        let result = types::decode(player_stats_response::PlayerStatsResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }

@@ -14,6 +14,8 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
+use addons::gamend::models::hook_call_response;
+use addons::gamend::models::hook_function_page;
 
 /// Invoke a hook function
 /// `POST /api/v1/hooks/call`
@@ -25,6 +27,10 @@ pub async fn call_hook(params: any) -> any {
         return core::missing("gamend::hooks::call_hook", "fn");
     }
     let reply = await core::rest("POST", "/api/v1/hooks/call", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(hook_call_response::HookCallResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -33,5 +39,9 @@ pub async fn call_hook(params: any) -> any {
 pub async fn list_hooks(options: any) -> any {
     let query = core::query(options, ["page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/hooks{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(hook_function_page::HookFunctionPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }

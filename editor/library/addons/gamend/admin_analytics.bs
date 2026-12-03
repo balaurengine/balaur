@@ -14,12 +14,21 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
+use addons::gamend::models::analytics_counts_response;
+use addons::gamend::models::analytics_daily_response;
+use addons::gamend::models::analytics_economy_response;
+use addons::gamend::models::analytics_summary_response;
+use addons::gamend::models::server_stats_response;
 
 /// Daily counters by key or prefix (admin)
 /// `GET /api/v1/admin/analytics/counts`
 pub async fn get_analytics_counts(options: any) -> any {
     let query = core::query(options, ["key", "days"]);
     let reply = await core::rest("GET", "/api/v1/admin/analytics/counts{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(analytics_counts_response::AnalyticsCountsResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -28,6 +37,10 @@ pub async fn get_analytics_counts(options: any) -> any {
 pub async fn get_analytics_daily(options: any) -> any {
     let query = core::query(options, ["days", "segment"]);
     let reply = await core::rest("GET", "/api/v1/admin/analytics/daily{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(analytics_daily_response::AnalyticsDailyResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -36,6 +49,10 @@ pub async fn get_analytics_daily(options: any) -> any {
 pub async fn get_analytics_economy(options: any) -> any {
     let query = core::query(options, ["days", "currency"]);
     let reply = await core::rest("GET", "/api/v1/admin/analytics/economy{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(analytics_economy_response::AnalyticsEconomyResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -44,6 +61,10 @@ pub async fn get_analytics_economy(options: any) -> any {
 /// `GET /api/v1/admin/analytics/snapshot`
 pub async fn get_analytics_snapshot() -> any {
     let reply = await core::rest("GET", "/api/v1/admin/analytics/snapshot");
+    if core::response_is(reply, 200) {
+        let result = types::decode(server_stats_response::ServerStatsResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -52,5 +73,9 @@ pub async fn get_analytics_snapshot() -> any {
 pub async fn get_analytics_summary(options: any) -> any {
     let query = core::query(options, ["segment"]);
     let reply = await core::rest("GET", "/api/v1/admin/analytics{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(analytics_summary_response::AnalyticsSummaryResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }

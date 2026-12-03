@@ -14,6 +14,10 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
+use addons::gamend::models::ok_response;
+use addons::gamend::models::play_result_events_response;
+use addons::gamend::models::play_result_page;
+use addons::gamend::models::play_result_response;
 
 /// Delete a result and its events (admin)
 /// `DELETE /api/v1/admin/results/{id}`
@@ -22,6 +26,10 @@ pub async fn delete_result(id: str) -> any {
         return core::missing("gamend::admin_results::delete_result", "id");
     }
     let reply = await core::rest("DELETE", "/api/v1/admin/results/{id}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -32,6 +40,10 @@ pub async fn get_result(id: str) -> any {
         return core::missing("gamend::admin_results::get_result", "id");
     }
     let reply = await core::rest("GET", "/api/v1/admin/results/{id}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(play_result_response::PlayResultResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -43,6 +55,10 @@ pub async fn list_result_events(id: str, options: any) -> any {
     }
     let query = core::query(options, ["after", "limit"]);
     let reply = await core::rest("GET", "/api/v1/admin/results/{id}/events{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(play_result_events_response::PlayResultEventsResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -51,5 +67,9 @@ pub async fn list_result_events(id: str, options: any) -> any {
 pub async fn list_results(options: any) -> any {
     let query = core::query(options, ["kind", "status", "user_id", "lobby_id", "page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/admin/results{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(play_result_page::PlayResultPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }

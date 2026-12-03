@@ -14,6 +14,18 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
+use addons::gamend::models::group_invite_link_preview_response;
+use addons::gamend::models::group_invite_link_response;
+use addons::gamend::models::group_invite_outcome_response;
+use addons::gamend::models::group_invite_page;
+use addons::gamend::models::group_join_request_page;
+use addons::gamend::models::group_join_request_response;
+use addons::gamend::models::group_member_page;
+use addons::gamend::models::group_member_response;
+use addons::gamend::models::group_page;
+use addons::gamend::models::group_response;
+use addons::gamend::models::ok_response;
+use addons::gamend::models::upload_ticket_response;
 
 /// Accept a group invitation
 /// `POST /api/v1/groups/invitations/{invite_id}/accept`
@@ -22,6 +34,10 @@ pub async fn accept_group_invite(invite_id: str) -> any {
         return core::missing("gamend::groups::accept_group_invite", "invite_id");
     }
     let reply = await core::rest("POST", "/api/v1/groups/invitations/{invite_id}/accept");
+    if core::response_is(reply, 200) {
+        let result = types::decode(group_member_response::GroupMemberResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -35,6 +51,10 @@ pub async fn approve_join_request(id: str, request_id: str) -> any {
         return core::missing("gamend::groups::approve_join_request", "request_id");
     }
     let reply = await core::rest("POST", "/api/v1/groups/{id}/join_requests/{request_id}/approve");
+    if core::response_is(reply, 200) {
+        let result = types::decode(group_member_response::GroupMemberResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -45,6 +65,10 @@ pub async fn cancel_group_invite(invite_id: str) -> any {
         return core::missing("gamend::groups::cancel_group_invite", "invite_id");
     }
     let reply = await core::rest("DELETE", "/api/v1/groups/sent_invitations/{invite_id}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -58,6 +82,10 @@ pub async fn cancel_join_request(id: str, request_id: str) -> any {
         return core::missing("gamend::groups::cancel_join_request", "request_id");
     }
     let reply = await core::rest("DELETE", "/api/v1/groups/{id}/join_requests/{request_id}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(group_join_request_response::GroupJoinRequestResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -68,6 +96,10 @@ pub async fn create_group(params: any) -> any {
         return core::missing("gamend::groups::create_group", "title");
     }
     let reply = await core::rest("POST", "/api/v1/groups", params);
+    if core::response_is(reply, 201) {
+        let result = types::decode(group_response::GroupResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -81,6 +113,10 @@ pub async fn create_group_icon_upload_url(id: str, params: any) -> any {
         return core::missing("gamend::groups::create_group_icon_upload_url", "content_type");
     }
     let reply = await core::rest("POST", "/api/v1/groups/{id}/icon/upload_url", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(upload_ticket_response::UploadTicketResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -91,6 +127,10 @@ pub async fn create_group_invite_link(id: str) -> any {
         return core::missing("gamend::groups::create_group_invite_link", "id");
     }
     let reply = await core::rest("POST", "/api/v1/groups/{id}/invite_link");
+    if core::response_is(reply, 200) {
+        let result = types::decode(group_invite_link_response::GroupInviteLinkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -101,6 +141,10 @@ pub async fn decline_group_invite(invite_id: str) -> any {
         return core::missing("gamend::groups::decline_group_invite", "invite_id");
     }
     let reply = await core::rest("POST", "/api/v1/groups/invitations/{invite_id}/decline");
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -111,6 +155,10 @@ pub async fn delete_group(id: str) -> any {
         return core::missing("gamend::groups::delete_group", "id");
     }
     let reply = await core::rest("DELETE", "/api/v1/groups/{id}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -121,6 +169,10 @@ pub async fn delete_group_invite_link(id: str) -> any {
         return core::missing("gamend::groups::delete_group_invite_link", "id");
     }
     let reply = await core::rest("DELETE", "/api/v1/groups/{id}/invite_link");
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -134,6 +186,10 @@ pub async fn demote_group_member(id: str, params: any) -> any {
         return core::missing("gamend::groups::demote_group_member", "target_user_id");
     }
     let reply = await core::rest("POST", "/api/v1/groups/{id}/demote", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(group_member_response::GroupMemberResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -144,6 +200,10 @@ pub async fn get_group(id: str) -> any {
         return core::missing("gamend::groups::get_group", "id");
     }
     let reply = await core::rest("GET", "/api/v1/groups/{id}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(group_response::GroupResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -154,6 +214,10 @@ pub async fn get_group_invite_link(id: str) -> any {
         return core::missing("gamend::groups::get_group_invite_link", "id");
     }
     let reply = await core::rest("GET", "/api/v1/groups/{id}/invite_link");
+    if core::response_is(reply, 200) {
+        let result = types::decode(group_invite_link_response::GroupInviteLinkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -167,6 +231,10 @@ pub async fn invite_to_group(id: str, params: any) -> any {
         return core::missing("gamend::groups::invite_to_group", "target_user_id");
     }
     let reply = await core::rest("POST", "/api/v1/groups/{id}/invite", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(group_invite_outcome_response::GroupInviteOutcomeResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -177,6 +245,14 @@ pub async fn join_group(id: str) -> any {
         return core::missing("gamend::groups::join_group", "id");
     }
     let reply = await core::rest("POST", "/api/v1/groups/{id}/join");
+    if core::response_is(reply, 200) {
+        let result = types::decode(group_member_response::GroupMemberResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
+    if core::response_is(reply, 201) {
+        let result = types::decode(group_join_request_response::GroupJoinRequestResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -187,6 +263,10 @@ pub async fn join_group_by_invite_link(token: str) -> any {
         return core::missing("gamend::groups::join_group_by_invite_link", "token");
     }
     let reply = await core::rest("POST", "/api/v1/groups/invite_links/{token}/join");
+    if core::response_is(reply, 200) {
+        let result = types::decode(group_member_response::GroupMemberResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -200,6 +280,10 @@ pub async fn kick_group_member(id: str, params: any) -> any {
         return core::missing("gamend::groups::kick_group_member", "target_user_id");
     }
     let reply = await core::rest("POST", "/api/v1/groups/{id}/kick", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -210,6 +294,10 @@ pub async fn leave_group(id: str) -> any {
         return core::missing("gamend::groups::leave_group", "id");
     }
     let reply = await core::rest("POST", "/api/v1/groups/{id}/leave");
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -218,6 +306,10 @@ pub async fn leave_group(id: str) -> any {
 pub async fn list_group_invitations(options: any) -> any {
     let query = core::query(options, ["page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/groups/invitations{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(group_invite_page::GroupInvitePage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -229,6 +321,10 @@ pub async fn list_group_invites(id: str, options: any) -> any {
     }
     let query = core::query(options, ["page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/groups/{id}/invites{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(group_invite_page::GroupInvitePage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -240,6 +336,10 @@ pub async fn list_group_members(id: str, options: any) -> any {
     }
     let query = core::query(options, ["page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/groups/{id}/members{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(group_member_page::GroupMemberPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -248,6 +348,10 @@ pub async fn list_group_members(id: str, options: any) -> any {
 pub async fn list_groups(options: any) -> any {
     let query = core::query(options, ["title", "type", "min_members", "max_members", "metadata_key", "metadata_value", "page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/groups{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(group_page::GroupPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -259,6 +363,10 @@ pub async fn list_join_requests(id: str, options: any) -> any {
     }
     let query = core::query(options, ["page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/groups/{id}/join_requests{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(group_join_request_page::GroupJoinRequestPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -267,6 +375,10 @@ pub async fn list_join_requests(id: str, options: any) -> any {
 pub async fn list_my_groups(options: any) -> any {
     let query = core::query(options, ["page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/groups/me{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(group_page::GroupPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -275,6 +387,10 @@ pub async fn list_my_groups(options: any) -> any {
 pub async fn list_sent_invitations(options: any) -> any {
     let query = core::query(options, ["page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/groups/sent_invitations{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(group_invite_page::GroupInvitePage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -285,6 +401,10 @@ pub async fn preview_group_invite_link(token: str) -> any {
         return core::missing("gamend::groups::preview_group_invite_link", "token");
     }
     let reply = await core::rest("GET", "/api/v1/groups/invite_links/{token}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(group_invite_link_preview_response::GroupInviteLinkPreviewResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -298,6 +418,10 @@ pub async fn promote_group_member(id: str, params: any) -> any {
         return core::missing("gamend::groups::promote_group_member", "target_user_id");
     }
     let reply = await core::rest("POST", "/api/v1/groups/{id}/promote", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(group_member_response::GroupMemberResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -311,6 +435,10 @@ pub async fn reject_join_request(id: str, request_id: str) -> any {
         return core::missing("gamend::groups::reject_join_request", "request_id");
     }
     let reply = await core::rest("POST", "/api/v1/groups/{id}/join_requests/{request_id}/reject");
+    if core::response_is(reply, 200) {
+        let result = types::decode(group_join_request_response::GroupJoinRequestResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -324,6 +452,10 @@ pub async fn set_group_icon(id: str, params: any) -> any {
         return core::missing("gamend::groups::set_group_icon", "key");
     }
     let reply = await core::rest("POST", "/api/v1/groups/{id}/icon", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(group_response::GroupResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -334,5 +466,9 @@ pub async fn update_group(id: str, params: any) -> any {
         return core::missing("gamend::groups::update_group", "id");
     }
     let reply = await core::rest("PATCH", "/api/v1/groups/{id}", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(group_response::GroupResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }

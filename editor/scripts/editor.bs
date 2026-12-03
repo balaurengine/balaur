@@ -396,7 +396,7 @@ pub class State {
     /// The font catalogue while it is up over the picker.
     internal font_finding: fonts::Finding?,
     /// The catalogue's families, nil until Forge has answered.
-    internal font_families: any,
+    internal font_families: [fonts::Family]?,
     /// What each request to the catalogue is for, by its id.
     internal font_requests: any,
     internal kit_state: any,

@@ -14,6 +14,12 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
+use addons::gamend::models::blocked_friendship_page;
+use addons::gamend::models::friend_page;
+use addons::gamend::models::friend_request_response;
+use addons::gamend::models::friend_requests_response;
+use addons::gamend::models::ok_response;
+use addons::gamend::models::user_brief_page;
 
 /// Accept a friend request
 /// `POST /api/v1/friends/{id}/accept`
@@ -22,6 +28,10 @@ pub async fn accept_friend_request(id: str) -> any {
         return core::missing("gamend::friends::accept_friend_request", "id");
     }
     let reply = await core::rest("POST", "/api/v1/friends/{id}/accept");
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -32,6 +42,10 @@ pub async fn block_friend_request(id: str) -> any {
         return core::missing("gamend::friends::block_friend_request", "id");
     }
     let reply = await core::rest("POST", "/api/v1/friends/{id}/block");
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -42,6 +56,10 @@ pub async fn block_user(user_id: str) -> any {
         return core::missing("gamend::friends::block_user", "user_id");
     }
     let reply = await core::rest("POST", "/api/v1/users/{user_id}/block");
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -52,6 +70,10 @@ pub async fn create_friend_request(params: any) -> any {
         return core::missing("gamend::friends::create_friend_request", "target_user_id");
     }
     let reply = await core::rest("POST", "/api/v1/friends", params);
+    if core::response_is(reply, 201) {
+        let result = types::decode(friend_request_response::FriendRequestResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -60,6 +82,10 @@ pub async fn create_friend_request(params: any) -> any {
 pub async fn list_blacklisted_users(options: any) -> any {
     let query = core::query(options, ["page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/me/blacklist{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(user_brief_page::UserBriefPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -68,6 +94,10 @@ pub async fn list_blacklisted_users(options: any) -> any {
 pub async fn list_blocked_friends(options: any) -> any {
     let query = core::query(options, ["page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/me/blocked{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(blocked_friendship_page::BlockedFriendshipPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -76,6 +106,10 @@ pub async fn list_blocked_friends(options: any) -> any {
 pub async fn list_friend_requests(options: any) -> any {
     let query = core::query(options, ["page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/me/friend_requests{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(friend_requests_response::FriendRequestsResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -84,6 +118,10 @@ pub async fn list_friend_requests(options: any) -> any {
 pub async fn list_friends(options: any) -> any {
     let query = core::query(options, ["page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/me/friends{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(friend_page::FriendPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -94,6 +132,10 @@ pub async fn reject_friend_request(id: str) -> any {
         return core::missing("gamend::friends::reject_friend_request", "id");
     }
     let reply = await core::rest("POST", "/api/v1/friends/{id}/reject");
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -104,6 +146,10 @@ pub async fn remove_friendship(id: str) -> any {
         return core::missing("gamend::friends::remove_friendship", "id");
     }
     let reply = await core::rest("DELETE", "/api/v1/friends/{id}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -114,6 +160,10 @@ pub async fn unblock_friend(id: str) -> any {
         return core::missing("gamend::friends::unblock_friend", "id");
     }
     let reply = await core::rest("POST", "/api/v1/friends/{id}/unblock");
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -124,5 +174,9 @@ pub async fn unblock_user(user_id: str) -> any {
         return core::missing("gamend::friends::unblock_user", "user_id");
     }
     let reply = await core::rest("POST", "/api/v1/users/{user_id}/unblock");
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }

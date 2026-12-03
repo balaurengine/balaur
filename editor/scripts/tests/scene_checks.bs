@@ -291,6 +291,9 @@ pub fn node_picker(state: &mut editor::State) {
     // A game's own recipe, in its `editor/presets.toml`, is a row the picker builds.
     let folder = state.game_root + "/editor";
     fs::create_directory(folder);
+    fs::write(folder + "/presets.toml", "[marker2d]\ntags = [5]\ncomponents = [{{ component = \"shape2d\" }}]\n");
+    selftest::expect_warning("preset marker2d: PresetData.tags[0] expects str, got int");
+    selftest::check(presets::find(state, "marker2d") == nil, "a malformed preset is skipped");
     fs::write(folder + "/presets.toml", "[marker2d]\ntags = [\"2d\"]\ncomponents = [{{ component = \"shape2d\", shape = {{ kind = \"circle\" }} }}]\n");
     selection::only(state, 0);
     newnode::open(state);

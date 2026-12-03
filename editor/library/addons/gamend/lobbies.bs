@@ -14,11 +14,19 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
+use addons::gamend::models::lobby_page;
+use addons::gamend::models::lobby_response;
+use addons::gamend::models::lobby_stats_response;
+use addons::gamend::models::ok_response;
 
 /// Create a lobby
 /// `POST /api/v1/lobbies`
 pub async fn create_lobby(params: any) -> any {
     let reply = await core::rest("POST", "/api/v1/lobbies", params);
+    if core::response_is(reply, 201) {
+        let result = types::decode(lobby_response::LobbyResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -26,6 +34,10 @@ pub async fn create_lobby(params: any) -> any {
 /// `POST /api/v1/lobbies/disband`
 pub async fn disband_lobby() -> any {
     let reply = await core::rest("POST", "/api/v1/lobbies/disband");
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -36,6 +48,10 @@ pub async fn get_lobby(id: str) -> any {
         return core::missing("gamend::lobbies::get_lobby", "id");
     }
     let reply = await core::rest("GET", "/api/v1/lobbies/{id}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(lobby_response::LobbyResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -46,6 +62,10 @@ pub async fn join_lobby(id: str, params: any) -> any {
         return core::missing("gamend::lobbies::join_lobby", "id");
     }
     let reply = await core::rest("POST", "/api/v1/lobbies/{id}/join", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(lobby_response::LobbyResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -56,6 +76,10 @@ pub async fn kick_user(params: any) -> any {
         return core::missing("gamend::lobbies::kick_user", "target_user_id");
     }
     let reply = await core::rest("POST", "/api/v1/lobbies/kick", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -63,6 +87,10 @@ pub async fn kick_user(params: any) -> any {
 /// `POST /api/v1/lobbies/leave`
 pub async fn leave_lobby() -> any {
     let reply = await core::rest("POST", "/api/v1/lobbies/leave");
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -71,6 +99,10 @@ pub async fn leave_lobby() -> any {
 pub async fn list_lobbies(options: any) -> any {
     let query = core::query(options, ["title", "is_passworded", "is_locked", "min_users", "max_users", "page", "page_size", "metadata_key", "metadata_value"]);
     let reply = await core::rest("GET", "/api/v1/lobbies{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(lobby_page::LobbyPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -78,6 +110,10 @@ pub async fn list_lobbies(options: any) -> any {
 /// `GET /api/v1/lobbies/stats`
 pub async fn lobby_stats() -> any {
     let reply = await core::rest("GET", "/api/v1/lobbies/stats");
+    if core::response_is(reply, 200) {
+        let result = types::decode(lobby_stats_response::LobbyStatsResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -85,6 +121,10 @@ pub async fn lobby_stats() -> any {
 /// `POST /api/v1/lobbies/quick_join`
 pub async fn quick_join(params: any) -> any {
     let reply = await core::rest("POST", "/api/v1/lobbies/quick_join", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(lobby_response::LobbyResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -95,6 +135,10 @@ pub async fn set_lobby_state(params: any) -> any {
         return core::missing("gamend::lobbies::set_lobby_state", "state");
     }
     let reply = await core::rest("POST", "/api/v1/lobbies/state", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(lobby_response::LobbyResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -102,5 +146,9 @@ pub async fn set_lobby_state(params: any) -> any {
 /// `PATCH /api/v1/lobbies`
 pub async fn update_lobby(params: any) -> any {
     let reply = await core::rest("PATCH", "/api/v1/lobbies", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(lobby_response::LobbyResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }

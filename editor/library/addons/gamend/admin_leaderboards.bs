@@ -14,6 +14,10 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
+use addons::gamend::models::admin_leaderboard_record_response;
+use addons::gamend::models::leaderboard_response;
+use addons::gamend::models::ok_response;
+use addons::gamend::models::upload_ticket_response;
 
 /// Create leaderboard (admin)
 /// `POST /api/v1/admin/leaderboards`
@@ -25,6 +29,10 @@ pub async fn create_leaderboard(params: any) -> any {
         return core::missing("gamend::admin_leaderboards::create_leaderboard", "title");
     }
     let reply = await core::rest("POST", "/api/v1/admin/leaderboards", params);
+    if core::response_is(reply, 201) {
+        let result = types::decode(leaderboard_response::LeaderboardResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -35,6 +43,10 @@ pub async fn delete_leaderboard(id: str) -> any {
         return core::missing("gamend::admin_leaderboards::delete_leaderboard", "id");
     }
     let reply = await core::rest("DELETE", "/api/v1/admin/leaderboards/{id}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -48,6 +60,10 @@ pub async fn delete_leaderboard_record(id: str, record_id: str) -> any {
         return core::missing("gamend::admin_leaderboards::delete_leaderboard_record", "record_id");
     }
     let reply = await core::rest("DELETE", "/api/v1/admin/leaderboards/{id}/records/{record_id}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -61,6 +77,10 @@ pub async fn delete_leaderboard_user_record(id: str, user_id: str) -> any {
         return core::missing("gamend::admin_leaderboards::delete_leaderboard_user_record", "user_id");
     }
     let reply = await core::rest("DELETE", "/api/v1/admin/leaderboards/{id}/records/user/{user_id}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -71,6 +91,10 @@ pub async fn end_leaderboard(id: str) -> any {
         return core::missing("gamend::admin_leaderboards::end_leaderboard", "id");
     }
     let reply = await core::rest("POST", "/api/v1/admin/leaderboards/{id}/end");
+    if core::response_is(reply, 200) {
+        let result = types::decode(leaderboard_response::LeaderboardResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -84,6 +108,10 @@ pub async fn leaderboard_icon_upload_url(id: str, params: any) -> any {
         return core::missing("gamend::admin_leaderboards::leaderboard_icon_upload_url", "content_type");
     }
     let reply = await core::rest("POST", "/api/v1/admin/leaderboards/{id}/icon/upload_url", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(upload_ticket_response::UploadTicketResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -97,6 +125,10 @@ pub async fn set_leaderboard_icon(id: str, params: any) -> any {
         return core::missing("gamend::admin_leaderboards::set_leaderboard_icon", "key");
     }
     let reply = await core::rest("POST", "/api/v1/admin/leaderboards/{id}/icon", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(leaderboard_response::LeaderboardResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -110,6 +142,10 @@ pub async fn submit_leaderboard_score(id: str, params: any) -> any {
         return core::missing("gamend::admin_leaderboards::submit_leaderboard_score", "score");
     }
     let reply = await core::rest("POST", "/api/v1/admin/leaderboards/{id}/records", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(admin_leaderboard_record_response::AdminLeaderboardRecordResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -120,6 +156,10 @@ pub async fn update_leaderboard(id: str, params: any) -> any {
         return core::missing("gamend::admin_leaderboards::update_leaderboard", "id");
     }
     let reply = await core::rest("PATCH", "/api/v1/admin/leaderboards/{id}", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(leaderboard_response::LeaderboardResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -133,5 +173,9 @@ pub async fn update_leaderboard_record(id: str, record_id: str, params: any) -> 
         return core::missing("gamend::admin_leaderboards::update_leaderboard_record", "record_id");
     }
     let reply = await core::rest("PATCH", "/api/v1/admin/leaderboards/{id}/records/{record_id}", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(admin_leaderboard_record_response::AdminLeaderboardRecordResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }

@@ -14,6 +14,9 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
+use addons::gamend::models::deleted_count_response;
+use addons::gamend::models::notification_page;
+use addons::gamend::models::notification_response;
 
 /// Delete notifications by IDs
 /// `DELETE /api/v1/notifications`
@@ -22,6 +25,10 @@ pub async fn delete_notifications(params: any) -> any {
         return core::missing("gamend::notifications::delete_notifications", "ids");
     }
     let reply = await core::rest("DELETE", "/api/v1/notifications", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(deleted_count_response::DeletedCountResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -30,6 +37,10 @@ pub async fn delete_notifications(params: any) -> any {
 pub async fn list_notifications(options: any) -> any {
     let query = core::query(options, ["page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/notifications{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(notification_page::NotificationPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -43,5 +54,9 @@ pub async fn send_notification(params: any) -> any {
         return core::missing("gamend::notifications::send_notification", "title");
     }
     let reply = await core::rest("POST", "/api/v1/notifications", params);
+    if core::response_is(reply, 201) {
+        let result = types::decode(notification_response::NotificationResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }

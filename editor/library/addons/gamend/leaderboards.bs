@@ -14,6 +14,12 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
+use addons::gamend::models::leaderboard_keys_response;
+use addons::gamend::models::leaderboard_page;
+use addons::gamend::models::leaderboard_record_page;
+use addons::gamend::models::leaderboard_record_response;
+use addons::gamend::models::leaderboard_response;
+use addons::gamend::models::leaderboards_by_slug_response;
 
 /// Get a leaderboard by ID
 /// `GET /api/v1/leaderboards/{id}`
@@ -22,6 +28,10 @@ pub async fn get_leaderboard(id: str) -> any {
         return core::missing("gamend::leaderboards::get_leaderboard", "id");
     }
     let reply = await core::rest("GET", "/api/v1/leaderboards/{id}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(leaderboard_response::LeaderboardResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -33,6 +43,10 @@ pub async fn get_my_record(id: str, options: any) -> any {
     }
     let query = core::query(options, ["key"]);
     let reply = await core::rest("GET", "/api/v1/leaderboards/{id}/records/me{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(leaderboard_record_response::LeaderboardRecordResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -44,6 +58,10 @@ pub async fn list_leaderboard_keys(id: str, options: any) -> any {
     }
     let query = core::query(options, ["prefix"]);
     let reply = await core::rest("GET", "/api/v1/leaderboards/{id}/keys{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(leaderboard_keys_response::LeaderboardKeysResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -55,6 +73,10 @@ pub async fn list_leaderboard_records(id: str, options: any) -> any {
     }
     let query = core::query(options, ["page", "page_size", "key"]);
     let reply = await core::rest("GET", "/api/v1/leaderboards/{id}/records{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(leaderboard_record_page::LeaderboardRecordPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -63,6 +85,10 @@ pub async fn list_leaderboard_records(id: str, options: any) -> any {
 pub async fn list_leaderboards(options: any) -> any {
     let query = core::query(options, ["slug", "active", "order_by", "starts_after", "starts_before", "ends_after", "ends_before", "page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/leaderboards{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(leaderboard_page::LeaderboardPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -77,6 +103,10 @@ pub async fn list_records_above(id: str, options: any) -> any {
     }
     let query = core::query(options, ["score", "limit", "key"]);
     let reply = await core::rest("GET", "/api/v1/leaderboards/{id}/records/above{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(leaderboard_record_page::LeaderboardRecordPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -91,6 +121,10 @@ pub async fn list_records_around_user(id: str, user_id: str, options: any) -> an
     }
     let query = core::query(options, ["limit", "key"]);
     let reply = await core::rest("GET", "/api/v1/leaderboards/{id}/records/around/{user_id}{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(leaderboard_record_page::LeaderboardRecordPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -101,5 +135,9 @@ pub async fn resolve_leaderboard_slugs(params: any) -> any {
         return core::missing("gamend::leaderboards::resolve_leaderboard_slugs", "slugs");
     }
     let reply = await core::rest("POST", "/api/v1/leaderboards/resolve", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(leaderboards_by_slug_response::LeaderboardsBySlugResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }

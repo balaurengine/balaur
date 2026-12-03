@@ -14,6 +14,8 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
+use addons::gamend::models::admin_ban_page;
+use addons::gamend::models::admin_ban_response;
 
 /// Ban an IP address, an account or a chat sender (admin)
 /// `POST /api/v1/admin/bans`
@@ -22,6 +24,10 @@ pub async fn create_ban(params: any) -> any {
         return core::missing("gamend::admin_bans::create_ban", "kind");
     }
     let reply = await core::rest("POST", "/api/v1/admin/bans", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(admin_ban_response::AdminBanResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -32,6 +38,10 @@ pub async fn lift_ban(id: str) -> any {
         return core::missing("gamend::admin_bans::lift_ban", "id");
     }
     let reply = await core::rest("DELETE", "/api/v1/admin/bans/{id}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(admin_ban_response::AdminBanResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -40,5 +50,9 @@ pub async fn lift_ban(id: str) -> any {
 pub async fn list_bans(options: any) -> any {
     let query = core::query(options, ["kind", "user_id", "subject", "scope", "scope_ref_id", "active", "page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/admin/bans{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(admin_ban_page::AdminBanPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }

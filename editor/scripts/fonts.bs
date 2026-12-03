@@ -24,7 +24,6 @@ const LICENCE: str = "licence";
 const NORMAL: str = "normal";
 const FONTS: str = "fonts";
 const BODY: str = "body";
-const FAMILY: str = "family";
 const PURPOSE: str = "purpose";
 
 /// The entry under a font row that opens the catalogue, where there is one.
@@ -44,11 +43,16 @@ pub struct Finding {
     query: str,
 }
 
+pub struct Family { internal id: str, internal family: str, internal category: str }
+struct Catalogue { families: [Family] }
+struct CatalogueFile { file: str, style: str, weight: int }
+struct Faces { files: [CatalogueFile], licence: str }
+
 /// What an answer from Forge is for: the family list, a family's faces, or
 /// one of its files on its way into the project.
 pub struct Waiting {
     purpose: str,
-    family: any,
+    family: Family?,
     at: any,
 }
 
@@ -150,7 +154,7 @@ fn ask(state: &mut editor::State, url: str, waiting: Waiting, options: any) {
 pub fn fill(state: &mut editor::State) {
     let rows: [ui::Item] = [];
     for family in matching(state) {
-        rows.push(ui::Item { label: "{family[FAMILY]}  ·  {family[fields::CATEGORY]}", key: family[FAMILY].as_str() });
+        rows.push(ui::Item { label: "{family.family}  ·  {family.category}", key: family.family });
     }
     let note = if state.font_families == nil {
         if waiting_on(state, FAMILIES) { "Asking Forge for its fonts…" } else { "The catalogue did not answer." }
@@ -169,7 +173,7 @@ pub fn fill(state: &mut editor::State) {
 /// A family picked, by its name.
 pub fn picked(state: &mut editor::State, key: str) {
     for family in matching(state) {
-        if family[FAMILY].as_str() == key {
+        if family.family == key {
             take(state, family);
             return;
         }
@@ -183,19 +187,18 @@ pub fn typed(state: &mut editor::State, text: str) {
 }
 
 // The catalogue's families matching what is typed, the first `SHOWN` of them.
-fn matching(state: &mut editor::State) -> [any] {
-    let out: [any] = [];
-    if state.font_families == nil {
+fn matching(state: &mut editor::State) -> [Family] {
+    let out: [Family] = [];
+    let families = state.font_families;
+    if families == nil {
         return out;
     }
     let query = state.font_finding.unwrap().query.to_lower();
-    for family in util::list_or_empty(state.font_families) {
+    for family in families.unwrap() {
         if out.len() >= SHOWN {
             break;
         }
-        let name = family[FAMILY].as_str();
-        let category = family[fields::CATEGORY].as_str();
-        if query == "" || (name + " " + category).to_lower().contains(query) {
+        if query == "" || (family.family + " " + family.category).to_lower().contains(query) {
             out.push(family);
         }
     }
@@ -204,10 +207,10 @@ fn matching(state: &mut editor::State) -> [any] {
 
 /// A family picked: its faces are asked for, then its upright regular one
 /// and its licence fetched into the project.
-pub fn take(state: &mut editor::State, family: any) {
+pub fn take(state: &mut editor::State, family: Family) {
     let at = state.font_finding.unwrap().at;
-    ask(state, CATALOGUE + "/" + family[fields::ID].as_str(), Waiting { purpose: FACES, family: family, at: at }, {});
-    log::info("fetching {family["family"]}…");
+    ask(state, CATALOGUE + "/" + family.id, Waiting { purpose: FACES, family: family, at: at }, {});
+    log::info("fetching {family.family}…");
     close(state);
 }
 
@@ -215,7 +218,7 @@ pub fn take(state: &mut editor::State, family: any) {
 /// none is.
 pub fn request_for(state: editor::State, purpose: str) -> any {
     for id in state.font_requests.keys() {
-        if state.font_requests[id]["purpose"].as_str() == purpose {
+        if state.font_requests[id][PURPOSE].as_str() == purpose {
             return id;
         }
     }
@@ -240,11 +243,14 @@ pub fn answered(state: &mut editor::State, reply: any) {
         log::warn("the font catalogue did not answer ({purpose}): {reply["status"]}");
         return;
     }
-    if purpose == "families" {
-        state.font_families = json::parse(reply[BODY].as_str());
+    if purpose == FAMILIES {
+        state.font_families = read_families(reply[BODY].as_str());
         window::picker_changed(state);
     } else if purpose == FACES {
-        fetch_face(state, waiting, json::parse(reply[BODY].as_str()));
+        let decoded = json::decode(Faces, reply[BODY].as_str());
+        let value = decoded.value;
+        if value != nil { fetch_face(state, waiting, value.unwrap()); }
+        bad_catalogue(decoded.errors);
     } else if purpose == gizmo_parts::FACE {
         take_face(state, waiting, reply[project_fields::PATH].as_str());
     } else if purpose == LICENCE {
@@ -253,26 +259,52 @@ pub fn answered(state: &mut editor::State, reply: any) {
     }
 }
 
+fn read_families(text: str) -> [Family]? {
+    let parsed = json::parse_checked(text);
+    let issue = parsed.message;
+    if issue != nil {
+        log::warn("font catalogue JSON: {issue.unwrap()}");
+        return nil;
+    }
+    let decoded = types::decode(Catalogue, { FAMILIES: parsed.value });
+    bad_catalogue(decoded.errors);
+    let value = decoded.value;
+    if value == nil { nil } else { value.unwrap().families }
+}
+
+fn bad_catalogue(errors: [DecodeError]) {
+    for error in errors {
+        let site = if error.path == "" { "JSON" } else { error.path };
+        let message = error.message.or("expected {error.expected}, got {error.received}");
+        log::warn("font catalogue {site}: {message}");
+    }
+}
+
 /// The family's upright regular face, else its first, downloaded under the
 /// user directory and copied in as a dropped file is; its licence beside it.
-fn fetch_face(state: &mut editor::State, waiting: Waiting, faces: any) {
-    let files = util::list_or_empty(faces[project_fields::FILES]);
-    if files.len() == 0 {
-        log::warn("{waiting.family["family"]} names no face");
+fn fetch_face(state: &mut editor::State, waiting: Waiting, faces: Faces) {
+    let family = waiting.family;
+    if family == nil {
         return;
     }
-    let face = files[0];
-    for file in files {
-        if file["style"].as_str() == NORMAL && file["weight"].as_int() == 400 {
+    let selected = family.unwrap();
+    let first = faces.files.get(0);
+    if first == nil {
+        log::warn("{selected.family} names no face");
+        return;
+    }
+    let face = first.unwrap();
+    for file in faces.files {
+        if file.style == NORMAL && file.weight == 400 {
             face = file;
         }
     }
-    let base = CATALOGUE + "/" + waiting.family[fields::ID].as_str() + "/";
-    let name = face[project_fields::FILE].as_str();
+    let base = CATALOGUE + "/" + selected.id + "/";
+    let name = face.file;
     ask(state, base + name, Waiting { purpose: gizmo_parts::FACE, family: waiting.family, at: waiting.at }, { "save_to": "fonts/" + name });
     // Beside the face and named for it, the licence's own name after it:
     // `Inter-Regular.OFL.txt`. An export ships it with the face.
-    let licence = faces[LICENCE].as_str();
+    let licence = faces.licence;
     let halves = name.split_once(".");
     let stem = if halves.len() == 2 { halves[0] } else { name };
     ask(state, base + licence, Waiting { purpose: LICENCE, family: waiting.family, at: "fonts/{stem}.{licence}" }, {});
@@ -287,5 +319,6 @@ fn take_face(state: &mut editor::State, waiting: Waiting, saved: str) {
     }
     let rel = copied.unwrap();
     inspector::write_at(state, waiting.at, rel);
-    log::info("added {waiting.family["family"]} as {rel}");
+    let family = waiting.family;
+    if family != nil { log::info("added {family.unwrap().family} as {rel}"); }
 }

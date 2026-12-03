@@ -14,6 +14,17 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
+use addons::gamend::models::admin_quest_claim_response;
+use addons::gamend::models::admin_quest_code_batch_response;
+use addons::gamend::models::admin_quest_code_page;
+use addons::gamend::models::admin_quest_code_response;
+use addons::gamend::models::admin_quest_page;
+use addons::gamend::models::admin_quest_progress_page;
+use addons::gamend::models::admin_quest_progress_response;
+use addons::gamend::models::admin_quest_response;
+use addons::gamend::models::ok_response;
+use addons::gamend::models::quest_funnel_response;
+use addons::gamend::models::upload_ticket_response;
 
 /// Claim a completed quest on a user's behalf (admin)
 /// `POST /api/v1/admin/quests/claim`
@@ -25,6 +36,10 @@ pub async fn claim_quest(params: any) -> any {
         return core::missing("gamend::admin_quests::claim_quest", "key");
     }
     let reply = await core::rest("POST", "/api/v1/admin/quests/claim", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(admin_quest_claim_response::AdminQuestClaimResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -32,6 +47,10 @@ pub async fn claim_quest(params: any) -> any {
 /// `POST /api/v1/admin/quests`
 pub async fn create_quest(params: any) -> any {
     let reply = await core::rest("POST", "/api/v1/admin/quests", params);
+    if core::response_is(reply, 201) {
+        let result = types::decode(admin_quest_response::AdminQuestResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -45,6 +64,10 @@ pub async fn create_quest_code(id: str, params: any) -> any {
         return core::missing("gamend::admin_quests::create_quest_code", "token");
     }
     let reply = await core::rest("POST", "/api/v1/admin/quests/{id}/codes", params);
+    if core::response_is(reply, 201) {
+        let result = types::decode(admin_quest_code_response::AdminQuestCodeResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -55,6 +78,10 @@ pub async fn delete_quest(id: str) -> any {
         return core::missing("gamend::admin_quests::delete_quest", "id");
     }
     let reply = await core::rest("DELETE", "/api/v1/admin/quests/{id}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -68,6 +95,10 @@ pub async fn generate_quest_codes(id: str, params: any) -> any {
         return core::missing("gamend::admin_quests::generate_quest_codes", "count");
     }
     let reply = await core::rest("POST", "/api/v1/admin/quests/{id}/codes/generate", params);
+    if core::response_is(reply, 201) {
+        let result = types::decode(admin_quest_code_batch_response::AdminQuestCodeBatchResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -81,6 +112,10 @@ pub async fn grant_quest(params: any) -> any {
         return core::missing("gamend::admin_quests::grant_quest", "key");
     }
     let reply = await core::rest("POST", "/api/v1/admin/quests/grant", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(admin_quest_progress_response::AdminQuestProgressResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -92,6 +127,10 @@ pub async fn list_quest_codes(id: str, options: any) -> any {
     }
     let query = core::query(options, ["search", "page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/admin/quests/{id}/codes{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(admin_quest_code_page::AdminQuestCodePage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -100,6 +139,10 @@ pub async fn list_quest_codes(id: str, options: any) -> any {
 pub async fn list_quest_progress(options: any) -> any {
     let query = core::query(options, ["user_id", "quest_key", "status", "page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/admin/quests/progress{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(admin_quest_progress_page::AdminQuestProgressPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -108,6 +151,10 @@ pub async fn list_quest_progress(options: any) -> any {
 pub async fn list_quests(options: any) -> any {
     let query = core::query(options, ["category", "search", "page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/admin/quests{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(admin_quest_page::AdminQuestPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -118,6 +165,10 @@ pub async fn quest_funnel(key: str) -> any {
         return core::missing("gamend::admin_quests::quest_funnel", "key");
     }
     let reply = await core::rest("GET", "/api/v1/admin/quests/{key}/funnel");
+    if core::response_is(reply, 200) {
+        let result = types::decode(quest_funnel_response::QuestFunnelResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -131,6 +182,10 @@ pub async fn quest_icon_upload_url(id: str, params: any) -> any {
         return core::missing("gamend::admin_quests::quest_icon_upload_url", "content_type");
     }
     let reply = await core::rest("POST", "/api/v1/admin/quests/{id}/icon/upload_url", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(upload_ticket_response::UploadTicketResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -144,6 +199,10 @@ pub async fn reset_quest(params: any) -> any {
         return core::missing("gamend::admin_quests::reset_quest", "key");
     }
     let reply = await core::rest("POST", "/api/v1/admin/quests/reset", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -157,6 +216,10 @@ pub async fn set_quest_icon(id: str, params: any) -> any {
         return core::missing("gamend::admin_quests::set_quest_icon", "key");
     }
     let reply = await core::rest("POST", "/api/v1/admin/quests/{id}/icon", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(admin_quest_response::AdminQuestResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -167,6 +230,10 @@ pub async fn update_quest(id: str, params: any) -> any {
         return core::missing("gamend::admin_quests::update_quest", "id");
     }
     let reply = await core::rest("PATCH", "/api/v1/admin/quests/{id}", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(admin_quest_response::AdminQuestResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -180,5 +247,9 @@ pub async fn update_quest_code(id: str, params: any) -> any {
         return core::missing("gamend::admin_quests::update_quest_code", "status");
     }
     let reply = await core::rest("PATCH", "/api/v1/admin/quest_codes/{id}", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(admin_quest_code_response::AdminQuestCodeResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }

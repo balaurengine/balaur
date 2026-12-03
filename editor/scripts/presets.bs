@@ -4,12 +4,9 @@
 
 use editor;
 use plugins;
-use util;
-use words::fields;
 use words::inspector_fields;
 
 const FILE: str = "presets.toml";
-const COMPONENTS: str = "components";
 
 /// A recipe, not a type: the components land on a node and nothing records
 /// which recipe put them there.
@@ -20,6 +17,9 @@ pub struct Preset {
     internal components: [str],
     internal parts: any,
 }
+
+struct PresetData { description: str?, tags: [str]?, components: [any] }
+struct PresetPart { component: str }
 
 /// Every recipe in name order. A file read later replaces a recipe of the
 /// same name: the game's over the editor's, an addon's over both.
@@ -81,7 +81,14 @@ pub fn build(node: Node, preset: Preset) {
 // One table of the file: `components` is a list of tables, each naming its
 // `component` and carrying that component's own properties beside the name.
 fn read(name: str, body: any) -> Preset? {
-    let entries = util::list_or_empty(util::map_or_empty(body)[COMPONENTS]);
+    let decoded = types::decode(PresetData, body);
+    let data = decoded.value;
+    if data == nil {
+        bad_preset(name, decoded.errors);
+        return nil;
+    }
+    let source = data.unwrap();
+    let entries = source.components;
     if entries.len() == 0 {
         log::warn("preset {name} needs a `components` list");
         return nil;
@@ -89,25 +96,30 @@ fn read(name: str, body: any) -> Preset? {
     let components: [str] = [];
     let parts: any = {};
     for entry in entries {
-        let component = util::map_or_empty(entry)[inspector_fields::COMPONENT];
-        if component.kind() != types::KIND_STRING {
-            log::warn("preset {name}: an entry of `components` needs a `component`");
+        let decoded_part = types::decode(PresetPart, entry);
+        let part = decoded_part.value;
+        if part == nil {
+            bad_preset(name, decoded_part.errors);
             return nil;
         }
+        let component = part.unwrap().component;
         let own: any = {};
         for key in entry.keys() {
             if key != inspector_fields::COMPONENT {
                 own[key] = entry[key];
             }
         }
-        components.push(component.as_str());
-        parts[component.as_str()] = own;
+        components.push(component);
+        parts[component] = own;
     }
-    let tags: [str] = [];
-    for tag in util::list_or_empty(body[fields::TAGS]) {
-        tags.push(tag.as_str());
+    Preset {
+        name: name, description: source.description.or(name), tags: source.tags.or([]),
+        components: components, parts: parts,
     }
-    let said = body[fields::DESCRIPTION];
-    let description = if said.kind() == types::KIND_STRING { said.as_str() } else { name };
-    Preset { name: name, description: description, tags: tags, components: components, parts: parts }
+}
+
+fn bad_preset(name: str, errors: [DecodeError]) {
+    for error in errors {
+        log::warn("preset {name}: {error.path} expects {error.expected}, got {error.received}");
+    }
 }

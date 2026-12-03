@@ -14,6 +14,8 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
+use addons::gamend::models::push_token_page;
+use addons::gamend::models::push_token_response;
 
 /// Unregister one of the current user's devices
 /// `DELETE /api/v1/me/push_tokens/{id}`
@@ -22,6 +24,10 @@ pub async fn delete_push_token(id: str) -> any {
         return core::missing("gamend::push_tokens::delete_push_token", "id");
     }
     let reply = await core::rest("DELETE", "/api/v1/me/push_tokens/{id}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(push_token_response::PushTokenResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -30,6 +36,10 @@ pub async fn delete_push_token(id: str) -> any {
 pub async fn list_push_tokens(options: any) -> any {
     let query = core::query(options, ["page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/me/push_tokens{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(push_token_page::PushTokenPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -43,5 +53,9 @@ pub async fn register_push_token(params: any) -> any {
         return core::missing("gamend::push_tokens::register_push_token", "platform");
     }
     let reply = await core::rest("POST", "/api/v1/me/push_tokens", params);
+    if core::response_is(reply, 201) {
+        let result = types::decode(push_token_response::PushTokenResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }

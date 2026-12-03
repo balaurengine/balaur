@@ -14,6 +14,10 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
+use addons::gamend::models::ok_response;
+use addons::gamend::models::storage_object_page;
+use addons::gamend::models::storage_object_response;
+use addons::gamend::models::storage_usage_response;
 
 /// Delete a stored object (admin)
 /// `DELETE /api/v1/admin/storage`
@@ -23,6 +27,10 @@ pub async fn delete_storage_object(options: any) -> any {
     }
     let query = core::query(options, ["key"]);
     let reply = await core::rest("DELETE", "/api/v1/admin/storage{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -42,6 +50,10 @@ pub async fn download_storage_object(options: any) -> any {
 pub async fn list_storage_objects(options: any) -> any {
     let query = core::query(options, ["prefix", "page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/admin/storage{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(storage_object_page::StorageObjectPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -50,6 +62,10 @@ pub async fn list_storage_objects(options: any) -> any {
 pub async fn usage(options: any) -> any {
     let query = core::query(options, ["prefix"]);
     let reply = await core::rest("GET", "/api/v1/admin/storage/usage{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(storage_usage_response::StorageUsageResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -61,5 +77,9 @@ pub async fn upload_storage_object(params: any, options: any) -> any {
     }
     let query = core::query(options, ["key"]);
     let reply = await core::rest("PUT", "/api/v1/admin/storage/object{query}", params);
+    if core::response_is(reply, 201) {
+        let result = types::decode(storage_object_response::StorageObjectResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }

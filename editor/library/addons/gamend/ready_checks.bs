@@ -14,11 +14,18 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
+use addons::gamend::models::my_ready_checks_response;
+use addons::gamend::models::ok_response;
+use addons::gamend::models::ready_check_state_response;
 
 /// Call off the ready check in the caller's lobby (host only)
 /// `DELETE /api/v1/lobbies/ready_check`
 pub async fn cancel_lobby_ready_check() -> any {
     let reply = await core::rest("DELETE", "/api/v1/lobbies/ready_check");
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -26,6 +33,10 @@ pub async fn cancel_lobby_ready_check() -> any {
 /// `DELETE /api/v1/parties/ready_check`
 pub async fn cancel_party_ready_check() -> any {
     let reply = await core::rest("DELETE", "/api/v1/parties/ready_check");
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -33,6 +44,10 @@ pub async fn cancel_party_ready_check() -> any {
 /// `GET /api/v1/me/ready_check`
 pub async fn get_my_ready_check() -> any {
     let reply = await core::rest("GET", "/api/v1/me/ready_check");
+    if core::response_is(reply, 200) {
+        let result = types::decode(my_ready_checks_response::MyReadyChecksResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -40,6 +55,10 @@ pub async fn get_my_ready_check() -> any {
 /// `POST /api/v1/lobbies/ready_check`
 pub async fn open_lobby_ready_check(params: any) -> any {
     let reply = await core::rest("POST", "/api/v1/lobbies/ready_check", params);
+    if core::response_is(reply, 201) {
+        let result = types::decode(ready_check_state_response::ReadyCheckStateResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -47,6 +66,10 @@ pub async fn open_lobby_ready_check(params: any) -> any {
 /// `POST /api/v1/parties/ready_check`
 pub async fn open_party_ready_check(params: any) -> any {
     let reply = await core::rest("POST", "/api/v1/parties/ready_check", params);
+    if core::response_is(reply, 201) {
+        let result = types::decode(ready_check_state_response::ReadyCheckStateResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -57,5 +80,9 @@ pub async fn respond_ready_check(params: any) -> any {
         return core::missing("gamend::ready_checks::respond_ready_check", "ready");
     }
     let reply = await core::rest("POST", "/api/v1/me/ready_check", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(ready_check_state_response::ReadyCheckStateResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }

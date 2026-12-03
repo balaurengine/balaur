@@ -1,9 +1,72 @@
 //! The addon's client by itself: the calls a script makes before it talks
 //! to a server, and the shortest round trips with one.
 
+use std::io::{BufRead, BufReader, Write};
+use std::net::TcpListener;
 use std::time::Duration;
 
 use super::run_with_addon;
+
+#[test]
+fn generated_rest_calls_reject_a_malformed_success() {
+    let server = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = server.local_addr().unwrap();
+    let serving = std::thread::spawn(move || {
+        for body in [
+            r#"{"data":{"server_now":0}}"#,
+            r#"{"data":{"server_now":"today"}}"#,
+        ] {
+            let (mut client, _) = server.accept().unwrap();
+            client
+                .set_read_timeout(Some(Duration::from_secs(10)))
+                .unwrap();
+            let mut reader = BufReader::new(&client);
+            let mut line = String::new();
+            reader.read_line(&mut line).unwrap();
+            assert!(line.starts_with("GET /api/v1/time "), "{line:?}");
+            loop {
+                line.clear();
+                if reader.read_line(&mut line).unwrap() == 0 || line == "\r\n" {
+                    break;
+                }
+            }
+            write!(
+                client,
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            ).unwrap();
+        }
+    });
+    let source = r#"
+use addons::gamend::client;
+use addons::gamend::core;
+use addons::gamend::time;
+
+pub class Scenario {}
+impl Scenario {
+    pub async fn init() {
+        client::configure("http://ADDR", "");
+        let valid = await time::get_server_time();
+        log::info("clock {core::ok(valid)} {core::body(valid)["data"]["server_now"]}");
+        let invalid = await time::get_server_time();
+        log::info("bad clock {core::ok(invalid)} {invalid["status"]} {core::error_of(invalid)}");
+        let summary = core::unpack(invalid);
+        log::info("unpacked {summary["ok"]} {summary["errors"].len()}");
+    }
+}
+"#
+    .replace("ADDR", &addr.to_string());
+    run_with_addon(
+        &source,
+        &[
+            "clock true 0",
+            "bad clock false 200 gamend: invalid reply at ServerTimeResponse.data.server_now: expected int, got str",
+            "unpacked false 1",
+        ],
+        Duration::from_secs(25),
+    );
+    serving.join().unwrap();
+}
 
 #[test]
 fn openapi_models_decode_real_reply_shapes_and_report_bad_fields() {
@@ -196,15 +259,16 @@ impl Scenario {
         let kept = auth::restore({ "user_id": "u1", "username": "tester", "access_token": "a", "refresh_token": "r", "expires_in": 900, "expires_at": 1790000000 });
         let s = auth::session().unwrap();
         let refused = auth::restore({ "user_id": "u2" });
+        let malformed = auth::restore({ "user_id": "u2", "access_token": "a", "expires_in": "900" });
         let still = auth::session().unwrap().user_id;
         auth::restore(nil);
-        log::info("restored {kept} {s.username} {s.refresh_token} {s.expires_at.unwrap()} {refused} {still} {auth::signed_in()}");
+        log::info("restored {kept} {s.username} {s.refresh_token} {s.expires_at.unwrap()} {refused} {malformed} {still} {auth::signed_in()}");
     }
 }
 "#;
     run_with_addon(
         source,
-        &["restored true tester r 1790000000 false u1 false"],
+        &["restored true tester r 1790000000 false false u1 false"],
         Duration::from_secs(20),
     );
 }

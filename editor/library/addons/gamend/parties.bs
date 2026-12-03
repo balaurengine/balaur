@@ -14,6 +14,11 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
+use addons::gamend::models::lobby_response;
+use addons::gamend::models::ok_response;
+use addons::gamend::models::party_invite_page;
+use addons::gamend::models::party_response;
+use addons::gamend::models::party_stats_response;
 
 /// Accept a party invite
 /// `POST /api/v1/parties/invite/accept`
@@ -22,6 +27,10 @@ pub async fn accept_party_invite(params: any) -> any {
         return core::missing("gamend::parties::accept_party_invite", "party_id");
     }
     let reply = await core::rest("POST", "/api/v1/parties/invite/accept", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(party_response::PartyResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -32,6 +41,10 @@ pub async fn cancel_party_invite(params: any) -> any {
         return core::missing("gamend::parties::cancel_party_invite", "target_user_id");
     }
     let reply = await core::rest("POST", "/api/v1/parties/invite/cancel", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -39,6 +52,10 @@ pub async fn cancel_party_invite(params: any) -> any {
 /// `POST /api/v1/parties`
 pub async fn create_party(params: any) -> any {
     let reply = await core::rest("POST", "/api/v1/parties", params);
+    if core::response_is(reply, 201) {
+        let result = types::decode(party_response::PartyResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -49,6 +66,10 @@ pub async fn decline_party_invite(params: any) -> any {
         return core::missing("gamend::parties::decline_party_invite", "party_id");
     }
     let reply = await core::rest("POST", "/api/v1/parties/invite/decline", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -56,6 +77,10 @@ pub async fn decline_party_invite(params: any) -> any {
 /// `POST /api/v1/parties/disband`
 pub async fn disband_party() -> any {
     let reply = await core::rest("POST", "/api/v1/parties/disband");
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -66,6 +91,10 @@ pub async fn invite_to_party(params: any) -> any {
         return core::missing("gamend::parties::invite_to_party", "target_user_id");
     }
     let reply = await core::rest("POST", "/api/v1/parties/invite", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -76,6 +105,10 @@ pub async fn kick_party_member(params: any) -> any {
         return core::missing("gamend::parties::kick_party_member", "target_user_id");
     }
     let reply = await core::rest("POST", "/api/v1/parties/kick", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -83,6 +116,10 @@ pub async fn kick_party_member(params: any) -> any {
 /// `POST /api/v1/parties/leave`
 pub async fn leave_party() -> any {
     let reply = await core::rest("POST", "/api/v1/parties/leave");
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -91,6 +128,10 @@ pub async fn leave_party() -> any {
 pub async fn list_party_invitations(options: any) -> any {
     let query = core::query(options, ["page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/parties/invitations{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(party_invite_page::PartyInvitePage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -99,6 +140,10 @@ pub async fn list_party_invitations(options: any) -> any {
 pub async fn list_sent_party_invitations(options: any) -> any {
     let query = core::query(options, ["page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/parties/invitations/sent{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(party_invite_page::PartyInvitePage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -106,6 +151,10 @@ pub async fn list_sent_party_invitations(options: any) -> any {
 /// `POST /api/v1/parties/create_lobby`
 pub async fn party_create_lobby(params: any) -> any {
     let reply = await core::rest("POST", "/api/v1/parties/create_lobby", params);
+    if core::response_is(reply, 201) {
+        let result = types::decode(lobby_response::LobbyResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -116,6 +165,10 @@ pub async fn party_join_lobby(id: str, params: any) -> any {
         return core::missing("gamend::parties::party_join_lobby", "id");
     }
     let reply = await core::rest("POST", "/api/v1/parties/join_lobby/{id}", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(lobby_response::LobbyResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -123,6 +176,10 @@ pub async fn party_join_lobby(id: str, params: any) -> any {
 /// `GET /api/v1/parties/stats`
 pub async fn party_stats() -> any {
     let reply = await core::rest("GET", "/api/v1/parties/stats");
+    if core::response_is(reply, 200) {
+        let result = types::decode(party_stats_response::PartyStatsResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -130,6 +187,10 @@ pub async fn party_stats() -> any {
 /// `GET /api/v1/parties/me`
 pub async fn show_party() -> any {
     let reply = await core::rest("GET", "/api/v1/parties/me");
+    if core::response_is(reply, 200) {
+        let result = types::decode(party_response::PartyResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -137,5 +198,9 @@ pub async fn show_party() -> any {
 /// `PATCH /api/v1/parties`
 pub async fn update_party(params: any) -> any {
     let reply = await core::rest("PATCH", "/api/v1/parties", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(party_response::PartyResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }

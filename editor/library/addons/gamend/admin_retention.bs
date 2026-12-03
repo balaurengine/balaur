@@ -14,11 +14,16 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
+use addons::gamend::models::retention_status_response;
 
 /// Last retention sweep (admin)
 /// `GET /api/v1/admin/retention`
 pub async fn get_retention_status() -> any {
     let reply = await core::rest("GET", "/api/v1/admin/retention");
+    if core::response_is(reply, 200) {
+        let result = types::decode(retention_status_response::RetentionStatusResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -26,5 +31,9 @@ pub async fn get_retention_status() -> any {
 /// `POST /api/v1/admin/retention/run`
 pub async fn run_retention() -> any {
     let reply = await core::rest("POST", "/api/v1/admin/retention/run");
+    if core::response_is(reply, 200) {
+        let result = types::decode(retention_status_response::RetentionStatusResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }

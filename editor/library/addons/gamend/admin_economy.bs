@@ -14,11 +14,20 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
+use addons::gamend::models::admin_inventory_item_page;
+use addons::gamend::models::admin_ledger_entry_page;
+use addons::gamend::models::admin_wallet_page;
+use addons::gamend::models::item_quantity_response;
+use addons::gamend::models::wallet_balance_response;
 
 /// Consume items from a user (admin)
 /// `POST /api/v1/admin/economy/consume_item`
 pub async fn consume_item() -> any {
     let reply = await core::rest("POST", "/api/v1/admin/economy/consume_item");
+    if core::response_is(reply, 200) {
+        let result = types::decode(item_quantity_response::ItemQuantityResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -35,6 +44,10 @@ pub async fn grant_currency(params: any) -> any {
         return core::missing("gamend::admin_economy::grant_currency", "amount");
     }
     let reply = await core::rest("POST", "/api/v1/admin/economy/grant", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(wallet_balance_response::WalletBalanceResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -51,6 +64,10 @@ pub async fn grant_item(params: any) -> any {
         return core::missing("gamend::admin_economy::grant_item", "quantity");
     }
     let reply = await core::rest("POST", "/api/v1/admin/economy/grant_item", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(item_quantity_response::ItemQuantityResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -59,6 +76,10 @@ pub async fn grant_item(params: any) -> any {
 pub async fn list_inventory(options: any) -> any {
     let query = core::query(options, ["user_id", "item", "page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/admin/economy/items{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(admin_inventory_item_page::AdminInventoryItemPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -67,6 +88,10 @@ pub async fn list_inventory(options: any) -> any {
 pub async fn list_ledger(options: any) -> any {
     let query = core::query(options, ["user_id", "currency", "page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/admin/economy/ledger{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(admin_ledger_entry_page::AdminLedgerEntryPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -75,6 +100,10 @@ pub async fn list_ledger(options: any) -> any {
 pub async fn list_wallets(options: any) -> any {
     let query = core::query(options, ["user_id", "currency", "page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/admin/economy/wallets{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(admin_wallet_page::AdminWalletPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -91,5 +120,9 @@ pub async fn spend_currency(params: any) -> any {
         return core::missing("gamend::admin_economy::spend_currency", "amount");
     }
     let reply = await core::rest("POST", "/api/v1/admin/economy/spend", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(wallet_balance_response::WalletBalanceResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }

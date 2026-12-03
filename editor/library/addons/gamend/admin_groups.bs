@@ -14,6 +14,9 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
+use addons::gamend::models::group_page;
+use addons::gamend::models::group_response;
+use addons::gamend::models::ok_response;
 
 /// Delete a group (admin)
 /// `DELETE /api/v1/admin/groups/{id}`
@@ -22,6 +25,10 @@ pub async fn delete_group(id: str) -> any {
         return core::missing("gamend::admin_groups::delete_group", "id");
     }
     let reply = await core::rest("DELETE", "/api/v1/admin/groups/{id}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -30,6 +37,10 @@ pub async fn delete_group(id: str) -> any {
 pub async fn list_groups(options: any) -> any {
     let query = core::query(options, ["title", "type", "min_members", "max_members", "sort_by", "page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/admin/groups{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(group_page::GroupPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -40,5 +51,9 @@ pub async fn update_group(id: str, params: any) -> any {
         return core::missing("gamend::admin_groups::update_group", "id");
     }
     let reply = await core::rest("PATCH", "/api/v1/admin/groups/{id}", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(group_response::GroupResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }

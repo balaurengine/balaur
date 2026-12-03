@@ -14,6 +14,9 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
+use addons::gamend::models::admin_ready_check_page;
+use addons::gamend::models::admin_ready_check_response;
+use addons::gamend::models::ready_check_outcomes_response;
 
 /// Force-cancel a pending ready check (admin)
 /// `DELETE /api/v1/admin/ready_checks/{id}`
@@ -22,6 +25,10 @@ pub async fn cancel_ready_check(id: str) -> any {
         return core::missing("gamend::admin_ready_checks::cancel_ready_check", "id");
     }
     let reply = await core::rest("DELETE", "/api/v1/admin/ready_checks/{id}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(admin_ready_check_response::AdminReadyCheckResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -30,6 +37,10 @@ pub async fn cancel_ready_check(id: str) -> any {
 pub async fn list_ready_checks(options: any) -> any {
     let query = core::query(options, ["status", "kind", "lobby_id", "page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/admin/ready_checks{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(admin_ready_check_page::AdminReadyCheckPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -37,5 +48,9 @@ pub async fn list_ready_checks(options: any) -> any {
 /// `GET /api/v1/admin/ready_checks/stats`
 pub async fn ready_check_stats() -> any {
     let reply = await core::rest("GET", "/api/v1/admin/ready_checks/stats");
+    if core::response_is(reply, 200) {
+        let result = types::decode(ready_check_outcomes_response::ReadyCheckOutcomesResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }

@@ -28,6 +28,9 @@ voxel coordinates to their callers.
 Balaur checks required fields and defaults in struct literals.
 `types::decode(Type, value)` applies those rules to dynamic input.
 Gamend generates named models from its existing OpenAPI document.
+Generated REST operations validate successful JSON bodies before callers read
+them. The SDK also checks saved sessions and socket messages. The editor uses
+checked decoding for font catalogue data and node presets.
 
 ```rust
 struct Wallet {

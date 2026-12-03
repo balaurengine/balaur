@@ -38,6 +38,7 @@ use tests::asset_checks;
 use tests::asset_doc_checks;
 use tests::card_checks;
 use tests::doc_checks;
+use tests::font_checks;
 use tests::machine_checks;
 use tests::panel_checks;
 use tests::plugin_asset_checks;
@@ -183,7 +184,7 @@ fn test_states() -> any {
         "test:record_assets": panel_checks::record_assets,
         "test:inspector_search": panel_checks::inspector_search,
         "test:system_fonts": project_checks::system_fonts,
-        "test:font_catalogue": project_checks::font_catalogue,
+        "test:font_catalogue": font_checks::font_catalogue,
         "test:script_paths": project_checks::script_paths,
         "test:instances": scene_checks::instances,
         "test:timings": shell_checks::timings,

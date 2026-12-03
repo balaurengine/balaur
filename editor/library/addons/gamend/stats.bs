@@ -14,10 +14,15 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
+use addons::gamend::models::server_stats_response;
 
 /// All public server counters in one call
 /// `GET /api/v1/stats`
 pub async fn get_stats() -> any {
     let reply = await core::rest("GET", "/api/v1/stats");
+    if core::response_is(reply, 200) {
+        let result = types::decode(server_stats_response::ServerStatsResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }

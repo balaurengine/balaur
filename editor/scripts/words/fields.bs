@@ -1,7 +1,6 @@
 // The fields of the records the editor passes around.
 
 internal const BASE: str = "base";
-internal const CATEGORY: str = "category";
 internal const COLOR: str = "color";
 internal const COUNT: str = "count";
 internal const DATA: str = "data";

@@ -14,6 +14,8 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
+use addons::gamend::models::admin_push_token_page;
+use addons::gamend::models::ok_response;
 
 /// Delete a device push token (admin)
 /// `DELETE /api/v1/admin/push/tokens/{id}`
@@ -22,6 +24,10 @@ pub async fn delete_push_token(id: str) -> any {
         return core::missing("gamend::admin_push::delete_push_token", "id");
     }
     let reply = await core::rest("DELETE", "/api/v1/admin/push/tokens/{id}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -30,6 +36,10 @@ pub async fn delete_push_token(id: str) -> any {
 pub async fn list_push_tokens(options: any) -> any {
     let query = core::query(options, ["user_id", "platform", "provider", "status", "page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/admin/push/tokens{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(admin_push_token_page::AdminPushTokenPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -43,5 +53,9 @@ pub async fn send_push(params: any) -> any {
         return core::missing("gamend::admin_push::send_push", "title");
     }
     let reply = await core::rest("POST", "/api/v1/admin/push/send", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }

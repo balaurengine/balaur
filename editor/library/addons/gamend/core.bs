@@ -3,6 +3,7 @@
 // each call kept in the activity log. The socket is `socket.bs`.
 
 use activity;
+use auth;
 use service;
 
 const OK: str = "ok";
@@ -16,6 +17,7 @@ const REFUSED: str = "refused";
 const REST: str = "rest";
 const KIND: str = "kind";
 const MS: str = "ms";
+const ERRORS: str = "errors";
 const METHOD: str = "method";
 const HEADERS: str = "headers";
 internal const LOCAL: str = "local";
@@ -221,6 +223,16 @@ internal fn renewed(reply: any) -> str {
     if answer[KIND].text() == ERROR { answer[ERROR].text() } else { "" }
 }
 
+// Some servers return only tokens on refresh.
+struct SessionUpdate {
+    user_id: str?,
+    username: str?,
+    display_name: str?,
+    access_token: str,
+    refresh_token: str?,
+    expires_in: int?,
+}
+
 /// A sign-in or refresh reply, its session kept. Answers `{ kind: "login",
 /// user_id, username, display_name, ms }`, or an `error` whose text carries
 /// the status, `login failed (429): ...`.
@@ -229,20 +241,28 @@ internal fn opened(reply: any, what: str) -> any {
         return reply;
     }
     let status = reply[STATUS].as_int();
-    let data = body(reply)[DATA];
-    if !ok(reply) || data[ACCESS_TOKEN].kind() != types::KIND_STRING {
+    if !ok(reply) {
         let said = body(reply)[ERROR];
         let why = if said.kind() == types::KIND_STRING { said.as_str() } else { "unknown error" };
         return refusal("{what} failed ({status}): {why}");
     }
+    let decoded = types::decode(SessionUpdate, body(reply)[DATA]);
+    let content = decoded.value;
+    if content == nil {
+        return checked_reply(reply, decoded.errors);
+    }
+    let data = content.unwrap();
+    if data.access_token == "" {
+        return refusal("{what} returned an empty access token");
+    }
     let before = held();
-    let lifetime = if data[EXPIRES_IN].kind() == types::KIND_INT { data[EXPIRES_IN].as_int() } else { 900 };
+    let lifetime = data.expires_in.or(900);
     let session: any = {
-        USER_ID: kept_text(data, before, USER_ID),
-        USERNAME: kept_text(data, before, USERNAME),
-        DISPLAY_NAME: kept_text(data, before, DISPLAY_NAME),
-        ACCESS_TOKEN: data[ACCESS_TOKEN].as_str(),
-        REFRESH_TOKEN: kept_text(data, before, REFRESH_TOKEN),
+        USER_ID: data.user_id.or(before[USER_ID].as_str()),
+        USERNAME: data.username.or(before[USERNAME].as_str()),
+        DISPLAY_NAME: data.display_name.or(before[DISPLAY_NAME].as_str()),
+        ACCESS_TOKEN: data.access_token,
+        REFRESH_TOKEN: data.refresh_token.or(before[REFRESH_TOKEN].as_str()),
         EXPIRES_IN: lifetime,
         EXPIRES_AT: (engine::unix_time() as int) + lifetime,
     };
@@ -255,12 +275,6 @@ internal fn opened(reply: any, what: str) -> any {
         DISPLAY_NAME: session[DISPLAY_NAME],
         MS: reply[MS],
     }
-}
-
-/// A field of a fresh reply, or the session's own where the reply left it
-/// out: a refresh answers the tokens alone on some servers.
-fn kept_text(data: any, before: any, key: str) -> str {
-    if data[key].kind() == types::KIND_STRING { data[key].as_str() } else { before[key].as_str() }
 }
 
 /// The session a sign-in opened, as a map, or nil.
@@ -277,19 +291,13 @@ internal fn hold(session: any) -> bool {
         state.session = nil;
         return true;
     }
-    if session[ACCESS_TOKEN].kind() != types::KIND_STRING || session[ACCESS_TOKEN].as_str() == "" {
+    let checked = types::decode(auth::Session, session).value;
+    if checked == nil {
         return false;
     }
-    let kept: any = {
-        USER_ID: session[USER_ID].as_str(),
-        USERNAME: session[USERNAME].as_str(),
-        DISPLAY_NAME: session[DISPLAY_NAME].as_str(),
-        ACCESS_TOKEN: session[ACCESS_TOKEN].as_str(),
-        REFRESH_TOKEN: session[REFRESH_TOKEN].as_str(),
-        EXPIRES_IN: session[EXPIRES_IN].as_int(),
-    };
-    if session[EXPIRES_AT].kind() == types::KIND_INT {
-        kept[EXPIRES_AT] = session[EXPIRES_AT].as_int();
+    let kept = checked.unwrap();
+    if kept.access_token == "" {
+        return false;
     }
     state.session = kept;
     true
@@ -513,7 +521,21 @@ pub fn escape(text: str) -> str {
 /// Whether a `rest` answer carried a 2xx status.
 pub fn ok(reply: any) -> bool {
     let status = reply[STATUS];
-    status.kind() == types::KIND_INT && status.as_int() >= 200 && status.as_int() < 300
+    reply[KIND].as_str() != ERROR && status.kind() == types::KIND_INT && status.as_int() >= 200 && status.as_int() < 300
+}
+
+internal fn response_is(reply: any, status: int) -> bool {
+    reply[KIND].as_str() == REST && reply[STATUS].as_int() == status
+}
+
+internal fn checked_reply(reply: any, errors: [DecodeError]) -> any {
+    let first = errors.get(0);
+    if first == nil {
+        return reply;
+    }
+    let issue = first.unwrap();
+    let message = "gamend: invalid reply at {issue.path}: expected {issue.expected}, got {issue.received}";
+    { KIND: ERROR, STATUS: reply[STATUS], MS: reply[MS], ERROR: message, ERRORS: errors }
 }
 
 /// The decoded body of a reply, or nil.
@@ -553,7 +575,11 @@ pub fn unpack(reply: any) -> any {
         } else {
             "gamend: the call answered " + status.text()
         };
-        return { OK: false, DATA: nil, ERROR: message, STATUS: status };
+        let answer: any = { OK: false, DATA: nil, ERROR: message, STATUS: status };
+        if reply.has(ERRORS) {
+            answer[ERRORS] = reply[ERRORS];
+        }
+        return answer;
     }
     let data = if payload.has(DATA) { payload[DATA] } else { payload };
     { OK: true, DATA: data, ERROR: "", STATUS: status }

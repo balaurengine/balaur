@@ -14,6 +14,14 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
+use addons::gamend::models::chat_message_page;
+use addons::gamend::models::chat_message_response;
+use addons::gamend::models::chat_mute_record_page;
+use addons::gamend::models::chat_mute_record_response;
+use addons::gamend::models::chat_read_cursor_response;
+use addons::gamend::models::chat_unread_response;
+use addons::gamend::models::deleted_count_response;
+use addons::gamend::models::ok_response;
 
 /// Get unread message count
 /// `GET /api/v1/chat/unread`
@@ -26,6 +34,10 @@ pub async fn unread_count(options: any) -> any {
     }
     let query = core::query(options, ["chat_type", "chat_ref_id"]);
     let reply = await core::rest("GET", "/api/v1/chat/unread{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(chat_unread_response::ChatUnreadResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -36,6 +48,10 @@ pub async fn delete_chat_message(id: str) -> any {
         return core::missing("gamend::chat::delete_chat_message", "id");
     }
     let reply = await core::rest("DELETE", "/api/v1/chat/messages/{id}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -46,6 +62,10 @@ pub async fn get_chat_message(id: str) -> any {
         return core::missing("gamend::chat::get_chat_message", "id");
     }
     let reply = await core::rest("GET", "/api/v1/chat/messages/{id}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(chat_message_response::ChatMessageResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -60,6 +80,10 @@ pub async fn list_chat_messages(options: any) -> any {
     }
     let query = core::query(options, ["chat_type", "chat_ref_id", "page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/chat/messages{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(chat_message_page::ChatMessagePage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -71,6 +95,10 @@ pub async fn list_group_mutes(id: str, options: any) -> any {
     }
     let query = core::query(options, ["page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/groups/{id}/mutes{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(chat_mute_record_page::ChatMuteRecordPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -79,6 +107,10 @@ pub async fn list_group_mutes(id: str, options: any) -> any {
 pub async fn list_lobby_mutes(options: any) -> any {
     let query = core::query(options, ["page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/lobbies/mutes{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(chat_mute_record_page::ChatMuteRecordPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -87,6 +119,10 @@ pub async fn list_lobby_mutes(options: any) -> any {
 pub async fn list_party_mutes(options: any) -> any {
     let query = core::query(options, ["page", "page_size"]);
     let reply = await core::rest("GET", "/api/v1/parties/mutes{query}");
+    if core::response_is(reply, 200) {
+        let result = types::decode(chat_mute_record_page::ChatMuteRecordPage, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -103,6 +139,10 @@ pub async fn mark_chat_read(params: any) -> any {
         return core::missing("gamend::chat::mark_chat_read", "message_id");
     }
     let reply = await core::rest("POST", "/api/v1/chat/read", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(chat_read_cursor_response::ChatReadCursorResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -116,6 +156,10 @@ pub async fn mute_group_member(id: str, params: any) -> any {
         return core::missing("gamend::chat::mute_group_member", "target_user_id");
     }
     let reply = await core::rest("POST", "/api/v1/groups/{id}/mute", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(chat_mute_record_response::ChatMuteRecordResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -126,6 +170,10 @@ pub async fn mute_lobby_member(params: any) -> any {
         return core::missing("gamend::chat::mute_lobby_member", "target_user_id");
     }
     let reply = await core::rest("POST", "/api/v1/lobbies/mute", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(chat_mute_record_response::ChatMuteRecordResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -136,6 +184,10 @@ pub async fn mute_party_member(params: any) -> any {
         return core::missing("gamend::chat::mute_party_member", "target_user_id");
     }
     let reply = await core::rest("POST", "/api/v1/parties/mute", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(chat_mute_record_response::ChatMuteRecordResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -146,6 +198,10 @@ pub async fn report_chat_message(id: str, params: any) -> any {
         return core::missing("gamend::chat::report_chat_message", "id");
     }
     let reply = await core::rest("POST", "/api/v1/chat/messages/{id}/report", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -162,6 +218,10 @@ pub async fn send_chat_message(params: any) -> any {
         return core::missing("gamend::chat::send_chat_message", "content");
     }
     let reply = await core::rest("POST", "/api/v1/chat/messages", params);
+    if core::response_is(reply, 201) {
+        let result = types::decode(chat_message_response::ChatMessageResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -175,6 +235,10 @@ pub async fn unmute_group_member(id: str, params: any) -> any {
         return core::missing("gamend::chat::unmute_group_member", "target_user_id");
     }
     let reply = await core::rest("POST", "/api/v1/groups/{id}/unmute", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(deleted_count_response::DeletedCountResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -185,6 +249,10 @@ pub async fn unmute_lobby_member(params: any) -> any {
         return core::missing("gamend::chat::unmute_lobby_member", "target_user_id");
     }
     let reply = await core::rest("POST", "/api/v1/lobbies/unmute", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(deleted_count_response::DeletedCountResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -195,6 +263,10 @@ pub async fn unmute_party_member(params: any) -> any {
         return core::missing("gamend::chat::unmute_party_member", "target_user_id");
     }
     let reply = await core::rest("POST", "/api/v1/parties/unmute", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(deleted_count_response::DeletedCountResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
 
@@ -205,5 +277,9 @@ pub async fn update_chat_message(id: str, params: any) -> any {
         return core::missing("gamend::chat::update_chat_message", "id");
     }
     let reply = await core::rest("PATCH", "/api/v1/chat/messages/{id}", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(chat_message_response::ChatMessageResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
     reply
 }
