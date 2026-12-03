@@ -109,7 +109,7 @@
     },
     "scripts/geobrush.bs": {
       "integer-division": 6,
-      "list-bounds": 126
+      "list-bounds": 113
     },
     "scripts/geometry.bs": {
       "invalid-node": 4,

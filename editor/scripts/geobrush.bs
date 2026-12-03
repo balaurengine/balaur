@@ -27,8 +27,7 @@ fn heights(data: any) -> [any] {
 
 fn height(data: any, row: int, column: int) -> float {
     let at = row * count(data, asset_types::COLUMNS) + column;
-    let held = heights(data);
-    if at < held.len() { held[at].as_float() } else { 0.0 }
+    heights(data).get(at).or(nil).as_float()
 }
 
 // Sample `[r, c]` sits at `x = c - (columns - 1) / 2`, `z = r - (rows - 1) / 2`;
@@ -98,7 +97,7 @@ fn size(data: any) -> [float] {
 
 fn has_cell(held: [[int]], cell: [int]) -> bool {
     for one in held {
-        if one[0] == cell[0] && one[1] == cell[1] && one[2] == cell[2] {
+        if one == cell {
             return true;
         }
     }
@@ -171,6 +170,9 @@ pub fn corners(data: any) -> [[float]] {
 fn height_at(data: any, x: float, z: float) -> float? {
     let rows = count(data, asset_types::ROWS);
     let columns = count(data, asset_types::COLUMNS);
+    if rows < 2 || columns < 2 {
+        return nil;
+    }
     let column_at = x + ((columns - 1) as float) / 2.0;
     let row_at = z + ((rows - 1) as float) / 2.0;
     if column_at < 0.0 || row_at < 0.0 || column_at > ((columns - 1) as float) || row_at > ((rows - 1) as float) {
@@ -373,6 +375,9 @@ fn box_hit(ray: [[float]], low: [float], high: [float]) -> any {
 
 /// Add a cell, or take one out, as one undo.
 pub fn set_cell(state: &mut editor::State, cell: [int], filled: bool) {
+    if cell.len() != 3 {
+        return;
+    }
     let data = state.geo.data;
     let held = cells(data);
     if has_cell(held, cell) == filled {
@@ -381,7 +386,7 @@ pub fn set_cell(state: &mut editor::State, cell: [int], filled: bool) {
     geometry::edit(state, if filled { "add voxel" } else { "remove voxel" });
     let kept: [[int]] = [];
     for one in held {
-        if !(one[0] == cell[0] && one[1] == cell[1] && one[2] == cell[2]) {
+        if one != cell {
             kept.push(one);
         }
     }

@@ -97,6 +97,8 @@ pub fn path3d_pen(state: &mut editor::State) {
 /// edge, a smooth evens them out, a hole leaves a cell bare, each one undo.
 pub fn heightfield_brush(state: &mut editor::State) {
     let scene = state.scene_rel;
+    let single: any = { fields::TYPE: asset_types::HEIGHTFIELD, asset_types::ROWS: 1, asset_types::COLUMNS: 1, asset_types::HEIGHTS: [0.0], asset_types::HOLES: [] };
+    selftest::check(geobrush::surface_hit(single, [[0.0, 5.0, 0.0], [0.0, -1.0, 0.0]]) == nil, "one sample has no surface for the brush to hit");
     let heights: [float] = [];
     for _ in 0..81 {
         heights.push(0.0);
@@ -141,6 +143,8 @@ pub fn voxel_brush(state: &mut editor::State) {
     let ray = [[0.5, 5.0, 0.5], [0.0, -1.0, 0.0]];
     let hit = geobrush::cell_hit(state.geo.data, ray);
     selftest::check(hit != nil && hit[asset_types::POINTS][1].as_int() == 1, "a ray from above meets the top face");
+    geobrush::set_cell(state, [0], true);
+    selftest::check(util::list_or_empty(on_disk(path)[geometry_fields::CELLS]).len() == 1, "an incomplete voxel coordinate leaves the cells alone");
     geobrush::set_cell(state, [0, 1, 0], true);
     selftest::check(util::list_or_empty(on_disk(path)[geometry_fields::CELLS]).len() == 2, "Add puts a cell on that face");
     let shared = util::list_or_empty(geobrush::cells_mesh(state.geo.data)[asset_types::INDICES]).len();
