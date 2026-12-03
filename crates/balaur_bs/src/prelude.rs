@@ -31,7 +31,7 @@ const METHODS: [(&str, &[&str]); 2] = [
 /// The modules a script calls by name, `encoding::base64(..)`: each one's
 /// name and source. One may share its name with an engine module, as
 /// `random` does, and call that module's functions.
-const CALLED: [(&str, &str); 5] = [
+const CALLED: [(&str, &str); 6] = [
     (words::library::AUDIO, include_str!("prelude/audio.bs")),
     (
         words::library::ENCODING,
@@ -43,6 +43,7 @@ const CALLED: [(&str, &str); 5] = [
     ),
     (words::library::QUAT, include_str!("prelude/quat.bs")),
     (words::library::RANDOM, include_str!("prelude/random.bs")),
+    ("types", include_str!("prelude/decode.bs")),
 ];
 
 /// The prelude's functions and constants, named as a program calls them.

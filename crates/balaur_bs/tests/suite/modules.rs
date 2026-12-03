@@ -79,6 +79,32 @@ fn a_file_uses_another_and_reaches_only_what_it_makes_pub() {
     assert_eq!(rt.live(), 0);
 }
 
+#[test]
+fn decoding_a_module_struct_reaches_its_nested_types() {
+    let files = [
+        (
+            "scripts/clock.bs",
+            "use stamp; pub struct Response { pub data: stamp::Stamp }",
+        ),
+        ("scripts/stamp.bs", "pub struct Stamp { pub millis: int }"),
+    ];
+    let src = r"
+        use clock;
+        pub fn read(raw: any) -> int {
+            let value = types::decode(clock::Response, raw).value;
+            if value != nil { value.unwrap().data.millis } else { -1 }
+        }
+    ";
+    let compiled = compile(src, &options(&files)).unwrap_or_else(|e| panic!("{e}"));
+    let mut rt = Runtime::new(&compiled, HostFns::default(), Limits::default()).unwrap();
+    let body = Value::Map(vec![(
+        "data".into(),
+        Value::Map(vec![("millis".into(), Value::Int(0))]),
+    )]);
+    assert_eq!(rt.call("read", &[body]), Ok(Value::Int(0)));
+    assert_eq!(rt.call("read", &[Value::Map(vec![])]), Ok(Value::Int(-1)));
+}
+
 fn error(src: &str, files: &[(&str, &str)]) -> String {
     compile(src, &options(files))
         .err()

@@ -23,6 +23,7 @@ else has one spelling.
 | anything | `any` | nothing |
 | `any` | `int`, `float`, `bool`, `str`, `Node` | `.as_int()`, `.as_float()`, `.as_bool()`, `.as_str()`, `.as_node()` |
 | `any` | a struct, a list, a map, a `T?`, a `fn` | nothing, at a typed place |
+| `any` | a checked struct | `types::decode(Record, value)` |
 
 ```bs
 pub fn from_float(x: float) -> int { x as int }
@@ -55,3 +56,26 @@ pub fn e(n: int) -> str { n.as_str() }
 
 `.as_int()` and its siblings belong to [any](any.md), which is the one type whose kind
 is not known until the code runs.
+
+## Decode external data
+
+`types::decode(Record, value)` checks dynamic data against a named struct.
+On success, `.value` holds the struct and `.error` is nil. On failure,
+`.value` is nil and `.error` holds a `DecodeError` with `path`, `expected` and `received`.
+
+```bs
+struct Wallet { coins: int, pending_bonus: int = 0 }
+
+pub fn balance(raw: any) -> int? {
+    let wallet = types::decode(Wallet, raw).value;
+    if wallet != nil { wallet.unwrap().coins + wallet.unwrap().pending_bonus } else { nil }
+}
+
+// balance({"coins":7}) == 7
+// balance({"coins":7,"pending_bonus":4}) == 11
+```
+
+Missing required fields and values of the wrong kind fail decoding. An absent field
+uses its declared default, if any. Optional fields accept nil, integers can fill float
+fields, and extra fields are ignored. Checks also cover nested structs, lists and maps
+with string keys. Classes, enums and recursive structs require a separate reader.

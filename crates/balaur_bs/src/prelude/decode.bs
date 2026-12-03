@@ -1,0 +1,103 @@
+const ANY: str = "any";
+const FLOAT: str = "float";
+const INT: str = "int";
+const LIST: str = "list";
+const MAP: str = "map";
+const NIL: str = "nil";
+const OPTIONAL: str = "optional";
+const RECORD: str = "record";
+const MISSING: str = "missing";
+
+fn accepted(value: any) -> CheckedDecodeData {
+    CheckedDecodeData { value: value }
+}
+
+fn rejected(path: str, expected: str, received: str) -> CheckedDecodeData {
+    CheckedDecodeData { error: DecodeError { path: path, expected: expected, received: received } }
+}
+
+// Each compiler-built shape is a kind followed by its fields or element shape.
+fn check_data(value: any, shape: any, path: str) -> CheckedDecodeData {
+    let expected = shape[0].as_str();
+    let received = value.kind();
+    if expected == ANY {
+        return accepted(value);
+    }
+    if expected == OPTIONAL {
+        if received == NIL {
+            return accepted(value);
+        }
+        return check_data(value, shape[1], path);
+    }
+    if expected == RECORD {
+        if received != MAP {
+            return rejected(path, MAP, received);
+        }
+        return record(value, shape[1], path);
+    }
+    if expected == LIST {
+        if received != LIST {
+            return rejected(path, LIST, received);
+        }
+        return list(value, shape[1], path);
+    }
+    if expected == MAP {
+        if received != MAP {
+            return rejected(path, MAP, received);
+        }
+        return map(value, shape[1], path);
+    }
+    if expected == received || (expected == FLOAT && received == INT) {
+        return accepted(value);
+    }
+    rejected(path, expected, received)
+}
+
+fn record(value: any, fields: any, path: str) -> CheckedDecodeData {
+    let out: any = {};
+    for field in fields {
+        let name = field[0].as_str();
+        let child = field[1];
+        let key = "{path}.{name}";
+        if !value.has(name) {
+            if field[2].as_bool() {
+                let expected = child[0].as_str();
+                return rejected(key, if expected == RECORD { MAP } else { expected }, MISSING);
+            }
+            out[name] = field[3];
+            continue;
+        }
+        let checked = check_data(value[name], child, key);
+        if checked.error != nil {
+            return checked;
+        }
+        out[name] = checked.value;
+    }
+    accepted(out)
+}
+
+fn list(value: any, item: any, path: str) -> CheckedDecodeData {
+    let out: [any] = [];
+    let index = 0;
+    for entry in value {
+        let checked = check_data(entry, item, "{path}[{index}]");
+        if checked.error != nil {
+            return checked;
+        }
+        out.push(checked.value);
+        index += 1;
+    }
+    accepted(out)
+}
+
+fn map(value: any, item: any, path: str) -> CheckedDecodeData {
+    let out: any = {};
+    for key in value.keys() {
+        let checked = check_data(value[key], item, "{path}.{key}");
+        if checked.error != nil {
+            return checked;
+        }
+        out[key] = checked.value;
+    }
+    accepted(out)
+}

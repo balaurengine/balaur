@@ -14,6 +14,7 @@ mod ast;
 #[cfg(feature = "c")]
 pub mod c;
 mod codegen;
+mod decode;
 mod enums;
 pub mod fmt;
 mod maps;
@@ -609,7 +610,11 @@ fn no_reserved_names(prog: &ast::Program, host: &HostApi) -> Result<(), Error> {
     };
     for function in prog.fns.iter().filter(|f| f.owner.is_none()) {
         let name = &function.name;
-        if constructor(name) || codegen::is_math_builtin(name) || host.function(name).is_some() {
+        if constructor(name)
+            || name == decode::DECODE
+            || codegen::is_math_builtin(name)
+            || host.function(name).is_some()
+        {
             return Err(Error {
                 pos: function.pos,
                 msg: format!("`{name}` names a built-in function"),
@@ -631,6 +636,7 @@ fn no_reserved_names(prog: &ast::Program, host: &HostApi) -> Result<(), Error> {
             .unwrap_or(name)
             .trim_start_matches('#');
         if (parse::primitive_type(own).is_some()
+            || matches!(own, decode::DECODE_ERROR | decode::CHECKED_DATA)
             || analysis::value_types()
                 .iter()
                 .any(|(built_in, _)| *built_in == own))
@@ -707,6 +713,7 @@ fn front(src: &str, options: &Options) -> Result<(ast::Program, Vec<String>), Er
     structs.append(&mut prog.structs);
     prog.structs = structs;
     prelude::add(&mut prog)?;
+    decode::lower(&mut prog)?;
     enums::lower(&mut prog)?;
     maps::lower(&mut prog)?;
     Ok((prog, uses))

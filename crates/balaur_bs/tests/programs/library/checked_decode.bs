@@ -1,0 +1,27 @@
+struct Balance { coins: int, currency: str = "gold", available: bool?, rate: float = 1.0 }
+struct Wallet { balances: [Balance], by_currency: {str: Balance} }
+
+pub fn summary(raw: any) -> str {
+    let decoded = types::decode(Wallet, raw);
+    if decoded.error != nil {
+        let error = decoded.error.unwrap();
+        return "{error.path} expects {error.expected}, got {error.received}";
+    }
+    let wallet = decoded.value.unwrap();
+    let first = wallet.balances[0];
+    let held = wallet.by_currency["gold"].unwrap();
+    "{first.coins} {first.currency} {first.available.or(false)} {first.rate} {held.coins}"
+}
+
+// expect: summary({"balances":[{"coins":0}],"by_currency":{"gold":{"coins":7}}}) == "0 gold false 1.0 7"
+// expect: summary({"balances":[{"coins":8,"currency":"silver","available":true,"rate":2,"ignored":1}],"by_currency":{"gold":{"coins":2}}}) == "8 silver true 2.0 2"
+// expect: summary({"balances":[{}],"by_currency":{}}) == "Wallet.balances[0].coins expects int, got missing"
+pub fn nil_coins() -> str {
+    let raw: any = {"balances": [{"coins": nil}], "by_currency": {}};
+    summary(raw)
+}
+
+// expect: nil_coins() == "Wallet.balances[0].coins expects int, got nil"
+// expect: summary({"balances":[{"coins":0,"currency":9}],"by_currency":{}}) == "Wallet.balances[0].currency expects str, got int"
+// expect: summary({"balances":[],"by_currency":{"gold":{"coins":true}}}) == "Wallet.by_currency.gold.coins expects int, got bool"
+// expect: summary({"balances":{},"by_currency":{}}) == "Wallet.balances expects list, got map"

@@ -5,3 +5,11 @@ pub struct Vec3 { x: float, y: float, z: float }
 pub struct Color { r: float, g: float, b: float, a: float }
 pub struct Transform2d { x: Vec2, y: Vec2, origin: Vec2 }
 pub struct Transform3d { x: Vec3, y: Vec3, z: Vec3, origin: Vec3 }
+
+pub struct DecodeError {
+    pub path: str,
+    pub expected: str,
+    pub received: str,
+}
+
+struct CheckedDecodeData { value: any, error: DecodeError? }

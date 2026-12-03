@@ -565,6 +565,8 @@ pub(crate) trait Rename {
     }
     fn strukt(&self, n: &str) -> Option<String>;
 
+    fn call(&self, _name: &mut String, _args: &mut Vec<Expr>, _pos: Pos) {}
+
     fn ty(&self, t: &mut Ty) {
         match t {
             Ty::Struct(s) => {
@@ -855,6 +857,22 @@ fn pattern(n: &dyn Rename, scope: &mut Vec<String>, p: &mut Pattern, pos: Pos) {
     }
 }
 
+fn call_values(n: &dyn Rename, name: &str, args: &mut [Expr]) -> usize {
+    if name == crate::decode::DECODE
+        && let Some(Expr {
+            kind: ExprKind::Var(ty),
+            pos,
+        }) = args.first_mut()
+    {
+        n.at(*pos);
+        if let Some(full) = n.strukt(ty) {
+            *ty = full;
+        }
+        return 1;
+    }
+    0
+}
+
 pub(crate) fn expr(n: &dyn Rename, scope: &mut Vec<String>, e: &mut Expr) {
     n.at(e.pos);
     let local = |scope: &Vec<String>, v: &str| scope.iter().any(|s| s == v);
@@ -866,9 +884,11 @@ pub(crate) fn expr(n: &dyn Rename, scope: &mut Vec<String>, e: &mut Expr) {
                     None => variant_path(n, name),
                 }
             }
-            for a in args {
+            let first_value = call_values(n, name, args);
+            for a in args.iter_mut().skip(first_value) {
                 expr(n, scope, a);
             }
+            n.call(name, args, e.pos);
         }
         ExprKind::Var(v) if !local(scope, v) => match n.value(v) {
             Some(full) => *v = full,

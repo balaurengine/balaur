@@ -25,10 +25,9 @@ and typed parameters. Fix Gamend's generator or templates at the source.
 These pilots now pass typed wallets, map points, socket envelopes and
 voxel coordinates to their callers.
 
-Balaur checks required fields and defaults in struct literals. Assignment
-from `any` can fill missing fields with empty values. Test the same checked
-conversion rules across the pilot readers before adding the proposed
-`types::decode(Type, value)` operation.
+Balaur checks required fields and defaults in struct literals.
+`types::decode(Type, value)` applies those rules to dynamic input.
+Gamend generates named models from its existing OpenAPI document.
 
 ```rust
 struct Wallet {
@@ -40,18 +39,20 @@ fn display_wallet(wallet: Wallet) {
     show_coins(wallet.coins);
 }
 
-match types::decode(Wallet, payload) {
-    Decode::Ok(wallet) => display_wallet(wallet),
-    Decode::Error(error) => show_load_error(error),
+let decoded = types::decode(Wallet, payload);
+let wallet = decoded.value;
+let error = decoded.error;
+if wallet != nil {
+    display_wallet(wallet.unwrap());
+} else if error != nil {
+    show_load_error(error.unwrap());
 }
 ```
 
 A missing required field fails. Apply declared defaults to absent fields.
 Reject a present value of the wrong kind even when the field has a default.
 Accept nil for optional fields. Report the field path or list index,
-expected type and received kind. Keep each format's policy for unknown
-fields during migration. Test missing and malformed balances, zero,
-nested fields and older valid data.
+expected type and received kind. The decoder ignores unknown fields.
 
 ### 2. Add optional component reads and shared constants
 
