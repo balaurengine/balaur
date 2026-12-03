@@ -135,6 +135,9 @@ pub fn heightfield_brush(state: &mut editor::State) {
 
 /// Voxels: a cell added on a face, one taken out, and each undone.
 pub fn voxel_brush(state: &mut editor::State) {
+    let rows: [any] = [[2, 0, 0], [1, 2], ["bad", 0, 0]];
+    let mixed: any = { fields::TYPE: asset_types::VOXELS, geometry_fields::CELLS: rows };
+    selftest::check(geobrush::corners(mixed) == [[2.0, 0.0, 0.0], [3.0, 1.0, 1.0]], "malformed coordinates add no voxel at the origin");
     let scene = state.scene_rel;
     let path = opened(state, "voxels/selftest_pillar.toml", { fields::TYPE: asset_types::VOXELS, asset_types::SIZE: [1.0, 1.0, 1.0], geometry_fields::CELLS: [[0, 0, 0]] });
     selftest::check(geometry::is(state, asset_types::VOXELS), "voxels open as their cells");

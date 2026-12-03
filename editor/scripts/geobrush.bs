@@ -80,13 +80,36 @@ pub fn surface(data: any) -> any {
     { fields::TYPE: asset_types::MESH, geometry_fields::POSITIONS: positions, asset_types::INDICES: indices }
 }
 
-fn cells(data: any) -> [[int]] {
-    let out: [[int]] = [];
+struct Cell { x: int, y: int, z: int }
+
+fn cell_at(raw: any) -> Cell? {
+    if raw.kind() != types::KIND_LIST || raw.len() != 3 {
+        return nil;
+    }
+    let x = raw[0];
+    let y = raw[1];
+    let z = raw[2];
+    if x.kind() != types::KIND_INT || y.kind() != types::KIND_INT || z.kind() != types::KIND_INT {
+        return nil;
+    }
+    Cell { x: x.as_int(), y: y.as_int(), z: z.as_int() }
+}
+
+fn cells(data: any) -> [Cell] {
+    let out: [Cell] = [];
     for cell in util::list_or_empty(data[geometry_fields::CELLS]) {
-        let held = util::list_or_empty(cell);
-        if held.len() == 3 {
-            out.push([held[0].as_int(), held[1].as_int(), held[2].as_int()]);
+        let held = cell_at(cell);
+        if held != nil {
+            out.push(held.unwrap());
         }
+    }
+    out
+}
+
+fn cell_rows(held: [Cell]) -> [[int]] {
+    let out: [[int]] = [];
+    for cell in held {
+        out.push([cell.x, cell.y, cell.z]);
     }
     out
 }
@@ -95,7 +118,7 @@ fn size(data: any) -> [float] {
     util::list3_or(data[asset_types::SIZE], [1.0, 1.0, 1.0])
 }
 
-fn has_cell(held: [[int]], cell: [int]) -> bool {
+fn has_cell(held: [Cell], cell: Cell) -> bool {
     for one in held {
         if one == cell {
             return true;
@@ -126,13 +149,13 @@ pub fn cells_mesh(data: any) -> any {
     for cell in held {
         for face in faces() {
             let side = face[0];
-            if has_cell(held, [cell[0] + side[0], cell[1] + side[1], cell[2] + side[2]]) {
+            if has_cell(held, Cell { x: cell.x + side[0], y: cell.y + side[1], z: cell.z + side[2] }) {
                 continue;
             }
             let base = positions.len();
             for corner in 1..5 {
                 let at = face[corner];
-                positions.push([((cell[0] + at[0]) as float) * step[0], ((cell[1] + at[1]) as float) * step[1], ((cell[2] + at[2]) as float) * step[2]]);
+                positions.push([((cell.x + at[0]) as float) * step[0], ((cell.y + at[1]) as float) * step[1], ((cell.z + at[2]) as float) * step[2]]);
             }
             indices.push([base, base + 1, base + 2]);
             indices.push([base, base + 2, base + 3]);
@@ -150,8 +173,8 @@ pub fn corners(data: any) -> [[float]] {
         let step = size(data);
         let out: [[float]] = [];
         for cell in cells(data) {
-            out.push([(cell[0] as float) * step[0], (cell[1] as float) * step[1], (cell[2] as float) * step[2]]);
-            out.push([((cell[0] + 1) as float) * step[0], ((cell[1] + 1) as float) * step[1], ((cell[2] + 1) as float) * step[2]]);
+            out.push([(cell.x as float) * step[0], (cell.y as float) * step[1], (cell.z as float) * step[2]]);
+            out.push([((cell.x + 1) as float) * step[0], ((cell.y + 1) as float) * step[1], ((cell.z + 1) as float) * step[2]]);
         }
         return out;
     }
@@ -325,12 +348,12 @@ pub fn cell_hit(data: any, ray: [[float]]) -> any {
     let best = 1e9;
     let found: any = nil;
     for cell in cells(data) {
-        let low = [(cell[0] as float) * step[0], (cell[1] as float) * step[1], (cell[2] as float) * step[2]];
+        let low = [(cell.x as float) * step[0], (cell.y as float) * step[1], (cell.z as float) * step[2]];
         let high = [low[0] + step[0], low[1] + step[1], low[2] + step[2]];
         let hit = box_hit(ray, low, high);
         if hit != nil && hit[0].as_float() < best {
             best = hit[0].as_float();
-            found = { geometry_fields::CELLS: cell, asset_types::POINTS: hit[1] };
+            found = { geometry_fields::CELLS: [cell.x, cell.y, cell.z], asset_types::POINTS: hit[1] };
         }
     }
     if found != nil || math::abs(ray[1][1]) < 1e-6 {
@@ -378,13 +401,14 @@ pub fn set_cell(state: &mut editor::State, cell: [int], filled: bool) {
     if cell.len() != 3 {
         return;
     }
+    let cell = Cell { x: cell[0], y: cell[1], z: cell[2] };
     let data = state.geo.data;
     let held = cells(data);
     if has_cell(held, cell) == filled {
         return;
     }
     geometry::edit(state, if filled { "add voxel" } else { "remove voxel" });
-    let kept: [[int]] = [];
+    let kept: [Cell] = [];
     for one in held {
         if one != cell {
             kept.push(one);
@@ -393,7 +417,7 @@ pub fn set_cell(state: &mut editor::State, cell: [int], filled: bool) {
     if filled {
         kept.push(cell);
     }
-    data[geometry_fields::CELLS] = kept;
+    data[geometry_fields::CELLS] = cell_rows(kept);
     geometry::changed(state);
     state.geo.pick = if filled { kept.len() - 1 } else { -1 };
 }
@@ -458,11 +482,16 @@ pub fn draw(state: &mut editor::State) {
         outline(out, picked[state.geo.pick], step, geometry::ink(state, theme_tokens::AXIS_Y));
     }
     if hit != nil {
-        let cell = hit[geometry_fields::CELLS];
-        let face = hit[asset_types::POINTS];
-        let adding = state.geo.mode == geometry::ADD;
-        let shown = if adding { [cell[0].as_int() + face[0].as_int(), cell[1].as_int() + face[1].as_int(), cell[2].as_int() + face[2].as_int()] } else { [cell[0].as_int(), cell[1].as_int(), cell[2].as_int()] };
-        outline(out, shown, step, accent);
+        let cell = cell_at(hit[geometry_fields::CELLS]);
+        let face = cell_at(hit[asset_types::POINTS]);
+        if cell != nil && face != nil {
+            let shown = cell.unwrap();
+            if state.geo.mode == geometry::ADD {
+                let side = face.unwrap();
+                shown = Cell { x: shown.x + side.x, y: shown.y + side.y, z: shown.z + side.z };
+            }
+            outline(out, shown, step, accent);
+        }
     }
     render::draw_lines_3d(out);
 }
@@ -484,8 +513,8 @@ fn ring(out: [render::Line3d], data: any, centre: any, radius: float, ink: Color
 }
 
 // A cell's twelve edges.
-fn outline(out: [render::Line3d], cell: [int], step: [float], ink: Color) {
-    let low = [(cell[0] as float) * step[0], (cell[1] as float) * step[1], (cell[2] as float) * step[2]];
+fn outline(out: [render::Line3d], cell: Cell, step: [float], ink: Color) {
+    let low = [(cell.x as float) * step[0], (cell.y as float) * step[1], (cell.z as float) * step[2]];
     let high = [low[0] + step[0], low[1] + step[1], low[2] + step[2]];
     for a in [0, 1] {
         for b in [0, 1] {
@@ -526,7 +555,7 @@ pub fn rows(state: editor::State, out: [form::Row]) {
     }
     let cell = held[at];
     out.push(form::heading("cell"));
-    out.push(geometry::numbers("at", [cell[0] as float, cell[1] as float, cell[2] as float], 0.1, on_cell));
+    out.push(geometry::numbers("at", [cell.x as float, cell.y as float, cell.z as float], 0.1, on_cell));
 }
 
 fn on_height(state: &mut editor::State, _data: any, value: any) {
@@ -550,13 +579,23 @@ fn on_size(state: &mut editor::State, data: any, value: any) {
 fn on_cell(state: &mut editor::State, data: any, value: any) {
     let held = cells(state.geo.data);
     let at = state.geo.pick;
-    let moved = [held[at][0], held[at][1], held[at][2]];
-    moved[data[fields::COUNT].as_int()] = math::round(value.as_float()) as int;
+    let cell = held.get(at);
+    if cell == nil || data[fields::COUNT].kind() != types::KIND_INT {
+        return;
+    }
+    let moved = cell.unwrap();
+    let coordinate = math::round(value.as_float()) as int;
+    match data[fields::COUNT].as_int() {
+        0 => { moved.x = coordinate; },
+        1 => { moved.y = coordinate; },
+        2 => { moved.z = coordinate; },
+        _ => { return; },
+    }
     if has_cell(held, moved) {
         return;
     }
     geometry::edit(state, "move voxel", "cell:{at}");
     held[at] = moved;
-    state.geo.data[geometry_fields::CELLS] = held;
+    state.geo.data[geometry_fields::CELLS] = cell_rows(held);
     geometry::changed(state);
 }
