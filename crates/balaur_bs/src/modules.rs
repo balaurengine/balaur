@@ -858,7 +858,7 @@ fn pattern(n: &dyn Rename, scope: &mut Vec<String>, p: &mut Pattern, pos: Pos) {
 }
 
 fn call_values(n: &dyn Rename, name: &str, args: &mut [Expr]) -> usize {
-    if name == crate::decode::DECODE
+    if matches!(name, crate::decode::DECODE | crate::decode::JSON_DECODE)
         && let Some(Expr {
             kind: ExprKind::Var(ty),
             pos,

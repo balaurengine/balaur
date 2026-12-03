@@ -28,10 +28,24 @@ impl Scenario {
         }
 
         let bad: any = {"data": {"server_now": "today"}};
-        let issue = types::decode(server_time_response::ServerTimeResponse, bad).error;
-        if issue != nil {
-            let error = issue.unwrap();
+        for error in types::decode(server_time_response::ServerTimeResponse, bad).errors {
             log::info("malformed {error.path} {error.expected} {error.received}");
+        }
+
+        let json = json::decode(server_time_response::ServerTimeResponse, "{{\"data\": {{\"server_now\": 4}}}}");
+        let decoded = json.value;
+        if decoded != nil {
+            log::info("parsed {decoded.unwrap().data.server_now} {json.errors.len()}");
+        }
+        for error in json::decode(server_time_response::ServerTimeResponse, "null").errors {
+            log::info("null {error.path} {error.expected} {error.received}");
+        }
+        for error in json::decode(server_time_response::ServerTimeResponse, "[").errors {
+            log::info("syntax {error.expected} {error.received} {error.line.or(0)} {error.column.or(0)}");
+        }
+        let invalid = "{{\"data\": {{\"gems\": \"bad\", \"gold\": true}}}}";
+        for error in json::decode(wallet_balances_response::WalletBalancesResponse, invalid).errors {
+            log::info("balance {error.path} {error.received}");
         }
     }
 }
@@ -42,6 +56,11 @@ impl Scenario {
             "clock 0",
             "gold 0",
             "malformed ServerTimeResponse.data.server_now int str",
+            "parsed 4 0",
+            "null ServerTimeResponse map nil",
+            "syntax json invalid 1 1",
+            "balance WalletBalancesResponse.data.gems str",
+            "balance WalletBalancesResponse.data.gold bool",
         ],
         Duration::from_secs(20),
     );

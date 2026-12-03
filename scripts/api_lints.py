@@ -501,6 +501,7 @@ ANY_FIELDS = {
     "animation::Step.from": BY_NAME,
     "animation::Step.to": BY_NAME,
     "debugger::Frame.locals": CALLERS_OWN,
+    "json::ParseResult.value": FROM_OUTSIDE,
     "platform::NotifyOptions.data": CALLERS_OWN,
     "render::Param.value": BY_NAME,
     "replay::Event.data": FROM_OUTSIDE,

@@ -51,7 +51,7 @@ fn read_clock(reply: any) -> int? {
 }
 ```
 
-Read `.error` for the failing path, expected type and received kind.
+Read `.errors` for each failing path, expected type and received kind.
 
 Fields use their wire names. The decoder checks structure and primitive kinds. OpenAPI formats, enum values and other value constraints still belong to the server. Optional properties accept nil. Pure map schemas appear as typed map fields in other structs.
 

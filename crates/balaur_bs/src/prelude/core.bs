@@ -10,6 +10,9 @@ pub struct DecodeError {
     pub path: str,
     pub expected: str,
     pub received: str,
+    pub message: str?,
+    pub line: int?,
+    pub column: int?,
 }
 
-struct CheckedDecodeData { value: any, error: DecodeError? }
+struct CheckedDecodeData { value: any, errors: [DecodeError] }

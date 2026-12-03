@@ -612,7 +612,7 @@ fn no_reserved_names(prog: &ast::Program, host: &HostApi) -> Result<(), Error> {
     for function in prog.fns.iter().filter(|f| f.owner.is_none()) {
         let name = &function.name;
         if constructor(name)
-            || name == decode::DECODE
+            || matches!(name.as_str(), decode::DECODE | decode::JSON_DECODE)
             || codegen::is_math_builtin(name)
             || host.function(name).is_some()
         {

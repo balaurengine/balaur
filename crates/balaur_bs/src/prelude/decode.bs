@@ -7,13 +7,11 @@ const NIL: str = "nil";
 const OPTIONAL: str = "optional";
 const RECORD: str = "record";
 const MISSING: str = "missing";
+const JSON: str = "json";
+const INVALID: str = "invalid";
 
-fn accepted(value: any) -> CheckedDecodeData {
-    CheckedDecodeData { value: value }
-}
-
-fn rejected(path: str, expected: str, received: str) -> CheckedDecodeData {
-    CheckedDecodeData { error: DecodeError { path: path, expected: expected, received: received } }
+fn issue(expected: str, received: str) -> DecodeError {
+    DecodeError { path: "", expected: expected, received: received }
 }
 
 fn shape_name(shape: any) -> str {
@@ -21,87 +19,93 @@ fn shape_name(shape: any) -> str {
     if name == RECORD { MAP } else if name == OPTIONAL { shape_name(shape[1]) + "?" } else { name }
 }
 
-// Each compiler-built shape is a kind followed by its fields or element shape.
-fn check_data(value: any, shape: any, path: str) -> CheckedDecodeData {
-    let expected = shape[0].as_str();
-    let received = value.kind();
-    if expected == ANY {
-        return accepted(value);
+// Build the path only for errors, while walking back up from their leaves.
+fn prefix(errors: [DecodeError], start: int, segment: str) {
+    for index in start..errors.len() {
+        let error = errors[index];
+        error.path = segment + error.path;
+        errors[index] = error;
     }
-    if expected == OPTIONAL {
-        if received == NIL {
-            return accepted(value);
-        }
-        return check_data(value, shape[1], path);
-    }
-    if expected == RECORD {
-        if received != MAP {
-            return rejected(path, MAP, received);
-        }
-        return record(value, shape[1], path);
-    }
-    if expected == LIST {
-        if received != LIST {
-            return rejected(path, LIST, received);
-        }
-        return list(value, shape[1], path);
-    }
-    if expected == MAP {
-        if received != MAP {
-            return rejected(path, MAP, received);
-        }
-        return map(value, shape[1], path);
-    }
-    if expected == received || (expected == FLOAT && received == INT) {
-        return accepted(value);
-    }
-    rejected(path, expected, received)
 }
 
-fn record(value: any, fields: any, path: str) -> CheckedDecodeData {
+fn decode_record(value: any, shape: any, name: str) -> CheckedDecodeData {
+    let errors: [DecodeError] = [];
+    let normalized = check_data(value, shape, errors);
+    if errors.len() > 0 {
+        prefix(errors, 0, name);
+    }
+    CheckedDecodeData { value: normalized, errors: errors }
+}
+
+fn parse_json(text: str) -> CheckedDecodeData {
+    let parsed = json::parse_checked(text);
+    let errors: [DecodeError] = [];
+    let message = parsed.message;
+    if message != nil {
+        errors.push(DecodeError {
+            path: "", expected: JSON, received: INVALID,
+            message: message, line: parsed.line, column: parsed.column,
+        });
+    }
+    CheckedDecodeData { value: parsed.value, errors: errors }
+}
+
+// Each compiler-built shape is a kind followed by its fields or element shape.
+fn check_data(value: any, shape: any, errors: [DecodeError]) -> any {
+    let expected = shape[0].as_str();
+    if expected == ANY { return value; }
+    let received = value.kind();
+    if expected == OPTIONAL {
+        if received == NIL { return value; }
+        return check_data(value, shape[1], errors);
+    }
+    if expected == RECORD && received == MAP { return record(value, shape[1], errors); }
+    if expected == LIST && received == LIST { return list(value, shape[1], errors); }
+    if expected == MAP && received == MAP { return map(value, shape[1], errors); }
+    if expected == received || (expected == FLOAT && received == INT) { return value; }
+    errors.push(issue(if expected == RECORD { MAP } else { expected }, received));
+    nil
+}
+
+fn record(value: any, fields: any, errors: [DecodeError]) -> any {
     let out: any = {};
     for field in fields {
         let name = field[0].as_str();
+        let data = value[name];
         let child = field[1];
-        let key = "{path}.{name}";
-        if !value.has(name) {
+        let start = errors.len();
+        if data == nil && !value.has(name) {
             if field[2].as_bool() {
-                return rejected(key, shape_name(child), MISSING);
+                errors.push(issue(shape_name(child), MISSING));
+            } else {
+                out[name] = field[3];
             }
-            out[name] = field[3];
-            continue;
+        } else {
+            out[name] = check_data(data, child, errors);
         }
-        let checked = check_data(value[name], child, key);
-        if checked.error != nil {
-            return checked;
-        }
-        out[name] = checked.value;
+        if errors.len() != start { prefix(errors, start, ".{name}"); }
     }
-    accepted(out)
+    out
 }
 
-fn list(value: any, item: any, path: str) -> CheckedDecodeData {
+fn list(value: any, item: any, errors: [DecodeError]) -> any {
     let out: [any] = [];
     let index = 0;
     for entry in value {
-        let checked = check_data(entry, item, "{path}[{index}]");
-        if checked.error != nil {
-            return checked;
-        }
-        out.push(checked.value);
+        let start = errors.len();
+        out.push(check_data(entry, item, errors));
+        if errors.len() != start { prefix(errors, start, "[{index}]"); }
         index += 1;
     }
-    accepted(out)
+    out
 }
 
-fn map(value: any, item: any, path: str) -> CheckedDecodeData {
+fn map(value: any, item: any, errors: [DecodeError]) -> any {
     let out: any = {};
     for key in value.keys() {
-        let checked = check_data(value[key], item, "{path}.{key}");
-        if checked.error != nil {
-            return checked;
-        }
-        out[key] = checked.value;
+        let start = errors.len();
+        out[key] = check_data(value[key], item, errors);
+        if errors.len() != start { prefix(errors, start, ".{key}"); }
     }
-    accepted(out)
+    out
 }

@@ -61,7 +61,7 @@ is not known until the code runs.
 
 `types::decode(Record, raw)` checks data from sources such as HTTP replies and save files.
 Pass the struct's name as the first argument. On success, `.value` holds that struct
-and `.error` is nil. On failure, `.value` is nil and `.error` holds a `DecodeError`.
+and `.errors` is empty. On failure, `.value` is nil and `.errors` holds the `DecodeError` entries.
 
 ```bs
 struct Wallet { coins: int, pending_bonus: int = 0 }
@@ -81,8 +81,9 @@ pub fn balance(raw: any) -> int? {
 
 ### Nested structs, lists and maps
 
-The decoder checks each nested record, list element and map value. A `DecodeError`
-reports the first failure with its `path`, `expected` kind and `received` kind.
+The decoder checks each nested record, list element and map value. Each failure has
+its own `DecodeError` with a `path`, `expected` kind and `received` kind.
+When a container has the wrong kind, decoding continues with its siblings.
 Paths start with the struct name and use zero-based indices for list elements.
 
 ```bs
@@ -91,11 +92,12 @@ struct Cargo { items: [CargoItem], by_name: { str: CargoItem } }
 
 pub fn report(raw: any) -> str {
     let decoded = types::decode(Cargo, raw);
-    let problem = decoded.error;
-    if problem != nil {
-        let error = problem.unwrap();
-        return "{error.path}: expected {error.expected}, got {error.received}";
+    let messages = "";
+    for error in decoded.errors {
+        if messages != "" { messages = messages + "; "; }
+        messages = messages + "{error.path}: expected {error.expected}, got {error.received}";
     }
+    if messages != "" { return messages; }
 
     let cargo = decoded.value;
     if cargo == nil { return ""; }
@@ -111,6 +113,7 @@ pub fn report(raw: any) -> str {
 // report({"items":[],"by_name":{"gold":{"quantity":"2"}}}) == "Cargo.by_name.gold.quantity: expected int, got str"
 // report({"items":{},"by_name":{}}) == "Cargo.items: expected list, got map"
 // report([]) == "Cargo: expected map, got list"
+// report({"items":[{},{"quantity":false}],"by_name":{}}) == "Cargo.items[0].quantity: expected int, got missing; Cargo.items[1].quantity: expected int, got bool"
 ```
 
 ### Absent fields and explicit nil
@@ -126,10 +129,10 @@ pub fn report(raw: any) -> str {
 struct Offer { required expires_at: str? }
 
 pub fn offer_issue(raw: any) -> str {
-    let issue = types::decode(Offer, raw).error;
-    if issue == nil { return ""; }
-    let error = issue.unwrap();
-    "{error.path}: expected {error.expected}, got {error.received}"
+    for error in types::decode(Offer, raw).errors {
+        return "{error.path}: expected {error.expected}, got {error.received}";
+    }
+    ""
 }
 
 pub fn never_expires() -> str {
@@ -148,3 +151,19 @@ ranges are application checks. An `any` field accepts every kind.
 
 The input for a record must be a map. Nested maps must have string keys.
 Classes, enums and recursive structs are rejected at compile time.
+
+### Decode JSON text
+
+`json::decode(Record, text)` parses JSON and validates the result with the same
+rules. Malformed JSON produces one error with `message`, `line` and `column`.
+Valid JSON `null` is parsed as nil and checked against the struct's shape.
+
+```bs
+struct Wallet { coins: int }
+
+pub fn read_coins(text: str) -> int? {
+    let wallet = json::decode(Wallet, text).value;
+    if wallet == nil { return nil; }
+    wallet.unwrap().coins
+}
+```

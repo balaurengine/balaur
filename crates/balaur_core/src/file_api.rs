@@ -12,7 +12,7 @@ use balaur_script::Value;
 use crate::engine::Engine;
 use crate::engine_api::text;
 use crate::files::{self, FileBackend};
-use crate::vocabulary::words;
+use crate::vocabulary::{keys, words};
 
 /// The directories beyond the project's own that `fs.*` may reach.
 ///
@@ -611,6 +611,24 @@ pub(crate) fn json_parse(_: &Engine, args: &[Value]) -> Result<Value> {
     Ok(parsed(text(args, 0)?))
 }
 
+pub(crate) fn json_parse_checked(_: &Engine, args: &[Value]) -> Result<Value> {
+    let pairs = match parse_json_text(text(args, 0)?) {
+        Ok(value) => vec![(keys::VALUE.into(), value)],
+        Err(error) => vec![
+            (
+                words::json::COLUMN.into(),
+                Value::Int(i64::try_from(error.column()).unwrap_or(i64::MAX)),
+            ),
+            (
+                words::json::LINE.into(),
+                Value::Int(i64::try_from(error.line()).unwrap_or(i64::MAX)),
+            ),
+            (words::MESSAGE.into(), Value::Str(error.to_string())),
+        ],
+    };
+    Ok(Value::Map(pairs))
+}
+
 /// `json.parse_async`: `parse` on a worker, its value answered to the token
 /// once it is done (`task::off_frame`).
 pub(crate) fn json_parse_async(eng: &Engine, args: &[Value]) -> Result<Value> {
@@ -620,7 +638,11 @@ pub(crate) fn json_parse_async(eng: &Engine, args: &[Value]) -> Result<Value> {
 
 // What `text` describes; nil where it does not parse.
 fn parsed(text: &str) -> Value {
-    serde_json::from_str::<Parsed>(text).map_or(Value::Nil, |Parsed(parsed)| parsed)
+    parse_json_text(text).unwrap_or(Value::Nil)
+}
+
+fn parse_json_text(text: &str) -> serde_json::Result<Value> {
+    serde_json::from_str::<Parsed>(text).map(|Parsed(value)| value)
 }
 
 /// A JSON document read straight into script values, with no

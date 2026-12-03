@@ -317,8 +317,14 @@ pub(crate) fn document_toml(m: &mut balaur_script::Module<Engine>) {
 
 pub(crate) fn document_json(m: &mut balaur_script::Module<Engine>) {
     m.module_doc("JSON text to and from script values. Its `null` keeps nil through a round trip.");
+    m.records(&[(
+        "ParseResult",
+        "{ value: any, message: string?, line: int?, column: int? }",
+        "The parsed value or a diagnostic with the line and column where parsing failed.",
+    )]);
     m.describe(&[
         (words::functions::PARSE, &[], "(text: string) -> any", "The value a JSON document describes; nil for text that does not parse, as for `null`."),
+        (words::functions::PARSE_CHECKED, &[], "(text: string) -> ParseResult", "Parse JSON with a diagnostic for malformed text."),
         (words::functions::PARSE_ASYNC, &[], "(text: string) -> int", "`parse` off the frame: the text is parsed on a worker, and `task::wait` on the token answers its value on the first tick after it is done; a replay wakes it on the tick the recording did, a rollback session on the next tick: `let pack = await task::wait(json::parse_async(text));`."),
         (words::functions::ENCODE, &[], "(value: any) -> string", "A value written back out as JSON text; NaN, infinity, a node or a callback has no JSON form and is an error."),
     ]);

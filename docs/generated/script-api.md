@@ -35,7 +35,7 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`image`](#image) | 2 | 3 |
 | [`import`](#import) | 6 | 0 |
 | [`input`](#input) | 51 | 188 |
-| [`json`](#json) | 3 | 0 |
+| [`json`](#json) | 4 | 0 |
 | [`log`](#log) | 7 | 0 |
 | [`math`](#math) | 24 | 3 |
 | [`multimesh2d`](#multimesh2d) | 0 | 0 |
@@ -635,6 +635,7 @@ JSON text to and from script values. Its `null` keeps nil through a round trip.
 | `encode` | `(any) -> str` |
 | `parse` | `(str) -> any` |
 | `parse_async` | `(str) -> int` |
+| `parse_checked` | `(str) -> json::ParseResult` |
 
 ## `log`
 

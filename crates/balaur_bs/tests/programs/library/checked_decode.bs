@@ -3,8 +3,7 @@ struct Wallet { balances: [Balance], by_currency: {str: Balance} }
 
 pub fn summary(raw: any) -> str {
     let decoded = types::decode(Wallet, raw);
-    if decoded.error != nil {
-        let error = decoded.error.unwrap();
+    for error in decoded.errors {
         return "{error.path} expects {error.expected}, got {error.received}";
     }
     let wallet = decoded.value.unwrap();
@@ -26,8 +25,10 @@ pub fn nil_coins() -> str {
 struct Offer { required expires_at: str? }
 
 pub fn offer_issue(raw: any) -> str {
-    let error = types::decode(Offer, raw).error;
-    if error != nil { error.unwrap().expected } else { "" }
+    for error in types::decode(Offer, raw).errors {
+        return error.expected;
+    }
+    ""
 }
 
 pub fn no_expiry() -> str {
@@ -42,3 +43,15 @@ pub fn no_expiry() -> str {
 // expect: summary({"balances":[{"coins":0,"currency":9}],"by_currency":{}}) == "Wallet.balances[0].currency expects str, got int"
 // expect: summary({"balances":[],"by_currency":{"gold":{"coins":true}}}) == "Wallet.by_currency.gold.coins expects int, got bool"
 // expect: summary({"balances":{},"by_currency":{}}) == "Wallet.balances expects list, got map"
+
+pub fn paths(raw: any) -> str {
+    let decoded = types::decode(Wallet, raw);
+    if decoded.value != nil { return "valid"; }
+    let out = "";
+    for error in decoded.errors {
+        out = out + "{error.path};";
+    }
+    out
+}
+
+// expect: paths({"balances":[{},{"coins":"1","currency":8}],"by_currency":{"gold":{},"silver":true}}) == "Wallet.balances[0].coins;Wallet.balances[1].coins;Wallet.balances[1].currency;Wallet.by_currency.gold.coins;Wallet.by_currency.silver;"

@@ -41,18 +41,18 @@ fn display_wallet(wallet: Wallet) {
 
 let decoded = types::decode(Wallet, payload);
 let wallet = decoded.value;
-let error = decoded.error;
 if wallet != nil {
     display_wallet(wallet.unwrap());
-} else if error != nil {
-    show_load_error(error.unwrap());
+} else {
+    for error in decoded.errors { show_load_error(error); }
 }
 ```
 
 A missing required field fails. Apply declared defaults to absent fields.
 Reject a present value of the wrong kind even when the field has a default.
 Accept nil for optional fields. Report the field path or list index,
-expected type and received kind. The decoder ignores unknown fields.
+expected type and received kind for each failure. The decoder ignores unknown
+fields. `json::decode(Type, text)` parses with Serde and uses the same checker.
 
 ### 2. Add optional component reads and shared constants
 

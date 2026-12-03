@@ -160,6 +160,7 @@ pub(crate) mod words {
         pub(crate) const LOCALE: &str = "locale";
         pub(crate) const PARSE: &str = "parse";
         pub(crate) const PARSE_ASYNC: &str = "parse_async";
+        pub(crate) const PARSE_CHECKED: &str = "parse_checked";
         pub(crate) const PAUSED: &str = "paused";
         pub(crate) const PRELOAD: &str = "preload";
         pub(crate) const PRELOADED: &str = "preloaded";
@@ -173,6 +174,11 @@ pub(crate) mod words {
         pub(crate) const UNLOAD: &str = "unload";
         pub(crate) const VERSION: &str = "version";
         pub(crate) const WRITE: &str = "write";
+    }
+
+    pub(crate) mod json {
+        pub(crate) const COLUMN: &str = "column";
+        pub(crate) const LINE: &str = "line";
     }
 
     pub(crate) mod replay_api {
