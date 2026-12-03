@@ -583,7 +583,7 @@
       "optional-unwrap": 2
     },
     "scripts/viewport.bs": {
-      "list-bounds": 20
+      "list-bounds": 15
     },
     "scripts/weights.bs": {
       "list-bounds": 9,

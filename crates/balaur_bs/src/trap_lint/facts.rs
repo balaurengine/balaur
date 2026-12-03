@@ -583,6 +583,18 @@ fn literal_length(expr: &Expr) -> Option<i64> {
             Term::Int(count) => Some(i64::from(count as u32)),
             _ => None,
         },
+        ExprKind::Block(block) => literal_length(block.tail.as_deref()?),
+        ExprKind::If(_, yes, Some(no)) => {
+            let length = literal_length(yes.tail.as_deref()?)?;
+            (literal_length(no.tail.as_deref()?) == Some(length)).then_some(length)
+        }
+        ExprKind::Match(_, arms) => {
+            let (first, rest) = arms.split_first()?;
+            let length = literal_length(&first.body)?;
+            rest.iter()
+                .all(|arm| literal_length(&arm.body) == Some(length))
+                .then_some(length)
+        }
         _ => None,
     }
 }

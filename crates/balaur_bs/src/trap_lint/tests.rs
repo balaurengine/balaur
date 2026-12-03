@@ -787,3 +787,24 @@ pub fn nested(rows: [[int]]) -> int {
 ";
     assert_eq!(findings(source), [(10, LIST_BOUNDS, false)]);
 }
+
+#[test]
+fn branches_with_the_same_list_length_share_that_length() {
+    let source = r"pub fn chosen(swap: bool) -> int {
+    let rows = if swap { [2, 1] } else { [1, 2] };
+    rows[1]
+}
+pub fn matched(kind: int) -> int {
+    let rows = match kind {
+        0 => [1],
+        _ => [2],
+    };
+    rows[0]
+}
+pub fn mixed(swap: bool) -> int {
+    let rows = if swap { [1, 2] } else { [1] };
+    rows[1]
+}
+";
+    assert_eq!(findings(source), [(14, LIST_BOUNDS, false)]);
+}
