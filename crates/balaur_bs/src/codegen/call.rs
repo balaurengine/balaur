@@ -278,8 +278,16 @@ impl FnGen<'_> {
                 )
             }
             Ty::Struct(s) => {
-                if crate::maps::is_map(s) && name == methods::HAS {
-                    self.trap_site(pos, crate::trap_lint::Site::MapHas);
+                if crate::maps::is_map(s) {
+                    use crate::trap_lint::Site;
+                    match name {
+                        methods::HAS => self.trap_site(pos, Site::MapHas),
+                        methods::KEYS | methods::LEN | methods::VALUES => {
+                            self.trap_site(pos, Site::Read);
+                        }
+                        methods::REMOVE => self.trap_site(pos, Site::ScriptMemoryWrite),
+                        _ => {}
+                    }
                 }
                 self.script_method(base, place, s, name, args, pos)
             }
@@ -553,20 +561,26 @@ impl FnGen<'_> {
                 _ => {}
             }
         }
-        if ty == vocab::keywords::ANY
-            && crate::prelude::is_method(&key)
-            && matches!(
-                name,
-                vocab::methods::AS_BOOL
-                    | vocab::methods::AS_FLOAT
-                    | vocab::methods::AS_INT
-                    | vocab::methods::AS_NODE
-                    | vocab::methods::AS_STR
-                    | vocab::methods::HAS
-                    | vocab::methods::LEN
-            )
-        {
-            self.trap_site(pos, crate::trap_lint::Site::Read);
+        if ty == vocab::keywords::ANY && crate::prelude::is_method(&key) {
+            use crate::trap_lint::Site;
+            use vocab::methods;
+            match name {
+                methods::AS_BOOL
+                | methods::AS_FLOAT
+                | methods::AS_INT
+                | methods::AS_NODE
+                | methods::AS_STR
+                | methods::HAS
+                | methods::KEYS
+                | methods::KIND
+                | methods::LEN
+                | methods::SORTED
+                | methods::TEXT => self.trap_site(pos, Site::Read),
+                methods::INSERT | methods::PUSH | methods::REMOVE => {
+                    self.trap_site(pos, Site::ScriptMemoryWrite);
+                }
+                _ => {}
+            }
         }
         let all: Vec<&Expr> = std::iter::once(base).chain(args).collect();
         let held = self.lent(&sig.params, &all, Taker::Prelude)?;

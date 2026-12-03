@@ -148,7 +148,7 @@
       "list-bounds": 5
     },
     "scripts/kit.bs": {
-      "list-bounds": 8,
+      "list-bounds": 6,
       "optional-unwrap": 1
     },
     "scripts/lanes.bs": {
@@ -551,7 +551,7 @@
     },
     "scripts/tilesetedit.bs": {
       "integer-division": 2,
-      "list-bounds": 80,
+      "list-bounds": 78,
       "optional-unwrap": 1
     },
     "scripts/timeline.bs": {

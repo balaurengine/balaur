@@ -80,14 +80,19 @@ pub(crate) mod words {
         pub(crate) const GET: &str = "get";
         pub(crate) const HAS: &str = "has";
         pub(crate) const INSERT: &str = "insert";
+        pub(crate) const KEYS: &str = "keys";
+        pub(crate) const KIND: &str = "kind";
         pub(crate) const LEN: &str = "len";
         pub(crate) const OR: &str = "or";
         pub(crate) const POP: &str = "pop";
         pub(crate) const PUSH: &str = "push";
         pub(crate) const REMOVE: &str = "remove";
         pub(crate) const SET: &str = "set";
+        pub(crate) const SORTED: &str = "sorted";
         pub(crate) const SPLIT: &str = "split";
+        pub(crate) const TEXT: &str = "text";
         pub(crate) const UNWRAP: &str = "unwrap";
+        pub(crate) const VALUES: &str = "values";
         pub(crate) const VALUES_IN_ORDER: &str = "values_in_order";
     }
 

@@ -711,3 +711,29 @@ pub fn edit(node: Node, rows: [int], named: {str: Node}, cell: any, selection: S
         [(5, LIST_BOUNDS, false), (10, INVALID_NODE, false)]
     );
 }
+
+#[test]
+fn inspecting_maps_and_dynamic_values_keeps_membership_guards() {
+    let source = r#"pub fn read(rows: {str: int}, data: any) -> int {
+    if !rows.has("one") { return 0; }
+    let count = rows.len() + rows.keys().len() + rows.values().len();
+    let seen = data.kind() + data.text();
+    let sorted = data.sorted();
+    rows["one"].unwrap() + count + seen.len() + sorted.keys().len()
+}
+pub fn removed(rows: {str: int}) -> int {
+    if !rows.has("one") { return 0; }
+    rows.remove("one");
+    rows["one"].unwrap()
+}
+pub fn removed_through_any(rows: {str: int}, data: any) -> int {
+    if !rows.has("one") { return 0; }
+    data.remove("one");
+    rows["one"].unwrap()
+}
+"#;
+    assert_eq!(
+        findings(source),
+        [(11, OPTIONAL_UNWRAP, false), (16, OPTIONAL_UNWRAP, false)]
+    );
+}
