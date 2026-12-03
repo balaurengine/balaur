@@ -13,6 +13,7 @@ use balaur_text::edit::{Change, Clusters, Editing, Laid, Motion};
 use egui::{Color32, Key, Rect, Sense, Vec2, pos2, vec2};
 
 use crate::widget::arrange::Pad;
+use crate::widget::code::{BracketPairs, Syntax};
 use crate::widget::paint::Brush;
 
 /// A text laid out for typing: its glyphs in blocks, one a line where a file
@@ -22,6 +23,7 @@ pub(crate) struct Typeset {
     pub(crate) blocks: Vec<Block>,
     pub(crate) clusters: Clusters,
     pub(crate) size: Vec2,
+    brackets: BracketPairs,
 }
 
 /// One block of glyphs: where its top-left sits in the text, and the bytes of
@@ -39,6 +41,7 @@ pub(crate) struct Block {
 pub(crate) struct Kept {
     face: u64,
     text: u64,
+    syntax: Option<&'static Syntax>,
     typeset: Option<Rc<Typeset>>,
     lines: Vec<(String, Rc<Laid>)>,
 }
@@ -51,7 +54,7 @@ pub(crate) enum Typesetter<'a> {
     Plain(balaur_text::RequestRef<'a>),
     /// A line at a time and never wrapped: a file, where typing on one line
     /// lays out that line alone.
-    Lines(balaur_text::RequestRef<'a>),
+    Lines(balaur_text::RequestRef<'a>, &'static Syntax),
 }
 
 fn hash_of(text: &str) -> u64 {
@@ -63,7 +66,7 @@ fn hash_of(text: &str) -> u64 {
 impl Typesetter<'_> {
     fn request(&self) -> &balaur_text::RequestRef<'_> {
         match self {
-            Self::Plain(request) | Self::Lines(request) => request,
+            Self::Plain(request) | Self::Lines(request, _) => request,
         }
     }
 
@@ -80,6 +83,7 @@ impl Typesetter<'_> {
                 blocks: Vec::new(),
                 clusters: Clusters::default(),
                 size: Vec2::ZERO,
+                brackets: BracketPairs::default(),
             });
         };
         let mut state = state.borrow_mut();
@@ -96,7 +100,12 @@ impl Typesetter<'_> {
                 ..Kept::default()
             };
         }
+        let syntax = match self {
+            Self::Plain(_) => None,
+            Self::Lines(_, syntax) => Some(*syntax),
+        };
         if kept.text == hash
+            && kept.syntax.map(std::ptr::from_ref) == syntax.map(std::ptr::from_ref)
             && let Some(typeset) = &kept.typeset
         {
             return Rc::clone(typeset);
@@ -110,6 +119,7 @@ impl Typesetter<'_> {
                 let laid = lay(&mut state, text);
                 Typeset {
                     size: laid.shaped.size,
+                    brackets: BracketPairs::default(),
                     clusters: laid.clusters.clone(),
                     blocks: vec![Block {
                         laid,
@@ -118,14 +128,15 @@ impl Typesetter<'_> {
                     }],
                 }
             }
-            Self::Lines(_) => {
+            Self::Lines(_, syntax) => {
                 kept.lines = relaid(&kept.lines, text, |line| lay(&mut state, line));
-                stacked(&kept.lines)
+                stacked(&kept.lines, BracketPairs::scan(text, syntax))
             }
         };
         state.flush_egui(ctx);
         let typeset = Rc::new(typeset);
         kept.text = hash;
+        kept.syntax = syntax;
         kept.typeset = Some(Rc::clone(&typeset));
         typeset
     }
@@ -160,7 +171,7 @@ fn relaid(
 }
 
 /// The lines one under the next, a row each, read as one text.
-fn stacked(lines: &[(String, Rc<Laid>)]) -> Typeset {
+fn stacked(lines: &[(String, Rc<Laid>)], brackets: BracketPairs) -> Typeset {
     // Every row as tall as a line with text in it: an empty one is measured
     // without a face, a hair off the rest.
     let row = lines
@@ -185,6 +196,7 @@ fn stacked(lines: &[(String, Rc<Laid>)]) -> Typeset {
     Typeset {
         blocks,
         clusters,
+        brackets,
         size: vec2(width, row * lines.len() as f32),
     }
 }
@@ -590,6 +602,22 @@ impl Typing<'_> {
             let fill = ui.visuals().selection.bg_fill;
             for at in typeset.clusters.selection(shown.selection.clone()) {
                 text.fill(at.translate(origin.to_vec2()), 0.0, fill);
+            }
+        }
+        if focused
+            && shown.selection.is_empty()
+            && shown.composing.is_none()
+            && let Some(pair) = typeset.brackets.at(shown.caret)
+        {
+            for byte in pair {
+                for at in typeset.clusters.selection(byte..byte + 1) {
+                    text.outline(
+                        at.translate(origin.to_vec2()),
+                        0.0,
+                        ui.visuals().selection.stroke,
+                        egui::StrokeKind::Inside,
+                    );
+                }
             }
         }
         for (line, block) in typeset.blocks.iter().enumerate() {

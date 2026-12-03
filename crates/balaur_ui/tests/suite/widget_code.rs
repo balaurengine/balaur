@@ -167,6 +167,45 @@ fn a_code_editor_colours_a_line_by_its_words() {
     assert_eq!(wearing(egui::Color32::from_rgb(0, 0xff, 0)), 8, "`go`");
 }
 
+#[test]
+fn a_focused_code_editor_outlines_both_brackets_until_the_caret_moves_away() {
+    let (_dir, app) = app();
+    let params = toml::toml! {
+        kind = "code" x = 0.0 y = 0.0 width = 300.0 height = 120.0 padding = 0.0
+        text = "{abc\n}"
+        widget_code = { language = "text" }
+    };
+    add_widget(&app, &params.into());
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let outlines = |out: &egui::FullOutput| {
+        out.shapes
+            .iter()
+            .filter_map(|clipped| match &clipped.shape {
+                egui::Shape::Rect(rect)
+                    if rect.fill == egui::Color32::TRANSPARENT && !rect.stroke.is_empty() =>
+                {
+                    Some(rect.rect)
+                }
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    let before = outlines(&pass(&app, &ctx, vec![]));
+    let first = glyphs(&pass(&app, &ctx, vec![]))[0].0;
+    let at = first.center();
+    pass(&app, &ctx, press(at, true));
+    let focused = outlines(&pass(&app, &ctx, press(at, false)));
+    let marked: Vec<_> = focused
+        .iter()
+        .filter(|rect| !before.contains(rect))
+        .collect();
+    assert_eq!(marked.len(), 2, "{marked:?}");
+    assert!(marked[0].top() < marked[1].top(), "{marked:?}");
+    let away = outlines(&pass(&app, &ctx, key(egui::Key::End)));
+    assert_eq!(away, before);
+}
+
 // Scrolled sideways, the line numbers stay at the scroll's left edge, the
 // code is clipped short of them, and a click on them still reports its line.
 #[test]

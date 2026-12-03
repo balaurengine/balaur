@@ -16,6 +16,10 @@ use crate::widget::paint::Brush;
 use crate::widget::theme::WidgetTheme;
 use crate::widget::typing::{Field, Typesetter, Typing};
 
+mod bracket;
+pub(super) use bracket::BracketPairs;
+use bracket::Quotes;
+
 /// The room between the gutter and the code.
 const GUTTER_GAP: f32 = 12.0;
 
@@ -117,6 +121,8 @@ impl SyntaxColors {
 pub(crate) struct Syntax {
     /// Empty for a language with none.
     line_comment: &'static str,
+    block_comments: bool,
+    quotes: Quotes,
     /// Whether words, strings and numbers are coloured; prose is one colour.
     tokens: bool,
     keywords: &'static [&'static str],
@@ -126,8 +132,10 @@ pub(crate) struct Syntax {
 }
 
 /// balaur_bs's `.bs` scripts: Rust's look, its own types and built-ins.
-const BS: Syntax = Syntax {
+static BS: Syntax = Syntax {
     line_comment: "//",
+    block_comments: false,
+    quotes: Quotes::Interpolated,
     tokens: true,
     keywords: &[
         "fn", "let", "if", "else", "while", "for", "in", "loop", "struct", "impl", "pub",
@@ -167,8 +175,10 @@ const BS: Syntax = Syntax {
 };
 
 /// Shaders: WGSL plus what WESL adds to it (`import`, the `@if` family).
-const WESL: Syntax = Syntax {
+static WESL: Syntax = Syntax {
     line_comment: "//",
+    block_comments: true,
+    quotes: Quotes::SingleLine,
     tokens: true,
     keywords: &[
         "fn",
@@ -254,23 +264,29 @@ const WESL: Syntax = Syntax {
 /// An unknown name falls back to Balaur Script rather than rendering the editor
 /// as plain punctuation.
 /// A project's settings and data: tables, keys and values.
-const TOML: Syntax = Syntax {
+static TOML: Syntax = Syntax {
     line_comment: "#",
+    block_comments: false,
+    quotes: Quotes::Multiline,
     tokens: true,
     keywords: &["true", "false"],
     builtins: &[],
 };
 
-const JSON: Syntax = Syntax {
+static JSON: Syntax = Syntax {
     line_comment: "",
+    block_comments: false,
+    quotes: Quotes::SingleLine,
     tokens: true,
     keywords: &["true", "false", "null"],
     builtins: &[],
 };
 
 /// Prose: an apostrophe is not a string.
-const TEXT: Syntax = Syntax {
+static TEXT: Syntax = Syntax {
     line_comment: "",
+    block_comments: false,
+    quotes: Quotes::None,
     tokens: false,
     keywords: &[],
     builtins: &[],
@@ -553,7 +569,8 @@ pub(crate) fn natural(
     let id = code_id(entity);
     let mut field = field_of(eng, id, look.widget);
     let shown = field.editing.shown(false);
-    let typeset = Typesetter::Lines(look.request()).set(eng, ctx, &shown.text, &mut field.kept);
+    let setter = Typesetter::Lines(look.request(), syntax_for(look.widget.source.as_str()));
+    let typeset = setter.set(eng, ctx, &shown.text, &mut field.kept);
     eng.resource::<UiState>()
         .borrow_mut()
         .fields
@@ -584,7 +601,7 @@ pub(crate) fn code_editor(
     let state = eng.resource::<UiState>();
     let mut field = field_of(eng, id, widget);
     field.carry_focus(ui, sensor);
-    let setter = Typesetter::Lines(look.request());
+    let setter = Typesetter::Lines(look.request(), syntax);
     let shown = field.editing.shown(false);
     let typeset = setter.set(eng, ui.ctx(), &shown.text, &mut field.kept);
     let row = typeset
