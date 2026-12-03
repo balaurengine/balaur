@@ -626,6 +626,43 @@ pub fn missing() -> bool {
 }
 
 #[test]
+fn node_methods_check_the_receiver_captured_before_the_arguments() {
+    let source = r"pub fn replaces_nil(live: Node) {
+    if !live.is_valid() { return; }
+    let node: Node = nil;
+    node.set_visible(if true { node = live; true } else { false });
+}
+pub fn replaces_live(node: Node) {
+    if !node.is_valid() { return; }
+    node.set_visible(if true { node = nil; true } else { false });
+}
+pub fn releases(node: Node) {
+    if !node.is_valid() { return; }
+    node.set_visible(if true { node.free(); true } else { false });
+}
+";
+    let mut options = Options::default();
+    for (name, args, ret) in [
+        ("is_valid", vec![Ty::Node], Ty::Bool),
+        ("set_visible", vec![Ty::Node, Ty::Bool], Ty::Void),
+        ("free", vec![Ty::Node], Ty::Void),
+    ] {
+        options.host.functions.push(HostSignature {
+            key: format!("node.{name}"),
+            params: args,
+            ret,
+            is_async: false,
+            editor: false,
+        });
+    }
+    let found = all(source, &options)
+        .into_iter()
+        .map(|one| (one.pos.line, one.code, one.definite))
+        .collect::<Vec<_>>();
+    assert_eq!(found, [(4, INVALID_NODE, true), (12, INVALID_NODE, false)]);
+}
+
+#[test]
 fn component_writes_check_the_captured_node_after_evaluating_the_value() {
     let source = r"fn erase(node: Node) -> float {
     node.free();

@@ -78,9 +78,9 @@ Compiler sites distinguish typed operations from dynamic reads. Facts follow
 local branches and guards. A counted loop retains facts about locals its
 body leaves alone. A nonempty string gives `chars()` at least one entry.
 Finding a node's tag or component, or reading its visibility, establishes
-that the node is live. Freeing a local handle marks it dead. A component
-write checks its captured node after evaluating the value. Script heap
-writes keep liveness facts for local handles. Reading a map's keys or
+that the node is live. Freeing a local handle marks it dead. Component writes
+and method calls check the handle captured before evaluating their arguments.
+Script heap writes keep liveness facts for local handles. Reading a map's keys or
 values, or inspecting an `any`, keeps existing guards in scope.
 Local list aliases share length guards. Assigning an element leaves a local
 list's length alone, while resizing clears its bounds facts.

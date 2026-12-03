@@ -506,7 +506,13 @@ impl Check<'_> {
             self.list_mutation(expr.pos, base, index, rest, state);
             return;
         }
+        let live_read = self.site(expr, Site::LiveNodeRead);
+        let captured = (live_read || self.site(expr, Site::NodeMethod))
+            .then(|| (state.valid(base), state.writes, state.effects));
         self.expressions(args, state);
+        if !state.reachable {
+            return;
+        }
         if self.site(expr, Site::OptionalUnwrap) {
             self.finding(
                 expr.pos,
@@ -526,12 +532,16 @@ impl Check<'_> {
                 "pop needs a nonempty list",
             );
         }
-        let live_read = self.site(expr, Site::LiveNodeRead);
-        if live_read || self.site(expr, Site::NodeMethod) {
+        if let Some((valid, before_writes, before_effects)) = captured {
+            let safe = if before_writes == state.writes {
+                state.valid(base)
+            } else {
+                valid.filter(|valid| !valid || before_effects == state.effects)
+            };
             self.finding(
                 expr.pos,
                 INVALID_NODE,
-                state.valid(base),
+                safe,
                 "node operation needs a valid handle",
             );
         }
