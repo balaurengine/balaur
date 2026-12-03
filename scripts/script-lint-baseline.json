@@ -148,7 +148,7 @@
       "list-bounds": 5
     },
     "scripts/kit.bs": {
-      "list-bounds": 6,
+      "list-bounds": 5,
       "optional-unwrap": 1
     },
     "scripts/lanes.bs": {
