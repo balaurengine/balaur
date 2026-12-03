@@ -1,0 +1,10 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+use page_meta;
+use quest;
+
+pub struct QuestPage {
+    pub data: [quest::Quest],
+    pub meta: page_meta::PageMeta,
+}

@@ -1,0 +1,9 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct PlayerCard {
+    pub badge: str,
+    pub mark: str,
+    pub title: str,
+    pub title_class: str,
+}

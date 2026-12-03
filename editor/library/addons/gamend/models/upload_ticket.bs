@@ -1,0 +1,11 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct UploadTicket {
+    pub expires_in: int,
+    pub headers: {str: str},
+    pub key: str,
+    pub method: str,
+    pub token: str?,
+    pub url: str,
+}

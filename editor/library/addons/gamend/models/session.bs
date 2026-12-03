@@ -1,0 +1,11 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct Session {
+    pub access_token: str,
+    pub display_name: str,
+    pub expires_in: int,
+    pub refresh_token: str,
+    pub user_id: str,
+    pub username: str,
+}

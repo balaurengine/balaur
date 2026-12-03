@@ -1,0 +1,11 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct ActivityStats {
+    pub dau: int,
+    pub mau: int,
+    pub new_users_1d: int,
+    pub new_users_30d: int,
+    pub new_users_7d: int,
+    pub wau: int,
+}

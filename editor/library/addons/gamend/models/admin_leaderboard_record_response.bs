@@ -1,0 +1,8 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+use admin_leaderboard_record;
+
+pub struct AdminLeaderboardRecordResponse {
+    pub data: admin_leaderboard_record::AdminLeaderboardRecord,
+}

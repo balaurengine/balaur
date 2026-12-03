@@ -1,0 +1,15 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct AdminPushToken {
+    pub device_id: str,
+    pub required disabled_at: str?,
+    pub id: str,
+    pub inserted_at: str,
+    pub required last_used_at: str?,
+    pub platform: str,
+    pub provider: str,
+    pub token: str,
+    pub user_id: str,
+    pub user_name: str,
+}

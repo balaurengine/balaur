@@ -1,0 +1,14 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+use payment_product;
+
+pub struct PaymentCatalogEntry {
+    pub currency: str,
+    pub external_id: str,
+    pub id: str,
+    pub metadata: {str: any},
+    pub product: payment_product::PaymentProduct,
+    pub provider: str,
+    pub required unit_amount: int?,
+}

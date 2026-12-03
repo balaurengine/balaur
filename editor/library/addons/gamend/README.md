@@ -36,6 +36,32 @@ Beside the generated modules and `events.bs`, written by hand:
 | `gamend::activity` | The calls `core` and the socket sent and what `client::route` heard, for the dock |
 | `editor/gamend.bs` | The Gamend dock in the Balaur editor: the server, the session, and what the calls answered |
 
+## Typed REST data
+
+OpenAPI generates 286 value structs under [models/](models/). Use `types::decode` on a successful reply with a Balaur version that supports checked decoding.
+
+```rust
+use addons::gamend::core;
+use addons::gamend::models::server_time_response;
+
+fn read_clock(reply: any) -> int? {
+    if !core::ok(reply) { return nil; }
+    let clock = types::decode(server_time_response::ServerTimeResponse, core::body(reply)).value;
+    if clock != nil { clock.unwrap().data.server_now } else { nil }
+}
+```
+
+Read `.error` for the failing path, expected type and received kind.
+
+Fields use their wire names. The decoder checks structure and primitive kinds. OpenAPI formats, enum values and other value constraints still belong to the server. Optional properties accept nil. Pure map schemas appear as typed map fields in other structs.
+
+<details>
+<summary>4 schemas without a standalone struct</summary>
+
+`LeaderboardsBySlug`, `QuestFunnel`, `ReadyCheckOutcomes`, `WalletBalances`
+
+</details>
+
 ## admin_analytics
 
 Admin – Analytics.

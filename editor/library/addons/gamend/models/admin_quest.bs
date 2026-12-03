@@ -1,0 +1,31 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+use quest_objective;
+use quest_reward;
+
+pub struct AdminQuest {
+    pub active: bool,
+    pub auto_claim: bool,
+    pub category: str,
+    pub code_only: bool,
+    pub description: str,
+    pub required ends_at: str?,
+    pub group_key: str,
+    pub group_title: str,
+    pub hidden: bool,
+    pub icon_url: str,
+    pub id: str,
+    pub inserted_at: str,
+    pub key: str,
+    pub metadata: {str: any},
+    pub objectives: [quest_objective::QuestObjective],
+    pub prerequisite_quest_key: str,
+    pub reset: str,
+    pub required reset_interval_days: int?,
+    pub rewards: [quest_reward::QuestReward],
+    pub sort_order: int,
+    pub required starts_at: str?,
+    pub title: str,
+    pub updated_at: str,
+}

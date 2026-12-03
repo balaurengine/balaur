@@ -1,0 +1,22 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+use user_brief;
+
+pub struct Lobby {
+    pub host_id: str,
+    pub host_name: str,
+    pub hostless: bool,
+    pub id: str,
+    pub is_hidden: bool,
+    pub is_locked: bool,
+    pub is_passworded: bool?,
+    pub max_users: int,
+    pub members: [user_brief::UserBrief]?,
+    pub metadata: {str: any},
+    pub slowdown: int?,
+    pub spectator_count: int?,
+    pub state: str,
+    pub required state_changed_at: str?,
+    pub title: str,
+}

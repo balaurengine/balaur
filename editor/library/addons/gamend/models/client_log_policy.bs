@@ -1,0 +1,17 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct ClientLogPolicy {
+    pub batch_max: int,
+    pub categories: {str: str},
+    pub enabled: bool,
+    pub events: ClientLogPolicyEvents,
+    pub level: str,
+    pub message_max_bytes: int,
+}
+
+pub struct ClientLogPolicyEvents {
+    pub data_max_keys: int,
+    pub enabled: bool,
+    pub off: [str],
+}

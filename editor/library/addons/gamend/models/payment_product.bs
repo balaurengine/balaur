@@ -1,0 +1,11 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct PaymentProduct {
+    pub description: str,
+    pub id: str,
+    pub kind: str,
+    pub metadata: {str: any},
+    pub sku: str,
+    pub title: str,
+}

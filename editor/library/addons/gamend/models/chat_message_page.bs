@@ -1,0 +1,10 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+use chat_message;
+use page_meta;
+
+pub struct ChatMessagePage {
+    pub data: [chat_message::ChatMessage],
+    pub meta: page_meta::PageMeta,
+}

@@ -1,0 +1,15 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct ChatMessage {
+    pub chat_ref_id: str,
+    pub chat_type: str,
+    pub content: str,
+    pub id: str,
+    pub inserted_at: str,
+    pub metadata: {str: any},
+    pub sender_email: str?,
+    pub sender_id: str,
+    pub sender_name: str,
+    pub updated_at: str?,
+}

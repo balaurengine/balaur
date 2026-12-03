@@ -1,0 +1,8 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+use steam_checkout;
+
+pub struct SteamCheckoutResponse {
+    pub data: steam_checkout::SteamCheckout,
+}

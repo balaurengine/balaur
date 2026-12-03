@@ -1,0 +1,11 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct TournamentPlacement {
+    pub required bracket_index: int?,
+    pub entry_id: str,
+    pub leader_id: str,
+    pub placement: int,
+    pub state: str,
+    pub wins: int,
+}

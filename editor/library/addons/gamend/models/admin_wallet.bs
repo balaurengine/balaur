@@ -1,0 +1,9 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct AdminWallet {
+    pub balance: int,
+    pub currency: str,
+    pub id: str,
+    pub user_id: str,
+}

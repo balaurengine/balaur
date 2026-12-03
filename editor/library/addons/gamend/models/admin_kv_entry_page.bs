@@ -1,0 +1,10 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+use admin_kv_entry;
+use page_meta;
+
+pub struct AdminKvEntryPage {
+    pub data: [admin_kv_entry::AdminKvEntry],
+    pub meta: page_meta::PageMeta,
+}

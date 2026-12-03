@@ -1,0 +1,13 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+use hook_signature;
+
+pub struct HookFunction {
+    pub arities: [int],
+    pub dynamic: bool,
+    pub fn: str,
+    pub meta: {str: any},
+    pub plugin: str,
+    pub signatures: [hook_signature::HookSignature],
+}

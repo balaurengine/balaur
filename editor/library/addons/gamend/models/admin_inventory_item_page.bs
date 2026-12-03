@@ -1,0 +1,10 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+use admin_inventory_item;
+use page_meta;
+
+pub struct AdminInventoryItemPage {
+    pub data: [admin_inventory_item::AdminInventoryItem],
+    pub meta: page_meta::PageMeta,
+}

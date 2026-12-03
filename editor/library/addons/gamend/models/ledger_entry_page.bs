@@ -1,0 +1,10 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+use ledger_entry;
+use page_meta;
+
+pub struct LedgerEntryPage {
+    pub data: [ledger_entry::LedgerEntry],
+    pub meta: page_meta::PageMeta,
+}

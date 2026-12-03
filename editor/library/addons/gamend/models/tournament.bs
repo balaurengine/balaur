@@ -1,0 +1,24 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+use tournament_entry;
+
+pub struct Tournament {
+    pub bracket_size: int,
+    pub description: str,
+    pub required ends_at: str?,
+    pub entry_count: int,
+    pub icon_url: str,
+    pub id: str,
+    pub required max_entries: int?,
+    pub metadata: {str: any},
+    pub my_entry: tournament_entry::TournamentEntry?,
+    pub recur: str,
+    pub required registration_opens_at: str?,
+    pub round_window_sec: int,
+    pub slug: str,
+    pub required starts_at: str?,
+    pub state: str,
+    pub team_size: int,
+    pub title: str,
+}

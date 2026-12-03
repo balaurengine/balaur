@@ -1,0 +1,9 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+use purchase;
+
+pub struct PurchaseValidation {
+    pub purchase: purchase::Purchase,
+    pub seen_before: bool,
+}

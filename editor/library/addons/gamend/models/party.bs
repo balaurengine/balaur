@@ -1,0 +1,15 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+use user_brief;
+
+pub struct Party {
+    pub id: str,
+    pub inserted_at: str?,
+    pub leader_id: str,
+    pub leader_name: str,
+    pub max_size: int,
+    pub members: [user_brief::UserBrief],
+    pub metadata: {str: any},
+    pub updated_at: str?,
+}

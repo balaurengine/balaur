@@ -1,0 +1,9 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+use ready_check_state;
+
+pub struct MyReadyChecks {
+    pub required lobby: ready_check_state::ReadyCheckState?,
+    pub required party: ready_check_state::ReadyCheckState?,
+}

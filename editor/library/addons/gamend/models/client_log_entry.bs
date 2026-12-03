@@ -1,0 +1,14 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct ClientLogEntry {
+    pub at: float?,
+    pub category: str?,
+    pub data: {str: any}?,
+    pub level: str?,
+    pub lobby_id: str?,
+    pub message: str?,
+    pub name: str?,
+    pub screen: str?,
+    pub seq: int?,
+}

@@ -1,0 +1,10 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+use admin_quest_progress;
+use quest_reward;
+
+pub struct AdminQuestClaim {
+    pub progress: admin_quest_progress::AdminQuestProgress,
+    pub rewards: [quest_reward::QuestReward],
+}

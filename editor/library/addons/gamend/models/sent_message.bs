@@ -1,0 +1,18 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct SentMessage {
+    pub address: str,
+    pub batch_id: str,
+    pub body: {str: any},
+    pub channel: str,
+    pub group: str,
+    pub id: str,
+    pub inserted_at: str,
+    pub kind: str,
+    pub reason: str,
+    pub status: str,
+    pub subject: str,
+    pub user_id: str,
+    pub user_name: str,
+}

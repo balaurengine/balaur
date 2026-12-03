@@ -1,0 +1,24 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct AnalyticsSummary {
+    pub required conversion_30d: float?,
+    pub required d1: float?,
+    pub d1_cohort: int,
+    pub required d30: float?,
+    pub d30_cohort: int,
+    pub required d7: float?,
+    pub d7_cohort: int,
+    pub dau: int,
+    pub dau_avg: float,
+    pub day: str,
+    pub mau: int,
+    pub new_users_30d: int,
+    pub new_users_7d: int,
+    pub payers_30d: int,
+    pub required retention_since: str?,
+    pub segment: str,
+    pub required stickiness: float?,
+    pub stickiness_mau: int,
+    pub wau: int,
+}

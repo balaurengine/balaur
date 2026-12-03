@@ -1,0 +1,26 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct Leaderboard {
+    pub required action: LeaderboardAction?,
+    pub all_time: bool,
+    pub description: str,
+    pub required ends_at: str?,
+    pub icon_url: str,
+    pub id: str,
+    pub inserted_at: str,
+    pub is_active: bool,
+    pub metadata: {str: any},
+    pub operator: str,
+    pub slug: str,
+    pub sort_order: str,
+    pub required starts_at: str?,
+    pub title: str,
+    pub updated_at: str,
+    pub user_metadata_keys: [str],
+}
+
+pub struct LeaderboardAction {
+    pub label: str,
+    pub path: str,
+}

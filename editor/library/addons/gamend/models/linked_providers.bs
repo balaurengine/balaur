@@ -1,0 +1,12 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct LinkedProviders {
+    pub apple: bool,
+    pub device: bool,
+    pub discord: bool,
+    pub facebook: bool,
+    pub github: bool,
+    pub google: bool,
+    pub steam: bool,
+}

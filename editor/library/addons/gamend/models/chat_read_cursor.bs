@@ -1,0 +1,9 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct ChatReadCursor {
+    pub chat_ref_id: str,
+    pub chat_type: str,
+    pub last_read_message_id: str,
+    pub updated_at: str,
+}

@@ -1,0 +1,12 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct ChatFilterWord {
+    pub id: str,
+    pub inserted_at: str,
+    pub lang: str,
+    pub match_mode: str,
+    pub severity: str,
+    pub updated_at: str,
+    pub word: str,
+}

@@ -1,0 +1,10 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+use admin_matchmaking_ticket;
+use page_meta;
+
+pub struct AdminMatchmakingTicketPage {
+    pub data: [admin_matchmaking_ticket::AdminMatchmakingTicket],
+    pub meta: page_meta::PageMeta,
+}

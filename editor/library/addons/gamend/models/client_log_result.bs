@@ -1,0 +1,9 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct ClientLogResult {
+    pub accepted: int,
+    pub client_session_id: str,
+    pub dropped: int,
+    pub errors: int,
+}

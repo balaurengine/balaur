@@ -1,0 +1,10 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct KvEntry {
+    pub data: {str: any},
+    pub key: str,
+    pub lobby_id: str,
+    pub metadata: {str: any},
+    pub user_id: str,
+}

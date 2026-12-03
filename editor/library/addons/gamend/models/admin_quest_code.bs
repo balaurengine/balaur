@@ -1,0 +1,14 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct AdminQuestCode {
+    pub id: str,
+    pub inserted_at: str,
+    pub required max_uses: int?,
+    pub metadata: {str: any},
+    pub quest_key: str,
+    pub status: str,
+    pub token: str,
+    pub updated_at: str,
+    pub uses: int,
+}

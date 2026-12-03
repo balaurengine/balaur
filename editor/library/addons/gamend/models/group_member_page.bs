@@ -1,0 +1,10 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+use group_member;
+use page_meta;
+
+pub struct GroupMemberPage {
+    pub data: [group_member::GroupMember],
+    pub meta: page_meta::PageMeta,
+}

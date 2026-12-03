@@ -1,0 +1,11 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+use counter_total;
+
+pub struct AnalyticsCounts {
+    pub days: int,
+    pub key: str,
+    pub series: {str: {str: int}},
+    pub totals: [counter_total::CounterTotal],
+}

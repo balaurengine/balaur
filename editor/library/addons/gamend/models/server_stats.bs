@@ -1,0 +1,22 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+use activity_stats;
+use lobby_stats;
+use matchmaking_stats;
+use party_stats;
+use player_stats;
+use quest_stats;
+use signaling_stats;
+use tournament_stats;
+
+pub struct ServerStats {
+    pub activity: activity_stats::ActivityStats,
+    pub lobbies: lobby_stats::LobbyStats,
+    pub matchmaking: matchmaking_stats::MatchmakingStats,
+    pub parties: party_stats::PartyStats,
+    pub players: player_stats::PlayerStats,
+    pub quests: quest_stats::QuestStats,
+    pub signaling: signaling_stats::SignalingStats,
+    pub tournaments: tournament_stats::TournamentStats,
+}

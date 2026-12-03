@@ -1,0 +1,10 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+use friend;
+use page_meta;
+
+pub struct FriendPage {
+    pub data: [friend::Friend],
+    pub meta: page_meta::PageMeta,
+}

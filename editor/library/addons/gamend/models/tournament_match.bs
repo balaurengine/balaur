@@ -1,0 +1,17 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct TournamentMatch {
+    pub a_entry_id: str,
+    pub a_leader_id: str,
+    pub b_entry_id: str,
+    pub b_leader_id: str,
+    pub bracket_index: int,
+    pub required deadline_at: str?,
+    pub id: str,
+    pub metadata: {str: any},
+    pub required resolved_at: str?,
+    pub round: int,
+    pub slot: int,
+    pub winner_entry_id: str,
+}

@@ -1,0 +1,19 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct LeaderboardRecord {
+    pub avatar_url: str,
+    pub badge: str,
+    pub display_name: str,
+    pub hidden: bool,
+    pub mark: str,
+    pub metadata: {str: any},
+    pub rank: int,
+    pub score: int,
+    pub title: str,
+    pub title_class: str,
+    pub updated_at: str,
+    pub user_id: str,
+    pub user_metadata: {str: any},
+    pub username: str,
+}

@@ -1,0 +1,13 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct ChatMuteRecord {
+    pub required expires_at: str?,
+    pub id: str,
+    pub inserted_at: str,
+    pub muted_by: str,
+    pub reason: str,
+    pub scope: str,
+    pub scope_ref_id: str,
+    pub user_id: str,
+}

@@ -1,0 +1,16 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct AnalyticsDay {
+    pub active: int,
+    pub required d1: float?,
+    pub required d30: float?,
+    pub required d7: float?,
+    pub day: str,
+    pub mau: int,
+    pub new_active: int,
+    pub new_users: int,
+    pub returning: int,
+    pub required stickiness: float?,
+    pub wau: int,
+}

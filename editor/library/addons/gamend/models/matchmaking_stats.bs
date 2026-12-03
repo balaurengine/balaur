@@ -1,0 +1,9 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+use matchmaking_queue;
+
+pub struct MatchmakingStats {
+    pub queued: int,
+    pub queues: [matchmaking_queue::MatchmakingQueue],
+}

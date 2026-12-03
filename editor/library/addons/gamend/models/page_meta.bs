@@ -1,0 +1,11 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct PageMeta {
+    pub count: int,
+    pub has_more: bool,
+    pub page: int,
+    pub page_size: int,
+    pub total_count: int,
+    pub total_pages: int,
+}

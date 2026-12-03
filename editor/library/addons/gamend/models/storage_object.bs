@@ -1,0 +1,8 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct StorageObject {
+    pub key: str,
+    pub required last_modified: str?,
+    pub size: int,
+}

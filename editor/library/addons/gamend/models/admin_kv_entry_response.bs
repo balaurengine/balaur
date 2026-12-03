@@ -1,0 +1,8 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+use admin_kv_entry;
+
+pub struct AdminKvEntryResponse {
+    pub data: admin_kv_entry::AdminKvEntry,
+}

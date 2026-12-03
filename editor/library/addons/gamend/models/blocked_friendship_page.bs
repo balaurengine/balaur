@@ -1,0 +1,10 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+use blocked_friendship;
+use page_meta;
+
+pub struct BlockedFriendshipPage {
+    pub data: [blocked_friendship::BlockedFriendship],
+    pub meta: page_meta::PageMeta,
+}

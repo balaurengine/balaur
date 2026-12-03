@@ -1,0 +1,8 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct QuestStats {
+    pub claimed: int,
+    pub completed: int,
+    pub quests_total: int,
+}

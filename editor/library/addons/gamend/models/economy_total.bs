@@ -1,0 +1,11 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct EconomyTotal {
+    pub currency: str,
+    pub entries: int,
+    pub granted: int,
+    pub net: int,
+    pub reason: str,
+    pub spent: int,
+}

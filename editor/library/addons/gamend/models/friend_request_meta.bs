@@ -1,0 +1,9 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+use page_meta;
+
+pub struct FriendRequestMeta {
+    pub incoming: page_meta::PageMeta,
+    pub outgoing: page_meta::PageMeta,
+}

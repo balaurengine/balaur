@@ -1,0 +1,19 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct Group {
+    pub creator_id: str,
+    pub creator_name: str,
+    pub description: str,
+    pub icon_url: str,
+    pub id: str,
+    pub inserted_at: str?,
+    pub max_members: int,
+    pub member_count: int?,
+    pub metadata: {str: any},
+    pub slowdown: int?,
+    pub slug: str,
+    pub title: str,
+    pub type: str,
+    pub updated_at: str?,
+}

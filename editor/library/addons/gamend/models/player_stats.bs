@@ -1,0 +1,10 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct PlayerStats {
+    pub players_in_lobbies: int,
+    pub players_in_parties: int,
+    pub players_offline: int,
+    pub players_online: int,
+    pub players_total: int,
+}

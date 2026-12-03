@@ -1,0 +1,17 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+use player_card;
+
+pub struct Friend {
+    pub card: player_card::PlayerCard,
+    pub display_name: str,
+    pub friendship_id: str,
+    pub id: str,
+    pub is_activated: bool,
+    pub is_online: bool,
+    pub last_seen_at: str,
+    pub metadata: {str: any},
+    pub profile_url: str,
+    pub username: str,
+}

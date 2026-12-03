@@ -1,0 +1,10 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+use client_log_entry;
+use client_log_session;
+
+pub struct ClientLogBatch {
+    pub entries: [client_log_entry::ClientLogEntry],
+    pub session: client_log_session::ClientLogSession,
+}

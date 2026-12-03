@@ -1,0 +1,18 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+use ready_check_participant;
+
+pub struct AdminReadyCheck {
+    pub required deadline_at: str?,
+    pub id: str,
+    pub inserted_at: str,
+    pub kind: str,
+    pub lobby_id: str,
+    pub opened_by: str,
+    pub participants: [ready_check_participant::ReadyCheckParticipant],
+    pub party_id: str,
+    pub reason: str,
+    pub required resolved_at: str?,
+    pub status: str,
+}

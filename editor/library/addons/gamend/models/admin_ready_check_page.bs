@@ -1,0 +1,10 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+use admin_ready_check;
+use page_meta;
+
+pub struct AdminReadyCheckPage {
+    pub data: [admin_ready_check::AdminReadyCheck],
+    pub meta: page_meta::PageMeta,
+}

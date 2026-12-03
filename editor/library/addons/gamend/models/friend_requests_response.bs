@@ -1,0 +1,10 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+use friend_request_lists;
+use friend_request_meta;
+
+pub struct FriendRequestsResponse {
+    pub data: friend_request_lists::FriendRequestLists,
+    pub meta: friend_request_meta::FriendRequestMeta,
+}

@@ -1,0 +1,11 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+use economy_flow_day;
+use economy_total;
+
+pub struct AnalyticsEconomy {
+    pub days: int,
+    pub flow: [economy_flow_day::EconomyFlowDay],
+    pub totals: [economy_total::EconomyTotal],
+}

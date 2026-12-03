@@ -1,0 +1,12 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct LedgerEntry {
+    pub balance_after: int,
+    pub currency: str,
+    pub delta: int,
+    pub id: str,
+    pub inserted_at: str,
+    pub metadata: {str: any},
+    pub reason: str,
+}

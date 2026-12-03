@@ -1,0 +1,20 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct ChatReport {
+    pub content_snapshot: str,
+    pub id: str,
+    pub inserted_at: str,
+    pub message_id: str,
+    pub reason: str,
+    pub reported_user_id: str,
+    pub reported_user_name: str,
+    pub reporter_id: str,
+    pub reporter_name: str,
+    pub resolution_note: str,
+    pub required resolved_at: str?,
+    pub resolved_by: str,
+    pub resolved_by_name: str,
+    pub status: str,
+    pub updated_at: str,
+}

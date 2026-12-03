@@ -1,0 +1,10 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+use chat_mute_record;
+use page_meta;
+
+pub struct ChatMuteRecordPage {
+    pub data: [chat_mute_record::ChatMuteRecord],
+    pub meta: page_meta::PageMeta,
+}

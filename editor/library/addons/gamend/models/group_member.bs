@@ -1,0 +1,15 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct GroupMember {
+    pub display_name: str,
+    pub group_id: str,
+    pub id: str,
+    pub inserted_at: str,
+    pub is_online: bool,
+    pub last_seen_at: str,
+    pub profile_url: str,
+    pub role: str,
+    pub user_id: str,
+    pub username: str,
+}

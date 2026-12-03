@@ -1,0 +1,13 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct PartyInvite {
+    pub id: str,
+    pub inserted_at: str,
+    pub party_id: str,
+    pub recipient_id: str,
+    pub recipient_name: str,
+    pub sender_id: str,
+    pub sender_name: str,
+    pub status: str,
+}

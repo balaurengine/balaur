@@ -5,6 +5,48 @@ use std::time::Duration;
 
 use super::run_with_addon;
 
+#[test]
+fn openapi_models_decode_real_reply_shapes_and_report_bad_fields() {
+    let source = r#"
+use addons::gamend::core;
+use addons::gamend::models::server_time_response;
+use addons::gamend::models::wallet_balances_response;
+
+pub class Scenario {}
+impl Scenario {
+    pub fn init() {
+        let reply: any = {"status": 200, "body": {"data": {"server_now": 0}}};
+        let clock = types::decode(server_time_response::ServerTimeResponse, core::body(reply)).value;
+        if clock != nil {
+            log::info("clock {clock.unwrap().data.server_now}");
+        }
+
+        let raw: any = {"data": {"gold": 0}};
+        let balances = types::decode(wallet_balances_response::WalletBalancesResponse, raw).value;
+        if balances != nil {
+            log::info("gold {balances.unwrap().data["gold"].or(-1)}");
+        }
+
+        let bad: any = {"data": {"server_now": "today"}};
+        let issue = types::decode(server_time_response::ServerTimeResponse, bad).error;
+        if issue != nil {
+            let error = issue.unwrap();
+            log::info("malformed {error.path} {error.expected} {error.received}");
+        }
+    }
+}
+"#;
+    run_with_addon(
+        source,
+        &[
+            "clock 0",
+            "gold 0",
+            "malformed ServerTimeResponse.data.server_now int str",
+        ],
+        Duration::from_secs(20),
+    );
+}
+
 /// Whether a call of the addon answers, said as `sent <kind>`. A call that
 /// sends nothing answers at once.
 fn answer_of(call: &str) -> Vec<String> {

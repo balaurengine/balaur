@@ -1,0 +1,13 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct AdminSession {
+    pub required authenticated_at: str?,
+    pub context: str,
+    pub display_name: str,
+    pub id: str,
+    pub inserted_at: str,
+    pub user_email: str,
+    pub user_id: str,
+    pub username: str,
+}

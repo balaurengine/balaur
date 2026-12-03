@@ -1,0 +1,23 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct AdminBan {
+    pub active: bool,
+    pub banned_by: str,
+    pub banned_by_name: str,
+    pub required expires_at: str?,
+    pub id: str,
+    pub inserted_at: str,
+    pub kind: str,
+    pub required lifted_at: str?,
+    pub lifted_by: str,
+    pub lifted_by_name: str,
+    pub reason: str,
+    pub scope: str,
+    pub scope_ref_id: str,
+    pub source: str,
+    pub subject: str,
+    pub updated_at: str,
+    pub user_id: str,
+    pub user_name: str,
+}

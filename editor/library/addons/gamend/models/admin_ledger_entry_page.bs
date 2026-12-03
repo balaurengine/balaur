@@ -1,0 +1,10 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+use admin_ledger_entry;
+use page_meta;
+
+pub struct AdminLedgerEntryPage {
+    pub data: [admin_ledger_entry::AdminLedgerEntry],
+    pub meta: page_meta::PageMeta,
+}

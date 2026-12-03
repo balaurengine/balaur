@@ -1,0 +1,16 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct AdminMatchmakingTicket {
+    pub id: str,
+    pub lobby_id: str,
+    pub match_id: str,
+    pub match_params: {str: str},
+    pub required matched_at: str?,
+    pub max_players: int,
+    pub min_players: int,
+    pub queued_at: str,
+    pub status: str,
+    pub timeout_ms: int,
+    pub user_id: str,
+}

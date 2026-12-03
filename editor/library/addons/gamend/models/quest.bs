@@ -1,0 +1,50 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+use quest_objective;
+use quest_progress;
+use quest_reward;
+
+pub struct Quest {
+    pub required action: QuestAction?,
+    pub auto_claim: bool,
+    pub category: str,
+    pub claimable: bool,
+    pub code_only: bool,
+    pub description: str,
+    pub required ends_at: str?,
+    pub group_key: str,
+    pub group_size: int,
+    pub group_title: str,
+    pub hidden: bool,
+    pub icon_url: str,
+    pub id: str,
+    pub key: str,
+    pub lock: str,
+    pub metadata: {str: any},
+    pub required note: QuestNote?,
+    pub objectives: [quest_objective::QuestObjective],
+    pub prerequisite_quest_key: str,
+    pub required progress: quest_progress::QuestProgress?,
+    pub reset: str,
+    pub required reset_interval_days: int?,
+    pub rewards: [quest_reward::QuestReward],
+    pub sort_order: int,
+    pub required starts_at: str?,
+    pub title: str,
+}
+
+pub struct QuestAction {
+    pub label: str?,
+    pub path: str?,
+}
+
+pub struct QuestNoteItemsItem {
+    pub flag: str,
+    pub title: str,
+}
+
+pub struct QuestNote {
+    pub items: [QuestNoteItemsItem]?,
+    pub label: str?,
+}

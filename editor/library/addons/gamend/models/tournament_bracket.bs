@@ -1,0 +1,12 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+use tournament_entry;
+use tournament_match;
+
+pub struct TournamentBracket {
+    pub entries: [tournament_entry::TournamentEntry],
+    pub index: int,
+    pub matches: [tournament_match::TournamentMatch],
+    pub size: int,
+}

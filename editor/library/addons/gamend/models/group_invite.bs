@@ -1,0 +1,16 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct GroupInvite {
+    pub group_id: str,
+    pub group_title: str,
+    pub id: str,
+    pub inserted_at: str,
+    pub recipient_id: str,
+    pub recipient_name: str,
+    pub recipient_profile_url: str?,
+    pub sender_id: str,
+    pub sender_name: str,
+    pub sender_profile_url: str?,
+    pub status: str,
+}

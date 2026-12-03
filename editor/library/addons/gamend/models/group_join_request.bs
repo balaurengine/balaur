@@ -1,0 +1,12 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct GroupJoinRequest {
+    pub display_name: str,
+    pub group_id: str,
+    pub id: str,
+    pub inserted_at: str,
+    pub status: str,
+    pub user_id: str,
+    pub username: str,
+}

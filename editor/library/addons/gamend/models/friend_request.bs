@@ -1,0 +1,12 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+use user_card;
+
+pub struct FriendRequest {
+    pub id: str,
+    pub inserted_at: str,
+    pub requester: user_card::UserCard,
+    pub status: str,
+    pub target: user_card::UserCard,
+}

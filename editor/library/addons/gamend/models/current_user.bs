@@ -1,0 +1,21 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+use account_ban;
+use linked_providers;
+
+pub struct CurrentUser {
+    pub required ban: account_ban::AccountBan?,
+    pub display_name: str,
+    pub email: str,
+    pub has_password: bool,
+    pub id: str,
+    pub is_online: bool,
+    pub last_seen_at: str,
+    pub linked_providers: linked_providers::LinkedProviders,
+    pub lobby_id: str,
+    pub metadata: {str: any},
+    pub party_id: str,
+    pub profile_url: str,
+    pub username: str,
+}

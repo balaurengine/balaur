@@ -1,0 +1,12 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct GroupInviteLinkPreview {
+    pub creator_name: str,
+    pub expires_at: str,
+    pub group_id: str,
+    pub group_title: str,
+    pub group_type: str,
+    pub member: bool,
+    pub member_count: int,
+}

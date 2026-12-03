@@ -1,0 +1,10 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+use avatar_icon;
+use avatar_icon_color;
+
+pub struct AvatarIcons {
+    pub colors: [avatar_icon_color::AvatarIconColor],
+    pub icons: [avatar_icon::AvatarIcon],
+}

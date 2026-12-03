@@ -1,0 +1,11 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct QuestProgress {
+    pub claim_count: int,
+    pub required claimed_at: str?,
+    pub required completed_at: str?,
+    pub objective_progress: {str: int},
+    pub period_key: str,
+    pub status: str,
+}

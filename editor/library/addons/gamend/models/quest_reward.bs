@@ -1,0 +1,8 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct QuestReward {
+    pub amount: int,
+    pub code: str,
+    pub type: str,
+}

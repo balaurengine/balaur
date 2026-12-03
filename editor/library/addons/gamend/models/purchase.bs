@@ -1,0 +1,19 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct Purchase {
+    pub required amount: int?,
+    pub currency: str,
+    pub environment: str,
+    pub required expires_at: str?,
+    pub id: str,
+    pub order_id: str,
+    pub product_id: str,
+    pub provider: str,
+    pub provider_product_id: str,
+    pub provider_transaction_id: str,
+    pub required purchased_at: str?,
+    pub quantity: int,
+    pub required revoked_at: str?,
+    pub status: str,
+}

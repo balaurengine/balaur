@@ -1,0 +1,16 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+pub struct Notification {
+    pub content: str,
+    pub group: str,
+    pub icon_url: str,
+    pub id: str,
+    pub inserted_at: str,
+    pub metadata: {str: any},
+    pub read: bool,
+    pub recipient_id: str,
+    pub sender_id: str,
+    pub sender_name: str,
+    pub title: str,
+}
