@@ -7,10 +7,21 @@
 // `clients/events.json`. An event the table does not name still
 // arrives, as `message`.
 
+const TOPIC: str = "topic";
+const EVENT: str = "event";
+const PAYLOAD: str = "payload";
+
 struct SocketEvent {
     channel: str,
     name: str,
     signal: str,
+}
+
+pub struct Message {
+    pub kind: str,
+    pub topic: str,
+    pub event: str,
+    pub payload: any,
 }
 
 fn names() -> [SocketEvent] {
@@ -149,6 +160,25 @@ pub fn channel_of(topic: str) -> str {
 /// channels' constants, or `message`), `topic`, `event`, and the
 /// server's `payload` as it came.
 pub fn decode(topic: str, event: str, payload: any) -> any {
+    named_message(topic, event, payload)
+}
+
+/// A socket frame with a topic and event name, or nil if either is invalid.
+pub fn decode_message(frame: any) -> Message? {
+    let topic = frame[TOPIC];
+    let event = frame[EVENT];
+    if topic.kind() != types::KIND_STRING || event.kind() != types::KIND_STRING {
+        return nil;
+    }
+    let topic = topic.as_str();
+    let event = event.as_str();
+    if topic == "" || event == "" {
+        return nil;
+    }
+    named_message(topic, event, frame[PAYLOAD])
+}
+
+fn named_message(topic: str, event: str, payload: any) -> Message {
     let channel = channel_of(topic);
     let named = "message";
     for row in names() {
@@ -157,5 +187,5 @@ pub fn decode(topic: str, event: str, payload: any) -> any {
             break;
         }
     }
-    { "kind": named, "topic": topic, "event": event, "payload": payload }
+    Message { kind: named, topic: topic, event: event, payload: payload }
 }

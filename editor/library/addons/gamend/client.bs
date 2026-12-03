@@ -221,8 +221,13 @@ pub fn route(node: Node, e: any) -> bool {
     let event = e;
     let method = if socket { "on_socket_" + kind } else { "on_" + kind };
     if kind == MESSAGE {
-        event = events::decode(e[TOPIC].text(), e[EVENT].text(), e[PAYLOAD]);
-        method = "on_" + event[KIND].text();
+        let decoded = events::decode_message(e);
+        if decoded == nil {
+            return false;
+        }
+        let message = decoded.unwrap();
+        event = message;
+        method = "on_" + message.kind;
     }
     if !node.has_method(method) {
         return false;
