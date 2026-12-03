@@ -4,4 +4,10 @@
 fn through(x: any) -> int { let f: fn(int) -> int = x["f"]; f(2) }
 pub fn plain() -> int { 1 }
 
+pub fn missing() -> int {
+    let payload: any = {};
+    through(payload)
+}
+
+// expect: missing() traps fn_value
 // expect: plain() == 1
