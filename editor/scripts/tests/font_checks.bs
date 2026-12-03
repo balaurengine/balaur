@@ -62,6 +62,10 @@ pub fn font_catalogue(state: &mut editor::State) {
     answer(state, "licence", { "body": "SIL Open Font License" });
     // The live node holds the mirror's absolute path; the document, the
     // project's own.
+    if !node.is_valid() {
+        selftest::check(false, "the font target is still valid");
+        return;
+    }
     let named = model::relative_file(state, node.text2d.font).as_str();
     selftest::check(named.starts_with("fonts/Probe-Regular"), "the row names the regular face ({named})");
     selftest::check(fs::exists(state.game_root + "/" + named), "the face is in the project");
