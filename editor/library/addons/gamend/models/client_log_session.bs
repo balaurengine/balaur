@@ -7,7 +7,7 @@ pub struct ClientLogSession {
     pub client_session_id: str,
     pub device_id: str?,
     pub locale: str?,
-    pub meta: {str: any}?,
+    pub meta: { str: any }?,
     pub platform: str?,
     pub started_at: float?,
 }

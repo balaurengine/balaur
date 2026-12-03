@@ -5,7 +5,7 @@ pub struct QuestProgress {
     pub claim_count: int,
     pub required claimed_at: str?,
     pub required completed_at: str?,
-    pub objective_progress: {str: int},
+    pub objective_progress: { str: int },
     pub period_key: str,
     pub status: str,
 }

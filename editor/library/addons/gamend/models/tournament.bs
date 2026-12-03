@@ -11,7 +11,7 @@ pub struct Tournament {
     pub icon_url: str,
     pub id: str,
     pub required max_entries: int?,
-    pub metadata: {str: any},
+    pub metadata: { str: any },
     pub my_entry: tournament_entry::TournamentEntry?,
     pub recur: str,
     pub required registration_opens_at: str?,

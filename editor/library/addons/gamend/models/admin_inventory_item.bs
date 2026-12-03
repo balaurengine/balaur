@@ -4,7 +4,7 @@
 pub struct AdminInventoryItem {
     pub id: str,
     pub item: str,
-    pub metadata: {str: any},
+    pub metadata: { str: any },
     pub quantity: int,
     pub user_id: str,
 }

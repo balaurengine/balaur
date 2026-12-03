@@ -5,7 +5,7 @@ pub struct AdminQuestCode {
     pub id: str,
     pub inserted_at: str,
     pub required max_uses: int?,
-    pub metadata: {str: any},
+    pub metadata: { str: any },
     pub quest_key: str,
     pub status: str,
     pub token: str,

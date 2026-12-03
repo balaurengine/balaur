@@ -7,7 +7,7 @@ pub struct PushToken {
     pub id: str,
     pub inserted_at: str,
     pub required last_used_at: str?,
-    pub metadata: {str: any},
+    pub metadata: { str: any },
     pub platform: str,
     pub provider: str,
     pub token: str,

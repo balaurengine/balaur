@@ -3,7 +3,7 @@
 // clients/generate_balaur.sh.
 pub struct UploadTicket {
     pub expires_in: int,
-    pub headers: {str: str},
+    pub headers: { str: str },
     pub key: str,
     pub method: str,
     pub token: str?,

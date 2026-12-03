@@ -3,12 +3,12 @@
 // clients/generate_balaur.sh.
 pub struct ReportRequest {
     pub attachments: [str]?,
-    pub client: {str: str}?,
-    pub data: {str: any}?,
+    pub client: { str: str }?,
+    pub data: { str: any }?,
     pub description: str?,
     pub email: str?,
     pub kind: str,
     pub locale: str?,
-    pub subject: {str: any}?,
+    pub subject: { str: any }?,
     pub topic: str?,
 }

@@ -2,7 +2,7 @@
 // Do not edit; edit the generator or the spec and run
 // clients/generate_balaur.sh.
 pub struct LobbyStats {
-    pub by_state: {str: int},
+    pub by_state: { str: int },
     pub lobbies_total: int,
     pub spectators: int,
 }

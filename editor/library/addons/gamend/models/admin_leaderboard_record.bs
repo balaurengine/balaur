@@ -6,7 +6,7 @@ pub struct AdminLeaderboardRecord {
     pub inserted_at: str,
     pub label: str,
     pub leaderboard_id: str,
-    pub metadata: {str: any},
+    pub metadata: { str: any },
     pub required rank: int?,
     pub score: int,
     pub updated_at: str,

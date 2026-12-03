@@ -3,6 +3,6 @@
 // clients/generate_balaur.sh.
 pub struct QuestObjective {
     pub event: str,
-    pub params: {str: any},
+    pub params: { str: any },
     pub target: int,
 }

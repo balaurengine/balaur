@@ -10,7 +10,7 @@ pub struct Group {
     pub inserted_at: str?,
     pub max_members: int,
     pub member_count: int?,
-    pub metadata: {str: any},
+    pub metadata: { str: any },
     pub slowdown: int?,
     pub slug: str,
     pub title: str,

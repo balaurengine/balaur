@@ -9,7 +9,7 @@ pub struct TournamentMatch {
     pub bracket_index: int,
     pub required deadline_at: str?,
     pub id: str,
-    pub metadata: {str: any},
+    pub metadata: { str: any },
     pub required resolved_at: str?,
     pub round: int,
     pub slot: int,

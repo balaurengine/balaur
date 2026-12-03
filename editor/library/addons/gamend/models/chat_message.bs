@@ -7,7 +7,7 @@ pub struct ChatMessage {
     pub content: str,
     pub id: str,
     pub inserted_at: str,
-    pub metadata: {str: any},
+    pub metadata: { str: any },
     pub sender_email: str?,
     pub sender_id: str,
     pub sender_name: str,

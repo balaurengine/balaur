@@ -13,7 +13,7 @@ pub struct Lobby {
     pub is_passworded: bool?,
     pub max_users: int,
     pub members: [user_brief::UserBrief]?,
-    pub metadata: {str: any},
+    pub metadata: { str: any },
     pub slowdown: int?,
     pub spectator_count: int?,
     pub state: str,

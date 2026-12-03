@@ -7,7 +7,7 @@ pub struct Notification {
     pub icon_url: str,
     pub id: str,
     pub inserted_at: str,
-    pub metadata: {str: any},
+    pub metadata: { str: any },
     pub read: bool,
     pub recipient_id: str,
     pub sender_id: str,

@@ -2,5 +2,5 @@
 // Do not edit; edit the generator or the spec and run
 // clients/generate_balaur.sh.
 pub struct WalletBalancesResponse {
-    pub data: {str: int},
+    pub data: { str: int },
 }

@@ -7,7 +7,7 @@ pub struct HookFunction {
     pub arities: [int],
     pub dynamic: bool,
     pub fn: str,
-    pub meta: {str: any},
+    pub meta: { str: any },
     pub plugin: str,
     pub signatures: [hook_signature::HookSignature],
 }

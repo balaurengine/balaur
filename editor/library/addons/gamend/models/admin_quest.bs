@@ -18,7 +18,7 @@ pub struct AdminQuest {
     pub id: str,
     pub inserted_at: str,
     pub key: str,
-    pub metadata: {str: any},
+    pub metadata: { str: any },
     pub objectives: [quest_objective::QuestObjective],
     pub prerequisite_quest_key: str,
     pub reset: str,

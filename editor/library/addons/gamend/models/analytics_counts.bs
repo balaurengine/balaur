@@ -6,6 +6,6 @@ use counter_total;
 pub struct AnalyticsCounts {
     pub days: int,
     pub key: str,
-    pub series: {str: {str: int}},
+    pub series: { str: { str: int } },
     pub totals: [counter_total::CounterTotal],
 }

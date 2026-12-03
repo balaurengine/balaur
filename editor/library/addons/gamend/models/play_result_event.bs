@@ -5,7 +5,7 @@ pub struct PlayResultEvent {
     pub elapsed_ms: int,
     pub id: str,
     pub key: str,
-    pub metadata: {str: any},
+    pub metadata: { str: any },
     pub result_id: str,
     pub value: float?,
 }

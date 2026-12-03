@@ -4,7 +4,7 @@
 pub struct ClientLogEntry {
     pub at: float?,
     pub category: str?,
-    pub data: {str: any}?,
+    pub data: { str: any }?,
     pub level: str?,
     pub lobby_id: str?,
     pub message: str?,

@@ -5,7 +5,7 @@ pub struct AdminMatchmakingTicket {
     pub id: str,
     pub lobby_id: str,
     pub match_id: str,
-    pub match_params: {str: str},
+    pub match_params: { str: str },
     pub required matched_at: str?,
     pub max_players: int,
     pub min_players: int,

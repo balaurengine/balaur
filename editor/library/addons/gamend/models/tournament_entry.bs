@@ -5,7 +5,7 @@ pub struct TournamentEntry {
     pub required bracket_index: int?,
     pub id: str,
     pub leader_id: str,
-    pub metadata: {str: any},
+    pub metadata: { str: any },
     pub required seed: int?,
     pub state: str,
     pub wins: int,

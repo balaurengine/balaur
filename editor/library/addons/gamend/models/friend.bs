@@ -11,7 +11,7 @@ pub struct Friend {
     pub is_activated: bool,
     pub is_online: bool,
     pub last_seen_at: str,
-    pub metadata: {str: any},
+    pub metadata: { str: any },
     pub profile_url: str,
     pub username: str,
 }

@@ -10,6 +10,6 @@ pub struct Party {
     pub leader_name: str,
     pub max_size: int,
     pub members: [user_brief::UserBrief],
-    pub metadata: {str: any},
+    pub metadata: { str: any },
     pub updated_at: str?,
 }

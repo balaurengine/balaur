@@ -5,7 +5,7 @@ pub struct PaymentProduct {
     pub description: str,
     pub id: str,
     pub kind: str,
-    pub metadata: {str: any},
+    pub metadata: { str: any },
     pub sku: str,
     pub title: str,
 }

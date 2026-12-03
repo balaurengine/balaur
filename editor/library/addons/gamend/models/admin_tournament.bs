@@ -10,7 +10,7 @@ pub struct AdminTournament {
     pub id: str,
     pub inserted_at: str,
     pub required max_entries: int?,
-    pub metadata: {str: any},
+    pub metadata: { str: any },
     pub recur: str,
     pub required registration_opens_at: str?,
     pub round_window_sec: int,

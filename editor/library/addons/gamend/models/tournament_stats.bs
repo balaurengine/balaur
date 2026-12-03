@@ -4,7 +4,7 @@
 use tournament_match_counts;
 
 pub struct TournamentStats {
-    pub entries: {str: int},
+    pub entries: { str: int },
     pub matches: tournament_match_counts::TournamentMatchCounts,
-    pub tournaments: {str: int},
+    pub tournaments: { str: int },
 }

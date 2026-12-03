@@ -4,5 +4,5 @@
 use leaderboard;
 
 pub struct LeaderboardsBySlugResponse {
-    pub data: {str: leaderboard::Leaderboard},
+    pub data: { str: leaderboard::Leaderboard },
 }

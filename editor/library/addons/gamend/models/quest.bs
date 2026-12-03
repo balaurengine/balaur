@@ -21,7 +21,7 @@ pub struct Quest {
     pub id: str,
     pub key: str,
     pub lock: str,
-    pub metadata: {str: any},
+    pub metadata: { str: any },
     pub required note: QuestNote?,
     pub objectives: [quest_objective::QuestObjective],
     pub prerequisite_quest_key: str,

@@ -3,7 +3,7 @@
 // clients/generate_balaur.sh.
 pub struct InventoryItem {
     pub item: str,
-    pub metadata: {str: any},
+    pub metadata: { str: any },
     pub quantity: int,
     pub updated_at: str,
 }

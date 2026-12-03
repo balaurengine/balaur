@@ -2,12 +2,12 @@
 // Do not edit; edit the generator or the spec and run
 // clients/generate_balaur.sh.
 pub struct AdminKvEntry {
-    pub data: {str: any},
+    pub data: { str: any },
     pub id: str,
     pub inserted_at: str,
     pub key: str,
     pub lobby_id: str,
-    pub metadata: {str: any},
+    pub metadata: { str: any },
     pub updated_at: str,
     pub user_id: str,
 }

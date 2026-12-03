@@ -3,7 +3,7 @@
 // clients/generate_balaur.sh.
 pub struct NotificationGroupSetting {
     pub configurable: [str],
-    pub enabled: {str: bool},
+    pub enabled: { str: bool },
     pub key: str,
     pub label: str,
 }

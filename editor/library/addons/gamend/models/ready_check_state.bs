@@ -8,7 +8,7 @@ pub struct ReadyCheckState {
     pub id: str,
     pub kind: str,
     pub lobby_id: str,
-    pub metadata: {str: any},
+    pub metadata: { str: any },
     pub opened_by: str,
     pub participants: [ready_check_participant::ReadyCheckParticipant]?,
     pub party_id: str,

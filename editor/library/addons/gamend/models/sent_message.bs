@@ -4,7 +4,7 @@
 pub struct SentMessage {
     pub address: str,
     pub batch_id: str,
-    pub body: {str: any},
+    pub body: { str: any },
     pub channel: str,
     pub group: str,
     pub id: str,

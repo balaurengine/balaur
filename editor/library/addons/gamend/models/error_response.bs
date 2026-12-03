@@ -3,6 +3,6 @@
 // clients/generate_balaur.sh.
 pub struct ErrorResponse {
     pub error: str,
-    pub errors: {str: [str]}?,
+    pub errors: { str: [str] }?,
     pub message: str?,
 }

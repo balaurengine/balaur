@@ -3,7 +3,7 @@
 // clients/generate_balaur.sh.
 pub struct ClientLogPolicy {
     pub batch_max: int,
-    pub categories: {str: str},
+    pub categories: { str: str },
     pub enabled: bool,
     pub events: ClientLogPolicyEvents,
     pub level: str,

@@ -11,7 +11,7 @@ pub struct AdminUser {
     pub is_online: bool,
     pub last_seen_at: str,
     pub lobby_id: str,
-    pub metadata: {str: any},
+    pub metadata: { str: any },
     pub party_id: str,
     pub updated_at: str,
     pub username: str,

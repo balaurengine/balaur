@@ -4,5 +4,5 @@
 pub struct RetentionStatus {
     pub required duration_ms: int?,
     pub required last_run_at: str?,
-    pub results: {str: int},
+    pub results: { str: int },
 }

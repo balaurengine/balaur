@@ -7,6 +7,6 @@ pub struct LedgerEntry {
     pub delta: int,
     pub id: str,
     pub inserted_at: str,
-    pub metadata: {str: any},
+    pub metadata: { str: any },
     pub reason: str,
 }

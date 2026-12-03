@@ -14,7 +14,7 @@ pub struct CurrentUser {
     pub last_seen_at: str,
     pub linked_providers: linked_providers::LinkedProviders,
     pub lobby_id: str,
-    pub metadata: {str: any},
+    pub metadata: { str: any },
     pub party_id: str,
     pub profile_url: str,
     pub username: str,
