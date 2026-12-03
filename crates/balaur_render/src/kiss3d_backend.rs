@@ -601,18 +601,18 @@ pub async fn run_windowed_async(
 async fn sleep_until_owed(app: &App, window: &mut Window) {
     // A frame run for a reason of its own: the step after it counts what it started.
     let owed = || balaur_core::rest::disturb(&app.engine);
-    loop {
-        if balaur_core::wake::take() || window.has_unread_ui_input() {
-            return owed();
-        }
-        let wait = match balaur_ui::next_frame(&app.engine, window.egui_context()) {
-            balaur_ui::NextFrame::Now => return owed(),
+    let repaint = loop {
+        let next = if balaur_core::wake::take() || window.has_unread_ui_input() {
+            balaur_ui::NextFrame::Now
+        } else {
+            balaur_ui::next_frame(&app.engine, window.egui_context())
+        };
+        let wait = match next {
+            balaur_ui::NextFrame::Now => break true,
+            // Simulated time moves only on frames, so a timer counting is owed them.
+            balaur_ui::NextFrame::Sleep(_) if balaur_core::rest::busy(&app.engine) => break false,
             balaur_ui::NextFrame::Sleep(wait) => wait,
         };
-        // Simulated time moves only on frames: a timer counting is owed them.
-        if balaur_core::rest::busy(&app.engine) {
-            return;
-        }
         #[cfg(target_family = "wasm")]
         if crate::hidden_tab::rest(window, wait).await {
             return owed();
@@ -623,6 +623,18 @@ async fn sleep_until_owed(app: &App, window: &mut Window) {
             balaur_core::wake::take();
             return owed();
         }
+    };
+    // The renderer last polled before drawing. Input that arrived during that
+    // draw belongs to the step about to run, even if a repaint already woke it.
+    #[cfg(not(target_family = "wasm"))]
+    let repaint = if window.wait_events(Some(std::time::Duration::ZERO)) {
+        balaur_core::wake::take();
+        true
+    } else {
+        repaint
+    };
+    if repaint {
+        owed();
     }
 }
 
