@@ -137,9 +137,9 @@ match node.try_patch_component(component::BODY3D, { "mass": draft }) {
 ```
 
 A rejected edit keeps the draft in the field and the last applied value on
-the node. Show the reason beside the field, for example "Mass expects a
-number." Validate a multi-property edit before applying it. Test that
-refusal leaves every prior value intact and adds no undo entry.
+the node. The inspector reads the engine's recorded warning and shows it
+beside the field. Test that a refused multi-property patch leaves every
+prior value intact. The inspector adds an undo entry only for applied edits.
 
 ### 5. Check other call-ending paths
 

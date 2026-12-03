@@ -52,6 +52,7 @@ internal fn walk(state: &mut editor::State) {
     form.removing = nil;
     form.plugin_values = {};
     if assetdoc::showing(state) || viewer::up(state) || viewer::model_up(state) {
+        form.rejected = nil;
         form.node = scene::root();
         form.script_rel = "";
         if assetdoc::showing(state) {
@@ -69,6 +70,9 @@ internal fn walk(state: &mut editor::State) {
         return;
     }
     let node = model::selected_node(state);
+    if form.node != node {
+        form.rejected = nil;
+    }
     form.node = node;
     form.script_rel = inspector::as_text(model::script_rel(node));
     if geometry::active(state) {
@@ -548,6 +552,11 @@ internal fn walk_property(state: &mut editor::State, component: str, property: s
         head.mark = inspector::MARK_OVERRIDE;
         head.why = "Changes what the prefab sets";
     }
+    let draft = inspector::rejected_edit(form, component, property);
+    if draft != nil {
+        fixed_line(state, "{key}:rejected", form::warning(draft.unwrap().reason));
+        head.count += 1;
+    }
 }
 
 fn overrides(form: inspector::Form, component: str, property: str) -> bool {
@@ -777,6 +786,10 @@ fn plugin_sections(state: &mut editor::State, node: Node) {
 /// what its plugin answered. The schema's default where it holds nothing.
 pub fn read_property(state: editor::State, component: str, property: str, spec: any) -> any {
     let form = state.inspect;
+    let draft = inspector::rejected_edit(form, component, property);
+    if draft != nil {
+        return draft.unwrap().value;
+    }
     if component == inspector::SCRIPT {
         if property == inspector::SCRIPT_SOURCE {
             return form.script_rel;

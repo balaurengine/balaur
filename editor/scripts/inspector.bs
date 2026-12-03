@@ -43,6 +43,13 @@ pub struct AtTop {
     internal whole: any,
 }
 
+internal struct RejectedEdit {
+    internal component: str,
+    internal property: str,
+    internal value: any,
+    internal reason: str,
+}
+
 /// The material a node draws with while it names none: the asset, the path
 /// of the node naming it, and whether that is the node itself.
 pub struct Inherited {
@@ -103,6 +110,7 @@ pub class Form {
     internal warnings: any,
     internal warned: any,
     internal warned_whole: any,
+    internal rejected: RejectedEdit?,
     internal overridden: any,
     internal plugin_values: any,
     internal node: Node,
@@ -139,6 +147,7 @@ pub fn fresh() -> Form {
         warnings: nil,
         warned: {},
         warned_whole: {},
+        rejected: nil,
         overridden: {},
         plugin_values: {},
         node: nil,
@@ -779,6 +788,10 @@ fn current_whole(state: editor::State, at: AtTop) -> any {
         let found = model::script_props(model::selected_node(state))[at.property];
         return if found == nil { at.whole } else { found };
     }
+    let draft = rejected_edit(state.inspect, at.component, at.property);
+    if draft != nil {
+        return draft.unwrap().value;
+    }
     let now = read_now(state, at.component, at.property, at.whole);
     if record_named(state, at) == "" {
         return now;
@@ -788,6 +801,27 @@ fn current_whole(state: editor::State, at: AtTop) -> any {
     let definition: any = if reference == "" { {} } else { util::deep(util::map_or_empty(assets::load(reference))) };
     definition.remove(fields::TYPE);
     definition
+}
+
+internal fn rejected_edit(form: Form, component: str, property: str) -> RejectedEdit? {
+    let draft = form.rejected;
+    if draft == nil {
+        return nil;
+    }
+    let held = draft.unwrap();
+    if held.component == component && held.property == property { held } else { nil }
+}
+
+fn refused_reason(node: Node, component: str, property: str) -> str? {
+    if !node.is_valid() {
+        return nil;
+    }
+    for warning in scene::warnings(node) {
+        if warning.component == component && warning.property == property {
+            return warning.message;
+        }
+    }
+    nil
 }
 
 /// The record asset type a component's row names, or "" for any other row:
@@ -924,6 +958,22 @@ fn write(state: &mut editor::State, component: str, property: str, value: any) {
         return;
     }
     let applied = sceneedit::set_component_property(state, component, property, value);
+    let form = state.inspect;
+    let had_draft = rejected_edit(form, component, property) != nil;
+    if had_draft {
+        form.rejected = nil;
+    }
+    if !applied {
+        let reason = refused_reason(form.node, component, property);
+        if reason != nil {
+            form.rejected = RejectedEdit { component: component, property: property, value: value, reason: reason.unwrap() };
+            refill(state);
+            return;
+        }
+    }
+    if had_draft {
+        refill(state);
+    }
     // The clip the Timeline holds was named by the value just written, so the
     // cache goes and the engine is handed the clip again.
     if applied && component == tabs::ANIMATION {
