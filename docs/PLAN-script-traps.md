@@ -11,65 +11,158 @@ lookup can also return nil, and a conversion such as `.as_int()` can
 turn it into a valid zero. The right fix depends on what that zero means
 to the caller. [Maps](language/030-types/maps.md) · [Errors and traps](language/100-errors.md)
 
-## Steps
+## Design and rollout
 
-1. **Inventory call-ending operations.** Start with the documented traps.
-   Check compiler emission, runtime limits and engine bindings for other
-   ways a call stops. For each operation, record the condition that makes it
-   safe, where its diagnostic should point, and how to verify it. Use a
-   compiler check where the condition is known, a lint where a reachable path
-   lacks a guarantee, and runtime tests where only the engine has the answer.
-   Include list bounds, empty `pop()`, integer division, invalid nodes,
-   host errors, recursion and memory limits.
-2. **Check types and control flow.** Start with typed optional unwraps and
-   compound assignments on typed maps, then cover list bounds and integer
-   divisors. Use the compiler's resolved types and source positions. Track
-   nil checks, same-key membership, bounds and simple assignments through
-   branches, short-circuit conditions and early returns. Drop facts at
-   relevant mutations and across calls or `await` when shared state can
-   change. Test both outcomes of a guard, a guard invalidated by mutation,
-   and safe dynamic map reads. A finding should name the operation and the
-   condition the caller needs to check. When many callers need the same
-   guard, check whether a safe language operation would express it directly.
-   Typed list `get` lets callers choose a fallback for an absent element.
-   String `char_at` reads one Unicode code point with the same fallback.
-3. **Carry rule IDs through existing diagnostics.** Reuse
-   [compiler lints](../crates/balaur_bs/src/lib.rs) for
-   [project checks](../crates/balaur/src/lib.rs) and
-   [language tools](../crates/balaur_script_bs/src/host/tools.rs).
-   Separate failures the analysis proves from paths that still need review.
-   Start with opt-in reporting so existing `balaur check --strict` runs can
-   adopt rules individually. Add narrow exceptions for deliberate invariants
-   and report an exception once its rule no longer fires there. Verify the
-   rule ID, location and severity in CLI, editor and LSP output.
-4. **Check failure results at script boundaries.** Record the failure
-   contract for bindings where an invalid handle can end a call or a returned
-   status matters. Flag discarded results for selected APIs whose callers
-   need to act on failure. Use required fields in known payload contracts
-   to catch silent defaults. For other dynamic input, test validation at the
-   boundary with missing fields and wrong types. A caller that legitimately
-   accepts a default should pass.
-5. **Audit Polyglot Pirates and enable proven rules.** Run the checks over
-   scripts and addons with a Balaur build that contains the new diagnostics.
-   Start with pack loading, country map lookups and Gamend replies. Review
-   each finding against the caller's invariant before adding a default or
-   an early return. Fix SDK findings at their source where the app carries
-   a generated copy. Add fixtures for missing fields, empty payloads and
-   mismatched map IDs. Run the game's `tests/lint.sh` and relevant offline
-   tests, then enable strict enforcement for rules that held up in the audit.
+Use ordinary operators where a caller guarantees their inputs. Use an
+optional or a typed result where absence or rejection is part of the call.
+This section marks new API spellings as proposed.
+
+### 1. Check external data once
+
+Pilot typed boundaries in the Polyglot wallet and map packs, Gamend event
+decoding, and one editor asset loader. Start with shared script decoders
+and typed parameters. Fix Gamend's generator or templates at the source.
+
+Balaur checks required fields and defaults in struct literals. Assignment
+from `any` can fill missing fields with empty values. Test the same checked
+conversion rules across the pilot readers before adding the proposed
+`types::decode(Type, value)` operation.
+
+```rust
+struct Wallet {
+    coins: int,
+    pending_bonus: int = 0,
+}
+
+fn display_wallet(wallet: Wallet) {
+    show_coins(wallet.coins);
+}
+
+match types::decode(Wallet, payload) {
+    Decode::Ok(wallet) => display_wallet(wallet),
+    Decode::Error(error) => show_load_error(error),
+}
+```
+
+A missing required field fails. Apply declared defaults to absent fields.
+Reject a present value of the wrong kind even when the field has a default.
+Accept nil for optional fields. Report the field path or list index,
+expected type and received kind. Keep each format's policy for unknown
+fields during migration. Test missing and malformed balances, zero,
+nested fields and older valid data.
+
+### 2. Add optional component reads and shared constants
+
+Generate script constants from registered component schemas. Provide
+proposed `component::SPRITE` and `component::BODY3D` in completion, hover,
+`balaur api` and the generated reference. Replace editor-owned copies such as
+`components::SPRITE`. Keep string arguments for component names chosen
+at runtime.
+
+```rust
+if target.is_valid() && target.has_component(component::SPRITE) {
+    target.sprite.offset = offset;
+}
+```
+
+Check liveness after suspension. Cancel node-owned timers and animations
+when their owner leaves. Use optional access for reads that are allowed
+to outlive a node or where a component may be absent.
+
+```rust
+let offset = (target?.sprite?.offset).or(Vec2::ZERO);
+```
+
+In this proposed read, the first `?.` handles a missing or stale node.
+The second handles an absent component. Evaluate the receiver once and
+skip the rest of the chain when a step yields nil. Resolve component and
+property names at compile time. Use explicit guards for writes.
+Expose `Vec2::ZERO` for fields where zero has meaning, such as an offset.
+Test live, missing and freed nodes, absent components, evaluation order
+and misspelled members.
+
+### 3. Prove common list and node invariants
+
+Extend the [compiler lint](../crates/balaur_bs/src/trap_lint.rs) for the
+editor, language server, CLI and CI. Start with helpers that preserve
+list shape or node lifetime. Infer effects from resolved calls where
+possible. Keep facts only while they survive a write, resize, free or
+suspension. Track liveness and component presence separately. Preserve
+runtime checks where proof is unavailable.
+
+Keep `items[i]` for a guaranteed index, `items.get(i).or(fallback)` for
+expected absence, and `text.char_at(i)` for one Unicode code point. A list
+index is evaluated before `.or()` can run. Validate fixed coordinate shapes
+at the boundary and pass vectors to callers.
+
+Use structs for fixed fields and typed maps for runtime keys. Keep
+`map[key] += value` for a key that must exist. Where absence means zero,
+use `map[key] = map[key].or(0) + value`. Review a dedicated
+insert-and-update operation if callers repeat this pattern.
+
+Keep integer `/` and `%`. Validate positive board dimensions when building
+the board. If repeated callers need a fallible quotient, add the proposed
+`math::checked_div(total, count) -> int?` for zero divisors and signed
+overflow. The caller chooses whether to keep absence or use
+`math::checked_div(total, count).or(0)`.
+
+Underline the operation that may fail. When a call or suspension invalidates
+a guard, show where it happened as a related location. Use the same rule ID
+and message across tools. Example editor messages follow.
+
+- "This list can shrink in `trim_rows()` before this access."
+- "`target` may have been freed during `await`. Check validity after it resumes."
+- "This node may lack `sprite`. Check for the component or use optional access."
+
+Offer a quick fix when it preserves behavior. The caller chooses the
+fallback, whether a write can be skipped, and which work a node owns.
+
+### 4. Handle rejected inspector writes
+
+`patch_component()` currently returns true when a change applies and false
+when a component refuses a value. The reason is logged. A stale node or
+unknown component or property can end the call. Check the result in
+the shared inspector path before recording undo.
+
+If the field needs the reason, add a structured result for the editor.
+Proposed syntax follows.
+
+```rust
+match node.try_patch_component(component::BODY3D, { "mass": draft }) {
+    Patch::Applied => record_undo(),
+    Patch::Rejected(error) => show_field_error(error),
+}
+```
+
+A rejected edit keeps the draft in the field and the last applied value on
+the node. Show the reason beside the field, for example "Mass expects a
+number." Validate a multi-property edit before applying it. Test that
+refusal leaves every prior value intact and adds no undo entry.
+
+### 5. Check other call-ending paths
+
+Test host contracts with invalid input. For dynamic async dispatch, test
+both a missing method and a method that returns nil. Prefer typed calls
+where the receiver class is known.
+
+Use the language suite to check invalid base64 and unset callbacks. Add a
+fallible decoder if a caller needs to decode untrusted base64. Require a
+typed callback at setup or validate a dynamic callback before invoking it.
+Keep resource-limit tests for fuel, recursion and allocation on the
+runtimes that enforce them.
 
 ## Verification
 
-Exercise each rule with a failing case and a safe case in the
-[Balaur Script test suite](../crates/balaur_bs/tests). For failures that
-depend on runtime state, add a reproducer and check that the trap or host
-error names the call site. Run `cargo test -p balaur_bs` and
-`scripts/precommit.sh` before landing the engine changes.
+Test safe and failing cases in the [language suite](../crates/balaur_bs/tests).
+Include helper calls that preserve a fact, aliased resizes, freed nodes and
+receivers captured before argument side effects. Check the rule ID,
+location and message in the CLI and editor. Reproduce runtime-only
+failures and check that their diagnostics name the call site.
 
-The inventory is complete when each known call-ending path has a check or
-an explicit entry explaining what must be verified at runtime. A clean lint
-run means the enabled rules found no issues. Fixtures for game behavior
-cover cases where a script can run to completion with the wrong answer.
+Run `cargo test -p balaur_bs`, `scripts/precommit.sh`, the engine script
+audit, the Gamend source SDK audit and the game's `tests/lint.sh`. Run
+focused offline and editor tests for changed behavior. Compare rule counts
+by file after each change and lower CI baselines as findings clear.
 
 ## Coverage
 
