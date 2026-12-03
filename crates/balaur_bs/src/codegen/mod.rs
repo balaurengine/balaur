@@ -177,7 +177,7 @@ pub(crate) struct Gen {
     pub class_files: HashMap<String, String>,
     /// Each struct's declared field defaults, which a literal leaving the
     /// field out takes.
-    pub field_defaults: HashMap<String, Vec<(String, Expr)>>,
+    pub field_defaults: HashMap<String, Vec<(String, Option<Expr>)>>,
     pub consts: HashMap<String, Expr>,
     pub sigs: HashMap<String, Sig>,
     pub h: Helpers,
@@ -500,7 +500,9 @@ fn layout(prog: &Program, options: &Options) -> R<Gen> {
         .map(|(name, fields)| {
             let declared = fields
                 .iter()
-                .filter_map(|f| f.default.clone().map(|d| (f.name.clone(), d)))
+                .filter(|f| f.required || f.default.is_some())
+                // copy: Code generation retains explicit defaults from the compiled declarations.
+                .map(|f| (f.name.clone(), f.default.clone()))
                 .collect();
             (name.clone(), declared)
         })

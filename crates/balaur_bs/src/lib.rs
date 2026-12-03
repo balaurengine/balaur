@@ -529,6 +529,7 @@ fn host_structs(host: &HostApi, prog: &ast::Program) -> Vec<(String, Vec<ast::Fi
                     ty: ty.clone(),
                     public: true,
                     internal: false,
+                    required: false,
                     default: None,
                     pos: Pos::default(),
                     doc: String::new(),

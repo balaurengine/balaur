@@ -16,6 +16,11 @@ fn rejected(path: str, expected: str, received: str) -> CheckedDecodeData {
     CheckedDecodeData { error: DecodeError { path: path, expected: expected, received: received } }
 }
 
+fn shape_name(shape: any) -> str {
+    let name = shape[0].as_str();
+    if name == RECORD { MAP } else if name == OPTIONAL { shape_name(shape[1]) + "?" } else { name }
+}
+
 // Each compiler-built shape is a kind followed by its fields or element shape.
 fn check_data(value: any, shape: any, path: str) -> CheckedDecodeData {
     let expected = shape[0].as_str();
@@ -61,8 +66,7 @@ fn record(value: any, fields: any, path: str) -> CheckedDecodeData {
         let key = "{path}.{name}";
         if !value.has(name) {
             if field[2].as_bool() {
-                let expected = child[0].as_str();
-                return rejected(key, if expected == RECORD { MAP } else { expected }, MISSING);
+                return rejected(key, shape_name(child), MISSING);
             }
             out[name] = field[3];
             continue;

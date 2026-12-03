@@ -1,0 +1,3 @@
+struct Offer { required expires_at: str? }
+pub fn open() -> Offer { Offer {} }
+// error: 2:26: missing required field `expires_at` of Offer

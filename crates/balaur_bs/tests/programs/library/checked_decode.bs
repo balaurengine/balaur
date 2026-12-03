@@ -22,6 +22,23 @@ pub fn nil_coins() -> str {
 }
 
 // expect: nil_coins() == "Wallet.balances[0].coins expects int, got nil"
+
+struct Offer { required expires_at: str? }
+
+pub fn offer_issue(raw: any) -> str {
+    let error = types::decode(Offer, raw).error;
+    if error != nil { error.unwrap().expected } else { "" }
+}
+
+pub fn no_expiry() -> str {
+    let raw: any = {"expires_at": nil};
+    offer_issue(raw)
+}
+
+// expect: offer_issue({}) == "str?"
+// expect: offer_issue({"expires_at":12}) == "str"
+// expect: offer_issue({"expires_at":"today"}) == ""
+// expect: no_expiry() == ""
 // expect: summary({"balances":[{"coins":0,"currency":9}],"by_currency":{}}) == "Wallet.balances[0].currency expects str, got int"
 // expect: summary({"balances":[],"by_currency":{"gold":{"coins":true}}}) == "Wallet.by_currency.gold.coins expects int, got bool"
 // expect: summary({"balances":{},"by_currency":{}}) == "Wallet.balances expects list, got map"

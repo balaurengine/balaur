@@ -183,8 +183,8 @@ fn declared_hash(m: &Program) -> u64 {
                 .map(|d| without_pos(format!("{:?}", d.kind)));
             let _ = write!(
                 text,
-                " {} {:?} {} {} {default:?};",
-                f.name, f.ty, f.public, f.internal
+                " {} {:?} {} {} {} {default:?};",
+                f.name, f.ty, f.public, f.internal, f.required
             );
         }
         text.push('\n');

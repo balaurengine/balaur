@@ -188,9 +188,6 @@ impl FnGen<'_> {
         Ok(t)
     }
 
-    // What a literal of struct `s` gives field `f` of type `t`: what it
-    // names, else the field's declared default, else nil for an optional or
-    // an `any`.
     fn field_value(
         &self,
         s: &str,
@@ -208,7 +205,8 @@ impl FnGen<'_> {
             .get(s)
             .and_then(|defaults| defaults.iter().find(|(n, _)| n == f));
         match declared {
-            Some((_, default)) => Ok(default.clone()),
+            Some((_, Some(default))) => Ok(default.clone()),
+            Some((_, None)) => err(pos, format!("missing required field `{f}` of {s}")),
             None if matches!(t, Ty::Optional(_) | Ty::Any) => Ok(Expr {
                 kind: ExprKind::Nil,
                 pos,

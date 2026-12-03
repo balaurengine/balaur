@@ -71,7 +71,6 @@ crates/balaur_bs/src/codegen/func.rs	copy-to-iterate	for s in lv.slots.clone() {
 crates/balaur_bs/src/codegen/mod.rs	copy-out-of-a-cell	probes: g.probes.borrow().clone(),
 crates/balaur_bs/src/codegen/mod.rs	copy-per-item	(name.clone(), declared)
 crates/balaur_bs/src/codegen/mod.rs	copy-per-item	(name.clone(), fields.collect())
-crates/balaur_bs/src/codegen/mod.rs	copy-per-item	.filter_map(|f| f.default.clone().map(|d| (f.name.clone(), d)))
 crates/balaur_bs/src/codegen/mod.rs	copy-per-item	.filter_map(|made| made.1.clone().map(|ty| (made.0, ty)))
 crates/balaur_bs/src/codegen/mod.rs	copy-per-item	.map(|(_, name)| name.clone())
 crates/balaur_bs/src/codegen/mod.rs	copy-per-item	.map(|(i, f)| (f.key.clone(), i))

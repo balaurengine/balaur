@@ -8,6 +8,7 @@ use crate::vocabulary::words;
 mod patterns;
 
 const MUT: &str = "mut";
+const REQUIRED: &str = "required";
 
 pub(crate) fn primitive_type(name: &str) -> Option<Ty> {
     Some(match name {
@@ -486,10 +487,14 @@ impl Parser {
         while !self.eat("}") {
             let (public, internal) = self.reach();
             let pos = self.pos();
+            let required = !matches!(self.peek_at(1), Tok::P(":")) && self.eat_kw(REQUIRED);
             let field = self.ident()?;
             self.want(":")?;
             let ty = self.ty()?;
             let default = if self.eat("=") {
+                if required {
+                    return err(pos, "a `required` field cannot have a default");
+                }
                 Some(self.expr(false)?)
             } else {
                 None
@@ -499,6 +504,7 @@ impl Parser {
                 ty,
                 public,
                 internal,
+                required,
                 default,
                 pos,
                 doc: String::new(),

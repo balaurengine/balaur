@@ -226,10 +226,17 @@ pub(crate) struct Field {
     pub public: bool,
     /// `internal`: every file of its package may name it.
     pub internal: bool,
+    pub required: bool,
     pub default: Option<Expr>,
     pub pos: Pos,
     /// The `///` lines above it, as one line.
     pub doc: String,
+}
+
+impl Field {
+    pub(crate) fn may_omit(&self) -> bool {
+        self.default.is_some() || (!self.required && matches!(self.ty, Ty::Optional(_) | Ty::Any))
+    }
 }
 
 #[derive(Clone, Debug)]

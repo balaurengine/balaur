@@ -155,12 +155,10 @@ impl Lowering<'_> {
                 let fields = fields
                     .iter()
                     .map(|field| {
-                        let required = field.default.is_none()
-                            && !matches!(field.ty, Ty::Any | Ty::Optional(_));
                         Ok(list(vec![
                             text(&field.name),
                             self.shape(&field.ty, stack)?,
-                            at(ExprKind::Bool(required)),
+                            at(ExprKind::Bool(!field.may_omit())),
                             // copy: The generated decoder holds the struct's literal default.
                             field.default.clone().unwrap_or_else(|| at(ExprKind::Nil)),
                         ]))
@@ -206,6 +204,7 @@ fn field_decl(name: &str, ty: Ty) -> Field {
         ty,
         public: true,
         internal: false,
+        required: false,
         default: None,
         pos: Pos::default(),
         doc: String::new(),
