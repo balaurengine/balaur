@@ -65,7 +65,7 @@ impl Term {
         }
     }
 
-    fn names(&self, name: &str) -> bool {
+    pub(super) fn names(&self, name: &str) -> bool {
         match self {
             Self::Name(other) => name == other,
             Self::Field(base, _) | Self::Len(base) => base.names(name),
@@ -74,7 +74,7 @@ impl Term {
         }
     }
 
-    fn relation_operand(expr: &Expr, sites: &Sites) -> Option<Self> {
+    pub(super) fn relation_operand(expr: &Expr, sites: &Sites) -> Option<Self> {
         if let ExprKind::Method(base, name, args) = &expr.kind
             && name == methods::LEN
             && args.is_empty()
@@ -230,25 +230,25 @@ impl State {
     pub(super) fn range(
         &mut self,
         var: &str,
-        from: &Expr,
-        to: &Expr,
-        sites: &Sites,
+        minimum: i64,
+        limit: i64,
+        measured_end: Option<Term>,
         starts_at_from: bool,
     ) {
         let term = Term::Name(var.into());
-        if let Some(Term::Int(to)) = Term::resolved(to, sites) {
+        if limit != i64::MAX {
             self.facts
-                .push(Fact::Compare(term.clone(), BinOp::Lt, Term::Int(to)));
+                .push(Fact::Compare(term.clone(), BinOp::Lt, Term::Int(limit)));
         }
-        if starts_at_from && let Some(Term::Int(from)) = Term::resolved(from, sites) {
+        if let Some(length) = measured_end {
             self.facts
-                .push(Fact::Compare(Term::Int(from), BinOp::Le, term));
+                .push(Fact::Compare(term.clone(), BinOp::Lt, length));
         }
-        if let (Some(Term::Int(from)), Some(Term::Int(to))) =
-            (Term::resolved(from, sites), Term::resolved(to, sites))
-        {
-            self.reachable = from < to;
+        if starts_at_from && minimum != i64::MIN {
+            self.facts
+                .push(Fact::Compare(Term::Int(minimum), BinOp::Le, term));
         }
+        self.reachable &= minimum < limit;
     }
 
     fn presence(&self, term: &Term) -> Option<bool> {
@@ -358,6 +358,11 @@ impl State {
     fn integer(&self, expr: &Expr, sites: &Sites) -> Option<i64> {
         let (low, high) = self.interval(&Term::resolved(expr, sites)?);
         (low == high).then_some(low)
+    }
+
+    pub(super) fn integer_bounds(&self, expr: &Expr, sites: &Sites) -> (i64, i64) {
+        Term::relation_operand(expr, sites)
+            .map_or((i64::MIN, i64::MAX), |term| self.interval(&term))
     }
 
     pub(super) fn excludes(&self, expr: &Expr, number: i64, sites: &Sites) -> Option<bool> {

@@ -181,7 +181,7 @@
     },
     "scripts/model.bs": {
       "invalid-node": 12,
-      "list-bounds": 2,
+      "list-bounds": 1,
       "optional-unwrap": 4
     },
     "scripts/modelmaterial.bs": {

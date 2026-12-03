@@ -239,28 +239,7 @@ impl Check<'_> {
                 from,
                 to,
                 body,
-            } => {
-                self.expr(from, state);
-                self.expr(to, state);
-                let writes = self.sites.loop_writes.get(&stmt.pos);
-                if let Some(writes) = writes {
-                    for name in writes {
-                        if name != var {
-                            state.forget(name);
-                        }
-                    }
-                } else {
-                    state.clear();
-                }
-                let mut entered = state.clone();
-                entered.forget(var);
-                let starts_at_from = self
-                    .sites
-                    .checks
-                    .contains(&(stmt.pos, Site::StableLoopCounter));
-                entered.range(var, from, to, self.sites, starts_at_from);
-                self.block(body, &mut entered);
-            }
+            } => self.counted_loop(stmt.pos, var, from, to, body, state),
             StmtKind::ForEach { items, body, .. } => {
                 self.expr(items, state);
                 state.clear();
@@ -278,6 +257,43 @@ impl Check<'_> {
             }
             StmtKind::Break | StmtKind::Continue => state.reachable = false,
         }
+    }
+
+    fn counted_loop(
+        &mut self,
+        pos: Pos,
+        var: &str,
+        from: &Expr,
+        to: &Expr,
+        body: &Block,
+        state: &mut State,
+    ) {
+        self.expr(from, state);
+        let (minimum, _) = state.integer_bounds(from, self.sites);
+        self.expr(to, state);
+        let (_, limit) = state.integer_bounds(to, self.sites);
+        let writes = self.sites.loop_writes.get(&pos);
+        let measured_end = writes
+            .filter(|_| self.site(to, Site::ListLen))
+            .and_then(|writes| {
+                Term::relation_operand(to, self.sites).filter(|length| {
+                    !length.names(var) && !writes.iter().any(|name| length.names(name))
+                })
+            });
+        if let Some(writes) = writes {
+            for name in writes {
+                if name != var {
+                    state.forget(name);
+                }
+            }
+        } else {
+            state.clear();
+        }
+        let mut entered = state.clone();
+        entered.forget(var);
+        let starts_at_from = self.sites.checks.contains(&(pos, Site::StableLoopCounter));
+        entered.range(var, minimum, limit, measured_end, starts_at_from);
+        self.block(body, &mut entered);
     }
 
     fn assign(

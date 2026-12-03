@@ -821,3 +821,49 @@ fn counted_loops_keep_bounds_when_their_calls_only_read() {
 ";
     assert!(findings(source).is_empty());
 }
+
+#[test]
+fn counted_loops_use_the_bounds_captured_when_entering_the_loop() {
+    let source = r"pub fn guarded(rows: [int], start: int) -> int {
+    if start < 0 { return 0; }
+    let sum = 0;
+    for i in start..rows.len() {
+        sum += rows[i];
+    }
+    sum
+}
+pub fn unguarded(rows: [int], start: int) -> int {
+    let sum = 0;
+    for i in start..rows.len() {
+        sum += rows[i];
+    }
+    sum
+}
+pub fn resized(rows: [int], start: int) -> int {
+    if start < 0 { return 0; }
+    let sum = 0;
+    for i in start..rows.len() {
+        if rows.len() == 0 { return sum; }
+        rows.pop();
+        sum += rows[i];
+    }
+    sum
+}
+pub fn rebound_during_end(rows: [int]) -> int {
+    let start = -1;
+    let sum = 0;
+    for i in start..(if true { start = 0; rows.len() } else { 0 }) {
+        sum += rows[i];
+    }
+    sum
+}
+";
+    assert_eq!(
+        findings(source),
+        [
+            (12, LIST_BOUNDS, false),
+            (22, LIST_BOUNDS, false),
+            (30, LIST_BOUNDS, false),
+        ]
+    );
+}
