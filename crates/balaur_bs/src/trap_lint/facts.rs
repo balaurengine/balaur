@@ -122,11 +122,19 @@ impl State {
         self.facts.clear();
     }
 
-    pub(super) fn write_heap(&mut self) {
-        // Heap writes cannot replace a node handle already held in a local slot.
+    pub(super) fn write_heap(&mut self, preserves_lengths: bool) {
         self.writes += 1;
-        self.facts
-            .retain(|fact| matches!(fact, Fact::Valid(Term::Name(_), _)));
+        let local_length =
+            |term: &Term| matches!(term, Term::Len(base) if matches!(**base, Term::Name(_)));
+        let stable =
+            |term: &Term| matches!(term, Term::Int(_) | Term::Name(_)) || local_length(term);
+        self.facts.retain(|fact| match fact {
+            Fact::Valid(Term::Name(_), _) => true,
+            Fact::Compare(left, _, right) if preserves_lengths => {
+                local_length(left) && stable(right) || stable(left) && local_length(right)
+            }
+            _ => false,
+        });
     }
 
     pub(super) fn forget(&mut self, name: &str) {
@@ -155,6 +163,12 @@ impl State {
         let present = self.present(value);
         let valid = self.valid(value);
         let length = literal_length(value);
+        let shared_list = sites
+            .checks
+            .contains(&(value.pos, Site::ListBinding))
+            .then(|| Term::of(value))
+            .flatten()
+            .filter(|shared| !shared.names(name));
         let constructed_nonempty = self.constructed_nonempty(value, sites);
         let integer = self.integer(value, sites);
         let measured = Term::relation_operand(value, sites)
@@ -182,6 +196,13 @@ impl State {
                 Term::Len(Box::new(term.clone())),
                 BinOp::Eq,
                 Term::Int(length),
+            ));
+        }
+        if let Some(shared) = shared_list {
+            self.facts.push(Fact::Compare(
+                Term::Len(Box::new(term.clone())),
+                BinOp::Eq,
+                Term::Len(Box::new(shared)),
             ));
         }
         if let Some(nonempty) = constructed_nonempty {

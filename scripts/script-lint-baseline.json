@@ -113,11 +113,11 @@
     },
     "scripts/geometry.bs": {
       "invalid-node": 4,
-      "list-bounds": 80
+      "list-bounds": 79
     },
     "scripts/gizmo.bs": {
       "invalid-node": 10,
-      "list-bounds": 202,
+      "list-bounds": 187,
       "optional-unwrap": 1
     },
     "scripts/gizmo2d.bs": {
@@ -385,7 +385,7 @@
       "invalid-node": 2
     },
     "scripts/polyfill.bs": {
-      "list-bounds": 20
+      "list-bounds": 19
     },
     "scripts/polygon.bs": {
       "invalid-node": 4,
@@ -426,7 +426,7 @@
     },
     "scripts/selection.bs": {
       "invalid-node": 1,
-      "list-bounds": 22
+      "list-bounds": 21
     },
     "scripts/selftest.bs": {
       "optional-unwrap": 2
@@ -454,7 +454,7 @@
     },
     "scripts/startstates.bs": {
       "invalid-node": 2,
-      "list-bounds": 7
+      "list-bounds": 5
     },
     "scripts/statemachine.bs": {
       "ignored-failure-result": 1,
@@ -528,7 +528,7 @@
     "scripts/tests/viewport_checks.bs": {
       "integer-division": 2,
       "invalid-node": 10,
-      "list-bounds": 78,
+      "list-bounds": 76,
       "optional-unwrap": 7
     },
     "scripts/textedit.bs": {
@@ -573,7 +573,7 @@
       "ignored-failure-result": 2,
       "integer-division": 2,
       "invalid-node": 3,
-      "list-bounds": 66
+      "list-bounds": 59
     },
     "scripts/viewer.bs": {
       "ignored-failure-result": 4,

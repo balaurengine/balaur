@@ -82,6 +82,8 @@ that the node is live. Freeing a local handle marks it dead. A component
 write checks its captured node after evaluating the value. Script heap
 writes keep liveness facts for local handles. Reading a map's keys or
 values, or inspecting an `any`, keeps existing guards in scope.
+Local list aliases share length guards. Assigning an element leaves a local
+list's length alone, while resizing clears its bounds facts.
 Calls with unknown effects and suspension clear facts,
 so a guard in a helper or an invariant across containers can still produce
 a finding.

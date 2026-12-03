@@ -60,6 +60,7 @@ pub(crate) enum Site {
     ListInsert,
     ListPop,
     ListLen,
+    ListBinding,
     StringSplit,
     StringChars,
     StringLen,
@@ -322,7 +323,7 @@ impl Check<'_> {
             let same_key = before_value == state.writes;
             let map_set = self.sites.checks.contains(&(pos, Site::MapSet));
             if map_set || self.sites.checks.contains(&(pos, Site::ScriptMemoryWrite)) {
-                state.write_heap();
+                state.write_heap(true);
             } else {
                 state.clear();
             }
@@ -530,7 +531,7 @@ impl Check<'_> {
             return;
         }
         if self.site(expr, Site::ListPop) || self.site(expr, Site::ScriptMemoryWrite) {
-            state.write_heap();
+            state.write_heap(false);
         } else if ![
             Site::OptionalUnwrap,
             Site::MapHas,
@@ -584,7 +585,7 @@ impl Check<'_> {
         if safe == Some(false) {
             state.reachable = false;
         }
-        state.write_heap();
+        state.write_heap(false);
     }
 
     fn component(&mut self, expr: &Expr, receiver: &Expr, state: &State) {

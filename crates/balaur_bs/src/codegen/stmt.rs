@@ -80,6 +80,7 @@ impl FnGen<'_> {
                 format!("`{name}` would hold nothing: the right side returns no value"),
             );
         }
+        self.trap_list_binding(init, &t);
         let lv = self.alloc(&t);
         self.own(&lv);
         self.set_owned(&lv);
@@ -133,6 +134,7 @@ impl FnGen<'_> {
                 self.coerce(&t, &lv.ty, pos)?;
             } else {
                 self.expr_as(value, &lv.ty)?;
+                self.trap_list_binding(value, &lv.ty);
             }
             self.set_owned(&lv);
             return Ok(());
@@ -198,6 +200,12 @@ impl FnGen<'_> {
             self.release(r);
         }
         Ok(())
+    }
+
+    fn trap_list_binding(&self, value: &Expr, ty: &Ty) {
+        if matches!(ty, Ty::Array(_)) && matches!(value.kind, ExprKind::Var(_)) {
+            self.trap_site(value.pos, crate::trap_lint::Site::ListBinding);
+        }
     }
 
     fn assign_component(

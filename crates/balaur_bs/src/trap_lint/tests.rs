@@ -737,3 +737,53 @@ pub fn removed_through_any(rows: {str: int}, data: any) -> int {
         [(11, OPTIONAL_UNWRAP, false), (16, OPTIONAL_UNWRAP, false)]
     );
 }
+
+#[test]
+fn list_aliases_share_length_guards_until_a_binding_or_list_changes() {
+    let source = r"pub fn guarded(rows: [int]) -> int {
+    let alias = rows;
+    if rows.len() < 2 { return 0; }
+    alias[1]
+}
+pub fn assigned(rows: [int]) -> int {
+    let alias: [int] = [];
+    if rows.len() == 0 { return 0; }
+    alias = rows;
+    alias[0]
+}
+pub fn resized(rows: [int]) -> int {
+    let alias = rows;
+    if rows.len() == 0 { return 0; }
+    rows.pop();
+    alias[0]
+}
+pub fn rebound(rows: [int]) -> int {
+    let live = rows;
+    let alias = live;
+    live = [];
+    if alias.len() == 0 { return 0; }
+    live[0]
+}
+";
+    assert_eq!(
+        findings(source),
+        [(16, LIST_BOUNDS, false), (23, LIST_BOUNDS, true)]
+    );
+}
+
+#[test]
+fn replacing_entries_keeps_outer_list_lengths_but_forgets_nested_lengths() {
+    let source = r"pub fn replaced() -> int {
+    let rows = [1];
+    let held = rows;
+    rows[0] = 2;
+    held[0]
+}
+pub fn nested(rows: [[int]]) -> int {
+    if rows.len() == 0 || rows[0].len() == 0 { return 0; }
+    rows[0] = [];
+    rows[0][0]
+}
+";
+    assert_eq!(findings(source), [(10, LIST_BOUNDS, false)]);
+}
