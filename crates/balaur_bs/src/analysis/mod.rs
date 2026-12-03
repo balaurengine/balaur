@@ -147,16 +147,14 @@ impl Analysis {
         let at = scan::offset(&self.src, line, col);
         let ctx = scan::context(&self.src, at);
         let (cut, partial) = match &ctx {
-            Context::Member(_, p) | Context::Path(_, p) => (
-                p.len() + 1 + usize::from(matches!(ctx, Context::Path(..))),
-                p.clone(),
-            ),
+            Context::Member(_, p, cut) => (p.len() + cut, p.clone()),
+            Context::Path(_, p) => (p.len() + 2, p.clone()),
             Context::Name(p) => (p.len(), p.clone()),
         };
         let prog = self.program(at, cut).unwrap_or_default();
         let scope = scope::at(&prog, &self.host, Pos { line, col });
         let mut out = match &ctx {
-            Context::Member(recv, _) => crate::parse::parse_expr(recv)
+            Context::Member(recv, _, _) => crate::parse::parse_expr(recv)
                 .ok()
                 .and_then(|e| scope.resolve(&e))
                 .map(|r| scope.members(&r))
@@ -252,8 +250,8 @@ impl Analysis {
         let (prog, word, start) = self.word(line, col)?;
         let scope = scope::at(&prog, &self.host, Pos { line, col });
         let head = &self.src[..start];
-        if let Some(recv) = head.strip_suffix('.') {
-            let r = scope.resolve(&crate::parse::parse_expr(scan::receiver(recv)).ok()?)?;
+        if let Some((recv, _)) = scan::member_receiver(head) {
+            let r = scope.resolve(&crate::parse::parse_expr(&recv).ok()?)?;
             let Recv::Ty(crate::Ty::Struct(s)) = r else {
                 return None;
             };
@@ -303,8 +301,8 @@ impl Analysis {
             return Some(fn_signature(f));
         }
         let scope = scope::at(&prog, &self.host, Pos { line, col });
-        if let Some(recv) = head.strip_suffix('.') {
-            let r = scope.resolve(&crate::parse::parse_expr(scan::receiver(recv)).ok()?)?;
+        if let Some((recv, _)) = scan::member_receiver(head) {
+            let r = scope.resolve(&crate::parse::parse_expr(&recv).ok()?)?;
             return scope
                 .members(&r)
                 .into_iter()
@@ -359,6 +357,7 @@ fn constant_detail(key: &str, v: &crate::Literal) -> String {
         L::Float(x) => format!("{key}: float = {x:?}"),
         L::Bool(b) => format!("{key}: bool = {b}"),
         L::Str(t) => format!("{key}: str = {t:?}"),
+        L::Vec2([x, y]) => format!("{key}: Vec2 = vec2({x:?}, {y:?})"),
     }
 }
 

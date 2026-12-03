@@ -1001,6 +1001,10 @@
   },
   "bs": {
     "constants": {
+      "Vec2::ZERO": [
+        0.0,
+        0.0
+      ],
       "animation::ADVANCE_MODE_AUTO": "auto",
       "animation::ADVANCE_MODE_DISABLED": "disabled",
       "animation::ADVANCE_MODE_ENABLED": "enabled",
@@ -1091,6 +1095,123 @@
       "apple::EVENT_SIGNED_IN": "signed_in",
       "apple::EVENT_UNSUPPORTED": "unsupported",
       "audio::EVENT_SOUND_FINISHED": "sound_finished",
+      "component::ANIMATION": "animation",
+      "component::ARTICULATION2D": "articulation2d",
+      "component::ARTICULATION3D": "articulation3d",
+      "component::BINDINGS": "bindings",
+      "component::BODY2D": "body2d",
+      "component::BODY3D": "body3d",
+      "component::BONE2D": "bone2d",
+      "component::BONE3D": "bone3d",
+      "component::BOOLEAN2D": "boolean2d",
+      "component::BOOLEAN3D": "boolean3d",
+      "component::BREAKABLE_JOINT2D": "breakable_joint2d",
+      "component::BREAKABLE_JOINT3D": "breakable_joint3d",
+      "component::CAMERA2D": "camera2d",
+      "component::CAMERA3D": "camera3d",
+      "component::CHARACTER2D": "character2d",
+      "component::CHARACTER3D": "character3d",
+      "component::COLLIDER2D": "collider2d",
+      "component::COLLIDER3D": "collider3d",
+      "component::CONVEX_DECOMPOSITION2D": "convex_decomposition2d",
+      "component::CONVEX_DECOMPOSITION3D": "convex_decomposition3d",
+      "component::DEBUG_DRAW": "debug_draw",
+      "component::DROP_SHADOW2D": "drop_shadow2d",
+      "component::ENVIRONMENT": "environment",
+      "component::FOLLOW2D": "follow2d",
+      "component::FOLLOW3D": "follow3d",
+      "component::GENERIC_JOINT2D": "generic_joint2d",
+      "component::GENERIC_JOINT3D": "generic_joint3d",
+      "component::JOINT2D": "joint2d",
+      "component::JOINT3D": "joint3d",
+      "component::LIGHT2D": "light2d",
+      "component::LIGHT3D": "light3d",
+      "component::LINE2D": "line2d",
+      "component::LISTENER": "listener",
+      "component::MATERIAL": "material",
+      "component::MESH": "mesh",
+      "component::MESH_COLLIDER2D": "mesh_collider2d",
+      "component::MESH_COLLIDER3D": "mesh_collider3d",
+      "component::META": "meta",
+      "component::MODIFIER2D": "modifier2d",
+      "component::MODIFIER3D": "modifier3d",
+      "component::MULTIMESH2D": "multimesh2d",
+      "component::MULTIMESH3D": "multimesh3d",
+      "component::OCCLUDER2D": "occluder2d",
+      "component::PARTICLES2D": "particles2d",
+      "component::PARTICLES3D": "particles3d",
+      "component::POLYGON": "polygon",
+      "component::RAGDOLL": "ragdoll",
+      "component::REFLECTION_PROBE": "reflection_probe",
+      "component::ROPE_JOINT2D": "rope_joint2d",
+      "component::ROPE_JOINT3D": "rope_joint3d",
+      "component::SCENE_ROWS": "scene_rows",
+      "component::SCREEN_NOTIFIER2D": "screen_notifier2d",
+      "component::SHAPE2D": "shape2d",
+      "component::SHAPE3D": "shape3d",
+      "component::SHORTCUTS": "shortcuts",
+      "component::SOFTBODY2D": "softbody2d",
+      "component::SOFTBODY3D": "softbody3d",
+      "component::SOFT_CIRCLE2D": "soft_circle2d",
+      "component::SOFT_CLOTH_TUBE3D": "soft_cloth_tube3d",
+      "component::SOFT_COLLISION2D": "soft_collision2d",
+      "component::SOFT_COLLISION3D": "soft_collision3d",
+      "component::SOFT_CUSTOM2D": "soft_custom2d",
+      "component::SOFT_CUSTOM3D": "soft_custom3d",
+      "component::SOFT_GRID2D": "soft_grid2d",
+      "component::SOFT_GRID3D": "soft_grid3d",
+      "component::SOFT_OUTLINE2D": "soft_outline2d",
+      "component::SOFT_POLYLINE2D": "soft_polyline2d",
+      "component::SOFT_ROPE2D": "soft_rope2d",
+      "component::SOFT_ROPE3D": "soft_rope3d",
+      "component::SOFT_SKIN2D": "soft_skin2d",
+      "component::SOFT_SKIN3D": "soft_skin3d",
+      "component::SOFT_SPHERE3D": "soft_sphere3d",
+      "component::SOFT_VOLUMETRIC2D": "soft_volumetric2d",
+      "component::SOFT_VOLUMETRIC3D": "soft_volumetric3d",
+      "component::SOUND": "sound",
+      "component::SPRING_JOINT2D": "spring_joint2d",
+      "component::SPRING_JOINT3D": "spring_joint3d",
+      "component::SPRITE": "sprite",
+      "component::STATES": "states",
+      "component::STATE_MACHINE": "state_machine",
+      "component::TEXT2D": "text2d",
+      "component::TEXT3D": "text3d",
+      "component::TILEMAP": "tilemap",
+      "component::TILE_COLLISION": "tile_collision",
+      "component::TILE_SHAPES": "tile_shapes",
+      "component::TIMER": "timer",
+      "component::TOUCH_BUTTON": "touch_button",
+      "component::TOUCH_STICK": "touch_stick",
+      "component::TRANSFORM": "transform",
+      "component::VEHICLE3D": "vehicle3d",
+      "component::WHEEL3D": "wheel3d",
+      "component::WIDGET": "widget",
+      "component::WIDGET_BOX": "widget_box",
+      "component::WIDGET_BUTTON": "widget_button",
+      "component::WIDGET_CHECK": "widget_check",
+      "component::WIDGET_CHILD": "widget_child",
+      "component::WIDGET_CODE": "widget_code",
+      "component::WIDGET_COLOR_PICKER": "widget_color_picker",
+      "component::WIDGET_DROPDOWN": "widget_dropdown",
+      "component::WIDGET_FIELD": "widget_field",
+      "component::WIDGET_FOLD": "widget_fold",
+      "component::WIDGET_GRAPH": "widget_graph",
+      "component::WIDGET_GRID": "widget_grid",
+      "component::WIDGET_IMAGE": "widget_image",
+      "component::WIDGET_LAYOUT": "widget_layout",
+      "component::WIDGET_LIST": "widget_list",
+      "component::WIDGET_MENU": "widget_menu",
+      "component::WIDGET_PIN": "widget_pin",
+      "component::WIDGET_RANGE": "widget_range",
+      "component::WIDGET_ROWS": "widget_rows",
+      "component::WIDGET_SCROLL": "widget_scroll",
+      "component::WIDGET_SEPARATOR": "widget_separator",
+      "component::WIDGET_SHORTCUT": "widget_shortcut",
+      "component::WIDGET_TABLE": "widget_table",
+      "component::WIDGET_TABS": "widget_tabs",
+      "component::WIDGET_TEXT": "widget_text",
+      "component::WIDGET_WINDOW": "widget_window",
       "debugger::CONTINUE": "continue",
       "debugger::STEP_INTO": "into",
       "debugger::STEP_OUT": "out",
@@ -27935,6 +28056,23 @@
   ],
   "modules": [
     {
+      "acts_on": {},
+      "components": [],
+      "constants": [
+        {
+          "name": "ZERO",
+          "value": "vec2(0.0, 0.0)"
+        }
+      ],
+      "doc": "",
+      "docs": {},
+      "editor": [],
+      "functions": [],
+      "methods": {},
+      "name": "Vec2",
+      "signatures": {}
+    },
+    {
       "acts_on": {
         "add_clip": [
           "animation"
@@ -28689,6 +28827,487 @@
         "user_agent": "() -> str?",
         "visible": "() -> bool"
       }
+    },
+    {
+      "acts_on": {},
+      "components": [],
+      "constants": [
+        {
+          "name": "TRANSFORM",
+          "value": "\"transform\""
+        },
+        {
+          "name": "BONE2D",
+          "value": "\"bone2d\""
+        },
+        {
+          "name": "BONE3D",
+          "value": "\"bone3d\""
+        },
+        {
+          "name": "STATES",
+          "value": "\"states\""
+        },
+        {
+          "name": "TIMER",
+          "value": "\"timer\""
+        },
+        {
+          "name": "BINDINGS",
+          "value": "\"bindings\""
+        },
+        {
+          "name": "META",
+          "value": "\"meta\""
+        },
+        {
+          "name": "MODIFIER2D",
+          "value": "\"modifier2d\""
+        },
+        {
+          "name": "MODIFIER3D",
+          "value": "\"modifier3d\""
+        },
+        {
+          "name": "ANIMATION",
+          "value": "\"animation\""
+        },
+        {
+          "name": "STATE_MACHINE",
+          "value": "\"state_machine\""
+        },
+        {
+          "name": "SOUND",
+          "value": "\"sound\""
+        },
+        {
+          "name": "LISTENER",
+          "value": "\"listener\""
+        },
+        {
+          "name": "TOUCH_BUTTON",
+          "value": "\"touch_button\""
+        },
+        {
+          "name": "TOUCH_STICK",
+          "value": "\"touch_stick\""
+        },
+        {
+          "name": "RAGDOLL",
+          "value": "\"ragdoll\""
+        },
+        {
+          "name": "FOLLOW3D",
+          "value": "\"follow3d\""
+        },
+        {
+          "name": "BODY3D",
+          "value": "\"body3d\""
+        },
+        {
+          "name": "MESH_COLLIDER3D",
+          "value": "\"mesh_collider3d\""
+        },
+        {
+          "name": "CONVEX_DECOMPOSITION3D",
+          "value": "\"convex_decomposition3d\""
+        },
+        {
+          "name": "COLLIDER3D",
+          "value": "\"collider3d\""
+        },
+        {
+          "name": "ROPE_JOINT3D",
+          "value": "\"rope_joint3d\""
+        },
+        {
+          "name": "SPRING_JOINT3D",
+          "value": "\"spring_joint3d\""
+        },
+        {
+          "name": "GENERIC_JOINT3D",
+          "value": "\"generic_joint3d\""
+        },
+        {
+          "name": "ARTICULATION3D",
+          "value": "\"articulation3d\""
+        },
+        {
+          "name": "BREAKABLE_JOINT3D",
+          "value": "\"breakable_joint3d\""
+        },
+        {
+          "name": "JOINT3D",
+          "value": "\"joint3d\""
+        },
+        {
+          "name": "SOFT_GRID3D",
+          "value": "\"soft_grid3d\""
+        },
+        {
+          "name": "SOFT_SPHERE3D",
+          "value": "\"soft_sphere3d\""
+        },
+        {
+          "name": "SOFT_CLOTH_TUBE3D",
+          "value": "\"soft_cloth_tube3d\""
+        },
+        {
+          "name": "SOFT_ROPE3D",
+          "value": "\"soft_rope3d\""
+        },
+        {
+          "name": "SOFT_VOLUMETRIC3D",
+          "value": "\"soft_volumetric3d\""
+        },
+        {
+          "name": "SOFT_CUSTOM3D",
+          "value": "\"soft_custom3d\""
+        },
+        {
+          "name": "SOFT_COLLISION3D",
+          "value": "\"soft_collision3d\""
+        },
+        {
+          "name": "SOFT_SKIN3D",
+          "value": "\"soft_skin3d\""
+        },
+        {
+          "name": "SOFTBODY3D",
+          "value": "\"softbody3d\""
+        },
+        {
+          "name": "CHARACTER3D",
+          "value": "\"character3d\""
+        },
+        {
+          "name": "VEHICLE3D",
+          "value": "\"vehicle3d\""
+        },
+        {
+          "name": "WHEEL3D",
+          "value": "\"wheel3d\""
+        },
+        {
+          "name": "FOLLOW2D",
+          "value": "\"follow2d\""
+        },
+        {
+          "name": "TILE_SHAPES",
+          "value": "\"tile_shapes\""
+        },
+        {
+          "name": "TILE_COLLISION",
+          "value": "\"tile_collision\""
+        },
+        {
+          "name": "BODY2D",
+          "value": "\"body2d\""
+        },
+        {
+          "name": "MESH_COLLIDER2D",
+          "value": "\"mesh_collider2d\""
+        },
+        {
+          "name": "CONVEX_DECOMPOSITION2D",
+          "value": "\"convex_decomposition2d\""
+        },
+        {
+          "name": "COLLIDER2D",
+          "value": "\"collider2d\""
+        },
+        {
+          "name": "ROPE_JOINT2D",
+          "value": "\"rope_joint2d\""
+        },
+        {
+          "name": "SPRING_JOINT2D",
+          "value": "\"spring_joint2d\""
+        },
+        {
+          "name": "GENERIC_JOINT2D",
+          "value": "\"generic_joint2d\""
+        },
+        {
+          "name": "ARTICULATION2D",
+          "value": "\"articulation2d\""
+        },
+        {
+          "name": "BREAKABLE_JOINT2D",
+          "value": "\"breakable_joint2d\""
+        },
+        {
+          "name": "JOINT2D",
+          "value": "\"joint2d\""
+        },
+        {
+          "name": "SOFT_GRID2D",
+          "value": "\"soft_grid2d\""
+        },
+        {
+          "name": "SOFT_CIRCLE2D",
+          "value": "\"soft_circle2d\""
+        },
+        {
+          "name": "SOFT_ROPE2D",
+          "value": "\"soft_rope2d\""
+        },
+        {
+          "name": "SOFT_OUTLINE2D",
+          "value": "\"soft_outline2d\""
+        },
+        {
+          "name": "SOFT_POLYLINE2D",
+          "value": "\"soft_polyline2d\""
+        },
+        {
+          "name": "SOFT_VOLUMETRIC2D",
+          "value": "\"soft_volumetric2d\""
+        },
+        {
+          "name": "SOFT_CUSTOM2D",
+          "value": "\"soft_custom2d\""
+        },
+        {
+          "name": "SOFT_COLLISION2D",
+          "value": "\"soft_collision2d\""
+        },
+        {
+          "name": "SOFT_SKIN2D",
+          "value": "\"soft_skin2d\""
+        },
+        {
+          "name": "SOFTBODY2D",
+          "value": "\"softbody2d\""
+        },
+        {
+          "name": "CHARACTER2D",
+          "value": "\"character2d\""
+        },
+        {
+          "name": "SHAPE3D",
+          "value": "\"shape3d\""
+        },
+        {
+          "name": "SHAPE2D",
+          "value": "\"shape2d\""
+        },
+        {
+          "name": "LINE2D",
+          "value": "\"line2d\""
+        },
+        {
+          "name": "SPRITE",
+          "value": "\"sprite\""
+        },
+        {
+          "name": "POLYGON",
+          "value": "\"polygon\""
+        },
+        {
+          "name": "CAMERA3D",
+          "value": "\"camera3d\""
+        },
+        {
+          "name": "CAMERA2D",
+          "value": "\"camera2d\""
+        },
+        {
+          "name": "LIGHT2D",
+          "value": "\"light2d\""
+        },
+        {
+          "name": "LIGHT3D",
+          "value": "\"light3d\""
+        },
+        {
+          "name": "ENVIRONMENT",
+          "value": "\"environment\""
+        },
+        {
+          "name": "REFLECTION_PROBE",
+          "value": "\"reflection_probe\""
+        },
+        {
+          "name": "OCCLUDER2D",
+          "value": "\"occluder2d\""
+        },
+        {
+          "name": "DROP_SHADOW2D",
+          "value": "\"drop_shadow2d\""
+        },
+        {
+          "name": "BOOLEAN3D",
+          "value": "\"boolean3d\""
+        },
+        {
+          "name": "BOOLEAN2D",
+          "value": "\"boolean2d\""
+        },
+        {
+          "name": "MULTIMESH3D",
+          "value": "\"multimesh3d\""
+        },
+        {
+          "name": "MULTIMESH2D",
+          "value": "\"multimesh2d\""
+        },
+        {
+          "name": "MESH",
+          "value": "\"mesh\""
+        },
+        {
+          "name": "MATERIAL",
+          "value": "\"material\""
+        },
+        {
+          "name": "TEXT2D",
+          "value": "\"text2d\""
+        },
+        {
+          "name": "TEXT3D",
+          "value": "\"text3d\""
+        },
+        {
+          "name": "TILEMAP",
+          "value": "\"tilemap\""
+        },
+        {
+          "name": "PARTICLES2D",
+          "value": "\"particles2d\""
+        },
+        {
+          "name": "PARTICLES3D",
+          "value": "\"particles3d\""
+        },
+        {
+          "name": "SCREEN_NOTIFIER2D",
+          "value": "\"screen_notifier2d\""
+        },
+        {
+          "name": "DEBUG_DRAW",
+          "value": "\"debug_draw\""
+        },
+        {
+          "name": "WIDGET_CODE",
+          "value": "\"widget_code\""
+        },
+        {
+          "name": "WIDGET_TABLE",
+          "value": "\"widget_table\""
+        },
+        {
+          "name": "WIDGET_WINDOW",
+          "value": "\"widget_window\""
+        },
+        {
+          "name": "WIDGET_SEPARATOR",
+          "value": "\"widget_separator\""
+        },
+        {
+          "name": "WIDGET_MENU",
+          "value": "\"widget_menu\""
+        },
+        {
+          "name": "WIDGET_COLOR_PICKER",
+          "value": "\"widget_color_picker\""
+        },
+        {
+          "name": "WIDGET_RANGE",
+          "value": "\"widget_range\""
+        },
+        {
+          "name": "WIDGET_FIELD",
+          "value": "\"widget_field\""
+        },
+        {
+          "name": "WIDGET_SCROLL",
+          "value": "\"widget_scroll\""
+        },
+        {
+          "name": "WIDGET_IMAGE",
+          "value": "\"widget_image\""
+        },
+        {
+          "name": "WIDGET_LIST",
+          "value": "\"widget_list\""
+        },
+        {
+          "name": "WIDGET_DROPDOWN",
+          "value": "\"widget_dropdown\""
+        },
+        {
+          "name": "WIDGET_CHECK",
+          "value": "\"widget_check\""
+        },
+        {
+          "name": "WIDGET_ROWS",
+          "value": "\"widget_rows\""
+        },
+        {
+          "name": "WIDGET_BUTTON",
+          "value": "\"widget_button\""
+        },
+        {
+          "name": "WIDGET_TEXT",
+          "value": "\"widget_text\""
+        },
+        {
+          "name": "WIDGET_LAYOUT",
+          "value": "\"widget_layout\""
+        },
+        {
+          "name": "WIDGET_GRID",
+          "value": "\"widget_grid\""
+        },
+        {
+          "name": "WIDGET_FOLD",
+          "value": "\"widget_fold\""
+        },
+        {
+          "name": "WIDGET_TABS",
+          "value": "\"widget_tabs\""
+        },
+        {
+          "name": "WIDGET_BOX",
+          "value": "\"widget_box\""
+        },
+        {
+          "name": "WIDGET_CHILD",
+          "value": "\"widget_child\""
+        },
+        {
+          "name": "WIDGET_SHORTCUT",
+          "value": "\"widget_shortcut\""
+        },
+        {
+          "name": "WIDGET_GRAPH",
+          "value": "\"widget_graph\""
+        },
+        {
+          "name": "WIDGET_PIN",
+          "value": "\"widget_pin\""
+        },
+        {
+          "name": "SHORTCUTS",
+          "value": "\"shortcuts\""
+        },
+        {
+          "name": "SCENE_ROWS",
+          "value": "\"scene_rows\""
+        },
+        {
+          "name": "WIDGET",
+          "value": "\"widget\""
+        }
+      ],
+      "doc": "",
+      "docs": {},
+      "editor": [],
+      "functions": [],
+      "methods": {},
+      "name": "component",
+      "signatures": {}
     },
     {
       "acts_on": {},

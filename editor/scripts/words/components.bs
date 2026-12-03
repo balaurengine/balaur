@@ -19,7 +19,6 @@ internal const POSITION: str = "position";
 internal const SHAPE2D: str = "shape2d";
 internal const SHAPE3D: str = "shape3d";
 internal const SOFT_SKIN3D: str = "soft_skin3d";
-internal const SPRITE: str = "sprite";
 internal const TEXT: str = "text";
 internal const TEXT2D: str = "text2d";
 internal const TEXT3D: str = "text3d";

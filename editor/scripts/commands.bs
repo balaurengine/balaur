@@ -40,7 +40,6 @@ use util;
 use window;
 use words::changes;
 use words::command;
-use words::components;
 use words::fields;
 use words::tabs;
 use words::tools;
@@ -274,7 +273,7 @@ pub fn live(state: &mut editor::State, id: str) -> bool {
         OPEN_SCRIPT | DETACH_SCRIPT | FORMAT | DEFINITION | RENAME_SYMBOL | REPLACE => model::script_rel(found) != nil,
         ADD_BONE | APPLY_REST | OVERWRITE_REST | MIRROR_RIG_X | MIRROR_RIG_Y | command::RAGDOLL => rig::bone_count(state, state.selected) > 0,
         TRACE_POLYGON | SYNC_BONES | MIRROR_VERTICES_X | MIRROR_VERTICES_Y | CLEAR_POLYGONS | KEY_DEFORM | CLEAR_DEFORM => polygon::target(found) != nil,
-        SPRITE_TO_POLYGON => model::is_2d(state) && found.has_component(components::SPRITE),
+        SPRITE_TO_POLYGON => model::is_2d(state) && found.has_component(component::SPRITE),
         command::POPULATE => model::has_selection(state) && populate::component(found) != nil,
         // A tab has no folder picker and nowhere to write a template.
         OPEN_PROJECT => !manager::in_tab(),

@@ -183,7 +183,7 @@ fn place(
     }
     let inside = open.last().map_or(0, |(_, at)| at + 1);
     let binary = first.binary() && last.is_some_and(Tok::ends_value);
-    if last.is_some_and(Tok::binary) || first.is(".") || binary {
+    if last.is_some_and(Tok::binary) || first.is(".") || first.is("?.") || binary {
         return (base.map_or(inside, |at| at + 1), false);
     }
     (inside, true)
@@ -206,7 +206,7 @@ fn spaced(a: &Tok<'_>, b: &Tok<'_>, before: Option<&Tok<'_>>) -> bool {
     if b.is("}") {
         return true;
     }
-    for p in [".", "::", ".."] {
+    for p in [".", "?.", "::", ".."] {
         if a.is(p) || b.is(p) {
             return false;
         }

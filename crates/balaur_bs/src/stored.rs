@@ -385,6 +385,12 @@ impl Writer {
                 self.0.push(3);
                 self.str(s);
             }
+            Literal::Vec2(values) => {
+                self.0.push(4);
+                for value in values {
+                    self.0.extend_from_slice(&value.to_bits().to_le_bytes());
+                }
+            }
         }
     }
 }
@@ -537,6 +543,7 @@ impl Reader<'_> {
             1 => Literal::Float(f64::from_bits(self.u64()?)),
             2 => Literal::Bool(self.bool()?),
             3 => Literal::Str(self.str()?),
+            4 => Literal::Vec2([f64::from_bits(self.u64()?), f64::from_bits(self.u64()?)]),
             _ => return None,
         })
     }

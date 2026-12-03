@@ -11,11 +11,13 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 
 | Module | Functions | Constants |
 | --- | ---: | ---: |
+| [`Vec2`](#Vec2) | 0 | 1 |
 | [`animation`](#animation) | 5 | 80 |
 | [`apple`](#apple) | 8 | 9 |
 | [`assets`](#assets) | 10 | 0 |
 | [`audio`](#audio) | 17 | 1 |
 | [`browser`](#browser) | 6 | 0 |
+| [`component`](#component) | 0 | 117 |
 | [`debugger`](#debugger) | 9 | 4 |
 | [`dependency`](#dependency) | 6 | 0 |
 | [`device`](#device) | 6 | 13 |
@@ -66,6 +68,14 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`ui`](#ui) | 45 | 67 |
 | [`websocket`](#websocket) | 6 | 9 |
 | [`window`](#window) | 9 | 0 |
+
+## `Vec2`
+
+**Constants** (1):
+
+| Name | Value |
+| --- | --- |
+| `ZERO` | `vec2(0.0, 0.0)` |
 
 ## `animation`
 
@@ -202,6 +212,39 @@ The page a browser build runs in; off the web every query answers nil. A parent-
 | `replace_location` | `(str) -> bool` |
 | `user_agent` | `() -> str?` |
 | `visible` | `() -> bool` |
+
+## `component`
+
+**Constants** (117):
+
+| Name | Value |
+| --- | --- |
+| `TRANSFORM` | `"transform"` |
+| `BONE2D` | `"bone2d"` |
+| `BONE3D` | `"bone3d"` |
+| `STATES` | `"states"` |
+| `TIMER` | `"timer"` |
+| `BINDINGS` | `"bindings"` |
+| `META` | `"meta"` |
+| `MODIFIER2D` | `"modifier2d"` |
+| `MODIFIER3D` | `"modifier3d"` |
+| `ANIMATION` | `"animation"` |
+| `STATE_MACHINE` | `"state_machine"` |
+| `SOUND` | `"sound"` |
+| `LISTENER` | `"listener"` |
+| `TOUCH_BUTTON` | `"touch_button"` |
+| `TOUCH_STICK` | `"touch_stick"` |
+| `RAGDOLL` | `"ragdoll"` |
+| `FOLLOW3D` | `"follow3d"` |
+| `BODY3D` | `"body3d"` |
+| `MESH_COLLIDER3D` | `"mesh_collider3d"` |
+| `CONVEX_DECOMPOSITION3D` | `"convex_decomposition3d"` |
+| `COLLIDER3D` | `"collider3d"` |
+| `ROPE_JOINT3D` | `"rope_joint3d"` |
+| `SPRING_JOINT3D` | `"spring_joint3d"` |
+| `GENERIC_JOINT3D` | `"generic_joint3d"` |
+
+…and 93 more.
 
 ## `debugger`
 

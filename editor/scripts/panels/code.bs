@@ -118,7 +118,7 @@ impl Code {
             self.path = view.path;
             self.rev = view.rev;
         }
-        editor.patch_component("widget_code", view.look);
+        editor.patch_component(component::WIDGET_CODE, view.look);
         if view.scroll_to >= 0.0 {
             scroll.widget_scroll.scroll_offset = vec2(0.0, view.scroll_to);
         }

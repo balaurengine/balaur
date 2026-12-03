@@ -204,6 +204,7 @@ fn bs_api(api: &balaur::script_bs::HostApi) -> serde_json::Value {
                 Literal::Float(x) => serde_json::json!(x),
                 Literal::Bool(b) => serde_json::json!(b),
                 Literal::Str(t) => serde_json::json!(t),
+                Literal::Vec2(values) => serde_json::json!(values),
             };
             (k.clone(), v)
         })

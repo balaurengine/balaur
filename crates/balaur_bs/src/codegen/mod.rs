@@ -17,14 +17,14 @@ mod sections;
 mod stmt;
 mod units;
 
-use crate::ast::{Expr, ExprKind, FnDecl, Pos, Program, StmtKind, Ty};
+use crate::ast::{Expr, ExprKind, FnDecl, Program, StmtKind, Ty};
 use crate::{
-    Compiled, Error, ExternInfo, FnInfo, HostApi, HostSignature, Import, Literal, Meta, Options,
-    Probe, Slot, words,
+    Compiled, Error, ExternInfo, FnInfo, HostApi, HostSignature, Import, Meta, Options, Probe,
+    Slot, words,
 };
 mod checks;
 pub(crate) use call::is_math_builtin;
-use checks::{check_structs, check_types, defaults};
+use checks::{check_structs, check_types, consts, defaults};
 pub(crate) use checks::{errors, lints, script_lints, unknown_type};
 pub(crate) use func::show;
 /// Where a module's static data starts: past the scratch space and the
@@ -396,34 +396,6 @@ fn has_heap(t: &Ty, structs: &Structs, classes: &BTreeSet<String>) -> bool {
         Ty::Optional(t) => has_heap(t, structs, classes),
         _ => false,
     }
-}
-
-fn consts(prog: &Program, host: &HostApi) -> R<HashMap<String, Expr>> {
-    let mut out = HashMap::new();
-    for (n, v) in &host.constants {
-        let kind = match v {
-            Literal::Int(x) => ExprKind::Int(*x),
-            Literal::Float(x) => ExprKind::Float(*x),
-            Literal::Bool(b) => ExprKind::Bool(*b),
-            Literal::Str(t) => ExprKind::Str(t.clone()),
-        };
-        let pos = Pos::default();
-        out.insert(n.clone(), Expr { kind, pos });
-    }
-    for (n, e) in &prog.consts {
-        let literal = matches!(
-            e.kind,
-            ExprKind::Int(_) | ExprKind::Float(_) | ExprKind::Bool(_) | ExprKind::Str(_)
-        ) || matches!(&e.kind, ExprKind::Unary(_, inner) if matches!(inner.kind, ExprKind::Int(_) | ExprKind::Float(_)));
-        if !literal {
-            return err(e.pos, format!("const `{n}` must be a literal"));
-        }
-        if !n.contains("::") {
-            out.insert(format!("{}::{n}", crate::modules::ROOT), e.clone());
-        }
-        out.insert(n.clone(), e.clone());
-    }
-    Ok(out)
 }
 
 // User externs, then the engine functions the script names: the first imports.

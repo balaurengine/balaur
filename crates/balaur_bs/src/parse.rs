@@ -32,10 +32,10 @@ pub(crate) enum Tok {
 }
 
 // Longest first: a lexer takes the first that matches.
-pub(crate) const PUNCT: [&str; 46] = [
+pub(crate) const PUNCT: [&str; 47] = [
     "<<=", ">>=", "..", "->", "=>", "==", "!=", "<=", ">=", "&&", "||", "+=", "-=", "*=", "/=",
-    "%=", "&=", "|=", "^=", "<<", ">>", "::", "(", ")", "{", "}", "[", "]", ",", ";", ":", ".",
-    "&", "|", "^", "~", "+", "-", "*", "/", "%", "=", "<", ">", "!", "?",
+    "%=", "&=", "|=", "^=", "<<", ">>", "::", "?.", "(", ")", "{", "}", "[", "]", ",", ";", ":",
+    ".", "&", "|", "^", "~", "+", "-", "*", "/", "%", "=", "<", ">", "!", "?",
 ];
 
 /// Note where a struct, a class, an enum or a const is declared: a name a
@@ -887,7 +887,9 @@ impl Parser {
         let mut e = self.primary(ns)?;
         loop {
             let pos = self.pos();
-            if self.eat(".") {
+            if self.eat("?.") {
+                e = self.optional_component_read(e, pos)?;
+            } else if self.eat(".") {
                 let name = self.ident()?;
                 if self.is("(") {
                     let args = self.args()?;
@@ -919,6 +921,57 @@ impl Parser {
             }
         }
         Ok(e)
+    }
+
+    fn optional_component_read(&mut self, receiver: Expr, pos: Pos) -> Result<Expr, Error> {
+        let component_pos = self.pos();
+        let component = self.ident()?;
+        self.want("?.")?;
+        let property_pos = self.pos();
+        let property = self.ident()?;
+        let held = "#optional_node";
+        let at = |kind| Expr { kind, pos };
+        let node = || Box::new(at(ExprKind::Var(held.into())));
+        let valid = at(ExprKind::Method(
+            node(),
+            words::host_calls::IS_VALID.into(),
+            vec![],
+        ));
+        let present = Expr {
+            kind: ExprKind::Method(
+                node(),
+                words::host_calls::HAS_COMPONENT.into(),
+                vec![at(ExprKind::Str(component.clone()))],
+            ),
+            pos: component_pos,
+        };
+        let field = Expr {
+            kind: ExprKind::Field(Box::new(at(ExprKind::Field(node(), component))), property),
+            pos: property_pos,
+        };
+        let branch = |value| Block {
+            tail: Some(Box::new(value)),
+            ..Block::default()
+        };
+        Ok(at(ExprKind::Block(Block {
+            stmts: vec![Stmt {
+                kind: StmtKind::Let {
+                    name: held.into(),
+                    ty: Some(Ty::Node),
+                    init: receiver,
+                },
+                pos,
+            }],
+            tail: Some(Box::new(at(ExprKind::If(
+                Box::new(at(ExprKind::Bin(
+                    BinOp::And,
+                    Box::new(valid),
+                    Box::new(present),
+                ))),
+                branch(field),
+                Some(branch(at(ExprKind::Nil))),
+            )))),
+        })))
     }
 
     // After the `[`: `[a, b]` or `[value; count]`.

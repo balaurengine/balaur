@@ -4,9 +4,48 @@
 use super::func::{R, err, show};
 use crate::FieldDefaults;
 use crate::Literal;
-use crate::ast::{ExprKind, Pos, Program, Ty};
+use crate::ast::{Expr, ExprKind, Pos, Program, Ty};
 use crate::vocabulary::words::builtins;
-use crate::{Error, Options};
+use crate::{Error, HostApi, Options};
+use std::collections::HashMap;
+
+pub(super) fn consts(prog: &Program, host: &HostApi) -> R<HashMap<String, Expr>> {
+    let mut out = HashMap::new();
+    for (n, v) in &host.constants {
+        let kind = match v {
+            Literal::Int(x) => ExprKind::Int(*x),
+            Literal::Float(x) => ExprKind::Float(*x),
+            Literal::Bool(b) => ExprKind::Bool(*b),
+            Literal::Str(t) => ExprKind::Str(t.clone()),
+            Literal::Vec2(values) => ExprKind::Call(
+                builtins::VEC2.into(),
+                values
+                    .iter()
+                    .map(|value| Expr {
+                        kind: ExprKind::Float(*value),
+                        pos: Pos::default(),
+                    })
+                    .collect(),
+            ),
+        };
+        let pos = Pos::default();
+        out.insert(n.clone(), Expr { kind, pos });
+    }
+    for (n, e) in &prog.consts {
+        let literal = matches!(
+            e.kind,
+            ExprKind::Int(_) | ExprKind::Float(_) | ExprKind::Bool(_) | ExprKind::Str(_)
+        ) || matches!(&e.kind, ExprKind::Unary(_, inner) if matches!(inner.kind, ExprKind::Int(_) | ExprKind::Float(_)));
+        if !literal {
+            return err(e.pos, format!("const `{n}` must be a literal"));
+        }
+        if !n.contains("::") {
+            out.insert(format!("{}::{n}", crate::modules::ROOT), e.clone());
+        }
+        out.insert(n.clone(), e.clone());
+    }
+    Ok(out)
+}
 
 pub(crate) fn unknown_type(t: &Ty, names: &[&String]) -> Option<String> {
     match t {

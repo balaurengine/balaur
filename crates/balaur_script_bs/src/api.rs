@@ -303,7 +303,16 @@ pub(crate) fn build(eng: &Engine, registry: &Registry) -> HostApi {
     let reg = eng.resource::<balaur_core::ComponentRegistry>();
     let reg = reg.borrow();
     let mut components = vec![];
+    let mut component_constants = vec![];
     for name in balaur_core::components::names(eng) {
+        if matches!(name.as_bytes(), [b'a'..=b'z' | b'_', ..])
+            && name
+                .bytes()
+                .all(|byte| matches!(byte, b'a'..=b'z' | b'0'..=b'9' | b'_'))
+        {
+            let key = format!("{}::{}", words::COMPONENT, name.to_ascii_uppercase());
+            component_constants.push((key, Literal::Str(name.clone())));
+        }
         let Some(def) = reg.def(&name) else { continue };
         let Some(table) = def.schema.as_table() else {
             continue;
@@ -326,6 +335,8 @@ pub(crate) fn build(eng: &Engine, registry: &Registry) -> HostApi {
                 Literal::Str((*word).to_string()),
             )
         }))
+        .chain(component_constants)
+        .chain([(words::records::VEC2_ZERO.into(), Literal::Vec2([0.0, 0.0]))])
         .collect();
     HostApi {
         functions,
@@ -521,6 +532,8 @@ pub(crate) fn reference(api: &HostApi, registry: &Registry) -> Value {
     modules
         .entry(crate::tool_verbs::TYPES_MODULE_DOC.0.to_string())
         .or_default();
+    modules.entry(words::COMPONENT.into()).or_default();
+    modules.entry(words::records::VEC2.into()).or_default();
     let rows = modules
         .into_iter()
         .map(|(module, row)| {
@@ -535,6 +548,7 @@ pub(crate) fn reference(api: &HostApi, registry: &Registry) -> Value {
                         Literal::Float(x) => x.to_string(),
                         Literal::Bool(b) => b.to_string(),
                         Literal::Str(t) => format!("{t:?}"),
+                        Literal::Vec2([x, y]) => format!("vec2({x:?}, {y:?})"),
                     };
                     Some(Value::Map(vec![
                         (keys::NAME.into(), Value::text(name)),

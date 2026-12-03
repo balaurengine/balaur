@@ -981,7 +981,7 @@ fn enter_uv(state: &mut editor::State) {
         return;
     }
     let backdrop = state.mirror.unwrap().add_child("UvBackdrop");
-    backdrop.set_component(components::SPRITE, {
+    backdrop.set_component(component::SPRITE, {
         panel_keys::TEXTURE: state.game_root + "/" + texture,
         recipes::PIXELS_PER_UNIT: pixels_per_unit(state),
         fields::COLOR: [1.0, 1.0, 1.0, 0.55],

@@ -183,6 +183,7 @@ fn written(literal: &Literal, ty: &Ty) -> Value {
         Literal::Float(v) => Value::Num(*v),
         Literal::Bool(v) => Value::Bool(*v),
         Literal::Str(v) => Value::Str(v.clone()),
+        Literal::Vec2(values) => Value::Vec2(values.map(|value| value as f32)),
     }
 }
 

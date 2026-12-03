@@ -176,7 +176,7 @@ fn drop_image(state: &mut editor::State, path: str) -> Node {
 fn place_image(state: &mut editor::State, rel: str, name: str) -> Node {
     history::record(state, "drop " + rel);
     if model::is_2d(state) {
-        place(state, name, { components::SPRITE: { panel_keys::TEXTURE: rel } })
+        place(state, name, { component::SPRITE: { panel_keys::TEXTURE: rel } })
     } else {
         place(state, name, {
             components::SHAPE3D: { schema_fields::SHAPE: { fields::KIND: render::SHAPE_BOX, layout_fields::SIZE: [1.0, 0.002, 1.0] } },

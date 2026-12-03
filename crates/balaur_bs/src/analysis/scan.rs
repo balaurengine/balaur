@@ -26,8 +26,8 @@ fn is_word(c: char) -> bool {
 pub(crate) enum Context {
     /// `module::par`: the module, then the part typed.
     Path(String, String),
-    /// `receiver.par`: the receiver's text, then the part typed.
-    Member(String, String),
+    /// Receiver text, the part typed, and the access bytes to cut for recovery.
+    Member(String, String, usize),
     /// A bare name being typed.
     Name(String),
 }
@@ -41,10 +41,23 @@ pub(crate) fn context(src: &str, at: usize) -> Context {
         let module: String = head.chars().rev().take_while(|c| is_word(*c)).collect();
         return Context::Path(module.chars().rev().collect(), partial);
     }
-    if let Some(head) = rest.strip_suffix('.') {
-        return Context::Member(receiver(head).to_string(), partial);
+    if let Some((head, cut)) = member_receiver(rest) {
+        return Context::Member(head, partial, cut);
     }
     Context::Name(partial)
+}
+
+pub(crate) fn member_receiver(before: &str) -> Option<(String, usize)> {
+    if let Some(head) = before.strip_suffix("?.") {
+        let head = receiver(head);
+        if let Some((node, component)) = head.rsplit_once("?.")
+            && component.chars().all(is_word)
+        {
+            return Some((format!("{node}.{component}"), component.len() + 4));
+        }
+        return Some((head.to_string(), 2));
+    }
+    Some((receiver(before.strip_suffix('.')?).to_string(), 1))
 }
 
 /// The expression ending at the end of `head`: names, dots, calls and
@@ -67,6 +80,7 @@ pub(crate) fn receiver(head: &str) -> &str {
             }
             _ if depth > 0 => {}
             b'.' | b'_' => {}
+            b'?' if b.get(i) == Some(&b'.') => {}
             _ if (c as char).is_alphanumeric() => {}
             b':' if i >= 2 && b[i - 2] == b':' => i -= 1,
             _ => break,

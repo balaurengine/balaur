@@ -99,6 +99,81 @@ fn a_module_path_offers_that_modules_functions_and_constants() {
 }
 
 #[test]
+fn component_names_are_available_as_script_constants() {
+    let (_dir, app) = host();
+    let found = complete_after(&app, "component::");
+    assert!(found.contains(&"SPRITE".to_string()), "{found:?}");
+    assert!(found.contains(&"BODY3D".to_string()), "{found:?}");
+}
+
+#[test]
+fn optional_component_access_offers_component_properties() {
+    let (_dir, app) = host();
+    let components = complete_after(&app, "self.node?.");
+    assert!(components.contains(&"sprite".to_string()), "{components:?}");
+    let properties = complete_after(&app, "self.node?.sprite?.");
+    assert!(properties.contains(&"offset".to_string()), "{properties:?}");
+}
+
+#[test]
+fn optional_component_reads_check_node_and_component_once() {
+    use super::bs::{booted, field, one_script};
+    use balaur_script::Value::{Int, Num};
+    let dir = one_script(
+        "Probe",
+        r#"
+pub class Probe {
+    node: Node,
+    reads: int,
+    live: float,
+    missing: float,
+    freed: float,
+    absent: float,
+}
+
+impl Probe {
+    fn receiver() -> Node {
+        self.reads += 1;
+        self.node
+    }
+
+    pub fn init() {
+        if self.node.has_component(component::SPRITE) {
+            self.live = (self.receiver()?.sprite?.offset).or(Vec2::ZERO).x;
+        }
+        let plain = self.node.add_child("Plain");
+        self.missing = (plain?.sprite?.offset).or(vec2(8.0, 0.0)).x;
+        plain.free();
+        self.freed = (plain?.sprite?.offset).or(vec2(9.0, 0.0)).x;
+        let none: Node = nil;
+        self.absent = (none?.sprite?.offset).or(vec2(10.0, 0.0)).x;
+    }
+}
+"#,
+    );
+    std::fs::write(
+        dir.path().join("main.toml"),
+        r#"[[nodes]]
+id = "optional"
+name = "Probe"
+script = { source = "scripts/probe.bs" }
+
+[nodes.sprite]
+offset = [7.0, 2.0]
+"#,
+    )
+    .unwrap();
+    let diagnostics = balaur::check_project(dir.path()).unwrap();
+    assert!(diagnostics.is_empty(), "{diagnostics:?}");
+    let app = booted(dir.path());
+    assert_eq!(field(&app, "Probe", "reads"), Some(Int(1)));
+    assert_eq!(field(&app, "Probe", "live"), Some(Num(7.0)));
+    assert_eq!(field(&app, "Probe", "missing"), Some(Num(8.0)));
+    assert_eq!(field(&app, "Probe", "freed"), Some(Num(9.0)));
+    assert_eq!(field(&app, "Probe", "absent"), Some(Num(10.0)));
+}
+
+#[test]
 fn a_module_path_narrows_to_the_prefix_typed() {
     let (_dir, app) = host();
     let found = complete_after(&app, "input::KEY_S");

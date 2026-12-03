@@ -34,7 +34,7 @@ impl Rows {
     fn fill(name: str, rows: any, text: str) {
         let found = self.node.get_node(name);
         if found.is_valid() {
-            found.patch_component("widget_rows", rows);
+            found.patch_component(component::WIDGET_ROWS, rows);
             found.widget.text = text;
         }
     }

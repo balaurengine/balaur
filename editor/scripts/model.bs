@@ -347,7 +347,7 @@ fn display_types() -> [DisplayType] {
         DisplayType { component: components::MESH, class: "MeshInstance3D" },
         DisplayType { component: components::SHAPE3D, class: "MeshInstance3D" },
         DisplayType { component: components::SHAPE2D, class: "MeshInstance2D" },
-        DisplayType { component: components::SPRITE, class: "Sprite2D" },
+        DisplayType { component: component::SPRITE, class: "Sprite2D" },
         DisplayType { component: components::TILEMAP, class: "TileMapLayer" },
         DisplayType { component: "camera2d", class: "Camera2D" },
         DisplayType { component: components::CAMERA3D, class: "Camera3D" },
@@ -461,7 +461,7 @@ pub fn node_icon(found: Node) -> NodeIcon {
     if carries(found, components::BONE2D) || carries(found, components::BONE3D) {
         return NodeIcon { glyph: icons::tool(icons::BONE), role: roles::NODE_BONE };
     }
-    if carries(found, tools::POLYGON) || carries(found, components::SHAPE2D) || carries(found, components::SPRITE) || carries(found, MULTIMESH2D) {
+    if carries(found, tools::POLYGON) || carries(found, components::SHAPE2D) || carries(found, component::SPRITE) || carries(found, MULTIMESH2D) {
         return NodeIcon { glyph: icons::tool(icons::POLYGON), role: roles::NODE_2D };
     }
     if carries(found, components::SHAPE3D) || carries(found, components::MESH) || carries(found, MULTIMESH3D) {

@@ -29,6 +29,9 @@ pub fn look(node: Node) {
 A lookup that finds nothing answers no node rather than failing, and `is_valid()` tells them apart. So
 does a node that has been freed, which makes the check worth keeping in a field you hold across frames.
 
+Registered component names are available as constants. Use
+`node.has_component(component::SPRITE)` to check for a sprite.
+
 A node its scene file marks `unique = true` is found from any node of that scene as `%Name`, wherever
 it stands in the tree:
 
@@ -50,6 +53,11 @@ unique.
 
 A component's properties read and write as fields, checked against its schema at compile time. A misspelled
 property does not compile.
+
+`(node?.sprite?.offset).or(Vec2::ZERO)` reads an optional component property.
+The first `?.` checks whether the node is live. The second checks for the
+component. The receiver runs once. Either missing value skips the read and
+leaves the fallback to the caller.
 
 ```bs
 pub fn lift(node: Node) {

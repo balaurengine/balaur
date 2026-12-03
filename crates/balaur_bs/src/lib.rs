@@ -327,6 +327,7 @@ pub enum Literal {
     Float(f64),
     Bool(bool),
     Str(String),
+    Vec2([f64; 2]),
 }
 
 #[derive(Clone, Debug)]

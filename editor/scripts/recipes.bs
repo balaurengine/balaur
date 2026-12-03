@@ -75,10 +75,10 @@ fn beside_of(component: str) -> [str] {
         return [MESH_COLLIDER3D, CONVEX_DECOMPOSITION3D];
     }
     if component == SOFTBODY2D {
-        return [SOFT_GRID2D, SOFT_CIRCLE2D, "soft_rope2d", "soft_outline2d", "soft_polyline2d", SOFT_VOLUMETRIC2D, "soft_custom2d"];
+        return [SOFT_GRID2D, SOFT_CIRCLE2D, component::SOFT_ROPE2D, component::SOFT_OUTLINE2D, component::SOFT_POLYLINE2D, SOFT_VOLUMETRIC2D, component::SOFT_CUSTOM2D];
     }
     if component == SOFTBODY3D {
-        return [SOFT_GRID3D, SOFT_SPHERE3D, "soft_cloth_tube3d", "soft_rope3d", "soft_volumetric3d", "soft_custom3d"];
+        return [SOFT_GRID3D, SOFT_SPHERE3D, component::SOFT_CLOTH_TUBE3D, component::SOFT_ROPE3D, component::SOFT_VOLUMETRIC3D, component::SOFT_CUSTOM3D];
     }
     return [];
 }
@@ -94,7 +94,7 @@ fn take_off(node: any, component: str) {
 // is. A new type replaces what the node holds from each group it fills.
 fn groups() -> [[str]] {
     [
-        [components::SPRITE, components::SHAPE2D, components::LINE2D, POLYGON, "text2d", components::TILEMAP],
+        [component::SPRITE, components::SHAPE2D, components::LINE2D, POLYGON, "text2d", components::TILEMAP],
         [MESH, components::SHAPE3D, components::TEXT3D],
         [components::BODY2D, SOFTBODY2D, components::CHARACTER2D],
         [components::BODY3D, SOFTBODY3D, components::CHARACTER3D, "vehicle3d"],
@@ -116,8 +116,8 @@ const POLYGON_2D: str = "polygon2d";
 /// nil when the node draws nothing a soft body can be made of.
 pub fn soft_body_source(state: editor::State, index: int) -> str? {
     let node = model::row_of(model::node(state, index));
-    let usable = if node.has(components::SPRITE) {
-        sprite_convertible(node[components::SPRITE])
+    let usable = if node.has(component::SPRITE) {
+        sprite_convertible(node[component::SPRITE])
     } else if node.has(components::SHAPE2D) {
         shape2d_kind(node[components::SHAPE2D]) != ""
     } else if node.has(components::SHAPE3D) && mesh_source(node) == nil {
@@ -128,8 +128,8 @@ pub fn soft_body_source(state: editor::State, index: int) -> str? {
     if !usable {
         return nil;
     }
-    let word = if node.has(components::SPRITE) {
-        components::SPRITE
+    let word = if node.has(component::SPRITE) {
+        component::SPRITE
     } else if node.has(POLYGON) {
         tools::POLYGON
     } else if node.has(components::SHAPE2D) || node.has(components::SHAPE3D) && mesh_source(node) == nil {
@@ -177,7 +177,7 @@ fn make_soft(state: &mut editor::State, index: int, parts: any) -> bool {
 }
 
 fn is_2d_source(node: any) -> bool {
-    node.has(components::SPRITE) || node.has(POLYGON) || node.has(components::SHAPE2D)
+    node.has(component::SPRITE) || node.has(POLYGON) || node.has(components::SHAPE2D)
 }
 
 /// What row `index` can be changed to: every preset of its kind (2D, 3D or UI)
@@ -343,11 +343,11 @@ fn outline_2d(state: editor::State, node: any, trace: bool) -> any {
             return mesh;
         }
     }
-    if node.has(components::SPRITE) && sprite_convertible(node[components::SPRITE]) {
+    if node.has(component::SPRITE) && sprite_convertible(node[component::SPRITE]) {
         if !trace {
             return {};
         }
-        let polygon = sprite_polygon(state, node[components::SPRITE]);
+        let polygon = sprite_polygon(state, node[component::SPRITE]);
         return if polygon == nil { nil } else { polygon[MESH] };
     }
     if node.has(components::SHAPE2D) && shape2d_kind(node[components::SHAPE2D]) != "" {
@@ -380,7 +380,7 @@ fn shape_points(shape: any) -> [[float]] {
 fn to_polygon(state: &mut editor::State, index: int) -> bool {
     let found = model::node(state, index);
     let node = model::row_of(found);
-    if node.has(components::SPRITE) {
+    if node.has(component::SPRITE) {
         return sprite_to_polygon(state, index);
     }
     let shape = node[components::SHAPE2D];
@@ -471,7 +471,7 @@ pub fn soft_sources(state: &mut editor::State, two_d: bool) -> [newnode::Entry] 
         out.push(source_row("Rectangle", "a block of cells", "Jelly", { components::SHAPE2D: { schema_fields::SHAPE: { fields::KIND: render::SHAPE_RECTANGLE } } }));
         out.push(source_row("Circle", "a ring of particles holding its area", "Blob", { components::SHAPE2D: { schema_fields::SHAPE: { fields::KIND: render::SHAPE_CIRCLE, RADIUS: 0.5 } } }));
         for rel in project_files(state, asset_kinds::IMAGE) {
-            out.push(source_row(rel, "traced to its opaque outline", dropin::stem_of(rel), { components::SPRITE: { TEXTURE: rel } }));
+            out.push(source_row(rel, "traced to its opaque outline", dropin::stem_of(rel), { component::SPRITE: { TEXTURE: rel } }));
         }
     } else {
         out.push(source_row("Box", "a block of cells", "Jelly", { components::SHAPE3D: { schema_fields::SHAPE: { fields::KIND: render::SHAPE_BOX } } }));
@@ -578,16 +578,16 @@ fn wanted(rel: str, kind: str) -> bool {
 pub fn sprite_to_polygon(state: &mut editor::State, index: int) -> bool {
     let found = model::node(state, index);
     let node = model::row_of(found);
-    if !node.has(components::SPRITE) {
+    if !node.has(component::SPRITE) {
         return false;
     }
-    let polygon = sprite_polygon(state, node[components::SPRITE]);
+    let polygon = sprite_polygon(state, node[component::SPRITE]);
     if polygon == nil {
         return false;
     }
     history::record(state, "trace sprite");
     replace(node, [], { POLYGON: polygon });
-    node.remove(components::SPRITE);
+    node.remove(component::SPRITE);
     model::write_row(found, node);
     selection::only(state, index);
     true
@@ -611,8 +611,8 @@ fn replace(node: any, gone: [str], parts: any) {
 // What a 2D node becomes: its own polygon kept and bent by cells, a sprite
 // traced into one, or a shape turned into the generator that matches it.
 fn soft_parts_2d(state: editor::State, node: any) -> any {
-    if node.has(components::SPRITE) {
-        let polygon = sprite_polygon(state, node[components::SPRITE]);
+    if node.has(component::SPRITE) {
+        let polygon = sprite_polygon(state, node[component::SPRITE]);
         if polygon == nil {
             return nil;
         }

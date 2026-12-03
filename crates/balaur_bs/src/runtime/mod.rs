@@ -1099,5 +1099,12 @@ fn literal(l: &Literal) -> Value {
         Literal::Float(v) => Value::Float(*v),
         Literal::Bool(v) => Value::Bool(*v),
         Literal::Str(v) => Value::Str(v.clone()),
+        Literal::Vec2([x, y]) => Value::Struct(
+            "Vec2".into(),
+            vec![
+                ("x".into(), Value::Float(*x)),
+                ("y".into(), Value::Float(*y)),
+            ],
+        ),
     }
 }

@@ -4,6 +4,7 @@
 pub(crate) mod words {
     pub(crate) const ANDROID: &str = "android";
     pub(crate) const API: &str = "api";
+    pub(crate) const COMPONENT: &str = "component";
     pub(crate) const EXPORTS: &str = "exports";
 
     pub(crate) mod doc_types {
@@ -36,6 +37,7 @@ pub(crate) mod words {
         pub(crate) const TRANSFORM_2D: &str = "Transform2d";
         pub(crate) const TRANSFORM_3D: &str = "Transform3d";
         pub(crate) const VEC2: &str = "Vec2";
+        pub(crate) const VEC2_ZERO: &str = "Vec2::ZERO";
         pub(crate) const VEC3: &str = "Vec3";
     }
 
