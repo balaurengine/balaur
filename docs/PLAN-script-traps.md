@@ -87,6 +87,7 @@ list's length alone, while resizing clears its bounds facts.
 An `if` or `match` keeps a list length when every branch returns that length.
 Counted loops keep bounds through resolved built-in reads. A user method
 may resize a list, even when its name is `len`.
+The compiler rejects redefinitions of built-in call targets.
 Calls with unknown effects and suspension clear facts,
 so a guard in a helper or an invariant across containers can still produce
 a finding.

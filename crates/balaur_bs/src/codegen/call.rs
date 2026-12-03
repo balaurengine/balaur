@@ -17,6 +17,27 @@ fn host_math_name(function: &str) -> &str {
     }
 }
 
+pub(crate) fn is_math_builtin(name: &str) -> bool {
+    name.strip_prefix("math::").is_some_and(|name| {
+        wasm_math(name).is_some()
+            || super::MATH
+                .iter()
+                .any(|(function, _)| *function == host_math_name(name))
+    })
+}
+
+fn wasm_math(name: &str) -> Option<(I<'static>, usize)> {
+    Some(match name {
+        vocab::math::SQRT => (I::F64Sqrt, 1),
+        vocab::math::ABS => (I::F64Abs, 1),
+        vocab::math::FLOOR => (I::F64Floor, 1),
+        vocab::math::CEIL => (I::F64Ceil, 1),
+        vocab::math::MIN => (I::F64Min, 2),
+        vocab::math::MAX => (I::F64Max, 2),
+        _ => return None,
+    })
+}
+
 impl FnGen<'_> {
     /// A function's name as a value: its slot in the module's table.
     pub(crate) fn fn_value(&mut self, name: &str, pos: Pos) -> R<Ty> {
@@ -72,6 +93,11 @@ impl FnGen<'_> {
     }
 
     pub(crate) fn call(&mut self, name: &str, args: &[Expr], pos: Pos) -> R<Ty> {
+        if let Some((ty, fields)) = builtins::constructor(name) {
+            self.trap_site(pos, crate::trap_lint::Site::Read);
+            self.args(&vec![Ty::Float; fields], args, pos, name)?;
+            return Ok(Ty::Struct(ty.into()));
+        }
         if let Some(f) = self.lookup(name) {
             return self.call_value(&f, args, pos, name);
         }
@@ -90,18 +116,6 @@ impl FnGen<'_> {
             self.args(&vec![Ty::Float; n], args, pos, name)?;
             self.e(i);
             return Ok(Ty::Float);
-        }
-        if let Some(fields) = match name {
-            builtins::VEC2 => Some(2),
-            builtins::VEC3 => Some(3),
-            builtins::COLOR => Some(4),
-            _ => None,
-        } {
-            self.trap_site(pos, crate::trap_lint::Site::Read);
-            self.args(&vec![Ty::Float; fields], args, pos, name)?;
-            return Ok(Ty::Struct(
-                ["Vec2", "Vec3", "Color"][fields - 2].to_string(),
-            ));
         }
         let sig = self.g.sigs.get(name).cloned().ok_or_else(|| Error {
             pos,
@@ -151,29 +165,14 @@ impl FnGen<'_> {
     }
 
     pub(super) fn native_math(&self, name: &str) -> Option<(I<'static>, usize)> {
-        // `math::sqrt` is wasm's own instruction, and the rest of `math`'s
-        // functions of a float fixed imports, unless a module of the project's
-        // goes by that name.
-        let scripted = self
-            .g
-            .sigs
-            .get(name)
-            .is_some_and(|sig| !matches!(sig.kind, Kind::Extern | Kind::Host));
-        match name.strip_prefix("math::").filter(|_| !scripted) {
-            Some(math::SQRT) => Some((I::F64Sqrt, 1)),
-            Some(math::ABS) => Some((I::F64Abs, 1)),
-            Some(math::FLOOR) => Some((I::F64Floor, 1)),
-            Some(math::CEIL) => Some((I::F64Ceil, 1)),
-            Some(math::MIN) => Some((I::F64Min, 2)),
-            Some(math::MAX) => Some((I::F64Max, 2)),
-            Some(function) => self
-                .g
+        let function = name.strip_prefix("math::")?;
+        wasm_math(function).or_else(|| {
+            self.g
                 .imp
                 .math
                 .get(host_math_name(function))
-                .map(|(idx, n)| (I::Call(*idx), *n)),
-            None => None,
-        }
+                .map(|(idx, n)| (I::Call(*idx), *n))
+        })
     }
 
     // Why `name` calls nothing.

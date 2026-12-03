@@ -275,3 +275,72 @@ fn a_used_module_offers_its_public_names() {
         Some("fn util::area(util::Rect) -> float")
     );
 }
+
+#[test]
+fn built_in_constructors_cannot_be_replaced_by_functions_or_function_values() {
+    let options = balaur_bs::Options::default();
+    for (name, source) in [
+        ("vec2", "pub fn vec2() -> int { 1 }"),
+        ("vec3", "extern fn vec3() -> int;"),
+        (
+            "color",
+            "fn another() {} pub fn run() { let color = another; }",
+        ),
+        ("vec2", "pub fn run(vec2: fn()) {}"),
+        (
+            "vec3",
+            "fn another() {} pub fn run() { for vec3 in [another] {} }",
+        ),
+    ] {
+        let errors = balaur_bs::errors(source, &options);
+        assert_eq!(
+            errors
+                .iter()
+                .map(|one| one.msg.as_str())
+                .collect::<Vec<_>>(),
+            [format!("`{name}` names a built-in function")],
+            "{source}"
+        );
+    }
+    assert!(
+        balaur_bs::errors("class Bag {} impl Bag { fn len() -> int { 1 } }", &options).is_empty()
+    );
+    let errors = balaur_bs::errors(
+        "class Vec3 {} impl Vec3 { fn len() -> int { 1 } }",
+        &options,
+    );
+    assert_eq!(errors[0].msg, "`Vec3` names a built-in type");
+    let errors = balaur_bs::errors("class str {} impl str { fn len() -> int { 1 } }", &options);
+    assert_eq!(errors[0].msg, "`str` names a built-in type");
+}
+
+#[test]
+fn linking_a_module_cannot_replace_a_builtin_function() {
+    use balaur_bs::{Modules, Options, errors};
+    use std::rc::Rc;
+
+    for (module, member, error) in [
+        ("math", "log", "names a built-in function"),
+        ("encoding", "base64", "is a module of the prelude"),
+        ("input", "action_value", "names a built-in function"),
+    ] {
+        let declared = format!("pub fn {member}() -> int {{ 1 }}");
+        let modules = Modules(Rc::new(move |_: &str, name: &str| {
+            (name == module).then(|| (format!("{module}.bs"), declared.clone()))
+        }));
+        let options = Options {
+            modules: Some(modules),
+            path: "main.bs".into(),
+            host: api(),
+            ..Options::default()
+        };
+        let problems = errors(
+            &format!("use {module};\npub fn run() -> int {{ {module}::{member}() }}"),
+            &options,
+        );
+        assert!(
+            problems.iter().any(|problem| problem.msg.contains(error)),
+            "{module}::{member}: {problems:?}"
+        );
+    }
+}

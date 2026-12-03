@@ -17,8 +17,6 @@ pub(crate) struct Fast {
     pub scaled: Vec<(i32, u32)>,
 }
 
-const PURE: [&str; 3] = ["vec2", "vec3", "color"];
-
 /// What a body does that decides whether its arrays can be hoisted.
 struct Scan<'f, 'g> {
     fg: &'f FnGen<'g>,
@@ -134,9 +132,9 @@ impl Scan<'_, '_> {
             // A call could resize an array through another reference to it.
             ExprKind::Call(name, args) => {
                 self.counter_changed |= args.iter().any(|arg| self.is_counter(arg));
-                if PURE.contains(&name.as_str()) && self.fg.lookup(name).is_none() {
-                    self.roots.push(name.clone());
-                } else if self.fg.native_math(name).is_none() {
+                if words::builtins::constructor(name).is_none()
+                    && self.fg.native_math(name).is_none()
+                {
                     self.writes = None;
                     self.ok = false;
                 }

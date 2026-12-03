@@ -23,6 +23,7 @@ use crate::{
     Probe, Slot, words,
 };
 mod checks;
+pub(crate) use call::is_math_builtin;
 use checks::{check_structs, check_types, defaults};
 pub(crate) use checks::{errors, lints, script_lints, unknown_type};
 pub(crate) use func::show;

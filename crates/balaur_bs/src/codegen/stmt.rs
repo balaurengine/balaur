@@ -46,7 +46,7 @@ impl FnGen<'_> {
                 to,
                 body,
             } => self.for_range(var, from, to, body, pos)?,
-            StmtKind::ForEach { var, items, body } => self.for_each(var, items, body)?,
+            StmtKind::ForEach { var, items, body } => self.for_each(var, items, body, pos)?,
             StmtKind::Return(v) => self.ret(v.as_ref(), pos, true)?,
             StmtKind::Break | StmtKind::Continue => {
                 let &(brk, cont) = self.loops.last().ok_or(Error {
@@ -80,6 +80,7 @@ impl FnGen<'_> {
                 format!("`{name}` would hold nothing: the right side returns no value"),
             );
         }
+        super::checks::check_callable_binding(name, &t, pos)?;
         self.trap_list_binding(init, &t);
         let lv = self.alloc(&t);
         self.own(&lv);
@@ -338,7 +339,7 @@ impl FnGen<'_> {
         Ok(())
     }
 
-    fn for_each(&mut self, var: &str, items: &Expr, body: &Block) -> R<()> {
+    fn for_each(&mut self, var: &str, items: &Expr, body: &Block, pos: Pos) -> R<()> {
         if self.type_of(items)? == Ty::Any {
             return self.for_each_any(var, items, body);
         }
@@ -350,6 +351,7 @@ impl FnGen<'_> {
                 format!("`for .. in` walks an array, not {}", show(&at)),
             );
         };
+        super::checks::check_callable_binding(var, &et, pos)?;
         let arr = self.temp(&at);
         self.set_raw(&arr);
         let i = self.local(ValType::I32);

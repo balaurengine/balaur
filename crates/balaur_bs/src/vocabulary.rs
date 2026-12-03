@@ -6,6 +6,15 @@ pub(crate) mod words {
         pub(crate) const COLOR: &str = "color";
         pub(crate) const VEC2: &str = "vec2";
         pub(crate) const VEC3: &str = "vec3";
+
+        pub(crate) fn constructor(name: &str) -> Option<(&'static str, usize)> {
+            match name {
+                VEC2 => Some(("Vec2", 2)),
+                VEC3 => Some(("Vec3", 3)),
+                COLOR => Some(("Color", 4)),
+                _ => None,
+            }
+        }
     }
 
     pub(crate) mod host_calls {

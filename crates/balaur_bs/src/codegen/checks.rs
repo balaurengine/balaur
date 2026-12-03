@@ -4,7 +4,8 @@
 use super::func::{R, err, show};
 use crate::FieldDefaults;
 use crate::Literal;
-use crate::ast::{ExprKind, Program, Ty};
+use crate::ast::{ExprKind, Pos, Program, Ty};
+use crate::vocabulary::words::builtins;
 use crate::{Error, Options};
 
 pub(crate) fn unknown_type(t: &Ty, names: &[&String]) -> Option<String> {
@@ -17,6 +18,13 @@ pub(crate) fn unknown_type(t: &Ty, names: &[&String]) -> Option<String> {
             .find_map(|p| unknown_type(p, names)),
         _ => None,
     }
+}
+
+pub(super) fn check_callable_binding(name: &str, ty: &Ty, pos: Pos) -> R<()> {
+    if matches!(ty, Ty::Fn(..)) && builtins::constructor(name).is_some() {
+        return err(pos, format!("`{name}` names a built-in function"));
+    }
+    Ok(())
 }
 
 // Every type a signature names is a struct the program has; a `let`'s is
@@ -57,6 +65,7 @@ pub(crate) fn check_types(prog: &Program) -> R<()> {
         }
         for p in &f.params {
             unknown(&p.ty, p.pos)?;
+            check_callable_binding(&p.name, &p.ty, p.pos)?;
             if p.by_ref && f.is_async {
                 return err(
                     p.pos,

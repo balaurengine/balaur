@@ -136,6 +136,9 @@ impl Scope<'_> {
     }
 
     fn call_ret(&self, name: &str) -> Option<Ty> {
+        if let Some((ty, _)) = words::builtins::constructor(name) {
+            return Some(Ty::Struct(ty.into()));
+        }
         if let Some(f) = self.free_fn(name) {
             return Some(f.ret.clone());
         }
@@ -151,12 +154,7 @@ impl Scope<'_> {
                 .find(|f| f.name == name)
                 .map(|f| f.ret);
         }
-        Some(match name {
-            words::builtins::VEC2 => Ty::Struct("Vec2".into()),
-            words::builtins::VEC3 => Ty::Struct("Vec3".into()),
-            words::builtins::COLOR => Ty::Struct("Color".into()),
-            _ => return None,
-        })
+        None
     }
 
     fn method_ret(&self, recv: &Recv, name: &str) -> Option<Ty> {

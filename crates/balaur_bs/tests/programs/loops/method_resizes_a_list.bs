@@ -33,21 +33,4 @@ pub fn shadowed_length_receiver() -> int {
     total
 }
 
-fn shrink(rows: [int]) -> Vec2 {
-    rows.pop();
-    vec2(0.0, 0.0)
-}
-
-pub fn shadowed_vector_function() -> int {
-    let rows = [10, 20, 30];
-    let vec2 = shrink;
-    let total = 0;
-    for index in 0..rows.len() {
-        total += rows[index];
-        vec2(rows);
-    }
-    total
-}
-
 // expect: shadowed_length_receiver() traps unreachable
-// expect: shadowed_vector_function() traps unreachable

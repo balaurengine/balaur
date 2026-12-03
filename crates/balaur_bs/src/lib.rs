@@ -600,7 +600,47 @@ pub fn script_lints(src: &str, options: &Options, rules: &[String]) -> Vec<Scrip
 /// A name a script declares may not start with `__`: the runtime's exports
 /// and the prelude's helpers do, and a function by one of their names wrote a
 /// module with that export twice.
-fn no_reserved_names(prog: &ast::Program) -> Result<(), Error> {
+fn no_reserved_names(prog: &ast::Program, host: &HostApi) -> Result<(), Error> {
+    use vocabulary::words::builtins;
+    let constructor = |name: &str| {
+        let own = name.rsplit("::").next().unwrap_or(name);
+        builtins::constructor(own.trim_start_matches('#')).is_some()
+    };
+    for function in prog.fns.iter().filter(|f| f.owner.is_none()) {
+        let name = &function.name;
+        if constructor(name) || codegen::is_math_builtin(name) || host.function(name).is_some() {
+            return Err(Error {
+                pos: function.pos,
+                msg: format!("`{name}` names a built-in function"),
+            });
+        }
+    }
+    for function in &prog.externs {
+        if constructor(&function.name) {
+            return Err(Error {
+                pos: function.pos,
+                msg: format!("`{}` names a built-in function", function.name),
+            });
+        }
+    }
+    for (name, pos) in &prog.decls {
+        let own = name
+            .rsplit("::")
+            .next()
+            .unwrap_or(name)
+            .trim_start_matches('#');
+        if (parse::primitive_type(own).is_some()
+            || analysis::value_types()
+                .iter()
+                .any(|(built_in, _)| *built_in == own))
+            && prog.structs.iter().any(|(ty, _)| ty == name)
+        {
+            return Err(Error {
+                pos: *pos,
+                msg: format!("`{own}` names a built-in type"),
+            });
+        }
+    }
     let fns = prog.fns.iter().map(|f| (f.name.as_str(), f.pos));
     let externs = prog.externs.iter().map(|e| (e.name.as_str(), e.pos));
     let decls = prog.decls.iter().map(|(name, pos)| (name.as_str(), *pos));
@@ -660,7 +700,7 @@ fn front(src: &str, options: &Options) -> Result<(ast::Program, Vec<String>), Er
             options.parsed.as_ref(),
         )?
     };
-    no_reserved_names(&prog)?;
+    no_reserved_names(&prog, &options.host)?;
     reach::seal(&mut prog)?;
     let mut structs = host_structs(&options.host, &prog);
     structs.append(&mut prog.structs);

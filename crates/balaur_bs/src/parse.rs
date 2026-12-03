@@ -9,6 +9,18 @@ mod patterns;
 
 const MUT: &str = "mut";
 
+pub(crate) fn primitive_type(name: &str) -> Option<Ty> {
+    Some(match name {
+        words::keywords::INT => Ty::Int,
+        words::keywords::FLOAT => Ty::Float,
+        words::keywords::BOOL => Ty::Bool,
+        words::keywords::STR => Ty::Str,
+        words::keywords::ANY => Ty::Any,
+        "Node" => Ty::Node,
+        _ => return None,
+    })
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Tok {
     Ident(String),
@@ -680,15 +692,7 @@ impl Parser {
         while self.eat("::") {
             n = format!("{n}::{}", self.ident()?);
         }
-        Ok(match n.as_str() {
-            words::keywords::INT => Ty::Int,
-            words::keywords::FLOAT => Ty::Float,
-            words::keywords::BOOL => Ty::Bool,
-            words::keywords::STR => Ty::Str,
-            words::keywords::ANY => Ty::Any,
-            "Node" => Ty::Node,
-            _ => Ty::Struct(n),
-        })
+        Ok(primitive_type(&n).unwrap_or(Ty::Struct(n)))
     }
 
     fn block(&mut self) -> Result<Block, Error> {

@@ -43,6 +43,26 @@ pub fn add_to(xs: [int], n: int) {
 }
 ```
 
+## Built-in names
+
+`balaur api` lists the engine and library functions as JSON. The generated
+[value types and constructors](../../generated/script-types.md) list
+`vec2`, `vec3`, and `color`. Completion after a dot lists methods for
+that receiver type.
+
+A script cannot redeclare a built-in function or type. A local may use a constructor's
+name for data, and the call syntax still selects the constructor. A class can
+define methods with names used by other types, such as `len`.
+
+```bs
+pub fn shade() -> float {
+    let color = 0.5;
+    color(color, 0.0, 0.0, 1.0).r
+}
+
+// shade() == 0.5
+```
+
 ## What goes in
 
 A number, a bool or a [struct](../data/structs.md) arrives as a copy, so changing it inside
