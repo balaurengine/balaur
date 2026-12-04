@@ -8,10 +8,10 @@
 //! command, so a send leaves at once and an idle link costs no wakeups.
 
 use std::io::{Read, Write};
-use std::net::TcpStream;
+use std::net::{TcpStream, ToSocketAddrs};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, TryRecvError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use balaur_core::wake::Worker;
 use mio::{Events, Interest, Token};
@@ -75,8 +75,84 @@ pub(crate) fn spawn_socket(
     });
 }
 
+/// When a handshake gives up: every blocking step of it waits at most the
+/// time left.
+struct Deadline {
+    at: Instant,
+    seconds: f64,
+}
+
+impl Deadline {
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "a handshake's deadline, on the worker's thread, not simulation"
+    )]
+    fn after(seconds: f64) -> Self {
+        Self {
+            at: Instant::now() + Duration::from_secs_f64(seconds),
+            seconds,
+        }
+    }
+
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "a handshake's deadline, on the worker's thread, not simulation"
+    )]
+    fn left(&self) -> Result<Duration> {
+        let left = self.at.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            bail!("{}", self.missed());
+        }
+        Ok(left)
+    }
+
+    fn missed(&self) -> String {
+        format!("the handshake took longer than {} seconds", self.seconds)
+    }
+
+    /// `err` said as the deadline passing, where a timed-out wait is what it is.
+    fn named(&self, err: std::io::Error) -> anyhow::Error {
+        match err.kind() {
+            std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut => {
+                anyhow!("{}", self.missed())
+            }
+            _ => err.into(),
+        }
+    }
+
+    /// The time left as the socket's wait: the handshake blocks on this
+    /// thread, and a timeout is the one way a blocking read gives up.
+    fn bound(&self, tcp: &TcpStream) -> Result<()> {
+        let left = Some(self.left()?);
+        tcp.set_read_timeout(left)?; // the handshake's deadline
+        tcp.set_write_timeout(left)?; // the handshake's deadline
+        Ok(())
+    }
+}
+
+/// The first of `host`'s addresses that answers before `deadline`.
+fn dial(host: &str, port: u16, deadline: &Deadline) -> Result<TcpStream> {
+    let mut last = None;
+    for addr in (host, port).to_socket_addrs()? {
+        match TcpStream::connect_timeout(&addr, deadline.left()?) {
+            Ok(tcp) => return Ok(tcp),
+            Err(err) => last = Some(deadline.named(err)),
+        }
+    }
+    Err(last.unwrap_or_else(|| anyhow!("{host} has no address")))
+}
+
+fn tcp_of(stream: &MaybeTlsStream<TcpStream>) -> Option<&TcpStream> {
+    match stream {
+        MaybeTlsStream::Plain(tcp) => Some(tcp),
+        MaybeTlsStream::Rustls(tls) => Some(tls.get_ref()),
+        _ => None,
+    }
+}
+
 /// Connect, upgrade, and negotiate compression; the frames start after.
 fn open(url: &str, options: &SocketOptions) -> Result<(Socket, Option<Deflate>)> {
+    let deadline = Deadline::after(options.handshake_timeout);
     let mut request = url
         .into_client_request()
         .with_context(|| format!("websocket url '{url}'"))?;
@@ -104,16 +180,19 @@ fn open(url: &str, options: &SocketOptions) -> Result<(Socket, Option<Deflate>)>
         .uri()
         .port_u16()
         .unwrap_or(if matches!(mode, Mode::Tls) { 443 } else { 80 });
-    let tcp = TcpStream::connect((host.as_str(), port))
-        .with_context(|| format!("connecting to {host}:{port}"))?;
+    let tcp =
+        dial(&host, port, &deadline).with_context(|| format!("connecting to {host}:{port}"))?;
     tcp.set_nodelay(true)?;
+    deadline.bound(&tcp)?;
     let mut stream = match mode {
         Mode::Tls => MaybeTlsStream::Rustls(tls(tcp, &host)?),
         Mode::Plain => MaybeTlsStream::Plain(tcp),
     };
     let (bytes, key) = generate_request(request)?;
-    stream.write_all(&bytes)?;
-    let (head, tail) = read_head(&mut stream)?;
+    stream
+        .write_all(&bytes)
+        .map_err(|err| deadline.named(err))?;
+    let (head, tail) = read_head(&mut stream, &deadline)?;
     let negotiated = verify(&head, &key, options.compression)?;
     Ok((
         FrameSocket::from_partially_read(nonblocking(stream)?, tail),
@@ -162,7 +241,10 @@ fn tls(
 
 /// The upgrade response up to its blank line, and whatever the server sent
 /// after it — an eager server's first frame, which must not be lost.
-fn read_head(stream: &mut impl Read) -> Result<(Vec<u8>, Vec<u8>)> {
+fn read_head(
+    stream: &mut MaybeTlsStream<TcpStream>,
+    deadline: &Deadline,
+) -> Result<(Vec<u8>, Vec<u8>)> {
     let mut buffer = Vec::new();
     let mut chunk = [0u8; 4096];
     loop {
@@ -173,7 +255,10 @@ fn read_head(stream: &mut impl Read) -> Result<(Vec<u8>, Vec<u8>)> {
         if buffer.len() > 64 * 1024 {
             bail!("the handshake response never ended");
         }
-        let read = stream.read(&mut chunk)?;
+        if let Some(tcp) = tcp_of(stream) {
+            deadline.bound(tcp)?;
+        }
+        let read = stream.read(&mut chunk).map_err(|err| deadline.named(err))?;
         if read == 0 {
             bail!("the server closed the connection during the handshake");
         }

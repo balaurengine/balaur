@@ -208,6 +208,39 @@ fn a_refused_websocket_reports_the_http_status_in_its_error_event() {
     assert_eq!(field(&event, "status"), Some(&Value::Int(403)));
 }
 
+#[test]
+fn a_handshake_the_server_never_answers_fails_at_its_deadline() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("ws://{}", listener.local_addr().unwrap());
+    let (held_tx, held) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        if let Ok((stream, _)) = listener.accept() {
+            let _ = held_tx.send(stream);
+        }
+    });
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = app_with_websocket(dir.path());
+    {
+        let state = app.engine.resource::<WebsocketState>();
+        let id = app.engine.next_token();
+        let options = SocketOptions {
+            handshake_timeout: 0.2,
+            ..SocketOptions::default()
+        };
+        state
+            .borrow_mut()
+            .connect(&app.engine, id, &url, options, None);
+    }
+    let event = wait_for(&mut app, |snapshot| socket_event(snapshot, "error"));
+    let _silent = held.recv().unwrap();
+    assert_eq!(
+        field(&event, "reason"),
+        Some(&Value::Str(
+            "the handshake took longer than 0.2 seconds".into()
+        ))
+    );
+}
+
 /// Raw deflate with a sync flush, tail stripped — one side of RFC 7692.
 fn run_deflate(c: &mut flate2::Compress, input: &[u8]) -> Vec<u8> {
     use flate2::FlushCompress;
@@ -385,7 +418,7 @@ fn a_websocket_compresses_when_the_server_agrees() {
 fn a_websocket_sends_plain_frames_when_compression_is_off() {
     let (_, compressed) = echo_once(SocketOptions {
         compression: false,
-        headers: Vec::new(),
+        ..SocketOptions::default()
     });
     assert!(
         !compressed,
@@ -398,7 +431,7 @@ fn the_websocket_table_of_the_manifest_sets_the_defaults() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
         dir.path().join("project.toml"),
-        "[application]\nname = \"t\"\nmain_scene = \"scenes/main.toml\"\n\n[websocket]\ncompression = false\n",
+        "[application]\nname = \"t\"\nmain_scene = \"scenes/main.toml\"\n\n[websocket]\ncompression = false\nhandshake_timeout_seconds = 3.0\n",
     )
     .unwrap();
     std::fs::create_dir_all(dir.path().join("scenes")).unwrap();
@@ -409,6 +442,7 @@ fn the_websocket_table_of_the_manifest_sets_the_defaults() {
         &app.engine,
     ));
     assert!(!config.borrow().compression);
+    assert!((config.borrow().handshake_timeout - 3.0).abs() < f64::EPSILON);
 }
 
 #[test]
