@@ -83,6 +83,12 @@ impl Default for Held {
 }
 
 /// Whether taffy lays this kind's children out, or the kind does it itself.
+/// Whether a kind lays its children out in a solve of their own, apart from
+/// its parent's: a scroll, tabs, a stack.
+fn lays_apart(kind: &str) -> bool {
+    lays_out(kind) && !owns_children(kind)
+}
+
 fn owns_children(kind: &str) -> bool {
     lays_out(kind)
         && !matches!(
@@ -455,7 +461,8 @@ pub(crate) fn fit_list<'a>(
 /// what covers the display grows by what keeps the content clear of it.
 fn grown(sizes: &mut [&mut egui::Vec2], widget: &Widget, shape: Shape) -> Pad {
     let (safe, pad) = (shape.safe, shape.pad);
-    if widget.layout.box_sizing != crate::vocabulary::words::sizing::CONTENT {
+    // A solve's own node is handed its box: only the box its parent places grows.
+    if !shape.is_root && widget.layout.box_sizing != crate::vocabulary::words::sizing::CONTENT {
         let taken = safe.taken();
         for size in sizes.iter_mut() {
             if size.x > 0.0 {
@@ -800,9 +807,7 @@ pub(crate) fn keep_clear(
         for (&index, &rect) in rects {
             let widget = &arena[index].widget;
             let edges = widget.safe_padding;
-            // A kind solving its own children apart would only grow its box.
-            let apart = lays_out(&widget.kind) && !owns_children(&widget.kind);
-            if index == root || apart || !edges.contains(&true) {
+            if index == root || !edges.contains(&true) {
                 continue;
             }
             let key = (arena[index].entity.to_bits().get(), false);
@@ -843,6 +848,10 @@ pub(crate) fn keep_clear(
                 continue;
             }
             kept.safe = want;
+            // Its own solve, later this pass, takes the padding up.
+            if lays_apart(&widget.kind) {
+                continue;
+            }
             let at = crate::widget::arena::theme_at(eng, arena, index, theme);
             sync(
                 &mut held,
@@ -995,9 +1004,11 @@ fn sync(
     // node holding the subtree's children sized the leaf by them alone.
     let key = (placed.entity.to_bits().get(), is_root);
     let shape = Shape {
-        safe: if widget.safe_padding.contains(&true) {
+        // Decided on the box its parent places; a kind laying its children
+        // out apart pads them, on the node it solves them on, and not its box.
+        safe: if widget.safe_padding.contains(&true) && lays_apart(&widget.kind) == is_root {
             held.nodes
-                .get(&key)
+                .get(&(key.0, false))
                 .map_or(Pad::default(), |kept| kept.safe)
         } else {
             Pad::default()

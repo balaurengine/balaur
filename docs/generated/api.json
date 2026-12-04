@@ -26290,7 +26290,7 @@
       },
       "safe_padding": {
         "default": [],
-        "description": "The edges where this widget's box reaches under what a notch, a status bar, a home bar or a Mac window's buttons cover, and its content is padded clear of it, as CSS's `padding: env(safe-area-inset-top)`: a bar's colour runs to the edge of the display with its buttons in the safe area. The padding is only what covers the box where it stands, so a bar beside a sidebar keeps none on the sidebar's side, and a stated size grows by it. Under a Mac's see-through title bar a box as tall as the bar keeps its content beside the window's buttons where it fits, and below the bar where it does not. Under a root that keeps clear itself (`safe_area`) nothing is covered, and a kind that lays its children out apart (a scroll, tabs, a stack) pads nothing: give the box inside it the padding",
+        "description": "The edges where this widget's box reaches under what a notch, a status bar, a home bar or a Mac window's buttons cover, and its content is padded clear of it, as CSS's `padding: env(safe-area-inset-top)`: a bar's colour runs to the edge of the display with its buttons in the safe area. The padding is only what covers the box where it stands, so a bar beside a sidebar keeps none on the sidebar's side, and a stated size grows by it. Under a Mac's see-through title bar a box as tall as the bar keeps its content beside the window's buttons where it fits, and below the bar where it does not. Under a root that keeps clear itself (`safe_area`) nothing is covered, and a scroll or a stack pads what it holds, which scrolls under the inset and comes to rest clear of it",
         "group": "placement",
         "options": [
           "left",

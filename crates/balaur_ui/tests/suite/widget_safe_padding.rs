@@ -214,6 +214,44 @@ fn a_stretched_bar_beside_the_buttons_stays_there() {
     );
 }
 
+// A page's scroll reaching both sides of a phone held sideways stays at the
+// edges and keeps what it scrolls clear of the island and its mirror.
+#[test]
+fn a_scroll_pads_what_it_holds_and_not_its_box() {
+    let (_dir, app) = app();
+    let shell = edge_to_edge(&app, "column");
+    let scroll = add_child_widget(
+        &app,
+        shell,
+        "Scroll",
+        &toml::toml! { kind = "scroll" grow = 1.0 safe_padding = ["left", "right", "bottom"] }
+            .into(),
+    );
+    let page = add_child_widget(
+        &app,
+        scroll,
+        "Page",
+        &toml::toml! { kind = "column" }.into(),
+    );
+    let line = add_child_widget(
+        &app,
+        page,
+        "Line",
+        &toml::toml! { kind = "label" text = "Ahoy" }.into(),
+    );
+    display(&app, [640.0, 480.0], [59.0, 0.0, 59.0, 21.0], [0.0; 3]);
+    drawn(&app);
+    let (scroll, page, line) = (drew_at(scroll), drew_at(page), drew_at(line));
+    assert!(
+        scroll.min.x.abs() < 0.5 && (scroll.max.x - 640.0).abs() < 0.5,
+        "the scroll left the display's edges: {scroll:?}"
+    );
+    assert!(
+        line.min.x >= 59.0 - 0.5 && page.max.x <= 640.0 - 59.0 + 0.5,
+        "what the scroll holds is under the island: {page:?} {line:?}"
+    );
+}
+
 // A viewport previewing an iPhone holds the phone's screen, as large as
 // fits, and keeps what sits in it clear of the island as the phone would,
 // whatever the window around it does.
