@@ -14350,6 +14350,7 @@
         "truncate": "bool?",
         "value": "any",
         "visible": "bool?",
+        "wheel_through": "bool?",
         "width": "float?",
         "wrap": "bool?",
         "x": "float?",
@@ -14414,6 +14415,7 @@
       },
       "websocket::ConnectOptions": {
         "compression": "bool?",
+        "handshake_timeout_seconds": "float?",
         "headers": "[websocket::Header]?",
         "on_event": "str?"
       },
@@ -14797,6 +14799,10 @@
         "`{ option, index }`"
       ],
       [
+        "option_walked",
+        "`{ option, index }`"
+      ],
+      [
         "link_clicked",
         "the link's target"
       ],
@@ -15022,7 +15028,8 @@
       "pixels_per_unit",
       "effects",
       "hidpi",
-      "view"
+      "view",
+      "subtree"
     ],
     "camera3d": [
       "current",
@@ -15930,6 +15937,7 @@
       "tooltip_key",
       "announce",
       "interactive",
+      "wheel_through",
       "focusable",
       "neighbour_up",
       "neighbour_down",
@@ -17509,6 +17517,11 @@
         "description": "Zoom in logical pixels per world unit",
         "min": 0.01,
         "type": "float"
+      },
+      "subtree": {
+        "default": "",
+        "description": "With a `view`, a node whose subtree alone it draws there, by its path from this one: the rest of the 2D scene is hidden for its picture, a face's close-up drawing the head and not the sky behind it; empty draws all of it",
+        "type": "node"
       },
       "view": {
         "default": "",
@@ -26426,6 +26439,12 @@
         "group": "text",
         "type": "string"
       },
+      "wheel_through": {
+        "default": false,
+        "description": "On a `view`, the wheel over it also scrolls the page it sits in: its `view_pointer` still says the turn. Off, the view takes the wheel and the page holds still; a map not yet zooming turns it on",
+        "group": "events",
+        "type": "bool"
+      },
       "width": {
         "default": 0.0,
         "description": "Panel width in design pixels; 0 sizes to content",
@@ -26743,7 +26762,7 @@
       },
       "options": {
         "default": [],
-        "description": "The words a `dropdown` offers; `text` is the one picked, and `value_changed` carries every pick. On a `text_field`, the words it offers in a menu hung under it, over what sits below, while it holds the keyboard: a search's matches as they are typed. The arrows walk them, Enter or a press picks one, which `option_picked` carries with its index, and Escape folds the menu until the text changes; the field says `opened` and `closed` as it hangs and folds, and the text stays the script's to set",
+        "description": "The words a `dropdown` offers; `text` is the one picked, and `value_changed` carries every pick. On a `text_field`, the words it offers in a menu hung under it, over what sits below, while it holds the keyboard: a search's matches as they are typed. The arrows walk them, each row walked to said by `option_walked`, Enter or a press picks one, which `option_picked` carries with its index, and Escape folds the menu until the text changes; the field says `opened` and `closed` as it hangs and folds, and the text stays the script's to set",
         "of": {
           "default": "",
           "type": "string"
@@ -49400,7 +49419,7 @@
       "doc": "A long-lived socket for text or binary frames. Events reach the node's `on_websocket_event` (or `on_event`) as a map with `socket` and `kind`: `open`, `message`, `binary`, `closed` or `error`, each an `EVENT_*` constant. An `error` carries its `reason`, and the HTTP `status` when a server refused the upgrade.",
       "docs": {
         "close": "Ask the connection to close, which still delivers a `closed` event with its `code`; false when it was already gone.",
-        "connect": "Open a connection and return the id `send_text`, `send_bytes` and `close` take, which `task.wait` resumes on with the `open` or `error` event; options are `on_event`, `compression` and `headers`. With no node, only a `task.wait` hears it.",
+        "connect": "Open a connection and return the id `send_text`, `send_bytes` and `close` take, which `task.wait` resumes on with the `open` or `error` event; options are `on_event`, `compression`, `headers` and `handshake_timeout_seconds`. With no node, only a `task.wait` hears it.",
         "in_flight": "How many sockets `connect` asked for still have their `open` or `error` to deliver; 0 means every one has woken its waiter, so a test's end waits with `while websocket::in_flight() > 0 { await task::frames(1); }`.",
         "send_bytes": "Queue a binary frame on the connection; false when it is already gone.",
         "send_text": "Queue a text frame on the connection; false when it is already gone.",
@@ -49652,12 +49671,23 @@
     },
     {
       "host": false,
+      "path": "application/version",
+      "scope": "project",
+      "spec": {
+        "default": "",
+        "help": "The game's version, as a player is shown it: `1.4.0`. What `[apple] version` and `[android] version` take when they name none, and what a script reads as `settings::get(\"application/version\")`.",
+        "order": 3,
+        "type": "string"
+      }
+    },
+    {
+      "host": false,
       "path": "application/engine",
       "scope": "project",
       "spec": {
         "default": "",
         "help": "The Balaur build the project is made with, as `balaur --version` names it: a release (`v0.2.0-alpha.1`) or a nightly (`nightly-577592f`). Written when a project is made and by `balaur pin`; a run or an export on another build says so, and the Forge builds the project on it. Empty names none.",
-        "order": 3,
+        "order": 4,
         "type": "string"
       }
     },
@@ -49675,7 +49705,7 @@
           "files",
           "embedded_then_files"
         ],
-        "order": 4,
+        "order": 5,
         "type": "enum"
       }
     },
@@ -49688,7 +49718,7 @@
         "default": "",
         "help": "A project-relative picture shown over the first frames, on every target. Empty shows none.",
         "host": true,
-        "order": 5,
+        "order": 6,
         "type": "string"
       }
     },
@@ -49703,7 +49733,7 @@
         "host": true,
         "max": 60.0,
         "min": 0.0,
-        "order": 6,
+        "order": 7,
         "type": "float"
       }
     },
@@ -49719,7 +49749,7 @@
           "default": "",
           "type": "string"
         },
-        "order": 7,
+        "order": 8,
         "type": "list"
       }
     },
@@ -49732,7 +49762,7 @@
         "default": "",
         "help": "A project-relative square picture, a PNG or an SVG, that every export writes as that platform's app icon, and the window shows while the game runs. 1024 pixels is what a store asks for. Empty: an iOS, Android or macOS app shows Balaur's.",
         "host": true,
-        "order": 8,
+        "order": 9,
         "type": "string"
       }
     },
@@ -49745,7 +49775,7 @@
         "default": "",
         "help": "The icon's form for a dark system: the dark appearance on iOS and macOS, the favicon a dark browser shows, and the window icon while `dark_mode()` is true.",
         "host": true,
-        "order": 9,
+        "order": 10,
         "type": "string"
       }
     },
@@ -49758,7 +49788,7 @@
         "default": "",
         "help": "A single-colour form, white on transparency, that iOS and macOS tint and Android 13 draws in the themed launcher.",
         "host": true,
-        "order": 10,
+        "order": 11,
         "type": "string"
       }
     },
@@ -53052,6 +53082,18 @@
     },
     {
       "host": false,
+      "path": "websocket/handshake_timeout_seconds",
+      "scope": "project",
+      "spec": {
+        "default": 10.0,
+        "help": "Seconds a connection's connect and upgrade may take before it fails with an error, when the call names none.",
+        "max": 600.0,
+        "min": 0.1,
+        "type": "float"
+      }
+    },
+    {
+      "host": false,
       "path": "export/runtime",
       "scope": "project",
       "spec": {
@@ -53295,7 +53337,7 @@
       "scope": "project",
       "spec": {
         "default": "",
-        "help": "versionName: what a player is shown. Required to export.",
+        "help": "versionName: what a player is shown. Empty takes [application] version; one of the two is required to export.",
         "order": 3,
         "type": "string"
       }
@@ -53525,7 +53567,7 @@
       "scope": "project",
       "spec": {
         "default": "",
-        "help": "CFBundleShortVersionString: what a player is shown. Required to export.",
+        "help": "CFBundleShortVersionString: what a player is shown. Empty takes [application] version; one of the two is required to export.",
         "order": 4,
         "type": "string"
       }
