@@ -922,3 +922,66 @@ fn the_editor_keeps_its_user_data_beside_the_games_not_among_them() {
         "a game named themes stays out of the editor's folder"
     );
 }
+
+#[test]
+fn a_replay_answers_the_data_directory_and_environment_its_recording_read() {
+    use balaur_core::replay::{self, Session};
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("s.blr");
+    let text = |value: Value| match value {
+        Value::Str(text) => text,
+        other => panic!("{other:?} is not text"),
+    };
+    let read = |app: &App, name: &str| {
+        text(
+            call(
+                &app.engine,
+                "engine",
+                "environment",
+                &[Value::Str(name.into())],
+            )
+            .unwrap(),
+        )
+    };
+    let data = |app: &App| text(call(&app.engine, "engine", "user_data_directory", &[]).unwrap());
+
+    let mut recorded = app_in(dir.path());
+    balaur_core::engine_api::set_data_home(&recorded.engine, Some(dir.path().join("first")));
+    replay::start_recording(&recorded.engine, &file, ".", "", false).unwrap();
+    let first = data(&recorded);
+    let path = read(&recorded, "PATH");
+    recorded.advance(1.0 / 60.0);
+    let home = read(&recorded, "HOME");
+    recorded.advance(1.0 / 60.0);
+    replay::stop_recording(&recorded.engine, "stop").unwrap();
+
+    let mut session = Session::read(&file).unwrap();
+    let opened = &session.header.setup["outside"];
+    assert_eq!(opened["data_home"], serde_json::json!(first));
+    assert_eq!(opened["environment/PATH"], serde_json::json!(path));
+    let later = session
+        .frames
+        .iter()
+        .find_map(|f| f.sources["outside"].get("environment/HOME"));
+    assert_eq!(
+        later,
+        Some(&serde_json::json!(home)),
+        "read after the opening frame"
+    );
+    session.header.setup["outside"]["environment/PATH"] = serde_json::json!("/recorded/bin");
+
+    let mut replayed = app_in(dir.path());
+    balaur_core::engine_api::set_data_home(&replayed.engine, Some(dir.path().join("second")));
+    replay::begin(&replayed.engine, session);
+    assert_eq!(
+        data(&replayed),
+        first,
+        "the recorded folder, not this run's"
+    );
+    assert_eq!(read(&replayed, "PATH"), "/recorded/bin");
+    replay::play(&replayed.engine);
+    while replay::is_running(&replayed.engine) {
+        replayed.advance(1.0 / 60.0);
+    }
+    assert_eq!(read(&replayed, "HOME"), home);
+}

@@ -796,10 +796,14 @@ fn args(eng: &Engine, _: &[Value]) -> Result<Value> {
 ///
 /// A host may point it at another project's: the editor answers a game it
 /// plays with the game's own folder, so both runs share saves and a device id.
+///
+/// A recording keeps the answer and its replay answers the same, so a replay
+/// run from another folder sees the path the recorded run saw.
 fn user_data_dir(eng: &Engine, _: &[Value]) -> Result<Value> {
-    let dir = data_home(eng);
-    crate::files::backend(eng).mkdir(&dir)?;
-    Ok(Value::Str(dir.to_string_lossy().into_owned()))
+    let own = data_home(eng);
+    let dir = crate::outside::data_directory(eng, || own.to_string_lossy().into_owned());
+    crate::files::backend(eng).mkdir(std::path::Path::new(&dir))?;
+    Ok(Value::Str(dir))
 }
 
 /// The same directory, for a plugin that keeps a file there: input

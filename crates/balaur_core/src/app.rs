@@ -352,6 +352,18 @@ pub fn register_facts(app: &mut App) {
         .insert_resource(crate::facts::MachineClock::default());
     app.engine.insert_resource(crate::timers::Timers::default());
     app.engine.insert_resource(crate::facts::Device::default());
+    app.engine
+        .insert_resource(crate::outside::Answers::default());
+    app.add_replay_source(
+        crate::outside::OUTSIDE,
+        crate::outside::capture_fresh,
+        crate::outside::restore,
+    );
+    app.add_replay_setup(
+        crate::outside::OUTSIDE,
+        crate::outside::capture_all,
+        crate::outside::restore,
+    );
     app.add_replay_source(
         "off_frame",
         crate::timers::capture_answers,
