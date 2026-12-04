@@ -1,0 +1,23 @@
+// A held assertion goes on; a failed one ends the call with its message.
+
+pub fn holds(n: int) -> int {
+    assert(n > 0, "{n} is not positive");
+    assert_eq(n * 2, n + n);
+    assert(true);
+    n
+}
+
+pub fn negative(n: int) { assert(n > 0, "{n} is not positive"); }
+pub fn bare() { assert(1 > 2); }
+pub fn unequal() { assert_eq([1, 2], [1, 3], "lists"); }
+pub fn once() -> int {
+    let xs = [1, 2];
+    assert_eq(xs.pop(), 2);
+    xs.len()
+}
+
+// expect: holds(3) == 3
+// expect: negative(-1) traps
+// expect: bare() traps
+// expect: unequal() traps
+// expect: once() == 1

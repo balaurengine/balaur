@@ -48,6 +48,7 @@ object keeps its fields as they were when the call stopped, and its next call ru
 | An int divided by zero, `/` or `%` | `n / 0` |
 | The smallest int divided by `-1` | |
 | `+=` on a missing map key | `ages["nobody"] += 1` |
+| A failed `assert` or `assert_eq` | `assert(n > 0, "empty")` |
 | Too much memory, too deep a recursion | |
 
 ```bs
@@ -63,6 +64,32 @@ pub fn split(n: int) -> int { 100 / n }
 
 A trap is a bug to fix, and nothing in a script catches one. In the editor, break on error stops at the
 line with every variable as it was. See [Debugging](../manual/scripting.md#debugging).
+
+## Assertions
+
+`assert(condition, message)` traps when the condition is false. The trap says
+`assertion failed at` the line and column, then the message. `assert_eq(left,
+right, message)` reads each side once and traps when they differ, saying both.
+The message is optional, and it is built only when the assertion fails.
+
+```bs
+pub fn half(n: int) -> int {
+    assert(n % 2 == 0, "{n} is odd");
+    n / 2
+}
+
+pub fn quarter(n: int) -> int {
+    assert_eq(half(n) * 2, n);
+    half(half(n))
+}
+
+// half(8) == 4
+// half(3) traps
+// quarter(8) == 2
+```
+
+`balaur test` fails a test whose call traps, so an assertion is how a test
+says what it expects.
 
 ## Checking for traps
 

@@ -196,10 +196,16 @@ mod tests {
         test("pass", "if 1 + 1 != 2 { log::error(\"sums\"); }");
         test("said", "if 1 + 1 != 3 { log::error(\"not three\"); }");
         test("trap", "let none: [int] = []; let x = none[1];");
+        test("asserts", "assert_eq(1 + 1, 3, \"sums\");");
         std::fs::write(dir.path().join("tests/old.rn"), "pub fn init(this) {}\n").unwrap();
         assert_eq!(
             test_scripts(dir.path()),
-            ["tests/pass.bs", "tests/said.bs", "tests/trap.bs"]
+            [
+                "tests/asserts.bs",
+                "tests/pass.bs",
+                "tests/said.bs",
+                "tests/trap.bs"
+            ]
         );
         let errors_of = |rel: &str| {
             balaur::logbuf::clear();
@@ -207,10 +213,20 @@ mod tests {
             balaur::logbuf::recent(500)
                 .into_iter()
                 .filter(|e| e.level == "error")
-                .count()
+                .map(|e| e.message)
+                .collect::<Vec<_>>()
         };
-        assert_eq!(errors_of("tests/pass.bs"), 0);
-        assert!(errors_of("tests/said.bs") >= 1, "a logged error fails it");
-        assert!(errors_of("tests/trap.bs") >= 1, "a trap fails it");
+        assert!(errors_of("tests/pass.bs").is_empty());
+        assert!(
+            !errors_of("tests/said.bs").is_empty(),
+            "a logged error fails it"
+        );
+        assert!(!errors_of("tests/trap.bs").is_empty(), "a trap fails it");
+        let asserted = errors_of("tests/asserts.bs").join("\n");
+        assert!(
+            asserted.contains("tests/asserts.bs") && asserted.contains("assertion failed at 2:"),
+            "an assertion fails it, saying where: {asserted}"
+        );
+        assert!(asserted.contains("2 != 3: sums"), "{asserted}");
     }
 }

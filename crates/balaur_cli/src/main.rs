@@ -222,7 +222,7 @@ enum Command {
     },
     /// Run a project's own tests: every `tests/**/*.bs` is attached to a
     /// fresh node in a headless copy of the project and ticked; a logged
-    /// error or a script that traps fails it.
+    /// error, a failed `assert` or a script that traps fails it.
     Test {
         #[arg(default_value = ".")]
         path: PathBuf,

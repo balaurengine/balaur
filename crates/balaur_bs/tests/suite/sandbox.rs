@@ -123,3 +123,27 @@ fn a_declared_memory_maximum_holds_without_an_engine_limiter() {
         "an allocation after the one that failed"
     );
 }
+
+#[test]
+fn a_failed_assertion_says_its_message_and_where_it_is() {
+    let src = "pub fn sign(n: int) {\n    assert(n > 0, \"{n} is not positive\");\n}\npub fn pair() {\n    assert_eq([1, 2], [1, 3]);\n}\npub fn bare() { assert(false); }\n";
+    let c = compile(src, &Options::default()).unwrap();
+    let mut rt = Runtime::new(&c, HostFns::default(), Limits::default()).unwrap();
+    assert_eq!(rt.call("sign", &[Value::Int(1)]).unwrap(), Value::Void);
+    let said = |rt: &mut Runtime, f: &str, args: &[Value]| rt.call(f, args).unwrap_err().msg;
+    assert_eq!(
+        said(&mut rt, "sign", &[Value::Int(-2)]),
+        "assertion failed at 2:5: -2 is not positive"
+    );
+    assert_eq!(
+        said(&mut rt, "pair", &[]),
+        "assertion failed at 5:5: [1, 2] != [1, 3]"
+    );
+    assert_eq!(said(&mut rt, "bare", &[]), "assertion failed at 7:17");
+}
+
+#[test]
+fn an_assertion_is_no_name_a_script_may_take() {
+    let e = compile("fn assert(x: bool) {}", &Options::default()).unwrap_err();
+    assert!(e.msg.contains("names a built-in function"), "{}", e.msg);
+}

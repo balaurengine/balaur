@@ -22,6 +22,9 @@ pub const AWAIT_I64: &str = "__await_i64";
 pub const AWAIT_F64: &str = "__await_f64";
 pub const AWAIT_I32: &str = "__await_i32";
 pub const AWAIT_HEAP: &str = "__await_heap";
+/// A failed `assert`: its message, line and column, which the host ends
+/// the call with.
+pub const FAIL: &str = "__fail";
 /// A string's number, which the host reads.
 pub const PARSE_F64: &str = "__parse_f64";
 /// `node.script` as a class: the node's script object when it runs that

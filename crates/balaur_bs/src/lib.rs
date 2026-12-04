@@ -607,7 +607,9 @@ fn no_reserved_names(prog: &ast::Program, host: &HostApi) -> Result<(), Error> {
     use vocabulary::words::builtins;
     let constructor = |name: &str| {
         let own = name.rsplit("::").next().unwrap_or(name);
-        builtins::constructor(own.trim_start_matches('#')).is_some()
+        let own = own.trim_start_matches('#');
+        builtins::constructor(own).is_some()
+            || matches!(own, builtins::ASSERT | builtins::ASSERT_EQ)
     };
     for function in prog.fns.iter().filter(|f| f.owner.is_none()) {
         let name = &function.name;

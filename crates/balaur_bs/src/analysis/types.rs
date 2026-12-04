@@ -16,7 +16,7 @@ pub(crate) const PRELUDE: [(&str, &[&str]); 5] = [
     ("Transform3d", &["x", "y", "z", ORIGIN]),
 ];
 
-pub(crate) const NATIVES: [(&str, &str); 3] = [
+pub(crate) const NATIVES: [(&str, &str); 5] = [
     (words::builtins::VEC2, "fn vec2(x: float, y: float) -> Vec2"),
     (
         words::builtins::VEC3,
@@ -25,6 +25,14 @@ pub(crate) const NATIVES: [(&str, &str); 3] = [
     (
         words::builtins::COLOR,
         "fn color(r: float, g: float, b: float, a: float) -> Color",
+    ),
+    (
+        words::builtins::ASSERT,
+        "fn assert(condition: bool, message: str)",
+    ),
+    (
+        words::builtins::ASSERT_EQ,
+        "fn assert_eq(left, right, message: str)",
     ),
 ];
 
