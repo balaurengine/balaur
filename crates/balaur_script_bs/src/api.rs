@@ -517,6 +517,28 @@ fn listed<'a>(
     named
 }
 
+/// A module's constants as the reference lists them: each name and its value.
+fn constants_of(api: &HostApi, module: &str) -> Vec<Value> {
+    let prefix = format!("{module}::");
+    api.constants
+        .iter()
+        .filter_map(|(k, v)| {
+            let name = k.strip_prefix(&prefix)?;
+            let value = match v {
+                Literal::Int(x) => x.to_string(),
+                Literal::Float(x) => x.to_string(),
+                Literal::Bool(b) => b.to_string(),
+                Literal::Str(t) => format!("{t:?}"),
+                Literal::Vec2([x, y]) => format!("vec2({x:?}, {y:?})"),
+            };
+            Some(Value::Map(vec![
+                (keys::NAME.into(), Value::text(name)),
+                ("value".into(), Value::text(value)),
+            ]))
+        })
+        .collect()
+}
+
 /// The script reference `script::api()` answers and `balaur api` prints: one
 /// row a module in name order, each with what it is for, its functions'
 /// names, their signatures as a script compiles against them, what each
@@ -579,25 +601,7 @@ pub(crate) fn reference(api: &HostApi, registry: &Registry) -> Value {
     let rows = modules
         .into_iter()
         .map(|(module, row)| {
-            let prefix = format!("{module}::");
-            let constants = api
-                .constants
-                .iter()
-                .filter_map(|(k, v)| {
-                    let name = k.strip_prefix(&prefix)?;
-                    let value = match v {
-                        Literal::Int(x) => x.to_string(),
-                        Literal::Float(x) => x.to_string(),
-                        Literal::Bool(b) => b.to_string(),
-                        Literal::Str(t) => format!("{t:?}"),
-                        Literal::Vec2([x, y]) => format!("vec2({x:?}, {y:?})"),
-                    };
-                    Some(Value::Map(vec![
-                        (keys::NAME.into(), Value::text(name)),
-                        ("value".into(), Value::text(value)),
-                    ]))
-                })
-                .collect();
+            let constants = constants_of(api, &module);
             let doc = declared
                 .module_docs
                 .get(module.as_str())

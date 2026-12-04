@@ -1056,6 +1056,7 @@ dependencies = [
  "rubato",
  "serde",
  "serde_json",
+ "sha2 0.11.1",
  "symphonia 0.6.1",
  "tempfile",
  "toml",
