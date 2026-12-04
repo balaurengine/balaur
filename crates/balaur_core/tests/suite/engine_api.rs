@@ -985,3 +985,35 @@ fn a_replay_answers_the_data_directory_and_environment_its_recording_read() {
     }
     assert_eq!(read(&replayed, "HOME"), home);
 }
+
+#[test]
+fn a_replay_answers_the_boot_and_device_its_recording_read() {
+    use balaur_core::replay::{self, Session};
+    use std::time::Duration;
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("s.blr");
+    let ask = |app: &App, name: &str| call(&app.engine, "engine", name, &[]).unwrap();
+
+    balaur_core::timings::note_boot("load", Duration::from_millis(5));
+    let mut recorded = app_in(dir.path());
+    replay::start_recording(&recorded.engine, &file, ".", "", false).unwrap();
+    let boot = ask(&recorded, "boot_phases");
+    let device = ask(&recorded, "device");
+    recorded.advance(1.0 / 60.0);
+    replay::stop_recording(&recorded.engine, "stop").unwrap();
+
+    let session = Session::read(&file).unwrap();
+    assert!(session.header.setup["outside"].get("boot_phases").is_some());
+    assert!(session.header.setup["outside"].get("device").is_some());
+
+    // The replay's own boot took longer.
+    balaur_core::timings::note_boot("load", Duration::from_secs(1));
+    let replayed = app_in(dir.path());
+    replay::begin(&replayed.engine, session);
+    assert_eq!(
+        ask(&replayed, "boot_phases"),
+        boot,
+        "the recorded boot, not this run's"
+    );
+    assert_eq!(ask(&replayed, "device"), device);
+}

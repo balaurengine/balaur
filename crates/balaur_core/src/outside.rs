@@ -1,5 +1,6 @@
-//! What a script reads from outside the run: the user data directory and the
-//! environment. A recording keeps each answer, in its header for the frame it
+//! What a script reads from outside the run: the user data directory, the
+//! environment, the machine (`engine::device`) and how long its boot took
+//! (`engine::boot_phases`). A recording keeps each answer, in its header for the frame it
 //! opened in and in the frame that read it after, and a replay answers with
 //! the recorded one, wherever and on whatever machine it runs.
 
@@ -10,6 +11,8 @@ use crate::replay;
 pub(crate) const OUTSIDE: &str = "outside";
 const DATA_HOME: &str = "data_home";
 const ENVIRONMENT: &str = "environment/";
+const DEVICE: &str = "device";
+const BOOT_PHASES: &str = "boot_phases";
 
 /// Every answer read while recording, or restored from a recording, by key;
 /// and the ones the open recording's next frame has not carried yet.
@@ -36,6 +39,36 @@ pub(crate) fn environment(
         read().map_or(serde_json::Value::Null, Into::into)
     });
     value.as_str().map(str::to_string)
+}
+
+/// `engine::device()`, on the same terms: a replay on another machine reads
+/// the recorded one's.
+pub(crate) fn device(
+    eng: &Engine,
+    read: impl FnOnce() -> balaur_script::Value,
+) -> balaur_script::Value {
+    table(eng, DEVICE, read)
+}
+
+/// `engine::boot_phases()`, on the same terms: a replay's boot took its own
+/// time, and reads the recorded boot's.
+pub(crate) fn boot_phases(
+    eng: &Engine,
+    read: impl FnOnce() -> balaur_script::Value,
+) -> balaur_script::Value {
+    table(eng, BOOT_PHASES, read)
+}
+
+// A script value kept as its JSON: a value JSON cannot hold reads as nil.
+fn table(
+    eng: &Engine,
+    key: &str,
+    read: impl FnOnce() -> balaur_script::Value,
+) -> balaur_script::Value {
+    let value = answer(eng, key, || {
+        crate::file_api::to_json(&read()).unwrap_or(serde_json::Value::Null)
+    });
+    crate::file_api::from_json(&value).unwrap_or(balaur_script::Value::Nil)
 }
 
 fn answer(eng: &Engine, key: &str, read: impl FnOnce() -> serde_json::Value) -> serde_json::Value {
