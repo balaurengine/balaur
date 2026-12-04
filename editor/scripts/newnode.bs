@@ -36,15 +36,27 @@ pub struct Entry {
 // Group order, each a tag the engine already carries. A row is filed under
 // the first group whose tag it has, so a `2d` `physics` preset lands in 2D
 // rather than twice.
-fn groups() -> [[str]] {
-    [["3d", "3D"], ["2d", "2D"], ["ui", "UI"], ["physics", "Physics"], ["", "Other"]]
+fn groups() -> [Group] {
+    [
+        Group { tag: "3d", title: "3D" },
+        Group { tag: "2d", title: "2D" },
+        Group { tag: "ui", title: "UI" },
+        Group { tag: "physics", title: "Physics" },
+        Group { tag: "", title: "Other" },
+    ]
+}
+
+/// A heading of the list: the tag that files a node under it, and its title.
+struct Group {
+    tag: str,
+    title: str,
 }
 
 /// Which group a tag list belongs to: the first that matches, `Other` if none.
 fn group_of(tags: [str]) -> str {
     for group in groups() {
-        if group[0] == "" || util::contains(tags, group[0]) {
-            return group[1];
+        if group.tag == "" || util::contains(tags, group.tag) {
+            return group.title;
         }
     }
     "Other"
@@ -199,10 +211,15 @@ pub fn picked(state: &mut editor::State, key: str) {
         if line.does == EMPTY {
             sceneedit::add_child(state);
             close(state);
-        } else if line.does == TYPE {
-            place(state, line.entry.unwrap());
-        } else if line.does == SOURCE {
-            place_source(state, line.entry.unwrap());
+        } else if line.does == TYPE || line.does == SOURCE {
+            let entry = line.entry;
+            if entry == nil {
+                log::warn("newnode: row '{key}' names no entry to place");
+            } else if line.does == TYPE {
+                place(state, entry.unwrap());
+            } else {
+                place_source(state, entry.unwrap());
+            }
         }
         return;
     }
@@ -246,7 +263,7 @@ fn type_lines(state: &mut editor::State, tokens: any) -> [Line] {
         out.push(line(out.len(), "Empty node  ·  a transform and nothing else", icons::node("world"), EMPTY));
     }
     for group in groups() {
-        let title = group[1];
+        let title = group.title;
         let shown: [Entry] = [];
         for row in rows {
             // The tags join the haystack, so "physics" or "2d" narrows the

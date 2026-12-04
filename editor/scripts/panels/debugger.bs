@@ -21,6 +21,9 @@ impl Debugger {
     pub fn init() {
         let source = scene::root().get_node("Editor");
         self.editor = source.script;
+        if self.editor == nil {
+            log::warn("debugger: the Editor node has no script");
+        }
         events::listen(self.node, signals::DOCKS, source);
         events::listen(self.node, signals::DEBUGGER_CHANGED, source);
         events::listen(self.node, signals::OUTLINE, source);
@@ -38,20 +41,36 @@ impl Debugger {
     }
 
     pub fn step(_value: any, node: Node) {
-        self.editor.unwrap().debugger_step(node.name());
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        editor.unwrap().debugger_step(node.name());
     }
 
     pub fn pause() {
-        self.editor.unwrap().debugger_pause();
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        editor.unwrap().debugger_pause();
     }
 
     pub fn break_on_error() {
-        self.editor.unwrap().debugger_break_on_error();
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        editor.unwrap().debugger_break_on_error();
         self.refresh();
     }
 
     pub fn frame_clicked(_value: any, node: Node) {
-        self.editor.unwrap().debugger_frame(node.widget.text);
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        editor.unwrap().debugger_frame(node.widget.text);
     }
 
     /// Laid out on screen by the dock, a frame after `docks_changed`: what it
@@ -75,25 +94,42 @@ impl Debugger {
         if self.node.visible() == false {
             return;
         }
-        let view = self.editor.unwrap().debugger_view();
-        let tools = self.node.get_node("Tools");
-        let patched = tools.get_node("Pause");
-        patched.set_visible(view.can_pause);
-        patched.widget_button.icon = view.pause_icon;
-        let steps = STEPS();
-        for index in 0..steps.len() {
-            let patched = tools.get_node(steps[index]);
-            patched.set_visible(view.stopped);
-            patched.widget_button.icon = view.step_icons[index];
+        let editor = self.editor;
+        if editor == nil {
+            return;
         }
-        tools.get_node("Where").widget.text = view.where;
-        let patched = tools.get_node("Threw");
-        patched.set_visible(view.threw != "");
-        patched.widget.text = view.threw;
-        tools.get_node("BreakOnError").widget_check.checked = view.break_on_error;
-        let patched = self.node.get_node("Stack");
-        patched.set_visible(view.stopped);
-        patched.widget_rows.items = view.frames;
-        patched.widget.text = view.picked;
+        let view = editor.unwrap().debugger_view();
+        let tools = self.node.get_node("Tools");
+        let stack = self.node.get_node("Stack");
+        let pause = tools.get_node("Pause");
+        let where = tools.get_node("Where");
+        let threw = tools.get_node("Threw");
+        let break_on_error = tools.get_node("BreakOnError");
+        pause.set_visible(view.can_pause);
+        pause.widget_button.icon = view.pause_icon;
+        where.widget.text = view.where;
+        threw.set_visible(view.threw != "");
+        threw.widget.text = view.threw;
+        break_on_error.widget_check.checked = view.break_on_error;
+        stack.set_visible(view.stopped);
+        stack.widget_rows.items = view.frames;
+        stack.widget.text = view.picked;
+        let icons = view.step_icons;
+        let index = 0;
+        for name in STEPS() {
+            let step = tools.get_node(name);
+            if !step.is_valid() {
+                log::warn("debugger: no step button {name}");
+                return;
+            }
+            step.set_visible(view.stopped);
+            let icon = icons.get(index);
+            index += 1;
+            if icon == nil {
+                log::warn("debugger: no icon for the step button {name}");
+                continue;
+            }
+            step.widget_button.icon = icon.unwrap();
+        }
     }
 }

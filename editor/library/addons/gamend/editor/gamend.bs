@@ -12,6 +12,10 @@ use service;
 const CALLS: str = "calls";
 const CLAIM: str = "claim";
 const ERROR: str = "error";
+const EDITOR: str = "Editor";
+const KIT_BAR: str = "kit_bar";
+const KIT_SAVE_PREFS: str = "kit_save_prefs";
+const KIT_TREE: str = "kit_tree";
 const ERRORS: str = "errors";
 const LINK: str = "link";
 const TARGET: str = "target";
@@ -120,14 +124,48 @@ pub class Gamend {
     cloud_replies: { str: any },
 }
 
-// The Editor, whose methods are what a plugin reaches the editor through.
-fn editor() -> Node {
-    scene::root().get_node("Editor")
+// The Editor's method `method`, by its count of arguments: what a plugin
+// reaches the editor through. The dock runs only inside the editor, so a
+// missing Editor is a broken install, warned and answered with nil.
+fn kit0(method: str) -> any {
+    let ed = scene::root().get_node(EDITOR);
+    if !ed.is_valid() {
+        log::warn("gamend: no {EDITOR} node to call {method} on");
+        return nil;
+    }
+    ed.call(method)
+}
+
+fn kit1(method: str, a: any) -> any {
+    let ed = scene::root().get_node(EDITOR);
+    if !ed.is_valid() {
+        log::warn("gamend: no {EDITOR} node to call {method} on");
+        return nil;
+    }
+    ed.call(method, a)
+}
+
+fn kit2(method: str, a: any, b: any) -> any {
+    let ed = scene::root().get_node(EDITOR);
+    if !ed.is_valid() {
+        log::warn("gamend: no {EDITOR} node to call {method} on");
+        return nil;
+    }
+    ed.call(method, a, b)
+}
+
+fn kit3(method: str, a: any, b: any, c: any) -> any {
+    let ed = scene::root().get_node(EDITOR);
+    if !ed.is_valid() {
+        log::warn("gamend: no {EDITOR} node to call {method} on");
+        return nil;
+    }
+    ed.call(method, a, b, c)
 }
 
 // What the dock shows moved, so it fills again.
 fn dock_changed() {
-    editor().call("kit_changed");
+    kit0("kit_changed");
 }
 
 fn core_pages() -> [str] {
@@ -242,11 +280,10 @@ impl Gamend {
     /// in at its foot, a page per view down its side, and that page's rows.
     pub fn fill(payload: any) {
         let host = payload["host"].as_str();
-        let ed = editor();
-        ed.call("kit_bar", host, "head", header(self.node));
-        ed.call("kit_bar", host, "foot", [status_line()]);
-        let page = ed.call("kit_pages", host, GAMEND, groups()).as_str();
-        ed.call("kit_rows", host, BODY, self.page(page));
+        kit3(KIT_BAR, host, "head", header(self.node));
+        kit3(KIT_BAR, host, "foot", [status_line()]);
+        let page = kit3("kit_pages", host, GAMEND, groups()).as_str();
+        kit3("kit_rows", host, BODY, self.page(page));
     }
 
     /// A Gamend Cloud request came back: a link starts its claim, a claim
@@ -276,11 +313,11 @@ impl Gamend {
             self.cloud_link = nil;
             if status == 200 {
                 settings::set(CLOUD_TOKEN, data[TOKEN].as_str());
-                editor().call("kit_save_prefs");
+                kit0(KIT_SAVE_PREFS);
                 self.cloud_replies.remove(SERVERS);
             }
         }
-        editor().call("kit_changed");
+        dock_changed();
     }
 
     /// A GET the dock made, kept under the key it was asked for unless the
@@ -290,7 +327,7 @@ impl Gamend {
         if self.requests[key].as_int() == asked {
             self.replies[key] = e;
         }
-        editor().call("kit_changed");
+        dock_changed();
     }
 
     /// The dock's own sign-in, by the editor's device id, which is the game's.
@@ -298,7 +335,7 @@ impl Gamend {
         let e = await client::login_device(engine::device_id());
         self.forget("");
         self.replies[LOGIN] = e;
-        editor().call("kit_changed");
+        dock_changed();
     }
 
     fn page(name: str) -> [any] {
@@ -543,9 +580,8 @@ impl Gamend {
     }
 
     fn data() -> [any] {
-        let ed = editor();
         let out: [any] = [heading("On this device")];
-        append(out, ed.call("kit_files", "gamend-data", { "only": [SESSION_SLOT + ".toml", PREFS_SLOT + ".toml"] }));
+        append(out, kit2("kit_files", "gamend-data", { "only": [SESSION_SLOT + ".toml", PREFS_SLOT + ".toml"] }));
         out.push(heading("On the server, key-value"));
         out.push(buttons([
             text_field(self.node, "kv_typed", self.kv_draft, "a key", {}),
@@ -560,7 +596,7 @@ impl Gamend {
         if rows.keys().len() == 0 {
             out.push(line("none: the rows a playing game subscribed to with `register_kv` show here", QUIET));
         } else {
-            append(out, ed.call("kit_tree", "gamend:rows", rows, {})[SPECS]);
+            append(out, kit3(KIT_TREE, "gamend:rows", rows, {})[SPECS]);
         }
         out
     }
@@ -602,7 +638,7 @@ impl Gamend {
         out.push(buttons([button(self.node, mark + " " + row.kind, "toggle_row", { KEY: key }), what]));
         if open {
             let both: any = { "args": row.args, "reply": row.reply };
-            append(out, editor().call("kit_tree", "gamend:" + key, both, {})[SPECS]);
+            append(out, kit3(KIT_TREE, "gamend:" + key, both, {})[SPECS]);
         }
     }
 
@@ -683,7 +719,7 @@ impl Gamend {
             return;
         }
         settings::set(core::SERVER_SETTING, name);
-        editor().call("kit_save_prefs");
+        kit0(KIT_SAVE_PREFS);
         client::configure("", "");
         self.forget("");
         dock_changed();
@@ -716,7 +752,7 @@ impl Gamend {
     /// it is disconnected there too.
     pub fn cloud_disconnect(_data: any, _value: any) {
         settings::set(CLOUD_TOKEN, "");
-        editor().call("kit_save_prefs");
+        kit0(KIT_SAVE_PREFS);
         self.cloud_replies = {};
         dock_changed();
     }
@@ -725,7 +761,7 @@ impl Gamend {
     /// and the dock talking to it when production is the target.
     pub fn cloud_pick(data: any, _value: any) {
         settings::set(core::URL_SETTING, data[core::URL].as_str());
-        editor().call("kit_save_project");
+        kit0("kit_save_project");
         client::configure("", "");
         self.forget("");
         dock_changed();
@@ -887,7 +923,7 @@ fn logs(to: Node) -> [any] {
     let path = log::file();
     if path != nil {
         let file = path.unwrap();
-        let near = editor().call("kit_short_path", file).as_str();
+        let near = kit1("kit_short_path", file).as_str();
         out.push(field("log file", near, { COPY: true, "copy_text": file }));
     } else {
         out.push(field("log file", "none: [log] file is off", {}));
@@ -965,7 +1001,7 @@ fn show(out: [any], key: str, reply: any) {
         out.push(line("{status}: empty", QUIET));
         return;
     }
-    append(out, editor().call("kit_tree", "gamend:" + key, shown, {})[SPECS]);
+    append(out, kit3(KIT_TREE, "gamend:" + key, shown, {})[SPECS]);
 }
 
 /// A reply in a few words, for a single row.
@@ -1033,7 +1069,7 @@ fn saved_session() -> any {
 }
 
 fn addon_version() -> str {
-    let text = fs::read(editor().call("game_root").as_str() + "/addons/gamend/version.bs");
+    let text = fs::read(kit0("game_root").as_str() + "/addons/gamend/version.bs");
     if text == nil {
         return UNKNOWN;
     }
@@ -1086,15 +1122,15 @@ fn listed(items: [str]) -> str {
 // The kit's rows, which the Editor builds: see editor/scripts/kit.bs.
 
 fn heading(title: str) -> any {
-    editor().call("kit_heading", title)
+    kit1("kit_heading", title)
 }
 
 fn empty(text: str) -> any {
-    editor().call("kit_empty", text)
+    kit1("kit_empty", text)
 }
 
 fn field(name: str, value: any, opts: any) -> any {
-    editor().call("kit_field", name, value, opts)
+    kit3("kit_field", name, value, opts)
 }
 
 /// Put every spec of a list the kit answered onto `out`.

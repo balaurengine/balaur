@@ -15,7 +15,7 @@ use balaur_geometry::csg::{self, Op};
 use balaur_geometry::geometry2d::{self, BooleanOptions, FillRule, Op2d, Shapes2d};
 use balaur_geometry::mesh::MeshData;
 use balaur_plugin::Registry;
-use balaur_script::{Module, NodeId};
+use balaur_script::{Effect, Module, NodeId};
 use glamx::{Mat4, Vec2, Vec3};
 
 use crate::{PolygonMesh, Renderable2d, Renderable3d, Shape2d, Shape3d};
@@ -444,7 +444,8 @@ pub(crate) fn install_boolean_api(m: &mut Module<Engine>) {
             return Ok(balaur_script::Value::Nil);
         };
         Ok(mesh_value(mesh))
-    });
+    })
+    .effect(Effect::Reads);
 }
 
 /// A mesh as the table a `mesh` asset is written from.

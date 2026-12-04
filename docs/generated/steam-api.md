@@ -47,1038 +47,1038 @@ enums, constants and callback kinds, is in the [script API](script-api.md#steam)
 
 Valve's `ISteamApps`, through `SteamApps()`: each method in snake case, nil without Steam. See Valve's Steamworks documentation for what each does.
 
-| Function | Signature |
-| --- | --- |
-| `get_app_build_id` | `() -> int?` |
-| `get_app_install_dir` | `(int) -> steam_apps::GetAppInstallDir?` |
-| `get_app_owner` | `() -> int?` |
-| `get_available_game_languages` | `() -> str?` |
-| `get_beta_info` | `(int) -> steam_apps::GetBetaInfo?` |
-| `get_current_beta_name` | `() -> steam_apps::GetCurrentBetaName?` |
-| `get_current_game_language` | `() -> str?` |
-| `get_dlc_count` | `() -> int?` |
-| `get_dlc_data_by_index` | `(int) -> steam_apps::BGetDLCDataByIndex?` |
-| `get_dlc_download_progress` | `(int) -> steam_apps::GetDlcDownloadProgress?` |
-| `get_earliest_purchase_unix_time` | `(int) -> int?` |
-| `get_file_details` | `(str?) -> int` |
-| `get_installed_depots` | `(int, int) -> steam_apps::GetInstalledDepots?` |
-| `get_launch_command_line` | `() -> steam_apps::GetLaunchCommandLine?` |
-| `get_launch_query_param` | `(str?) -> str?` |
-| `get_num_betas` | `() -> steam_apps::GetNumBetas?` |
-| `install_dlc` | `(int)` |
-| `is_app_installed` | `(int) -> bool?` |
-| `is_cybercafe` | `() -> bool?` |
-| `is_dlc_installed` | `(int) -> bool?` |
-| `is_low_violence` | `() -> bool?` |
-| `is_subscribed` | `() -> bool?` |
-| `is_subscribed_app` | `(int) -> bool?` |
-| `is_subscribed_from_family_sharing` | `() -> bool?` |
-| `is_subscribed_from_free_weekend` | `() -> bool?` |
-| `is_timed_trial` | `() -> steam_apps::BIsTimedTrial?` |
-| `is_vac_banned` | `() -> bool?` |
-| `mark_content_corrupt` | `(bool) -> bool?` |
-| `request_all_proof_of_purchase_keys` | `()` |
-| `request_app_proof_of_purchase_key` | `(int)` |
-| `set_active_beta` | `(str?) -> bool?` |
-| `set_dlc_context` | `(int) -> bool?` |
-| `uninstall_dlc` | `(int)` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `get_app_build_id` | `() -> int?` | calls |
+| `get_app_install_dir` | `(int) -> steam_apps::GetAppInstallDir?` | calls |
+| `get_app_owner` | `() -> int?` | calls |
+| `get_available_game_languages` | `() -> str?` | calls |
+| `get_beta_info` | `(int) -> steam_apps::GetBetaInfo?` | calls |
+| `get_current_beta_name` | `() -> steam_apps::GetCurrentBetaName?` | calls |
+| `get_current_game_language` | `() -> str?` | calls |
+| `get_dlc_count` | `() -> int?` | calls |
+| `get_dlc_data_by_index` | `(int) -> steam_apps::BGetDLCDataByIndex?` | calls |
+| `get_dlc_download_progress` | `(int) -> steam_apps::GetDlcDownloadProgress?` | calls |
+| `get_earliest_purchase_unix_time` | `(int) -> int?` | calls |
+| `get_file_details` | `(str?) -> int` | calls |
+| `get_installed_depots` | `(int, int) -> steam_apps::GetInstalledDepots?` | calls |
+| `get_launch_command_line` | `() -> steam_apps::GetLaunchCommandLine?` | calls |
+| `get_launch_query_param` | `(str?) -> str?` | calls |
+| `get_num_betas` | `() -> steam_apps::GetNumBetas?` | calls |
+| `install_dlc` | `(int)` | calls |
+| `is_app_installed` | `(int) -> bool?` | calls |
+| `is_cybercafe` | `() -> bool?` | calls |
+| `is_dlc_installed` | `(int) -> bool?` | calls |
+| `is_low_violence` | `() -> bool?` | calls |
+| `is_subscribed` | `() -> bool?` | calls |
+| `is_subscribed_app` | `(int) -> bool?` | calls |
+| `is_subscribed_from_family_sharing` | `() -> bool?` | calls |
+| `is_subscribed_from_free_weekend` | `() -> bool?` | calls |
+| `is_timed_trial` | `() -> steam_apps::BIsTimedTrial?` | calls |
+| `is_vac_banned` | `() -> bool?` | calls |
+| `mark_content_corrupt` | `(bool) -> bool?` | calls |
+| `request_all_proof_of_purchase_keys` | `()` | calls |
+| `request_app_proof_of_purchase_key` | `(int)` | calls |
+| `set_active_beta` | `(str?) -> bool?` | calls |
+| `set_dlc_context` | `(int) -> bool?` | calls |
+| `uninstall_dlc` | `(int)` | calls |
 
 ## `steam_controller`
 
 Valve's `ISteamController`, through `SteamController()`: each method in snake case, nil without Steam. See Valve's Steamworks documentation for what each does.
 
-| Function | Signature |
-| --- | --- |
-| `activate_action_set` | `(int, int)` |
-| `activate_action_set_layer` | `(int, int)` |
-| `deactivate_action_set_layer` | `(int, int)` |
-| `deactivate_all_action_set_layers` | `(int)` |
-| `get_action_origin_from_xbox_origin` | `(int, int) -> int?` |
-| `get_action_set_handle` | `(str?) -> int?` |
-| `get_active_action_set_layers` | `(int) -> steam_controller::GetActiveActionSetLayers?` |
-| `get_analog_action_data` | `(int, int) -> steam::InputAnalogActionData?` |
-| `get_analog_action_handle` | `(str?) -> int?` |
-| `get_analog_action_origins` | `(int, int, int) -> steam_controller::GetAnalogActionOrigins?` |
-| `get_connected_controllers` | `() -> steam_controller::GetConnectedControllers?` |
-| `get_controller_binding_revision` | `(int) -> steam_controller::GetControllerBindingRevision?` |
-| `get_controller_for_gamepad_index` | `(int) -> int?` |
-| `get_current_action_set` | `(int) -> int?` |
-| `get_digital_action_data` | `(int, int) -> steam::InputDigitalActionData?` |
-| `get_digital_action_handle` | `(str?) -> int?` |
-| `get_digital_action_origins` | `(int, int, int) -> steam_controller::GetDigitalActionOrigins?` |
-| `get_gamepad_index_for_controller` | `(int) -> int?` |
-| `get_glyph_for_action_origin` | `(int) -> str?` |
-| `get_glyph_for_xbox_origin` | `(int) -> str?` |
-| `get_input_type_for_handle` | `(int) -> int?` |
-| `get_motion_data` | `(int) -> steam::InputMotionData?` |
-| `get_string_for_action_origin` | `(int) -> str?` |
-| `get_string_for_xbox_origin` | `(int) -> str?` |
-| `init` | `() -> bool?` |
-| `run_frame` | `()` |
-| `set_led_color` | `(int, int, int, int, int)` |
-| `show_binding_panel` | `(int) -> bool?` |
-| `shutdown` | `() -> bool?` |
-| `stop_analog_action_momentum` | `(int, int)` |
-| `translate_action_origin` | `(int, int) -> int?` |
-| `trigger_haptic_pulse` | `(int, int, int)` |
-| `trigger_repeated_haptic_pulse` | `(int, int, int, int, int, int)` |
-| `trigger_vibration` | `(int, int, int)` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `activate_action_set` | `(int, int)` | calls |
+| `activate_action_set_layer` | `(int, int)` | calls |
+| `deactivate_action_set_layer` | `(int, int)` | calls |
+| `deactivate_all_action_set_layers` | `(int)` | calls |
+| `get_action_origin_from_xbox_origin` | `(int, int) -> int?` | calls |
+| `get_action_set_handle` | `(str?) -> int?` | calls |
+| `get_active_action_set_layers` | `(int) -> steam_controller::GetActiveActionSetLayers?` | calls |
+| `get_analog_action_data` | `(int, int) -> steam::InputAnalogActionData?` | calls |
+| `get_analog_action_handle` | `(str?) -> int?` | calls |
+| `get_analog_action_origins` | `(int, int, int) -> steam_controller::GetAnalogActionOrigins?` | calls |
+| `get_connected_controllers` | `() -> steam_controller::GetConnectedControllers?` | calls |
+| `get_controller_binding_revision` | `(int) -> steam_controller::GetControllerBindingRevision?` | calls |
+| `get_controller_for_gamepad_index` | `(int) -> int?` | calls |
+| `get_current_action_set` | `(int) -> int?` | calls |
+| `get_digital_action_data` | `(int, int) -> steam::InputDigitalActionData?` | calls |
+| `get_digital_action_handle` | `(str?) -> int?` | calls |
+| `get_digital_action_origins` | `(int, int, int) -> steam_controller::GetDigitalActionOrigins?` | calls |
+| `get_gamepad_index_for_controller` | `(int) -> int?` | calls |
+| `get_glyph_for_action_origin` | `(int) -> str?` | calls |
+| `get_glyph_for_xbox_origin` | `(int) -> str?` | calls |
+| `get_input_type_for_handle` | `(int) -> int?` | calls |
+| `get_motion_data` | `(int) -> steam::InputMotionData?` | calls |
+| `get_string_for_action_origin` | `(int) -> str?` | calls |
+| `get_string_for_xbox_origin` | `(int) -> str?` | calls |
+| `init` | `() -> bool?` | calls |
+| `run_frame` | `()` | calls |
+| `set_led_color` | `(int, int, int, int, int)` | calls |
+| `show_binding_panel` | `(int) -> bool?` | calls |
+| `shutdown` | `() -> bool?` | calls |
+| `stop_analog_action_momentum` | `(int, int)` | calls |
+| `translate_action_origin` | `(int, int) -> int?` | calls |
+| `trigger_haptic_pulse` | `(int, int, int)` | calls |
+| `trigger_repeated_haptic_pulse` | `(int, int, int, int, int, int)` | calls |
+| `trigger_vibration` | `(int, int, int)` | calls |
 
 ## `steam_friends`
 
 Valve's `ISteamFriends`, through `SteamFriends()`: each method in snake case, nil without Steam. See Valve's Steamworks documentation for what each does.
 
-| Function | Signature |
-| --- | --- |
-| `activate_game_overlay` | `(str?)` |
-| `activate_game_overlay_invite_dialog` | `(int)` |
-| `activate_game_overlay_invite_dialog_connect_string` | `(str?)` |
-| `activate_game_overlay_remote_play_together_invite_dialog` | `(int)` |
-| `activate_game_overlay_to_store` | `(int, int)` |
-| `activate_game_overlay_to_user` | `(str?, int)` |
-| `activate_game_overlay_to_web_page` | `(str?, int)` |
-| `clear_rich_presence` | `()` |
-| `close_clan_chat_window_in_steam` | `(int) -> bool?` |
-| `download_clan_activity_counts` | `([int]) -> int` |
-| `enumerate_following_list` | `(int) -> int` |
-| `get_chat_member_by_index` | `(int, int) -> int?` |
-| `get_clan_activity_counts` | `(int) -> steam_friends::GetClanActivityCounts?` |
-| `get_clan_by_index` | `(int) -> int?` |
-| `get_clan_chat_member_count` | `(int) -> int?` |
-| `get_clan_chat_message` | `(int, int) -> steam_friends::GetClanChatMessage?` |
-| `get_clan_count` | `() -> int?` |
-| `get_clan_name` | `(int) -> str?` |
-| `get_clan_officer_by_index` | `(int, int) -> int?` |
-| `get_clan_officer_count` | `(int) -> int?` |
-| `get_clan_owner` | `(int) -> int?` |
-| `get_clan_tag` | `(int) -> str?` |
-| `get_coplay_friend` | `(int) -> int?` |
-| `get_coplay_friend_count` | `() -> int?` |
-| `get_follower_count` | `(int) -> int` |
-| `get_friend_by_index` | `(int, int) -> int?` |
-| `get_friend_coplay_game` | `(int) -> int?` |
-| `get_friend_coplay_time` | `(int) -> int?` |
-| `get_friend_count` | `(int) -> int?` |
-| `get_friend_count_from_source` | `(int) -> int?` |
-| `get_friend_from_source_by_index` | `(int, int) -> int?` |
-| `get_friend_game_played` | `(int) -> steam_friends::GetFriendGamePlayed?` |
-| `get_friend_message` | `(int, int, int) -> steam_friends::GetFriendMessage?` |
-| `get_friend_persona_name` | `(int) -> str?` |
-| `get_friend_persona_name_history` | `(int, int) -> str?` |
-| `get_friend_persona_state` | `(int) -> int?` |
-| `get_friend_relationship` | `(int) -> int?` |
-| `get_friend_rich_presence` | `(int, str?) -> str?` |
-| `get_friend_rich_presence_key_by_index` | `(int, int) -> str?` |
-| `get_friend_rich_presence_key_count` | `(int) -> int?` |
-| `get_friend_steam_level` | `(int) -> int?` |
-| `get_friends_group_count` | `() -> int?` |
-| `get_friends_group_id_by_index` | `(int) -> int?` |
-| `get_friends_group_members_count` | `(int) -> int?` |
-| `get_friends_group_members_list` | `(int) -> steam_friends::GetFriendsGroupMembersList?` |
-| `get_friends_group_name` | `(int) -> str?` |
-| `get_large_friend_avatar` | `(int) -> int?` |
-| `get_medium_friend_avatar` | `(int) -> int?` |
-| `get_num_chats_with_unread_priority_messages` | `() -> int?` |
-| `get_persona_name` | `() -> str?` |
-| `get_persona_state` | `() -> int?` |
-| `get_player_nickname` | `(int) -> str?` |
-| `get_profile_item_property_string` | `(int, int, int) -> str?` |
-| `get_profile_item_property_uint` | `(int, int, int) -> int?` |
-| `get_small_friend_avatar` | `(int) -> int?` |
-| `has_equipped_profile_item` | `(int, int) -> bool?` |
-| `has_friend` | `(int, int) -> bool?` |
-| `invite_user_to_game` | `(int, str?) -> bool?` |
-| `is_clan_chat_admin` | `(int, int) -> bool?` |
-| `is_clan_chat_window_open_in_steam` | `(int) -> bool?` |
-| `is_clan_official_game_group` | `(int) -> bool?` |
-| `is_clan_public` | `(int) -> bool?` |
-| `is_following` | `(int) -> int` |
-| `is_user_in_source` | `(int, int) -> bool?` |
-| `join_clan_chat_room` | `(int) -> int` |
-| `leave_clan_chat_room` | `(int) -> bool?` |
-| `open_clan_chat_window_in_steam` | `(int) -> bool?` |
-| `register_protocol_in_overlay_browser` | `(str?) -> bool?` |
-| `reply_to_friend_message` | `(int, str?) -> bool?` |
-| `request_clan_officer_list` | `(int) -> int` |
-| `request_equipped_profile_items` | `(int) -> int` |
-| `request_friend_rich_presence` | `(int)` |
-| `request_user_information` | `(int, bool) -> bool?` |
-| `send_clan_chat_message` | `(int, str?) -> bool?` |
-| `set_in_game_voice_speaking` | `(int, bool)` |
-| `set_listen_for_friends_messages` | `(bool) -> bool?` |
-| `set_played_with` | `(int)` |
-| `set_rich_presence` | `(str?, str?) -> bool?` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `activate_game_overlay` | `(str?)` | calls |
+| `activate_game_overlay_invite_dialog` | `(int)` | calls |
+| `activate_game_overlay_invite_dialog_connect_string` | `(str?)` | calls |
+| `activate_game_overlay_remote_play_together_invite_dialog` | `(int)` | calls |
+| `activate_game_overlay_to_store` | `(int, int)` | calls |
+| `activate_game_overlay_to_user` | `(str?, int)` | calls |
+| `activate_game_overlay_to_web_page` | `(str?, int)` | calls |
+| `clear_rich_presence` | `()` | calls |
+| `close_clan_chat_window_in_steam` | `(int) -> bool?` | calls |
+| `download_clan_activity_counts` | `([int]) -> int` | calls |
+| `enumerate_following_list` | `(int) -> int` | calls |
+| `get_chat_member_by_index` | `(int, int) -> int?` | calls |
+| `get_clan_activity_counts` | `(int) -> steam_friends::GetClanActivityCounts?` | calls |
+| `get_clan_by_index` | `(int) -> int?` | calls |
+| `get_clan_chat_member_count` | `(int) -> int?` | calls |
+| `get_clan_chat_message` | `(int, int) -> steam_friends::GetClanChatMessage?` | calls |
+| `get_clan_count` | `() -> int?` | calls |
+| `get_clan_name` | `(int) -> str?` | calls |
+| `get_clan_officer_by_index` | `(int, int) -> int?` | calls |
+| `get_clan_officer_count` | `(int) -> int?` | calls |
+| `get_clan_owner` | `(int) -> int?` | calls |
+| `get_clan_tag` | `(int) -> str?` | calls |
+| `get_coplay_friend` | `(int) -> int?` | calls |
+| `get_coplay_friend_count` | `() -> int?` | calls |
+| `get_follower_count` | `(int) -> int` | calls |
+| `get_friend_by_index` | `(int, int) -> int?` | calls |
+| `get_friend_coplay_game` | `(int) -> int?` | calls |
+| `get_friend_coplay_time` | `(int) -> int?` | calls |
+| `get_friend_count` | `(int) -> int?` | calls |
+| `get_friend_count_from_source` | `(int) -> int?` | calls |
+| `get_friend_from_source_by_index` | `(int, int) -> int?` | calls |
+| `get_friend_game_played` | `(int) -> steam_friends::GetFriendGamePlayed?` | calls |
+| `get_friend_message` | `(int, int, int) -> steam_friends::GetFriendMessage?` | calls |
+| `get_friend_persona_name` | `(int) -> str?` | calls |
+| `get_friend_persona_name_history` | `(int, int) -> str?` | calls |
+| `get_friend_persona_state` | `(int) -> int?` | calls |
+| `get_friend_relationship` | `(int) -> int?` | calls |
+| `get_friend_rich_presence` | `(int, str?) -> str?` | calls |
+| `get_friend_rich_presence_key_by_index` | `(int, int) -> str?` | calls |
+| `get_friend_rich_presence_key_count` | `(int) -> int?` | calls |
+| `get_friend_steam_level` | `(int) -> int?` | calls |
+| `get_friends_group_count` | `() -> int?` | calls |
+| `get_friends_group_id_by_index` | `(int) -> int?` | calls |
+| `get_friends_group_members_count` | `(int) -> int?` | calls |
+| `get_friends_group_members_list` | `(int) -> steam_friends::GetFriendsGroupMembersList?` | calls |
+| `get_friends_group_name` | `(int) -> str?` | calls |
+| `get_large_friend_avatar` | `(int) -> int?` | calls |
+| `get_medium_friend_avatar` | `(int) -> int?` | calls |
+| `get_num_chats_with_unread_priority_messages` | `() -> int?` | calls |
+| `get_persona_name` | `() -> str?` | calls |
+| `get_persona_state` | `() -> int?` | calls |
+| `get_player_nickname` | `(int) -> str?` | calls |
+| `get_profile_item_property_string` | `(int, int, int) -> str?` | calls |
+| `get_profile_item_property_uint` | `(int, int, int) -> int?` | calls |
+| `get_small_friend_avatar` | `(int) -> int?` | calls |
+| `has_equipped_profile_item` | `(int, int) -> bool?` | calls |
+| `has_friend` | `(int, int) -> bool?` | calls |
+| `invite_user_to_game` | `(int, str?) -> bool?` | calls |
+| `is_clan_chat_admin` | `(int, int) -> bool?` | calls |
+| `is_clan_chat_window_open_in_steam` | `(int) -> bool?` | calls |
+| `is_clan_official_game_group` | `(int) -> bool?` | calls |
+| `is_clan_public` | `(int) -> bool?` | calls |
+| `is_following` | `(int) -> int` | calls |
+| `is_user_in_source` | `(int, int) -> bool?` | calls |
+| `join_clan_chat_room` | `(int) -> int` | calls |
+| `leave_clan_chat_room` | `(int) -> bool?` | calls |
+| `open_clan_chat_window_in_steam` | `(int) -> bool?` | calls |
+| `register_protocol_in_overlay_browser` | `(str?) -> bool?` | calls |
+| `reply_to_friend_message` | `(int, str?) -> bool?` | calls |
+| `request_clan_officer_list` | `(int) -> int` | calls |
+| `request_equipped_profile_items` | `(int) -> int` | calls |
+| `request_friend_rich_presence` | `(int)` | calls |
+| `request_user_information` | `(int, bool) -> bool?` | calls |
+| `send_clan_chat_message` | `(int, str?) -> bool?` | calls |
+| `set_in_game_voice_speaking` | `(int, bool)` | calls |
+| `set_listen_for_friends_messages` | `(bool) -> bool?` | calls |
+| `set_played_with` | `(int)` | calls |
+| `set_rich_presence` | `(str?, str?) -> bool?` | calls |
 
 ## `steam_gameserveritem`
 
 The functions on Valve's `gameserveritem_t`, which take one as `value`.
 
-| Function | Signature |
-| --- | --- |
-| `construct` | `(steam::gameserveritem) -> steam::gameserveritem?` |
-| `get_name` | `(steam::gameserveritem) -> str?` |
-| `set_name` | `(steam::gameserveritem, str?) -> steam::gameserveritem?` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `construct` | `(steam::gameserveritem) -> steam::gameserveritem?` | calls |
+| `get_name` | `(steam::gameserveritem) -> str?` | calls |
+| `set_name` | `(steam::gameserveritem, str?) -> steam::gameserveritem?` | calls |
 
 ## `steam_html_surface`
 
 Valve's `ISteamHTMLSurface`, through `SteamHTMLSurface()`: each method in snake case, nil without Steam. See Valve's Steamworks documentation for what each does.
 
-| Function | Signature |
-| --- | --- |
-| `add_header` | `(int, str?, str?)` |
-| `allow_start_request` | `(int, bool)` |
-| `copy_to_clipboard` | `(int)` |
-| `create_browser` | `(str?, str?) -> int` |
-| `execute_javascript` | `(int, str?)` |
-| `find` | `(int, str?, bool, bool)` |
-| `get_link_at_position` | `(int, int, int)` |
-| `go_back` | `(int)` |
-| `go_forward` | `(int)` |
-| `init` | `() -> bool?` |
-| `js_dialog_response` | `(int, bool)` |
-| `key_char` | `(int, int, int)` |
-| `key_down` | `(int, int, int, bool)` |
-| `key_up` | `(int, int, int)` |
-| `load_url` | `(int, str?, str?)` |
-| `mouse_double_click` | `(int, int)` |
-| `mouse_down` | `(int, int)` |
-| `mouse_move` | `(int, int, int)` |
-| `mouse_up` | `(int, int)` |
-| `mouse_wheel` | `(int, int)` |
-| `open_developer_tools` | `(int)` |
-| `paste_from_clipboard` | `(int)` |
-| `reload` | `(int)` |
-| `remove_browser` | `(int)` |
-| `set_background_mode` | `(int, bool)` |
-| `set_cookie` | `(str?, str?, str?, str?, int, bool, bool)` |
-| `set_dpi_scaling_factor` | `(int, float)` |
-| `set_horizontal_scroll` | `(int, int)` |
-| `set_key_focus` | `(int, bool)` |
-| `set_page_scale_factor` | `(int, float, int, int)` |
-| `set_size` | `(int, int, int)` |
-| `set_vertical_scroll` | `(int, int)` |
-| `shutdown` | `() -> bool?` |
-| `stop_find` | `(int)` |
-| `stop_load` | `(int)` |
-| `view_source` | `(int)` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `add_header` | `(int, str?, str?)` | calls |
+| `allow_start_request` | `(int, bool)` | calls |
+| `copy_to_clipboard` | `(int)` | calls |
+| `create_browser` | `(str?, str?) -> int` | calls |
+| `execute_javascript` | `(int, str?)` | calls |
+| `find` | `(int, str?, bool, bool)` | calls |
+| `get_link_at_position` | `(int, int, int)` | calls |
+| `go_back` | `(int)` | calls |
+| `go_forward` | `(int)` | calls |
+| `init` | `() -> bool?` | calls |
+| `js_dialog_response` | `(int, bool)` | calls |
+| `key_char` | `(int, int, int)` | calls |
+| `key_down` | `(int, int, int, bool)` | calls |
+| `key_up` | `(int, int, int)` | calls |
+| `load_url` | `(int, str?, str?)` | calls |
+| `mouse_double_click` | `(int, int)` | calls |
+| `mouse_down` | `(int, int)` | calls |
+| `mouse_move` | `(int, int, int)` | calls |
+| `mouse_up` | `(int, int)` | calls |
+| `mouse_wheel` | `(int, int)` | calls |
+| `open_developer_tools` | `(int)` | calls |
+| `paste_from_clipboard` | `(int)` | calls |
+| `reload` | `(int)` | calls |
+| `remove_browser` | `(int)` | calls |
+| `set_background_mode` | `(int, bool)` | calls |
+| `set_cookie` | `(str?, str?, str?, str?, int, bool, bool)` | calls |
+| `set_dpi_scaling_factor` | `(int, float)` | calls |
+| `set_horizontal_scroll` | `(int, int)` | calls |
+| `set_key_focus` | `(int, bool)` | calls |
+| `set_page_scale_factor` | `(int, float, int, int)` | calls |
+| `set_size` | `(int, int, int)` | calls |
+| `set_vertical_scroll` | `(int, int)` | calls |
+| `shutdown` | `() -> bool?` | calls |
+| `stop_find` | `(int)` | calls |
+| `stop_load` | `(int)` | calls |
+| `view_source` | `(int)` | calls |
 
 ## `steam_http`
 
 Valve's `ISteamHTTP`, through `SteamHTTP()`: each method in snake case, nil without Steam. See Valve's Steamworks documentation for what each does.
 
-| Function | Signature |
-| --- | --- |
-| `create_cookie_container` | `(bool) -> int?` |
-| `create_http_request` | `(int, str?) -> int?` |
-| `defer_http_request` | `(int) -> bool?` |
-| `get_http_download_progress_pct` | `(int) -> steam_http::GetHTTPDownloadProgressPct?` |
-| `get_http_request_was_timed_out` | `(int) -> steam_http::GetHTTPRequestWasTimedOut?` |
-| `get_http_response_body_data` | `(int, int) -> steam_http::GetHTTPResponseBodyData?` |
-| `get_http_response_body_size` | `(int) -> steam_http::GetHTTPResponseBodySize?` |
-| `get_http_response_header_size` | `(int, str?) -> steam_http::GetHTTPResponseHeaderSize?` |
-| `get_http_response_header_value` | `(int, str?, int) -> steam_http::GetHTTPResponseHeaderValue?` |
-| `get_http_streaming_response_body_data` | `(int, int, int) -> steam_http::GetHTTPStreamingResponseBodyData?` |
-| `prioritize_http_request` | `(int) -> bool?` |
-| `release_cookie_container` | `(int) -> bool?` |
-| `release_http_request` | `(int) -> bool?` |
-| `send_http_request` | `(int) -> steam_http::SendHTTPRequest?` |
-| `send_http_request_and_stream_response` | `(int) -> steam_http::SendHTTPRequestAndStreamResponse?` |
-| `set_cookie` | `(int, str?, str?, str?) -> bool?` |
-| `set_http_request_absolute_timeout_ms` | `(int, int) -> bool?` |
-| `set_http_request_context_value` | `(int, int) -> bool?` |
-| `set_http_request_cookie_container` | `(int, int) -> bool?` |
-| `set_http_request_get_or_post_parameter` | `(int, str?, str?) -> bool?` |
-| `set_http_request_header_value` | `(int, str?, str?) -> bool?` |
-| `set_http_request_network_activity_timeout` | `(int, int) -> bool?` |
-| `set_http_request_raw_post_body` | `(int, str?, [int]) -> bool?` |
-| `set_http_request_requires_verified_certificate` | `(int, bool) -> bool?` |
-| `set_http_request_user_agent_info` | `(int, str?) -> bool?` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `create_cookie_container` | `(bool) -> int?` | calls |
+| `create_http_request` | `(int, str?) -> int?` | calls |
+| `defer_http_request` | `(int) -> bool?` | calls |
+| `get_http_download_progress_pct` | `(int) -> steam_http::GetHTTPDownloadProgressPct?` | calls |
+| `get_http_request_was_timed_out` | `(int) -> steam_http::GetHTTPRequestWasTimedOut?` | calls |
+| `get_http_response_body_data` | `(int, int) -> steam_http::GetHTTPResponseBodyData?` | calls |
+| `get_http_response_body_size` | `(int) -> steam_http::GetHTTPResponseBodySize?` | calls |
+| `get_http_response_header_size` | `(int, str?) -> steam_http::GetHTTPResponseHeaderSize?` | calls |
+| `get_http_response_header_value` | `(int, str?, int) -> steam_http::GetHTTPResponseHeaderValue?` | calls |
+| `get_http_streaming_response_body_data` | `(int, int, int) -> steam_http::GetHTTPStreamingResponseBodyData?` | calls |
+| `prioritize_http_request` | `(int) -> bool?` | calls |
+| `release_cookie_container` | `(int) -> bool?` | calls |
+| `release_http_request` | `(int) -> bool?` | calls |
+| `send_http_request` | `(int) -> steam_http::SendHTTPRequest?` | calls |
+| `send_http_request_and_stream_response` | `(int) -> steam_http::SendHTTPRequestAndStreamResponse?` | calls |
+| `set_cookie` | `(int, str?, str?, str?) -> bool?` | calls |
+| `set_http_request_absolute_timeout_ms` | `(int, int) -> bool?` | calls |
+| `set_http_request_context_value` | `(int, int) -> bool?` | calls |
+| `set_http_request_cookie_container` | `(int, int) -> bool?` | calls |
+| `set_http_request_get_or_post_parameter` | `(int, str?, str?) -> bool?` | calls |
+| `set_http_request_header_value` | `(int, str?, str?) -> bool?` | calls |
+| `set_http_request_network_activity_timeout` | `(int, int) -> bool?` | calls |
+| `set_http_request_raw_post_body` | `(int, str?, [int]) -> bool?` | calls |
+| `set_http_request_requires_verified_certificate` | `(int, bool) -> bool?` | calls |
+| `set_http_request_user_agent_info` | `(int, str?) -> bool?` | calls |
 
 ## `steam_input`
 
 Valve's `ISteamInput`, through `SteamInput()`: each method in snake case, nil without Steam. See Valve's Steamworks documentation for what each does.
 
-| Function | Signature |
-| --- | --- |
-| `activate_action_set` | `(int, int)` |
-| `activate_action_set_layer` | `(int, int)` |
-| `deactivate_action_set_layer` | `(int, int)` |
-| `deactivate_all_action_set_layers` | `(int)` |
-| `enable_device_callbacks` | `()` |
-| `get_action_origin_from_xbox_origin` | `(int, int) -> int?` |
-| `get_action_set_handle` | `(str?) -> int?` |
-| `get_active_action_set_layers` | `(int) -> steam_input::GetActiveActionSetLayers?` |
-| `get_analog_action_data` | `(int, int) -> steam::InputAnalogActionData?` |
-| `get_analog_action_handle` | `(str?) -> int?` |
-| `get_analog_action_origins` | `(int, int, int) -> steam_input::GetAnalogActionOrigins?` |
-| `get_connected_controllers` | `() -> steam_input::GetConnectedControllers?` |
-| `get_controller_for_gamepad_index` | `(int) -> int?` |
-| `get_current_action_set` | `(int) -> int?` |
-| `get_device_binding_revision` | `(int) -> steam_input::GetDeviceBindingRevision?` |
-| `get_digital_action_data` | `(int, int) -> steam::InputDigitalActionData?` |
-| `get_digital_action_handle` | `(str?) -> int?` |
-| `get_digital_action_origins` | `(int, int, int) -> steam_input::GetDigitalActionOrigins?` |
-| `get_gamepad_index_for_controller` | `(int) -> int?` |
-| `get_glyph_for_action_origin_legacy` | `(int) -> str?` |
-| `get_glyph_for_xbox_origin` | `(int) -> str?` |
-| `get_glyph_png_for_action_origin` | `(int, int, int) -> str?` |
-| `get_glyph_svg_for_action_origin` | `(int, int) -> str?` |
-| `get_input_type_for_handle` | `(int) -> int?` |
-| `get_motion_data` | `(int) -> steam::InputMotionData?` |
-| `get_remote_play_session_id` | `(int) -> int?` |
-| `get_session_input_configuration_settings` | `() -> int?` |
-| `get_string_for_action_origin` | `(int) -> str?` |
-| `get_string_for_analog_action_name` | `(int) -> str?` |
-| `get_string_for_digital_action_name` | `(int) -> str?` |
-| `get_string_for_xbox_origin` | `(int) -> str?` |
-| `init` | `(bool) -> bool?` |
-| `legacy_trigger_haptic_pulse` | `(int, int, int)` |
-| `legacy_trigger_repeated_haptic_pulse` | `(int, int, int, int, int, int)` |
-| `new_data_available` | `() -> bool?` |
-| `run_frame` | `(bool)` |
-| `set_input_action_manifest_file_path` | `(str?) -> bool?` |
-| `set_led_color` | `(int, int, int, int, int)` |
-| `show_binding_panel` | `(int) -> bool?` |
-| `shutdown` | `() -> bool?` |
-| `stop_analog_action_momentum` | `(int, int)` |
-| `translate_action_origin` | `(int, int) -> int?` |
-| `trigger_simple_haptic_event` | `(int, int, int, int, int, int)` |
-| `trigger_vibration` | `(int, int, int)` |
-| `trigger_vibration_extended` | `(int, int, int, int, int)` |
-| `wait_for_data` | `(bool, int) -> bool?` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `activate_action_set` | `(int, int)` | calls |
+| `activate_action_set_layer` | `(int, int)` | calls |
+| `deactivate_action_set_layer` | `(int, int)` | calls |
+| `deactivate_all_action_set_layers` | `(int)` | calls |
+| `enable_device_callbacks` | `()` | calls |
+| `get_action_origin_from_xbox_origin` | `(int, int) -> int?` | calls |
+| `get_action_set_handle` | `(str?) -> int?` | calls |
+| `get_active_action_set_layers` | `(int) -> steam_input::GetActiveActionSetLayers?` | calls |
+| `get_analog_action_data` | `(int, int) -> steam::InputAnalogActionData?` | calls |
+| `get_analog_action_handle` | `(str?) -> int?` | calls |
+| `get_analog_action_origins` | `(int, int, int) -> steam_input::GetAnalogActionOrigins?` | calls |
+| `get_connected_controllers` | `() -> steam_input::GetConnectedControllers?` | calls |
+| `get_controller_for_gamepad_index` | `(int) -> int?` | calls |
+| `get_current_action_set` | `(int) -> int?` | calls |
+| `get_device_binding_revision` | `(int) -> steam_input::GetDeviceBindingRevision?` | calls |
+| `get_digital_action_data` | `(int, int) -> steam::InputDigitalActionData?` | calls |
+| `get_digital_action_handle` | `(str?) -> int?` | calls |
+| `get_digital_action_origins` | `(int, int, int) -> steam_input::GetDigitalActionOrigins?` | calls |
+| `get_gamepad_index_for_controller` | `(int) -> int?` | calls |
+| `get_glyph_for_action_origin_legacy` | `(int) -> str?` | calls |
+| `get_glyph_for_xbox_origin` | `(int) -> str?` | calls |
+| `get_glyph_png_for_action_origin` | `(int, int, int) -> str?` | calls |
+| `get_glyph_svg_for_action_origin` | `(int, int) -> str?` | calls |
+| `get_input_type_for_handle` | `(int) -> int?` | calls |
+| `get_motion_data` | `(int) -> steam::InputMotionData?` | calls |
+| `get_remote_play_session_id` | `(int) -> int?` | calls |
+| `get_session_input_configuration_settings` | `() -> int?` | calls |
+| `get_string_for_action_origin` | `(int) -> str?` | calls |
+| `get_string_for_analog_action_name` | `(int) -> str?` | calls |
+| `get_string_for_digital_action_name` | `(int) -> str?` | calls |
+| `get_string_for_xbox_origin` | `(int) -> str?` | calls |
+| `init` | `(bool) -> bool?` | calls |
+| `legacy_trigger_haptic_pulse` | `(int, int, int)` | calls |
+| `legacy_trigger_repeated_haptic_pulse` | `(int, int, int, int, int, int)` | calls |
+| `new_data_available` | `() -> bool?` | calls |
+| `run_frame` | `(bool)` | calls |
+| `set_input_action_manifest_file_path` | `(str?) -> bool?` | calls |
+| `set_led_color` | `(int, int, int, int, int)` | calls |
+| `show_binding_panel` | `(int) -> bool?` | calls |
+| `shutdown` | `() -> bool?` | calls |
+| `stop_analog_action_momentum` | `(int, int)` | calls |
+| `translate_action_origin` | `(int, int) -> int?` | calls |
+| `trigger_simple_haptic_event` | `(int, int, int, int, int, int)` | calls |
+| `trigger_vibration` | `(int, int, int)` | calls |
+| `trigger_vibration_extended` | `(int, int, int, int, int)` | calls |
+| `wait_for_data` | `(bool, int) -> bool?` | calls |
 
 ## `steam_inventory`
 
 Valve's `ISteamInventory`, through `SteamInventory()`: each method in snake case, nil without Steam. See Valve's Steamworks documentation for what each does.
 
-| Function | Signature |
-| --- | --- |
-| `add_promo_item` | `(int) -> steam_inventory::AddPromoItem?` |
-| `add_promo_items` | `([int]) -> steam_inventory::AddPromoItems?` |
-| `check_result_steam_id` | `(int, int) -> bool?` |
-| `consume_item` | `(int, int) -> steam_inventory::ConsumeItem?` |
-| `deserialize_result` | `([int], bool) -> steam_inventory::DeserializeResult?` |
-| `destroy_result` | `(int)` |
-| `exchange_items` | `([int], [int], [int], [int]) -> steam_inventory::ExchangeItems?` |
-| `generate_items` | `([int], [int]) -> steam_inventory::GenerateItems?` |
-| `get_all_items` | `() -> steam_inventory::GetAllItems?` |
-| `get_eligible_promo_item_definition_ids` | `(int) -> steam_inventory::GetEligiblePromoItemDefinitionIDs?` |
-| `get_item_definition_ids` | `() -> steam_inventory::GetItemDefinitionIDs?` |
-| `get_item_definition_property` | `(int, str?) -> steam_inventory::GetItemDefinitionProperty?` |
-| `get_item_price` | `(int) -> steam_inventory::GetItemPrice?` |
-| `get_items_by_id` | `([int]) -> steam_inventory::GetItemsByID?` |
-| `get_num_items_with_prices` | `() -> int?` |
-| `get_result_item_property` | `(int, int, str?) -> steam_inventory::GetResultItemProperty?` |
-| `get_result_items` | `(int) -> steam_inventory::GetResultItems?` |
-| `get_result_status` | `(int) -> int?` |
-| `get_result_timestamp` | `(int) -> int?` |
-| `grant_promo_items` | `() -> steam_inventory::GrantPromoItems?` |
-| `inspect_item` | `(str?) -> steam_inventory::InspectItem?` |
-| `load_item_definitions` | `() -> bool?` |
-| `remove_property` | `(int, int, str?) -> bool?` |
-| `request_eligible_promo_item_definitions_ids` | `(int) -> int` |
-| `request_prices` | `() -> int` |
-| `send_item_drop_heartbeat` | `()` |
-| `set_property_bool` | `(int, int, str?, bool) -> bool?` |
-| `set_property_float` | `(int, int, str?, float) -> bool?` |
-| `set_property_int64` | `(int, int, str?, int) -> bool?` |
-| `set_property_string` | `(int, int, str?, str?) -> bool?` |
-| `start_purchase` | `([int], [int]) -> int` |
-| `start_update_properties` | `() -> int?` |
-| `submit_update_properties` | `(int) -> steam_inventory::SubmitUpdateProperties?` |
-| `trade_items` | `(int, [int], [int], [int], [int]) -> steam_inventory::TradeItems?` |
-| `transfer_item_quantity` | `(int, int, int) -> steam_inventory::TransferItemQuantity?` |
-| `trigger_item_drop` | `(int) -> steam_inventory::TriggerItemDrop?` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `add_promo_item` | `(int) -> steam_inventory::AddPromoItem?` | calls |
+| `add_promo_items` | `([int]) -> steam_inventory::AddPromoItems?` | calls |
+| `check_result_steam_id` | `(int, int) -> bool?` | calls |
+| `consume_item` | `(int, int) -> steam_inventory::ConsumeItem?` | calls |
+| `deserialize_result` | `([int], bool) -> steam_inventory::DeserializeResult?` | calls |
+| `destroy_result` | `(int)` | calls |
+| `exchange_items` | `([int], [int], [int], [int]) -> steam_inventory::ExchangeItems?` | calls |
+| `generate_items` | `([int], [int]) -> steam_inventory::GenerateItems?` | calls |
+| `get_all_items` | `() -> steam_inventory::GetAllItems?` | calls |
+| `get_eligible_promo_item_definition_ids` | `(int) -> steam_inventory::GetEligiblePromoItemDefinitionIDs?` | calls |
+| `get_item_definition_ids` | `() -> steam_inventory::GetItemDefinitionIDs?` | calls |
+| `get_item_definition_property` | `(int, str?) -> steam_inventory::GetItemDefinitionProperty?` | calls |
+| `get_item_price` | `(int) -> steam_inventory::GetItemPrice?` | calls |
+| `get_items_by_id` | `([int]) -> steam_inventory::GetItemsByID?` | calls |
+| `get_num_items_with_prices` | `() -> int?` | calls |
+| `get_result_item_property` | `(int, int, str?) -> steam_inventory::GetResultItemProperty?` | calls |
+| `get_result_items` | `(int) -> steam_inventory::GetResultItems?` | calls |
+| `get_result_status` | `(int) -> int?` | calls |
+| `get_result_timestamp` | `(int) -> int?` | calls |
+| `grant_promo_items` | `() -> steam_inventory::GrantPromoItems?` | calls |
+| `inspect_item` | `(str?) -> steam_inventory::InspectItem?` | calls |
+| `load_item_definitions` | `() -> bool?` | calls |
+| `remove_property` | `(int, int, str?) -> bool?` | calls |
+| `request_eligible_promo_item_definitions_ids` | `(int) -> int` | calls |
+| `request_prices` | `() -> int` | calls |
+| `send_item_drop_heartbeat` | `()` | calls |
+| `set_property_bool` | `(int, int, str?, bool) -> bool?` | calls |
+| `set_property_float` | `(int, int, str?, float) -> bool?` | calls |
+| `set_property_int64` | `(int, int, str?, int) -> bool?` | calls |
+| `set_property_string` | `(int, int, str?, str?) -> bool?` | calls |
+| `start_purchase` | `([int], [int]) -> int` | calls |
+| `start_update_properties` | `() -> int?` | calls |
+| `submit_update_properties` | `(int) -> steam_inventory::SubmitUpdateProperties?` | calls |
+| `trade_items` | `(int, [int], [int], [int], [int]) -> steam_inventory::TradeItems?` | calls |
+| `transfer_item_quantity` | `(int, int, int) -> steam_inventory::TransferItemQuantity?` | calls |
+| `trigger_item_drop` | `(int) -> steam_inventory::TriggerItemDrop?` | calls |
 
 ## `steam_ip_address`
 
 The functions on Valve's `SteamIPAddress_t`, which take one as `value`.
 
-| Function | Signature |
-| --- | --- |
-| `is_set` | `(steam::SteamIPAddress) -> bool?` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `is_set` | `(steam::SteamIPAddress) -> bool?` | calls |
 
 ## `steam_match_making_key_value_pair`
 
 The functions on Valve's `MatchMakingKeyValuePair_t`, which take one as `value`.
 
-| Function | Signature |
-| --- | --- |
-| `construct` | `(steam::MatchMakingKeyValuePair) -> steam::MatchMakingKeyValuePair?` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `construct` | `(steam::MatchMakingKeyValuePair) -> steam::MatchMakingKeyValuePair?` | calls |
 
 ## `steam_matchmaking`
 
 Valve's `ISteamMatchmaking`, through `SteamMatchmaking()`: each method in snake case, nil without Steam. See Valve's Steamworks documentation for what each does.
 
-| Function | Signature |
-| --- | --- |
-| `add_favorite_game` | `(int, int, int, int, int, int) -> int?` |
-| `add_request_lobby_list_compatible_members_filter` | `(int)` |
-| `add_request_lobby_list_distance_filter` | `(int)` |
-| `add_request_lobby_list_filter_slots_available` | `(int)` |
-| `add_request_lobby_list_near_value_filter` | `(str?, int)` |
-| `add_request_lobby_list_numerical_filter` | `(str?, int, int)` |
-| `add_request_lobby_list_result_count_filter` | `(int)` |
-| `add_request_lobby_list_string_filter` | `(str?, str?, int)` |
-| `create_lobby` | `(int, int) -> int` |
-| `delete_lobby_data` | `(int, str?) -> bool?` |
-| `get_favorite_game` | `(int) -> steam_matchmaking::GetFavoriteGame?` |
-| `get_favorite_game_count` | `() -> int?` |
-| `get_lobby_by_index` | `(int) -> int?` |
-| `get_lobby_chat_entry` | `(int, int, int) -> steam_matchmaking::GetLobbyChatEntry?` |
-| `get_lobby_data` | `(int, str?) -> str?` |
-| `get_lobby_data_by_index` | `(int, int) -> steam_matchmaking::GetLobbyDataByIndex?` |
-| `get_lobby_data_count` | `(int) -> int?` |
-| `get_lobby_game_server` | `(int) -> steam_matchmaking::GetLobbyGameServer?` |
-| `get_lobby_member_by_index` | `(int, int) -> int?` |
-| `get_lobby_member_data` | `(int, int, str?) -> str?` |
-| `get_lobby_member_limit` | `(int) -> int?` |
-| `get_lobby_owner` | `(int) -> int?` |
-| `get_num_lobby_members` | `(int) -> int?` |
-| `invite_user_to_lobby` | `(int, int) -> bool?` |
-| `join_lobby` | `(int) -> int` |
-| `leave_lobby` | `(int)` |
-| `remove_favorite_game` | `(int, int, int, int, int) -> bool?` |
-| `request_lobby_data` | `(int) -> bool?` |
-| `request_lobby_list` | `() -> int` |
-| `send_lobby_chat_msg` | `(int, [int]) -> bool?` |
-| `set_linked_lobby` | `(int, int) -> bool?` |
-| `set_lobby_data` | `(int, str?, str?) -> bool?` |
-| `set_lobby_game_server` | `(int, int, int, int)` |
-| `set_lobby_joinable` | `(int, bool) -> bool?` |
-| `set_lobby_member_data` | `(int, str?, str?)` |
-| `set_lobby_member_limit` | `(int, int) -> bool?` |
-| `set_lobby_owner` | `(int, int) -> bool?` |
-| `set_lobby_type` | `(int, int) -> bool?` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `add_favorite_game` | `(int, int, int, int, int, int) -> int?` | calls |
+| `add_request_lobby_list_compatible_members_filter` | `(int)` | calls |
+| `add_request_lobby_list_distance_filter` | `(int)` | calls |
+| `add_request_lobby_list_filter_slots_available` | `(int)` | calls |
+| `add_request_lobby_list_near_value_filter` | `(str?, int)` | calls |
+| `add_request_lobby_list_numerical_filter` | `(str?, int, int)` | calls |
+| `add_request_lobby_list_result_count_filter` | `(int)` | calls |
+| `add_request_lobby_list_string_filter` | `(str?, str?, int)` | calls |
+| `create_lobby` | `(int, int) -> int` | calls |
+| `delete_lobby_data` | `(int, str?) -> bool?` | calls |
+| `get_favorite_game` | `(int) -> steam_matchmaking::GetFavoriteGame?` | calls |
+| `get_favorite_game_count` | `() -> int?` | calls |
+| `get_lobby_by_index` | `(int) -> int?` | calls |
+| `get_lobby_chat_entry` | `(int, int, int) -> steam_matchmaking::GetLobbyChatEntry?` | calls |
+| `get_lobby_data` | `(int, str?) -> str?` | calls |
+| `get_lobby_data_by_index` | `(int, int) -> steam_matchmaking::GetLobbyDataByIndex?` | calls |
+| `get_lobby_data_count` | `(int) -> int?` | calls |
+| `get_lobby_game_server` | `(int) -> steam_matchmaking::GetLobbyGameServer?` | calls |
+| `get_lobby_member_by_index` | `(int, int) -> int?` | calls |
+| `get_lobby_member_data` | `(int, int, str?) -> str?` | calls |
+| `get_lobby_member_limit` | `(int) -> int?` | calls |
+| `get_lobby_owner` | `(int) -> int?` | calls |
+| `get_num_lobby_members` | `(int) -> int?` | calls |
+| `invite_user_to_lobby` | `(int, int) -> bool?` | calls |
+| `join_lobby` | `(int) -> int` | calls |
+| `leave_lobby` | `(int)` | calls |
+| `remove_favorite_game` | `(int, int, int, int, int) -> bool?` | calls |
+| `request_lobby_data` | `(int) -> bool?` | calls |
+| `request_lobby_list` | `() -> int` | calls |
+| `send_lobby_chat_msg` | `(int, [int]) -> bool?` | calls |
+| `set_linked_lobby` | `(int, int) -> bool?` | calls |
+| `set_lobby_data` | `(int, str?, str?) -> bool?` | calls |
+| `set_lobby_game_server` | `(int, int, int, int)` | calls |
+| `set_lobby_joinable` | `(int, bool) -> bool?` | calls |
+| `set_lobby_member_data` | `(int, str?, str?)` | calls |
+| `set_lobby_member_limit` | `(int, int) -> bool?` | calls |
+| `set_lobby_owner` | `(int, int) -> bool?` | calls |
+| `set_lobby_type` | `(int, int) -> bool?` | calls |
 
 ## `steam_matchmaking_servers`
 
 Valve's `ISteamMatchmakingServers`, through `SteamMatchmakingServers()`: each method in snake case, nil without Steam. See Valve's Steamworks documentation for what each does.
 
-| Function | Signature |
-| --- | --- |
-| `cancel_server_query` | `(int)` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `cancel_server_query` | `(int)` | calls |
 
 ## `steam_music`
 
 Valve's `ISteamMusic`, through `SteamMusic()`: each method in snake case, nil without Steam. See Valve's Steamworks documentation for what each does.
 
-| Function | Signature |
-| --- | --- |
-| `get_playback_status` | `() -> int?` |
-| `get_volume` | `() -> float?` |
-| `is_enabled` | `() -> bool?` |
-| `is_playing` | `() -> bool?` |
-| `pause` | `()` |
-| `play` | `()` |
-| `play_next` | `()` |
-| `play_previous` | `()` |
-| `set_volume` | `(float)` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `get_playback_status` | `() -> int?` | calls |
+| `get_volume` | `() -> float?` | calls |
+| `is_enabled` | `() -> bool?` | calls |
+| `is_playing` | `() -> bool?` | calls |
+| `pause` | `()` | calls |
+| `play` | `()` | calls |
+| `play_next` | `()` | calls |
+| `play_previous` | `()` | calls |
+| `set_volume` | `(float)` | calls |
 
 ## `steam_networking`
 
 Valve's `ISteamNetworking`, through `SteamNetworking()`: each method in snake case, nil without Steam. See Valve's Steamworks documentation for what each does.
 
-| Function | Signature |
-| --- | --- |
-| `accept_p2_p_session_with_user` | `(int) -> bool?` |
-| `allow_p2_p_packet_relay` | `(bool) -> bool?` |
-| `close_p2_p_channel_with_user` | `(int, int) -> bool?` |
-| `close_p2_p_session_with_user` | `(int) -> bool?` |
-| `create_connection_socket` | `(steam::SteamIPAddress, int, int) -> int?` |
-| `create_listen_socket` | `(int, steam::SteamIPAddress, int, bool) -> int?` |
-| `create_p2_p_connection_socket` | `(int, int, int, bool) -> int?` |
-| `destroy_listen_socket` | `(int, bool) -> bool?` |
-| `destroy_socket` | `(int, bool) -> bool?` |
-| `get_listen_socket_info` | `(int) -> steam_networking::GetListenSocketInfo?` |
-| `get_max_packet_size` | `(int) -> int?` |
-| `get_p2_p_session_state` | `(int) -> steam_networking::GetP2PSessionState?` |
-| `get_socket_connection_type` | `(int) -> int?` |
-| `get_socket_info` | `(int) -> steam_networking::GetSocketInfo?` |
-| `is_data_available` | `(int) -> steam_networking::IsDataAvailable?` |
-| `is_data_available_on_socket` | `(int) -> steam_networking::IsDataAvailableOnSocket?` |
-| `is_p2_p_packet_available` | `(int) -> steam_networking::IsP2PPacketAvailable?` |
-| `read_p2_p_packet` | `(int, int) -> steam_networking::ReadP2PPacket?` |
-| `retrieve_data` | `(int, int) -> steam_networking::RetrieveData?` |
-| `retrieve_data_from_socket` | `(int, int) -> steam_networking::RetrieveDataFromSocket?` |
-| `send_data_on_socket` | `(int, [int], bool) -> bool?` |
-| `send_p2_p_packet` | `(int, [int], int, int) -> bool?` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `accept_p2_p_session_with_user` | `(int) -> bool?` | calls |
+| `allow_p2_p_packet_relay` | `(bool) -> bool?` | calls |
+| `close_p2_p_channel_with_user` | `(int, int) -> bool?` | calls |
+| `close_p2_p_session_with_user` | `(int) -> bool?` | calls |
+| `create_connection_socket` | `(steam::SteamIPAddress, int, int) -> int?` | calls |
+| `create_listen_socket` | `(int, steam::SteamIPAddress, int, bool) -> int?` | calls |
+| `create_p2_p_connection_socket` | `(int, int, int, bool) -> int?` | calls |
+| `destroy_listen_socket` | `(int, bool) -> bool?` | calls |
+| `destroy_socket` | `(int, bool) -> bool?` | calls |
+| `get_listen_socket_info` | `(int) -> steam_networking::GetListenSocketInfo?` | calls |
+| `get_max_packet_size` | `(int) -> int?` | calls |
+| `get_p2_p_session_state` | `(int) -> steam_networking::GetP2PSessionState?` | calls |
+| `get_socket_connection_type` | `(int) -> int?` | calls |
+| `get_socket_info` | `(int) -> steam_networking::GetSocketInfo?` | calls |
+| `is_data_available` | `(int) -> steam_networking::IsDataAvailable?` | calls |
+| `is_data_available_on_socket` | `(int) -> steam_networking::IsDataAvailableOnSocket?` | calls |
+| `is_p2_p_packet_available` | `(int) -> steam_networking::IsP2PPacketAvailable?` | calls |
+| `read_p2_p_packet` | `(int, int) -> steam_networking::ReadP2PPacket?` | calls |
+| `retrieve_data` | `(int, int) -> steam_networking::RetrieveData?` | calls |
+| `retrieve_data_from_socket` | `(int, int) -> steam_networking::RetrieveDataFromSocket?` | calls |
+| `send_data_on_socket` | `(int, [int], bool) -> bool?` | calls |
+| `send_p2_p_packet` | `(int, [int], int, int) -> bool?` | calls |
 
 ## `steam_networking_config_value`
 
 The functions on Valve's `SteamNetworkingConfigValue_t`, which take one as `value`.
 
-| Function | Signature |
-| --- | --- |
-| `set_float` | `(steam::SteamNetworkingConfigValue, int, float) -> steam::SteamNetworkingConfigValue?` |
-| `set_int32` | `(steam::SteamNetworkingConfigValue, int, int) -> steam::SteamNetworkingConfigValue?` |
-| `set_int64` | `(steam::SteamNetworkingConfigValue, int, int) -> steam::SteamNetworkingConfigValue?` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `set_float` | `(steam::SteamNetworkingConfigValue, int, float) -> steam::SteamNetworkingConfigValue?` | calls |
+| `set_int32` | `(steam::SteamNetworkingConfigValue, int, int) -> steam::SteamNetworkingConfigValue?` | calls |
+| `set_int64` | `(steam::SteamNetworkingConfigValue, int, int) -> steam::SteamNetworkingConfigValue?` | calls |
 
 ## `steam_networking_identity`
 
 The functions on Valve's `SteamNetworkingIdentity`, which take one as `value`.
 
-| Function | Signature |
-| --- | --- |
-| `clear` | `(steam::SteamNetworkingIdentity) -> steam::SteamNetworkingIdentity?` |
-| `get_fake_ip_type` | `(steam::SteamNetworkingIdentity) -> int?` |
-| `get_generic_string` | `(steam::SteamNetworkingIdentity) -> str?` |
-| `get_ip_addr` | `(steam::SteamNetworkingIdentity) -> steam::SteamNetworkingIPAddr?` |
-| `get_ipv4` | `(steam::SteamNetworkingIdentity) -> int?` |
-| `get_psnid` | `(steam::SteamNetworkingIdentity) -> int?` |
-| `get_steam_id` | `(steam::SteamNetworkingIdentity) -> int?` |
-| `get_steam_id64` | `(steam::SteamNetworkingIdentity) -> int?` |
-| `get_xbox_pairwise_id` | `(steam::SteamNetworkingIdentity) -> str?` |
-| `is_equal_to` | `(steam::SteamNetworkingIdentity, steam::SteamNetworkingIdentity) -> bool?` |
-| `is_fake_ip` | `(steam::SteamNetworkingIdentity) -> bool?` |
-| `is_invalid` | `(steam::SteamNetworkingIdentity) -> bool?` |
-| `is_local_host` | `(steam::SteamNetworkingIdentity) -> bool?` |
-| `parse_string` | `(steam::SteamNetworkingIdentity, str?) -> steam_networking_identity::ParseString?` |
-| `set_generic_bytes` | `(steam::SteamNetworkingIdentity, [int]) -> steam_networking_identity::SetGenericBytes?` |
-| `set_generic_string` | `(steam::SteamNetworkingIdentity, str?) -> steam_networking_identity::SetGenericString?` |
-| `set_ip_addr` | `(steam::SteamNetworkingIdentity, steam::SteamNetworkingIPAddr) -> steam::SteamNetworkingIdentity?` |
-| `set_ipv4_addr` | `(steam::SteamNetworkingIdentity, int, int) -> steam::SteamNetworkingIdentity?` |
-| `set_local_host` | `(steam::SteamNetworkingIdentity) -> steam::SteamNetworkingIdentity?` |
-| `set_psnid` | `(steam::SteamNetworkingIdentity, int) -> steam::SteamNetworkingIdentity?` |
-| `set_steam_id` | `(steam::SteamNetworkingIdentity, int) -> steam::SteamNetworkingIdentity?` |
-| `set_steam_id64` | `(steam::SteamNetworkingIdentity, int) -> steam::SteamNetworkingIdentity?` |
-| `set_xbox_pairwise_id` | `(steam::SteamNetworkingIdentity, str?) -> steam_networking_identity::SetXboxPairwiseID?` |
-| `to_string` | `(steam::SteamNetworkingIdentity) -> steam_networking_identity::ToString?` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `clear` | `(steam::SteamNetworkingIdentity) -> steam::SteamNetworkingIdentity?` | calls |
+| `get_fake_ip_type` | `(steam::SteamNetworkingIdentity) -> int?` | calls |
+| `get_generic_string` | `(steam::SteamNetworkingIdentity) -> str?` | calls |
+| `get_ip_addr` | `(steam::SteamNetworkingIdentity) -> steam::SteamNetworkingIPAddr?` | calls |
+| `get_ipv4` | `(steam::SteamNetworkingIdentity) -> int?` | calls |
+| `get_psnid` | `(steam::SteamNetworkingIdentity) -> int?` | calls |
+| `get_steam_id` | `(steam::SteamNetworkingIdentity) -> int?` | calls |
+| `get_steam_id64` | `(steam::SteamNetworkingIdentity) -> int?` | calls |
+| `get_xbox_pairwise_id` | `(steam::SteamNetworkingIdentity) -> str?` | calls |
+| `is_equal_to` | `(steam::SteamNetworkingIdentity, steam::SteamNetworkingIdentity) -> bool?` | calls |
+| `is_fake_ip` | `(steam::SteamNetworkingIdentity) -> bool?` | calls |
+| `is_invalid` | `(steam::SteamNetworkingIdentity) -> bool?` | calls |
+| `is_local_host` | `(steam::SteamNetworkingIdentity) -> bool?` | calls |
+| `parse_string` | `(steam::SteamNetworkingIdentity, str?) -> steam_networking_identity::ParseString?` | calls |
+| `set_generic_bytes` | `(steam::SteamNetworkingIdentity, [int]) -> steam_networking_identity::SetGenericBytes?` | calls |
+| `set_generic_string` | `(steam::SteamNetworkingIdentity, str?) -> steam_networking_identity::SetGenericString?` | calls |
+| `set_ip_addr` | `(steam::SteamNetworkingIdentity, steam::SteamNetworkingIPAddr) -> steam::SteamNetworkingIdentity?` | calls |
+| `set_ipv4_addr` | `(steam::SteamNetworkingIdentity, int, int) -> steam::SteamNetworkingIdentity?` | calls |
+| `set_local_host` | `(steam::SteamNetworkingIdentity) -> steam::SteamNetworkingIdentity?` | calls |
+| `set_psnid` | `(steam::SteamNetworkingIdentity, int) -> steam::SteamNetworkingIdentity?` | calls |
+| `set_steam_id` | `(steam::SteamNetworkingIdentity, int) -> steam::SteamNetworkingIdentity?` | calls |
+| `set_steam_id64` | `(steam::SteamNetworkingIdentity, int) -> steam::SteamNetworkingIdentity?` | calls |
+| `set_xbox_pairwise_id` | `(steam::SteamNetworkingIdentity, str?) -> steam_networking_identity::SetXboxPairwiseID?` | calls |
+| `to_string` | `(steam::SteamNetworkingIdentity) -> steam_networking_identity::ToString?` | calls |
 
 ## `steam_networking_ip_addr`
 
 The functions on Valve's `SteamNetworkingIPAddr`, which take one as `value`.
 
-| Function | Signature |
-| --- | --- |
-| `clear` | `(steam::SteamNetworkingIPAddr) -> steam::SteamNetworkingIPAddr?` |
-| `get_fake_ip_type` | `(steam::SteamNetworkingIPAddr) -> int?` |
-| `get_ipv4` | `(steam::SteamNetworkingIPAddr) -> int?` |
-| `is_equal_to` | `(steam::SteamNetworkingIPAddr, steam::SteamNetworkingIPAddr) -> bool?` |
-| `is_fake_ip` | `(steam::SteamNetworkingIPAddr) -> bool?` |
-| `is_ipv4` | `(steam::SteamNetworkingIPAddr) -> bool?` |
-| `is_ipv6_all_zeros` | `(steam::SteamNetworkingIPAddr) -> bool?` |
-| `is_local_host` | `(steam::SteamNetworkingIPAddr) -> bool?` |
-| `parse_string` | `(steam::SteamNetworkingIPAddr, str?) -> steam_networking_ip_addr::ParseString?` |
-| `set_ipv4` | `(steam::SteamNetworkingIPAddr, int, int) -> steam::SteamNetworkingIPAddr?` |
-| `set_ipv6_local_host` | `(steam::SteamNetworkingIPAddr, int) -> steam::SteamNetworkingIPAddr?` |
-| `to_string` | `(steam::SteamNetworkingIPAddr, bool) -> steam_networking_ip_addr::ToString?` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `clear` | `(steam::SteamNetworkingIPAddr) -> steam::SteamNetworkingIPAddr?` | calls |
+| `get_fake_ip_type` | `(steam::SteamNetworkingIPAddr) -> int?` | calls |
+| `get_ipv4` | `(steam::SteamNetworkingIPAddr) -> int?` | calls |
+| `is_equal_to` | `(steam::SteamNetworkingIPAddr, steam::SteamNetworkingIPAddr) -> bool?` | calls |
+| `is_fake_ip` | `(steam::SteamNetworkingIPAddr) -> bool?` | calls |
+| `is_ipv4` | `(steam::SteamNetworkingIPAddr) -> bool?` | calls |
+| `is_ipv6_all_zeros` | `(steam::SteamNetworkingIPAddr) -> bool?` | calls |
+| `is_local_host` | `(steam::SteamNetworkingIPAddr) -> bool?` | calls |
+| `parse_string` | `(steam::SteamNetworkingIPAddr, str?) -> steam_networking_ip_addr::ParseString?` | calls |
+| `set_ipv4` | `(steam::SteamNetworkingIPAddr, int, int) -> steam::SteamNetworkingIPAddr?` | calls |
+| `set_ipv6_local_host` | `(steam::SteamNetworkingIPAddr, int) -> steam::SteamNetworkingIPAddr?` | calls |
+| `to_string` | `(steam::SteamNetworkingIPAddr, bool) -> steam_networking_ip_addr::ToString?` | calls |
 
 ## `steam_networking_messages`
 
 Valve's `ISteamNetworkingMessages`, through `SteamNetworkingMessages_SteamAPI()`: each method in snake case, nil without Steam. See Valve's Steamworks documentation for what each does.
 
-| Function | Signature |
-| --- | --- |
-| `accept_session_with_user` | `(steam::SteamNetworkingIdentity) -> bool?` |
-| `close_channel_with_user` | `(steam::SteamNetworkingIdentity, int) -> bool?` |
-| `close_session_with_user` | `(steam::SteamNetworkingIdentity) -> bool?` |
-| `get_session_connection_info` | `(steam::SteamNetworkingIdentity) -> steam_networking_messages::GetSessionConnectionInfo?` |
-| `send_message_to_user` | `(steam::SteamNetworkingIdentity, [int], int, int) -> int?` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `accept_session_with_user` | `(steam::SteamNetworkingIdentity) -> bool?` | calls |
+| `close_channel_with_user` | `(steam::SteamNetworkingIdentity, int) -> bool?` | calls |
+| `close_session_with_user` | `(steam::SteamNetworkingIdentity) -> bool?` | calls |
+| `get_session_connection_info` | `(steam::SteamNetworkingIdentity) -> steam_networking_messages::GetSessionConnectionInfo?` | calls |
+| `send_message_to_user` | `(steam::SteamNetworkingIdentity, [int], int, int) -> int?` | calls |
 
 ## `steam_networking_sockets`
 
 Valve's `ISteamNetworkingSockets`, through `SteamNetworkingSockets_SteamAPI()`: each method in snake case, nil without Steam. See Valve's Steamworks documentation for what each does.
 
-| Function | Signature |
-| --- | --- |
-| `accept_connection` | `(int) -> int?` |
-| `begin_async_request_fake_ip` | `(int) -> bool?` |
-| `close_connection` | `(int, int, str?, bool) -> bool?` |
-| `close_listen_socket` | `(int) -> bool?` |
-| `connect_by_ip_address` | `(steam::SteamNetworkingIPAddr, [steam::SteamNetworkingConfigValue]) -> int?` |
-| `connect_p2_p` | `(steam::SteamNetworkingIdentity, int, [steam::SteamNetworkingConfigValue]) -> int?` |
-| `connect_to_hosted_dedicated_server` | `(steam::SteamNetworkingIdentity, int, [steam::SteamNetworkingConfigValue]) -> int?` |
-| `create_hosted_dedicated_server_listen_socket` | `(int, [steam::SteamNetworkingConfigValue]) -> int?` |
-| `create_listen_socket_ip` | `(steam::SteamNetworkingIPAddr, [steam::SteamNetworkingConfigValue]) -> int?` |
-| `create_listen_socket_p2_p` | `(int, [steam::SteamNetworkingConfigValue]) -> int?` |
-| `create_listen_socket_p2_p_fake_ip` | `(int, [steam::SteamNetworkingConfigValue]) -> int?` |
-| `create_poll_group` | `() -> int?` |
-| `create_socket_pair` | `(bool, steam::SteamNetworkingIdentity?, steam::SteamNetworkingIdentity?) -> steam_networking_sockets::CreateSocketPair?` |
-| `destroy_poll_group` | `(int) -> bool?` |
-| `flush_messages_on_connection` | `(int) -> int?` |
-| `get_authentication_status` | `() -> steam_networking_sockets::GetAuthenticationStatus?` |
-| `get_connection_info` | `(int) -> steam_networking_sockets::GetConnectionInfo?` |
-| `get_connection_name` | `(int) -> steam_networking_sockets::GetConnectionName?` |
-| `get_connection_real_time_status` | `(int, int) -> steam_networking_sockets::GetConnectionRealTimeStatus?` |
-| `get_connection_user_data` | `(int) -> int?` |
-| `get_detailed_connection_status` | `(int) -> steam_networking_sockets::GetDetailedConnectionStatus?` |
-| `get_hosted_dedicated_server_popid` | `() -> int?` |
-| `get_hosted_dedicated_server_port` | `() -> int?` |
-| `get_identity` | `() -> steam_networking_sockets::GetIdentity?` |
-| `get_listen_socket_address` | `(int) -> steam_networking_sockets::GetListenSocketAddress?` |
-| `get_remote_fake_ip_for_connection` | `(int) -> steam_networking_sockets::GetRemoteFakeIPForConnection?` |
-| `init_authentication` | `() -> int?` |
-| `reset_identity` | `(steam::SteamNetworkingIdentity?)` |
-| `run_callbacks` | `()` |
-| `send_message_to_connection` | `(int, [int], int) -> steam_networking_sockets::SendMessageToConnection?` |
-| `set_certificate` | `([int]) -> steam_networking_sockets::SetCertificate?` |
-| `set_connection_name` | `(int, str?)` |
-| `set_connection_poll_group` | `(int, int) -> bool?` |
-| `set_connection_user_data` | `(int, int) -> bool?` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `accept_connection` | `(int) -> int?` | calls |
+| `begin_async_request_fake_ip` | `(int) -> bool?` | calls |
+| `close_connection` | `(int, int, str?, bool) -> bool?` | calls |
+| `close_listen_socket` | `(int) -> bool?` | calls |
+| `connect_by_ip_address` | `(steam::SteamNetworkingIPAddr, [steam::SteamNetworkingConfigValue]) -> int?` | calls |
+| `connect_p2_p` | `(steam::SteamNetworkingIdentity, int, [steam::SteamNetworkingConfigValue]) -> int?` | calls |
+| `connect_to_hosted_dedicated_server` | `(steam::SteamNetworkingIdentity, int, [steam::SteamNetworkingConfigValue]) -> int?` | calls |
+| `create_hosted_dedicated_server_listen_socket` | `(int, [steam::SteamNetworkingConfigValue]) -> int?` | calls |
+| `create_listen_socket_ip` | `(steam::SteamNetworkingIPAddr, [steam::SteamNetworkingConfigValue]) -> int?` | calls |
+| `create_listen_socket_p2_p` | `(int, [steam::SteamNetworkingConfigValue]) -> int?` | calls |
+| `create_listen_socket_p2_p_fake_ip` | `(int, [steam::SteamNetworkingConfigValue]) -> int?` | calls |
+| `create_poll_group` | `() -> int?` | calls |
+| `create_socket_pair` | `(bool, steam::SteamNetworkingIdentity?, steam::SteamNetworkingIdentity?) -> steam_networking_sockets::CreateSocketPair?` | calls |
+| `destroy_poll_group` | `(int) -> bool?` | calls |
+| `flush_messages_on_connection` | `(int) -> int?` | calls |
+| `get_authentication_status` | `() -> steam_networking_sockets::GetAuthenticationStatus?` | calls |
+| `get_connection_info` | `(int) -> steam_networking_sockets::GetConnectionInfo?` | calls |
+| `get_connection_name` | `(int) -> steam_networking_sockets::GetConnectionName?` | calls |
+| `get_connection_real_time_status` | `(int, int) -> steam_networking_sockets::GetConnectionRealTimeStatus?` | calls |
+| `get_connection_user_data` | `(int) -> int?` | calls |
+| `get_detailed_connection_status` | `(int) -> steam_networking_sockets::GetDetailedConnectionStatus?` | calls |
+| `get_hosted_dedicated_server_popid` | `() -> int?` | calls |
+| `get_hosted_dedicated_server_port` | `() -> int?` | calls |
+| `get_identity` | `() -> steam_networking_sockets::GetIdentity?` | calls |
+| `get_listen_socket_address` | `(int) -> steam_networking_sockets::GetListenSocketAddress?` | calls |
+| `get_remote_fake_ip_for_connection` | `(int) -> steam_networking_sockets::GetRemoteFakeIPForConnection?` | calls |
+| `init_authentication` | `() -> int?` | calls |
+| `reset_identity` | `(steam::SteamNetworkingIdentity?)` | calls |
+| `run_callbacks` | `()` | calls |
+| `send_message_to_connection` | `(int, [int], int) -> steam_networking_sockets::SendMessageToConnection?` | calls |
+| `set_certificate` | `([int]) -> steam_networking_sockets::SetCertificate?` | calls |
+| `set_connection_name` | `(int, str?)` | calls |
+| `set_connection_poll_group` | `(int, int) -> bool?` | calls |
+| `set_connection_user_data` | `(int, int) -> bool?` | calls |
 
 ## `steam_networking_utils`
 
 Valve's `ISteamNetworkingUtils`, through `SteamNetworkingUtils_SteamAPI()`: each method in snake case, nil without Steam. See Valve's Steamworks documentation for what each does.
 
-| Function | Signature |
-| --- | --- |
-| `check_ping_data_up_to_date` | `(float) -> bool?` |
-| `convert_ping_location_to_string` | `(steam::SteamNetworkPingLocation) -> steam_networking_utils::ConvertPingLocationToString?` |
-| `estimate_ping_time_between_two_locations` | `(steam::SteamNetworkPingLocation, steam::SteamNetworkPingLocation) -> int?` |
-| `estimate_ping_time_from_local_host` | `(steam::SteamNetworkPingLocation) -> int?` |
-| `get_config_value_info` | `(int) -> steam_networking_utils::GetConfigValueInfo?` |
-| `get_direct_ping_to_pop` | `(int) -> int?` |
-| `get_ipv4_fake_ip_type` | `(int) -> int?` |
-| `get_local_ping_location` | `() -> steam_networking_utils::GetLocalPingLocation?` |
-| `get_local_timestamp` | `() -> int?` |
-| `get_ping_to_data_center` | `(int) -> steam_networking_utils::GetPingToDataCenter?` |
-| `get_pop_count` | `() -> int?` |
-| `get_pop_list` | `(int) -> steam_networking_utils::GetPOPList?` |
-| `get_real_identity_for_fake_ip` | `(steam::SteamNetworkingIPAddr) -> steam_networking_utils::GetRealIdentityForFakeIP?` |
-| `get_relay_network_status` | `() -> steam_networking_utils::GetRelayNetworkStatus?` |
-| `init_relay_network_access` | `()` |
-| `is_fake_ipv4` | `(int) -> bool?` |
-| `iterate_generic_editable_config_values` | `(int, bool) -> int?` |
-| `parse_ping_location_string` | `(str?) -> steam_networking_utils::ParsePingLocationString?` |
-| `set_config_value_struct` | `(steam::SteamNetworkingConfigValue, int, int) -> bool?` |
-| `set_connection_config_value_float` | `(int, int, float) -> bool?` |
-| `set_connection_config_value_int32` | `(int, int, int) -> bool?` |
-| `set_connection_config_value_string` | `(int, int, str?) -> bool?` |
-| `set_global_config_value_float` | `(int, float) -> bool?` |
-| `set_global_config_value_int32` | `(int, int) -> bool?` |
-| `set_global_config_value_string` | `(int, str?) -> bool?` |
-| `steam_networking_identity_parse_string` | `(str?) -> steam_networking_utils::SteamNetworkingIdentity_ParseString?` |
-| `steam_networking_identity_to_string` | `(steam::SteamNetworkingIdentity) -> steam_networking_utils::SteamNetworkingIdentity_ToString?` |
-| `steam_networking_ip_addr_get_fake_ip_type` | `(steam::SteamNetworkingIPAddr) -> int?` |
-| `steam_networking_ip_addr_parse_string` | `(str?) -> steam_networking_utils::SteamNetworkingIPAddr_ParseString?` |
-| `steam_networking_ip_addr_to_string` | `(steam::SteamNetworkingIPAddr, bool) -> steam_networking_utils::SteamNetworkingIPAddr_ToString?` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `check_ping_data_up_to_date` | `(float) -> bool?` | calls |
+| `convert_ping_location_to_string` | `(steam::SteamNetworkPingLocation) -> steam_networking_utils::ConvertPingLocationToString?` | calls |
+| `estimate_ping_time_between_two_locations` | `(steam::SteamNetworkPingLocation, steam::SteamNetworkPingLocation) -> int?` | calls |
+| `estimate_ping_time_from_local_host` | `(steam::SteamNetworkPingLocation) -> int?` | calls |
+| `get_config_value_info` | `(int) -> steam_networking_utils::GetConfigValueInfo?` | calls |
+| `get_direct_ping_to_pop` | `(int) -> int?` | calls |
+| `get_ipv4_fake_ip_type` | `(int) -> int?` | calls |
+| `get_local_ping_location` | `() -> steam_networking_utils::GetLocalPingLocation?` | calls |
+| `get_local_timestamp` | `() -> int?` | calls |
+| `get_ping_to_data_center` | `(int) -> steam_networking_utils::GetPingToDataCenter?` | calls |
+| `get_pop_count` | `() -> int?` | calls |
+| `get_pop_list` | `(int) -> steam_networking_utils::GetPOPList?` | calls |
+| `get_real_identity_for_fake_ip` | `(steam::SteamNetworkingIPAddr) -> steam_networking_utils::GetRealIdentityForFakeIP?` | calls |
+| `get_relay_network_status` | `() -> steam_networking_utils::GetRelayNetworkStatus?` | calls |
+| `init_relay_network_access` | `()` | calls |
+| `is_fake_ipv4` | `(int) -> bool?` | calls |
+| `iterate_generic_editable_config_values` | `(int, bool) -> int?` | calls |
+| `parse_ping_location_string` | `(str?) -> steam_networking_utils::ParsePingLocationString?` | calls |
+| `set_config_value_struct` | `(steam::SteamNetworkingConfigValue, int, int) -> bool?` | calls |
+| `set_connection_config_value_float` | `(int, int, float) -> bool?` | calls |
+| `set_connection_config_value_int32` | `(int, int, int) -> bool?` | calls |
+| `set_connection_config_value_string` | `(int, int, str?) -> bool?` | calls |
+| `set_global_config_value_float` | `(int, float) -> bool?` | calls |
+| `set_global_config_value_int32` | `(int, int) -> bool?` | calls |
+| `set_global_config_value_string` | `(int, str?) -> bool?` | calls |
+| `steam_networking_identity_parse_string` | `(str?) -> steam_networking_utils::SteamNetworkingIdentity_ParseString?` | calls |
+| `steam_networking_identity_to_string` | `(steam::SteamNetworkingIdentity) -> steam_networking_utils::SteamNetworkingIdentity_ToString?` | calls |
+| `steam_networking_ip_addr_get_fake_ip_type` | `(steam::SteamNetworkingIPAddr) -> int?` | calls |
+| `steam_networking_ip_addr_parse_string` | `(str?) -> steam_networking_utils::SteamNetworkingIPAddr_ParseString?` | calls |
+| `steam_networking_ip_addr_to_string` | `(steam::SteamNetworkingIPAddr, bool) -> steam_networking_utils::SteamNetworkingIPAddr_ToString?` | calls |
 
 ## `steam_parental_settings`
 
 Valve's `ISteamParentalSettings`, through `SteamParentalSettings()`: each method in snake case, nil without Steam. See Valve's Steamworks documentation for what each does.
 
-| Function | Signature |
-| --- | --- |
-| `is_app_blocked` | `(int) -> bool?` |
-| `is_app_in_block_list` | `(int) -> bool?` |
-| `is_feature_blocked` | `(int) -> bool?` |
-| `is_feature_in_block_list` | `(int) -> bool?` |
-| `is_parental_lock_enabled` | `() -> bool?` |
-| `is_parental_lock_locked` | `() -> bool?` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `is_app_blocked` | `(int) -> bool?` | calls |
+| `is_app_in_block_list` | `(int) -> bool?` | calls |
+| `is_feature_blocked` | `(int) -> bool?` | calls |
+| `is_feature_in_block_list` | `(int) -> bool?` | calls |
+| `is_parental_lock_enabled` | `() -> bool?` | calls |
+| `is_parental_lock_locked` | `() -> bool?` | calls |
 
 ## `steam_parties`
 
 Valve's `ISteamParties`, through `SteamParties()`: each method in snake case, nil without Steam. See Valve's Steamworks documentation for what each does.
 
-| Function | Signature |
-| --- | --- |
-| `cancel_reservation` | `(int, int)` |
-| `change_num_open_slots` | `(int, int) -> int` |
-| `create_beacon` | `(int, steam::SteamPartyBeaconLocation?, str?, str?) -> int` |
-| `destroy_beacon` | `(int) -> bool?` |
-| `get_available_beacon_locations` | `(int) -> steam_parties::GetAvailableBeaconLocations?` |
-| `get_beacon_by_index` | `(int) -> int?` |
-| `get_beacon_details` | `(int) -> steam_parties::GetBeaconDetails?` |
-| `get_beacon_location_data` | `(steam::SteamPartyBeaconLocation, int) -> steam_parties::GetBeaconLocationData?` |
-| `get_num_active_beacons` | `() -> int?` |
-| `get_num_available_beacon_locations` | `() -> steam_parties::GetNumAvailableBeaconLocations?` |
-| `join_party` | `(int) -> int` |
-| `on_reservation_completed` | `(int, int)` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `cancel_reservation` | `(int, int)` | calls |
+| `change_num_open_slots` | `(int, int) -> int` | calls |
+| `create_beacon` | `(int, steam::SteamPartyBeaconLocation?, str?, str?) -> int` | calls |
+| `destroy_beacon` | `(int) -> bool?` | calls |
+| `get_available_beacon_locations` | `(int) -> steam_parties::GetAvailableBeaconLocations?` | calls |
+| `get_beacon_by_index` | `(int) -> int?` | calls |
+| `get_beacon_details` | `(int) -> steam_parties::GetBeaconDetails?` | calls |
+| `get_beacon_location_data` | `(steam::SteamPartyBeaconLocation, int) -> steam_parties::GetBeaconLocationData?` | calls |
+| `get_num_active_beacons` | `() -> int?` | calls |
+| `get_num_available_beacon_locations` | `() -> steam_parties::GetNumAvailableBeaconLocations?` | calls |
+| `join_party` | `(int) -> int` | calls |
+| `on_reservation_completed` | `(int, int)` | calls |
 
 ## `steam_remote_play`
 
 Valve's `ISteamRemotePlay`, through `SteamRemotePlay()`: each method in snake case, nil without Steam. See Valve's Steamworks documentation for what each does.
 
-| Function | Signature |
-| --- | --- |
-| `disable_remote_play_together_direct_input` | `()` |
-| `enable_remote_play_together_direct_input` | `() -> bool?` |
-| `get_input` | `(int) -> steam_remote_play::GetInput?` |
-| `get_large_session_avatar` | `(int) -> int?` |
-| `get_medium_session_avatar` | `(int) -> int?` |
-| `get_session_client_form_factor` | `(int) -> int?` |
-| `get_session_client_name` | `(int) -> str?` |
-| `get_session_client_resolution` | `(int) -> steam_remote_play::BGetSessionClientResolution?` |
-| `get_session_count` | `() -> int?` |
-| `get_session_guest_id` | `(int) -> int?` |
-| `get_session_id` | `(int) -> int?` |
-| `get_session_steam_id` | `(int) -> int?` |
-| `get_small_session_avatar` | `(int) -> int?` |
-| `send_remote_play_together_invite` | `(int) -> bool?` |
-| `session_remote_play_together` | `(int) -> bool?` |
-| `set_mouse_cursor` | `(int, int)` |
-| `set_mouse_position` | `(int, float, float)` |
-| `set_mouse_visibility` | `(int, bool)` |
-| `show_remote_play_together_ui` | `() -> bool?` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `disable_remote_play_together_direct_input` | `()` | calls |
+| `enable_remote_play_together_direct_input` | `() -> bool?` | calls |
+| `get_input` | `(int) -> steam_remote_play::GetInput?` | calls |
+| `get_large_session_avatar` | `(int) -> int?` | calls |
+| `get_medium_session_avatar` | `(int) -> int?` | calls |
+| `get_session_client_form_factor` | `(int) -> int?` | calls |
+| `get_session_client_name` | `(int) -> str?` | calls |
+| `get_session_client_resolution` | `(int) -> steam_remote_play::BGetSessionClientResolution?` | calls |
+| `get_session_count` | `() -> int?` | calls |
+| `get_session_guest_id` | `(int) -> int?` | calls |
+| `get_session_id` | `(int) -> int?` | calls |
+| `get_session_steam_id` | `(int) -> int?` | calls |
+| `get_small_session_avatar` | `(int) -> int?` | calls |
+| `send_remote_play_together_invite` | `(int) -> bool?` | calls |
+| `session_remote_play_together` | `(int) -> bool?` | calls |
+| `set_mouse_cursor` | `(int, int)` | calls |
+| `set_mouse_position` | `(int, float, float)` | calls |
+| `set_mouse_visibility` | `(int, bool)` | calls |
+| `show_remote_play_together_ui` | `() -> bool?` | calls |
 
 ## `steam_remote_storage`
 
 Valve's `ISteamRemoteStorage`, through `SteamRemoteStorage()`: each method in snake case, nil without Steam. See Valve's Steamworks documentation for what each does.
 
-| Function | Signature |
-| --- | --- |
-| `begin_file_write_batch` | `() -> bool?` |
-| `commit_published_file_update` | `(int) -> int` |
-| `create_published_file_update_request` | `(int) -> int?` |
-| `delete_published_file` | `(int) -> int` |
-| `end_file_write_batch` | `() -> bool?` |
-| `enumerate_published_files_by_user_action` | `(int, int) -> int` |
-| `enumerate_user_published_files` | `(int) -> int` |
-| `enumerate_user_subscribed_files` | `(int) -> int` |
-| `file_delete` | `(str?) -> bool?` |
-| `file_exists` | `(str?) -> bool?` |
-| `file_forget` | `(str?) -> bool?` |
-| `file_persisted` | `(str?) -> bool?` |
-| `file_read` | `(str?, int) -> steam_remote_storage::FileRead?` |
-| `file_read_async` | `(str?, int, int) -> int` |
-| `file_read_async_complete` | `(int, int) -> steam_remote_storage::FileReadAsyncComplete?` |
-| `file_share` | `(str?) -> int` |
-| `file_write` | `(str?, [int]) -> bool?` |
-| `file_write_async` | `(str?, [int]) -> int` |
-| `file_write_stream_cancel` | `(int) -> bool?` |
-| `file_write_stream_close` | `(int) -> bool?` |
-| `file_write_stream_open` | `(str?) -> int?` |
-| `file_write_stream_write_chunk` | `(int, [int]) -> bool?` |
-| `get_cached_ugc_count` | `() -> int?` |
-| `get_cached_ugc_handle` | `(int) -> int?` |
-| `get_file_count` | `() -> int?` |
-| `get_file_name_and_size` | `(int) -> steam_remote_storage::GetFileNameAndSize?` |
-| `get_file_size` | `(str?) -> int?` |
-| `get_file_timestamp` | `(str?) -> int?` |
-| `get_local_file_change` | `(int) -> steam_remote_storage::GetLocalFileChange?` |
-| `get_local_file_change_count` | `() -> int?` |
-| `get_published_file_details` | `(int, int) -> int` |
-| `get_published_item_vote_details` | `(int) -> int` |
-| `get_quota` | `() -> steam_remote_storage::GetQuota?` |
-| `get_sync_platforms` | `(str?) -> int?` |
-| `get_ugc_details` | `(int) -> steam_remote_storage::GetUGCDetails?` |
-| `get_ugc_download_progress` | `(int) -> steam_remote_storage::GetUGCDownloadProgress?` |
-| `get_user_published_item_vote_details` | `(int) -> int` |
-| `is_cloud_enabled_for_account` | `() -> bool?` |
-| `is_cloud_enabled_for_app` | `() -> bool?` |
-| `set_cloud_enabled_for_app` | `(bool)` |
-| `set_sync_platforms` | `(str?, int) -> bool?` |
-| `set_user_published_file_action` | `(int, int) -> int` |
-| `subscribe_published_file` | `(int) -> int` |
-| `ugc_download` | `(int, int) -> int` |
-| `ugc_download_to_location` | `(int, str?, int) -> int` |
-| `ugc_read` | `(int, int, int, int) -> steam_remote_storage::UGCRead?` |
-| `unsubscribe_published_file` | `(int) -> int` |
-| `update_published_file_description` | `(int, str?) -> bool?` |
-| `update_published_file_file` | `(int, str?) -> bool?` |
-| `update_published_file_preview_file` | `(int, str?) -> bool?` |
-| `update_published_file_set_change_description` | `(int, str?) -> bool?` |
-| `update_published_file_title` | `(int, str?) -> bool?` |
-| `update_published_file_visibility` | `(int, int) -> bool?` |
-| `update_user_published_item_vote` | `(int, bool) -> int` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `begin_file_write_batch` | `() -> bool?` | calls |
+| `commit_published_file_update` | `(int) -> int` | calls |
+| `create_published_file_update_request` | `(int) -> int?` | calls |
+| `delete_published_file` | `(int) -> int` | calls |
+| `end_file_write_batch` | `() -> bool?` | calls |
+| `enumerate_published_files_by_user_action` | `(int, int) -> int` | calls |
+| `enumerate_user_published_files` | `(int) -> int` | calls |
+| `enumerate_user_subscribed_files` | `(int) -> int` | calls |
+| `file_delete` | `(str?) -> bool?` | calls |
+| `file_exists` | `(str?) -> bool?` | calls |
+| `file_forget` | `(str?) -> bool?` | calls |
+| `file_persisted` | `(str?) -> bool?` | calls |
+| `file_read` | `(str?, int) -> steam_remote_storage::FileRead?` | calls |
+| `file_read_async` | `(str?, int, int) -> int` | calls |
+| `file_read_async_complete` | `(int, int) -> steam_remote_storage::FileReadAsyncComplete?` | calls |
+| `file_share` | `(str?) -> int` | calls |
+| `file_write` | `(str?, [int]) -> bool?` | calls |
+| `file_write_async` | `(str?, [int]) -> int` | calls |
+| `file_write_stream_cancel` | `(int) -> bool?` | calls |
+| `file_write_stream_close` | `(int) -> bool?` | calls |
+| `file_write_stream_open` | `(str?) -> int?` | calls |
+| `file_write_stream_write_chunk` | `(int, [int]) -> bool?` | calls |
+| `get_cached_ugc_count` | `() -> int?` | calls |
+| `get_cached_ugc_handle` | `(int) -> int?` | calls |
+| `get_file_count` | `() -> int?` | calls |
+| `get_file_name_and_size` | `(int) -> steam_remote_storage::GetFileNameAndSize?` | calls |
+| `get_file_size` | `(str?) -> int?` | calls |
+| `get_file_timestamp` | `(str?) -> int?` | calls |
+| `get_local_file_change` | `(int) -> steam_remote_storage::GetLocalFileChange?` | calls |
+| `get_local_file_change_count` | `() -> int?` | calls |
+| `get_published_file_details` | `(int, int) -> int` | calls |
+| `get_published_item_vote_details` | `(int) -> int` | calls |
+| `get_quota` | `() -> steam_remote_storage::GetQuota?` | calls |
+| `get_sync_platforms` | `(str?) -> int?` | calls |
+| `get_ugc_details` | `(int) -> steam_remote_storage::GetUGCDetails?` | calls |
+| `get_ugc_download_progress` | `(int) -> steam_remote_storage::GetUGCDownloadProgress?` | calls |
+| `get_user_published_item_vote_details` | `(int) -> int` | calls |
+| `is_cloud_enabled_for_account` | `() -> bool?` | calls |
+| `is_cloud_enabled_for_app` | `() -> bool?` | calls |
+| `set_cloud_enabled_for_app` | `(bool)` | calls |
+| `set_sync_platforms` | `(str?, int) -> bool?` | calls |
+| `set_user_published_file_action` | `(int, int) -> int` | calls |
+| `subscribe_published_file` | `(int) -> int` | calls |
+| `ugc_download` | `(int, int) -> int` | calls |
+| `ugc_download_to_location` | `(int, str?, int) -> int` | calls |
+| `ugc_read` | `(int, int, int, int) -> steam_remote_storage::UGCRead?` | calls |
+| `unsubscribe_published_file` | `(int) -> int` | calls |
+| `update_published_file_description` | `(int, str?) -> bool?` | calls |
+| `update_published_file_file` | `(int, str?) -> bool?` | calls |
+| `update_published_file_preview_file` | `(int, str?) -> bool?` | calls |
+| `update_published_file_set_change_description` | `(int, str?) -> bool?` | calls |
+| `update_published_file_title` | `(int, str?) -> bool?` | calls |
+| `update_published_file_visibility` | `(int, int) -> bool?` | calls |
+| `update_user_published_item_vote` | `(int, bool) -> int` | calls |
 
 ## `steam_screenshots`
 
 Valve's `ISteamScreenshots`, through `SteamScreenshots()`: each method in snake case, nil without Steam. See Valve's Steamworks documentation for what each does.
 
-| Function | Signature |
-| --- | --- |
-| `add_screenshot_to_library` | `(str?, str?, int, int) -> int?` |
-| `add_vr_screenshot_to_library` | `(int, str?, str?) -> int?` |
-| `hook_screenshots` | `(bool)` |
-| `is_screenshots_hooked` | `() -> bool?` |
-| `set_location` | `(int, str?) -> bool?` |
-| `tag_published_file` | `(int, int) -> bool?` |
-| `tag_user` | `(int, int) -> bool?` |
-| `trigger_screenshot` | `()` |
-| `write_screenshot` | `([int], int, int) -> int?` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `add_screenshot_to_library` | `(str?, str?, int, int) -> int?` | calls |
+| `add_vr_screenshot_to_library` | `(int, str?, str?) -> int?` | calls |
+| `hook_screenshots` | `(bool)` | calls |
+| `is_screenshots_hooked` | `() -> bool?` | calls |
+| `set_location` | `(int, str?) -> bool?` | calls |
+| `tag_published_file` | `(int, int) -> bool?` | calls |
+| `tag_user` | `(int, int) -> bool?` | calls |
+| `trigger_screenshot` | `()` | calls |
+| `write_screenshot` | `([int], int, int) -> int?` | calls |
 
 ## `steam_servernetadr`
 
 The functions on Valve's `servernetadr_t`, which take one as `value`.
 
-| Function | Signature |
-| --- | --- |
-| `assign` | `(steam::servernetadr, steam::servernetadr) -> steam::servernetadr?` |
-| `construct` | `(steam::servernetadr) -> steam::servernetadr?` |
-| `get_connection_address_string` | `(steam::servernetadr) -> str?` |
-| `get_connection_port` | `(steam::servernetadr) -> int?` |
-| `get_ip` | `(steam::servernetadr) -> int?` |
-| `get_query_address_string` | `(steam::servernetadr) -> str?` |
-| `get_query_port` | `(steam::servernetadr) -> int?` |
-| `init` | `(steam::servernetadr, int, int, int) -> steam::servernetadr?` |
-| `is_less_than` | `(steam::servernetadr, steam::servernetadr) -> bool?` |
-| `set_connection_port` | `(steam::servernetadr, int) -> steam::servernetadr?` |
-| `set_ip` | `(steam::servernetadr, int) -> steam::servernetadr?` |
-| `set_query_port` | `(steam::servernetadr, int) -> steam::servernetadr?` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `assign` | `(steam::servernetadr, steam::servernetadr) -> steam::servernetadr?` | calls |
+| `construct` | `(steam::servernetadr) -> steam::servernetadr?` | calls |
+| `get_connection_address_string` | `(steam::servernetadr) -> str?` | calls |
+| `get_connection_port` | `(steam::servernetadr) -> int?` | calls |
+| `get_ip` | `(steam::servernetadr) -> int?` | calls |
+| `get_query_address_string` | `(steam::servernetadr) -> str?` | calls |
+| `get_query_port` | `(steam::servernetadr) -> int?` | calls |
+| `init` | `(steam::servernetadr, int, int, int) -> steam::servernetadr?` | calls |
+| `is_less_than` | `(steam::servernetadr, steam::servernetadr) -> bool?` | calls |
+| `set_connection_port` | `(steam::servernetadr, int) -> steam::servernetadr?` | calls |
+| `set_ip` | `(steam::servernetadr, int) -> steam::servernetadr?` | calls |
+| `set_query_port` | `(steam::servernetadr, int) -> steam::servernetadr?` | calls |
 
 ## `steam_timeline`
 
 Valve's `ISteamTimeline`, through `SteamTimeline()`: each method in snake case, nil without Steam. See Valve's Steamworks documentation for what each does.
 
-| Function | Signature |
-| --- | --- |
-| `add_game_phase_tag` | `(str?, str?, str?, int)` |
-| `add_instantaneous_timeline_event` | `(str?, str?, str?, int, float, int) -> int?` |
-| `add_range_timeline_event` | `(str?, str?, str?, int, float, float, int) -> int?` |
-| `clear_timeline_tooltip` | `(float)` |
-| `does_event_recording_exist` | `(int) -> int` |
-| `does_game_phase_recording_exist` | `(str?) -> int` |
-| `end_game_phase` | `()` |
-| `end_range_timeline_event` | `(int, float)` |
-| `open_overlay_to_game_phase` | `(str?)` |
-| `open_overlay_to_timeline_event` | `(int)` |
-| `remove_timeline_event` | `(int)` |
-| `set_game_phase_attribute` | `(str?, str?, int)` |
-| `set_game_phase_id` | `(str?)` |
-| `set_timeline_game_mode` | `(int)` |
-| `set_timeline_tooltip` | `(str?, float)` |
-| `start_game_phase` | `()` |
-| `start_range_timeline_event` | `(str?, str?, str?, int, float, int) -> int?` |
-| `update_range_timeline_event` | `(int, str?, str?, str?, int, int)` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `add_game_phase_tag` | `(str?, str?, str?, int)` | calls |
+| `add_instantaneous_timeline_event` | `(str?, str?, str?, int, float, int) -> int?` | calls |
+| `add_range_timeline_event` | `(str?, str?, str?, int, float, float, int) -> int?` | calls |
+| `clear_timeline_tooltip` | `(float)` | calls |
+| `does_event_recording_exist` | `(int) -> int` | calls |
+| `does_game_phase_recording_exist` | `(str?) -> int` | calls |
+| `end_game_phase` | `()` | calls |
+| `end_range_timeline_event` | `(int, float)` | calls |
+| `open_overlay_to_game_phase` | `(str?)` | calls |
+| `open_overlay_to_timeline_event` | `(int)` | calls |
+| `remove_timeline_event` | `(int)` | calls |
+| `set_game_phase_attribute` | `(str?, str?, int)` | calls |
+| `set_game_phase_id` | `(str?)` | calls |
+| `set_timeline_game_mode` | `(int)` | calls |
+| `set_timeline_tooltip` | `(str?, float)` | calls |
+| `start_game_phase` | `()` | calls |
+| `start_range_timeline_event` | `(str?, str?, str?, int, float, int) -> int?` | calls |
+| `update_range_timeline_event` | `(int, str?, str?, str?, int, int)` | calls |
 
 ## `steam_ugc`
 
 Valve's `ISteamUGC`, through `SteamUGC()`: each method in snake case, nil without Steam. See Valve's Steamworks documentation for what each does.
 
-| Function | Signature |
-| --- | --- |
-| `add_app_dependency` | `(int, int) -> int` |
-| `add_content_descriptor` | `(int, int) -> bool?` |
-| `add_dependency` | `(int, int) -> int` |
-| `add_excluded_tag` | `(int, str?) -> bool?` |
-| `add_item_key_value_tag` | `(int, str?, str?) -> bool?` |
-| `add_item_preview_file` | `(int, str?, int) -> bool?` |
-| `add_item_preview_video` | `(int, str?) -> bool?` |
-| `add_item_to_favorites` | `(int, int) -> int` |
-| `add_required_key_value_tag` | `(int, str?, str?) -> bool?` |
-| `add_required_tag` | `(int, str?) -> bool?` |
-| `create_item` | `(int, int) -> int` |
-| `create_query_all_ugc_request_cursor` | `(int, int, int, int, str?) -> int?` |
-| `create_query_all_ugc_request_page` | `(int, int, int, int, int) -> int?` |
-| `create_query_ugc_details_request` | `([int]) -> int?` |
-| `create_query_user_ugc_request` | `(int, int, int, int, int, int, int) -> int?` |
-| `delete_item` | `(int) -> int` |
-| `download_item` | `(int, bool) -> bool?` |
-| `get_app_dependencies` | `(int) -> int` |
-| `get_downloaded_items` | `(int) -> steam_ugc::GetDownloadedItems?` |
-| `get_item_download_info` | `(int) -> steam_ugc::GetItemDownloadInfo?` |
-| `get_item_install_info` | `(int) -> steam_ugc::GetItemInstallInfo?` |
-| `get_item_state` | `(int) -> int?` |
-| `get_item_update_progress` | `(int) -> steam_ugc::GetItemUpdateProgress?` |
-| `get_num_downloaded_items` | `() -> int?` |
-| `get_num_subscribed_items` | `(bool) -> int?` |
-| `get_num_supported_game_versions` | `(int, int) -> int?` |
-| `get_query_first_ugc_key_value_tag` | `(int, int, str?) -> steam_ugc::GetQueryFirstUGCKeyValueTag?` |
-| `get_query_ugc_additional_preview` | `(int, int, int) -> steam_ugc::GetQueryUGCAdditionalPreview?` |
-| `get_query_ugc_children` | `(int, int, int) -> steam_ugc::GetQueryUGCChildren?` |
-| `get_query_ugc_content_descriptors` | `(int, int, int) -> steam_ugc::GetQueryUGCContentDescriptors?` |
-| `get_query_ugc_key_value_tag` | `(int, int, int) -> steam_ugc::GetQueryUGCKeyValueTag?` |
-| `get_query_ugc_metadata` | `(int, int) -> steam_ugc::GetQueryUGCMetadata?` |
-| `get_query_ugc_num_additional_previews` | `(int, int) -> int?` |
-| `get_query_ugc_num_key_value_tags` | `(int, int) -> int?` |
-| `get_query_ugc_num_tags` | `(int, int) -> int?` |
-| `get_query_ugc_preview_url` | `(int, int) -> steam_ugc::GetQueryUGCPreviewURL?` |
-| `get_query_ugc_result` | `(int, int) -> steam_ugc::GetQueryUGCResult?` |
-| `get_query_ugc_statistic` | `(int, int, int) -> steam_ugc::GetQueryUGCStatistic?` |
-| `get_query_ugc_tag` | `(int, int, int) -> steam_ugc::GetQueryUGCTag?` |
-| `get_query_ugc_tag_display_name` | `(int, int, int) -> steam_ugc::GetQueryUGCTagDisplayName?` |
-| `get_subscribed_items` | `(int, bool) -> steam_ugc::GetSubscribedItems?` |
-| `get_supported_game_version_data` | `(int, int, int) -> steam_ugc::GetSupportedGameVersionData?` |
-| `get_user_content_descriptor_preferences` | `(int) -> steam_ugc::GetUserContentDescriptorPreferences?` |
-| `get_user_item_vote` | `(int) -> int` |
-| `get_workshop_eula_status` | `() -> int` |
-| `init_workshop_for_game_server` | `(int, str?) -> bool?` |
-| `mark_downloaded_item_as_unused` | `(int) -> bool?` |
-| `release_query_ugc_request` | `(int) -> bool?` |
-| `remove_all_item_key_value_tags` | `(int) -> bool?` |
-| `remove_app_dependency` | `(int, int) -> int` |
-| `remove_content_descriptor` | `(int, int) -> bool?` |
-| `remove_dependency` | `(int, int) -> int` |
-| `remove_item_from_favorites` | `(int, int) -> int` |
-| `remove_item_key_value_tags` | `(int, str?) -> bool?` |
-| `remove_item_preview` | `(int, int) -> bool?` |
-| `request_ugc_details` | `(int, int) -> int` |
-| `send_query_ugc_request` | `(int) -> int` |
-| `set_admin_query` | `(int, bool) -> bool?` |
-| `set_allow_cached_response` | `(int, int) -> bool?` |
-| `set_allow_legacy_upload` | `(int, bool) -> bool?` |
-| `set_cloud_file_name_filter` | `(int, str?) -> bool?` |
-| `set_item_content` | `(int, str?) -> bool?` |
-| `set_item_description` | `(int, str?) -> bool?` |
-| `set_item_metadata` | `(int, str?) -> bool?` |
-| `set_item_preview` | `(int, str?) -> bool?` |
-| `set_item_title` | `(int, str?) -> bool?` |
-| `set_item_update_language` | `(int, str?) -> bool?` |
-| `set_item_visibility` | `(int, int) -> bool?` |
-| `set_items_disabled_locally` | `([int], bool) -> bool?` |
-| `set_language` | `(int, str?) -> bool?` |
-| `set_match_any_tag` | `(int, bool) -> bool?` |
-| `set_ranked_by_trend_days` | `(int, int) -> bool?` |
-| `set_required_game_versions` | `(int, str?, str?) -> bool?` |
-| `set_return_additional_previews` | `(int, bool) -> bool?` |
-| `set_return_children` | `(int, bool) -> bool?` |
-| `set_return_key_value_tags` | `(int, bool) -> bool?` |
-| `set_return_long_description` | `(int, bool) -> bool?` |
-| `set_return_metadata` | `(int, bool) -> bool?` |
-| `set_return_only_ids` | `(int, bool) -> bool?` |
-| `set_return_playtime_stats` | `(int, int) -> bool?` |
-| `set_return_total_only` | `(int, bool) -> bool?` |
-| `set_search_text` | `(int, str?) -> bool?` |
-| `set_subscriptions_load_order` | `([int]) -> bool?` |
-| `set_time_created_date_range` | `(int, int, int) -> bool?` |
-| `set_time_updated_date_range` | `(int, int, int) -> bool?` |
-| `set_user_item_vote` | `(int, bool) -> int` |
-| `show_workshop_eula` | `() -> bool?` |
-| `start_item_update` | `(int, int) -> int?` |
-| `start_playtime_tracking` | `([int]) -> int` |
-| `stop_playtime_tracking` | `([int]) -> int` |
-| `stop_playtime_tracking_for_all_items` | `() -> int` |
-| `submit_item_update` | `(int, str?) -> int` |
-| `subscribe_item` | `(int) -> int` |
-| `suspend_downloads` | `(bool)` |
-| `unsubscribe_item` | `(int) -> int` |
-| `update_item_preview_file` | `(int, int, str?) -> bool?` |
-| `update_item_preview_video` | `(int, int, str?) -> bool?` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `add_app_dependency` | `(int, int) -> int` | calls |
+| `add_content_descriptor` | `(int, int) -> bool?` | calls |
+| `add_dependency` | `(int, int) -> int` | calls |
+| `add_excluded_tag` | `(int, str?) -> bool?` | calls |
+| `add_item_key_value_tag` | `(int, str?, str?) -> bool?` | calls |
+| `add_item_preview_file` | `(int, str?, int) -> bool?` | calls |
+| `add_item_preview_video` | `(int, str?) -> bool?` | calls |
+| `add_item_to_favorites` | `(int, int) -> int` | calls |
+| `add_required_key_value_tag` | `(int, str?, str?) -> bool?` | calls |
+| `add_required_tag` | `(int, str?) -> bool?` | calls |
+| `create_item` | `(int, int) -> int` | calls |
+| `create_query_all_ugc_request_cursor` | `(int, int, int, int, str?) -> int?` | calls |
+| `create_query_all_ugc_request_page` | `(int, int, int, int, int) -> int?` | calls |
+| `create_query_ugc_details_request` | `([int]) -> int?` | calls |
+| `create_query_user_ugc_request` | `(int, int, int, int, int, int, int) -> int?` | calls |
+| `delete_item` | `(int) -> int` | calls |
+| `download_item` | `(int, bool) -> bool?` | calls |
+| `get_app_dependencies` | `(int) -> int` | calls |
+| `get_downloaded_items` | `(int) -> steam_ugc::GetDownloadedItems?` | calls |
+| `get_item_download_info` | `(int) -> steam_ugc::GetItemDownloadInfo?` | calls |
+| `get_item_install_info` | `(int) -> steam_ugc::GetItemInstallInfo?` | calls |
+| `get_item_state` | `(int) -> int?` | calls |
+| `get_item_update_progress` | `(int) -> steam_ugc::GetItemUpdateProgress?` | calls |
+| `get_num_downloaded_items` | `() -> int?` | calls |
+| `get_num_subscribed_items` | `(bool) -> int?` | calls |
+| `get_num_supported_game_versions` | `(int, int) -> int?` | calls |
+| `get_query_first_ugc_key_value_tag` | `(int, int, str?) -> steam_ugc::GetQueryFirstUGCKeyValueTag?` | calls |
+| `get_query_ugc_additional_preview` | `(int, int, int) -> steam_ugc::GetQueryUGCAdditionalPreview?` | calls |
+| `get_query_ugc_children` | `(int, int, int) -> steam_ugc::GetQueryUGCChildren?` | calls |
+| `get_query_ugc_content_descriptors` | `(int, int, int) -> steam_ugc::GetQueryUGCContentDescriptors?` | calls |
+| `get_query_ugc_key_value_tag` | `(int, int, int) -> steam_ugc::GetQueryUGCKeyValueTag?` | calls |
+| `get_query_ugc_metadata` | `(int, int) -> steam_ugc::GetQueryUGCMetadata?` | calls |
+| `get_query_ugc_num_additional_previews` | `(int, int) -> int?` | calls |
+| `get_query_ugc_num_key_value_tags` | `(int, int) -> int?` | calls |
+| `get_query_ugc_num_tags` | `(int, int) -> int?` | calls |
+| `get_query_ugc_preview_url` | `(int, int) -> steam_ugc::GetQueryUGCPreviewURL?` | calls |
+| `get_query_ugc_result` | `(int, int) -> steam_ugc::GetQueryUGCResult?` | calls |
+| `get_query_ugc_statistic` | `(int, int, int) -> steam_ugc::GetQueryUGCStatistic?` | calls |
+| `get_query_ugc_tag` | `(int, int, int) -> steam_ugc::GetQueryUGCTag?` | calls |
+| `get_query_ugc_tag_display_name` | `(int, int, int) -> steam_ugc::GetQueryUGCTagDisplayName?` | calls |
+| `get_subscribed_items` | `(int, bool) -> steam_ugc::GetSubscribedItems?` | calls |
+| `get_supported_game_version_data` | `(int, int, int) -> steam_ugc::GetSupportedGameVersionData?` | calls |
+| `get_user_content_descriptor_preferences` | `(int) -> steam_ugc::GetUserContentDescriptorPreferences?` | calls |
+| `get_user_item_vote` | `(int) -> int` | calls |
+| `get_workshop_eula_status` | `() -> int` | calls |
+| `init_workshop_for_game_server` | `(int, str?) -> bool?` | calls |
+| `mark_downloaded_item_as_unused` | `(int) -> bool?` | calls |
+| `release_query_ugc_request` | `(int) -> bool?` | calls |
+| `remove_all_item_key_value_tags` | `(int) -> bool?` | calls |
+| `remove_app_dependency` | `(int, int) -> int` | calls |
+| `remove_content_descriptor` | `(int, int) -> bool?` | calls |
+| `remove_dependency` | `(int, int) -> int` | calls |
+| `remove_item_from_favorites` | `(int, int) -> int` | calls |
+| `remove_item_key_value_tags` | `(int, str?) -> bool?` | calls |
+| `remove_item_preview` | `(int, int) -> bool?` | calls |
+| `request_ugc_details` | `(int, int) -> int` | calls |
+| `send_query_ugc_request` | `(int) -> int` | calls |
+| `set_admin_query` | `(int, bool) -> bool?` | calls |
+| `set_allow_cached_response` | `(int, int) -> bool?` | calls |
+| `set_allow_legacy_upload` | `(int, bool) -> bool?` | calls |
+| `set_cloud_file_name_filter` | `(int, str?) -> bool?` | calls |
+| `set_item_content` | `(int, str?) -> bool?` | calls |
+| `set_item_description` | `(int, str?) -> bool?` | calls |
+| `set_item_metadata` | `(int, str?) -> bool?` | calls |
+| `set_item_preview` | `(int, str?) -> bool?` | calls |
+| `set_item_title` | `(int, str?) -> bool?` | calls |
+| `set_item_update_language` | `(int, str?) -> bool?` | calls |
+| `set_item_visibility` | `(int, int) -> bool?` | calls |
+| `set_items_disabled_locally` | `([int], bool) -> bool?` | calls |
+| `set_language` | `(int, str?) -> bool?` | calls |
+| `set_match_any_tag` | `(int, bool) -> bool?` | calls |
+| `set_ranked_by_trend_days` | `(int, int) -> bool?` | calls |
+| `set_required_game_versions` | `(int, str?, str?) -> bool?` | calls |
+| `set_return_additional_previews` | `(int, bool) -> bool?` | calls |
+| `set_return_children` | `(int, bool) -> bool?` | calls |
+| `set_return_key_value_tags` | `(int, bool) -> bool?` | calls |
+| `set_return_long_description` | `(int, bool) -> bool?` | calls |
+| `set_return_metadata` | `(int, bool) -> bool?` | calls |
+| `set_return_only_ids` | `(int, bool) -> bool?` | calls |
+| `set_return_playtime_stats` | `(int, int) -> bool?` | calls |
+| `set_return_total_only` | `(int, bool) -> bool?` | calls |
+| `set_search_text` | `(int, str?) -> bool?` | calls |
+| `set_subscriptions_load_order` | `([int]) -> bool?` | calls |
+| `set_time_created_date_range` | `(int, int, int) -> bool?` | calls |
+| `set_time_updated_date_range` | `(int, int, int) -> bool?` | calls |
+| `set_user_item_vote` | `(int, bool) -> int` | calls |
+| `show_workshop_eula` | `() -> bool?` | calls |
+| `start_item_update` | `(int, int) -> int?` | calls |
+| `start_playtime_tracking` | `([int]) -> int` | calls |
+| `stop_playtime_tracking` | `([int]) -> int` | calls |
+| `stop_playtime_tracking_for_all_items` | `() -> int` | calls |
+| `submit_item_update` | `(int, str?) -> int` | calls |
+| `subscribe_item` | `(int) -> int` | calls |
+| `suspend_downloads` | `(bool)` | calls |
+| `unsubscribe_item` | `(int) -> int` | calls |
+| `update_item_preview_file` | `(int, int, str?) -> bool?` | calls |
+| `update_item_preview_video` | `(int, int, str?) -> bool?` | calls |
 
 ## `steam_user`
 
 Valve's `ISteamUser`, through `SteamUser()`: each method in snake case, nil without Steam. See Valve's Steamworks documentation for what each does.
 
-| Function | Signature |
-| --- | --- |
-| `advertise_game` | `(int, int, int)` |
-| `begin_auth_session` | `([int], int) -> int?` |
-| `cancel_auth_ticket` | `(int)` |
-| `decompress_voice` | `([int], int, int) -> steam_user::DecompressVoice?` |
-| `end_auth_session` | `(int)` |
-| `get_auth_session_ticket` | `(int, steam::SteamNetworkingIdentity?) -> steam_user::GetAuthSessionTicket?` |
-| `get_auth_ticket_for_web_api` | `(str?) -> int?` |
-| `get_available_voice` | `(int) -> steam_user::GetAvailableVoice?` |
-| `get_duration_control` | `() -> int` |
-| `get_encrypted_app_ticket` | `(int) -> steam_user::GetEncryptedAppTicket?` |
-| `get_game_badge_level` | `(int, bool) -> int?` |
-| `get_h_steam_user` | `() -> int?` |
-| `get_market_eligibility` | `() -> int` |
-| `get_player_steam_level` | `() -> int?` |
-| `get_steam_id` | `() -> int?` |
-| `get_user_data_folder` | `() -> steam_user::GetUserDataFolder?` |
-| `get_voice` | `(bool, int, bool, int, int) -> steam_user::GetVoice?` |
-| `get_voice_optimal_sample_rate` | `() -> int?` |
-| `initiate_game_connection_deprecated` | `(int, int, int, int, bool) -> steam_user::InitiateGameConnection_DEPRECATED?` |
-| `is_behind_nat` | `() -> bool?` |
-| `is_phone_identifying` | `() -> bool?` |
-| `is_phone_requiring_verification` | `() -> bool?` |
-| `is_phone_verified` | `() -> bool?` |
-| `is_two_factor_enabled` | `() -> bool?` |
-| `logged_on` | `() -> bool?` |
-| `request_encrypted_app_ticket` | `([int]) -> int` |
-| `request_store_auth_url` | `(str?) -> int` |
-| `set_duration_control_online_state` | `(int) -> bool?` |
-| `start_voice_recording` | `()` |
-| `stop_voice_recording` | `()` |
-| `terminate_game_connection_deprecated` | `(int, int)` |
-| `track_app_usage_event` | `(int, int, str?)` |
-| `user_has_license_for_app` | `(int, int) -> int?` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `advertise_game` | `(int, int, int)` | calls |
+| `begin_auth_session` | `([int], int) -> int?` | calls |
+| `cancel_auth_ticket` | `(int)` | calls |
+| `decompress_voice` | `([int], int, int) -> steam_user::DecompressVoice?` | calls |
+| `end_auth_session` | `(int)` | calls |
+| `get_auth_session_ticket` | `(int, steam::SteamNetworkingIdentity?) -> steam_user::GetAuthSessionTicket?` | calls |
+| `get_auth_ticket_for_web_api` | `(str?) -> int?` | calls |
+| `get_available_voice` | `(int) -> steam_user::GetAvailableVoice?` | calls |
+| `get_duration_control` | `() -> int` | calls |
+| `get_encrypted_app_ticket` | `(int) -> steam_user::GetEncryptedAppTicket?` | calls |
+| `get_game_badge_level` | `(int, bool) -> int?` | calls |
+| `get_h_steam_user` | `() -> int?` | calls |
+| `get_market_eligibility` | `() -> int` | calls |
+| `get_player_steam_level` | `() -> int?` | calls |
+| `get_steam_id` | `() -> int?` | calls |
+| `get_user_data_folder` | `() -> steam_user::GetUserDataFolder?` | calls |
+| `get_voice` | `(bool, int, bool, int, int) -> steam_user::GetVoice?` | calls |
+| `get_voice_optimal_sample_rate` | `() -> int?` | calls |
+| `initiate_game_connection_deprecated` | `(int, int, int, int, bool) -> steam_user::InitiateGameConnection_DEPRECATED?` | calls |
+| `is_behind_nat` | `() -> bool?` | calls |
+| `is_phone_identifying` | `() -> bool?` | calls |
+| `is_phone_requiring_verification` | `() -> bool?` | calls |
+| `is_phone_verified` | `() -> bool?` | calls |
+| `is_two_factor_enabled` | `() -> bool?` | calls |
+| `logged_on` | `() -> bool?` | calls |
+| `request_encrypted_app_ticket` | `([int]) -> int` | calls |
+| `request_store_auth_url` | `(str?) -> int` | calls |
+| `set_duration_control_online_state` | `(int) -> bool?` | calls |
+| `start_voice_recording` | `()` | calls |
+| `stop_voice_recording` | `()` | calls |
+| `terminate_game_connection_deprecated` | `(int, int)` | calls |
+| `track_app_usage_event` | `(int, int, str?)` | calls |
+| `user_has_license_for_app` | `(int, int) -> int?` | calls |
 
 ## `steam_user_stats`
 
 Valve's `ISteamUserStats`, through `SteamUserStats()`: each method in snake case, nil without Steam. See Valve's Steamworks documentation for what each does.
 
-| Function | Signature |
-| --- | --- |
-| `attach_leaderboard_ugc` | `(int, int) -> int` |
-| `clear_achievement` | `(str?) -> bool?` |
-| `download_leaderboard_entries` | `(int, int, int, int) -> int` |
-| `download_leaderboard_entries_for_users` | `(int, [int]) -> int` |
-| `find_leaderboard` | `(str?) -> int` |
-| `find_or_create_leaderboard` | `(str?, int, int) -> int` |
-| `get_achievement` | `(str?) -> steam_user_stats::GetAchievement?` |
-| `get_achievement_achieved_percent` | `(str?) -> steam_user_stats::GetAchievementAchievedPercent?` |
-| `get_achievement_and_unlock_time` | `(str?) -> steam_user_stats::GetAchievementAndUnlockTime?` |
-| `get_achievement_display_attribute` | `(str?, str?) -> str?` |
-| `get_achievement_icon` | `(str?) -> int?` |
-| `get_achievement_name` | `(int) -> str?` |
-| `get_achievement_progress_limits_float` | `(str?) -> steam_user_stats::GetAchievementProgressLimitsFloat?` |
-| `get_achievement_progress_limits_int32` | `(str?) -> steam_user_stats::GetAchievementProgressLimitsInt32?` |
-| `get_downloaded_leaderboard_entry` | `(int, int, int) -> steam_user_stats::GetDownloadedLeaderboardEntry?` |
-| `get_global_stat_double` | `(str?) -> steam_user_stats::GetGlobalStatDouble?` |
-| `get_global_stat_history_double` | `(str?, int) -> steam_user_stats::GetGlobalStatHistoryDouble?` |
-| `get_global_stat_history_int64` | `(str?, int) -> steam_user_stats::GetGlobalStatHistoryInt64?` |
-| `get_global_stat_int64` | `(str?) -> steam_user_stats::GetGlobalStatInt64?` |
-| `get_leaderboard_display_type` | `(int) -> int?` |
-| `get_leaderboard_entry_count` | `(int) -> int?` |
-| `get_leaderboard_name` | `(int) -> str?` |
-| `get_leaderboard_sort_method` | `(int) -> int?` |
-| `get_most_achieved_achievement_info` | `() -> steam_user_stats::GetMostAchievedAchievementInfo?` |
-| `get_next_most_achieved_achievement_info` | `(int) -> steam_user_stats::GetNextMostAchievedAchievementInfo?` |
-| `get_num_achievements` | `() -> int?` |
-| `get_number_of_current_players` | `() -> int` |
-| `get_stat_float` | `(str?) -> steam_user_stats::GetStatFloat?` |
-| `get_stat_int32` | `(str?) -> steam_user_stats::GetStatInt32?` |
-| `get_user_achievement` | `(int, str?) -> steam_user_stats::GetUserAchievement?` |
-| `get_user_achievement_and_unlock_time` | `(int, str?) -> steam_user_stats::GetUserAchievementAndUnlockTime?` |
-| `get_user_stat_float` | `(int, str?) -> steam_user_stats::GetUserStatFloat?` |
-| `get_user_stat_int32` | `(int, str?) -> steam_user_stats::GetUserStatInt32?` |
-| `indicate_achievement_progress` | `(str?, int, int) -> bool?` |
-| `request_global_achievement_percentages` | `() -> int` |
-| `request_global_stats` | `(int) -> int` |
-| `request_user_stats` | `(int) -> int` |
-| `reset_all_stats` | `(bool) -> bool?` |
-| `set_achievement` | `(str?) -> bool?` |
-| `set_stat_float` | `(str?, float) -> bool?` |
-| `set_stat_int32` | `(str?, int) -> bool?` |
-| `store_stats` | `() -> bool?` |
-| `update_avg_rate_stat` | `(str?, float, float) -> bool?` |
-| `upload_leaderboard_score` | `(int, int, int, [int]) -> int` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `attach_leaderboard_ugc` | `(int, int) -> int` | calls |
+| `clear_achievement` | `(str?) -> bool?` | calls |
+| `download_leaderboard_entries` | `(int, int, int, int) -> int` | calls |
+| `download_leaderboard_entries_for_users` | `(int, [int]) -> int` | calls |
+| `find_leaderboard` | `(str?) -> int` | calls |
+| `find_or_create_leaderboard` | `(str?, int, int) -> int` | calls |
+| `get_achievement` | `(str?) -> steam_user_stats::GetAchievement?` | calls |
+| `get_achievement_achieved_percent` | `(str?) -> steam_user_stats::GetAchievementAchievedPercent?` | calls |
+| `get_achievement_and_unlock_time` | `(str?) -> steam_user_stats::GetAchievementAndUnlockTime?` | calls |
+| `get_achievement_display_attribute` | `(str?, str?) -> str?` | calls |
+| `get_achievement_icon` | `(str?) -> int?` | calls |
+| `get_achievement_name` | `(int) -> str?` | calls |
+| `get_achievement_progress_limits_float` | `(str?) -> steam_user_stats::GetAchievementProgressLimitsFloat?` | calls |
+| `get_achievement_progress_limits_int32` | `(str?) -> steam_user_stats::GetAchievementProgressLimitsInt32?` | calls |
+| `get_downloaded_leaderboard_entry` | `(int, int, int) -> steam_user_stats::GetDownloadedLeaderboardEntry?` | calls |
+| `get_global_stat_double` | `(str?) -> steam_user_stats::GetGlobalStatDouble?` | calls |
+| `get_global_stat_history_double` | `(str?, int) -> steam_user_stats::GetGlobalStatHistoryDouble?` | calls |
+| `get_global_stat_history_int64` | `(str?, int) -> steam_user_stats::GetGlobalStatHistoryInt64?` | calls |
+| `get_global_stat_int64` | `(str?) -> steam_user_stats::GetGlobalStatInt64?` | calls |
+| `get_leaderboard_display_type` | `(int) -> int?` | calls |
+| `get_leaderboard_entry_count` | `(int) -> int?` | calls |
+| `get_leaderboard_name` | `(int) -> str?` | calls |
+| `get_leaderboard_sort_method` | `(int) -> int?` | calls |
+| `get_most_achieved_achievement_info` | `() -> steam_user_stats::GetMostAchievedAchievementInfo?` | calls |
+| `get_next_most_achieved_achievement_info` | `(int) -> steam_user_stats::GetNextMostAchievedAchievementInfo?` | calls |
+| `get_num_achievements` | `() -> int?` | calls |
+| `get_number_of_current_players` | `() -> int` | calls |
+| `get_stat_float` | `(str?) -> steam_user_stats::GetStatFloat?` | calls |
+| `get_stat_int32` | `(str?) -> steam_user_stats::GetStatInt32?` | calls |
+| `get_user_achievement` | `(int, str?) -> steam_user_stats::GetUserAchievement?` | calls |
+| `get_user_achievement_and_unlock_time` | `(int, str?) -> steam_user_stats::GetUserAchievementAndUnlockTime?` | calls |
+| `get_user_stat_float` | `(int, str?) -> steam_user_stats::GetUserStatFloat?` | calls |
+| `get_user_stat_int32` | `(int, str?) -> steam_user_stats::GetUserStatInt32?` | calls |
+| `indicate_achievement_progress` | `(str?, int, int) -> bool?` | calls |
+| `request_global_achievement_percentages` | `() -> int` | calls |
+| `request_global_stats` | `(int) -> int` | calls |
+| `request_user_stats` | `(int) -> int` | calls |
+| `reset_all_stats` | `(bool) -> bool?` | calls |
+| `set_achievement` | `(str?) -> bool?` | calls |
+| `set_stat_float` | `(str?, float) -> bool?` | calls |
+| `set_stat_int32` | `(str?, int) -> bool?` | calls |
+| `store_stats` | `() -> bool?` | calls |
+| `update_avg_rate_stat` | `(str?, float, float) -> bool?` | calls |
+| `upload_leaderboard_score` | `(int, int, int, [int]) -> int` | calls |
 
 ## `steam_utils`
 
 Valve's `ISteamUtils`, through `SteamUtils()`: each method in snake case, nil without Steam. See Valve's Steamworks documentation for what each does.
 
-| Function | Signature |
-| --- | --- |
-| `check_file_signature` | `(str?) -> int` |
-| `dismiss_floating_gamepad_text_input` | `() -> bool?` |
-| `dismiss_gamepad_text_input` | `() -> bool?` |
-| `filter_text` | `(int, int, str?) -> steam_utils::FilterText?` |
-| `get_api_call_failure_reason` | `(int) -> int?` |
-| `get_api_call_result` | `(int, int, int) -> steam_utils::GetAPICallResult?` |
-| `get_app_id` | `() -> int?` |
-| `get_connected_universe` | `() -> int?` |
-| `get_current_battery_power` | `() -> int?` |
-| `get_entered_gamepad_text_input` | `() -> steam_utils::GetEnteredGamepadTextInput?` |
-| `get_entered_gamepad_text_length` | `() -> int?` |
-| `get_image_rgba` | `(int, int) -> steam_utils::GetImageRGBA?` |
-| `get_image_size` | `(int) -> steam_utils::GetImageSize?` |
-| `get_ip_country` | `() -> str?` |
-| `get_ipc_call_count` | `() -> int?` |
-| `get_ipv6_connectivity_state` | `(int) -> int?` |
-| `get_seconds_since_app_active` | `() -> int?` |
-| `get_seconds_since_computer_active` | `() -> int?` |
-| `get_server_real_time` | `() -> int?` |
-| `get_steam_ui_language` | `() -> str?` |
-| `init_filter_text` | `(int) -> bool?` |
-| `is_api_call_completed` | `(int) -> steam_utils::IsAPICallCompleted?` |
-| `is_overlay_enabled` | `() -> bool?` |
-| `is_steam_china_launcher` | `() -> bool?` |
-| `is_steam_in_big_picture_mode` | `() -> bool?` |
-| `is_steam_running_in_vr` | `() -> bool?` |
-| `is_steam_running_on_steam_deck` | `() -> bool?` |
-| `is_vr_headset_streaming_enabled` | `() -> bool?` |
-| `overlay_needs_present` | `() -> bool?` |
-| `set_game_launcher_mode` | `(bool)` |
-| `set_overlay_notification_inset` | `(int, int)` |
-| `set_overlay_notification_position` | `(int)` |
-| `set_vr_headset_streaming_enabled` | `(bool)` |
-| `show_floating_gamepad_text_input` | `(int, int, int, int, int) -> bool?` |
-| `show_gamepad_text_input` | `(int, int, str?, int, str?) -> bool?` |
-| `start_vr_dashboard` | `()` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `check_file_signature` | `(str?) -> int` | calls |
+| `dismiss_floating_gamepad_text_input` | `() -> bool?` | calls |
+| `dismiss_gamepad_text_input` | `() -> bool?` | calls |
+| `filter_text` | `(int, int, str?) -> steam_utils::FilterText?` | calls |
+| `get_api_call_failure_reason` | `(int) -> int?` | calls |
+| `get_api_call_result` | `(int, int, int) -> steam_utils::GetAPICallResult?` | calls |
+| `get_app_id` | `() -> int?` | calls |
+| `get_connected_universe` | `() -> int?` | calls |
+| `get_current_battery_power` | `() -> int?` | calls |
+| `get_entered_gamepad_text_input` | `() -> steam_utils::GetEnteredGamepadTextInput?` | calls |
+| `get_entered_gamepad_text_length` | `() -> int?` | calls |
+| `get_image_rgba` | `(int, int) -> steam_utils::GetImageRGBA?` | calls |
+| `get_image_size` | `(int) -> steam_utils::GetImageSize?` | calls |
+| `get_ip_country` | `() -> str?` | calls |
+| `get_ipc_call_count` | `() -> int?` | calls |
+| `get_ipv6_connectivity_state` | `(int) -> int?` | calls |
+| `get_seconds_since_app_active` | `() -> int?` | calls |
+| `get_seconds_since_computer_active` | `() -> int?` | calls |
+| `get_server_real_time` | `() -> int?` | calls |
+| `get_steam_ui_language` | `() -> str?` | calls |
+| `init_filter_text` | `(int) -> bool?` | calls |
+| `is_api_call_completed` | `(int) -> steam_utils::IsAPICallCompleted?` | calls |
+| `is_overlay_enabled` | `() -> bool?` | calls |
+| `is_steam_china_launcher` | `() -> bool?` | calls |
+| `is_steam_in_big_picture_mode` | `() -> bool?` | calls |
+| `is_steam_running_in_vr` | `() -> bool?` | calls |
+| `is_steam_running_on_steam_deck` | `() -> bool?` | calls |
+| `is_vr_headset_streaming_enabled` | `() -> bool?` | calls |
+| `overlay_needs_present` | `() -> bool?` | calls |
+| `set_game_launcher_mode` | `(bool)` | calls |
+| `set_overlay_notification_inset` | `(int, int)` | calls |
+| `set_overlay_notification_position` | `(int)` | calls |
+| `set_vr_headset_streaming_enabled` | `(bool)` | calls |
+| `show_floating_gamepad_text_input` | `(int, int, int, int, int) -> bool?` | calls |
+| `show_gamepad_text_input` | `(int, int, str?, int, str?) -> bool?` | calls |
+| `start_vr_dashboard` | `()` | calls |
 
 ## `steam_video`
 
 Valve's `ISteamVideo`, through `SteamVideo()`: each method in snake case, nil without Steam. See Valve's Steamworks documentation for what each does.
 
-| Function | Signature |
-| --- | --- |
-| `get_opf_settings` | `(int)` |
-| `get_opf_string_for_app` | `(int) -> steam_video::GetOPFStringForApp?` |
-| `get_video_url` | `(int)` |
-| `is_broadcasting` | `() -> steam_video::IsBroadcasting?` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `get_opf_settings` | `(int)` | calls |
+| `get_opf_string_for_app` | `(int) -> steam_video::GetOPFStringForApp?` | calls |
+| `get_video_url` | `(int)` | calls |
+| `is_broadcasting` | `() -> steam_video::IsBroadcasting?` | calls |
 

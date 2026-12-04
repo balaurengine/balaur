@@ -1,6 +1,8 @@
 // A bell on a timer: the node's `timer` announces `timeout`, the script rings
 // the node's own `sound`, and the node announces `sound_finished` when it plays out.
 
+const LABEL: str = "BellLabel";
+
 pub class Bell {
     node: Node,
     rung: int,
@@ -20,6 +22,6 @@ impl Bell {
     }
 
     fn tell() {
-        self.node.get_node("BellLabel").text2d.text = "bell: rung {self.rung}, finished {self.finished}";
+        self.node.get_node(LABEL).text2d.text = "bell: rung {self.rung}, finished {self.finished}";
     }
 }

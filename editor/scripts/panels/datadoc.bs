@@ -18,11 +18,26 @@ impl Datadoc {
         }
     }
 
+    // The Editor this panel answers to, set in `init`.
+    fn host() -> editor::Editor? {
+        let held = self.editor;
+        if held == nil {
+            log::warn("datadoc: no Editor script to answer");
+        }
+        held
+    }
+
     pub fn on_inspector_changed(_change: any) {
-        self.editor.unwrap().datadoc_fill();
+        let editor = self.host();
+        if editor != nil {
+            editor.unwrap().datadoc_fill();
+        }
     }
 
     pub fn on_datadoc_changed(_change: any) {
-        self.editor.unwrap().datadoc_fill();
+        let editor = self.host();
+        if editor != nil {
+            editor.unwrap().datadoc_fill();
+        }
     }
 }

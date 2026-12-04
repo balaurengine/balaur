@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 
 use balaur_core::collections::DetHashMap;
 use balaur_geometry::primitive::Solid;
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 
 use crate::Engine;
 
@@ -261,5 +261,6 @@ pub(crate) fn install_stats_api(m: &mut Module<Engine>) {
                 ),
             ),
         ]))
-    });
+    })
+    .effect(Effect::Reads);
 }

@@ -45,10 +45,12 @@ internal struct Options {
 }
 
 /// One bone in world space: where it starts and ends, how it is turned, and
-/// the bone it hangs from when that is a bone of the same rig.
+/// the path of the bone it hangs from when that is a bone of the same rig.
 internal struct Segment {
-    internal bone: Node,
-    internal parent: Node?,
+    internal name: str,
+    internal path: str,
+    internal parent: str?,
+    internal three: bool,
     internal from: Vec3,
     internal to: Vec3,
     internal rotation: quat::Quat,
@@ -121,28 +123,25 @@ struct Pose {
 // A node's world pose composed from the local transforms up its chain. A
 // node placed this frame has not had its global pose worked out yet.
 fn world_pose(node: Node) -> Pose {
-    let chain: [Node] = [];
+    let chain: [Pose] = [];
     let at = node;
     while at.is_valid() {
-        chain.push(at);
+        if at.has_component(components::TRANSFORM) {
+            chain.insert(0, Pose { position: at.transform.position, rotation: quat::from_euler(at.transform.rotation_euler), scale: at.transform.scale });
+        }
         at = at.parent();
     }
     let pose = Pose { position: zero(), rotation: quat::identity(), scale: vec3(1.0, 1.0, 1.0) };
-    let i = chain.len();
-    while i > 0 {
-        i -= 1;
-        let link = chain[i];
-        if link.has_component(components::TRANSFORM) {
-            pose.position = add(pose.position, quat::rotate(pose.rotation, each_times(link.transform.position, pose.scale)));
-            pose.rotation = quat::mul(pose.rotation, quat::from_euler(link.transform.rotation_euler));
-            pose.scale = each_times(pose.scale, link.transform.scale);
-        }
+    for link in chain {
+        pose.position = add(pose.position, quat::rotate(pose.rotation, each_times(link.position, pose.scale)));
+        pose.rotation = quat::mul(pose.rotation, link.rotation);
+        pose.scale = each_times(pose.scale, link.scale);
     }
     pose
 }
 
 fn is_bone(node: Node) -> bool {
-    node.has_component(components::BONE2D) || node.has_component(components::BONE3D)
+    node.is_valid() && (node.has_component(components::BONE2D) || node.has_component(components::BONE3D))
 }
 
 fn first_child_bone(node: Node) -> Node? {
@@ -159,7 +158,7 @@ fn holds(bones: [Node], node: Node) -> bool {
         return false;
     }
     for bone in bones {
-        if bone.path() == node.path() {
+        if bone == node {
             return true;
         }
     }
@@ -173,13 +172,16 @@ internal fn segments(rig: Node) -> [Segment] {
     let bones = skeleton::bones(rig);
     let out: [Segment] = [];
     for bone in bones {
+        if !bone.is_valid() {
+            continue;
+        }
+        let three = bone.has_component(components::BONE3D);
         let pose = world_pose(bone);
         let to = pose.position;
         let child = first_child_bone(bone);
         if child != nil {
             to = world_pose(child.unwrap()).position;
         } else {
-            let three = bone.has_component(components::BONE3D);
             let gizmo = bone.get_component(if three { components::BONE3D } else { components::BONE2D });
             let reach = gizmo[fields::LENGTH].as_float();
             if reach <= MIN_BONE {
@@ -192,11 +194,12 @@ internal fn segments(rig: Node) -> [Segment] {
         if length(sub(to, pose.position)) <= MIN_BONE {
             continue;
         }
-        let parent: Node? = nil;
-        if holds(bones, bone.parent()) {
-            parent = bone.parent();
+        let parent: str? = nil;
+        let up = bone.parent();
+        if up.is_valid() && holds(bones, up) {
+            parent = up.path();
         }
-        out.push(Segment { bone: bone, parent: parent, from: pose.position, to: to, rotation: pose.rotation });
+        out.push(Segment { name: bone.name(), path: bone.path(), parent: parent, three: three, from: pose.position, to: to, rotation: pose.rotation });
     }
     out
 }
@@ -209,39 +212,44 @@ internal fn build(rig: Node, segments: [Segment], under: Node, opts: Options) ->
     if segments.len() == 0 {
         return made;
     }
-    let three = segments[0].bone.has_component(components::BONE3D);
+    if !rig.is_valid() {
+        log::warn("ragdoll: the rig went before its ragdoll was built");
+        return made;
+    }
+    let three = segments[0].three;
     let container = under.add_child(rig.name() + CONTAINER_SUFFIX);
     cancel_pose(container, under);
-    // Bodies first, every one of them, and joints after: a joint names the
-    // node at its other end, and that node has to exist to be named.
+    let follow = opts.drive.or(DRIVE_NONE) == DRIVE_FOLLOW;
+    // Segments come parents first, so the body a joint names is made before it.
+    let spawned: [Spawned] = [];
     for segment in segments {
-        made.push(spawn_body(container, segment, opts, three));
-    }
-    for i in 0..segments.len() {
-        let hangs = segments[i].parent;
-        if hangs == nil {
-            continue;
-        }
-        let parent_path = hangs.unwrap().path();
-        for j in 0..segments.len() {
-            if segments[j].bone.path() == parent_path {
-                add_joint(made[i], made[j], segments[i], segments[j], opts, three);
+        let body = container.add_child(segment.name);
+        dress_body(body, segment, opts, three);
+        let hangs = segment.parent;
+        if hangs != nil {
+            for other in spawned {
+                if other.segment.path == hangs.unwrap() {
+                    add_joint(body, body.path(), other.body, segment, other.segment, opts, three);
+                }
             }
         }
-    }
-    if opts.drive.or(DRIVE_NONE) == DRIVE_FOLLOW {
-        for i in 0..segments.len() {
+        if follow {
             let table: any = util::copy(opts.follow.or({}));
-            table[inspector_fields::TARGET] = relative_path(made[i], segments[i].bone);
-            made[i].set_component(if three { FOLLOW3D } else { FOLLOW2D }, table);
+            table[inspector_fields::TARGET] = relative_path(body.path(), segment.path);
+            body.set_component(if three { FOLLOW3D } else { FOLLOW2D }, table);
         }
+        made.push(body);
+        spawned.push(Spawned { segment: segment, body: body.path() });
     }
     rig.set_component(RAGDOLL, {
-        BODIES: relative_path(rig, container),
+        BODIES: relative_path(rig.path(), container.path()),
         INFLUENCE: math::clamp(opts.influence, 0.0, 1.0),
     });
     made
 }
+
+// A segment and the path of the body made for it.
+struct Spawned { segment: Segment, body: str }
 
 // Physics writes a simulated pose into a body's transform as a world pose,
 // so the container the bodies hang from sits at the world's origin.
@@ -257,8 +265,7 @@ fn cancel_pose(container: Node, under: Node) {
 
 // One bone's body, on the bone's own pose so the blend copies it back as it
 // is, with the shape turned inside it to lie along the bone.
-fn spawn_body(container: Node, segment: Segment, opts: Options, three: bool) -> Node {
-    let node = container.add_child(segment.bone.name());
+fn dress_body(node: Node, segment: Segment, opts: Options, three: bool) {
     let reach = length(sub(segment.to, segment.from));
     let along = quat::rotate(quat::inverse(segment.rotation), sub(segment.to, segment.from));
     node.transform.position = segment.from;
@@ -298,7 +305,6 @@ fn spawn_body(container: Node, segment: Segment, opts: Options, three: bool) -> 
         collider[COLLISION_MASK] = layers(opts.collision_mask.unwrap());
     }
     node.set_component(if three { components::COLLIDER3D } else { components::COLLIDER2D }, collider);
-    node
 }
 
 // The collider's `shape`: a capsule tip to tip, a ball spanning the bone, or
@@ -340,10 +346,10 @@ fn layers(numbers: [int]) -> [str] {
 
 // A ball socket in 3D and a hinge in 2D, where the two bones meet, its zero
 // the turn between them as built: the limits and the drive measure from it.
-fn add_joint(node: Node, other: Node, segment: Segment, parent: Segment, opts: Options, three: bool) {
+fn add_joint(node: Node, here: str, other: str, segment: Segment, parent: Segment, opts: Options, three: bool) {
     let theirs = quat::rotate(quat::inverse(parent.rotation), sub(segment.from, parent.from));
     let rest = quat::to_euler(quat::mul(quat::inverse(parent.rotation), segment.rotation));
-    let joint: any = { CONNECTED_BODY: relative_path(node, other) };
+    let joint: any = { CONNECTED_BODY: relative_path(here, other) };
     if three {
         joint[fields::KIND] = physics3d::JOINT_BALL_SOCKET;
         joint[ANCHOR] = zero();
@@ -425,19 +431,27 @@ fn default_record(turn: str) -> any {
 
 // The path a node lookup walks from `from` to reach `to`: as many `..` as it
 // takes to climb to the two nodes' common ancestor, then the names down.
-fn relative_path(from: Node, to: Node) -> str {
-    let here = from.path().split(SEPARATOR);
-    let there = to.path().split(SEPARATOR);
+fn relative_path(from: str, to: str) -> str {
+    let here = from.split(SEPARATOR);
+    let there = to.split(SEPARATOR);
     let shared = 0;
-    while shared < here.len() && shared < there.len() && here[shared] == there[shared] {
+    for part in here {
+        let other = there.get(shared);
+        if other == nil || other.unwrap() != part {
+            break;
+        }
         shared += 1;
     }
     let parts: [str] = [];
     for _up in shared..here.len() {
         parts.push(UP);
     }
-    for i in shared..there.len() {
-        parts.push(there[i]);
+    let index = 0;
+    for part in there {
+        if index >= shared {
+            parts.push(part);
+        }
+        index += 1;
     }
     util::join(parts, SEPARATOR)
 }

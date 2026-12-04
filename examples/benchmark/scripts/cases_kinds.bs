@@ -94,6 +94,9 @@ fn bare(w: world::World, c: load::Case, i: int) {
 fn widget(w: world::World, c: load::Case, i: int) {
     let node = world::plain(w, i);
     let at = world::grid(i, 20000, 24.0);
+    if !node.is_valid() {
+        return;
+    }
     node.set_component(WIDGET, {
         KIND: ui::WIDGET_LABEL,
         TEXT: SAMPLE_TEXT,

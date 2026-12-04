@@ -1,6 +1,8 @@
-use crate::{HostSignature, Options, ScriptLint, Ty, errors, script_lints};
+use crate::{HostEffect, HostSignature, Options, ScriptLint, Ty, errors, script_lints};
 
 use super::*;
+
+mod contracts;
 
 fn all(source: &str, options: &Options) -> Vec<ScriptLint> {
     let compile = errors(source, options);
@@ -10,6 +12,33 @@ fn all(source: &str, options: &Options) -> Vec<ScriptLint> {
         .map(|rule| (*rule).to_owned())
         .collect::<Vec<_>>();
     script_lints(source, options, &rules)
+}
+
+/// A host function with the effect the engine declares for it.
+fn host(key: impl Into<String>, params: Vec<Ty>, ret: Ty) -> HostSignature {
+    let key = key.into();
+    let (effect, live_receiver, live_result) = match key.as_str() {
+        "node.is_valid" | "node.has_tag" | "node.has_component" | "node.name"
+        | "node.get_component" | "node.get_node" | "strings::tr" | "input::action_down" => {
+            (HostEffect::Reads, false, false)
+        }
+        "node.visible" => (HostEffect::Reads, true, false),
+        "log::info" => (HostEffect::External, false, false),
+        "node.set_visible" => (HostEffect::Draws, true, false),
+        "node.patch_component" => (HostEffect::Changes, true, false),
+        "node.free" => (HostEffect::Frees, false, false),
+        "scene::root" => (HostEffect::Reads, false, true),
+        _ => (HostEffect::Calls, false, false),
+    };
+    HostSignature {
+        key,
+        params,
+        ret,
+        effect,
+        live_result,
+        live_receiver,
+        ..HostSignature::default()
+    }
 }
 
 fn findings(source: &str) -> Vec<(u32, &'static str, bool)> {
@@ -116,13 +145,10 @@ fn host_results_and_node_guards_use_resolved_operations() {
             Ty::Bool,
         ),
     ] {
-        options.host.functions.push(HostSignature {
-            key: format!("node.{name}"),
-            params: args,
-            ret,
-            is_async: false,
-            editor: false,
-        });
+        options
+            .host
+            .functions
+            .push(host(format!("node.{name}"), args, ret));
     }
     let source = r#"pub fn edit(node: Node) -> bool {
     if !node.is_valid() { return false; }
@@ -142,11 +168,7 @@ pub fn missing() {
         .collect::<Vec<_>>();
     assert_eq!(
         found,
-        [
-            (3, IGNORED_RESULT, false),
-            (7, INVALID_NODE, false),
-            (10, INVALID_NODE, true)
-        ]
+        [(3, IGNORED_RESULT, false), (10, INVALID_NODE, true)]
     );
 }
 
@@ -332,13 +354,10 @@ fn node_reads_preserve_guards_but_unknown_calls_invalidate_them() {
         ("name", Ty::Str),
         ("reenter", Ty::Void),
     ] {
-        options.host.functions.push(HostSignature {
-            key: format!("node.{name}"),
-            params: vec![Ty::Node],
-            ret,
-            is_async: false,
-            editor: false,
-        });
+        options
+            .host
+            .functions
+            .push(host(format!("node.{name}"), vec![Ty::Node], ret));
     }
     let source = r#"pub fn read(node: Node, count: int?) -> int {
     if count == nil { return 0; }
@@ -573,13 +592,10 @@ pub fn freed(node: Node) {
         ("set_visible", vec![Ty::Node, Ty::Bool], Ty::Void),
         ("free", vec![Ty::Node], Ty::Void),
     ] {
-        options.host.functions.push(HostSignature {
-            key: format!("node.{name}"),
-            params: args,
-            ret,
-            is_async: false,
-            editor: false,
-        });
+        options
+            .host
+            .functions
+            .push(host(format!("node.{name}"), args, ret));
     }
     let findings = all(source, &options)
         .into_iter()
@@ -589,6 +605,7 @@ pub fn freed(node: Node) {
         findings,
         [
             (12, INVALID_NODE, false),
+            (17, INVALID_NODE, false),
             (17, INVALID_NODE, false),
             (22, INVALID_NODE, true)
         ]
@@ -608,21 +625,15 @@ pub fn missing() -> bool {
 }
 ";
     let mut options = Options::default();
-    options.host.functions.push(HostSignature {
-        key: "node.visible".into(),
-        params: vec![Ty::Node],
-        ret: Ty::Bool,
-        is_async: false,
-        editor: false,
-    });
+    options
+        .host
+        .functions
+        .push(host("node.visible", vec![Ty::Node], Ty::Bool));
     let findings = all(source, &options)
         .into_iter()
         .map(|one| (one.pos.line, one.code, one.definite))
         .collect::<Vec<_>>();
-    assert_eq!(
-        findings,
-        [(2, INVALID_NODE, false), (7, INVALID_NODE, true)]
-    );
+    assert_eq!(findings, [(7, INVALID_NODE, true)]);
 }
 
 #[test]
@@ -647,13 +658,10 @@ pub fn releases(node: Node) {
         ("set_visible", vec![Ty::Node, Ty::Bool], Ty::Void),
         ("free", vec![Ty::Node], Ty::Void),
     ] {
-        options.host.functions.push(HostSignature {
-            key: format!("node.{name}"),
-            params: args,
-            ret,
-            is_async: false,
-            editor: false,
-        });
+        options
+            .host
+            .functions
+            .push(host(format!("node.{name}"), args, ret));
     }
     let found = all(source, &options)
         .into_iter()
@@ -686,13 +694,10 @@ pub fn missing(other: Node) {
 ";
     let mut options = Options::default();
     for (name, ret) in [("is_valid", Ty::Bool), ("free", Ty::Void)] {
-        options.host.functions.push(HostSignature {
-            key: format!("node.{name}"),
-            params: vec![Ty::Node],
-            ret,
-            is_async: false,
-            editor: false,
-        });
+        options
+            .host
+            .functions
+            .push(host(format!("node.{name}"), vec![Ty::Node], ret));
     }
     options
         .host
@@ -731,13 +736,10 @@ pub fn edit(node: Node, rows: [int], named: {str: Node}, cell: any, selection: S
         ("is_valid", vec![Ty::Node], Ty::Bool),
         ("set_visible", vec![Ty::Node, Ty::Bool], Ty::Void),
     ] {
-        options.host.functions.push(HostSignature {
-            key: format!("node.{name}"),
-            params: args,
-            ret,
-            is_async: false,
-            editor: false,
-        });
+        options
+            .host
+            .functions
+            .push(host(format!("node.{name}"), args, ret));
     }
     let findings = all(source, &options)
         .into_iter()
@@ -928,4 +930,177 @@ pub fn rebound_during_end(rows: [int]) -> int {
             (30, LIST_BOUNDS, false),
         ]
     );
+}
+
+#[test]
+fn a_node_operation_that_returned_guards_later_uses_until_an_unknown_call() {
+    let source = r"fn elsewhere() { scene::root().free(); }
+pub fn write_then_show(node: Node) {
+    node.widget.width = 4.0;
+    node.set_visible(true);
+    let width = node.widget.width;
+    node.widget.height = width;
+}
+pub fn show_then_read(node: Node) -> float {
+    node.set_visible(false);
+    node.widget.width
+}
+pub fn call_between(node: Node) {
+    node.widget.width = 4.0;
+    elsewhere();
+    node.set_visible(true);
+}
+pub fn missing() {
+    let node: Node = nil;
+    node.widget.width = 1.0;
+    node.set_visible(true);
+}
+";
+    let mut options = freeing_options();
+    options.host.components.push((
+        "widget".into(),
+        vec![("width".into(), Ty::Float), ("height".into(), Ty::Float)],
+    ));
+    let found = all(source, &options)
+        .into_iter()
+        .map(|one| (one.pos.line, one.code, one.definite))
+        .collect::<Vec<_>>();
+    assert_eq!(found, [(15, INVALID_NODE, false), (19, INVALID_NODE, true)]);
+}
+
+/// `set_visible`, `free` and `scene::root`, for a helper that frees a node.
+fn freeing_options() -> Options {
+    let mut options = Options::default();
+    for (key, params, ret) in [
+        ("node.set_visible", vec![Ty::Node, Ty::Bool], Ty::Void),
+        ("node.free", vec![Ty::Node], Ty::Void),
+        ("node.is_valid", vec![Ty::Node], Ty::Bool),
+        ("node.get_component", vec![Ty::Node, Ty::Str], Ty::Any),
+        ("scene::root", vec![], Ty::Node),
+    ] {
+        options.host.functions.push(host(key, params, ret));
+    }
+    options
+}
+
+fn script_findings(path: &str, source: &str) -> Vec<(u32, &'static str, bool)> {
+    let mut options = freeing_options();
+    options.path = path.into();
+    all(source, &options)
+        .into_iter()
+        .map(|one| (one.pos.line, one.code, one.definite))
+        .collect()
+}
+
+#[test]
+fn a_scripts_own_node_is_live_until_an_unknown_call() {
+    let source = r#"fn elsewhere() { scene::root().free(); }
+async fn later() {}
+pub class Panel { node: Node }
+impl Panel {
+    pub fn init() {
+        self.node.set_visible(true);
+    }
+    pub async fn resumed() {
+        await later();
+        self.node.set_visible(true);
+    }
+    pub fn after_a_call() {
+        elsewhere();
+        self.node.set_visible(true);
+    }
+    pub fn after_a_read() -> any {
+        let seen = self.node.get_component("shape2d");
+        self.node.set_visible(true);
+        seen
+    }
+}
+pub class Row { node: Node }
+impl Row {
+    pub fn show() { self.node.set_visible(true); }
+}
+"#;
+    assert_eq!(
+        script_findings("scripts/panel.bs", source),
+        [(14, INVALID_NODE, false), (24, INVALID_NODE, false)]
+    );
+}
+
+#[test]
+fn a_script_that_reassigns_its_node_proves_nothing_about_it() {
+    let source = r"pub class Panel { node: Node }
+impl Panel {
+    pub fn init() { self.node.set_visible(true); }
+    pub fn swap(other: Node) { self.node = other; }
+}
+";
+    assert_eq!(
+        script_findings("scripts/panel.bs", source),
+        [(3, INVALID_NODE, false)]
+    );
+}
+
+#[test]
+fn reading_host_modules_keep_guards_and_other_host_calls_clear_them() {
+    let source = r#"pub fn label(node: Node) {
+    if !node.is_valid() { return; }
+    node.widget.text = strings::tr("title", {});
+    node.widget.visible = input::action_down("jump");
+    node.widget.visible = game::reload("jump");
+}
+"#;
+    let mut options = Options::default();
+    for (key, params, ret) in [
+        ("node.is_valid", vec![Ty::Node], Ty::Bool),
+        ("strings::tr", vec![Ty::Str, Ty::Any], Ty::Str),
+        ("input::action_down", vec![Ty::Str], Ty::Bool),
+        ("game::reload", vec![Ty::Str], Ty::Bool),
+    ] {
+        options.host.functions.push(host(key, params, ret));
+    }
+    options.host.components.push((
+        "widget".into(),
+        vec![("text".into(), Ty::Str), ("visible".into(), Ty::Bool)],
+    ));
+    let found = all(source, &options)
+        .into_iter()
+        .map(|one| (one.pos.line, one.code, one.definite))
+        .collect::<Vec<_>>();
+    assert_eq!(found, [(5, INVALID_NODE, false)]);
+}
+
+#[test]
+fn calls_keep_the_facts_their_callees_cannot_change() {
+    let source = r#"fn label(count: int) -> str { log::info("{count}"); "{count}".trim().slice(0, 4) }
+fn grow(rows: [int]) { rows.push(1); }
+fn close() { scene::root().free(); }
+fn through() { close(); }
+pub fn pure(node: Node, rows: [int]) -> int {
+    if !node.is_valid() || rows.len() == 0 { return 0; }
+    let text = label(rows.len());
+    node.set_visible(text != "");
+    rows[0]
+}
+pub fn writes(node: Node, rows: [int]) -> int {
+    if !node.is_valid() || rows.len() == 0 { return 0; }
+    grow(rows);
+    node.set_visible(true);
+    rows[0]
+}
+pub fn frees(node: Node) {
+    if !node.is_valid() { return; }
+    through();
+    node.set_visible(true);
+}
+"#;
+    let mut options = freeing_options();
+    options
+        .host
+        .functions
+        .push(host("log::info", vec![Ty::Str], Ty::Void));
+    let found = all(source, &options)
+        .into_iter()
+        .map(|one| (one.pos.line, one.code, one.definite))
+        .collect::<Vec<_>>();
+    assert_eq!(found, [(15, LIST_BOUNDS, false), (20, INVALID_NODE, false)]);
 }

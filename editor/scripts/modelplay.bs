@@ -87,6 +87,9 @@ fn pose(state: &mut editor::State) {
         return;
     }
     let posed = found.unwrap();
+    if !posed.is_valid() {
+        return;
+    }
     let current = posed.animation.current_clip();
     if current == nil || current.unwrap() != held.clip {
         posed.animation.play(held.clip);
@@ -130,10 +133,6 @@ fn clip_chosen(state: &mut editor::State, _data: any, value: any) {
 /// The foot under the viewport: the clip and its play bar while a model
 /// with clips shows, hidden otherwise.
 pub fn fill(state: &mut editor::State) {
-    let foot = scene::root().get_node(FOOT);
-    if !foot.is_valid() {
-        return;
-    }
     let shown = player(state) != nil && state.viewport_live && state.stage_chrome;
     state.viewer.model.shown = shown;
     util::set_visible(FOOT, shown);
@@ -147,6 +146,10 @@ pub fn fill(state: &mut editor::State) {
         names.push(clip.name);
     }
     let choice = form::on(ui::Control { kind: ui::WIDGET_DROPDOWN, role: roles::CHOICE, text: held.clip, options: names, tooltip: "The clip the play bar plays" }, clip_chosen, {});
+    let foot = scene::root().get_node(FOOT);
+    if !foot.is_valid() {
+        return;
+    }
     ui::write([foot.get_node("Clip")], [choice]);
     transport::fill(state, foot.get_node("Bar"), held.bar, heard);
 }

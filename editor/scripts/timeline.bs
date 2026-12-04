@@ -221,10 +221,11 @@ fn show_missing(state: &mut editor::State, node: Node) {
     };
     util::set_visible(TIMELINE + "/Missing", true);
     util::set_text(TIMELINE + "/Missing/Says", missing);
+    let library = anim::in_library(state);
     let filled = scene::root().get_node(TIMELINE + "/Missing/Create");
     if filled.is_valid() {
         filled.widget_button.icon = glyphs::PLUS_BOLD;
-        filled.set_visible(!anim::in_library(state));
+        filled.set_visible(!library);
     }
     util::set_visible(BODY, false);
 }
@@ -234,10 +235,11 @@ fn show_missing(state: &mut editor::State, node: Node) {
 fn fill_head(state: &mut editor::State, node: Node, definition: any) {
     let name = anim::clip_name(state, node);
     let names = anim::clip_names(state);
+    let place = place_of(state, node);
     let picker = scene::root().get_node(HEAD + "/Clips");
     if picker.is_valid() {
         picker.widget.text = if name == "" { "unnamed" } else { name };
-        picker.widget.tooltip = place_of(state, node);
+        picker.widget.tooltip = place;
         picker.widget_dropdown.options = names;
         picker.set_visible(!state.anim.renaming);
     }
@@ -308,17 +310,32 @@ fn fill_ruler(state: &mut editor::State, definition: any, at: View) {
     let ticks = scene::repeat(scene::root().get_node(BODY + "/Ruler"), items);
     let shown_end = -1e9;
     let rules = scene::repeat(scene::root().get_node(LANES + "/Rules"), rule_items);
-    for index in 0..places.len() {
-        let tick_x = at.x + x_of(at, places[index]);
-        ticks[index].widget.text = if state.anim.frames { "{math::round(places[index] * fps) as int}" } else { util::fixed(places[index], 2) };
-        ticks[index].patch_component(components::WIDGET, { dock_fields::INSET: [tick_x, 2.0, -1.0, -1.0] });
-        rules[index].patch_component(components::WIDGET, { dock_fields::INSET: [tick_x, 0.0, -1.0, 0.0] });
+    let index = 0;
+    for seconds in places {
+        if index < 0 || index >= ticks.len() || index >= rules.len() {
+            log::warn("timeline: {ticks.len()} ticks and {rules.len()} rules for {places.len()} places");
+            return;
+        }
+        let tick = ticks[index];
+        let rule = rules[index];
+        index += 1;
+        if !tick.is_valid() || !rule.is_valid() {
+            log::warn("timeline: a ruler tick at {seconds} s is gone");
+            return;
+        }
+        let tick_x = at.x + x_of(at, seconds);
+        let label = if state.anim.frames { "{math::round(seconds * fps) as int}" } else { util::fixed(seconds, 2) };
         // A label that would touch the one before it is left out; its rule stays.
-        let wide = math::max(ui::natural_size(ticks[index]).x, room);
         let clear = tick_x >= shown_end;
-        ticks[index].set_visible(clear);
+        tick.widget.text = label;
+        tick.set_visible(clear);
+        let placed = tick.patch_component(components::WIDGET, { dock_fields::INSET: [tick_x, 2.0, -1.0, -1.0] });
+        let ruled = rule.patch_component(components::WIDGET, { dock_fields::INSET: [tick_x, 0.0, -1.0, 0.0] });
         if clear {
-            shown_end = tick_x + wide;
+            shown_end = tick_x + math::max(ui::natural_size(tick).x, room);
+        }
+        if !placed || !ruled {
+            continue;
         }
     }
     let playhead = x_of(at, math::min(state.anim.time, at.length));
@@ -338,10 +355,31 @@ fn fill_lanes(state: &mut editor::State, definition: any, at: View) {
     items.push(scene::RepeatItem { key: ADD_ROW, scene: ADD_SCENE });
     let rows = scene::repeat(scene::root().get_node(TRACKS), items);
     let properties = animedit::animatable(state);
-    for index in 0..tracks.len() {
-        fill_lane(state, rows[index], tracks[index], index, at);
+    let index = 0;
+    for track in tracks {
+        if index < 0 || index >= rows.len() {
+            log::warn("timeline: {rows.len()} lanes for {tracks.len()} tracks");
+            return;
+        }
+        let row = rows[index];
+        if !row.is_valid() {
+            log::warn("timeline: lane {index} is gone");
+            return;
+        }
+        fill_lane(state, row, track, index, at);
+        index += 1;
     }
-    let adding = rows[tracks.len()].get_node("Head/Add");
+    let next = tracks.len();
+    if next < 0 || next >= rows.len() {
+        log::warn("timeline: no row to add a track from");
+        return;
+    }
+    let last = rows[next];
+    if !last.is_valid() {
+        log::warn("timeline: the row to add a track from is gone");
+        return;
+    }
+    let adding = last.get_node("Head/Add");
     if adding.is_valid() {
         adding.widget_menu.options = properties;
     }
@@ -353,45 +391,69 @@ fn fill_lane(state: &mut editor::State, row: Node, track: any, index: int, at: V
     let soloed = util::contains(state.anim.solo, id);
     let quiet = muted || state.anim.solo.len() > 0 && !soloed;
     // The lamp says how the preview hears the lane: grey held out, green soloed.
-    let lamp = row.get_node("Head/Lamp");
-    lamp.widget.role = if quiet { roles::MARK_LAMP } else if soloed { roles::MARK_LAMP_SUCCESS } else if index % 2 == 0 { roles::MARK_LAMP_PRIMARY } else { roles::MARK_LAMP_SECONDARY };
-    let name = row.get_node("Head/Name");
-    name.widget.text = anim::track_label(track);
+    let role = if quiet { roles::MARK_LAMP } else if soloed { roles::MARK_LAMP_SUCCESS } else if index % 2 == 0 { roles::MARK_LAMP_PRIMARY } else { roles::MARK_LAMP_SECONDARY };
+    let label = anim::track_label(track);
     let heard = if muted { " · muted" } else if soloed { " · solo" } else { "" };
-    name.widget.tooltip = "{anim::track_label(track)} · {track_interpolation(track)}{heard}";
-    row.get_node("Head/Menu").widget_menu.options = [if muted { UNMUTE } else { MUTE }, if soloed { UNSOLO } else { SOLO }, UP, DOWN, REMOVE];
+    let tooltip = "{label} · {track_interpolation(track)}{heard}";
+    let width = at.width + half_mark(state) * 2.0;
+    let height = style::role_size_in_pixels(state, roles::LAYOUT_LANE, layout_fields::HEIGHT, 20.0);
+    let lamp = row.get_node("Head/Lamp");
+    let name = row.get_node("Head/Name");
+    let menu = row.get_node("Head/Menu");
     let strip = row.get_node("Marks");
-    strip.widget.width = at.width + half_mark(state) * 2.0;
-    strip.widget.height = style::role_size_in_pixels(state, roles::LAYOUT_LANE, layout_fields::HEIGHT, 20.0);
+    if !lamp.is_valid() || !name.is_valid() || !menu.is_valid() || !strip.is_valid() {
+        log::warn("timeline: lane {index} is missing its lamp, name, menu or marks");
+        return;
+    }
+    lamp.widget.role = role;
+    name.widget.text = label;
+    name.widget.tooltip = tooltip;
+    menu.widget_menu.options = [if muted { UNMUTE } else { MUTE }, if soloed { UNSOLO } else { SOLO }, UP, DOWN, REMOVE];
+    strip.widget.width = width;
+    strip.widget.height = height;
     let keys = util::list_or_empty(track[fields::KEYS]);
     let method = anim::is_method_track(track);
     let marks: [scene::RepeatItem] = [];
-    let shown: [int] = [];
+    let shown: [Shown] = [];
     for key in 0..keys.len() {
-        let key_x = x_of(at, keys[key][log_fields::TIME].as_float());
+        let held = keys[key];
+        let key_x = x_of(at, held[log_fields::TIME].as_float());
         if key_x >= -NEAR && key_x <= at.width + NEAR {
             marks.push(scene::RepeatItem { key: "{key}", scene: if method { CALL_SCENE } else { KEY_SCENE } });
-            shown.push(key);
+            shown.push(Shown { key: key, held: held });
         }
     }
     let placed = scene::repeat(strip, marks);
     let half = half_mark(state);
-    for slot in 0..shown.len() {
-        let key = shown[slot];
-        let held = keys[key];
+    let slot = 0;
+    for entry in shown {
+        if slot < 0 || slot >= placed.len() {
+            log::warn("timeline: {placed.len()} marks for {shown.len()} keys");
+            return;
+        }
         let mark = placed[slot];
-        let when = held[log_fields::TIME].as_float();
-        let picked = animedit::is_picked(state, index, key);
+        slot += 1;
+        let when = entry.held[log_fields::TIME].as_float();
+        let picked = animedit::is_picked(state, index, entry.key);
+        let offset = if method { half } else { 0.0 };
+        let inset = [x_of(at, when) + offset, 0.0, -1.0, -1.0];
+        if !mark.is_valid() {
+            log::warn("timeline: the mark for key {entry.key} is gone");
+            return;
+        }
         mark.widget_check.checked = picked;
         if method {
-            mark.widget.text = "▸{held[anim::CALL].as_str()}";
-            mark.patch_component(components::WIDGET, { dock_fields::INSET: [x_of(at, when) + half, 0.0, -1.0, -1.0] });
-        } else {
-            mark.patch_component(components::WIDGET, { dock_fields::INSET: [x_of(at, when), 0.0, -1.0, -1.0] });
+            mark.widget.text = "▸{entry.held[anim::CALL].as_str()}";
         }
         mark.widget.tooltip = "{util::fixed(when, 2)} s";
+        if !mark.patch_component(components::WIDGET, { dock_fields::INSET: inset }) {
+            continue;
+        }
     }
 }
+
+// A key drawn in the lane: its index in the track, and the key itself.
+struct Shown { key: int, held: any }
 
 /// A track's interpolation as the engine reads it: linear when it names none.
 pub fn track_interpolation(track: any) -> str {
@@ -404,7 +466,9 @@ const INTERPOLATION: str = "interpolation";
 /// Whether picked keys are what a copy or a delete acts on: the Timeline
 /// shows and holds some.
 pub fn keys_in_hand(state: editor::State) -> bool {
-    state.anim.picked.len() > 0 && scene::root().get_node(TIMELINE).visible() && scene::root().get_node(BODY).visible()
+    let timeline = scene::root().get_node(TIMELINE);
+    let body = scene::root().get_node(BODY);
+    state.anim.picked.len() > 0 && timeline.is_valid() && timeline.visible() && body.is_valid() && body.visible()
 }
 
 /// The Timeline's buttons, by the name of the one pressed.
@@ -569,20 +633,26 @@ pub fn snapped(state: editor::State, definition: any, at: View, time: float) -> 
     math::round(time * fps) / fps
 }
 
+/// A key by its lane and its index in that lane's track.
+pub struct KeyAt {
+    internal lane: int,
+    internal key: int,
+}
+
 /// The lane and key under a point `x` across the keys, on lane `lane`, or nil.
-pub fn key_near(state: editor::State, definition: any, at: View, lane: int, x: float) -> [int]? {
+pub fn key_near(state: editor::State, definition: any, at: View, lane: int, x: float) -> KeyAt? {
     let tracks = anim::tracks(definition);
     if lane < 0 || lane >= tracks.len() {
         return nil;
     }
     let keys = util::list_or_empty(tracks[lane][fields::KEYS]);
-    let found: [int]? = nil;
+    let found: KeyAt? = nil;
     let closest = NEAR * 2.0;
     for key in 0..keys.len() {
         let gap = math::abs(x_of(at, keys[key][log_fields::TIME].as_float()) - x);
         if gap < closest {
             closest = gap;
-            found = [lane, key];
+            found = KeyAt { lane: lane, key: key };
         }
     }
     found
@@ -605,10 +675,10 @@ pub fn press_at(state: &mut editor::State, x: float, y: float, lane: int, adding
         return;
     }
     let found = hit.unwrap();
-    if !animedit::is_picked(state, found[0], found[1]) || adding {
-        animedit::pick(state, found[0], found[1], adding);
+    if !animedit::is_picked(state, found.lane, found.key) || adding {
+        animedit::pick(state, found.lane, found.key, adding);
     }
-    let anchor = animedit::key_at(definition, found[0], found[1])[log_fields::TIME].as_float();
+    let anchor = animedit::key_at(definition, found.lane, found.key)[log_fields::TIME].as_float();
     state.anim.drag = anim::Drag { kind: MOVE, x: x, y: y, times: animedit::picked_times(state), from: anchor, moved: false };
 }
 
@@ -661,8 +731,9 @@ pub fn release(state: &mut editor::State, x: float) {
     }
     let at = view(state, definition);
     if drag.kind == BOX && drag.moved {
-        let first = drag.times[0] as int;
-        let last = if drag.times.len() > 1 { drag.times[1] as int } else { first };
+        let times = drag.times;
+        let first = if times.len() > 0 { times[0] as int } else { -1 };
+        let last = if times.len() > 1 { times[1] as int } else { first };
         animedit::pick_box(state, time_of(at, drag.x), time_of(at, x), util::int_min(first, last), util::int_max(first, last), true);
     } else if drag.kind == MOVE && drag.moved {
         animedit::finish_move(state);
@@ -690,7 +761,8 @@ fn box_shown(state: &mut editor::State, drag: anim::Drag, x: float, y: float) {
 /// while the tab is hidden or a field holds the keyboard's pointer.
 pub fn pointer_step(state: &mut editor::State) {
     let panel = scene::root().get_node(BODY);
-    if !panel.is_valid() || !panel.visible() || !scene::root().get_node(TIMELINE).visible() {
+    let timeline = scene::root().get_node(TIMELINE);
+    if !panel.is_valid() || !panel.visible() || !timeline.is_valid() || !timeline.visible() {
         return;
     }
     let lanes = ui::widget_rect(scene::root().get_node(LANES));
@@ -736,8 +808,9 @@ pub fn pointer_step(state: &mut editor::State) {
     if on_ruler {
         state.anim.drag = anim::Drag { kind: SCRUB, x: across, y: 0.0, times: [], from: 0.0, moved: true };
         anim::seek(state, math::clamp(time_of(at, across), 0.0, at.length));
-    } else if on_plot {
-        curves::press(state, definition, at, px - plot.unwrap().x, py - plot.unwrap().y);
+    } else if on_plot && plot != nil {
+        let area = plot.unwrap();
+        curves::press(state, definition, at, px - area.x, py - area.y);
     } else if on_lanes {
         press_at(state, across, py - box.y, lane_at(state, py), input::key_down(input::KEY_SHIFT));
     }
@@ -766,11 +839,21 @@ fn inside(rect: ui::Rect, x: float, y: float) -> bool {
 
 // The lane under the pointer's height, by where each was drawn; -1 for none.
 fn lane_at(state: editor::State, y: float) -> int {
-    let rows = scene::root().get_node(TRACKS).children();
-    for index in 0..rows.len() {
-        let rect = ui::widget_rect(rows[index]);
-        if rect != nil && y >= rect.unwrap().y && y < rect.unwrap().y + rect.unwrap().height && rows[index].name().starts_with(LANE) {
-            return index;
+    let lanes = scene::root().get_node(TRACKS);
+    if !lanes.is_valid() {
+        return -1;
+    }
+    let rows = lanes.children();
+    let index = -1;
+    for row in rows {
+        index += 1;
+        let lane = row.is_valid() && row.name().starts_with(LANE);
+        let rect = ui::widget_rect(row);
+        if lane && rect != nil {
+            let drawn = rect.unwrap();
+            if y >= drawn.y && y < drawn.y + drawn.height {
+                return index;
+            }
         }
     }
     if rows.len() > 0 && y < 0.0 { 0 } else { -1 }

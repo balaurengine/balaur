@@ -30,6 +30,7 @@ fn api() -> HostApi {
             ret: Ty::Array(Box::new(Ty::Str)),
             is_async: false,
             editor: false,
+            ..HostSignature::default()
         }],
         components: vec![],
         constants: vec![],

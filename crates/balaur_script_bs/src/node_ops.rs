@@ -56,6 +56,9 @@ pub(crate) fn signatures() -> Vec<HostSignature> {
                 ret,
                 is_async: false,
                 editor: false,
+                effect: crate::api::effect(op.contract.effect),
+                live_result: op.contract.live_result,
+                live_receiver: op.contract.live_receiver,
             }
         })
         .collect()

@@ -41,8 +41,13 @@ const NEAR: float = 8.0;
 /// keys a property, else none (-1).
 pub fn shown_track(state: editor::State, definition: any) -> int {
     let tracks = anim::tracks(definition);
-    if state.anim.picked.len() > 0 && state.anim.picked[0][0] < tracks.len() && !anim::is_method_track(tracks[state.anim.picked[0][0]]) {
-        return state.anim.picked[0][0];
+    let picked = state.anim.picked;
+    if picked.len() > 0 {
+        let first = picked[0];
+        let lane = if first.len() > 0 { first[0] } else { -1 };
+        if lane >= 0 && lane < tracks.len() && !anim::is_method_track(tracks[lane]) {
+            return lane;
+        }
     }
     for index in 0..tracks.len() {
         if !anim::is_method_track(tracks[index]) {
@@ -107,11 +112,20 @@ pub fn sample(track: any, time: float) -> [float] {
     let before = channels(keys[util::int_max(index - 1, 0)][fields::VALUE]);
     let after = channels(keys[util::int_min(index + 2, last)][fields::VALUE]);
     let out: [float] = [];
-    for channel in 0..util::int_min(from.len(), to.len()) {
-        if mode == CUBIC && channel < before.len() && channel < after.len() {
-            out.push(catmull(before[channel], from[channel], to[channel], after[channel], eased));
+    let channel = 0;
+    for start in from {
+        let end_or = to.get(channel);
+        if end_or == nil {
+            break;
+        }
+        let end = end_or.unwrap();
+        let lead = before.get(channel);
+        let tail = after.get(channel);
+        channel += 1;
+        if mode == CUBIC && lead != nil && tail != nil {
+            out.push(catmull(lead.unwrap(), start, end, tail.unwrap(), eased));
         } else {
-            out.push(from[channel] + (to[channel] - from[channel]) * eased);
+            out.push(start + (end - start) * eased);
         }
     }
     out
@@ -186,10 +200,12 @@ pub fn handles(state: editor::State, track: any, at: timeline::View) -> [Handle]
         if from.len() == 0 || to.len() == 0 {
             continue;
         }
+        let first = from[0];
+        let last = to[0];
+        let y_from = y_of(range, first);
+        let y_to = y_of(range, last);
         let curve = keys[key][EASE];
         let share = if curve == nil { HANDLE_AT } else { animation::ease(curve.as_str(), HANDLE_AT) };
-        let y_from = y_of(range, from[0]);
-        let y_to = y_of(range, to[0]);
         let span = if math::abs(y_to - y_from) > 4.0 { y_to - y_from } else { -range.height / 2.0 };
         let base = if math::abs(y_to - y_from) > 4.0 { y_from } else { range.height * 0.75 };
         out.push(Handle { key: key, x: timeline::x_of(at, start + (end - start) * HANDLE_AT), y: base + span * share, share: share, span: span });
@@ -200,12 +216,13 @@ pub fn handles(state: editor::State, track: any, at: timeline::View) -> [Handle]
 /// Fill the curve view for the shown track: a dot every few pixels per
 /// channel, coloured by channel, and a handle per segment.
 pub fn fill(state: &mut editor::State, definition: any, at: timeline::View) {
+    let height = plot_height(state);
     let plot = scene::root().get_node(PLOT);
     if !plot.is_valid() {
         return;
     }
     plot.widget.width = at.width;
-    plot.widget.height = plot_height(state);
+    plot.widget.height = height;
     // The caption column is as wide as a lane's head, so the plot sits
     // under the keys it draws.
     let gap = style::role_size_in_pixels(state, roles::LAYOUT_DOCK, layout_fields::GAP, 0.0);
@@ -222,12 +239,16 @@ pub fn fill(state: &mut editor::State, definition: any, at: timeline::View) {
     let track = anim::tracks(definition)[index];
     util::set_text(CAPTION, "{anim::track_label(track)} · {timeline::track_interpolation(track)}");
     let range = range_of(state, track, at);
-    let points: [[float]] = [];
+    let points: [Dot] = [];
     let x = 0.0;
     while x <= at.width {
-        let values = sample(track, timeline::time_of(at, x));
-        for channel in 0..util::int_min(values.len(), 4) {
-            points.push([x, y_of(range, values[channel]), channel as float]);
+        let channel = 0;
+        for value in sample(track, timeline::time_of(at, x)) {
+            if channel >= CHANNELS_DRAWN {
+                break;
+            }
+            points.push(Dot { x: x, y: y_of(range, value), channel: channel });
+            channel += 1;
         }
         x += SAMPLE_PIXELS;
     }
@@ -241,19 +262,62 @@ pub fn fill(state: &mut editor::State, definition: any, at: timeline::View) {
     }
     let made = scene::repeat(plot, items);
     let dot = style::role_size_in_pixels(state, roles::MARK_CURVE_0, layout_fields::WIDTH, 3.0) / 2.0;
-    let roles_of = [roles::MARK_CURVE_0, roles::MARK_CURVE_1, roles::MARK_CURVE_2, roles::MARK_CURVE_3];
-    for point in 0..points.len() {
-        let node = made[point];
-        node.widget.role = roles_of[points[point][2] as int];
-        node.patch_component(components::WIDGET, { dock_fields::INSET: [points[point][0] - dot, points[point][1] - dot, -1.0, -1.0] });
-    }
     let half = style::role_size_in_pixels(state, roles::MARK_HANDLE, layout_fields::WIDTH, 9.0) / 2.0;
-    for grip in 0..grips.len() {
-        let node = made[points.len() + grip];
-        let curve = util::list_or_empty(track[fields::KEYS])[grips[grip].key][EASE];
+    let slot = 0;
+    for one in points {
+        if slot < 0 || slot >= made.len() {
+            log::warn("curves: {made.len()} marks for {points.len()} dots");
+            return;
+        }
+        let node = made[slot];
+        slot += 1;
+        let role = curve_role(one.channel);
+        if !node.is_valid() {
+            log::warn("curves: dot {slot} is gone");
+            return;
+        }
+        node.widget.role = role;
+        if !node.patch_component(components::WIDGET, { dock_fields::INSET: [one.x - dot, one.y - dot, -1.0, -1.0] }) {
+            continue;
+        }
+    }
+    let keys = util::list_or_empty(track[fields::KEYS]);
+    for grip in grips {
+        if slot < 0 || slot >= made.len() {
+            log::warn("curves: {made.len()} marks for {grips.len()} handles");
+            return;
+        }
+        let node = made[slot];
+        slot += 1;
+        let curve = keys[grip.key][EASE];
+        let picked = animedit::is_picked(state, index, grip.key);
+        if !node.is_valid() {
+            log::warn("curves: handle {slot} is gone");
+            return;
+        }
         node.widget.tooltip = if curve == nil { LINEAR } else { curve.as_str() };
-        node.widget.role = if animedit::is_picked(state, index, grips[grip].key) { roles::MARK_HANDLE_PICKED } else { roles::MARK_HANDLE };
-        node.patch_component(components::WIDGET, { dock_fields::INSET: [grips[grip].x - half, grips[grip].y - half, -1.0, -1.0] });
+        node.widget.role = if picked { roles::MARK_HANDLE_PICKED } else { roles::MARK_HANDLE };
+        if !node.patch_component(components::WIDGET, { dock_fields::INSET: [grip.x - half, grip.y - half, -1.0, -1.0] }) {
+            continue;
+        }
+    }
+}
+
+// A dot of the curve: where it is drawn, and which channel it plots.
+struct Dot { x: float, y: float, channel: int }
+
+// The first four channels each have a colour.
+const CHANNELS_DRAWN: int = 4;
+
+fn curve_role(channel: int) -> str {
+    if channel == 0 {
+        roles::MARK_CURVE_0
+    } else if channel == 1 {
+        roles::MARK_CURVE_1
+    } else if channel == 2 {
+        roles::MARK_CURVE_2
+    } else {
+        roles::MARK_CURVE_3
     }
 }
 
@@ -276,13 +340,14 @@ pub fn press(state: &mut editor::State, definition: any, at: timeline::View, x: 
 /// The easing handle dragged to `y`: the key takes the named easing whose
 /// share at the handle is nearest where it was dragged.
 pub fn drag_ease(state: &mut editor::State, definition: any, drag: anim::Drag, y: float) {
-    if drag.times.len() < 3 || drag.times[2] == 0.0 {
+    let times = drag.times;
+    if times.len() < 3 || times[2] == 0.0 {
         return;
     }
-    let wanted = drag.from + (y - drag.y) / drag.times[2];
+    let track = times[0] as int;
+    let key = times[1] as int;
+    let wanted = drag.from + (y - drag.y) / times[2];
     let name = nearest_ease(wanted);
-    let track = drag.times[0] as int;
-    let key = drag.times[1] as int;
     let held = animedit::key_at(definition, track, key);
     let now = if held == nil || held[EASE] == nil { LINEAR } else { held[EASE].as_str() };
     if now != name {

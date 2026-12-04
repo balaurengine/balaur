@@ -127,10 +127,20 @@ fn key_of(step: any) -> str {
 /// `key` folds the writes of one drag into the first one's step. A nil value
 /// takes the entry out.
 pub fn set(state: &mut editor::State, path: [any], value: any, key: str?) {
+    if path.len() == 0 {
+        log::warn("assetdoc: a write names no key");
+        return;
+    }
+    let last = path[path.len() - 1];
     let whole = util::deep(state.asset.definition);
     let holder = whole;
-    for at in 0..path.len() - 1 {
-        let step = path[at];
+    let steps = path.len() - 1;
+    let at = 0;
+    for step in path {
+        if at >= steps {
+            break;
+        }
+        at += 1;
         let next = if holder.kind() == types::KIND_LIST { holder[step.as_int()] } else { holder[step.as_str()] };
         if next == nil {
             holder[step.as_str()] = {};
@@ -138,7 +148,6 @@ pub fn set(state: &mut editor::State, path: [any], value: any, key: str?) {
         }
         holder = next;
     }
-    let last = path[path.len() - 1];
     if value == nil {
         holder.remove(last);
     } else if holder.kind() == types::KIND_LIST {
@@ -188,8 +197,9 @@ pub fn undo(state: &mut editor::State) -> str? {
     if held.past.len() == 0 {
         return nil;
     }
+    let previous = held.past.pop();
     held.future.push(held.definition);
-    held.definition = held.past.pop();
+    held.definition = previous;
     held.key = nil;
     write(state);
     "edit of " + util::last_segment(held.rel)
@@ -200,8 +210,9 @@ pub fn redo(state: &mut editor::State) -> str? {
     if held.future.len() == 0 {
         return nil;
     }
+    let next = held.future.pop();
     held.past.push(held.definition);
-    held.definition = held.future.pop();
+    held.definition = next;
     held.key = nil;
     write(state);
     "edit of " + util::last_segment(held.rel)

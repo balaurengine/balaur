@@ -38,6 +38,7 @@ fn api() -> HostApi {
             ret: Ty::Int,
             is_async: false,
             editor: false,
+            ..HostSignature::default()
         }],
         components: vec![],
         constants: vec![],

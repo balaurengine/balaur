@@ -144,6 +144,10 @@ pub fn strip(host: str, controls: [ui::Control]) -> bool {
 /// made with any before it that are missing, or hidden for nil. The others are
 /// left as they are, so a list of hundreds of rows writes the few on screen.
 pub fn slot_at(host: Node, slot: int, control: ui::Control?) -> bool {
+    if !host.is_valid() {
+        log::warn("form: a form's host is gone");
+        return false;
+    }
     shown(host);
     let node = host.get_node(PLACE + "{slot}");
     if !node.is_valid() {
@@ -151,7 +155,13 @@ pub fn slot_at(host: Node, slot: int, control: ui::Control?) -> bool {
         for at in 0..slot + 1 {
             items.push(scene::RepeatItem { key: PLACE + "{at}", scene: GROUP_SCENE });
         }
-        node = scene::repeat(host, items)[slot];
+        let host_name = host.name();
+        let made = scene::repeat(host, items).get(slot);
+        if made == nil {
+            log::warn("form: no slot {slot} made under {host_name}");
+            return false;
+        }
+        node = made.unwrap();
     }
     if control == nil {
         return ui::patch(node, ui::Control { visible: false });
@@ -169,6 +179,10 @@ pub fn slot_at(host: Node, slot: int, control: ui::Control?) -> bool {
 /// `host`, and remembered, so the next fill compares against it. False where
 /// no control is there or nothing moved.
 pub fn patch_at(host: Node, at: [int], patch: ui::Control) -> bool {
+    if !host.is_valid() {
+        log::warn("form: a form's host is gone");
+        return false;
+    }
     shown(host);
     let node = host;
     for index in at {
@@ -182,22 +196,32 @@ pub fn patch_at(host: Node, at: [int], patch: ui::Control) -> bool {
 
 // A host is shown by filling it: a script hides a whole form with a plain write.
 fn shown(host: Node) {
-    if host.visible() == false {
+    if !host.visible() {
         host.set_visible(true);
     }
 }
 
 fn under(host: Node, controls: [ui::Control]) -> bool {
     let items: [scene::RepeatItem] = [];
-    for at in 0..controls.len() {
-        let scene = if controls[at].controls == nil { CONTROL_SCENE } else { GROUP_SCENE };
-        items.push(scene::RepeatItem { key: PLACE + "{at}", scene: scene });
+    for control in controls {
+        let scene = if control.controls == nil { CONTROL_SCENE } else { GROUP_SCENE };
+        items.push(scene::RepeatItem { key: PLACE + "{items.len()}", scene: scene });
     }
     let nodes = scene::repeat(host, items);
     let changed = ui::write(nodes, controls);
-    for at in 0..controls.len() {
-        let inner = controls[at].controls;
-        if inner != nil && under(nodes[at], inner.unwrap()) {
+    let at = 0;
+    for control in controls {
+        let inner = control.controls;
+        let node = nodes.get(at);
+        at += 1;
+        if inner == nil {
+            continue;
+        }
+        if node == nil {
+            log::warn("form: no node made for control {at - 1}");
+            continue;
+        }
+        if under(node.unwrap(), inner.unwrap()) {
             changed = true;
         }
     }
@@ -221,11 +245,12 @@ fn width_of(label_width: float?) -> float {
 /// place among the row's controls, nil for one that stands.
 pub fn patch(host: Node, slot: int, patches: [any]) -> bool {
     let wrote = false;
-    for index in 0..patches.len() {
-        let patch = patches[index];
+    let index = 0;
+    for patch in patches {
         if patch != nil && patch_at(host, [slot, CELLS, index], patch) {
             wrote = true;
         }
+        index += 1;
     }
     wrote
 }

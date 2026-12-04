@@ -55,7 +55,7 @@ pub fn owns(name: str) -> bool {
 /// tool has a vertex picked on it.
 pub fn sections(state: &mut editor::State, found: Node) -> [Section] {
     let out: [Section] = [];
-    if rig::is_bone(found) {
+    if found.is_valid() && rig::is_bone(found) {
         out.push(bone_section(state, found));
     }
     if state.tool == tools::POLYGON && polygon::mesh(state) != nil && polygon::has_pick(state) {
@@ -69,6 +69,7 @@ fn spec(datatype: str, default: any, description: str) -> any {
 }
 
 fn bone_section(state: editor::State, found: Node) -> Section {
+    let name = found.name();
     let labels: [str] = [];
     for choice in boneedit::parent_choices(found) {
         labels.push(choice.label);
@@ -86,7 +87,7 @@ fn bone_section(state: editor::State, found: Node) -> Section {
     Section {
         name: BONE,
         schema: { NAME: spec(datatypes::STRING, "", "The bone's name; a skin naming it follows"), PARENT: parent },
-        values: { NAME: found.name(), PARENT: boneedit::parent_label(found) },
+        values: { NAME: name, PARENT: boneedit::parent_label(found) },
         actions: actions,
     }
 }
@@ -106,7 +107,12 @@ fn action(text: str, tooltip: str, handler: fn(&mut editor::State, any, any)) ->
 fn on_add(state: &mut editor::State, _data: any, _value: any) {
     let spine = rig::geometry(state, state.selected);
     if spine != nil {
-        rig::add_bone(state, state.selected, spine.unwrap().tip[0], spine.unwrap().tip[1]);
+        let tip = spine.unwrap().tip;
+        if tip.len() < 2 {
+            log::warn("rigsection: the selected bone's tip is {tip}, not a point");
+            return;
+        }
+        rig::add_bone(state, state.selected, tip[0], tip[1]);
         signals::refill_inspector(state);
     }
 }
@@ -123,9 +129,9 @@ fn on_key(state: &mut editor::State, _data: any, _value: any) {
     anim::add_key(state, state.anim.time);
 }
 
-// The vertex the section shows: the first picked.
+// The vertex the section shows: the first picked, or -1 with none.
 fn shown_vertex(state: editor::State) -> int {
-    polygon::picked(state)[0]
+    polygon::picked(state).get(0).or(-1)
 }
 
 // Each bone's row key: its last segment, or its whole path where two share one.
@@ -147,12 +153,14 @@ fn vertex_section(state: &mut editor::State) -> Section {
     let bones = polygon::bones(state);
     let fields_of: any = {};
     let held: any = {};
-    for bone_index in 0..keys.len() {
+    let bone_index = 0;
+    for key in keys {
         let weight = spec(datatypes::FLOAT, 0.0, "How much {bones[bone_index][project_fields::PATH].as_str()} moves this vertex");
         weight[schema_fields::MIN] = 0.0;
         weight[schema_fields::MAX] = 1.0;
-        fields_of[keys[bone_index]] = weight;
-        held[keys[bone_index]] = weights::weight_of(bones[bone_index], at);
+        fields_of[key] = weight;
+        held[key] = weights::weight_of(bones[bone_index], at);
+        bone_index += 1;
     }
     let weight_rows = spec(datatypes::RECORD, {}, "This vertex's weight on each bone");
     weight_rows[schema_fields::FIELDS] = fields_of;
@@ -185,6 +193,10 @@ pub fn write(state: &mut editor::State, name: str, property: str, value: any) {
         return;
     }
     let at = shown_vertex(state);
+    if at < 0 {
+        log::warn("rigsection: no vertex picked to take its {property}");
+        return;
+    }
     if property == POSITION {
         let frame = polygon::world_frame(state);
         if frame != nil {

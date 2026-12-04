@@ -89,8 +89,18 @@ trap, stale expectation, or count above its limit fails the check.
 | `missing-map-key` | The key exists before a compound assignment. |
 | `list-bounds` | The index is in range or the list is nonempty for `pop()`. |
 | `integer-division` | The divisor is nonzero and the quotient fits in an int. |
-| `invalid-node` | The handle is valid for a covered node or component operation. |
+| `invalid-node` | The handle is not nil, and valid where the operation needs a live node. |
 | `ignored-failure-result` | The caller uses the result of `node.patch_component`. |
+
+Each engine function declares what it does besides answering, shown as its
+effect in the script API reference. A guard survives a call that only reads,
+draws or changes nodes. A call that frees nodes ends what was known about
+liveness, and one that runs scripts ends everything.
+
+A function that uses a `Node` parameter before checking it passes that need
+to its callers, so a handle is checked once, where it is looked up. In a
+script class, `self.node.get_node("Path")` with a constant path needs no
+check when every scene that attaches the script has that node.
 
 A finding says when the analysis established a failure. Other findings
 name a condition it could not establish. For an invariant the checker

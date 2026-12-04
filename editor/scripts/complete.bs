@@ -80,14 +80,18 @@ pub fn reset(state: &mut editor::State) {
 pub fn line_column(source: str, index: int) -> LineColumn {
     let line = 1;
     let column = 1;
-    let chars = source.chars();
-    for at in 0..util::int_min(index, chars.len()) {
-        if chars[at] == "\n" {
+    let at = 0;
+    for character in source.chars() {
+        if at >= index {
+            break;
+        }
+        if character == "\n" {
             line += 1;
             column = 1;
         } else {
             column += 1;
         }
+        at += 1;
     }
     LineColumn { line: line, column: column }
 }
@@ -101,13 +105,17 @@ fn word_char(character: str) -> bool {
 // of every module in the engine.
 pub fn prefix_at(source: str, index: int) -> str {
     let out = "";
-    let chars = source.chars();
-    for at in 0..util::int_min(index, chars.len()) {
-        if word_char(chars[at]) {
-            out = out + chars[at];
+    let at = 0;
+    for character in source.chars() {
+        if at >= index {
+            break;
+        }
+        if word_char(character) {
+            out = out + character;
         } else {
             out = "";
         }
+        at += 1;
     }
     out
 }
@@ -119,8 +127,8 @@ fn after_dot(source: str, index: int) -> bool {
     if index <= 0 || index > chars.len() {
         return false;
     }
-    let last = chars[index - 1];
-    last == "." || (last == ":" && index >= 2 && chars[index - 2] == ":")
+    let last = chars.get(index - 1).or("");
+    last == "." || (last == ":" && chars.get(index - 2).or("") == ":")
 }
 
 /// Ask the host what completes at the caret, and open the list when there is
@@ -159,6 +167,10 @@ pub fn key(state: &mut editor::State, name: str) {
         return;
     }
     let count = state.complete.items.len();
+    if count <= 0 {
+        reset(state);
+        return;
+    }
     if name == "Down" {
         state.complete.pick = (state.complete.pick + 1) % count;
     } else if name == "Up" {
@@ -185,6 +197,7 @@ fn accept(state: &mut editor::State) {
         reset(state);
         return;
     }
+    let insert = state.complete.items[picked].insert;
     let index = state.complete.at_index;
     let chars = state.complete.source.chars();
     let start = index - prefix_at(state.complete.source, index).chars().len();
@@ -198,7 +211,7 @@ fn accept(state: &mut editor::State) {
         }
     }
     let path = state.game_root + "/" + state.complete.rel;
-    disk::edit(state, path, head + state.complete.items[picked].insert + tail);
+    disk::edit(state, path, head + insert + tail);
     lint::touched(state);
     signals::bars(state);
     center::code_written(state);
@@ -231,10 +244,10 @@ fn glyph(kind: str) -> str {
 // A row each completion, its mark, its label and its detail.
 fn rows(state: editor::State) -> [ui::Item] {
     let out: [ui::Item] = [];
-    let shown = state.complete.items;
-    for index in 0..shown.len() {
-        let one = shown[index];
+    let index = 0;
+    for one in state.complete.items {
         out.push(ui::Item { icon: glyph(one.kind), label: one.label, note: one.detail, key: "{index}" });
+        index += 1;
     }
     out
 }
@@ -247,7 +260,8 @@ pub fn view(state: editor::State) -> View {
     }
     let items = rows(state);
     let pick = util::int_min(state.complete.pick, items.len() - 1);
-    let doc = state.complete.items[pick].doc;
+    let picked = state.complete.items.get(pick);
+    let doc = if picked == nil { "" } else { picked.unwrap().doc };
     View {
         open: true,
         x: state.complete.x,
@@ -267,8 +281,13 @@ fn clip(text: str, limit: int) -> str {
         return text;
     }
     let out = "";
-    for index in 0..limit {
-        out = out + chars[index];
+    let index = 0;
+    for character in chars {
+        if index >= limit {
+            break;
+        }
+        out = out + character;
+        index += 1;
     }
     out + "…"
 }

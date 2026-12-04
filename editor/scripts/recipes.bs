@@ -157,11 +157,17 @@ pub fn soft_body(state: &mut editor::State, index: int) -> bool {
 // draws nothing to build one from.
 fn soft_parts(state: editor::State, index: int) -> any {
     if soft_body_source(state, index) == nil {
-        log::warn("{model::node(state, index).name()} draws nothing a soft body can be made of: give it a sprite, a polygon, a shape or a mesh");
+        log::warn("{name_of(state, index)} draws nothing a soft body can be made of: give it a sprite, a polygon, a shape or a mesh");
         return nil;
     }
     let node = model::row_of(model::node(state, index));
     if is_2d_source(node) { soft_parts_2d(state, node) } else { soft_parts_3d(node) }
+}
+
+// Row `index`'s node by name, for a log line.
+fn name_of(state: editor::State, index: int) -> str {
+    let found = model::node(state, index);
+    if found.is_valid() { found.name() } else { "row {index}" }
 }
 
 // The soft body half of `soft_body`, with the history step the caller's.
@@ -172,7 +178,7 @@ fn make_soft(state: &mut editor::State, index: int, parts: any) -> bool {
     replace(node, rigid(is_2d_source(node)), parts);
     model::write_row(found, node);
     selection::only(state, index);
-    log::info("{found.name()} is a soft body now, made from its {source}");
+    log::info("{name_of(state, index)} is a soft body now, made from its {source}");
     true
 }
 
@@ -231,7 +237,7 @@ pub fn change_type(state: &mut editor::State, index: int, name: str) -> bool {
     }
     model::write_row(found, node);
     selection::only(state, index);
-    log::info("{found.name()} is a {name} now");
+    log::info("{name_of(state, index)} is a {name} now");
     true
 }
 
@@ -370,9 +376,9 @@ fn shape_points(shape: any) -> [[float]] {
         }
         return points;
     }
-    let size = util::list2_or(form(shape)[SIZE], [1.0, 1.0]);
-    let half_x = size[0] / 2.0;
-    let half_y = size[1] / 2.0;
+    let size = vec2_or(form(shape)[SIZE], vec2(1.0, 1.0));
+    let half_x = size.x / 2.0;
+    let half_y = size.y / 2.0;
     [[0.0 - half_x, 0.0 - half_y], [half_x, 0.0 - half_y], [half_x, half_y], [0.0 - half_x, half_y]]
 }
 
@@ -495,7 +501,13 @@ pub fn add_soft_body(state: &mut editor::State, source: newnode::Entry) -> bool 
     if state.nodes.len() == before {
         return false;
     }
-    model::selected_node(state).set_name(sceneedit::unique_name(state, source.name));
+    let name = sceneedit::unique_name(state, source.name);
+    let made = model::selected_node(state);
+    if !made.is_valid() {
+        log::warn("recipes: the soft body's new node is not selected");
+        return false;
+    }
+    made.set_name(name);
     fill_soft(state, state.selected, source)
 }
 
@@ -637,9 +649,9 @@ fn soft_parts_2d(state: editor::State, node: any) -> any {
     let color = shape[COLOR];
     let tint: any = if color == nil { [0.8, 0.8, 0.8, 1.0] } else { color };
     if shape2d_kind(shape) == render::SHAPE_RECTANGLE {
-        let size = util::list2_or(form(shape)[SIZE], [1.0, 1.0]);
+        let size = vec2_or(form(shape)[SIZE], vec2(1.0, 1.0));
         let body: any = { fields::KIND: physics2d::SOFT_GRID, COLOR: tint };
-        let grid: any = { SIZE: size, geometry_fields::CELLS: cells_2d(size) };
+        let grid: any = { SIZE: [size.x, size.y], geometry_fields::CELLS: cells_2d(size) };
         return { "-shape2d": true, SOFTBODY2D: body, SOFT_GRID2D: grid };
     }
     let body: any = { fields::KIND: physics2d::SOFT_CIRCLE, COLOR: tint };
@@ -663,14 +675,14 @@ fn soft_parts_3d(node: any) -> any {
         let sphere: any = { RADIUS: or_float(form(shape)[RADIUS], 0.5) };
         return { "-shape3d": true, SOFTBODY3D: body, SOFT_SPHERE3D: sphere };
     }
-    let size = util::list3_or(form(shape)[SIZE], [1.0, 1.0, 1.0]);
+    let size = vec3_or(form(shape)[SIZE], vec3(1.0, 1.0, 1.0));
     if kind == render::SHAPE_PLANE {
         let body: any = { fields::KIND: physics3d::SOFT_CLOTH, COLOR: tint };
-        let grid: any = { SIZE: [size[0], 0.0, size[2]], geometry_fields::CELLS: [12.0, 12.0, 1.0] };
+        let grid: any = { SIZE: [size.x, 0.0, size.z], geometry_fields::CELLS: [12.0, 12.0, 1.0] };
         return { "-shape3d": true, SOFTBODY3D: body, SOFT_GRID3D: grid };
     }
     let body: any = { fields::KIND: physics3d::SOFT_BOX, COLOR: tint };
-    let grid: any = { SIZE: size, geometry_fields::CELLS: [4.0, 4.0, 4.0] };
+    let grid: any = { SIZE: [size.x, size.y, size.z], geometry_fields::CELLS: [4.0, 4.0, 4.0] };
     { "-shape3d": true, SOFTBODY3D: body, SOFT_GRID3D: grid }
 }
 
@@ -717,17 +729,17 @@ fn islands(sprite: any, loops: [[Vec2]]) -> any {
         if found.len() < 3 || geometry2d::is_clockwise(found) {
             continue;
         }
-        let points = placed(sprite, found);
-        let outline: [Vec2] = [];
-        for point in points {
-            outline.push(vec2(point[0], point[1]));
-        }
+        let outline = placed(sprite, found);
         let base = positions.len();
         for triangle in geometry2d::triangulate(outline) {
+            if triangle.len() < 3 {
+                log::warn("recipes: triangulate answered {triangle}, not three corners");
+                continue;
+            }
             indices.push([triangle[0] + base, triangle[1] + base, triangle[2] + base]);
         }
-        for point in points {
-            positions.push(point);
+        for point in outline {
+            positions.push([point.x, point.y]);
         }
     }
     { geometry_fields::POSITIONS: positions, INDICES: indices }
@@ -747,21 +759,21 @@ fn drawn_scale(state: editor::State, sprite: any, texture: str) -> float {
 
 // A traced outline where the sprite puts its image: flipped as it is, and
 // moved by its offset and by a corner anchor when it is not centred.
-fn placed(sprite: any, points: [Vec2]) -> [[float]] {
+fn placed(sprite: any, points: [Vec2]) -> [Vec2] {
     let flip_x = sprite["flip_x"].as_bool();
     let flip_y = sprite["flip_y"].as_bool();
-    let offset = util::list2_or(sprite["offset"], [0.0, 0.0]);
-    let out: [[float]] = [];
+    let offset = vec2_or(sprite["offset"], vec2(0.0, 0.0));
+    let out: [Vec2] = [];
     for point in points {
         let point_x = if flip_x { 0.0 - point.x } else { point.x };
         let point_y = if flip_y { 0.0 - point.y } else { point.y };
-        out.push([point_x + offset[0], point_y + offset[1]]);
+        out.push(vec2(point_x + offset.x, point_y + offset.y));
     }
     // A flip reverses the outline's winding, which a fill reads as inside out.
     if flip_x != flip_y {
-        let reversed: [[float]] = [];
-        for index in 0..out.len() {
-            reversed.push(out[out.len() - 1 - index]);
+        let reversed: [Vec2] = [];
+        while out.len() > 0 {
+            reversed.push(out.pop());
         }
         return reversed;
     }
@@ -771,22 +783,32 @@ fn placed(sprite: any, points: [Vec2]) -> [[float]] {
 // A cell about a tenth of the shape's widest side: fine enough to bend, and
 // coarse enough to stay well under the particle cap.
 fn cell_size(points: any) -> float {
-    let low = [1000000.0, 1000000.0];
-    let high = [-1000000.0, -1000000.0];
+    let low = vec2(1000000.0, 1000000.0);
+    let high = vec2(-1000000.0, -1000000.0);
     for point in util::list_or_empty(points) {
         let point_x = point[0].as_float();
         let point_y = point[1].as_float();
-        low = [math::min(low[0], point_x), math::min(low[1], point_y)];
-        high = [math::max(high[0], point_x), math::max(high[1], point_y)];
+        low = vec2(math::min(low.x, point_x), math::min(low.y, point_y));
+        high = vec2(math::max(high.x, point_x), math::max(high.y, point_y));
     }
-    let widest = math::max(high[0] - low[0], high[1] - low[1]);
+    let widest = math::max(high.x - low.x, high.y - low.y);
     math::clamp(widest / 10.0, 0.02, 1.0)
 }
 
-fn cells_2d(size: [float]) -> [float] {
-    let longest = math::max(size[0], size[1]);
+fn cells_2d(size: Vec2) -> [float] {
+    let longest = math::max(size.x, size.y);
     let per_unit = 8.0 / math::max(longest, 0.01);
-    [math::max(2.0, math::round(size[0] * per_unit)), math::max(2.0, math::round(size[1] * per_unit))]
+    [math::max(2.0, math::round(size.x * per_unit)), math::max(2.0, math::round(size.y * per_unit))]
+}
+
+// A list of two numbers in a file as a point, else `fallback`.
+fn vec2_or(value: any, fallback: Vec2) -> Vec2 {
+    if value != nil && value.kind() == types::KIND_LIST && value.len() >= 2 { vec2(value[0].as_float(), value[1].as_float()) } else { fallback }
+}
+
+// A list of three numbers in a file as a vector, else `fallback`.
+fn vec3_or(value: any, fallback: Vec3) -> Vec3 {
+    if value != nil && value.kind() == types::KIND_LIST && value.len() >= 3 { vec3(value[0].as_float(), value[1].as_float(), value[2].as_float()) } else { fallback }
 }
 
 // A shape component's `shape`: its kind and the dimensions that kind reads.

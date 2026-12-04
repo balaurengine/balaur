@@ -148,8 +148,10 @@ pub fn built_in() -> [AssetEditor] {
 }
 
 fn fill_sheet(state: &mut editor::State, panel: Node) {
-    sheetedit::fill(state, panel.get_node("Body/Main"));
-    sheetedit::fill_bar(state, panel.get_node("Foot"));
+    let main = panel.get_node("Body/Main");
+    let foot = panel.get_node("Foot");
+    sheetedit::fill(state, main);
+    sheetedit::fill_bar(state, foot);
 }
 
 fn sheet_foot(state: editor::State) -> bool {
@@ -191,35 +193,39 @@ pub fn generic() -> AssetEditor {
 /// place in the registry, or -1 for the generic one. A type is matched
 /// first, then an extension; the last to register wins.
 pub fn find(state: editor::State, type_name: str, rel: str) -> int {
-    let all = state.registry.asset_editors;
-    if type_name != "" {
-        let at = all.len() - 1;
-        while at >= 0 {
-            for one in all[at].types {
+    let lower = rel.to_lower();
+    let found = -1;
+    let place = 0;
+    for registered in state.registry.asset_editors {
+        if type_name != "" {
+            for one in registered.types {
                 if one == type_name {
-                    return at;
+                    found = place;
                 }
             }
-            at -= 1;
-        }
-        return -1;
-    }
-    let lower = rel.to_lower();
-    let at = all.len() - 1;
-    while at >= 0 {
-        for one in all[at].extensions {
-            if lower.ends_with("." + one.to_lower()) {
-                return at;
+        } else {
+            for one in registered.extensions {
+                if lower.ends_with("." + one.to_lower()) {
+                    found = place;
+                }
             }
         }
-        at -= 1;
+        place += 1;
     }
-    -1
+    found
 }
 
 /// The editor `find` names.
 pub fn at(state: editor::State, index: int) -> AssetEditor {
-    if index < 0 { generic() } else { state.registry.asset_editors[index] }
+    if index < 0 {
+        return generic();
+    }
+    let found = state.registry.asset_editors.get(index);
+    if found == nil {
+        log::warn("asseteditors: no editor registered at {index}");
+        return generic();
+    }
+    found.unwrap()
 }
 
 pub fn held(state: editor::State) -> AssetEditor {
@@ -262,10 +268,11 @@ fn chips_of(list: any) -> [strip::Chip] {
 /// Each editor's part of the room drawn for the one showing, at `current`,
 /// and cleared for the rest; a plugin's rows go on its host.
 pub fn rooms(state: &mut editor::State, current: int, panel: Node) {
-    let all = state.registry.asset_editors;
-    for index in 0..all.len() {
-        let room = all[index].room;
+    let index = 0;
+    for registered in state.registry.asset_editors {
+        let room = registered.room;
         room(state, panel, index == current);
+        index += 1;
     }
     let one = at(state, current);
     let hosted = one.plugin != nil;
@@ -302,5 +309,10 @@ fn ask(state: editor::State, one: AssetEditor, key: str, payload: any) -> any {
     }
     payload[FILE] = state.asset.rel;
     payload[PATH] = state.game_root + "/" + state.asset.rel;
-    one.plugin[OWNER].as_node().call(method.as_str(), payload)
+    let owner = one.plugin[OWNER].as_node();
+    if !owner.is_valid() {
+        log::warn("asseteditors: the plugin that registered {key} is gone");
+        return nil;
+    }
+    owner.call(method.as_str(), payload)
 }

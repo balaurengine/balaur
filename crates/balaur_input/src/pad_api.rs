@@ -7,7 +7,7 @@
 //! so a test that feeds one checks the contract every backend is held to.
 
 use balaur_core::Engine;
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 
 use crate::gamepad::{
     GamepadState, PAD_AXIS_NAMES, PAD_BUTTON_NAMES, PadEvent, PadInfo, PadTouch, Power, PowerState,
@@ -87,7 +87,8 @@ fn install_pad_readers(m: &mut Module<Engine>) {
             .map(|pad| Value::Int(pad.id))
             .collect();
         Ok(Value::List(ids))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(GAMEPAD_NAME, |eng: &Engine, id: i64| {
         let state = eng.resource::<GamepadState>();
         let name = state
@@ -95,14 +96,16 @@ fn install_pad_readers(m: &mut Module<Engine>) {
             .pad(id)
             .map_or_else(String::new, |pad| pad.name().to_string());
         Ok(name)
-    });
+    })
+    .effect(Effect::Reads);
     install_button_readers(m);
     m.function(GAMEPAD_AXIS, |eng: &Engine, (id, axis): (i64, String)| {
         check_pad_axis(&axis);
         let state = eng.resource::<GamepadState>();
         let v = state.borrow().pad(id).map_or(0.0, |p| p.axis(&axis));
         Ok(v)
-    });
+    })
+    .effect(Effect::Reads);
     m.function(GAMEPAD_INFO, |eng: &Engine, id: i64| {
         let state = eng.resource::<GamepadState>();
         let state = state.borrow();
@@ -117,7 +120,8 @@ fn install_pad_readers(m: &mut Module<Engine>) {
             (k::PRODUCT.to_string(), Value::Int(i64::from(info.product))),
             (k::MAPPING.to_string(), Value::Str(info.mapping.clone())),
         ]))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(GAMEPAD_POWER, |eng: &Engine, id: i64| {
         let state = eng.resource::<GamepadState>();
         let power = state
@@ -131,11 +135,13 @@ fn install_pad_readers(m: &mut Module<Engine>) {
             ),
             (k::LEVEL.to_string(), Value::Num(f64::from(power.level))),
         ]))
-    });
+    })
+    .effect(Effect::Reads);
     install_sensor_readers(m);
     m.function(SET_GAMEPAD, |eng: &Engine, (id, opts): (i64, Value)| {
         feed(&mut eng.resource::<GamepadState>().borrow_mut(), id, &opts)
-    });
+    })
+    .effect(Effect::External);
     crate::haptics::install_haptics_api(m);
 }
 
@@ -185,7 +191,8 @@ fn install_button_readers(m: &mut Module<Engine>) {
             let state = eng.resource::<GamepadState>();
             let v = state.borrow().pad(id).is_some_and(|p| read(p, &button));
             Ok(v)
-        });
+        })
+        .effect(Effect::Reads);
     }
     m.function(
         GAMEPAD_PRESSURE,
@@ -195,7 +202,8 @@ fn install_button_readers(m: &mut Module<Engine>) {
             let v = state.borrow().pad(id).map_or(0.0, |p| p.pressure(&button));
             Ok(v)
         },
-    );
+    )
+    .effect(Effect::Reads);
 }
 
 /// Motion and the touchpad, which `sensors.rs` or a feed writes after the poll.
@@ -204,7 +212,8 @@ fn install_sensor_readers(m: &mut Module<Engine>) {
         let state = eng.resource::<GamepadState>();
         let v = state.borrow().pad(id).map_or([0.0; 3], |p| p.motion().gyro);
         Ok(Value::Vec3(v))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(GAMEPAD_ACCELERATION, |eng: &Engine, id: i64| {
         let state = eng.resource::<GamepadState>();
         let v = state
@@ -212,7 +221,8 @@ fn install_sensor_readers(m: &mut Module<Engine>) {
             .pad(id)
             .map_or([0.0; 3], |p| p.motion().acceleration);
         Ok(Value::Vec3(v))
-    });
+    })
+    .effect(Effect::Reads);
     // Shaped like `input.touches`, so a pad's touchpad reads like a screen.
     m.function(GAMEPAD_TOUCHES, |eng: &Engine, id: i64| {
         let state = eng.resource::<GamepadState>();
@@ -228,7 +238,8 @@ fn install_sensor_readers(m: &mut Module<Engine>) {
                 .collect()
         });
         Ok(Value::List(touches))
-    });
+    })
+    .effect(Effect::Reads);
 }
 
 /// `input.set_gamepad`: the options table as the changes a backend would

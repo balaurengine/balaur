@@ -10,7 +10,7 @@
 #![allow(clippy::unnecessary_wraps)]
 
 use anyhow::{Result, anyhow, bail};
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 use glamx::{EulerRot, Quat, Vec3};
 use hecs::Entity;
 
@@ -38,10 +38,41 @@ pub struct NodeOp {
     pub signature: &'static str,
     pub doc: &'static str,
     pub call: fn(&Engine, &[Value]) -> Result<Value>,
+    pub contract: Contract,
 }
+
+/// What a node operation does besides answering, for the script checker.
+#[derive(Clone, Copy, Debug)]
+pub struct Contract {
+    pub effect: Effect,
+    /// It fails on a freed node as well as on nil.
+    pub live_receiver: bool,
+    /// The node it returns is live.
+    pub live_result: bool,
+}
+
+const fn contract(effect: Effect, live_receiver: bool, live_result: bool) -> Contract {
+    Contract {
+        effect,
+        live_receiver,
+        live_result,
+    }
+}
+
+const READS: Contract = contract(Effect::Reads, false, false);
+const READS_LIVE: Contract = contract(Effect::Reads, true, false);
+const DRAWS: Contract = contract(Effect::Draws, false, false);
+const DRAWS_LIVE: Contract = contract(Effect::Draws, true, false);
+// A component write's events arrive next frame, and `queue_free` frees at its end.
+const CHANGES: Contract = contract(Effect::Changes, false, false);
+const CHANGES_LIVE: Contract = contract(Effect::Changes, true, false);
+const CHANGES_ADDED: Contract = contract(Effect::Changes, false, true);
+const FREES: Contract = contract(Effect::Frees, false, false);
+const CALLS: Contract = contract(Effect::Calls, false, false);
 
 const fn op(
     name: &'static str,
+    contract: Contract,
     acts_on: &'static [&'static str],
     signature: &'static str,
     doc: &'static str,
@@ -53,72 +84,73 @@ const fn op(
         signature,
         doc,
         call,
+        contract,
     }
 }
 
 /// Every node operation, in one list.
 #[rustfmt::skip]
 pub const NODE_OPS: &[NodeOp] = &[
-    op("is_valid", &[], "() -> bool", "Whether the node is still in the world; false rather than an error when the value is not a node.", is_valid),
-    op("name", &[], "() -> string", "The node's own name, empty when it carries none.", name),
-    op("set_name", &[], "(name: string)", "Rename the node, doing nothing when it carries no name.", set_name),
-    op("path", &[], "() -> string", "The node's slash-separated path, built by climbing parents from the node up to the root.", path),
-    op("global_position", &["transform"], "() -> vec3", "The node's position in world space, as of the last transform sync.", global_position),
-    op("global_rotation_euler", &["transform"], "() -> vec3", "The node's world rotation as euler angles in radians, as of the last transform sync.", global_rotation_euler),
-    op("global_scale", &["transform"], "() -> vec3", "The node's scale in world space, as of the last transform sync.", global_scale),
-    op("set_global_position", &["transform"], "(point: vec3)", "Put the node at a world point, Godot's `global_position = point`: it writes the `position` that lands there under its parent's pose as of the last transform sync, so `global_position` reads the point once the next sync has run. An axis a zero scale above flattens, or a point that is not finite, keeps the node's own coordinate.", set_global_position),
-    op("look_at", &["transform"], "(point: vec3)", "Turn the node so its -z, the way a camera and a light face, points at a world point, with +y up. It faces from where its `position` puts it now, under its parent's pose as of the last transform sync.", look_at),
-    op("get_node", &[], "(path: string) -> node", "The node at an `A/B/C` path relative to this one, `..` climbing to the parent, a leading `/` starting from the root and `%Name` the node this one's scene marks `unique = true` as `Name`; nil when nothing matches.", get_node),
-    op("add_child", &[], "(name: string) -> node", "Create a named child node under this one and return it.", add_child),
-    op("parent", &[], "() -> node", "The node's parent, nil at the root.", parent),
-    op("children", &[], "() -> [node]", "The node's direct children, an empty list when it has none.", children),
-    op("set_parent", &[], "(parent: node)", "Move the node under another, keeping where it is in the world; an error for a cycle or a dead parent.", set_parent),
-    op("sibling_index", &[], "() -> int", "Where the node sits among its parent's children, counting from zero; 0 at the root.", sibling_index),
-    op("set_sibling_index", &[], "(index: int)", "Move the node to that place among its siblings, clamped to the end. Order is draw order in a `row` or a `column`, and tree order in the digest.", set_sibling_index),
-    op("set_component", &[], "(component: string, params: any)", "Give the node the named component, built from the given table over the component's schema defaults. Every property the table leaves out goes back to its default; `patch_component` is the one that changes a property and leaves the rest. A script hears every write to the scene, this one and a node added, freed, renamed or moved, with `events::listen(this.node, \"changed\")`, as `on_changed(entries)` at the top of the next frame.", set_component),
-    op("patch_component", &[], "(component: string, params: any) -> bool", "Change the properties the table names and leave the rest of the component where they were. On a node without the component this adds it, the schema defaults being what it currently holds. Answers whether the component took the values: one it refuses goes to the log with its reason, and the script goes on. A component or property nothing has, or a node that is gone, is an error.", patch_component),
-    op("set_state", &["states"], "(state: string)", "Put the node in one of its `states`: the state's table is patched over the components it names, and `on_state_changed(from, to)` follows. A node already in that state is left alone.", go_to_state),
-    op("remove_component", &[], "(component: string)", "Take the named component off the node.", remove_component),
-    op("get_component", &[], "(component: string) -> any", "The named component's properties as a table, nil when the node does not carry it.", get_component),
-    op("component_property", &[], "(component: string, property: string) -> any", "One property of the named component, nil when the node does not carry it: what a caller reading a single value should ask for.", component_property),
-    op("has_component", &[], "(component: string) -> bool", "Whether the node carries the named component.", has_component),
-    op("component_names", &[], "() -> [string]", "The names of every component on the node.", component_names),
-    op("stable_id", &[], "() -> string", "The node's stable id: what a scene file declared, or what it was given when it was spawned. Survives rename and reparent, which a path does not.", stable_id),
-    op("descendants", &[], "() -> [node]", "Every node under this one, in tree order, the node itself excluded.", descendants),
-    op("script_path", &[], "() -> string", "The path of the script the node names, nil when it names none; named whether or not it runs.", script_path),
-    op("overrides", &[], "() -> any", "What the node changes of what the prefab that built it asks: a table by component of the properties it sets differently, and its script's under `script`. Empty for a node no prefab built.", overrides),
-    op("script_props", &[], "() -> any", "What the node sets over its script's exported defaults, as a table; empty when it sets nothing.", script_props),
-    op("set_script", &[], "(path: string?, props: any)", "Name the node's script and what it sets, without running it: what a scene's `script` key says and `attach_script` also starts. Nil takes the script off.", set_script),
-    op("instance", &[], "() -> string?", "The prefab file the node instances, nil when it instances none.", instance),
-    op("has_method", &[], "(method: string) -> bool", "Whether the node's script declares this method, so a caller can tell \"no handler\" from \"a handler that answered nothing\".", has_method),
-    op("script_field", &[], "(name: string) -> any", "A member the node's script instance holds, read by another script: GDScript's `node.speed`. Nil for no script or no such member.", script_field),
-    op("call", &[], "(method: string, arg1: any, arg2: any, arg3: any, arg4: any) -> any", "Call a method on the node's script and return what it gives back; nil when there is no such script or method.", call),
-    op("call_async", &[], "(method: string, arg1: any, arg2: any, arg3: any, arg4: any) -> int", "Call a method that may suspend, and get a token `task.wait` resumes with its result once it returns: `task::wait(door.call_async(\"open\")).await`, a GDScript `await door.open()`.", call_async),
-    op("emit", &[], "(name: string, payload: any)", "Emit an event from this node, delivered at the top of the next frame to whoever subscribed to `name` on this node, and to whoever subscribed to `name` from anyone. `call` is the twin that reaches one known script, now.", emit),
-    op("attach_script", &[], "(path: string, props: any)", "Attach the script at a path, with an optional table overriding what the script exports.", attach_script),
-    op("detach_script", &[], "()", "Drop the script instance on this node, so no further lifecycle call reaches it; the node and its components stay.", detach_script),
-    op("queue_free", &[], "()", "Destroy the node and its subtree at the end of the frame.", queue_free),
-    op("free", &[], "()", "Destroy the node and its subtree now, scripts detached first: what a tool editing a scene does, where no script of the subtree is running. A game frees with `queue_free`.", free),
-    op("authored", &[], "(component: string) -> any", "The component as a save writes it: every property it holds, an inline asset as its definition, a colour as `#rrggbb` where it is one, and no read-only property. Nil when the node does not carry it.", authored),
-    op("visible", &[], "() -> bool", "Whether the node itself is set to draw; an ancestor may still hide it.", visible),
-    op("set_visible", &[], "(on: bool)", "Show or hide the node and everything under it, emitting `visibility_changed` with the new value when the flag moves. Physics is untouched: a hidden collider still collides.", set_visible),
-    op("visible_in_tree", &[], "() -> bool", "What the renderer sees: false when the node or any ancestor is hidden.", visible_in_tree),
-    op("tint", &[], "() -> color", "The node's own tint as r, g, b, a channel floats; an ancestor's multiplies into it on the way to the screen.", tint),
-    op("set_tint", &[], "(color: Color)", "Multiply a colour into everything the node and its subtree draw, alpha included, one meaning untinted. A renderable's own `color` is the node's alone; this is the one that inherits.", set_tint),
-    op("effective_tint", &[], "() -> color", "What the renderer multiplies by: this node's tint with every ancestor's folded in.", effective_tint),
-    op("overlay", &[], "() -> color", "The node's own overlay colour as r, g, b, a channel floats; transparent black lays nothing over.", overlay),
-    op("set_overlay", &[], "(color: Color)", "Lay a colour over every pixel the node and its subtree draw, mixing its colour `a` of the way toward it and keeping its alpha, as a canvas fills `source-atop`: `Color(1.0, 0.78, 0.24, 0.6)` gilds a sprite's opaque pixels at 60 %. An ancestor's lays over the node's. Transparent black lays nothing.", set_overlay),
-    op("effective_overlay", &[], "() -> color", "What the renderer lays over: this node's overlay with every ancestor's laid over it, as one colour.", effective_overlay),
-    op("material", &[], "() -> string", "The `material` asset the node names itself, empty when it takes its parent's.", material),
-    op("z_index", &[], "() -> int", "The node's own draw layer, added to its parent's unless set absolute.", z_index),
-    op("set_z_index", &[], "(z: int, relative: bool?)", "Put the node and its subtree on a draw layer: higher draws later. It adds to the parent's layer unless `relative` is false, which makes it absolute.", set_z_index),
-    op(crate::process::KEY, &[], "() -> string", "When this node ticks: \"inherit\", \"pausable\", \"always\" or \"disabled\". \"inherit\" is the default and takes the nearest ancestor's answer.", process),
-    op("set_process", &[], "(mode: string)", "Set when the node and its subtree tick. \"always\" runs through a pause, which is what a pause menu is; \"disabled\" never runs; \"inherit\" goes back to the parent's. Physics is one world and is held whole by a pause whatever this says.", set_process),
-    op("reset_interpolation", &[], "()", "Throw away the poses the node was blending and start again from where it is, so a teleport does not streak across the level. `physics3d.teleport` and `physics2d.teleport` call it for you.", reset_interpolation),
-    op("tags", &[], "() -> [string]", "The names the node is filed under, sorted.", tags),
-    op("has_tag", &[], "(tag: string) -> bool", "Whether the node is filed under a name.", has_tag),
-    op("add_tag", &[], "(tag: string)", "File the node under a name; `scene.tagged` finds it from then on.", add_tag),
-    op("remove_tag", &[], "(tag: string)", "Take a name off the node; a name it never had is left alone.", remove_tag),
+    op("is_valid", READS, &[], "() -> bool", "Whether the node is still in the world; false rather than an error when the value is not a node.", is_valid),
+    op("name", READS, &[], "() -> string", "The node's own name, empty when it carries none.", name),
+    op("set_name", CHANGES_LIVE, &[], "(name: string)", "Rename the node, doing nothing when it carries no name.", set_name),
+    op("path", READS, &[], "() -> string", "The node's slash-separated path, built by climbing parents from the node up to the root.", path),
+    op("global_position", READS_LIVE, &["transform"], "() -> vec3", "The node's position in world space, as of the last transform sync.", global_position),
+    op("global_rotation_euler", READS_LIVE, &["transform"], "() -> vec3", "The node's world rotation as euler angles in radians, as of the last transform sync.", global_rotation_euler),
+    op("global_scale", READS_LIVE, &["transform"], "() -> vec3", "The node's scale in world space, as of the last transform sync.", global_scale),
+    op("set_global_position", CHANGES_LIVE, &["transform"], "(point: vec3)", "Put the node at a world point, Godot's `global_position = point`: it writes the `position` that lands there under its parent's pose as of the last transform sync, so `global_position` reads the point once the next sync has run. An axis a zero scale above flattens, or a point that is not finite, keeps the node's own coordinate.", set_global_position),
+    op("look_at", CHANGES_LIVE, &["transform"], "(point: vec3)", "Turn the node so its -z, the way a camera and a light face, points at a world point, with +y up. It faces from where its `position` puts it now, under its parent's pose as of the last transform sync.", look_at),
+    op("get_node", READS, &[], "(path: string) -> node", "The node at an `A/B/C` path relative to this one, `..` climbing to the parent, a leading `/` starting from the root and `%Name` the node this one's scene marks `unique = true` as `Name`; nil when nothing matches.", get_node),
+    op("add_child", CHANGES_ADDED, &[], "(name: string) -> node", "Create a named child node under this one and return it.", add_child),
+    op("parent", READS, &[], "() -> node", "The node's parent, nil at the root.", parent),
+    op("children", READS, &[], "() -> [node]", "The node's direct children, an empty list when it has none.", children),
+    op("set_parent", CHANGES_LIVE, &[], "(parent: node)", "Move the node under another, keeping where it is in the world; an error for a cycle or a dead parent.", set_parent),
+    op("sibling_index", READS, &[], "() -> int", "Where the node sits among its parent's children, counting from zero; 0 at the root.", sibling_index),
+    op("set_sibling_index", CHANGES, &[], "(index: int)", "Move the node to that place among its siblings, clamped to the end. Order is draw order in a `row` or a `column`, and tree order in the digest.", set_sibling_index),
+    op("set_component", CHANGES_LIVE, &[], "(component: string, params: any)", "Give the node the named component, built from the given table over the component's schema defaults. Every property the table leaves out goes back to its default; `patch_component` is the one that changes a property and leaves the rest. A script hears every write to the scene, this one and a node added, freed, renamed or moved, with `events::listen(this.node, \"changed\")`, as `on_changed(entries)` at the top of the next frame.", set_component),
+    op("patch_component", CHANGES_LIVE, &[], "(component: string, params: any) -> bool", "Change the properties the table names and leave the rest of the component where they were. On a node without the component this adds it, the schema defaults being what it currently holds. Answers whether the component took the values: one it refuses goes to the log with its reason, and the script goes on. A component or property nothing has, or a node that is gone, is an error.", patch_component),
+    op("set_state", CHANGES, &["states"], "(state: string)", "Put the node in one of its `states`: the state's table is patched over the components it names, and `on_state_changed(from, to)` follows. A node already in that state is left alone.", go_to_state),
+    op("remove_component", CHANGES_LIVE, &[], "(component: string)", "Take the named component off the node.", remove_component),
+    op("get_component", READS, &[], "(component: string) -> any", "The named component's properties as a table, nil when the node does not carry it.", get_component),
+    op("component_property", READS, &[], "(component: string, property: string) -> any", "One property of the named component, nil when the node does not carry it: what a caller reading a single value should ask for.", component_property),
+    op("has_component", READS, &[], "(component: string) -> bool", "Whether the node carries the named component.", has_component),
+    op("component_names", READS, &[], "() -> [string]", "The names of every component on the node.", component_names),
+    op("stable_id", READS, &[], "() -> string", "The node's stable id: what a scene file declared, or what it was given when it was spawned. Survives rename and reparent, which a path does not.", stable_id),
+    op("descendants", READS, &[], "() -> [node]", "Every node under this one, in tree order, the node itself excluded.", descendants),
+    op("script_path", READS, &[], "() -> string", "The path of the script the node names, nil when it names none; named whether or not it runs.", script_path),
+    op("overrides", READS, &[], "() -> any", "What the node changes of what the prefab that built it asks: a table by component of the properties it sets differently, and its script's under `script`. Empty for a node no prefab built.", overrides),
+    op("script_props", READS, &[], "() -> any", "What the node sets over its script's exported defaults, as a table; empty when it sets nothing.", script_props),
+    op("set_script", CALLS, &[], "(path: string?, props: any)", "Name the node's script and what it sets, without running it: what a scene's `script` key says and `attach_script` also starts. Nil takes the script off.", set_script),
+    op("instance", READS, &[], "() -> string?", "The prefab file the node instances, nil when it instances none.", instance),
+    op("has_method", READS, &[], "(method: string) -> bool", "Whether the node's script declares this method, so a caller can tell \"no handler\" from \"a handler that answered nothing\".", has_method),
+    op("script_field", READS, &[], "(name: string) -> any", "A member the node's script instance holds, read by another script: GDScript's `node.speed`. Nil for no script or no such member.", script_field),
+    op("call", CALLS, &[], "(method: string, arg1: any, arg2: any, arg3: any, arg4: any) -> any", "Call a method on the node's script and return what it gives back; nil when there is no such script or method.", call),
+    op("call_async", CALLS, &[], "(method: string, arg1: any, arg2: any, arg3: any, arg4: any) -> int", "Call a method that may suspend, and get a token `task.wait` resumes with its result once it returns: `task::wait(door.call_async(\"open\")).await`, a GDScript `await door.open()`.", call_async),
+    op("emit", CHANGES, &[], "(name: string, payload: any)", "Emit an event from this node, delivered at the top of the next frame to whoever subscribed to `name` on this node, and to whoever subscribed to `name` from anyone. `call` is the twin that reaches one known script, now.", emit),
+    op("attach_script", CALLS, &[], "(path: string, props: any)", "Attach the script at a path, with an optional table overriding what the script exports.", attach_script),
+    op("detach_script", CALLS, &[], "()", "Drop the script instance on this node, so no further lifecycle call reaches it; the node and its components stay.", detach_script),
+    op("queue_free", CHANGES, &[], "()", "Destroy the node and its subtree at the end of the frame.", queue_free),
+    op("free", FREES, &[], "()", "Destroy the node and its subtree now, scripts detached first: what a tool editing a scene does, where no script of the subtree is running. A game frees with `queue_free`.", free),
+    op("authored", READS, &[], "(component: string) -> any", "The component as a save writes it: every property it holds, an inline asset as its definition, a colour as `#rrggbb` where it is one, and no read-only property. Nil when the node does not carry it.", authored),
+    op("visible", READS_LIVE, &[], "() -> bool", "Whether the node itself is set to draw; an ancestor may still hide it.", visible),
+    op("set_visible", DRAWS_LIVE, &[], "(on: bool)", "Show or hide the node and everything under it, emitting `visibility_changed` with the new value when the flag moves. Physics is untouched: a hidden collider still collides.", set_visible),
+    op("visible_in_tree", READS, &[], "() -> bool", "What the renderer sees: false when the node or any ancestor is hidden.", visible_in_tree),
+    op("tint", READS_LIVE, &[], "() -> color", "The node's own tint as r, g, b, a channel floats; an ancestor's multiplies into it on the way to the screen.", tint),
+    op("set_tint", DRAWS_LIVE, &[], "(color: Color)", "Multiply a colour into everything the node and its subtree draw, alpha included, one meaning untinted. A renderable's own `color` is the node's alone; this is the one that inherits.", set_tint),
+    op("effective_tint", READS, &[], "() -> color", "What the renderer multiplies by: this node's tint with every ancestor's folded in.", effective_tint),
+    op("overlay", READS_LIVE, &[], "() -> color", "The node's own overlay colour as r, g, b, a channel floats; transparent black lays nothing over.", overlay),
+    op("set_overlay", DRAWS_LIVE, &[], "(color: Color)", "Lay a colour over every pixel the node and its subtree draw, mixing its colour `a` of the way toward it and keeping its alpha, as a canvas fills `source-atop`: `Color(1.0, 0.78, 0.24, 0.6)` gilds a sprite's opaque pixels at 60 %. An ancestor's lays over the node's. Transparent black lays nothing.", set_overlay),
+    op("effective_overlay", READS, &[], "() -> color", "What the renderer lays over: this node's overlay with every ancestor's laid over it, as one colour.", effective_overlay),
+    op("material", READS_LIVE, &[], "() -> string", "The `material` asset the node names itself, empty when it takes its parent's.", material),
+    op("z_index", READS_LIVE, &[], "() -> int", "The node's own draw layer, added to its parent's unless set absolute.", z_index),
+    op("set_z_index", DRAWS_LIVE, &[], "(z: int, relative: bool?)", "Put the node and its subtree on a draw layer: higher draws later. It adds to the parent's layer unless `relative` is false, which makes it absolute.", set_z_index),
+    op(crate::process::KEY, READS, &[], "() -> string", "When this node ticks: \"inherit\", \"pausable\", \"always\" or \"disabled\". \"inherit\" is the default and takes the nearest ancestor's answer.", process),
+    op("set_process", CHANGES, &[], "(mode: string)", "Set when the node and its subtree tick. \"always\" runs through a pause, which is what a pause menu is; \"disabled\" never runs; \"inherit\" goes back to the parent's. Physics is one world and is held whole by a pause whatever this says.", set_process),
+    op("reset_interpolation", DRAWS, &[], "()", "Throw away the poses the node was blending and start again from where it is, so a teleport does not streak across the level. `physics3d.teleport` and `physics2d.teleport` call it for you.", reset_interpolation),
+    op("tags", READS, &[], "() -> [string]", "The names the node is filed under, sorted.", tags),
+    op("has_tag", READS, &[], "(tag: string) -> bool", "Whether the node is filed under a name.", has_tag),
+    op("add_tag", CHANGES_LIVE, &[], "(tag: string)", "File the node under a name; `scene.tagged` finds it from then on.", add_tag),
+    op("remove_tag", CHANGES_LIVE, &[], "(tag: string)", "Take a name off the node; a name it never had is left alone.", remove_tag),
 ];
 
 /// Register every node operation into a binding group as a free function.
@@ -131,7 +163,14 @@ pub fn install_node_api(m: &mut Module<Engine>) {
     );
     for op in NODE_OPS {
         m.describe(&[(op.name, op.acts_on, op.signature, op.doc)]);
-        m.function_raw(op.name, Box::new(op.call));
+        let registered = m.function_raw(op.name, Box::new(op.call));
+        registered.effect(op.contract.effect);
+        if op.contract.live_receiver {
+            registered.live_receiver();
+        }
+        if op.contract.live_result {
+            registered.live_result();
+        }
     }
 }
 

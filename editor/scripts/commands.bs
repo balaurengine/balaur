@@ -120,8 +120,10 @@ pub fn all(state: &mut editor::State) -> [Command] {
 pub fn shell(state: &mut editor::State) -> [Command] {
     let list: [Command] = [];
     let spaces = defs::workspaces();
-    for index in 0..spaces.len() {
-        list.push(entry("{WORKSPACE}{index + 1}", spaces[index].name + " workspace", spaces[index].icon));
+    let number = 0;
+    for space in spaces {
+        number += 1;
+        list.push(entry("{WORKSPACE}{number}", space.name + " workspace", space.icon));
     }
     for item in shell_commands(state) {
         list.push(item);
@@ -273,7 +275,7 @@ pub fn live(state: &mut editor::State, id: str) -> bool {
         OPEN_SCRIPT | DETACH_SCRIPT | FORMAT | DEFINITION | RENAME_SYMBOL | REPLACE => model::script_rel(found) != nil,
         ADD_BONE | APPLY_REST | OVERWRITE_REST | MIRROR_RIG_X | MIRROR_RIG_Y | command::RAGDOLL => rig::bone_count(state, state.selected) > 0,
         TRACE_POLYGON | SYNC_BONES | MIRROR_VERTICES_X | MIRROR_VERTICES_Y | CLEAR_POLYGONS | KEY_DEFORM | CLEAR_DEFORM => polygon::target(found) != nil,
-        SPRITE_TO_POLYGON => model::is_2d(state) && found.has_component(component::SPRITE),
+        SPRITE_TO_POLYGON => model::is_2d(state) && found.is_valid() && found.has_component(component::SPRITE),
         command::POPULATE => model::has_selection(state) && populate::component(found) != nil,
         // A tab has no folder picker and nowhere to write a template.
         OPEN_PROJECT => !manager::in_tab(),
@@ -313,7 +315,11 @@ pub fn key_names() -> [str] {
 }
 
 fn key_rows() -> any {
-    util::list_or_empty(scene::root().get_node(KEYS).component_property(SHORTCUTS, fields::ROWS))
+    let keys = scene::root().get_node(KEYS);
+    if !keys.is_valid() {
+        return [];
+    }
+    util::list_or_empty(keys.component_property(SHORTCUTS, fields::ROWS))
 }
 
 // Each command's first chord, by the name its row runs: a shifted key is
@@ -462,7 +468,11 @@ fn run_more(state: &mut editor::State, id: str) {
 fn run_node(state: &mut editor::State, id: str) {
     match id {
         ADD_BONE => {
-            let at = model::selected_node(state).transform.global_position();
+            let selected = model::selected_node(state);
+            if !selected.is_valid() {
+                return;
+            }
+            let at = selected.transform.global_position();
             rig::add_bone(state, state.selected, at.x, at.y + 1.0);
         }
         APPLY_REST => { rig::apply_rest(state); }
@@ -501,6 +511,10 @@ fn run_with_argument(state: &mut editor::State, id: str) {
         polymirror::mirror(state, id.slice(16, id.len()));
     } else if id.starts_with("align:") {
         let parts = id.split(":");
+        if parts.len() < 3 {
+            log::warn("commands: {id} names no axis and edge to align");
+            return;
+        }
         arrange::align(state, parts[1].parse_int(), parts[2]);
     } else if id.starts_with("distribute:") {
         arrange::distribute(state, id.slice(11, id.len()).parse_int());
@@ -513,9 +527,11 @@ fn run_with_argument(state: &mut editor::State, id: str) {
 fn workspace(state: &mut editor::State, id: str) {
     let number = id.slice(WORKSPACE.len(), id.len()).parse_int();
     let workspaces = defs::workspaces();
-    for index in 0..workspaces.len() {
-        if index + 1 == number {
-            shell::set_workspace(state, workspaces[index].id);
+    let at = 0;
+    for space in workspaces {
+        at += 1;
+        if at == number {
+            shell::set_workspace(state, space.id);
         }
     }
 }

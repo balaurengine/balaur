@@ -56,9 +56,11 @@ pub fn toggle(state: &mut editor::State, row: int) {
     let selected_rows = state.selected_rows;
     let at = util::int_position(selected_rows, row);
     if at != nil {
-        if selected_rows.len() > 1 {
-            selected_rows.remove(at.unwrap());
-            state.selected = selected_rows[0];
+        let index = at.unwrap();
+        if selected_rows.len() > 1 && index >= 0 && index < selected_rows.len() {
+            let first = if index == 0 { selected_rows[1] } else { selected_rows[0] };
+            selected_rows.remove(index);
+            state.selected = first;
         }
     } else {
         selected_rows.insert(0, row);
@@ -120,11 +122,14 @@ pub fn clamp(state: &mut editor::State) {
             rows.push(row);
         }
     }
+    let first = util::int_max(0, util::int_min(state.selected, state.nodes.len() - 1));
     if rows.len() == 0 {
-        rows = [util::int_max(0, util::int_min(state.selected, state.nodes.len() - 1))];
+        rows = [first];
+    } else {
+        first = rows[0];
     }
     state.selected_rows = rows;
-    state.selected = rows[0];
+    state.selected = first;
     signals::selected(state);
 }
 
@@ -186,13 +191,15 @@ pub fn snapshot(state: editor::State) -> [RootPose] {
         if is_locked(state, row) || !found.is_valid() {
             continue;
         }
+        let position = found.transform.position;
+        let world = found.transform.global_position();
         out.push(RootPose {
             index: row,
-            position: util::xyz(found.transform.position),
+            position: util::xyz(position),
             // A node with no transform is drawn at identity, so it scales from one.
             scale: model::transform_part(found, animation::PROPERTY_SCALE, [1.0, 1.0, 1.0]),
             rotation: model::transform_part(found, animation::PROPERTY_ROTATION_EULER, [0.0, 0.0, 0.0]),
-            world: util::xyz(found.transform.global_position()),
+            world: util::xyz(world),
         });
     }
     out
@@ -200,7 +207,8 @@ pub fn snapshot(state: editor::State) -> [RootPose] {
 
 /// Each axis to the nearest multiple of `step`, for the Snap chip.
 internal fn snapped(position: [float], step: float) -> [float] {
-    [math::round(position[0] / step) * step, math::round(position[1] / step) * step, math::round(position[2] / step) * step]
+    let at = util::as_vec3(position);
+    [math::round(at.x / step) * step, math::round(at.y / step) * step, math::round(at.z / step) * step]
 }
 
 /// Offset every row in a snapshot by one world delta. `snap_to` rounds the
@@ -219,12 +227,14 @@ pub fn move_by(state: &mut editor::State, snap: [RootPose], delta: [float], snap
 /// the same amount so a set scales as one body.
 pub fn scale_by(state: &mut editor::State, snap: [RootPose], factors: [float], pivot: [float]) {
     let many = snap.len() > 1;
+    let by = util::as_vec3(factors);
     for entry in snap {
-        let scaled = [entry.scale[0] * factors[0], entry.scale[1] * factors[1], entry.scale[2] * factors[2]];
-        let parts = rig::Parts { position: [], rotation_euler: [], scale: scaled };
+        let size = util::as_vec3(entry.scale);
+        let parts = rig::Parts { position: [], rotation_euler: [], scale: [size.x * by.x, size.y * by.y, size.z * by.z] };
         if many {
             let offset = util::vector_subtract(entry.world, pivot);
-            let moved = [offset[0] * factors[0], offset[1] * factors[1], offset[2] * factors[2]];
+            let away = util::as_vec3(offset);
+            let moved = [away.x * by.x, away.y * by.y, away.z * by.z];
             parts.position = util::vector_add(entry.position, util::vector_subtract(moved, offset));
         }
         model::set_transform(state, entry.index, parts);
@@ -267,9 +277,18 @@ pub fn spin(state: &mut editor::State, axis: int, angle: float) {
         if is_locked(state, row) || !found.is_valid() {
             continue;
         }
-        let rotation = util::xyz(found.transform.rotation_euler);
-        rotation[axis] = rotation[axis] + angle;
-        model::set_transform(state, row, rig::Parts { position: [], rotation_euler: rotation, scale: [] });
+        let rotation = found.transform.rotation_euler;
+        if axis == 0 {
+            rotation.x += angle;
+        } else if axis == 1 {
+            rotation.y += angle;
+        } else if axis == 2 {
+            rotation.z += angle;
+        } else {
+            log::warn("selection: no axis {axis} to spin about");
+            return;
+        }
+        model::set_transform(state, row, rig::Parts { position: [], rotation_euler: util::xyz(rotation), scale: [] });
     }
 }
 
@@ -280,8 +299,8 @@ pub fn grow(state: &mut editor::State, factor: float, planar: bool) {
         if is_locked(state, row) || !found.is_valid() {
             continue;
         }
-        let scale = model::transform_part(found, animation::PROPERTY_SCALE, [1.0, 1.0, 1.0]);
-        let depth = if planar { scale[2] } else { scale[2] * factor };
-        model::set_transform(state, row, rig::Parts { position: [], rotation_euler: [], scale: [scale[0] * factor, scale[1] * factor, depth] });
+        let scale = util::as_vec3(model::transform_part(found, animation::PROPERTY_SCALE, [1.0, 1.0, 1.0]));
+        let depth = if planar { scale.z } else { scale.z * factor };
+        model::set_transform(state, row, rig::Parts { position: [], rotation_euler: [], scale: [scale.x * factor, scale.y * factor, depth] });
     }
 }

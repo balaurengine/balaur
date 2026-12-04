@@ -13,34 +13,61 @@ impl Sheet {
     pub fn init() {
         let source = scene::root().get_node("Editor");
         self.editor = source.script;
+        if self.editor == nil {
+            log::warn("sheet: the Editor node has no script");
+        }
         events::listen(self.node, "sheet_changed", source);
     }
 
     pub fn on_sheet_changed(_change: any) {
-        self.editor.unwrap().sheet_fill();
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        editor.unwrap().sheet_fill();
     }
 
     pub fn closed() {
-        self.editor.unwrap().sheet_closed();
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        editor.unwrap().sheet_closed();
     }
 
     pub fn close_pressed(_value: any, _node: Node) {
-        self.editor.unwrap().sheet_close();
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        editor.unwrap().sheet_close();
     }
 
     /// A page of the sidebar picked.
     pub fn side_picked(value: any) {
-        self.editor.unwrap().sheet_side_picked(value.as_str());
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        editor.unwrap().sheet_side_picked(value.as_str());
         self.refill();
     }
 
     /// What was typed in the sidebar's search.
     pub fn side_searched(value: any) {
-        self.editor.unwrap().sheet_side_searched(value.as_str());
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        editor.unwrap().sheet_side_searched(value.as_str());
         self.refill();
     }
 
     pub fn refill() {
-        self.editor.unwrap().sheet_fill();
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        editor.unwrap().sheet_fill();
     }
 }

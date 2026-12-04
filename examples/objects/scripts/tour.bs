@@ -4,10 +4,13 @@
 
 const FLAT: str = "flat";
 const SHOTS: str = "shots";
+const CAMERA: str = "Camera";
+const FLAT_LAYER: str = "Layer2D/Flat";
+const FLAT_SCENE: str = "scenes/flat.toml";
 
 pub class Tour {
     node: Node,
-    root: Node,
+    camera: Node,
     clock: float,
     frame: int,
     at: int,
@@ -16,20 +19,20 @@ pub class Tour {
 
 pub struct Pose {
     slug: str,
-    eye: [float],
-    at: [float],
+    eye: Vec3,
+    at: Vec3,
 }
 
 fn POSES() -> [Pose] {
     [
-        Pose { slug: "overview", eye: [0.0, 16.0, 18.0], at: [0.0, 0.5, -16.0] },
-        Pose { slug: "primitives", eye: [0.0, 3.6, 10.0], at: [0.0, 0.8, 0.0] },
-        Pose { slug: "paths", eye: [0.0, 3.6, -2.0], at: [0.0, 0.9, -12.0] },
-        Pose { slug: "booleans", eye: [0.0, 3.6, -14.0], at: [0.0, 0.9, -24.0] },
-        Pose { slug: "multimesh", eye: [1.0, 3.6, -26.0], at: [1.0, 0.4, -36.0] },
-        Pose { slug: "text", eye: [0.0, 3.0, -39.5], at: [0.0, 0.9, -48.0] },
+        Pose { slug: "overview", eye: vec3(0.0, 16.0, 18.0), at: vec3(0.0, 0.5, -16.0) },
+        Pose { slug: "primitives", eye: vec3(0.0, 3.6, 10.0), at: vec3(0.0, 0.8, 0.0) },
+        Pose { slug: "paths", eye: vec3(0.0, 3.6, -2.0), at: vec3(0.0, 0.9, -12.0) },
+        Pose { slug: "booleans", eye: vec3(0.0, 3.6, -14.0), at: vec3(0.0, 0.9, -24.0) },
+        Pose { slug: "multimesh", eye: vec3(1.0, 3.6, -26.0), at: vec3(1.0, 0.4, -36.0) },
+        Pose { slug: "text", eye: vec3(0.0, 3.0, -39.5), at: vec3(0.0, 0.9, -48.0) },
         // Past the end of the ground: an empty backdrop for the 2D layer.
-        Pose { slug: FLAT, eye: [0.0, 3.0, 40.0], at: [0.0, 1.0, 50.0] },
+        Pose { slug: FLAT, eye: vec3(0.0, 3.0, 40.0), at: vec3(0.0, 1.0, 50.0) },
     ]
 }
 
@@ -42,13 +45,21 @@ const SETTLE: int = 12;
 
 impl Tour {
     pub fn init() {
-        self.root = self.node.parent();
+        let root = self.node.parent();
+        if root.is_valid() {
+            self.camera = root.get_node(CAMERA);
+        }
         self.clock = 0.0;
         self.frame = 0;
         self.at = -1;
         self.shots = "";
         // The 2D layer lives in its own file so the editor keeps this scene 3D.
-        scene::instantiate(fs::read("scenes/flat.toml").unwrap(), self.node);
+        let flat = fs::read(FLAT_SCENE);
+        if flat == nil {
+            log::warn("tour: no {FLAT_SCENE}");
+        } else {
+            scene::instantiate(flat.unwrap(), self.node);
+        }
         for arg in engine::args() {
             let parts = arg.split("=");
             if parts.len() == 2 && parts[0] == SHOTS {
@@ -59,28 +70,43 @@ impl Tour {
 
     // The camera is a node, so it is the node that moves: the camera component
     // reads its own transform every tick, and would undo a bare set_camera.
-    // The scene always has one, so there is nothing to check for here.
     fn look(pose: Pose) {
-        let camera = self.root.get_node("Camera");
-        let e = pose.eye;
-        camera.transform.position = vec3(e[0], e[1], e[2]);
-        camera.transform.look_at(vec3(pose.at[0], pose.at[1], pose.at[2]));
+        let camera = self.camera;
+        let layer = self.node.get_node(FLAT_LAYER);
+        if !camera.is_valid() || !layer.is_valid() {
+            log::warn("tour: no {CAMERA} or no {FLAT_LAYER}");
+            return;
+        }
         // The 2D shapes sit over every 3D view, so only the flat pose shows them.
-        self.node.get_node("Layer2D/Flat").set_visible(pose.slug == FLAT);
+        layer.set_visible(pose.slug == FLAT);
+        camera.transform.position = pose.eye;
+        camera.transform.look_at(pose.at);
     }
 
     pub fn update(dt: float) {
         self.clock += dt;
         self.frame += 1;
+        let poses = POSES();
         if self.at < 0 || self.clock > DWELL {
             self.clock = 0.0;
             self.frame = 0;
-            self.at = (self.at + 1) % POSES().len();
-            self.look(POSES()[self.at]);
+            self.at = after(self.at, poses.len());
+            let pose = poses.get(self.at);
+            if pose != nil {
+                self.look(pose.unwrap());
+            }
         }
-        if self.shots != "" && self.frame == SETTLE {
-            let pose = POSES()[self.at];
-            render::screenshot("{self.shots}/{self.at}-{pose.slug}.png");
+        let shown = poses.get(self.at);
+        if self.shots != "" && self.frame == SETTLE && shown != nil {
+            render::screenshot("{self.shots}/{self.at}-{shown.unwrap().slug}.png");
         }
     }
+}
+
+// The pose after `at`, round to the first again past the last.
+fn after(at: int, count: int) -> int {
+    if count <= 0 {
+        return 0;
+    }
+    (at + 1) % count
 }

@@ -10,7 +10,7 @@
 use std::rc::Rc;
 
 use anyhow::{Result, anyhow};
-use balaur_script::{Module, ScriptHost, StepMode, Value};
+use balaur_script::{Effect, Module, ScriptHost, StepMode, Value};
 
 use balaur_core::engine::Engine;
 use balaur_core::engine_api::{EngineOp, optional_node, text};
@@ -19,46 +19,55 @@ pub const DEBUGGER_OPS: &[EngineOp] = &[
     EngineOp {
         module: "debugger",
         name: "set_breakpoints",
+        effect: Effect::Calls,
         call: set_breakpoints,
     },
     EngineOp {
         module: "debugger",
         name: "breakpoints",
+        effect: Effect::Calls,
         call: breakpoints,
     },
     EngineOp {
         module: "debugger",
         name: "stop_location",
+        effect: Effect::Calls,
         call: paused,
     },
     EngineOp {
         module: "debugger",
         name: "resume",
+        effect: Effect::Calls,
         call: resume,
     },
     EngineOp {
         module: "debugger",
         name: "set_break_on_error",
+        effect: Effect::Calls,
         call: set_break_on_error,
     },
     EngineOp {
         module: "debugger",
         name: "break_on_error",
+        effect: Effect::Calls,
         call: break_on_error,
     },
     EngineOp {
         module: "debugger",
         name: "request_break",
+        effect: Effect::Calls,
         call: request_break,
     },
     EngineOp {
         module: "debugger",
         name: "set_scope",
+        effect: Effect::Calls,
         call: set_scope,
     },
     EngineOp {
         module: "debugger",
         name: "scope",
+        effect: Effect::Calls,
         call: scope,
     },
 ];

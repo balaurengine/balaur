@@ -4,6 +4,7 @@
 
 const HOST: str = "host";
 const JOIN: str = "join";
+const STATUS: str = "Sheet/Status";
 
 pub class Lobby {
     node: Node,
@@ -65,6 +66,6 @@ impl Lobby {
 
     fn say(text: str) {
         log::info(text);
-        self.node.get_node("Sheet/Status").widget.text = text;
+        self.node.get_node(STATUS).widget.text = text;
     }
 }

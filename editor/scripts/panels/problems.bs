@@ -4,6 +4,9 @@
 use editor;
 use signals;
 
+const LIST: str = "List";
+const NOTHING: str = "Nothing";
+
 pub class Problems {
     node: Node,
     editor: editor::Editor?,
@@ -13,6 +16,9 @@ impl Problems {
     pub fn init() {
         let source = scene::root().get_node("Editor");
         self.editor = source.script;
+        if self.editor == nil {
+            log::warn("problems: the Editor node has no script");
+        }
         events::listen(self.node, signals::DOCKS, source);
         for word in [signals::PROBLEMS_CHANGED, signals::OUTLINE] {
             events::listen(self.node, word, source);
@@ -31,7 +37,11 @@ impl Problems {
         let row = node.widget.text;
         node.widget.text = "";
         if row != "" {
-            self.editor.unwrap().problems_pick(row);
+            let editor = self.editor;
+            if editor == nil {
+                return;
+            }
+            editor.unwrap().problems_pick(row);
         }
     }
 
@@ -53,12 +63,16 @@ impl Problems {
     /// Fill what shows from the Editor's answer: on a word that it moved, and
     /// from the dock once it has made this panel visible.
     pub fn refresh() {
-        let view = self.editor.unwrap().problems_view();
-        let patched = self.node.get_node("List");
-        patched.widget_rows.items = view.items;
-        patched.set_visible(view.items.len() > 0);
-        let patched = self.node.get_node("Nothing");
-        patched.set_visible(view.says != "");
-        patched.widget.text = view.says;
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        let view = editor.unwrap().problems_view();
+        let list = self.node.get_node(LIST);
+        let nothing = self.node.get_node(NOTHING);
+        list.widget_rows.items = view.items;
+        list.set_visible(view.items.len() > 0);
+        nothing.set_visible(view.says != "");
+        nothing.widget.text = view.says;
     }
 }

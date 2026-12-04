@@ -207,48 +207,47 @@ fn mouse_camera_3d(state: editor::State, wheel: any, orbiting: bool, panning: bo
     let unit_y = offset_y / distance;
     let unit_z = offset_z / distance;
     let moved = if panning {
-        let axes = slide_axes(state, [unit_x, unit_y, unit_z], want, fov);
-        [
-            target_x + axes[0] * (0.0 - delta_x) + axes[3] * delta_y,
-            target_y + axes[1] * (0.0 - delta_x) + axes[4] * delta_y,
-            target_z + axes[2] * (0.0 - delta_x) + axes[5] * delta_y,
-        ]
+        let axes = slide_axes(state, vec3(unit_x, unit_y, unit_z), want, fov);
+        vec3(
+            target_x + axes.right.x * (0.0 - delta_x) + axes.up.x * delta_y,
+            target_y + axes.right.y * (0.0 - delta_x) + axes.up.y * delta_y,
+            target_z + axes.right.z * (0.0 - delta_x) + axes.up.z * delta_y,
+        )
     } else {
-        [target_x, target_y, target_z]
+        vec3(target_x, target_y, target_z)
     };
-    let new_target_x = moved[0];
-    let new_target_y = moved[1];
-    let new_target_z = moved[2];
+    let new_target_x = moved.x;
+    let new_target_y = moved.y;
+    let new_target_z = moved.z;
     model::set_view_3d(new_target_x + unit_x * want, new_target_y + unit_y * want, new_target_z + unit_z * want, new_target_x, new_target_y, new_target_z);
 }
 
+struct Axes {
+    right: Vec3,
+    up: Vec3,
+}
+
 // Screen right and up in world units, scaled to the world a design pixel
-// covers at the target's depth: six numbers, right then up. The scene draws
-// across the whole window under the docks, so the window's height is the fov's.
-fn slide_axes(state: editor::State, unit: [float], distance: float, fov: any) -> [float] {
-    let unit_x = unit[0];
-    let unit_y = unit[1];
-    let unit_z = unit[2];
-    let right = [unit_z, 0.0, 0.0 - unit_x];
-    let length = math::sqrt(right[0] * right[0] + right[2] * right[2]);
-    let right = if length < 0.0001 { [1.0, 0.0, 0.0] } else { [right[0] / length, 0.0, right[2] / length] };
-    let up = [
-        unit_y * right[2] - unit_z * right[1],
-        unit_z * right[0] - unit_x * right[2],
-        unit_x * right[1] - unit_y * right[0],
-    ];
+// covers at the target's depth. The scene draws across the whole window
+// under the docks, so the window's height is the fov's.
+fn slide_axes(state: editor::State, unit: Vec3, distance: float, fov: float) -> Axes {
     let tall = math::max(state.screen_height, 1.0);
-    let per_pixel = 2.0 * distance * math::tan(math::max(fov.as_float(), 0.01) / 2.0) / tall;
+    let per_pixel = 2.0 * distance * math::tan(math::max(fov, 0.01) / 2.0) / tall;
     let step = per_pixel / logical_per_design();
-    let out = [
-        right[0] * step,
-        right[1] * step,
-        right[2] * step,
-        up[0] * step,
-        up[1] * step,
-        up[2] * step,
-    ];
-    out
+    let axes = screen_axes(unit);
+    Axes { right: scaled(axes.right, step), up: scaled(axes.up, step) }
+}
+
+// Screen right and up as unit vectors, from the view axis and world up.
+fn screen_axes(unit: Vec3) -> Axes {
+    let length = math::sqrt(unit.z * unit.z + unit.x * unit.x);
+    let right = if length < 0.0001 { vec3(1.0, 0.0, 0.0) } else { vec3(unit.z / length, 0.0, (0.0 - unit.x) / length) };
+    let up = vec3(unit.y * right.z - unit.z * right.y, unit.z * right.x - unit.x * right.z, unit.x * right.y - unit.y * right.x);
+    Axes { right: right, up: up }
+}
+
+fn scaled(vector: Vec3, factor: float) -> Vec3 {
+    vec3(vector.x * factor, vector.y * factor, vector.z * factor)
 }
 
 // The 2D camera is a centre and a zoom, so a pinch is the zoom and a drag is
@@ -286,29 +285,21 @@ fn orbit_3d(state: editor::State, scale: float, delta_x: float, delta_y: float) 
     let unit_x = offset_x / distance;
     let unit_y = offset_y / distance;
     let unit_z = offset_z / distance;
-    // Screen right and up in world units, from the view axis and world up.
-    let right = [unit_z, 0.0, -unit_x];
-    let length = math::sqrt(right[0] * right[0] + right[2] * right[2]);
-    let right = if length < 0.0001 { [1.0, 0.0, 0.0] } else { [right[0] / length, 0.0, right[2] / length] };
-    let up = [
-        unit_y * right[2] - unit_z * right[1],
-        unit_z * right[0] - unit_x * right[2],
-        unit_x * right[1] - unit_y * right[0],
-    ];
+    let axes = screen_axes(vec3(unit_x, unit_y, unit_z));
     // The world a design pixel covers at the target's depth, over the whole
     // window the scene draws across: the finger keeps the ground it started on.
     let tall = math::max(state.screen_height, 1.0);
     let per_pixel = 2.0 * want * math::tan(math::max(fov, 0.01) / 2.0) / tall;
     let step = per_pixel / logical_per_design();
-    let new_target_x = target_x + slide(delta_x, delta_y, right, up, step, 0);
-    let new_target_y = target_y + slide(delta_x, delta_y, right, up, step, 1);
-    let new_target_z = target_z + slide(delta_x, delta_y, right, up, step, 2);
+    let new_target_x = target_x + slide(delta_x, delta_y, axes.right.x, axes.up.x, step);
+    let new_target_y = target_y + slide(delta_x, delta_y, axes.right.y, axes.up.y, step);
+    let new_target_z = target_z + slide(delta_x, delta_y, axes.right.z, axes.up.z, step);
     model::set_view_3d(new_target_x + unit_x * want, new_target_y + unit_y * want, new_target_z + unit_z * want, new_target_x, new_target_y, new_target_z);
 }
 
-// One `axis` of a pan: the drag along screen right and up, in world units.
-fn slide(delta_x: float, delta_y: float, right: [float], up: [float], step: float, axis: int) -> float {
-    (0.0 - delta_x) * right[axis] * step + delta_y * up[axis] * step
+// One axis of a pan: the drag along screen right and up, in world units.
+fn slide(delta_x: float, delta_y: float, right: float, up: float, step: float) -> float {
+    (0.0 - delta_x) * right * step + delta_y * up * step
 }
 
 /// steadyum's selection orange.

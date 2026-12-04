@@ -142,7 +142,10 @@ fn picked(state: &mut editor::State, data: any, _value: any) {
 // of them otherwise.
 fn current_of(state: &mut editor::State, id: str, names: [str]) -> str {
     let held = memory(state)["tab:" + id];
-    if held.kind() == types::KIND_STRING && util::contains(names, held.as_str()) { held.as_str() } else { names[0] }
+    if held.kind() == types::KIND_STRING && util::contains(names, held.as_str()) {
+        return held.as_str();
+    }
+    names.get(0).or("")
 }
 
 /// A list of pages down the host's sidebar, the way the settings screen is
@@ -248,7 +251,12 @@ fn mask(text: str) -> str {
     let tail = "";
     for index in 0..4 {
         head = head + chars[index];
-        tail = tail + chars[chars.len() - 4 + index];
+    }
+    let from = chars.len() - 4;
+    for index in 0..chars.len() {
+        if index >= from {
+            tail = tail + chars[index];
+        }
     }
     head + "••••••••" + tail
 }
@@ -261,7 +269,10 @@ fn head_of(text: str, most: int) -> str {
         return text;
     }
     let out = "";
-    for index in 0..most {
+    for index in 0..chars.len() {
+        if index >= most {
+            break;
+        }
         out = out + chars[index];
     }
     out + "…"
@@ -379,11 +390,17 @@ fn put(out: any, keys: [any], now: any) {
     if keys.len() == 0 {
         out[fields::VALUE] = now;
     } else {
-        let at = out[fields::VALUE];
-        for index in 0..keys.len() - 1 {
-            at = if keys[index].kind() == types::KIND_INT { at[keys[index].as_int()] } else { at[keys[index].as_str()] };
-        }
         let last = keys[keys.len() - 1];
+        let depth = keys.len() - 1;
+        let at = out[fields::VALUE];
+        let walked = 0;
+        for key in keys {
+            if walked == depth {
+                break;
+            }
+            at = if key.kind() == types::KIND_INT { at[key.as_int()] } else { at[key.as_str()] };
+            walked += 1;
+        }
         if last.kind() == types::KIND_INT {
             at[last.as_int()] = now;
         } else {
@@ -475,7 +492,8 @@ fn file_rows(state: &mut editor::State, id: str, path: str, rel: str, edit: bool
     let controls = [fold::head(open, rel, icons::ui(icons::SCRIPTFILE), "", 0, path, action)];
     let when = fs::modified_time(path);
     if when != nil {
-        controls.push(ui::Control { kind: ui::WIDGET_LABEL, role: roles::TEXT_CAPTION, text: ago(engine::unix_time() - when.unwrap()) });
+        let modified = when.unwrap();
+        controls.push(ui::Control { kind: ui::WIDGET_LABEL, role: roles::TEXT_CAPTION, text: ago(engine::unix_time() - modified) });
     }
     let reveal: ui::Control = ui::Control { kind: ui::WIDGET_BUTTON, role: roles::CHIP, text: "reveal" };
     controls.push(form::on(reveal, revealed, { project_fields::PATH: path }));

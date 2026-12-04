@@ -27,20 +27,27 @@ const LINEAR: str = "linear";
 /// The rows for the first picked key, with a note of how many are picked;
 /// none while nothing is picked or the Timeline is out of the workspace.
 pub fn rows(state: &mut editor::State) -> [form::Row] {
-    if state.anim.picked.len() == 0 || state.workspace != defs::WORKSPACE_ANIMATION {
+    let chosen = state.anim.picked;
+    if chosen.len() == 0 || state.workspace != defs::WORKSPACE_ANIMATION {
         return [];
     }
+    let pick = chosen[0];
+    if pick.len() < 2 {
+        log::warn("keyrows: a picked key needs a track and a key, got {pick}");
+        return [];
+    }
+    let track_at = pick[0];
+    let key_at = pick[1];
     let definition = anim::definition(state);
     if definition == nil {
         return [];
     }
-    let pick = state.anim.picked[0];
-    let key = animedit::key_at(definition, pick[0], pick[1]);
+    let key = animedit::key_at(definition, track_at, key_at);
     if key == nil {
         return [];
     }
-    let track = anim::tracks(definition)[pick[0]];
-    let data: any = { TRACK: pick[0], KEY: pick[1] };
+    let track = anim::tracks(definition)[track_at];
+    let data: any = { TRACK: track_at, KEY: key_at };
     let picked = state.anim.picked.len();
     let out = [form::heading(if picked > 1 { "KEY · 1 of {picked} picked" } else { "KEY · {anim::track_label(track)}" })];
     out.push(form::Row {

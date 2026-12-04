@@ -13,6 +13,9 @@ impl Refactor {
     pub fn init() {
         let source = scene::root().get_node("Editor");
         self.editor = source.script;
+        if self.editor == nil {
+            log::warn("refactor: the Editor node has no script");
+        }
         self.open = false;
         events::listen(self.node, "refactor_changed", source);
     }
@@ -22,36 +25,58 @@ impl Refactor {
     }
 
     pub fn field_typed(value: any, node: Node) {
-        self.editor.unwrap().refactor_set(node.name(), value.as_str());
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        editor.unwrap().refactor_set(node.name(), value.as_str());
     }
 
     pub fn apply() {
-        self.editor.unwrap().refactor_apply();
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        editor.unwrap().refactor_apply();
     }
 
     pub fn cancel() {
-        self.editor.unwrap().refactor_close();
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        editor.unwrap().refactor_close();
     }
 
     fn refresh() {
-        let view = self.editor.unwrap().refactor_view();
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        let view = editor.unwrap().refactor_view();
         self.node.set_visible(view.open);
         if !view.open {
             self.open = false;
             return;
         }
-        self.node.get_node("Title").widget.text = view.title;
+        let title = self.node.get_node("Title");
+        let from = self.node.get_node("From");
+        let to = self.node.get_node("To");
+        let count = self.node.get_node("Count");
+        let hits = self.node.get_node("Hits");
+        let apply = self.node.get_node("Buttons/Apply");
+        title.widget.text = view.title;
+        count.widget.text = view.count;
+        hits.widget_rows.items = view.hits;
+        apply.widget.enabled = view.ready;
         // The fields' text only as the sheet opens: after that it is what is typed.
         if !self.open {
-            self.node.get_node("From").widget.text = view.from;
-            self.node.get_node("From").widget_field.placeholder = view.from_hint;
-            self.node.get_node("To").widget.text = view.to;
-            self.node.get_node("To").widget_field.placeholder = view.to_hint;
-            ui::set_focus(self.node.get_node(if view.from == "" { "From" } else { "To" }));
+            from.widget.text = view.from;
+            from.widget_field.placeholder = view.from_hint;
+            to.widget.text = view.to;
+            to.widget_field.placeholder = view.to_hint;
+            ui::set_focus(if view.from == "" { from } else { to });
         }
         self.open = true;
-        self.node.get_node("Count").widget.text = view.count;
-        self.node.get_node("Hits").widget_rows.items = view.hits;
-        self.node.get_node("Buttons/Apply").widget.enabled = view.ready;
     }
 }

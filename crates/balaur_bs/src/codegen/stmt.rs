@@ -359,7 +359,6 @@ impl FnGen<'_> {
         let x = self.alloc(&et);
         self.own(&x);
         self.declare(var, x.clone());
-        self.foreach_writes(var, &x, body, pos);
         let esz = self.g.elem_size(&et) as i32;
         let brk = self.open(I::Block(BlockType::Empty));
         let top = self.open(I::Loop(BlockType::Empty));

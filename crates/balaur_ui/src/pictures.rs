@@ -10,7 +10,7 @@ use anyhow::{Result, anyhow};
 use balaur_asset::pixels::MAX_SIDE;
 use balaur_core::Engine;
 use balaur_core::handler::{into_bytes, side_pixels};
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 
 /// What every picture's name starts with: no file a project ships is named
 /// so, since Windows takes no colon in a file's name.
@@ -140,7 +140,8 @@ pub(crate) fn install(m: &mut Module<Engine>) {
             pictures.held.insert(name.clone(), Held::Pixels(pixels));
             Ok(Value::text(name))
         },
-    );
+    )
+    .effect(Effect::External);
     m.function(
         PICTURE_ASYNC,
         |eng: &Engine, (bytes, opts): (Value, Option<Value>)| {
@@ -168,7 +169,8 @@ pub(crate) fn install(m: &mut Module<Engine>) {
         let mut pictures = pictures.borrow_mut();
         pictures.settle();
         Ok(pictures.held.remove(&name).is_some())
-    });
+    })
+    .effect(Effect::External);
 }
 
 #[cfg(test)]

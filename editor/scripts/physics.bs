@@ -120,11 +120,13 @@ pub fn make_collider(state: &mut editor::State, two_d: bool, properties: any, be
 fn patch_beside(state: &mut editor::State, two_d: bool, beside: any) {
     for row in selection::all(state) {
         let found = model::node(state, row);
-        if !found.is_valid() || drawn_mesh(found, two_d) == nil {
+        if drawn_mesh(found, two_d) == nil || !found.is_valid() {
             continue;
         }
         for component in beside.keys() {
-            found.patch_component(component, beside[component]);
+            if !found.patch_component(component, beside[component]) {
+                continue;
+            }
         }
     }
 }

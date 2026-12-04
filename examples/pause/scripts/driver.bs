@@ -42,9 +42,14 @@ impl Driver {
         self.frame = 0;
         self.spin = 0.0;
         render::set_background(color(0.06, 0.07, 0.09, 1.0));
+        let parent = self.node.parent();
+        if !parent.is_valid() {
+            log::warn("driver: no parent to drop the boxes under");
+            return;
+        }
         let n = 0;
         while n < BOXES {
-            drop_box(self.node.parent(), n);
+            drop_box(parent, n);
             n += 1;
         }
     }
@@ -82,15 +87,15 @@ fn label(x: float, y: float, text: str, size: float, color: Color) {
 
 // A square that turns every frame, paused or not: what an `always` subtree
 // looks like from outside.
-fn marker(at: [float], angle: float) {
+fn marker(at: Vec2, angle: float) {
     let r = 0.3;
     let c = math::cos(angle) * r;
     let s = math::sin(angle) * r;
     render::draw_polygon_2d([
-        vec2(at[0] + c - s, at[1] + s + c),
-        vec2(at[0] - c - s, at[1] - s + c),
-        vec2(at[0] - c + s, at[1] - s - c),
-        vec2(at[0] + c + s, at[1] + s - c),
+        vec2(at.x + c - s, at.y + s + c),
+        vec2(at.x - c - s, at.y - s + c),
+        vec2(at.x - c + s, at.y - s - c),
+        vec2(at.x + c + s, at.y + s - c),
     ], WARM());
 }
 
@@ -108,7 +113,7 @@ impl Driver {
             engine::set_time_scale(1.0);
         }
         self.spin += dt * 2.2;
-        marker([-3.6, 3.25], self.spin);
+        marker(vec2(-3.6, 3.25), self.spin);
         let paused = engine::paused();
         let state = if paused {
             "paused"

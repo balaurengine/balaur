@@ -103,9 +103,9 @@ pub fn workspace_docks(id: str) -> any {
 
 fn docks(left: [str], bottom: [str], right: [str]) -> any {
     {
-        dock_fields::LEFT: { dock_fields::TABS: left, dock_fields::ACTIVE: left[0], dock_fields::SHUT: false },
-        dock_fields::BOTTOM: { dock_fields::TABS: bottom, dock_fields::ACTIVE: bottom[0], dock_fields::SHUT: false },
-        dock_fields::RIGHT: { dock_fields::TABS: right, dock_fields::ACTIVE: right[0], dock_fields::SHUT: false },
+        dock_fields::LEFT: { dock_fields::TABS: left, dock_fields::ACTIVE: left.get(0).or(""), dock_fields::SHUT: false },
+        dock_fields::BOTTOM: { dock_fields::TABS: bottom, dock_fields::ACTIVE: bottom.get(0).or(""), dock_fields::SHUT: false },
+        dock_fields::RIGHT: { dock_fields::TABS: right, dock_fields::ACTIVE: right.get(0).or(""), dock_fields::SHUT: false },
     }
 }
 

@@ -4,6 +4,8 @@
 use editor;
 use signals;
 
+const NO_EDITOR: str = "recordings: no Editor script to answer";
+
 pub class Recordings {
     node: Node,
     editor: editor::Editor?,
@@ -24,13 +26,28 @@ impl Recordings {
     /// The verify switch is this panel's own; a row's commands have run their
     /// handlers by now, so what is left is to show what they changed.
     pub fn verify() {
-        self.editor.unwrap().recordings_verify();
+        let editor = self.editor;
+        if editor == nil {
+            log::warn(NO_EDITOR);
+            return;
+        }
+        editor.unwrap().recordings_verify();
         self.refresh();
     }
 
     /// One of a recording's buttons: the row is named for the recording.
     pub fn recording_pressed(_value: any, node: Node) {
-        self.editor.unwrap().recording_pressed(node.parent().name(), node.name());
+        let editor = self.editor;
+        if editor == nil {
+            log::warn(NO_EDITOR);
+            return;
+        }
+        let row = node.parent();
+        if !row.is_valid() {
+            log::warn("recordings: a pressed button has no row");
+            return;
+        }
+        editor.unwrap().recording_pressed(row.name(), node.name());
         self.refresh();
     }
 
@@ -59,8 +76,15 @@ impl Recordings {
         if self.node.visible() == false {
             return;
         }
-        let view = self.editor.unwrap().recordings_fill();
-        self.node.get_node("Tools/Verify").widget_check.checked = view.verify;
-        self.node.get_node("Nothing").set_visible(view.count == 0);
+        let editor = self.editor;
+        if editor == nil {
+            log::warn(NO_EDITOR);
+            return;
+        }
+        let view = editor.unwrap().recordings_fill();
+        let verify = self.node.get_node("Tools/Verify");
+        let nothing = self.node.get_node("Nothing");
+        verify.widget_check.checked = view.verify;
+        nothing.set_visible(view.count == 0);
     }
 }

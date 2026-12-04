@@ -34,6 +34,7 @@ fn api() -> HostApi {
         ret,
         is_async: false,
         editor: false,
+        ..HostSignature::default()
     };
     HostApi {
         functions: vec![

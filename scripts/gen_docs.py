@@ -232,7 +232,7 @@ def steam_modules(api):
 def gen_script_api(api):
     own = [m for m in api["modules"] if not STEAM_MODULE.match(m["name"])]
     steam = steam_modules(api)
-    body = "# Script API\n\nEvery module, function and constant a script can reach. Read from a booted\nengine rather than the source, so derived constants are included and this\ncannot drift from what scripts actually see. A node's own operations are\nthe `node` module's, called on the node: `self.node.add_tag(\"hit\")`.\n\n"
+    body = "# Script API\n\nEvery module, function and constant a script can reach. Read from a booted\nengine rather than the source, so derived constants are included and this\ncannot drift from what scripts actually see. A node's own operations are\nthe `node` module's, called on the node: `self.node.add_tag(\"hit\")`.\n\n" + EFFECTS_NOTE
     if steam:
         count = sum(len(module_functions(m)) for m in steam)
         body += (f"Valve's Steamworks interfaces, {len(steam)} `steam_*` modules and {count} "
@@ -265,9 +265,9 @@ def module_sections(modules):
         if m.get("doc"):
             body += f"{m['doc']}\n\n"
         if module_functions(m):
-            body += "| Function | Signature |\n| --- | --- |\n"
+            body += "| Function | Signature | Effect |\n| --- | --- | --- |\n"
             for f in module_functions(m):
-                body += f"| `{f}` | `{m['signatures'].get(f, '')}` |\n"
+                body += f"| `{f}` | `{m['signatures'].get(f, '')}` | {effect_of(m, f)} |\n"
             body += "\n"
         body += editor_note(m)
         if m.get("acts_on"):
@@ -283,6 +283,24 @@ def module_sections(modules):
                 body += f"\n…and {len(m['constants']) - len(shown)} more.\n"
             body += "\n"
     return body
+
+
+EFFECTS_NOTE = (
+    "Effect is what a call does besides answering, which `balaur check` keeps "
+    "facts across: `reads` and `external` change nothing a script holds, "
+    "`draws` changes how nodes look, `changes` writes nodes but frees none, "
+    "`frees` may free nodes, and `calls` may run script code.\n\n"
+)
+
+
+def effect_of(module, function):
+    """What the call does besides answering, as `balaur check` reads it."""
+    words = [module.get("effects", {}).get(function, "calls")]
+    if function in module.get("live_results", []):
+        words.append("returns a live node")
+    if function in module.get("live_receivers", []):
+        words.append("needs a live node")
+    return ", ".join(words)
 
 
 EDITOR_CALLERS = (

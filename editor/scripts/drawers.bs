@@ -42,7 +42,12 @@ const UNIT: str = "unit";
 /// The row `line` draws, holding `value`.
 pub fn row_of(state: &mut editor::State, line: inspector::Line, value: any) -> form::Row {
     if line.kind == inspector::FIXED {
-        return line.row.unwrap();
+        let built = line.row;
+        if built == nil {
+            log::warn("drawers: fixed line '{line.key}' carries no row");
+            return form::Row { controls: [] };
+        }
+        return built.unwrap();
     }
     if line.kind == inspector::HEAD {
         return head_row(state, line, value);
@@ -226,7 +231,12 @@ fn add_tail(state: &mut editor::State, line: inspector::Line, controls: [ui::Con
 }
 
 fn on_entry_removed(state: &mut editor::State, line: inspector::Line, _data: any, _value: any) {
-    inspector::drop_entry(state, line.holder.unwrap(), line.step);
+    let holder = line.holder;
+    if holder == nil {
+        log::warn("drawers: line '{line.key}' has no list or map to drop its entry from");
+        return;
+    }
+    inspector::drop_entry(state, holder.unwrap(), line.step);
 }
 
 fn on_script_property_reset(state: &mut editor::State, line: inspector::Line, _data: any, _value: any) {
@@ -375,8 +385,8 @@ fn vector_row(state: &mut editor::State, line: inspector::Line, spec: any, value
             grow: 1,
             value: shown_as(spec, channel(held, slot, 0.0)),
             drag_speed: speed,
-            prefix: letters[slot],
-            icon_color: inks[slot],
+            prefix: letters.get(slot).or(""),
+            icon_color: inks.get(slot).or(""),
             on_change: "inspector_edit", target: form::editor(),
             data: { layout_fields::LINE: line.key, fields::FN: on_vector_edited, SLOT: slot, fields::COUNT: count },
         });
@@ -392,7 +402,13 @@ fn on_vector_edited(state: &mut editor::State, line: inspector::Line, data: any,
     for index in 0..data[fields::COUNT].as_int() {
         out.push(channel(held, index, 0.0));
     }
-    out[data[SLOT].as_int()] = stored_as(line.spec, value.as_float());
+    let slot = data[SLOT].as_int();
+    let stored = stored_as(line.spec, value.as_float());
+    if slot < 0 || slot >= out.len() {
+        log::warn("drawers: no channel {slot} in a vector of {out.len()}");
+        return;
+    }
+    out[slot] = stored;
     inspector::write_at(state, line.at, out);
 }
 
@@ -700,7 +716,7 @@ fn on_asset_embed_or_save(state: &mut editor::State, line: inspector::Line, data
         promote_asset(state, line.at, asset_type, assets::directory(asset_type), reference);
     } else if reference == "" {
         inspector::write_at(state, line.at, { fields::TYPE: asset_type });
-        log::info("a new {asset_type} on {model::selected_node(state).name()}");
+        log::info("a new {asset_type} on {selected_name(state)}");
     } else {
         inline_asset(state, line.at, reference);
     }
@@ -710,16 +726,27 @@ fn on_asset_embed_or_save(state: &mut editor::State, line: inspector::Line, data
 // the project-relative path — an absolute one would not survive another machine.
 fn promote_asset(state: &mut editor::State, at: inspector::AtTop, asset_type: str, directory: str, reference: str) {
     let node = model::selected_node(state);
+    if !node.is_valid() {
+        log::warn("no node selected to name the {asset_type} after");
+        return;
+    }
+    let stem = node.name().to_lower();
     let definition = assets::load(reference);
     if definition.kind() != types::KIND_MAP {
         log::warn("cannot read the embedded {asset_type}: {definition}");
         return;
     }
     definition[fields::TYPE] = asset_type;
-    let rel = "{directory}/{node.name().to_lower()}.toml";
+    let rel = "{directory}/{stem}.toml";
     assets::save(state.game_root + "/" + rel, definition);
     inspector::write_at(state, at, rel);
     log::info("saved {rel}");
+}
+
+// The selected node's name, for a log line; "" with none selected.
+fn selected_name(state: editor::State) -> str {
+    let found = model::selected_node(state);
+    if found.is_valid() { found.name() } else { "" }
 }
 
 // Copy a file's definition onto the node, so the scene owns it outright: the
@@ -733,7 +760,7 @@ fn inline_asset(state: &mut editor::State, at: inspector::AtTop, reference: str)
         return;
     }
     inspector::write_at(state, at, copy);
-    log::info("{reference} is now embedded in {model::selected_node(state).name()}");
+    log::info("{reference} is now embedded in {selected_name(state)}");
 }
 
 // One row under a material: its shader, a feature the shader declares, or a
@@ -782,8 +809,8 @@ fn material_row(state: &mut editor::State, line: inspector::Line, spec: any, val
             kind: ui::WIDGET_NUMBER_FIELD,
             grow: 1,
             drag_speed: 0.02,
-            prefix: letters[slot],
-            icon_color: inks[slot],
+            prefix: letters.get(slot).or(""),
+            icon_color: inks.get(slot).or(""),
             value: channel(held, slot, 0.0),
             on_change: "inspector_edit", target: form::editor(),
             data: { layout_fields::LINE: line.key, fields::FN: on_parameter_channel, SLOT: slot, fields::COUNT: count },

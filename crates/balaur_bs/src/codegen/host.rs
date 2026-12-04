@@ -112,6 +112,7 @@ impl Scan<'_> {
                         ret: ty.clone(),
                         is_async: false,
                         editor: false,
+                        ..HostSignature::default()
                     });
                     self.add(HostSignature {
                         key: set,
@@ -119,6 +120,7 @@ impl Scan<'_> {
                         ret: Ty::Void,
                         is_async: false,
                         editor: false,
+                        ..HostSignature::default()
                     });
                 }
                 self.expr(base);

@@ -59,6 +59,9 @@ impl Inputview {
     pub fn init() {
         let source = scene::root().get_node("Editor");
         self.editor = source.script;
+        if self.editor == nil {
+            log::warn("inputview: the Editor node has no script");
+        }
         self.shown = false;
         // A chip's name, and when it goes: zero while it is held.
         self.chips = {};
@@ -85,11 +88,19 @@ impl Inputview {
     }
 
     pub fn on_key_down(key: str) {
-        self.hold(self.editor.unwrap().inputview_key(key));
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        self.hold(editor.unwrap().inputview_key(key));
     }
 
     pub fn on_key_up(key: str) {
-        self.let_go(self.editor.unwrap().inputview_key(key));
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        self.let_go(editor.unwrap().inputview_key(key));
     }
 
     pub fn on_action_pressed(name: str) {
@@ -108,12 +119,17 @@ impl Inputview {
         let design_x = design_point.x;
         let design_y = design_point.y;
         self.at = At { x: design_x, y: design_y };
-        let patched = self.node.get_node("Pointer");
-        patched.set_visible(true);
-        patched.patch_component(components::WIDGET, { dock_fields::INSET: [design_x, design_y, -1.0, -1.0] });
-        self.node.get_node("Press").patch_component(components::WIDGET, {
+        let pointer = self.node.get_node("Pointer");
+        let press = self.node.get_node("Press");
+        pointer.set_visible(true);
+        if !pointer.patch_component(components::WIDGET, { dock_fields::INSET: [design_x, design_y, -1.0, -1.0] }) {
+            return;
+        }
+        if !press.patch_component(components::WIDGET, {
             dock_fields::INSET: [design_x - self.press / 2.0, design_y - self.press / 2.0, -1.0, -1.0],
-        });
+        }) {
+            return;
+        }
     }
 
     pub fn on_pointer_pressed(event: any) {
@@ -126,16 +142,27 @@ impl Inputview {
         let design_y = design_point.y;
         self.ripple(design_x, design_y);
         if event[BUTTON].as_str() == sides::LEFT {
-            let patched = self.node.get_node("Press");
-            patched.set_visible(true);
-            patched.patch_component(components::WIDGET, { dock_fields::INSET: [design_x - self.press / 2.0, design_y - self.press / 2.0, -1.0, -1.0] });
+            let press = self.node.get_node("Press");
+            if !press.is_valid() {
+                log::warn("inputview: no node at Press");
+                return;
+            }
+            press.set_visible(true);
+            if !press.patch_component(components::WIDGET, { dock_fields::INSET: [design_x - self.press / 2.0, design_y - self.press / 2.0, -1.0, -1.0] }) {
+                return;
+            }
         }
     }
 
     pub fn on_pointer_released(event: any) {
         self.let_go(button_label(event[BUTTON]).as_str());
         if event[BUTTON].as_str() == sides::LEFT {
-            self.node.get_node("Press").set_visible(false);
+            let press = self.node.get_node("Press");
+            if !press.is_valid() {
+                log::warn("inputview: no node at Press");
+                return;
+            }
+            press.set_visible(false);
         }
     }
 
@@ -159,8 +186,14 @@ impl Inputview {
         let kept: [Ring] = [];
         for ring in self.rings {
             if now >= ring.until {
-                self.node.get_node("Wash{ring.slot}").set_visible(false);
-                self.node.get_node("Ring{ring.slot}").set_visible(false);
+                for name in ["Wash{ring.slot}", "Ring{ring.slot}"] {
+                    let gone = self.node.get_node(name);
+                    if gone.is_valid() {
+                        gone.set_visible(false);
+                    } else {
+                        log::warn("inputview: no node at {name}");
+                    }
+                }
             } else {
                 kept.push(ring);
             }
@@ -173,12 +206,19 @@ impl Inputview {
     }
 
     fn show() {
-        let view = self.editor.unwrap().inputview_view();
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        let view = editor.unwrap().inputview_view();
         self.shown = view.shown;
         self.factor = view.factor;
         self.press = view.press;
         self.node.set_visible(view.shown);
-        self.node.get_node("Chips").patch_component(components::WIDGET, { dock_fields::INSET: [view.chips_x, view.chips_y, -1.0, -1.0] });
+        let chips = self.node.get_node("Chips");
+        if !chips.patch_component(components::WIDGET, { dock_fields::INSET: [view.chips_x, view.chips_y, -1.0, -1.0] }) {
+            return;
+        }
     }
 
     // Window pixels as the overlay's design pixels.
@@ -212,7 +252,11 @@ impl Inputview {
             names.push(name);
         }
         names.sort();
-        self.editor.unwrap().inputview_chips(names);
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        editor.unwrap().inputview_chips(names);
     }
 }
 
@@ -236,10 +280,16 @@ impl Inputview {
         self.next_ring += 1;
         for name in ["Wash{slot}", "Ring{slot}"] {
             let node = self.node.get_node(name);
+            if !node.is_valid() {
+                log::warn("inputview: no node at {name}");
+                continue;
+            }
             node.set_visible(true);
             node.widget.width = RIPPLE_FROM;
             node.widget.height = RIPPLE_FROM;
-            node.patch_component(components::WIDGET, { dock_fields::INSET: [click_x.as_float() - RIPPLE_FROM / 2.0, click_y.as_float() - RIPPLE_FROM / 2.0, -1.0, -1.0] });
+            if !node.patch_component(components::WIDGET, { dock_fields::INSET: [click_x.as_float() - RIPPLE_FROM / 2.0, click_y.as_float() - RIPPLE_FROM / 2.0, -1.0, -1.0] }) {
+                continue;
+            }
             // Centred on the click as it grows, so the box's corner moves too.
             let from = [click_x.as_float() - RIPPLE_FROM / 2.0, click_y.as_float() - RIPPLE_FROM / 2.0, -1.0, -1.0];
             let to = [click_x.as_float() - RIPPLE_TO / 2.0, click_y.as_float() - RIPPLE_TO / 2.0, -1.0, -1.0];

@@ -147,11 +147,22 @@ fn waiting_on(state: editor::State, purpose: str) -> bool {
 fn ask(state: &mut editor::State, url: str, waiting: Waiting, options: any) {
     let id = http::request(url, options);
     state.font_requests["{id}"] = waiting;
-    scene::root().get_node("Editor").call("await_font_reply", id);
+    let editor_node = scene::root().get_node("Editor");
+    if !editor_node.is_valid() {
+        log::warn("fonts: no Editor node to hear request {id}");
+        return;
+    }
+    editor_node.call("await_font_reply", id);
 }
 
 /// Fill the picker with the families matching what is typed.
 pub fn fill(state: &mut editor::State) {
+    let finding = state.font_finding;
+    if finding == nil {
+        log::warn("fonts: the picker is not open");
+        return;
+    }
+    let query = finding.unwrap().query;
     let rows: [ui::Item] = [];
     for family in matching(state) {
         rows.push(ui::Item { label: "{family.family}  ·  {family.category}", key: family.family });
@@ -159,14 +170,14 @@ pub fn fill(state: &mut editor::State) {
     let note = if state.font_families == nil {
         if waiting_on(state, FAMILIES) { "Asking Forge for its fonts…" } else { "The catalogue did not answer." }
     } else if rows.len() == 0 {
-        search::nothing_says(state.font_finding.unwrap().query)
+        search::nothing_says(query)
     } else {
         ""
     };
     window::picker(state, {
         fields::MARK: icons::ui(icons::SEARCH),
         form_fields::PLACEHOLDER: "Open fonts: a family, serif, mono…",
-        form_fields::QUERY: state.font_finding.unwrap().query,
+        form_fields::QUERY: query,
     }, rows, "", note);
 }
 
@@ -182,8 +193,12 @@ pub fn picked(state: &mut editor::State, key: str) {
 
 /// What is typed in the picker while the fonts are being looked through.
 pub fn typed(state: &mut editor::State, text: str) {
-    let finding = state.font_finding.unwrap();
-    state.font_finding = Finding { at: finding.at, query: text };
+    let finding = state.font_finding;
+    if finding == nil {
+        log::warn("fonts: typed with the picker shut");
+        return;
+    }
+    state.font_finding = Finding { at: finding.unwrap().at, query: text };
 }
 
 // The catalogue's families matching what is typed, the first `SHOWN` of them.
@@ -193,7 +208,12 @@ fn matching(state: &mut editor::State) -> [Family] {
     if families == nil {
         return out;
     }
-    let query = state.font_finding.unwrap().query.to_lower();
+    let finding = state.font_finding;
+    if finding == nil {
+        log::warn("fonts: the picker is not open");
+        return out;
+    }
+    let query = finding.unwrap().query.to_lower();
     for family in families.unwrap() {
         if out.len() >= SHOWN {
             break;
@@ -208,7 +228,12 @@ fn matching(state: &mut editor::State) -> [Family] {
 /// A family picked: its faces are asked for, then its upright regular one
 /// and its licence fetched into the project.
 pub fn take(state: &mut editor::State, family: Family) {
-    let at = state.font_finding.unwrap().at;
+    let finding = state.font_finding;
+    if finding == nil {
+        log::warn("fonts: {family.family} picked with the picker shut");
+        return;
+    }
+    let at = finding.unwrap().at;
     ask(state, CATALOGUE + "/" + family.id, Waiting { purpose: FACES, family: family, at: at }, {});
     log::info("fetching {family.family}…");
     close(state);

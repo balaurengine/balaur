@@ -38,8 +38,20 @@ impl Output {
         self.refresh();
     }
 
+    // The Editor this tab answers to, set in `init`.
+    fn host() -> editor::Editor? {
+        let held = self.editor;
+        if held == nil {
+            log::warn("output: no Editor script to answer");
+        }
+        held
+    }
+
     pub fn clear() {
-        self.editor.unwrap().output_clear();
+        let editor = self.host();
+        if editor != nil {
+            editor.unwrap().output_clear();
+        }
         self.refresh();
     }
 
@@ -75,17 +87,27 @@ impl Output {
         if self.node.visible() == false {
             return;
         }
-        let view = self.editor.unwrap().output_view(self.level, self.query);
-        self.node.get_node("Log").widget_rows.items = view.items;
-        let patched = self.node.get_node("Nothing");
-        patched.set_visible(view.says != "");
-        patched.widget.text = view.says;
+        let editor = self.host();
+        if editor == nil {
+            return;
+        }
+        let view = editor.unwrap().output_view(self.level, self.query);
+        let lines = self.node.get_node("Log");
+        let nothing = self.node.get_node("Nothing");
         let tools = self.node.get_node("Tools");
+        lines.widget_rows.items = view.items;
+        nothing.set_visible(view.says != "");
+        nothing.widget.text = view.says;
         for level in LEVELS() {
             let on = level == self.level;
+            let chip = tools.get_node(level);
+            if !chip.is_valid() {
+                log::warn("output: Tools lacks the {level} chip");
+                continue;
+            }
             // A chip's own lit state: the theme dresses it, nothing here names a
             // colour.
-            tools.get_node(level).widget_check.checked = on;
+            chip.widget_check.checked = on;
         }
     }
 }

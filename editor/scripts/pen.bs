@@ -155,32 +155,44 @@ pub fn add_anchor(state: &mut editor::State, local_x: float, local_y: float) {
     }
     history::record(state, "add path point");
     let points = path.points;
-    if points.len() == 0 {
+    if points.len() < 1 {
         points.push([local_x, local_y]);
-    } else if points.len() == 1 {
+    } else if points.len() < 2 {
         // Two points on their own are a straight line, which the asset reads
         // without control points.
         points.push([local_x, local_y]);
     } else {
+        let last = xy(points[points.len() - 1]);
         // Promote the straight pair to cubics, then append the segment.
         if points.len() == 2 {
-            let first = points[0];
-            let second = points[1];
-            points = [first, lerp(first, second, 1.0 / 3.0), lerp(first, second, 2.0 / 3.0), second];
+            let first = xy(points[0]);
+            points = [pair(first), lerp(first, last, 1.0 / 3.0), lerp(first, last, 2.0 / 3.0), pair(last)];
             path.points = points;
         }
-        let last = points[points.len() - 1];
-        let next = [local_x, local_y];
+        let next = vec2(local_x, local_y);
         points.push(lerp(last, next, 1.0 / 3.0));
         points.push(lerp(last, next, 2.0 / 3.0));
-        points.push(next);
+        points.push(pair(next));
     }
     state.pen.dirty = true;
     save(state);
 }
 
-fn lerp(from: [float], to: [float], amount: float) -> [float] {
-    [from[0] + (to[0] - from[0]) * amount, from[1] + (to[1] - from[1]) * amount]
+// Every point is read through `util::list2_or`, so it holds two floats.
+fn xy(point: [float]) -> Vec2 {
+    if point.len() < 2 {
+        log::warn("pen: a path point without two coordinates");
+        return vec2(0.0, 0.0);
+    }
+    vec2(point[0], point[1])
+}
+
+fn pair(point: Vec2) -> [float] {
+    [point.x, point.y]
+}
+
+fn lerp(from: Vec2, to: Vec2, amount: float) -> [float] {
+    [from.x + (to.x - from.x) * amount, from.y + (to.y - from.y) * amount]
 }
 
 /// Move one control point. An anchor takes its handles with it; a handle
@@ -191,34 +203,40 @@ pub fn move_point(state: &mut editor::State, at: int, local_x: float, local_y: f
         return;
     }
     let path = path_or.unwrap();
-    let points = path.points;
-    if at >= points.len() {
+    if at < 0 || at >= path.points.len() {
         return;
     }
     history::record(state, "move path point", "pen:{at}");
-    let was = points[at];
-    let delta = [local_x - was[0], local_y - was[1]];
-    points[at] = [local_x, local_y];
-    let count = points.len();
+    place(path.points, at, vec2(local_x, local_y), broken);
+    state.pen.dirty = true;
+    save(state);
+}
+
+fn place(points: [[float]], at: int, local: Vec2, broken: bool) {
+    if at < 0 || at >= points.len() {
+        return;
+    }
+    let before = points[at];
+    points[at] = [local.x, local.y];
+    let was = xy(before);
+    let delta = vec2(local.x - was.x, local.y - was.y);
     if points.len() > 2 && at % 3 == 0 {
         // An anchor: both handles follow, so the curve does not kink.
         for side in [at - 1, at + 1] {
-            if side >= 0 && side < count {
-                let handle = points[side];
-                points[side] = [handle[0] + delta[0], handle[1] + delta[1]];
+            if side >= 0 && side < points.len() {
+                let handle = xy(points[side]);
+                points[side] = [handle.x + delta.x, handle.y + delta.y];
             }
         }
     } else if points.len() > 2 && !broken {
         // A handle: its partner across the anchor mirrors it.
         let anchor = if at % 3 == 1 { at - 1 } else { at + 1 };
         let partner = if at % 3 == 1 { at - 2 } else { at + 2 };
-        if partner >= 0 && anchor < count && partner < count {
-            let anchor_point = points[anchor];
-            points[partner] = [anchor_point[0] - (local_x - anchor_point[0]), anchor_point[1] - (local_y - anchor_point[1])];
+        if partner >= 0 && anchor >= 0 && anchor < points.len() && partner < points.len() {
+            let anchor_point = xy(points[anchor]);
+            points[partner] = [anchor_point.x - (local.x - anchor_point.x), anchor_point.y - (local.y - anchor_point.y)];
         }
     }
-    state.pen.dirty = true;
-    save(state);
 }
 
 /// Take one anchor out, with the handles that belonged to it.
@@ -237,11 +255,12 @@ pub fn remove_anchor(state: &mut editor::State, at: int) {
     let from = if at == 0 { 0 } else { at - 1 };
     let take = if at == 0 || at == points.len() - 1 { 2 } else { 3 };
     let kept: [[float]] = [];
-    for index in 0..points.len() {
-        let point = points[index];
+    let index = 0;
+    for point in points {
         if index < from || index >= from + take {
             kept.push(point);
         }
+        index += 1;
     }
     path.points = kept;
     state.pen.dirty = true;
@@ -255,27 +274,33 @@ pub fn toggle_closed(state: &mut editor::State) {
         return;
     }
     let path = path_or.unwrap();
-    if !path.closed && path.points.len() < 4 {
-        log::info("a path needs three points before it can close");
-        return;
-    }
-    history::record(state, if path.closed { "open path" } else { "close path" });
+    let points = path.points;
     if path.closed {
+        history::record(state, "open path");
         path.closed = false;
         // The closing segment's two handles have no anchor to end on.
+        let count = points.len();
         let kept: [[float]] = [];
-        for index in 0..path.points.len() {
-            let point = path.points[index];
-            if index + 2 < path.points.len() || path.points.len() % 3 != 0 {
+        let index = 0;
+        for point in points {
+            if index + 2 < count || count % 3 != 0 {
                 kept.push(point);
             }
+            index += 1;
         }
         path.points = kept;
     } else {
-        let last = path.points[path.points.len() - 1];
-        let first = path.points[0];
-        path.points.push(lerp(last, first, 1.0 / 3.0));
-        path.points.push(lerp(last, first, 2.0 / 3.0));
+        if points.len() < 4 {
+            log::info("a path needs three points before it can close");
+            return;
+        }
+        let tail = points[points.len() - 1];
+        let head = points[0];
+        let last = xy(tail);
+        let first = xy(head);
+        history::record(state, "close path");
+        points.push(lerp(last, first, 1.0 / 3.0));
+        points.push(lerp(last, first, 2.0 / 3.0));
         path.closed = true;
     }
     state.pen.dirty = true;
@@ -285,12 +310,18 @@ pub fn toggle_closed(state: &mut editor::State) {
 /// Make a node that strokes a fresh, empty `path2d`, so the Pen has something
 /// to draw into from a scene that has none.
 pub fn new_path(state: &mut editor::State) {
+    let root = state.scene_root;
+    if root == nil {
+        log::warn("pen: no scene open to add a path to");
+        return;
+    }
+    let scene_root = root.unwrap();
     let name = sceneedit::unique_name(state, "Path");
     let relative_path = "paths/{name.to_lower()}.toml";
     assets::save(state.game_root + "/" + relative_path, { fields::TYPE: PATH2D, POINTS: [], CLOSED: false });
     model::forget(state);
     history::record(state, "add path");
-    let made = sceneedit::spawn(state, state.scene_root.unwrap(), name, {
+    let made = sceneedit::spawn(state, scene_root, name, {
         components::TRANSFORM: { inspector_fields::POSITION: [0.0, 0.0, 0.0] },
         components::LINE2D: { components::MESH: relative_path, layout_fields::WIDTH: 0.06 },
     });
@@ -306,9 +337,10 @@ fn pick(state: editor::State, path: Loaded, node_frame: util::Frame, world_x: fl
     let reach = PICK_PIXELS * viewport::world_per_pixel();
     let best = -1;
     let best_distance = reach;
-    for index in 0..path.points.len() {
-        let point = path.points[index];
-        let world = util::to_world(node_frame, point[0], point[1]);
+    let index = 0;
+    for point in path.points {
+        let at = xy(point);
+        let world = util::to_world(node_frame, at.x, at.y);
         let distance = math::sqrt((world.x - world_x) * (world.x - world_x) + (world.y - world_y) * (world.y - world_y));
         // Anchors win ties: a handle sits on top of one when it is not pulled.
         let holds_handle = best >= 0 && best % 3 != 0;
@@ -316,6 +348,7 @@ fn pick(state: editor::State, path: Loaded, node_frame: util::Frame, world_x: fl
             best = index;
             best_distance = distance;
         }
+        index += 1;
     }
     best
 }
@@ -350,8 +383,9 @@ pub fn update(state: &mut editor::State, over_viewport: bool, world_x: float, wo
             let local = util::to_local(node_frame, world_x, world_y);
             add_anchor(state, local.x, local.y);
             // The new anchor is the one a drag now pulls a handle from.
-            if state.pen.path != nil {
-                state.pen.drag = Drag { at: state.pen.path.unwrap().points.len() - 1, broken: broken };
+            let grown = state.pen.path;
+            if grown != nil {
+                state.pen.drag = Drag { at: grown.unwrap().points.len() - 1, broken: broken };
             }
         }
     }
@@ -400,12 +434,15 @@ pub fn draw(state: &mut editor::State) {
     let accent = util::rgb(tokens[theme_tokens::PRIMARY_TEXT].as_str());
     let dim = util::rgb(tokens[theme_tokens::TEXT_MUTED].as_str());
     let mark = MARK_PIXELS * viewport::world_per_pixel();
-    for index in 0..path.points.len() {
-        let point = path.points[index];
-        let world = util::to_world(node_frame, point[0], point[1]);
+    let points = path.points;
+    let index = -1;
+    for point in points {
+        index += 1;
+        let at = xy(point);
+        let world = util::to_world(node_frame, at.x, at.y);
         let world_x = world.x;
         let world_y = world.y;
-        let is_anchor = path.points.len() < 3 || index % 3 == 0;
+        let is_anchor = points.len() < 3 || index % 3 == 0;
         let color = if state.pen.hover == index || is_anchor { accent } else { dim };
         if is_anchor {
             let half = mark;
@@ -413,9 +450,9 @@ pub fn draw(state: &mut editor::State) {
         } else {
             // The tether to the anchor this handle belongs to.
             let anchor = if index % 3 == 1 { index - 1 } else { index + 1 };
-            if anchor < path.points.len() {
-                let anchor_point = path.points[anchor];
-                let anchor_world = util::to_world(node_frame, anchor_point[0], anchor_point[1]);
+            if anchor >= 0 && anchor < points.len() {
+                let anchor_point = xy(points[anchor]);
+                let anchor_world = util::to_world(node_frame, anchor_point.x, anchor_point.y);
                 render::draw_polyline_2d([anchor_world, vec2(world_x, world_y)], 1.0, util::as_color(dim));
             }
             let half = mark * 0.7;

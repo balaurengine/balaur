@@ -27,7 +27,6 @@ use themewin;
 use util;
 use viewport;
 use window;
-use tests::viewport_checks;
 use words::command;
 use words::components;
 use words::dock_fields;
@@ -117,7 +116,7 @@ pub fn layout_step(state: &mut editor::State) {
     selftest::check(state.viewport.width == stage_width && state.viewport.height == stage_height, "the game's screen is placed from the stage rect");
     if state.mirror != nil && !state.playing && state.workspace != defs::WORKSPACE_UI {
         let screen = state.mirror.unwrap();
-        selftest::check(screen.widget.kind == ui::WIDGET_VIEWPORT && screen.widget.width == 0.0, "a game's widgets have no screen outside play and the Interface");
+        selftest::check(screen.is_valid() && screen.widget.kind == ui::WIDGET_VIEWPORT && screen.widget.width == 0.0, "a game's widgets have no screen outside play and the Interface");
     }
     // Every sheet the shell is showing is placed: a zero rect turns egui's
     // own area constraint back on and piles the shell into the corner. A
@@ -227,16 +226,25 @@ fn check_active_tabs(state: &mut editor::State) {
 // all; the layout takes it back as the pointer left it and writes nothing.
 fn check_bottom_seam(state: &mut editor::State) {
     let bottom = scene::root().get_node(BOTTOM_DOCK);
+    if !bottom.is_valid() {
+        selftest::check(false, "the bottom dock is at {BOTTOM_DOCK}");
+        return;
+    }
     let before = bottom.widget.height;
     if before <= 0.0 {
         return;
     }
     bottom.widget.height = before - 10.0;
     layout::compute(state);
+    if !bottom.is_valid() {
+        selftest::check(false, "the bottom dock outlives a layout pass");
+        return;
+    }
     let after = bottom.widget.height;
-    selftest::check(math::abs(before - 10.0 - after) < 0.51, "a drag on the bottom dock's seam stays where the pointer left it ({before} to {after})");
-    selftest::check(bottom.widget.max_height > after && bottom.widget.min_height > 0.0, "and the dock states the seam's bounds for the engine");
+    let bounded = bottom.widget.max_height > after && bottom.widget.min_height > 0.0;
     bottom.widget.height = before;
+    selftest::check(math::abs(before - 10.0 - after) < 0.51, "a drag on the bottom dock's seam stays where the pointer left it ({before} to {after})");
+    selftest::check(bounded, "and the dock states the seam's bounds for the engine");
     layout::compute(state);
 }
 
@@ -257,10 +265,9 @@ fn check_handle_size() {
 }
 
 fn overlapping(rects: [any]) -> bool {
-    for first_index in 0..rects.len() {
-        let first = rects[first_index];
-        for second_index in (first_index + 1)..rects.len() {
-            let second = rects[second_index];
+    let seen: [any] = [];
+    for second in rects {
+        for first in seen {
             let first_x = first["x"].as_float();
             let first_y = first["y"].as_float();
             let first_width = first["width"].as_float();
@@ -274,14 +281,16 @@ fn overlapping(rects: [any]) -> bool {
                 return true;
             }
         }
+        seen.push(second);
     }
     false
 }
 
 fn covered(state: editor::State, rects: [any]) -> bool {
     for rect in rects {
-        let at = viewport_checks::middle(rect);
-        if rect["width"].as_float() > 0.0 && rect["height"].as_float() > 0.0 && !layout::over_sheet(state, at[0], at[1]) {
+        let width = rect["width"].as_float();
+        let height = rect["height"].as_float();
+        if width > 0.0 && height > 0.0 && !layout::over_sheet(state, rect["x"].as_float() + width / 2.0, rect["y"].as_float() + height / 2.0) {
             return false;
         }
     }
@@ -385,23 +394,14 @@ fn scripts() -> [selftest::Script] {
 // numbers are real is `crates/balaur_core/tests/timings.rs`' job.
 pub fn timings(state: &mut editor::State) {
     let found = engine::timings();
-    if !selftest::check(found != nil, "engine::timings() answers with a table") {
+    if !selftest::check(found != nil, "engine::timings() answers with a table") || found == nil {
         return;
     }
     let reading = found.unwrap();
     selftest::check(reading.fixed_steps >= 0, "it carries the frame and its fixed steps");
     selftest::check(reading.spans.len() >= 0, "and a place for named spans");
     let stages: any = reading.stages;
-    for name in [
-        "first",
-        "pre_update",
-        "update",
-        "fixed_update",
-        "post_update",
-        "scene_sync",
-        "render",
-        "last",
-    ] {
+    for name in ["first", "pre_update", "update", "fixed_update", "post_update", "scene_sync", "render", "last"] {
         if !selftest::check(stages.has(name), "stage '{name}' is in the table") {
             return;
         }
@@ -442,12 +442,12 @@ pub fn palette_step(state: &mut editor::State) {
     state.palette_demo = -1;
     selftest::check(state.palette_query == "physics", "a palette query survives the frames after it is set ('{state.palette_query}')");
     let list = scene::root().get_node(PICKER_LIST);
-    if !selftest::check(list.is_valid(), "the palette's matches are a list") {
+    if !selftest::check(list.is_valid(), "the palette's matches are a list") || !list.is_valid() {
         return;
     }
+    let lit = list.widget.text;
     let rows = util::list_or_empty(list.widget_rows.items);
     selftest::check(rows.len() > 1, "the query narrowed the list to its matches ({rows.len()})");
-    let lit = list.widget.text;
     selftest::check(rows.len() > 0 && lit == rows[0]["key"].as_str(), "the first match is the one lit, which is what Enter runs ({lit})");
     let box = ui::widget_rect(scene::root().get_node("Editor/Picker"));
     selftest::check(box != nil && box.unwrap().height > 100.0, "the picker is as tall as the matches it holds ({box})");
@@ -563,7 +563,7 @@ pub fn fold_step(state: &mut editor::State) {
         state.fold_check = nil;
         let bottom = laid(state, sides::BOTTOM, layout_fields::HEIGHT);
         let left = laid(state, sides::LEFT, layout_fields::WIDTH);
-        selftest::check(math::abs(bottom - fold_check.bottom) < 1.0 && math::abs(left - fold_check.left) < 1.0, "and restored, both are back as they were ({bottom as int}, {left as int})");
+        selftest::check(math::abs(bottom - fold_check.bottom) < 1.0 && math::abs(left - fold_check.left) < 1.0, "and restored, both are back as they were ({bottom as int}, {left as int} against {fold_check.bottom as int}, {fold_check.left as int})");
         log::info("selftest fold: done");
     }
 }
@@ -618,7 +618,7 @@ pub fn focusing(state: &mut editor::State) {
     selftest::check(!docks::all_folded(state), "and the docks come back with it");
     // The sheet's own minimize ends focus and keeps the tab.
     let head = scene::root().get_node(CODE_HEAD);
-    selftest::check(head.get_node(command::FOCUS).is_valid() && head.get_node(command::MINIMIZE).is_valid(), "the code sheet carries its own expand and minimize");
+    selftest::check(head.is_valid() && head.get_node(command::FOCUS).is_valid() && head.get_node(command::MINIMIZE).is_valid(), "the code sheet carries its own expand and minimize");
     shell::open_doc(state, "script");
     shell::toggle_focus(state);
     center::modes(state);
@@ -729,13 +729,15 @@ fn settings_round_trip(state: &mut editor::State) {
     settings::commit_preferences(state);
     let text = fs::read(settings::preferences_path());
     if selftest::check(text != nil, "the preferences file was written") {
-        selftest::check(text.unwrap().contains("keep"), "and names the setting that changed");
-        settings::merge_toml(text.unwrap());
+        let written = text.or("");
+        selftest::check(written.contains("keep"), "and names the setting that changed");
+        settings::merge_toml(written);
         selftest::check((settings::get(path).as_float() as int) == want, "a re-read of the file agrees ({settings::get(path)})");
     }
     settings::write(state, path, before);
     if kept != nil {
-        fs::write(settings::preferences_path(), kept.unwrap());
+        let text = kept.unwrap();
+        fs::write(settings::preferences_path(), text);
     } else {
         fs::remove(settings::preferences_path());
     }
@@ -817,17 +819,22 @@ fn export_row_runtime(state: editor::State, name: str) -> str {
     ""
 }
 
+fn theme_of(path: str) -> str {
+    let found = scene::root().get_node(path);
+    if found.is_valid() { found.widget.theme } else { "" }
+}
+
 pub fn theme_switch(state: &mut editor::State) {
     theme::set_dark(state, true);
     selftest::check(state.theme["dark"].as_bool() == true, "the editor uses the dark theme");
-    let dark_sheet = scene::root().get_node("Editor/Sheet").widget.theme;
+    let dark_sheet = theme_of("Editor/Sheet");
     theme::set_dark(state, false);
     selftest::check(state.theme["dark"].as_bool() == false, "the switch reaches the light theme");
     selftest::check(state.theme["bg_app"].as_str() != "", "and the light theme loaded its colors");
     // The sheet, the palette and the start screen are roots of their own, not
     // under the shell, and each has to wear the switch too.
     for path in ["Editor/Shell", "Editor/Manager", "Editor/Picker", "Editor/Sheet"] {
-        let now = scene::root().get_node(path).widget.theme;
+        let now = theme_of(path);
         selftest::check(now.starts_with("#!") && now != dark_sheet, "{path} uses the light theme ({now})");
     }
     theme::set_dark(state, true);
@@ -907,7 +914,7 @@ pub fn theme_editing(state: &mut editor::State) {
     selftest::check(state.theme["primary_text"].as_str() != before, "and moves what derives from it ({state.theme["primary_text"]})");
     themeedit::edit(state, ["colors"], "primary_text", "#ff0000");
     selftest::check(state.theme["primary_text"].as_str() == "#ff0000", "a stated token wins over its rule");
-    let sheet = scene::root().get_node("Editor/Sheet").widget.theme;
+    let sheet = theme_of("Editor/Sheet");
     selftest::check(sheet.starts_with("#!"), "and the dialog's node carries it embedded");
     themeedit::edit(state, ["roles", "tab"], "font_size", 13);
     themeedit::save(state);
@@ -970,15 +977,17 @@ pub fn theme_edit_step(state: &mut editor::State) {
     state.themewin.demo = -1;
     let host = scene::root().get_node("Editor/Sheet/SheetBody/SheetSplit/SheetScroll/SheetForm");
     let roles: [str] = [];
-    for row in host.children() {
-        if row.visible() == true {
+    let bare = 0;
+    for row in if host.is_valid() { host.children() } else { [] } {
+        if row.is_valid() && row.visible() == true {
             // A control role's sample is a row of it in each state.
-            let slot = row.get_node("C1").get_node("C0");
-            let first = slot.get_node("C0");
-            roles.push(if first.is_valid() { first.widget.role } else { slot.widget.role });
+            let slot = row.get_node("C1/C0");
+            let first = if slot.is_valid() { slot.get_node("C0") } else { slot };
+            bare += if slot.is_valid() { 0 } else { 1 };
+            roles.push(if first.is_valid() { first.widget.role } else if slot.is_valid() { slot.widget.role } else { "" });
         }
     }
-    selftest::check(util::contains(roles, "tab"), "the Controls page draws the tab role as itself ({roles.len()})");
+    selftest::check(bare == 0 && util::contains(roles, "tab"), "the Controls page draws the tab role as itself ({roles.len()} rows, {bare} with no sample at C1/C0)");
     let name = state.themewin.test.name;
     themeedit::remove(state);
     selftest::check(!fs::exists(theme::folder_of(name)), "deleting removes the folder");
@@ -997,7 +1006,7 @@ pub fn theme_edit_step(state: &mut editor::State) {
 
 /// A row's authored x, which a node that names no transform has at zero.
 internal fn doc_x(state: editor::State, index: int) -> float {
-    model::transform_part(model::node(state, index), "position", [0.0, 0.0, 0.0])[0]
+    model::transform_part(model::node(state, index), "position", [0.0, 0.0, 0.0]).get(0).or(0.0)
 }
 
 /// The selection set: extending it, aligning two nodes, undoing that, and
@@ -1016,7 +1025,7 @@ internal fn snap_chip(state: &mut editor::State) {
     let step = settings::get(settings::SNAP_STEP);
     settings::set(settings::SNAP_STEP, 0.25);
     let landed = selection::snapped([0.3, 0.9, -0.2], viewport::snap_step());
-    selftest::check(landed[0] == 0.25 && landed[1] == 1.0 && landed[2] == -0.25, "a snap lands on the step Settings holds: {landed}");
+    selftest::check(landed == [0.25, 1.0, -0.25], "a snap lands on the step Settings holds: {landed}");
     settings::set(settings::SNAP_STEP, step);
     if was == nil {
         chips.remove(defs::CHIP_SNAP);
@@ -1044,7 +1053,7 @@ fn rail_clicks() -> [RailClick] {
         let at = tools.len();
         while at > 0 {
             at -= 1;
-            out.push(RailClick { workspace: space.id, mark: tools[at] });
+            out.push(RailClick { workspace: space.id, mark: tools.get(at).or("") });
         }
     }
     out.push(RailClick { workspace: defs::WORKSPACE_SCENE, mark: window_marks::COLLAPSE });
@@ -1063,13 +1072,14 @@ pub fn rail_step(state: &mut editor::State) {
     let index = state.rail_demo / RAIL_PHASES;
     let phase = state.rail_demo % RAIL_PHASES;
     state.rail_demo += 1;
-    if index >= clicks.len() {
+    let next = clicks.get(index);
+    if next == nil {
         state.rail_demo = -1;
         selftest::check(index > 2, "the rail clicked its marks ({index})");
         log::info("selftest rail: done");
         return;
     }
-    let click = clicks[index];
+    let click = next.unwrap();
     if phase == 0 && state.workspace != click.workspace {
         shell::set_workspace(state, click.workspace);
     } else if phase == 2 {
@@ -1104,8 +1114,11 @@ fn rail_tooltip(mark: str) -> str {
 
 // The rail's control whose tooltip is `tip`, at whatever depth its columns put it.
 fn rail_mark_node(host: Node, tip: str) -> Node? {
+    if !host.is_valid() {
+        return nil;
+    }
     for kid in host.children() {
-        if kid.visible() == true && kid.widget.tooltip == tip {
+        if kid.is_valid() && kid.visible() == true && kid.widget.tooltip == tip {
             return kid;
         }
         let deeper = rail_mark_node(kid, tip);
@@ -1135,7 +1148,9 @@ pub fn commands_agree(state: &mut editor::State) {
     shell::open_palette(state, "");
     palette::fill(state);
     let lines: any = {};
-    for row in util::list_or_empty(scene::root().get_node(PICKER_LIST).widget_rows.items) {
+    let picker = scene::root().get_node(PICKER_LIST);
+    // A missing list leaves every command unlisted, which the check below reports.
+    for row in util::list_or_empty(if picker.is_valid() { picker.widget_rows.items } else { nil }) {
         lines[row["label"].as_str()] = row["note"];
     }
     shell::close_palette(state);
@@ -1158,10 +1173,10 @@ pub fn commands_agree(state: &mut editor::State) {
     buttons(scene::root().get_node(BRAND), rows);
     let menu_wrong: [str] = [];
     for id in [command::PROJECTS, command::PALETTE, command::SETTINGS, command::EXPORT, command::THEME, command::ABOUT] {
-        let found = commands::find(state, id).unwrap();
-        let shown = rows[found.label];
+        let found = commands::find(state, id);
+        let shown = if found != nil { rows[found.unwrap().label] } else { nil };
         if shown == nil || shown.as_str() != commands::chord(state, id) {
-            menu_wrong.push("{found.label} shows '{shown}'");
+            menu_wrong.push("{id} shows '{shown}'");
         }
     }
     selftest::check(commands::chord(state, command::PALETTE) != "" && menu_wrong.len() == 0, "the menu's rows carry the palette's labels and chords ({menu_wrong})");
@@ -1169,8 +1184,11 @@ pub fn commands_agree(state: &mut editor::State) {
 
 // Every shown button under `node`, its caption to the text at its far edge.
 fn buttons(node: Node, out: any) {
+    if !node.is_valid() {
+        return;
+    }
     for child in node.children() {
-        if child.visible() == true && child.has_component(components::WIDGET) && child.widget.kind == ui::WIDGET_BUTTON {
+        if child.is_valid() && child.visible() == true && child.has_component(components::WIDGET) && child.widget.kind == ui::WIDGET_BUTTON {
             out[child.widget.text] = child.widget_button.trailing;
         }
         buttons(child, out);

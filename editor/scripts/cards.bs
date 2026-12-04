@@ -81,7 +81,8 @@ pub fn path_of(state: editor::State, rel: str) -> str {
     if written == nil {
         return "";
     }
-    "{folder(state)}/{slug(rel)}-{(written.unwrap() * 1000.0) as int}{PNG}"
+    let milliseconds = (written.unwrap() * 1000.0) as int;
+    "{folder(state)}/{slug(rel)}-{milliseconds}{PNG}"
 }
 
 fn want(state: &mut editor::State, rel: str) {

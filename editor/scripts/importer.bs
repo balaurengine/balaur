@@ -47,7 +47,20 @@ pub struct Held {
 /// its tooltip.
 pub struct ImportShipped {
     internal rel: str,
-    internal rows: [[str]],
+    internal rows: [Shipped],
+}
+
+/// One target's line in the shipped rows.
+pub struct Shipped {
+    internal target: str,
+    internal line: str,
+    internal tip: str,
+}
+
+// A target's name, and the export platform it previews.
+struct Target {
+    name: str,
+    platform: str,
 }
 
 /// What the Import tab's head says.
@@ -110,8 +123,13 @@ fn COUNTS() -> any {
 }
 
 // The targets the panel shows a file shipping to; empty is this machine.
-fn TARGETS() -> [[str]] {
-    [["desktop", ""], [WEB, WEB], [ANDROID, ANDROID], [IOS, IOS]]
+fn TARGETS() -> [Target] {
+    [
+        Target { name: "desktop", platform: "" },
+        Target { name: WEB, platform: WEB },
+        Target { name: ANDROID, platform: ANDROID },
+        Target { name: IOS, platform: IOS },
+    ]
 }
 
 /// The importer kind a file is, by extension: the engine's own answer, so a
@@ -407,14 +425,14 @@ fn shipped_tip(answer: export::Preview?) -> str {
 
 // What each target ships, kept until the file or its settings change: an
 // answer decodes and may re-encode the picture, which no frame should pay.
-fn shipped(state: editor::State, rel: str) -> [[str]] {
+fn shipped(state: editor::State, rel: str) -> [Shipped] {
     if state.import_shipped.rel == rel {
         return state.import_shipped.rows;
     }
-    let rows: [[str]] = [];
-    for pair in TARGETS() {
-        let answer = export::preview(rel, pair[1]);
-        rows.push([pair[0], shipped_line(rel, answer), shipped_tip(answer)]);
+    let rows: [Shipped] = [];
+    for target in TARGETS() {
+        let answer = export::preview(rel, target.platform);
+        rows.push(Shipped { target: target.name, line: shipped_line(rel, answer), tip: shipped_tip(answer) });
     }
     state.import_shipped = ImportShipped { rel: rel, rows: rows };
     rows
@@ -463,8 +481,8 @@ pub fn fill(state: &mut editor::State) -> Fill {
         state.form.push(row(state, rel, kind, spec));
     }
     if kind == asset_kinds::TEXTURE || kind == asset_kinds::AUDIO {
-        for pair in shipped(state, image) {
-            state.form.push(form::Row { label: pair[0], controls: [ui::Control { kind: ui::WIDGET_LABEL, text: pair[1], tooltip: pair[2], role: roles::TEXT_CAPTION, grow: 1 }] });
+        for shipped_row in shipped(state, image) {
+            state.form.push(form::Row { label: shipped_row.target, controls: [ui::Control { kind: ui::WIDGET_LABEL, text: shipped_row.line, tooltip: shipped_row.tip, role: roles::TEXT_CAPTION, grow: 1 }] });
         }
     }
     form::fill(FORM, state.form, inspector::label_width(state), inspector::stacked(state));

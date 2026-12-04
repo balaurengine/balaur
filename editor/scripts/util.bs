@@ -45,6 +45,13 @@ pub struct Rgb {
     internal blue: float,
 }
 
+/// Three axes as world directions.
+pub struct Basis {
+    internal x: Vec3,
+    internal y: Vec3,
+    internal z: Vec3,
+}
+
 /// The 2D world frame of a node's own space: where its origin sits, the
 /// cosine and sine of its rotation, and its scale.
 pub struct Frame {
@@ -166,7 +173,9 @@ pub fn fill(id: str, parameters: any) {
     if !found.is_valid() {
         return;
     }
-    found.patch_component(components::WIDGET, parameters);
+    if !found.patch_component(components::WIDGET, parameters) {
+        return;
+    }
 }
 
 /// Whether a widget node draws, for a node that may not be there.
@@ -192,7 +201,9 @@ pub fn fill_beside(id: str, component: str, parameters: any) {
     if !found.is_valid() {
         return;
     }
-    found.patch_component(component, parameters);
+    if !found.patch_component(component, parameters) {
+        return;
+    }
 }
 
 /// One property of a component on a widget node, for a caller reading back
@@ -229,14 +240,15 @@ pub fn fixed(value: float, places: int) -> str {
     }
     let scaled = math::round(math::abs(value) * (scale as float)) as int;
     let sign = if value < 0.0 && scaled != 0 { "-" } else { "" };
-    if places == 0 {
+    if places == 0 || scale <= 0 {
         return "{sign}{scaled}";
     }
+    let whole = scaled / scale;
     let digits = "{scaled % scale}";
     while digits.len() < places {
         digits = "0" + digits;
     }
-    "{sign}{scaled / scale}.{digits}"
+    "{sign}{whole}.{digits}"
 }
 
 pub fn int_max(first: int, second: int) -> int {
@@ -281,28 +293,42 @@ pub fn vec3_of(values: [float]) -> Vec3? {
     vec3(values[0], values[1], values[2])
 }
 
+/// A document vector as a `Vec3`; one shorter than three warns and reads as zero.
+pub fn as_vec3(values: [float]) -> Vec3 {
+    if values.len() < 3 {
+        log::warn("util: a vector needs three numbers, got {values}");
+        return vec3(0.0, 0.0, 0.0);
+    }
+    vec3(values[0], values[1], values[2])
+}
+
 pub fn vector_add(first: [float], second: [float]) -> [float] {
-    [first[0] + second[0], first[1] + second[1], first[2] + second[2]]
+    let a = as_vec3(first);
+    let b = as_vec3(second);
+    [a.x + b.x, a.y + b.y, a.z + b.z]
 }
 
 pub fn vector_subtract(first: [float], second: [float]) -> [float] {
-    [first[0] - second[0], first[1] - second[1], first[2] - second[2]]
+    let a = as_vec3(first);
+    let b = as_vec3(second);
+    [a.x - b.x, a.y - b.y, a.z - b.z]
 }
 
 pub fn vector_scale(vector: [float], factor: float) -> [float] {
-    [vector[0] * factor, vector[1] * factor, vector[2] * factor]
+    let a = as_vec3(vector);
+    [a.x * factor, a.y * factor, a.z * factor]
 }
 
 pub fn vector_dot(first: [float], second: [float]) -> float {
-    first[0] * second[0] + first[1] * second[1] + first[2] * second[2]
+    let a = as_vec3(first);
+    let b = as_vec3(second);
+    a.x * b.x + a.y * b.y + a.z * b.z
 }
 
 pub fn vector_cross(first: [float], second: [float]) -> [float] {
-    [
-        first[1] * second[2] - first[2] * second[1],
-        first[2] * second[0] - first[0] * second[2],
-        first[0] * second[1] - first[1] * second[0],
-    ]
+    let a = as_vec3(first);
+    let b = as_vec3(second);
+    [a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x]
 }
 
 /// The unit vector and the length; a zero vector normalises to zero, so a
@@ -474,9 +500,10 @@ fn hex_pair(hex: str, at: int) -> float {
 /// Unit floats to `#rrggbb`: what a colour swatch reports, as a theme spells it.
 pub fn to_hex(rgba: [float]) -> str {
     let digits = "0123456789abcdef";
+    let channels = as_vec3(rgba);
     let out = "#";
-    for channel in 0..3 {
-        let byte = int_min(int_max((rgba[channel] * 255.0 + 0.5) as int, 0), 255);
+    for channel in [channels.x, channels.y, channels.z] {
+        let byte = int_min(int_max((channel * 255.0 + 0.5) as int, 0), 255);
         out += digits.slice(byte / 16, byte / 16 + 1);
         out += digits.slice(byte % 16, byte % 16 + 1);
     }
@@ -491,46 +518,76 @@ pub fn rgb(hex: str) -> [float] {
 
 /// Three channels as an opaque `Color`.
 pub fn as_color(channels: [float]) -> Color {
-    color(channels[0], channels[1], channels[2], 1.0)
+    let unit = as_vec3(channels);
+    color(unit.x, unit.y, unit.z, 1.0)
 }
 
 // Rotation basis from the engine's ZYX euler (roll=x, pitch=y, yaw=z):
 // R = Rz(yaw) * Ry(pitch) * Rx(roll). Returns the world-space directions of
 // the node's local axes (the matrix columns).
 pub fn basis_from_euler(euler: [float]) -> [[float]] {
-    let cos_roll = math::cos(euler[0]);
-    let sin_roll = math::sin(euler[0]);
-    let cos_pitch = math::cos(euler[1]);
-    let sin_pitch = math::sin(euler[1]);
-    let cos_yaw = math::cos(euler[2]);
-    let sin_yaw = math::sin(euler[2]);
-    [
-        [cos_yaw * cos_pitch, sin_yaw * cos_pitch, -sin_pitch],
-        [cos_yaw * sin_pitch * sin_roll - sin_yaw * cos_roll, sin_yaw * sin_pitch * sin_roll + cos_yaw * cos_roll, cos_pitch * sin_roll],
-        [cos_yaw * sin_pitch * cos_roll + sin_yaw * sin_roll, sin_yaw * sin_pitch * cos_roll - cos_yaw * sin_roll, cos_pitch * cos_roll],
-    ]
+    let turned = basis_of(as_vec3(euler));
+    [xyz(turned.x), xyz(turned.y), xyz(turned.z)]
+}
+
+/// The world directions of a node's local axes under ZYX euler `angles`.
+pub fn basis_of(angles: Vec3) -> Basis {
+    let cos_roll = math::cos(angles.x);
+    let sin_roll = math::sin(angles.x);
+    let cos_pitch = math::cos(angles.y);
+    let sin_pitch = math::sin(angles.y);
+    let cos_yaw = math::cos(angles.z);
+    let sin_yaw = math::sin(angles.z);
+    Basis {
+        x: vec3(cos_yaw * cos_pitch, sin_yaw * cos_pitch, -sin_pitch),
+        y: vec3(cos_yaw * sin_pitch * sin_roll - sin_yaw * cos_roll, sin_yaw * sin_pitch * sin_roll + cos_yaw * cos_roll, cos_pitch * sin_roll),
+        z: vec3(cos_yaw * sin_pitch * cos_roll + sin_yaw * sin_roll, sin_yaw * sin_pitch * cos_roll - cos_yaw * sin_roll, cos_pitch * cos_roll),
+    }
+}
+
+// Column `at` of a basis; a missing one warns through `as_vec3`.
+fn column(basis: [[float]], at: int) -> Vec3 {
+    let none: [float] = [];
+    as_vec3(basis.get(at).or(none))
 }
 
 pub fn euler_from_basis(basis: [[float]]) -> [float] {
-    let pitch = math::asin(math::clamp(-basis[0][2], -1.0, 1.0));
-    let yaw = math::atan2(basis[0][1], basis[0][0]);
-    let roll = math::atan2(basis[1][2], basis[2][2]);
+    let x = column(basis, 0);
+    let y = column(basis, 1);
+    let z = column(basis, 2);
+    let pitch = math::asin(math::clamp(-x.z, -1.0, 1.0));
+    let yaw = math::atan2(x.y, x.x);
+    let roll = math::atan2(y.z, z.z);
     [roll, pitch, yaw]
 }
 
+fn mixed(first: Vec3, second: Vec3, along: float, across: float) -> Vec3 {
+    vec3(first.x * along + second.x * across, first.y * along + second.y * across, first.z * along + second.z * across)
+}
+
+/// The two columns other than `axis` rotate into each other around it.
 pub fn rotate_basis_local(basis: [[float]], axis: int, angle: float) -> [[float]] {
     let cosine = math::cos(angle);
     let sine = math::sin(angle);
-    let first_axis = (axis + 1) % 3;
-    let second_axis = (axis + 2) % 3;
-    // Columns `first_axis` and `second_axis` rotate into each other around column
-    // `axis`.
-    let first_column = basis[first_axis];
-    let second_column = basis[second_axis];
-    let out = [basis[0], basis[1], basis[2]];
-    out[first_axis] = [first_column[0] * cosine + second_column[0] * sine, first_column[1] * cosine + second_column[1] * sine, first_column[2] * cosine + second_column[2] * sine];
-    out[second_axis] = [second_column[0] * cosine - first_column[0] * sine, second_column[1] * cosine - first_column[1] * sine, second_column[2] * cosine - first_column[2] * sine];
-    out
+    let x = column(basis, 0);
+    let y = column(basis, 1);
+    let z = column(basis, 2);
+    if axis == 0 {
+        let turned = mixed(y, z, cosine, sine);
+        z = mixed(z, y, cosine, -sine);
+        y = turned;
+    } else if axis == 1 {
+        let turned = mixed(z, x, cosine, sine);
+        x = mixed(x, z, cosine, -sine);
+        z = turned;
+    } else if axis == 2 {
+        let turned = mixed(x, y, cosine, sine);
+        y = mixed(y, x, cosine, -sine);
+        x = turned;
+    } else {
+        log::warn("util: no axis {axis} to rotate about");
+    }
+    return [xyz(x), xyz(y), xyz(z)];
 }
 
 /// Rotate a ZYX euler about one of its own axes.
@@ -542,18 +599,32 @@ pub fn rotate_euler(euler: [float], axis: int, angle: float) -> [float] {
 pub fn rotate_about(point: [float], center: [float], axis: int, angle: float) -> [float] {
     let cosine = math::cos(angle);
     let sine = math::sin(angle);
-    let offset = vector_subtract(point, center);
-    let first_axis = (axis + 1) % 3;
-    let second_axis = (axis + 2) % 3;
-    let out = [offset[0], offset[1], offset[2]];
-    out[first_axis] = offset[first_axis] * cosine - offset[second_axis] * sine;
-    out[second_axis] = offset[first_axis] * sine + offset[second_axis] * cosine;
-    vector_add(center, out)
+    let middle = as_vec3(center);
+    let at = as_vec3(point);
+    let offset = vec3(at.x - middle.x, at.y - middle.y, at.z - middle.z);
+    let out = offset;
+    if axis == 0 {
+        out.y = offset.y * cosine - offset.z * sine;
+        out.z = offset.y * sine + offset.z * cosine;
+    } else if axis == 1 {
+        out.z = offset.z * cosine - offset.x * sine;
+        out.x = offset.z * sine + offset.x * cosine;
+    } else if axis == 2 {
+        out.x = offset.x * cosine - offset.y * sine;
+        out.y = offset.x * sine + offset.y * cosine;
+    } else {
+        log::warn("util: no axis {axis} to rotate about");
+    }
+    return [middle.x + out.x, middle.y + out.y, middle.z + out.z];
 }
 
 /// The 2D world frame of a node's own space. A `path2d`'s control points
 /// and a polygon's vertices are both authored in it.
 pub fn frame_of(found: Node) -> Frame {
+    if !found.is_valid() {
+        log::warn("util: no node to read a frame from");
+        return Frame { x: 0.0, y: 0.0, cosine: 1.0, sine: 0.0, scale_x: 1.0, scale_y: 1.0 };
+    }
     let origin = found.transform.global_position();
     let angle = found.transform.global_rotation_euler().z;
     let scale = found.transform.global_scale();

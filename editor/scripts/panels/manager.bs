@@ -17,6 +17,9 @@ impl Manager {
     pub fn init() {
         let source = scene::root().get_node("Editor");
         self.editor = source.script;
+        if self.editor == nil {
+            log::warn("manager: the Editor node has no script");
+        }
         events::listen(self.node, "manager_changed", source);
         events::listen(self.node, RESIZED, self.node.get_node("ManagerBody"));
         events::listen(self.node, RESIZED, self.node.get_node(HEAD));
@@ -36,46 +39,82 @@ impl Manager {
     }
 
     pub fn on_manager_changed(_change: any) {
-        self.editor.unwrap().manager_fill();
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        editor.unwrap().manager_fill();
     }
 
     /// The page's width moved, which decides how many cards go across, or
     /// the head's, which decides the room it keeps for the window's buttons.
     pub fn on_resized(_box: any) {
         self.fit_titlebar();
-        self.editor.unwrap().manager_fill();
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        editor.unwrap().manager_fill();
     }
 
     pub fn filter_typed(value: any) {
-        self.editor.unwrap().manager_filter(value.as_str());
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        editor.unwrap().manager_filter(value.as_str());
     }
 
     pub fn pressed(_value: any, node: Node) {
-        self.editor.unwrap().manager_pressed(node.name());
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        editor.unwrap().manager_pressed(node.name());
     }
 
     /// A page's pill, named for the page.
     pub fn tab_picked(_value: any, node: Node) {
-        self.editor.unwrap().manager_tab_picked(node.name());
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        editor.unwrap().manager_tab_picked(node.name());
     }
 
     /// A project's row or its Open pressed, by its row.
     pub fn project_pressed(_value: any, node: Node) {
-        self.editor.unwrap().manager_project_pressed(item_in(node, PROJECTS).name());
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        editor.unwrap().manager_project_pressed(item_name(node, PROJECTS));
     }
 
     /// A project's forget mark pressed.
     pub fn project_forgotten(_value: any, node: Node) {
-        self.editor.unwrap().manager_project_forgotten(item_in(node, PROJECTS).name());
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        editor.unwrap().manager_project_forgotten(item_name(node, PROJECTS));
     }
 
     /// A card or its Open pressed, by the card's place.
     pub fn card_pressed(_value: any, node: Node) {
-        self.editor.unwrap().manager_card_pressed(item_in(node, CARDS).name());
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        editor.unwrap().manager_card_pressed(item_name(node, CARDS));
     }
 
     pub fn refill() {
-        self.editor.unwrap().manager_fill();
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        editor.unwrap().manager_fill();
     }
 }
 
@@ -83,12 +122,18 @@ impl Manager {
 const CARDS: str = "Cards";
 const PROJECTS: str = "Projects";
 
-// The item `node` is, or sits in, among the children of `list`: whatever on a
-// card or a row took the click, the card or the row.
-fn item_in(node: Node, list: str) -> Node {
-    let at = node;
-    while at.parent().is_valid() && at.parent().name() != list {
-        at = at.parent();
+// The name of the item `node` is, or sits in, among the children of `list`:
+// whatever on a card or a row took the click, the card or the row.
+fn item_name(node: Node, list: str) -> str {
+    if !node.is_valid() {
+        log::warn("manager: a press came from no node");
+        return "";
     }
-    at
+    let at = node;
+    let above = at.parent();
+    while above.is_valid() && above.name() != list {
+        at = above;
+        above = at.parent();
+    }
+    at.name()
 }

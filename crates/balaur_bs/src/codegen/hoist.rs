@@ -26,7 +26,7 @@ struct Scan<'f, 'g> {
     roots: Vec<String>,
     bound: Vec<String>,
     ok: bool,
-    // Hoisting has a runtime fallback. A lint proof only keeps facts through known local writes.
+    /// The scalar locals the body writes, or none when it writes anything else.
     writes: Option<Vec<String>>,
     counter_changed: bool,
 }
@@ -225,12 +225,6 @@ fn root(e: &Expr) -> Option<String> {
 }
 
 impl FnGen<'_> {
-    pub(crate) fn foreach_writes(&self, var: &str, item: &LVal, body: &Block, pos: Pos) {
-        if self.g.trap_sites.is_some() && !item.slots.is_empty() {
-            self.hoistable(var, item, body, None, pos);
-        }
-    }
-
     /// The arrays `body` indexes by the loop variable `i`, when nothing in it
     /// can resize one. A debug build keeps one copy of each statement.
     fn hoistable(
@@ -252,7 +246,7 @@ impl FnGen<'_> {
             roots: vec![],
             bound: vec![],
             ok: true,
-            writes: self.g.trap_sites.as_ref().map(|_| Vec::new()),
+            writes: Some(Vec::new()),
             counter_changed: false,
         };
         scan.block(body);
@@ -265,15 +259,6 @@ impl FnGen<'_> {
             self.trap_site(pos, Site::StableLoopCounter);
         }
         let bounded = bounded.filter(|_| scan.writes.is_some());
-        if !shadowed
-            && let Some(sites) = &self.g.trap_sites
-            && let Some(writes) = scan.writes
-            && !self.prelude
-            && self.module.is_empty()
-            && pos.line > 0
-        {
-            sites.borrow_mut().loop_writes.insert(pos, writes);
-        }
         if !scan.ok || shadowed {
             return (vec![], None);
         }

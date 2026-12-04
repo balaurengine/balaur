@@ -106,8 +106,13 @@ fn open_rows(state: &mut editor::State) -> [any] {
     let rows: [any] = [];
     let depth_of: any = {};
     let folded: Node = nil;
-    for index in 0..state.nodes.len() {
-        let found = state.nodes[index];
+    let counted = 0;
+    for found in state.nodes {
+        let index = counted;
+        counted += 1;
+        if !found.is_valid() {
+            continue;
+        }
         if folded.is_valid() && found != folded && model::is_within(found, folded) {
             continue;
         }
@@ -117,7 +122,8 @@ fn open_rows(state: &mut editor::State) -> [any] {
         let depth = if parent == "" { 0 } else { depth_of[parent].as_int() + 1 };
         depth_of[id] = depth;
         let has_kids = found.children().len() > 0;
-        let is_last = model::is_scene_root(state, found) || found.sibling_index() == found.parent().children().len() - 1;
+        let above = found.parent();
+        let is_last = model::is_scene_root(state, found) || !above.is_valid() || found.sibling_index() == above.children().len() - 1;
         rows.push({ fields::INDEX: index, DEPTH: depth, IS_LAST: is_last, HAS_KIDS: has_kids });
         if has_kids && state.collapsed.has(id) {
             folded = found;
@@ -163,8 +169,13 @@ fn secondary_collision(state: &mut editor::State) -> Secondary {
     let rows: [Item] = [];
     // A 2D scene carries `body2d`/`collider2d`; reading `body` alone left
     // this panel empty for every 2D project.
-    for index in 0..state.nodes.len() {
-        let found = state.nodes[index];
+    let counted = 0;
+    for found in state.nodes {
+        let index = counted;
+        counted += 1;
+        if !found.is_valid() {
+            continue;
+        }
         let kind = model::body_kind(found);
         if kind == nil {
             kind = model::body2d_kind(found);
@@ -184,8 +195,13 @@ fn secondary_collision(state: &mut editor::State) -> Secondary {
 
 fn secondary_clips(state: &mut editor::State) -> Secondary {
     let rows: [Item] = [];
-    for index in 0..state.nodes.len() {
-        let found = state.nodes[index];
+    let counted = 0;
+    for found in state.nodes {
+        let index = counted;
+        counted += 1;
+        if !found.is_valid() {
+            continue;
+        }
         if found.has_component(tabs::ANIMATION) {
             let name = anim::clip_name(state, found);
             let library = anim::library_path(state, found);
@@ -201,8 +217,13 @@ fn secondary_clips(state: &mut editor::State) -> Secondary {
 
 fn secondary_widgets(state: &mut editor::State) -> Secondary {
     let rows: [Item] = [];
-    for index in 0..state.nodes.len() {
-        let found = state.nodes[index];
+    let counted = 0;
+    for found in state.nodes {
+        let index = counted;
+        counted += 1;
+        if !found.is_valid() {
+            continue;
+        }
         if found.has_component(components::WIDGET) {
             let widget = found.authored(components::WIDGET);
             let kind = if widget[fields::KIND] == nil { components::WIDGET } else { widget[fields::KIND].as_str() };
@@ -229,11 +250,13 @@ fn act(state: &mut editor::State, row: Item) {
     if row.action == CHOOSE {
         shell::choose(state, row.at);
     } else if row.action == tabs::SCRIPT {
-        for index in 0..state.nodes.len() {
-            if model::script_rel(state.nodes[index]).as_str() == row.rel {
+        let index = 0;
+        for found in state.nodes {
+            if model::script_rel(found).as_str() == row.rel {
                 shell::choose(state, index);
                 return;
             }
+            index += 1;
         }
         documents::open_path(state, row.rel);
     } else if row.action == tabs::SCENE && state.scene_rel != row.rel {
@@ -303,8 +326,17 @@ fn chosen_keys(state: editor::State, rows: [any]) -> [str] {
     let chosen: [str] = [];
     for row in rows {
         let index = row[fields::INDEX].as_int();
-        if selection::contains(state, index) {
-            chosen.push(state.nodes[index].stable_id());
+        if !selection::contains(state, index) {
+            continue;
+        }
+        let found = state.nodes.get(index);
+        if found == nil {
+            log::warn("left: a tree row names node {index}, past the scene's nodes");
+            continue;
+        }
+        let node = found.unwrap();
+        if node.is_valid() {
+            chosen.push(node.stable_id());
         }
     }
     chosen
@@ -314,7 +346,19 @@ fn tree_items(state: editor::State, tokens: any, rows: [any]) -> [ui::Item] {
     let items: [ui::Item] = [];
     for row in rows {
         let index = row[fields::INDEX].as_int();
-        let node = state.nodes[index];
+        let found = state.nodes.get(index);
+        let node: Node = nil;
+        if found != nil {
+            node = found.unwrap();
+        }
+        if !node.is_valid() {
+            // A blank row, so the rows below stay where `selected_row` counts them.
+            if found == nil {
+                log::warn("left: a tree row names node {index}, past the scene's nodes");
+            }
+            items.push(ui::Item { key: "{index}", depth: row[DEPTH].as_int() });
+            continue;
+        }
         let id = node.stable_id();
         let icon = model::node_icon(node);
         // The type's own colour on the row, which is what a mark alone
@@ -332,7 +376,12 @@ fn tree_items(state: editor::State, tokens: any, rows: [any]) -> [ui::Item] {
 /// and reports a click as `tree_mark`.
 pub fn row_marks(state: editor::State, index: int) -> [ui::Mark] {
     let marks: [ui::Mark] = [];
-    if model::script_rel(state.nodes[index]) != nil {
+    let found = state.nodes.get(index);
+    if found == nil {
+        log::warn("left: no node at row {index}");
+        return marks;
+    }
+    if model::script_rel(found.unwrap()) != nil {
         marks.push(ui::Mark { name: MARK_SCRIPT, icon: icons::ui(icons::SCRIPTFILE) });
     }
     let eye = if arrange::is_hidden(state, index) { "eye-closed" } else { components::VISIBLE };
@@ -392,10 +441,12 @@ fn tree_pitch(state: editor::State) -> float {
 
 // Which drawn row is the selection, so the node can mark it.
 fn selected_row(rows: [any], selected_index: int) -> int {
-    for position in 0..rows.len() {
-        if rows[position][fields::INDEX].as_int() == selected_index {
+    let position = 0;
+    for row in rows {
+        if row[fields::INDEX].as_int() == selected_index {
             return position;
         }
+        position += 1;
     }
     0
 }
@@ -417,8 +468,13 @@ pub fn show_tree() {
 // shape with `open_rows`, so the same node draws both.
 fn filtered_rows(state: editor::State, query: str, facet: str) -> [any] {
     let out: [any] = [];
-    for index in 0..state.nodes.len() {
-        let node = state.nodes[index];
+    let counted = 0;
+    for node in state.nodes {
+        let index = counted;
+        counted += 1;
+        if !node.is_valid() {
+            continue;
+        }
         let text = "{node.name()} {model::node_type(node)}";
         if !search::matches(query, text) {
             continue;
@@ -464,11 +520,12 @@ pub fn hide_outline() {
 
 /// Open the rename sheet on the selected node, with its name ready to replace.
 pub fn rename_open(state: &mut editor::State) {
-    if !model::has_selection(state) {
+    let found = model::selected_node(state);
+    if !found.is_valid() {
         return;
     }
     state.renaming = true;
-    state.rename_text = model::selected_node(state).name();
+    state.rename_text = found.name();
     window::picker_changed(state);
 }
 

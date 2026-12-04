@@ -25,35 +25,66 @@ impl Hud {
         self.refresh();
     }
 
+    // The Editor this HUD answers to, set in `init`.
+    fn host() -> editor::Editor? {
+        let held = self.editor;
+        if held == nil {
+            log::warn("hud: no Editor script to answer");
+        }
+        held
+    }
+
+    fn press(word: str) {
+        let editor = self.host();
+        if editor != nil {
+            editor.unwrap().stage_pressed(word);
+        }
+    }
+
     pub fn zoom_out() {
-        self.editor.unwrap().stage_pressed(command::ZOOM_OUT);
+        self.press(command::ZOOM_OUT);
     }
 
     pub fn zoom_in() {
-        self.editor.unwrap().stage_pressed(command::ZOOM_IN);
+        self.press(command::ZOOM_IN);
     }
 
     pub fn open_bottom() {
-        self.editor.unwrap().stage_pressed(center::OPEN_BOTTOM);
+        self.press(center::OPEN_BOTTOM);
     }
 
     fn refresh() {
-        let view = self.editor.unwrap().hud_view();
+        let editor = self.host();
+        if editor == nil {
+            return;
+        }
+        let view = editor.unwrap().hud_view();
         self.node.set_visible(view.shown);
-        self.node.patch_component(components::WIDGET, { dock_fields::INSET: view.inset });
+        if !self.node.patch_component(components::WIDGET, { dock_fields::INSET: view.inset }) {
+            return;
+        }
         if !view.shown {
             return;
         }
-        // Each axis in its own hue, which no role carries.
         let axes = self.node.get_node("Axes");
-        axes.get_node("X").patch_component(components::WIDGET, { themewin::TEXT_COLOR: view.x_ink });
-        axes.get_node("Y").patch_component(components::WIDGET, { themewin::TEXT_COLOR: view.y_ink });
         let zoom = self.node.get_node("Zoom");
-        zoom.get_node("Out").widget_button.icon = view.remove_icon;
-        zoom.get_node("In").widget_button.icon = view.add_icon;
-        zoom.get_node("Reading").widget.text = view.zoom;
         let bottom = self.node.get_node("Bottom");
+        let x = axes.get_node("X");
+        let y = axes.get_node("Y");
+        let zoom_out = zoom.get_node("Out");
+        let zoom_in = zoom.get_node("In");
+        let reading = zoom.get_node("Reading");
+        let open = bottom.get_node("Open");
+        // Each axis in its own hue, which no role carries.
+        let x_inked = x.patch_component(components::WIDGET, { themewin::TEXT_COLOR: view.x_ink });
+        let y_inked = y.patch_component(components::WIDGET, { themewin::TEXT_COLOR: view.y_ink });
+        if !x_inked || !y_inked {
+            return;
+        }
+        zoom_out.widget_button.icon = view.remove_icon;
+        zoom_in.widget_button.icon = view.add_icon;
+        reading.widget.text = view.zoom;
         bottom.set_visible(view.bottom);
-        bottom.get_node("Open").widget_button.icon = view.bottom_icon;
+        open.widget_button.icon = view.bottom_icon;
     }
 }

@@ -198,10 +198,16 @@ pub fn fill_chips(_state: editor::State, names: [any]) {
         items.push(scene::RepeatItem { key: "{at}", scene: CHIP_SCENE });
     }
     let chips = scene::repeat(scene::root().get_node(CHIPS), items);
-    for at in 0..names.len() {
+    let at = 0;
+    for chip in chips {
+        if at < 0 || at >= names.len() || !chip.is_valid() {
+            log::warn("inputview: chip {at} has no name or no node");
+            return;
+        }
         let name = names[at].as_str();
         let action = name.starts_with(ACTION);
-        chips[at].widget.text = if action { name.slice(ACTION.len(), name.len()) } else { name };
-        chips[at].widget.role = if action { roles::CHIP_KEY_PRIMARY } else { roles::CHIP_KEY };
+        chip.widget.text = if action { name.slice(ACTION.len(), name.len()) } else { name };
+        chip.widget.role = if action { roles::CHIP_KEY_PRIMARY } else { roles::CHIP_KEY };
+        at += 1;
     }
 }

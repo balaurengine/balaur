@@ -29,7 +29,12 @@ impl Bonemap {
     }
 
     pub fn pressed(_value: any, node: Node) {
-        self.editor.unwrap().bonemap_pressed(node.name());
+        let editor = self.editor;
+        if editor == nil {
+            log::warn("bonemap: the Editor node has no script");
+            return;
+        }
+        editor.unwrap().bonemap_pressed(node.name());
     }
 
     /// Laid out on screen by the dock, a frame after `docks_changed`: what it
@@ -52,6 +57,11 @@ impl Bonemap {
         if self.node.visible() == false {
             return;
         }
-        self.editor.unwrap().bonemap_fill();
+        let editor = self.editor;
+        if editor == nil {
+            log::warn("bonemap: the Editor node has no script");
+            return;
+        }
+        editor.unwrap().bonemap_fill();
     }
 }

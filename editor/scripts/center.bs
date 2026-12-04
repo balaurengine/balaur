@@ -25,7 +25,6 @@ use viewer;
 use viewport;
 use words::changes;
 use words::command;
-use words::components;
 use words::dock_fields;
 use words::fields;
 use words::general;
@@ -280,28 +279,47 @@ pub fn fill_rail(state: editor::State) {
     for mark in marks {
         items.push(scene::RepeatItem { key: mark, scene: MARK_SCENE });
     }
-    host.parent().widget.role = if state.rail_shut { roles::LAYOUT_RAIL } else { roles::SHEET_RAIL };
+    let sheet = host.parent();
+    if !sheet.is_valid() {
+        log::warn("center: the rail has no sheet around it");
+        return;
+    }
+    sheet.widget.role = if state.rail_shut { roles::LAYOUT_RAIL } else { roles::SHEET_RAIL };
     let nodes = scene::repeat(host, items);
-    for index in 0..marks.len() {
-        rail_mark(state, nodes[index], marks[index], grid.diameter);
+    let index = 0;
+    for mark in marks {
+        if index < 0 || index >= nodes.len() {
+            log::warn("center: {nodes.len()} rail marks for {marks.len()}");
+            return;
+        }
+        rail_mark(state, nodes[index], mark, grid.diameter);
+        index += 1;
     }
 }
 
 // One mark's face: a tool, or the one that folds the rail away or brings it back.
 fn rail_mark(state: editor::State, node: Node, mark: str, side: float) {
+    let icon = "";
+    let tooltip = "";
+    if mark == window_marks::RESTORE {
+        icon = icons::ui(icons::RESTORE);
+        tooltip = "Show the tools";
+    } else if mark == window_marks::COLLAPSE {
+        icon = icons::ui("collapse");
+        tooltip = "Hide the tools";
+    } else {
+        icon = defs::tool_icon(mark);
+        tooltip = defs::tool_name(mark);
+    }
+    if !node.is_valid() {
+        log::warn("center: the rail mark for {mark} is gone");
+        return;
+    }
     node.widget.width = side;
     node.widget.role = if state.rail_shut { roles::ICON_ACTION_PRIMARY } else { roles::ICON_ACTION };
     node.widget_check.checked = state.tool == mark;
-    if mark == window_marks::RESTORE {
-        node.widget_button.icon = icons::ui(icons::RESTORE);
-        node.widget.tooltip = "Show the tools";
-    } else if mark == window_marks::COLLAPSE {
-        node.widget_button.icon = icons::ui("collapse");
-        node.widget.tooltip = "Hide the tools";
-    } else {
-        node.widget_button.icon = defs::tool_icon(mark);
-        node.widget.tooltip = defs::tool_name(mark);
-    }
+    node.widget_button.icon = icon;
+    node.widget.tooltip = tooltip;
 }
 
 /// A mark pressed: its tool, or the rail folded or opened.
@@ -404,8 +422,7 @@ pub fn fill_chips(state: &mut editor::State) -> bool {
     if !(state.viewport_live && state.stage_chrome) || game_view(state) {
         return false;
     }
-    let row = scene::root().get_node(CHIPS);
-    if !row.is_valid() {
+    if !scene::root().get_node(CHIPS).is_valid() {
         return false;
     }
     let toggles: [strip::Chip] = [];
@@ -419,26 +436,28 @@ pub fn fill_chips(state: &mut editor::State) -> bool {
         };
         toggles.push(chip(state, definition.key, label, definition.starts));
     }
-    strip::group(row.get_node(strip::TOGGLES), toggles);
+    strip::group(chip_group(strip::TOGGLES), toggles);
     // The Polygon tool's modes sit with the chips: Godot's UV editor tabs, in
     // the viewport rather than a window.
     let polygon = state.tool == tools::POLYGON;
     if geometry::active(state) {
-        geometry::fill_chips(state, row.get_node(strip::MODES), row.get_node(strip::OPTIONS));
+        geometry::fill_chips(state, chip_group(strip::MODES), chip_group(strip::OPTIONS));
     } else {
-        polygonchips::fill(state, row.get_node(strip::MODES), row.get_node(strip::OPTIONS), polygon);
+        polygonchips::fill(state, chip_group(strip::MODES), chip_group(strip::OPTIONS), polygon);
     }
     let scene_space = state.workspace == defs::WORKSPACE_SCENE;
-    view_chip(row.get_node(strip::VIEW), scene_space);
+    view_chip(chip_group(strip::VIEW), scene_space);
     // The camera slots are the first thing a small window drops: four
     // numbered pills for what ⌥1-4 already does.
-    bookmark_chips(state, row.get_node(VIEWS), scene_space && !state.compact);
+    bookmark_chips(state, chip_group(VIEWS), scene_space && !state.compact);
     // Clear of the folded left dock's handle, which shares this row.
-    let filled = scene::root().get_node(CHIPS_BOX);
-    if filled.is_valid() {
-        filled.patch_component(components::WIDGET, { dock_fields::INSET: [docks::fold_inset(state), 0.0, 0.0, -1.0] });
-    }
+    util::fill(CHIPS_BOX, { dock_fields::INSET: [docks::fold_inset(state), 0.0, 0.0, -1.0] });
     true
+}
+
+// A group of the chip row, by its name; nil where the row has none.
+fn chip_group(name: str) -> Node {
+    scene::root().get_node(CHIPS + "/" + name)
 }
 
 fn chip(state: &mut editor::State, key: str, label: str, default_on: bool?) -> strip::Chip {
@@ -485,17 +504,23 @@ pub fn chip_pressed(state: &mut editor::State, group: str, key: str) {
 
 // What the viewport draws instead of the picture: the shaded scene, or one
 // channel of it. The channels come from the engine, so a plugin's is here too.
-fn view_modes() -> [[str]] {
-    let out = [["", "Shaded"]];
+fn view_modes() -> [ViewMode] {
+    let out = [ViewMode { name: "", label: "Shaded" }];
     for name in render::debug_views() {
-        out.push([name, util::match_case("A", name)]);
+        out.push(ViewMode { name: name, label: util::match_case("A", name) });
     }
     out
 }
 
+struct ViewMode { name: str, label: str }
+
 /// The view-mode chip: shaded, or one channel drawn instead. Never a game
 /// feature; `render.set_debug_view` is the same call the palette makes.
 fn view_chip(node: Node, shown: bool) {
+    if !node.is_valid() {
+        log::warn("center: no view-mode chip");
+        return;
+    }
     node.set_visible(shown);
     if !shown {
         return;
@@ -504,10 +529,10 @@ fn view_chip(node: Node, shown: bool) {
     let label = "Shaded";
     let labels: [str] = [];
     for mode in view_modes() {
-        if mode[0] == current {
-            label = mode[1];
+        if mode.name == current {
+            label = mode.label;
         }
-        labels.push(mode[1]);
+        labels.push(mode.label);
     }
     node.widget.text = ui::glyph(icons::ui("viewmode")) + "  " + label;
     node.widget_check.checked = current != "";
@@ -517,8 +542,8 @@ fn view_chip(node: Node, shown: bool) {
 /// A view mode picked from the chip's menu, by its label.
 pub fn view_picked(state: &mut editor::State, label: str) {
     for mode in view_modes() {
-        if mode[1] == label {
-            render::set_debug_view(mode[0]);
+        if mode.label == label {
+            render::set_debug_view(mode.name);
         }
     }
     signals::bars(state);
@@ -527,11 +552,18 @@ pub fn view_picked(state: &mut editor::State, label: str) {
 /// Four camera slots on the chip row: click to go, hold ⇧ to store where the
 /// camera is now. Editor state, kept nowhere: a view is not the scene.
 fn bookmark_chips(state: editor::State, views: Node, shown: bool) {
+    if !views.is_valid() {
+        log::warn("center: no camera slots on the chip row");
+        return;
+    }
     views.set_visible(shown);
     if !shown {
         return;
     }
     for slot in views.children() {
+        if !slot.is_valid() {
+            continue;
+        }
         let key = slot.name();
         let held = state.bookmarks[key] != nil;
         slot.widget_check.checked = held;
@@ -830,10 +862,27 @@ pub fn fill_hooks(state: &mut editor::State) {
         items.push(scene::RepeatItem { key: "{at}", scene: PILL_SCENE });
     }
     let pills = scene::repeat(scene::root().get_node(HOOKS + "/Pills"), items);
-    for at in 0..names.len() {
-        let lifecycle = names[at] == hooks::INIT || names[at] == hooks::UPDATE;
-        pills[at].get_node("Lamp").widget.role = if lifecycle { roles::MARK_LAMP_PRIMARY } else { roles::MARK_LAMP_SECONDARY };
-        pills[at].get_node("Name").widget.text = names[at];
+    let at = 0;
+    for name in names {
+        if at < 0 || at >= pills.len() {
+            log::warn("center: {pills.len()} pills for {names.len()} hooks");
+            return;
+        }
+        let pill = pills[at];
+        at += 1;
+        if !pill.is_valid() {
+            log::warn("center: hook pill {name} is gone");
+            return;
+        }
+        let lamp = pill.get_node("Lamp");
+        let label = pill.get_node("Name");
+        if !lamp.is_valid() || !label.is_valid() {
+            log::warn("center: hook pill {name} is missing its lamp or name");
+            return;
+        }
+        let lifecycle = name == hooks::INIT || name == hooks::UPDATE;
+        lamp.widget.role = if lifecycle { roles::MARK_LAMP_PRIMARY } else { roles::MARK_LAMP_SECONDARY };
+        label.widget.text = name;
     }
     let dirty = file.relative_path != "" && state.script_dirty.has(state.game_root + "/" + file.relative_path);
     util::set_visible(HOOKS + "/Unsaved", dirty);

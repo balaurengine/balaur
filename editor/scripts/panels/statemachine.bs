@@ -26,28 +26,55 @@ impl Statemachine {
         }
     }
 
+    // The Editor this panel answers to, set in `init`.
+    fn host() -> editor::Editor? {
+        let held = self.editor;
+        if held == nil {
+            log::warn("statemachine: no Editor script to answer");
+        }
+        held
+    }
+
     pub fn on_linked(wire: any) {
-        self.editor.unwrap().machine_graph(statemachine::LINKED, wire);
+        let editor = self.host();
+        if editor != nil {
+            editor.unwrap().machine_graph(statemachine::LINKED, wire);
+        }
     }
 
     pub fn on_unlinked(wire: any) {
-        self.editor.unwrap().machine_graph(statemachine::UNLINKED, wire);
+        let editor = self.host();
+        if editor != nil {
+            editor.unwrap().machine_graph(statemachine::UNLINKED, wire);
+        }
     }
 
     pub fn on_node_moved(moved: any) {
-        self.editor.unwrap().machine_graph(statemachine::NODE_MOVED, moved);
+        let editor = self.host();
+        if editor != nil {
+            editor.unwrap().machine_graph(statemachine::NODE_MOVED, moved);
+        }
     }
 
     pub fn on_node_picked(node: any) {
-        self.editor.unwrap().machine_graph(statemachine::NODE_PICKED, node);
+        let editor = self.host();
+        if editor != nil {
+            editor.unwrap().machine_graph(statemachine::NODE_PICKED, node);
+        }
     }
 
     pub fn on_link_picked(link: any) {
-        self.editor.unwrap().machine_graph(statemachine::LINK_PICKED, link);
+        let editor = self.host();
+        if editor != nil {
+            editor.unwrap().machine_graph(statemachine::LINK_PICKED, link);
+        }
     }
 
     pub fn on_activated(node: any) {
-        self.editor.unwrap().machine_graph(statemachine::ACTIVATED, node);
+        let editor = self.host();
+        if editor != nil {
+            editor.unwrap().machine_graph(statemachine::ACTIVATED, node);
+        }
     }
 
     pub fn on_machine_changed(_change: any) {
@@ -89,6 +116,9 @@ impl Statemachine {
         if self.node.visible() == false {
             return;
         }
-        self.editor.unwrap().machine_fill();
+        let editor = self.host();
+        if editor != nil {
+            editor.unwrap().machine_fill();
+        }
     }
 }

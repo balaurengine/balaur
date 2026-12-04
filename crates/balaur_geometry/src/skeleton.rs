@@ -16,7 +16,7 @@
 
 use anyhow::{Result, anyhow};
 use balaur_core::hecs::{Entity, World};
-use balaur_script::Value;
+use balaur_script::{Effect, Value};
 use glamx::{Mat3, Mat4, Quat, Vec2, Vec3};
 
 use balaur_core::App;
@@ -531,5 +531,6 @@ pub(crate) fn bones_op(eng: &Engine, args: &[Value]) -> Result<Value> {
 pub const OPS: &[balaur_core::engine_api::EngineOp] = &[balaur_core::engine_api::EngineOp {
     module: "skeleton",
     name: "bones",
+    effect: Effect::Reads,
     call: bones_op,
 }];

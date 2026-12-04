@@ -13,7 +13,7 @@ use anyhow::Result;
 use balaur_core::Engine;
 use balaur_core::Stage;
 use balaur_core::collections::DetHashSet;
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 
 pub mod actions;
 pub mod gamepad;
@@ -820,110 +820,63 @@ fn install_input_api(m: &mut Module<Engine>) {
         check_key(&key);
         let v = keys_for_script(eng, &key).borrow().key_down(&key);
         Ok(v)
-    });
+    })
+    .effect(Effect::Reads);
     m.function(KEY_JUST_PRESSED, |eng: &Engine, key: String| {
         check_key(&key);
         let v = keys_for_script(eng, &key).borrow().key_just_pressed(&key);
         Ok(v)
-    });
+    })
+    .effect(Effect::Reads);
     m.function(KEY_JUST_RELEASED, |eng: &Engine, key: String| {
         check_key(&key);
         let v = keys_for_script(eng, &key).borrow().key_just_released(&key);
         Ok(v)
-    });
+    })
+    .effect(Effect::Reads);
     m.function(MOUSE_POSITION, |eng: &Engine, ()| {
         let state = eng.resource::<InputSnapshot>();
         let v = state.borrow().mouse_pos;
         Ok(v)
-    });
+    })
+    .effect(Effect::Reads);
     m.function(MOUSE_DELTA, |eng: &Engine, ()| {
         let state = eng.resource::<InputSnapshot>();
         let v = state.borrow().mouse_delta;
         Ok(v)
-    });
+    })
+    .effect(Effect::Reads);
     m.function(SCROLL_DELTA, |eng: &Engine, ()| {
         let state = eng.resource::<InputSnapshot>();
         let v = state.borrow().scroll_delta();
         Ok(v)
-    });
+    })
+    .effect(Effect::Reads);
     // Buttons are 0-based: left, right, middle, back, forward. Same indexing
     // as the engine uses internally.
     m.function(MOUSE_DOWN, |eng: &Engine, button: usize| {
         let state = eng.resource::<InputSnapshot>();
         let v = state.borrow().mouse_down(button);
         Ok(v)
-    });
+    })
+    .effect(Effect::Reads);
     m.function(MOUSE_JUST_PRESSED, |eng: &Engine, button: usize| {
         let state = eng.resource::<InputSnapshot>();
         let v = state.borrow().mouse_just_pressed(button);
         Ok(v)
-    });
+    })
+    .effect(Effect::Reads);
     m.function(MOUSE_JUST_RELEASED, |eng: &Engine, button: usize| {
         let state = eng.resource::<InputSnapshot>();
         let v = state.borrow().mouse_just_released(button);
         Ok(v)
-    });
+    })
+    .effect(Effect::Reads);
     install_feed_api(m);
     install_touch_api(m);
-    install_gesture_api(m);
+    gestures::install_gesture_api(m);
     pad_api::install_gamepad_api(m);
     actions::install_actions(m);
-}
-
-/// `input.pinch`, `pan`, `swipe` and `long_press`: what the fingers are
-/// doing, past where they are. Each reads neutral with nothing happening, so
-/// a desktop and a headless run answer the same as a still screen.
-fn install_gesture_api(m: &mut Module<Engine>) {
-    m.describe(&[
-        (PINCH, &[], "-> Pinch", "Two fingers moving apart or together as `{ scale, center }`: `scale` above 1 is apart, measured against last frame, and `center` is the point between them. Empty with fewer than two fingers down."),
-        (PAN, &[], "() -> Vec2", "Two or more fingers moving together: the average movement since last frame, in the same pixels as `mouse_position`. Zero with fewer than two down."),
-        (SWIPE, &[], "() -> Swipe?", "A finger that travelled far enough before it lifted. Reported on the frame it lifted and never again; nil otherwise."),
-        (LONG_PRESS, &[], "() -> Vec2?", "Where a finger has been held still past `long_press_seconds`. Reported once per finger, on the frame the hold passes; nil otherwise."),
-    ]);
-    m.records(&[
-        (
-            "Pinch",
-            "{ scale: float?, center: Vec2? }",
-            "Two fingers moving apart or together since last frame, and the point between them; every field is nil with fewer than two fingers down.",
-        ),
-        (
-            "Swipe",
-            "{ direction: Vec2, speed: float }",
-            "A finger that travelled before it lifted: a unit direction and pixels per second.",
-        ),
-    ]);
-    m.function(PINCH, |eng: &Engine, ()| {
-        let Some(pinch) = eng.resource::<Gestures>().borrow().pinch() else {
-            return Ok(Value::Map(Vec::new()));
-        };
-        Ok(Value::Map(vec![
-            ("scale".to_string(), Value::Num(f64::from(pinch.scale))),
-            (
-                CENTER.to_string(),
-                Value::Vec2([pinch.center.0, pinch.center.1]),
-            ),
-        ]))
-    });
-    m.function(PAN, |eng: &Engine, ()| {
-        let (x, y) = eng.resource::<Gestures>().borrow().pan();
-        Ok(Value::Vec2([x, y]))
-    });
-    m.function(SWIPE, |eng: &Engine, ()| {
-        let Some(swipe) = eng.resource::<Gestures>().borrow().swipe() else {
-            return Ok(Value::Nil);
-        };
-        Ok(Value::Map(vec![
-            (
-                DIRECTION.to_string(),
-                Value::Vec2([swipe.direction.0, swipe.direction.1]),
-            ),
-            ("speed".to_string(), Value::Num(f64::from(swipe.speed))),
-        ]))
-    });
-    m.function(LONG_PRESS, |eng: &Engine, ()| {
-        let held = eng.resource::<Gestures>().borrow().long_press();
-        Ok(held.map_or(Value::Nil, |(x, y)| Value::Vec2([x, y])))
-    });
 }
 
 /// A `Vec2` argument's two floats, or an error naming what came instead.
@@ -953,21 +906,24 @@ fn install_feed_api(m: &mut Module<Engine>) {
             .borrow_mut()
             .feed(Fed::Key(key, down));
         Ok(())
-    });
+    })
+    .effect(Effect::External);
     m.function(SET_MOUSE_POSITION, |eng: &Engine, (position,): (Value,)| {
         let (x, y) = vec2_of("a mouse position", &position)?;
         eng.resource::<InputSnapshot>()
             .borrow_mut()
             .feed(Fed::Pointer(FedPointer::Moved(x, y)));
         Ok(())
-    });
+    })
+    .effect(Effect::External);
     m.function(SET_SCROLL_DELTA, |eng: &Engine, (delta,): (Value,)| {
         let (x, y) = vec2_of("a scroll delta", &delta)?;
         eng.resource::<InputSnapshot>()
             .borrow_mut()
             .feed(Fed::Pointer(FedPointer::Scroll(x, y)));
         Ok(())
-    });
+    })
+    .effect(Effect::External);
     m.function(
         SET_MOUSE_DOWN,
         |eng: &Engine, (button, down): (usize, bool)| {
@@ -976,7 +932,8 @@ fn install_feed_api(m: &mut Module<Engine>) {
                 .feed(Fed::Pointer(FedPointer::Button(button, down)));
             Ok(())
         },
-    );
+    )
+    .effect(Effect::External);
     m.function(
         SET_TOUCH,
         |eng: &Engine, (id, position, phase): (i64, Value, String)| {
@@ -1000,7 +957,8 @@ fn install_feed_api(m: &mut Module<Engine>) {
                 )));
             Ok(())
         },
-    );
+    )
+    .effect(Effect::External);
 }
 
 /// `input.touches*`: the per-frame lists the window backend feeds.
@@ -1022,7 +980,8 @@ fn install_touch_api(m: &mut Module<Engine>) {
         let state = eng.resource::<InputSnapshot>();
         let composing = state.borrow().composing().to_string();
         Ok(Value::Str(composing))
-    });
+    })
+    .effect(Effect::Reads);
     // Active touches as `{ id, position }` maps, oldest finger first. Pixel
     // coordinates, same space as `mouse_position`.
     m.function(TOUCHES, |eng: &Engine, ()| {
@@ -1042,7 +1001,8 @@ fn install_touch_api(m: &mut Module<Engine>) {
             })
             .collect();
         Ok(Value::List(touches))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(TOUCHES_JUST_STARTED, |eng: &Engine, ()| {
         let state = eng.resource::<InputSnapshot>();
         let ids = state
@@ -1052,7 +1012,8 @@ fn install_touch_api(m: &mut Module<Engine>) {
             .map(|id| Value::Int(id.cast_signed()))
             .collect();
         Ok(Value::List(ids))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(TOUCHES_JUST_ENDED, |eng: &Engine, ()| {
         let state = eng.resource::<InputSnapshot>();
         let ids = state
@@ -1062,21 +1023,24 @@ fn install_touch_api(m: &mut Module<Engine>) {
             .map(|id| Value::Int(id.cast_signed()))
             .collect();
         Ok(Value::List(ids))
-    });
+    })
+    .effect(Effect::Reads);
     // What the keyboard produced this frame, which is not what it pressed: a
     // layout decides, and a text field wants the result.
     m.function(TYPED, |eng: &Engine, ()| {
         let state = eng.resource::<InputSnapshot>();
         let typed = state.borrow().typed().to_string();
         Ok(Value::Str(typed))
-    });
+    })
+    .effect(Effect::Reads);
     // A display fact rather than a frame of input, so it comes off the
     // device facts; the verb keeps its place here because a form asking for
     // it is asking about the keyboard.
     m.function(KEYBOARD_HEIGHT, |eng: &Engine, ()| {
         let height = balaur_core::facts::device(eng).keyboard_height;
         Ok(Value::Num(f64::from(height)))
-    });
+    })
+    .effect(Effect::Reads);
 }
 
 pub(crate) fn warn_unknown_once(what: &'static str, name: &str, known: &[&str]) {

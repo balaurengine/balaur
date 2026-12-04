@@ -90,7 +90,7 @@ pub class TilesetState {
     internal mode: str,
     internal quarter: int,
     internal grab: PointGrab?,
-    internal started: [[float]],
+    internal started: [Vec2],
     internal started_tile: str,
 }
 
@@ -101,6 +101,27 @@ pub struct PointGrab {
     internal polygon: int,
     internal point: int,
     internal key: str,
+}
+
+/// A point of a tile's polygons: which polygon, and its place in it.
+struct PointAt {
+    polygon: int,
+    point: int,
+}
+
+/// One side of a polygon, from its point at `at` to the next, round to the first.
+struct Side {
+    from: Vec2,
+    to: Vec2,
+    at: int,
+}
+
+/// A tile's place on the texture, in pixels.
+struct TileBox {
+    x: float,
+    y: float,
+    width: float,
+    height: float,
 }
 
 pub fn state() -> TilesetState {
@@ -151,9 +172,10 @@ fn terrain_chips(state: editor::State) -> [strip::Chip] {
         out.push(strip::chip(TERRAIN_CHIP + "{at}", util::map_or_empty(terrains[at])[NAME].as_str(), at == picked, "Paint this terrain's tiles on the sheet"));
     }
     if picked >= 0 && kind_of(terrains[picked]) == QUARTERS {
-        let names = QUARTER_NAMES();
-        for at in 0..names.len() {
-            out.push(strip::chip(QUARTER_CHIP + "{at}", names[at], at == state.viewer.tileset.quarter, "The picture a click on the sheet sets"));
+        let at = 0;
+        for name in QUARTER_NAMES() {
+            out.push(strip::chip(QUARTER_CHIP + "{at}", name, at == state.viewer.tileset.quarter, "The picture a click on the sheet sets"));
+            at += 1;
         }
     }
     if picked >= 0 && kind_of(terrains[picked]) == RULES {
@@ -259,10 +281,12 @@ fn terrain_tiles(terrain: any) -> any {
     let out: any = {};
     if kind == QUARTERS {
         let names = QUARTER_NAMES();
-        let tiles = quarter_tiles(terrain);
-        for at in 0..tiles.len() {
-            let key = "{tiles[at]}";
-            out[key] = if out.has(key) { out[key].as_str() + " " + names[at] } else { names[at] };
+        let at = 0;
+        for tile in quarter_tiles(terrain) {
+            let key = "{tile}";
+            let name = names.get(at).or("");
+            out[key] = if out.has(key) { out[key].as_str() + " " + name } else { name };
+            at += 1;
         }
         return out;
     }
@@ -311,9 +335,9 @@ fn marks(state: editor::State) -> [canvas::Mark] {
     let set = found.unwrap();
     let pixels = render::texture_size(path);
     let mode = state.viewer.tileset.mode;
-    let size = tiles::tile_rect(set, 0);
+    let size = tile_box(set, 0);
     let columns = definition[COLUMNS].as_int();
-    let rows = if size[3] <= 0.0 { 0 } else { math::floor((pixels.y - size[1]) / size[3]) as int };
+    let rows = if size.height <= 0.0 { 0 } else { math::floor((pixels.y - size.y) / size.height) as int };
     let keyed = util::map_or_empty(definition[TILES]);
     let terrains = util::list_or_empty(definition[TERRAINS]);
     let firsts: any = {};
@@ -349,54 +373,86 @@ fn marks(state: editor::State) -> [canvas::Mark] {
     out
 }
 
+// A tile's place on the texture; `tiles::tile_rect` always answers four numbers.
+fn tile_box(set: tiles::Set, tile: int) -> TileBox {
+    let rect = tiles::tile_rect(set, tile);
+    if rect.len() < 4 {
+        log::warn("tilesetedit: tile {tile} has no rect");
+        return TileBox { x: 0.0, y: 0.0, width: 0.0, height: 0.0 };
+    }
+    TileBox { x: rect[0], y: rect[1], width: rect[2], height: rect[3] }
+}
+
+// Every side of a polygon, the last one closing it on its first point.
+fn sides(points: [Vec2]) -> [Side] {
+    let out: [Side] = [];
+    let first: Vec2? = nil;
+    let previous: Vec2? = nil;
+    let at = 0;
+    for point in points {
+        if previous == nil {
+            first = point;
+        } else {
+            out.push(Side { from: previous.unwrap(), to: point, at: at - 1 });
+        }
+        previous = point;
+        at += 1;
+    }
+    if first != nil && previous != nil {
+        out.push(Side { from: previous.unwrap(), to: first.unwrap(), at: at - 1 });
+    }
+    out
+}
+
 // The picked tile's polygons over it: a box on each point, dots along each
 // edge, the same size on screen at any zoom.
 fn polygon_marks(state: editor::State, set: tiles::Set, tile: str, out: [canvas::Mark]) {
-    let rect = tiles::tile_rect(set, tile.parse_int());
+    let rect = tile_box(set, tile.parse_int());
     let reach = canvas::reach(state);
     let scale = math::max(canvas::shown_scale(state), 0.01);
     let dot = DOT_SIZE / scale;
-    let polygons = shapes_of(state, set, tile);
-    for shape in 0..polygons.len() {
-        let points = polygons[shape];
-        for at in 0..points.len() {
-            let a = points[at];
-            let b = points[(at + 1) % points.len()];
-            let length = math::sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1]));
+    let shape = 0;
+    for points in shapes_of(state, set, tile) {
+        for side in sides(points) {
+            let a = side.from;
+            let b = side.to;
+            let length = math::sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y));
             let dots = math::floor(length * scale / DOT_STEP) as int;
             for step in 1..dots {
                 let share = step as float / dots as float;
-                let x = rect[0] + a[0] + (b[0] - a[0]) * share;
-                let y = rect[1] + a[1] + (b[1] - a[1]) * share;
-                out.push(canvas::mark(EDGE_MARK + "{shape}_{at}_{step}", [x - dot / 2.0, y - dot / 2.0, dot, dot], "", true, true));
+                let x = rect.x + a.x + (b.x - a.x) * share;
+                let y = rect.y + a.y + (b.y - a.y) * share;
+                out.push(canvas::mark(EDGE_MARK + "{shape}_{side.at}_{step}", [x - dot / 2.0, y - dot / 2.0, dot, dot], "", true, true));
             }
         }
-        for at in 0..points.len() {
-            let point = points[at];
-            out.push(canvas::mark(POINT_MARK + "{shape}_{at}", [rect[0] + point[0] - reach / 2.0, rect[1] + point[1] - reach / 2.0, reach, reach], "", true, true));
+        let at = 0;
+        for point in points {
+            out.push(canvas::mark(POINT_MARK + "{shape}_{at}", [rect.x + point.x - reach / 2.0, rect.y + point.y - reach / 2.0, reach, reach], "", true, true));
+            at += 1;
         }
+        shape += 1;
     }
 }
 
 /// A tile's collision as polygons in its own pixels: `full` is the whole
 /// tile, and none is no polygon.
-pub fn polygons_of(state: editor::State, set: tiles::Set, tile: str) -> [[[float]]] {
-    let out: [[[float]]] = [];
+pub fn polygons_of(state: editor::State, set: tiles::Set, tile: str) -> [[Vec2]] {
+    let out: [[Vec2]] = [];
     let held = assetdoc::get(state, [TILES, tile, COLLISION]);
     if held == nil {
         return out;
     }
     if held.kind() == types::KIND_STRING {
-        let rect = tiles::tile_rect(set, tile.parse_int());
-        out.push([[0.0, 0.0], [rect[2], 0.0], [rect[2], rect[3]], [0.0, rect[3]]]);
+        let rect = tile_box(set, tile.parse_int());
+        out.push([vec2(0.0, 0.0), vec2(rect.width, 0.0), vec2(rect.width, rect.height), vec2(0.0, rect.height)]);
         return out;
     }
     for shape in util::list_or_empty(held) {
-        let points: [[float]] = [];
+        let points: [Vec2] = [];
         for point in util::list_or_empty(shape) {
             let pair = util::list_or_empty(point);
             if pair.len() >= 2 {
-                points.push([pair[0].as_float(), pair[1].as_float()]);
+                points.push(vec2(pair[0].as_float(), pair[1].as_float()));
             }
         }
         out.push(points);
@@ -406,7 +462,7 @@ pub fn polygons_of(state: editor::State, set: tiles::Set, tile: str) -> [[[float
 
 // The polygons the editor shows on a tile: the file's, then one being
 // started there.
-fn shapes_of(state: editor::State, set: tiles::Set, tile: str) -> [[[float]]] {
+fn shapes_of(state: editor::State, set: tiles::Set, tile: str) -> [[Vec2]] {
     let out = polygons_of(state, set, tile);
     let held = state.viewer.tileset;
     if held.started_tile == tile && held.started.len() > 0 {
@@ -418,7 +474,7 @@ fn shapes_of(state: editor::State, set: tiles::Set, tile: str) -> [[[float]]] {
 // The polygons written back as whole tile pixels, under `key`; none left
 // takes `collision` out. The engine refuses one of fewer than three points,
 // so the editor holds it until it has three.
-fn write_polygons(state: &mut editor::State, tile: str, polygons: [[[float]]], key: str?) {
+fn write_polygons(state: &mut editor::State, tile: str, polygons: [[Vec2]], key: str?) {
     let held = state.viewer.tileset;
     held.started = [];
     held.started_tile = tile;
@@ -430,7 +486,7 @@ fn write_polygons(state: &mut editor::State, tile: str, polygons: [[[float]]], k
         }
         let shape: [any] = [];
         for point in points {
-            shape.push([point[0] as int, point[1] as int]);
+            shape.push([point.x as int, point.y as int]);
         }
         kept.push(shape);
     }
@@ -441,42 +497,70 @@ fn write_polygons(state: &mut editor::State, tile: str, polygons: [[[float]]], k
 }
 
 // A point of the picture in the picked tile's own pixels, whole and kept on it.
-fn in_tile(set: tiles::Set, tile: str, at: Vec2) -> [float] {
-    let rect = tiles::tile_rect(set, tile.parse_int());
-    [math::clamp(math::round(at.x - rect[0]), 0.0, rect[2]), math::clamp(math::round(at.y - rect[1]), 0.0, rect[3])]
+fn in_tile(set: tiles::Set, tile: str, at: Vec2) -> Vec2 {
+    let rect = tile_box(set, tile.parse_int());
+    vec2(math::clamp(math::round(at.x - rect.x), 0.0, rect.width), math::clamp(math::round(at.y - rect.y), 0.0, rect.height))
 }
 
-// The point of `polygons` within `reach` of `at`, as `[polygon, point]`, or empty.
-fn point_near(polygons: [[[float]]], at: [float], reach: float) -> [int] {
-    let best: [int] = [];
+// The point of `polygons` within `reach` of `at`, or nil.
+fn point_near(polygons: [[Vec2]], at: Vec2, reach: float) -> PointAt? {
+    let best: PointAt? = nil;
     let gap = reach;
-    for shape in 0..polygons.len() {
-        for point in 0..polygons[shape].len() {
-            let one = polygons[shape][point];
-            let away = math::max(math::abs(one[0] - at[0]), math::abs(one[1] - at[1]));
+    let shape = 0;
+    for points in polygons {
+        let point = 0;
+        for one in points {
+            let away = math::max(math::abs(one.x - at.x), math::abs(one.y - at.y));
             if away <= gap {
                 gap = away;
-                best = [shape, point];
+                best = PointAt { polygon: shape, point: point };
             }
+            point += 1;
         }
+        shape += 1;
     }
     best
 }
 
 // How far `at` is from the segment `a` to `b`.
-fn segment_distance(at: [float], a: [float], b: [float]) -> float {
-    let dx = b[0] - a[0];
-    let dy = b[1] - a[1];
+fn segment_distance(at: Vec2, a: Vec2, b: Vec2) -> float {
+    let dx = b.x - a.x;
+    let dy = b.y - a.y;
     let length = dx * dx + dy * dy;
-    let share = if length <= 0.0 { 0.0 } else { math::clamp(((at[0] - a[0]) * dx + (at[1] - a[1]) * dy) / length, 0.0, 1.0) };
-    let x = a[0] + dx * share - at[0];
-    let y = a[1] + dy * share - at[1];
+    let share = if length <= 0.0 { 0.0 } else { math::clamp(((at.x - a.x) * dx + (at.y - a.y) * dy) / length, 0.0, 1.0) };
+    let x = a.x + dx * share - at.x;
+    let y = a.y + dy * share - at.y;
     math::sqrt(x * x + y * y)
+}
+
+// `polygons` with the point at `near` put to `to`, or taken out when `to` is nil.
+fn with_point_at(polygons: [[Vec2]], near: PointAt, to: Vec2?) -> [[Vec2]] {
+    let out: [[Vec2]] = [];
+    let shape = 0;
+    for points in polygons {
+        if shape != near.polygon {
+            out.push(points);
+        } else {
+            let kept: [Vec2] = [];
+            let point = 0;
+            for one in points {
+                if point != near.point {
+                    kept.push(one);
+                } else if to != nil {
+                    kept.push(to.unwrap());
+                }
+                point += 1;
+            }
+            out.push(kept);
+        }
+        shape += 1;
+    }
+    out
 }
 
 // `at` put into the polygons on the edge nearest it; a polygon of fewer than
 // three points takes it at its end, and with none it starts one.
-fn with_point(polygons: [[[float]]], at: [float]) -> [[[float]]] {
+fn with_point(polygons: [[Vec2]], at: Vec2) -> [[Vec2]] {
     if polygons.len() == 0 {
         polygons.push([at]);
         return polygons;
@@ -486,22 +570,39 @@ fn with_point(polygons: [[[float]]], at: [float]) -> [[[float]]] {
         last.push(at);
         return polygons;
     }
-    let best_shape = 0;
-    let best_edge = 0;
+    let best = PointAt { polygon: 0, point: 0 };
     let gap = -1.0;
-    for shape in 0..polygons.len() {
-        let points = polygons[shape];
-        for edge in 0..points.len() {
-            let away = segment_distance(at, points[edge], points[(edge + 1) % points.len()]);
+    let shape = 0;
+    for points in polygons {
+        for side in sides(points) {
+            let away = segment_distance(at, side.from, side.to);
             if gap < 0.0 || away < gap {
                 gap = away;
-                best_shape = shape;
-                best_edge = edge;
+                best = PointAt { polygon: shape, point: side.at };
             }
         }
+        shape += 1;
     }
-    polygons[best_shape].insert(best_edge + 1, at);
-    polygons
+    let out: [[Vec2]] = [];
+    shape = 0;
+    for points in polygons {
+        if shape != best.polygon {
+            out.push(points);
+        } else {
+            let grown: [Vec2] = [];
+            let point = 0;
+            for one in points {
+                grown.push(one);
+                if point == best.point {
+                    grown.push(at);
+                }
+                point += 1;
+            }
+            out.push(grown);
+        }
+        shape += 1;
+    }
+    out
 }
 
 pub fn fill(state: &mut editor::State, main: Node) {
@@ -551,13 +652,13 @@ fn add_point(state: &mut editor::State, pixel: Vec2) -> bool {
         return false;
     }
     let set = found.unwrap();
-    let rect = tiles::tile_rect(set, tile.parse_int());
+    let rect = tile_box(set, tile.parse_int());
     let polygons = shapes_of(state, set, tile);
     let at = in_tile(set, tile, pixel);
-    if point_near(polygons, at, canvas::reach(state)).len() > 0 {
+    if point_near(polygons, at, canvas::reach(state)) != nil {
         return true;
     }
-    if pixel.x < rect[0] || pixel.y < rect[1] || pixel.x >= rect[0] + rect[2] || pixel.y >= rect[1] + rect[3] {
+    if pixel.x < rect.x || pixel.y < rect.y || pixel.x >= rect.x + rect.width || pixel.y >= rect.y + rect.height {
         return false;
     }
     write_polygons(state, tile, with_point(polygons, at));
@@ -594,10 +695,11 @@ pub fn grab(state: &mut editor::State, at: Vec2) -> bool {
     }
     let set = found.unwrap();
     let near = point_near(shapes_of(state, set, tile), in_tile(set, tile, at), canvas::reach(state));
-    if near.len() == 0 {
+    if near == nil {
         return false;
     }
-    held.grab = PointGrab { tile: tile, polygon: near[0], point: near[1], key: assetdoc::drag_key(state) };
+    let found_at = near.unwrap();
+    held.grab = PointGrab { tile: tile, polygon: found_at.polygon, point: found_at.point, key: assetdoc::drag_key(state) };
     true
 }
 
@@ -611,16 +713,17 @@ pub fn drag_to(state: &mut editor::State, at: Vec2) -> bool {
     let grab = held.unwrap();
     let set = found.unwrap();
     let polygons = shapes_of(state, set, grab.tile);
-    if grab.polygon >= polygons.len() || grab.point >= polygons[grab.polygon].len() {
+    let shape = polygons.get(grab.polygon);
+    let held_point = if shape == nil { nil } else { shape.unwrap().get(grab.point) };
+    if held_point == nil {
         return false;
     }
+    let was = held_point.unwrap();
     let next = in_tile(set, grab.tile, at);
-    let was = polygons[grab.polygon][grab.point];
-    if was[0] == next[0] && was[1] == next[1] {
+    if was.x == next.x && was.y == next.y {
         return false;
     }
-    polygons[grab.polygon][grab.point] = next;
-    write_polygons(state, grab.tile, polygons, grab.key);
+    write_polygons(state, grab.tile, with_point_at(polygons, PointAt { polygon: grab.polygon, point: grab.point }, next), grab.key);
     true
 }
 
@@ -634,11 +737,10 @@ pub fn remove_point(state: &mut editor::State, at: Vec2) -> bool {
     let set = found.unwrap();
     let polygons = shapes_of(state, set, tile);
     let near = point_near(polygons, in_tile(set, tile, at), canvas::reach(state));
-    if near.len() == 0 {
+    if near == nil {
         return false;
     }
-    polygons[near[0]].remove(near[1]);
-    write_polygons(state, tile, polygons);
+    write_polygons(state, tile, with_point_at(polygons, near.unwrap()));
     true
 }
 
@@ -651,7 +753,12 @@ fn paint_terrain(state: &mut editor::State, tile: int) {
     if kind == QUARTERS {
         let held = state.viewer.tileset;
         let tiles = quarter_tiles(terrain);
-        tiles[held.quarter] = tile;
+        let quarter = held.quarter;
+        if quarter < 0 || quarter >= tiles.len() {
+            log::warn("tilesetedit: quarter {quarter} is not one of the {QUARTER_TILES}");
+            return;
+        }
+        tiles[quarter] = tile;
         assetdoc::set(state, [TERRAINS, at, QUARTERS], tiles);
         held.quarter = (held.quarter + 1) % QUARTER_TILES;
     } else if kind == RULES {
@@ -755,10 +862,22 @@ pub fn cycle_cell(state: &mut editor::State, cell: int) {
         return;
     }
     let rows = pattern_of(state, rule);
-    let line = rows[cell / PATTERN_SIZE];
+    let row = cell / PATTERN_SIZE;
+    let found = rows.get(row);
+    if found == nil {
+        log::warn("tilesetedit: a pattern of {rows.len()} rows has no row {row}");
+        return;
+    }
+    let line = found.unwrap();
     let column = cell % PATTERN_SIZE;
-    rows[cell / PATTERN_SIZE] = line.slice(0, column) + next_cell(line.slice(column, column + 1)) + line.slice(column + 1, PATTERN_SIZE);
-    assetdoc::set(state, [RULES, rule, PATTERN], rows);
+    let stepped = line.slice(0, column) + next_cell(line.slice(column, column + 1)) + line.slice(column + 1, PATTERN_SIZE);
+    let out: [str] = [];
+    let at = 0;
+    for one in rows {
+        out.push(if at == row { stepped } else { one });
+        at += 1;
+    }
+    assetdoc::set(state, [RULES, rule, PATTERN], out);
 }
 
 /// The picked rule matched mirrored or turned, by `word`, or no longer.
@@ -794,12 +913,13 @@ pub fn rows(state: editor::State) -> [form::Row] {
         return [];
     }
     let out: [form::Row] = [];
-    let pattern = pattern_of(state, rule);
-    for row in 0..PATTERN_SIZE {
+    let labels = PATTERN_ROWS();
+    let row = 0;
+    for line in pattern_of(state, rule) {
         let controls: [ui::Control] = [];
         for column in 0..PATTERN_SIZE {
             let cell = row * PATTERN_SIZE + column;
-            let demand = pattern[row].slice(column, column + 1);
+            let demand = line.slice(column, column + 1);
             if cell == MIDDLE_CELL {
                 controls.push(ui::Control { kind: ui::WIDGET_LABEL, role: roles::TEXT_NOTE, grow: 1, text: "Tile", tooltip: "The cell the rule places its tile in" });
             } else {
@@ -807,7 +927,8 @@ pub fn rows(state: editor::State) -> [form::Row] {
                 controls.push(form::on(chip, on_cell, { CELL: cell }));
             }
         }
-        out.push(form::Row { label: PATTERN_ROWS()[row], controls: controls });
+        out.push(form::Row { label: labels.get(row).or(""), controls: controls });
+        row += 1;
     }
     let held = util::list_or_empty(assetdoc::get(state, [RULES, rule, TRANSFORMS]));
     for word in [MIRROR, ROTATE] {
@@ -875,11 +996,12 @@ fn fit_columns(state: &mut editor::State) {
         log::warn("the set needs a texture and a tile size before its columns fit");
         return;
     }
-    let first = tiles::tile_rect(found.unwrap(), 0);
-    let second = tiles::tile_rect(found.unwrap(), 1);
-    let step = if second[1] == first[1] { second[0] - first[0] } else { first[2] };
+    let set = found.unwrap();
+    let first = tile_box(set, 0);
+    let second = tile_box(set, 1);
+    let step = if second.y == first.y { second.x - first.x } else { first.width };
     let width = render::texture_size(path).x;
-    let columns = math::max(1.0, math::floor((width - first[0] + step - first[2]) / step)) as int;
+    let columns = math::max(1.0, math::floor((width - first.x + step - first.width) / step)) as int;
     assetdoc::set(state, [COLUMNS], columns);
 }
 

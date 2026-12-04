@@ -3,7 +3,7 @@
 //! it, and the test on the bundled themes asserts none falls short.
 
 use balaur_core::Engine;
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 
 use crate::theme::parse_hex;
 use crate::vocabulary::{keys as k, tokens, weights};
@@ -323,7 +323,8 @@ pub(crate) fn install(m: &mut Module<Engine>) {
                 })
                 .collect(),
         ))
-    });
+    })
+    .effect(Effect::Reads);
     m.records(&[(
         "ContrastPair",
         "{ role: string, ink: string, fill: string, ratio: float, need: float }",
@@ -334,7 +335,8 @@ pub(crate) fn install(m: &mut Module<Engine>) {
             anyhow::bail!("contrast takes two #rrggbb colours, got '{a}' and '{b}'");
         };
         Ok(Value::Num(ratio(a, b)))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(
         CONTRAST_PAIRS,
         |_: &Engine, (doc, ground): (Value, String)| {
@@ -353,7 +355,8 @@ pub(crate) fn install(m: &mut Module<Engine>) {
                 .collect();
             Ok(Value::List(pairs))
         },
-    );
+    )
+    .effect(Effect::Reads);
 }
 
 #[cfg(test)]

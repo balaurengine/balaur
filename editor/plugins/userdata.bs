@@ -4,6 +4,7 @@
 
 const BODY: str = "body";
 const DRAW: str = "draw";
+const EDITOR: str = "Editor";
 const HOST: str = "host";
 const ID: str = "id";
 const PANELS: str = "panels";
@@ -23,7 +24,14 @@ impl Userdata {
     /// Filled when its dock shows, and again on a word: a save the game wrote
     /// while the editor watches is one of them, so it shows without a click.
     pub fn draw(payload: any) {
-        let editor = scene::root().get_node("Editor");
-        editor.call("kit_rows", payload[HOST], BODY, editor.call("kit_files", USERDATA, {}));
+        let editor = scene::root().get_node(EDITOR);
+        if !editor.is_valid() {
+            log::warn("userdata: no {EDITOR} node to fill the dock through");
+            return;
+        }
+        let files = editor.call("kit_files", USERDATA, {});
+        if editor.is_valid() {
+            editor.call("kit_rows", payload[HOST], BODY, files);
+        }
     }
 }

@@ -4,6 +4,8 @@
 use editor;
 use signals;
 
+const LIST: str = "List";
+
 pub class Outline {
     node: Node,
     editor: editor::Editor?,
@@ -13,6 +15,9 @@ impl Outline {
     pub fn init() {
         let source = scene::root().get_node("Editor");
         self.editor = source.script;
+        if self.editor == nil {
+            log::warn("outline: the Editor node has no script");
+        }
         for word in [signals::OUTLINE, signals::INSPECTOR, signals::DOCKS] {
             events::listen(self.node, word, source);
         }
@@ -34,12 +39,21 @@ impl Outline {
         let row = node.widget.text;
         node.widget.text = "";
         if row != "" {
-            self.editor.unwrap().secondary_pick(row);
+            let editor = self.editor;
+            if editor == nil {
+                return;
+            }
+            editor.unwrap().secondary_pick(row);
         }
     }
 
     fn refresh() {
-        let items = self.editor.unwrap().secondary_view();
-        self.node.get_node("List").widget_rows.items = items;
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        let items = editor.unwrap().secondary_view();
+        let list = self.node.get_node(LIST);
+        list.widget_rows.items = items;
     }
 }

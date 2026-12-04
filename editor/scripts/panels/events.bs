@@ -14,26 +14,45 @@ impl Events {
     pub fn init() {
         let source = scene::root().get_node("Editor");
         self.editor = source.script;
+        if self.editor == nil {
+            log::warn("events: the Editor node has no script");
+        }
         for word in [signals::OUTLINE, signals::INSPECTOR] {
             events::listen(self.node, word, source);
         }
     }
 
     pub fn on_outline_changed(_change: any) {
-        self.editor.unwrap().events_fill();
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        editor.unwrap().events_fill();
     }
 
     pub fn on_inspector_changed(_change: any) {
-        self.editor.unwrap().events_fill();
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        editor.unwrap().events_fill();
     }
 
     /// A head button, named for the command it runs.
     pub fn pressed(_value: any, node: Node) {
-        self.editor.unwrap().command(node.name());
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        editor.unwrap().command(node.name());
         self.refill();
     }
 
     pub fn refill() {
-        self.editor.unwrap().events_fill();
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        editor.unwrap().events_fill();
     }
 }

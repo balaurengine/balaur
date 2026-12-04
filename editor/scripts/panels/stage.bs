@@ -18,6 +18,9 @@ impl Stage {
     pub fn init() {
         let source = scene::root().get_node("Editor");
         self.editor = source.script;
+        if self.editor == nil {
+            log::warn("stage: the Editor node has no script");
+        }
         events::listen(self.node, STAGE, source);
     }
 
@@ -26,23 +29,47 @@ impl Stage {
     }
 
     pub fn open(_value: any, node: Node) {
-        let side = node.parent().name();
-        self.editor.unwrap().stage_pressed(if side == "Left" { center::OPEN_LEFT } else { center::OPEN_RIGHT });
+        let sheet = node.parent();
+        if !sheet.is_valid() {
+            log::warn("stage: the pressed handle has no sheet");
+            return;
+        }
+        let side = sheet.name();
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        editor.unwrap().stage_pressed(if side == "Left" { center::OPEN_LEFT } else { center::OPEN_RIGHT });
     }
 
     fn refresh() {
-        let view = self.editor.unwrap().stage_view();
-        self.node.get_node("Safe").set_visible(view.safe);
-        let patched = self.node.get_node("Resolution");
-        patched.set_visible(view.resolution);
-        patched.patch_component(components::WIDGET, { dock_fields::INSET: view.res_inset });
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        let view = editor.unwrap().stage_view();
+        let safe = self.node.get_node("Safe");
+        let resolution = self.node.get_node("Resolution");
+        safe.set_visible(view.safe);
+        resolution.set_visible(view.resolution);
+        if !resolution.patch_component(components::WIDGET, { dock_fields::INSET: view.res_inset }) {
+            return;
+        }
         for side in ["Left", "Right"] {
             let handle = if side == "Left" { view.left } else { view.right };
             let sheet = self.node.get_node(side);
+            if !sheet.is_valid() {
+                log::warn("stage: no node at {side}");
+                return;
+            }
             sheet.set_visible(handle.shown);
-            let patched = sheet.get_node("Open");
-            patched.widget_button.icon = handle.icon;
-            patched.widget.tooltip = handle.tooltip;
+            let open = sheet.get_node("Open");
+            if !open.is_valid() {
+                log::warn("stage: no node at {side}/Open");
+                return;
+            }
+            open.widget_button.icon = handle.icon;
+            open.widget.tooltip = handle.tooltip;
         }
     }
 }

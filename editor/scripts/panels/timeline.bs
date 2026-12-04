@@ -5,6 +5,8 @@
 use editor;
 use signals;
 
+const NO_EDITOR: str = "timeline: no Editor script to answer";
+
 const RESIZED: str = "resized";
 
 pub class Timeline {
@@ -41,35 +43,80 @@ impl Timeline {
     }
 
     pub fn clip_changed(value: any, node: Node) {
-        self.editor.unwrap().timeline_clip(node.name(), value);
+        let editor = self.editor;
+        if editor == nil {
+            log::warn(NO_EDITOR);
+            return;
+        }
+        editor.unwrap().timeline_clip(node.name(), value);
     }
 
     /// A clip picked, or a new name for the shown one typed.
     pub fn clip_picked(value: any) {
-        self.editor.unwrap().timeline_clip_picked(value.as_str());
+        let editor = self.editor;
+        if editor == nil {
+            log::warn(NO_EDITOR);
+            return;
+        }
+        editor.unwrap().timeline_clip_picked(value.as_str());
     }
 
     pub fn renamed(value: any) {
-        self.editor.unwrap().timeline_renamed(value.as_str());
+        let editor = self.editor;
+        if editor == nil {
+            log::warn(NO_EDITOR);
+            return;
+        }
+        editor.unwrap().timeline_renamed(value.as_str());
     }
 
     /// A lane's menu picked: its lane is the head's row.
     pub fn lane_picked(value: any, node: Node) {
-        self.editor.unwrap().timeline_lane_pressed(node.parent().parent().name(), value.as_str());
+        let editor = self.editor;
+        if editor == nil {
+            log::warn(NO_EDITOR);
+            return;
+        }
+        let head = node.parent();
+        if !head.is_valid() {
+            log::warn("timeline: a lane's menu has no head");
+            return;
+        }
+        let row = head.parent();
+        if !row.is_valid() {
+            log::warn("timeline: a lane's head has no row");
+            return;
+        }
+        editor.unwrap().timeline_lane_pressed(row.name(), value.as_str());
     }
 
     /// The time bar dragged: the second at the lanes' left edge.
     pub fn panned(value: any) {
-        self.editor.unwrap().timeline_panned(value.as_float());
+        let editor = self.editor;
+        if editor == nil {
+            log::warn(NO_EDITOR);
+            return;
+        }
+        editor.unwrap().timeline_panned(value.as_float());
     }
 
     /// A property picked from a lane head's plus or the "+ track" row.
     pub fn property_picked(value: any) {
-        self.editor.unwrap().timeline_property_picked(value.as_str());
+        let editor = self.editor;
+        if editor == nil {
+            log::warn(NO_EDITOR);
+            return;
+        }
+        editor.unwrap().timeline_property_picked(value.as_str());
     }
 
     pub fn pressed(_value: any, node: Node) {
-        self.editor.unwrap().timeline_pressed(node.name());
+        let editor = self.editor;
+        if editor == nil {
+            log::warn(NO_EDITOR);
+            return;
+        }
+        editor.unwrap().timeline_pressed(node.name());
     }
 
     pub fn refill() {
@@ -96,6 +143,11 @@ impl Timeline {
         if self.node.visible() == false {
             return;
         }
-        self.editor.unwrap().timeline_fill();
+        let editor = self.editor;
+        if editor == nil {
+            log::warn(NO_EDITOR);
+            return;
+        }
+        editor.unwrap().timeline_fill();
     }
 }

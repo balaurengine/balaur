@@ -14,20 +14,35 @@ impl Hooks {
     pub fn init() {
         let source = scene::root().get_node("Editor");
         self.editor = source.script;
+        if self.editor == nil {
+            log::warn("hooks: the Editor node has no script");
+        }
         for word in [signals::CODE_CHANGED, signals::CHROME, signals::OUTLINE] {
             events::listen(self.node, word, source);
         }
     }
 
     pub fn on_code_changed(_change: any) {
-        self.editor.unwrap().hooks_fill();
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        editor.unwrap().hooks_fill();
     }
 
     pub fn on_chrome_changed(_change: any) {
-        self.editor.unwrap().hooks_fill();
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        editor.unwrap().hooks_fill();
     }
 
     pub fn on_outline_changed(_change: any) {
-        self.editor.unwrap().hooks_fill();
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        editor.unwrap().hooks_fill();
     }
 }

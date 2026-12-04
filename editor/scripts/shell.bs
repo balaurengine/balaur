@@ -224,11 +224,13 @@ pub fn minimize_code(state: &mut editor::State) {
 
 /// Select the first node in the scene carrying a script; whether it found one.
 pub fn select_scripted(state: &mut editor::State) -> bool {
-    for row in 0..state.nodes.len() {
-        if model::script_rel(state.nodes[row]) != nil {
+    let row = 0;
+    for found in state.nodes {
+        if model::script_rel(found) != nil {
             selection::only(state, row);
             return true;
         }
+        row += 1;
     }
     false
 }
@@ -600,12 +602,13 @@ pub fn on_pause(state: &mut editor::State, pause: any) {
     state.debug.paused_rel = script_rel(state, pause[project_fields::PATH].as_str());
     state.debug.frame = 0;
     let stopped = pause[inspector_fields::NODE].as_node();
-    for row in 0..state.nodes.len() {
-        let found = state.nodes[row];
+    let row = 0;
+    for found in state.nodes {
         if found == stopped || model::script_rel(found).as_str() == state.debug.paused_rel {
             choose(state, row);
             break;
         }
+        row += 1;
     }
     set_workspace(state, defs::WORKSPACE_SCRIPT);
     docks::show(state, DEBUGGER);
@@ -624,7 +627,7 @@ pub fn attach_script(state: &mut editor::State) {
         return;
     }
     let node = model::selected_node(state);
-    if model::script_rel(node) != nil {
+    if !node.is_valid() || model::script_rel(node) != nil {
         return;
     }
     set_script_path(state, "scripts/" + node.name().to_lower() + ".bs");
@@ -646,6 +649,10 @@ pub fn detach_script(state: &mut editor::State) {
         return;
     }
     history::record(state, "detach script");
+    if !node.is_valid() {
+        log::warn("shell: the node went while its script's detach was recorded");
+        return;
+    }
     node.set_script(nil);
     close_doc(state, tabs::SCRIPT);
     log::info("detached " + rel.as_str() + " (undo re-attaches it; the file stays)");
@@ -692,6 +699,10 @@ pub fn set_script_path(state: &mut editor::State, path: str) {
         fs::write(absolute_path, bs_template(rel));
     }
     // The node keeps the properties it set over the exports.
+    if !node.is_valid() {
+        log::warn("shell: the node went before {rel} was attached");
+        return;
+    }
     node.set_script(rel, model::script_props(node));
     model::forget(state);
     add_doc(state, tabs::SCRIPT);
@@ -733,12 +744,12 @@ fn carry_script_state(state: &mut editor::State, old: str, rel: str) {
     }
 }
 
-fn BASE_EYE() -> [float] {
-    [9.0, 6.0, 13.0]
+fn BASE_EYE() -> Vec3 {
+    vec3(9.0, 6.0, 13.0)
 }
 
-fn TARGET() -> [float] {
-    [0.0, 1.0, 0.0]
+fn TARGET() -> Vec3 {
+    vec3(0.0, 1.0, 0.0)
 }
 
 pub fn apply_camera(state: &mut editor::State) {
@@ -749,7 +760,9 @@ pub fn apply_camera(state: &mut editor::State) {
         return;
     }
     let scale = 100.0 / state.zoom;
-    model::set_view_3d(TARGET()[0] + (BASE_EYE()[0] - TARGET()[0]) * scale, TARGET()[1] + (BASE_EYE()[1] - TARGET()[1]) * scale, TARGET()[2] + (BASE_EYE()[2] - TARGET()[2]) * scale, TARGET()[0], TARGET()[1], TARGET()[2]);
+    let eye = BASE_EYE();
+    let target = TARGET();
+    model::set_view_3d(target.x + (eye.x - target.x) * scale, target.y + (eye.y - target.y) * scale, target.z + (eye.z - target.z) * scale, target.x, target.y, target.z);
 }
 
 // Draw what a shader's line computes, for every pixel that reaches it.
@@ -809,11 +822,13 @@ fn buffer_of(state: &mut editor::State, rel: str) -> str {
 
 /// Show `rel` in the code pane, scrolled to `line`.
 pub fn open_script_at(state: &mut editor::State, rel: str, line: int) {
-    for row in 0..state.nodes.len() {
-        if model::script_rel(state.nodes[row]).as_str() == rel {
+    let row = 0;
+    for found in state.nodes {
+        if model::script_rel(found).as_str() == rel {
             open_script_of(state, row, line);
             return;
         }
+        row += 1;
     }
     log::info(rel + " is attached to no node in this scene");
 }

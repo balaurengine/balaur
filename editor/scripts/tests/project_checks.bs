@@ -168,7 +168,8 @@ pub fn system_fonts(state: &mut editor::State) {
     let offered = fonts::choices(state);
     selftest::check(util::contains(offered, "{face.family} {face.style} · system"), "the picker offers the installed face");
     let copied = dropin::copy_system_font(state, face.path);
-    if !selftest::check(copied != nil, "an installed face copies into the game") {
+    selftest::check(copied != nil, "an installed face copies into the game");
+    if copied == nil {
         return;
     }
     let rel = copied.unwrap();
@@ -206,7 +207,8 @@ fn found_in(state: editor::State, rel: str, severity: str) -> [any] {
 /// about what is on screen, and the test must not write a broken script out.
 pub fn linting(state: &mut editor::State) {
     let script = first_script(state);
-    if !selftest::check(script != nil, "the scene attaches a script to lint") {
+    selftest::check(script != nil, "the scene attaches a script to lint");
+    if script == nil {
         return;
     }
     let rel = script.unwrap();
@@ -215,9 +217,11 @@ pub fn linting(state: &mut editor::State) {
     state.script_buffers[abs] = "fn probe() {{\n    input::just_pressd(\"jump\");\n}}\n";
     lint::run(state);
     let errors = found_in(state, rel, "error");
-    if selftest::check(errors.len() > 0, "a misspelled engine call is an error") {
-        selftest::check(errors[0]["line"].as_int() == 2, "the error's line is 2 (got {errors[0]["line"]})");
-        selftest::check(errors[0]["message"].as_str().contains("just_pressd"), "the message names the call: {errors[0]["message"]}");
+    selftest::check(errors.len() > 0, "a misspelled engine call is an error");
+    if errors.len() > 0 {
+        let first = errors[0];
+        selftest::check(first["line"].as_int() == 2, "the error's line is 2 (got {first["line"]})");
+        selftest::check(first["message"].as_str().contains("just_pressd"), "the message names the call: {first["message"]}");
         let marked = false;
         for line in lint::lines(state, rel, "error") {
             if line.as_int() == 2 {
@@ -242,7 +246,8 @@ pub fn linting(state: &mut editor::State) {
 /// is on screen, and the test must not write over a script.
 pub fn tooling(state: &mut editor::State) {
     let script = first_script(state);
-    if !selftest::check(script != nil, "the scene attaches a script to ask about") {
+    selftest::check(script != nil, "the scene attaches a script to ask about");
+    if script == nil {
         return;
     }
     let rel = script.unwrap();
@@ -253,14 +258,16 @@ pub fn tooling(state: &mut editor::State) {
     let line = probe.split("\n").len() - 2;
     // Completion: a module path offers that module and nothing else.
     let found = script::complete(rel, probe, line, typed.len() + 1);
-    if selftest::check(found.len() > 0, "a module path completes") {
+    selftest::check(found.len() > 0, "a module path completes");
+    if found.len() > 0 {
+        let first = found[0];
         let names: [str] = [];
         for one in found {
             names.push(one.label);
         }
         selftest::check(util::contains(names, "raycast"), "physics2d::r offers raycast (got {util::join(names, ", ")})");
         selftest::check(!util::contains(names, "reset_plasticity"), "and not reset_plasticity, which a soft body's handle calls");
-        selftest::check(found[0].doc != "", "the first completion carries its doc line");
+        selftest::check(first.doc != "", "the first completion carries its doc line");
     }
     // A component handle offers the functions that drive its component.
     let handle_typed = "    node.body2d.a";
@@ -291,9 +298,9 @@ pub fn tooling(state: &mut editor::State) {
     // Hover: a declared function answers with what the host knows about it.
     let at = line_of_text(source, "fn ");
     if at > 0 {
-        let text = source.split("\n")[at - 1];
-        let column = util::index_of(text, "fn ").unwrap() + 4;
-        selftest::check(script::hover(rel, source, at, column) != nil, "hovering a declared function answers");
+        let text = source.split("\n").get(at - 1).or("");
+        let start = util::index_of(text, "fn ");
+        selftest::check(start != nil && script::hover(rel, source, at, start.or(0) + 4) != nil, "hovering a declared function answers");
     }
     // Symbols: what the file declares, from the host rather than a parser.
     selftest::check(script::symbols(rel, source).len() > 0, "the file reports its symbols");
@@ -310,11 +317,12 @@ pub fn tooling(state: &mut editor::State) {
 
 // The 1-based line a needle first appears on, 0 when it does not.
 fn line_of_text(source: str, needle: str) -> int {
-    let lines = source.split("\n");
-    for index in 0..lines.len() {
-        if lines[index].contains(needle) {
-            return index + 1;
+    let number = 1;
+    for line in source.split("\n") {
+        if line.contains(needle) {
+            return number;
         }
+        number += 1;
     }
     0
 }
@@ -347,7 +355,12 @@ pub fn script_paths(state: &mut editor::State) {
         log::info("scriptdemo: skipped, the project has no scripts/");
         return;
     }
-    let name = model::node(state, index).name().to_lower();
+    let picked_node = model::node(state, index);
+    if !picked_node.is_valid() {
+        selftest::check(false, "the node picked for a script is a row");
+        return;
+    }
+    let name = picked_node.name().to_lower();
     let fresh = "scripts/selftest-" + name + ".bs";
     let moved = "scripts/selftest-" + name + "-moved.bs";
     fs::remove(root + fresh);
@@ -595,7 +608,8 @@ fn stop_and_check(state: &mut editor::State, demo: selftest::Demo) {
     selftest::check(state.session.recording == "", "stop closes the recording");
     selftest::check(replay::recording() == nil, "and the engine has none open");
     let rows = session::listing(state);
-    if !selftest::check(rows.len() > 0, "the recording it wrote is on disk") {
+    selftest::check(rows.len() > 0, "the recording it wrote is on disk");
+    if rows.len() == 0 {
         state.session.demo = nil;
         return;
     }
@@ -770,7 +784,8 @@ pub fn plugin_docks(state: &mut editor::State) {
     }
     for entry in state.registry.panels {
         let side = docks::side_of(state, entry["id"].as_str());
-        if !selftest::check(side != nil, "the {entry["id"]} dock has a tab") {
+        selftest::check(side != nil, "the {entry["id"]} dock has a tab");
+        if side == nil {
             continue;
         }
         selftest::check(side.unwrap() == "bottom", "and it is in the bottom dock ({side.unwrap()})");
@@ -850,18 +865,22 @@ pub fn plugin_step(state: &mut editor::State) {
     state.plugin_demo = -1;
     let host = docks::plugin_host(state, "bottom", "userdata");
     let rows = scene::root().get_node(host + "/Split/Body/Rows");
-    if !selftest::check(rows.is_valid(), "the plugin's host is a subtree ({host})") {
+    selftest::check(rows.is_valid(), "the plugin's host is a subtree ({host})");
+    if !rows.is_valid() {
         return;
     }
     let shown = 0;
     for row in rows.children() {
-        if row.visible() == true {
+        if row.is_valid() && row.visible() {
             shown += 1;
         }
     }
     selftest::check(shown > 1, "the dock's files are rows on it ({shown})");
     let labels: [str] = [];
     for row in rows.children() {
+        if !row.is_valid() {
+            continue;
+        }
         let label = row.get_node("C0");
         if label.is_valid() && label.visible() == true {
             labels.push(label.widget.text);
@@ -941,12 +960,13 @@ pub fn events_step(state: &mut editor::State) {
     }
     state.events_demo = -1;
     let host = scene::root().get_node(events::rows_host());
-    if !selftest::check(host.is_valid(), "the bindings view is a node") {
+    selftest::check(host.is_valid(), "the bindings view is a node");
+    if !host.is_valid() {
         return;
     }
     let shown = 0;
     for row in host.children() {
-        if row.visible() == true {
+        if row.is_valid() && row.visible() {
             shown += 1;
         }
     }
@@ -959,19 +979,16 @@ pub fn events_step(state: &mut editor::State) {
 /// held the right path all along, and the mirror's engine did not.
 fn mesh_file(state: editor::State, name: str) -> str {
     for index in 0..state.nodes.len() {
-        let node = model::node(state, index);
-        if node.name() == name {
-            let found = model::node(state, index);
-            if found.is_valid() {
-                let reference = util::map_or_empty(found.get_component("mesh"))["source"].as_str();
-                // Loading nothing is an error that ends the call, not a nil.
-                if reference == "" {
-                    return "";
-                }
-                let definition = assets::load(reference);
-                if definition.kind() == "map" {
-                    return definition["source"].as_str();
-                }
+        let found = model::node(state, index);
+        if found.is_valid() && found.name() == name {
+            let reference = util::map_or_empty(found.get_component("mesh"))["source"].as_str();
+            // Loading nothing is an error that ends the call, not a nil.
+            if reference == "" {
+                return "";
+            }
+            let definition = assets::load(reference);
+            if definition.kind() == "map" {
+                return definition["source"].as_str();
             }
         }
     }
@@ -1012,6 +1029,10 @@ internal const ASSETS_PANEL: str = "Editor/Shell/Body/Centre/Bottom/Assets";
 internal fn rows_search(state: &mut editor::State, query: str) {
     state.rows_query = query;
     let panel: scene_tree::SceneTree? = scene::root().get_node(SCENE_PANEL).script;
+    if panel == nil {
+        selftest::check(false, "the Scene panel runs its script at {SCENE_PANEL}");
+        return;
+    }
     panel.unwrap().find(query);
 }
 
@@ -1087,7 +1108,7 @@ pub fn import_step(state: &mut editor::State) {
         selftest::check(fs::exists(root + "scenes/column.toml"), "with a scene written beside it");
         let named = false;
         for node in state.nodes {
-            if node.name() == "Column" {
+            if node.is_valid() && node.name() == "Column" {
                 named = true;
             }
         }

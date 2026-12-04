@@ -3,6 +3,7 @@
 // input comes from its own keys, or from a fixed pattern under `-- auto`.
 
 const AUTO: str = "auto";
+const HUD: str = "Hud";
 
 pub class Arena {
     node: Node,
@@ -34,7 +35,12 @@ impl Arena {
         render::set_background(color(0.06, 0.07, 0.09, 1.0));
         let me = multiplayer::local_player().or(0);
         let text = "You are player {me + 1}. The arrow keys move your square.";
-        self.node.get_node("Hud").widget.text = text;
+        let hud = self.node.get_node(HUD);
+        if !hud.is_valid() {
+            log::warn("arena: no node at {HUD}");
+            return;
+        }
+        hud.widget.text = text;
     }
 
     pub fn fixed_update(dt: float) {
@@ -52,6 +58,10 @@ impl Arena {
             let pressed = rollback::input(slot);
             if pressed.kind() == types::KIND_MAP {
                 let ship = self.node.get_node("Ship{slot}");
+                if !ship.is_valid() {
+                    log::warn("arena: no ship for slot {slot}");
+                    continue;
+                }
                 let at = ship.transform.position;
                 let x = at.x + pressed["x"].as_float() * SPEED * dt;
                 let y = at.y + pressed["y"].as_float() * SPEED * dt;

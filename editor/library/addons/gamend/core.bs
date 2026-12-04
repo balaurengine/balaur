@@ -403,11 +403,18 @@ internal fn connect(node: Node) -> int {
     let kept: any = {};
     for key in all.keys() {
         let held = all[key].as_node();
-        if held.call("row")[ENDED].as_bool() {
-            held.queue_free();
-        } else {
-            kept[key] = held;
+        if !held.is_valid() {
+            continue;
         }
+        if !held.call("row")[ENDED].as_bool() {
+            kept[key] = held;
+        } else if held.is_valid() {
+            held.queue_free();
+        }
+    }
+    if !node.is_valid() {
+        log::warn("gamend: no node to hold a socket");
+        return 0;
     }
     let row = activity::started(CONNECT, "realtime");
     let held = node.add_child(SOCKET_NODE);
@@ -416,6 +423,10 @@ internal fn connect(node: Node) -> int {
     kept["{socket}"] = held;
     let state = service::get();
     state.sockets = kept;
+    if !held.is_valid() {
+        log::warn("gamend: socket {socket} lost its node as it started");
+        return 0;
+    }
     held.call("start", socket, node, row);
     socket
 }

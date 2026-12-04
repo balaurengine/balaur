@@ -387,3 +387,41 @@ fn every_module_completes_from_a_bare_prefix() {
         );
     }
 }
+
+// The checker keeps facts across an engine call only as far as the call's
+// declared effect allows, so each kind of binding must reach it.
+#[test]
+fn the_engine_api_carries_each_bindings_effect_to_the_checker() {
+    use balaur::script_bs::HostEffect;
+    let (_dir, app) = host();
+    let api = tools(&app).api();
+    let find = |key: &str| {
+        api.functions
+            .iter()
+            .find(|function| function.key == key)
+            .unwrap_or_else(|| panic!("no `{key}` in the API"))
+    };
+    for (key, effect, live_result, live_receiver) in [
+        ("math::sin", HostEffect::Reads, false, false),
+        ("log::info", HostEffect::External, false, false),
+        ("input::action_down", HostEffect::Reads, false, false),
+        ("render::draw_rect_2d", HostEffect::Draws, false, false),
+        ("scene::root", HostEffect::Reads, true, false),
+        ("node.is_valid", HostEffect::Reads, false, false),
+        ("node.set_visible", HostEffect::Draws, false, true),
+        ("node.add_child", HostEffect::Changes, true, false),
+        ("node.free", HostEffect::Frees, false, false),
+        ("node.call", HostEffect::Calls, false, false),
+    ] {
+        let function = find(key);
+        assert_eq!(
+            (
+                function.effect,
+                function.live_result,
+                function.live_receiver
+            ),
+            (effect, live_result, live_receiver),
+            "{key}"
+        );
+    }
+}

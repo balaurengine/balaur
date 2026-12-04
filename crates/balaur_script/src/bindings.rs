@@ -25,6 +25,26 @@ pub enum Call<C: ?Sized> {
     Typed(Rc<TypedFn<C>>),
 }
 
+/// What a function does besides answering. A script checker keeps what it
+/// has proven about a script's values across a call that cannot change them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Effect {
+    /// Reads or computes, and changes nothing.
+    Reads,
+    /// Acts outside the scene: a file, the log, a device, the network.
+    External,
+    /// Changes how nodes draw or sound, never which nodes exist.
+    Draws,
+    /// Adds, moves or writes nodes, but frees none and runs no script.
+    Changes,
+    /// May free nodes, but runs no script.
+    Frees,
+    /// May run a script's code: anything can change. What an undeclared
+    /// function is taken to do.
+    #[default]
+    Calls,
+}
+
 /// One function a module declared, and what its docs say of it.
 pub struct Entry<C: ?Sized> {
     pub call: Option<Call<C>>,
@@ -41,6 +61,11 @@ pub struct Entry<C: ?Sized> {
     /// The editor's, from a [`Module::editor_only`] module: only a script of
     /// the editor's may call it, and a game's runtime does not have it.
     pub editor: bool,
+    pub effect: Effect,
+    /// The node it returns is live: never nil, and not freed.
+    pub live_result: bool,
+    /// It fails on a freed node as well as on nil, called on one.
+    pub live_receiver: bool,
 }
 
 impl<C: ?Sized> Default for Entry<C> {
@@ -52,6 +77,9 @@ impl<C: ?Sized> Default for Entry<C> {
             acts_on: &[],
             doc: None,
             editor: false,
+            effect: Effect::default(),
+            live_result: false,
+            live_receiver: false,
         }
     }
 }
@@ -120,27 +148,29 @@ impl<C: ?Sized> Module<C> {
             .or_default());
     }
 
-    pub fn function_raw(&mut self, name: &str, func: BoundFn<C>) {
+    pub fn function_raw<'n>(&mut self, name: &'n str, func: BoundFn<C>) -> Registered<'_, 'n, C> {
         let editor = self.editor;
         self.entry(name, |entry| {
             entry.call = Some(Call::Raw(Rc::new(func)));
             entry.editor = editor;
         });
+        Registered { module: self, name }
     }
 
     /// `function_raw` for an entry point that reads its arguments as it needs
     /// them, where the backend holds them.
-    pub fn function_typed(&mut self, name: &str, func: TypedFn<C>) {
+    pub fn function_typed<'n>(&mut self, name: &'n str, func: TypedFn<C>) -> Registered<'_, 'n, C> {
         let editor = self.editor;
         self.entry(name, |entry| {
             entry.call = Some(Call::Typed(Rc::new(func)));
             entry.editor = editor;
         });
+        Registered { module: self, name }
     }
 
     /// A Rust function with typed arguments and result, whose types are
     /// recorded for the generated reference.
-    pub fn function<A, R, F>(&mut self, name: &str, func: F)
+    pub fn function<'n, A, R, F>(&mut self, name: &'n str, func: F) -> Registered<'_, 'n, C>
     where
         A: FromArgs + 'static,
         R: IntoValue + 'static,
@@ -159,6 +189,7 @@ impl<C: ?Sized> Module<C> {
             &short_type(std::any::type_name::<A>()),
             &short_type(std::any::type_name::<R>()),
         );
+        Registered { module: self, name }
     }
 
     pub fn constant(&mut self, name: &str, value: Value) {
@@ -211,6 +242,34 @@ impl<C: ?Sized> Module<C> {
                 .records
                 .insert(format!("{}::{name}", self.name), fields);
         }
+    }
+}
+
+/// A function just registered, to say what it does besides answering.
+pub struct Registered<'m, 'n, C: ?Sized> {
+    module: &'m Module<C>,
+    name: &'n str,
+}
+
+impl<C: ?Sized> Registered<'_, '_, C> {
+    /// What the function does besides answering; [`Effect::Calls`] unless said.
+    pub fn effect(&self, effect: Effect) -> &Self {
+        self.module.entry(self.name, |entry| entry.effect = effect);
+        self
+    }
+
+    /// The node it returns is live: never nil, and not freed.
+    pub fn live_result(&self) -> &Self {
+        self.module
+            .entry(self.name, |entry| entry.live_result = true);
+        self
+    }
+
+    /// A node operation that fails on a freed node as well as on nil.
+    pub fn live_receiver(&self) -> &Self {
+        self.module
+            .entry(self.name, |entry| entry.live_receiver = true);
+        self
     }
 }
 

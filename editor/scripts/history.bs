@@ -161,12 +161,14 @@ fn restore(state: &mut editor::State, into: [Step], from: [Step]) -> str? {
     let top = from.pop();
     let held = step(state, top.label, []);
     model::drop_edited(state);
-    let changes = top.changes;
+    let last_first: [any] = [];
+    for change in top.changes {
+        last_first.insert(0, change);
+    }
     // A file's write is no scene change: what undoing it replaces is read
     // off the disk first, so the step back writes that again.
     let files: [any] = [];
-    for at in 0..changes.len() {
-        let change = changes[changes.len() - 1 - at];
+    for change in last_first {
         if change[fields::KIND] == FILE {
             let path = change[PATH].as_str();
             files.insert(0, { fields::KIND: FILE, PATH: path, WAS: was_on_disk(path, fs::read(path).or("")) });

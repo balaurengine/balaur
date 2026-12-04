@@ -4,6 +4,8 @@
 use editor;
 use signals;
 
+const NO_EDITOR: str = "dialogs: no Editor script to answer";
+
 pub class Dialogs {
     node: Node,
     editor: editor::Editor?,
@@ -19,20 +21,40 @@ impl Dialogs {
     }
 
     pub fn on_plugins_changed(_change: any) {
-        self.editor.unwrap().dialogs_fill();
+        let editor = self.editor;
+        if editor == nil {
+            log::warn(NO_EDITOR);
+            return;
+        }
+        editor.unwrap().dialogs_fill();
     }
 
     pub fn on_outline_changed(_change: any) {
-        self.editor.unwrap().dialogs_fill();
+        let editor = self.editor;
+        if editor == nil {
+            log::warn(NO_EDITOR);
+            return;
+        }
+        editor.unwrap().dialogs_fill();
     }
 
     pub fn on_stage_changed(_change: any) {
-        self.editor.unwrap().dialogs_fill();
+        let editor = self.editor;
+        if editor == nil {
+            log::warn(NO_EDITOR);
+            return;
+        }
+        editor.unwrap().dialogs_fill();
     }
 
     /// A control has run its own handler by now, so what is left is to show
     /// what it changed.
     pub fn refill() {
-        self.editor.unwrap().dialogs_fill();
+        let editor = self.editor;
+        if editor == nil {
+            log::warn(NO_EDITOR);
+            return;
+        }
+        editor.unwrap().dialogs_fill();
     }
 }

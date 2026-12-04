@@ -27,37 +27,74 @@ impl Dock {
         self.side = side_of(self.node.name());
         let source = scene::root().get_node("Editor");
         self.editor = source.script;
+        if self.editor == nil {
+            log::warn("dock: the Editor node has no script");
+        }
         events::listen(self.node, signals::DOCKS, source);
     }
 
     pub fn on_docks_changed(_change: any) {
         // A panel this shows fills on the same word, heard after this: it
         // listened once its dock had, as the dock's child.
-        self.editor.unwrap().dock_fill(self.side);
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        editor.unwrap().dock_fill(self.side);
     }
 
     /// A tab's name pressed, by the tile it sits in.
     pub fn tab_picked(_value: any, node: Node) {
-        self.editor.unwrap().dock_tab_picked(self.side, node.parent().name());
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        let tile = node.parent();
+        if !tile.is_valid() {
+            log::warn("dock: a picked tab has no tile");
+            return;
+        }
+        editor.unwrap().dock_tab_picked(self.side, tile.name());
     }
 
     /// A tab's close mark pressed.
     pub fn tab_closed(_value: any, node: Node) {
-        self.editor.unwrap().dock_tab_closed(node.parent().name());
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        let tile = node.parent();
+        if !tile.is_valid() {
+            log::warn("dock: a closed tab has no tile");
+            return;
+        }
+        editor.unwrap().dock_tab_closed(tile.name());
     }
 
     /// A panel picked from "+N", by its name.
     pub fn more_picked(value: any) {
-        self.editor.unwrap().dock_more_picked(self.side, value.as_str());
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        editor.unwrap().dock_more_picked(self.side, value.as_str());
     }
 
     /// The expand mark, which gives this dock the whole body, or gives it back.
     pub fn expand(_value: any, _node: Node) {
-        self.editor.unwrap().dock_expanded(self.side);
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        editor.unwrap().dock_expanded(self.side);
     }
 
     /// The fold, which shuts this dock to its handle.
     pub fn fold(_value: any, _node: Node) {
-        self.editor.unwrap().dock_folded(self.side);
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        editor.unwrap().dock_folded(self.side);
     }
 }

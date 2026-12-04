@@ -35,6 +35,15 @@ fn on_disk(path: str) -> any {
     util::map_or_empty(toml::parse(fs::read(path).or("")))
 }
 
+// One coordinate of one point, infinity where there is none so a check on it fails.
+fn coordinate(points: [[float]], index: int, axis: int) -> float {
+    let point = points.get(index);
+    if point == nil {
+        return math::INFINITY;
+    }
+    point.unwrap().get(axis).or(math::INFINITY)
+}
+
 // Put the scene that was open back, and the file written away.
 fn leave(state: &mut editor::State, scene: str, path: str) {
     fs::remove(path);
@@ -53,11 +62,16 @@ pub fn mesh_preview(state: &mut editor::State) {
     selftest::check(state.scene_rel == rel && state.scene_path == "", "in the scene tab, with no scene file under it");
     selftest::check(state.nodes.len() == 3, "the mesh, its light and its environment ({state.nodes.len()})");
     let drawn = model::node(state, 0);
+    if !drawn.is_valid() {
+        selftest::check(false, "the preview has a node at row 0");
+        return;
+    }
     selftest::check(drawn.has_component(components::MESH), "the preview node draws the mesh");
     selftest::check(render::triangles_of(drawn).len() > 0, "and it has triangles to draw");
     selftest::check(!drawn.has_component("debug_draw"), "no wireframe until the chip asks");
     geometry::chip(state, geometry::WIREFRAME);
-    selftest::check(model::node(state, 0).has_component("debug_draw"), "the Wireframe chip draws the edges");
+    let wired = model::node(state, 0);
+    selftest::check(wired.is_valid() && wired.has_component("debug_draw"), "the Wireframe chip draws the edges");
     geometry::chip(state, geometry::NORMALS);
     selftest::check(state.geo.normals, "the Normals chip turns its whiskers on");
     let rows = geometry::rows(state);
@@ -80,7 +94,7 @@ pub fn path3d_pen(state: &mut editor::State) {
     pen3d::add_anchor(state, [1.0, 0.5, 1.0]);
     selftest::check(pen3d::points(state).len() == 7, "three anchors make two cubic segments ({pen3d::points(state).len()})");
     pen3d::move_point(state, 3, [1.5, 0.0, 0.0], false);
-    selftest::check(math::abs(pen3d::points(state)[3][0] - 1.5) < 1e-4, "an anchor moves where it is put");
+    selftest::check(math::abs(coordinate(pen3d::points(state), 3, 0) - 1.5) < 1e-4, "an anchor moves where it is put");
     pen3d::toggle_closed(state);
     selftest::check(on_disk(path)[asset_types::CLOSED].as_bool(), "Closed is written to the file");
     selftest::check(util::list_or_empty(on_disk(path)[asset_types::POINTS]).len() == 9, "with the closing segment's handles");
@@ -175,13 +189,13 @@ pub fn skeleton_profile(state: &mut editor::State) {
     let path = opened(state, rel, { fields::TYPE: asset_types::SKELETON_PROFILE, geometry_fields::BONES: bones });
     selftest::check(geometry::is(state, asset_types::SKELETON_PROFILE), "a skeleton profile opens as its bones");
     let places = geometry::bone_points(state);
-    selftest::check(places.len() == 3 && math::abs(places[1][1] - 1.2) < 1e-4, "Spine rests on the Hips ({places})");
-    selftest::check(math::abs(places[2][2] + 0.4) < 1e-4, "and a bone the humanoid lacks hangs from the one before");
+    selftest::check(places.len() == 3 && math::abs(coordinate(places, 1, 1) - 1.2) < 1e-4, "Spine rests on the Hips ({places})");
+    selftest::check(math::abs(coordinate(places, 2, 2) + 0.4) < 1e-4, "and a bone the humanoid lacks hangs from the one before");
     geometry::pick(state, 1);
     geometry::set_bone(state, asset_types::REST_POSITION, 1, 0.5);
     selftest::check(math::abs(util::list_or_empty(on_disk(path)[geometry_fields::BONES])[1][asset_types::REST_POSITION][1].as_float() - 0.5) < 1e-4, "a rest edited in the inspector is written");
     shell::undo(state);
-    selftest::check(math::abs(geometry::bone_points(state)[1][1] - 1.2) < 1e-4, "and one undo puts it back");
+    selftest::check(math::abs(coordinate(geometry::bone_points(state), 1, 1) - 1.2) < 1e-4, "and one undo puts it back");
     selftest::check(util::contains(bonemap::profiles(state), rel), "the Bone map lists the profile");
     bonemap::use_profile(state, rel);
     selftest::check(bonemap::canonical(state).len() == 3, "and names its rows from it ({bonemap::canonical(state).len()})");
@@ -209,7 +223,7 @@ pub fn input_map(state: &mut editor::State) {
     selftest::check(util::list_or_empty(written).len() == 2, "both bindings are in project.toml ({written})");
     selftest::check(inputmap::chip_text("gamepad:south") == "Pad south" && inputmap::chip_text("KeyA") == "A", "chips read as the input");
     datadoc::fill(state);
-    selftest::check(scene::root().get_node(datadoc::rows_host()).children().len() >= 2, "the table has a header and a row");
+    selftest::check(table_rows() >= 2, "the table has a header and a row");
     state.data.picked = "selftest_jump";
     selftest::check(datadoc::rows(state).len() >= 4, "the picked action's bindings are in the inspector");
     shell::undo(state);
@@ -242,7 +256,7 @@ pub fn translations_table(state: &mut editor::State) {
     selftest::check(translations::incomplete(held, "selftest.hello"), "the key the new locale lacks is missing");
     state.data.missing_only = true;
     datadoc::fill(state);
-    let rows = scene::root().get_node(datadoc::rows_host()).children().len();
+    let rows = table_rows();
     selftest::check(rows >= 2, "Missing only keeps the header and the missing row ({rows})");
     translations::set(state, "selftest_zz", "selftest.hello", "Salut");
     history::commit(state);
@@ -256,4 +270,10 @@ pub fn translations_table(state: &mut editor::State) {
     fs::remove(second);
     shell::close_doc(state, tabs::STRINGS);
     log::info("selftest translations: done");
+}
+
+// The rows the data table drew, its header among them; none when it has no host.
+fn table_rows() -> int {
+    let host = scene::root().get_node(datadoc::rows_host());
+    if host.is_valid() { host.children().len() } else { 0 }
 }

@@ -15,7 +15,7 @@ pub fn percentile(sorted: [float], q: float) -> float {
     if idx > sorted.len() - 1 {
         idx = sorted.len() - 1;
     }
-    sorted[idx]
+    sorted.get(idx).or(0.0)
 }
 
 pub fn mean(samples: [float]) -> float {
@@ -96,9 +96,11 @@ fn xor_byte(a: int, b: int) -> int {
     let out = 0;
     let bit = 1;
     for k in 0..8 {
-        if (a / bit) % 2 != (b / bit) % 2 {
+        if a % 2 != b % 2 {
             out += bit;
         }
+        a = a / 2;
+        b = b / 2;
         bit *= 2;
     }
     out

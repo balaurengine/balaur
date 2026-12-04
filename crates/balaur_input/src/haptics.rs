@@ -215,7 +215,8 @@ pub(crate) fn install_haptics_api(m: &mut Module<Engine>) {
         let state = eng.resource::<GamepadState>();
         let v = state.borrow().pad(id).is_some_and(Pad::can_rumble);
         Ok(v)
-    });
+    })
+    .effect(balaur_script::Effect::Reads);
     m.records(&[(
         "RumbleOptions",
         "{ strong: float?, weak: float?, duration: float?, delay: float?, pulse: float?, gap: float?, attack: float?, attack_level: float?, fade: float?, fade_level: float?, position: Vec3?, min_distance: float?, max_distance: float?, falloff: string?, rolloff: float? }",
@@ -236,7 +237,8 @@ pub(crate) fn install_haptics_api(m: &mut Module<Engine>) {
             deliver(eng, &state, &step);
             Ok(true)
         },
-    );
+    )
+    .effect(balaur_script::Effect::External);
     m.function(GAMEPAD_STOP_RUMBLE, |eng: &Engine, id: i64| {
         let state = eng.resource::<GamepadState>();
         let mut state = state.borrow_mut();
@@ -244,7 +246,8 @@ pub(crate) fn install_haptics_api(m: &mut Module<Engine>) {
             state.hold_motors(id, 0.0, 0.0, 0.0);
         }
         Ok(())
-    });
+    })
+    .effect(balaur_script::Effect::External);
     m.function(
         GAMEPAD_SET_LISTENER,
         |eng: &Engine, (id, position): (i64, Value)| {
@@ -257,7 +260,8 @@ pub(crate) fn install_haptics_api(m: &mut Module<Engine>) {
                 .set_listener(id, position);
             Ok(())
         },
-    );
+    )
+    .effect(balaur_script::Effect::External);
 }
 
 /// A rumble from its options table; a key left out keeps its default.

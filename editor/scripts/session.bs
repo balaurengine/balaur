@@ -184,8 +184,14 @@ fn prune(state: editor::State) {
     if names.len() <= ring {
         return;
     }
-    for index in 0..(names.len() - ring) {
-        fs::remove(directory(state) + "/" + names[index]);
+    let excess = names.len() - ring;
+    let removed = 0;
+    for name in names {
+        if removed >= excess {
+            break;
+        }
+        fs::remove(directory(state) + "/" + name);
+        removed += 1;
     }
 }
 
@@ -208,10 +214,9 @@ pub fn listing(state: &mut editor::State) -> [Row] {
     // Newest first, which is the one a bug was just seen in.
     let rows: [Row] = [];
     let mine = fingerprint(state);
-    let index = names.len();
-    while index > 0 {
-        index -= 1;
-        rows.push(row(state, names[index], mine));
+    for name in names {
+        let made = row(state, name, mine);
+        rows.insert(0, made);
     }
     state.session.list = rows;
     rows

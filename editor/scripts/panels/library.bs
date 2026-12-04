@@ -23,6 +23,9 @@ impl Library {
     pub fn init() {
         let source = scene::root().get_node("Editor");
         self.editor = source.script;
+        if self.editor == nil {
+            log::warn("library: the Editor node has no script");
+        }
         events::listen(self.node, signals::DOCKS, source);
         events::listen(self.node, "library_changed", source);
         events::listen(self.node, signals::OUTLINE, source);
@@ -38,7 +41,11 @@ impl Library {
     }
 
     pub fn kind(_value: any, node: Node) {
-        self.editor.unwrap().library_kind(node.name());
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        editor.unwrap().library_kind(node.name());
     }
 
     // A pick places, so the same card twice places twice: the row is read and
@@ -47,7 +54,11 @@ impl Library {
         let row = node.widget.text;
         node.widget.text = "";
         if row != "" {
-            self.editor.unwrap().library_pick(row);
+            let editor = self.editor;
+            if editor == nil {
+                return;
+            }
+            editor.unwrap().library_pick(row);
         }
     }
 
@@ -72,21 +83,30 @@ impl Library {
         if self.node.visible() == false {
             return;
         }
-        let view = self.editor.unwrap().library_view();
-        let kinds = self.node.get_node("Kinds");
-        for kind in KINDS() {
-            kinds.get_node(kind).widget_check.checked = kind == view.kind;
+        let editor = self.editor;
+        if editor == nil {
+            return;
         }
-        let patched = self.node.get_node("Note");
-        patched.set_visible(view.says != "");
-        patched.widget.text = view.says;
+        let view = editor.unwrap().library_view();
+        let kinds = self.node.get_node("Kinds");
+        let note = self.node.get_node("Note");
+        let cards_node = self.node.get_node("Cards");
+        let table_node = self.node.get_node("Table");
+        note.set_visible(view.says != "");
+        note.widget.text = view.says;
         let cards = !view.templates && view.items.len() > 0;
         let table = view.templates && view.items.len() > 0;
-        let patched = self.node.get_node("Cards");
-        patched.set_visible(cards);
-        patched.widget_rows.items = if cards { view.items } else { [] };
-        let patched = self.node.get_node("Table");
-        patched.set_visible(table);
-        patched.widget_rows.items = if table { view.items } else { [] };
+        cards_node.set_visible(cards);
+        cards_node.widget_rows.items = if cards { view.items } else { [] };
+        table_node.set_visible(table);
+        table_node.widget_rows.items = if table { view.items } else { [] };
+        for kind in KINDS() {
+            let check = kinds.get_node(kind);
+            if !check.is_valid() {
+                log::warn("library: no kind button {kind}");
+                return;
+            }
+            check.widget_check.checked = kind == view.kind;
+        }
     }
 }

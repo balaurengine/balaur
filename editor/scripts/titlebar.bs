@@ -19,8 +19,12 @@ pub fn shown() -> bool {
 /// top, into the title bar's strip.
 pub fn fit(root: Node, bar: Node) {
     let strip = window::titlebar();
-    bar.widget.drags_window = strip.height > 0.0;
+    if !root.is_valid() || !bar.is_valid() {
+        log::warn("titlebar: no root or bar to fit");
+        return;
+    }
     if strip.height <= 0.0 {
+        bar.widget.drags_window = false;
         root.widget.safe_area = [sides::LEFT, TOP, sides::RIGHT, sides::BOTTOM];
         root.widget.padding = [THEMED, THEMED, THEMED, THEMED];
         bar.widget.min_height = 0.0;
@@ -29,21 +33,29 @@ pub fn fit(root: Node, bar: Node) {
         bar.widget.fill = THEMED_FILL;
         return;
     }
-    root.widget.safe_area = [sides::LEFT, sides::RIGHT, sides::BOTTOM];
-    bar.widget.min_height = strip.height;
-    bar.widget.fill = NO_FILL;
     // The strip centres the controls; what is below them is given back, so
     // the root's own gap is all that parts them from what follows.
     let rows = tallest(bar);
     let below = if rows > 0.0 { (strip.height - rows) / 2.0 } else { 0.0 };
-    bar.widget.margin = [0.0, 0.0, 0.0, if below > 0.0 { -below } else { 0.0 }];
-    root.widget.padding = [THEMED, 0.0, THEMED, THEMED];
     // Before the bar has drawn, its edges stand at the window's.
     let drawn = ui::widget_rect(bar);
     let window = ui::window_size();
-    let start = if drawn == nil { 0.0 } else { drawn.unwrap().x };
-    let end = if drawn == nil { window.x } else { drawn.unwrap().x + drawn.unwrap().width };
-    bar.widget.padding = [room(strip.left - start), 0.0, room(strip.right - (window.x - end)), 0.0];
+    let start = 0.0;
+    let end = window.x;
+    if drawn != nil {
+        let edges = drawn.unwrap();
+        start = edges.x;
+        end = edges.x + edges.width;
+    }
+    let left = room(strip.left - start);
+    let right = room(strip.right - (window.x - end));
+    bar.widget.drags_window = true;
+    root.widget.safe_area = [sides::LEFT, sides::RIGHT, sides::BOTTOM];
+    bar.widget.min_height = strip.height;
+    bar.widget.fill = NO_FILL;
+    bar.widget.margin = [0.0, 0.0, 0.0, if below > 0.0 { -below } else { 0.0 }];
+    root.widget.padding = [THEMED, 0.0, THEMED, THEMED];
+    bar.widget.padding = [left, 0.0, right, 0.0];
 }
 
 // What a side of the bar keeps clear of the buttons, or nothing where they

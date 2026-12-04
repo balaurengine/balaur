@@ -663,15 +663,7 @@ fn edit_hex(state: &mut editor::State, name: str, text: str) {
 }
 
 fn same_path(first: [str], second: [str]) -> bool {
-    if first.len() != second.len() {
-        return false;
-    }
-    for index in 0..first.len() {
-        if first[index] != second[index] {
-            return false;
-        }
-    }
-    true
+    first == second
 }
 
 fn pick(state: &mut editor::State, path: [str]) {
@@ -735,6 +727,10 @@ fn on_sample_clicked(state: &mut editor::State, data: any, _value: any) {
 }
 
 fn entry_specs(state: editor::State, doc: any, path: [str], out: [form::Row]) {
+    if path.len() == 0 {
+        log::warn("themewin: an entry with no path");
+        return;
+    }
     let name = path[path.len() - 1];
     let table = themeedit::table_at(doc, path);
     let picked = same_path(state.themewin.path, path);

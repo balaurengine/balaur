@@ -67,9 +67,18 @@ pub fn new(parent: Node, dimensions: int, draw: bool) -> World {
 
 /// The group body `i` belongs to, made on demand.
 fn row_for(w: World, i: int) -> Node {
+    let container = w.container;
+    if !container.is_valid() {
+        log::warn("world: the container of body {i} is gone");
+        return container;
+    }
     let index = i / ROW;
     while w.rows.len() <= index {
-        w.rows.push(w.container.add_child("r{w.rows.len()}"));
+        w.rows.push(container.add_child("r{w.rows.len()}"));
+    }
+    if index < 0 || index >= w.rows.len() {
+        log::warn("world: no row group for body {i}");
+        return container;
     }
     w.rows[index]
 }
@@ -79,7 +88,11 @@ fn row_for(w: World, i: int) -> Node {
 /// mirrors: the solver is what is being measured, not the sleep heuristic.
 pub fn body(w: World, at: Vec3, shape: any) -> Node {
     let i = w.bodies.len();
-    let node = row_for(w, i).add_child("b{i % ROW}");
+    let row = row_for(w, i);
+    if !row.is_valid() {
+        return row;
+    }
+    let node = row.add_child("b{i % ROW}");
     node.transform.position = at;
     let kind = if w.dimensions == 2 { BODY2D } else { BODY3D };
     node.set_component(kind, { KIND: "dynamic", "can_sleep": false });
@@ -91,20 +104,30 @@ pub fn body(w: World, at: Vec3, shape: any) -> Node {
 
 /// An immovable body: the ground, the walls, the anchor bar.
 pub fn fixed(w: World, at: Vec3, shape: any) -> Node {
-    let node = wall(w, at, shape);
-    draw(w, node, shape);
-    node
+    fixed_body(w, at, shape, true)
 }
 
 /// An immovable body that is never drawn: the walls of a pit, which would
 /// hide what is inside it from the camera.
 pub fn wall(w: World, at: Vec3, shape: any) -> Node {
-    let node = w.container.add_child("s{w.statics}");
+    fixed_body(w, at, shape, false)
+}
+
+fn fixed_body(w: World, at: Vec3, shape: any, drawn: bool) -> Node {
+    let container = w.container;
+    if !container.is_valid() {
+        log::warn("world: the container of static {w.statics} is gone");
+        return container;
+    }
+    let node = container.add_child("s{w.statics}");
     w.statics += 1;
     node.transform.position = at;
     let kind = if w.dimensions == 2 { BODY2D } else { BODY3D };
     node.set_component(kind, { KIND: "static" });
     node.set_component(collider_key(w), { SHAPE: shape });
+    if drawn {
+        draw(w, node, shape);
+    }
     node
 }
 
@@ -113,7 +136,11 @@ pub fn wall(w: World, at: Vec3, shape: any) -> Node {
 /// What a load case builds on: the grouping is the same reason a body has it,
 /// a flat container of twenty thousand siblings makes every lookup a scan.
 pub fn plain(w: World, i: int) -> Node {
-    let node = row_for(w, i).add_child("n{i % ROW}");
+    let row = row_for(w, i);
+    if !row.is_valid() {
+        return row;
+    }
+    let node = row.add_child("n{i % ROW}");
     w.made.push(node);
     node
 }
@@ -125,6 +152,9 @@ pub fn grid(i: int, count: int, pitch: float) -> Vec2 {
     let side = 1;
     while side * side < count {
         side += 1;
+    }
+    if side <= 0 {
+        return vec2(0.0, 0.0);
     }
     let half = (side as float) * pitch * 0.5;
     vec2(((i % side) as float) * pitch - half, ((i / side) as float) * pitch - half)
@@ -168,14 +198,22 @@ fn relative(target: Node) -> str {
     if name.starts_with("s") {
         "../../../{name}"
     } else {
-        "../../../{target.parent().name()}/{name}"
+        let row = target.parent();
+        if !row.is_valid() {
+            log::warn("world: body {name} has no row group");
+            return "../../../{name}";
+        }
+        "../../../{row.name()}/{name}"
     }
 }
 
 /// Free everything this world made. The nodes go at the end of the frame and
 /// the physics world is rebuilt on the next one.
 pub fn tear_down(w: World) {
-    w.container.queue_free();
+    let container = w.container;
+    if container.is_valid() {
+        container.queue_free();
+    }
 }
 
 fn collider_key(w: World) -> str {
@@ -204,18 +242,19 @@ fn draw(w: World, node: Node, shape: any) {
         { KIND: SPHERE, RADIUS: 0.45 }
     };
     // A few colours in turn, so a stack reads as bodies rather than as a slab.
-    let colour = palette()[(w.bodies.len() + w.statics) % 5];
-    node.set_component(if w.dimensions == 2 { SHAPE2D } else { SHAPE3D }, { SHAPE: drawn, "color": colour });
-}
-
-fn palette() -> [Color] {
-    [
+    let colours = [
         color(0.86, 0.36, 0.30, 1.0),
         color(0.95, 0.68, 0.25, 1.0),
         color(0.40, 0.70, 0.45, 1.0),
         color(0.30, 0.55, 0.85, 1.0),
         color(0.62, 0.45, 0.80, 1.0),
-    ]
+    ];
+    let colour = colours[0];
+    let turn = (w.bodies.len() + w.statics) % colours.len();
+    if turn >= 0 && turn < colours.len() {
+        colour = colours[turn];
+    }
+    node.set_component(if w.dimensions == 2 { SHAPE2D } else { SHAPE3D }, { SHAPE: drawn, "color": colour });
 }
 
 /// A shape table without the collider-only keys the renderer would reject.
@@ -247,17 +286,30 @@ pub fn distance(a: Vec3, b: Vec3) -> float {
 /// opening ticks then measure how an engine untangles a soup.
 pub fn lattice(i: int, cell: Vec3, columns: int, depth: int, origin: Vec3, jitter: float) -> Vec3 {
     let per_layer = columns * depth;
+    if columns <= 0 || per_layer <= 0 {
+        log::warn("world: a lattice needs columns and depth, not {columns} by {depth}");
+        return origin;
+    }
     let within = i % per_layer;
+    let column = within % columns;
+    let layer = i / per_layer;
+    let deep = within / columns;
     vec3(
-        origin.x + ((within % columns) as float) * cell.x + random::range(-jitter, jitter) * cell.x,
-        origin.y + ((i / per_layer) as float) * cell.y + random::range(-jitter, jitter) * cell.y,
-        origin.z + ((within / columns) as float) * cell.z + random::range(-jitter, jitter) * cell.z)
+        origin.x + (column as float) * cell.x + random::range(-jitter, jitter) * cell.x,
+        origin.y + (layer as float) * cell.y + random::range(-jitter, jitter) * cell.y,
+        origin.z + (deep as float) * cell.z + random::range(-jitter, jitter) * cell.z)
 }
 
 /// The 2D lattice: columns across, rows downward in Godot's y-down plane.
 pub fn lattice_2d(i: int, cell: Vec2, columns: int, origin: Vec2, jitter: float) -> Vec3 {
+    if columns <= 0 {
+        log::warn("world: a lattice needs columns, not {columns}");
+        return vec3(origin.x, origin.y, 0.0);
+    }
+    let column = i % columns;
+    let row = i / columns;
     vec3(
-        origin.x + ((i % columns) as float) * cell.x + random::range(-jitter, jitter) * cell.x,
-        origin.y - ((i / columns) as float) * cell.y + random::range(-jitter, jitter) * cell.y,
+        origin.x + (column as float) * cell.x + random::range(-jitter, jitter) * cell.x,
+        origin.y - (row as float) * cell.y + random::range(-jitter, jitter) * cell.y,
         0.0)
 }

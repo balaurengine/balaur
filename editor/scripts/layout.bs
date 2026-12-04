@@ -204,7 +204,11 @@ fn widget_of(state: editor::State, id: str) -> any {
     if util::is_nil(found) {
         return {};
     }
-    util::map_or_empty(found.as_node().get_component(components::WIDGET))
+    let shown = found.as_node();
+    if !shown.is_valid() {
+        return {};
+    }
+    util::map_or_empty(shown.get_component(components::WIDGET))
 }
 
 /// The shell's own gutter, as the theme states it. Read by whoever needs the
@@ -348,9 +352,9 @@ fn dragged(state: editor::State, id: str, key: str, into: str, less: float) {
 
 /// A seam's floor and ceiling on the box it sizes, or none where the dock is
 /// folded, expanded or sized by the room rather than by its seam.
-fn seam_bounds(state: editor::State, id: str, key: str, range: [float], on: bool) {
-    size(state, id, "min_" + key, if on { range[0] } else { 0.0 });
-    size(state, id, "max_" + key, if on { math::max(range[0], range[1]) } else { 0.0 });
+fn seam_bounds(state: editor::State, id: str, key: str, floor: float, ceiling: float, on: bool) {
+    size(state, id, "min_" + key, if on { floor } else { 0.0 });
+    size(state, id, "max_" + key, if on { math::max(floor, ceiling) } else { 0.0 });
 }
 
 // A dragged size, held between its floor and what the scene can spare. Kept
@@ -372,6 +376,10 @@ fn size(state: editor::State, id: str, key: str, value: any) {
     if util::is_nil(found) {
         return;
     }
+    let shown = found.as_node();
+    if !shown.is_valid() {
+        return;
+    }
     // The first write places the box; a later one moves it. Easing the first
     // would mean watching the shell assemble itself on every start, and so
     // would easing the corrections it takes before the shell is formed.
@@ -385,12 +393,12 @@ fn size(state: editor::State, id: str, key: str, value: any) {
         if running != nil {
             animation::stop_tween(running.as_int());
         }
-        layout_state[TWEENS][mark] = animation::tween(found.as_node(), animation::Tween { steps: [animation::Step { property: "widget/" + key, to: value, duration: EASE_SECONDS, ease: animation::EASE_OUT_CUBIC }] });
+        layout_state[TWEENS][mark] = animation::tween(shown, animation::Tween { steps: [animation::Step { property: "widget/" + key, to: value, duration: EASE_SECONDS, ease: animation::EASE_OUT_CUBIC }] });
         return;
     }
-    let parameters = util::map_or_empty(found.as_node().get_component(components::WIDGET));
+    let parameters = util::map_or_empty(shown.get_component(components::WIDGET));
     parameters[key] = value;
-    found.as_node().set_component(components::WIDGET, parameters);
+    shown.set_component(components::WIDGET, parameters);
 }
 
 /// Draw a box, or stop drawing it. Memoised like `size`, because a component
@@ -406,9 +414,13 @@ fn show(state: editor::State, id: str, on: bool) {
     if util::is_nil(found) {
         return;
     }
+    let shown = found.as_node();
+    if !shown.is_valid() {
+        return;
+    }
     layout_state[SENT][mark] = want;
     layout_state[QUIET] = 0;
-    found.as_node().set_visible(on);
+    shown.set_visible(on);
 }
 
 /// Where a box was laid out, in design pixels; a zero rect until it has
@@ -507,9 +519,9 @@ pub fn compute(state: &mut editor::State) {
     size(state, sides::BOTTOM, HEIGHT, dock_height);
     // Each seam's bounds, stated on its dock, so the engine holds a drag to
     // them as it moves instead of this pass pulling it back a frame later.
-    seam_bounds(state, sides::LEFT, WIDTH, [LEFT_MIN, tree_ceiling], tree_width > 0.0 && tree_width == tree_held);
-    seam_bounds(state, sides::RIGHT, WIDTH, [RIGHT_MIN, inspector_ceiling], inspector_width > 0.0 && inspector_width == inspector_held);
-    seam_bounds(state, sides::BOTTOM, HEIGHT, [BOTTOM_MIN + below, body_ceiling + below], dock_height > 0.0 && state.expanded != sides::BOTTOM);
+    seam_bounds(state, sides::LEFT, WIDTH, LEFT_MIN, tree_ceiling, tree_width > 0.0 && tree_width == tree_held);
+    seam_bounds(state, sides::RIGHT, WIDTH, RIGHT_MIN, inspector_ceiling, inspector_width > 0.0 && inspector_width == inspector_held);
+    seam_bounds(state, sides::BOTTOM, HEIGHT, BOTTOM_MIN + below, body_ceiling + below, dock_height > 0.0 && state.expanded != sides::BOTTOM);
     size(state, RAILSLOT, WIDTH, rail_width);
     size(state, sides::RAIL, HEIGHT, center::rail_span(grid, grid.rows));
     // The folded left dock's handle sits above the tools, so the rail starts

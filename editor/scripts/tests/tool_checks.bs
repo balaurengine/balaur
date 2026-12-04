@@ -48,22 +48,39 @@ pub fn rigging(state: &mut editor::State) {
     selftest::check(selftest::mirror_resolves(state), "the new bone resolves in the mirror");
     let made = model::node(state, added.or(0));
     selftest::check(rig::is_bone(made), "the new node carries a bone component");
+    if !made.is_valid() {
+        selftest::check(false, "the new bone is in the scene");
+        return;
+    }
     selftest::check(made.parent() == model::node(state, first), "the new bone hangs under {bone_name}");
     // Rest round trip: record the pose, move, reset, and it is back.
     shell::choose(state, first);
     let found = model::node(state, first);
+    if !found.is_valid() {
+        selftest::check(false, "{bone_name} is in the scene");
+        return;
+    }
     let position = found.transform.position;
     let turned = found.transform.rotation_euler;
     rig::overwrite_rest(state);
+    if !found.is_valid() {
+        selftest::check(false, "{bone_name} survives recording its rest pose");
+        return;
+    }
     found.transform.position = vec3(position.x + 1.0, position.y, position.z);
     found.transform.rotation_euler = vec3(turned.x, turned.y, turned.z + 0.5);
     rig::apply_rest(state);
-    let reset_x = model::node(state, first).transform.position.x;
+    let reset = model::node(state, first);
+    if !reset.is_valid() {
+        selftest::check(false, "{bone_name} survives the reset to its rest pose");
+        return;
+    }
+    let reset_x = reset.transform.position.x;
     selftest::check(math::abs(reset_x - position.x) < 1e-5, "reset to rest pose puts {bone_name} back ({reset_x} vs {position.x})");
-    let reset_turn = model::node(state, first).transform.rotation_euler.z;
+    let reset_turn = reset.transform.rotation_euler.z;
     selftest::check(math::abs(reset_turn - turned.z) < 1e-5, "reset to rest pose turns {bone_name} back ({reset_turn} vs {turned.z})");
-    let document_position = model::transform_part(model::node(state, first), "position", [0.0, 0.0, 0.0]);
-    selftest::check(math::abs(document_position[0] - position.x) < 1e-5, "the document follows the reset");
+    let document_position = model::transform_part(reset, "position", [0.0, 0.0, 0.0]);
+    selftest::check(math::abs(document_position.get(0).or(math::INFINITY) - position.x) < 1e-5, "the document follows the reset");
     // Keying a bone lands on the player above it, addressed by path.
     let player_index = anim::player_index(state);
     let target = anim::target_path(state, player_index);
@@ -118,7 +135,12 @@ pub fn polygons(state: &mut editor::State) {
     let at = polygon::add_vertex(state, 3.0, 3.0, false).or(-1);
     selftest::check(at > 0 && at <= vertices - internal, "an outline vertex goes into the outline, on the edge nearest it ({at})");
     selftest::check(polygon::mesh(state)["positions"].len() == vertices + 1, "add vertex grows the mesh");
-    let live = model::node(state, picked).get_component("polygon");
+    let traced = model::node(state, picked);
+    if !traced.is_valid() {
+        selftest::check(false, "{name} is still in the scene");
+        return;
+    }
+    let live = traced.get_component("polygon");
     let inline = live.kind() == "map" && live["mesh"].kind() == "str" && live["mesh"].as_str().starts_with("#!");
     selftest::check(inline, "the live polygon re-read its inline mesh");
     polygon::sync_bones(state);
@@ -167,10 +189,19 @@ const OPTIONS: str = "Options";
 // How many of a chip group's controls the Polygon tool shows now.
 fn chips_shown(state: editor::State, group: str) -> int {
     let row = scene::root().get_node(CHIP_ROW);
+    if !row.is_valid() {
+        selftest::check(false, "the chip strip has a row at {CHIP_ROW}");
+        return -1;
+    }
     polygonchips::fill(state, row.get_node(MODES), row.get_node(OPTIONS), true);
+    let shown = scene::root().get_node(CHIP_ROW + "/" + group);
+    if !shown.is_valid() {
+        selftest::check(false, "the chip row has a group {group}");
+        return -1;
+    }
     let count = 0;
-    for kid in row.get_node(group).children() {
-        if kid.visible() == true {
+    for kid in shown.children() {
+        if kid.is_valid() && kid.visible() {
             count += 1;
         }
     }
@@ -318,7 +349,12 @@ pub fn physical_bones(state: &mut editor::State) {
     // A body per bone, plus the container they hang from.
     selftest::check(state.nodes.len() <= start + bones + 1, "and no more than one per bone ({bones} bones, {state.nodes.len() - start} nodes)");
     selftest::check(selftest::mirror_resolves(state), "every new node resolves in the mirror");
-    let ragdoll = model::node(state, rig_index).authored(RAGDOLL_COMPONENT);
+    let rig_node = model::node(state, rig_index);
+    if !rig_node.is_valid() {
+        selftest::check(false, "the rig is still in the scene");
+        return;
+    }
+    let ragdoll = rig_node.authored(RAGDOLL_COMPONENT);
     selftest::check(ragdoll != nil && ragdoll.kind() == "map", "the rig carries the ragdoll component that drives its bones back");
     selftest::check(body_count(state) > bodies_before, "and every bone got a body ({body_count(state) - bodies_before})");
     selftest::undo_all(state);
@@ -334,30 +370,34 @@ const KNEE_BEND: float = 0.5;
 fn body_count(state: editor::State) -> int {
     let bodies = 0;
     for node in state.nodes {
-        if node.has_component(components::BODY2D) || node.has_component(components::BODY3D) {
+        if node.is_valid() && (node.has_component(components::BODY2D) || node.has_component(components::BODY3D)) {
             bodies += 1;
         }
     }
     bodies
 }
 
-fn check_bone(parent: Node, name: str, three: bool, at: Vec3, turn: Vec3, reach: float) -> Node {
-    let made = parent.add_child(name);
+fn shape_bone(made: Node, three: bool, at: Vec3, turn: Vec3, reach: float) {
     made.transform.position = at;
     made.transform.rotation_euler = turn;
     made.set_component(if three { components::BONE3D } else { components::BONE2D }, { fields::LENGTH: reach });
-    made
 }
 
 // Three bones along +x, the knee bent about z in 2D and about two axes in 3D,
 // under a node of their own at the scene root.
 fn check_rig(root: Node, three: bool) -> Node {
+    if !root.is_valid() {
+        selftest::check(false, "the scene root outlives the bare rig");
+        return root;
+    }
     let made = root.add_child(BUILDER_RIG);
     made.transform.position = vec3(0.5, 1.0, 0.0);
-    let hip = check_bone(made, "Hip", three, vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), 0.0);
+    let hip = made.add_child("Hip");
+    shape_bone(hip, three, vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), 0.0);
     let bend = if three { vec3(0.3, 0.0, KNEE_BEND) } else { vec3(0.0, 0.0, KNEE_BEND) };
-    let knee = check_bone(hip, "Knee", three, vec3(1.0, 0.0, 0.0), bend, 0.0);
-    check_bone(knee, "Foot", three, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), 1.0);
+    let knee = hip.add_child("Knee");
+    shape_bone(knee, three, vec3(1.0, 0.0, 0.0), bend, 0.0);
+    shape_bone(knee.add_child("Foot"), three, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), 1.0);
     made
 }
 
@@ -368,30 +408,49 @@ fn ragdoll_builder(state: &mut editor::State, three: bool) {
         return;
     }
     let root = state.scene_root.unwrap();
+    if !root.is_valid() {
+        selftest::check(false, "the scene root is live");
+        return;
+    }
     let plain = root.add_child(BUILDER_RIG);
     selftest::check(ragdoll::segments(plain).len() == 0, "a node with no bones has nothing to build a ragdoll from");
     plain.free();
     let made = check_rig(root, three);
+    if !made.is_valid() {
+        selftest::check(false, "{BUILDER_RIG} is built under the scene root");
+        return;
+    }
     let knee_bone = made.get_node("Hip/Knee");
     let built = ragdoll::build(made, ragdoll::segments(made), root, ragdoll::Options { influence: 0.0 });
-    let container = root.get_node(BUILDER_CONTAINER);
+    let container = built_container(root);
     let joint_name = if three { "joint3d" } else { "joint2d" };
     selftest::check(built.len() == 3 && container.is_valid() && container.children().len() == 3, "the builder makes a body per bone in a container beside the rig ({built.len()}, 3D {three})");
-    selftest::check(!container.get_node("Hip").has_component(joint_name), "the root of the chain hangs from nothing");
-    let knee = container.get_node("Knee").get_component(joint_name);
+    if !container.is_valid() {
+        return;
+    }
+    let hip = container.get_node("Hip");
+    selftest::check(hip.is_valid() && !hip.has_component(joint_name), "the root of the chain hangs from nothing");
+    let knee_body = container.get_node("Knee");
+    if !knee_body.is_valid() {
+        selftest::check(false, "the container holds the knee's body");
+        return;
+    }
+    let knee = knee_body.get_component(joint_name);
     let kind = if three { physics3d::JOINT_BALL_SOCKET } else { physics2d::JOINT_HINGE };
     let jointed = knee["connected_body"].as_str();
     selftest::check(knee["kind"].as_str() == kind && jointed == "../Hip", "the knee's body is jointed to the hip's ({jointed})");
     let ragdoll_table = made.get_component(RAGDOLL_COMPONENT);
-    selftest::check(made.get_node(ragdoll_table["bodies"].as_str()).path() == container.path() && ragdoll_table["influence"].as_float() == 0.0, "the rig names its bodies at the influence asked ({ragdoll_table})");
+    let bodies = made.get_node(ragdoll_table["bodies"].as_str());
+    selftest::check(bodies.is_valid() && bodies.path() == container.path() && ragdoll_table["influence"].as_float() == 0.0, "the rig names its bodies at the influence asked ({ragdoll_table})");
     // The joint's zero is the pose the rig was built in.
     let rest = knee["connected_anchor_rotation"];
     if three {
         let turned: Vec3 = rest;
-        let wanted = knee_bone.transform.rotation_euler;
+        // A knee gone is a bend nothing matches, so the check below fails.
+        let wanted = if knee_bone.is_valid() { knee_bone.transform.rotation_euler } else { vec3(math::INFINITY, 0.0, 0.0) };
         selftest::check(math::abs(turned.x - wanted.x) + math::abs(turned.y - wanted.y) + math::abs(turned.z - wanted.z) < 0.0001, "the knee's joint holds the bend it was built in ({turned})");
         // A capsule stands along its own y, turned to lie along the bone.
-        let collider = container.get_node("Knee").get_component(components::COLLIDER3D);
+        let collider = knee_body.get_component(components::COLLIDER3D);
         let along: Vec3 = collider["offset"];
         let turned_shape: Vec3 = collider["offset_rotation"];
         let up = quat::rotate(quat::from_euler(turned_shape), vec3(0.0, 1.0, 0.0));
@@ -401,9 +460,15 @@ fn ragdoll_builder(state: &mut editor::State, three: bool) {
         selftest::check(math::abs(rest.as_float() - KNEE_BEND) < 0.0001, "the knee's joint holds the bend it was built in ({rest})");
     }
     container.free();
+    if !made.is_valid() {
+        selftest::check(false, "freeing the bodies leaves the rig");
+        return;
+    }
     made.remove_component(RAGDOLL_COMPONENT);
     ragdoll_options(made, root, three);
-    made.free();
+    if made.is_valid() {
+        made.free();
+    }
     model::reindex(state);
     selftest::check(selftest::mirror_resolves(state), "the scene resolves once the builder's rigs are gone");
     log::info("selftest ragdoll builder: done (3D {three})");
@@ -427,8 +492,16 @@ fn ragdoll_options(made: Node, root: Node, three: bool) {
         stiffness: 40.0,
         axes: [{ "axis": turn, "limits": [-0.5, 0.5] }],
     });
-    let container = root.get_node(BUILDER_CONTAINER);
+    let container = built_container(root);
+    if !container.is_valid() {
+        selftest::check(false, "the options build a container");
+        return;
+    }
     let knee = container.get_node("Knee");
+    if !knee.is_valid() {
+        selftest::check(false, "the options build a body for the knee");
+        return;
+    }
     let body = knee.get_component(if three { components::BODY3D } else { components::BODY2D });
     selftest::check(body["gravity_scale"].as_float() == 0.25 && body["linear_damping"].as_float() == 0.5 && body["continuous_collision"].as_bool(), "a body takes the damping, gravity and sweep asked ({body})");
     let collider = knee.get_component(if three { components::COLLIDER3D } else { components::COLLIDER2D });
@@ -448,15 +521,39 @@ fn ragdoll_options(made: Node, root: Node, three: bool) {
     }
     selftest::check(found != nil && found["motor"].as_str() == physics3d::MOTOR_POSITION && found["stiffness"].as_float() == 40.0 && found["limits"][1].as_float() == 0.5, "a motor drive keeps the limit it was given ({found})");
     container.free();
+    if !made.is_valid() {
+        selftest::check(false, "freeing the bodies leaves the rig");
+        return;
+    }
     made.remove_component(RAGDOLL_COMPONENT);
     ragdoll::build(made, ragdoll::segments(made), root, ragdoll::Options { influence: 0.0, drive: ragdoll::DRIVE_FOLLOW, follow: { "kind": physics3d::FOLLOW_PID } });
-    let container = root.get_node(BUILDER_CONTAINER);
+    let container = built_container(root);
+    if !container.is_valid() {
+        selftest::check(false, "the follow drive builds a container");
+        return;
+    }
     let foot = container.get_node("Foot");
+    if !foot.is_valid() {
+        selftest::check(false, "the follow drive builds a body for the foot");
+        return;
+    }
     let follow = foot.get_component(if three { "follow3d" } else { "follow2d" });
     let target = follow["target"].as_str();
-    selftest::check(follow["kind"].as_str() == physics3d::FOLLOW_PID && foot.get_node(target).path() == made.get_node("Hip/Knee/Foot").path(), "a follow drive sends each body after its own bone ({target})");
+    let chased = foot.get_node(target);
+    let bone = made.get_node("Hip/Knee/Foot");
+    selftest::check(follow["kind"].as_str() == physics3d::FOLLOW_PID && chased.is_valid() && bone.is_valid() && chased.path() == bone.path(), "a follow drive sends each body after its own bone ({target})");
     container.free();
-    made.remove_component(RAGDOLL_COMPONENT);
+    if made.is_valid() {
+        made.remove_component(RAGDOLL_COMPONENT);
+    }
+}
+
+// The container the builder made beside the rig, nil where there is none.
+fn built_container(root: Node) -> Node {
+    if !root.is_valid() {
+        return nil;
+    }
+    root.get_node(BUILDER_CONTAINER)
 }
 
 /// The bone map dock: the humanoid guessed against a rig's own names, and
@@ -479,11 +576,18 @@ pub fn bonemap_panel(state: &mut editor::State) {
     bonemap::autofill(state);
     // Every filled row must name a bone that is actually on the rig: a guess
     // that invents a path would write a map the engine silently ignores.
-    let paths: any = {};
-    for bone in skeleton::bones(model::node(state, rig_index)) {
-        paths[bone.path()] = true;
+    let rig_node = model::node(state, rig_index);
+    if !rig_node.is_valid() {
+        selftest::check(false, "the rig is still in the scene");
+        return;
     }
-    let base = model::node(state, rig_index).path();
+    let paths: any = {};
+    for bone in skeleton::bones(rig_node) {
+        if bone.is_valid() {
+            paths[bone.path()] = true;
+        }
+    }
+    let base = rig_node.path();
     let sound = true;
     let filled = 0;
     for name in state.bonemap.bones.keys() {
@@ -526,6 +630,10 @@ pub fn tiles_tool(state: &mut editor::State) {
     let before = state.nodes.len();
     sceneedit::add_child(state);
     let node = model::node(state, state.selected);
+    if !node.is_valid() {
+        selftest::check(false, "adding a child selects it");
+        return;
+    }
     // The editor's own cursor image as the atlas: it is there whichever game
     // is open, so the map draws rather than logging a missing texture.
     node.set_component("tilemap", selftest::Tilemap {
@@ -559,16 +667,17 @@ pub fn tiles_tool(state: &mut editor::State) {
     selftest::check(tiles::cell(state, 0, -1) == -1 && tiles::cell(state, -1, 0) == -1, "negative offsets read as empty cells");
     selftest::check(tiles::cell(state, 0, 2) == -1 && tiles::cell(state, 2, 0) == -1, "offsets past either end read as empty cells");
     selftest::check(!tiles::paint(state, 0, 0, 3), "painting the same tile again changes nothing");
-    selftest::check(util::map_or_empty(model::node(state, state.selected).authored("tilemap")["cells"])["rows"].kind() == "list", "the map is written back as rows of ids");
+    let painted = model::node(state, state.selected);
+    selftest::check(painted.is_valid() && util::map_or_empty(painted.authored("tilemap")["cells"])["rows"].kind() == "list", "the map is written back as rows of ids");
     selftest::check(tiles::paint(state, 0, 0, -1), "erasing writes an empty cell");
     selftest::check(tiles::cell(state, 0, 0) == -1, "the cell is empty again");
     // Growing leaves the node where it is: a cell's place is its coordinate,
     // so the map may reach in any direction without sliding.
-    let was_x = model::transform_part(model::node(state, state.selected), "position", [0.0, 0.0, 0.0])[0];
+    let was_x = model::transform_part(model::node(state, state.selected), "position", [0.0, 0.0, 0.0]).get(0).or(math::INFINITY);
     selftest::check(tiles::paint(state, 4, 0, 1), "painting past the edge grows the map");
     let rows = tiles::grid(state);
     selftest::check(tiles::columns(rows) == 5, "the map is five columns wide ({tiles::columns(rows)})");
-    let now_x = model::transform_part(model::node(state, state.selected), "position", [0.0, 0.0, 0.0])[0];
+    let now_x = model::transform_part(model::node(state, state.selected), "position", [0.0, 0.0, 0.0]).get(0).or(math::INFINITY);
     selftest::check(math::abs(now_x - was_x) < 1e-4, "the node stayed where it was ({was_x} to {now_x})");
     // And reaching up and to the left, which the centred map could not do.
     selftest::check(tiles::paint(state, -2, -1, 1), "painting above and left of the map grows it there");
@@ -601,6 +710,10 @@ pub fn tiles_cells(state: &mut editor::State) {
     fs::write(path, "1 -1\n-1 2\n");
     sceneedit::add_child(state);
     let node = model::node(state, state.selected);
+    if !node.is_valid() {
+        selftest::check(false, "adding a child selects it");
+        return;
+    }
     node.set_component("tilemap", {
         "tileset": { "texture": "assets/cursor.png", "tile_size": 16.0, "columns": 4 },
         "cells": { "kind": "file", "path": rel },
@@ -612,9 +725,14 @@ pub fn tiles_cells(state: &mut editor::State) {
     history::commit(state);
     let text = fs::read(path).or("");
     selftest::check(text == "1 -1\n3 2\n", "the file holds the painted rows ({text})");
-    let kept = util::map_or_empty(model::node(state, state.selected).authored("tilemap")["cells"]);
+    let map = model::node(state, state.selected);
+    if !map.is_valid() {
+        selftest::check(false, "the map is still selected");
+        return;
+    }
+    let kept = util::map_or_empty(map.authored("tilemap")["cells"]);
     selftest::check(kept["kind"].as_str() == "file" && kept["path"].as_str() == rel, "the map still names its file");
-    let live = model::node(state, state.selected).tilemap.cell(0, 1);
+    let live = map.tilemap.cell(0, 1);
     selftest::check(live == 3, "the node reads the file again ({live})");
     selftest::check(tiles::paint(state, 2, 0, 1), "painting past the edge grows the map");
     let grown = fs::read(path).or("");
@@ -624,7 +742,8 @@ pub fn tiles_cells(state: &mut editor::State) {
     selftest::check(back == "1 -1\n3 2\n", "undo puts the file back ({back})");
     selftest::check(tiles::cell(state, 2, 0) == -1 && tiles::cell(state, 0, 1) == 3, "and the tool reads it back, not the rows it remembered");
     shell::undo(state);
-    selftest::check(fs::read(path).or("") == "1 -1\n-1 2\n" && model::node(state, state.selected).tilemap.cell(0, 1) == -1, "and again, and the node reads it");
+    let undone = model::node(state, state.selected);
+    selftest::check(fs::read(path).or("") == "1 -1\n-1 2\n" && undone.is_valid() && undone.tilemap.cell(0, 1) == -1, "and again, and the node reads it");
     selftest::undo_all(state);
     fs::remove(path);
     log::info("selftest tiles cells: done");
@@ -647,16 +766,21 @@ pub fn pendemo(state: &mut editor::State) {
     // The pair is promoted to cubics and the segment appended: four control
     // points for the first curve, three more for the second.
     selftest::check(count(state) == 7, "a third anchor makes it cubic: " + "{count(state)}");
-    let anchor = pen::current(state).unwrap().points[3];
-    pen::move_point(state, 3, anchor[0] + 0.5, anchor[1], false);
-    let moved = pen::current(state).unwrap().points[3];
-    selftest::check(math::abs(moved[0] - (anchor[0] + 0.5)) < 1e-4, "an anchor moves where it is put");
-    selftest::check(!pen::current(state).unwrap().closed, "a path starts open");
+    let anchor_or = point_at(state, 3);
+    if anchor_or == nil {
+        selftest::check(false, "the path has a fourth point");
+        return;
+    }
+    let anchor = anchor_or.unwrap();
+    pen::move_point(state, 3, anchor.x + 0.5, anchor.y, false);
+    let moved = point_at(state, 3);
+    selftest::check(moved != nil && math::abs(moved.or(anchor).x - (anchor.x + 0.5)) < 1e-4, "an anchor moves where it is put");
+    selftest::check(!closed(state), "a path starts open");
     pen::toggle_closed(state);
-    selftest::check(pen::current(state).unwrap().closed, "and closes");
+    selftest::check(closed(state), "and closes");
     selftest::check(count(state) == 9, "the closing segment brings two handles");
     pen::toggle_closed(state);
-    selftest::check(!pen::current(state).unwrap().closed, "and opens again");
+    selftest::check(!closed(state), "and opens again");
     let before = count(state);
     pen::remove_anchor(state, 3);
     selftest::check(count(state) < before, "removing an anchor takes its handles with it");
@@ -669,6 +793,33 @@ pub fn pendemo(state: &mut editor::State) {
     log::info("selftest pendemo: done");
 }
 
+// A point of the path the Pen edits, nil where there is none.
+fn point_at(state: &mut editor::State, index: int) -> Vec2? {
+    let path = pen::current(state);
+    if path == nil {
+        return nil;
+    }
+    let point = path.unwrap().points.get(index);
+    if point == nil {
+        return nil;
+    }
+    let xy = point.unwrap();
+    if xy.len() < 2 {
+        return nil;
+    }
+    vec2(xy[0], xy[1])
+}
+
+// Whether the path the Pen edits is closed; a failed check where there is none.
+fn closed(state: &mut editor::State) -> bool {
+    let path = pen::current(state);
+    if path == nil {
+        selftest::check(false, "the Pen has a path");
+        return false;
+    }
+    path.unwrap().closed
+}
+
 // How many points the path the Pen edits holds.
 fn count(state: &mut editor::State) -> int {
     let path = pen::current(state);
@@ -679,6 +830,9 @@ fn count(state: &mut editor::State) -> int {
 // Where the selected multimesh's last instance stands, as its asset spells it.
 internal fn last_instance_position(state: editor::State) -> [float] {
     let found = model::node(state, state.selected);
+    if !found.is_valid() {
+        return [];
+    }
     let listed = util::list_or_empty(if found.has_component("multimesh2d") { found.multimesh2d.instances() } else { found.multimesh3d.instances() });
     if listed.len() == 0 {
         return [];

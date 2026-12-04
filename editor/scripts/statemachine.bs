@@ -167,7 +167,8 @@ fn editable(state: &mut editor::State) -> Source? {
     if found == nil {
         return nil;
     }
-    Source { doc: util::deep(found.unwrap().doc), path: found.unwrap().path }
+    let held = found.unwrap();
+    Source { doc: util::deep(held.doc), path: held.path }
 }
 
 // The machine nested `level` deep in `doc`; nil where a name on the way is
@@ -186,11 +187,12 @@ internal fn machine_at(doc: any, level: [str]) -> any {
 
 // `doc` with the machine `depth` names down `level` replaced by `machine`.
 fn put_at(doc: any, level: [str], depth: int, machine: any) -> any {
-    if depth >= level.len() {
+    if depth < 0 || depth >= level.len() {
         return machine;
     }
+    let name = level[depth];
     let held = states(doc);
-    held[level[depth]] = put_at(held[level[depth]], level, depth + 1, machine);
+    held[name] = put_at(held[name], level, depth + 1, machine);
     doc[STATES] = held;
     doc
 }
@@ -230,8 +232,17 @@ fn write(state: &mut editor::State, found: Source, label: str) {
         log::info("{label}: {path}");
     } else {
         history::record(state, label);
-        model::selected_node(state).patch_component(COMPONENT, { MACHINE: found.doc });
+        let node = model::selected_node(state);
+        if !node.is_valid() {
+            history::commit(state);
+            log::warn("statemachine: the selected node went before {label}");
+            return;
+        }
+        let written = node.patch_component(COMPONENT, { MACHINE: found.doc });
         history::commit(state);
+        if !written {
+            return;
+        }
     }
     signals::changed(state, MACHINE);
     signals::refill_inspector(state);
@@ -243,8 +254,14 @@ pub fn create(state: &mut editor::State) {
         return;
     }
     history::record(state, "add state machine");
+    let found = model::selected_node(state);
+    if !found.is_valid() {
+        history::commit(state);
+        log::warn("statemachine: the selected node went before its machine was added");
+        return;
+    }
     let machine: any = { fields::TYPE: MACHINE_TYPE, START: "", STATES: {}, TRANSITIONS: [] };
-    model::selected_node(state).set_component(COMPONENT, { MACHINE: machine, "player": "", inspector::ENABLED: true });
+    found.set_component(COMPONENT, { MACHINE: machine, "player": "", inspector::ENABLED: true });
     history::commit(state);
 }
 
@@ -436,7 +453,7 @@ pub fn remove_transition(state: &mut editor::State, at: int) {
     }
     let change = held_change.unwrap();
     let held = transitions(change.machine);
-    if at >= held.len() {
+    if at < 0 || at >= held.len() {
         return;
     }
     held.remove(at);
@@ -471,14 +488,16 @@ pub fn set_field(state: &mut editor::State, at: int, key: str, value: any) {
         return;
     }
     let change = held_change.unwrap();
+    let clearing = value.kind() == types::KIND_STRING && value.as_str() == "";
     let held = transitions(change.machine);
-    if at >= held.len() {
+    if at < 0 || at >= held.len() {
         return;
     }
-    if value.kind() == types::KIND_STRING && value.as_str() == "" {
-        held[at].remove(key);
+    let transition = held[at];
+    if clearing {
+        transition.remove(key);
     } else {
-        held[at][key] = value;
+        transition[key] = value;
     }
     change.machine[TRANSITIONS] = held;
     save(state, change, "edit transition");
@@ -514,12 +533,13 @@ pub fn open_level(state: &mut editor::State, name: str) {
     if found == nil {
         return;
     }
+    let doc = found.unwrap().doc;
     let inner: [str] = [];
     for held in state.machine.level {
         inner.push(held);
     }
     inner.push(name);
-    if machine_at(found.unwrap().doc, inner) == nil {
+    if machine_at(doc, inner) == nil {
         return;
     }
     state.machine.level = inner;
@@ -531,8 +551,12 @@ pub fn open_level(state: &mut editor::State, name: str) {
 pub fn close_level(state: &mut editor::State, depth: int) {
     let kept: [str] = [];
     let keep = if depth < state.machine.level.len() { depth } else { state.machine.level.len() };
-    for at in 0..keep {
-        kept.push(state.machine.level[at]);
+    let at = 0;
+    for name in state.machine.level {
+        if at < keep {
+            kept.push(name);
+        }
+        at += 1;
     }
     state.machine.level = kept;
     unpick(state);
@@ -655,8 +679,12 @@ pub fn body(state: &mut editor::State) {
         form::fill(ROWS, machinerows::row_specs(state, machine), NAME_WIDTH, false);
     }
     if state.machine.text {
-        let text = scene::root().get_node(BODY + "Text");
         let encoded = toml::encode(machine);
+        let text = scene::root().get_node(BODY + "Text");
+        if !text.is_valid() {
+            log::warn("statemachine: no node at {BODY}Text");
+            return;
+        }
         if text.widget.text != encoded {
             text.widget.text = encoded;
         }
@@ -754,19 +782,21 @@ fn header_controls(state: editor::State, found: Source, machine: any) -> [ui::Co
 
 // The machine's name and each nested level open, each a button back to it.
 fn crumbs(state: editor::State, found: Source) -> [ui::Control] {
-    let root = if found.path != nil { found.path.unwrap() } else { model::selected_node(state).name() };
+    let selected = model::selected_node(state);
+    let root = if found.path != nil { found.path.unwrap() } else if selected.is_valid() { selected.name() } else { "" };
     let level = state.machine.level;
     let names = [root];
     for name in level {
         names.push(name);
     }
     let out: [ui::Control] = [];
-    for depth in 0..names.len() {
+    let depth = 0;
+    for name in names {
         let last = depth == names.len() - 1;
         out.push(ui::Control {
             kind: ui::WIDGET_BUTTON,
             role: if last { roles::TEXT_CAPTION_PRIMARY } else { roles::ACTION_DOCK_QUIET },
-            text: names[depth],
+            text: name,
             tooltip: if depth == 0 { if found.path != nil { "The machine's file" } else { "The machine, inline on the node" } } else { "A nested machine" },
             on_click: "handle", target: form::editor(),
             data: { fields::FN: on_crumb_pressed, DEPTH: depth },
@@ -774,6 +804,7 @@ fn crumbs(state: editor::State, found: Source) -> [ui::Control] {
         if !last {
             out.push(caption("›"));
         }
+        depth += 1;
     }
     out
 }
@@ -876,6 +907,9 @@ fn live_blend(state: editor::State) -> Blend? {
         return nil;
     }
     let found = model::selected_node(state);
+    if !found.is_valid() {
+        return nil;
+    }
     let blend = found.state_machine.blend();
     if blend == nil {
         return nil;
@@ -956,8 +990,9 @@ fn graph_fill(state: &mut editor::State, machine: any) {
     let live = if state.machine.live { live_at(state) } else { "" };
     let blend = live_blend(state);
     let boxes: [ui::Control] = [];
-    for at in 0..order.len() {
-        let name = order[at];
+    let at = -1;
+    for name in order {
+        at += 1;
         let held = states(machine)[name];
         let nested = held != nil && held.kind() == types::KIND_MAP;
         let end = name == animation::STATE_END;
@@ -977,17 +1012,24 @@ fn graph_fill(state: &mut editor::State, machine: any) {
     form::strip(GRAPH_NODE, boxes);
     let links: [ui::Link] = [];
     let all = transitions(machine);
-    for index in 0..all.len() {
-        let transition = all[index];
+    for transition in all {
         let from = text_or(transition[FROM], "");
         let to = text_or(transition[layout_fields::TO], "");
-        let lit = blend != nil && blend.unwrap().from == from && blend.unwrap().to == to;
+        let lit = false;
+        let progress = -1.0;
+        if blend != nil {
+            let running = blend.unwrap();
+            if running.from == from && running.to == to {
+                lit = true;
+                progress = running.progress;
+            }
+        }
         links.push(ui::Link {
             from: PLACE + "{place_of(order, from)}",
             to: PLACE + "{place_of(order, to)}",
             text: link_text(transition),
             role: if lit { roles::GRAPH_LINK_LIVE } else { roles::GRAPH_LINK },
-            progress: if lit { blend.unwrap().progress } else { -1.0 },
+            progress: progress,
         });
     }
     let picked = if state.machine.picked == nil { -1 } else { state.machine.picked.unwrap() };
@@ -1021,7 +1063,11 @@ pub fn inspector_rows(state: &mut editor::State) -> [form::Row]? {
         state_rows(state, machine, name, out);
         return out;
     }
-    let at = state.machine.picked.unwrap();
+    let picked = state.machine.picked;
+    if picked == nil {
+        return nil;
+    }
+    let at = picked.unwrap();
     let all = transitions(machine);
     if at < 0 || at >= all.len() {
         return nil;

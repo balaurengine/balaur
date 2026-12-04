@@ -49,56 +49,70 @@ pub fn draw(state: &mut editor::State) -> bool {
         return false;
     }
     let definition = anim::definition(state);
-    let owner = anim::player(state);
-    if definition == nil || !owner.found.is_valid() || anim::component(state, owner.found) == nil {
+    let found = anim::player(state).found;
+    if definition == nil || !found.is_valid() || anim::component(state, found) == nil {
         return false;
     }
     let keys = around(definition, state.anim.time);
     let tokens = state.theme;
     let drew = false;
     if keys.before != nil {
-        owner.found.animation.seek(keys.before.unwrap());
-        pose(state, owner.found, definition, util::rgb(tokens[theme_tokens::SECONDARY_TEXT].as_str()));
+        found.animation.seek(keys.before.unwrap());
+        pose(state, found, definition, util::rgb(tokens[theme_tokens::SECONDARY_TEXT].as_str()));
         drew = true;
     }
-    if keys.after != nil {
-        owner.found.animation.seek(keys.after.unwrap());
-        pose(state, owner.found, definition, util::rgb(tokens[theme_tokens::WARNING_TEXT].as_str()));
+    if keys.after != nil && found.is_valid() {
+        found.animation.seek(keys.after.unwrap());
+        pose(state, found, definition, util::rgb(tokens[theme_tokens::WARNING_TEXT].as_str()));
         drew = true;
     }
-    owner.found.animation.seek(state.anim.time);
+    if found.is_valid() {
+        found.animation.seek(state.anim.time);
+    }
     drew
 }
+
+struct Segment { from: Vec3, to: Vec3 }
 
 // A line down each bone and the box of every other driven node, placed from
 // the local transforms the seek wrote: world ones catch up a frame later.
 fn pose(state: editor::State, player: Node, definition: any, ink: [float]) {
-    let ghost = color(ink[0], ink[1], ink[2], GHOST_ALPHA);
-    let lines: [[[float]]] = [];
-    for row in 0..state.nodes.len() {
-        let found = state.nodes[row];
+    let tint = util::as_color(ink);
+    let ghost = color(tint.r, tint.g, tint.b, GHOST_ALPHA);
+    let origin_point = vec3(0.0, 0.0, 0.0);
+    let lines: [Segment] = [];
+    for found in state.nodes {
         if found.is_valid() && rig::is_bone(found) {
-            let origin = place(world_of(state, found), [0.0, 0.0, 0.0]);
+            let origin = place(world_of(state, found), origin_point);
             for child in found.children() {
                 if rig::is_bone(child) {
-                    lines.push([origin, place(world_of(state, child), [0.0, 0.0, 0.0])]);
+                    lines.push(Segment { from: origin, to: place(world_of(state, child), origin_point) });
                 }
             }
         }
     }
     for track in anim::tracks(definition) {
         let target = track[inspector_fields::TARGET].as_str();
-        let found = if target == "" { player } else { player.get_node(target) };
+        let found: Node = nil;
+        if target == "" {
+            found = player;
+        } else if player.is_valid() {
+            found = player.get_node(target);
+        }
         if !found.is_valid() || rig::is_bone(found) {
             continue;
         }
         let drawn = render::bounds(found);
-        if drawn != nil && drawn.unwrap().len() == 2 {
-            box_lines(world_of(state, found), drawn.unwrap()[0], drawn.unwrap()[1], lines);
+        let span: [Vec3] = if drawn == nil { [] } else { drawn.unwrap() };
+        let centre = origin_point;
+        let half = origin_point;
+        if span.len() == 2 {
+            centre = span[0];
+            half = span[1];
         } else {
-            let half = gizmo::shape_half_extents(found);
-            box_lines(world_of(state, found), vec3(0.0, 0.0, 0.0), vec3(half[0], half[1], half[2]), lines);
+            half = util::as_vec3(gizmo::shape_half_extents(found));
         }
+        box_lines(world_of(state, found), centre, half, lines);
     }
     ink_lines(state, lines, ghost);
 }
@@ -106,8 +120,8 @@ fn pose(state: editor::State, player: Node, definition: any, ink: [float]) {
 /// A node's place in the world: where its origin lands, and where each of
 /// its axes points, scaled.
 pub struct Placed {
-    internal origin: [float],
-    internal axes: [[float]],
+    internal origin: Vec3,
+    internal axes: util::Basis,
 }
 
 /// `found`'s world pose from the local transforms of it and every node above
@@ -122,70 +136,75 @@ pub fn world_of(state: editor::State, found: Node) -> Placed {
         }
         at = at.parent();
     }
-    let out = Placed { origin: [0.0, 0.0, 0.0], axes: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]] };
+    let out = Placed { origin: vec3(0.0, 0.0, 0.0), axes: util::Basis { x: vec3(1.0, 0.0, 0.0), y: vec3(0.0, 1.0, 0.0), z: vec3(0.0, 0.0, 1.0) } };
     for node in chain {
         // A node with no transform places nothing under it.
-        if !node.has_component(components::TRANSFORM) {
+        if !node.is_valid() || !node.has_component(components::TRANSFORM) {
             continue;
         }
-        out.origin = place(out, util::xyz(node.transform.position));
-        let turned = util::basis_from_euler(util::xyz(node.transform.rotation_euler));
-        let scale = util::xyz(node.transform.scale);
-        let axes: [[float]] = [];
-        for axis in 0..3 {
-            axes.push(util::vector_scale(along(out, turned[axis]), scale[axis]));
-        }
-        out.axes = axes;
+        let position = node.transform.position;
+        let rotation = node.transform.rotation_euler;
+        let scale = node.transform.scale;
+        out.origin = place(out, position);
+        let turned = util::basis_of(rotation);
+        out.axes = util::Basis { x: scaled(along(out, turned.x), scale.x), y: scaled(along(out, turned.y), scale.y), z: scaled(along(out, turned.z), scale.z) };
     }
     out
+}
+
+fn scaled(vector: Vec3, factor: float) -> Vec3 {
+    vec3(vector.x * factor, vector.y * factor, vector.z * factor)
 }
 
 // `offset` in a world pose's own axes, put into the world's.
-fn along(world: Placed, offset: [float]) -> [float] {
-    let out = [0.0, 0.0, 0.0];
-    for axis in 0..3 {
-        out = util::vector_add(out, util::vector_scale(world.axes[axis], offset[axis]));
-    }
-    out
+fn along(world: Placed, offset: Vec3) -> Vec3 {
+    let axes = world.axes;
+    vec3(
+        axes.x.x * offset.x + axes.y.x * offset.y + axes.z.x * offset.z,
+        axes.x.y * offset.x + axes.y.y * offset.y + axes.z.y * offset.z,
+        axes.x.z * offset.x + axes.y.z * offset.y + axes.z.z * offset.z,
+    )
 }
 
 // A point in a node's own space, in the world.
-fn place(world: Placed, point: [float]) -> [float] {
-    util::vector_add(world.origin, along(world, point))
+fn place(world: Placed, point: Vec3) -> Vec3 {
+    let offset = along(world, point);
+    vec3(world.origin.x + offset.x, world.origin.y + offset.y, world.origin.z + offset.z)
 }
 
 // The twelve edges of a node's own box, `centre` and `half` its bounds.
-fn box_lines(world: Placed, centre: Vec3, half: Vec3, lines: [[[float]]]) {
-    let corners: [[float]] = [];
+fn box_lines(world: Placed, centre: Vec3, half: Vec3, lines: [Segment]) {
+    let corners: [Vec3] = [];
     for corner in 0..8 {
-        let point = [centre.x, centre.y, centre.z];
-        let extent = [half.x, half.y, half.z];
-        for axis in 0..3 {
-            point[axis] += if (corner >> axis) & 1 == 1 { extent[axis] } else { -extent[axis] };
-        }
+        let point = centre;
+        point.x += if corner & 1 == 1 { half.x } else { -half.x };
+        point.y += if (corner >> 1) & 1 == 1 { half.y } else { -half.y };
+        point.z += if (corner >> 2) & 1 == 1 { half.z } else { -half.z };
         corners.push(place(world, point));
     }
-    for corner in 0..8 {
+    for corner in 0..corners.len() {
         for axis in 0..3 {
             let other = corner | (1 << axis);
-            if other != corner {
-                lines.push([corners[corner], corners[other]]);
+            let from = corners.get(corner);
+            let to = corners.get(other);
+            if other != corner && from != nil && to != nil {
+                lines.push(Segment { from: from.unwrap(), to: to.unwrap() });
             }
         }
     }
 }
 
 // Each line in the viewport: in 3D as it is, in 2D on the plane.
-fn ink_lines(state: editor::State, lines: [[[float]]], ghost: Color) {
+fn ink_lines(state: editor::State, lines: [Segment], ghost: Color) {
     if state.mode2d {
         for line in lines {
-            render::draw_polyline_2d([vec2(line[0][0], line[0][1]), vec2(line[1][0], line[1][1])], 2.0, ghost);
+            render::draw_polyline_2d([vec2(line.from.x, line.from.y), vec2(line.to.x, line.to.y)], 2.0, ghost);
         }
         return;
     }
     let out: [render::Line3d] = [];
     for line in lines {
-        out.push(render::Line3d { from: vec3(line[0][0], line[0][1], line[0][2]), to: vec3(line[1][0], line[1][1], line[1][2]), color: ghost, width: 2.0 });
+        out.push(render::Line3d { from: line.from, to: line.to, color: ghost, width: 2.0 });
     }
     render::draw_lines_3d(out);
 }

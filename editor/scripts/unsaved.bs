@@ -32,13 +32,14 @@ pub fn fill(state: &mut editor::State) {
         chip("Cancel", cancel, {}),
     ];
     let hosts = window::sheet_form(state, SHEET, "Unsaved changes", actions);
-    if util::is_nil(hosts) {
+    if hosts == nil {
         return;
     }
+    let form_host = hosts.unwrap().form;
     let what = if quitting { util::join(unsaved_names(state), ", ") } else { state.scene_rel };
     let note = ui::Control { kind: ui::WIDGET_LABEL, role: roles::TEXT_NOTE, text: "{what}: changes not saved." };
     window::fit(state, 1, roles::CHIP);
-    form::fill(hosts.unwrap().form, [form::Row { slot_role: roles::LAYOUT_ACTIONS, controls: [note] }], LABEL_WIDTH, false);
+    form::fill(form_host, [form::Row { slot_role: roles::LAYOUT_ACTIONS, controls: [note] }], LABEL_WIDTH, false);
 }
 
 /// The window was asked to close: hold it while anything is unsaved and ask.

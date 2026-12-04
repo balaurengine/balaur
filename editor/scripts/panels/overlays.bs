@@ -32,42 +32,51 @@ impl Overlays {
     }
 
     pub fn on_outline_changed(_change: any) {
-        self.editor.unwrap().overlays_fill();
+        self.fill();
     }
 
     pub fn on_inspector_changed(_change: any) {
-        self.editor.unwrap().overlays_fill();
+        self.fill();
     }
 
     pub fn on_stage_changed(_change: any) {
-        self.editor.unwrap().overlays_fill();
+        self.fill();
     }
 
     pub fn on_play_frame(_change: any) {
-        self.editor.unwrap().overlays_fill();
+        self.fill();
     }
 
     pub fn on_timeline_changed(_change: any) {
-        self.editor.unwrap().overlays_fill();
+        self.fill();
     }
 
     pub fn on_recordings_changed(_change: any) {
-        self.editor.unwrap().overlays_fill();
+        self.fill();
     }
 
     pub fn on_plugins_changed(_change: any) {
-        self.editor.unwrap().overlays_fill();
+        self.fill();
     }
 
     pub fn on_chrome_changed(_change: any) {
-        self.editor.unwrap().overlays_fill();
+        self.fill();
     }
 
     pub fn on_camera_moved(_nothing: any) {
-        self.editor.unwrap().overlays_fill();
+        self.fill();
     }
 
     pub fn on_assets_reloaded(_generation: any) {
-        self.editor.unwrap().overlays_fill();
+        self.fill();
+    }
+
+    fn fill() {
+        let editor = self.editor;
+        if editor == nil {
+            log::warn("overlays: the Editor node has no script");
+            return;
+        }
+        editor.unwrap().overlays_fill();
     }
 }

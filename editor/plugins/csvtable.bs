@@ -14,6 +14,7 @@ const LABEL: str = "label";
 const ON: str = "on";
 const TOOLTIP: str = "tooltip";
 const CONTROLS: str = "controls";
+const EDITOR: str = "Editor";
 const HOST: str = "host";
 const PATH: str = "path";
 const BODY: str = "body";
@@ -62,6 +63,11 @@ impl Csvtable {
             rows.push({ CONTROLS: cells });
             first = false;
         }
-        scene::root().get_node("Editor").call("kit_rows", payload[HOST], BODY, rows);
+        let editor = scene::root().get_node(EDITOR);
+        if !editor.is_valid() {
+            log::warn("csvtable: no {EDITOR} node to fill the table through");
+            return;
+        }
+        editor.call("kit_rows", payload[HOST], BODY, rows);
     }
 }

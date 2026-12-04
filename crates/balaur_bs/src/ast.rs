@@ -4,13 +4,14 @@ pub struct Pos {
     pub col: u32,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Default)]
 pub enum Ty {
     Int,
     Float,
     Bool,
     Str,
     Node,
+    #[default]
     Void,
     Array(Box<Ty>),
     Struct(String),

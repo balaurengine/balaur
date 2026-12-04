@@ -46,9 +46,23 @@ impl Assets {
             items.push(scene::RepeatItem { key: one.name, scene: NEW_ROW });
         }
         let rows = scene::repeat(menu, items);
-        for at in 0..types.len() {
-            rows[at].widget.text = types[at].name.replace("_", " ");
+        let at = 0;
+        for row in rows {
+            let one = types.get(at);
+            if one != nil && row.is_valid() {
+                row.widget.text = one.unwrap().name.replace("_", " ");
+            }
+            at += 1;
         }
+    }
+
+    // The Editor this panel answers to, set in `init`.
+    fn host() -> editor::Editor? {
+        let held = self.editor;
+        if held == nil {
+            log::warn("assets: no Editor script to answer");
+        }
+        held
     }
 
     /// A file was made, moved or reloaded, a card picked or an import moved on.
@@ -69,24 +83,42 @@ impl Assets {
     // A second click on the selected card reports the same row, and that is
     // the one that opens it, so the click is heard rather than a change.
     pub fn card_clicked(_value: any, node: Node) {
-        self.editor.unwrap().assets_pick(node.widget.text);
+        let text = node.widget.text;
+        let editor = self.host();
+        if editor != nil {
+            editor.unwrap().assets_pick(text);
+        }
     }
 
     pub fn card_dropped(value: any) {
-        self.editor.unwrap().assets_dropped(value);
+        let editor = self.host();
+        if editor != nil {
+            editor.unwrap().assets_dropped(value);
+        }
     }
 
     pub fn name_submitted(value: any) {
-        self.editor.unwrap().assets_pressed(RENAME_TO, value.as_str());
+        let editor = self.host();
+        if editor != nil {
+            editor.unwrap().assets_pressed(RENAME_TO, value.as_str());
+        }
     }
 
     /// A type picked from the New menu, by its row's name.
     pub fn new_picked(_value: any, node: Node) {
-        self.editor.unwrap().assets_new(node.name());
+        let name = node.name();
+        let editor = self.host();
+        if editor != nil {
+            editor.unwrap().assets_new(name);
+        }
     }
 
     pub fn pressed(_value: any, node: Node) {
-        self.editor.unwrap().assets_pressed(node.name(), "");
+        let name = node.name();
+        let editor = self.host();
+        if editor != nil {
+            editor.unwrap().assets_pressed(name, "");
+        }
     }
 
     /// Laid out on screen by the dock, a frame after `docks_changed`: what it
@@ -111,14 +143,31 @@ impl Assets {
         if self.node.visible() == false {
             return;
         }
-        let view = self.editor.unwrap().assets_view(self.query);
+        let editor = self.host();
+        if editor == nil {
+            return;
+        }
+        let view = editor.unwrap().assets_view(self.query);
         let tools = self.node.get_node("Tools");
-        let patched = tools.get_node("Up");
-        patched.set_visible(view.dir != "");
-        patched.widget_button.icon = view.up_icon;
-        let patched = tools.get_node("Where");
-        patched.set_visible(!view.renaming);
-        patched.widget.text = view.where;
+        let up = tools.get_node("Up");
+        let place = tools.get_node("Where");
+        let name = tools.get_node("Name");
+        let count = tools.get_node("Count");
+        let import_button = tools.get_node("Import");
+        let folder = tools.get_node("Folder");
+        let new_button = tools.get_node("New");
+        let local_button = tools.get_node("Local");
+        let move_button = tools.get_node("Move");
+        let update = tools.get_node("Update");
+        let source = tools.get_node("Source");
+        let rename = tools.get_node("Rename");
+        let delete_button = tools.get_node("Delete");
+        let shown_as = tools.get_node("View");
+        let cards = self.node.get_node("Cards");
+        up.set_visible(view.dir != "");
+        up.widget_button.icon = view.up_icon;
+        place.set_visible(!view.renaming);
+        place.widget.text = view.where;
         // The field's text only as it opens: a refresh while it is up would take
         // the typing back.
         let field = Field { text: nil };
@@ -126,36 +175,31 @@ impl Assets {
             field.text = view.name;
         }
         self.renaming = view.renaming;
-        tools.get_node("Name").set_visible(view.renaming);
-        tools.get_node("Name").patch_component(components::WIDGET, field);
-        tools.get_node("Count").widget.text = view.count;
-        let patched = tools.get_node("Import");
-        patched.widget.text = view.import_text;
-        patched.widget_button.icon = view.import_icon;
-        patched.widget.tooltip = view.import_tip;
-        patched.widget_check.checked = view.importing;
-        tools.get_node("Folder").widget_button.icon = view.folder_icon;
-        tools.get_node("New").widget_button.icon = view.folder_icon;
-        tools.get_node("Local").set_visible(view.local);
-        let patched = tools.get_node("Move");
-        patched.set_visible(view.move_to != "");
-        patched.widget.tooltip = "Move the selected item into deps/{view.move_to}";
-        tools.get_node("Update").set_visible(view.update);
-        let patched = tools.get_node("Source");
-        patched.set_visible(view.source_tip != "");
-        patched.widget.tooltip = view.source_tip;
-        let patched = tools.get_node("Rename");
-        patched.widget.role = if view.chosen { roles::ACTION_DOCK } else { roles::ACTION_DOCK_QUIET };
-        patched.widget.tooltip = if view.chosen { "Rename the selected item" } else { "Select an item first" };
-        let patched = tools.get_node("Delete");
-        patched.widget.role = if view.chosen { roles::ACTION_DOCK_DANGER } else { roles::ACTION_DOCK_QUIET };
-        patched.widget.tooltip = if view.chosen { "Delete the selected item" } else { "Select an item first" };
-        let patched = tools.get_node("View");
-        patched.widget_button.icon = view.view_icon;
-        patched.widget.tooltip = if view.list { "Show the files as cards" } else { "Show the files as a list" };
-        let patched = self.node.get_node("Cards");
-        patched.widget_list.grid_columns = if view.list { "" } else { CARD_GRID };
-        patched.widget_rows.items = view.items;
-        patched.widget.text = view.picked;
+        name.set_visible(view.renaming);
+        if !name.patch_component(components::WIDGET, field) {
+            return;
+        }
+        count.widget.text = view.count;
+        import_button.widget.text = view.import_text;
+        import_button.widget_button.icon = view.import_icon;
+        import_button.widget.tooltip = view.import_tip;
+        import_button.widget_check.checked = view.importing;
+        folder.widget_button.icon = view.folder_icon;
+        new_button.widget_button.icon = view.folder_icon;
+        local_button.set_visible(view.local);
+        move_button.set_visible(view.move_to != "");
+        move_button.widget.tooltip = "Move the selected item into deps/{view.move_to}";
+        update.set_visible(view.update);
+        source.set_visible(view.source_tip != "");
+        source.widget.tooltip = view.source_tip;
+        rename.widget.role = if view.chosen { roles::ACTION_DOCK } else { roles::ACTION_DOCK_QUIET };
+        rename.widget.tooltip = if view.chosen { "Rename the selected item" } else { "Select an item first" };
+        delete_button.widget.role = if view.chosen { roles::ACTION_DOCK_DANGER } else { roles::ACTION_DOCK_QUIET };
+        delete_button.widget.tooltip = if view.chosen { "Delete the selected item" } else { "Select an item first" };
+        shown_as.widget_button.icon = view.view_icon;
+        shown_as.widget.tooltip = if view.list { "Show the files as cards" } else { "Show the files as a list" };
+        cards.widget_list.grid_columns = if view.list { "" } else { CARD_GRID };
+        cards.widget_rows.items = view.items;
+        cards.widget.text = view.picked;
     }
 }

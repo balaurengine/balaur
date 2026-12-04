@@ -189,11 +189,14 @@ pub fn focus_spot(state: editor::State) -> Spot {
 /// Where one of the transport's three buttons sits: play, pause, stop.
 pub fn transport_spot(state: editor::State, index: int) -> Spot {
     let bar: any = state.layout[dock_fields::BAR];
-    let names = [command::PLAY, command::PAUSE, command::STOP];
-    let found = spot_of(STRIP_NODE + "/" + names[index]);
-    if found != nil {
-        let spot = found.unwrap();
-        return spot;
+    let name = [command::PLAY, command::PAUSE, command::STOP].get(index);
+    if name == nil {
+        log::warn("chrome: no transport button {index}");
+    } else {
+        let found = spot_of(STRIP_NODE + "/" + name.unwrap());
+        if found != nil {
+            return found.unwrap();
+        }
     }
     let command_width = if state.compact { COMMAND_WIDTH_COMPACT } else { COMMAND_WIDTH };
     let block = (bar["x"].as_float() + bar[layout_fields::WIDTH].as_float()) - PAD_X - THEME_WIDTH - 4.0 - command_width - 6.0 - BLOCK_WIDTH;
@@ -301,25 +304,43 @@ fn strip_key(state: editor::State, tokens: any) -> [any] {
 // What each of the bar's buttons reads now: the workspaces, the transport,
 // the theme and the palette.
 fn strip(state: editor::State, tokens: any) {
-    let strip = scene::root().get_node(STRIP_NODE);
-    if !strip.is_valid() {
+    let spaces = defs::workspaces();
+    let bar = scene::root().get_node(STRIP_NODE);
+    if !bar.is_valid() {
         return;
     }
     let named = !state.compact;
-    let spaces = defs::workspaces();
-    for index in 0..spaces.len() {
-        let workspace = spaces[index];
-        let node = strip.get_node(WORKSPACE + "{index + 1}");
-        face(node, if named { workspace.name } else { "" }, workspace.icon, workspace.name);
-        node.widget_check.checked = state.workspace == workspace.id;
+    let place = 0;
+    for workspace in spaces {
+        place += 1;
+        let node = button(bar, WORKSPACE + "{place}");
+        if node.is_valid() {
+            face(node, if named { workspace.name } else { "" }, workspace.icon, workspace.name);
+            node.widget_check.checked = state.workspace == workspace.id;
+        }
     }
-    transport(state, strip);
+    let theme = button(bar, DARK_CHROME);
+    let palette = button(bar, command::PALETTE);
+    transport(state, bar);
     let dark = tokens[panel_keys::DARK].as_bool();
-    face(strip.get_node(DARK_CHROME), "", icons::ui(if dark { icons::DARK } else { icons::LIGHT }), "Toggle theme");
-    face(strip.get_node(command::PALETTE), if named { "Run a command" } else { "" }, icons::ui(icons::SEARCH), "⌘K");
+    face(theme, "", icons::ui(if dark { icons::DARK } else { icons::LIGHT }), "Toggle theme");
+    face(palette, if named { "Run a command" } else { "" }, icons::ui(icons::SEARCH), "⌘K");
+}
+
+// A bar button by its name under `host`; a missing one is warned of here, and
+// the caller skips it.
+fn button(host: Node, name: str) -> Node {
+    let found = host.get_node(name);
+    if !found.is_valid() {
+        log::warn("chrome: no button {name}");
+    }
+    found
 }
 
 fn face(node: Node, text: str, icon: str, tooltip: str) {
+    if !node.is_valid() {
+        return;
+    }
     node.widget.text = text;
     node.widget_button.icon = icon;
     node.widget.tooltip = tooltip;
@@ -338,15 +359,33 @@ fn docs(state: editor::State) {
         items.push(scene::RepeatItem { key: tab.tile, scene: DOC_TAB_SCENE });
     }
     let tiles = scene::repeat(host, items);
-    for at in 0..tabs.len() {
-        let tab = tabs[at];
-        let tile = tiles[at];
+    let at = 0;
+    for tab in tabs {
+        let made = tiles.get(at);
+        at += 1;
+        if made == nil {
+            log::warn("chrome: no tile made for the {tab.label} tab");
+            continue;
+        }
+        let tile = made.unwrap();
+        let label = if tab.id == tabs::SCRIPT { script_label(state) } else if tab.id == tabs::EVENTS { command::BINDINGS } else if tab.id == tabs::INPUT_MAP { INPUT_MAP_LABEL } else if tab.id == tabs::STRINGS { STRINGS_LABEL } else { tab.label };
+        if !tile.is_valid() {
+            log::warn("chrome: the {tab.label} tab's tile is gone");
+            continue;
+        }
+        let pick = button(tile, PICK);
+        let close = button(tile, CLOSE_TAB);
+        if !pick.is_valid() {
+            continue;
+        }
+        if !close.is_valid() {
+            continue;
+        }
         tile.widget.role = if tab.active { roles::TILE_TAB_PRIMARY } else { roles::TILE_TAB };
-        let pick = tile.get_node(PICK);
-        pick.widget.text = if tab.id == tabs::SCRIPT { script_label(state) } else if tab.id == tabs::EVENTS { command::BINDINGS } else if tab.id == tabs::INPUT_MAP { INPUT_MAP_LABEL } else if tab.id == tabs::STRINGS { STRINGS_LABEL } else { tab.label };
+        pick.widget.text = label;
         pick.widget_button.icon = doc_icon(tab.kind);
         pick.widget_check.checked = tab.active;
-        tile.get_node(CLOSE_TAB).widget.tooltip = "Close " + pick.widget.text;
+        close.widget.tooltip = "Close " + label;
     }
 }
 
@@ -391,6 +430,10 @@ fn doc_icon(kind: str) -> str {
 
 // Play, pause and stop; the last two are off until something runs.
 fn transport(state: editor::State, strip: Node) {
+    let play = button(strip, command::PLAY);
+    let pause = button(strip, command::PAUSE);
+    let stop = button(strip, command::STOP);
+    let inspect = button(strip, command::INSPECT);
     let replaying = session::loaded(state);
     let running = state.playing || replaying;
     let paused = if replaying {
@@ -398,10 +441,10 @@ fn transport(state: editor::State, strip: Node) {
     } else {
         state.playing && (physics::is_paused())
     };
-    let play = strip.get_node(command::PLAY);
-    face(play, "", icons::ui(command::PLAY), if state.playing { "Stop the scene (F5)" } else { "Run the scene (F5)" });
-    play.widget_check.checked = state.playing;
-    let pause = strip.get_node(command::PAUSE);
+    if play.is_valid() {
+        face(play, "", icons::ui(command::PLAY), if state.playing { "Stop the scene (F5)" } else { "Run the scene (F5)" });
+        play.widget_check.checked = state.playing;
+    }
     let pause_tip = if !running {
         "Run the scene first"
     } else if replaying {
@@ -409,16 +452,20 @@ fn transport(state: editor::State, strip: Node) {
     } else {
         "Pause simulation"
     };
-    face(pause, "", icons::ui(command::PAUSE), pause_tip);
-    pause.widget_check.checked = paused;
-    pause.widget.enabled = running;
-    let stop = strip.get_node(command::STOP);
-    face(stop, "", icons::ui(command::STOP), if running { "Stop" } else { "Nothing is running" });
-    stop.widget.enabled = running;
-    let inspect = strip.get_node(command::INSPECT);
-    inspect.set_visible(state.playing);
-    face(inspect, "", icons::ui(command::INSPECT), if state.inspecting { "Give the pointer back to the game" } else { "Inspect: pick nodes in the running game" });
-    inspect.widget_check.checked = state.inspecting;
+    if pause.is_valid() {
+        face(pause, "", icons::ui(command::PAUSE), pause_tip);
+        pause.widget_check.checked = paused;
+        pause.widget.enabled = running;
+    }
+    if stop.is_valid() {
+        face(stop, "", icons::ui(command::STOP), if running { "Stop" } else { "Nothing is running" });
+        stop.widget.enabled = running;
+    }
+    if inspect.is_valid() {
+        inspect.set_visible(state.playing);
+        face(inspect, "", icons::ui(command::INSPECT), if state.inspecting { "Give the pointer back to the game" } else { "Inspect: pick nodes in the running game" });
+        inspect.widget_check.checked = state.inspecting;
+    }
 }
 
 /// The status strip: what the editor is doing, how big the scene is, and the
@@ -455,8 +502,18 @@ pub fn fill_imports(state: &mut editor::State) -> FillImports {
         items.push(scene::RepeatItem { key: "{at}", scene: LINE_SCENE });
     }
     let nodes = scene::repeat(scene::root().get_node(IMPORTS + "/Lines"), items);
-    for at in 0..lines.len() {
-        nodes[at].widget.text = lines[at];
+    let at = 0;
+    for line in lines {
+        let made = nodes.get(at);
+        at += 1;
+        if made == nil {
+            log::warn("chrome: no node made for import line {at - 1}");
+            continue;
+        }
+        let node = made.unwrap();
+        if node.is_valid() {
+            node.widget.text = line;
+        }
     }
     let totals = dropin::job_totals(state);
     FillImports {
@@ -502,24 +559,44 @@ fn status(state: editor::State, room: float) {
         return;
     }
     let stopped = state.debug.paused.kind() == types::KIND_MAP;
-    strip.get_node("Lamp").widget.role = if stopped {
+    let lamp_role = if stopped {
         roles::MARK_LAMP_PRIMARY
     } else if state.playing {
         roles::MARK_LAMP_SUCCESS
     } else {
         roles::MARK_LAMP
     };
-    strip.get_node("Mode").widget.text = status_mode(state);
-    let stats = strip.get_node("Stats");
-    stats.set_visible(room > 300.0);
+    let mode = status_mode(state);
+    let counted = "";
     if room > 300.0 {
         let counts = model::stats(state);
         let nodes = counts.nodes;
         let scripts = counts.scripts;
-        stats.widget.text = "{nodes} {plural(nodes, "node")} · {scripts} {plural(scripts, tabs::SCRIPT)}";
+        counted = "{nodes} {plural(nodes, "node")} · {scripts} {plural(scripts, tabs::SCRIPT)}";
     }
-    strip.get_node("Backend").set_visible(room > 560.0);
-    let place = strip.get_node("Place");
-    place.set_visible(room > 420.0);
-    place.widget.text = "{defs::workspace_name(state.workspace)} · {defs::tool_name(state.tool)}";
+    let where_text = "{defs::workspace_name(state.workspace)} · {defs::tool_name(state.tool)}";
+    let lamp = button(strip, "Lamp");
+    if lamp.is_valid() {
+        lamp.widget.role = lamp_role;
+    }
+    let mode_node = button(strip, "Mode");
+    if mode_node.is_valid() {
+        mode_node.widget.text = mode;
+    }
+    let stats = button(strip, "Stats");
+    if stats.is_valid() {
+        stats.set_visible(room > 300.0);
+        if room > 300.0 {
+            stats.widget.text = counted;
+        }
+    }
+    let backend = button(strip, "Backend");
+    if backend.is_valid() {
+        backend.set_visible(room > 560.0);
+    }
+    let place = button(strip, "Place");
+    if place.is_valid() {
+        place.set_visible(room > 420.0);
+        place.widget.text = where_text;
+    }
 }

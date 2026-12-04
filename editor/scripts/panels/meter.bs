@@ -55,8 +55,20 @@ impl Meter {
         }
     }
 
+    // The Editor this panel answers to, set in `init`.
+    fn host() -> editor::Editor? {
+        let held = self.editor;
+        if held == nil {
+            log::warn("meter: no Editor script to answer");
+        }
+        held
+    }
+
     pub fn scripts() {
-        self.editor.unwrap().profiler_scripts();
+        let editor = self.host();
+        if editor != nil {
+            editor.unwrap().profiler_scripts();
+        }
         self.sample();
     }
 
@@ -68,8 +80,14 @@ impl Meter {
         }
         self.next = engine::unix_time() + EVERY;
         ui::request_repaint(ui::RepaintOptions { after: EVERY });
-        let view = self.editor.unwrap().meter_view(self.what);
+        let editor = self.host();
+        if editor == nil {
+            return;
+        }
+        let view = editor.unwrap().meter_view(self.what);
         let table = self.node.get_node("Table");
+        let nothing = self.node.get_node("Nothing");
+        let headline = self.node.get_node("Tools/Headline");
         let titled = "{view.titles}";
         if titled != self.titled {
             // Widths only when the columns change: stating them every time would
@@ -82,13 +100,16 @@ impl Meter {
         }
         table.widget_rows.items = view.items;
         table.set_visible(view.items.len() > 0);
-        let patched = self.node.get_node("Nothing");
-        patched.set_visible(view.says != "");
-        patched.widget.text = view.says;
-        let tools = self.node.get_node("Tools");
-        tools.get_node("Headline").widget.text = view.headline;
+        nothing.set_visible(view.says != "");
+        nothing.widget.text = view.says;
+        headline.widget.text = view.headline;
         if self.what == tabs::PROFILER {
-            tools.get_node("Scripts").widget_check.checked = view.scripts;
+            let scripts = self.node.get_node("Tools/Scripts");
+            if !scripts.is_valid() {
+                log::warn("meter: the Profiler lacks Tools/Scripts");
+                return;
+            }
+            scripts.widget_check.checked = view.scripts;
         }
     }
 }

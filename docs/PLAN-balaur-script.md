@@ -2,8 +2,9 @@
 
 Balaur Script is the engine's one language, compiled to WebAssembly;
 `ARCHITECTURE.md` "Scripting" and `docs/language/` describe it. What is left
-is native code proven on two more targets, two editor tools, and what an
-`any` read and a string search cost.
+is native code proven on two more targets, two editor tools, what an `any`
+read and a string search cost, and four additions that clearing the trap
+lint showed scripts writing by hand.
 
 ## Steps
 
@@ -26,6 +27,23 @@ is native code proven on two more targets, two editor tools, and what an
    The work is in the prelude (`crates/balaur_bs/src/prelude/`) and the code
    it is called with. Done: `crates/balaur_bs/tests/suite/budgets.rs` holds
    both at the target.
+4. **Vector arithmetic.** `Vec2` and `Vec3` take no operators, so the
+   editor and Polyglot Pirates hold 79 small helpers. `add`, `sub`, `times`,
+   `cross` and `length` each appear in four editor files, and so does
+   `lerp`. Done: `+`, `-`, unary `-` and `*` and `/` by a float apply to
+   them, with `dot`, `cross`, `length`, `normalized`, `lerp` and `distance`
+   as methods, and the helpers are deleted.
+5. **Vectors from data.** Components and TOML give a vector as
+   `[x, y, z]`. `types::decode(Vec3, ..)` wants `{x, y, z}`, so about ten
+   files convert lists by hand. Done: decoding takes the list form for
+   `Vec2`, `Vec3` and `Color`, and the converters are gone.
+6. **A loop's index.** About 105 loops keep a counter beside `for x in list`.
+   Done: one form gives a loop its index, chosen with the language page,
+   and those counters go.
+7. **Fields that `init` assigns.** A script class's fields are empty until
+   `init`, so panels hold `editor: Editor?` and check it for nil 114 times.
+   Done: a field without a default may be non-optional when `init` assigns
+   it on every path. The compiler holds that, and the panels drop the check.
 
 ## Open questions
 

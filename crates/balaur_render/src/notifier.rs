@@ -10,7 +10,7 @@ use balaur_core::components::derived::Component;
 use balaur_core::hecs::Entity;
 use balaur_core::{Engine, GlobalAppearance, GlobalTransform};
 use balaur_plugin::Registry;
-use balaur_script::{Module, NodeId, Value};
+use balaur_script::{Effect, Module, NodeId, Value};
 
 const IS_ON_SCREEN: &str = "is_on_screen";
 
@@ -159,5 +159,6 @@ pub(crate) fn install_notifier_api(m: &mut Module<Engine>) {
             .get::<&OnScreen>(entity)
             .map_err(|_| anyhow!("this node has no `{COMPONENT}`"))?;
         Ok(seen.on_screen)
-    });
+    })
+    .effect(Effect::Reads);
 }

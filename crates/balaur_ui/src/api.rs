@@ -4,7 +4,7 @@
 //! `widget` nodes in a scene, and [`crate::widget`] draws them.
 
 use balaur_core::Engine;
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 
 use crate::bridge::with_ctx;
 use crate::theme;
@@ -229,7 +229,8 @@ fn install_theme(m: &mut Module<Engine>) {
                 under: balaur_core::project::content_root(eng),
             });
         Ok(())
-    });
+    })
+    .effect(Effect::Draws);
     m.function(THEME_COLOR, |eng: &Engine, name: String| {
         let theme = crate::widget::theme::theme_of(
             eng,
@@ -240,7 +241,8 @@ fn install_theme(m: &mut Module<Engine>) {
             let [r, g, b, a] = colour.to_srgba_unmultiplied();
             Value::Color([r, g, b, a].map(|c| f32::from(c) / 255.0))
         }))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(GLYPH, |eng: &Engine, name: String| {
         let theme = crate::widget::theme::theme_of(
             eng,
@@ -250,11 +252,13 @@ fn install_theme(m: &mut Module<Engine>) {
         let font = crate::widget::theme::icon_font(&theme);
         let names = balaur_text::glyph_names(eng, balaur_text::FontProject::Host, font);
         Ok(names.get(&name).map(String::from).unwrap_or_default())
-    });
+    })
+    .effect(Effect::Reads);
     m.function(COMPLETE_THEME, |_: &Engine, doc: Value| {
         let doc = balaur_core::node_api::to_toml(&doc)?;
         balaur_core::node_api::from_toml(&crate::palette::complete(&doc))
-    });
+    })
+    .effect(Effect::Reads);
 }
 
 /// `ui.*` bindings: rects, focus and driving.
@@ -341,7 +345,8 @@ fn install_focus(m: &mut Module<Engine>) {
         Ok(focused.map_or(balaur_script::Value::Nil, |e| {
             balaur_script::Value::Node(balaur_core::node_id_of(e).0)
         }))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(SET_FOCUS, |eng: &Engine, node: balaur_script::NodeId| {
         let entity = balaur_core::entity_of(node)?;
         let focus = eng.resource::<crate::UiFocus>();
@@ -351,7 +356,8 @@ fn install_focus(m: &mut Module<Engine>) {
         // field and tells the node focus arrived.
         focus.taking = true;
         Ok(())
-    });
+    })
+    .effect(Effect::Draws);
     for (name, asked) in [
         (FOCUS_NEXT, Move::Next),
         (FOCUS_PREVIOUS, Move::Previous),
@@ -364,7 +370,8 @@ fn install_focus(m: &mut Module<Engine>) {
         m.function(name, move |eng: &Engine, ()| {
             eng.resource::<crate::UiFocus>().borrow_mut().pending = Some(asked);
             Ok(())
-        });
+        })
+        .effect(Effect::Draws);
     }
 }
 
@@ -421,13 +428,15 @@ fn install_driving(m: &mut Module<Engine>) {
                 balaur_script::Value::Node(balaur_core::node_id_of(row).0)
             }))
         },
-    );
+    )
+    .effect(Effect::Reads);
     m.function(
         EDIT,
         |eng: &Engine, (node, value): (balaur_script::NodeId, balaur_script::Value)| {
             Ok(crate::edit(eng, balaur_core::entity_of(node)?, &value))
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(
         w::CLICK,
         |eng: &Engine, (node, opts): (balaur_script::NodeId, Option<balaur_script::Value>)| {
@@ -456,7 +465,8 @@ fn install_driving(m: &mut Module<Engine>) {
             }
             Ok(crate::click_at(eng, entity, at, hidden))
         },
-    );
+    )
+    .effect(Effect::Changes);
 }
 
 /// `ui::click(field, { option })`: the option at that index.
@@ -500,14 +510,16 @@ fn install_classes(m: &mut Module<Engine>) {
             facts.design_size()[0],
             crate::class_lines(eng),
         ))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(HEIGHT_CLASS, |eng: &Engine, ()| {
         let facts = balaur_core::facts::device(eng);
         Ok(balaur_core::facts::height_class(
             facts.design_size()[1],
             crate::class_lines(eng),
         ))
-    });
+    })
+    .effect(Effect::Reads);
 }
 
 /// `ui.*` bindings: scale.
@@ -532,10 +544,12 @@ fn install_scale(m: &mut Module<Engine>) {
             "Set the global UI scale, clamped to between 0.25 and 3.0. It is egui's zoom factor, so it grows every control and every font; `screen_size` already answers in the design pixels it leaves.",
         ),
     ]);
-    m.function(SCALE, |eng: &Engine, ()| Ok(crate::scale(eng)));
+    m.function(SCALE, |eng: &Engine, ()| Ok(crate::scale(eng)))
+        .effect(Effect::Reads);
     m.function(PIXELS_PER_DESIGN, |eng: &Engine, ()| {
         Ok(balaur_core::facts::device(eng).ui_scale)
-    });
+    })
+    .effect(Effect::Reads);
     m.function(SET_SCALE, |eng: &Engine, f: f32| {
         {
             let config = eng.resource::<UiConfig>();
@@ -546,7 +560,8 @@ fn install_scale(m: &mut Module<Engine>) {
         // The new zoom is drawn by a pass, which a lazy loop runs only when asked.
         crate::pacing::ask(eng);
         Ok(())
-    });
+    })
+    .effect(Effect::Draws);
 }
 
 /// `ui.*` bindings: queries.
@@ -564,7 +579,8 @@ fn install_queries(m: &mut Module<Engine>) {
     m.function(CHORD_TEXT, |_eng: &Engine, chord: String| {
         crate::chord::chord_text(&chord)
             .ok_or_else(|| anyhow::anyhow!("no key reads the chord `{chord}`"))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(WINDOW_SIZE, |eng: &Engine, ()| {
         // The backend publishes the screen before the tick, and the tick runs
         // before the first pass: until then egui's viewport is a placeholder.
@@ -586,7 +602,8 @@ fn install_queries(m: &mut Module<Engine>) {
             #[allow(clippy::cast_precision_loss, reason = "a window's size in pixels")]
             Ok((window.width as f32 / scale, window.height as f32 / scale))
         })
-    });
+    })
+    .effect(Effect::Reads);
     install_clipboard(m);
 }
 
@@ -597,10 +614,12 @@ fn install_clipboard(m: &mut Module<Engine>) {
         eng.resource::<UiState>().borrow_mut().clipboard = Some(text);
         crate::pacing::ask(eng);
         Ok(())
-    });
+    })
+    .effect(Effect::External);
     m.function(PASTED_TEXT, |eng: &Engine, ()| {
         Ok(eng.resource::<UiState>().borrow().pasted.clone())
-    });
+    })
+    .effect(Effect::Reads);
     m.function(SAVE_PASTED_IMAGE, |eng: &Engine, path: String| {
         let Some(image) = eng.resource::<UiState>().borrow_mut().pasted_image.take() else {
             return Ok(false);
@@ -608,17 +627,21 @@ fn install_clipboard(m: &mut Module<Engine>) {
         let to = balaur_core::file_api::resolve(eng, &path)?;
         balaur_core::files::backend(eng).write(&to, &crate::clipboard::png_of(&image)?)?;
         Ok(true)
-    });
+    })
+    .effect(Effect::External);
     m.function(WANTS_KEYBOARD, |eng: &Engine, ()| {
         Ok(eng.resource::<UiState>().borrow().wants_keyboard)
-    });
+    })
+    .effect(Effect::Reads);
     m.function(WANTS_POINTER, |eng: &Engine, ()| {
         Ok(crate::routing::pointer_is_ui(eng))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(TAKES_POINTER_AT, |eng: &Engine, point: Value| {
         let [x, y] = vec2_of("a point", &point)?;
         Ok(crate::routing::takes_point(eng, egui::pos2(x, y)))
-    });
+    })
+    .effect(Effect::Reads);
 }
 
 /// A drawn box as the script sees it, or nil for one that has not drawn.
@@ -656,17 +679,20 @@ fn install_rects(m: &mut Module<Engine>) {
         Ok(rect_value(crate::widget::arrange::drawn_at(
             balaur_core::entity_of(node)?,
         )))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(NATURAL_SIZE, |eng: &Engine, node: balaur_script::NodeId| {
         let size = crate::widget::natural::natural_size(eng, balaur_core::entity_of(node)?)
             .unwrap_or(egui::Vec2::ZERO);
         Ok((size.x, size.y))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(TAB_RECT, |_eng: &Engine, node: balaur_script::NodeId| {
         Ok(rect_value(crate::widget::arrange::tab_head_at(
             balaur_core::entity_of(node)?,
         )))
-    });
+    })
+    .effect(Effect::Reads);
 }
 
 /// `ui.font_info`: what a face file is, for a font viewer.
@@ -716,5 +742,6 @@ fn install_fonts(m: &mut Module<Engine>) {
                 Value::Str(facts.characters.into_iter().collect()),
             ),
         ]))
-    });
+    })
+    .effect(Effect::Reads);
 }

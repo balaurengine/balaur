@@ -81,8 +81,14 @@ pub fn set_vertex(state: &mut editor::State, at: int, values: [float]) {
     if bones.len() == 0 || !begin(state, "set weights") {
         return;
     }
-    for bone_index in 0..util::int_min(bones.len(), values.len()) {
-        set_weight(bones[bone_index], at, values[bone_index]);
+    let index = 0;
+    for bone in bones {
+        let value = values.get(index);
+        if value == nil {
+            break;
+        }
+        set_weight(bone, at, value.unwrap());
+        index += 1;
     }
     done(state);
 }
@@ -189,11 +195,15 @@ pub fn auto(state: &mut editor::State) {
         return;
     }
     let frame = polygon::world_frame(state);
-    if frame == nil || !begin(state, "auto weights") {
+    if frame == nil {
+        return;
+    }
+    let placed = frame.unwrap();
+    if !begin(state, "auto weights") {
         return;
     }
     for at in listing.at {
-        let point = polygon::world_point(state, listing.mesh, frame.unwrap(), at);
+        let point = polygon::world_point(state, listing.mesh, placed, at);
         let near: [float] = [];
         let total = 0.0;
         for segment in segments {
@@ -204,8 +214,11 @@ pub fn auto(state: &mut editor::State) {
             near.push(weight);
             total += weight;
         }
-        for bone_index in 0..listing.bones.len() {
-            set_weight(listing.bones[bone_index], at, if total > 0.0 { near[bone_index] / total } else { 0.0 });
+        let index = 0;
+        for bone in listing.bones {
+            let share = near.get(index).or(0.0);
+            set_weight(bone, at, if total > 0.0 { share / total } else { 0.0 });
+            index += 1;
         }
     }
     done(state);
@@ -228,22 +241,35 @@ pub fn smooth(state: &mut editor::State) {
     // Read the whole table first: smoothing in place would feed each
     // vertex the neighbour that was already smoothed.
     let count = listing.mesh[geometry_fields::POSITIONS].len();
-    let was: [[float]] = [];
+    let was: [Column] = [];
     for bone in listing.bones {
         let row: [float] = [];
         for vertex in 0..count {
             row.push(weight_of(bone, vertex));
         }
-        was.push(row);
+        was.push(Column { bone: bone, weights: row });
     }
     for at in listing.at {
-        let ring = util::list_or_empty(neighbours["{at}"]);
-        for bone_index in 0..listing.bones.len() {
-            let total = was[bone_index][at];
-            for neighbour in ring {
-                total += was[bone_index][neighbour.as_int()];
+        if at < 0 || at >= count {
+            log::warn("weights: vertex {at} is past the {count} the mesh has");
+            continue;
+        }
+        let ring: [int] = [];
+        for neighbour in util::list_or_empty(neighbours["{at}"]) {
+            let index = neighbour.as_int();
+            if index < 0 || index >= count {
+                log::warn("weights: vertex {at}'s neighbour {index} is past the {count} the mesh has");
+                continue;
             }
-            set_weight(listing.bones[bone_index], at, total / ((ring.len() + 1) as float));
+            ring.push(index);
+        }
+        // Every column holds `count` weights, so no read below falls back.
+        for column in was {
+            let total = column.weights.get(at).or(0.0);
+            for neighbour in ring {
+                total += column.weights.get(neighbour).or(0.0);
+            }
+            set_weight(column.bone, at, total / ((ring.len() + 1) as float));
         }
     }
     done(state);
@@ -269,24 +295,30 @@ fn edges(mesh: any) -> any {
 
 // `first` and `second` as each other's neighbours.
 fn join(out: any, first: int, second: int) {
-    for pair in [[first, second], [second, first]] {
-        let key = "{pair[0]}";
-        if out[key].kind() != types::KIND_LIST {
-            let none: [int] = [];
-            out[key] = none;
-        }
-        let ring = out[key];
-        let seen = false;
-        for neighbour in ring {
-            if neighbour.as_int() == pair[1] {
-                seen = true;
-            }
-        }
-        if !seen {
-            ring.push(pair[1]);
+    link(out, first, second);
+    link(out, second, first);
+}
+
+fn link(out: any, from: int, to: int) {
+    let key = "{from}";
+    if out[key].kind() != types::KIND_LIST {
+        let none: [int] = [];
+        out[key] = none;
+    }
+    let ring = out[key];
+    let seen = false;
+    for neighbour in ring {
+        if neighbour.as_int() == to {
+            seen = true;
         }
     }
+    if !seen {
+        ring.push(to);
+    }
 }
+
+// A bone's weight on every vertex, read before any is written.
+struct Column { bone: any, weights: [float] }
 
 // Each bone's world segment, in the polygon's bone order, or nil for one
 // whose node is not there.

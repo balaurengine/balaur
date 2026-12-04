@@ -5,7 +5,7 @@
 use crate::doc_types::{self, Cx, optional, schema_ty, split_top, tuple};
 use crate::vocabulary::keys;
 use crate::vocabulary::words;
-use balaur_bs::{HostApi, HostSignature, Literal, Ty};
+use balaur_bs::{HostApi, HostEffect, HostSignature, Literal, Ty};
 use balaur_core::Engine;
 use balaur_script::{Value, handle_method};
 use std::cell::{OnceCell, RefCell};
@@ -199,6 +199,7 @@ pub(crate) fn lines(api: &HostApi) -> Vec<String> {
                 ret,
                 is_async: false,
                 editor: false,
+                ..HostSignature::default()
             };
             lines.push(line(&accessor("get", vec![Ty::Node], ty.clone())));
             lines.push(line(&accessor("set", vec![Ty::Node, ty.clone()], Ty::Void)));
@@ -232,6 +233,37 @@ pub(crate) fn compiled_against(api: &HostApi) -> String {
     );
     all.sort();
     all.join("\n")
+}
+
+pub(crate) fn effect(declared: balaur_script::Effect) -> HostEffect {
+    use balaur_script::Effect;
+    match declared {
+        Effect::Reads => HostEffect::Reads,
+        Effect::External => HostEffect::External,
+        Effect::Draws => HostEffect::Draws,
+        Effect::Changes => HostEffect::Changes,
+        Effect::Frees => HostEffect::Frees,
+        Effect::Calls => HostEffect::Calls,
+    }
+}
+
+/// A bound function as the compiler types it, with what it declares it does.
+fn signature(
+    key: String,
+    params: Vec<Ty>,
+    ret: Ty,
+    entry: &balaur_script::Entry<Engine>,
+) -> HostSignature {
+    HostSignature {
+        key,
+        params,
+        ret,
+        is_async: false,
+        editor: entry.editor,
+        effect: effect(entry.effect),
+        live_result: entry.live_result,
+        live_receiver: entry.live_receiver,
+    }
 }
 
 /// The API a script compiles against. Read when the first script compiles,
@@ -279,24 +311,12 @@ pub(crate) fn build(eng: &Engine, registry: &Registry) -> HostApi {
                         let method = handle_method(comp, name);
                         let on = format!("{}{comp}.{method}", crate::node_ops::PREFIX);
                         if !typed_here.contains(&on) {
-                            functions.push(HostSignature {
-                                key: on,
-                                params: params.clone(),
-                                ret: ret.clone(),
-                                is_async: false,
-                                editor: entry.editor,
-                            });
+                            functions.push(signature(on, params.clone(), ret.clone(), entry));
                         }
                     }
                     continue;
                 }
-                functions.push(HostSignature {
-                    key,
-                    params,
-                    ret,
-                    is_async: false,
-                    editor: entry.editor,
-                });
+                functions.push(signature(key, params, ret, entry));
             }
         }
     }
@@ -399,6 +419,10 @@ struct Page {
     components: BTreeSet<&'static str>,
     /// The functions only the editor's scripts may call.
     editor: Vec<Value>,
+    /// What each function does besides answering, for the script checker.
+    effects: Vec<(String, Value)>,
+    live_results: Vec<Value>,
+    live_receivers: Vec<Value>,
 }
 
 /// The node operation a key calls, `node.add_tag` or `node.transform.translate`
@@ -511,6 +535,14 @@ pub(crate) fn reference(api: &HostApi, registry: &Registry) -> Value {
         if f.editor {
             row.editor.push(Value::text(name.as_str()));
         }
+        row.effects
+            .push((name.clone(), Value::text(f.effect.word())));
+        if f.live_result {
+            row.live_results.push(Value::text(name.as_str()));
+        }
+        if f.live_receiver {
+            row.live_receivers.push(Value::text(name.as_str()));
+        }
         let acts_on = entry.map_or(&[][..], |e| e.acts_on);
         if !acts_on.is_empty() {
             let list = acts_on.iter().map(|c| Value::text(*c)).collect();
@@ -578,6 +610,9 @@ pub(crate) fn reference(api: &HostApi, registry: &Registry) -> Value {
                 (keys::ACTS_ON.into(), Value::Map(row.acts_on)),
                 (keys::METHODS.into(), Value::Map(row.methods)),
                 (keys::EDITOR.into(), Value::List(row.editor)),
+                (keys::EFFECTS.into(), Value::Map(row.effects)),
+                (keys::LIVE_RESULTS.into(), Value::List(row.live_results)),
+                (keys::LIVE_RECEIVERS.into(), Value::List(row.live_receivers)),
                 ("components".into(), Value::List(components)),
                 (keys::CONSTANTS.into(), Value::List(constants)),
             ])

@@ -88,7 +88,6 @@ pub fn fill(state: &mut editor::State) {
     }
     let kind = documents::kind_of(state, rel);
     let path = state.game_root + "/" + rel;
-    let panel = scene::root().get_node(PANEL);
     let asset = kind == documents::ASSET;
     let found = if asset { asseteditors::find(state, state.asset.type, state.asset.rel) } else { -1 };
     let own = asseteditors::at(state, found);
@@ -103,10 +102,6 @@ pub fn fill(state: &mut editor::State) {
     util::set_visible(PANEL + WAVE, kind == documents::AUDIO);
     util::set_visible(PANEL + TEXT, asset && state.asset.text_on);
     let text_width = if own_editor { TEXT_BESIDE } else { TEXT_ALONE };
-    let beside = panel.get_node("Body/Text");
-    if beside.widget.width_percent != text_width {
-        beside.widget.width_percent = text_width;
-    }
     let foot = own.foot;
     let editor_foot = asset && foot(state);
     util::set_visible(PANEL + FOOT, kind == documents::AUDIO || editor_foot);
@@ -115,13 +110,34 @@ pub fn fill(state: &mut editor::State) {
         state.viewer.canvas.channel = "";
         state.viewer.canvas.mip = 0;
     }
-    if kind == documents::IMAGE {
-        canvas::frame(state, panel.get_node("Body/Main"), path, render::texture_size(path));
+    let panel = scene::root().get_node(PANEL);
+    if !panel.is_valid() {
+        log::warn("viewer: no node at {PANEL}");
+        return;
     }
-    if kind == documents::FONT {
+    let beside = panel.get_node("Body/Text");
+    if !beside.is_valid() {
+        log::warn("viewer: no node at {PANEL}/Body/Text");
+        return;
+    }
+    if beside.widget.width_percent != text_width {
+        beside.widget.width_percent = text_width;
+    }
+    if kind == documents::IMAGE {
+        let main = panel.get_node("Body/Main");
+        if !main.is_valid() {
+            log::warn("viewer: no node at {PANEL}/Body/Main");
+            return;
+        }
+        canvas::frame(state, main, path, render::texture_size(path));
+    } else if kind == documents::FONT {
         let words = if state.viewer.sample == "" { PANGRAM } else { state.viewer.sample };
         for line in ["Large", "Medium", "Small"] {
             let label = panel.get_node("Body/Main/Sample/Column/" + line);
+            if !label.is_valid() {
+                log::warn("viewer: no sample line {line}");
+                continue;
+            }
             if label.widget.font != path {
                 label.widget.font = path;
             }
@@ -132,15 +148,18 @@ pub fn fill(state: &mut editor::State) {
             }
         }
         fill_glyphs(panel.get_node("Body/Main/Sample/Column/Glyphs"), path, state.viewer.glyphs);
-    }
-    if kind == documents::AUDIO {
+    } else if kind == documents::AUDIO {
         fill_wave(state, panel.get_node("Body/Main/Wave"), path);
-        fill_sound_bar(state, panel, path);
-    }
-    if kind == documents::OTHER {
-        panel.get_node("Body/Main/Note/Says").widget.text = "{util::last_segment(rel)} · {weight(path)} · no editor for this kind of file";
-    }
-    if asset {
+        fill_sound_bar(state, path);
+    } else if kind == documents::OTHER {
+        let says = "{util::last_segment(rel)} · {weight(path)} · no editor for this kind of file";
+        let note = panel.get_node("Body/Main/Note/Says");
+        if note.is_valid() {
+            note.widget.text = says;
+        } else {
+            log::warn("viewer: no node at {PANEL}/Body/Main/Note/Says");
+        }
+    } else if asset {
         fill_asset(state, panel, found, own);
         asseteditors::fill(state, own, panel);
     }
@@ -180,15 +199,25 @@ fn fill_glyphs(grid: Node, path: str, shown: bool) {
     for at in 0..characters.len() {
         items.push(scene::RepeatItem { key: "g{at}", scene: GLYPH_SCENE });
     }
+    if !grid.is_valid() {
+        log::warn("viewer: no glyph grid");
+        return;
+    }
+    grid.set_visible(characters.len() > 0);
     let cells = scene::repeat(grid, items);
-    for at in 0..characters.len() {
-        let cell = cells[at];
+    let at = 0;
+    for cell in cells {
+        let character = characters.get(at);
+        at += 1;
+        if character == nil || !cell.is_valid() {
+            log::warn("viewer: glyph cell {at} has no character or node");
+            continue;
+        }
         if cell.widget.font != path {
             cell.widget.font = path;
         }
-        cell.widget.text = characters[at];
+        cell.widget.text = character.unwrap();
     }
-    grid.set_visible(characters.len() > 0);
 }
 
 // A row of bars per channel, each as tall as the loudest sample in its
@@ -204,18 +233,39 @@ fn fill_wave(state: &mut editor::State, wave: Node, path: str) {
     for at in 0..channels.len() {
         rows.push(scene::RepeatItem { key: "c{at}", scene: ROW_SCENE });
     }
+    if !wave.is_valid() {
+        log::warn("viewer: no waveform panel");
+        return;
+    }
     let made = scene::repeat(wave.get_node("Channels"), rows);
-    for at in 0..channels.len() {
+    let at = 0;
+    for row in made {
+        let held_levels = channels.get(at);
+        at += 1;
+        let levels: [float] = if held_levels == nil { [] } else { held_levels.unwrap() };
         let bars: [scene::RepeatItem] = [];
-        for index in 0..channels[at].len() {
+        for index in 0..levels.len() {
             bars.push(scene::RepeatItem { key: "b{index}", scene: BAR_SCENE });
         }
-        let row = made[at];
-        row.patch_component(components::WIDGET, { layout_fields::HEIGHT: BAR_HEIGHT });
-        let drawn = scene::repeat(row, bars);
-        for index in 0..drawn.len() {
-            let tall = math::max(1.0, channels[at][index] * BAR_HEIGHT);
-            drawn[index].patch_component(components::WIDGET, { layout_fields::HEIGHT: tall });
+        if held_levels == nil || !row.is_valid() {
+            log::warn("viewer: wave row {at} has no channel or node");
+            continue;
+        }
+        let sized = row.patch_component(components::WIDGET, { layout_fields::HEIGHT: BAR_HEIGHT });
+        let index = 0;
+        for bar in scene::repeat(row, bars) {
+            let tall = math::max(1.0, levels.get(index).or(0.0) * BAR_HEIGHT);
+            index += 1;
+            if !bar.is_valid() {
+                log::warn("viewer: wave bar {index} has no node");
+                continue;
+            }
+            if !bar.patch_component(components::WIDGET, { layout_fields::HEIGHT: tall }) {
+                continue;
+            }
+        }
+        if !sized {
+            continue;
         }
     }
 }
@@ -280,6 +330,10 @@ pub fn theme_pressed(state: &mut editor::State, key: str) -> bool {
 /// A text style's or a font's sample line, drawn in it while `shown`.
 pub fn sample_room(state: &mut editor::State, panel: Node, shown: bool) {
     let preview = panel.get_node("Body/Main/Room/Column/Preview");
+    if !preview.is_valid() {
+        log::warn("viewer: no node at {PANEL}/Body/Main/Room/Column/Preview");
+        return;
+    }
     let held = state.asset;
     let styled = shown && held.type == asset_types::TEXT_STYLE;
     let face = shown && held.type == asset_types::FONT;
@@ -315,17 +369,26 @@ fn fill_asset(state: &mut editor::State, panel: Node, found: int, own: assetedit
     if !held.text_on {
         return;
     }
-    let code = panel.get_node("Body/Text/Code");
     let typed = assetdoc::text(state);
+    let code = scene::root().get_node(PANEL + TEXT + "/Code");
+    let says = scene::root().get_node(PANEL + TEXT + "/Says");
+    if !code.is_valid() || !says.is_valid() {
+        log::warn("viewer: no node at {PANEL}/Body/Text/Code or Says");
+        return;
+    }
     if code.widget.text != typed && held.text_error == "" {
         code.widget.text = typed;
     }
-    panel.get_node("Body/Text/Says").widget.text = held.text_error;
+    says.widget.text = held.text_error;
 }
 
 // A theme's sheet: each widget kind in rest, hover, pressed, disabled and
 // focus, under a column wearing the theme.
 fn fill_theme_sheet(state: editor::State, sheet: Node, shown: bool, path: str) {
+    if !sheet.is_valid() {
+        log::warn("viewer: no theme sheet");
+        return;
+    }
     sheet.set_visible(shown);
     let worn = if shown { path } else { "" };
     if sheet.widget.theme != worn {
@@ -354,11 +417,19 @@ fn let_go() {
         return;
     }
     let picture = panel.get_node("Body/Main/Picture/Stage/Frame/Shown");
+    if !picture.is_valid() {
+        log::warn("viewer: no picture under {PANEL}");
+        return;
+    }
     if picture.widget_image.image != "" {
         picture.widget_image.image = "";
     }
     for line in ["Large", "Medium", "Small"] {
         let label = panel.get_node("Body/Main/Sample/Column/" + line);
+        if !label.is_valid() {
+            log::warn("viewer: no sample line {line}");
+            continue;
+        }
         if label.widget.font != "" {
             label.widget.font = "";
         }
@@ -488,7 +559,10 @@ pub fn strip_pressed(state: &mut editor::State, _group: str, key: str) {
         state.viewer.canvas.channel = key.slice(CHANNEL_CHIP.len(), key.len());
     } else if key == MIP_CHIP {
         let pixels = render::texture_size(state.game_root + "/" + rel);
-        state.viewer.canvas.mip = (state.viewer.canvas.mip + 1) % mip_levels(pixels);
+        let levels = mip_levels(pixels);
+        if levels > 0 {
+            state.viewer.canvas.mip = (state.viewer.canvas.mip + 1) % levels;
+        }
         signals::inspector(state);
     } else if key.starts_with(FEATURE_CHIP) {
         let tag = key.slice(FEATURE_CHIP.len(), key.len());
@@ -632,7 +706,13 @@ pub fn sample(state: &mut editor::State, text: str) {
 /// The text beside the asset, as it is typed.
 pub fn text_typed(state: &mut editor::State, typed: str) {
     assetdoc::text_edited(state, typed);
-    scene::root().get_node(PANEL + "/Body/Text/Says").widget.text = state.asset.text_error;
+    let error = state.asset.text_error;
+    let says = scene::root().get_node(PANEL + "/Body/Text/Says");
+    if !says.is_valid() {
+        log::warn("viewer: no node at {PANEL}/Body/Text/Says");
+        return;
+    }
+    says.widget.text = error;
 }
 
 /// Whether the Inspector shows a model's contents: a model open as a scene
@@ -763,16 +843,26 @@ fn clear_region(state: &mut editor::State) {
 pub fn set_volume(state: &mut editor::State, volume: float) {
     let held = state.viewer.sound;
     held.volume = math::clamp(volume, 0.0, LOUDEST);
-    if held.playing != nil && held.playing.unwrap().is_valid() {
-        held.playing.unwrap().sound.volume_linear = held.volume;
+    let volume = held.volume;
+    let playing = held.playing;
+    if playing != nil {
+        let sound = playing.unwrap();
+        if sound.is_valid() {
+            sound.sound.volume_linear = volume;
+        }
     }
 }
 
 fn seek_sound(state: &mut editor::State, time: float) {
     let held = state.viewer.sound;
     held.bar.time = math::clamp(time, 0.0, held.bar.length);
-    if held.playing != nil {
-        held.playing.unwrap().sound.seek(held.bar.time);
+    let time = held.bar.time;
+    let playing = held.playing;
+    if playing != nil {
+        let sound = playing.unwrap();
+        if sound.is_valid() {
+            sound.sound.seek(time);
+        }
     }
 }
 
@@ -780,10 +870,14 @@ fn seek_sound(state: &mut editor::State, time: float) {
 fn wave_time(state: editor::State, x: float) -> float? {
     let room = ui::widget_rect(scene::root().get_node(PANEL + WAVE));
     let length = state.viewer.sound.bar.length;
-    if room == nil || room.unwrap().width <= 0.0 {
+    if room == nil {
         return nil;
     }
-    math::clamp((x - room.unwrap().x) / room.unwrap().width, 0.0, 1.0) * length
+    let rect = room.unwrap();
+    if rect.width <= 0.0 {
+        return nil;
+    }
+    math::clamp((x - rect.x) / rect.width, 0.0, 1.0) * length
 }
 
 /// The waveform's `view` heard the pointer: a move with the left button down
@@ -814,28 +908,38 @@ pub fn wave_clicked(state: &mut editor::State, at: any) {
 }
 
 // The play bar under the waveform, and the playhead over it.
-fn fill_sound_bar(state: &mut editor::State, panel: Node, path: str) {
+fn fill_sound_bar(state: &mut editor::State, path: str) {
     let held = state.viewer.sound;
     if held.of != path {
         stop_sound(state);
         held.of = path;
         let heard = audio::file_info(path);
-        let length = if heard == nil || heard.unwrap().seconds == nil { 0.0 } else { heard.unwrap().seconds.unwrap() };
+        let length = 0.0;
+        if heard != nil {
+            let seconds = heard.unwrap().seconds;
+            if seconds != nil {
+                length = seconds.unwrap();
+            }
+        }
         held.bar = transport::Bar { playing: false, looping: false, time: 0.0, length: length };
         clear_region(state);
     }
-    let foot = panel.get_node("Foot");
-    transport::fill(state, foot, held.bar, sound_heard);
-    let wave = panel.get_node("Body/Main/Wave");
-    let room = ui::widget_rect(wave);
-    let head = wave.get_node("Head");
+    transport::fill(state, scene::root().get_node(PANEL + FOOT), held.bar, sound_heard);
+    let room = ui::widget_rect(scene::root().get_node(PANEL + WAVE));
+    let head = scene::root().get_node(PANEL + WAVE + "/Head");
     if room != nil && head.is_valid() && held.bar.length > 0.0 {
         let width = room.unwrap().width;
-        head.patch_component(components::WIDGET, { dock_fields::INSET: [width * held.bar.time / held.bar.length - 1.0, 0.0, -1.0, 0.0] });
-        let region = wave.get_node("Region");
-        region.set_visible(has_region(held));
-        if has_region(held) {
-            region.patch_component(components::WIDGET, { dock_fields::INSET: [width * held.from / held.bar.length, 0.0, width * (1.0 - held.to / held.bar.length), 0.0] });
+        let placed = head.patch_component(components::WIDGET, { dock_fields::INSET: [width * held.bar.time / held.bar.length - 1.0, 0.0, -1.0, 0.0] });
+        let looped = has_region(held);
+        let region = scene::root().get_node(PANEL + WAVE + "/Region");
+        if !region.is_valid() {
+            log::warn("viewer: no loop region on the waveform");
+            return;
+        }
+        region.set_visible(looped);
+        let spanned = !looped || region.patch_component(components::WIDGET, { dock_fields::INSET: [width * held.from / held.bar.length, 0.0, width * (1.0 - held.to / held.bar.length), 0.0] });
+        if !placed || !spanned {
+            return;
         }
     }
 }
@@ -877,7 +981,7 @@ fn start_sound(state: &mut editor::State) {
     stop_sound(state);
     let node = audio::play_file(held.of, audio::PlayFileOptions { loop: held.bar.looping, pitch_scale: held.bar.speed, volume_linear: held.volume });
     held.playing = node;
-    if held.bar.time > 0.0 {
+    if held.bar.time > 0.0 && node.is_valid() {
         node.sound.seek(held.bar.time);
     }
 }

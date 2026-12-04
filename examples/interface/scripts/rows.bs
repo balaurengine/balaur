@@ -30,11 +30,15 @@ fn asked() -> str {
 
 const LIST: str = "Sheet/Views/ListBox/List";
 
+// Every card `screen` makes carries a label.
+fn label(row: ui::Item) -> str {
+    row.label.or("")
+}
+
 impl Rows {
     fn fill(name: str, rows: any, text: str) {
         let found = self.node.get_node(name);
-        if found.is_valid() {
-            found.patch_component(component::WIDGET_ROWS, rows);
+        if found.is_valid() && found.patch_component(component::WIDGET_ROWS, rows) {
             found.widget.text = text;
         }
     }
@@ -42,13 +46,18 @@ impl Rows {
     pub fn init() {
         self.frame = 0;
         self.shot = asked();
-        self.cards = screen::cards_in_order();
-        // Two rows held at once, which is what `multi` is for; a script reads
-        // `selection` back rather than the one row `text` carries.
-        self.fill(LIST, {
-            ITEMS: self.cards,
-            SELECTION: [self.cards[1].label.unwrap(), self.cards[2].label.unwrap()],
-        }, self.cards[2].label.unwrap());
+        let cards = screen::cards_in_order();
+        self.cards = cards;
+        if cards.len() < 3 {
+            log::warn("rows: three cards to select from, not {cards.len()}");
+        } else {
+            // Two rows held at once, which is what `multi` is for; a script reads
+            // `selection` back rather than the one row `text` carries.
+            self.fill(LIST, {
+                ITEMS: cards,
+                SELECTION: [label(cards[1]), label(cards[2])],
+            }, label(cards[2]));
+        }
         self.fill("Sheet/Views/TreeBox/Outline", { ITEMS: screen::outline() }, "");
         self.fill("Sheet/Views/TableBox/Table", { ITEMS: screen::table() }, "");
     }
@@ -60,15 +69,20 @@ impl Rows {
         let moved = what[0].as_str();
         let onto = what[1].as_str();
         let side = what[2].as_str();
-        let held = self.cards[0];
+        let found: ui::Item? = nil;
         for row in self.cards {
-            if row.label.unwrap() == moved {
-                held = row;
+            if label(row) == moved {
+                found = row;
             }
         }
+        if found == nil {
+            log::warn("rows: no row {moved} to move");
+            return;
+        }
+        let held = found.unwrap();
         let out: [ui::Item] = [];
         for row in self.cards {
-            let name = row.label.unwrap();
+            let name = label(row);
             if name == moved {
                 continue;
             }

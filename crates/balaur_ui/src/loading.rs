@@ -6,7 +6,7 @@
 //! reports has no resource and its splash goes when its seconds are up.
 
 use balaur_core::Engine;
-use balaur_script::Module;
+use balaur_script::{Effect, Module};
 
 const FINISH_LOADING: &str = "finish_loading";
 const SET_LOAD_PROGRESS: &str = "set_load_progress";
@@ -48,12 +48,14 @@ pub(crate) fn install(m: &mut Module<Engine>) {
             report(eng, progress, label.unwrap_or_default());
             Ok(())
         },
-    );
+    )
+    .effect(Effect::External);
     m.function(FINISH_LOADING, |eng: &Engine, ()| {
         report(eng, 1.0, String::new());
         if let Some(loading) = eng.try_resource::<Loading>() {
             loading.borrow_mut().done = true;
         }
         Ok(())
-    });
+    })
+    .effect(Effect::External);
 }

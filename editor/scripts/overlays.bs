@@ -14,19 +14,23 @@ use words::layout_fields;
 use words::schema_fields;
 use words::theme_tokens;
 
-const FOV: str = "fov";
+const FOV_DEGREES: str = "fov_degrees";
 const LIGHT2D: str = "light2d";
 const LIGHT3D: str = "light3d";
+const OCCLUDER2D: str = "occluder2d";
 
-pub struct Across {
-    first_axis: any,
-    second_axis: any,
+struct Across {
+    first_axis: Vec3,
+    second_axis: Vec3,
 }
 
-pub struct Marked {
-    node: Node,
+// What a light or camera draws from, read off its node while it was live.
+struct Marked {
+    position: Vec3,
+    rotation: Vec3,
     light: any,
     camera: bool,
+    fov: any,
     selected: bool,
 }
 
@@ -130,19 +134,19 @@ pub fn motion_path(state: &mut editor::State) {
     let tokens = state.theme;
     let color = util::rgb(tokens[theme_tokens::PRIMARY_TEXT].as_str());
     let is2d = model::is_2d(state);
-    let previous: [float]? = nil;
+    let previous: Vec3? = nil;
     for key in keys {
         let held_value = key[fields::VALUE];
-        let position = util::list3_or(if held_value == nil { nil } else { held_value }.as_float(), [0.0, 0.0, 0.0]);
-        let key_x = position[0];
-        let key_y = position[1];
-        let key_z = position[2];
+        let position = util::as_vec3(util::list3_or(if held_value == nil { nil } else { held_value }.as_float(), [0.0, 0.0, 0.0]));
+        let key_x = position.x;
+        let key_y = position.y;
+        let key_z = position.z;
         if previous != nil {
             let previous_point = previous.unwrap();
             if is2d {
-                render::draw_polyline_2d([vec2(previous_point[0], previous_point[1]), vec2(key_x, key_y)], 1.0, util::as_color(color));
+                render::draw_polyline_2d([vec2(previous_point.x, previous_point.y), vec2(key_x, key_y)], 1.0, util::as_color(color));
             } else {
-                render::draw_lines_3d([render::Line3d { from: vec3(previous_point[0], previous_point[1], previous_point[2]), to: vec3(key_x, key_y, key_z), color: util::as_color(color), width: 1.0 }]);
+                render::draw_lines_3d([render::Line3d { from: previous_point, to: position, color: util::as_color(color), width: 1.0 }]);
             }
         }
         let arm = 0.15;
@@ -155,7 +159,7 @@ pub fn motion_path(state: &mut editor::State) {
                 render::Line3d { from: vec3(key_x, key_y - arm, key_z), to: vec3(key_x, key_y + arm, key_z), color: util::as_color(color), width: 2.0 },
             ]);
         }
-        previous = [key_x, key_y, key_z];
+        previous = position;
     }
 }
 
@@ -166,10 +170,10 @@ pub fn colliders2d(state: editor::State) {
         if !found.is_valid() || !found.has_component(components::COLLIDER2D) {
             continue;
         }
-        let collider = util::map_or_empty(util::map_or_empty(found.authored(components::COLLIDER2D))[schema_fields::SHAPE]);
         let position = found.transform.global_position();
         let angle = found.transform.global_rotation_euler().z;
         let scale = found.transform.global_scale();
+        let collider = util::map_or_empty(util::map_or_empty(found.authored(components::COLLIDER2D))[schema_fields::SHAPE]);
         let cosine = math::cos(angle);
         let sine = math::sin(angle);
         if collider[fields::KIND].as_str() == physics2d::SHAPE_CIRCLE {
@@ -184,8 +188,8 @@ pub fn colliders2d(state: editor::State) {
             }
         } else {
             let size = util::list2_or(collider[layout_fields::SIZE], [1.0, 1.0]);
-            let half_x = size[0] / 2.0 * scale.x;
-            let half_y = size[1] / 2.0 * scale.y;
+            let half_x = size.get(0).or(1.0) / 2.0 * scale.x;
+            let half_y = size.get(1).or(1.0) / 2.0 * scale.y;
             let first_corner = turned(position, cosine, sine, -half_x, -half_y);
             let second_corner = turned(position, cosine, sine, half_x, -half_y);
             let third_corner = turned(position, cosine, sine, half_x, half_y);
@@ -220,21 +224,22 @@ pub fn lights2d(state: editor::State) {
             continue;
         }
         if found.has_component(LIGHT2D) {
-            light_gizmo(found, found.authored(LIGHT2D));
+            let position = found.transform.global_position();
+            let angle = found.transform.global_rotation_euler().z;
+            light_gizmo(position, angle, found.authored(LIGHT2D));
         }
-        if found.has_component("occluder2d") {
-            occluder_outline(state, found);
+        if found.has_component(OCCLUDER2D) {
+            // Already closed when the occluder is.
+            occluder_outline(state, found.occluder2d.outline());
         }
     }
 }
 
 // One light: a point's reach as a circle, a directional one's aim as a comb
 // of strokes through the node, both in the light's own colour.
-fn light_gizmo(found: Node, light: any) {
+fn light_gizmo(position: Vec3, angle: float, light: any) {
     let held_color = light[fields::COLOR];
     let color = component_rgb(if held_color == nil { nil } else { held_color }, [1.0, 1.0, 1.0]);
-    let position = found.transform.global_position();
-    let angle = found.transform.global_rotation_euler().z;
     let cosine = math::cos(angle);
     let sine = math::sin(angle);
     // At rest a light2d shines along -y; the node's z rotation turns it.
@@ -267,16 +272,15 @@ fn light_gizmo(found: Node, light: any) {
 
 // The outline a node blocks light with, as the engine resolved it — so a
 // derived one (from `collider2d`, or the node's shape) draws too.
-fn occluder_outline(state: editor::State, found: Node) {
+fn occluder_outline(state: editor::State, points: [Vec2]) {
     let tokens = state.theme;
     let color = util::rgb(tokens[theme_tokens::PRIMARY_TEXT].as_str());
-    // Already closed when the occluder is.
-    let points = found.occluder2d.outline();
-    if points.len() < 2 {
-        return;
-    }
-    for index in 0..points.len() - 1 {
-        render::draw_polyline_2d([points[index], points[index + 1]], 1.0, util::as_color(color));
+    let previous: Vec2? = nil;
+    for point in points {
+        if previous != nil {
+            render::draw_polyline_2d([previous.unwrap(), point], 1.0, util::as_color(color));
+        }
+        previous = point;
     }
 }
 
@@ -287,42 +291,34 @@ pub fn colliders(state: editor::State) {
         if !found.is_valid() || !found.has_component(components::COLLIDER3D) {
             continue;
         }
-        let collider = util::map_or_empty(util::map_or_empty(found.authored(components::COLLIDER3D))[schema_fields::SHAPE]);
         let position = found.transform.global_position();
-        let half_x = 0.5;
-        let half_y = 0.5;
-        let half_z = 0.5;
+        let collider = util::map_or_empty(util::map_or_empty(found.authored(components::COLLIDER3D))[schema_fields::SHAPE]);
+        let half = vec3(0.5, 0.5, 0.5);
         let held_radius = collider[layout_fields::RADIUS];
         if held_radius != nil {
             let radius = held_radius.as_float();
-            half_x = radius;
-            half_y = radius;
-            half_z = radius;
+            half = vec3(radius, radius, radius);
         } else {
             let size = collider[layout_fields::SIZE];
             if size != nil {
-                let size: any = util::list3_or(size.as_float(), [1.0, 1.0, 1.0]);
-                half_x = size[0].as_float() / 2.0;
-                half_y = size[1].as_float() / 2.0;
-                half_z = size[2].as_float() / 2.0;
+                half = times(util::as_vec3(util::list3_or(size.as_float(), [1.0, 1.0, 1.0])), 0.5);
             }
         }
-        let x_bounds = [position.x - half_x, position.x + half_x];
-        let y_bounds = [position.y - half_y, position.y + half_y];
-        let z_bounds = [position.z - half_z, position.z + half_z];
-        for bound_y in y_bounds {
-            for bound_z in z_bounds {
-                render::draw_lines_3d([render::Line3d { from: vec3(x_bounds[0], bound_y, bound_z), to: vec3(x_bounds[1], bound_y, bound_z), color: util::as_color(color), width: 1.0 }]);
+        let low = sub(position, half);
+        let high = add(position, half);
+        for bound_y in [low.y, high.y] {
+            for bound_z in [low.z, high.z] {
+                render::draw_lines_3d([render::Line3d { from: vec3(low.x, bound_y, bound_z), to: vec3(high.x, bound_y, bound_z), color: util::as_color(color), width: 1.0 }]);
             }
         }
-        for bound_x in x_bounds {
-            for bound_z in z_bounds {
-                render::draw_lines_3d([render::Line3d { from: vec3(bound_x, y_bounds[0], bound_z), to: vec3(bound_x, y_bounds[1], bound_z), color: util::as_color(color), width: 1.0 }]);
+        for bound_x in [low.x, high.x] {
+            for bound_z in [low.z, high.z] {
+                render::draw_lines_3d([render::Line3d { from: vec3(bound_x, low.y, bound_z), to: vec3(bound_x, high.y, bound_z), color: util::as_color(color), width: 1.0 }]);
             }
         }
-        for bound_x in x_bounds {
-            for bound_y in y_bounds {
-                render::draw_lines_3d([render::Line3d { from: vec3(bound_x, bound_y, z_bounds[0]), to: vec3(bound_x, bound_y, z_bounds[1]), color: util::as_color(color), width: 1.0 }]);
+        for bound_x in [low.x, high.x] {
+            for bound_y in [low.y, high.y] {
+                render::draw_lines_3d([render::Line3d { from: vec3(bound_x, bound_y, low.z), to: vec3(bound_x, bound_y, high.z), color: util::as_color(color), width: 1.0 }]);
             }
         }
         // Center of mass.
@@ -333,37 +329,51 @@ pub fn colliders(state: editor::State) {
     }
 }
 
+fn add(a: Vec3, b: Vec3) -> Vec3 { vec3(a.x + b.x, a.y + b.y, a.z + b.z) }
+fn sub(a: Vec3, b: Vec3) -> Vec3 { vec3(a.x - b.x, a.y - b.y, a.z - b.z) }
+fn times(v: Vec3, k: float) -> Vec3 { vec3(v.x * k, v.y * k, v.z * k) }
+fn cross(a: Vec3, b: Vec3) -> Vec3 { vec3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x) }
+
+// The unit vector along `v`; a zero vector stays zero.
+fn unit(v: Vec3) -> Vec3 {
+    let length = math::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
+    if length < 1e-6 {
+        return vec3(0.0, 0.0, 0.0);
+    }
+    times(v, 1.0 / length)
+}
+
 /// Where a node aims in 3D: -z turned by its rotation, the direction a
 /// `light3d` shines and a `camera` looks.
-fn forward_of(found: any) -> [float] {
-    let rotation = found.as_node().transform.global_rotation_euler();
-    let basis = util::basis_from_euler([rotation.x, rotation.y, rotation.z]);
+fn forward_of(rotation: Vec3) -> Vec3 {
+    let basis = util::basis_from_euler(util::xyz(rotation));
     // The basis holds the local axes as columns; -z is the third, negated.
-    [-basis[2][0], -basis[2][1], -basis[2][2]]
+    let z_axis: [float] = [0.0, 0.0, 1.0];
+    times(util::as_vec3(basis.get(2).or(z_axis)), -1.0)
 }
 
 // One segment onto `out`, as `render::draw_lines_3d` takes it.
-fn push_line_3d(out: [render::Line3d], from: [float], to: [float], color: [float], width: float) {
-    out.push(render::Line3d { from: vec3(from[0], from[1], from[2]), to: vec3(to[0], to[1], to[2]), color: util::as_color(color), width: width });
+fn push_line_3d(out: [render::Line3d], from: Vec3, to: Vec3, color: [float], width: float) {
+    out.push(render::Line3d { from: from, to: to, color: util::as_color(color), width: width });
 }
 
 /// A ring of `radius` about `center` in the plane spanned by `first_axis` and
 /// `second_axis`.
-fn push_ring_3d(out: [render::Line3d], center: [float], first_axis: [float], second_axis: [float], radius: float, color: [float], width: float) {
-    let previous = util::vector_add(center, util::vector_scale(first_axis, radius));
+fn push_ring_3d(out: [render::Line3d], center: Vec3, first_axis: Vec3, second_axis: Vec3, radius: float, color: [float], width: float) {
+    let previous = add(center, times(first_axis, radius));
     for step in 1..25 {
         let step_angle = (step as float) / 24.0 * math::PI * 2.0;
-        let next = util::vector_add(center, util::vector_add(util::vector_scale(first_axis, math::cos(step_angle) * radius), util::vector_scale(second_axis, math::sin(step_angle) * radius)));
+        let next = add(center, add(times(first_axis, math::cos(step_angle) * radius), times(second_axis, math::sin(step_angle) * radius)));
         push_line_3d(out, previous, next, color, width);
         previous = next;
     }
 }
 
 /// Two axes across `direction`, for drawing a circle or a cone about it.
-fn across(direction: [float]) -> Across {
-    let up = if math::abs(direction[1]) > 0.9 { [1.0, 0.0, 0.0] } else { [0.0, 1.0, 0.0] };
-    let first_axis = util::vector_normalise(util::vector_cross(direction, up)).direction;
-    let second_axis = util::vector_normalise(util::vector_cross(direction, first_axis)).direction;
+fn across(direction: Vec3) -> Across {
+    let up = if math::abs(direction.y) > 0.9 { vec3(1.0, 0.0, 0.0) } else { vec3(0.0, 1.0, 0.0) };
+    let first_axis = unit(cross(direction, up));
+    let second_axis = unit(cross(direction, first_axis));
     Across { first_axis: first_axis, second_axis: second_axis }
 }
 
@@ -376,30 +386,40 @@ pub fn lights3d(state: &mut editor::State) {
     // whether it is selected; a frame where none moved replays the list.
     let key: [any] = [tokens[theme_tokens::PRIMARY_TEXT], tokens[theme_tokens::TEXT_MUTED]];
     let marked: [Marked] = [];
-    for index in 0..state.nodes.len() {
-        let found = state.nodes[index];
+    let index = 0;
+    for found in state.nodes {
+        let at = index;
+        index += 1;
         if !found.is_valid() {
             continue;
         }
-        let light = if found.has_component(LIGHT3D) { found.authored(LIGHT3D) } else { nil };
+        let lit = found.has_component(LIGHT3D);
         let camera = found.has_component(components::CAMERA3D);
+        if !lit && !camera {
+            continue;
+        }
+        // The pose first: reading a component's table goes through the host.
+        let position = found.transform.global_position();
+        let rotation = found.transform.global_rotation_euler();
+        let fov = if camera { found.component_property(components::CAMERA3D, FOV_DEGREES) } else { nil };
+        let light = if lit { found.authored(LIGHT3D) } else { nil };
         if light == nil && !camera {
             continue;
         }
-        let selected = selection::contains(state, index);
-        key.push(index);
+        let selected = selection::contains(state, at);
+        key.push(at);
         key.push(selected);
-        key.extend(util::xyz(found.transform.global_position()));
-        key.extend(util::xyz(found.transform.global_rotation_euler()));
+        key.extend(util::xyz(position));
+        key.extend(util::xyz(rotation));
         if light != nil {
             // By value: an edit writes into the same table, which compares
             // equal to itself.
             key.push("{light}");
         }
         if camera {
-            key.push(found.component_property(components::CAMERA3D, FOV));
+            key.push(fov);
         }
-        marked.push(Marked { node: found, light: light, camera: camera, selected: selected });
+        marked.push(Marked { position: position, rotation: rotation, light: light, camera: camera, fov: fov, selected: selected });
     }
     if key == state.overlay3d.key {
         render::draw_lines_3d(state.overlay3d.lines);
@@ -408,10 +428,10 @@ pub fn lights3d(state: &mut editor::State) {
     let out: [render::Line3d] = [];
     for marked_node in marked {
         if marked_node.light != nil {
-            light3d_gizmo(out, marked_node.node, marked_node.light, marked_node.selected, tokens);
+            light3d_gizmo(out, marked_node, tokens);
         }
         if marked_node.camera {
-            camera_gizmo(out, state, marked_node.node, marked_node.selected, tokens);
+            camera_gizmo(out, marked_node, tokens);
         }
     }
     render::draw_lines_3d(out);
@@ -419,23 +439,23 @@ pub fn lights3d(state: &mut editor::State) {
     state.overlay3d.lines = out;
 }
 
-fn light3d_gizmo(out: [render::Line3d], found: Node, light: any, selected: bool, tokens: any) {
+fn light3d_gizmo(out: [render::Line3d], marked: Marked, tokens: any) {
+    let light = marked.light;
+    let selected = marked.selected;
     let color = if selected {
         util::rgb(tokens[theme_tokens::PRIMARY_TEXT].as_str())
     } else {
         let held_color = light[fields::COLOR];
         component_rgb(if held_color == nil { nil } else { held_color }, [1.0, 0.9, 0.7])
     };
-    let position = util::xyz(found.transform.global_position());
-    let direction = forward_of(found);
+    let position = marked.position;
+    let direction = forward_of(marked.rotation);
     let held_kind = light[fields::KIND];
     let kind = if held_kind == nil { render::LIGHT_DIRECTIONAL } else { held_kind.as_str() };
     let width = if selected { 2.0 } else { 1.0 };
     // The body every kind shares: a small star at the node.
-    for axis in 0..3 {
-        let step = [0.0, 0.0, 0.0];
-        step[axis] = 0.18;
-        push_line_3d(out, util::vector_subtract(position, step), util::vector_add(position, step), color, width + 1.0);
+    for step in [vec3(0.18, 0.0, 0.0), vec3(0.0, 0.18, 0.0), vec3(0.0, 0.0, 0.18)] {
+        push_line_3d(out, sub(position, step), add(position, step), color, width + 1.0);
     }
     if kind == render::LIGHT_DIRECTIONAL {
         // A sun: parallel rays through the node, so its aim reads at a glance.
@@ -444,8 +464,8 @@ fn light3d_gizmo(out: [render::Line3d], found: Node, light: any, selected: bool,
         let second_axis = axes.second_axis;
         for step in [-1.0, 0.0, 1.0] {
             for other in [-1.0, 0.0, 1.0] {
-                let base = util::vector_add(position, util::vector_add(util::vector_scale(first_axis, step * 0.35), util::vector_scale(second_axis, other * 0.35)));
-                push_line_3d(out, base, util::vector_add(base, util::vector_scale(direction, 1.2)), color, width);
+                let base = add(position, add(times(first_axis, step * 0.35), times(second_axis, other * 0.35)));
+                push_line_3d(out, base, add(base, times(direction, 1.2)), color, width);
             }
         }
         return;
@@ -463,53 +483,61 @@ fn light3d_gizmo(out: [render::Line3d], found: Node, light: any, selected: bool,
         // The cone is drawn at a length the camera can see rather than at the
         // attenuation radius, which is usually far past the scene.
         let reach = math::min(radius, 12.0);
-        let tip = util::vector_add(position, util::vector_scale(direction, reach));
+        let tip = add(position, times(direction, reach));
         for angle in [inner, outer] {
             let ring_radius = reach * math::tan(angle);
             push_ring_3d(out, tip, first_axis, second_axis, ring_radius, color, width);
             for step in [0.0, math::PI / 2.0, math::PI, math::PI * 1.5] {
-                let edge = util::vector_add(tip, util::vector_add(util::vector_scale(first_axis, math::cos(step) * ring_radius), util::vector_scale(second_axis, math::sin(step) * ring_radius)));
+                let edge = add(tip, add(times(first_axis, math::cos(step) * ring_radius), times(second_axis, math::sin(step) * ring_radius)));
                 push_line_3d(out, position, edge, color, width);
             }
         }
         return;
     }
     // A point light: its reach as three rings, the way a sphere is drawn.
-    push_ring_3d(out, position, [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], radius, color, width);
-    push_ring_3d(out, position, [0.0, 1.0, 0.0], [0.0, 0.0, 1.0], radius, color, width);
-    push_ring_3d(out, position, [1.0, 0.0, 0.0], [0.0, 0.0, 1.0], radius, color, width);
+    push_ring_3d(out, position, vec3(1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0), radius, color, width);
+    push_ring_3d(out, position, vec3(0.0, 1.0, 0.0), vec3(0.0, 0.0, 1.0), radius, color, width);
+    push_ring_3d(out, position, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, 1.0), radius, color, width);
 }
 
 /// A camera's frustum, out to a length that fits a viewport rather than to its
 /// far plane, which is usually past the whole scene.
 const FRUSTUM_REACH: float = 4.0;
 
-fn camera_gizmo(out: [render::Line3d], state: editor::State, found: Node, selected: bool, tokens: any) {
+fn camera_gizmo(out: [render::Line3d], marked: Marked, tokens: any) {
+    let selected = marked.selected;
     let color = if selected {
         util::rgb(tokens[theme_tokens::PRIMARY_TEXT].as_str())
     } else {
         util::rgb(tokens[theme_tokens::TEXT_MUTED].as_str())
     };
     let width = if selected { 2.0 } else { 1.0 };
-    let position = util::xyz(found.transform.global_position());
-    let direction = forward_of(found);
+    let position = marked.position;
+    let direction = forward_of(marked.rotation);
     let axes = across(direction);
     let first_axis = axes.first_axis;
     let second_axis = axes.second_axis;
-    let camera = util::map_or_empty(found.get_component(components::CAMERA3D));
-    let held_fov = camera[FOV];
+    let held_fov = marked.fov;
     let fov = (if held_fov == nil { 60.0 } else { held_fov.as_float() }) * math::PI / 180.0;
     let half = FRUSTUM_REACH * math::tan(fov / 2.0);
-    let centre = util::vector_add(position, util::vector_scale(direction, FRUSTUM_REACH));
-    let corners: [[any]] = [];
-    for signs in [[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]] {
-        corners.push(util::vector_add(centre, util::vector_add(util::vector_scale(first_axis, signs[0] * half * 1.6), util::vector_scale(second_axis, signs[1] * half))));
-    }
-    for index in 0..4 {
-        push_line_3d(out, position, corners[index], color, width);
-        push_line_3d(out, corners[index], corners[(index + 1) % 4], color, width);
-    }
+    let centre = add(position, times(direction, FRUSTUM_REACH));
+    let wide = times(first_axis, half * 1.6);
+    let tall = times(second_axis, half);
+    let first = sub(sub(centre, wide), tall);
+    let second = sub(add(centre, wide), tall);
+    let third = add(add(centre, wide), tall);
+    let fourth = add(sub(centre, wide), tall);
+    frustum_edge(out, position, first, second, color, width);
+    frustum_edge(out, position, second, third, color, width);
+    frustum_edge(out, position, third, fourth, color, width);
+    frustum_edge(out, position, fourth, first, color, width);
     // Which way is up, so a rolled camera reads as rolled.
-    let top: [any] = util::vector_scale(util::vector_add(corners[2], corners[3]), 0.5);
-    push_line_3d(out, top, util::vector_add(top, util::vector_scale(second_axis, half * 0.4)), color, width);
+    let top = times(add(third, fourth), 0.5);
+    push_line_3d(out, top, add(top, times(second_axis, half * 0.4)), color, width);
+}
+
+// The ray from the camera to one corner, and the far edge on to the next.
+fn frustum_edge(out: [render::Line3d], position: Vec3, corner: Vec3, next: Vec3, color: [float], width: float) {
+    push_line_3d(out, position, corner, color, width);
+    push_line_3d(out, corner, next, color, width);
 }

@@ -47,8 +47,13 @@ const BIRDS: int = 3;
 
 impl Game {
     pub fn init() {
-        self.root = self.node.parent();
         physics2d::set_gravity(vec2(0.0, -9.81));
+        let root = self.node.parent();
+        if !root.is_valid() {
+            log::warn("game: no parent holds the level");
+            return;
+        }
+        self.root = root;
         render::set_background(color(0.55, 0.78, 0.92, 1.0));
         self.score = 0;
         self.birds_left = BIRDS;
@@ -60,17 +65,20 @@ impl Game {
         // remembers its top-level owner so popping a pig pops its whole subtree.
         self.level = [];
         self.pigs = {};
-        self.capture(self.root);
+        self.capture(root);
         for entry in self.level {
             if entry.owner.starts_with("Pig") && entry.name == entry.owner {
                 self.pigs[entry.owner] = true;
             }
         }
-        self.bird = self.root.get_node("Bird");
+        self.bird = root.get_node("Bird");
     }
 
     fn capture(node: Node, owner: str?) {
         for child in node.children() {
+            if !child.is_valid() {
+                continue;
+            }
             let top = owner.or(child.name());
             if child.has_component(SHAPE2D) {
                 self.level.push(Level {
@@ -89,7 +97,11 @@ impl Game {
     }
 
     fn set_widget_text(name: str, text: str) {
-        let node = self.root.get_node(name);
+        let root = self.root;
+        if !root.is_valid() {
+            return;
+        }
+        let node = root.get_node(name);
         if !node.is_valid() {
             return;
         }
@@ -104,19 +116,27 @@ impl Game {
 // Remove a node's 2D components: it disappears from both the renderer and
 // the physics world without being freed, so a restart can bring it back.
 fn pop(entry: Level) {
+    let node = entry.node;
+    if !node.is_valid() {
+        return;
+    }
     if entry.collider2d.kind() == types::KIND_MAP {
-        entry.node.remove_component(COLLIDER2D);
+        node.remove_component(COLLIDER2D);
     }
     if entry.body2d.kind() == types::KIND_MAP {
-        entry.node.remove_component(BODY2D);
+        node.remove_component(BODY2D);
     }
-    entry.node.remove_component(SHAPE2D);
+    node.remove_component(SHAPE2D);
 }
 
 impl Game {
     pub fn restart() {
         for entry in self.level {
             let node = entry.node;
+            if !node.is_valid() {
+                log::warn("game: level node {entry.name} is gone");
+                continue;
+            }
             node.transform.position = entry.pos;
             node.transform.rotation_euler = entry.rot;
             node.set_component(SHAPE2D, entry.shape2d);
@@ -151,15 +171,6 @@ impl Game {
         n
     }
 
-    // Park the bird back on the sling as a kinematic body, ready to aim.
-    fn rearm_bird() {
-        self.bird.transform.position = vec3(ANCHOR_X, ANCHOR_Y, 0.0);
-        self.bird.transform.rotation_euler = vec3(0.0, 0.0, 0.0);
-        self.bird.set_component(BODY2D, { KIND: physics2d::BODY_KINEMATIC });
-        self.launched = false;
-        self.rest_timer = 0.0;
-    }
-
     fn finish(message: str) {
         self.over = true;
         self.set_widget_text("Hint", message);
@@ -170,19 +181,23 @@ impl Game {
             self.restart();
             return;
         }
-        if self.over || !self.bird.is_valid() {
+        let mouse = render::mouse_world_2d();
+        let pressed = input::mouse_just_pressed(input::MOUSE_BUTTON_LEFT);
+        let released = input::mouse_just_released(input::MOUSE_BUTTON_LEFT);
+        let bird = self.bird;
+        if self.over || !bird.is_valid() {
             return;
         }
-        let mouse = render::mouse_world_2d();
-        let b = self.bird.transform.position;
+        let b = bird.transform.position;
         // Slingshot: grab the parked bird, pull, release to launch.
         if !self.launched {
-            if input::mouse_just_pressed(input::MOUSE_BUTTON_LEFT) {
+            if pressed {
                 let d = math::sqrt((mouse.x - b.x) * (mouse.x - b.x) + (mouse.y - b.y) * (mouse.y - b.y));
                 if d < 1.4 {
                     self.aiming = true;
                 }
             }
+            let launched_now = false;
             if self.aiming {
                 let dx = mouse.x - ANCHOR_X;
                 let dy = mouse.y - ANCHOR_Y;
@@ -191,34 +206,54 @@ impl Game {
                     dx = dx / len * MAX_PULL;
                     dy = dy / len * MAX_PULL;
                 }
-                self.bird.transform.position = vec3(ANCHOR_X + dx, ANCHOR_Y + dy, 0.0);
-                if input::mouse_just_released(input::MOUSE_BUTTON_LEFT) {
+                bird.transform.position = vec3(ANCHOR_X + dx, ANCHOR_Y + dy, 0.0);
+                if released {
                     self.aiming = false;
-                    let p = self.bird.transform.position;
+                    let p = bird.transform.position;
                     let ix = (ANCHOR_X - p.x) * POWER;
                     let iy = (ANCHOR_Y - p.y) * POWER;
                     if math::sqrt(ix * ix + iy * iy) > 1.0 {
-                        self.bird.set_component(BODY2D, { KIND: physics2d::BODY_DYNAMIC });
-                        self.bird.body2d.apply_impulse(vec2(ix, iy));
+                        bird.set_component(BODY2D, { KIND: physics2d::BODY_DYNAMIC });
+                        bird.body2d.apply_impulse(vec2(ix, iy));
                         self.launched = true;
                         self.birds_left -= 1;
-                        self.set_widget_text("Birds", "Birds {self.birds_left}");
+                        launched_now = true;
                     } else {
-                        self.bird.transform.position = vec3(ANCHOR_X, ANCHOR_Y, 0.0);
+                        bird.transform.position = vec3(ANCHOR_X, ANCHOR_Y, 0.0);
                     }
                 }
             }
             // Sling bands, drawn from the post to the bird.
-            let p = self.bird.transform.position;
+            let p = bird.transform.position;
             render::draw_polyline_2d([vec2(ANCHOR_X - 0.14, ANCHOR_Y - 0.5), vec2(p.x, p.y)], 4.0, color(0.35, 0.2, 0.12, 1.0));
             render::draw_polyline_2d([vec2(ANCHOR_X + 0.14, ANCHOR_Y - 0.45), vec2(p.x, p.y)], 4.0, color(0.3, 0.16, 0.1, 1.0));
+            if launched_now {
+                self.set_widget_text("Birds", "Birds {self.birds_left}");
+            }
         }
-        // Pigs pop when anything hits them hard enough.
+        self.pop_hit_pigs();
+        if self.pigs_alive() == 0 {
+            self.score += self.birds_left * 1000;
+            self.set_widget_text("Score", "Score {self.score}");
+            self.finish("You win! · R to restart");
+            return;
+        }
+        if self.launched {
+            self.retire_spent_bird(dt);
+        }
+    }
+
+    // Pigs pop when anything hits them hard enough.
+    fn pop_hit_pigs() {
         for name in self.pigs.keys() {
             if !self.pigs[name].as_bool() {
                 continue;
             }
-            let pig = self.root.get_node(name);
+            let root = self.root;
+            if !root.is_valid() {
+                return;
+            }
+            let pig = root.get_node(name);
             if !pig.is_valid() {
                 self.pigs[name] = false;
                 continue;
@@ -237,31 +272,36 @@ impl Game {
                 log::info("{name} popped (impulse {tenths(impulse)})");
             }
         }
-        if self.pigs_alive() == 0 {
-            self.score += self.birds_left * 1000;
-            self.set_widget_text("Score", "Score {self.score}");
-            self.finish("You win! · R to restart");
+    }
+
+    // A spent bird fell off the world or came to rest: park the next one on
+    // the sling as a kinematic body, ready to aim.
+    fn retire_spent_bird(dt: float) {
+        let bird = self.bird;
+        if !bird.is_valid() {
             return;
         }
-        // Retire a spent bird: fell off the world, or came to rest.
-        if self.launched {
-            let v = self.bird.body2d.linear_velocity();
-            let speed = math::sqrt(v.x * v.x + v.y * v.y);
-            let p = self.bird.transform.position;
-            let gone = p.y < -3.0 || math::abs(p.x) > 20.0;
-            if speed < 0.25 {
-                self.rest_timer += dt;
-            } else {
-                self.rest_timer = 0.0;
-            }
-            if gone || self.rest_timer > 1.2 {
-                if self.birds_left > 0 {
-                    self.rearm_bird();
-                } else {
-                    self.finish("Out of birds · R to restart");
-                }
-            }
+        let v = bird.body2d.linear_velocity();
+        let speed = math::sqrt(v.x * v.x + v.y * v.y);
+        let p = bird.transform.position;
+        let gone = p.y < -3.0 || math::abs(p.x) > 20.0;
+        if speed < 0.25 {
+            self.rest_timer += dt;
+        } else {
+            self.rest_timer = 0.0;
         }
+        if !gone && self.rest_timer <= 1.2 {
+            return;
+        }
+        if self.birds_left <= 0 {
+            self.finish("Out of birds · R to restart");
+            return;
+        }
+        bird.transform.position = vec3(ANCHOR_X, ANCHOR_Y, 0.0);
+        bird.transform.rotation_euler = vec3(0.0, 0.0, 0.0);
+        bird.set_component(BODY2D, { KIND: physics2d::BODY_KINEMATIC });
+        self.launched = false;
+        self.rest_timer = 0.0;
     }
 }
 

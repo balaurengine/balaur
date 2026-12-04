@@ -3,6 +3,8 @@
 
 use addons::save::save;
 
+const EDITOR: str = "Editor";
+
 pub class Saves {
     node: Node,
 }
@@ -14,6 +16,11 @@ impl Saves {
 
     /// A save the game wrote: the docks that list saves fill again.
     pub fn on_saved(_slot: any) {
-        scene::root().get_node("Editor").call("kit_changed");
+        let editor = scene::root().get_node(EDITOR);
+        if !editor.is_valid() {
+            log::warn("saves: no {EDITOR} node to refill the docks through");
+            return;
+        }
+        editor.call("kit_changed");
     }
 }

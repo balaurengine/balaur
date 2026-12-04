@@ -60,6 +60,10 @@ pub(crate) mod words {
 #[allow(dead_code, reason = "a word's only reader may sit behind a feature")]
 pub(crate) mod keys {
     pub(crate) const ACTS_ON: &str = "acts_on";
+    pub(crate) const EFFECT: &str = "effect";
+    pub(crate) const EFFECTS: &str = "effects";
+    pub(crate) const LIVE_RECEIVERS: &str = "live_receivers";
+    pub(crate) const LIVE_RESULTS: &str = "live_results";
     pub(crate) const CONSTANTS: &str = "constants";
     pub(crate) const DEFAULT: &str = "default";
     pub(crate) const DESCRIPTION: &str = "description";

@@ -133,25 +133,35 @@ fn asset_section(state: &mut editor::State) {
 // What a file that is not an asset is: a line per fact, read off the file.
 fn file_section(state: &mut editor::State, facts: [[str]]) {
     for one in facts {
-        fixed_line(state, "@file.{one[0]}.{one[1]}", form::Row {
-            label: one[0],
+        if one.len() < 2 {
+            log::warn("inspectlines: a file fact needs a label and a value, got {one}");
+            continue;
+        }
+        let label = one[0];
+        let said = one[1];
+        fixed_line(state, "@file.{label}.{said}", form::Row {
+            label: label,
             height: inspector::row_height(state),
-            controls: [ui::Control { kind: ui::WIDGET_LABEL, role: roles::TEXT_NOTE, grow: 1, truncate: true, text: one[1], tooltip: one[1] }],
+            controls: [ui::Control { kind: ui::WIDGET_LABEL, role: roles::TEXT_NOTE, grow: 1, truncate: true, text: said, tooltip: said }],
         });
     }
 }
 
 // A model's materials, keyed apart from its clips.
 fn material_lines(state: &mut editor::State, rows: [form::Row]) {
-    for at in 0..rows.len() {
-        fixed_line(state, "material:{at}", rows[at]);
+    let at = 0;
+    for row in rows {
+        fixed_line(state, "material:{at}", row);
+        at += 1;
     }
 }
 
 // An asset editor's own rows in place of the node's, each a line of its own.
 fn asset_lines(state: &mut editor::State, rows: [form::Row]) {
-    for at in 0..rows.len() {
-        fixed_line(state, "asset:{at}", rows[at]);
+    let at = 0;
+    for row in rows {
+        fixed_line(state, "asset:{at}", row);
+        at += 1;
     }
 }
 
@@ -207,7 +217,7 @@ fn read_marks(state: &mut editor::State, node: Node) {
     }
     form.warned = by_property;
     form.warned_whole = whole;
-    form.overridden = if model::is_instanced(node) || node.instance() != nil { node.overrides() } else { {} };
+    form.overridden = if node.is_valid() && (model::is_instanced(node) || node.instance() != nil) { node.overrides() } else { {} };
 }
 
 fn multi_note(state: &mut editor::State) {
@@ -237,9 +247,10 @@ fn multi_note(state: &mut editor::State) {
 // it wears a mark, so this says no more.
 fn instance_note(state: &mut editor::State, node: Node) {
     let built = model::is_instanced(node);
-    if !built && node.instance() == nil {
+    if !node.is_valid() || (!built && node.instance() == nil) {
         return;
     }
+    let source = if built { sceneedit::prefab_of(node) } else { node.instance().or("") };
     let key = "@prefab";
     fixed_line(state, key, form::Row {
         height: role_height(state, roles::SHEET_PREFAB),
@@ -249,7 +260,7 @@ fn instance_note(state: &mut editor::State, node: Node) {
                 role: roles::SHEET_PREFAB,
                 grow: 1,
                 controls: [
-                    ui::Control { kind: ui::WIDGET_LABEL, role: roles::TEXT_CODE_SECONDARY, grow: 1, truncate: true, text: if built { sceneedit::prefab_of(node) } else { node.instance().or("") } },
+                    ui::Control { kind: ui::WIDGET_LABEL, role: roles::TEXT_CODE_SECONDARY, grow: 1, truncate: true, text: source },
                     ui::Control {
                         kind: ui::WIDGET_BUTTON,
                         role: roles::ICON_ACTION_FORM,
@@ -539,6 +550,10 @@ internal fn walk_property(state: &mut editor::State, component: str, property: s
     let first = form.lines.len();
     let value = if inspector::unfolds(spec) { read_property(state, component, property, spec) } else { nil };
     walk_value(state, inspector::at_top(component, property, value), spec, value);
+    if first < 0 || first >= form.lines.len() {
+        log::warn("inspectlines: {component}.{property} walked no line");
+        return;
+    }
     let head = form.lines[first];
     let key = "{component}.{property}";
     form.named[key] = form.base + first;

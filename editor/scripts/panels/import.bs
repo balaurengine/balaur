@@ -13,6 +13,9 @@ impl Import {
     pub fn init() {
         let source = scene::root().get_node("Editor");
         self.editor = source.script;
+        if self.editor == nil {
+            log::warn("import: the Editor node has no script");
+        }
         events::listen(self.node, signals::DOCKS, source);
         for word in [signals::ASSETS_CHANGED, signals::OUTLINE] {
             events::listen(self.node, word, source);
@@ -53,16 +56,21 @@ impl Import {
         if self.node.visible() == false {
             return;
         }
-        let view = self.editor.unwrap().import_fill();
-        let patched = self.node.get_node("Name");
-        patched.set_visible(view.ready);
-        patched.widget.text = view.name;
-        let patched = self.node.get_node("From");
-        patched.set_visible(view.ready);
-        patched.widget.text = view.from;
-        let patched = self.node.get_node("Nothing");
-        patched.set_visible(!view.ready);
-        patched.widget.text = view.says;
-        self.node.get_node("Scroll").set_visible(view.ready);
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        let view = editor.unwrap().import_fill();
+        let name = self.node.get_node("Name");
+        let from = self.node.get_node("From");
+        let nothing = self.node.get_node("Nothing");
+        let scroll = self.node.get_node("Scroll");
+        name.set_visible(view.ready);
+        name.widget.text = view.name;
+        from.set_visible(view.ready);
+        from.widget.text = view.from;
+        nothing.set_visible(!view.ready);
+        nothing.widget.text = view.says;
+        scroll.set_visible(view.ready);
     }
 }

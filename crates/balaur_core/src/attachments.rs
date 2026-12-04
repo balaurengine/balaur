@@ -50,6 +50,200 @@ pub fn scene_attachments(
     out
 }
 
+/// The nodes under one that attaches a script, in one scene file: each by its
+/// path of names from that node, `Body/Title`, with prefab instances built in.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BoundSubtree {
+    pub scene: String,
+    pub paths: BTreeSet<String>,
+}
+
+/// For each script the project's scenes attach, the nodes under each node
+/// that attaches it. A script some node attaches where this walk cannot read
+/// the tree, a parent it cannot place or a prefab it cannot open, maps to
+/// `None`: unknown, so nothing concludes a path is missing.
+#[must_use]
+pub fn bound_subtrees(
+    project_root: &std::path::Path,
+) -> BTreeMap<String, Option<Vec<BoundSubtree>>> {
+    let mut prefabs = BTreeMap::new();
+    let mut out: BTreeMap<String, Option<Vec<BoundSubtree>>> = BTreeMap::new();
+    for (path, document) in scenes(project_root) {
+        let scene = path
+            .strip_prefix(project_root)
+            .map(|inside| inside.to_string_lossy().replace('\\', "/"))
+            .unwrap_or_default();
+        let Some(tree) = Tree::read(&document) else {
+            continue;
+        };
+        for (at, node) in tree.nodes.iter().enumerate() {
+            let Some((script, _)) = attachment(node) else {
+                continue;
+            };
+            let under = tree.under(at, project_root, &mut prefabs, 0);
+            let entry = out.entry(script).or_insert_with(|| Some(vec![]));
+            match (entry.as_mut(), under) {
+                (Some(bound), Some(paths)) => bound.push(BoundSubtree {
+                    scene: scene.clone(),
+                    paths,
+                }),
+                _ => *entry = None,
+            }
+        }
+    }
+    out
+}
+
+/// A prefab inside a prefab this deep is taken for a loop.
+const PREFAB_DEPTH: usize = 16;
+
+/// One scene file's nodes, each with its parent's index and, for a node placed
+/// inside an instance, the path from that instance to its parent.
+struct Tree<'a> {
+    nodes: &'a [toml::Value],
+    parents: Vec<Option<usize>>,
+    inside: Vec<String>,
+}
+
+impl<'a> Tree<'a> {
+    fn read(document: &'a toml::Table) -> Option<Self> {
+        let nodes = document.get(keys::NODES)?.as_array()?;
+        let text = |node: &toml::Value, key: &str| {
+            node.get(key)
+                .and_then(toml::Value::as_str)
+                .unwrap_or_default()
+                .to_string()
+        };
+        let ids: Vec<String> = nodes.iter().map(|node| text(node, keys::ID)).collect();
+        let names: Vec<String> = nodes.iter().map(|node| text(node, keys::NAME)).collect();
+        let mut parents: Vec<Option<Option<usize>>> = vec![None; nodes.len()];
+        let mut inside = vec![String::new(); nodes.len()];
+        // A parent is an id, else a path of names from the scene's root.
+        for (at, node) in nodes.iter().enumerate() {
+            let parent = text(node, keys::PARENT);
+            if parent.is_empty() {
+                parents[at] = Some(None);
+            } else if let Some(found) = ids.iter().position(|id| !id.is_empty() && *id == parent) {
+                parents[at] = Some(Some(found));
+            }
+        }
+        for _ in 0..nodes.len() {
+            for (at, node) in nodes.iter().enumerate() {
+                if parents[at].is_some() {
+                    continue;
+                }
+                let parent = text(node, keys::PARENT);
+                let names_in: Vec<&str> = parent.split('/').collect();
+                let mut place = None;
+                let mut found = true;
+                for (step, name) in names_in.iter().enumerate() {
+                    let child = (0..nodes.len())
+                        .find(|&other| names[other] == *name && parents[other] == Some(place));
+                    if let Some(child) = child {
+                        place = Some(child);
+                        continue;
+                    }
+                    // The rest of the path runs inside the prefab this node instances.
+                    match place {
+                        Some(host) if nodes[host].get(keys::INSTANCE).is_some() => {
+                            inside[at] = names_in[step..].join("/");
+                        }
+                        _ => found = false,
+                    }
+                    break;
+                }
+                if found {
+                    parents[at] = Some(place);
+                }
+            }
+        }
+        Some(Self {
+            nodes,
+            parents: parents.into_iter().collect::<Option<Vec<_>>>()?,
+            inside,
+        })
+    }
+
+    fn name(&self, at: usize) -> &str {
+        self.nodes[at]
+            .get(keys::NAME)
+            .and_then(toml::Value::as_str)
+            .unwrap_or_default()
+    }
+
+    /// The paths of the nodes under `at`, from it.
+    fn under(
+        &self,
+        at: usize,
+        project_root: &std::path::Path,
+        prefabs: &mut BTreeMap<String, Option<BTreeSet<String>>>,
+        depth: usize,
+    ) -> Option<BTreeSet<String>> {
+        let mut paths = BTreeSet::new();
+        let mut todo = vec![(at, String::new())];
+        while let Some((node, path)) = todo.pop() {
+            if let Some(prefab) = self.nodes[node]
+                .get(keys::INSTANCE)
+                .and_then(toml::Value::as_str)
+            {
+                for inside in prefab_paths(prefab, project_root, prefabs, depth)? {
+                    paths.insert(joined(&path, &inside));
+                }
+            }
+            for child in (0..self.nodes.len()).filter(|&child| self.parents[child] == Some(node)) {
+                let child_path = joined(&joined(&path, &self.inside[child]), self.name(child));
+                paths.insert(child_path.clone());
+                todo.push((child, child_path));
+            }
+        }
+        Some(paths)
+    }
+}
+
+fn joined(path: &str, name: &str) -> String {
+    if path.is_empty() || name.is_empty() {
+        format!("{path}{name}")
+    } else {
+        format!("{path}/{name}")
+    }
+}
+
+/// The nodes a prefab puts under the node that instances it: its one root's.
+fn prefab_paths(
+    prefab: &str,
+    project_root: &std::path::Path,
+    prefabs: &mut BTreeMap<String, Option<BTreeSet<String>>>,
+    depth: usize,
+) -> Option<BTreeSet<String>> {
+    if let Some(known) = prefabs.get(prefab) {
+        return known.clone();
+    }
+    let paths = read_prefab(prefab, project_root, prefabs, depth);
+    prefabs.insert(prefab.to_string(), paths.clone());
+    paths
+}
+
+fn read_prefab(
+    prefab: &str,
+    project_root: &std::path::Path,
+    prefabs: &mut BTreeMap<String, Option<BTreeSet<String>>>,
+    depth: usize,
+) -> Option<BTreeSet<String>> {
+    if depth > PREFAB_DEPTH {
+        return None;
+    }
+    let bytes = crate::files::default_backend()
+        .read(&project_root.join(prefab))
+        .ok()?;
+    let document = String::from_utf8(bytes).ok()?.parse::<toml::Table>().ok()?;
+    let tree = Tree::read(&document)?;
+    let mut roots = (0..tree.nodes.len()).filter(|&at| tree.parents[at].is_none());
+    let (Some(root), None) = (roots.next(), roots.next()) else {
+        return None;
+    };
+    tree.under(root, project_root, prefabs, depth + 1)
+}
+
 /// Every scene file of a project, as its path from the root with `/` between
 /// its folders, sorted: the files [`scene_attachments`] reads.
 #[must_use]
@@ -127,4 +321,67 @@ fn attachment(node: &toml::Value) -> Option<(String, Option<Vec<String>>)> {
         _ => return None,
     };
     (!script.is_empty()).then_some((script, None))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{BoundSubtree, bound_subtrees};
+
+    #[test]
+    fn a_bound_subtree_holds_the_children_and_what_prefabs_put_under_them() {
+        let project = tempfile::tempdir().unwrap();
+        let fs = crate::files::default_backend();
+        let write = |path: &str, text: &str| {
+            let path = project.path().join(path);
+            fs.mkdir(path.parent().unwrap()).unwrap();
+            fs.write(&path, text.as_bytes()).unwrap();
+        };
+        write(
+            "prefabs/ship.toml",
+            "[[nodes]]\nname = \"Ship\"\n\n[[nodes]]\nname = \"sail\"\nparent = \"Ship\"\n",
+        );
+        write(
+            "panel.toml",
+            r#"[[nodes]]
+id = "root"
+name = "Panel"
+script = { source = "scripts/panel.bs" }
+
+[[nodes]]
+name = "hud"
+parent = "root"
+
+[[nodes]]
+name = "label"
+parent = "Panel/hud"
+
+[[nodes]]
+name = "ship"
+parent = "root"
+instance = "prefabs/ship.toml"
+
+[[nodes]]
+name = "flag"
+parent = "Panel/ship/sail"
+"#,
+        );
+        write(
+            "lost.toml",
+            r#"[[nodes]]
+name = "Lost"
+script = { source = "scripts/lost.bs" }
+instance = "prefabs/missing.toml"
+"#,
+        );
+        let bound = bound_subtrees(project.path());
+        let paths = ["hud", "hud/label", "ship", "ship/sail", "ship/sail/flag"];
+        assert_eq!(
+            bound["scripts/panel.bs"],
+            Some(vec![BoundSubtree {
+                scene: "panel.toml".into(),
+                paths: paths.into_iter().map(String::from).collect(),
+            }])
+        );
+        assert_eq!(bound["scripts/lost.bs"], None);
+    }
 }

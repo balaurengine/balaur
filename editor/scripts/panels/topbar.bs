@@ -26,6 +26,15 @@ impl Topbar {
         titlebar::fit(scene::root().get_node(SHELL), self.node);
     }
 
+    // The Editor this panel answers to, set in `init`.
+    fn host() -> editor::Editor? {
+        let held = self.editor;
+        if held == nil {
+            log::warn("topbar: no Editor script to answer");
+        }
+        held
+    }
+
     /// The bar's own box moved: the room it keeps for the window's buttons
     /// is measured from where it drew.
     pub fn on_resized(_box: any) {
@@ -38,30 +47,58 @@ impl Topbar {
     }
 
     pub fn on_chrome_changed(_change: any) {
-        self.editor.unwrap().chrome_fill();
+        let editor = self.host();
+        if editor != nil {
+            editor.unwrap().chrome_fill();
+        }
     }
 
     /// A button of the strip, named for the command it runs.
     pub fn pressed(_value: any, node: Node) {
-        self.editor.unwrap().command(node.name());
+        let editor = self.host();
+        if editor != nil {
+            editor.unwrap().command(node.name());
+        }
     }
 
     /// A document's tab picked, by the tile it sits in.
     pub fn doc_picked(_value: any, node: Node) {
-        self.editor.unwrap().doc_picked(node.parent().name());
+        let tile = node.parent();
+        if !tile.is_valid() {
+            log::warn("topbar: a document tab's button has no tile");
+            return;
+        }
+        let editor = self.host();
+        if editor != nil {
+            editor.unwrap().doc_picked(tile.name());
+        }
     }
 
     /// A document's tab closed.
     pub fn doc_closed(_value: any, node: Node) {
-        self.editor.unwrap().doc_closed(node.parent().name());
+        let tile = node.parent();
+        if !tile.is_valid() {
+            log::warn("topbar: a document tab's button has no tile");
+            return;
+        }
+        let editor = self.host();
+        if editor != nil {
+            editor.unwrap().doc_closed(tile.name());
+        }
     }
 
     /// A panel's row in the brand menu: it shuts, or comes back.
     pub fn panel_toggled(_value: any, node: Node) {
-        self.editor.unwrap().panel_toggled(node.name());
+        let editor = self.host();
+        if editor != nil {
+            editor.unwrap().panel_toggled(node.name());
+        }
     }
 
     pub fn refill() {
-        self.editor.unwrap().chrome_fill();
+        let editor = self.host();
+        if editor != nil {
+            editor.unwrap().chrome_fill();
+        }
     }
 }

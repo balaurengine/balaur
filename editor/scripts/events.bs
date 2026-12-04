@@ -104,7 +104,9 @@ fn write(state: &mut editor::State, rows: any, label: str) {
         return;
     }
     history::record(state, label);
-    if rows.len() == 0 {
+    if !found.is_valid() {
+        log::warn("events: the selected node went before its bindings were written");
+    } else if rows.len() == 0 {
         if found.has_component(COMPONENT) {
             found.remove_component(COMPONENT);
         }
@@ -301,7 +303,9 @@ pub fn as_script(state: editor::State) -> str {
 
 // The file "Convert to script" writes for the selected node.
 fn script_path(state: editor::State) -> str {
-    "scripts/{model::selected_node(state).name().to_lower()}_events.bs"
+    let found = model::selected_node(state);
+    let name = if found.is_valid() { found.name() } else { "" };
+    "scripts/{name.to_lower()}_events.bs"
 }
 
 /// The same, for any list of rows, as the class `class_name`.
@@ -500,7 +504,11 @@ pub fn convert_to_script(state: &mut editor::State) {
     fs::write(state.game_root + "/" + rel, as_script(state));
     model::forget(state);
     history::record(state, "convert bindings to a script");
-    found.set_script(rel, {});
+    if found.is_valid() {
+        found.set_script(rel, {});
+    } else {
+        log::warn("events: the selected node went before {rel} was attached");
+    }
     history::commit(state);
     state.shader_rel = "";
     signals::inspector(state);
@@ -526,7 +534,7 @@ pub fn fill(state: &mut editor::State) {
         return;
     }
     let node = model::selected_node(state);
-    scene::root().get_node(PANEL + "/DocHead/Node").widget.text = node.name();
+    util::set_text(PANEL + "/DocHead/Node", if node.is_valid() { node.name() } else { "" });
     let specs: [form::Row] = [];
     let held = rows(state);
     if held.len() == 0 {
@@ -566,6 +574,9 @@ fn variable_specs(state: editor::State, out: [form::Row]) {
 /// be and is still worth showing beside the rows.
 fn hook_specs(state: &mut editor::State, out: [form::Row]) {
     let node = model::selected_node(state);
+    if !node.is_valid() {
+        return;
+    }
     let script_or = model::script_rel(node);
     if script_or == nil {
         return;

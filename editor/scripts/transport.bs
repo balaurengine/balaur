@@ -57,6 +57,10 @@ pub fn mount(host: Node) -> Node {
         return host;
     }
     let made = scene::repeat(host, [scene::RepeatItem { key: NAME, scene: SCENE }]);
+    if made.len() < 1 {
+        log::warn("transport: the play bar did not mount");
+        return host;
+    }
     made[0]
 }
 

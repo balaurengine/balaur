@@ -16,7 +16,19 @@ impl Status {
         events::listen(self.node, signals::STATUS, source);
     }
 
+    // The Editor this panel answers to, set in `init`.
+    fn host() -> editor::Editor? {
+        let held = self.editor;
+        if held == nil {
+            log::warn("status: no Editor script to answer");
+        }
+        held
+    }
+
     pub fn on_status_changed(_change: any) {
-        self.editor.unwrap().status_fill();
+        let editor = self.host();
+        if editor != nil {
+            editor.unwrap().status_fill();
+        }
     }
 }

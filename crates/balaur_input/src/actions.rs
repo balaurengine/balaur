@@ -21,7 +21,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use balaur_core::Engine;
-use balaur_script::Module;
+use balaur_script::{Effect, Module};
 
 use crate::InputSnapshot;
 use crate::gamepad::GamepadState;
@@ -716,41 +716,48 @@ pub(crate) fn install_actions(m: &mut Module<Engine>) {
                 .feed(&name, value.clamp(-1.0, 1.0));
             Ok(())
         },
-    );
+    )
+    .effect(Effect::External);
     // Every declared action, so a rebinding screen can list them.
     m.function(ACTIONS, |eng: &Engine, ()| {
         ensure_loaded(eng);
         let names = eng.resource::<InputActions>().borrow().names();
         Ok(Value::List(names.into_iter().map(Value::text).collect()))
-    });
+    })
+    .effect(Effect::Reads);
     // -1..1. A digital binding reads 0 or 1; `keys:KeyA,KeyD` and an axis read the
     // whole range, so one action serves a key, a stick and a d-pad at once.
     m.function(ACTION_VALUE, |eng: &Engine, name: String| {
         check_action(eng, &name);
         let v = eng.resource::<InputActions>().borrow().value(&name);
         Ok(v)
-    });
+    })
+    .effect(Effect::Reads);
     m.function(ACTION_DOWN, |eng: &Engine, name: String| {
         check_action(eng, &name);
         let v = eng.resource::<InputActions>().borrow().is_down(&name);
         Ok(v)
-    });
+    })
+    .effect(Effect::Reads);
     m.function(ACTION_JUST_PRESSED, |eng: &Engine, name: String| {
         check_action(eng, &name);
         let v = eng.resource::<InputActions>().borrow().just_pressed(&name);
         Ok(v)
-    });
+    })
+    .effect(Effect::Reads);
     m.function(ACTION_JUST_RELEASED, |eng: &Engine, name: String| {
         check_action(eng, &name);
         let v = eng.resource::<InputActions>().borrow().just_released(&name);
         Ok(v)
-    });
+    })
+    .effect(Effect::Reads);
     // What the action is bound to now, project declaration or rebinding both.
     m.function(BINDINGS, |eng: &Engine, name: String| {
         check_action(eng, &name);
         let list = eng.resource::<InputActions>().borrow().bindings(&name);
         Ok(Value::List(list.into_iter().map(Value::text).collect()))
-    });
+    })
+    .effect(Effect::Reads);
     // `input.bind("jump", ["gamepad:north"])`. Replaces what the action had
     // and saves to the user data directory.
     install_rebinding(m);
@@ -813,14 +820,16 @@ fn install_rebinding(m: &mut Module<Engine>) {
             .map_err(|why| anyhow::anyhow!("{why}"))?;
         save_rebindings(eng, &actions.borrow());
         Ok(())
-    });
+    })
+    .effect(Effect::External);
     // Back to what the project declared, and the saved file with it.
     m.function(RESET_BINDINGS, |eng: &Engine, ()| {
         let actions = eng.resource::<InputActions>();
         actions.borrow_mut().reset(|| load(eng));
         save_rebindings(eng, &actions.borrow());
         Ok(())
-    });
+    })
+    .effect(Effect::External);
 }
 
 #[cfg(test)]

@@ -38,7 +38,10 @@ fn without_script(w: world::World, c: load::Case, i: int) {
 }
 
 fn with_script(w: world::World, c: load::Case, i: int) {
-    plain(w, i).attach_script(c.script);
+    let node = plain(w, i);
+    if node.is_valid() {
+        node.attach_script(c.script);
+    }
 }
 
 /// One node with the components a shape may touch: a `shape2d` for the two
@@ -46,6 +49,10 @@ fn with_script(w: world::World, c: load::Case, i: int) {
 fn plain(w: world::World, i: int) -> Node {
     let node = world::plain(w, i);
     let at = world::grid(i, 20000, PITCH);
+    if !node.is_valid() {
+        log::warn("cases_scripts: node {i} was not made");
+        return node;
+    }
     node.transform.position = vec3(at.x, at.y, 0.0);
     node.set_component(SHAPE2D, { SHAPE: { KIND: CIRCLE, RADIUS: 2.0 } });
     node.add_child("a");

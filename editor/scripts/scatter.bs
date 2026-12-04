@@ -42,6 +42,14 @@ const SCALE: str = "scale";
 const COLOR: str = "color";
 const CUSTOM: str = "custom";
 
+// One triangle of a surface, and how much of it there is.
+struct Triangle {
+    a: Vec3,
+    b: Vec3,
+    c: Vec3,
+    area: float,
+}
+
 // The seed's numbers, drawn in turn.
 class Draws {
     seed: int,
@@ -87,9 +95,17 @@ pub fn laid_out(asked: Asked) -> [any] {
             }
         }
     } else if asked.layout == GRID {
-        let columns = util::int_max(1, asked.counts[0]);
-        let rows = util::int_max(1, asked.counts[1]);
-        let layers = util::int_max(1, asked.counts[2]);
+        let counts = asked.counts;
+        if counts.len() < 3 {
+            log::warn("scatter: a grid takes three counts, not {counts}");
+            return [];
+        }
+        let asked_columns = counts[0];
+        let asked_rows = counts[1];
+        let asked_layers = counts[2];
+        let columns = util::int_max(1, asked_columns);
+        let rows = util::int_max(1, asked_rows);
+        let layers = util::int_max(1, asked_layers);
         for i in 0..columns {
             for j in 0..rows {
                 for l in 0..layers {
@@ -112,14 +128,24 @@ pub fn laid_out(asked: Asked) -> [any] {
 /// multimesh node's space: each at a point picked by area, standing on its
 /// triangle.
 pub fn on_surface(asked: Asked, corners: [Vec3]) -> [any] {
-    let areas: [float] = [];
+    let triangles: [Triangle] = [];
     let total = 0.0;
-    let triangles = corners.len() / 3;
-    for t in 0..triangles {
-        let a = corners[t * 3];
-        let area = length(cross(sub(corners[t * 3 + 1], a), sub(corners[t * 3 + 2], a))) / 2.0;
-        areas.push(area);
-        total += area;
+    let first = vec3(0.0, 0.0, 0.0);
+    let second = first;
+    let slot = 0;
+    for corner in corners {
+        if slot == 0 {
+            first = corner;
+            slot = 1;
+        } else if slot == 1 {
+            second = corner;
+            slot = 2;
+        } else {
+            slot = 0;
+            let area = length(cross(sub(second, first), sub(corner, first))) / 2.0;
+            triangles.push(Triangle { a: first, b: second, c: corner, area: area });
+            total += area;
+        }
     }
     let out: [any] = [];
     if total <= 0.0 {
@@ -128,17 +154,18 @@ pub fn on_surface(asked: Asked, corners: [Vec3]) -> [any] {
     let draws = Draws { seed: asked.seed, next: 0 };
     for _n in 0..util::int_min(asked.count, MOST) {
         let pick = draw(draws) * total;
-        let index = triangles - 1;
-        for t in 0..triangles {
-            if pick < areas[t] {
-                index = t;
+        // The last triangle when rounding leaves `pick` past them all.
+        let chosen = Triangle { a: first, b: first, c: first, area: 0.0 };
+        for triangle in triangles {
+            chosen = triangle;
+            if pick < triangle.area {
                 break;
             }
-            pick -= areas[t];
+            pick -= triangle.area;
         }
-        let a = corners[index * 3];
-        let b = corners[index * 3 + 1];
-        let c = corners[index * 3 + 2];
+        let a = chosen.a;
+        let b = chosen.b;
+        let c = chosen.c;
         // Two uniform numbers folded into the triangle, which spreads points
         // evenly over it rather than towards a corner.
         let u = draw(draws);

@@ -17,8 +17,24 @@ const X: str = "x";
 
 // The name halves Mirror swaps a bone's weights across, longest first so
 // `left` is tried before `l`. Every pair is matched both ways.
-fn SIDE_PAIRS() -> [[str]] {
-    [[LEFT, RIGHT], ["_l_", "_r_"], ["l_", "r_"], ["_l", "_r"], [".l", ".r"]]
+fn SIDE_PAIRS() -> [SideSwap] {
+    let swaps: [SideSwap] = [];
+    both_ways(swaps, LEFT, RIGHT);
+    both_ways(swaps, "_l_", "_r_");
+    both_ways(swaps, "l_", "r_");
+    both_ways(swaps, "_l", "_r");
+    both_ways(swaps, ".l", ".r");
+    swaps
+}
+
+fn both_ways(swaps: [SideSwap], one: str, other: str) {
+    swaps.push(SideSwap { half: one, opposite: other });
+    swaps.push(SideSwap { half: other, opposite: one });
+}
+
+struct SideSwap {
+    half: str,
+    opposite: str,
 }
 
 // A mesh's skin bones, or none.
@@ -31,26 +47,24 @@ fn bones_of(mesh: any) -> any {
 // longest first, so `left_arm` does not match on its leading `l`.
 pub fn mirror_name(path: str) -> str? {
     let lower = path.to_lower();
-    for pair in SIDE_PAIRS() {
-        for side in 0..2 {
-            let from = pair[side];
-            let to = pair[1 - side];
-            // The replacement takes the case the original half was written
-            // in, so `Arm_L` mirrors to `Arm_R` and `arm_l` to `arm_r`.
-            if lower.starts_with(from) {
-                let was = path.slice(0, from.len());
-                return util::match_case(was, to) + path.slice(from.len(), path.len());
-            }
-            if lower.ends_with(from) {
-                let at = path.len() - from.len();
-                return path.slice(0, at) + util::match_case(path.slice(at, path.len()), to);
-            }
-            let found = util::index_of(lower, from);
-            if found != nil {
-                let at = found.unwrap();
-                let was = path.slice(at, at + from.len());
-                return path.slice(0, at) + util::match_case(was, to) + path.slice(at + from.len(), path.len());
-            }
+    for swap in SIDE_PAIRS() {
+        let from = swap.half;
+        let to = swap.opposite;
+        // The replacement takes the case the original half was written
+        // in, so `Arm_L` mirrors to `Arm_R` and `arm_l` to `arm_r`.
+        if lower.starts_with(from) {
+            let was = path.slice(0, from.len());
+            return util::match_case(was, to) + path.slice(from.len(), path.len());
+        }
+        if lower.ends_with(from) {
+            let at = path.len() - from.len();
+            return path.slice(0, at) + util::match_case(path.slice(at, path.len()), to);
+        }
+        let found = util::index_of(lower, from);
+        if found != nil {
+            let at = found.unwrap();
+            let was = path.slice(at, at + from.len());
+            return path.slice(0, at) + util::match_case(was, to) + path.slice(at + from.len(), path.len());
         }
     }
     nil
@@ -125,20 +139,16 @@ fn swap_outline(list: any, outline: int) {
 // one call mirrors a whole rig rather than half of it twice.
 fn mirror_weights(mesh: any) {
     let bones = bones_of(mesh);
-    let by_path: any = {};
-    for index in 0..bones.len() {
-        by_path[bones[index][project_fields::PATH].as_str()] = index;
-    }
-    let taken: [any] = [];
+    let weights_by_path: any = {};
     for bone in bones {
-        taken.push(util::list_or_empty(bone[geometry_fields::WEIGHTS]));
+        weights_by_path[bone[project_fields::PATH].as_str()] = util::list_or_empty(bone[geometry_fields::WEIGHTS]);
     }
     for bone in bones {
         let other = mirror_name(bone[project_fields::PATH].as_str());
         if other != nil {
-            let from = by_path[other.unwrap()];
-            if from != nil {
-                bone[geometry_fields::WEIGHTS] = taken[from.as_int()];
+            let taken = weights_by_path[other.unwrap()];
+            if taken != nil {
+                bone[geometry_fields::WEIGHTS] = taken;
             }
         }
     }

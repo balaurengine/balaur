@@ -105,7 +105,12 @@ pub fn load(state: &mut editor::State) {
     kit::adopt_game_data(state);
     let host = scene::root().get_node(HOST);
     if !host.is_valid() {
-        host = scene::root().get_node("Editor").add_child("Plugins");
+        let editor = scene::root().get_node("Editor");
+        if !editor.is_valid() {
+            log::warn("plugins: no Editor node to hold the plugins");
+            return;
+        }
+        host = editor.add_child("Plugins");
     }
     for root in roots(state) {
         let names: [str] = [];
@@ -126,8 +131,17 @@ pub fn load(state: &mut editor::State) {
 }
 
 fn load_one(state: &mut editor::State, host: Node, path: str, id: str) {
+    // A plugin loaded before this one may have freed the host.
+    if !host.is_valid() {
+        log::warn("{path}: the plugins' host is gone; skipped");
+        return;
+    }
     let node = host.add_child(id);
     node.attach_script(path);
+    if !node.is_valid() {
+        log::warn("{path}: its script freed its own node; skipped");
+        return;
+    }
     if !node.has_method("register") {
         log::warn("{path}: no register(); skipped");
         node.queue_free();
@@ -206,7 +220,12 @@ fn add_all(state: &mut editor::State, owner: Node, declared: any) {
 
 // What the plugin that registered `entry` answers to its method under `key`.
 fn ask(entry: any, key: str, payload: any) -> any {
-    entry[OWNER].as_node().call(entry[key].as_str(), payload)
+    let owner = entry[OWNER].as_node();
+    if !owner.is_valid() {
+        log::warn("plugins: the plugin that registered {key} is gone");
+        return nil;
+    }
+    owner.call(entry[key].as_str(), payload)
 }
 
 /// A registered panel's entry, or nil.

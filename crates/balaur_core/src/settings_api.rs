@@ -5,7 +5,7 @@
 //! changes one at run time, or defines its own: which is the same call the
 //! engine's own plugins make, so a game's setting is not a lesser kind.
 
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 
 use crate::engine::Engine;
 use crate::node_api::{from_toml, to_toml};
@@ -75,18 +75,21 @@ pub fn install_settings_api(m: &mut Module<Engine>) {
             })
             .collect();
         Ok(Value::List(out))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(GET, |eng: &Engine, path: String| {
         Ok(settings::get(eng, &path)
             .and_then(|v| from_toml(&v).ok())
             .unwrap_or(Value::Nil))
-    });
+    })
+    .effect(Effect::Reads);
     install_override_api(m);
     m.function(SET, |eng: &Engine, (path, value): (String, Value)| {
         settings::set(eng, &path, to_toml(&value)?);
         notice_change(eng, path, value);
         Ok(Value::Nil)
-    });
+    })
+    .effect(Effect::External);
     m.function(DEFINE, |eng: &Engine, (path, spec): (String, Value)| {
         // A path's own first segment decides the scope, so a game cannot
         // define something under `editor/` and have it ship by accident.
@@ -100,11 +103,13 @@ pub fn install_settings_api(m: &mut Module<Engine>) {
             },
         );
         Ok(Value::Nil)
-    });
+    })
+    .effect(Effect::External);
     m.function(MERGE_TOML, |eng: &Engine, text: String| {
         settings::load(eng, &text)?;
         Ok(Value::Nil)
-    });
+    })
+    .effect(Effect::External);
     m.function(
         words::functions::TO_TOML,
         |eng: &Engine, (scope, existing): (String, String)| {
@@ -114,7 +119,8 @@ pub fn install_settings_api(m: &mut Module<Engine>) {
                 &existing,
             )?))
         },
-    );
+    )
+    .effect(Effect::Reads);
 }
 
 /// Tell every script that a setting changed, as `on_setting_changed`.
@@ -134,7 +140,8 @@ fn install_override_api(m: &mut Module<Engine>) {
         Ok(settings::base(eng, &path)
             .and_then(|v| from_toml(&v).ok())
             .unwrap_or(Value::Nil))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(KNOWN_TAGS, |eng: &Engine, (): ()| {
         Ok(Value::List(
             settings::known_tags(eng)
@@ -142,7 +149,8 @@ fn install_override_api(m: &mut Module<Engine>) {
                 .map(Value::text)
                 .collect(),
         ))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(keys::OVERRIDES, |eng: &Engine, path: String| {
         Ok(Value::List(
             settings::overrides(eng, &path)
@@ -150,9 +158,11 @@ fn install_override_api(m: &mut Module<Engine>) {
                 .map(Value::text)
                 .collect(),
         ))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(words::functions::CLEAR, |eng: &Engine, path: String| {
         settings::clear(eng, &path);
         Ok(Value::Nil)
-    });
+    })
+    .effect(Effect::External);
 }

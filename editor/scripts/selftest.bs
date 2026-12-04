@@ -183,10 +183,8 @@ internal fn mirror_resolves(state: editor::State) -> bool {
 }
 
 internal fn name_at(state: editor::State, index: int) -> str {
-    if index >= 0 && index < state.nodes.len() {
-        return model::node(state, index).name();
-    }
-    "<none>"
+    let found = model::node(state, index);
+    if found.is_valid() { found.name() } else { "<none>" }
 }
 
 internal fn undo_all(state: &mut editor::State) {
@@ -213,6 +211,9 @@ internal fn writable_float(state: &mut editor::State, found: Node) -> WritableFl
 }
 
 internal fn float_property(found: Node, component: str, property: str) -> float? {
+    if !found.is_valid() {
+        return nil;
+    }
     let value = util::map_or_empty(found.get_component(component))[property];
     if value != nil {
         value.as_float()
@@ -250,7 +251,8 @@ pub fn component_write(state: &mut editor::State) {
 /// where `picture.write` said it would, within a generous wait for a GPU.
 pub fn picture(state: &mut editor::State) {
     let path = picture::write(state.game_root, state.scene_rel);
-    if !check(path != nil, "a desktop can start the run that draws the picture") {
+    check(path != nil, "a desktop can start the run that draws the picture");
+    if path == nil {
         return;
     }
     state.picture_check = PictureCheck { path: path.unwrap(), until: engine::unix_time() + 60.0 };
@@ -258,7 +260,11 @@ pub fn picture(state: &mut editor::State) {
 }
 
 fn picture_check_step(state: &mut editor::State) {
-    let waiting = state.picture_check.unwrap();
+    let checking = state.picture_check;
+    if checking == nil {
+        return;
+    }
+    let waiting = checking.unwrap();
     if fs::exists(waiting.path) {
         check(true, "the picture is written ({util::last_segment(waiting.path)})");
         fs::remove(waiting.path);

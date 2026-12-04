@@ -4,6 +4,8 @@
 use editor;
 use signals;
 
+const NO_EDITOR: str = "docs: no Editor script to answer";
+
 pub class Docs {
     node: Node,
     query: str,
@@ -30,7 +32,12 @@ impl Docs {
     }
 
     pub fn module_picked(value: any) {
-        self.editor.unwrap().docs_pick(value.as_str());
+        let editor = self.editor;
+        if editor == nil {
+            log::warn(NO_EDITOR);
+            return;
+        }
+        editor.unwrap().docs_pick(value.as_str());
         self.refresh();
     }
 
@@ -60,13 +67,19 @@ impl Docs {
         if self.node.visible() == false {
             return;
         }
-        let view = self.editor.unwrap().docs_view(self.query);
-        let patched = self.node.get_node("Tools/Module");
-        patched.widget_dropdown.options = view.modules;
-        patched.widget.text = view.pick;
-        self.node.get_node("List").widget_rows.items = view.items;
-        let patched = self.node.get_node("Nothing");
-        patched.set_visible(view.says != "");
-        patched.widget.text = view.says;
+        let editor = self.editor;
+        if editor == nil {
+            log::warn(NO_EDITOR);
+            return;
+        }
+        let view = editor.unwrap().docs_view(self.query);
+        let module = self.node.get_node("Tools/Module");
+        let list = self.node.get_node("List");
+        let nothing = self.node.get_node("Nothing");
+        module.widget_dropdown.options = view.modules;
+        module.widget.text = view.pick;
+        list.widget_rows.items = view.items;
+        nothing.set_visible(view.says != "");
+        nothing.widget.text = view.says;
     }
 }

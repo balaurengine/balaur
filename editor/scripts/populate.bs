@@ -308,7 +308,7 @@ fn on_fraction_changed(state: &mut editor::State, data: any, value: any) {
 
 // Whether a node draws something a surface can be read off.
 fn drawn(found: Node) -> bool {
-    found.has_component(components::MESH) || found.has_component(components::SHAPE3D) || found.has_component(tools::POLYGON) || found.has_component(components::SHAPE2D)
+    found.is_valid() && (found.has_component(components::MESH) || found.has_component(components::SHAPE3D) || found.has_component(tools::POLYGON) || found.has_component(components::SHAPE2D))
 }
 
 /// What the node asks of its multimesh's `source`: an inline table, a `#id`
@@ -381,7 +381,7 @@ pub fn apply(state: &mut editor::State) {
     } else {
         instances = scatter::laid_out(asked);
     }
-    let wrote = write(state, node, name, instances);
+    let wrote = write(state, found, name, instances);
     state.populate.said = "{instances.len()} instances written to {wrote}.";
 }
 
@@ -404,6 +404,10 @@ fn write(state: &mut editor::State, node: Node, name: str, instances: any) -> st
     let asked = util::map_or_empty(node.authored(name));
     if asked[inspector_fields::SOURCE].kind() == types::KIND_MAP {
         history::record(state, "Populate");
+        if !node.is_valid() {
+            log::warn("populate: the node went while its instances were recorded");
+            return "";
+        }
         asked[inspector_fields::SOURCE][INSTANCES] = instances;
         node.set_component(name, asked);
         return "this node's asset";
@@ -427,6 +431,10 @@ fn write(state: &mut editor::State, node: Node, name: str, instances: any) -> st
     definition[INSTANCES] = instances;
     assets::save(source, definition);
     // The node reads its file again when it is given the same table.
+    if !node.is_valid() {
+        log::warn("populate: the node went while {source} was written");
+        return source;
+    }
     node.set_component(name, asked);
     source
 }

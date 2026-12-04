@@ -112,18 +112,19 @@ pub fn asset_docs(state: &mut editor::State) {
         log::info("script: asset_docs skip, no examples beside this build for the sheets");
         return;
     }
-    fs::copy(examples.unwrap() + "/" + PICTURE, state.game_root + "/" + COPIED);
+    let examples_dir = examples.unwrap();
+    fs::copy(examples_dir + "/" + PICTURE, state.game_root + "/" + COPIED);
     sprite_sheet(state);
     tile_set(state);
     image_view(state);
-    fs::copy(examples.unwrap() + "/" + FACE, state.game_root + "/" + FACE_COPY);
+    fs::copy(examples_dir + "/" + FACE, state.game_root + "/" + FACE_COPY);
     font_features(state);
     frame_checks::seen(state, COPIED, FACE_COPY);
     fs::remove(state.game_root + "/" + COPIED);
     fs::remove(state.game_root + "/" + FACE_COPY);
-    sound_loop(state, examples.unwrap());
-    sound_import(state, examples.unwrap());
-    model_clips(state, examples.unwrap());
+    sound_loop(state, examples_dir);
+    sound_import(state, examples_dir);
+    model_clips(state, examples_dir);
     model_material(state);
 }
 
@@ -235,10 +236,12 @@ fn slice_drags(state: &mut editor::State) {
 fn drag(state: &mut editor::State, from: Vec2, to: [Vec2], path: [any], wanted: [int], says: str) {
     let steps = state.asset.past.len();
     let took = sheetedit::gestured(state, canvas::Gesture { kind: canvas::PRESS, from: from, to: from });
+    let last = from;
     for one in to {
         sheetedit::gestured(state, canvas::Gesture { kind: canvas::DRAG, from: from, to: one });
+        last = one;
     }
-    sheetedit::gestured(state, canvas::Gesture { kind: canvas::RELEASE, from: from, to: to[to.len() - 1] });
+    sheetedit::gestured(state, canvas::Gesture { kind: canvas::RELEASE, from: from, to: last });
     let landed = ints(assetdoc::get(state, path));
     selftest::check(took && landed == ints(wanted) && state.asset.past.len() == steps + 1, says + " ({landed}, {state.asset.past.len() - steps} undo)");
 }
@@ -373,7 +376,8 @@ fn rules_terrain(state: &mut editor::State) {
     inspector::write_at(state, inspector::at_top(assetdoc::COMPONENT, CHANCE, 1.0), 0.25);
     selftest::check(assetdoc::get(state, [RULES, 2, CHANCE]).as_float() == 0.25, "the Inspector sets a rule's chance");
     tilesetedit::pressed(state, "remove_rule");
-    selftest::check(util::list_or_empty(assetdoc::get(state, [RULES])).len() == 2 && state.asset.focus[0].as_str() == TERRAINS, "− Rule takes the picked rule out and picks its terrain");
+    let focus = state.asset.focus;
+    selftest::check(util::list_or_empty(assetdoc::get(state, [RULES])).len() == 2 && focus.len() > 0 && focus[0].as_str() == TERRAINS, "− Rule takes the picked rule out and picks its terrain");
     let written = toml::parse(fs::read(state.game_root + "/" + state.asset.rel).or(""));
     let rules = util::list_or_empty(written[RULES]);
     let first = util::map_or_empty(rules[0]);
@@ -425,19 +429,19 @@ fn image_view(state: &mut editor::State) {
     center::modes(state);
     viewer::fill(state);
     let shown = scene::root().get_node(VIEWER + SHOWN);
-    selftest::check(viewer::up(state) && shown.widget_image.image != "", "the picture opens in the image viewer");
+    selftest::check(viewer::up(state) && shown.is_valid() && shown.widget_image.image != "", "the picture opens in the image viewer");
     viewer::strip_pressed(state, strip::MODES, viewer::CHANNEL_CHIP + viewer::ALPHA);
-    selftest::check(shown.widget_image.channels == viewer::ALPHA, "the A chip draws the alpha alone");
+    selftest::check(shown.is_valid() && shown.widget_image.channels == viewer::ALPHA, "the A chip draws the alpha alone");
     viewer::strip_pressed(state, strip::MODES, viewer::CHANNEL_CHIP);
-    selftest::check(shown.widget_image.channels == "", "and RGB draws the colour again");
+    selftest::check(shown.is_valid() && shown.widget_image.channels == "", "and RGB draws the colour again");
     let pixels = render::texture_size(state.game_root + "/" + COPIED);
     viewer::strip_pressed(state, strip::VIEW, viewer::MIP_CHIP);
     let half = viewer::mip_size(pixels, 1);
-    selftest::check(shown.widget_image.mip_level == 1 && fact(state, MIP_ROW).ends_with("{half.x as int} × {half.y as int}"), "the Mip chip draws level 1, its size in the Inspector ({fact(state, MIP_ROW)})");
+    selftest::check(shown.is_valid() && shown.widget_image.mip_level == 1 && fact(state, MIP_ROW).ends_with("{half.x as int} × {half.y as int}"), "the Mip chip draws level 1, its size in the Inspector ({fact(state, MIP_ROW)})");
     for _ in 1..viewer::mip_levels(pixels) {
         viewer::strip_pressed(state, strip::VIEW, viewer::MIP_CHIP);
     }
-    selftest::check(shown.widget_image.mip_level == 0, "and past the last level it is the picture again");
+    selftest::check(shown.is_valid() && shown.widget_image.mip_level == 0, "and past the last level it is the picture again");
     importer::write(state, COPIED, FILTER, NEAREST);
     selftest::check(fact(state, FILTER_ROW) == NEAREST, "the Inspector says the filter the sidecar reads it with ({fact(state, FILTER_ROW)})");
     importer::write(state, COPIED, FILTER);
@@ -453,12 +457,12 @@ fn font_features(state: &mut editor::State) {
     let tags = if read == nil { [] } else { read.unwrap().features };
     selftest::check(tags.len() > 0 && viewer::up(state), "the face opens with its features ({tags.len()})");
     let large = scene::root().get_node(VIEWER + LARGE);
-    selftest::check(viewer::feature_on(state, LIGATURES) && util::list_or_empty(large.widget_text.font_features).len() == 0, "ligatures start on, the shaper's own");
+    selftest::check(viewer::feature_on(state, LIGATURES) && large.is_valid() && features_of(large).len() == 0, "ligatures start on, the shaper's own");
     viewer::strip_pressed(state, strip::TOGGLES, viewer::FEATURE_CHIP + LIGATURES);
-    let shaped = util::list_or_empty(large.widget_text.font_features);
+    let shaped = features_of(large);
     selftest::check(!viewer::feature_on(state, LIGATURES) && shaped.len() == 1 && shaped[0].as_str() == LIGATURES + "=0", "the liga chip turns ligatures off ({util::join(shaped, " ")})");
     viewer::strip_pressed(state, strip::TOGGLES, viewer::FEATURE_CHIP + LIGATURES);
-    selftest::check(util::list_or_empty(large.widget_text.font_features).len() == 0, "and on again");
+    selftest::check(large.is_valid() && features_of(large).len() == 0, "and on again");
     let covered = fact(state, SCRIPTS_ROW);
     selftest::check(covered.contains(LATIN) && covered.contains(CYRILLIC), "the Inspector names the scripts the face covers ({covered})");
     let pages = fontfacts::fnt_pages(BITMAP_FACE);
@@ -470,7 +474,7 @@ fn font_features(state: &mut editor::State) {
 // The Inspector's value for a file's row, or "".
 fn fact(state: editor::State, label: str) -> str {
     for row in viewer::facts(state) {
-        if row[0] == label {
+        if row.len() > 1 && row[0] == label {
             return row[1];
         }
     }
@@ -497,8 +501,15 @@ fn sound_loop(state: &mut editor::State, examples: str) {
     let wrapped = length * 0.35;
     selftest::check(math::abs(held.bar.time - wrapped) < 1e-4 && held.bar.playing, "past the region's end it plays from its start again ({held.bar.time}, not {wrapped})");
     viewer::strip_option(state, VOLUME, 50.0);
-    let node = held.playing;
-    selftest::check(held.volume == 0.5 && node != nil && node.unwrap().sound.volume_linear == 0.5, "the volume number sets the sound playing to half");
+    let playing = held.playing;
+    let volume = -1.0;
+    if playing != nil {
+        let sounding = playing.unwrap();
+        if sounding.is_valid() {
+            volume = sounding.sound.volume_linear;
+        }
+    }
+    selftest::check(held.volume == 0.5 && volume == 0.5, "the volume number sets the sound playing to half");
     viewer::wave_press(state, length * 0.5);
     viewer::wave_release(state);
     selftest::check(!viewer::has_region(held) && held.bar.time == length * 0.5, "a click on the waveform clears the region and seeks there");
@@ -514,17 +525,18 @@ fn sound_import(state: &mut editor::State, examples: str) {
     documents::open_path(state, SOUND_COPY);
     inspector::refill(state);
     let side = state.game_root + "/" + importer::sidecar_of(SOUND_COPY);
-    let found = fixed_row(state, LOOP);
+    let found = first_control(fixed_row(state, LOOP));
     selftest::check(found != nil && !fs::exists(side), "the sound's Inspector shows its import rows, loop among them");
     if found != nil {
         let steps = state.history.past.len();
-        let data = found.unwrap().controls[0].data;
+        let data = found.unwrap().data;
         let handler: fn(&mut editor::State, any, any) = data[fields::FN];
         handler(state, data, true);
         let written = toml::parse(fs::read(side).or(""));
         selftest::check(written != nil && written[LOOP].as_bool() && state.history.past.len() == steps + 1, "ticking loop writes it to the sidecar, as one undo");
         inspector::refill(state);
-        selftest::check(fixed_row(state, LOOP).unwrap().controls[0].checked.or(false), "and the row reads it back");
+        let back = first_control(fixed_row(state, LOOP));
+        selftest::check(back != nil && back.unwrap().checked.or(false), "and the row reads it back");
         shell::undo(state);
         selftest::check(!fs::exists(side), "undo takes the sidecar away again");
         shell::redo(state);
@@ -539,6 +551,32 @@ fn sound_import(state: &mut editor::State, examples: str) {
 }
 
 // The Inspector's row built whole under `label`, or nil.
+// The first control of a fixed row; nil for no row or an empty one.
+fn first_control(row: form::Row?) -> ui::Control? {
+    if row == nil {
+        return nil;
+    }
+    let controls = row.unwrap().controls;
+    if controls.len() == 0 {
+        return nil;
+    }
+    controls[0]
+}
+
+// What a node's text is shaped with; none for a node that is gone.
+fn features_of(node: Node) -> any {
+    let found: any = [];
+    if node.is_valid() {
+        found = util::list_or_empty(node.widget_text.font_features);
+    }
+    found
+}
+
+// A bone's rotation; zero for one that is gone, which the caller checks.
+fn euler_of(node: Node) -> Vec3 {
+    if node.is_valid() { node.transform.rotation_euler } else { vec3(0.0, 0.0, 0.0) }
+}
+
 fn fixed_row(state: editor::State, label: str) -> form::Row? {
     for line in state.inspect.lines {
         if line.row != nil && line.row.unwrap().label.or("") == label {
@@ -571,14 +609,14 @@ fn model_material(state: &mut editor::State) {
     let had_shader = fs::exists(state.game_root + "/shaders/imported.wesl");
     documents::open_path(state, STONE_MODEL);
     inspector::refill(state);
-    let found = fixed_row(state, "Material");
-    selftest::check(viewer::model_up(state) && found != nil && found.unwrap().controls[0].text.or("").starts_with(STONE), "the model's Inspector lists its material Stone");
+    let found = first_control(fixed_row(state, "Material"));
+    selftest::check(viewer::model_up(state) && found != nil && found.unwrap().text.or("").starts_with(STONE), "the model's Inspector lists its material Stone");
     if found == nil {
         documents::close(state, documents::scene_id(STONE_MODEL));
         fs::remove(state.game_root + "/" + STONE_MODEL);
         return;
     }
-    let data = found.unwrap().controls[0].data;
+    let data = found.unwrap().data;
     let handler: fn(&mut editor::State, any, any) = data[fields::FN];
     handler(state, data, nil);
     let percents: [float] = [];
@@ -610,21 +648,29 @@ fn model_clips(state: &mut editor::State, examples: str) {
     let clips = if info == nil { [] } else { info.unwrap().clips };
     selftest::check(clips.len() == 1 && clips[0].name == SWAY && math::abs(clips[0].length - 2.0) < 1e-4, "the column's clip sway reads 2.00 s");
     let found = modelplay::player(state);
-    if !selftest::check(found != nil, "the preview has a player for the model's clips") {
+    selftest::check(found != nil, "the preview has a player for the model's clips");
+    if found == nil {
         documents::close(state, documents::scene_id(MODEL_COPY));
         fs::remove(state.game_root + "/" + MODEL_COPY);
         return;
     }
+    let player = found.unwrap();
     inspector::refill(state);
     let rows = modelplay::rows(state);
     selftest::check(rows.len() == 1 && state.viewer.model.clip == SWAY, "the Inspector lists the clip, picked ({rows.len()} rows)");
     modelplay::heard(state, { transport::ASK: transport::PLAY });
-    let mid = found.unwrap().get_node(BONE);
-    let before = mid.transform.rotation_euler;
+    if !player.is_valid() {
+        selftest::check(false, "the preview's player is live");
+        documents::close(state, documents::scene_id(MODEL_COPY));
+        fs::remove(state.game_root + "/" + MODEL_COPY);
+        return;
+    }
+    let mid = player.get_node(BONE);
+    let before = euler_of(mid);
     viewer::step(state, 0.5);
     let held = state.viewer.model;
     selftest::check(held.bar.playing && math::abs(held.bar.time - 0.5) < 1e-4 && held.bar.length == 2.0, "play runs the clip's clock over its length ({held.bar.time} / {held.bar.length})");
-    let after = mid.transform.rotation_euler;
+    let after = euler_of(mid);
     selftest::check(mid.is_valid() && before != after, "and poses the bones as it plays ({before} to {after})");
     selftest::check(!state.playing, "with the scene held");
     modelplay::heard(state, { transport::ASK: transport::PAUSE });

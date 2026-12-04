@@ -59,11 +59,16 @@ pub fn fill(host: str, groups: Groups) {
     if !row.is_valid() {
         return;
     }
-    group(row.get_node(MODES), groups.modes);
-    group(row.get_node(TOGGLES), groups.toggles);
-    fill_numbers(row.get_node(OPTIONS), groups.options);
-    group(row.get_node(VIEW), groups.view);
-    group(row.get_node(RIGHT), groups.right);
+    let modes = row.get_node(MODES);
+    let toggles = row.get_node(TOGGLES);
+    let options = row.get_node(OPTIONS);
+    let view = row.get_node(VIEW);
+    let right = row.get_node(RIGHT);
+    group(modes, groups.modes);
+    group(toggles, groups.toggles);
+    fill_numbers(options, groups.options);
+    group(view, groups.view);
+    group(right, groups.right);
 }
 
 /// Fill one group with `chips`, hidden when there are none: the viewport's
@@ -72,14 +77,24 @@ pub fn group(group: Node, chips: [Chip]) {
     if !group.is_valid() {
         return;
     }
+    group.set_visible(chips.len() > 0);
     let items: [scene::RepeatItem] = [];
     for one in chips {
         items.push(scene::RepeatItem { key: one.key, scene: CHIP_SCENE });
     }
     let nodes = scene::repeat(group, items);
-    for at in 0..chips.len() {
-        let one = chips[at];
+    let at = 0;
+    for one in chips {
+        if at < 0 || at >= nodes.len() {
+            log::warn("strip: {nodes.len()} chips made for {chips.len()}");
+            return;
+        }
         let node = nodes[at];
+        at += 1;
+        if !node.is_valid() {
+            log::warn("strip: chip {one.key} is gone");
+            return;
+        }
         if node.widget.text != one.label {
             node.widget.text = one.label;
         }
@@ -90,40 +105,49 @@ pub fn group(group: Node, chips: [Chip]) {
             node.widget_check.checked = one.on;
         }
     }
-    group.set_visible(chips.len() > 0);
 }
 
 fn fill_numbers(group: Node, numbers: [Number]) {
     if !group.is_valid() {
         return;
     }
+    group.set_visible(numbers.len() > 0);
     let items: [scene::RepeatItem] = [];
     for one in numbers {
         items.push(scene::RepeatItem { key: one.key, scene: NUMBER_SCENE });
     }
     let nodes = scene::repeat(group, items);
-    for at in 0..numbers.len() {
+    let at = 0;
+    for one in numbers {
+        if at < 0 || at >= nodes.len() {
+            log::warn("strip: {nodes.len()} fields made for {numbers.len()}");
+            return;
+        }
         let node = nodes[at];
-        if node.widget.tooltip != numbers[at].tooltip {
-            node.widget.tooltip = numbers[at].tooltip;
+        at += 1;
+        if !node.is_valid() {
+            log::warn("strip: field {one.key} is gone");
+            return;
         }
-        if node.widget_range.prefix != numbers[at].prefix {
-            node.widget_range.prefix = numbers[at].prefix;
+        if node.widget.tooltip != one.tooltip {
+            node.widget.tooltip = one.tooltip;
         }
-        if node.widget_range.suffix != numbers[at].suffix {
-            node.widget_range.suffix = numbers[at].suffix;
+        if node.widget_range.prefix != one.prefix {
+            node.widget_range.prefix = one.prefix;
         }
-        if node.widget_range.min != numbers[at].min {
-            node.widget_range.min = numbers[at].min;
+        if node.widget_range.suffix != one.suffix {
+            node.widget_range.suffix = one.suffix;
         }
-        if node.widget_range.max != numbers[at].max {
-            node.widget_range.max = numbers[at].max;
+        if node.widget_range.min != one.min {
+            node.widget_range.min = one.min;
         }
-        if node.widget_range.value != numbers[at].value {
-            node.widget_range.value = numbers[at].value;
+        if node.widget_range.max != one.max {
+            node.widget_range.max = one.max;
+        }
+        if node.widget_range.value != one.value {
+            node.widget_range.value = one.value;
         }
     }
-    group.set_visible(numbers.len() > 0);
 }
 
 /// The zoom at the far end: out, the scale (which fits), and in.

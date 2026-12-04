@@ -53,7 +53,7 @@ internal fn get() -> Service {
         }
     }
     for child in root.children() {
-        if child.has_tag(SERVICE_TAG) {
+        if child.is_valid() && child.has_tag(SERVICE_TAG) {
             let found: Service? = child.script;
             if found != nil {
                 return found.unwrap();

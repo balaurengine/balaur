@@ -48,7 +48,12 @@ fn pyramid_ground(w: world::World, c: load::Case) {
 }
 
 fn box_at_spot(w: world::World, c: load::Case, i: int) {
-    world::body(w, c.spots[i], rect(BOX, BOX));
+    let spots = c.spots;
+    if i < 0 || i >= spots.len() {
+        log::warn("cases2d: no pyramid spot {i}");
+        return;
+    }
+    world::body(w, spots[i], rect(BOX, BOX));
 }
 
 fn pyramid_base() -> int {
@@ -95,7 +100,11 @@ fn pile_walls(w: world::World, c: load::Case) {
 fn pile_body(w: world::World, c: load::Case, i: int) {
     let at = world::lattice_2d(i, vec2(30.0, 30.0), 88, vec2(-1305.0, 930.0), 0.05);
     let node = world::body(w, vec3(at.x, -at.y, 0.0), pile_shape(i % 4));
-    node.transform.rotation_euler = vec3(0.0, 0.0, random::range(-3.14159, 3.14159));
+    let turn = random::range(-3.14159, 3.14159);
+    if !node.is_valid() {
+        return;
+    }
+    node.transform.rotation_euler = vec3(0.0, 0.0, turn);
 }
 
 fn pile_shape(kind: int) -> any {
@@ -143,27 +152,48 @@ fn grid_body(w: world::World, c: load::Case, i: int) {
 }
 
 fn grid_link(w: world::World, c: load::Case, i: int) {
+    let bodies = w.bodies;
+    if i < 0 || i >= bodies.len() {
+        log::warn("cases2d: no body {i} to link");
+        return;
+    }
+    let body = bodies[i];
     let col = i % COLS;
     let row = i / COLS;
     if col + 1 < COLS {
-        world::pin(w, w.bodies[i], w.bodies[i + 1], lattice_at(i), lattice_at(i + 1));
+        pin_to(w, body, i, i + 1);
     }
     if row + 1 < ROWS {
-        world::pin(w, w.bodies[i], w.bodies[i + COLS], lattice_at(i), lattice_at(i + COLS));
+        pin_to(w, body, i, i + COLS);
     }
     if row == 0 {
-        world::pin(w, w.bodies[i], w.anchor, lattice_at(i), anchor_at());
+        world::pin(w, body, w.anchor, lattice_at(i), anchor_at());
     }
+}
+
+fn pin_to(w: world::World, body: Node, i: int, other: int) {
+    let bodies = w.bodies;
+    if other < 0 || other >= bodies.len() {
+        log::warn("cases2d: no body {other} to pin {i} to");
+        return;
+    }
+    world::pin(w, body, bodies[other], lattice_at(i), lattice_at(other));
 }
 
 fn grid_extra(w: world::World, c: load::Case) -> any {
     let worst = 0.0;
-    for i in 0..w.bodies.len() {
-        let p = w.bodies[i].transform.position;
+    let i = 0;
+    for body in w.bodies {
+        if !body.is_valid() {
+            log::warn("cases2d: body {i} of the grid is gone");
+            break;
+        }
+        let p = body.transform.position;
         let moved = world::distance(vec3(p.x, p.y, 0.0), lattice_at(i));
         if moved > worst {
             worst = moved;
         }
+        i += 1;
     }
     { "displacement_max": worst }
 }
@@ -205,12 +235,20 @@ fn smash_shot(w: world::World, c: load::Case) {
     let ox = -0.5 * ((SMASH_COLUMNS - 1) as float) * BOX;
     let shot = world::body(w, vec3(ox - 900.0, (SMASH_ROWS as float) * BOX * 0.5, 0.0),
         { KIND: CIRCLE, RADIUS: 40.0 });
-    shot.patch_component(BODY2D, {
+    if !shot.is_valid() {
+        log::warn("cases2d: the smash's shot was not made");
+        return;
+    }
+    let tuned = shot.patch_component(BODY2D, {
         "mass": 800.0,
         "gravity_scale": 0.0,
         "continuous_collision": true,
     });
+    // Launched whether or not the tuning took; a refusal is already logged.
     shot.body2d.set_linear_velocity(vec2(4000.0, 0.0));
+    if !tuned {
+        return;
+    }
 }
 
 fn smash_at(i: int) -> Vec3 {
@@ -223,6 +261,10 @@ fn spread(w: world::World, c: load::Case) -> any {
     let cy = 0.0;
     let counted = 0;
     for body in w.bodies {
+        if !body.is_valid() {
+            log::warn("cases2d: a body of the smash is gone");
+            continue;
+        }
         let p = body.transform.position;
         if stats::finite(p.x) && stats::finite(p.y) {
             cx += p.x;
@@ -237,6 +279,9 @@ fn spread(w: world::World, c: load::Case) -> any {
     let worst = 0.0;
     let non_finite = 0;
     for body in w.bodies {
+        if !body.is_valid() {
+            continue;
+        }
         let p = body.transform.position;
         if stats::finite(p.x) && stats::finite(p.y) {
             let far = world::distance(vec3(p.x, p.y, 0.0), vec3(cx, cy, 0.0));
@@ -272,11 +317,19 @@ fn storm_body(w: world::World, c: load::Case, i: int) {
     if i < STATICS {
         let node = world::fixed(w, scatter(),
             rect(random::range(20.0, 60.0), random::range(20.0, 60.0)));
-        node.transform.rotation_euler = vec3(0.0, 0.0, random::range(-3.14159, 3.14159));
+        let turn = random::range(-3.14159, 3.14159);
+        if !node.is_valid() {
+            return;
+        }
+        node.transform.rotation_euler = vec3(0.0, 0.0, turn);
     } else {
         let node = world::body(w, scatter(), { KIND: CIRCLE, RADIUS: random::range(10.0, 24.0) });
+        let velocity = vec2(random::range(-60.0, 60.0), random::range(-60.0, 60.0));
+        if !node.is_valid() {
+            return;
+        }
         node.body2d.gravity_scale = 0.0;
-        node.body2d.set_linear_velocity(vec2(random::range(-60.0, 60.0), random::range(-60.0, 60.0)));
+        node.body2d.set_linear_velocity(velocity);
     }
 }
 

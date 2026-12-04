@@ -71,7 +71,8 @@ fn extract(state: &mut editor::State, rel: str, name: str, target: str) -> bool 
         log::warn("{rel} could not be read for its material {name}");
         return false;
     }
-    let scene = toml::parse(made.unwrap().scene);
+    let model = made.unwrap();
+    let scene = toml::parse(model.scene);
     let block = block_of(scene, name);
     if block == nil {
         log::warn("{rel} draws nothing with the material {name}");
@@ -87,7 +88,7 @@ fn extract(state: &mut editor::State, rel: str, name: str, target: str) -> bool 
             params.remove(key);
         }
     }
-    for document in made.unwrap().documents {
+    for document in model.documents {
         let path = state.game_root + "/" + document.path;
         if !fs::exists(path) {
             folder(util::parent_directory(path));

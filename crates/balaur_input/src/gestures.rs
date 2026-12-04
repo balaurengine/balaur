@@ -11,9 +11,11 @@
 //! where two are wanted, or a desktop with no touch screen all read zero.
 
 use balaur_core::Engine;
+use balaur_script::{Effect, Module, Value};
 
 use crate::InputSnapshot;
 use crate::settings::InputConfig;
+use crate::{CENTER, DIRECTION, LONG_PRESS, PAN, PINCH, SWIPE};
 
 /// What the fingers are doing this frame, past the raw positions.
 ///
@@ -179,4 +181,64 @@ fn spread(spans: &[Span]) -> Option<(f32, (f32, f32))> {
     let distance = libm::hypotf(a.at.0 - b.at.0, a.at.1 - b.at.1);
     let center = (f32::midpoint(a.at.0, b.at.0), f32::midpoint(a.at.1, b.at.1));
     Some((distance, center))
+}
+
+/// `input.pinch`, `pan`, `swipe` and `long_press`: what the fingers are
+/// doing, past where they are. Each reads neutral with nothing happening, so
+/// a desktop and a headless run answer the same as a still screen.
+pub(crate) fn install_gesture_api(m: &mut Module<Engine>) {
+    m.describe(&[
+        (PINCH, &[], "-> Pinch", "Two fingers moving apart or together as `{ scale, center }`: `scale` above 1 is apart, measured against last frame, and `center` is the point between them. Empty with fewer than two fingers down."),
+        (PAN, &[], "() -> Vec2", "Two or more fingers moving together: the average movement since last frame, in the same pixels as `mouse_position`. Zero with fewer than two down."),
+        (SWIPE, &[], "() -> Swipe?", "A finger that travelled far enough before it lifted. Reported on the frame it lifted and never again; nil otherwise."),
+        (LONG_PRESS, &[], "() -> Vec2?", "Where a finger has been held still past `long_press_seconds`. Reported once per finger, on the frame the hold passes; nil otherwise."),
+    ]);
+    m.records(&[
+        (
+            "Pinch",
+            "{ scale: float?, center: Vec2? }",
+            "Two fingers moving apart or together since last frame, and the point between them; every field is nil with fewer than two fingers down.",
+        ),
+        (
+            "Swipe",
+            "{ direction: Vec2, speed: float }",
+            "A finger that travelled before it lifted: a unit direction and pixels per second.",
+        ),
+    ]);
+    m.function(PINCH, |eng: &Engine, ()| {
+        let Some(pinch) = eng.resource::<Gestures>().borrow().pinch() else {
+            return Ok(Value::Map(Vec::new()));
+        };
+        Ok(Value::Map(vec![
+            ("scale".to_string(), Value::Num(f64::from(pinch.scale))),
+            (
+                CENTER.to_string(),
+                Value::Vec2([pinch.center.0, pinch.center.1]),
+            ),
+        ]))
+    })
+    .effect(Effect::Reads);
+    m.function(PAN, |eng: &Engine, ()| {
+        let (x, y) = eng.resource::<Gestures>().borrow().pan();
+        Ok(Value::Vec2([x, y]))
+    })
+    .effect(Effect::Reads);
+    m.function(SWIPE, |eng: &Engine, ()| {
+        let Some(swipe) = eng.resource::<Gestures>().borrow().swipe() else {
+            return Ok(Value::Nil);
+        };
+        Ok(Value::Map(vec![
+            (
+                DIRECTION.to_string(),
+                Value::Vec2([swipe.direction.0, swipe.direction.1]),
+            ),
+            ("speed".to_string(), Value::Num(f64::from(swipe.speed))),
+        ]))
+    })
+    .effect(Effect::Reads);
+    m.function(LONG_PRESS, |eng: &Engine, ()| {
+        let held = eng.resource::<Gestures>().borrow().long_press();
+        Ok(held.map_or(Value::Nil, |(x, y)| Value::Vec2([x, y])))
+    })
+    .effect(Effect::Reads);
 }

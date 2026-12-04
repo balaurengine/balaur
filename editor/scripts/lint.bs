@@ -120,15 +120,23 @@ fn scene_findings(state: &mut editor::State) -> [Finding] {
             found.push(at(scene, 0, statuses::ERROR, "{name}: script {rel} does not exist"));
         }
         let prefab = found_node.instance();
-        if prefab != nil && !fs::exists(state.game_root + "/" + prefab.unwrap()) {
-            found.push(at(scene, 0, statuses::ERROR, "{name}: prefab {prefab.unwrap()} does not exist"));
+        if prefab != nil {
+            let prefab_rel = prefab.unwrap();
+            if !fs::exists(state.game_root + "/" + prefab_rel) {
+                found.push(at(scene, 0, statuses::ERROR, "{name}: prefab {prefab_rel} does not exist"));
+            }
         }
         for warning in util::list_or_empty(scene::warnings(found_node)) {
             found.push(at(scene, 0, WARNING, "{name}: {describe(warning)}"));
         }
-        for component in found_node.component_names() {
+        let tables: any = {};
+        let names = found_node.component_names();
+        for component in names {
+            tables[component] = util::map_or_empty(found_node.get_component(component));
+        }
+        for component in names {
             let schema = model::schema(state, component);
-            let data = util::map_or_empty(found_node.get_component(component));
+            let data = util::map_or_empty(tables[component]);
             for property in util::keys_sorted(schema) {
                 let spec = schema[property];
                 if spec[fields::TYPE].as_str() == datatypes::VARIANT {

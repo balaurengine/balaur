@@ -195,6 +195,7 @@ fn engine_api() -> balaur_bs::HostApi {
         ret,
         is_async: true,
         editor: false,
+        ..HostSignature::default()
     };
     balaur_bs::HostApi {
         functions: vec![
@@ -274,6 +275,7 @@ fn an_await_hands_back_a_string_an_array_or_an_any() {
         ret,
         is_async: true,
         editor: false,
+        ..HostSignature::default()
     };
     let api = balaur_bs::HostApi {
         functions: vec![

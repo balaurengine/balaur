@@ -2,6 +2,15 @@
 
 #[allow(dead_code, reason = "a word's only reader may sit behind a feature")]
 pub(crate) mod words {
+    /// What a host function does besides answering, as the reference says it.
+    pub(crate) mod effects {
+        pub(crate) const READS: &str = "reads";
+        pub(crate) const EXTERNAL: &str = "external";
+        pub(crate) const DRAWS: &str = "draws";
+        pub(crate) const CHANGES: &str = "changes";
+        pub(crate) const FREES: &str = "frees";
+        pub(crate) const CALLS: &str = "calls";
+    }
     pub(crate) mod builtins {
         pub(crate) const COLOR: &str = "color";
         pub(crate) const VEC2: &str = "vec2";
@@ -21,6 +30,7 @@ pub(crate) mod words {
         pub(crate) const CHILDREN: &str = "children";
         pub(crate) const COMPONENT_PROPERTY: &str = "component_property";
         pub(crate) const FREE: &str = "free";
+        pub(crate) const GET_COMPONENT: &str = "get_component";
         pub(crate) const GET_NODE: &str = "get_node";
         pub(crate) const HAS_COMPONENT: &str = "has_component";
         pub(crate) const HAS_TAG: &str = "has_tag";
@@ -85,7 +95,12 @@ pub(crate) mod words {
         pub(crate) const AS_INT: &str = "as_int";
         pub(crate) const AS_NODE: &str = "as_node";
         pub(crate) const AS_STR: &str = "as_str";
+        pub(crate) const BYTES: &str = "bytes";
         pub(crate) const CHARS: &str = "chars";
+        pub(crate) const CHAR_AT: &str = "char_at";
+        pub(crate) const CONTAINS: &str = "contains";
+        pub(crate) const ENDS_WITH: &str = "ends_with";
+        pub(crate) const FIND: &str = "find";
         pub(crate) const GET: &str = "get";
         pub(crate) const HAS: &str = "has";
         pub(crate) const INSERT: &str = "insert";
@@ -93,22 +108,35 @@ pub(crate) mod words {
         pub(crate) const KIND: &str = "kind";
         pub(crate) const LEN: &str = "len";
         pub(crate) const OR: &str = "or";
+        pub(crate) const PARSE_FLOAT: &str = "parse_float";
+        pub(crate) const PARSE_INT: &str = "parse_int";
         pub(crate) const POP: &str = "pop";
         pub(crate) const PUSH: &str = "push";
         pub(crate) const REMOVE: &str = "remove";
+        pub(crate) const REPLACE: &str = "replace";
         pub(crate) const SET: &str = "set";
+        pub(crate) const SLICE: &str = "slice";
         pub(crate) const SORTED: &str = "sorted";
         pub(crate) const SPLIT: &str = "split";
+        pub(crate) const SPLIT_ONCE: &str = "split_once";
+        pub(crate) const SPLIT_WORDS: &str = "split_words";
+        pub(crate) const STARTS_WITH: &str = "starts_with";
         pub(crate) const TEXT: &str = "text";
+        pub(crate) const TO_LOWER: &str = "to_lower";
+        pub(crate) const TO_UPPER: &str = "to_upper";
+        pub(crate) const TRIM: &str = "trim";
         pub(crate) const UNWRAP: &str = "unwrap";
         pub(crate) const VALUES: &str = "values";
         pub(crate) const VALUES_IN_ORDER: &str = "values_in_order";
+        pub(crate) const WITHOUT_MARKS: &str = "without_marks";
     }
 
     /// The methods the engine calls on a script by name, which only a `pub` one answers.
     pub(crate) mod hooks {
         pub(crate) const FIXED_UPDATE: &str = "fixed_update";
         pub(crate) const INIT: &str = "init";
+        /// The field the engine sets to the node a script sits on.
+        pub(crate) const NODE_FIELD: &str = "node";
         pub(crate) const ON: &str = "on_";
         /// What a `scroll`'s `scene_rows` tells a row its item by.
         pub(crate) const SHOW: &str = "show";

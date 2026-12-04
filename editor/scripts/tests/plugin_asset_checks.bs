@@ -29,9 +29,13 @@ pub fn plugin_asset_editor(state: &mut editor::State) {
     let host = scene::root().get_node(asseteditors::PLUGIN_HOST);
     selftest::check(host.is_valid() && host.visible(), "the plugin's host shows");
     let rows = scene::root().get_node(asseteditors::PLUGIN_HOST + "/Split/Body/Rows");
+    if !rows.is_valid() {
+        selftest::check(false, "the plugin's editor draws its rows");
+        return;
+    }
     let shown = 0;
     for row in rows.children() {
-        if row.visible() {
+        if row.is_valid() && row.visible() {
             shown += 1;
         }
     }

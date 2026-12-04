@@ -283,9 +283,14 @@ pub fn delete_clip(state: &mut editor::State) {
         log::warn("'{old}' is the library's only clip");
         return;
     }
+    let next = "";
+    for name in names {
+        if next == "" && name != old {
+            next = name;
+        }
+    }
     anim::record(state, "delete clip");
     group.remove(old);
-    let next = group.keys()[0];
     let owner = anim::player(state);
     let animation_component = anim::component(state, owner.found);
     if animation_component != nil && animation_component[anim::AUTOPLAY_KEY].as_str() == old && !anim::in_library(state) {
@@ -301,6 +306,14 @@ pub fn shown_name(state: editor::State) -> str {
     anim::clip_name(state, anim::player(state).found)
 }
 
+// The key a pick names, or nil; a pick is its track, then its key.
+fn picked_key(clip_definition: any, pick: [int]) -> any {
+    if pick.len() < 2 {
+        return nil;
+    }
+    key_at(clip_definition, pick[0], pick[1])
+}
+
 /// The key `key` of track `track`, or nil.
 pub fn key_at(clip_definition: any, track: int, key: int) -> any {
     let tracks = anim::tracks(clip_definition);
@@ -313,7 +326,7 @@ pub fn key_at(clip_definition: any, track: int, key: int) -> any {
 
 pub fn is_picked(state: editor::State, track: int, key: int) -> bool {
     for pick in state.anim.picked {
-        if pick[0] == track && pick[1] == key {
+        if pick.len() >= 2 && pick[0] == track && pick[1] == key {
             return true;
         }
     }
@@ -328,7 +341,7 @@ pub fn pick(state: &mut editor::State, track: int, key: int, adding: bool) {
     } else if is_picked(state, track, key) {
         let kept: [[int]] = [];
         for held in state.anim.picked {
-            if held[0] != track || held[1] != key {
+            if held.len() < 2 || held[0] != track || held[1] != key {
                 kept.push(held);
             }
         }
@@ -379,7 +392,7 @@ fn picks_moved(state: &mut editor::State) {
 pub fn valid_picks(state: &mut editor::State, clip_definition: any) {
     let kept: [[int]] = [];
     for pick in state.anim.picked {
-        if key_at(clip_definition, pick[0], pick[1]) != nil {
+        if picked_key(clip_definition, pick) != nil {
             kept.push(pick);
         }
     }
@@ -391,7 +404,7 @@ pub fn picked_times(state: &mut editor::State) -> [float] {
     let clip_definition = anim::definition(state);
     let out: [float] = [];
     for pick in state.anim.picked {
-        let key = key_at(clip_definition, pick[0], pick[1]);
+        let key = picked_key(clip_definition, pick);
         out.push(if key == nil { 0.0 } else { key[log_fields::TIME].as_float() });
     }
     out
@@ -406,12 +419,14 @@ pub fn move_picked(state: &mut editor::State, times: [float], delta: float) {
     }
     anim::record(state, "move keys", "timeline:move");
     let length = anim::length(clip_definition);
-    for at in 0..state.anim.picked.len() {
-        let pick = state.anim.picked[at];
-        let key = key_at(clip_definition, pick[0], pick[1]);
-        if key != nil && at < times.len() {
-            key[log_fields::TIME] = math::clamp(times[at] + delta, 0.0, length);
+    let at = 0;
+    for pick in state.anim.picked {
+        let key = picked_key(clip_definition, pick);
+        let start = times.get(at);
+        if key != nil && start != nil {
+            key[log_fields::TIME] = math::clamp(start.unwrap() + delta, 0.0, length);
         }
+        at += 1;
     }
     anim::touch(state);
 }
@@ -426,7 +441,7 @@ pub fn finish_move(state: &mut editor::State) {
     }
     let tracks = anim::tracks(clip_definition);
     for pick in state.anim.picked {
-        let key = key_at(clip_definition, pick[0], pick[1]);
+        let key = picked_key(clip_definition, pick);
         if key != nil {
             key[PICKED] = true;
         }
@@ -435,11 +450,13 @@ pub fn finish_move(state: &mut editor::State) {
     for track in 0..tracks.len() {
         let keys = sorted_keys(util::list_or_empty(tracks[track][fields::KEYS]));
         tracks[track][fields::KEYS] = keys;
-        for key in 0..keys.len() {
-            if keys[key][PICKED] != nil {
-                keys[key].remove(PICKED);
-                picked.push([track, key]);
+        let index = 0;
+        for key in keys {
+            if key[PICKED] != nil {
+                key.remove(PICKED);
+                picked.push([track, index]);
             }
+            index += 1;
         }
     }
     state.anim.picked = picked;
@@ -454,11 +471,20 @@ const PICKED: str = "_picked";
 fn sorted_keys(keys: [any]) -> [any] {
     let out: [any] = [];
     for key in keys {
-        let at = out.len();
-        while at > 0 && out[at - 1][log_fields::TIME].as_float() > key[log_fields::TIME].as_float() {
-            at -= 1;
+        let time = key[log_fields::TIME].as_float();
+        let next: [any] = [];
+        let placed = false;
+        for held in out {
+            if !placed && held[log_fields::TIME].as_float() > time {
+                next.push(key);
+                placed = true;
+            }
+            next.push(held);
         }
-        out.insert(at, key);
+        if !placed {
+            next.push(key);
+        }
+        out = next;
     }
     out
 }
@@ -506,8 +532,13 @@ pub fn copy_picked(state: &mut editor::State) {
     }
     let copied: [any] = [];
     for pick in state.anim.picked {
-        let key = util::deep(key_at(clip_definition, pick[0], pick[1]));
-        let track = tracks[pick[0]];
+        if pick.len() < 2 {
+            continue;
+        }
+        let lane = pick[0];
+        let index = pick[1];
+        let key = util::deep(key_at(clip_definition, lane, index));
+        let track = tracks[lane];
         copied.push({
             inspector_fields::TARGET: track[inspector_fields::TARGET].as_str(),
             inspector_fields::PROPERTY: track[inspector_fields::PROPERTY],
@@ -697,6 +728,10 @@ fn keyable(datatype: str) -> bool {
 
 /// The selection's `property` as it stands, as a key holds it.
 pub fn current_value(found: Node, property: str) -> any {
+    if !found.is_valid() {
+        log::warn("animedit: no node to read {property} from");
+        return nil;
+    }
     if property == animation::PROPERTY_POSITION {
         return util::xyz(found.transform.position);
     }

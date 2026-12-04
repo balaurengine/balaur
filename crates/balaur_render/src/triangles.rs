@@ -5,7 +5,7 @@ use anyhow::{Result, bail};
 use balaur_core::scene::GlobalTransform;
 use balaur_core::{Engine, entity_of};
 use balaur_geometry::mesh::MeshData;
-use balaur_script::{Module, NodeId, Value};
+use balaur_script::{Effect, Module, NodeId, Value};
 use glamx::{Mat4, Vec3};
 
 const TRIANGLES_OF: &str = "triangles_of";
@@ -94,5 +94,6 @@ pub(crate) fn install_triangles_api(m: &mut Module<Engine>) {
                     .collect(),
             ))
         },
-    );
+    )
+    .effect(Effect::Reads);
 }

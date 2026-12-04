@@ -4,6 +4,8 @@
 use editor;
 use signals;
 
+const NO_EDITOR: str = "tiles: no Editor script to answer";
+
 pub class Tiles {
     node: Node,
     editor: editor::Editor?,
@@ -35,7 +37,13 @@ impl Tiles {
     /// A chip has run its own handler by now, so what is left is to show what
     /// it changed; a card is a tile picked.
     pub fn card_clicked(_value: any, node: Node) {
-        self.editor.unwrap().tiles_pick(node.widget.text);
+        let tile = node.widget.text;
+        let editor = self.editor;
+        if editor == nil {
+            log::warn(NO_EDITOR);
+            return;
+        }
+        editor.unwrap().tiles_pick(tile);
     }
 
     pub fn refill() {
@@ -63,7 +71,12 @@ impl Tiles {
         if self.node.visible() == false {
             return;
         }
-        let view = self.editor.unwrap().tiles_fill();
+        let editor = self.editor;
+        if editor == nil {
+            log::warn(NO_EDITOR);
+            return;
+        }
+        let view = editor.unwrap().tiles_fill();
         let cards = view.items.len() > 0;
         let list = self.node.get_node("Cards");
         list.set_visible(cards);

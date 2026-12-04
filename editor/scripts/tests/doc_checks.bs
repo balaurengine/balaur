@@ -113,23 +113,27 @@ fn viewers(state: &mut editor::State) {
     }
     let from = examples.unwrap();
     let shown = [
-        ["interface/assets/cursor.png", "selftest-view.png", "Body/Main/Picture", " × "],
-        ["interface/fonts/SourceSans3-Regular.ttf", "selftest-view.ttf", "Body/Main/Sample", "Source Sans"],
-        ["sound/audio/thud.wav", "selftest-view.wav", "Body/Main/Wave", " Hz"],
+        Viewed { source: "interface/assets/cursor.png", rel: "selftest-view.png", part: "Body/Main/Picture", says: " × " },
+        Viewed { source: "interface/fonts/SourceSans3-Regular.ttf", rel: "selftest-view.ttf", part: "Body/Main/Sample", says: "Source Sans" },
+        Viewed { source: "sound/audio/thud.wav", rel: "selftest-view.wav", part: "Body/Main/Wave", says: " Hz" },
     ];
     for one in shown {
-        let rel = one[1];
-        fs::copy(from + "/" + one[0], state.game_root + "/" + rel);
+        let rel = one.rel;
+        fs::copy(from + "/" + one.source, state.game_root + "/" + rel);
         documents::open_path(state, rel);
         center::modes(state);
         // What the file is goes to the Inspector, a row a fact.
         let said: [str] = [];
         for fact in viewer::facts(state) {
+            if fact.len() < 2 {
+                selftest::check(false, "a fact of {rel} has a value ({fact})");
+                continue;
+            }
             said.push(fact[1]);
         }
         let info = util::join(said, " · ");
-        selftest::check(state.doctab == tabs::FILE && shows("Viewer") && shows("Viewer/" + one[2]), "{rel} opens in its viewer");
-        selftest::check(info.contains(one[3]), "which says what it holds ({info})");
+        selftest::check(state.doctab == tabs::FILE && shows("Viewer") && shows("Viewer/" + one.part), "{rel} opens in its viewer");
+        selftest::check(info.contains(one.says), "which says what it holds ({info})");
         documents::close(state, documents::file_id(rel));
         fs::remove(state.game_root + "/" + rel);
     }
@@ -151,9 +155,19 @@ fn looking_from(state: editor::State) -> Vec3 {
         let flat = render::camera_2d();
         return vec3(flat.center.x, flat.center.y, flat.zoom);
     }
-    scene::root().get_node(VIEW_3D).transform.position
+    let view = scene::root().get_node(VIEW_3D);
+    if !view.is_valid() {
+        selftest::check(false, "a 3D view to look from");
+        return vec3(0.0, 0.0, 0.0);
+    }
+    view.transform.position
 }
 
 fn shows(part: str) -> bool {
-    scene::root().get_node(STAGE + "/" + part).visible()
+    let found = scene::root().get_node(STAGE + "/" + part);
+    found.is_valid() && found.visible()
 }
+
+// A file a viewer opens: where the example keeps it, the copy's name, the
+// part of the viewer it shows in, and what its facts say.
+struct Viewed { source: str, rel: str, part: str, says: str }

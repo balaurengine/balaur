@@ -114,8 +114,32 @@ fn cell_rows(held: [Cell]) -> [[int]] {
     out
 }
 
-fn size(data: any) -> [float] {
-    util::list3_or(data[asset_types::SIZE], [1.0, 1.0, 1.0])
+fn size(data: any) -> Vec3 {
+    util::as_vec3(util::list3_or(data[asset_types::SIZE], [1.0, 1.0, 1.0]))
+}
+
+fn voxel(x: int, y: int, z: int) -> Cell {
+    Cell { x: x, y: y, z: z }
+}
+
+fn added(point: Vec3, step: Vec3, along: float) -> Vec3 {
+    vec3(point.x + step.x * along, point.y + step.y * along, point.z + step.z * along)
+}
+
+fn apart(first: Vec3, second: Vec3) -> float {
+    let x = first.x - second.x;
+    let y = first.y - second.y;
+    let z = first.z - second.z;
+    math::sqrt(x * x + y * y + z * z)
+}
+
+// A cell's lowest corner and its highest.
+fn cell_low(at: Cell, step: Vec3) -> Vec3 {
+    vec3((at.x as float) * step.x, (at.y as float) * step.y, (at.z as float) * step.z)
+}
+
+fn cell_high(at: Cell, step: Vec3) -> Vec3 {
+    cell_low(voxel(at.x + 1, at.y + 1, at.z + 1), step)
 }
 
 fn has_cell(held: [Cell], cell: Cell) -> bool {
@@ -127,16 +151,18 @@ fn has_cell(held: [Cell], cell: Cell) -> bool {
     false
 }
 
-// The six faces of a unit cube: the neighbour's step, then four corners
-// wound counter-clockwise seen from outside.
-fn faces() -> [[[int]]] {
+// A face of a unit cube: the neighbour's step, and four corners wound
+// counter-clockwise seen from outside.
+struct Face { side: Cell, corners: [Cell] }
+
+fn faces() -> [Face] {
     [
-        [[1, 0, 0], [1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]],
-        [[-1, 0, 0], [0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]],
-        [[0, 1, 0], [0, 1, 0], [0, 1, 1], [1, 1, 1], [1, 1, 0]],
-        [[0, -1, 0], [0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]],
-        [[0, 0, 1], [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]],
-        [[0, 0, -1], [0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]],
+        Face { side: voxel(1, 0, 0), corners: [voxel(1, 0, 0), voxel(1, 1, 0), voxel(1, 1, 1), voxel(1, 0, 1)] },
+        Face { side: voxel(-1, 0, 0), corners: [voxel(0, 0, 0), voxel(0, 0, 1), voxel(0, 1, 1), voxel(0, 1, 0)] },
+        Face { side: voxel(0, 1, 0), corners: [voxel(0, 1, 0), voxel(0, 1, 1), voxel(1, 1, 1), voxel(1, 1, 0)] },
+        Face { side: voxel(0, -1, 0), corners: [voxel(0, 0, 0), voxel(1, 0, 0), voxel(1, 0, 1), voxel(0, 0, 1)] },
+        Face { side: voxel(0, 0, 1), corners: [voxel(0, 0, 1), voxel(1, 0, 1), voxel(1, 1, 1), voxel(0, 1, 1)] },
+        Face { side: voxel(0, 0, -1), corners: [voxel(0, 0, 0), voxel(0, 1, 0), voxel(1, 1, 0), voxel(1, 0, 0)] },
     ]
 }
 
@@ -146,16 +172,15 @@ pub fn cells_mesh(data: any) -> any {
     let step = size(data);
     let positions: [[float]] = [];
     let indices: [[int]] = [];
-    for cell in held {
+    for at in held {
         for face in faces() {
-            let side = face[0];
-            if has_cell(held, Cell { x: cell.x + side[0], y: cell.y + side[1], z: cell.z + side[2] }) {
+            let side = face.side;
+            if has_cell(held, voxel(at.x + side.x, at.y + side.y, at.z + side.z)) {
                 continue;
             }
             let base = positions.len();
-            for corner in 1..5 {
-                let at = face[corner];
-                positions.push([((cell.x + at[0]) as float) * step[0], ((cell.y + at[1]) as float) * step[1], ((cell.z + at[2]) as float) * step[2]]);
+            for corner in face.corners {
+                positions.push(util::xyz(cell_low(voxel(at.x + corner.x, at.y + corner.y, at.z + corner.z), step)));
             }
             indices.push([base, base + 1, base + 2]);
             indices.push([base, base + 2, base + 3]);
@@ -172,12 +197,20 @@ pub fn corners(data: any) -> [[float]] {
     if data[fields::TYPE].as_str() == asset_types::VOXELS {
         let step = size(data);
         let out: [[float]] = [];
-        for cell in cells(data) {
-            out.push([(cell.x as float) * step[0], (cell.y as float) * step[1], (cell.z as float) * step[2]]);
-            out.push([((cell.x + 1) as float) * step[0], ((cell.y + 1) as float) * step[1], ((cell.z + 1) as float) * step[2]]);
+        for at in cells(data) {
+            out.push(util::xyz(cell_low(at, step)));
+            out.push(util::xyz(cell_high(at, step)));
         }
         return out;
     }
+    let spanned = span(data);
+    [util::xyz(spanned.low), util::xyz(spanned.high)]
+}
+
+struct Span { low: Vec3, high: Vec3 }
+
+// A heightfield's box: its first sample's corner low, its last's high.
+fn span(data: any) -> Span {
     let rows = count(data, asset_types::ROWS);
     let columns = count(data, asset_types::COLUMNS);
     let low = 0.0;
@@ -186,7 +219,7 @@ pub fn corners(data: any) -> [[float]] {
         low = math::min(low, value.as_float());
         high = math::max(high, value.as_float());
     }
-    [[sample_x(data, 0), low, sample_z(data, 0)], [sample_x(data, columns - 1), high, sample_z(data, rows - 1)]]
+    Span { low: vec3(sample_x(data, 0), low, sample_z(data, 0)), high: vec3(sample_x(data, columns - 1), high, sample_z(data, rows - 1)) }
 }
 
 // The height the surface has under `x`, `z`, read between its samples.
@@ -213,16 +246,24 @@ fn height_at(data: any, x: float, z: float) -> float? {
 /// Where the ray meets the surface, as the nearest sample's `[row, column]`
 /// and the point, or nil.
 pub fn surface_hit(data: any, ray: [[float]]) -> any {
-    let span = corners(data);
-    let reach = util::distance(ray[0], [(span[0][0] + span[1][0]) / 2.0, 0.0, (span[0][2] + span[1][2]) / 2.0]) + util::distance(span[0], span[1]);
+    if ray.len() < 2 {
+        return nil;
+    }
+    let start = ray[0];
+    let toward = ray[1];
+    let origin = util::as_vec3(start);
+    let direction = util::as_vec3(toward);
+    let bounds = span(data);
+    let middle = vec3((bounds.low.x + bounds.high.x) / 2.0, 0.0, (bounds.low.z + bounds.high.z) / 2.0);
+    let reach = apart(origin, middle) + apart(bounds.low, bounds.high);
     let step = reach / (MARCH as float);
     let was: float? = nil;
     for at in 0..(MARCH * 2) {
         let t = (at as float) * step;
-        let point = util::vector_add(ray[0], util::vector_scale(ray[1], t));
-        let ground = height_at(data, point[0], point[2]);
-        if ground != nil && point[1] <= ground.unwrap() {
-            let found = if was == nil { point } else { refine(data, ray, t - step, t) };
+        let point = added(origin, direction, t);
+        let ground = height_at(data, point.x, point.z);
+        if ground != nil && point.y <= ground.unwrap() {
+            let found = if was == nil { point } else { refine(data, origin, direction, t - step, t) };
             return sample_near(data, found);
         }
         was = ground;
@@ -231,28 +272,28 @@ pub fn surface_hit(data: any, ray: [[float]]) -> any {
 }
 
 // Halve the step the ray crossed the surface in, a few times over.
-fn refine(data: any, ray: [[float]], from: float, to: float) -> [float] {
+fn refine(data: any, origin: Vec3, direction: Vec3, from: float, to: float) -> Vec3 {
     let low = from;
     let high = to;
     for _ in 0..8 {
         let middle = (low + high) / 2.0;
-        let point = util::vector_add(ray[0], util::vector_scale(ray[1], middle));
-        let ground = height_at(data, point[0], point[2]);
-        if ground != nil && point[1] <= ground.unwrap() {
+        let point = added(origin, direction, middle);
+        let ground = height_at(data, point.x, point.z);
+        if ground != nil && point.y <= ground.unwrap() {
             high = middle;
         } else {
             low = middle;
         }
     }
-    util::vector_add(ray[0], util::vector_scale(ray[1], high))
+    added(origin, direction, high)
 }
 
-fn sample_near(data: any, point: [float]) -> any {
+fn sample_near(data: any, point: Vec3) -> any {
     let rows = count(data, asset_types::ROWS);
     let columns = count(data, asset_types::COLUMNS);
-    let column = util::int_max(0, util::int_min(columns - 1, math::round(point[0] + ((columns - 1) as float) / 2.0) as int));
-    let row = util::int_max(0, util::int_min(rows - 1, math::round(point[2] + ((rows - 1) as float) / 2.0) as int));
-    { asset_types::ROWS: row, asset_types::COLUMNS: column, asset_types::POINTS: point }
+    let column = util::int_max(0, util::int_min(columns - 1, math::round(point.x + ((columns - 1) as float) / 2.0) as int));
+    let row = util::int_max(0, util::int_min(rows - 1, math::round(point.z + ((rows - 1) as float) / 2.0) as int));
+    { asset_types::ROWS: row, asset_types::COLUMNS: column, asset_types::POINTS: util::xyz(point) }
 }
 
 /// One dab of the brush at sample `[row, column]`: what the mode does to every
@@ -285,15 +326,24 @@ pub fn dab(state: &mut editor::State, row: int, column: int) {
             }
             let fade = 1.0 - far / (radius + 0.5);
             let at = down * columns + across;
-            held[at] = shaped(mode, before, rows, columns, down, across, fade * state.geo.strength);
+            if at >= 0 && at < held.len() {
+                held[at] = shaped(mode, before, rows, columns, down, across, fade * state.geo.strength);
+            }
         }
     }
     data[asset_types::HEIGHTS] = held;
     geometry::changed(state);
 }
 
+struct Step { down: int, across: int }
+
+// A sample missing from a short list reads as flat ground, as `height` does.
+fn sample(before: [float], at: int) -> float {
+    before.get(at).or(0.0)
+}
+
 fn shaped(mode: str, before: [float], rows: int, columns: int, row: int, column: int, amount: float) -> float {
-    let now = before[row * columns + column];
+    let now = sample(before, row * columns + column);
     if mode == geometry::RAISE {
         return now + amount;
     }
@@ -302,11 +352,11 @@ fn shaped(mode: str, before: [float], rows: int, columns: int, row: int, column:
     }
     let sum = 0.0;
     let seen = 0;
-    for step in [[-1, 0], [1, 0], [0, -1], [0, 1]] {
-        let down = row + step[0];
-        let across = column + step[1];
+    for step in [Step { down: -1, across: 0 }, Step { down: 1, across: 0 }, Step { down: 0, across: -1 }, Step { down: 0, across: 1 }] {
+        let down = row + step.down;
+        let across = column + step.across;
         if down >= 0 && across >= 0 && down < rows && across < columns {
-            sum += before[down * columns + across];
+            sum += sample(before, down * columns + across);
             seen += 1;
         }
     }
@@ -344,56 +394,70 @@ fn hole(state: &mut editor::State, row: int, column: int) {
 /// Where the ray meets a cell, nearest first: the cell and the face it came
 /// in through, else the ground under the grid; nil when it meets neither.
 pub fn cell_hit(data: any, ray: [[float]]) -> any {
+    if ray.len() < 2 {
+        return nil;
+    }
+    let start = ray[0];
+    let toward = ray[1];
+    let origin = util::as_vec3(start);
+    let direction = util::as_vec3(toward);
     let step = size(data);
     let best = 1e9;
     let found: any = nil;
-    for cell in cells(data) {
-        let low = [(cell.x as float) * step[0], (cell.y as float) * step[1], (cell.z as float) * step[2]];
-        let high = [low[0] + step[0], low[1] + step[1], low[2] + step[2]];
-        let hit = box_hit(ray, low, high);
+    for at in cells(data) {
+        let hit = box_hit(origin, direction, cell_low(at, step), cell_high(at, step));
         if hit != nil && hit[0].as_float() < best {
             best = hit[0].as_float();
-            found = { geometry_fields::CELLS: [cell.x, cell.y, cell.z], asset_types::POINTS: hit[1] };
+            found = { geometry_fields::CELLS: [at.x, at.y, at.z], asset_types::POINTS: hit[1] };
         }
     }
-    if found != nil || math::abs(ray[1][1]) < 1e-6 {
+    if found != nil || math::abs(direction.y) < 1e-6 {
         return found;
     }
-    let t = -ray[0][1] / ray[1][1];
+    let t = -origin.y / direction.y;
     if t <= 0.0 {
         return nil;
     }
-    let point = util::vector_add(ray[0], util::vector_scale(ray[1], t));
-    let below = [math::floor(point[0] / step[0]) as int, -1, math::floor(point[2] / step[2]) as int];
+    let point = added(origin, direction, t);
+    let below = [math::floor(point.x / step.x) as int, -1, math::floor(point.z / step.z) as int];
     { geometry_fields::CELLS: below, asset_types::POINTS: [0, 1, 0] }
 }
 
 // The slab test: where the ray enters the box, and the outward normal of the
 // face it entered through.
-fn box_hit(ray: [[float]], low: [float], high: [float]) -> any {
-    let near = -1e9;
-    let far = 1e9;
-    let normal = [0, 0, 0];
-    for axis in 0..3 {
-        let origin = ray[0][axis];
-        let direction = ray[1][axis];
-        if math::abs(direction) < 1e-9 {
-            if origin < low[axis] || origin > high[axis] {
-                return nil;
-            }
-            continue;
-        }
-        let first = (low[axis] - origin) / direction;
-        let second = (high[axis] - origin) / direction;
-        let entering = math::min(first, second);
-        if entering > near {
-            near = entering;
-            normal = [0, 0, 0];
-            normal[axis] = if direction > 0.0 { -1 } else { 1 };
-        }
-        far = math::min(far, math::max(first, second));
+fn box_hit(start: Vec3, toward: Vec3, low: Vec3, high: Vec3) -> any {
+    let hit = Entry { near: -1e9, far: 1e9, normal: [0, 0, 0], missed: false };
+    hit = slab(hit, start.x, toward.x, low.x, high.x, [1, 0, 0]);
+    hit = slab(hit, start.y, toward.y, low.y, high.y, [0, 1, 0]);
+    hit = slab(hit, start.z, toward.z, low.z, high.z, [0, 0, 1]);
+    if hit.missed || hit.near > hit.far || hit.far < 0.0 { nil } else { [hit.near, hit.normal] }
+}
+
+// How far into the box the ray has entered, and through which face.
+struct Entry { near: float, far: float, normal: [int], missed: bool }
+
+// The slab test along one axis, `axis` its unit step.
+fn slab(hit: Entry, origin: float, direction: float, low: float, high: float, axis: [int]) -> Entry {
+    if hit.missed {
+        return hit;
     }
-    if near > far || far < 0.0 { nil } else { [near, normal] }
+    if math::abs(direction) < 1e-9 {
+        hit.missed = origin < low || origin > high;
+        return hit;
+    }
+    let first = (low - origin) / direction;
+    let second = (high - origin) / direction;
+    let entering = math::min(first, second);
+    if entering > hit.near {
+        let outward = if direction > 0.0 { -1 } else { 1 };
+        hit.near = entering;
+        hit.normal = [];
+        for step in axis {
+            hit.normal.push(step * outward);
+        }
+    }
+    hit.far = math::min(hit.far, math::max(first, second));
+    hit
 }
 
 /// Add a cell, or take one out, as one undo.
@@ -401,7 +465,7 @@ pub fn set_cell(state: &mut editor::State, cell: [int], filled: bool) {
     if cell.len() != 3 {
         return;
     }
-    let cell = Cell { x: cell[0], y: cell[1], z: cell[2] };
+    let cell = voxel(cell[0], cell[1], cell[2]);
     let data = state.geo.data;
     let held = cells(data);
     if has_cell(held, cell) == filled {
@@ -466,10 +530,8 @@ pub fn draw(state: &mut editor::State) {
     let out: [render::Line3d] = [];
     let data = state.geo.data;
     if state.geo.kind == asset_types::HEIGHTFIELD {
-        let columns = util::int_max(1, count(data, asset_types::COLUMNS));
-        let at = state.geo.pick;
         // Off the surface, the ring stays where the brush last painted.
-        let centre: any = if hit != nil { hit[asset_types::POINTS] } else if at >= 0 { [sample_x(data, at % columns), height(data, at / columns, at % columns), sample_z(data, at / columns)] } else { nil };
+        let centre: any = if hit != nil { hit[asset_types::POINTS] } else { painted(data, state.geo.pick) };
         if centre != nil {
             ring(out, data, centre, math::max(0.5, state.geo.radius), accent);
         }
@@ -496,14 +558,25 @@ pub fn draw(state: &mut editor::State) {
     render::draw_lines_3d(out);
 }
 
+// The sample at index `at` of the heights, or nil for none.
+fn painted(data: any, at: int) -> any {
+    let columns = util::int_max(1, count(data, asset_types::COLUMNS));
+    if at < 0 || columns <= 0 {
+        return nil;
+    }
+    let row = at / columns;
+    let column = at % columns;
+    [sample_x(data, column), height(data, row, column), sample_z(data, row)]
+}
+
 fn ring(out: [render::Line3d], data: any, centre: any, radius: float, ink: Color) {
-    let middle = util::list3_or(centre, [0.0, 0.0, 0.0]);
+    let middle = util::as_vec3(util::list3_or(centre, [0.0, 0.0, 0.0]));
     let previous: [float] = [];
     for at in 0..33 {
         let angle = (at as float) / 32.0 * math::TAU;
-        let x = middle[0] + math::cos(angle) * radius;
-        let z = middle[2] + math::sin(angle) * radius;
-        let ground = height_at(data, x, z).or(middle[1]);
+        let x = middle.x + math::cos(angle) * radius;
+        let z = middle.z + math::sin(angle) * radius;
+        let ground = height_at(data, x, z).or(middle.y);
         let point = [x, ground + 0.02, z];
         if previous.len() == 3 {
             geometry::line(out, previous, point, ink, 3.0);
@@ -513,18 +586,18 @@ fn ring(out: [render::Line3d], data: any, centre: any, radius: float, ink: Color
 }
 
 // A cell's twelve edges.
-fn outline(out: [render::Line3d], cell: Cell, step: [float], ink: Color) {
-    let low = [(cell.x as float) * step[0], (cell.y as float) * step[1], (cell.z as float) * step[2]];
-    let high = [low[0] + step[0], low[1] + step[1], low[2] + step[2]];
+fn outline(out: [render::Line3d], at: Cell, step: Vec3, ink: Color) {
+    let low = cell_low(at, step);
+    let high = cell_high(at, step);
     for a in [0, 1] {
         for b in [0, 1] {
-            let y = if a == 0 { low[1] } else { high[1] };
-            let z = if b == 0 { low[2] } else { high[2] };
-            geometry::line(out, [low[0], y, z], [high[0], y, z], ink, 2.0);
-            let x = if a == 0 { low[0] } else { high[0] };
-            geometry::line(out, [x, low[1], z], [x, high[1], z], ink, 2.0);
-            let y2 = if b == 0 { low[1] } else { high[1] };
-            geometry::line(out, [x, y2, low[2]], [x, y2, high[2]], ink, 2.0);
+            let y = if a == 0 { low.y } else { high.y };
+            let z = if b == 0 { low.z } else { high.z };
+            geometry::line(out, [low.x, y, z], [high.x, y, z], ink, 2.0);
+            let x = if a == 0 { low.x } else { high.x };
+            geometry::line(out, [x, low.y, z], [x, high.y, z], ink, 2.0);
+            let y2 = if b == 0 { low.y } else { high.y };
+            geometry::line(out, [x, y2, low.z], [x, y2, high.z], ink, 2.0);
         }
     }
 }
@@ -537,17 +610,19 @@ pub fn rows(state: editor::State, out: [form::Row]) {
         out.push(geometry::read_only("holes", "{util::list_or_empty(data[asset_types::HOLES]).len()}"));
         let at = state.geo.pick;
         let columns = util::int_max(1, count(data, asset_types::COLUMNS));
-        if at < 0 || at >= heights(data).len() {
+        let samples = heights(data);
+        if at < 0 || at >= samples.len() || columns <= 0 {
             out.push(form::note("paint, or click a sample to see its height"));
             return;
         }
+        let height = samples[at].as_float();
         out.push(form::heading("sample {at / columns}, {at % columns}"));
-        out.push(geometry::numbers("height", [heights(data)[at].as_float()], 0.01, on_height));
+        out.push(geometry::numbers("height", [height], 0.01, on_height));
         return;
     }
     let held = cells(data);
     out.push(geometry::read_only("cells", "{held.len()}"));
-    out.push(geometry::numbers("size", size(data), 0.01, on_size));
+    out.push(geometry::numbers("size", util::xyz(size(data)), 0.01, on_size));
     let at = state.geo.pick;
     if at < 0 || at >= held.len() {
         out.push(form::note("click a face to add a cell beside it"));
@@ -558,20 +633,33 @@ pub fn rows(state: editor::State, out: [form::Row]) {
     out.push(geometry::numbers("at", [cell.x as float, cell.y as float, cell.z as float], 0.1, on_cell));
 }
 
+// A copy, so the document is untouched until the edit has recorded it.
 fn on_height(state: &mut editor::State, _data: any, value: any) {
     let at = state.geo.pick;
-    geometry::edit(state, "set height", "height:{at}");
-    let held = heights(state.geo.data);
+    let held: [any] = [];
+    for one in heights(state.geo.data) {
+        held.push(one);
+    }
+    if at < 0 || at >= held.len() {
+        return;
+    }
     held[at] = value.as_float();
+    geometry::edit(state, "set height", "height:{at}");
     state.geo.data[asset_types::HEIGHTS] = held;
     geometry::changed(state);
 }
 
 fn on_size(state: &mut editor::State, data: any, value: any) {
-    geometry::edit(state, "set voxel size", asset_types::SIZE);
     let now = size(state.geo.data);
-    now[data[fields::COUNT].as_int()] = math::max(0.01, value.as_float());
-    state.geo.data[asset_types::SIZE] = now;
+    let length = math::max(0.01, value.as_float());
+    match data[fields::COUNT].as_int() {
+        0 => { now.x = length; },
+        1 => { now.y = length; },
+        2 => { now.z = length; },
+        _ => { return; },
+    }
+    geometry::edit(state, "set voxel size", asset_types::SIZE);
+    state.geo.data[asset_types::SIZE] = util::xyz(now);
     geometry::changed(state);
 }
 
@@ -579,11 +667,10 @@ fn on_size(state: &mut editor::State, data: any, value: any) {
 fn on_cell(state: &mut editor::State, data: any, value: any) {
     let held = cells(state.geo.data);
     let at = state.geo.pick;
-    let cell = held.get(at);
-    if cell == nil || data[fields::COUNT].kind() != types::KIND_INT {
+    if at < 0 || at >= held.len() || data[fields::COUNT].kind() != types::KIND_INT {
         return;
     }
-    let moved = cell.unwrap();
+    let moved = held[at];
     let coordinate = math::round(value.as_float()) as int;
     match data[fields::COUNT].as_int() {
         0 => { moved.x = coordinate; },
@@ -591,11 +678,11 @@ fn on_cell(state: &mut editor::State, data: any, value: any) {
         2 => { moved.z = coordinate; },
         _ => { return; },
     }
-    if has_cell(held, moved) {
+    if has_cell(held, moved) || at < 0 || at >= held.len() {
         return;
     }
-    geometry::edit(state, "move voxel", "cell:{at}");
     held[at] = moved;
+    geometry::edit(state, "move voxel", "cell:{at}");
     state.geo.data[geometry_fields::CELLS] = cell_rows(held);
     geometry::changed(state);
 }

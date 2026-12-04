@@ -19,7 +19,7 @@ use anyhow::{Result, anyhow};
 use balaur_core::Engine;
 use balaur_core::hecs::Entity;
 use balaur_core::node_api::NODE_OPS;
-use balaur_script::{Module, NodeId, Value};
+use balaur_script::{Effect, Module, NodeId, Value};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::vocabulary::{control as c, keys as k, words as w};
@@ -655,9 +655,11 @@ pub(crate) fn install(m: &mut Module<Engine>) {
             }
             Ok(changed)
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(
         PATCH,
         move |eng: &Engine, (node, patch): (NodeId, Value)| writer(eng, ops, node)?.patched(&patch),
-    );
+    )
+    .effect(Effect::Changes);
 }

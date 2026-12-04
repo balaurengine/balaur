@@ -14,12 +14,19 @@ impl Textedit {
     pub fn init() {
         let source = scene::root().get_node("Editor");
         self.editor = source.script;
+        if self.editor == nil {
+            log::warn("textedit: the Editor node has no script");
+        }
         self.open = false;
         events::listen(self.node, "textedit_changed", source);
     }
 
     pub fn on_textedit_changed(_change: any) {
-        let view = self.editor.unwrap().textedit_view();
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        let view = editor.unwrap().textedit_view();
         let field = self.node.get_node("Field");
         if view.open && !self.open {
             self.node.set_visible(true);
@@ -36,14 +43,26 @@ impl Textedit {
     }
 
     pub fn typed(value: any) {
-        self.editor.unwrap().textedit_typed(value.as_str());
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        editor.unwrap().textedit_typed(value.as_str());
     }
 
     pub fn submitted(value: any) {
-        self.editor.unwrap().textedit_submit(value.as_str());
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        editor.unwrap().textedit_submit(value.as_str());
     }
 
     pub fn blurred() {
-        self.editor.unwrap().textedit_close();
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        editor.unwrap().textedit_close();
     }
 }

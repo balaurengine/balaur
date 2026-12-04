@@ -224,6 +224,8 @@ pub(crate) mod keys {
     pub(crate) const FIRST: &str = "first";
     pub(crate) const HOST: &str = "host";
     pub(crate) const ID: &str = "id";
+    /// A scene node that is a prefab's root: the scene file it instances.
+    pub(crate) const INSTANCE: &str = "instance";
     pub(crate) const KEY: &str = "key";
     pub(crate) const KIND: &str = "kind";
     pub(crate) const LAST: &str = "last";

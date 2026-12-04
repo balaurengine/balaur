@@ -179,7 +179,7 @@ pub fn sheet_form(state: &mut editor::State, id: str, title: str, actions: [ui::
         filled.widget.width = box.width;
         filled.widget.height = box.height;
     }
-    scene::root().get_node(SHEET + "/SheetBar/Title").widget.text = title;
+    util::set_text(SHEET + "/SheetBar/Title", title);
     form::strip(SHEET + "/SheetBar/Actions", actions);
     // Shut by the asking: a screen with no sidebar leaves it alone, and one
     // that fills it shows it. Hidden, the rows beside it take the whole sheet.
@@ -192,14 +192,25 @@ pub fn sheet_form(state: &mut editor::State, id: str, title: str, actions: [ui::
 /// rows hides the sidebar.
 pub fn sheet_side(rows: [ui::Item], lit: str, query: str?) {
     let side = scene::root().get_node(SIDE);
-    side.set_visible(rows.len() > 0);
+    if !side.is_valid() {
+        log::warn("window: no sheet sidebar at {SIDE}");
+        return;
+    }
     let pages = side.get_node(PAGES);
+    let search = side.get_node(SEARCH);
+    if !pages.is_valid() || !search.is_valid() {
+        log::warn("window: the sheet's sidebar is missing its pages or search");
+        return;
+    }
+    side.set_visible(rows.len() > 0);
     pages.widget_rows.items = rows;
     pages.widget.text = lit;
-    let search = side.get_node(SEARCH);
     search.set_visible(query != nil);
-    if query != nil && search.widget.text != query.unwrap() {
-        search.widget.text = query.unwrap();
+    if query != nil {
+        let typed = query.unwrap();
+        if search.widget.text != typed {
+            search.widget.text = typed;
+        }
     }
 }
 
@@ -283,30 +294,42 @@ pub fn picker(state: &mut editor::State, options: any, rows: [ui::Item], lit: st
     let asked = options[layout_fields::WIDTH];
     let wanted = if asked == nil { style::role_size_in_pixels(state, roles::SHEET_PICKER, layout_fields::WIDTH, 520.0) } else { asked.as_float() };
     let width = math::min(wanted, math::max(screen.x - 32.0, 240.0));
+    let mark = ui::glyph(options[fields::MARK].as_str());
+    let list_height = math::min(math::max(screen.y * 0.5, 160.0), picker_rows_height(state, rows.len()));
     let filled = scene::root().get_node(PICKER);
     if !filled.is_valid() {
         return;
     }
+    let head = filled.get_node(HEAD);
+    if !head.is_valid() {
+        log::warn("window: the picker has no {HEAD}");
+        return;
+    }
+    let marked = head.get_node("Mark");
+    let query = head.get_node(QUERY);
+    let list = filled.get_node(LIST);
+    let said = filled.get_node(NOTE);
+    let apply = filled.get_node(APPLY);
+    if !marked.is_valid() || !query.is_valid() || !list.is_valid() || !said.is_valid() || !apply.is_valid() {
+        log::warn("window: the picker is missing one of its parts");
+        return;
+    }
     filled.widget_window.open = true;
     filled.widget.width = width;
-    let head = filled.get_node(HEAD);
-    head.get_node("Mark").widget.text = ui::glyph(options[fields::MARK].as_str());
-    let query = head.get_node(QUERY);
+    marked.widget.text = mark;
     let text = options[form_fields::QUERY].as_str();
     // Written only when it moved: what was just typed is already there.
     if query.widget.text != text {
         query.widget.text = text;
     }
     query.widget_field.placeholder = options[form_fields::PLACEHOLDER].as_str();
-    let list = filled.get_node(LIST);
     list.set_visible(rows.len() > 0);
     list.widget_rows.items = rows;
     list.widget.text = lit;
-    list.widget.height = math::min(math::max(screen.y * 0.5, 160.0), picker_rows_height(state, rows.len()));
-    let said = filled.get_node(NOTE);
+    list.widget.height = list_height;
     said.set_visible(note != "");
     said.widget.text = note;
-    filled.get_node(APPLY).set_visible(false);
+    apply.set_visible(false);
     // The field takes the caret the frame the picker opens, and keeps it: a
     // search box you have to click into is one you may as well not have.
     if !state.picker_focused {
@@ -318,7 +341,7 @@ pub fn picker(state: &mut editor::State, options: any, rows: [ui::Item], lit: st
 /// Show the picker's one command under its field, for a screen that types a
 /// value rather than picking a row: rename.
 pub fn picker_apply() {
-    scene::root().get_node(PICKER + "/" + APPLY).set_visible(true);
+    util::set_visible(PICKER + "/" + APPLY, true);
 }
 
 /// The centre of the picker's row `index`, in design px, as drawn; empty

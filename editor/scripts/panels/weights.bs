@@ -33,7 +33,12 @@ impl Weights {
     }
 
     pub fn pressed(_value: any, node: Node) {
-        self.editor.unwrap().weights_pressed(node.name());
+        let editor = self.editor;
+        if editor == nil {
+            log::warn("weights: the Editor node has no script");
+            return;
+        }
+        editor.unwrap().weights_pressed(node.name());
         self.refresh();
     }
 
@@ -61,6 +66,11 @@ impl Weights {
         if self.node.visible() == false {
             return;
         }
-        self.editor.unwrap().weights_fill();
+        let editor = self.editor;
+        if editor == nil {
+            log::warn("weights: the Editor node has no script");
+            return;
+        }
+        editor.unwrap().weights_fill();
     }
 }

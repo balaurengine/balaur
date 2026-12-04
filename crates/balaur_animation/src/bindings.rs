@@ -6,7 +6,7 @@
 
 use anyhow::{Result, anyhow};
 use balaur_core::{Engine, entity_of, node_api};
-use balaur_script::{Module, NodeId, Value};
+use balaur_script::{Effect, Module, NodeId, Value};
 
 use crate::ease::Easing;
 use crate::keys as k;
@@ -59,7 +59,8 @@ pub fn install_animation_api(m: &mut Module<Engine>) {
     ]);
     m.function(EASE, |_: &Engine, (name, t): (String, f32)| {
         Ok(Easing::parse(&name)?.apply(t))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(EASE_NAMES, |_: &Engine, (): ()| {
         Ok(Value::List(
             crate::ease::names()
@@ -67,7 +68,8 @@ pub fn install_animation_api(m: &mut Module<Engine>) {
                 .map(|name| Value::Str(name.to_string()))
                 .collect(),
         ))
-    });
+    })
+    .effect(Effect::Reads);
     // The words a clip, a machine and a modifier spell, so a script names
     // `animation::EASE_IN_OUT_SINE` rather than a string it can misspell.
     for (name, value) in crate::CONSTANTS.iter().flat_map(|table| table.iter()) {
@@ -95,19 +97,23 @@ fn install_machine_api(m: &mut Module<Engine>) {
     )]);
     m.function(TRAVEL, |eng: &Engine, (node, to): (NodeId, String)| {
         crate::machine::travel(eng, entity_of(node)?, &to)
-    });
+    })
+    .effect(Effect::Changes);
     m.function(JUMP, |eng: &Engine, (node, to): (NodeId, String)| {
         crate::machine::jump(eng, entity_of(node)?, &to)
-    });
+    })
+    .effect(Effect::Changes);
     m.function(
         SET_CONDITION,
         |eng: &Engine, (node, name, on): (NodeId, String, bool)| {
             crate::machine::set_condition(eng, entity_of(node)?, &name, on)
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(CURRENT_STATE, |eng: &Engine, node: NodeId| {
         Ok(crate::machine::current_state(eng, entity_of(node)?).map_or(Value::Nil, Value::text))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(BLEND, |eng: &Engine, node: NodeId| {
         Ok(
             crate::machine::blend(eng, entity_of(node)?).map_or(Value::Nil, |(from, to, gone)| {
@@ -118,7 +124,8 @@ fn install_machine_api(m: &mut Module<Engine>) {
                 ])
             }),
         )
-    });
+    })
+    .effect(Effect::Changes);
 }
 
 /// Starting, queueing and holding a clip.
@@ -182,26 +189,31 @@ fn install_transport_api(m: &mut Module<Engine>) {
             };
             player::play_blended(eng, entity, &name, blend_time, ease, from_start)
         },
-    );
+    )
+    .effect(Effect::Changes);
     // Plays once the current clip ends. A looping clip never ends, so a queue
     // behind one never drains.
     m.function(QUEUE, |eng: &Engine, (node, name): (NodeId, String)| {
         player::queue(eng, entity_of(node)?, &name);
         Ok(())
-    });
+    })
+    .effect(Effect::Changes);
     // Stopping is not pausing: `current_clip` goes nil and `resume` cannot revive it.
     m.function(STOP, |eng: &Engine, node: NodeId| {
         player::stop(eng, entity_of(node)?);
         Ok(())
-    });
+    })
+    .effect(Effect::Changes);
     m.function(PAUSE, |eng: &Engine, node: NodeId| {
         player::pause(eng, entity_of(node)?);
         Ok(())
-    });
+    })
+    .effect(Effect::Changes);
     m.function(RESUME, |eng: &Engine, node: NodeId| {
         player::resume(eng, entity_of(node)?);
         Ok(())
-    });
+    })
+    .effect(Effect::Changes);
     // A clip of this node's own, from a definition table: the same shape a
     // scene file writes inline, and cached by its content like one.
     m.function(
@@ -209,7 +221,8 @@ fn install_transport_api(m: &mut Module<Engine>) {
         |eng: &Engine, (node, name, body): (NodeId, String, Value)| {
             player::add_clip(eng, entity_of(node)?, &name, node_api::to_toml(&body)?)
         },
-    );
+    )
+    .effect(Effect::Changes);
 }
 
 /// Where the playhead is, and what it just did.
@@ -225,15 +238,18 @@ fn install_playhead_api(m: &mut Module<Engine>) {
     m.function(SEEK, |eng: &Engine, (node, time): (NodeId, f32)| {
         player::seek(eng, entity_of(node)?, time);
         Ok(())
-    });
+    })
+    .effect(Effect::Changes);
     // The clip playing or paused on this node, or nil once it has ended.
     m.function(CURRENT_CLIP, |eng: &Engine, node: NodeId| {
         Ok(player::current_clip(eng, entity_of(node)?))
-    });
+    })
+    .effect(Effect::Reads);
     // Seconds of playback since the current clip started, before wrapping.
     m.function(TIME, |eng: &Engine, node: NodeId| {
         Ok(player::time(eng, entity_of(node)?))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(IS_PLAYING, |eng: &Engine, node: NodeId| {
         let state = eng.resource::<crate::AnimationState>();
         let advancing = state
@@ -242,7 +258,8 @@ fn install_playhead_api(m: &mut Module<Engine>) {
             .get(&entity_of(node)?)
             .is_some_and(|p| p.playing);
         Ok(advancing)
-    });
+    })
+    .effect(Effect::Reads);
     // The clip that ended on this node last frame, and nil every other frame.
     // The polling half of `on_animation_finished`, for a script that would
     // rather ask than define a method.
@@ -296,11 +313,13 @@ fn install_tween_api(m: &mut Module<Engine>) {
             entity_of(node)?,
             &balaur_core::node_api::to_toml(&spec)?,
         )
-    });
+    })
+    .effect(Effect::Changes);
     m.function(STOP_TWEEN, |eng: &Engine, handle: i64| {
         tween::stop(eng, tween_id(handle)?);
         Ok(())
-    });
+    })
+    .effect(Effect::Changes);
     // Whether a tween handle still names something going. A handle whose
     // tween has finished, been stopped, or died with its node names nothing,
     // and answers false.
@@ -312,7 +331,8 @@ fn install_tween_api(m: &mut Module<Engine>) {
             .get(&tween_id(handle)?)
             .is_some_and(|t| t.running);
         Ok(going)
-    });
+    })
+    .effect(Effect::Reads);
 }
 
 fn tween_id(handle: i64) -> Result<TweenId> {

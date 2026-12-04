@@ -625,27 +625,43 @@ pub fn tools_box(side: str) -> ui::Rect? {
 
 // The tabs the row has room for, the active one lit, then the rest under "+N".
 fn tab_row(state: &mut editor::State, tokens: any, side: str, dock: any) {
+    let shown: [any] = shown_tabs(state, side);
     let row = scene::root().get_node(head_of(side));
     if !row.is_valid() {
         return;
     }
     // A fold hid it (`hide_tabs`); the dock opening again is what brings it back.
     row.set_visible(true);
-    let shown: [any] = shown_tabs(state, side);
     let items: [scene::RepeatItem] = [];
     for id in shown {
         items.push(scene::RepeatItem { key: id.as_str(), scene: TAB_SCENE });
     }
     let tiles = scene::repeat(row.get_node(TABS), items);
-    for index in 0..shown.len() {
-        let id = shown[index].as_str();
+    let index = 0;
+    for tile in tiles {
+        let listed = shown.get(index);
+        index += 1;
+        if listed == nil {
+            continue;
+        }
+        let id = listed.unwrap().as_str();
         let active = dock[dock_fields::ACTIVE] == id;
-        let tile = tiles[index];
-        tile.widget.role = if active { roles::TILE_TAB_PRIMARY } else { roles::TILE_TAB };
+        let label = tab_label(state, id).as_str();
+        let name = panel(state, id)[fields::NAME];
+        if !tile.is_valid() {
+            log::warn("docks: tab '{id}' has no tile");
+            continue;
+        }
         let pick = tile.get_node(PICK);
-        pick.widget.text = tab_label(state, id).as_str();
+        let close = tile.get_node(CLOSE);
+        if !pick.is_valid() || !close.is_valid() {
+            log::warn("docks: tab '{id}' lacks its {PICK} or {CLOSE}");
+            continue;
+        }
+        tile.widget.role = if active { roles::TILE_TAB_PRIMARY } else { roles::TILE_TAB };
+        pick.widget.text = label;
         pick.widget_check.checked = active;
-        tile.get_node(CLOSE).widget.tooltip = "Close {panel(state, id)[fields::NAME]}";
+        close.widget.tooltip = "Close {name}";
     }
     let hidden: [str] = [];
     for id in dock[dock_fields::TABS] {
@@ -653,7 +669,11 @@ fn tab_row(state: &mut editor::State, tokens: any, side: str, dock: any) {
             hidden.push(panel(state, id.as_str())[fields::NAME].as_str());
         }
     }
-    let more = row.get_node(MORE);
+    let more = scene::root().get_node(head_of(side) + "/" + MORE);
+    if !more.is_valid() {
+        log::warn("docks: the {side} tab row lacks {MORE}");
+        return;
+    }
     more.set_visible(hidden.len() > 0);
     more.widget.text = "+{hidden.len()}";
     more.widget_menu.options = hidden;
@@ -731,9 +751,17 @@ pub fn shown_tabs(state: &mut editor::State, side: str) -> [any] {
     }
     let start = end;
     let used = end_width.unwrap();
-    while start > 0 && used + widths[start - 1] <= room {
+    while start > 0 {
+        let before = widths.get(start - 1);
+        if before == nil {
+            break;
+        }
+        let width = before.unwrap();
+        if used + width > room {
+            break;
+        }
         start -= 1;
-        used += widths[start];
+        used += width;
     }
     let out: [any] = [];
     for index in start..end + 1 {
@@ -808,7 +836,8 @@ fn open_icon(side: str) -> str {
 
 /// Whether a dock's tab row is showing.
 pub fn tabs_showing(side: str) -> bool {
-    scene::root().get_node(head_of(side)).visible()
+    let row = scene::root().get_node(head_of(side));
+    row.is_valid() && row.visible()
 }
 
 /// Whether a dock is down to its rail: folded away, or emptied of every tab.
@@ -841,8 +870,12 @@ pub fn fill(state: &mut editor::State, side: str) -> str {
     tab_row(state, tokens, side, dock);
     let mark = scene::root().get_node(tail_of(side) + "/" + EXPAND);
     let expanded = state.expanded == side;
-    mark.widget_button.icon = if expanded { glyphs::CORNERS_IN } else { glyphs::CORNERS_OUT };
-    mark.widget.tooltip = if expanded { "Restore" } else { "Expand" };
+    if mark.is_valid() {
+        mark.widget_button.icon = if expanded { glyphs::CORNERS_IN } else { glyphs::CORNERS_OUT };
+        mark.widget.tooltip = if expanded { "Restore" } else { "Expand" };
+    } else {
+        log::warn("docks: the {side} dock lacks its {EXPAND} mark");
+    }
     body(state, dock[dock_fields::ACTIVE].as_str());
     shown_panel(state, side, dock)
 }

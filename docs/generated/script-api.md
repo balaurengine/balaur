@@ -7,6 +7,8 @@ engine rather than the source, so derived constants are included and this
 cannot drift from what scripts actually see. A node's own operations are
 the `node` module's, called on the node: `self.node.add_tag("hit")`.
 
+Effect is what a call does besides answering, which `balaur check` keeps facts across: `reads` and `external` change nothing a script holds, `draws` changes how nodes look, `changes` writes nodes but frees none, `frees` may free nodes, and `calls` may run script code.
+
 Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `steam`, are on [their own page](steam-api.md).
 
 | Module | Functions | Constants |
@@ -81,13 +83,13 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 
 Clip playback on a node's `animation` component: play, pause, seek and query. `tween` builds a short clip from a table of steps and returns a handle.
 
-| Function | Signature |
-| --- | --- |
-| `ease` | `(str, float) -> float` |
-| `ease_names` | `() -> [str]` |
-| `is_tween_running` | `(int) -> bool` |
-| `stop_tween` | `(int)` |
-| `tween` | `(Node, animation::Tween) -> int` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `ease` | `(str, float) -> float` | reads |
+| `ease_names` | `() -> [str]` | reads |
+| `is_tween_running` | `(int) -> bool` | reads |
+| `stop_tween` | `(int)` | changes |
+| `tween` | `(Node, animation::Tween) -> int` | changes |
 
 Called on a node's component: `animation`, `state_machine`. See [components](components.md).
 
@@ -126,16 +128,16 @@ Called on a node's component: `animation`, `state_machine`. See [components](com
 
 Apple services beyond `platform.*`: Game Center `identity`, Sign in with Apple, Game Center's screens. Calls answer `task::wait` on a later tick as a map whose `kind` is an `EVENT_*` constant. What arrives unasked is the `apple_event` event, `events::listen(node, "apple_event")`: an invite, an iCloud change. A link that opened the game is `url_opened` on `platform_event`. Notifications are `platform.notify`, push `platform.register_for_push`, and purchases `platform.purchase` and the rest.
 
-| Function | Signature |
-| --- | --- |
-| `access_point` | `(bool, apple::AccessPointOptions?) -> bool` |
-| `available` | `() -> bool` |
-| `credential_state` | `(str) -> int` |
-| `identity` | `() -> int` |
-| `listen_for_cloud_changes` | `() -> bool` |
-| `listen_for_invites` | `() -> bool` |
-| `show_dashboard` | `(apple::ShowDashboardOptions?) -> int` |
-| `sign_in` | `() -> int` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `access_point` | `(bool, apple::AccessPointOptions?) -> bool` | calls |
+| `available` | `() -> bool` | calls |
+| `credential_state` | `(str) -> int` | calls |
+| `identity` | `() -> int` | calls |
+| `listen_for_cloud_changes` | `() -> bool` | calls |
+| `listen_for_invites` | `() -> bool` | calls |
+| `show_dashboard` | `(apple::ShowDashboardOptions?) -> int` | calls |
+| `sign_in` | `() -> int` | calls |
 
 **Constants** (9):
 
@@ -155,42 +157,42 @@ Apple services beyond `platform.*`: Game Center `identity`, Sign in with Apple, 
 
 Asset definitions by reference: a project path, `file#entry` for one entry, `#id` for a scene block, or `id://<id>` from `assets/index.toml`. A script gets the definition table.
 
-| Function | Signature |
-| --- | --- |
-| `directory` | `(str) -> str` |
-| `exists` | `(str) -> bool` |
-| `invalidate` | `()` |
-| `kind_of` | `(str) -> str` |
-| `load` | `(str) -> any` |
-| `reload` | `(str)` |
-| `rename` | `(str, str) -> [str]` |
-| `save` | `(str, any)` |
-| `schema` | `(str) -> any` |
-| `types` | `() -> [assets::AssetType]` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `directory` | `(str) -> str` | reads |
+| `exists` | `(str) -> bool` | reads |
+| `invalidate` | `()` | calls |
+| `kind_of` | `(str) -> str` | reads |
+| `load` | `(str) -> any` | external |
+| `reload` | `(str)` | calls |
+| `rename` | `(str, str) -> [str]` | calls |
+| `save` | `(str, any)` | external |
+| `schema` | `(str) -> any` | reads |
+| `types` | `() -> [assets::AssetType]` | reads |
 
 ## `audio`
 
 Sound playback: `play` starts a node's `sound` component and returns a handle that `is_playing` takes; `seek` and `skip` move it, and the node's `sound` properties change it as it plays. `play_file` plays a file on a node of its own, from a `position` heard from the `listener` when given one. A node's `sound` announces `sound_finished` (`EVENT_SOUND_FINISHED`) with the handle when it plays out. `devices` lists the outputs `[audio] device` can name.
 
-| Function | Signature |
-| --- | --- |
-| `bus_effects` | `(str) -> audio::BusEffects?` |
-| `bus_limit` | `(str) -> audio::BusLimit?` |
-| `bus_volume_linear` | `(str) -> float` |
-| `buses` | `() -> [str]` |
-| `device_ready` | `() -> bool` |
-| `devices` | `() -> [str]` |
-| `distance_gain` | `(int) -> float?` |
-| `emitter_position` | `(int) -> Vec3?` |
-| `file_info` | `(str) -> audio::FileInfo?` |
-| `file_peaks` | `(str, int) -> [[float]]?` |
-| `is_playing` | `(int) -> bool` |
-| `listener_position` | `() -> Vec3` |
-| `pan` | `(int) -> float?` |
-| `play_file` | `(str, audio::PlayFileOptions?) -> Node` |
-| `set_bus_volume_linear` | `(str, float)` |
-| `set_emitter_position` | `(int, Vec3)` |
-| `stop_all` | `()` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `bus_effects` | `(str) -> audio::BusEffects?` | reads |
+| `bus_limit` | `(str) -> audio::BusLimit?` | reads |
+| `bus_volume_linear` | `(str) -> float` | reads |
+| `buses` | `() -> [str]` | reads |
+| `device_ready` | `() -> bool` | reads |
+| `devices` | `() -> [str]` | reads |
+| `distance_gain` | `(int) -> float?` | reads |
+| `emitter_position` | `(int) -> Vec3?` | reads |
+| `file_info` | `(str) -> audio::FileInfo?` | reads |
+| `file_peaks` | `(str, int) -> [[float]]?` | reads |
+| `is_playing` | `(int) -> bool` | reads |
+| `listener_position` | `() -> Vec3` | reads |
+| `pan` | `(int) -> float?` | external |
+| `play_file` | `(str, audio::PlayFileOptions?) -> Node` | calls |
+| `set_bus_volume_linear` | `(str, float)` | external |
+| `set_emitter_position` | `(int, Vec3)` | external |
+| `stop_all` | `()` | external |
 
 Called on a node's component: `sound`. See [components](components.md).
 
@@ -204,14 +206,14 @@ Called on a node's component: `sound`. See [components](components.md).
 
 The page a browser build runs in; off the web every query answers nil. A parent-frame message is the `browser_event` event: `events::listen(node, "browser_event")`, heard as `on_browser_event(payload)`.
 
-| Function | Signature |
-| --- | --- |
-| `hardware_concurrency` | `() -> int?` |
-| `location` | `() -> str?` |
-| `post_message` | `(any) -> bool` |
-| `replace_location` | `(str) -> bool` |
-| `user_agent` | `() -> str?` |
-| `visible` | `() -> bool` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `hardware_concurrency` | `() -> int?` | calls |
+| `location` | `() -> str?` | calls |
+| `post_message` | `(any) -> bool` | calls |
+| `replace_location` | `(str) -> bool` | calls |
+| `user_agent` | `() -> str?` | calls |
+| `visible` | `() -> bool` | calls |
 
 ## `component`
 
@@ -250,17 +252,17 @@ The page a browser build runs in; off the web every query answers nil. A parent-
 
 Breakpoints, pausing a script and resuming it. The editor's Debugger dock and the Debug Adapter Protocol server drive the same machinery. The editor has this module; a game's runtime does not.
 
-| Function | Signature |
-| --- | --- |
-| `break_on_error` | `() -> bool` |
-| `breakpoints` | `(str) -> [int]` |
-| `request_break` | `()` |
-| `resume` | `(str?)` |
-| `scope` | `() -> Node` |
-| `set_break_on_error` | `(bool)` |
-| `set_breakpoints` | `(str, [int]) -> [int]` |
-| `set_scope` | `(Node?)` |
-| `stop_location` | `() -> debugger::Stop?` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `break_on_error` | `() -> bool` | calls |
+| `breakpoints` | `(str) -> [int]` | calls |
+| `request_break` | `()` | calls |
+| `resume` | `(str?)` | calls |
+| `scope` | `() -> Node` | calls |
+| `set_break_on_error` | `(bool)` | calls |
+| `set_breakpoints` | `(str, [int]) -> [int]` | calls |
+| `set_scope` | `(Node?)` | calls |
+| `stop_location` | `() -> debugger::Stop?` | calls |
 
 Every function here is the editor's, called only from a script of the editor, or one under a game's or an addon's `editor/` folder. A game's runtime does not have them, and `balaur check` refuses a call from any other file.
 
@@ -277,14 +279,14 @@ Every function here is the editor's, called only from a script of the editor, or
 
 The projects a game imports whole under `deps/<alias>/`, declared in `[dependencies]`. An installed dependency is read-only: `fs.*` and `assets.save` refuse to write into one. A relative path a dependency's script builds reads from that dependency's own folder. Every runtime has `list` and `of`; the verbs that write a project are the editor's.
 
-| Function | Signature |
-| --- | --- |
-| `add_path` | `(str, str, str)` |
-| `install` | `(str)` |
-| `list` | `() -> [dependency::Dependency]` |
-| `make_local` | `(str, str) -> [str]` |
-| `move_into` | `([str], str) -> [str]` |
-| `of` | `(str) -> str?` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `add_path` | `(str, str, str)` | calls |
+| `install` | `(str)` | calls |
+| `list` | `() -> [dependency::Dependency]` | calls |
+| `make_local` | `(str, str) -> [str]` | calls |
+| `move_into` | `([str], str) -> [str]` | calls |
+| `of` | `(str) -> str?` | calls |
 
 `add_path`, `install`, `make_local`, `move_into` are the editor's, called only from a script of the editor, or one under a game's or an addon's `editor/` folder. A game's runtime does not have them, and `balaur check` refuses a call from any other file.
 
@@ -292,14 +294,14 @@ The projects a game imports whole under `deps/<alias>/`, declared in `[dependenc
 
 What a phone lends a game beyond the store: its motor, the share sheet, the photo picker and the store's review prompt. A call that answers does so through `task::wait` with a map whose `kind` is `shared`, `picked`, `done`, `cancelled`, `error` or `unsupported`, each an `EVENT_*` constant. `platform::is_available` says which of them work here. A test answers `share`, `pick_photo` and `request_review` from the file `BALAUR_STAND_INS` names.
 
-| Function | Signature |
-| --- | --- |
-| `haptic` | `(str)` |
-| `pick_photo` | `() -> int` |
-| `power` | `() -> device::Power` |
-| `request_review` | `() -> int` |
-| `share` | `(device::ShareOptions) -> int` |
-| `vibrate` | `(float)` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `haptic` | `(str)` | calls |
+| `pick_photo` | `() -> int` | calls |
+| `power` | `() -> device::Power` | calls |
+| `request_review` | `() -> int` | calls |
+| `share` | `(device::ShareOptions) -> int` | calls |
+| `vibrate` | `(float)` | calls |
 
 **Constants** (13):
 
@@ -323,75 +325,75 @@ What a phone lends a game beyond the store: its motor, the share sheet, the phot
 
 Bytes to base64 text and back, and UTF-8 bytes back to text.
 
-| Function | Signature |
-| --- | --- |
-| `base64` | `([int]) -> str` |
-| `from_base64` | `(str) -> [int]` |
-| `from_utf8` | `([int]) -> str?` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `base64` | `([int]) -> str` | calls |
+| `from_base64` | `(str) -> [int]` | calls |
+| `from_utf8` | `([int]) -> str?` | calls |
 
 ## `engine`
 
 The running app: its clock, command-line `args`, `user_data_dir`, loaded `plugins` and `quit`.
 
-| Function | Signature |
-| --- | --- |
-| `args` | `() -> [str]` |
-| `dark_mode` | `() -> bool` |
-| `delta` | `() -> float` |
-| `device_id` | `() -> str` |
-| `environment` | `(str) -> str?` |
-| `focused` | `() -> bool` |
-| `function_costs` | `() -> [engine::FunctionCost]` |
-| `hold_quit` | `()` |
-| `memory` | `() -> engine::Memory?` |
-| `open_url` | `(str)` |
-| `paused` | `() -> bool` |
-| `plugin_version` | `(str) -> str?` |
-| `plugins` | `() -> [str]` |
-| `prefers_reduced_motion` | `() -> bool` |
-| `quit` | `(int?)` |
-| `reload_scripts` | `([str]) -> str` |
-| `reveal` | `(str)` |
-| `script_costs` | `() -> [engine::ScriptCost]` |
-| `set_content_root` | `(str)` |
-| `set_paused` | `(bool)` |
-| `set_script_profiling` | `(bool)` |
-| `set_time_scale` | `(float)` |
-| `target` | `() -> engine::Target` |
-| `tick` | `() -> int` |
-| `tick_hz` | `() -> int` |
-| `time` | `() -> float` |
-| `time_scale` | `() -> float` |
-| `time_zone` | `() -> str?` |
-| `timings` | `() -> engine::Timings?` |
-| `unix_time` | `() -> float` |
-| `user_data_directory` | `() -> str` |
-| `user_data_directory_of` | `(str) -> str` |
-| `utc_offset` | `(float) -> int` |
-| `watch` | `(str, [str]) -> bool` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `args` | `() -> [str]` | reads |
+| `dark_mode` | `() -> bool` | reads |
+| `delta` | `() -> float` | reads |
+| `device_id` | `() -> str` | reads |
+| `environment` | `(str) -> str?` | reads |
+| `focused` | `() -> bool` | reads |
+| `function_costs` | `() -> [engine::FunctionCost]` | reads |
+| `hold_quit` | `()` | external |
+| `memory` | `() -> engine::Memory?` | reads |
+| `open_url` | `(str)` | external |
+| `paused` | `() -> bool` | reads |
+| `plugin_version` | `(str) -> str?` | reads |
+| `plugins` | `() -> [str]` | reads |
+| `prefers_reduced_motion` | `() -> bool` | reads |
+| `quit` | `(int?)` | external |
+| `reload_scripts` | `([str]) -> str` | calls |
+| `reveal` | `(str)` | external |
+| `script_costs` | `() -> [engine::ScriptCost]` | reads |
+| `set_content_root` | `(str)` | calls |
+| `set_paused` | `(bool)` | external |
+| `set_script_profiling` | `(bool)` | external |
+| `set_time_scale` | `(float)` | external |
+| `target` | `() -> engine::Target` | reads |
+| `tick` | `() -> int` | reads |
+| `tick_hz` | `() -> int` | reads |
+| `time` | `() -> float` | reads |
+| `time_scale` | `() -> float` | reads |
+| `time_zone` | `() -> str?` | reads |
+| `timings` | `() -> engine::Timings?` | reads |
+| `unix_time` | `() -> float` | reads |
+| `user_data_directory` | `() -> str` | reads |
+| `user_data_directory_of` | `(str) -> str` | reads |
+| `utc_offset` | `(float) -> int` | reads |
+| `watch` | `(str, [str]) -> bool` | external |
 
 ## `events`
 
 Named events between scripts. A node hears its own events, and after `listen` another node's, as its `on_<name>(payload, source)` method; `node.emit` and `events.emit` send one.
 
-| Function | Signature |
-| --- | --- |
-| `emit` | `(str, any)` |
-| `listen` | `(Node, str, Node?)` |
-| `next` | `(str, Node?) -> int` |
-| `stop_listening` | `(Node, str, Node?)` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `emit` | `(str, any)` | calls |
+| `listen` | `(Node, str, Node?)` | calls |
+| `next` | `(str, Node?) -> int` | calls |
+| `stop_listening` | `(Node, str, Node?)` | calls |
 
 ## `export`
 
 Exports the project being edited. `targets` lists what this install can build; `start` runs one off the frame and reports as the `export_event` event: `events::listen(node, "export_event")`, heard as `on_export_event`, as each export starts, finishes or fails.
 
-| Function | Signature |
-| --- | --- |
-| `output` | `(str) -> str` |
-| `preview` | `(str, str) -> export::Preview?` |
-| `running_count` | `() -> int` |
-| `start` | `(str, export::StartOptions?) -> bool` |
-| `targets` | `() -> [export::Target]` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `output` | `(str) -> str` | calls |
+| `preview` | `(str, str) -> export::Preview?` | calls |
+| `running_count` | `() -> int` | calls |
+| `start` | `(str, export::StartOptions?) -> bool` | calls |
+| `targets` | `() -> [export::Target]` | calls |
 
 Every function here is the editor's, called only from a script of the editor, or one under a game's or an addon's `editor/` folder. A game's runtime does not have them, and `balaur check` refuses a call from any other file.
 
@@ -399,13 +401,13 @@ Every function here is the editor's, called only from a script of the editor, or
 
 Projects kept on Forge, for the editor's pickers, and adding one to a game as a dependency. `balaur add` and `balaur fetch` are the same code. `BALAUR_FORGE` names the Forge and `BALAUR_FORGE_TOKEN` reads private projects.
 
-| Function | Signature |
-| --- | --- |
-| `add` | `(str, str) -> bool` |
-| `copy` | `(str, str) -> bool` |
-| `fetch` | `(str, bool) -> bool` |
-| `search` | `(str, str) -> bool` |
-| `url` | `() -> str` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `add` | `(str, str) -> bool` | calls |
+| `copy` | `(str, str) -> bool` | calls |
+| `fetch` | `(str, bool) -> bool` | calls |
+| `search` | `(str, str) -> bool` | calls |
+| `url` | `() -> str` | calls |
 
 Every function here is the editor's, called only from a script of the editor, or one under a game's or an addon's `editor/` folder. A game's runtime does not have them, and `balaur check` refuses a call from any other file.
 
@@ -413,59 +415,59 @@ Every function here is the editor's, called only from a script of the editor, or
 
 Files on disk, project-relative unless the path is absolute. In a packed build `read`, `exists` and `list` reach what the pack holds.
 
-| Function | Signature |
-| --- | --- |
-| `copy` | `(str, str)` |
-| `create_directory` | `(str)` |
-| `exists` | `(str) -> bool` |
-| `list` | `(str) -> [fs::Entry]` |
-| `modified_time` | `(str) -> float?` |
-| `read` | `(str) -> str?` |
-| `remove` | `(str) -> bool` |
-| `rename` | `(str, str)` |
-| `size` | `(str) -> int?` |
-| `write` | `(str, str, fs::WriteOptions?)` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `copy` | `(str, str)` | external |
+| `create_directory` | `(str)` | external |
+| `exists` | `(str) -> bool` | reads |
+| `list` | `(str) -> [fs::Entry]` | reads |
+| `modified_time` | `(str) -> float?` | reads |
+| `read` | `(str) -> str?` | reads |
+| `remove` | `(str) -> bool` | external |
+| `rename` | `(str, str)` | external |
+| `size` | `(str) -> int?` | reads |
+| `write` | `(str, str, fs::WriteOptions?)` | external |
 
 ## `geometry2d`
 
 Polygons on the plane as lists of `Vec2` points in outline order: triangulation, booleans, hulls and containment. Every answer is identical on every platform.
 
-| Function | Signature |
-| --- | --- |
-| `area` | `([Vec2]) -> float` |
-| `contains` | `([Vec2], Vec2) -> bool` |
-| `convex_decomposition` | `([Vec2], geometry2d::DecompositionOptions?) -> [[Vec2]]` |
-| `convex_hull` | `([Vec2]) -> [Vec2]` |
-| `difference` | `([Vec2], [Vec2], geometry2d::BooleanOptions?) -> [[[Vec2]]]` |
-| `fill` | `([Vec2]) -> geometry2d::Fill` |
-| `intersection` | `([Vec2], [Vec2], geometry2d::BooleanOptions?) -> [[[Vec2]]]` |
-| `is_clockwise` | `([Vec2]) -> bool` |
-| `segments_intersect` | `(Vec2, Vec2, Vec2, Vec2) -> Vec2?` |
-| `symmetric_difference` | `([Vec2], [Vec2], geometry2d::BooleanOptions?) -> [[[Vec2]]]` |
-| `triangulate` | `([Vec2]) -> [[int]]` |
-| `union` | `([Vec2], [Vec2], geometry2d::BooleanOptions?) -> [[[Vec2]]]` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `area` | `([Vec2]) -> float` | calls |
+| `contains` | `([Vec2], Vec2) -> bool` | calls |
+| `convex_decomposition` | `([Vec2], geometry2d::DecompositionOptions?) -> [[Vec2]]` | calls |
+| `convex_hull` | `([Vec2]) -> [Vec2]` | calls |
+| `difference` | `([Vec2], [Vec2], geometry2d::BooleanOptions?) -> [[[Vec2]]]` | calls |
+| `fill` | `([Vec2]) -> geometry2d::Fill` | calls |
+| `intersection` | `([Vec2], [Vec2], geometry2d::BooleanOptions?) -> [[[Vec2]]]` | calls |
+| `is_clockwise` | `([Vec2]) -> bool` | calls |
+| `segments_intersect` | `(Vec2, Vec2, Vec2, Vec2) -> Vec2?` | calls |
+| `symmetric_difference` | `([Vec2], [Vec2], geometry2d::BooleanOptions?) -> [[[Vec2]]]` | calls |
+| `triangulate` | `([Vec2]) -> [[int]]` | calls |
+| `union` | `([Vec2], [Vec2], geometry2d::BooleanOptions?) -> [[[Vec2]]]` | calls |
 
 ## `geometry3d`
 
 Mesh operations: hulls, convex decomposition, voxelisation, cutting and boolean intersection, on a `Mesh` that `load_mesh` reads from an asset or a script builds.
 
-| Function | Signature |
-| --- | --- |
-| `convex_decomposition` | `(geometry3d::Mesh, geometry3d::DecompositionOptions?) -> [geometry3d::Mesh]` |
-| `convex_hull` | `(geometry3d::Mesh) -> geometry3d::Mesh` |
-| `intersect` | `(geometry3d::Mesh, geometry3d::Mesh) -> geometry3d::Mesh?` |
-| `load_mesh` | `(str) -> geometry3d::Mesh` |
-| `pieces` | `(geometry3d::Mesh) -> [geometry3d::Mesh]` |
-| `split` | `(geometry3d::Mesh, geometry3d::Plane) -> [geometry3d::Mesh?]` |
-| `voxelize` | `(geometry3d::Mesh, geometry3d::VoxelizeOptions?) -> geometry3d::Voxels` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `convex_decomposition` | `(geometry3d::Mesh, geometry3d::DecompositionOptions?) -> [geometry3d::Mesh]` | calls |
+| `convex_hull` | `(geometry3d::Mesh) -> geometry3d::Mesh` | calls |
+| `intersect` | `(geometry3d::Mesh, geometry3d::Mesh) -> geometry3d::Mesh?` | calls |
+| `load_mesh` | `(str) -> geometry3d::Mesh` | calls |
+| `pieces` | `(geometry3d::Mesh) -> [geometry3d::Mesh]` | calls |
+| `split` | `(geometry3d::Mesh, geometry3d::Plane) -> [geometry3d::Mesh?]` | calls |
+| `voxelize` | `(geometry3d::Mesh, geometry3d::VoxelizeOptions?) -> geometry3d::Voxels` | calls |
 
 ## `google`
 
 Google services: Sign in with Google on Android 14 and later, through the system's Credential Manager. A call answers `task::wait` on a later tick as a map whose `kind` is an `EVENT_*` constant.
 
-| Function | Signature |
-| --- | --- |
-| `sign_in` | `() -> int` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `sign_in` | `() -> int` | calls |
 
 **Constants** (4):
 
@@ -480,20 +482,20 @@ Google services: Sign in with Google on Android 14 and later, through the system
 
 SHA-256 content hashes of files and strings.
 
-| Function | Signature |
-| --- | --- |
-| `sha256_file` | `(str) -> str` |
-| `sha256_text` | `(str) -> str` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `sha256_file` | `(str) -> str` | reads |
+| `sha256_text` | `(str) -> str` | reads |
 
 ## `http`
 
 HTTP requests off the frame: `method`, `headers`, `body` or `body_bytes`, `timeout_seconds` and `save_to` options. `task::wait` on the id answers a map whose `kind` is `response`, with `status`, `headers` and `body`, or `error`; a `save_to` download reports as the `http_progress` event with `kind` `progress`, and a body over 256 KB going out with `kind` `upload`, natively; a browser's fetch does not report one. Each kind is an `EVENT_*` constant.
 
-| Function | Signature |
-| --- | --- |
-| `cancel` | `(int) -> bool` |
-| `in_flight` | `() -> int` |
-| `request` | `(str, http::RequestOptions?) -> int` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `cancel` | `(int) -> bool` | calls |
+| `in_flight` | `() -> int` | calls |
+| `request` | `(str, http::RequestOptions?) -> int` | calls |
 
 **Constants** (5):
 
@@ -509,10 +511,10 @@ HTTP requests off the frame: `method`, `headers`, `body` or `body_bytes`, `timeo
 
 A picture's bytes, PNG, JPEG, WebP, GIF or BMP, decoded, turned upright as its EXIF orientation says, fitted inside `max_side_pixels` and written again: what a photo from `device::pick_photo` goes through before an upload. `encode_async` does the work off the frame.
 
-| Function | Signature |
-| --- | --- |
-| `encode` | `([int], image::EncodeOptions?) -> [int]?` |
-| `encode_async` | `([int], image::EncodeOptions?) -> int` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `encode` | `([int], image::EncodeOptions?) -> [int]?` | calls |
+| `encode_async` | `([int], image::EncodeOptions?) -> int` | calls |
 
 **Constants** (3):
 
@@ -526,14 +528,14 @@ A picture's bytes, PNG, JPEG, WebP, GIF or BMP, decoded, turned upright as its E
 
 Imports a `.glb` or `.gltf` model, an `.aseprite` sprite, or a `.tmx` or `.ldtk` level into the project being edited, with the importers `balaur import` runs.
 
-| Function | Signature |
-| --- | --- |
-| `cancel` | `()` |
-| `choose` | `() -> bool` |
-| `file` | `(str) -> import::Imported` |
-| `handles` | `(str) -> bool` |
-| `running_count` | `() -> int` |
-| `start` | `(str, str?) -> bool` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `cancel` | `()` | calls |
+| `choose` | `() -> bool` | calls |
+| `file` | `(str) -> import::Imported` | calls |
+| `handles` | `(str) -> bool` | calls |
+| `running_count` | `() -> int` | calls |
+| `start` | `(str, str?) -> bool` | calls |
 
 Every function here is the editor's, called only from a script of the editor, or one under a game's or an addon's `editor/` folder. A game's runtime does not have them, and `balaur check` refuses a call from any other file.
 
@@ -541,59 +543,59 @@ Every function here is the editor's, called only from a script of the editor, or
 
 One frame of input: keyboard, mouse, touch screen and gamepads, plus what went down or came up this frame. A headless run answers every query neutrally.
 
-| Function | Signature |
-| --- | --- |
-| `action_down` | `(str) -> bool` |
-| `action_just_pressed` | `(str) -> bool` |
-| `action_just_released` | `(str) -> bool` |
-| `action_value` | `(str) -> float` |
-| `actions` | `() -> [str]` |
-| `bind` | `(str, [str])` |
-| `bindings` | `(str) -> [str]` |
-| `composing` | `() -> str` |
-| `gamepad_acceleration` | `(int) -> Vec3` |
-| `gamepad_axis` | `(int, str) -> float` |
-| `gamepad_can_rumble` | `(int) -> bool` |
-| `gamepad_down` | `(int, str) -> bool` |
-| `gamepad_gyro` | `(int) -> Vec3` |
-| `gamepad_info` | `(int) -> input::GamepadInfo?` |
-| `gamepad_just_pressed` | `(int, str) -> bool` |
-| `gamepad_just_released` | `(int, str) -> bool` |
-| `gamepad_name` | `(int) -> str` |
-| `gamepad_power` | `(int) -> input::GamepadPower` |
-| `gamepad_pressure` | `(int, str) -> float` |
-| `gamepad_repeated` | `(int, str) -> bool` |
-| `gamepad_rumble` | `(int, input::RumbleOptions?) -> bool` |
-| `gamepad_set_listener` | `(int, Vec3)` |
-| `gamepad_stop_rumble` | `(int)` |
-| `gamepad_touches` | `(int) -> [input::Touch]` |
-| `gamepads` | `() -> [int]` |
-| `key_down` | `(str) -> bool` |
-| `key_just_pressed` | `(str) -> bool` |
-| `key_just_released` | `(str) -> bool` |
-| `keyboard_height` | `() -> float` |
-| `long_press` | `() -> Vec2?` |
-| `mouse_delta` | `() -> Vec2` |
-| `mouse_down` | `(int) -> bool` |
-| `mouse_just_pressed` | `(int) -> bool` |
-| `mouse_just_released` | `(int) -> bool` |
-| `mouse_position` | `() -> Vec2` |
-| `pan` | `() -> Vec2` |
-| `pinch` | `() -> input::Pinch` |
-| `reset_bindings` | `()` |
-| `scroll_delta` | `() -> Vec2` |
-| `set_action_value` | `(str, float)` |
-| `set_gamepad` | `(int, input::GamepadReport)` |
-| `set_key_down` | `(str, bool)` |
-| `set_mouse_down` | `(int, bool)` |
-| `set_mouse_position` | `(Vec2)` |
-| `set_scroll_delta` | `(Vec2)` |
-| `set_touch` | `(int, Vec2, str)` |
-| `swipe` | `() -> input::Swipe?` |
-| `touches` | `() -> [input::Touch]` |
-| `touches_just_ended` | `() -> [int]` |
-| `touches_just_started` | `() -> [int]` |
-| `typed` | `() -> str` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `action_down` | `(str) -> bool` | reads |
+| `action_just_pressed` | `(str) -> bool` | reads |
+| `action_just_released` | `(str) -> bool` | reads |
+| `action_value` | `(str) -> float` | reads |
+| `actions` | `() -> [str]` | reads |
+| `bind` | `(str, [str])` | external |
+| `bindings` | `(str) -> [str]` | reads |
+| `composing` | `() -> str` | reads |
+| `gamepad_acceleration` | `(int) -> Vec3` | reads |
+| `gamepad_axis` | `(int, str) -> float` | reads |
+| `gamepad_can_rumble` | `(int) -> bool` | reads |
+| `gamepad_down` | `(int, str) -> bool` | reads |
+| `gamepad_gyro` | `(int) -> Vec3` | reads |
+| `gamepad_info` | `(int) -> input::GamepadInfo?` | reads |
+| `gamepad_just_pressed` | `(int, str) -> bool` | reads |
+| `gamepad_just_released` | `(int, str) -> bool` | reads |
+| `gamepad_name` | `(int) -> str` | reads |
+| `gamepad_power` | `(int) -> input::GamepadPower` | reads |
+| `gamepad_pressure` | `(int, str) -> float` | reads |
+| `gamepad_repeated` | `(int, str) -> bool` | reads |
+| `gamepad_rumble` | `(int, input::RumbleOptions?) -> bool` | external |
+| `gamepad_set_listener` | `(int, Vec3)` | external |
+| `gamepad_stop_rumble` | `(int)` | external |
+| `gamepad_touches` | `(int) -> [input::Touch]` | reads |
+| `gamepads` | `() -> [int]` | reads |
+| `key_down` | `(str) -> bool` | reads |
+| `key_just_pressed` | `(str) -> bool` | reads |
+| `key_just_released` | `(str) -> bool` | reads |
+| `keyboard_height` | `() -> float` | reads |
+| `long_press` | `() -> Vec2?` | reads |
+| `mouse_delta` | `() -> Vec2` | reads |
+| `mouse_down` | `(int) -> bool` | reads |
+| `mouse_just_pressed` | `(int) -> bool` | reads |
+| `mouse_just_released` | `(int) -> bool` | reads |
+| `mouse_position` | `() -> Vec2` | reads |
+| `pan` | `() -> Vec2` | reads |
+| `pinch` | `() -> input::Pinch` | reads |
+| `reset_bindings` | `()` | external |
+| `scroll_delta` | `() -> Vec2` | reads |
+| `set_action_value` | `(str, float)` | external |
+| `set_gamepad` | `(int, input::GamepadReport)` | external |
+| `set_key_down` | `(str, bool)` | external |
+| `set_mouse_down` | `(int, bool)` | external |
+| `set_mouse_position` | `(Vec2)` | external |
+| `set_scroll_delta` | `(Vec2)` | external |
+| `set_touch` | `(int, Vec2, str)` | external |
+| `swipe` | `() -> input::Swipe?` | reads |
+| `touches` | `() -> [input::Touch]` | reads |
+| `touches_just_ended` | `() -> [int]` | reads |
+| `touches_just_started` | `() -> [int]` | reads |
+| `typed` | `() -> str` | reads |
 
 **Constants** (188):
 
@@ -630,57 +632,57 @@ One frame of input: keyboard, mouse, touch screen and gamepads, plus what went d
 
 JSON text to and from script values. Its `null` keeps nil through a round trip.
 
-| Function | Signature |
-| --- | --- |
-| `encode` | `(any) -> str` |
-| `parse` | `(str) -> any` |
-| `parse_async` | `(str) -> int` |
-| `parse_checked` | `(str) -> json::ParseResult` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `encode` | `(any) -> str` | reads |
+| `parse` | `(str) -> any` | reads |
+| `parse_async` | `(str) -> int` | calls |
+| `parse_checked` | `(str) -> json::ParseResult` | reads |
 
 ## `log`
 
 The `info`, `warn` and `error` levels a script writes at, and the buffer behind them. Lines go through the engine's own `tracing` stream.
 
-| Function | Signature |
-| --- | --- |
-| `clear` | `()` |
-| `error` | `(str)` |
-| `file` | `() -> str?` |
-| `info` | `(str)` |
-| `print` | `(str)` |
-| `since` | `(int?) -> log::Batch` |
-| `warn` | `(str)` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `clear` | `()` | external |
+| `error` | `(str)` | external |
+| `file` | `() -> str?` | reads |
+| `info` | `(str)` | external |
+| `print` | `(str)` | external |
+| `since` | `(int?) -> log::Batch` | reads |
+| `warn` | `(str)` | external |
 
 ## `math`
 
 Deterministic float maths backed by pure-Rust `libm`: the same inputs give the same bits on every platform.
 
-| Function | Signature |
-| --- | --- |
-| `abs` | `(float) -> float` |
-| `acos` | `(float) -> float` |
-| `asin` | `(float) -> float` |
-| `atan` | `(float) -> float` |
-| `atan2` | `(float, float) -> float` |
-| `ceil` | `(float) -> float` |
-| `clamp` | `(float, float, float) -> float` |
-| `cos` | `(float) -> float` |
-| `cosh` | `(float) -> float` |
-| `exp` | `(float) -> float` |
-| `floor` | `(float) -> float` |
-| `log` | `(float) -> float` |
-| `log10` | `(float) -> float` |
-| `max` | `(float, float) -> float` |
-| `min` | `(float, float) -> float` |
-| `pow` | `(float, float) -> float` |
-| `round` | `(float) -> float` |
-| `sin` | `(float) -> float` |
-| `sinh` | `(float) -> float` |
-| `sqrt` | `(float) -> float` |
-| `tan` | `(float) -> float` |
-| `tanh` | `(float) -> float` |
-| `to_degrees` | `(float) -> float` |
-| `to_radians` | `(float) -> float` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `abs` | `(float) -> float` | reads |
+| `acos` | `(float) -> float` | reads |
+| `asin` | `(float) -> float` | reads |
+| `atan` | `(float) -> float` | reads |
+| `atan2` | `(float, float) -> float` | reads |
+| `ceil` | `(float) -> float` | reads |
+| `clamp` | `(float, float, float) -> float` | reads |
+| `cos` | `(float) -> float` | reads |
+| `cosh` | `(float) -> float` | reads |
+| `exp` | `(float) -> float` | reads |
+| `floor` | `(float) -> float` | reads |
+| `log` | `(float) -> float` | reads |
+| `log10` | `(float) -> float` | reads |
+| `max` | `(float, float) -> float` | reads |
+| `min` | `(float, float) -> float` | reads |
+| `pow` | `(float, float) -> float` | reads |
+| `round` | `(float) -> float` | reads |
+| `sin` | `(float) -> float` | reads |
+| `sinh` | `(float) -> float` | reads |
+| `sqrt` | `(float) -> float` | reads |
+| `tan` | `(float) -> float` | reads |
+| `tanh` | `(float) -> float` | reads |
+| `to_degrees` | `(float) -> float` | reads |
+| `to_radians` | `(float) -> float` | reads |
 
 **Constants** (3):
 
@@ -706,22 +708,22 @@ Called on a node's component: `multimesh3d`. See [components](components.md).
 
 Host, join and play a rollback match. Set this machine's input with `set_input` and read every slot's with `rollback.input(slot)`; events are the `multiplayer_event` event: `events::listen(node, "multiplayer_event")`, heard as `on_multiplayer_event`, a map with a `kind`.
 
-| Function | Signature |
-| --- | --- |
-| `add_bot` | `(str?) -> int?` |
-| `host` | `(multiplayer::HostOptions?) -> multiplayer::Hosted` |
-| `join` | `(str, multiplayer::JoinOptions?)` |
-| `leave` | `()` |
-| `local_player` | `() -> int?` |
-| `players` | `() -> [multiplayer::Player]` |
-| `role` | `() -> str?` |
-| `set_input` | `(any)` |
-| `set_input_for` | `(int, any)` |
-| `settled_tick` | `() -> int` |
-| `start` | `() -> bool` |
-| `state` | `() -> str` |
-| `stats` | `(int) -> multiplayer::Stats?` |
-| `tick` | `() -> int` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `add_bot` | `(str?) -> int?` | calls |
+| `host` | `(multiplayer::HostOptions?) -> multiplayer::Hosted` | calls |
+| `join` | `(str, multiplayer::JoinOptions?)` | calls |
+| `leave` | `()` | calls |
+| `local_player` | `() -> int?` | calls |
+| `players` | `() -> [multiplayer::Player]` | calls |
+| `role` | `() -> str?` | calls |
+| `set_input` | `(any)` | calls |
+| `set_input_for` | `(int, any)` | calls |
+| `settled_tick` | `() -> int` | calls |
+| `start` | `() -> bool` | calls |
+| `state` | `() -> str` | calls |
+| `stats` | `(int) -> multiplayer::Stats?` | calls |
+| `tick` | `() -> int` | calls |
 
 **Constants** (18):
 
@@ -750,62 +752,62 @@ Host, join and play a rollback match. Set this machine's input with `set_input` 
 
 What every node has: name, path, transform, children, components and script. Each function takes the node first; scripts call it as a method, `self.node.get_node("Arm")`.
 
-| Function | Signature |
-| --- | --- |
-| `add_child` | `(Node, str) -> Node` |
-| `add_tag` | `(Node, str)` |
-| `attach_script` | `(Node, str, any)` |
-| `authored` | `(Node, str) -> any` |
-| `call` | `(Node, str, any, any, any, any) -> any` |
-| `call_async` | `(Node, str, any, any, any, any) -> int` |
-| `children` | `(Node) -> [Node]` |
-| `component_names` | `(Node) -> [str]` |
-| `component_property` | `(Node, str, str) -> any` |
-| `descendants` | `(Node) -> [Node]` |
-| `detach_script` | `(Node)` |
-| `effective_overlay` | `(Node) -> Color` |
-| `effective_tint` | `(Node) -> Color` |
-| `emit` | `(Node, str, any)` |
-| `free` | `(Node)` |
-| `get_component` | `(Node, str) -> any` |
-| `get_node` | `(Node, str) -> Node` |
-| `has_component` | `(Node, str) -> bool` |
-| `has_method` | `(Node, str) -> bool` |
-| `has_tag` | `(Node, str) -> bool` |
-| `instance` | `(Node) -> str?` |
-| `is_valid` | `(Node) -> bool` |
-| `material` | `(Node) -> str` |
-| `name` | `(Node) -> str` |
-| `overlay` | `(Node) -> Color` |
-| `overrides` | `(Node) -> any` |
-| `parent` | `(Node) -> Node` |
-| `patch_component` | `(Node, str, any) -> bool` |
-| `path` | `(Node) -> str` |
-| `process` | `(Node) -> str` |
-| `queue_free` | `(Node)` |
-| `remove_component` | `(Node, str)` |
-| `remove_tag` | `(Node, str)` |
-| `reset_interpolation` | `(Node)` |
-| `script_field` | `(Node, str) -> any` |
-| `script_path` | `(Node) -> str` |
-| `script_props` | `(Node) -> any` |
-| `set_component` | `(Node, str, any)` |
-| `set_name` | `(Node, str)` |
-| `set_overlay` | `(Node, Color)` |
-| `set_parent` | `(Node, Node)` |
-| `set_process` | `(Node, str)` |
-| `set_script` | `(Node, str?, any)` |
-| `set_sibling_index` | `(Node, int)` |
-| `set_tint` | `(Node, Color)` |
-| `set_visible` | `(Node, bool)` |
-| `set_z_index` | `(Node, int, bool?)` |
-| `sibling_index` | `(Node) -> int` |
-| `stable_id` | `(Node) -> str` |
-| `tags` | `(Node) -> [str]` |
-| `tint` | `(Node) -> Color` |
-| `visible` | `(Node) -> bool` |
-| `visible_in_tree` | `(Node) -> bool` |
-| `z_index` | `(Node) -> int` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `add_child` | `(Node, str) -> Node` | changes, returns a live node |
+| `add_tag` | `(Node, str)` | changes, needs a live node |
+| `attach_script` | `(Node, str, any)` | calls |
+| `authored` | `(Node, str) -> any` | reads |
+| `call` | `(Node, str, any, any, any, any) -> any` | calls |
+| `call_async` | `(Node, str, any, any, any, any) -> int` | calls |
+| `children` | `(Node) -> [Node]` | reads |
+| `component_names` | `(Node) -> [str]` | reads |
+| `component_property` | `(Node, str, str) -> any` | reads |
+| `descendants` | `(Node) -> [Node]` | reads |
+| `detach_script` | `(Node)` | calls |
+| `effective_overlay` | `(Node) -> Color` | reads |
+| `effective_tint` | `(Node) -> Color` | reads |
+| `emit` | `(Node, str, any)` | changes |
+| `free` | `(Node)` | frees |
+| `get_component` | `(Node, str) -> any` | reads |
+| `get_node` | `(Node, str) -> Node` | reads |
+| `has_component` | `(Node, str) -> bool` | reads |
+| `has_method` | `(Node, str) -> bool` | reads |
+| `has_tag` | `(Node, str) -> bool` | reads |
+| `instance` | `(Node) -> str?` | reads |
+| `is_valid` | `(Node) -> bool` | reads |
+| `material` | `(Node) -> str` | reads, needs a live node |
+| `name` | `(Node) -> str` | reads |
+| `overlay` | `(Node) -> Color` | reads, needs a live node |
+| `overrides` | `(Node) -> any` | reads |
+| `parent` | `(Node) -> Node` | reads |
+| `patch_component` | `(Node, str, any) -> bool` | changes, needs a live node |
+| `path` | `(Node) -> str` | reads |
+| `process` | `(Node) -> str` | reads |
+| `queue_free` | `(Node)` | changes |
+| `remove_component` | `(Node, str)` | changes, needs a live node |
+| `remove_tag` | `(Node, str)` | changes, needs a live node |
+| `reset_interpolation` | `(Node)` | draws |
+| `script_field` | `(Node, str) -> any` | reads |
+| `script_path` | `(Node) -> str` | reads |
+| `script_props` | `(Node) -> any` | reads |
+| `set_component` | `(Node, str, any)` | changes, needs a live node |
+| `set_name` | `(Node, str)` | changes, needs a live node |
+| `set_overlay` | `(Node, Color)` | draws, needs a live node |
+| `set_parent` | `(Node, Node)` | changes, needs a live node |
+| `set_process` | `(Node, str)` | changes |
+| `set_script` | `(Node, str?, any)` | calls |
+| `set_sibling_index` | `(Node, int)` | changes |
+| `set_tint` | `(Node, Color)` | draws, needs a live node |
+| `set_visible` | `(Node, bool)` | draws, needs a live node |
+| `set_z_index` | `(Node, int, bool?)` | draws, needs a live node |
+| `sibling_index` | `(Node) -> int` | reads |
+| `stable_id` | `(Node) -> str` | reads |
+| `tags` | `(Node) -> [str]` | reads |
+| `tint` | `(Node) -> Color` | reads, needs a live node |
+| `visible` | `(Node) -> bool` | reads, needs a live node |
+| `visible_in_tree` | `(Node) -> bool` | reads |
+| `z_index` | `(Node) -> int` | reads, needs a live node |
 
 Called on a node's component: `states`, `transform`. See [components](components.md).
 
@@ -813,40 +815,40 @@ Called on a node's component: `states`, `transform`. See [components](components
 
 What spans both physics worlds: pausing, sleeping, tuning and clearing. Bodies and colliders live in `physics2d` and `physics3d`.
 
-| Function | Signature |
-| --- | --- |
-| `clear` | `()` |
-| `counters` | `() -> physics::Counters` |
-| `debug_draw` | `() -> physics::DebugDraw` |
-| `is_paused` | `() -> bool` |
-| `quarantined` | `() -> physics::Quarantined` |
-| `set_debug_draw` | `(physics::DebugDraw)` |
-| `set_paused` | `(bool)` |
-| `set_sleeping_allowed` | `(bool)` |
-| `set_tuning` | `(physics::TuningOptions)` |
-| `sleeping_allowed` | `() -> bool` |
-| `threads` | `() -> int` |
-| `tuning` | `() -> physics::WorldTunings` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `clear` | `()` | calls |
+| `counters` | `() -> physics::Counters` | calls |
+| `debug_draw` | `() -> physics::DebugDraw` | calls |
+| `is_paused` | `() -> bool` | calls |
+| `quarantined` | `() -> physics::Quarantined` | calls |
+| `set_debug_draw` | `(physics::DebugDraw)` | calls |
+| `set_paused` | `(bool)` | calls |
+| `set_sleeping_allowed` | `(bool)` | calls |
+| `set_tuning` | `(physics::TuningOptions)` | calls |
+| `sleeping_allowed` | `() -> bool` | calls |
+| `threads` | `() -> int` | calls |
+| `tuning` | `() -> physics::WorldTunings` | calls |
 
 ## `physics2d`
 
 The 2D rigid-body world: bodies and colliders on nodes, their velocities, raycasts and overlap queries. `physics` holds what spans both worlds.
 
-| Function | Signature |
-| --- | --- |
-| `closest_point` | `(physics2d::PointQuery) -> physics2d::Closest?` |
-| `closest_points` | `(Node, Node) -> physics2d::ClosestPoints?` |
-| `gravity` | `() -> Vec2` |
-| `intersects` | `(Node, Node) -> bool` |
-| `overlap_aabb` | `(physics2d::BoxQuery) -> [Node]` |
-| `overlap_point` | `(physics2d::PointQuery) -> [Node]` |
-| `overlap_shape` | `(physics2d::ShapeQuery) -> [Node]` |
-| `raycast` | `(physics2d::RayQuery) -> physics2d::Hit?` |
-| `raycast_all` | `(physics2d::RayQuery) -> [physics2d::Hit]` |
-| `set_gravity` | `(Vec2)` |
-| `shapecast` | `(physics2d::ShapeQuery) -> physics2d::Hit?` |
-| `time_of_impact` | `(Node, Node, physics2d::ImpactOptions) -> physics2d::Impact?` |
-| `wake_all` | `()` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `closest_point` | `(physics2d::PointQuery) -> physics2d::Closest?` | calls |
+| `closest_points` | `(Node, Node) -> physics2d::ClosestPoints?` | calls |
+| `gravity` | `() -> Vec2` | calls |
+| `intersects` | `(Node, Node) -> bool` | calls |
+| `overlap_aabb` | `(physics2d::BoxQuery) -> [Node]` | calls |
+| `overlap_point` | `(physics2d::PointQuery) -> [Node]` | calls |
+| `overlap_shape` | `(physics2d::ShapeQuery) -> [Node]` | calls |
+| `raycast` | `(physics2d::RayQuery) -> physics2d::Hit?` | calls |
+| `raycast_all` | `(physics2d::RayQuery) -> [physics2d::Hit]` | calls |
+| `set_gravity` | `(Vec2)` | calls |
+| `shapecast` | `(physics2d::ShapeQuery) -> physics2d::Hit?` | calls |
+| `time_of_impact` | `(Node, Node, physics2d::ImpactOptions) -> physics2d::Impact?` | calls |
+| `wake_all` | `()` | calls |
 
 Called on a node's component: `body2d`, `character2d`, `collider2d`, `follow2d`, `joint2d`, `softbody2d`. See [components](components.md).
 
@@ -885,21 +887,21 @@ Called on a node's component: `body2d`, `character2d`, `collider2d`, `follow2d`,
 
 The 3D rigid-body world: bodies and colliders on nodes, their velocities, raycasts and overlap queries. `physics` holds what spans both worlds.
 
-| Function | Signature |
-| --- | --- |
-| `closest_point` | `(physics3d::PointQuery) -> physics3d::Closest?` |
-| `closest_points` | `(Node, Node) -> physics3d::ClosestPoints?` |
-| `gravity` | `() -> Vec3` |
-| `intersects` | `(Node, Node) -> bool` |
-| `overlap_aabb` | `(physics3d::BoxQuery) -> [Node]` |
-| `overlap_point` | `(physics3d::PointQuery) -> [Node]` |
-| `overlap_shape` | `(physics3d::ShapeQuery) -> [Node]` |
-| `raycast` | `(physics3d::RayQuery) -> physics3d::Hit?` |
-| `raycast_all` | `(physics3d::RayQuery) -> [physics3d::Hit]` |
-| `set_gravity` | `(Vec3)` |
-| `shapecast` | `(physics3d::ShapeQuery) -> physics3d::Hit?` |
-| `time_of_impact` | `(Node, Node, physics3d::ImpactOptions) -> physics3d::Impact?` |
-| `wake_all` | `()` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `closest_point` | `(physics3d::PointQuery) -> physics3d::Closest?` | calls |
+| `closest_points` | `(Node, Node) -> physics3d::ClosestPoints?` | calls |
+| `gravity` | `() -> Vec3` | calls |
+| `intersects` | `(Node, Node) -> bool` | calls |
+| `overlap_aabb` | `(physics3d::BoxQuery) -> [Node]` | calls |
+| `overlap_point` | `(physics3d::PointQuery) -> [Node]` | calls |
+| `overlap_shape` | `(physics3d::ShapeQuery) -> [Node]` | calls |
+| `raycast` | `(physics3d::RayQuery) -> physics3d::Hit?` | calls |
+| `raycast_all` | `(physics3d::RayQuery) -> [physics3d::Hit]` | calls |
+| `set_gravity` | `(Vec3)` | calls |
+| `shapecast` | `(physics3d::ShapeQuery) -> physics3d::Hit?` | calls |
+| `time_of_impact` | `(Node, Node, physics3d::ImpactOptions) -> physics3d::Impact?` | calls |
+| `wake_all` | `()` | calls |
 
 Called on a node's component: `body3d`, `character3d`, `collider3d`, `follow3d`, `joint3d`, `softbody3d`, `vehicle3d`, `wheel3d`. See [components](components.md).
 
@@ -938,9 +940,9 @@ Called on a node's component: `body3d`, `character3d`, `collider3d`, `follow3d`,
 
 A picture of a project: its scene through its current camera, at its `[window]` size, written to a PNG by a second process running `balaur run --offscreen --shot`.
 
-| Function | Signature |
-| --- | --- |
-| `write` | `(str, str, picture::Options?) -> str?` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `write` | `(str, str, picture::Options?) -> str?` | calls |
 
 Every function here is the editor's, called only from a script of the editor, or one under a game's or an addon's `editor/` folder. A game's runtime does not have them, and `balaur check` refuses a call from any other file.
 
@@ -948,32 +950,32 @@ Every function here is the editor's, called only from a script of the editor, or
 
 Store services every platform shares: sign-in, achievements, leaderboards, cloud saves, purchases, a sign-in page in the OS's own sheet, local notifications and push. A call answers `task::wait` later with a map whose `kind` is `signed_in`, `signed_out`, `done`, `scores`, `read`, `identity`, `web_sign_in`, `notifications`, `scheduled`, `push_registered`, `push_failed`, `products`, `purchased`, `pending`, `entitlements`, `restored`, `finished`, `cancelled`, `error` or `unsupported`, each an `EVENT_*` constant. What arrives unasked is the `platform_event` event, `events::listen(node, "platform_event")`: a sign-in or sign-out, a notification or a push tapped (`notification_opened`), one shown in front (`notification_received`) or a push that reached the game in front (`push_received`), a push token the OS replaced (`push_token_changed`), and a purchase that landed with nobody asking (`transaction`). `is_available` says whether a service works here. A test answers calls from the file `BALAUR_STAND_INS` names.
 
-| Function | Signature |
-| --- | --- |
-| `backend` | `() -> str` |
-| `cancel_notification` | `(str)` |
-| `close_web_sign_in` | `()` |
-| `cloud_read` | `(str) -> int` |
-| `cloud_write` | `(str, str) -> int` |
-| `entitlements` | `() -> int` |
-| `finish_purchase` | `(str, platform::FinishPurchaseOptions?) -> int` |
-| `identity` | `() -> int` |
-| `is_available` | `(str) -> bool` |
-| `notify` | `(str, platform::NotifyOptions?) -> int` |
-| `player` | `() -> platform::Player?` |
-| `products` | `([str]) -> int` |
-| `progress` | `(str, float) -> int` |
-| `purchase` | `(str) -> int` |
-| `register_for_push` | `() -> int` |
-| `request_notifications` | `() -> int` |
-| `restore_purchases` | `() -> int` |
-| `scores` | `(str, platform::ScoresOptions?) -> int` |
-| `set_presence` | `(str) -> int` |
-| `sign_in` | `() -> int` |
-| `submit_score` | `(str, int) -> int` |
-| `unlock` | `(str) -> int` |
-| `web_sign_in` | `(str, platform::WebSignInOptions?) -> int` |
-| `web_sign_in_state` | `() -> str` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `backend` | `() -> str` | calls |
+| `cancel_notification` | `(str)` | calls |
+| `close_web_sign_in` | `()` | calls |
+| `cloud_read` | `(str) -> int` | calls |
+| `cloud_write` | `(str, str) -> int` | calls |
+| `entitlements` | `() -> int` | calls |
+| `finish_purchase` | `(str, platform::FinishPurchaseOptions?) -> int` | calls |
+| `identity` | `() -> int` | calls |
+| `is_available` | `(str) -> bool` | calls |
+| `notify` | `(str, platform::NotifyOptions?) -> int` | calls |
+| `player` | `() -> platform::Player?` | calls |
+| `products` | `([str]) -> int` | calls |
+| `progress` | `(str, float) -> int` | calls |
+| `purchase` | `(str) -> int` | calls |
+| `register_for_push` | `() -> int` | calls |
+| `request_notifications` | `() -> int` | calls |
+| `restore_purchases` | `() -> int` | calls |
+| `scores` | `(str, platform::ScoresOptions?) -> int` | calls |
+| `set_presence` | `(str) -> int` | calls |
+| `sign_in` | `() -> int` | calls |
+| `submit_score` | `(str, int) -> int` | calls |
+| `unlock` | `(str) -> int` | calls |
+| `web_sign_in` | `(str, platform::WebSignInOptions?) -> int` | calls |
+| `web_sign_in_state` | `() -> str` | calls |
 
 **Constants** (46):
 
@@ -1010,23 +1012,23 @@ Store services every platform shares: sign-in, achievements, leaderboards, cloud
 
 The projects this machine has opened, the templates a new one starts from, and the folder picker the OS provides. What the editor's start screen is made of.
 
-| Function | Signature |
-| --- | --- |
-| `copy` | `(str, str) -> project::Project` |
-| `copy_system_font` | `(str, str) -> bool` |
-| `create` | `(str, str) -> project::Project` |
-| `examples_directory` | `() -> str?` |
-| `exists` | `(str) -> bool` |
-| `forget` | `(str)` |
-| `home` | `() -> str` |
-| `in_tab` | `() -> bool` |
-| `open` | `(str) -> project::Opened` |
-| `open_beside` | `(str) -> project::Opened` |
-| `pick_directory` | `() -> str?` |
-| `recent` | `() -> [project::Recent]` |
-| `system_fonts` | `() -> [project::SystemFont]` |
-| `use_data` | `(str?) -> str?` |
-| `version` | `() -> str` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `copy` | `(str, str) -> project::Project` | calls |
+| `copy_system_font` | `(str, str) -> bool` | calls |
+| `create` | `(str, str) -> project::Project` | calls |
+| `examples_directory` | `() -> str?` | calls |
+| `exists` | `(str) -> bool` | calls |
+| `forget` | `(str)` | calls |
+| `home` | `() -> str` | calls |
+| `in_tab` | `() -> bool` | calls |
+| `open` | `(str) -> project::Opened` | calls |
+| `open_beside` | `(str) -> project::Opened` | calls |
+| `pick_directory` | `() -> str?` | calls |
+| `recent` | `() -> [project::Recent]` | calls |
+| `system_fonts` | `() -> [project::SystemFont]` | calls |
+| `use_data` | `(str?) -> str?` | calls |
+| `version` | `() -> str` | calls |
 
 Every function here is the editor's, called only from a script of the editor, or one under a game's or an addon's `editor/` folder. A game's runtime does not have them, and `balaur check` refuses a call from any other file.
 
@@ -1034,53 +1036,53 @@ Every function here is the editor's, called only from a script of the editor, or
 
 Rotations as quaternions `{ x, y, z, w }`: from an axis and an angle, from one direction to another or from a `rotation_euler`, composed, inverted and applied to a vector. Balaur Script over glam's formulas, so every platform turns alike.
 
-| Function | Signature |
-| --- | --- |
-| `from_arc` | `(Vec3, Vec3) -> quat::Quat` |
-| `from_axis_angle` | `(Vec3, float) -> quat::Quat` |
-| `from_euler` | `(Vec3) -> quat::Quat` |
-| `identity` | `() -> quat::Quat` |
-| `inverse` | `(quat::Quat) -> quat::Quat` |
-| `mul` | `(quat::Quat, quat::Quat) -> quat::Quat` |
-| `rotate` | `(quat::Quat, Vec3) -> Vec3` |
-| `to_euler` | `(quat::Quat) -> Vec3` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `from_arc` | `(Vec3, Vec3) -> quat::Quat` | calls |
+| `from_axis_angle` | `(Vec3, float) -> quat::Quat` | calls |
+| `from_euler` | `(Vec3) -> quat::Quat` | calls |
+| `identity` | `() -> quat::Quat` | calls |
+| `inverse` | `(quat::Quat) -> quat::Quat` | calls |
+| `mul` | `(quat::Quat, quat::Quat) -> quat::Quat` | calls |
+| `rotate` | `(quat::Quat, Vec3) -> Vec3` | calls |
+| `to_euler` | `(quat::Quat) -> Vec3` | calls |
 
 ## `random`
 
 The engine's one deterministic PCG32 stream: the same seed draws the same numbers on every platform, and a replay reproduces every draw.
 
-| Function | Signature |
-| --- | --- |
-| `at` | `(int, int) -> float` |
-| `float` | `() -> float` |
-| `int` | `(int, int) -> int` |
-| `range` | `(float, float) -> float` |
-| `seed` | `(int)` |
-| `uuid` | `() -> str` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `at` | `(int, int) -> float` | calls |
+| `float` | `() -> float` | external |
+| `int` | `(int, int) -> int` | external |
+| `range` | `(float, float) -> float` | external |
+| `seed` | `(int)` | external |
+| `uuid` | `() -> str` | calls |
 
 ## `regex`
 
 Regular expressions, the `regex-lite` dialect: no look-around or back-references. A pattern is compiled on every call; a match is a `Match`, with byte offsets and one string per capture group, nil for a group that took no part.
 
-| Function | Signature |
-| --- | --- |
-| `escape` | `(str) -> str` |
-| `matches` | `(str, str) -> bool` |
-| `replace` | `(str, str, str, bool?) -> str` |
-| `search` | `(str, str) -> regex::Match?` |
-| `search_all` | `(str, str) -> [regex::Match]` |
-| `split` | `(str, str) -> [str]` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `escape` | `(str) -> str` | reads |
+| `matches` | `(str, str) -> bool` | reads |
+| `replace` | `(str, str, str, bool?) -> str` | reads |
+| `search` | `(str, str) -> regex::Match?` | reads |
+| `search_all` | `(str, str) -> [regex::Match]` | reads |
+| `split` | `(str, str) -> [str]` | reads |
 
 ## `release`
 
 Which build of the engine this is, what the channels are publishing, and replacing this install with another. The editor's Engine tab and About sheet; `balaur update` is the same code.
 
-| Function | Signature |
-| --- | --- |
-| `channels` | `() -> [str]` |
-| `check` | `() -> bool` |
-| `install` | `(str, str, release::InstallOptions?) -> bool` |
-| `installed` | `() -> release::Build` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `channels` | `() -> [str]` | calls |
+| `check` | `() -> bool` | calls |
+| `install` | `(str, str, release::InstallOptions?) -> bool` | calls |
+| `installed` | `() -> release::Build` | calls |
 
 Every function here is the editor's, called only from a script of the editor, or one under a game's or an addon's `editor/` folder. A game's runtime does not have them, and `balaur check` refuses a call from any other file.
 
@@ -1088,50 +1090,50 @@ Every function here is the editor's, called only from a script of the editor, or
 
 What a frame is made of: the shape, sprite, mesh or emitter a node draws, the 2D and 3D cameras, the backdrop, debug lines and screenshots. `window` holds the window itself.
 
-| Function | Signature |
-| --- | --- |
-| `begin_retained` | `(str)` |
-| `bounds` | `(Node) -> [Vec3]?` |
-| `camera_2d` | `() -> render::Viewport2d` |
-| `camera_matrix` | `() -> [float]` |
-| `camera_pose` | `() -> render::CameraPose` |
-| `check_material` | `(str) -> [script::Diagnostic]` |
-| `clear_retained` | `(str)` |
-| `debug_view` | `() -> str` |
-| `debug_views` | `() -> [str]` |
-| `draw_arc_2d` | `(Vec2, float, float, float, float?, Color?, render::DrawOptions?)` |
-| `draw_box_3d` | `(Vec3, Vec3, Color?)` |
-| `draw_capsule_3d` | `(Vec3, float, float, Color?)` |
-| `draw_circle_2d` | `(Vec2, float, Color?, render::DrawOptions?)` |
-| `draw_lines_3d` | `([render::Line3d])` |
-| `draw_polygon_2d` | `([Vec2], Color?, render::DrawOptions?)` |
-| `draw_polyline_2d` | `([Vec2], float?, Color?, render::DrawOptions?)` |
-| `draw_rect_2d` | `(Vec2, Vec2, Color?, render::DrawOptions?)` |
-| `draw_sphere_3d` | `(Vec3, float, Color?)` |
-| `draw_text_2d` | `(Vec2, str, render::TextOptions?)` |
-| `draw_text_3d` | `(Vec3, str, render::TextOptions?)` |
-| `draw_texture_2d` | `(str, Vec2, Vec2, Color?, render::TextureOptions?)` |
-| `end_retained` | `()` |
-| `hold_cameras` | `(Node?)` |
-| `material_params` | `(str) -> [render::Param]` |
-| `model_info` | `(str) -> render::ModelInfo?` |
-| `model_scene` | `(str) -> render::ModelScene?` |
-| `mouse_ray` | `() -> render::Ray` |
-| `mouse_world_2d` | `() -> Vec2` |
-| `pick_ray_at` | `(Vec3, Vec3) -> render::Hit?` |
-| `screenshot` | `(str)` |
-| `set_background` | `(Color)` |
-| `set_debug_view` | `(str)` |
-| `set_shader_preview` | `(str, int)` |
-| `snap_aov` | `(str, str)` |
-| `stats` | `() -> render::Stats` |
-| `text_size` | `(str, render::TextOptions?) -> Vec2` |
-| `texture_pixel` | `(str, int, int) -> Color?` |
-| `texture_pixels_per_unit` | `(str) -> float` |
-| `texture_size` | `(str) -> Vec2` |
-| `trace_texture` | `(str, render::TraceOptions?) -> [[Vec2]]` |
-| `triangles_of` | `(Node, Node?) -> [Vec3]` |
-| `view_point` | `(Node, Vec2) -> Vec2?` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `begin_retained` | `(str)` | draws |
+| `bounds` | `(Node) -> [Vec3]?` | reads |
+| `camera_2d` | `() -> render::Viewport2d` | reads |
+| `camera_matrix` | `() -> [float]` | reads |
+| `camera_pose` | `() -> render::CameraPose` | reads |
+| `check_material` | `(str) -> [script::Diagnostic]` | reads |
+| `clear_retained` | `(str)` | draws |
+| `debug_view` | `() -> str` | reads |
+| `debug_views` | `() -> [str]` | reads |
+| `draw_arc_2d` | `(Vec2, float, float, float, float?, Color?, render::DrawOptions?)` | draws |
+| `draw_box_3d` | `(Vec3, Vec3, Color?)` | draws |
+| `draw_capsule_3d` | `(Vec3, float, float, Color?)` | draws |
+| `draw_circle_2d` | `(Vec2, float, Color?, render::DrawOptions?)` | draws |
+| `draw_lines_3d` | `([render::Line3d])` | draws |
+| `draw_polygon_2d` | `([Vec2], Color?, render::DrawOptions?)` | draws |
+| `draw_polyline_2d` | `([Vec2], float?, Color?, render::DrawOptions?)` | draws |
+| `draw_rect_2d` | `(Vec2, Vec2, Color?, render::DrawOptions?)` | draws |
+| `draw_sphere_3d` | `(Vec3, float, Color?)` | draws |
+| `draw_text_2d` | `(Vec2, str, render::TextOptions?)` | draws |
+| `draw_text_3d` | `(Vec3, str, render::TextOptions?)` | draws |
+| `draw_texture_2d` | `(str, Vec2, Vec2, Color?, render::TextureOptions?)` | draws |
+| `end_retained` | `()` | draws |
+| `hold_cameras` | `(Node?)` | draws |
+| `material_params` | `(str) -> [render::Param]` | reads |
+| `model_info` | `(str) -> render::ModelInfo?` | reads |
+| `model_scene` | `(str) -> render::ModelScene?` | reads |
+| `mouse_ray` | `() -> render::Ray` | reads |
+| `mouse_world_2d` | `() -> Vec2` | reads |
+| `pick_ray_at` | `(Vec3, Vec3) -> render::Hit?` | reads |
+| `screenshot` | `(str)` | external |
+| `set_background` | `(Color)` | draws |
+| `set_debug_view` | `(str)` | draws |
+| `set_shader_preview` | `(str, int)` | draws |
+| `snap_aov` | `(str, str)` | external |
+| `stats` | `() -> render::Stats` | reads |
+| `text_size` | `(str, render::TextOptions?) -> Vec2` | reads |
+| `texture_pixel` | `(str, int, int) -> Color?` | reads |
+| `texture_pixels_per_unit` | `(str) -> float` | reads |
+| `texture_size` | `(str) -> Vec2` | reads |
+| `trace_texture` | `(str, render::TraceOptions?) -> [[Vec2]]` | reads |
+| `triangles_of` | `(Node, Node?) -> [Vec3]` | reads |
+| `view_point` | `(Node, Vec2) -> Vec2?` | reads |
 
 Called on a node's component: `boolean3d`, `occluder2d`, `screen_notifier2d`, `tilemap`. See [components](components.md).
 
@@ -1170,24 +1172,24 @@ Called on a node's component: `boolean3d`, `occluder2d`, `screen_notifier2d`, `t
 
 Records what a running game is fed and plays it back. A recording holds each tick's input, network arrivals and events; `balaur run --record` writes one.
 
-| Function | Signature |
-| --- | --- |
-| `divergence_tick` | `() -> replay::Divergence?` |
-| `events` | `(int, int) -> [replay::Event]` |
-| `header` | `() -> replay::Header?` |
-| `info` | `(str) -> replay::Header?` |
-| `load` | `(str) -> replay::Header?` |
-| `marks` | `(str, str?) -> [replay::Mark]` |
-| `pause` | `()` |
-| `play` | `()` |
-| `position` | `() -> int` |
-| `record` | `(str, replay::RecordOptions?) -> str?` |
-| `recording` | `() -> str?` |
-| `recording_name` | `() -> str` |
-| `seek` | `(int)` |
-| `state` | `() -> str` |
-| `stop` | `(str?) -> str?` |
-| `unload` | `()` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `divergence_tick` | `() -> replay::Divergence?` | calls |
+| `events` | `(int, int) -> [replay::Event]` | calls |
+| `header` | `() -> replay::Header?` | calls |
+| `info` | `(str) -> replay::Header?` | calls |
+| `load` | `(str) -> replay::Header?` | calls |
+| `marks` | `(str, str?) -> [replay::Mark]` | calls |
+| `pause` | `()` | calls |
+| `play` | `()` | calls |
+| `position` | `() -> int` | calls |
+| `record` | `(str, replay::RecordOptions?) -> str?` | calls |
+| `recording` | `() -> str?` | calls |
+| `recording_name` | `() -> str` | calls |
+| `seek` | `(int)` | calls |
+| `state` | `() -> str` | calls |
+| `stop` | `(str?) -> str?` | calls |
+| `unload` | `()` | calls |
 
 **Constants** (4):
 
@@ -1202,64 +1204,64 @@ Records what a running game is fed and plays it back. A recording holds each tic
 
 Rollback netcode from a script's side. `input` reads this tick's input, real or predicted; `is_resimulating` is true when a tick runs again after a late input.
 
-| Function | Signature |
-| --- | --- |
-| `input` | `(int) -> any` |
-| `is_resimulating` | `() -> bool` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `input` | `(int) -> any` | calls |
+| `is_resimulating` | `() -> bool` | calls |
 
 ## `scene`
 
 The node tree: its root, lookup by path and instancing, plus the component vocabulary an editor's palette lists.
 
-| Function | Signature |
-| --- | --- |
-| `attach_scripts` | `(Node)` |
-| `bindable_events` | `(Node?) -> [str]` |
-| `binding_actions` | `() -> [str]` |
-| `component_expects` | `(str) -> [str]?` |
-| `component_properties` | `(str, any) -> any` |
-| `component_schema` | `(str) -> any` |
-| `component_tags` | `(str) -> [str]?` |
-| `component_types` | `() -> [str]` |
-| `current` | `(Node?) -> Node` |
-| `instantiate` | `(str, Node?, scene::InstantiateOptions?)` |
-| `keep_changes` | `(Node?)` |
-| `node_by_id` | `(str, Node?) -> Node` |
-| `node_count` | `() -> int` |
-| `preload` | `(str)` |
-| `preloaded` | `(str) -> bool` |
-| `repeat` | `(Node, [scene::RepeatItem]) -> [Node]` |
-| `root` | `() -> Node` |
-| `set_variable` | `(str, any)` |
-| `switch` | `(str, scene::SwitchOptions?)` |
-| `tagged` | `(str) -> [Node]` |
-| `take_changes` | `() -> [scene::Change]` |
-| `to_toml` | `(Node, scene::ToTomlOptions?) -> str` |
-| `unload` | `(str)` |
-| `variable` | `(str) -> any` |
-| `variables` | `() -> [scene::Variable]` |
-| `warnings` | `(Node) -> [scene::Warning]` |
-| `with_component` | `(str) -> [Node]` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `attach_scripts` | `(Node)` | calls |
+| `bindable_events` | `(Node?) -> [str]` | reads |
+| `binding_actions` | `() -> [str]` | reads |
+| `component_expects` | `(str) -> [str]?` | reads |
+| `component_properties` | `(str, any) -> any` | reads |
+| `component_schema` | `(str) -> any` | reads |
+| `component_tags` | `(str) -> [str]?` | reads |
+| `component_types` | `() -> [str]` | reads |
+| `current` | `(Node?) -> Node` | reads |
+| `instantiate` | `(str, Node?, scene::InstantiateOptions?)` | calls |
+| `keep_changes` | `(Node?)` | external |
+| `node_by_id` | `(str, Node?) -> Node` | reads |
+| `node_count` | `() -> int` | reads |
+| `preload` | `(str)` | external |
+| `preloaded` | `(str) -> bool` | reads |
+| `repeat` | `(Node, [scene::RepeatItem]) -> [Node]` | calls |
+| `root` | `() -> Node` | reads, returns a live node |
+| `set_variable` | `(str, any)` | external |
+| `switch` | `(str, scene::SwitchOptions?)` | calls |
+| `tagged` | `(str) -> [Node]` | reads |
+| `take_changes` | `() -> [scene::Change]` | external |
+| `to_toml` | `(Node, scene::ToTomlOptions?) -> str` | reads |
+| `unload` | `(str)` | calls |
+| `variable` | `(str) -> any` | reads |
+| `variables` | `() -> [scene::Variable]` | reads |
+| `warnings` | `(Node) -> [scene::Warning]` | reads |
+| `with_component` | `(str) -> [Node]` | reads |
 
 ## `script`
 
 What a tool asks about a script file. The editor and `balaur check` have it; a game's runtime does not.
 
-| Function | Signature |
-| --- | --- |
-| `api` | `() -> [script::ApiModule]` |
-| `check` | `(str, str) -> [script::Diagnostic]` |
-| `complete` | `(str, str, int, int) -> [script::Completion]` |
-| `definition` | `(str, str, int, int) -> script::Place?` |
-| `exports` | `(str) -> any` |
-| `find` | `(str, str, str) -> [script::Place]` |
-| `format` | `(str, str) -> str` |
-| `hover` | `(str, str, int, int) -> script::Hover?` |
-| `references` | `(str, str, str) -> [script::Place]` |
-| `rename` | `(str, str, str, str) -> [script::Edit]` |
-| `replace` | `(str, str, str, str) -> [script::Edit]` |
-| `signature` | `(str, str, int, int) -> script::Signature?` |
-| `symbols` | `(str, str) -> [script::Symbol]` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `api` | `() -> [script::ApiModule]` | calls |
+| `check` | `(str, str) -> [script::Diagnostic]` | calls |
+| `complete` | `(str, str, int, int) -> [script::Completion]` | calls |
+| `definition` | `(str, str, int, int) -> script::Place?` | calls |
+| `exports` | `(str) -> any` | calls |
+| `find` | `(str, str, str) -> [script::Place]` | calls |
+| `format` | `(str, str) -> str` | calls |
+| `hover` | `(str, str, int, int) -> script::Hover?` | calls |
+| `references` | `(str, str, str) -> [script::Place]` | calls |
+| `rename` | `(str, str, str, str) -> [script::Edit]` | calls |
+| `replace` | `(str, str, str, str) -> [script::Edit]` | calls |
+| `signature` | `(str, str, int, int) -> script::Signature?` | calls |
+| `symbols` | `(str, str) -> [script::Symbol]` | calls |
 
 Every function here is the editor's, called only from a script of the editor, or one under a game's or an addon's `editor/` folder. A game's runtime does not have them, and `balaur check` refuses a call from any other file.
 
@@ -1267,12 +1269,12 @@ Every function here is the editor's, called only from a script of the editor, or
 
 A small secret kept by the OS, by key: a session's refresh token. Apple's Keychain, an Android Keystore key sealing each value, the Windows Credential Manager, the Secret Service on Linux (`secret-tool`), else a file under the user directory only this user may read. A page keeps it in `localStorage`, which any script on the page can read: not secure. Read and written in the call, and never recorded. A test keeps them in that file with `"secrets.backend": "file"` in the file `BALAUR_STAND_INS` names.
 
-| Function | Signature |
-| --- | --- |
-| `backend` | `() -> str` |
-| `get` | `(str) -> str?` |
-| `remove` | `(str) -> bool` |
-| `set` | `(str, str) -> bool` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `backend` | `() -> str` | calls |
+| `get` | `(str) -> str?` | calls |
+| `remove` | `(str) -> bool` | calls |
+| `set` | `(str, str) -> bool` | calls |
 
 **Constants** (6):
 
@@ -1289,36 +1291,36 @@ A small secret kept by the OS, by key: a session's refresh token. Apple's Keycha
 
 Every setting the engine, its plugins and the game declare, by path: `physics/solver_iterations` is `[physics] solver_iterations` in `project.toml`. `define` adds your own; `[override.<platform>]` tables answer per platform.
 
-| Function | Signature |
-| --- | --- |
-| `all` | `() -> [settings::Setting]` |
-| `base` | `(str) -> any` |
-| `clear` | `(str)` |
-| `define` | `(str, any)` |
-| `get` | `(str) -> any` |
-| `known_tags` | `() -> [str]` |
-| `merge_toml` | `(str)` |
-| `overrides` | `(str) -> [str]` |
-| `set` | `(str, any)` |
-| `to_toml` | `(str, str) -> str` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `all` | `() -> [settings::Setting]` | reads |
+| `base` | `(str) -> any` | reads |
+| `clear` | `(str)` | external |
+| `define` | `(str, any)` | external |
+| `get` | `(str) -> any` | reads |
+| `known_tags` | `() -> [str]` | reads |
+| `merge_toml` | `(str)` | external |
+| `overrides` | `(str) -> [str]` | reads |
+| `set` | `(str, any)` | external |
+| `to_toml` | `(str, str) -> str` | reads |
 
 ## `skeleton`
 
 Bones under a rig node, in the order a skin numbers joints in. A bone is any node carrying `bone2d` or `bone3d`, which holds its rest pose.
 
-| Function | Signature |
-| --- | --- |
-| `bones` | `(Node) -> [Node]` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `bones` | `(Node) -> [Node]` | reads |
 
 ## `steam`
 
 Valve's Steamworks SDK 1.64, loaded from `steam_api` beside the game when one is there and the Steam client runs it. The `steam_*` modules hold each interface, Valve's method names in snake case (`SteamUser()->GetSteamID()` is `steam_user::get_steam_id()`), and answer nil without Steam. Valve's callbacks are the `steam_event` event, `events::listen(node, "steam_event")`, a map whose `kind` is an `EVENT_*` constant beside the callback's fields; Valve's enums and constants are here under their own names.
 
-| Function | Signature |
-| --- | --- |
-| `get_steam_install_path` | `() -> str?` |
-| `is_loaded` | `() -> bool` |
-| `is_steam_running` | `() -> bool?` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `get_steam_install_path` | `() -> str?` | calls |
+| `is_loaded` | `() -> bool` | calls |
+| `is_steam_running` | `() -> bool?` | calls |
 
 **Constants** (2440):
 
@@ -1355,34 +1357,34 @@ Valve's Steamworks SDK 1.64, loaded from `steam_api` beside the game when one is
 
 Localization: one `strings/<locale>.toml` per language, keys to strings. `[locale]` in `project.toml` sets the starting locale, the fallback and the locales written right to left (`right_to_left`); a key neither has comes back as itself.
 
-| Function | Signature |
-| --- | --- |
-| `locale` | `() -> str` |
-| `locales` | `() -> [str]` |
-| `right_to_left` | `() -> bool` |
-| `set_locale` | `(str)` |
-| `system_locale` | `() -> str?` |
-| `tr` | `(str, any) -> str` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `locale` | `() -> str` | reads |
+| `locales` | `() -> [str]` | reads |
+| `right_to_left` | `() -> bool` | reads |
+| `set_locale` | `(str)` | calls |
+| `system_locale` | `() -> str?` | reads |
+| `tr` | `(str, any) -> str` | reads |
 
 ## `task`
 
 Waiting inside an async method: `init` and event handlers may await; `update` is synchronous.
 
-| Function | Signature |
-| --- | --- |
-| `frames` | `(int)` |
-| `seconds` | `(float)` |
-| `wait` | `(int) -> any` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `frames` | `(int)` | calls |
+| `seconds` | `(float)` | calls |
+| `wait` | `(int) -> any` | calls |
 
 ## `toml`
 
 TOML text to and from script tables, the format of scene files, asset definitions and component properties.
 
-| Function | Signature |
-| --- | --- |
-| `encode` | `(any) -> str` |
-| `parse` | `(str) -> any` |
-| `patch` | `(str, any) -> str` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `encode` | `(any) -> str` | reads |
+| `parse` | `(str) -> any` | reads |
+| `patch` | `(str, any) -> str` | reads |
 
 ## `types`
 
@@ -1405,53 +1407,53 @@ The names of a value's type: what `kind()` answers on an `any`.
 
 What a script asks of the UI and tells it: where a `widget` node drew, focus, the screen's classes, the scale, the theme, the clipboard, when a pass runs and the control tables a form writes. Nothing here draws; a UI is `widget` nodes in a scene.
 
-| Function | Signature |
-| --- | --- |
-| `chord_text` | `(str) -> str` |
-| `clear_focus` | `()` |
-| `click` | `(Node, ui::ClickOptions?) -> bool` |
-| `colors_apart` | `(any) -> [ui::ColorsApart]` |
-| `complete_theme` | `(any) -> any` |
-| `contrast` | `(str, str) -> float` |
-| `contrast_pairs` | `(any, str) -> [ui::ContrastPair]` |
-| `edit` | `(Node, any) -> bool` |
-| `finish_loading` | `()` |
-| `focus_down` | `()` |
-| `focus_left` | `()` |
-| `focus_next` | `()` |
-| `focus_previous` | `()` |
-| `focus_right` | `()` |
-| `focus_up` | `()` |
-| `focused_widget` | `() -> Node` |
-| `font_info` | `(str) -> ui::FontInfo?` |
-| `free_picture` | `(str) -> bool` |
-| `glyph` | `(str) -> str` |
-| `height_class` | `() -> str` |
-| `natural_size` | `(Node) -> Vec2` |
-| `pasted_text` | `() -> str` |
-| `patch` | `(Node, ui::Control) -> bool` |
-| `picture` | `([int], ui::PictureOptions?) -> str?` |
-| `picture_async` | `([int], ui::PictureOptions?) -> int` |
-| `pixels_per_design` | `() -> float` |
-| `request_repaint` | `(ui::RepaintOptions?)` |
-| `row_of` | `(Node, int) -> Node` |
-| `save_pasted_image` | `(str) -> bool` |
-| `scale` | `() -> float` |
-| `set_clipboard` | `(str)` |
-| `set_focus` | `(Node)` |
-| `set_load_progress` | `(float, str?)` |
-| `set_rows` | `(Node, [any]) -> bool` |
-| `set_scale` | `(float)` |
-| `set_theme` | `(any)` |
-| `tab_rect` | `(Node) -> ui::Rect?` |
-| `takes_pointer_at` | `(Vec2) -> bool` |
-| `theme_color` | `(str) -> Color?` |
-| `wants_keyboard` | `() -> bool` |
-| `wants_pointer` | `() -> bool` |
-| `widget_rect` | `(Node) -> ui::Rect?` |
-| `width_class` | `() -> str` |
-| `window_size` | `() -> Vec2` |
-| `write` | `([Node], [ui::Control]) -> bool` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `chord_text` | `(str) -> str` | reads |
+| `clear_focus` | `()` | draws |
+| `click` | `(Node, ui::ClickOptions?) -> bool` | changes |
+| `colors_apart` | `(any) -> [ui::ColorsApart]` | reads |
+| `complete_theme` | `(any) -> any` | reads |
+| `contrast` | `(str, str) -> float` | reads |
+| `contrast_pairs` | `(any, str) -> [ui::ContrastPair]` | reads |
+| `edit` | `(Node, any) -> bool` | changes |
+| `finish_loading` | `()` | external |
+| `focus_down` | `()` | draws |
+| `focus_left` | `()` | draws |
+| `focus_next` | `()` | draws |
+| `focus_previous` | `()` | draws |
+| `focus_right` | `()` | draws |
+| `focus_up` | `()` | draws |
+| `focused_widget` | `() -> Node` | reads |
+| `font_info` | `(str) -> ui::FontInfo?` | reads |
+| `free_picture` | `(str) -> bool` | external |
+| `glyph` | `(str) -> str` | reads |
+| `height_class` | `() -> str` | reads |
+| `natural_size` | `(Node) -> Vec2` | reads |
+| `pasted_text` | `() -> str` | reads |
+| `patch` | `(Node, ui::Control) -> bool` | changes |
+| `picture` | `([int], ui::PictureOptions?) -> str?` | external |
+| `picture_async` | `([int], ui::PictureOptions?) -> int` | calls |
+| `pixels_per_design` | `() -> float` | reads |
+| `request_repaint` | `(ui::RepaintOptions?)` | draws |
+| `row_of` | `(Node, int) -> Node` | reads |
+| `save_pasted_image` | `(str) -> bool` | external |
+| `scale` | `() -> float` | reads |
+| `set_clipboard` | `(str)` | external |
+| `set_focus` | `(Node)` | draws |
+| `set_load_progress` | `(float, str?)` | external |
+| `set_rows` | `(Node, [any]) -> bool` | calls |
+| `set_scale` | `(float)` | draws |
+| `set_theme` | `(any)` | draws |
+| `tab_rect` | `(Node) -> ui::Rect?` | reads |
+| `takes_pointer_at` | `(Vec2) -> bool` | reads |
+| `theme_color` | `(str) -> Color?` | reads |
+| `wants_keyboard` | `() -> bool` | reads |
+| `wants_pointer` | `() -> bool` | reads |
+| `widget_rect` | `(Node) -> ui::Rect?` | reads |
+| `width_class` | `() -> str` | reads |
+| `window_size` | `() -> Vec2` | reads |
+| `write` | `([Node], [ui::Control]) -> bool` | changes |
 
 **Constants** (67):
 
@@ -1488,14 +1490,14 @@ What a script asks of the UI and tells it: where a `widget` node drew, focus, th
 
 A long-lived socket for text or binary frames. Events reach the node's `on_websocket_event` (or `on_event`) as a map with `socket` and `kind`: `open`, `message`, `binary`, `closed` or `error`, each an `EVENT_*` constant. An `error` carries its `reason`, and the HTTP `status` when a server refused the upgrade.
 
-| Function | Signature |
-| --- | --- |
-| `close` | `(int) -> bool` |
-| `connect` | `(Node?, str, websocket::ConnectOptions?) -> int` |
-| `in_flight` | `() -> int` |
-| `send_bytes` | `(int, [int]) -> bool` |
-| `send_text` | `(int, str) -> bool` |
-| `state` | `(int) -> str` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `close` | `(int) -> bool` | calls |
+| `connect` | `(Node?, str, websocket::ConnectOptions?) -> int` | calls |
+| `in_flight` | `() -> int` | calls |
+| `send_bytes` | `(int, [int]) -> bool` | calls |
+| `send_text` | `(int, str) -> bool` | calls |
+| `state` | `(int) -> str` | calls |
 
 **Constants** (9):
 
@@ -1515,15 +1517,15 @@ A long-lived socket for text or binary frames. Events reach the node's `on_webso
 
 The OS window and the display under it: mode, cursor, app icon, keep-awake, the safe area, the title bar, the refresh rate and the GPU.
 
-| Function | Signature |
-| --- | --- |
-| `gpu` | `() -> window::Gpu?` |
-| `refresh_rate` | `() -> float` |
-| `safe_area` | `() -> window::SafeArea` |
-| `set_app_icon` | `(str, window::AppIconOptions?)` |
-| `set_cursor_grab` | `(bool)` |
-| `set_cursor_hidden` | `(bool)` |
-| `set_keep_awake` | `(bool)` |
-| `set_window_mode` | `(str)` |
-| `titlebar` | `() -> window::Titlebar` |
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `gpu` | `() -> window::Gpu?` | reads |
+| `refresh_rate` | `() -> float` | reads |
+| `safe_area` | `() -> window::SafeArea` | reads |
+| `set_app_icon` | `(str, window::AppIconOptions?)` | external |
+| `set_cursor_grab` | `(bool)` | external |
+| `set_cursor_hidden` | `(bool)` | external |
+| `set_keep_awake` | `(bool)` | external |
+| `set_window_mode` | `(str)` | external |
+| `titlebar` | `() -> window::Titlebar` | reads |
 

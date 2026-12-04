@@ -11,7 +11,7 @@ use balaur_core::components::derived::{Component, Enum, Written};
 use balaur_core::hecs::{Entity, World};
 use balaur_core::{Engine, GlobalTransform};
 use balaur_plugin::Registry;
-use balaur_script::{Module, NodeId};
+use balaur_script::{Effect, Module, NodeId};
 use glamx::{Vec2, Vec3};
 
 use crate::vocabulary::{keys as k, words};
@@ -252,7 +252,8 @@ pub(crate) fn install_occluder_api(m: &mut Module<Engine>) {
                 .map(|p| balaur_script::Value::Vec2([p.x, p.y]))
                 .collect(),
         ))
-    });
+    })
+    .effect(Effect::Reads);
 }
 
 /// The quad an edge casts away from `light`: the edge itself, then both ends

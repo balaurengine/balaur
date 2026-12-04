@@ -25,6 +25,7 @@ fn options() -> Options {
         ret: Ty::Str,
         is_async: false,
         editor: false,
+        ..HostSignature::default()
     };
     let clear = HostSignature {
         key: "draw::clear".into(),
@@ -32,6 +33,7 @@ fn options() -> Options {
         ret: Ty::Void,
         is_async: false,
         editor: false,
+        ..HostSignature::default()
     };
     let request = HostSignature {
         key: "http::request".into(),
@@ -39,6 +41,7 @@ fn options() -> Options {
         ret: Ty::Any,
         is_async: false,
         editor: false,
+        ..HostSignature::default()
     };
     Options {
         host: HostApi {
@@ -232,6 +235,7 @@ fn an_engine_record_is_a_struct_a_script_reads_and_builds() {
         ret: Ty::Struct(ret.into()),
         is_async: false,
         editor: false,
+        ..HostSignature::default()
     };
     let rect_ty = Ty::Struct("ui::Rect".into());
     let options = Options {
@@ -245,6 +249,7 @@ fn an_engine_record_is_a_struct_a_script_reads_and_builds() {
                     ret: Ty::Float,
                     is_async: false,
                     editor: false,
+                    ..HostSignature::default()
                 },
             ],
             components: vec![],
@@ -310,6 +315,7 @@ fn a_function_that_drives_a_component_is_refused_by_its_module_and_names_it() {
         ret: Ty::Void,
         is_async: false,
         editor: false,
+        ..HostSignature::default()
     };
     let options = Options {
         host: HostApi {
@@ -336,6 +342,7 @@ fn an_editor_function_is_refused_outside_the_editor_s_files() {
         ret: Ty::Node,
         is_async: false,
         editor: true,
+        ..HostSignature::default()
     };
     let list = HostSignature {
         key: "dependency::list".into(),
@@ -343,6 +350,7 @@ fn an_editor_function_is_refused_outside_the_editor_s_files() {
         ret: Ty::Int,
         is_async: false,
         editor: false,
+        ..HostSignature::default()
     };
     let game = Options {
         host: HostApi {

@@ -16,7 +16,7 @@ use std::time::Duration;
 
 use balaur_core::Engine;
 use balaur_core::time::Instant;
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 
 use crate::UiState;
 use crate::vocabulary::words;
@@ -264,7 +264,8 @@ pub(crate) fn install(m: &mut Module<Engine>) {
             Some(other) => anyhow::bail!("`after` is seconds, not {}", other.type_name()),
         }
         Ok(())
-    });
+    })
+    .effect(Effect::Draws);
 }
 
 /// Owe the loop a pass this frame, lazy or not: what `request_repaint` asks

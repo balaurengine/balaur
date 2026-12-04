@@ -3,6 +3,8 @@
 
 use editor;
 
+const NO_EDITOR: str = "strip: no Editor script to answer";
+
 pub class Strip {
     node: Node,
     editor: editor::Editor?,
@@ -15,11 +17,26 @@ impl Strip {
 
     /// A number beside the chips moved, by its key.
     pub fn option_changed(value: any, node: Node) {
-        self.editor.unwrap().strip_option(node.name(), value.as_float());
+        let editor = self.editor;
+        if editor == nil {
+            log::warn(NO_EDITOR);
+            return;
+        }
+        editor.unwrap().strip_option(node.name(), value.as_float());
     }
 
     /// A chip pressed, by the group it sits in and its key.
     pub fn pressed(_value: any, node: Node) {
-        self.editor.unwrap().strip_pressed(node.parent().name(), node.name());
+        let editor = self.editor;
+        if editor == nil {
+            log::warn(NO_EDITOR);
+            return;
+        }
+        let group = node.parent();
+        if !group.is_valid() {
+            log::warn("strip: a chip with no group");
+            return;
+        }
+        editor.unwrap().strip_pressed(group.name(), node.name());
     }
 }

@@ -12352,6 +12352,7 @@
       "script::ApiFunction": {
         "acts_on": "[str]",
         "doc": "str",
+        "effect": "str",
         "methods": "[str]",
         "name": "str",
         "signature": "str"
@@ -28077,7 +28078,10 @@
       "doc": "",
       "docs": {},
       "editor": [],
+      "effects": {},
       "functions": [],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "Vec2",
       "signatures": {}
@@ -28480,6 +28484,28 @@
         "tween": "Generate a clip on the node from a table of steps and run it, returning the handle `stop_tween` and `is_tween_running` take. The table also takes `delay` in seconds, `then = <handle>` to wait for another tween, `loops` and `speed_scale`; a step's `call` names a method; the node's `on_tween_finished(handle)` is called when it runs out."
       },
       "editor": [],
+      "effects": {
+        "add_clip": "changes",
+        "blend": "changes",
+        "current_clip": "reads",
+        "current_state": "reads",
+        "ease": "reads",
+        "ease_names": "reads",
+        "is_playing": "reads",
+        "is_tween_running": "reads",
+        "jump": "changes",
+        "pause": "changes",
+        "play": "changes",
+        "queue": "changes",
+        "resume": "changes",
+        "seek": "changes",
+        "set_condition": "changes",
+        "stop": "changes",
+        "stop_tween": "changes",
+        "time": "reads",
+        "travel": "changes",
+        "tween": "changes"
+      },
       "functions": [
         "add_clip",
         "blend",
@@ -28502,6 +28528,8 @@
         "travel",
         "tween"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {
         "add_clip": {
           "animation": "add_clip"
@@ -28626,6 +28654,16 @@
         "sign_in": "Sign in with Apple, and return the id the identity token comes back on. Game Center's own sign-in is `platform.sign_in`."
       },
       "editor": [],
+      "effects": {
+        "access_point": "calls",
+        "available": "calls",
+        "credential_state": "calls",
+        "identity": "calls",
+        "listen_for_cloud_changes": "calls",
+        "listen_for_invites": "calls",
+        "show_dashboard": "calls",
+        "sign_in": "calls"
+      },
       "functions": [
         "access_point",
         "available",
@@ -28636,6 +28674,8 @@
         "show_dashboard",
         "sign_in"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "apple",
       "signatures": {
@@ -28667,6 +28707,18 @@
         "types": "Every registered asset type, in the order the build registered them: what an editor offers to make a new one of."
       },
       "editor": [],
+      "effects": {
+        "directory": "reads",
+        "exists": "reads",
+        "invalidate": "calls",
+        "kind_of": "reads",
+        "load": "external",
+        "reload": "calls",
+        "rename": "calls",
+        "save": "external",
+        "schema": "reads",
+        "types": "reads"
+      },
       "functions": [
         "directory",
         "exists",
@@ -28679,6 +28731,8 @@
         "schema",
         "types"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "assets",
       "signatures": {
@@ -28743,6 +28797,29 @@
         "stop_all": "Silence everything at once and clear the playback every `sound` component was holding."
       },
       "editor": [],
+      "effects": {
+        "bus_effects": "reads",
+        "bus_limit": "reads",
+        "bus_volume_linear": "reads",
+        "buses": "reads",
+        "device_ready": "reads",
+        "devices": "reads",
+        "distance_gain": "reads",
+        "emitter_position": "reads",
+        "file_info": "reads",
+        "file_peaks": "reads",
+        "is_playing": "reads",
+        "listener_position": "reads",
+        "pan": "external",
+        "play": "external",
+        "play_file": "calls",
+        "seek": "external",
+        "set_bus_volume_linear": "external",
+        "set_emitter_position": "external",
+        "skip": "external",
+        "stop": "external",
+        "stop_all": "external"
+      },
       "functions": [
         "bus_effects",
         "bus_limit",
@@ -28766,6 +28843,8 @@
         "stop",
         "stop_all"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {
         "play": {
           "sound": "play"
@@ -28819,6 +28898,14 @@
         "visible": "Whether the tab is in front of the player; true off the web."
       },
       "editor": [],
+      "effects": {
+        "hardware_concurrency": "calls",
+        "location": "calls",
+        "post_message": "calls",
+        "replace_location": "calls",
+        "user_agent": "calls",
+        "visible": "calls"
+      },
       "functions": [
         "hardware_concurrency",
         "location",
@@ -28827,6 +28914,8 @@
         "user_agent",
         "visible"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "browser",
       "signatures": {
@@ -29314,7 +29403,10 @@
       "doc": "",
       "docs": {},
       "editor": [],
+      "effects": {},
       "functions": [],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "component",
       "signatures": {}
@@ -29363,6 +29455,17 @@
         "set_scope",
         "stop_location"
       ],
+      "effects": {
+        "break_on_error": "calls",
+        "breakpoints": "calls",
+        "request_break": "calls",
+        "resume": "calls",
+        "scope": "calls",
+        "set_break_on_error": "calls",
+        "set_breakpoints": "calls",
+        "set_scope": "calls",
+        "stop_location": "calls"
+      },
       "functions": [
         "break_on_error",
         "breakpoints",
@@ -29374,6 +29477,8 @@
         "set_scope",
         "stop_location"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "debugger",
       "signatures": {
@@ -29407,6 +29512,14 @@
         "make_local",
         "move_into"
       ],
+      "effects": {
+        "add_path": "calls",
+        "install": "calls",
+        "list": "calls",
+        "make_local": "calls",
+        "move_into": "calls",
+        "of": "calls"
+      },
       "functions": [
         "add_path",
         "install",
@@ -29415,6 +29528,8 @@
         "move_into",
         "of"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "dependency",
       "signatures": {
@@ -29493,6 +29608,14 @@
         "vibrate": "Buzz the device's motor for that many seconds: Android's vibrator, a page's `navigator.vibrate`, the iPhone's one system buzz whatever the length. Nothing on a desktop, and never recorded, like rumble."
       },
       "editor": [],
+      "effects": {
+        "haptic": "calls",
+        "pick_photo": "calls",
+        "power": "calls",
+        "request_review": "calls",
+        "share": "calls",
+        "vibrate": "calls"
+      },
       "functions": [
         "haptic",
         "pick_photo",
@@ -29501,6 +29624,8 @@
         "share",
         "vibrate"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "device",
       "signatures": {
@@ -29523,11 +29648,18 @@
         "from_utf8": "The text UTF-8 bytes spell; nil when they are not UTF-8, a value outside 0 to 255 included."
       },
       "editor": [],
+      "effects": {
+        "base64": "calls",
+        "from_base64": "calls",
+        "from_utf8": "calls"
+      },
       "functions": [
         "base64",
         "from_base64",
         "from_utf8"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "encoding",
       "signatures": {
@@ -29578,6 +29710,42 @@
         "watch": "Follow a directory outside the project the way a run follows the project: a script loaded from it hot reloads when its file changes, and with no `extensions` every other file reloads as the project's own content does. A script hears each burst of changes once with `events::listen(this.node, \"files_changed\")`, as `on_files_changed(paths)`, each path spelled from `directory` and with one of `extensions`, or any file when that is empty. A run hears its own project's files the same way, by project-relative path, every file but its scripts and those under a dot folder. An empty list is more than the watcher could name, so what is held has to be checked again. Answers false where nothing can be followed: a pack, a browser, a run with watching off, as `balaur run --headless` and `--offscreen` are without `--watch`. The directory has to be one `fs` may reach."
       },
       "editor": [],
+      "effects": {
+        "args": "reads",
+        "dark_mode": "reads",
+        "delta": "reads",
+        "device_id": "reads",
+        "environment": "reads",
+        "focused": "reads",
+        "function_costs": "reads",
+        "hold_quit": "external",
+        "memory": "reads",
+        "open_url": "external",
+        "paused": "reads",
+        "plugin_version": "reads",
+        "plugins": "reads",
+        "prefers_reduced_motion": "reads",
+        "quit": "external",
+        "reload_scripts": "calls",
+        "reveal": "external",
+        "script_costs": "reads",
+        "set_content_root": "calls",
+        "set_paused": "external",
+        "set_script_profiling": "external",
+        "set_time_scale": "external",
+        "target": "reads",
+        "tick": "reads",
+        "tick_hz": "reads",
+        "time": "reads",
+        "time_scale": "reads",
+        "time_zone": "reads",
+        "timings": "reads",
+        "unix_time": "reads",
+        "user_data_directory": "reads",
+        "user_data_directory_of": "reads",
+        "utc_offset": "reads",
+        "watch": "external"
+      },
       "functions": [
         "args",
         "dark_mode",
@@ -29614,6 +29782,8 @@
         "utc_offset",
         "watch"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "engine",
       "signatures": {
@@ -29665,12 +29835,20 @@
         "stop_listening": "Stop hearing an event on this node, `from` being the emitter it listened with. Not an error when it never listened."
       },
       "editor": [],
+      "effects": {
+        "emit": "calls",
+        "listen": "calls",
+        "next": "calls",
+        "stop_listening": "calls"
+      },
       "functions": [
         "emit",
         "listen",
         "next",
         "stop_listening"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "events",
       "signatures": {
@@ -29699,6 +29877,13 @@
         "start",
         "targets"
       ],
+      "effects": {
+        "output": "calls",
+        "preview": "calls",
+        "running_count": "calls",
+        "start": "calls",
+        "targets": "calls"
+      },
       "functions": [
         "output",
         "preview",
@@ -29706,6 +29891,8 @@
         "start",
         "targets"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "export",
       "signatures": {
@@ -29735,6 +29922,13 @@
         "search",
         "url"
       ],
+      "effects": {
+        "add": "calls",
+        "copy": "calls",
+        "fetch": "calls",
+        "search": "calls",
+        "url": "calls"
+      },
       "functions": [
         "add",
         "copy",
@@ -29742,6 +29936,8 @@
         "search",
         "url"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "forge",
       "signatures": {
@@ -29770,6 +29966,18 @@
         "write": "Write text to a project-relative file, creating the directory it goes in. The text lands in a file of this write's own beside it, synced, then renamed over it and its folder synced, so a crash, a power cut or a second writer mid-write keeps the old file whole; `cached` skips both syncs."
       },
       "editor": [],
+      "effects": {
+        "copy": "external",
+        "create_directory": "external",
+        "exists": "reads",
+        "list": "reads",
+        "modified_time": "reads",
+        "read": "reads",
+        "remove": "external",
+        "rename": "external",
+        "size": "reads",
+        "write": "external"
+      },
       "functions": [
         "copy",
         "create_directory",
@@ -29782,6 +29990,8 @@
         "size",
         "write"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "fs",
       "signatures": {
@@ -29817,6 +30027,20 @@
         "union": "Everything inside either polygon: a list of shapes, each a list of paths whose first is the outline and the rest holes. `opts` takes `fill_rule` (`even_odd`, `non_zero`, `positive`, `negative`; `even_odd` unless given), `min_area`, `keep_collinear` and `clean_result`, as `boolean2d` does."
       },
       "editor": [],
+      "effects": {
+        "area": "calls",
+        "contains": "calls",
+        "convex_decomposition": "calls",
+        "convex_hull": "calls",
+        "difference": "calls",
+        "fill": "calls",
+        "intersection": "calls",
+        "is_clockwise": "calls",
+        "segments_intersect": "calls",
+        "symmetric_difference": "calls",
+        "triangulate": "calls",
+        "union": "calls"
+      },
       "functions": [
         "area",
         "contains",
@@ -29831,6 +30055,8 @@
         "triangulate",
         "union"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "geometry2d",
       "signatures": {
@@ -29863,6 +30089,15 @@
         "voxelize": "The mesh as a voxel grid (`size` and `cells`, ready to be a `voxels` asset) so a model can become destructible terrain."
       },
       "editor": [],
+      "effects": {
+        "convex_decomposition": "calls",
+        "convex_hull": "calls",
+        "intersect": "calls",
+        "load_mesh": "calls",
+        "pieces": "calls",
+        "split": "calls",
+        "voxelize": "calls"
+      },
       "functions": [
         "convex_decomposition",
         "convex_hull",
@@ -29872,6 +30107,8 @@
         "split",
         "voxelize"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "geometry3d",
       "signatures": {
@@ -29910,9 +30147,14 @@
         "sign_in": "Sign in with Google, and return the id the answer carries: `signed_in` with `token` (an id token for `[google] server_client_id`), `email` and `name`; `cancelled`; `unsupported` off Android, below Android 14, with no client id or with no Google account on the device; or `error`. The accounts already signed in to the app come first, without a tap when there is one."
       },
       "editor": [],
+      "effects": {
+        "sign_in": "calls"
+      },
       "functions": [
         "sign_in"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "google",
       "signatures": {
@@ -29929,10 +30171,16 @@
         "sha256_text": "The SHA-256 of a string as lowercase hex."
       },
       "editor": [],
+      "effects": {
+        "sha256_file": "reads",
+        "sha256_text": "reads"
+      },
       "functions": [
         "sha256_file",
         "sha256_text"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "hash",
       "signatures": {
@@ -29972,11 +30220,18 @@
         "request": "Start an HTTP request and return the id `task::wait` answers its reply on. With `save_to` the body is written under the user directory and the reply says where in `path`."
       },
       "editor": [],
+      "effects": {
+        "cancel": "calls",
+        "in_flight": "calls",
+        "request": "calls"
+      },
       "functions": [
         "cancel",
         "in_flight",
         "request"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "http",
       "signatures": {
@@ -30008,10 +30263,16 @@
         "encode_async": "`encode` on a worker: the id `task::wait` answers the bytes on, or nil, once it is done."
       },
       "editor": [],
+      "effects": {
+        "encode": "calls",
+        "encode_async": "calls"
+      },
       "functions": [
         "encode",
         "encode_async"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "image",
       "signatures": {
@@ -30040,6 +30301,14 @@
         "running_count",
         "start"
       ],
+      "effects": {
+        "cancel": "calls",
+        "choose": "calls",
+        "file": "calls",
+        "handles": "calls",
+        "running_count": "calls",
+        "start": "calls"
+      },
       "functions": [
         "cancel",
         "choose",
@@ -30048,6 +30317,8 @@
         "running_count",
         "start"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "import",
       "signatures": {
@@ -30871,6 +31142,59 @@
         "typed": "The characters typed this frame, in order: what a text field appends, where `key_just_pressed` says which key went down."
       },
       "editor": [],
+      "effects": {
+        "action_down": "reads",
+        "action_just_pressed": "reads",
+        "action_just_released": "reads",
+        "action_value": "reads",
+        "actions": "reads",
+        "bind": "external",
+        "bindings": "reads",
+        "composing": "reads",
+        "gamepad_acceleration": "reads",
+        "gamepad_axis": "reads",
+        "gamepad_can_rumble": "reads",
+        "gamepad_down": "reads",
+        "gamepad_gyro": "reads",
+        "gamepad_info": "reads",
+        "gamepad_just_pressed": "reads",
+        "gamepad_just_released": "reads",
+        "gamepad_name": "reads",
+        "gamepad_power": "reads",
+        "gamepad_pressure": "reads",
+        "gamepad_repeated": "reads",
+        "gamepad_rumble": "external",
+        "gamepad_set_listener": "external",
+        "gamepad_stop_rumble": "external",
+        "gamepad_touches": "reads",
+        "gamepads": "reads",
+        "key_down": "reads",
+        "key_just_pressed": "reads",
+        "key_just_released": "reads",
+        "keyboard_height": "reads",
+        "long_press": "reads",
+        "mouse_delta": "reads",
+        "mouse_down": "reads",
+        "mouse_just_pressed": "reads",
+        "mouse_just_released": "reads",
+        "mouse_position": "reads",
+        "pan": "reads",
+        "pinch": "reads",
+        "reset_bindings": "external",
+        "scroll_delta": "reads",
+        "set_action_value": "external",
+        "set_gamepad": "external",
+        "set_key_down": "external",
+        "set_mouse_down": "external",
+        "set_mouse_position": "external",
+        "set_scroll_delta": "external",
+        "set_touch": "external",
+        "swipe": "reads",
+        "touches": "reads",
+        "touches_just_ended": "reads",
+        "touches_just_started": "reads",
+        "typed": "reads"
+      },
       "functions": [
         "action_down",
         "action_just_pressed",
@@ -30924,6 +31248,8 @@
         "touches_just_started",
         "typed"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "input",
       "signatures": {
@@ -30992,12 +31318,20 @@
         "parse_checked": "Parse JSON with a diagnostic for malformed text."
       },
       "editor": [],
+      "effects": {
+        "encode": "reads",
+        "parse": "reads",
+        "parse_async": "calls",
+        "parse_checked": "reads"
+      },
       "functions": [
         "encode",
         "parse",
         "parse_async",
         "parse_checked"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "json",
       "signatures": {
@@ -31022,6 +31356,15 @@
         "warn": "Write a line at warning level, tagged as coming from a script."
       },
       "editor": [],
+      "effects": {
+        "clear": "external",
+        "error": "external",
+        "file": "reads",
+        "info": "external",
+        "print": "external",
+        "since": "reads",
+        "warn": "external"
+      },
       "functions": [
         "clear",
         "error",
@@ -31031,6 +31374,8 @@
         "since",
         "warn"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "log",
       "signatures": {
@@ -31088,6 +31433,32 @@
         "to_radians": "Degrees converted to radians."
       },
       "editor": [],
+      "effects": {
+        "abs": "reads",
+        "acos": "reads",
+        "asin": "reads",
+        "atan": "reads",
+        "atan2": "reads",
+        "ceil": "reads",
+        "clamp": "reads",
+        "cos": "reads",
+        "cosh": "reads",
+        "exp": "reads",
+        "floor": "reads",
+        "log": "reads",
+        "log10": "reads",
+        "max": "reads",
+        "min": "reads",
+        "pow": "reads",
+        "round": "reads",
+        "sin": "reads",
+        "sinh": "reads",
+        "sqrt": "reads",
+        "tan": "reads",
+        "tanh": "reads",
+        "to_degrees": "reads",
+        "to_radians": "reads"
+      },
       "functions": [
         "abs",
         "acos",
@@ -31114,6 +31485,8 @@
         "to_degrees",
         "to_radians"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "math",
       "signatures": {
@@ -31206,6 +31579,21 @@
         "visible_instance_count": "How many instances draw; -1 is all of them."
       },
       "editor": [],
+      "effects": {
+        "instance_color": "calls",
+        "instance_count": "calls",
+        "instance_custom_data": "calls",
+        "instance_region": "calls",
+        "instance_transform": "calls",
+        "instances": "calls",
+        "set_instance_color": "calls",
+        "set_instance_count": "calls",
+        "set_instance_custom_data": "calls",
+        "set_instance_transform": "calls",
+        "set_instances": "calls",
+        "set_visible_instance_count": "calls",
+        "visible_instance_count": "calls"
+      },
       "functions": [
         "instance_color",
         "instance_count",
@@ -31221,6 +31609,8 @@
         "set_visible_instance_count",
         "visible_instance_count"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {
         "instance_color": {
           "multimesh2d": "instance_color"
@@ -31338,6 +31728,20 @@
         "visible_instance_count": "How many instances draw; -1 is all of them."
       },
       "editor": [],
+      "effects": {
+        "instance_color": "calls",
+        "instance_count": "calls",
+        "instance_custom_data": "calls",
+        "instance_transform": "calls",
+        "instances": "calls",
+        "set_instance_color": "calls",
+        "set_instance_count": "calls",
+        "set_instance_custom_data": "calls",
+        "set_instance_transform": "calls",
+        "set_instances": "calls",
+        "set_visible_instance_count": "calls",
+        "visible_instance_count": "calls"
+      },
       "functions": [
         "instance_color",
         "instance_count",
@@ -31352,6 +31756,8 @@
         "set_visible_instance_count",
         "visible_instance_count"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {
         "instance_color": {
           "multimesh3d": "instance_color"
@@ -31501,6 +31907,22 @@
         "tick": "The match tick being simulated; what a match branches on instead of `engine.tick`."
       },
       "editor": [],
+      "effects": {
+        "add_bot": "calls",
+        "host": "calls",
+        "join": "calls",
+        "leave": "calls",
+        "local_player": "calls",
+        "players": "calls",
+        "role": "calls",
+        "set_input": "calls",
+        "set_input_for": "calls",
+        "settled_tick": "calls",
+        "start": "calls",
+        "state": "calls",
+        "stats": "calls",
+        "tick": "calls"
+      },
       "functions": [
         "add_bot",
         "host",
@@ -31517,6 +31939,8 @@
         "stats",
         "tick"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "multiplayer",
       "signatures": {
@@ -31626,6 +32050,68 @@
         "z_index": "The node's own draw layer, added to its parent's unless set absolute."
       },
       "editor": [],
+      "effects": {
+        "add_child": "changes",
+        "add_tag": "changes",
+        "attach_script": "calls",
+        "authored": "reads",
+        "call": "calls",
+        "call_async": "calls",
+        "children": "reads",
+        "component_names": "reads",
+        "component_property": "reads",
+        "descendants": "reads",
+        "detach_script": "calls",
+        "effective_overlay": "reads",
+        "effective_tint": "reads",
+        "emit": "changes",
+        "free": "frees",
+        "get_component": "reads",
+        "get_node": "reads",
+        "global_position": "reads",
+        "global_rotation_euler": "reads",
+        "global_scale": "reads",
+        "has_component": "reads",
+        "has_method": "reads",
+        "has_tag": "reads",
+        "instance": "reads",
+        "is_valid": "reads",
+        "look_at": "changes",
+        "material": "reads",
+        "name": "reads",
+        "overlay": "reads",
+        "overrides": "reads",
+        "parent": "reads",
+        "patch_component": "changes",
+        "path": "reads",
+        "process": "reads",
+        "queue_free": "changes",
+        "remove_component": "changes",
+        "remove_tag": "changes",
+        "reset_interpolation": "draws",
+        "script_field": "reads",
+        "script_path": "reads",
+        "script_props": "reads",
+        "set_component": "changes",
+        "set_global_position": "changes",
+        "set_name": "changes",
+        "set_overlay": "draws",
+        "set_parent": "changes",
+        "set_process": "changes",
+        "set_script": "calls",
+        "set_sibling_index": "changes",
+        "set_state": "changes",
+        "set_tint": "draws",
+        "set_visible": "draws",
+        "set_z_index": "draws",
+        "sibling_index": "reads",
+        "stable_id": "reads",
+        "tags": "reads",
+        "tint": "reads",
+        "visible": "reads",
+        "visible_in_tree": "reads",
+        "z_index": "reads"
+      },
       "functions": [
         "add_child",
         "add_tag",
@@ -31687,6 +32173,32 @@
         "visible",
         "visible_in_tree",
         "z_index"
+      ],
+      "live_receivers": [
+        "add_tag",
+        "global_position",
+        "global_rotation_euler",
+        "global_scale",
+        "look_at",
+        "material",
+        "overlay",
+        "patch_component",
+        "remove_component",
+        "remove_tag",
+        "set_component",
+        "set_global_position",
+        "set_name",
+        "set_overlay",
+        "set_parent",
+        "set_tint",
+        "set_visible",
+        "set_z_index",
+        "tint",
+        "visible",
+        "z_index"
+      ],
+      "live_results": [
+        "add_child"
       ],
       "methods": {
         "global_position": {
@@ -31792,6 +32304,20 @@
         "tuning": "The solver settings each world is running with, every key `set_tuning` takes, `soft_recovery` included."
       },
       "editor": [],
+      "effects": {
+        "clear": "calls",
+        "counters": "calls",
+        "debug_draw": "calls",
+        "is_paused": "calls",
+        "quarantined": "calls",
+        "set_debug_draw": "calls",
+        "set_paused": "calls",
+        "set_sleeping_allowed": "calls",
+        "set_tuning": "calls",
+        "sleeping_allowed": "calls",
+        "threads": "calls",
+        "tuning": "calls"
+      },
       "functions": [
         "clear",
         "counters",
@@ -31806,6 +32332,8 @@
         "threads",
         "tuning"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "physics",
       "signatures": {
@@ -32697,6 +33225,126 @@
         "world_center_of_mass": "Where the body's whole mass sits, in world space."
       },
       "editor": [],
+      "effects": {
+        "aabb": "calls",
+        "add_constant_force": "calls",
+        "add_constant_force_at_point": "calls",
+        "add_constant_torque": "calls",
+        "add_particle_force": "calls",
+        "add_softbody_force": "calls",
+        "angular_velocity": "calls",
+        "apply_force": "calls",
+        "apply_force_at_point": "calls",
+        "apply_impulse": "calls",
+        "apply_impulse_at_point": "calls",
+        "apply_particle_impulse": "calls",
+        "apply_softbody_impulse": "calls",
+        "apply_softbody_impulse_at_point": "calls",
+        "apply_softbody_radial_impulse": "calls",
+        "apply_torque": "calls",
+        "apply_torque_impulse": "calls",
+        "attach_particle": "calls",
+        "broad_phase_aabb": "calls",
+        "closest_point": "calls",
+        "closest_points": "calls",
+        "collider_mass_properties": "calls",
+        "collider_mesh": "calls",
+        "collider_volume": "calls",
+        "collision_aabb": "calls",
+        "combine_voxels": "calls",
+        "constant_force": "calls",
+        "constant_torque": "calls",
+        "contacts": "calls",
+        "crop_voxels": "calls",
+        "cut_softbody": "calls",
+        "detach_particle": "calls",
+        "effective_angular_inertia": "calls",
+        "effective_dominance": "calls",
+        "effective_mass": "calls",
+        "gravity": "calls",
+        "handles": "calls",
+        "has_pending_tears": "calls",
+        "heightfield_hole": "calls",
+        "intersects": "calls",
+        "is_ccd_active": "calls",
+        "is_moving": "calls",
+        "is_sleeping": "calls",
+        "is_softbody_sleeping": "calls",
+        "joint_force": "calls",
+        "joint_state": "calls",
+        "kinetic_energy": "calls",
+        "linear_velocity": "calls",
+        "local_center_of_mass": "calls",
+        "max_contact_impulse": "calls",
+        "move_character_by": "calls",
+        "next_position": "calls",
+        "overlap_aabb": "calls",
+        "overlap_point": "calls",
+        "overlap_shape": "calls",
+        "overlaps": "calls",
+        "pin_particle": "calls",
+        "pose_in_body": "calls",
+        "potential_energy": "calls",
+        "predict_position": "calls",
+        "predict_position_with_forces": "calls",
+        "raycast": "calls",
+        "raycast_all": "calls",
+        "reset_follow": "calls",
+        "reset_plasticity": "calls",
+        "reset_softbody_forces": "calls",
+        "set_angular_velocity": "calls",
+        "set_cell_tear_resistance": "calls",
+        "set_constant_force": "calls",
+        "set_constant_torque": "calls",
+        "set_edge_tear_resistance": "calls",
+        "set_gravity": "calls",
+        "set_heightfield_hole": "calls",
+        "set_linear_velocity": "calls",
+        "set_particle_damaged": "calls",
+        "set_particle_position": "calls",
+        "set_particle_target": "calls",
+        "set_particle_velocity": "calls",
+        "set_voxel": "calls",
+        "set_voxel_size": "calls",
+        "shapecast": "calls",
+        "sleep": "calls",
+        "softbody_area": "calls",
+        "softbody_attachments": "calls",
+        "softbody_boundary": "calls",
+        "softbody_cell": "calls",
+        "softbody_cells": "calls",
+        "softbody_contacts": "calls",
+        "softbody_crossing": "calls",
+        "softbody_edge": "calls",
+        "softbody_edges": "calls",
+        "softbody_effective_particle_radius": "calls",
+        "softbody_particle": "calls",
+        "softbody_particle_count": "calls",
+        "softbody_rest_area": "calls",
+        "softbody_stress": "calls",
+        "softbody_total_mass": "calls",
+        "softbody_volume_pieces": "calls",
+        "softbody_world_center_of_mass": "calls",
+        "solve_ik": "calls",
+        "swept_aabb": "calls",
+        "tear_cell": "calls",
+        "tear_edge": "calls",
+        "tear_softbody": "calls",
+        "teleport": "calls",
+        "time_of_impact": "calls",
+        "time_since_can_sleep": "calls",
+        "total_inertia": "calls",
+        "total_mass": "calls",
+        "unpin_particle": "calls",
+        "velocity_at_point": "calls",
+        "voxel": "calls",
+        "voxel_at": "calls",
+        "voxel_size": "calls",
+        "wake_all": "calls",
+        "wake_up": "calls",
+        "wake_up_softbody": "calls",
+        "world_center_of_mass": "calls"
+      },
       "functions": [
         "aabb",
         "add_constant_force",
@@ -32817,6 +33465,8 @@
         "wake_up_softbody",
         "world_center_of_mass"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {
         "aabb": {
           "collider2d": "aabb"
@@ -34196,6 +34846,135 @@
         "world_center_of_mass": "Where the body's whole mass sits, in world space."
       },
       "editor": [],
+      "effects": {
+        "aabb": "calls",
+        "add_constant_force": "calls",
+        "add_constant_force_at_point": "calls",
+        "add_constant_torque": "calls",
+        "add_particle_force": "calls",
+        "add_softbody_force": "calls",
+        "angular_velocity": "calls",
+        "apply_force": "calls",
+        "apply_force_at_point": "calls",
+        "apply_impulse": "calls",
+        "apply_impulse_at_point": "calls",
+        "apply_particle_impulse": "calls",
+        "apply_softbody_impulse": "calls",
+        "apply_softbody_impulse_at_point": "calls",
+        "apply_softbody_radial_impulse": "calls",
+        "apply_torque": "calls",
+        "apply_torque_impulse": "calls",
+        "attach_particle": "calls",
+        "broad_phase_aabb": "calls",
+        "closest_point": "calls",
+        "closest_points": "calls",
+        "collider_mass_properties": "calls",
+        "collider_mesh": "calls",
+        "collider_volume": "calls",
+        "collision_aabb": "calls",
+        "combine_voxels": "calls",
+        "constant_force": "calls",
+        "constant_torque": "calls",
+        "contacts": "calls",
+        "crop_voxels": "calls",
+        "cut_softbody": "calls",
+        "detach_particle": "calls",
+        "effective_angular_inertia": "calls",
+        "effective_dominance": "calls",
+        "effective_mass": "calls",
+        "gravity": "calls",
+        "handles": "calls",
+        "has_pending_tears": "calls",
+        "heightfield_hole": "calls",
+        "intersects": "calls",
+        "is_ccd_active": "calls",
+        "is_moving": "calls",
+        "is_sleeping": "calls",
+        "is_softbody_sleeping": "calls",
+        "joint_force": "calls",
+        "joint_state": "calls",
+        "kinetic_energy": "calls",
+        "linear_velocity": "calls",
+        "local_center_of_mass": "calls",
+        "max_contact_impulse": "calls",
+        "move_character_by": "calls",
+        "next_position": "calls",
+        "overlap_aabb": "calls",
+        "overlap_point": "calls",
+        "overlap_shape": "calls",
+        "overlaps": "calls",
+        "pin_particle": "calls",
+        "pose_in_body": "calls",
+        "potential_energy": "calls",
+        "predict_position": "calls",
+        "predict_position_with_forces": "calls",
+        "raycast": "calls",
+        "raycast_all": "calls",
+        "reset_follow": "calls",
+        "reset_plasticity": "calls",
+        "reset_softbody_forces": "calls",
+        "set_angular_velocity": "calls",
+        "set_brake": "calls",
+        "set_cell_tear_resistance": "calls",
+        "set_constant_force": "calls",
+        "set_constant_torque": "calls",
+        "set_edge_tear_resistance": "calls",
+        "set_engine_force": "calls",
+        "set_gravity": "calls",
+        "set_heightfield_hole": "calls",
+        "set_linear_velocity": "calls",
+        "set_particle_damaged": "calls",
+        "set_particle_position": "calls",
+        "set_particle_target": "calls",
+        "set_particle_velocity": "calls",
+        "set_steering": "calls",
+        "set_voxel": "calls",
+        "set_voxel_size": "calls",
+        "set_wheel_rotation": "calls",
+        "shapecast": "calls",
+        "sleep": "calls",
+        "softbody_attachments": "calls",
+        "softbody_boundary": "calls",
+        "softbody_cell": "calls",
+        "softbody_cells": "calls",
+        "softbody_contacts": "calls",
+        "softbody_crossing": "calls",
+        "softbody_dihedral": "calls",
+        "softbody_dihedrals": "calls",
+        "softbody_edge": "calls",
+        "softbody_edges": "calls",
+        "softbody_effective_particle_radius": "calls",
+        "softbody_particle": "calls",
+        "softbody_particle_count": "calls",
+        "softbody_rest_volume": "calls",
+        "softbody_stress": "calls",
+        "softbody_total_mass": "calls",
+        "softbody_volume": "calls",
+        "softbody_volume_pieces": "calls",
+        "softbody_world_center_of_mass": "calls",
+        "solve_ik": "calls",
+        "swept_aabb": "calls",
+        "tear_cell": "calls",
+        "tear_edge": "calls",
+        "tear_softbody": "calls",
+        "teleport": "calls",
+        "time_of_impact": "calls",
+        "time_since_can_sleep": "calls",
+        "total_inertia": "calls",
+        "total_inertia_rotation": "calls",
+        "total_mass": "calls",
+        "unpin_particle": "calls",
+        "vehicle_speed": "calls",
+        "velocity_at_point": "calls",
+        "voxel": "calls",
+        "voxel_at": "calls",
+        "voxel_size": "calls",
+        "wake_all": "calls",
+        "wake_up": "calls",
+        "wake_up_softbody": "calls",
+        "wheel_state": "calls",
+        "world_center_of_mass": "calls"
+      },
       "functions": [
         "aabb",
         "add_constant_force",
@@ -34325,6 +35104,8 @@
         "wheel_state",
         "world_center_of_mass"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {
         "aabb": {
           "collider3d": "aabb"
@@ -34811,9 +35592,14 @@
       "editor": [
         "write"
       ],
+      "effects": {
+        "write": "calls"
+      },
       "functions": [
         "write"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "picture",
       "signatures": {
@@ -35037,6 +35823,32 @@
         "web_sign_in_state": "How the page `web_sign_in` opened last stands, without waiting: `PAGE_NONE` before any, `PAGE_OPEN` while it has not answered, else the `kind` it answered. A game polling a server meanwhile reads it to hear the player shut the page."
       },
       "editor": [],
+      "effects": {
+        "backend": "calls",
+        "cancel_notification": "calls",
+        "close_web_sign_in": "calls",
+        "cloud_read": "calls",
+        "cloud_write": "calls",
+        "entitlements": "calls",
+        "finish_purchase": "calls",
+        "identity": "calls",
+        "is_available": "calls",
+        "notify": "calls",
+        "player": "calls",
+        "products": "calls",
+        "progress": "calls",
+        "purchase": "calls",
+        "register_for_push": "calls",
+        "request_notifications": "calls",
+        "restore_purchases": "calls",
+        "scores": "calls",
+        "set_presence": "calls",
+        "sign_in": "calls",
+        "submit_score": "calls",
+        "unlock": "calls",
+        "web_sign_in": "calls",
+        "web_sign_in_state": "calls"
+      },
       "functions": [
         "backend",
         "cancel_notification",
@@ -35063,6 +35875,8 @@
         "web_sign_in",
         "web_sign_in_state"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "platform",
       "signatures": {
@@ -35131,6 +35945,23 @@
         "use_data",
         "version"
       ],
+      "effects": {
+        "copy": "calls",
+        "copy_system_font": "calls",
+        "create": "calls",
+        "examples_directory": "calls",
+        "exists": "calls",
+        "forget": "calls",
+        "home": "calls",
+        "in_tab": "calls",
+        "open": "calls",
+        "open_beside": "calls",
+        "pick_directory": "calls",
+        "recent": "calls",
+        "system_fonts": "calls",
+        "use_data": "calls",
+        "version": "calls"
+      },
       "functions": [
         "copy",
         "copy_system_font",
@@ -35148,6 +35979,8 @@
         "use_data",
         "version"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "project",
       "signatures": {
@@ -35184,6 +36017,16 @@
         "to_euler": "A quaternion as the `rotation_euler` a transform takes, in radians."
       },
       "editor": [],
+      "effects": {
+        "from_arc": "calls",
+        "from_axis_angle": "calls",
+        "from_euler": "calls",
+        "identity": "calls",
+        "inverse": "calls",
+        "mul": "calls",
+        "rotate": "calls",
+        "to_euler": "calls"
+      },
       "functions": [
         "from_arc",
         "from_axis_angle",
@@ -35194,6 +36037,8 @@
         "rotate",
         "to_euler"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "quat",
       "signatures": {
@@ -35221,6 +36066,14 @@
         "uuid": "A version-4 UUID drawn from the deterministic engine stream, so a replay makes the same ids; not for anything that must be unique across machines."
       },
       "editor": [],
+      "effects": {
+        "at": "calls",
+        "float": "external",
+        "int": "external",
+        "range": "external",
+        "seed": "external",
+        "uuid": "calls"
+      },
       "functions": [
         "at",
         "float",
@@ -35229,6 +36082,8 @@
         "seed",
         "uuid"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "random",
       "signatures": {
@@ -35254,6 +36109,14 @@
         "split": "The pieces of `text` between matches."
       },
       "editor": [],
+      "effects": {
+        "escape": "reads",
+        "matches": "reads",
+        "replace": "reads",
+        "search": "reads",
+        "search_all": "reads",
+        "split": "reads"
+      },
       "functions": [
         "escape",
         "matches",
@@ -35262,6 +36125,8 @@
         "search_all",
         "split"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "regex",
       "signatures": {
@@ -35290,12 +36155,20 @@
         "install",
         "installed"
       ],
+      "effects": {
+        "channels": "calls",
+        "check": "calls",
+        "install": "calls",
+        "installed": "calls"
+      },
       "functions": [
         "channels",
         "check",
         "install",
         "installed"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "release",
       "signatures": {
@@ -35554,6 +36427,57 @@
         "view_point": "The point of the world a `camera2d` drawing into a `view` shows at `at`, in the window's design pixels as `ui::widget_rect`, `view_clicked` and `view_pointer` give it, with the offset, scale and rotation the view and what holds it are drawn with undone; nil while its view is not drawn, while one of them is scaled to nothing, or in a run with no window."
       },
       "editor": [],
+      "effects": {
+        "begin_retained": "draws",
+        "bounds": "reads",
+        "built_mesh": "reads",
+        "camera_2d": "reads",
+        "camera_matrix": "reads",
+        "camera_pose": "reads",
+        "cell": "reads",
+        "cell_terrain": "reads",
+        "check_material": "reads",
+        "clear_retained": "draws",
+        "debug_view": "reads",
+        "debug_views": "reads",
+        "draw_arc_2d": "draws",
+        "draw_box_3d": "draws",
+        "draw_capsule_3d": "draws",
+        "draw_circle_2d": "draws",
+        "draw_lines_3d": "draws",
+        "draw_polygon_2d": "draws",
+        "draw_polyline_2d": "draws",
+        "draw_rect_2d": "draws",
+        "draw_sphere_3d": "draws",
+        "draw_text_2d": "draws",
+        "draw_text_3d": "draws",
+        "draw_texture_2d": "draws",
+        "end_retained": "draws",
+        "hold_cameras": "draws",
+        "is_on_screen": "reads",
+        "material_params": "reads",
+        "model_info": "reads",
+        "model_scene": "reads",
+        "mouse_ray": "reads",
+        "mouse_world_2d": "reads",
+        "outline": "reads",
+        "pick_ray_at": "reads",
+        "screenshot": "external",
+        "set_background": "draws",
+        "set_cell": "changes",
+        "set_cell_terrain": "changes",
+        "set_debug_view": "draws",
+        "set_shader_preview": "draws",
+        "snap_aov": "external",
+        "stats": "reads",
+        "text_size": "reads",
+        "texture_pixel": "reads",
+        "texture_pixels_per_unit": "reads",
+        "texture_size": "reads",
+        "trace_texture": "reads",
+        "triangles_of": "reads",
+        "view_point": "reads"
+      },
       "functions": [
         "begin_retained",
         "bounds",
@@ -35605,6 +36529,8 @@
         "triangles_of",
         "view_point"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {
         "built_mesh": {
           "boolean3d": "built_mesh"
@@ -35722,6 +36648,24 @@
         "unload": "Drop the loaded recording and let the game run live again."
       },
       "editor": [],
+      "effects": {
+        "divergence_tick": "calls",
+        "events": "calls",
+        "header": "calls",
+        "info": "calls",
+        "load": "calls",
+        "marks": "calls",
+        "pause": "calls",
+        "play": "calls",
+        "position": "calls",
+        "record": "calls",
+        "recording": "calls",
+        "recording_name": "calls",
+        "seek": "calls",
+        "state": "calls",
+        "stop": "calls",
+        "unload": "calls"
+      },
       "functions": [
         "divergence_tick",
         "events",
@@ -35740,6 +36684,8 @@
         "stop",
         "unload"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "replay",
       "signatures": {
@@ -35771,10 +36717,16 @@
         "is_resimulating": "Whether this tick is a re-run of one already simulated, so a script can skip anything it must not do twice."
       },
       "editor": [],
+      "effects": {
+        "input": "calls",
+        "is_resimulating": "calls"
+      },
       "functions": [
         "input",
         "is_resimulating"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "rollback",
       "signatures": {
@@ -35817,6 +36769,35 @@
         "with_component": "Every node carrying the named component, in tree order. What a script asks instead of walking the tree itself."
       },
       "editor": [],
+      "effects": {
+        "attach_scripts": "calls",
+        "bindable_events": "reads",
+        "binding_actions": "reads",
+        "component_expects": "reads",
+        "component_properties": "reads",
+        "component_schema": "reads",
+        "component_tags": "reads",
+        "component_types": "reads",
+        "current": "reads",
+        "instantiate": "calls",
+        "keep_changes": "external",
+        "node_by_id": "reads",
+        "node_count": "reads",
+        "preload": "external",
+        "preloaded": "reads",
+        "repeat": "calls",
+        "root": "reads",
+        "set_variable": "external",
+        "switch": "calls",
+        "tagged": "reads",
+        "take_changes": "external",
+        "to_toml": "reads",
+        "unload": "calls",
+        "variable": "reads",
+        "variables": "reads",
+        "warnings": "reads",
+        "with_component": "reads"
+      },
       "functions": [
         "attach_scripts",
         "bindable_events",
@@ -35845,6 +36826,10 @@
         "variables",
         "warnings",
         "with_component"
+      ],
+      "live_receivers": [],
+      "live_results": [
+        "root"
       ],
       "methods": {},
       "name": "scene",
@@ -35913,6 +36898,21 @@
         "signature",
         "symbols"
       ],
+      "effects": {
+        "api": "calls",
+        "check": "calls",
+        "complete": "calls",
+        "definition": "calls",
+        "exports": "calls",
+        "find": "calls",
+        "format": "calls",
+        "hover": "calls",
+        "references": "calls",
+        "rename": "calls",
+        "replace": "calls",
+        "signature": "calls",
+        "symbols": "calls"
+      },
       "functions": [
         "api",
         "check",
@@ -35928,6 +36928,8 @@
         "signature",
         "symbols"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "script",
       "signatures": {
@@ -35983,12 +36985,20 @@
         "set": "Keep `value` under `key`, over what it held. False where the store refused, with the reason logged."
       },
       "editor": [],
+      "effects": {
+        "backend": "calls",
+        "get": "calls",
+        "remove": "calls",
+        "set": "calls"
+      },
       "functions": [
         "backend",
         "get",
         "remove",
         "set"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "secrets",
       "signatures": {
@@ -36016,6 +37026,18 @@
         "to_toml": "The text one scope would write, starting from `existing` so anything no setting describes survives. Scope is \"project\" or \"editor\"."
       },
       "editor": [],
+      "effects": {
+        "all": "reads",
+        "base": "reads",
+        "clear": "external",
+        "define": "external",
+        "get": "reads",
+        "known_tags": "reads",
+        "merge_toml": "external",
+        "overrides": "reads",
+        "set": "external",
+        "to_toml": "reads"
+      },
       "functions": [
         "all",
         "base",
@@ -36028,6 +37050,8 @@
         "set",
         "to_toml"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "settings",
       "signatures": {
@@ -36052,9 +37076,14 @@
         "bones": "The bones under the node in tree order, the order a skin numbers them in, the node itself first when it is one."
       },
       "editor": [],
+      "effects": {
+        "bones": "reads"
+      },
       "functions": [
         "bones"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "skeleton",
       "signatures": {
@@ -45833,11 +46862,18 @@
         "is_steam_running": "Valve's `SteamAPI_IsSteamRunning`; nil without the library."
       },
       "editor": [],
+      "effects": {
+        "get_steam_install_path": "calls",
+        "is_loaded": "calls",
+        "is_steam_running": "calls"
+      },
       "functions": [
         "get_steam_install_path",
         "is_loaded",
         "is_steam_running"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "steam",
       "signatures": {
@@ -45887,6 +46923,41 @@
         "uninstall_dlc": "Valve's `ISteamApps::UninstallDLC`."
       },
       "editor": [],
+      "effects": {
+        "get_app_build_id": "calls",
+        "get_app_install_dir": "calls",
+        "get_app_owner": "calls",
+        "get_available_game_languages": "calls",
+        "get_beta_info": "calls",
+        "get_current_beta_name": "calls",
+        "get_current_game_language": "calls",
+        "get_dlc_count": "calls",
+        "get_dlc_data_by_index": "calls",
+        "get_dlc_download_progress": "calls",
+        "get_earliest_purchase_unix_time": "calls",
+        "get_file_details": "calls",
+        "get_installed_depots": "calls",
+        "get_launch_command_line": "calls",
+        "get_launch_query_param": "calls",
+        "get_num_betas": "calls",
+        "install_dlc": "calls",
+        "is_app_installed": "calls",
+        "is_cybercafe": "calls",
+        "is_dlc_installed": "calls",
+        "is_low_violence": "calls",
+        "is_subscribed": "calls",
+        "is_subscribed_app": "calls",
+        "is_subscribed_from_family_sharing": "calls",
+        "is_subscribed_from_free_weekend": "calls",
+        "is_timed_trial": "calls",
+        "is_vac_banned": "calls",
+        "mark_content_corrupt": "calls",
+        "request_all_proof_of_purchase_keys": "calls",
+        "request_app_proof_of_purchase_key": "calls",
+        "set_active_beta": "calls",
+        "set_dlc_context": "calls",
+        "uninstall_dlc": "calls"
+      },
       "functions": [
         "get_app_build_id",
         "get_app_install_dir",
@@ -45922,6 +46993,8 @@
         "set_dlc_context",
         "uninstall_dlc"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "steam_apps",
       "signatures": {
@@ -46002,6 +47075,42 @@
         "trigger_vibration": "Valve's `ISteamController::TriggerVibration`."
       },
       "editor": [],
+      "effects": {
+        "activate_action_set": "calls",
+        "activate_action_set_layer": "calls",
+        "deactivate_action_set_layer": "calls",
+        "deactivate_all_action_set_layers": "calls",
+        "get_action_origin_from_xbox_origin": "calls",
+        "get_action_set_handle": "calls",
+        "get_active_action_set_layers": "calls",
+        "get_analog_action_data": "calls",
+        "get_analog_action_handle": "calls",
+        "get_analog_action_origins": "calls",
+        "get_connected_controllers": "calls",
+        "get_controller_binding_revision": "calls",
+        "get_controller_for_gamepad_index": "calls",
+        "get_current_action_set": "calls",
+        "get_digital_action_data": "calls",
+        "get_digital_action_handle": "calls",
+        "get_digital_action_origins": "calls",
+        "get_gamepad_index_for_controller": "calls",
+        "get_glyph_for_action_origin": "calls",
+        "get_glyph_for_xbox_origin": "calls",
+        "get_input_type_for_handle": "calls",
+        "get_motion_data": "calls",
+        "get_string_for_action_origin": "calls",
+        "get_string_for_xbox_origin": "calls",
+        "init": "calls",
+        "run_frame": "calls",
+        "set_led_color": "calls",
+        "show_binding_panel": "calls",
+        "shutdown": "calls",
+        "stop_analog_action_momentum": "calls",
+        "translate_action_origin": "calls",
+        "trigger_haptic_pulse": "calls",
+        "trigger_repeated_haptic_pulse": "calls",
+        "trigger_vibration": "calls"
+      },
       "functions": [
         "activate_action_set",
         "activate_action_set_layer",
@@ -46038,6 +47147,8 @@
         "trigger_repeated_haptic_pulse",
         "trigger_vibration"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "steam_controller",
       "signatures": {
@@ -46163,6 +47274,86 @@
         "set_rich_presence": "Valve's `ISteamFriends::SetRichPresence`."
       },
       "editor": [],
+      "effects": {
+        "activate_game_overlay": "calls",
+        "activate_game_overlay_invite_dialog": "calls",
+        "activate_game_overlay_invite_dialog_connect_string": "calls",
+        "activate_game_overlay_remote_play_together_invite_dialog": "calls",
+        "activate_game_overlay_to_store": "calls",
+        "activate_game_overlay_to_user": "calls",
+        "activate_game_overlay_to_web_page": "calls",
+        "clear_rich_presence": "calls",
+        "close_clan_chat_window_in_steam": "calls",
+        "download_clan_activity_counts": "calls",
+        "enumerate_following_list": "calls",
+        "get_chat_member_by_index": "calls",
+        "get_clan_activity_counts": "calls",
+        "get_clan_by_index": "calls",
+        "get_clan_chat_member_count": "calls",
+        "get_clan_chat_message": "calls",
+        "get_clan_count": "calls",
+        "get_clan_name": "calls",
+        "get_clan_officer_by_index": "calls",
+        "get_clan_officer_count": "calls",
+        "get_clan_owner": "calls",
+        "get_clan_tag": "calls",
+        "get_coplay_friend": "calls",
+        "get_coplay_friend_count": "calls",
+        "get_follower_count": "calls",
+        "get_friend_by_index": "calls",
+        "get_friend_coplay_game": "calls",
+        "get_friend_coplay_time": "calls",
+        "get_friend_count": "calls",
+        "get_friend_count_from_source": "calls",
+        "get_friend_from_source_by_index": "calls",
+        "get_friend_game_played": "calls",
+        "get_friend_message": "calls",
+        "get_friend_persona_name": "calls",
+        "get_friend_persona_name_history": "calls",
+        "get_friend_persona_state": "calls",
+        "get_friend_relationship": "calls",
+        "get_friend_rich_presence": "calls",
+        "get_friend_rich_presence_key_by_index": "calls",
+        "get_friend_rich_presence_key_count": "calls",
+        "get_friend_steam_level": "calls",
+        "get_friends_group_count": "calls",
+        "get_friends_group_id_by_index": "calls",
+        "get_friends_group_members_count": "calls",
+        "get_friends_group_members_list": "calls",
+        "get_friends_group_name": "calls",
+        "get_large_friend_avatar": "calls",
+        "get_medium_friend_avatar": "calls",
+        "get_num_chats_with_unread_priority_messages": "calls",
+        "get_persona_name": "calls",
+        "get_persona_state": "calls",
+        "get_player_nickname": "calls",
+        "get_profile_item_property_string": "calls",
+        "get_profile_item_property_uint": "calls",
+        "get_small_friend_avatar": "calls",
+        "has_equipped_profile_item": "calls",
+        "has_friend": "calls",
+        "invite_user_to_game": "calls",
+        "is_clan_chat_admin": "calls",
+        "is_clan_chat_window_open_in_steam": "calls",
+        "is_clan_official_game_group": "calls",
+        "is_clan_public": "calls",
+        "is_following": "calls",
+        "is_user_in_source": "calls",
+        "join_clan_chat_room": "calls",
+        "leave_clan_chat_room": "calls",
+        "open_clan_chat_window_in_steam": "calls",
+        "register_protocol_in_overlay_browser": "calls",
+        "reply_to_friend_message": "calls",
+        "request_clan_officer_list": "calls",
+        "request_equipped_profile_items": "calls",
+        "request_friend_rich_presence": "calls",
+        "request_user_information": "calls",
+        "send_clan_chat_message": "calls",
+        "set_in_game_voice_speaking": "calls",
+        "set_listen_for_friends_messages": "calls",
+        "set_played_with": "calls",
+        "set_rich_presence": "calls"
+      },
       "functions": [
         "activate_game_overlay",
         "activate_game_overlay_invite_dialog",
@@ -46243,6 +47434,8 @@
         "set_played_with",
         "set_rich_presence"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "steam_friends",
       "signatures": {
@@ -46337,11 +47530,18 @@
         "set_name": "Valve's `gameserveritem_t::SetName`."
       },
       "editor": [],
+      "effects": {
+        "construct": "calls",
+        "get_name": "calls",
+        "set_name": "calls"
+      },
       "functions": [
         "construct",
         "get_name",
         "set_name"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "steam_gameserveritem",
       "signatures": {
@@ -46394,6 +47594,44 @@
         "view_source": "Valve's `ISteamHTMLSurface::ViewSource`."
       },
       "editor": [],
+      "effects": {
+        "add_header": "calls",
+        "allow_start_request": "calls",
+        "copy_to_clipboard": "calls",
+        "create_browser": "calls",
+        "execute_javascript": "calls",
+        "find": "calls",
+        "get_link_at_position": "calls",
+        "go_back": "calls",
+        "go_forward": "calls",
+        "init": "calls",
+        "js_dialog_response": "calls",
+        "key_char": "calls",
+        "key_down": "calls",
+        "key_up": "calls",
+        "load_url": "calls",
+        "mouse_double_click": "calls",
+        "mouse_down": "calls",
+        "mouse_move": "calls",
+        "mouse_up": "calls",
+        "mouse_wheel": "calls",
+        "open_developer_tools": "calls",
+        "paste_from_clipboard": "calls",
+        "reload": "calls",
+        "remove_browser": "calls",
+        "set_background_mode": "calls",
+        "set_cookie": "calls",
+        "set_dpi_scaling_factor": "calls",
+        "set_horizontal_scroll": "calls",
+        "set_key_focus": "calls",
+        "set_page_scale_factor": "calls",
+        "set_size": "calls",
+        "set_vertical_scroll": "calls",
+        "shutdown": "calls",
+        "stop_find": "calls",
+        "stop_load": "calls",
+        "view_source": "calls"
+      },
       "functions": [
         "add_header",
         "allow_start_request",
@@ -46432,6 +47670,8 @@
         "stop_load",
         "view_source"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "steam_html_surface",
       "signatures": {
@@ -46506,6 +47746,33 @@
         "set_http_request_user_agent_info": "Valve's `ISteamHTTP::SetHTTPRequestUserAgentInfo`."
       },
       "editor": [],
+      "effects": {
+        "create_cookie_container": "calls",
+        "create_http_request": "calls",
+        "defer_http_request": "calls",
+        "get_http_download_progress_pct": "calls",
+        "get_http_request_was_timed_out": "calls",
+        "get_http_response_body_data": "calls",
+        "get_http_response_body_size": "calls",
+        "get_http_response_header_size": "calls",
+        "get_http_response_header_value": "calls",
+        "get_http_streaming_response_body_data": "calls",
+        "prioritize_http_request": "calls",
+        "release_cookie_container": "calls",
+        "release_http_request": "calls",
+        "send_http_request": "calls",
+        "send_http_request_and_stream_response": "calls",
+        "set_cookie": "calls",
+        "set_http_request_absolute_timeout_ms": "calls",
+        "set_http_request_context_value": "calls",
+        "set_http_request_cookie_container": "calls",
+        "set_http_request_get_or_post_parameter": "calls",
+        "set_http_request_header_value": "calls",
+        "set_http_request_network_activity_timeout": "calls",
+        "set_http_request_raw_post_body": "calls",
+        "set_http_request_requires_verified_certificate": "calls",
+        "set_http_request_user_agent_info": "calls"
+      },
       "functions": [
         "create_cookie_container",
         "create_http_request",
@@ -46533,6 +47800,8 @@
         "set_http_request_requires_verified_certificate",
         "set_http_request_user_agent_info"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "steam_http",
       "signatures": {
@@ -46617,6 +47886,54 @@
         "wait_for_data": "Valve's `ISteamInput::BWaitForData`."
       },
       "editor": [],
+      "effects": {
+        "activate_action_set": "calls",
+        "activate_action_set_layer": "calls",
+        "deactivate_action_set_layer": "calls",
+        "deactivate_all_action_set_layers": "calls",
+        "enable_device_callbacks": "calls",
+        "get_action_origin_from_xbox_origin": "calls",
+        "get_action_set_handle": "calls",
+        "get_active_action_set_layers": "calls",
+        "get_analog_action_data": "calls",
+        "get_analog_action_handle": "calls",
+        "get_analog_action_origins": "calls",
+        "get_connected_controllers": "calls",
+        "get_controller_for_gamepad_index": "calls",
+        "get_current_action_set": "calls",
+        "get_device_binding_revision": "calls",
+        "get_digital_action_data": "calls",
+        "get_digital_action_handle": "calls",
+        "get_digital_action_origins": "calls",
+        "get_gamepad_index_for_controller": "calls",
+        "get_glyph_for_action_origin_legacy": "calls",
+        "get_glyph_for_xbox_origin": "calls",
+        "get_glyph_png_for_action_origin": "calls",
+        "get_glyph_svg_for_action_origin": "calls",
+        "get_input_type_for_handle": "calls",
+        "get_motion_data": "calls",
+        "get_remote_play_session_id": "calls",
+        "get_session_input_configuration_settings": "calls",
+        "get_string_for_action_origin": "calls",
+        "get_string_for_analog_action_name": "calls",
+        "get_string_for_digital_action_name": "calls",
+        "get_string_for_xbox_origin": "calls",
+        "init": "calls",
+        "legacy_trigger_haptic_pulse": "calls",
+        "legacy_trigger_repeated_haptic_pulse": "calls",
+        "new_data_available": "calls",
+        "run_frame": "calls",
+        "set_input_action_manifest_file_path": "calls",
+        "set_led_color": "calls",
+        "show_binding_panel": "calls",
+        "shutdown": "calls",
+        "stop_analog_action_momentum": "calls",
+        "translate_action_origin": "calls",
+        "trigger_simple_haptic_event": "calls",
+        "trigger_vibration": "calls",
+        "trigger_vibration_extended": "calls",
+        "wait_for_data": "calls"
+      },
       "functions": [
         "activate_action_set",
         "activate_action_set_layer",
@@ -46665,6 +47982,8 @@
         "trigger_vibration_extended",
         "wait_for_data"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "steam_input",
       "signatures": {
@@ -46760,6 +48079,44 @@
         "trigger_item_drop": "Valve's `ISteamInventory::TriggerItemDrop`."
       },
       "editor": [],
+      "effects": {
+        "add_promo_item": "calls",
+        "add_promo_items": "calls",
+        "check_result_steam_id": "calls",
+        "consume_item": "calls",
+        "deserialize_result": "calls",
+        "destroy_result": "calls",
+        "exchange_items": "calls",
+        "generate_items": "calls",
+        "get_all_items": "calls",
+        "get_eligible_promo_item_definition_ids": "calls",
+        "get_item_definition_ids": "calls",
+        "get_item_definition_property": "calls",
+        "get_item_price": "calls",
+        "get_items_by_id": "calls",
+        "get_num_items_with_prices": "calls",
+        "get_result_item_property": "calls",
+        "get_result_items": "calls",
+        "get_result_status": "calls",
+        "get_result_timestamp": "calls",
+        "grant_promo_items": "calls",
+        "inspect_item": "calls",
+        "load_item_definitions": "calls",
+        "remove_property": "calls",
+        "request_eligible_promo_item_definitions_ids": "calls",
+        "request_prices": "calls",
+        "send_item_drop_heartbeat": "calls",
+        "set_property_bool": "calls",
+        "set_property_float": "calls",
+        "set_property_int64": "calls",
+        "set_property_string": "calls",
+        "start_purchase": "calls",
+        "start_update_properties": "calls",
+        "submit_update_properties": "calls",
+        "trade_items": "calls",
+        "transfer_item_quantity": "calls",
+        "trigger_item_drop": "calls"
+      },
       "functions": [
         "add_promo_item",
         "add_promo_items",
@@ -46798,6 +48155,8 @@
         "transfer_item_quantity",
         "trigger_item_drop"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "steam_inventory",
       "signatures": {
@@ -46848,9 +48207,14 @@
         "is_set": "Valve's `SteamIPAddress_t::IsSet`."
       },
       "editor": [],
+      "effects": {
+        "is_set": "calls"
+      },
       "functions": [
         "is_set"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "steam_ip_address",
       "signatures": {
@@ -46866,9 +48230,14 @@
         "construct": "Valve's `MatchMakingKeyValuePair_t::Construct`."
       },
       "editor": [],
+      "effects": {
+        "construct": "calls"
+      },
       "functions": [
         "construct"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "steam_match_making_key_value_pair",
       "signatures": {
@@ -46921,6 +48290,46 @@
         "set_lobby_type": "Valve's `ISteamMatchmaking::SetLobbyType`."
       },
       "editor": [],
+      "effects": {
+        "add_favorite_game": "calls",
+        "add_request_lobby_list_compatible_members_filter": "calls",
+        "add_request_lobby_list_distance_filter": "calls",
+        "add_request_lobby_list_filter_slots_available": "calls",
+        "add_request_lobby_list_near_value_filter": "calls",
+        "add_request_lobby_list_numerical_filter": "calls",
+        "add_request_lobby_list_result_count_filter": "calls",
+        "add_request_lobby_list_string_filter": "calls",
+        "create_lobby": "calls",
+        "delete_lobby_data": "calls",
+        "get_favorite_game": "calls",
+        "get_favorite_game_count": "calls",
+        "get_lobby_by_index": "calls",
+        "get_lobby_chat_entry": "calls",
+        "get_lobby_data": "calls",
+        "get_lobby_data_by_index": "calls",
+        "get_lobby_data_count": "calls",
+        "get_lobby_game_server": "calls",
+        "get_lobby_member_by_index": "calls",
+        "get_lobby_member_data": "calls",
+        "get_lobby_member_limit": "calls",
+        "get_lobby_owner": "calls",
+        "get_num_lobby_members": "calls",
+        "invite_user_to_lobby": "calls",
+        "join_lobby": "calls",
+        "leave_lobby": "calls",
+        "remove_favorite_game": "calls",
+        "request_lobby_data": "calls",
+        "request_lobby_list": "calls",
+        "send_lobby_chat_msg": "calls",
+        "set_linked_lobby": "calls",
+        "set_lobby_data": "calls",
+        "set_lobby_game_server": "calls",
+        "set_lobby_joinable": "calls",
+        "set_lobby_member_data": "calls",
+        "set_lobby_member_limit": "calls",
+        "set_lobby_owner": "calls",
+        "set_lobby_type": "calls"
+      },
       "functions": [
         "add_favorite_game",
         "add_request_lobby_list_compatible_members_filter",
@@ -46961,6 +48370,8 @@
         "set_lobby_owner",
         "set_lobby_type"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "steam_matchmaking",
       "signatures": {
@@ -47013,9 +48424,14 @@
         "cancel_server_query": "Valve's `ISteamMatchmakingServers::CancelServerQuery`."
       },
       "editor": [],
+      "effects": {
+        "cancel_server_query": "calls"
+      },
       "functions": [
         "cancel_server_query"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "steam_matchmaking_servers",
       "signatures": {
@@ -47039,6 +48455,17 @@
         "set_volume": "Valve's `ISteamMusic::SetVolume`."
       },
       "editor": [],
+      "effects": {
+        "get_playback_status": "calls",
+        "get_volume": "calls",
+        "is_enabled": "calls",
+        "is_playing": "calls",
+        "pause": "calls",
+        "play": "calls",
+        "play_next": "calls",
+        "play_previous": "calls",
+        "set_volume": "calls"
+      },
       "functions": [
         "get_playback_status",
         "get_volume",
@@ -47050,6 +48477,8 @@
         "play_previous",
         "set_volume"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "steam_music",
       "signatures": {
@@ -47094,6 +48523,30 @@
         "send_p2_p_packet": "Valve's `ISteamNetworking::SendP2PPacket`."
       },
       "editor": [],
+      "effects": {
+        "accept_p2_p_session_with_user": "calls",
+        "allow_p2_p_packet_relay": "calls",
+        "close_p2_p_channel_with_user": "calls",
+        "close_p2_p_session_with_user": "calls",
+        "create_connection_socket": "calls",
+        "create_listen_socket": "calls",
+        "create_p2_p_connection_socket": "calls",
+        "destroy_listen_socket": "calls",
+        "destroy_socket": "calls",
+        "get_listen_socket_info": "calls",
+        "get_max_packet_size": "calls",
+        "get_p2_p_session_state": "calls",
+        "get_socket_connection_type": "calls",
+        "get_socket_info": "calls",
+        "is_data_available": "calls",
+        "is_data_available_on_socket": "calls",
+        "is_p2_p_packet_available": "calls",
+        "read_p2_p_packet": "calls",
+        "retrieve_data": "calls",
+        "retrieve_data_from_socket": "calls",
+        "send_data_on_socket": "calls",
+        "send_p2_p_packet": "calls"
+      },
       "functions": [
         "accept_p2_p_session_with_user",
         "allow_p2_p_packet_relay",
@@ -47118,6 +48571,8 @@
         "send_data_on_socket",
         "send_p2_p_packet"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "steam_networking",
       "signatures": {
@@ -47156,11 +48611,18 @@
         "set_int64": "Valve's `SteamNetworkingConfigValue_t::SetInt64`."
       },
       "editor": [],
+      "effects": {
+        "set_float": "calls",
+        "set_int32": "calls",
+        "set_int64": "calls"
+      },
       "functions": [
         "set_float",
         "set_int32",
         "set_int64"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "steam_networking_config_value",
       "signatures": {
@@ -47201,6 +48663,32 @@
         "to_string": "Valve's `SteamNetworkingIdentity::ToString`."
       },
       "editor": [],
+      "effects": {
+        "clear": "calls",
+        "get_fake_ip_type": "calls",
+        "get_generic_string": "calls",
+        "get_ip_addr": "calls",
+        "get_ipv4": "calls",
+        "get_psnid": "calls",
+        "get_steam_id": "calls",
+        "get_steam_id64": "calls",
+        "get_xbox_pairwise_id": "calls",
+        "is_equal_to": "calls",
+        "is_fake_ip": "calls",
+        "is_invalid": "calls",
+        "is_local_host": "calls",
+        "parse_string": "calls",
+        "set_generic_bytes": "calls",
+        "set_generic_string": "calls",
+        "set_ip_addr": "calls",
+        "set_ipv4_addr": "calls",
+        "set_local_host": "calls",
+        "set_psnid": "calls",
+        "set_steam_id": "calls",
+        "set_steam_id64": "calls",
+        "set_xbox_pairwise_id": "calls",
+        "to_string": "calls"
+      },
       "functions": [
         "clear",
         "get_fake_ip_type",
@@ -47227,6 +48715,8 @@
         "set_xbox_pairwise_id",
         "to_string"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "steam_networking_identity",
       "signatures": {
@@ -47276,6 +48766,20 @@
         "to_string": "Valve's `SteamNetworkingIPAddr::ToString`."
       },
       "editor": [],
+      "effects": {
+        "clear": "calls",
+        "get_fake_ip_type": "calls",
+        "get_ipv4": "calls",
+        "is_equal_to": "calls",
+        "is_fake_ip": "calls",
+        "is_ipv4": "calls",
+        "is_ipv6_all_zeros": "calls",
+        "is_local_host": "calls",
+        "parse_string": "calls",
+        "set_ipv4": "calls",
+        "set_ipv6_local_host": "calls",
+        "to_string": "calls"
+      },
       "functions": [
         "clear",
         "get_fake_ip_type",
@@ -47290,6 +48794,8 @@
         "set_ipv6_local_host",
         "to_string"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "steam_networking_ip_addr",
       "signatures": {
@@ -47320,6 +48826,13 @@
         "send_message_to_user": "Valve's `ISteamNetworkingMessages::SendMessageToUser`."
       },
       "editor": [],
+      "effects": {
+        "accept_session_with_user": "calls",
+        "close_channel_with_user": "calls",
+        "close_session_with_user": "calls",
+        "get_session_connection_info": "calls",
+        "send_message_to_user": "calls"
+      },
       "functions": [
         "accept_session_with_user",
         "close_channel_with_user",
@@ -47327,6 +48840,8 @@
         "get_session_connection_info",
         "send_message_to_user"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "steam_networking_messages",
       "signatures": {
@@ -47379,6 +48894,42 @@
         "set_connection_user_data": "Valve's `ISteamNetworkingSockets::SetConnectionUserData`."
       },
       "editor": [],
+      "effects": {
+        "accept_connection": "calls",
+        "begin_async_request_fake_ip": "calls",
+        "close_connection": "calls",
+        "close_listen_socket": "calls",
+        "connect_by_ip_address": "calls",
+        "connect_p2_p": "calls",
+        "connect_to_hosted_dedicated_server": "calls",
+        "create_hosted_dedicated_server_listen_socket": "calls",
+        "create_listen_socket_ip": "calls",
+        "create_listen_socket_p2_p": "calls",
+        "create_listen_socket_p2_p_fake_ip": "calls",
+        "create_poll_group": "calls",
+        "create_socket_pair": "calls",
+        "destroy_poll_group": "calls",
+        "flush_messages_on_connection": "calls",
+        "get_authentication_status": "calls",
+        "get_connection_info": "calls",
+        "get_connection_name": "calls",
+        "get_connection_real_time_status": "calls",
+        "get_connection_user_data": "calls",
+        "get_detailed_connection_status": "calls",
+        "get_hosted_dedicated_server_popid": "calls",
+        "get_hosted_dedicated_server_port": "calls",
+        "get_identity": "calls",
+        "get_listen_socket_address": "calls",
+        "get_remote_fake_ip_for_connection": "calls",
+        "init_authentication": "calls",
+        "reset_identity": "calls",
+        "run_callbacks": "calls",
+        "send_message_to_connection": "calls",
+        "set_certificate": "calls",
+        "set_connection_name": "calls",
+        "set_connection_poll_group": "calls",
+        "set_connection_user_data": "calls"
+      },
       "functions": [
         "accept_connection",
         "begin_async_request_fake_ip",
@@ -47415,6 +48966,8 @@
         "set_connection_poll_group",
         "set_connection_user_data"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "steam_networking_sockets",
       "signatures": {
@@ -47492,6 +49045,38 @@
         "steam_networking_ip_addr_to_string": "Valve's `ISteamNetworkingUtils::SteamNetworkingIPAddr_ToString`."
       },
       "editor": [],
+      "effects": {
+        "check_ping_data_up_to_date": "calls",
+        "convert_ping_location_to_string": "calls",
+        "estimate_ping_time_between_two_locations": "calls",
+        "estimate_ping_time_from_local_host": "calls",
+        "get_config_value_info": "calls",
+        "get_direct_ping_to_pop": "calls",
+        "get_ipv4_fake_ip_type": "calls",
+        "get_local_ping_location": "calls",
+        "get_local_timestamp": "calls",
+        "get_ping_to_data_center": "calls",
+        "get_pop_count": "calls",
+        "get_pop_list": "calls",
+        "get_real_identity_for_fake_ip": "calls",
+        "get_relay_network_status": "calls",
+        "init_relay_network_access": "calls",
+        "is_fake_ipv4": "calls",
+        "iterate_generic_editable_config_values": "calls",
+        "parse_ping_location_string": "calls",
+        "set_config_value_struct": "calls",
+        "set_connection_config_value_float": "calls",
+        "set_connection_config_value_int32": "calls",
+        "set_connection_config_value_string": "calls",
+        "set_global_config_value_float": "calls",
+        "set_global_config_value_int32": "calls",
+        "set_global_config_value_string": "calls",
+        "steam_networking_identity_parse_string": "calls",
+        "steam_networking_identity_to_string": "calls",
+        "steam_networking_ip_addr_get_fake_ip_type": "calls",
+        "steam_networking_ip_addr_parse_string": "calls",
+        "steam_networking_ip_addr_to_string": "calls"
+      },
       "functions": [
         "check_ping_data_up_to_date",
         "convert_ping_location_to_string",
@@ -47524,6 +49109,8 @@
         "steam_networking_ip_addr_parse_string",
         "steam_networking_ip_addr_to_string"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "steam_networking_utils",
       "signatures": {
@@ -47573,6 +49160,14 @@
         "is_parental_lock_locked": "Valve's `ISteamParentalSettings::BIsParentalLockLocked`."
       },
       "editor": [],
+      "effects": {
+        "is_app_blocked": "calls",
+        "is_app_in_block_list": "calls",
+        "is_feature_blocked": "calls",
+        "is_feature_in_block_list": "calls",
+        "is_parental_lock_enabled": "calls",
+        "is_parental_lock_locked": "calls"
+      },
       "functions": [
         "is_app_blocked",
         "is_app_in_block_list",
@@ -47581,6 +49176,8 @@
         "is_parental_lock_enabled",
         "is_parental_lock_locked"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "steam_parental_settings",
       "signatures": {
@@ -47612,6 +49209,20 @@
         "on_reservation_completed": "Valve's `ISteamParties::OnReservationCompleted`."
       },
       "editor": [],
+      "effects": {
+        "cancel_reservation": "calls",
+        "change_num_open_slots": "calls",
+        "create_beacon": "calls",
+        "destroy_beacon": "calls",
+        "get_available_beacon_locations": "calls",
+        "get_beacon_by_index": "calls",
+        "get_beacon_details": "calls",
+        "get_beacon_location_data": "calls",
+        "get_num_active_beacons": "calls",
+        "get_num_available_beacon_locations": "calls",
+        "join_party": "calls",
+        "on_reservation_completed": "calls"
+      },
       "functions": [
         "cancel_reservation",
         "change_num_open_slots",
@@ -47626,6 +49237,8 @@
         "join_party",
         "on_reservation_completed"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "steam_parties",
       "signatures": {
@@ -47670,6 +49283,27 @@
         "show_remote_play_together_ui": "Valve's `ISteamRemotePlay::ShowRemotePlayTogetherUI`."
       },
       "editor": [],
+      "effects": {
+        "disable_remote_play_together_direct_input": "calls",
+        "enable_remote_play_together_direct_input": "calls",
+        "get_input": "calls",
+        "get_large_session_avatar": "calls",
+        "get_medium_session_avatar": "calls",
+        "get_session_client_form_factor": "calls",
+        "get_session_client_name": "calls",
+        "get_session_client_resolution": "calls",
+        "get_session_count": "calls",
+        "get_session_guest_id": "calls",
+        "get_session_id": "calls",
+        "get_session_steam_id": "calls",
+        "get_small_session_avatar": "calls",
+        "send_remote_play_together_invite": "calls",
+        "session_remote_play_together": "calls",
+        "set_mouse_cursor": "calls",
+        "set_mouse_position": "calls",
+        "set_mouse_visibility": "calls",
+        "show_remote_play_together_ui": "calls"
+      },
       "functions": [
         "disable_remote_play_together_direct_input",
         "enable_remote_play_together_direct_input",
@@ -47691,6 +49325,8 @@
         "set_mouse_visibility",
         "show_remote_play_together_ui"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "steam_remote_play",
       "signatures": {
@@ -47777,6 +49413,62 @@
         "update_user_published_item_vote": "Valve's `ISteamRemoteStorage::UpdateUserPublishedItemVote`. Returns the id whose `task::wait` answer is `steam::EVENT_REMOTE_STORAGE_UPDATE_USER_PUBLISHED_ITEM_VOTE_RESULT` with `RemoteStorageUpdateUserPublishedItemVoteResult_t`'s fields and `failed`, or `unsupported` without Steam."
       },
       "editor": [],
+      "effects": {
+        "begin_file_write_batch": "calls",
+        "commit_published_file_update": "calls",
+        "create_published_file_update_request": "calls",
+        "delete_published_file": "calls",
+        "end_file_write_batch": "calls",
+        "enumerate_published_files_by_user_action": "calls",
+        "enumerate_user_published_files": "calls",
+        "enumerate_user_subscribed_files": "calls",
+        "file_delete": "calls",
+        "file_exists": "calls",
+        "file_forget": "calls",
+        "file_persisted": "calls",
+        "file_read": "calls",
+        "file_read_async": "calls",
+        "file_read_async_complete": "calls",
+        "file_share": "calls",
+        "file_write": "calls",
+        "file_write_async": "calls",
+        "file_write_stream_cancel": "calls",
+        "file_write_stream_close": "calls",
+        "file_write_stream_open": "calls",
+        "file_write_stream_write_chunk": "calls",
+        "get_cached_ugc_count": "calls",
+        "get_cached_ugc_handle": "calls",
+        "get_file_count": "calls",
+        "get_file_name_and_size": "calls",
+        "get_file_size": "calls",
+        "get_file_timestamp": "calls",
+        "get_local_file_change": "calls",
+        "get_local_file_change_count": "calls",
+        "get_published_file_details": "calls",
+        "get_published_item_vote_details": "calls",
+        "get_quota": "calls",
+        "get_sync_platforms": "calls",
+        "get_ugc_details": "calls",
+        "get_ugc_download_progress": "calls",
+        "get_user_published_item_vote_details": "calls",
+        "is_cloud_enabled_for_account": "calls",
+        "is_cloud_enabled_for_app": "calls",
+        "set_cloud_enabled_for_app": "calls",
+        "set_sync_platforms": "calls",
+        "set_user_published_file_action": "calls",
+        "subscribe_published_file": "calls",
+        "ugc_download": "calls",
+        "ugc_download_to_location": "calls",
+        "ugc_read": "calls",
+        "unsubscribe_published_file": "calls",
+        "update_published_file_description": "calls",
+        "update_published_file_file": "calls",
+        "update_published_file_preview_file": "calls",
+        "update_published_file_set_change_description": "calls",
+        "update_published_file_title": "calls",
+        "update_published_file_visibility": "calls",
+        "update_user_published_item_vote": "calls"
+      },
       "functions": [
         "begin_file_write_batch",
         "commit_published_file_update",
@@ -47833,6 +49525,8 @@
         "update_published_file_visibility",
         "update_user_published_item_vote"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "steam_remote_storage",
       "signatures": {
@@ -47909,6 +49603,17 @@
         "write_screenshot": "Valve's `ISteamScreenshots::WriteScreenshot`."
       },
       "editor": [],
+      "effects": {
+        "add_screenshot_to_library": "calls",
+        "add_vr_screenshot_to_library": "calls",
+        "hook_screenshots": "calls",
+        "is_screenshots_hooked": "calls",
+        "set_location": "calls",
+        "tag_published_file": "calls",
+        "tag_user": "calls",
+        "trigger_screenshot": "calls",
+        "write_screenshot": "calls"
+      },
       "functions": [
         "add_screenshot_to_library",
         "add_vr_screenshot_to_library",
@@ -47920,6 +49625,8 @@
         "trigger_screenshot",
         "write_screenshot"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "steam_screenshots",
       "signatures": {
@@ -47954,6 +49661,20 @@
         "set_query_port": "Valve's `servernetadr_t::SetQueryPort`."
       },
       "editor": [],
+      "effects": {
+        "assign": "calls",
+        "construct": "calls",
+        "get_connection_address_string": "calls",
+        "get_connection_port": "calls",
+        "get_ip": "calls",
+        "get_query_address_string": "calls",
+        "get_query_port": "calls",
+        "init": "calls",
+        "is_less_than": "calls",
+        "set_connection_port": "calls",
+        "set_ip": "calls",
+        "set_query_port": "calls"
+      },
       "functions": [
         "assign",
         "construct",
@@ -47968,6 +49689,8 @@
         "set_ip",
         "set_query_port"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "steam_servernetadr",
       "signatures": {
@@ -48011,6 +49734,26 @@
         "update_range_timeline_event": "Valve's `ISteamTimeline::UpdateRangeTimelineEvent`."
       },
       "editor": [],
+      "effects": {
+        "add_game_phase_tag": "calls",
+        "add_instantaneous_timeline_event": "calls",
+        "add_range_timeline_event": "calls",
+        "clear_timeline_tooltip": "calls",
+        "does_event_recording_exist": "calls",
+        "does_game_phase_recording_exist": "calls",
+        "end_game_phase": "calls",
+        "end_range_timeline_event": "calls",
+        "open_overlay_to_game_phase": "calls",
+        "open_overlay_to_timeline_event": "calls",
+        "remove_timeline_event": "calls",
+        "set_game_phase_attribute": "calls",
+        "set_game_phase_id": "calls",
+        "set_timeline_game_mode": "calls",
+        "set_timeline_tooltip": "calls",
+        "start_game_phase": "calls",
+        "start_range_timeline_event": "calls",
+        "update_range_timeline_event": "calls"
+      },
       "functions": [
         "add_game_phase_tag",
         "add_instantaneous_timeline_event",
@@ -48031,6 +49774,8 @@
         "start_range_timeline_event",
         "update_range_timeline_event"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "steam_timeline",
       "signatures": {
@@ -48159,6 +49904,105 @@
         "update_item_preview_video": "Valve's `ISteamUGC::UpdateItemPreviewVideo`."
       },
       "editor": [],
+      "effects": {
+        "add_app_dependency": "calls",
+        "add_content_descriptor": "calls",
+        "add_dependency": "calls",
+        "add_excluded_tag": "calls",
+        "add_item_key_value_tag": "calls",
+        "add_item_preview_file": "calls",
+        "add_item_preview_video": "calls",
+        "add_item_to_favorites": "calls",
+        "add_required_key_value_tag": "calls",
+        "add_required_tag": "calls",
+        "create_item": "calls",
+        "create_query_all_ugc_request_cursor": "calls",
+        "create_query_all_ugc_request_page": "calls",
+        "create_query_ugc_details_request": "calls",
+        "create_query_user_ugc_request": "calls",
+        "delete_item": "calls",
+        "download_item": "calls",
+        "get_app_dependencies": "calls",
+        "get_downloaded_items": "calls",
+        "get_item_download_info": "calls",
+        "get_item_install_info": "calls",
+        "get_item_state": "calls",
+        "get_item_update_progress": "calls",
+        "get_num_downloaded_items": "calls",
+        "get_num_subscribed_items": "calls",
+        "get_num_supported_game_versions": "calls",
+        "get_query_first_ugc_key_value_tag": "calls",
+        "get_query_ugc_additional_preview": "calls",
+        "get_query_ugc_children": "calls",
+        "get_query_ugc_content_descriptors": "calls",
+        "get_query_ugc_key_value_tag": "calls",
+        "get_query_ugc_metadata": "calls",
+        "get_query_ugc_num_additional_previews": "calls",
+        "get_query_ugc_num_key_value_tags": "calls",
+        "get_query_ugc_num_tags": "calls",
+        "get_query_ugc_preview_url": "calls",
+        "get_query_ugc_result": "calls",
+        "get_query_ugc_statistic": "calls",
+        "get_query_ugc_tag": "calls",
+        "get_query_ugc_tag_display_name": "calls",
+        "get_subscribed_items": "calls",
+        "get_supported_game_version_data": "calls",
+        "get_user_content_descriptor_preferences": "calls",
+        "get_user_item_vote": "calls",
+        "get_workshop_eula_status": "calls",
+        "init_workshop_for_game_server": "calls",
+        "mark_downloaded_item_as_unused": "calls",
+        "release_query_ugc_request": "calls",
+        "remove_all_item_key_value_tags": "calls",
+        "remove_app_dependency": "calls",
+        "remove_content_descriptor": "calls",
+        "remove_dependency": "calls",
+        "remove_item_from_favorites": "calls",
+        "remove_item_key_value_tags": "calls",
+        "remove_item_preview": "calls",
+        "request_ugc_details": "calls",
+        "send_query_ugc_request": "calls",
+        "set_admin_query": "calls",
+        "set_allow_cached_response": "calls",
+        "set_allow_legacy_upload": "calls",
+        "set_cloud_file_name_filter": "calls",
+        "set_item_content": "calls",
+        "set_item_description": "calls",
+        "set_item_metadata": "calls",
+        "set_item_preview": "calls",
+        "set_item_title": "calls",
+        "set_item_update_language": "calls",
+        "set_item_visibility": "calls",
+        "set_items_disabled_locally": "calls",
+        "set_language": "calls",
+        "set_match_any_tag": "calls",
+        "set_ranked_by_trend_days": "calls",
+        "set_required_game_versions": "calls",
+        "set_return_additional_previews": "calls",
+        "set_return_children": "calls",
+        "set_return_key_value_tags": "calls",
+        "set_return_long_description": "calls",
+        "set_return_metadata": "calls",
+        "set_return_only_ids": "calls",
+        "set_return_playtime_stats": "calls",
+        "set_return_total_only": "calls",
+        "set_search_text": "calls",
+        "set_subscriptions_load_order": "calls",
+        "set_time_created_date_range": "calls",
+        "set_time_updated_date_range": "calls",
+        "set_user_item_vote": "calls",
+        "show_workshop_eula": "calls",
+        "start_item_update": "calls",
+        "start_playtime_tracking": "calls",
+        "stop_playtime_tracking": "calls",
+        "stop_playtime_tracking_for_all_items": "calls",
+        "submit_item_update": "calls",
+        "subscribe_item": "calls",
+        "suspend_downloads": "calls",
+        "unsubscribe_item": "calls",
+        "update_item_preview_file": "calls",
+        "update_item_preview_video": "calls"
+      },
       "functions": [
         "add_app_dependency",
         "add_content_descriptor",
@@ -48258,6 +50102,8 @@
         "update_item_preview_file",
         "update_item_preview_video"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "steam_ugc",
       "signatures": {
@@ -48401,6 +50247,41 @@
         "user_has_license_for_app": "Valve's `ISteamUser::UserHasLicenseForApp`."
       },
       "editor": [],
+      "effects": {
+        "advertise_game": "calls",
+        "begin_auth_session": "calls",
+        "cancel_auth_ticket": "calls",
+        "decompress_voice": "calls",
+        "end_auth_session": "calls",
+        "get_auth_session_ticket": "calls",
+        "get_auth_ticket_for_web_api": "calls",
+        "get_available_voice": "calls",
+        "get_duration_control": "calls",
+        "get_encrypted_app_ticket": "calls",
+        "get_game_badge_level": "calls",
+        "get_h_steam_user": "calls",
+        "get_market_eligibility": "calls",
+        "get_player_steam_level": "calls",
+        "get_steam_id": "calls",
+        "get_user_data_folder": "calls",
+        "get_voice": "calls",
+        "get_voice_optimal_sample_rate": "calls",
+        "initiate_game_connection_deprecated": "calls",
+        "is_behind_nat": "calls",
+        "is_phone_identifying": "calls",
+        "is_phone_requiring_verification": "calls",
+        "is_phone_verified": "calls",
+        "is_two_factor_enabled": "calls",
+        "logged_on": "calls",
+        "request_encrypted_app_ticket": "calls",
+        "request_store_auth_url": "calls",
+        "set_duration_control_online_state": "calls",
+        "start_voice_recording": "calls",
+        "stop_voice_recording": "calls",
+        "terminate_game_connection_deprecated": "calls",
+        "track_app_usage_event": "calls",
+        "user_has_license_for_app": "calls"
+      },
       "functions": [
         "advertise_game",
         "begin_auth_session",
@@ -48436,6 +50317,8 @@
         "track_app_usage_event",
         "user_has_license_for_app"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "steam_user",
       "signatures": {
@@ -48526,6 +50409,52 @@
         "upload_leaderboard_score": "Valve's `ISteamUserStats::UploadLeaderboardScore`. Returns the id whose `task::wait` answer is `steam::EVENT_LEADERBOARD_SCORE_UPLOADED` with `LeaderboardScoreUploaded_t`'s fields and `failed`, or `unsupported` without Steam."
       },
       "editor": [],
+      "effects": {
+        "attach_leaderboard_ugc": "calls",
+        "clear_achievement": "calls",
+        "download_leaderboard_entries": "calls",
+        "download_leaderboard_entries_for_users": "calls",
+        "find_leaderboard": "calls",
+        "find_or_create_leaderboard": "calls",
+        "get_achievement": "calls",
+        "get_achievement_achieved_percent": "calls",
+        "get_achievement_and_unlock_time": "calls",
+        "get_achievement_display_attribute": "calls",
+        "get_achievement_icon": "calls",
+        "get_achievement_name": "calls",
+        "get_achievement_progress_limits_float": "calls",
+        "get_achievement_progress_limits_int32": "calls",
+        "get_downloaded_leaderboard_entry": "calls",
+        "get_global_stat_double": "calls",
+        "get_global_stat_history_double": "calls",
+        "get_global_stat_history_int64": "calls",
+        "get_global_stat_int64": "calls",
+        "get_leaderboard_display_type": "calls",
+        "get_leaderboard_entry_count": "calls",
+        "get_leaderboard_name": "calls",
+        "get_leaderboard_sort_method": "calls",
+        "get_most_achieved_achievement_info": "calls",
+        "get_next_most_achieved_achievement_info": "calls",
+        "get_num_achievements": "calls",
+        "get_number_of_current_players": "calls",
+        "get_stat_float": "calls",
+        "get_stat_int32": "calls",
+        "get_user_achievement": "calls",
+        "get_user_achievement_and_unlock_time": "calls",
+        "get_user_stat_float": "calls",
+        "get_user_stat_int32": "calls",
+        "indicate_achievement_progress": "calls",
+        "request_global_achievement_percentages": "calls",
+        "request_global_stats": "calls",
+        "request_user_stats": "calls",
+        "reset_all_stats": "calls",
+        "set_achievement": "calls",
+        "set_stat_float": "calls",
+        "set_stat_int32": "calls",
+        "store_stats": "calls",
+        "update_avg_rate_stat": "calls",
+        "upload_leaderboard_score": "calls"
+      },
       "functions": [
         "attach_leaderboard_ugc",
         "clear_achievement",
@@ -48572,6 +50501,8 @@
         "update_avg_rate_stat",
         "upload_leaderboard_score"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "steam_user_stats",
       "signatures": {
@@ -48665,6 +50596,44 @@
         "start_vr_dashboard": "Valve's `ISteamUtils::StartVRDashboard`."
       },
       "editor": [],
+      "effects": {
+        "check_file_signature": "calls",
+        "dismiss_floating_gamepad_text_input": "calls",
+        "dismiss_gamepad_text_input": "calls",
+        "filter_text": "calls",
+        "get_api_call_failure_reason": "calls",
+        "get_api_call_result": "calls",
+        "get_app_id": "calls",
+        "get_connected_universe": "calls",
+        "get_current_battery_power": "calls",
+        "get_entered_gamepad_text_input": "calls",
+        "get_entered_gamepad_text_length": "calls",
+        "get_image_rgba": "calls",
+        "get_image_size": "calls",
+        "get_ip_country": "calls",
+        "get_ipc_call_count": "calls",
+        "get_ipv6_connectivity_state": "calls",
+        "get_seconds_since_app_active": "calls",
+        "get_seconds_since_computer_active": "calls",
+        "get_server_real_time": "calls",
+        "get_steam_ui_language": "calls",
+        "init_filter_text": "calls",
+        "is_api_call_completed": "calls",
+        "is_overlay_enabled": "calls",
+        "is_steam_china_launcher": "calls",
+        "is_steam_in_big_picture_mode": "calls",
+        "is_steam_running_in_vr": "calls",
+        "is_steam_running_on_steam_deck": "calls",
+        "is_vr_headset_streaming_enabled": "calls",
+        "overlay_needs_present": "calls",
+        "set_game_launcher_mode": "calls",
+        "set_overlay_notification_inset": "calls",
+        "set_overlay_notification_position": "calls",
+        "set_vr_headset_streaming_enabled": "calls",
+        "show_floating_gamepad_text_input": "calls",
+        "show_gamepad_text_input": "calls",
+        "start_vr_dashboard": "calls"
+      },
       "functions": [
         "check_file_signature",
         "dismiss_floating_gamepad_text_input",
@@ -48703,6 +50672,8 @@
         "show_gamepad_text_input",
         "start_vr_dashboard"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "steam_utils",
       "signatures": {
@@ -48756,12 +50727,20 @@
         "is_broadcasting": "Valve's `ISteamVideo::IsBroadcasting`."
       },
       "editor": [],
+      "effects": {
+        "get_opf_settings": "calls",
+        "get_opf_string_for_app": "calls",
+        "get_video_url": "calls",
+        "is_broadcasting": "calls"
+      },
       "functions": [
         "get_opf_settings",
         "get_opf_string_for_app",
         "get_video_url",
         "is_broadcasting"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "steam_video",
       "signatures": {
@@ -48785,6 +50764,14 @@
         "tr": "The string for a key in the current locale. `{name}` in it is replaced by the argument called `name`, and an `n` argument also picks the plural form the locale's language calls for."
       },
       "editor": [],
+      "effects": {
+        "locale": "reads",
+        "locales": "reads",
+        "right_to_left": "reads",
+        "set_locale": "calls",
+        "system_locale": "reads",
+        "tr": "reads"
+      },
       "functions": [
         "locale",
         "locales",
@@ -48793,6 +50780,8 @@
         "system_locale",
         "tr"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "strings",
       "signatures": {
@@ -48815,11 +50804,18 @@
         "wait": "Park an async method until the engine wakes the token a binding gave it, and answer what it woke with. An answer that came first is kept until a wait takes it, or the node that asked for it is freed."
       },
       "editor": [],
+      "effects": {
+        "frames": "calls",
+        "seconds": "calls",
+        "wait": "calls"
+      },
       "functions": [
         "frames",
         "seconds",
         "wait"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "task",
       "signatures": {
@@ -48839,11 +50835,18 @@
         "patch": "The document's text with this table's keys written into it, keeping every comment, the key order and any table the value does not name. What a tool saving a hand-written file uses instead of `encode`."
       },
       "editor": [],
+      "effects": {
+        "encode": "reads",
+        "parse": "reads",
+        "patch": "reads"
+      },
       "functions": [
         "encode",
         "parse",
         "patch"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "toml",
       "signatures": {
@@ -48892,7 +50895,10 @@
       "doc": "The names of a value's type: what `kind()` answers on an `any`.",
       "docs": {},
       "editor": [],
+      "effects": {},
       "functions": [],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "types",
       "signatures": {}
@@ -49219,6 +51225,53 @@
         "write": "Write each control table onto the widget node in its place, the lists side by side and in one call however long: each key to the component that holds it, `visible` to the node, and only what moved since the last write, a key an earlier write named and this one leaves out put back to its shape's default. A control carrying `controls` is a row; its children are the caller's to write. What names who hears it, `on_click`, `on_change`, `on_submit`, `target` and `data`, is never written. True when an earlier write differed."
       },
       "editor": [],
+      "effects": {
+        "chord_text": "reads",
+        "clear_focus": "draws",
+        "click": "changes",
+        "colors_apart": "reads",
+        "complete_theme": "reads",
+        "contrast": "reads",
+        "contrast_pairs": "reads",
+        "edit": "changes",
+        "finish_loading": "external",
+        "focus_down": "draws",
+        "focus_left": "draws",
+        "focus_next": "draws",
+        "focus_previous": "draws",
+        "focus_right": "draws",
+        "focus_up": "draws",
+        "focused_widget": "reads",
+        "font_info": "reads",
+        "free_picture": "external",
+        "glyph": "reads",
+        "height_class": "reads",
+        "natural_size": "reads",
+        "pasted_text": "reads",
+        "patch": "changes",
+        "picture": "external",
+        "picture_async": "calls",
+        "pixels_per_design": "reads",
+        "request_repaint": "draws",
+        "row_of": "reads",
+        "save_pasted_image": "external",
+        "scale": "reads",
+        "set_clipboard": "external",
+        "set_focus": "draws",
+        "set_load_progress": "external",
+        "set_rows": "calls",
+        "set_scale": "draws",
+        "set_theme": "draws",
+        "tab_rect": "reads",
+        "takes_pointer_at": "reads",
+        "theme_color": "reads",
+        "wants_keyboard": "reads",
+        "wants_pointer": "reads",
+        "widget_rect": "reads",
+        "width_class": "reads",
+        "window_size": "reads",
+        "write": "changes"
+      },
       "functions": [
         "chord_text",
         "clear_focus",
@@ -49266,6 +51319,8 @@
         "window_size",
         "write"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "ui",
       "signatures": {
@@ -49367,6 +51422,14 @@
         "state": "Where the connection is: `connecting`, `open`, `closing` or `closed`, each a `STATE_*` constant."
       },
       "editor": [],
+      "effects": {
+        "close": "calls",
+        "connect": "calls",
+        "in_flight": "calls",
+        "send_bytes": "calls",
+        "send_text": "calls",
+        "state": "calls"
+      },
       "functions": [
         "close",
         "connect",
@@ -49375,6 +51438,8 @@
         "send_text",
         "state"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "websocket",
       "signatures": {
@@ -49403,6 +51468,17 @@
         "titlebar": "What a see-through `[window] titlebar` covers, in design pixels: its `height`, and how far the window's buttons reach in from the `left` and the `right` edge. A bar drawn there starts past them. Zero where the system draws its own bar, and in fullscreen; it moves with `on_safe_area_changed`."
       },
       "editor": [],
+      "effects": {
+        "gpu": "reads",
+        "refresh_rate": "reads",
+        "safe_area": "reads",
+        "set_app_icon": "external",
+        "set_cursor_grab": "external",
+        "set_cursor_hidden": "external",
+        "set_keep_awake": "external",
+        "set_window_mode": "external",
+        "titlebar": "reads"
+      },
       "functions": [
         "gpu",
         "refresh_rate",
@@ -49414,6 +51490,8 @@
         "set_window_mode",
         "titlebar"
       ],
+      "live_receivers": [],
+      "live_results": [],
       "methods": {},
       "name": "window",
       "signatures": {

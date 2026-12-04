@@ -301,7 +301,17 @@ pub(crate) fn script_lints(
         return vec![];
     }
     let sites = g.trap_sites.take().unwrap_or_default().into_inner();
-    crate::trap_lint::check(src, rules, &sites)
+    let effects = crate::trap_lint::effects::summaries(prog, &g.host_calls);
+    let needs = crate::trap_lint::effects::needs(prog, &g.host_calls, &sites.callees);
+    crate::trap_lint::check(
+        src,
+        rules,
+        &sites,
+        &crate::script_class(&options.path),
+        &effects,
+        &needs,
+        options.scenes.as_deref(),
+    )
 }
 
 pub(crate) fn errors(prog: &Program, options: &Options) -> Vec<Error> {

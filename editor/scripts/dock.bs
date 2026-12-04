@@ -314,14 +314,16 @@ fn open_asset(state: &mut editor::State, relative_path: str) {
         animedit::open_library(state, relative_path);
         return;
     }
-    for index in 0..state.nodes.len() {
-        if model::script_rel(state.nodes[index]).as_str() == relative_path {
+    let index = 0;
+    for found in state.nodes {
+        if model::script_rel(found).as_str() == relative_path {
             shell::choose(state, index);
             shell::set_workspace(state, defs::WORKSPACE_SCRIPT);
             // The tab the file was opened from stays the one showing.
             docks::show(state, project_fields::ASSETS);
             return;
         }
+        index += 1;
     }
     documents::open_path(state, relative_path);
 }
@@ -422,8 +424,9 @@ fn dependency_at(state: editor::State, relative_path: str) -> dependency::Depend
     if alias == nil {
         return nil;
     }
+    let wanted = alias.unwrap();
     for dependency_entry in dependency::list() {
-        if dependency_entry.alias == alias.unwrap() && dependency_entry.game == state.game_root {
+        if dependency_entry.alias == wanted && dependency_entry.game == state.game_root {
             return dependency_entry;
         }
     }
@@ -433,10 +436,12 @@ fn dependency_at(state: editor::State, relative_path: str) -> dependency::Depend
 /// Whether a card the browser shows is a folder.
 fn shown_folder(state: editor::State, relative_path: str) -> bool {
     let shown = state.assets.shown;
-    for index in 0..shown.paths.len() {
-        if shown.paths[index] == relative_path {
-            return shown.is_folder[index];
+    let index = 0;
+    for path in shown.paths {
+        if path == relative_path {
+            return shown.is_folder.get(index).or(false);
         }
+        index += 1;
     }
     false
 }
@@ -613,26 +618,21 @@ pub fn assets_view(state: &mut editor::State, query: str) -> AssetsView {
 
 /// A card clicked: the first click selects it, a second opens it.
 pub fn assets_pick(state: &mut editor::State, row: str) {
-    let shown = state.assets.shown;
-    for index in 0..shown.paths.len() {
-        let relative_path = shown.paths[index];
-        if relative_path != row {
-            continue;
-        }
-        if relative_path == state.assets.selected {
-            if shown.is_folder[index] {
-                state.assets.directory = relative_path;
-                state.assets.selected = "";
-            } else {
-                open_asset(state, relative_path);
-            }
-        } else {
-            state.assets.selected = relative_path;
-            state.assets.renaming = false;
-        }
-        signals::changed(state, changes::ASSETS);
+    if !util::contains(state.assets.shown.paths, row) {
         return;
     }
+    if row == state.assets.selected {
+        if shown_folder(state, row) {
+            state.assets.directory = row;
+            state.assets.selected = "";
+        } else {
+            open_asset(state, row);
+        }
+    } else {
+        state.assets.selected = row;
+        state.assets.renaming = false;
+    }
+    signals::changed(state, changes::ASSETS);
 }
 
 /// The strip's commands, by the name of the button pressed; `rename_to` is the
@@ -843,12 +843,15 @@ pub fn problems_pick(state: &mut editor::State, picked: str) {
 // Select the node whose script this is and show it, so a click lands on the
 // code rather than on a file name.
 fn open_at(state: &mut editor::State, finding: any) {
-    for index in 0..state.nodes.len() {
-        if model::script_rel(state.nodes[index]).as_str() == finding[project_fields::FILE].as_str() {
+    let file = finding[project_fields::FILE].as_str();
+    let index = 0;
+    for found in state.nodes {
+        if model::script_rel(found).as_str() == file {
             shell::choose(state, index);
             shell::set_workspace(state, defs::WORKSPACE_SCRIPT);
             return;
         }
+        index += 1;
     }
     state.doctab = if shell::doc_open(state, tabs::SCENE) { tabs::SCENE } else { "" };
     signals::inspector(state);
@@ -879,19 +882,40 @@ pub fn recordings_fill(state: &mut editor::State) -> RecordingsFill {
         items.push(scene::RepeatItem { key: recording.name, scene: RECORDING_SCENE });
     }
     let nodes = scene::repeat(scene::root().get_node(RECORDINGS), items);
-    for at in 0..rows.len() {
-        let recording = rows[at];
-        let row = nodes[at];
-        row.get_node("Name").widget.text = if recording.started == "" { recording.name } else { recording.started };
-        row.get_node("Length").widget.text = "{recording.ticks} ticks · {util::fixed(recording.seconds, 1)}s";
-        // How it ended, and whether its code has moved on since.
-        let ending = row.get_node("Ending");
-        ending.set_visible(recording.reason != statuses::STOP);
-        ending.widget.text = recording.reason;
-        row.get_node("Stale").set_visible(recording.stale);
-        row.get_node(KEEP).set_visible(!recording.name.starts_with("kept-"));
+    let at = 0;
+    for recording in rows {
+        let slot = nodes.get(at);
+        at += 1;
+        let row: Node = nil;
+        if slot != nil {
+            row = slot.unwrap();
+        }
+        if !row.is_valid() {
+            log::warn("dock: no row for recording {recording.name}");
+            break;
+        }
+        fill_recording(row, recording);
     }
     RecordingsFill { verify: state.session.verify, count: rows.len() }
+}
+
+fn fill_recording(row: Node, recording: session::Row) {
+    let name = row.get_node("Name");
+    let length = row.get_node("Length");
+    let ending = row.get_node("Ending");
+    let stale = row.get_node("Stale");
+    let keep = row.get_node(KEEP);
+    if !name.is_valid() || !length.is_valid() || !ending.is_valid() || !stale.is_valid() || !keep.is_valid() {
+        log::warn("dock: a recording row lacks its Name, Length, Ending, Stale or {KEEP}");
+        return;
+    }
+    name.widget.text = if recording.started == "" { recording.name } else { recording.started };
+    length.widget.text = "{recording.ticks} ticks · {util::fixed(recording.seconds, 1)}s";
+    // How it ended, and whether its code has moved on since.
+    ending.set_visible(recording.reason != statuses::STOP);
+    ending.widget.text = recording.reason;
+    stale.set_visible(recording.stale);
+    keep.set_visible(!recording.name.starts_with("kept-"));
 }
 
 /// One of a recording's buttons, by its name: replay, delete, copy or keep.
@@ -976,8 +1000,12 @@ fn script_rows(items: [ui::Item], tokens: any) {
     // form calls by name among them.
     let functions = engine::function_costs();
     let top = if functions.len() == 0 { 0.0 } else { functions[0].instructions as float };
-    for index in 0..util::int_min(functions.len(), FUNCTION_ROWS) {
-        let row = functions[index];
+    let listed = 0;
+    for row in functions {
+        if listed >= FUNCTION_ROWS {
+            break;
+        }
+        listed += 1;
         let share = if top > 0.0 { math::clamp((row.instructions as float) / top, 0.0, 1.0) } else { 0.0 };
         items.push(ui::Item {
             cells: [row.function, "{row.instructions} st · {row.calls} calls", bar(share)],
@@ -1009,12 +1037,17 @@ fn by_cost(table: any) -> [Cost] {
     let out: [Cost] = [];
     while left.len() > 0 {
         let worst = 0;
-        let index = 1;
-        while index < left.len() {
-            if left[index].milliseconds > left[worst].milliseconds {
+        let worst_milliseconds = 0.0;
+        let index = 0;
+        for row in left {
+            if index == 0 || row.milliseconds > worst_milliseconds {
                 worst = index;
+                worst_milliseconds = row.milliseconds;
             }
             index += 1;
+        }
+        if worst < 0 || worst >= left.len() {
+            break;
         }
         out.push(left.remove(worst));
     }
@@ -1060,10 +1093,17 @@ fn by_triangles(rows: [render::NodeCost]) -> [render::NodeCost] {
     let out: [render::NodeCost] = [];
     while left.len() > 0 {
         let worst = 0;
-        for index in 1..left.len() {
-            if left[index].triangles > left[worst].triangles {
+        let worst_triangles = 0.0;
+        let index = 0;
+        for row in left {
+            if index == 0 || row.triangles > worst_triangles {
                 worst = index;
+                worst_triangles = row.triangles;
             }
+            index += 1;
+        }
+        if worst < 0 || worst >= left.len() {
+            break;
         }
         out.push(left.remove(worst));
     }

@@ -365,11 +365,19 @@ fn showing(state: editor::State) -> [settings::Setting] {
         if matches {
             // Slid in after every row that ranks the same or before, so equal
             // ranks keep their definition order.
-            let at_rank = 0;
-            while at_rank < rows.len() && rank_of(rows[at_rank]) <= rank_of(setting) {
-                at_rank += 1;
+            let placed: [settings::Setting] = [];
+            let slotted = false;
+            for row in rows {
+                if !slotted && rank_of(row) > rank_of(setting) {
+                    placed.push(setting);
+                    slotted = true;
+                }
+                placed.push(row);
             }
-            rows.insert(at_rank, setting);
+            if !slotted {
+                placed.push(setting);
+            }
+            rows = placed;
         }
     }
     rows
@@ -477,6 +485,10 @@ fn with_value(table: any, parts: [str], index: int, value: any) -> any {
         for key in table.keys() {
             out[key] = table[key];
         }
+    }
+    if index < 0 || index >= parts.len() {
+        log::warn("settings: no part {index} of {parts}");
+        return out;
     }
     let key = parts[index];
     if index == parts.len() - 1 {

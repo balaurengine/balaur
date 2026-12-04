@@ -92,6 +92,34 @@ impl FnGen<'_> {
         Ok(sig.ret)
     }
 
+    fn host_signature(&self, key: &str) -> Option<&crate::HostSignature> {
+        self.g.trap_sites.as_ref()?;
+        self.g.host_calls.iter().find(|f| f.key == key)
+    }
+
+    /// What the trap lint keeps across a call of the host's `key`.
+    fn host_sites(&self, key: &str, pos: Pos) {
+        if let Some(site) = self
+            .host_signature(key)
+            .and_then(|f| crate::trap_lint::effect_site(f.effect))
+        {
+            self.trap_site(pos, site);
+        }
+        self.live_result(key, pos);
+    }
+
+    fn live_result(&self, key: &str, pos: Pos) {
+        if self.host_signature(key).is_some_and(|f| f.live_result) {
+            self.trap_site(pos, crate::trap_lint::Site::LiveResult);
+        }
+    }
+
+    fn trap_callee(&self, pos: Pos, key: &str) {
+        if let Some(mut sites) = self.recording(pos) {
+            sites.callees.insert(pos, key.to_owned());
+        }
+    }
+
     pub(crate) fn call(&mut self, name: &str, args: &[Expr], pos: Pos) -> R<Ty> {
         if let Some((ty, fields)) = builtins::constructor(name) {
             self.trap_site(pos, crate::trap_lint::Site::Read);
@@ -132,6 +160,9 @@ impl FnGen<'_> {
                 );
             }
             Kind::Extern | Kind::Host => {
+                if sig.kind == Kind::Host {
+                    self.host_sites(name, pos);
+                }
                 let borrowed =
                     self.host_args(&sig.params, &args.iter().collect::<Vec<_>>(), pos, name)?;
                 self.e(I::Call(sig.idx));
@@ -146,6 +177,7 @@ impl FnGen<'_> {
                 );
             }
             Kind::Script if self.g.lends_to(name) => {
+                self.trap_callee(pos, name);
                 let held =
                     self.prelude_args(&sig.params, &args.iter().collect::<Vec<_>>(), pos, name)?;
                 self.spill();
@@ -153,6 +185,7 @@ impl FnGen<'_> {
                 self.release_all(held);
             }
             Kind::Script => {
+                self.trap_callee(pos, name);
                 let places = self.script_args(&sig, sig.least(), args, pos, name)?;
                 self.spill();
                 self.e(I::Call(self.g.callee(name, &sig)));
@@ -243,6 +276,7 @@ impl FnGen<'_> {
                 );
             }
             self.trap_site(pos, crate::trap_lint::Site::NodeComponent);
+            self.host_sites(&format!("node.{comp}.{name}"), pos);
             return self.node_call(node, &sig, args, pos, name);
         }
         let place = self.place(base)?;
@@ -335,6 +369,7 @@ impl FnGen<'_> {
             msg: format!("no method `{name}` on {s}"),
         })?;
         self.may_name(&key, pos)?;
+        self.trap_callee(pos, &key);
         if sig.kind == Kind::Async {
             return err(
                 pos,
@@ -489,15 +524,16 @@ impl FnGen<'_> {
             msg: format!("no host function `{name}(node: Node, ..)`"),
         })?;
         if sig.kind == Kind::Host {
-            if crate::trap_lint::reads_node(name) {
-                self.trap_site(pos, crate::trap_lint::Site::Read);
-            }
-            if let Some(site) = crate::trap_lint::node_method(name) {
+            let key = format!("node.{name}");
+            let (effect, live) = self
+                .host_signature(&key)
+                .map_or((crate::HostEffect::default(), false), |f| {
+                    (f.effect, f.live_receiver)
+                });
+            for site in crate::trap_lint::node_sites(name, effect, live) {
                 self.trap_site(pos, site);
-                if site == crate::trap_lint::Site::CheckedResult {
-                    self.trap_site(pos, crate::trap_lint::Site::NodeMethod);
-                }
             }
+            self.live_result(&key, pos);
         }
         self.node_call(base, &sig, args, pos, name)
     }

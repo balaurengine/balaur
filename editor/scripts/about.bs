@@ -36,7 +36,7 @@ pub fn open(state: &mut editor::State) {
 /// Fill the sheet: what its script asks for when About is up.
 pub fn fill(state: &mut editor::State) {
     let hosts = window::sheet_form(state, SHEET, "About Balaur", []);
-    if util::is_nil(hosts) {
+    if hosts == nil {
         return;
     }
     let hosts = hosts.unwrap();

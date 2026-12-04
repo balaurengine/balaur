@@ -84,6 +84,10 @@ impl BsHost {
             burst.named.insert(whole);
         }
         if extension != Some(EXTENSION) {
+            #[cfg(feature = "compile")]
+            if extension == Some("toml") {
+                self.forget_bound_scenes();
+            }
             self.hear_content(burst, aside, path);
             return;
         }

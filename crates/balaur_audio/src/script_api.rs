@@ -4,7 +4,7 @@
 use anyhow::bail;
 use balaur_core::glamx::Vec3;
 use balaur_core::{Engine, entity_of};
-use balaur_script::{Module, NodeId, Value};
+use balaur_script::{Effect, Module, NodeId, Value};
 use rodio::Source;
 
 use crate::bus::{self, Effects, Limiter};
@@ -67,35 +67,42 @@ pub(crate) fn install_audio_api(m: &mut Module<Engine>) {
     ]);
     m.function(DEVICE_READY, |eng: &Engine, ()| {
         Ok(crate::device::ready(eng))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(IS_PLAYING, |eng: &Engine, handle: i64| {
         Ok(eng
             .resource::<AudioState>()
             .borrow()
             .is_playing(handle_of(handle)))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(STOP_ALL, |eng: &Engine, ()| {
         eng.resource::<AudioState>().borrow_mut().stop_all();
         publish_playback_times(eng);
         Ok(())
-    });
+    })
+    .effect(Effect::External);
     m.function(PLAY, |eng: &Engine, node: NodeId| {
         play_on(eng, entity_of(node)?)
-    });
+    })
+    .effect(Effect::External);
     install_mixing_api(m);
     install_positional_api(m);
     m.function(STOP, |eng: &Engine, node: NodeId| {
         stop_on(eng, entity_of(node)?);
         Ok(())
-    });
+    })
+    .effect(Effect::External);
     m.function(SEEK, |eng: &Engine, (node, seconds): (NodeId, f64)| {
         seek_on(eng, entity_of(node)?, seconds);
         Ok(())
-    });
+    })
+    .effect(Effect::External);
     m.function(SKIP, |eng: &Engine, node: NodeId| {
         skip_on(eng, entity_of(node)?);
         Ok(())
-    });
+    })
+    .effect(Effect::External);
     m.function(DEVICES, |eng: &Engine, ()| {
         Ok(Value::List(
             crate::device::devices(eng)
@@ -103,7 +110,8 @@ pub(crate) fn install_audio_api(m: &mut Module<Engine>) {
                 .map(Value::text)
                 .collect(),
         ))
-    });
+    })
+    .effect(Effect::Reads);
 }
 
 /// `audio.*` covers the mix: which bus a sound plays through, and the sounds a
@@ -183,7 +191,13 @@ fn install_mixing_api(m: &mut Module<Engine>) {
                     .collect(),
             ))
         },
-    );
+    )
+    .effect(Effect::Reads);
+    install_file_info(m);
+}
+
+/// `audio.file_info`: what a sound file holds, read without playing it.
+fn install_file_info(m: &mut Module<Engine>) {
     m.function(FILE_INFO, |eng: &Engine, path: String| {
         let Ok(sound) = crate::cache::read(eng, &path) else {
             return Ok(Value::Nil);
@@ -210,7 +224,8 @@ fn install_mixing_api(m: &mut Module<Engine>) {
                 Value::Int(i64::from(decoder.channels().get())),
             ),
         ]))
-    });
+    })
+    .effect(Effect::Reads);
 }
 
 fn install_bus_readers(m: &mut Module<Engine>) {
@@ -218,22 +233,26 @@ fn install_bus_readers(m: &mut Module<Engine>) {
         bus::ensure_loaded(eng);
         let names = eng.resource::<bus::Buses>().borrow().names();
         Ok(Value::List(names.into_iter().map(Value::text).collect()))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(BUS_LIMIT, |eng: &Engine, name: String| {
         bus::ensure_loaded(eng);
         let limit = eng.resource::<bus::Buses>().borrow().limit(&name);
         Ok(limit.map_or(Value::Nil, limit_table))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(BUS_EFFECTS, |eng: &Engine, name: String| {
         bus::ensure_loaded(eng);
         let effects = eng.resource::<bus::Buses>().borrow().effects(&name);
         Ok(effects.map_or(Value::Nil, |effects| effects_table(&effects)))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(BUS_VOLUME_LINEAR, |eng: &Engine, name: String| {
         bus::ensure_loaded(eng);
         let volume = eng.resource::<bus::Buses>().borrow().volume(&name);
         Ok(volume)
-    });
+    })
+    .effect(Effect::Reads);
     m.function(
         SET_BUS_VOLUME_LINEAR,
         |eng: &Engine, (name, volume): (String, f32)| {
@@ -248,7 +267,8 @@ fn install_bus_readers(m: &mut Module<Engine>) {
                 .reroute(&buses.borrow(), &name);
             Ok(())
         },
-    );
+    )
+    .effect(Effect::External);
 }
 
 /// A table under the keys `[audio.buses]` spells, so a script reads a bus
@@ -315,12 +335,14 @@ fn install_positional_api(m: &mut Module<Engine>) {
         let state = eng.resource::<AudioState>();
         let position = state.borrow().listener().position;
         Ok(Value::Vec3([position.x, position.y, position.z]))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(EMITTER_POSITION, |eng: &Engine, handle: i64| {
         let state = eng.resource::<AudioState>();
         let position = state.borrow().emitter_position(handle_of(handle));
         Ok(position.map_or(Value::Nil, |at| Value::Vec3([at.x, at.y, at.z])))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(
         SET_EMITTER_POSITION,
         |eng: &Engine, (handle, position): (i64, Value)| {
@@ -335,7 +357,8 @@ fn install_positional_api(m: &mut Module<Engine>) {
                 .set_emitter_position(handle_of(handle), position);
             Ok(())
         },
-    );
+    )
+    .effect(Effect::External);
     // The two halves of a placement, so a script can show what the mix is
     // doing: a debug overlay, or a subtitle only for a sound near enough to
     // hear.
@@ -343,12 +366,14 @@ fn install_positional_api(m: &mut Module<Engine>) {
         let state = eng.resource::<AudioState>();
         let placement = state.borrow().placement_of(handle_of(handle));
         Ok(placement.map_or(Value::Nil, |placed| Value::Num(f64::from(placed.gain))))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(PAN, |eng: &Engine, handle: i64| {
         let state = eng.resource::<AudioState>();
         let placement = state.borrow().placement_of(handle_of(handle));
         Ok(placement.map_or(Value::Nil, |placed| Value::Num(f64::from(placed.pan))))
-    });
+    })
+    .effect(Effect::External);
 }
 
 #[cfg(test)]

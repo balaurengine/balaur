@@ -264,13 +264,19 @@ pub fn half_for(state: editor::State, system_dark: bool) -> any {
 
 // What a `code` node draws its gutter in, and the token it takes it from where
 // the theme names none: the colours the code pane always drew them in.
-fn CODE_COLORS() -> [[str]] {
+fn CODE_COLORS() -> [CodeColor] {
     [
-        ["breakpoint_color", theme_tokens::PRIMARY_TEXT],
-        ["problem_color", theme_tokens::DANGER_TEXT],
-        ["warning_color", theme_tokens::WARNING_TEXT],
-        ["current_fill", theme_tokens::PRIMARY_BG],
+        CodeColor { key: "breakpoint_color", token: theme_tokens::PRIMARY_TEXT },
+        CodeColor { key: "problem_color", token: theme_tokens::DANGER_TEXT },
+        CodeColor { key: "warning_color", token: theme_tokens::WARNING_TEXT },
+        CodeColor { key: "current_fill", token: theme_tokens::PRIMARY_BG },
     ]
+}
+
+/// A colour the code view reads, and the theme token it falls back to.
+struct CodeColor {
+    key: str,
+    token: str,
 }
 
 // The document the engine wears: the theme's own, with the code colours
@@ -291,10 +297,10 @@ fn worn(tokens: any) -> any {
         colors[key] = value;
     }
     for pair in CODE_COLORS() {
-        if !colors.has(pair[0]) {
-            let token = tokens[COLORS][pair[1]];
+        if !colors.has(pair.key) {
+            let token = tokens[COLORS][pair.token];
             if token != nil {
-                colors[pair[0]] = token;
+                colors[pair.key] = token;
             }
         }
     }
@@ -314,7 +320,9 @@ pub fn apply(state: editor::State) {
         if root.is_valid() {
             // A table, so no `str` the property's type could write.
             let inline: any = { project_fields::THEME: doc };
-            root.patch_component(components::WIDGET, inline);
+            if !root.patch_component(components::WIDGET, inline) {
+                continue;
+            }
         }
     }
     let background = util::hex_to_rgb(tokens["bg_app"].as_str());

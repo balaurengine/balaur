@@ -13,7 +13,8 @@ mod value;
 mod vocabulary;
 
 pub use bindings::{
-    BoundFn, Call, Declared, Entry, FnDoc, Module, RecordDoc, TypedFn, handle_method,
+    BoundFn, Call, Declared, Effect, Entry, FnDoc, Module, RecordDoc, Registered, TypedFn,
+    handle_method,
 };
 pub use debug::{Frame, Pause, PauseReason, StepMode};
 pub use language::{ScriptCompiler, ScriptHost};

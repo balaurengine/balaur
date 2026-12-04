@@ -19,6 +19,7 @@ pub(crate) fn signatures() -> Vec<HostSignature> {
         ret,
         is_async: true,
         editor: false,
+        ..HostSignature::default()
     };
     vec![
         wait(SECONDS, Ty::Float, Ty::Void),

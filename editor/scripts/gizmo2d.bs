@@ -32,29 +32,29 @@ const WORLD_START_Y: str = "world_start_y";
 /// off its origin (a text aligned to its start sits to the right of it) and
 /// half extents.
 pub struct LocalBox {
-    centre: [float],
-    half: [float],
+    centre: Vec2,
+    half: Vec2,
 }
 
 /// A node's box placed in the world: its centre, its turn about z and its
 /// half extents scaled.
 pub struct PlacedBox {
-    centre: [float],
+    centre: Vec2,
     angle: float,
-    half: [float],
+    half: Vec2,
 }
 
 /// The world-axis-aligned box around a placed box, which the set's frame and
 /// box select read.
 pub struct WorldBox {
-    centre: [float],
-    half: [float],
+    centre: Vec2,
+    half: Vec2,
 }
 
 pub struct Geometry {
-    center: [float],
+    center: Vec2,
     angle: float,
-    half_extents: [float],
+    half_extents: Vec2,
     handle_radius: float,
     pick: float,
     marker: float,
@@ -96,32 +96,48 @@ const OUT_CORNER: float = 0.4;
 const OUT_EDGE: float = 0.5;
 
 // steadyum HANDLE_SIGNS (dim2): 4 corners, then 4 edge midpoints.
-fn handle_signs() -> [[float]] {
+fn handle_signs() -> [Vec2] {
     [
-        [-1.0, -1.0],
-        [1.0, -1.0],
-        [1.0, 1.0],
-        [-1.0, 1.0],
-        [-1.0, 0.0],
-        [1.0, 0.0],
-        [0.0, -1.0],
-        [0.0, 1.0],
+        vec2(-1.0, -1.0),
+        vec2(1.0, -1.0),
+        vec2(1.0, 1.0),
+        vec2(-1.0, 1.0),
+        vec2(-1.0, 0.0),
+        vec2(1.0, 0.0),
+        vec2(0.0, -1.0),
+        vec2(0.0, 1.0),
     ]
 }
 
-fn line(from: [float], to: [float], color: [float], width: float?) {
-    render::draw_polyline_2d([vec2(from[0], from[1]), vec2(to[0], to[1])], width, util::as_color(color));
+// A handle part's signs; nil for a part that is not a handle.
+fn part_signs(part: gizmo::Part) -> Vec2? {
+    let signs = part.signs;
+    if signs.len() < 2 {
+        return nil;
+    }
+    vec2(signs[0], signs[1])
+}
+
+// A pair the drag stored as a list, read back as a point.
+fn stored_point(stored: [float]) -> Vec2? {
+    if stored.len() < 2 {
+        return nil;
+    }
+    vec2(stored[0], stored[1])
+}
+
+fn line(from: Vec2, to: Vec2, color: [float], width: float?) {
+    render::draw_polyline_2d([from, to], width, util::as_color(color));
 }
 
 // A box's own frame: its centre, turned with it, unscaled.
-fn box_frame(centre: [float], angle: float) -> util::Frame {
-    util::Frame { x: centre[0], y: centre[1], cosine: math::cos(angle), sine: math::sin(angle), scale_x: 1.0, scale_y: 1.0 }
+fn box_frame(centre: Vec2, angle: float) -> util::Frame {
+    util::Frame { x: centre.x, y: centre.y, cosine: math::cos(angle), sine: math::sin(angle), scale_x: 1.0, scale_y: 1.0 }
 }
 
 // An offset in the selection box's frame, in the world.
-fn local_point(geometry: Geometry, offset_x: float, offset_y: float) -> [float] {
-    let at = util::to_world(box_frame(geometry.center, geometry.angle), offset_x, offset_y);
-    [at.x, at.y]
+fn local_point(geometry: Geometry, offset_x: float, offset_y: float) -> Vec2 {
+    util::to_world(box_frame(geometry.center, geometry.angle), offset_x, offset_y)
 }
 
 // The 2D half extents a node renders/collides with (`None` when it has none).
@@ -140,53 +156,60 @@ fn shape_box(found: Node) -> LocalBox? {
     if kind == render::SHAPE_CIRCLE {
         let radius = shape[layout_fields::RADIUS];
         let reach = if radius == nil { 0.5 } else { radius.as_float() };
-        return LocalBox { centre: [0.0, 0.0], half: [reach, reach] };
+        return LocalBox { centre: vec2(0.0, 0.0), half: vec2(reach, reach) };
     }
     if kind == render::SHAPE_CAPSULE {
         let radius = shape[layout_fields::RADIUS];
         let reach = if radius == nil { 0.5 } else { radius.as_float() };
         let height = shape[layout_fields::HEIGHT];
-        return LocalBox { centre: [0.0, 0.0], half: [reach, (if height == nil { 2.0 } else { height.as_float() }) / 2.0] };
+        return LocalBox { centre: vec2(0.0, 0.0), half: vec2(reach, (if height == nil { 2.0 } else { height.as_float() }) / 2.0) };
     }
-    let asked = shape[layout_fields::SIZE];
-    let size = util::list2_or(if asked == nil { nil } else { asked }, [1.0, 1.0]);
-    LocalBox { centre: [0.0, 0.0], half: [size[0] / 2.0, size[1] / 2.0] }
+    let asked: any = shape[layout_fields::SIZE];
+    if asked == nil || asked.kind() != types::KIND_LIST || asked.len() < 2 {
+        return LocalBox { centre: vec2(0.0, 0.0), half: vec2(0.5, 0.5) };
+    }
+    LocalBox { centre: vec2(0.0, 0.0), half: vec2(asked[0].as_float() / 2.0, asked[1].as_float() / 2.0) }
 }
 
 // What a row covers before its scale: the box the engine draws first, so a
 // sprite is picked over its image and a text over its lines, then a polygon's
 // outline (a skinned one reports no box), then the shape or collider it names.
 fn local_box(found: Node) -> LocalBox? {
-    let drawn = render::bounds(found);
-    if drawn != nil && drawn.unwrap().len() == 2 {
-        let centre = drawn.unwrap()[0];
-        let half = drawn.unwrap()[1];
-        return LocalBox { centre: [centre.x, centre.y], half: [half.x, half.y] };
+    if !found.is_valid() {
+        return nil;
     }
-    let outline = outline_box(found);
+    let drawn = render::bounds(found);
+    if drawn != nil {
+        let pair = drawn.unwrap();
+        if pair.len() == 2 {
+            let centre = pair[0];
+            let half = pair[1];
+            return LocalBox { centre: vec2(centre.x, centre.y), half: vec2(half.x, half.y) };
+        }
+    }
+    let key = polygon::target(found);
+    let outline = if key == nil { nil } else { outline_box(util::map_or_empty(found.authored(key.unwrap()))[components::MESH]) };
     if outline != nil {
         return outline;
     }
     shape_box(found)
 }
 
-// The box a node's inline polygon or occluder outline covers; nil for one
+// The box an inline polygon or occluder outline's `mesh` covers; nil for one
 // with no inline points.
-fn outline_box(found: Node) -> LocalBox? {
-    let key = polygon::target(found);
-    let mesh = if key == nil { nil } else { util::map_or_empty(found.authored(key.unwrap()))[components::MESH] };
+fn outline_box(mesh: any) -> LocalBox? {
     if mesh == nil || mesh.kind() != types::KIND_MAP || util::list_or_empty(mesh[geometry_fields::POSITIONS]).len() == 0 {
         return nil;
     }
-    let low = [math::INFINITY, math::INFINITY];
-    let high = [-math::INFINITY, -math::INFINITY];
+    let low = vec2(math::INFINITY, math::INFINITY);
+    let high = vec2(-math::INFINITY, -math::INFINITY);
     for point in mesh[geometry_fields::POSITIONS] {
-        for axis in 0..2 {
-            low[axis] = math::min(low[axis], point[axis].as_float());
-            high[axis] = math::max(high[axis], point[axis].as_float());
-        }
+        let point_x = point[0].as_float();
+        let point_y = point[1].as_float();
+        low = vec2(math::min(low.x, point_x), math::min(low.y, point_y));
+        high = vec2(math::max(high.x, point_x), math::max(high.y, point_y));
     }
-    LocalBox { centre: [(low[0] + high[0]) / 2.0, (low[1] + high[1]) / 2.0], half: [(high[0] - low[0]) / 2.0, (high[1] - low[1]) / 2.0] }
+    LocalBox { centre: vec2((low.x + high.x) / 2.0, (low.y + high.y) / 2.0), half: vec2((high.x - low.x) / 2.0, (high.y - low.y) / 2.0) }
 }
 
 // A row's box scaled and turned as the node is, its centre carried with the
@@ -205,31 +228,31 @@ fn placed_box(found: Node, fallback: LocalBox?) -> PlacedBox? {
     let scale = found.transform.global_scale();
     let origin = found.transform.global_position();
     let angle = found.transform.global_rotation_euler().z;
-    let off_x = held.centre[0] * scale.x;
-    let off_y = held.centre[1] * scale.y;
+    let off_x = held.centre.x * scale.x;
+    let off_y = held.centre.y * scale.y;
     let cosine = math::cos(angle);
     let sine = math::sin(angle);
     PlacedBox {
-        centre: [origin.x + cosine * off_x - sine * off_y, origin.y + sine * off_x + cosine * off_y],
+        centre: vec2(origin.x + cosine * off_x - sine * off_y, origin.y + sine * off_x + cosine * off_y),
         angle: angle,
-        half: [held.half[0] * scale.x, held.half[1] * scale.y],
+        half: vec2(held.half.x * scale.x, held.half.y * scale.y),
     }
 }
 
 // What a node that draws nothing covers in a frame: enough to grab it by.
 fn bare_box() -> LocalBox {
-    LocalBox { centre: [0.0, 0.0], half: [0.6, 0.6] }
+    LocalBox { centre: vec2(0.0, 0.0), half: vec2(0.6, 0.6) }
 }
 
 // Handle center in box-local coordinates (steadyum: signs * half extents
 // plus the normalized outward offset).
-fn handle_local(geometry: Geometry, signs: [float]) -> Vec2 {
-    let along_x = signs[0];
-    let along_y = signs[1];
+fn handle_local(geometry: Geometry, signs: Vec2) -> Vec2 {
+    let along_x = signs.x;
+    let along_y = signs.y;
     let length = math::sqrt(along_x * along_x + along_y * along_y);
     let corner = along_x != 0.0 && along_y != 0.0;
     let out = geometry.handle_radius * (if corner { OUT_CORNER } else { OUT_EDGE }) / length;
-    vec2(along_x * geometry.half_extents[0] + along_x * out, along_y * geometry.half_extents[1] + along_y * out)
+    vec2(along_x * geometry.half_extents.x + along_x * out, along_y * geometry.half_extents.y + along_y * out)
 }
 
 // The world centre and axis-aligned half extents of one row, turned with it,
@@ -246,26 +269,24 @@ pub fn extents_at(state: editor::State, row: int) -> WorldBox? {
     let placed = placed.unwrap();
     let cosine = math::abs(math::cos(placed.angle));
     let sine = math::abs(math::sin(placed.angle));
-    let half_x = placed.half[0];
-    let half_y = placed.half[1];
-    WorldBox { centre: placed.centre, half: [cosine * half_x + sine * half_y, sine * half_x + cosine * half_y] }
+    let half_x = placed.half.x;
+    let half_y = placed.half.y;
+    WorldBox { centre: placed.centre, half: vec2(cosine * half_x + sine * half_y, sine * half_x + cosine * half_y) }
 }
 
 // An axis-aligned frame around the whole set: a set has no one rotation to
 // align to, so the frame does not turn with any node in it.
 fn set_geometry(state: editor::State) -> Geometry? {
-    let lowest = [math::INFINITY, math::INFINITY];
-    let highest = [-math::INFINITY, -math::INFINITY];
+    let lowest = vec2(math::INFINITY, math::INFINITY);
+    let highest = vec2(-math::INFINITY, -math::INFINITY);
     let found_any = false;
     for row in selection::all(state) {
         let found = extents_at(state, row);
         if found != nil {
             let covered = found.unwrap();
             found_any = true;
-            for axis in 0..2 {
-                lowest[axis] = math::min(lowest[axis], covered.centre[axis] - covered.half[axis]);
-                highest[axis] = math::max(highest[axis], covered.centre[axis] + covered.half[axis]);
-            }
+            lowest = vec2(math::min(lowest.x, covered.centre.x - covered.half.x), math::min(lowest.y, covered.centre.y - covered.half.y));
+            highest = vec2(math::max(highest.x, covered.centre.x + covered.half.x), math::max(highest.y, covered.centre.y + covered.half.y));
         }
     }
     if !found_any {
@@ -273,12 +294,12 @@ fn set_geometry(state: editor::State) -> Geometry? {
     }
     let per_pixel = viewport::world_per_pixel();
     let handle_radius = HANDLE_PIXELS * per_pixel;
-    let half_x = (highest[0] - lowest[0]) * 0.5;
-    let half_y = (highest[1] - lowest[1]) * 0.5;
+    let half_x = (highest.x - lowest.x) * 0.5;
+    let half_y = (highest.y - lowest.y) * 0.5;
     Geometry {
-        center: [(lowest[0] + highest[0]) * 0.5, (lowest[1] + highest[1]) * 0.5],
+        center: vec2((lowest.x + highest.x) * 0.5, (lowest.y + highest.y) * 0.5),
         angle: 0.0,
-        half_extents: [half_x, half_y],
+        half_extents: vec2(half_x, half_y),
         handle_radius: handle_radius,
         pick: pick_pixels(state) * per_pixel,
         marker: DRAW_HALF * handle_radius,
@@ -300,14 +321,14 @@ fn selection_geometry(state: editor::State) -> Geometry? {
         return nil;
     }
     let placed = placed.unwrap();
-    let half_x = placed.half[0];
-    let half_y = placed.half[1];
+    let half_x = placed.half.x;
+    let half_y = placed.half.y;
     let per_pixel = viewport::world_per_pixel();
     let handle_radius = HANDLE_PIXELS * per_pixel;
     Geometry {
         center: placed.centre,
         angle: placed.angle,
-        half_extents: [half_x, half_y],
+        half_extents: vec2(half_x, half_y),
         // steadyum: the pick radius doubles as the camera-adaptive scale.
         handle_radius: handle_radius,
         pick: pick_pixels(state) * per_pixel,
@@ -333,10 +354,10 @@ fn hit_test(state: editor::State, geometry: Geometry, world_x: float, world_y: f
         let handle_x = at.x;
         let handle_y = at.y;
         if (local_x - handle_x) * (local_x - handle_x) + (local_y - handle_y) * (local_y - handle_y) <= geometry.pick * geometry.pick {
-            return part(gizmo_parts::HANDLE, [signs[0], signs[1]]);
+            return part(gizmo_parts::HANDLE, [signs.x, signs.y]);
         }
     }
-    if gizmo::offers(state.tool, gizmo_parts::FACE) && math::abs(local_x) <= geometry.half_extents[0] && math::abs(local_y) <= geometry.half_extents[1] {
+    if gizmo::offers(state.tool, gizmo_parts::FACE) && math::abs(local_x) <= geometry.half_extents.x && math::abs(local_y) <= geometry.half_extents.y {
         return part(gizmo_parts::FACE, []);
     }
     nil
@@ -346,37 +367,44 @@ fn part(kind: str, signs: [float]) -> gizmo::Part {
     gizmo::Part { kind: kind, index: nil, axis: nil, sign: nil, signs: signs }
 }
 
-// Handle marker edges: `[face_axis, face_sign, from_x, from_y, to_x, to_y]` over the
-// unit square. Corners keep their two outer edges (an L bracket); edge
-// midpoints keep only the outer edge.
-fn marker_edges() -> [[float]] {
+// One side of a handle marker over the unit square: the axis its face lies
+// on, which way it faces, and its ends.
+struct MarkerEdge {
+    face_axis: int,
+    face_sign: float,
+    from: Vec2,
+    to: Vec2,
+}
+
+// Corners keep their two outer edges (an L bracket); edge midpoints keep only
+// the outer edge.
+fn marker_edges() -> [MarkerEdge] {
     [
-        [1, -1.0, -1.0, -1.0, 1.0, -1.0],
-        [1, 1.0, -1.0, 1.0, 1.0, 1.0],
-        [0, -1.0, -1.0, -1.0, -1.0, 1.0],
-        [0, 1.0, 1.0, -1.0, 1.0, 1.0],
+        MarkerEdge { face_axis: 1, face_sign: -1.0, from: vec2(-1.0, -1.0), to: vec2(1.0, -1.0) },
+        MarkerEdge { face_axis: 1, face_sign: 1.0, from: vec2(-1.0, 1.0), to: vec2(1.0, 1.0) },
+        MarkerEdge { face_axis: 0, face_sign: -1.0, from: vec2(-1.0, -1.0), to: vec2(-1.0, 1.0) },
+        MarkerEdge { face_axis: 0, face_sign: 1.0, from: vec2(1.0, -1.0), to: vec2(1.0, 1.0) },
     ]
 }
 
-fn draw_handle_marker(geometry: Geometry, signs: [float], color: [float]) {
+fn draw_handle_marker(geometry: Geometry, signs: Vec2, color: [float]) {
     let at = handle_local(geometry, signs);
     let handle_x = at.x;
     let handle_y = at.y;
     let half = geometry.marker;
-    let axes_set = (if signs[0] != 0.0 { 1 } else { 0 }) + (if signs[1] != 0.0 { 1 } else { 0 });
+    let axes_set = (if signs.x != 0.0 { 1 } else { 0 }) + (if signs.y != 0.0 { 1 } else { 0 });
     let is_edge_handle = axes_set == 1;
     for edge in marker_edges() {
-        let face_axis = edge[0];
-        let face_sign = edge[1];
+        let sign = if edge.face_axis == 0 { signs.x } else { signs.y };
         // Edge-midpoint handles: only the edge on their face's axis.
-        if is_edge_handle && signs[face_axis] == 0.0 {
+        if is_edge_handle && sign == 0.0 {
             continue;
         }
         // Skip inner edges (the ones facing into the box).
-        if signs[face_axis] != 0.0 && face_sign == -signs[face_axis] {
+        if sign != 0.0 && edge.face_sign == -sign {
             continue;
         }
-        line(local_point(geometry, handle_x + edge[2] * half, handle_y + edge[3] * half), local_point(geometry, handle_x + edge[4] * half, handle_y + edge[5] * half), color, STROKE_WIDTH);
+        line(local_point(geometry, handle_x + edge.from.x * half, handle_y + edge.from.y * half), local_point(geometry, handle_x + edge.to.x * half, handle_y + edge.to.y * half), color, STROKE_WIDTH);
     }
 }
 
@@ -399,8 +427,8 @@ pub fn draw(state: editor::State) {
         return;
     }
     let hot = viewport::hot_part(state);
-    let half_x = geometry.half_extents[0];
-    let half_y = geometry.half_extents[1];
+    let half_x = geometry.half_extents.x;
+    let half_y = geometry.half_extents.y;
     // Frame: in steadyum the 2D translate picker covers the whole interior,
     // so a translate hover/drag highlights all four edges.
     let box_color = if is_hot(hot, gizmo_parts::FACE) { viewport::hover_color() } else { viewport::orange() };
@@ -410,13 +438,22 @@ pub fn draw(state: editor::State) {
         local_point(geometry, half_x, half_y),
         local_point(geometry, -half_x, half_y),
     ];
-    for side in 0..4 {
-        line(corners[side], corners[(side + 1) % 4], box_color, STROKE_WIDTH);
+    let corner_before = corners[3];
+    for corner in corners {
+        line(corner_before, corner, box_color, STROKE_WIDTH);
+        corner_before = corner;
+    }
+    let hot_signs: Vec2? = nil;
+    if hot != nil {
+        let part = hot.unwrap();
+        if is_hot(hot, gizmo_parts::HANDLE) {
+            hot_signs = part_signs(part);
+        }
     }
     for signs in (if gizmo::offers(state.tool, gizmo_parts::HANDLE) { handle_signs() } else { [] }) {
-        let hot_handle = if hot != nil {
-            let part = hot.unwrap();
-            part.kind == gizmo_parts::HANDLE && part.signs[0] == signs[0] && part.signs[1] == signs[1]
+        let hot_handle = if hot_signs != nil {
+            let held = hot_signs.unwrap();
+            held.x == signs.x && held.y == signs.y
         } else {
             false
         };
@@ -437,11 +474,15 @@ pub fn draw(state: editor::State) {
 }
 
 fn start_drag(state: &mut editor::State, geometry: Geometry, part: gizmo::Part, world_x: any, world_y: any) {
-    history::record(state, "{part.kind} handle");
     let found = model::selected_node(state);
+    if !found.is_valid() {
+        log::warn("gizmo2d: no selected node to drag");
+        return;
+    }
     let position = found.transform.position;
     let scale = found.transform.scale;
     let rotation = model::transform_part(found, animation::PROPERTY_ROTATION_EULER, [0.0, 0.0, 0.0]);
+    history::record(state, "{part.kind} handle");
     let drag = gizmo::Drag {
         part: part,
         // Every selected root's pose at the start; each frame applies one
@@ -453,82 +494,119 @@ fn start_drag(state: &mut editor::State, geometry: Geometry, part: gizmo::Part, 
         rotation: rotation,
         basis: [],
         mouse: [world_x.as_float(), world_y.as_float()],
-        center: [geometry.center[0], geometry.center[1]],
+        center: [geometry.center.x, geometry.center.y],
         extent: 0.0,
         world_center: [],
         plane_normal: [],
         plane_point: [],
         anchor: [0.0, 0.0],
         angle: geometry.angle,
-        half_extents: [geometry.half_extents[0], geometry.half_extents[1]],
-        start_angle: math::atan2((world_y.as_float() - geometry.center[1]), world_x.as_float() - geometry.center[0]),
+        half_extents: [geometry.half_extents.x, geometry.half_extents.y],
+        start_angle: math::atan2((world_y.as_float() - geometry.center.y), world_x.as_float() - geometry.center.x),
     };
-    if part.kind == gizmo_parts::HANDLE {
+    let signs = part_signs(part);
+    if part.kind == gizmo_parts::HANDLE && signs != nil {
         // The opposite corner/edge stays fixed in world space.
-        drag.anchor = local_point(geometry, -part.signs[0] * geometry.half_extents[0], -part.signs[1] * geometry.half_extents[1]);
+        let held = signs.unwrap();
+        let anchor = local_point(geometry, -held.x * geometry.half_extents.x, -held.y * geometry.half_extents.y);
+        drag.anchor = [anchor.x, anchor.y];
     }
     state.gizmo.drag = drag;
 }
 
 fn apply_drag(state: &mut editor::State, world_x: any, world_y: any) {
-    let drag = state.gizmo.drag.unwrap();
+    let dragging = state.gizmo.drag;
+    if dragging == nil {
+        return;
+    }
+    let drag = dragging.unwrap();
     if drag.set.len() == 0 {
         return;
     }
-    let pivot = [drag.center[0], drag.center[1], 0.0];
+    let center_or = stored_point(drag.center);
+    let mouse_or = stored_point(drag.mouse);
+    if center_or == nil || mouse_or == nil {
+        log::warn("gizmo2d: a drag with no centre or start point");
+        return;
+    }
+    let center = center_or.unwrap();
+    let mouse = mouse_or.unwrap();
     if drag.part.kind == gizmo_parts::FACE {
-        let delta = [world_x.as_float() - drag.mouse[0], world_y.as_float() - drag.mouse[1], 0.0];
+        let delta = [world_x.as_float() - mouse.x, world_y.as_float() - mouse.y, 0.0];
         selection::move_by(state, drag.set, delta, viewport::snapping(state));
     } else if drag.part.kind == gizmo_parts::RING {
-        let current_angle = math::atan2((world_y.as_float() - drag.center[1]), world_x.as_float() - drag.center[0]);
-        selection::rotate_by(state, drag.set, 2, current_angle - drag.start_angle, pivot);
+        let current_angle = math::atan2((world_y.as_float() - center.y), world_x.as_float() - center.x);
+        selection::rotate_by(state, drag.set, 2, current_angle - drag.start_angle, [center.x, center.y, 0.0]);
     } else if drag.part.kind == gizmo_parts::HANDLE {
-        // steadyum drive_single_drag: per-axis factor from the cursor's
-        // world travel projected on the box's (rotated) axes; Shift applies
-        // the dominant factor to every active axis.
-        let delta_x = world_x.as_float() - drag.mouse[0];
-        let delta_y = world_y.as_float() - drag.mouse[1];
-        let cosine = math::cos(drag.angle);
-        let sine = math::sin(drag.angle);
-        let axes = [[cosine, sine], [-sine, cosine]];
-        let factors = [1.0, 1.0];
-        for axis in 0..2 {
-            let sign = drag.part.signs[axis];
-            if sign != 0.0 {
-                let denominator = 2.0 * sign * drag.half_extents[axis];
-                if math::abs(denominator) > 1e-6 {
-                    let travel = delta_x * axes[axis][0] + delta_y * axes[axis][1];
-                    factors[axis] = math::max(0.001, 1.0 + travel / denominator);
-                }
-            }
+        apply_handle_drag(state, drag, center, vec2(world_x.as_float() - mouse.x, world_y.as_float() - mouse.y));
+    }
+}
+
+// steadyum drive_single_drag: one axis's factor from the cursor's travel along
+// it; an axis the handle does not move keeps 1.
+fn axis_factor(sign: float, half: float, travel: float) -> float {
+    if sign == 0.0 {
+        return 1.0;
+    }
+    let denominator = 2.0 * sign * half;
+    if math::abs(denominator) > 1e-6 { math::max(0.001, 1.0 + travel / denominator) } else { 1.0 }
+}
+
+// The cursor's world travel is projected on the box's (rotated) axes; Shift
+// applies the dominant factor to every active axis.
+fn apply_handle_drag(state: &mut editor::State, drag: gizmo::Drag, center: Vec2, delta: Vec2) {
+    let position = drag.position;
+    if position.len() < 3 {
+        log::warn("gizmo2d: a handle drag with no start position");
+        return;
+    }
+    let start = vec3(position[0], position[1], position[2]);
+    let signs_or = part_signs(drag.part);
+    let half_or = stored_point(drag.half_extents);
+    let anchor_list = drag.anchor;
+    if signs_or == nil || half_or == nil || anchor_list == nil {
+        log::warn("gizmo2d: a handle drag with no signs, extents or anchor");
+        return;
+    }
+    let signs = signs_or.unwrap();
+    let half = half_or.unwrap();
+    let anchor_or = stored_point(anchor_list.unwrap());
+    if anchor_or == nil {
+        log::warn("gizmo2d: a handle drag with no anchor");
+        return;
+    }
+    let anchor = anchor_or.unwrap();
+    let cosine = math::cos(drag.angle);
+    let sine = math::sin(drag.angle);
+    let factor_x = axis_factor(signs.x, half.x, delta.x * cosine + delta.y * sine);
+    let factor_y = axis_factor(signs.y, half.y, delta.y * cosine - delta.x * sine);
+    if input::key_down(input::KEY_SHIFT) {
+        let dominant = 1.0;
+        if signs.x != 0.0 && math::abs(factor_x - 1.0) > math::abs(dominant - 1.0) {
+            dominant = factor_x;
         }
-        if input::key_down(input::KEY_SHIFT) {
-            let dominant = 1.0;
-            for axis in 0..2 {
-                if drag.part.signs[axis] != 0.0 && math::abs(factors[axis] - 1.0) > math::abs(dominant - 1.0) {
-                    dominant = factors[axis];
-                }
-            }
-            for axis in 0..2 {
-                if drag.part.signs[axis] != 0.0 {
-                    factors[axis] = math::max(0.001, dominant);
-                }
-            }
+        if signs.y != 0.0 && math::abs(factor_y - 1.0) > math::abs(dominant - 1.0) {
+            dominant = factor_y;
         }
-        // Keep the anchor (the opposite corner or edge) fixed: the box centre
-        // is recomputed from it and the scaled half extents, and the whole set
-        // is scaled about that point.
-        let off_x = drag.part.signs[0] * drag.half_extents[0] * factors[0];
-        let off_y = drag.part.signs[1] * drag.half_extents[1] * factors[1];
-        let anchor = drag.anchor.unwrap();
-        let new_centre_x = anchor[0] + cosine * off_x - sine * off_y;
-        let new_centre_y = anchor[1] + sine * off_x + cosine * off_y;
-        selection::scale_by(state, drag.set, [factors[0], factors[1], 1.0], [anchor[0], anchor[1], 0.0]);
-        if drag.set.len() == 1 {
-            let position_x = drag.position[0] + (new_centre_x - drag.center[0]);
-            let position_y = drag.position[1] + (new_centre_y - drag.center[1]);
-            model::set_transform(state, state.selected, rig::Parts { position: [position_x, position_y, drag.position[2]], rotation_euler: [], scale: [] });
+        if signs.x != 0.0 {
+            factor_x = math::max(0.001, dominant);
         }
+        if signs.y != 0.0 {
+            factor_y = math::max(0.001, dominant);
+        }
+    }
+    // Keep the anchor (the opposite corner or edge) fixed: the box centre
+    // is recomputed from it and the scaled half extents, and the whole set
+    // is scaled about that point.
+    let off_x = signs.x * half.x * factor_x;
+    let off_y = signs.y * half.y * factor_y;
+    let new_centre_x = anchor.x + cosine * off_x - sine * off_y;
+    let new_centre_y = anchor.y + sine * off_x + cosine * off_y;
+    selection::scale_by(state, drag.set, [factor_x, factor_y, 1.0], [anchor.x, anchor.y, 0.0]);
+    if drag.set.len() == 1 {
+        let position_x = start.x + (new_centre_x - center.x);
+        let position_y = start.y + (new_centre_y - center.y);
+        model::set_transform(state, state.selected, rig::Parts { position: [position_x, position_y, start.z], rotation_euler: [], scale: [] });
     }
 }
 
@@ -539,8 +617,10 @@ fn rows_in_box(state: editor::State, world_start_x: float, world_start_y: float,
     let low_y = math::min(world_start_y, world_end_y);
     let high_y = math::max(world_start_y, world_end_y);
     let out: [int] = [];
-    for row in 0..state.nodes.len() {
-        if selection::is_locked(state, row) || !state.nodes[row].visible() {
+    let row = -1;
+    for listed in state.nodes {
+        row += 1;
+        if selection::is_locked(state, row) || !listed.is_valid() || !listed.visible() {
             continue;
         }
         let found = extents_at(state, row);
@@ -548,7 +628,7 @@ fn rows_in_box(state: editor::State, world_start_x: float, world_start_y: float,
             let covered = found.unwrap();
             let box_centre = covered.centre;
             let half_extents = covered.half;
-            if box_centre[0] - half_extents[0] <= high_x && box_centre[0] + half_extents[0] >= low_x && box_centre[1] - half_extents[1] <= high_y && box_centre[1] + half_extents[1] >= low_y {
+            if box_centre.x - half_extents.x <= high_x && box_centre.x + half_extents.x >= low_x && box_centre.y - half_extents.y <= high_y && box_centre.y + half_extents.y >= low_y {
                 out.push(row);
             }
         }
@@ -569,8 +649,8 @@ pub fn covering(state: editor::State, row: int, world_x: float, world_y: float) 
         return nil;
     }
     let covered = placed.unwrap();
-    let half_x = covered.half[0];
-    let half_y = covered.half[1];
+    let half_x = covered.half.x;
+    let half_y = covered.half.y;
     let local = util::to_local(box_frame(covered.centre, covered.angle), world_x, world_y);
     if math::abs(local.x) <= math::abs(half_x) && math::abs(local.y) <= math::abs(half_y) {
         math::abs(half_x * half_y)

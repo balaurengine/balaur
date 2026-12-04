@@ -151,8 +151,9 @@ pub fn open_prefab(state: &mut editor::State) {
         return;
     }
     let owner = if found.instance() != nil { found } else { model::instance_owner(found) };
-    if owner.is_valid() {
-        model::open_scene(state, owner.instance().unwrap());
+    let instanced = if owner.is_valid() { owner.instance() } else { nil };
+    if instanced != nil {
+        model::open_scene(state, instanced.unwrap());
     } else {
         log::info("the selection is not an instance and did not come from one");
     }
@@ -165,14 +166,19 @@ pub fn move_sibling(state: &mut editor::State, delta: int) {
         return;
     }
     let found = model::selected_node(state);
-    if model::is_scene_root(state, found) {
+    if !found.is_valid() || model::is_scene_root(state, found) {
         return;
     }
+    let parent = found.parent();
     let to = found.sibling_index() + delta;
-    if to < 0 || to >= found.parent().children().len() {
+    if !parent.is_valid() || to < 0 || to >= parent.children().len() {
         return;
     }
     history::record(state, "move node");
+    if !found.is_valid() {
+        log::warn("sceneedit: the selected node went before its move");
+        return;
+    }
     found.set_sibling_index(to);
     model::reindex(state);
 }
@@ -185,11 +191,16 @@ pub fn rename_selected(state: &mut editor::State, name: str) {
         return;
     }
     let found = model::selected_node(state);
-    if wanted == found.name() {
+    if !found.is_valid() || wanted == found.name() {
         return;
     }
     history::record(state, "rename node");
-    found.set_name(unique_name(state, wanted));
+    let unique = unique_name(state, wanted);
+    if !found.is_valid() {
+        log::warn("sceneedit: the selected node went before its rename");
+        return;
+    }
+    found.set_name(unique);
 }
 
 /// Add a node under the selected one, of `kind`: a preset's name, a
@@ -203,15 +214,24 @@ pub fn add_child(state: &mut editor::State, kind: str?) {
         return;
     }
     let parent = model::selected_node(state);
+    if !parent.is_valid() {
+        log::warn("sceneedit: no node to add a child under");
+        return;
+    }
     let name = if kind != nil { kind_name(kind.unwrap()) } else { "Node" };
+    let at = landing(state, parent);
     history::record(state, "add {name}");
-    let made = spawn(state, parent, name, { model::TRANSFORM: { inspector_fields::POSITION: landing(state, parent) } });
+    let made = spawn(state, parent, name, { model::TRANSFORM: { inspector_fields::POSITION: at } });
+    if !made.is_valid() {
+        return;
+    }
     if kind != nil {
-        let preset = presets::find(state, kind.unwrap());
+        let wanted = kind.unwrap();
+        let preset = presets::find(state, wanted);
         if preset != nil {
             presets::build(made, preset.unwrap());
         } else {
-            made.set_component(kind.unwrap());
+            made.set_component(wanted);
         }
     }
     model::reindex(state);
@@ -229,31 +249,36 @@ pub fn kind_name(kind: str) -> str {
 /// The world point the view is looking at: the 2D camera's centre, or the
 /// point the 3D camera orbits.
 pub fn view_centre(state: editor::State) -> [float] {
+    let at = view_point(state);
+    [at.x, at.y, at.z]
+}
+
+fn view_point(state: editor::State) -> Vec3 {
     if model::is_2d(state) {
         let camera = render::camera_2d();
-        return [camera.center.x, camera.center.y, 0.0];
+        return vec3(camera.center.x, camera.center.y, 0.0);
     }
-    let pose = render::camera_pose();
-    [pose.target.x, pose.target.y, pose.target.z]
+    render::camera_pose().target
 }
 
 // Where a node added under `parent` lands, in the parent's space: where the
 // view is looking for one at the top of the scene, and on its parent for a
 // child of anything else.
 fn landing(state: editor::State, parent: Node) -> [float] {
-    if !model::is_scene_root(state, parent) {
+    if !parent.is_valid() || !model::is_scene_root(state, parent) {
         return [0.0, 0.0, 0.0];
     }
-    let centre = view_centre(state);
+    let centre = view_point(state);
+    let flat = model::is_2d(state);
     if !parent.has_component(model::TRANSFORM) {
-        return centre;
+        return [centre.x, centre.y, centre.z];
     }
-    if model::is_2d(state) {
-        let local = util::to_local(util::frame_of(parent), centre[0], centre[1]);
+    if flat {
+        let local = util::to_local(util::frame_of(parent), centre.x, centre.y);
         return [local.x, local.y, 0.0];
     }
     let origin = parent.transform.global_position();
-    [centre[0] - origin.x, centre[1] - origin.y, centre[2] - origin.z]
+    [centre.x - origin.x, centre.y - origin.y, centre.z - origin.z]
 }
 
 /// Build one node from a scene file's node table under `parent`, last among
@@ -272,7 +297,11 @@ pub fn spawn(state: &mut editor::State, parent: Node, name: str, entry: any) -> 
         document[project_fields::ASSETS] = assets;
     }
     scene::instantiate(toml::encode(document), parent, scene::InstantiateOptions { scripts: false, root: state.game_root });
-    let made = parent.children();
+    let made = if parent.is_valid() { parent.children() } else { [] };
+    if made.len() == 0 {
+        log::warn("sceneedit: '{unique}' made no node under its parent");
+        return nil;
+    }
     let found = made[made.len() - 1];
     // Listed now, so a second spawn before the caller lists the rows again
     // takes neither its name nor its id.
@@ -286,6 +315,10 @@ pub fn add_component(state: &mut editor::State, name: str) {
         return;
     }
     history::record(state, "add {name}");
+    if !found.is_valid() {
+        log::warn("sceneedit: the selected node went before {name} was added");
+        return;
+    }
     found.set_component(name);
     log::info("added {name} to {found.name()}");
 }
@@ -309,6 +342,10 @@ pub fn remove_component(state: &mut editor::State, name: str) {
         return;
     }
     history::record(state, "remove {name}");
+    if !found.is_valid() {
+        log::warn("sceneedit: the selected node went before {name} was removed");
+        return;
+    }
     found.remove_component(name);
 }
 
@@ -362,8 +399,8 @@ pub fn set_component_properties_each(state: &mut editor::State, name: str, prope
             continue;
         }
         let properties = properties_of(found, data);
-        if properties != nil {
-            found.patch_component(name, properties);
+        if properties != nil && found.is_valid() && !found.patch_component(name, properties) {
+            continue;
         }
     }
 }
@@ -371,7 +408,7 @@ pub fn set_component_properties_each(state: &mut editor::State, name: str, prope
 // Where a copy of `found` goes. A scene has one root, so a copy of the root
 // joins it as a child rather than standing beside it as a second root.
 fn beside(state: editor::State, found: Node) -> Node {
-    if model::is_scene_root(state, found) { found } else { found.parent() }
+    if !found.is_valid() || model::is_scene_root(state, found) { found } else { found.parent() }
 }
 
 /// What `found` asks, as a scene file's node table without its id or parent:
@@ -438,14 +475,22 @@ pub fn paste_nodes(state: &mut editor::State, text: str) -> bool {
     let at = model::selected_node(state);
     // A pasted node joins the selection's parent, right after it.
     let parent = beside(state, at);
+    if !at.is_valid() || !parent.is_valid() {
+        log::warn("sceneedit: no node to paste beside");
+        return false;
+    }
     let place = if model::is_scene_root(state, at) { parent.children().len() } else { at.sibling_index() + 1 };
     let last: Node = nil;
     for entry in nodes {
         if entry.kind() != types::KIND_MAP || !entry.has(fields::NAME) {
             continue;
         }
-        last = spawn(state, parent, entry[fields::NAME].as_str(), util::deep(entry));
-        last.set_sibling_index(place);
+        let made = spawn(state, parent, entry[fields::NAME].as_str(), util::deep(entry));
+        if !made.is_valid() {
+            continue;
+        }
+        made.set_sibling_index(place);
+        last = made;
         place += 1;
     }
     model::reindex(state);
@@ -466,7 +511,8 @@ pub fn delete_selected(state: &mut editor::State) {
             return;
         }
     }
-    let label = if rows.len() > 1 { "delete {rows.len()} nodes" } else { "delete {model::selected_node(state).name()}" };
+    let active = model::selected_node(state);
+    let label = if rows.len() > 1 { "delete {rows.len()} nodes" } else if active.is_valid() { "delete {active.name()}" } else { "delete node" };
     history::record(state, label);
     let after = state.selected;
     for row in rows {
@@ -508,8 +554,17 @@ pub fn undo_change(state: &mut editor::State, change: any) {
             document[project_fields::ASSETS] = assets;
         }
         scene::instantiate(toml::encode(document), parent, scene::InstantiateOptions { scripts: false, root: state.game_root });
-        let made = parent.children();
-        made[made.len() - 1].set_sibling_index(change[PLACE].as_int());
+        let made = if parent.is_valid() { parent.children() } else { [] };
+        if made.len() == 0 {
+            log::warn("sceneedit: an undone removal made no node again");
+            return;
+        }
+        let back = made[made.len() - 1];
+        if !back.is_valid() {
+            log::warn("sceneedit: an undone removal made no node again");
+            return;
+        }
+        back.set_sibling_index(change[PLACE].as_int());
         return;
     }
     let found = model::node_by_id(state, change[fields::ID].as_str());

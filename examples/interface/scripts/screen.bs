@@ -77,9 +77,14 @@ impl Screen {
 
     // The cards, in whatever order `shuffle` last left them.
     fn cards() -> [ui::Item] {
+        let all = entries();
         let out: [ui::Item] = [];
         for e in self.order {
-            let held = entries()[e];
+            if e < 0 || e >= all.len() {
+                log::warn("screen: no entry {e}");
+                continue;
+            }
+            let held = all[e];
             out.push(row(held.icon, held.name, held.kind, held.tint));
         }
         out
@@ -126,15 +131,20 @@ pub fn table() -> [ui::Item] {
 }
 
 // The clip: a drawn cursor walking the strip, each view opening as it lands,
-// and the Shuffle button pressed at either end. `[at, target]`, where a
-// target is a page in the strip or the button.
-fn TOUR() -> [[any]] {
+// and the Shuffle button pressed at either end. A stop's target is a page in
+// the strip or the button.
+struct Stop {
+    at: int,
+    target: str,
+}
+
+fn TOUR() -> [Stop] {
     [
-        [50, "Shuffle"],
-        [120, "Outline"],
-        [200, "Table"],
-        [280, "Cards"],
-        [340, "Shuffle"],
+        Stop { at: 50, target: "Shuffle" },
+        Stop { at: 120, target: "Outline" },
+        Stop { at: 200, target: "Table" },
+        Stop { at: 280, target: "Cards" },
+        Stop { at: 340, target: "Shuffle" },
     ]
 }
 
@@ -168,10 +178,11 @@ impl Screen {
     pub fn shuffle() {
         let held = self.order;
         let out: [int] = [];
-        let at = 0;
-        while at < held.len() {
-            out.push(held[(at * 7 + 3) % held.len()]);
-            at += 1;
+        for at in 0..held.len() {
+            let picked = dealt(at, held.len());
+            if picked >= 0 && picked < held.len() {
+                out.push(held[picked]);
+            }
         }
         let seen: [int] = [];
         let kept: [int] = [];
@@ -217,8 +228,8 @@ impl Screen {
         self.walk();
         self.ring();
         for step in TOUR() {
-            if self.frame == step[0].as_int() {
-                self.arrive(step[1].as_str());
+            if self.frame == step.at {
+                self.arrive(step.target);
             }
         }
         // The first frame is drawn before the sheet is laid out, so it is skipped.
@@ -243,13 +254,12 @@ impl Screen {
         let to = self.at;
         let start = 0;
         for step in TOUR() {
-            let due = step[0].as_int();
-            if self.frame <= due {
-                to = self.target_at(step[1].as_str());
-                start = due - WALK;
+            if self.frame <= step.at {
+                to = self.target_at(step.target);
+                start = step.at - WALK;
                 break;
             }
-            from = self.target_at(step[1].as_str());
+            from = self.target_at(step.target);
         }
         if to == nil {
             return;
@@ -261,9 +271,12 @@ impl Screen {
         let x = here.x + here.width / 2.0 + (end.x + end.width / 2.0 - here.x - here.width / 2.0) * e;
         let y = here.y + here.height / 2.0 + (end.y + end.height / 2.0 - here.y - here.height / 2.0) * e;
         let cursor = self.node.get_node("Cursor");
-        if cursor.is_valid() {
-            cursor.patch_component(WIDGET, { "x": x, "y": y });
-            cursor.set_visible(true);
+        if !cursor.is_valid() {
+            return;
+        }
+        cursor.set_visible(true);
+        if !cursor.patch_component(WIDGET, { "x": x, "y": y }) {
+            return;
         }
     }
 
@@ -279,7 +292,7 @@ impl Screen {
         let back = 1.0 - p;
         let d = RIPPLE_FROM + (RIPPLE_TO - RIPPLE_FROM) * (1.0 - back * back * back);
         let left = back * back;
-        node.patch_component(WIDGET, {
+        let drawn: any = {
             "x": held.x - d / 2.0,
             "y": held.y - d / 2.0,
             "width": d,
@@ -287,7 +300,7 @@ impl Screen {
             "radius": d / 2.0,
             "fill": alpha("#6fa4d8", 0.30 * left),
             "stroke": alpha("#ffffff", left),
-        });
+        };
         node.set_visible(true);
         held.age += 1;
         self.ring = held;
@@ -295,7 +308,19 @@ impl Screen {
             self.ring = nil;
             node.set_visible(false);
         }
+        // Last: the ring ages and ends whether or not this frame's shape took.
+        if !node.patch_component(WIDGET, drawn) {
+            return;
+        }
     }
+}
+
+// Where the shuffle deals slot `at` of `n` from: seven along, three in.
+fn dealt(at: int, n: int) -> int {
+    if n <= 0 {
+        return 0;
+    }
+    (at * 7 + 3) % n
 }
 
 // `#rrggbb` with an alpha byte appended, for a ring that fades as it grows.
@@ -319,7 +344,12 @@ fn alpha(hex: str, a: float) -> str {
         "e",
         "f",
     ];
-    hex + digits[v / 16] + digits[v % 16]
+    let high = v / 16;
+    let low = v % 16;
+    if high < 0 || high >= digits.len() || low < 0 || low >= digits.len() {
+        return hex;
+    }
+    hex + digits[high] + digits[low]
 }
 
 impl Screen {

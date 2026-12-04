@@ -91,21 +91,28 @@ fn camera_drag_step(state: &mut editor::State, camera_check: selftest::CameraChe
         // From inside the stage to past its right edge, under the Move tool:
         // a gizmo on screen once took the camera's buttons away.
         let stage = state.layout["stage"];
-        let from = [stage["x"].as_float() + stage["width"].as_float() * 0.7, stage["y"].as_float() + stage["height"].as_float() * 0.6];
-        let to = [math::min(stage["x"].as_float() + stage["width"].as_float() + 24.0, state.screen_width - 2.0), from[1] - 12.0];
-        camera_check.drag = selftest::CameraDrag { from: from, to: to, tool: state.tool, world: [], at: nil };
+        let from = vec2(stage["x"].as_float() + stage["width"].as_float() * 0.7, stage["y"].as_float() + stage["height"].as_float() * 0.6);
+        let to_x = math::min(stage["x"].as_float() + stage["width"].as_float() + 24.0, state.screen_width - 2.0);
+        camera_check.drag = selftest::CameraDrag { from: [from.x, from.y], to: [to_x, from.y - 12.0], tool: state.tool, world: [], at: nil };
         state.tool = "move";
-        input::set_mouse_position(vec2(from[0] * pixels_per_point, from[1] * pixels_per_point));
+        input::set_mouse_position(vec2(from.x * pixels_per_point, from.y * pixels_per_point));
         camera_check.stage += 1;
         return;
     }
-    let drag = camera_check.drag.unwrap();
+    let held = camera_check.drag;
+    if held == nil {
+        selftest::check(false, "the camera drag is set up before it is stepped");
+        state.camera_check = nil;
+        return;
+    }
+    let drag = held.unwrap();
     if step == 1 {
         drag.world = looked_at(state);
         drag.at = drawn_at(state, drag.world);
         input::set_mouse_down(right, true);
     } else if step == 2 {
-        input::set_mouse_position(vec2(drag.to[0] * pixels_per_point, drag.to[1] * pixels_per_point));
+        let to = xy(drag.to);
+        input::set_mouse_position(vec2(to.x * pixels_per_point, to.y * pixels_per_point));
     } else if step == 3 {
         input::set_mouse_down(right, false);
     } else if step == 4 {
@@ -116,8 +123,9 @@ fn camera_drag_step(state: &mut editor::State, camera_check: selftest::CameraChe
             camera_drag_done(state, drag);
             return;
         }
+        let spot = dock.unwrap();
         drag.world = looked_at(state);
-        input::set_mouse_position(vec2(dock.unwrap()[0] * pixels_per_point, dock.unwrap()[1] * pixels_per_point));
+        input::set_mouse_position(vec2(spot.x * pixels_per_point, spot.y * pixels_per_point));
     } else if step == 5 {
         input::set_mouse_down(right, true);
     } else if step == 6 {
@@ -126,8 +134,9 @@ fn camera_drag_step(state: &mut editor::State, camera_check: selftest::CameraChe
     } else if step == 7 {
         input::set_mouse_down(right, false);
     } else {
-        let now = looked_at(state);
-        let moved = math::abs(now[0] - drag.world[0]) + math::abs(now[1] - drag.world[1]) + math::abs(now[2] - drag.world[2]);
+        let now = util::as_vec3(looked_at(state));
+        let was = util::as_vec3(drag.world);
+        let moved = math::abs(now.x - was.x) + math::abs(now.y - was.y) + math::abs(now.z - was.z);
         selftest::check(moved < 0.0001, "a right-drag begun over a dock moves no camera (by {moved})");
         camera_drag_done(state, drag);
         return;
@@ -144,8 +153,10 @@ fn camera_dragged(state: editor::State, drag: selftest::CameraDrag) {
     }
     let screen_x = now.unwrap().x - at.unwrap().x;
     let screen_y = now.unwrap().y - at.unwrap().y;
-    let world_x = drag.to[0] - drag.from[0];
-    let world_y = drag.to[1] - drag.from[1];
+    let from = xy(drag.from);
+    let to = xy(drag.to);
+    let world_x = to.x - from.x;
+    let world_y = to.y - from.y;
     let off = math::sqrt((screen_x - world_x) * (screen_x - world_x) + (screen_y - world_y) * (screen_y - world_y));
     selftest::check(off < 1.5, "a right-drag keeps the ground under the pointer, off the stage too ({screen_x}, {screen_y} for {world_x}, {world_y})");
 }
@@ -157,12 +168,12 @@ fn camera_drag_done(state: &mut editor::State, drag: selftest::CameraDrag) {
 }
 
 // The middle of the first dock on screen that the viewport does not own.
-fn dock_point(state: editor::State) -> [float]? {
+fn dock_point(state: editor::State) -> Vec2? {
     for sheet in layout::sheets(state) {
         let middle_x = sheet["x"].as_float() + sheet["width"].as_float() / 2.0;
         let middle_y = sheet["y"].as_float() + sheet["height"].as_float() / 2.0;
         if sheet["width"].as_float() > 0.0 && sheet["height"].as_float() > 0.0 && !viewport::owns_pointer(state, middle_x, middle_y) {
-            return [middle_x, middle_y];
+            return vec2(middle_x, middle_y);
         }
     }
     nil
@@ -184,7 +195,8 @@ fn drawn_at(state: editor::State, point: [float]) -> gizmo::Project? {
     if state.mode2d {
         let camera_2d = render::camera_2d();
         let scale = camera_2d.zoom / viewport::logical_per_design();
-        return gizmo::Project { x: (point[0] - camera_2d.center.x) * scale, y: (camera_2d.center.y - point[1]) * scale };
+        let flat = util::as_vec3(point);
+        return gizmo::Project { x: (flat.x - camera_2d.center.x) * scale, y: (camera_2d.center.y - flat.y) * scale };
     }
     let camera = gizmo::Camera {
         eye: [],
@@ -226,6 +238,15 @@ fn flick(step: float) -> float {
         notches = notches * 2.0;
     }
     notches
+}
+
+// A point a check stored as a list; a short one fails the check reading it.
+fn xy(values: [float]) -> Vec2 {
+    if values.len() < 2 {
+        selftest::check(false, "a stored point has two numbers ({values})");
+        return vec2(0.0, 0.0);
+    }
+    vec2(values[0], values[1])
 }
 
 // What a distance is floored at before it divides.
@@ -273,11 +294,11 @@ pub fn viewport_click_step(state: &mut editor::State) {
         viewport_owns(state, stage);
         shell::open_palette(state, "");
     } else if viewport_check.stage == 3 {
-        selftest::check(!viewport::owns_pointer(state, mid[0], mid[1]), "nor is the stage while the command palette is over it");
+        selftest::check(!viewport::owns_pointer(state, mid.x, mid.y), "nor is the stage while the command palette is over it");
         shell::close_palette(state);
     } else if viewport_check.stage == 5 {
         state.viewport_check = nil;
-        selftest::check(viewport::owns_pointer(state, mid[0], mid[1]), "and it is the viewport's again once the palette closes");
+        selftest::check(viewport::owns_pointer(state, mid.x, mid.y), "and it is the viewport's again once the palette closes");
         log::info("selftest viewport clicks: done");
     }
 }
@@ -285,30 +306,30 @@ pub fn viewport_click_step(state: &mut editor::State) {
 const HUD_ZOOM: str = "Editor/Shell/Body/Centre/UpperRow/Hud/Zoom";
 
 // The middle of a layout rect.
-internal fn middle(rect: any) -> [float] {
-    return [rect["x"].as_float() + rect["width"].as_float() / 2.0, rect["y"].as_float() + rect["height"].as_float() / 2.0];
+internal fn middle(rect: any) -> Vec2 {
+    vec2(rect["x"].as_float() + rect["width"].as_float() / 2.0, rect["y"].as_float() + rect["height"].as_float() / 2.0)
 }
 
 fn viewport_owns(state: editor::State, stage: any) {
     let mid = middle(stage);
-    selftest::check(viewport::owns_pointer(state, mid[0], mid[1]), "the middle of the stage is the viewport's to click");
+    selftest::check(viewport::owns_pointer(state, mid.x, mid.y), "the middle of the stage is the viewport's to click");
     // A dock is not, whichever one the workspace opened.
     let right = state.layout["right"];
     if right["width"].as_float() > 0.0 {
         let at = middle(right);
-        selftest::check(!viewport::owns_pointer(state, at[0], at[1]), "a point inside the right dock is not");
+        selftest::check(!viewport::owns_pointer(state, at.x, at.y), "a point inside the right dock is not");
     }
     // The two strips the stage draws over itself, when they are up.
     let chips = state.layout["chips"];
     if chips["width"].as_float() > 0.0 {
         let at = middle(chips);
-        selftest::check(!viewport::owns_pointer(state, at[0], at[1]), "nor is the chip row along the stage's top");
+        selftest::check(!viewport::owns_pointer(state, at.x, at.y), "nor is the chip row along the stage's top");
     }
     let hud = state.layout["hud"];
     if hud["width"].as_float() > 0.0 {
         // Between its pills the foot's strip is the scene's; on a pill it is not.
         let at = middle(hud);
-        selftest::check(viewport::owns_pointer(state, at[0], at[1]), "between the pills along its foot the stage is the viewport's");
+        selftest::check(viewport::owns_pointer(state, at.x, at.y), "between the pills along its foot the stage is the viewport's");
         let zoom = ui::widget_rect(scene::root().get_node(HUD_ZOOM));
         if zoom != nil {
             let pill = zoom.unwrap();
@@ -320,7 +341,7 @@ fn viewport_owns(state: editor::State, stage: any) {
     let left = state.layout["left"];
     if left["width"].as_float() > 0.0 {
         let seam = left["x"].as_float() + left["width"].as_float() + state.layout["gap"].as_float() / 2.0;
-        selftest::check(!viewport::owns_pointer(state, seam, middle(left)[1]), "nor is the seam between the left dock and the stage");
+        selftest::check(!viewport::owns_pointer(state, seam, middle(left).y), "nor is the seam between the left dock and the stage");
     }
 }
 
@@ -508,9 +529,25 @@ fn no_selection_tools() -> [str] {
 fn no_selection_frame(state: &mut editor::State, reselect: selftest::Reselect) {
     let workspaces = defs::workspaces();
     let tools = no_selection_tools();
+    if tools.len() == 0 || workspaces.len() == 0 {
+        selftest::check(false, "a workspace and a tool to draw with nothing selected");
+        return;
+    }
     let index = reselect.waited % tools.len();
-    shell::set_workspace(state, workspaces[index % workspaces.len()].id);
-    shell::set_tool(state, tools[index]);
+    let tool = tools.get(index);
+    let workspace = workspaces.get(index % workspaces.len());
+    if tool == nil {
+        selftest::check(false, "a tool for frame {reselect.waited}");
+        return;
+    }
+    if workspace == nil {
+        selftest::check(false, "a workspace for frame {reselect.waited}");
+        return;
+    }
+    let tool_id = tool.unwrap();
+    let workspace_id = workspace.unwrap().id;
+    shell::set_workspace(state, workspace_id);
+    shell::set_tool(state, tool_id);
 }
 
 // A node added with nothing selected goes under the root, and is taken out
@@ -519,7 +556,7 @@ fn add_with_nothing_selected(state: &mut editor::State) {
     let rows = state.nodes.len();
     sceneedit::add_child(state);
     let made = model::selected_node(state);
-    selftest::check(state.nodes.len() == rows + 1 && made.parent() == model::node(state, 0), "a node added with nothing selected goes under the root");
+    selftest::check(state.nodes.len() == rows + 1 && made.is_valid() && made.parent() == model::node(state, 0), "a node added with nothing selected goes under the root");
     sceneedit::delete_selected(state);
 }
 
@@ -552,13 +589,18 @@ pub fn picking(state: &mut editor::State) {
     let index = target.unwrap();
     check_tools_draw_their_own_handles(state, index);
     let found = model::node(state, index);
+    if !found.is_valid() {
+        selftest::check(false, "the row with a 3D shape is still a node after its handles are drawn");
+        return;
+    }
+    let name = found.name();
     let position = found.transform.global_position();
-    let name = model::node(state, index).name();
     // Straight down -z at it from well outside anything.
     // The distance too, which decides between two things under the pointer:
     // a gizmo handle yields to an object in front of it.
     let at = render::pick_ray_at(vec3(position.x, position.y, position.z + 200.0), vec3(0.0, 0.0, -1.0));
-    if selftest::check(at != nil, "a ray aimed at '{name}' reports what it met and how far ({at})") {
+    selftest::check(at != nil, "a ray aimed at '{name}' reports what it met and how far ({at})");
+    if at != nil {
         let met = at.unwrap();
         selftest::check(met.at > 0.0 && met.at < 400.0, "at a sane distance along the ray ({met.at})");
         selftest::check(model::index_of_live(state, met.node) != nil, "and that node is one of the document's");
@@ -579,30 +621,36 @@ fn check_tools_draw_their_own_handles(state: &mut editor::State, index: int) {
     let tool = state.tool;
     let rows = selection::all(state);
     selection::only(state, index);
-    let drawn: [[int]] = [];
-    for each in [tools::SELECT, tools::MOVE, tools::ROTATE, tools::SCALE] {
-        state.tool = each;
-        gizmo::draw(state);
-        let rings = 0;
-        for line in state.gizmo.lines {
-            if line.on_top.or(false) {
-                rings += 1;
-            }
-        }
-        drawn.push([rings, state.gizmo.lines.len() - rings]);
-    }
+    let select = handles_drawn(state, tools::SELECT);
+    let moving = handles_drawn(state, tools::MOVE);
+    let rotate = handles_drawn(state, tools::ROTATE);
+    let scale = handles_drawn(state, tools::SCALE);
     state.tool = tool;
     selection::set(state, rows);
-    let select = drawn[0];
-    let moving = drawn[1];
-    let rotate = drawn[2];
-    let scale = drawn[3];
-    if !selftest::check(select[0] > 0 && select[1] > 0, "the select tool draws the gizmo's rings and its box ({select})") {
+    if !selftest::check(select.rings > 0 && select.rest > 0, "the select tool draws the gizmo's rings and its box ({select.rings}, {select.rest})") {
         return;
     }
-    selftest::check(moving[0] == 0 && moving[1] < select[1], "the move tool draws the box alone, no rings, corners or face handles ({moving} of {select})");
-    selftest::check(rotate[0] == select[0] && rotate[1] == moving[1] && rotate[1] < select[1], "the rotate tool draws the rings over the box alone ({rotate})");
-    selftest::check(scale[0] == 0 && scale[1] > moving[1], "the scale tool draws the corners and face handles, no rings ({scale})");
+    selftest::check(moving.rings == 0 && moving.rest < select.rest, "the move tool draws the box alone, no rings, corners or face handles ({moving.rest} of {select.rest})");
+    selftest::check(rotate.rings == select.rings && rotate.rest == moving.rest && rotate.rest < select.rest, "the rotate tool draws the rings over the box alone ({rotate.rings}, {rotate.rest})");
+    selftest::check(scale.rings == 0 && scale.rest > moving.rest, "the scale tool draws the corners and face handles, no rings ({scale.rest})");
+}
+
+// The lines a tool's gizmo draws: the rings over the scene, and the rest.
+struct Handles {
+    rings: int,
+    rest: int,
+}
+
+fn handles_drawn(state: &mut editor::State, tool: str) -> Handles {
+    state.tool = tool;
+    gizmo::draw(state);
+    let rings = 0;
+    for line in state.gizmo.lines {
+        if line.on_top.or(false) {
+            rings += 1;
+        }
+    }
+    Handles { rings: rings, rest: state.gizmo.lines.len() - rings }
 }
 
 /// A sprite, which has no shape row, is picked over what it draws and grows
@@ -620,7 +668,13 @@ pub fn pick_check_step(state: &mut editor::State) {
     if pick_check.stage == 1 {
         pick_check.sprite = scale_a_sprite(state);
         pick_check.turned = turn_a_box(state);
-        pick_check.text = sceneedit::spawn(state, state.scene_root.unwrap(), "Picked text", { "transform": { "position": [0.0, 0.0, 0.0] }, "text2d": { "text": "Picked", "text_align": "start" } });
+        let root = state.scene_root;
+        if root == nil {
+            selftest::check(false, "a scene root to spawn a text under");
+            state.pick_check = nil;
+            return;
+        }
+        pick_check.text = sceneedit::spawn(state, root.unwrap(), "Picked text", { "transform": { "position": [0.0, 0.0, 0.0] }, "text2d": { "text": "Picked", "text_align": "start" } });
     } else if pick_check.stage == 3 {
         state.pick_check = nil;
         if pick_check.sprite != nil {
@@ -642,45 +696,57 @@ fn scale_a_sprite(state: &mut editor::State) -> selftest::ScaleASprite? {
             continue;
         }
         let bounds = render::bounds(found);
-        if !model::node(state, index).has_component("sprite") || bounds == nil || bounds.unwrap().len() != 2 {
+        if bounds == nil || !found.is_valid() || !found.has_component("sprite") {
             continue;
         }
         let drawn = bounds.unwrap();
+        if drawn.len() != 2 {
+            continue;
+        }
+        let half = drawn[1];
+        let name = found.name();
         let scale = found.transform.scale;
         let position = found.transform.global_position();
         let wide = math::abs(found.transform.global_scale().x);
         let angle = found.transform.global_rotation_euler().z;
         // Twice its drawn half-width out along its own x: past its edge now,
         // and inside once it is three times as wide.
-        let out = 2.0 * drawn[1].x * wide;
-        let at = [position.x + math::cos(angle) * out, position.y + math::sin(angle) * out];
-        selftest::check(gizmo2d::covering(state, index, position.x, position.y) != nil, "a click on the sprite '{model::node(state, index).name()}' lands on it");
-        selftest::check(gizmo2d::covering(state, index, at[0], at[1]) == nil, "and one past its drawn edge misses it");
+        let out = 2.0 * half.x * wide;
+        let at = vec2(position.x + math::cos(angle) * out, position.y + math::sin(angle) * out);
+        selftest::check(gizmo2d::covering(state, index, position.x, position.y) != nil, "a click on the sprite '{name}' lands on it");
+        selftest::check(gizmo2d::covering(state, index, at.x, at.y) == nil, "and one past its drawn edge misses it");
         model::set_transform(state, index, rig::Parts { position: [], rotation_euler: [], scale: [scale.x * 3.0, scale.y, scale.z] });
-        return selftest::ScaleASprite { index: index, at: at, scale: [scale.x, scale.y, scale.z] };
+        return selftest::ScaleASprite { index: index, at: [at.x, at.y], scale: [scale.x, scale.y, scale.z] };
     }
     log::info("selftest picking: no sprite in this scene, its pick not checked");
     nil
 }
 
 fn sprite_scaled(state: &mut editor::State, scaled: selftest::ScaleASprite) {
-    selftest::check(gizmo2d::covering(state, scaled.index, scaled.at[0], scaled.at[1]) != nil, "until it is three times as wide");
+    let at = xy(scaled.at);
+    selftest::check(gizmo2d::covering(state, scaled.index, at.x, at.y) != nil, "until it is three times as wide");
     model::set_transform(state, scaled.index, rig::Parts { position: [], rotation_euler: [], scale: scaled.scale });
 }
 
 fn text_picked(state: &mut editor::State, made: Node) {
-    let index = model::index_of_node(state, made).unwrap();
+    let row = model::index_of_node(state, made);
     let bounds = render::bounds(made);
-    if selftest::check(bounds != nil && bounds.unwrap().len() == 2, "a text reports the box it is laid out in") {
-        let laid = bounds.unwrap();
+    let laid: [Vec3] = if bounds != nil { bounds.unwrap() } else { [] };
+    selftest::check(row != nil, "the spawned text is a row of the document");
+    if selftest::check(laid.len() == 2, "a text reports the box it is laid out in") && row != nil && laid.len() == 2 && made.is_valid() {
+        let index = row.unwrap();
+        let centre = laid[0];
+        let half = laid[1];
         let origin = made.transform.global_position();
-        let right = origin.x + 2.0 * laid[0].x;
-        selftest::check(laid[0].x > 0.0, "a text aligned to its start lies right of its origin ({laid[0].x})");
-        selftest::check(gizmo2d::covering(state, index, origin.x + laid[0].x, origin.y + laid[0].y) != nil, "a click in the middle of its lines lands on it");
-        selftest::check(gizmo2d::covering(state, index, right - laid[1].x * 0.1, origin.y) != nil, "and one near its last letter");
-        selftest::check(gizmo2d::covering(state, index, origin.x - laid[1].x * 0.5, origin.y) == nil, "and one left of where it starts misses it");
+        let right = origin.x + 2.0 * centre.x;
+        selftest::check(centre.x > 0.0, "a text aligned to its start lies right of its origin ({centre.x})");
+        selftest::check(gizmo2d::covering(state, index, origin.x + centre.x, origin.y + centre.y) != nil, "a click in the middle of its lines lands on it");
+        selftest::check(gizmo2d::covering(state, index, right - half.x * 0.1, origin.y) != nil, "and one near its last letter");
+        selftest::check(gizmo2d::covering(state, index, origin.x - half.x * 0.5, origin.y) == nil, "and one left of where it starts misses it");
     }
-    made.free();
+    if made.is_valid() {
+        made.free();
+    }
     model::reindex(state);
 }
 
@@ -690,16 +756,23 @@ fn turn_a_box(state: &mut editor::State) -> selftest::TurnABox? {
         if !found.is_valid() {
             continue;
         }
-        let bounds = render::bounds(found);
         let rotation = found.transform.global_rotation_euler();
-        let square = math::abs(rotation.x) + math::abs(rotation.y) + math::abs(rotation.z) < 0.0001;
-        if bounds == nil || bounds.unwrap().len() != 2 || !square || math::abs(bounds.unwrap()[0].y) < 0.01 {
-            continue;
-        }
-        let centre = bounds.unwrap()[0];
         let scale = found.transform.global_scale();
         let at = found.transform.global_position();
         let held = util::xyz(found.transform.rotation_euler);
+        let square = math::abs(rotation.x) + math::abs(rotation.y) + math::abs(rotation.z) < 0.0001;
+        let bounds = render::bounds(found);
+        if bounds == nil || !square {
+            continue;
+        }
+        let corners = bounds.unwrap();
+        if corners.len() != 2 {
+            continue;
+        }
+        let centre = corners[0];
+        if math::abs(centre.y) < 0.01 {
+            continue;
+        }
         // Half over about x: the box's offset flips in y and z.
         model::set_transform(state, index, rig::Parts { position: [], rotation_euler: [math::PI, 0.0, 0.0], scale: [] });
         return selftest::TurnABox {
@@ -713,10 +786,15 @@ fn turn_a_box(state: &mut editor::State) -> selftest::TurnABox? {
 }
 
 fn box_turned(state: &mut editor::State, turned: selftest::TurnABox) {
-    let centre = gizmo::extents_at(state, turned.index).unwrap().centre;
-    let want = turned.want;
-    let off = math::abs(centre[0] - want[0]) + math::abs(centre[1] - want[1]) + math::abs(centre[2] - want[2]);
-    selftest::check(off < 0.001, "'{model::node(state, turned.index).name()}' turned half over carries its box's centre with it ({centre}, not {want})");
+    let extents = gizmo::extents_at(state, turned.index);
+    if extents == nil {
+        selftest::check(false, "the turned box at row {turned.index} still has extents");
+    } else {
+        let centre = util::as_vec3(extents.unwrap().centre);
+        let want = util::as_vec3(turned.want);
+        let off = math::abs(centre.x - want.x) + math::abs(centre.y - want.y) + math::abs(centre.z - want.z);
+        selftest::check(off < 0.001, "'{selftest::name_at(state, turned.index)}' turned half over carries its box's centre with it ({centre}, not {want})");
+    }
     model::set_transform(state, turned.index, rig::Parts { position: [], rotation_euler: turned.held, scale: [] });
 }
 
@@ -734,7 +812,7 @@ fn check_climbs_to_owner(state: editor::State) {
             if model::index_of_node(state, kid) != nil {
                 continue;
             }
-            selftest::check(model::index_of_live(state, kid).or(-1) == index, "a child the document never named resolves to its owner '{model::node(state, index).name()}'");
+            selftest::check(model::index_of_live(state, kid).or(-1) == index, "a child the document never named resolves to its owner '{selftest::name_at(state, index)}'");
             return;
         }
     }
@@ -774,8 +852,8 @@ pub fn gesture_step(state: &mut editor::State) {
     let mid = middle(state.layout["stage"]);
     // A fed finger is in the window's physical pixels, as `mouse_position` is.
     let physical = ui::pixels_per_design();
-    let centre_x = mid[0] * physical;
-    let centre_y = mid[1] * physical;
+    let centre_x = mid.x * physical;
+    let centre_y = mid.y * physical;
     let step = 40.0 * physical;
     if frame == 0 {
         state.gesture_from = gesture_reading(state);
@@ -790,22 +868,23 @@ pub fn gesture_step(state: &mut editor::State) {
         return;
     }
     if frame == 3 {
-        let before = state.gesture_from;
-        let now = gesture_reading(state);
-        selftest::check(now[0] < before[0] * 0.999, "a pinch out walks the camera in ({before[0]} to {now[0]})");
-        state.gesture_from = now;
+        let before = reading_of(state.gesture_from);
+        let reading = gesture_reading(state);
+        let now = reading_of(reading);
+        selftest::check(now.reach < before.reach * 0.999, "a pinch out walks the camera in ({before.reach} to {now.reach})");
+        state.gesture_from = reading;
         // Both fingers the same way: a two-finger drag, which slides the pair.
         input::set_touch(1, vec2(centre_x - step, centre_y), "move");
         input::set_touch(2, vec2(centre_x + step * 3.0, centre_y), "move");
         return;
     }
     if frame == 5 {
-        let before = state.gesture_from;
-        let now = gesture_reading(state);
-        let moved = span(now[1] - before[1], now[2] - before[2], now[3] - before[3]);
+        let before = reading_of(state.gesture_from);
+        let now = reading_of(gesture_reading(state));
+        let moved = span(now.look.x - before.look.x, now.look.y - before.look.y, now.look.z - before.look.z);
         // A finger's own travel, near enough: the world under it moved with
         // it, by less than the view reaches, rather than by a constant nobody picked.
-        selftest::check(moved > before[0] * 0.001 && moved < before[0], "a two-finger drag slides what it looks at ({moved})");
+        selftest::check(moved > before.reach * 0.001 && moved < before.reach, "a two-finger drag slides what it looks at ({moved})");
         input::set_touch(1, vec2(centre_x, centre_y), "end");
         input::set_touch(2, vec2(centre_x, centre_y), "end");
         state.gesture_demo = -1;
@@ -825,6 +904,20 @@ fn gesture_reading(state: editor::State) -> [float] {
     [reach, pose.target.x, pose.target.y, pose.target.z]
 }
 
+// A reading `gesture_reading` stored as a list; a short one fails the check.
+struct Reading {
+    reach: float,
+    look: Vec3,
+}
+
+fn reading_of(values: [float]) -> Reading {
+    if values.len() < 4 {
+        selftest::check(false, "a gesture reading has a reach and a point ({values})");
+        return Reading { reach: 0.0, look: vec3(0.0, 0.0, 0.0) };
+    }
+    Reading { reach: values[0], look: vec3(values[1], values[2], values[3]) }
+}
+
 fn span(delta_x: float, delta_y: float, delta_z: float) -> float {
     math::sqrt(delta_x * delta_x + delta_y * delta_y + delta_z * delta_z)
 }
@@ -837,17 +930,26 @@ pub fn camera_document(state: &mut editor::State) {
     sceneedit::add_component(state, model::CAMERA_3D);
     model::hold_game_cameras(state, false);
     sceneedit::set_component_property(state, model::CAMERA_3D, "fov_degrees", 50.0);
-    let written = util::map_or_empty(model::node(state, row).authored(model::CAMERA_3D));
+    let written = camera_written(state, row);
     selftest::check(written["fov_degrees"] != nil, "the camera edit reached the document");
     let current = written[model::CAMERA_CURRENT];
     selftest::check(current == nil || current.as_bool(), "and the document keeps the camera current ({current})");
     // An edit to `current` itself is the author's, and the editor keeps looking.
     sceneedit::set_component_property(state, model::CAMERA_3D, model::CAMERA_CURRENT, false);
-    selftest::check(util::map_or_empty(model::node(state, row).authored(model::CAMERA_3D))[model::CAMERA_CURRENT] == false, "turning the camera off is written");
+    selftest::check(camera_written(state, row)[model::CAMERA_CURRENT] == false, "turning the camera off is written");
     sceneedit::set_component_property(state, model::CAMERA_3D, model::CAMERA_CURRENT, true);
-    selftest::check(util::map_or_empty(model::node(state, row).authored(model::CAMERA_3D))[model::CAMERA_CURRENT] == true, "and so is turning it back on");
+    selftest::check(camera_written(state, row)[model::CAMERA_CURRENT] == true, "and so is turning it back on");
     let live = model::node(state, row);
-    selftest::check(live.component_property(model::CAMERA_3D, model::CAMERA_CURRENT).as_bool(), "and the camera holds it, the view held off it by the editor");
+    selftest::check(live.is_valid() && live.component_property(model::CAMERA_3D, model::CAMERA_CURRENT).as_bool(), "and the camera holds it, the view held off it by the editor");
     sceneedit::delete_selected(state);
     log::info("selftest camera document: done");
+}
+
+// The `camera3d` the document holds for the node at `row`, empty when the row has none.
+fn camera_written(state: editor::State, row: int) -> any {
+    let found = model::node(state, row);
+    if !found.is_valid() {
+        return {};
+    }
+    util::map_or_empty(found.authored(model::CAMERA_3D))
 }

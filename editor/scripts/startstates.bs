@@ -86,10 +86,16 @@ pub struct Prefixed {
 }
 
 fn select_named(state: &mut editor::State, name: str) {
-    for row in 0..state.nodes.len() {
-        if state.nodes[row].name() == name {
-            selection::only(state, row);
+    let named = -1;
+    let row = 0;
+    for node in state.nodes {
+        if node.is_valid() && node.name() == name {
+            named = row;
         }
+        row += 1;
+    }
+    if named >= 0 {
+        selection::only(state, named);
     }
 }
 
@@ -296,9 +302,15 @@ fn state_open_file(state: &mut editor::State, rel: str) {
 // `loop:<from>-<to>`: the sound showing loops between two times, playing.
 fn state_loop(state: &mut editor::State, times: str) {
     let ends = times.split("-");
+    if ends.len() < 2 {
+        log::warn("loop: wants <from>-<to>, not {times}");
+        return;
+    }
+    let from = ends[0].parse_float();
+    let to = ends[1].parse_float();
     viewer::fill(state);
-    viewer::wave_press(state, ends[0].parse_float());
-    viewer::wave_drag(state, ends[1].parse_float());
+    viewer::wave_press(state, from);
+    viewer::wave_drag(state, to);
     viewer::wave_release(state);
     viewer::sound_heard(state, { transport::ASK: transport::LOOP });
     viewer::sound_heard(state, { transport::ASK: transport::PLAY });
@@ -599,10 +611,12 @@ fn state_play(state: &mut editor::State) {
 // Self-test state: author a clip on the Spinner, otherwise on any node.
 fn state_animdemo(state: &mut editor::State) {
     let pick: int? = nil;
-    for row in 0..state.nodes.len() {
-        if pick == nil || state.nodes[row].name() == "Spinner" {
+    let row = 0;
+    for node in state.nodes {
+        if pick == nil || (node.is_valid() && node.name() == "Spinner") {
             pick = row;
         }
+        row += 1;
     }
     if pick == nil {
         log::warn("animdemo: the scene has no node to animate");
@@ -616,6 +630,8 @@ fn state_animdemo(state: &mut editor::State) {
             found.transform.position = vec3(2.5, 2.5, 0.0);
             found.transform.rotation_euler = vec3(0.0, math::to_radians(180.0), 0.0);
             anim::add_key(state, 1.0);
+        }
+        if found.is_valid() {
             found.transform.position = vec3(2.5, 0.5, 0.0);
             anim::add_key(state, 2.0);
             anim::seek(state, 0.6);
@@ -697,8 +713,9 @@ fn state_workspace(state: &mut editor::State, name: str) {
 // Self-test state: a breakpoint on the first scripted node's update, then
 // play; `update` alternates a step and a continue on every pause.
 pub fn break_demo(state: &mut editor::State) {
-    for row in 0..state.nodes.len() {
-        let script = model::script_rel(state.nodes[row]);
+    let row = 0;
+    for node in state.nodes {
+        let script = model::script_rel(node);
         if script != nil {
             selection::only(state, row);
             for hook in model::hooks(state, script.as_str()) {
@@ -708,6 +725,7 @@ pub fn break_demo(state: &mut editor::State) {
             }
             break;
         }
+        row += 1;
     }
     state.debug.demo = 0;
     shell::toggle_play(state);

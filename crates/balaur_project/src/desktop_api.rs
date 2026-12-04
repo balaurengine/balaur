@@ -6,7 +6,7 @@
 //! `reveal` needs a desktop, being the only shell with a file manager.
 
 use anyhow::Result;
-use balaur_script::Value;
+use balaur_script::{Effect, Value};
 
 use balaur_core::Engine;
 
@@ -40,11 +40,13 @@ pub const OPS: &[balaur_core::engine_api::EngineOp] = &[
     balaur_core::engine_api::EngineOp {
         module: "engine",
         name: "open_url",
+        effect: Effect::External,
         call: open_url,
     },
     balaur_core::engine_api::EngineOp {
         module: "engine",
         name: "reveal",
+        effect: Effect::External,
         call: reveal,
     },
 ];

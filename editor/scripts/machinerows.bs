@@ -144,11 +144,11 @@ fn transition_specs(state: editor::State, doc: any, out: [form::Row]) {
     // `end` is somewhere a transition goes, never somewhere one leaves.
     let targets = statemachine::state_names(doc);
     targets.push(animation::STATE_END);
-    let all_transitions = statemachine::transitions(doc);
-    for at in 0..all_transitions.len() {
-        let transition = all_transitions[at];
+    let at = 0;
+    for transition in statemachine::transitions(doc) {
         // Bound afresh: a closure made in a loop captures the binding.
         let index = at;
+        at += 1;
         let open = state.machine.open != nil && state.machine.open.unwrap() == index;
         let from = statemachine::text_or(transition[FROM], "?");
         let to = statemachine::text_or(transition[layout_fields::TO], "?");

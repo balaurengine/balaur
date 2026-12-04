@@ -194,6 +194,7 @@ impl Compiled {
                 is_async: r.bool()?,
                 // Who may call it was settled when the unit compiled.
                 editor: false,
+                ..HostSignature::default()
             })
         })?;
         let defaults = r.list(|r| {

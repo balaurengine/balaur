@@ -73,9 +73,18 @@ pub class SheetState {
 pub struct Grab {
     internal part: str,
     internal name: str,
-    internal was: [float],
+    internal was: Box,
     internal from: Vec2,
     internal key: str,
+}
+
+// A rectangle as the sheet stores it, `[x, y, width, height]` in pixels; a
+// pivot is a point, its width and height left zero.
+struct Box {
+    x: float,
+    y: float,
+    width: float,
+    height: float,
 }
 
 pub fn state() -> SheetState {
@@ -127,12 +136,14 @@ fn marks(state: editor::State) -> [canvas::Mark] {
     let picked_frame = if focus.len() == 2 && focus[0].as_str() == FRAMES { focus[1].as_int() } else { -1 };
     let slice_frame = held.frame;
     let tag = if focus.len() == 2 && focus[0].as_str() == TAGS { util::map_or_empty(assetdoc::get(state, focus)) } else { {} };
-    for at in 0..frames.len() {
-        let rect = rect_of(frames[at]);
+    let at = 0;
+    for frame in frames {
+        let rect = rect_of(frame);
         let in_tag = tag.has(FROM) && at >= tag[FROM].as_int() && at <= tag[TO].as_int();
         let playing_frame = if held.mode == TAGS && tag.has(FROM) { frame_at(frames, tag, held.bar.time) } else { -1 };
         let lit = if held.mode == TAGS { if held.bar.time > 0.0 || held.bar.playing { at == playing_frame } else { in_tag } } else { at == picked_frame };
-        out.push(canvas::mark(FRAME_MARK + "{at}", rect, if held.numbers { "{at}" } else { "" }, lit, false));
+        out.push(canvas::mark(FRAME_MARK + "{at}", listed(rect), if held.numbers { "{at}" } else { "" }, lit, false));
+        at += 1;
     }
     if held.mode == SLICES && slice_frame < frames.len() {
         let origin = rect_of(frames[slice_frame]);
@@ -141,21 +152,23 @@ fn marks(state: editor::State) -> [canvas::Mark] {
         for name in util::keys_sorted(slices) {
             let rect = rect_of(slices[name]);
             let lit = picked_slice(state) == name;
-            let left = origin[0] + rect[0];
-            let top = origin[1] + rect[1];
-            out.push(canvas::mark(SLICE_MARK + name, [left, top, rect[2], rect[3]], name, lit, true));
+            let left = origin.x + rect.x;
+            let top = origin.y + rect.y;
+            out.push(canvas::mark(SLICE_MARK + name, [left, top, rect.width, rect.height], name, lit, true));
             if !lit {
                 continue;
             }
-            out.push(canvas::mark(CORNER_MARK + name, handle(left + rect[2], top + rect[3], reach), "", true, true));
-            let centre = numbers_of(slices[name], CENTER);
-            if centre.len() >= 4 {
-                out.push(canvas::mark(CENTRE_MARK + name, [left + centre[0], top + centre[1], centre[2], centre[3]], "", false, false));
-                out.push(canvas::mark(CENTRE_CORNER_MARK + name, handle(left + centre[0] + centre[2], top + centre[1] + centre[3], reach), "", false, true));
+            out.push(canvas::mark(CORNER_MARK + name, handle(left + rect.width, top + rect.height, reach), "", true, true));
+            let centre_numbers = numbers_of(slices[name], CENTER);
+            if centre_numbers.len() >= 4 {
+                let centre = box_from(centre_numbers);
+                out.push(canvas::mark(CENTRE_MARK + name, [left + centre.x, top + centre.y, centre.width, centre.height], "", false, false));
+                out.push(canvas::mark(CENTRE_CORNER_MARK + name, handle(left + centre.x + centre.width, top + centre.y + centre.height, reach), "", false, true));
             }
-            let pivot = numbers_of(slices[name], PIVOT);
-            if pivot.len() >= 2 {
-                out.push(canvas::mark(PIVOT_MARK + name, handle(left + pivot[0], top + pivot[1], reach), "", true, true));
+            let pivot_numbers = numbers_of(slices[name], PIVOT);
+            if pivot_numbers.len() >= 2 {
+                let pivot = box_from(pivot_numbers);
+                out.push(canvas::mark(PIVOT_MARK + name, handle(left + pivot.x, top + pivot.y, reach), "", true, true));
             }
         }
     }
@@ -181,24 +194,21 @@ fn numbers_of(holder: any, key: str) -> [float] {
     out
 }
 
-fn same(a: [float], b: [float]) -> bool {
-    if a.len() != b.len() {
-        return false;
-    }
-    for at in 0..a.len() {
-        if a[at] != b[at] {
-            return false;
-        }
-    }
-    true
+// A run of stored numbers as a box; a pivot's two leave the width and height zero.
+fn box_from(numbers: [float]) -> Box {
+    Box { x: numbers.get(0).or(0.0), y: numbers.get(1).or(0.0), width: numbers.get(2).or(0.0), height: numbers.get(3).or(0.0) }
 }
 
-fn rect_of(holder: any) -> [float] {
+fn listed(rect: Box) -> [float] {
+    [rect.x, rect.y, rect.width, rect.height]
+}
+
+fn rect_of(holder: any) -> Box {
     let rect = util::list_or_empty(util::map_or_empty(holder)[RECT]);
     if rect.len() < 4 {
-        return [0.0, 0.0, 0.0, 0.0];
+        return Box { x: 0.0, y: 0.0, width: 0.0, height: 0.0 };
     }
-    return [rect[0].as_float(), rect[1].as_float(), rect[2].as_float(), rect[3].as_float()];
+    Box { x: rect[0].as_float(), y: rect[1].as_float(), width: rect[2].as_float(), height: rect[3].as_float() }
 }
 
 /// Draw the sheet: the texture on the canvas and the boxes over it.
@@ -281,7 +291,13 @@ pub fn grab(state: &mut editor::State, at: Vec2) -> bool {
         MOVE_RECT
     };
     let slice = assetdoc::get(state, [SLICES, name]);
-    let was = numbers_of(slice, if part == MOVE_PIVOT { PIVOT } else if part == MOVE_CENTRE || part == SIZE_CENTRE { CENTER } else { RECT });
+    let field = if part == MOVE_PIVOT { PIVOT } else if part == MOVE_CENTRE || part == SIZE_CENTRE { CENTER } else { RECT };
+    let numbers = numbers_of(slice, field);
+    if numbers.len() < (if field == PIVOT { 2 } else { 4 }) {
+        log::warn("sheetedit: slice {name} has no {field} to drag");
+        return false;
+    }
+    let was = box_from(numbers);
     held.grab = Grab { part: part, name: name, was: was, from: at, key: assetdoc::drag_key(state) };
     if picked_slice(state) != name {
         assetdoc::pick(state, [SLICES, name]);
@@ -304,19 +320,19 @@ pub fn drag_to(state: &mut editor::State, at: Vec2) -> bool {
     let next: [float] = [];
     if held.part == MOVE_PIVOT {
         field = PIVOT;
-        next = [was[0] + dx, was[1] + dy];
+        next = [was.x + dx, was.y + dy];
     } else if held.part == SIZE_RECT {
-        next = [was[0], was[1], math::max(1.0, was[2] + dx), math::max(1.0, was[3] + dy)];
+        next = [was.x, was.y, math::max(1.0, was.width + dx), math::max(1.0, was.height + dy)];
     } else if held.part == MOVE_RECT {
-        next = [was[0] + dx, was[1] + dy, was[2], was[3]];
+        next = [was.x + dx, was.y + dy, was.width, was.height];
     } else if held.part == MOVE_CENTRE {
         field = CENTER;
-        next = [math::clamp(was[0] + dx, 0.0, math::max(0.0, rect[2] - was[2])), math::clamp(was[1] + dy, 0.0, math::max(0.0, rect[3] - was[3])), was[2], was[3]];
+        next = [math::clamp(was.x + dx, 0.0, math::max(0.0, rect.width - was.width)), math::clamp(was.y + dy, 0.0, math::max(0.0, rect.height - was.height)), was.width, was.height];
     } else {
         field = CENTER;
-        next = [was[0], was[1], math::clamp(was[2] + dx, 1.0, math::max(1.0, rect[2] - was[0])), math::clamp(was[3] + dy, 1.0, math::max(1.0, rect[3] - was[1]))];
+        next = [was.x, was.y, math::clamp(was.width + dx, 1.0, math::max(1.0, rect.width - was.x)), math::clamp(was.height + dy, 1.0, math::max(1.0, rect.height - was.y))];
     }
-    if same(numbers_of(assetdoc::get(state, [SLICES, held.name]), field), next) {
+    if numbers_of(assetdoc::get(state, [SLICES, held.name]), field) == next {
         return false;
     }
     let whole: [int] = [];
@@ -412,7 +428,7 @@ fn new_tag(state: &mut editor::State) {
 fn new_slice(state: &mut editor::State) {
     let frames = util::list_or_empty(assetdoc::get(state, [FRAMES]));
     let frame = state.viewer.sheet.frame;
-    let whole = if frame < frames.len() { rect_of(frames[frame]) } else { [0.0, 0.0, state.viewer.sheet.cut_width, state.viewer.sheet.cut_height] };
+    let whole = if frame < frames.len() { rect_of(frames[frame]) } else { Box { x: 0.0, y: 0.0, width: state.viewer.sheet.cut_width, height: state.viewer.sheet.cut_height } };
     let slices = util::map_or_empty(assetdoc::get(state, [SLICES]));
     let name = "slice";
     let number = 2;
@@ -420,7 +436,7 @@ fn new_slice(state: &mut editor::State) {
         name = "slice_{number}";
         number += 1;
     }
-    assetdoc::set(state, [SLICES, name], { RECT: [0.0, 0.0, whole[2], whole[3]] });
+    assetdoc::set(state, [SLICES, name], { RECT: [0.0, 0.0, whole.width, whole.height] });
     state.viewer.sheet.mode = SLICES;
     assetdoc::pick(state, [SLICES, name]);
 }
@@ -439,7 +455,7 @@ pub fn cut_islands(state: &mut editor::State) {
     }
     let pixels = render::texture_size(path);
     let loops = render::trace_texture(path, render::TraceOptions { holes: true, pixels_per_unit: TRACE_SCALE, tolerance: 0.0 });
-    let boxes: [[float]] = [];
+    let boxes: [Box] = [];
     for outline in loops {
         if signed_area(outline) <= 0.0 {
             continue;
@@ -456,11 +472,11 @@ pub fn cut_islands(state: &mut editor::State) {
             right = math::max(right, x);
             bottom = math::max(bottom, y);
         }
-        boxes.push([math::floor(left), math::floor(top), math::ceil(right) - math::floor(left), math::ceil(bottom) - math::floor(top)]);
+        boxes.push(Box { x: math::floor(left), y: math::floor(top), width: math::ceil(right) - math::floor(left), height: math::ceil(bottom) - math::floor(top) });
     }
     let frames: [any] = [];
     for one in reading_order(boxes) {
-        frames.push({ RECT: one, DURATION: DEFAULT_DURATION });
+        frames.push({ RECT: listed(one), DURATION: DEFAULT_DURATION });
     }
     assetdoc::set(state, [FRAMES], frames);
     log::info("cut {frames.len()} frames round the texture's islands");
@@ -470,30 +486,49 @@ pub fn cut_islands(state: &mut editor::State) {
 // where a hole runs clockwise.
 fn signed_area(outline: any) -> float {
     let sum = 0.0;
-    let count = outline.len();
-    for at in 0..count {
-        let a = outline[at];
-        let b = outline[(at + 1) % count];
-        sum += a["x"].as_float() * b["y"].as_float() - b["x"].as_float() * a["y"].as_float();
+    let first: any = nil;
+    let previous: any = nil;
+    for point in outline {
+        if previous == nil {
+            first = point;
+        } else {
+            sum += edge_area(previous, point);
+        }
+        previous = point;
+    }
+    if previous != nil {
+        sum += edge_area(previous, first);
     }
     sum
 }
 
+fn edge_area(a: any, b: any) -> float {
+    a["x"].as_float() * b["y"].as_float() - b["x"].as_float() * a["y"].as_float()
+}
+
 // Boxes top to bottom, then left to right where two start on one line.
-fn reading_order(boxes: [[float]]) -> [[float]] {
-    let out: [[float]] = [];
+fn reading_order(boxes: [Box]) -> [Box] {
+    let out: [Box] = [];
     for one in boxes {
-        let at = out.len();
-        while at > 0 && before(one, out[at - 1]) {
-            at -= 1;
+        let placed: [Box] = [];
+        let waiting = true;
+        for other in out {
+            if waiting && before(one, other) {
+                placed.push(one);
+                waiting = false;
+            }
+            placed.push(other);
         }
-        out.insert(at, one);
+        if waiting {
+            placed.push(one);
+        }
+        out = placed;
     }
     out
 }
 
-fn before(a: [float], b: [float]) -> bool {
-    if a[1] == b[1] { a[0] < b[0] } else { a[1] < b[1] }
+fn before(a: Box, b: Box) -> bool {
+    if a.y == b.y { a.x < b.x } else { a.y < b.y }
 }
 
 /// The tag picked, or nil: what the play bar plays.

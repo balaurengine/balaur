@@ -246,14 +246,14 @@ pub fn showing(state: editor::State) -> bool {
     state.manager.on || state.game_root == ""
 }
 
-fn tabs() -> [[str]] {
+fn tabs() -> [str] {
     // A tab installs no engine and fetches its examples from the page it runs
     // in, so the screen there is the list of what this browser keeps.
     if in_tab() {
-        return [[PROJECTS, "Projects"]];
+        return [PROJECTS];
     }
     // `return`, because a block followed by `[` is an index.
-    return [[PROJECTS, "Projects"], [EXAMPLES, "Examples"], [FORGE, "On Forge"], [ENGINE, "Engine"]];
+    return [PROJECTS, EXAMPLES, FORGE, ENGINE];
 }
 
 // One column under this, two above it.
@@ -324,9 +324,13 @@ pub fn fill(state: &mut editor::State) {
     refresh(state);
     let tokens = state.theme;
     // The screen is the window: a project's own widgets are not behind this.
-    if state.mirror != nil && state.mirror.unwrap().is_valid() {
-        state.mirror.unwrap().widget.width = 0.0;
-        state.mirror.unwrap().widget.height = 0.0;
+    let mirror = state.mirror;
+    if mirror != nil {
+        let screen = mirror.unwrap();
+        if screen.is_valid() {
+            screen.widget.width = 0.0;
+            screen.widget.height = 0.0;
+        }
     }
     util::set_visible(GROUND, true);
     cover(state, true);
@@ -472,31 +476,56 @@ fn project_rows(state: editor::State, column_width: float, rows: [any]) {
         items.push(scene::RepeatItem { key: "{at}", scene: PROJECT_SCENE });
     }
     let nodes = scene::repeat(scene::root().get_node(PAGE() + "/Projects"), items);
-    for at in 0..rows.len() {
-        let row = util::map_or_empty(rows[at]);
+    let at = 0;
+    for entry in rows {
+        if at < 0 || at >= nodes.len() {
+            log::warn("manager: {nodes.len()} rows for {rows.len()} projects");
+            return;
+        }
+        let node = nodes[at];
+        at += 1;
+        let row = util::map_or_empty(entry);
         let here = row[project_fields::PATH].as_str();
         let exists = row[EXISTS];
         let gone = exists != nil && !exists.as_bool();
         let built = row[fields::VERSION].as_str();
-        let line = nodes[at].get_node(LINE);
-        let name = line.get_node("Text/Name");
-        name.widget.text = row[fields::NAME].as_str();
-        nodes[at].widget.tooltip = here;
-        line.get_node("Text/Path").widget.text = if gone { here + "  ·  disk not mounted" } else { here };
-        line.get_node("Opened").widget.text = util::said_ago_since(row[fields::OPENED]);
+        let opened = util::said_ago_since(row[fields::OPENED]);
         let shows = built != "" && !narrow(column_width);
-        line.get_node("Built").set_visible(shows);
-        line.get_node("Built").widget.text = built;
+        if !node.is_valid() {
+            log::warn("manager: project row {at} is gone");
+            return;
+        }
+        let line = node.get_node(LINE);
+        if !line.is_valid() {
+            log::warn("manager: project row {at} has no {LINE}");
+            return;
+        }
+        let name = line.get_node("Text/Name");
+        let path = line.get_node("Text/Path");
+        let opened_at = line.get_node("Opened");
+        let version = line.get_node("Built");
+        if !name.is_valid() || !path.is_valid() || !opened_at.is_valid() || !version.is_valid() {
+            log::warn("manager: project row {at} is missing a part");
+            return;
+        }
+        name.widget.text = row[fields::NAME].as_str();
+        node.widget.tooltip = here;
+        path.widget.text = if gone { here + "  ·  disk not mounted" } else { here };
+        opened_at.widget.text = opened;
+        version.set_visible(shows);
+        version.widget.text = built;
     }
 }
 
 // The project a row stands for, by the row's name: its place in the list.
 fn project_at(state: editor::State, key: str) -> any {
     let rows = shown(state);
-    for at in 0..rows.len() {
+    let at = 0;
+    for row in rows {
         if "{at}" == key {
-            return util::map_or_empty(rows[at]);
+            return util::map_or_empty(row);
         }
+        at += 1;
     }
     nil
 }
@@ -568,10 +597,14 @@ fn forge_cards(state: &mut editor::State) -> [Card] {
 // The cards, `across` to a line. A picture keeps the card's width less its
 // padding and the cover's aspect.
 fn card_grid(state: editor::State, cards: [Card], across: int) {
-    let grid = scene::root().get_node(PAGE() + "/Cards");
     let columns = "1fr";
     for _ in 1..across {
         columns = columns + " 1fr";
+    }
+    let grid = scene::root().get_node(PAGE() + "/Cards");
+    if !grid.is_valid() {
+        log::warn("manager: no card grid");
+        return;
     }
     grid.widget_grid.grid_columns = columns;
     let items: [scene::RepeatItem] = [];
@@ -584,26 +617,48 @@ fn card_grid(state: editor::State, cards: [Card], across: int) {
     // third of a pixel each puts the last one past its edge.
     let card_width = math::floor((page_width() - (across - 1) as float * seam) / across as float);
     let inner = card_width - 2.0 * style::role_size_in_pixels(state, roles::SHEET_CARD, layout_fields::PADDING, 12.0);
-    for at in 0..cards.len() {
-        let card = cards[at];
-        let sheet = nodes[at].get_node("Sheet");
+    let tall = math::floor(inner / COVER_ASPECT);
+    let at = 0;
+    for card in cards {
+        if at < 0 || at >= nodes.len() {
+            log::warn("manager: {nodes.len()} cards made for {cards.len()}");
+            return;
+        }
+        let made = nodes[at];
+        at += 1;
+        if !made.is_valid() {
+            log::warn("manager: card {at} is gone");
+            return;
+        }
+        let sheet = made.get_node("Sheet");
+        if !sheet.is_valid() {
+            log::warn("manager: card {at} has no Sheet");
+            return;
+        }
         let cover = sheet.get_node("Cover");
+        let blank = sheet.get_node("Blank");
+        let name = sheet.get_node("Name");
+        let note = sheet.get_node("Note");
+        let open = sheet.get_node("Foot/Open");
+        if !cover.is_valid() || !blank.is_valid() || !name.is_valid() || !note.is_valid() || !open.is_valid() {
+            log::warn("manager: card {at} is missing a part");
+            return;
+        }
         let pictured = card.image != "";
         cover.set_visible(pictured);
         if pictured {
             cover.widget_image.image = card.image;
             cover.widget.width = inner;
-            cover.widget.height = math::floor(inner / COVER_ASPECT);
+            cover.widget.height = tall;
         }
-        let blank = sheet.get_node("Blank");
         // No picture shipped, on an example: the engine's own mark, so the
         // card still reads as a project rather than a blank.
         blank.set_visible(!pictured && state.manager.tab == EXAMPLES);
         blank.widget.width = inner;
-        blank.widget.height = math::floor(inner / COVER_ASPECT);
-        sheet.get_node("Name").widget.text = card.name;
-        sheet.get_node("Note").widget.text = card.note;
-        sheet.get_node("Foot/Open").widget.tooltip = card.tooltip;
+        blank.widget.height = tall;
+        name.widget.text = card.name;
+        note.widget.text = card.note;
+        open.widget.tooltip = card.tooltip;
     }
 }
 
@@ -618,15 +673,17 @@ pub fn card_pressed(state: &mut editor::State, key: str) {
             }
         }
     } else if state.manager.tab == tabs::FORGE {
-        for at in 0..state.manager.forge.len() {
+        let at = 0;
+        for entry in state.manager.forge {
             if "{at}" == key {
-                let project = state.manager.forge[at][project_fields::PROJECT].as_str();
+                let project = entry[project_fields::PROJECT].as_str();
                 if state.manager.copying == "" && forge::copy(project, state.manager.parent) {
                     state.manager.copying = project;
                     told(state);
                 }
                 return;
             }
+            at += 1;
         }
     }
 }
@@ -709,22 +766,40 @@ pub fn cover(state: &mut editor::State, up: bool) {
 
 /// The head strip: the mark, the name, the version, and the way back.
 fn head(state: editor::State, tokens: any) {
+    let version = project::version();
     let strip = scene::root().get_node(HEAD_NODE());
-    strip.get_node("Mark").widget_image.image = if tokens[panel_keys::DARK].as_bool() { LOGO_DARK } else { LOGO };
-    strip.get_node("Version").widget.text = project::version();
+    if !strip.is_valid() {
+        log::warn("manager: no head strip");
+        return;
+    }
+    let mark = strip.get_node("Mark");
+    let shown = strip.get_node("Version");
     let back = strip.get_node(BACK);
+    if !mark.is_valid() || !shown.is_valid() || !back.is_valid() {
+        log::warn("manager: the head strip is missing its mark, version or way back");
+        return;
+    }
+    mark.widget_image.image = if tokens[panel_keys::DARK].as_bool() { LOGO_DARK } else { LOGO };
+    shown.widget.text = version;
     back.set_visible(state.manager.back);
     back.widget.text = "Back to " + state.game_name;
 }
 
 // The shell's own tab shape: a pill per page, the open one filled.
 fn tab_row(state: editor::State) {
-    let strip = scene::root().get_node(TABS_NODE());
     let offered: any = {};
-    for row in tabs() {
-        offered[row[0]] = true;
+    for id in tabs() {
+        offered[id] = true;
+    }
+    let strip = scene::root().get_node(TABS_NODE());
+    if !strip.is_valid() {
+        log::warn("manager: no tab strip");
+        return;
     }
     for tab in strip.children() {
+        if !tab.is_valid() {
+            continue;
+        }
         tab.set_visible(offered.has(tab.name()));
         tab.widget_check.checked = state.manager.tab == tab.name();
     }

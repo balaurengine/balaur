@@ -113,6 +113,7 @@ fn rewriting() -> Options {
         ret: Ty::Void,
         is_async: false,
         editor: false,
+        ..HostSignature::default()
     };
     Options {
         host: HostApi {

@@ -39,7 +39,7 @@ use words::tabs;
 pub fn autosaving(state: &mut editor::State) {
     let row = if state.nodes.len() > 1 { 1 } else { 0 };
     selection::only(state, row);
-    let was = model::node(state, row).name();
+    let was = selftest::name_at(state, row);
     sceneedit::rename_selected(state, "Autosaved");
     let now = engine::unix_time();
     selftest::check(history::dirty(state), "a rename leaves the scene to write");
@@ -181,36 +181,35 @@ pub fn disk_sheet(state: &mut editor::State) {
 }
 
 pub fn rename(state: &mut editor::State) {
-    let was = model::node(state, state.selected).name();
+    let was = selftest::name_at(state, state.selected);
     left::rename_open(state);
     selftest::check(state.renaming, "the rename dialog opens");
     selftest::check(state.rename_text == was, "it starts from the node's name ({state.rename_text})");
     sceneedit::rename_selected(state, "Renamed");
-    selftest::check(model::node(state, state.selected).name() == "Renamed", "the document takes it ({model::node(state, state.selected).name()})");
+    selftest::check(selftest::name_at(state, state.selected) == "Renamed", "the document takes it ({selftest::name_at(state, state.selected)})");
     let found = model::node(state, state.selected);
-    selftest::check(found.name() == "Renamed", "and so does the live node ({found.name()})");
+    selftest::check(found.is_valid() && found.name() == "Renamed", "and so does the live node ({selftest::name_at(state, state.selected)})");
     // A second node cannot take the same name, or `find_node` answers with
     // whichever came first.
     let other = -1;
     for index in 0..state.nodes.len() {
-        let node = model::node(state, index);
-        if index != state.selected && node.name() != "Renamed" {
+        if index != state.selected && selftest::name_at(state, index) != "Renamed" {
             other = index;
             break;
         }
     }
     if other < 0 {
         shell::undo(state);
-        selftest::check(model::node(state, state.selected).name() == was, "undo puts the old name back ({model::node(state, state.selected).name()})");
+        selftest::check(selftest::name_at(state, state.selected) == was, "undo puts the old name back ({selftest::name_at(state, state.selected)})");
         log::info("selftest rename: one node, so no name to collide with, skipping the rest");
         return;
     }
-    let other_was = model::node(state, other).name();
+    let other_was = selftest::name_at(state, other);
     shell::choose(state, other);
     sceneedit::rename_selected(state, "Renamed");
-    selftest::check(model::node(state, state.selected).name() != "Renamed", "a taken name is made unique ({model::node(state, state.selected).name()})");
+    selftest::check(selftest::name_at(state, state.selected) != "Renamed", "a taken name is made unique ({selftest::name_at(state, state.selected)})");
     shell::undo(state);
-    selftest::check(model::node(state, other).name() == other_was, "undo puts the old name back ({model::node(state, other).name()})");
+    selftest::check(selftest::name_at(state, other) == other_was, "undo puts the old name back ({selftest::name_at(state, other)})");
 }
 
 // The node picker: what it offers, how it is grouped, and that a pick
@@ -255,10 +254,15 @@ pub fn node_picker(state: &mut editor::State) {
         }
     }
     if chosen != nil {
-        newnode::place(state, chosen.unwrap());
-        selftest::check(state.nodes.len() == before + 1, "picking {chosen.unwrap().name} adds a node ({before} -> {state.nodes.len()})");
+        let entry = chosen.unwrap();
+        newnode::place(state, entry);
+        selftest::check(state.nodes.len() == before + 1, "picking {entry.name} adds a node ({before} -> {state.nodes.len()})");
         selftest::check(!state.newnode, "and closes the picker");
         let made = model::node(state, state.selected);
+        if !made.is_valid() {
+            selftest::check(false, "the picked node is selected");
+            return;
+        }
         selftest::check(made.component_names().len() > 1, "the new node carries the preset's components ({made.component_names()})");
     } else {
         selftest::check(false, "no preset to pick");
@@ -283,6 +287,10 @@ pub fn node_picker(state: &mut editor::State) {
         }
     }
     let text = model::node(state, state.selected);
+    if !text.is_valid() {
+        selftest::check(false, "the added text is selected");
+        return;
+    }
     selftest::check(text.name().starts_with("Text"), "an added text is named for what it is ({text.name()})");
     textedit::step(state);
     let field = textedit::view(state);
@@ -306,7 +314,7 @@ pub fn node_picker(state: &mut editor::State) {
         }
     }
     let marker = model::node(state, state.selected);
-    selftest::check(offered && marker.has_component(components::SHAPE2D), "a game's editor/presets.toml adds a row the picker builds ({offered})");
+    selftest::check(offered && marker.is_valid() && marker.has_component(components::SHAPE2D), "a game's editor/presets.toml adds a row the picker builds ({offered})");
     fs::remove(folder + "/presets.toml");
 }
 
@@ -349,14 +357,25 @@ pub fn every_node(state: &mut editor::State) {
         newnode::place(state, row);
         // A soft body asks what to build it from: the first source.
         if state.newnode_soft != "" {
-            newnode::place_source(state, newnode::catalogue(state)[0]);
+            let sources = newnode::catalogue(state);
+            if sources.len() == 0 {
+                selftest::check(false, "a soft body has a source to build it from");
+                return;
+            }
+            let source = sources[0];
+            newnode::place_source(state, source);
         }
         if state.nodes.len() != before + 1 || state.newnode {
             unbuilt.push(row.name);
             newnode::close(state);
             continue;
         }
+        let listed = inspector::node_components(state);
         let node = model::node(state, state.selected);
+        if !node.is_valid() {
+            unbuilt.push(row.name);
+            continue;
+        }
         let wanted = [row.name];
         for preset in known {
             if !row.preset || preset.name != row.name {
@@ -373,7 +392,6 @@ pub fn every_node(state: &mut editor::State) {
                 }
             }
         }
-        let listed = inspector::node_components(state);
         for component in wanted {
             if !node.has_component(component) {
                 unbuilt.push("{row.name}.{component}");
@@ -414,8 +432,7 @@ pub fn undo(state: &mut editor::State) {
     selftest::check(history::can_undo(state) == false, "nothing to undo on load");
     // Duplicate: every node in the document has a live node.
     for index in 0..state.nodes.len() {
-        let node = model::node(state, index);
-        if node.name() == "Bird" {
+        if selftest::name_at(state, index) == "Bird" {
             shell::choose(state, index);
         }
     }
@@ -449,8 +466,8 @@ pub fn undo(state: &mut editor::State) {
         history::commit(state);
         model::set_transform(state, state.selected, rig::Parts { position: [position.x + 5.0, position.y, position.z], rotation_euler: [], scale: [] });
         shell::undo(state);
-        let restored = model::transform_part(model::selected_node(state), "position", [0.0, 0.0, 0.0]);
-        selftest::check(math::abs(restored[0] - position.x) < 1e-6, "undo restores the position ({restored[0]} vs {position.x})");
+        let restored = util::as_vec3(model::transform_part(model::selected_node(state), "position", [0.0, 0.0, 0.0]));
+        selftest::check(math::abs(restored.x - position.x) < 1e-6, "undo restores the position ({restored.x} vs {position.x})");
     }
     // A component property, discovered rather than named: every scene has
     // different components, and a 3D one has no `shape2d` to write to.
@@ -467,13 +484,13 @@ pub fn undo(state: &mut editor::State) {
 /// run can raise: the two document commands behind it, asserted directly.
 pub fn clipboard(state: &mut editor::State) {
     let before = state.nodes.len();
-    let name = model::selected_node(state).name();
+    let name = selftest::name_at(state, state.selected);
     let text = sceneedit::copy_selected(state);
     selftest::check(text.starts_with("[[nodes]]"), "a copied node encodes as a scene document");
     selftest::check(!text.contains("id = "), "the copy carries no id for the paste to collide with");
     selftest::check(sceneedit::paste_nodes(state, text), "pasting a copied node is accepted");
     selftest::check(state.nodes.len() == before + 1, "the paste added one node ({state.nodes.len()})");
-    selftest::check(model::selected_node(state).name() != name, "the pasted node was renamed");
+    selftest::check(selftest::name_at(state, state.selected) != name, "the pasted node was renamed");
     selftest::check(selftest::mirror_resolves(state), "the pasted node resolves in the mirror");
     selftest::check(!sceneedit::paste_nodes(state, "not a scene at all"), "text that is not a scene is left alone");
     selftest::check(state.nodes.len() == before + 1, "and adds nothing");
@@ -501,12 +518,17 @@ pub fn instances(state: &mut editor::State) {
     shell::choose(state, index);
     let node = model::node(state, index);
     let owner = model::instance_owner(node);
+    if !owner.is_valid() {
+        selftest::check(false, "an instanced node has an instance that owns it");
+        return;
+    }
+    let owner_name = owner.name();
     let place = model::path_in_instance(node);
     let was = selftest::float_property(model::node(state, index), component, property).or(spec["default"].as_float());
     selftest::check(!entry_of(state, owner, place).has(component), "{place} starts with no override of {component}");
     sceneedit::set_component_property(state, component, property, was + 3.0);
     let entry = entry_of(state, owner, place);
-    selftest::check(entry.has(component), "editing {place}.{property} wrote an override on {owner.name()}");
+    selftest::check(entry.has(component), "editing {place}.{property} wrote an override on {owner_name}");
     // Sparse: the override holds the property that changed, not the whole
     // component, because the engine patches it over the prefab's.
     selftest::check(util::map_or_empty(entry[component]).len() == 1, "and holds only {property} ({util::map_or_empty(entry[component]).len()} keys)");
@@ -518,10 +540,16 @@ pub fn instances(state: &mut editor::State) {
     sceneedit::set_component_property(state, component, property, was);
     selftest::check(!entry_of(state, owner, place).has(component), "a {property} back at the prefab's stops being an override");
     inspector::fill(state, property);
-    selftest::check(inspector::line_named(state, "{component}.{property}").unwrap().mark == "", "and its row no longer does");
+    let unmarked = inspector::line_named(state, "{component}.{property}");
+    selftest::check(unmarked != nil && unmarked.unwrap().mark == "", "and its row no longer does");
     inspector::fill(state, "");
+    let root = state.scene_root;
+    if root == nil {
+        selftest::check(false, "a scene is open to read the instance from");
+        return;
+    }
     // A prefab's nodes are its instance's: none is a row of the file.
-    for row in util::list_or_empty(toml::parse(sceneedit::node_text(state, state.scene_root.unwrap()))["nodes"]) {
+    for row in util::list_or_empty(toml::parse(sceneedit::node_text(state, root.unwrap()))["nodes"]) {
         selftest::check(!row["id"].as_str().contains("/"), "{row["name"]} is the file's own, not a prefab's");
     }
     // Structure is the prefab's.
@@ -548,7 +576,12 @@ fn entry_of(state: editor::State, owner: Node, place: str) -> any {
 
 // How many nodes the scene file would hold.
 fn rows_in_file(state: editor::State) -> int {
-    util::list_or_empty(toml::parse(sceneedit::node_text(state, state.scene_root.unwrap()))["nodes"]).len()
+    let root = state.scene_root;
+    if root == nil {
+        selftest::check(false, "a scene is open to count its rows");
+        return 0;
+    }
+    util::list_or_empty(toml::parse(sceneedit::node_text(state, root.unwrap()))["nodes"]).len()
 }
 
 // Placing a prefab from the editor: the palette's command adds an instance node,
@@ -572,7 +605,7 @@ pub fn placing(state: &mut editor::State) {
     shell::choose(state, 0);
     sceneedit::instance_scene(state, rel);
     let node = model::node(state, state.selected);
-    selftest::check(node.instance().or("") == rel, "the new node instances {rel}");
+    selftest::check(node.is_valid() && node.instance().or("") == rel, "the new node instances {rel}");
     selftest::check(rows_in_file(state) == file_rows + 1, "exactly one row was added to the file");
     selftest::check(state.nodes.len() > before + 1, "and the prefab's own nodes came with it ({state.nodes.len()} in all)");
     selftest::check(selftest::mirror_resolves(state), "every row resolves, the new prefab's included");
@@ -625,20 +658,26 @@ pub fn selecting(state: &mut editor::State) {
     selection::toggle(state, second_index);
     selftest::check(selection::count(state) == 1 && state.selected == first_index, "toggling it again drops it");
     selection::set(state, [first_index, second_index]);
-    let before = [shell_checks::doc_x(state, first_index), shell_checks::doc_x(state, second_index)];
+    let first_before = shell_checks::doc_x(state, first_index);
+    let second_before = shell_checks::doc_x(state, second_index);
     arrange::align(state, 0, "min");
     // The document, not `global_position`: that is as of the last transform
     // sync, and the two are siblings, so one parent frame holds both.
     selftest::check(math::abs(shell_checks::doc_x(state, first_index) - shell_checks::doc_x(state, second_index)) < 1e-4, "align on x puts two nodes on one plane ({shell_checks::doc_x(state, first_index)} and {shell_checks::doc_x(state, second_index)})");
     shell::undo(state);
-    selftest::check(math::abs(shell_checks::doc_x(state, first_index) - before[0]) < 1e-4 && math::abs(shell_checks::doc_x(state, second_index) - before[1]) < 1e-4, "undo puts the align back ({shell_checks::doc_x(state, first_index)} and {shell_checks::doc_x(state, second_index)})");
+    selftest::check(math::abs(shell_checks::doc_x(state, first_index) - first_before) < 1e-4 && math::abs(shell_checks::doc_x(state, second_index) - second_before) < 1e-4, "undo puts the align back ({shell_checks::doc_x(state, first_index)} and {shell_checks::doc_x(state, second_index)})");
     selftest::check(selection::count(state) == 2, "and restores the set that made it");
     let was = state.nodes.len();
     selection::set(state, [first_index, second_index]);
     arrange::group(state);
     selftest::check(state.nodes.len() == was + 1, "group adds one node");
-    selftest::check(model::node(state, state.selected).name().starts_with("Group"), "and selects it");
-    let group_id = model::node(state, state.selected).stable_id();
+    selftest::check(selftest::name_at(state, state.selected).starts_with("Group"), "and selects it");
+    let group = model::node(state, state.selected);
+    if !group.is_valid() {
+        selftest::check(false, "the group is selected");
+        return;
+    }
+    let group_id = group.stable_id();
     let adopted = 0;
     for node in state.nodes {
         if model::parent_id(state, node) == group_id {
@@ -654,11 +693,14 @@ pub fn selecting(state: &mut editor::State) {
     selftest::check(selection::is_locked(state, first_index), "lock marks it");
     arrange::toggle_locked(state);
     selftest::check(!selection::is_locked(state, first_index), "and the same command unmarks it");
-    selftest::check(model::node(state, first_index).visible(), "a node starts visible");
+    let shown = model::node(state, first_index);
+    selftest::check(shown.is_valid() && shown.visible(), "a node starts visible");
     arrange::toggle_hidden(state);
-    selftest::check((model::node(state, first_index).visible() == false), "hide writes visible = false");
+    let hidden = model::node(state, first_index);
+    selftest::check(hidden.is_valid() && !hidden.visible(), "hide writes visible = false");
     arrange::toggle_hidden(state);
-    selftest::check((model::node(state, first_index).visible() == true), "and showing writes it back");
+    let shown_again = model::node(state, first_index);
+    selftest::check(shown_again.is_valid() && shown_again.visible(), "and showing writes it back");
     selftest::check(selftest::mirror_resolves(state), "the mirror still resolves after all of it");
     log::info("selftest selecting: done");
 }
@@ -697,17 +739,31 @@ pub fn dropping(state: &mut editor::State) {
     selftest::check(state.nodes.len() == was + 1, "dropping an image adds one node");
     selftest::check(fs::exists(root + "art/selftest-drop.png"), "and copies the file under art/");
     let made = model::selected_node(state);
-    let named = made.has_component("sprite") || made.has_component("mesh");
+    let named = made.is_valid() && (made.has_component("sprite") || made.has_component("mesh"));
     selftest::check(named, "the node it makes draws the picture");
     dropin::take(state, source);
     selftest::check(fs::exists(root + "art/selftest-drop_2.png"), "a second drop of one name is numbered, not overwritten");
     // A card dragged out of the Assets panel names the file where it lies:
     // the panel hears the drop and hands it to the Editor.
     let panel = scene::root().get_node(project_checks::ASSETS_PANEL);
-    let cards = util::map_or_empty(panel.get_node("Cards").get_component("widget_list"));
-    selftest::check(cards["draggable"].as_bool() && panel.has_method("card_dropped") && scene::root().get_node("Editor").has_method("assets_dropped"), "the Assets panel's cards hand a drop to the panel, and it to the Editor");
+    let editor_node = scene::root().get_node("Editor");
+    if !panel.is_valid() || !editor_node.is_valid() {
+        selftest::check(false, "the Assets panel and the Editor are in the tree");
+        return;
+    }
+    let card_list = panel.get_node("Cards");
+    if !card_list.is_valid() {
+        selftest::check(false, "the Assets panel has its Cards");
+        return;
+    }
+    let cards = util::map_or_empty(card_list.get_component("widget_list"));
+    selftest::check(cards["draggable"].as_bool() && panel.has_method("card_dropped") && editor_node.has_method("assets_dropped"), "the Assets panel's cards hand a drop to the panel, and it to the Editor");
     dropin::place_file(state, "art/selftest-drop.png");
     let placed = model::selected_node(state);
+    if !placed.is_valid() {
+        selftest::check(false, "the placed file is selected");
+        return;
+    }
     let drawer = placed.authored(if placed.has_component("sprite") { "sprite" } else { "mesh" });
     let drawn = util::map_or_empty(drawer)["texture"].as_str();
     selftest::check(state.nodes.len() == was + 3 && drawn == "art/selftest-drop.png" && !fs::exists(root + "art/selftest-drop_3.png"), "a file placed from the Assets panel is named where it lies ({drawn})");
@@ -721,14 +777,14 @@ pub fn dropping(state: &mut editor::State) {
     fs::copy("assets/balaur-logo.png", sky);
     let had_environment = false;
     for node in state.nodes {
-        if node.has_component("environment") {
+        if node.is_valid() && node.has_component("environment") {
             had_environment = true;
         }
     }
     dropin::take(state, sky);
     let named = false;
     for node in state.nodes {
-        if util::map_or_empty(node.authored("environment"))["sky"].as_str() != "" {
+        if node.is_valid() && util::map_or_empty(node.authored("environment"))["sky"].as_str() != "" {
             named = true;
         }
     }
@@ -770,7 +826,8 @@ pub fn librarydemo(state: &mut editor::State) {
     // A node with a 3D shape, so the material has somewhere to land.
     let target: int? = nil;
     for index in 0..state.nodes.len() {
-        if model::node(state, index).has_component("shape3d") && target == nil {
+        let candidate = model::node(state, index);
+        if target == nil && candidate.is_valid() && candidate.has_component("shape3d") {
             target = index;
         }
     }
@@ -786,7 +843,12 @@ pub fn librarydemo(state: &mut editor::State) {
     library::apply_material(state, metal);
     let after = project_checks::named_under(state, "materials");
     selftest::check(after.len() == before.len() + 1, "placing a material adds a file");
-    let placed = util::map_or_empty(model::node(state, at).authored("shape3d"))["material"].as_str();
+    let painted = model::node(state, at);
+    if !painted.is_valid() {
+        selftest::check(false, "the node the material went on is still there");
+        return;
+    }
+    let placed = util::map_or_empty(painted.authored("shape3d"))["material"].as_str();
     selftest::check(fs::exists(root + placed), "the node points at a file that is there");
     selftest::check(placed.starts_with("materials/"), "under materials/: " + placed);
     for rel in before {
@@ -811,7 +873,8 @@ pub fn librarydemo(state: &mut editor::State) {
     // The material assignment goes too: leaving the node pointing at a file
     // this then removes is a shader the renderer relinks and cannot find.
     shell::undo(state);
-    selftest::check(util::map_or_empty(model::node(state, at).authored("shape3d"))["material"].as_str() != placed, "undo takes the material off the node");
+    let unpainted = model::node(state, at);
+    selftest::check(unpainted.is_valid() && util::map_or_empty(unpainted.authored("shape3d"))["material"].as_str() != placed, "undo takes the material off the node");
     let manifest = toml::parse(fs::read("library/catalog.toml").or(""));
     let listed = util::list_or_empty(util::map_or_empty(manifest)["entries"]);
     library_manifest_checks(listed);
@@ -838,6 +901,10 @@ pub fn librarydemo(state: &mut editor::State) {
 fn library_manifest_checks(listed: [any]) {
     let chips: [str] = [];
     for pair in library::kinds() {
+        if pair.len() == 0 {
+            selftest::check(false, "every library kind has a name");
+            continue;
+        }
         chips.push(pair[0]);
     }
     let unknown = 0;
@@ -906,7 +973,7 @@ fn library_sky_and_model_checks(state: &mut editor::State, root: str) {
     selftest::check(project_checks::named_under(state, "skies").len() == skies_before.len() + 1, "placing a sky adds an image");
     let on_environment = false;
     for node in state.nodes {
-        if util::map_or_empty(node.authored("environment"))["sky"].as_str().starts_with("skies/") {
+        if node.is_valid() && util::map_or_empty(node.authored("environment"))["sky"].as_str().starts_with("skies/") {
             on_environment = true;
         }
     }
@@ -945,10 +1012,14 @@ pub fn tree_marks(state: &mut editor::State) {
     shell::choose(state, 0);
     let index = state.nodes.len() - 1;
     let node = model::node(state, index);
+    if !node.is_valid() {
+        selftest::check(false, "the last row has a node");
+        return;
+    }
     let row = node.stable_id();
     let shown = !arrange::is_hidden(state, index);
     left::mark_clicked(state, row, "eye");
-    selftest::check(arrange::is_hidden(state, index) == shown, "the eye flips whether {node.name()} shows");
+    selftest::check(arrange::is_hidden(state, index) == shown, "the eye flips whether {selftest::name_at(state, index)} shows");
     // A node the scene hides starts with the eye closed, and the click opens it.
     selftest::check(shows_mark(left::row_marks(state, index), icons::ui("eye-closed")) == shown, "and its row's eye says which");
     selftest::check(state.selected == 0, "a mark picks nothing");
@@ -986,7 +1057,12 @@ fn script_mark(state: &mut editor::State) {
     let workspace = state.workspace;
     shell::choose(state, plain);
     state.doctab = tabs::SCENE;
-    left::mark_clicked(state, model::node(state, scripted).stable_id(), "script");
+    let scripted_node = model::node(state, scripted);
+    if !scripted_node.is_valid() {
+        selftest::check(false, "the scripted row has a node");
+        return;
+    }
+    left::mark_clicked(state, scripted_node.stable_id(), "script");
     selftest::check(state.selected == scripted, "the script mark picks its node");
     selftest::check(state.doctab == tabs::SCRIPT, "and shows its script");
     shell::set_workspace(state, workspace);
@@ -1029,7 +1105,7 @@ pub fn populate(state: &mut editor::State) {
     selftest::check(selftest::mirror_resolves(state), "populating resolves every node in the mirror");
     let surface = "";
     for node in state.nodes {
-        if surface == "" && (node.has_component("shape3d") || node.has_component("mesh")) {
+        if surface == "" && node.is_valid() && (node.has_component("shape3d") || node.has_component("mesh")) {
             surface = "/" + model::path_in_scene(state, node);
         }
     }
@@ -1053,7 +1129,8 @@ pub fn populate(state: &mut editor::State) {
 fn scaling_from_identity(state: &mut editor::State) {
     let bare = -1;
     for index in 0..state.nodes.len() {
-        if !model::node(state, index).has_component(components::TRANSFORM) {
+        let candidate = model::node(state, index);
+        if candidate.is_valid() && !candidate.has_component(components::TRANSFORM) {
             bare = index;
         }
     }
@@ -1063,8 +1140,8 @@ fn scaling_from_identity(state: &mut editor::State) {
     }
     selection::only(state, bare);
     selection::scale_by(state, selection::snapshot(state), [2.0, 2.0, 1.0], [0.0, 0.0, 0.0]);
-    let scale = model::transform_part(model::node(state, bare), animation::PROPERTY_SCALE, [0.0, 0.0, 0.0]);
-    selftest::check(math::abs(scale[0] - 2.0) < 1e-4 && math::abs(scale[1] - 2.0) < 1e-4, "a node with no transform scales from one ({scale})");
+    let scale = util::as_vec3(model::transform_part(model::node(state, bare), animation::PROPERTY_SCALE, [0.0, 0.0, 0.0]));
+    selftest::check(math::abs(scale.x - 2.0) < 1e-4 && math::abs(scale.y - 2.0) < 1e-4, "a node with no transform scales from one ({scale})");
     let node = model::node(state, bare);
     let position = model::transform_part(node, animation::PROPERTY_POSITION, [0.0, 0.0, 0.0]);
     model::set_transform(state, bare, rig::Parts { position: [13.0], rotation_euler: [], scale: [1.0, 1.0, 1.0] });

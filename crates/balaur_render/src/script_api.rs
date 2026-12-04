@@ -7,7 +7,7 @@
 use anyhow::Context;
 use balaur_core::Engine;
 use balaur_plugin::Registry;
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 
 use crate::draw_2d::vec2_of;
 use crate::vocabulary::keys;
@@ -153,7 +153,8 @@ pub(crate) fn install_camera_api(m: &mut Module<Engine>) {
         let cam = eng.resource::<ViewportSnapshot3d>();
         let view_proj = cam.borrow().view_proj;
         Ok(view_proj.to_vec())
-    });
+    })
+    .effect(Effect::Reads);
     m.records(&[(
         "CameraPose",
         "{ eye: Vec3, target: Vec3, fov: float, scale_factor: float }",
@@ -172,7 +173,8 @@ pub(crate) fn install_camera_api(m: &mut Module<Engine>) {
                 Value::Num(f64::from(cam.scale_factor)),
             ),
         ]))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(
         HOLD_CAMERAS,
         |eng: &Engine, root: Option<balaur_script::NodeId>| {
@@ -180,7 +182,8 @@ pub(crate) fn install_camera_api(m: &mut Module<Engine>) {
             eng.resource::<crate::camera::HeldCameras>().borrow_mut().0 = root;
             Ok(())
         },
-    );
+    )
+    .effect(Effect::Draws);
     // What a node covers, which an authored size cannot say for a mesh, a
     // body a solver deforms, or a sprite sized by its image.
     m.function(BOUNDS, |eng: &Engine, node: balaur_script::NodeId| {
@@ -207,7 +210,8 @@ pub(crate) fn install_camera_api(m: &mut Module<Engine>) {
             balaur_script::Value::Vec3(centre.to_array()),
             balaur_script::Value::Vec3(half.to_array()),
         ]))
-    });
+    })
+    .effect(Effect::Reads);
     install_pick_api(m);
     install_screenshot_api(m);
 }
@@ -237,7 +241,8 @@ fn install_pick_api(m: &mut Module<Engine>) {
             (keys::ORIGIN.to_string(), Value::Vec3(cam.ray_origin)),
             (DIRECTION.to_string(), Value::Vec3(cam.ray_dir)),
         ]))
-    });
+    })
+    .effect(Effect::Reads);
     // The ray is an argument rather than the mouse because the viewport
     // snapshot is empty without a window, and the editor's own tests run
     // headless.
@@ -257,7 +262,8 @@ fn install_pick_api(m: &mut Module<Engine>) {
                 ("at".to_string(), balaur_script::Value::Num(f64::from(at))),
             ]))
         },
-    );
+    )
+    .effect(Effect::Reads);
 }
 
 /// The 2D camera: its target center and zoom, the state it published this
@@ -284,7 +290,8 @@ pub(crate) fn install_camera_2d_api(m: &mut Module<Engine>) {
             };
             Ok(point.unwrap_or(Value::Nil))
         },
-    );
+    )
+    .effect(Effect::Reads);
     // Center xy, zoom, from the published snapshot rather than the config —
     // so headless answers all zeros, zoom included, not the config's default.
     m.records(&[(
@@ -299,13 +306,15 @@ pub(crate) fn install_camera_2d_api(m: &mut Module<Engine>) {
             (vocab::CENTER.to_string(), Value::Vec2(vp.center)),
             (ZOOM.to_string(), Value::Num(f64::from(vp.zoom))),
         ]))
-    });
+    })
+    .effect(Effect::Reads);
     // The mouse position in 2D world coordinates (picking).
     m.function(MOUSE_WORLD_2D, |eng: &Engine, ()| {
         let vp = eng.resource::<ViewportSnapshot2d>();
         let vp = vp.borrow();
         Ok((vp.mouse_world[0], vp.mouse_world[1]))
-    });
+    })
+    .effect(Effect::Reads);
 }
 
 /// A script-supplied path against the project, absolute paths left alone.
@@ -344,7 +353,8 @@ fn install_screenshot_api(m: &mut Module<Engine>) {
             aov: None,
         });
         Ok(())
-    });
+    })
+    .effect(Effect::External);
     m.function(SNAP_AOV, |eng: &Engine, (kind, path): (String, String)| {
         use crate::vocabulary::words;
         let aov = match kind.as_str() {
@@ -363,7 +373,8 @@ fn install_screenshot_api(m: &mut Module<Engine>) {
             aov: Some(aov),
         });
         Ok(())
-    });
+    })
+    .effect(Effect::External);
 }
 
 /// The `window` script module, beside `render` in the same plugin.
@@ -426,7 +437,8 @@ fn install_window_api(m: &mut Module<Engine>) {
             eng.remove_resource::<crate::app_icon::SettingsIconState>();
             Ok(())
         },
-    );
+    )
+    .effect(Effect::External);
     // No readers by design (N8): `WindowConfig` already holds what a backend
     // last applied.
     m.function(SET_WINDOW_MODE, |eng: &Engine, mode: String| {
@@ -438,7 +450,8 @@ fn install_window_api(m: &mut Module<Engine>) {
         config.mode = mode;
         config.changed = true;
         Ok(())
-    });
+    })
+    .effect(Effect::External);
     // Confine the cursor to the window — FPS-style mouse capture, usually
     // paired with `set_cursor_hidden` and `input.mouse_delta`.
     m.function(SET_CURSOR_GRAB, |eng: &Engine, grab: bool| {
@@ -447,21 +460,29 @@ fn install_window_api(m: &mut Module<Engine>) {
         config.cursor_grabbed = grab;
         config.changed = true;
         Ok(())
-    });
+    })
+    .effect(Effect::External);
     m.function(SET_CURSOR_HIDDEN, |eng: &Engine, hidden: bool| {
         let config = eng.resource::<WindowConfig>();
         let mut config = config.borrow_mut();
         config.cursor_hidden = hidden;
         config.changed = true;
         Ok(())
-    });
+    })
+    .effect(Effect::External);
     m.function(SET_KEEP_AWAKE, |eng: &Engine, on: bool| {
         let config = eng.resource::<WindowConfig>();
         let mut config = config.borrow_mut();
         config.keep_awake = on;
         config.changed = true;
         Ok(())
-    });
+    })
+    .effect(Effect::External);
+    install_window_insets(m);
+}
+
+/// `render.safe_area` and `titlebar`: where the window's chrome and notches sit.
+fn install_window_insets(m: &mut Module<Engine>) {
     m.function(SAFE_AREA, |eng: &Engine, ()| {
         let [left, top, right, bottom] = balaur_core::facts::device(eng).safe_area;
         let num = |v: f32| balaur_script::Value::Num(f64::from(v));
@@ -471,7 +492,8 @@ fn install_window_api(m: &mut Module<Engine>) {
             (RIGHT.into(), num(right)),
             ("bottom".into(), num(bottom)),
         ]))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(TITLEBAR, |eng: &Engine, ()| {
         let facts = balaur_core::facts::device(eng);
         let per_point = facts.ui_scale.max(f32::EPSILON);
@@ -481,10 +503,12 @@ fn install_window_api(m: &mut Module<Engine>) {
             (LEFT.into(), balaur_script::Value::Num(left)),
             (RIGHT.into(), balaur_script::Value::Num(right)),
         ]))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(REFRESH_RATE, |eng: &Engine, ()| {
         Ok(f64::from(balaur_core::facts::device(eng).refresh_rate))
-    });
+    })
+    .effect(Effect::Reads);
 }
 
 /// The graphics adapter under the window.
@@ -497,7 +521,8 @@ fn install_gpu(m: &mut Module<Engine>) {
     m.describe(&[
         (GPU, &[], "() -> Gpu?", "The graphics adapter the window draws with: its `name`, the `backend` (`metal`, `vulkan`, `gl`, `dx12`, `webgpu`), its `kind` (`integrated`, `discrete`, `virtual`, `cpu`, `other`) and the `driver` it says, \"\" where none. Nil before the first window and in a headless run."),
     ]);
-    m.function(GPU, |_eng: &Engine, ()| Ok(gpu()));
+    m.function(GPU, |_eng: &Engine, ()| Ok(gpu()))
+        .effect(Effect::Reads);
 }
 
 /// The adapter the window's context was made on; nil before there is one.
@@ -659,8 +684,9 @@ pub(crate) fn install_backdrop_api(m: &mut Module<Engine>) {
         clear.color = [r, g, b];
         clear.changed = true;
         Ok(())
-    });
-    m.function(DRAW_LINES_3D, push_lines);
+    })
+    .effect(Effect::Draws);
+    m.function(DRAW_LINES_3D, push_lines).effect(Effect::Draws);
     install_wireframe_api(m);
     install_text_api(m);
 }
@@ -674,13 +700,15 @@ fn install_text_api(m: &mut Module<Engine>) {
             let [x, y] = vec2_of(TEXT_POSITION, &position)?;
             push_text(eng, [x, y, 0.0], text, opts, false)
         },
-    );
+    )
+    .effect(Effect::Draws);
     m.function(
         DRAW_TEXT_3D,
         |eng: &Engine, (position, text, opts): (Value, String, Option<Value>)| {
             push_text(eng, vec3_of(TEXT_POSITION, &position)?, text, opts, true)
         },
-    );
+    )
+    .effect(Effect::Draws);
     m.function(
         TEXT_SIZE,
         |eng: &Engine, (text, opts): (String, Option<Value>)| {
@@ -688,7 +716,8 @@ fn install_text_api(m: &mut Module<Engine>) {
             let [w, h] = crate::world_text::measure(eng, &text, &style)?;
             Ok((w, h))
         },
-    );
+    )
+    .effect(Effect::Reads);
 }
 
 const LINE_START: &str = "a line's start";
@@ -709,7 +738,8 @@ fn install_wireframe_api(m: &mut Module<Engine>) {
             push_segments(eng, &box_edges(center, half), rgba);
             Ok(())
         },
-    );
+    )
+    .effect(Effect::Draws);
     m.function(
         DRAW_SPHERE_3D,
         |eng: &Engine, (center, radius, color): (Value, f32, Option<Value>)| {
@@ -722,7 +752,8 @@ fn install_wireframe_api(m: &mut Module<Engine>) {
             push_segments(eng, &out, rgba);
             Ok(())
         },
-    );
+    )
+    .effect(Effect::Draws);
     m.function(
         DRAW_CAPSULE_3D,
         |eng: &Engine, (center, radius, height, color): (Value, f32, f32, Option<Value>)| {
@@ -738,7 +769,8 @@ fn install_wireframe_api(m: &mut Module<Engine>) {
             push_segments(eng, &out, rgba);
             Ok(())
         },
-    );
+    )
+    .effect(Effect::Draws);
     // A block of text for one frame, in either pass. `pixels_per_unit` is
     // the only key the shaper does not read, so it is taken out separately.
 }
@@ -835,10 +867,12 @@ pub(crate) fn install_texture_api(m: &mut Module<Engine>) {
     m.function(TEXTURE_SIZE, |eng: &Engine, path: String| {
         let (width, height) = crate::texture::size_of(eng, &path)?;
         Ok(Value::Vec2([width as f32, height as f32]))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(TEXTURE_PIXELS_PER_UNIT, |eng: &Engine, path: String| {
         Ok(crate::texture::pixels_per_unit(eng, &path))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(
         TRACE_TEXTURE,
         |eng: &Engine, (path, opts): (String, Option<Value>)| {
@@ -883,7 +917,8 @@ pub(crate) fn install_texture_api(m: &mut Module<Engine>) {
                     .collect(),
             ))
         },
-    );
+    )
+    .effect(Effect::Reads);
 }
 
 pub(crate) fn install_sprite_state_api(m: &mut Module<Engine>) {
@@ -1101,12 +1136,15 @@ fn install_file_reads(m: &mut Module<Engine>) {
                 ),
             ),
         ]))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(
         TEXTURE_PIXEL,
         |eng: &Engine, (path, x, y): (String, i64, i64)| texture_pixel(eng, &path, x, y),
-    );
+    )
+    .effect(Effect::Reads);
     m.function(MODEL_SCENE, |eng: &Engine, path: String| {
         model_scene(eng, &path)
-    });
+    })
+    .effect(Effect::Reads);
 }

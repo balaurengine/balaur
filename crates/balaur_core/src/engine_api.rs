@@ -9,7 +9,7 @@
 #![allow(clippy::unnecessary_wraps)]
 
 use anyhow::{Result, anyhow};
-use balaur_script::Value;
+use balaur_script::{Effect, Value};
 
 use crate::batteries_api::{
     assets_directory, assets_exists, assets_invalidate, assets_kind_of, assets_load, assets_reload,
@@ -34,13 +34,19 @@ use crate::scene;
 pub(crate) use crate::file_api::resolve;
 pub use crate::file_api::{from_json, to_json};
 mod registry;
+mod strings;
 use crate::vocabulary::{keys, words};
 use registry::{component_expects, component_schema, component_tags, component_types, warnings};
+use strings::{
+    strings_locale, strings_locales, strings_right_to_left, strings_set_locale, strings_tr,
+};
 
 /// One engine operation, tagged with the module it belongs to.
 pub struct EngineOp {
     pub module: &'static str,
     pub name: &'static str,
+    /// What it does besides answering, for the script checker.
+    pub effect: Effect,
     pub call: fn(&Engine, &[Value]) -> Result<Value>,
 }
 
@@ -52,81 +58,97 @@ pub const KERNEL_OPS: [&[EngineOp]; 4] = [
         EngineOp {
             module: words::modules::ENGINE,
             name: keys::TIME,
+            effect: Effect::Reads,
             call: time,
         },
         EngineOp {
             module: words::modules::ENGINE,
             name: "delta",
+            effect: Effect::Reads,
             call: delta,
         },
         EngineOp {
             module: words::modules::ENGINE,
             name: keys::TICK,
+            effect: Effect::Reads,
             call: tick,
         },
         EngineOp {
             module: words::modules::ENGINE,
             name: "set_paused",
+            effect: Effect::External,
             call: set_paused,
         },
         EngineOp {
             module: words::modules::ENGINE,
             name: words::functions::PAUSED,
+            effect: Effect::Reads,
             call: paused,
         },
         EngineOp {
             module: words::modules::ENGINE,
             name: "set_time_scale",
+            effect: Effect::External,
             call: set_time_scale,
         },
         EngineOp {
             module: words::modules::ENGINE,
             name: "time_scale",
+            effect: Effect::Reads,
             call: time_scale,
         },
         EngineOp {
             module: words::modules::ENGINE,
             name: "tick_hz",
+            effect: Effect::Reads,
             call: tick_hz,
         },
         EngineOp {
             module: words::modules::ENGINE,
             name: words::functions::QUIT,
+            effect: Effect::External,
             call: quit,
         },
         EngineOp {
             module: words::modules::ENGINE,
             name: words::functions::HOLD_QUIT,
+            effect: Effect::External,
             call: hold_quit,
         },
         EngineOp {
             module: words::modules::ENGINE,
             name: "args",
+            effect: Effect::Reads,
             call: args,
         },
         EngineOp {
             module: words::modules::ENGINE,
             name: "set_content_root",
+            effect: Effect::Calls,
             call: engine_set_content_root,
         },
         EngineOp {
             module: words::modules::ENGINE,
             name: "environment",
+            effect: Effect::Reads,
             call: environment,
         },
         EngineOp {
             module: words::modules::ENGINE,
             name: "reload_scripts",
+            effect: Effect::Calls,
             call: crate::file_api::reload_scripts,
         },
         EngineOp {
             module: words::modules::ENGINE,
             name: "watch",
+            effect: Effect::External,
             call: crate::file_api::engine_watch,
         },
         EngineOp {
             module: words::modules::ENGINE,
             name: "user_data_directory",
+            effect: Effect::Reads,
             call: user_data_dir,
         },
     ],
@@ -134,181 +156,217 @@ pub const KERNEL_OPS: [&[EngineOp]; 4] = [
         EngineOp {
             module: words::modules::ENGINE,
             name: words::TARGET,
+            effect: Effect::Reads,
             call: platform,
         },
         EngineOp {
             module: words::modules::ENGINE,
             name: words::functions::DEVICE_ID,
+            effect: Effect::Reads,
             call: device_id,
         },
         EngineOp {
             module: words::modules::ENGINE,
             name: "unix_time",
+            effect: Effect::Reads,
             call: unix_time,
         },
         EngineOp {
             module: words::modules::ENGINE,
             name: "utc_offset",
+            effect: Effect::Reads,
             call: utc_offset,
         },
         EngineOp {
             module: words::modules::ENGINE,
             name: crate::facts::TIME_ZONE,
+            effect: Effect::Reads,
             call: time_zone,
         },
         EngineOp {
             module: words::modules::ENGINE,
             name: "focused",
+            effect: Effect::Reads,
             call: focused,
         },
         EngineOp {
             module: words::modules::ENGINE,
             name: "dark_mode",
+            effect: Effect::Reads,
             call: dark_mode,
         },
         EngineOp {
             module: words::modules::ENGINE,
             name: crate::facts::PREFERS_REDUCED_MOTION,
+            effect: Effect::Reads,
             call: prefers_reduced_motion,
         },
         EngineOp {
             module: words::modules::SCENE,
             name: words::functions::ROOT,
+            effect: Effect::Reads,
             call: root,
         },
         EngineOp {
             module: words::modules::SCENE,
             name: "node_by_id",
+            effect: Effect::Reads,
             call: node_by_id,
         },
         EngineOp {
             module: words::modules::SCENE,
             name: "with_component",
+            effect: Effect::Reads,
             call: with_component,
         },
         EngineOp {
             module: words::modules::SCENE,
             name: "instantiate",
+            effect: Effect::Calls,
             call: instantiate,
         },
         EngineOp {
             module: words::modules::SCENE,
             name: words::functions::TO_TOML,
+            effect: Effect::Reads,
             call: to_toml,
         },
         EngineOp {
             module: words::modules::SCENE,
             name: "repeat",
+            effect: Effect::Calls,
             call: crate::scene_repeat::scene_repeat,
         },
         EngineOp {
             module: words::modules::SCENE,
             name: "attach_scripts",
+            effect: Effect::Calls,
             call: attach_scripts,
         },
         EngineOp {
             module: words::modules::SCENE,
             name: "keep_changes",
+            effect: Effect::External,
             call: keep_changes,
         },
         EngineOp {
             module: words::modules::SCENE,
             name: "take_changes",
+            effect: Effect::External,
             call: take_changes,
         },
         EngineOp {
             module: words::modules::SCENE,
             name: "component_types",
+            effect: Effect::Reads,
             call: component_types,
         },
         EngineOp {
             module: words::modules::SCENE,
             name: "component_tags",
+            effect: Effect::Reads,
             call: component_tags,
         },
         EngineOp {
             module: words::modules::SCENE,
             name: "component_expects",
+            effect: Effect::Reads,
             call: component_expects,
         },
         EngineOp {
             module: words::modules::SCENE,
             name: "warnings",
+            effect: Effect::Reads,
             call: warnings,
         },
         EngineOp {
             module: words::modules::SCENE,
             name: "component_schema",
+            effect: Effect::Reads,
             call: component_schema,
         },
         EngineOp {
             module: words::modules::SCENE,
             name: "component_properties",
+            effect: Effect::Reads,
             call: component_properties,
         },
         EngineOp {
             module: words::modules::SCENE,
             name: "switch",
+            effect: Effect::Calls,
             call: crate::scene_api::scene_switch,
         },
         EngineOp {
             module: words::modules::SCENE,
             name: words::CURRENT,
+            effect: Effect::Reads,
             call: crate::scene_api::scene_current,
         },
         EngineOp {
             module: words::modules::SCENE,
             name: words::functions::PRELOAD,
+            effect: Effect::External,
             call: crate::scene_api::scene_preload,
         },
         EngineOp {
             module: words::modules::SCENE,
             name: words::functions::PRELOADED,
+            effect: Effect::Reads,
             call: crate::scene_api::scene_preloaded,
         },
         EngineOp {
             module: words::modules::SCENE,
             name: words::functions::UNLOAD,
+            effect: Effect::Calls,
             call: crate::scene_api::scene_unload,
         },
         EngineOp {
             module: words::modules::SCENE,
             name: "bindable_events",
+            effect: Effect::Reads,
             call: crate::scene_api::bindable_events,
         },
         EngineOp {
             module: words::modules::SCENE,
             name: "binding_actions",
+            effect: Effect::Reads,
             call: crate::scene_api::binding_actions,
         },
         EngineOp {
             module: words::modules::SCENE,
             name: "variable",
+            effect: Effect::Reads,
             call: crate::scene_api::scene_variable,
         },
         EngineOp {
             module: words::modules::SCENE,
             name: "set_variable",
+            effect: Effect::External,
             call: crate::scene_api::scene_set_variable,
         },
         EngineOp {
             module: words::modules::SCENE,
             name: "variables",
+            effect: Effect::Reads,
             call: crate::scene_api::scene_variables,
         },
         EngineOp {
             module: words::modules::ENGINE,
             name: "timings",
+            effect: Effect::Reads,
             call: timings,
         },
         EngineOp {
             module: words::modules::ENGINE,
             name: "memory",
+            effect: Effect::Reads,
             call: memory,
         },
         EngineOp {
             module: words::modules::SCENE,
             name: "node_count",
+            effect: Effect::Reads,
             call: node_count,
         },
     ],
@@ -316,71 +374,85 @@ pub const KERNEL_OPS: [&[EngineOp]; 4] = [
         EngineOp {
             module: words::modules::ENGINE,
             name: "user_data_directory_of",
+            effect: Effect::Reads,
             call: user_data_dir_of_project,
         },
         EngineOp {
             module: words::modules::REGEX,
             name: "matches",
+            effect: Effect::Reads,
             call: regex_matches,
         },
         EngineOp {
             module: words::modules::REGEX,
             name: "search",
+            effect: Effect::Reads,
             call: regex_search,
         },
         EngineOp {
             module: words::modules::REGEX,
             name: "search_all",
+            effect: Effect::Reads,
             call: regex_search_all,
         },
         EngineOp {
             module: words::modules::REGEX,
             name: "replace",
+            effect: Effect::Reads,
             call: regex_replace,
         },
         EngineOp {
             module: words::modules::REGEX,
             name: "split",
+            effect: Effect::Reads,
             call: regex_split,
         },
         EngineOp {
             module: words::modules::REGEX,
             name: "escape",
+            effect: Effect::Reads,
             call: regex_escape,
         },
         EngineOp {
             module: words::modules::STRINGS,
             name: "tr",
+            effect: Effect::Reads,
             call: strings_tr,
         },
         EngineOp {
             module: words::modules::STRINGS,
             name: words::functions::LOCALE,
+            effect: Effect::Reads,
             call: strings_locale,
         },
         EngineOp {
             module: words::modules::STRINGS,
             name: "set_locale",
+            effect: Effect::Calls,
             call: strings_set_locale,
         },
         EngineOp {
             module: words::modules::STRINGS,
             name: "locales",
+            effect: Effect::Reads,
             call: strings_locales,
         },
         EngineOp {
             module: words::modules::STRINGS,
             name: "system_locale",
+            effect: Effect::Reads,
             call: strings_system_locale,
         },
         EngineOp {
             module: words::modules::STRINGS,
             name: "right_to_left",
+            effect: Effect::Reads,
             call: strings_right_to_left,
         },
         EngineOp {
             module: words::modules::SCENE,
             name: "tagged",
+            effect: Effect::Reads,
             call: scene_tagged,
         },
     ],
@@ -388,211 +460,253 @@ pub const KERNEL_OPS: [&[EngineOp]; 4] = [
         EngineOp {
             module: words::modules::ASSETS,
             name: words::functions::LOAD,
+            effect: Effect::External,
             call: assets_load,
         },
         EngineOp {
             module: words::modules::ASSETS,
             name: words::functions::EXISTS,
+            effect: Effect::Reads,
             call: assets_exists,
         },
         EngineOp {
             module: words::modules::ASSETS,
             name: "reload",
+            effect: Effect::Calls,
             call: assets_reload,
         },
         EngineOp {
             module: words::modules::ASSETS,
             name: "invalidate",
+            effect: Effect::Calls,
             call: assets_invalidate,
         },
         EngineOp {
             module: words::modules::ASSETS,
             name: words::modules::SAVE,
+            effect: Effect::External,
             call: assets_save,
         },
         EngineOp {
             module: words::modules::ASSETS,
             name: words::functions::DIRECTORY,
+            effect: Effect::Reads,
             call: assets_directory,
         },
         EngineOp {
             module: words::modules::ASSETS,
             name: "schema",
+            effect: Effect::Reads,
             call: assets_schema,
         },
         EngineOp {
             module: words::modules::ASSETS,
             name: "kind_of",
+            effect: Effect::Reads,
             call: assets_kind_of,
         },
         EngineOp {
             module: words::modules::ASSETS,
             name: "types",
+            effect: Effect::Reads,
             call: assets_types,
         },
         EngineOp {
             module: words::modules::ASSETS,
             name: words::functions::RENAME,
+            effect: Effect::Calls,
             call: assets_rename,
         },
         EngineOp {
             module: words::modules::LOG,
             name: words::functions::INFO,
+            effect: Effect::External,
             call: log_info,
         },
         EngineOp {
             module: words::modules::LOG,
             name: "warn",
+            effect: Effect::External,
             call: log_warn,
         },
         EngineOp {
             module: words::modules::LOG,
             name: "error",
+            effect: Effect::External,
             call: log_error,
         },
         EngineOp {
             module: words::modules::LOG,
             name: "print",
+            effect: Effect::External,
             call: log_print,
         },
         EngineOp {
             module: words::modules::LOG,
             name: words::functions::CLEAR,
+            effect: Effect::External,
             call: log_clear,
         },
         EngineOp {
             module: words::modules::LOG,
             name: "since",
+            effect: Effect::Reads,
             call: log_since,
         },
         EngineOp {
             module: words::modules::LOG,
             name: "file",
+            effect: Effect::Reads,
             call: log_file,
         },
         EngineOp {
             module: words::modules::RANDOM,
             name: "seed",
+            effect: Effect::External,
             call: rng_seed,
         },
         EngineOp {
             module: words::modules::RANDOM,
             name: words::datatypes::FLOAT,
+            effect: Effect::External,
             call: rng_random,
         },
         EngineOp {
             module: words::modules::RANDOM,
             name: "range",
+            effect: Effect::External,
             call: rng_range,
         },
         EngineOp {
             module: words::modules::RANDOM,
             name: words::datatypes::INT,
+            effect: Effect::External,
             call: rng_int,
         },
         EngineOp {
             module: words::modules::HASH,
             name: "sha256_file",
+            effect: Effect::Reads,
             call: hash_sha256_file,
         },
         EngineOp {
             module: words::modules::HASH,
             name: "sha256_text",
+            effect: Effect::Reads,
             call: hash_sha256_text,
         },
         EngineOp {
             module: words::modules::FS,
             name: words::functions::READ,
+            effect: Effect::Reads,
             call: fs_read,
         },
         EngineOp {
             module: words::modules::FS,
             name: words::functions::WRITE,
+            effect: Effect::External,
             call: fs_write,
         },
         EngineOp {
             module: words::modules::FS,
             name: words::functions::EXISTS,
+            effect: Effect::Reads,
             call: fs_exists,
         },
         EngineOp {
             module: words::modules::FS,
             name: words::datatypes::LIST,
+            effect: Effect::Reads,
             call: fs_list,
         },
         EngineOp {
             module: words::modules::FS,
             name: words::functions::REMOVE,
+            effect: Effect::External,
             call: fs_remove,
         },
         EngineOp {
             module: words::modules::FS,
             name: "create_directory",
+            effect: Effect::External,
             call: fs_mkdir,
         },
         EngineOp {
             module: words::modules::FS,
             name: words::functions::RENAME,
+            effect: Effect::External,
             call: fs_rename,
         },
         EngineOp {
             module: words::modules::FS,
             name: "copy",
+            effect: Effect::External,
             call: fs_copy,
         },
         EngineOp {
             module: words::modules::FS,
             name: "modified_time",
+            effect: Effect::Reads,
             call: fs_mtime,
         },
         EngineOp {
             module: words::modules::FS,
             name: "size",
+            effect: Effect::Reads,
             call: fs_size,
         },
         EngineOp {
             module: words::modules::ENGINE,
             name: "plugins",
+            effect: Effect::Reads,
             call: loaded_plugins,
         },
         EngineOp {
             module: words::modules::ENGINE,
             name: "plugin_version",
+            effect: Effect::Reads,
             call: plugin_version,
         },
         EngineOp {
             module: words::modules::TOML,
             name: words::functions::PARSE,
+            effect: Effect::Reads,
             call: toml_parse,
         },
         EngineOp {
             module: words::modules::TOML,
             name: words::functions::ENCODE,
+            effect: Effect::Reads,
             call: toml_encode,
         },
         EngineOp {
             module: words::modules::TOML,
             name: "patch",
+            effect: Effect::Reads,
             call: toml_patch,
         },
         EngineOp {
             module: words::modules::JSON,
             name: words::functions::PARSE,
+            effect: Effect::Reads,
             call: json_parse,
         },
         EngineOp {
             module: words::modules::JSON,
             name: words::functions::PARSE_ASYNC,
+            effect: Effect::Calls,
             call: json_parse_async,
         },
         EngineOp {
             module: words::modules::JSON,
             name: words::functions::PARSE_CHECKED,
+            effect: Effect::Reads,
             call: json_parse_checked,
         },
         EngineOp {
             module: words::modules::JSON,
             name: words::functions::ENCODE,
+            effect: Effect::Reads,
             call: json_encode,
         },
     ],
@@ -660,7 +774,11 @@ pub fn install_engine_api(eng: &Engine, api: &[ApiPart]) -> Result<()> {
                             &mut current.as_mut().expect("just assigned").1
                         }
                     };
-                    m.function_raw(d.name, Box::new(d.call));
+                    let registered = m.function_raw(d.name, Box::new(d.call));
+                    registered.effect(d.effect);
+                    if d.name == words::functions::ROOT {
+                        registered.live_result();
+                    }
                 }
             }
             ApiPart::Module(name, install) => {
@@ -976,48 +1094,9 @@ fn attach_scripts(eng: &Engine, args: &[Value]) -> Result<Value> {
     Ok(Value::Nil)
 }
 
-fn strings_tr(eng: &Engine, args: &[Value]) -> Result<Value> {
-    let args_table = match args.get(1) {
-        Some(Value::Map(fields)) => fields.clone(),
-        _ => Vec::new(),
-    };
-    Ok(Value::Str(crate::strings::tr(
-        eng,
-        text(args, 0)?,
-        &args_table,
-    )))
-}
-
-fn strings_locale(eng: &Engine, _: &[Value]) -> Result<Value> {
-    Ok(Value::Str(crate::strings::locale(eng)))
-}
-
-fn strings_right_to_left(eng: &Engine, _: &[Value]) -> Result<Value> {
-    Ok(Value::Bool(crate::strings::right_to_left(eng)))
-}
-
-fn strings_set_locale(eng: &Engine, args: &[Value]) -> Result<Value> {
-    let was = crate::strings::locale(eng);
-    crate::strings::set_locale(eng, text(args, 0)?);
-    let now = crate::strings::locale(eng);
-    if now != was {
-        crate::facts::notice(eng, crate::hooks::ON_LOCALE_CHANGED, Value::Str(now));
-    }
-    Ok(Value::Nil)
-}
-
 fn engine_set_content_root(eng: &Engine, args: &[Value]) -> Result<Value> {
     crate::project::set_content_root(eng, text(args, 0)?);
     Ok(Value::Nil)
-}
-
-fn strings_locales(eng: &Engine, _: &[Value]) -> Result<Value> {
-    Ok(Value::List(
-        crate::strings::locales(eng)
-            .into_iter()
-            .map(Value::text)
-            .collect(),
-    ))
 }
 
 fn user_data_dir_of_project(eng: &Engine, args: &[Value]) -> Result<Value> {

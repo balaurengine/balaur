@@ -164,6 +164,18 @@ pub struct Options {
     /// host function marked [`HostSignature::editor`], and a file that is not
     /// may not `use` one that is.
     pub editor: Option<EditorFiles>,
+    /// The nodes under each scene node that binds this file's script, for the
+    /// trap lint to prove `self.node.get_node(..)` against. `None` when they
+    /// are unknown.
+    pub scenes: Option<std::sync::Arc<[BoundScene]>>,
+}
+
+/// The nodes under one scene node that binds a script, by their paths from it.
+#[derive(Clone, Debug, Default)]
+pub struct BoundScene {
+    /// The scene file, as the project spells it.
+    pub scene: String,
+    pub paths: std::collections::BTreeSet<String>,
 }
 
 /// The engine's side, as the compiler types it: functions a script calls as
@@ -182,7 +194,46 @@ pub struct HostApi {
     pub structs: Vec<(String, Vec<(String, Ty)>)>,
 }
 
-#[derive(Clone, Debug)]
+/// What a host function does besides answering, for the trap lint: a call
+/// keeps the facts it cannot change.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum HostEffect {
+    /// Reads or computes, and changes nothing.
+    Reads,
+    /// Acts outside the scene: a file, the log, a device, the network.
+    External,
+    /// Changes how nodes draw or sound, never which nodes exist.
+    Draws,
+    /// Adds, moves or writes nodes, but frees none and runs no script.
+    Changes,
+    /// May free nodes, but runs no script.
+    Frees,
+    /// May run script code: every fact is forgotten.
+    #[default]
+    Calls,
+}
+
+impl HostEffect {
+    /// Its name in the generated reference.
+    #[must_use]
+    pub fn word(self) -> &'static str {
+        use crate::vocabulary::words::effects;
+        match self {
+            Self::Reads => effects::READS,
+            Self::External => effects::EXTERNAL,
+            Self::Draws => effects::DRAWS,
+            Self::Changes => effects::CHANGES,
+            Self::Frees => effects::FREES,
+            Self::Calls => effects::CALLS,
+        }
+    }
+}
+
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each is a property of the binding of its own"
+)]
+#[derive(Clone, Debug, Default)]
 pub struct HostSignature {
     pub key: String,
     pub params: Vec<Ty>,
@@ -193,6 +244,11 @@ pub struct HostSignature {
     /// The editor's: only a file [`Options::editor`] holds may call it, and a
     /// game's runtime does not have it.
     pub editor: bool,
+    pub effect: HostEffect,
+    /// The node it returns is live: never nil, and not freed.
+    pub live_result: bool,
+    /// A node operation that fails on a freed node as well as on nil.
+    pub live_receiver: bool,
 }
 
 /// A type as a script writes it: `[str]`, `ui::Rect?`.
@@ -262,6 +318,7 @@ pub fn library() -> Vec<LibraryModule> {
                         key: func.name,
                         is_async: false,
                         editor: false,
+                        ..HostSignature::default()
                     },
                 })
                 .collect();

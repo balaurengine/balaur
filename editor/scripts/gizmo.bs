@@ -19,6 +19,8 @@ use words::layout_fields;
 use words::tools;
 
 const FACERECT: str = "facerect";
+const X: str = "x";
+const Y: str = "y";
 
 pub class GizmoState {
     internal hover: any,
@@ -64,17 +66,24 @@ pub struct ExtentsAt {
     basis: [[float]],
 }
 
+/// A box's three local axes, in world space.
+pub struct Basis {
+    x: Vec3,
+    y: Vec3,
+    z: Vec3,
+}
+
 pub struct Geometry3d {
-    center: [float],
-    basis: [[float]],
-    half_extents: [float],
+    center: Vec3,
+    basis: Basis,
+    half_extents: Vec3,
     ring: float,
     marker: float,
 }
 
 pub struct Corner {
-    point: [float],
-    signs: [float],
+    point: Vec3,
+    signs: Vec3,
 }
 
 pub struct FaceAxes {
@@ -87,8 +96,8 @@ pub struct FaceAxes {
 pub struct Face {
     axis: int,
     sign: float,
-    position: [float],
-    quad: [[float]],
+    position: Vec3,
+    quad: [Vec3],
 }
 
 /// What the pointer is over: a `ring`, a `facerect`, a `handle` or a `face`,
@@ -144,41 +153,73 @@ pub fn state() -> GizmoState {
 // Comparing them is cheap; `hit_test` behind them is the frame's dearest call.
 fn hover_key(state: editor::State, camera: Camera, geometry: Geometry3d?, pointer_x: float, pointer_y: float) -> [any] {
     let out: [any] = [state.tool, pointer_x, pointer_y, state.screen_width, state.screen_height, camera.dpi, camera.distance];
-    for value in camera.eye {
-        out.push(value);
-    }
-    for value in camera.forward {
-        out.push(value);
+    for point in [camera.eye, camera.forward] {
+        for value in point {
+            out.push(value);
+        }
     }
     if geometry != nil {
-        let geometry = geometry.unwrap();
-        for value in geometry.center {
-            out.push(value);
-        }
-        for value in geometry.half_extents {
-            out.push(value);
-        }
-        for row in geometry.basis {
-            for value in row {
-                out.push(value);
-            }
-        }
-        out.push(geometry.ring);
-        out.push(geometry.marker);
+        push_geometry(out, geometry.unwrap());
     } else {
         out.push(0.0);
     }
     out
 }
 
+// The box's own values onto a key, as plain floats so `==` compares them.
+fn push_geometry(out: [any], geometry: Geometry3d) {
+    for point in [geometry.center, geometry.half_extents, geometry.basis.x, geometry.basis.y, geometry.basis.z] {
+        out.push(point.x);
+        out.push(point.y);
+        out.push(point.z);
+    }
+    out.push(geometry.ring);
+    out.push(geometry.marker);
+}
+
+// A point this file or the engine built from three floats.
+fn v3(values: [float]) -> Vec3 {
+    let found = util::vec3_of(values);
+    if found == nil {
+        log::warn("gizmo: a point with {values.len()} coordinates, not 3");
+        return vec3(0.0, 0.0, 0.0);
+    }
+    found.unwrap()
+}
+
+fn v2(values: [float]) -> Vec2 {
+    if values.len() < 2 {
+        log::warn("gizmo: a screen point with {values.len()} coordinates, not 2");
+        return vec2(0.0, 0.0);
+    }
+    vec2(values[0], values[1])
+}
+
+// A missing axis warns in `v3` and comes back zero.
+fn basis_of(rows: [[float]]) -> Basis {
+    let missing: [float] = [];
+    Basis { x: v3(rows.get(0).or(missing)), y: v3(rows.get(1).or(missing)), z: v3(rows.get(2).or(missing)) }
+}
+
+fn basis_rows(basis: Basis) -> [[float]] { [util::xyz(basis.x), util::xyz(basis.y), util::xyz(basis.z)] }
+
+fn axis_of(basis: Basis, axis: int) -> Vec3 { if axis == 0 { basis.x } else if axis == 1 { basis.y } else { basis.z } }
+fn component(point: Vec3, axis: int) -> float { if axis == 0 { point.x } else if axis == 1 { point.y } else { point.z } }
+fn with_component(point: Vec3, axis: int, value: float) -> Vec3 {
+    if axis == 0 { vec3(value, point.y, point.z) } else if axis == 1 { vec3(point.x, value, point.z) } else { vec3(point.x, point.y, value) }
+}
+fn shifted(point: Vec3, axis: int, by: float) -> Vec3 { with_component(point, axis, component(point, axis) + by) }
+fn plus(first: Vec3, second: Vec3) -> Vec3 { vec3(first.x + second.x, first.y + second.y, first.z + second.z) }
+fn minus(first: Vec3, second: Vec3) -> Vec3 { vec3(first.x - second.x, first.y - second.y, first.z - second.z) }
+fn times(point: Vec3, factor: float) -> Vec3 { vec3(point.x * factor, point.y * factor, point.z * factor) }
+fn dot(first: Vec3, second: Vec3) -> float { first.x * second.x + first.y * second.y + first.z * second.z }
+fn length(point: Vec3) -> float { math::sqrt(dot(point, point)) }
+fn absolute(point: Vec3) -> Vec3 { vec3(math::abs(point.x), math::abs(point.y), math::abs(point.z)) }
+fn largest(point: Vec3) -> float { math::max(point.x, math::max(point.y, point.z)) }
+
 // center + basis-space offset -> world point.
-fn local_point(geometry: Geometry3d, offset_x: float, offset_y: float, offset_z: float) -> [float] {
-    let basis = geometry.basis;
-    [
-        geometry.center[0] + basis[0][0] * offset_x + basis[1][0] * offset_y + basis[2][0] * offset_z,
-        geometry.center[1] + basis[0][1] * offset_x + basis[1][1] * offset_y + basis[2][1] * offset_z,
-        geometry.center[2] + basis[0][2] * offset_x + basis[1][2] * offset_y + basis[2][2] * offset_z,
-    ]
+fn local_point(geometry: Geometry3d, offset: Vec3) -> Vec3 {
+    plus(geometry.center, along(geometry.basis, offset))
 }
 
 // The viewport rectangle in design px, as the layout last placed the stage.
@@ -191,16 +232,9 @@ pub fn viewport_rect(state: editor::State) -> editor::Viewport {
 // maps NDC to the full screen, not the visible viewport region.
 fn camera_frame(state: editor::State) -> Camera {
     let pose = render::camera_pose();
-    let eye_x = pose.eye.x;
-    let eye_y = pose.eye.y;
-    let eye_z = pose.eye.z;
-    let target_x = pose.target.x;
-    let target_y = pose.target.y;
-    let target_z = pose.target.z;
     let fov = pose.fov;
-    let dpi = pose.scale_factor;
-    let eye = [eye_x, eye_y, eye_z];
-    let heading = util::vector_normalise(util::vector_subtract([target_x, target_y, target_z], eye));
+    let eye = util::xyz(pose.eye);
+    let heading = util::vector_normalise(util::vector_subtract(util::xyz(pose.target), eye));
     let forward = heading.direction;
     let distance = heading.length;
     let sideways = util::vector_normalise(util::vector_cross(forward, [0.0, 1.0, 0.0]));
@@ -210,12 +244,6 @@ fn camera_frame(state: editor::State) -> Camera {
     let screen_height = state.screen_height;
     let world_per_pixel = 2.0 * distance * math::tan(fov / 2.0) / math::max(screen_height, 1.0);
     let ray = render::mouse_ray();
-    let ray_origin_x = ray.origin.x;
-    let ray_origin_y = ray.origin.y;
-    let ray_origin_z = ray.origin.z;
-    let ray_direction_x = ray.direction.x;
-    let ray_direction_y = ray.direction.y;
-    let ray_direction_z = ray.direction.z;
     Camera {
         eye: eye,
         forward: forward,
@@ -223,12 +251,12 @@ fn camera_frame(state: editor::State) -> Camera {
         up: up,
         distance: distance,
         fov: fov,
-        dpi: dpi,
+        dpi: pose.scale_factor,
         world_per_pixel: world_per_pixel,
         // The renderer's exact projection*view (column-major).
         matrix: util::list_or_empty(render::camera_matrix()),
-        ray_origin: [ray_origin_x, ray_origin_y, ray_origin_z],
-        ray_direction: [ray_direction_x, ray_direction_y, ray_direction_z],
+        ray_origin: util::xyz(ray.origin),
+        ray_direction: util::xyz(ray.direction),
         rect: Rect { x: 0.0, y: 0.0, width: screen_width, height: screen_height },
         viewport_rect: viewport_rect(state),
     }
@@ -250,10 +278,18 @@ fn ray_plane(camera: Camera, point: [float], normal: [float]) -> [float]? {
 // Project a world point to design-px screen coordinates using the
 // renderer's exact projection*view matrix (`None` if behind the camera).
 pub fn project(camera: Camera, point: [float]) -> Project? {
+    project_at(camera, v3(point))
+}
+
+fn project_at(camera: Camera, point: Vec3) -> Project? {
     let matrix = camera.matrix;
-    let world_x = point[0];
-    let world_y = point[1];
-    let world_z = point[2];
+    // Empty until the renderer has drawn a frame: nothing projects yet.
+    if matrix.len() < 16 {
+        return nil;
+    }
+    let world_x = point.x;
+    let world_y = point.y;
+    let world_z = point.z;
     let clip_w = matrix[3].as_float() * world_x + matrix[7].as_float() * world_y + matrix[11].as_float() * world_z + matrix[15].as_float();
     if clip_w < 1e-4 {
         return nil;
@@ -280,8 +316,10 @@ internal fn shape_half_extents(found: Node) -> [float] {
     let half_z = 0.6;
     let shape = if found.has_component(components::SHAPE3D) {
         found.shape3d.shape
-    } else {
+    } else if found.has_component(components::COLLIDER3D) {
         found.collider3d.shape
+    } else {
+        nil
     };
     if shape != nil {
         if shape.kind() == types::KIND_MAP {
@@ -293,10 +331,10 @@ internal fn shape_half_extents(found: Node) -> [float] {
             } else {
                 let size = shape[layout_fields::SIZE];
                 if size != nil {
-                    let size: any = util::list3_or(size.as_float(), [1.0, 1.0, 1.0]);
-                    half_x = size[0].as_float() / 2.0;
-                    half_y = size[1].as_float() / 2.0;
-                    half_z = size[2].as_float() / 2.0;
+                    let size = v3(util::list3_or(size.as_float(), [1.0, 1.0, 1.0]));
+                    half_x = size.x / 2.0;
+                    half_y = size.y / 2.0;
+                    half_z = size.z / 2.0;
                 }
             }
         }
@@ -315,76 +353,66 @@ pub fn extents_at(state: editor::State, row: int) -> ExtentsAt? {
         return nil;
     }
     let scale = found.transform.global_scale();
-    let at = util::xyz(found.transform.global_position());
-    let basis = util::basis_from_euler(util::xyz(found.transform.global_rotation_euler()));
+    let at = found.transform.global_position();
+    let euler = found.transform.global_rotation_euler();
+    let shaped = shape_half_extents(found);
     let drawn = render::bounds(found);
-    if drawn != nil && drawn.unwrap().len() == 2 {
-        let box_centre = drawn.unwrap()[0];
-        let half_extents = drawn.unwrap()[1];
+    let pair: [Vec3] = if drawn != nil { drawn.unwrap() } else { [] };
+    let half_extents = if pair.len() == 2 { pair[1] } else { v3(shaped) };
+    let rows = util::basis_from_euler(util::xyz(euler));
+    let half = [half_extents.x * scale.x, half_extents.y * scale.y, half_extents.z * scale.z];
+    if pair.len() == 2 {
+        let box_centre = pair[0];
         // The box is in the node's own space, so its centre turns with it.
-        let offset = [box_centre.x * scale.x, box_centre.y * scale.y, box_centre.z * scale.z];
-        let centre = util::vector_add(at, along(basis, offset));
-        return ExtentsAt { centre: centre, half: [half_extents.x * scale.x, half_extents.y * scale.y, half_extents.z * scale.z], basis: basis };
+        let offset = vec3(box_centre.x * scale.x, box_centre.y * scale.y, box_centre.z * scale.z);
+        let centre = plus(at, along(basis_of(rows), offset));
+        return ExtentsAt { centre: util::xyz(centre), half: half, basis: rows };
     }
-    let half_extents = shape_half_extents(found);
-    ExtentsAt { centre: at, half: [half_extents[0] * scale.x, half_extents[1] * scale.y, half_extents[2] * scale.z], basis: basis }
+    ExtentsAt { centre: util::xyz(at), half: half, basis: rows }
 }
 
 // A vector in a basis's own axes, put into the world's.
-fn along(basis: [[float]], offset: [float]) -> [float] {
-    let out: [float] = [0.0, 0.0, 0.0];
-    for axis in 0..3 {
-        out[axis] = basis[0][axis] * offset[0] + basis[1][axis] * offset[1] + basis[2][axis] * offset[2];
-    }
-    out
+fn along(basis: Basis, offset: Vec3) -> Vec3 {
+    plus(plus(times(basis.x, offset.x), times(basis.y, offset.y)), times(basis.z, offset.z))
 }
 
 // The world axis-aligned half-extents of a box turned by `basis`.
-fn world_half(half_extents: [float], basis: [[float]]) -> [float] {
-    let out = [0.0, 0.0, 0.0];
-    for axis in 0..3 {
-        out[axis] = math::abs(basis[0][axis]) * half_extents[0] + math::abs(basis[1][axis]) * half_extents[1] + math::abs(basis[2][axis]) * half_extents[2];
-    }
-    out
+fn world_half(half_extents: Vec3, basis: Basis) -> Vec3 {
+    along(Basis { x: absolute(basis.x), y: absolute(basis.y), z: absolute(basis.z) }, half_extents)
 }
 
 // An axis-aligned box around the whole set, so the gizmo over many nodes sits
 // where a designer would draw one frame.
 fn set_geometry(state: editor::State) -> Geometry3d? {
-    let lowest = [math::INFINITY, math::INFINITY, math::INFINITY];
-    let highest = [-math::INFINITY, -math::INFINITY, -math::INFINITY];
+    let lowest = vec3(math::INFINITY, math::INFINITY, math::INFINITY);
+    let highest = vec3(-math::INFINITY, -math::INFINITY, -math::INFINITY);
     let found_any = false;
     for row in selection::all(state) {
         let found = extents_at(state, row);
         if found != nil {
-            let box_centre = found.unwrap().centre;
-            let half_extents = found.unwrap().half;
-            let basis = found.unwrap().basis;
+            let extents = found.unwrap();
+            let box_centre = v3(extents.centre);
+            let half_extents = world_half(v3(extents.half), basis_of(extents.basis));
             found_any = true;
-            let half_extents: [float] = world_half(half_extents, basis);
-            for axis in 0..3 {
-                lowest[axis] = math::min(lowest[axis], (box_centre[axis] - half_extents[axis]));
-                highest[axis] = math::max(highest[axis], (box_centre[axis] + half_extents[axis]));
-            }
+            let low = minus(box_centre, half_extents);
+            let high = plus(box_centre, half_extents);
+            lowest = vec3(math::min(lowest.x, low.x), math::min(lowest.y, low.y), math::min(lowest.z, low.z));
+            highest = vec3(math::max(highest.x, high.x), math::max(highest.y, high.y), math::max(highest.z, high.z));
         }
     }
     if !found_any {
         return nil;
     }
-    let center = util::vector_scale(util::vector_add(lowest, highest), 0.5);
-    let half_extents: [float] = util::vector_scale(util::vector_subtract(highest, lowest), 0.5);
-    let pose = render::camera_pose();
-    let eye_x = pose.eye.x;
-    let eye_y = pose.eye.y;
-    let eye_z = pose.eye.z;
-    let distance = util::distance(center, [eye_x, eye_y, eye_z]);
+    let center = times(plus(lowest, highest), 0.5);
+    let half_extents = plus(times(minus(highest, lowest), 0.5), vec3(0.06, 0.06, 0.06));
+    let distance = length(minus(center, render::camera_pose().eye));
     let marker = 0.6 * distance * 0.0144;
-    let min_half_extent = math::min(half_extents[0] + 0.06, math::min(half_extents[1] + 0.06, half_extents[2] + 0.06));
+    let min_half_extent = math::min(half_extents.x, math::min(half_extents.y, half_extents.z));
     Geometry3d {
         center: center,
         // Axis-aligned: a set has no one rotation to align the frame to.
-        basis: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
-        half_extents: [half_extents[0] + 0.06, half_extents[1] + 0.06, half_extents[2] + 0.06],
+        basis: Basis { x: vec3(1.0, 0.0, 0.0), y: vec3(0.0, 1.0, 0.0), z: vec3(0.0, 0.0, 1.0) },
+        half_extents: half_extents,
         ring: math::clamp(min_half_extent * 0.75, marker * 2.5, distance * 0.14),
         marker: marker,
     }
@@ -398,25 +426,17 @@ fn geometry_at(state: editor::State, row: int) -> Geometry3d? {
         return nil;
     }
     let extents = found.unwrap();
-    let centre = extents.centre;
-    let half_extents = extents.half;
-    let basis = extents.basis;
-    let half_x = half_extents[0] + 0.06;
-    let half_y = half_extents[1] + 0.06;
-    let half_z = half_extents[2] + 0.06;
-    let min_half_extent = math::min(half_x, math::min(half_y, half_z));
+    let centre = v3(extents.centre);
+    let half_extents = plus(v3(extents.half), vec3(0.06, 0.06, 0.06));
+    let min_half_extent = math::min(half_extents.x, math::min(half_extents.y, half_extents.z));
     // steadyum: handle size scales with camera distance (constant on
     // screen), rings sit at 75% of the smallest extent.
-    let pose = render::camera_pose();
-    let eye_x = pose.eye.x;
-    let eye_y = pose.eye.y;
-    let eye_z = pose.eye.z;
-    let distance = math::sqrt(((centre[0] - eye_x) * (centre[0] - eye_x) + (centre[1] - eye_y) * (centre[1] - eye_y) + (centre[2] - eye_z) * (centre[2] - eye_z)));
+    let distance = length(minus(centre, render::camera_pose().eye));
     let marker = 0.6 * distance * 0.0144;
     Geometry3d {
         center: centre,
-        basis: basis,
-        half_extents: [half_x, half_y, half_z],
+        basis: basis_of(extents.basis),
+        half_extents: half_extents,
         // The rotation ball tracks the selection but never grows past a
         // fraction of the camera distance (or shrinks below pickability).
         ring: math::clamp(min_half_extent * 0.75, marker * 2.5, distance * 0.14),
@@ -429,19 +449,17 @@ fn geometry_at(state: editor::State, row: int) -> Geometry3d? {
 /// Measured against the gizmo's centre, which is the selected node's own: an
 /// object closer than that is between the camera and what is selected.
 fn took_click_in_front(state: &mut editor::State, camera: Camera, geometry: Geometry3d) -> bool {
-    let hit = render::pick_ray_at(vec3(camera.ray_origin[0], camera.ray_origin[1], camera.ray_origin[2]), vec3(camera.ray_direction[0], camera.ray_direction[1], camera.ray_direction[2]));
+    let origin = v3(camera.ray_origin);
+    let hit = render::pick_ray_at(origin, v3(camera.ray_direction));
     if hit == nil {
         return false;
     }
     let found = hit.unwrap();
-    let delta_x = (geometry.center[0] - camera.ray_origin[0]);
-    let delta_y = (geometry.center[1] - camera.ray_origin[1]);
-    let delta_z = (geometry.center[2] - camera.ray_origin[2]);
     // Clear of the whole gizmo, not merely nearer than its centre: the ground
     // a selected node stands on is nearer than that centre, and taking the
     // click there would cost the drag the handle was pressed for.
-    let reach: any = math::max(geometry.half_extents[0], math::max(geometry.half_extents[1], geometry.half_extents[2])) + geometry.marker;
-    if found.at >= math::sqrt(delta_x * delta_x + delta_y * delta_y + delta_z * delta_z) - reach.as_float() {
+    let reach = largest(geometry.half_extents) + geometry.marker;
+    if found.at >= length(minus(geometry.center, origin)) - reach {
         return false;
     }
     let landed = model::index_of_live(state, found.node);
@@ -458,13 +476,11 @@ fn took_click_in_front(state: &mut editor::State, camera: Camera, geometry: Geom
 
 fn corners(geometry: Geometry3d) -> [Corner] {
     let out: [Corner] = [];
+    let half = geometry.half_extents;
     for sign_x in [-1.0, 1.0] {
         for sign_y in [-1.0, 1.0] {
             for sign_z in [-1.0, 1.0] {
-                out.push(Corner {
-                    point: local_point(geometry, sign_x * geometry.half_extents[0], sign_y * geometry.half_extents[1], sign_z * geometry.half_extents[2]),
-                    signs: [sign_x, sign_y, sign_z],
-                });
+                out.push(Corner { point: local_point(geometry, vec3(sign_x * half.x, sign_y * half.y, sign_z * half.z)), signs: vec3(sign_x, sign_y, sign_z) });
             }
         }
     }
@@ -482,46 +498,54 @@ fn face_axes(axis: int) -> FaceAxes {
     }
 }
 
+// A face's four corners in turn, as signs along its two spanning axes.
+fn face_turn() -> [Vec2] { [vec2(-1.0, -1.0), vec2(1.0, -1.0), vec2(1.0, 1.0), vec2(-1.0, 1.0)] }
+
 fn faces(geometry: Geometry3d) -> [Face] {
     let out: [Face] = [];
+    let half = geometry.half_extents;
     for axis in 0..3 {
         for sign in [-1.0, 1.0] {
-            let offset = [0.0, 0.0, 0.0];
-            offset[axis] = sign * geometry.half_extents[axis];
+            let offset = with_component(vec3(0.0, 0.0, 0.0), axis, sign * component(half, axis));
             let spanning = face_axes(axis);
             let u_axis = spanning.first;
             let v_axis = spanning.second;
-            let quad: [[float]] = [];
-            for uv in [[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]] {
-                let quad_corner = [offset[0], offset[1], offset[2]];
-                quad_corner[u_axis] = quad_corner[u_axis] + uv[0] * geometry.half_extents[u_axis];
-                quad_corner[v_axis] = quad_corner[v_axis] + uv[1] * geometry.half_extents[v_axis];
-                quad.push(local_point(geometry, quad_corner[0], quad_corner[1], quad_corner[2]));
+            let quad: [Vec3] = [];
+            for uv in face_turn() {
+                let quad_corner = shifted(shifted(offset, u_axis, uv.x * component(half, u_axis)), v_axis, uv.y * component(half, v_axis));
+                quad.push(local_point(geometry, quad_corner));
             }
-            out.push(Face { axis: axis, sign: sign, position: local_point(geometry, offset[0], offset[1], offset[2]), quad: quad });
+            out.push(Face { axis: axis, sign: sign, position: local_point(geometry, offset), quad: quad });
         }
     }
     out
 }
 
+// Which way the pointer turns from the edge `from`..`to`, as a cross product.
+fn edge_cross(from: Project, to: Project, pointer_x: float, pointer_y: float) -> float {
+    (to.x - from.x) * (pointer_y - from.y) - (to.y - from.y) * (pointer_x - from.x)
+}
+
 // Point-in-quad (screen space) via consistent cross-product winding.
-fn quad_contains(camera: Camera, quad: [[float]], pointer_x: float, pointer_y: float) -> bool {
-    let points: [[float]] = [];
+fn quad_contains(camera: Camera, quad: [Vec3], pointer_x: float, pointer_y: float) -> bool {
+    let points: [Project] = [];
     for corner in quad {
-        let projected = project(camera, corner);
-        if projected != nil {
-            let screen_x = projected.unwrap().x;
-            let screen_y = projected.unwrap().y;
-            points.push([screen_x, screen_y]);
-        } else {
+        let projected = project_at(camera, corner);
+        if projected == nil {
             return false;
         }
+        points.push(projected.unwrap());
     }
+    // Each corner pairs with the one before it, the first with the last.
+    let last = points.get(points.len() - 1);
+    if last == nil {
+        return false;
+    }
+    let previous = last.unwrap();
     let sign: bool? = nil;
-    for edge in 0..4 {
-        let from = points[edge];
-        let to = points[(edge + 1) % 4];
-        let cross = (to[0] - from[0]) * (pointer_y - from[1]) - (to[1] - from[1]) * (pointer_x - from[0]);
+    for at in points {
+        let cross = edge_cross(previous, at, pointer_x, pointer_y);
+        previous = at;
         if math::abs(cross) > 1e-6 {
             let positive = cross > 0.0;
             if sign == nil {
@@ -538,45 +562,39 @@ fn quad_contains(camera: Camera, quad: [[float]], pointer_x: float, pointer_y: f
 }
 
 // The small floating rectangle at a face's center (scale along the normal).
-fn face_rect_points(geometry: Geometry3d, face: Face) -> [[float]] {
+fn face_rect_points(geometry: Geometry3d, face: Face) -> [Vec3] {
     let spanning = face_axes(face.axis);
     let u_axis = spanning.first;
     let v_axis = spanning.second;
     let half = geometry.marker * 0.9;
-    let out: [[float]] = [];
-    for uv in [[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]] {
-        let corner = [0.0, 0.0, 0.0];
-        // Float slightly off the face so it never z-fights the surface.
-        corner[face.axis] = face.sign * (geometry.half_extents[face.axis] + geometry.marker * 0.25);
-        corner[u_axis] = corner[u_axis] + uv[0] * half;
-        corner[v_axis] = corner[v_axis] + uv[1] * half;
-        out.push(local_point(geometry, corner[0], corner[1], corner[2]));
+    // Float slightly off the face so it never z-fights the surface.
+    let centre = with_component(vec3(0.0, 0.0, 0.0), face.axis, face.sign * (component(geometry.half_extents, face.axis) + geometry.marker * 0.25));
+    let out: [Vec3] = [];
+    for uv in face_turn() {
+        out.push(local_point(geometry, shifted(shifted(centre, u_axis, uv.x * half), v_axis, uv.y * half)));
     }
     out
 }
 
-fn ring_point(geometry: Geometry3d, axis: int, turn: float) -> [float] {
+fn ring_point(geometry: Geometry3d, axis: int, turn: float) -> Vec3 {
     let angle = turn * math::PI * 2.0;
-    let offset = [0.0, 0.0, 0.0];
-    offset[(axis + 1) % 3] = math::cos(angle) * geometry.ring;
-    offset[(axis + 2) % 3] = math::sin(angle) * geometry.ring;
-    local_point(geometry, offset[0], offset[1], offset[2])
+    let offset = with_component(vec3(0.0, 0.0, 0.0), (axis + 1) % 3, math::cos(angle) * geometry.ring);
+    local_point(geometry, with_component(offset, (axis + 2) % 3, math::sin(angle) * geometry.ring))
 }
 
-fn face_normal(geometry: Geometry3d, face: Face) -> [float] {
-    util::vector_scale(geometry.basis[face.axis], face.sign)
+fn face_normal(geometry: Geometry3d, face: Face) -> Vec3 {
+    times(axis_of(geometry.basis, face.axis), face.sign)
 }
 
 fn face_front_facing(camera: Camera, geometry: Geometry3d, face: Face) -> bool {
-    util::vector_dot(face_normal(geometry, face), util::vector_subtract(camera.eye, face.position)) > 0.0
+    dot(face_normal(geometry, face), minus(v3(camera.eye), face.position)) > 0.0
 }
 
-fn near(camera: Camera, point: [float], pointer_x: float, pointer_y: float, radius: float) -> bool {
-    let projected = project(camera, point);
+fn near(camera: Camera, point: Vec3, pointer_x: float, pointer_y: float, radius: float) -> bool {
+    let projected = project_at(camera, point);
     if projected != nil {
-        let screen_x = projected.unwrap().x;
-        let screen_y = projected.unwrap().y;
-        (screen_x - pointer_x) * (screen_x - pointer_x) + (screen_y - pointer_y) * (screen_y - pointer_y) < radius * radius
+        let screen = projected.unwrap();
+        (screen.x - pointer_x) * (screen.x - pointer_x) + (screen.y - pointer_y) * (screen.y - pointer_y) < radius * radius
     } else {
         false
     }
@@ -617,27 +635,30 @@ fn hit_test(state: editor::State, camera: Camera, geometry: Geometry3d, pointer_
     // Face-center scale rects and corner brackets: only front-facing /
     // generous radii so the hotspot is at least as big as the visual.
     let all_faces = faces(geometry);
-    for index in 0..all_faces.len() {
-        let face = all_faces[index];
+    let index = 0;
+    for face in all_faces {
         if rects && face_front_facing(camera, geometry, face) {
             if quad_contains(camera, face_rect_points(geometry, face), pointer_x, pointer_y) || near(camera, face.position, pointer_x, pointer_y, reach(state, 16.0)) {
                 return part(FACERECT, index, face.axis, face.sign);
             }
         }
+        index += 1;
     }
-    let all_corners = corners(geometry);
-    for index in 0..all_corners.len() {
-        if handles && near(camera, all_corners[index].point, pointer_x, pointer_y, reach(state, 18.0)) {
+    index = 0;
+    for corner in corners(geometry) {
+        if handles && near(camera, corner.point, pointer_x, pointer_y, reach(state, 18.0)) {
             return part(gizmo_parts::HANDLE, index);
         }
+        index += 1;
     }
     // Face surfaces (plane translate): only the faces looking at the
     // camera; front faces tile the silhouette, so the hit is unambiguous.
-    for index in 0..all_faces.len() {
-        let face = all_faces[index];
+    index = 0;
+    for face in all_faces {
         if surfaces && face_front_facing(camera, geometry, face) && quad_contains(camera, face.quad, pointer_x, pointer_y) {
             return part(gizmo_parts::FACE, index, face.axis, face.sign);
         }
+        index += 1;
     }
     nil
 }
@@ -646,47 +667,48 @@ fn hit_test(state: editor::State, camera: Camera, geometry: Geometry3d, pointer_
 const STROKE_WIDTH: float = 4.2;
 
 // One segment onto `out`, as `render::draw_lines_3d` takes it.
-fn line(out: [render::Line3d], from: [float], to: [float], color: [float], width: float, on_top: bool) {
-    out.push(render::Line3d { from: vec3(from[0], from[1], from[2]), to: vec3(to[0], to[1], to[2]), color: util::as_color(color), width: width, on_top: on_top });
+fn line(out: [render::Line3d], from: Vec3, to: Vec3, color: [float], width: float, on_top: bool) {
+    out.push(render::Line3d { from: from, to: to, color: util::as_color(color), width: width, on_top: on_top });
 }
 
 // Corner marker in steadyum's open-bracket style: of the mini-cube's 12
 // edges, draw only those with at least one outward face (faces whose sign
 // matches the handle's corner sign), leaving an open bracket.
-fn draw_handle_marker(out: [render::Line3d], geometry: Geometry3d, signs: [float], half: float, color: [float]) {
+fn draw_handle_marker(out: [render::Line3d], geometry: Geometry3d, signs: Vec3, half: float, color: [float]) {
     // Corner offset in the box's local frame.
-    let base = [signs[0] * geometry.half_extents[0], signs[1] * geometry.half_extents[1], signs[2] * geometry.half_extents[2]];
+    let extents = geometry.half_extents;
+    let base = vec3(signs.x * extents.x, signs.y * extents.y, signs.z * extents.z);
     for axis in 0..3 {
         let spanning = face_axes(axis);
         let first_axis = spanning.first;
         let second_axis = spanning.second;
         for first_sign in [-1.0, 1.0] {
             for second_sign in [-1.0, 1.0] {
-                let first_inner = first_sign == -signs[first_axis];
-                let second_inner = second_sign == -signs[second_axis];
+                let first_inner = first_sign == -component(signs, first_axis);
+                let second_inner = second_sign == -component(signs, second_axis);
                 if !(first_inner && second_inner) {
-                    let from = [base[0], base[1], base[2]];
-                    let to = [base[0], base[1], base[2]];
-                    from[axis] = from[axis] - half;
-                    to[axis] = to[axis] + half;
-                    from[first_axis] = from[first_axis] + first_sign * half;
-                    to[first_axis] = to[first_axis] + first_sign * half;
-                    from[second_axis] = from[second_axis] + second_sign * half;
-                    to[second_axis] = to[second_axis] + second_sign * half;
-                    line(out, local_point(geometry, from[0], from[1], from[2]), local_point(geometry, to[0], to[1], to[2]), color, STROKE_WIDTH, false);
+                    let from = shifted(shifted(shifted(base, axis, -half), first_axis, first_sign * half), second_axis, second_sign * half);
+                    let to = shifted(shifted(shifted(base, axis, half), first_axis, first_sign * half), second_axis, second_sign * half);
+                    line(out, local_point(geometry, from), local_point(geometry, to), color, STROKE_WIDTH, false);
                 }
             }
         }
     }
 }
 
-// Which gizmo part is "hot" (dragged part wins over hover).
-fn hot_is(hot: Part?, kind: str) -> bool {
-    if hot != nil {
-        let part = hot.unwrap();
-        part.kind == kind
-    } else {
-        false
+// The "hot" part (dragged part wins over hover), or one of no kind.
+fn hot_or_none(hot: Part?) -> Part { hot.or(part("")) }
+
+// A closed loop through `points`, the last joined back to the first.
+fn outline(out: [render::Line3d], points: [Vec3], color: [float]) {
+    let last = points.get(points.len() - 1);
+    if last == nil {
+        return;
+    }
+    let previous = last.unwrap();
+    for point in points {
+        line(out, previous, point, color, STROKE_WIDTH, false);
+        previous = point;
     }
 }
 
@@ -719,40 +741,25 @@ pub fn draw(state: &mut editor::State) {
     let out: [render::Line3d] = [];
     draw_edges(out, geometry, hot);
     let all_corners = if offers(state.tool, gizmo_parts::HANDLE) { corners(geometry) } else { [] };
-    for index in 0..all_corners.len() {
-        let corner = all_corners[index];
-        let hot_handle = if hot != nil {
-            let part = hot.unwrap();
-            part.kind == gizmo_parts::HANDLE && part.index == index
-        } else {
-            false
-        };
-        draw_handle_marker(out, geometry, corner.signs, geometry.marker, if hot_handle { viewport::hover_color() } else { viewport::orange() });
+    let index = 0;
+    for corner in all_corners {
+        let shown = hot_or_none(hot);
+        let color = if shown.kind == gizmo_parts::HANDLE && shown.index == index { viewport::hover_color() } else { viewport::orange() };
+        draw_handle_marker(out, geometry, corner.signs, geometry.marker, color);
+        index += 1;
     }
     // Face-center scale rectangles (drag = scale along the face normal).
     let all_faces = if offers(state.tool, FACERECT) { faces(geometry) } else { [] };
-    for index in 0..all_faces.len() {
-        let face = all_faces[index];
-        let hot_rect = if hot != nil {
-            let part = hot.unwrap();
-            part.kind == FACERECT && part.index == index
-        } else {
-            false
-        };
-        let color = if hot_rect { viewport::hover_color() } else { viewport::orange() };
-        let points = face_rect_points(geometry, face);
-        for side in 0..4 {
-            line(out, points[side], points[(side + 1) % 4], color, STROKE_WIDTH, false);
-        }
+    index = 0;
+    for face in all_faces {
+        let shown = hot_or_none(hot);
+        let color = if shown.kind == FACERECT && shown.index == index { viewport::hover_color() } else { viewport::orange() };
+        outline(out, face_rect_points(geometry, face), color);
+        index += 1;
     }
     for axis in 0..(if offers(state.tool, gizmo_parts::RING) { 3 } else { 0 }) {
-        let hot_ring = if hot != nil {
-            let part = hot.unwrap();
-            part.kind == gizmo_parts::RING && part.axis == axis
-        } else {
-            false
-        };
-        let color = if hot_ring { viewport::hover_color() } else { viewport::orange() };
+        let shown = hot_or_none(hot);
+        let color = if shown.kind == gizmo_parts::RING && shown.axis == axis { viewport::hover_color() } else { viewport::orange() };
         let previous = ring_point(geometry, axis, 0.0);
         for step in 1..49 {
             let next = ring_point(geometry, axis, (step as float) / 48.0);
@@ -769,7 +776,7 @@ pub fn draw(state: &mut editor::State) {
 // face when its fixed position on the face's normal axis matches the face's sign.
 fn draw_edges(out: [render::Line3d], geometry: Geometry3d, hot: Part?) {
     let half_extents = geometry.half_extents;
-    let hot_face = if hot_is(hot, gizmo_parts::FACE) { hot } else { nil };
+    let hot_face = if hot_or_none(hot).kind == gizmo_parts::FACE { hot } else { nil };
     for axis in 0..3 {
         let spanning = face_axes(axis);
         let first_axis = spanning.first;
@@ -785,15 +792,9 @@ fn draw_edges(out: [render::Line3d], geometry: Geometry3d, hot: Part?) {
                         color = viewport::hover_color();
                     }
                 }
-                let start_offset = [0.0, 0.0, 0.0];
-                let end_offset = [0.0, 0.0, 0.0];
-                start_offset[axis] = -half_extents[axis];
-                end_offset[axis] = half_extents[axis];
-                for edge_end in [start_offset, end_offset] {
-                    edge_end[first_axis] = first_sign * half_extents[first_axis];
-                    edge_end[second_axis] = second_sign * half_extents[second_axis];
-                }
-                line(out, local_point(geometry, start_offset[0], start_offset[1], start_offset[2]), local_point(geometry, end_offset[0], end_offset[1], end_offset[2]), color, STROKE_WIDTH, false);
+                let across = with_component(with_component(vec3(0.0, 0.0, 0.0), first_axis, first_sign * component(half_extents, first_axis)), second_axis, second_sign * component(half_extents, second_axis));
+                let reach = component(half_extents, axis);
+                line(out, local_point(geometry, with_component(across, axis, -reach)), local_point(geometry, with_component(across, axis, reach)), color, STROKE_WIDTH, false);
             }
         }
     }
@@ -802,19 +803,7 @@ fn draw_edges(out: [render::Line3d], geometry: Geometry3d, hot: Part?) {
 // What the drawn lines follow from, as plain values so `==` compares them.
 fn drawn_key(tool: str, geometry: Geometry3d, hot: Part?) -> [any] {
     let out: [any] = [tool];
-    for value in geometry.center {
-        out.push(value);
-    }
-    for value in geometry.half_extents {
-        out.push(value);
-    }
-    for row in geometry.basis {
-        for value in row {
-            out.push(value);
-        }
-    }
-    out.push(geometry.ring);
-    out.push(geometry.marker);
+    push_geometry(out, geometry);
     for value in viewport::orange() {
         out.push(value);
     }
@@ -834,15 +823,13 @@ fn drawn_key(tool: str, geometry: Geometry3d, hot: Part?) -> [any] {
 }
 
 // Screen direction (design px per world unit) of a world direction at a point.
-fn screen_direction(camera: Camera, center: [float], direction: [float]) -> [float]? {
-    let projected_centre = project(camera, center);
-    let projected_tip = project(camera, util::vector_add(center, direction));
+fn screen_direction(camera: Camera, center: Vec3, direction: Vec3) -> Vec2? {
+    let projected_centre = project_at(camera, center);
+    let projected_tip = project_at(camera, plus(center, direction));
     if projected_centre != nil && projected_tip != nil {
-        let centre_x = projected_centre.unwrap().x;
-        let centre_y = projected_centre.unwrap().y;
-        let tip_x = projected_tip.unwrap().x;
-        let tip_y = projected_tip.unwrap().y;
-        [tip_x - centre_x, tip_y - centre_y]
+        let centre = projected_centre.unwrap();
+        let tip = projected_tip.unwrap();
+        vec2(tip.x - centre.x, tip.y - centre.y)
     } else {
         nil
     }
@@ -852,19 +839,23 @@ fn screen_direction(camera: Camera, center: [float], direction: [float]) -> [flo
 // node whose origin sits off screen is still on screen.
 fn rows_in_box(state: editor::State, camera: Camera, start_x: float, start_y: float, end_x: float, end_y: float) -> [int] {
     let low_x = math::min(start_x, end_x);
-    let high_x: any = math::max(start_x, end_x);
+    let high_x = math::max(start_x, end_x);
     let low_y = math::min(start_y, end_y);
-    let high_y: any = math::max(start_y, end_y);
+    let high_y = math::max(start_y, end_y);
     let out: [int] = [];
-    for row in 0..state.nodes.len() {
-        if selection::is_locked(state, row) || !state.nodes[row].visible() {
+    let row = -1;
+    for node in state.nodes {
+        row += 1;
+        // A row whose node was freed has no box to select.
+        if !node.is_valid() || !node.visible() || selection::is_locked(state, row) {
             continue;
         }
         let found = extents_at(state, row);
         if found != nil {
-            let box_centre = found.unwrap().centre;
-            let half_extents = found.unwrap().half;
-            let basis = found.unwrap().basis;
+            let extents = found.unwrap();
+            let box_centre = v3(extents.centre);
+            let half_extents = v3(extents.half);
+            let basis = basis_of(extents.basis);
             let box_left = math::INFINITY;
             let box_top = math::INFINITY;
             let box_right = -math::INFINITY;
@@ -873,21 +864,20 @@ fn rows_in_box(state: editor::State, camera: Camera, start_x: float, start_y: fl
             for sign_x in [-1.0, 1.0] {
                 for sign_y in [-1.0, 1.0] {
                     for sign_z in [-1.0, 1.0] {
-                        let corner = util::vector_add(box_centre, along(basis, [sign_x * half_extents[0], sign_y * half_extents[1], sign_z * half_extents[2]]));
-                        let at = project(camera, corner);
+                        let corner = plus(box_centre, along(basis, vec3(sign_x * half_extents.x, sign_y * half_extents.y, sign_z * half_extents.z)));
+                        let at = project_at(camera, corner);
                         if at != nil {
-                            let screen_x = at.unwrap().x;
-                            let screen_y = at.unwrap().y;
+                            let screen = at.unwrap();
                             seen = true;
-                            box_left = math::min(box_left, screen_x);
-                            box_top = math::min(box_top, screen_y);
-                            box_right = math::max(box_right, screen_x);
-                            box_bottom = math::max(box_bottom, screen_y);
+                            box_left = math::min(box_left, screen.x);
+                            box_top = math::min(box_top, screen.y);
+                            box_right = math::max(box_right, screen.x);
+                            box_bottom = math::max(box_bottom, screen.y);
                         }
                     }
                 }
             }
-            if seen && box_left <= high_x.as_float() && box_right >= low_x && box_top <= high_y.as_float() && box_bottom >= low_y {
+            if seen && box_left <= high_x && box_right >= low_x && box_top <= high_y && box_bottom >= low_y {
                 out.push(row);
             }
         }
@@ -908,39 +898,42 @@ pub fn fill_marquee(state: editor::State) {
     let filled = scene::root().get_node(MARQUEE);
     if filled.is_valid() {
         filled.set_visible(state.viewport_live && (width >= 2.0 || height >= 2.0));
-        filled.widget.x = math::min(marquee.start_x, marquee.end_x);
-        filled.widget.y = math::min(marquee.start_y, marquee.end_y);
-        filled.widget.width = width;
-        filled.widget.height = height;
+        let left = math::min(marquee.start_x, marquee.end_x);
+        let top = math::min(marquee.start_y, marquee.end_y);
+        if !filled.patch_component(components::WIDGET, { X: left, Y: top, layout_fields::WIDTH: width, layout_fields::HEIGHT: height }) {
+            return;
+        }
     }
 }
 
 const MARQUEE: str = "Editor/Marquee";
 
 fn start_gizmo_drag(state: &mut editor::State, camera: Camera, geometry: Geometry3d, part: Part, pointer_x: float, pointer_y: float) {
-    history::record(state, "{part.kind} handle");
     let found = model::selected_node(state);
+    if !found.is_valid() {
+        log::warn("gizmo: a {part.kind} handle pressed with no selected node");
+        return;
+    }
     let position = found.transform.position;
     let scale = found.transform.scale;
-    let rotation = model::transform_part(found, animation::PROPERTY_ROTATION_EULER, [0.0, 0.0, 0.0]);
-    let screen_centre = project(camera, geometry.center).or(Project { x: 0.0, y: 0.0 });
-    let centre_x = screen_centre.x;
-    let centre_y = screen_centre.y;
+    let rotation = v3(model::transform_part(found, animation::PROPERTY_ROTATION_EULER, [0.0, 0.0, 0.0]));
+    history::record(state, "{part.kind} handle");
+    let screen_centre = project_at(camera, geometry.center).or(Project { x: 0.0, y: 0.0 });
     let axis = part.axis.or(0);
     let drag = Drag {
         part: part,
         // Every selected root's pose at the start, so each frame applies one
         // delta to where the drag began rather than to where it got to.
         set: selection::snapshot(state),
-        pivot: geometry.center,
+        pivot: util::xyz(geometry.center),
         position: util::xyz(position),
         scale: util::xyz(scale),
-        rotation: [rotation[0], rotation[1], rotation[2]],
-        basis: geometry.basis,
+        rotation: util::xyz(rotation),
+        basis: basis_rows(geometry.basis),
         mouse: [pointer_x, pointer_y],
-        center: [centre_x, centre_y],
-        extent: geometry.half_extents[axis],
-        world_center: [geometry.center[0], geometry.center[1], geometry.center[2]],
+        center: [screen_centre.x, screen_centre.y],
+        extent: component(geometry.half_extents, axis),
+        world_center: util::xyz(geometry.center),
         plane_normal: [0.0, 0.0, 1.0],
         plane_point: [0.0, 0.0, 0.0],
         anchor: nil,
@@ -950,49 +943,54 @@ fn start_gizmo_drag(state: &mut editor::State, camera: Camera, geometry: Geometr
     };
     if part.kind == gizmo_parts::FACE {
         // Anchor: where the mouse ray first hits the face's plane.
-        let normal = util::vector_scale(geometry.basis[part.axis.or(0)], part.sign.or(1.0));
+        let normal = util::xyz(times(axis_of(geometry.basis, axis), part.sign.or(1.0)));
         drag.plane_normal = normal;
-        drag.plane_point = [geometry.center[0], geometry.center[1], geometry.center[2]];
+        drag.plane_point = util::xyz(geometry.center);
         drag.anchor = ray_plane(camera, drag.plane_point, normal);
     }
     state.gizmo.drag = drag;
 }
 
 fn apply_gizmo_drag(state: &mut editor::State, camera: Camera, pointer_x: float, pointer_y: float) {
-    let drag = state.gizmo.drag.unwrap();
+    let dragging = state.gizmo.drag;
+    if dragging == nil {
+        return;
+    }
+    let drag = dragging.unwrap();
     if drag.set.len() == 0 {
         return;
     }
+    let mouse = v2(drag.mouse);
+    let center = v2(drag.center);
     if drag.part.kind == gizmo_parts::HANDLE {
         // Uniform scale by radial distance from the projected center.
-        let start_distance = math::max(8.0, math::sqrt(((drag.mouse[0] - drag.center[0]) * (drag.mouse[0] - drag.center[0]) + (drag.mouse[1] - drag.center[1]) * (drag.mouse[1] - drag.center[1]))));
-        let current_distance = math::sqrt((pointer_x - drag.center[0]) * (pointer_x - drag.center[0]) + (pointer_y - drag.center[1]) * (pointer_y - drag.center[1]));
+        let start_distance = math::max(8.0, math::sqrt(((mouse.x - center.x) * (mouse.x - center.x) + (mouse.y - center.y) * (mouse.y - center.y))));
+        let current_distance = math::sqrt((pointer_x - center.x) * (pointer_x - center.x) + (pointer_y - center.y) * (pointer_y - center.y));
         let factor = math::clamp(current_distance / start_distance, 0.05, 20.0);
         selection::scale_by(state, drag.set, [factor, factor, factor], drag.pivot);
     } else if drag.part.kind == gizmo_parts::RING {
         // Screen-angle delta around the projected center, applied about the
         // node's LOCAL axis (the rings rotate with the object), signed by
         // whether that axis points toward the camera.
-        let start_angle = math::atan2((drag.mouse[1] - drag.center[1]), drag.mouse[0] - drag.center[0]);
-        let current_angle = math::atan2(pointer_y - drag.center[1], pointer_x - drag.center[0]);
-        let axis_direction = drag.basis[drag.part.axis.or(0)];
-        let toward = util::vector_dot(axis_direction, util::vector_subtract(camera.eye, drag.world_center));
+        let start_angle = math::atan2((mouse.y - center.y), mouse.x - center.x);
+        let current_angle = math::atan2(pointer_y - center.y, pointer_x - center.x);
+        let axis_direction = axis_of(basis_of(drag.basis), drag.part.axis.or(0));
+        let toward = dot(axis_direction, minus(v3(camera.eye), v3(drag.world_center)));
         let delta = (current_angle - start_angle) * (if toward >= 0.0 { -1.0 } else { 1.0 });
         selection::rotate_by(state, drag.set, drag.part.axis.or(0), delta, drag.pivot);
     } else if drag.part.kind == FACERECT {
         // Scale along the face's (rotated) normal: mouse movement projected
         // onto its screen direction, converted to world units.
         let axis = drag.part.axis.or(0);
-        let screen = screen_direction(camera, drag.world_center, drag.basis[axis]);
+        let screen = screen_direction(camera, v3(drag.world_center), axis_of(basis_of(drag.basis), axis));
         if screen != nil {
             let direction = screen.unwrap();
-            let length_squared = direction[0] * direction[0] + direction[1] * direction[1];
+            let length_squared = direction.x * direction.x + direction.y * direction.y;
             if length_squared > 1e-6 {
-                let moved = ((pointer_x - drag.mouse[0]) * direction[0] + (pointer_y - drag.mouse[1]) * direction[1]) / length_squared;
+                let moved = ((pointer_x - mouse.x) * direction.x + (pointer_y - mouse.y) * direction.y) / length_squared;
                 let start_extent = math::max(drag.extent, 1e-3);
                 let factor = math::clamp((start_extent + moved * drag.part.sign.or(1.0)) / start_extent, 0.05, 20.0);
-                let factors = [1.0, 1.0, 1.0];
-                factors[axis] = factor;
+                let factors = util::xyz(with_component(vec3(1.0, 1.0, 1.0), axis, factor));
                 selection::scale_by(state, drag.set, factors, drag.pivot);
             }
         }
@@ -1115,7 +1113,7 @@ fn press(state: &mut editor::State, camera: Camera, geometry: Geometry3d?, point
 // What the ray meets, asked of the engine: it holds the geometry, and every
 // shape including a mesh has bounds. Nothing under the pointer starts a marquee.
 fn pick(state: &mut editor::State, camera: Camera, pointer_x: float, pointer_y: float) {
-    let hit = render::pick_ray_at(vec3(camera.ray_origin[0], camera.ray_origin[1], camera.ray_origin[2]), vec3(camera.ray_direction[0], camera.ray_direction[1], camera.ray_direction[2]));
+    let hit = render::pick_ray_at(v3(camera.ray_origin), v3(camera.ray_direction));
     let landed: int? = nil;
     if hit != nil {
         landed = model::index_of_live(state, hit.unwrap().node);
@@ -1192,8 +1190,9 @@ fn rail_move(camera: Camera, delta_x: float, delta_y: float) -> [float] {
     if input::key_down(input::KEY_SHIFT) {
         return [0.0, (-delta_y) * camera.world_per_pixel, 0.0];
     }
-    let flat_heading = util::vector_normalise([camera.forward[0], 0.0, camera.forward[2]]);
-    let flat = flat_heading.direction;
-    let moved = util::vector_add(util::vector_scale(camera.right, delta_x * camera.world_per_pixel), util::vector_scale(flat, (-delta_y) * camera.world_per_pixel));
-    [moved[0], 0.0, moved[2]]
+    let forward = v3(camera.forward);
+    let flat = v3(util::vector_normalise([forward.x, 0.0, forward.z]).direction);
+    let moved = plus(times(v3(camera.right), delta_x * camera.world_per_pixel), times(flat, (-delta_y) * camera.world_per_pixel));
+    let along_ground = [moved.x, 0.0, moved.z];
+    along_ground
 }

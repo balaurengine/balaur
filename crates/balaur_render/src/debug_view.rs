@@ -7,7 +7,7 @@
 
 use anyhow::anyhow;
 use balaur_core::Engine;
-use balaur_script::Module;
+use balaur_script::{Effect, Module};
 
 use crate::shaders;
 
@@ -96,12 +96,14 @@ pub(crate) fn install_debug_view_api(m: &mut Module<Engine>) {
         }
         eng.insert_resource(ChannelView { channel });
         Ok(())
-    });
+    })
+    .effect(Effect::Draws);
     m.function(DEBUG_VIEW, |eng: &Engine, ()| {
         Ok(eng
             .try_resource::<ChannelView>()
             .map_or_else(String::new, |view| view.borrow().channel.clone()))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(DEBUG_VIEWS, |_eng: &Engine, ()| {
         Ok(balaur_script::Value::List(
             shaders::CHANNELS
@@ -109,7 +111,8 @@ pub(crate) fn install_debug_view_api(m: &mut Module<Engine>) {
                 .map(|c| balaur_script::Value::Str((*c).to_string()))
                 .collect(),
         ))
-    });
+    })
+    .effect(Effect::Reads);
     // Draw the value the shader's `line` computes, for every pixel that
     // reaches it. A line of 0 puts the picture back.
     m.function(
@@ -124,5 +127,6 @@ pub(crate) fn install_debug_view_api(m: &mut Module<Engine>) {
             balaur_core::assets::invalidate(eng);
             Ok(())
         },
-    );
+    )
+    .effect(Effect::Draws);
 }

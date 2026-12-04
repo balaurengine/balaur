@@ -1,8 +1,11 @@
-use crate::ast::{BinOp, Block, Expr, ExprKind, Part, Pos, Stmt, StmtKind, UnOp};
-use crate::vocabulary::words::host_calls;
+use crate::HostEffect;
+use crate::ast::{BinOp, Block, Expr, ExprKind, Part, Pos, Program, Stmt, StmtKind, Ty, UnOp};
+use crate::vocabulary::words::{hooks, host_calls};
+pub(crate) mod effects;
 mod facts;
 #[cfg(test)]
 mod tests;
+use effects::Need;
 use facts::{State, Term};
 
 const OPTIONAL_UNWRAP: &str = "optional-unwrap";
@@ -30,7 +33,7 @@ pub struct ScriptLint {
     pub code: &'static str,
     /// The operation fails on every path that reaches this site.
     pub definite: bool,
-    pub message: &'static str,
+    pub message: std::borrow::Cow<'static, str>,
 }
 
 impl ScriptLint {
@@ -40,7 +43,7 @@ impl ScriptLint {
         if self.definite {
             format!("will fail here: {}", self.message)
         } else {
-            self.message.to_owned()
+            self.message.to_string()
         }
     }
 }
@@ -68,8 +71,16 @@ pub(crate) enum Site {
     NodeValid,
     NodePresence,
     LiveNodeRead,
+    /// A node read: it needs a handle that is not nil, and proves nothing more.
+    NodeRead,
     FreeNode,
     NodeMethod,
+    /// A node method with effects the checker cannot name.
+    NodeCall,
+    /// A host call that may free nodes but runs no script.
+    HostFrees,
+    /// A host call whose node is live.
+    LiveResult,
     NodeComponent,
     CheckedResult,
     Read,
@@ -79,38 +90,59 @@ pub(crate) enum Site {
 #[derive(Default)]
 pub(crate) struct Sites {
     pub checks: rustc_hash::FxHashSet<(Pos, Site)>,
+    /// The script function or method a call at this place resolves to.
+    pub callees: rustc_hash::FxHashMap<Pos, String>,
     pub constants: rustc_hash::FxHashMap<Pos, Expr>,
-    pub loop_writes: rustc_hash::FxHashMap<Pos, Vec<String>>,
 }
 
-pub(crate) fn node_method(name: &str) -> Option<Site> {
+/// What the checker does at a call of the host's node method `name`. Every
+/// one but `is_valid` ends the call on a nil handle, and one with a `live`
+/// receiver ends it on a freed handle too.
+pub(crate) fn node_sites(name: &str, effect: HostEffect, live: bool) -> Vec<Site> {
     match name {
-        host_calls::IS_VALID => Some(Site::NodeValid),
-        host_calls::HAS_COMPONENT | host_calls::HAS_TAG => Some(Site::NodePresence),
-        host_calls::VISIBLE => Some(Site::LiveNodeRead),
-        host_calls::FREE => Some(Site::FreeNode),
-        host_calls::PATCH_COMPONENT => Some(Site::CheckedResult),
-        host_calls::SET_VISIBLE | host_calls::SET_NAME => Some(Site::NodeMethod),
-        _ => None,
+        host_calls::IS_VALID => return vec![Site::NodeValid, Site::Read],
+        host_calls::HAS_COMPONENT | host_calls::HAS_TAG => {
+            return vec![Site::NodePresence, Site::Read, Site::NodeRead];
+        }
+        host_calls::FREE => return vec![Site::FreeNode, Site::NodeRead],
+        host_calls::PATCH_COMPONENT => return vec![Site::CheckedResult, Site::NodeMethod],
+        _ => {}
+    }
+    if !live {
+        return [Some(Site::NodeRead), effect_site(effect)]
+            .into_iter()
+            .flatten()
+            .collect();
+    }
+    match effect {
+        HostEffect::Reads | HostEffect::External => vec![Site::LiveNodeRead, Site::Read],
+        HostEffect::Draws | HostEffect::Changes => vec![Site::NodeMethod],
+        HostEffect::Frees => vec![Site::NodeCall, Site::HostFrees],
+        HostEffect::Calls => vec![Site::NodeCall],
     }
 }
 
-pub(crate) fn reads_node(name: &str) -> bool {
-    matches!(
-        name,
-        host_calls::CHILDREN
-            | host_calls::GET_NODE
-            | host_calls::HAS_COMPONENT
-            | host_calls::HAS_TAG
-            | host_calls::NAME
-            | host_calls::PARENT
-            | host_calls::PATH
-            | host_calls::VISIBLE
-            | host_calls::VISIBLE_IN_TREE
-    )
+/// What a host call with `effect` keeps: none means it forgets everything.
+pub(crate) fn effect_site(effect: HostEffect) -> Option<Site> {
+    match effect {
+        HostEffect::Reads | HostEffect::External | HostEffect::Draws | HostEffect::Changes => {
+            Some(Site::Read)
+        }
+        HostEffect::Frees => Some(Site::HostFrees),
+        HostEffect::Calls => None,
+    }
 }
 
-pub(crate) fn check(src: &str, rules: &[String], sites: &Sites) -> Vec<ScriptLint> {
+/// `class` is the script class the file declares, named after it.
+pub(crate) fn check(
+    src: &str,
+    rules: &[String],
+    sites: &Sites,
+    class: &str,
+    effects: &rustc_hash::FxHashMap<String, effects::Effects>,
+    needs: &rustc_hash::FxHashMap<String, Vec<(usize, Need)>>,
+    scenes: Option<&[crate::BoundScene]>,
+) -> Vec<ScriptLint> {
     let Ok(program) = crate::parse::parse(src) else {
         return vec![];
     };
@@ -118,9 +150,29 @@ pub(crate) fn check(src: &str, rules: &[String], sites: &Sites) -> Vec<ScriptLin
         sites,
         rules,
         found: vec![],
+        self_node: false,
+        effects,
+        needs,
+        scenes: scenes.filter(|scenes| !scenes.is_empty()),
+        quiet: 0,
+        loops: vec![],
     };
+    let script = sits_on_a_node(&program, class);
     for function in &program.fns {
-        check.block(&function.body, &mut State::default());
+        check.self_node = script && function.owner.as_deref() == Some(class);
+        let mut state = State::default();
+        if check.self_node {
+            state.pin_self_node();
+            state.trust_scene();
+        }
+        for (at, need) in needs.get(&function.key()).into_iter().flatten() {
+            let param = Term::Name(function.params[*at].name.clone());
+            match need {
+                Need::Set => state.assume_present(param, true),
+                Need::Live => state.assume_valid(param, true),
+            }
+        }
+        check.block(&function.body, &mut state);
     }
     let mut found = std::mem::take(&mut check.found);
     for (line, text) in (1u32..).zip(src.lines()) {
@@ -136,7 +188,7 @@ pub(crate) fn check(src: &str, rules: &[String], sites: &Sites) -> Vec<ScriptLin
                 pos,
                 code: STALE_EXPECTATION,
                 definite: false,
-                message: "expected a script lint rule ID followed by a reason",
+                message: "expected a script lint rule ID followed by a reason".into(),
             });
         } else if check.enabled(rule) {
             let before = found.len();
@@ -146,7 +198,7 @@ pub(crate) fn check(src: &str, rules: &[String], sites: &Sites) -> Vec<ScriptLin
                     pos,
                     code: STALE_EXPECTATION,
                     definite: false,
-                    message: "the expected lint did not fire on the following line",
+                    message: "the expected lint did not fire on the following line".into(),
                 });
             }
         }
@@ -154,6 +206,83 @@ pub(crate) fn check(src: &str, rules: &[String], sites: &Sites) -> Vec<ScriptLin
     found.sort_by_key(|one| (one.pos.line, one.pos.col, one.code));
     found.dedup();
     found
+}
+
+/// The engine sets a script's `node` and frees the object with it, so the
+/// field is live in the class's methods unless the file reassigns it.
+fn sits_on_a_node(program: &Program, class: &str) -> bool {
+    program.classes.iter().any(|name| name == class)
+        && program.structs.iter().any(|(name, fields)| {
+            name == class
+                && fields
+                    .iter()
+                    .any(|field| field.name == hooks::NODE_FIELD && field.ty == Ty::Node)
+        })
+        && !program
+            .fns
+            .iter()
+            .any(|function| assigns_self_node(&function.body))
+}
+
+fn assigns_self_node(block: &Block) -> bool {
+    block.stmts.iter().any(|stmt| match &stmt.kind {
+        StmtKind::Assign { target, value, .. } => {
+            matches!(&target.kind, ExprKind::Field(base, name)
+                if matches!(base.kind, ExprKind::SelfRef) && name == hooks::NODE_FIELD)
+                || expr_assigns_self_node(value)
+        }
+        StmtKind::Let { init: value, .. } | StmtKind::Expr(value) => expr_assigns_self_node(value),
+        StmtKind::Return(value) => value.as_ref().is_some_and(expr_assigns_self_node),
+        StmtKind::While { cond, body } => expr_assigns_self_node(cond) || assigns_self_node(body),
+        StmtKind::Loop(body) => assigns_self_node(body),
+        StmtKind::ForRange { from, to, body, .. } => {
+            expr_assigns_self_node(from) || expr_assigns_self_node(to) || assigns_self_node(body)
+        }
+        StmtKind::ForEach { items, body, .. } => {
+            expr_assigns_self_node(items) || assigns_self_node(body)
+        }
+        StmtKind::Break | StmtKind::Continue => false,
+    }) || block.tail.as_deref().is_some_and(expr_assigns_self_node)
+}
+
+fn expr_assigns_self_node(expr: &Expr) -> bool {
+    match &expr.kind {
+        ExprKind::If(cond, yes, no) => {
+            expr_assigns_self_node(cond)
+                || assigns_self_node(yes)
+                || no.as_ref().is_some_and(assigns_self_node)
+        }
+        ExprKind::Block(block) => assigns_self_node(block),
+        ExprKind::Match(subject, arms) => {
+            expr_assigns_self_node(subject)
+                || arms.iter().any(|arm| expr_assigns_self_node(&arm.body))
+        }
+        ExprKind::Bin(_, left, right)
+        | ExprKind::Index(left, right)
+        | ExprKind::ArrayRepeat(left, right) => {
+            expr_assigns_self_node(left) || expr_assigns_self_node(right)
+        }
+        ExprKind::Unary(_, value)
+        | ExprKind::Cast(value, _)
+        | ExprKind::Await(value)
+        | ExprKind::Field(value, _) => expr_assigns_self_node(value),
+        ExprKind::Call(_, args) | ExprKind::ArrayLit(args) => {
+            args.iter().any(expr_assigns_self_node)
+        }
+        ExprKind::Method(base, _, args) => {
+            expr_assigns_self_node(base) || args.iter().any(expr_assigns_self_node)
+        }
+        ExprKind::StructLit(_, fields) => fields
+            .iter()
+            .any(|(_, value)| expr_assigns_self_node(value)),
+        ExprKind::MapLit(rows) => rows
+            .iter()
+            .any(|(key, value)| expr_assigns_self_node(key) || expr_assigns_self_node(value)),
+        ExprKind::Interp(parts) => parts
+            .iter()
+            .any(|part| matches!(part, Part::Value(value) if expr_assigns_self_node(value))),
+        _ => false,
+    }
 }
 
 fn local_field_root(expr: &Expr) -> Option<&str> {
@@ -168,7 +297,28 @@ struct Check<'a> {
     sites: &'a Sites,
     rules: &'a [String],
     found: Vec<ScriptLint>,
+    /// This function is a method of a script whose `node` stays put.
+    self_node: bool,
+    effects: &'a rustc_hash::FxHashMap<String, effects::Effects>,
+    /// What each function needs of its node parameters, checked where it is called.
+    needs: &'a rustc_hash::FxHashMap<String, Vec<(usize, Need)>>,
+    /// The nodes under each scene node binding this script, when known.
+    scenes: Option<&'a [crate::BoundScene]>,
+    /// Inside a loop's quiet passes: findings are not kept.
+    quiet: u32,
+    /// Where each enclosing loop's `continue`s and `break`s leave from.
+    loops: Vec<Loop>,
 }
+
+/// A loop's exits, gathered as its body is walked.
+#[derive(Default)]
+struct Loop {
+    continues: Option<State>,
+    breaks: Option<State>,
+}
+
+/// A loop whose facts have not settled by then keeps none.
+const LOOP_PASSES: usize = 8;
 
 impl Check<'_> {
     fn enabled(&self, rule: &str) -> bool {
@@ -179,15 +329,84 @@ impl Check<'_> {
         self.sites.checks.contains(&(at.pos, site))
     }
 
-    fn finding(&mut self, pos: Pos, code: &'static str, safe: Option<bool>, message: &'static str) {
-        if safe != Some(true) && self.enabled(code) {
+    fn finding(
+        &mut self,
+        pos: Pos,
+        code: &'static str,
+        safe: Option<bool>,
+        message: impl Into<std::borrow::Cow<'static, str>>,
+    ) {
+        if safe != Some(true) && self.quiet == 0 && self.enabled(code) {
             self.found.push(ScriptLint {
                 pos,
                 code,
                 definite: safe == Some(false),
-                message,
+                message: message.into(),
             });
         }
+    }
+
+    /// The path from `self.node` that `node` stands at, where the code says.
+    fn scene_path(&self, state: &State, node: &Expr) -> Option<String> {
+        match &node.kind {
+            ExprKind::Var(name) => state.scene_path(name),
+            ExprKind::Method(base, name, args)
+                if name == host_calls::GET_NODE && self.site(node, Site::NodeRead) =>
+            {
+                let [arg] = args.as_slice() else {
+                    return None;
+                };
+                let Some(Term::Str(path)) = Term::resolved_text(arg, self.sites) else {
+                    return None;
+                };
+                let plain = path.split('/').all(|part| {
+                    !part.is_empty() && part != "." && part != ".." && !part.starts_with('%')
+                });
+                if !plain {
+                    return None;
+                }
+                let base = self.scene_path(state, base)?;
+                Some(if base.is_empty() {
+                    path
+                } else {
+                    format!("{base}/{path}")
+                })
+            }
+            _ if self.self_node
+                && Term::of(node).is_some_and(|term| facts::is_self_node(&term)) =>
+            {
+                Some(String::new())
+            }
+            _ => None,
+        }
+    }
+
+    /// A child every binding scene puts under `self.node`, while nothing has freed nodes.
+    fn scene_child(&self, state: &State, node: &Expr) -> bool {
+        state.scene_trusted()
+            && self.scenes.is_some_and(|scenes| {
+                self.scene_path(state, node).is_some_and(|path| {
+                    !path.is_empty() && scenes.iter().all(|scene| scene.paths.contains(&path))
+                })
+            })
+    }
+
+    /// A receiver finding's message: which scene lacks the path, where one does.
+    fn receiver_message(
+        &self,
+        state: &State,
+        node: &Expr,
+        otherwise: &'static str,
+    ) -> std::borrow::Cow<'static, str> {
+        let missing = self.scenes.and_then(|scenes| {
+            let path = self.scene_path(state, node).filter(|path| !path.is_empty())?;
+            let scene = scenes.iter().find(|scene| !scene.paths.contains(&path))?;
+            Some(format!(
+                "{} has no `{path}` under the node binding this script: check the handle if the script adds it",
+                scene.scene
+            ))
+        });
+        missing.map_or(otherwise.into(), Into::into)
     }
 
     fn block(&mut self, block: &Block, state: &mut State) {
@@ -213,7 +432,15 @@ impl Check<'_> {
         match &stmt.kind {
             StmtKind::Let { name, init, .. } => {
                 self.expr(init, state);
+                let path = self.scene_path(state, init);
+                let live = self.site(init, Site::LiveResult) || self.scene_child(state, init);
                 state.bind(name, init, self.site(init, Site::MapLiteral), self.sites);
+                if live {
+                    state.assume_valid(Term::Name(name.clone()), true);
+                }
+                if let Some(path) = path {
+                    state.at_scene_path(name, path);
+                }
             }
             StmtKind::Assign { target, op, value } => {
                 self.assign(stmt.pos, target, *op, value, state);
@@ -230,9 +457,15 @@ impl Check<'_> {
                 self.expr(expr, state);
             }
             StmtKind::While { cond, body } => {
-                state.clear();
-                let (mut entered, _) = self.condition(cond, state.clone());
-                self.block(body, &mut entered);
+                *state = self.repeat(
+                    state,
+                    None,
+                    |check, head| {
+                        let (entered, left) = check.condition(cond, head.clone());
+                        (entered, Some(left))
+                    },
+                    body,
+                );
             }
             StmtKind::ForRange {
                 var,
@@ -242,15 +475,20 @@ impl Check<'_> {
             } => self.counted_loop(stmt.pos, var, from, to, body, state),
             StmtKind::ForEach { var, items, body } => {
                 self.expr(items, state);
-                let writes = self.sites.loop_writes.get(&stmt.pos).map(Vec::as_slice);
-                Self::forget_loop_writes(state, var, writes);
-                let mut entered = state.clone();
-                entered.forget(var);
-                self.block(body, &mut entered);
+                state.forget(var);
+                *state = self.repeat(
+                    state,
+                    None,
+                    |_, head| {
+                        let mut entered = head.clone();
+                        entered.forget(var);
+                        (entered, Some(head.clone()))
+                    },
+                    body,
+                );
             }
             StmtKind::Loop(body) => {
-                state.clear();
-                self.block(body, &mut state.clone());
+                *state = self.repeat(state, None, |_, head| (head.clone(), None), body);
             }
             StmtKind::Return(value) => {
                 if let Some(value) = value {
@@ -258,8 +496,79 @@ impl Check<'_> {
                 }
                 state.reachable = false;
             }
-            StmtKind::Break | StmtKind::Continue => state.reachable = false,
+            StmtKind::Break | StmtKind::Continue => {
+                if let Some(frame) = self.loops.last_mut() {
+                    let exits = if matches!(stmt.kind, StmtKind::Break) {
+                        &mut frame.breaks
+                    } else {
+                        &mut frame.continues
+                    };
+                    *exits = Some(match exits.take() {
+                        Some(earlier) => earlier.join(state.clone()),
+                        None => state.clone(),
+                    });
+                }
+                state.reachable = false;
+            }
         }
+    }
+
+    /// A loop: its head keeps the facts every pass through `body` keeps,
+    /// found by walking it quietly until they settle, then once aloud.
+    /// `enter` gives the state a pass starts in and the state that leaves the
+    /// loop at its head, if any does. `marker` is a fact the body keeps or not.
+    fn repeat(
+        &mut self,
+        state: &State,
+        marker: Option<&dyn Fn(&mut State)>,
+        enter: impl Fn(&mut Self, &State) -> (State, Option<State>),
+        body: &Block,
+    ) -> State {
+        let mut head = state.clone();
+        if let Some(mark) = marker {
+            mark(&mut head);
+        }
+        self.quiet += 1;
+        let mut settled = false;
+        for _ in 0..LOOP_PASSES {
+            let back = self.pass(&head, &enter, body).0;
+            let next = head.clone().join(back);
+            settled = next.same_facts(&head);
+            head = next;
+            if settled {
+                break;
+            }
+        }
+        self.quiet -= 1;
+        if !settled {
+            head.clear();
+        }
+        let (_, left, breaks) = self.pass(&head, &enter, body);
+        match (left, breaks) {
+            (Some(left), Some(breaks)) => left.join(breaks),
+            (Some(left), None) => left,
+            (None, Some(breaks)) => breaks,
+            (None, None) => State::unreachable(),
+        }
+    }
+
+    /// One pass through a loop's body from `head`: the state that comes back
+    /// to the head, the state that leaves at it, and the one `break` leaves with.
+    fn pass(
+        &mut self,
+        head: &State,
+        enter: &impl Fn(&mut Self, &State) -> (State, Option<State>),
+        body: &Block,
+    ) -> (State, Option<State>, Option<State>) {
+        let (mut entered, left) = enter(self, head);
+        self.loops.push(Loop::default());
+        self.block(body, &mut entered);
+        let frame = self.loops.pop().unwrap_or_default();
+        let back = match frame.continues {
+            Some(continued) => entered.join(continued),
+            None => entered,
+        };
+        (back, left, frame.breaks)
     }
 
     fn counted_loop(
@@ -275,31 +584,31 @@ impl Check<'_> {
         let (minimum, _) = state.integer_bounds(from, self.sites);
         self.expr(to, state);
         let (_, limit) = state.integer_bounds(to, self.sites);
-        let writes = self.sites.loop_writes.get(&pos).map(Vec::as_slice);
-        let measured_end = writes
-            .filter(|_| self.site(to, Site::ListLen))
-            .and_then(|writes| {
-                Term::relation_operand(to, self.sites).filter(|length| {
-                    !length.names(var) && !writes.iter().any(|name| length.names(name))
-                })
-            });
-        Self::forget_loop_writes(state, var, writes);
-        let mut entered = state.clone();
-        entered.forget(var);
+        // The end is measured once; it bounds the counter while the body keeps that length.
+        let measured = Term::relation_operand(to, self.sites)
+            .filter(|length| self.site(to, Site::ListLen) && !length.names(var));
         let starts_at_from = self.sites.checks.contains(&(pos, Site::StableLoopCounter));
-        entered.range(var, minimum, limit, measured_end, starts_at_from);
-        self.block(body, &mut entered);
-    }
-
-    fn forget_loop_writes(state: &mut State, var: &str, writes: Option<&[String]>) {
-        if let Some(writes) = writes {
-            for name in writes {
-                if name != var {
-                    state.forget(name);
-                }
-            }
-        } else {
-            state.clear();
+        state.forget(var);
+        let depth = self.loops.len();
+        let mark = measured
+            .clone()
+            .map(|length| move |head: &mut State| head.mark_loop_end(length.clone(), depth));
+        *state = self.repeat(
+            state,
+            mark.as_ref().map(|mark| mark as &dyn Fn(&mut State)),
+            |_, head| {
+                let mut entered = head.clone();
+                entered.forget(var);
+                let kept = measured
+                    .clone()
+                    .filter(|length| head.loop_end_kept(length, depth));
+                entered.range(var, minimum, limit, kept, starts_at_from);
+                (entered, Some(head.clone()))
+            },
+            body,
+        );
+        if let Some(length) = &measured {
+            state.unmark_loop_end(length, depth);
         }
     }
 
@@ -334,10 +643,22 @@ impl Check<'_> {
         }
         if let ExprKind::Var(name) = &target.kind {
             if op.is_none() {
+                let path = self.scene_path(state, value);
+                let live = self.site(value, Site::LiveResult) || self.scene_child(state, value);
                 state.bind(name, value, self.site(value, Site::MapLiteral), self.sites);
+                if live {
+                    state.assume_valid(Term::Name(name.clone()), true);
+                }
+                if let Some(path) = path {
+                    state.at_scene_path(name, path);
+                }
             } else {
                 state.forget(name);
             }
+        } else if self.sites.checks.contains(&(pos, Site::LocalFieldWrite))
+            && let Some(place) = Term::of(target)
+        {
+            state.write_place(&place, false);
         } else if self.sites.checks.contains(&(pos, Site::LocalFieldWrite))
             && let Some(name) = local_field_root(target)
         {
@@ -345,7 +666,13 @@ impl Check<'_> {
         } else {
             let same_key = before_value == state.writes;
             let map_set = self.sites.checks.contains(&(pos, Site::MapSet));
-            if map_set || self.sites.checks.contains(&(pos, Site::ScriptMemoryWrite)) {
+            let memory = self.sites.checks.contains(&(pos, Site::ScriptMemoryWrite));
+            if memory
+                && !map_set
+                && let Some(place) = Term::of(target)
+            {
+                state.write_place(&place, true);
+            } else if map_set || memory {
                 state.write_heap(true);
             } else {
                 state.clear();
@@ -366,7 +693,7 @@ impl Check<'_> {
         state: &mut State,
     ) {
         self.expr(node, state);
-        let captured = state.valid(node);
+        let captured = self.valid(state, node);
         let before = state.effects;
         if op.is_some() {
             self.expr(target, state);
@@ -388,7 +715,10 @@ impl Check<'_> {
                 "component write needs a valid node after evaluating the value",
             );
         }
-        state.clear();
+        // A write changes the node alone: events from it arrive next frame.
+        if let Some(node) = Term::of(node) {
+            Self::survived(state, node, safe == Some(false));
+        }
     }
 
     fn expr(&mut self, expr: &Expr, state: &mut State) {
@@ -436,17 +766,28 @@ impl Check<'_> {
             ExprKind::Method(base, _, args) => self.method(expr, base, args, state),
             ExprKind::Field(base, _) => {
                 self.expr(base, state);
-                self.component(expr, base, state);
+                let definite = self.component(expr, base, state);
+                if self.site(expr, Site::NodeComponent)
+                    && let Some(node) = Self::component_node(base).and_then(Term::of)
+                {
+                    Self::survived(state, node, definite);
+                }
             }
             ExprKind::Call(_, args) => {
-                self.expressions(args, state);
-                if !self.site(expr, Site::Read) {
-                    state.clear();
+                self.arguments(expr, args, state);
+                if self.site(expr, Site::HostFrees) {
+                    state.forget_nodes();
+                } else if !self.site(expr, Site::Read) {
+                    self.called(expr, state);
                 }
             }
             ExprKind::Await(value) => {
                 self.expr(value, state);
                 state.clear();
+                // A node's tasks are cancelled when it is freed, so a resumed one still has it.
+                if self.self_node {
+                    state.pin_self_node();
+                }
             }
             ExprKind::Block(block) => self.block(block, state),
             ExprKind::Match(subject, arms) => {
@@ -484,6 +825,55 @@ impl Check<'_> {
         }
     }
 
+    /// A call's arguments, each a node the callee needs checked once evaluated.
+    fn arguments(&mut self, call: &Expr, args: &[Expr], state: &mut State) {
+        let Some(needs) = self
+            .sites
+            .callees
+            .get(&call.pos)
+            .and_then(|callee| self.needs.get(callee))
+        else {
+            return self.expressions(args, state);
+        };
+        let mut held = vec![];
+        for (at, arg) in args.iter().enumerate() {
+            self.expr(arg, state);
+            if let Some((_, need)) = needs.iter().find(|(index, _)| *index == at) {
+                let safe = match need {
+                    Need::Set => self.non_nil(state, arg),
+                    Need::Live => self.valid(state, arg),
+                };
+                held.push((arg, *need, safe, state.effects));
+            }
+        }
+        for (arg, need, safe, effects) in held {
+            if !state.reachable {
+                return;
+            }
+            let safe = if need == Need::Live && effects != state.effects {
+                safe.filter(|valid| !valid)
+            } else {
+                safe
+            };
+            self.finding(
+                arg.pos,
+                INVALID_NODE,
+                safe,
+                match need {
+                    Need::Set => {
+                        "the function called reads this node first: it needs one that is not nil"
+                    }
+                    Need::Live => "the function called uses this node first: it needs a valid one",
+                },
+            );
+            if safe == Some(false) {
+                state.reachable = false;
+            } else if let (Need::Set, Some(term)) = (need, Term::of(arg)) {
+                state.assume_present(term, true);
+            }
+        }
+    }
+
     fn expressions(&mut self, args: &[Expr], state: &mut State) {
         for arg in args {
             self.expr(arg, state);
@@ -514,12 +904,79 @@ impl Check<'_> {
             return;
         }
         let live_read = self.site(expr, Site::LiveNodeRead);
-        let captured = (live_read || self.site(expr, Site::NodeMethod))
-            .then(|| (state.valid(base), state.writes, state.effects));
-        self.expressions(args, state);
+        let node_call = self.site(expr, Site::NodeCall);
+        let node_method = live_read || node_call || self.site(expr, Site::NodeMethod);
+        let captured = node_method.then(|| (self.valid(state, base), state.writes, state.effects));
+        // The handle is captured before the arguments, and nothing makes it nil afterwards.
+        let held = self
+            .site(expr, Site::NodeRead)
+            .then(|| self.non_nil(state, base));
+        let receiver = if node_method && !node_call {
+            Term::of(base)
+        } else if self.site(expr, Site::NodeComponent) {
+            Self::component_node(base).and_then(Term::of)
+        } else {
+            None
+        };
+        let mut definite = false;
+        self.arguments(expr, args, state);
         if !state.reachable {
             return;
         }
+        self.unwrap_and_pop(expr, base, state);
+        if let Some((valid, before_writes, before_effects)) = captured {
+            let safe = if before_writes == state.writes {
+                self.valid(state, base)
+            } else {
+                valid.filter(|valid| !valid || before_effects == state.effects)
+            };
+            let message = self.receiver_message(state, base, "node operation needs a valid handle");
+            self.finding(expr.pos, INVALID_NODE, safe, message);
+            definite = safe == Some(false);
+        }
+        if let Some(safe) = held {
+            let message =
+                self.receiver_message(state, base, "node read needs a handle that is not nil");
+            self.finding(expr.pos, INVALID_NODE, safe, message);
+            if safe == Some(false) {
+                state.reachable = false;
+                return;
+            }
+            if let Some(term) = Term::of(base) {
+                state.assume_present(term, true);
+            }
+        }
+        definite |= self.component(expr, base, state);
+        if self.site(expr, Site::FreeNode)
+            && let ExprKind::Var(name) = &base.kind
+        {
+            state.clear();
+            state.assume_valid(Term::Name(name.clone()), false);
+            return;
+        }
+        if self.site(expr, Site::ListPop) || self.site(expr, Site::ScriptMemoryWrite) {
+            state.write_heap(false);
+        } else if self.site(expr, Site::HostFrees) {
+            state.forget_nodes();
+        } else if ![
+            Site::OptionalUnwrap,
+            Site::MapHas,
+            Site::ListLen,
+            Site::NodeValid,
+            Site::NodeMethod,
+            Site::Read,
+        ]
+        .into_iter()
+        .any(|site| self.site(expr, site))
+        {
+            self.called(expr, state);
+        }
+        if let Some(node) = receiver {
+            Self::survived(state, node, definite);
+        }
+    }
+
+    fn unwrap_and_pop(&mut self, expr: &Expr, base: &Expr, state: &mut State) {
         if self.site(expr, Site::OptionalUnwrap) {
             self.finding(
                 expr.pos,
@@ -539,43 +996,54 @@ impl Check<'_> {
                 "pop needs a nonempty list",
             );
         }
-        if let Some((valid, before_writes, before_effects)) = captured {
-            let safe = if before_writes == state.writes {
-                state.valid(base)
-            } else {
-                valid.filter(|valid| !valid || before_effects == state.effects)
-            };
-            self.finding(
-                expr.pos,
-                INVALID_NODE,
-                safe,
-                "node operation needs a valid handle",
-            );
+    }
+
+    /// A host call that returns a live node needs no guard before its first use.
+    fn valid(&self, state: &State, node: &Expr) -> Option<bool> {
+        if self.site(node, Site::LiveResult) || self.scene_child(state, node) {
+            return Some(true);
         }
-        if live_read && let Some(node) = Term::of(base) {
+        state.valid(node)
+    }
+
+    fn non_nil(&self, state: &State, node: &Expr) -> Option<bool> {
+        if self.site(node, Site::LiveResult) || self.scene_child(state, node) {
+            return Some(true);
+        }
+        state.non_nil(node)
+    }
+
+    /// What a call does to the facts: a script function's summary, else anything.
+    fn called(&self, expr: &Expr, state: &mut State) {
+        let effects = self
+            .sites
+            .callees
+            .get(&expr.pos)
+            .and_then(|callee| self.effects.get(callee));
+        match effects {
+            Some(effects) if !effects.frees => {
+                if effects.writes {
+                    state.write_heap(false);
+                }
+            }
+            _ => state.clear(),
+        }
+    }
+
+    /// A node operation ends the call on a stale handle, so one that returned
+    /// proves its receiver live until a later effect can free it.
+    fn survived(state: &mut State, node: Term, definite: bool) {
+        if definite {
+            state.reachable = false;
+        } else {
             state.assume_valid(node, true);
         }
-        self.component(expr, base, state);
-        if self.site(expr, Site::FreeNode)
-            && let ExprKind::Var(name) = &base.kind
-        {
-            state.clear();
-            state.assume_valid(Term::Name(name.clone()), false);
-            return;
-        }
-        if self.site(expr, Site::ListPop) || self.site(expr, Site::ScriptMemoryWrite) {
-            state.write_heap(false);
-        } else if ![
-            Site::OptionalUnwrap,
-            Site::MapHas,
-            Site::ListLen,
-            Site::NodeValid,
-            Site::Read,
-        ]
-        .into_iter()
-        .any(|site| self.site(expr, site))
-        {
-            state.clear();
+    }
+
+    fn component_node(receiver: &Expr) -> Option<&Expr> {
+        match &receiver.kind {
+            ExprKind::Field(node, _) => Some(node),
+            _ => None,
         }
     }
 
@@ -621,17 +1089,17 @@ impl Check<'_> {
         state.write_heap(false);
     }
 
-    fn component(&mut self, expr: &Expr, receiver: &Expr, state: &State) {
-        if self.site(expr, Site::NodeComponent)
-            && let ExprKind::Field(node, _) = &receiver.kind
-        {
-            self.finding(
-                expr.pos,
-                INVALID_NODE,
-                state.valid(node),
-                "component operation needs a valid node",
-            );
-        }
+    /// Reports a component access on `receiver`'s node; true when it traps on every path.
+    fn component(&mut self, expr: &Expr, receiver: &Expr, state: &State) -> bool {
+        let Some(node) =
+            Self::component_node(receiver).filter(|_| self.site(expr, Site::NodeComponent))
+        else {
+            return false;
+        };
+        let safe = self.valid(state, node);
+        let message = self.receiver_message(state, node, "component operation needs a valid node");
+        self.finding(expr.pos, INVALID_NODE, safe, message);
+        safe == Some(false)
     }
 
     fn list_index(&mut self, pos: Pos, base: &Expr, index: &Expr, state: &State) {

@@ -214,7 +214,7 @@ pub fn set_script_property(state: &mut editor::State, property: str, value: any)
     } else {
         properties[property] = stored;
     }
-    found.set_script(rel, properties);
+    if found.is_valid() { found.set_script(rel, properties); } else { log::warn("model: the selected node went before {property} was set on its script"); }
 }
 
 // An export declared whole is rounded back after a float drag: 2.0 is not
@@ -256,7 +256,8 @@ pub fn parent_id(state: editor::State, found: Node) -> str {
     if !found.is_valid() || is_scene_root(state, found) {
         return "";
     }
-    found.parent().stable_id()
+    let up = found.parent();
+    if up.is_valid() { up.stable_id() } else { "" }
 }
 
 pub fn is_scene_root(state: editor::State, found: Node) -> bool {
@@ -308,24 +309,12 @@ pub fn node_type(found: Node) -> str {
         return "CharacterBody2D";
     }
     let kind = body_kind(found);
-    if kind == physics3d::BODY_DYNAMIC {
-        return "RigidBody3D";
-    }
-    if kind == physics3d::BODY_STATIC {
-        return "StaticBody3D";
-    }
     if kind != nil {
-        return "AnimatableBody3D";
+        return if kind == physics3d::BODY_DYNAMIC { "RigidBody3D" } else if kind == physics3d::BODY_STATIC { "StaticBody3D" } else { "AnimatableBody3D" };
     }
     let kind2d = body2d_kind(found);
-    if kind2d == physics2d::BODY_DYNAMIC {
-        return "RigidBody2D";
-    }
-    if kind2d == physics2d::BODY_STATIC {
-        return "StaticBody2D";
-    }
     if kind2d != nil {
-        return "AnimatableBody2D";
+        return if kind2d == physics2d::BODY_DYNAMIC { "RigidBody2D" } else if kind2d == physics2d::BODY_STATIC { "StaticBody2D" } else { "AnimatableBody2D" };
     }
     for display in display_types() {
         if found.has_component(display.component) {
@@ -357,11 +346,7 @@ fn display_types() -> [DisplayType] {
 
 /// A body's kind, nil for a node without that body.
 fn kind_of(found: Node, component: str) -> any {
-    if found.is_valid() && found.has_component(component) {
-        found.component_property(component, KIND)
-    } else {
-        nil
-    }
+    if found.is_valid() && found.has_component(component) { found.component_property(component, KIND) } else { nil }
 }
 
 pub fn body_kind(found: Node) -> any {
@@ -412,9 +397,7 @@ pub fn nodes_are_interface(nodes: [Node]) -> bool {
 }
 
 pub const DIM_2D: str = "2d";
-
 pub const DIM_3D: str = "3d";
-
 pub const UI: str = "ui";
 
 /// "ui", "2d" or "3d" from the components a node holds, "" for one holding
@@ -527,8 +510,7 @@ fn must_read(path: str) -> str {
         log::error("cannot read {path}");
         return "";
     }
-    let text = text.unwrap();
-    text
+    text.unwrap()
 }
 
 pub fn load(state: &mut editor::State) {
@@ -645,17 +627,13 @@ pub fn relative_file(state: editor::State, value: any) -> any {
 /// The two camera components, and the key that says a camera is the one the
 /// game looks through.
 pub const CAMERA_3D: str = "camera3d";
+pub const CAMERA_2D: str = "camera2d";
+pub const CAMERA_CURRENT: str = "current";
+const VIEW_3D: str = "EditorView3D";
+const VIEW_2D: str = "EditorView2D";
 
 // The nearest a `camera3d` takes its focus.
 const NEAREST_FOCUS: float = 0.001;
-
-pub const CAMERA_2D: str = "camera2d";
-
-pub const CAMERA_CURRENT: str = "current";
-
-const VIEW_3D: str = "EditorView3D";
-
-const VIEW_2D: str = "EditorView2D";
 
 /// Hand the view to the game's own cameras, or take it back. While editing
 /// it is the editor's view to own: left to them, the scene's camera is
@@ -663,38 +641,39 @@ const VIEW_2D: str = "EditorView2D";
 /// as fast as it is made. The cameras keep what the scene asked of them.
 pub fn hold_game_cameras(state: editor::State, playing: bool) {
     render::hold_cameras(if playing { nil } else { state.mirror });
-    view_3d().camera3d.current = !playing;
-    view_2d().camera2d.current = !playing;
+    let three = view(VIEW_3D, CAMERA_3D);
+    let two = view(VIEW_2D, CAMERA_2D);
+    if !three.is_valid() || !two.is_valid() {
+        log::warn("model: the editor's views are gone");
+        return;
+    }
+    three.camera3d.current = !playing;
+    two.camera2d.current = !playing;
 }
 
 // The editor's own view: a camera of each kind beside what is edited, standing
 // where the engine's default view does until the viewport moves it.
-fn view_3d() -> Node {
+fn view(name: str, camera: str) -> Node {
     let root = scene::root();
-    let found = root.get_node(VIEW_3D);
+    let found = root.get_node(name);
     if found.is_valid() {
         return found;
     }
-    let made = root.add_child(VIEW_3D);
-    made.set_component(CAMERA_3D);
-    aim_3d(made, vec3(8.0, 5.0, 12.0), vec3(0.0, 1.0, 0.0));
-    made
-}
-
-fn view_2d() -> Node {
-    let root = scene::root();
-    let found = root.get_node(VIEW_2D);
-    if found.is_valid() {
-        return found;
+    let made = root.add_child(name);
+    made.set_component(camera);
+    if camera == CAMERA_3D {
+        aim_3d(made, vec3(8.0, 5.0, 12.0), vec3(0.0, 1.0, 0.0));
     }
-    let made = root.add_child(VIEW_2D);
-    made.set_component(CAMERA_2D);
     made
 }
 
 /// Stand a view at `eye` facing `target`, focused there: `render::camera_pose`
 /// answers `target` back, which is the point the viewport orbits.
 fn aim_3d(view: Node, eye: Vec3, target: Vec3) {
+    if !view.is_valid() {
+        log::warn("model: no 3D view to aim");
+        return;
+    }
     let x = target.x - eye.x;
     let y = target.y - eye.y;
     let z = target.z - eye.z;
@@ -705,44 +684,56 @@ fn aim_3d(view: Node, eye: Vec3, target: Vec3) {
 
 /// Point the editor's 3D view: the eye, then the world point it looks at.
 pub fn set_view_3d(eye_x: float, eye_y: float, eye_z: float, target_x: float, target_y: float, target_z: float) {
-    aim_3d(view_3d(), vec3(eye_x, eye_y, eye_z), vec3(target_x, target_y, target_z));
+    aim_3d(view(VIEW_3D, CAMERA_3D), vec3(eye_x, eye_y, eye_z), vec3(target_x, target_y, target_z));
 }
 
 /// Point the editor's 2D view: the world centre, then the zoom in logical
 /// pixels per world unit.
 pub fn set_view_2d(centre_x: float, centre_y: float, zoom: float) {
-    let view = view_2d();
-    view.transform.position = vec3(centre_x, centre_y, 0.0);
-    view.camera2d.pixels_per_unit = zoom;
+    let flat = view(VIEW_2D, CAMERA_2D);
+    if !flat.is_valid() {
+        log::warn("model: no 2D view to point");
+        return;
+    }
+    flat.transform.position = vec3(centre_x, centre_y, 0.0);
+    flat.camera2d.pixels_per_unit = zoom;
 }
 
 /// The container the scene is built under, made the first time: what the
 /// engine plays as the game's content, and the subtree the editor hears and
 /// keeps the changes of.
 fn mirror(state: &mut editor::State) -> Node {
-    if state.mirror == nil || !state.mirror.unwrap().is_valid() {
-        let made = scene::root().add_child("Edited");
-        // The scene's screen: its widgets are placed and clipped in the stage
-        // as a game's are in the window, and none of them reaches the shell.
-        made.set_component(components::WIDGET, { fields::KIND: ui::WIDGET_VIEWPORT });
-        // What the edited scene's writes move, and nothing the shell writes.
-        events::listen(scene::root().get_node("Editor"), CHANGED, made);
-        debugger::set_scope(made);
-        state.mirror = made;
+    let held = state.mirror;
+    if held != nil && held.unwrap().is_valid() {
+        return held.unwrap();
     }
-    state.mirror.unwrap()
+    let made = scene::root().add_child("Edited");
+    // The scene's screen: its widgets are placed and clipped in the stage
+    // as a game's are in the window, and none of them reaches the shell.
+    made.set_component(components::WIDGET, { fields::KIND: ui::WIDGET_VIEWPORT });
+    // What the edited scene's writes move, and nothing the shell writes.
+    events::listen(scene::root().get_node("Editor"), CHANGED, made);
+    debugger::set_scope(made);
+    state.mirror = made;
+    made
 }
 
 /// Take down whatever was built under the container: the scene and anything
 /// a tool built beside it, the scripts first, which would otherwise get one
 /// more update against bodies `physics::clear` has already removed.
 pub fn clear_scene(state: &mut editor::State) {
-    if state.mirror != nil && state.mirror.unwrap().is_valid() {
-        for found in state.mirror.unwrap().descendants() {
-            found.detach_script();
-        }
-        for found in state.mirror.unwrap().children() {
-            found.free();
+    let held = state.mirror;
+    if held != nil {
+        let container = held.unwrap();
+        if container.is_valid() {
+            let below = container.descendants();
+            let children = container.children();
+            for found in below {
+                if found.is_valid() { found.detach_script(); }
+            }
+            for found in children {
+                if found.is_valid() { found.free(); }
+            }
         }
     }
     state.scene_root = nil;
@@ -760,7 +751,7 @@ pub fn build(state: &mut editor::State, text: str) {
     physics::clear();
     let under = mirror(state);
     scene::instantiate(text, under, scene::InstantiateOptions { scripts: false, root: state.game_root });
-    let built = under.children();
+    let built = if under.is_valid() { under.children() } else { [] };
     state.scene_root = if built.len() > 0 { built[0] } else { nil };
     physics::set_paused(true);
     state.playing = false;
@@ -770,7 +761,7 @@ pub fn build(state: &mut editor::State, text: str) {
     // The scene builds with the game's own `autoplay`: nothing may animate
     // under the inspector until play is pressed.
     for found in state.nodes {
-        if found.has_component(tabs::ANIMATION) {
+        if found.is_valid() && found.has_component(tabs::ANIMATION) {
             found.animation.pause();
         }
     }
@@ -788,7 +779,12 @@ pub fn build(state: &mut editor::State, text: str) {
 /// keeps for stop to build again.
 pub fn scene_text(state: &mut editor::State) -> str {
     arrange::leave_isolate(state);
-    let written = toml::parse(scene::to_toml(state.scene_root.unwrap(), scene::ToTomlOptions { root: state.game_root }));
+    let root = state.scene_root;
+    if root == nil {
+        log::warn("model: no scene to write out");
+        return "";
+    }
+    let written = toml::parse(scene::to_toml(root.unwrap(), scene::ToTomlOptions { root: state.game_root }));
     let assets = state.scene_doc[project_fields::ASSETS];
     if assets != nil {
         written[project_fields::ASSETS] = assets;
@@ -807,11 +803,14 @@ pub fn reindex(state: &mut editor::State) {
         }
     }
     let rows: [Node] = [];
-    if state.scene_root != nil && state.scene_root.unwrap().is_valid() {
-        let root = state.scene_root.unwrap();
-        rows.push(root);
-        for found in root.descendants() {
-            rows.push(found);
+    let held = state.scene_root;
+    if held != nil {
+        let root = held.unwrap();
+        if root.is_valid() {
+            rows.push(root);
+            for found in root.descendants() {
+                rows.push(found);
+            }
         }
     }
     state.nodes = rows;
@@ -953,12 +952,6 @@ pub fn index_of_live(state: editor::State, found: Node) -> int? {
     nil
 }
 
-/// Write a node's transform to the document and the live node together.
-///
-/// The only place that spells the pair. `parts` carries any of `position`,
-/// `rotation_euler` and `scale`; what it leaves out is left alone. History is
-/// the caller's, because a drag records once at its start and then writes
-/// every frame.
 // A component's schema, cached: schemas are fixed for a session and the
 // inspector asks for one per component per frame.
 pub fn schema(state: &mut editor::State, name: str) -> any {
@@ -1076,7 +1069,12 @@ pub fn write(state: &mut editor::State) {
     // table the engine does not write.
     arrange::leave_isolate(state);
     let text = fs::read(state.scene_path).or("");
-    let written = toml::parse(scene::to_toml(state.scene_root.unwrap(), scene::ToTomlOptions { root: state.game_root }));
+    let root = state.scene_root;
+    if root == nil {
+        log::warn("model: no scene to save to {state.scene_path}");
+        return;
+    }
+    let written = toml::parse(scene::to_toml(root.unwrap(), scene::ToTomlOptions { root: state.game_root }));
     // The blocks only once a tool changed one: patching them rewrites the
     // whole list, comments and all.
     if state.assets_touched {
@@ -1169,7 +1167,7 @@ pub fn edited(state: &mut editor::State, found: Node, component: str) -> any {
 /// Hand the table `edited` holds for `found` back to it whole.
 pub fn write_edited(state: &mut editor::State, found: Node, component: str) {
     let table = edited(state, found, component);
-    if table != nil {
+    if table != nil && found.is_valid() {
         found.set_component(component, table);
     }
 }
@@ -1182,8 +1180,10 @@ pub fn drop_edited(state: &mut editor::State) {
 
 /// The row of the node carrying `id`, or `None`.
 pub fn index_of_id(state: editor::State, id: str) -> int? {
-    for row in 0..state.nodes.len() {
-        if state.nodes[row].is_valid() && state.nodes[row].stable_id() == id {
+    let row = -1;
+    for found in state.nodes {
+        row += 1;
+        if found.is_valid() && found.stable_id() == id {
             return row;
         }
     }

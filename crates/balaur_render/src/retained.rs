@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 
 use balaur_core::Engine;
 use balaur_core::debug_lines::{DebugLine2d, DebugLine3d, DebugLineBuffer2d, DebugLineBuffer3d};
-use balaur_script::Module;
+use balaur_script::{Effect, Module};
 
 use crate::draw_2d::{DrawBuffer2d, Drawn2d};
 use crate::world_text::{TextDraw, TextDrawBuffer};
@@ -169,13 +169,16 @@ pub(crate) fn install_retained_api(m: &mut Module<Engine>) {
     m.function(BEGIN_RETAINED, |eng: &Engine, key: String| {
         begin(eng, &key);
         Ok(())
-    });
+    })
+    .effect(Effect::Draws);
     m.function(END_RETAINED, |eng: &Engine, ()| {
         end(eng);
         Ok(())
-    });
+    })
+    .effect(Effect::Draws);
     m.function(CLEAR_RETAINED, |eng: &Engine, key: String| {
         clear(eng, &key);
         Ok(())
-    });
+    })
+    .effect(Effect::Draws);
 }

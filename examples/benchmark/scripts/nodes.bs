@@ -42,7 +42,12 @@ fn adding() -> load::Case {
 }
 
 fn add_all(w: world::World, c: load::Case) {
-    let parent = w.container.add_child("Adds");
+    let container = w.container;
+    if !container.is_valid() {
+        log::warn("nodes: the world's container is gone");
+        return;
+    }
+    let parent = container.add_child("Adds");
     for i in 0..ITERATIONS {
         parent.add_child("n");
     }
@@ -63,7 +68,12 @@ fn deleting(name: str, order: str) -> load::Case {
 }
 
 fn make_children(w: world::World, c: load::Case) {
-    let parent = w.container.add_child("Deletes");
+    let container = w.container;
+    if !container.is_valid() {
+        log::warn("nodes: the world's container is gone");
+        return;
+    }
+    let parent = container.add_child("Deletes");
     let children: [Node] = [];
     for i in 0..ITERATIONS {
         children.push(parent.add_child("n{i}"));
@@ -74,7 +84,9 @@ fn make_children(w: world::World, c: load::Case) {
 
 fn free_all(w: world::World, c: load::Case) {
     for node in w.targets {
-        node.queue_free();
+        if node.is_valid() {
+            node.queue_free();
+        }
     }
 }
 
@@ -84,10 +96,12 @@ fn ordered(children: [Node], order: str) -> [Node] {
     }
     let out: [Node] = [];
     if order == REVERSE {
-        let i = children.len();
-        while i > 0 {
-            i -= 1;
-            out.push(children[i]);
+        let n = children.len();
+        for k in 0..n {
+            let at = n - 1 - k;
+            if at >= 0 && at < children.len() {
+                out.push(children[at]);
+            }
         }
         return out;
     }
@@ -97,12 +111,19 @@ fn ordered(children: [Node], order: str) -> [Node] {
     let i = out.len();
     while i > 1 {
         i -= 1;
-        let j = random::int(0, i);
-        let held = out[i];
-        out[i] = out[j];
-        out[j] = held;
+        swap(out, i, random::int(0, i));
     }
     out
+}
+
+fn swap(items: [Node], i: int, j: int) {
+    if i < 0 || i >= items.len() || j < 0 || j >= items.len() {
+        log::warn("nodes: no slots {i} and {j} among {items.len()}");
+        return;
+    }
+    let held = items[i];
+    items[i] = items[j];
+    items[j] = held;
 }
 
 /// `get_node` on every node of a randomly nested tree, by the path from its
@@ -115,15 +136,29 @@ fn getting() -> load::Case {
 }
 
 fn make_tree(w: world::World, c: load::Case) {
-    let root = w.container.add_child("Lookups");
+    let container = w.container;
+    if !container.is_valid() {
+        log::warn("nodes: the world's container is gone");
+        return;
+    }
+    let root = container.add_child("Lookups");
     w.made.push(root);
     let nodes = [root];
     let paths = [""];
     for i in 0..ITERATIONS {
         let at = random::int(0, nodes.len() - 1);
+        if at < 0 || at >= nodes.len() || at >= paths.len() {
+            log::warn("nodes: no node {at} to nest under");
+            return;
+        }
         let name = "n{i}";
-        nodes.push(nodes[at].add_child(name));
+        let parent = nodes[at];
+        if !parent.is_valid() {
+            log::warn("nodes: node {at} to nest under is gone");
+            return;
+        }
         let above = paths[at];
+        nodes.push(parent.add_child(name));
         paths.push(if above == "" { name } else { "{above}/{name}" });
     }
     w.root = root;
@@ -131,7 +166,12 @@ fn make_tree(w: world::World, c: load::Case) {
 }
 
 fn look_up_all(w: world::World, c: load::Case) {
+    let root = w.root;
+    if !root.is_valid() {
+        log::warn("nodes: no tree to look up in");
+        return;
+    }
     for path in w.paths {
-        w.root.get_node(path);
+        root.get_node(path);
     }
 }

@@ -98,6 +98,10 @@ pub fn case(name: str, count: int, place: fn(world::World, Case, int)) -> Case {
 pub fn with(w: world::World, i: int, pitch: float, component: str, params: any) -> Node {
     let node = world::plain(w, i);
     let at = world::grid(i, 20000, pitch);
+    if !node.is_valid() {
+        log::warn("load: node {i} was not made");
+        return node;
+    }
     if w.dimensions == 2 {
         node.transform.position = vec3(at.x, at.y, 0.0);
     } else {

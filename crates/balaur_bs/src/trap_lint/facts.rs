@@ -1,5 +1,5 @@
 use crate::ast::{BinOp, Expr, ExprKind, UnOp};
-use crate::vocabulary::words::methods;
+use crate::vocabulary::words::{hooks, methods};
 
 use super::{Site, Sites};
 
@@ -65,6 +65,45 @@ impl Term {
         }
     }
 
+    /// `resolved`, with text constants joined by `+`: a node path built from parts.
+    pub(super) fn resolved_text(expr: &Expr, sites: &Sites) -> Option<Self> {
+        if let ExprKind::Bin(BinOp::Add, left, right) = &expr.kind {
+            let (Self::Str(left), Self::Str(right)) = (
+                Self::resolved_text(left, sites)?,
+                Self::resolved_text(right, sites)?,
+            ) else {
+                return None;
+            };
+            return Some(Self::Str(left + &right));
+        }
+        Self::resolved(expr, sites)
+    }
+
+    /// Whether `place` is this term or a part of it.
+    fn contains(&self, place: &Self) -> bool {
+        self == place
+            || match self {
+                Self::Field(base, _) | Self::Len(base) => base.contains(place),
+                Self::Index(base, key) => base.contains(place) || key.contains(place),
+                _ => false,
+            }
+    }
+
+    /// Whether a write to `place` can change this term: a field of the same
+    /// name on any object, or any element of any list or map.
+    fn may_alias(&self, place: &Self) -> bool {
+        let same = match (self, place) {
+            (Self::Field(_, mine), Self::Field(_, theirs)) => mine == theirs,
+            (Self::Index(..), Self::Index(..)) => true,
+            _ => self == place,
+        };
+        same || match self {
+            Self::Field(base, _) | Self::Len(base) => base.may_alias(place),
+            Self::Index(base, key) => base.may_alias(place) || key.may_alias(place),
+            _ => false,
+        }
+    }
+
     pub(super) fn names(&self, name: &str) -> bool {
         match self {
             Self::Name(other) => name == other,
@@ -94,11 +133,35 @@ enum Fact {
     Valid(Term, bool),
     Compare(Term, BinOp, Term),
     Keys(Term, Vec<Term>),
+    /// The handle is the node at this path from `self.node`.
+    ScenePath(Term, String),
 }
 
+impl Fact {
+    fn touches(&self, touched: impl Fn(&Term) -> bool) -> bool {
+        match self {
+            Self::Present(term, _) | Self::Valid(term, _) | Self::ScenePath(term, _) => {
+                touched(term)
+            }
+            Self::Compare(left, _, right) => touched(left) || touched(right),
+            Self::Keys(term, keys) => touched(term) || keys.iter().any(touched),
+        }
+    }
+}
+
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each is a fact of its own about the script's node or the path"
+)]
 #[derive(Clone)]
 pub(super) struct State {
     facts: Vec<Fact>,
+    /// `self.node` is live: no heap write moves it, only an unknown effect.
+    self_node: bool,
+    /// `self.node` is set: the engine never hands a script a nil node.
+    owns_node: bool,
+    /// The nodes the script's scenes put under `self.node` are there: nothing freed any.
+    scene: bool,
     pub(super) reachable: bool,
     pub(super) writes: u64,
     pub(super) effects: u64,
@@ -108,6 +171,9 @@ impl Default for State {
     fn default() -> Self {
         Self {
             facts: vec![],
+            self_node: false,
+            owns_node: false,
+            scene: false,
             reachable: true,
             writes: 0,
             effects: 0,
@@ -120,6 +186,75 @@ impl State {
         self.writes += 1;
         self.effects += 1;
         self.facts.clear();
+        self.self_node = false;
+        self.scene = false;
+    }
+
+    /// After a call that may free nodes: every handle may be stale.
+    pub(super) fn forget_nodes(&mut self) {
+        self.effects += 1;
+        self.facts.retain(|fact| !matches!(fact, Fact::Valid(..)));
+        self.self_node = false;
+        self.scene = false;
+    }
+
+    pub(super) fn trust_scene(&mut self) {
+        self.scene = true;
+    }
+
+    pub(super) fn scene_trusted(&self) -> bool {
+        self.scene
+    }
+
+    pub(super) fn at_scene_path(&mut self, name: &str, path: String) {
+        self.facts
+            .push(Fact::ScenePath(Term::Name(name.into()), path));
+    }
+
+    pub(super) fn scene_path(&self, name: &str) -> Option<String> {
+        self.facts.iter().rev().find_map(|fact| match fact {
+            Fact::ScenePath(Term::Name(held), path) if held == name => Some(path.clone()),
+            _ => None,
+        })
+    }
+
+    pub(super) fn unreachable() -> Self {
+        Self {
+            reachable: false,
+            ..Self::default()
+        }
+    }
+
+    /// The same facts and flags, whatever the counters say.
+    pub(super) fn same_facts(&self, other: &Self) -> bool {
+        self.reachable == other.reachable
+            && self.self_node == other.self_node
+            && self.owns_node == other.owns_node
+            && self.scene == other.scene
+            && self.facts.len() == other.facts.len()
+            && self.facts.iter().all(|fact| other.facts.contains(fact))
+    }
+
+    /// A loop's measured end: `length` as it was entering the loop, kept
+    /// only while each pass leaves that length alone.
+    pub(super) fn mark_loop_end(&mut self, length: Term, depth: usize) {
+        self.facts
+            .push(Fact::Compare(length, BinOp::Eq, loop_end(depth)));
+    }
+
+    pub(super) fn loop_end_kept(&self, length: &Term, depth: usize) -> bool {
+        let fact = Fact::Compare(length.clone(), BinOp::Eq, loop_end(depth));
+        self.facts.contains(&fact)
+    }
+
+    pub(super) fn unmark_loop_end(&mut self, length: &Term, depth: usize) {
+        let fact = Fact::Compare(length.clone(), BinOp::Eq, loop_end(depth));
+        self.facts.retain(|held| *held != fact);
+    }
+
+    pub(super) fn pin_self_node(&mut self) {
+        self.self_node = true;
+        self.owns_node = true;
     }
 
     pub(super) fn write_heap(&mut self, preserves_lengths: bool) {
@@ -129,7 +264,9 @@ impl State {
         let stable =
             |term: &Term| matches!(term, Term::Int(_) | Term::Name(_)) || local_length(term);
         self.facts.retain(|fact| match fact {
-            Fact::Valid(Term::Name(_), _) => true,
+            Fact::Valid(Term::Name(_), _)
+            | Fact::Present(Term::Name(_), _)
+            | Fact::ScenePath(Term::Name(_), _) => true,
             Fact::Compare(left, _, right) if preserves_lengths => {
                 local_length(left) && stable(right) || stable(left) && local_length(right)
             }
@@ -137,12 +274,32 @@ impl State {
         });
     }
 
+    /// After a write to `place`: the facts about it go, and so do those about
+    /// what can share its storage when `shared`; a local struct's fields cannot.
+    pub(super) fn write_place(&mut self, place: &Term, shared: bool) {
+        self.writes += 1;
+        self.facts.retain(|fact| {
+            !fact.touches(|term| {
+                if shared {
+                    term.may_alias(place)
+                } else {
+                    term.contains(place)
+                }
+            })
+        });
+        if shared && matches!(place, Term::Field(_, name) if name == hooks::NODE_FIELD) {
+            self.self_node = false;
+            self.scene = false;
+        }
+    }
+
     pub(super) fn forget(&mut self, name: &str) {
         self.writes += 1;
         self.facts.retain(|fact| match fact {
-            Fact::Present(term, _) | Fact::Valid(term, _) | Fact::Keys(term, _) => {
-                !term.names(name)
-            }
+            Fact::Present(term, _)
+            | Fact::Valid(term, _)
+            | Fact::Keys(term, _)
+            | Fact::ScenePath(term, _) => !term.names(name),
             Fact::Compare(left, _, right) => !left.names(name) && !right.names(name),
         });
     }
@@ -155,6 +312,9 @@ impl State {
             self.writes = self.writes.max(other.writes);
             self.effects = self.effects.max(other.effects);
             self.facts.retain(|fact| other.facts.contains(fact));
+            self.self_node &= other.self_node;
+            self.owns_node &= other.owns_node;
+            self.scene &= other.scene;
         }
         self
     }
@@ -296,6 +456,9 @@ impl State {
     }
 
     fn validity(&self, term: &Term) -> Option<bool> {
+        if self.self_node && is_self_node(term) {
+            return Some(true);
+        }
         self.facts.iter().rev().find_map(|fact| match fact {
             Fact::Valid(held, valid) if term == held => Some(*valid),
             _ => None,
@@ -308,6 +471,16 @@ impl State {
         } else {
             self.validity(&Term::of(expr)?)
         }
+    }
+
+    /// A live handle is not nil; a freed one is not nil either, but proves nothing.
+    pub(super) fn non_nil(&self, expr: &Expr) -> Option<bool> {
+        if self.valid(expr) == Some(true)
+            || self.owns_node && Term::of(expr).is_some_and(|term| is_self_node(&term))
+        {
+            return Some(true);
+        }
+        self.present(expr)
     }
 
     pub(super) fn assume_valid(&mut self, term: Term, valid: bool) {
@@ -579,6 +752,15 @@ impl State {
         self.compare(&text, BinOp::Ne, &Term::Str(String::new()))
             .or_else(|| self.compare(&Term::Int(0), BinOp::Lt, &Term::Len(Box::new(text))))
     }
+}
+
+/// A name no script can spell, for a loop's entry length at this depth.
+fn loop_end(depth: usize) -> Term {
+    Term::Name(format!("#end{depth}"))
+}
+
+pub(super) fn is_self_node(term: &Term) -> bool {
+    matches!(term, Term::Field(base, name) if **base == Term::SelfRef && name == hooks::NODE_FIELD)
 }
 
 fn literal_length(expr: &Expr) -> Option<i64> {

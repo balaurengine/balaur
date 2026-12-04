@@ -5,6 +5,8 @@ use editor;
 use signals;
 use util;
 
+const BAR: str = "Bar";
+
 pub class Imports {
     node: Node,
     editor: editor::Editor?,
@@ -16,6 +18,9 @@ impl Imports {
     pub fn init() {
         let source = scene::root().get_node("Editor");
         self.editor = source.script;
+        if self.editor == nil {
+            log::warn("imports: the Editor node has no script");
+        }
         self.until = 0.0;
         self.asked = 0.0;
         events::listen(self.node, signals::ASSETS_CHANGED, source);
@@ -34,9 +39,13 @@ impl Imports {
     }
 
     fn refresh() {
-        let view = self.editor.unwrap().imports_fill();
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        let view = editor.unwrap().imports_fill();
         self.node.set_visible(view.shown);
-        let bar = self.node.get_node("Bar");
+        let bar = self.node.get_node(BAR);
         bar.set_visible(view.bar);
         bar.widget_range.value = view.value;
         self.until = view.until;

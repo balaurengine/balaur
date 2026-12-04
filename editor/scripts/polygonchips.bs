@@ -55,27 +55,41 @@ pub fn fill(state: editor::State, modes: Node, options: Node, shown: bool) {
     let points = shown && state.polygon.mode == polygon::POINTS;
     let rings = shown && state.polygon.mode == polygon::POLYGONS_MODE;
     let names = bone_names(state);
-    let bone = options.get_node(BONE);
-    bone.set_visible(weights && names.len() > 0);
-    if weights && names.len() > 0 {
-        let active = if state.polygon.bone != nil { state.polygon.bone.unwrap() } else { 0 };
-        bone.widget_dropdown.options = names;
-        bone.widget.text = names[util::int_min(active, names.len() - 1)];
-    }
-    field(options.get_node(RADIUS), weights, state.polygon.radius);
-    field(options.get_node(STRENGTH), weights, state.polygon.strength);
-    field(options.get_node(TOLERANCE), points, state.polygon.tolerance);
-    options.get_node(REACH).set_visible(false);
     let weighted = weights && names.len() > 0;
-    command(options.get_node(AUTO), weighted, "Auto");
-    command(options.get_node(NORMALIZE), weighted, "Normalize");
-    command(options.get_node(SMOOTH), weighted, "Smooth");
-    command(options.get_node(TRACE), points && polygon::has_texture(state), "Auto polygon");
-    command(options.get_node(FILL), rings, "Triangulate");
-    command(options.get_node(CLEAR), rings, "Clear");
+    let active = if state.polygon.bone != nil { state.polygon.bone.unwrap() } else { 0 };
+    let traceable = points && polygon::has_texture(state);
     let says = hint(state, shown, names.len());
-    command(options.get_node(HINT), says != "", says);
+    if !options.is_valid() {
+        log::warn("polygonchips: the strip's options row is gone");
+        return;
+    }
     options.set_visible(shown || says != "");
+    let bone = options.get_node(BONE);
+    if !bone.is_valid() {
+        log::warn("polygonchips: no option at {BONE}");
+        return;
+    }
+    bone.set_visible(weighted);
+    if weighted {
+        bone.widget_dropdown.options = names;
+        bone.widget.text = names.get(util::int_min(active, names.len() - 1)).or("");
+    }
+    field(options, RADIUS, weights, state.polygon.radius);
+    field(options, STRENGTH, weights, state.polygon.strength);
+    field(options, TOLERANCE, points, state.polygon.tolerance);
+    let reach = options.get_node(REACH);
+    if reach.is_valid() {
+        reach.set_visible(false);
+    } else {
+        log::warn("polygonchips: no option at {REACH}");
+    }
+    command(options, AUTO, weighted, "Auto");
+    command(options, NORMALIZE, weighted, "Normalize");
+    command(options, SMOOTH, weighted, "Smooth");
+    command(options, TRACE, traceable, "Auto polygon");
+    command(options, FILL, rings, "Triangulate");
+    command(options, CLEAR, rings, "Clear");
+    command(options, HINT, says != "", says);
 }
 
 // What the pointer does in the mode or tool in hand, and what the commands
@@ -105,14 +119,24 @@ fn hint(state: editor::State, shown: bool, bones: int) -> str {
     }
 }
 
-fn field(node: Node, shown: bool, value: float) {
+fn field(options: Node, name: str, shown: bool, value: float) {
+    let node = options.get_node(name);
+    if !node.is_valid() {
+        log::warn("polygonchips: no option at {name}");
+        return;
+    }
     node.set_visible(shown);
     if shown {
         node.widget_range.value = value;
     }
 }
 
-fn command(node: Node, shown: bool, text: str) {
+fn command(options: Node, name: str, shown: bool, text: str) {
+    let node = options.get_node(name);
+    if !node.is_valid() {
+        log::warn("polygonchips: no option at {name}");
+        return;
+    }
     node.set_visible(shown);
     if shown {
         node.widget.text = text;
@@ -148,11 +172,13 @@ fn bone_names(state: editor::State) -> [str] {
 /// One of the settings' fields moved, by its name.
 pub fn option_changed(state: &mut editor::State, name: str, value: any) {
     if name == BONE {
-        let names = bone_names(state);
-        for at in 0..names.len() {
-            if names[at] == value.as_str() {
+        let wanted = value.as_str();
+        let at = 0;
+        for name in bone_names(state) {
+            if name == wanted {
                 state.polygon.bone = at;
             }
+            at += 1;
         }
     } else if name == RADIUS {
         state.polygon.radius = value.as_float();

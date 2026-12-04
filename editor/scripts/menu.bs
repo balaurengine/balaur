@@ -17,23 +17,49 @@ const PANELS: str = "Panels";
 /// Write the menu's rows under `brand`, each the command it is named for as
 /// the palette shows it, then one row a panel, ticked where it is open.
 pub fn fill(state: &mut editor::State, brand: Node) {
+    let panels = brand.get_node(PANELS);
     for id in [command::SAVE, command::SAVE_ALL, command::PROJECTS, command::PALETTE, command::SETTINGS, command::THEME, tabs::INPUT_MAP, tabs::STRINGS, command::EXPORT, command::ABOUT, command::RESET] {
-        let found = commands::find(state, id).unwrap();
-        let row = brand.get_node(id);
-        row.widget.text = found.label;
-        row.widget_button.icon = found.icon;
-        row.widget_button.trailing = commands::chord(state, id);
+        let found = commands::find(state, id);
+        if found == nil {
+            log::warn("menu: no command {id}");
+            continue;
+        }
+        let command = found.unwrap();
+        let chord = commands::chord(state, id);
+        let row: Node = nil;
+        if brand.is_valid() {
+            row = brand.get_node(id);
+        }
+        if !row.is_valid() {
+            log::warn("menu: no row {id}");
+            continue;
+        }
+        row.widget.text = command.label;
+        row.widget_button.icon = command.icon;
+        row.widget_button.trailing = chord;
     }
     let ids = docks::known(state);
     let items: [scene::RepeatItem] = [];
     for id in ids {
         items.push(scene::RepeatItem { key: id, scene: PANEL_SCENE });
     }
-    let nodes = scene::repeat(brand.get_node(PANELS), items);
-    for index in 0..ids.len() {
-        let open = docks::side_of(state, ids[index]) != nil;
-        let row = nodes[index];
-        row.widget.text = docks::name(state, ids[index]).as_str();
+    let nodes = scene::repeat(panels, items);
+    let index = 0;
+    for id in ids {
+        let open = docks::side_of(state, id) != nil;
+        let name = docks::name(state, id).as_str();
+        let slot = nodes.get(index);
+        index += 1;
+        if slot == nil {
+            log::warn("menu: no row made for panel {id}");
+            continue;
+        }
+        let row = slot.unwrap();
+        if !row.is_valid() {
+            log::warn("menu: the row for panel {id} is gone");
+            continue;
+        }
+        row.widget.text = name;
         row.widget.role = if open { roles::ITEM_MENU } else { roles::ITEM_MENU_QUIET };
         row.widget_button.icon = if open { icons::ui(icons::CHECK) } else { "" };
     }

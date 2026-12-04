@@ -110,10 +110,11 @@ pub fn scene_heard(state: &mut editor::State, paths: [any]) -> Reread? {
     }
     let instanced: [str] = [];
     for found in state.nodes {
-        if found.is_valid() && found.instance() != nil {
-            let source = found.instance().unwrap();
-            instanced.push(source);
-            instanced.push(state.game_root + "/" + source);
+        let source = if found.is_valid() { found.instance() } else { nil };
+        if source != nil {
+            let rel = source.unwrap();
+            instanced.push(rel);
+            instanced.push(state.game_root + "/" + rel);
         }
     }
     let own = paths.len() == 0;
@@ -151,7 +152,9 @@ pub struct Reread {
 pub fn reread(state: &mut editor::State, text: str, fresh: bool) {
     let trial = scene::root().add_child(TRIAL);
     scene::instantiate(text, trial, scene::InstantiateOptions { scripts: false, root: state.game_root });
-    trial.free();
+    if trial.is_valid() {
+        trial.free();
+    }
     model::build(state, text);
     if fresh {
         state.scene_doc = util::map_or_empty(toml::parse(text));
@@ -326,20 +329,26 @@ pub fn fill(state: &mut editor::State) {
         actions.push(chip("Keep all", keep_all, {}));
     }
     let hosts = window::sheet_form(state, SHEET, "Changed on disk", actions);
-    if util::is_nil(hosts) {
+    if hosts == nil {
         return;
     }
+    let form_host = hosts.unwrap().form;
     let specs = rows(state);
     let seen = if specs.len() > IN_VIEW { IN_VIEW } else { specs.len() };
     window::fit(state, seen, roles::CHIP);
-    form::fill(hosts.unwrap().form, specs, LABEL_WIDTH, false);
+    form::fill(form_host, specs, LABEL_WIDTH, false);
 }
 
 fn rows(state: editor::State) -> [form::Row] {
     let held = util::keys_sorted(state.script_held);
     let out: [form::Row] = [];
-    for at in 0..(if held.len() > LISTED { LISTED } else { held.len() }) {
-        out.push(file_row(state, held[at]));
+    let listed = 0;
+    for rel in held {
+        if listed >= LISTED {
+            break;
+        }
+        out.push(file_row(state, rel));
+        listed += 1;
     }
     if held.len() > LISTED {
         out.push(row([ui::Control { kind: ui::WIDGET_LABEL, role: roles::TEXT_CAPTION, text: "+{held.len() - LISTED}" }]));

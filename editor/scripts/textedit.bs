@@ -141,6 +141,10 @@ pub fn open_added(state: &mut editor::State) {
 // text, on the box it is drawn in, its letters at the size they are drawn.
 fn open(state: &mut editor::State, row: int, design_x: float, design_y: float) {
     let found = model::node(state, row);
+    if !found.is_valid() {
+        log::warn("textedit: row {row} has no node to edit");
+        return;
+    }
     let name = component(found);
     let edit = state.textedit;
     edit.node = row;
@@ -150,22 +154,27 @@ fn open(state: &mut editor::State, row: int, design_x: float, design_y: float) {
     let centre_y = design_y;
     let drawn_width = 0.0;
     // The 2D camera's zoom, which a frame with no window has not got.
-    if name == components::TEXT2D && found.has_component(components::TRANSFORM) && render::camera_2d().zoom > 0.0 {
+    if name == components::TEXT2D && render::camera_2d().zoom > 0.0 {
         let world_per_pixel = viewport::world_per_pixel();
-        let scale = found.transform.global_scale();
-        let font = found.component_property(name, themewin::FONT_SIZE).as_float();
-        let per_unit = math::max(found.component_property(name, recipes::PIXELS_PER_UNIT).as_float(), 0.01);
-        edit.size = math::clamp(font / per_unit * math::abs(scale.y) / world_per_pixel, MIN_SIZE, MAX_SIZE);
-        let laid = render::bounds(found);
-        let known = laid != nil && laid.unwrap().len() == 2;
-        let local = if known { laid.unwrap()[0] } else { vec3(0.0, 0.0, 0.0) };
-        if known {
-            drawn_width = 2.0 * laid.unwrap()[1].x * math::abs(scale.x) / world_per_pixel;
+        if found.has_component(components::TRANSFORM) {
+            let scale = found.transform.global_scale();
+            let font = found.component_property(name, themewin::FONT_SIZE).as_float();
+            let per_unit = math::max(found.component_property(name, recipes::PIXELS_PER_UNIT).as_float(), 0.01);
+            edit.size = math::clamp(font / per_unit * math::abs(scale.y) / world_per_pixel, MIN_SIZE, MAX_SIZE);
+            let local = vec3(0.0, 0.0, 0.0);
+            let laid = render::bounds(found);
+            if laid != nil {
+                let drawn = laid.unwrap();
+                if drawn.len() == 2 {
+                    local = drawn[0];
+                    drawn_width = 2.0 * drawn[1].x * math::abs(scale.x) / world_per_pixel;
+                }
+            }
+            let world = util::to_world(util::frame_of(found), local.x, local.y);
+            let at = viewport::screen_of_2d(state, world.x, world.y);
+            centre_x = at.x;
+            centre_y = at.y;
         }
-        let world = util::to_world(util::frame_of(found), local.x, local.y);
-        let at = viewport::screen_of_2d(state, world.x, world.y);
-        centre_x = at.x;
-        centre_y = at.y;
     }
     // Wide enough for the words as drawn, or as typed at this size.
     let typed_width = (edit.buffer.len() as float) * math::max(edit.size, MIN_SIZE) * 0.6;

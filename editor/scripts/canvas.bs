@@ -77,10 +77,18 @@ pub fn shown_scale(state: editor::State) -> float {
 /// the scale and the pan, the checker and the grid cut to it.
 pub fn frame(state: &mut editor::State, host: Node, path: str, pixels: Vec2) {
     let room = host.get_node(PICTURE);
+    if !room.is_valid() {
+        log::warn("canvas: no {PICTURE} to draw {path} in");
+        return;
+    }
     let drawn = ui::widget_rect(room);
     let held = state.viewer.canvas;
     held.pixels = pixels;
     let shown = room.get_node("Frame/Shown");
+    if !shown.is_valid() {
+        log::warn("canvas: no {PICTURE}/Frame/Shown to draw {path} on");
+        return;
+    }
     if shown.widget_image.image != path {
         shown.widget_image.image = path;
     }
@@ -104,19 +112,29 @@ pub fn frame(state: &mut editor::State, host: Node, path: str, pixels: Vec2) {
     let height = pixels.y * scale;
     held.origin = vec2(space.x + (space.width - width) / 2.0 + held.pan.x, space.y + (space.height - height) / 2.0 + held.pan.y);
     let frame = room.get_node("Frame");
-    frame.patch_component(components::WIDGET, { X: (space.width - width) / 2.0 + held.pan.x, Y: (space.height - height) / 2.0 + held.pan.y, layout_fields::WIDTH: width, layout_fields::HEIGHT: height });
-    if scale != before {
-        signals::inspector(state);
+    if !frame.is_valid() {
+        log::warn("canvas: no {PICTURE}/Frame");
+        return;
     }
-    frame.get_node("Checker").widget_image.region = [0.0, 0.0, width, height];
+    let checker = frame.get_node("Checker");
     let grid = frame.get_node("Grid");
+    if !checker.is_valid() || !grid.is_valid() {
+        log::warn("canvas: the frame under {PICTURE} is missing its checker or grid");
+        return;
+    }
     let lined = held.grid && scale >= GRID_FROM && held.mip == 0;
+    checker.widget_image.region = [0.0, 0.0, width, height];
     grid.set_visible(lined);
     if lined {
         if grid.widget_image.image != GRID_PICTURE {
             grid.widget_image.image = GRID_PICTURE;
         }
         grid.widget_image.region = [0.0, 0.0, pixels.x * GRID_CELL, pixels.y * GRID_CELL];
+    }
+    // Last: nothing above rests on where the frame went.
+    let placed = frame.patch_component(components::WIDGET, { X: (space.width - width) / 2.0 + held.pan.x, Y: (space.height - height) / 2.0 + held.pan.y, layout_fields::WIDTH: width, layout_fields::HEIGHT: height });
+    if placed && scale != before {
+        signals::inspector(state);
     }
 }
 
@@ -216,8 +234,8 @@ pub fn pointer(state: &mut editor::State, said: any, left_pans: bool) -> bool {
         held.panning = false;
         return false;
     }
-    held.panning = true;
     let was = last.unwrap();
+    held.panning = true;
     held.pan = vec2(held.pan.x + place.x - was.x, held.pan.y + place.y - was.y);
     true
 }
@@ -289,18 +307,36 @@ fn wash(on: bool) -> [float] {
 }
 const FILL_OVER: str = "fill_over";
 
-/// A box over the picture, in its pixels: `[x, y, width, height]`, what it
-/// says in its corner, whether it is picked, and whether it is filled in.
+/// A box over the picture, in its pixels, what it says in its corner,
+/// whether it is picked, and whether it is filled in.
 pub struct Mark {
     pub key: str,
-    pub rect: [float],
+    pub rect: Area,
     pub label: str,
     pub lit: bool,
     pub filled: bool,
 }
 
+/// A box in the picture's pixels.
+pub struct Area {
+    pub x: float,
+    pub y: float,
+    pub width: float,
+    pub height: float,
+}
+
 pub fn mark(key: str, rect: [float], label: str, lit: bool, filled: bool) -> Mark {
-    Mark { key: key, rect: rect, label: label, lit: lit, filled: filled }
+    let area = Area { x: 0.0, y: 0.0, width: 0.0, height: 0.0 };
+    if rect.len() >= 4 {
+        area = Area { x: rect[0], y: rect[1], width: rect[2], height: rect[3] };
+    } else {
+        log::warn("canvas: mark {key} needs [x, y, width, height], got {rect}");
+    }
+    Mark { key: key, rect: area, label: label, lit: lit, filled: filled }
+}
+
+fn under(area: Area, pixel: Vec2) -> bool {
+    pixel.x >= area.x && pixel.y >= area.y && pixel.x < area.x + area.width && pixel.y < area.y + area.height
 }
 
 /// Draw `marks` over the picture under `host`, at the scale it is drawn at.
@@ -315,21 +351,39 @@ pub fn marks(state: editor::State, host: Node, marks: [Mark]) {
     }
     let boxes = scene::repeat(layer, items);
     let scale = state.viewer.canvas.drawn;
-    for at in 0..marks.len() {
-        let one = marks[at];
+    let at = 0;
+    for one in marks {
+        if at < 0 || at >= boxes.len() {
+            log::warn("canvas: {boxes.len()} boxes for {marks.len()} marks");
+            return;
+        }
+        let drawn = boxes[at];
+        at += 1;
         let rect = one.rect;
-        boxes[at].patch_component(components::WIDGET, {
-            X: rect[0] * scale,
-            Y: rect[1] * scale,
-            layout_fields::WIDTH: math::max(1.0, rect[2] * scale),
-            layout_fields::HEIGHT: math::max(1.0, rect[3] * scale),
+        let patch: any = {
+            X: rect.x * scale,
+            Y: rect.y * scale,
+            layout_fields::WIDTH: math::max(1.0, rect.width * scale),
+            layout_fields::HEIGHT: math::max(1.0, rect.height * scale),
             STROKE_KEY: if one.lit { LIT_STROKE } else { STROKE },
             BORDER: if one.lit { [2.0, 2.0, 2.0, 2.0] } else { [1.0, 1.0, 1.0, 1.0] },
             FILL_OVER: wash(one.filled),
-        });
-        let label = boxes[at].get_node("Label");
+        };
+        if !drawn.is_valid() {
+            log::warn("canvas: the box for mark {one.key} is gone");
+            return;
+        }
+        let label = drawn.get_node("Label");
+        if !label.is_valid() {
+            log::warn("canvas: the box for mark {one.key} has no Label");
+            return;
+        }
         if label.widget.text != one.label {
             label.widget.text = one.label;
+        }
+        // Last: the label does not rest on the box's place.
+        if !drawn.patch_component(components::WIDGET, patch) {
+            continue;
         }
     }
 }
@@ -337,8 +391,7 @@ pub fn marks(state: editor::State, host: Node, marks: [Mark]) {
 /// The first mark under a pixel of the picture, by its key, or "".
 pub fn mark_at(marks: [Mark], pixel: Vec2) -> str {
     for one in marks {
-        let rect = one.rect;
-        if pixel.x >= rect[0] && pixel.y >= rect[1] && pixel.x < rect[0] + rect[2] && pixel.y < rect[1] + rect[3] {
+        if under(one.rect, pixel) {
             return one.key;
         }
     }
@@ -349,8 +402,7 @@ pub fn mark_at(marks: [Mark], pixel: Vec2) -> str {
 pub fn top_mark_at(marks: [Mark], pixel: Vec2) -> str {
     let found = "";
     for one in marks {
-        let rect = one.rect;
-        if pixel.x >= rect[0] && pixel.y >= rect[1] && pixel.x < rect[0] + rect[2] && pixel.y < rect[1] + rect[3] {
+        if under(one.rect, pixel) {
             found = one.key;
         }
     }

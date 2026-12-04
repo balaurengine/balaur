@@ -227,7 +227,7 @@ pub fn drawn_rows() -> int {
     }
     let shown = 0;
     for row in host.children() {
-        if row.visible() {
+        if row.is_valid() && row.visible() {
             shown += 1;
         }
     }
@@ -244,8 +244,8 @@ pub fn made_rows() -> int {
 pub fn control_of(state: editor::State, label: str) -> Node {
     let form = state.inspect;
     for index in form.first..form.last {
-        if form.lines[index].at.label == label {
-            let row = scene::root().get_node("{FORM}/C{index % form.capacity}");
+        if index >= 0 && index < form.lines.len() && form.lines[index].at.label == label {
+            let row = scene::root().get_node("{FORM}/C{slot_of(form, index)}");
             if row.is_valid() {
                 return row.get_node("C1/C0");
             }
@@ -258,16 +258,25 @@ pub fn control_of(state: editor::State, label: str) -> Node {
 pub fn row_of_line(state: editor::State, key: str) -> Node {
     let form = state.inspect;
     let at = form.named[key];
-    if at == nil || at.unwrap() < form.first || at.unwrap() >= form.last {
+    if at == nil {
         return nil;
     }
-    scene::root().get_node("{FORM}/C{at.unwrap() % form.capacity}")
+    let index = at.unwrap();
+    if index < form.first || index >= form.last {
+        return nil;
+    }
+    scene::root().get_node("{FORM}/C{slot_of(form, index)}")
 }
 
 /// The line named `key`, or nil: what a self-test asks of a row.
 pub fn line_named(state: editor::State, key: str) -> Line? {
     let at = state.inspect.named[key];
-    if at == nil { nil } else { state.inspect.lines[at.unwrap()] }
+    if at == nil {
+        return nil;
+    }
+    let index = at.unwrap();
+    let lines = state.inspect.lines;
+    if index < 0 || index >= lines.len() { nil } else { lines[index] }
 }
 
 /// Scroll the form to `offset`, as a reader would.
@@ -398,11 +407,11 @@ pub fn view(state: editor::State) -> View {
             add_icon: "",
         };
     }
-    if !model::has_selection(state) {
+    let node = model::selected_node(state);
+    if !model::has_selection(state) || !node.is_valid() {
         return View { selected: false, icon: "", icon_color: "", name: "", kind: "", add_icon: "" };
     }
     let tokens = state.theme;
-    let node = model::selected_node(state);
     let icon = model::node_icon(node);
     View {
         selected: true,
@@ -494,7 +503,7 @@ pub fn reread(state: &mut editor::State) -> bool {
     }
     let walked = form.walks;
     for index in form.first..form.last {
-        if form.lines[index].count > 0 {
+        if index >= 0 && index < form.lines.len() && form.lines[index].count > 0 {
             rewrite(state, index, false);
             if form.walks != walked {
                 return true;
@@ -515,6 +524,10 @@ pub fn script_stands(state: editor::State, found: Node) -> bool {
 // of a write, looks first: an asset's file moves under a reference that stands.
 fn rewrite(state: &mut editor::State, index: int, told: bool) {
     let form = state.inspect;
+    if index < 0 || index >= form.lines.len() {
+        log::warn("inspector: no line {index} to write again");
+        return;
+    }
     let head = form.lines[index];
     if head.count == 1 && !unfolds(head.root) {
         if index >= form.first && index < form.last {
@@ -537,15 +550,20 @@ fn rewrite(state: &mut editor::State, index: int, told: bool) {
         refill(state);
         return;
     }
-    for offset in 0..fresh.len() {
-        let was = kept[index + offset];
-        let line = fresh[offset];
+    let at = index;
+    for line in fresh {
+        if at < 0 || at >= kept.len() {
+            log::warn("inspector: line {at} is past the form's {kept.len()}");
+            return;
+        }
+        let was = kept[at];
+        kept[at] = line;
         line.top = was.top;
         line.height = was.height;
-        kept[index + offset] = line;
-        if index + offset >= form.first && index + offset < form.last {
-            draw_line(state, index + offset);
+        if at >= form.first && at < form.last {
+            draw_line(state, at);
         }
+        at += 1;
     }
 }
 
@@ -584,6 +602,10 @@ fn place(state: &mut editor::State, whole: bool) {
     stack_lines(state);
     let rect_or = ui::widget_rect(scroller);
     form.view = if rect_or != nil && rect_or.unwrap().height > 0.0 { rect_or.unwrap().height } else { state.screen_height };
+    // Checked again: the measuring above reads the scene.
+    if !host.is_valid() {
+        return;
+    }
     host.set_visible(true);
     if host.widget.height != form.total {
         host.widget.height = form.total;
@@ -604,11 +626,12 @@ fn place(state: &mut editor::State, whole: bool) {
 
 // The line under the height `y`.
 fn line_at(form: Form, y: float) -> int {
+    let lines = form.lines;
     let low = 0;
-    let high = form.lines.len() - 1;
+    let high = lines.len() - 1;
     while low < high {
         let middle = (low + high + 1) / 2;
-        if form.lines[middle].top <= y {
+        if middle >= 0 && middle < lines.len() && lines[middle].top <= y {
             low = middle;
         } else {
             high = middle - 1;
@@ -632,34 +655,69 @@ fn set_window(state: &mut editor::State, whole: bool) {
     let typing = typing_slot(state);
     let capacity = form.capacity;
     for slot in 0..capacity {
-        let held = form.slots[slot];
-        let wanted = form.first + (slot - form.first % capacity + capacity) % capacity;
+        let held = form.slots.get(slot).or(SLOT_EMPTY);
+        let wanted = form.first + slot_of(form, slot - slot_of(form, form.first) + capacity);
         if wanted >= form.last {
             wanted = SLOT_EMPTY;
         }
         if wanted == SLOT_EMPTY {
             if held != SLOT_EMPTY {
+                set_slot(form, slot, SLOT_EMPTY);
+                set_slot_key(form, slot, "");
                 if slot == typing {
                     ui::clear_focus();
                 }
                 form::fill_slot(form.host, slot);
-                form.slots[slot] = SLOT_EMPTY;
-                form.slot_keys[slot] = "";
             }
             continue;
         }
         if held == wanted && !whole {
             continue;
         }
+        if wanted < 0 || wanted >= form.lines.len() {
+            log::warn("inspector: slot {slot} wants line {wanted} of {form.lines.len()}");
+            return;
+        }
         let line = form.lines[wanted];
-        if slot == typing && form.slot_keys[slot] != line.key {
+        if slot == typing && slot_key(form, slot) != line.key {
             ui::clear_focus();
         }
-        form.slots[slot] = wanted;
+        set_slot(form, slot, wanted);
         line.drawn = false;
         draw_line(state, wanted);
-        form.slot_keys[slot] = line.key;
+        set_slot_key(form, slot, line.key);
     }
+}
+
+// The slot line `index` is drawn in; the slots are reused round the capacity.
+fn slot_of(form: Form, index: int) -> int {
+    let capacity = form.capacity;
+    if capacity <= 0 {
+        log::warn("inspector: the form has no slots for line {index}");
+        return 0;
+    }
+    index % capacity
+}
+
+// The slots grow with the capacity, so a slot past them is a bug.
+fn set_slot(form: Form, slot: int, line: int) {
+    if slot < 0 || slot >= form.slots.len() {
+        log::warn("inspector: no slot {slot} of {form.slots.len()}");
+        return;
+    }
+    form.slots[slot] = line;
+}
+
+fn set_slot_key(form: Form, slot: int, key: str) {
+    if slot < 0 || slot >= form.slot_keys.len() {
+        log::warn("inspector: no slot key {slot} of {form.slot_keys.len()}");
+        return;
+    }
+    form.slot_keys[slot] = key;
+}
+
+fn slot_key(form: Form, slot: int) -> str {
+    form.slot_keys.get(slot).or("")
 }
 
 // The slot whose row holds the keyboard, or -1. Read off the node focus is on
@@ -686,18 +744,23 @@ fn typing_slot(state: &mut editor::State) -> int {
 // field holding the keyboard is left alone: what is typed is not the value yet.
 fn draw_line(state: &mut editor::State, index: int) {
     let form = state.inspect;
+    if index < 0 || index >= form.lines.len() {
+        log::warn("inspector: no line {index} to draw");
+        return;
+    }
     let line = form.lines[index];
     let value = inspectlines::held_by(state, line);
     if line.drawn && value == line.shown {
         return;
     }
-    let slot = index % form.capacity;
+    let slot = slot_of(form, index);
     // On its slot already, a value is all that moved of most rows.
     if line.drawn {
         let patches = drawers::patches_of(state, line, value);
         if patches != nil {
+            let patched = patches.unwrap();
             line.shown = value;
-            form::patch(form.host, slot, patches.unwrap());
+            form::patch(form.host, slot, patched);
             form.written += 1;
             return;
         }
@@ -705,12 +768,13 @@ fn draw_line(state: &mut editor::State, index: int) {
     line.drawn = true;
     line.shown = value;
     let row = drawers::row_of(state, line, value);
-    if form.slot_keys[slot] == line.key && row.controls.len() > 0 && row.controls[0].kind == TEXT_FIELD && typing_slot(state) == slot {
+    let controls = row.controls;
+    if slot_key(form, slot) == line.key && controls.len() > 0 && controls[0].kind == TEXT_FIELD && typing_slot(state) == slot {
         return;
     }
     row.y = line.top;
     form::fill_slot(form.host, slot, row, form.label_width, form.stacked);
-    form.slot_keys[slot] = line.key;
+    set_slot_key(form, slot, line.key);
     form.written += 1;
 }
 
@@ -723,6 +787,9 @@ pub fn edited(state: &mut editor::State, data: any, value: any) {
         return;
     }
     let index = at.unwrap();
+    if index < 0 || index >= form.lines.len() {
+        return;
+    }
     let handler: fn(&mut editor::State, Line, any, any) = data[fields::FN];
     let line = form.lines[index];
     let walked = form.walks;
@@ -868,6 +935,9 @@ pub fn held_now(state: editor::State, at: AtTop, fallback: any) -> any {
 fn inner_at(holder: any, path: [any], depth: int) -> any {
     let found = holder;
     for index in 0..depth {
+        if index >= path.len() {
+            return nil;
+        }
         let step = path[index];
         if found.kind() == types::KIND_LIST {
             if step.kind() != types::KIND_INT || step.as_int() < 0 || step.as_int() >= found.len() {
@@ -886,13 +956,14 @@ fn inner_at(holder: any, path: [any], depth: int) -> any {
 /// An edit at a cursor: the whole property is written, with this one part of
 /// it replaced, because a write takes a property whole.
 pub fn write_at(state: &mut editor::State, at: AtTop, value: any) {
-    if at.path.len() == 0 {
+    let path = at.path;
+    if path.len() == 0 {
         write(state, at.component, at.property, value);
         return;
     }
+    let step = path[path.len() - 1];
     let whole = util::deep(current_whole(state, at));
-    let holder = inner_at(whole, at.path, at.path.len() - 1);
-    let step = at.path[at.path.len() - 1];
+    let holder = inner_at(whole, path, path.len() - 1);
     if holder == nil {
         return;
     }
@@ -1011,13 +1082,22 @@ fn read_now(state: editor::State, component: str, property: str, fallback: any) 
 /// up wins, and the walk stops at the edited scene.
 pub fn inherited_material(state: editor::State) -> Inherited {
     let found = model::selected_node(state);
+    let selected = if found.is_valid() { found.path() } else { "" };
+    let stop = "";
+    let mirror = state.mirror;
+    if mirror != nil {
+        let held = mirror.unwrap();
+        if held.is_valid() {
+            stop = held.path();
+        }
+    }
     let at = found;
     while at.is_valid() {
         let own = at.material();
         if own != "" {
-            return Inherited { material: own, node: at.path(), here: at.path() == found.path() };
+            return Inherited { material: own, node: at.path(), here: at.path() == selected };
         }
-        if state.mirror != nil && at.path() == state.mirror.unwrap().path() {
+        if stop != "" && at.path() == stop {
             break;
         }
         at = at.parent();

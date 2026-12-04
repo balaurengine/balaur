@@ -72,11 +72,13 @@ fn other_file(state: &mut editor::State) {
     viewer::fill(state);
     let said: [str] = [];
     for fact in viewer::facts(state) {
-        said.push(fact[1]);
+        if fact.len() > 1 {
+            said.push(fact[1]);
+        }
     }
     let info = util::join(said, " · ");
     let note = scene::root().get_node(VIEWER + "/Body/Main/Note");
-    selftest::check(viewer::up(state) && note.visible() && info.contains(OTHER_SIZE) && info.contains(OTHER_TYPE), "a file no editor knows says its size and type ({info})");
+    selftest::check(viewer::up(state) && note.is_valid() && note.visible() && info.contains(OTHER_SIZE) && info.contains(OTHER_TYPE), "a file no editor knows says its size and type ({info})");
     viewer::pressed(state, viewer::OPEN_TEXT);
     selftest::check(center::in_code_sheet(state), "and Open as text shows it in the code sheet");
     documents::close(state, documents::file_id(OTHER_FILE));
@@ -144,7 +146,7 @@ fn both_sides(state: &mut editor::State) {
     inspector::write_at(state, inspector::at_top(assetdoc::COMPONENT, FRICTION, was), 0.5);
     viewer::fill(state);
     let code = scene::root().get_node(VIEWER + "/Body/Text/Code");
-    selftest::check(code.widget.text.contains(WRITTEN_ROW), "a row's edit shows in the text beside, the same frame");
+    selftest::check(code.is_valid() && code.widget.text.contains(WRITTEN_ROW), "a row's edit shows in the text beside, the same frame");
     assetdoc::text_edited(state, "type = \"{asset_types::PHYSICS_MATERIAL}\"\nfriction = 0.125\n");
     selftest::check(assetdoc::get(state, [FRICTION]).as_float() == 0.125, "a typed edit shows in the rows");
     shell::undo(state);
@@ -165,14 +167,16 @@ fn strip_roles(state: &mut editor::State) {
         log::info("script: strip_roles skip, the viewport shows no chips here ({scene})");
         return;
     }
-    let toggles = scene::root().get_node(VIEWPORT_ROW + "/" + strip::TOGGLES).children();
+    let toggles = children_at(VIEWPORT_ROW + "/" + strip::TOGGLES);
     dock::new_asset(state, asset_types::PHYSICS_MATERIAL);
     let rel = state.file_rel;
     viewer::fill(state);
-    let right = scene::root().get_node(VIEWER + STRIP_ROW + "/" + strip::RIGHT).children();
+    let right = children_at(VIEWER + STRIP_ROW + "/" + strip::RIGHT);
     let both = toggles.len() > 0 && right.len() > 0;
-    let roles = if both { "{toggles[0].widget.role} and {right[0].widget.role}" } else { "" };
-    selftest::check(both && toggles[0].widget.role == right[0].widget.role, "the viewport's toggles and a document's Text chip wear one role ({roles})");
+    let toggle_role = first_role(toggles);
+    let right_role = first_role(right);
+    let roles = if both { "{toggle_role} and {right_role}" } else { "" };
+    selftest::check(both && toggle_role == right_role, "the viewport's toggles and a document's Text chip wear one role ({roles})");
     documents::close(state, documents::file_id(rel));
     fs::remove(state.game_root + "/" + rel);
 }
@@ -186,7 +190,8 @@ fn material_preview(state: &mut editor::State) {
     viewer::strip_pressed(state, strip::VIEW, preview::OPEN);
     let shown = rel + documents::PREVIEW;
     selftest::check(state.scene_rel == shown && model::nodes_are_2d(state.nodes), "the Quad chip previews the material as a 2D rectangle");
-    selftest::check(state.nodes.len() > 0 && model::node(state, 0).has_component(components::SHAPE2D), "drawn by a shape2d wearing it");
+    let first = model::node(state, 0);
+    selftest::check(first.is_valid() && first.has_component(components::SHAPE2D), "drawn by a shape2d wearing it");
     documents::drop_doc(state, documents::scene_id(shown));
     documents::open_path(state, rel);
     viewer::strip_pressed(state, strip::MODES, preview::SPHERE);
@@ -219,7 +224,7 @@ fn effects_passes(state: &mut editor::State) {
     let rel = state.file_rel;
     assetdoc::set(state, [documents::POST], [FIRST_PASS, SECOND_PASS]);
     viewer::fill(state);
-    let chips = scene::root().get_node(VIEWER + STRIP_ROW + "/" + strip::TOGGLES).children();
+    let chips = children_at(VIEWER + STRIP_ROW + "/" + strip::TOGGLES);
     selftest::check(chips.len() == 2, "a chip per pass ({chips.len()})");
     viewer::strip_pressed(state, strip::TOGGLES, preview::PASS_CHIP + FIRST_PASS);
     selftest::check(util::contains(preview::passes_off(state, rel), FIRST_PASS), "a pass's chip turns it off");
@@ -294,7 +299,8 @@ fn texture_preview(state: &mut editor::State, picture: str) {
     assetdoc::set(state, [inspector_fields::SOURCE], picture);
     viewer::fill(state);
     let shown = scene::root().get_node(VIEWER + SHOWN);
-    selftest::check(shown.visible() && shown.widget_image.image.ends_with(picture), "a texture asset draws its picture on the canvas ({shown.widget_image.image})");
+    let image = if shown.is_valid() { shown.widget_image.image } else { "" };
+    selftest::check(shown.is_valid() && shown.visible() && image.ends_with(picture), "a texture asset draws its picture on the canvas ({image})");
     documents::close(state, documents::file_id(rel));
     fs::remove(state.game_root + "/" + rel);
 }
@@ -306,7 +312,27 @@ fn font_preview(state: &mut editor::State, face: str) {
     assetdoc::set(state, [inspector_fields::SOURCE], face);
     viewer::fill(state);
     let sample = scene::root().get_node(VIEWER + ROOM_PREVIEW);
-    selftest::check(sample.visible() && sample.widget.font.ends_with(rel), "a font definition draws a sample line in itself");
+    selftest::check(sample.is_valid() && sample.visible() && sample.widget.font.ends_with(rel), "a font definition draws a sample line in itself");
     documents::close(state, documents::file_id(rel));
     fs::remove(state.game_root + "/" + rel);
+}
+
+// The role the first of `nodes` wears; "" with none or a stale one.
+fn first_role(nodes: [Node]) -> str {
+    if nodes.len() == 0 {
+        return "";
+    }
+    let first = nodes[0];
+    if first.is_valid() { first.widget.role } else { "" }
+}
+
+// The children of the node at `path`; none, and a failed check, where the
+// editor has no node there.
+fn children_at(path: str) -> [Node] {
+    let found = scene::root().get_node(path);
+    if !found.is_valid() {
+        selftest::check(false, "the editor has a node at {path}");
+        return [];
+    }
+    found.children()
 }

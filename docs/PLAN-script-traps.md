@@ -157,6 +157,44 @@ typed callback at setup or validate a dynamic callback before invoking it.
 Keep resource-limit tests for fuel, recursion and allocation on the
 runtimes that enforce them.
 
+### 6. Close the checker's gaps
+
+Steps 1 to 5 landed in `crates/balaur_bs/src/trap_lint`, each probed in its
+tests first. Every node method now needs a handle that is not nil, which
+found receivers the first cleanup missed. The proofs then removed guards
+that were no longer needed.
+
+| Scripts | `is_valid()` before the cleanups | Now |
+| --- | ---: | ---: |
+| Editor | 323 | 815 |
+| Editor library | 11 | 25 |
+| Examples | 16 | 62 |
+| Polyglot Pirates | 97 | 593 |
+| Gamend template | 12 | 22 |
+
+The stricter receiver rule added more guards than the proofs removed: the
+second pass took Polyglot Pirates from 565 to 593. Most new guards sit on
+list elements, `children()`, `parent()` and handles kept in fields.
+
+Left, in the order to take them:
+
+1. A parameter's need is inferred only inside its own file, so
+   `screen::patch(node, ..)` holds no caller in another module to a proof.
+2. A node stored in a field, `self.ship`, is unknown in every method that
+   reads it. Most of the remaining guards are these.
+3. The scenes never prove a `%Name` lookup.
+4. `node.call` arguments and calls through function values are not checked
+   against needs.
+5. A node returned by a value lookup, `world::body` and similar, is not
+   tracked.
+
+A call that frees or runs scripts may free a scene child, so it ends the
+scene proof for the rest of the function; looking the child up again
+cannot restore it. A renamed or reparented child is assumed to stay where
+its scene put it. Polyglot Pirates keeps 41 `expect-lint optional-unwrap`
+lines, 40 on its store accessors, where `attach_script` has just set
+`.script`.
+
 ## Verification
 
 Test safe and failing cases in the [language suite](../crates/balaur_bs/tests).
@@ -174,30 +212,39 @@ by file after each change and lower CI baselines as findings clear.
 
 The first rules are listed in [Errors and traps](language/100-errors.md#checking-for-traps).
 Compiler sites distinguish typed operations from dynamic reads. Facts follow
-local branches and guards. A counted loop retains facts about locals its
-body leaves alone. A nonempty string gives `chars()` at least one entry.
-Finding a node's tag or component, or reading its visibility, establishes
-that the node is live. Freeing a local handle marks it dead. Component writes
-and method calls check the handle captured before evaluating their arguments.
-Script heap writes keep liveness facts for local handles. Reading a map's keys or
-values, or inspecting an `any`, keeps existing guards in scope.
-Local list aliases share length guards. Assigning an element leaves a local
-list's length alone, while resizing clears its bounds facts.
-An `if` or `match` keeps a list length when every branch returns that length.
-Counted loops keep bounds through resolved built-in reads. A user method
-may resize a list, even when its name is `len`.
-The checker uses the range limits captured at entry and tracks a list length
-as the end while the body preserves it.
-Typed list iteration keeps facts the body preserves.
-The compiler rejects redefinitions of built-in call targets.
-Calls with unknown effects and suspension clear facts,
-so a guard in a helper or an invariant across containers can still produce
-a finding.
+local branches and guards. A nonempty string gives `chars()` at least one entry.
+
+Every node method needs a handle that is not nil, and the operations that
+fail on a freed node need a live one. Finding a node's tag or component, or
+any node operation that returned, proves the handle until something drops
+the fact. So do `scene::root()` and `add_child`, whose bindings declare a
+live result. A script's own `node` is live in its class's methods, and again
+after an `await`, unless the file reassigns it.
+
+Each binding declares its effect at registration, `.effect(Effect::Reads)`,
+and the generated reference shows it. Reads, external actions, drawing and
+node changes keep every fact, since a change's events arrive next frame.
+Freeing drops liveness and keeps that a handle is set. Running scripts, an
+unknown call and an `await` drop everything.
+
+Each script function has an effect summary from the linked program, built
+from these effects and from its writes. A function whose first use of a
+`Node` parameter is a node operation assumes the handle, and its callers
+prove it; passing the parameter straight on hands down the callee's need.
+In a class's methods, `self.node.get_node(CONST)` and chains from it are
+live when every scene attaching the script has that path, prefabs included.
+
+A loop keeps the facts its body preserves, found by walking it until they
+settle. A write forgets facts about its own place and about fields of the
+same name elsewhere; an element write keeps list lengths. Local list aliases
+share length guards. An `if` or `match` keeps a list length when every
+branch returns that length. A user method may resize a list, even when its
+name is `len`. The compiler rejects redefinitions of built-in call targets.
 
 | Call-ending path | How to check it |
 | --- | --- |
 | Typed unwrap, map update, list indexing and mutation, integer division | Run the opt-in rules. The language corpus checks runtime behavior. |
-| Invalid node or component access | The node rule checks selected methods and typed component accesses. Scene and runtime tests check node lifetimes and component presence. |
+| Invalid node or component access | The node rule checks every node method and typed component access. Scene and runtime tests check node lifetimes and component presence. |
 | Other engine errors and failed async calls | Test each binding's contract with invalid input. Use break on error for the failing call and its stack. |
 | Invalid base64 and unset function values | The [language suite](../crates/balaur_bs/tests) checks these at runtime. Add rules where input or initialization can be traced. |
 | Fuel, recursion and allocation limits | Run resource-limit tests on the relevant runtime. |

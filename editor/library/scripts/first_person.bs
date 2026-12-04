@@ -33,7 +33,7 @@ impl FirstPerson {
         self.held = self.node.transform.position.y;
         self.eye = self.node;
         for child in self.node.children() {
-            if child.has_component("camera3d") {
+            if child.is_valid() && child.has_component("camera3d") {
                 self.eye = child;
                 self.rise = child.transform.position.y;
                 self.apart = true;
@@ -53,7 +53,10 @@ impl FirstPerson {
         // The body turns and the eye under it tilts, so the capsule stays upright.
         if self.apart {
             self.node.transform.rotation_euler = vec3(0.0, yaw, 0.0);
-            self.eye.transform.rotation_euler = vec3(pitch, 0.0, 0.0);
+            let eye = self.eye;
+            if eye.is_valid() {
+                eye.transform.rotation_euler = vec3(pitch, 0.0, 0.0);
+            }
         } else {
             self.node.transform.rotation_euler = vec3(pitch, yaw, 0.0);
         }
@@ -72,9 +75,10 @@ impl FirstPerson {
         } else if gap < -WOBBLE {
             self.held = body + WOBBLE;
         }
-        if self.apart {
-            let at = self.eye.transform.position;
-            self.eye.transform.position = vec3(at.x, self.rise + self.held - body, at.z);
+        let eye = self.eye;
+        if self.apart && eye.is_valid() {
+            let at = eye.transform.position;
+            eye.transform.position = vec3(at.x, self.rise + self.held - body, at.z);
         }
     }
 

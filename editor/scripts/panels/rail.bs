@@ -6,6 +6,8 @@ use center;
 use editor;
 use signals;
 
+const NO_EDITOR: str = "rail: no Editor script to answer";
+
 pub class Rail {
     node: Node,
     editor: editor::Editor?,
@@ -20,7 +22,12 @@ impl Rail {
     }
 
     pub fn on_rail_changed(_change: any) {
-        self.editor.unwrap().rail_fill();
+        let editor = self.editor;
+        if editor == nil {
+            log::warn(NO_EDITOR);
+            return;
+        }
+        editor.unwrap().rail_fill();
     }
 
     pub fn on_stage_changed(_change: any) {
@@ -28,21 +35,41 @@ impl Rail {
     }
 
     pub fn open_left() {
-        self.editor.unwrap().stage_pressed(center::OPEN_LEFT);
+        let editor = self.editor;
+        if editor == nil {
+            log::warn(NO_EDITOR);
+            return;
+        }
+        editor.unwrap().stage_pressed(center::OPEN_LEFT);
     }
 
     /// A mark pressed, named for the mark it stands for.
     pub fn marked(_value: any, node: Node) {
-        self.editor.unwrap().rail_marked(node.name());
+        let editor = self.editor;
+        if editor == nil {
+            log::warn(NO_EDITOR);
+            return;
+        }
+        editor.unwrap().rail_marked(node.name());
         self.refill();
     }
 
     pub fn refill() {
-        self.editor.unwrap().rail_fill();
+        let editor = self.editor;
+        if editor == nil {
+            log::warn(NO_EDITOR);
+            return;
+        }
+        editor.unwrap().rail_fill();
     }
 
     fn show_handle() {
-        let view = self.editor.unwrap().stage_view();
+        let editor = self.editor;
+        if editor == nil {
+            log::warn(NO_EDITOR);
+            return;
+        }
+        let view = editor.unwrap().stage_view();
         let sheet = self.node.get_node("RailTop/Handle");
         sheet.set_visible(view.rail_handle);
         let patched = sheet.get_node("Open");

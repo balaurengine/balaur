@@ -20,28 +20,48 @@ impl Complete {
         self.refresh();
     }
 
+    // The Editor this list answers to, set in `init`.
+    fn host() -> editor::Editor? {
+        let held = self.editor;
+        if held == nil {
+            log::warn("complete: no Editor script to answer");
+        }
+        held
+    }
+
     pub fn on_shortcut_pressed(name: str) {
-        self.editor.unwrap().complete_key(name);
+        let editor = self.host();
+        if editor != nil {
+            editor.unwrap().complete_key(name);
+        }
     }
 
     pub fn list_clicked(_value: any, node: Node) {
-        self.editor.unwrap().complete_pick(node.widget.text);
+        let picked = node.widget.text;
+        let editor = self.host();
+        if editor != nil {
+            editor.unwrap().complete_pick(picked);
+        }
     }
 
     fn refresh() {
-        let view = self.editor.unwrap().complete_view();
+        let editor = self.host();
+        if editor == nil {
+            return;
+        }
+        let view = editor.unwrap().complete_view();
         self.node.set_visible(view.open);
         self.node.widget.x = view.x;
         self.node.widget.y = view.y;
         if !view.open {
             return;
         }
-        let patched = self.node.get_node("List");
-        patched.widget_rows.items = view.items;
-        patched.widget.text = view.picked;
-        patched.widget.height = view.list_h;
-        let patched = self.node.get_node("Doc");
-        patched.set_visible(view.doc != "");
-        patched.widget.text = view.doc;
+        let list = self.node.get_node("List");
+        let doc = self.node.get_node("Doc");
+        list.widget_rows.items = view.items;
+        list.widget.text = view.picked;
+        list.widget.height = view.list_h;
+        doc.set_visible(view.doc != "");
+        doc.widget.text = view.doc;
     }
 }

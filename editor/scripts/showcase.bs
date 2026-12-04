@@ -41,7 +41,7 @@ pub class Sequence {
     name: str,
     at: int,
     kept: any,
-    pointer: [float],
+    pointer: Vec2,
     steps: [Step],
     spans: [Span],
     seen: int,
@@ -106,7 +106,7 @@ pub fn driving(state: editor::State) -> bool {
 }
 
 pub fn start(state: &mut editor::State, name: str) {
-    let sequence = Sequence { name: name, at: 0, kept: {}, pointer: [0.0, 0.0], steps: [], spans: [], seen: 0, acts: [], spans_ui: [], seen_ui: 0 };
+    let sequence = Sequence { name: name, at: 0, kept: {}, pointer: vec2(0.0, 0.0), steps: [], spans: [], seen: 0, acts: [], spans_ui: [], seen_ui: 0 };
     if name == "scenes" {
         scenes(state, sequence);
     } else if name == "scripting" {
@@ -222,7 +222,7 @@ fn feed_pointer(state: &mut editor::State, pointer_x: float, pointer_y: float) {
     input::set_mouse_position(vec2(pointer_x * per_design, pointer_y * per_design));
     if state.showcase != nil {
         let sequence = state.showcase.unwrap();
-        sequence.pointer = [pointer_x, pointer_y];
+        sequence.pointer = vec2(pointer_x, pointer_y);
     }
 }
 
@@ -236,22 +236,26 @@ fn glide(sequence: Sequence, from: int, to: int, place: any) {
 fn gliding(state: &mut editor::State, segment: any, progress: float) {
     if !segment["ready"].as_bool() {
         let target = place_of(state, segment["place"]);
-        let was = state.showcase.unwrap().pointer;
+        let sequence = state.showcase;
+        if sequence == nil {
+            log::warn("showcase: a glide ran with no sequence under way");
+            return;
+        }
+        let was = sequence.unwrap().pointer;
         // Nothing has placed the pointer yet: start at the target rather
         // than sweeping in from the window's corner.
-        let unplaced = was[0] == 0.0 && was[1] == 0.0;
+        let unplaced = was.x == 0.0 && was.y == 0.0;
         segment["ready"] = true;
-        segment["from"] = if unplaced { target } else { was };
-        segment["to"] = target;
+        segment["from"] = if unplaced { [target.x, target.y] } else { [was.x, was.y] };
+        segment["to"] = [target.x, target.y];
     }
     let eased = ease(progress);
     feed_pointer(state, lerp(segment["from"][0].as_float(), segment["to"][0].as_float(), eased), lerp(segment["from"][1].as_float(), segment["to"][1].as_float(), eased));
 }
 
-// A 2D world point in design px, as a list the glides read.
-fn design_of_world(state: editor::State, world_x: float, world_y: float) -> [float] {
-    let at = viewport::screen_of_2d(state, world_x, world_y);
-    [at.x, at.y]
+// A 2D world point in design px.
+fn design_of_world(state: editor::State, world_x: float, world_y: float) -> Vec2 {
+    viewport::screen_of_2d(state, world_x, world_y)
 }
 
 // Where the selected node sits, in design px; the pointer's own place when
@@ -259,10 +263,17 @@ fn design_of_world(state: editor::State, world_x: float, world_y: float) -> [flo
 fn selection_spot(state: editor::State) -> [float] {
     let found = model::selected_node(state);
     if !found.is_valid() {
-        return state.showcase.unwrap().pointer;
+        let sequence = state.showcase;
+        if sequence == nil {
+            log::warn("showcase: no sequence under way to say where the pointer is");
+            return [];
+        }
+        let pointer = sequence.unwrap().pointer;
+        return [pointer.x, pointer.y];
     }
     let position = found.transform.global_position();
-    design_of_world(state, position.x, position.y)
+    let at = design_of_world(state, position.x, position.y);
+    [at.x, at.y]
 }
 
 fn press(state: &mut editor::State, data: any) {
@@ -394,13 +405,13 @@ fn row_spot(state: &mut editor::State, index: int) -> [float] {
 
 // The gutter of the code editor, by line: the pane's own padding, then one
 // row per line at the editor's line height.
-fn gutter_spot(state: editor::State, line: int) -> [float] {
+fn gutter_spot(state: editor::State, line: int) -> Vec2 {
     let doc = state.layout["doc"];
     // The pane does not scroll, so a line past its foot answers with the last
     // one it shows rather than a pointer drawn below the pane.
     let last = ((doc["height"].as_float() - CODE_TOP - LINE_HEIGHT) / LINE_HEIGHT) as int + 1;
     let shown = util::int_min(line, last);
-    return [doc["x"].as_float() + 17.0, doc["y"].as_float() + CODE_TOP + ((shown - 1) as float) * LINE_HEIGHT];
+    return vec2(doc["x"].as_float() + 17.0, doc["y"].as_float() + CODE_TOP + ((shown - 1) as float) * LINE_HEIGHT);
 }
 
 // Scroll the code pane so `line` sits `row` lines down it, and answer where its
@@ -434,7 +445,7 @@ fn manager_spot(state: editor::State, name: str) -> [float] {
 /// `{ gutter, rel, dx }` the line holding `gutter`, `{ scrolled, rel, row }`,
 /// `{ manager }`, `{ centre }` a node's path, `{ head }` a theme head
 /// button's caption, or `{ form, at }` a theme form row's control.
-fn place_of(state: &mut editor::State, place: any) -> [float] {
+fn place_of(state: &mut editor::State, place: any) -> Vec2 {
     let found: [float] = [];
     if place.has("spot") {
         found = spot(state, place["spot"].as_str());
@@ -444,13 +455,14 @@ fn place_of(state: &mut editor::State, place: any) -> [float] {
     } else if place.has("selection") {
         found = selection_spot(state);
     } else if place.has("world") {
-        found = design_of_world(state, place["world"][0].as_float(), place["world"][1].as_float());
+        let at = design_of_world(state, place["world"][0].as_float(), place["world"][1].as_float());
+        found = [at.x, at.y];
     } else if place.has("viewport") {
         let rect = state.viewport;
         found = [rect.x + rect.width * place["viewport"][0].as_float(), rect.y + rect.height * place["viewport"][1].as_float()];
     } else if place.has("gutter") {
         let at = gutter_spot(state, line_of(state, place["rel"].as_str(), place["gutter"].as_str()));
-        found = [at[0] + place["dx"].as_float(), at[1]];
+        found = [at.x + place["dx"].as_float(), at.y];
     } else if place.has("scrolled") {
         let rel = place["rel"].as_str();
         found = scrolled_gutter_spot(state, rel, line_of(state, rel, place["scrolled"].as_str()), place["row"].as_int());
@@ -468,9 +480,9 @@ fn place_of(state: &mut editor::State, place: any) -> [float] {
         found = form_control(place["form"].as_str(), place["at"].as_int());
     }
     if found.len() < 2 {
-        return [0.0, 0.0];
+        return vec2(0.0, 0.0);
     }
-    found
+    vec2(found[0], found[1])
 }
 
 // A place named by one key: `at_place("spot", "play")`.
@@ -489,7 +501,7 @@ fn click(sequence: Sequence, frame: int, place: any, name: str, data: any) {
 
 fn pressed_at(state: &mut editor::State, data: any) {
     let at = place_of(state, data["place"]);
-    feed_pointer(state, at[0], at[1]);
+    feed_pointer(state, at.x, at.y);
     press(state);
 }
 
@@ -498,10 +510,12 @@ fn click_row(sequence: Sequence, frame: int, name: str) {
 }
 
 fn index_of(state: editor::State, name: str) -> int? {
-    for index in 0..state.nodes.len() {
-        if state.nodes[index].name() == name {
+    let index = 0;
+    for found in state.nodes {
+        if found.is_valid() && found.name() == name {
             return index;
         }
+        index += 1;
     }
     nil
 }
@@ -514,9 +528,11 @@ fn source_of(state: &mut editor::State, rel: str) -> str {
 
 fn line_of(state: &mut editor::State, rel: str, needle: str) -> int {
     let lines = model::source(state, rel).as_str().split("\n");
-    for index in 0..lines.len() {
-        if lines[index].contains(needle) {
-            return index + 1;
+    let number = 0;
+    for text in lines {
+        number += 1;
+        if text.contains(needle) {
+            return number;
         }
     }
     0
@@ -533,13 +549,27 @@ fn edit_source(state: &mut editor::State, rel: str, from: str, to: str) {
 }
 
 fn restore_source(state: &mut editor::State, rel: str) {
-    let original = state.showcase.unwrap().kept[rel].as_str();
+    let sequence = state.showcase;
+    if sequence == nil {
+        log::warn("showcase: nothing kept to restore {rel} from");
+        return;
+    }
+    let original = sequence.unwrap().kept[rel].as_str();
     if original == "" {
         return;
     }
     state.script_buffers[state.game_root + "/" + rel] = original;
     center::code_written(state);
     shell::save_active(state);
+}
+
+fn keep_source(state: &mut editor::State, rel: str) {
+    let sequence = state.showcase;
+    if sequence == nil {
+        log::warn("showcase: no sequence under way to keep {rel} for");
+        return;
+    }
+    sequence.unwrap().kept[rel] = model::source(state, rel).as_str();
 }
 
 // What the clips do, by the name a step carries, with what else it carries.
@@ -571,7 +601,7 @@ fn clip_step(state: &mut editor::State, data: any) {
         }
         "debug_view" => { render::set_debug_view(data["id"].as_str()); }
         "zoom" => { shell::set_zoom(state, data["to"].as_float()); }
-        "keep" => { state.showcase.unwrap().kept[data["rel"].as_str()] = model::source(state, data["rel"].as_str()).as_str(); }
+        "keep" => { keep_source(state, data["rel"].as_str()); }
         "edit" => { edit_source(state, data["rel"].as_str(), data["from"].as_str(), data["to"].as_str()); }
         "restore" => { restore_source(state, data["rel"].as_str()); }
         "breakpoint" => {
@@ -652,8 +682,9 @@ fn fit_figure(state: &mut editor::State) {
     let held = state.selected;
     let found = index_of(state, "Camera");
     if found != nil {
-        selection::only(state, found.unwrap());
-        model::set_transform(state, found.unwrap(), rig::Parts { position: [0.6, 0.1, 0.0], rotation_euler: [], scale: [] });
+        let row = found.unwrap();
+        selection::only(state, row);
+        model::set_transform(state, row, rig::Parts { position: [0.6, 0.1, 0.0], rotation_euler: [], scale: [] });
         sceneedit::set_component_property(state, "camera2d", "pixels_per_unit", 150.0);
     }
     selection::only(state, held);
@@ -663,7 +694,7 @@ fn fit_figure(state: &mut editor::State) {
 // the end.
 fn follow(state: &mut editor::State, data: any, progress: float) {
     let at = place_of(state, data["place"]);
-    feed_pointer(state, at[0] + data["dx"].as_float() * ease(progress), at[1]);
+    feed_pointer(state, at.x + data["dx"].as_float() * ease(progress), at.y);
 }
 
 fn following(place: any, offset_x: float) -> any {
@@ -681,7 +712,7 @@ fn fling(sequence: Sequence, from: int) {
 fn pulling(state: &mut editor::State, data: any, progress: float) {
     let eased = ease(progress);
     let at = design_of_world(state, lerp(-8.0, -10.2, eased), lerp(2.2, 1.3, eased));
-    feed_pointer(state, at[0], at[1]);
+    feed_pointer(state, at.x, at.y);
 }
 
 // The screen the editor starts on: its pages in turn, then the sheet that
@@ -787,14 +818,16 @@ fn completing(state: &mut editor::State, data: any, _progress: float) {
     let lines = model::source(state, rel).as_str().split("\n");
     let out: [str] = [];
     let head: [str] = [];
-    for line_index in 0..lines.len() {
-        out.push(lines[line_index]);
+    let line_index = 0;
+    for source_line in lines {
+        out.push(source_line);
         if line_index < line {
-            head.push(lines[line_index]);
+            head.push(source_line);
         }
         if line_index + 1 == line {
             out.push(text);
         }
+        line_index += 1;
     }
     let joined = util::join(out, "\n");
     let index = util::join(head, "\n").chars().len() + 1 + text.chars().len();
@@ -802,8 +835,8 @@ fn completing(state: &mut editor::State, data: any, _progress: float) {
     let at = gutter_spot(state, line + 1);
     complete::update(state, rel, joined, complete::Caret {
         index: index,
-        x: at[0] + 34.0 + (text.chars().len() as float) * CHAR_WIDTH,
-        y: at[1] + LINE_HEIGHT,
+        x: at.x + 34.0 + (text.chars().len() as float) * CHAR_WIDTH,
+        y: at.y + LINE_HEIGHT,
     });
 }
 
@@ -928,9 +961,11 @@ fn form_control(label: str, at: int) -> [float] {
         return [];
     }
     for row in host.children() {
+        if !row.is_valid() || !row.visible() {
+            continue;
+        }
         let named = row.get_node("C0");
-        if row.visible() && named.is_valid()
-            && named.widget.text == label {
+        if named.is_valid() && named.widget.text == label {
             return centre_of("{FORM}/{row.name()}/C1/C{at}");
         }
     }
@@ -945,7 +980,7 @@ fn head_control(text: str) -> [float] {
         return [];
     }
     for control in host.children() {
-        if control.widget.text == text {
+        if control.is_valid() && control.widget.text == text {
             return centre_of(slot + "/" + control.name());
         }
     }

@@ -8,7 +8,7 @@ use balaur_core::Engine;
 use balaur_core::components::derived::{Component, Record, Variant, Written};
 use balaur_core::hecs::Entity;
 use balaur_plugin::Registry;
-use balaur_script::Module;
+use balaur_script::{Effect, Module};
 
 pub use balaur_geometry::tiles::{TILESET_ASSET_TYPE, TileSet};
 
@@ -641,7 +641,8 @@ pub(crate) fn install_tilemap_terrain_api(m: &mut Module<Engine>) {
                 });
             Ok(found.map_or(-1, i64::from))
         },
-    );
+    )
+    .effect(Effect::Reads);
 }
 
 /// `render.set_cell` and `render.cell`: one tile at a time, for a map a
@@ -678,7 +679,8 @@ pub(crate) fn install_tilemap_api(m: &mut Module<Engine>) {
             }
             Ok(())
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(
         SET_CELL_TERRAIN,
         |eng: &Engine, (node, x, y, terrain): (balaur_script::NodeId, i64, i64, i64)| {
@@ -707,7 +709,8 @@ pub(crate) fn install_tilemap_api(m: &mut Module<Engine>) {
             }
             Ok(())
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(
         CELL,
         |eng: &Engine, (node, x, y): (balaur_script::NodeId, i64, i64)| {
@@ -723,7 +726,8 @@ pub(crate) fn install_tilemap_api(m: &mut Module<Engine>) {
                 .and_then(|(x, y)| map.grid[y][x]);
             Ok(found.map_or(-1, i64::from))
         },
-    );
+    )
+    .effect(Effect::Reads);
 }
 
 #[cfg(test)]

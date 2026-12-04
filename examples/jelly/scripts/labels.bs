@@ -25,13 +25,18 @@ const TITLE_Y: float = 5.6;
 const NOTE_Y: float = 5.1;
 
 // The bodies the scene lays out, each titled by its own kind.
-fn BODIES() -> [[str]] {
+struct Body {
+    name: str,
+    note: str,
+}
+
+fn BODIES() -> [Body] {
     [
-        ["Block", "cells, over a peg"],
-        ["Balloon", "a hoop that holds its area"],
-        ["Star", "the outline the star draws"],
-        ["Arch", "cells carry the arch"],
-        ["Bridge", "pinned at both ends"],
+        Body { name: "Block", note: "cells, over a peg" },
+        Body { name: "Balloon", note: "a hoop that holds its area" },
+        Body { name: "Star", note: "the outline the star draws" },
+        Body { name: "Arch", note: "cells carry the arch" },
+        Body { name: "Bridge", note: "pinned at both ends" },
     ]
 }
 
@@ -56,12 +61,16 @@ fn label(x: float, y: float, text: str, size: float, color: Color) {
 impl Labels {
     pub fn update(dt: float) {
         for body in BODIES() {
-            let node = self.node.get_node(body[0]);
+            let node = self.node.get_node(body.name);
+            if !node.is_valid() {
+                log::warn("labels: no body at {body.name}");
+                continue;
+            }
             // Read off the node rather than written twice: the word is the kind
             // the solver built, and the label sits over where the body starts.
             let x = node.transform.global_position().x;
             label(x, TITLE_Y, node.softbody2d.kind, TITLE_SIZE, INK());
-            label(x, NOTE_Y, body[1], NOTE_SIZE, FAINT());
+            label(x, NOTE_Y, body.note, NOTE_SIZE, FAINT());
         }
         self.frame += 1;
         if self.frame == SHOT_FRAME && self.shot != "" {

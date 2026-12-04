@@ -62,6 +62,9 @@ pub fn parent_choices(found: Node) -> [Choice] {
     let own = found.path();
     for bone in util::list_or_empty(skeleton::bones(root)) {
         let candidate = bone.as_node();
+        if !candidate.is_valid() {
+            continue;
+        }
         let path = candidate.path();
         if path == own || path.starts_with(own + "/") {
             continue;
@@ -73,18 +76,27 @@ pub fn parent_choices(found: Node) -> [Choice] {
 
 /// What the Parent row shows for `found`.
 pub fn parent_label(found: Node) -> str {
-    label_of(rig_root(found), found.parent())
+    let root = rig_root(found);
+    let parent = found.parent();
+    if !root.is_valid() || !parent.is_valid() {
+        return "";
+    }
+    label_of(root, parent)
 }
 
 /// Rename the selected bone. A skin naming it, or a bone under it, is
 /// renamed with it, inside the same undo.
 pub fn rename(state: &mut editor::State, name: str) {
     let found = model::selected_node(state);
-    if !rig::is_bone(found) {
+    if !found.is_valid() || !rig::is_bone(found) {
         return;
     }
     let was = found.path();
     sceneedit::rename_selected(state, name);
+    if !found.is_valid() {
+        log::warn("boneedit: the bone went while it was renamed");
+        return;
+    }
     retarget(state, was, found.path());
     signals::refill_inspector(state);
 }
@@ -93,7 +105,7 @@ pub fn rename(state: &mut editor::State, name: str) {
 /// stands in the world, and make that its rest so a reset leaves it there.
 pub fn reparent(state: &mut editor::State, label: str) {
     let found = model::selected_node(state);
-    if !rig::is_bone(found) || model::is_instanced(found) {
+    if !found.is_valid() || !rig::is_bone(found) || model::is_instanced(found) {
         return;
     }
     let target: Node = nil;
@@ -105,16 +117,23 @@ pub fn reparent(state: &mut editor::State, label: str) {
     if !target.is_valid() || target == found.parent() {
         return;
     }
-    history::record(state, "reparent bone");
     let was = found.path();
+    let name = found.name();
+    let under = target.name();
+    history::record(state, "reparent bone");
+    if !found.is_valid() || !target.is_valid() {
+        log::warn("boneedit: {name} or {under} went while the reparent was recorded");
+        return;
+    }
     found.set_parent(target);
     keep_rest(found);
+    let now = found.path();
     model::reindex(state);
-    retarget(state, was, found.path());
+    retarget(state, was, now);
     selection::only(state, model::index_of_node(state, found).or(0));
     history::commit(state);
     signals::refill_inspector(state);
-    log::info("{found.name()} now hangs under {target.name()}");
+    log::info("{name} now hangs under {under}");
 }
 
 /// Put the selected bone back at its rest, alone: its chain keeps its pose.
@@ -125,11 +144,14 @@ pub fn reset_rest(state: &mut editor::State) {
     }
     history::record(state, "reset bone to rest");
     rig::rest_bone(found);
-    model::set_transform(state, state.selected, rig::Parts {
-        position: util::xyz(found.transform.position),
-        rotation_euler: util::xyz(found.transform.rotation_euler),
-        scale: util::xyz(found.transform.scale),
-    });
+    if !found.is_valid() {
+        log::warn("boneedit: the bone went while it was put back at rest");
+        return;
+    }
+    let position = found.transform.position;
+    let rotation = found.transform.rotation_euler;
+    let scale = found.transform.scale;
+    model::set_transform(state, state.selected, rig::Parts { position: util::xyz(position), rotation_euler: util::xyz(rotation), scale: util::xyz(scale) });
     signals::refill_inspector(state);
 }
 
@@ -146,8 +168,12 @@ pub fn set_rest(state: &mut editor::State) {
 
 // The bone's pose becomes its rest, filed as the component asks for it.
 fn keep_rest(found: Node) {
-    rig::keep_as_rest(found);
+    if !found.is_valid() {
+        log::warn("boneedit: no bone to keep the rest of");
+        return;
+    }
     let component = if found.has_component(components::BONE3D) { components::BONE3D } else { components::BONE2D };
+    rig::keep_as_rest(found);
     found.set_component(component, found.get_component(component));
 }
 

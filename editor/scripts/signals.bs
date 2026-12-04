@@ -149,7 +149,12 @@ fn tell(state: &mut editor::State, name: str) {
         return;
     }
     state.told[name] = true;
-    scene::root().get_node("Editor").emit(name);
+    let editor_node = scene::root().get_node("Editor");
+    if !editor_node.is_valid() {
+        log::warn("signals: no Editor node to tell {name}");
+        return;
+    }
+    editor_node.emit(name);
 }
 
 /// The document, a lock or a warning moved: what a panel showing the

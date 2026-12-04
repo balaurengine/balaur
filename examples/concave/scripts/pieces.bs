@@ -23,12 +23,12 @@ fn TABLE() -> [Vec2] {
 }
 
 // Where each table's node stands, so a piece comes back in world space.
-fn PLAIN_AT() -> [float] {
-    [-2.6, -0.6]
+fn PLAIN_AT() -> Vec2 {
+    vec2(-2.6, -0.6)
 }
 
-fn GROWN_AT() -> [float] {
-    [0.6, -0.6]
+fn GROWN_AT() -> Vec2 {
+    vec2(0.6, -0.6)
 }
 
 // One per piece, translucent: where two pieces cover the same ground the
@@ -63,19 +63,22 @@ impl Pieces {
 
 // The table's outline where that table stands, so the pieces come back in
 // world space and go straight to the renderer.
-fn table_at(at: [float]) -> [Vec2] {
+fn table_at(at: Vec2) -> [Vec2] {
     let out: [Vec2] = [];
     for point in TABLE() {
-        out.push(vec2(point.x + at[0], point.y + at[1]));
+        out.push(vec2(point.x + at.x, point.y + at.y));
     }
     out
 }
 
-fn draw_pieces(at: [float], overlap: float) -> int {
+fn draw_pieces(at: Vec2, overlap: float) -> int {
     let cut = geometry2d::convex_decomposition(table_at(at), geometry2d::DecompositionOptions { overlap: overlap });
+    let tints = TINTS();
+    let count = tints.len();
     let which = 0;
     for piece in cut {
-        render::draw_polygon_2d(piece, TINTS()[which % TINTS().len()]);
+        let tint = if count > 0 { tints.get(which % count).or(EDGE()) } else { EDGE() };
+        render::draw_polygon_2d(piece, tint);
         render::draw_polyline_2d(piece, 1.5, EDGE());
         which += 1;
     }

@@ -167,6 +167,9 @@ fn bone_paths(state: editor::State) -> [str] {
     let base = root.path();
     let out: [str] = [];
     for bone in skeleton::bones(root) {
+        if !bone.is_valid() {
+            continue;
+        }
         let full = bone.path();
         if full != base {
             out.push(full.slice(base.len() + 1, full.len()));

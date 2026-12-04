@@ -220,11 +220,17 @@ pub fn preview_text(root: str, rel: str, look: Look) -> str {
 // starts on its own.
 fn model_preview_text(root: str, rel: str, light: float) -> str? {
     let made = render::model_scene(root + "/" + rel);
-    if made == nil || made.unwrap().clips == nil {
+    if made == nil {
         return nil;
     }
-    let scene = toml::parse(made.unwrap().scene);
-    let clips = toml::parse(made.unwrap().clips.unwrap());
+    let loaded = made.unwrap();
+    let clips_text = loaded.clips;
+    if clips_text == nil {
+        return nil;
+    }
+    let clips_source = clips_text.unwrap();
+    let scene = toml::parse(loaded.scene);
+    let clips = toml::parse(clips_source);
     if scene == nil || clips == nil || scene[NODES] == nil {
         return nil;
     }
@@ -421,9 +427,10 @@ pub struct Tab {
 pub fn tabs_of(state: editor::State) -> [Tab] {
     let lit = showing(state);
     let out: [Tab] = [];
-    for at in 0..state.open_docs.len() {
-        let id = state.open_docs[at];
+    let at = 0;
+    for id in state.open_docs {
         out.push(Tab { tile: TILE + "{at}", id: id, label: label_of(state, id), kind: tab_kind(state, id), active: id == lit });
+        at += 1;
     }
     out
 }

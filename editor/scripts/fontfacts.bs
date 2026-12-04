@@ -33,22 +33,14 @@ fn known() -> [Script] {
 /// The writing systems `characters` reaches into, in the order `known`
 /// lists them.
 pub fn scripts(characters: str) -> [str] {
-    let table = known();
-    let hit: [bool] = [];
-    for _ in table {
-        hit.push(false);
-    }
-    for point in code_points(characters) {
-        for at in 0..table.len() {
-            if point >= table[at].first && point <= table[at].last {
-                hit[at] = true;
-            }
-        }
-    }
+    let points = code_points(characters);
     let out: [str] = [];
-    for at in 0..table.len() {
-        if hit[at] {
-            out.push(table[at].name);
+    for script in known() {
+        for point in points {
+            if point >= script.first && point <= script.last {
+                out.push(script.name);
+                break;
+            }
         }
     }
     out
@@ -63,21 +55,27 @@ const SIX_BITS: int = 64;
 
 // The code points of UTF-8 text, read off its bytes.
 fn code_points(text: str) -> [int] {
-    let bytes = text.bytes();
     let out: [int] = [];
-    let at = 0;
-    while at < bytes.len() {
-        let lead = bytes[at];
-        let width = if lead < TWO { 1 } else if lead < THREE { 2 } else if lead < FOUR { 3 } else { 4 };
-        // The lead keeps the bits below its length marker: 5, 4 or 3 of them.
-        let point = if width == 1 { lead } else if width == 2 { lead % 32 } else if width == 3 { lead % 16 } else { lead % 8 };
-        for next in 1..width {
-            if at + next < bytes.len() {
-                point = point * SIX_BITS + bytes[at + next] % SIX_BITS;
-            }
+    let point = 0;
+    // Bytes still to come of the code point being read.
+    let left = 0;
+    for byte in text.bytes() {
+        if left > 0 {
+            point = point * SIX_BITS + byte % SIX_BITS;
+            left -= 1;
+        } else {
+            let width = if byte < TWO { 1 } else if byte < THREE { 2 } else if byte < FOUR { 3 } else { 4 };
+            // The lead keeps the bits below its length marker: 5, 4 or 3 of them.
+            point = if width == 1 { byte } else if width == 2 { byte % 32 } else if width == 3 { byte % 16 } else { byte % 8 };
+            left = width - 1;
         }
+        if left == 0 {
+            out.push(point);
+        }
+    }
+    // Text cut inside a code point keeps what it has of it.
+    if left > 0 {
         out.push(point);
-        at += width;
     }
     out
 }

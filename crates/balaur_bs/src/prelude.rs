@@ -231,6 +231,7 @@ mod tests {
             ret,
             is_async: false,
             editor: false,
+            ..crate::HostSignature::default()
         };
         let optional = |ty: Ty| Ty::Optional(Box::new(ty));
         let vec3 = || Ty::Struct("Vec3".into());

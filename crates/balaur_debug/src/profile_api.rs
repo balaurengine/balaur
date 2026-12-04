@@ -6,7 +6,7 @@
 #![allow(clippy::unnecessary_wraps)]
 
 use anyhow::Result;
-use balaur_script::Value;
+use balaur_script::{Effect, Value};
 
 use balaur_core::engine::Engine;
 
@@ -66,16 +66,19 @@ pub const OPS: &[balaur_core::engine_api::EngineOp] = &[
     balaur_core::engine_api::EngineOp {
         module: "engine",
         name: "set_script_profiling",
+        effect: Effect::External,
         call: set_script_profiling,
     },
     balaur_core::engine_api::EngineOp {
         module: "engine",
         name: "script_costs",
+        effect: Effect::Reads,
         call: script_costs,
     },
     balaur_core::engine_api::EngineOp {
         module: "engine",
         name: "function_costs",
+        effect: Effect::Reads,
         call: function_costs,
     },
 ];

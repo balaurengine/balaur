@@ -53,11 +53,13 @@ fn check(ok: bool, what: str) {
 // scene has no player.
 fn machine_node(state: &mut editor::State, what: str) -> int? {
     let player: int? = nil;
-    for index in 0..state.nodes.len() {
-        if state.nodes[index].has_component(tabs::ANIMATION) {
+    let index = 0;
+    for found in state.nodes {
+        if found.is_valid() && found.has_component(tabs::ANIMATION) {
             player = index;
             break;
         }
+        index += 1;
     }
     if player == nil {
         log::info("selftest {what}: no player; skipped");
@@ -72,7 +74,39 @@ fn machine_node(state: &mut editor::State, what: str) -> int? {
 }
 
 fn level(state: &mut editor::State) -> any {
-    statemachine::machine_at(statemachine::source(state).unwrap().doc, state.machine.level)
+    statemachine::machine_at(source_doc(state), state.machine.level)
+}
+
+// The whole machine's document; a failed check where the node runs none.
+fn source_doc(state: &mut editor::State) -> any {
+    let held = statemachine::source(state);
+    if held == nil {
+        check(false, "the node runs a state machine");
+        return nil;
+    }
+    held.unwrap().doc
+}
+
+// The transition at `at` of `machine`; a failed check, and an empty one,
+// where there is none.
+fn transition_of(machine: any, at: int) -> any {
+    let found = statemachine::transitions(machine).get(at);
+    if found == nil {
+        check(false, "the machine has transition {at}");
+        let empty: any = {};
+        return empty;
+    }
+    found.unwrap()
+}
+
+// The scene text of the node at `index`; a failed check where it is gone.
+fn node_text_at(state: &mut editor::State, index: int) -> str {
+    let found = state.nodes.get(index);
+    if found == nil {
+        check(false, "node {index} is still in the scene");
+        return "";
+    }
+    sceneedit::node_text(state, found.unwrap())
 }
 
 // Undo until the scene is as the test found it.
@@ -96,7 +130,13 @@ fn child_of(state: &mut editor::State, name: str) -> str {
 }
 
 fn graph_links() -> any {
-    scene::root().get_node(GRAPH_NODE).widget_graph.links
+    let graph = scene::root().get_node(GRAPH_NODE);
+    if !graph.is_valid() {
+        check(false, "the dock draws its graph at {GRAPH_NODE}");
+        let none: [any] = [];
+        return none;
+    }
+    graph.widget_graph.links
 }
 
 /// `test:state_machine`: on the first node with a player, add a state and a
@@ -108,11 +148,11 @@ pub fn rows(state: &mut editor::State) {
         return;
     }
     let node_index = found.unwrap();
-    let before = sceneedit::node_text(state, state.nodes[node_index]);
+    let before = node_text_at(state, node_index);
     check(statemachine::source(state) != nil, "the node runs a state machine");
     let clips = anim::clip_names(state);
     statemachine::add_state(state, SM_PROBE);
-    let doc = statemachine::source(state).unwrap().doc;
+    let doc = source_doc(state);
     check(statemachine::states(doc).has(SM_PROBE), "a state is added");
     let expected = if util::contains(clips, SM_PROBE) { "" } else { clips.get(0).or("") };
     check(statemachine::states(doc)[SM_PROBE].as_str() == expected, "a new state uses its own clip or falls back to the first");
@@ -123,15 +163,15 @@ pub fn rows(state: &mut editor::State) {
     statemachine::set_field(state, at, BLEND_TIME, 0.3);
     statemachine::set_field(state, at, ADVANCE_MODE, animation::ADVANCE_MODE_AUTO);
     statemachine::set_field(state, at, PRIORITY, 2);
-    let transition = statemachine::transitions(statemachine::source(state).unwrap().doc)[at];
+    let transition = transition_of(source_doc(state), at);
     check(transition[BLEND_TIME].as_float() == 0.3 && transition[ADVANCE_MODE].as_str() == animation::ADVANCE_MODE_AUTO, "a transition's fields are written");
     check(transition[PRIORITY].kind() == types::KIND_INT && transition[PRIORITY].as_int() == 2, "priority stays a whole number");
     statemachine::set_field(state, at, CONDITION, "go");
     statemachine::set_field(state, at, CONDITION, "");
-    let transition = statemachine::transitions(statemachine::source(state).unwrap().doc)[at];
+    let transition = transition_of(source_doc(state), at);
     check(!transition.has(CONDITION), "an emptied field is removed");
     statemachine::remove_state(state, SM_PROBE);
-    let doc = statemachine::source(state).unwrap().doc;
+    let doc = source_doc(state);
     let dangling = false;
     for transition in statemachine::transitions(doc) {
         if transition[layout_fields::TO].as_str() == SM_PROBE {
@@ -140,7 +180,7 @@ pub fn rows(state: &mut editor::State) {
     }
     check(!statemachine::states(doc).has(SM_PROBE) && !dangling, "removing a state removes its transitions");
     undo_all(state);
-    check(sceneedit::node_text(state, state.nodes[node_index]) == before, "undoing everything restores the node");
+    check(node_text_at(state, node_index) == before, "undoing everything restores the node");
     // Left on the List view with a transition open, so the shot this state
     // takes is of the fields as well as the rows.
     state.machine.view = LIST;
@@ -169,8 +209,15 @@ pub fn rows_step(state: &mut editor::State) {
     }
     state.machine.demo = -1;
     let host = scene::root().get_node(ROWS);
+    if !host.is_valid() {
+        check(false, "the dock lists its rows at {ROWS}");
+        return;
+    }
     let labels: [str] = [];
     for row in host.children() {
+        if !row.is_valid() {
+            continue;
+        }
         let label = row.get_node("C0");
         if label.is_valid() && label.visible() {
             labels.push(label.widget.text);
@@ -191,15 +238,20 @@ pub fn graph(state: &mut editor::State) {
         return;
     }
     let node_index = found.unwrap();
-    let before = sceneedit::node_text(state, state.nodes[node_index]);
+    let before = node_text_at(state, node_index);
     check(state.machine.view == GRAPH, "the dock opens on the graph");
     statemachine::add_state(state, SM_PROBE);
     statemachine::body(state);
     let machine = level(state);
     let order = statemachine::graph_order(machine);
+    let drawn = scene::root().get_node(GRAPH_NODE);
+    if !drawn.is_valid() {
+        check(false, "the dock draws its graph at {GRAPH_NODE}");
+        return;
+    }
     let boxes = 0;
-    for child in scene::root().get_node(GRAPH_NODE).children() {
-        if child.visible() {
+    for child in drawn.children() {
+        if child.is_valid() && child.visible() {
             boxes += 1;
         }
     }
@@ -207,10 +259,15 @@ pub fn graph(state: &mut editor::State) {
     let arrows = graph_links().len();
     check(arrows == statemachine::transitions(machine).len(), "an arrow a transition ({arrows})");
     let count = statemachine::transitions(machine).len();
+    if order.len() == 0 {
+        check(false, "the graph orders its states");
+        return;
+    }
     let first = order[0];
     statemachine::graph_event(state, statemachine::LINKED, { FROM: child_of(state, first), OUTPUT: 0, TO: child_of(state, SM_PROBE), INPUT: 0 });
-    let made = statemachine::transitions(level(state));
-    check(made.len() == count + 1 && made[count][FROM].as_str() == first && made[count][TO].as_str() == SM_PROBE, "a drag from {first} to {SM_PROBE} makes a transition");
+    let machine = level(state);
+    let made = transition_of(machine, count);
+    check(statemachine::transitions(machine).len() == count + 1 && made[FROM].as_str() == first && made[TO].as_str() == SM_PROBE, "a drag from {first} to {SM_PROBE} makes a transition");
     shell::undo(state);
     check(statemachine::transitions(level(state)).len() == count, "one undo takes the drawn transition back");
     statemachine::graph_event(state, statemachine::NODE_MOVED, { NODE: child_of(state, SM_PROBE), AT: vec2(320.0, 48.0) });
@@ -228,7 +285,7 @@ pub fn graph(state: &mut editor::State) {
     shell::undo(state);
     check(statemachine::states(level(state)).has(SM_PROBE), "one undo brings it back");
     undo_all(state);
-    check(sceneedit::node_text(state, state.nodes[node_index]) == before, "undoing everything restores the node");
+    check(node_text_at(state, node_index) == before, "undoing everything restores the node");
     signals::changed(state, MACHINE);
     log::info("selftest machine graph: done");
 }
@@ -237,7 +294,12 @@ pub fn graph(state: &mut editor::State) {
 fn inspector_says(state: &mut editor::State, label: str) -> bool {
     inspector::refill(state);
     for line in state.inspect.lines {
-        if line.row != nil && line.row.unwrap().label != nil && line.row.unwrap().label.unwrap() == label {
+        let row = line.row;
+        if row == nil {
+            continue;
+        }
+        let row_label = row.unwrap().label;
+        if row_label != nil && row_label.unwrap() == label {
             return true;
         }
     }
@@ -263,15 +325,20 @@ pub fn pick(state: &mut editor::State) {
     check(inspector_says(state, "clip") && inspector_says(state, "start"), "a picked state shows its clip and start in the inspector");
     statemachine::graph_event(state, statemachine::LINK_PICKED, 0);
     check(inspector_says(state, "blend time") && inspector_says(state, "condition"), "a picked transition shows its fields in the inspector");
-    let blend = statemachine::transitions(level(state))[0][BLEND_TIME];
+    let blend = transition_of(level(state), 0)[BLEND_TIME];
     statemachine::set_field(state, 0, BLEND_TIME, 0.75);
-    check(statemachine::transitions(level(state))[0][BLEND_TIME].as_float() == 0.75, "an edit in the inspector is written");
+    check(transition_of(level(state), 0)[BLEND_TIME].as_float() == 0.75, "an edit in the inspector is written");
     shell::undo(state);
-    let now = statemachine::transitions(level(state))[0][BLEND_TIME];
+    let now = transition_of(level(state), 0)[BLEND_TIME];
     check((blend == nil && now == nil) || (blend != nil && now != nil && now.as_float() == blend.as_float()), "one undo takes it back");
     statemachine::body(state);
     let links = graph_links();
-    check(scene::root().get_node(GRAPH_NODE).widget_graph.picked_link == 0, "the picked arrow is drawn picked ({links.len()} arrows)");
+    let graph = scene::root().get_node(GRAPH_NODE);
+    if !graph.is_valid() {
+        check(false, "the dock draws its graph at {GRAPH_NODE}");
+        return;
+    }
+    check(graph.widget_graph.picked_link == 0, "the picked arrow is drawn picked ({links.len()} arrows)");
     statemachine::unpick(state);
     check(!inspector_says(state, "blend time"), "with nothing picked the inspector shows the node");
     statemachine::graph_event(state, statemachine::LINK_PICKED, 0);
@@ -300,17 +367,28 @@ pub fn nested(state: &mut editor::State) {
         return;
     }
     let node_index = found.unwrap();
-    let before = sceneedit::node_text(state, state.nodes[node_index]);
+    let before = node_text_at(state, node_index);
     nest(state);
     check(statemachine::states(level(state)).has(NESTED), "a nested machine is a state");
     statemachine::graph_event(state, statemachine::ACTIVATED, child_of(state, NESTED));
     check(state.machine.level.len() == 1 && state.machine.level[0] == NESTED, "a double click opens it as its own level");
     statemachine::body(state);
+    let drawn = scene::root().get_node(GRAPH_NODE);
+    if !drawn.is_valid() {
+        check(false, "the dock draws its graph at {GRAPH_NODE}");
+        return;
+    }
     let names: [str] = [];
-    for child in scene::root().get_node(GRAPH_NODE).children() {
-        if child.visible() {
-            names.push(child.get_node("C0").widget.text);
+    for child in drawn.children() {
+        if !(child.is_valid() && child.visible()) {
+            continue;
         }
+        let label = child.get_node("C0");
+        if !label.is_valid() {
+            check(false, "a state's box has its label at C0");
+            continue;
+        }
+        names.push(label.widget.text);
     }
     let seen = util::join(names, ", ");
     check(util::contains(names, WALK) && util::contains(names, RUN) && names.len() == 2, "the level draws its own states ({seen})");
@@ -320,7 +398,7 @@ pub fn nested(state: &mut editor::State) {
     check(state.machine.level.len() == 0, "the breadcrumb goes back to the whole machine");
     check(!statemachine::states(level(state)).has(SM_PROBE), "the state went into the nested machine, not the outer one");
     undo_all(state);
-    check(sceneedit::node_text(state, state.nodes[node_index]) == before, "undoing everything restores the node");
+    check(node_text_at(state, node_index) == before, "undoing everything restores the node");
     // Made again and left open, for the shot.
     nest(state);
     statemachine::open_level(state, NESTED);
@@ -355,9 +433,14 @@ pub fn live_step(state: &mut editor::State) {
     }
     state.machine.demo += 1;
     let graph = scene::root().get_node(GRAPH_NODE);
+    if !graph.is_valid() {
+        check(false, "the dock draws its graph at {GRAPH_NODE}");
+        state.machine.demo = -1;
+        return;
+    }
     if !state.machine.seen_lit {
         for child in graph.children() {
-            if child.visible() && child.widget.role == roles::GRAPH_STATE_LIVE {
+            if child.is_valid() && child.visible() && child.widget.role == roles::GRAPH_STATE_LIVE {
                 state.machine.seen_lit = true;
                 check(true, "the running state's box is lit");
             }

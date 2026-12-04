@@ -70,71 +70,110 @@ impl Code {
         self.refresh();
     }
 
+    // The Editor this sheet answers to, set in `init`.
+    fn host() -> editor::Editor? {
+        let held = self.editor;
+        if held == nil {
+            log::warn("code: no Editor script to answer");
+        }
+        held
+    }
+
     pub fn typed(value: any) {
-        self.editor.unwrap().code_typed(value.as_str());
+        let editor = self.host();
+        if editor != nil {
+            editor.unwrap().code_typed(value.as_str());
+        }
     }
 
     pub fn caret(value: any) {
-        self.editor.unwrap().code_caret(value);
+        let editor = self.host();
+        if editor != nil {
+            editor.unwrap().code_caret(value);
+        }
     }
 
     pub fn gutter(value: any) {
-        self.editor.unwrap().code_gutter(value.as_int());
+        let editor = self.host();
+        if editor != nil {
+            editor.unwrap().code_gutter(value.as_int());
+        }
     }
 
     /// A button of the head, named for the command it runs.
     pub fn pressed(_value: any, node: Node) {
-        self.editor.unwrap().command(node.name());
+        let name = node.name();
+        let editor = self.host();
+        if editor != nil {
+            editor.unwrap().command(name);
+        }
     }
 
     /// A folded dock's handle, named for the side it opens.
     pub fn open(_value: any, node: Node) {
-        self.editor.unwrap().stage_pressed(node.name());
+        let name = node.name();
+        let editor = self.host();
+        if editor != nil {
+            editor.unwrap().stage_pressed(name);
+        }
     }
 
     fn refresh() {
-        let view = self.editor.unwrap().code_view();
+        let host = self.host();
+        if host == nil {
+            return;
+        }
+        let view = host.unwrap().code_view();
         self.node.set_visible(view.shown);
-        self.node.patch_component(components::WIDGET, { dock_fields::INSET: view.inset });
+        if !self.node.patch_component(components::WIDGET, { dock_fields::INSET: view.inset }) {
+            return;
+        }
         if !view.shown {
             return;
         }
         self.head(view.head);
-        let patched = self.node.get_node("Note");
-        patched.set_visible(view.note != "");
-        patched.widget.text = view.note;
+        let note = self.node.get_node("Note");
         let body = self.node.get_node("Body");
-        body.set_visible(view.note == "");
-        body.get_node("Hooks").set_visible(view.head.hooks);
+        let hooks = body.get_node("Hooks");
         let scroll = body.get_node("Scroll");
+        let editor = scroll.get_node("Editor");
+        note.set_visible(view.note != "");
+        note.widget.text = view.note;
+        body.set_visible(view.note == "");
+        hooks.set_visible(view.head.hooks);
         if view.note != "" {
             return;
         }
-        let editor = scroll.get_node("Editor");
         // The text only when the buffer moved under the editor: what is typed is
         // the widget's own, and writing it back would put the caret at the end.
+        let text = view.text.as_str();
         if view.path != self.path || view.rev != self.rev {
-            editor.widget.text = view.text.as_str();
+            editor.widget.text = text;
             self.path = view.path;
             self.rev = view.rev;
         }
-        editor.patch_component(component::WIDGET_CODE, view.look);
+        if !editor.patch_component(component::WIDGET_CODE, view.look) {
+            return;
+        }
         if view.scroll_to >= 0.0 {
             scroll.widget_scroll.scroll_offset = vec2(0.0, view.scroll_to);
         }
     }
 
     fn head(head: center::CodeHead) {
+        let hooks_icon = icons::ui(command::HOOKS);
+        let focus_icon = icons::ui(if head.focus { icons::UNFOCUS } else { command::FOCUS });
         let row = self.node.get_node("Head");
-        row.get_node("Title").widget.text = head.title;
-        let hooks = row.get_node(command::HOOKS);
-        hooks.widget_button.icon = icons::ui(command::HOOKS);
-        hooks.widget.tooltip = if head.hooks { "Hide the file's hooks" } else { "Show the file's hooks" };
         show_handle(row.get_node(center::OPEN_LEFT), head.handles.left);
         show_handle(row.get_node(center::OPEN_RIGHT), head.handles.right);
         show_handle(row.get_node(center::OPEN_BOTTOM), head.handles.bottom);
+        let title = row.get_node("Title");
+        let hooks = row.get_node(command::HOOKS);
         let focus = row.get_node(command::FOCUS);
-        focus.widget_button.icon = icons::ui(if head.focus { icons::UNFOCUS } else { command::FOCUS });
+        title.widget.text = head.title;
+        hooks.widget_button.icon = hooks_icon;
+        hooks.widget.tooltip = if head.hooks { "Hide the file's hooks" } else { "Show the file's hooks" };
+        focus.widget_button.icon = focus_icon;
         focus.widget.tooltip = if head.focus {
             "Put the docks back (⇧⌘\\)"
         } else if head.can_focus {

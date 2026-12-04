@@ -104,7 +104,11 @@ pub fn connection() -> Connection {
     let rows: [SocketRow] = [];
     let all = core::sockets();
     for key in all.keys() {
-        let row: SocketRow = all[key].as_node().call("row");
+        let held = all[key].as_node();
+        if !held.is_valid() {
+            continue;
+        }
+        let row: SocketRow = held.call("row");
         rows.push(row);
     }
     let user_id: str? = nil;

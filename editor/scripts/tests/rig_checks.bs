@@ -29,8 +29,8 @@ use words::tools;
 const TEXTURE: str = "art/tail.png";
 
 // Where the sprite lands, clear of the example's hero, and the art's scale.
-fn PLACE() -> [float] {
-    [3.0, 1.2, 0.0]
+fn PLACE() -> Vec3 {
+    vec3(3.0, 1.2, 0.0)
 }
 
 const PIXELS_PER_UNIT: float = 100.0;
@@ -53,8 +53,9 @@ const WEIGHED: str = "weighed";
 const UVS: str = "uvs";
 
 // Where a picture's brush hovers: over the joint, where the weights blend.
-fn BRUSH_AT() -> [float] {
-    [PLACE()[0] - 0.2, PLACE()[1]]
+fn BRUSH_AT() -> Vec2 {
+    let place = PLACE();
+    vec2(place.x - 0.2, place.y)
 }
 
 // How much of the stage's width a picture gives the sprite.
@@ -100,6 +101,15 @@ pub class RigRun {
 // The name `selftest::stepping` knows the run by.
 internal const STEPPING: str = "rig_sprite";
 
+// A polygon point, `[x, y]`, as a vector; a short one fails the run.
+fn flat(point: [float]) -> Vec2 {
+    if point.len() < 2 {
+        selftest::check(false, "a polygon point has two coordinates ({point.len()})");
+        return vec2(0.0, 0.0);
+    }
+    vec2(point[0], point[1])
+}
+
 fn row_of(state: editor::State, found: Node) -> int {
     model::index_of_node(state, found).or(-1)
 }
@@ -127,7 +137,11 @@ fn begin(state: &mut editor::State, goal: str, checking: bool) {
 
 // A test ends at its goal; a picture holds there, framed, until the run ends.
 fn finish(state: &mut editor::State) {
-    let run = state.rig_run.unwrap();
+    let held = state.rig_run;
+    if held == nil {
+        return;
+    }
+    let run = held.unwrap();
     if run.checking {
         state.rig_run = nil;
         return;
@@ -135,7 +149,8 @@ fn finish(state: &mut editor::State) {
     run.holding = true;
     let stage = state.layout[panel_keys::STAGE][layout_fields::WIDTH].as_float();
     let width = render::texture_size(state.game_root + "/" + TEXTURE).x / PIXELS_PER_UNIT;
-    model::set_view_2d(PLACE()[0], PLACE()[1], stage * viewport::logical_per_design() * FILL / width);
+    let place = PLACE();
+    model::set_view_2d(place.x, place.y, stage * viewport::logical_per_design() * FILL / width);
 }
 
 // Each held frame: in Weights, the pointer over the joint, so the brush shows.
@@ -144,7 +159,7 @@ fn hold(state: &mut editor::State, run: RigRun) {
         return;
     }
     let at = BRUSH_AT();
-    let screen = viewport::screen_of_2d(state, at[0], at[1]);
+    let screen = viewport::screen_of_2d(state, at.x, at.y);
     let per_design = ui::pixels_per_design();
     input::set_mouse_position(vec2(screen.x * per_design, screen.y * per_design));
 }
@@ -184,7 +199,8 @@ pub fn step(state: &mut editor::State) {
             weigh(state, run);
             if run.goal == WEIGHED {
                 polygon::set_mode(state, tabs::WEIGHTS);
-                polygon::pick_vertex(state, nearest(state, BRUSH_AT()[0], BRUSH_AT()[1]), false);
+                let brush = BRUSH_AT();
+                polygon::pick_vertex(state, nearest(state, brush.x, brush.y), false);
                 finish(state);
             }
         }
@@ -212,9 +228,15 @@ pub fn step(state: &mut editor::State) {
 
 // The sprite and its trace.
 fn cut(state: &mut editor::State, run: RigRun) {
+    let scene = state.scene_root;
+    if scene == nil {
+        selftest::check(false, "the rig example has a scene to add the sprite to");
+        return;
+    }
+    let root = scene.unwrap();
     history::record(state, "add sprite");
-    run.sprite = sceneedit::spawn(state, state.scene_root.unwrap(), SPRITE, {
-        components::TRANSFORM: { inspector_fields::POSITION: PLACE() },
+    run.sprite = sceneedit::spawn(state, root, SPRITE, {
+        components::TRANSFORM: { inspector_fields::POSITION: util::xyz(PLACE()) },
         components::POLYGON: { panel_keys::TEXTURE: TEXTURE, recipes::PIXELS_PER_UNIT: PIXELS_PER_UNIT },
     });
     model::reindex(state);
@@ -232,23 +254,29 @@ fn cut(state: &mut editor::State, run: RigRun) {
 // the root first, so the tip is placed in the frame it has once synced.
 fn grow_root(state: &mut editor::State, run: RigRun) {
     let place = PLACE();
-    let root = rig::add_bone(state, row_of(state, run.sprite), place[0] - 1.4, place[1]).or(-1);
+    let root = rig::add_bone(state, row_of(state, run.sprite), place.x - 1.4, place.y).or(-1);
     run.root = model::node(state, root);
     boneedit::rename(state, ROOT);
 }
 
 fn grow_tip(state: &mut editor::State, run: RigRun) {
     let place = PLACE();
-    let tip = rig::add_bone(state, row_of(state, run.root), place[0], place[1]).or(-1);
+    let tip = rig::add_bone(state, row_of(state, run.root), place.x, place.y).or(-1);
     run.tip = model::node(state, tip);
     boneedit::rename(state, TIP);
     sceneedit::set_component_property(state, components::BONE2D, fields::LENGTH, 1.5);
     if !run.checking {
         return;
     }
-    selftest::check(rig::is_bone(run.root) && rig::is_bone(run.tip) && run.tip.parent() == run.root, "two bones grow in a chain ({run.root.name()} > {run.tip.name()})");
-    selftest::check(run.root.name() == ROOT && run.tip.name() == TIP, "and take the names typed for them");
-    let sections = rigsection::sections(state, run.tip);
+    let root = run.root;
+    let tip = run.tip;
+    if !root.is_valid() || !tip.is_valid() {
+        selftest::check(false, "two bones grow");
+        return;
+    }
+    selftest::check(rig::is_bone(root) && rig::is_bone(tip) && tip.parent() == root, "two bones grow in a chain ({root.name()} > {tip.name()})");
+    selftest::check(root.name() == ROOT && tip.name() == TIP, "and take the names typed for them");
+    let sections = rigsection::sections(state, tip);
     selftest::check(sections.len() == 1, "a picked bone shows its own section in the Inspector ({sections.len()})");
 }
 
@@ -264,8 +292,8 @@ fn weigh(state: &mut editor::State, run: RigRun) {
     let bones = polygon::bones(state);
     selftest::check(bones.len() == 2, "the sprite's skin takes both bones ({bones.len()})");
     let place = PLACE();
-    let base = weight_near(state, 0, place[0] - 1.5, place[1]);
-    let end = weight_near(state, 1, place[0] + 1.5, place[1]);
+    let base = weight_near(state, 0, place.x - 1.5, place.y);
+    let end = weight_near(state, 1, place.x + 1.5, place.y);
     selftest::check(base > 0.5, "Auto gives the base to Root ({util::fixed(base, 2)})");
     selftest::check(end > 0.5, "and the end to Tip ({util::fixed(end, 2)})");
     polygon::pick_vertex(state, 0, false);
@@ -282,13 +310,22 @@ fn pose(state: &mut editor::State, run: RigRun) {
     shell::choose(state, tip);
     shell::set_tool(state, tools::BONE);
     let steps = state.history.past.len();
+    let spine_or = rig::geometry(state, tip);
+    if spine_or == nil || !run.tip.is_valid() {
+        selftest::check(false, "the tip bone is live to pose");
+        return;
+    }
+    let origin = util::as_vec3(spine_or.unwrap().origin);
     run.turned_from = run.tip.transform.rotation_euler.z;
-    let spine = rig::geometry(state, tip).unwrap();
     let reach = 1.0;
-    rig::begin_pose(state, tip, spine.origin[0] + reach, spine.origin[1]);
-    rig::pose_to(state, spine.origin[0] + reach * math::cos(POSE_TURN), spine.origin[1] + reach * math::sin(POSE_TURN));
+    rig::begin_pose(state, tip, origin.x + reach, origin.y);
+    rig::pose_to(state, origin.x + reach * math::cos(POSE_TURN), origin.y + reach * math::sin(POSE_TURN));
     rig::end_pose(state);
     if !run.checking {
+        return;
+    }
+    if !run.tip.is_valid() {
+        selftest::check(false, "the tip bone outlives its pose");
         return;
     }
     let turned = run.tip.transform.rotation_euler.z - run.turned_from;
@@ -300,6 +337,10 @@ fn pose(state: &mut editor::State, run: RigRun) {
 // The pose undone, then the tip hung straight under the sprite.
 fn undo_and_move(state: &mut editor::State, run: RigRun) {
     shell::undo(state);
+    if !run.tip.is_valid() {
+        selftest::check(false, "the tip bone outlives the undo of its pose");
+        return;
+    }
     let back = run.tip.transform.rotation_euler.z;
     selftest::check(math::abs(back - run.turned_from) < 1e-5, "one undo takes the pose back");
     shell::choose(state, row_of(state, run.tip));
@@ -314,20 +355,26 @@ fn edit_mesh(state: &mut editor::State, run: RigRun) {
     shell::choose(state, row_of(state, run.sprite));
     shell::set_tool(state, tools::POLYGON);
     polygon::set_mode(state, polygon::POINTS);
-    let frame = polygon::world_frame(state).unwrap();
+    let frame_or = polygon::world_frame(state);
+    if frame_or == nil {
+        selftest::check(false, "the sprite has a frame to edit its mesh in");
+        return;
+    }
+    let frame = frame_or.unwrap();
     let count = polygon::mesh(state)[geometry_fields::POSITIONS].len();
-    let first = polygon::world_point(state, polygon::mesh(state), frame, 0);
-    let second = polygon::world_point(state, polygon::mesh(state), frame, 1);
-    let ends = [weights::weight_of(polygon::bones(state)[0], 0), weights::weight_of(polygon::bones(state)[0], 1)];
-    let at = polygon::add_vertex(state, (first[0] + second[0]) / 2.0, (first[1] + second[1]) / 2.0, false).or(-1);
+    let first = flat(polygon::world_point(state, polygon::mesh(state), frame, 0));
+    let second = flat(polygon::world_point(state, polygon::mesh(state), frame, 1));
+    let first_end = weights::weight_of(polygon::bones(state)[0], 0);
+    let second_end = weights::weight_of(polygon::bones(state)[0], 1);
+    let at = polygon::add_vertex(state, (first.x + second.x) / 2.0, (first.y + second.y) / 2.0, false).or(-1);
     selftest::check(at == 1, "a click beside an edge adds the point into that edge (at {at})");
     let blended = weights::weight_of(polygon::bones(state)[0], 1);
-    selftest::check(math::abs(blended - (ends[0] + ends[1]) / 2.0) < 1e-4, "and gives it the mean of its ends' weights ({util::fixed(blended, 3)})");
+    selftest::check(math::abs(blended - (first_end + second_end) / 2.0) < 1e-4, "and gives it the mean of its ends' weights ({util::fixed(blended, 3)})");
     polygon::fill(state);
     let triangles = util::list_or_empty(polygon::mesh(state)[geometry_fields::POLYGONS]).len();
     selftest::check(triangles == count + 1 - 2, "Triangulate fills an outline of {count + 1} points with {triangles} triangles");
     let place = PLACE();
-    polygon::add_vertex(state, place[0], place[1], true);
+    polygon::add_vertex(state, place.x, place.y, true);
     let refilled = util::list_or_empty(polygon::mesh(state)[geometry_fields::POLYGONS]).len();
     selftest::check(refilled == triangles + 2, "an inner point splits the triangle it falls in ({refilled})");
     polygon::pick_vertex(state, 0, false);
@@ -342,8 +389,10 @@ fn edit_mesh(state: &mut editor::State, run: RigRun) {
 }
 
 fn named(state: editor::State, name: str) -> int {
-    for row in 0..state.nodes.len() {
-        if state.nodes[row].is_valid() && state.nodes[row].name() == name {
+    let row = -1;
+    for found in state.nodes {
+        row += 1;
+        if found.is_valid() && found.name() == name {
             return row;
         }
     }
@@ -354,7 +403,12 @@ fn named(state: editor::State, name: str) -> int {
 // the clip's tracks, a tip dragged, and a new bone taken into the skin.
 fn hero_checks(state: &mut editor::State, run: RigRun) {
     let limb = named(state, LIMB);
-    let foot = model::node(state, limb).transform.global_position();
+    let limb_node = model::node(state, limb);
+    if !limb_node.is_valid() {
+        selftest::check(false, "the rig example has its {LIMB}");
+        return;
+    }
+    let foot = limb_node.transform.global_position();
     selftest::check(limb >= 0 && gizmo2d::covering(state, limb, foot.x, foot.y + LIMB_REACH) != nil, "the Limb picks where it is drawn, {LIMB_REACH} units above its origin");
     shell::choose(state, named(state, THIGH));
     boneedit::rename(state, LEG);
@@ -363,14 +417,23 @@ fn hero_checks(state: &mut editor::State, run: RigRun) {
     selftest::check(!aims_at(state, HIP_LEG), "and one undo moves it back");
     let tip = row_of(state, run.tip);
     shell::choose(state, tip);
+    if !run.tip.is_valid() {
+        selftest::check(false, "the tip bone is live to drag");
+        return;
+    }
     let origin = run.tip.transform.global_position();
     state.rig.tip_moved = false;
     rig::set_tip(state, tip, origin.x, origin.y + 1.0);
     history::commit(state);
+    if !run.tip.is_valid() {
+        selftest::check(false, "the tip bone outlives its drag");
+        return;
+    }
     let length = run.tip.bone2d.length;
     let angle = run.tip.bone2d.angle + run.tip.transform.global_rotation_euler().z;
     selftest::check(math::abs(length - 1.0) < 1e-3 && math::abs(angle - math::PI / 2.0) < 1e-3, "dragging Tip's tip sets its length and angle ({util::fixed(length, 2)}, {util::fixed(angle, 2)})");
-    rig::add_bone(state, row_of(state, run.root), PLACE()[0], PLACE()[1] - 0.5);
+    let place = PLACE();
+    rig::add_bone(state, row_of(state, run.root), place.x, place.y - 0.5);
     shell::choose(state, row_of(state, run.sprite));
     shell::set_tool(state, tools::POLYGON);
     polygon::set_mode(state, tabs::WEIGHTS);
@@ -381,6 +444,9 @@ fn hero_checks(state: &mut editor::State, run: RigRun) {
 // Whether a track of an inline clip in the scene aims at `target`.
 fn aims_at(state: editor::State, target: str) -> bool {
     for found in state.nodes {
+        if !found.is_valid() {
+            continue;
+        }
         let clips = util::map_or_empty(util::map_or_empty(util::map_or_empty(found.authored(ANIMATION))[panel_keys::LIBRARY])[CLIPS]);
         for name in clips.keys() {
             for track in util::list_or_empty(clips[name][TRACKS]) {
@@ -403,12 +469,17 @@ fn close(state: &mut editor::State, run: RigRun) {
 // The vertex nearest a world point.
 fn nearest(state: &mut editor::State, world_x: float, world_y: float) -> int {
     let mesh = polygon::mesh(state);
-    let frame = polygon::world_frame(state).unwrap();
+    let frame_or = polygon::world_frame(state);
+    if frame_or == nil {
+        selftest::check(false, "the sprite has a frame to find a vertex in");
+        return 0;
+    }
+    let frame = frame_or.unwrap();
     let best = 0;
     let best_distance = math::INFINITY;
     for at in 0..mesh[geometry_fields::POSITIONS].len() {
-        let point = polygon::world_point(state, mesh, frame, at);
-        let distance = math::abs(point[0] - world_x) + math::abs(point[1] - world_y);
+        let point = flat(polygon::world_point(state, mesh, frame, at));
+        let distance = math::abs(point.x - world_x) + math::abs(point.y - world_y);
         if distance < best_distance {
             best = at;
             best_distance = distance;

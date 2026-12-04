@@ -441,7 +441,12 @@ fn preview_on(state: &mut editor::State, found: Node) {
         return;
     }
     let name = clip_name(state, found);
-    found.animation.add_clip(name, preview_definition(state, clip_definition));
+    let clip = preview_definition(state, clip_definition);
+    if !found.is_valid() {
+        log::warn("anim: no player to preview '{name}' on");
+        return;
+    }
+    found.animation.add_clip(name, clip);
     // While the scene is running it is the game's transport, not the editor's:
     // restarting the clip to show the playhead would be the editor animating
     // over the thing it is supposed to be previewing.
@@ -515,11 +520,16 @@ pub fn ensure_clip(state: &mut editor::State) -> any {
     if !found.is_valid() {
         return nil;
     }
+    let owner_name = found.name();
     if component(state, found) != nil {
         return definition(state);
     }
+    let name = owner_name.to_lower();
     history::record(state, "create clip");
-    let name = found.name().to_lower();
+    if !found.is_valid() {
+        log::warn("anim: the player went before its clip was made");
+        return nil;
+    }
     let clips: any = { name: { fields::LENGTH: 2.0, schema_fields::LOOP_MODE: animation::LOOP_LINEAR } };
     let library: any = { fields::TYPE: CLIP_TYPE, GROUP: clips };
     found.set_component(COMPONENT, { panel_keys::LIBRARY: library, AUTOPLAY: name, SPEED_SCALE: 1.0, ROOT_NODE: "" });
@@ -529,7 +539,7 @@ pub fn ensure_clip(state: &mut editor::State) -> any {
     signals::inspector(state);
     signals::changed(state, changes::TIMELINE);
     arm(state);
-    log::info("created clip '{name}' on {found.name()}");
+    log::info("created clip '{name}' on {owner_name}");
     definition(state)
 }
 
@@ -622,11 +632,18 @@ pub fn add_key(state: &mut editor::State, time: float) {
         log::warn("{found.name()}: the library has no clip called '{clip_name(state, model::node(state, player_node_index))}'");
         return;
     }
+    let rotation = util::xyz(found.transform.rotation_euler);
+    let bone = found.has_component(components::BONE2D) || found.has_component(components::BONE3D);
+    // A bone keys no position, so it reads none.
+    let position: [float] = [];
+    if !bone {
+        position = util::xyz(found.transform.position);
+    }
     record(state, "insert keyframe");
     let target = target_path(state, player_node_index);
-    put_key(track_for(clip_definition, animation::PROPERTY_ROTATION_EULER, target), time, util::xyz(found.transform.rotation_euler));
-    if !found.has_component(components::BONE2D) && !found.has_component(components::BONE3D) {
-        put_key(track_for(clip_definition, animation::PROPERTY_POSITION, target), time, util::xyz(found.transform.position));
+    put_key(track_for(clip_definition, animation::PROPERTY_ROTATION_EULER, target), time, rotation);
+    if !bone {
+        put_key(track_for(clip_definition, animation::PROPERTY_POSITION, target), time, position);
     }
     if time > length(clip_definition) {
         clip_definition[fields::LENGTH] = time;
@@ -708,9 +725,10 @@ pub fn overlays_moved(state: &mut editor::State) {
 /// Move the playhead. The engine poses the node; the editor samples nothing.
 pub fn seek(state: &mut editor::State, time: float) {
     state.anim.time = time;
-    let owner = player(state);
-    if owner.found.is_valid() && component(state, owner.found) != nil {
-        owner.found.animation.seek(time);
+    let found = player(state).found;
+    let held = if found.is_valid() { component(state, found) } else { nil };
+    if held != nil && found.is_valid() {
+        found.animation.seek(time);
     }
     changed(state);
 }
@@ -720,15 +738,16 @@ pub fn promote(state: &mut editor::State) {
     let owner = player(state);
     let animation_component = component(state, owner.found);
     let doc = document(state);
-    if animation_component == nil || doc == nil {
+    if animation_component == nil || doc == nil || !owner.found.is_valid() {
         return;
     }
+    let name = owner.found.name().to_lower();
     history::record(state, "save clip as file");
     if library_of(animation_component).kind() != types::KIND_MAP {
         log::warn("this clip is already a file");
         return;
     }
-    let rel = "animations/" + owner.found.name().to_lower() + ".toml";
+    let rel = "animations/" + name + ".toml";
     doc[fields::TYPE] = CLIP_TYPE;
     fs::write(util::engine_path(state.game_root, rel), toml::encode(doc));
     assets::reload(util::engine_path(state.game_root, rel));
@@ -744,22 +763,24 @@ pub fn make_inline(state: &mut editor::State) {
     let owner = player(state);
     let animation_component = component(state, owner.found);
     let rel = library_path(state, owner.found);
-    if animation_component == nil || rel == nil {
+    if animation_component == nil || rel == nil || !owner.found.is_valid() {
         log::warn("this clip is already embedded");
         return;
     }
+    let owner_name = owner.found.name();
+    let path = rel.unwrap();
     history::record(state, "embed clip");
-    let file = util::engine_path(state.game_root, rel.unwrap());
+    let file = util::engine_path(state.game_root, path);
     assets::reload(file);
     let copy = assets::load(file);
     if copy.kind() != types::KIND_MAP {
-        log::warn("cannot embed {rel.unwrap()}: {copy}");
+        log::warn("cannot embed {path}: {copy}");
         return;
     }
     // A reference to one entry brings back that entry alone, so it is wrapped
     // back into a library under the name it was addressed by, which is also
     // the name `autoplay` now has to carry.
-    let parts = rel.unwrap().split_once("#");
+    let parts = path.split_once("#");
     if parts.len() == 2 {
         copy = { GROUP: { parts[1]: copy } };
         animation_component[AUTOPLAY] = parts[1];
@@ -769,7 +790,7 @@ pub fn make_inline(state: &mut editor::State) {
     state.clip = nil;
     signals::inspector(state);
     arm(state);
-    log::info("clip is now embedded in {owner.found.name()}");
+    log::info("clip is now embedded in {owner_name}");
 }
 
 /// Write an external clip back to its file. An inline clip is saved with the
@@ -864,7 +885,11 @@ pub fn record_step(state: &mut editor::State) {
     }
     let keyed = false;
     for at in from..open.changes.len() {
-        let change = open.changes[at];
+        let listed = open.changes.get(at);
+        if listed == nil {
+            continue;
+        }
+        let change = listed.unwrap();
         if change[fields::KIND].as_str() != COMPONENT_CHANGE {
             continue;
         }
@@ -958,8 +983,13 @@ fn key_quietly(state: &mut editor::State, owner: Player, found: Node, property: 
     if clip_definition == nil {
         return false;
     }
-    if state.clip != nil && state.clip.unwrap().path != nil {
-        history::note_file(state, util::engine_path(state.game_root, state.clip.unwrap().path.unwrap()), toml::encode(state.clip.unwrap().doc));
+    let clip = state.clip;
+    if clip != nil {
+        let held = clip.unwrap();
+        let path = held.path;
+        if path != nil {
+            history::note_file(state, util::engine_path(state.game_root, path.unwrap()), toml::encode(held.doc));
+        }
     }
     let target = path_from(owner.found, found);
     put_key(track_for(clip_definition, property, target), state.anim.time, value);

@@ -1,26 +1,56 @@
-//! A polygon's mesh filled with triangles from its points alone: the outline
-//! triangulated, then each interior point splitting the triangle it falls in.
+//! A polygon's mesh measured from its points alone: filled with triangles, the
+//! outline triangulated, then each interior point splitting the triangle it
+//! falls in; and the outline edge nearest a point.
 
 use util;
 use words::geometry_fields;
 
-fn point_at(items: any, at: int) -> [float] {
-    [items[at][0].as_float(), items[at][1].as_float()]
+struct Triangle {
+    a: int,
+    b: int,
+    c: int,
+}
+
+fn point_at(items: any, at: int) -> Vec2 {
+    vec2(items[at][0].as_float(), items[at][1].as_float())
 }
 
 // Twice the signed area of a, b, c: positive when they turn counter-clockwise.
-fn turn(a: [float], b: [float], c: [float]) -> float {
-    (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+fn turn(a: Vec2, b: Vec2, c: Vec2) -> float {
+    (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
 }
 
-fn inside(items: any, triangle: [int], point: [float]) -> bool {
-    let a = point_at(items, triangle[0]);
-    let b = point_at(items, triangle[1]);
-    let c = point_at(items, triangle[2]);
+fn inside(items: any, triangle: Triangle, point: Vec2) -> bool {
+    let a = point_at(items, triangle.a);
+    let b = point_at(items, triangle.b);
+    let c = point_at(items, triangle.c);
     let first = turn(a, b, point);
     let second = turn(b, c, point);
     let third = turn(c, a, point);
     (first >= 0.0 && second >= 0.0 && third >= 0.0) || (first <= 0.0 && second <= 0.0 && third <= 0.0)
+}
+
+// The outline's triangles, then each interior point splitting the first one
+// it falls in: that one keeps its place and the two new ones go last.
+fn split_by_interior(items: any, outline: int, first: [Triangle]) -> [Triangle] {
+    let triangles = first;
+    for at in outline..items.len() {
+        let point = point_at(items, at);
+        let kept: [Triangle] = [];
+        let added: [Triangle] = [];
+        for triangle in triangles {
+            if added.len() == 0 && inside(items, triangle, point) {
+                kept.push(Triangle { a: triangle.a, b: triangle.b, c: at });
+                added.push(Triangle { a: triangle.b, b: triangle.c, c: at });
+                added.push(Triangle { a: triangle.c, b: triangle.a, c: at });
+            } else {
+                kept.push(triangle);
+            }
+        }
+        kept.extend(added);
+        triangles = kept;
+    }
+    triangles
 }
 
 /// The mesh's triangles as vertex triples, from its outline and its interior
@@ -35,23 +65,18 @@ pub fn triangulate(mesh: any) -> [[int]] {
     }
     let flat: [Vec2] = [];
     for at in 0..outline {
-        let point = point_at(items, at);
-        flat.push(vec2(point[0], point[1]));
+        flat.push(point_at(items, at));
     }
-    for triangle in geometry2d::triangulate(flat) {
-        out.push([triangle[0], triangle[1], triangle[2]]);
-    }
-    for at in outline..items.len() {
-        let point = point_at(items, at);
-        for index in 0..out.len() {
-            let triangle = out[index];
-            if inside(items, triangle, point) {
-                out[index] = [triangle[0], triangle[1], at];
-                out.push([triangle[1], triangle[2], at]);
-                out.push([triangle[2], triangle[0], at]);
-                break;
-            }
+    let first: [Triangle] = [];
+    for triple in geometry2d::triangulate(flat) {
+        if triple.len() < 3 {
+            log::warn("polyfill: the triangulation answered a triangle without three corners");
+            continue;
         }
+        first.push(Triangle { a: triple[0], b: triple[1], c: triple[2] });
+    }
+    for triangle in split_by_interior(items, outline, first) {
+        out.push([triangle.a, triangle.b, triangle.c]);
     }
     out
 }
@@ -65,4 +90,40 @@ pub fn filled_by_hand(mesh: any) -> bool {
         }
     }
     false
+}
+
+/// The outline edge, by its first vertex, nearest a local point; nil under
+/// three points, where there is no closed outline to split.
+pub fn nearest_edge(mesh: any, local_x: float, local_y: float) -> int? {
+    let items = util::list_or_empty(mesh[geometry_fields::POSITIONS]);
+    let outline = items.len() - util::int_max(0, mesh[geometry_fields::INTERNAL].as_int());
+    if outline < 3 {
+        return nil;
+    }
+    let best: int? = nil;
+    let best_distance = math::INFINITY;
+    for at in 0..outline {
+        let from = point_at(items, at);
+        let to = point_at(items, if at == outline - 1 { 0 } else { at + 1 });
+        let along_x = to.x - from.x;
+        let along_y = to.y - from.y;
+        let length = along_x * along_x + along_y * along_y;
+        let share = if length > 0.0 { math::clamp(((local_x - from.x) * along_x + (local_y - from.y) * along_y) / length, 0.0, 1.0) } else { 0.0 };
+        let gap_x = local_x - (from.x + along_x * share);
+        let gap_y = local_y - (from.y + along_y * share);
+        let distance = gap_x * gap_x + gap_y * gap_y;
+        if distance < best_distance {
+            best = at;
+            best_distance = distance;
+        }
+    }
+    best
+}
+
+/// Fill again from the new points what this tool filled; polygons drawn by
+/// hand are the user's and stay as they are.
+pub fn refill(mesh: any) {
+    if util::list_or_empty(mesh[geometry_fields::POLYGONS]).len() > 0 && !filled_by_hand(mesh) {
+        mesh[geometry_fields::POLYGONS] = triangulate(mesh);
+    }
 }

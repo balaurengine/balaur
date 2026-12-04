@@ -49,11 +49,24 @@ pub struct Mark {
     internal tooltip: str,
 }
 
+/// A pressed mark's lane, and its place among that lane's marks.
+pub struct MarkPlace {
+    internal lane: int,
+    internal index: int,
+}
+
+/// One thing recorded at the playhead: its tick, kind and label.
+pub struct EventLine {
+    internal tick: str,
+    internal kind: str,
+    internal label: str,
+}
+
 /// Lay `lanes` under `host`, each a `scenes/items/lane.toml` whose marks are
 /// `mark_scene`s across `marks_width`, then `lines`, each the three things a
 /// `scenes/items/event_line.toml` says. A lane is named `L<n>` and a mark by
 /// its place in it, which is what a press hands back.
-pub fn fill_lanes(state: editor::State, host: Node, lanes: [Lane], lines: [[str]], mark_scene: str, marks_width: float) {
+pub fn fill_lanes(state: editor::State, host: Node, lanes: [Lane], lines: [EventLine], mark_scene: str, marks_width: float) {
     let items: [scene::RepeatItem] = [];
     for at in 0..lanes.len() {
         items.push(scene::RepeatItem { key: LANE + "{at}", scene: LANE_SCENE });
@@ -64,49 +77,108 @@ pub fn fill_lanes(state: editor::State, host: Node, lanes: [Lane], lines: [[str]
     let nodes = scene::repeat(host, items);
     let half = style::role_size_in_pixels(state, roles::CHIP_QUIET, layout_fields::HEIGHT, 20.0) / 2.0;
     let tall = style::role_size_in_pixels(state, roles::LAYOUT_LANE, layout_fields::HEIGHT, 20.0);
-    for at in 0..lanes.len() {
-        let lane = lanes[at];
-        let row = nodes[at];
-        let lamp = row.get_node("Lamp");
-        lamp.set_visible(lane.lamp != "");
-        if lane.lamp != "" {
-            lamp.widget.role = lane.lamp;
+    let slot = 0;
+    for lane in lanes {
+        let row = nodes.get(slot);
+        slot += 1;
+        if row == nil {
+            log::warn("lanes: no row for lane {lane.name}");
+            return;
         }
-        let name = row.get_node("Name");
-        name.widget.text = lane.name;
-        name.widget.tooltip = lane.name;
-        let strip = row.get_node(MARKS);
-        strip.widget.width = marks_width;
-        strip.widget.height = tall;
-        let marks: [scene::RepeatItem] = [];
-        for index in 0..lane.marks.len() {
-            marks.push(scene::RepeatItem { key: "{index}", scene: mark_scene });
+        let found = row.unwrap();
+        if !found.is_valid() {
+            log::warn("lanes: the row for lane {lane.name} is gone");
+            return;
         }
-        let placed = scene::repeat(strip, marks);
-        for index in 0..lane.marks.len() {
-            let mark = lane.marks[index];
-            let node = placed[index];
-            node.patch_component(components::WIDGET, { dock_fields::INSET: [mark.x - half, 0.0, -1.0, -1.0] });
-            node.widget_check.checked = mark.passed;
-            node.widget.tooltip = mark.tooltip;
+        fill_lane(found, lane, mark_scene, marks_width, half, tall);
+    }
+    for line in lines {
+        let row = nodes.get(slot);
+        slot += 1;
+        if row == nil {
+            log::warn("lanes: no row for the line at tick {line.tick}");
+            return;
+        }
+        let found = row.unwrap();
+        if !found.is_valid() {
+            log::warn("lanes: the row for the line at tick {line.tick} is gone");
+            return;
+        }
+        fill_line(found, line);
+    }
+}
+
+fn fill_lane(row: Node, lane: Lane, mark_scene: str, marks_width: float, half: float, tall: float) {
+    let lamp = row.get_node("Lamp");
+    let name = row.get_node("Name");
+    let strip = row.get_node(MARKS);
+    if !lamp.is_valid() || !name.is_valid() || !strip.is_valid() {
+        log::warn("lanes: a lane row lacks its Lamp, Name or {MARKS}");
+        return;
+    }
+    lamp.set_visible(lane.lamp != "");
+    if lane.lamp != "" {
+        lamp.widget.role = lane.lamp;
+    }
+    name.widget.text = lane.name;
+    name.widget.tooltip = lane.name;
+    strip.widget.width = marks_width;
+    strip.widget.height = tall;
+    let marks: [scene::RepeatItem] = [];
+    for index in 0..lane.marks.len() {
+        marks.push(scene::RepeatItem { key: "{index}", scene: mark_scene });
+    }
+    let placed = scene::repeat(strip, marks);
+    let index = 0;
+    for mark in lane.marks {
+        let found = placed.get(index);
+        index += 1;
+        if found == nil {
+            log::warn("lanes: no node for mark {index} of {lane.name}");
+            return;
+        }
+        let node = found.unwrap();
+        if !node.is_valid() {
+            log::warn("lanes: mark {index} of {lane.name} went before it was filled");
+            return;
+        }
+        node.widget_check.checked = mark.passed;
+        node.widget.tooltip = mark.tooltip;
+        if !node.patch_component(components::WIDGET, { dock_fields::INSET: [mark.x - half, 0.0, -1.0, -1.0] }) {
+            continue;
         }
     }
-    for at in 0..lines.len() {
-        let row = nodes[lanes.len() + at];
-        row.get_node("Tick").widget.text = lines[at][0];
-        row.get_node("Kind").widget.text = lines[at][1];
-        row.get_node("Label").widget.text = lines[at][2];
+}
+
+fn fill_line(row: Node, line: EventLine) {
+    let tick = row.get_node("Tick");
+    let kind = row.get_node("Kind");
+    let label = row.get_node("Label");
+    if !tick.is_valid() || !kind.is_valid() || !label.is_valid() {
+        log::warn("lanes: an event line lacks its Tick, Kind or Label");
+        return;
     }
+    tick.widget.text = line.tick;
+    kind.widget.text = line.kind;
+    label.widget.text = line.label;
 }
 
 /// A pressed mark's lane and place in it, from the mark's node: nil for a
 /// node that is not one.
-pub fn mark_place(node: Node) -> [int]? {
-    let lane = node.parent().parent().name();
+pub fn mark_place(node: Node) -> MarkPlace? {
+    let marks = node.parent();
+    if !marks.is_valid() {
+        return nil;
+    }
+    let holder = marks.parent();
+    if !holder.is_valid() {
+        return nil;
+    }
+    let lane = holder.name();
     if !lane.starts_with(LANE) {
         return nil;
     }
-    return [lane.slice(LANE.len(), lane.len()).parse_int(), node.name().parse_int()];
+    MarkPlace { lane: lane.slice(LANE.len(), lane.len()).parse_int(), index: node.name().parse_int() }
 }
 
 /// Where a lane's marks start across it, with its lamp or without.
@@ -162,9 +234,9 @@ pub fn fill(state: editor::State) {
     }
     // Everything recorded at the tick the playhead is on, in the order it
     // happened.
-    let lines: [[str]] = [];
+    let lines: [EventLine] = [];
     for event in replay::events(state.session.at, state.session.at) {
-        lines.push(["{event.tick}", event.kind, event.label]);
+        lines.push(EventLine { tick: "{event.tick}", kind: event.kind, label: event.label });
     }
     fill_lanes(state, scene::root().get_node(LANES + "/Scroll/Rows"), lanes, lines, MARK_SCENE, lane_width);
 }
@@ -175,10 +247,15 @@ pub fn mark_pressed(state: &mut editor::State, node: Node) {
     if place == nil {
         return;
     }
-    let lane = place.unwrap()[0];
-    let index = place.unwrap()[1];
-    if lane < state.session.lanes.len() && index < state.session.lanes[lane].marks.len() {
-        session::seek(state, state.session.lanes[lane].marks[index].tick.as_int());
+    let lane = place.unwrap().lane;
+    let index = place.unwrap().index;
+    let lanes = state.session.lanes;
+    if lane < 0 || lane >= lanes.len() {
+        return;
+    }
+    let marks = lanes[lane].marks;
+    if index >= 0 && index < marks.len() {
+        session::seek(state, marks[index].tick.as_int());
     }
 }
 

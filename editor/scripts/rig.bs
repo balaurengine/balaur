@@ -107,6 +107,16 @@ const HANDLE_PIXELS: float = 7.0;
 
 const CHAIN_WIDTH: float = 3.6;
 
+// A 2D point the draw and pick code carries as a list; a short one is a bug
+// upstream, so it warns and lands at the origin rather than ending the draw.
+fn at2(values: [float]) -> Vec2 {
+    if values.len() < 2 {
+        log::warn("rig: a 2D point needs two coordinates");
+        return vec2(0.0, 0.0);
+    }
+    vec2(values[0], values[1])
+}
+
 pub fn is_bone(found: Node) -> bool {
     found.is_valid() && (found.has_component(components::BONE2D) || found.has_component(components::BONE3D))
 }
@@ -133,7 +143,7 @@ fn first_child_bone(state: editor::State, row: int) -> int? {
 // the first child bone, or `length` along `angle` for a tip bone.
 pub fn geometry(state: editor::State, row: int) -> Geometry? {
     let found = model::node(state, row);
-    if !is_bone(found) {
+    if !is_bone(found) || !found.is_valid() {
         return nil;
     }
     let origin = found.transform.global_position();
@@ -145,16 +155,19 @@ pub fn geometry(state: editor::State, row: int) -> Geometry? {
     let tip = if child_ref.is_valid() {
         util::xyz(child_ref.transform.global_position())
     } else {
+        // Read before `bone_data`, whose lookup goes through the host.
+        let turned = found.transform.global_rotation_euler().z;
+        let scale_x = found.transform.global_scale().x;
+        let grows_up = found.has_component(components::BONE3D);
         let bone = bone_data(found);
         let length = bone[fields::LENGTH].as_float();
         if length <= 0.0 {
             length = TIP_LENGTH;
         }
-        let angle = found.transform.global_rotation_euler().z + bone[ANGLE].as_float();
-        let scale_x = found.transform.global_scale().x;
+        let angle = turned + bone[ANGLE].as_float();
         // A 3D tip bone points along its own y, the way an imported joint
         // chain grows; a 2D one along `angle`.
-        if found.has_component(components::BONE3D) {
+        if grows_up {
             [origin.x, origin.y + length * scale_x, origin.z]
         } else {
             [origin.x + math::cos(angle) * length * scale_x, origin.y + math::sin(angle) * length * scale_x, origin.z]
@@ -166,16 +179,19 @@ pub fn geometry(state: editor::State, row: int) -> Geometry? {
 // How far a point is from a bone's spine — what a weight by distance and
 // the viewport's own picking both measure.
 pub fn segment_distance(point: [float], from: [float], to: [float]) -> float {
-    let span_x = to[0] - from[0];
-    let span_y = to[1] - from[1];
+    let at = at2(point);
+    let start = at2(from);
+    let end = at2(to);
+    let span_x = end.x - start.x;
+    let span_y = end.y - start.y;
     let length_squared = span_x * span_x + span_y * span_y;
     let fraction = 0.0;
     if length_squared > 1e-9 {
-        fraction = math::clamp(((point[0] - from[0]) * span_x + (point[1] - from[1]) * span_y) / length_squared, 0.0, 1.0);
+        fraction = math::clamp(((at.x - start.x) * span_x + (at.y - start.y) * span_y) / length_squared, 0.0, 1.0);
     }
-    let closest_x = from[0] + span_x * fraction;
-    let closest_y = from[1] + span_y * fraction;
-    math::sqrt((point[0] - closest_x) * (point[0] - closest_x) + (point[1] - closest_y) * (point[1] - closest_y))
+    let closest_x = start.x + span_x * fraction;
+    let closest_y = start.y + span_y * fraction;
+    math::sqrt((at.x - closest_x) * (at.x - closest_x) + (at.y - closest_y) * (at.y - closest_y))
 }
 
 // The bone under the cursor: the one whose diamond's spine is nearest,
@@ -183,8 +199,10 @@ pub fn segment_distance(point: [float], from: [float], to: [float]) -> float {
 pub fn pick(state: editor::State, world_x: any, world_y: any) -> int? {
     let best: int? = nil;
     let best_distance = PICK_PIXELS * viewport::world_per_pixel();
-    for row in 0..state.nodes.len() {
-        if is_bone(state.nodes[row]) {
+    let row = -1;
+    for node in state.nodes {
+        row += 1;
+        if is_bone(node) {
             let spine_or = geometry(state, row);
             if spine_or != nil {
                 let spine = spine_or.unwrap();
@@ -205,8 +223,10 @@ pub fn pick(state: editor::State, world_x: any, world_y: any) -> int? {
 pub fn pick_3d(state: editor::State, pointer_x: float, pointer_y: float, camera: gizmo::Camera) -> int? {
     let best: int? = nil;
     let best_distance = PICK_PIXELS;
-    for row in 0..state.nodes.len() {
-        if is_bone(state.nodes[row]) {
+    let row = -1;
+    for node in state.nodes {
+        row += 1;
+        if is_bone(node) {
             let spine_or = geometry(state, row);
             if spine_or != nil {
                 let spine = spine_or.unwrap();
@@ -232,13 +252,15 @@ pub fn pick_3d(state: editor::State, pointer_x: float, pointer_y: float, camera:
 }
 
 fn line(from: [float], to: [float], color: [float]) {
-    render::draw_polyline_2d([vec2(from[0], from[1]), vec2(to[0], to[1])], LINE_WIDTH, util::as_color(color));
+    render::draw_polyline_2d([at2(from), at2(to)], LINE_WIDTH, util::as_color(color));
 }
 
 // Godot's bone: a diamond from origin to tip, widest a fifth of the way.
 fn draw_bone(state: editor::State, spine: Geometry, color: [float]) {
-    let span_x = spine.tip[0] - spine.origin[0];
-    let span_y = spine.tip[1] - spine.origin[1];
+    let origin = at2(spine.origin);
+    let tip = at2(spine.tip);
+    let span_x = tip.x - origin.x;
+    let span_y = tip.y - origin.y;
     let length = math::sqrt((span_x * span_x + span_y * span_y));
     if length < 1e-6 {
         return;
@@ -246,8 +268,8 @@ fn draw_bone(state: editor::State, spine: Geometry, color: [float]) {
     let normal_x = (-span_y) / length;
     let normal_y = span_x / length;
     let half = math::min(0.12 * length, 6.0 * viewport::world_per_pixel());
-    let waist_x = spine.origin[0] + span_x * 0.2;
-    let waist_y = spine.origin[1] + span_y * 0.2;
+    let waist_x = origin.x + span_x * 0.2;
+    let waist_y = origin.y + span_y * 0.2;
     let left = [waist_x + normal_x * half, waist_y + normal_y * half];
     let right = [waist_x - normal_x * half, waist_y - normal_y * half];
     line(spine.origin, left, color);
@@ -265,7 +287,7 @@ fn draw_bone_3d(spine: Geometry, color: [float]) {
         return;
     }
     // Two directions across the bone: any vector not along it, crossed.
-    let across = if math::abs(span[2]) > 0.9 * length {
+    let across = if math::abs(util::as_vec3(span).z) > 0.9 * length {
         [1.0, 0.0, 0.0]
     } else {
         [0.0, 0.0, 1.0]
@@ -276,22 +298,26 @@ fn draw_bone_3d(spine: Geometry, color: [float]) {
     let second_side = second_unit.direction;
     let half = 0.1 * length;
     let waist_centre = util::vector_add(spine.origin, util::vector_scale(span, 0.2));
+    let last = util::vector_subtract(waist_centre, util::vector_scale(second_side, half));
     let waist = [
         util::vector_add(waist_centre, util::vector_scale(first_side, half)),
         util::vector_add(waist_centre, util::vector_scale(second_side, half)),
         util::vector_subtract(waist_centre, util::vector_scale(first_side, half)),
-        util::vector_subtract(waist_centre, util::vector_scale(second_side, half)),
+        last,
     ];
-    for corner in 0..waist.len() {
-        let waist_point = waist[corner];
-        let next_point = waist[(corner + 1) % 4];
-        let at = vec3(waist_point[0], waist_point[1], waist_point[2]);
-        render::draw_lines_3d([
-            render::Line3d { from: vec3(spine.origin[0], spine.origin[1], spine.origin[2]), to: at, color: util::as_color(color), width: LINE_WIDTH },
-            render::Line3d { from: at, to: vec3(spine.tip[0], spine.tip[1], spine.tip[2]), color: util::as_color(color), width: LINE_WIDTH },
-            render::Line3d { from: at, to: vec3(next_point[0], next_point[1], next_point[2]), color: util::as_color(color), width: LINE_WIDTH },
-        ]);
+    let origin = util::as_vec3(spine.origin);
+    let tip = util::as_vec3(spine.tip);
+    let ink = util::as_color(color);
+    let previous = util::as_vec3(last);
+    let lines: [render::Line3d] = [];
+    for point in waist {
+        let at = util::as_vec3(point);
+        lines.push(render::Line3d { from: origin, to: at, color: ink, width: LINE_WIDTH });
+        lines.push(render::Line3d { from: at, to: tip, color: ink, width: LINE_WIDTH });
+        lines.push(render::Line3d { from: at, to: previous, color: ink, width: LINE_WIDTH });
+        previous = at;
     }
+    render::draw_lines_3d(lines);
 }
 
 // Every bone, in every workspace but the script's: a bone is a thing to see
@@ -303,29 +329,34 @@ pub fn draw(state: editor::State) {
     let tokens = state.theme;
     let bone_ink = util::rgb(tokens[theme_tokens::NODE_BONE].as_str());
     let accent = util::rgb(tokens[theme_tokens::PRIMARY_TEXT].as_str());
-    for row in 0..state.nodes.len() {
-        let node = state.nodes[row];
-        if is_bone(node) {
-            let spine_or = geometry(state, row);
-            if spine_or != nil {
-                let spine = spine_or.unwrap();
-                let color = if state.rig.hover == row {
-                    viewport::hover_color()
-                } else if row == state.selected {
-                    accent
-                } else {
-                    bone_ink
-                };
-                if state.mode2d {
-                    draw_bone(state, spine, color);
-                } else {
-                    draw_bone_3d(spine, color);
-                }
-                label_bone(state, row, node, spine, color);
-                if state.mode2d && row == state.selected && node.has_component(components::BONE2D) && first_child_bone(state, row) == nil {
-                    render::draw_arc_2d(vec2(spine.tip[0], spine.tip[1]), HANDLE_PIXELS * viewport::world_per_pixel(), 0.0, math::TAU, LINE_WIDTH, util::as_color(color));
-                }
-            }
+    let row = -1;
+    for node in state.nodes {
+        row += 1;
+        if !node.is_valid() || !is_bone(node) {
+            continue;
+        }
+        let name = node.name();
+        let flat_bone = node.has_component(components::BONE2D);
+        let spine_or = geometry(state, row);
+        if spine_or == nil {
+            continue;
+        }
+        let spine = spine_or.unwrap();
+        let color = if state.rig.hover == row {
+            viewport::hover_color()
+        } else if row == state.selected {
+            accent
+        } else {
+            bone_ink
+        };
+        if state.mode2d {
+            draw_bone(state, spine, color);
+        } else {
+            draw_bone_3d(spine, color);
+        }
+        label_bone(state, row, name, spine, color);
+        if state.mode2d && row == state.selected && flat_bone && first_child_bone(state, row) == nil {
+            render::draw_arc_2d(at2(spine.tip), HANDLE_PIXELS * viewport::world_per_pixel(), 0.0, math::TAU, LINE_WIDTH, util::as_color(color));
         }
     }
     draw_modifiers(state);
@@ -438,9 +469,9 @@ fn draw_modifiers(state: editor::State) {
 // and a 3D line in a 2D scene lands where nothing is looking.
 fn line_at(state: editor::State, from: [float], to: [float], color: [float], width: float) {
     if state.mode2d {
-        render::draw_polyline_2d([vec2(from[0], from[1]), vec2(to[0], to[1])], width, util::as_color(color));
+        render::draw_polyline_2d([at2(from), at2(to)], width, util::as_color(color));
     } else {
-        render::draw_lines_3d([render::Line3d { from: vec3(from[0], from[1], from[2]), to: vec3(to[0], to[1], to[2]), color: util::as_color(color), width: width }]);
+        render::draw_lines_3d([render::Line3d { from: util::as_vec3(from), to: util::as_vec3(to), color: util::as_color(color), width: width }]);
     }
 }
 
@@ -459,7 +490,9 @@ fn dashed(state: editor::State, from: [float], to: [float], color: [float]) {
 
 // The point `fraction` of the way from `from` to `to`.
 fn along(from: [float], to: [float], fraction: float) -> [float] {
-    [from[0] + (to[0] - from[0]) * fraction, from[1] + (to[1] - from[1]) * fraction, from[2] + (to[2] - from[2]) * fraction]
+    let start = util::as_vec3(from);
+    let end = util::as_vec3(to);
+    [start.x + (end.x - start.x) * fraction, start.y + (end.y - start.y) * fraction, start.z + (end.z - start.z) * fraction]
 }
 
 // A ring with a cross through it at the target, big enough to grab.
@@ -469,14 +502,16 @@ fn handle(state: editor::State, point: [float], color: [float]) {
     for side in 0..sides {
         line_at(state, ring_at(point, radius, side, sides), ring_at(point, radius, side + 1, sides), color, LINE_WIDTH);
     }
-    line_at(state, [point[0] - radius, point[1], point[2]], [point[0] + radius, point[1], point[2]], color, LINE_WIDTH);
-    line_at(state, [point[0], point[1] - radius, point[2]], [point[0], point[1] + radius, point[2]], color, LINE_WIDTH);
+    let centre = util::as_vec3(point);
+    line_at(state, [centre.x - radius, centre.y, centre.z], [centre.x + radius, centre.y, centre.z], color, LINE_WIDTH);
+    line_at(state, [centre.x, centre.y - radius, centre.z], [centre.x, centre.y + radius, centre.z], color, LINE_WIDTH);
 }
 
 // Point `side` of `sides` around a ring of radius `radius` about `centre`.
 fn ring_at(centre: [float], radius: float, side: int, sides: int) -> [float] {
     let angle = math::PI * 2.0 * side as float / sides as float;
-    [centre[0] + math::cos(angle) * radius, centre[1] + math::sin(angle) * radius, centre[2]]
+    let middle = util::as_vec3(centre);
+    [middle.x + math::cos(angle) * radius, middle.y + math::sin(angle) * radius, middle.z]
 }
 
 // The modifier whose target handle is under the cursor, for dragging it.
@@ -490,8 +525,8 @@ pub fn pick_handle(state: editor::State, world_x: any, world_y: any) -> int? {
         }
         let found = found_or.unwrap();
         if found.target != nil {
-            let point = found.target.unwrap();
-            let distance = math::sqrt(((point[0] - world_x.as_float()) * (point[0] - world_x.as_float()) + (point[1] - world_y.as_float()) * (point[1] - world_y.as_float())));
+            let point = at2(found.target.unwrap());
+            let distance = math::sqrt(((point.x - world_x.as_float()) * (point.x - world_x.as_float()) + (point.y - world_y.as_float()) * (point.y - world_y.as_float())));
             if distance < best_distance {
                 best = row;
                 best_distance = distance;
@@ -519,12 +554,13 @@ pub fn drag_handle(state: &mut editor::State, row: int, world_x: float, world_y:
     if at == nil {
         return;
     }
-    history::record(state, "move modifier target", "rig:target:{row}");
+    let index = at.unwrap();
     // The click is in world space; a target under a moved parent has to take
     // it in that parent's frame, the way `add_bone` places a bone.
     let local = in_frame(target.parent(), world_x, world_y);
-    let depth = model::transform_part(target, components::POSITION, [0.0, 0.0, 0.0])[2];
-    model::set_transform(state, at.unwrap(), Parts { position: [local.x, local.y, depth], rotation_euler: [], scale: [] });
+    let depth = util::as_vec3(model::transform_part(target, components::POSITION, [0.0, 0.0, 0.0])).z;
+    history::record(state, "move modifier target", "rig:target:{row}");
+    model::set_transform(state, index, Parts { position: [local.x, local.y, depth], rotation_euler: [], scale: [] });
 }
 
 // A world point in `parent`'s own frame: what a child placed there holds.
@@ -560,27 +596,31 @@ pub fn mirror(state: &mut editor::State, axis: str) {
         log::warn("nothing to mirror: this node carries no bones");
         return;
     }
-    history::record(state, "mirror rig over {axis}");
     let base = root.path();
+    history::record(state, "mirror rig over {axis}");
     // Read every rest first: a mirror is a swap, and swapping in place would
     // hand the second bone what the first had already been given.
     let was: any = {};
     for bone in bones {
         let found = bone.as_node();
         let at = model::index_of_node(state, found);
-        if at != nil {
+        if at != nil && found.is_valid() {
             let key = if found.has_component(components::BONE3D) { components::BONE3D } else { components::BONE2D };
             was[found.path()] = Was { index: at.unwrap(), key: key, data: util::map_or_empty(found.authored(key)) };
         }
     }
     let moved = 0;
     for bone in bones {
-        let mine_or = was[bone.as_node().path()];
+        let found = bone.as_node();
+        if !found.is_valid() {
+            continue;
+        }
+        let full = found.path();
+        let mine_or = was[full];
         if mine_or == nil {
             continue;
         }
         let mine = mine_or;
-        let full = bone.as_node().path();
         let relative_path = if full == base { "" } else { full.slice(base.len() + 1, full.len()) };
         let other = mirror_name(relative_path);
         // Its opposite number's rest, reflected; or its own, for a bone with
@@ -622,7 +662,8 @@ fn reflect_rest(data: any, axis: str) -> any {
     let rotation = out[REST_ROTATION];
     if rotation.kind() == types::KIND_LIST {
         let turned = util::list3_or(rotation, [0.0, 0.0, 0.0]);
-        out[REST_ROTATION] = [turned[0], turned[1], -turned[2]];
+        let euler = util::as_vec3(turned);
+        out[REST_ROTATION] = [euler.x, euler.y, -euler.z];
     } else {
         out[REST_ROTATION] = -rotation.as_float();
     }
@@ -641,13 +682,13 @@ fn reflect_rest(data: any, axis: str) -> any {
 // The bone's name at its origin, for the one under the pointer and the one
 // selected. Every bone at once is a wall of text; the Rig tool names them
 // all, because placing one is when the chain's shape is the question.
-fn label_bone(state: editor::State, row: int, node: Node, spine: Geometry, ink: [float]) {
+fn label_bone(state: editor::State, row: int, name: str, spine: Geometry, ink: [float]) {
     if state.tool != tools::BONE && state.rig.hover != row && row != state.selected {
         return;
     }
     let options = render::TextOptions {
         font_size: LABEL_FONT,
-        color: color(ink[0], ink[1], ink[2], 1.0),
+        color: util::as_color(ink),
         text_align: ui::ALIGN_CENTER,
         pixels_per_unit: LABEL_PIXELS_PER_UNIT,
     };
@@ -655,9 +696,11 @@ fn label_bone(state: editor::State, row: int, node: Node, spine: Geometry, ink: 
         // A screen size, so a zoomed-in chain keeps names that fit beside it.
         let per_pixel = viewport::world_per_pixel();
         options.pixels_per_unit = LABEL_FONT / (LABEL_SCREEN_PIXELS * per_pixel);
-        render::draw_text_2d(vec2(spine.origin[0], spine.origin[1] + LABEL_SCREEN_PIXELS * per_pixel), node.name(), options);
+        let origin = at2(spine.origin);
+        render::draw_text_2d(vec2(origin.x, origin.y + LABEL_SCREEN_PIXELS * per_pixel), name, options);
     } else {
-        render::draw_text_3d(vec3(spine.origin[0], spine.origin[1] + LABEL_LIFT, spine.origin[2]), node.name(), options);
+        let origin = util::as_vec3(spine.origin);
+        render::draw_text_3d(vec3(origin.x, origin.y + LABEL_LIFT, origin.z), name, options);
     }
 }
 
@@ -668,6 +711,7 @@ pub fn add_bone(state: &mut editor::State, parent_index: int, world_x: float, wo
     if !parent_node.is_valid() {
         return nil;
     }
+    let parent_name = parent_node.name();
     history::record(state, "add bone");
     let local_x = 0.0;
     let local_y = 1.0;
@@ -688,10 +732,14 @@ pub fn add_bone(state: &mut editor::State, parent_index: int, world_x: float, wo
         components::TRANSFORM: { inspector_fields::POSITION: [local_x, local_y, 0.0] },
         component: rest,
     });
+    if !child.is_valid() {
+        return nil;
+    }
+    let child_name = child.name();
     model::reindex(state);
     let at = model::index_of_node(state, child).or(0);
     selection::only(state, at);
-    log::info("bone {child.name()} under {parent_node.name()}");
+    log::info("bone {child_name} under {parent_name}");
     at
 }
 
@@ -757,13 +805,18 @@ pub fn update(state: &mut editor::State, over_viewport: bool, world_x: any, worl
 /// child bone ends where the child starts, and the child is what is dragged.
 pub fn pick_tip(state: editor::State, world_x: float, world_y: float) -> int? {
     let reach = PICK_PIXELS * viewport::world_per_pixel();
-    for row in 0..state.nodes.len() {
-        let found = state.nodes[row];
+    let row = -1;
+    for found in state.nodes {
+        row += 1;
         if !found.is_valid() || !found.has_component(components::BONE2D) || first_child_bone(state, row) != nil {
             continue;
         }
         let spine = geometry(state, row);
-        if spine != nil && math::abs(spine.unwrap().tip[0] - world_x) < reach && math::abs(spine.unwrap().tip[1] - world_y) < reach {
+        if spine == nil {
+            continue;
+        }
+        let tip = at2(spine.unwrap().tip);
+        if math::abs(tip.x - world_x) < reach && math::abs(tip.y - world_y) < reach {
             return row;
         }
     }
@@ -773,7 +826,11 @@ pub fn pick_tip(state: editor::State, world_x: float, world_y: float) -> int? {
 // The held tip follows the pointer until the button comes up; the drag is one
 // history step, opened by its first move.
 fn hold_tip(state: &mut editor::State, world_x: float, world_y: float) {
-    let row = state.rig.tip.unwrap();
+    let held = state.rig.tip;
+    if held == nil {
+        return;
+    }
+    let row = held.unwrap();
     if !input::mouse_down(input::MOUSE_BUTTON_LEFT) {
         if state.rig.tip_moved {
             history::commit(state);
@@ -796,12 +853,17 @@ pub fn set_tip(state: &mut editor::State, row: int, world_x: float, world_y: flo
     let reach_x = world_x - origin.x;
     let reach_y = world_y - origin.y;
     let scale = math::max(math::abs(found.transform.global_scale().x), 1e-6);
+    let length = math::sqrt(reach_x * reach_x + reach_y * reach_y) / scale;
+    let angle = math::atan2(reach_y, reach_x) - found.transform.global_rotation_euler().z;
     if !state.rig.tip_moved {
         history::record(state, "set bone length");
         state.rig.tip_moved = true;
     }
-    found.bone2d.length = math::sqrt(reach_x * reach_x + reach_y * reach_y) / scale;
-    found.bone2d.angle = math::atan2(reach_y, reach_x) - found.transform.global_rotation_euler().z;
+    if !found.is_valid() {
+        return;
+    }
+    found.bone2d.length = length;
+    found.bone2d.angle = angle;
     found.set_component(components::BONE2D, found.get_component(components::BONE2D));
 }
 
@@ -813,11 +875,15 @@ pub fn begin_pose(state: &mut editor::State, row: int, world_x: float, world_y: 
         return;
     }
     let origin = spine.unwrap().origin;
+    let pivot = at2(origin);
     let found = model::node(state, row);
+    if !found.is_valid() {
+        return;
+    }
     state.rig.pose = Pose {
         row: row,
         origin: origin,
-        angle: math::atan2(world_y - origin[1], world_x - origin[0]),
+        angle: math::atan2(world_y - pivot.y, world_x - pivot.x),
         rotation: util::xyz(found.transform.rotation_euler),
         moved: false,
     };
@@ -830,7 +896,8 @@ pub fn pose_to(state: &mut editor::State, world_x: float, world_y: float) {
         return;
     }
     let pose = state.rig.pose.unwrap();
-    let turn = math::atan2(world_y - pose.origin[1], world_x - pose.origin[0]) - pose.angle;
+    let pivot = at2(pose.origin);
+    let turn = math::atan2(world_y - pivot.y, world_x - pivot.x) - pose.angle;
     if !pose.moved && math::abs(turn) < POSE_DEADBAND {
         return;
     }
@@ -839,7 +906,8 @@ pub fn pose_to(state: &mut editor::State, world_x: float, world_y: float) {
         pose.moved = true;
         state.rig.pose = pose;
     }
-    let rotation = [pose.rotation[0], pose.rotation[1], pose.rotation[2] + turn];
+    let began = util::as_vec3(pose.rotation);
+    let rotation = [began.x, began.y, began.z + turn];
     model::set_transform(state, pose.row, Parts { position: [], rotation_euler: rotation, scale: [] });
 }
 
@@ -873,7 +941,7 @@ fn sync_bones(state: &mut editor::State, root_index: int, transforms: bool) {
     for bone in util::list_or_empty(skeleton::bones(root)) {
         let found = bone.as_node();
         let row_or = model::index_of_node(state, found);
-        if row_or == nil {
+        if row_or == nil || !found.is_valid() {
             continue;
         }
         if transforms {
@@ -894,16 +962,18 @@ fn sync_bones(state: &mut editor::State, root_index: int, transforms: bool) {
 // makes are ordinary ones, so they land in the tree and in the file.
 pub fn physical_bones(state: &mut editor::State) {
     let found = model::selected_node(state);
-    if !found.is_valid() {
+    let held = state.scene_root;
+    if !found.is_valid() || held == nil {
         return;
     }
+    let root = held.unwrap();
     let segments = ragdoll::segments(found);
     if segments.len() == 0 {
         log::warn("no physical skeleton: this node carries no bones long enough to hold a shape, and a tip bone needs a `length`");
         return;
     }
     history::record(state, "create physical skeleton");
-    let made = ragdoll::build(found, segments, state.scene_root.unwrap(), ragdoll::Options {});
+    let made = ragdoll::build(found, segments, root, ragdoll::Options {});
     model::reindex(state);
     log::info("{made.len()} physical bones built");
 }
@@ -923,6 +993,10 @@ pub fn apply_rest(state: &mut editor::State) {
 
 // A bone takes the transform its `bone2d` or `bone3d` rests at, unskewed.
 internal fn rest_bone(bone: Node) {
+    if !bone.is_valid() {
+        log::warn("rig: no bone to reset to its rest");
+        return;
+    }
     if bone.has_component(components::BONE3D) {
         bone.transform.position = bone.bone3d.rest_position;
         bone.transform.rotation_euler = bone.bone3d.rest_rotation;
@@ -938,6 +1012,10 @@ internal fn rest_bone(bone: Node) {
 
 // A bone's transform becomes the rest its `bone2d` or `bone3d` holds.
 internal fn keep_as_rest(bone: Node) {
+    if !bone.is_valid() {
+        log::warn("rig: no bone to keep the rest of");
+        return;
+    }
     let position = bone.transform.position;
     let rotation = bone.transform.rotation_euler;
     if bone.has_component(components::BONE3D) {

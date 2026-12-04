@@ -15,21 +15,55 @@ use words::inspector_fields;
 const MAX: str = "max";
 const MIN: str = "min";
 
+struct Spot {
+    row: int,
+    coordinate: float,
+}
+
 /// World position of a row.
-fn world_of(state: editor::State, row: int) -> [float] {
+fn world_of(state: editor::State, row: int) -> Vec3 {
     let found = model::node(state, row);
     if found.is_valid() {
-        util::xyz(found.transform.global_position())
+        found.transform.global_position()
     } else {
-        [0.0, 0.0, 0.0]
+        vec3(0.0, 0.0, 0.0)
     }
 }
 
+fn along(at: Vec3, axis: int) -> float {
+    if axis == 0 {
+        at.x
+    } else if axis == 1 {
+        at.y
+    } else {
+        at.z
+    }
+}
+
+fn with_along(at: Vec3, axis: int, value: float) -> Vec3 {
+    if axis == 0 {
+        vec3(value, at.y, at.z)
+    } else if axis == 1 {
+        vec3(at.x, value, at.z)
+    } else {
+        vec3(at.x, at.y, value)
+    }
+}
+
+fn known_axis(axis: int) -> bool {
+    if axis < 0 || axis > 2 {
+        log::warn("arrange: no axis {axis}");
+        return false;
+    }
+    true
+}
+
 /// Move a row so its world position becomes `target`, in local terms.
-fn move_world_to(state: &mut editor::State, row: int, target: [float]) {
+fn move_world_to(state: &mut editor::State, row: int, target: Vec3) {
     let world = world_of(state, row);
     let local = model::transform_part(model::node(state, row), components::POSITION, [0.0, 0.0, 0.0]);
-    model::set_transform(state, row, rig::Parts { position: util::vector_add(local, util::vector_subtract(target, world)), rotation_euler: [], scale: [] });
+    let shift = util::vector_subtract(util::xyz(target), util::xyz(world));
+    model::set_transform(state, row, rig::Parts { position: util::vector_add(local, shift), rotation_euler: [], scale: [] });
 }
 
 /// `mode` is `min`, `mid` or `max` along `axis`; the whole set lands on the
@@ -40,11 +74,14 @@ pub fn align(state: &mut editor::State, axis: int, mode: str) {
         log::info("align needs two or more nodes");
         return;
     }
+    if !known_axis(axis) {
+        return;
+    }
     let lowest = math::INFINITY;
     let highest = -math::INFINITY;
     let sum = 0.0;
     for row in rows {
-        let coordinate = world_of(state, row)[axis];
+        let coordinate = along(world_of(state, row), axis);
         lowest = math::min(lowest, coordinate);
         highest = math::max(highest, coordinate);
         sum += coordinate;
@@ -58,9 +95,7 @@ pub fn align(state: &mut editor::State, axis: int, mode: str) {
     };
     history::record(state, "align {axis_name(axis)}");
     for row in rows {
-        let target = world_of(state, row);
-        target[axis] = to;
-        move_world_to(state, row, target);
+        move_world_to(state, row, with_along(world_of(state, row), axis, to));
     }
     history::commit(state);
 }
@@ -73,29 +108,38 @@ pub fn distribute(state: &mut editor::State, axis: int) {
         log::info("distribute needs three or more nodes");
         return;
     }
+    if !known_axis(axis) {
+        return;
+    }
     // Insertion sort by the axis: a handful of nodes, and `sorted` takes no
     // comparator.
-    let sorted: [int] = [];
+    let sorted: [Spot] = [];
+    let first = math::INFINITY;
+    let last = -math::INFINITY;
     for row in rows {
-        let coordinate = world_of(state, row)[axis];
-        let at = sorted.len();
-        for slot in 0..sorted.len() {
-            let other = sorted[slot];
-            if coordinate < world_of(state, other)[axis] && at == sorted.len() {
-                at = slot;
+        let coordinate = along(world_of(state, row), axis);
+        first = math::min(first, coordinate);
+        last = math::max(last, coordinate);
+        let placed = false;
+        let next: [Spot] = [];
+        for other in sorted {
+            if !placed && coordinate < other.coordinate {
+                next.push(Spot { row: row, coordinate: coordinate });
+                placed = true;
             }
+            next.push(other);
         }
-        sorted.insert(at, row);
+        if !placed {
+            next.push(Spot { row: row, coordinate: coordinate });
+        }
+        sorted = next;
     }
-    let first = world_of(state, sorted[0])[axis];
-    let last = world_of(state, sorted[sorted.len() - 1])[axis];
     let step = (last - first) / (sorted.len() - 1) as float;
     history::record(state, "distribute {axis_name(axis)}");
-    for rank in 0..sorted.len() {
-        let row = sorted[rank];
-        let target = world_of(state, row);
-        target[axis] = first + step * rank as float;
-        move_world_to(state, row, target);
+    let rank = 0;
+    for spot in sorted {
+        move_world_to(state, spot.row, with_along(world_of(state, spot.row), axis, first + step * rank as float));
+        rank += 1;
     }
     history::commit(state);
 }
@@ -119,25 +163,44 @@ pub fn group(state: &mut editor::State) {
         return;
     }
     let members: [Node] = [];
+    let parents: [Node] = [];
     for row in rows {
         let found = model::node(state, row);
+        if !found.is_valid() {
+            log::warn("arrange: row {row} has no node to group");
+            return;
+        }
         if model::is_instanced(found) || model::is_scene_root(state, found) {
             log::warn("cannot group the scene's root or inside a prefab");
             return;
         }
         members.push(found);
+        parents.push(found.parent());
     }
-    let parent = members[0].parent();
-    for found in members {
-        if found.parent() != parent {
-            parent = state.scene_root.unwrap();
+    if members.len() == 0 || parents.len() == 0 {
+        return;
+    }
+    let lead = members[0];
+    let parent = parents[0];
+    for up in parents {
+        if up != parent {
+            let root = state.scene_root;
+            if root == nil {
+                log::warn("arrange: no scene root to group under");
+                return;
+            }
+            parent = root.unwrap();
         }
     }
     let center = [0.0, 0.0, 0.0];
     for row in rows {
-        center = util::vector_add(center, world_of(state, row));
+        center = util::vector_add(center, util::xyz(world_of(state, row)));
     }
     center = util::vector_scale(center, 1.0 / rows.len() as float);
+    if !parent.is_valid() {
+        log::warn("arrange: the group's parent is gone");
+        return;
+    }
     // The group's own position is local to whatever it lands under.
     let base = util::xyz(parent.transform.global_position());
     history::record(state, command::GROUP);
@@ -146,13 +209,20 @@ pub fn group(state: &mut editor::State) {
         animation::PROPERTY_ROTATION_EULER: [0.0, 0.0, 0.0],
         inspector_fields::SCALE: [1.0, 1.0, 1.0],
     } });
+    if !made.is_valid() {
+        log::warn("arrange: the group was not made");
+        history::commit(state);
+        return;
+    }
     // Where the first member stood, so the group takes its place in the order.
-    if members[0].parent() == parent {
-        made.set_sibling_index(members[0].sibling_index());
+    if lead.is_valid() && lead.parent() == parent {
+        made.set_sibling_index(lead.sibling_index());
     }
     // A move keeps the world pose, so each member stays where it was.
     for found in members {
-        found.set_parent(made);
+        if found.is_valid() {
+            found.set_parent(made);
+        }
     }
     model::reindex(state);
     selection::only(state, model::index_of_node(state, made).or(0));
@@ -172,15 +242,20 @@ pub fn ungroup(state: &mut editor::State) {
         log::info("nothing to ungroup");
         return;
     }
-    history::record(state, command::UNGROUP);
     let up = found.parent();
     let place = found.sibling_index();
+    history::record(state, command::UNGROUP);
     for child in children {
+        if !child.is_valid() {
+            continue;
+        }
         child.set_parent(up);
         child.set_sibling_index(place);
         place += 1;
     }
-    found.free();
+    if found.is_valid() {
+        found.free();
+    }
     model::reindex(state);
     selection::clamp(state);
     history::commit(state);
@@ -272,7 +347,7 @@ pub fn toggle_isolate(state: &mut editor::State) {
                 kept = true;
             }
         }
-        if !kept && found.visible() {
+        if !kept && found.is_valid() && found.visible() {
             found.set_visible(false);
             state.isolate_hidden.push(found);
         }

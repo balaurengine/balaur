@@ -28,7 +28,7 @@ use tests::viewport_checks;
 pub fn physics_panel(state: &mut editor::State) {
     let target: int? = nil;
     for index in 0..state.nodes.len() {
-        if model::node(state, index).has_component("mesh") || model::node(state, index).has_component("polygon") {
+        if row_has(state, index, "mesh") || row_has(state, index, "polygon") {
             target = index;
             break;
         }
@@ -54,10 +54,10 @@ pub fn physics_panel(state: &mut editor::State) {
     let source = if two_d {
         polygon::component(state, model::node(state, target))["mesh"]
     } else {
-        model::node(state, target).authored("mesh")["source"]
+        row_authored(state, target, "mesh")["source"]
     };
     sceneedit::set_component_properties(state, collider, { "shape": { "kind": "convex_decomposition", "mesh": source } });
-    let written = util::map_or_empty(util::map_or_empty(model::node(state, target).authored(collider))["shape"]);
+    let written = util::map_or_empty(util::map_or_empty(row_authored(state, target, collider))["shape"]);
     selftest::check(written["kind"].as_str() == "convex_decomposition", "the decomposition action wrote the collider's kind");
     // The tetrahedrization, and every property it declares drawable.
     sceneedit::set_component_properties(state, soft, { "kind": "volumetric", "mesh": source });
@@ -98,9 +98,15 @@ fn each_from_its_own_mesh(state: &mut editor::State, two_d: bool, collider: str)
     let hull = if two_d { physics2d::SHAPE_CONVEX_HULL } else { physics3d::SHAPE_CONVEX_HULL };
     physics::make_collider(state, two_d, { "kind": hull }, {});
     for index in pair {
-        let wrote = util::map_or_empty(util::map_or_empty(model::node(state, index).authored(collider))["shape"])["mesh"];
-        let own = physics::drawn_mesh(model::node(state, index), two_d);
-        selftest::check(wrote == own, "'{model::node(state, index).name()}' is built from its own mesh ({wrote})");
+        let node = model::node(state, index);
+        if !node.is_valid() {
+            selftest::check(false, "row {index} holds a node");
+            continue;
+        }
+        let name = node.name();
+        let wrote = util::map_or_empty(util::map_or_empty(node.authored(collider))["shape"])["mesh"];
+        let own = physics::drawn_mesh(node, two_d);
+        selftest::check(wrote == own, "'{name}' is built from its own mesh ({wrote})");
     }
 }
 
@@ -218,7 +224,8 @@ pub fn composite_props(state: &mut editor::State) {
     inspector::fill(state, property);
     let head = inspector::line_named(state, "{component}.{property}");
     selftest::check(head != nil && head.unwrap().count == 4, "a list's rows are a head and one an entry ({head})");
-    selftest::check(inspector::line_named(state, "{component}.{property}/1").unwrap().holder != nil, "and an entry's row can take it out");
+    let entry = inspector::line_named(state, "{component}.{property}/1");
+    selftest::check(entry != nil && entry.unwrap().holder != nil, "and an entry's row can take it out");
     log::info("selftest composites: done");
 }
 
@@ -261,7 +268,7 @@ pub fn record_assets(state: &mut editor::State) {
     let component = found["comp"].as_str();
     shell::choose(state, index);
     let node = model::node(state, index);
-    let named = node.component_property(component, "physics_material").as_str();
+    let named = material_of(node, component);
     let at = inspector::at_top(component, "physics_material", named);
     let friction = inspector::at_step(at, "friction", "Friction");
     if named != "" && !named.starts_with("#") {
@@ -275,7 +282,7 @@ pub fn record_assets(state: &mut editor::State) {
     }
     sceneedit::set_component_property(state, component, "physics_material", "");
     inspector::write_at(state, friction, 0.25);
-    let inline = node.component_property(component, "physics_material").as_str();
+    let inline = material_of(node, component);
     selftest::check(inline.starts_with("#!"), "an edit on no material writes one inline ({inline})");
     selftest::check(assets::load(inline)["friction"].as_float() == 0.25, "the inline material holds the edit");
     inspector::fill(state, "physics_material");
@@ -283,7 +290,7 @@ pub fn record_assets(state: &mut editor::State) {
     selftest::check(inner != nil && inner.unwrap().value.as_float() == 0.25, "the asset's own properties are rows under its row ({inner})");
     inspector::fill(state, "");
     inspector::write_at(state, inspector::at_step(at, "restitution", "Restitution"), 0.5);
-    let both = assets::load(node.component_property(component, "physics_material").as_str());
+    let both = assets::load(material_of(node, component));
     selftest::check(both["friction"].as_float() == 0.25, "a second edit keeps the first ({both})");
     selftest::check(both["restitution"].as_float() == 0.5, "and takes its own");
     selftest::undo_all(state);
@@ -314,6 +321,10 @@ pub fn soft_recipes(state: &mut editor::State) {
         let row = sprite_row.unwrap();
         selftest::check(recipes::soft_body(state, row), "a sprite becomes a soft body");
         let node = model::node(state, row);
+        if !node.is_valid() {
+            selftest::check(false, "the sprite's row holds a node");
+            return;
+        }
         selftest::check(!node.has_component("sprite") && node.has_component("polygon") && node.has_component("softbody2d"), "drawn by a polygon of the image, bent by a soft body");
         let drawn = util::list_or_empty(node.authored("polygon")["mesh"]["positions"]).len();
         let built = util::list_or_empty(node.authored("softbody2d")["mesh"]["positions"]).len();
@@ -321,16 +332,16 @@ pub fn soft_recipes(state: &mut editor::State) {
         let bad = project_checks::warned(model::node(state, row));
         selftest::check(bad.len() == 0, "and the node has nothing to warn about ({bad})");
         selftest::undo_all(state);
-        selftest::check(model::node(state, row).has_component("sprite") && !model::node(state, row).has_component("softbody2d"), "undo puts the sprite back");
+        selftest::check(row_has(state, row, "sprite") && !row_has(state, row, "softbody2d"), "undo puts the sprite back");
     }
     if shape_row != nil {
         let row = shape_row.unwrap();
-        let two_d = model::node(state, row).has_component("shape2d");
+        let two_d = row_has(state, row, "shape2d");
         selftest::check(recipes::soft_body(state, row), "a shape becomes a soft body");
         let body = if two_d { "softbody2d" } else { "softbody3d" };
         let shape = if two_d { "shape2d" } else { "shape3d" };
-        selftest::check(model::node(state, row).has_component(body) && !model::node(state, row).has_component(shape), "the {shape} became a {body} of its size");
-        selftest::check(model::node(state, row).has_component(body), "and the live node has it");
+        selftest::check(row_has(state, row, body) && !row_has(state, row, shape), "the {shape} became a {body} of its size");
+        selftest::check(row_has(state, row, body), "and the live node has it");
         selftest::undo_all(state);
     }
     log::info("selftest recipes: done");
@@ -345,6 +356,10 @@ pub fn change_types(state: &mut editor::State) {
     let shape_row: int? = nil;
     for index in 0..state.nodes.len() {
         let node = model::node(state, index);
+        if !node.is_valid() {
+            selftest::check(false, "row {index} holds a node");
+            continue;
+        }
         if node.has_component("sprite") && recipes::soft_body_source(state, index).or("") == "sprite" && sprite_row == nil {
             sprite_row = index;
         }
@@ -372,17 +387,21 @@ pub fn change_types(state: &mut editor::State) {
         selftest::check(util::contains(offered, "rigid_body2d") && !util::contains(offered, "rigid_body3d"), "a sprite is offered the 2D types and not the 3D ones ({offered})");
         selftest::check(recipes::change_type(state, row, "rigid_body2d"), "a sprite becomes a rigid body");
         let node = model::node(state, row);
+        if !node.is_valid() {
+            selftest::check(false, "the sprite's row holds a node");
+            return;
+        }
         selftest::check(node.has_component("sprite") && node.has_component("body2d"), "and keeps drawing its sprite");
         let collider = util::map_or_empty(util::map_or_empty(node.authored("collider2d"))["shape"]);
         selftest::check(collider["kind"].as_str() == physics2d::SHAPE_CONVEX_DECOMPOSITION && collider["mesh"] != nil, "its collider is cut from the sprite's outline ({collider["kind"]})");
-        selftest::check(model::node(state, row).has_component("collider2d"), "and the live node collides");
+        selftest::check(row_has(state, row, "collider2d"), "and the live node collides");
         let bad = project_checks::warned(model::node(state, row));
         selftest::check(bad.len() == 0, "with nothing to warn about ({bad})");
         selftest::check(recipes::change_type(state, row, "static_body2d"), "a rigid body becomes a static one");
-        let body = util::map_or_empty(model::node(state, row).authored("body2d"));
-        selftest::check(body["kind"].as_str() == physics2d::BODY_STATIC && util::map_or_empty(util::map_or_empty(model::node(state, row).authored("collider2d"))["shape"])["kind"].as_str() == physics2d::SHAPE_CONVEX_DECOMPOSITION, "and keeps the collider it had");
+        let body = util::map_or_empty(row_authored(state, row, "body2d"));
+        selftest::check(body["kind"].as_str() == physics2d::BODY_STATIC && util::map_or_empty(util::map_or_empty(row_authored(state, row, "collider2d"))["shape"])["kind"].as_str() == physics2d::SHAPE_CONVEX_DECOMPOSITION, "and keeps the collider it had");
         selftest::undo_all(state);
-        selftest::check(!model::node(state, row).has_component("body2d") && !model::node(state, row).has_component("collider2d"), "undo takes both changes back");
+        selftest::check(!row_has(state, row, "body2d") && !row_has(state, row, "collider2d"), "undo takes both changes back");
         // The picker's own path: a soft body over a node that draws a sprite
         // is built from it without asking.
         newnode::open_change(state);
@@ -396,15 +415,15 @@ pub fn change_types(state: &mut editor::State) {
         selftest::check(soft != nil, "and offers a soft body");
         if soft != nil {
             newnode::place(state, soft.unwrap());
-            selftest::check(!state.newnode && model::node(state, row).has_component("softbody2d") && !model::node(state, row).has_component("sprite"), "which is built from the sprite and closes the picker");
+            selftest::check(!state.newnode && row_has(state, row, "softbody2d") && !row_has(state, row, "sprite"), "which is built from the sprite and closes the picker");
         }
         selftest::undo_all(state);
     }
     if shape_row != nil {
         let row = shape_row.unwrap();
         selftest::check(recipes::change_type(state, row, "polygon2d"), "a shape becomes a polygon");
-        let points = util::list_or_empty(util::map_or_empty(util::map_or_empty(model::node(state, row).authored("polygon"))["mesh"])["positions"]);
-        selftest::check(points.len() >= 4 && !model::node(state, row).has_component("shape2d"), "of the shape's outline ({points.len()} points)");
+        let points = util::list_or_empty(util::map_or_empty(util::map_or_empty(row_authored(state, row, "polygon"))["mesh"])["positions"]);
+        selftest::check(points.len() >= 4 && !row_has(state, row, "shape2d"), "of the shape's outline ({points.len()} points)");
         selftest::undo_all(state);
     }
     let before = state.nodes.len();
@@ -421,8 +440,11 @@ pub fn change_types(state: &mut editor::State) {
         selftest::check(state.newnode && state.newnode_soft == "2d", "a new soft body asks what to build it from");
         let sources = newnode::catalogue(state);
         selftest::check(sources.len() >= 2 && sources[0].label == "Rectangle", "a shape first ({sources.len()} sources)");
+        if sources.len() < 2 {
+            return;
+        }
         newnode::place_source(state, sources[1]);
-        selftest::check(state.nodes.len() == before + 1 && model::node(state, state.selected).has_component("softbody2d") && !state.newnode, "and builds it from the one picked");
+        selftest::check(state.nodes.len() == before + 1 && row_has(state, state.selected, "softbody2d") && !state.newnode, "and builds it from the one picked");
         shell::undo(state);
         selftest::check(state.nodes.len() == before, "which one undo takes back");
     }
@@ -438,11 +460,20 @@ pub fn warning_marks(state: &mut editor::State) {
     sceneedit::add_component(state, "body2d");
     state.lint.stale = true;
     lint::node_warnings(state);
-    let id = model::node(state, row).stable_id();
+    let added = model::node(state, row);
+    if !added.is_valid() {
+        selftest::check(false, "the added child is a row");
+        return;
+    }
+    let id = added.stable_id();
     selftest::check(lint::warned(state, id).len() > 0, "a body nothing collides with marks its row ({lint::warned(state, id)})");
     sceneedit::add_component(state, "softbody2d");
     sceneedit::add_component(state, "soft_grid2d");
     let node = model::node(state, row);
+    if !node.is_valid() {
+        selftest::check(false, "the added child is still a row");
+        return;
+    }
     let before_grid = util::map_or_empty(node.authored(component::SOFT_GRID2D));
     let before = before_grid["cells"];
     selftest::expect_warning("write refused: applying component 'soft_grid2d'");
@@ -451,7 +482,7 @@ pub fn warning_marks(state: &mut editor::State) {
     let steps = history::open_step(state).steps;
     selftest::expect_warning("write refused: applying component 'soft_grid2d'");
     let applied = sceneedit::set_component_property(state, "soft_grid2d", "cells", [5000.0, 5000.0]);
-    let after = util::map_or_empty(model::node(state, row).authored("soft_grid2d"))["cells"];
+    let after = util::map_or_empty(row_authored(state, row, "soft_grid2d"))["cells"];
     selftest::check(!applied && after == before, "a refused write leaves the document as it was ({after})");
     selftest::check(history::open_step(state).steps == steps, "a refused edit adds no undo step");
     let named: [str] = [];
@@ -477,7 +508,7 @@ pub fn warning_marks(state: &mut editor::State) {
     selftest::check(history::open_step(state).steps == steps + 1, "an applied edit adds one undo step");
     selftest::check(inspector::line_named(state, "soft_grid2d.cells:rejected") == nil, "the correction clears the refusal");
     shell::undo(state);
-    let restored = util::map_or_empty(model::node(state, state.selected).authored("soft_grid2d"))["cells"];
+    let restored = util::map_or_empty(row_authored(state, state.selected, "soft_grid2d"))["cells"];
     selftest::check(restored == before, "undo restores the value before the applied edit");
     inspector::fill(state, "");
     sceneedit::delete_selected(state);
@@ -527,7 +558,12 @@ pub fn controls_check_step(state: &mut editor::State) {
     } else {
         state.controls_check = nil;
         selftest::check(heard.len() == 1 && heard[0] == "b", "and a pick on a dropdown is heard ({heard})");
-        scene::root().get_node(path).queue_free();
+        let strip = scene::root().get_node(path);
+        if !strip.is_valid() {
+            selftest::check(false, "the strip is still at {path}");
+            return;
+        }
+        strip.queue_free();
         log::info("selftest controls: done");
     }
 }
@@ -545,7 +581,11 @@ fn drawn_label(state: editor::State, key: str) -> str {
     if !row.is_valid() {
         return "";
     }
-    row.get_node("C0").widget.text
+    let label = row.get_node("C0");
+    if !label.is_valid() {
+        return "";
+    }
+    label.widget.text
 }
 
 /// A run of `test:inspector_rows`.
@@ -585,15 +625,22 @@ pub fn form_check_step(state: &mut editor::State) {
     }
     run.waited = 0;
     let node = model::selected_node(state);
+    if !node.is_valid() {
+        form_check_lost(state);
+        return;
+    }
     let stage = run.stage;
     run.stage = stage + 1;
     if stage == 0 {
         let control = inspector::control_of(state, "Text");
-        if !selftest::check(control.is_valid(), "a text2d's text is a row on screen") {
+        if !control.is_valid() {
+            selftest::check(false, "a text2d's text is a row on screen");
             state.form_check = nil;
             return;
         }
-        selftest::check(control.widget.kind == "text_field", "whose control is what its type takes");
+        let kind = control.widget.kind;
+        selftest::check(true, "a text2d's text is a row on screen");
+        selftest::check(kind == "text_field", "whose control is what its type takes");
         run.past = state.history.past.len();
         ui::edit(control, "typed");
     } else if stage == 1 {
@@ -601,12 +648,13 @@ pub fn form_check_step(state: &mut editor::State) {
         selftest::check(state.history.past.len() == run.past + 1, "as one undo entry ({state.history.past.len()}, was {run.past})");
         shell::undo(state);
     } else if stage == 2 {
-        selftest::check(node.text2d.text != "typed", "undo takes it back ({node.text2d.text})");
-        selftest::check(inspector::control_of(state, "Text").widget.text == node.text2d.text, "and the row follows");
+        let held_text = node.text2d.text;
+        selftest::check(held_text != "typed", "undo takes it back ({held_text})");
+        selftest::check(text_of(inspector::control_of(state, "Text")) == held_text, "and the row follows");
         run.written = state.inspect.written;
         node.text2d.text = "engine";
     } else if stage == 3 {
-        selftest::check(inspector::control_of(state, "Text").widget.text == "engine", "a write the log names reaches its row");
+        selftest::check(text_of(inspector::control_of(state, "Text")) == "engine", "a write the log names reaches its row");
         let wrote = state.inspect.written - run.written;
         selftest::check(wrote == 1, "and rewrites that row alone ({wrote})");
         inspector::hide_panel();
@@ -616,16 +664,71 @@ pub fn form_check_step(state: &mut editor::State) {
         selftest::check(state.inspect.written == run.written, "a hidden Inspector writes nothing ({state.inspect.written - run.written})");
         inspector::show_panel(state);
     } else if stage == 5 {
-        selftest::check(inspector::control_of(state, "Text").widget.text == "hidden", "shown again, the row says what the node holds");
+        selftest::check(text_of(inspector::control_of(state, "Text")) == "hidden", "shown again, the row says what the node holds");
         sceneedit::add_component(state, "body2d");
     } else if stage == 6 {
         let head = inspector::line_named(state, "body2d.enabled");
         selftest::check(head != nil && head.unwrap().kind == inspector::HEAD, "a section's head carries its component's enabled");
         // The switch sits in the fold head's tile, after its caret and title.
-        ui::edit(inspector::row_of_line(state, "body2d.enabled").get_node("C1/C0/C0/C2"), false);
+        ui::edit(row_part(inspector::row_of_line(state, "body2d.enabled"), "C1/C0/C0/C2"), false);
     } else {
         form_check_rows(state, run, node, stage);
     }
+}
+
+// The checked node went: a failed check, and the run ends.
+fn form_check_lost(state: &mut editor::State) {
+    selftest::check(false, "the node the form check edits is still selected");
+    state.form_check = nil;
+}
+
+// What a control says; a failed check, and "", where there is none.
+fn text_of(control: Node) -> str {
+    if !control.is_valid() {
+        selftest::check(false, "the form still has the row");
+        return "";
+    }
+    control.widget.text
+}
+
+// The node at `row` holds `component`; a failed check where the row holds none.
+fn row_has(state: editor::State, row: int, component: str) -> bool {
+    let found = model::node(state, row);
+    if !found.is_valid() {
+        selftest::check(false, "row {row} holds a node");
+        return false;
+    }
+    found.has_component(component)
+}
+
+// What the node at `row` authors of `component`; nil, and a failed check,
+// where the row holds none.
+fn row_authored(state: editor::State, row: int, component: str) -> any {
+    let found = model::node(state, row);
+    if !found.is_valid() {
+        selftest::check(false, "row {row} holds a node");
+        return nil;
+    }
+    found.authored(component)
+}
+
+// The physics material `node` names on `component`.
+fn material_of(node: Node, component: str) -> str {
+    if !node.is_valid() {
+        selftest::check(false, "the collider's node is still there");
+        return "";
+    }
+    node.component_property(component, "physics_material").as_str()
+}
+
+// The control at `path` in a form row; nil, and a failed check, where the
+// row is not drawn.
+fn row_part(row: Node, path: str) -> Node {
+    if !row.is_valid() {
+        selftest::check(false, "the form draws the row");
+        return nil;
+    }
+    row.get_node(path)
 }
 
 // The row for the line named `key`, scrolled to first: a short window holds
@@ -651,34 +754,39 @@ fn form_check_rows(state: &mut editor::State, run: FormCheck, node: Node, stage:
         sceneedit::add_component(state, "character2d");
         form_search("lock_translation");
     } else if stage == 8 {
-        let pill = inspector::row_of_line(state, "body2d.lock_translation").get_node("C1/C0");
-        selftest::check(pill.widget.role == "chip_flag", "a set's row is a pill an option");
-        run.past = node.body2d.lock_translation.len();
+        let had = node.body2d.lock_translation.len();
+        let pill = row_part(inspector::row_of_line(state, "body2d.lock_translation"), "C1/C0");
+        selftest::check(pill.is_valid() && pill.widget.role == "chip_flag", "a set's row is a pill an option");
+        run.past = had;
         ui::click(pill);
     } else if stage == 9 {
         let held = node.body2d.lock_translation;
         selftest::check(held.len() == run.past + 1, "and a pill turns its option round ({held})");
         form_search("rotation_euler");
     } else if stage == 10 {
-        let channel = inspector::row_of_line(state, "transform.rotation_euler").get_node("C1/C1");
+        let channel = row_part(inspector::row_of_line(state, "transform.rotation_euler"), "C1/C1");
         ui::edit(channel, 90.0);
     } else if stage == 11 {
         let held = node.transform.rotation_euler;
         selftest::check(math::abs(held.y - 1.5707963) < 0.001, "a channel shown in degrees is stored in radians ({held})");
         selftest::check(held.x == 0.0 && held.z == 0.0, "and the channels beside it stay");
-        let channel = inspector::row_of_line(state, "transform.rotation_euler").get_node("C1/C1");
-        selftest::check(math::abs(channel.widget_range.value - 90.0) < 0.001, "the row shows degrees ({channel.widget_range.value})");
+        let channel = row_part(inspector::row_of_line(state, "transform.rotation_euler"), "C1/C1");
+        let degrees = if channel.is_valid() { channel.widget_range.value } else { 0.0 };
+        selftest::check(channel.is_valid() && math::abs(degrees - 90.0) < 0.001, "the row shows degrees ({degrees})");
         form_search("exclude");
     } else if stage == 12 {
-        selftest::check(inspector::line_named(state, "character2d.exclude").unwrap().count == 1, "an empty list is its head alone");
-        ui::click(row_on_screen(state, "character2d.exclude").get_node("C1/C1"));
+        let line = inspector::line_named(state, "character2d.exclude");
+        selftest::check(line != nil && line.unwrap().count == 1, "an empty list is its head alone");
+        ui::click(row_part(row_on_screen(state, "character2d.exclude"), "C1/C1"));
     } else if stage == 13 {
         selftest::check(node.character2d.exclude.len() == 1, "a list's chip adds an entry");
-        selftest::check(inspector::line_named(state, "character2d.exclude").unwrap().count == 2, "and the entry is a row");
-        ui::click(row_on_screen(state, "character2d.exclude/0").get_node("C1/C2"));
+        let line = inspector::line_named(state, "character2d.exclude");
+        selftest::check(line != nil && line.unwrap().count == 2, "and the entry is a row");
+        ui::click(row_part(row_on_screen(state, "character2d.exclude/0"), "C1/C2"));
     } else if stage == 14 {
         selftest::check(node.character2d.exclude.len() == 0, "the entry's chip takes it out");
-        selftest::check(inspector::line_named(state, "character2d.exclude").unwrap().count == 1, "and its row goes");
+        let line = inspector::line_named(state, "character2d.exclude");
+        selftest::check(line != nil && line.unwrap().count == 1, "and its row goes");
         sceneedit::add_component(state, "environment");
         form_search("e");
     } else if stage == 15 {
@@ -713,9 +821,11 @@ pub fn rows_step(state: &mut editor::State) {
         return;
     }
     // The tree's rows, with the two rows of the widget's own these checks read.
+    let text = tree.widget.text;
+    let context = tree.widget.context;
     let widget = util::map_or_empty(tree.get_component("widget_rows"));
-    widget["text"] = tree.widget.text;
-    widget["context"] = tree.widget.context;
+    widget["text"] = text;
+    widget["context"] = context;
     let rows = util::list_or_empty(widget["items"]);
     if rows.len() == 0 {
         state.rows_waited = state.rows_waited + 1;
@@ -738,7 +848,7 @@ pub fn rows_step(state: &mut editor::State) {
         rows_narrowed(state, rows);
         project_checks::rows_search(state, "zzqq-nothing-matches-this");
     } else if stage == 3 {
-        selftest::check(!tree.visible(), "a query matching nothing hides the tree");
+        selftest::check(tree.is_valid() && !tree.visible(), "a query matching nothing hides the tree");
         project_checks::rows_search(state, "");
     } else if stage == 4 {
         selftest::check(rows.len() == state.nodes.len(), "and clearing the query brings every row back");
@@ -770,8 +880,15 @@ fn rows_menu(widget: any) {
     let rows = menu.children();
     selftest::check(rows.len() > 0, "with rows on it ({rows.len()} of them)");
     let editor = scene::root().get_node("Editor");
+    if !editor.is_valid() {
+        selftest::check(false, "the scene holds the Editor");
+        return;
+    }
     let missing = 0;
     for row in rows {
+        if !row.is_valid() {
+            continue;
+        }
         let handler = events::click_method(row);
         if handler == "" || !editor.has_method(handler) {
             missing += 1;
@@ -823,6 +940,9 @@ fn rows_narrowed(state: editor::State, rows: any) {
     let query = state.rows_query;
     let want = 0;
     for node in state.nodes {
+        if !node.is_valid() {
+            continue;
+        }
         if search::matches(query, "{node.name()} {model::node_type(node)}") {
             want += 1;
         }
@@ -850,6 +970,10 @@ pub fn inspector_search(state: &mut editor::State) {
         return;
     }
     let pair = pair.unwrap();
+    if pair.len() < 3 {
+        selftest::check(false, "a searchable pair names a component and two properties ({pair})");
+        return;
+    }
     let component = pair[0];
     let wanted = pair[1];
     let other = pair[2];

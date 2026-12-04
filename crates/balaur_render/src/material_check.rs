@@ -2,7 +2,7 @@
 //! on the CPU, for the editor's Problems list and its inspector rows.
 
 use anyhow::Result;
-use balaur_script::Module;
+use balaur_script::{Effect, Module};
 
 use crate::material::{FieldType, Material3d, Param, TEXTURE_SLOTS, compile, parse, shader_text};
 use crate::vocabulary::words;
@@ -35,7 +35,8 @@ pub(crate) fn install_material_check(m: &mut Module<balaur_core::Engine>) {
                 Err(why) => vec![finding(&path, &format!("{why:#}"))],
             },
         ))
-    });
+    })
+    .effect(Effect::Reads);
 }
 
 /// `render::material_params(path)` — the values a material's shader takes, as
@@ -66,7 +67,8 @@ pub(crate) fn install_material_params(m: &mut Module<balaur_core::Engine>) {
                 material_params(eng, &path).unwrap_or_default(),
             ))
         },
-    );
+    )
+    .effect(Effect::Reads);
 }
 
 /// The editor type a field is drawn as. A `vec4` is a colour: it is what one

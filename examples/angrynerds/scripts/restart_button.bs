@@ -1,12 +1,20 @@
 // The Restart button. Its `pointer_click` row names no target, so the method
 // is looked for here first, and this one forwards to the game script next door.
 
+const GAME: str = "../Game";
+const RESTART: str = "restart";
+
 pub class RestartButton {
     node: Node,
 }
 
 impl RestartButton {
     pub fn on_restart() {
-        self.node.get_node("../Game").call("restart");
+        let game = self.node.get_node(GAME);
+        if !game.is_valid() {
+            log::warn("restart_button: no node at {GAME}");
+            return;
+        }
+        game.call(RESTART);
     }
 }

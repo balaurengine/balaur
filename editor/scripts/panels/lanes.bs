@@ -23,6 +23,15 @@ impl Lanes {
         events::listen(self.node, RESIZED, self.node);
     }
 
+    // The Editor this panel answers to, set in `init`.
+    fn host() -> editor::Editor? {
+        let held = self.editor;
+        if held == nil {
+            log::warn("lanes: no Editor script to answer");
+        }
+        held
+    }
+
     pub fn on_recordings_changed(_change: any) {
         self.refresh();
     }
@@ -36,17 +45,26 @@ impl Lanes {
     }
 
     pub fn seek(value: any) {
-        self.editor.unwrap().lanes_seek(value.as_float());
+        let editor = self.host();
+        if editor != nil {
+            editor.unwrap().lanes_seek(value.as_float());
+        }
     }
 
     /// A mark on a lane pressed: what it stands for is its place.
     pub fn mark_pressed(_value: any, node: Node) {
-        self.editor.unwrap().lane_mark_pressed(node);
+        let editor = self.host();
+        if editor != nil {
+            editor.unwrap().lane_mark_pressed(node);
+        }
         self.refill();
     }
 
     pub fn pressed(_value: any, node: Node) {
-        self.editor.unwrap().lanes_pressed(node.name());
+        let editor = self.host();
+        if editor != nil {
+            editor.unwrap().lanes_pressed(node.name());
+        }
     }
 
     pub fn refill() {
@@ -73,6 +91,9 @@ impl Lanes {
         if self.node.visible() == false {
             return;
         }
-        self.editor.unwrap().lanes_fill();
+        let editor = self.host();
+        if editor != nil {
+            editor.unwrap().lanes_fill();
+        }
     }
 }

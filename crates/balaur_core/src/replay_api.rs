@@ -10,7 +10,7 @@
 #![allow(clippy::unnecessary_wraps)]
 
 use anyhow::{Result, anyhow};
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 
 use crate::engine::Engine;
 use crate::engine_api::{EngineOp, number, text};
@@ -25,81 +25,97 @@ pub const REPLAY_OPS: &[EngineOp] = &[
     EngineOp {
         module: "replay",
         name: "record",
+        effect: Effect::Calls,
         call: record,
     },
     EngineOp {
         module: "replay",
         name: "stop",
+        effect: Effect::Calls,
         call: stop,
     },
     EngineOp {
         module: "replay",
         name: "recording",
+        effect: Effect::Calls,
         call: recording,
     },
     EngineOp {
         module: "replay",
         name: "load",
+        effect: Effect::Calls,
         call: load,
     },
     EngineOp {
         module: "replay",
         name: "unload",
+        effect: Effect::Calls,
         call: unload,
     },
     EngineOp {
         module: "replay",
         name: "play",
+        effect: Effect::Calls,
         call: play,
     },
     EngineOp {
         module: "replay",
         name: "pause",
+        effect: Effect::Calls,
         call: pause,
     },
     EngineOp {
         module: "replay",
         name: "seek",
+        effect: Effect::Calls,
         call: seek,
     },
     EngineOp {
         module: "replay",
         name: "state",
+        effect: Effect::Calls,
         call: state,
     },
     EngineOp {
         module: "replay",
         name: "position",
+        effect: Effect::Calls,
         call: position,
     },
     EngineOp {
         module: "replay",
         name: "header",
+        effect: Effect::Calls,
         call: header,
     },
     EngineOp {
         module: "replay",
         name: "info",
+        effect: Effect::Calls,
         call: info,
     },
     EngineOp {
         module: "replay",
         name: "events",
+        effect: Effect::Calls,
         call: events,
     },
     EngineOp {
         module: "replay",
         name: "marks",
+        effect: Effect::Calls,
         call: marks,
     },
     EngineOp {
         module: "replay",
         name: "divergence_tick",
+        effect: Effect::Calls,
         call: diverged,
     },
     EngineOp {
         module: "replay",
         name: "recording_name",
+        effect: Effect::Calls,
         call: recording_name,
     },
 ];

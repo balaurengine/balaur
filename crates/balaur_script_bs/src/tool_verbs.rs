@@ -44,7 +44,7 @@ pub(crate) const RECORDS: &[(&str, &str)] = &[
     ("Symbol", "{ name: string, kind: string, detail: string, line: int, column: int }"),
     ("Signature", "{ title: string, detail: string, doc: string, active: int }"),
     ("Edit", "{ file: string, source: string }"),
-    ("ApiFunction", "{ name: string, signature: string, doc: string, acts_on: [string], methods: [string] }"),
+    ("ApiFunction", "{ name: string, signature: string, doc: string, effect: string, acts_on: [string], methods: [string] }"),
     ("ApiConstant", "{ name: string, value: string }"),
     ("ApiModule", "{ name: string, doc: string, functions: [ApiFunction], constants: [ApiConstant] }"),
 ];
@@ -126,6 +126,7 @@ fn by_function(reference: &Value) -> Value {
                     (keys::NAME.into(), function.clone()),
                     ("signature".into(), of("signatures")),
                     (keys::DOC.into(), of("docs")),
+                    (keys::EFFECT.into(), of(keys::EFFECTS)),
                     (keys::ACTS_ON.into(), of(keys::ACTS_ON)),
                     (keys::METHODS.into(), Value::List(methods)),
                 ]))

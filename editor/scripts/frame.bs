@@ -72,7 +72,7 @@ internal fn run(state: &mut editor::State, delta_time: float) {
     // taken on that screen, and it has no other frame to be caught on.
     if state.capture != nil {
         let capture = state.capture.unwrap();
-        if state.frame >= capture.from && (state.frame - capture.from) % capture.every == 0 {
+        if capture.every > 0 && state.frame >= capture.from && (state.frame - capture.from) % capture.every == 0 {
             render::screenshot("{capture.directory}/{padded(capture.count)}.png");
             capture.count += 1;
             state.capture = capture;
@@ -198,7 +198,8 @@ internal fn relayout(state: &mut editor::State) {
 // The game's screen: the stage during play and in the Interface workspace,
 // no size otherwise; placed when the stage, play or the workspace moves.
 internal fn widget_layer(state: editor::State) {
-    if state.mirror == nil || !state.mirror.unwrap().is_valid() {
+    let mirror = state.mirror;
+    if mirror == nil {
         return;
     }
     let rect = gizmo::viewport_rect(state);
@@ -206,7 +207,10 @@ internal fn widget_layer(state: editor::State) {
     // Short of the strip the axis and zoom pills own, so a bottom-anchored
     // HUD label sits above the editor's chrome instead of under it.
     let band = center::hud_height(state) + 6.0;
-    let screen = state.mirror.unwrap();
+    let screen = mirror.unwrap();
+    if !screen.is_valid() {
+        return;
+    }
     screen.widget.x = rect.x;
     screen.widget.y = rect.y;
     screen.widget.width = if widgets_on { rect.width } else { 0.0 };

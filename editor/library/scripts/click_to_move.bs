@@ -19,6 +19,7 @@ impl ClickToMove {
         if !input::mouse_just_pressed(input::MOUSE_BUTTON_LEFT) {
             return;
         }
+        let feet = self.node.transform.global_position().y;
         // Origin then direction: ox, oy, oz, dx, dy, dz.
         let ray = render::mouse_ray();
         let oy = ray.origin.y;
@@ -28,7 +29,6 @@ impl ClickToMove {
         if dy > -1e-4 {
             return;
         }
-        let feet = self.node.transform.global_position().y;
         let t = (feet - oy) / dy;
         if t <= 0.0 {
             return;
@@ -39,23 +39,24 @@ impl ClickToMove {
     }
 
     pub fn fixed_update(dt: float) {
+        let node = self.node;
         if self.on_floor {
             self.vy = 0.0;
         } else {
             self.vy -= self.gravity * dt;
         }
-        let here = self.node.transform.global_position();
+        let here = node.transform.global_position();
         let toward_x = self.goal_x - here.x;
         let toward_z = self.goal_z - here.z;
         let far = math::sqrt(toward_x * toward_x + toward_z * toward_z);
         if !self.walking || far < self.arrive {
             self.walking = false;
-            self.on_floor = self.node.character3d.move_by(vec3(0.0, self.vy * dt, 0.0)).on_floor;
+            self.on_floor = node.character3d.move_by(vec3(0.0, self.vy * dt, 0.0)).on_floor;
             return;
         }
         // Normalised by the distance left, so the last step does not
         // overshoot into a walk that never settles.
         let step = self.speed * dt / far;
-        self.on_floor = self.node.character3d.move_by(vec3(toward_x * step, self.vy * dt, toward_z * step)).on_floor;
+        self.on_floor = node.character3d.move_by(vec3(toward_x * step, self.vy * dt, toward_z * step)).on_floor;
     }
 }

@@ -25,6 +25,7 @@ mod exports;
 mod holds;
 mod links;
 mod profile;
+mod scenes;
 mod tasks;
 #[cfg(feature = "compile")]
 mod tools;
@@ -188,6 +189,9 @@ struct Inner {
     by_node: RefCell<std::collections::HashMap<u64, Rc<Instance>>>,
     /// The fields a scene set to a node's path that hold its script.
     links: RefCell<Vec<links::Link>>,
+    /// What each scene node binding a script holds under it, read once a
+    /// lint asks and forgotten when a `.toml` changes.
+    bound_scenes: RefCell<Option<scenes::BoundScenes>>,
     held: RefCell<Vec<u64>>,
     holds: Cell<u32>,
     /// What the file watcher heard, and the watcher itself; `None` in a
@@ -346,6 +350,7 @@ impl BsHost {
                 instances: RefCell::default(),
                 by_node: RefCell::default(),
                 links: RefCell::default(),
+                bound_scenes: RefCell::default(),
                 reload_owed: RefCell::default(),
                 held: RefCell::default(),
                 holds: Cell::new(0),
@@ -619,7 +624,12 @@ impl BsHost {
         if rules.is_empty() {
             return vec![];
         }
-        balaur_bs::script_lints(source, &self.check_options(&key_of(rel)), rules)
+        let key = key_of(rel);
+        let options = Options {
+            scenes: self.bound_scenes(&key),
+            ..self.check_options(&key)
+        };
+        balaur_bs::script_lints(source, &options, rules)
     }
 
     #[cfg(feature = "compile")]

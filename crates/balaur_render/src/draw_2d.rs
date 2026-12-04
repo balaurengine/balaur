@@ -10,7 +10,7 @@
 
 use anyhow::{anyhow, bail};
 use balaur_core::Engine;
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 
 use crate::vocabulary::keys as k;
 
@@ -225,7 +225,8 @@ pub(crate) fn install_draw_2d_api(m: &mut Module<Engine>) {
             };
             push(eng, shape, opts)
         },
-    );
+    )
+    .effect(Effect::Draws);
     m.function(
         DRAW_RECT_2D,
         |eng: &Engine,
@@ -237,7 +238,8 @@ pub(crate) fn install_draw_2d_api(m: &mut Module<Engine>) {
             };
             push(eng, shape, opts)
         },
-    );
+    )
+    .effect(Effect::Draws);
     m.function(
         DRAW_ARC_2D,
         |eng: &Engine, (center, radius, from, to, width, color, opts): ArcArgs| {
@@ -251,7 +253,8 @@ pub(crate) fn install_draw_2d_api(m: &mut Module<Engine>) {
             };
             push(eng, shape, opts)
         },
-    );
+    )
+    .effect(Effect::Draws);
     install_outline_api(m);
     m.function(
         DRAW_TEXTURE_2D,
@@ -267,7 +270,8 @@ pub(crate) fn install_draw_2d_api(m: &mut Module<Engine>) {
             push_at(eng, shape, options.z_index);
             Ok(())
         },
-    );
+    )
+    .effect(Effect::Draws);
 }
 
 /// The outline half of the 2D immediate API, split from
@@ -283,7 +287,8 @@ fn install_outline_api(m: &mut Module<Engine>) {
             };
             push(eng, shape, opts)
         },
-    );
+    )
+    .effect(Effect::Draws);
     m.function(
         DRAW_POLYLINE_2D,
         |eng: &Engine,
@@ -295,7 +300,8 @@ fn install_outline_api(m: &mut Module<Engine>) {
             };
             push(eng, shape, opts)
         },
-    );
+    )
+    .effect(Effect::Draws);
 }
 
 /// One empty node per `z_index` scripts draw at, which `sync_2d` places in
