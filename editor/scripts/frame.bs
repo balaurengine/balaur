@@ -199,11 +199,8 @@ internal fn relayout(state: &mut editor::State) {
     }
 }
 
-// The game's screen: the stage during play and in the Interface workspace,
-// no size otherwise; placed when the stage, play or the workspace moves. In
-// the Interface workspace it previews the device the chip is on, the engine
-// fitting the device's screen in the box: held upright in a box taller than
-// wide, sideways in one wider than tall.
+// The game's screen over the stage in play and the Interface workspace,
+// which previews the chip's device upright or sideways as the box allows.
 internal fn widget_layer(state: editor::State) {
     if state.mirror == nil || !state.mirror.unwrap().is_valid() {
         return;
