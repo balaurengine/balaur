@@ -69,5 +69,8 @@ pub(crate) mod words {
 
 #[allow(dead_code, reason = "a word's only reader may sit behind a feature")]
 pub(crate) mod keys {
+    /// The `[application]` table.
+    pub(crate) const APPLICATION: &str = "application";
     pub(crate) const NAME: &str = "name";
+    pub(crate) const VERSION: &str = "version";
 }

@@ -53,7 +53,7 @@ pub fn declare(eng: &Engine) {
             r#"
 application_id = { type = "string", default = "", order = 1, help = "The identifier Play resolves an OAuth client, a licence and an update against. Required to export." }
 display_name = { type = "string", default = "", order = 2, help = "The name under the icon. Empty means [application] name." }
-version = { type = "string", default = "", order = 3, help = "versionName: what a player is shown. Required to export." }
+version = { type = "string", default = "", order = 3, help = "versionName: what a player is shown. Empty takes [application] version; one of the two is required to export." }
 version_code = { type = "int", default = 0, min = 0, max = 2100000000, order = 4, help = "versionCode: what Play orders updates by, and the only one it reads. Required to export; 0 is unset." }
 min_sdk = { type = "int", default = 0, min = 0, max = 40, order = 5, help = "The API floor. 0 defers to the template's own, which is what its libraries were built against." }
 target_sdk = { type = "int", default = 36, min = 21, max = 40, order = 6, help = "The API this game says it was written for. Google Play takes a new app or an update only at 36 or later." }
@@ -81,7 +81,7 @@ features = { type = "list", of = { type = "string" }, default = [], order = 17, 
 bundle_id = { type = "string", default = "", order = 1, help = "The identifier registered in App Store Connect. Required to export." }
 team_id = { type = "string", default = "", order = 2, help = "The ten-character team identifier. Nothing expands it, so an entitlement carrying the prefix needs the real value." }
 display_name = { type = "string", default = "", order = 3, help = "The name under the icon. Empty means [application] name." }
-version = { type = "string", default = "", order = 4, help = "CFBundleShortVersionString: what a player is shown. Required to export." }
+version = { type = "string", default = "", order = 4, help = "CFBundleShortVersionString: what a player is shown. Empty takes [application] version; one of the two is required to export." }
 build_number = { type = "string", default = "", order = 5, help = "CFBundleVersion: what the store orders uploads by. Required to export." }
 min_ios = { type = "string", default = "15.0", order = 6, help = "MinimumOSVersion on iOS. A plist may not claim less than the binary was built for." }
 min_macos = { type = "string", default = "12.0", order = 7, help = "LSMinimumSystemVersion on macOS." }
