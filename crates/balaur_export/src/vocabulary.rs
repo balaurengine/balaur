@@ -73,4 +73,6 @@ pub(crate) mod keys {
     pub(crate) const APPLICATION: &str = "application";
     pub(crate) const NAME: &str = "name";
     pub(crate) const VERSION: &str = "version";
+    /// The setting `--scene` writes.
+    pub(crate) const MAIN_SCENE: &str = "application/main_scene";
 }

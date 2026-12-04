@@ -157,8 +157,14 @@ pub(crate) fn manifest_for(project: &Path, target: Option<&str>) -> Result<toml:
     };
     let source =
         String::from_utf8(bytes).with_context(|| format!("{} is not text", path.display()))?;
-    let tags = tags_for(&source, target)?;
-    balaur::settings::resolve(&source, &tags).with_context(|| format!("parsing {}", path.display()))
+    resolved(&source, target, project)
+}
+
+/// A manifest's text as `target` resolves it, [`manifest_for`] of text in hand.
+pub(crate) fn resolved(source: &str, target: Option<&str>, project: &Path) -> Result<toml::Table> {
+    let tags = tags_for(source, target)?;
+    balaur::settings::resolve(source, &tags)
+        .with_context(|| format!("parsing {}", project.join("project.toml").display()))
 }
 
 /// What `target` answers to: its platform's tags, then the project's own the

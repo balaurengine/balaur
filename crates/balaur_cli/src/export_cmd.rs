@@ -88,6 +88,16 @@ pub(crate) struct ExportArgs {
     /// the game, so it starts without the Steam client.
     #[arg(long, requires = "steam")]
     pub(crate) dev: bool,
+    /// Write a setting into this export's manifest over the project's,
+    /// repeatable: `--set gamend/url=http://localhost:4020`. The value is
+    /// read as TOML (`3`, `true`, `["a"]`), else taken as text. The project
+    /// on disk is not touched.
+    #[arg(long = "set", value_name = "KEY=VALUE")]
+    pub(crate) settings: Vec<String>,
+    /// Open this scene (project-relative) instead of the project's
+    /// `main_scene`, in this export alone.
+    #[arg(long, value_name = "SCENE")]
+    pub(crate) scene: Option<String>,
 }
 
 /// A package `export --bundle` makes beside the export.
@@ -139,6 +149,12 @@ pub(crate) fn export_game(args: &ExportArgs) -> Result<()> {
         dry_run: args.dry_run,
         steam: args.steam,
         dev: args.dev,
+        settings: args
+            .settings
+            .iter()
+            .map(|text| balaur_export::parse_setting(text))
+            .collect::<Result<_>>()?,
+        scene: args.scene.clone(),
         app_store: args.app_store,
         installer_identity: args.installer_identity.clone(),
         runtime_roots: balaur_export::default_roots(crate::runtimes::cache_dir()),
