@@ -78,7 +78,7 @@ web-sys = { version = "0.3.106", features = ["AddEventListenerOptions", "CssStyl
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = { version = "0.6", optional = true }
-objc2-app-kit = { version = "0.3", features = ["NSAppearance", "NSApplication", "NSImage", "NSResponder", "NSWorkspace"], optional = true }
+objc2-app-kit = { version = "0.3", features = ["NSAppearance", "NSApplication", "NSImage", "NSResponder", "NSScreen", "NSWindow", "NSWorkspace"], optional = true }
 objc2-foundation = { version = "0.3", optional = true }
 
 # Dark mode, asked of each system its own way: `appearance.rs`.

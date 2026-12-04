@@ -25,6 +25,10 @@ pub(crate) fn answer(gesture: balaur_ui::WindowGesture) {
     imp::answer(gesture);
 }
 
+/// The app's own window, the one winit draws in.
+#[cfg(target_os = "macos")]
+pub(crate) use imp::window as app_window;
+
 #[cfg(target_os = "macos")]
 mod imp {
     use balaur_core::project::Titlebar;
@@ -48,7 +52,7 @@ mod imp {
     const MINIMIZE: &str = "Minimize";
     const NOTHING: &str = "None";
 
-    fn window() -> Option<(MainThreadMarker, Retained<NSWindow>)> {
+    pub(crate) fn window() -> Option<(MainThreadMarker, Retained<NSWindow>)> {
         let mtm = MainThreadMarker::new()?;
         let windows = NSApplication::sharedApplication(mtm).windows();
         let ours = windows.iter().find(|window| {

@@ -31,16 +31,7 @@ variant=${VARIANT:-}
 
 target=${1:?usage: package.sh <target>}
 
-# The build id baked into the binary (balaur_cli/src/version.rs): the tag on
-# a tagged build, nightly-<sha> otherwise.
-if [[ ${GITHUB_REF:-} == refs/tags/* ]]; then
-  export BALAUR_BUILD=${GITHUB_REF#refs/tags/}
-else
-  # A container job's checkout is another user's, so git refuses it unless
-  # told it is safe; a failed `$(…)` inside `export` stopped nothing.
-  sha=$(git -c safe.directory="$PWD" rev-parse --short=7 HEAD)
-  export BALAUR_BUILD="nightly-$sha"
-fi
+. scripts/build_id.sh
 # Absolute, so nothing downstream depends on which directory we are standing in.
 dist=$(mkdir -p "${DIST:-dist}" && cd "${DIST:-dist}" && pwd)
 exe=""

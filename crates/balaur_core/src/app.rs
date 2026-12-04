@@ -331,6 +331,7 @@ fn insert_core_resources(eng: &Engine, config: &AppConfig) {
     eng.insert_resource(crate::replay::ReplayRegistry::default());
     eng.insert_resource(crate::replay::ReplaySetupRegistry::default());
     eng.insert_resource(crate::timings::Timings::default());
+    eng.insert_resource(crate::frame_stats::FrameStats::default());
     eng.insert_resource(crate::strings::Strings::default());
     eng.insert_resource(crate::replay::ReplayFeed::default());
     eng.insert_resource(crate::replay::ReplayMode::default());

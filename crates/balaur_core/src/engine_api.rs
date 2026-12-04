@@ -307,6 +307,26 @@ pub const KERNEL_OPS: [&[EngineOp]; 4] = [
             call: memory,
         },
         EngineOp {
+            module: words::modules::ENGINE,
+            name: "frame_stats",
+            call: frame_stats,
+        },
+        EngineOp {
+            module: words::modules::ENGINE,
+            name: "boot_phases",
+            call: boot_phases,
+        },
+        EngineOp {
+            module: words::modules::ENGINE,
+            name: "device",
+            call: device,
+        },
+        EngineOp {
+            module: words::modules::ENGINE,
+            name: keys::BUILD,
+            call: build,
+        },
+        EngineOp {
             module: words::modules::SCENE,
             name: "node_count",
             call: node_count,
@@ -1039,6 +1059,22 @@ fn timings(eng: &Engine, _: &[Value]) -> Result<Value> {
 
 fn memory(_eng: &Engine, _: &[Value]) -> Result<Value> {
     Ok(crate::timings::memory_table())
+}
+
+fn frame_stats(eng: &Engine, _: &[Value]) -> Result<Value> {
+    Ok(crate::frame_stats::take(eng))
+}
+
+fn boot_phases(_eng: &Engine, _: &[Value]) -> Result<Value> {
+    Ok(crate::timings::boot_table())
+}
+
+fn device(_eng: &Engine, _: &[Value]) -> Result<Value> {
+    Ok(crate::hardware::table())
+}
+
+fn build(eng: &Engine, _: &[Value]) -> Result<Value> {
+    Ok(crate::build_info::table(eng))
 }
 
 fn node_count(eng: &Engine, _: &[Value]) -> Result<Value> {

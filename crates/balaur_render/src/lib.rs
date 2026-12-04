@@ -159,6 +159,7 @@ mod builtin_material;
 mod debug_lines;
 #[cfg(feature = "window")]
 mod device;
+mod display;
 mod image_api;
 #[cfg(feature = "window")]
 mod motion;

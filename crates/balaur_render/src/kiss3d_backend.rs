@@ -578,6 +578,7 @@ pub async fn run_windowed_async(
         if !open {
             break;
         }
+        balaur_core::frame_stats::note(&app.engine, now.elapsed());
         #[cfg(target_family = "wasm")]
         if !announced {
             announced = true;
@@ -704,6 +705,9 @@ pub fn run_offscreen(mut app: App, title: &str, width: u32, height: u32) -> anyh
         // until the app asks to stop -- which `--frames` arranges by
         // inserting a quit-after-N system.
         loop {
+            // What `frame_stats` counts: presentation, never fed to a tick.
+            #[allow(clippy::disallowed_methods)]
+            let started = Instant::now();
             let step = balaur_core::fixed_dt();
             if !f.step(&mut app, &mut window, step) {
                 break;
@@ -730,6 +734,7 @@ pub fn run_offscreen(mut app: App, title: &str, width: u32, height: u32) -> anyh
             if !open {
                 break;
             }
+            balaur_core::frame_stats::note(&app.engine, started.elapsed());
             boot_cost::note_drawn(f.frame);
             f.shoot(&app, &mut window);
             in_flight.submitted();

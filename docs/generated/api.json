@@ -4560,6 +4560,14 @@
         "least": 0,
         "signature": "() -> [str]"
       },
+      "engine::boot_phases": {
+        "least": 0,
+        "signature": "() -> [engine::BootPhase]"
+      },
+      "engine::build": {
+        "least": 0,
+        "signature": "() -> engine::Build"
+      },
       "engine::dark_mode": {
         "least": 0,
         "signature": "() -> bool"
@@ -4567,6 +4575,10 @@
       "engine::delta": {
         "least": 0,
         "signature": "() -> float"
+      },
+      "engine::device": {
+        "least": 0,
+        "signature": "() -> engine::Device"
       },
       "engine::device_id": {
         "least": 0,
@@ -4579,6 +4591,10 @@
       "engine::focused": {
         "least": 0,
         "signature": "() -> bool"
+      },
+      "engine::frame_stats": {
+        "least": 0,
+        "signature": "() -> engine::FrameStats?"
       },
       "engine::function_costs": {
         "least": 0,
@@ -10972,6 +10988,10 @@
         "least": 1,
         "signature": "(int) -> str"
       },
+      "window::display": {
+        "least": 0,
+        "signature": "() -> window::Display?"
+      },
       "window::gpu": {
         "least": 0,
         "signature": "() -> window::Gpu?"
@@ -11145,6 +11165,33 @@
         "text": "str?",
         "title": "str?"
       },
+      "engine::BootPhase": {
+        "name": "str",
+        "seconds": "float"
+      },
+      "engine::Build": {
+        "build": "str?",
+        "commit": "str?",
+        "target": "str?",
+        "version": "str"
+      },
+      "engine::Device": {
+        "arch": "str",
+        "cores": "int?",
+        "memory": "int?",
+        "model": "str?",
+        "os_version": "str?",
+        "performance_cores": "int?"
+      },
+      "engine::FrameStats": {
+        "bounds": "[float]",
+        "buckets": "[int]",
+        "frames": "int",
+        "longest": "float",
+        "periods": "int",
+        "seconds": "float",
+        "total": "float"
+      },
       "engine::FunctionCost": {
         "calls": "int",
         "function": "str",
@@ -11184,6 +11231,7 @@
         "web": "bool"
       },
       "engine::Timings": {
+        "cost": "float",
         "cpu": "float",
         "fixed_steps": "int",
         "frame": "float",
@@ -14425,6 +14473,11 @@
       },
       "window::AppIconOptions": {
         "plate": "Color?"
+      },
+      "window::Display": {
+        "height": "float",
+        "scale": "float",
+        "width": "float"
       },
       "window::Gpu": {
         "backend": "str",
@@ -29602,11 +29655,15 @@
       "doc": "The running app: its clock, command-line `args`, `user_data_dir`, loaded `plugins` and `quit`.",
       "docs": {
         "args": "The command-line arguments the app was started with, empty when it was given none.",
+        "boot_phases": "The boot by phase, in the order they ran, each `{ name, seconds }`: what `--timings` prints under `boot`. A run that draws ends with `to first frame`, the process's start to its first picture, once that is on the screen; empty where the tool that started the run timed nothing.",
+        "build": "The running engine and what it plays: its `version`, the `build` id (`v0.1.0`, `nightly-<sha>`) and the `commit` hash it was packaged from, nil for an engine built from source; and the `target` the game was exported for (`macos-universal`, `windows-x64`, `ios`, `android`, `web`), nil for a run from the sources.",
         "dark_mode": "Whether the system is in dark mode this tick; every script's `on_dark_mode_changed(bool)` is called when it changes. False where nothing says.",
         "delta": "Seconds the frame in progress covers, the same number a system is handed.",
+        "device": "The machine: `os_version` (`15.2` on macOS and iOS, `10.0.26100` on Windows, `14` on Android, the distribution's name and version on Linux), the `model` id (`Mac15,8`, `iPhone16,1`, `Google Pixel 8`, a PC's firmware product name), the CPU `arch` this build runs as, its logical `cores` and `performance_cores`, and its physical `memory` in bytes. A page says only its cores and the browser's rounded memory. Read from the OS at the call, never recorded. The GPU is `window::gpu`.",
         "device_id": "One id per install, made on first use and kept in the user directory: what a device login sends. Recorded with the session.",
         "environment": "An environment variable's value, nil when it is unset. Nil on the web, which has none. Outside the simulation, like `args`: a replay does not record it.",
         "focused": "Whether the window is in front of the player this tick; every script's `on_focused_changed(bool)` is called when it changes. True with no window.",
+        "frame_stats": "What the frames since the last call cost, then a fresh count: read it once a stretch, not every frame. A frame's cost is the loop's own work for it, from the tick through the scene mirrored, the UI pass and the render call, the wait for a free swapchain image included; a run with no window counts the tick. `buckets` has one more entry than `bounds`, the upper edge of each in seconds but the last's: 1/120, 1/60, 1/30, 0.05, 0.1, 0.25 and 0.5. A period ends at an idle wait over 50 ms, and one still running when read counts in the next stretch too. Presentation only, like `timings`.",
         "function_costs": "What each function has cost since `set_script_profiling(true)`, dearest first: a list of `{ function, calls, instructions }`, a function's own statements without its callees'. A function of a module two files use counts once for the two.",
         "hold_quit": "Keep the app open through the window's close being asked for now: called from `on_quit_requested`, so a script can ask about unsaved work and call `quit` once it has the answer. Anywhere else it does nothing.",
         "memory": "What the process holds now, in bytes, read from the OS at the call: a system call, so read it every few seconds, not every frame. Nil on the web. Presentation only, like `timings`: nothing records it.",
@@ -29629,7 +29686,7 @@
         "time": "Seconds of engine time since the app started, accumulated as a float.",
         "time_scale": "What time is being multiplied by; 1.0 is real time.",
         "time_zone": "The player's time zone by its IANA name, as `Europe/Madrid`: what a server that keeps a zone by name is sent. macOS's and iOS's system zone, Android's setting, Windows' zone as CLDR names it, a Linux's `TZ` or `/etc/localtime`, a page's `Intl` zone. Nil where the platform names none. Read from the system on each call, never recorded, and no hook says it changed: read it when it is needed. A test names it in the file `BALAUR_STAND_INS` names, `\"engine.time_zone\": \"Europe/Madrid\"`.",
-        "timings": "What the last frame cost, in seconds: `{ frame, wall, cpu, fixed_steps, stages, spans }`. Presentation only: branching a `fixed_update` on wall time desyncs, and nothing records it.",
+        "timings": "What the last frame cost, in seconds: `{ frame, wall, cpu, cost, fixed_steps, stages, spans }`. Presentation only: branching a `fixed_update` on wall time desyncs, and nothing records it.",
         "unix_time": "The wall clock at the top of this tick, in seconds since 1970. Read once per frame and recorded, so a replay sees the time the recording saw. A tool's own script, on a node outside the subtree `debugger::set_scope` names, reads the machine's clock, which a replay does not feed.",
         "user_data_directory": "A writable per-user directory for saves and settings, created on first call and named after the project. A game the editor plays answers with its own, the folder it has when run alone.",
         "user_data_directory_of": "The user data directory a project of that name has, not created: where a tool finds another game's saves and logs.",
@@ -29639,11 +29696,15 @@
       "editor": [],
       "functions": [
         "args",
+        "boot_phases",
+        "build",
         "dark_mode",
         "delta",
+        "device",
         "device_id",
         "environment",
         "focused",
+        "frame_stats",
         "function_costs",
         "hold_quit",
         "memory",
@@ -29677,11 +29738,15 @@
       "name": "engine",
       "signatures": {
         "args": "() -> [str]",
+        "boot_phases": "() -> [engine::BootPhase]",
+        "build": "() -> engine::Build",
         "dark_mode": "() -> bool",
         "delta": "() -> float",
+        "device": "() -> engine::Device",
         "device_id": "() -> str",
         "environment": "(str) -> str?",
         "focused": "() -> bool",
+        "frame_stats": "() -> engine::FrameStats?",
         "function_costs": "() -> [engine::FunctionCost]",
         "hold_quit": "()",
         "memory": "() -> engine::Memory?",
@@ -49449,8 +49514,9 @@
       "acts_on": {},
       "components": [],
       "constants": [],
-      "doc": "The OS window and the display under it: mode, cursor, app icon, keep-awake, the safe area, the title bar, the refresh rate and the GPU.",
+      "doc": "The OS window and the display under it: mode, cursor, app icon, keep-awake, the safe area, the title bar, the refresh rate, the display and the GPU.",
       "docs": {
+        "display": "The display the window is on, apart from the window: its whole `width` and `height` in physical pixels and its `scale`, physical pixels per logical one. A page answers the screen the browser reports. Read from the system at the call, never recorded. Nil on Linux and on a phone, where the window does not name its display, and with no window.",
         "gpu": "The graphics adapter the window draws with: its `name`, the `backend` (`metal`, `vulkan`, `gl`, `dx12`, `webgpu`), its `kind` (`integrated`, `discrete`, `virtual`, `cpu`, `other`) and the `driver` it says, \"\" where none. Nil before the first window and in a headless run.",
         "refresh_rate": "Frames per second the display refreshes at, as measured over the last frames; 60 with no window.",
         "safe_area": "The display's insets in pixels, `{ left, top, right, bottom }`: what a notch or a home bar covers, read once per frame and recorded. Zero on a desktop.",
@@ -49463,6 +49529,7 @@
       },
       "editor": [],
       "functions": [
+        "display",
         "gpu",
         "refresh_rate",
         "safe_area",
@@ -49476,6 +49543,7 @@
       "methods": {},
       "name": "window",
       "signatures": {
+        "display": "() -> window::Display?",
         "gpu": "() -> window::Gpu?",
         "refresh_rate": "() -> float",
         "safe_area": "() -> window::SafeArea",

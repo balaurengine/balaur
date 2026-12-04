@@ -343,6 +343,19 @@ fn edited(source: &str, opts: &Options<'_>) -> Result<String> {
     Ok(text)
 }
 
+/// Write the target this export builds for into the pack's manifest as
+/// `[build] target`, what `engine::build` answers. A bare pack has none.
+fn bake_target(pack: &mut balaur::Pack, target: Option<&str>) -> Result<()> {
+    let Some(target) = target else {
+        return Ok(());
+    };
+    let name = toml::Value::String(target.to_string());
+    pack.manifest =
+        balaur::settings::patch(&pack.manifest, balaur::build_info::BUILT_TARGET, &name)
+            .context("stamping the pack's manifest with its target")?;
+    Ok(())
+}
+
 /// The project's pack, of the scripts its target answers to, and what that
 /// is (the target's tags and the project's own), which picks its assets too.
 fn packed(
@@ -512,6 +525,7 @@ pub fn export(opts: &Options<'_>) -> Result<()> {
     let (title, icons) = presented(opts, &manifest)?;
     fold_variants(&mut pack, &variants);
     bake_tags(&mut pack, &config.tags)?;
+    bake_target(&mut pack, target)?;
     prepare(&mut pack, &config, &manifest, &android)?;
     if opts.dry_run {
         return Ok(());
@@ -984,7 +998,26 @@ fn find_runtime(target: &str, roots: &[PathBuf]) -> Result<PathBuf> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Options, TARGETS, find_runtime, runtime_installed, split_variant};
+    use super::{Options, TARGETS, bake_target, find_runtime, runtime_installed, split_variant};
+
+    #[test]
+    fn an_export_stamps_its_target_where_the_runtime_reads_it() {
+        let mut pack = balaur::Pack {
+            manifest: "[application]\nname = \"t\"\n".into(),
+            ..balaur::Pack::default()
+        };
+        bake_target(&mut pack, None).unwrap();
+        assert!(!pack.manifest.contains("[build]"), "{}", pack.manifest);
+        bake_target(&mut pack, Some("macos-universal")).unwrap();
+        let doc: toml::value::Table = toml::from_str(&pack.manifest).unwrap();
+        let app = balaur::App::new(balaur::AppConfig::bare(".")).unwrap();
+        app.engine
+            .insert_resource(balaur::settings::SettingsValues(doc));
+        assert_eq!(
+            balaur::build_info::export_target(&app.engine).as_deref(),
+            Some("macos-universal")
+        );
+    }
 
     #[test]
     fn a_template_variant_is_found_by_its_own_name() {
