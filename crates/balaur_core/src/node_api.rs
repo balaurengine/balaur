@@ -869,7 +869,10 @@ pub fn to_toml(v: &Value) -> Result<toml::Value> {
 pub fn to_toml_in(eng: &Engine, v: &Value) -> Result<toml::Value> {
     converted(v, &|id| {
         let entity = crate::entity_of(balaur_script::NodeId(id))?;
-        Ok(toml::Value::String(scene::rooted_path(&eng.world(), entity)))
+        Ok(toml::Value::String(scene::rooted_path(
+            &eng.world(),
+            entity,
+        )))
     })
 }
 

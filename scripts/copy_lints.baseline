@@ -200,7 +200,7 @@ crates/balaur_core/src/ids.rs	copy-per-item	world.get::<&StableId>(entity).ok().
 crates/balaur_core/src/logbuf.rs	copy-out-of-a-cell	HEARD.with(|heard| heard.borrow().clone().unwrap_or_default())
 crates/balaur_core/src/logbuf.rs	copy-per-item	buffer.entries.iter().skip(skip).cloned().collect()
 crates/balaur_core/src/logbuf.rs	copy-per-item	lock().as_ref().map(|sink| sink.path.clone())
-crates/balaur_core/src/node_api.rs	copy-per-item	.map(|(k, val)| Ok((k.clone(), to_toml(val)?)))
+crates/balaur_core/src/node_api.rs	copy-per-item	.map(|(k, val)| Ok((k.clone(), converted(val, node)?)))
 crates/balaur_core/src/node_api.rs	copy-per-item	.map(|n| n.0.clone())
 crates/balaur_core/src/node_api.rs	copy-per-item	let Ok(was) = eng.world().get::<&Name>(e).map(|n| n.0.clone()) else {
 crates/balaur_core/src/node_api/scripts.rs	copy-per-item	.map(|instanced| instanced.source.clone());

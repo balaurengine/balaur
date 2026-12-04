@@ -234,6 +234,40 @@ pub(crate) fn compiled_against(api: &HostApi) -> String {
     all.join("\n")
 }
 
+/// A component's name and its properties' types.
+type ComponentTypes = (String, Vec<(String, Ty)>);
+
+/// Each component's typed properties, and a `component::NAME` constant for
+/// each component named as a script identifier.
+fn component_types(eng: &Engine) -> (Vec<ComponentTypes>, Vec<(String, Literal)>) {
+    let reg = eng.resource::<balaur_core::ComponentRegistry>();
+    let reg = reg.borrow();
+    let mut components = vec![];
+    let mut component_constants = vec![];
+    for name in balaur_core::components::names(eng) {
+        if matches!(name.as_bytes(), [b'a'..=b'z' | b'_', ..])
+            && name
+                .bytes()
+                .all(|byte| matches!(byte, b'a'..=b'z' | b'0'..=b'9' | b'_'))
+        {
+            let key = format!("{}::{}", words::COMPONENT, name.to_ascii_uppercase());
+            component_constants.push((key, Literal::Str(name.clone())));
+        }
+        let Some(def) = reg.def(&name) else { continue };
+        let Some(table) = def.schema.as_table() else {
+            continue;
+        };
+        let props = table
+            .iter()
+            .filter_map(|(k, spec)| Some((k.clone(), schema_ty(spec.get("type")?.as_str()?)?)))
+            .collect::<Vec<_>>();
+        if !props.is_empty() {
+            components.push((name, props));
+        }
+    }
+    (components, component_constants)
+}
+
 /// The API a script compiles against. Read when the first script compiles,
 /// after every plugin has registered.
 pub(crate) fn build(eng: &Engine, registry: &Registry) -> HostApi {
@@ -300,31 +334,7 @@ pub(crate) fn build(eng: &Engine, registry: &Registry) -> HostApi {
             }
         }
     }
-    let reg = eng.resource::<balaur_core::ComponentRegistry>();
-    let reg = reg.borrow();
-    let mut components = vec![];
-    let mut component_constants = vec![];
-    for name in balaur_core::components::names(eng) {
-        if matches!(name.as_bytes(), [b'a'..=b'z' | b'_', ..])
-            && name
-                .bytes()
-                .all(|byte| matches!(byte, b'a'..=b'z' | b'0'..=b'9' | b'_'))
-        {
-            let key = format!("{}::{}", words::COMPONENT, name.to_ascii_uppercase());
-            component_constants.push((key, Literal::Str(name.clone())));
-        }
-        let Some(def) = reg.def(&name) else { continue };
-        let Some(table) = def.schema.as_table() else {
-            continue;
-        };
-        let props = table
-            .iter()
-            .filter_map(|(k, spec)| Some((k.clone(), schema_ty(spec.get("type")?.as_str()?)?)))
-            .collect::<Vec<_>>();
-        if !props.is_empty() {
-            components.push((name, props));
-        }
-    }
+    let (components, component_constants) = component_types(eng);
     let constants = declared
         .constants
         .iter()

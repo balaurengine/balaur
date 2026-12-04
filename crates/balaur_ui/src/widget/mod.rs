@@ -50,6 +50,7 @@ pub(crate) mod sizing;
 pub(crate) mod slide;
 pub(crate) mod table;
 pub(crate) mod taffy;
+pub(crate) mod taffy_style;
 pub(crate) mod text;
 pub(crate) mod text_look;
 pub(crate) mod theme;

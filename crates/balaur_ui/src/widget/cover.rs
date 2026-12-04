@@ -193,7 +193,7 @@ fn scale_of(device: &Device, rect: Rect) -> f32 {
 /// Draw what `device` puts over `cover`'s screen, held the way the screen
 /// is and `s` times its own size: its island or camera hole, its home bar,
 /// or a window's buttons over the title bar `cover` holds.
-fn chrome(painter: &egui::Painter, device: &Device, cover: &Cover, s: f32, dark: bool) {
+fn chrome(brush: &paint::Brush, device: &Device, cover: &Cover, s: f32, dark: bool) {
     let rect = cover.screen;
     let sideways = rect.width() > rect.height();
     let ink = if dark {
@@ -202,7 +202,7 @@ fn chrome(painter: &egui::Painter, device: &Device, cover: &Cover, s: f32, dark:
         Color32::from_black_alpha(220)
     };
     let pill = |rect: Rect, colour: Color32| {
-        painter.add(paint::filled(rect, CornerRadius::same(255), colour));
+        brush.add(paint::filled(rect, CornerRadius::same(255), colour));
     };
     let home_bar = |width: f32, height: f32, below: f32| {
         pill(
@@ -234,7 +234,12 @@ fn chrome(painter: &egui::Painter, device: &Device, cover: &Cover, s: f32, dark:
             } else {
                 pos2(rect.center().x, rect.min.y + 18.0 * s)
             };
-            painter.circle_filled(at, 9.0 * s, Color32::BLACK);
+            brush.add(paint::circle(
+                at,
+                9.0 * s,
+                Color32::BLACK,
+                egui::Stroke::NONE,
+            ));
             home_bar(108.0, 4.0, 10.0);
         }
         Chrome::HomeBar => home_bar(200.0, 5.0, 8.0),
@@ -254,7 +259,8 @@ fn chrome(painter: &egui::Painter, device: &Device, cover: &Cover, s: f32, dark:
             ];
             for (slot, colour) in colours.into_iter().enumerate() {
                 let x = rect.min.x + first + 20.0 * s * slot as f32;
-                painter.circle_filled(pos2(x, rect.min.y + band / 2.0), 6.0 * s, colour);
+                let at = pos2(x, rect.min.y + band / 2.0);
+                brush.add(paint::circle(at, 6.0 * s, colour, egui::Stroke::NONE));
             }
         }
     }
@@ -262,7 +268,7 @@ fn chrome(painter: &egui::Painter, device: &Device, cover: &Cover, s: f32, dark:
 
 /// The safe area of a previewed screen, dashed, so what keeps clear of the
 /// device's edges can be seen against them.
-fn safe_outline(painter: &egui::Painter, cover: &Cover) {
+fn safe_outline(brush: &paint::Brush, cover: &Cover) {
     let safe = cover.safe(cover.screen, [true; 4]);
     if safe == cover.screen {
         return;
@@ -275,7 +281,9 @@ fn safe_outline(painter: &egui::Painter, cover: &Cover) {
         safe.left_bottom(),
         safe.left_top(),
     ];
-    painter.extend(paint::dashed(&path, stroke, 6.0, 5.0));
+    for dash in paint::dashed(&path, stroke, 6.0, 5.0) {
+        brush.add(dash);
+    }
 }
 
 /// Draw every previewed device's shape over what it holds: each `viewport`
@@ -295,8 +303,8 @@ pub(crate) fn draw_chromes(
     if let Some(device) = balaur_core::devices::previewed(eng) {
         // The window is the device, at the size the device draws itself.
         let cover = Cover::window(facts);
-        let painter = ctx.layer_painter(layer).with_clip_rect(cover.screen);
-        chrome(&painter, device, &cover, 1.0, dark);
+        let brush = paint::Brush::layer(ctx, layer).within(cover.screen);
+        chrome(&brush, device, &cover, 1.0, dark);
     }
     for (index, at) in placed.iter().enumerate() {
         let Some(device) = at.widget.device else {
@@ -311,8 +319,8 @@ pub(crate) fn draw_chromes(
             continue;
         };
         let cover = Cover::previewed(eng, &at.widget, device, rect);
-        let painter = ctx.layer_painter(layer).with_clip_rect(rect);
-        chrome(&painter, device, &cover, scale_of(device, rect), dark);
-        safe_outline(&painter, &cover);
+        let brush = paint::Brush::layer(ctx, layer).within(rect);
+        chrome(&brush, device, &cover, scale_of(device, rect), dark);
+        safe_outline(&brush, &cover);
     }
 }

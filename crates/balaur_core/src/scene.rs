@@ -837,15 +837,10 @@ fn named_child(world: &World, parent: Entity, name: &str) -> Option<Entity> {
     }
 }
 
-/// A node's path from the top of the tree in the form [`find_node`] reads
-/// from anywhere: `/` and the names below the root (`/Ui/Bar`), `/` for the
-/// root itself.
+/// A node's path from the top, `/Ui/Bar`, which [`find_node`] reads from anywhere.
 pub fn rooted_path(world: &World, entity: Entity) -> String {
     let path = node_path(world, entity);
-    match path.find('/') {
-        Some(first) => path[first..].to_owned(),
-        None => "/".to_owned(),
-    }
+    path.find('/').map_or_else(|| "/".to_owned(), |first| path[first..].to_owned())
 }
 
 /// Absolute path of a node from the root, for debugging and editor display.

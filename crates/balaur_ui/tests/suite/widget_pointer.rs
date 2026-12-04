@@ -386,7 +386,12 @@ fn a_view_that_leaves_its_wheel_through_lets_the_page_scroll() {
     pass(
         &app,
         &ctx,
-        wheel(over, egui::MouseWheelUnit::Point, -90.0, egui::Modifiers::NONE),
+        wheel(
+            over,
+            egui::MouseWheelUnit::Point,
+            -90.0,
+            egui::Modifiers::NONE,
+        ),
     );
     for _ in 0..10 {
         pass(&app, &ctx, vec![]);

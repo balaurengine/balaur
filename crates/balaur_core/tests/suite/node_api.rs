@@ -740,6 +740,9 @@ fn a_node_given_as_component_data_is_its_path_from_the_top() {
     assert_eq!(path, "/Bar/Mast");
     let other = balaur_core::scene::spawn_node(&mut app.engine.world_mut(), "Other", entity);
     let world = app.engine.world();
-    assert_eq!(balaur_core::scene::find_node(&world, other, path), Some(mast));
+    assert_eq!(
+        balaur_core::scene::find_node(&world, other, path),
+        Some(mast)
+    );
     assert!(balaur_core::node_api::to_toml(&given).is_err());
 }
