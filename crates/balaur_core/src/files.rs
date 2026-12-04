@@ -173,6 +173,28 @@ pub fn default_backend() -> Rc<dyn FileBackend> {
         .unwrap_or_else(|| Rc::new(DiskFs))
 }
 
+thread_local! {
+    /// Paths written by something other than the engine since a script host
+    /// last took them.
+    static HEARD: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Files written where `fs` reads them by something that is not the engine,
+/// said as a burst a file watcher heard: what the asset cache holds of them
+/// is forgotten, and a script hears them in `files_changed`. Each path as
+/// `fs` reads it. How a page tells the editor in a browser, which has no
+/// watcher, that a project's files arrived after it opened.
+pub fn hear(paths: impl IntoIterator<Item = String>) {
+    HEARD.with(|heard| heard.borrow_mut().extend(paths));
+    crate::wake::wake();
+}
+
+/// The paths [`hear`] was told since the last call, taken.
+#[must_use]
+pub fn take_heard() -> Vec<String> {
+    HEARD.with(|heard| std::mem::take(&mut *heard.borrow_mut()))
+}
+
 /// The backend this engine reads and writes through: its own if one was
 /// installed, otherwise the thread's default.
 pub fn backend(eng: &Engine) -> Rc<dyn FileBackend> {

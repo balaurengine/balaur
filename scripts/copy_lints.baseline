@@ -186,7 +186,7 @@ crates/balaur_core/src/dependencies.rs	copy-per-item	.map(|dep| dep.root.clone()
 crates/balaur_core/src/dependencies.rs	copy-per-item	.map(|installs| installs.borrow().0.clone())
 crates/balaur_core/src/engine.rs	copy-out-of-a-cell	self.inner.script_host.borrow().clone()
 crates/balaur_core/src/engine_api.rs	copy-per-item	.map(|a| a.borrow().0.clone())
-crates/balaur_core/src/engine_api.rs	copy-per-item	.map(|m| m.borrow().name.clone())
+crates/balaur_core/src/engine_api/data_dir.rs	copy-per-item	.map(|m| m.borrow().name.clone())
 crates/balaur_core/src/events.rs	copy-out-of-a-cell	let found = state.borrow().delivered.get(name).cloned();
 crates/balaur_core/src/events.rs	copy-out-of-a-cell	let found = state.borrow().delivered.get(name).cloned();
 crates/balaur_core/src/events/observers.rs	copy-per-item	.map(|list| list.iter().map(|(_, observer)| observer.clone()).collect())

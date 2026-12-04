@@ -406,6 +406,49 @@ fn a_run_with_watching_off_follows_nothing() {
     assert!(!host.watch(&real, "elsewhere", &[]));
 }
 
+#[test]
+fn files_written_outside_the_engine_are_heard_with_watching_off() {
+    let project = tempfile::tempdir().unwrap();
+    fixture_project(project.path());
+    let mut config = balaur::AppConfig::dev(project.path().to_string_lossy().as_ref());
+    config.watch = false;
+    let mut app = balaur::standard_app(config).unwrap();
+    app.load_project().unwrap();
+    let before = balaur_core::assets::generation(&app.engine);
+
+    // What a page does for a browser's editor: the files are where `fs`
+    // reads them, and it says so.
+    balaur_core::files::hear([
+        "/project/packs/w1.json".to_string(),
+        "/project/scenes/late.toml".to_string(),
+        "/project/.git/HEAD".to_string(),
+    ]);
+    let mut named: Vec<String> = Vec::new();
+    assert!(
+        until(&mut app, |app| {
+            for paths in said(app) {
+                named.extend(paths.into_iter().map(|path| match path {
+                    balaur_script::Value::Str(path) => path,
+                    other => panic!("not a path: {other:?}"),
+                }));
+            }
+            !named.is_empty()
+        }),
+        "files_changed never came"
+    );
+    named.sort();
+    assert_eq!(
+        named,
+        ["/project/packs/w1.json", "/project/scenes/late.toml"],
+        "a dot folder's file is a tool's"
+    );
+    assert_ne!(
+        balaur_core::assets::generation(&app.engine),
+        before,
+        "a scene file moves what is derived from files"
+    );
+}
+
 // macOS gives a process about 512 FSEvents streams; past them a new watch
 // starts and hears nothing. An app that outlived its owner kept its stream.
 #[test]

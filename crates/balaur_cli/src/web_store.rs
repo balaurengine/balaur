@@ -68,6 +68,8 @@ thread_local! {
 enum Change {
     Wrote,
     Removed,
+    /// Written by [`ProjectFs::arrive`]: kept like a write, but no edit.
+    Arrived,
 }
 
 /// Files in memory under one root, mirrored into IndexedDB as they change.
@@ -324,7 +326,35 @@ impl ProjectFs {
     /// How many paths are written but not yet committed. What a page asks
     /// before letting someone close the tab.
     pub(crate) fn unsaved(&self) -> usize {
-        self.pending.borrow().len() + self.appended.borrow().len() + self.in_flight.get()
+        edits(&self.pending.borrow()) + self.appended.borrow().len() + self.in_flight.get()
+    }
+
+    /// Files of the project that reach the page after it opened, `(rel,
+    /// bytes)`: each written into memory and kept as any write is, but no
+    /// edit, so neither counted unsaved nor announced as kept. Never over a
+    /// file already there, which is the editor's own by now. Answers the paths
+    /// written, as `fs` reads them.
+    pub(crate) fn arrive(
+        &self,
+        entries: impl IntoIterator<Item = (String, Vec<u8>)>,
+    ) -> Vec<String> {
+        let mut written = Vec::new();
+        for (rel, bytes) in entries {
+            let path = self.root.join(rel.trim_start_matches('/'));
+            let Some(key) = self.key(&path) else {
+                continue;
+            };
+            if self.inner.exists(&path) || self.inner.write(&path, &bytes).is_err() {
+                continue;
+            }
+            self.pending
+                .borrow_mut()
+                .entry(key)
+                .or_insert(Change::Arrived);
+            written.push(lexical(&path).to_string_lossy().replace('\\', "/"));
+        }
+        self.queue();
+        written
     }
 
     /// Every file under the root as it stands, root-relative, handed to
@@ -481,7 +511,7 @@ impl ProjectFs {
             self.put_back(batch, name);
             return None;
         }
-        let count = batch.len();
+        let count = edits(&batch);
         self.in_flight.set(self.in_flight.get() + count);
         let kept = self.paths_of(&batch);
         let me = self.me.clone();
@@ -512,8 +542,9 @@ impl ProjectFs {
     /// out: what `balaur-project-kept` tells the page changed.
     fn paths_of(&self, batch: &BTreeMap<String, Change>) -> Vec<String> {
         batch
-            .keys()
-            .filter_map(|key| key.strip_prefix(&self.prefix))
+            .iter()
+            .filter(|(_, change)| **change != Change::Arrived)
+            .filter_map(|(key, _)| key.strip_prefix(&self.prefix))
             .filter(|rel| !rel.is_empty() && !rel.ends_with(DIR_MARK))
             .map(str::to_string)
             .collect()
@@ -542,7 +573,7 @@ impl ProjectFs {
                 Change::Removed => {
                     files.delete(&JsValue::from_str(key))?;
                 }
-                Change::Wrote => {
+                Change::Wrote | Change::Arrived => {
                     files.put_with_key(&self.record_for(key)?, &JsValue::from_str(key))?;
                 }
             }
@@ -713,6 +744,14 @@ impl FileBackend for ProjectFs {
         self.strict.set(true);
         self.issue();
     }
+}
+
+/// How many of a batch's changes are edits: what arrived is the page's.
+fn edits(batch: &BTreeMap<String, Change>) -> usize {
+    batch
+        .values()
+        .filter(|change| **change != Change::Arrived)
+        .count()
 }
 
 /// Every file under `dir`, as absolute paths.
