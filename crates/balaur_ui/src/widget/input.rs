@@ -219,7 +219,8 @@ pub fn pick_option(eng: &Engine, entity: Entity, index: usize) -> bool {
     true
 }
 
-/// What `option_picked` carries: the option's words and its index.
+/// What `option_picked` and `option_walked` carry: the option's words and
+/// its index.
 fn option_picked(index: usize, option: &str) -> Value {
     Value::Map(vec![
         (w::OPTION.into(), Value::Str(option.to_owned())),
@@ -297,6 +298,10 @@ pub const SUBMITTED_EVENT: &str = "submitted";
 /// menu under it, or by `ui::click(field, { option: index })`, with
 /// `{ option, index }`: its words and its place in `options`.
 pub const OPTION_PICKED_EVENT: &str = "option_picked";
+/// What a `text_field` emits when its menu walks to another row, by an
+/// arrow or the pointer over it, before anything is picked, with
+/// `{ option, index }`.
+pub const OPTION_WALKED_EVENT: &str = "option_walked";
 
 /// What a `[url]` span emits when it is clicked, with its target.
 pub const LINK_CLICKED_EVENT: &str = "link_clicked";
@@ -484,6 +489,7 @@ pub(crate) const EVENTS: &[(&str, &str)] = &[
     (VALUE_CHANGED_EVENT, "the new value"),
     (SUBMITTED_EVENT, "the text"),
     (OPTION_PICKED_EVENT, "`{ option, index }`"),
+    (OPTION_WALKED_EVENT, "`{ option, index }`"),
     (LINK_CLICKED_EVENT, "the link's target"),
     (GUTTER_CLICKED_EVENT, "the line"),
     (
@@ -673,6 +679,9 @@ fn settle_one(
         Edit::View(Pointed::Over(said)) => Some((VIEW_POINTER_EVENT, said.clone())),
         Edit::OptionPicked(index, option) => {
             Some((OPTION_PICKED_EVENT, option_picked(*index, option)))
+        }
+        Edit::OptionWalked(index, option) => {
+            Some((OPTION_WALKED_EVENT, option_picked(*index, option)))
         }
         Edit::Linked(wire) => Some((graph::LINKED_EVENT, wire.said())),
         Edit::Unlinked(wire) => Some((graph::UNLINKED_EVENT, wire.said())),

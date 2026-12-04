@@ -351,6 +351,23 @@ fn a_field_s_options_hang_under_it_and_the_arrows_pick_one() {
     );
 }
 
+// Each row the arrows walk a field's menu to is said as it is lit, before
+// anything is picked; an arrow past the last row says nothing more.
+#[test]
+fn a_field_says_each_row_its_menu_walks_to() {
+    let (_dir, mut app, ctx, field) = offering_field();
+    pass(&app, &ctx, vec![]);
+    for _ in 0..3 {
+        pass(&app, &ctx, key(egui::Key::ArrowDown));
+    }
+    consume_input(&mut app);
+    assert_eq!(
+        said(&app, field, balaur_ui::OPTION_WALKED_EVENT),
+        vec![picked("Paris", 0), picked("Porto", 1)]
+    );
+    assert!(said(&app, field, balaur_ui::OPTION_PICKED_EVENT).is_empty());
+}
+
 // Escape folds the menu and keeps the keyboard; typing hangs it again.
 #[test]
 fn escape_folds_a_field_s_options_until_it_is_typed_into() {

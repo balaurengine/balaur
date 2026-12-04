@@ -461,6 +461,7 @@ cache_fields! {
         k::TOOLTIP => widget.tooltip = asked.tooltip.clone();
         k::TOOLTIP_KEY => widget.tooltip_key = asked.tooltip_key.clone();
         k::INTERACTIVE => widget.pointer_through = !asked.interactive;
+        k::WHEEL_THROUGH => widget.wheel_through = asked.wheel_through;
         k::ON_TOP => widget.on_top = asked.on_top;
         k::ANNOUNCE => widget.announce = asked.announce;
         k::FOCUSABLE => widget.focusable = asked.focusable;

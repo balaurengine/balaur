@@ -661,7 +661,7 @@ impl Beside for WidgetList {
 #[derive(Clone, PartialEq, Component)]
 #[component(name = "widget_dropdown")]
 pub(crate) struct WidgetDropdown {
-    /// The words a `dropdown` offers; `text` is the one picked, and `value_changed` carries every pick. On a `text_field`, the words it offers in a menu hung under it, over what sits below, while it holds the keyboard: a search's matches as they are typed. The arrows walk them, Enter or a press picks one, which `option_picked` carries with its index, and Escape folds the menu until the text changes; the field says `opened` and `closed` as it hangs and folds, and the text stays the script's to set
+    /// The words a `dropdown` offers; `text` is the one picked, and `value_changed` carries every pick. On a `text_field`, the words it offers in a menu hung under it, over what sits below, while it holds the keyboard: a search's matches as they are typed. The arrows walk them, each row walked to said by `option_walked`, Enter or a press picks one, which `option_picked` carries with its index, and Escape folds the menu until the text changes; the field says `opened` and `closed` as it hangs and folds, and the text stays the script's to set
     pub(crate) options: Vec<SmolStr>,
     /// A second, quieter line under each of `options`, by place, as a `<datalist>` option's `label`: what tells two options of one name apart. One empty, or past the list's end, leaves its row one line
     pub(crate) option_notes: Vec<SmolStr>,

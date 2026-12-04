@@ -222,6 +222,7 @@ pub(crate) fn edit(
         field.editing.select_all();
     }
     let offers = offers(widget, multiline);
+    let walked_before = field.offered.walked;
     let walked = offers
         .then(|| walk_options(ui, typing.id, widget, &mut field.offered))
         .flatten();
@@ -241,6 +242,7 @@ pub(crate) fn edit(
             ((rect, &typed), faced),
             (&mut field.offered, walked),
         );
+        walked_to(at, index, walked_before, field.offered.walked);
     }
     // A click into the field is focus arriving, as Tab reaching it is.
     if typed.response.gained_focus()
@@ -362,6 +364,22 @@ fn offer(
         at.edits
             .push((placed.entity, Edit::OptionPicked(row, option)));
     }
+}
+
+/// A field's menu walked to another row this pass, by an arrow or the
+/// pointer moving over it, says the row: what a search shows the row on
+/// before it is picked.
+fn walked_to(at: &mut Painting<'_>, index: usize, before: Option<usize>, now: Option<usize>) {
+    let placed = &at.arena[index];
+    let Some(row) = now.filter(|_| now != before) else {
+        return;
+    };
+    let Some(option) = placed.widget.options.get(row) else {
+        return;
+    };
+    let option = option.to_string();
+    at.edits
+        .push((placed.entity, Edit::OptionWalked(row, option)));
 }
 
 /// The face a field's menu draws its rows in: the field's look, font, ink

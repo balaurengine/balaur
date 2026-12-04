@@ -278,6 +278,10 @@ impl Frontend {
                 crate::sync_2d::node_of(placed, &self.slots_2d, &self.batches_2d, &placeable)
             });
         self.shadows.copy(members);
+        self.views
+            .members(&app.engine.world(), &self.order_2d, |placed| {
+                crate::sync_2d::node_of(placed, &self.slots_2d, &self.batches_2d, &placeable)
+            });
     }
 
     /// One frame: apply what scripts asked for, tick, mirror the world into

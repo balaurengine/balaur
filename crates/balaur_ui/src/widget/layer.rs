@@ -690,6 +690,8 @@ pub(crate) enum Edit {
     Choice(String),
     /// A field's option picked: its index, and its words.
     OptionPicked(usize, String),
+    /// A field's menu walked to a row: its index, and its words.
+    OptionWalked(usize, String),
     /// A row of a `list`, `tree` or `table` clicked, and everything the click
     /// leaves picked -- empty where the widget holds one row at a time.
     Picked(String, Vec<String>),

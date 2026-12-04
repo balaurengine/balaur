@@ -551,7 +551,7 @@ fn depth_of(world: &World, entity: Entity) -> usize {
 
 /// Hide each of the scene's top nodes that is not one of `members`, and answer
 /// the ones hidden, which were shown.
-fn hide_all_but(scene: &SceneNode2d, members: &[SceneNode2d]) -> Vec<SceneNode2d> {
+pub(crate) fn hide_all_but(scene: &SceneNode2d, members: &[SceneNode2d]) -> Vec<SceneNode2d> {
     let keep: BTreeSet<u64> = members.iter().map(SceneNode2d::ptr_id).collect();
     let children: Vec<SceneNode2d> = scene.data().children().to_vec();
     let mut hidden = Vec::new();

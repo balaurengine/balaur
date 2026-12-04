@@ -1056,7 +1056,7 @@ fn component_properties(eng: &Engine, args: &[Value]) -> Result<Value> {
     };
     let params = match args.get(1) {
         None | Some(Value::Nil) => None,
-        Some(value) => Some(crate::node_api::to_toml(value)?),
+        Some(value) => Some(crate::node_api::to_toml_in(eng, value)?),
     };
     crate::components::refuse_unknown_keys(eng, name, params.as_ref())?;
     let full = crate::components::properties(eng, &schema, params.as_ref())?;

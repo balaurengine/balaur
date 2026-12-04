@@ -91,6 +91,9 @@ pub struct Camera2d {
     /// A `view` widget to draw into, by its node's path from this one: the camera then draws there, across the widget's box where the layout puts it and under what is laid over it, and not across the window; empty draws the window
     #[property(node)]
     pub view: String,
+    /// With a `view`, a node whose subtree alone it draws there, by its path from this one: the rest of the 2D scene is hidden for its picture, a face's close-up drawing the head and not the sky behind it; empty draws all of it
+    #[property(node)]
+    pub subtree: String,
 }
 
 /// Runs in `SceneSync` after transform propagation, so the view follows the

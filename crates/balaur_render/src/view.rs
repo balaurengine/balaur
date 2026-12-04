@@ -3,12 +3,13 @@
 //! offscreen texture the size of the widget's box, which the widget layer
 //! draws where the layout put the widget, under whatever is laid over it.
 //! Rendered after the frame's step and before it is presented, so the
-//! picture is this frame's.
+//! picture is this frame's. A camera naming a `subtree` draws that alone:
+//! the scene's other nodes are hidden for its picture, as a drop shadow's.
 
 use std::collections::HashMap;
 
 use balaur_core::App;
-use balaur_core::hecs::Entity;
+use balaur_core::hecs::{Entity, World};
 use balaur_core::scene::{self, GlobalTransform};
 use glamx::{Mat3, Vec2, Vec3};
 use kiss3d::event::WindowEvent;
@@ -16,6 +17,7 @@ use kiss3d::scene::SceneNode2d;
 use kiss3d::window::{Canvas, OffscreenSurface, Window};
 
 use crate::camera::Camera2d;
+use crate::sync_2d::Placed;
 
 /// A view's camera: where it looks and how many physical pixels a unit
 /// takes, over a surface of a known size rather than the window's.
@@ -73,6 +75,9 @@ struct Surface {
 pub(crate) struct Views {
     held: HashMap<Entity, Surface>,
     retired: Vec<egui::TextureId>,
+    /// The scene's nodes each camera naming a `subtree` draws, from this
+    /// frame's 2D order.
+    members: HashMap<Entity, Vec<SceneNode2d>>,
 }
 
 /// A camera that draws into a view: its node, the widget, where it looks
@@ -108,6 +113,36 @@ fn wanted(app: &App) -> Vec<Wanted> {
 }
 
 impl Views {
+    /// Which of the order's nodes each view's camera naming a `subtree`
+    /// draws: every one at or under that node.
+    pub(crate) fn members(
+        &mut self,
+        world: &World,
+        order: &[Placed],
+        node_of: impl Fn(&Placed) -> Option<SceneNode2d>,
+    ) {
+        self.members.clear();
+        for (camera, cam) in &mut world.query::<(Entity, &Camera2d)>() {
+            if cam.view.is_empty() || cam.subtree.is_empty() || !cam.current {
+                continue;
+            }
+            let Some(root) = scene::find_node(world, camera, &cam.subtree) else {
+                continue;
+            };
+            let drawn = order
+                .iter()
+                .filter(|placed| match **placed {
+                    Placed::Node(entity) | Placed::Shadow(entity) => {
+                        scene::is_within(world, entity, root)
+                    }
+                    Placed::Layer(_) | Placed::Composite => false,
+                })
+                .filter_map(&node_of)
+                .collect();
+            self.members.insert(camera, drawn);
+        }
+    }
+
     /// Render each view's camera into its widget's box, as the layout last
     /// put it, each shadow drawn as that camera sees it first; a view whose
     /// widget is not drawn, or whose camera is gone, lets its surface go.
@@ -186,7 +221,14 @@ impl Views {
             shadows
                 .draw_for(target, (camera.view, camera.proj), size, scene_2d)
                 .await;
+            let hidden = self
+                .members
+                .get(&want.camera)
+                .map(|members| crate::shadow_pass::hide_all_but(scene_2d, members));
             held.surface.render_2d(scene_2d, &mut camera).await;
+            for mut node in hidden.into_iter().flatten() {
+                node.set_visible(true);
+            }
             balaur_ui::set_view_texture(&app.engine, want.widget, Some(held.texture));
         }
     }

@@ -465,6 +465,9 @@ pub(crate) struct WidgetProperties {
     /// Off, the pointer passes through to the scene: the widget is drawn, never hovered or clicked, and `ui.wants_pointer()` stays false over it. A button, picture, label, checkbox or switch senses no click of its own and is no focus stop, so a click on it is the widget's under it: a card's picture is pressed as the card. A full-screen container over the world wants this
     #[property(default = true, group = "events")]
     pub(crate) interactive: bool,
+    /// On a `view`, the wheel over it also scrolls the page it sits in: its `view_pointer` still says the turn. Off, the view takes the wheel and the page holds still; a map not yet zooming turns it on
+    #[property(group = "events")]
+    pub(crate) wheel_through: bool,
     /// Let focus land here. A widget nothing can activate is never focused whatever this says; set it false to skip one that could be
     #[property(default = true, group = "events")]
     pub(crate) focusable: bool,

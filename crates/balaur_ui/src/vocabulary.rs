@@ -573,6 +573,8 @@ pub(crate) mod keys {
     /// what is behind it, which must keep its clicks.
     pub(crate) const INTERACTIVE: &str = "interactive";
     pub(crate) const ON_TOP: &str = "on_top";
+    /// Whether a view leaves the wheel to what it scrolls in.
+    pub(crate) const WHEEL_THROUGH: &str = "wheel_through";
     pub(crate) const ANNOUNCE: &str = "announce";
     pub(crate) const ENABLED: &str = "enabled";
     pub(crate) const ROLE: &str = "role";

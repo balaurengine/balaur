@@ -316,6 +316,9 @@ pub struct WidgetFields {
     /// Whether the pointer passes through this widget to the scene: it is
     /// drawn, and `ui.wants_pointer()` stays false over it.
     pub pointer_through: bool,
+    /// Whether a `view` leaves the wheel over it to what it scrolls in as
+    /// well as saying the turn.
+    pub wheel_through: bool,
     /// A root drawn above every root that is not.
     pub on_top: bool,
     /// Read out by a screen reader as it arrives and as it changes.
