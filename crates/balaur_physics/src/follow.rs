@@ -12,7 +12,7 @@ use balaur_core::components::derived::Component;
 use balaur_core::hecs::Entity;
 use balaur_core::{Engine, GlobalTransform, Stage, entity_of, fixed_dt};
 use balaur_plugin::Registry;
-use balaur_script::{Module, NodeId};
+use balaur_script::{Effect, Module, NodeId};
 
 use crate::PhysicsState3d;
 use crate::vocabulary::component as c;
@@ -214,5 +214,6 @@ pub(crate) fn install_follow_api(m: &mut Module<Engine>) {
             }
             Ok(())
         },
-    );
+    )
+    .effect(Effect::Changes);
 }

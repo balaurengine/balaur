@@ -1,8 +1,8 @@
 // The session every call carries, a sign-in through a provider's page, and a
-// session kept in a `save::` slot for the next run. Every other sign-in is a
-// `client::login_*`: a device id, an email, or a provider's native token.
+// session kept for the next run: its refresh token in the system's secure
+// storage (`secrets::`), the rest in a `save::` slot. Every other sign-in is
+// a `client::login_*`: a device id, an email, or a provider's native token.
 
-use addons::save::save;
 use core;
 use authentication;
 
@@ -10,6 +10,8 @@ const COMPLETED: str = "completed";
 const PENDING: str = "pending";
 const EXPIRES_IN: str = "expires_in";
 const EXPIRES_AT: str = "expires_at";
+// Frames within which a platform with no sign-in sheet says so.
+const PAGE_ANSWERS_WITHIN: int = 3;
 
 /// A signed-in session: who, the token pair, and when the access token
 /// stops working, in seconds since 1970; nil when it is not known.
@@ -41,7 +43,8 @@ pub fn restore(session: any) -> bool {
     core::hold(session)
 }
 
-/// The save slot the session is kept in.
+/// The save slot the session is kept in (`core::SLOT`); its refresh token
+/// is under `gamend_refresh_token` in secure storage.
 pub const SLOT: str = "gamend";
 
 /// How long to wait for the player to finish at the provider, in seconds,
@@ -59,8 +62,8 @@ pub async fn providers() -> any {
     data_of(core::body(reply))
 }
 
-/// Sign in with a provider: open its page, then wait for the server to say
-/// the session resolved. Signs in with the tokens it carries, keeps them for
+/// Sign in with a provider: open its page (`open_page`), then wait for the
+/// server to say the session resolved. Signs in with the tokens it carries, keeps them for
 /// the next run, and answers them; nil when the player gave up, the provider
 /// refused, or the wait ran out. Always a sign-in, even for a player signed
 /// in already: `link` adds a provider to their account instead.
@@ -91,7 +94,8 @@ pub async fn link(provider: str) -> bool {
 }
 
 /// Start a sign-in, or a link with `linking`, open the page it answers, and
-/// ask until the player is done there. The completed status, or nil.
+/// ask until the player is done there. The completed status, or nil, and
+/// the sheet shut either way; nil at once when the player shuts it.
 async fn provider_page(provider: str, linking: bool) -> any {
     let started: any = nil;
     if linking {
@@ -108,11 +112,34 @@ async fn provider_page(provider: str, linking: bool) -> any {
         return nil;
     }
     let session = opened["session_id"].text();
-    engine::open_url(opened["authorization_url"].text());
+    await open_page(opened["authorization_url"].text());
+    let now = await page_finished(provider, session, linking);
+    platform::close_web_sign_in();
+    now
+}
+
+/// Show a provider's page in the system's sign-in sheet over the game
+/// (`platform::web_sign_in`), or in the browser where there is none: an
+/// `unsupported` answer lands within a few frames, a sheet's only once shut.
+async fn open_page(url: str) {
+    platform::web_sign_in(url);
+    await task::frames(PAGE_ANSWERS_WITHIN);
+    if platform::web_sign_in_state() == platform::EVENT_UNSUPPORTED {
+        engine::open_url(url);
+    }
+}
+
+/// Ask the server until the player is done at `provider`: the completed
+/// status, or nil when it failed, timed out or the player shut the sheet.
+async fn page_finished(provider: str, session: str, linking: bool) -> any {
     let waited = 0.0;
     while waited < SIGN_IN_TIMEOUT {
         await task::seconds(ASK_EVERY);
         waited += ASK_EVERY;
+        if page_shut() {
+            log::info("gamend: {provider} page shut");
+            return nil;
+        }
         let reply: any = nil;
         if linking {
             reply = await authentication::link_session_status(session);
@@ -139,6 +166,12 @@ async fn provider_page(provider: str, linking: bool) -> any {
     nil
 }
 
+/// Whether the player shut the sign-in sheet, or it could not be shown.
+fn page_shut() -> bool {
+    let state = platform::web_sign_in_state();
+    state == platform::EVENT_CANCELLED || state == platform::EVENT_ERROR
+}
+
 /// A session the server just made expires `expires_in` seconds from now.
 fn fresh(session: any) {
     if session[EXPIRES_IN].kind() == types::KIND_INT {
@@ -151,22 +184,29 @@ fn data_of(body: any) -> any {
     if body.has(core::DATA) { body[core::DATA] } else { nil }
 }
 
-/// Keep a session for the next run. Not `save`: a function of that name
-/// would read as the save addon's `save::` module.
+/// Keep a session for the next run, as `session` answers it: its refresh
+/// token in the system's secure storage (`secrets::`: the Keychain, the
+/// Keystore, the Credential Manager, the Secret Service, a page's
+/// localStorage), the rest in the save slot `SLOT`, written first. Where the
+/// system keeps no secret (`secrets::backend()`), the token stays in the
+/// slot. A renewal that brings a new refresh token keeps it the same way.
+/// Not `save`: a function of that name would read as the save addon's
+/// `save::` module.
 pub fn keep(session: any) {
-    save::write(SLOT, session);
+    core::keep(session);
 }
 
-/// The session the last run kept, or nil.
+/// The session the last run kept, its refresh token read back from secure
+/// storage (or the slot, where the system kept none), or nil.
 pub fn saved() -> any {
-    let kept = save::read(SLOT);
-    if kept.kind() == types::KIND_MAP { kept } else { nil }
+    core::kept()
 }
 
-/// Sign out here: the saved session is dropped. The server's own logout is
-/// `authentication::logout`, which a caller makes first when it is online.
+/// Sign out here: the saved session is dropped, its refresh token with it.
+/// The server's own logout is `authentication::logout`, which a caller
+/// makes first when it is online.
 pub fn forget() {
-    save::remove(SLOT);
+    core::forget();
 }
 
 /// Whether this run has a session to restore.

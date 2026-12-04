@@ -120,7 +120,7 @@ pub const NODE_OPS: &[NodeOp] = &[
     op("script_path", READS, &[], "() -> string", "The path of the script the node names, nil when it names none; named whether or not it runs.", script_path),
     op("overrides", READS, &[], "() -> any", "What the node changes of what the prefab that built it asks: a table by component of the properties it sets differently, and its script's under `script`. Empty for a node no prefab built.", overrides),
     op("script_props", READS, &[], "() -> any", "What the node sets over its script's exported defaults, as a table; empty when it sets nothing.", script_props),
-    op("set_script", CALLS, &[], "(path: string?, props: any)", "Name the node's script and what it sets, without running it: what a scene's `script` key says and `attach_script` also starts. Nil takes the script off.", set_script),
+    op("set_script", CHANGES, &[], "(path: string?, props: any)", "Name the node's script and what it sets, without running it: what a scene's `script` key says and `attach_script` also starts. Nil takes the script off.", set_script),
     op("instance", READS, &[], "() -> string?", "The prefab file the node instances, nil when it instances none.", instance),
     op("has_method", READS, &[], "(method: string) -> bool", "Whether the node's script declares this method, so a caller can tell \"no handler\" from \"a handler that answered nothing\".", has_method),
     op("script_field", READS, &[], "(name: string) -> any", "A member the node's script instance holds, read by another script: GDScript's `node.speed`. Nil for no script or no such member.", script_field),

@@ -24,7 +24,7 @@ use balaur_core::hecs::Entity;
 
 use balaur_core::{Engine, Stage, Transform};
 
-use balaur_script::Module;
+use balaur_script::{Effect, Module};
 
 use crate::rapier3d::pipeline::PhysicsWorld;
 
@@ -635,12 +635,14 @@ fn install_world_controls(m: &mut Module<Engine>) {
         }
         dim2::set_paused(eng, paused);
         Ok(())
-    });
+    })
+    .effect(Effect::Changes);
     // Spans BOTH worlds: `set_paused` pauses them together, so one answer
     // is the truth for both. A build with no world has nothing stopped.
     m.function(IS_PAUSED, |eng: &Engine, ()| {
         Ok(read_either(eng, |s| s.paused, |s| s.paused).unwrap_or(false))
-    });
+    })
+    .effect(Effect::Reads);
     // Allow or forbid bodies falling asleep (editors expose this as the
     // "Sleep bodies" toggle). Spans BOTH worlds, and applies to bodies
     // added later as well as to the ones alive now.
@@ -648,19 +650,22 @@ fn install_world_controls(m: &mut Module<Engine>) {
         set_sleeping_allowed(eng, allowed);
         dim2::set_sleeping_allowed(eng, allowed);
         Ok(())
-    });
+    })
+    .effect(Effect::Changes);
     // Reads back what `set_sleeping_allowed` last wrote (true by default).
     // Spans BOTH worlds, because the setter writes both.
     m.function(SLEEPING_ALLOWED, |eng: &Engine, ()| {
         Ok(read_either(eng, |s| s.sleeping_allowed, |s| s.sleeping_allowed).unwrap_or(true))
-    });
+    })
+    .effect(Effect::Reads);
     // Remove every body and collider (editors use this to reset a
     // play-in-editor session). Spans BOTH worlds.
     m.function(CLEAR, |eng: &Engine, ()| {
         clear(eng);
         dim2::clear(eng);
         Ok(())
-    });
+    })
+    .effect(Effect::Changes);
 }
 
 /// The 3D world, in a build that has it. Code both worlds share reads it

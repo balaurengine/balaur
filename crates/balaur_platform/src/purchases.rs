@@ -14,7 +14,7 @@
 use anyhow::{Result, anyhow};
 use balaur_core::Engine;
 use balaur_core::handler::opt;
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 
 use crate::{Call, kind, start_call};
 
@@ -85,11 +85,13 @@ pub(crate) fn install(m: &mut Module<Engine>) {
             })
             .collect::<Result<Vec<String>>>()?;
         Ok(start_call(eng, Call::Products { ids }))
-    });
+    })
+    .effect(Effect::External);
     m.function(PURCHASE, |eng: &Engine, product: Value| {
         let product = crate::text(Some(&product), "a product id")?;
         Ok(start_call(eng, Call::Purchase { product }))
-    });
+    })
+    .effect(Effect::External);
     m.function(
         FINISH_PURCHASE,
         |eng: &Engine, (transaction, opts): (Value, Option<Value>)| {
@@ -109,11 +111,14 @@ pub(crate) fn install(m: &mut Module<Engine>) {
                 },
             ))
         },
-    );
+    )
+    .effect(Effect::External);
     m.function(RESTORE_PURCHASES, |eng: &Engine, ()| {
         Ok(start_call(eng, Call::RestorePurchases))
-    });
+    })
+    .effect(Effect::External);
     m.function(kind::ENTITLEMENTS, |eng: &Engine, ()| {
         Ok(start_call(eng, Call::Entitlements))
-    });
+    })
+    .effect(Effect::External);
 }

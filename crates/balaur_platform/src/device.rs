@@ -15,7 +15,7 @@ use std::sync::mpsc::Sender;
 use anyhow::{Result, anyhow};
 use balaur_core::Engine;
 use balaur_core::handler::opt;
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 
 use crate::vocabulary::{keys as k, words};
 use crate::{PlatformEvent, PlatformState, kind};
@@ -309,7 +309,8 @@ pub(crate) fn install_notifications(m: &mut Module<Engine>) {
     ]);
     m.function(REQUEST_NOTIFICATIONS, |eng: &Engine, ()| {
         Ok(start_device(eng, DeviceCall::RequestNotifications))
-    });
+    })
+    .effect(Effect::External);
     m.function(
         NOTIFY,
         |eng: &Engine, (body, opts): (Value, Option<Value>)| {
@@ -341,7 +342,8 @@ pub(crate) fn install_notifications(m: &mut Module<Engine>) {
                 },
             ))
         },
-    );
+    )
+    .effect(Effect::External);
     m.function(CANCEL_NOTIFICATION, |eng: &Engine, (id,): (Value,)| {
         let Value::Str(id) = id else {
             return Err(anyhow!("a notification id should be a string, got {id:?}"));
@@ -350,7 +352,8 @@ pub(crate) fn install_notifications(m: &mut Module<Engine>) {
             .borrow_mut()
             .cancel_notification(eng, &id);
         Ok(())
-    });
+    })
+    .effect(Effect::External);
 }
 
 /// `platform.register_for_push`, and the `PUSH_*` words its answer carries.
@@ -371,7 +374,8 @@ fn install_push(m: &mut Module<Engine>) {
     )]);
     m.function(REGISTER_FOR_PUSH, |eng: &Engine, ()| {
         Ok(start_device(eng, DeviceCall::RegisterForPush))
-    });
+    })
+    .effect(Effect::External);
 }
 
 /// `device.*`: the motor, the share sheet, the photo picker and the review
@@ -395,7 +399,8 @@ fn install_power(m: &mut Module<Engine>) {
             .borrow_mut()
             .power()
             .to_value())
-    });
+    })
+    .effect(Effect::Reads);
 }
 
 pub(crate) fn install_device(m: &mut Module<Engine>) {
@@ -452,7 +457,8 @@ pub(crate) fn install_device(m: &mut Module<Engine>) {
             .borrow_mut()
             .vibrate(eng, seconds);
         Ok(())
-    });
+    })
+    .effect(Effect::External);
     m.function(HAPTIC, |eng: &Engine, effect: Value| {
         let Value::Str(word) = effect else {
             return Err(anyhow!(
@@ -464,7 +470,8 @@ pub(crate) fn install_device(m: &mut Module<Engine>) {
             .borrow_mut()
             .haptic(eng, effect);
         Ok(())
-    });
+    })
+    .effect(Effect::External);
     m.function(SHARE, |eng: &Engine, opts: Value| {
         let opts = Some(&opts);
         let text = text_opt(opts, k::TEXT)?;
@@ -483,11 +490,14 @@ pub(crate) fn install_device(m: &mut Module<Engine>) {
         );
         let title = text_opt(opts, k::TITLE)?;
         Ok(start_device(eng, DeviceCall::Share { text, file, title }))
-    });
+    })
+    .effect(Effect::External);
     m.function(REQUEST_REVIEW, |eng: &Engine, ()| {
         Ok(start_device(eng, DeviceCall::RequestReview))
-    });
+    })
+    .effect(Effect::External);
     m.function(PICK_PHOTO, |eng: &Engine, ()| {
         Ok(start_device(eng, DeviceCall::PickPhoto))
-    });
+    })
+    .effect(Effect::External);
 }

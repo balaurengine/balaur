@@ -7,7 +7,7 @@ use balaur_core::Engine;
 use balaur_core::components::derived::{self, Component, Written};
 use balaur_core::hecs::Entity;
 use balaur_plugin::Registry;
-use balaur_script::{Module, NodeId};
+use balaur_script::{Effect, Module, NodeId};
 
 use crate::collider_shape::ColliderShape3d;
 use crate::rapier3d::prelude::{
@@ -725,7 +725,8 @@ pub(crate) fn install_collider_api(m: &mut Module<Engine>) {
         Ok(crate::readers::aabb_value(
             &state.world.colliders[handle].compute_aabb(),
         ))
-    });
+    })
+    .effect(Effect::Reads);
 }
 
 /// Editing a voxel grid, and reading one back as a mesh.
@@ -748,7 +749,8 @@ pub(crate) fn install_voxel_api(m: &mut Module<Engine>) {
                 voxels.set_voxel(scalar::cell(x, y, z), filled);
             })
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(
         f::VOXEL,
         |eng: &Engine, (node, x, y, z): (NodeId, i32, i32, i32)| {
@@ -764,7 +766,8 @@ pub(crate) fn install_voxel_api(m: &mut Module<Engine>) {
                 .voxel_state(scalar::cell(x, y, z))
                 .is_some_and(|state| !state.is_empty()))
         },
-    );
+    )
+    .effect(Effect::Reads);
     m.function(
         f::VOXEL_AT,
         |eng: &Engine, (node, position): (NodeId, balaur_script::Value)| {
@@ -784,7 +787,8 @@ pub(crate) fn install_voxel_api(m: &mut Module<Engine>) {
             let cell = voxels.voxel_at_point(local);
             Ok((i64::from(cell.x), i64::from(cell.y), i64::from(cell.z)))
         },
-    );
+    )
+    .effect(Effect::Reads);
 }
 
 /// The tables a collider's readers answer.
@@ -827,10 +831,12 @@ pub(crate) fn install_collider_reader_api(m: &mut Module<Engine>) {
     ]);
     m.function(f::COLLIDER_MESH, |eng: &Engine, node: NodeId| {
         collider_mesh_value(eng, node)
-    });
+    })
+    .effect(Effect::Reads);
     m.function(f::COLLIDER_VOLUME, |eng: &Engine, node: NodeId| {
         with_first_collider(eng, node, |collider| Ok(collider.volume()))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(f::SWEPT_AABB, |eng: &Engine, node: NodeId| {
         let entity = balaur_core::entity_of(node)?;
         let state = eng.resource::<PhysicsState3d>();
@@ -849,7 +855,8 @@ pub(crate) fn install_collider_reader_api(m: &mut Module<Engine>) {
         Ok(crate::readers::aabb_value(
             &collider.compute_swept_aabb(&next),
         ))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(f::HANDLES, |eng: &Engine, node: NodeId| {
         let entity = balaur_core::entity_of(node)?;
         let state = eng.resource::<PhysicsState3d>();
@@ -885,7 +892,8 @@ pub(crate) fn install_collider_reader_api(m: &mut Module<Engine>) {
             (k::BODY, body),
             (k::COLLIDERS, colliders),
         ]))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(f::COLLIDER_MASS_PROPERTIES, |eng: &Engine, node: NodeId| {
         with_first_collider(eng, node, |collider| {
             use balaur_script::Value;
@@ -903,6 +911,7 @@ pub(crate) fn install_collider_reader_api(m: &mut Module<Engine>) {
                 ),
             ]))
         })
-    });
+    })
+    .effect(Effect::Reads);
 }
 crate::properties::collider_rows!(Collider3d);

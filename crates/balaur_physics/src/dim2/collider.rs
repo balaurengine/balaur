@@ -17,7 +17,7 @@ use crate::rapier2d::prelude::{
 use crate::scalar::{self, Pose2, Real, Rotation2};
 use crate::shared::beside::{self, Beside};
 
-use balaur_script::{Module, NodeId};
+use balaur_script::{Effect, Module, NodeId};
 
 use crate::dim2::{PhysicsState2d, node_pose_2d, shapes};
 use crate::properties::{Axis2d, ContactPair, Fill, LayerTest};
@@ -678,7 +678,8 @@ pub(crate) fn install_voxel_2d_api(m: &mut Module<Engine>) {
                 voxels.set_voxel(scalar::cell2(x, y), filled);
             })
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(
         words::functions::VOXEL,
         |eng: &Engine, (node, x, y): (NodeId, i32, i32)| {
@@ -694,7 +695,8 @@ pub(crate) fn install_voxel_2d_api(m: &mut Module<Engine>) {
                 .voxel_state(scalar::cell2(x, y))
                 .is_some_and(|state| !state.is_empty()))
         },
-    );
+    )
+    .effect(Effect::Reads);
     m.function(
         words::functions::VOXEL_AT,
         |eng: &Engine, (node, position): (NodeId, balaur_script::Value)| {
@@ -714,7 +716,8 @@ pub(crate) fn install_voxel_2d_api(m: &mut Module<Engine>) {
             let cell = voxels.voxel_at_point(local);
             Ok((i64::from(cell.x), i64::from(cell.y)))
         },
-    );
+    )
+    .effect(Effect::Reads);
     install_voxel_2d_edit_api(m);
 }
 
@@ -728,7 +731,8 @@ fn install_voxel_2d_edit_api(m: &mut Module<Engine>) {
             let size = scalar::vec2_arg("a voxel size", &size)?.max(scalar::Vector2::splat(0.001));
             with_voxels(eng, node, |voxels| voxels.set_voxel_size(size))
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(
         words::functions::VOXEL_SIZE,
         |eng: &Engine, node: NodeId| {
@@ -742,7 +746,8 @@ fn install_voxel_2d_edit_api(m: &mut Module<Engine>) {
                 .ok_or_else(|| anyhow!("this node's collider is not a voxel grid"))?;
             Ok(balaur_script::Value::Vec2(scalar::a2(voxels.voxel_size())))
         },
-    );
+    )
+    .effect(Effect::Reads);
     m.function(
         words::functions::CROP_VOXELS,
         |eng: &Engine, (node, min_x, min_y, max_x, max_y): (NodeId, i32, i32, i32, i32)| {
@@ -750,11 +755,13 @@ fn install_voxel_2d_edit_api(m: &mut Module<Engine>) {
                 voxels.crop(scalar::cell2(min_x, min_y), scalar::cell2(max_x, max_y));
             })
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(
         words::functions::COMBINE_VOXELS,
         |eng: &Engine, (node, other): (NodeId, NodeId)| combine_voxels(eng, node, other),
-    );
+    )
+    .effect(Effect::Changes);
 }
 
 /// Merge the neighbour states of two voxel grids: `other`'s cell `key` sits at

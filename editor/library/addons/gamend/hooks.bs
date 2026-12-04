@@ -1,6 +1,8 @@
 // Written by clients/sdkgen (balaur) from the OpenAPI document.
 // Do not edit; edit the generator or the spec and run
 // clients/generate_balaur.sh.
+use addons::gamend::models::hook_call_response;
+use addons::gamend::models::hook_function_page;
 
 // Hooks: one function per operation, `hooks::<name>` once a
 // script says `use addons::gamend::hooks;`.
@@ -14,8 +16,6 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
-use addons::gamend::models::hook_call_response;
-use addons::gamend::models::hook_function_page;
 
 /// Invoke a hook function
 /// `POST /api/v1/hooks/call`

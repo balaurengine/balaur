@@ -417,7 +417,8 @@ fn install_driving(m: &mut Module<Engine>) {
             };
             Ok(crate::set_rows(eng, balaur_core::entity_of(node)?, items))
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(
         ROW_OF,
         |eng: &Engine, (node, index): (balaur_script::NodeId, i64)| {

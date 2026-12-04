@@ -25,7 +25,7 @@ use balaur_core::engine_api::from_json;
 use balaur_core::handler::id_value;
 use balaur_core::replay::ExternalIo;
 use balaur_core::{Engine, Stage};
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 use serde::{Deserialize, Serialize};
 
 const GOOGLE: &str = "google";
@@ -278,5 +278,6 @@ fn install_google_api(m: &mut Module<Engine>) {
         let id = eng.next_token();
         eng.resource::<GoogleState>().borrow().sign_in(eng, id);
         Ok(id_value(id))
-    });
+    })
+    .effect(Effect::External);
 }

@@ -5,7 +5,7 @@
 use crate::vocabulary::keys;
 use crate::vocabulary::words;
 use balaur_core::Engine;
-use balaur_script::{FnDoc, Module, Value};
+use balaur_script::{Effect, FnDoc, Module, Value};
 
 pub(crate) const MODULE: &str = "script::";
 
@@ -73,7 +73,8 @@ pub fn install_tool_verbs(m: &mut Module<Engine>) {
     m.module_doc(MODULE_DOC);
     m.describe(VERBS);
     for &(verb, ..) in VERBS {
-        m.function_raw(verb, Box::new(move |eng, args| Ok(call(eng, verb, args))));
+        m.function_raw(verb, Box::new(move |eng, args| Ok(call(eng, verb, args))))
+            .effect(Effect::Reads);
     }
 }
 

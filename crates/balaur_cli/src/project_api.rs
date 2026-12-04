@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use crate::vocabulary::keys;
 use anyhow::Result;
 use balaur::{Engine, Stage};
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 
 const COPY: &str = "copy";
 const COPY_SYSTEM_FONT: &str = "copy_system_font";
@@ -229,7 +229,8 @@ fn install_font_verbs(m: &mut Module<Engine>) {
                 })
                 .collect(),
         ))
-    });
+    })
+    .effect(Effect::Reads);
     // Only a face the list names: a script reading any file it names off the
     // disk is what `fs`'s roots are there to stop.
     m.function(
@@ -246,22 +247,26 @@ fn install_font_verbs(m: &mut Module<Engine>) {
             balaur_core::files::backend(eng).write(&to, &bytes)?;
             Ok(true)
         },
-    );
+    )
+    .effect(Effect::External);
 }
 
 fn install_project_verbs(m: &mut Module<Engine>) {
-    m.function(RECENT, |eng: &Engine, ()| Ok(Value::List(recent_rows(eng))));
+    m.function(RECENT, |eng: &Engine, ()| Ok(Value::List(recent_rows(eng))))
+        .effect(Effect::Reads);
     m.function(
         CREATE,
         |eng: &Engine, (path, template): (String, String)| {
             let home = home_of(eng);
             Ok(create(&home, Path::new(&path), &template))
         },
-    );
+    )
+    .effect(Effect::External);
     m.function(OPEN, |eng: &Engine, path: String| {
         let home = home_of(eng);
         Ok(open(eng, &home, Path::new(&path)))
-    });
+    })
+    .effect(Effect::External);
     m.function(OPEN_BESIDE, |_: &Engine, path: String| {
         let path = Path::new(&path);
         let error = if path.join("project.toml").is_file() {
@@ -274,24 +279,29 @@ fn install_project_verbs(m: &mut Module<Engine>) {
                 .map(|e| vec![(keys::ERROR.into(), Value::text(e))])
                 .unwrap_or_default(),
         ))
-    });
+    })
+    .effect(Effect::External);
     m.function(FORGET, |eng: &Engine, path: String| {
         forget(eng, Path::new(&path));
         Ok(Value::Nil)
-    });
+    })
+    .effect(Effect::External);
     m.function(EXAMPLES_DIRECTORY, |eng: &Engine, ()| {
         Ok(examples_dir().map_or(Value::Nil, |dir| {
             balaur::file_api::add_read_only_root(eng, &dir);
             Value::Str(dir.to_string_lossy().into_owned())
         }))
-    });
+    })
+    .effect(Effect::External);
     m.function(COPY, |eng: &Engine, (from, into): (String, String)| {
         let home = home_of(eng);
         Ok(copy(eng, &home, &from, Path::new(&into)))
-    });
+    })
+    .effect(Effect::External);
     m.function(EXISTS, |_: &Engine, path: String| {
         Ok(Value::Bool(Path::new(&path).exists()))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(HOME, |eng: &Engine, ()| {
         Ok(Value::Str(
             user_home()
@@ -299,13 +309,16 @@ fn install_project_verbs(m: &mut Module<Engine>) {
                 .to_string_lossy()
                 .into_owned(),
         ))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(IN_TAB, |_: &Engine, ()| {
         Ok(Value::Bool(cfg!(target_family = "wasm")))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(keys::VERSION, |_: &Engine, ()| {
         Ok(Value::Str(crate::version::long().to_string()))
-    });
+    })
+    .effect(Effect::Reads);
     // A name, never a path: the directory stays under the user data base
     // whatever a script passes.
     m.function(USE_DATA, |eng: &Engine, name: Option<String>| {
@@ -319,7 +332,8 @@ fn install_project_verbs(m: &mut Module<Engine>) {
         Ok(home.map_or(Value::Nil, |dir| {
             Value::Str(dir.to_string_lossy().into_owned())
         }))
-    });
+    })
+    .effect(Effect::External);
     m.function(PICK_DIRECTORY, |eng: &Engine, ()| {
         let picked = pick_folder();
         // What the reader picked is theirs to hand over, so `fs.*` may read
@@ -328,7 +342,8 @@ fn install_project_verbs(m: &mut Module<Engine>) {
             balaur::file_api::add_root(eng, folder);
         }
         Ok(picked.map_or(Value::Nil, Value::text))
-    });
+    })
+    .effect(Effect::External);
 }
 
 /// Where the example projects are, looked for the way the library is: an

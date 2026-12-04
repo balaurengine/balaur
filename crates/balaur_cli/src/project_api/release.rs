@@ -10,7 +10,7 @@ use std::cmp::Ordering;
 
 use anyhow::Result;
 use balaur::{Engine, Stage};
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 use serde::{Deserialize, Serialize};
 
 use crate::jobs::{Reported, Reporting, pump};
@@ -241,7 +241,8 @@ fn install_release_api(m: &mut Module<Engine>) {
                 Value::Str(crate::update::held().unwrap_or_default()),
             ),
         ]))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(CHANNELS, |_: &Engine, ()| {
         Ok(Value::List(
             crate::version::CHANNELS
@@ -249,8 +250,10 @@ fn install_release_api(m: &mut Module<Engine>) {
                 .map(|name| Value::Str((*name).to_string()))
                 .collect(),
         ))
-    });
-    m.function(CHECK, |eng: &Engine, ()| Ok(check(eng)));
+    })
+    .effect(Effect::Reads);
+    m.function(CHECK, |eng: &Engine, ()| Ok(check(eng)))
+        .effect(Effect::External);
     m.function(
         INSTALL,
         |eng: &Engine, (channel, tag, opts): (String, String, Option<Value>)| {
@@ -260,7 +263,8 @@ fn install_release_api(m: &mut Module<Engine>) {
             );
             Ok(install(eng, tag, channel, allow_downgrade))
         },
-    );
+    )
+    .effect(Effect::External);
 }
 
 /// Read the feed on a thread, unless a recording is playing.

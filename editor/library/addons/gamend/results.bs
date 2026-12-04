@@ -1,6 +1,9 @@
 // Written by clients/sdkgen (balaur) from the OpenAPI document.
 // Do not edit; edit the generator or the spec and run
 // clients/generate_balaur.sh.
+use addons::gamend::models::play_result_events_response;
+use addons::gamend::models::play_result_page;
+use addons::gamend::models::play_result_response;
 
 // Results: one function per operation, `results::<name>` once a
 // script says `use addons::gamend::results;`.
@@ -14,9 +17,6 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
-use addons::gamend::models::play_result_events_response;
-use addons::gamend::models::play_result_page;
-use addons::gamend::models::play_result_response;
 
 /// Get a result
 /// `GET /api/v1/results/{id}`

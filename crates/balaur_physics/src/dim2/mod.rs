@@ -15,7 +15,7 @@ use balaur_core::entity_of;
 use balaur_core::hecs::Entity;
 use balaur_core::{Engine, Stage, Transform};
 use balaur_plugin::Registry;
-use balaur_script::{Module, NodeId};
+use balaur_script::{Effect, Module, NodeId};
 use glamx::{EulerRot, Quat};
 use serde::Deserialize as _;
 
@@ -678,7 +678,8 @@ fn install_physics2d_api(m: &mut Module<Engine>) {
             state.borrow_mut().world.gravity = gravity;
             Ok(())
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(
         words::functions::APPLY_IMPULSE,
         |eng: &Engine, (node, impulse): (NodeId, balaur_script::Value)| {
@@ -687,7 +688,8 @@ fn install_physics2d_api(m: &mut Module<Engine>) {
                 state.world.bodies[handle].apply_impulse(impulse, true);
             })
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(
         words::functions::SET_LINEAR_VELOCITY,
         |eng: &Engine, (node, velocity): (NodeId, balaur_script::Value)| {
@@ -696,7 +698,8 @@ fn install_physics2d_api(m: &mut Module<Engine>) {
                 state.world.bodies[handle].set_linvel(velocity, true);
             })
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(
         words::functions::LINEAR_VELOCITY,
         |eng: &Engine, node: NodeId| {
@@ -705,7 +708,8 @@ fn install_physics2d_api(m: &mut Module<Engine>) {
                 (v.x, v.y)
             })
         },
-    );
+    )
+    .effect(Effect::Reads);
     m.function(
         words::functions::SET_ANGULAR_VELOCITY,
         |eng: &Engine, (node, w): (NodeId, f32)| {
@@ -713,7 +717,8 @@ fn install_physics2d_api(m: &mut Module<Engine>) {
                 state.world.bodies[handle].set_angvel(w, true);
             })
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(
         words::functions::ANGULAR_VELOCITY,
         |eng: &Engine, node: NodeId| {
@@ -721,14 +726,17 @@ fn install_physics2d_api(m: &mut Module<Engine>) {
                 state.world.bodies[handle].angvel()
             })
         },
-    );
+    )
+    .effect(Effect::Reads);
     m.function(
         words::functions::MAX_CONTACT_IMPULSE,
         |eng: &Engine, node: NodeId| Ok(max_contact_impulse(eng, entity_of(node)?)),
-    );
+    )
+    .effect(Effect::Reads);
     // Sensor pairs only: rapier's narrow phase reports an intersection only
     // when at least one of the two colliders is a sensor.
     m.function(words::functions::OVERLAPS, |eng: &Engine, node: NodeId| {
         overlaps_value(eng, node)
-    });
+    })
+    .effect(Effect::Reads);
 }

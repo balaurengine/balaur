@@ -30,7 +30,7 @@ use balaur_core::handler::{id_value, opt};
 use balaur_core::replay::ExternalIo;
 use balaur_core::{Engine, Stage};
 use balaur_platform::{Call, PlatformBackend, PlatformEvent};
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 
 const ACCESS_POINT: &str = "access_point";
 const APPLE: &str = "apple";
@@ -550,19 +550,23 @@ fn install_apple_api(m: &mut Module<Engine>) {
             "Ask whether a saved Sign in with Apple account is still authorized, revoked, transferred or unknown, and return the id the answer carries.",
         ),
     ]);
-    m.function(AVAILABLE_WORD, |_: &Engine, ()| Ok(Value::Bool(AVAILABLE)));
+    m.function(AVAILABLE_WORD, |_: &Engine, ()| Ok(Value::Bool(AVAILABLE)))
+        .effect(Effect::Reads);
     m.function(kind::IDENTITY, |eng: &Engine, ()| {
         Ok(start_call(eng, &AppleCall::Identity))
-    });
+    })
+    .effect(Effect::External);
     m.function(SIGN_IN, |eng: &Engine, ()| {
         Ok(start_call(eng, &AppleCall::SignIn))
-    });
+    })
+    .effect(Effect::External);
     m.function(kind::CREDENTIAL_STATE, |eng: &Engine, user: Value| {
         let Value::Str(user) = user else {
             return Err(anyhow!("the user id should be a string, got {user:?}"));
         };
         Ok(start_call(eng, &AppleCall::CredentialState { user }))
-    });
+    })
+    .effect(Effect::External);
     install_screens_api(m);
     install_listen_for_api(m);
 }
@@ -602,7 +606,8 @@ fn install_screens_api(m: &mut Module<Engine>) {
             None => DEFAULT_SCREEN,
         };
         Ok(start_call(eng, &AppleCall::Dashboard { state }))
-    });
+    })
+    .effect(Effect::External);
     m.function(
         ACCESS_POINT,
         |_: &Engine, (first, second): (Value, Option<Value>)| {
@@ -616,7 +621,8 @@ fn install_screens_api(m: &mut Module<Engine>) {
             };
             Ok(Value::Bool(backend::access_point(active, corner)))
         },
-    );
+    )
+    .effect(Effect::External);
 }
 
 /// What an invite or an iCloud change carries. Split from [`event_value`]
@@ -661,10 +667,12 @@ fn install_listen_for_api(m: &mut Module<Engine>) {
     ]);
     m.function(LISTEN_FOR_INVITES, |_: &Engine, ()| {
         Ok(Value::Bool(backend::watch_invites()))
-    });
+    })
+    .effect(Effect::External);
     m.function(LISTEN_FOR_CLOUD_CHANGES, |_: &Engine, ()| {
         Ok(Value::Bool(backend::watch_cloud()))
-    });
+    })
+    .effect(Effect::External);
 }
 
 /// Where the dashboard opens when a call names no screen, and where the

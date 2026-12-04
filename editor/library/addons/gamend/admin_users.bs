@@ -1,6 +1,8 @@
 // Written by clients/sdkgen (balaur) from the OpenAPI document.
 // Do not edit; edit the generator or the spec and run
 // clients/generate_balaur.sh.
+use addons::gamend::models::admin_user_response;
+use addons::gamend::models::ok_response;
 
 // Admin – Users: one function per operation, `admin_users::<name>` once a
 // script says `use addons::gamend::admin_users;`.
@@ -14,8 +16,6 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
-use addons::gamend::models::admin_user_response;
-use addons::gamend::models::ok_response;
 
 /// Delete user (admin)
 /// `DELETE /api/v1/admin/users/{id}`

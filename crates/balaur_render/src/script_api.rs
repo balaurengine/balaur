@@ -537,7 +537,8 @@ fn install_display(m: &mut Module<Engine>) {
     m.describe(&[
         (DISPLAY, &[], "() -> Display?", "The display the window is on, apart from the window: its whole `width` and `height` in physical pixels and its `scale`, physical pixels per logical one. A page answers the screen the browser reports. Read from the system at the call, never recorded. Nil on Linux and on a phone, where the window does not name its display, and with no window."),
     ]);
-    m.function(DISPLAY, |_eng: &Engine, ()| Ok(crate::display::table()));
+    m.function(DISPLAY, |_eng: &Engine, ()| Ok(crate::display::table()))
+        .effect(Effect::Reads);
 }
 
 /// The adapter the window's context was made on; nil before there is one.

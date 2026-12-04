@@ -1,6 +1,11 @@
 // Written by clients/sdkgen (balaur) from the OpenAPI document.
 // Do not edit; edit the generator or the spec and run
 // clients/generate_balaur.sh.
+use addons::gamend::models::analytics_counts_response;
+use addons::gamend::models::analytics_daily_response;
+use addons::gamend::models::analytics_economy_response;
+use addons::gamend::models::analytics_summary_response;
+use addons::gamend::models::server_stats_response;
 
 // Admin – Analytics: one function per operation, `admin_analytics::<name>` once a
 // script says `use addons::gamend::admin_analytics;`.
@@ -14,11 +19,6 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
-use addons::gamend::models::analytics_counts_response;
-use addons::gamend::models::analytics_daily_response;
-use addons::gamend::models::analytics_economy_response;
-use addons::gamend::models::analytics_summary_response;
-use addons::gamend::models::server_stats_response;
 
 /// Daily counters by key or prefix (admin)
 /// `GET /api/v1/admin/analytics/counts`

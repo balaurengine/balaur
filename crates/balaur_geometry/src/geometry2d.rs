@@ -12,7 +12,7 @@
 //! headless test assert the outline of a square.
 
 use anyhow::{Result, anyhow};
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 use glamx::Vec2;
 use i_overlay::core::fill_rule::FillRule as OverlayFill;
 use i_overlay::core::overlay_rule::OverlayRule;
@@ -589,7 +589,8 @@ fn install_boolean_api(m: &mut Module<Engine>) {
                 let options = boolean_options_of(opts)?;
                 Ok(boolean(&polygon_of(&a)?, &polygon_of(&b)?, op, options))
             },
-        );
+        )
+        .effect(Effect::Reads);
     }
 }
 
@@ -615,13 +616,15 @@ pub fn install_geometry2d_api(m: &mut Module<Engine>) {
             (keys::POINTS.into(), polygon_value(&filled)),
             (keys::TRIANGLES.into(), triangles_value(triangles)),
         ]))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(TRIANGULATE, |_: &Engine, polygon: Value| {
         let points = polygon_of(&polygon)?;
         let ring: Vec<u32> = (0..points.len() as u32).collect();
         let triangles = crate::triangulate::triangulate(&points, &ring)?;
         Ok(triangles_value(triangles))
-    });
+    })
+    .effect(Effect::Reads);
     install_boolean_api(m);
 }
 

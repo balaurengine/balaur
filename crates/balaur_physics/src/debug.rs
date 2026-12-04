@@ -12,7 +12,7 @@ use crate::rapier3d::pipeline::{
 use balaur_core::debug_lines::{DebugLineBuffer2d, DebugLineBuffer3d};
 use balaur_core::{Engine, Stage};
 use balaur_plugin::Registry;
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 
 use crate::vocabulary::{Opts, keys as k, words as w};
 use crate::{PhysicsState2d, PhysicsState3d};
@@ -621,13 +621,15 @@ pub(crate) fn install_debug_api(m: &mut Module<Engine>) {
             })
             .collect();
         Ok(())
-    });
+    })
+    .effect(Effect::Draws);
     // Reads back what the setter wrote, `enabled` and `nodes` included (N8).
     m.function(DEBUG_DRAW, |eng: &Engine, ()| {
         let config = eng.resource::<PhysicsDebugConfig>();
         let config = config.borrow();
         Ok(debug_draw_value(config.enabled, config.mode, &config.nodes))
-    });
+    })
+    .effect(Effect::Reads);
 }
 
 /// The renderer's switch, modes and nodes as a `DebugDraw`.

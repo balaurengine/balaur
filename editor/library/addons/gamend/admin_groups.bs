@@ -1,6 +1,9 @@
 // Written by clients/sdkgen (balaur) from the OpenAPI document.
 // Do not edit; edit the generator or the spec and run
 // clients/generate_balaur.sh.
+use addons::gamend::models::group_page;
+use addons::gamend::models::group_response;
+use addons::gamend::models::ok_response;
 
 // Admin – Groups: one function per operation, `admin_groups::<name>` once a
 // script says `use addons::gamend::admin_groups;`.
@@ -14,9 +17,6 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
-use addons::gamend::models::group_page;
-use addons::gamend::models::group_response;
-use addons::gamend::models::ok_response;
 
 /// Delete a group (admin)
 /// `DELETE /api/v1/admin/groups/{id}`

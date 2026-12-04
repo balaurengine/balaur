@@ -163,7 +163,8 @@ pub(crate) fn install(m: &mut Module<Engine>) {
                 Value::text(name)
             }))
         },
-    );
+    )
+    .effect(Effect::External);
     m.function(FREE_PICTURE, |eng: &Engine, name: String| {
         let pictures = eng.resource::<Pictures>();
         let mut pictures = pictures.borrow_mut();

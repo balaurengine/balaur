@@ -23,7 +23,7 @@
 //! Nothing here is recorded for replay: an emit comes from a script, and a
 //! replay re-runs the script, which emits again.
 
-use balaur_script::{Module, NodeId, Value};
+use balaur_script::{Effect, Module, NodeId, Value};
 use smol_str::SmolStr;
 
 use crate::collections::DetHashMap;
@@ -731,7 +731,8 @@ pub fn install_events_api(m: &mut Module<Engine>) {
             subscribe(eng, crate::entity_of(node)?, &name, from);
             Ok(())
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(
         STOP_LISTENING,
         |eng: &Engine, (node, name, from): (NodeId, String, Option<NodeId>)| {
@@ -739,19 +740,22 @@ pub fn install_events_api(m: &mut Module<Engine>) {
             unsubscribe(eng, crate::entity_of(node)?, &name, from);
             Ok(())
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(
         EMIT,
         |eng: &Engine, (name, payload): (String, Option<Value>)| {
             emit(eng, &name, payload.unwrap_or(Value::Nil));
             Ok(())
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(
         NEXT,
         |eng: &Engine, (name, from): (String, Option<NodeId>)| {
             let from = from.map(crate::entity_of).transpose()?;
             Ok(i64::try_from(next(eng, &name, from)).unwrap_or(i64::MAX))
         },
-    );
+    )
+    .effect(Effect::Changes);
 }

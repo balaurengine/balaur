@@ -8,7 +8,7 @@ use balaur_core::components::derived::Component;
 use balaur_core::hecs::Entity;
 use balaur_core::{Engine, Stage, entity_of, fixed_dt};
 use balaur_plugin::Registry;
-use balaur_script::{Module, NodeId};
+use balaur_script::{Effect, Module, NodeId};
 
 use super::PhysicsState2d;
 use crate::vocabulary::component as c;
@@ -192,5 +192,6 @@ pub(crate) fn install_follow2d_api(m: &mut Module<Engine>) {
             }
             Ok(())
         },
-    );
+    )
+    .effect(Effect::Changes);
 }

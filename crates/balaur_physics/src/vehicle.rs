@@ -19,7 +19,7 @@ use balaur_core::hecs::Entity;
 use balaur_core::scene::{Children, Transform};
 use balaur_core::{Engine, Stage, entity_of};
 use balaur_plugin::Registry;
-use balaur_script::{Module, NodeId, Value};
+use balaur_script::{Effect, Module, NodeId, Value};
 
 use crate::PhysicsState3d;
 use crate::properties::{ChassisAxis, ExcludeKind};
@@ -332,21 +332,25 @@ pub(crate) fn install_vehicle_api(m: &mut Module<Engine>) {
         |eng: &Engine, (node, force): (NodeId, f32)| {
             with_wheel(eng, node, |input| input.engine_force = force)
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(SET_BRAKE, |eng: &Engine, (node, brake): (NodeId, f32)| {
         with_wheel(eng, node, |input| {
             input.brake = brake.max(0.0);
         })
-    });
+    })
+    .effect(Effect::Changes);
     m.function(
         SET_STEERING,
         |eng: &Engine, (node, angle): (NodeId, f32)| {
             with_wheel(eng, node, |input| input.steering = angle)
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(WHEEL_STATE, |eng: &Engine, node: NodeId| {
         Ok(wheel_state(eng, entity_of(node)?))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(
         SET_WHEEL_ROTATION,
         |eng: &Engine, (node, angle): (NodeId, f32)| {
@@ -360,7 +364,8 @@ pub(crate) fn install_vehicle_api(m: &mut Module<Engine>) {
             }
             Ok(())
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(VEHICLE_SPEED, |eng: &Engine, node: NodeId| {
         let entity = entity_of(node)?;
         // The chassis's own `forward_axis`, not z: a car built along x would
@@ -384,7 +389,8 @@ pub(crate) fn install_vehicle_api(m: &mut Module<Engine>) {
             .get(handle)
             .ok_or_else(|| anyhow!("this node's body is gone: the node was freed"))?;
         Ok(body.linvel().dot(body.rotation() * axis))
-    });
+    })
+    .effect(Effect::Reads);
 }
 
 /// Which way along the chassis's own axes is forward, which `vehicle_speed`

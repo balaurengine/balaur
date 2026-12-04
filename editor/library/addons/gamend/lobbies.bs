@@ -1,6 +1,10 @@
 // Written by clients/sdkgen (balaur) from the OpenAPI document.
 // Do not edit; edit the generator or the spec and run
 // clients/generate_balaur.sh.
+use addons::gamend::models::lobby_page;
+use addons::gamend::models::lobby_response;
+use addons::gamend::models::lobby_stats_response;
+use addons::gamend::models::ok_response;
 
 // Lobbies: one function per operation, `lobbies::<name>` once a
 // script says `use addons::gamend::lobbies;`.
@@ -14,10 +18,6 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
-use addons::gamend::models::lobby_page;
-use addons::gamend::models::lobby_response;
-use addons::gamend::models::lobby_stats_response;
-use addons::gamend::models::ok_response;
 
 /// Create a lobby
 /// `POST /api/v1/lobbies`
@@ -117,11 +117,42 @@ pub async fn lobby_stats() -> any {
     reply
 }
 
+/// Move between lobbies
+/// `POST /api/v1/lobbies/{id}/move`
+pub async fn move_lobby(id: str, params: any) -> any {
+    if id == "" {
+        return core::missing("gamend::lobbies::move_lobby", "id");
+    }
+    if !core::given(params, "from_lobby_id") {
+        return core::missing("gamend::lobbies::move_lobby", "from_lobby_id");
+    }
+    let reply = await core::rest("POST", "/api/v1/lobbies/{id}/move", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(lobby_response::LobbyResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
+    reply
+}
+
 /// Quick-join or create a lobby
 /// `POST /api/v1/lobbies/quick_join`
 pub async fn quick_join(params: any) -> any {
     let reply = await core::rest("POST", "/api/v1/lobbies/quick_join", params);
     if core::response_is(reply, 200) {
+        let result = types::decode(lobby_response::LobbyResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
+    reply
+}
+
+/// Replace a lobby (host only)
+/// `POST /api/v1/lobbies/{id}/replace`
+pub async fn replace_lobby(id: str, params: any) -> any {
+    if id == "" {
+        return core::missing("gamend::lobbies::replace_lobby", "id");
+    }
+    let reply = await core::rest("POST", "/api/v1/lobbies/{id}/replace", params);
+    if core::response_is(reply, 201) {
         let result = types::decode(lobby_response::LobbyResponse, core::body(reply));
         return core::checked_reply(reply, result.errors);
     }

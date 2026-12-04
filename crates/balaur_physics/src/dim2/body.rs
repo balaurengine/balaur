@@ -21,7 +21,7 @@ use balaur_core::components::derived::{Component, Written};
 use balaur_core::entity_of;
 use balaur_core::hecs::Entity;
 use balaur_plugin::Registry;
-use balaur_script::{Module, NodeId};
+use balaur_script::{Effect, Module, NodeId};
 
 use crate::dim2::collider::{apply_collider, authored_collider};
 use crate::dim2::{PhysicsState2d, node_pose_2d};
@@ -262,27 +262,33 @@ pub(crate) fn install_body2d_state_api(m: &mut Module<Engine>) {
                 (v.x, v.y)
             })
         },
-    );
+    )
+    .effect(Effect::Reads);
     m.function(f::TOTAL_MASS, |eng: &Engine, node: NodeId| {
         read_body(eng, entity_of(node)?, RigidBody::mass)
-    });
+    })
+    .effect(Effect::Reads);
     m.function(f::KINETIC_ENERGY, |eng: &Engine, node: NodeId| {
         read_body(eng, entity_of(node)?, RigidBody::kinetic_energy)
-    });
+    })
+    .effect(Effect::Reads);
     m.function(f::POTENTIAL_ENERGY, |eng: &Engine, node: NodeId| {
         let gravity = eng.resource::<PhysicsState2d>().borrow().world.gravity;
         read_body(eng, entity_of(node)?, |body| {
             body.gravitational_potential_energy(balaur_core::fixed_dt(), gravity)
         })
-    });
+    })
+    .effect(Effect::Reads);
     m.function(f::IS_MOVING, |eng: &Engine, node: NodeId| {
         read_body(eng, entity_of(node)?, |body| -> bool { body.is_moving() })
-    });
+    })
+    .effect(Effect::Reads);
     m.function(f::EFFECTIVE_DOMINANCE, |eng: &Engine, node: NodeId| {
         read_body(eng, entity_of(node)?, |body| {
             f32::from(body.effective_dominance_group())
         })
-    });
+    })
+    .effect(Effect::Reads);
     m.records(&[
         (
             "Pose",
@@ -295,28 +301,35 @@ pub(crate) fn install_body2d_state_api(m: &mut Module<Engine>) {
             "How `teleport` turns the body as it moves it, in radians.",
         ),
     ]);
-    m.function(
-        f::TELEPORT,
-        |eng: &Engine, (node, position, opts): (NodeId, balaur_script::Value, Option<balaur_script::Value>)| {
-            let position = scalar::vec2_arg("a position", &position)?;
-            let entity = entity_of(node)?;
-            let opts = crate::vocabulary::Opts(opts.as_ref());
-            let turn = opts.get(k::ROTATION).map(|_| opts.f32(k::ROTATION, 0.0));
-            with_body(eng, entity, |state, handle| {
-                let body = &mut state.world.bodies[handle];
-                body.set_translation(position, true);
-                if let Some(turn) = turn {
-                    let turn = crate::rapier2d::math::Rotation::from_angle(turn);
-                    body.set_rotation(turn, true);
-                }
-                body.set_linvel(Vector2::ZERO, true);
-                body.set_angvel(0.0, true);
-                state.queries_ready = false;
-            })?;
-            balaur_core::interpolate::reset(eng, entity);
-            Ok(())
-        },
-    );
+    m
+        .function(
+            f::TELEPORT,
+            |eng: &Engine,
+             (node, position, opts): (
+                NodeId,
+                balaur_script::Value,
+                Option<balaur_script::Value>,
+            )| {
+                let position = scalar::vec2_arg("a position", &position)?;
+                let entity = entity_of(node)?;
+                let opts = crate::vocabulary::Opts(opts.as_ref());
+                let turn = opts.get(k::ROTATION).map(|_| opts.f32(k::ROTATION, 0.0));
+                with_body(eng, entity, |state, handle| {
+                    let body = &mut state.world.bodies[handle];
+                    body.set_translation(position, true);
+                    if let Some(turn) = turn {
+                        let turn = crate::rapier2d::math::Rotation::from_angle(turn);
+                        body.set_rotation(turn, true);
+                    }
+                    body.set_linvel(Vector2::ZERO, true);
+                    body.set_angvel(0.0, true);
+                    state.queries_ready = false;
+                })?;
+                balaur_core::interpolate::reset(eng, entity);
+                Ok(())
+            },
+        )
+        .effect(Effect::Changes);
 }
 
 /// A 2D pose as a script reads one: `{ position, rotation }`, the angle in
@@ -349,22 +362,26 @@ pub(crate) fn install_body2d_mass_api(m: &mut Module<Engine>) {
         read_body(eng, entity_of(node)?, |body| {
             Value::Vec2(scalar::a2(body.center_of_mass()))
         })
-    });
+    })
+    .effect(Effect::Reads);
     m.function(f::LOCAL_CENTER_OF_MASS, |eng: &Engine, node: NodeId| {
         read_body(eng, entity_of(node)?, |body| {
             Value::Vec2(scalar::a2(body.local_center_of_mass()))
         })
-    });
+    })
+    .effect(Effect::Reads);
     m.function(f::TOTAL_INERTIA, |eng: &Engine, node: NodeId| {
         read_body(eng, entity_of(node)?, |body| {
             body.mass_properties().local_mprops.principal_inertia()
         })
-    });
+    })
+    .effect(Effect::Reads);
     m.function(f::EFFECTIVE_MASS, |eng: &Engine, node: NodeId| {
         read_body(eng, entity_of(node)?, |body| {
             Value::Vec2(scalar::a2(body.mass_properties().effective_mass()))
         })
-    });
+    })
+    .effect(Effect::Reads);
     m.function(
         f::EFFECTIVE_ANGULAR_INERTIA,
         |eng: &Engine, node: NodeId| {
@@ -372,7 +389,8 @@ pub(crate) fn install_body2d_mass_api(m: &mut Module<Engine>) {
                 body.mass_properties().effective_angular_inertia()
             })
         },
-    );
+    )
+    .effect(Effect::Reads);
 }
 
 /// The 2D axis locks.
@@ -394,10 +412,11 @@ pub(crate) fn install_body2d_ccd_api(m: &mut Module<Engine>) {
         read_body(eng, entity_of(node)?, |body| -> bool {
             body.is_ccd_active()
         })
-    });
+    })
+    .effect(Effect::Reads);
 }
 
-/// Whether a 2D body is asleep, where it is going, and the world's gravity.
+/// Whether a 2D body is asleep, and where it is going.
 pub(crate) fn install_body2d_sleep_api(m: &mut Module<Engine>) {
     m.describe(&[
         (f::SLEEP, &[c::BODY_2D], "", "Put the body to sleep now."),
@@ -437,6 +456,59 @@ pub(crate) fn install_body2d_sleep_api(m: &mut Module<Engine>) {
             "",
             "Seconds the body has spent under its sleep thresholds; it sleeps once this reaches time_to_sleep.",
         ),
+    ]);
+    m.function(f::SLEEP, |eng: &Engine, node: NodeId| {
+        with_body(eng, entity_of(node)?, |state, handle| {
+            state.world.bodies[handle].sleep();
+        })
+    })
+    .effect(Effect::Changes);
+    m.function(f::WAKE_UP, |eng: &Engine, node: NodeId| {
+        with_body(eng, entity_of(node)?, |state, handle| {
+            state.world.bodies[handle].wake_up(true);
+        })
+    })
+    .effect(Effect::Changes);
+    m.function(f::IS_SLEEPING, |eng: &Engine, node: NodeId| {
+        read_body(eng, entity_of(node)?, |body| -> bool { body.is_sleeping() })
+    })
+    .effect(Effect::Reads);
+    m.function(
+        f::PREDICT_POSITION,
+        |eng: &Engine, (node, dt): (NodeId, f32)| {
+            read_body(eng, entity_of(node)?, |body| {
+                pose_value(&body.predict_position_using_velocity(dt))
+            })
+        },
+    )
+    .effect(Effect::Reads);
+    m.function(
+        f::PREDICT_POSITION_WITH_FORCES,
+        |eng: &Engine, (node, dt): (NodeId, f32)| {
+            read_body(eng, entity_of(node)?, |body| {
+                pose_value(&body.predict_position_using_velocity_and_forces(dt))
+            })
+        },
+    )
+    .effect(Effect::Reads);
+    m.function(f::NEXT_POSITION, |eng: &Engine, node: NodeId| {
+        read_body(eng, entity_of(node)?, |body| {
+            pose_value(body.next_position())
+        })
+    })
+    .effect(Effect::Reads);
+    m.function(f::TIME_SINCE_CAN_SLEEP, |eng: &Engine, node: NodeId| {
+        read_body(eng, entity_of(node)?, |body| {
+            body.activation().time_since_can_sleep
+        })
+    })
+    .effect(Effect::Reads);
+    install_world_2d_api(m);
+}
+
+/// The 2D world's gravity, and waking every body in it.
+fn install_world_2d_api(m: &mut Module<Engine>) {
+    m.describe(&[
         (
             f::WAKE_ALL,
             &[],
@@ -445,55 +517,18 @@ pub(crate) fn install_body2d_sleep_api(m: &mut Module<Engine>) {
         ),
         (f::GRAVITY, &[], "", "The 2D world's gravity."),
     ]);
-    m.function(f::SLEEP, |eng: &Engine, node: NodeId| {
-        with_body(eng, entity_of(node)?, |state, handle| {
-            state.world.bodies[handle].sleep();
-        })
-    });
-    m.function(f::WAKE_UP, |eng: &Engine, node: NodeId| {
-        with_body(eng, entity_of(node)?, |state, handle| {
-            state.world.bodies[handle].wake_up(true);
-        })
-    });
-    m.function(f::IS_SLEEPING, |eng: &Engine, node: NodeId| {
-        read_body(eng, entity_of(node)?, |body| -> bool { body.is_sleeping() })
-    });
-    m.function(
-        f::PREDICT_POSITION,
-        |eng: &Engine, (node, dt): (NodeId, f32)| {
-            read_body(eng, entity_of(node)?, |body| {
-                pose_value(&body.predict_position_using_velocity(dt))
-            })
-        },
-    );
-    m.function(
-        f::PREDICT_POSITION_WITH_FORCES,
-        |eng: &Engine, (node, dt): (NodeId, f32)| {
-            read_body(eng, entity_of(node)?, |body| {
-                pose_value(&body.predict_position_using_velocity_and_forces(dt))
-            })
-        },
-    );
-    m.function(f::NEXT_POSITION, |eng: &Engine, node: NodeId| {
-        read_body(eng, entity_of(node)?, |body| {
-            pose_value(body.next_position())
-        })
-    });
-    m.function(f::TIME_SINCE_CAN_SLEEP, |eng: &Engine, node: NodeId| {
-        read_body(eng, entity_of(node)?, |body| {
-            body.activation().time_since_can_sleep
-        })
-    });
     m.function(f::WAKE_ALL, |eng: &Engine, ()| {
         let state = eng.resource::<PhysicsState2d>();
         state.borrow_mut().world.wake_up_all(true);
         Ok(())
-    });
+    })
+    .effect(Effect::Changes);
     m.function(f::GRAVITY, |eng: &Engine, ()| {
         let state = eng.resource::<PhysicsState2d>();
         let g = state.borrow().world.gravity;
         Ok((g.x, g.y))
-    });
+    })
+    .effect(Effect::Reads);
 }
 
 /// Forces and impulses on a 2D body. Torque is a single number here, which is
@@ -565,7 +600,8 @@ pub(crate) fn install_body2d_force_api(m: &mut Module<Engine>) {
                 state.world.bodies[handle].apply_impulse_at_point(impulse, point, true);
             })
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(
         f::APPLY_TORQUE_IMPULSE,
         |eng: &Engine, (node, torque): (NodeId, f32)| {
@@ -573,7 +609,8 @@ pub(crate) fn install_body2d_force_api(m: &mut Module<Engine>) {
                 state.world.bodies[handle].apply_torque_impulse(torque, true);
             })
         },
-    );
+    )
+    .effect(Effect::Changes);
     install_body_forces(m);
 }
 
@@ -610,7 +647,8 @@ fn install_step_force_api(m: &mut Module<Engine>) {
                 state.world.bodies[handle].apply_impulse(force * dt(), true);
             })
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(
         f::APPLY_FORCE_AT_POINT,
         move |eng: &Engine,
@@ -621,7 +659,8 @@ fn install_step_force_api(m: &mut Module<Engine>) {
                 state.world.bodies[handle].apply_impulse_at_point(force * dt(), point, true);
             })
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(
         f::APPLY_TORQUE,
         move |eng: &Engine, (node, torque): (NodeId, f32)| {
@@ -630,7 +669,8 @@ fn install_step_force_api(m: &mut Module<Engine>) {
                 state.world.bodies[handle].apply_torque_impulse(torque, true);
             })
         },
-    );
+    )
+    .effect(Effect::Changes);
 }
 
 fn install_body_forces(m: &mut Module<Engine>) {
@@ -643,7 +683,8 @@ fn install_body_forces(m: &mut Module<Engine>) {
                 state.world.bodies[handle].add_force(force, true);
             })
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(
         f::ADD_CONSTANT_FORCE_AT_POINT,
         |eng: &Engine,
@@ -654,7 +695,8 @@ fn install_body_forces(m: &mut Module<Engine>) {
                 state.world.bodies[handle].add_force_at_point(force, point, true);
             })
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(
         f::ADD_CONSTANT_TORQUE,
         |eng: &Engine, (node, torque): (NodeId, f32)| {
@@ -662,7 +704,8 @@ fn install_body_forces(m: &mut Module<Engine>) {
                 state.world.bodies[handle].add_torque(torque, true);
             })
         },
-    );
+    )
+    .effect(Effect::Changes);
 }
 
 /// What a 2D body's forces currently are, and how to drop them.
@@ -680,7 +723,8 @@ pub(crate) fn install_body2d_force_reader_api(m: &mut Module<Engine>) {
                 body.add_force(force, true);
             })
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(
         f::SET_CONSTANT_TORQUE,
         |eng: &Engine, (node, torque): (NodeId, f32)| {
@@ -690,16 +734,19 @@ pub(crate) fn install_body2d_force_reader_api(m: &mut Module<Engine>) {
                 body.add_torque(torque, true);
             })
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(f::CONSTANT_FORCE, |eng: &Engine, node: NodeId| {
         read_body(eng, entity_of(node)?, |body| {
             let f = body.user_force();
             (f.x, f.y)
         })
-    });
+    })
+    .effect(Effect::Reads);
     m.function(f::CONSTANT_TORQUE, |eng: &Engine, node: NodeId| {
         read_body(eng, entity_of(node)?, RigidBody::user_torque)
-    });
+    })
+    .effect(Effect::Reads);
 }
 
 /// A dynamic body that nothing collides with: no collider on the node or

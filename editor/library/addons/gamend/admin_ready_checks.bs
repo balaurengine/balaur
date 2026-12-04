@@ -1,6 +1,9 @@
 // Written by clients/sdkgen (balaur) from the OpenAPI document.
 // Do not edit; edit the generator or the spec and run
 // clients/generate_balaur.sh.
+use addons::gamend::models::admin_ready_check_page;
+use addons::gamend::models::admin_ready_check_response;
+use addons::gamend::models::ready_check_outcomes_response;
 
 // Admin – Ready checks: one function per operation, `admin_ready_checks::<name>` once a
 // script says `use addons::gamend::admin_ready_checks;`.
@@ -14,9 +17,6 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
-use addons::gamend::models::admin_ready_check_page;
-use addons::gamend::models::admin_ready_check_response;
-use addons::gamend::models::ready_check_outcomes_response;
 
 /// Force-cancel a pending ready check (admin)
 /// `DELETE /api/v1/admin/ready_checks/{id}`

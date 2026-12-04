@@ -1,6 +1,8 @@
 // Written by clients/sdkgen (balaur) from the OpenAPI document.
 // Do not edit; edit the generator or the spec and run
 // clients/generate_balaur.sh.
+use addons::gamend::models::admin_session_page;
+use addons::gamend::models::ok_response;
 
 // Admin – Sessions: one function per operation, `admin_sessions::<name>` once a
 // script says `use addons::gamend::admin_sessions;`.
@@ -14,8 +16,6 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
-use addons::gamend::models::admin_session_page;
-use addons::gamend::models::ok_response;
 
 /// Delete session token by id (admin)
 /// `DELETE /api/v1/admin/sessions/{id}`

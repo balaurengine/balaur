@@ -1,6 +1,7 @@
 // Written by clients/sdkgen (balaur) from the OpenAPI document.
 // Do not edit; edit the generator or the spec and run
 // clients/generate_balaur.sh.
+use addons::gamend::models::health_response;
 
 // Health: one function per operation, `health::<name>` once a
 // script says `use addons::gamend::health;`.
@@ -14,7 +15,6 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
-use addons::gamend::models::health_response;
 
 /// Health check
 /// `GET /api/v1/health`

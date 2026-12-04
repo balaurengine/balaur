@@ -1,6 +1,7 @@
 // Written by clients/sdkgen (balaur) from the OpenAPI document.
 // Do not edit; edit the generator or the spec and run
 // clients/generate_balaur.sh.
+use addons::gamend::models::kv_entry_response;
 
 // KV: one function per operation, `kv::<name>` once a
 // script says `use addons::gamend::kv;`.
@@ -14,7 +15,6 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
-use addons::gamend::models::kv_entry_response;
 
 /// Get a key/value entry
 /// `GET /api/v1/kv/{key}`

@@ -17,7 +17,7 @@ use crate::scalar::{self, Pose, Real};
 use anyhow::{Result, anyhow};
 use balaur_core::hecs::Entity;
 use balaur_core::{Engine, entity_of, node_id_of};
-use balaur_script::{Module, NodeId, Value};
+use balaur_script::{Effect, Module, NodeId, Value};
 
 use crate::PhysicsState3d;
 use crate::vocabulary::words;
@@ -143,7 +143,8 @@ pub(crate) fn install_query_api(m: &mut Module<Engine>) {
             scalar::a3(hit.normal),
             hit.time_of_impact,
         ))
-    });
+    })
+    .effect(Effect::Reads);
 }
 
 /// Every collider along a ray rather than the nearest one.
@@ -192,7 +193,8 @@ pub(crate) fn install_raycast_all_api(m: &mut Module<Engine>) {
                 .map(|(entity, distance, point, normal)| hit_value(entity, point, normal, distance))
                 .collect(),
         ))
-    });
+    })
+    .effect(Effect::Reads);
 }
 
 /// Sweeping a shape rather than a ray: a thick raycast, and how a camera
@@ -237,7 +239,8 @@ pub(crate) fn install_shapecast_api(m: &mut Module<Engine>) {
             scalar::a3(hit.normal1),
             hit.time_of_impact,
         ))
-    });
+    })
+    .effect(Effect::Reads);
 }
 
 /// The queries that ask about a place rather than a line: what is at a point,
@@ -280,7 +283,8 @@ pub(crate) fn install_volume_query_api(m: &mut Module<Engine>) {
             (k::INSIDE, Value::Bool(projection.is_inside)),
             (k::DISTANCE, Value::Num(f64::from((p - point).length()))),
         ]))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(f::OVERLAP_POINT, |eng: &Engine, opts: Value| {
         ensure_queries(eng);
         let opts = Opts(Some(&opts));
@@ -296,7 +300,8 @@ pub(crate) fn install_volume_query_api(m: &mut Module<Engine>) {
             .filter_map(|(_, collider)| entity_of_collider(collider))
             .collect();
         node_list(&mut hits, &eng.world())
-    });
+    })
+    .effect(Effect::Reads);
     m.function(f::OVERLAP_SHAPE, |eng: &Engine, opts: Value| {
         ensure_queries(eng);
         let opts = Opts(Some(&opts));
@@ -314,7 +319,8 @@ pub(crate) fn install_volume_query_api(m: &mut Module<Engine>) {
             .filter_map(|(_, collider)| entity_of_collider(collider))
             .collect();
         node_list(&mut hits, &eng.world())
-    });
+    })
+    .effect(Effect::Reads);
     m.function(f::OVERLAP_AABB, |eng: &Engine, opts: Value| {
         ensure_queries(eng);
         let opts = Opts(Some(&opts));
@@ -332,7 +338,8 @@ pub(crate) fn install_volume_query_api(m: &mut Module<Engine>) {
             .filter_map(|(_, collider)| entity_of_collider(collider))
             .collect();
         node_list(&mut hits, &eng.world())
-    });
+    })
+    .effect(Effect::Reads);
 }
 
 /// The questions asked about two nodes rather than about the world: how far
@@ -370,7 +377,8 @@ pub(crate) fn install_pair_query_api(m: &mut Module<Engine>) {
                 })
             })
         },
-    );
+    )
+    .effect(Effect::Reads);
     m.function(
         f::TIME_OF_IMPACT,
         |eng: &Engine, (a, b, opts): (NodeId, NodeId, Value)| {
@@ -404,7 +412,8 @@ pub(crate) fn install_pair_query_api(m: &mut Module<Engine>) {
                 }))
             })
         },
-    );
+    )
+    .effect(Effect::Reads);
 }
 
 /// What touches a node, and whether two overlap.
@@ -413,10 +422,12 @@ pub(crate) fn install_pair_query_api(m: &mut Module<Engine>) {
 pub(crate) fn install_world_list_api(m: &mut Module<Engine>) {
     m.function(words::DRAW_CONTACTS, |eng: &Engine, node: NodeId| {
         contact_list(eng, node)
-    });
+    })
+    .effect(Effect::Reads);
     m.function(f::MAX_CONTACT_IMPULSE, |eng: &Engine, node: NodeId| {
         max_contact_impulse(eng, node)
-    });
+    })
+    .effect(Effect::Reads);
     m.function(f::INTERSECTS, |eng: &Engine, (a, b): (NodeId, NodeId)| {
         with_pair(eng, a, b, |_, first, second| {
             crate::rapier3d::parry::query::intersection_test(
@@ -428,7 +439,8 @@ pub(crate) fn install_world_list_api(m: &mut Module<Engine>) {
             .map(|hit| Value::Bool(hit.intersecting))
             .map_err(|e| anyhow!("those two shapes cannot be tested: {e}"))
         })
-    });
+    })
+    .effect(Effect::Reads);
 }
 
 /// Every contact point on a node's colliders, in the order rapier holds them

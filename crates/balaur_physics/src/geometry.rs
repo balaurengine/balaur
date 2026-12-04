@@ -15,7 +15,7 @@ use crate::rapier3d::parry::shape::{TriMesh, TriMeshFlags};
 use crate::scalar::{self, Pose, Vector};
 use anyhow::{Result, anyhow};
 use balaur_core::Engine;
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 
 use crate::vocabulary::words;
 use crate::vocabulary::{Opts, keys as k, map};
@@ -115,26 +115,20 @@ pub(crate) fn install_geometry_api(m: &mut Module<Engine>) {
         "Mesh operations: hulls, convex decomposition, voxelisation, cutting and boolean intersection, on a `Mesh` that `load_mesh` reads from an asset or a script builds.",
     );
     m.describe(&[
-        (LOAD_MESH, &[], "(reference: string) -> Mesh", "A `mesh` asset's points and triangles."),
         (words::CONVEX_HULL, &[], "(mesh: Mesh) -> Mesh", "The tightest convex shape containing every point: what a dynamic collider wants when the model is concave."),
         (words::CONVEX_DECOMPOSITION, &[], "(mesh: Mesh, opts: DecompositionOptions?) -> [Mesh]", "The mesh cut into convex pieces, each one a mesh: the only way to collide a concave shape dynamically."),
         (VOXELIZE, &[], "(mesh: Mesh, opts: VoxelizeOptions?) -> Voxels", "The mesh as a voxel grid (`size` and `cells`, ready to be a `voxels` asset) so a model can become destructible terrain."),
     ]);
     m.records(RECORDS);
-    m.function(LOAD_MESH, |eng: &Engine, reference: String| {
-        let definition =
-            balaur_core::assets::load_typed::<balaur_geometry::mesh::MeshData>(eng, &reference)?;
-        let mesh = balaur_geometry::mesh::load_from(eng, &definition)?;
-        let points: Vec<Vector> = mesh.positions.iter().map(|p| scalar::v3a(*p)).collect();
-        Ok(mesh_value(&points, &mesh.indices))
-    });
+    install_load_mesh_api(m);
     m.function(words::CONVEX_HULL, |_: &Engine, mesh: Value| {
         let (points, _) = mesh_of(&mesh)?;
         let (hull_points, hull_indices) =
             crate::rapier3d::parry::transformation::try_convex_hull(&points)
                 .map_err(|e| anyhow!("those points have no hull: {e:?}"))?;
         Ok(mesh_value(&hull_points, &hull_indices))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(
         words::CONVEX_DECOMPOSITION,
         |_: &Engine, (mesh, opts): (Value, Option<Value>)| {
@@ -158,7 +152,8 @@ pub(crate) fn install_geometry_api(m: &mut Module<Engine>) {
                     .collect(),
             ))
         },
-    );
+    )
+    .effect(Effect::Reads);
     m.function(
         VOXELIZE,
         |_: &Engine, (mesh, opts): (Value, Option<Value>)| {
@@ -209,7 +204,27 @@ pub(crate) fn install_geometry_api(m: &mut Module<Engine>) {
                 (k::CELLS, Value::List(cells)),
             ]))
         },
-    );
+    )
+    .effect(Effect::Reads);
+}
+
+/// `load_mesh`, which reads a `mesh` asset into the `Mesh` the other
+/// operations take.
+fn install_load_mesh_api(m: &mut Module<Engine>) {
+    m.describe(&[(
+        LOAD_MESH,
+        &[],
+        "(reference: string) -> Mesh",
+        "A `mesh` asset's points and triangles.",
+    )]);
+    m.function(LOAD_MESH, |eng: &Engine, reference: String| {
+        let definition =
+            balaur_core::assets::load_typed::<balaur_geometry::mesh::MeshData>(eng, &reference)?;
+        let mesh = balaur_geometry::mesh::load_from(eng, &definition)?;
+        let points: Vec<Vector> = mesh.positions.iter().map(|p| scalar::v3a(*p)).collect();
+        Ok(mesh_value(&points, &mesh.indices))
+    })
+    .effect(Effect::External);
 }
 
 /// Cutting a mesh and combining two: the operations that make new geometry
@@ -255,7 +270,8 @@ pub(crate) fn install_mesh_edit_api(m: &mut Module<Engine>) {
                 Value::List(vec![Value::Nil, half(Some(&trimesh))])
             }
         })
-    });
+    })
+    .effect(Effect::Reads);
     m.function(INTERSECT, |_: &Engine, (a, b): (Value, Value)| {
         let (points_a, indices_a) = mesh_of(&a)?;
         let (points_b, indices_b) = mesh_of(&b)?;
@@ -279,7 +295,8 @@ pub(crate) fn install_mesh_edit_api(m: &mut Module<Engine>) {
         Ok(found.map_or(Value::Nil, |mesh| {
             mesh_value(mesh.vertices(), mesh.indices())
         }))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(PIECES, |_: &Engine, mesh: Value| {
         let (points, indices) = mesh_of(&mesh)?;
         let trimesh = TriMesh::with_flags(
@@ -301,5 +318,6 @@ pub(crate) fn install_mesh_edit_api(m: &mut Module<Engine>) {
                 .map(|part| mesh_value(part.vertices(), part.indices()))
                 .collect(),
         ))
-    });
+    })
+    .effect(Effect::Reads);
 }

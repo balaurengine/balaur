@@ -21,7 +21,7 @@ use anyhow::Result;
 use balaur_core::engine_api::{from_json, to_json};
 use balaur_core::replay::ExternalIo;
 use balaur_core::{Engine, Stage};
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
 
@@ -173,24 +173,30 @@ fn install_web_api(m: &mut Module<Engine>) {
     ]);
     m.function(POST_MESSAGE, |eng: &Engine, payload: Value| {
         post_message(eng, &payload)
-    });
+    })
+    .effect(Effect::External);
     m.function(REPLACE_LOCATION, |eng: &Engine, path: String| {
         Ok(replace_location(eng, &path))
-    });
+    })
+    .effect(Effect::External);
     m.function(VISIBLE, |eng: &Engine, ()| {
         Ok(eng.resource::<BrowserState>().borrow().visible)
-    });
+    })
+    .effect(Effect::Reads);
     m.function(USER_AGENT, |eng: &Engine, ()| {
         Ok(fact(eng, |f| f.user_agent.clone().map(Value::text)))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(LOCATION, |eng: &Engine, ()| {
         Ok(fact(eng, |f| f.location.clone().map(Value::text)))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(HARDWARE_CONCURRENCY, |eng: &Engine, ()| {
         Ok(fact(eng, |f| {
             f.hardware_concurrency.map(|n| Value::Int(i64::from(n)))
         }))
-    });
+    })
+    .effect(Effect::Reads);
 }
 
 fn fact(eng: &Engine, read: impl FnOnce(&PageFacts) -> Option<Value>) -> Value {

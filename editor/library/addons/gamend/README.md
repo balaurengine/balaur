@@ -18,21 +18,21 @@ let reply = await lobbies::quick_join({ "title": "duel", "max_users": 2 });
 if e["kind"].as_str() == lobby::MEMBER_JOINED { }
 ```
 
-278 operations in 44 modules, and 100 realtime events, 15 socket commands.
+302 operations in 45 modules, and 103 realtime events, 15 socket commands.
 
 Beside the generated modules and `events.bs`, written by hand:
 
 | Module | For |
 | --- | --- |
 | `gamend::client` | `configure`, signing in by device, email, Google ID token, Apple code or Steam ticket and confirming an email account, the socket, hooks and the key-value cache |
-| `gamend::auth` | The session, sign-in through a provider, and the session kept for the next run |
+| `gamend::auth` | The session, sign-in through a provider, and the session kept for the next run: its refresh token in the system's secure storage (`secrets::`), the rest in a save slot |
 | `gamend::socket` | The realtime socket's node: Phoenix Channels over `websocket`, heartbeats, reconnects and rejoins |
 | `gamend::presence` | The user cache |
 | `gamend::service` | The client's node, made beside the scene and tagged `local`: the server, the session, the sockets and every cache |
 | `gamend::prefs` | The player's prefs on this device |
-| `gamend::logs` | This run's log, shipped in batches; put `log_sink.bs` on a node that lives as long as the game |
+| `gamend::logs` | This run's log lines (scripts', the engine's, failed calls) shipped to the client logs as the server's policy asks, a line's leading `[category]` or `[category@screen]` filing it, an error flushing at once; put `log_sink.bs` on a node that lives as long as the game; `describe`, `at_screen`, `collects` |
 | `gamend::commands` | Generated: one function per event a channel answers |
-| `gamend::core` | The server, HTTP with the session's token and its refresh, the query string, the required-field check and the reply helpers, each call kept in the activity log |
+| `gamend::core` | The server, HTTP with the session's token and its refresh (a JSON body, or bytes with `rest_bytes`), a file put where an upload ticket says (`upload`), the query string, the required-field check and the reply helpers, each call kept in the activity log |
 | `gamend::activity` | The calls `core` and the socket sent and what `client::route` heard, for the dock |
 | `editor/gamend.bs` | The Gamend dock in the Balaur editor: the server, the session, and what the calls answered |
 
@@ -189,9 +189,12 @@ Admin – Notifications.
 
 | Function | Call | What it does |
 | --- | --- | --- |
+| `announce_notification(params)` | `POST /api/v1/admin/notifications/announce` | Send a notification to every player (admin) |
 | `create_notification(params)` | `POST /api/v1/admin/notifications` | Create a notification (admin) |
 | `delete_notification(id)` | `DELETE /api/v1/admin/notifications/{id}` | Delete a notification (admin) |
+| `get_sent_message(id)` | `GET /api/v1/admin/notifications/sent/{id}` | One email or push sent, with its copies (admin) |
 | `list_notifications(options)` | `GET /api/v1/admin/notifications` | List all notifications (admin) |
+| `list_sent_messages(options)` | `GET /api/v1/admin/notifications/sent` | List the emails and pushes sent (admin) |
 
 ## admin_push
 
@@ -275,7 +278,7 @@ Admin – Storage.
 | `download_storage_object(options)` | `GET /api/v1/admin/storage/object` | Download an object by key (admin) |
 | `list_storage_objects(options)` | `GET /api/v1/admin/storage` | List stored objects with usage (admin) |
 | `usage(options)` | `GET /api/v1/admin/storage/usage` | Objects and bytes stored under a prefix (admin) |
-| `upload_storage_object(params, options)` | `PUT /api/v1/admin/storage/object` | Upload or overwrite an object at any key (admin) |
+| `upload_storage_object(bytes, content_type, options)` | `PUT /api/v1/admin/storage/object` | Upload or overwrite an object at any key (admin) |
 
 ## admin_tournaments
 
@@ -320,6 +323,8 @@ Authentication.
 | `oauth_request(provider)` | `GET /api/v1/auth/{provider}` | Start a provider sign-in |
 | `oauth_session_status(session_id)` | `GET /api/v1/auth/session/{session_id}` | Poll a provider sign-in |
 | `register(params)` | `POST /api/v1/register` | Register |
+| `request_login_code(params)` | `POST /api/v1/login/code` | Email a code to log in |
+| `request_password_reset(params)` | `POST /api/v1/password/reset` | Email a code to set a new password |
 | `resend_confirmation(params)` | `POST /api/v1/register/resend` | Send the confirmation email again |
 | `unlink_device()` | `DELETE /api/v1/me/device` | Unlink device ID |
 | `unlink_provider(provider)` | `DELETE /api/v1/me/providers/{provider}` | Unlink OAuth provider |
@@ -363,7 +368,7 @@ Economy.
 
 | Function | Call | What it does |
 | --- | --- | --- |
-| `get_current_user_inventory()` | `GET /api/v1/me/inventory` | Current user's item quantities |
+| `get_current_user_inventory(options)` | `GET /api/v1/me/inventory` | Current user's item stacks |
 | `get_current_user_wallet()` | `GET /api/v1/me/wallet` | Current user's currency balances |
 | `list_current_user_ledger(options)` | `GET /api/v1/me/wallet/ledger` | Current user's ledger history |
 
@@ -477,7 +482,9 @@ Lobbies.
 | `leave_lobby()` | `POST /api/v1/lobbies/leave` | Leave the current lobby |
 | `list_lobbies(options)` | `GET /api/v1/lobbies` | List lobbies |
 | `lobby_stats()` | `GET /api/v1/lobbies/stats` | Lobby counts |
+| `move_lobby(id, params)` | `POST /api/v1/lobbies/{id}/move` | Move between lobbies |
 | `quick_join(params)` | `POST /api/v1/lobbies/quick_join` | Quick-join or create a lobby |
+| `replace_lobby(id, params)` | `POST /api/v1/lobbies/{id}/replace` | Replace a lobby (host only) |
 | `set_lobby_state(params)` | `POST /api/v1/lobbies/state` | Set lobby state (host or pinned WebRTC host) |
 | `update_lobby(params)` | `PATCH /api/v1/lobbies` | Update lobby (host or pinned WebRTC host) |
 
@@ -491,6 +498,7 @@ Matchmaking.
 | `join(params)` | `POST /api/v1/matchmaking/tickets` | Join the matchmaking queue |
 | `my_ticket()` | `GET /api/v1/matchmaking/tickets/me` | Get my current ticket |
 | `stats()` | `GET /api/v1/matchmaking/stats` | Queue statistics |
+| `replace_matchmaking_ticket(id, params)` | `POST /api/v1/matchmaking/tickets/{id}/replace` | Replace a queued matchmaking ticket |
 
 ## notifications
 
@@ -498,9 +506,15 @@ Notifications.
 
 | Function | Call | What it does |
 | --- | --- | --- |
+| `count_unread_notifications()` | `GET /api/v1/notifications/unread_count` | Count unread notifications |
+| `delete_all_notifications()` | `DELETE /api/v1/notifications/all` | Delete every notification |
 | `delete_notifications(params)` | `DELETE /api/v1/notifications` | Delete notifications by IDs |
+| `get_notification_settings()` | `GET /api/v1/me/notification_settings` | Get own notification settings |
 | `list_notifications(options)` | `GET /api/v1/notifications` | List own notifications |
+| `mark_all_notifications_read()` | `POST /api/v1/notifications/read_all` | Mark every notification read |
+| `mark_notifications_read(params)` | `POST /api/v1/notifications/read` | Mark notifications read by IDs |
 | `send_notification(params)` | `POST /api/v1/notifications` | Send a notification to a friend |
+| `update_notification_settings(params)` | `PUT /api/v1/me/notification_settings` | Change own notification settings |
 
 ## parties
 
@@ -521,6 +535,7 @@ Parties.
 | `party_create_lobby(params)` | `POST /api/v1/parties/create_lobby` | Create a lobby with the party (leader only) |
 | `party_join_lobby(id, params)` | `POST /api/v1/parties/join_lobby/{id}` | Join a lobby with the party (leader only) |
 | `party_stats()` | `GET /api/v1/parties/stats` | Party counts |
+| `replace_party(id, params)` | `POST /api/v1/parties/{id}/replace` | Replace a party (leader only) |
 | `show_party()` | `GET /api/v1/parties/me` | Get current party |
 | `update_party(params)` | `PATCH /api/v1/parties` | Update party settings (leader only) |
 
@@ -575,6 +590,8 @@ Ready checks.
 | `get_my_ready_check()` | `GET /api/v1/me/ready_check` | Get the caller's open ready checks |
 | `open_lobby_ready_check(params)` | `POST /api/v1/lobbies/ready_check` | Open (or reset) the ready board in the caller's lobby (host only) |
 | `open_party_ready_check(params)` | `POST /api/v1/parties/ready_check` | Open (or reset) the ready board in the caller's party (leader only) |
+| `replace_lobby_ready_check(id, check_id, params)` | `POST /api/v1/lobbies/{id}/ready_check/{check_id}/replace` | Replace the named lobby ready check |
+| `replace_party_ready_check(id, check_id, params)` | `POST /api/v1/parties/{id}/ready_check/{check_id}/replace` | Replace the named party ready check |
 | `respond_ready_check(params)` | `POST /api/v1/me/ready_check` | Answer one of the caller's open ready checks |
 
 ## reports
@@ -612,6 +629,14 @@ Stats.
 | --- | --- | --- |
 | `get_stats()` | `GET /api/v1/stats` | All public server counters in one call |
 
+## storage
+
+Storage.
+
+| Function | Call | What it does |
+| --- | --- | --- |
+| `upload(bytes, content_type, options)` | `PUT /api/v1/storage/upload` | Upload a file's bytes to an upload ticket (local storage) |
+
 ## time
 
 Time.
@@ -619,6 +644,7 @@ Time.
 | Function | Call | What it does |
 | --- | --- | --- |
 | `get_server_time()` | `GET /api/v1/time` | Server clock |
+| `list_time_zones()` | `GET /api/v1/time_zones` | Time zones to pick from |
 
 ## tournaments
 
@@ -644,10 +670,15 @@ Users.
 | `create_current_user_avatar_upload_url(params)` | `POST /api/v1/me/avatar/upload_url` | Request an avatar upload ticket |
 | `delete_current_user(params)` | `DELETE /api/v1/me` | Delete current user |
 | `get_current_user()` | `GET /api/v1/me` | Return current user info |
+| `get_current_user_avatar_icon()` | `GET /api/v1/me/avatar/icon` | What the avatar picker shows lit |
 | `get_user(id)` | `GET /api/v1/users/{id}` | Get a user by id |
+| `list_avatar_icons()` | `GET /api/v1/avatar_icons` | The icons and colours an avatar is picked from |
+| `pick_current_user_avatar_icon(params)` | `POST /api/v1/me/avatar/icon` | Make one of the site's icons the avatar |
+| `request_current_user_email_change(params)` | `POST /api/v1/me/email` | Ask to change the account's email |
 | `search_users(options)` | `GET /api/v1/users` | Search users by id, username, or display_name |
 | `set_current_user_avatar(params)` | `POST /api/v1/me/avatar` | Confirm an uploaded avatar |
 | `update_current_user_display_name(params)` | `PATCH /api/v1/me/display_name` | Update current user's display name |
 | `update_current_user_password(params)` | `PATCH /api/v1/me/password` | Update current user password |
+| `update_current_user_preference(params)` | `PUT /api/v1/me/preferences` | Set one of the current user's preferences |
 | `update_current_user_username(params)` | `PATCH /api/v1/me/username` | Update current user's username |
 | `user_stats()` | `GET /api/v1/users/stats` | Player counts |

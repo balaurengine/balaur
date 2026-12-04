@@ -162,10 +162,10 @@ fn writable_list(state: &mut editor::State) -> selftest::WritableList? {
                 if util::map_or_empty(spec["of"])["type"].as_str() != "string" {
                     continue;
                 }
-                // Not the camera's frame passes: the schema says `string`,
-                // but a name the engine does not own is a material asset, so
-                // `one`/`two` make the renderer log every frame after.
-                if property == "post" {
+                // Not the camera's frame passes, whose names are material
+                // assets, nor a widget's classes, which `[ui] classes` declares:
+                // the schema says `string`, but any other word logs an error.
+                if property == "post" || property == "classes" {
                     continue;
                 }
                 shell::choose(state, index);

@@ -1,6 +1,18 @@
 // Written by clients/sdkgen (balaur) from the OpenAPI document.
 // Do not edit; edit the generator or the spec and run
 // clients/generate_balaur.sh.
+use addons::gamend::models::group_invite_link_preview_response;
+use addons::gamend::models::group_invite_link_response;
+use addons::gamend::models::group_invite_outcome_response;
+use addons::gamend::models::group_invite_page;
+use addons::gamend::models::group_join_request_page;
+use addons::gamend::models::group_join_request_response;
+use addons::gamend::models::group_member_page;
+use addons::gamend::models::group_member_response;
+use addons::gamend::models::group_page;
+use addons::gamend::models::group_response;
+use addons::gamend::models::ok_response;
+use addons::gamend::models::upload_ticket_response;
 
 // Groups: one function per operation, `groups::<name>` once a
 // script says `use addons::gamend::groups;`.
@@ -14,18 +26,6 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
-use addons::gamend::models::group_invite_link_preview_response;
-use addons::gamend::models::group_invite_link_response;
-use addons::gamend::models::group_invite_outcome_response;
-use addons::gamend::models::group_invite_page;
-use addons::gamend::models::group_join_request_page;
-use addons::gamend::models::group_join_request_response;
-use addons::gamend::models::group_member_page;
-use addons::gamend::models::group_member_response;
-use addons::gamend::models::group_page;
-use addons::gamend::models::group_response;
-use addons::gamend::models::ok_response;
-use addons::gamend::models::upload_ticket_response;
 
 /// Accept a group invitation
 /// `POST /api/v1/groups/invitations/{invite_id}/accept`

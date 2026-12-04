@@ -1,6 +1,14 @@
 // Written by clients/sdkgen (balaur) from the OpenAPI document.
 // Do not edit; edit the generator or the spec and run
 // clients/generate_balaur.sh.
+use addons::gamend::models::chat_message_page;
+use addons::gamend::models::chat_message_response;
+use addons::gamend::models::chat_mute_record_page;
+use addons::gamend::models::chat_mute_record_response;
+use addons::gamend::models::chat_read_cursor_response;
+use addons::gamend::models::chat_unread_response;
+use addons::gamend::models::deleted_count_response;
+use addons::gamend::models::ok_response;
 
 // Chat: one function per operation, `chat::<name>` once a
 // script says `use addons::gamend::chat;`.
@@ -14,14 +22,6 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
-use addons::gamend::models::chat_message_page;
-use addons::gamend::models::chat_message_response;
-use addons::gamend::models::chat_mute_record_page;
-use addons::gamend::models::chat_mute_record_response;
-use addons::gamend::models::chat_read_cursor_response;
-use addons::gamend::models::chat_unread_response;
-use addons::gamend::models::deleted_count_response;
-use addons::gamend::models::ok_response;
 
 /// Get unread message count
 /// `GET /api/v1/chat/unread`

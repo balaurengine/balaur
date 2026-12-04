@@ -16,7 +16,7 @@ use balaur_core::components::derived::{self, Component, Written};
 use balaur_core::hecs::Entity;
 use balaur_core::{Engine, entity_of};
 use balaur_plugin::Registry;
-use balaur_script::{Module, NodeId};
+use balaur_script::{Effect, Module, NodeId};
 
 use crate::dim2::PhysicsState2d;
 use crate::properties::{
@@ -1142,12 +1142,14 @@ pub(crate) fn install_softbody_api_2d(m: &mut Module<Engine>) {
         with_family_2d(eng, node, |bodies| {
             Ok(bodies.iter().map(|b| b.volume()).sum::<f32>())
         })
-    });
+    })
+    .effect(Effect::Reads);
     m.function(SOFTBODY_REST_AREA, |eng: &Engine, node: NodeId| {
         with_family_2d(eng, node, |bodies| {
             Ok(bodies.iter().map(|b| b.rest_volume()).sum::<f32>())
         })
-    });
+    })
+    .effect(Effect::Reads);
     m.function(
         w::functions::SOFTBODY_WORLD_CENTER_OF_MASS,
         |eng: &Engine, node: NodeId| {
@@ -1162,7 +1164,8 @@ pub(crate) fn install_softbody_api_2d(m: &mut Module<Engine>) {
                 Ok(balaur_script::Value::Vec2(scalar::a2(center)))
             })
         },
-    );
+    )
+    .effect(Effect::Reads);
 
     install_runtime_2d(m);
 }

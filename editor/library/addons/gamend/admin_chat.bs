@@ -1,6 +1,16 @@
 // Written by clients/sdkgen (balaur) from the OpenAPI document.
 // Do not edit; edit the generator or the spec and run
 // clients/generate_balaur.sh.
+use addons::gamend::models::chat_filter_languages_response;
+use addons::gamend::models::chat_filter_test_response;
+use addons::gamend::models::chat_filter_word_page;
+use addons::gamend::models::chat_filter_word_response;
+use addons::gamend::models::chat_message_page;
+use addons::gamend::models::chat_report_page;
+use addons::gamend::models::chat_report_response;
+use addons::gamend::models::deleted_count_response;
+use addons::gamend::models::imported_count_response;
+use addons::gamend::models::ok_response;
 
 // Admin – Chat: one function per operation, `admin_chat::<name>` once a
 // script says `use addons::gamend::admin_chat;`.
@@ -14,16 +24,6 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
-use addons::gamend::models::chat_filter_languages_response;
-use addons::gamend::models::chat_filter_test_response;
-use addons::gamend::models::chat_filter_word_page;
-use addons::gamend::models::chat_filter_word_response;
-use addons::gamend::models::chat_message_page;
-use addons::gamend::models::chat_report_page;
-use addons::gamend::models::chat_report_response;
-use addons::gamend::models::deleted_count_response;
-use addons::gamend::models::imported_count_response;
-use addons::gamend::models::ok_response;
 
 /// Add a blocklist word (admin)
 /// `POST /api/v1/admin/chat/filter_words`

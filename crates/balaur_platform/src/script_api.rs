@@ -4,7 +4,7 @@
 use anyhow::anyhow;
 use balaur_core::Engine;
 use balaur_core::handler::opt;
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 
 use crate::vocabulary::keys as k;
 use crate::{
@@ -131,33 +131,39 @@ fn install_platform_reads(m: &mut Module<Engine>) {
                 .backend_name()
                 .into(),
         ))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(PLAYER, |eng: &Engine, ()| {
         let state = eng.resource::<PlatformState>();
         let state = state.borrow();
         Ok(state.player().map_or(Value::Nil, player_value))
-    });
+    })
+    .effect(Effect::Reads);
 }
 
 /// Signing in, and saying what the player is doing.
 fn install_platform_session(m: &mut Module<Engine>) {
     m.function(SIGN_IN, |eng: &Engine, ()| {
         Ok(start_call(eng, Call::SignIn))
-    });
+    })
+    .effect(Effect::External);
     m.function(IDENTITY, |eng: &Engine, ()| {
         Ok(start_call(eng, Call::Identity))
-    });
+    })
+    .effect(Effect::External);
     m.function(SET_PRESENCE, |eng: &Engine, presence: Value| {
         let text = text(Some(&presence), "what the player is doing")?;
         Ok(start_call(eng, Call::SetPresence { text }))
-    });
+    })
+    .effect(Effect::External);
 }
 
 fn install_platform_achievements(m: &mut Module<Engine>) {
     m.function(UNLOCK, |eng: &Engine, achievement: Value| {
         let achievement = text(Some(&achievement), "an achievement id")?;
         Ok(start_call(eng, Call::Unlock { achievement }))
-    });
+    })
+    .effect(Effect::External);
     m.function(
         PROGRESS,
         |eng: &Engine, (achievement, percent): (Value, Value)| {
@@ -171,7 +177,8 @@ fn install_platform_achievements(m: &mut Module<Engine>) {
                 },
             ))
         },
-    );
+    )
+    .effect(Effect::External);
 }
 
 fn install_platform_leaderboards(m: &mut Module<Engine>) {
@@ -183,7 +190,8 @@ fn install_platform_leaderboards(m: &mut Module<Engine>) {
             let score = number(Some(&score), "a score")? as i64;
             Ok(start_call(eng, Call::SubmitScore { board, score }))
         },
-    );
+    )
+    .effect(Effect::External);
     m.function(
         kind::SCORES,
         |eng: &Engine, (board, opts): (Value, Option<Value>)| {
@@ -212,19 +220,22 @@ fn install_platform_leaderboards(m: &mut Module<Engine>) {
                 },
             ))
         },
-    );
+    )
+    .effect(Effect::External);
 }
 
 fn install_platform_cloud(m: &mut Module<Engine>) {
     m.function(CLOUD_READ, |eng: &Engine, key: Value| {
         let key = text(Some(&key), "a key")?;
         Ok(start_call(eng, Call::CloudRead { key }))
-    });
+    })
+    .effect(Effect::External);
     m.function(CLOUD_WRITE, |eng: &Engine, (key, value): (Value, Value)| {
         let key = text(Some(&key), "a key")?;
         let value = text(Some(&value), "a value")?;
         Ok(start_call(eng, Call::CloudWrite { key, value }))
-    });
+    })
+    .effect(Effect::External);
 }
 
 /// A provider's sign-in page in the OS's own sheet, and shutting it.
@@ -265,7 +276,8 @@ fn install_web_sign_in(m: &mut Module<Engine>) {
             };
             Ok(start_call(eng, Call::WebSignIn { url, scheme }))
         },
-    );
+    )
+    .effect(Effect::External);
     m.constant("PAGE_NONE", Value::Str(PAGE_NONE.into()));
     m.constant("PAGE_OPEN", Value::Str(PAGE_OPEN.into()));
     m.function(WEB_SIGN_IN_STATE, |eng: &Engine, ()| {
@@ -275,11 +287,13 @@ fn install_web_sign_in(m: &mut Module<Engine>) {
                 .web_sign_in_state()
                 .into(),
         ))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(CLOSE_WEB_SIGN_IN, |eng: &Engine, ()| {
         eng.resource::<PlatformState>()
             .borrow_mut()
             .close_web_sign_in(eng);
         Ok(())
-    });
+    })
+    .effect(Effect::External);
 }

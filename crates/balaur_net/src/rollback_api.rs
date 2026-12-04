@@ -4,7 +4,7 @@
 //! is this player doing on the tick being simulated, and is this tick one the
 //! engine is running for the second time.
 
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 
 use balaur_core::engine::Engine;
 
@@ -34,8 +34,10 @@ pub fn install_rollback_api(m: &mut Module<Engine>) {
             return Ok(Value::Nil);
         };
         Ok(balaur_core::rollback::input(eng, player).unwrap_or(Value::Nil))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(IS_RESIMULATING, |eng: &Engine, (): ()| {
         Ok(Value::Bool(balaur_core::rollback::is_resimulating(eng)))
-    });
+    })
+    .effect(Effect::Reads);
 }

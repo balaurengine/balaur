@@ -17,7 +17,7 @@ use balaur_core::components::derived::Component;
 use balaur_core::hecs::Entity;
 use balaur_core::{Engine, Transform, entity_of};
 use balaur_plugin::Registry;
-use balaur_script::{Module, NodeId, Value};
+use balaur_script::{Effect, Module, NodeId, Value};
 
 use crate::dim2::PhysicsState2d;
 use crate::properties::{ExcludeKind, LengthMode, NodePath};
@@ -244,7 +244,8 @@ pub(crate) fn install_character2d_api(m: &mut Module<Engine>) {
             let offset = scalar::vec2_arg("an offset", &offset)?;
             move_character(eng, entity_of(node)?, offset)
         },
-    );
+    )
+    .effect(Effect::Changes);
 }
 
 /// `character2d`: what was asked, held on the node; rapier keeps no character

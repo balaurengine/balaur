@@ -1,6 +1,8 @@
 // Written by clients/sdkgen (balaur) from the OpenAPI document.
 // Do not edit; edit the generator or the spec and run
 // clients/generate_balaur.sh.
+use addons::gamend::models::push_token_page;
+use addons::gamend::models::push_token_response;
 
 // Push: one function per operation, `push_tokens::<name>` once a
 // script says `use addons::gamend::push_tokens;`.
@@ -14,8 +16,6 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
-use addons::gamend::models::push_token_page;
-use addons::gamend::models::push_token_response;
 
 /// Unregister one of the current user's devices
 /// `DELETE /api/v1/me/push_tokens/{id}`

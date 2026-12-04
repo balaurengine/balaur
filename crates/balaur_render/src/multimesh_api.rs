@@ -6,7 +6,7 @@ use anyhow::{Result, anyhow, bail};
 use balaur_core::Engine;
 use balaur_core::components::as_f64;
 use balaur_core::entity_of;
-use balaur_script::{Module, NodeId, Value};
+use balaur_script::{Effect, Module, NodeId, Value};
 use glamx::{Affine2, Affine3A, Mat4};
 
 use crate::multimesh::{Instance, MAX_INSTANCES, MULTIMESH_2D, MULTIMESH_3D, MultiMesh};
@@ -193,7 +193,8 @@ pub(crate) fn install_multimesh_api(m: &mut Module<Engine>, handle: &Handle) {
                 place(&mut multimesh.instances[at], &transform)
             })
         },
-    );
+    )
+    .effect(Effect::Draws);
     m.function(
         INSTANCE_REGION,
         |eng: &Engine, (node, index): (NodeId, i64)| {
@@ -209,7 +210,8 @@ pub(crate) fn install_multimesh_api(m: &mut Module<Engine>, handle: &Handle) {
                     }))
             })
         },
-    );
+    )
+    .effect(Effect::Reads);
     m.function(
         INSTANCE_TRANSFORM,
         |eng: &Engine, (node, index): (NodeId, i64)| {
@@ -218,7 +220,8 @@ pub(crate) fn install_multimesh_api(m: &mut Module<Engine>, handle: &Handle) {
                 Ok(transform_of(&multimesh.instances[at], multimesh.flat))
             })
         },
-    );
+    )
+    .effect(Effect::Reads);
     m.function(
         SET_INSTANCE_COLOR,
         |eng: &Engine, (node, index, color): (NodeId, i64, Value)| {
@@ -229,7 +232,8 @@ pub(crate) fn install_multimesh_api(m: &mut Module<Engine>, handle: &Handle) {
                 Ok(())
             })
         },
-    );
+    )
+    .effect(Effect::Draws);
     m.function(
         INSTANCE_COLOR,
         |eng: &Engine, (node, index): (NodeId, i64)| {
@@ -238,7 +242,8 @@ pub(crate) fn install_multimesh_api(m: &mut Module<Engine>, handle: &Handle) {
                 Ok(Value::Color(multimesh.instances[at].color))
             })
         },
-    );
+    )
+    .effect(Effect::Reads);
     m.function(
         SET_INSTANCE_CUSTOM_DATA,
         |eng: &Engine, (node, index, data): (NodeId, i64, Value)| {
@@ -249,7 +254,8 @@ pub(crate) fn install_multimesh_api(m: &mut Module<Engine>, handle: &Handle) {
                 Ok(())
             })
         },
-    );
+    )
+    .effect(Effect::Draws);
     m.function(
         INSTANCE_CUSTOM_DATA,
         |eng: &Engine, (node, index): (NodeId, i64)| {
@@ -258,7 +264,8 @@ pub(crate) fn install_multimesh_api(m: &mut Module<Engine>, handle: &Handle) {
                 Ok(Value::Color(multimesh.instances[at].custom))
             })
         },
-    );
+    )
+    .effect(Effect::Reads);
 }
 
 /// The counts, and every instance at once as a list.
@@ -281,12 +288,14 @@ pub(crate) fn install_multimesh_list_api(m: &mut Module<Engine>, handle: &Handle
                 Ok(())
             })
         },
-    );
+    )
+    .effect(Effect::Draws);
     m.function(INSTANCE_COUNT, |eng: &Engine, node: NodeId| {
         with_multimesh(eng, node, |multimesh| {
             Ok(i64::try_from(multimesh.instances.len()).unwrap_or(i64::MAX))
         })
-    });
+    })
+    .effect(Effect::Reads);
     m.function(
         SET_VISIBLE_INSTANCE_COUNT,
         |eng: &Engine, (node, count): (NodeId, i64)| {
@@ -295,17 +304,20 @@ pub(crate) fn install_multimesh_list_api(m: &mut Module<Engine>, handle: &Handle
                 Ok(())
             })
         },
-    );
+    )
+    .effect(Effect::Draws);
     m.function(k::VISIBLE_INSTANCE_COUNT, |eng: &Engine, node: NodeId| {
         with_multimesh(eng, node, |multimesh| Ok(multimesh.visible_instance_count))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(INSTANCES, |eng: &Engine, node: NodeId| {
         with_multimesh(eng, node, |multimesh| {
             Ok(Value::List(
                 multimesh.instances.iter().map(instance_value).collect(),
             ))
         })
-    });
+    })
+    .effect(Effect::Reads);
     m.function(
         SET_INSTANCES,
         |eng: &Engine, (node, list): (NodeId, Value)| {
@@ -325,5 +337,6 @@ pub(crate) fn install_multimesh_list_api(m: &mut Module<Engine>, handle: &Handle
                 Ok(())
             })
         },
-    );
+    )
+    .effect(Effect::Draws);
 }

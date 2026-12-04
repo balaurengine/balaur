@@ -1,6 +1,13 @@
 // Written by clients/sdkgen (balaur) from the OpenAPI document.
 // Do not edit; edit the generator or the spec and run
 // clients/generate_balaur.sh.
+use addons::gamend::models::entitlement_page;
+use addons::gamend::models::payment_catalog_entry_page;
+use addons::gamend::models::payment_webhook_receipt_response;
+use addons::gamend::models::purchase_response;
+use addons::gamend::models::purchase_validation_response;
+use addons::gamend::models::steam_checkout_response;
+use addons::gamend::models::stripe_checkout_response;
 
 // Payments: one function per operation, `payments::<name>` once a
 // script says `use addons::gamend::payments;`.
@@ -14,13 +21,6 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
-use addons::gamend::models::entitlement_page;
-use addons::gamend::models::payment_catalog_entry_page;
-use addons::gamend::models::payment_webhook_receipt_response;
-use addons::gamend::models::purchase_response;
-use addons::gamend::models::purchase_validation_response;
-use addons::gamend::models::steam_checkout_response;
-use addons::gamend::models::stripe_checkout_response;
 
 /// Receive App Store Server Notification v2 events
 /// `POST /api/v1/payments/webhooks/apple`

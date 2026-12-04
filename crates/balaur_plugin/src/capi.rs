@@ -50,7 +50,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use anyhow::{Result, bail};
 use balaur_core::Engine;
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 
 use crate::{Plugin, Registry};
 
@@ -274,10 +274,13 @@ unsafe extern "C" fn module_function(
             return;
         };
         let user = UserData(user);
-        module.function_raw(
-            name,
-            Box::new(move |_engine, args| invoke(function, user, args)),
-        );
+        // A C function is never handed the engine, so it cannot reach the scene.
+        module
+            .function_raw(
+                name,
+                Box::new(move |_engine, args| invoke(function, user, args)),
+            )
+            .effect(Effect::External);
     }));
 }
 

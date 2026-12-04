@@ -12,7 +12,7 @@ use std::rc::Rc;
 
 use anyhow::{Result, anyhow};
 use balaur_core::Engine;
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 
 use crate::vocabulary::words::services;
 use crate::{PlatformState, kind};
@@ -201,5 +201,6 @@ pub(crate) fn install(m: &mut Module<Engine>) {
             ));
         };
         Ok(Value::Bool(is_available(eng, Service::parse(&word)?)))
-    });
+    })
+    .effect(Effect::Reads);
 }

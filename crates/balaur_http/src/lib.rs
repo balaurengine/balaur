@@ -17,7 +17,7 @@ use anyhow::{Result, anyhow};
 use balaur_core::handler::{bytes_of, headers_of, id_value, opt};
 use balaur_core::replay::ExternalIo;
 use balaur_core::{DetHashMap, Engine, Stage};
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 
 const BODY: &str = "body";
 const BODY_BYTES: &str = "body_bytes";
@@ -681,12 +681,14 @@ fn install_http_api(m: &mut Module<Engine>) {
     m.function(IN_FLIGHT, |eng: &Engine, ()| {
         let count = eng.resource::<HttpState>().borrow().in_flight();
         Ok(Value::Int(i64::try_from(count).unwrap_or(i64::MAX)))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(CANCEL, |eng: &Engine, request: i64| {
         let state = eng.resource::<HttpState>();
         let cancelled = u64::try_from(request).is_ok_and(|id| state.borrow_mut().cancel(id));
         Ok(Value::Bool(cancelled))
-    });
+    })
+    .effect(Effect::External);
     // An HTTP error status is a response, not an error. The returned id is a
     // token to suspend on.
     m.function(
@@ -703,7 +705,8 @@ fn install_http_api(m: &mut Module<Engine>) {
                 .request(eng, id, call);
             Ok(id_value(id))
         },
-    );
+    )
+    .effect(Effect::External);
 }
 
 #[cfg(test)]

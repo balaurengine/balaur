@@ -4,7 +4,7 @@
 
 use anyhow::Result;
 use balaur::{Engine, Stage};
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 use serde::{Deserialize, Serialize};
 
 use crate::jobs::{Reported, Reporting, pump};
@@ -146,20 +146,23 @@ fn install_forge_api(m: &mut Module<Engine>) {
             "Copy `owner/name` at its default branch into a new folder under `parent`, with its dependencies fetched, on a thread: the project manager's Open a copy. `forge_event` hears `{ kind: \"copied\", path }` or `failed` with `job: \"copy\"`.",
         ),
     ]);
-    m.function(URL, |_: &Engine, ()| Ok(Value::Str(url())));
+    m.function(URL, |_: &Engine, ()| Ok(Value::Str(url())))
+        .effect(Effect::Reads);
     m.function(SEARCH, |eng: &Engine, (query, tag): (String, String)| {
         Ok(run(eng, SEARCH, move || {
             Ok(ForgeEvent::Listed {
                 rows: search(&query, &tag)?,
             })
         }))
-    });
+    })
+    .effect(Effect::External);
     m.function(ADD, |eng: &Engine, (game, project): (String, String)| {
         Ok(run(eng, ADD, move || {
             let alias = add(&game, &project)?;
             Ok(ForgeEvent::Fetched { alias })
         }))
-    });
+    })
+    .effect(Effect::External);
     m.function(FETCH, |eng: &Engine, (game, update): (String, bool)| {
         Ok(run(eng, FETCH, move || {
             fetch(&game, update)?;
@@ -167,14 +170,16 @@ fn install_forge_api(m: &mut Module<Engine>) {
                 alias: String::new(),
             })
         }))
-    });
+    })
+    .effect(Effect::External);
     m.function(COPY, |eng: &Engine, (project, parent): (String, String)| {
         Ok(run(eng, COPY, move || {
             Ok(ForgeEvent::Copied {
                 path: copy(&project, &parent)?,
             })
         }))
-    });
+    })
+    .effect(Effect::External);
 }
 
 /// `work` on a thread, its answer or its error reported; false while a

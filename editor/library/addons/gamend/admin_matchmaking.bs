@@ -1,6 +1,9 @@
 // Written by clients/sdkgen (balaur) from the OpenAPI document.
 // Do not edit; edit the generator or the spec and run
 // clients/generate_balaur.sh.
+use addons::gamend::models::admin_matchmaking_stats_response;
+use addons::gamend::models::admin_matchmaking_ticket_page;
+use addons::gamend::models::admin_matchmaking_ticket_response;
 
 // Admin – Matchmaking: one function per operation, `admin_matchmaking::<name>` once a
 // script says `use addons::gamend::admin_matchmaking;`.
@@ -14,9 +17,6 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
-use addons::gamend::models::admin_matchmaking_stats_response;
-use addons::gamend::models::admin_matchmaking_ticket_page;
-use addons::gamend::models::admin_matchmaking_ticket_response;
 
 /// Cancel a matchmaking ticket (admin)
 /// `DELETE /api/v1/admin/matchmaking/tickets/{id}`

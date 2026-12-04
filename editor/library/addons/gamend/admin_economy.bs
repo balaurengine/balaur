@@ -1,6 +1,11 @@
 // Written by clients/sdkgen (balaur) from the OpenAPI document.
 // Do not edit; edit the generator or the spec and run
 // clients/generate_balaur.sh.
+use addons::gamend::models::admin_inventory_item_page;
+use addons::gamend::models::admin_ledger_entry_page;
+use addons::gamend::models::admin_wallet_page;
+use addons::gamend::models::item_quantity_response;
+use addons::gamend::models::wallet_balance_response;
 
 // Admin – Economy: one function per operation, `admin_economy::<name>` once a
 // script says `use addons::gamend::admin_economy;`.
@@ -14,11 +19,6 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
-use addons::gamend::models::admin_inventory_item_page;
-use addons::gamend::models::admin_ledger_entry_page;
-use addons::gamend::models::admin_wallet_page;
-use addons::gamend::models::item_quantity_response;
-use addons::gamend::models::wallet_balance_response;
 
 /// Consume items from a user (admin)
 /// `POST /api/v1/admin/economy/consume_item`

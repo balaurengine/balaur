@@ -11,6 +11,8 @@ pub class Service {
     /// The server and the hook plugin `configure` named; empty takes `[gamend]`'s.
     internal url: str,
     internal plugin: str,
+    /// The language the player reads in, sent as `accept-language`; empty sends none.
+    internal language: str,
     /// The session a sign-in opened, a map; `{}` or nil when signed out.
     internal session: any,
     /// This run's id, empty until the clock is read.
@@ -32,9 +34,19 @@ pub class Service {
     internal network: str,
     /// Every user this client has seen, by id.
     internal roster: any,
-    /// What `log_sink.bs` last reported, and whether the dock asked it to flush.
+    /// What `log_sink.bs` last reported (in the editor), and its node, which
+    /// the dock asks to flush.
     internal logs: any,
-    internal flush: bool,
+    internal log_sink: Node,
+    /// The server's client log policy, `{ enabled, level, categories }`; nil
+    /// until it answers.
+    internal log_policy: any,
+    /// Events said (`logs::event`) that the sink has not read yet.
+    internal log_events: any,
+    /// What the game says about its run (`logs::describe`), and the screen it
+    /// shows (`logs::at_screen`).
+    internal described: any,
+    internal screen: str,
     /// The activity log's rows by their place in the ring, the first `clear`
     /// left, and how many were ever kept.
     internal activity: any,

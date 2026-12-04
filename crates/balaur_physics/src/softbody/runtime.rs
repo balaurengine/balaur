@@ -251,7 +251,7 @@ macro_rules! runtime_api {
                         .sum();
                     Ok(i64::try_from(total).unwrap_or(i64::MAX))
                 })
-            });
+            }).effect(balaur_script::Effect::Reads);
             m.function("softbody_particle", |eng: &Engine, (node, index): (NodeId, i64)| {
                 use crate::vocabulary::keys as k;
                 on_element(eng, node, PARTICLES, index, |body, i| {
@@ -271,19 +271,19 @@ macro_rules! runtime_api {
                         (k::ON_SURFACE, Value::Bool(p.is_on_surface())),
                     ]))
                 })
-            });
+            }).effect(balaur_script::Effect::Reads);
             m.function("pin_particle", |eng: &Engine, (node, index): (NodeId, i64)| {
                 on_element(eng, node, PARTICLES, index, |body, i| {
                     body.set_particle_pinned(i, true);
                     Ok(())
                 })
-            });
+            }).effect(balaur_script::Effect::Changes);
             m.function("unpin_particle", |eng: &Engine, (node, index): (NodeId, i64)| {
                 on_element(eng, node, PARTICLES, index, |body, i| {
                     body.set_particle_pinned(i, false);
                     Ok(())
                 })
-            });
+            }).effect(balaur_script::Effect::Changes);
             m.function(
                 "set_particle_target",
                 |eng: &Engine, (node, index, target): (NodeId, i64, Value)| {
@@ -294,7 +294,7 @@ macro_rules! runtime_api {
                         Ok(())
                     })
                 },
-            );
+            ).effect(balaur_script::Effect::Changes);
             // Read back as `particle(i).position`, with the rest of the particle.
             m.function(
                 "set_particle_position",
@@ -305,7 +305,7 @@ macro_rules! runtime_api {
                         Ok(())
                     })
                 },
-            );
+            ).effect(balaur_script::Effect::Changes);
             // Read back as `particle(i).velocity`.
             m.function(
                 "set_particle_velocity",
@@ -316,7 +316,7 @@ macro_rules! runtime_api {
                         Ok(())
                     })
                 },
-            );
+            ).effect(balaur_script::Effect::Changes);
             m.function(
                 "set_particle_damaged",
                 |eng: &Engine, (node, index, damaged): (NodeId, i64, bool)| {
@@ -325,7 +325,7 @@ macro_rules! runtime_api {
                         Ok(())
                     })
                 },
-            );
+            ).effect(balaur_script::Effect::Changes);
         }
 
         // A body tied to rigid bodies, and pushed by forces and impulses.
@@ -350,10 +350,10 @@ macro_rules! runtime_api {
                         Ok(())
                     })
                 },
-            );
+            ).effect(balaur_script::Effect::Changes);
             m.function("detach_particle", |eng: &Engine, (node, index): (NodeId, i64)| {
                 on_element(eng, node, PARTICLES, index, |body, i| Ok(body.detach_particle(i)))
-            });
+            }).effect(balaur_script::Effect::Changes);
             m.function("softbody_attachments", |eng: &Engine, node: NodeId| {
                 use crate::vocabulary::keys as k;
                 let owners: Vec<(crate::$rapier::prelude::RigidBodyHandle, u64)> = {
@@ -378,11 +378,11 @@ macro_rules! runtime_api {
                         })
                         .collect()
                 })
-            });
+            }).effect(balaur_script::Effect::Reads);
             m.function("add_softbody_force", |eng: &Engine, (node, force): (NodeId, Value)| {
                 let force = $vector(vector_arg::<$N>(&force)?);
                 on_every(eng, node, |body| body.add_force(force, true))
-            });
+            }).effect(balaur_script::Effect::Changes);
             m.function(
                 "add_particle_force",
                 |eng: &Engine, (node, index, force): (NodeId, i64, Value)| {
@@ -392,17 +392,17 @@ macro_rules! runtime_api {
                         Ok(())
                     })
                 },
-            );
+            ).effect(balaur_script::Effect::Changes);
             m.function("reset_softbody_forces", |eng: &Engine, node: NodeId| {
                 on_every(eng, node, |body| body.reset_forces(true))
-            });
+            }).effect(balaur_script::Effect::Changes);
             m.function(
                 "apply_softbody_impulse",
                 |eng: &Engine, (node, impulse): (NodeId, Value)| {
                     let impulse = $vector(vector_arg::<$N>(&impulse)?);
                     on_every(eng, node, |body| body.apply_impulse(impulse, true))
                 },
-            );
+            ).effect(balaur_script::Effect::Changes);
             m.function(
                 "apply_particle_impulse",
                 |eng: &Engine, (node, index, impulse): (NodeId, i64, Value)| {
@@ -412,7 +412,7 @@ macro_rules! runtime_api {
                         Ok(())
                     })
                 },
-            );
+            ).effect(balaur_script::Effect::Changes);
             m.function(
                 "apply_softbody_impulse_at_point",
                 |eng: &Engine, (node, impulse, point, radius): (NodeId, Value, Value, f32)| {
@@ -420,14 +420,14 @@ macro_rules! runtime_api {
                     let point = $vector(vector_arg::<$N>(&point)?);
                     on_every(eng, node, |body| body.apply_impulse_at_point(impulse, point, radius, true))
                 },
-            );
+            ).effect(balaur_script::Effect::Changes);
             m.function(
                 "apply_softbody_radial_impulse",
                 |eng: &Engine, (node, center, magnitude, radius): (NodeId, Value, f32, f32)| {
                     let center = $vector(vector_arg::<$N>(&center)?);
                     on_every(eng, node, |body| body.apply_radial_impulse(center, magnitude, radius, true))
                 },
-            );
+            ).effect(balaur_script::Effect::Changes);
         }
 
         // What the edges carry, and whether the body rests.
@@ -439,12 +439,12 @@ macro_rules! runtime_api {
                 gather(eng, node, |_, body, offset| {
                     body.edges().iter().map(|edge| indices(edge.vertices, offset)).collect()
                 })
-            });
+            }).effect(balaur_script::Effect::Reads);
             m.function("softbody_stress", |eng: &Engine, node: NodeId| {
                 gather(eng, node, |_, body, _| {
                     body.edges().iter().map(|edge| Value::Num(f64::from(edge.stress()))).collect()
                 })
-            });
+            }).effect(balaur_script::Effect::Reads);
             m.function("is_softbody_sleeping", |eng: &Engine, node: NodeId| {
                 with(eng, node, |state, root| {
                     let set = &state.world.soft_bodies;
@@ -453,16 +453,16 @@ macro_rules! runtime_api {
                         .filter_map(|(piece, _)| set.get(*piece))
                         .all(Body::is_sleeping))
                 })
-            });
+            }).effect(balaur_script::Effect::Reads);
             m.function("wake_up_softbody", |eng: &Engine, node: NodeId| {
                 on_every(eng, node, Body::wake_up)
-            });
+            }).effect(balaur_script::Effect::Changes);
             m.function("softbody_effective_particle_radius", |eng: &Engine, node: NodeId| {
                 with(eng, node, |state, root| {
                     let body = state.world.soft_bodies.get(root).ok_or_else(gone)?;
                     Ok(body.particle_radius())
                 })
-            });
+            }).effect(balaur_script::Effect::Reads);
             m.function("softbody_total_mass", |eng: &Engine, node: NodeId| {
                 with(eng, node, |state, root| {
                     let set = &state.world.soft_bodies;
@@ -473,7 +473,7 @@ macro_rules! runtime_api {
                         .sum();
                     Ok(mass)
                 })
-            });
+            }).effect(balaur_script::Effect::Reads);
             m.function("softbody_contacts", |eng: &Engine, node: NodeId| {
                 use crate::vocabulary::keys as k;
                 with(eng, node, |state, root| {
@@ -500,7 +500,7 @@ macro_rules! runtime_api {
                         (k::VOLUMES, Value::List(volumes)),
                     ]))
                 })
-            });
+            }).effect(balaur_script::Effect::Reads);
         }
 
         // One edge, one cell, the boundary and the held volumes.
@@ -542,7 +542,7 @@ macro_rules! runtime_api {
                         (k::STRESS, number(edge.stress())),
                     ]))
                 })
-            });
+            }).effect(balaur_script::Effect::Reads);
         }
 
         // The boundary, the cells, the held volumes and the tear thresholds.
@@ -555,7 +555,7 @@ macro_rules! runtime_api {
                 gather(eng, node, |_, body, offset| {
                     body.cells().iter().map(|cell| indices(cell.vertices, offset)).collect()
                 })
-            });
+            }).effect(balaur_script::Effect::Reads);
             m.function("softbody_cell", |eng: &Engine, (node, index): (NodeId, i64)| {
                 with(eng, node, |state, root| {
                     let set = &state.world.soft_bodies;
@@ -577,12 +577,12 @@ macro_rules! runtime_api {
                         (k::PLASTIC_STRETCH, Value::List(rows)),
                     ]))
                 })
-            });
+            }).effect(balaur_script::Effect::Reads);
             m.function("softbody_boundary", |eng: &Engine, node: NodeId| {
                 gather(eng, node, |_, body, offset| {
                     body.boundary().iter().map(|element| indices(*element, offset)).collect()
                 })
-            });
+            }).effect(balaur_script::Effect::Reads);
             m.function("softbody_volume_pieces", |eng: &Engine, node: NodeId| {
                 gather(eng, node, |_, body, offset| {
                     body.volume_pieces()
@@ -601,7 +601,7 @@ macro_rules! runtime_api {
                         })
                         .collect()
                 })
-            });
+            }).effect(balaur_script::Effect::Reads);
             m.function(
                 "set_edge_tear_resistance",
                 |eng: &Engine, (node, index, resistance): (NodeId, i64, f32)| {
@@ -610,7 +610,7 @@ macro_rules! runtime_api {
                         Ok(())
                     })
                 },
-            );
+            ).effect(balaur_script::Effect::Changes);
             m.function(
                 "set_cell_tear_resistance",
                 |eng: &Engine, (node, index, resistance): (NodeId, i64, f32)| {
@@ -619,10 +619,10 @@ macro_rules! runtime_api {
                         Ok(())
                     })
                 },
-            );
+            ).effect(balaur_script::Effect::Changes);
             m.function("reset_plasticity", |eng: &Engine, node: NodeId| {
                 on_every(eng, node, Body::reset_plasticity)
-            });
+            }).effect(balaur_script::Effect::Changes);
         }
 
         // Tearing and cutting, marked for the next step or done at once.
@@ -636,13 +636,13 @@ macro_rules! runtime_api {
                     body.tear_edge(i);
                     Ok(())
                 })
-            });
+            }).effect(balaur_script::Effect::Changes);
             m.function("tear_cell", |eng: &Engine, (node, index): (NodeId, i64)| {
                 on_element(eng, node, CELLS, index, |body, i| {
                     body.tear_cell(i);
                     Ok(())
                 })
-            });
+            }).effect(balaur_script::Effect::Changes);
             m.function("has_pending_tears", |eng: &Engine, node: NodeId| {
                 with(eng, node, |state, root| {
                     let set = &state.world.soft_bodies;
@@ -651,7 +651,7 @@ macro_rules! runtime_api {
                         .filter_map(|(piece, _)| set.get(*piece))
                         .any(Body::has_pending_tears))
                 })
-            });
+            }).effect(balaur_script::Effect::Reads);
             m.function("softbody_crossing", |eng: &Engine, (node, edge): (NodeId, Value)| {
                 let blade = blade(&edge)?;
                 with(eng, node, |state, root| {
@@ -670,7 +670,7 @@ macro_rules! runtime_api {
                     }
                     Ok(table(vec![(k::EDGES, Value::List(edges)), (k::CELLS, Value::List(cells))]))
                 })
-            });
+            }).effect(balaur_script::Effect::Reads);
             m.function("cut_softbody", |eng: &Engine, (node, edge): (NodeId, Value)| {
                 let blade = blade(&edge)?;
                 let entity = balaur_core::entity_of(node)?;
@@ -684,7 +684,7 @@ macro_rules! runtime_api {
                     $stamp(&mut state.world, root, entity);
                     Ok(Value::List(out))
                 })
-            });
+            }).effect(balaur_script::Effect::Changes);
             m.function(
                 "tear_softbody",
                 |eng: &Engine, (node, edges, cells): (NodeId, Value, Value)| {
@@ -717,7 +717,7 @@ macro_rules! runtime_api {
                         Ok(Value::List(out))
                     })
                 },
-            );
+            ).effect(balaur_script::Effect::Changes);
         }
 
         /// What a tear or a cut did, in the script's terms: how many pieces,

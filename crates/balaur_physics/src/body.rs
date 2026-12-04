@@ -14,7 +14,7 @@ use balaur_core::components::derived::{Component, Written};
 use balaur_core::entity_of;
 use balaur_core::hecs::Entity;
 use balaur_plugin::Registry;
-use balaur_script::{Module, NodeId};
+use balaur_script::{Effect, Module, NodeId};
 
 use crate::collider::{apply_collider, authored_collider};
 use crate::properties::{Axis3d, BodyKind};
@@ -322,7 +322,8 @@ pub(crate) fn install_body_api(m: &mut Module<Engine>) {
                 state.world.bodies[handle].apply_impulse(impulse, true);
             })
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(
         words::functions::APPLY_IMPULSE_AT_POINT,
         |eng: &Engine,
@@ -333,7 +334,8 @@ pub(crate) fn install_body_api(m: &mut Module<Engine>) {
                 state.world.bodies[handle].apply_impulse_at_point(impulse, point, true);
             })
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(
         words::functions::APPLY_TORQUE_IMPULSE,
         |eng: &Engine, (node, impulse): (NodeId, balaur_script::Value)| {
@@ -342,12 +344,14 @@ pub(crate) fn install_body_api(m: &mut Module<Engine>) {
                 state.world.bodies[handle].apply_torque_impulse(impulse, true);
             })
         },
-    );
+    )
+    .effect(Effect::Changes);
     // Sensor pairs only: rapier's narrow phase reports an intersection only
     // when at least one of the two colliders is a sensor.
     m.function(words::functions::OVERLAPS, |eng: &Engine, node: NodeId| {
         overlaps_value(eng, node)
-    });
+    })
+    .effect(Effect::Reads);
 }
 
 /// The forces that move a body over time, and the world's own gravity.
@@ -386,7 +390,8 @@ fn install_step_force_api(m: &mut Module<Engine>) {
                 state.world.bodies[handle].apply_impulse(force * dt(), true);
             })
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(
         words::functions::APPLY_FORCE_AT_POINT,
         move |eng: &Engine,
@@ -397,7 +402,8 @@ fn install_step_force_api(m: &mut Module<Engine>) {
                 state.world.bodies[handle].apply_impulse_at_point(force * dt(), point, true);
             })
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(
         words::functions::APPLY_TORQUE,
         move |eng: &Engine, (node, torque): (NodeId, balaur_script::Value)| {
@@ -406,7 +412,8 @@ fn install_step_force_api(m: &mut Module<Engine>) {
                 state.world.bodies[handle].apply_torque_impulse(torque * dt(), true);
             })
         },
-    );
+    )
+    .effect(Effect::Changes);
 }
 
 pub(crate) fn install_force_api(m: &mut Module<Engine>) {
@@ -475,7 +482,8 @@ pub(crate) fn install_force_api(m: &mut Module<Engine>) {
                 state.world.bodies[handle].add_force(force, true);
             })
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(
         words::functions::ADD_CONSTANT_FORCE_AT_POINT,
         |eng: &Engine,
@@ -486,7 +494,8 @@ pub(crate) fn install_force_api(m: &mut Module<Engine>) {
                 state.world.bodies[handle].add_force_at_point(force, point, true);
             })
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(
         words::functions::ADD_CONSTANT_TORQUE,
         |eng: &Engine, (node, torque): (NodeId, balaur_script::Value)| {
@@ -495,7 +504,8 @@ pub(crate) fn install_force_api(m: &mut Module<Engine>) {
                 state.world.bodies[handle].add_torque(torque, true);
             })
         },
-    );
+    )
+    .effect(Effect::Changes);
 }
 
 /// What a body's forces currently are, and how to drop them.
@@ -516,7 +526,8 @@ pub(crate) fn install_force_reader_api(m: &mut Module<Engine>) {
                 body.add_force(force, true);
             })
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(
         words::functions::SET_CONSTANT_TORQUE,
         |eng: &Engine, (node, torque): (NodeId, balaur_script::Value)| {
@@ -527,7 +538,8 @@ pub(crate) fn install_force_reader_api(m: &mut Module<Engine>) {
                 body.add_torque(torque, true);
             })
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(
         words::functions::CONSTANT_FORCE,
         |eng: &Engine, node: NodeId| {
@@ -536,7 +548,8 @@ pub(crate) fn install_force_reader_api(m: &mut Module<Engine>) {
                 (f.x, f.y, f.z)
             })
         },
-    );
+    )
+    .effect(Effect::Reads);
     m.function(
         words::functions::CONSTANT_TORQUE,
         |eng: &Engine, node: NodeId| {
@@ -545,7 +558,8 @@ pub(crate) fn install_force_reader_api(m: &mut Module<Engine>) {
                 (t.x, t.y, t.z)
             })
         },
-    );
+    )
+    .effect(Effect::Reads);
     m.function(
         words::functions::SET_GRAVITY,
         |eng: &Engine, gravity: balaur_script::Value| {
@@ -554,17 +568,20 @@ pub(crate) fn install_force_reader_api(m: &mut Module<Engine>) {
             state.borrow_mut().world.gravity = gravity;
             Ok(())
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(words::functions::GRAVITY, |eng: &Engine, ()| {
         let state = eng.resource::<PhysicsState3d>();
         let g = state.borrow().world.gravity;
         Ok((g.x, g.y, g.z))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(words::functions::WAKE_ALL, |eng: &Engine, ()| {
         let state = eng.resource::<PhysicsState3d>();
         state.borrow_mut().world.wake_up_all(true);
         Ok(())
-    });
+    })
+    .effect(Effect::Changes);
 }
 
 /// Velocity, sleep, mass and the per-body tuning knobs — everything that asks
@@ -625,7 +642,8 @@ pub(crate) fn install_body_state_api(m: &mut Module<Engine>) {
                 state.world.bodies[handle].set_linvel(velocity, true);
             })
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(
         words::functions::LINEAR_VELOCITY,
         |eng: &Engine, node: NodeId| {
@@ -634,7 +652,8 @@ pub(crate) fn install_body_state_api(m: &mut Module<Engine>) {
                 (v.x, v.y, v.z)
             })
         },
-    );
+    )
+    .effect(Effect::Reads);
     m.function(
         words::functions::SET_ANGULAR_VELOCITY,
         |eng: &Engine, (node, velocity): (NodeId, balaur_script::Value)| {
@@ -643,7 +662,8 @@ pub(crate) fn install_body_state_api(m: &mut Module<Engine>) {
                 state.world.bodies[handle].set_angvel(velocity, true);
             })
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(
         words::functions::ANGULAR_VELOCITY,
         |eng: &Engine, node: NodeId| {
@@ -652,7 +672,8 @@ pub(crate) fn install_body_state_api(m: &mut Module<Engine>) {
                 (w.x, w.y, w.z)
             })
         },
-    );
+    )
+    .effect(Effect::Reads);
     m.function(
         words::functions::VELOCITY_AT_POINT,
         |eng: &Engine, (node, point): (NodeId, balaur_script::Value)| {
@@ -662,7 +683,8 @@ pub(crate) fn install_body_state_api(m: &mut Module<Engine>) {
                 (v.x, v.y, v.z)
             })
         },
-    );
+    )
+    .effect(Effect::Reads);
     install_body_readers(m);
 }
 
@@ -672,11 +694,13 @@ fn install_body_readers(m: &mut Module<Engine>) {
     m.function(
         words::functions::TOTAL_MASS,
         |eng: &Engine, node: NodeId| read_body(eng, entity_of(node)?, RigidBody::mass),
-    );
+    )
+    .effect(Effect::Reads);
     m.function(
         words::functions::KINETIC_ENERGY,
         |eng: &Engine, node: NodeId| read_body(eng, entity_of(node)?, RigidBody::kinetic_energy),
-    );
+    )
+    .effect(Effect::Reads);
     m.function(
         words::functions::POTENTIAL_ENERGY,
         |eng: &Engine, node: NodeId| {
@@ -689,10 +713,12 @@ fn install_body_readers(m: &mut Module<Engine>) {
                 body.gravitational_potential_energy(balaur_core::fixed_dt(), gravity)
             })
         },
-    );
+    )
+    .effect(Effect::Reads);
     m.function(words::functions::IS_MOVING, |eng: &Engine, node: NodeId| {
         read_body(eng, entity_of(node)?, |body| -> bool { body.is_moving() })
-    });
+    })
+    .effect(Effect::Reads);
     m.function(
         words::functions::EFFECTIVE_DOMINANCE,
         |eng: &Engine, node: NodeId| {
@@ -700,7 +726,8 @@ fn install_body_readers(m: &mut Module<Engine>) {
                 f32::from(body.effective_dominance_group())
             })
         },
-    );
+    )
+    .effect(Effect::Reads);
     // The step writes a dynamic body's pose into `Transform` every tick, so
     // assigning `node.position` on one is overwritten before it is seen. This
     // is the way to move one, and it says what it costs: the velocity goes.
@@ -744,33 +771,39 @@ pub(crate) fn install_body_pose_api(m: &mut Module<Engine>) {
             "How `teleport` turns the body as it moves it: Euler radians as `rotation_euler` reads them.",
         ),
     ]);
-    m.function(
-        words::functions::TELEPORT,
-        |eng: &Engine,
-         (node, position, opts): (NodeId, balaur_script::Value, Option<balaur_script::Value>)| {
-            let position = scalar::vec3_arg("a position", &position)?;
-            let entity = entity_of(node)?;
-            let opts = crate::vocabulary::Opts(opts.as_ref());
-            let turn = opts
-                .get(k::ROTATION)
-                .map(|_| opts.vec3(k::ROTATION, [0.0; 3]));
-            with_body(eng, entity, |state, handle| {
-                let body = &mut state.world.bodies[handle];
-                body.set_translation(position, true);
-                if let Some(turn) = turn {
-                    body.set_rotation(rotation_from_euler(turn), true);
-                }
-                body.set_linvel(scalar::Vector::ZERO, true);
-                body.set_angvel(scalar::Vector::ZERO, true);
-                // A query before the next step must see the new place.
-                state.queries_ready = false;
-            })?;
-            // Otherwise the frames after a respawn draw the character
-            // streaking from where it was to where it now is.
-            balaur_core::interpolate::reset(eng, entity);
-            Ok(())
-        },
-    );
+    m
+        .function(
+            words::functions::TELEPORT,
+            |eng: &Engine,
+             (node, position, opts): (
+                NodeId,
+                balaur_script::Value,
+                Option<balaur_script::Value>,
+            )| {
+                let position = scalar::vec3_arg("a position", &position)?;
+                let entity = entity_of(node)?;
+                let opts = crate::vocabulary::Opts(opts.as_ref());
+                let turn = opts
+                    .get(k::ROTATION)
+                    .map(|_| opts.vec3(k::ROTATION, [0.0; 3]));
+                with_body(eng, entity, |state, handle| {
+                    let body = &mut state.world.bodies[handle];
+                    body.set_translation(position, true);
+                    if let Some(turn) = turn {
+                        body.set_rotation(rotation_from_euler(turn), true);
+                    }
+                    body.set_linvel(scalar::Vector::ZERO, true);
+                    body.set_angvel(scalar::Vector::ZERO, true);
+                    // A query before the next step must see the new place.
+                    state.queries_ready = false;
+                })?;
+                // Otherwise the frames after a respawn draw the character
+                // streaking from where it was to where it now is.
+                balaur_core::interpolate::reset(eng, entity);
+                Ok(())
+            },
+        )
+        .effect(Effect::Changes);
     m.function(
         words::functions::PREDICT_POSITION,
         |eng: &Engine, (node, dt): (NodeId, f32)| {
@@ -778,7 +811,8 @@ pub(crate) fn install_body_pose_api(m: &mut Module<Engine>) {
                 pose_value(&body.predict_position_using_velocity(dt))
             })
         },
-    );
+    )
+    .effect(Effect::Reads);
     m.function(
         words::functions::PREDICT_POSITION_WITH_FORCES,
         |eng: &Engine, (node, dt): (NodeId, f32)| {
@@ -786,7 +820,8 @@ pub(crate) fn install_body_pose_api(m: &mut Module<Engine>) {
                 pose_value(&body.predict_position_using_velocity_and_forces(dt))
             })
         },
-    );
+    )
+    .effect(Effect::Reads);
     m.function(
         words::functions::NEXT_POSITION,
         |eng: &Engine, node: NodeId| {
@@ -794,7 +829,8 @@ pub(crate) fn install_body_pose_api(m: &mut Module<Engine>) {
                 pose_value(body.next_position())
             })
         },
-    );
+    )
+    .effect(Effect::Reads);
 }
 
 /// What a body weighs and how that mass is spread, as rapier totals it from
@@ -818,7 +854,8 @@ pub(crate) fn install_body_mass_api(m: &mut Module<Engine>) {
                 Value::Vec3(scalar::a3(body.center_of_mass()))
             })
         },
-    );
+    )
+    .effect(Effect::Reads);
     m.function(
         words::functions::LOCAL_CENTER_OF_MASS,
         |eng: &Engine, node: NodeId| {
@@ -826,7 +863,8 @@ pub(crate) fn install_body_mass_api(m: &mut Module<Engine>) {
                 Value::Vec3(scalar::a3(body.local_center_of_mass()))
             })
         },
-    );
+    )
+    .effect(Effect::Reads);
     m.function(
         words::functions::TOTAL_INERTIA,
         |eng: &Engine, node: NodeId| {
@@ -836,7 +874,8 @@ pub(crate) fn install_body_mass_api(m: &mut Module<Engine>) {
                 ))
             })
         },
-    );
+    )
+    .effect(Effect::Reads);
     m.function(TOTAL_INERTIA_ROTATION, |eng: &Engine, node: NodeId| {
         read_body(eng, entity_of(node)?, |body| {
             let frame = body
@@ -845,7 +884,8 @@ pub(crate) fn install_body_mass_api(m: &mut Module<Engine>) {
                 .principal_inertia_local_frame;
             Value::Vec3(euler_of(frame))
         })
-    });
+    })
+    .effect(Effect::Reads);
     m.function(
         words::functions::EFFECTIVE_MASS,
         |eng: &Engine, node: NodeId| {
@@ -853,7 +893,8 @@ pub(crate) fn install_body_mass_api(m: &mut Module<Engine>) {
                 Value::Vec3(scalar::a3(body.mass_properties().effective_mass()))
             })
         },
-    );
+    )
+    .effect(Effect::Reads);
     m.function(
         words::functions::EFFECTIVE_ANGULAR_INERTIA,
         |eng: &Engine, node: NodeId| {
@@ -867,7 +908,8 @@ pub(crate) fn install_body_mass_api(m: &mut Module<Engine>) {
                 ])
             })
         },
-    );
+    )
+    .effect(Effect::Reads);
 }
 
 /// The axis locks: what keeps a character upright and a top-down game flat.
@@ -892,7 +934,8 @@ pub(crate) fn install_body_ccd_api(m: &mut Module<Engine>) {
                 body.is_ccd_active()
             })
         },
-    );
+    )
+    .effect(Effect::Reads);
 }
 
 /// Whether a body is asleep, and how close it is to falling asleep.
@@ -922,18 +965,21 @@ pub(crate) fn install_body_sleep_api(m: &mut Module<Engine>) {
         with_body(eng, entity_of(node)?, |state, handle| {
             state.world.bodies[handle].sleep();
         })
-    });
+    })
+    .effect(Effect::Changes);
     m.function(words::functions::WAKE_UP, |eng: &Engine, node: NodeId| {
         with_body(eng, entity_of(node)?, |state, handle| {
             state.world.bodies[handle].wake_up(true);
         })
-    });
+    })
+    .effect(Effect::Changes);
     m.function(
         words::functions::IS_SLEEPING,
         |eng: &Engine, node: NodeId| {
             read_body(eng, entity_of(node)?, |body| -> bool { body.is_sleeping() })
         },
-    );
+    )
+    .effect(Effect::Reads);
     m.function(
         words::functions::TIME_SINCE_CAN_SLEEP,
         |eng: &Engine, node: NodeId| {
@@ -941,7 +987,8 @@ pub(crate) fn install_body_sleep_api(m: &mut Module<Engine>) {
                 body.activation().time_since_can_sleep
             })
         },
-    );
+    )
+    .effect(Effect::Reads);
 }
 
 /// A dynamic body that nothing collides with: no collider on the node or

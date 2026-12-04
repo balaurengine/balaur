@@ -2,7 +2,7 @@
 
 use anyhow::{Result, anyhow};
 use balaur_core::{Engine, entity_of};
-use balaur_script::{Module, NodeId};
+use balaur_script::{Effect, Module, NodeId};
 
 use super::install_runtime;
 use crate::PhysicsState3d;
@@ -35,12 +35,14 @@ pub(crate) fn install_softbody_api(m: &mut Module<Engine>) {
         with_family(eng, node, |bodies| {
             Ok(bodies.iter().map(|(b, _)| b.volume()).sum::<f32>())
         })
-    });
+    })
+    .effect(Effect::Reads);
     m.function(SOFTBODY_REST_VOLUME, |eng: &Engine, node: NodeId| {
         with_family(eng, node, |bodies| {
             Ok(bodies.iter().map(|(b, _)| b.rest_volume()).sum::<f32>())
         })
-    });
+    })
+    .effect(Effect::Reads);
     m.function(
         words::functions::SOFTBODY_WORLD_CENTER_OF_MASS,
         |eng: &Engine, node: NodeId| {
@@ -58,7 +60,8 @@ pub(crate) fn install_softbody_api(m: &mut Module<Engine>) {
                 Ok(balaur_script::Value::Vec3(scalar::a3(center)))
             })
         },
-    );
+    )
+    .effect(Effect::Reads);
     m.function(SOFTBODY_DIHEDRALS, |eng: &Engine, node: NodeId| {
         with_family(eng, node, |bodies| {
             let mut out = Vec::new();
@@ -74,7 +77,8 @@ pub(crate) fn install_softbody_api(m: &mut Module<Engine>) {
             }
             Ok(balaur_script::Value::List(out))
         })
-    });
+    })
+    .effect(Effect::Reads);
     m.function(
         SOFTBODY_DIHEDRAL,
         |eng: &Engine, (node, index): (NodeId, i64)| {
@@ -108,7 +112,8 @@ pub(crate) fn install_softbody_api(m: &mut Module<Engine>) {
                 Err(anyhow!("this body has no dihedral {index}"))
             })
         },
-    );
+    )
+    .effect(Effect::Reads);
 
     install_runtime(m);
 }

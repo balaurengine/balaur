@@ -13,7 +13,7 @@ use std::path::PathBuf;
 
 use anyhow::Result;
 use balaur_core::Engine;
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 
 /// The script module.
 pub const SECRETS: &str = "secrets";
@@ -163,7 +163,8 @@ pub fn install(m: &mut Module<Engine>) {
     ]);
     m.function(BACKEND, |eng: &Engine, ()| {
         Ok(Value::Str(Store::of(eng).name().into()))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(SET, |eng: &Engine, (key, value): (String, String)| {
         let place = place(eng, &key)?;
         let kept = Store::of(eng).set(&place, &value);
@@ -174,7 +175,8 @@ pub fn install(m: &mut Module<Engine>) {
                 false
             }
         }))
-    });
+    })
+    .effect(Effect::External);
     m.function(GET, |eng: &Engine, key: String| {
         let place = place(eng, &key)?;
         let held = Store::of(eng).get(&place);
@@ -185,7 +187,8 @@ pub fn install(m: &mut Module<Engine>) {
                 Value::Nil
             }
         })
-    });
+    })
+    .effect(Effect::External);
     m.function(REMOVE, |eng: &Engine, key: String| {
         let place = place(eng, &key)?;
         let removed = Store::of(eng).remove(&place);
@@ -193,7 +196,8 @@ pub fn install(m: &mut Module<Engine>) {
             tracing::warn!("secrets: removing {key}: {err:#}");
             false
         })))
-    });
+    })
+    .effect(Effect::External);
 }
 
 /// A JSON object of key to value, written whole, readable by this user alone.

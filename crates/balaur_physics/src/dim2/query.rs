@@ -13,7 +13,7 @@ use crate::scalar::{self, Pose2, Real};
 use anyhow::{Result, anyhow};
 use balaur_core::hecs::Entity;
 use balaur_core::{Engine, entity_of, node_id_of};
-use balaur_script::{Module, NodeId, Value};
+use balaur_script::{Effect, Module, NodeId, Value};
 
 use crate::dim2::PhysicsState2d;
 use crate::vocabulary::words;
@@ -137,7 +137,8 @@ pub(crate) fn install_physics2d_query_api(m: &mut Module<Engine>) {
             scalar::a2(hit.normal),
             hit.time_of_impact,
         ))
-    });
+    })
+    .effect(Effect::Reads);
 }
 
 /// Every collider along a 2D ray rather than the nearest one.
@@ -189,7 +190,8 @@ pub(crate) fn install_physics2d_raycast_all_api(m: &mut Module<Engine>) {
                     .collect(),
             ))
         },
-    );
+    )
+    .effect(Effect::Reads);
 }
 
 /// Sweeping a 2D shape rather than a ray.
@@ -236,7 +238,8 @@ pub(crate) fn install_physics2d_shapecast_api(m: &mut Module<Engine>) {
             scalar::a2(hit.normal1),
             hit.time_of_impact,
         ))
-    });
+    })
+    .effect(Effect::Reads);
 }
 
 /// The 2D queries that ask about a place rather than a line.
@@ -307,7 +310,8 @@ pub(crate) fn install_physics2d_volume_query_api(m: &mut Module<Engine>) {
                 (k::DISTANCE, Value::Num(f64::from((p - point).length()))),
             ]))
         },
-    );
+    )
+    .effect(Effect::Reads);
     m.function(
         words::functions::OVERLAP_POINT,
         |eng: &Engine, opts: Value| {
@@ -326,7 +330,8 @@ pub(crate) fn install_physics2d_volume_query_api(m: &mut Module<Engine>) {
                 .collect();
             node_list(&mut hits, &eng.world())
         },
-    );
+    )
+    .effect(Effect::Reads);
 }
 
 /// The 2D queries that take a shape rather than a point.
@@ -354,7 +359,8 @@ pub(crate) fn install_physics2d_shape_query_api(m: &mut Module<Engine>) {
                 .collect();
             node_list(&mut hits, &eng.world())
         },
-    );
+    )
+    .effect(Effect::Reads);
     m.function(
         words::functions::OVERLAP_AABB,
         |eng: &Engine, opts: Value| {
@@ -374,7 +380,8 @@ pub(crate) fn install_physics2d_shape_query_api(m: &mut Module<Engine>) {
                 .collect();
             node_list(&mut hits, &eng.world())
         },
-    );
+    )
+    .effect(Effect::Reads);
 }
 
 /// The 2D questions asked about two nodes rather than about the world.
@@ -400,7 +407,8 @@ pub(crate) fn install_physics2d_pair_query_api(m: &mut Module<Engine>) {
                 .map_err(|e| anyhow!("those two shapes cannot be tested: {e}"))
             })
         },
-    );
+    )
+    .effect(Effect::Reads);
 }
 
 /// The two pair questions about where colliders nearly meet.
@@ -428,7 +436,8 @@ fn install_physics2d_sweep_api(m: &mut Module<Engine>) {
                 })
             })
         },
-    );
+    )
+    .effect(Effect::Reads);
     m.function(
         words::functions::TIME_OF_IMPACT,
         |eng: &Engine, (a, b, opts): (NodeId, NodeId, Value)| {
@@ -462,7 +471,8 @@ fn install_physics2d_sweep_api(m: &mut Module<Engine>) {
                 }))
             })
         },
-    );
+    )
+    .effect(Effect::Reads);
 }
 
 fn with_pair(
@@ -492,7 +502,8 @@ pub(crate) fn install_physics2d_world_list_api(m: &mut Module<Engine>) {
     ]);
     m.function(words::DRAW_CONTACTS, |eng: &Engine, node: NodeId| {
         contact_list(eng, node)
-    });
+    })
+    .effect(Effect::Reads);
 }
 
 /// Every contact point on a node's colliders, in the order rapier holds them

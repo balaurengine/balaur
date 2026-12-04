@@ -17,7 +17,7 @@ use std::rc::Rc;
 
 use anyhow::Result;
 use balaur_core::{Engine, Stage};
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 
 mod answers;
 mod client;
@@ -116,7 +116,8 @@ fn install_steam(m: &mut Module<Engine>) {
             let loaded = answers::answer(eng, |_| Some(Value::Bool(true)));
             Ok(Value::Bool(loaded == Value::Bool(true)))
         }),
-    );
+    )
+    .effect(Effect::Reads);
 }
 
 /// A ticket's bytes as the hex Steam's Web API reads.

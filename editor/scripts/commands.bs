@@ -229,6 +229,8 @@ fn shell_commands(state: &mut editor::State) -> [Command] {
         entry(DELETE, "Delete selected node", icons::ui(icons::CLOSE)),
         entry(CLIP, "Create animation clip", icons::ui(icons::CLIP)),
         entry(tools::KEY, "Insert keyframe at playhead", icons::tool(tools::KEY)),
+        entry(PLAY_PAUSE, "Play or pause the play bar", icons::ui(command::PLAY)),
+        entry(DELETE_KEYS, "Delete the picked keys", icons::ui(icons::CLOSE)),
         entry(PROMOTE_CLIP, "Save clip to file", icons::ui(icons::CLIP)),
         entry(EMBED_CLIP, "Embed clip", icons::ui(icons::CLIP)),
         entry(SCALE_UP, "UI scale +", icons::ui(icons::ADD)),

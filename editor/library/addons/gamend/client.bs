@@ -32,6 +32,7 @@ const USERNAME: str = "username";
 const USER_ID: str = "user_id";
 const LOBBY_ID: str = "lobby_id";
 const VALUE: str = "value";
+const DATA: str = "data";
 /// Between a key and its scope in a row's id, which no key holds: the unit
 /// separator. A global row's id is its key alone.
 const SCOPE_MARK: str = "\u{1f}";
@@ -89,6 +90,15 @@ pub fn configure(url: str, plugin: str) -> str {
         state.plugin = plugin;
     }
     core::point(url)
+}
+
+/// Name the language the player reads in (`es`, `pt_BR`), sent with every
+/// call as `accept-language`: the quests', boards' and tournaments' titles
+/// and descriptions come back in it, as the site shows them; empty sends
+/// none, and the server answers in its default language.
+pub fn set_language(code: str) {
+    let state = service::get();
+    state.language = code;
 }
 
 /// The server this run talks to until a script names another, and the two
@@ -169,13 +179,19 @@ pub async fn login_steam(ticket: str) -> any {
 }
 
 /// Open a session at a sign-in path: the reply's tokens become the session
-/// every later call carries. `who` is what the activity row shows.
+/// every later call carries. `who` is what the activity row shows. A session
+/// held already (a guest's) is sent along, renewed first when due, so the
+/// account signed in to gets what the guest did; the server ignores any
+/// other.
 async fn signed(path: str, body: any, who: str) -> any {
     while engine::unix_time() <= 0.0 {
         await task::frames(1);
     }
+    if core::due() {
+        await core::renew_session();
+    }
     let row = activity::started(LOGIN, who);
-    let asked = core::request(core::POST, path, body, false);
+    let asked = core::request(core::POST, path, body, true);
     let sent = engine::unix_time();
     let reply = await task::wait(http::request(asked[core::URL].as_str(), asked[core::OPTIONS]));
     let answer = core::opened(core::received(reply, sent), LOGIN);
@@ -185,13 +201,56 @@ async fn signed(path: str, body: any, who: str) -> any {
 
 /// Confirm an account `authentication::register` made, with the six-digit
 /// code from its email, set its password, and open its session: answered as
-/// `login_device` is. A refusal's `error` says why: `invalid_code` (wrong,
-/// spent or expired), `account_locked` (too many wrong codes; the code is
-/// void, so `authentication::resend_confirmation` sends a new one), or
+/// `login_device` is. The code works after the email's link was opened too,
+/// until the account has a password. A refusal's `error` says why:
+/// `invalid_code` (wrong, spent or expired), `already_confirmed` (the
+/// account has a password: `login_email` with it), `account_locked` (too
+/// many wrong codes; the code is void, so
+/// `authentication::resend_confirmation` sends a new one), or
 /// `validation_failed` (the password).
 pub async fn confirm_registration(email: str, code: str, password: str) -> any {
     let body: any = { core::EMAIL: email, CODE: code, PASSWORD: password };
     let reply = await signed("/api/v1/register/confirm", body, email);
+    reply
+}
+
+/// A password forgotten: set a new one with the six-digit code
+/// `authentication::request_password_reset` emailed, and open the session,
+/// answered as `confirm_registration` is. A refusal's `error` says why:
+/// `invalid_code` (wrong, spent or expired), `account_locked` (too many
+/// wrong codes; the code is void, so ask for a new one), or
+/// `validation_failed` (the password).
+pub async fn reset_password(email: str, code: str, password: str) -> any {
+    let body: any = { core::EMAIL: email, CODE: code, PASSWORD: password };
+    let reply = await signed("/api/v1/password/reset/confirm", body, email);
+    reply
+}
+
+/// The magic link of a game: open the session with the six-digit code
+/// `authentication::request_login_code` emailed, answered as
+/// `confirm_registration` is. A refusal's `error` says why: `invalid_code`
+/// (wrong, spent or expired) or `account_locked` (too many wrong codes; the
+/// code is void, so ask for a new one).
+pub async fn login_with_code(email: str, code: str) -> any {
+    let body: any = { core::EMAIL: email, CODE: code };
+    let reply = await signed("/api/v1/login/code/confirm", body, email);
+    reply
+}
+
+/// Take the address `users::request_current_user_email_change` emailed
+/// six digits to, with them: the account's email changes, which revokes its
+/// tokens, so the session is opened again with the new ones the server
+/// answers, and kept again where it was kept. A refusal's `error` says
+/// why: `wrong_code` (wrong, spent or expired), `account_locked` (too many
+/// wrong codes; the code is void, so ask for the change again) or
+/// `validation_failed` (another account took the address meanwhile).
+pub async fn confirm_email_change(code: str) -> any {
+    let held = core::held();
+    let who = if held == nil { "" } else { held[core::USER_ID].text() };
+    let reply = await signed("/api/v1/me/email/confirm", { CODE: code }, who);
+    if reply[KIND].text() != ERROR {
+        core::rekeep();
+    }
     reply
 }
 
@@ -469,10 +528,11 @@ pub async fn fetch_row(key: str, force: bool) -> any {
 }
 
 /// The cached row of a key for that scope, or the server's, fetched once and
-/// kept. `force` asks the server even when a row is cached. A row the server
-/// does not have caches an empty map, so `has_row_in` answers without asking
-/// again; anything else that went wrong caches nothing and the next call
-/// retries.
+/// kept: its value, as a live push keeps it (`absorb`), not the reply it
+/// came in. `force` asks the server even when a row is cached. A row the
+/// server does not have caches an empty map, so `has_row_in` answers without
+/// asking again; anything else that went wrong caches nothing and the next
+/// call retries.
 pub async fn fetch_row_in(key: str, scope: RowScope, force: bool) -> any {
     if !force && has_row_in(key, scope) {
         return row_in(key, scope);
@@ -483,12 +543,33 @@ pub async fn fetch_row_in(key: str, scope: RowScope, force: bool) -> any {
             keep_row_in(key, scope, {});
             return {};
         }
-        log::warn(core::error_of(reply));
+        // A 401 that renewing did not heal: the session ended under the
+        // read (a log-out, or a guest's merged into the account it signed
+        // in to), which is no fault. Anything else is one.
+        if reply[core::STATUS].as_int() == 401 {
+            log::info("gamend: {key} not read, the session ended");
+        } else {
+            log::warn(core::error_of(reply));
+        }
         return nil;
     }
-    let value = core::body(reply);
+    let value = row_of(core::body(reply));
     keep_row_in(key, scope, value);
     value
+}
+
+// The row's value in a `get_kv` reply's body, `{ data: { key, data, … } }`,
+// as the Godot SDK's `_kv_row` reads it: the entry's `data` where the entry
+// carries its key, else the entry itself.
+fn row_of(body: any) -> any {
+    if body == nil || body.kind() != types::KIND_MAP {
+        return {};
+    }
+    let entry = if body.has(DATA) { body[DATA] } else if body.has(VALUE) { body[VALUE] } else { body };
+    if entry != nil && entry.kind() == types::KIND_MAP && entry.has(KEY) && entry.has(DATA) {
+        return entry[DATA];
+    }
+    if entry == nil { {} } else { entry }
 }
 
 /// The signed-in player's profile, fetched fresh, as `core::unpack` shapes it.

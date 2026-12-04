@@ -10,7 +10,7 @@ use crate::rapier3d::dynamics::IntegrationParameters;
 use balaur_core::hecs::Entity;
 use balaur_core::{Engine, Stage};
 use balaur_plugin::Registry;
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 
 use crate::dim2::state_2d;
 use crate::vocabulary::{Opts, keys as k, map, words as w};
@@ -827,11 +827,13 @@ pub(crate) fn install_tuning_api(m: &mut Module<Engine>) {
         let named = [(k::PHYSICS_3D, k::WORLD_3D), (k::PHYSICS_2D, k::WORLD_2D)];
         set_tuning(eng, &worlds_named(opts, named));
         Ok(())
-    });
+    })
+    .effect(Effect::Changes);
     m.function(TUNING, |eng: &Engine, ()| {
         let named = [(k::WORLD_3D, k::PHYSICS_3D), (k::WORLD_2D, k::PHYSICS_2D)];
         Ok(worlds_named(tuning(eng), named))
-    });
+    })
+    .effect(Effect::Reads);
     // Rapier disables a body whose pose or velocity goes non-finite rather
     // than letting the whole world become NaN. Saying which node it was is the
     // difference between a bug report and a mystery.
@@ -845,10 +847,12 @@ pub(crate) fn install_tuning_api(m: &mut Module<Engine>) {
             (k::PHYSICS_3D, quarantine_value(eng, dim3)?),
             (k::PHYSICS_2D, quarantine_value(eng, dim2)?),
         ]))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(THREADS, |_eng: &Engine, ()| {
         Ok(i64::try_from(threads()).unwrap_or(i64::MAX))
-    });
+    })
+    .effect(Effect::Reads);
     // Rapier's profiler is off until something asks for it, so the first call
     // turns it on and the numbers arrive from the step after this one.
     m.function(COUNTERS, |eng: &Engine, ()| {
@@ -865,7 +869,8 @@ pub(crate) fn install_tuning_api(m: &mut Module<Engine>) {
             counters_value!(&mut crate::rapier2d::counters::Counters::default())
         };
         Ok(map([(k::PHYSICS_3D, dim3), (k::PHYSICS_2D, dim2)]))
-    });
+    })
+    .effect(Effect::External);
 }
 
 /// Report anything the 3D world had to quarantine, once per step, so a game

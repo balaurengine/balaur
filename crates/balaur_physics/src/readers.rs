@@ -4,7 +4,7 @@
 
 use anyhow::{Result, anyhow};
 use balaur_core::Engine;
-use balaur_script::{Module, NodeId};
+use balaur_script::{Effect, Module, NodeId};
 
 use crate::PhysicsState3d;
 use crate::collider::{first_collider, with_first_collider};
@@ -40,7 +40,8 @@ pub(crate) fn install_collider_placement_api(m: &mut Module<Engine>) {
             let prediction = state.world.integration_parameters.prediction_distance();
             Ok(aabb_value(&collider.compute_collision_aabb(prediction)))
         },
-    );
+    )
+    .effect(Effect::Reads);
     m.function(
         words::functions::BROAD_PHASE_AABB,
         |eng: &Engine, node: NodeId| {
@@ -53,7 +54,8 @@ pub(crate) fn install_collider_placement_api(m: &mut Module<Engine>) {
                 &collider.compute_broad_phase_aabb(params, &state.world.bodies),
             ))
         },
-    );
+    )
+    .effect(Effect::Reads);
     m.function(
         words::functions::POSE_IN_BODY,
         |eng: &Engine, node: NodeId| {
@@ -70,7 +72,8 @@ pub(crate) fn install_collider_placement_api(m: &mut Module<Engine>) {
                 }))
             })
         },
-    );
+    )
+    .effect(Effect::Reads);
 }
 
 /// Cutting holes in a heightfield while the game runs, and reading them back.
@@ -104,7 +107,8 @@ pub(crate) fn install_heightfield_api(m: &mut Module<Engine>) {
             state.queries_ready = false;
             Ok(())
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(
         words::functions::HEIGHTFIELD_HOLE,
         |eng: &Engine, (node, row, column): (NodeId, i64, i64)| {
@@ -118,7 +122,8 @@ pub(crate) fn install_heightfield_api(m: &mut Module<Engine>) {
                 Ok(field.cell_status(row, column).contains(Cell::CELL_REMOVED))
             })
         },
-    );
+    )
+    .effect(Effect::Reads);
 }
 
 /// A cell a script named, checked against the grid: parry indexes without a

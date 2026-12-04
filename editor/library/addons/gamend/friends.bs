@@ -1,6 +1,12 @@
 // Written by clients/sdkgen (balaur) from the OpenAPI document.
 // Do not edit; edit the generator or the spec and run
 // clients/generate_balaur.sh.
+use addons::gamend::models::blocked_friendship_page;
+use addons::gamend::models::friend_page;
+use addons::gamend::models::friend_request_response;
+use addons::gamend::models::friend_requests_response;
+use addons::gamend::models::ok_response;
+use addons::gamend::models::user_brief_page;
 
 // Friends: one function per operation, `friends::<name>` once a
 // script says `use addons::gamend::friends;`.
@@ -14,12 +20,6 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
-use addons::gamend::models::blocked_friendship_page;
-use addons::gamend::models::friend_page;
-use addons::gamend::models::friend_request_response;
-use addons::gamend::models::friend_requests_response;
-use addons::gamend::models::ok_response;
-use addons::gamend::models::user_brief_page;
 
 /// Accept a friend request
 /// `POST /api/v1/friends/{id}/accept`

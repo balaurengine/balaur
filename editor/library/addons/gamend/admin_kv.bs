@@ -1,6 +1,9 @@
 // Written by clients/sdkgen (balaur) from the OpenAPI document.
 // Do not edit; edit the generator or the spec and run
 // clients/generate_balaur.sh.
+use addons::gamend::models::admin_kv_entry_page;
+use addons::gamend::models::admin_kv_entry_response;
+use addons::gamend::models::ok_response;
 
 // Admin – KV: one function per operation, `admin_kv::<name>` once a
 // script says `use addons::gamend::admin_kv;`.
@@ -14,9 +17,6 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
-use addons::gamend::models::admin_kv_entry_page;
-use addons::gamend::models::admin_kv_entry_response;
-use addons::gamend::models::ok_response;
 
 /// Create KV entry (admin)
 /// `POST /api/v1/admin/kv/entries`
@@ -95,9 +95,6 @@ pub async fn update_kv_entry(id: str, params: any) -> any {
 pub async fn upsert_kv(params: any) -> any {
     if !core::given(params, "key") {
         return core::missing("gamend::admin_kv::upsert_kv", "key");
-    }
-    if !core::given(params, "data") {
-        return core::missing("gamend::admin_kv::upsert_kv", "data");
     }
     let reply = await core::rest("PUT", "/api/v1/admin/kv", params);
     if core::response_is(reply, 200) {

@@ -10,7 +10,7 @@ use anyhow::{Result, anyhow, bail};
 use balaur::Engine;
 use balaur::dependencies::{folder, install, installed, valid_alias};
 use balaur::engine_api::text;
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 
 use crate::vocabulary::keys;
 
@@ -34,10 +34,14 @@ fn install_dependency_verbs(m: &mut Module<Engine>) {
         (ADD_PATH, &[], "(game: string, alias: string, path: string)", "Declare `alias = { path = \"<path>\" }` in a game's `[dependencies]`, comments kept, and install it. An empty game is the open project."),
         (INSTALL, &[], "(game: string)", "Read a game's `[dependencies]` again and install each: what a dependency fetched while the editor runs needs to become a root. An empty game is the open project."),
     ]);
-    m.function_raw(MAKE_LOCAL, Box::new(make_local));
-    m.function_raw(MOVE_INTO, Box::new(move_into));
-    m.function_raw(ADD_PATH, Box::new(add_path));
-    m.function_raw(INSTALL, Box::new(reinstall));
+    m.function_raw(MAKE_LOCAL, Box::new(make_local))
+        .effect(Effect::External);
+    m.function_raw(MOVE_INTO, Box::new(move_into))
+        .effect(Effect::External);
+    m.function_raw(ADD_PATH, Box::new(add_path))
+        .effect(Effect::External);
+    m.function_raw(INSTALL, Box::new(reinstall))
+        .effect(Effect::External);
 }
 
 fn paths(rewritten: Vec<String>) -> Value {

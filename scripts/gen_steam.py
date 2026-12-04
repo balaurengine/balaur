@@ -1244,6 +1244,21 @@ def emit_function(plan: Plan) -> list[str]:
 
 
 RETURNS_SELF = re.compile(r"^(Set|Parse|Clear|Construct|Init|Assign|Reset)")
+# A method that reads what the client already holds; the rest act on Steam.
+READS = re.compile(r"^(Get|Is|Has|B(Is|Get|Has|LoggedOn|NewDataAvailable|OverlayNeedsPresent|Session))")
+# Named as getters, yet these make a ticket, take queued data, block or act.
+ACTS = {"GetAuthSessionTicket", "GetAuthTicketForWebApi", "GetVoice", "GetAPICallResult",
+        "GetInput", "BWaitForData"}
+
+
+def effect(plan: Plan, method_valve: str) -> str:
+    """The `Effect` a call declares: a struct method works on its copy, a call result
+    answers later, and only a getter of what Steam holds reads."""
+    if plan.self_struct:
+        return "Reads"
+    if plan.call_result or method_valve in ACTS or not READS.match(method_valve):
+        return "External"
+    return "Reads"
 
 
 def doc_escape(text: str) -> str:
@@ -1257,7 +1272,7 @@ class ScriptModule:
     functions: list[tuple[str, str, str]] = field(default_factory=list)  # name, signature, doc
     records: list[tuple[str, str, str]] = field(default_factory=list)
     code: list[str] = field(default_factory=list)
-    rust_fns: list[tuple[str, str]] = field(default_factory=list)
+    rust_fns: list[tuple[str, str, str]] = field(default_factory=list)  # name, Rust fn, effect
 
 
 def add_plan(module: ScriptModule, plan: Plan, method_valve: str, doc: str, unmapped, why):
@@ -1274,7 +1289,7 @@ def add_plan(module: ScriptModule, plan: Plan, method_valve: str, doc: str, unma
     module.functions.append((plan.script, signature, doc))
     module.records.extend(records)
     module.code.extend(emit_function(plan))
-    module.rust_fns.append((plan.script, f"{plan.module}__{plan.script}"))
+    module.rust_fns.append((plan.script, f"{plan.module}__{plan.script}", effect(plan, method_valve)))
 
 
 def build_script(d: dict, model: Model) -> tuple[list[ScriptModule], list[str], list, list]:
@@ -1376,7 +1391,7 @@ def emit_script(d: dict, model: Model) -> tuple[str, str]:
     out = [BANNER, "//! The `steam` script modules: every function the generator maps, Valve's",
            "//! structs as records, and its callbacks as `steam_event` kinds.\n", ALLOWS,
            "\nuse std::ffi::{c_char, c_void};\nuse std::mem::size_of;\n",
-           "use anyhow::Result;\nuse balaur_core::Engine;\nuse balaur_script::{Module, Value};\n",
+           "use anyhow::Result;\nuse balaur_core::Engine;\nuse balaur_script::{Effect, Module, Value};\n",
            "use super::types::*;",
            "use crate::marshal::{Args, Fields, FromScript, ToScript, bytes, c_str_ptr, chars, cstr, list, opt_ptr, ptr_value, read};\n"]
     out += record_code
@@ -1427,8 +1442,8 @@ def emit_script(d: dict, model: Model) -> tuple[str, str]:
         out.append("    m.describe(&[")
         out += [f"        (\"{n}\", &[], \"{doc_escape(sig)}\", \"{doc_escape(doc)}\")," for n, sig, doc in m.functions]
         out.append("    ]);")
-        for script, rust in m.rust_fns:
-            out.append(f"    m.function_raw(\"{script}\", Box::new({rust}));")
+        for script, rust, eff in m.rust_fns:
+            out.append(f"    m.function_raw(\"{script}\", Box::new({rust})).effect(Effect::{eff});")
         out.append("}\n")
     for m in modules:
         out += m.code

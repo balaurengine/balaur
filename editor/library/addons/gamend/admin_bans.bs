@@ -1,6 +1,8 @@
 // Written by clients/sdkgen (balaur) from the OpenAPI document.
 // Do not edit; edit the generator or the spec and run
 // clients/generate_balaur.sh.
+use addons::gamend::models::admin_ban_page;
+use addons::gamend::models::admin_ban_response;
 
 // Admin – Bans: one function per operation, `admin_bans::<name>` once a
 // script says `use addons::gamend::admin_bans;`.
@@ -14,8 +16,6 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
-use addons::gamend::models::admin_ban_page;
-use addons::gamend::models::admin_ban_response;
 
 /// Ban an IP address, an account or a chat sender (admin)
 /// `POST /api/v1/admin/bans`

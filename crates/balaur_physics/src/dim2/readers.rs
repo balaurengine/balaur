@@ -3,7 +3,7 @@
 
 use anyhow::{Result, anyhow};
 use balaur_core::Engine;
-use balaur_script::{Module, NodeId, Value};
+use balaur_script::{Effect, Module, NodeId, Value};
 
 use crate::dim2::PhysicsState2d;
 use crate::dim2::collider::first_collider;
@@ -46,7 +46,8 @@ pub(crate) fn install_collider2d_api(m: &mut Module<Engine>) {
         with_first_collider(eng, node, |_, collider| {
             Ok(aabb_value(&collider.compute_aabb()))
         })
-    });
+    })
+    .effect(Effect::Reads);
     m.function(f::SWEPT_AABB, |eng: &Engine, node: NodeId| {
         with_first_collider(eng, node, |state, collider| {
             // Unclamped by speculative_distance, so the box spans the whole step.
@@ -60,13 +61,15 @@ pub(crate) fn install_collider2d_api(m: &mut Module<Engine>) {
                 });
             Ok(aabb_value(&collider.compute_swept_aabb(&next)))
         })
-    });
+    })
+    .effect(Effect::Reads);
     m.function(f::COLLISION_AABB, |eng: &Engine, node: NodeId| {
         with_first_collider(eng, node, |state, collider| {
             let prediction = state.world.integration_parameters.prediction_distance();
             Ok(aabb_value(&collider.compute_collision_aabb(prediction)))
         })
-    });
+    })
+    .effect(Effect::Reads);
     m.function(f::BROAD_PHASE_AABB, |eng: &Engine, node: NodeId| {
         with_first_collider(eng, node, |state, collider| {
             let params = &state.world.integration_parameters;
@@ -74,7 +77,8 @@ pub(crate) fn install_collider2d_api(m: &mut Module<Engine>) {
                 &collider.compute_broad_phase_aabb(params, &state.world.bodies),
             ))
         })
-    });
+    })
+    .effect(Effect::Reads);
 }
 
 /// What a 2D collider weighs, how much room it takes, its shape as points, and
@@ -111,7 +115,8 @@ pub(crate) fn install_collider2d_reader_api(m: &mut Module<Engine>) {
     ]);
     m.function(f::COLLIDER_VOLUME, |eng: &Engine, node: NodeId| {
         with_first_collider(eng, node, |_, collider| Ok(collider.volume()))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(f::COLLIDER_MASS_PROPERTIES, |eng: &Engine, node: NodeId| {
         with_first_collider(eng, node, |_, collider| {
             let props = collider.mass_properties();
@@ -121,7 +126,8 @@ pub(crate) fn install_collider2d_reader_api(m: &mut Module<Engine>) {
                 (k::INERTIA, Value::Num(f64::from(props.principal_inertia()))),
             ]))
         })
-    });
+    })
+    .effect(Effect::Reads);
     m.function(f::COLLIDER_MESH, |eng: &Engine, node: NodeId| {
         with_first_collider(eng, node, |_, collider| {
             let (points, segments) = collider
@@ -141,7 +147,8 @@ pub(crate) fn install_collider2d_reader_api(m: &mut Module<Engine>) {
                 (k::INDICES, Value::List(indices)),
             ]))
         })
-    });
+    })
+    .effect(Effect::Reads);
     m.function(f::POSE_IN_BODY, |eng: &Engine, node: NodeId| {
         with_first_collider(eng, node, |_, collider| {
             Ok(collider.position_wrt_parent().map_or(Value::Nil, |pose| {
@@ -151,7 +158,8 @@ pub(crate) fn install_collider2d_reader_api(m: &mut Module<Engine>) {
                 ])
             }))
         })
-    });
+    })
+    .effect(Effect::Reads);
     m.function(f::HANDLES, |eng: &Engine, node: NodeId| {
         let entity = balaur_core::entity_of(node)?;
         let state = eng.resource::<PhysicsState2d>();
@@ -171,7 +179,8 @@ pub(crate) fn install_collider2d_reader_api(m: &mut Module<Engine>) {
             |handles| Value::List(handles.iter().map(|h| pair(h.into_raw_parts())).collect()),
         );
         Ok(map([(k::BODY, body), (k::COLLIDERS, colliders)]))
-    });
+    })
+    .effect(Effect::Reads);
 }
 
 /// Cutting holes in a 2D heightfield while the game runs, and reading them.
@@ -197,7 +206,8 @@ pub(crate) fn install_heightfield_2d_api(m: &mut Module<Engine>) {
             state.queries_ready = false;
             Ok(())
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(
         f::HEIGHTFIELD_HOLE,
         |eng: &Engine, (node, segment): (NodeId, i64)| {
@@ -209,7 +219,8 @@ pub(crate) fn install_heightfield_2d_api(m: &mut Module<Engine>) {
                 Ok(ground.is_segment_removed(segment_of(ground.num_cells(), segment)?))
             })
         },
-    );
+    )
+    .effect(Effect::Reads);
 }
 
 /// A segment a script named, checked against the ground: parry indexes

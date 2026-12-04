@@ -1,6 +1,10 @@
 // Written by clients/sdkgen (balaur) from the OpenAPI document.
 // Do not edit; edit the generator or the spec and run
 // clients/generate_balaur.sh.
+use addons::gamend::models::ok_response;
+use addons::gamend::models::storage_object_page;
+use addons::gamend::models::storage_object_response;
+use addons::gamend::models::storage_usage_response;
 
 // Admin – Storage: one function per operation, `admin_storage::<name>` once a
 // script says `use addons::gamend::admin_storage;`.
@@ -14,10 +18,6 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
-use addons::gamend::models::ok_response;
-use addons::gamend::models::storage_object_page;
-use addons::gamend::models::storage_object_response;
-use addons::gamend::models::storage_usage_response;
 
 /// Delete a stored object (admin)
 /// `DELETE /api/v1/admin/storage`
@@ -71,12 +71,12 @@ pub async fn usage(options: any) -> any {
 
 /// Upload or overwrite an object at any key (admin)
 /// `PUT /api/v1/admin/storage/object`
-pub async fn upload_storage_object(params: any, options: any) -> any {
+pub async fn upload_storage_object(bytes: [int], content_type: str, options: any) -> any {
     if !core::given(options, "key") {
         return core::missing("gamend::admin_storage::upload_storage_object", "key");
     }
     let query = core::query(options, ["key"]);
-    let reply = await core::rest("PUT", "/api/v1/admin/storage/object{query}", params);
+    let reply = await core::rest_bytes("PUT", "/api/v1/admin/storage/object{query}", bytes, content_type);
     if core::response_is(reply, 201) {
         let result = types::decode(storage_object_response::StorageObjectResponse, core::body(reply));
         return core::checked_reply(reply, result.errors);

@@ -1027,7 +1027,7 @@ stash = { path = "../stash" }
 #[allow(clippy::unnecessary_wraps)]
 pub(crate) mod api {
     use anyhow::Result;
-    use balaur_script::{Module, Value};
+    use balaur_script::{Effect, Module, Value};
 
     use super::{Source, installed, owning, spelling};
     use crate::engine::Engine;
@@ -1047,8 +1047,10 @@ pub(crate) mod api {
             (crate::vocabulary::words::datatypes::LIST, &[], "() -> [Dependency]", "Every installed dependency: its alias, where it sits, where it came from and its licence."),
             (crate::vocabulary::keys::OF, &[], "(path: string) -> string?", "The alias of the dependency a path lies in, or nil for one of the game's own."),
         ]);
-        m.function_raw(crate::vocabulary::words::datatypes::LIST, Box::new(list));
-        m.function_raw(crate::vocabulary::keys::OF, Box::new(of));
+        m.function_raw(crate::vocabulary::words::datatypes::LIST, Box::new(list))
+            .effect(Effect::Reads);
+        m.function_raw(crate::vocabulary::keys::OF, Box::new(of))
+            .effect(Effect::Reads);
     }
 
     fn word(value: Option<&String>) -> Value {

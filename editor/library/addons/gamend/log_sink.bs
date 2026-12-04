@@ -1,41 +1,63 @@
 // Ships this run's log to Gamend: put it on a node that lives as long as the
 // game. The server comes from `[gamend]`, and its policy decides what goes.
+// It wakes when lines are logged, never every frame.
 
+use core;
 use logs;
-use service;
 
 pub class LogSink {
+    /// Lines held before a batch goes, and the most seconds one waits; an
+    /// error goes at once.
+    pub flush_at: int = 50,
+    pub flush_every: float = 10.0,
     node: Node,
     sink: logs::Sink,
-    report_in: int,
 }
 
 impl LogSink {
     pub fn init() {
-        self.sink = logs::setup("");
-        self.report_in = 0;
+        self.sink = logs::setup("", self.flush_at, self.flush_every);
+        events::listen(self.node, logs::LOGGED);
+        self.node.call("begin");
     }
 
-    pub fn update(dt: float) {
-        logs::pump(self.sink, self.node, dt);
-        // The dock reads the report, and asks for a flush, on the client's node.
-        let state = service::get();
-        if state.flush {
-            state.flush = false;
-            logs::flush(self.sink, self.node);
-        }
-        // Twice a second is enough for a person reading the dock.
-        self.report_in -= 1;
-        if self.report_in <= 0 {
-            self.report_in = 30;
-            state.logs = logs::report(self.sink);
-        }
+    /// The run begins once the clock reads, from the first tick on.
+    pub async fn begin() {
+        await core::clocked();
+        logs::begin(self.sink, self.node);
+        logs::reported(self.sink);
     }
 
-    /// What `logs` asked comes back: the node's own wait, so it asks from
-    /// `update`.
+    pub fn on_logged(_total: any) {
+        logs::heard(self.sink, self.node);
+        logs::reported(self.sink);
+    }
+
+    pub fn on_suspended_changed(suspended: bool) {
+        logs::suspended(self.sink, self.node, suspended);
+    }
+
+    pub fn on_quit_requested() {
+        logs::quitting(self.sink);
+    }
+
+    /// What is held sent now, as the Gamend dock asks (`logs::flush_asked`).
+    pub fn flush_now() {
+        logs::flush(self.sink, self.node);
+        logs::reported(self.sink);
+    }
+
+    /// The most a held line waits for its batch.
+    pub async fn flush_later() {
+        await task::seconds(self.sink.flush_every);
+        logs::waited(self.sink, self.node);
+        logs::reported(self.sink);
+    }
+
+    /// What `logs` asked comes back: the node's own wait.
     pub async fn settle_reply(request: int) {
         let reply = await task::wait(request);
-        logs::settle(self.sink, reply);
+        logs::settle(self.sink, self.node, reply);
+        logs::reported(self.sink);
     }
 }

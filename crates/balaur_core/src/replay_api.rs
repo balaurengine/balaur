@@ -25,97 +25,97 @@ pub const REPLAY_OPS: &[EngineOp] = &[
     EngineOp {
         module: "replay",
         name: "record",
-        effect: Effect::Calls,
+        effect: Effect::External,
         call: record,
     },
     EngineOp {
         module: "replay",
         name: "stop",
-        effect: Effect::Calls,
+        effect: Effect::External,
         call: stop,
     },
     EngineOp {
         module: "replay",
         name: "recording",
-        effect: Effect::Calls,
+        effect: Effect::Reads,
         call: recording,
     },
     EngineOp {
         module: "replay",
         name: "load",
-        effect: Effect::Calls,
+        effect: Effect::External,
         call: load,
     },
     EngineOp {
         module: "replay",
         name: "unload",
-        effect: Effect::Calls,
+        effect: Effect::External,
         call: unload,
     },
     EngineOp {
         module: "replay",
         name: "play",
-        effect: Effect::Calls,
+        effect: Effect::External,
         call: play,
     },
     EngineOp {
         module: "replay",
         name: "pause",
-        effect: Effect::Calls,
+        effect: Effect::External,
         call: pause,
     },
     EngineOp {
         module: "replay",
         name: "seek",
-        effect: Effect::Calls,
+        effect: Effect::External,
         call: seek,
     },
     EngineOp {
         module: "replay",
         name: "state",
-        effect: Effect::Calls,
+        effect: Effect::Reads,
         call: state,
     },
     EngineOp {
         module: "replay",
         name: "position",
-        effect: Effect::Calls,
+        effect: Effect::Reads,
         call: position,
     },
     EngineOp {
         module: "replay",
         name: "header",
-        effect: Effect::Calls,
+        effect: Effect::Reads,
         call: header,
     },
     EngineOp {
         module: "replay",
         name: "info",
-        effect: Effect::Calls,
+        effect: Effect::External,
         call: info,
     },
     EngineOp {
         module: "replay",
         name: "events",
-        effect: Effect::Calls,
+        effect: Effect::Reads,
         call: events,
     },
     EngineOp {
         module: "replay",
         name: "marks",
-        effect: Effect::Calls,
+        effect: Effect::Reads,
         call: marks,
     },
     EngineOp {
         module: "replay",
         name: "divergence_tick",
-        effect: Effect::Calls,
+        effect: Effect::Reads,
         call: diverged,
     },
     EngineOp {
         module: "replay",
         name: "recording_name",
-        effect: Effect::Calls,
+        effect: Effect::Reads,
         call: recording_name,
     },
 ];
@@ -172,7 +172,7 @@ pub fn install_replay_api(m: &mut Module<Engine>) {
         ("recording_name", &[], "() -> string", "A file-safe name for a recording starting now, so a list of them sorts by when they ran."),
     ]);
     for d in REPLAY_OPS {
-        m.function_raw(d.name, Box::new(d.call));
+        m.function_raw(d.name, Box::new(d.call)).effect(d.effect);
     }
     m.constant(
         "STATE_STOPPED",

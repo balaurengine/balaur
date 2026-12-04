@@ -1,6 +1,9 @@
 // Written by clients/sdkgen (balaur) from the OpenAPI document.
 // Do not edit; edit the generator or the spec and run
 // clients/generate_balaur.sh.
+use addons::gamend::models::quest_claim_response;
+use addons::gamend::models::quest_page;
+use addons::gamend::models::quest_stats_response;
 
 // Quests: one function per operation, `quests::<name>` once a
 // script says `use addons::gamend::quests;`.
@@ -14,9 +17,6 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
-use addons::gamend::models::quest_claim_response;
-use addons::gamend::models::quest_page;
-use addons::gamend::models::quest_stats_response;
 
 /// Claim a completed quest
 /// `POST /api/v1/me/quests/{key}/claim`

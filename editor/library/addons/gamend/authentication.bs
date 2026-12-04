@@ -1,6 +1,13 @@
 // Written by clients/sdkgen (balaur) from the OpenAPI document.
 // Do not edit; edit the generator or the spec and run
 // clients/generate_balaur.sh.
+use addons::gamend::models::auth_providers_response;
+use addons::gamend::models::current_user_response;
+use addons::gamend::models::o_auth_authorization_response;
+use addons::gamend::models::o_auth_session_status_response;
+use addons::gamend::models::ok_response;
+use addons::gamend::models::provider_link_status_response;
+use addons::gamend::models::registration_response;
 
 // Authentication: one function per operation, `authentication::<name>` once a
 // script says `use addons::gamend::authentication;`.
@@ -14,13 +21,6 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
-use addons::gamend::models::auth_providers_response;
-use addons::gamend::models::current_user_response;
-use addons::gamend::models::o_auth_authorization_response;
-use addons::gamend::models::o_auth_session_status_response;
-use addons::gamend::models::ok_response;
-use addons::gamend::models::provider_link_status_response;
-use addons::gamend::models::registration_response;
 
 /// Link Apple (native iOS)
 /// `POST /api/v1/me/providers/apple/ios`
@@ -168,6 +168,34 @@ pub async fn register(params: any) -> any {
     let reply = await core::rest("POST", "/api/v1/register", params);
     if core::response_is(reply, 201) {
         let result = types::decode(registration_response::RegistrationResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
+    reply
+}
+
+/// Email a code to log in
+/// `POST /api/v1/login/code`
+pub async fn request_login_code(params: any) -> any {
+    if !core::given(params, "email") {
+        return core::missing("gamend::authentication::request_login_code", "email");
+    }
+    let reply = await core::rest("POST", "/api/v1/login/code", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
+    reply
+}
+
+/// Email a code to set a new password
+/// `POST /api/v1/password/reset`
+pub async fn request_password_reset(params: any) -> any {
+    if !core::given(params, "email") {
+        return core::missing("gamend::authentication::request_password_reset", "email");
+    }
+    let reply = await core::rest("POST", "/api/v1/password/reset", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
         return core::checked_reply(reply, result.errors);
     }
     reply

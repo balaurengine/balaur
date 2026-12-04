@@ -1,6 +1,14 @@
 // Written by clients/sdkgen (balaur) from the OpenAPI document.
 // Do not edit; edit the generator or the spec and run
 // clients/generate_balaur.sh.
+use addons::gamend::models::avatar_icon_lit_response;
+use addons::gamend::models::avatar_icons_response;
+use addons::gamend::models::current_user_response;
+use addons::gamend::models::ok_response;
+use addons::gamend::models::player_stats_response;
+use addons::gamend::models::public_user_page;
+use addons::gamend::models::public_user_response;
+use addons::gamend::models::upload_ticket_response;
 
 // Users: one function per operation, `users::<name>` once a
 // script says `use addons::gamend::users;`.
@@ -14,12 +22,6 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
-use addons::gamend::models::current_user_response;
-use addons::gamend::models::ok_response;
-use addons::gamend::models::player_stats_response;
-use addons::gamend::models::public_user_page;
-use addons::gamend::models::public_user_response;
-use addons::gamend::models::upload_ticket_response;
 
 /// Request an avatar upload ticket
 /// `POST /api/v1/me/avatar/upload_url`
@@ -57,6 +59,17 @@ pub async fn get_current_user() -> any {
     reply
 }
 
+/// What the avatar picker shows lit
+/// `GET /api/v1/me/avatar/icon`
+pub async fn get_current_user_avatar_icon() -> any {
+    let reply = await core::rest("GET", "/api/v1/me/avatar/icon");
+    if core::response_is(reply, 200) {
+        let result = types::decode(avatar_icon_lit_response::AvatarIconLitResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
+    reply
+}
+
 /// Get a user by id
 /// `GET /api/v1/users/{id}`
 pub async fn get_user(id: str) -> any {
@@ -66,6 +79,45 @@ pub async fn get_user(id: str) -> any {
     let reply = await core::rest("GET", "/api/v1/users/{id}");
     if core::response_is(reply, 200) {
         let result = types::decode(public_user_response::PublicUserResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
+    reply
+}
+
+/// The icons and colours an avatar is picked from
+/// `GET /api/v1/avatar_icons`
+pub async fn list_avatar_icons() -> any {
+    let reply = await core::rest("GET", "/api/v1/avatar_icons");
+    if core::response_is(reply, 200) {
+        let result = types::decode(avatar_icons_response::AvatarIconsResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
+    reply
+}
+
+/// Make one of the site's icons the avatar
+/// `POST /api/v1/me/avatar/icon`
+pub async fn pick_current_user_avatar_icon(params: any) -> any {
+    if !core::given(params, "icon") {
+        return core::missing("gamend::users::pick_current_user_avatar_icon", "icon");
+    }
+    let reply = await core::rest("POST", "/api/v1/me/avatar/icon", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(current_user_response::CurrentUserResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
+    reply
+}
+
+/// Ask to change the account's email
+/// `POST /api/v1/me/email`
+pub async fn request_current_user_email_change(params: any) -> any {
+    if !core::given(params, "email") {
+        return core::missing("gamend::users::request_current_user_email_change", "email");
+    }
+    let reply = await core::rest("POST", "/api/v1/me/email", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
         return core::checked_reply(reply, result.errors);
     }
     reply
@@ -120,6 +172,23 @@ pub async fn update_current_user_password(params: any) -> any {
     let reply = await core::rest("PATCH", "/api/v1/me/password", params);
     if core::response_is(reply, 200) {
         let result = types::decode(current_user_response::CurrentUserResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
+    reply
+}
+
+/// Set one of the current user's preferences
+/// `PUT /api/v1/me/preferences`
+pub async fn update_current_user_preference(params: any) -> any {
+    if !core::given(params, "key") {
+        return core::missing("gamend::users::update_current_user_preference", "key");
+    }
+    if !core::given(params, "value") {
+        return core::missing("gamend::users::update_current_user_preference", "value");
+    }
+    let reply = await core::rest("PUT", "/api/v1/me/preferences", params);
+    if core::response_is(reply, 200) {
+        let result = types::decode(ok_response::OkResponse, core::body(reply));
         return core::checked_reply(reply, result.errors);
     }
     reply

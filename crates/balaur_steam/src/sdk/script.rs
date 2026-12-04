@@ -14,7 +14,7 @@ use std::mem::size_of;
 
 use anyhow::Result;
 use balaur_core::Engine;
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 
 use super::types::*;
 use crate::marshal::{Args, Fields, FromScript, ToScript, bytes, c_str_ptr, chars, cstr, list, opt_ptr, ptr_value, read};
@@ -7267,8 +7267,8 @@ fn install_steam(m: &mut Module<Engine>) {
         ("is_steam_running", &[], "() -> bool?", "Valve's `SteamAPI_IsSteamRunning`; nil without the library."),
         ("get_steam_install_path", &[], "() -> string?", "Valve's `SteamAPI_GetSteamInstallPath`; nil without the library."),
     ]);
-    m.function_raw("is_steam_running", Box::new(steam__is_steam_running));
-    m.function_raw("get_steam_install_path", Box::new(steam__get_steam_install_path));
+    m.function_raw("is_steam_running", Box::new(steam__is_steam_running)).effect(Effect::Reads);
+    m.function_raw("get_steam_install_path", Box::new(steam__get_steam_install_path)).effect(Effect::Reads);
 }
 
 fn install_steam_user(m: &mut Module<Engine>) {
@@ -7317,39 +7317,39 @@ fn install_steam_user(m: &mut Module<Engine>) {
         ("get_duration_control", &[], "() -> int", "Valve's `ISteamUser::GetDurationControl`. Returns the id whose `task::wait` answer is `steam::EVENT_DURATION_CONTROL` with `DurationControl_t`'s fields and `failed`, or `unsupported` without Steam."),
         ("set_duration_control_online_state", &[], "(new_state: int) -> bool?", "Valve's `ISteamUser::BSetDurationControlOnlineState`."),
     ]);
-    m.function_raw("get_h_steam_user", Box::new(steam_user__get_h_steam_user));
-    m.function_raw("logged_on", Box::new(steam_user__logged_on));
-    m.function_raw("get_steam_id", Box::new(steam_user__get_steam_id));
-    m.function_raw("initiate_game_connection_deprecated", Box::new(steam_user__initiate_game_connection_deprecated));
-    m.function_raw("terminate_game_connection_deprecated", Box::new(steam_user__terminate_game_connection_deprecated));
-    m.function_raw("track_app_usage_event", Box::new(steam_user__track_app_usage_event));
-    m.function_raw("get_user_data_folder", Box::new(steam_user__get_user_data_folder));
-    m.function_raw("start_voice_recording", Box::new(steam_user__start_voice_recording));
-    m.function_raw("stop_voice_recording", Box::new(steam_user__stop_voice_recording));
-    m.function_raw("get_available_voice", Box::new(steam_user__get_available_voice));
-    m.function_raw("get_voice", Box::new(steam_user__get_voice));
-    m.function_raw("decompress_voice", Box::new(steam_user__decompress_voice));
-    m.function_raw("get_voice_optimal_sample_rate", Box::new(steam_user__get_voice_optimal_sample_rate));
-    m.function_raw("get_auth_session_ticket", Box::new(steam_user__get_auth_session_ticket));
-    m.function_raw("get_auth_ticket_for_web_api", Box::new(steam_user__get_auth_ticket_for_web_api));
-    m.function_raw("begin_auth_session", Box::new(steam_user__begin_auth_session));
-    m.function_raw("end_auth_session", Box::new(steam_user__end_auth_session));
-    m.function_raw("cancel_auth_ticket", Box::new(steam_user__cancel_auth_ticket));
-    m.function_raw("user_has_license_for_app", Box::new(steam_user__user_has_license_for_app));
-    m.function_raw("is_behind_nat", Box::new(steam_user__is_behind_nat));
-    m.function_raw("advertise_game", Box::new(steam_user__advertise_game));
-    m.function_raw("request_encrypted_app_ticket", Box::new(steam_user__request_encrypted_app_ticket));
-    m.function_raw("get_encrypted_app_ticket", Box::new(steam_user__get_encrypted_app_ticket));
-    m.function_raw("get_game_badge_level", Box::new(steam_user__get_game_badge_level));
-    m.function_raw("get_player_steam_level", Box::new(steam_user__get_player_steam_level));
-    m.function_raw("request_store_auth_url", Box::new(steam_user__request_store_auth_url));
-    m.function_raw("is_phone_verified", Box::new(steam_user__is_phone_verified));
-    m.function_raw("is_two_factor_enabled", Box::new(steam_user__is_two_factor_enabled));
-    m.function_raw("is_phone_identifying", Box::new(steam_user__is_phone_identifying));
-    m.function_raw("is_phone_requiring_verification", Box::new(steam_user__is_phone_requiring_verification));
-    m.function_raw("get_market_eligibility", Box::new(steam_user__get_market_eligibility));
-    m.function_raw("get_duration_control", Box::new(steam_user__get_duration_control));
-    m.function_raw("set_duration_control_online_state", Box::new(steam_user__set_duration_control_online_state));
+    m.function_raw("get_h_steam_user", Box::new(steam_user__get_h_steam_user)).effect(Effect::Reads);
+    m.function_raw("logged_on", Box::new(steam_user__logged_on)).effect(Effect::Reads);
+    m.function_raw("get_steam_id", Box::new(steam_user__get_steam_id)).effect(Effect::Reads);
+    m.function_raw("initiate_game_connection_deprecated", Box::new(steam_user__initiate_game_connection_deprecated)).effect(Effect::External);
+    m.function_raw("terminate_game_connection_deprecated", Box::new(steam_user__terminate_game_connection_deprecated)).effect(Effect::External);
+    m.function_raw("track_app_usage_event", Box::new(steam_user__track_app_usage_event)).effect(Effect::External);
+    m.function_raw("get_user_data_folder", Box::new(steam_user__get_user_data_folder)).effect(Effect::Reads);
+    m.function_raw("start_voice_recording", Box::new(steam_user__start_voice_recording)).effect(Effect::External);
+    m.function_raw("stop_voice_recording", Box::new(steam_user__stop_voice_recording)).effect(Effect::External);
+    m.function_raw("get_available_voice", Box::new(steam_user__get_available_voice)).effect(Effect::Reads);
+    m.function_raw("get_voice", Box::new(steam_user__get_voice)).effect(Effect::External);
+    m.function_raw("decompress_voice", Box::new(steam_user__decompress_voice)).effect(Effect::External);
+    m.function_raw("get_voice_optimal_sample_rate", Box::new(steam_user__get_voice_optimal_sample_rate)).effect(Effect::Reads);
+    m.function_raw("get_auth_session_ticket", Box::new(steam_user__get_auth_session_ticket)).effect(Effect::External);
+    m.function_raw("get_auth_ticket_for_web_api", Box::new(steam_user__get_auth_ticket_for_web_api)).effect(Effect::External);
+    m.function_raw("begin_auth_session", Box::new(steam_user__begin_auth_session)).effect(Effect::External);
+    m.function_raw("end_auth_session", Box::new(steam_user__end_auth_session)).effect(Effect::External);
+    m.function_raw("cancel_auth_ticket", Box::new(steam_user__cancel_auth_ticket)).effect(Effect::External);
+    m.function_raw("user_has_license_for_app", Box::new(steam_user__user_has_license_for_app)).effect(Effect::External);
+    m.function_raw("is_behind_nat", Box::new(steam_user__is_behind_nat)).effect(Effect::Reads);
+    m.function_raw("advertise_game", Box::new(steam_user__advertise_game)).effect(Effect::External);
+    m.function_raw("request_encrypted_app_ticket", Box::new(steam_user__request_encrypted_app_ticket)).effect(Effect::External);
+    m.function_raw("get_encrypted_app_ticket", Box::new(steam_user__get_encrypted_app_ticket)).effect(Effect::Reads);
+    m.function_raw("get_game_badge_level", Box::new(steam_user__get_game_badge_level)).effect(Effect::Reads);
+    m.function_raw("get_player_steam_level", Box::new(steam_user__get_player_steam_level)).effect(Effect::Reads);
+    m.function_raw("request_store_auth_url", Box::new(steam_user__request_store_auth_url)).effect(Effect::External);
+    m.function_raw("is_phone_verified", Box::new(steam_user__is_phone_verified)).effect(Effect::Reads);
+    m.function_raw("is_two_factor_enabled", Box::new(steam_user__is_two_factor_enabled)).effect(Effect::Reads);
+    m.function_raw("is_phone_identifying", Box::new(steam_user__is_phone_identifying)).effect(Effect::Reads);
+    m.function_raw("is_phone_requiring_verification", Box::new(steam_user__is_phone_requiring_verification)).effect(Effect::Reads);
+    m.function_raw("get_market_eligibility", Box::new(steam_user__get_market_eligibility)).effect(Effect::External);
+    m.function_raw("get_duration_control", Box::new(steam_user__get_duration_control)).effect(Effect::External);
+    m.function_raw("set_duration_control_online_state", Box::new(steam_user__set_duration_control_online_state)).effect(Effect::External);
 }
 
 fn install_steam_friends(m: &mut Module<Engine>) {
@@ -7441,84 +7441,84 @@ fn install_steam_friends(m: &mut Module<Engine>) {
         ("get_profile_item_property_string", &[], "(steam_id: int, item_type: int, prop: int) -> string?", "Valve's `ISteamFriends::GetProfileItemPropertyString`."),
         ("get_profile_item_property_uint", &[], "(steam_id: int, item_type: int, prop: int) -> int?", "Valve's `ISteamFriends::GetProfileItemPropertyUint`."),
     ]);
-    m.function_raw("get_persona_name", Box::new(steam_friends__get_persona_name));
-    m.function_raw("get_persona_state", Box::new(steam_friends__get_persona_state));
-    m.function_raw("get_friend_count", Box::new(steam_friends__get_friend_count));
-    m.function_raw("get_friend_by_index", Box::new(steam_friends__get_friend_by_index));
-    m.function_raw("get_friend_relationship", Box::new(steam_friends__get_friend_relationship));
-    m.function_raw("get_friend_persona_state", Box::new(steam_friends__get_friend_persona_state));
-    m.function_raw("get_friend_persona_name", Box::new(steam_friends__get_friend_persona_name));
-    m.function_raw("get_friend_game_played", Box::new(steam_friends__get_friend_game_played));
-    m.function_raw("get_friend_persona_name_history", Box::new(steam_friends__get_friend_persona_name_history));
-    m.function_raw("get_friend_steam_level", Box::new(steam_friends__get_friend_steam_level));
-    m.function_raw("get_player_nickname", Box::new(steam_friends__get_player_nickname));
-    m.function_raw("get_friends_group_count", Box::new(steam_friends__get_friends_group_count));
-    m.function_raw("get_friends_group_id_by_index", Box::new(steam_friends__get_friends_group_id_by_index));
-    m.function_raw("get_friends_group_name", Box::new(steam_friends__get_friends_group_name));
-    m.function_raw("get_friends_group_members_count", Box::new(steam_friends__get_friends_group_members_count));
-    m.function_raw("get_friends_group_members_list", Box::new(steam_friends__get_friends_group_members_list));
-    m.function_raw("has_friend", Box::new(steam_friends__has_friend));
-    m.function_raw("get_clan_count", Box::new(steam_friends__get_clan_count));
-    m.function_raw("get_clan_by_index", Box::new(steam_friends__get_clan_by_index));
-    m.function_raw("get_clan_name", Box::new(steam_friends__get_clan_name));
-    m.function_raw("get_clan_tag", Box::new(steam_friends__get_clan_tag));
-    m.function_raw("get_clan_activity_counts", Box::new(steam_friends__get_clan_activity_counts));
-    m.function_raw("download_clan_activity_counts", Box::new(steam_friends__download_clan_activity_counts));
-    m.function_raw("get_friend_count_from_source", Box::new(steam_friends__get_friend_count_from_source));
-    m.function_raw("get_friend_from_source_by_index", Box::new(steam_friends__get_friend_from_source_by_index));
-    m.function_raw("is_user_in_source", Box::new(steam_friends__is_user_in_source));
-    m.function_raw("set_in_game_voice_speaking", Box::new(steam_friends__set_in_game_voice_speaking));
-    m.function_raw("activate_game_overlay", Box::new(steam_friends__activate_game_overlay));
-    m.function_raw("activate_game_overlay_to_user", Box::new(steam_friends__activate_game_overlay_to_user));
-    m.function_raw("activate_game_overlay_to_web_page", Box::new(steam_friends__activate_game_overlay_to_web_page));
-    m.function_raw("activate_game_overlay_to_store", Box::new(steam_friends__activate_game_overlay_to_store));
-    m.function_raw("set_played_with", Box::new(steam_friends__set_played_with));
-    m.function_raw("activate_game_overlay_invite_dialog", Box::new(steam_friends__activate_game_overlay_invite_dialog));
-    m.function_raw("get_small_friend_avatar", Box::new(steam_friends__get_small_friend_avatar));
-    m.function_raw("get_medium_friend_avatar", Box::new(steam_friends__get_medium_friend_avatar));
-    m.function_raw("get_large_friend_avatar", Box::new(steam_friends__get_large_friend_avatar));
-    m.function_raw("request_user_information", Box::new(steam_friends__request_user_information));
-    m.function_raw("request_clan_officer_list", Box::new(steam_friends__request_clan_officer_list));
-    m.function_raw("get_clan_owner", Box::new(steam_friends__get_clan_owner));
-    m.function_raw("get_clan_officer_count", Box::new(steam_friends__get_clan_officer_count));
-    m.function_raw("get_clan_officer_by_index", Box::new(steam_friends__get_clan_officer_by_index));
-    m.function_raw("set_rich_presence", Box::new(steam_friends__set_rich_presence));
-    m.function_raw("clear_rich_presence", Box::new(steam_friends__clear_rich_presence));
-    m.function_raw("get_friend_rich_presence", Box::new(steam_friends__get_friend_rich_presence));
-    m.function_raw("get_friend_rich_presence_key_count", Box::new(steam_friends__get_friend_rich_presence_key_count));
-    m.function_raw("get_friend_rich_presence_key_by_index", Box::new(steam_friends__get_friend_rich_presence_key_by_index));
-    m.function_raw("request_friend_rich_presence", Box::new(steam_friends__request_friend_rich_presence));
-    m.function_raw("invite_user_to_game", Box::new(steam_friends__invite_user_to_game));
-    m.function_raw("get_coplay_friend_count", Box::new(steam_friends__get_coplay_friend_count));
-    m.function_raw("get_coplay_friend", Box::new(steam_friends__get_coplay_friend));
-    m.function_raw("get_friend_coplay_time", Box::new(steam_friends__get_friend_coplay_time));
-    m.function_raw("get_friend_coplay_game", Box::new(steam_friends__get_friend_coplay_game));
-    m.function_raw("join_clan_chat_room", Box::new(steam_friends__join_clan_chat_room));
-    m.function_raw("leave_clan_chat_room", Box::new(steam_friends__leave_clan_chat_room));
-    m.function_raw("get_clan_chat_member_count", Box::new(steam_friends__get_clan_chat_member_count));
-    m.function_raw("get_chat_member_by_index", Box::new(steam_friends__get_chat_member_by_index));
-    m.function_raw("send_clan_chat_message", Box::new(steam_friends__send_clan_chat_message));
-    m.function_raw("get_clan_chat_message", Box::new(steam_friends__get_clan_chat_message));
-    m.function_raw("is_clan_chat_admin", Box::new(steam_friends__is_clan_chat_admin));
-    m.function_raw("is_clan_chat_window_open_in_steam", Box::new(steam_friends__is_clan_chat_window_open_in_steam));
-    m.function_raw("open_clan_chat_window_in_steam", Box::new(steam_friends__open_clan_chat_window_in_steam));
-    m.function_raw("close_clan_chat_window_in_steam", Box::new(steam_friends__close_clan_chat_window_in_steam));
-    m.function_raw("set_listen_for_friends_messages", Box::new(steam_friends__set_listen_for_friends_messages));
-    m.function_raw("reply_to_friend_message", Box::new(steam_friends__reply_to_friend_message));
-    m.function_raw("get_friend_message", Box::new(steam_friends__get_friend_message));
-    m.function_raw("get_follower_count", Box::new(steam_friends__get_follower_count));
-    m.function_raw("is_following", Box::new(steam_friends__is_following));
-    m.function_raw("enumerate_following_list", Box::new(steam_friends__enumerate_following_list));
-    m.function_raw("is_clan_public", Box::new(steam_friends__is_clan_public));
-    m.function_raw("is_clan_official_game_group", Box::new(steam_friends__is_clan_official_game_group));
-    m.function_raw("get_num_chats_with_unread_priority_messages", Box::new(steam_friends__get_num_chats_with_unread_priority_messages));
-    m.function_raw("activate_game_overlay_remote_play_together_invite_dialog", Box::new(steam_friends__activate_game_overlay_remote_play_together_invite_dialog));
-    m.function_raw("register_protocol_in_overlay_browser", Box::new(steam_friends__register_protocol_in_overlay_browser));
-    m.function_raw("activate_game_overlay_invite_dialog_connect_string", Box::new(steam_friends__activate_game_overlay_invite_dialog_connect_string));
-    m.function_raw("request_equipped_profile_items", Box::new(steam_friends__request_equipped_profile_items));
-    m.function_raw("has_equipped_profile_item", Box::new(steam_friends__has_equipped_profile_item));
-    m.function_raw("get_profile_item_property_string", Box::new(steam_friends__get_profile_item_property_string));
-    m.function_raw("get_profile_item_property_uint", Box::new(steam_friends__get_profile_item_property_uint));
+    m.function_raw("get_persona_name", Box::new(steam_friends__get_persona_name)).effect(Effect::Reads);
+    m.function_raw("get_persona_state", Box::new(steam_friends__get_persona_state)).effect(Effect::Reads);
+    m.function_raw("get_friend_count", Box::new(steam_friends__get_friend_count)).effect(Effect::Reads);
+    m.function_raw("get_friend_by_index", Box::new(steam_friends__get_friend_by_index)).effect(Effect::Reads);
+    m.function_raw("get_friend_relationship", Box::new(steam_friends__get_friend_relationship)).effect(Effect::Reads);
+    m.function_raw("get_friend_persona_state", Box::new(steam_friends__get_friend_persona_state)).effect(Effect::Reads);
+    m.function_raw("get_friend_persona_name", Box::new(steam_friends__get_friend_persona_name)).effect(Effect::Reads);
+    m.function_raw("get_friend_game_played", Box::new(steam_friends__get_friend_game_played)).effect(Effect::Reads);
+    m.function_raw("get_friend_persona_name_history", Box::new(steam_friends__get_friend_persona_name_history)).effect(Effect::Reads);
+    m.function_raw("get_friend_steam_level", Box::new(steam_friends__get_friend_steam_level)).effect(Effect::Reads);
+    m.function_raw("get_player_nickname", Box::new(steam_friends__get_player_nickname)).effect(Effect::Reads);
+    m.function_raw("get_friends_group_count", Box::new(steam_friends__get_friends_group_count)).effect(Effect::Reads);
+    m.function_raw("get_friends_group_id_by_index", Box::new(steam_friends__get_friends_group_id_by_index)).effect(Effect::Reads);
+    m.function_raw("get_friends_group_name", Box::new(steam_friends__get_friends_group_name)).effect(Effect::Reads);
+    m.function_raw("get_friends_group_members_count", Box::new(steam_friends__get_friends_group_members_count)).effect(Effect::Reads);
+    m.function_raw("get_friends_group_members_list", Box::new(steam_friends__get_friends_group_members_list)).effect(Effect::Reads);
+    m.function_raw("has_friend", Box::new(steam_friends__has_friend)).effect(Effect::Reads);
+    m.function_raw("get_clan_count", Box::new(steam_friends__get_clan_count)).effect(Effect::Reads);
+    m.function_raw("get_clan_by_index", Box::new(steam_friends__get_clan_by_index)).effect(Effect::Reads);
+    m.function_raw("get_clan_name", Box::new(steam_friends__get_clan_name)).effect(Effect::Reads);
+    m.function_raw("get_clan_tag", Box::new(steam_friends__get_clan_tag)).effect(Effect::Reads);
+    m.function_raw("get_clan_activity_counts", Box::new(steam_friends__get_clan_activity_counts)).effect(Effect::Reads);
+    m.function_raw("download_clan_activity_counts", Box::new(steam_friends__download_clan_activity_counts)).effect(Effect::External);
+    m.function_raw("get_friend_count_from_source", Box::new(steam_friends__get_friend_count_from_source)).effect(Effect::Reads);
+    m.function_raw("get_friend_from_source_by_index", Box::new(steam_friends__get_friend_from_source_by_index)).effect(Effect::Reads);
+    m.function_raw("is_user_in_source", Box::new(steam_friends__is_user_in_source)).effect(Effect::Reads);
+    m.function_raw("set_in_game_voice_speaking", Box::new(steam_friends__set_in_game_voice_speaking)).effect(Effect::External);
+    m.function_raw("activate_game_overlay", Box::new(steam_friends__activate_game_overlay)).effect(Effect::External);
+    m.function_raw("activate_game_overlay_to_user", Box::new(steam_friends__activate_game_overlay_to_user)).effect(Effect::External);
+    m.function_raw("activate_game_overlay_to_web_page", Box::new(steam_friends__activate_game_overlay_to_web_page)).effect(Effect::External);
+    m.function_raw("activate_game_overlay_to_store", Box::new(steam_friends__activate_game_overlay_to_store)).effect(Effect::External);
+    m.function_raw("set_played_with", Box::new(steam_friends__set_played_with)).effect(Effect::External);
+    m.function_raw("activate_game_overlay_invite_dialog", Box::new(steam_friends__activate_game_overlay_invite_dialog)).effect(Effect::External);
+    m.function_raw("get_small_friend_avatar", Box::new(steam_friends__get_small_friend_avatar)).effect(Effect::Reads);
+    m.function_raw("get_medium_friend_avatar", Box::new(steam_friends__get_medium_friend_avatar)).effect(Effect::Reads);
+    m.function_raw("get_large_friend_avatar", Box::new(steam_friends__get_large_friend_avatar)).effect(Effect::Reads);
+    m.function_raw("request_user_information", Box::new(steam_friends__request_user_information)).effect(Effect::External);
+    m.function_raw("request_clan_officer_list", Box::new(steam_friends__request_clan_officer_list)).effect(Effect::External);
+    m.function_raw("get_clan_owner", Box::new(steam_friends__get_clan_owner)).effect(Effect::Reads);
+    m.function_raw("get_clan_officer_count", Box::new(steam_friends__get_clan_officer_count)).effect(Effect::Reads);
+    m.function_raw("get_clan_officer_by_index", Box::new(steam_friends__get_clan_officer_by_index)).effect(Effect::Reads);
+    m.function_raw("set_rich_presence", Box::new(steam_friends__set_rich_presence)).effect(Effect::External);
+    m.function_raw("clear_rich_presence", Box::new(steam_friends__clear_rich_presence)).effect(Effect::External);
+    m.function_raw("get_friend_rich_presence", Box::new(steam_friends__get_friend_rich_presence)).effect(Effect::Reads);
+    m.function_raw("get_friend_rich_presence_key_count", Box::new(steam_friends__get_friend_rich_presence_key_count)).effect(Effect::Reads);
+    m.function_raw("get_friend_rich_presence_key_by_index", Box::new(steam_friends__get_friend_rich_presence_key_by_index)).effect(Effect::Reads);
+    m.function_raw("request_friend_rich_presence", Box::new(steam_friends__request_friend_rich_presence)).effect(Effect::External);
+    m.function_raw("invite_user_to_game", Box::new(steam_friends__invite_user_to_game)).effect(Effect::External);
+    m.function_raw("get_coplay_friend_count", Box::new(steam_friends__get_coplay_friend_count)).effect(Effect::Reads);
+    m.function_raw("get_coplay_friend", Box::new(steam_friends__get_coplay_friend)).effect(Effect::Reads);
+    m.function_raw("get_friend_coplay_time", Box::new(steam_friends__get_friend_coplay_time)).effect(Effect::Reads);
+    m.function_raw("get_friend_coplay_game", Box::new(steam_friends__get_friend_coplay_game)).effect(Effect::Reads);
+    m.function_raw("join_clan_chat_room", Box::new(steam_friends__join_clan_chat_room)).effect(Effect::External);
+    m.function_raw("leave_clan_chat_room", Box::new(steam_friends__leave_clan_chat_room)).effect(Effect::External);
+    m.function_raw("get_clan_chat_member_count", Box::new(steam_friends__get_clan_chat_member_count)).effect(Effect::Reads);
+    m.function_raw("get_chat_member_by_index", Box::new(steam_friends__get_chat_member_by_index)).effect(Effect::Reads);
+    m.function_raw("send_clan_chat_message", Box::new(steam_friends__send_clan_chat_message)).effect(Effect::External);
+    m.function_raw("get_clan_chat_message", Box::new(steam_friends__get_clan_chat_message)).effect(Effect::Reads);
+    m.function_raw("is_clan_chat_admin", Box::new(steam_friends__is_clan_chat_admin)).effect(Effect::Reads);
+    m.function_raw("is_clan_chat_window_open_in_steam", Box::new(steam_friends__is_clan_chat_window_open_in_steam)).effect(Effect::Reads);
+    m.function_raw("open_clan_chat_window_in_steam", Box::new(steam_friends__open_clan_chat_window_in_steam)).effect(Effect::External);
+    m.function_raw("close_clan_chat_window_in_steam", Box::new(steam_friends__close_clan_chat_window_in_steam)).effect(Effect::External);
+    m.function_raw("set_listen_for_friends_messages", Box::new(steam_friends__set_listen_for_friends_messages)).effect(Effect::External);
+    m.function_raw("reply_to_friend_message", Box::new(steam_friends__reply_to_friend_message)).effect(Effect::External);
+    m.function_raw("get_friend_message", Box::new(steam_friends__get_friend_message)).effect(Effect::Reads);
+    m.function_raw("get_follower_count", Box::new(steam_friends__get_follower_count)).effect(Effect::External);
+    m.function_raw("is_following", Box::new(steam_friends__is_following)).effect(Effect::External);
+    m.function_raw("enumerate_following_list", Box::new(steam_friends__enumerate_following_list)).effect(Effect::External);
+    m.function_raw("is_clan_public", Box::new(steam_friends__is_clan_public)).effect(Effect::Reads);
+    m.function_raw("is_clan_official_game_group", Box::new(steam_friends__is_clan_official_game_group)).effect(Effect::Reads);
+    m.function_raw("get_num_chats_with_unread_priority_messages", Box::new(steam_friends__get_num_chats_with_unread_priority_messages)).effect(Effect::Reads);
+    m.function_raw("activate_game_overlay_remote_play_together_invite_dialog", Box::new(steam_friends__activate_game_overlay_remote_play_together_invite_dialog)).effect(Effect::External);
+    m.function_raw("register_protocol_in_overlay_browser", Box::new(steam_friends__register_protocol_in_overlay_browser)).effect(Effect::External);
+    m.function_raw("activate_game_overlay_invite_dialog_connect_string", Box::new(steam_friends__activate_game_overlay_invite_dialog_connect_string)).effect(Effect::External);
+    m.function_raw("request_equipped_profile_items", Box::new(steam_friends__request_equipped_profile_items)).effect(Effect::External);
+    m.function_raw("has_equipped_profile_item", Box::new(steam_friends__has_equipped_profile_item)).effect(Effect::Reads);
+    m.function_raw("get_profile_item_property_string", Box::new(steam_friends__get_profile_item_property_string)).effect(Effect::Reads);
+    m.function_raw("get_profile_item_property_uint", Box::new(steam_friends__get_profile_item_property_uint)).effect(Effect::Reads);
 }
 
 fn install_steam_utils(m: &mut Module<Engine>) {
@@ -7569,42 +7569,42 @@ fn install_steam_utils(m: &mut Module<Engine>) {
         ("dismiss_floating_gamepad_text_input", &[], "() -> bool?", "Valve's `ISteamUtils::DismissFloatingGamepadTextInput`."),
         ("dismiss_gamepad_text_input", &[], "() -> bool?", "Valve's `ISteamUtils::DismissGamepadTextInput`."),
     ]);
-    m.function_raw("get_seconds_since_app_active", Box::new(steam_utils__get_seconds_since_app_active));
-    m.function_raw("get_seconds_since_computer_active", Box::new(steam_utils__get_seconds_since_computer_active));
-    m.function_raw("get_connected_universe", Box::new(steam_utils__get_connected_universe));
-    m.function_raw("get_server_real_time", Box::new(steam_utils__get_server_real_time));
-    m.function_raw("get_ip_country", Box::new(steam_utils__get_ip_country));
-    m.function_raw("get_image_size", Box::new(steam_utils__get_image_size));
-    m.function_raw("get_image_rgba", Box::new(steam_utils__get_image_rgba));
-    m.function_raw("get_current_battery_power", Box::new(steam_utils__get_current_battery_power));
-    m.function_raw("get_app_id", Box::new(steam_utils__get_app_id));
-    m.function_raw("set_overlay_notification_position", Box::new(steam_utils__set_overlay_notification_position));
-    m.function_raw("is_api_call_completed", Box::new(steam_utils__is_api_call_completed));
-    m.function_raw("get_api_call_failure_reason", Box::new(steam_utils__get_api_call_failure_reason));
-    m.function_raw("get_api_call_result", Box::new(steam_utils__get_api_call_result));
-    m.function_raw("get_ipc_call_count", Box::new(steam_utils__get_ipc_call_count));
-    m.function_raw("is_overlay_enabled", Box::new(steam_utils__is_overlay_enabled));
-    m.function_raw("overlay_needs_present", Box::new(steam_utils__overlay_needs_present));
-    m.function_raw("check_file_signature", Box::new(steam_utils__check_file_signature));
-    m.function_raw("show_gamepad_text_input", Box::new(steam_utils__show_gamepad_text_input));
-    m.function_raw("get_entered_gamepad_text_length", Box::new(steam_utils__get_entered_gamepad_text_length));
-    m.function_raw("get_entered_gamepad_text_input", Box::new(steam_utils__get_entered_gamepad_text_input));
-    m.function_raw("get_steam_ui_language", Box::new(steam_utils__get_steam_ui_language));
-    m.function_raw("is_steam_running_in_vr", Box::new(steam_utils__is_steam_running_in_vr));
-    m.function_raw("set_overlay_notification_inset", Box::new(steam_utils__set_overlay_notification_inset));
-    m.function_raw("is_steam_in_big_picture_mode", Box::new(steam_utils__is_steam_in_big_picture_mode));
-    m.function_raw("start_vr_dashboard", Box::new(steam_utils__start_vr_dashboard));
-    m.function_raw("is_vr_headset_streaming_enabled", Box::new(steam_utils__is_vr_headset_streaming_enabled));
-    m.function_raw("set_vr_headset_streaming_enabled", Box::new(steam_utils__set_vr_headset_streaming_enabled));
-    m.function_raw("is_steam_china_launcher", Box::new(steam_utils__is_steam_china_launcher));
-    m.function_raw("init_filter_text", Box::new(steam_utils__init_filter_text));
-    m.function_raw("filter_text", Box::new(steam_utils__filter_text));
-    m.function_raw("get_ipv6_connectivity_state", Box::new(steam_utils__get_ipv6_connectivity_state));
-    m.function_raw("is_steam_running_on_steam_deck", Box::new(steam_utils__is_steam_running_on_steam_deck));
-    m.function_raw("show_floating_gamepad_text_input", Box::new(steam_utils__show_floating_gamepad_text_input));
-    m.function_raw("set_game_launcher_mode", Box::new(steam_utils__set_game_launcher_mode));
-    m.function_raw("dismiss_floating_gamepad_text_input", Box::new(steam_utils__dismiss_floating_gamepad_text_input));
-    m.function_raw("dismiss_gamepad_text_input", Box::new(steam_utils__dismiss_gamepad_text_input));
+    m.function_raw("get_seconds_since_app_active", Box::new(steam_utils__get_seconds_since_app_active)).effect(Effect::Reads);
+    m.function_raw("get_seconds_since_computer_active", Box::new(steam_utils__get_seconds_since_computer_active)).effect(Effect::Reads);
+    m.function_raw("get_connected_universe", Box::new(steam_utils__get_connected_universe)).effect(Effect::Reads);
+    m.function_raw("get_server_real_time", Box::new(steam_utils__get_server_real_time)).effect(Effect::Reads);
+    m.function_raw("get_ip_country", Box::new(steam_utils__get_ip_country)).effect(Effect::Reads);
+    m.function_raw("get_image_size", Box::new(steam_utils__get_image_size)).effect(Effect::Reads);
+    m.function_raw("get_image_rgba", Box::new(steam_utils__get_image_rgba)).effect(Effect::Reads);
+    m.function_raw("get_current_battery_power", Box::new(steam_utils__get_current_battery_power)).effect(Effect::Reads);
+    m.function_raw("get_app_id", Box::new(steam_utils__get_app_id)).effect(Effect::Reads);
+    m.function_raw("set_overlay_notification_position", Box::new(steam_utils__set_overlay_notification_position)).effect(Effect::External);
+    m.function_raw("is_api_call_completed", Box::new(steam_utils__is_api_call_completed)).effect(Effect::Reads);
+    m.function_raw("get_api_call_failure_reason", Box::new(steam_utils__get_api_call_failure_reason)).effect(Effect::Reads);
+    m.function_raw("get_api_call_result", Box::new(steam_utils__get_api_call_result)).effect(Effect::External);
+    m.function_raw("get_ipc_call_count", Box::new(steam_utils__get_ipc_call_count)).effect(Effect::Reads);
+    m.function_raw("is_overlay_enabled", Box::new(steam_utils__is_overlay_enabled)).effect(Effect::Reads);
+    m.function_raw("overlay_needs_present", Box::new(steam_utils__overlay_needs_present)).effect(Effect::Reads);
+    m.function_raw("check_file_signature", Box::new(steam_utils__check_file_signature)).effect(Effect::External);
+    m.function_raw("show_gamepad_text_input", Box::new(steam_utils__show_gamepad_text_input)).effect(Effect::External);
+    m.function_raw("get_entered_gamepad_text_length", Box::new(steam_utils__get_entered_gamepad_text_length)).effect(Effect::Reads);
+    m.function_raw("get_entered_gamepad_text_input", Box::new(steam_utils__get_entered_gamepad_text_input)).effect(Effect::Reads);
+    m.function_raw("get_steam_ui_language", Box::new(steam_utils__get_steam_ui_language)).effect(Effect::Reads);
+    m.function_raw("is_steam_running_in_vr", Box::new(steam_utils__is_steam_running_in_vr)).effect(Effect::Reads);
+    m.function_raw("set_overlay_notification_inset", Box::new(steam_utils__set_overlay_notification_inset)).effect(Effect::External);
+    m.function_raw("is_steam_in_big_picture_mode", Box::new(steam_utils__is_steam_in_big_picture_mode)).effect(Effect::Reads);
+    m.function_raw("start_vr_dashboard", Box::new(steam_utils__start_vr_dashboard)).effect(Effect::External);
+    m.function_raw("is_vr_headset_streaming_enabled", Box::new(steam_utils__is_vr_headset_streaming_enabled)).effect(Effect::Reads);
+    m.function_raw("set_vr_headset_streaming_enabled", Box::new(steam_utils__set_vr_headset_streaming_enabled)).effect(Effect::External);
+    m.function_raw("is_steam_china_launcher", Box::new(steam_utils__is_steam_china_launcher)).effect(Effect::Reads);
+    m.function_raw("init_filter_text", Box::new(steam_utils__init_filter_text)).effect(Effect::External);
+    m.function_raw("filter_text", Box::new(steam_utils__filter_text)).effect(Effect::External);
+    m.function_raw("get_ipv6_connectivity_state", Box::new(steam_utils__get_ipv6_connectivity_state)).effect(Effect::Reads);
+    m.function_raw("is_steam_running_on_steam_deck", Box::new(steam_utils__is_steam_running_on_steam_deck)).effect(Effect::Reads);
+    m.function_raw("show_floating_gamepad_text_input", Box::new(steam_utils__show_floating_gamepad_text_input)).effect(Effect::External);
+    m.function_raw("set_game_launcher_mode", Box::new(steam_utils__set_game_launcher_mode)).effect(Effect::External);
+    m.function_raw("dismiss_floating_gamepad_text_input", Box::new(steam_utils__dismiss_floating_gamepad_text_input)).effect(Effect::External);
+    m.function_raw("dismiss_gamepad_text_input", Box::new(steam_utils__dismiss_gamepad_text_input)).effect(Effect::External);
 }
 
 fn install_steam_matchmaking(m: &mut Module<Engine>) {
@@ -7655,44 +7655,44 @@ fn install_steam_matchmaking(m: &mut Module<Engine>) {
         ("set_lobby_owner", &[], "(steam_id_lobby: int, steam_id_new_owner: int) -> bool?", "Valve's `ISteamMatchmaking::SetLobbyOwner`."),
         ("set_linked_lobby", &[], "(steam_id_lobby: int, steam_id_lobby_dependent: int) -> bool?", "Valve's `ISteamMatchmaking::SetLinkedLobby`."),
     ]);
-    m.function_raw("get_favorite_game_count", Box::new(steam_matchmaking__get_favorite_game_count));
-    m.function_raw("get_favorite_game", Box::new(steam_matchmaking__get_favorite_game));
-    m.function_raw("add_favorite_game", Box::new(steam_matchmaking__add_favorite_game));
-    m.function_raw("remove_favorite_game", Box::new(steam_matchmaking__remove_favorite_game));
-    m.function_raw("request_lobby_list", Box::new(steam_matchmaking__request_lobby_list));
-    m.function_raw("add_request_lobby_list_string_filter", Box::new(steam_matchmaking__add_request_lobby_list_string_filter));
-    m.function_raw("add_request_lobby_list_numerical_filter", Box::new(steam_matchmaking__add_request_lobby_list_numerical_filter));
-    m.function_raw("add_request_lobby_list_near_value_filter", Box::new(steam_matchmaking__add_request_lobby_list_near_value_filter));
-    m.function_raw("add_request_lobby_list_filter_slots_available", Box::new(steam_matchmaking__add_request_lobby_list_filter_slots_available));
-    m.function_raw("add_request_lobby_list_distance_filter", Box::new(steam_matchmaking__add_request_lobby_list_distance_filter));
-    m.function_raw("add_request_lobby_list_result_count_filter", Box::new(steam_matchmaking__add_request_lobby_list_result_count_filter));
-    m.function_raw("add_request_lobby_list_compatible_members_filter", Box::new(steam_matchmaking__add_request_lobby_list_compatible_members_filter));
-    m.function_raw("get_lobby_by_index", Box::new(steam_matchmaking__get_lobby_by_index));
-    m.function_raw("create_lobby", Box::new(steam_matchmaking__create_lobby));
-    m.function_raw("join_lobby", Box::new(steam_matchmaking__join_lobby));
-    m.function_raw("leave_lobby", Box::new(steam_matchmaking__leave_lobby));
-    m.function_raw("invite_user_to_lobby", Box::new(steam_matchmaking__invite_user_to_lobby));
-    m.function_raw("get_num_lobby_members", Box::new(steam_matchmaking__get_num_lobby_members));
-    m.function_raw("get_lobby_member_by_index", Box::new(steam_matchmaking__get_lobby_member_by_index));
-    m.function_raw("get_lobby_data", Box::new(steam_matchmaking__get_lobby_data));
-    m.function_raw("set_lobby_data", Box::new(steam_matchmaking__set_lobby_data));
-    m.function_raw("get_lobby_data_count", Box::new(steam_matchmaking__get_lobby_data_count));
-    m.function_raw("get_lobby_data_by_index", Box::new(steam_matchmaking__get_lobby_data_by_index));
-    m.function_raw("delete_lobby_data", Box::new(steam_matchmaking__delete_lobby_data));
-    m.function_raw("get_lobby_member_data", Box::new(steam_matchmaking__get_lobby_member_data));
-    m.function_raw("set_lobby_member_data", Box::new(steam_matchmaking__set_lobby_member_data));
-    m.function_raw("send_lobby_chat_msg", Box::new(steam_matchmaking__send_lobby_chat_msg));
-    m.function_raw("get_lobby_chat_entry", Box::new(steam_matchmaking__get_lobby_chat_entry));
-    m.function_raw("request_lobby_data", Box::new(steam_matchmaking__request_lobby_data));
-    m.function_raw("set_lobby_game_server", Box::new(steam_matchmaking__set_lobby_game_server));
-    m.function_raw("get_lobby_game_server", Box::new(steam_matchmaking__get_lobby_game_server));
-    m.function_raw("set_lobby_member_limit", Box::new(steam_matchmaking__set_lobby_member_limit));
-    m.function_raw("get_lobby_member_limit", Box::new(steam_matchmaking__get_lobby_member_limit));
-    m.function_raw("set_lobby_type", Box::new(steam_matchmaking__set_lobby_type));
-    m.function_raw("set_lobby_joinable", Box::new(steam_matchmaking__set_lobby_joinable));
-    m.function_raw("get_lobby_owner", Box::new(steam_matchmaking__get_lobby_owner));
-    m.function_raw("set_lobby_owner", Box::new(steam_matchmaking__set_lobby_owner));
-    m.function_raw("set_linked_lobby", Box::new(steam_matchmaking__set_linked_lobby));
+    m.function_raw("get_favorite_game_count", Box::new(steam_matchmaking__get_favorite_game_count)).effect(Effect::Reads);
+    m.function_raw("get_favorite_game", Box::new(steam_matchmaking__get_favorite_game)).effect(Effect::Reads);
+    m.function_raw("add_favorite_game", Box::new(steam_matchmaking__add_favorite_game)).effect(Effect::External);
+    m.function_raw("remove_favorite_game", Box::new(steam_matchmaking__remove_favorite_game)).effect(Effect::External);
+    m.function_raw("request_lobby_list", Box::new(steam_matchmaking__request_lobby_list)).effect(Effect::External);
+    m.function_raw("add_request_lobby_list_string_filter", Box::new(steam_matchmaking__add_request_lobby_list_string_filter)).effect(Effect::External);
+    m.function_raw("add_request_lobby_list_numerical_filter", Box::new(steam_matchmaking__add_request_lobby_list_numerical_filter)).effect(Effect::External);
+    m.function_raw("add_request_lobby_list_near_value_filter", Box::new(steam_matchmaking__add_request_lobby_list_near_value_filter)).effect(Effect::External);
+    m.function_raw("add_request_lobby_list_filter_slots_available", Box::new(steam_matchmaking__add_request_lobby_list_filter_slots_available)).effect(Effect::External);
+    m.function_raw("add_request_lobby_list_distance_filter", Box::new(steam_matchmaking__add_request_lobby_list_distance_filter)).effect(Effect::External);
+    m.function_raw("add_request_lobby_list_result_count_filter", Box::new(steam_matchmaking__add_request_lobby_list_result_count_filter)).effect(Effect::External);
+    m.function_raw("add_request_lobby_list_compatible_members_filter", Box::new(steam_matchmaking__add_request_lobby_list_compatible_members_filter)).effect(Effect::External);
+    m.function_raw("get_lobby_by_index", Box::new(steam_matchmaking__get_lobby_by_index)).effect(Effect::Reads);
+    m.function_raw("create_lobby", Box::new(steam_matchmaking__create_lobby)).effect(Effect::External);
+    m.function_raw("join_lobby", Box::new(steam_matchmaking__join_lobby)).effect(Effect::External);
+    m.function_raw("leave_lobby", Box::new(steam_matchmaking__leave_lobby)).effect(Effect::External);
+    m.function_raw("invite_user_to_lobby", Box::new(steam_matchmaking__invite_user_to_lobby)).effect(Effect::External);
+    m.function_raw("get_num_lobby_members", Box::new(steam_matchmaking__get_num_lobby_members)).effect(Effect::Reads);
+    m.function_raw("get_lobby_member_by_index", Box::new(steam_matchmaking__get_lobby_member_by_index)).effect(Effect::Reads);
+    m.function_raw("get_lobby_data", Box::new(steam_matchmaking__get_lobby_data)).effect(Effect::Reads);
+    m.function_raw("set_lobby_data", Box::new(steam_matchmaking__set_lobby_data)).effect(Effect::External);
+    m.function_raw("get_lobby_data_count", Box::new(steam_matchmaking__get_lobby_data_count)).effect(Effect::Reads);
+    m.function_raw("get_lobby_data_by_index", Box::new(steam_matchmaking__get_lobby_data_by_index)).effect(Effect::Reads);
+    m.function_raw("delete_lobby_data", Box::new(steam_matchmaking__delete_lobby_data)).effect(Effect::External);
+    m.function_raw("get_lobby_member_data", Box::new(steam_matchmaking__get_lobby_member_data)).effect(Effect::Reads);
+    m.function_raw("set_lobby_member_data", Box::new(steam_matchmaking__set_lobby_member_data)).effect(Effect::External);
+    m.function_raw("send_lobby_chat_msg", Box::new(steam_matchmaking__send_lobby_chat_msg)).effect(Effect::External);
+    m.function_raw("get_lobby_chat_entry", Box::new(steam_matchmaking__get_lobby_chat_entry)).effect(Effect::Reads);
+    m.function_raw("request_lobby_data", Box::new(steam_matchmaking__request_lobby_data)).effect(Effect::External);
+    m.function_raw("set_lobby_game_server", Box::new(steam_matchmaking__set_lobby_game_server)).effect(Effect::External);
+    m.function_raw("get_lobby_game_server", Box::new(steam_matchmaking__get_lobby_game_server)).effect(Effect::Reads);
+    m.function_raw("set_lobby_member_limit", Box::new(steam_matchmaking__set_lobby_member_limit)).effect(Effect::External);
+    m.function_raw("get_lobby_member_limit", Box::new(steam_matchmaking__get_lobby_member_limit)).effect(Effect::Reads);
+    m.function_raw("set_lobby_type", Box::new(steam_matchmaking__set_lobby_type)).effect(Effect::External);
+    m.function_raw("set_lobby_joinable", Box::new(steam_matchmaking__set_lobby_joinable)).effect(Effect::External);
+    m.function_raw("get_lobby_owner", Box::new(steam_matchmaking__get_lobby_owner)).effect(Effect::Reads);
+    m.function_raw("set_lobby_owner", Box::new(steam_matchmaking__set_lobby_owner)).effect(Effect::External);
+    m.function_raw("set_linked_lobby", Box::new(steam_matchmaking__set_linked_lobby)).effect(Effect::External);
 }
 
 fn install_steam_matchmaking_servers(m: &mut Module<Engine>) {
@@ -7700,7 +7700,7 @@ fn install_steam_matchmaking_servers(m: &mut Module<Engine>) {
     m.describe(&[
         ("cancel_server_query", &[], "(server_query: int)", "Valve's `ISteamMatchmakingServers::CancelServerQuery`."),
     ]);
-    m.function_raw("cancel_server_query", Box::new(steam_matchmaking_servers__cancel_server_query));
+    m.function_raw("cancel_server_query", Box::new(steam_matchmaking_servers__cancel_server_query)).effect(Effect::External);
 }
 
 fn install_steam_parties(m: &mut Module<Engine>) {
@@ -7725,18 +7725,18 @@ fn install_steam_parties(m: &mut Module<Engine>) {
         ("destroy_beacon", &[], "(beacon: int) -> bool?", "Valve's `ISteamParties::DestroyBeacon`."),
         ("get_beacon_location_data", &[], "(beacon_location: steam::SteamPartyBeaconLocation, data: int) -> GetBeaconLocationData?", "Valve's `ISteamParties::GetBeaconLocationData`."),
     ]);
-    m.function_raw("get_num_active_beacons", Box::new(steam_parties__get_num_active_beacons));
-    m.function_raw("get_beacon_by_index", Box::new(steam_parties__get_beacon_by_index));
-    m.function_raw("get_beacon_details", Box::new(steam_parties__get_beacon_details));
-    m.function_raw("join_party", Box::new(steam_parties__join_party));
-    m.function_raw("get_num_available_beacon_locations", Box::new(steam_parties__get_num_available_beacon_locations));
-    m.function_raw("get_available_beacon_locations", Box::new(steam_parties__get_available_beacon_locations));
-    m.function_raw("create_beacon", Box::new(steam_parties__create_beacon));
-    m.function_raw("on_reservation_completed", Box::new(steam_parties__on_reservation_completed));
-    m.function_raw("cancel_reservation", Box::new(steam_parties__cancel_reservation));
-    m.function_raw("change_num_open_slots", Box::new(steam_parties__change_num_open_slots));
-    m.function_raw("destroy_beacon", Box::new(steam_parties__destroy_beacon));
-    m.function_raw("get_beacon_location_data", Box::new(steam_parties__get_beacon_location_data));
+    m.function_raw("get_num_active_beacons", Box::new(steam_parties__get_num_active_beacons)).effect(Effect::Reads);
+    m.function_raw("get_beacon_by_index", Box::new(steam_parties__get_beacon_by_index)).effect(Effect::Reads);
+    m.function_raw("get_beacon_details", Box::new(steam_parties__get_beacon_details)).effect(Effect::Reads);
+    m.function_raw("join_party", Box::new(steam_parties__join_party)).effect(Effect::External);
+    m.function_raw("get_num_available_beacon_locations", Box::new(steam_parties__get_num_available_beacon_locations)).effect(Effect::Reads);
+    m.function_raw("get_available_beacon_locations", Box::new(steam_parties__get_available_beacon_locations)).effect(Effect::Reads);
+    m.function_raw("create_beacon", Box::new(steam_parties__create_beacon)).effect(Effect::External);
+    m.function_raw("on_reservation_completed", Box::new(steam_parties__on_reservation_completed)).effect(Effect::External);
+    m.function_raw("cancel_reservation", Box::new(steam_parties__cancel_reservation)).effect(Effect::External);
+    m.function_raw("change_num_open_slots", Box::new(steam_parties__change_num_open_slots)).effect(Effect::External);
+    m.function_raw("destroy_beacon", Box::new(steam_parties__destroy_beacon)).effect(Effect::External);
+    m.function_raw("get_beacon_location_data", Box::new(steam_parties__get_beacon_location_data)).effect(Effect::Reads);
 }
 
 fn install_steam_remote_storage(m: &mut Module<Engine>) {
@@ -7807,60 +7807,60 @@ fn install_steam_remote_storage(m: &mut Module<Engine>) {
         ("begin_file_write_batch", &[], "() -> bool?", "Valve's `ISteamRemoteStorage::BeginFileWriteBatch`."),
         ("end_file_write_batch", &[], "() -> bool?", "Valve's `ISteamRemoteStorage::EndFileWriteBatch`."),
     ]);
-    m.function_raw("file_write", Box::new(steam_remote_storage__file_write));
-    m.function_raw("file_read", Box::new(steam_remote_storage__file_read));
-    m.function_raw("file_write_async", Box::new(steam_remote_storage__file_write_async));
-    m.function_raw("file_read_async", Box::new(steam_remote_storage__file_read_async));
-    m.function_raw("file_read_async_complete", Box::new(steam_remote_storage__file_read_async_complete));
-    m.function_raw("file_forget", Box::new(steam_remote_storage__file_forget));
-    m.function_raw("file_delete", Box::new(steam_remote_storage__file_delete));
-    m.function_raw("file_share", Box::new(steam_remote_storage__file_share));
-    m.function_raw("set_sync_platforms", Box::new(steam_remote_storage__set_sync_platforms));
-    m.function_raw("file_write_stream_open", Box::new(steam_remote_storage__file_write_stream_open));
-    m.function_raw("file_write_stream_write_chunk", Box::new(steam_remote_storage__file_write_stream_write_chunk));
-    m.function_raw("file_write_stream_close", Box::new(steam_remote_storage__file_write_stream_close));
-    m.function_raw("file_write_stream_cancel", Box::new(steam_remote_storage__file_write_stream_cancel));
-    m.function_raw("file_exists", Box::new(steam_remote_storage__file_exists));
-    m.function_raw("file_persisted", Box::new(steam_remote_storage__file_persisted));
-    m.function_raw("get_file_size", Box::new(steam_remote_storage__get_file_size));
-    m.function_raw("get_file_timestamp", Box::new(steam_remote_storage__get_file_timestamp));
-    m.function_raw("get_sync_platforms", Box::new(steam_remote_storage__get_sync_platforms));
-    m.function_raw("get_file_count", Box::new(steam_remote_storage__get_file_count));
-    m.function_raw("get_file_name_and_size", Box::new(steam_remote_storage__get_file_name_and_size));
-    m.function_raw("get_quota", Box::new(steam_remote_storage__get_quota));
-    m.function_raw("is_cloud_enabled_for_account", Box::new(steam_remote_storage__is_cloud_enabled_for_account));
-    m.function_raw("is_cloud_enabled_for_app", Box::new(steam_remote_storage__is_cloud_enabled_for_app));
-    m.function_raw("set_cloud_enabled_for_app", Box::new(steam_remote_storage__set_cloud_enabled_for_app));
-    m.function_raw("ugc_download", Box::new(steam_remote_storage__ugc_download));
-    m.function_raw("get_ugc_download_progress", Box::new(steam_remote_storage__get_ugc_download_progress));
-    m.function_raw("get_ugc_details", Box::new(steam_remote_storage__get_ugc_details));
-    m.function_raw("ugc_read", Box::new(steam_remote_storage__ugc_read));
-    m.function_raw("get_cached_ugc_count", Box::new(steam_remote_storage__get_cached_ugc_count));
-    m.function_raw("get_cached_ugc_handle", Box::new(steam_remote_storage__get_cached_ugc_handle));
-    m.function_raw("create_published_file_update_request", Box::new(steam_remote_storage__create_published_file_update_request));
-    m.function_raw("update_published_file_file", Box::new(steam_remote_storage__update_published_file_file));
-    m.function_raw("update_published_file_preview_file", Box::new(steam_remote_storage__update_published_file_preview_file));
-    m.function_raw("update_published_file_title", Box::new(steam_remote_storage__update_published_file_title));
-    m.function_raw("update_published_file_description", Box::new(steam_remote_storage__update_published_file_description));
-    m.function_raw("update_published_file_visibility", Box::new(steam_remote_storage__update_published_file_visibility));
-    m.function_raw("commit_published_file_update", Box::new(steam_remote_storage__commit_published_file_update));
-    m.function_raw("get_published_file_details", Box::new(steam_remote_storage__get_published_file_details));
-    m.function_raw("delete_published_file", Box::new(steam_remote_storage__delete_published_file));
-    m.function_raw("enumerate_user_published_files", Box::new(steam_remote_storage__enumerate_user_published_files));
-    m.function_raw("subscribe_published_file", Box::new(steam_remote_storage__subscribe_published_file));
-    m.function_raw("enumerate_user_subscribed_files", Box::new(steam_remote_storage__enumerate_user_subscribed_files));
-    m.function_raw("unsubscribe_published_file", Box::new(steam_remote_storage__unsubscribe_published_file));
-    m.function_raw("update_published_file_set_change_description", Box::new(steam_remote_storage__update_published_file_set_change_description));
-    m.function_raw("get_published_item_vote_details", Box::new(steam_remote_storage__get_published_item_vote_details));
-    m.function_raw("update_user_published_item_vote", Box::new(steam_remote_storage__update_user_published_item_vote));
-    m.function_raw("get_user_published_item_vote_details", Box::new(steam_remote_storage__get_user_published_item_vote_details));
-    m.function_raw("set_user_published_file_action", Box::new(steam_remote_storage__set_user_published_file_action));
-    m.function_raw("enumerate_published_files_by_user_action", Box::new(steam_remote_storage__enumerate_published_files_by_user_action));
-    m.function_raw("ugc_download_to_location", Box::new(steam_remote_storage__ugc_download_to_location));
-    m.function_raw("get_local_file_change_count", Box::new(steam_remote_storage__get_local_file_change_count));
-    m.function_raw("get_local_file_change", Box::new(steam_remote_storage__get_local_file_change));
-    m.function_raw("begin_file_write_batch", Box::new(steam_remote_storage__begin_file_write_batch));
-    m.function_raw("end_file_write_batch", Box::new(steam_remote_storage__end_file_write_batch));
+    m.function_raw("file_write", Box::new(steam_remote_storage__file_write)).effect(Effect::External);
+    m.function_raw("file_read", Box::new(steam_remote_storage__file_read)).effect(Effect::External);
+    m.function_raw("file_write_async", Box::new(steam_remote_storage__file_write_async)).effect(Effect::External);
+    m.function_raw("file_read_async", Box::new(steam_remote_storage__file_read_async)).effect(Effect::External);
+    m.function_raw("file_read_async_complete", Box::new(steam_remote_storage__file_read_async_complete)).effect(Effect::External);
+    m.function_raw("file_forget", Box::new(steam_remote_storage__file_forget)).effect(Effect::External);
+    m.function_raw("file_delete", Box::new(steam_remote_storage__file_delete)).effect(Effect::External);
+    m.function_raw("file_share", Box::new(steam_remote_storage__file_share)).effect(Effect::External);
+    m.function_raw("set_sync_platforms", Box::new(steam_remote_storage__set_sync_platforms)).effect(Effect::External);
+    m.function_raw("file_write_stream_open", Box::new(steam_remote_storage__file_write_stream_open)).effect(Effect::External);
+    m.function_raw("file_write_stream_write_chunk", Box::new(steam_remote_storage__file_write_stream_write_chunk)).effect(Effect::External);
+    m.function_raw("file_write_stream_close", Box::new(steam_remote_storage__file_write_stream_close)).effect(Effect::External);
+    m.function_raw("file_write_stream_cancel", Box::new(steam_remote_storage__file_write_stream_cancel)).effect(Effect::External);
+    m.function_raw("file_exists", Box::new(steam_remote_storage__file_exists)).effect(Effect::External);
+    m.function_raw("file_persisted", Box::new(steam_remote_storage__file_persisted)).effect(Effect::External);
+    m.function_raw("get_file_size", Box::new(steam_remote_storage__get_file_size)).effect(Effect::Reads);
+    m.function_raw("get_file_timestamp", Box::new(steam_remote_storage__get_file_timestamp)).effect(Effect::Reads);
+    m.function_raw("get_sync_platforms", Box::new(steam_remote_storage__get_sync_platforms)).effect(Effect::Reads);
+    m.function_raw("get_file_count", Box::new(steam_remote_storage__get_file_count)).effect(Effect::Reads);
+    m.function_raw("get_file_name_and_size", Box::new(steam_remote_storage__get_file_name_and_size)).effect(Effect::Reads);
+    m.function_raw("get_quota", Box::new(steam_remote_storage__get_quota)).effect(Effect::Reads);
+    m.function_raw("is_cloud_enabled_for_account", Box::new(steam_remote_storage__is_cloud_enabled_for_account)).effect(Effect::Reads);
+    m.function_raw("is_cloud_enabled_for_app", Box::new(steam_remote_storage__is_cloud_enabled_for_app)).effect(Effect::Reads);
+    m.function_raw("set_cloud_enabled_for_app", Box::new(steam_remote_storage__set_cloud_enabled_for_app)).effect(Effect::External);
+    m.function_raw("ugc_download", Box::new(steam_remote_storage__ugc_download)).effect(Effect::External);
+    m.function_raw("get_ugc_download_progress", Box::new(steam_remote_storage__get_ugc_download_progress)).effect(Effect::Reads);
+    m.function_raw("get_ugc_details", Box::new(steam_remote_storage__get_ugc_details)).effect(Effect::Reads);
+    m.function_raw("ugc_read", Box::new(steam_remote_storage__ugc_read)).effect(Effect::External);
+    m.function_raw("get_cached_ugc_count", Box::new(steam_remote_storage__get_cached_ugc_count)).effect(Effect::Reads);
+    m.function_raw("get_cached_ugc_handle", Box::new(steam_remote_storage__get_cached_ugc_handle)).effect(Effect::Reads);
+    m.function_raw("create_published_file_update_request", Box::new(steam_remote_storage__create_published_file_update_request)).effect(Effect::External);
+    m.function_raw("update_published_file_file", Box::new(steam_remote_storage__update_published_file_file)).effect(Effect::External);
+    m.function_raw("update_published_file_preview_file", Box::new(steam_remote_storage__update_published_file_preview_file)).effect(Effect::External);
+    m.function_raw("update_published_file_title", Box::new(steam_remote_storage__update_published_file_title)).effect(Effect::External);
+    m.function_raw("update_published_file_description", Box::new(steam_remote_storage__update_published_file_description)).effect(Effect::External);
+    m.function_raw("update_published_file_visibility", Box::new(steam_remote_storage__update_published_file_visibility)).effect(Effect::External);
+    m.function_raw("commit_published_file_update", Box::new(steam_remote_storage__commit_published_file_update)).effect(Effect::External);
+    m.function_raw("get_published_file_details", Box::new(steam_remote_storage__get_published_file_details)).effect(Effect::External);
+    m.function_raw("delete_published_file", Box::new(steam_remote_storage__delete_published_file)).effect(Effect::External);
+    m.function_raw("enumerate_user_published_files", Box::new(steam_remote_storage__enumerate_user_published_files)).effect(Effect::External);
+    m.function_raw("subscribe_published_file", Box::new(steam_remote_storage__subscribe_published_file)).effect(Effect::External);
+    m.function_raw("enumerate_user_subscribed_files", Box::new(steam_remote_storage__enumerate_user_subscribed_files)).effect(Effect::External);
+    m.function_raw("unsubscribe_published_file", Box::new(steam_remote_storage__unsubscribe_published_file)).effect(Effect::External);
+    m.function_raw("update_published_file_set_change_description", Box::new(steam_remote_storage__update_published_file_set_change_description)).effect(Effect::External);
+    m.function_raw("get_published_item_vote_details", Box::new(steam_remote_storage__get_published_item_vote_details)).effect(Effect::External);
+    m.function_raw("update_user_published_item_vote", Box::new(steam_remote_storage__update_user_published_item_vote)).effect(Effect::External);
+    m.function_raw("get_user_published_item_vote_details", Box::new(steam_remote_storage__get_user_published_item_vote_details)).effect(Effect::External);
+    m.function_raw("set_user_published_file_action", Box::new(steam_remote_storage__set_user_published_file_action)).effect(Effect::External);
+    m.function_raw("enumerate_published_files_by_user_action", Box::new(steam_remote_storage__enumerate_published_files_by_user_action)).effect(Effect::External);
+    m.function_raw("ugc_download_to_location", Box::new(steam_remote_storage__ugc_download_to_location)).effect(Effect::External);
+    m.function_raw("get_local_file_change_count", Box::new(steam_remote_storage__get_local_file_change_count)).effect(Effect::Reads);
+    m.function_raw("get_local_file_change", Box::new(steam_remote_storage__get_local_file_change)).effect(Effect::Reads);
+    m.function_raw("begin_file_write_batch", Box::new(steam_remote_storage__begin_file_write_batch)).effect(Effect::External);
+    m.function_raw("end_file_write_batch", Box::new(steam_remote_storage__end_file_write_batch)).effect(Effect::External);
 }
 
 fn install_steam_user_stats(m: &mut Module<Engine>) {
@@ -7931,50 +7931,50 @@ fn install_steam_user_stats(m: &mut Module<Engine>) {
         ("get_achievement_progress_limits_int32", &[], "(name: string?) -> GetAchievementProgressLimitsInt32?", "Valve's `ISteamUserStats::GetAchievementProgressLimits`."),
         ("get_achievement_progress_limits_float", &[], "(name: string?) -> GetAchievementProgressLimitsFloat?", "Valve's `ISteamUserStats::GetAchievementProgressLimits`."),
     ]);
-    m.function_raw("get_stat_int32", Box::new(steam_user_stats__get_stat_int32));
-    m.function_raw("get_stat_float", Box::new(steam_user_stats__get_stat_float));
-    m.function_raw("set_stat_int32", Box::new(steam_user_stats__set_stat_int32));
-    m.function_raw("set_stat_float", Box::new(steam_user_stats__set_stat_float));
-    m.function_raw("update_avg_rate_stat", Box::new(steam_user_stats__update_avg_rate_stat));
-    m.function_raw("get_achievement", Box::new(steam_user_stats__get_achievement));
-    m.function_raw("set_achievement", Box::new(steam_user_stats__set_achievement));
-    m.function_raw("clear_achievement", Box::new(steam_user_stats__clear_achievement));
-    m.function_raw("get_achievement_and_unlock_time", Box::new(steam_user_stats__get_achievement_and_unlock_time));
-    m.function_raw("store_stats", Box::new(steam_user_stats__store_stats));
-    m.function_raw("get_achievement_icon", Box::new(steam_user_stats__get_achievement_icon));
-    m.function_raw("get_achievement_display_attribute", Box::new(steam_user_stats__get_achievement_display_attribute));
-    m.function_raw("indicate_achievement_progress", Box::new(steam_user_stats__indicate_achievement_progress));
-    m.function_raw("get_num_achievements", Box::new(steam_user_stats__get_num_achievements));
-    m.function_raw("get_achievement_name", Box::new(steam_user_stats__get_achievement_name));
-    m.function_raw("request_user_stats", Box::new(steam_user_stats__request_user_stats));
-    m.function_raw("get_user_stat_int32", Box::new(steam_user_stats__get_user_stat_int32));
-    m.function_raw("get_user_stat_float", Box::new(steam_user_stats__get_user_stat_float));
-    m.function_raw("get_user_achievement", Box::new(steam_user_stats__get_user_achievement));
-    m.function_raw("get_user_achievement_and_unlock_time", Box::new(steam_user_stats__get_user_achievement_and_unlock_time));
-    m.function_raw("reset_all_stats", Box::new(steam_user_stats__reset_all_stats));
-    m.function_raw("find_or_create_leaderboard", Box::new(steam_user_stats__find_or_create_leaderboard));
-    m.function_raw("find_leaderboard", Box::new(steam_user_stats__find_leaderboard));
-    m.function_raw("get_leaderboard_name", Box::new(steam_user_stats__get_leaderboard_name));
-    m.function_raw("get_leaderboard_entry_count", Box::new(steam_user_stats__get_leaderboard_entry_count));
-    m.function_raw("get_leaderboard_sort_method", Box::new(steam_user_stats__get_leaderboard_sort_method));
-    m.function_raw("get_leaderboard_display_type", Box::new(steam_user_stats__get_leaderboard_display_type));
-    m.function_raw("download_leaderboard_entries", Box::new(steam_user_stats__download_leaderboard_entries));
-    m.function_raw("download_leaderboard_entries_for_users", Box::new(steam_user_stats__download_leaderboard_entries_for_users));
-    m.function_raw("get_downloaded_leaderboard_entry", Box::new(steam_user_stats__get_downloaded_leaderboard_entry));
-    m.function_raw("upload_leaderboard_score", Box::new(steam_user_stats__upload_leaderboard_score));
-    m.function_raw("attach_leaderboard_ugc", Box::new(steam_user_stats__attach_leaderboard_ugc));
-    m.function_raw("get_number_of_current_players", Box::new(steam_user_stats__get_number_of_current_players));
-    m.function_raw("request_global_achievement_percentages", Box::new(steam_user_stats__request_global_achievement_percentages));
-    m.function_raw("get_most_achieved_achievement_info", Box::new(steam_user_stats__get_most_achieved_achievement_info));
-    m.function_raw("get_next_most_achieved_achievement_info", Box::new(steam_user_stats__get_next_most_achieved_achievement_info));
-    m.function_raw("get_achievement_achieved_percent", Box::new(steam_user_stats__get_achievement_achieved_percent));
-    m.function_raw("request_global_stats", Box::new(steam_user_stats__request_global_stats));
-    m.function_raw("get_global_stat_int64", Box::new(steam_user_stats__get_global_stat_int64));
-    m.function_raw("get_global_stat_double", Box::new(steam_user_stats__get_global_stat_double));
-    m.function_raw("get_global_stat_history_int64", Box::new(steam_user_stats__get_global_stat_history_int64));
-    m.function_raw("get_global_stat_history_double", Box::new(steam_user_stats__get_global_stat_history_double));
-    m.function_raw("get_achievement_progress_limits_int32", Box::new(steam_user_stats__get_achievement_progress_limits_int32));
-    m.function_raw("get_achievement_progress_limits_float", Box::new(steam_user_stats__get_achievement_progress_limits_float));
+    m.function_raw("get_stat_int32", Box::new(steam_user_stats__get_stat_int32)).effect(Effect::Reads);
+    m.function_raw("get_stat_float", Box::new(steam_user_stats__get_stat_float)).effect(Effect::Reads);
+    m.function_raw("set_stat_int32", Box::new(steam_user_stats__set_stat_int32)).effect(Effect::External);
+    m.function_raw("set_stat_float", Box::new(steam_user_stats__set_stat_float)).effect(Effect::External);
+    m.function_raw("update_avg_rate_stat", Box::new(steam_user_stats__update_avg_rate_stat)).effect(Effect::External);
+    m.function_raw("get_achievement", Box::new(steam_user_stats__get_achievement)).effect(Effect::Reads);
+    m.function_raw("set_achievement", Box::new(steam_user_stats__set_achievement)).effect(Effect::External);
+    m.function_raw("clear_achievement", Box::new(steam_user_stats__clear_achievement)).effect(Effect::External);
+    m.function_raw("get_achievement_and_unlock_time", Box::new(steam_user_stats__get_achievement_and_unlock_time)).effect(Effect::Reads);
+    m.function_raw("store_stats", Box::new(steam_user_stats__store_stats)).effect(Effect::External);
+    m.function_raw("get_achievement_icon", Box::new(steam_user_stats__get_achievement_icon)).effect(Effect::Reads);
+    m.function_raw("get_achievement_display_attribute", Box::new(steam_user_stats__get_achievement_display_attribute)).effect(Effect::Reads);
+    m.function_raw("indicate_achievement_progress", Box::new(steam_user_stats__indicate_achievement_progress)).effect(Effect::External);
+    m.function_raw("get_num_achievements", Box::new(steam_user_stats__get_num_achievements)).effect(Effect::Reads);
+    m.function_raw("get_achievement_name", Box::new(steam_user_stats__get_achievement_name)).effect(Effect::Reads);
+    m.function_raw("request_user_stats", Box::new(steam_user_stats__request_user_stats)).effect(Effect::External);
+    m.function_raw("get_user_stat_int32", Box::new(steam_user_stats__get_user_stat_int32)).effect(Effect::Reads);
+    m.function_raw("get_user_stat_float", Box::new(steam_user_stats__get_user_stat_float)).effect(Effect::Reads);
+    m.function_raw("get_user_achievement", Box::new(steam_user_stats__get_user_achievement)).effect(Effect::Reads);
+    m.function_raw("get_user_achievement_and_unlock_time", Box::new(steam_user_stats__get_user_achievement_and_unlock_time)).effect(Effect::Reads);
+    m.function_raw("reset_all_stats", Box::new(steam_user_stats__reset_all_stats)).effect(Effect::External);
+    m.function_raw("find_or_create_leaderboard", Box::new(steam_user_stats__find_or_create_leaderboard)).effect(Effect::External);
+    m.function_raw("find_leaderboard", Box::new(steam_user_stats__find_leaderboard)).effect(Effect::External);
+    m.function_raw("get_leaderboard_name", Box::new(steam_user_stats__get_leaderboard_name)).effect(Effect::Reads);
+    m.function_raw("get_leaderboard_entry_count", Box::new(steam_user_stats__get_leaderboard_entry_count)).effect(Effect::Reads);
+    m.function_raw("get_leaderboard_sort_method", Box::new(steam_user_stats__get_leaderboard_sort_method)).effect(Effect::Reads);
+    m.function_raw("get_leaderboard_display_type", Box::new(steam_user_stats__get_leaderboard_display_type)).effect(Effect::Reads);
+    m.function_raw("download_leaderboard_entries", Box::new(steam_user_stats__download_leaderboard_entries)).effect(Effect::External);
+    m.function_raw("download_leaderboard_entries_for_users", Box::new(steam_user_stats__download_leaderboard_entries_for_users)).effect(Effect::External);
+    m.function_raw("get_downloaded_leaderboard_entry", Box::new(steam_user_stats__get_downloaded_leaderboard_entry)).effect(Effect::Reads);
+    m.function_raw("upload_leaderboard_score", Box::new(steam_user_stats__upload_leaderboard_score)).effect(Effect::External);
+    m.function_raw("attach_leaderboard_ugc", Box::new(steam_user_stats__attach_leaderboard_ugc)).effect(Effect::External);
+    m.function_raw("get_number_of_current_players", Box::new(steam_user_stats__get_number_of_current_players)).effect(Effect::External);
+    m.function_raw("request_global_achievement_percentages", Box::new(steam_user_stats__request_global_achievement_percentages)).effect(Effect::External);
+    m.function_raw("get_most_achieved_achievement_info", Box::new(steam_user_stats__get_most_achieved_achievement_info)).effect(Effect::Reads);
+    m.function_raw("get_next_most_achieved_achievement_info", Box::new(steam_user_stats__get_next_most_achieved_achievement_info)).effect(Effect::Reads);
+    m.function_raw("get_achievement_achieved_percent", Box::new(steam_user_stats__get_achievement_achieved_percent)).effect(Effect::Reads);
+    m.function_raw("request_global_stats", Box::new(steam_user_stats__request_global_stats)).effect(Effect::External);
+    m.function_raw("get_global_stat_int64", Box::new(steam_user_stats__get_global_stat_int64)).effect(Effect::Reads);
+    m.function_raw("get_global_stat_double", Box::new(steam_user_stats__get_global_stat_double)).effect(Effect::Reads);
+    m.function_raw("get_global_stat_history_int64", Box::new(steam_user_stats__get_global_stat_history_int64)).effect(Effect::Reads);
+    m.function_raw("get_global_stat_history_double", Box::new(steam_user_stats__get_global_stat_history_double)).effect(Effect::Reads);
+    m.function_raw("get_achievement_progress_limits_int32", Box::new(steam_user_stats__get_achievement_progress_limits_int32)).effect(Effect::Reads);
+    m.function_raw("get_achievement_progress_limits_float", Box::new(steam_user_stats__get_achievement_progress_limits_float)).effect(Effect::Reads);
 }
 
 fn install_steam_apps(m: &mut Module<Engine>) {
@@ -8025,39 +8025,39 @@ fn install_steam_apps(m: &mut Module<Engine>) {
         ("get_beta_info", &[], "(beta_index: int) -> GetBetaInfo?", "Valve's `ISteamApps::GetBetaInfo`."),
         ("set_active_beta", &[], "(beta_name: string?) -> bool?", "Valve's `ISteamApps::SetActiveBeta`."),
     ]);
-    m.function_raw("is_subscribed", Box::new(steam_apps__is_subscribed));
-    m.function_raw("is_low_violence", Box::new(steam_apps__is_low_violence));
-    m.function_raw("is_cybercafe", Box::new(steam_apps__is_cybercafe));
-    m.function_raw("is_vac_banned", Box::new(steam_apps__is_vac_banned));
-    m.function_raw("get_current_game_language", Box::new(steam_apps__get_current_game_language));
-    m.function_raw("get_available_game_languages", Box::new(steam_apps__get_available_game_languages));
-    m.function_raw("is_subscribed_app", Box::new(steam_apps__is_subscribed_app));
-    m.function_raw("is_dlc_installed", Box::new(steam_apps__is_dlc_installed));
-    m.function_raw("get_earliest_purchase_unix_time", Box::new(steam_apps__get_earliest_purchase_unix_time));
-    m.function_raw("is_subscribed_from_free_weekend", Box::new(steam_apps__is_subscribed_from_free_weekend));
-    m.function_raw("get_dlc_count", Box::new(steam_apps__get_dlc_count));
-    m.function_raw("get_dlc_data_by_index", Box::new(steam_apps__get_dlc_data_by_index));
-    m.function_raw("install_dlc", Box::new(steam_apps__install_dlc));
-    m.function_raw("uninstall_dlc", Box::new(steam_apps__uninstall_dlc));
-    m.function_raw("request_app_proof_of_purchase_key", Box::new(steam_apps__request_app_proof_of_purchase_key));
-    m.function_raw("get_current_beta_name", Box::new(steam_apps__get_current_beta_name));
-    m.function_raw("mark_content_corrupt", Box::new(steam_apps__mark_content_corrupt));
-    m.function_raw("get_installed_depots", Box::new(steam_apps__get_installed_depots));
-    m.function_raw("get_app_install_dir", Box::new(steam_apps__get_app_install_dir));
-    m.function_raw("is_app_installed", Box::new(steam_apps__is_app_installed));
-    m.function_raw("get_app_owner", Box::new(steam_apps__get_app_owner));
-    m.function_raw("get_launch_query_param", Box::new(steam_apps__get_launch_query_param));
-    m.function_raw("get_dlc_download_progress", Box::new(steam_apps__get_dlc_download_progress));
-    m.function_raw("get_app_build_id", Box::new(steam_apps__get_app_build_id));
-    m.function_raw("request_all_proof_of_purchase_keys", Box::new(steam_apps__request_all_proof_of_purchase_keys));
-    m.function_raw("get_file_details", Box::new(steam_apps__get_file_details));
-    m.function_raw("get_launch_command_line", Box::new(steam_apps__get_launch_command_line));
-    m.function_raw("is_subscribed_from_family_sharing", Box::new(steam_apps__is_subscribed_from_family_sharing));
-    m.function_raw("is_timed_trial", Box::new(steam_apps__is_timed_trial));
-    m.function_raw("set_dlc_context", Box::new(steam_apps__set_dlc_context));
-    m.function_raw("get_num_betas", Box::new(steam_apps__get_num_betas));
-    m.function_raw("get_beta_info", Box::new(steam_apps__get_beta_info));
-    m.function_raw("set_active_beta", Box::new(steam_apps__set_active_beta));
+    m.function_raw("is_subscribed", Box::new(steam_apps__is_subscribed)).effect(Effect::Reads);
+    m.function_raw("is_low_violence", Box::new(steam_apps__is_low_violence)).effect(Effect::Reads);
+    m.function_raw("is_cybercafe", Box::new(steam_apps__is_cybercafe)).effect(Effect::Reads);
+    m.function_raw("is_vac_banned", Box::new(steam_apps__is_vac_banned)).effect(Effect::Reads);
+    m.function_raw("get_current_game_language", Box::new(steam_apps__get_current_game_language)).effect(Effect::Reads);
+    m.function_raw("get_available_game_languages", Box::new(steam_apps__get_available_game_languages)).effect(Effect::Reads);
+    m.function_raw("is_subscribed_app", Box::new(steam_apps__is_subscribed_app)).effect(Effect::Reads);
+    m.function_raw("is_dlc_installed", Box::new(steam_apps__is_dlc_installed)).effect(Effect::Reads);
+    m.function_raw("get_earliest_purchase_unix_time", Box::new(steam_apps__get_earliest_purchase_unix_time)).effect(Effect::Reads);
+    m.function_raw("is_subscribed_from_free_weekend", Box::new(steam_apps__is_subscribed_from_free_weekend)).effect(Effect::Reads);
+    m.function_raw("get_dlc_count", Box::new(steam_apps__get_dlc_count)).effect(Effect::Reads);
+    m.function_raw("get_dlc_data_by_index", Box::new(steam_apps__get_dlc_data_by_index)).effect(Effect::Reads);
+    m.function_raw("install_dlc", Box::new(steam_apps__install_dlc)).effect(Effect::External);
+    m.function_raw("uninstall_dlc", Box::new(steam_apps__uninstall_dlc)).effect(Effect::External);
+    m.function_raw("request_app_proof_of_purchase_key", Box::new(steam_apps__request_app_proof_of_purchase_key)).effect(Effect::External);
+    m.function_raw("get_current_beta_name", Box::new(steam_apps__get_current_beta_name)).effect(Effect::Reads);
+    m.function_raw("mark_content_corrupt", Box::new(steam_apps__mark_content_corrupt)).effect(Effect::External);
+    m.function_raw("get_installed_depots", Box::new(steam_apps__get_installed_depots)).effect(Effect::Reads);
+    m.function_raw("get_app_install_dir", Box::new(steam_apps__get_app_install_dir)).effect(Effect::Reads);
+    m.function_raw("is_app_installed", Box::new(steam_apps__is_app_installed)).effect(Effect::Reads);
+    m.function_raw("get_app_owner", Box::new(steam_apps__get_app_owner)).effect(Effect::Reads);
+    m.function_raw("get_launch_query_param", Box::new(steam_apps__get_launch_query_param)).effect(Effect::Reads);
+    m.function_raw("get_dlc_download_progress", Box::new(steam_apps__get_dlc_download_progress)).effect(Effect::Reads);
+    m.function_raw("get_app_build_id", Box::new(steam_apps__get_app_build_id)).effect(Effect::Reads);
+    m.function_raw("request_all_proof_of_purchase_keys", Box::new(steam_apps__request_all_proof_of_purchase_keys)).effect(Effect::External);
+    m.function_raw("get_file_details", Box::new(steam_apps__get_file_details)).effect(Effect::External);
+    m.function_raw("get_launch_command_line", Box::new(steam_apps__get_launch_command_line)).effect(Effect::Reads);
+    m.function_raw("is_subscribed_from_family_sharing", Box::new(steam_apps__is_subscribed_from_family_sharing)).effect(Effect::Reads);
+    m.function_raw("is_timed_trial", Box::new(steam_apps__is_timed_trial)).effect(Effect::Reads);
+    m.function_raw("set_dlc_context", Box::new(steam_apps__set_dlc_context)).effect(Effect::External);
+    m.function_raw("get_num_betas", Box::new(steam_apps__get_num_betas)).effect(Effect::Reads);
+    m.function_raw("get_beta_info", Box::new(steam_apps__get_beta_info)).effect(Effect::Reads);
+    m.function_raw("set_active_beta", Box::new(steam_apps__set_active_beta)).effect(Effect::External);
 }
 
 fn install_steam_networking(m: &mut Module<Engine>) {
@@ -8097,28 +8097,28 @@ fn install_steam_networking(m: &mut Module<Engine>) {
         ("get_socket_connection_type", &[], "(socket: int) -> int?", "Valve's `ISteamNetworking::GetSocketConnectionType`."),
         ("get_max_packet_size", &[], "(socket: int) -> int?", "Valve's `ISteamNetworking::GetMaxPacketSize`."),
     ]);
-    m.function_raw("send_p2_p_packet", Box::new(steam_networking__send_p2_p_packet));
-    m.function_raw("is_p2_p_packet_available", Box::new(steam_networking__is_p2_p_packet_available));
-    m.function_raw("read_p2_p_packet", Box::new(steam_networking__read_p2_p_packet));
-    m.function_raw("accept_p2_p_session_with_user", Box::new(steam_networking__accept_p2_p_session_with_user));
-    m.function_raw("close_p2_p_session_with_user", Box::new(steam_networking__close_p2_p_session_with_user));
-    m.function_raw("close_p2_p_channel_with_user", Box::new(steam_networking__close_p2_p_channel_with_user));
-    m.function_raw("get_p2_p_session_state", Box::new(steam_networking__get_p2_p_session_state));
-    m.function_raw("allow_p2_p_packet_relay", Box::new(steam_networking__allow_p2_p_packet_relay));
-    m.function_raw("create_listen_socket", Box::new(steam_networking__create_listen_socket));
-    m.function_raw("create_p2_p_connection_socket", Box::new(steam_networking__create_p2_p_connection_socket));
-    m.function_raw("create_connection_socket", Box::new(steam_networking__create_connection_socket));
-    m.function_raw("destroy_socket", Box::new(steam_networking__destroy_socket));
-    m.function_raw("destroy_listen_socket", Box::new(steam_networking__destroy_listen_socket));
-    m.function_raw("send_data_on_socket", Box::new(steam_networking__send_data_on_socket));
-    m.function_raw("is_data_available_on_socket", Box::new(steam_networking__is_data_available_on_socket));
-    m.function_raw("retrieve_data_from_socket", Box::new(steam_networking__retrieve_data_from_socket));
-    m.function_raw("is_data_available", Box::new(steam_networking__is_data_available));
-    m.function_raw("retrieve_data", Box::new(steam_networking__retrieve_data));
-    m.function_raw("get_socket_info", Box::new(steam_networking__get_socket_info));
-    m.function_raw("get_listen_socket_info", Box::new(steam_networking__get_listen_socket_info));
-    m.function_raw("get_socket_connection_type", Box::new(steam_networking__get_socket_connection_type));
-    m.function_raw("get_max_packet_size", Box::new(steam_networking__get_max_packet_size));
+    m.function_raw("send_p2_p_packet", Box::new(steam_networking__send_p2_p_packet)).effect(Effect::External);
+    m.function_raw("is_p2_p_packet_available", Box::new(steam_networking__is_p2_p_packet_available)).effect(Effect::Reads);
+    m.function_raw("read_p2_p_packet", Box::new(steam_networking__read_p2_p_packet)).effect(Effect::External);
+    m.function_raw("accept_p2_p_session_with_user", Box::new(steam_networking__accept_p2_p_session_with_user)).effect(Effect::External);
+    m.function_raw("close_p2_p_session_with_user", Box::new(steam_networking__close_p2_p_session_with_user)).effect(Effect::External);
+    m.function_raw("close_p2_p_channel_with_user", Box::new(steam_networking__close_p2_p_channel_with_user)).effect(Effect::External);
+    m.function_raw("get_p2_p_session_state", Box::new(steam_networking__get_p2_p_session_state)).effect(Effect::Reads);
+    m.function_raw("allow_p2_p_packet_relay", Box::new(steam_networking__allow_p2_p_packet_relay)).effect(Effect::External);
+    m.function_raw("create_listen_socket", Box::new(steam_networking__create_listen_socket)).effect(Effect::External);
+    m.function_raw("create_p2_p_connection_socket", Box::new(steam_networking__create_p2_p_connection_socket)).effect(Effect::External);
+    m.function_raw("create_connection_socket", Box::new(steam_networking__create_connection_socket)).effect(Effect::External);
+    m.function_raw("destroy_socket", Box::new(steam_networking__destroy_socket)).effect(Effect::External);
+    m.function_raw("destroy_listen_socket", Box::new(steam_networking__destroy_listen_socket)).effect(Effect::External);
+    m.function_raw("send_data_on_socket", Box::new(steam_networking__send_data_on_socket)).effect(Effect::External);
+    m.function_raw("is_data_available_on_socket", Box::new(steam_networking__is_data_available_on_socket)).effect(Effect::Reads);
+    m.function_raw("retrieve_data_from_socket", Box::new(steam_networking__retrieve_data_from_socket)).effect(Effect::External);
+    m.function_raw("is_data_available", Box::new(steam_networking__is_data_available)).effect(Effect::Reads);
+    m.function_raw("retrieve_data", Box::new(steam_networking__retrieve_data)).effect(Effect::External);
+    m.function_raw("get_socket_info", Box::new(steam_networking__get_socket_info)).effect(Effect::Reads);
+    m.function_raw("get_listen_socket_info", Box::new(steam_networking__get_listen_socket_info)).effect(Effect::Reads);
+    m.function_raw("get_socket_connection_type", Box::new(steam_networking__get_socket_connection_type)).effect(Effect::Reads);
+    m.function_raw("get_max_packet_size", Box::new(steam_networking__get_max_packet_size)).effect(Effect::Reads);
 }
 
 fn install_steam_screenshots(m: &mut Module<Engine>) {
@@ -8134,15 +8134,15 @@ fn install_steam_screenshots(m: &mut Module<Engine>) {
         ("is_screenshots_hooked", &[], "() -> bool?", "Valve's `ISteamScreenshots::IsScreenshotsHooked`."),
         ("add_vr_screenshot_to_library", &[], "(type: int, filename: string?, vr_filename: string?) -> int?", "Valve's `ISteamScreenshots::AddVRScreenshotToLibrary`."),
     ]);
-    m.function_raw("write_screenshot", Box::new(steam_screenshots__write_screenshot));
-    m.function_raw("add_screenshot_to_library", Box::new(steam_screenshots__add_screenshot_to_library));
-    m.function_raw("trigger_screenshot", Box::new(steam_screenshots__trigger_screenshot));
-    m.function_raw("hook_screenshots", Box::new(steam_screenshots__hook_screenshots));
-    m.function_raw("set_location", Box::new(steam_screenshots__set_location));
-    m.function_raw("tag_user", Box::new(steam_screenshots__tag_user));
-    m.function_raw("tag_published_file", Box::new(steam_screenshots__tag_published_file));
-    m.function_raw("is_screenshots_hooked", Box::new(steam_screenshots__is_screenshots_hooked));
-    m.function_raw("add_vr_screenshot_to_library", Box::new(steam_screenshots__add_vr_screenshot_to_library));
+    m.function_raw("write_screenshot", Box::new(steam_screenshots__write_screenshot)).effect(Effect::External);
+    m.function_raw("add_screenshot_to_library", Box::new(steam_screenshots__add_screenshot_to_library)).effect(Effect::External);
+    m.function_raw("trigger_screenshot", Box::new(steam_screenshots__trigger_screenshot)).effect(Effect::External);
+    m.function_raw("hook_screenshots", Box::new(steam_screenshots__hook_screenshots)).effect(Effect::External);
+    m.function_raw("set_location", Box::new(steam_screenshots__set_location)).effect(Effect::External);
+    m.function_raw("tag_user", Box::new(steam_screenshots__tag_user)).effect(Effect::External);
+    m.function_raw("tag_published_file", Box::new(steam_screenshots__tag_published_file)).effect(Effect::External);
+    m.function_raw("is_screenshots_hooked", Box::new(steam_screenshots__is_screenshots_hooked)).effect(Effect::Reads);
+    m.function_raw("add_vr_screenshot_to_library", Box::new(steam_screenshots__add_vr_screenshot_to_library)).effect(Effect::External);
 }
 
 fn install_steam_music(m: &mut Module<Engine>) {
@@ -8158,15 +8158,15 @@ fn install_steam_music(m: &mut Module<Engine>) {
         ("set_volume", &[], "(volume: float)", "Valve's `ISteamMusic::SetVolume`."),
         ("get_volume", &[], "() -> float?", "Valve's `ISteamMusic::GetVolume`."),
     ]);
-    m.function_raw("is_enabled", Box::new(steam_music__is_enabled));
-    m.function_raw("is_playing", Box::new(steam_music__is_playing));
-    m.function_raw("get_playback_status", Box::new(steam_music__get_playback_status));
-    m.function_raw("play", Box::new(steam_music__play));
-    m.function_raw("pause", Box::new(steam_music__pause));
-    m.function_raw("play_previous", Box::new(steam_music__play_previous));
-    m.function_raw("play_next", Box::new(steam_music__play_next));
-    m.function_raw("set_volume", Box::new(steam_music__set_volume));
-    m.function_raw("get_volume", Box::new(steam_music__get_volume));
+    m.function_raw("is_enabled", Box::new(steam_music__is_enabled)).effect(Effect::Reads);
+    m.function_raw("is_playing", Box::new(steam_music__is_playing)).effect(Effect::Reads);
+    m.function_raw("get_playback_status", Box::new(steam_music__get_playback_status)).effect(Effect::Reads);
+    m.function_raw("play", Box::new(steam_music__play)).effect(Effect::External);
+    m.function_raw("pause", Box::new(steam_music__pause)).effect(Effect::External);
+    m.function_raw("play_previous", Box::new(steam_music__play_previous)).effect(Effect::External);
+    m.function_raw("play_next", Box::new(steam_music__play_next)).effect(Effect::External);
+    m.function_raw("set_volume", Box::new(steam_music__set_volume)).effect(Effect::External);
+    m.function_raw("get_volume", Box::new(steam_music__get_volume)).effect(Effect::Reads);
 }
 
 fn install_steam_http(m: &mut Module<Engine>) {
@@ -8209,31 +8209,31 @@ fn install_steam_http(m: &mut Module<Engine>) {
         ("set_http_request_absolute_timeout_ms", &[], "(h_request: int, milliseconds: int) -> bool?", "Valve's `ISteamHTTP::SetHTTPRequestAbsoluteTimeoutMS`."),
         ("get_http_request_was_timed_out", &[], "(h_request: int) -> GetHTTPRequestWasTimedOut?", "Valve's `ISteamHTTP::GetHTTPRequestWasTimedOut`."),
     ]);
-    m.function_raw("create_http_request", Box::new(steam_http__create_http_request));
-    m.function_raw("set_http_request_context_value", Box::new(steam_http__set_http_request_context_value));
-    m.function_raw("set_http_request_network_activity_timeout", Box::new(steam_http__set_http_request_network_activity_timeout));
-    m.function_raw("set_http_request_header_value", Box::new(steam_http__set_http_request_header_value));
-    m.function_raw("set_http_request_get_or_post_parameter", Box::new(steam_http__set_http_request_get_or_post_parameter));
-    m.function_raw("send_http_request", Box::new(steam_http__send_http_request));
-    m.function_raw("send_http_request_and_stream_response", Box::new(steam_http__send_http_request_and_stream_response));
-    m.function_raw("defer_http_request", Box::new(steam_http__defer_http_request));
-    m.function_raw("prioritize_http_request", Box::new(steam_http__prioritize_http_request));
-    m.function_raw("get_http_response_header_size", Box::new(steam_http__get_http_response_header_size));
-    m.function_raw("get_http_response_header_value", Box::new(steam_http__get_http_response_header_value));
-    m.function_raw("get_http_response_body_size", Box::new(steam_http__get_http_response_body_size));
-    m.function_raw("get_http_response_body_data", Box::new(steam_http__get_http_response_body_data));
-    m.function_raw("get_http_streaming_response_body_data", Box::new(steam_http__get_http_streaming_response_body_data));
-    m.function_raw("release_http_request", Box::new(steam_http__release_http_request));
-    m.function_raw("get_http_download_progress_pct", Box::new(steam_http__get_http_download_progress_pct));
-    m.function_raw("set_http_request_raw_post_body", Box::new(steam_http__set_http_request_raw_post_body));
-    m.function_raw("create_cookie_container", Box::new(steam_http__create_cookie_container));
-    m.function_raw("release_cookie_container", Box::new(steam_http__release_cookie_container));
-    m.function_raw("set_cookie", Box::new(steam_http__set_cookie));
-    m.function_raw("set_http_request_cookie_container", Box::new(steam_http__set_http_request_cookie_container));
-    m.function_raw("set_http_request_user_agent_info", Box::new(steam_http__set_http_request_user_agent_info));
-    m.function_raw("set_http_request_requires_verified_certificate", Box::new(steam_http__set_http_request_requires_verified_certificate));
-    m.function_raw("set_http_request_absolute_timeout_ms", Box::new(steam_http__set_http_request_absolute_timeout_ms));
-    m.function_raw("get_http_request_was_timed_out", Box::new(steam_http__get_http_request_was_timed_out));
+    m.function_raw("create_http_request", Box::new(steam_http__create_http_request)).effect(Effect::External);
+    m.function_raw("set_http_request_context_value", Box::new(steam_http__set_http_request_context_value)).effect(Effect::External);
+    m.function_raw("set_http_request_network_activity_timeout", Box::new(steam_http__set_http_request_network_activity_timeout)).effect(Effect::External);
+    m.function_raw("set_http_request_header_value", Box::new(steam_http__set_http_request_header_value)).effect(Effect::External);
+    m.function_raw("set_http_request_get_or_post_parameter", Box::new(steam_http__set_http_request_get_or_post_parameter)).effect(Effect::External);
+    m.function_raw("send_http_request", Box::new(steam_http__send_http_request)).effect(Effect::External);
+    m.function_raw("send_http_request_and_stream_response", Box::new(steam_http__send_http_request_and_stream_response)).effect(Effect::External);
+    m.function_raw("defer_http_request", Box::new(steam_http__defer_http_request)).effect(Effect::External);
+    m.function_raw("prioritize_http_request", Box::new(steam_http__prioritize_http_request)).effect(Effect::External);
+    m.function_raw("get_http_response_header_size", Box::new(steam_http__get_http_response_header_size)).effect(Effect::Reads);
+    m.function_raw("get_http_response_header_value", Box::new(steam_http__get_http_response_header_value)).effect(Effect::Reads);
+    m.function_raw("get_http_response_body_size", Box::new(steam_http__get_http_response_body_size)).effect(Effect::Reads);
+    m.function_raw("get_http_response_body_data", Box::new(steam_http__get_http_response_body_data)).effect(Effect::Reads);
+    m.function_raw("get_http_streaming_response_body_data", Box::new(steam_http__get_http_streaming_response_body_data)).effect(Effect::Reads);
+    m.function_raw("release_http_request", Box::new(steam_http__release_http_request)).effect(Effect::External);
+    m.function_raw("get_http_download_progress_pct", Box::new(steam_http__get_http_download_progress_pct)).effect(Effect::Reads);
+    m.function_raw("set_http_request_raw_post_body", Box::new(steam_http__set_http_request_raw_post_body)).effect(Effect::External);
+    m.function_raw("create_cookie_container", Box::new(steam_http__create_cookie_container)).effect(Effect::External);
+    m.function_raw("release_cookie_container", Box::new(steam_http__release_cookie_container)).effect(Effect::External);
+    m.function_raw("set_cookie", Box::new(steam_http__set_cookie)).effect(Effect::External);
+    m.function_raw("set_http_request_cookie_container", Box::new(steam_http__set_http_request_cookie_container)).effect(Effect::External);
+    m.function_raw("set_http_request_user_agent_info", Box::new(steam_http__set_http_request_user_agent_info)).effect(Effect::External);
+    m.function_raw("set_http_request_requires_verified_certificate", Box::new(steam_http__set_http_request_requires_verified_certificate)).effect(Effect::External);
+    m.function_raw("set_http_request_absolute_timeout_ms", Box::new(steam_http__set_http_request_absolute_timeout_ms)).effect(Effect::External);
+    m.function_raw("get_http_request_was_timed_out", Box::new(steam_http__get_http_request_was_timed_out)).effect(Effect::Reads);
 }
 
 fn install_steam_input(m: &mut Module<Engine>) {
@@ -8293,52 +8293,52 @@ fn install_steam_input(m: &mut Module<Engine>) {
         ("get_remote_play_session_id", &[], "(input_handle: int) -> int?", "Valve's `ISteamInput::GetRemotePlaySessionID`."),
         ("get_session_input_configuration_settings", &[], "() -> int?", "Valve's `ISteamInput::GetSessionInputConfigurationSettings`."),
     ]);
-    m.function_raw("init", Box::new(steam_input__init));
-    m.function_raw("shutdown", Box::new(steam_input__shutdown));
-    m.function_raw("set_input_action_manifest_file_path", Box::new(steam_input__set_input_action_manifest_file_path));
-    m.function_raw("run_frame", Box::new(steam_input__run_frame));
-    m.function_raw("wait_for_data", Box::new(steam_input__wait_for_data));
-    m.function_raw("new_data_available", Box::new(steam_input__new_data_available));
-    m.function_raw("get_connected_controllers", Box::new(steam_input__get_connected_controllers));
-    m.function_raw("enable_device_callbacks", Box::new(steam_input__enable_device_callbacks));
-    m.function_raw("get_action_set_handle", Box::new(steam_input__get_action_set_handle));
-    m.function_raw("activate_action_set", Box::new(steam_input__activate_action_set));
-    m.function_raw("get_current_action_set", Box::new(steam_input__get_current_action_set));
-    m.function_raw("activate_action_set_layer", Box::new(steam_input__activate_action_set_layer));
-    m.function_raw("deactivate_action_set_layer", Box::new(steam_input__deactivate_action_set_layer));
-    m.function_raw("deactivate_all_action_set_layers", Box::new(steam_input__deactivate_all_action_set_layers));
-    m.function_raw("get_active_action_set_layers", Box::new(steam_input__get_active_action_set_layers));
-    m.function_raw("get_digital_action_handle", Box::new(steam_input__get_digital_action_handle));
-    m.function_raw("get_digital_action_data", Box::new(steam_input__get_digital_action_data));
-    m.function_raw("get_digital_action_origins", Box::new(steam_input__get_digital_action_origins));
-    m.function_raw("get_string_for_digital_action_name", Box::new(steam_input__get_string_for_digital_action_name));
-    m.function_raw("get_analog_action_handle", Box::new(steam_input__get_analog_action_handle));
-    m.function_raw("get_analog_action_data", Box::new(steam_input__get_analog_action_data));
-    m.function_raw("get_analog_action_origins", Box::new(steam_input__get_analog_action_origins));
-    m.function_raw("get_glyph_png_for_action_origin", Box::new(steam_input__get_glyph_png_for_action_origin));
-    m.function_raw("get_glyph_svg_for_action_origin", Box::new(steam_input__get_glyph_svg_for_action_origin));
-    m.function_raw("get_glyph_for_action_origin_legacy", Box::new(steam_input__get_glyph_for_action_origin_legacy));
-    m.function_raw("get_string_for_action_origin", Box::new(steam_input__get_string_for_action_origin));
-    m.function_raw("get_string_for_analog_action_name", Box::new(steam_input__get_string_for_analog_action_name));
-    m.function_raw("stop_analog_action_momentum", Box::new(steam_input__stop_analog_action_momentum));
-    m.function_raw("get_motion_data", Box::new(steam_input__get_motion_data));
-    m.function_raw("trigger_vibration", Box::new(steam_input__trigger_vibration));
-    m.function_raw("trigger_vibration_extended", Box::new(steam_input__trigger_vibration_extended));
-    m.function_raw("trigger_simple_haptic_event", Box::new(steam_input__trigger_simple_haptic_event));
-    m.function_raw("set_led_color", Box::new(steam_input__set_led_color));
-    m.function_raw("legacy_trigger_haptic_pulse", Box::new(steam_input__legacy_trigger_haptic_pulse));
-    m.function_raw("legacy_trigger_repeated_haptic_pulse", Box::new(steam_input__legacy_trigger_repeated_haptic_pulse));
-    m.function_raw("show_binding_panel", Box::new(steam_input__show_binding_panel));
-    m.function_raw("get_input_type_for_handle", Box::new(steam_input__get_input_type_for_handle));
-    m.function_raw("get_controller_for_gamepad_index", Box::new(steam_input__get_controller_for_gamepad_index));
-    m.function_raw("get_gamepad_index_for_controller", Box::new(steam_input__get_gamepad_index_for_controller));
-    m.function_raw("get_string_for_xbox_origin", Box::new(steam_input__get_string_for_xbox_origin));
-    m.function_raw("get_glyph_for_xbox_origin", Box::new(steam_input__get_glyph_for_xbox_origin));
-    m.function_raw("get_action_origin_from_xbox_origin", Box::new(steam_input__get_action_origin_from_xbox_origin));
-    m.function_raw("translate_action_origin", Box::new(steam_input__translate_action_origin));
-    m.function_raw("get_device_binding_revision", Box::new(steam_input__get_device_binding_revision));
-    m.function_raw("get_remote_play_session_id", Box::new(steam_input__get_remote_play_session_id));
-    m.function_raw("get_session_input_configuration_settings", Box::new(steam_input__get_session_input_configuration_settings));
+    m.function_raw("init", Box::new(steam_input__init)).effect(Effect::External);
+    m.function_raw("shutdown", Box::new(steam_input__shutdown)).effect(Effect::External);
+    m.function_raw("set_input_action_manifest_file_path", Box::new(steam_input__set_input_action_manifest_file_path)).effect(Effect::External);
+    m.function_raw("run_frame", Box::new(steam_input__run_frame)).effect(Effect::External);
+    m.function_raw("wait_for_data", Box::new(steam_input__wait_for_data)).effect(Effect::External);
+    m.function_raw("new_data_available", Box::new(steam_input__new_data_available)).effect(Effect::Reads);
+    m.function_raw("get_connected_controllers", Box::new(steam_input__get_connected_controllers)).effect(Effect::Reads);
+    m.function_raw("enable_device_callbacks", Box::new(steam_input__enable_device_callbacks)).effect(Effect::External);
+    m.function_raw("get_action_set_handle", Box::new(steam_input__get_action_set_handle)).effect(Effect::Reads);
+    m.function_raw("activate_action_set", Box::new(steam_input__activate_action_set)).effect(Effect::External);
+    m.function_raw("get_current_action_set", Box::new(steam_input__get_current_action_set)).effect(Effect::Reads);
+    m.function_raw("activate_action_set_layer", Box::new(steam_input__activate_action_set_layer)).effect(Effect::External);
+    m.function_raw("deactivate_action_set_layer", Box::new(steam_input__deactivate_action_set_layer)).effect(Effect::External);
+    m.function_raw("deactivate_all_action_set_layers", Box::new(steam_input__deactivate_all_action_set_layers)).effect(Effect::External);
+    m.function_raw("get_active_action_set_layers", Box::new(steam_input__get_active_action_set_layers)).effect(Effect::Reads);
+    m.function_raw("get_digital_action_handle", Box::new(steam_input__get_digital_action_handle)).effect(Effect::Reads);
+    m.function_raw("get_digital_action_data", Box::new(steam_input__get_digital_action_data)).effect(Effect::Reads);
+    m.function_raw("get_digital_action_origins", Box::new(steam_input__get_digital_action_origins)).effect(Effect::Reads);
+    m.function_raw("get_string_for_digital_action_name", Box::new(steam_input__get_string_for_digital_action_name)).effect(Effect::Reads);
+    m.function_raw("get_analog_action_handle", Box::new(steam_input__get_analog_action_handle)).effect(Effect::Reads);
+    m.function_raw("get_analog_action_data", Box::new(steam_input__get_analog_action_data)).effect(Effect::Reads);
+    m.function_raw("get_analog_action_origins", Box::new(steam_input__get_analog_action_origins)).effect(Effect::Reads);
+    m.function_raw("get_glyph_png_for_action_origin", Box::new(steam_input__get_glyph_png_for_action_origin)).effect(Effect::Reads);
+    m.function_raw("get_glyph_svg_for_action_origin", Box::new(steam_input__get_glyph_svg_for_action_origin)).effect(Effect::Reads);
+    m.function_raw("get_glyph_for_action_origin_legacy", Box::new(steam_input__get_glyph_for_action_origin_legacy)).effect(Effect::Reads);
+    m.function_raw("get_string_for_action_origin", Box::new(steam_input__get_string_for_action_origin)).effect(Effect::Reads);
+    m.function_raw("get_string_for_analog_action_name", Box::new(steam_input__get_string_for_analog_action_name)).effect(Effect::Reads);
+    m.function_raw("stop_analog_action_momentum", Box::new(steam_input__stop_analog_action_momentum)).effect(Effect::External);
+    m.function_raw("get_motion_data", Box::new(steam_input__get_motion_data)).effect(Effect::Reads);
+    m.function_raw("trigger_vibration", Box::new(steam_input__trigger_vibration)).effect(Effect::External);
+    m.function_raw("trigger_vibration_extended", Box::new(steam_input__trigger_vibration_extended)).effect(Effect::External);
+    m.function_raw("trigger_simple_haptic_event", Box::new(steam_input__trigger_simple_haptic_event)).effect(Effect::External);
+    m.function_raw("set_led_color", Box::new(steam_input__set_led_color)).effect(Effect::External);
+    m.function_raw("legacy_trigger_haptic_pulse", Box::new(steam_input__legacy_trigger_haptic_pulse)).effect(Effect::External);
+    m.function_raw("legacy_trigger_repeated_haptic_pulse", Box::new(steam_input__legacy_trigger_repeated_haptic_pulse)).effect(Effect::External);
+    m.function_raw("show_binding_panel", Box::new(steam_input__show_binding_panel)).effect(Effect::External);
+    m.function_raw("get_input_type_for_handle", Box::new(steam_input__get_input_type_for_handle)).effect(Effect::Reads);
+    m.function_raw("get_controller_for_gamepad_index", Box::new(steam_input__get_controller_for_gamepad_index)).effect(Effect::Reads);
+    m.function_raw("get_gamepad_index_for_controller", Box::new(steam_input__get_gamepad_index_for_controller)).effect(Effect::Reads);
+    m.function_raw("get_string_for_xbox_origin", Box::new(steam_input__get_string_for_xbox_origin)).effect(Effect::Reads);
+    m.function_raw("get_glyph_for_xbox_origin", Box::new(steam_input__get_glyph_for_xbox_origin)).effect(Effect::Reads);
+    m.function_raw("get_action_origin_from_xbox_origin", Box::new(steam_input__get_action_origin_from_xbox_origin)).effect(Effect::Reads);
+    m.function_raw("translate_action_origin", Box::new(steam_input__translate_action_origin)).effect(Effect::External);
+    m.function_raw("get_device_binding_revision", Box::new(steam_input__get_device_binding_revision)).effect(Effect::Reads);
+    m.function_raw("get_remote_play_session_id", Box::new(steam_input__get_remote_play_session_id)).effect(Effect::Reads);
+    m.function_raw("get_session_input_configuration_settings", Box::new(steam_input__get_session_input_configuration_settings)).effect(Effect::Reads);
 }
 
 fn install_steam_controller(m: &mut Module<Engine>) {
@@ -8386,40 +8386,40 @@ fn install_steam_controller(m: &mut Module<Engine>) {
         ("translate_action_origin", &[], "(destination_input_type: int, source_origin: int) -> int?", "Valve's `ISteamController::TranslateActionOrigin`."),
         ("get_controller_binding_revision", &[], "(controller_handle: int) -> GetControllerBindingRevision?", "Valve's `ISteamController::GetControllerBindingRevision`."),
     ]);
-    m.function_raw("init", Box::new(steam_controller__init));
-    m.function_raw("shutdown", Box::new(steam_controller__shutdown));
-    m.function_raw("run_frame", Box::new(steam_controller__run_frame));
-    m.function_raw("get_connected_controllers", Box::new(steam_controller__get_connected_controllers));
-    m.function_raw("get_action_set_handle", Box::new(steam_controller__get_action_set_handle));
-    m.function_raw("activate_action_set", Box::new(steam_controller__activate_action_set));
-    m.function_raw("get_current_action_set", Box::new(steam_controller__get_current_action_set));
-    m.function_raw("activate_action_set_layer", Box::new(steam_controller__activate_action_set_layer));
-    m.function_raw("deactivate_action_set_layer", Box::new(steam_controller__deactivate_action_set_layer));
-    m.function_raw("deactivate_all_action_set_layers", Box::new(steam_controller__deactivate_all_action_set_layers));
-    m.function_raw("get_active_action_set_layers", Box::new(steam_controller__get_active_action_set_layers));
-    m.function_raw("get_digital_action_handle", Box::new(steam_controller__get_digital_action_handle));
-    m.function_raw("get_digital_action_data", Box::new(steam_controller__get_digital_action_data));
-    m.function_raw("get_digital_action_origins", Box::new(steam_controller__get_digital_action_origins));
-    m.function_raw("get_analog_action_handle", Box::new(steam_controller__get_analog_action_handle));
-    m.function_raw("get_analog_action_data", Box::new(steam_controller__get_analog_action_data));
-    m.function_raw("get_analog_action_origins", Box::new(steam_controller__get_analog_action_origins));
-    m.function_raw("get_glyph_for_action_origin", Box::new(steam_controller__get_glyph_for_action_origin));
-    m.function_raw("get_string_for_action_origin", Box::new(steam_controller__get_string_for_action_origin));
-    m.function_raw("stop_analog_action_momentum", Box::new(steam_controller__stop_analog_action_momentum));
-    m.function_raw("get_motion_data", Box::new(steam_controller__get_motion_data));
-    m.function_raw("trigger_haptic_pulse", Box::new(steam_controller__trigger_haptic_pulse));
-    m.function_raw("trigger_repeated_haptic_pulse", Box::new(steam_controller__trigger_repeated_haptic_pulse));
-    m.function_raw("trigger_vibration", Box::new(steam_controller__trigger_vibration));
-    m.function_raw("set_led_color", Box::new(steam_controller__set_led_color));
-    m.function_raw("show_binding_panel", Box::new(steam_controller__show_binding_panel));
-    m.function_raw("get_input_type_for_handle", Box::new(steam_controller__get_input_type_for_handle));
-    m.function_raw("get_controller_for_gamepad_index", Box::new(steam_controller__get_controller_for_gamepad_index));
-    m.function_raw("get_gamepad_index_for_controller", Box::new(steam_controller__get_gamepad_index_for_controller));
-    m.function_raw("get_string_for_xbox_origin", Box::new(steam_controller__get_string_for_xbox_origin));
-    m.function_raw("get_glyph_for_xbox_origin", Box::new(steam_controller__get_glyph_for_xbox_origin));
-    m.function_raw("get_action_origin_from_xbox_origin", Box::new(steam_controller__get_action_origin_from_xbox_origin));
-    m.function_raw("translate_action_origin", Box::new(steam_controller__translate_action_origin));
-    m.function_raw("get_controller_binding_revision", Box::new(steam_controller__get_controller_binding_revision));
+    m.function_raw("init", Box::new(steam_controller__init)).effect(Effect::External);
+    m.function_raw("shutdown", Box::new(steam_controller__shutdown)).effect(Effect::External);
+    m.function_raw("run_frame", Box::new(steam_controller__run_frame)).effect(Effect::External);
+    m.function_raw("get_connected_controllers", Box::new(steam_controller__get_connected_controllers)).effect(Effect::Reads);
+    m.function_raw("get_action_set_handle", Box::new(steam_controller__get_action_set_handle)).effect(Effect::Reads);
+    m.function_raw("activate_action_set", Box::new(steam_controller__activate_action_set)).effect(Effect::External);
+    m.function_raw("get_current_action_set", Box::new(steam_controller__get_current_action_set)).effect(Effect::Reads);
+    m.function_raw("activate_action_set_layer", Box::new(steam_controller__activate_action_set_layer)).effect(Effect::External);
+    m.function_raw("deactivate_action_set_layer", Box::new(steam_controller__deactivate_action_set_layer)).effect(Effect::External);
+    m.function_raw("deactivate_all_action_set_layers", Box::new(steam_controller__deactivate_all_action_set_layers)).effect(Effect::External);
+    m.function_raw("get_active_action_set_layers", Box::new(steam_controller__get_active_action_set_layers)).effect(Effect::Reads);
+    m.function_raw("get_digital_action_handle", Box::new(steam_controller__get_digital_action_handle)).effect(Effect::Reads);
+    m.function_raw("get_digital_action_data", Box::new(steam_controller__get_digital_action_data)).effect(Effect::Reads);
+    m.function_raw("get_digital_action_origins", Box::new(steam_controller__get_digital_action_origins)).effect(Effect::Reads);
+    m.function_raw("get_analog_action_handle", Box::new(steam_controller__get_analog_action_handle)).effect(Effect::Reads);
+    m.function_raw("get_analog_action_data", Box::new(steam_controller__get_analog_action_data)).effect(Effect::Reads);
+    m.function_raw("get_analog_action_origins", Box::new(steam_controller__get_analog_action_origins)).effect(Effect::Reads);
+    m.function_raw("get_glyph_for_action_origin", Box::new(steam_controller__get_glyph_for_action_origin)).effect(Effect::Reads);
+    m.function_raw("get_string_for_action_origin", Box::new(steam_controller__get_string_for_action_origin)).effect(Effect::Reads);
+    m.function_raw("stop_analog_action_momentum", Box::new(steam_controller__stop_analog_action_momentum)).effect(Effect::External);
+    m.function_raw("get_motion_data", Box::new(steam_controller__get_motion_data)).effect(Effect::Reads);
+    m.function_raw("trigger_haptic_pulse", Box::new(steam_controller__trigger_haptic_pulse)).effect(Effect::External);
+    m.function_raw("trigger_repeated_haptic_pulse", Box::new(steam_controller__trigger_repeated_haptic_pulse)).effect(Effect::External);
+    m.function_raw("trigger_vibration", Box::new(steam_controller__trigger_vibration)).effect(Effect::External);
+    m.function_raw("set_led_color", Box::new(steam_controller__set_led_color)).effect(Effect::External);
+    m.function_raw("show_binding_panel", Box::new(steam_controller__show_binding_panel)).effect(Effect::External);
+    m.function_raw("get_input_type_for_handle", Box::new(steam_controller__get_input_type_for_handle)).effect(Effect::Reads);
+    m.function_raw("get_controller_for_gamepad_index", Box::new(steam_controller__get_controller_for_gamepad_index)).effect(Effect::Reads);
+    m.function_raw("get_gamepad_index_for_controller", Box::new(steam_controller__get_gamepad_index_for_controller)).effect(Effect::Reads);
+    m.function_raw("get_string_for_xbox_origin", Box::new(steam_controller__get_string_for_xbox_origin)).effect(Effect::Reads);
+    m.function_raw("get_glyph_for_xbox_origin", Box::new(steam_controller__get_glyph_for_xbox_origin)).effect(Effect::Reads);
+    m.function_raw("get_action_origin_from_xbox_origin", Box::new(steam_controller__get_action_origin_from_xbox_origin)).effect(Effect::Reads);
+    m.function_raw("translate_action_origin", Box::new(steam_controller__translate_action_origin)).effect(Effect::External);
+    m.function_raw("get_controller_binding_revision", Box::new(steam_controller__get_controller_binding_revision)).effect(Effect::Reads);
 }
 
 fn install_steam_ugc(m: &mut Module<Engine>) {
@@ -8543,103 +8543,103 @@ fn install_steam_ugc(m: &mut Module<Engine>) {
         ("get_num_downloaded_items", &[], "() -> int?", "Valve's `ISteamUGC::GetNumDownloadedItems`."),
         ("get_downloaded_items", &[], "(max_entries: int) -> GetDownloadedItems?", "Valve's `ISteamUGC::GetDownloadedItems`."),
     ]);
-    m.function_raw("create_query_user_ugc_request", Box::new(steam_ugc__create_query_user_ugc_request));
-    m.function_raw("create_query_all_ugc_request_page", Box::new(steam_ugc__create_query_all_ugc_request_page));
-    m.function_raw("create_query_all_ugc_request_cursor", Box::new(steam_ugc__create_query_all_ugc_request_cursor));
-    m.function_raw("create_query_ugc_details_request", Box::new(steam_ugc__create_query_ugc_details_request));
-    m.function_raw("send_query_ugc_request", Box::new(steam_ugc__send_query_ugc_request));
-    m.function_raw("get_query_ugc_result", Box::new(steam_ugc__get_query_ugc_result));
-    m.function_raw("get_query_ugc_num_tags", Box::new(steam_ugc__get_query_ugc_num_tags));
-    m.function_raw("get_query_ugc_tag", Box::new(steam_ugc__get_query_ugc_tag));
-    m.function_raw("get_query_ugc_tag_display_name", Box::new(steam_ugc__get_query_ugc_tag_display_name));
-    m.function_raw("get_query_ugc_preview_url", Box::new(steam_ugc__get_query_ugc_preview_url));
-    m.function_raw("get_query_ugc_metadata", Box::new(steam_ugc__get_query_ugc_metadata));
-    m.function_raw("get_query_ugc_children", Box::new(steam_ugc__get_query_ugc_children));
-    m.function_raw("get_query_ugc_statistic", Box::new(steam_ugc__get_query_ugc_statistic));
-    m.function_raw("get_query_ugc_num_additional_previews", Box::new(steam_ugc__get_query_ugc_num_additional_previews));
-    m.function_raw("get_query_ugc_additional_preview", Box::new(steam_ugc__get_query_ugc_additional_preview));
-    m.function_raw("get_query_ugc_num_key_value_tags", Box::new(steam_ugc__get_query_ugc_num_key_value_tags));
-    m.function_raw("get_query_ugc_key_value_tag", Box::new(steam_ugc__get_query_ugc_key_value_tag));
-    m.function_raw("get_query_first_ugc_key_value_tag", Box::new(steam_ugc__get_query_first_ugc_key_value_tag));
-    m.function_raw("get_num_supported_game_versions", Box::new(steam_ugc__get_num_supported_game_versions));
-    m.function_raw("get_supported_game_version_data", Box::new(steam_ugc__get_supported_game_version_data));
-    m.function_raw("get_query_ugc_content_descriptors", Box::new(steam_ugc__get_query_ugc_content_descriptors));
-    m.function_raw("release_query_ugc_request", Box::new(steam_ugc__release_query_ugc_request));
-    m.function_raw("add_required_tag", Box::new(steam_ugc__add_required_tag));
-    m.function_raw("add_excluded_tag", Box::new(steam_ugc__add_excluded_tag));
-    m.function_raw("set_return_only_ids", Box::new(steam_ugc__set_return_only_ids));
-    m.function_raw("set_return_key_value_tags", Box::new(steam_ugc__set_return_key_value_tags));
-    m.function_raw("set_return_long_description", Box::new(steam_ugc__set_return_long_description));
-    m.function_raw("set_return_metadata", Box::new(steam_ugc__set_return_metadata));
-    m.function_raw("set_return_children", Box::new(steam_ugc__set_return_children));
-    m.function_raw("set_return_additional_previews", Box::new(steam_ugc__set_return_additional_previews));
-    m.function_raw("set_return_total_only", Box::new(steam_ugc__set_return_total_only));
-    m.function_raw("set_return_playtime_stats", Box::new(steam_ugc__set_return_playtime_stats));
-    m.function_raw("set_language", Box::new(steam_ugc__set_language));
-    m.function_raw("set_allow_cached_response", Box::new(steam_ugc__set_allow_cached_response));
-    m.function_raw("set_admin_query", Box::new(steam_ugc__set_admin_query));
-    m.function_raw("set_cloud_file_name_filter", Box::new(steam_ugc__set_cloud_file_name_filter));
-    m.function_raw("set_match_any_tag", Box::new(steam_ugc__set_match_any_tag));
-    m.function_raw("set_search_text", Box::new(steam_ugc__set_search_text));
-    m.function_raw("set_ranked_by_trend_days", Box::new(steam_ugc__set_ranked_by_trend_days));
-    m.function_raw("set_time_created_date_range", Box::new(steam_ugc__set_time_created_date_range));
-    m.function_raw("set_time_updated_date_range", Box::new(steam_ugc__set_time_updated_date_range));
-    m.function_raw("add_required_key_value_tag", Box::new(steam_ugc__add_required_key_value_tag));
-    m.function_raw("request_ugc_details", Box::new(steam_ugc__request_ugc_details));
-    m.function_raw("create_item", Box::new(steam_ugc__create_item));
-    m.function_raw("start_item_update", Box::new(steam_ugc__start_item_update));
-    m.function_raw("set_item_title", Box::new(steam_ugc__set_item_title));
-    m.function_raw("set_item_description", Box::new(steam_ugc__set_item_description));
-    m.function_raw("set_item_update_language", Box::new(steam_ugc__set_item_update_language));
-    m.function_raw("set_item_metadata", Box::new(steam_ugc__set_item_metadata));
-    m.function_raw("set_item_visibility", Box::new(steam_ugc__set_item_visibility));
-    m.function_raw("set_item_content", Box::new(steam_ugc__set_item_content));
-    m.function_raw("set_item_preview", Box::new(steam_ugc__set_item_preview));
-    m.function_raw("set_allow_legacy_upload", Box::new(steam_ugc__set_allow_legacy_upload));
-    m.function_raw("remove_all_item_key_value_tags", Box::new(steam_ugc__remove_all_item_key_value_tags));
-    m.function_raw("remove_item_key_value_tags", Box::new(steam_ugc__remove_item_key_value_tags));
-    m.function_raw("add_item_key_value_tag", Box::new(steam_ugc__add_item_key_value_tag));
-    m.function_raw("add_item_preview_file", Box::new(steam_ugc__add_item_preview_file));
-    m.function_raw("add_item_preview_video", Box::new(steam_ugc__add_item_preview_video));
-    m.function_raw("update_item_preview_file", Box::new(steam_ugc__update_item_preview_file));
-    m.function_raw("update_item_preview_video", Box::new(steam_ugc__update_item_preview_video));
-    m.function_raw("remove_item_preview", Box::new(steam_ugc__remove_item_preview));
-    m.function_raw("add_content_descriptor", Box::new(steam_ugc__add_content_descriptor));
-    m.function_raw("remove_content_descriptor", Box::new(steam_ugc__remove_content_descriptor));
-    m.function_raw("set_required_game_versions", Box::new(steam_ugc__set_required_game_versions));
-    m.function_raw("submit_item_update", Box::new(steam_ugc__submit_item_update));
-    m.function_raw("get_item_update_progress", Box::new(steam_ugc__get_item_update_progress));
-    m.function_raw("set_user_item_vote", Box::new(steam_ugc__set_user_item_vote));
-    m.function_raw("get_user_item_vote", Box::new(steam_ugc__get_user_item_vote));
-    m.function_raw("add_item_to_favorites", Box::new(steam_ugc__add_item_to_favorites));
-    m.function_raw("remove_item_from_favorites", Box::new(steam_ugc__remove_item_from_favorites));
-    m.function_raw("subscribe_item", Box::new(steam_ugc__subscribe_item));
-    m.function_raw("unsubscribe_item", Box::new(steam_ugc__unsubscribe_item));
-    m.function_raw("get_num_subscribed_items", Box::new(steam_ugc__get_num_subscribed_items));
-    m.function_raw("get_subscribed_items", Box::new(steam_ugc__get_subscribed_items));
-    m.function_raw("get_item_state", Box::new(steam_ugc__get_item_state));
-    m.function_raw("get_item_install_info", Box::new(steam_ugc__get_item_install_info));
-    m.function_raw("get_item_download_info", Box::new(steam_ugc__get_item_download_info));
-    m.function_raw("download_item", Box::new(steam_ugc__download_item));
-    m.function_raw("init_workshop_for_game_server", Box::new(steam_ugc__init_workshop_for_game_server));
-    m.function_raw("suspend_downloads", Box::new(steam_ugc__suspend_downloads));
-    m.function_raw("start_playtime_tracking", Box::new(steam_ugc__start_playtime_tracking));
-    m.function_raw("stop_playtime_tracking", Box::new(steam_ugc__stop_playtime_tracking));
-    m.function_raw("stop_playtime_tracking_for_all_items", Box::new(steam_ugc__stop_playtime_tracking_for_all_items));
-    m.function_raw("add_dependency", Box::new(steam_ugc__add_dependency));
-    m.function_raw("remove_dependency", Box::new(steam_ugc__remove_dependency));
-    m.function_raw("add_app_dependency", Box::new(steam_ugc__add_app_dependency));
-    m.function_raw("remove_app_dependency", Box::new(steam_ugc__remove_app_dependency));
-    m.function_raw("get_app_dependencies", Box::new(steam_ugc__get_app_dependencies));
-    m.function_raw("delete_item", Box::new(steam_ugc__delete_item));
-    m.function_raw("show_workshop_eula", Box::new(steam_ugc__show_workshop_eula));
-    m.function_raw("get_workshop_eula_status", Box::new(steam_ugc__get_workshop_eula_status));
-    m.function_raw("get_user_content_descriptor_preferences", Box::new(steam_ugc__get_user_content_descriptor_preferences));
-    m.function_raw("set_items_disabled_locally", Box::new(steam_ugc__set_items_disabled_locally));
-    m.function_raw("set_subscriptions_load_order", Box::new(steam_ugc__set_subscriptions_load_order));
-    m.function_raw("mark_downloaded_item_as_unused", Box::new(steam_ugc__mark_downloaded_item_as_unused));
-    m.function_raw("get_num_downloaded_items", Box::new(steam_ugc__get_num_downloaded_items));
-    m.function_raw("get_downloaded_items", Box::new(steam_ugc__get_downloaded_items));
+    m.function_raw("create_query_user_ugc_request", Box::new(steam_ugc__create_query_user_ugc_request)).effect(Effect::External);
+    m.function_raw("create_query_all_ugc_request_page", Box::new(steam_ugc__create_query_all_ugc_request_page)).effect(Effect::External);
+    m.function_raw("create_query_all_ugc_request_cursor", Box::new(steam_ugc__create_query_all_ugc_request_cursor)).effect(Effect::External);
+    m.function_raw("create_query_ugc_details_request", Box::new(steam_ugc__create_query_ugc_details_request)).effect(Effect::External);
+    m.function_raw("send_query_ugc_request", Box::new(steam_ugc__send_query_ugc_request)).effect(Effect::External);
+    m.function_raw("get_query_ugc_result", Box::new(steam_ugc__get_query_ugc_result)).effect(Effect::Reads);
+    m.function_raw("get_query_ugc_num_tags", Box::new(steam_ugc__get_query_ugc_num_tags)).effect(Effect::Reads);
+    m.function_raw("get_query_ugc_tag", Box::new(steam_ugc__get_query_ugc_tag)).effect(Effect::Reads);
+    m.function_raw("get_query_ugc_tag_display_name", Box::new(steam_ugc__get_query_ugc_tag_display_name)).effect(Effect::Reads);
+    m.function_raw("get_query_ugc_preview_url", Box::new(steam_ugc__get_query_ugc_preview_url)).effect(Effect::Reads);
+    m.function_raw("get_query_ugc_metadata", Box::new(steam_ugc__get_query_ugc_metadata)).effect(Effect::Reads);
+    m.function_raw("get_query_ugc_children", Box::new(steam_ugc__get_query_ugc_children)).effect(Effect::Reads);
+    m.function_raw("get_query_ugc_statistic", Box::new(steam_ugc__get_query_ugc_statistic)).effect(Effect::Reads);
+    m.function_raw("get_query_ugc_num_additional_previews", Box::new(steam_ugc__get_query_ugc_num_additional_previews)).effect(Effect::Reads);
+    m.function_raw("get_query_ugc_additional_preview", Box::new(steam_ugc__get_query_ugc_additional_preview)).effect(Effect::Reads);
+    m.function_raw("get_query_ugc_num_key_value_tags", Box::new(steam_ugc__get_query_ugc_num_key_value_tags)).effect(Effect::Reads);
+    m.function_raw("get_query_ugc_key_value_tag", Box::new(steam_ugc__get_query_ugc_key_value_tag)).effect(Effect::Reads);
+    m.function_raw("get_query_first_ugc_key_value_tag", Box::new(steam_ugc__get_query_first_ugc_key_value_tag)).effect(Effect::Reads);
+    m.function_raw("get_num_supported_game_versions", Box::new(steam_ugc__get_num_supported_game_versions)).effect(Effect::Reads);
+    m.function_raw("get_supported_game_version_data", Box::new(steam_ugc__get_supported_game_version_data)).effect(Effect::Reads);
+    m.function_raw("get_query_ugc_content_descriptors", Box::new(steam_ugc__get_query_ugc_content_descriptors)).effect(Effect::Reads);
+    m.function_raw("release_query_ugc_request", Box::new(steam_ugc__release_query_ugc_request)).effect(Effect::External);
+    m.function_raw("add_required_tag", Box::new(steam_ugc__add_required_tag)).effect(Effect::External);
+    m.function_raw("add_excluded_tag", Box::new(steam_ugc__add_excluded_tag)).effect(Effect::External);
+    m.function_raw("set_return_only_ids", Box::new(steam_ugc__set_return_only_ids)).effect(Effect::External);
+    m.function_raw("set_return_key_value_tags", Box::new(steam_ugc__set_return_key_value_tags)).effect(Effect::External);
+    m.function_raw("set_return_long_description", Box::new(steam_ugc__set_return_long_description)).effect(Effect::External);
+    m.function_raw("set_return_metadata", Box::new(steam_ugc__set_return_metadata)).effect(Effect::External);
+    m.function_raw("set_return_children", Box::new(steam_ugc__set_return_children)).effect(Effect::External);
+    m.function_raw("set_return_additional_previews", Box::new(steam_ugc__set_return_additional_previews)).effect(Effect::External);
+    m.function_raw("set_return_total_only", Box::new(steam_ugc__set_return_total_only)).effect(Effect::External);
+    m.function_raw("set_return_playtime_stats", Box::new(steam_ugc__set_return_playtime_stats)).effect(Effect::External);
+    m.function_raw("set_language", Box::new(steam_ugc__set_language)).effect(Effect::External);
+    m.function_raw("set_allow_cached_response", Box::new(steam_ugc__set_allow_cached_response)).effect(Effect::External);
+    m.function_raw("set_admin_query", Box::new(steam_ugc__set_admin_query)).effect(Effect::External);
+    m.function_raw("set_cloud_file_name_filter", Box::new(steam_ugc__set_cloud_file_name_filter)).effect(Effect::External);
+    m.function_raw("set_match_any_tag", Box::new(steam_ugc__set_match_any_tag)).effect(Effect::External);
+    m.function_raw("set_search_text", Box::new(steam_ugc__set_search_text)).effect(Effect::External);
+    m.function_raw("set_ranked_by_trend_days", Box::new(steam_ugc__set_ranked_by_trend_days)).effect(Effect::External);
+    m.function_raw("set_time_created_date_range", Box::new(steam_ugc__set_time_created_date_range)).effect(Effect::External);
+    m.function_raw("set_time_updated_date_range", Box::new(steam_ugc__set_time_updated_date_range)).effect(Effect::External);
+    m.function_raw("add_required_key_value_tag", Box::new(steam_ugc__add_required_key_value_tag)).effect(Effect::External);
+    m.function_raw("request_ugc_details", Box::new(steam_ugc__request_ugc_details)).effect(Effect::External);
+    m.function_raw("create_item", Box::new(steam_ugc__create_item)).effect(Effect::External);
+    m.function_raw("start_item_update", Box::new(steam_ugc__start_item_update)).effect(Effect::External);
+    m.function_raw("set_item_title", Box::new(steam_ugc__set_item_title)).effect(Effect::External);
+    m.function_raw("set_item_description", Box::new(steam_ugc__set_item_description)).effect(Effect::External);
+    m.function_raw("set_item_update_language", Box::new(steam_ugc__set_item_update_language)).effect(Effect::External);
+    m.function_raw("set_item_metadata", Box::new(steam_ugc__set_item_metadata)).effect(Effect::External);
+    m.function_raw("set_item_visibility", Box::new(steam_ugc__set_item_visibility)).effect(Effect::External);
+    m.function_raw("set_item_content", Box::new(steam_ugc__set_item_content)).effect(Effect::External);
+    m.function_raw("set_item_preview", Box::new(steam_ugc__set_item_preview)).effect(Effect::External);
+    m.function_raw("set_allow_legacy_upload", Box::new(steam_ugc__set_allow_legacy_upload)).effect(Effect::External);
+    m.function_raw("remove_all_item_key_value_tags", Box::new(steam_ugc__remove_all_item_key_value_tags)).effect(Effect::External);
+    m.function_raw("remove_item_key_value_tags", Box::new(steam_ugc__remove_item_key_value_tags)).effect(Effect::External);
+    m.function_raw("add_item_key_value_tag", Box::new(steam_ugc__add_item_key_value_tag)).effect(Effect::External);
+    m.function_raw("add_item_preview_file", Box::new(steam_ugc__add_item_preview_file)).effect(Effect::External);
+    m.function_raw("add_item_preview_video", Box::new(steam_ugc__add_item_preview_video)).effect(Effect::External);
+    m.function_raw("update_item_preview_file", Box::new(steam_ugc__update_item_preview_file)).effect(Effect::External);
+    m.function_raw("update_item_preview_video", Box::new(steam_ugc__update_item_preview_video)).effect(Effect::External);
+    m.function_raw("remove_item_preview", Box::new(steam_ugc__remove_item_preview)).effect(Effect::External);
+    m.function_raw("add_content_descriptor", Box::new(steam_ugc__add_content_descriptor)).effect(Effect::External);
+    m.function_raw("remove_content_descriptor", Box::new(steam_ugc__remove_content_descriptor)).effect(Effect::External);
+    m.function_raw("set_required_game_versions", Box::new(steam_ugc__set_required_game_versions)).effect(Effect::External);
+    m.function_raw("submit_item_update", Box::new(steam_ugc__submit_item_update)).effect(Effect::External);
+    m.function_raw("get_item_update_progress", Box::new(steam_ugc__get_item_update_progress)).effect(Effect::Reads);
+    m.function_raw("set_user_item_vote", Box::new(steam_ugc__set_user_item_vote)).effect(Effect::External);
+    m.function_raw("get_user_item_vote", Box::new(steam_ugc__get_user_item_vote)).effect(Effect::External);
+    m.function_raw("add_item_to_favorites", Box::new(steam_ugc__add_item_to_favorites)).effect(Effect::External);
+    m.function_raw("remove_item_from_favorites", Box::new(steam_ugc__remove_item_from_favorites)).effect(Effect::External);
+    m.function_raw("subscribe_item", Box::new(steam_ugc__subscribe_item)).effect(Effect::External);
+    m.function_raw("unsubscribe_item", Box::new(steam_ugc__unsubscribe_item)).effect(Effect::External);
+    m.function_raw("get_num_subscribed_items", Box::new(steam_ugc__get_num_subscribed_items)).effect(Effect::Reads);
+    m.function_raw("get_subscribed_items", Box::new(steam_ugc__get_subscribed_items)).effect(Effect::Reads);
+    m.function_raw("get_item_state", Box::new(steam_ugc__get_item_state)).effect(Effect::Reads);
+    m.function_raw("get_item_install_info", Box::new(steam_ugc__get_item_install_info)).effect(Effect::Reads);
+    m.function_raw("get_item_download_info", Box::new(steam_ugc__get_item_download_info)).effect(Effect::Reads);
+    m.function_raw("download_item", Box::new(steam_ugc__download_item)).effect(Effect::External);
+    m.function_raw("init_workshop_for_game_server", Box::new(steam_ugc__init_workshop_for_game_server)).effect(Effect::External);
+    m.function_raw("suspend_downloads", Box::new(steam_ugc__suspend_downloads)).effect(Effect::External);
+    m.function_raw("start_playtime_tracking", Box::new(steam_ugc__start_playtime_tracking)).effect(Effect::External);
+    m.function_raw("stop_playtime_tracking", Box::new(steam_ugc__stop_playtime_tracking)).effect(Effect::External);
+    m.function_raw("stop_playtime_tracking_for_all_items", Box::new(steam_ugc__stop_playtime_tracking_for_all_items)).effect(Effect::External);
+    m.function_raw("add_dependency", Box::new(steam_ugc__add_dependency)).effect(Effect::External);
+    m.function_raw("remove_dependency", Box::new(steam_ugc__remove_dependency)).effect(Effect::External);
+    m.function_raw("add_app_dependency", Box::new(steam_ugc__add_app_dependency)).effect(Effect::External);
+    m.function_raw("remove_app_dependency", Box::new(steam_ugc__remove_app_dependency)).effect(Effect::External);
+    m.function_raw("get_app_dependencies", Box::new(steam_ugc__get_app_dependencies)).effect(Effect::External);
+    m.function_raw("delete_item", Box::new(steam_ugc__delete_item)).effect(Effect::External);
+    m.function_raw("show_workshop_eula", Box::new(steam_ugc__show_workshop_eula)).effect(Effect::External);
+    m.function_raw("get_workshop_eula_status", Box::new(steam_ugc__get_workshop_eula_status)).effect(Effect::External);
+    m.function_raw("get_user_content_descriptor_preferences", Box::new(steam_ugc__get_user_content_descriptor_preferences)).effect(Effect::Reads);
+    m.function_raw("set_items_disabled_locally", Box::new(steam_ugc__set_items_disabled_locally)).effect(Effect::External);
+    m.function_raw("set_subscriptions_load_order", Box::new(steam_ugc__set_subscriptions_load_order)).effect(Effect::External);
+    m.function_raw("mark_downloaded_item_as_unused", Box::new(steam_ugc__mark_downloaded_item_as_unused)).effect(Effect::External);
+    m.function_raw("get_num_downloaded_items", Box::new(steam_ugc__get_num_downloaded_items)).effect(Effect::Reads);
+    m.function_raw("get_downloaded_items", Box::new(steam_ugc__get_downloaded_items)).effect(Effect::Reads);
 }
 
 fn install_steam_html_surface(m: &mut Module<Engine>) {
@@ -8682,42 +8682,42 @@ fn install_steam_html_surface(m: &mut Module<Engine>) {
         ("allow_start_request", &[], "(browser_handle: int, allowed: bool)", "Valve's `ISteamHTMLSurface::AllowStartRequest`."),
         ("js_dialog_response", &[], "(browser_handle: int, b_result: bool)", "Valve's `ISteamHTMLSurface::JSDialogResponse`."),
     ]);
-    m.function_raw("init", Box::new(steam_html_surface__init));
-    m.function_raw("shutdown", Box::new(steam_html_surface__shutdown));
-    m.function_raw("create_browser", Box::new(steam_html_surface__create_browser));
-    m.function_raw("remove_browser", Box::new(steam_html_surface__remove_browser));
-    m.function_raw("load_url", Box::new(steam_html_surface__load_url));
-    m.function_raw("set_size", Box::new(steam_html_surface__set_size));
-    m.function_raw("stop_load", Box::new(steam_html_surface__stop_load));
-    m.function_raw("reload", Box::new(steam_html_surface__reload));
-    m.function_raw("go_back", Box::new(steam_html_surface__go_back));
-    m.function_raw("go_forward", Box::new(steam_html_surface__go_forward));
-    m.function_raw("add_header", Box::new(steam_html_surface__add_header));
-    m.function_raw("execute_javascript", Box::new(steam_html_surface__execute_javascript));
-    m.function_raw("mouse_up", Box::new(steam_html_surface__mouse_up));
-    m.function_raw("mouse_down", Box::new(steam_html_surface__mouse_down));
-    m.function_raw("mouse_double_click", Box::new(steam_html_surface__mouse_double_click));
-    m.function_raw("mouse_move", Box::new(steam_html_surface__mouse_move));
-    m.function_raw("mouse_wheel", Box::new(steam_html_surface__mouse_wheel));
-    m.function_raw("key_down", Box::new(steam_html_surface__key_down));
-    m.function_raw("key_up", Box::new(steam_html_surface__key_up));
-    m.function_raw("key_char", Box::new(steam_html_surface__key_char));
-    m.function_raw("set_horizontal_scroll", Box::new(steam_html_surface__set_horizontal_scroll));
-    m.function_raw("set_vertical_scroll", Box::new(steam_html_surface__set_vertical_scroll));
-    m.function_raw("set_key_focus", Box::new(steam_html_surface__set_key_focus));
-    m.function_raw("view_source", Box::new(steam_html_surface__view_source));
-    m.function_raw("copy_to_clipboard", Box::new(steam_html_surface__copy_to_clipboard));
-    m.function_raw("paste_from_clipboard", Box::new(steam_html_surface__paste_from_clipboard));
-    m.function_raw("find", Box::new(steam_html_surface__find));
-    m.function_raw("stop_find", Box::new(steam_html_surface__stop_find));
-    m.function_raw("get_link_at_position", Box::new(steam_html_surface__get_link_at_position));
-    m.function_raw("set_cookie", Box::new(steam_html_surface__set_cookie));
-    m.function_raw("set_page_scale_factor", Box::new(steam_html_surface__set_page_scale_factor));
-    m.function_raw("set_background_mode", Box::new(steam_html_surface__set_background_mode));
-    m.function_raw("set_dpi_scaling_factor", Box::new(steam_html_surface__set_dpi_scaling_factor));
-    m.function_raw("open_developer_tools", Box::new(steam_html_surface__open_developer_tools));
-    m.function_raw("allow_start_request", Box::new(steam_html_surface__allow_start_request));
-    m.function_raw("js_dialog_response", Box::new(steam_html_surface__js_dialog_response));
+    m.function_raw("init", Box::new(steam_html_surface__init)).effect(Effect::External);
+    m.function_raw("shutdown", Box::new(steam_html_surface__shutdown)).effect(Effect::External);
+    m.function_raw("create_browser", Box::new(steam_html_surface__create_browser)).effect(Effect::External);
+    m.function_raw("remove_browser", Box::new(steam_html_surface__remove_browser)).effect(Effect::External);
+    m.function_raw("load_url", Box::new(steam_html_surface__load_url)).effect(Effect::External);
+    m.function_raw("set_size", Box::new(steam_html_surface__set_size)).effect(Effect::External);
+    m.function_raw("stop_load", Box::new(steam_html_surface__stop_load)).effect(Effect::External);
+    m.function_raw("reload", Box::new(steam_html_surface__reload)).effect(Effect::External);
+    m.function_raw("go_back", Box::new(steam_html_surface__go_back)).effect(Effect::External);
+    m.function_raw("go_forward", Box::new(steam_html_surface__go_forward)).effect(Effect::External);
+    m.function_raw("add_header", Box::new(steam_html_surface__add_header)).effect(Effect::External);
+    m.function_raw("execute_javascript", Box::new(steam_html_surface__execute_javascript)).effect(Effect::External);
+    m.function_raw("mouse_up", Box::new(steam_html_surface__mouse_up)).effect(Effect::External);
+    m.function_raw("mouse_down", Box::new(steam_html_surface__mouse_down)).effect(Effect::External);
+    m.function_raw("mouse_double_click", Box::new(steam_html_surface__mouse_double_click)).effect(Effect::External);
+    m.function_raw("mouse_move", Box::new(steam_html_surface__mouse_move)).effect(Effect::External);
+    m.function_raw("mouse_wheel", Box::new(steam_html_surface__mouse_wheel)).effect(Effect::External);
+    m.function_raw("key_down", Box::new(steam_html_surface__key_down)).effect(Effect::External);
+    m.function_raw("key_up", Box::new(steam_html_surface__key_up)).effect(Effect::External);
+    m.function_raw("key_char", Box::new(steam_html_surface__key_char)).effect(Effect::External);
+    m.function_raw("set_horizontal_scroll", Box::new(steam_html_surface__set_horizontal_scroll)).effect(Effect::External);
+    m.function_raw("set_vertical_scroll", Box::new(steam_html_surface__set_vertical_scroll)).effect(Effect::External);
+    m.function_raw("set_key_focus", Box::new(steam_html_surface__set_key_focus)).effect(Effect::External);
+    m.function_raw("view_source", Box::new(steam_html_surface__view_source)).effect(Effect::External);
+    m.function_raw("copy_to_clipboard", Box::new(steam_html_surface__copy_to_clipboard)).effect(Effect::External);
+    m.function_raw("paste_from_clipboard", Box::new(steam_html_surface__paste_from_clipboard)).effect(Effect::External);
+    m.function_raw("find", Box::new(steam_html_surface__find)).effect(Effect::External);
+    m.function_raw("stop_find", Box::new(steam_html_surface__stop_find)).effect(Effect::External);
+    m.function_raw("get_link_at_position", Box::new(steam_html_surface__get_link_at_position)).effect(Effect::Reads);
+    m.function_raw("set_cookie", Box::new(steam_html_surface__set_cookie)).effect(Effect::External);
+    m.function_raw("set_page_scale_factor", Box::new(steam_html_surface__set_page_scale_factor)).effect(Effect::External);
+    m.function_raw("set_background_mode", Box::new(steam_html_surface__set_background_mode)).effect(Effect::External);
+    m.function_raw("set_dpi_scaling_factor", Box::new(steam_html_surface__set_dpi_scaling_factor)).effect(Effect::External);
+    m.function_raw("open_developer_tools", Box::new(steam_html_surface__open_developer_tools)).effect(Effect::External);
+    m.function_raw("allow_start_request", Box::new(steam_html_surface__allow_start_request)).effect(Effect::External);
+    m.function_raw("js_dialog_response", Box::new(steam_html_surface__js_dialog_response)).effect(Effect::External);
 }
 
 fn install_steam_inventory(m: &mut Module<Engine>) {
@@ -8782,42 +8782,42 @@ fn install_steam_inventory(m: &mut Module<Engine>) {
         ("submit_update_properties", &[], "(handle: int) -> SubmitUpdateProperties?", "Valve's `ISteamInventory::SubmitUpdateProperties`."),
         ("inspect_item", &[], "(item_token: string?) -> InspectItem?", "Valve's `ISteamInventory::InspectItem`."),
     ]);
-    m.function_raw("get_result_status", Box::new(steam_inventory__get_result_status));
-    m.function_raw("get_result_items", Box::new(steam_inventory__get_result_items));
-    m.function_raw("get_result_item_property", Box::new(steam_inventory__get_result_item_property));
-    m.function_raw("get_result_timestamp", Box::new(steam_inventory__get_result_timestamp));
-    m.function_raw("check_result_steam_id", Box::new(steam_inventory__check_result_steam_id));
-    m.function_raw("destroy_result", Box::new(steam_inventory__destroy_result));
-    m.function_raw("get_all_items", Box::new(steam_inventory__get_all_items));
-    m.function_raw("get_items_by_id", Box::new(steam_inventory__get_items_by_id));
-    m.function_raw("deserialize_result", Box::new(steam_inventory__deserialize_result));
-    m.function_raw("generate_items", Box::new(steam_inventory__generate_items));
-    m.function_raw("grant_promo_items", Box::new(steam_inventory__grant_promo_items));
-    m.function_raw("add_promo_item", Box::new(steam_inventory__add_promo_item));
-    m.function_raw("add_promo_items", Box::new(steam_inventory__add_promo_items));
-    m.function_raw("consume_item", Box::new(steam_inventory__consume_item));
-    m.function_raw("exchange_items", Box::new(steam_inventory__exchange_items));
-    m.function_raw("transfer_item_quantity", Box::new(steam_inventory__transfer_item_quantity));
-    m.function_raw("send_item_drop_heartbeat", Box::new(steam_inventory__send_item_drop_heartbeat));
-    m.function_raw("trigger_item_drop", Box::new(steam_inventory__trigger_item_drop));
-    m.function_raw("trade_items", Box::new(steam_inventory__trade_items));
-    m.function_raw("load_item_definitions", Box::new(steam_inventory__load_item_definitions));
-    m.function_raw("get_item_definition_ids", Box::new(steam_inventory__get_item_definition_ids));
-    m.function_raw("get_item_definition_property", Box::new(steam_inventory__get_item_definition_property));
-    m.function_raw("request_eligible_promo_item_definitions_ids", Box::new(steam_inventory__request_eligible_promo_item_definitions_ids));
-    m.function_raw("get_eligible_promo_item_definition_ids", Box::new(steam_inventory__get_eligible_promo_item_definition_ids));
-    m.function_raw("start_purchase", Box::new(steam_inventory__start_purchase));
-    m.function_raw("request_prices", Box::new(steam_inventory__request_prices));
-    m.function_raw("get_num_items_with_prices", Box::new(steam_inventory__get_num_items_with_prices));
-    m.function_raw("get_item_price", Box::new(steam_inventory__get_item_price));
-    m.function_raw("start_update_properties", Box::new(steam_inventory__start_update_properties));
-    m.function_raw("remove_property", Box::new(steam_inventory__remove_property));
-    m.function_raw("set_property_string", Box::new(steam_inventory__set_property_string));
-    m.function_raw("set_property_bool", Box::new(steam_inventory__set_property_bool));
-    m.function_raw("set_property_int64", Box::new(steam_inventory__set_property_int64));
-    m.function_raw("set_property_float", Box::new(steam_inventory__set_property_float));
-    m.function_raw("submit_update_properties", Box::new(steam_inventory__submit_update_properties));
-    m.function_raw("inspect_item", Box::new(steam_inventory__inspect_item));
+    m.function_raw("get_result_status", Box::new(steam_inventory__get_result_status)).effect(Effect::Reads);
+    m.function_raw("get_result_items", Box::new(steam_inventory__get_result_items)).effect(Effect::Reads);
+    m.function_raw("get_result_item_property", Box::new(steam_inventory__get_result_item_property)).effect(Effect::Reads);
+    m.function_raw("get_result_timestamp", Box::new(steam_inventory__get_result_timestamp)).effect(Effect::Reads);
+    m.function_raw("check_result_steam_id", Box::new(steam_inventory__check_result_steam_id)).effect(Effect::External);
+    m.function_raw("destroy_result", Box::new(steam_inventory__destroy_result)).effect(Effect::External);
+    m.function_raw("get_all_items", Box::new(steam_inventory__get_all_items)).effect(Effect::Reads);
+    m.function_raw("get_items_by_id", Box::new(steam_inventory__get_items_by_id)).effect(Effect::Reads);
+    m.function_raw("deserialize_result", Box::new(steam_inventory__deserialize_result)).effect(Effect::External);
+    m.function_raw("generate_items", Box::new(steam_inventory__generate_items)).effect(Effect::External);
+    m.function_raw("grant_promo_items", Box::new(steam_inventory__grant_promo_items)).effect(Effect::External);
+    m.function_raw("add_promo_item", Box::new(steam_inventory__add_promo_item)).effect(Effect::External);
+    m.function_raw("add_promo_items", Box::new(steam_inventory__add_promo_items)).effect(Effect::External);
+    m.function_raw("consume_item", Box::new(steam_inventory__consume_item)).effect(Effect::External);
+    m.function_raw("exchange_items", Box::new(steam_inventory__exchange_items)).effect(Effect::External);
+    m.function_raw("transfer_item_quantity", Box::new(steam_inventory__transfer_item_quantity)).effect(Effect::External);
+    m.function_raw("send_item_drop_heartbeat", Box::new(steam_inventory__send_item_drop_heartbeat)).effect(Effect::External);
+    m.function_raw("trigger_item_drop", Box::new(steam_inventory__trigger_item_drop)).effect(Effect::External);
+    m.function_raw("trade_items", Box::new(steam_inventory__trade_items)).effect(Effect::External);
+    m.function_raw("load_item_definitions", Box::new(steam_inventory__load_item_definitions)).effect(Effect::External);
+    m.function_raw("get_item_definition_ids", Box::new(steam_inventory__get_item_definition_ids)).effect(Effect::Reads);
+    m.function_raw("get_item_definition_property", Box::new(steam_inventory__get_item_definition_property)).effect(Effect::Reads);
+    m.function_raw("request_eligible_promo_item_definitions_ids", Box::new(steam_inventory__request_eligible_promo_item_definitions_ids)).effect(Effect::External);
+    m.function_raw("get_eligible_promo_item_definition_ids", Box::new(steam_inventory__get_eligible_promo_item_definition_ids)).effect(Effect::Reads);
+    m.function_raw("start_purchase", Box::new(steam_inventory__start_purchase)).effect(Effect::External);
+    m.function_raw("request_prices", Box::new(steam_inventory__request_prices)).effect(Effect::External);
+    m.function_raw("get_num_items_with_prices", Box::new(steam_inventory__get_num_items_with_prices)).effect(Effect::Reads);
+    m.function_raw("get_item_price", Box::new(steam_inventory__get_item_price)).effect(Effect::Reads);
+    m.function_raw("start_update_properties", Box::new(steam_inventory__start_update_properties)).effect(Effect::External);
+    m.function_raw("remove_property", Box::new(steam_inventory__remove_property)).effect(Effect::External);
+    m.function_raw("set_property_string", Box::new(steam_inventory__set_property_string)).effect(Effect::External);
+    m.function_raw("set_property_bool", Box::new(steam_inventory__set_property_bool)).effect(Effect::External);
+    m.function_raw("set_property_int64", Box::new(steam_inventory__set_property_int64)).effect(Effect::External);
+    m.function_raw("set_property_float", Box::new(steam_inventory__set_property_float)).effect(Effect::External);
+    m.function_raw("submit_update_properties", Box::new(steam_inventory__submit_update_properties)).effect(Effect::External);
+    m.function_raw("inspect_item", Box::new(steam_inventory__inspect_item)).effect(Effect::External);
 }
 
 fn install_steam_timeline(m: &mut Module<Engine>) {
@@ -8842,24 +8842,24 @@ fn install_steam_timeline(m: &mut Module<Engine>) {
         ("open_overlay_to_game_phase", &[], "(phase_id: string?)", "Valve's `ISteamTimeline::OpenOverlayToGamePhase`."),
         ("open_overlay_to_timeline_event", &[], "(event: int)", "Valve's `ISteamTimeline::OpenOverlayToTimelineEvent`."),
     ]);
-    m.function_raw("set_timeline_tooltip", Box::new(steam_timeline__set_timeline_tooltip));
-    m.function_raw("clear_timeline_tooltip", Box::new(steam_timeline__clear_timeline_tooltip));
-    m.function_raw("set_timeline_game_mode", Box::new(steam_timeline__set_timeline_game_mode));
-    m.function_raw("add_instantaneous_timeline_event", Box::new(steam_timeline__add_instantaneous_timeline_event));
-    m.function_raw("add_range_timeline_event", Box::new(steam_timeline__add_range_timeline_event));
-    m.function_raw("start_range_timeline_event", Box::new(steam_timeline__start_range_timeline_event));
-    m.function_raw("update_range_timeline_event", Box::new(steam_timeline__update_range_timeline_event));
-    m.function_raw("end_range_timeline_event", Box::new(steam_timeline__end_range_timeline_event));
-    m.function_raw("remove_timeline_event", Box::new(steam_timeline__remove_timeline_event));
-    m.function_raw("does_event_recording_exist", Box::new(steam_timeline__does_event_recording_exist));
-    m.function_raw("start_game_phase", Box::new(steam_timeline__start_game_phase));
-    m.function_raw("end_game_phase", Box::new(steam_timeline__end_game_phase));
-    m.function_raw("set_game_phase_id", Box::new(steam_timeline__set_game_phase_id));
-    m.function_raw("does_game_phase_recording_exist", Box::new(steam_timeline__does_game_phase_recording_exist));
-    m.function_raw("add_game_phase_tag", Box::new(steam_timeline__add_game_phase_tag));
-    m.function_raw("set_game_phase_attribute", Box::new(steam_timeline__set_game_phase_attribute));
-    m.function_raw("open_overlay_to_game_phase", Box::new(steam_timeline__open_overlay_to_game_phase));
-    m.function_raw("open_overlay_to_timeline_event", Box::new(steam_timeline__open_overlay_to_timeline_event));
+    m.function_raw("set_timeline_tooltip", Box::new(steam_timeline__set_timeline_tooltip)).effect(Effect::External);
+    m.function_raw("clear_timeline_tooltip", Box::new(steam_timeline__clear_timeline_tooltip)).effect(Effect::External);
+    m.function_raw("set_timeline_game_mode", Box::new(steam_timeline__set_timeline_game_mode)).effect(Effect::External);
+    m.function_raw("add_instantaneous_timeline_event", Box::new(steam_timeline__add_instantaneous_timeline_event)).effect(Effect::External);
+    m.function_raw("add_range_timeline_event", Box::new(steam_timeline__add_range_timeline_event)).effect(Effect::External);
+    m.function_raw("start_range_timeline_event", Box::new(steam_timeline__start_range_timeline_event)).effect(Effect::External);
+    m.function_raw("update_range_timeline_event", Box::new(steam_timeline__update_range_timeline_event)).effect(Effect::External);
+    m.function_raw("end_range_timeline_event", Box::new(steam_timeline__end_range_timeline_event)).effect(Effect::External);
+    m.function_raw("remove_timeline_event", Box::new(steam_timeline__remove_timeline_event)).effect(Effect::External);
+    m.function_raw("does_event_recording_exist", Box::new(steam_timeline__does_event_recording_exist)).effect(Effect::External);
+    m.function_raw("start_game_phase", Box::new(steam_timeline__start_game_phase)).effect(Effect::External);
+    m.function_raw("end_game_phase", Box::new(steam_timeline__end_game_phase)).effect(Effect::External);
+    m.function_raw("set_game_phase_id", Box::new(steam_timeline__set_game_phase_id)).effect(Effect::External);
+    m.function_raw("does_game_phase_recording_exist", Box::new(steam_timeline__does_game_phase_recording_exist)).effect(Effect::External);
+    m.function_raw("add_game_phase_tag", Box::new(steam_timeline__add_game_phase_tag)).effect(Effect::External);
+    m.function_raw("set_game_phase_attribute", Box::new(steam_timeline__set_game_phase_attribute)).effect(Effect::External);
+    m.function_raw("open_overlay_to_game_phase", Box::new(steam_timeline__open_overlay_to_game_phase)).effect(Effect::External);
+    m.function_raw("open_overlay_to_timeline_event", Box::new(steam_timeline__open_overlay_to_timeline_event)).effect(Effect::External);
 }
 
 fn install_steam_video(m: &mut Module<Engine>) {
@@ -8874,10 +8874,10 @@ fn install_steam_video(m: &mut Module<Engine>) {
         ("get_opf_settings", &[], "(video_app_id: int)", "Valve's `ISteamVideo::GetOPFSettings`."),
         ("get_opf_string_for_app", &[], "(video_app_id: int) -> GetOPFStringForApp?", "Valve's `ISteamVideo::GetOPFStringForApp`."),
     ]);
-    m.function_raw("get_video_url", Box::new(steam_video__get_video_url));
-    m.function_raw("is_broadcasting", Box::new(steam_video__is_broadcasting));
-    m.function_raw("get_opf_settings", Box::new(steam_video__get_opf_settings));
-    m.function_raw("get_opf_string_for_app", Box::new(steam_video__get_opf_string_for_app));
+    m.function_raw("get_video_url", Box::new(steam_video__get_video_url)).effect(Effect::Reads);
+    m.function_raw("is_broadcasting", Box::new(steam_video__is_broadcasting)).effect(Effect::Reads);
+    m.function_raw("get_opf_settings", Box::new(steam_video__get_opf_settings)).effect(Effect::Reads);
+    m.function_raw("get_opf_string_for_app", Box::new(steam_video__get_opf_string_for_app)).effect(Effect::Reads);
 }
 
 fn install_steam_parental_settings(m: &mut Module<Engine>) {
@@ -8890,12 +8890,12 @@ fn install_steam_parental_settings(m: &mut Module<Engine>) {
         ("is_feature_blocked", &[], "(feature: int) -> bool?", "Valve's `ISteamParentalSettings::BIsFeatureBlocked`."),
         ("is_feature_in_block_list", &[], "(feature: int) -> bool?", "Valve's `ISteamParentalSettings::BIsFeatureInBlockList`."),
     ]);
-    m.function_raw("is_parental_lock_enabled", Box::new(steam_parental_settings__is_parental_lock_enabled));
-    m.function_raw("is_parental_lock_locked", Box::new(steam_parental_settings__is_parental_lock_locked));
-    m.function_raw("is_app_blocked", Box::new(steam_parental_settings__is_app_blocked));
-    m.function_raw("is_app_in_block_list", Box::new(steam_parental_settings__is_app_in_block_list));
-    m.function_raw("is_feature_blocked", Box::new(steam_parental_settings__is_feature_blocked));
-    m.function_raw("is_feature_in_block_list", Box::new(steam_parental_settings__is_feature_in_block_list));
+    m.function_raw("is_parental_lock_enabled", Box::new(steam_parental_settings__is_parental_lock_enabled)).effect(Effect::Reads);
+    m.function_raw("is_parental_lock_locked", Box::new(steam_parental_settings__is_parental_lock_locked)).effect(Effect::Reads);
+    m.function_raw("is_app_blocked", Box::new(steam_parental_settings__is_app_blocked)).effect(Effect::Reads);
+    m.function_raw("is_app_in_block_list", Box::new(steam_parental_settings__is_app_in_block_list)).effect(Effect::Reads);
+    m.function_raw("is_feature_blocked", Box::new(steam_parental_settings__is_feature_blocked)).effect(Effect::Reads);
+    m.function_raw("is_feature_in_block_list", Box::new(steam_parental_settings__is_feature_in_block_list)).effect(Effect::Reads);
 }
 
 fn install_steam_remote_play(m: &mut Module<Engine>) {
@@ -8925,25 +8925,25 @@ fn install_steam_remote_play(m: &mut Module<Engine>) {
         ("set_mouse_position", &[], "(session_id: int, normalized_x: float, normalized_y: float)", "Valve's `ISteamRemotePlay::SetMousePosition`."),
         ("set_mouse_cursor", &[], "(session_id: int, cursor_id: int)", "Valve's `ISteamRemotePlay::SetMouseCursor`."),
     ]);
-    m.function_raw("get_session_count", Box::new(steam_remote_play__get_session_count));
-    m.function_raw("get_session_id", Box::new(steam_remote_play__get_session_id));
-    m.function_raw("session_remote_play_together", Box::new(steam_remote_play__session_remote_play_together));
-    m.function_raw("get_session_steam_id", Box::new(steam_remote_play__get_session_steam_id));
-    m.function_raw("get_session_guest_id", Box::new(steam_remote_play__get_session_guest_id));
-    m.function_raw("get_small_session_avatar", Box::new(steam_remote_play__get_small_session_avatar));
-    m.function_raw("get_medium_session_avatar", Box::new(steam_remote_play__get_medium_session_avatar));
-    m.function_raw("get_large_session_avatar", Box::new(steam_remote_play__get_large_session_avatar));
-    m.function_raw("get_session_client_name", Box::new(steam_remote_play__get_session_client_name));
-    m.function_raw("get_session_client_form_factor", Box::new(steam_remote_play__get_session_client_form_factor));
-    m.function_raw("get_session_client_resolution", Box::new(steam_remote_play__get_session_client_resolution));
-    m.function_raw("show_remote_play_together_ui", Box::new(steam_remote_play__show_remote_play_together_ui));
-    m.function_raw("send_remote_play_together_invite", Box::new(steam_remote_play__send_remote_play_together_invite));
-    m.function_raw("enable_remote_play_together_direct_input", Box::new(steam_remote_play__enable_remote_play_together_direct_input));
-    m.function_raw("disable_remote_play_together_direct_input", Box::new(steam_remote_play__disable_remote_play_together_direct_input));
-    m.function_raw("get_input", Box::new(steam_remote_play__get_input));
-    m.function_raw("set_mouse_visibility", Box::new(steam_remote_play__set_mouse_visibility));
-    m.function_raw("set_mouse_position", Box::new(steam_remote_play__set_mouse_position));
-    m.function_raw("set_mouse_cursor", Box::new(steam_remote_play__set_mouse_cursor));
+    m.function_raw("get_session_count", Box::new(steam_remote_play__get_session_count)).effect(Effect::Reads);
+    m.function_raw("get_session_id", Box::new(steam_remote_play__get_session_id)).effect(Effect::Reads);
+    m.function_raw("session_remote_play_together", Box::new(steam_remote_play__session_remote_play_together)).effect(Effect::Reads);
+    m.function_raw("get_session_steam_id", Box::new(steam_remote_play__get_session_steam_id)).effect(Effect::Reads);
+    m.function_raw("get_session_guest_id", Box::new(steam_remote_play__get_session_guest_id)).effect(Effect::Reads);
+    m.function_raw("get_small_session_avatar", Box::new(steam_remote_play__get_small_session_avatar)).effect(Effect::Reads);
+    m.function_raw("get_medium_session_avatar", Box::new(steam_remote_play__get_medium_session_avatar)).effect(Effect::Reads);
+    m.function_raw("get_large_session_avatar", Box::new(steam_remote_play__get_large_session_avatar)).effect(Effect::Reads);
+    m.function_raw("get_session_client_name", Box::new(steam_remote_play__get_session_client_name)).effect(Effect::Reads);
+    m.function_raw("get_session_client_form_factor", Box::new(steam_remote_play__get_session_client_form_factor)).effect(Effect::Reads);
+    m.function_raw("get_session_client_resolution", Box::new(steam_remote_play__get_session_client_resolution)).effect(Effect::Reads);
+    m.function_raw("show_remote_play_together_ui", Box::new(steam_remote_play__show_remote_play_together_ui)).effect(Effect::External);
+    m.function_raw("send_remote_play_together_invite", Box::new(steam_remote_play__send_remote_play_together_invite)).effect(Effect::External);
+    m.function_raw("enable_remote_play_together_direct_input", Box::new(steam_remote_play__enable_remote_play_together_direct_input)).effect(Effect::External);
+    m.function_raw("disable_remote_play_together_direct_input", Box::new(steam_remote_play__disable_remote_play_together_direct_input)).effect(Effect::External);
+    m.function_raw("get_input", Box::new(steam_remote_play__get_input)).effect(Effect::External);
+    m.function_raw("set_mouse_visibility", Box::new(steam_remote_play__set_mouse_visibility)).effect(Effect::External);
+    m.function_raw("set_mouse_position", Box::new(steam_remote_play__set_mouse_position)).effect(Effect::External);
+    m.function_raw("set_mouse_cursor", Box::new(steam_remote_play__set_mouse_cursor)).effect(Effect::External);
 }
 
 fn install_steam_networking_messages(m: &mut Module<Engine>) {
@@ -8958,11 +8958,11 @@ fn install_steam_networking_messages(m: &mut Module<Engine>) {
         ("close_channel_with_user", &[], "(identity_remote: steam::SteamNetworkingIdentity, local_channel: int) -> bool?", "Valve's `ISteamNetworkingMessages::CloseChannelWithUser`."),
         ("get_session_connection_info", &[], "(identity_remote: steam::SteamNetworkingIdentity) -> GetSessionConnectionInfo?", "Valve's `ISteamNetworkingMessages::GetSessionConnectionInfo`."),
     ]);
-    m.function_raw("send_message_to_user", Box::new(steam_networking_messages__send_message_to_user));
-    m.function_raw("accept_session_with_user", Box::new(steam_networking_messages__accept_session_with_user));
-    m.function_raw("close_session_with_user", Box::new(steam_networking_messages__close_session_with_user));
-    m.function_raw("close_channel_with_user", Box::new(steam_networking_messages__close_channel_with_user));
-    m.function_raw("get_session_connection_info", Box::new(steam_networking_messages__get_session_connection_info));
+    m.function_raw("send_message_to_user", Box::new(steam_networking_messages__send_message_to_user)).effect(Effect::External);
+    m.function_raw("accept_session_with_user", Box::new(steam_networking_messages__accept_session_with_user)).effect(Effect::External);
+    m.function_raw("close_session_with_user", Box::new(steam_networking_messages__close_session_with_user)).effect(Effect::External);
+    m.function_raw("close_channel_with_user", Box::new(steam_networking_messages__close_channel_with_user)).effect(Effect::External);
+    m.function_raw("get_session_connection_info", Box::new(steam_networking_messages__get_session_connection_info)).effect(Effect::Reads);
 }
 
 fn install_steam_networking_sockets(m: &mut Module<Engine>) {
@@ -9016,40 +9016,40 @@ fn install_steam_networking_sockets(m: &mut Module<Engine>) {
         ("create_listen_socket_p2_p_fake_ip", &[], "(idx_fake_port: int, p_options: [steam::SteamNetworkingConfigValue]) -> int?", "Valve's `ISteamNetworkingSockets::CreateListenSocketP2PFakeIP`."),
         ("get_remote_fake_ip_for_connection", &[], "(conn: int) -> GetRemoteFakeIPForConnection?", "Valve's `ISteamNetworkingSockets::GetRemoteFakeIPForConnection`."),
     ]);
-    m.function_raw("create_listen_socket_ip", Box::new(steam_networking_sockets__create_listen_socket_ip));
-    m.function_raw("connect_by_ip_address", Box::new(steam_networking_sockets__connect_by_ip_address));
-    m.function_raw("create_listen_socket_p2_p", Box::new(steam_networking_sockets__create_listen_socket_p2_p));
-    m.function_raw("connect_p2_p", Box::new(steam_networking_sockets__connect_p2_p));
-    m.function_raw("accept_connection", Box::new(steam_networking_sockets__accept_connection));
-    m.function_raw("close_connection", Box::new(steam_networking_sockets__close_connection));
-    m.function_raw("close_listen_socket", Box::new(steam_networking_sockets__close_listen_socket));
-    m.function_raw("set_connection_user_data", Box::new(steam_networking_sockets__set_connection_user_data));
-    m.function_raw("get_connection_user_data", Box::new(steam_networking_sockets__get_connection_user_data));
-    m.function_raw("set_connection_name", Box::new(steam_networking_sockets__set_connection_name));
-    m.function_raw("get_connection_name", Box::new(steam_networking_sockets__get_connection_name));
-    m.function_raw("send_message_to_connection", Box::new(steam_networking_sockets__send_message_to_connection));
-    m.function_raw("flush_messages_on_connection", Box::new(steam_networking_sockets__flush_messages_on_connection));
-    m.function_raw("get_connection_info", Box::new(steam_networking_sockets__get_connection_info));
-    m.function_raw("get_connection_real_time_status", Box::new(steam_networking_sockets__get_connection_real_time_status));
-    m.function_raw("get_detailed_connection_status", Box::new(steam_networking_sockets__get_detailed_connection_status));
-    m.function_raw("get_listen_socket_address", Box::new(steam_networking_sockets__get_listen_socket_address));
-    m.function_raw("create_socket_pair", Box::new(steam_networking_sockets__create_socket_pair));
-    m.function_raw("get_identity", Box::new(steam_networking_sockets__get_identity));
-    m.function_raw("init_authentication", Box::new(steam_networking_sockets__init_authentication));
-    m.function_raw("get_authentication_status", Box::new(steam_networking_sockets__get_authentication_status));
-    m.function_raw("create_poll_group", Box::new(steam_networking_sockets__create_poll_group));
-    m.function_raw("destroy_poll_group", Box::new(steam_networking_sockets__destroy_poll_group));
-    m.function_raw("set_connection_poll_group", Box::new(steam_networking_sockets__set_connection_poll_group));
-    m.function_raw("connect_to_hosted_dedicated_server", Box::new(steam_networking_sockets__connect_to_hosted_dedicated_server));
-    m.function_raw("get_hosted_dedicated_server_port", Box::new(steam_networking_sockets__get_hosted_dedicated_server_port));
-    m.function_raw("get_hosted_dedicated_server_popid", Box::new(steam_networking_sockets__get_hosted_dedicated_server_popid));
-    m.function_raw("create_hosted_dedicated_server_listen_socket", Box::new(steam_networking_sockets__create_hosted_dedicated_server_listen_socket));
-    m.function_raw("set_certificate", Box::new(steam_networking_sockets__set_certificate));
-    m.function_raw("reset_identity", Box::new(steam_networking_sockets__reset_identity));
-    m.function_raw("run_callbacks", Box::new(steam_networking_sockets__run_callbacks));
-    m.function_raw("begin_async_request_fake_ip", Box::new(steam_networking_sockets__begin_async_request_fake_ip));
-    m.function_raw("create_listen_socket_p2_p_fake_ip", Box::new(steam_networking_sockets__create_listen_socket_p2_p_fake_ip));
-    m.function_raw("get_remote_fake_ip_for_connection", Box::new(steam_networking_sockets__get_remote_fake_ip_for_connection));
+    m.function_raw("create_listen_socket_ip", Box::new(steam_networking_sockets__create_listen_socket_ip)).effect(Effect::External);
+    m.function_raw("connect_by_ip_address", Box::new(steam_networking_sockets__connect_by_ip_address)).effect(Effect::External);
+    m.function_raw("create_listen_socket_p2_p", Box::new(steam_networking_sockets__create_listen_socket_p2_p)).effect(Effect::External);
+    m.function_raw("connect_p2_p", Box::new(steam_networking_sockets__connect_p2_p)).effect(Effect::External);
+    m.function_raw("accept_connection", Box::new(steam_networking_sockets__accept_connection)).effect(Effect::External);
+    m.function_raw("close_connection", Box::new(steam_networking_sockets__close_connection)).effect(Effect::External);
+    m.function_raw("close_listen_socket", Box::new(steam_networking_sockets__close_listen_socket)).effect(Effect::External);
+    m.function_raw("set_connection_user_data", Box::new(steam_networking_sockets__set_connection_user_data)).effect(Effect::External);
+    m.function_raw("get_connection_user_data", Box::new(steam_networking_sockets__get_connection_user_data)).effect(Effect::Reads);
+    m.function_raw("set_connection_name", Box::new(steam_networking_sockets__set_connection_name)).effect(Effect::External);
+    m.function_raw("get_connection_name", Box::new(steam_networking_sockets__get_connection_name)).effect(Effect::Reads);
+    m.function_raw("send_message_to_connection", Box::new(steam_networking_sockets__send_message_to_connection)).effect(Effect::External);
+    m.function_raw("flush_messages_on_connection", Box::new(steam_networking_sockets__flush_messages_on_connection)).effect(Effect::External);
+    m.function_raw("get_connection_info", Box::new(steam_networking_sockets__get_connection_info)).effect(Effect::Reads);
+    m.function_raw("get_connection_real_time_status", Box::new(steam_networking_sockets__get_connection_real_time_status)).effect(Effect::Reads);
+    m.function_raw("get_detailed_connection_status", Box::new(steam_networking_sockets__get_detailed_connection_status)).effect(Effect::Reads);
+    m.function_raw("get_listen_socket_address", Box::new(steam_networking_sockets__get_listen_socket_address)).effect(Effect::Reads);
+    m.function_raw("create_socket_pair", Box::new(steam_networking_sockets__create_socket_pair)).effect(Effect::External);
+    m.function_raw("get_identity", Box::new(steam_networking_sockets__get_identity)).effect(Effect::Reads);
+    m.function_raw("init_authentication", Box::new(steam_networking_sockets__init_authentication)).effect(Effect::External);
+    m.function_raw("get_authentication_status", Box::new(steam_networking_sockets__get_authentication_status)).effect(Effect::Reads);
+    m.function_raw("create_poll_group", Box::new(steam_networking_sockets__create_poll_group)).effect(Effect::External);
+    m.function_raw("destroy_poll_group", Box::new(steam_networking_sockets__destroy_poll_group)).effect(Effect::External);
+    m.function_raw("set_connection_poll_group", Box::new(steam_networking_sockets__set_connection_poll_group)).effect(Effect::External);
+    m.function_raw("connect_to_hosted_dedicated_server", Box::new(steam_networking_sockets__connect_to_hosted_dedicated_server)).effect(Effect::External);
+    m.function_raw("get_hosted_dedicated_server_port", Box::new(steam_networking_sockets__get_hosted_dedicated_server_port)).effect(Effect::Reads);
+    m.function_raw("get_hosted_dedicated_server_popid", Box::new(steam_networking_sockets__get_hosted_dedicated_server_popid)).effect(Effect::Reads);
+    m.function_raw("create_hosted_dedicated_server_listen_socket", Box::new(steam_networking_sockets__create_hosted_dedicated_server_listen_socket)).effect(Effect::External);
+    m.function_raw("set_certificate", Box::new(steam_networking_sockets__set_certificate)).effect(Effect::External);
+    m.function_raw("reset_identity", Box::new(steam_networking_sockets__reset_identity)).effect(Effect::External);
+    m.function_raw("run_callbacks", Box::new(steam_networking_sockets__run_callbacks)).effect(Effect::External);
+    m.function_raw("begin_async_request_fake_ip", Box::new(steam_networking_sockets__begin_async_request_fake_ip)).effect(Effect::External);
+    m.function_raw("create_listen_socket_p2_p_fake_ip", Box::new(steam_networking_sockets__create_listen_socket_p2_p_fake_ip)).effect(Effect::External);
+    m.function_raw("get_remote_fake_ip_for_connection", Box::new(steam_networking_sockets__get_remote_fake_ip_for_connection)).effect(Effect::Reads);
 }
 
 fn install_steam_networking_utils(m: &mut Module<Engine>) {
@@ -9100,36 +9100,36 @@ fn install_steam_networking_utils(m: &mut Module<Engine>) {
         ("steam_networking_identity_to_string", &[], "(identity: steam::SteamNetworkingIdentity) -> SteamNetworkingIdentity_ToString?", "Valve's `ISteamNetworkingUtils::SteamNetworkingIdentity_ToString`."),
         ("steam_networking_identity_parse_string", &[], "(str: string?) -> SteamNetworkingIdentity_ParseString?", "Valve's `ISteamNetworkingUtils::SteamNetworkingIdentity_ParseString`."),
     ]);
-    m.function_raw("init_relay_network_access", Box::new(steam_networking_utils__init_relay_network_access));
-    m.function_raw("get_relay_network_status", Box::new(steam_networking_utils__get_relay_network_status));
-    m.function_raw("get_local_ping_location", Box::new(steam_networking_utils__get_local_ping_location));
-    m.function_raw("estimate_ping_time_between_two_locations", Box::new(steam_networking_utils__estimate_ping_time_between_two_locations));
-    m.function_raw("estimate_ping_time_from_local_host", Box::new(steam_networking_utils__estimate_ping_time_from_local_host));
-    m.function_raw("convert_ping_location_to_string", Box::new(steam_networking_utils__convert_ping_location_to_string));
-    m.function_raw("parse_ping_location_string", Box::new(steam_networking_utils__parse_ping_location_string));
-    m.function_raw("check_ping_data_up_to_date", Box::new(steam_networking_utils__check_ping_data_up_to_date));
-    m.function_raw("get_ping_to_data_center", Box::new(steam_networking_utils__get_ping_to_data_center));
-    m.function_raw("get_direct_ping_to_pop", Box::new(steam_networking_utils__get_direct_ping_to_pop));
-    m.function_raw("get_pop_count", Box::new(steam_networking_utils__get_pop_count));
-    m.function_raw("get_pop_list", Box::new(steam_networking_utils__get_pop_list));
-    m.function_raw("get_local_timestamp", Box::new(steam_networking_utils__get_local_timestamp));
-    m.function_raw("is_fake_ipv4", Box::new(steam_networking_utils__is_fake_ipv4));
-    m.function_raw("get_ipv4_fake_ip_type", Box::new(steam_networking_utils__get_ipv4_fake_ip_type));
-    m.function_raw("get_real_identity_for_fake_ip", Box::new(steam_networking_utils__get_real_identity_for_fake_ip));
-    m.function_raw("set_global_config_value_int32", Box::new(steam_networking_utils__set_global_config_value_int32));
-    m.function_raw("set_global_config_value_float", Box::new(steam_networking_utils__set_global_config_value_float));
-    m.function_raw("set_global_config_value_string", Box::new(steam_networking_utils__set_global_config_value_string));
-    m.function_raw("set_connection_config_value_int32", Box::new(steam_networking_utils__set_connection_config_value_int32));
-    m.function_raw("set_connection_config_value_float", Box::new(steam_networking_utils__set_connection_config_value_float));
-    m.function_raw("set_connection_config_value_string", Box::new(steam_networking_utils__set_connection_config_value_string));
-    m.function_raw("set_config_value_struct", Box::new(steam_networking_utils__set_config_value_struct));
-    m.function_raw("get_config_value_info", Box::new(steam_networking_utils__get_config_value_info));
-    m.function_raw("iterate_generic_editable_config_values", Box::new(steam_networking_utils__iterate_generic_editable_config_values));
-    m.function_raw("steam_networking_ip_addr_to_string", Box::new(steam_networking_utils__steam_networking_ip_addr_to_string));
-    m.function_raw("steam_networking_ip_addr_parse_string", Box::new(steam_networking_utils__steam_networking_ip_addr_parse_string));
-    m.function_raw("steam_networking_ip_addr_get_fake_ip_type", Box::new(steam_networking_utils__steam_networking_ip_addr_get_fake_ip_type));
-    m.function_raw("steam_networking_identity_to_string", Box::new(steam_networking_utils__steam_networking_identity_to_string));
-    m.function_raw("steam_networking_identity_parse_string", Box::new(steam_networking_utils__steam_networking_identity_parse_string));
+    m.function_raw("init_relay_network_access", Box::new(steam_networking_utils__init_relay_network_access)).effect(Effect::External);
+    m.function_raw("get_relay_network_status", Box::new(steam_networking_utils__get_relay_network_status)).effect(Effect::Reads);
+    m.function_raw("get_local_ping_location", Box::new(steam_networking_utils__get_local_ping_location)).effect(Effect::Reads);
+    m.function_raw("estimate_ping_time_between_two_locations", Box::new(steam_networking_utils__estimate_ping_time_between_two_locations)).effect(Effect::External);
+    m.function_raw("estimate_ping_time_from_local_host", Box::new(steam_networking_utils__estimate_ping_time_from_local_host)).effect(Effect::External);
+    m.function_raw("convert_ping_location_to_string", Box::new(steam_networking_utils__convert_ping_location_to_string)).effect(Effect::External);
+    m.function_raw("parse_ping_location_string", Box::new(steam_networking_utils__parse_ping_location_string)).effect(Effect::External);
+    m.function_raw("check_ping_data_up_to_date", Box::new(steam_networking_utils__check_ping_data_up_to_date)).effect(Effect::External);
+    m.function_raw("get_ping_to_data_center", Box::new(steam_networking_utils__get_ping_to_data_center)).effect(Effect::Reads);
+    m.function_raw("get_direct_ping_to_pop", Box::new(steam_networking_utils__get_direct_ping_to_pop)).effect(Effect::Reads);
+    m.function_raw("get_pop_count", Box::new(steam_networking_utils__get_pop_count)).effect(Effect::Reads);
+    m.function_raw("get_pop_list", Box::new(steam_networking_utils__get_pop_list)).effect(Effect::Reads);
+    m.function_raw("get_local_timestamp", Box::new(steam_networking_utils__get_local_timestamp)).effect(Effect::Reads);
+    m.function_raw("is_fake_ipv4", Box::new(steam_networking_utils__is_fake_ipv4)).effect(Effect::Reads);
+    m.function_raw("get_ipv4_fake_ip_type", Box::new(steam_networking_utils__get_ipv4_fake_ip_type)).effect(Effect::Reads);
+    m.function_raw("get_real_identity_for_fake_ip", Box::new(steam_networking_utils__get_real_identity_for_fake_ip)).effect(Effect::Reads);
+    m.function_raw("set_global_config_value_int32", Box::new(steam_networking_utils__set_global_config_value_int32)).effect(Effect::External);
+    m.function_raw("set_global_config_value_float", Box::new(steam_networking_utils__set_global_config_value_float)).effect(Effect::External);
+    m.function_raw("set_global_config_value_string", Box::new(steam_networking_utils__set_global_config_value_string)).effect(Effect::External);
+    m.function_raw("set_connection_config_value_int32", Box::new(steam_networking_utils__set_connection_config_value_int32)).effect(Effect::External);
+    m.function_raw("set_connection_config_value_float", Box::new(steam_networking_utils__set_connection_config_value_float)).effect(Effect::External);
+    m.function_raw("set_connection_config_value_string", Box::new(steam_networking_utils__set_connection_config_value_string)).effect(Effect::External);
+    m.function_raw("set_config_value_struct", Box::new(steam_networking_utils__set_config_value_struct)).effect(Effect::External);
+    m.function_raw("get_config_value_info", Box::new(steam_networking_utils__get_config_value_info)).effect(Effect::Reads);
+    m.function_raw("iterate_generic_editable_config_values", Box::new(steam_networking_utils__iterate_generic_editable_config_values)).effect(Effect::External);
+    m.function_raw("steam_networking_ip_addr_to_string", Box::new(steam_networking_utils__steam_networking_ip_addr_to_string)).effect(Effect::External);
+    m.function_raw("steam_networking_ip_addr_parse_string", Box::new(steam_networking_utils__steam_networking_ip_addr_parse_string)).effect(Effect::External);
+    m.function_raw("steam_networking_ip_addr_get_fake_ip_type", Box::new(steam_networking_utils__steam_networking_ip_addr_get_fake_ip_type)).effect(Effect::External);
+    m.function_raw("steam_networking_identity_to_string", Box::new(steam_networking_utils__steam_networking_identity_to_string)).effect(Effect::External);
+    m.function_raw("steam_networking_identity_parse_string", Box::new(steam_networking_utils__steam_networking_identity_parse_string)).effect(Effect::External);
 }
 
 fn install_steam_ip_address(m: &mut Module<Engine>) {
@@ -9137,7 +9137,7 @@ fn install_steam_ip_address(m: &mut Module<Engine>) {
     m.describe(&[
         ("is_set", &[], "(value: steam::SteamIPAddress) -> bool?", "Valve's `SteamIPAddress_t::IsSet`."),
     ]);
-    m.function_raw("is_set", Box::new(steam_ip_address__is_set));
+    m.function_raw("is_set", Box::new(steam_ip_address__is_set)).effect(Effect::Reads);
 }
 
 fn install_steam_match_making_key_value_pair(m: &mut Module<Engine>) {
@@ -9145,7 +9145,7 @@ fn install_steam_match_making_key_value_pair(m: &mut Module<Engine>) {
     m.describe(&[
         ("construct", &[], "(value: steam::MatchMakingKeyValuePair) -> steam::MatchMakingKeyValuePair?", "Valve's `MatchMakingKeyValuePair_t::Construct`."),
     ]);
-    m.function_raw("construct", Box::new(steam_match_making_key_value_pair__construct));
+    m.function_raw("construct", Box::new(steam_match_making_key_value_pair__construct)).effect(Effect::Reads);
 }
 
 fn install_steam_servernetadr(m: &mut Module<Engine>) {
@@ -9164,18 +9164,18 @@ fn install_steam_servernetadr(m: &mut Module<Engine>) {
         ("is_less_than", &[], "(value: steam::servernetadr, netadr: steam::servernetadr) -> bool?", "Valve's `servernetadr_t::operator<`."),
         ("assign", &[], "(value: steam::servernetadr, that: steam::servernetadr) -> steam::servernetadr?", "Valve's `servernetadr_t::operator=`."),
     ]);
-    m.function_raw("construct", Box::new(steam_servernetadr__construct));
-    m.function_raw("init", Box::new(steam_servernetadr__init));
-    m.function_raw("get_query_port", Box::new(steam_servernetadr__get_query_port));
-    m.function_raw("set_query_port", Box::new(steam_servernetadr__set_query_port));
-    m.function_raw("get_connection_port", Box::new(steam_servernetadr__get_connection_port));
-    m.function_raw("set_connection_port", Box::new(steam_servernetadr__set_connection_port));
-    m.function_raw("get_ip", Box::new(steam_servernetadr__get_ip));
-    m.function_raw("set_ip", Box::new(steam_servernetadr__set_ip));
-    m.function_raw("get_connection_address_string", Box::new(steam_servernetadr__get_connection_address_string));
-    m.function_raw("get_query_address_string", Box::new(steam_servernetadr__get_query_address_string));
-    m.function_raw("is_less_than", Box::new(steam_servernetadr__is_less_than));
-    m.function_raw("assign", Box::new(steam_servernetadr__assign));
+    m.function_raw("construct", Box::new(steam_servernetadr__construct)).effect(Effect::Reads);
+    m.function_raw("init", Box::new(steam_servernetadr__init)).effect(Effect::Reads);
+    m.function_raw("get_query_port", Box::new(steam_servernetadr__get_query_port)).effect(Effect::Reads);
+    m.function_raw("set_query_port", Box::new(steam_servernetadr__set_query_port)).effect(Effect::Reads);
+    m.function_raw("get_connection_port", Box::new(steam_servernetadr__get_connection_port)).effect(Effect::Reads);
+    m.function_raw("set_connection_port", Box::new(steam_servernetadr__set_connection_port)).effect(Effect::Reads);
+    m.function_raw("get_ip", Box::new(steam_servernetadr__get_ip)).effect(Effect::Reads);
+    m.function_raw("set_ip", Box::new(steam_servernetadr__set_ip)).effect(Effect::Reads);
+    m.function_raw("get_connection_address_string", Box::new(steam_servernetadr__get_connection_address_string)).effect(Effect::Reads);
+    m.function_raw("get_query_address_string", Box::new(steam_servernetadr__get_query_address_string)).effect(Effect::Reads);
+    m.function_raw("is_less_than", Box::new(steam_servernetadr__is_less_than)).effect(Effect::Reads);
+    m.function_raw("assign", Box::new(steam_servernetadr__assign)).effect(Effect::Reads);
 }
 
 fn install_steam_gameserveritem(m: &mut Module<Engine>) {
@@ -9185,9 +9185,9 @@ fn install_steam_gameserveritem(m: &mut Module<Engine>) {
         ("get_name", &[], "(value: steam::gameserveritem) -> string?", "Valve's `gameserveritem_t::GetName`."),
         ("set_name", &[], "(value: steam::gameserveritem, name: string?) -> steam::gameserveritem?", "Valve's `gameserveritem_t::SetName`."),
     ]);
-    m.function_raw("construct", Box::new(steam_gameserveritem__construct));
-    m.function_raw("get_name", Box::new(steam_gameserveritem__get_name));
-    m.function_raw("set_name", Box::new(steam_gameserveritem__set_name));
+    m.function_raw("construct", Box::new(steam_gameserveritem__construct)).effect(Effect::Reads);
+    m.function_raw("get_name", Box::new(steam_gameserveritem__get_name)).effect(Effect::Reads);
+    m.function_raw("set_name", Box::new(steam_gameserveritem__set_name)).effect(Effect::Reads);
 }
 
 fn install_steam_networking_ip_addr(m: &mut Module<Engine>) {
@@ -9210,18 +9210,18 @@ fn install_steam_networking_ip_addr(m: &mut Module<Engine>) {
         ("get_fake_ip_type", &[], "(value: steam::SteamNetworkingIPAddr) -> int?", "Valve's `SteamNetworkingIPAddr::GetFakeIPType`."),
         ("is_fake_ip", &[], "(value: steam::SteamNetworkingIPAddr) -> bool?", "Valve's `SteamNetworkingIPAddr::IsFakeIP`."),
     ]);
-    m.function_raw("clear", Box::new(steam_networking_ip_addr__clear));
-    m.function_raw("is_ipv6_all_zeros", Box::new(steam_networking_ip_addr__is_ipv6_all_zeros));
-    m.function_raw("set_ipv4", Box::new(steam_networking_ip_addr__set_ipv4));
-    m.function_raw("is_ipv4", Box::new(steam_networking_ip_addr__is_ipv4));
-    m.function_raw("get_ipv4", Box::new(steam_networking_ip_addr__get_ipv4));
-    m.function_raw("set_ipv6_local_host", Box::new(steam_networking_ip_addr__set_ipv6_local_host));
-    m.function_raw("is_local_host", Box::new(steam_networking_ip_addr__is_local_host));
-    m.function_raw("to_string", Box::new(steam_networking_ip_addr__to_string));
-    m.function_raw("parse_string", Box::new(steam_networking_ip_addr__parse_string));
-    m.function_raw("is_equal_to", Box::new(steam_networking_ip_addr__is_equal_to));
-    m.function_raw("get_fake_ip_type", Box::new(steam_networking_ip_addr__get_fake_ip_type));
-    m.function_raw("is_fake_ip", Box::new(steam_networking_ip_addr__is_fake_ip));
+    m.function_raw("clear", Box::new(steam_networking_ip_addr__clear)).effect(Effect::Reads);
+    m.function_raw("is_ipv6_all_zeros", Box::new(steam_networking_ip_addr__is_ipv6_all_zeros)).effect(Effect::Reads);
+    m.function_raw("set_ipv4", Box::new(steam_networking_ip_addr__set_ipv4)).effect(Effect::Reads);
+    m.function_raw("is_ipv4", Box::new(steam_networking_ip_addr__is_ipv4)).effect(Effect::Reads);
+    m.function_raw("get_ipv4", Box::new(steam_networking_ip_addr__get_ipv4)).effect(Effect::Reads);
+    m.function_raw("set_ipv6_local_host", Box::new(steam_networking_ip_addr__set_ipv6_local_host)).effect(Effect::Reads);
+    m.function_raw("is_local_host", Box::new(steam_networking_ip_addr__is_local_host)).effect(Effect::Reads);
+    m.function_raw("to_string", Box::new(steam_networking_ip_addr__to_string)).effect(Effect::Reads);
+    m.function_raw("parse_string", Box::new(steam_networking_ip_addr__parse_string)).effect(Effect::Reads);
+    m.function_raw("is_equal_to", Box::new(steam_networking_ip_addr__is_equal_to)).effect(Effect::Reads);
+    m.function_raw("get_fake_ip_type", Box::new(steam_networking_ip_addr__get_fake_ip_type)).effect(Effect::Reads);
+    m.function_raw("is_fake_ip", Box::new(steam_networking_ip_addr__is_fake_ip)).effect(Effect::Reads);
 }
 
 fn install_steam_networking_identity(m: &mut Module<Engine>) {
@@ -9259,30 +9259,30 @@ fn install_steam_networking_identity(m: &mut Module<Engine>) {
         ("to_string", &[], "(value: steam::SteamNetworkingIdentity) -> ToString?", "Valve's `SteamNetworkingIdentity::ToString`."),
         ("parse_string", &[], "(value: steam::SteamNetworkingIdentity, str: string?) -> ParseString?", "Valve's `SteamNetworkingIdentity::ParseString`."),
     ]);
-    m.function_raw("clear", Box::new(steam_networking_identity__clear));
-    m.function_raw("is_invalid", Box::new(steam_networking_identity__is_invalid));
-    m.function_raw("set_steam_id", Box::new(steam_networking_identity__set_steam_id));
-    m.function_raw("get_steam_id", Box::new(steam_networking_identity__get_steam_id));
-    m.function_raw("set_steam_id64", Box::new(steam_networking_identity__set_steam_id64));
-    m.function_raw("get_steam_id64", Box::new(steam_networking_identity__get_steam_id64));
-    m.function_raw("set_xbox_pairwise_id", Box::new(steam_networking_identity__set_xbox_pairwise_id));
-    m.function_raw("get_xbox_pairwise_id", Box::new(steam_networking_identity__get_xbox_pairwise_id));
-    m.function_raw("set_psnid", Box::new(steam_networking_identity__set_psnid));
-    m.function_raw("get_psnid", Box::new(steam_networking_identity__get_psnid));
-    m.function_raw("set_ip_addr", Box::new(steam_networking_identity__set_ip_addr));
-    m.function_raw("get_ip_addr", Box::new(steam_networking_identity__get_ip_addr));
-    m.function_raw("set_ipv4_addr", Box::new(steam_networking_identity__set_ipv4_addr));
-    m.function_raw("get_ipv4", Box::new(steam_networking_identity__get_ipv4));
-    m.function_raw("get_fake_ip_type", Box::new(steam_networking_identity__get_fake_ip_type));
-    m.function_raw("is_fake_ip", Box::new(steam_networking_identity__is_fake_ip));
-    m.function_raw("set_local_host", Box::new(steam_networking_identity__set_local_host));
-    m.function_raw("is_local_host", Box::new(steam_networking_identity__is_local_host));
-    m.function_raw("set_generic_string", Box::new(steam_networking_identity__set_generic_string));
-    m.function_raw("get_generic_string", Box::new(steam_networking_identity__get_generic_string));
-    m.function_raw("set_generic_bytes", Box::new(steam_networking_identity__set_generic_bytes));
-    m.function_raw("is_equal_to", Box::new(steam_networking_identity__is_equal_to));
-    m.function_raw("to_string", Box::new(steam_networking_identity__to_string));
-    m.function_raw("parse_string", Box::new(steam_networking_identity__parse_string));
+    m.function_raw("clear", Box::new(steam_networking_identity__clear)).effect(Effect::Reads);
+    m.function_raw("is_invalid", Box::new(steam_networking_identity__is_invalid)).effect(Effect::Reads);
+    m.function_raw("set_steam_id", Box::new(steam_networking_identity__set_steam_id)).effect(Effect::Reads);
+    m.function_raw("get_steam_id", Box::new(steam_networking_identity__get_steam_id)).effect(Effect::Reads);
+    m.function_raw("set_steam_id64", Box::new(steam_networking_identity__set_steam_id64)).effect(Effect::Reads);
+    m.function_raw("get_steam_id64", Box::new(steam_networking_identity__get_steam_id64)).effect(Effect::Reads);
+    m.function_raw("set_xbox_pairwise_id", Box::new(steam_networking_identity__set_xbox_pairwise_id)).effect(Effect::Reads);
+    m.function_raw("get_xbox_pairwise_id", Box::new(steam_networking_identity__get_xbox_pairwise_id)).effect(Effect::Reads);
+    m.function_raw("set_psnid", Box::new(steam_networking_identity__set_psnid)).effect(Effect::Reads);
+    m.function_raw("get_psnid", Box::new(steam_networking_identity__get_psnid)).effect(Effect::Reads);
+    m.function_raw("set_ip_addr", Box::new(steam_networking_identity__set_ip_addr)).effect(Effect::Reads);
+    m.function_raw("get_ip_addr", Box::new(steam_networking_identity__get_ip_addr)).effect(Effect::Reads);
+    m.function_raw("set_ipv4_addr", Box::new(steam_networking_identity__set_ipv4_addr)).effect(Effect::Reads);
+    m.function_raw("get_ipv4", Box::new(steam_networking_identity__get_ipv4)).effect(Effect::Reads);
+    m.function_raw("get_fake_ip_type", Box::new(steam_networking_identity__get_fake_ip_type)).effect(Effect::Reads);
+    m.function_raw("is_fake_ip", Box::new(steam_networking_identity__is_fake_ip)).effect(Effect::Reads);
+    m.function_raw("set_local_host", Box::new(steam_networking_identity__set_local_host)).effect(Effect::Reads);
+    m.function_raw("is_local_host", Box::new(steam_networking_identity__is_local_host)).effect(Effect::Reads);
+    m.function_raw("set_generic_string", Box::new(steam_networking_identity__set_generic_string)).effect(Effect::Reads);
+    m.function_raw("get_generic_string", Box::new(steam_networking_identity__get_generic_string)).effect(Effect::Reads);
+    m.function_raw("set_generic_bytes", Box::new(steam_networking_identity__set_generic_bytes)).effect(Effect::Reads);
+    m.function_raw("is_equal_to", Box::new(steam_networking_identity__is_equal_to)).effect(Effect::Reads);
+    m.function_raw("to_string", Box::new(steam_networking_identity__to_string)).effect(Effect::Reads);
+    m.function_raw("parse_string", Box::new(steam_networking_identity__parse_string)).effect(Effect::Reads);
 }
 
 fn install_steam_networking_config_value(m: &mut Module<Engine>) {
@@ -9292,9 +9292,9 @@ fn install_steam_networking_config_value(m: &mut Module<Engine>) {
         ("set_int64", &[], "(value: steam::SteamNetworkingConfigValue, val: int, data: int) -> steam::SteamNetworkingConfigValue?", "Valve's `SteamNetworkingConfigValue_t::SetInt64`."),
         ("set_float", &[], "(value: steam::SteamNetworkingConfigValue, val: int, data: float) -> steam::SteamNetworkingConfigValue?", "Valve's `SteamNetworkingConfigValue_t::SetFloat`."),
     ]);
-    m.function_raw("set_int32", Box::new(steam_networking_config_value__set_int32));
-    m.function_raw("set_int64", Box::new(steam_networking_config_value__set_int64));
-    m.function_raw("set_float", Box::new(steam_networking_config_value__set_float));
+    m.function_raw("set_int32", Box::new(steam_networking_config_value__set_int32)).effect(Effect::Reads);
+    m.function_raw("set_int64", Box::new(steam_networking_config_value__set_int64)).effect(Effect::Reads);
+    m.function_raw("set_float", Box::new(steam_networking_config_value__set_float)).effect(Effect::Reads);
 }
 
 fn steam__is_steam_running(eng: &Engine, args: &[Value]) -> Result<Value> {

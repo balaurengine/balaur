@@ -1,6 +1,11 @@
 // Written by clients/sdkgen (balaur) from the OpenAPI document.
 // Do not edit; edit the generator or the spec and run
 // clients/generate_balaur.sh.
+use addons::gamend::models::lobby_response;
+use addons::gamend::models::ok_response;
+use addons::gamend::models::party_invite_page;
+use addons::gamend::models::party_response;
+use addons::gamend::models::party_stats_response;
 
 // Parties: one function per operation, `parties::<name>` once a
 // script says `use addons::gamend::parties;`.
@@ -14,11 +19,6 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
-use addons::gamend::models::lobby_response;
-use addons::gamend::models::ok_response;
-use addons::gamend::models::party_invite_page;
-use addons::gamend::models::party_response;
-use addons::gamend::models::party_stats_response;
 
 /// Accept a party invite
 /// `POST /api/v1/parties/invite/accept`
@@ -178,6 +178,20 @@ pub async fn party_stats() -> any {
     let reply = await core::rest("GET", "/api/v1/parties/stats");
     if core::response_is(reply, 200) {
         let result = types::decode(party_stats_response::PartyStatsResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
+    reply
+}
+
+/// Replace a party (leader only)
+/// `POST /api/v1/parties/{id}/replace`
+pub async fn replace_party(id: str, params: any) -> any {
+    if id == "" {
+        return core::missing("gamend::parties::replace_party", "id");
+    }
+    let reply = await core::rest("POST", "/api/v1/parties/{id}/replace", params);
+    if core::response_is(reply, 201) {
+        let result = types::decode(party_response::PartyResponse, core::body(reply));
         return core::checked_reply(reply, result.errors);
     }
     reply

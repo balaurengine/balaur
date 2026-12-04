@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::Result;
 use balaur::{Engine, Stage};
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 use serde::{Deserialize, Serialize};
 
 use crate::jobs::{Reported, Reporting, pump};
@@ -94,7 +94,8 @@ fn install_picture_api(m: &mut Module<Engine>) {
                 }),
             )
         },
-    );
+    )
+    .effect(Effect::External);
 }
 
 /// What a caller's `Options` asked for.

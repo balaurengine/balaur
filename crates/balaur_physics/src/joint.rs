@@ -25,7 +25,7 @@ use balaur_core::components::derived::{self, Component, Record, Written};
 use balaur_core::hecs::Entity;
 use balaur_core::{Engine, entity_of};
 use balaur_plugin::Registry;
-use balaur_script::{Module, NodeId, Value};
+use balaur_script::{Effect, Module, NodeId, Value};
 
 use crate::PhysicsState3d;
 use crate::properties::{Axis3d, JointAxis3d, JointKind3d, Motor, MotorStrength};
@@ -771,10 +771,12 @@ pub(crate) fn install_joint_api(m: &mut Module<Engine>) {
     ]);
     m.function(w::functions::JOINT_FORCE, |eng: &Engine, node: NodeId| {
         joint_force(eng, node)
-    });
+    })
+    .effect(Effect::Reads);
     m.function(w::functions::JOINT_STATE, |eng: &Engine, node: NodeId| {
         joint_state(eng, node)
-    });
+    })
+    .effect(Effect::Reads);
     m.records(&[(
         "IkOptions",
         "{ rotation: Vec3?, constrain: [string]?, damping: float?, iterations: int?, tolerance: float? }",
@@ -786,7 +788,8 @@ pub(crate) fn install_joint_api(m: &mut Module<Engine>) {
             let target = scalar::vec3_arg("an IK target", &target)?;
             solve_ik(eng, entity_of(node)?, target, &v::Opts(opts.as_ref()))
         },
-    );
+    )
+    .effect(Effect::Changes);
 }
 
 /// Move a reduced-coordinates chain so the node's own body reaches `target`.

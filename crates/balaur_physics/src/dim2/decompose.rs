@@ -13,7 +13,7 @@ use crate::vocabulary::words;
 use crate::vocabulary::{Opts, keys as k};
 use anyhow::{Result, anyhow};
 use balaur_core::Engine;
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 use std::collections::BTreeMap;
 
 /// Two points nearer than this are one point, at the scale a game is built.
@@ -368,7 +368,8 @@ pub(crate) fn install_decompose_api(m: &mut Module<Engine>) {
                     .collect(),
             ))
         },
-    );
+    )
+    .effect(Effect::Reads);
 }
 
 /// A script's list of `Vec2`s as a ring.

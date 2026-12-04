@@ -1,6 +1,10 @@
 // Written by clients/sdkgen (balaur) from the OpenAPI document.
 // Do not edit; edit the generator or the spec and run
 // clients/generate_balaur.sh.
+use addons::gamend::models::ok_response;
+use addons::gamend::models::play_result_events_response;
+use addons::gamend::models::play_result_page;
+use addons::gamend::models::play_result_response;
 
 // Admin – Results: one function per operation, `admin_results::<name>` once a
 // script says `use addons::gamend::admin_results;`.
@@ -14,10 +18,6 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
-use addons::gamend::models::ok_response;
-use addons::gamend::models::play_result_events_response;
-use addons::gamend::models::play_result_page;
-use addons::gamend::models::play_result_response;
 
 /// Delete a result and its events (admin)
 /// `DELETE /api/v1/admin/results/{id}`

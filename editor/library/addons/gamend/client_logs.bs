@@ -1,6 +1,8 @@
 // Written by clients/sdkgen (balaur) from the OpenAPI document.
 // Do not edit; edit the generator or the spec and run
 // clients/generate_balaur.sh.
+use addons::gamend::models::client_log_policy_response;
+use addons::gamend::models::client_log_result_response;
 
 // Client logs: one function per operation, `client_logs::<name>` once a
 // script says `use addons::gamend::client_logs;`.
@@ -14,8 +16,6 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
-use addons::gamend::models::client_log_policy_response;
-use addons::gamend::models::client_log_result_response;
 
 /// Client log capture policy
 /// `GET /api/v1/client_logs/policy`

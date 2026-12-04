@@ -1,6 +1,10 @@
 // Written by clients/sdkgen (balaur) from the OpenAPI document.
 // Do not edit; edit the generator or the spec and run
 // clients/generate_balaur.sh.
+use addons::gamend::models::admin_leaderboard_record_response;
+use addons::gamend::models::leaderboard_response;
+use addons::gamend::models::ok_response;
+use addons::gamend::models::upload_ticket_response;
 
 // Admin – Leaderboards: one function per operation, `admin_leaderboards::<name>` once a
 // script says `use addons::gamend::admin_leaderboards;`.
@@ -14,10 +18,6 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
-use addons::gamend::models::admin_leaderboard_record_response;
-use addons::gamend::models::leaderboard_response;
-use addons::gamend::models::ok_response;
-use addons::gamend::models::upload_ticket_response;
 
 /// Create leaderboard (admin)
 /// `POST /api/v1/admin/leaderboards`

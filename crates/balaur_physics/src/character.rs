@@ -23,7 +23,7 @@ use balaur_core::components::derived::Component;
 use balaur_core::hecs::Entity;
 use balaur_core::{Engine, Transform, entity_of};
 use balaur_plugin::Registry;
-use balaur_script::{Module, NodeId, Value};
+use balaur_script::{Effect, Module, NodeId, Value};
 
 use crate::PhysicsState3d;
 use crate::properties::{ExcludeKind, LengthMode, NodePath};
@@ -249,7 +249,8 @@ pub(crate) fn install_character_api(m: &mut Module<Engine>) {
             let offset = scalar::vec3_arg("an offset", &offset)?;
             move_character(eng, entity_of(node)?, offset)
         },
-    );
+    )
+    .effect(Effect::Changes);
 }
 
 /// The character component writes no rapier state of its own: it is read at

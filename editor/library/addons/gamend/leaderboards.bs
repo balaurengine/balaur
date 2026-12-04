@@ -1,6 +1,12 @@
 // Written by clients/sdkgen (balaur) from the OpenAPI document.
 // Do not edit; edit the generator or the spec and run
 // clients/generate_balaur.sh.
+use addons::gamend::models::leaderboard_keys_response;
+use addons::gamend::models::leaderboard_page;
+use addons::gamend::models::leaderboard_record_page;
+use addons::gamend::models::leaderboard_record_response;
+use addons::gamend::models::leaderboard_response;
+use addons::gamend::models::leaderboards_by_slug_response;
 
 // Leaderboards: one function per operation, `leaderboards::<name>` once a
 // script says `use addons::gamend::leaderboards;`.
@@ -14,12 +20,6 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
-use addons::gamend::models::leaderboard_keys_response;
-use addons::gamend::models::leaderboard_page;
-use addons::gamend::models::leaderboard_record_page;
-use addons::gamend::models::leaderboard_record_response;
-use addons::gamend::models::leaderboard_response;
-use addons::gamend::models::leaderboards_by_slug_response;
 
 /// Get a leaderboard by ID
 /// `GET /api/v1/leaderboards/{id}`
@@ -41,7 +41,7 @@ pub async fn get_my_record(id: str, options: any) -> any {
     if id == "" {
         return core::missing("gamend::leaderboards::get_my_record", "id");
     }
-    let query = core::query(options, ["key"]);
+    let query = core::query(options, ["key", "all_time"]);
     let reply = await core::rest("GET", "/api/v1/leaderboards/{id}/records/me{query}");
     if core::response_is(reply, 200) {
         let result = types::decode(leaderboard_record_response::LeaderboardRecordResponse, core::body(reply));
@@ -71,7 +71,7 @@ pub async fn list_leaderboard_records(id: str, options: any) -> any {
     if id == "" {
         return core::missing("gamend::leaderboards::list_leaderboard_records", "id");
     }
-    let query = core::query(options, ["page", "page_size", "key"]);
+    let query = core::query(options, ["page", "page_size", "key", "search", "all_time"]);
     let reply = await core::rest("GET", "/api/v1/leaderboards/{id}/records{query}");
     if core::response_is(reply, 200) {
         let result = types::decode(leaderboard_record_page::LeaderboardRecordPage, core::body(reply));

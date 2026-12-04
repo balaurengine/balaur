@@ -3,7 +3,7 @@
 // a wait replays exactly.
 
 use balaur_bs::runtime::CallArgs;
-use balaur_bs::{HostSignature, Ty};
+use balaur_bs::{HostEffect, HostSignature, Ty};
 use balaur_core::Engine;
 
 const FRAMES: &str = "frames";
@@ -19,6 +19,7 @@ pub(crate) fn signatures() -> Vec<HostSignature> {
         ret,
         is_async: true,
         editor: false,
+        effect: HostEffect::External,
         ..HostSignature::default()
     };
     vec![

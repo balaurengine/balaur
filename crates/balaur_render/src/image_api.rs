@@ -6,7 +6,7 @@ use anyhow::{Result, anyhow};
 use balaur_asset::pixels::MAX_SIDE;
 use balaur_core::Engine;
 use balaur_core::handler::{into_bytes, opt, side_pixels};
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 
 /// The script module.
 pub(crate) const IMAGE: &str = "image";
@@ -142,7 +142,8 @@ pub(crate) fn install(m: &mut Module<Engine>) {
             let asked = asked(opts.as_ref())?;
             Ok(answer(&into_bytes(bytes)?, asked))
         },
-    );
+    )
+    .effect(Effect::Reads);
     m.function(
         ENCODE_ASYNC,
         |eng: &Engine, (bytes, opts): (Value, Option<Value>)| {
@@ -152,7 +153,8 @@ pub(crate) fn install(m: &mut Module<Engine>) {
                 answer(&bytes, asked)
             }))
         },
-    );
+    )
+    .effect(Effect::External);
 }
 
 #[cfg(test)]

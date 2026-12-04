@@ -1,6 +1,9 @@
 // Written by clients/sdkgen (balaur) from the OpenAPI document.
 // Do not edit; edit the generator or the spec and run
 // clients/generate_balaur.sh.
+use addons::gamend::models::inventory_item_page;
+use addons::gamend::models::ledger_entry_page;
+use addons::gamend::models::wallet_balances_response;
 
 // Economy: one function per operation, `economy::<name>` once a
 // script says `use addons::gamend::economy;`.
@@ -14,14 +17,12 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
-use addons::gamend::models::inventory_item_page;
-use addons::gamend::models::ledger_entry_page;
-use addons::gamend::models::wallet_balances_response;
 
-/// Current user's item quantities
+/// Current user's item stacks
 /// `GET /api/v1/me/inventory`
-pub async fn get_current_user_inventory() -> any {
-    let reply = await core::rest("GET", "/api/v1/me/inventory");
+pub async fn get_current_user_inventory(options: any) -> any {
+    let query = core::query(options, ["page", "page_size"]);
+    let reply = await core::rest("GET", "/api/v1/me/inventory{query}");
     if core::response_is(reply, 200) {
         let result = types::decode(inventory_item_page::InventoryItemPage, core::body(reply));
         return core::checked_reply(reply, result.errors);

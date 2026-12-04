@@ -1,6 +1,14 @@
 // Written by clients/sdkgen (balaur) from the OpenAPI document.
 // Do not edit; edit the generator or the spec and run
 // clients/generate_balaur.sh.
+use addons::gamend::models::ok_response;
+use addons::gamend::models::tournament_bracket_page;
+use addons::gamend::models::tournament_entry_page;
+use addons::gamend::models::tournament_entry_response;
+use addons::gamend::models::tournament_match_response;
+use addons::gamend::models::tournament_page;
+use addons::gamend::models::tournament_response;
+use addons::gamend::models::tournament_standings_response;
 
 // Tournaments: one function per operation, `tournaments::<name>` once a
 // script says `use addons::gamend::tournaments;`.
@@ -14,14 +22,6 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
-use addons::gamend::models::ok_response;
-use addons::gamend::models::tournament_bracket_page;
-use addons::gamend::models::tournament_entry_page;
-use addons::gamend::models::tournament_entry_response;
-use addons::gamend::models::tournament_match_response;
-use addons::gamend::models::tournament_page;
-use addons::gamend::models::tournament_response;
-use addons::gamend::models::tournament_standings_response;
 
 /// Tournament details (with the caller's participation when authenticated)
 /// `GET /api/v1/tournaments/{id}`

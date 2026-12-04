@@ -3,7 +3,7 @@
 
 use anyhow::{Result, anyhow};
 use balaur_core::Engine;
-use balaur_script::{Module, NodeId};
+use balaur_script::{Effect, Module, NodeId};
 
 use crate::PhysicsState3d;
 use crate::collider::{first_collider, with_voxels};
@@ -24,7 +24,8 @@ pub(crate) fn install_voxel_edit_api(m: &mut Module<Engine>) {
             let size = scalar::vec3_arg("a voxel size", &size)?.max(scalar::Vector::splat(0.001));
             with_voxels(eng, node, |voxels| voxels.set_voxel_size(size))
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(
         words::functions::VOXEL_SIZE,
         |eng: &Engine, node: NodeId| {
@@ -38,7 +39,8 @@ pub(crate) fn install_voxel_edit_api(m: &mut Module<Engine>) {
                 .ok_or_else(|| anyhow!("this node's collider is not a voxel grid"))?;
             Ok(balaur_script::Value::Vec3(scalar::a3(voxels.voxel_size())))
         },
-    );
+    )
+    .effect(Effect::Reads);
     m.function(
         words::functions::CROP_VOXELS,
         |eng: &Engine,
@@ -58,11 +60,13 @@ pub(crate) fn install_voxel_edit_api(m: &mut Module<Engine>) {
                 );
             })
         },
-    );
+    )
+    .effect(Effect::Changes);
     m.function(
         words::functions::COMBINE_VOXELS,
         |eng: &Engine, (node, other): (NodeId, NodeId)| combine_voxels(eng, node, other),
-    );
+    )
+    .effect(Effect::Changes);
 }
 
 /// Merge the neighbour states of two voxel grids: `other`'s cell `key` sits at

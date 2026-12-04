@@ -28,7 +28,7 @@ use anyhow::Result;
 use balaur::{Engine, Stage};
 #[cfg(feature = "import")]
 use balaur_core::task::{self, Progress, Stepped};
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 use serde::{Deserialize, Serialize};
 
 use crate::jobs::{Reported, Reporting, pump};
@@ -246,11 +246,13 @@ fn install_import_api(m: &mut Module<Engine>) {
     ]);
     m.function(HANDLES, |_: &Engine, path: String| {
         Ok(Value::Bool(handles(Path::new(&path))))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(words::functions::FILE, |eng: &Engine, path: String| {
         let project = eng.resource::<ImportState>().borrow().core.project.clone();
         Ok(import(Path::new(&path), &project))
-    });
+    })
+    .effect(Effect::External);
     m.function(
         words::functions::START,
         |eng: &Engine, (path, project): (String, Option<String>)| {
@@ -260,8 +262,10 @@ fn install_import_api(m: &mut Module<Engine>) {
                 project.map(PathBuf::from),
             )))
         },
-    );
-    m.function(CHOOSE, |eng: &Engine, ()| Ok(Value::Bool(choose(eng))));
+    )
+    .effect(Effect::External);
+    m.function(CHOOSE, |eng: &Engine, ()| Ok(Value::Bool(choose(eng))))
+        .effect(Effect::External);
     m.function(CANCEL, |eng: &Engine, ()| {
         let state = eng.resource::<ImportState>();
         let state = state.borrow();
@@ -270,7 +274,8 @@ fn install_import_api(m: &mut Module<Engine>) {
             state.cancel.store(true, Ordering::Relaxed);
         }
         Ok(Value::Nil)
-    });
+    })
+    .effect(Effect::External);
     m.function(words::functions::RUNNING_COUNT, |eng: &Engine, ()| {
         let running = eng
             .resource::<ImportState>()
@@ -278,7 +283,8 @@ fn install_import_api(m: &mut Module<Engine>) {
             .running
             .load(Ordering::Relaxed);
         Ok(count(running))
-    });
+    })
+    .effect(Effect::Reads);
 }
 
 /// Ask for a file and import it. A desktop dialog answers with a path, so

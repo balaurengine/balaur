@@ -1,6 +1,17 @@
 // Written by clients/sdkgen (balaur) from the OpenAPI document.
 // Do not edit; edit the generator or the spec and run
 // clients/generate_balaur.sh.
+use addons::gamend::models::admin_quest_claim_response;
+use addons::gamend::models::admin_quest_code_batch_response;
+use addons::gamend::models::admin_quest_code_page;
+use addons::gamend::models::admin_quest_code_response;
+use addons::gamend::models::admin_quest_page;
+use addons::gamend::models::admin_quest_progress_page;
+use addons::gamend::models::admin_quest_progress_response;
+use addons::gamend::models::admin_quest_response;
+use addons::gamend::models::ok_response;
+use addons::gamend::models::quest_funnel_response;
+use addons::gamend::models::upload_ticket_response;
 
 // Admin – Quests: one function per operation, `admin_quests::<name>` once a
 // script says `use addons::gamend::admin_quests;`.
@@ -14,17 +25,6 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
-use addons::gamend::models::admin_quest_claim_response;
-use addons::gamend::models::admin_quest_code_batch_response;
-use addons::gamend::models::admin_quest_code_page;
-use addons::gamend::models::admin_quest_code_response;
-use addons::gamend::models::admin_quest_page;
-use addons::gamend::models::admin_quest_progress_page;
-use addons::gamend::models::admin_quest_progress_response;
-use addons::gamend::models::admin_quest_response;
-use addons::gamend::models::ok_response;
-use addons::gamend::models::quest_funnel_response;
-use addons::gamend::models::upload_ticket_response;
 
 /// Claim a completed quest on a user's behalf (admin)
 /// `POST /api/v1/admin/quests/claim`

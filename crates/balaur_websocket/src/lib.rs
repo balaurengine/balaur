@@ -19,7 +19,7 @@ use balaur_core::handler::{Handler, handler_of, headers_of, id_value, opt};
 use balaur_core::replay::ExternalIo;
 use balaur_core::wake::Commands;
 use balaur_core::{DetHashMap, DetHashSet, Engine, Stage};
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 
 const CLOSE: &str = "close";
 const CONNECT: &str = "connect";
@@ -605,32 +605,38 @@ fn install_websocket_api(m: &mut Module<Engine>) {
             state.borrow_mut().connect(eng, id, &url, options, handler);
             Ok(id_value(id))
         },
-    );
+    )
+    .effect(Effect::External);
     m.function(SEND_TEXT, |eng: &Engine, (socket, text): (i64, String)| {
         sent(eng, socket, text.as_bytes());
         let state = eng.resource::<WebsocketState>();
         let sent = u64::try_from(socket).is_ok_and(|id| state.borrow_mut().send_text(id, &text));
         Ok(sent)
-    });
+    })
+    .effect(Effect::External);
     m.function(SEND_BYTES, |eng: &Engine, (socket, data): (i64, Value)| {
         let data = balaur_core::handler::bytes_of(&data)?;
         sent(eng, socket, &data);
         let state = eng.resource::<WebsocketState>();
         let sent = u64::try_from(socket).is_ok_and(|id| state.borrow_mut().send_bytes(id, data));
         Ok(sent)
-    });
+    })
+    .effect(Effect::External);
     m.function(CLOSE, |eng: &Engine, socket: i64| {
         let state = eng.resource::<WebsocketState>();
         let closed = u64::try_from(socket).is_ok_and(|id| state.borrow_mut().close(id));
         Ok(Value::Bool(closed))
-    });
+    })
+    .effect(Effect::External);
     m.function(IN_FLIGHT, |eng: &Engine, ()| {
         let count = eng.resource::<WebsocketState>().borrow().in_flight();
         Ok(Value::Int(i64::try_from(count).unwrap_or(i64::MAX)))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(STATE, |eng: &Engine, socket: i64| {
         let state = eng.resource::<WebsocketState>();
         let word = u64::try_from(socket).map_or(state::CLOSED, |id| state.borrow().state(id));
         Ok(Value::Str(word.to_string()))
-    });
+    })
+    .effect(Effect::Reads);
 }

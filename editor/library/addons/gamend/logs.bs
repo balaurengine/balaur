@@ -1,10 +1,28 @@
-// Ship a run's log lines to Gamend in batches. Functions over one `Sink`:
-// `log_sink.bs` keeps it on its node, pumps it, and settles what it asked in a
-// `settle_reply` method; a game with its own loop writes the same.
+// Ship a run's log lines to Gamend's client logs (`POST /api/v1/client_logs`),
+// in batches, as the server's policy asks (`GET /api/v1/client_logs/policy`).
+// Functions over one `Sink`: `log_sink.bs` keeps it on its node, wakes it when
+// lines are logged (the `logged` event, never every frame), and settles what
+// it asked in a `settle_reply` method; a game with its own loop writes the
+// same.
+//
+// Every line the engine logs is a candidate: a script's `log::*`, the
+// engine's own warnings and errors, a script call that failed. A line's
+// leading `[category]` files it under that category, `[category@screen]`
+// names the screen it is about too; any other line goes under its tag
+// (`script`, or the engine crate's name), on the screen the game last named
+// (`at_screen`). An error sends what is held at once, and marks the run on
+// the server's Logs page. A producer with numbers to keep says them as an
+// event instead (`event`: a name and a map of values), which the server
+// keeps as a row of its own, one table per name on the run's page.
+//
+// One run id a launch (`core::run_id`, the id every call names), lines
+// numbered in it; what was not sent waits on the device and goes on the next
+// launch under its own run, with the tail of a run that crashed.
 
 use addons::save::save;
 use client;
 use core;
+use service;
 
 const DEBUG: str = "debug";
 const ERROR: str = "error";
@@ -14,37 +32,59 @@ const TRACE: str = "trace";
 const WARN: str = "warn";
 const ACCEPTED: str = "accepted";
 const AT: str = "at";
+const BATCHES: str = "batches";
+const CATEGORIES: str = "categories";
+const CATEGORY: str = "category";
 const CLIENT_SESSION_ID: str = "client_session_id";
 const DROPPED: str = "dropped";
+const ENABLED: str = "enabled";
+const ENDED: str = "ended";
 const ENTRIES: str = "entries";
+const EVENTS: str = "events";
+const DATA: str = "data";
+const NAME: str = "name";
 const HEADERS: str = "headers";
 const LEVEL: str = "level";
 const LOBBY_ID: str = "lobby_id";
+const META: str = "meta";
 const METHOD: str = "method";
 const SCREEN: str = "screen";
 const SEQ: str = "seq";
+const SESSION: str = "session";
 const TIMEOUT_SECONDS: str = "timeout_seconds";
 
-/// The method on the node given to `pump` that awaits a request.
+/// The event the engine says once a frame when lines were logged, which
+/// `log_sink.bs` listens for.
+pub const LOGGED: str = "logged";
+
+/// The category of the sink's own lines, which it never ships.
+pub const OWN: str = "client_logs";
+
+/// Where the sink is: asking the server's policy, shipping, told to collect
+/// nothing, or collection off for now (asking again).
+pub const ASKING: str = "asking for the policy";
+pub const SHIPPING: str = "on";
+pub const STOPPED: str = "off: the server collects no client logs";
+pub const PAUSED: str = "collection off for now: asking again";
+
+/// The methods on the node given to these functions: one awaits a request,
+/// one waits out the most a held line waits for its batch.
 const SETTLE_REPLY: str = "settle_reply";
+const FLUSH_LATER: str = "flush_later";
 
 const POLICY_PATH: str = "/api/v1/client_logs/policy";
 const INGEST_PATH: str = "/api/v1/client_logs";
-
-/// A flush at this many lines, every this many seconds, and at once on an
-/// error.
-pub const FLUSH_AT: int = 50;
-pub const FLUSH_EVERY: float = 10.0;
 
 /// The most held between flushes. The oldest go first, and the gap in `seq`
 /// tells the server what was lost.
 pub const HELD: int = 500;
 
-/// The save slot unsent lines wait in for the next launch.
+/// The save slot unsent lines wait in for the next launch, as
+/// `{ batches: [{ session, entries, seq, ended }] }`, this run's last.
 pub const SPOOL: str = "gamend_logs";
 
-/// How often the spool is rewritten while lines arrive, in seconds.
-const SPOOL_EVERY: float = 1.0;
+/// The runs kept in the spool, at most.
+const KEPT_RUNS: int = 5;
 
 /// How long before asking for the policy again after no answer.
 const RETRY: float = 30.0;
@@ -55,6 +95,14 @@ const NEWEST: int = 9223372036854775807;
 /// How much of the previous run's log file goes up when it recorded a
 /// failure.
 const TAIL: int = 200;
+
+/// The longest `[category@screen]` read as one.
+const TAG_MAX: int = 64;
+
+/// The server's answers that say the run is another account's, and that
+/// collection is off.
+const FORBIDDEN: int = 403;
+const DISABLED: int = 503;
 
 /// One line as the server takes it.
 pub struct Line {
@@ -67,65 +115,76 @@ pub struct Line {
     pub screen: str,
     /// How many times it came in a row; a repeat folds into the line before.
     pub repeat: int,
+    /// An event's name and values, or empty and nil for a plain line.
+    pub name: str,
+    pub data: any,
 }
 
 /// What a sink knows: the server, the run, the lines read and not yet sent,
-/// the policy and how the shipping is doing.
+/// the earlier runs' batches and how the shipping is doing. The policy it
+/// follows is the service's (`log_policy`), which `collects` reads too.
 pub struct Sink {
     pub url: str,
     pub run: str,
+    /// Lines held before a batch goes, and the most seconds one waits.
+    pub flush_at: int,
+    pub flush_every: float,
+    pub status: str,
     cursor: int,
     seq: int,
     pending: [Line],
     sending: [Line],
-    recovered: [Line],
-    pub state: str,
-    off: bool,
-    pub enabled: bool,
-    /// The request asking for the policy, or 0.
+    /// Earlier runs' batches, `{ session, entries, seq, ended }`, sent one at
+    /// a time, and the request sending the first, or 0.
+    earlier: [any],
+    earlier_out: int,
+    /// The request asking for the policy, or 0, and when it was last asked.
     policy: int,
-    retry_in: float,
-    pub level: str,
-    categories: any,
+    asked_at: float,
     batch_max: int,
-    /// The batch request out, or 0.
+    /// The batch request out, or 0, and whether a wait for the next is.
     in_flight: int,
-    elapsed: float,
-    spool_in: float,
-    dirty: bool,
+    waiting: bool,
+    /// The run as the server keeps it, made once a run, and whether the
+    /// server has it.
+    session: any,
     registered: bool,
     started_at: float,
+    /// Whether the window closed, or the app is put away (where a phone
+    /// may end it): a run that did neither was cut short.
+    ended: bool,
     pub last_flush: str,
     pub accepted: int,
     pub dropped: int,
 }
 
 /// A sink for the server at `url`, or the one this run talks to when `url`
-/// is empty. Nothing is read until the server's policy says to collect.
-pub fn setup(url: str) -> Sink {
+/// is empty, sending `flush_at` lines at a time and none later than
+/// `flush_every` seconds. Nothing is read until `begin`, nor shipped until
+/// the server's policy says to collect.
+pub fn setup(url: str, flush_at: int, flush_every: float) -> Sink {
     let server = if url != "" { url } else { server_url() };
     let sink = Sink {
         url: trimmed(server),
         run: "",
+        flush_at: flush_at,
+        flush_every: flush_every,
+        status: ASKING,
         cursor: 0,
         seq: 0,
         pending: [],
         sending: [],
-        recovered: recovered(),
-        state: "asking for the policy",
-        off: false,
-        enabled: false,
+        earlier: [],
+        earlier_out: 0,
         policy: 0,
-        retry_in: 0.0,
-        level: INFO,
-        categories: {},
+        asked_at: 0.0,
         batch_max: 200,
         in_flight: 0,
-        elapsed: 0.0,
-        spool_in: 0.0,
-        dirty: false,
+        waiting: false,
+        session: nil,
         registered: false,
         started_at: 0.0,
+        ended: false,
         last_flush: "never",
         accepted: 0,
         dropped: 0,
@@ -144,42 +203,160 @@ pub fn server_url() -> str {
     core::url()
 }
 
-/// One frame: ask for the policy until it comes, read the new lines, and
-/// send a batch when one is due. Replies come back through `settle`.
-pub fn pump(sink: &mut Sink, node: Node, dt: float) {
-    if sink.url == "" || !started(sink) {
+/// What the game says about its run beyond what the engine does, sent when
+/// the run is first described to the server: `app_version`, `locale`, and
+/// `meta` facts (merged over the engine's). Said before the sink begins
+/// (in `init`); the server keeps the first description it gets.
+pub fn describe(extra: any) {
+    let state = service::get();
+    state.described = extra;
+}
+
+/// The screen the game shows, stamped on a line that names none.
+pub fn at_screen(screen: str) {
+    let state = service::get();
+    state.screen = screen;
+}
+
+/// Whether the server's policy takes `category`'s lines at `level`: true
+/// until it has first answered, so a producer counts from the start; false
+/// while it says off, or off for now. What a producer that is costly to run
+/// asks before it does the work.
+pub fn collects(category: str, level: str) -> bool {
+    taken(service::get().log_policy, category, level)
+}
+
+/// An event for the server to keep as a row: `name` (lowercase, digits,
+/// `_` and `.`) and `data`, a map of numbers, booleans and short strings,
+/// filed under `category` on `screen`, at `info`. Dropped where the policy
+/// takes no `category` line, or turns the event off; sent with the lines,
+/// and said as one too (`name k=v …`), for the server's log.
+pub fn event(category: str, name: str, data: any, screen: str) {
+    let state = service::get();
+    let policy = state.log_policy;
+    if !taken(policy, category, INFO) || event_off(policy, name) {
         return;
     }
-    if !sink.enabled {
-        if sink.policy == 0 && !sink.off {
-            sink.retry_in -= dt;
-            if sink.retry_in <= 0.0 {
-                ask_policy(sink, node);
-            }
+    let message = name;
+    for key in data.keys() {
+        message = message + " " + key + "=" + data[key].text();
+    }
+    if state.log_events.kind() != types::KIND_LIST {
+        state.log_events = [];
+    }
+    state.log_events.push({ AT: engine::unix_time(), CATEGORY: category, core::MESSAGE: message, SCREEN: screen, NAME: name, DATA: data });
+    while state.log_events.len() > HELD {
+        state.log_events.remove(0);
+    }
+    let node = state.log_sink;
+    if node.is_valid() {
+        node.call("on_logged", 0);
+    }
+}
+
+/// Send what is held now, as the Gamend dock asks: through the sink's node,
+/// where there is one.
+pub fn flush_asked() {
+    let node = service::get().log_sink;
+    if node.is_valid() {
+        node.call("flush_now");
+    }
+}
+
+/// The run begins, once the clock reads: its id, the earlier runs' batches
+/// and a crashed run's tail read, this run written down, the policy asked.
+pub fn begin(sink: &mut Sink, node: Node) {
+    let state = service::get();
+    state.log_sink = node;
+    sink.started_at = engine::unix_time();
+    sink.run = core::run_id();
+    sink.session = description(sink);
+    sink.earlier = earlier_runs(sink.started_at);
+    spool(sink);
+    ask_policy(sink, node);
+}
+
+/// Lines were logged: read the ones the policy wants, and send a batch when
+/// one is due; an error goes at once, the rest within `flush_every`. Before
+/// the policy answers nothing is read, so no line is lost to it; the ask is
+/// made again when it went unanswered.
+pub fn heard(sink: &mut Sink, node: Node) {
+    if sink.url == "" || sink.started_at <= 0.0 {
+        return;
+    }
+    if sink.status != SHIPPING {
+        if sink.policy == 0 && sink.status != STOPPED && engine::unix_time() - sink.asked_at >= RETRY {
+            ask_policy(sink, node);
         }
         return;
     }
-    if sink.recovered.len() > 0 {
-        let earlier = sink.recovered;
-        sink.recovered = [];
-        send(sink, node, earlier);
-    }
     let urgent = take(sink);
-    sink.elapsed += dt;
-    if urgent || sink.pending.len() >= FLUSH_AT || sink.elapsed >= FLUSH_EVERY {
-        sink.elapsed = 0.0;
+    if urgent || sink.pending.len() >= sink.flush_at {
         flush(sink, node);
     }
-    sink.spool_in -= dt;
-    if sink.dirty && (urgent || sink.spool_in <= 0.0) {
+    wait_for_batch(sink, node);
+    send_earlier(sink, node);
+    if urgent {
+        // Written now: a crash after an error must not lose it.
         spool(sink);
     }
+}
+
+/// The wait for a held line's batch is over: what is held goes, or waits
+/// again where a batch is still out.
+pub fn waited(sink: &mut Sink, node: Node) {
+    sink.waiting = false;
+    flush(sink, node);
+    wait_for_batch(sink, node);
+}
+
+/// What is held goes within `flush_every`: one wait at a time, only while
+/// lines are held.
+fn wait_for_batch(sink: &mut Sink, node: Node) {
+    if !node.is_valid() {
+        return;
+    }
+    if sink.status == SHIPPING && sink.pending.len() > 0 && !sink.waiting {
+        sink.waiting = true;
+        node.call(FLUSH_LATER);
+    }
+}
+
+/// Put away, what is held is sent and written down, as a phone may end the
+/// app unasked; back, the policy is asked again.
+pub fn suspended(sink: &mut Sink, node: Node, away: bool) {
+    if sink.started_at <= 0.0 {
+        return;
+    }
+    sink.ended = away;
+    if !away {
+        if sink.policy == 0 {
+            ask_policy(sink, node);
+        }
+    } else if sink.status == SHIPPING {
+        take(sink);
+        flush(sink, node);
+    }
+    spool(sink);
+}
+
+/// The window closing: what is held written down for the next launch, and
+/// that the run ended.
+pub fn quitting(sink: &mut Sink) {
+    if sink.started_at <= 0.0 {
+        return;
+    }
+    if sink.status == SHIPPING {
+        take(sink);
+    }
+    sink.ended = true;
+    spool(sink);
 }
 
 /// Send what is held now, unless a batch is already out: batches go in
 /// order, and two at once would interleave.
 pub fn flush(sink: &mut Sink, node: Node) -> bool {
-    if !sink.enabled || sink.in_flight != 0 || sink.pending.len() == 0 {
+    if sink.status != SHIPPING || sink.in_flight != 0 || sink.pending.len() == 0 {
         return false;
     }
     let batch: [Line] = [];
@@ -191,7 +368,8 @@ pub fn flush(sink: &mut Sink, node: Node) -> bool {
             rest.push(line);
         }
     }
-    let id = send(sink, node, batch);
+    let session = if sink.registered { { CLIENT_SESSION_ID: sink.run } } else { sink.session };
+    let id = send(sink, node, session, rendered(batch));
     if id <= 0 {
         return false;
     }
@@ -202,11 +380,16 @@ pub fn flush(sink: &mut Sink, node: Node) -> bool {
 }
 
 /// A reply to one of the sink's requests; false when it was someone else's.
-pub fn settle(sink: &mut Sink, reply: any) -> bool {
+pub fn settle(sink: &mut Sink, node: Node, reply: any) -> bool {
     let request = reply["request"].as_int();
     if sink.policy != 0 && request == sink.policy {
         sink.policy = 0;
-        policy_came(sink, reply);
+        policy_came(sink, node, reply);
+        return true;
+    }
+    if sink.earlier_out != 0 && request == sink.earlier_out {
+        sink.earlier_out = 0;
+        earlier_came(sink, node, reply);
         return true;
     }
     if sink.in_flight == 0 || request != sink.in_flight {
@@ -216,10 +399,7 @@ pub fn settle(sink: &mut Sink, reply: any) -> bool {
     let batch = sink.sending;
     sink.sending = [];
     let status = reply[core::STATUS].as_int();
-    if status >= 200 && status < 300 {
-        // Written now, not on the next second: a run that quits after this
-        // reply must not leave delivered lines to be sent again.
-        spool(sink);
+    if core::ok(reply) {
         sink.registered = true;
         let counts = unwrap(parsed(reply[core::BODY]));
         let accepted = if counts.has(ACCEPTED) { counts[ACCEPTED].as_int() } else { batch.len() };
@@ -228,35 +408,62 @@ pub fn settle(sink: &mut Sink, reply: any) -> bool {
             sink.dropped = counts[DROPPED].as_int();
         }
         sink.last_flush = "{status} · {accepted} lines";
-        return true;
-    }
-    if status >= 400 && status < 500 {
+        log::info("[{OWN}] {accepted} lines sent");
+    } else if status == FORBIDDEN {
+        // The run is another account's (signed in to another on the same
+        // run): this one's lines go under a run of its own, numbered again.
+        sink.run = core::new_run();
+        sink.session = description(sink);
+        sink.registered = false;
+        hold_back(sink, batch);
+        let pending = sink.pending;
+        sink.pending = [];
+        sink.seq = 0;
+        for line in pending {
+            sink.seq += 1;
+            line.seq = sink.seq;
+            sink.pending.push(line);
+        }
+        sink.last_flush = "{status} · the run was another account's: a new run";
+    } else if status == DISABLED {
+        hold_back(sink, batch);
+        collection_off(sink, node);
+    } else if status >= 400 && status < 500 {
         // Refused for good: retrying would pin the buffer full.
-        spool(sink);
         sink.dropped += batch.len();
         sink.last_flush = "{status} · refused {batch.len()} lines";
-        return true;
+        log::info("[{OWN}] {batch.len()} lines refused ({status})");
+    } else {
+        hold_back(sink, batch);
+        sink.last_flush = "failed ({describe_reply(reply)}): kept for the next try";
     }
-    for line in sink.pending {
-        batch.push(line);
-    }
-    sink.pending = batch;
-    trim(sink);
-    sink.dirty = true;
-    sink.last_flush = "failed ({describe(reply)}): kept for the next try";
+    // Written now, not later: a run that quits after this reply must not
+    // leave delivered lines to be sent again.
+    spool(sink);
+    wait_for_batch(sink, node);
     true
 }
 
 /// How the sink is doing, as the Gamend dock shows it.
 pub fn report(sink: Sink) -> any {
     {
-        "shipping": sink.state,
-        "floor": sink.level,
+        "shipping": sink.status,
+        "floor": floor_of(service::get().log_policy, ""),
         "run": sink.run,
         "pending": sink.pending.len(),
+        "earlier runs": sink.earlier.len(),
         "last flush": sink.last_flush,
         ACCEPTED: sink.accepted,
         DROPPED: sink.dropped,
+    }
+}
+
+/// The dock's report, kept where it reads it: only in the editor, which has
+/// the dock.
+pub fn reported(sink: Sink) {
+    if engine::target().editor {
+        let state = service::get();
+        state.logs = report(sink);
     }
 }
 
@@ -274,22 +481,157 @@ pub fn headers(sink: Sink) -> [http::Header] {
     out
 }
 
+/// What the server asked for: on or off, a level floor, per-category floors,
+/// kept as the service's policy.
+pub fn apply_policy(sink: &mut Sink, policy: any) {
+    let level = policy[LEVEL];
+    let floors: any = {};
+    let categories = policy[CATEGORIES];
+    for name in categories.keys() {
+        floors[name] = categories[name].text();
+    }
+    let on = policy[ENABLED].as_bool();
+    let state = service::get();
+    let events = policy[EVENTS];
+    let off: [str] = [];
+    if events[OFF].kind() == types::KIND_LIST {
+        for name in events[OFF] {
+            off.push(name.text());
+        }
+    }
+    state.log_policy = { ENABLED: on, LEVEL: if level.kind() == types::KIND_STRING { level.as_str() } else { INFO }, CATEGORIES: floors, EVENTS: { OFF: off } };
+    let most = policy["batch_max"];
+    sink.batch_max = if most.kind() == types::KIND_INT && most.as_int() > 0 { most.as_int() } else { 200 };
+    if !on {
+        // Told to collect nothing: drop what the last runs left, too.
+        sink.status = STOPPED;
+        sink.pending = [];
+        sink.earlier = [];
+        state.log_events = [];
+        forget_spool();
+        log::info("[{OWN}] off: the server collects none");
+        return;
+    }
+    sink.status = SHIPPING;
+    log::info("[{OWN}] on, from {state.log_policy[LEVEL].text()}");
+}
+
+/// A line as the server takes it, filed by its message: a leading
+/// `[category]` or `[category@screen]` names them, else its tag does and
+/// the screen is `screen`.
+pub fn filed(level: str, tag: str, message: str, screen: str) -> Line {
+    let line = Line { seq: 0, at: 0.0, level: level, category: tag, message: message, lobby_id: "", screen: screen, repeat: 1, name: "", data: nil };
+    let word = bracket_word(message);
+    if word == "" {
+        return line;
+    }
+    line.message = message.slice(word.len() + 2, message.len()).trim();
+    let at = word.find("@");
+    if at > 0 {
+        line.category = word.slice(0, at);
+        line.screen = word.slice(at + 1, word.len());
+    } else {
+        line.category = word;
+    }
+    line
+}
+
+/// Whether the service's policy wants a line: its category's own floor,
+/// else the policy's; never the sink's own lines.
+pub fn wanted(line: Line) -> bool {
+    line.category != OWN && collects(line.category, line.level)
+}
+
+/// Whether `policy` takes `category` at `level`: nil (not answered yet)
+/// takes all.
+fn taken(policy: any, category: str, level: str) -> bool {
+    if policy.kind() != types::KIND_MAP {
+        return true;
+    }
+    policy[ENABLED].as_bool() && rank(level) >= rank(floor_of(policy, category))
+}
+
+/// Whether `policy` turns the event `name` off.
+fn event_off(policy: any, name: str) -> bool {
+    if policy.kind() != types::KIND_MAP {
+        return false;
+    }
+    for off in policy[EVENTS][OFF] {
+        if off.text() == name {
+            return true;
+        }
+    }
+    false
+}
+
+/// A category's floor in `policy`: its own, else the policy's.
+fn floor_of(policy: any, category: str) -> str {
+    if policy.kind() != types::KIND_MAP {
+        return INFO;
+    }
+    let own = policy[CATEGORIES][category];
+    if own.kind() == types::KIND_STRING { own.as_str() } else { policy[LEVEL].text() }
+}
+
 fn ask_policy(sink: &mut Sink, node: Node) {
-    sink.retry_in = RETRY;
+    // The sink's node may have gone in a reply it settled; nothing to ask for.
+    if !node.is_valid() {
+        return;
+    }
+    sink.asked_at = engine::unix_time();
     let url = sink.url + POLICY_PATH;
     let opts: any = { HEADERS: headers(sink), TIMEOUT_SECONDS: 10.0 };
     sink.policy = http::request(url, opts);
     node.call(SETTLE_REPLY, sink.policy);
 }
 
-fn policy_came(sink: &mut Sink, reply: any) {
-    let status = reply[core::STATUS].as_int();
-    let policy = if status == 200 { parsed(reply[core::BODY]) } else { nil };
+fn policy_came(sink: &mut Sink, node: Node, reply: any) {
+    let policy = if reply[core::STATUS].as_int() == 200 { parsed(reply[core::BODY]) } else { nil };
     if policy.kind() != types::KIND_MAP {
-        sink.state = "no policy ({describe(reply)}): asking again";
+        sink.last_flush = "no policy ({describe_reply(reply)}): asking again";
         return;
     }
     apply_policy(sink, unwrap(policy));
+    if sink.status == SHIPPING {
+        // What was logged while the policy was asked.
+        heard(sink, node);
+    }
+}
+
+/// Collection off for now (503): what is held waits, producers stop, and
+/// the policy is asked again.
+fn collection_off(sink: &mut Sink, node: Node) {
+    sink.status = PAUSED;
+    let state = service::get();
+    if state.log_policy.kind() == types::KIND_MAP {
+        state.log_policy[ENABLED] = false;
+    }
+    if sink.policy == 0 {
+        ask_policy(sink, node);
+    }
+}
+
+/// An earlier run's batch answered: gone when taken or refused for good,
+/// then the next; else kept for the next try.
+fn earlier_came(sink: &mut Sink, node: Node, reply: any) {
+    let status = reply[core::STATUS].as_int();
+    if status == DISABLED {
+        collection_off(sink, node);
+        return;
+    }
+    if (core::ok(reply) || (status >= 400 && status < 500)) && sink.earlier.len() > 0 {
+        sink.earlier.remove(0);
+        spool(sink);
+        send_earlier(sink, node);
+    }
+}
+
+fn send_earlier(sink: &mut Sink, node: Node) {
+    if sink.status != SHIPPING || sink.earlier_out != 0 || sink.earlier.len() == 0 {
+        return;
+    }
+    let batch = sink.earlier[0];
+    sink.earlier_out = send(sink, node, batch[SESSION], batch[ENTRIES]);
 }
 
 /// A reply's body as a value: parsed when it came as JSON text.
@@ -297,34 +639,9 @@ fn parsed(body: any) -> any {
     if body.kind() == types::KIND_STRING { json::parse(body.as_str()) } else { body }
 }
 
-/// Every API answer carries its payload under `data`; a server from before
-/// that change sent it bare, so take either.
+/// Every API answer carries its payload under `data`.
 fn unwrap(body: any) -> any {
     if body[core::DATA].kind() == types::KIND_MAP { body[core::DATA] } else { body }
-}
-
-/// What the server asked for: on or off, a level floor, per-category floors.
-pub fn apply_policy(sink: &mut Sink, policy: any) {
-    sink.enabled = policy["enabled"].as_bool();
-    let level = policy[LEVEL];
-    sink.level = if level.kind() == types::KIND_STRING { level.as_str() } else { INFO };
-    let most = policy["batch_max"];
-    sink.batch_max = if most.kind() == types::KIND_INT && most.as_int() > 0 { most.as_int() } else { 200 };
-    let floors: any = {};
-    let categories = policy["categories"];
-    for name in categories.keys() {
-        floors[name] = categories[name].text();
-    }
-    sink.categories = floors;
-    if !sink.enabled {
-        // Told to collect nothing: drop what the last run left, too.
-        sink.off = true;
-        sink.state = "off: the server collects no client logs";
-        sink.recovered = [];
-        forget_spool();
-        return;
-    }
-    sink.state = "on";
 }
 
 /// The lines logged since the last read that the policy wants; true when
@@ -335,32 +652,59 @@ fn take(sink: &mut Sink) -> bool {
     // Numbered here, not by the engine: a gap then means lines really lost
     // (the buffer's, or trimmed), never lines the floor chose not to send.
     sink.seq += read.missed;
+    let state = service::get();
+    let events = state.log_events;
+    if read.entries.len() == 0 && (events.kind() != types::KIND_LIST || events.len() == 0) {
+        return false;
+    }
     let now = engine::unix_time();
-    let lobby = current_lobby();
+    let lobby: any = nil;
     let urgent = false;
     for entry in read.entries {
-        let line = line_of(entry, now, lobby);
-        if !wanted(sink, line) {
+        let line = filed(entry.level, entry.tag, entry.message, state.screen);
+        if line.category == OWN || !taken(state.log_policy, line.category, line.level) {
             continue;
         }
+        for field in entry.fields {
+            line.message = line.message + " " + field.name + "=" + field.value;
+        }
+        if lobby == nil {
+            lobby = current_lobby();
+        }
+        line.at = now;
+        line.lobby_id = lobby.text();
         if line.level == ERROR {
             urgent = true;
         }
-        sink.dirty = true;
         if !fold(sink, line) {
             sink.seq += 1;
             line.seq = sink.seq;
             sink.pending.push(line);
         }
     }
+    if events.kind() == types::KIND_LIST && events.len() > 0 {
+        state.log_events = [];
+        if lobby == nil {
+            lobby = current_lobby();
+        }
+        for said in events {
+            sink.seq += 1;
+            sink.pending.push(Line {
+                seq: sink.seq,
+                at: said[AT].as_float(),
+                level: INFO,
+                category: said[CATEGORY].text(),
+                message: said[core::MESSAGE].text(),
+                lobby_id: lobby.text(),
+                screen: said[SCREEN].text(),
+                repeat: 1,
+                name: said[NAME].text(),
+                data: said[DATA],
+            });
+        }
+    }
     trim(sink);
     urgent
-}
-
-fn wanted(sink: Sink, line: Line) -> bool {
-    let floor = sink.categories[line.category];
-    let at = if floor.kind() == types::KIND_STRING { floor.as_str() } else { sink.level };
-    rank(line.level) >= rank(at)
 }
 
 fn rank(level: str) -> int {
@@ -382,33 +726,19 @@ fn rank(level: str) -> int {
     2
 }
 
-/// A line as the server takes it, filed under its tag: `script` for a
-/// script's own line, or a leading `[word]` where a line names one.
-fn line_of(entry: log::Entry, now: float, lobby: str) -> Line {
-    let category = entry.tag;
-    let message = entry.message;
-    let word = bracket_word(entry.message);
-    if word != "" {
-        category = word;
-        message = entry.message.slice(word.len() + 2, entry.message.len()).trim();
-    }
-    for field in entry.fields {
-        message = message + " " + field.name + "=" + field.value;
-    }
-    Line { seq: 0, at: now, level: entry.level, category: category, message: message, lobby_id: lobby, screen: "", repeat: 1 }
-}
-
-/// The word of a leading `[word]`, or empty when the message has none (or
-/// one longer than a tag).
+/// The word of a leading `[word]`, or empty when the message has none, or
+/// one longer than a tag, or one with a space or a `/` in it (a node's path,
+/// as a failed call names it).
 fn bracket_word(message: str) -> str {
     if !message.starts_with("[") {
         return "";
     }
     let close = message.find("]");
-    if close < 2 || close > 25 {
+    if close < 2 || close > TAG_MAX {
         return "";
     }
-    message.slice(1, close)
+    let word = message.slice(1, close);
+    if word.contains(" ") || word.contains("/") { "" } else { word }
 }
 
 /// The lobby the game's socket has joined: the server files the run under
@@ -431,7 +761,7 @@ fn fold(sink: &mut Sink, line: Line) -> bool {
         return false;
     }
     let last = sink.pending[count - 1];
-    if last.message != line.message || last.level != line.level || last.category != line.category || last.lobby_id != line.lobby_id {
+    if last.name != "" || last.message != line.message || last.level != line.level || last.category != line.category || last.lobby_id != line.lobby_id || last.screen != line.screen {
         return false;
     }
     last.repeat += 1;
@@ -440,15 +770,27 @@ fn fold(sink: &mut Sink, line: Line) -> bool {
     true
 }
 
+/// A batch that did not go, back before what came since.
+fn hold_back(sink: &mut Sink, batch: [Line]) {
+    for line in sink.pending {
+        batch.push(line);
+    }
+    sink.pending = batch;
+    trim(sink);
+}
+
 fn trim(sink: &mut Sink) {
     while sink.pending.len() > HELD {
         sink.pending.remove(0);
     }
 }
 
-/// Post a batch: the request's id, or 0 when none went out.
-fn send(sink: Sink, node: Node, lines: [Line]) -> int {
-    let body = json::encode({ "session": session_payload(sink), ENTRIES: rendered(lines) });
+/// Post a batch under a run: the request's id, or 0 when none went out.
+fn send(sink: Sink, node: Node, session: any, entries: any) -> int {
+    if !node.is_valid() {
+        return 0;
+    }
+    let body = json::encode({ SESSION: session, ENTRIES: entries });
     let url = sink.url + INGEST_PATH;
     let opts: any = {
         METHOD: "POST",
@@ -462,45 +804,70 @@ fn send(sink: Sink, node: Node, lines: [Line]) -> int {
 }
 
 /// Lines as the server takes them, a repeat folded into its message.
-fn rendered(lines: [Line]) -> any {
+fn rendered(lines: [Line]) -> [any] {
     let list: [any] = [];
     for line in lines {
-        let message = if line.repeat > 1 { "{line.message}  (x{line.repeat})" } else { line.message };
-        list.push({
-            SEQ: line.seq,
-            AT: line.at,
-            LEVEL: line.level,
-            "category": line.category,
-            core::MESSAGE: message,
-            LOBBY_ID: line.lobby_id,
-            SCREEN: line.screen,
-        });
+        list.push(rendered_line(line));
     }
     list
 }
 
-/// The run described until a batch is accepted; its id alone after that.
-fn session_payload(sink: Sink) -> any {
-    if sink.registered {
-        return { CLIENT_SESSION_ID: sink.run };
+fn rendered_line(line: Line) -> any {
+    let message = if line.repeat > 1 { "{line.message}  (x{line.repeat})" } else { line.message };
+    let entry: any = {
+        SEQ: line.seq,
+        AT: line.at,
+        LEVEL: line.level,
+        CATEGORY: line.category,
+        core::MESSAGE: message,
+        LOBBY_ID: line.lobby_id,
+        SCREEN: line.screen,
+    };
+    if line.name != "" {
+        entry[NAME] = line.name;
+        entry[DATA] = line.data;
     }
+    entry
+}
+
+/// The run as the server keeps it: the engine's facts, and the game's
+/// (`describe`) over them, its `meta` merged into the engine's.
+fn description(sink: Sink) -> any {
     let host = engine::target();
-    let platform = if host.web { "web" } else { host.os };
-    let build = if host.dev { DEBUG } else { "release" };
-    {
-        CLIENT_SESSION_ID: sink.run,
+    let out: any = {
         "device_id": engine::device_id(),
-        "platform": platform,
-        "build": build,
+        "platform": if host.web { "web" } else { host.os },
+        "build": if host.dev { DEBUG } else { "release" },
         "started_at": sink.started_at,
-        "meta": { "engine": "balaur", "os": host.os },
+    };
+    let meta: any = { "engine": "balaur", "os": host.os };
+    let extra = service::get().described;
+    if extra.kind() == types::KIND_MAP {
+        merge(out, extra);
+        merge(meta, extra[META]);
+    }
+    out[META] = meta;
+    out[CLIENT_SESSION_ID] = sink.run;
+    out
+}
+
+/// `from`'s keys set on `into`.
+fn merge(into: any, from: any) {
+    if from.kind() != types::KIND_MAP {
+        return;
+    }
+    for key in from.keys() {
+        into[key] = from[key];
     }
 }
 
-/// Unsent lines written down, so a crash leaves them for the next launch.
+/// Unsent lines written down, so a crash leaves them for the next launch:
+/// the earlier runs' batches, then this run's, described even with nothing
+/// held, so a crash's tail finds its run.
 fn spool(sink: &mut Sink) {
-    sink.dirty = false;
-    sink.spool_in = SPOOL_EVERY;
+    if sink.status == STOPPED {
+        return;
+    }
     let held: [Line] = [];
     for line in sink.sending {
         held.push(line);
@@ -508,11 +875,15 @@ fn spool(sink: &mut Sink) {
     for line in sink.pending {
         held.push(line);
     }
-    if held.len() == 0 {
-        forget_spool();
-        return;
+    let batches: [any] = [];
+    for batch in sink.earlier {
+        batches.push(batch);
     }
-    save::write(SPOOL, { ENTRIES: rendered(held) });
+    batches.push({ SESSION: sink.session, ENTRIES: rendered(held), SEQ: sink.seq, ENDED: sink.ended });
+    while batches.len() > KEPT_RUNS {
+        batches.remove(0);
+    }
+    save::write(SPOOL, { BATCHES: batches });
 }
 
 fn forget_spool() {
@@ -520,27 +891,38 @@ fn forget_spool() {
     save::remove(SPOOL);
 }
 
-/// The lines the last run spooled and never saw delivered.
-fn recovered() -> [Line] {
-    let out: [Line] = [];
+/// The batches earlier runs left unsent; the last is the run before this
+/// one, which wrote itself down first: where it was cut short (a crash, a
+/// panic) it takes its log's tail, so that run is the one marked. A run
+/// with nothing left is dropped.
+fn earlier_runs(now: float) -> [any] {
+    let out: [any] = [];
     let spool = save::read(SPOOL);
-    if spool.kind() == types::KIND_MAP {
-        let entries = spool[ENTRIES];
-        for i in 0..entries.len() {
-            let kept = entries[i];
-            out.push(Line {
-                seq: kept[SEQ].as_int(),
-                at: kept[AT].as_float(),
-                level: kept[LEVEL].text(),
-                category: "recovered",
-                message: kept[core::MESSAGE].text(),
-                lobby_id: kept[LOBBY_ID].text(),
-                screen: kept[SCREEN].text(),
-                repeat: 1,
-            });
+    let batches = if spool.kind() == types::KIND_MAP { spool[BATCHES] } else { nil };
+    if batches.kind() != types::KIND_LIST {
+        return out;
+    }
+    let count = batches.len();
+    for i in 0..count {
+        let batch = batches[i];
+        if batch[SESSION][CLIENT_SESSION_ID].kind() != types::KIND_STRING || batch[ENTRIES].kind() != types::KIND_LIST {
+            continue;
+        }
+        if i == count - 1 && !batch[ENDED].as_bool() && !engine::target().editor {
+            let seq = batch[SEQ].as_int();
+            let entries = batch[ENTRIES];
+            for line in previous_tail() {
+                seq += 1;
+                line.seq = seq;
+                line.at = now;
+                entries.push(rendered_line(line));
+            }
+            batch = { SESSION: batch[SESSION], ENTRIES: entries, SEQ: seq, ENDED: true };
+        }
+        if batch[ENTRIES].len() > 0 {
+            out.push(batch);
         }
     }
-    forget_spool();
     out
 }
 
@@ -558,7 +940,9 @@ fn previous_tail() -> [Line] {
     failed_tail(text.unwrap())
 }
 
-fn failed_tail(text: str) -> [Line] {
+/// The lines of a log file's tail, each at its level, when the tail holds an
+/// error or a panic; none when it does not.
+pub fn failed_tail(text: str) -> [Line] {
     let lines = text.split("\n");
     let tail: [str] = [];
     let failed = false;
@@ -573,57 +957,33 @@ fn failed_tail(text: str) -> [Line] {
     if !failed {
         return out;
     }
+    let level = ERROR;
     while tail.len() > 0 {
         let line = tail.pop();
-        out.push(Line { seq: 0, at: 0.0, level: level_in(line), category: "engine_log", message: line, lobby_id: "", screen: "", repeat: 1 });
+        level = level_in(line, level);
+        out.push(Line { seq: 0, at: 0.0, level: level, category: "engine_log", message: line, lobby_id: "", screen: "", repeat: 1, name: "", data: nil });
     }
     out
 }
 
-/// A log file line's own level, its second word; a line the engine did not
-/// write, a panic's, counts as an error.
-fn level_in(line: str) -> str {
+/// A log file line's level: its second word, where the engine wrote one. A
+/// panic's lines are errors; any other line carries on the message before it,
+/// written over several lines, and has `before`, that message's level.
+fn level_in(line: str, before: str) -> str {
+    if line.starts_with("panic ") {
+        return ERROR;
+    }
     let first_seen = false;
     for word in line.split(" ") {
         if word == "" {
             continue;
         }
         if first_seen {
-            return if rank(word) != 2 || word == INFO { word } else { ERROR };
+            return if rank(word) != 2 || word == INFO { word } else { before };
         }
         first_seen = true;
     }
-    ERROR
-}
-
-/// Note when the run started once the clock reads, which it does from the
-/// first tick on; false until then.
-fn started(sink: &mut Sink) -> bool {
-    if sink.started_at > 0.0 {
-        return true;
-    }
-    let now = engine::unix_time();
-    if now <= 0.0 {
-        return false;
-    }
-    sink.started_at = now;
-    sink.run = core::run_id();
-    let recovered = sink.recovered;
-    sink.recovered = [];
-    for line in recovered {
-        if line.at == 0.0 {
-            line.at = now;
-        }
-        sink.recovered.push(line);
-    }
-    // Read now rather than in `setup`: the log file opens after `init`.
-    if !engine::target().editor {
-        for line in previous_tail() {
-            line.at = now;
-            sink.recovered.push(line);
-        }
-    }
-    true
+    before
 }
 
 fn trimmed(url: str) -> str {
@@ -634,7 +994,7 @@ fn trimmed(url: str) -> str {
     out
 }
 
-fn describe(reply: any) -> str {
+fn describe_reply(reply: any) -> str {
     let error = reply[ERROR];
     if error.kind() == types::KIND_STRING { error.as_str() } else { reply[core::STATUS].text() }
 }

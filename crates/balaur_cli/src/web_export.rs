@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, Result, anyhow};
 use balaur::{Engine, Stage};
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 
 use crate::export_shared::{ExportCore, ExportEvent, PREVIEW_DOC};
 use crate::jobs::pump;
@@ -113,14 +113,16 @@ fn install_export_api(m: &mut Module<Engine>) {
     m.function(words::functions::TARGETS, |eng: &Engine, ()| {
         let project = eng.resource::<ExportState>().borrow().core.project.clone();
         Ok(targets(&project))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(
         words::functions::START,
         |eng: &Engine, (target, opts): (String, Option<Value>)| {
             let _ = opts;
             Ok(start(eng, &target))
         },
-    );
+    )
+    .effect(Effect::External);
     m.function(words::functions::OUTPUT, |eng: &Engine, target: String| {
         let state = eng.resource::<ExportState>();
         let project = state.borrow().core.project.clone();
@@ -129,17 +131,20 @@ fn install_export_api(m: &mut Module<Engine>) {
             words::targets::WEB => format!("{name}-web.zip"),
             _ => format!("{name}.bpak"),
         }))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(words::functions::RUNNING_COUNT, |_: &Engine, ()| {
         Ok(i64::try_from(RUNNING.with(std::cell::Cell::get)).unwrap_or(i64::MAX))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(
         words::functions::PREVIEW,
         |eng: &Engine, (path, target): (String, String)| {
             let project = eng.resource::<ExportState>().borrow().core.project.clone();
             Ok(crate::export_shared::preview(&project, &path, &target))
         },
-    );
+    )
+    .effect(Effect::Reads);
 }
 
 /// What the sheet draws one row from. Both are ready the moment the tab is:

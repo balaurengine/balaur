@@ -129,7 +129,7 @@ pub const KERNEL_OPS: [&[EngineOp]; 4] = [
         EngineOp {
             module: words::modules::ENGINE,
             name: "set_content_root",
-            effect: Effect::Calls,
+            effect: Effect::External,
             call: engine_set_content_root,
         },
         EngineOp {
@@ -323,7 +323,7 @@ pub const KERNEL_OPS: [&[EngineOp]; 4] = [
         EngineOp {
             module: words::modules::SCENE,
             name: words::functions::UNLOAD,
-            effect: Effect::Calls,
+            effect: Effect::External,
             call: crate::scene_api::scene_unload,
         },
         EngineOp {
@@ -457,7 +457,7 @@ pub const KERNEL_OPS: [&[EngineOp]; 4] = [
         EngineOp {
             module: words::modules::STRINGS,
             name: "set_locale",
-            effect: Effect::Calls,
+            effect: Effect::Draws,
             call: strings_set_locale,
         },
         EngineOp {
@@ -501,13 +501,13 @@ pub const KERNEL_OPS: [&[EngineOp]; 4] = [
         EngineOp {
             module: words::modules::ASSETS,
             name: "reload",
-            effect: Effect::Calls,
+            effect: Effect::Draws,
             call: assets_reload,
         },
         EngineOp {
             module: words::modules::ASSETS,
             name: "invalidate",
-            effect: Effect::Calls,
+            effect: Effect::Draws,
             call: assets_invalidate,
         },
         EngineOp {
@@ -543,7 +543,7 @@ pub const KERNEL_OPS: [&[EngineOp]; 4] = [
         EngineOp {
             module: words::modules::ASSETS,
             name: words::functions::RENAME,
-            effect: Effect::Calls,
+            effect: Effect::External,
             call: assets_rename,
         },
         EngineOp {
@@ -723,7 +723,7 @@ pub const KERNEL_OPS: [&[EngineOp]; 4] = [
         EngineOp {
             module: words::modules::JSON,
             name: words::functions::PARSE_ASYNC,
-            effect: Effect::Calls,
+            effect: Effect::External,
             call: json_parse_async,
         },
         EngineOp {

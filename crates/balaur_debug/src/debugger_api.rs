@@ -19,19 +19,19 @@ pub const DEBUGGER_OPS: &[EngineOp] = &[
     EngineOp {
         module: "debugger",
         name: "set_breakpoints",
-        effect: Effect::Calls,
+        effect: Effect::External,
         call: set_breakpoints,
     },
     EngineOp {
         module: "debugger",
         name: "breakpoints",
-        effect: Effect::Calls,
+        effect: Effect::Reads,
         call: breakpoints,
     },
     EngineOp {
         module: "debugger",
         name: "stop_location",
-        effect: Effect::Calls,
+        effect: Effect::Reads,
         call: paused,
     },
     EngineOp {
@@ -43,31 +43,31 @@ pub const DEBUGGER_OPS: &[EngineOp] = &[
     EngineOp {
         module: "debugger",
         name: "set_break_on_error",
-        effect: Effect::Calls,
+        effect: Effect::External,
         call: set_break_on_error,
     },
     EngineOp {
         module: "debugger",
         name: "break_on_error",
-        effect: Effect::Calls,
+        effect: Effect::Reads,
         call: break_on_error,
     },
     EngineOp {
         module: "debugger",
         name: "request_break",
-        effect: Effect::Calls,
+        effect: Effect::External,
         call: request_break,
     },
     EngineOp {
         module: "debugger",
         name: "set_scope",
-        effect: Effect::Calls,
+        effect: Effect::Changes,
         call: set_scope,
     },
     EngineOp {
         module: "debugger",
         name: "scope",
-        effect: Effect::Calls,
+        effect: Effect::Reads,
         call: scope,
     },
 ];
@@ -101,7 +101,7 @@ pub fn install_debugger_api(m: &mut Module<Engine>) {
         ("scope", &[], "() -> node?", "The node whose subtree a pause holds still, or nil when a pause stops the whole tree."),
     ]);
     for d in DEBUGGER_OPS {
-        m.function_raw(d.name, Box::new(d.call));
+        m.function_raw(d.name, Box::new(d.call)).effect(d.effect);
     }
     m.constant("CONTINUE", Value::Str(StepMode::Continue.name().into()));
     m.constant("STEP_OVER", Value::Str(StepMode::Over.name().into()));

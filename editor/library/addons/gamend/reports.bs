@@ -1,6 +1,8 @@
 // Written by clients/sdkgen (balaur) from the OpenAPI document.
 // Do not edit; edit the generator or the spec and run
 // clients/generate_balaur.sh.
+use addons::gamend::models::report_kinds_response;
+use addons::gamend::models::report_receipt_response;
 
 // Reports: one function per operation, `reports::<name>` once a
 // script says `use addons::gamend::reports;`.
@@ -14,8 +16,6 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
-use addons::gamend::models::report_kinds_response;
-use addons::gamend::models::report_receipt_response;
 
 /// File a report
 /// `POST /api/v1/reports`

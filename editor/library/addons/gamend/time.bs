@@ -1,6 +1,8 @@
 // Written by clients/sdkgen (balaur) from the OpenAPI document.
 // Do not edit; edit the generator or the spec and run
 // clients/generate_balaur.sh.
+use addons::gamend::models::server_time_response;
+use addons::gamend::models::time_zones_response;
 
 // Time: one function per operation, `time::<name>` once a
 // script says `use addons::gamend::time;`.
@@ -14,7 +16,6 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
-use addons::gamend::models::server_time_response;
 
 /// Server clock
 /// `GET /api/v1/time`
@@ -22,6 +23,17 @@ pub async fn get_server_time() -> any {
     let reply = await core::rest("GET", "/api/v1/time");
     if core::response_is(reply, 200) {
         let result = types::decode(server_time_response::ServerTimeResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
+    reply
+}
+
+/// Time zones to pick from
+/// `GET /api/v1/time_zones`
+pub async fn list_time_zones() -> any {
+    let reply = await core::rest("GET", "/api/v1/time_zones");
+    if core::response_is(reply, 200) {
+        let result = types::decode(time_zones_response::TimeZonesResponse, core::body(reply));
         return core::checked_reply(reply, result.errors);
     }
     reply

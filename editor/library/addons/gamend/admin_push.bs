@@ -1,6 +1,8 @@
 // Written by clients/sdkgen (balaur) from the OpenAPI document.
 // Do not edit; edit the generator or the spec and run
 // clients/generate_balaur.sh.
+use addons::gamend::models::admin_push_token_page;
+use addons::gamend::models::ok_response;
 
 // Admin – Push: one function per operation, `admin_push::<name>` once a
 // script says `use addons::gamend::admin_push;`.
@@ -14,8 +16,6 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
-use addons::gamend::models::admin_push_token_page;
-use addons::gamend::models::ok_response;
 
 /// Delete a device push token (admin)
 /// `DELETE /api/v1/admin/push/tokens/{id}`

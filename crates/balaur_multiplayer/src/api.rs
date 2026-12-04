@@ -2,7 +2,7 @@
 
 use balaur_core::Engine;
 use balaur_core::rollback::{self, PlayerId};
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 
 use crate::options::Options;
 use crate::vocabulary::words;
@@ -144,7 +144,8 @@ fn install_lifecycle(m: &mut Module<Engine>) {
     m.function("host", |eng: &Engine, opts: Option<Value>| {
         let options = Options::read(eng, opts.as_ref())?;
         lobby::host(&mut state(eng).borrow_mut(), eng, options)
-    });
+    })
+    .effect(Effect::External);
     m.function(
         "join",
         |eng: &Engine, (url, opts): (String, Option<Value>)| {
@@ -152,19 +153,23 @@ fn install_lifecycle(m: &mut Module<Engine>) {
             lobby::join(&mut state(eng).borrow_mut(), eng, &url, options)?;
             Ok(Value::Nil)
         },
-    );
+    )
+    .effect(Effect::External);
     m.function("start", |eng: &Engine, (): ()| {
         Ok(Value::Bool(lobby::start(&mut state(eng).borrow_mut())))
-    });
+    })
+    .effect(Effect::External);
     m.function("add_bot", |eng: &Engine, name: Option<String>| {
         let name = name.unwrap_or_else(|| String::from("Bot"));
         let slot = lobby::add_bot(&mut state(eng).borrow_mut(), &name);
         Ok(slot.map_or(Value::Nil, slot_value))
-    });
+    })
+    .effect(Effect::External);
     m.function("leave", |eng: &Engine, (): ()| {
         leave(&mut state(eng).borrow_mut());
         Ok(Value::Nil)
-    });
+    })
+    .effect(Effect::External);
 }
 
 /// Leave whatever this machine is in. A match whose session the driver
@@ -211,7 +216,8 @@ fn install_play(m: &mut Module<Engine>) {
             }
         }
         Ok(Value::Nil)
-    });
+    })
+    .effect(Effect::External);
     // Read back through `rollback.input(slot)` too.
     m.function(
         "set_input_for",
@@ -223,30 +229,38 @@ fn install_play(m: &mut Module<Engine>) {
             }
             Ok(Value::Nil)
         },
-    );
+    )
+    .effect(Effect::External);
     m.function(words::options::PLAYERS, |eng: &Engine, (): ()| {
         Ok(players(eng))
-    });
+    })
+    .effect(Effect::Reads);
     m.function("local_player", |eng: &Engine, (): ()| {
         Ok(state(eng).borrow().local.map_or(Value::Nil, slot_value))
-    });
+    })
+    .effect(Effect::Reads);
     m.function("role", |eng: &Engine, (): ()| {
         Ok(state(eng)
             .borrow()
             .role
             .map_or(Value::Nil, |role| Value::Str(role.name().into())))
-    });
+    })
+    .effect(Effect::Reads);
     m.function("state", |eng: &Engine, (): ()| {
         Ok(Value::Str(state(eng).borrow().state().name().into()))
-    });
+    })
+    .effect(Effect::Reads);
     m.function("tick", |eng: &Engine, (): ()| {
         Ok(tick_value(rollback::clock(eng).tick))
-    });
+    })
+    .effect(Effect::Reads);
     m.function("settled_tick", |eng: &Engine, (): ()| {
         let clock = rollback::clock(eng);
         Ok(tick_value(clock.settled.min(clock.tick)))
-    });
-    m.function("stats", |eng: &Engine, slot: i64| Ok(stats(eng, slot)));
+    })
+    .effect(Effect::Reads);
+    m.function("stats", |eng: &Engine, slot: i64| Ok(stats(eng, slot)))
+        .effect(Effect::Reads);
 }
 
 fn tick_value(tick: u64) -> Value {

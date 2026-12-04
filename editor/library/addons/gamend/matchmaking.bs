@@ -1,6 +1,9 @@
 // Written by clients/sdkgen (balaur) from the OpenAPI document.
 // Do not edit; edit the generator or the spec and run
 // clients/generate_balaur.sh.
+use addons::gamend::models::cancelled_count_response;
+use addons::gamend::models::matchmaking_stats_response;
+use addons::gamend::models::matchmaking_ticket_response;
 
 // Matchmaking: one function per operation, `matchmaking::<name>` once a
 // script says `use addons::gamend::matchmaking;`.
@@ -14,9 +17,6 @@
 // nothing and logs which, and answers an `error` naming it.
 
 use core;
-use addons::gamend::models::cancelled_count_response;
-use addons::gamend::models::matchmaking_stats_response;
-use addons::gamend::models::matchmaking_ticket_response;
 
 /// Leave the matchmaking queue
 /// `DELETE /api/v1/matchmaking/tickets`
@@ -57,6 +57,20 @@ pub async fn stats() -> any {
     let reply = await core::rest("GET", "/api/v1/matchmaking/stats");
     if core::response_is(reply, 200) {
         let result = types::decode(matchmaking_stats_response::MatchmakingStatsResponse, core::body(reply));
+        return core::checked_reply(reply, result.errors);
+    }
+    reply
+}
+
+/// Replace a queued matchmaking ticket
+/// `POST /api/v1/matchmaking/tickets/{id}/replace`
+pub async fn replace_matchmaking_ticket(id: str, params: any) -> any {
+    if id == "" {
+        return core::missing("gamend::matchmaking::replace_matchmaking_ticket", "id");
+    }
+    let reply = await core::rest("POST", "/api/v1/matchmaking/tickets/{id}/replace", params);
+    if core::response_is(reply, 201) {
+        let result = types::decode(matchmaking_ticket_response::MatchmakingTicketResponse, core::body(reply));
         return core::checked_reply(reply, result.errors);
     }
     reply

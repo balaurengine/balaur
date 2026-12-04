@@ -16,7 +16,7 @@ use std::path::PathBuf;
 use anyhow::Result;
 use balaur::{Engine, Stage};
 use balaur_core::handler::opt;
-use balaur_script::{Module, Value};
+use balaur_script::{Effect, Module, Value};
 
 use crate::export_shared::{ExportCore, ExportEvent, PREVIEW_DOC};
 use crate::jobs::pump;
@@ -100,13 +100,15 @@ fn install_export_api(m: &mut Module<Engine>) {
     m.function(words::functions::TARGETS, |eng: &Engine, ()| {
         let project = eng.resource::<ExportState>().borrow().0.project.clone();
         Ok(targets(&project))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(
         words::functions::START,
         |eng: &Engine, (target, opts): (String, Option<Value>)| {
             Ok(start(eng, &target, opts.as_ref()))
         },
-    );
+    )
+    .effect(Effect::External);
     m.function(words::functions::OUTPUT, |eng: &Engine, target: String| {
         let state = eng.resource::<ExportState>();
         let project = state.borrow().0.project.clone();
@@ -118,17 +120,20 @@ fn install_export_api(m: &mut Module<Engine>) {
                 .to_string_lossy()
                 .into_owned(),
         ))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(words::functions::RUNNING_COUNT, |_: &Engine, ()| {
         Ok(i64::try_from(RUNNING.load(std::sync::atomic::Ordering::Relaxed)).unwrap_or(i64::MAX))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(
         words::functions::PREVIEW,
         |eng: &Engine, (path, target): (String, String)| {
             let project = eng.resource::<ExportState>().borrow().0.project.clone();
             Ok(crate::export_shared::preview(&project, &path, &target))
         },
-    );
+    )
+    .effect(Effect::Reads);
 }
 
 /// How many exports are in flight, so a sheet can refuse a second click on a
