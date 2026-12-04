@@ -101,7 +101,7 @@ pub fn declared_in(doc: &toml::value::Table) -> Vec<String> {
 /// The tags an export stamped into a manifest as `[build] tags`.
 #[must_use]
 pub fn built_in(doc: &toml::value::Table) -> Vec<String> {
-    doc.get("build")
+    doc.get(keys::BUILD)
         .and_then(|build| build.get(keys::TAGS))
         .and_then(toml::Value::as_array)
         .into_iter()

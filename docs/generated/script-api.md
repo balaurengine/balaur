@@ -22,7 +22,7 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`dependency`](#dependency) | 6 | 0 |
 | [`device`](#device) | 6 | 13 |
 | [`encoding`](#encoding) | 3 | 0 |
-| [`engine`](#engine) | 34 | 0 |
+| [`engine`](#engine) | 38 | 0 |
 | [`events`](#events) | 4 | 0 |
 | [`export`](#export) | 5 | 0 |
 | [`forge`](#forge) | 5 | 0 |
@@ -67,7 +67,7 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`types`](#types) | 0 | 8 |
 | [`ui`](#ui) | 45 | 67 |
 | [`websocket`](#websocket) | 6 | 9 |
-| [`window`](#window) | 9 | 0 |
+| [`window`](#window) | 10 | 0 |
 
 ## `Vec2`
 
@@ -336,11 +336,15 @@ The running app: its clock, command-line `args`, `user_data_dir`, loaded `plugin
 | Function | Signature |
 | --- | --- |
 | `args` | `() -> [str]` |
+| `boot_phases` | `() -> [engine::BootPhase]` |
+| `build` | `() -> engine::Build` |
 | `dark_mode` | `() -> bool` |
 | `delta` | `() -> float` |
+| `device` | `() -> engine::Device` |
 | `device_id` | `() -> str` |
 | `environment` | `(str) -> str?` |
 | `focused` | `() -> bool` |
+| `frame_stats` | `() -> engine::FrameStats?` |
 | `function_costs` | `() -> [engine::FunctionCost]` |
 | `hold_quit` | `()` |
 | `memory` | `() -> engine::Memory?` |
@@ -1513,10 +1517,11 @@ A long-lived socket for text or binary frames. Events reach the node's `on_webso
 
 ## `window`
 
-The OS window and the display under it: mode, cursor, app icon, keep-awake, the safe area, the title bar, the refresh rate and the GPU.
+The OS window and the display under it: mode, cursor, app icon, keep-awake, the safe area, the title bar, the refresh rate, the display and the GPU.
 
 | Function | Signature |
 | --- | --- |
+| `display` | `() -> window::Display?` |
 | `gpu` | `() -> window::Gpu?` |
 | `refresh_rate` | `() -> float` |
 | `safe_area` | `() -> window::SafeArea` |

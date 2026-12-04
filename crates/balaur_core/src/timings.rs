@@ -49,6 +49,9 @@ const PEAK: &str = "peak";
 const LEFT: &str = "left";
 const GRAPHICS: &str = "graphics";
 const CPU: &str = "cpu";
+const SECONDS: &str = "seconds";
+/// The whole of a frame, as `frame_stats` counts it.
+const COST: &str = "cost";
 /// A stage's cost no span inside it accounts for, as a spike's cause says it.
 const OUTSIDE_SPANS: &str = ", outside a span";
 
@@ -117,6 +120,26 @@ pub fn boot_phases() -> Vec<(SmolStr, Duration)> {
     BOOT.with_borrow(Clone::clone)
 }
 
+/// `engine::boot_phases`: each phase's name and seconds, in the order they ran.
+#[must_use]
+pub fn boot_table() -> balaur_script::Value {
+    use balaur_script::Value;
+    Value::List(
+        boot_phases()
+            .into_iter()
+            .map(|(name, cost)| {
+                Value::Map(vec![
+                    (
+                        words::scene_toml::NAME.to_string(),
+                        Value::text(name.as_str()),
+                    ),
+                    (SECONDS.to_string(), Value::Num(cost.as_secs_f64())),
+                ])
+            })
+            .collect(),
+    )
+}
+
 /// The table `--timings` prints for the boot, empty when nothing measured one.
 ///
 /// A sequence rather than a ranking: boot phases run in order, and what a
@@ -128,7 +151,7 @@ pub fn boot_report() -> String {
         return String::new();
     }
     let width = spans.iter().map(|(n, _)| n.len()).max().unwrap_or(0).max(5);
-    let mut out = format!("\n{:width$}  {:>9}\n", "boot", "cost");
+    let mut out = format!("\n{:width$}  {:>9}\n", "boot", COST);
     for (name, cost) in &spans {
         let _ = writeln!(out, "{name:width$}  {:>9}", millis(*cost));
     }
@@ -405,6 +428,7 @@ pub fn measure<T>(eng: &Engine, name: &str, body: impl FnOnce() -> T) -> T {
 pub(crate) fn publish(eng: &Engine, frame: Duration, stages: [Duration; 8], fixed_steps: u32) {
     if !DRAWS.get() {
         note_first_frame();
+        crate::frame_stats::note(eng, frame);
     }
     let Some(timings) = eng.try_resource::<Timings>() else {
         return;
@@ -459,6 +483,7 @@ pub fn table(eng: &Engine) -> balaur_script::Value {
     let Some(timings) = eng.try_resource::<Timings>() else {
         return Value::Nil;
     };
+    let cost = crate::frame_stats::last(eng);
     let timings = timings.borrow();
     let seconds = |d: Duration| Value::Num(d.as_secs_f64());
     let stages = STAGE_NAMES
@@ -479,6 +504,7 @@ pub fn table(eng: &Engine) -> balaur_script::Value {
         (FRAME.to_string(), seconds(timings.frame)),
         (WALL.to_string(), seconds(timings.wall)),
         (CPU.to_string(), seconds(timings.cpu)),
+        (COST.to_string(), seconds(cost)),
         (
             "fixed_steps".to_string(),
             Value::Int(i64::from(timings.fixed_steps)),
@@ -495,7 +521,7 @@ pub fn table(eng: &Engine) -> balaur_script::Value {
                                 words::scene_toml::NAME.to_string(),
                                 Value::text(name.as_str()),
                             ),
-                            ("seconds".to_string(), seconds(d)),
+                            (SECONDS.to_string(), seconds(d)),
                         ])
                     })
                     .collect(),

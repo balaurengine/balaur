@@ -196,6 +196,8 @@ pub(crate) mod words {
 
 #[allow(dead_code, reason = "a word's only reader may sit behind a feature")]
 pub(crate) mod keys {
+    /// The manifest's `[build]` section an export stamps, and `engine::build`.
+    pub(crate) const BUILD: &str = "build";
     /// `fs.write`'s option for a cache's file, written unsynced.
     pub(crate) const CACHED: &str = "cached";
     /// An `assets.types` entry's name, and whether a schema describes it.

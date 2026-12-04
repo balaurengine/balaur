@@ -213,7 +213,7 @@ What snaps the node's `joint2d`: past either, it breaks and calls on_joint_break
 
 ### `camera2d`
 
-`2d` · `render` · 5 properties
+`2d` · `render` · 6 properties
 
 The orthographic camera a flat scene is drawn from. `pixels_per_unit` scales it, and the last `current` camera wins; the scene's `environment` lights it. Only its node moves it.
 
@@ -225,6 +225,7 @@ The orthographic camera a flat scene is drawn from. `pixels_per_unit` scales it,
 <tr><td><code>effects</code></td><td>asset · <code>camera_effects</code></td><td>—</td><td>The passes the frame resolves through and how each is tuned; empty draws the frame as it is</td></tr>
 <tr><td><code>hidpi</code></td><td>bool</td><td><code>true</code></td><td>Count `pixels_per_unit` in logical pixels, multiplied by the display&#x27;s scale; off counts physical pixels, for pixel art that should land on the screen&#x27;s own grid</td></tr>
 <tr><td><code>view</code></td><td>node</td><td>—</td><td>A `view` widget to draw into, by its node&#x27;s path from this one: the camera then draws there, across the widget&#x27;s box where the layout puts it and under what is laid over it, and not across the window; empty draws the window</td></tr>
+<tr><td><code>subtree</code></td><td>node</td><td>—</td><td>With a `view`, a node whose subtree alone it draws there, by its path from this one: the rest of the 2D scene is hidden for its picture, a face&#x27;s close-up drawing the head and not the sky behind it; empty draws all of it</td></tr>
 </tbody>
 </table>
 
@@ -2541,7 +2542,7 @@ Announced from a node carrying `shortcuts`:
 
 ### `widget`
 
-`ui` · 72 properties
+`ui` · 73 properties
 
 A HUD element drawn every frame: `kind` picks `label`, `button`, `panel` and more, `anchor` places it in design pixels. A click on one is its node's `pointer_click`, which a `bindings` row or its script's `on_pointer_click` answers; a `label`, a `panel` or an `image` senses a click only where one is heard.
 
@@ -2613,6 +2614,7 @@ A HUD element drawn every frame: `kind` picks `label`, `button`, `panel` and mor
 <tr><td><code>tooltip_key</code></td><td>string</td><td>—</td><td>A localization key shown in place of `tooltip`, re-read every frame as `text_key` is, so a locale switch shows at once</td></tr>
 <tr><td><code>announce</code></td><td>bool</td><td><code>false</code></td><td>A screen reader reads its text out as it arrives and as it changes, as a status line</td></tr>
 <tr><td><code>interactive</code></td><td>bool</td><td><code>true</code></td><td>Off, the pointer passes through to the scene: the widget is drawn, never hovered or clicked, and `ui.wants_pointer()` stays false over it. A button, picture, label, checkbox or switch senses no click of its own and is no focus stop, so a click on it is the widget&#x27;s under it: a card&#x27;s picture is pressed as the card. A full-screen container over the world wants this</td></tr>
+<tr><td><code>wheel_through</code></td><td>bool</td><td><code>false</code></td><td>On a `view`, the wheel over it also scrolls the page it sits in: its `view_pointer` still says the turn. Off, the view takes the wheel and the page holds still; a map not yet zooming turns it on</td></tr>
 <tr><td><code>focusable</code></td><td>bool</td><td><code>true</code></td><td>Let focus land here. A widget nothing can activate is never focused whatever this says; set it false to skip one that could be</td></tr>
 <tr><td><code>neighbour_up</code></td><td>string</td><td>—</td><td>The widget focus goes to when an arrow, a stick or a d-pad points up from this one, by node name; empty leaves it to where the widgets were drawn</td></tr>
 <tr><td><code>neighbour_down</code></td><td>string</td><td>—</td><td>The same pointing down</td></tr>
@@ -2631,6 +2633,7 @@ Announced from a node carrying `widget`:
 <tr><td><code>value_changed</code></td><td>the new value</td></tr>
 <tr><td><code>submitted</code></td><td>the text</td></tr>
 <tr><td><code>option_picked</code></td><td><code>{ option, index }</code></td></tr>
+<tr><td><code>option_walked</code></td><td><code>{ option, index }</code></td></tr>
 <tr><td><code>link_clicked</code></td><td>the link&#x27;s target</td></tr>
 <tr><td><code>gutter_clicked</code></td><td>the line</td></tr>
 <tr><td><code>view_clicked</code></td><td>where it landed, a <code>Vec2</code> in the window&#x27;s design pixels</td></tr>
@@ -2775,7 +2778,7 @@ The rows a `dropdown` reads: what it offers, how tall its list grows and what sh
 <table>
 <thead><tr><th>property</th><th>type</th><th>default</th><th>description</th></tr></thead>
 <tbody>
-<tr><td><code>options</code></td><td>list of string</td><td><code>[]</code></td><td>The words a `dropdown` offers; `text` is the one picked, and `value_changed` carries every pick. On a `text_field`, the words it offers in a menu hung under it, over what sits below, while it holds the keyboard: a search&#x27;s matches as they are typed. The arrows walk them, Enter or a press picks one, which `option_picked` carries with its index, and Escape folds the menu until the text changes; the field says `opened` and `closed` as it hangs and folds, and the text stays the script&#x27;s to set</td></tr>
+<tr><td><code>options</code></td><td>list of string</td><td><code>[]</code></td><td>The words a `dropdown` offers; `text` is the one picked, and `value_changed` carries every pick. On a `text_field`, the words it offers in a menu hung under it, over what sits below, while it holds the keyboard: a search&#x27;s matches as they are typed. The arrows walk them, each row walked to said by `option_walked`, Enter or a press picks one, which `option_picked` carries with its index, and Escape folds the menu until the text changes; the field says `opened` and `closed` as it hangs and folds, and the text stays the script&#x27;s to set</td></tr>
 <tr><td><code>option_notes</code></td><td>list of string</td><td><code>[]</code></td><td>A second, quieter line under each of `options`, by place, as a `&lt;datalist&gt;` option&#x27;s `label`: what tells two options of one name apart. One empty, or past the list&#x27;s end, leaves its row one line</td></tr>
 <tr><td><code>empty_note</code></td><td>string</td><td>—</td><td>The line a `text_field`&#x27;s menu hangs while `options` is empty, which nothing picks: a search&#x27;s &quot;No results.&quot;; empty hangs no menu</td></tr>
 <tr><td><code>lit_option</code></td><td>int</td><td><code>-1</code></td><td>The row of a `text_field`&#x27;s menu lit as it hangs, which the arrows walk on from and Enter picks, as `aria-activedescendant`; below zero lights none</td></tr>
