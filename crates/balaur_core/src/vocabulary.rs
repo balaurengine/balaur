@@ -128,10 +128,10 @@ pub(crate) mod words {
         pub(crate) const PAUSABLE: &str = "pausable";
     }
 
-    pub(crate) mod titlebars {
-        pub(crate) const OVERLAY: &str = "overlay";
-        pub(crate) const SYSTEM: &str = "system";
-        pub(crate) const UNIFIED: &str = "unified";
+    pub mod titlebars {
+        pub const OVERLAY: &str = "overlay";
+        pub const SYSTEM: &str = "system";
+        pub const UNIFIED: &str = "unified";
     }
 
     pub(crate) mod window_modes {

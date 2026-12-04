@@ -14,14 +14,17 @@ use crate::widget::arena::Placed;
 
 type Classes = [&'static str; 3];
 
+/// The device a viewport previews, whose screen it is.
+type Device = Option<&'static balaur_core::devices::Device>;
+
 thread_local! {
     /// The window's classes this pass.
     static WINDOW: Cell<Classes> = const {
         Cell::new([balaur_core::tags::POINTER, balaur_core::facts::TALL, balaur_core::facts::WIDE])
     };
     /// The classes each viewport answered with when its widgets were read,
-    /// so a pass can tell one of them changed.
-    static VIEWPORTS: RefCell<FxHashMap<Entity, Classes>> = RefCell::new(FxHashMap::default());
+    /// and the device it previews, so a pass can tell one of them changed.
+    static VIEWPORTS: RefCell<FxHashMap<Entity, (Classes, Device)>> = RefCell::new(FxHashMap::default());
 }
 
 /// The classes of a screen `size` design pixels across and down: the input
@@ -45,10 +48,11 @@ pub(crate) fn begin(eng: &Engine) {
     WINDOW.set(classes_of(eng, window(eng)));
 }
 
-/// A viewport's size where it drew last pass; `None` before it has drawn.
-fn drawn(viewport: Entity) -> Option<[f32; 2]> {
+/// A viewport's size where it drew last pass, or the screen of the device it
+/// previews there; `None` before it has drawn.
+fn drawn(viewport: Entity, device: Device) -> Option<[f32; 2]> {
     crate::widget::arrange::drawn_at(viewport)
-        .filter(|rect| rect.width() > 0.0 && rect.height() > 0.0)
+        .and_then(|rect| crate::widget::cover::screen_in(device, rect))
         .map(|rect| [rect.width(), rect.height()])
 }
 
@@ -69,16 +73,16 @@ pub(crate) fn classes(
     let Some(viewport) = screen else {
         return WINDOW.get();
     };
-    let entity = placed[viewport].entity;
-    let now = drawn(entity).map_or(fallback, |size| classes_of(eng, size));
-    VIEWPORTS.with(|held| held.borrow_mut().insert(entity, now));
+    let (entity, device) = (placed[viewport].entity, placed[viewport].widget.device);
+    let now = drawn(entity, device).map_or(fallback, |size| classes_of(eng, size));
+    VIEWPORTS.with(|held| held.borrow_mut().insert(entity, (now, device)));
     now
 }
 
 /// The room of `screen`: its viewport's, or `window` for none.
 pub(crate) fn room(placed: &[Placed], screen: Option<usize>, window: [f32; 2]) -> [f32; 2] {
     screen
-        .and_then(|viewport| drawn(placed[viewport].entity))
+        .and_then(|viewport| drawn(placed[viewport].entity, placed[viewport].widget.device))
         .unwrap_or(window)
 }
 
@@ -88,11 +92,11 @@ pub(crate) fn hash(eng: &Engine, hasher: &mut impl std::hash::Hasher) {
     use std::hash::Hash as _;
     classes_of(eng, window(eng)).hash(hasher);
     VIEWPORTS.with(|held| {
-        let mut held: Vec<(Entity, Classes)> =
+        let mut held: Vec<(Entity, (Classes, Device))> =
             held.borrow().iter().map(|(e, c)| (*e, *c)).collect();
         held.sort_by_key(|(entity, _)| entity.to_bits());
-        for (entity, was) in held {
-            drawn(entity)
+        for (entity, (was, device)) in held {
+            drawn(entity, device)
                 .map_or(was, |size| classes_of(eng, size))
                 .hash(hasher);
         }

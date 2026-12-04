@@ -24,6 +24,7 @@ use polygon;
 use rig;
 use selftest;
 use session;
+use settings;
 use shell;
 use showcase;
 use signals;
@@ -36,6 +37,9 @@ use util;
 use viewer;
 use viewport;
 use words::layout_fields;
+
+/// The game's `[window] titlebar`, which a previewed Mac draws.
+const WINDOW_TITLEBAR: str = "window/titlebar";
 
 const VIEWPORT: str = "viewport";
 
@@ -196,7 +200,10 @@ internal fn relayout(state: &mut editor::State) {
 }
 
 // The game's screen: the stage during play and in the Interface workspace,
-// no size otherwise; placed when the stage, play or the workspace moves.
+// no size otherwise; placed when the stage, play or the workspace moves. In
+// the Interface workspace it previews the device the chip is on, the engine
+// fitting the device's screen in the box: held upright in a box taller than
+// wide, sideways in one wider than tall.
 internal fn widget_layer(state: editor::State) {
     if state.mirror == nil || !state.mirror.unwrap().is_valid() {
         return;
@@ -207,10 +214,24 @@ internal fn widget_layer(state: editor::State) {
     // HUD label sits above the editor's chrome instead of under it.
     let band = center::hud_height(state) + 6.0;
     let screen = state.mirror.unwrap();
-    screen.widget.x = rect.x;
-    screen.widget.y = rect.y;
-    screen.widget.width = if widgets_on { rect.width } else { 0.0 };
-    screen.widget.height = if widgets_on { math::max(0.0, rect.height - band) } else { 0.0 };
+    let height = math::max(0.0, rect.height - band);
+    let previewing = state.workspace == defs::WORKSPACE_UI;
+    let preview = defs::preview_of(state.chip_state);
+    let device = if previewing { preview.device } else { defs::NO_DEVICE };
+    // The box's shape says which way the device is held.
+    let held = 0.75;
+    let upright = device != defs::NO_DEVICE && preview.upright;
+    let sideways = device != defs::NO_DEVICE && !preview.upright;
+    let width = if upright { math::min(rect.width, height * held) } else { rect.width };
+    let tall = if sideways { math::min(height, rect.width * held) } else { height };
+    screen.widget.x = rect.x + (rect.width - width) / 2.0;
+    screen.widget.y = rect.y + (height - tall) / 2.0;
+    screen.widget.width = if widgets_on { width } else { 0.0 };
+    screen.widget.height = if widgets_on { tall } else { 0.0 };
+    screen.widget.device = device;
+    // A Mac previewed with the game's own title bar, not the editor's.
+    let titlebar = settings::stated(state, WINDOW_TITLEBAR);
+    screen.widget.device_titlebar = if titlebar == nil { "" } else { "{titlebar}" };
 }
 
 /// What the layout is decided from besides the boxes themselves, so a word

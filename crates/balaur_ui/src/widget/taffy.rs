@@ -19,6 +19,7 @@ use taffy::style_helpers::TaffyMaxContent;
 
 use crate::vocabulary::words as w;
 use crate::widget::arena::Placed;
+use crate::widget::arrange::Pad;
 use crate::widget::measure::Measure;
 use crate::widget::node::{Widget, lays_out};
 use crate::widget::theme::WidgetTheme;
@@ -51,6 +52,9 @@ struct Kept {
     /// size comes from its content, which no style comparison can see, so
     /// this is what says whether taffy has to solve it again.
     measure: Option<egui::Vec2>,
+    /// The `safe_padding` the node's style holds, on taffy's sides: decided
+    /// once the box is placed, by [`keep_clear`].
+    safe: Pad,
 }
 
 /// A record for a widget the tree holds no node for yet.
@@ -61,6 +65,7 @@ fn kept_of(tree: &mut TaffyTree<usize>, style: Style, index: usize, stamp: u64) 
             .expect("a taffy tree only fails to make a leaf when out of memory"),
         style: stamp,
         measure: None,
+        safe: Pad::default(),
     }
 }
 
@@ -207,6 +212,9 @@ struct Shape {
     is_root: bool,
     /// A window folded to its bar, which drops its stated height.
     folded: bool,
+    /// The padding its `safe_padding` keeps on taffy's sides, over `pad`; a
+    /// size it states grows by it.
+    safe: Pad,
 }
 
 /// Everything [`style_of`] and the `fills` override read, hashed into one
@@ -227,6 +235,7 @@ fn style_key(
         shown,
         is_root,
         folded,
+        safe,
     } = shape;
     let mut hasher = rustc_hash::FxHasher::default();
     // The role's own size is part of the shape, or a theme swap leaves the
@@ -249,7 +258,18 @@ fn style_key(
     widget.inset.map(f32::to_bits).hash(&mut hasher);
     widget.layout.hash(&mut hasher);
     for side in [
-        pad.left, pad.top, pad.right, pad.bottom, gap.x, gap.y, band, heading,
+        pad.left,
+        pad.top,
+        pad.right,
+        pad.bottom,
+        gap.x,
+        gap.y,
+        band,
+        heading,
+        safe.left,
+        safe.top,
+        safe.right,
+        safe.bottom,
     ] {
         side.to_bits().hash(&mut hasher);
     }
@@ -336,11 +356,12 @@ fn style_of(widget: &Widget, style: &crate::widget::theme::Style, shape: Shape) 
         }
     };
     let cap = |px: f32| if px > 0.0 { length(px) } else { auto() };
-    let (least, most) = crate::widget::arrange::bounds_of(widget, style);
+    let (mut least, mut most) = crate::widget::arrange::bounds_of(widget, style);
+    let pad = grown(&mut [&mut asked, &mut least, &mut most], widget, shape);
     let [left, top, right, bottom] = layout.border.map(crate::widget::node::Bits::get);
     let margin = layout.margin.map(crate::widget::node::Bits::get);
     let safe = layout.safe_align;
-    let (pad, gap) = (shape.pad, shape.gap);
+    let gap = shape.gap;
     let mut out = Style {
         display: if widget.kind == w::GRID {
             Display::Grid
@@ -427,6 +448,30 @@ pub(crate) fn fit_list<'a>(
     } else {
         &widget.layout.fit
     }
+}
+
+/// The padding `shape` keeps, its `safe_padding` in, and `sizes` grown by
+/// that: a size the box states is its content's, so the box reaching under
+/// what covers the display grows by what keeps the content clear of it.
+fn grown(sizes: &mut [&mut egui::Vec2], widget: &Widget, shape: Shape) -> Pad {
+    let (safe, pad) = (shape.safe, shape.pad);
+    if widget.layout.box_sizing != crate::vocabulary::words::sizing::CONTENT {
+        let taken = safe.taken();
+        for size in sizes.iter_mut() {
+            if size.x > 0.0 {
+                size.x += taken.x;
+            }
+            if size.y > 0.0 {
+                size.y += taken.y;
+            }
+        }
+    }
+    Pad::of([
+        pad.left + safe.left,
+        pad.top + safe.top,
+        pad.right + safe.right,
+        pad.bottom + safe.bottom,
+    ])
 }
 
 /// What box the sizes measure, what it keeps for content past its edge, and
@@ -734,6 +779,125 @@ pub(crate) fn solve_subtree(
     solve(eng, arena, root, ui, theme, space, fresh, &[])
 }
 
+/// Give every box placed at `rects` that has a `safe_padding` the padding
+/// `cover` asks where it stands, and answer whether one moved, which the
+/// caller solves again for. The solve's root keeps clear by its own
+/// `safe_area`, and a box laid out by a kind that places its own children
+/// is solved apart from these rects.
+pub(crate) fn keep_clear(
+    eng: &Engine,
+    arena: &[Placed],
+    root: usize,
+    rects: &Rects,
+    cover: &crate::widget::cover::Cover,
+    ui: &egui::Ui,
+    theme: &Rc<WidgetTheme>,
+) -> bool {
+    let mut measure: Option<Measure<'_>> = None;
+    TREE.with(|held| {
+        let mut held = held.borrow_mut();
+        let mut moved = false;
+        for (&index, &rect) in rects {
+            let widget = &arena[index].widget;
+            let edges = widget.safe_padding;
+            // A kind solving its own children apart would only grow its box.
+            let apart = lays_out(&widget.kind) && !owns_children(&widget.kind);
+            if index == root || apart || !edges.contains(&true) {
+                continue;
+            }
+            let key = (arena[index].entity.to_bits().get(), false);
+            let Some(kept) = held.nodes.get_mut(&key) else {
+                continue;
+            };
+            let measure = measure.get_or_insert_with(|| Measure::new(eng, arena, ui));
+            // Taffy lays a mirrored box out left to right, so its padding's
+            // sides swap on the way between it and the screen.
+            let flip = crate::widget::direction::mirrored(arena, index);
+            let held_now = kept.safe.turned(flip);
+            // The width its content has to spare without safe padding: a
+            // stated width grew by what it holds, a stretched one did not.
+            let spare = || {
+                let at = crate::widget::arena::theme_at(eng, arena, index, theme);
+                let look = crate::widget::arena::look_of(arena, index, &at);
+                let grew = crate::widget::arrange::size_of(widget, &look.style).x > 0.0
+                    && widget.layout.box_sizing != w::sizing::CONTENT;
+                let across = rect.width()
+                    - if grew {
+                        held_now.left + held_now.right
+                    } else {
+                        0.0
+                    };
+                across - content_width(arena, index, rects, theme, measure)
+            };
+            let want = cover.padding(rect, edges, spare, held_now).turned(flip);
+            let old = kept.safe;
+            if [
+                want.left - old.left,
+                want.top - old.top,
+                want.right - old.right,
+                want.bottom - old.bottom,
+            ]
+            .iter()
+            .all(|moved| moved.abs() < 0.01)
+            {
+                continue;
+            }
+            kept.safe = want;
+            let at = crate::widget::arena::theme_at(eng, arena, index, theme);
+            sync(
+                &mut held,
+                arena,
+                index,
+                &at,
+                measure,
+                [Side::Hug, Side::Hug],
+                false,
+                false,
+            );
+            remeasure_holders(&mut held, arena, root, index, theme, measure);
+            moved = true;
+        }
+        moved
+    })
+}
+
+/// How wide what a box holds asks to be, its padding in and the size it
+/// states left out: the children the layout shows (`rects`) side by side in
+/// a row, the widest of them otherwise, and its own measure for a box
+/// showing none. `theme` is the solve's, which the measure resolves at each.
+fn content_width(
+    arena: &[Placed],
+    index: usize,
+    rects: &Rects,
+    theme: &Rc<WidgetTheme>,
+    measure: &mut Measure<'_>,
+) -> f32 {
+    let widget = &arena[index].widget;
+    let (mut shown, mut sum, mut widest) = (0_u16, 0.0_f32, 0.0_f32);
+    for &child in &arena[index].children {
+        if rects.get(&child).is_some_and(|rect| rect.width() > 0.0) {
+            let width = measure.of(child, theme).x;
+            shown += 1;
+            sum += width;
+            widest = widest.max(width);
+        }
+    }
+    if shown == 0 {
+        return measure.of(index, theme).x;
+    }
+    let at = crate::widget::arena::theme_at(measure.eng, arena, index, theme);
+    let look = crate::widget::arena::look_of(arena, index, &at);
+    let pad = crate::widget::arrange::padding_of(widget, &look.style)
+        .taken()
+        .x;
+    if widget.kind == w::ROW {
+        let gap = crate::widget::arrange::gap_of(widget, &look.style).x;
+        pad + sum + gap * f32::from(shown - 1)
+    } else {
+        pad + widest
+    }
+}
+
 /// What one leaf needs, asked of the fonts rather than of last frame's draw.
 fn leaf(
     index: Option<usize>,
@@ -827,7 +991,17 @@ fn sync(
     let folded = widget.kind == w::WINDOW && crate::widget::window::folded(placed.entity, widget);
     let owns = (is_root || owns_children(&widget.kind)) && !folded;
     let leaf = !owns || placed.children.is_empty();
+    // A subtree's root is a node apart from the leaf its parent measures: one
+    // node holding the subtree's children sized the leaf by them alone.
+    let key = (placed.entity.to_bits().get(), is_root);
     let shape = Shape {
+        safe: if widget.safe_padding.contains(&true) {
+            held.nodes
+                .get(&key)
+                .map_or(Pad::default(), |kept| kept.safe)
+        } else {
+            Pad::default()
+        },
         // A menu's padding is its button's: the rows it opens sit in the
         // frame its `body` table draws, with that frame's own.
         pad: if is_root && widget.kind == w::MENU {
@@ -852,9 +1026,6 @@ fn sync(
         is_root,
         folded,
     };
-    // A subtree's root is a node apart from the leaf its parent measures: one
-    // node holding the subtree's children sized the leaf by them alone.
-    let key = (placed.entity.to_bits().get(), is_root);
     let stamp = style_key(widget, &look.style, shape, fills);
     // A leaf's size is its content's, and nothing about the style says the
     // content changed. Measuring once here and comparing is what lets a

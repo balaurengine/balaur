@@ -139,9 +139,12 @@ pub fn content_screen(eng: &Engine) -> Option<[f32; 4]> {
     loop {
         let viewport = world
             .get::<&widget::node::Widget>(at)
-            .is_ok_and(|widget| widget.kind == vocabulary::words::VIEWPORT);
-        if viewport {
-            let rect = widget::arrange::drawn_at(at).unwrap_or(egui::Rect::ZERO);
+            .ok()
+            .filter(|widget| widget.kind == vocabulary::words::VIEWPORT)
+            .map(|widget| widget.device);
+        if let Some(device) = viewport {
+            let drawn = widget::arrange::drawn_at(at).unwrap_or(egui::Rect::ZERO);
+            let rect = widget::cover::screen_in(device, drawn).unwrap_or(drawn);
             return Some([rect.min.x, rect.min.y, rect.width(), rect.height()]);
         }
         at = world.get::<&balaur_core::scene::Parent>(at).ok()?.0;

@@ -4,8 +4,6 @@
 
 use center;
 use editor;
-use words::components;
-use words::dock_fields;
 
 pub class Stage {
     node: Node,
@@ -33,9 +31,6 @@ impl Stage {
     fn refresh() {
         let view = self.editor.unwrap().stage_view();
         self.node.get_node("Safe").set_visible(view.safe);
-        let patched = self.node.get_node("Resolution");
-        patched.set_visible(view.resolution);
-        patched.patch_component(components::WIDGET, { dock_fields::INSET: view.res_inset });
         for side in ["Left", "Right"] {
             let handle = if side == "Left" { view.left } else { view.right };
             let sheet = self.node.get_node(side);

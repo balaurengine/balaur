@@ -353,6 +353,13 @@ pub struct WidgetFields {
     /// Which edges this root keeps clear of the display's insets, left, top,
     /// right then bottom, the order an `inset` is spelled in.
     pub safe_area: [bool; 4],
+    /// Which edges it pads clear of what covers the display where its box
+    /// reaches under it; see `safe_padding`.
+    pub safe_padding: [bool; 4],
+    /// The device a `viewport` previews, or `None`.
+    pub device: Option<&'static balaur_core::devices::Device>,
+    /// The title bar a previewed Mac draws, or `None` for the window's own.
+    pub device_titlebar: Option<balaur_core::project::Titlebar>,
     /// A drag on its box moves the OS window; see [`crate::WindowGesture`].
     pub drags_window: bool,
     /// The class tables it was written with, each over the properties while

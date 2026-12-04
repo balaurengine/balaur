@@ -69,8 +69,6 @@ pub struct RailGrid {
 
 pub struct StageView {
     internal safe: bool,
-    internal resolution: bool,
-    internal res_inset: [float],
     internal left: SheetHandle,
     internal right: SheetHandle,
     internal rail_handle: bool,
@@ -362,9 +360,10 @@ pub fn stage_view(state: editor::State) -> StageView {
     // stage's corner where there is none.
     let over_rail = state.rail_visible;
     StageView {
-        safe: ui_frames && defs::chip_on(state.chip_state, defs::WORKSPACE_UI, defs::CHIP_SAFE),
-        resolution: ui_frames && defs::chip_on(state.chip_state, defs::WORKSPACE_UI, defs::CHIP_RESOLUTION),
-        res_inset: frame_16_9(state.layout[panel_keys::STAGE]),
+        // A previewed device dashes its own safe area.
+        safe: ui_frames
+            && defs::chip_on(state.chip_state, defs::WORKSPACE_UI, defs::CHIP_SAFE)
+            && defs::preview_of(state.chip_state).device == defs::NO_DEVICE,
         left: SheetHandle {
             shown: state.viewport_live && handles.left.shown && !over_rail,
             icon: handles.left.icon,
@@ -377,20 +376,6 @@ pub fn stage_view(state: editor::State) -> StageView {
         },
         rail_handle: handles.left.shown && over_rail,
     }
-}
-
-// The 16:9 frame inside the stage, as the inset an `absolute` child keeps.
-fn frame_16_9(viewport_rect: any) -> [float] {
-    let target = 16.0 / 9.0;
-    let width = viewport_rect[layout_fields::WIDTH];
-    let height: any = viewport_rect[layout_fields::WIDTH].as_float() / target;
-    if height.as_float() > viewport_rect[layout_fields::HEIGHT].as_float() {
-        height = viewport_rect[layout_fields::HEIGHT];
-        width = viewport_rect[layout_fields::HEIGHT].as_float() * target;
-    }
-    let margin_x = math::max(0.0, (viewport_rect[layout_fields::WIDTH].as_float() - width.as_float()) / 2.0);
-    let margin_y = math::max(0.0, (viewport_rect[layout_fields::HEIGHT].as_float() - height.as_float()) / 2.0);
-    [margin_x, margin_y, margin_x, margin_y]
 }
 
 /// Whether the stage shows the running game alone: playing, and not
@@ -414,6 +399,8 @@ pub fn fill_chips(state: &mut editor::State) -> bool {
             "2D · Orthographic"
         } else if definition.key == defs::CHIP_SNAP {
             "Snap {viewport::snap_step()}"
+        } else if definition.key == defs::CHIP_DEVICE {
+            defs::preview_of(state.chip_state).label
         } else {
             definition.label
         };
@@ -457,6 +444,9 @@ fn chip(state: &mut editor::State, key: str, label: str, default_on: bool?) -> s
 
 // Whether the workspace's chip `key` is on now.
 fn chip_on(state: &mut editor::State, key: str) -> bool {
+    if key == defs::CHIP_DEVICE {
+        return defs::preview_of(state.chip_state).device != defs::NO_DEVICE;
+    }
     let live = shell::chip_value(state, state.workspace, key);
     if live != nil { live.unwrap() } else { state.chip_state[state.workspace][key].as_bool() }
 }
@@ -464,7 +454,12 @@ fn chip_on(state: &mut editor::State, key: str) -> bool {
 /// A chip pressed, by the group it sits in and its name: a toggle, a Polygon
 /// mode or command, or a camera slot.
 pub fn chip_pressed(state: &mut editor::State, group: str, key: str) {
-    if group == strip::TOGGLES {
+    if group == strip::TOGGLES && key == defs::CHIP_DEVICE {
+        // A step to the next preview rather than a switch: on while one is shown.
+        let next = defs::preview_index(state.chip_state) + 1;
+        state.chip_state[defs::WORKSPACE_UI][defs::CHIP_DEVICE] = next % defs::previews().len();
+        state.layout_key = nil;
+    } else if group == strip::TOGGLES {
         let workspace = state.workspace;
         let now = !chip_on(state, key);
         if shell::chip_value(state, workspace, key) == nil {

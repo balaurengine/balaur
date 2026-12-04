@@ -24,6 +24,7 @@ mod commands;
 pub mod components;
 pub mod debug_lines;
 pub mod dependencies;
+pub mod devices;
 pub mod digest;
 pub mod document_paths;
 pub mod engine;
