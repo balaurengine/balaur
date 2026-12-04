@@ -24,7 +24,7 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`dependency`](#dependency) | 6 | 0 |
 | [`device`](#device) | 6 | 13 |
 | [`encoding`](#encoding) | 3 | 0 |
-| [`engine`](#engine) | 34 | 0 |
+| [`engine`](#engine) | 38 | 0 |
 | [`events`](#events) | 4 | 0 |
 | [`export`](#export) | 5 | 0 |
 | [`forge`](#forge) | 5 | 0 |
@@ -69,7 +69,7 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`types`](#types) | 0 | 8 |
 | [`ui`](#ui) | 45 | 67 |
 | [`websocket`](#websocket) | 6 | 9 |
-| [`window`](#window) | 9 | 0 |
+| [`window`](#window) | 10 | 0 |
 
 ## `Vec2`
 
@@ -338,11 +338,15 @@ The running app: its clock, command-line `args`, `user_data_dir`, loaded `plugin
 | Function | Signature | Effect |
 | --- | --- | --- |
 | `args` | `() -> [str]` | reads |
+| `boot_phases` | `() -> [engine::BootPhase]` | reads |
+| `build` | `() -> engine::Build` | reads |
 | `dark_mode` | `() -> bool` | reads |
 | `delta` | `() -> float` | reads |
+| `device` | `() -> engine::Device` | reads |
 | `device_id` | `() -> str` | reads |
 | `environment` | `(str) -> str?` | reads |
 | `focused` | `() -> bool` | reads |
+| `frame_stats` | `() -> engine::FrameStats?` | reads |
 | `function_costs` | `() -> [engine::FunctionCost]` | reads |
 | `hold_quit` | `()` | external |
 | `memory` | `() -> engine::Memory?` | reads |
@@ -1515,10 +1519,11 @@ A long-lived socket for text or binary frames. Events reach the node's `on_webso
 
 ## `window`
 
-The OS window and the display under it: mode, cursor, app icon, keep-awake, the safe area, the title bar, the refresh rate and the GPU.
+The OS window and the display under it: mode, cursor, app icon, keep-awake, the safe area, the title bar, the refresh rate, the display and the GPU.
 
 | Function | Signature | Effect |
 | --- | --- | --- |
+| `display` | `() -> window::Display?` | calls |
 | `gpu` | `() -> window::Gpu?` | reads |
 | `refresh_rate` | `() -> float` | reads |
 | `safe_area` | `() -> window::SafeArea` | reads |

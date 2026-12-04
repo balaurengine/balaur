@@ -352,6 +352,61 @@ fn a_view_that_hears_its_wheel_takes_it_from_the_page() {
     );
 }
 
+// A view that leaves its wheel through says the turn and lets the page
+// scroll by it as well.
+#[test]
+fn a_view_that_leaves_its_wheel_through_lets_the_page_scroll() {
+    let (_dir, mut app) = app();
+    let page = add_widget(
+        &app,
+        &toml::toml! { kind = "scroll" x = 0.0 y = 0.0 width = 300.0 height = 200.0 padding = 0.0 widget_layout = { gap = [0.0, 0.0] } }
+            .into(),
+    );
+    let view = crate::support::add_child_widget(
+        &app,
+        page,
+        "View",
+        &toml::toml! {
+            kind = "view" width = 150.0 height = 100.0 wheel_through = true
+            bindings = { rows = [{ event = "emitted:view_pointer", action = "call", target = "..", value = "on_go" }] }
+        }
+        .into(),
+    );
+    let tall = crate::support::add_child_widget(
+        &app,
+        page,
+        "Tall",
+        &toml::toml! { kind = "panel" height = 900.0 }.into(),
+    );
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let was = balaur_ui::widget_rect(tall).expect("it drew").min.y;
+    let over = pos2(60.0, 50.0);
+    pass(&app, &ctx, vec![egui::Event::PointerMoved(over)]);
+    pass(
+        &app,
+        &ctx,
+        wheel(
+            over,
+            egui::MouseWheelUnit::Point,
+            -90.0,
+            egui::Modifiers::NONE,
+        ),
+    );
+    for _ in 0..10 {
+        pass(&app, &ctx, vec![]);
+    }
+    consume_input(&mut app);
+    let moved = was - balaur_ui::widget_rect(tall).expect("it drew").min.y;
+    assert!(moved > 1.0, "the page scrolls by a turn over the view");
+    assert!(
+        pointed(&app, view)
+            .iter()
+            .any(|one| one.get("what").and_then(toml::Value::as_str) == Some("wheel")),
+        "the view says the turn"
+    );
+}
+
 // A point on the screen is found in a view's box with the scale and the turn
 // it and what holds it are drawn with undone.
 #[test]

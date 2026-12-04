@@ -35,6 +35,11 @@ struct LiveSocket {
     commands: Receiver<SocketCommand>,
     /// Set by the terminal callbacks; the pump then drops the entry.
     finished: Rc<Cell<bool>>,
+    /// When a socket still connecting fails, in `Date.now()` milliseconds.
+    deadline: f64,
+    socket: u64,
+    events: Sender<SocketEvent>,
+    seconds: f64,
     /// The callbacks stay owned here: dropping one unregisters it, and a
     /// socket whose handlers vanished is a socket that goes quiet.
     _callbacks: Vec<Closure<dyn FnMut(JsValue)>>,
@@ -46,7 +51,7 @@ thread_local! {
 }
 
 /// One signature across the three backends, so the caller does not know which
-/// it is talking to; this one reads the string and drops it.
+/// it is talking to.
 #[allow(
     clippy::needless_pass_by_value,
     reason = "the shape the other backends share"
@@ -54,7 +59,7 @@ thread_local! {
 pub(crate) fn spawn_socket(
     socket: u64,
     url: String,
-    _options: SocketOptions,
+    options: SocketOptions,
     commands: Receiver<SocketCommand>,
     events: &Sender<SocketEvent>,
 ) {
@@ -158,6 +163,10 @@ pub(crate) fn spawn_socket(
             ws,
             commands,
             finished,
+            deadline: js_sys::Date::now() + options.handshake_timeout * 1000.0,
+            socket,
+            events: events.clone(),
+            seconds: options.handshake_timeout,
             _callbacks: vec![opened, closed, failed],
             _on_message: on_message,
         });
@@ -170,6 +179,12 @@ pub(crate) fn pump() {
     LIVE.with(|live| {
         live.borrow_mut().retain_mut(|entry| {
             if entry.finished.get() {
+                return false;
+            }
+            if entry.ws.ready_state() == WebSocket::CONNECTING
+                && js_sys::Date::now() >= entry.deadline
+            {
+                give_up(entry);
                 return false;
             }
             loop {
@@ -190,6 +205,24 @@ pub(crate) fn pump() {
             }
         });
     });
+}
+
+/// A handshake past its deadline: the socket is closed with its callbacks
+/// off, so the timeout is the one `error` it reports.
+fn give_up(entry: &LiveSocket) {
+    entry.ws.set_onopen(None);
+    entry.ws.set_onerror(None);
+    entry.ws.set_onclose(None);
+    entry.ws.set_onmessage(None);
+    let _ = entry.ws.close();
+    balaur_core::replay::report(
+        &entry.events,
+        SocketEvent::Failed {
+            socket: entry.socket,
+            reason: format!("the handshake took longer than {} seconds", entry.seconds),
+            status: None,
+        },
+    );
 }
 
 /// A thrown JS value is not always an `Error`; say something either way.

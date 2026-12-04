@@ -13,7 +13,7 @@ use crate::widget::theme::Style;
 /// aspect where only one axis is given.
 /// Where a picture with a `fit` sits in the box it was given: its own shape
 /// kept inside it, kept over it, stretched to it, or its own size centred.
-fn fitted(fit: &str, box_rect: egui::Rect, native: egui::Vec2) -> egui::Rect {
+pub(crate) fn fitted(fit: &str, box_rect: egui::Rect, native: egui::Vec2) -> egui::Rect {
     if fit == w::FILL || native.x <= 0.0 || native.y <= 0.0 {
         return box_rect;
     }

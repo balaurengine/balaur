@@ -683,7 +683,7 @@ fn set_component(eng: &Engine, args: &[Value]) -> Result<Value> {
     let e = node(args)?;
     let params = match args.get(2) {
         None | Some(Value::Nil) => None,
-        Some(v) => Some(to_toml(v)?),
+        Some(v) => Some(to_toml_in(eng, v)?),
     };
     crate::components::add(eng, e, text(args, 1)?, params.as_ref())?;
     Ok(Value::Nil)
@@ -705,7 +705,7 @@ pub fn set_property_at(
     key: &str,
     value: &Value,
 ) -> Result<()> {
-    crate::components::set_property_at(eng, entity, index, key, &to_toml(value)?)
+    crate::components::set_property_at(eng, entity, index, key, &to_toml_in(eng, value)?)
 }
 
 /// Writes over what the component currently holds, so the properties the
@@ -731,15 +731,15 @@ fn patch_component(eng: &Engine, args: &[Value]) -> Result<Value> {
             let (key, value) = &pairs[0];
             match crate::components::place_of(eng, name, key) {
                 Some(place) => write_placed(eng, e, &place, value),
-                None => patched(eng, e, name, &to_toml(given)?),
+                None => patched(eng, e, name, &to_toml_in(eng, given)?),
             }
         }
-        _ => patched(eng, e, name, &to_toml(given)?),
+        _ => patched(eng, e, name, &to_toml_in(eng, given)?),
     };
     let Err(why) = written else {
         return Ok(Value::Bool(true));
     };
-    if names_nothing(eng, e, name, &to_toml(given)?) {
+    if names_nothing(eng, e, name, &to_toml_in(eng, given)?) {
         return Err(why);
     }
     let node = scene::node_path(&eng.world(), e);
@@ -771,7 +771,7 @@ fn write_placed(
         Value::Vec3(held) => numbers(held),
         Value::Color(held) => numbers(held),
         other => {
-            let built = to_toml(other)?;
+            let built = to_toml_in(eng, other)?;
             return crate::components::set_property_placed(eng, e, place, Given::Value(&built));
         }
     };
@@ -896,16 +896,33 @@ pub fn checked_property_spec(spec: &Value) -> std::result::Result<Value, String>
 
 /// Component parameters travel as TOML, so a script table and a scene file
 /// describe a component the same way.
+///
+/// A node has no TOML form here; [`to_toml_in`] writes one as its path.
 pub fn to_toml(v: &Value) -> Result<toml::Value> {
+    converted(v, &|_| Err(anyhow!("a node is not component data")))
+}
+
+/// [`to_toml`], with a node written as its path from the top of the tree
+/// (`/Ui/Bar`): how a scene file names one, so a script hands a `node`
+/// property the node itself and the path survives the node's own moves.
+pub fn to_toml_in(eng: &Engine, v: &Value) -> Result<toml::Value> {
+    converted(v, &|id| {
+        let entity = crate::entity_of(balaur_script::NodeId(id))?;
+        Ok(toml::Value::String(scene::rooted_path(
+            &eng.world(),
+            entity,
+        )))
+    })
+}
+
+fn converted(v: &Value, node: &dyn Fn(u64) -> Result<toml::Value>) -> Result<toml::Value> {
     Ok(match v {
         Value::Nil => toml::Value::String(String::new()),
         Value::Bool(b) => toml::Value::Boolean(*b),
         Value::Int(i) => toml::Value::Integer(*i),
         Value::Num(n) => toml::Value::Float(*n),
         Value::Str(s) => toml::Value::String(s.clone()),
-        Value::Node(_) => {
-            return Err(anyhow!("a node is not component data"));
-        }
+        Value::Node(id) => node(*id)?,
         Value::Many(_) => return Err(anyhow!("several values are not component data")),
         // TOML has no byte string, and a component that wanted one would be
         // asking for an asset reference instead.
@@ -915,11 +932,16 @@ pub fn to_toml(v: &Value) -> Result<toml::Value> {
         Value::Color(a) => number_list(a),
         Value::Transform2d(a) => number_list(a),
         Value::Transform3d(a) => number_list(a),
-        Value::List(items) => toml::Value::Array(items.iter().map(to_toml).collect::<Result<_>>()?),
+        Value::List(items) => toml::Value::Array(
+            items
+                .iter()
+                .map(|item| converted(item, node))
+                .collect::<Result<_>>()?,
+        ),
         Value::Map(pairs) => toml::Value::Table(
             pairs
                 .iter()
-                .map(|(k, val)| Ok((k.clone(), to_toml(val)?)))
+                .map(|(k, val)| Ok((k.clone(), converted(val, node)?)))
                 .collect::<Result<_>>()?,
         ),
     })

@@ -36,6 +36,7 @@ mod window_kinds;
 
 use crate::vocabulary::keys;
 use crate::vocabulary::words;
+pub use crate::vocabulary::words::titlebars;
 use instances::{apply_overrides, apply_own_keys, instance};
 pub use problems::{Problem, RowNames, problems, row_names};
 use scene_keys::{SceneKeys, scene_keys};

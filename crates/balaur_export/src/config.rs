@@ -157,8 +157,14 @@ pub(crate) fn manifest_for(project: &Path, target: Option<&str>) -> Result<toml:
     };
     let source =
         String::from_utf8(bytes).with_context(|| format!("{} is not text", path.display()))?;
-    let tags = tags_for(&source, target)?;
-    balaur::settings::resolve(&source, &tags).with_context(|| format!("parsing {}", path.display()))
+    resolved(&source, target, project)
+}
+
+/// A manifest's text as `target` resolves it, [`manifest_for`] of text in hand.
+pub(crate) fn resolved(source: &str, target: Option<&str>, project: &Path) -> Result<toml::Table> {
+    let tags = tags_for(source, target)?;
+    balaur::settings::resolve(source, &tags)
+        .with_context(|| format!("parsing {}", project.join("project.toml").display()))
 }
 
 /// What `target` answers to: its platform's tags, then the project's own the
@@ -203,8 +209,22 @@ pub(crate) fn orientation_of(manifest: &toml::Table) -> balaur::project::Orienta
 /// `[application] name`, trimmed; empty when the project declares none.
 pub(crate) fn application_name(manifest: &toml::Table) -> String {
     manifest
-        .get("application")
+        .get(keys::APPLICATION)
         .and_then(|a| a.get(keys::NAME))
+        .and_then(toml::Value::as_str)
+        .unwrap_or_default()
+        .trim()
+        .to_string()
+}
+
+/// `version` when a store's table names one, else `[application] version`.
+pub(crate) fn version_or_application(version: String, manifest: &toml::Table) -> String {
+    if !version.is_empty() {
+        return version;
+    }
+    manifest
+        .get(keys::APPLICATION)
+        .and_then(|a| a.get(keys::VERSION))
         .and_then(toml::Value::as_str)
         .unwrap_or_default()
         .trim()
@@ -380,6 +400,19 @@ mod tests {
         );
         let manifest = super::manifest_for(dir.path(), Some("windows-x64")).unwrap();
         assert_eq!(orientation_of(&manifest), balaur::project::Orientation::Any);
+    }
+
+    #[test]
+    fn a_store_without_its_own_version_takes_the_applications() {
+        let manifest: toml::Table = toml::from_str(
+            "[application]\nversion = \"1.4.0\"\n\n[android]\nversion = \"1.4.0-play\"\n",
+        )
+        .unwrap();
+        let apple = crate::apple::AppleConfig::from_manifest(&manifest, Path::new(".")).unwrap();
+        let android =
+            crate::android::AndroidConfig::from_manifest(&manifest, Path::new(".")).unwrap();
+        assert_eq!(apple.version, "1.4.0");
+        assert_eq!(android.version, "1.4.0-play", "a store's own version wins");
     }
 
     #[test]

@@ -2130,13 +2130,26 @@ fire = ["mouse:left"]
   reads with it; every root but a backdrop measures its bottom from its top.
 - A see-through Mac title bar (`[window] titlebar`) is a top inset too: its
   height joins `safe_area`'s top, so a root that never asked keeps clear of
-  the window's buttons. A bar that sits in the strip drops the top edge from
-  its root's `safe_area` and reads `window.titlebar()` for the room the
-  buttons take. It draws no box of its own: the box's top would meet the
-  window's edge while its sides kept the shell's margin. `drags_window` is a
-  widget property, not a script call, because AppKit moves a window only from
-  the mouse event that started the drag, which the backend still holds right
-  after the pass.
+  the window's buttons. `drags_window` is a widget property, not a script
+  call, because AppKit moves a window only from the mouse event that started
+  the drag, which the backend still holds right after the pass.
+- Edge to edge is a root with `safe_area = []` and bars with `safe_padding`,
+  as a page with `viewport-fit=cover` and `padding: env(safe-area-inset-*)`:
+  the bar's box reaches the display's edge and its content is padded clear.
+  The padding is what covers the box where taffy placed it, so it is decided
+  after the solve (`taffy::keep_clear`), held on the node, and the tree solved
+  again when one moved; a size the box states grows by it. Inside a kind that
+  solves its own subtree (a scroll, tabs, a stack) nothing is padded. Under the
+  title bar a box as tall as the band whose content fits beside the window's
+  buttons is padded sideways, else down: the content's natural width decides,
+  measured without the padding, so the choice holds still.
+- `balaur_core::devices` names the devices a game is previewed as: their
+  size, their insets either way they are held, and a Mac's title bar for each
+  `[window] titlebar`. `balaur run --device` puts the window's facts in their
+  place; a `viewport`'s `device` makes the viewport that device's screen, as
+  large as fits, its roots covered as the device covers them (`widget::cover`),
+  the device's shape and its safe area drawn over it. The editor's Interface
+  workspace steps its game screen through them.
 
 ## Showcase: the manual's pictures are a test
 

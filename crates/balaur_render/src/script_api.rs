@@ -33,6 +33,7 @@ const MOUSE_WORLD_2D: &str = "mouse_world_2d";
 const PICK_RAY_AT: &str = "pick_ray_at";
 const REFRESH_RATE: &str = "refresh_rate";
 const GPU: &str = "gpu";
+const DISPLAY: &str = "display";
 #[cfg(feature = "window")]
 const BACKEND: &str = "backend";
 #[cfg(feature = "window")]
@@ -381,10 +382,11 @@ fn install_screenshot_api(m: &mut Module<Engine>) {
 pub(crate) fn register_window_module(reg: &mut Registry<'_>) -> anyhow::Result<()> {
     let mut m = reg.script_module("window")?;
     m.module_doc(
-        "The OS window and the display under it: mode, cursor, app icon, keep-awake, the safe area, the title bar, the refresh rate and the GPU.",
+        "The OS window and the display under it: mode, cursor, app icon, keep-awake, the safe area, the title bar, the refresh rate, the display and the GPU.",
     );
     install_window_api(&mut m);
     install_gpu(&mut m);
+    install_display(&mut m);
     Ok(())
 }
 
@@ -523,6 +525,19 @@ fn install_gpu(m: &mut Module<Engine>) {
     ]);
     m.function(GPU, |_eng: &Engine, ()| Ok(gpu()))
         .effect(Effect::Reads);
+}
+
+/// The display under the window, apart from the window.
+fn install_display(m: &mut Module<Engine>) {
+    m.records(&[(
+        "Display",
+        "{ width: float, height: float, scale: float }",
+        "The whole display the window is on: its size in physical pixels and the physical pixels it draws per logical one.",
+    )]);
+    m.describe(&[
+        (DISPLAY, &[], "() -> Display?", "The display the window is on, apart from the window: its whole `width` and `height` in physical pixels and its `scale`, physical pixels per logical one. A page answers the screen the browser reports. Read from the system at the call, never recorded. Nil on Linux and on a phone, where the window does not name its display, and with no window."),
+    ]);
+    m.function(DISPLAY, |_eng: &Engine, ()| Ok(crate::display::table()));
 }
 
 /// The adapter the window's context was made on; nil before there is one.

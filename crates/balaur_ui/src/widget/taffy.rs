@@ -14,13 +14,16 @@ use std::rc::Rc;
 use balaur_core::Engine;
 use taffy::compute_leaf_layout;
 use taffy::prelude::*;
-use taffy::style::{Contain, Direction, Overflow};
 use taffy::style_helpers::TaffyMaxContent;
 
 use crate::vocabulary::words as w;
 use crate::widget::arena::Placed;
+use crate::widget::arrange::Pad;
 use crate::widget::measure::Measure;
 use crate::widget::node::{Widget, lays_out};
+use crate::widget::taffy_style::{
+    align_of, box_into, content_of, flex_into, floor_or_none, grid_into, size_or_auto,
+};
 use crate::widget::theme::WidgetTheme;
 
 thread_local! {
@@ -51,6 +54,9 @@ struct Kept {
     /// size comes from its content, which no style comparison can see, so
     /// this is what says whether taffy has to solve it again.
     measure: Option<egui::Vec2>,
+    /// The `safe_padding` the node's style holds, on taffy's sides: decided
+    /// once the box is placed, by [`keep_clear`].
+    safe: Pad,
 }
 
 /// A record for a widget the tree holds no node for yet.
@@ -61,6 +67,7 @@ fn kept_of(tree: &mut TaffyTree<usize>, style: Style, index: usize, stamp: u64) 
             .expect("a taffy tree only fails to make a leaf when out of memory"),
         style: stamp,
         measure: None,
+        safe: Pad::default(),
     }
 }
 
@@ -78,115 +85,18 @@ impl Default for Held {
 }
 
 /// Whether taffy lays this kind's children out, or the kind does it itself.
+/// Whether a kind lays its children out in a solve of their own, apart from
+/// its parent's: a scroll, tabs, a stack.
+fn lays_apart(kind: &str) -> bool {
+    lays_out(kind) && !owns_children(kind)
+}
+
 fn owns_children(kind: &str) -> bool {
     lays_out(kind)
         && !matches!(
             kind,
             w::TABS | w::SCROLL | w::FOLD | w::MENU | w::STACK | w::GRAPH
         )
-}
-
-/// Which axis a container stacks along, from its kind; `reverse` runs a row
-/// or a column from its far end.
-fn direction(kind: &str, reverse: bool) -> FlexDirection {
-    let reverse = reverse && matches!(kind, w::ROW | w::COLUMN);
-    match (kind, reverse) {
-        (w::ROW, false) => FlexDirection::Row,
-        (w::ROW, true) => FlexDirection::RowReverse,
-        (_, false) => FlexDirection::Column,
-        (_, true) => FlexDirection::ColumnReverse,
-    }
-}
-
-/// `safe` qualifies a position only; taffy stops stretching a stretch that
-/// carries either word.
-fn safety(safe: bool, positional: bool) -> taffy::style::AlignmentSafety {
-    match (positional, safe) {
-        (false, _) => taffy::style::AlignmentSafety::Default,
-        (true, true) => taffy::style::AlignmentSafety::Safe,
-        (true, false) => taffy::style::AlignmentSafety::Unsafe,
-    }
-}
-
-/// An `align_items`, `align_self` or `justify_self` word; `None` for `auto`.
-fn align_of(word: &str, safe: bool) -> Option<AlignItems> {
-    use taffy::style::AlignItemsKeyword as K;
-    let keyword = match word {
-        w::AUTO => return None,
-        w::START => K::Start,
-        w::CENTER => K::Center,
-        w::END => K::End,
-        w::BASELINE => K::Baseline,
-        _ => K::Stretch,
-    };
-    Some(AlignItems {
-        keyword,
-        safety: safety(safe, !matches!(keyword, K::Stretch | K::Baseline)),
-    })
-}
-
-fn content_of(word: &str, safe: bool) -> AlignContent {
-    use taffy::style::AlignContentKeyword as K;
-    let keyword = match word {
-        w::CENTER => K::Center,
-        w::STRETCH => K::Stretch,
-        w::BETWEEN => K::SpaceBetween,
-        w::AROUND => K::SpaceAround,
-        w::EVENLY => K::SpaceEvenly,
-        // The flex ends, which a `reverse` or a `wrap_reverse` turns round.
-        w::END => K::FlexEnd,
-        _ => K::FlexStart,
-    };
-    AlignContent {
-        keyword,
-        safety: safety(
-            safe,
-            matches!(keyword, K::Center | K::FlexStart | K::FlexEnd),
-        ),
-    }
-}
-
-/// How a container wraps its children, from its `wrap_children` word.
-fn wrap_of(word: &str) -> FlexWrap {
-    use crate::vocabulary::words::wrapping as wr;
-    match word {
-        wr::WRAP => FlexWrap::Wrap,
-        wr::WRAP_REVERSE => FlexWrap::WrapReverse,
-        wr::BALANCE => FlexWrap::Balance,
-        wr::BALANCE_REVERSE => FlexWrap::BalanceReverse,
-        _ => FlexWrap::NoWrap,
-    }
-}
-
-fn overflow_of(word: &str) -> Overflow {
-    use crate::vocabulary::words::overflow as o;
-    match word {
-        o::CLIP => Overflow::Clip,
-        o::HIDDEN => Overflow::Hidden,
-        o::SCROLL => Overflow::Scroll,
-        _ => Overflow::Visible,
-    }
-}
-
-/// An `absolute` child's distance from one edge; below zero leaves it free.
-fn inset_of(px: f32) -> LengthPercentageAuto {
-    if px >= 0.0 { length(px) } else { auto() }
-}
-
-/// A length in design pixels as taffy takes it, or `auto` for zero — which is
-/// what "hug your content" has always meant here.
-fn size_or_auto(px: f32) -> Dimension {
-    if px > 0.0 { length(px) } else { auto() }
-}
-
-/// A floor in design pixels, or none.
-///
-/// Zero rather than `auto`: CSS gives a flex item an automatic minimum of its
-/// own content, so a panel holding a long log would refuse to be narrower
-/// than the log and push its neighbours off the row. Nothing here has ever
-/// had that floor, and `min_width` is how a scene asks for one.
-fn floor_or_none(px: f32) -> LengthPercentageAuto {
-    if px > 0.0 { length(px) } else { length(0.0) }
 }
 
 /// What a node's style is built from besides the widget and its theme.
@@ -207,6 +117,9 @@ struct Shape {
     is_root: bool,
     /// A window folded to its bar, which drops its stated height.
     folded: bool,
+    /// The padding its `safe_padding` keeps on taffy's sides, over `pad`; a
+    /// size it states grows by it.
+    safe: Pad,
 }
 
 /// Everything [`style_of`] and the `fills` override read, hashed into one
@@ -227,6 +140,7 @@ fn style_key(
         shown,
         is_root,
         folded,
+        safe,
     } = shape;
     let mut hasher = rustc_hash::FxHasher::default();
     // The role's own size is part of the shape, or a theme swap leaves the
@@ -249,7 +163,18 @@ fn style_key(
     widget.inset.map(f32::to_bits).hash(&mut hasher);
     widget.layout.hash(&mut hasher);
     for side in [
-        pad.left, pad.top, pad.right, pad.bottom, gap.x, gap.y, band, heading,
+        pad.left,
+        pad.top,
+        pad.right,
+        pad.bottom,
+        gap.x,
+        gap.y,
+        band,
+        heading,
+        safe.left,
+        safe.top,
+        safe.right,
+        safe.bottom,
     ] {
         side.to_bits().hash(&mut hasher);
     }
@@ -336,11 +261,12 @@ fn style_of(widget: &Widget, style: &crate::widget::theme::Style, shape: Shape) 
         }
     };
     let cap = |px: f32| if px > 0.0 { length(px) } else { auto() };
-    let (least, most) = crate::widget::arrange::bounds_of(widget, style);
+    let (mut least, mut most) = crate::widget::arrange::bounds_of(widget, style);
+    let pad = grown(&mut [&mut asked, &mut least, &mut most], widget, shape);
     let [left, top, right, bottom] = layout.border.map(crate::widget::node::Bits::get);
     let margin = layout.margin.map(crate::widget::node::Bits::get);
     let safe = layout.safe_align;
-    let (pad, gap) = (shape.pad, shape.gap);
+    let gap = shape.gap;
     let mut out = Style {
         display: if widget.kind == w::GRID {
             Display::Grid
@@ -429,102 +355,29 @@ pub(crate) fn fit_list<'a>(
     }
 }
 
-/// What box the sizes measure, what it keeps for content past its edge, and
-/// where an `absolute` child sits. Taffy lays every node out left to right:
-/// a mirrored one is the mirror image of that, which [`gather`] draws, so
-/// its paddings, margins and insets swap sides with its children.
-fn box_into(out: &mut Style, widget: &Widget, is_root: bool) {
-    use crate::vocabulary::words::sizing;
-    let layout = &widget.layout;
-    out.box_sizing = if layout.box_sizing == sizing::CONTENT {
-        BoxSizing::ContentBox
-    } else {
-        BoxSizing::BorderBox
-    };
-    out.direction = Direction::Ltr;
-    out.overflow = taffy::geometry::Point {
-        x: overflow_of(&layout.overflow),
-        y: overflow_of(&layout.overflow),
-    };
-    out.scrollbar_width = layout.scrollbar_width.get();
-    out.contain = match layout.contain {
-        [true, true] => Contain::CONTENT,
-        [true, false] => Contain::LAYOUT,
-        [false, true] => Contain::PAINT,
-        [false, false] => Contain::NONE,
-    };
-    // A root is placed by its anchor, never by taffy.
-    if layout.absolute && !is_root {
-        out.position = Position::Absolute;
-        out.inset = Rect {
-            left: inset_of(widget.inset[0]),
-            top: inset_of(widget.inset[1]),
-            right: inset_of(widget.inset[2]),
-            bottom: inset_of(widget.inset[3]),
-        };
-    } else {
-        // Taffy's default is static; every box holds its absolute children.
-        out.position = Position::Relative;
-    }
-}
-
-/// The flex fields: the direction from the kind, the wrap, and the share of
-/// the line a child grows, shrinks and starts from.
-fn flex_into(out: &mut Style, widget: &Widget) {
-    let layout = &widget.layout;
-    let grow = widget.grow.max(0.0);
-    out.flex_direction = direction(&widget.kind, widget.reverse);
-    out.flex_wrap = wrap_of(&layout.wrap_children);
-    out.flex_line_count = layout.min_lines.max(1);
-    out.flex_grow = grow;
-    // `flex: 1 1 0` where it grows: content must not inflate the share it
-    // starts from. A box that does not grow is never shrunk, but one that
-    // scrolls what runs past it: giving way is what it scrolls for.
-    out.flex_shrink = if layout.shrink.get() >= 0.0 {
-        layout.shrink.get()
-    } else if grow > 0.0 || crate::widget::node::scrolls_within(widget) {
-        1.0
-    } else {
-        0.0
-    };
-    out.flex_basis = if layout.basis.get() >= 0.0 {
-        length(layout.basis.get())
-    } else if grow > 0.0 {
-        length(0.0)
-    } else {
-        auto()
-    };
-}
-
-/// A grid's tracks and areas, and any widget's placement in a grid above it.
-/// Words that do not read were refused when the widget was applied, so a
-/// failure here leaves the field at taffy's default.
-fn grid_into(out: &mut Style, widget: &Widget) {
-    use crate::widget::grid;
-    let layout = &widget.layout;
-    out.grid_row = grid::placement(&layout.row).unwrap_or_default();
-    out.grid_column = grid::placement(&layout.column).unwrap_or_default();
-    if widget.kind != w::GRID {
-        return;
-    }
-    out.grid_template_columns = if layout.grid_columns.is_empty() {
-        taffy::style_helpers::evenly_sized_tracks(2)
-    } else {
-        grid::template(&layout.grid_columns).unwrap_or_default()
-    };
-    out.grid_template_rows = grid::template(&layout.grid_rows).unwrap_or_default();
-    out.grid_auto_columns = grid::auto_tracks(&layout.auto_columns).unwrap_or_default();
-    out.grid_auto_rows = grid::auto_tracks(&layout.auto_rows).unwrap_or_default();
-    out.grid_auto_flow = {
-        use crate::vocabulary::words::flow as f;
-        match layout.auto_flow.as_str() {
-            f::COLUMN => GridAutoFlow::Column,
-            f::ROW_DENSE => GridAutoFlow::RowDense,
-            f::COLUMN_DENSE => GridAutoFlow::ColumnDense,
-            _ => GridAutoFlow::Row,
+/// The padding `shape` keeps, its `safe_padding` in, and `sizes` grown by
+/// that: a size the box states is its content's, so the box reaching under
+/// what covers the display grows by what keeps the content clear of it.
+fn grown(sizes: &mut [&mut egui::Vec2], widget: &Widget, shape: Shape) -> Pad {
+    let (safe, pad) = (shape.safe, shape.pad);
+    // A solve's own node is handed its box: only the box its parent places grows.
+    if !shape.is_root && widget.layout.box_sizing != crate::vocabulary::words::sizing::CONTENT {
+        let taken = safe.taken();
+        for size in sizes.iter_mut() {
+            if size.x > 0.0 {
+                size.x += taken.x;
+            }
+            if size.y > 0.0 {
+                size.y += taken.y;
+            }
         }
-    };
-    out.grid_template_areas = grid::areas(&layout.areas).ok().flatten();
+    }
+    Pad::of([
+        pad.left + safe.left,
+        pad.top + safe.top,
+        pad.right + safe.right,
+        pad.bottom + safe.bottom,
+    ])
 }
 
 /// The absolute rect of every widget in a solved subtree, by arena index.
@@ -734,6 +587,127 @@ pub(crate) fn solve_subtree(
     solve(eng, arena, root, ui, theme, space, fresh, &[])
 }
 
+/// Give every box placed at `rects` that has a `safe_padding` the padding
+/// `cover` asks where it stands, and answer whether one moved, which the
+/// caller solves again for. The solve's root keeps clear by its own
+/// `safe_area`, and a box laid out by a kind that places its own children
+/// is solved apart from these rects.
+pub(crate) fn keep_clear(
+    eng: &Engine,
+    arena: &[Placed],
+    root: usize,
+    rects: &Rects,
+    cover: &crate::widget::cover::Cover,
+    ui: &egui::Ui,
+    theme: &Rc<WidgetTheme>,
+) -> bool {
+    let mut measure: Option<Measure<'_>> = None;
+    TREE.with(|held| {
+        let mut held = held.borrow_mut();
+        let mut moved = false;
+        for (&index, &rect) in rects {
+            let widget = &arena[index].widget;
+            let edges = widget.safe_padding;
+            if index == root || !edges.contains(&true) {
+                continue;
+            }
+            let key = (arena[index].entity.to_bits().get(), false);
+            let Some(kept) = held.nodes.get_mut(&key) else {
+                continue;
+            };
+            let measure = measure.get_or_insert_with(|| Measure::new(eng, arena, ui));
+            // Taffy lays a mirrored box out left to right, so its padding's
+            // sides swap on the way between it and the screen.
+            let flip = crate::widget::direction::mirrored(arena, index);
+            let held_now = kept.safe.turned(flip);
+            // The width its content has to spare without safe padding: a
+            // stated width grew by what it holds, a stretched one did not.
+            let spare = || {
+                let at = crate::widget::arena::theme_at(eng, arena, index, theme);
+                let look = crate::widget::arena::look_of(arena, index, &at);
+                let grew = crate::widget::arrange::size_of(widget, &look.style).x > 0.0
+                    && widget.layout.box_sizing != w::sizing::CONTENT;
+                let across = rect.width()
+                    - if grew {
+                        held_now.left + held_now.right
+                    } else {
+                        0.0
+                    };
+                across - content_width(arena, index, rects, theme, measure)
+            };
+            let want = cover.padding(rect, edges, spare, held_now).turned(flip);
+            let old = kept.safe;
+            if [
+                want.left - old.left,
+                want.top - old.top,
+                want.right - old.right,
+                want.bottom - old.bottom,
+            ]
+            .iter()
+            .all(|moved| moved.abs() < 0.01)
+            {
+                continue;
+            }
+            kept.safe = want;
+            // Its own solve, later this pass, takes the padding up.
+            if lays_apart(&widget.kind) {
+                continue;
+            }
+            let at = crate::widget::arena::theme_at(eng, arena, index, theme);
+            sync(
+                &mut held,
+                arena,
+                index,
+                &at,
+                measure,
+                [Side::Hug, Side::Hug],
+                false,
+                false,
+            );
+            remeasure_holders(&mut held, arena, root, index, theme, measure);
+            moved = true;
+        }
+        moved
+    })
+}
+
+/// How wide what a box holds asks to be, its padding in and the size it
+/// states left out: the children the layout shows (`rects`) side by side in
+/// a row, the widest of them otherwise, and its own measure for a box
+/// showing none. `theme` is the solve's, which the measure resolves at each.
+fn content_width(
+    arena: &[Placed],
+    index: usize,
+    rects: &Rects,
+    theme: &Rc<WidgetTheme>,
+    measure: &mut Measure<'_>,
+) -> f32 {
+    let widget = &arena[index].widget;
+    let (mut shown, mut sum, mut widest) = (0_u16, 0.0_f32, 0.0_f32);
+    for &child in &arena[index].children {
+        if rects.get(&child).is_some_and(|rect| rect.width() > 0.0) {
+            let width = measure.of(child, theme).x;
+            shown += 1;
+            sum += width;
+            widest = widest.max(width);
+        }
+    }
+    if shown == 0 {
+        return measure.of(index, theme).x;
+    }
+    let at = crate::widget::arena::theme_at(measure.eng, arena, index, theme);
+    let look = crate::widget::arena::look_of(arena, index, &at);
+    let pad = crate::widget::arrange::padding_of(widget, &look.style)
+        .taken()
+        .x;
+    if widget.kind == w::ROW {
+        let gap = crate::widget::arrange::gap_of(widget, &look.style).x;
+        pad + sum + gap * f32::from(shown - 1)
+    } else {
+        pad + widest
+    }
+}
+
 /// What one leaf needs, asked of the fonts rather than of last frame's draw.
 fn leaf(
     index: Option<usize>,
@@ -827,7 +801,19 @@ fn sync(
     let folded = widget.kind == w::WINDOW && crate::widget::window::folded(placed.entity, widget);
     let owns = (is_root || owns_children(&widget.kind)) && !folded;
     let leaf = !owns || placed.children.is_empty();
+    // A subtree's root is a node apart from the leaf its parent measures: one
+    // node holding the subtree's children sized the leaf by them alone.
+    let key = (placed.entity.to_bits().get(), is_root);
     let shape = Shape {
+        // Decided on the box its parent places; a kind laying its children
+        // out apart pads them, on the node it solves them on, and not its box.
+        safe: if widget.safe_padding.contains(&true) && lays_apart(&widget.kind) == is_root {
+            held.nodes
+                .get(&(key.0, false))
+                .map_or(Pad::default(), |kept| kept.safe)
+        } else {
+            Pad::default()
+        },
         // A menu's padding is its button's: the rows it opens sit in the
         // frame its `body` table draws, with that frame's own.
         pad: if is_root && widget.kind == w::MENU {
@@ -852,9 +838,6 @@ fn sync(
         is_root,
         folded,
     };
-    // A subtree's root is a node apart from the leaf its parent measures: one
-    // node holding the subtree's children sized the leaf by them alone.
-    let key = (placed.entity.to_bits().get(), is_root);
     let stamp = style_key(widget, &look.style, shape, fills);
     // A leaf's size is its content's, and nothing about the style says the
     // content changed. Measuring once here and comparing is what lets a

@@ -28,7 +28,7 @@ pub(crate) enum Pointed {
 /// A `view` across the box the layout gave it, sensing a click where one is
 /// heard: `pointer_click`, and `view_clicked` where it landed; and where its
 /// `view_pointer` is heard, the pointer over it, its wheel, which it takes
-/// from the page it scrolls in, and a pinch.
+/// from the page it scrolls in unless `wheel_through`, and a pinch.
 pub(crate) fn view(ui: &mut egui::Ui, at: &mut crate::widget::layer::Painting<'_>, index: usize) {
     let placed = &at.arena[index];
     let (entity, widget) = (placed.entity, &placed.widget);
@@ -41,7 +41,7 @@ pub(crate) fn view(ui: &mut egui::Ui, at: &mut crate::widget::layer::Painting<'_
         (false, false) => egui::Sense::hover(),
     };
     let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
-    let radius = at.style(index).radius.unwrap_or(0.0);
+    let radius = at.style(index).corner(rect, 0.0);
     paint(at.eng, ui, entity, rect, radius);
     crate::widget::arrange::record_view(entity, ui.layer_id());
     // The pointer reaches the view where it is drawn, moved as what holds
@@ -70,7 +70,11 @@ pub(crate) fn view(ui: &mut egui::Ui, at: &mut crate::widget::layer::Painting<'_
         said.push(Pointed::Over(drag(ui, &response)));
     }
     if hears && over {
-        said.extend(pointed(ui, dragged).into_iter().map(Pointed::Over));
+        said.extend(
+            pointed(ui, dragged, widget.wheel_through)
+                .into_iter()
+                .map(Pointed::Over),
+        );
     }
     at.edits.extend(
         said.into_iter()
@@ -98,8 +102,8 @@ fn drag(ui: &egui::Ui, response: &egui::Response) -> Value {
 /// turned the wheel, pinched; a pass's turns said once, summed for each unit,
 /// and its pinches once, their factors multiplied. The wheel is taken from
 /// whatever scrolls around the view, which reads what is left once the view
-/// has drawn.
-fn pointed(ui: &mut egui::Ui, dragged: bool) -> Vec<Value> {
+/// has drawn, unless the view leaves it `through`.
+fn pointed(ui: &mut egui::Ui, dragged: bool, through: bool) -> Vec<Value> {
     ui.input_mut(|i| {
         let at = i.pointer.hover_pos().unwrap_or_default();
         let held = i.modifiers;
@@ -159,10 +163,11 @@ fn pointed(ui: &mut egui::Ui, dragged: bool) -> Vec<Value> {
             let scale = [(k::SCALE, Value::Num(f64::from(scale)))];
             said.push(pointer(vp::PINCH, point, held, scale));
         }
-        // The wheel over the view is the view's: the page around it scrolls
-        // by none of it while the pointer stays over the view, nor by what
-        // egui spreads a turn over the frames after.
-        i.smooth_scroll_delta = egui::Vec2::ZERO;
+        // The wheel over the view is the view's, now and as egui spreads it
+        // over the frames after, unless the view leaves it through.
+        if !through {
+            i.smooth_scroll_delta = egui::Vec2::ZERO;
+        }
         said
     })
 }

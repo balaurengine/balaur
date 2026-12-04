@@ -47,8 +47,8 @@ pub use widget::input::{
     ACTIVATED_EVENT, CARET_CHANGED_EVENT, CLOSE_REQUESTED_EVENT, CLOSED_EVENT, COMMITTED_EVENT,
     DOUBLE_CLICKED_EVENT, DROPPED_EVENT, FOCUS_ENTERED_EVENT, FOCUS_EXITED_EVENT, FOLDED_EVENT,
     GUTTER_CLICKED_EVENT, IMAGE_PASTED_EVENT, LINK_CLICKED_EVENT, MARKED_EVENT, MOVED_EVENT,
-    OPENED_EVENT, OPTION_PICKED_EVENT, PASTED_EVENT, RESIZED_EVENT, SCROLLED_EVENT,
-    SUBMITTED_EVENT, VALUE_CHANGED_EVENT, VIEW_CLICKED_EVENT, VIEW_POINTER_EVENT,
+    OPENED_EVENT, OPTION_PICKED_EVENT, OPTION_WALKED_EVENT, PASTED_EVENT, RESIZED_EVENT,
+    SCROLLED_EVENT, SUBMITTED_EVENT, VALUE_CHANGED_EVENT, VIEW_CLICKED_EVENT, VIEW_POINTER_EVENT,
     WidgetInputBuffer, WidgetInputSnapshot, click, click_at, edit, pick_option, submit,
 };
 pub use widget::node::{Move, UiFocus, Widget, WidgetFields, WidgetLayerConfig};
@@ -139,9 +139,12 @@ pub fn content_screen(eng: &Engine) -> Option<[f32; 4]> {
     loop {
         let viewport = world
             .get::<&widget::node::Widget>(at)
-            .is_ok_and(|widget| widget.kind == vocabulary::words::VIEWPORT);
-        if viewport {
-            let rect = widget::arrange::drawn_at(at).unwrap_or(egui::Rect::ZERO);
+            .ok()
+            .filter(|widget| widget.kind == vocabulary::words::VIEWPORT)
+            .map(|widget| widget.device);
+        if let Some(device) = viewport {
+            let drawn = widget::arrange::drawn_at(at).unwrap_or(egui::Rect::ZERO);
+            let rect = widget::cover::screen_in(device, drawn).unwrap_or(drawn);
             return Some([rect.min.x, rect.min.y, rect.width(), rect.height()]);
         }
         at = world.get::<&balaur_core::scene::Parent>(at).ok()?.0;

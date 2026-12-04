@@ -746,7 +746,8 @@ pub(crate) fn take_lines_unlaid() -> bool {
 }
 
 /// The rect a viewport is a screen of, from `drawn`: `None` while it is hidden
-/// or has no area, so nothing in it draws or takes the keyboard.
+/// or has no area, so nothing in it draws or takes the keyboard. One
+/// previewing a `device` is that device's screen, as large as fits in it.
 pub(crate) fn screen_of(
     placed: &[Placed],
     viewport: usize,
@@ -755,7 +756,8 @@ pub(crate) fn screen_of(
     if !placed[viewport].widget.visible {
         return None;
     }
-    drawn(placed[viewport].entity).filter(|rect| rect.width() > 0.0 && rect.height() > 0.0)
+    drawn(placed[viewport].entity)
+        .and_then(|rect| crate::widget::cover::screen_in(placed[viewport].widget.device, rect))
 }
 
 /// Whether egui hands a root's layer the pointer: not when the root lets it

@@ -303,12 +303,18 @@ impl Style {
     /// else `fallback`.
     #[must_use]
     pub fn corners(&self, rect: egui::Rect, fallback: f32) -> egui::CornerRadius {
-        let radius = if self.round == Some(true) {
+        egui::CornerRadius::same(self.corner(rect, fallback).clamp(0.0, 255.0) as u8)
+    }
+
+    /// [`Self::corners`]' radius unclamped, for a picture cut round at any
+    /// size: a view's.
+    #[must_use]
+    pub fn corner(&self, rect: egui::Rect, fallback: f32) -> f32 {
+        if self.round == Some(true) {
             rect.width().min(rect.height()) / 2.0
         } else {
             self.radius.unwrap_or(fallback)
-        };
-        egui::CornerRadius::same(radius.clamp(0.0, 255.0) as u8)
+        }
     }
 
     /// The paint half of a style, for a `hover` or `active` table. A state

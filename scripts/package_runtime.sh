@@ -12,6 +12,7 @@ cd "$(dirname "$0")/.."
 . scripts/features.sh
 
 platform=${1:?usage: package_runtime.sh <platform>}
+. scripts/build_id.sh
 dist=$(mkdir -p "${DIST:-dist}" && cd "${DIST:-dist}" && pwd)
 variant=${VARIANT:-}
 

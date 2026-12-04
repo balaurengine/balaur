@@ -37,41 +37,6 @@ fn above_keyboard(facts: &balaur_core::facts::DeviceFacts, area: egui::Rect) -> 
     egui::Rect::from_min_max(area.min, egui::pos2(area.max.x, bottom))
 }
 
-/// The surface less what a notch, a status bar or a home bar covers.
-///
-/// The insets are a fact about the display, so they are the same whichever
-/// surface a root draws on: a root filling the screen loses them all, and one
-/// in a viewport that the notch does not reach loses nothing.
-pub(crate) fn inside_safe_area(
-    facts: &balaur_core::facts::DeviceFacts,
-    area: egui::Rect,
-    edges: [bool; 4],
-) -> egui::Rect {
-    let per_point = facts.ui_scale.max(f32::EPSILON);
-    let mut cover = facts.safe_area.map(|edge| edge / per_point);
-    for (inset, keep) in cover.iter_mut().zip(edges) {
-        if !keep {
-            *inset = 0.0;
-        }
-    }
-    let [left, top, right, bottom] = cover;
-    // A display with no insets takes nothing off, whatever size it last reported.
-    if cover.iter().all(|inset| *inset <= 0.0) {
-        return area;
-    }
-    let screen = facts.design_size();
-    // A device that has not reported its size yet answers zero, and an
-    // intersection with that is an empty root rather than an uninset one.
-    if screen[0] <= 0.0 || screen[1] <= 0.0 {
-        return area;
-    }
-    let safe = egui::Rect::from_min_max(
-        egui::pos2(left, top),
-        egui::pos2(screen[0] - right, screen[1] - bottom),
-    );
-    area.intersect(safe)
-}
-
 /// A `fill` root's own colour over the part of its surface it keeps its
 /// children out of, so a screen's background reaches the edge of the display.
 fn paint_to_the_edge(ui: &mut egui::Ui, at: &mut Painting<'_>, root: usize, kept: egui::Rect) {
@@ -160,6 +125,7 @@ pub(crate) fn draw(eng: &Engine, ctx: &egui::Context) {
     let shut = crate::widget::shortcuts::shut(&placed);
     let pressed = crate::widget::shortcuts::pressed(eng, ctx, &index_of, &shown, &shut);
     let (focused, taking, arriving) = focus_before(eng);
+    let facts = balaur_core::facts::device(eng);
     let mut painting = Painting {
         eng,
         ctx: ctx.clone(),
@@ -172,7 +138,9 @@ pub(crate) fn draw(eng: &Engine, ctx: &egui::Context) {
         bounds: egui::Vec2::ZERO,
         surface: screen,
         edge_to_edge: screen,
-        facts: balaur_core::facts::device(eng),
+        // Each root's own, set as it is drawn.
+        cover: crate::widget::cover::Cover::window(&facts),
+        facts,
         edits: turned.into_iter().collect(),
         rects: crate::widget::taffy::Rects::default(),
         fresh,
@@ -188,6 +156,7 @@ pub(crate) fn draw(eng: &Engine, ctx: &egui::Context) {
         shown: Vec::new(),
     };
     draw_roots(ctx, &mut painting, &roots);
+    crate::widget::cover::draw_chromes(ctx, eng, &placed, &painting.facts);
     crate::widget::window::escape_confined(ctx, &mut painting);
     settle(eng, ctx);
     crate::access::written(eng, ctx, &placed, &roots, &shown);
@@ -274,15 +243,13 @@ fn draw_root(
     // one with children keeps them clear of the notch and the keyboard.
     let fills = widget.anchor == w::FILL;
     painting.edge_to_edge = area;
+    painting.cover = crate::widget::cover::Cover::of(eng, placed, root, &painting.facts, area);
     // A root in a viewport is kept to it, and so is everything it draws.
     let clip = confined.then_some(area);
     let area = if fills && placed[root].children.is_empty() {
         area
     } else {
-        above_keyboard(
-            &painting.facts,
-            inside_safe_area(&painting.facts, area, widget.safe_area),
-        )
+        above_keyboard(&painting.facts, painting.cover.safe(area, widget.safe_area))
     };
     let bled = fills && area != painting.edge_to_edge;
     painting.surface = area;
@@ -417,22 +384,49 @@ fn place_root(
     };
     let probe = root_ui(ctx);
     let touched = painting.touched.first_push();
+    let theme = theme_root(eng);
     let mut rects = crate::widget::taffy::solve(
         eng,
         painting.arena,
         root,
         &probe,
-        &theme_root(eng),
+        &theme,
         &space,
         painting.fresh,
         &touched,
     );
-    if hugs {
-        let size = rects.get(&root).map_or(egui::Vec2::ZERO, egui::Rect::size);
-        let shift = align.anchor_size(pos, size).min.to_vec2();
-        for rect in rects.values_mut() {
-            *rect = rect.translate(shift);
+    let placed_at = |rects: &mut crate::widget::taffy::Rects| {
+        if hugs {
+            let size = rects.get(&root).map_or(egui::Vec2::ZERO, egui::Rect::size);
+            let shift = align.anchor_size(pos, size).min.to_vec2();
+            for rect in rects.values_mut() {
+                *rect = rect.translate(shift);
+            }
         }
+    };
+    placed_at(&mut rects);
+    // A `safe_padding` is what covers the box where it was placed: one that
+    // moved is styled again and the tree solved again, before anything draws.
+    if crate::widget::taffy::keep_clear(
+        eng,
+        painting.arena,
+        root,
+        &rects,
+        &painting.cover,
+        &probe,
+        &theme,
+    ) {
+        rects = crate::widget::taffy::solve(
+            eng,
+            painting.arena,
+            root,
+            &probe,
+            &theme,
+            &space,
+            false,
+            &[],
+        );
+        placed_at(&mut rects);
     }
     rects
 }
@@ -521,6 +515,8 @@ pub(crate) struct Painting<'a> {
     pub(crate) edge_to_edge: egui::Rect,
     /// The display, read once for the frame's roots.
     pub(crate) facts: balaur_core::facts::DeviceFacts,
+    /// What covers the edges of the surface the root being drawn sits on.
+    pub(crate) cover: crate::widget::cover::Cover,
     pub(crate) clicked: Vec<Entity>,
     pub(crate) edits: Vec<(Entity, Edit)>,
     /// Where this pass drew what takes the pointer: every widget that does
@@ -694,6 +690,8 @@ pub(crate) enum Edit {
     Choice(String),
     /// A field's option picked: its index, and its words.
     OptionPicked(usize, String),
+    /// A field's menu walked to a row: its index, and its words.
+    OptionWalked(usize, String),
     /// A row of a `list`, `tree` or `table` clicked, and everything the click
     /// leaves picked -- empty where the widget holds one row at a time.
     Picked(String, Vec<String>),

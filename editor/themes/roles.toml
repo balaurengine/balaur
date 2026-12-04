@@ -1484,11 +1484,6 @@ fill = "none"
 stroke = "primary_fill"
 dashed = true
 
-[roles.mark_resolution]
-fill = "none"
-stroke = "border_default"
-dashed = true
-
 # The Timeline's playhead, and the rule under each of its ruler's ticks.
 [roles.mark_playhead]
 fill = "primary_text"

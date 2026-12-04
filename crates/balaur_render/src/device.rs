@@ -170,6 +170,8 @@ impl Probe {
         // Physical pixels per design pixel: the zoom times the display's own
         // scale, since the scale a script sets is only half of it.
         let ui_scale = window.egui_pixels_per_point().max(f32::EPSILON);
+        let (safe_area, titlebar) =
+            previewed(app, screen_size, ui_scale).unwrap_or((safe_area, titlebar));
         let game_area = game_area(app, ui_scale);
         balaur_core::facts::update_device(&app.engine, |facts| {
             facts.dark_mode = dark_mode;
@@ -279,6 +281,19 @@ fn keyboard_height(_window: &kiss3d::window::Window) -> f32 {
 #[cfg(not(target_family = "wasm"))]
 fn keyboard_height(window: &kiss3d::window::Window) -> f32 {
     window.keyboard_height()
+}
+
+/// What the device the window is previewed as covers (`balaur run
+/// --device`), in physical pixels, in place of what the desktop says: its
+/// insets held the way the window is, and its title bar.
+fn previewed(app: &App, screen: [f32; 2], scale: f32) -> Option<([f32; 4], [f32; 3])> {
+    let device = balaur_core::devices::previewed(&app.engine)?;
+    let style = balaur_core::project::WindowSettings::of(&app.engine).titlebar;
+    let insets = device.insets(screen.map(|side| side / scale));
+    Some((
+        insets.map(|inset| inset * scale),
+        device.titlebar(style).map(|length| length * scale),
+    ))
 }
 
 /// The page reads its insets off the shell's CSS; a window asks kiss3d.

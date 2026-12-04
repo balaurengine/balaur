@@ -128,6 +128,7 @@ enum Kind {
     AwaitHeap,
     Unary(fn(f64) -> f64),
     Binary(fn(f64, f64) -> f64),
+    Fail,
     Probe,
 }
 
@@ -332,6 +333,7 @@ impl HostState {
                     words::AWAIT_I32 => Kind::AwaitI32,
                     words::AWAIT_HEAP => Kind::AwaitHeap,
                     words::DBG_PROBE => Kind::Probe,
+                    words::FAIL => Kind::Fail,
                     _ => return Err(missing()),
                 }
             };
@@ -550,6 +552,17 @@ fn script_of(ctx: &mut dyn ImportCtx, find: Option<&FindScript>, node: i64, args
     smallvec::smallvec![Raw::I32(pointer)]
 }
 
+/// What a failed `assert` ends its call with: where it is, and its message.
+fn failed(ctx: &dyn ImportCtx, args: &[Raw]) -> String {
+    let at = args[0].i32() as u32 as usize;
+    let message = match super::values::read_str(&CtxReader(ctx), at) {
+        Value::Str(text) if !text.is_empty() => format!(": {text}"),
+        _ => String::new(),
+    };
+    let (line, col) = (args[1].i32(), args[2].i32());
+    format!("assertion failed at {line}:{col}{message}")
+}
+
 /// Runs import `index` of the module with `args`, returning its results;
 /// `unit` is a linked script's unit making the call, 0 for its own file.
 pub(crate) fn dispatch(
@@ -583,6 +596,7 @@ pub(crate) fn dispatch(
             };
             Ok(smallvec::smallvec![Raw::F64(text.parse().unwrap_or(0.0))])
         }
+        Kind::Fail => Err(failed(ctx, args)),
         Kind::ScriptOf => {
             let find = h.fns.script_of.clone();
             drop(h);

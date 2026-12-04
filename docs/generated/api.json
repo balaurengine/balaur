@@ -4560,6 +4560,14 @@
         "least": 0,
         "signature": "() -> [str]"
       },
+      "engine::boot_phases": {
+        "least": 0,
+        "signature": "() -> [engine::BootPhase]"
+      },
+      "engine::build": {
+        "least": 0,
+        "signature": "() -> engine::Build"
+      },
       "engine::dark_mode": {
         "least": 0,
         "signature": "() -> bool"
@@ -4567,6 +4575,10 @@
       "engine::delta": {
         "least": 0,
         "signature": "() -> float"
+      },
+      "engine::device": {
+        "least": 0,
+        "signature": "() -> engine::Device"
       },
       "engine::device_id": {
         "least": 0,
@@ -4579,6 +4591,10 @@
       "engine::focused": {
         "least": 0,
         "signature": "() -> bool"
+      },
+      "engine::frame_stats": {
+        "least": 0,
+        "signature": "() -> engine::FrameStats?"
       },
       "engine::function_costs": {
         "least": 0,
@@ -10972,6 +10988,10 @@
         "least": 1,
         "signature": "(int) -> str"
       },
+      "window::display": {
+        "least": 0,
+        "signature": "() -> window::Display?"
+      },
       "window::gpu": {
         "least": 0,
         "signature": "() -> window::Gpu?"
@@ -11145,6 +11165,33 @@
         "text": "str?",
         "title": "str?"
       },
+      "engine::BootPhase": {
+        "name": "str",
+        "seconds": "float"
+      },
+      "engine::Build": {
+        "build": "str?",
+        "commit": "str?",
+        "target": "str?",
+        "version": "str"
+      },
+      "engine::Device": {
+        "arch": "str",
+        "cores": "int?",
+        "memory": "int?",
+        "model": "str?",
+        "os_version": "str?",
+        "performance_cores": "int?"
+      },
+      "engine::FrameStats": {
+        "bounds": "[float]",
+        "buckets": "[int]",
+        "frames": "int",
+        "longest": "float",
+        "periods": "int",
+        "seconds": "float",
+        "total": "float"
+      },
       "engine::FunctionCost": {
         "calls": "int",
         "function": "str",
@@ -11184,6 +11231,7 @@
         "web": "bool"
       },
       "engine::Timings": {
+        "cost": "float",
         "cpu": "float",
         "fixed_steps": "int",
         "frame": "float",
@@ -14351,6 +14399,7 @@
         "truncate": "bool?",
         "value": "any",
         "visible": "bool?",
+        "wheel_through": "bool?",
         "width": "float?",
         "wrap": "bool?",
         "x": "float?",
@@ -14415,6 +14464,7 @@
       },
       "websocket::ConnectOptions": {
         "compression": "bool?",
+        "handshake_timeout_seconds": "float?",
         "headers": "[websocket::Header]?",
         "on_event": "str?"
       },
@@ -14424,6 +14474,11 @@
       },
       "window::AppIconOptions": {
         "plate": "Color?"
+      },
+      "window::Display": {
+        "height": "float",
+        "scale": "float",
+        "width": "float"
       },
       "window::Gpu": {
         "backend": "str",
@@ -14446,6 +14501,8 @@
     "unread": []
   },
   "builtins": {
+    "assert": "fn assert(condition: bool, message: str)",
+    "assert_eq": "fn assert_eq(left, right, message: str)",
     "color": "fn color(r: float, g: float, b: float, a: float) -> Color",
     "vec2": "fn vec2(x: float, y: float) -> Vec2",
     "vec3": "fn vec3(x: float, y: float, z: float) -> Vec3"
@@ -14798,6 +14855,10 @@
         "`{ option, index }`"
       ],
       [
+        "option_walked",
+        "`{ option, index }`"
+      ],
+      [
         "link_clicked",
         "the link's target"
       ],
@@ -15023,7 +15084,8 @@
       "pixels_per_unit",
       "effects",
       "hidpi",
-      "view"
+      "view",
+      "subtree"
     ],
     "camera3d": [
       "current",
@@ -15894,6 +15956,9 @@
       "rotation",
       "rotation_y",
       "safe_area",
+      "safe_padding",
+      "device",
+      "device_titlebar",
       "movable",
       "constrain",
       "drags_window",
@@ -15928,6 +15993,7 @@
       "tooltip_key",
       "announce",
       "interactive",
+      "wheel_through",
       "focusable",
       "neighbour_up",
       "neighbour_down",
@@ -17507,6 +17573,11 @@
         "description": "Zoom in logical pixels per world unit",
         "min": 0.01,
         "type": "float"
+      },
+      "subtree": {
+        "default": "",
+        "description": "With a `view`, a node whose subtree alone it draws there, by its path from this one: the rest of the 2D scene is hidden for its picture, a face's close-up drawing the head and not the sky behind it; empty draws all of it",
+        "type": "node"
       },
       "view": {
         "default": "",
@@ -25953,6 +26024,31 @@
         "group": "paint",
         "type": "bool"
       },
+      "device": {
+        "default": "none",
+        "description": "On a `viewport`, the device what sits in it is previewed as: what sits in it keeps clear of that device's notch, bars or window buttons as it would there, held the way the viewport is, and the device's shape is drawn over it",
+        "group": "placement",
+        "options": [
+          "none",
+          "iphone",
+          "android",
+          "ipad",
+          "mac"
+        ],
+        "type": "enum"
+      },
+      "device_titlebar": {
+        "default": "",
+        "description": "On a `viewport` previewing a Mac, the title bar the game in it asks for, as its `[window] titlebar` says: empty for the running window's own",
+        "group": "placement",
+        "options": [
+          "",
+          "system",
+          "overlay",
+          "unified"
+        ],
+        "type": "enum"
+      },
       "drags_window": {
         "default": false,
         "description": "Let a drag on this widget's box, where no child takes the press, move the OS window, and a double-click zoom it as the system's title bar does: a bar drawn under a see-through `[window] titlebar`. Only a Mac moves its window this way today",
@@ -26261,6 +26357,18 @@
         ],
         "type": "flags"
       },
+      "safe_padding": {
+        "default": [],
+        "description": "The edges where this widget's box reaches under what a notch, a status bar, a home bar or a Mac window's buttons cover, and its content is padded clear of it, as CSS's `padding: env(safe-area-inset-top)`: a bar's colour runs to the edge of the display with its buttons in the safe area. The padding is only what covers the box where it stands, so a bar beside a sidebar keeps none on the sidebar's side, and a stated size grows by it. Under a Mac's see-through title bar a box as tall as the bar keeps its content beside the window's buttons where it fits, and below the bar where it does not. Under a root that keeps clear itself (`safe_area`) nothing is covered, and a scroll or a stack pads what it holds, which scrolls under the inset and comes to rest clear of it",
+        "group": "placement",
+        "options": [
+          "left",
+          "top",
+          "right",
+          "bottom"
+        ],
+        "type": "flags"
+      },
       "scale": {
         "default": [
           1.0,
@@ -26386,6 +26494,12 @@
         "description": "A localization key shown in place of `tooltip`, re-read every frame as `text_key` is, so a locale switch shows at once",
         "group": "text",
         "type": "string"
+      },
+      "wheel_through": {
+        "default": false,
+        "description": "On a `view`, the wheel over it also scrolls the page it sits in: its `view_pointer` still says the turn. Off, the view takes the wheel and the page holds still; a map not yet zooming turns it on",
+        "group": "events",
+        "type": "bool"
       },
       "width": {
         "default": 0.0,
@@ -26704,7 +26818,7 @@
       },
       "options": {
         "default": [],
-        "description": "The words a `dropdown` offers; `text` is the one picked, and `value_changed` carries every pick. On a `text_field`, the words it offers in a menu hung under it, over what sits below, while it holds the keyboard: a search's matches as they are typed. The arrows walk them, Enter or a press picks one, which `option_picked` carries with its index, and Escape folds the menu until the text changes; the field says `opened` and `closed` as it hangs and folds, and the text stays the script's to set",
+        "description": "The words a `dropdown` offers; `text` is the one picked, and `value_changed` carries every pick. On a `text_field`, the words it offers in a menu hung under it, over what sits below, while it holds the keyboard: a search's matches as they are typed. The arrows walk them, each row walked to said by `option_walked`, Enter or a press picks one, which `option_picked` carries with its index, and Escape folds the menu until the text changes; the field says `opened` and `closed` as it hangs and folds, and the text stays the script's to set",
         "of": {
           "default": "",
           "type": "string"
@@ -29675,11 +29789,15 @@
       "doc": "The running app: its clock, command-line `args`, `user_data_dir`, loaded `plugins` and `quit`.",
       "docs": {
         "args": "The command-line arguments the app was started with, empty when it was given none.",
+        "boot_phases": "The boot by phase, in the order they ran, each `{ name, seconds }`: what `--timings` prints under `boot`. A run that draws ends with `to first frame`, the process's start to its first picture, once that is on the screen; empty where the tool that started the run timed nothing.",
+        "build": "The running engine and what it plays: its `version`, the `build` id (`v0.1.0`, `nightly-<sha>`) and the `commit` hash it was packaged from, nil for an engine built from source; and the `target` the game was exported for (`macos-universal`, `windows-x64`, `ios`, `android`, `web`), nil for a run from the sources.",
         "dark_mode": "Whether the system is in dark mode this tick; every script's `on_dark_mode_changed(bool)` is called when it changes. False where nothing says.",
         "delta": "Seconds the frame in progress covers, the same number a system is handed.",
+        "device": "The machine: `os_version` (`15.2` on macOS and iOS, `10.0.26100` on Windows, `14` on Android, the distribution's name and version on Linux), the `model` id (`Mac15,8`, `iPhone16,1`, `Google Pixel 8`, a PC's firmware product name), the CPU `arch` this build runs as, its logical `cores` and `performance_cores`, and its physical `memory` in bytes. A page says only its cores and the browser's rounded memory. Read from the OS at the call, never recorded. The GPU is `window::gpu`.",
         "device_id": "One id per install, made on first use and kept in the user directory: what a device login sends. Recorded with the session.",
         "environment": "An environment variable's value, nil when it is unset. Nil on the web, which has none. Outside the simulation, like `args`: a replay does not record it.",
         "focused": "Whether the window is in front of the player this tick; every script's `on_focused_changed(bool)` is called when it changes. True with no window.",
+        "frame_stats": "What the frames since the last call cost, then a fresh count: read it once a stretch, not every frame. A frame's cost is the loop's own work for it, from the tick through the scene mirrored, the UI pass and the render call, the wait for a free swapchain image included; a run with no window counts the tick. `buckets` has one more entry than `bounds`, the upper edge of each in seconds but the last's: 1/120, 1/60, 1/30, 0.05, 0.1, 0.25 and 0.5. A period ends at an idle wait over 50 ms, and one still running when read counts in the next stretch too. Presentation only, like `timings`.",
         "function_costs": "What each function has cost since `set_script_profiling(true)`, dearest first: a list of `{ function, calls, instructions }`, a function's own statements without its callees'. A function of a module two files use counts once for the two.",
         "hold_quit": "Keep the app open through the window's close being asked for now: called from `on_quit_requested`, so a script can ask about unsaved work and call `quit` once it has the answer. Anywhere else it does nothing.",
         "memory": "What the process holds now, in bytes, read from the OS at the call: a system call, so read it every few seconds, not every frame. Nil on the web. Presentation only, like `timings`: nothing records it.",
@@ -29702,7 +29820,7 @@
         "time": "Seconds of engine time since the app started, accumulated as a float.",
         "time_scale": "What time is being multiplied by; 1.0 is real time.",
         "time_zone": "The player's time zone by its IANA name, as `Europe/Madrid`: what a server that keeps a zone by name is sent. macOS's and iOS's system zone, Android's setting, Windows' zone as CLDR names it, a Linux's `TZ` or `/etc/localtime`, a page's `Intl` zone. Nil where the platform names none. Read from the system on each call, never recorded, and no hook says it changed: read it when it is needed. A test names it in the file `BALAUR_STAND_INS` names, `\"engine.time_zone\": \"Europe/Madrid\"`.",
-        "timings": "What the last frame cost, in seconds: `{ frame, wall, cpu, fixed_steps, stages, spans }`. Presentation only: branching a `fixed_update` on wall time desyncs, and nothing records it.",
+        "timings": "What the last frame cost, in seconds: `{ frame, wall, cpu, cost, fixed_steps, stages, spans }`. Presentation only: branching a `fixed_update` on wall time desyncs, and nothing records it.",
         "unix_time": "The wall clock at the top of this tick, in seconds since 1970. Read once per frame and recorded, so a replay sees the time the recording saw. A tool's own script, on a node outside the subtree `debugger::set_scope` names, reads the machine's clock, which a replay does not feed.",
         "user_data_directory": "A writable per-user directory for saves and settings, created on first call and named after the project. A game the editor plays answers with its own, the folder it has when run alone.",
         "user_data_directory_of": "The user data directory a project of that name has, not created: where a tool finds another game's saves and logs.",
@@ -29712,11 +29830,15 @@
       "editor": [],
       "effects": {
         "args": "reads",
+        "boot_phases": "reads",
+        "build": "reads",
         "dark_mode": "reads",
         "delta": "reads",
+        "device": "reads",
         "device_id": "reads",
         "environment": "reads",
         "focused": "reads",
+        "frame_stats": "reads",
         "function_costs": "reads",
         "hold_quit": "external",
         "memory": "reads",
@@ -29748,11 +29870,15 @@
       },
       "functions": [
         "args",
+        "boot_phases",
+        "build",
         "dark_mode",
         "delta",
+        "device",
         "device_id",
         "environment",
         "focused",
+        "frame_stats",
         "function_costs",
         "hold_quit",
         "memory",
@@ -29788,11 +29914,15 @@
       "name": "engine",
       "signatures": {
         "args": "() -> [str]",
+        "boot_phases": "() -> [engine::BootPhase]",
+        "build": "() -> engine::Build",
         "dark_mode": "() -> bool",
         "delta": "() -> float",
+        "device": "() -> engine::Device",
         "device_id": "() -> str",
         "environment": "(str) -> str?",
         "focused": "() -> bool",
+        "frame_stats": "() -> engine::FrameStats?",
         "function_costs": "() -> [engine::FunctionCost]",
         "hold_quit": "()",
         "memory": "() -> engine::Memory?",
@@ -51415,7 +51545,7 @@
       "doc": "A long-lived socket for text or binary frames. Events reach the node's `on_websocket_event` (or `on_event`) as a map with `socket` and `kind`: `open`, `message`, `binary`, `closed` or `error`, each an `EVENT_*` constant. An `error` carries its `reason`, and the HTTP `status` when a server refused the upgrade.",
       "docs": {
         "close": "Ask the connection to close, which still delivers a `closed` event with its `code`; false when it was already gone.",
-        "connect": "Open a connection and return the id `send_text`, `send_bytes` and `close` take, which `task.wait` resumes on with the `open` or `error` event; options are `on_event`, `compression` and `headers`. With no node, only a `task.wait` hears it.",
+        "connect": "Open a connection and return the id `send_text`, `send_bytes` and `close` take, which `task.wait` resumes on with the `open` or `error` event; options are `on_event`, `compression`, `headers` and `handshake_timeout_seconds`. With no node, only a `task.wait` hears it.",
         "in_flight": "How many sockets `connect` asked for still have their `open` or `error` to deliver; 0 means every one has woken its waiter, so a test's end waits with `while websocket::in_flight() > 0 { await task::frames(1); }`.",
         "send_bytes": "Queue a binary frame on the connection; false when it is already gone.",
         "send_text": "Queue a text frame on the connection; false when it is already gone.",
@@ -51455,8 +51585,9 @@
       "acts_on": {},
       "components": [],
       "constants": [],
-      "doc": "The OS window and the display under it: mode, cursor, app icon, keep-awake, the safe area, the title bar, the refresh rate and the GPU.",
+      "doc": "The OS window and the display under it: mode, cursor, app icon, keep-awake, the safe area, the title bar, the refresh rate, the display and the GPU.",
       "docs": {
+        "display": "The display the window is on, apart from the window: its whole `width` and `height` in physical pixels and its `scale`, physical pixels per logical one. A page answers the screen the browser reports. Read from the system at the call, never recorded. Nil on Linux and on a phone, where the window does not name its display, and with no window.",
         "gpu": "The graphics adapter the window draws with: its `name`, the `backend` (`metal`, `vulkan`, `gl`, `dx12`, `webgpu`), its `kind` (`integrated`, `discrete`, `virtual`, `cpu`, `other`) and the `driver` it says, \"\" where none. Nil before the first window and in a headless run.",
         "refresh_rate": "Frames per second the display refreshes at, as measured over the last frames; 60 with no window.",
         "safe_area": "The display's insets in pixels, `{ left, top, right, bottom }`: what a notch or a home bar covers, read once per frame and recorded. Zero on a desktop.",
@@ -51469,6 +51600,7 @@
       },
       "editor": [],
       "effects": {
+        "display": "calls",
         "gpu": "reads",
         "refresh_rate": "reads",
         "safe_area": "reads",
@@ -51480,6 +51612,7 @@
         "titlebar": "reads"
       },
       "functions": [
+        "display",
         "gpu",
         "refresh_rate",
         "safe_area",
@@ -51495,6 +51628,7 @@
       "methods": {},
       "name": "window",
       "signatures": {
+        "display": "() -> window::Display?",
         "gpu": "() -> window::Gpu?",
         "refresh_rate": "() -> float",
         "safe_area": "() -> window::SafeArea",
@@ -51690,12 +51824,23 @@
     },
     {
       "host": false,
+      "path": "application/version",
+      "scope": "project",
+      "spec": {
+        "default": "",
+        "help": "The game's version, as a player is shown it: `1.4.0`. What `[apple] version` and `[android] version` take when they name none, and what a script reads as `settings::get(\"application/version\")`.",
+        "order": 3,
+        "type": "string"
+      }
+    },
+    {
+      "host": false,
       "path": "application/engine",
       "scope": "project",
       "spec": {
         "default": "",
         "help": "The Balaur build the project is made with, as `balaur --version` names it: a release (`v0.2.0-alpha.1`) or a nightly (`nightly-577592f`). Written when a project is made and by `balaur pin`; a run or an export on another build says so, and the Forge builds the project on it. Empty names none.",
-        "order": 3,
+        "order": 4,
         "type": "string"
       }
     },
@@ -51713,7 +51858,7 @@
           "files",
           "embedded_then_files"
         ],
-        "order": 4,
+        "order": 5,
         "type": "enum"
       }
     },
@@ -51726,7 +51871,7 @@
         "default": "",
         "help": "A project-relative picture shown over the first frames, on every target. Empty shows none.",
         "host": true,
-        "order": 5,
+        "order": 6,
         "type": "string"
       }
     },
@@ -51741,7 +51886,7 @@
         "host": true,
         "max": 60.0,
         "min": 0.0,
-        "order": 6,
+        "order": 7,
         "type": "float"
       }
     },
@@ -51757,7 +51902,7 @@
           "default": "",
           "type": "string"
         },
-        "order": 7,
+        "order": 8,
         "type": "list"
       }
     },
@@ -51770,7 +51915,7 @@
         "default": "",
         "help": "A project-relative square picture, a PNG or an SVG, that every export writes as that platform's app icon, and the window shows while the game runs. 1024 pixels is what a store asks for. Empty: an iOS, Android or macOS app shows Balaur's.",
         "host": true,
-        "order": 8,
+        "order": 9,
         "type": "string"
       }
     },
@@ -51783,7 +51928,7 @@
         "default": "",
         "help": "The icon's form for a dark system: the dark appearance on iOS and macOS, the favicon a dark browser shows, and the window icon while `dark_mode()` is true.",
         "host": true,
-        "order": 9,
+        "order": 10,
         "type": "string"
       }
     },
@@ -51796,7 +51941,7 @@
         "default": "",
         "help": "A single-colour form, white on transparency, that iOS and macOS tint and Android 13 draws in the themed launcher.",
         "host": true,
-        "order": 10,
+        "order": 11,
         "type": "string"
       }
     },
@@ -55090,6 +55235,18 @@
     },
     {
       "host": false,
+      "path": "websocket/handshake_timeout_seconds",
+      "scope": "project",
+      "spec": {
+        "default": 10.0,
+        "help": "Seconds a connection's connect and upgrade may take before it fails with an error, when the call names none.",
+        "max": 600.0,
+        "min": 0.1,
+        "type": "float"
+      }
+    },
+    {
+      "host": false,
       "path": "export/runtime",
       "scope": "project",
       "spec": {
@@ -55333,7 +55490,7 @@
       "scope": "project",
       "spec": {
         "default": "",
-        "help": "versionName: what a player is shown. Required to export.",
+        "help": "versionName: what a player is shown. Empty takes [application] version; one of the two is required to export.",
         "order": 3,
         "type": "string"
       }
@@ -55563,7 +55720,7 @@
       "scope": "project",
       "spec": {
         "default": "",
-        "help": "CFBundleShortVersionString: what a player is shown. Required to export.",
+        "help": "CFBundleShortVersionString: what a player is shown. Empty takes [application] version; one of the two is required to export.",
         "order": 4,
         "type": "string"
       }

@@ -17,7 +17,7 @@ question as an old one is a second way to say it.
 <tbody>
 <tr><td><code>application_id</code></td><td>string</td><td><code>&quot;&quot;</code></td><td></td><td>The identifier Play resolves an OAuth client, a licence and an update against. Required to export.</td></tr>
 <tr><td><code>display_name</code></td><td>string</td><td><code>&quot;&quot;</code></td><td></td><td>The name under the icon. Empty means [application] name.</td></tr>
-<tr><td><code>version</code></td><td>string</td><td><code>&quot;&quot;</code></td><td></td><td>versionName: what a player is shown. Required to export.</td></tr>
+<tr><td><code>version</code></td><td>string</td><td><code>&quot;&quot;</code></td><td></td><td>versionName: what a player is shown. Empty takes [application] version; one of the two is required to export.</td></tr>
 <tr><td><code>version_code</code></td><td>int</td><td><code>0</code></td><td></td><td>versionCode: what Play orders updates by, and the only one it reads. Required to export; 0 is unset.</td></tr>
 <tr><td><code>min_sdk</code></td><td>int</td><td><code>0</code></td><td></td><td>The API floor. 0 defers to the template&#x27;s own, which is what its libraries were built against.</td></tr>
 <tr><td><code>target_sdk</code></td><td>int</td><td><code>36</code></td><td></td><td>The API this game says it was written for. Google Play takes a new app or an update only at 36 or later.</td></tr>
@@ -43,7 +43,7 @@ question as an old one is a second way to say it.
 <tr><td><code>bundle_id</code></td><td>string</td><td><code>&quot;&quot;</code></td><td></td><td>The identifier registered in App Store Connect. Required to export.</td></tr>
 <tr><td><code>team_id</code></td><td>string</td><td><code>&quot;&quot;</code></td><td></td><td>The ten-character team identifier. Nothing expands it, so an entitlement carrying the prefix needs the real value.</td></tr>
 <tr><td><code>display_name</code></td><td>string</td><td><code>&quot;&quot;</code></td><td></td><td>The name under the icon. Empty means [application] name.</td></tr>
-<tr><td><code>version</code></td><td>string</td><td><code>&quot;&quot;</code></td><td></td><td>CFBundleShortVersionString: what a player is shown. Required to export.</td></tr>
+<tr><td><code>version</code></td><td>string</td><td><code>&quot;&quot;</code></td><td></td><td>CFBundleShortVersionString: what a player is shown. Empty takes [application] version; one of the two is required to export.</td></tr>
 <tr><td><code>build_number</code></td><td>string</td><td><code>&quot;&quot;</code></td><td></td><td>CFBundleVersion: what the store orders uploads by. Required to export.</td></tr>
 <tr><td><code>min_ios</code></td><td>string</td><td><code>&quot;15.0&quot;</code></td><td></td><td>MinimumOSVersion on iOS. A plist may not claim less than the binary was built for.</td></tr>
 <tr><td><code>min_macos</code></td><td>string</td><td><code>&quot;12.0&quot;</code></td><td></td><td>LSMinimumSystemVersion on macOS.</td></tr>
@@ -68,6 +68,7 @@ question as an old one is a second way to say it.
 <tbody>
 <tr><td><code>name</code></td><td>string</td><td><code>&quot;&quot;</code></td><td>host</td><td>The game&#x27;s name, used for its window title and its data directory.</td></tr>
 <tr><td><code>main_scene</code></td><td>string</td><td><code>&quot;&quot;</code></td><td>host</td><td>The scene a run opens with.</td></tr>
+<tr><td><code>version</code></td><td>string</td><td><code>&quot;&quot;</code></td><td></td><td>The game&#x27;s version, as a player is shown it: <code>1.4.0</code>. What <code>[apple] version</code> and <code>[android] version</code> take when they name none, and what a script reads as <code>settings::get(&quot;application/version&quot;)</code>.</td></tr>
 <tr><td><code>engine</code></td><td>string</td><td><code>&quot;&quot;</code></td><td></td><td>The Balaur build the project is made with, as <code>balaur --version</code> names it: a release (<code>v0.2.0-alpha.1</code>) or a nightly (<code>nightly-577592f</code>). Written when a project is made and by <code>balaur pin</code>; a run or an export on another build says so, and the Forge builds the project on it. Empty names none.</td></tr>
 <tr><td><code>asset_source</code></td><td>enum</td><td><code>&quot;embedded&quot;</code></td><td>host, on restart</td><td>Where a shipped game may read its bytes from. Only bites once packed; a dev run always reads the source tree.</td></tr>
 <tr><td><code>splash</code></td><td>string</td><td><code>&quot;&quot;</code></td><td>host, on restart</td><td>A project-relative picture shown over the first frames, on every target. Empty shows none.</td></tr>
@@ -484,6 +485,7 @@ question as an old one is a second way to say it.
 <thead><tr><th>key</th><th>type</th><th>default</th><th>notes</th><th>what it does</th></tr></thead>
 <tbody>
 <tr><td><code>compression</code></td><td>bool</td><td><code>true</code></td><td></td><td>Offer permessage-deflate on every connection; the server decides whether frames are compressed.</td></tr>
+<tr><td><code>handshake_timeout_seconds</code></td><td>float</td><td><code>10.0</code></td><td></td><td>Seconds a connection&#x27;s connect and upgrade may take before it fails with an error, when the call names none.</td></tr>
 </tbody>
 </table>
 

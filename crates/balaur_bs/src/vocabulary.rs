@@ -15,6 +15,8 @@ pub(crate) mod words {
         pub(crate) const COLOR: &str = "color";
         pub(crate) const VEC2: &str = "vec2";
         pub(crate) const VEC3: &str = "vec3";
+        pub(crate) const ASSERT: &str = "assert";
+        pub(crate) const ASSERT_EQ: &str = "assert_eq";
 
         pub(crate) fn constructor(name: &str) -> Option<(&'static str, usize)> {
             match name {

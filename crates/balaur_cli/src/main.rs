@@ -164,6 +164,13 @@ enum Command {
         /// is. Only an `--offscreen` run reads it.
         #[arg(long, value_name = "WIDTHxHEIGHT")]
         size: Option<String>,
+        /// Preview the game as a device: `iphone`, `android`, `ipad` or
+        /// `mac`. The window takes its size, unless `--size` says another
+        /// (wider than tall is the device held sideways), what its screen
+        /// covers is the safe area, and its notch, bars or window buttons
+        /// are drawn over the game.
+        #[arg(long, value_name = "NAME")]
+        device: Option<String>,
         /// Aim the current 3D camera at everything the scene draws, every
         /// frame: a picture of a model or a material nobody placed a camera for.
         #[arg(long)]
@@ -215,7 +222,7 @@ enum Command {
     },
     /// Run a project's own tests: every `tests/**/*.bs` is attached to a
     /// fresh node in a headless copy of the project and ticked; a logged
-    /// error or a script that traps fails it.
+    /// error, a failed `assert` or a script that traps fails it.
     Test {
         #[arg(default_value = ".")]
         path: PathBuf,
@@ -500,6 +507,7 @@ fn dispatch(command: Command) -> Result<()> {
             touch,
             shot,
             size,
+            device,
             frame,
             trace_digest,
             timings,
@@ -515,6 +523,7 @@ fn dispatch(command: Command) -> Result<()> {
             frames,
             shot,
             size,
+            device,
             frame,
             fixed_tick,
             watch,
@@ -650,6 +659,8 @@ struct RunOpts {
     shot: Option<PathBuf>,
     /// An offscreen run's framebuffer, `WIDTHxHEIGHT`, over the project's window size.
     size: Option<String>,
+    /// The device the run previews the game as, `--device`.
+    device: Option<String>,
     frame: bool,
     fixed_tick: bool,
     /// A run with no window follows its files only when asked.
@@ -735,6 +746,7 @@ fn run_project(opts: &RunOpts) -> Result<()> {
         frames,
         shot,
         size,
+        device,
         frame,
         fixed_tick,
         watch,
@@ -749,10 +761,7 @@ fn run_project(opts: &RunOpts) -> Result<()> {
     } = opts;
     let (display, frames) = (*display, *frames);
     // Parsed before the engine boots, so a typo fails in a millisecond.
-    let size = size
-        .as_deref()
-        .map(|text| offscreen_size(Some(text)))
-        .transpose()?;
+    let (size, device) = asked_screen(size.as_deref(), device.as_deref())?;
     engine_pin::say_if_other(path);
     let mut config = AppConfig::dev(path.to_string_lossy().as_ref());
     config.script_args.clone_from(args);
@@ -773,10 +782,12 @@ fn run_project(opts: &RunOpts) -> Result<()> {
         record_to(&app, out, path)?;
     }
     balaur::seed_device(&app);
+    quiet_without_window(&app, display);
     if *touch {
         pretend_touchscreen(&app);
     }
     balaur::timings::boot(keys::PROJECT, || app.load_project())?;
+    preview_device(&app, device, size);
     if *fixed_tick {
         app.set_fixed_dt(Some(balaur::fixed_dt()));
     }
@@ -842,6 +853,19 @@ fn run_project(opts: &RunOpts) -> Result<()> {
     Ok(())
 }
 
+fn quiet_without_window(app: &App, display: Display) {
+    if display != Display::Windowed || !cfg!(feature = "window") {
+        without_sound_device(app);
+    }
+}
+
+/// A run with no window opens no sound device; its sounds play out silently.
+pub(crate) fn without_sound_device(app: &App) {
+    #[cfg(feature = "audio")]
+    balaur::audio::without_device(&app.engine);
+    let _ = app;
+}
+
 /// End the process with the code a script quit with, once the run is over.
 fn exit_with(code: i32) {
     if code != 0 {
@@ -872,6 +896,46 @@ fn pretend_touchscreen(app: &balaur_core::App) {
         .resource::<balaur_core::tags::Tags>()
         .borrow_mut()
         .set_input_class(true);
+}
+
+/// A device the run previews the game as.
+type Previewed = &'static balaur_core::devices::Device;
+
+/// The framebuffer `--size` asks for, and the device `--device` does.
+type AskedScreen = (Option<(u32, u32)>, Option<Previewed>);
+
+/// What `--size` and `--device` ask for: the framebuffer, and the device the
+/// run previews the game as, or what `--device` could have named.
+fn asked_screen(size: Option<&str>, device: Option<&str>) -> Result<AskedScreen> {
+    let size = size.map(|text| offscreen_size(Some(text))).transpose()?;
+    let device = device
+        .map(|name| {
+            balaur_core::devices::Device::named(name).ok_or_else(|| {
+                anyhow::anyhow!(
+                    "--device {name}: not a device; one of {}",
+                    balaur_core::devices::Device::names()
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )
+            })
+        })
+        .transpose()?;
+    Ok((size, device))
+}
+
+/// Run as `device`, where one was asked for: the window its size, unless
+/// `--size` asked for another, and the facts and the drawing
+/// that follow the preview. After the project loads, whose `[window]` size it
+/// stands in for.
+fn preview_device(app: &balaur_core::App, device: Option<Previewed>, size: Option<(u32, u32)>) {
+    let Some(device) = device else {
+        return;
+    };
+    balaur_core::devices::preview(&app.engine, device);
+    let (width, height) = size.unwrap_or_else(|| (device.size[0] as u32, device.size[1] as u32));
+    for (key, length) in [("window/width", width), ("window/height", height)] {
+        balaur_core::settings::set(&app.engine, key, toml::Value::Integer(length.into()));
+    }
 }
 
 /// `WIDTHxHEIGHT` as the framebuffer to render offscreen into, or the
@@ -1079,90 +1143,4 @@ fn argv() -> Vec<std::ffi::OsString> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::joinable;
-    use std::path::{Path, PathBuf};
-
-    // The editor joins `<root>/project.toml` by hand, which a `\\?\` path
-    // cannot open: Windows stops normalising one, so `/` is not a separator.
-    #[test]
-    fn a_canonical_windows_path_is_made_joinable() {
-        assert_eq!(
-            joinable(Path::new(r"\\?\D:\a\balaur\examples\hello")),
-            PathBuf::from(r"D:\a\balaur\examples\hello")
-        );
-    }
-
-    #[test]
-    fn a_plain_path_is_left_alone() {
-        assert_eq!(
-            joinable(Path::new("/Users/x/balaur/examples/hello")),
-            PathBuf::from("/Users/x/balaur/examples/hello")
-        );
-    }
-
-    /// The functions a script on `app` is offered under `module`.
-    #[cfg(all(feature = "editor", any(feature = "bs", feature = "bs-jit")))]
-    fn offered(app: &balaur::App, module: &str) -> Vec<String> {
-        let prefix = format!("{module}::");
-        let mut found: Vec<String> = balaur::script_bs::BsHost::of(&app.engine)
-            .unwrap()
-            .api()
-            .functions
-            .into_iter()
-            .map(|function| function.key)
-            .filter(|key| key.starts_with(&prefix))
-            .collect();
-        found.sort();
-        found
-    }
-
-    // `run` and `play` boot the standard app alone; `edit`, `check`, `export`
-    // and `api` add this binary's own modules to it.
-    #[cfg(all(feature = "editor", any(feature = "bs", feature = "bs-jit")))]
-    #[test]
-    fn a_game_run_is_offered_none_of_the_editor_s_modules() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(
-            dir.path().join("project.toml"),
-            "[application]\nname = \"game\"\nmain_scene = \"main.toml\"\n",
-        )
-        .unwrap();
-        std::fs::write(dir.path().join("main.toml"), "").unwrap();
-        let boot = || {
-            balaur::standard_app(balaur::AppConfig::dev(
-                dir.path().to_string_lossy().as_ref(),
-            ))
-            .unwrap()
-        };
-        let game = boot();
-        let mut editor = boot();
-        balaur_plugin::load_all(&mut editor, &mut super::own_modules(dir.path(), None)).unwrap();
-        for module in ["debugger", "script", "project", "forge"] {
-            assert_eq!(
-                offered(&game, module),
-                [""; 0],
-                "a game is offered `{module}`"
-            );
-            assert!(
-                !offered(&editor, module).is_empty(),
-                "the editor lacks `{module}`"
-            );
-        }
-        assert_eq!(
-            offered(&game, "dependency"),
-            ["dependency::list", "dependency::of"]
-        );
-        assert_eq!(
-            offered(&editor, "dependency"),
-            [
-                "dependency::add_path",
-                "dependency::install",
-                "dependency::list",
-                "dependency::make_local",
-                "dependency::move_into",
-                "dependency::of",
-            ]
-        );
-    }
-}
+mod main_tests;

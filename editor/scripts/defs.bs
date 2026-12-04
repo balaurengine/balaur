@@ -72,7 +72,53 @@ pub const CHIP_SLEEP: str = "sleep";
 
 pub const CHIP_SAFE: str = "safe";
 
-pub const CHIP_RESOLUTION: str = "res";
+pub const CHIP_DEVICE: str = "device";
+/// The device words of a `viewport`'s `device`: none, or one to preview.
+pub const NO_DEVICE: str = "none";
+const IPHONE: str = "iphone";
+const ANDROID: str = "android";
+const IPAD: str = "ipad";
+const MAC: str = "mac";
+
+/// One way the Interface workspace previews the game's screen: the device
+/// its `viewport` is (none for the stage as it is), held upright or not.
+pub struct Preview {
+    internal device: str,
+    internal upright: bool,
+    internal label: str,
+}
+
+fn preview(device: str, upright: bool, label: str) -> Preview {
+    Preview { device: device, upright: upright, label: label }
+}
+
+/// The previews the device chip steps through, in order, the stage as it is first.
+pub fn previews() -> [Preview] {
+    [
+        preview(NO_DEVICE, false, "Any screen"),
+        preview(IPHONE, true, "iPhone"),
+        preview(IPHONE, false, "iPhone sideways"),
+        preview(ANDROID, true, "Android"),
+        preview(ANDROID, false, "Android sideways"),
+        preview(IPAD, true, "iPad"),
+        preview(IPAD, false, "iPad sideways"),
+        preview(MAC, false, "Mac window"),
+    ]
+}
+
+/// Which of `previews` the device chip is on, from the editor's `chip_state`.
+pub fn preview_index(chip_states: any) -> int {
+    let held = chip_states[WORKSPACE_UI][CHIP_DEVICE];
+    // Before the chip is first pressed the strip holds `false` for it.
+    let at = if held == nil || held.kind() != types::KIND_INT { 0 } else { held.as_int() };
+    if at < 0 || at >= previews().len() { 0 } else { at }
+}
+
+/// The preview the device chip is on.
+pub fn preview_of(chip_states: any) -> Preview {
+    let found = previews().get(preview_index(chip_states));
+    if found == nil { preview(NO_DEVICE, false, "Any screen") } else { found.unwrap() }
+}
 
 pub fn workspaces() -> [Workspace] {
     [
@@ -103,10 +149,15 @@ pub fn workspace_docks(id: str) -> any {
 
 fn docks(left: [str], bottom: [str], right: [str]) -> any {
     {
-        dock_fields::LEFT: { dock_fields::TABS: left, dock_fields::ACTIVE: left.get(0).or(""), dock_fields::SHUT: false },
-        dock_fields::BOTTOM: { dock_fields::TABS: bottom, dock_fields::ACTIVE: bottom.get(0).or(""), dock_fields::SHUT: false },
-        dock_fields::RIGHT: { dock_fields::TABS: right, dock_fields::ACTIVE: right.get(0).or(""), dock_fields::SHUT: false },
+        dock_fields::LEFT: { dock_fields::TABS: left, dock_fields::ACTIVE: first(left), dock_fields::SHUT: false },
+        dock_fields::BOTTOM: { dock_fields::TABS: bottom, dock_fields::ACTIVE: first(bottom), dock_fields::SHUT: false },
+        dock_fields::RIGHT: { dock_fields::TABS: right, dock_fields::ACTIVE: first(right), dock_fields::SHUT: false },
     }
+}
+
+// The tab a dock brings forward: its first, "" for none.
+fn first(tabs: [str]) -> str {
+    if tabs.len() > 0 { tabs[0] } else { "" }
 }
 
 pub fn workspace_name(id: str) -> str {
@@ -178,7 +229,7 @@ pub fn chips(workspace: str) -> [Chip] {
     } else if workspace == tabs::PHYSICS {
         [chip(CHIP_COLLIDERS, "Show colliders", true), chip(CHIP_SLEEP, "Sleep bodies")]
     } else if workspace == tabs::UI {
-        [chip(CHIP_SAFE, "Safe area", true), chip(CHIP_RESOLUTION, "1920 × 1080", false)]
+        [chip(CHIP_SAFE, "Safe area", true), chip(CHIP_DEVICE, "Any screen")]
     } else {
         []
     }

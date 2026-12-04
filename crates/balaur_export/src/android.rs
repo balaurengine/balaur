@@ -76,7 +76,8 @@ pub(crate) struct AndroidConfig {
     pub application_id: String,
     /// The name under the icon; `[application] name` when empty.
     pub display_name: String,
-    /// `versionName`: what a player is shown. Required.
+    /// `versionName`: what a player is shown. Required; `[application]
+    /// version` when empty.
     pub version: String,
     /// `versionCode`: what Play orders updates by, and the only one it reads.
     /// Required; 0 is unset.
@@ -177,6 +178,10 @@ impl AndroidConfig {
             project: project.to_path_buf(),
             ..crate::config::table_of(manifest, words::targets::ANDROID, project)?
         })
+        .map(|mut config: Self| {
+            config.version = crate::config::version_or_application(config.version, manifest);
+            config
+        })
     }
 
     /// Drop the ABIs this game does not ship from an exported layout, after
@@ -244,7 +249,7 @@ impl AndroidConfig {
         check_identifier(id)?;
         anyhow::ensure!(
             !self.version.is_empty(),
-            "[android] version is not set: the version a player sees, e.g. version = \"1.0.0\""
+            "[android] version is not set, nor [application] version: the version a player sees, e.g. version = \"1.0.0\""
         );
         anyhow::ensure!(
             self.version_code > 0,

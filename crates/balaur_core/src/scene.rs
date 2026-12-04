@@ -837,6 +837,13 @@ fn named_child(world: &World, parent: Entity, name: &str) -> Option<Entity> {
     }
 }
 
+/// A node's path from the top, `/Ui/Bar`, which [`find_node`] reads from anywhere.
+pub fn rooted_path(world: &World, entity: Entity) -> String {
+    let path = node_path(world, entity);
+    path.find('/')
+        .map_or_else(|| "/".to_owned(), |first| path[first..].to_owned())
+}
+
 /// Absolute path of a node from the root, for debugging and editor display.
 pub fn node_path(world: &World, entity: Entity) -> String {
     let mut segments = Vec::new();

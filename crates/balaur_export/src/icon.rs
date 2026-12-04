@@ -47,7 +47,7 @@ impl Icons {
     pub(crate) fn load(project: &Path, manifest: &toml::Table) -> Result<Option<Self>> {
         let named = |key: &str| {
             manifest
-                .get("application")
+                .get(keys::APPLICATION)
                 .and_then(|a| a.get(key))
                 .and_then(toml::Value::as_str)
                 .filter(|path| !path.trim().is_empty())

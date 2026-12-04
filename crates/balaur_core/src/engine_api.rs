@@ -364,6 +364,30 @@ pub const KERNEL_OPS: [&[EngineOp]; 4] = [
             call: memory,
         },
         EngineOp {
+            module: words::modules::ENGINE,
+            name: "frame_stats",
+            effect: Effect::Reads,
+            call: frame_stats,
+        },
+        EngineOp {
+            module: words::modules::ENGINE,
+            name: "boot_phases",
+            effect: Effect::Reads,
+            call: boot_phases,
+        },
+        EngineOp {
+            module: words::modules::ENGINE,
+            name: "device",
+            effect: Effect::Reads,
+            call: device,
+        },
+        EngineOp {
+            module: words::modules::ENGINE,
+            name: keys::BUILD,
+            effect: Effect::Reads,
+            call: build,
+        },
+        EngineOp {
             module: words::modules::SCENE,
             name: "node_count",
             effect: Effect::Reads,
@@ -914,10 +938,14 @@ fn args(eng: &Engine, _: &[Value]) -> Result<Value> {
 ///
 /// A host may point it at another project's: the editor answers a game it
 /// plays with the game's own folder, so both runs share saves and a device id.
+///
+/// A recording keeps the answer and its replay answers the same, so a replay
+/// run from another folder sees the path the recorded run saw.
 fn user_data_dir(eng: &Engine, _: &[Value]) -> Result<Value> {
-    let dir = data_home(eng);
-    crate::files::backend(eng).mkdir(&dir)?;
-    Ok(Value::Str(dir.to_string_lossy().into_owned()))
+    let own = data_home(eng);
+    let dir = crate::outside::data_directory(eng, || own.to_string_lossy().into_owned());
+    crate::files::backend(eng).mkdir(std::path::Path::new(&dir))?;
+    Ok(Value::Str(dir))
 }
 
 /// The same directory, for a plugin that keeps a file there: input
@@ -1116,6 +1144,22 @@ fn memory(_eng: &Engine, _: &[Value]) -> Result<Value> {
     Ok(crate::timings::memory_table())
 }
 
+fn frame_stats(eng: &Engine, _: &[Value]) -> Result<Value> {
+    Ok(crate::frame_stats::take(eng))
+}
+
+fn boot_phases(_eng: &Engine, _: &[Value]) -> Result<Value> {
+    Ok(crate::timings::boot_table())
+}
+
+fn device(_eng: &Engine, _: &[Value]) -> Result<Value> {
+    Ok(crate::hardware::table())
+}
+
+fn build(eng: &Engine, _: &[Value]) -> Result<Value> {
+    Ok(crate::build_info::table(eng))
+}
+
 fn node_count(eng: &Engine, _: &[Value]) -> Result<Value> {
     Ok(Value::Int(i64::from(eng.world().len())))
 }
@@ -1135,7 +1179,7 @@ fn component_properties(eng: &Engine, args: &[Value]) -> Result<Value> {
     };
     let params = match args.get(1) {
         None | Some(Value::Nil) => None,
-        Some(value) => Some(crate::node_api::to_toml(value)?),
+        Some(value) => Some(crate::node_api::to_toml_in(eng, value)?),
     };
     crate::components::refuse_unknown_keys(eng, name, params.as_ref())?;
     let full = crate::components::properties(eng, &schema, params.as_ref())?;

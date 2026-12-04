@@ -126,3 +126,20 @@ fn restore(eng: &Engine, value: &serde_json::Value) {
         Err(e) => tracing::error!(error = %e, "replaying the audio device"),
     }
 }
+
+/// A device that will not open is the machine's, not one app's: said once a
+/// process, however many apps a test binary boots.
+pub(crate) fn say_disabled(err: &dyn std::fmt::Display) {
+    static SAID: std::sync::Once = std::sync::Once::new();
+    SAID.call_once(|| tracing::warn!("audio disabled: {err}"));
+}
+
+/// Open no output device in this app: a run with no window. Its sounds still
+/// play out on the fixed step, silently, as on a machine with no device.
+pub fn without_device(eng: &Engine) {
+    let state = eng.resource::<AudioState>();
+    let mut state = state.borrow_mut();
+    state.access = crate::Access::Withheld;
+    state.opening = None;
+    state.device = None;
+}

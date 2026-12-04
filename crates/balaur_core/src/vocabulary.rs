@@ -128,10 +128,10 @@ pub(crate) mod words {
         pub(crate) const PAUSABLE: &str = "pausable";
     }
 
-    pub(crate) mod titlebars {
-        pub(crate) const OVERLAY: &str = "overlay";
-        pub(crate) const SYSTEM: &str = "system";
-        pub(crate) const UNIFIED: &str = "unified";
+    pub mod titlebars {
+        pub const OVERLAY: &str = "overlay";
+        pub const SYSTEM: &str = "system";
+        pub const UNIFIED: &str = "unified";
     }
 
     pub(crate) mod window_modes {
@@ -196,6 +196,8 @@ pub(crate) mod words {
 
 #[allow(dead_code, reason = "a word's only reader may sit behind a feature")]
 pub(crate) mod keys {
+    /// The manifest's `[build]` section an export stamps, and `engine::build`.
+    pub(crate) const BUILD: &str = "build";
     /// `fs.write`'s option for a cache's file, written unsynced.
     pub(crate) const CACHED: &str = "cached";
     /// An `assets.types` entry's name, and whether a schema describes it.

@@ -1,3 +1,4 @@
+mod assertions;
 mod asyncs;
 mod batch;
 mod call;
@@ -136,6 +137,7 @@ pub(crate) struct Builtins {
     pub parse_f64: u32,
     pub script_of: u32,
     pub math: HashMap<&'static str, (u32, usize)>,
+    pub fail: u32,
     pub dbg_probe: u32,
 }
 
@@ -468,7 +470,8 @@ fn layout(prog: &Program, options: &Options) -> R<Gen> {
         .enumerate()
         .map(|(slot, (name, arity))| (*name, (base + 7 + slot as u32, *arity)))
         .collect();
-    let dbg = base + 7 + MATH.len() as u32;
+    let fail = base + 7 + MATH.len() as u32;
+    let dbg = fail + 1;
     let pick = |k: u32| if debug { dbg + k } else { u32::MAX };
     let imp = Builtins {
         fmt_f64: base,
@@ -479,6 +482,7 @@ fn layout(prog: &Program, options: &Options) -> R<Gen> {
         parse_f64: base + 5,
         script_of: base + 6,
         math,
+        fail,
         dbg_probe: pick(0),
     };
     let mut idx = dbg + u32::from(debug);
@@ -674,6 +678,7 @@ fn imports(
             vec![F64],
         )
     }));
+    builtins.push((words::FAIL.into(), vec![I32, I32, I32], vec![]));
     if debug {
         builtins.push((words::DBG_PROBE.into(), vec![I32], vec![]));
     }

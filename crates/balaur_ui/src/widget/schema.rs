@@ -344,7 +344,8 @@ fn egui(widget: &mut WidgetFields) -> &mut EguiOptions {
     Arc::make_mut(&mut widget.egui)
 }
 
-/// Which of the four edges a `safe_area` names, in `EDGES` order.
+/// Which of the four edges a `safe_area` or a `safe_padding` names, in
+/// `EDGES` order.
 fn edges(named: &[Edge]) -> [bool; 4] {
     let mut out = [false; 4];
     for (slot, edge) in out.iter_mut().zip(w::EDGES) {
@@ -426,6 +427,9 @@ cache_fields! {
         k::ROTATION => widget.rotation = asked.rotation;
         k::ROTATION_Y => widget.rotation_y = asked.rotation_y;
         k::SAFE_AREA => widget.safe_area = edges(&asked.safe_area);
+        k::SAFE_PADDING => widget.safe_padding = edges(&asked.safe_padding);
+        k::DEVICE => widget.device = balaur_core::devices::Device::named(&asked.device.0);
+        k::DEVICE_TITLEBAR => widget.device_titlebar = balaur_core::project::Titlebar::parse(&asked.device_titlebar.0);
         k::MOVABLE => egui(widget).movable = asked.movable;
         k::CONSTRAIN => egui(widget).constrain = asked.constrain;
         k::DRAGS_WINDOW => widget.drags_window = asked.drags_window;
@@ -457,6 +461,7 @@ cache_fields! {
         k::TOOLTIP => widget.tooltip = asked.tooltip.clone();
         k::TOOLTIP_KEY => widget.tooltip_key = asked.tooltip_key.clone();
         k::INTERACTIVE => widget.pointer_through = !asked.interactive;
+        k::WHEEL_THROUGH => widget.wheel_through = asked.wheel_through;
         k::ON_TOP => widget.on_top = asked.on_top;
         k::ANNOUNCE => widget.announce = asked.announce;
         k::FOCUSABLE => widget.focusable = asked.focusable;

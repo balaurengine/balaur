@@ -467,10 +467,12 @@ pub(crate) fn toml_parse(_: &Engine, args: &[Value]) -> Result<Value> {
     }
 }
 
-pub(crate) fn toml_encode(_: &Engine, args: &[Value]) -> Result<Value> {
+// A node is encoded as its path from the top of the tree, as a scene file
+// names one.
+pub(crate) fn toml_encode(eng: &Engine, args: &[Value]) -> Result<Value> {
     let value = args.first().ok_or_else(|| anyhow!("nothing to encode"))?;
-    Ok(Value::Str(toml::to_string(&crate::node_api::to_toml(
-        value,
+    Ok(Value::Str(toml::to_string(&crate::node_api::to_toml_in(
+        eng, value,
     )?)?))
 }
 
@@ -480,12 +482,12 @@ pub(crate) fn toml_encode(_: &Engine, args: &[Value]) -> Result<Value> {
 /// `toml::to_string` builds a document from a value and so has neither to
 /// keep, which is why an editor saving through `encode` loses a hand-written
 /// file's comments. This edits the document instead.
-pub(crate) fn toml_patch(_: &Engine, args: &[Value]) -> Result<Value> {
+pub(crate) fn toml_patch(eng: &Engine, args: &[Value]) -> Result<Value> {
     let existing = text(args, 0)?;
     let value = args
         .get(1)
         .ok_or_else(|| anyhow!("nothing to write into the document"))?;
-    let toml::Value::Table(table) = crate::node_api::to_toml(value)? else {
+    let toml::Value::Table(table) = crate::node_api::to_toml_in(eng, value)? else {
         bail!("toml.patch writes a table over a document");
     };
     let before: toml::Table = toml::from_str(existing).context("parsing the document")?;

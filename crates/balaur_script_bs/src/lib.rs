@@ -199,7 +199,7 @@ fn write_at(
     } else if let Some(text) = args.text(1) {
         Given::Text(text)
     } else {
-        let value = balaur_core::node_api::to_toml(&convert::neutral_at(args, 1))?;
+        let value = balaur_core::node_api::to_toml_in(eng, &convert::neutral_at(args, 1))?;
         return balaur_core::components::set_property_placed(
             eng,
             entity,

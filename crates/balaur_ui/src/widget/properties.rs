@@ -148,6 +148,10 @@ words! {
     Overflow = w::overflow::ALL;
     /// What `width` and `height` measure.
     Sizing = w::sizing::ALL;
+    /// The device a `viewport` previews.
+    Device = w::devices::ALL;
+    /// The title bar a previewed Mac draws.
+    DeviceTitlebar = w::devices::TITLEBARS;
     /// One kind of containment.
     Containment = w::contain::ALL;
     /// Which way a scroll moves.
@@ -350,6 +354,15 @@ pub(crate) struct WidgetProperties {
     /// The edges this root keeps clear of what a notch, a status bar or a home bar covers. A `fill` root's own colour still reaches the edge, and one with no children is a backdrop and reaches it whole
     #[property(flags, default = vec![Edge::new(w::LEFT), Edge::new(w::TOP), Edge::new(w::RIGHT), Edge::new(w::BOTTOM)], group = "placement")]
     pub(crate) safe_area: Vec<Edge>,
+    /// The edges where this widget's box reaches under what a notch, a status bar, a home bar or a Mac window's buttons cover, and its content is padded clear of it, as CSS's `padding: env(safe-area-inset-top)`: a bar's colour runs to the edge of the display with its buttons in the safe area. The padding is only what covers the box where it stands, so a bar beside a sidebar keeps none on the sidebar's side, and a stated size grows by it. Under a Mac's see-through title bar a box as tall as the bar keeps its content beside the window's buttons where it fits, and below the bar where it does not. Under a root that keeps clear itself (`safe_area`) nothing is covered, and a scroll or a stack pads what it holds, which scrolls under the inset and comes to rest clear of it
+    #[property(flags, group = "placement")]
+    pub(crate) safe_padding: Vec<Edge>,
+    /// On a `viewport`, the device what sits in it is previewed as: what sits in it keeps clear of that device's notch, bars or window buttons as it would there, held the way the viewport is, and the device's shape is drawn over it
+    #[property(default = Device::new(w::devices::NONE), group = "placement")]
+    pub(crate) device: Device,
+    /// On a `viewport` previewing a Mac, the title bar the game in it asks for, as its `[window] titlebar` says: empty for the running window's own
+    #[property(group = "placement")]
+    pub(crate) device_titlebar: DeviceTitlebar,
     /// Let a drag move this root and write its `x` and `y`: a `window` by its title bar, any other root by its whole box where no child takes the press
     #[property(group = "placement")]
     pub(crate) movable: bool,
@@ -452,6 +465,9 @@ pub(crate) struct WidgetProperties {
     /// Off, the pointer passes through to the scene: the widget is drawn, never hovered or clicked, and `ui.wants_pointer()` stays false over it. A button, picture, label, checkbox or switch senses no click of its own and is no focus stop, so a click on it is the widget's under it: a card's picture is pressed as the card. A full-screen container over the world wants this
     #[property(default = true, group = "events")]
     pub(crate) interactive: bool,
+    /// On a `view`, the wheel over it also scrolls the page it sits in: its `view_pointer` still says the turn. Off, the view takes the wheel and the page holds still; a map not yet zooming turns it on
+    #[property(group = "events")]
+    pub(crate) wheel_through: bool,
     /// Let focus land here. A widget nothing can activate is never focused whatever this says; set it false to skip one that could be
     #[property(default = true, group = "events")]
     pub(crate) focusable: bool,

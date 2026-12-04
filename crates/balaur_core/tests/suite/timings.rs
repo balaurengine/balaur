@@ -414,3 +414,52 @@ fn the_json_summary_names_a_spike_and_what_it_cost() {
         "{json}"
     );
 }
+
+#[test]
+fn a_script_reads_the_boot_by_phase_in_the_order_it_ran() {
+    on_its_own_thread(|| {
+        balaur_core::timings::note_boot("engine", Duration::from_millis(3));
+        balaur_core::timings::note_boot("project", Duration::from_millis(5));
+        balaur_core::timings::note_boot("engine", Duration::from_millis(1));
+        let balaur_script::Value::List(phases) = balaur_core::timings::boot_table() else {
+            panic!("the boot is a list");
+        };
+        let read: Vec<(String, f64)> = phases
+            .into_iter()
+            .map(|phase| match phase {
+                balaur_script::Value::Map(fields) => match fields.as_slice() {
+                    [
+                        (_, balaur_script::Value::Str(name)),
+                        (_, balaur_script::Value::Num(seconds)),
+                    ] => (name.clone(), *seconds),
+                    other => panic!("a phase is a name and its seconds, got {other:?}"),
+                },
+                other => panic!("a phase is a record, got {}", other.type_name()),
+            })
+            .collect();
+        assert_eq!(
+            read,
+            [
+                ("engine".to_string(), 0.004),
+                ("project".to_string(), 0.005)
+            ]
+        );
+    });
+}
+
+#[test]
+fn the_machine_says_its_cores_and_memory_where_its_os_does() {
+    let machine = balaur_core::hardware::current();
+    assert_eq!(machine.arch, std::env::consts::ARCH);
+    if cfg!(any(target_os = "macos", target_os = "linux", windows)) {
+        assert!(machine.cores.is_some_and(|n| n >= 1), "{machine:?}");
+        assert!(
+            machine.memory.is_some_and(|bytes| bytes > 1 << 28),
+            "{machine:?}"
+        );
+    }
+    if cfg!(any(target_os = "macos", windows)) {
+        assert!(machine.os_version.is_some(), "{machine:?}");
+        assert!(machine.model.is_some(), "{machine:?}");
+    }
+}

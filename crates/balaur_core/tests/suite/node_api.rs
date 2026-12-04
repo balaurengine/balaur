@@ -721,3 +721,28 @@ fn a_sibling_moves_to_the_index_it_is_given() {
         "and the one between reads its new place"
     );
 }
+
+// A node handed as component data is written as its path from the top of
+// the tree, which finds it again from anywhere; plain data refuses one.
+#[test]
+fn a_node_given_as_component_data_is_its_path_from_the_top() {
+    let app = app();
+    let bar = spawn(&app, "Bar");
+    let Value::Node(id) = bar else { unreachable!() };
+    let entity = balaur_core::entity_of(balaur_script::NodeId(id)).unwrap();
+    let mast = balaur_core::scene::spawn_node(&mut app.engine.world_mut(), "Mast", entity);
+    let given = Value::Map(vec![(
+        "node".into(),
+        Value::Node(balaur_core::node_id_of(mast).0),
+    )]);
+    let table = balaur_core::node_api::to_toml_in(&app.engine, &given).unwrap();
+    let path = table["node"].as_str().unwrap();
+    assert_eq!(path, "/Bar/Mast");
+    let other = balaur_core::scene::spawn_node(&mut app.engine.world_mut(), "Other", entity);
+    let world = app.engine.world();
+    assert_eq!(
+        balaur_core::scene::find_node(&world, other, path),
+        Some(mast)
+    );
+    assert!(balaur_core::node_api::to_toml(&given).is_err());
+}

@@ -10,4 +10,5 @@ mod icons;
 mod mac;
 mod pack_size;
 mod runtime;
+mod settings;
 mod steam;

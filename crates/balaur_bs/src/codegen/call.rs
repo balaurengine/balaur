@@ -129,6 +129,9 @@ impl FnGen<'_> {
         if let Some(f) = self.lookup(name) {
             return self.call_value(&f, args, pos, name);
         }
+        if let Some(ty) = self.assertion(name, args, pos)? {
+            return Ok(ty);
+        }
         if self.prelude
             && name.starts_with("__")
             && let Some(ty) = self.intrinsic(name, args, pos)?

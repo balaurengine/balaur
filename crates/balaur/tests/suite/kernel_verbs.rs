@@ -465,3 +465,69 @@ impl Probe {
     assert_eq!(field(&app, "whole"), field(&app, "summer"));
     assert!(matches!(field(&app, "now"), Some(Value::Int(_))));
 }
+
+#[test]
+fn a_script_reads_the_frames_since_its_last_read_and_the_machine_it_runs_on() {
+    let (_dir, mut app) = booted(
+        r"pub class Probe {
+    node: Node,
+    frame: int,
+    frames: int,
+    again: int,
+    buckets: int,
+    bounds: int,
+    arch: str,
+    version: str,
+    cost: float,
+}
+impl Probe {
+    pub fn init() {
+        engine::frame_stats();
+        self.arch = engine::device().arch;
+        self.version = engine::build().version;
+    }
+    pub fn update(dt: float) {
+        self.frame += 1;
+        if self.frame == 5 {
+            let stats = engine::frame_stats().unwrap();
+            self.frames = stats.frames;
+            self.buckets = stats.buckets.len();
+            self.bounds = stats.bounds.len();
+            self.again = engine::frame_stats().unwrap().frames;
+            self.cost = engine::timings().unwrap().cost;
+        }
+    }
+}
+",
+        "",
+        &[],
+    );
+    for _ in 0..5 {
+        app.tick(DEFAULT_FIXED_DT);
+    }
+    assert_eq!(
+        field(&app, "frames"),
+        Some(Value::Int(4)),
+        "four ticks ended since init"
+    );
+    assert_eq!(
+        field(&app, "again"),
+        Some(Value::Int(0)),
+        "a read starts the count over"
+    );
+    assert_eq!(field(&app, "buckets"), Some(Value::Int(8)));
+    assert_eq!(field(&app, "bounds"), Some(Value::Int(7)));
+    assert!(
+        matches!(field(&app, "cost"), Some(Value::Num(cost)) if cost > 0.0),
+        "the tick before was filed whole: {:?}",
+        field(&app, "cost")
+    );
+    assert_eq!(
+        field(&app, "arch"),
+        Some(Value::text(std::env::consts::ARCH))
+    );
+    assert_eq!(
+        field(&app, "version"),
+        Some(Value::text(balaur_core::build_info::ENGINE_VERSION))
+    );
+}

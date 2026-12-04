@@ -33,7 +33,7 @@ fn a_pack_from_another_compiler_names_both_compilers() {
         panic!("a pack of another compiler's units loaded");
     };
     let refused = format!("{refused:#}");
-    let said: Vec<String> = balaur_core::logbuf::recent(500)
+    let said: Vec<String> = balaur_core::logbuf::heard()
         .into_iter()
         .filter(|e| e.level == "error")
         .map(|e| e.message)

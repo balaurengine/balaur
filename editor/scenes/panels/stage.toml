@@ -12,7 +12,7 @@ absolute = true
 inset = [0.0, 0.0, 0.0, 0.0]
 interactive = false
 
-# The safe-area inset and the 16:9 frame, dashed over the picture.
+# The safe-area inset, dashed over the picture.
 [[nodes]]
 id = "safe"
 name = "Safe"
@@ -23,17 +23,6 @@ kind = "panel"
 role = "mark_safe"
 absolute = true
 inset = [34.0, 34.0, 34.0, 34.0]
-interactive = false
-
-[[nodes]]
-id = "resolution"
-name = "Resolution"
-parent = "chrome"
-visible = false
-[nodes.widget]
-kind = "panel"
-role = "mark_resolution"
-absolute = true
 interactive = false
 
 # Drags sideways rather than painting its last chip over whatever sits beside

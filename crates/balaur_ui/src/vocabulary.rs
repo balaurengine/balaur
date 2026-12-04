@@ -315,6 +315,17 @@ pub(crate) mod words {
         pub(crate) const ALL: &[&str] = &[BORDER, CONTENT];
     }
 
+    /// The devices a `viewport` previews what sits in it as, and `none`.
+    pub(crate) mod devices {
+        use balaur_core::devices as d;
+        use balaur_core::project::titlebars as t;
+        pub(crate) const NONE: &str = "none";
+        pub(crate) const ALL: &[&str] = &[NONE, d::IPHONE, d::ANDROID, d::IPAD, d::MAC];
+        /// A previewed Mac's title bar: empty for the window's own `[window]
+        /// titlebar`, else one of its words.
+        pub(crate) const TITLEBARS: &[&str] = &["", t::SYSTEM, t::OVERLAY, t::UNIFIED];
+    }
+
     /// Which way a subtree runs: `auto` takes its parent's, and the UI's at
     /// a root, which is mirrored in a locale written right to left.
     pub(crate) mod direction {
@@ -562,6 +573,8 @@ pub(crate) mod keys {
     /// what is behind it, which must keep its clicks.
     pub(crate) const INTERACTIVE: &str = "interactive";
     pub(crate) const ON_TOP: &str = "on_top";
+    /// Whether a view leaves the wheel to what it scrolls in.
+    pub(crate) const WHEEL_THROUGH: &str = "wheel_through";
     pub(crate) const ANNOUNCE: &str = "announce";
     pub(crate) const ENABLED: &str = "enabled";
     pub(crate) const ROLE: &str = "role";
@@ -646,6 +659,9 @@ pub(crate) mod keys {
     pub(crate) const WIDTHS: &str = "widths";
     pub(crate) const SORT: &str = "sort";
     pub(crate) const SAFE_AREA: &str = "safe_area";
+    pub(crate) const SAFE_PADDING: &str = "safe_padding";
+    pub(crate) const DEVICE: &str = "device";
+    pub(crate) const DEVICE_TITLEBAR: &str = "device_titlebar";
     pub(crate) const WARNING_COLOR: &str = "warning_color";
     pub(crate) const WIDTH: &str = "width";
     pub(crate) const X: &str = "x";

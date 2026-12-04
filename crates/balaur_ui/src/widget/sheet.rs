@@ -76,7 +76,7 @@ pub(crate) fn sheet(
     // the home bar cover: the sheet's plate reaches the foot, its rows stop
     // above the bar.
     let edge = at.edge_to_edge;
-    let safe = crate::widget::layer::inside_safe_area(&at.facts, edge, [true; 4]);
+    let safe = at.cover.safe(edge, [true; 4]);
     let (notch, foot) = (
         (safe.top() - edge.top()).max(0.0),
         (edge.bottom() - safe.bottom()).max(0.0),

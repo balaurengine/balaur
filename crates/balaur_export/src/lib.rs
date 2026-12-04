@@ -101,6 +101,12 @@ pub struct Options<'a> {
     /// `steam_appid.txt` beside the game, so it starts without the Steam
     /// client. Needs `steam`.
     pub dev: bool,
+    /// Settings this export writes into its own manifest over the project's,
+    /// by path (`gamend/url`), as [`parse_setting`] reads `--set`.
+    pub settings: Vec<(String, toml::Value)>,
+    /// The scene this export opens with in place of `[application]
+    /// main_scene`, as `balaur run --scene` opens one.
+    pub scene: Option<String>,
     /// Where runtimes are looked for, most specific first.
     pub runtime_roots: Vec<PathBuf>,
     /// Modules to register before compiling, for a project whose scripts
@@ -298,6 +304,58 @@ fn bake_tags(pack: &mut balaur::Pack, own: &[String]) -> Result<()> {
     Ok(())
 }
 
+/// `KEY=VALUE` as `--set` takes it: a setting's path, and a TOML value, or
+/// the text itself where it is not one (`gamend/url=http://localhost:4020`).
+///
+/// # Errors
+/// When there is no `=`, or the path is empty.
+pub fn parse_setting(text: &str) -> Result<(String, toml::Value)> {
+    let (path, value) = text.split_once('=').with_context(|| {
+        format!("`{text}` is not KEY=VALUE, e.g. gamend/url=http://localhost:4020")
+    })?;
+    let path = path.trim();
+    anyhow::ensure!(
+        path.split('/').all(|part| !part.is_empty()),
+        "`{path}` is not a setting's path: a table and a key, e.g. gamend/url"
+    );
+    let value = toml::from_str::<toml::Table>(&format!("v = {value}"))
+        .ok()
+        .and_then(|mut table| table.remove("v"))
+        .unwrap_or_else(|| toml::Value::String(value.to_string()));
+    Ok((path.to_string(), value))
+}
+
+/// The manifest text with this export's own settings and scene written over it.
+fn edited(source: &str, opts: &Options<'_>) -> Result<String> {
+    let scene = opts
+        .scene
+        .as_deref()
+        .map(|scene| (vocabulary::keys::MAIN_SCENE, toml::Value::from(scene)));
+    let settings = opts
+        .settings
+        .iter()
+        .map(|(path, value)| (path.as_str(), value));
+    let mut text = source.to_string();
+    for (path, value) in settings.chain(scene.as_ref().map(|(path, value)| (*path, value))) {
+        text = balaur::settings::patch(&text, path, value)
+            .with_context(|| format!("setting {path} in the export's manifest"))?;
+    }
+    Ok(text)
+}
+
+/// Write the target this export builds for into the pack's manifest as
+/// `[build] target`, what `engine::build` answers. A bare pack has none.
+fn bake_target(pack: &mut balaur::Pack, target: Option<&str>) -> Result<()> {
+    let Some(target) = target else {
+        return Ok(());
+    };
+    let name = toml::Value::String(target.to_string());
+    pack.manifest =
+        balaur::settings::patch(&pack.manifest, balaur::build_info::BUILT_TARGET, &name)
+            .context("stamping the pack's manifest with its target")?;
+    Ok(())
+}
+
 /// The project's pack, of the scripts its target answers to, and what that
 /// is (the target's tags and the project's own), which picks its assets too.
 fn packed(
@@ -305,12 +363,14 @@ fn packed(
     extra: balaur::ExtraPlugins<'_>,
     web: bool,
 ) -> Result<(balaur::Pack, balaur::packing::Variants)> {
-    let source = config::manifest_text(&opts.path).unwrap_or_default();
+    let source = edited(&config::manifest_text(&opts.path).unwrap_or_default(), opts)?;
     let tags = config::tags_for(&source, opts.target.as_deref())?;
     let declared =
         toml::from_str(&source).map_or_else(|_| Vec::new(), |doc| balaur::tags::declared_in(&doc));
     let variants = balaur::packing::Variants { tags, declared };
-    let pack = balaur::build_pack_for(&opts.path, opts.keep_sources, extra, web, Some(&variants))?;
+    let mut pack =
+        balaur::build_pack_for(&opts.path, opts.keep_sources, extra, web, Some(&variants))?;
+    pack.manifest = edited(&pack.manifest, opts)?;
     Ok((pack, variants))
 }
 
@@ -446,7 +506,11 @@ pub fn export(opts: &Options<'_>) -> Result<()> {
     let (mut pack, variants) = packed(opts, &mut extra, web)?;
     // One read, resolved for the target: `[override.android.export]` is
     // folded onto `[export]` before any of these three is parsed.
-    let manifest = config::manifest_for(&opts.path, target)?;
+    let manifest = config::resolved(
+        &edited(&config::manifest_text(&opts.path).unwrap_or_default(), opts)?,
+        target,
+        &opts.path,
+    )?;
     let mut apple = AppleConfig::from_manifest(&manifest, &opts.path)?;
     apple.app_store = opts.app_store;
     store_build_allowed(opts, &apple)?;
@@ -461,6 +525,7 @@ pub fn export(opts: &Options<'_>) -> Result<()> {
     let (title, icons) = presented(opts, &manifest)?;
     fold_variants(&mut pack, &variants);
     bake_tags(&mut pack, &config.tags)?;
+    bake_target(&mut pack, target)?;
     prepare(&mut pack, &config, &manifest, &android)?;
     if opts.dry_run {
         return Ok(());
@@ -933,7 +998,26 @@ fn find_runtime(target: &str, roots: &[PathBuf]) -> Result<PathBuf> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Options, TARGETS, find_runtime, runtime_installed, split_variant};
+    use super::{Options, TARGETS, bake_target, find_runtime, runtime_installed, split_variant};
+
+    #[test]
+    fn an_export_stamps_its_target_where_the_runtime_reads_it() {
+        let mut pack = balaur::Pack {
+            manifest: "[application]\nname = \"t\"\n".into(),
+            ..balaur::Pack::default()
+        };
+        bake_target(&mut pack, None).unwrap();
+        assert!(!pack.manifest.contains("[build]"), "{}", pack.manifest);
+        bake_target(&mut pack, Some("macos-universal")).unwrap();
+        let doc: toml::value::Table = toml::from_str(&pack.manifest).unwrap();
+        let app = balaur::App::new(balaur::AppConfig::bare(".")).unwrap();
+        app.engine
+            .insert_resource(balaur::settings::SettingsValues(doc));
+        assert_eq!(
+            balaur::build_info::export_target(&app.engine).as_deref(),
+            Some("macos-universal")
+        );
+    }
 
     #[test]
     fn a_template_variant_is_found_by_its_own_name() {

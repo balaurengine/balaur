@@ -117,6 +117,9 @@ pub struct SocketOptions {
     pub compression: bool,
     /// Extra headers on the upgrade request — an `Authorization`, a cookie.
     pub headers: Vec<(String, String)>,
+    /// Seconds the connect and the upgrade may take together before the
+    /// connection fails with an `error`.
+    pub handshake_timeout: f64,
 }
 
 impl Default for SocketOptions {
@@ -124,26 +127,35 @@ impl Default for SocketOptions {
         Self {
             compression: true,
             headers: Vec::new(),
+            handshake_timeout: WebsocketConfig::default().handshake_timeout,
         }
     }
 }
+
+/// The seconds a handshake timeout may name.
+const HANDSHAKE_SECONDS: std::ops::RangeInclusive<f64> = 0.1..=600.0;
 
 /// Project-wide defaults, the `[websocket]` table of `project.toml`:
 ///
 /// ```toml
 /// [websocket]
 /// compression = true   # offer permessage-deflate on every connection
+/// handshake_timeout_seconds = 10.0
 /// ```
 ///
 /// A call's own options override these.
 #[derive(Clone, Debug)]
 pub struct WebsocketConfig {
     pub compression: bool,
+    pub handshake_timeout: f64,
 }
 
 impl Default for WebsocketConfig {
     fn default() -> Self {
-        Self { compression: true }
+        Self {
+            compression: true,
+            handshake_timeout: 10.0,
+        }
     }
 }
 
@@ -158,6 +170,13 @@ impl WebsocketConfig {
                 .as_ref()
                 .and_then(toml::Value::as_bool)
                 .unwrap_or(fallback.compression),
+            handshake_timeout: balaur_core::settings::get(
+                eng,
+                "websocket/handshake_timeout_seconds",
+            )
+            .as_ref()
+            .and_then(toml::Value::as_float)
+            .unwrap_or(fallback.handshake_timeout),
         }
     }
 }
@@ -478,9 +497,15 @@ impl balaur_plugin::Plugin for WebSocketPlugin {
             balaur_core::settings::Scope::Project,
             &balaur_core::ComponentDef::parse_schema(
                 "settings.websocket",
-                r#"
-compression = { type = "bool", default = true, help = "Offer permessage-deflate on every connection; the server decides whether frames are compressed." }
+                &format!(
+                    r#"
+compression = {{ type = "bool", default = true, help = "Offer permessage-deflate on every connection; the server decides whether frames are compressed." }}
+handshake_timeout_seconds = {{ type = "float", default = {timeout:?}, min = {low:?}, max = {high:?}, help = "Seconds a connection's connect and upgrade may take before it fails with an error, when the call names none." }}
 "#,
+                    timeout = WebsocketConfig::default().handshake_timeout,
+                    low = HANDSHAKE_SECONDS.start(),
+                    high = HANDSHAKE_SECONDS.end(),
+                ),
             ),
         );
         let mut m = reg.script_module(WEBSOCKET)?;
@@ -500,8 +525,8 @@ fn restore(eng: &Engine, value: &serde_json::Value) {
     eng.resource::<WebsocketState>().borrow().io.restore(value);
 }
 
-/// A connection's options: `compression` and `headers`, over the project's
-/// `[websocket]` defaults.
+/// A connection's options: `compression`, `headers` and
+/// `handshake_timeout_seconds`, over the project's `[websocket]` defaults.
 fn socket_options_of(opts: Option<&Value>, config: &WebsocketConfig) -> Result<SocketOptions> {
     let compression = match opt(opts, "compression") {
         Some(Value::Bool(on)) => *on,
@@ -512,9 +537,28 @@ fn socket_options_of(opts: Option<&Value>, config: &WebsocketConfig) -> Result<S
         }
         None => config.compression,
     };
+    let handshake_timeout = match opt(opts, "handshake_timeout_seconds") {
+        Some(Value::Num(n)) => *n,
+        #[allow(clippy::cast_precision_loss, reason = "a timeout in seconds")]
+        Some(Value::Int(n)) => *n as f64,
+        Some(other) => {
+            return Err(anyhow!(
+                "handshake_timeout_seconds should be a number of seconds, got {other:?}"
+            ));
+        }
+        None => config.handshake_timeout,
+    };
+    if !HANDSHAKE_SECONDS.contains(&handshake_timeout) {
+        return Err(anyhow!(
+            "handshake_timeout_seconds should be between {} and {}, got {handshake_timeout}",
+            HANDSHAKE_SECONDS.start(),
+            HANDSHAKE_SECONDS.end()
+        ));
+    }
     Ok(SocketOptions {
         compression,
         headers: headers_of(opts)?,
+        handshake_timeout,
     })
 }
 
@@ -533,12 +577,12 @@ fn install_websocket_api(m: &mut Module<Engine>) {
         ),
         (
             "ConnectOptions",
-            "{ on_event: string?, compression: bool?, headers: [Header]? }",
-            "How `connect` opens a socket: the method that hears its events, whether frames are compressed, and the upgrade request's `headers`.",
+            "{ on_event: string?, compression: bool?, headers: [Header]?, handshake_timeout_seconds: float? }",
+            "How `connect` opens a socket: the method that hears its events, whether frames are compressed, the upgrade request's `headers`, and the seconds the connect and upgrade may take before an `error` (`[websocket] handshake_timeout_seconds` when left out).",
         ),
     ]);
     m.describe(&[
-        (CONNECT, &[], "(node: node?, url: string, opts: ConnectOptions?) -> int", "Open a connection and return the id `send_text`, `send_bytes` and `close` take, which `task.wait` resumes on with the `open` or `error` event; options are `on_event`, `compression` and `headers`. With no node, only a `task.wait` hears it."),
+        (CONNECT, &[], "(node: node?, url: string, opts: ConnectOptions?) -> int", "Open a connection and return the id `send_text`, `send_bytes` and `close` take, which `task.wait` resumes on with the `open` or `error` event; options are `on_event`, `compression`, `headers` and `handshake_timeout_seconds`. With no node, only a `task.wait` hears it."),
         (SEND_TEXT, &[], "(socket: int, text: string) -> bool", "Queue a text frame on the connection; false when it is already gone."),
         (SEND_BYTES, &[], "(socket: int, data: bytes) -> bool", "Queue a binary frame on the connection; false when it is already gone."),
         (CLOSE, &[], "(socket: int) -> bool", "Ask the connection to close, which still delivers a `closed` event with its `code`; false when it was already gone."),

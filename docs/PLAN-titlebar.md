@@ -3,7 +3,8 @@
 What is left of `[window] titlebar`. A Mac draws it: `overlay` and `unified`
 make the bar see-through, with the content under it and only the window's
 buttons on top. `window.titlebar()` says how much the bar covers, its height
-is in `window.safe_area()`'s top, and a `drags_window` widget moves the window
+is in `window.safe_area()`'s top, a `safe_padding` widget keeps its content
+beside the buttons or below them, and a `drags_window` widget moves the window
 and zooms it on a double-click. The editor's head bar and its start screen sit
 in the strip (`editor/scripts/titlebar.bs`).
 
@@ -21,10 +22,10 @@ in the strip (`editor/scripts/titlebar.bs`).
 
 ## Steps
 
-1. **Polyglot Pirates.** Its desktop navbar in the strip, in
-   `../polyglot-pirates-app`: a mockup first, then `[window] titlebar` and
-   `drags_window` on its shell's bar. Done when the app's Mac build shows its
-   bar beside the window's buttons.
+1. **Polyglot Pirates.** Done: the app's bars carry `safe_padding`, which
+   puts a bar's content beside the window's buttons where it fits and under
+   the band where it does not, and `drags_window`; `balaur run --device mac`
+   and a `viewport`'s `device = "mac"` show it without a Mac build.
 2. **Windows.** The caption buttons drawn over the content, with the bar
    removed through `WM_NCCALCSIZE` and the buttons' rect from
    `DwmGetWindowAttribute(DWMWA_CAPTION_BUTTON_BOUNDS)`, read into the same

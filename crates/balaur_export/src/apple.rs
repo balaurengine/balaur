@@ -236,7 +236,7 @@ pub(crate) struct AppleConfig {
     pub team_id: String,
     /// The name under the icon; `[application] name` when empty.
     pub display_name: String,
-    /// Required, as is `build_number`.
+    /// Required, as is `build_number`; `[application] version` when empty.
     pub version: String,
     pub build_number: String,
     /// `MinimumOSVersion` on iOS.
@@ -344,6 +344,10 @@ impl AppleConfig {
             title: crate::config::application_name(manifest),
             ..crate::config::table_of(manifest, "apple", project)?
         })
+        .map(|mut config: Self| {
+            config.version = crate::config::version_or_application(config.version, manifest);
+            config
+        })
     }
 
     /// The identifier this bundle ships with, which the project declares: an
@@ -408,7 +412,7 @@ impl AppleConfig {
         }
         anyhow::ensure!(
             !self.version.is_empty(),
-            "[apple] version is not set: the version a player sees, e.g. version = \"1.0.0\""
+            "[apple] version is not set, nor [application] version: the version a player sees, e.g. version = \"1.0.0\""
         );
         anyhow::ensure!(
             !self.build_number.is_empty(),
