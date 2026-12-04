@@ -225,10 +225,16 @@ internal fn widget_layer(state: editor::State) {
     screen.widget.y = rect.y + (height - tall) / 2.0;
     screen.widget.width = if widgets_on { width } else { 0.0 };
     screen.widget.height = if widgets_on { tall } else { 0.0 };
-    screen.widget.device = device;
     // A Mac previewed with the game's own title bar, not the editor's.
     let titlebar = settings::stated(state, WINDOW_TITLEBAR);
-    screen.widget.device_titlebar = if titlebar == nil { "" } else { "{titlebar}" };
+    let bar = if titlebar == nil { "" } else { "{titlebar}" };
+    if !screen.is_valid() {
+        return;
+    }
+    screen.widget.device_titlebar = bar;
+    if screen.is_valid() {
+        screen.widget.device = device;
+    }
 }
 
 /// What the layout is decided from besides the boxes themselves, so a word

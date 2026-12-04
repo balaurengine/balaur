@@ -457,7 +457,8 @@ pub fn chip_pressed(state: &mut editor::State, group: str, key: str) {
     if group == strip::TOGGLES && key == defs::CHIP_DEVICE {
         // A step to the next preview rather than a switch: on while one is shown.
         let next = defs::preview_index(state.chip_state) + 1;
-        state.chip_state[defs::WORKSPACE_UI][defs::CHIP_DEVICE] = next % defs::previews().len();
+        let count = defs::previews().len();
+        state.chip_state[defs::WORKSPACE_UI][defs::CHIP_DEVICE] = if count > 0 { next % count } else { 0 };
         state.layout_key = nil;
     } else if group == strip::TOGGLES {
         let workspace = state.workspace;
