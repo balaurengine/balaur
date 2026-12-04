@@ -20,6 +20,8 @@ Called by name, with no module before them.
 
 | Function | Signature |
 | --- | --- |
+| `assert` | `fn assert(condition: bool, message: str)` |
+| `assert_eq` | `fn assert_eq(left, right, message: str)` |
 | `color` | `fn color(r: float, g: float, b: float, a: float) -> Color` |
 | `vec2` | `fn vec2(x: float, y: float) -> Vec2` |
 | `vec3` | `fn vec3(x: float, y: float, z: float) -> Vec3` |
