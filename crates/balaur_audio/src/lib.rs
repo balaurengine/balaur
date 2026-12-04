@@ -42,6 +42,7 @@ use crate::vocabulary::words;
 use backend::From;
 use bus::Buses;
 pub use component::Sound;
+pub use device::without_device;
 use output::OutputSettings;
 use playback::{Clip, Program, Timeline};
 use spatial::{Emitter, Listener, ListenerPose, Placement};
@@ -92,6 +93,8 @@ pub(crate) enum Access {
     AwaitingActivation,
     /// The open was tried, and `device` says how it went.
     Tried,
+    /// A run with no window, which opens no device and never tries again.
+    Withheld,
 }
 
 pub struct AudioState {
@@ -331,7 +334,7 @@ impl AudioState {
         self.device = match self.opening.take().and_then(|asked| asked.recv().ok()) {
             Some(Ok(device)) => Some(device),
             Some(Err(err)) => {
-                tracing::warn!("audio disabled: {err}");
+                device::say_disabled(&err);
                 None
             }
             None => open_device(&self.output, &self.routes),
@@ -804,6 +807,12 @@ impl AudioState {
     pub fn is_playing(&self, handle: u64) -> bool {
         self.routing.contains_key(&handle)
     }
+
+    /// Whether this app has opened an output device, or begun to.
+    #[must_use]
+    pub fn device_asked(&self) -> bool {
+        self.access == Access::Tried || self.opening.is_some()
+    }
 }
 
 /// Each file's length in a program: `main` mixed with its stems runs as
@@ -989,7 +998,7 @@ fn open_device(output: &OutputSettings, routes: &[bus::Route]) -> Option<backend
     match backend::Device::open(output, routes) {
         Ok(device) => Some(device),
         Err(err) => {
-            tracing::warn!("audio disabled: {err}");
+            device::say_disabled(&err);
             None
         }
     }

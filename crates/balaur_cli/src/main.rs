@@ -782,6 +782,7 @@ fn run_project(opts: &RunOpts) -> Result<()> {
         record_to(&app, out, path)?;
     }
     balaur::seed_device(&app);
+    quiet_without_window(&app, display);
     if *touch {
         pretend_touchscreen(&app);
     }
@@ -850,6 +851,19 @@ fn run_project(opts: &RunOpts) -> Result<()> {
     ran?;
     exit_with(engine.exit_code());
     Ok(())
+}
+
+fn quiet_without_window(app: &App, display: Display) {
+    if display != Display::Windowed || !cfg!(feature = "window") {
+        without_sound_device(app);
+    }
+}
+
+/// A run with no window opens no sound device; its sounds play out silently.
+pub(crate) fn without_sound_device(app: &App) {
+    #[cfg(feature = "audio")]
+    balaur::audio::without_device(&app.engine);
+    let _ = app;
 }
 
 /// End the process with the code a script quit with, once the run is over.

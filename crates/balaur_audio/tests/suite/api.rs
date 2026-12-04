@@ -19,6 +19,22 @@ fn the_plugin_builds_without_an_output_device() {
 }
 
 #[test]
+fn an_app_without_a_device_never_asks_for_one() {
+    let plays = |app: &App| {
+        let state = app.engine.resource::<AudioState>();
+        state
+            .borrow_mut()
+            .play(b"not audio".to_vec(), 1.0, 1.0, false);
+        state.borrow().device_asked()
+    };
+    assert!(plays(&app()), "a sound opens the device");
+    let mut windowless = app();
+    balaur_audio::without_device(&windowless.engine);
+    windowless.tick(1.0 / 60.0);
+    assert!(!plays(&windowless));
+}
+
+#[test]
 fn ticking_with_audio_does_not_panic() {
     let mut app = app();
     for _ in 0..10 {
