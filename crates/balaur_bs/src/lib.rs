@@ -650,7 +650,7 @@ pub fn errors(src: &str, options: &Options) -> Vec<Error> {
 pub fn check(src: &str, options: &Options) -> Result<(Compiled, Vec<Error>), Vec<Error>> {
     let (prog, uses) = front(src, options).map_err(|e| vec![e])?;
     let (mut compiled, mut found) = codegen::checked(&prog, options)?;
-    compiled.meta.uses = uses;
+    std::sync::Arc::make_mut(&mut compiled.meta).uses = uses;
     found.extend(unused::unused(src));
     found.sort_by_key(|e| (e.pos.line, e.pos.col));
     Ok((compiled, found))
