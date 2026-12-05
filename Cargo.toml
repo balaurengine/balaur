@@ -141,6 +141,9 @@ balaur_script = { opt-level = 1 }
 balaur_script_bs = { opt-level = 1 }
 balaur_text = { opt-level = 1 }
 balaur_ui = { opt-level = 1 }
+# Its pixel loops: opening a scene that draws 65 sprites decoded them in 11 s
+# at 0, 2.5 s at 1 and 0.7 s at 3.
+balaur_asset = { opt-level = 3 }
 
 # Under `debugging`, which inherits these, a dependency's debug info would be
 # copied into each of the 130 test binaries; only the workspace keeps its own.

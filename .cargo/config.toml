@@ -47,6 +47,9 @@ rustflags = ["-Ctarget-feature=+crt-static"]
 # target, so no other host sees the flag.
 [env]
 CXXFLAGS_x86_64-pc-windows-msvc = "/bigobj"
+# What cargo runs, a test above all, keeps its per-user files out of the
+# user's own: each test project's device id and saves landed there.
+BALAUR_DATA_DIR = { value = "target/test-data", relative = true }
 
 # The editor and the tests on one feature set, so an edit compiles each crate
 # once for both (docs/QUALITY.md); `-p balaur_cli` compiles a second copy.

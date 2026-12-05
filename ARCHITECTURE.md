@@ -238,7 +238,9 @@ one backend.
 - A script runs on wasmtime on desktop and Android, on wasmi under a
   debugger, on the browser's own engine, and as native C where `[export]
   native_scripts` builds it. A dev run keeps what wasmtime compiled for each
-  module in the game's data folder, under `bs-cache/`, across runs.
+  module in the game's data folder, under `bs-cache/`, across runs. The
+  folder holds 512 MB at most: what no run read for 14 days goes, then the
+  least recently read (`balaur_core::disk_cache`).
 - Strings, lists, `any` cells and class objects are reference counted and
   released at every frame exit. No garbage collector runs, so a cycle leaks.
 - A module traps on fuel, its memory cap, unbounded recursion, an

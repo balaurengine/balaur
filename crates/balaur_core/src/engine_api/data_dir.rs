@@ -55,6 +55,21 @@ pub fn set_platform_data_dir(dir: std::path::PathBuf) {
     let _ = PLATFORM_DATA_DIR.set(dir);
 }
 
+/// Names the data directory for every run in the process: a test keeps its
+/// saves, logs and preferences out of the user's own. The workspace's cargo
+/// config sets it for whatever cargo launches.
+pub const DATA_DIR_VAR: &str = "BALAUR_DATA_DIR";
+
+/// The directory every per-user folder sits in: the one an entry point named,
+/// else [`DATA_DIR_VAR`]'s, else the platform's own.
+pub fn platform_data_dir() -> Option<std::path::PathBuf> {
+    PLATFORM_DATA_DIR
+        .get()
+        .cloned()
+        .or_else(|| std::env::var_os(DATA_DIR_VAR).map(Into::into))
+        .or_else(dirs::data_dir)
+}
+
 /// The user data directory a project named `name` has, made or not:
 /// `<data>/balaur/<name>` for a game and `<data>/balaur-editor` for the editor.
 pub fn user_data_dir_named(eng: &Engine, name: &str) -> std::path::PathBuf {
@@ -71,7 +86,7 @@ pub fn user_data_dir_named(eng: &Engine, name: &str) -> std::path::PathBuf {
             }
         })
         .collect();
-    match PLATFORM_DATA_DIR.get().cloned().or_else(dirs::data_dir) {
+    match platform_data_dir() {
         Some(dir) if name == EDITOR_NAME => dir.join(EDITOR_NAME),
         Some(dir) => dir.join(GAMES_DIR).join(name),
         None => eng

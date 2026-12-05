@@ -6,7 +6,7 @@ use crate::FieldDefaults;
 use crate::Literal;
 use crate::ast::{Expr, ExprKind, Pos, Program, Ty};
 use crate::vocabulary::words::builtins;
-use crate::{Error, HostApi, Options};
+use crate::{Compiled, Error, HostApi, Options};
 use std::collections::HashMap;
 
 pub(super) fn consts(prog: &Program, host: &HostApi) -> R<HashMap<String, Expr>> {
@@ -312,6 +312,32 @@ pub(crate) fn script_lints(
         &needs,
         options.scenes.as_deref(),
     )
+}
+
+/// Every function's error, as [`errors`] finds them, or the module
+/// with the lints [`lints`] would find: one pass for the three.
+pub(crate) fn checked(
+    prog: &Program,
+    options: &Options,
+) -> Result<(Compiled, Vec<Error>), Vec<Error>> {
+    let g = super::layout(prog, options).map_err(|e| vec![e])?;
+    let defaults = defaults(prog).map_err(|e| vec![e])?;
+    let imported = super::imports(&g, prog, options);
+    let mut found = vec![];
+    let out = match super::emit_fns(&g, prog, options.debug, Some(&mut found)) {
+        Ok(_) if !found.is_empty() => return Err(found),
+        Ok(out) => out,
+        Err(e) => {
+            found.push(e);
+            return Err(found);
+        }
+    };
+    let mut lints = g.lints.take();
+    lints.sort_by_key(|e| (e.pos.line, e.pos.col));
+    lints.dedup_by_key(|e| e.pos);
+    let compiled =
+        super::assemble(&g, prog, options, defaults, imported, out).map_err(|e| vec![e])?;
+    Ok((compiled, lints))
 }
 
 pub(crate) fn errors(prog: &Program, options: &Options) -> Vec<Error> {

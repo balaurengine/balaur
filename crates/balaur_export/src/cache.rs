@@ -9,7 +9,7 @@
 //! oldest first, as does what nothing has read in `MAX_AGE`, 30 days.
 
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 
 use sha2::{Digest, Sha256};
 
@@ -22,12 +22,13 @@ const DEFAULT_MB: u64 = 4096;
 /// An entry nothing has read for this long goes.
 const MAX_AGE: Duration = Duration::from_hours(30 * 24);
 /// The wall clock, which ages entries on disk; never a simulation input.
+#[cfg(test)]
 #[allow(
     clippy::disallowed_methods,
     reason = "a cache entry's age is wall time on the machine that exports"
 )]
-fn now() -> SystemTime {
-    SystemTime::now()
+fn now() -> std::time::SystemTime {
+    std::time::SystemTime::now()
 }
 
 /// The bytes of a sha256.
@@ -99,11 +100,7 @@ impl Cache {
             return None;
         }
         bytes.truncate(at);
-        // The time [`Cache::prune`] goes by; an entry still read stays.
-        let _ = std::fs::File::options() // whole: opened to set its time, never written
-            .write(true)
-            .open(&path)
-            .and_then(|file| file.set_modified(now()));
+        balaur::disk_cache::touch(&path);
         Some(bytes)
     }
 
@@ -128,32 +125,7 @@ impl Cache {
     /// Drop what nothing has read for `MAX_AGE`, 30 days, then the oldest entries
     /// until the cache is under its cap.
     pub fn prune(&self) {
-        let mut entries: Vec<(SystemTime, u64, PathBuf)> = Vec::new();
-        for shard in std::fs::read_dir(&self.dir).into_iter().flatten().flatten() {
-            for entry in std::fs::read_dir(shard.path())
-                .into_iter()
-                .flatten()
-                .flatten()
-            {
-                let Ok(meta) = entry.metadata() else { continue };
-                if meta.is_file() {
-                    let at = meta.modified().unwrap_or(SystemTime::UNIX_EPOCH);
-                    entries.push((at, meta.len(), entry.path()));
-                }
-            }
-        }
-        entries.sort();
-        let mut total: u64 = entries.iter().map(|(_, len, _)| len).sum();
-        let now = now();
-        for (at, len, path) in entries {
-            let idle = now.duration_since(at).unwrap_or_default();
-            if total <= self.max_bytes && idle < MAX_AGE {
-                break;
-            }
-            if std::fs::remove_file(&path).is_ok() {
-                total -= len;
-            }
-        }
+        balaur::disk_cache::prune(&self.dir, self.max_bytes, MAX_AGE);
     }
 }
 

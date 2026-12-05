@@ -633,6 +633,20 @@ pub fn errors(src: &str, options: &Options) -> Vec<Error> {
     }
 }
 
+/// Every error in `src`, as [`errors`] finds them, or its unit as [`compile`]
+/// builds it with what [`lints`] would say: one pass over the file for the three.
+///
+/// # Errors
+/// What [`errors`] answers, when that is not empty.
+pub fn check(src: &str, options: &Options) -> Result<(Compiled, Vec<Error>), Vec<Error>> {
+    let (prog, uses) = front(src, options).map_err(|e| vec![e])?;
+    let (mut compiled, mut found) = codegen::checked(&prog, options)?;
+    compiled.meta.uses = uses;
+    found.extend(unused::unused(src));
+    found.sort_by_key(|e| (e.pos.line, e.pos.col));
+    Ok((compiled, found))
+}
+
 /// What `src` should say otherwise, though it compiles: a trailing `nil` a
 /// call may leave out, and a private item or a `use` nothing in it names
 /// (`unused`). Empty when it does not compile.

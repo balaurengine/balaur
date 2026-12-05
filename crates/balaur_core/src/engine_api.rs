@@ -38,8 +38,8 @@ mod registry;
 mod strings;
 use crate::vocabulary::{keys, words};
 pub use data_dir::{
-    DataHome, EDITOR_NAME, data_home, set_data_home, set_platform_data_dir, user_data_dir_named,
-    user_data_dir_of,
+    DATA_DIR_VAR, DataHome, EDITOR_NAME, data_home, platform_data_dir, set_data_home,
+    set_platform_data_dir, user_data_dir_named, user_data_dir_of,
 };
 use registry::{component_expects, component_schema, component_tags, component_types, warnings};
 use strings::{

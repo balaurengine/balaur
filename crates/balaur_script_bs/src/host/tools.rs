@@ -40,14 +40,11 @@ impl BsHost {
 
 impl LanguageTools for BsHost {
     fn check(&self, path: &str, source: &str) -> Vec<Diagnostic> {
-        let found = self.check(path, source);
-        let compiles = found.is_empty();
-        let severity = if compiles { WARNING } else { "error" };
-        let found = if compiles {
-            self.lints(path, source)
-        } else {
-            found
+        let (compiles, found) = match self.diagnose(path, source) {
+            Ok(lints) => (true, lints),
+            Err(errors) => (false, errors),
         };
+        let severity = if compiles { WARNING } else { "error" };
         let mut findings: Vec<_> = found
             .into_iter()
             .map(|e| Diagnostic {

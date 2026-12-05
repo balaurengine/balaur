@@ -494,7 +494,7 @@ fn short(rev: &str) -> &str {
 
 /// Where fetched blobs are kept, one file per git blob id.
 fn cache_dir() -> Option<PathBuf> {
-    dirs::data_dir().map(|dir| {
+    balaur::engine_api::platform_data_dir().map(|dir| {
         dir.join(balaur::engine_api::EDITOR_NAME)
             .join(words::deps::DEPS)
     })

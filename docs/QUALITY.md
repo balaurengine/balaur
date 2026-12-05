@@ -313,7 +313,9 @@ bar a warning a self-test names first with `expect_warning`.
 does not hide the ones after it. A game checked out beside the engine is
 checked and run too: `../polyglot-pirates-app`, or the folders
 `BALAUR_E2E_PROJECTS` names. Every run keeps its saves, logs and editor
-preferences under the output folder, through `BALAUR_DATA_DIR`.
+preferences under the output folder, through `BALAUR_DATA_DIR`. Cargo sets it
+to `target/test-data` for what it runs, so a `cargo test` boot writes there
+too.
 `BALAUR_NO_PRESENT=1` runs every window as one whose display is asleep: its
 surface hands out no frame, and every state still has to pass.
 

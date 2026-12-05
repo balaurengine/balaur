@@ -345,3 +345,30 @@ fn linking_a_module_cannot_replace_a_builtin_function() {
         );
     }
 }
+
+#[test]
+fn a_check_answers_what_errors_compile_and_lints_do() {
+    let options = balaur_bs::Options::default();
+    let said = |found: &[balaur_bs::Error]| -> Vec<String> {
+        found
+            .iter()
+            .map(|one| format!("{}:{} {}", one.pos.line, one.pos.col, one.msg))
+            .collect()
+    };
+    let broken = "fn a() -> int { true }\nfn b() -> str { 1 }\npub fn run() { a(); b(); }";
+    let Err(found) = balaur_bs::check(broken, &options) else {
+        panic!("a file with two broken functions checked clean");
+    };
+    assert_eq!(found.len(), 2);
+    assert_eq!(said(&found), said(&balaur_bs::errors(broken, &options)));
+    let linted = "fn f(a: int, b: any) {}\nfn idle() {}\npub fn run() { f(1, nil); }";
+    let Ok((unit, lints)) = balaur_bs::check(linted, &options) else {
+        panic!("a file that compiles did not check");
+    };
+    assert_eq!(
+        unit.wasm,
+        balaur_bs::compile(linted, &options).unwrap().wasm
+    );
+    assert_eq!(said(&lints), said(&balaur_bs::lints(linted, &options)));
+    assert_eq!(lints.len(), 2, "{lints:?}");
+}

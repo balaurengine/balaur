@@ -27,6 +27,7 @@ pub mod debug_lines;
 pub mod dependencies;
 pub mod devices;
 pub mod digest;
+pub mod disk_cache;
 pub mod document_paths;
 pub mod engine;
 pub mod engine_api;

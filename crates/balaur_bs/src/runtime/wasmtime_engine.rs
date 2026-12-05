@@ -422,42 +422,10 @@ fn unit_module(eng: &Engine, wasm: &[u8], fuel: bool) -> Result<wasmtime::Module
 }
 
 pub(crate) fn cache_in(dir: PathBuf, keep: super::Keep) {
-    if CACHE.set((dir.clone(), keep)).is_ok() {
-        // Off the frame, once a run: the cache otherwise only ever grows.
-        let _ = std::thread::Builder::new()
-            .name("bs-cache-prune".into())
-            .spawn(move || prune(&dir));
-    }
+    let _ = CACHE.set((dir, keep));
 }
 
-/// How long a cached module is kept since a run last loaded it.
-const KEPT_FOR: std::time::Duration = std::time::Duration::from_hours(14 * 24);
-
-/// Drop the modules no run has loaded for [`KEPT_FOR`]: a load refreshes a
-/// module's time, so what a project still uses stays.
-#[allow(
-    clippy::disallowed_methods,
-    reason = "a cache's housekeeping, never a simulation input"
-)]
-fn prune(dir: &std::path::Path) {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return;
-    };
-    let now = std::time::SystemTime::now();
-    for entry in entries.flatten() {
-        let stale = entry
-            .metadata()
-            .and_then(|meta| meta.modified())
-            .ok()
-            .and_then(|at| now.duration_since(at).ok())
-            .is_some_and(|age| age > KEPT_FOR);
-        if stale {
-            let _ = std::fs::remove_file(entry.path());
-        }
-    }
-}
-
-/// Note that a run loaded a cached module, so [`prune`] keeps it.
+/// Note that a run loaded a cached module, so the host's prune keeps it.
 #[allow(
     clippy::disallowed_methods,
     reason = "a cache's housekeeping, never a simulation input"

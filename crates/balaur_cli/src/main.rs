@@ -393,10 +393,6 @@ fn log_level() -> tracing::level_filters::LevelFilter {
 #[cfg(not(target_arch = "wasm32"))]
 fn main() -> Result<()> {
     balaur::timings::mark_start();
-    // A test run keeps its saves, logs and editor preferences out of the user's own.
-    if let Some(dir) = std::env::var_os("BALAUR_DATA_DIR") {
-        balaur::engine_api::set_platform_data_dir(dir.into());
-    }
     // The capturing logger tees to stderr and to the in-engine ring buffer
     // that powers `log.since` (the editor's Output dock).
     balaur::logbuf::capture(log_level());

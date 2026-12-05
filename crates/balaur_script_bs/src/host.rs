@@ -35,6 +35,11 @@ pub const EXTENSION: &str = "bs";
 /// Under the game's own data folder: what wasmtime compiled, kept across runs.
 const NODE_FIELD: &str = "node";
 const CACHE_DIR: &str = "bs-cache";
+/// What [`CACHE_DIR`] keeps: a day of editing writes 110 to 190 MB, so a few
+/// days' units stay and the folder stops growing.
+const CACHE_BYTES: u64 = 512 << 20;
+/// A unit no run has read for this long goes, however little is kept.
+const CACHE_KEPT_FOR: std::time::Duration = std::time::Duration::from_hours(14 * 24);
 /// An instance's memory: what grows past this traps rather than taking the
 /// game with it.
 const MEMORY_CAP: usize = 1 << 30;
@@ -576,10 +581,27 @@ impl BsHost {
 
     #[cfg(feature = "compile")]
     pub fn check(&self, rel: &str, source: &str) -> Vec<balaur_bs::Error> {
+        self.diagnose(rel, source).err().unwrap_or_default()
+    }
+
+    #[cfg(feature = "compile")]
+    /// What [`Self::lints`] says of a file [`Self::check`] finds nothing in, else
+    /// what it finds: one compile for both.
+    ///
+    /// # Errors
+    /// What [`Self::check`] answers, when that is not empty.
+    pub fn diagnose(
+        &self,
+        rel: &str,
+        source: &str,
+    ) -> Result<Vec<balaur_bs::Error>, Vec<balaur_bs::Error>> {
         let key = key_of(rel);
-        match self.unit_or_errors(&key, source) {
-            Ok(unit) => self.module_errors(&key, &unit),
-            Err(found) => found,
+        let (unit, lints) = balaur_bs::check(source, &self.options_of(&key, units::Build::PLAIN))?;
+        let found = self.module_errors(&key, &unit);
+        if found.is_empty() {
+            Ok(lints)
+        } else {
+            Err(found)
         }
     }
 
@@ -587,24 +609,8 @@ impl BsHost {
     /// [`Self::check`] of the file alone, each file it uses left to answer
     /// for itself: for a caller that checks every one of those too.
     pub fn check_alone(&self, rel: &str, source: &str) -> Vec<balaur_bs::Error> {
-        self.unit_or_errors(&key_of(rel), source)
-            .err()
-            .unwrap_or_default()
-    }
-
-    #[cfg(feature = "compile")]
-    // The file's unit, or every error that keeps it from being one.
-    fn unit_or_errors(&self, key: &str, source: &str) -> Result<Compiled, Vec<balaur_bs::Error>> {
-        let found = balaur_bs::errors(source, &self.check_options(key));
-        if !found.is_empty() {
-            return Err(found);
-        }
-        self.unit_of(key, source).map_err(|error| {
-            vec![balaur_bs::Error {
-                pos: balaur_bs::Pos { line: 1, col: 1 },
-                msg: format!("{error:#}"),
-            }]
-        })
+        let options = self.options_of(&key_of(rel), units::Build::PLAIN);
+        balaur_bs::check(source, &options).err().unwrap_or_default()
     }
 
     #[cfg(feature = "compile")]
@@ -731,10 +737,11 @@ impl BsHost {
         if ty.is_empty() {
             return Err(anyhow!("{key}: {}", no_class(key)));
         }
-        balaur_bs::runtime::cache_compiled_in(
-            &balaur_core::engine_api::user_data_dir_of(&self.inner.engine).join(CACHE_DIR),
-            |path, bytes| balaur_core::whole::write_cached(path, bytes),
-        );
+        let cache = balaur_core::engine_api::user_data_dir_of(&self.inner.engine).join(CACHE_DIR);
+        balaur_bs::runtime::cache_compiled_in(&cache, |path, bytes| {
+            balaur_core::whole::write_cached(path, bytes)
+        });
+        balaur_core::disk_cache::prune_once(cache, CACHE_BYTES, CACHE_KEPT_FOR);
         let unit = self.unit(key)?;
         // A file the project cannot run yet runs beside it until it can.
         let place = if place_of(key) == Place::Project

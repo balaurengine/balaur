@@ -253,7 +253,8 @@ impl BsHost {
     // did then: each one's key and declarations' hash, then the build.
     #[cfg(feature = "compile")]
     fn kept_unit(&self, key: &str, source: &str, build: Build) -> Option<Compiled> {
-        let bytes = std::fs::read(self.unit_path(key, source, build)?).ok()?;
+        let path = self.unit_path(key, source, build)?;
+        let bytes = std::fs::read(&path).ok()?;
         let text = std::str::from_utf8(bytes.split(|b| *b == 0).next()?).ok()?;
         for line in text.lines() {
             let (dep, hash) = line.rsplit_once(' ')?;
@@ -263,7 +264,9 @@ impl BsHost {
                 return None;
             }
         }
-        Compiled::from_bytes(bytes.get(text.len() + 1..)?)
+        let unit = Compiled::from_bytes(bytes.get(text.len() + 1..)?)?;
+        balaur_core::disk_cache::touch(&path);
+        Some(unit)
     }
 
     #[cfg(feature = "compile")]

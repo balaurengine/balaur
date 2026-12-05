@@ -7,7 +7,7 @@ use std::path::PathBuf;
 /// build because a runtime must match the engine that compiled the pack.
 #[cfg(not(target_family = "wasm"))]
 pub(crate) fn cache_dir() -> Option<PathBuf> {
-    dirs::data_dir().map(|d| {
+    balaur::engine_api::platform_data_dir().map(|d| {
         d.join(words::general::BALAUR)
             .join("runtimes")
             .join(crate::version::build_id().unwrap_or(words::update::DEV))

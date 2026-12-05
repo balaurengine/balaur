@@ -907,7 +907,7 @@ fn an_unset_environment_variable_reads_as_nil() {
 fn the_editor_keeps_its_user_data_beside_the_games_not_among_them() {
     let dir = tempfile::tempdir().unwrap();
     let app = app_in(dir.path());
-    let Some(data) = dirs::data_dir() else {
+    let Some(data) = balaur_core::engine_api::platform_data_dir() else {
         return;
     };
     let editor = balaur_core::engine_api::user_data_dir_named(
@@ -921,6 +921,17 @@ fn the_editor_keeps_its_user_data_beside_the_games_not_among_them() {
         !game.starts_with(&editor),
         "a game named themes stays out of the editor's folder"
     );
+}
+
+#[test]
+fn a_test_keeps_its_user_data_out_of_the_users_own() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = app_in(dir.path());
+    let named = std::env::var_os(balaur_core::engine_api::DATA_DIR_VAR)
+        .map(std::path::PathBuf::from)
+        .expect("the workspace's cargo config names a data directory for tests");
+    let game = balaur_core::engine_api::user_data_dir_named(&app.engine, "hello");
+    assert_eq!(game, named.join("balaur").join("hello"));
 }
 
 #[test]

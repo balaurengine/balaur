@@ -26,7 +26,7 @@ use crate::{
 mod checks;
 pub(crate) use call::is_math_builtin;
 use checks::{check_structs, check_types, consts, defaults};
-pub(crate) use checks::{errors, lints, script_lints, unknown_type};
+pub(crate) use checks::{checked, errors, lints, script_lints, unknown_type};
 pub(crate) use func::show;
 /// Where a module's static data starts: past the scratch space and the
 /// allocator's free lists. A linked script's units put theirs from here.
@@ -903,23 +903,35 @@ fn sorted(map: &HashMap<String, String>) -> Vec<(String, String)> {
 }
 
 pub(crate) fn generate(prog: &Program, options: &Options) -> Result<Compiled, Error> {
-    let debug = options.debug;
     let g = layout(prog, options)?;
     let defaults = defaults(prog)?;
-    let (imports, externs, import_list) = imports(&g, prog, options);
-    let mut out = emit_fns(&g, prog, debug, None)?;
-    let dyns = emit_dyns(&g, &mut out)?;
+    let imported = imports(&g, prog, options);
+    let out = emit_fns(&g, prog, options.debug, None)?;
+    assemble(&g, prog, options, defaults, imported, out)
+}
+
+// The module from its emitted functions.
+fn assemble(
+    g: &Gen,
+    prog: &Program,
+    options: &Options,
+    defaults: Vec<(String, crate::FieldDefaults)>,
+    (imports, externs, import_list): (ImportSection, Vec<ExternInfo>, Vec<Import>),
+    mut out: Emitted,
+) -> Result<Compiled, Error> {
+    let debug = options.debug;
+    let dyns = emit_dyns(g, &mut out)?;
     // A browser build calls the engine through its exports, never JavaScript.
     let direct = options.direct_imports && direct::applies(&import_list);
     let host_ctx = AskedGlobals::of(options).host_ctx;
     let (imports, shift) = if direct {
-        direct_imports(&g, &import_list, &mut out.bodies, options)
+        direct_imports(g, &import_list, &mut out.bodies, options)
     } else {
         (imports, 0)
     };
     let (funcs, code) = code_sections(&out.bodies);
-    let (table, elements) = table_sections(&g, shift);
-    let mut exports = export_section(&g, &out, &dyns, debug, shift);
+    let (table, elements) = table_sections(g, shift);
+    let mut exports = export_section(g, &out, &dyns, debug, shift);
     if direct && !g.unit {
         exports.export(words::HOST_CTX, ExportKind::Global, host_ctx);
     }
@@ -991,7 +1003,7 @@ pub(crate) fn generate(prog: &Program, options: &Options) -> Result<Compiled, Er
         unit: g.unit.then(|| crate::Unit {
             data_len,
             fns: g.ref_names(),
-            links: link_list(&g, prog),
+            links: link_list(g, prog),
             breaks_at,
             rows_at,
         }),
