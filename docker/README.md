@@ -86,7 +86,7 @@ printed on the way.
 | `BALAUR_TARGET` | Artifact |
 |---|---|
 | `linux-x64`, `linux-arm64` | `game`, or `game.zip` when anything sits beside it |
-| `macos-universal` | `game.zip` of `game.app`, unsigned (and `<name>.entitlements` beside it when the game needs any); with no `[apple] bundle_id`, `game` or `game.zip` as for Linux |
+| `macos-universal` | `game.zip` of the `.app`, named for the game (`[application] name`: the Dock, Finder and `/Applications` show it), unsigned (and `<name>.entitlements` beside it when the game needs any); with no `[apple] bundle_id`, `game` or `game.zip` as for Linux |
 | `windows-x64`, `windows-arm64` | `game.exe`, or `game.zip` when anything sits beside it |
 | `web` | `game.zip` |
 | `ios` | `game.ipa`, unsigned — see the signer image below |
@@ -116,7 +116,7 @@ scripts as native code (`[export] native_scripts`, on by default): inside the
 `.ipa`'s `BalaurScripts.framework`, and in the `.apk`'s `lib/arm64-v8a` and
 `lib/x86_64`. A desktop export writes `libBalaurScripts.so`,
 `BalaurScripts.dll` beside the executable, and the two go out together in
-`game.zip`; on macOS `libBalaurScripts.dylib` is inside `game.app`.
+`game.zip`; on macOS `libBalaurScripts.dylib` is inside the `.app`.
 
 ## The icon's asset catalog
 

@@ -167,6 +167,31 @@ fn entitlements_in(dir: &Path) -> PathBuf {
         .expect("an entitlements file beside the bundle")
 }
 
+// The Dock, Finder and /Applications show a bundle's file name: exported
+// into a folder (as docker/export.sh does), the .app and its executable are
+// the game's name, never the project folder's (`/src` in a build sandbox).
+#[test]
+fn a_mac_app_exported_into_a_folder_is_named_for_the_game() {
+    let dir = project("");
+    let manifest = dir.path().join("project.toml");
+    let named = std::fs::read_to_string(&manifest)
+        .unwrap()
+        .replace("name = \"t\"", "name = \"My Game\"");
+    std::fs::write(&manifest, named).unwrap();
+    let out = dir.path().join("out");
+    std::fs::create_dir_all(&out).unwrap();
+    balaur_export::export(&Options {
+        path: dir.path().to_path_buf(),
+        output: Some(out.clone()),
+        target: Some("macos-universal".into()),
+        runtime: Some(mac_runtime(dir.path())),
+        app: true,
+        ..Options::default()
+    })
+    .unwrap();
+    assert!(out.join("My Game.app/Contents/MacOS/My Game").is_file());
+}
+
 #[test]
 fn a_signed_mac_build_whose_capabilities_need_a_profile_is_refused_without_one() {
     let dir = project("capabilities = [\"sign-in-with-apple\", \"push-notifications\"]\n");

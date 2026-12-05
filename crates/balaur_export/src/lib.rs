@@ -599,7 +599,6 @@ fn exported(opts: &Options<'_>, cache: Option<&cache::Cache>) -> Result<()> {
             &apple,
             &steam,
             &pack,
-            &name,
             &runtime,
             icons.as_ref(),
             native.as_ref(),
@@ -644,7 +643,10 @@ fn store_build_allowed(opts: &Options<'_>, apple: &AppleConfig) -> Result<()> {
 }
 
 /// A macOS `.app`, signed, notarized and packaged as asked: the download, or
-/// with `--app-store` the store's build and its `.pkg`.
+/// with `--app-store` the store's build and its `.pkg`. The bundle and its
+/// executable are named for the game (`AppleConfig::product_name`), since
+/// the Dock, Finder and `/Applications` show the bundle's file name; an
+/// `--output` naming a folder puts it there under that name.
 #[allow(
     clippy::too_many_arguments,
     reason = "what a Mac bundle is made of, as `export` resolved it"
@@ -655,7 +657,6 @@ fn export_mac(
     apple: &AppleConfig,
     steam: &steam::Steam,
     pack: &balaur::Pack,
-    name: &str,
     runtime: &Path,
     icons: Option<&icon::Icons>,
     native: Option<&native::Request>,
@@ -665,8 +666,10 @@ fn export_mac(
         anyhow::bail!("--bundle app builds a macOS bundle, but the target is {t}");
     }
     let identity = identity(opts.sign.as_deref(), &apple.macos_identity);
-    let bundle = format!("{name}.app");
-    let output = declared_output(opts, config, words::targets::MACOS_UNIVERSAL, &bundle);
+    let product = apple.product_name();
+    let bundle = format!("{product}.app");
+    let output = declared_output(opts, config, words::targets::MACOS_UNIVERSAL, &bundle)
+        .map(|path| into_folder(path, &bundle));
     let profile = apple.profile_path(
         apple::Platform::Macos,
         &opts.path,
@@ -693,7 +696,7 @@ fn export_mac(
     let app = export_macos_app(
         runtime,
         &pack.encode(),
-        name,
+        &product,
         output,
         identity,
         apple,
@@ -966,6 +969,17 @@ pub(crate) fn icon_or_mark<'a>(
          Set icon = \"icon.png\" (a square picture) for the game's own"
     );
     Ok(std::borrow::Cow::Owned(icon::Icons::mark()?))
+}
+
+/// `path`, or `file` inside it when it is a folder that is not itself an
+/// earlier export of `file`'s kind (an `.app` is a folder too).
+fn into_folder(path: PathBuf, file: &str) -> PathBuf {
+    let same_kind = path.extension() == Path::new(file).extension();
+    if path.is_dir() && !same_kind {
+        path.join(file)
+    } else {
+        path
+    }
 }
 
 /// The exported game's file name: the project directory's, or `game` for a

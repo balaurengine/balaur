@@ -117,7 +117,9 @@ fi
 # The last packaging step, where the platform has one. Both come out unsigned
 # or debug-signed; sign.sh signs them. An `.apk` needs the SDK, which is a
 # separate image tag.
-BUNDLE_OUTPUT="${OUTPUT}"
+# A macOS .app is exported into /out and named by the export for the game
+# ([application] name), since the Dock and Finder show its file name.
+APP_BUNDLE=0
 case "$BALAUR_TARGET" in
   ios)
     set -- "$@" --bundle ipa
@@ -128,11 +130,11 @@ case "$BALAUR_TARGET" in
     # `[apple] bundle_id`; without one the export stays a flat executable.
     if [ "$APP_STORE" = 1 ]; then
       set -- "$@" --app-store
-      BUNDLE_OUTPUT="${OUTPUT}.app"
+      APP_BUNDLE=1
       log "==> Mac App Store build: a sandboxed .app (unsigned; balaur-sign signs and packages it)"
     elif grep -Eq '^[[:space:]]*bundle_id[[:space:]]*=' "${WORK}/project.toml" 2>/dev/null; then
       set -- "$@" --bundle app
-      BUNDLE_OUTPUT="${OUTPUT}.app"
+      APP_BUNDLE=1
       log "==> will bundle as .app (unsigned; balaur-sign signs it)"
     else
       log "==> no [apple] bundle_id; exporting a flat executable, which cannot be stapled"
@@ -157,7 +159,11 @@ if [ "$STEAM" = 1 ]; then
   log "==> Steam build: Valve's steam_api goes beside the game"
 fi
 
-set -- "$@" --output "${OUT}/${BUNDLE_OUTPUT}"
+if [ "$APP_BUNDLE" = 1 ]; then
+  set -- "$@" --output "${OUT}"
+else
+  set -- "$@" --output "${OUT}/${OUTPUT}"
+fi
 
 # The command as it runs, so a failure can be reproduced from the log.
 log "==> export ${BALAUR_TARGET}"
@@ -167,10 +173,11 @@ balaur "$@" || fail "export failed"
 
 # A macOS bundle is one zip of the .app, with the entitlements the export
 # wrote beside it (if the game needs any) for the signer to apply and drop.
-if [ "$BUNDLE_OUTPUT" != "$OUTPUT" ]; then
-  [ -d "${OUT}/${BUNDLE_OUTPUT}" ] || fail "the export wrote no ${BUNDLE_OUTPUT}"
-  log "==> archive ${BUNDLE_OUTPUT}"
-  ( cd "$OUT" && zip -qry "/work/${OUTPUT}.zip" . ) || fail "could not archive ${BUNDLE_OUTPUT}"
+if [ "$APP_BUNDLE" = 1 ]; then
+  app="$(find "$OUT" -mindepth 1 -maxdepth 1 -name '*.app' -type d | head -1)"
+  [ -n "$app" ] || fail "the export wrote no .app"
+  log "==> archive $(basename "$app")"
+  ( cd "$OUT" && zip -qry "/work/${OUTPUT}.zip" . ) || fail "could not archive $(basename "$app")"
   find "$OUT" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
   mv "/work/${OUTPUT}.zip" "${OUT}/${OUTPUT}.zip" || fail "could not write ${OUTPUT}.zip"
   log "==> wrote ${OUTPUT}.zip"
