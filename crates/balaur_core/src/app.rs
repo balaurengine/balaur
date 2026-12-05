@@ -472,13 +472,7 @@ impl App {
         }
         // Before every plugin's First work, so a subsystem that dispatches
         // incoming traffic there sees the recording rather than the network.
-        app.add_system(Stage::First, |eng, _| {
-            let feed = eng.resource::<crate::replay::ReplayFeed>();
-            let frame = feed.borrow().0.clone();
-            if let Some(frame) = frame {
-                crate::replay::restore(eng, &frame);
-            }
-        });
+        app.add_system(Stage::First, crate::replay::restore_feed_system);
         // A browser has no threads, so a stepped job is advanced here; a
         // desktop parks nothing and this is an empty borrow.
         app.add_system(Stage::First, crate::task::advance_parked_system);

@@ -432,6 +432,16 @@ pub(crate) fn opened_this_tick(eng: &Engine) -> bool {
     })
 }
 
+/// At the start of a tick: the recorded frame waiting in the feed, if any,
+/// is put back in place of what the network would have brought.
+pub(crate) fn restore_feed_system(eng: &Engine, _dt: f32) {
+    let feed = eng.resource::<ReplayFeed>();
+    let frame = feed.borrow().0.clone();
+    if let Some(frame) = frame {
+        restore(eng, &frame);
+    }
+}
+
 /// Feed a recorded tick back in. A source missing from the file keeps
 /// whatever it already had: the build that recorded it had no such source.
 pub fn restore(eng: &Engine, sources: &serde_json::Map<String, serde_json::Value>) {
