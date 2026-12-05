@@ -256,6 +256,17 @@ pub fn map_pack(path: &Path) -> Result<crate::pack::PackBytes> {
     Ok(std::sync::Arc::new(map))
 }
 
+/// The pack at `path`, read whole: a browser maps nothing.
+///
+/// # Errors
+/// If the file cannot be read.
+#[cfg(target_family = "wasm")]
+pub fn map_pack(path: &Path) -> Result<crate::pack::PackBytes> {
+    let bytes = std::fs::read(path) // os files: a game's own pack
+        .with_context(|| format!("reading the pack {}", path.display()))?;
+    Ok(std::sync::Arc::new(bytes))
+}
+
 /// `len` bytes of `file` from `offset`, mapped: a pack stored uncompressed
 /// inside another file, as an APK keeps its assets.
 ///

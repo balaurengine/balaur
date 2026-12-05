@@ -89,7 +89,7 @@ fn a_pack_read_in_place_serves_what_it_packed_and_refuses_a_flipped_byte_on_read
     let source: balaur_core::PackBytes = std::sync::Arc::new(flipped);
     let files = Pack::decode_in_place(&source).unwrap().take_files();
     assert!(files["art/a.png"].verified("art/a.png").is_err());
-    assert!(Pack::decode(&(*source).as_ref().to_vec()).is_err());
+    assert!(Pack::decode((*source).as_ref()).is_err());
 }
 
 // A scene names components, properties and parents, and a corrupted one
