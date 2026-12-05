@@ -168,5 +168,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: EmbarkStudios/cargo-deny-action@v2
+        # The action's container lacks the pinned toolchain; reading the
+        # dependency graph needs none of it.
+        env:
+          RUSTUP_TOOLCHAIN: stable
         with:
           command: check advisories bans sources

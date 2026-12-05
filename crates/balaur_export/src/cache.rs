@@ -6,7 +6,7 @@
 //! place and renamed into it, so a reader finds a whole entry or none; each
 //! carries the hash of its bytes, and one that does not match is made again.
 //! A read sets an entry's time, and what is left over the size cap goes
-//! oldest first, as does what nothing has read in [`MAX_AGE`].
+//! oldest first, as does what nothing has read in `MAX_AGE`, 30 days.
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
@@ -125,7 +125,7 @@ impl Cache {
         }
     }
 
-    /// Drop what nothing has read for [`MAX_AGE`], then the oldest entries
+    /// Drop what nothing has read for `MAX_AGE`, 30 days, then the oldest entries
     /// until the cache is under its cap.
     pub fn prune(&self) {
         let mut entries: Vec<(SystemTime, u64, PathBuf)> = Vec::new();
