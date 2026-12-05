@@ -107,6 +107,9 @@ pub(super) fn replay_session(file: &Path, verify: bool, entries_at: Option<u64>)
     // recorded replies are keyed by the ids it took.
     balaur::replay::begin(&app.engine, session);
     app.load_project()?;
+    balaur::keep_log(&app);
+    // The lines logged past the last frame, however the replay ends.
+    let _flush = FlushLog;
     balaur::replay::play(&app.engine);
 
     while balaur::replay::is_running(&app.engine) {
@@ -167,6 +170,15 @@ pub(super) fn replay_session(file: &Path, verify: bool, entries_at: Option<u64>)
         }
     }
     Ok(())
+}
+
+/// Writes the run log's held lines out when dropped.
+struct FlushLog;
+
+impl Drop for FlushLog {
+    fn drop(&mut self) {
+        balaur::logbuf::flush_file();
+    }
 }
 
 #[cfg(test)]

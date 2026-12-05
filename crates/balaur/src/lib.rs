@@ -1041,10 +1041,13 @@ to_file = { type = "bool", default = true, order = 1, help = "Write each run's l
 keep = { type = "int", default = 5, min = 0, max = 50, order = 2, help = "How many earlier runs' logs stay beside it, as run.1.log and on." }
 "#;
 
-/// Start this run's log file, unless `[log] file` is off. Only a real run
-/// opens one: a test boots apps without passing through here. [`run`] calls
-/// it; a loop of its own, like the CLI's headless one, calls it first and
+/// Start this run's log file, unless `[log] file` is off, in the user data
+/// directory scripts are answered with. Only a real run opens one: a test
+/// boots apps without passing through here. [`run`] calls it; a loop of its
+/// own, like the CLI's headless one or a replay, calls it first and
 /// `logbuf::flush_file` after it, for the lines logged past the last frame.
+/// A replay keeps its log where its recording kept one, so the line naming
+/// it reads the same to a script that reads the log.
 pub fn keep_log(app: &App) {
     let eng = &app.engine;
     let setting = |key: &str| balaur_core::settings::get(eng, &format!("log/{key}"));
@@ -1055,7 +1058,7 @@ pub fn keep_log(app: &App) {
         .and_then(|v| v.as_integer())
         .and_then(|n| usize::try_from(n).ok())
         .unwrap_or(5);
-    let dir = balaur_core::engine_api::user_data_dir_of(eng).join("logs");
+    let dir = balaur_core::engine_api::user_data_directory(eng).join("logs");
     match balaur_core::logbuf::open_file(&dir, "run", keep) {
         Ok(path) => tracing::info!(path = %path.display(), "this run's log"),
         Err(why) => tracing::warn!("no log file: {why:#}"),
