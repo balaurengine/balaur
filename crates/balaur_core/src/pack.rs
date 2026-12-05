@@ -11,6 +11,10 @@ use std::fmt::Write;
 
 use anyhow::{Result, anyhow};
 
+/// Where a pack keeps what the engine reads of it rather than the game: the
+/// linked shaders, the tail's list, the scripts' project unit.
+pub const ENGINE_ENTRIES: &str = ".balaur/";
+
 /// What every pack opens with: `BPAK` and the format's version.
 pub const MAGIC: &[u8; 5] = b"BPAK\x03";
 
@@ -89,6 +93,34 @@ impl Pack {
         out.extend(self.scripts.iter().map(|(k, v)| (k.clone(), v.clone())));
         out.extend(self.assets.iter().map(|(k, v)| (k.clone(), v.clone())));
         out
+    }
+
+    /// The game's files, moved out for what serves them, with a copy of the
+    /// engine's entries; the pack keeps only those, so one copy of each file
+    /// stays in memory however many hold the pack.
+    pub fn take_files(&mut self) -> BTreeMap<String, Vec<u8>> {
+        let (engine, mut files): (BTreeMap<_, _>, BTreeMap<_, _>) =
+            std::mem::take(&mut self.assets)
+                .into_iter()
+                .partition(|(path, _)| path.starts_with(ENGINE_ENTRIES));
+        files.extend(
+            engine
+                .iter()
+                .map(|(path, bytes)| (path.clone(), bytes.clone())),
+        );
+        self.assets = engine;
+        files
+    }
+
+    /// The manifest and scenes alone: what a run reads of its pack once the
+    /// script host holds the scripts.
+    #[must_use]
+    pub fn shell(&self) -> Self {
+        Self {
+            manifest: self.manifest.clone(),
+            scenes: self.scenes.clone(),
+            ..Self::default()
+        }
     }
 
     pub fn encode(&self) -> Vec<u8> {

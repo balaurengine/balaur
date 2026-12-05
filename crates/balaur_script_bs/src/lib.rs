@@ -225,7 +225,7 @@ pub fn factory() -> balaur_core::ScriptHostFactory {
         let lang = BsHost::new(
             setup.engine.clone(),
             setup.project_root,
-            setup.pack.clone(),
+            setup.pack,
             setup.watch,
         );
         lang.register(setup.engine);

@@ -41,14 +41,16 @@ fn android_main(app: AndroidApp) {
         );
         return;
     };
-    let bytes = match asset.buffer() {
-        Ok(bytes) => bytes.to_vec(),
+    // Decoded straight off the asset's buffer, which goes before the run.
+    let pack = match asset.buffer() {
+        Ok(bytes) => balaur::Pack::decode(bytes),
         Err(err) => {
             tracing::error!("reading {PACK_ASSET:?} from the APK: {err}");
             return;
         }
     };
-    if let Err(err) = balaur::boot_pack(&bytes) {
+    drop(asset);
+    if let Err(err) = pack.and_then(balaur::boot_pack) {
         tracing::error!("the game stopped: {err:#}");
     }
 }

@@ -274,7 +274,7 @@ impl Drop for App {
 ///
 /// Its own function because `App::new` is otherwise a list of twenty-odd
 /// inserts with the interesting work at the bottom.
-fn insert_core_resources(eng: &Engine, config: &AppConfig) {
+fn insert_core_resources(eng: &Engine, config: &mut AppConfig) {
     eng.insert_resource(SceneKeyRegistry::default());
     eng.insert_resource(crate::components::ComponentRegistry::default());
     eng.insert_resource(crate::warnings::Refusals::default());
@@ -306,10 +306,10 @@ fn insert_core_resources(eng: &Engine, config: &AppConfig) {
     // A packed game serves its textures, sounds and fonts from the pack;
     // a dev run serves them from the source tree.
     eng.insert_resource(
-        match config.pack.as_ref() {
+        match config.pack.as_mut() {
             Some(pack) => crate::project::ProjectFiles::packed(
                 config.project_root.clone(),
-                pack.assets.clone(),
+                pack.take_files(),
                 crate::settings::stated(eng, "application/asset_source")
                     .and_then(|v| v.try_into().ok())
                     .unwrap_or_default(),
@@ -435,14 +435,16 @@ pub fn register_scene_content(app: &mut App) {
 impl App {
     pub fn new(mut config: AppConfig) -> Result<Self> {
         let engine = Engine::new();
-        insert_core_resources(&engine, &config);
+        insert_core_resources(&engine, &mut config);
         let builtins = std::mem::take(&mut config.builtins);
+        // The host keeps the pack; the app reads only its manifest and scenes.
+        let shell = config.pack.as_ref().map(Pack::shell);
         match config.script_backend.take() {
             Some(make) => {
                 engine.set_script_host(make(ScriptSetup {
                     engine: &engine,
                     project_root: &config.project_root,
-                    pack: config.pack.clone(),
+                    pack: config.pack.take(),
                     watch: config.watch,
                 })?);
                 crate::engine_api::install_engine_api(&engine, &builtins.api)?;
@@ -456,7 +458,7 @@ impl App {
             systems: (0..STAGE_COUNT)
                 .map(|_| crate::schedule::Schedule::default())
                 .collect(),
-            pack: config.pack,
+            pack: config.pack.or(shell),
             project_root: config.project_root,
             manifest: None,
             main_scene: None,

@@ -1184,9 +1184,9 @@ pub async fn boot_editor_on_canvas(
     .await
 }
 
-/// Shipping mode: run a precompiled pack (e.g. embedded via `include_bytes!`).
-pub fn boot_pack(bytes: &[u8]) -> Result<()> {
-    let pack = Pack::decode(bytes)?;
+/// Shipping mode: run a decoded pack. The caller lets the bytes it was
+/// decoded from go first, so the run holds the pack's files once.
+pub fn boot_pack(pack: Pack) -> Result<()> {
     let mut app = standard_app(AppConfig::packed(pack))?;
     seed_device(&app);
     app.load_project()?;

@@ -399,8 +399,8 @@ fn main() -> Result<()> {
     // A standalone build is a game: the pack is appended to this very executable,
     // so boot it and never look at argv. A plain build finds nothing here and
     // carries on as the CLI.
-    if let Some(pack) = balaur::standalone::own_pack()? {
-        return boot_own_pack(&pack);
+    if let Some(bytes) = balaur::standalone::own_pack()? {
+        return boot_own_pack(Pack::decode(&bytes)?);
     }
     dispatch(Cli::parse_from(argv()).command)
 }
@@ -427,14 +427,14 @@ fn declare_game_input(app: &balaur::App, game: &Path) {
 
 /// The pack appended to this executable, booted as the game it is.
 #[cfg(not(target_arch = "wasm32"))]
-fn boot_own_pack(pack: &[u8]) -> Result<()> {
+fn boot_own_pack(pack: Pack) -> Result<()> {
     // A shipped game has no command line to ask for a frame budget, and a
     // smoke test that never exits is not a smoke test. This is the seam CI
     // uses to prove an exported game actually boots and runs.
     let Some(frames) = frame_budget() else {
         return balaur::boot_pack(pack);
     };
-    let mut app = balaur::standard_app(AppConfig::packed(Pack::decode(pack)?))?;
+    let mut app = balaur::standard_app(AppConfig::packed(pack))?;
     app.load_project()?;
     for _ in 0..frames {
         app.tick(balaur::fixed_dt());
@@ -573,6 +573,7 @@ fn dispatch(command: Command) -> Result<()> {
 fn play_pack(pack: &Path, frames: Option<u64>) -> Result<()> {
     let bytes = std::fs::read(pack).with_context(|| format!("reading {}", pack.display()))?;
     let head = Pack::decode(&bytes)?;
+    drop(bytes);
     // A pack in pieces has its tail beside it, on hand from the first frame.
     if let Some(tail) = balaur::pack_tail::Tail::of(&head) {
         let path = pack.with_file_name(&tail.file);
