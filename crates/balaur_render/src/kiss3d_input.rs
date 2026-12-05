@@ -29,7 +29,7 @@ pub(crate) fn pump_input(app: &App, window: &Window) -> bool {
     input.hold_mouse(window.is_cursor_held());
     let mut seen = heard;
     let mut closing = false;
-    for event in window.events().iter() {
+    for mut event in window.events().iter() {
         seen = true;
         crate::device::hear(&event.value);
         if matches!(
@@ -79,7 +79,12 @@ pub(crate) fn pump_input(app: &App, window: &Window) -> bool {
             WindowEvent::Focus(focused) => crate::device::set_focused(app, focused),
             WindowEvent::Iconify(hidden) => crate::device::set_suspended(app, hidden),
             WindowEvent::LowMemory => crate::device::warn_low_memory(app),
-            WindowEvent::Close => closing = true,
+            // Ours to answer: kiss3d would close the window on it, past any
+            // script's `engine::hold_quit`.
+            WindowEvent::Close => {
+                event.inhibited = true;
+                closing = true;
+            }
             _ => {}
         }
     }

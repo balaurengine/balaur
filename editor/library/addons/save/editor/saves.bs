@@ -14,6 +14,11 @@ impl Saves {
         events::listen(self.node, save::SAVED);
     }
 
+    /// Nothing to add to the editor: the plugin only listens.
+    pub fn register() -> any {
+        return {};
+    }
+
     /// A save the game wrote: the docks that list saves fill again.
     pub fn on_saved(_slot: any) {
         let editor = scene::root().get_node(EDITOR);
