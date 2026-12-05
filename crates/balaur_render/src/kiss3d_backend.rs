@@ -506,9 +506,7 @@ pub async fn run_windowed_async(
     // A lazy UI builds no widgets on an idle frame, so the last pass's shapes
     // have to be drawn again. kiss3d stopped doing that by default.
     window.set_ui_retained(true);
-    // A frame is copied for reading back only when a screenshot is due on
-    // it (`screenshot::keep_if_due`): every frame's copy is a full-screen
-    // pass a slow phone feels, and nothing else reads it.
+    // Copied for reading back only when a screenshot is due (`screenshot::keep_if_due`).
     window.set_readback_on_ask(true);
     if window_settings.mode != balaur_core::project::WindowMode::Windowed {
         // Seed the state a script's own toggle drives, so `apply_window_config`
