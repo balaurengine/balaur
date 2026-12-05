@@ -1,7 +1,5 @@
 // The session every call carries, a sign-in through a provider's page, and a
-// session kept for the next run: its refresh token in the system's secure
-// storage (`secrets::`), the rest in a `save::` slot. Every other sign-in is
-// a `client::login_*`: a device id, an email, or a provider's native token.
+// session kept for the next run in `secrets::` and a `save::` slot.
 
 use core;
 use authentication;

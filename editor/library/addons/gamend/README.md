@@ -30,7 +30,7 @@ Beside the generated modules and `events.bs`, written by hand:
 | `gamend::presence` | The user cache |
 | `gamend::service` | The client's node, made beside the scene and tagged `local`: the server, the session, the sockets and every cache |
 | `gamend::prefs` | The player's prefs on this device |
-| `gamend::logs` | This run's log lines (scripts', the engine's, failed calls) shipped to the client logs as the server's policy asks, a line's leading `[category]` or `[category@screen]` filing it, an error flushing at once; put `log_sink.bs` on a node that lives as long as the game; `describe`, `at_screen`, `collects` |
+| `gamend::logs` | This run's log lines (scripts', the engine's, failed calls) shipped to the client logs as the server's policy asks, a line's leading `[category]` or `[category@screen]` filing it, an error flushing at once, numbers said as an `event` row, and what was not sent going on the next launch under its own run id; put `log_sink.bs` on a node that lives as long as the game; `describe`, `at_screen`, `collects` |
 | `gamend::commands` | Generated: one function per event a channel answers |
 | `gamend::core` | The server, HTTP with the session's token and its refresh (a JSON body, or bytes with `rest_bytes`), a file put where an upload ticket says (`upload`), the query string, the required-field check and the reply helpers, each call kept in the activity log |
 | `gamend::activity` | The calls `core` and the socket sent and what `client::route` heard, for the dock |

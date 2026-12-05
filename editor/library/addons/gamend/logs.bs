@@ -1,23 +1,5 @@
-// Ship a run's log lines to Gamend's client logs (`POST /api/v1/client_logs`),
-// in batches, as the server's policy asks (`GET /api/v1/client_logs/policy`).
-// Functions over one `Sink`: `log_sink.bs` keeps it on its node, wakes it when
-// lines are logged (the `logged` event, never every frame), and settles what
-// it asked in a `settle_reply` method; a game with its own loop writes the
-// same.
-//
-// Every line the engine logs is a candidate: a script's `log::*`, the
-// engine's own warnings and errors, a script call that failed. A line's
-// leading `[category]` files it under that category, `[category@screen]`
-// names the screen it is about too; any other line goes under its tag
-// (`script`, or the engine crate's name), on the screen the game last named
-// (`at_screen`). An error sends what is held at once, and marks the run on
-// the server's Logs page. A producer with numbers to keep says them as an
-// event instead (`event`: a name and a map of values), which the server
-// keeps as a row of its own, one table per name on the run's page.
-//
-// One run id a launch (`core::run_id`, the id every call names), lines
-// numbered in it; what was not sent waits on the device and goes on the next
-// launch under its own run, with the tail of a run that crashed.
+// Ship a run's log lines to Gamend's client logs in batches, as the server's
+// policy asks; `log_sink.bs` keeps the `Sink` on its node and wakes it.
 
 use addons::save::save;
 use client;
@@ -564,7 +546,7 @@ fn event_off(policy: any, name: str) -> bool {
     false
 }
 
-/// A category's floor in `policy`: its own, else the policy's.
+/// Its own floor when `policy` names one, else the policy's.
 fn floor_of(policy: any, category: str) -> str {
     if policy.kind() != types::KIND_MAP {
         return INFO;

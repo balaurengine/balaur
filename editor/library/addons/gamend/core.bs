@@ -1,7 +1,5 @@
-// What every generated call needs: the server and the session, HTTP over
-// the engine's `http`, query strings, required fields, reply helpers, and
-// each call kept in the activity log; and the session kept for the next run.
-// The socket is `socket.bs`.
+// What every generated call needs: the server, the session, HTTP, query
+// strings, reply helpers and the activity log. The socket is `socket.bs`.
 
 use addons::save::save;
 use activity;
