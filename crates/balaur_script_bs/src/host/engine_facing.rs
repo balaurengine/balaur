@@ -308,10 +308,14 @@ impl ScriptHost<Engine> for BsHost {
         }
         match watcher.watch(dir, notify::RecursiveMode::Recursive) {
             Ok(()) => {
+                let manifest = std::fs::read_to_string(dir.join(balaur_core::project::MANIFEST));
                 asides.push(burst::Aside {
                     at: dir.to_path_buf(),
                     key: key.to_string(),
                     extensions: extensions.to_vec(),
+                    ignore: manifest
+                        .map(|text| balaur_core::ignore::declared(&text))
+                        .unwrap_or_default(),
                 });
                 true
             }

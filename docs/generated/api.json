@@ -51897,7 +51897,7 @@
       "spec": {
         "applies": "restart",
         "default": [],
-        "help": "Project paths that are not the game's, as globs: `art/wip/**`, `**/*.blend1`. The asset index skips them and a pack leaves them out; a target's override is its export's alone, `[override.web.application] ignore`.",
+        "help": "Project paths that are not the game's, as globs: `art/wip/**`, `**/*.blend1`. The asset index and the file watcher skip them and a pack leaves them out; a target's override is its export's alone, `[override.web.application] ignore`.",
         "of": {
           "default": "",
           "type": "string"

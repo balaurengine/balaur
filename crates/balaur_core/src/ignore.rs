@@ -12,8 +12,8 @@
 //!
 //! A pattern matches a project-relative path, `*` inside a segment and `**`
 //! across them, and a directory it names takes everything under it. The
-//! asset index skips what it matches and a pack leaves it out, so it never
-//! reaches a shipped game. A shipped script that `use`s a file it matches
+//! asset index and the file watcher skip what it matches and a pack leaves it
+//! out, so it never reaches a shipped game. A shipped script that `use`s a file it matches
 //! fails the export, which names the pattern, rather than the game.
 //!
 //! A target's override replaces the list for its export alone, as any
@@ -52,14 +52,24 @@ pub fn patterns(eng: &Engine) -> Vec<String> {
 /// The same list read straight from a `project.toml`, for a tool holding the
 /// text rather than a running engine.
 pub fn from_manifest(manifest: &str) -> Vec<String> {
+    let mut patterns = declared(manifest);
+    patterns.push(ALWAYS.to_string());
+    patterns
+}
+
+/// The patterns a `project.toml` lists itself, without `tests/`: what a file
+/// watcher skips, since a test is still edited and run from that folder.
+pub fn declared(manifest: &str) -> Vec<String> {
     let document = toml::from_str::<toml::Value>(manifest).ok();
-    with_always(
-        document
-            .as_ref()
-            .and_then(|document| document.get(keys::APPLICATION))
-            .and_then(|table| table.get(keys::IGNORE))
-            .and_then(toml::Value::as_array),
-    )
+    document
+        .as_ref()
+        .and_then(|document| document.get(keys::APPLICATION))
+        .and_then(|table| table.get(keys::IGNORE))
+        .and_then(toml::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|item| item.as_str().map(str::to_string))
+        .collect()
 }
 
 /// The list a build for `tags` holds to, read from a `project.toml`: the

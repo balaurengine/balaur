@@ -220,6 +220,39 @@ fn a_watched_directory_says_what_changed_and_reloads_its_scripts() {
 }
 
 #[test]
+fn a_watched_project_leaves_out_what_its_ignore_lists() {
+    let project = tempfile::tempdir().unwrap();
+    let mut app = watched_app(project.path());
+    let game = tempfile::tempdir().unwrap();
+    std::fs::write(
+        game.path().join("project.toml"),
+        "[application]\nignore = [\"_build/**\"]\n",
+    )
+    .unwrap();
+    std::fs::create_dir_all(game.path().join("_build")).unwrap();
+    std::fs::create_dir_all(game.path().join("art")).unwrap();
+    let host = app.engine.script_host().unwrap();
+    let key = game.path().to_string_lossy().into_owned();
+    assert!(host.watch(&game.path().canonicalize().unwrap(), &key, &[]));
+
+    // The ignored write first, so the heard one ends the wait after it.
+    std::fs::write(game.path().join("_build/scratch.toml"), "a = 1\n").unwrap();
+    std::fs::write(game.path().join("art/sky.txt"), "blue").unwrap();
+    let wanted = balaur_script::Value::Str(format!("{key}/art/sky.txt"));
+    let mut named: Vec<balaur_script::Value> = vec![];
+    let heard = until(&mut app, |app| {
+        named.extend(said(app).into_iter().flatten());
+        named.contains(&wanted)
+    });
+    assert!(heard, "the art file was named: {named:?}");
+    let build = |path: &balaur_script::Value| matches!(path, balaur_script::Value::Str(p) if p.contains("/_build/"));
+    assert!(
+        !named.iter().any(build),
+        "nothing under _build was named: {named:?}"
+    );
+}
+
+#[test]
 fn a_script_in_a_subfolder_of_the_project_reloads_when_written() {
     let project = tempfile::tempdir().unwrap();
     let source = |version: u32| {

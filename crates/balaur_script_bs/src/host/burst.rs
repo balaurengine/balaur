@@ -24,12 +24,21 @@ pub(super) struct Aside {
     pub(super) key: String,
     /// What `files_changed` names from it; empty is every file.
     pub(super) extensions: Vec<String>,
+    /// What the folder's own `project.toml` says is not the game's: a tool's
+    /// `_build` writes there all day.
+    pub(super) ignore: Vec<String>,
 }
 
 impl Aside {
     fn names(&self, extension: Option<&str>) -> bool {
         self.extensions.is_empty()
             || extension.is_some_and(|e| self.extensions.iter().any(|named| named == e))
+    }
+
+    fn ignores(&self, path: &Path) -> bool {
+        path.strip_prefix(&self.at).is_ok_and(|rel| {
+            balaur_core::ignore::ignored(&self.ignore, &key_of(&rel.to_string_lossy()))
+        })
     }
 
     fn spell(&self, path: &Path) -> Option<String> {
@@ -94,6 +103,9 @@ impl BsHost {
     fn hear(&self, burst: &mut Burst, asides: &[Aside], path: &Path) {
         let extension = path.extension().and_then(|e| e.to_str());
         let aside = asides.iter().find(|aside| path.starts_with(&aside.at));
+        if aside.is_some_and(|aside| aside.ignores(path)) {
+            return;
+        }
         if let Some(whole) = aside
             .filter(|aside| aside.names(extension))
             .and_then(|aside| aside.spell(path))
