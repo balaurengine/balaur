@@ -106,6 +106,7 @@ impl Pack {
         files.extend(
             engine
                 .iter()
+                // copy: the engine's few small entries, which the pack and the files both serve.
                 .map(|(path, bytes)| (path.clone(), bytes.clone())),
         );
         self.assets = engine;

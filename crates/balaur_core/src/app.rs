@@ -437,8 +437,7 @@ impl App {
         let engine = Engine::new();
         insert_core_resources(&engine, &mut config);
         let builtins = std::mem::take(&mut config.builtins);
-        // The host keeps the pack; the app reads only its manifest and scenes.
-        let shell = config.pack.as_ref().map(Pack::shell);
+        let shell = config.pack.as_ref().map(Pack::shell); // the host keeps the rest
         match config.script_backend.take() {
             Some(make) => {
                 engine.set_script_host(make(ScriptSetup {
