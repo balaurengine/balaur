@@ -376,13 +376,13 @@ pub const KERNEL_OPS: [&[EngineOp]; 4] = [
         },
         EngineOp {
             module: words::modules::ENGINE,
-            name: "boot_phases",
+            name: crate::outside::BOOT_PHASES,
             effect: Effect::Reads,
             call: boot_phases,
         },
         EngineOp {
             module: words::modules::ENGINE,
-            name: "device",
+            name: crate::outside::DEVICE,
             effect: Effect::Reads,
             call: device,
         },

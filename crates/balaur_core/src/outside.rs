@@ -11,8 +11,8 @@ use crate::replay;
 pub(crate) const OUTSIDE: &str = "outside";
 const DATA_HOME: &str = "data_home";
 const ENVIRONMENT: &str = "environment/";
-const DEVICE: &str = "device";
-const BOOT_PHASES: &str = "boot_phases";
+pub(crate) const DEVICE: &str = "device";
+pub(crate) const BOOT_PHASES: &str = "boot_phases";
 
 /// Every answer read while recording, or restored from a recording, by key;
 /// and the ones the open recording's next frame has not carried yet.
