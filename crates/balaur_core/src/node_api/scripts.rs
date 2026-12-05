@@ -75,11 +75,12 @@ fn spelled(eng: &Engine, e: Entity, path: String) -> String {
     }
 }
 
-/// A path written onto a node, made absolute when it plays another project.
+/// A path written onto a node, made absolute when it plays another project;
+/// off that project's nodes, as the calling script's project names it.
 fn rooted(eng: &Engine, e: Entity, path: &str) -> String {
     match crate::document_paths::written_on(eng, e, &toml::Value::String(path.to_string())) {
         Some(toml::Value::String(path)) => path,
-        _ => path.to_string(),
+        _ => crate::dependencies::scoped(eng, path).into_owned(),
     }
 }
 

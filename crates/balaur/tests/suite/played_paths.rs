@@ -86,3 +86,37 @@ fn a_played_games_relative_paths_mean_its_own_project() {
     assert_eq!(written(game_dir.path()), "from Game");
     assert_eq!(written(host_dir.path()), "from Host");
 }
+
+#[test]
+fn a_played_game_attaches_its_own_script_to_a_node_outside_its_scene() {
+    let host_dir = tempfile::tempdir().unwrap();
+    let game_dir = tempfile::tempdir().unwrap();
+    project(host_dir.path(), "Host", "the host's", false);
+    project(game_dir.path(), "Game", "the game's", false);
+    std::fs::write(
+        game_dir.path().join("scripts").join("reader.bs"),
+        "pub class Reader { node: Node }\nimpl Reader {\n    pub fn init() {\n        scene::root().add_child(\"Made\").attach_script(\"scripts/helper.bs\");\n    }\n}\n",
+    )
+    .unwrap();
+    std::fs::write(
+        game_dir.path().join("scripts").join("helper.bs"),
+        "pub class Helper { node: Node, ran: bool }\nimpl Helper {\n    pub fn init() { self.ran = true; }\n}\n",
+    )
+    .unwrap();
+    let mut config = AppConfig::dev(host_dir.path().to_string_lossy().as_ref());
+    config.watch = false;
+    let mut app = standard_app(config).unwrap();
+    balaur::file_api::add_root(&app.engine, game_dir.path());
+    app.load_project().unwrap();
+    let scene = std::fs::read_to_string(game_dir.path().join("main.toml")).unwrap();
+    let root = app.engine.root();
+    balaur::project::instantiate_scene_from_root(&app.engine, &scene, root, true, game_dir.path())
+        .unwrap();
+    app.tick(DEFAULT_FIXED_DT);
+
+    assert_eq!(
+        field(&app, "Made", "ran"),
+        Some(Value::Bool(true)),
+        "scripts/helper.bs is the game's, and the host has none"
+    );
+}
