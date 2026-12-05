@@ -123,7 +123,7 @@ enum Stored {
 /// Whether opening a project reads `rel`, so a tab holds it from the start:
 /// its scenes, settings and scripts, and the fonts and sounds that are read
 /// once and never again.
-fn whole(rel: &str) -> bool {
+pub(crate) fn whole(rel: &str) -> bool {
     let extension = Path::new(rel)
         .extension()
         .and_then(|e| e.to_str())
@@ -330,31 +330,70 @@ impl ProjectFs {
     }
 
     /// Files of the project that reach the page after it opened, `(rel,
-    /// bytes)`: each written into memory and kept as any write is, but no
-    /// edit, so neither counted unsaved nor announced as kept. Never over a
-    /// file already there, which is the editor's own by now. Answers the paths
-    /// written, as `fs` reads them.
+    /// bytes)`: kept as any write is, but no edit, so neither counted unsaved
+    /// nor announced as kept. One an open would not read whole goes to
+    /// IndexedDB only, and memory takes it when something reads it, as for an
+    /// open. Never over a file already there, which is the editor's own by
+    /// now. Answers the paths written, as `fs` reads them.
     pub(crate) fn arrive(
         &self,
         entries: impl IntoIterator<Item = (String, Vec<u8>)>,
     ) -> Vec<String> {
         let mut written = Vec::new();
+        let mut later = Vec::new();
         for (rel, bytes) in entries {
-            let path = self.root.join(rel.trim_start_matches('/'));
+            let path = lexical(&self.root.join(rel.trim_start_matches('/')));
             let Some(key) = self.key(&path) else {
                 continue;
             };
-            if self.inner.exists(&path) || self.inner.write(&path, &bytes).is_err() {
+            if self.inner.exists(&path) {
                 continue;
             }
-            self.pending
-                .borrow_mut()
-                .entry(key)
-                .or_insert(Change::Arrived);
-            written.push(lexical(&path).to_string_lossy().replace('\\', "/"));
+            if self.db.is_some() && !whole(&rel) {
+                let mtime = js_sys::Date::now() / 1000.0;
+                self.inner.restore(&path, &[], mtime);
+                self.absent
+                    .borrow_mut()
+                    .insert(path.clone(), bytes.len() as u64);
+                later.push((key, bytes, mtime));
+            } else if self.inner.write(&path, &bytes).is_ok() {
+                self.pending
+                    .borrow_mut()
+                    .entry(key)
+                    .or_insert(Change::Arrived);
+            } else {
+                continue;
+            }
+            written.push(path.to_string_lossy().replace('\\', "/"));
         }
+        self.keep_later(&later);
         self.queue();
         written
+    }
+
+    /// Put arrived files straight into IndexedDB, issued now so a read of one
+    /// asked after this waits on the transaction that holds it.
+    fn keep_later(&self, later: &[(String, Vec<u8>, f64)]) {
+        let Some(db) = self.db.as_ref().filter(|_| !later.is_empty()) else {
+            return;
+        };
+        let issued = transaction(db, false).and_then(|transaction| {
+            let files = transaction.object_store(FILES)?;
+            for (key, bytes, mtime) in later {
+                let record = record_of(&js_sys::Uint8Array::from(bytes.as_slice()), *mtime)?;
+                files.put_with_key(&record, &JsValue::from_str(key))?;
+            }
+            Ok(transaction)
+        });
+        let on_abort = Closure::once_into_js(move |_: web_sys::Event| {
+            tracing::warn!("the files that came after the open were not kept in this browser");
+        });
+        match issued {
+            Ok(transaction) => transaction.set_onabort(Some(on_abort.unchecked_ref())),
+            Err(why) => {
+                tracing::warn!("indexedDB refused the files that came after the open: {why:?}");
+            }
+        }
     }
 
     /// Every file under the root as it stands, root-relative, handed to

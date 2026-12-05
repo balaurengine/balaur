@@ -365,6 +365,19 @@ pub fn add_project_files(files: &js_sys::Array) {
     }
 }
 
+/// Whether opening a project reads `path` whole: its scenes, settings,
+/// scripts, fonts and sounds. What a page that streams a project hands
+/// before [`open_project`]; the rest can follow with [`add_project_files`].
+#[wasm_bindgen]
+#[allow(
+    unreachable_pub,
+    reason = "exported to the page by wasm-bindgen, not to another crate"
+)]
+#[must_use]
+pub fn read_at_open(path: &str) -> bool {
+    crate::web_store::whole(path)
+}
+
 /// A page's `[path, bytes]` pairs; one with no path is skipped.
 fn pairs(files: &js_sys::Array) -> Vec<(String, Vec<u8>)> {
     let mut entries = Vec::with_capacity(files.length() as usize);

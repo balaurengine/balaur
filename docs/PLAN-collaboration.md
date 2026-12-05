@@ -120,6 +120,12 @@ only what the editor reads:
   is there; an export loads every file first, and a download reads one at
   a time. The page's `project_tree` gives null bytes for a file
   not read.
+- **E4b. Open first, the rest after.** Written, not yet run in a browser.
+  The page fetches the files `read_at_open` names (scenes, settings,
+  scripts, fonts, sounds), opens the editor on them, and hands the rest to
+  `add_project_files` as they come. Each lands in IndexedDB and is heard as
+  a change; memory takes it when something reads it. Stop counts a file not
+  yet handed as unchanged.
 - **F5. Sign-in for the desktop.** The editor opens Forge's sign-in in the
   browser and Forge answers a token to a port on localhost, the flow RFC 8252
   sets for native apps. The sync routes take the token as well as a browser
