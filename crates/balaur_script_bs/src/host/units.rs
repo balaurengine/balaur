@@ -98,6 +98,18 @@ impl Build {
 }
 
 impl BsHost {
+    /// `home` as the instance at `place`; the project's is what
+    /// `engine::build` says runs the scripts.
+    pub(super) fn keep_home(&self, place: Place, home: &Rc<Home>) {
+        *self.place_slot(place).borrow_mut() = Some(home.clone());
+        if place == Place::Project {
+            let runs_on = home.rt.borrow().engine_name();
+            self.inner
+                .engine
+                .insert_resource(balaur_core::build_info::ScriptEngine(runs_on));
+        }
+    }
+
     /// How the file at `key` is built now.
     fn build_of(&self, key: &str) -> Build {
         if !cfg!(feature = "compile") || self.inner.packed.contains_key(key) {
