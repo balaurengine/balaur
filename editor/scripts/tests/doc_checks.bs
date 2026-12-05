@@ -6,6 +6,7 @@ use center;
 use disk;
 use documents;
 use editor;
+use frame;
 use history;
 use model;
 use palette;
@@ -21,6 +22,7 @@ use words::tabs;
 const STAGE: str = "Editor/Shell/Body/Centre/UpperRow/Stack/Upper/Work/Canvas/Stage";
 const SECOND: str = "scenes/crate.toml";
 const NOTES: str = "selftest-notes.toml";
+const PROBE: str = "selftest-probe.bs";
 const VIEW_3D: str = "EditorView3D";
 
 pub fn documents(state: &mut editor::State) {
@@ -85,10 +87,18 @@ fn closing(state: &mut editor::State, main: str) {
 
 fn files(state: &mut editor::State) {
     let path = state.game_root + "/" + NOTES;
+    let probe = state.game_root + "/" + PROBE;
     fs::write(path, "[notes]\nfirst = 1\n");
+    fs::write(probe, "pub fn ready() {{}}\n");
+    documents::open_path(state, PROBE);
+    frame::relayout_if_moved(state);
+    selftest::check(state.hooks_open, "a script's file tab lists its hooks");
     documents::open_path(state, NOTES);
-    center::modes(state);
+    frame::relayout_if_moved(state);
     selftest::check(state.doctab == tabs::FILE && center::in_code_sheet(state) && documents::language_of(NOTES) == "toml", "a settings file opens in the code sheet, coloured as TOML");
+    selftest::check(!state.hooks_open && !center::code_view(state).head.has_hooks, "and has no hooks column, nor a button for one");
+    documents::close(state, documents::file_id(PROBE));
+    fs::remove(probe);
     state.script_buffers[path] = "[notes]\nfirst = 2\n";
     shell::save_active(state);
     selftest::check(fs::read(path).or("") == "[notes]\nfirst = 2\n", "and saves what was typed into it");

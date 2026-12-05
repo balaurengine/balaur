@@ -12,6 +12,7 @@ use docks;
 use editor;
 use events;
 use exporter;
+use frame;
 use history;
 use icons;
 use manager;
@@ -193,6 +194,7 @@ fn shell_commands(state: &mut editor::State) -> [Command] {
         entry(command::TIMELINE, "Open animation timeline", icons::panel(command::TIMELINE)),
         entry(command::STATEMACHINE, "Open state machine", icons::panel(command::STATEMACHINE)),
         entry(command::COST, "Open the Cost panel", icons::panel(icons::COST)),
+        entry(tabs::EVENT_MAP, "Open the event map", icons::panel(tabs::EVENT_MAP)),
         entry(command::LIBRARY, "Open the library", icons::ui(icons::LIBRARY)),
         entry(command::BINDINGS, "Show bindings", icons::ui(icons::EVENTS)),
         entry(tabs::INPUT_MAP, "Open the input map", icons::ui(icons::KEYBOARD)),
@@ -361,8 +363,14 @@ pub fn press(state: &mut editor::State, name: str) {
     }
 }
 
-/// Run the command `id`. One that would not act does nothing.
+/// Run the command `id`, and lay the shell out again when it moved what shows.
+/// One that would not act does nothing.
 pub fn run(state: &mut editor::State, id: str) {
+    act(state, id);
+    frame::relayout_if_moved(state);
+}
+
+fn act(state: &mut editor::State, id: str) {
     if !live(state, id) {
         return;
     }
@@ -433,7 +441,7 @@ fn run_more(state: &mut editor::State, id: str) {
             state.show_input = !state.show_input;
             signals::changed(state, changes::INPUTVIEW);
         }
-        command::TIMELINE | command::STATEMACHINE | command::COST | command::LIBRARY => { docks::show(state, id); }
+        command::TIMELINE | command::STATEMACHINE | command::COST | command::LIBRARY | tabs::EVENT_MAP => { docks::show(state, id); }
         command::BINDINGS => { shell::open_doc(state, tabs::EVENTS); }
         tabs::INPUT_MAP | tabs::STRINGS => { datadoc::open(state, id); }
         ADD_BINDING => { events::add_row(state); }

@@ -5,6 +5,7 @@
 id = "panel"
 name = "Docs"
 script = { source = "scripts/panels/docs.bs" }
+bindings = { rows = [{ event = "emitted:docks_changed", action = "call", from = "/Editor" }] }
 visible = false
 [nodes.widget]
 kind = "column"

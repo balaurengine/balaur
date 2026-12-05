@@ -2,7 +2,6 @@
 // when the tilemap, the selection or the brush moved, and answers a tile pick.
 
 use editor;
-use signals;
 
 const NO_EDITOR: str = "tiles: no Editor script to answer";
 
@@ -18,11 +17,7 @@ pub struct Parameters {
 
 impl Tiles {
     pub fn init() {
-        let source = scene::root().get_node("Editor");
-        self.editor = source.script;
-        events::listen(self.node, signals::DOCKS, source);
-        events::listen(self.node, "tiles_changed", source);
-        events::listen(self.node, signals::OUTLINE, source);
+        self.editor = scene::root().get_node("Editor").script;
     }
 
     pub fn on_tiles_changed(_change: any) {

@@ -216,6 +216,7 @@ pub fn panel(id: str) -> str {
         asset_kinds::MATERIAL => glyphs::PALETTE,
         command::COST => glyphs::SQUARE_HALF,
         tabs::EVENTS => glyphs::LINK,
+        tabs::EVENT_MAP => glyphs::ARROWS_OUT,
         _ => glyphs::COLUMNS,
     }
 }

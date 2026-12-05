@@ -416,3 +416,49 @@ fn a_pattern_names_a_constant_of_its_own_module_or_of_one_it_uses() {
     assert_eq!(call("module", "stop"), Ok(Value::Int(4)));
     assert_eq!(call("module", "abcde"), Ok(Value::Int(5)));
 }
+
+#[test]
+fn a_use_group_links_each_file_under_one_path() {
+    let files = [
+        ("scripts/combat/damage.bs", "pub fn roll() -> int { 5 }"),
+        (
+            "scripts/combat/rules/armour.bs",
+            "pub fn block() -> int { 2 }",
+        ),
+    ];
+    let src = "use combat::{damage, rules::armour,};\npub fn hit() -> int { damage::roll() - armour::block() }";
+    let c = compile(src, &options(&files)).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(
+        c.meta.uses,
+        ["scripts/combat/damage.bs", "scripts/combat/rules/armour.bs"]
+    );
+    let mut rt = Runtime::new(&c, HostFns::default(), Limits::default()).unwrap();
+    assert_eq!(rt.call("hit", &[]), Ok(Value::Int(3)));
+}
+
+#[test]
+fn a_use_group_says_which_of_its_files_is_missing_or_unused() {
+    let files = [("scripts/combat/damage.bs", "pub fn roll() -> int { 5 }")];
+    let e = error(
+        "use combat::{damage, nope};\npub fn f() -> int { 1 }",
+        &files,
+    );
+    assert!(e.contains("1:22: no module `combat::nope`"), "{e}");
+    let e = error("use combat::{};\npub fn f() -> int { 1 }", &files);
+    assert!(e.contains("a `use` group names at least one file"), "{e}");
+    let files = [
+        ("scripts/combat/damage.bs", "pub fn roll() -> int { 5 }"),
+        ("scripts/combat/armour.bs", "pub fn block() -> int { 2 }"),
+    ];
+    let src = "use combat::{damage, armour};\npub fn f() -> int { damage::roll() }";
+    let found: Vec<String> = balaur_bs::lints(src, &options(&files))
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(
+        found,
+        [
+            "1:22: `combat::armour` is never reached: nothing in this file names `armour::`, so take it out of its `use`"
+        ]
+    );
+}

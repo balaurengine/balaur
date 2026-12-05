@@ -7,8 +7,9 @@ sidebar_position: 4
 
 # Events
 
-An event is a name and a payload, sent to whoever listens. A script declares the events it sends, and a
-listener names a node, which hears the event as its `on_<name>` method.
+An event is a name and a payload, sent to whoever hears it. A script declares the events it sends. A node
+hears one through a row of its scene, or through `events::listen` when code finds the sender, and its script
+answers as `on_<name>`.
 
 ```bs
 // scripts/enemy.bs
@@ -33,11 +34,19 @@ impl Enemy {
 }
 ```
 
+The tower hears the alarm from every enemy through a row on its node, written in the scene:
+
+```toml
+[[nodes]]
+name = "Tower"
+script = { source = "scripts/tower.bs" }
+bindings = { rows = [{ event = "emitted:alarm", from = "*" }] }
+```
+
+The enemy it watches is one it looks up at run time, so that hearing is code:
+
 ```bs
 // scripts/tower.bs
-/// The tower found its enemy and began to listen.
-event ready;
-
 pub class Tower {
     node: Node,
     enemy: Node,
@@ -46,10 +55,8 @@ pub class Tower {
 
 impl Tower {
     pub fn init() {
-        self.enemy = scene::root().get_node("World/Enemy");
+        self.enemy = scene::root().get_node(scene::variable("target").as_str());
         events::listen(self.node, "hit", self.enemy);
-        events::listen(self.node, "alarm");
-        self.node.emit("ready", { "from": self.node.name() });
     }
 
     pub fn on_hit(payload: any, source: Node) {
@@ -63,12 +70,17 @@ impl Tower {
 }
 ```
 
+- A row with `from` hears another node's event: `from` is a path from the row's node, or `"*"` for every
+  sender and for an event sent from no node. With no `value`, it calls `on_<name>`.
 - `events::listen(node, name, from)` hears only that emitter. Leave out `from` to hear every one.
 - A handler is `on_<name>(payload, source)`. `source` is the node that sent the event, nil for one sent from
   no node, and a handler may leave it out.
 - `node.emit(name, payload)` sends from a node, and `events::emit(name, payload)` from no node.
-- `events::stop_listening` ends it, and a freed node stops by itself.
+- `events::stop_listening` ends a listen, and a freed node stops by itself.
 - A subscription is a node and a name. There are no closures to keep alive.
+
+A row is read before the game runs, so `balaur events` and the editor's Event map show it. Use
+`events::listen` for a sender code makes or looks up: a spawned enemy, a node found by a variable.
 
 ## Declaring an event
 
@@ -80,6 +92,29 @@ description. The compiler reads the item without running the script, so a tool k
 - `balaur check` warns about an `emit` whose name the file does not declare.
 - It warns too about an `on_<name>` method, an `events::listen`, an `events::next` or a scene row naming an
   event that no hook, component, node or script announces. A method something calls by its own name is left alone.
+
+## The event map
+
+`balaur events` prints who sends each event, who hears it, and which events a handler sends, read from the
+scene files and the scripts with nothing running. `--json` writes it for another tool. `balaur check` and
+the Problems list warn on what the map shows is wrong:
+
+| Code | What it finds |
+| --- | --- |
+| `event-unheard` | An `event` no row, listen, await or `on_<name>` method hears. A library's own, under `addons/` or `deps/`, is left out. |
+| `event-unsent` | An `event` no `emit` or row sends. |
+| `event-heard-twice` | One node hearing one event twice: two equal rows, a row and a listen, or a row calling a hook the engine already calls. |
+| `row-calls-nothing` | A `call` row whose target's script has no such method. |
+| `row-from-nowhere` | A `from` path that names no node of the row's scene. |
+| `listen-as-row` | An `events::listen` in `init` a row could say, on a script one scene node carries. The warning writes the row. |
+| `event-cycle` | Handlers that send each other's events round a loop. |
+| `machine-condition-unset` | An `auto` transition of a scene's state machine waiting on a `condition` no script spells, so nothing turns it on. |
+| `machine-check-missing` | A transition's `check` method the check node's script lacks, or a `check_node` naming no node. |
+| `machine-state-unreached` | A state no `auto` transition leads to from `start` and no script names to travel or jump to. |
+
+A cycle may be meant, a guarded countdown say. `// expect-lint event-cycle why` on the line above the
+`emit` says so, and silences any of the script's codes the same way. A cycle nothing guards runs until
+`[events] chain_limit`, 64 by default, drops an event with a warning naming it.
 
 `event` is a word only where an item starts. Anywhere else it is a name like any other.
 
@@ -100,7 +135,8 @@ pub fn total(queued: [int]) -> int {
 
 ## Delivery
 
-An event arrives at the top of the next frame's update, in emission then subscription order. The frame of
+An event arrives at the top of the next frame's update, in emission then subscription order, a row that
+hears it before a listener. The frame of
 delay keeps a handler from freeing the node being ticked. A replay re-runs the script, which emits again,
 so events are reproducible.
 

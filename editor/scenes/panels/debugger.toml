@@ -6,6 +6,7 @@
 id = "panel"
 name = "Debugger"
 script = { source = "scripts/panels/debugger.bs" }
+bindings = { rows = [{ event = "emitted:docks_changed", action = "call", from = "/Editor" }, { event = "emitted:debugger_changed", action = "call", from = "/Editor" }, { event = "emitted:outline_changed", action = "call", from = "/Editor" }] }
 visible = false
 [nodes.widget]
 kind = "column"

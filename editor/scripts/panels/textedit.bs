@@ -12,13 +12,11 @@ pub class Textedit {
 
 impl Textedit {
     pub fn init() {
-        let source = scene::root().get_node("Editor");
-        self.editor = source.script;
+        self.editor = scene::root().get_node("Editor").script;
         if self.editor == nil {
             log::warn("textedit: the Editor node has no script");
         }
         self.open = false;
-        events::listen(self.node, "textedit_changed", source);
     }
 
     pub fn on_textedit_changed(_change: any) {

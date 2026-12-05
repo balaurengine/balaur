@@ -8,6 +8,9 @@ name = "Arena"
 [nodes.script]
 source = "scripts/arena.bs"
 
+[nodes.bindings]
+rows = [{ event = "emitted:multiplayer_event", from = "*" }]
+
 [[nodes]]
 id = "n_camera"
 name = "Camera"

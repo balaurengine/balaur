@@ -192,7 +192,7 @@ EDITOR_STATES=(
   test:transport test:timeline_play         # the play bar; a clip played, the scene held
   test:clips test:keys test:tracks          # the Timeline's clips, keys and lanes
   test:time_view test:anim_library test:curves  # zoom, frames; a library file; curves, onion
-  test:tools test:lint                      # the code pane's answers; Problems
+  test:tools test:lint test:event_map       # the code pane's answers; Problems
   test:palette test:commands test:panels    # the palette; its chords; the menu's panels
   test:imports                              # Import
   test:deselect test:viewport_clicks        # nothing selected; a click on the stage

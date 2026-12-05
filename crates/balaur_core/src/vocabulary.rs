@@ -242,6 +242,8 @@ pub(crate) mod keys {
     pub(crate) const SCENE: &str = "scene";
     pub(crate) const TICK: &str = "tick";
     pub(crate) const TIME: &str = "time";
+    /// A binding row's sender, for a row that hears another node.
+    pub(crate) const FROM: &str = "from";
     pub(crate) const TYPE: &str = "type";
     pub(crate) const VALUE: &str = "value";
     pub(crate) const VARIANTS: &str = "variants";

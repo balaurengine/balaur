@@ -3,7 +3,6 @@
 // break on error and a frame picked in the stack.
 
 use editor;
-use signals;
 
 const OUT: str = "out";
 const OVER: str = "over";
@@ -19,14 +18,10 @@ fn STEPS() -> [str] {
 
 impl Debugger {
     pub fn init() {
-        let source = scene::root().get_node("Editor");
-        self.editor = source.script;
+        self.editor = scene::root().get_node("Editor").script;
         if self.editor == nil {
             log::warn("debugger: the Editor node has no script");
         }
-        events::listen(self.node, signals::DOCKS, source);
-        events::listen(self.node, signals::DEBUGGER_CHANGED, source);
-        events::listen(self.node, signals::OUTLINE, source);
     }
 
     /// A script stopped or went on, play started or stopped, or a frame was

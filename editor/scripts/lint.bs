@@ -19,9 +19,22 @@ use words::schema_fields;
 use words::statuses;
 
 const WARNING: str = "warning";
+const READ: str = "read";
+const MAP: str = "map";
+const FINDINGS: str = "findings";
+const CODE: str = "code";
 
 pub class LintState {
     internal found: [any],
+    /// What the scripts and the scene were found to hold; `found` is this and `mapped`.
+    internal own: [any],
+    /// The event map's findings, from its last read.
+    internal mapped: [any],
+    /// The last event map read, `balaur events --json`'s shape, for the Event map dock.
+    internal map: any,
+    /// A read is out; `again` asks for another once it is back.
+    internal reading: bool,
+    internal again: bool,
     internal at: float,
     due: float,
     /// The frame `util::wake_at` last asked for, the one the sweep runs in.
@@ -50,7 +63,7 @@ pub struct Counts {
 /// `at` is when the last sweep ran and `typed` when the buffer last changed,
 /// which is what `due` compares to hold a check off until typing stops.
 pub fn state() -> LintState {
-    LintState { found: [], at: -1.0, due: 0.0, asked: 0.0, roots: "", warned: {}, stale: true }
+    LintState { found: [], own: [], mapped: [], map: nil, reading: false, again: false, at: -1.0, due: 0.0, asked: 0.0, roots: "", warned: {}, stale: true }
 }
 
 const IDLE: float = 0.4;
@@ -251,10 +264,61 @@ pub fn run(state: &mut editor::State) {
     for finding in scene_findings(state) {
         found.push(finding);
     }
+    state.lint.own = found;
+    merge(state);
+    state.lint.at = engine::unix_time();
+}
+
+fn merge(state: &mut editor::State) {
+    let found: [any] = [];
+    for finding in state.lint.own {
+        found.push(finding);
+    }
+    for finding in state.lint.mapped {
+        found.push(finding);
+    }
     state.lint.found = found;
     signals::docks(state);
     signals::changed(state, changes::PROBLEMS);
-    state.lint.at = engine::unix_time();
+}
+
+/// Read the project's event map again from its files: on load, and after a
+/// save or a change on disk, since the map reads what is written.
+pub fn map(state: &mut editor::State) {
+    // The start screen has no project to read.
+    if state.game_root == "" {
+        return;
+    }
+    if state.lint.reading {
+        state.lint.again = true;
+        return;
+    }
+    state.lint.reading = event_map::read(state.game_root);
+}
+
+/// A map read came back: its findings join the Problems list, and the map is
+/// kept for the Event map dock.
+pub fn mapped(state: &mut editor::State, event: any) {
+    state.lint.reading = false;
+    if event[project_fields::PROJECT] != state.game_root {
+    } else if event[fields::KIND] == READ {
+        let map = event[MAP];
+        state.lint.map = map;
+        let found: [any] = [];
+        for finding in util::list_or_empty(map[FINDINGS]) {
+            let message = "{finding[log_fields::MESSAGE]} ({finding[CODE]})";
+            found.push(at(finding[project_fields::FILE].as_str(), finding[layout_fields::LINE].as_int(), WARNING, message));
+        }
+        state.lint.mapped = found;
+        merge(state);
+        signals::changed(state, changes::EVENT_MAP);
+    } else {
+        log::warn("no event map: " + event[log_fields::MESSAGE].as_str());
+    }
+    if state.lint.again {
+        state.lint.again = false;
+        map(state);
+    }
 }
 
 // What the next sweep would look at, so an unchanged project is not swept.

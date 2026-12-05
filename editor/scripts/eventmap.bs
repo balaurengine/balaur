@@ -1,0 +1,224 @@
+// The Event map dock: who sends each of the project's events and who hears
+// it, from the last map read (`lint::mapped`), and what was delivered while
+// the game plays, heard as `events_delivered` from the scene's root.
+
+use editor;
+use words::glyphs;
+use model;
+use search;
+use shell;
+use signals;
+use util;
+use words::changes;
+use words::layout_fields;
+use words::project_fields;
+use words::theme_tokens;
+
+/// The dock's views, as its picker names them.
+internal const PROJECT: str = "Project";
+internal const SCENE: str = "This scene";
+internal const LIVE: str = "Live";
+
+const DELIVERED: str = "events_delivered";
+const EVENTS: str = "events";
+const SENDERS: str = "senders";
+const HEARERS: str = "hearers";
+const LEADS_TO: str = "leads_to";
+const FINDINGS: str = "findings";
+const CODE: str = "code";
+const HOW: str = "how";
+const FROM: str = "from";
+const HANDLER: str = "handler";
+const EVENT: str = "event";
+const TO: str = "to";
+const CAUSE: str = "cause";
+
+/// Deliveries kept for Live: a game sends hundreds a second, and the list
+/// shows the latest.
+const KEPT: int = 200;
+
+pub class MapState {
+    internal view: str,
+    internal query: str,
+    /// Live's lines, oldest first.
+    internal live: [str],
+    /// The node `events_delivered` is heard from while the game plays.
+    internal heard_from: Node?,
+}
+
+pub fn state() -> MapState {
+    MapState { view: PROJECT, query: "", live: [], heard_from: nil }
+}
+
+pub struct MapView {
+    internal items: [ui::Item],
+    internal says: str,
+    internal view: str,
+    internal views: [str],
+}
+
+/// What the dock shows: a line a sender or a hearer under each event's own,
+/// or Live's deliveries.
+pub fn view(state: editor::State) -> MapView {
+    let items: [ui::Item] = [];
+    let views = [PROJECT, SCENE, LIVE];
+    if state.eventmap.view == LIVE {
+        for line in state.eventmap.live {
+            items.push(ui::Item { label: line });
+        }
+        let says = if items.len() > 0 { "" } else if state.playing { "nothing delivered yet" } else { "play the scene to see what is delivered" };
+        return MapView { items: items, says: says, view: LIVE, views: views };
+    }
+    let map = state.lint.map;
+    if map == nil {
+        return MapView { items: items, says: "the map is read after a load or a save", view: state.eventmap.view, views: views };
+    }
+    let marked = marks(map);
+    let scene_files = scene_files(state);
+    let events = util::map_or_empty(map[EVENTS]);
+    for name in util::keys_sorted(events) {
+        if state.eventmap.query != "" && !search::matches(state.eventmap.query, name) {
+            continue;
+        }
+        let event = events[name];
+        let places: [any] = [];
+        for place in util::list_or_empty(event[SENDERS]) {
+            places.push(place);
+        }
+        for place in util::list_or_empty(event[HEARERS]) {
+            places.push(place);
+        }
+        if state.eventmap.view == SCENE && !touches(places, scene_files) {
+            continue;
+        }
+        let leads = util::list_or_empty(event[LEADS_TO]);
+        let head = if leads.len() > 0 { "{name}  →  {util::join(leads, ", ")}" } else { name };
+        items.push(ui::Item { icon: glyphs::LINK, label: head });
+        for place in util::list_or_empty(event[SENDERS]) {
+            items.push(place_item(state, "sent", place, marked));
+        }
+        for place in util::list_or_empty(event[HEARERS]) {
+            items.push(place_item(state, "heard", place, marked));
+        }
+    }
+    let says = if items.len() > 0 { "" } else if state.eventmap.query != "" { search::nothing_says(state.eventmap.query) } else { "no events" };
+    MapView { items: items, says: says, view: state.eventmap.view, views: views }
+}
+
+// The files a view of this scene covers: the scene and every script on it.
+fn scene_files(state: editor::State) -> [str] {
+    let files = [state.scene_rel];
+    for found in state.nodes {
+        let rel = model::script_rel(found);
+        if rel != nil && !util::contains(files, rel.as_str()) {
+            files.push(rel.as_str());
+        }
+    }
+    files
+}
+
+fn touches(places: [any], files: [str]) -> bool {
+    for place in places {
+        if util::contains(files, place[project_fields::FILE].as_str()) {
+            return true;
+        }
+    }
+    false
+}
+
+// `file:line` to the codes of the findings there.
+fn marks(map: any) -> any {
+    let out: any = {};
+    for finding in util::list_or_empty(map[FINDINGS]) {
+        let at = "{finding[project_fields::FILE]}:{finding[layout_fields::LINE]}";
+        out[at] = if out.has(at) { out[at].as_str() + ", " + finding[CODE].as_str() } else { finding[CODE].as_str() };
+    }
+    out
+}
+
+fn place_label(verb: str, place: any) -> str {
+    let at = "{place[project_fields::FILE]}:{place[layout_fields::LINE]}";
+    let from = place[FROM];
+    let heard_from = if from == nil || from.as_str() == "" { "" } else { "  from {from}" };
+    let handler = place[HANDLER];
+    let by = if handler == nil || handler.as_str() == "" { "" } else { "  {handler}" };
+    "    {verb}  {at}  {place[HOW]}{by}{heard_from}"
+}
+
+fn place_item(state: editor::State, verb: str, place: any, marked: any) -> ui::Item {
+    let at = "{place[project_fields::FILE]}:{place[layout_fields::LINE]}";
+    let label = place_label(verb, place);
+    if marked.has(at) {
+        let tint = state.theme[theme_tokens::WARNING_TEXT].as_str();
+        return ui::Item { icon: glyphs::WARNING, label: "{label}  ({marked[at]})", tint: tint };
+    }
+    ui::Item { label: label }
+}
+
+/// A line picked: a sender or a hearer opens its file at its line.
+pub fn pick(state: &mut editor::State, picked: str) {
+    let words = picked.trim().split("  ");
+    if words.len() < 2 || state.eventmap.view == LIVE {
+        return;
+    }
+    let at = words[1].split(":");
+    if at.len() != 2 {
+        return;
+    }
+    shell::open_script_at(state, at[0], at[1].parse_int());
+}
+
+pub fn set_view(state: &mut editor::State, view: str) {
+    state.eventmap.view = view;
+    signals::changed(state, changes::EVENT_MAP);
+}
+
+pub fn set_query(state: &mut editor::State, query: str) {
+    state.eventmap.query = query;
+    signals::changed(state, changes::EVENT_MAP);
+}
+
+/// Play started on `root`: what is delivered under it is heard from now.
+pub fn follow(state: &mut editor::State, editor: Node, root: Node?) {
+    forget(state, editor);
+    state.eventmap.live = [];
+    if root == nil {
+        return;
+    }
+    events::listen(editor, DELIVERED, root.unwrap());
+    state.eventmap.heard_from = root;
+    signals::changed(state, changes::EVENT_MAP);
+}
+
+/// Play stopped: nothing is recorded while nobody hears it.
+pub fn forget(state: &mut editor::State, editor: Node) {
+    let from = state.eventmap.heard_from;
+    if from != nil {
+        events::stop_listening(editor, DELIVERED, from.unwrap());
+        state.eventmap.heard_from = nil;
+    }
+}
+
+/// One pump's deliveries: each a line, under the event whose handler sent it.
+pub fn delivered(state: &mut editor::State, list: any) {
+    for one in util::list_or_empty(list) {
+        let cause = one[CAUSE];
+        let indent = if cause == nil { "" } else { "    " };
+        let by = name_of(one[FROM]);
+        let to = name_of(one[TO]);
+        let line = "{indent}{one[EVENT]}  {by} → {to}  {one[HOW]}";
+        state.eventmap.live.push(if cause == nil { line } else { line + "  (after {cause})" });
+    }
+    while state.eventmap.live.len() > KEPT {
+        state.eventmap.live.remove(0);
+    }
+    signals::changed(state, changes::EVENT_MAP);
+}
+
+fn name_of(node: any) -> str {
+    if node == nil {
+        return "(none)";
+    }
+    let found = node.as_node();
+    if found.is_valid() { found.name() } else { "(gone)" }
+}

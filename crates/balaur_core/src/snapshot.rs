@@ -23,6 +23,10 @@
 //! respawns what it freed, as it does any node freed or spawned since, and
 //! puts back which scene stands under which node.
 //!
+//! A restore logs each node it frees, puts back, renames or moves, and each
+//! whose own keys it rewrites, for a `changed` listener; it announces no tree
+//! event.
+//!
 //! A subtree tagged `local` is this machine's alone, as it is to a digest: no
 //! frame holds it and no restore frees, moves or writes it.
 
@@ -32,6 +36,7 @@ use serde::{Deserialize, Serialize};
 
 use balaur_script::{NodeId, Value};
 
+use crate::changes::Change;
 use crate::engine::Engine;
 use crate::scene::{Children, Name, NodeScript, Parent};
 use crate::vocabulary::keys;
@@ -415,11 +420,20 @@ fn load_process(eng: &Engine, value: &serde_json::Value) {
         .into_iter()
         .filter(|e| !listed.iter().any(|(listed, _)| listed == e))
         .collect();
-    for entity in stale {
-        crate::process::set(&mut world, entity, crate::process::ProcessMode::Inherit);
-    }
-    for (entity, mode) in listed {
+    let mut changed = Vec::new();
+    let wanted = stale
+        .into_iter()
+        .map(|entity| (entity, crate::process::ProcessMode::Inherit))
+        .chain(listed);
+    for (entity, mode) in wanted {
+        if crate::process::own(&world, entity) != mode {
+            changed.push(entity);
+        }
         crate::process::set(&mut world, entity, mode);
+    }
+    drop(world);
+    for node in changed {
+        crate::changes::push(eng, || Change::Keys { node });
     }
 }
 
@@ -475,6 +489,7 @@ fn load_appearance(eng: &Engine, value: &serde_json::Value) {
     };
     let world = eng.world();
     let root = eng.root();
+    let mut changed = Vec::new();
     for frame in frames {
         let Some(entity) = resolve(&world, root, frame.id.as_deref(), frame.entity) else {
             continue;
@@ -482,12 +497,20 @@ fn load_appearance(eng: &Engine, value: &serde_json::Value) {
         let Ok(mut a) = world.get::<&mut crate::scene::Appearance>(entity) else {
             continue;
         };
+        let was = *a;
         a.visible = frame.visible;
         a.tint = frame.tint.into();
         a.overlay = frame.overlay.into();
         a.z_index = frame.z_index;
         a.z_as_relative = frame.z_as_relative;
         a.material = crate::scene::MaterialId::intern(&frame.material);
+        if *a != was {
+            changed.push(entity);
+        }
+    }
+    drop(world);
+    for node in changed {
+        crate::changes::push(eng, || Change::Keys { node });
     }
 }
 
@@ -522,14 +545,27 @@ fn load_tags(eng: &Engine, value: &serde_json::Value) {
     // Every node's tags are replaced: a tag added after the snapshot goes.
     let all: Vec<Entity> = crate::digest::shared_nodes(&eng.world(), eng.root());
     let mut world = eng.world_mut();
+    let mut was: crate::DetHashMap<Entity, Vec<String>> = crate::DetHashMap::default();
     for entity in all {
-        let _ = world.remove_one::<crate::scene::Tags>(entity);
+        if let Ok(tags) = world.remove_one::<crate::scene::Tags>(entity) {
+            was.insert(entity, tags.0);
+        }
     }
+    let mut changed = Vec::new();
     for frame in frames {
         let Some(entity) = resolve(&world, root, frame.id.as_deref(), frame.entity) else {
             continue;
         };
+        if was.shift_remove(&entity).as_ref() != Some(&frame.tags) {
+            changed.push(entity);
+        }
         let _ = world.insert_one(entity, crate::scene::Tags(frame.tags));
+    }
+    drop(world);
+    // What is left in `was` lost every tag it had.
+    changed.extend(was.into_keys());
+    for node in changed {
+        crate::changes::push(eng, || Change::Keys { node });
     }
 }
 
@@ -760,6 +796,13 @@ fn free_spawned_since(eng: &Engine, root: Entity, wanted: &crate::DetHashSet<&st
         if !eng.world().contains(entity) {
             continue;
         }
+        let parent = eng.world().get::<&Parent>(entity).map(|p| p.0);
+        if let Ok(parent) = parent {
+            crate::changes::push(eng, || Change::Freed {
+                node: entity,
+                parent,
+            });
+        }
         crate::scene::free_node(eng, entity);
     }
 }
@@ -771,16 +814,32 @@ fn free_spawned_since(eng: &Engine, root: Entity, wanted: &crate::DetHashSet<&st
 /// walks the tree in order, and a node left under its new parent is a desync.
 fn restore_placement(eng: &Engine, entity: Entity, parent: Entity, node: &NodeFrame) {
     let mut world = eng.world_mut();
+    let was = world
+        .get::<&Name>(entity)
+        .ok()
+        // copy: the old name outlives the world's borrow, for the change it records.
+        .map(|name| name.0.clone())
+        .filter(|was| *was != node.name);
     crate::scene::rename(&world, entity, &node.name);
-    if world.get::<&Parent>(entity).ok().map(|p| p.0) == Some(parent) {
-        return;
+    let moved = world.get::<&Parent>(entity).ok().map(|p| p.0) != Some(parent);
+    if moved {
+        if let Err(e) = crate::scene::reparent(&mut world, entity, parent) {
+            tracing::error!(error = %e, node = %node.id, "moving a node back under its parent");
+            return;
+        }
+        // `reparent` appends; the recorded index is where it actually sat.
+        crate::scene::move_child_to(&world, parent, entity, node.index);
     }
-    if let Err(e) = crate::scene::reparent(&mut world, entity, parent) {
-        tracing::error!(error = %e, node = %node.id, "moving a node back under its parent");
-        return;
+    drop(world);
+    if let Some(was) = was {
+        crate::changes::push(eng, || Change::Renamed { node: entity, was });
     }
-    // `reparent` appends; the recorded index is where it actually sat.
-    crate::scene::move_child_to(&world, parent, entity, node.index);
+    if moved {
+        crate::changes::push(eng, || Change::Moved {
+            node: entity,
+            parent,
+        });
+    }
 }
 
 /// Put one node back, if it is not already there: the node made again, its
@@ -809,6 +868,10 @@ fn respawn(eng: &Engine, root: Entity, node: &NodeFrame) -> Option<Entity> {
         let mut world = eng.world_mut();
         crate::scene::spawn_node_at(&mut world, &node.name, parent, node.index, node.id.clone())
     };
+    crate::changes::push(eng, || Change::Added {
+        node: entity,
+        parent,
+    });
     for (name, text) in &node.components {
         let Ok(params) = toml::from_str::<toml::Value>(text) else {
             continue;

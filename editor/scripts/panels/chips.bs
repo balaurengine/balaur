@@ -2,7 +2,6 @@
 // a word.
 
 use editor;
-use signals;
 
 pub class Chips {
     node: Node,
@@ -11,12 +10,10 @@ pub class Chips {
 
 impl Chips {
     pub fn init() {
-        let source = scene::root().get_node("Editor");
-        self.editor = source.script;
+        self.editor = scene::root().get_node("Editor").script;
         if self.editor == nil {
             log::warn("chips: the Editor node has no script");
         }
-        events::listen(self.node, signals::STAGE, source);
     }
 
     pub fn on_stage_changed(_change: any) {

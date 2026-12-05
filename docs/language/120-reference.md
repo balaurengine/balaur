@@ -161,7 +161,7 @@ fn area(s: Shape) -> float {
 ## Modules
 
 `use util;` links `util.bs` from beside the file or a folder above it, and its `pub` items read as `util::name`.
-`use a::b;` is `a/b.bs`. Files may use each other, and the file that uses them.
+`use a::b;` is `a/b.bs`, and `use a::{b, c};` links `a/b.bs` and `a/c.bs`. Files may use each other, and the file that uses them.
 
 Fields and methods take the same marks as items. A package is the `addons/<name>` or `deps/<alias>` folder a file
 sits in, or else the project. A name a file may not reach stops at compile time.

@@ -8,6 +8,9 @@ name = "Lobby"
 [nodes.script]
 source = "scripts/lobby.bs"
 
+[nodes.bindings]
+rows = [{ event = "emitted:multiplayer_event", from = "*" }]
+
 [[nodes]]
 id = "sheet"
 name = "Sheet"

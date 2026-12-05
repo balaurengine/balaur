@@ -269,6 +269,7 @@ fn take_files(state: &mut editor::State, paths: [str]) {
         shader = shader || path.ends_with(SHADER);
     }
     lint::touched(state);
+    lint::map(state);
     signals::bars(state);
     if shader {
         assets::invalidate();

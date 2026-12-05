@@ -1,0 +1,80 @@
+// The Event map tab's one script: it fills its list from the Editor's view of
+// the map when the map or the dock moves, and hands back a pick, a view and a
+// search.
+
+use editor;
+
+const NO_EDITOR: str = "event map: no Editor script to answer";
+
+pub class EventMap {
+    node: Node,
+    editor: editor::Editor?,
+}
+
+impl EventMap {
+    pub fn init() {
+        self.editor = scene::root().get_node("Editor").script;
+        if self.editor == nil {
+            log::warn(NO_EDITOR);
+        }
+    }
+
+    pub fn on_event_map_changed(_change: any) {
+        self.refresh();
+    }
+
+    /// The dock showed or hid this panel: shown, it fills.
+    pub fn on_docks_changed(_change: any) {
+        self.refresh();
+    }
+
+    /// Laid out on screen by the dock, a frame after `docks_changed`.
+    pub fn on_visibility_changed(visible: bool) {
+        if visible {
+            self.refresh();
+        }
+    }
+
+    pub fn view_picked(value: any) {
+        let editor = self.editor;
+        if editor != nil {
+            editor.unwrap().event_map_set_view(value.as_str());
+        }
+    }
+
+    pub fn search_typed(value: any) {
+        let editor = self.editor;
+        if editor != nil {
+            editor.unwrap().event_map_query(value.as_str());
+        }
+    }
+
+    pub fn list_picked(_value: any, node: Node) {
+        let row = node.widget.text;
+        node.widget.text = "";
+        let editor = self.editor;
+        if row != "" && editor != nil {
+            editor.unwrap().event_map_pick(row);
+        }
+    }
+
+    pub fn refresh() {
+        if !self.node.visible() {
+            return;
+        }
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        let view = editor.unwrap().event_map_view();
+        let pick = self.node.get_node("Tools/View");
+        pick.widget_dropdown.options = view.views;
+        pick.widget.text = view.view;
+        let list = self.node.get_node("List");
+        let nothing = self.node.get_node("Nothing");
+        list.widget_rows.items = view.items;
+        list.set_visible(view.items.len() > 0);
+        nothing.set_visible(view.says != "");
+        nothing.widget.text = view.says;
+    }
+}

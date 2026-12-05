@@ -3,7 +3,6 @@
 
 use center;
 use editor;
-use signals;
 use themewin;
 use words::command;
 use words::components;
@@ -16,9 +15,7 @@ pub class Hud {
 
 impl Hud {
     pub fn init() {
-        let source = scene::root().get_node("Editor");
-        self.editor = source.script;
-        events::listen(self.node, signals::STAGE, source);
+        self.editor = scene::root().get_node("Editor").script;
     }
 
     pub fn on_stage_changed(_change: any) {

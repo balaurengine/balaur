@@ -25,6 +25,8 @@ mod debugger;
 #[cfg(not(target_family = "wasm"))]
 mod deps_cmd;
 mod engine_pin;
+#[cfg(all(not(target_family = "wasm"), feature = "compile"))]
+mod events_cmd;
 #[cfg(feature = "editor")]
 mod export_api;
 mod export_cmd;
@@ -248,6 +250,17 @@ enum Command {
         /// Run all script lints, fail on proven traps or findings above this JSON baseline.
         #[arg(long, conflicts_with = "audit_scripts")]
         script_lint_baseline: Option<PathBuf>,
+    },
+    /// Print who sends each of a project's events and who hears it, which
+    /// handler sends which, and the cycles, read from its files with nothing
+    /// running; then what is wrong in it.
+    #[cfg(all(not(target_family = "wasm"), feature = "compile"))]
+    Events {
+        #[arg(default_value = ".")]
+        path: PathBuf,
+        /// Write the map as JSON for another tool.
+        #[arg(long)]
+        json: bool,
     },
     /// Format every script in a project, or the files given: indents, spaces
     /// and blank lines, the author's line breaks and comments kept.
@@ -551,6 +564,8 @@ fn dispatch(command: Command) -> Result<()> {
             audit_scripts,
             script_lint_baseline.as_deref(),
         ),
+        #[cfg(all(not(target_family = "wasm"), feature = "compile"))]
+        Command::Events { path, json } => events_cmd::print(&path, json),
         Command::Test {
             path,
             frames,

@@ -3,7 +3,6 @@
 // moved, and hands it what a drag or a click on the graph did.
 
 use editor;
-use signals;
 use statemachine;
 
 pub class Statemachine {
@@ -13,13 +12,8 @@ pub class Statemachine {
 
 impl Statemachine {
     pub fn init() {
-        let source = scene::root().get_node("Editor");
-        self.editor = source.script;
-        events::listen(self.node, signals::DOCKS, source);
-        events::listen(self.node, "machine_changed", source);
-        events::listen(self.node, signals::OUTLINE, source);
+        self.editor = scene::root().get_node("Editor").script;
         // The state a running machine is in moves with play.
-        events::listen(self.node, signals::PLAY, source);
         let graph = self.node.get_node("Body/Graph");
         for word in [statemachine::LINKED, statemachine::UNLINKED, statemachine::NODE_MOVED, statemachine::NODE_PICKED, statemachine::LINK_PICKED, statemachine::ACTIVATED] {
             events::listen(self.node, word, graph);

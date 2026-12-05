@@ -1,0 +1,88 @@
+use docks;
+use editor;
+use eventmap;
+use lint;
+use selftest;
+use tests::project_checks;
+use util;
+use words::tabs;
+
+/// `--state test:event_map`: a map read's findings join the Problems list
+/// beside the script findings, and a read of another project is not taken.
+pub fn event_map_findings(state: &mut editor::State) {
+    let finding: any = { "file": "scripts/bell.bs", "line": 3, "column": 5, "code": "event-unheard", "message": "`rang` is sent and nothing hears it" };
+    let map: any = { "events": {}, "cycles": [], "findings": [finding] };
+    let elsewhere: any = { "kind": "read", "project": state.game_root + "/elsewhere", "map": map };
+    lint::mapped(state, elsewhere);
+    selftest::check(project_checks::found_in(state, "scripts/bell.bs", "warning").len() == 0, "another project's map is not taken");
+    let here: any = { "kind": "read", "project": state.game_root, "map": map };
+    lint::mapped(state, here);
+    let found = project_checks::found_in(state, "scripts/bell.bs", "warning");
+    selftest::check(found.len() == 1, "the map's finding is listed (got {found.len()})");
+    if found.len() == 1 {
+        selftest::check(found[0]["line"].as_int() == 3, "at its line");
+        selftest::check(found[0]["message"].as_str().contains("event-unheard"), "naming its code: {found[0]["message"]}");
+    }
+    lint::run(state);
+    selftest::check(project_checks::found_in(state, "scripts/bell.bs", "warning").len() == 1, "a script sweep keeps the map's findings");
+    selftest::check(state.lint.map != nil, "the map is kept for the dock");
+    dock_fills(state);
+}
+
+// The Event map dock over a map with a row, a listen, an emit and a cycle.
+fn dock_fills(state: &mut editor::State) {
+    let rel = state.scene_rel;
+    let rang: any = {
+        "senders": [{ "file": "scripts/bell.bs", "line": 3, "column": 5, "how": "emit", "from": nil, "handler": "ring" }],
+        "hearers": [
+            { "file": rel, "line": 9, "column": 9, "how": "row", "from": "*", "handler": "call hush" },
+            { "file": "scripts/ear.bs", "line": 4, "column": 9, "how": "listen", "from": nil, "handler": "on_rang" },
+        ],
+        "leads_to": ["hushed"],
+    };
+    let hushed: any = {
+        "senders": [{ "file": "scripts/ear.bs", "line": 7, "column": 9, "how": "emit", "from": nil, "handler": "on_rang" }],
+        "hearers": [{ "file": "scripts/bell.bs", "line": 6, "column": 9, "how": "listen", "from": nil, "handler": "on_hushed" }],
+        "leads_to": ["rang"],
+    };
+    let cycle: any = { "file": "scripts/bell.bs", "line": 3, "column": 5, "code": "event-cycle", "message": "these events go round: rang -> hushed -> rang" };
+    let map: any = { "events": { "rang": rang, "hushed": hushed }, "cycles": [["rang", "hushed"]], "findings": [cycle] };
+    let read: any = { "kind": "read", "project": state.game_root, "map": map };
+    lint::mapped(state, read);
+    docks::show(state, tabs::EVENT_MAP);
+    eventmap::set_view(state, eventmap::PROJECT);
+    let labels = item_labels(eventmap::view(state).items);
+    selftest::check(util::contains(labels, "rang  →  hushed"), "an event's line says what it leads to: {labels}");
+    selftest::check(has_part(labels, "heard  {rel}:9  row  call hush  from *"), "a row hearing it is listed with its `from`");
+    selftest::check(has_part(labels, "sent  scripts/bell.bs:3  emit  ring  (event-cycle)"), "the emit closing the cycle carries the finding");
+    eventmap::set_query(state, "hush");
+    selftest::check(item_labels(eventmap::view(state).items).len() == 3, "a search keeps the events it names");
+    eventmap::set_query(state, "");
+    eventmap::set_view(state, eventmap::SCENE);
+    let scene_labels = item_labels(eventmap::view(state).items);
+    selftest::check(util::contains(scene_labels, "rang  →  hushed") && !util::contains(scene_labels, "hushed  →  rang"), "This scene keeps the events its files touch: {scene_labels}");
+    eventmap::set_view(state, eventmap::LIVE);
+    let first: any = { "event": "rang", "from": nil, "how": "row", "to": nil, "cause": nil };
+    let then: any = { "event": "hushed", "from": nil, "how": "listen", "to": nil, "cause": "rang" };
+    eventmap::delivered(state, [first, then]);
+    let live = item_labels(eventmap::view(state).items);
+    selftest::check(has_part(live, "rang  (none) → (none)  row") && has_part(live, "    hushed  (none) → (none)  listen  (after rang)"), "Live lists each delivery under its cause: {live}");
+    eventmap::set_view(state, eventmap::PROJECT);
+}
+
+fn item_labels(items: [ui::Item]) -> [str] {
+    let out: [str] = [];
+    for item in items {
+        out.push(item.label.or(""));
+    }
+    out
+}
+
+fn has_part(labels: [str], part: str) -> bool {
+    for label in labels {
+        if label.contains(part) {
+            return true;
+        }
+    }
+    false
+}

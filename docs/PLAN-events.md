@@ -2,20 +2,58 @@
 
 Every engine event goes out through `events::announce` and is heard as
 `on_<name>(payload, source)`, a binding row, a listener or an await;
-`ARCHITECTURE.md` "The seam" records the rules. Two pieces are left.
+`ARCHITECTURE.md` "The seam" records the rules. A row on the hearer says who
+it hears, and a map of every event is read from the files.
 
-## Steps
+## What the map is for
 
-1. **A snapshot restore records what it changed.** `snapshot::restore` in
-   `crates/balaur_core/src/snapshot.rs` respawns, frees and rewrites nodes
-   without an entry in the change log (`crates/balaur_core/src/changes.rs`),
-   so a `changed` listener misses a rollback or a restore. It records one
-   entry per node and component it changed, and still announces no tree
-   events. Done: a test restores a snapshot under a `changed` listener and
-   hears the nodes it put back.
-2. **The Problems list runs the event-name checks.** `editor/scripts/lint.bs`
-   asks `script::check` a file at a time, which gives compile errors only.
-   `balaur check` also warns about a handler, listener, row or `emit` naming
-   an event nothing announces (`crates/balaur/src/event_names.rs`), and those
-   warnings never reach the editor. Done: the Problems list shows the same
-   name warnings as `balaur check` for the open project.
+A project's events are a graph: a node sends a name, and nodes hear it. Today
+half of that graph is built in `init`, by `events::listen` calls, so no tool
+can read it without running the game. Rows put the hearing where a tool
+reads it, and the map and the dock are the tools:
+
+- **Where an event goes.** Who sends each name and who hears it, from the
+  scene files and the scripts alone.
+- **When it goes.** Each delivery as it happens in a running game, with the
+  event that caused it.
+- **What is wrong.** A name nothing sends, a name nothing hears, one hearing
+  declared twice, a row calling a method no script has, and a cycle.
+
+Three rules hold for all of it:
+
+- **Nothing polls.** An event is delivered by the pump to a method, a row or
+  an await, as now. A view that shows events listens for one.
+- **A game pays nothing for the tools.** The map is built by `balaur events`,
+  `balaur check` and the editor, never by a run. The log of deliveries is
+  kept only while something listens for it.
+- **One way to hear.** A node hears another through a row. `events::listen`
+  stays for a sender only code can name: a spawned enemy, a node made in
+  `init`.
+
+## What is left
+
+The map, rows with `from`, the chain cut, `events_delivered`, the restore's
+change log and the editor's Event map dock are built. `ARCHITECTURE.md` "The
+seam" holds their rules. One step is left.
+
+1. **Polyglot Pirates moves its listens to rows.** `balaur events` flags 40
+   of its listens as rows a scene could say. A store's listens name a sender
+   only code can reach (`stores::nav().source()`), so they stay. The app
+   moves once it pins an engine with rows that hear, using the same
+   converter the editor's 56 listens went through. Done: `balaur events`
+   flags no `listen-as-row` in the app, and its suites pass.
+
+The Gamend addon keeps its one listen, `log_sink.bs` hearing `logged` on a
+node `service.bs` makes in code.
+
+## Not planned
+
+- **Hearing declared in the script file**, a `hears` item beside `event`.
+  A row already says it and the editor already edits rows. The map reads a
+  constant listen in code either way.
+- **`events::since(cursor)`.** A view would poll it. `events_delivered` is
+  heard instead.
+- **A drawn graph of the map.** The dock lists it first. A picture is worth
+  planning once the list shows what it needs.
+- **A cycle refused at load.** Whether a cycle ends depends on a guard no
+  checker reads, so it is listed, and `[events] chain_limit` cuts the ones that do not end.

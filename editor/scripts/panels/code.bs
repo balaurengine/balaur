@@ -171,6 +171,7 @@ impl Code {
         let hooks = row.get_node(command::HOOKS);
         let focus = row.get_node(command::FOCUS);
         title.widget.text = head.title;
+        hooks.set_visible(head.has_hooks);
         hooks.widget_button.icon = hooks_icon;
         hooks.widget.tooltip = if head.hooks { "Hide the file's hooks" } else { "Show the file's hooks" };
         focus.widget_button.icon = focus_icon;

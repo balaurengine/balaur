@@ -3,8 +3,6 @@
 
 use editor;
 
-const RESIZED: str = "resized";
-
 pub class Viewer {
     node: Node,
     editor: editor::Editor?,
@@ -16,7 +14,6 @@ impl Viewer {
         if self.editor == nil {
             log::warn("viewer: the Editor node has no script");
         }
-        events::listen(self.node, RESIZED, self.node.get_node("Body/Main/Picture"));
     }
 
     /// The picture's room moved: its frame is fitted to it again.

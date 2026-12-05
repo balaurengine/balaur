@@ -2,7 +2,6 @@
 // the templates from what the Editor hands it, and answers a pick of either.
 
 use editor;
-use signals;
 
 const FORGE: str = "forge";
 const MATERIAL: str = "material";
@@ -21,14 +20,10 @@ fn KINDS() -> [str] {
 
 impl Library {
     pub fn init() {
-        let source = scene::root().get_node("Editor");
-        self.editor = source.script;
+        self.editor = scene::root().get_node("Editor").script;
         if self.editor == nil {
             log::warn("library: the Editor node has no script");
         }
-        events::listen(self.node, signals::DOCKS, source);
-        events::listen(self.node, "library_changed", source);
-        events::listen(self.node, signals::OUTLINE, source);
     }
 
     pub fn on_library_changed(_change: any) {

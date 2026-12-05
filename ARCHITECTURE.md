@@ -182,6 +182,17 @@ one backend.
   searches the tree for a method, so a panel declaring a method of the same
   name cannot take another's click. A core hook of two values keeps both:
   `on_pointer_drag(dx, dy, source)`.
+- A row with `from` hears another node's `emitted:` event: a path from the
+  row's node, or `*` for any sender. It sits on the hearer, is matched at the
+  pump before listeners, and is what a scene says where a script would listen
+  in `init`. `events::listen` stays for a sender only code can name.
+- An event sent from a handler is one step down a chain; past `[events]
+  chain_limit` steps it is dropped with a warning, so two handlers that send
+  what they hear cannot spin a frame for ever.
+- The event map (`balaur events`, `crates/balaur/src/event_map.rs`) is read
+  from files with nothing running: rows, listens, emits and `event`
+  declarations. It costs a game nothing at run time. The editor reads it in a
+  second process and hears `events_delivered` only while its Live view plays.
 - A `bindings` row's `when` is a comparison of scene variables with values,
   never a script expression: what a comparison cannot say is a script.
   Convert to script writes the `.bs` a node's rows equal, one method a hook
@@ -190,7 +201,8 @@ one backend.
   frame's change log, heard next frame as one `changed` event and kept only
   while someone listens. Adding, freeing, renaming and moving a node record
   themselves in that log and announce `child_added`, `renamed` and the rest
-  from the same call; loads stay silent.
+  from the same call; loads stay silent. A snapshot restore logs the nodes it
+  puts back, frees, renames or moves and announces nothing.
 - `events::listen(listener, "changed", root)` hears only entries under
   `root`, so the editor hears the scene it edits and not its own widgets.
 - A `states` entry is a named table of component properties.

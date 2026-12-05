@@ -10,16 +10,12 @@ pub class Stage {
     editor: editor::Editor?,
 }
 
-const STAGE: str = "stage_changed";
-
 impl Stage {
     pub fn init() {
-        let source = scene::root().get_node("Editor");
-        self.editor = source.script;
+        self.editor = scene::root().get_node("Editor").script;
         if self.editor == nil {
             log::warn("stage: the Editor node has no script");
         }
-        events::listen(self.node, STAGE, source);
     }
 
     pub fn on_stage_changed(_change: any) {

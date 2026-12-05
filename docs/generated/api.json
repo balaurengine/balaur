@@ -4708,9 +4708,17 @@
         "least": 2,
         "signature": "(str, [str]) -> bool"
       },
+      "event_map::read": {
+        "least": 1,
+        "signature": "(str) -> bool"
+      },
       "events::emit": {
         "least": 1,
         "signature": "(str, any)"
+      },
+      "events::hearers": {
+        "least": 1,
+        "signature": "(Node) -> [events::Hearer]"
       },
       "events::listen": {
         "least": 2,
@@ -11240,6 +11248,12 @@
         "stages": "engine::Stages",
         "wall": "float"
       },
+      "events::Hearer": {
+        "anyone": "bool",
+        "by": "Node?",
+        "event": "str",
+        "how": "str"
+      },
       "events::ListenOptions": {
         "on_event": "str?"
       },
@@ -14512,7 +14526,7 @@
     "animation": "Plays animation clips on the node. `library` is the clip asset, `autoplay` the clip started on load, `speed_scale` the rate; the `animation` module drives playback.",
     "articulation2d": "Solves the node's `joint2d` in reduced coordinates: the chain never drifts and can be solved for inverse kinematics, but cannot close a loop or break.",
     "articulation3d": "Solves the node's `joint3d` in reduced coordinates: the chain never drifts and can be solved for inverse kinematics, but cannot close a loop or break.",
-    "bindings": "Reactions the node runs from a table: each row is an `event`, a `when` over the scene's `[variables]`, an `action`, a `target` node and a `value`.",
+    "bindings": "Reactions the node runs from a table: each row is an `event`, a `when` over the scene's `[variables]`, an `action`, a `target` node and a `value`. A row with `from` hears another node's event: a path from this node, or `\"*\"` for every sender.",
     "body2d": "A 2D rigid body simulated by rapier in the xy plane. `kind` is `dynamic`, `static`, `kinematic` or `kinematic_velocity`; add a `collider2d` for its shape.",
     "body3d": "A 3D rigid body simulated by rapier. `kind` is `dynamic`, `static`, `kinematic` or `kinematic_velocity`; add a `collider3d` for its shape.",
     "bone2d": "Makes the node a 2D bone. `rest_position` and `rest_rotation` are the pose a rig returns to; `length` and `angle` draw its gizmo.",
@@ -16862,11 +16876,12 @@
     "bindings": {
       "rows": {
         "default": [],
-        "description": "The binding rows, each `{ event, when, action, target, value }`",
+        "description": "The binding rows, each `{ event, when, action, target, value, from }`",
         "of": {
           "default": {
             "action": "call",
             "event": "",
+            "from": "",
             "target": "",
             "value": "",
             "when": ""
@@ -16877,6 +16892,10 @@
               "type": "string"
             },
             "event": {
+              "default": "",
+              "type": "string"
+            },
+            "from": {
               "default": "",
               "type": "string"
             },
@@ -29958,9 +29977,35 @@
       "acts_on": {},
       "components": [],
       "constants": [],
+      "doc": "Who sends each of a project's events and who hears it, read from its files by a second process running `balaur events --json`.",
+      "docs": {
+        "read": "Read the event map of the project at `project`. The `event_map_event` event reports it, `{ kind: \"read\", project, map }` with `map` as `balaur events --json` prints it, or `{ kind: \"failed\", project, message }`. False where no second process can run, as in a browser tab."
+      },
+      "editor": [
+        "read"
+      ],
+      "effects": {
+        "read": "external"
+      },
+      "functions": [
+        "read"
+      ],
+      "live_receivers": [],
+      "live_results": [],
+      "methods": {},
+      "name": "event_map",
+      "signatures": {
+        "read": "(str) -> bool"
+      }
+    },
+    {
+      "acts_on": {},
+      "components": [],
+      "constants": [],
       "doc": "Named events between scripts. A node hears its own events, and after `listen` another node's, as its `on_<name>(payload, source)` method; `node.emit` and `events.emit` send one.",
       "docs": {
         "emit": "Queue an event from no particular node, delivered at the top of the next frame's update to whoever listens for the name from anyone.",
+        "hearers": "Who hears what the node sends, for a tool. Each event a hearer hears from every node is listed on every node.",
         "listen": "Hear an event on this node, as its script's `on_<name>(payload, source)`, `source` being the node that said it, or nil for one said from no node. Pass the node whose events to hear, or leave it out for every emitter. Listening twice is once.",
         "next": "A token for `task.wait` that wakes, with the payload, the next time the name is delivered from that node or, left out, from anyone: `let payload = task::wait(events::next(\"finished\", door)).await;`, a GDScript `await door.finished`.",
         "stop_listening": "Stop hearing an event on this node, `from` being the emitter it listened with. Not an error when it never listened."
@@ -29968,12 +30013,14 @@
       "editor": [],
       "effects": {
         "emit": "changes",
+        "hearers": "calls",
         "listen": "changes",
         "next": "changes",
         "stop_listening": "changes"
       },
       "functions": [
         "emit",
+        "hearers",
         "listen",
         "next",
         "stop_listening"
@@ -29984,6 +30031,7 @@
       "name": "events",
       "signatures": {
         "emit": "(str, any)",
+        "hearers": "(Node) -> [events::Hearer]",
         "listen": "(Node, str, Node?)",
         "next": "(str, Node?) -> int",
         "stop_listening": "(Node, str, Node?)"
@@ -51713,6 +51761,11 @@
       "A write changed the scene since the last frame; heard from a node, the entries under it alone."
     ],
     [
+      "events_delivered",
+      "a list of `{ event, from, to, how, pump, cause, cause_from }` maps",
+      "The last frame's pump handed events to hearers; heard from a node, what that node and the nodes under it sent."
+    ],
+    [
       "platform_event",
       "what arrived, carrying request 0",
       "The player signed out in the OS or signed in as someone else, a notification or a push was tapped (`notification_opened`) or arrived while the game was in front (`notification_received`, `push_received`), a link opened the game (`url_opened`, with its `url`; the one it was launched with too), the OS replaced the push token (`push_token_changed`), or a purchase landed with nobody asking (`transaction`)."
@@ -52251,6 +52304,17 @@
         },
         "order": 1,
         "type": "list"
+      }
+    },
+    {
+      "host": false,
+      "path": "events/chain_limit",
+      "scope": "project",
+      "spec": {
+        "default": 64,
+        "help": "How many events deep a chain may go, each sent by a handler of the one before, before the next is dropped with a warning: what ends a cycle no handler guards. `0` lets a chain run for ever, for a script that ticks itself with an event.",
+        "min": 0,
+        "type": "int"
       }
     },
     {

@@ -11,12 +11,10 @@ pub class Picker {
 
 impl Picker {
     pub fn init() {
-        let source = scene::root().get_node("Editor");
-        self.editor = source.script;
+        self.editor = scene::root().get_node("Editor").script;
         if self.editor == nil {
             log::warn("picker: the Editor node has no script");
         }
-        events::listen(self.node, "picker_changed", source);
     }
 
     pub fn on_picker_changed(_change: any) {

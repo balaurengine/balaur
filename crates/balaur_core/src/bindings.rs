@@ -102,6 +102,37 @@ pub struct Binding {
     /// the nearest at or above it whose script has the method.
     pub target: String,
     pub value: Value,
+    /// Whose event the row hears: empty for the bound node's own, a path
+    /// from it for another node's, [`ANYONE`] for every sender's and none's.
+    pub from: String,
+}
+
+/// The component's name, and a row's keys.
+pub const BINDINGS: &str = "bindings";
+pub const EVENT: &str = "event";
+pub const ACTION: &str = "action";
+
+/// What a row's `from` hears every sender with, an event from no node too.
+pub const ANYONE: &str = "*";
+
+impl Binding {
+    /// The event's name as a script hears it, `emitted:` off.
+    #[must_use]
+    pub fn heard_name(&self) -> &str {
+        self.event
+            .strip_prefix(hooks::EMITTED)
+            .unwrap_or(&self.event)
+    }
+
+    /// Whether the row hears `sender`, seen from `bound`, the node it is on.
+    pub(crate) fn hears(&self, eng: &Engine, bound: Entity, sender: Option<Entity>) -> bool {
+        if self.from == ANYONE {
+            return true;
+        }
+        sender.is_some_and(|sender| {
+            crate::scene::find_node(&eng.world(), bound, &self.from) == Some(sender)
+        })
+    }
 }
 
 /// The `bindings` component: every row on one node.
@@ -301,23 +332,31 @@ pub fn parse_binding(row: &toml::Value) -> Result<Binding> {
     };
     binding_of(
         [
-            text("event"),
+            text(EVENT),
             text("when"),
-            text("action"),
+            text(ACTION),
             text(words::TARGET),
+            text(keys::FROM),
         ],
         row.get(keys::VALUE),
     )
 }
 
-/// A row from its `event`, `when`, `action` and `target`, and its `value`.
+/// A row from its `event`, `when`, `action`, `target` and `from`, and its
+/// `value`.
 fn binding_of(
-    [event, when_source, word, target]: [&str; 4],
+    [event, when_source, word, target, from]: [&str; 5],
     value: Option<&toml::Value>,
 ) -> Result<Binding> {
     let event = event.to_string();
     if event.is_empty() {
         bail!("a binding names the event it answers: `event = \"pointer_click\"`");
+    }
+    if !from.is_empty() && !event.starts_with(hooks::EMITTED) {
+        bail!(
+            "a row with `from` hears what another node emits: `event = \"{}<name>\"`, not `{event}`",
+            hooks::EMITTED
+        );
     }
     if !hooks::is_bindable(&event) {
         bail!(
@@ -349,13 +388,14 @@ fn binding_of(
             Some(held) => value_of(held),
             None => Value::Nil,
         },
+        from: from.to_string(),
     })
 }
 
 // Written `[[nodes.bindings.rows]]` in a scene: a table with one property,
 // like every other component. The rows as parsed, conditions read, are the
 // `Bindings` beside it.
-/// Reactions the node runs from a table: each row is an `event`, a `when` over the scene's `[variables]`, an `action`, a `target` node and a `value`.
+/// Reactions the node runs from a table: each row is an `event`, a `when` over the scene's `[variables]`, an `action`, a `target` node and a `value`. A row with `from` hears another node's event: a path from this node, or `"*"` for every sender.
 #[derive(Clone, Debug, PartialEq, Component)]
 #[component(
     name = "bindings",
@@ -364,7 +404,7 @@ fn binding_of(
     after_write = after_write,
 )]
 pub struct BindingRows {
-    /// The binding rows, each `{ event, when, action, target, value }`
+    /// The binding rows, each `{ event, when, action, target, value, from }`
     pub rows: Vec<BindingRow>,
 }
 
@@ -379,6 +419,7 @@ pub struct BindingRow {
     pub action: String,
     pub target: String,
     pub value: RowValue,
+    pub from: String,
 }
 
 /// What an action writes or passes: a flag, a number or text, as a row
@@ -431,13 +472,14 @@ fn after_write(eng: &Engine, entity: Entity, _written: Written) -> Result<()> {
             .iter()
             .map(|row| {
                 binding_of(
-                    [&row.event, &row.when, &row.action, &row.target],
+                    [&row.event, &row.when, &row.action, &row.target, &row.from],
                     Some(&row.value.0),
                 )
             })
             .collect::<Result<Vec<_>>>()?
     };
     crate::events::hearers_may_have_changed(eng, entity);
+    crate::events::rows_hear(eng, entity, &rows);
     eng.world_mut()
         .insert_one(entity, Bindings { rows })
         .map_err(|_| anyhow!("node is dead"))
@@ -451,6 +493,7 @@ fn binding_rows_removed(eng: &Engine, entity: Entity) {
         let _ = world.remove_one::<BindingRows>(entity);
         let _ = world.remove_one::<Bindings>(entity);
     }
+    crate::events::rows_hear(eng, entity, &[]);
     crate::events::hearers_may_have_changed(eng, entity);
 }
 
@@ -459,15 +502,45 @@ pub fn register_bindings_component(app: &mut App) {
     app.add_component::<BindingRows>();
 }
 
-/// Run every binding on `entity` that answers `event`.
+/// Run every binding on `entity` that answers its own `event`.
 ///
 /// Bindings run before the node's own script hook, so a script that also
 /// declares the hook sees the world the bindings left.
-pub fn fire(eng: &Engine, entity: Entity, event: &str, args: &[Value]) {
+/// True when a row ran.
+pub fn fire(eng: &Engine, entity: Entity, event: &str, args: &[Value]) -> bool {
+    fire_rows(eng, entity, event, args, Some(entity), |row| {
+        row.from.is_empty()
+    })
+}
+
+/// Run every binding on `entity` that hears `event` from `sender`: its rows
+/// naming a `from`. Each is handed `args`, then the sender, nil for none.
+/// A `scoped` event was said for its sender's own hearers, so `"*"` misses it.
+pub fn fire_heard(
+    eng: &Engine,
+    entity: Entity,
+    event: &str,
+    sender: Option<Entity>,
+    scoped: bool,
+    args: &[Value],
+) -> bool {
+    fire_rows(eng, entity, event, args, sender, |row| {
+        !row.from.is_empty() && (!scoped || row.from != ANYONE) && row.hears(eng, entity, sender)
+    })
+}
+
+fn fire_rows(
+    eng: &Engine,
+    entity: Entity,
+    event: &str,
+    args: &[Value],
+    source: Option<Entity>,
+    answers: impl Fn(&Binding) -> bool,
+) -> bool {
     let rows = {
         let world = eng.world();
         let Ok(held) = world.get::<&Bindings>(entity) else {
-            return;
+            return false;
         };
         held.rows
             .iter()
@@ -475,7 +548,8 @@ pub fn fire(eng: &Engine, entity: Entity, event: &str, args: &[Value]) {
             .cloned()
             .collect::<Vec<_>>()
     };
-    for row in rows {
+    let mut ran = false;
+    for row in rows.into_iter().filter(|row| answers(row)) {
         if let Some(when) = &row.when {
             let variables = eng.resource::<Variables>();
             let holds = when.holds(&variables.borrow());
@@ -483,10 +557,12 @@ pub fn fire(eng: &Engine, entity: Entity, event: &str, args: &[Value]) {
                 continue;
             }
         }
-        if let Err(why) = run(eng, entity, &row, args) {
+        ran = true;
+        if let Err(why) = run(eng, entity, &row, args, source) {
             tracing::warn!("binding `{}` on this node: {why:#}", row.event);
         }
     }
+    ran
 }
 
 /// The node a row acts on: its `target` as a path from the bound node, or the
@@ -546,7 +622,15 @@ fn text_of(value: &Value) -> String {
     }
 }
 
-fn run(eng: &Engine, entity: Entity, row: &Binding, args: &[Value]) -> Result<()> {
+/// `source` is who said the event: the bound node for a row of its own, the
+/// sender for one with `from`, `None` for an event said from no node.
+fn run(
+    eng: &Engine,
+    entity: Entity,
+    row: &Binding,
+    args: &[Value],
+    source: Option<Entity>,
+) -> Result<()> {
     match row.action {
         Action::SetState => {
             crate::states::go(eng, target_of(eng, entity, row)?, &text_of(&row.value))
@@ -580,10 +664,20 @@ fn run(eng: &Engine, entity: Entity, row: &Binding, args: &[Value]) -> Result<()
             Ok(())
         }
         Action::Call => {
-            let method = text_of(&row.value);
+            let named = text_of(&row.value);
+            // A row hearing another node and naming no method calls the
+            // event's handler, as a listener would.
+            let method = if named.is_empty() && !row.from.is_empty() {
+                hooks::hook_of(row.heard_name()).to_string()
+            } else {
+                named
+            };
             let target = target_of(eng, entity, row)?;
             if let Some(host) = eng.script_host() {
-                let args = with_source(args, entity);
+                let mut args = args.to_vec();
+                args.push(source.map_or(Value::Nil, |source| {
+                    Value::Node(crate::node_id_of(source).0)
+                }));
                 let on = if row.target.is_empty() {
                     answerer(eng, host.as_ref(), entity, &method)
                 } else {
@@ -758,6 +852,22 @@ value = "open"
             toml::from_str("event = \"telepathy\"\naction = \"set_state\"").unwrap();
         let err = parse_binding(&unknown).unwrap_err().to_string();
         assert!(err.contains("no event `telepathy`"), "{err}");
+    }
+
+    #[test]
+    fn a_row_hears_another_node_only_for_what_that_node_emits() {
+        let heard: toml::Value =
+            toml::from_str("event = \"emitted:rang\"\naction = \"call\"\nfrom = \"../Bell\"")
+                .unwrap();
+        let binding = parse_binding(&heard).unwrap();
+        assert_eq!(
+            (binding.from.as_str(), binding.heard_name()),
+            ("../Bell", "rang")
+        );
+        let clicked: toml::Value =
+            toml::from_str("event = \"pointer_click\"\nfrom = \"../Bell\"").unwrap();
+        let err = parse_binding(&clicked).unwrap_err().to_string();
+        assert!(err.contains("hears what another node emits"), "{err}");
     }
 
     // What the component writes back is what a scene file would say, so a

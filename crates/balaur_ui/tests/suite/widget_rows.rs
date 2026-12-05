@@ -1045,3 +1045,21 @@ fn a_click_on_a_marked_row_away_from_its_marks_still_picks_it() {
     let picked = property(&app, rows, "text");
     assert_eq!(picked.as_str(), Some("two"), "the row's key");
 }
+
+#[test]
+fn a_row_wider_than_its_list_scrolls_it_sideways() {
+    let (_dir, app) = app();
+    let long = "a log line far longer than the list it sits in is wide".to_string();
+    let items: Vec<toml::Value> = vec![toml::toml! { label = (long.clone()) }.into()];
+    let params = toml::toml! { kind = "list" x = 0.0 y = 0.0 width = 120.0 height = 80.0 widget_rows = { items = (items) } widget_scroll = { animated = false, scroll_offset = [100.0, -1.0] } };
+    add_widget(&app, &params.into());
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let drawn = texts(&pass(&app, &ctx, vec![]));
+    let at = drawn
+        .iter()
+        .find(|(t, _)| *t == long)
+        .map(|(_, at)| at.x)
+        .expect("the long row is drawn");
+    assert!(at < -50.0, "sent 100 across, the line starts at {at}");
+}

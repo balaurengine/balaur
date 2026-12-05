@@ -30,6 +30,7 @@ const SYSTEM_FONTS: &str = "system_fonts";
 const USE_DATA: &str = "use_data";
 
 mod dependency;
+mod event_map;
 mod forge;
 mod picture;
 mod release;
@@ -80,6 +81,7 @@ impl balaur_plugin::Plugin for ProjectPlugin {
         picture::declare(reg)?;
         release::declare(reg)?;
         dependency::declare(reg)?;
+        event_map::declare(reg)?;
         forge::declare(reg)
     }
 }

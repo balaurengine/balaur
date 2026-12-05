@@ -31,17 +31,31 @@ use crate::engine::Engine;
 use crate::hecs::Entity;
 
 mod declared;
+mod heard;
 mod observers;
 pub use declared::{
     Announced, Declared, HANDLER_PREFIX, HEARING, MODULE, MODULE_EVENT_SUFFIX, Names, SAID,
     SENDING, Said, declare, declare_on_nodes, names, on_nodes, said,
 };
+use heard::{
+    Delivery, own_rows, record, recording, row_senders, rows_deliver, rows_hearing, say_delivered,
+};
+pub use heard::{hearers, rows_hear};
 pub use observers::{Observed, ObserverFn, ObserverId, Observers, bubble, observe, unobserve};
 
 const EMIT: &str = "emit";
 const LISTEN: &str = "listen";
 const NEXT: &str = "next";
 const STOP_LISTENING: &str = "stop_listening";
+const HEARERS: &str = "hearers";
+
+/// How a hearer hears, in [`hearers`] and [`DELIVERED`].
+mod how {
+    pub(super) const HOOK: &str = "hook";
+    pub(super) const ROW: &str = "row";
+    pub(super) const LISTEN: &str = "listen";
+    pub(super) const AWAIT: &str = "await";
+}
 
 /// A subscriber, and where it falls in subscription order.
 ///
@@ -66,6 +80,17 @@ struct Queued {
     /// Said for the emitter's own subscribers alone: the catch-all hears a
     /// whole one of its own (`changed` under a root).
     scoped: bool,
+    /// The event whose handler sent this one, and how many links deep the
+    /// chain is: none and 0 for one sent outside a delivery.
+    cause: Option<Cause>,
+}
+
+/// What an event was sent in the middle of delivering.
+#[derive(Clone, Debug)]
+struct Cause {
+    name: SmolStr,
+    from: Option<Entity>,
+    depth: u32,
 }
 
 /// Who hears what, what is waiting, and what the last pump handed over.
@@ -77,6 +102,9 @@ pub struct EventState {
     /// Keyed on an inline string: an event name is short, so a pump looks a
     /// bucket up without building a `String` to do it.
     listeners: DetHashMap<(SmolStr, Option<Entity>), Vec<Listener>>,
+    /// The nodes carrying a row that hears another node's event, by the
+    /// event's name: matched against the sender at the pump.
+    rows: DetHashMap<SmolStr, Vec<Entity>>,
     /// Handed out in subscription order and never reused.
     next_seq: u64,
     /// Emitted since the last pump, in emission order.
@@ -102,7 +130,49 @@ pub struct EventState {
     /// Whose hearers changed, one for each [`watch_hearers`], for a plugin
     /// paying for an event only where it is heard.
     hearers: Vec<Hearers>,
+    /// The event the pump is handing over now, which whatever its handlers
+    /// send was caused by.
+    delivering: Option<Cause>,
+    /// Pumps run, which a [`DELIVERED`] entry is stamped with.
+    pumps: u64,
+    /// Whether anything listens for [`DELIVERED`], asked at each pump.
+    recording: bool,
+    /// What was handed over since [`DELIVERED`] was last said, while recording.
+    deliveries: Vec<Delivery>,
 }
+
+impl EventState {
+    /// Queue `event` as the delivery under way caused it, unless the chain
+    /// is past `limit`: then it is dropped, and said once.
+    fn push(&mut self, mut event: Queued, limit: u32) {
+        event.cause.clone_from(&self.delivering);
+        let depth = event.cause.as_ref().map_or(0, |cause| cause.depth);
+        if limit > 0 && depth >= limit {
+            let cause = event
+                .cause
+                .as_ref()
+                .map_or_else(String::new, |c| c.name.to_string());
+            tracing::warn!(
+                "`{}` dropped: it is {limit} events down a chain, sent by a handler of `{cause}`; \
+                 a handler that sends what it hears goes round for ever ([events] chain_limit)",
+                event.name
+            );
+            return;
+        }
+        self.queued.push(event);
+    }
+}
+
+/// How deep a chain of events may go, `[events] chain_limit`.
+fn chain_limit(eng: &Engine) -> u32 {
+    crate::settings::get(eng, CHAIN_LIMIT)
+        .and_then(|v| v.as_integer())
+        .and_then(|n| u32::try_from(n).ok())
+        .unwrap_or(DEFAULT_CHAIN_LIMIT)
+}
+
+const CHAIN_LIMIT: &str = "events/chain_limit";
+const DEFAULT_CHAIN_LIMIT: u32 = 64;
 
 /// What one [`watch_hearers`] has not yet been told.
 #[derive(Default)]
@@ -176,7 +246,10 @@ pub fn take_changed_hearers(eng: &Engine, watch: HearerWatch) -> (bool, Vec<Enti
 /// its rows, an observer, a listener or a waiter on it or on anyone.
 #[must_use]
 pub fn is_heard(eng: &Engine, node: Entity, name: &str) -> bool {
-    if is_heard_on(eng, node, name) || observers::watched(eng, None, name) {
+    if is_heard_on(eng, node, name)
+        || observers::watched(eng, None, name)
+        || rows_hearing(eng, name).0
+    {
         return true;
     }
     let Some(state) = eng.try_resource::<EventState>() else {
@@ -216,7 +289,7 @@ pub fn is_heard_on(eng: &Engine, node: Entity, name: &str) -> bool {
             return true;
         }
     }
-    if observers::watched(eng, Some(node), name) {
+    if observers::watched(eng, Some(node), name) || rows_hearing(eng, name).1.contains(&node) {
         return true;
     }
     let Some(state) = eng.try_resource::<EventState>() else {
@@ -277,6 +350,14 @@ pub const REPLAY_STATE_CHANGED: &str = "replay_state_changed";
 /// hears that scene, not its own widgets.
 pub const CHANGED: &str = "changed";
 
+/// What the event system says from no node, while someone listens, with each
+/// hearer the last pump handed an event: a list of `{ event, from, to, how,
+/// pump, cause, cause_from }` maps. `how` is `hook`, `row`, `listen` or
+/// `await` (`to` nil), and `cause` is the event whose handler sent this one,
+/// nil for none. Heard from a node, it lists what that node and the nodes
+/// under it sent. It never lists itself.
+pub const DELIVERED: &str = "events_delivered";
+
 /// A token `task.wait` parks on until `name` is next delivered, from `from`
 /// or from anyone, and wakes with that event's payload.
 pub fn next(eng: &Engine, name: &str, from: Option<Entity>) -> u64 {
@@ -321,7 +402,8 @@ pub fn unsubscribe(eng: &Engine, entity: Entity, name: &str, from: Option<Entity
 /// The nodes someone listens to `name` from, for an engine that says `name`
 /// only where it is heard: a widget's `resized` is worth nothing unheard.
 pub fn listened_on(eng: &Engine, name: &str) -> Vec<Entity> {
-    eng.try_resource::<EventState>()
+    let mut on: Vec<Entity> = eng
+        .try_resource::<EventState>()
         .map_or_else(Vec::new, |state| {
             state
                 .borrow()
@@ -330,7 +412,13 @@ pub fn listened_on(eng: &Engine, name: &str) -> Vec<Entity> {
                 .filter(|(heard, _)| heard == name)
                 .filter_map(|(_, from)| *from)
                 .collect()
-        })
+        });
+    for sender in rows_hearing(eng, name).1 {
+        if !on.contains(&sender) {
+            on.push(sender);
+        }
+    }
+    on
 }
 
 /// Whether anyone listens to `name` from anyone.
@@ -340,7 +428,7 @@ pub fn heard(eng: &Engine, name: &str) -> bool {
             .borrow()
             .listeners
             .contains_key(&(SmolStr::new(name), None))
-    })
+    }) || rows_hearing(eng, name).0
 }
 
 /// Queue an event from no particular node, for the next pump.
@@ -357,14 +445,19 @@ pub fn emit_from(eng: &Engine, from: Entity, name: &str, payload: Value) {
 }
 
 fn queue(eng: &Engine, name: &str, from: Option<Entity>, payload: Value) {
+    let limit = chain_limit(eng);
     let state = eng.resource::<EventState>();
-    state.borrow_mut().queued.push(Queued {
-        name: name.into(),
-        from,
-        payload,
-        announced: false,
-        scoped: false,
-    });
+    state.borrow_mut().push(
+        Queued {
+            name: name.into(),
+            from,
+            payload,
+            announced: false,
+            scoped: false,
+            cause: None,
+        },
+        limit,
+    );
     // Delivered at the next pump, which a loop sleeping under
     // `low_processor` would otherwise not run until some input came.
     crate::wake::wake();
@@ -380,17 +473,27 @@ fn queue(eng: &Engine, name: &str, from: Option<Entity>, payload: Value) {
 /// one before left.
 pub fn announce(eng: &Engine, entity: Entity, name: &str, payload: Value) {
     observers::run(eng, entity, name, &payload);
+    let cause = recording(eng)
+        .then(|| eng.resource::<EventState>().borrow().delivering.clone())
+        .flatten();
     // Most nodes carry no rows, and spelling the row's event costs an allocation.
     if eng
         .world()
         .get::<&crate::bindings::Bindings>(entity)
         .is_ok()
-    {
-        crate::bindings::fire(
+        && crate::bindings::fire(
             eng,
             entity,
             &row_event(name),
             std::slice::from_ref(&payload),
+        )
+    {
+        record(
+            eng,
+            (name, Some(entity)),
+            Some(entity),
+            how::ROW,
+            cause.as_ref(),
         );
     }
     if let Some(host) = eng.script_host() {
@@ -398,6 +501,13 @@ pub fn announce(eng: &Engine, entity: Entity, name: &str, payload: Value) {
         let hook = crate::hooks::hook_of(name);
         // Asked first: most announcing nodes have no hook to build a call for.
         if host.has_method(node, &hook) {
+            record(
+                eng,
+                (name, Some(entity)),
+                Some(entity),
+                how::HOOK,
+                cause.as_ref(),
+            );
             host.call_on(node, &hook, &[payload.clone(), Value::Node(node.0)]);
         }
     }
@@ -405,13 +515,18 @@ pub fn announce(eng: &Engine, entity: Entity, name: &str, payload: Value) {
     let Some(state) = eng.try_resource::<EventState>() else {
         return;
     };
-    state.borrow_mut().queued.push(Queued {
-        name: name.into(),
-        from: Some(entity),
-        payload,
-        announced: true,
-        scoped: false,
-    });
+    let limit = chain_limit(eng);
+    state.borrow_mut().push(
+        Queued {
+            name: name.into(),
+            from: Some(entity),
+            payload,
+            announced: true,
+            scoped: false,
+            cause: None,
+        },
+        limit,
+    );
     crate::wake::wake();
 }
 
@@ -465,10 +580,16 @@ pub fn resumed(eng: &Engine) {
 /// Queue `name` from no node with what `payload` makes, where anyone listens
 /// for it from anyone: a change the engine only notices, which nobody need
 /// pay for unheard.
-fn say_if_heard(state: &mut EventState, name: &'static str, payload: impl FnOnce() -> Value) {
+fn say_if_heard(
+    eng: &Engine,
+    state: &mut EventState,
+    name: &'static str,
+    payload: impl FnOnce() -> Value,
+) {
     if state
         .listeners
         .contains_key(&(SmolStr::new_static(name), None))
+        || row_senders(eng, state.rows.get(name), name).0
     {
         state.queued.push(Queued {
             name: name.into(),
@@ -476,6 +597,7 @@ fn say_if_heard(state: &mut EventState, name: &'static str, payload: impl FnOnce
             payload: payload(),
             announced: false,
             scoped: false,
+            cause: None,
         });
     }
 }
@@ -491,22 +613,22 @@ fn notice(eng: &Engine, state: &mut EventState, stop: Option<balaur_script::Paus
     let logs = crate::logbuf::total();
     if logs != state.logs_seen {
         state.logs_seen = logs;
-        say_if_heard(state, LOGGED, || count(logs));
+        say_if_heard(eng, state, LOGGED, || count(logs));
     }
     let assets = crate::assets::generation(eng);
     if assets != state.assets_seen {
         state.assets_seen = assets;
-        say_if_heard(state, ASSETS_RELOADED, || count(assets));
+        say_if_heard(eng, state, ASSETS_RELOADED, || count(assets));
     }
     if stop != state.stop_seen {
         if let Some(at) = &stop {
-            say_if_heard(state, DEBUGGER_STOPPED, || at.to_value());
+            say_if_heard(eng, state, DEBUGGER_STOPPED, || at.to_value());
             state.stop_told = true;
         }
         state.stop_seen = stop;
     }
     if state.stop_seen.is_none() && state.stop_told {
-        say_if_heard(state, DEBUGGER_RESUMED, || Value::Nil);
+        say_if_heard(eng, state, DEBUGGER_RESUMED, || Value::Nil);
         state.stop_told = false;
     }
     let playback = eng
@@ -514,17 +636,24 @@ fn notice(eng: &Engine, state: &mut EventState, stop: Option<balaur_script::Paus
         .map_or_else(Default::default, |player| player.borrow().state);
     if playback != state.replay_seen {
         state.replay_seen = playback;
-        say_if_heard(state, REPLAY_STATE_CHANGED, || {
+        say_if_heard(eng, state, REPLAY_STATE_CHANGED, || {
             Value::Str(playback.name().into())
         });
     }
     // Once for each scope it is heard from: all of it, or a root's.
-    let scopes: Vec<Option<Entity>> = state
+    let mut scopes: Vec<Option<Entity>> = state
         .listeners
         .iter()
         .filter(|((name, _), heard)| name == CHANGED && !heard.is_empty())
         .map(|((_, from), _)| *from)
         .collect();
+    let (anyone, senders) = row_senders(eng, state.rows.get(CHANGED), CHANGED);
+    for scope in senders.into_iter().map(Some).chain(anyone.then_some(None)) {
+        if !scopes.contains(&scope) {
+            scopes.push(scope);
+        }
+    }
+    say_delivered(eng, state);
     for (scope, changed) in crate::changes::take(eng, &scopes) {
         state.queued.push(Queued {
             name: CHANGED.into(),
@@ -532,6 +661,7 @@ fn notice(eng: &Engine, state: &mut EventState, stop: Option<balaur_script::Paus
             payload: changed,
             announced: false,
             scoped: scope.is_some(),
+            cause: None,
         });
     }
 }
@@ -591,19 +721,7 @@ pub(crate) fn pump_system(eng: &Engine, _dt: f32) {
     if queued.is_empty() {
         return;
     }
-    // The emitter's own `emitted:<name>` rows first, the way a node's
-    // bindings run before its script: they need no script to be heard. A
-    // core hook's name keeps its one spelling, so it has no `emitted:` rows.
-    for event in &queued {
-        if let Some(from) = event.from
-            && !event.announced
-            && !event.scoped
-            && !crate::hooks::BINDABLE.contains(&event.name.as_str())
-        {
-            let row = format!("{}{}", crate::hooks::EMITTED, event.name);
-            crate::bindings::fire(eng, from, &row, std::slice::from_ref(&event.payload));
-        }
-    }
+    own_rows(eng, &queued);
     // Recorded with no script host too, so `delivered` answers a tool the same.
     let host = eng.script_host();
     sweep(eng);
@@ -613,8 +731,16 @@ pub(crate) fn pump_system(eng: &Engine, _dt: f32) {
         payload,
         announced,
         scoped,
+        cause,
     } in queued
     {
+        let depth = cause.as_ref().map_or(0, |cause| cause.depth);
+        eng.resource::<EventState>().borrow_mut().delivering = Some(Cause {
+            name: name.clone(),
+            from,
+            depth: depth + 1,
+        });
+        rows_deliver(eng, (&name, from), scoped, &payload, cause.as_ref());
         let listeners = hearing(eng, &name, from, announced, scoped);
         let method = format!("on_{name}");
         if let Some(host) = &host
@@ -624,6 +750,13 @@ pub(crate) fn pump_system(eng: &Engine, _dt: f32) {
             let source = from.map_or(Value::Nil, |from| Value::Node(crate::node_id_of(from).0));
             let args = [payload.clone(), source];
             for entity in listeners {
+                record(
+                    eng,
+                    (&name, from),
+                    Some(entity),
+                    how::LISTEN,
+                    cause.as_ref(),
+                );
                 host.call_on(crate::node_id_of(entity), &method, &args);
             }
         }
@@ -651,14 +784,18 @@ pub(crate) fn pump_system(eng: &Engine, _dt: f32) {
             }
             woken
         };
+        for _ in &woken {
+            record(eng, (&name, from), None, how::AWAIT, cause.as_ref());
+        }
         if let Some(host) = &host {
             for token in woken {
                 host.wake(token, &payload);
             }
         }
         let state = eng.resource::<EventState>();
+        let mut state = state.borrow_mut();
+        state.delivering = None;
         state
-            .borrow_mut()
             .delivered
             .entry(name)
             .or_default()
@@ -678,6 +815,10 @@ fn sweep(eng: &Engine) {
     let state = eng.resource::<EventState>();
     let mut state = state.borrow_mut();
     let world = eng.world();
+    state.rows.retain(|_, holders| {
+        holders.retain(|holder| world.contains(*holder));
+        !holders.is_empty()
+    });
     state.listeners.retain(|(_, from), listeners| {
         if from.is_some_and(|from| !world.contains(from)) {
             return false;
@@ -693,17 +834,30 @@ pub fn install_events_api(m: &mut Module<Engine>) {
     m.module_doc(
         "Named events between scripts. A node hears its own events, and after `listen` another node's, as its `on_<name>(payload, source)` method; `node.emit` and `events.emit` send one.",
     );
-    m.records(&[(
-        "ListenOptions",
-        "{ on_event: string? }",
-        "How a socket calls its node: the method `on_event` names, else `on_<module>_event`.",
-    )]);
+    m.records(&[
+        (
+            "ListenOptions",
+            "{ on_event: string? }",
+            "How a socket calls its node: the method `on_event` names, else `on_<module>_event`.",
+        ),
+        (
+            "Hearer",
+            "{ event: string, by: node?, how: string, anyone: bool }",
+            "One hearer of a node's event: the node that hears, nil for an `await`; `how` it hears, `hook`, `row`, `listen` or `await`; and whether it hears every sender.",
+        ),
+    ]);
     m.describe(&[
         (
             LISTEN,
             &[],
             "(node: node, name: string, from: node?)",
             "Hear an event on this node, as its script's `on_<name>(payload, source)`, `source` being the node that said it, or nil for one said from no node. Pass the node whose events to hear, or leave it out for every emitter. Listening twice is once.",
+        ),
+        (
+            HEARERS,
+            &[],
+            "(node: node) -> [Hearer]",
+            "Who hears what the node sends, for a tool. Each event a hearer hears from every node is listed on every node.",
         ),
         (
             STOP_LISTENING,
@@ -733,6 +887,9 @@ pub fn install_events_api(m: &mut Module<Engine>) {
         },
     )
     .effect(Effect::Changes);
+    m.function(HEARERS, |eng: &Engine, (node,): (NodeId,)| {
+        Ok(Value::List(hearers(eng, crate::entity_of(node)?)))
+    });
     m.function(
         STOP_LISTENING,
         |eng: &Engine, (node, name, from): (NodeId, String, Option<NodeId>)| {

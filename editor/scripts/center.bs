@@ -112,12 +112,13 @@ pub struct CodeView {
     internal head: CodeHead,
 }
 
-/// The sheet's head: the file's name, whether the hooks column shows, how
-/// its size buttons read, and the folded docks' handles, which the code
-/// covers on the stage.
+/// The sheet's head: the file's name, whether the hooks column shows and
+/// whether the file has one, how its size buttons read, and the folded docks'
+/// handles, which the code covers on the stage.
 pub struct CodeHead {
     internal title: str,
     internal hooks: bool,
+    internal has_hooks: bool,
     internal focus: bool,
     internal can_focus: bool,
     internal handles: docks::Handles,
@@ -197,10 +198,14 @@ pub fn modes(state: &mut editor::State) {
     // slot too, which is the pitfall AGENTS.md names.
     let chrome = room.width >= STAGE_MIN_WIDTH && room.height >= 2.0 * hud_height(state) + STAGE_MIN_HEIGHT && !state.chrome_off;
     state.stage_chrome = chrome;
-    // Hooks are a script's: a settings or text file has none to list.
-    let scripted = state.doctab == tabs::SCRIPT || documents::language_of(state.file_rel) == BS;
-    let hooks_on = code && scripted && !state.hooks_hidden;
+    let hooks_on = code && has_hooks(state) && !state.hooks_hidden;
     state.hooks_open = hooks_on;
+}
+
+/// Whether the code sheet's file is a script, with hooks to list: a settings
+/// or text file has none, so it has no column and no button for one.
+fn has_hooks(state: editor::State) -> bool {
+    state.doctab == tabs::SCRIPT || documents::language_of(state.file_rel) == BS
 }
 
 /// One mark's size, the gap to the next and the sheet's own inset. Public so
@@ -759,6 +764,7 @@ fn code_head(state: editor::State, relative_path: str) -> CodeHead {
     CodeHead {
         title: relative_path,
         hooks: state.hooks_open,
+        has_hooks: has_hooks(state),
         focus: state.focus,
         can_focus: state.focus || shell::focus_target(state),
         handles: docks::handles(state),
@@ -869,7 +875,7 @@ pub fn fill_hooks(state: &mut editor::State) {
     for at in 0..names.len() {
         items.push(scene::RepeatItem { key: "{at}", scene: PILL_SCENE });
     }
-    let pills = scene::repeat(scene::root().get_node(HOOKS + "/Pills"), items);
+    let pills = scene::repeat(scene::root().get_node(HOOKS + "/List/Pills"), items);
     let at = 0;
     for name in names {
         if at < 0 || at >= pills.len() {

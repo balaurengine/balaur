@@ -6,6 +6,7 @@
 id = "panel"
 name = "Tiles"
 script = { source = "scripts/panels/tiles.bs" }
+bindings = { rows = [{ event = "emitted:docks_changed", action = "call", from = "/Editor" }, { event = "emitted:tiles_changed", action = "call", from = "/Editor" }, { event = "emitted:outline_changed", action = "call", from = "/Editor" }] }
 visible = false
 [nodes.widget]
 kind = "column"

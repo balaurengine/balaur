@@ -32,11 +32,13 @@ fn scene(rows: &str) -> String {
     )
 }
 
-/// Every finding as `file:line:severity`, with its message.
+/// Every finding about a name as `file:line:severity`, with its message; the
+/// event map's own, which carry a code, are `event_map`'s to test.
 fn findings(root: &Path) -> Vec<(String, String)> {
     balaur::check_project(root)
         .unwrap()
         .into_iter()
+        .filter(|one| one.code.is_none())
         .map(|one| {
             (
                 format!("{}:{}:{}", one.file, one.line, one.severity),

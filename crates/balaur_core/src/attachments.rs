@@ -8,8 +8,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::project::SceneNode;
+
+mod scene_rows;
 use crate::vocabulary::keys;
 use crate::vocabulary::words;
+pub use scene_rows::{
+    Leads, NodeFacts, RowFacts, SceneFacts, read as read_scene_facts, scene_facts,
+};
 
 /// Every script a project's scenes attach, with the components the nodes
 /// attaching it carry.
@@ -99,14 +104,14 @@ const PREFAB_DEPTH: usize = 16;
 
 /// One scene file's nodes, each with its parent's index and, for a node placed
 /// inside an instance, the path from that instance to its parent.
-struct Tree<'a> {
+pub(crate) struct Tree<'a> {
     nodes: &'a [toml::Value],
     parents: Vec<Option<usize>>,
     inside: Vec<String>,
 }
 
 impl<'a> Tree<'a> {
-    fn read(document: &'a toml::Table) -> Option<Self> {
+    pub(crate) fn read(document: &'a toml::Table) -> Option<Self> {
         let nodes = document.get(keys::NODES)?.as_array()?;
         let text = |node: &toml::Value, key: &str| {
             node.get(key)
@@ -164,7 +169,7 @@ impl<'a> Tree<'a> {
         })
     }
 
-    fn name(&self, at: usize) -> &str {
+    pub(crate) fn name(&self, at: usize) -> &str {
         self.nodes[at]
             .get(keys::NAME)
             .and_then(toml::Value::as_str)

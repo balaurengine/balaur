@@ -110,6 +110,7 @@ balaur_ui.workspace = true
 anyhow.workspace = true
 tracing.workspace = true
 toml.workspace = true
+toml_edit = "0.25"
 
 # `platform.*` from Steam and the `steam_*` script modules, on every desktop:
 # Valve's library is opened at run time from beside the game, so a build

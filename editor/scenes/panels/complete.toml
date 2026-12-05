@@ -6,6 +6,7 @@
 id = "complete"
 name = "Complete"
 script = { source = "scripts/panels/complete.bs" }
+bindings = { rows = [{ event = "emitted:complete_changed", action = "call", from = "/Editor" }] }
 visible = false
 shortcuts = { rows = [
     { chord = "ArrowUp", name = "Up", takes_typing = true },

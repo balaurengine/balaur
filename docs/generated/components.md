@@ -3148,12 +3148,12 @@ The rows a `window` or a `dialog` reads: whether it is up, its chrome, and what 
 
 `interaction` · 1 property
 
-Reactions the node runs from a table: each row is an `event`, a `when` over the scene's `[variables]`, an `action`, a `target` node and a `value`.
+Reactions the node runs from a table: each row is an `event`, a `when` over the scene's `[variables]`, an `action`, a `target` node and a `value`. A row with `from` hears another node's event: a path from this node, or `"*"` for every sender.
 
 <table>
 <thead><tr><th>property</th><th>type</th><th>default</th><th>description</th></tr></thead>
 <tbody>
-<tr><td><code>rows</code></td><td>list of record · <code>action, event, target, value, when</code></td><td><code>[]</code></td><td>The binding rows, each `{ event, when, action, target, value }`</td></tr>
+<tr><td><code>rows</code></td><td>list of record · <code>action, event, from, target, value, when</code></td><td><code>[]</code></td><td>The binding rows, each `{ event, when, action, target, value, from }`</td></tr>
 </tbody>
 </table>
 

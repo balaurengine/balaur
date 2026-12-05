@@ -6,6 +6,7 @@
 id = "panel"
 name = "Inspector"
 script = { source = "scripts/panels/inspector.bs" }
+bindings = { rows = [{ event = "emitted:outline_changed", action = "call", from = "/Editor" }, { event = "emitted:inspector_changed", action = "call", from = "/Editor" }, { event = "emitted:plugins_changed", action = "call", from = "/Editor" }, { event = "emitted:resized", action = "call", from = "Scroll" }] }
 visible = false
 [nodes.widget]
 kind = "column"

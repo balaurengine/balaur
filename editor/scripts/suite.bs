@@ -11,6 +11,7 @@
 
 use editor;
 use shell;
+use startup;
 use util;
 use window;
 
@@ -121,7 +122,7 @@ pub fn reboot(state: &mut editor::State, editor: Node) {
     let run = state.suite.unwrap();
     run.boot_due = false;
     state.suite = run;
-    editor::boot(state, editor, false);
+    startup::boot(state, editor, false);
 }
 
 /// The editor as `init` leaves it, over the same mirror node so the reload

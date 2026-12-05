@@ -38,6 +38,7 @@ use tests::asset_checks;
 use tests::asset_doc_checks;
 use tests::card_checks;
 use tests::doc_checks;
+use tests::event_map_checks;
 use tests::font_checks;
 use tests::machine_checks;
 use tests::panel_checks;
@@ -197,6 +198,7 @@ fn test_states() -> any {
         "test:profiler": project_checks::profiler,
         "test:placing": scene_checks::placing,
         "test:lint": project_checks::linting,
+        "test:event_map": event_map_checks::event_map_findings,
         "test:tools": project_checks::tooling,
         "test:recordings": project_checks::sessions,
         "test:cached_reads": project_checks::cached_reads,

@@ -25,7 +25,8 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`device`](#device) | 6 | 13 |
 | [`encoding`](#encoding) | 3 | 0 |
 | [`engine`](#engine) | 38 | 0 |
-| [`events`](#events) | 4 | 0 |
+| [`event_map`](#event_map) | 1 | 0 |
+| [`events`](#events) | 5 | 0 |
 | [`export`](#export) | 5 | 0 |
 | [`forge`](#forge) | 5 | 0 |
 | [`fs`](#fs) | 10 | 0 |
@@ -376,6 +377,16 @@ The running app: its clock, command-line `args`, `user_data_dir`, loaded `plugin
 | `utc_offset` | `(float) -> int` | reads |
 | `watch` | `(str, [str]) -> bool` | external |
 
+## `event_map`
+
+Who sends each of a project's events and who hears it, read from its files by a second process running `balaur events --json`.
+
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `read` | `(str) -> bool` | external |
+
+Every function here is the editor's, called only from a script of the editor, or one under a game's or an addon's `editor/` folder. A game's runtime does not have them, and `balaur check` refuses a call from any other file.
+
 ## `events`
 
 Named events between scripts. A node hears its own events, and after `listen` another node's, as its `on_<name>(payload, source)` method; `node.emit` and `events.emit` send one.
@@ -383,6 +394,7 @@ Named events between scripts. A node hears its own events, and after `listen` an
 | Function | Signature | Effect |
 | --- | --- | --- |
 | `emit` | `(str, any)` | changes |
+| `hearers` | `(Node) -> [events::Hearer]` | calls |
 | `listen` | `(Node, str, Node?)` | changes |
 | `next` | `(str, Node?) -> int` | changes |
 | `stop_listening` | `(Node, str, Node?)` | changes |

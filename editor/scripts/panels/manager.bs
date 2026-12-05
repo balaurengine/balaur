@@ -5,7 +5,6 @@
 use editor;
 use titlebar;
 
-const RESIZED: str = "resized";
 const HEAD: str = "ManagerHead";
 
 pub class Manager {
@@ -15,14 +14,10 @@ pub class Manager {
 
 impl Manager {
     pub fn init() {
-        let source = scene::root().get_node("Editor");
-        self.editor = source.script;
+        self.editor = scene::root().get_node("Editor").script;
         if self.editor == nil {
             log::warn("manager: the Editor node has no script");
         }
-        events::listen(self.node, "manager_changed", source);
-        events::listen(self.node, RESIZED, self.node.get_node("ManagerBody"));
-        events::listen(self.node, RESIZED, self.node.get_node(HEAD));
         self.fit_titlebar();
     }
 

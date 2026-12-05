@@ -370,14 +370,7 @@ impl Parser {
 
     fn item(&mut self, prog: &mut Program) -> Result<(), Error> {
         if self.eat_kw("use") {
-            let pos = self.pos();
-            let mut name = self.ident()?;
-            while self.eat("::") {
-                name = format!("{name}::{}", self.ident()?);
-            }
-            self.want(";")?;
-            prog.uses.push((name, pos));
-            return Ok(());
+            return self.use_decl(prog);
         }
         if self.starts_event() {
             return self.event(prog);
@@ -455,6 +448,42 @@ impl Parser {
             prog.fns.push(f);
         }
         Ok(())
+    }
+
+    // `use a::b;`, or `use a::{b, c::d};` for several files under one path:
+    // each is a use of its own, at its own name.
+    fn use_decl(&mut self, prog: &mut Program) -> Result<(), Error> {
+        let pos = self.pos();
+        let mut path = self.ident()?;
+        while self.eat("::") {
+            if self.eat("{") {
+                return self.use_group(prog, &path);
+            }
+            path = format!("{path}::{}", self.ident()?);
+        }
+        self.want(";")?;
+        prog.uses.push((path, pos));
+        Ok(())
+    }
+
+    fn use_group(&mut self, prog: &mut Program, under: &str) -> Result<(), Error> {
+        let first = prog.uses.len();
+        while !self.eat("}") {
+            let at = self.pos();
+            let mut name = self.ident()?;
+            while self.eat("::") {
+                name = format!("{name}::{}", self.ident()?);
+            }
+            prog.uses.push((format!("{under}::{name}"), at));
+            if !self.eat(",") {
+                self.want("}")?;
+                break;
+            }
+        }
+        if prog.uses.len() == first {
+            return self.fail("a `use` group names at least one file: `use a::{b, c};`");
+        }
+        self.want(";")
     }
 
     // `event` is a word only here, where an item starts and a name follows:

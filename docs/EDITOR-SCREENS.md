@@ -367,7 +367,7 @@ through `plugins/csvtable.bs`.
 
 ## 5. Bottom dock: `panels/dock.bs`
 
-Fourteen panels, of eighteen in all; the workspace says which are open, and a
+Fifteen panels, of nineteen in all; the workspace says which are open, and a
 registered plugin's joins the bottom dock. Every tab carries a close mark, and
 a dock emptied of tabs gives its room back to the stage.
 
@@ -392,6 +392,7 @@ a dock emptied of tabs gives its room back to the stage.
 | Profiler | `panels/meter.bs` | the frame's cost, then per-script cost rows | `14` |
 | Cost | `panels/meter.bs` | draws and triangles, then a bar per node | `31` |
 | Library | `panels/library.bs` | material, lighting and template cards behind chips | `32` |
+| Event map | `panels/event_map.bs`, `eventmap.bs` | each event, then who sends it and who hears it, each a clickable `file:line` with its finding; Live lists what the playing game delivered, each under its cause | `45` |
 | Docs | `panels/docs.bs` | the script reference, module by module, from the running engine | — |
 | Tiles | `panels/tiles.bs` | the tile set's palette, and the layers it paints into | — |
 | Weights | `panels/weights.bs` | a polygon's bone weights | — |

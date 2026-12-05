@@ -32,7 +32,7 @@ pub mod words;
 
 pub use ast::{Pos, Ty};
 pub use modules::{EditorFiles, Find, Modules, Parsed};
-pub use names::{Event, NamedCall, Names, events, names};
+pub use names::{Event, NamedCall, Names, Pass, events, names};
 use rustc_hash::FxHashMap;
 pub use trap_lint::{SCRIPT_LINT_RULES, ScriptLint};
 pub use unused::{Exports, exports, unused_exports};

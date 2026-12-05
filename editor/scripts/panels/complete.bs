@@ -11,9 +11,7 @@ pub class Complete {
 
 impl Complete {
     pub fn init() {
-        let source = scene::root().get_node("Editor");
-        self.editor = source.script;
-        events::listen(self.node, "complete_changed", source);
+        self.editor = scene::root().get_node("Editor").script;
     }
 
     pub fn on_complete_changed(_change: any) {

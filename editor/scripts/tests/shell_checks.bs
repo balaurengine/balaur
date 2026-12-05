@@ -594,11 +594,10 @@ pub fn focusing(state: &mut editor::State) {
     selftest::check(state.focus && state.doctab == "script", "focus takes, and the code is what shows");
     selftest::check(docks::all_folded(state), "every dock is folded away");
     selftest::check(state.hooks_open, "and the file's symbols stay beside the code");
+    // The command alone lays the sheet out again, as the head's button runs it.
     commands::run(state, command::HOOKS);
-    center::modes(state);
     selftest::check(!state.hooks_open && state.doc_open, "hiding the hooks keeps the code over the stage");
     commands::run(state, command::HOOKS);
-    center::modes(state);
     selftest::check(state.hooks_open, "and showing them brings the column back");
     shell::toggle_focus(state);
     center::modes(state);

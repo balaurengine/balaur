@@ -5,6 +5,7 @@
 id = "imports"
 name = "Imports"
 script = { source = "scripts/panels/imports.bs" }
+bindings = { rows = [{ event = "emitted:assets_changed", action = "call", from = "/Editor" }] }
 visible = false
 [nodes.widget]
 kind = "panel"

@@ -5,8 +5,6 @@
 use editor;
 use signals;
 
-const RESIZED: str = "resized";
-
 pub class Lanes {
     node: Node,
     editor: editor::Editor?,
@@ -16,11 +14,9 @@ impl Lanes {
     pub fn init() {
         let source = scene::root().get_node("Editor");
         self.editor = source.script;
-        events::listen(self.node, signals::DOCKS, source);
         for word in [signals::RECORDINGS, signals::PLAY] {
             events::listen(self.node, word, source);
         }
-        events::listen(self.node, RESIZED, self.node);
     }
 
     // The Editor this panel answers to, set in `init`.

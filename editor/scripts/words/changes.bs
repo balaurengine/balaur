@@ -3,6 +3,7 @@
 internal const ASSETS: str = "assets";
 internal const COMPLETE: str = "complete";
 internal const DEBUGGER: str = "debugger";
+internal const EVENT_MAP: str = "event_map";
 internal const INPUTVIEW: str = "inputview";
 internal const PLUGINS: str = "plugins";
 internal const PROBLEMS: str = "problems";

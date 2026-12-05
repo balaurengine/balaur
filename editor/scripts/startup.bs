@@ -1,0 +1,39 @@
+use chrome;
+use editor;
+use model;
+use plugins;
+use settings;
+use shell;
+use signals;
+use theme;
+
+/// What `init` sets up, and what a `suite` run sets up again before each of
+/// its states. `listen` only the first time: a listener added twice hears
+/// every event twice.
+pub fn boot(state: &mut editor::State, editor: Node, listen: bool) {
+    model::load(state);
+    ui::set_load_progress(0.3);
+    plugins::load(state);
+    if listen {
+        // Exports and imports run off the frame and report back here as they go.
+        for name in ["export_event", "import_event", "release_event", "forge_event", "picture_event", "event_map_event"] {
+            events::listen(editor, name);
+        }
+        signals::hear_own(editor);
+        signals::hear_engine(editor);
+        signals::hear_boxes(state, editor);
+    }
+    // Before the theme and the scale are pushed: the preferences decide both,
+    // and until this ran they only took effect once Settings was opened.
+    settings::declare();
+    settings::load_files(state);
+    theme::apply(state);
+    chrome::set_app_icon(engine::dark_mode());
+    state.touchscreen = engine::target().touchscreen;
+    signals::inspector(state);
+    shell::apply_ui_scale(state);
+    shell::apply_camera(state);
+    log::info("editing {state.game_name} ({state.nodes.len()} nodes)");
+    signals::outline(state);
+    signals::docks(state);
+}

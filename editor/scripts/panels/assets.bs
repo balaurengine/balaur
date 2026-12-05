@@ -2,7 +2,6 @@
 // from what the Editor, which owns the files, hands it, and answers both.
 
 use editor;
-use signals;
 use words::components;
 use words::roles;
 
@@ -26,11 +25,7 @@ impl Assets {
     pub fn init() {
         self.query = "";
         self.renaming = false;
-        let source = scene::root().get_node("Editor");
-        self.editor = source.script;
-        events::listen(self.node, signals::DOCKS, source);
-        events::listen(self.node, signals::ASSETS_CHANGED, source);
-        events::listen(self.node, signals::OUTLINE, source);
+        self.editor = scene::root().get_node("Editor").script;
         self.fill_new();
     }
 

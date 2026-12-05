@@ -2,7 +2,6 @@
 // down on its own clock once the last of the batch has been over a while.
 
 use editor;
-use signals;
 use util;
 
 const BAR: str = "Bar";
@@ -16,14 +15,12 @@ pub class Imports {
 
 impl Imports {
     pub fn init() {
-        let source = scene::root().get_node("Editor");
-        self.editor = source.script;
+        self.editor = scene::root().get_node("Editor").script;
         if self.editor == nil {
             log::warn("imports: the Editor node has no script");
         }
         self.until = 0.0;
         self.asked = 0.0;
-        events::listen(self.node, signals::ASSETS_CHANGED, source);
     }
 
     pub fn on_assets_changed(_change: any) {

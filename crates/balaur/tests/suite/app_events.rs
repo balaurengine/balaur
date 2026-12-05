@@ -328,3 +328,45 @@ fn a_script_listening_for_files_dropped_hears_the_paths() {
     app.tick(1.0 / 60.0);
     assert_eq!(said(&app), "dropped /tmp/a.png;");
 }
+
+// A restore puts back a node freed since the snapshot and frees one spawned
+// since, with no tree event, and a `changed` listener still hears both.
+#[test]
+fn a_snapshot_restore_is_heard_as_the_nodes_it_changed() {
+    let script = ear(r#"
+    pub fn init() { events::listen(self.node, "changed"); }
+    pub fn on_changed(entries: any) {
+        let index = 0;
+        while index < entries.len() {
+            tell(entries[index]["kind"].as_str());
+            index += 1;
+        }
+    }
+"#);
+    let (_dir, mut app) = app_with(&script);
+    app.tick(1.0 / 60.0);
+    let eng = app.engine.clone();
+    let root = eng.root();
+    let kept = balaur_core::scene::spawn_node(&mut eng.world_mut(), "Kept", root);
+    let taken = balaur_core::snapshot::capture(&eng);
+    balaur_core::scene::free_node(&eng, kept);
+    balaur_core::scene::spawn_node(&mut eng.world_mut(), "Extra", root);
+    app.tick(1.0 / 60.0);
+    let clear = balaur_script::Value::text("");
+    let variables = eng.resource::<Variables>();
+    variables.borrow_mut().set("said", &clear).unwrap();
+    drop(variables);
+    balaur_core::snapshot::restore(&eng, &taken);
+    app.tick(1.0 / 60.0);
+    let said = said(&app);
+    assert!(
+        said.contains("freed;"),
+        "the node spawned since is freed: {said}"
+    );
+    assert!(
+        said.contains("added;"),
+        "the node freed since is put back: {said}"
+    );
+    let back = balaur_core::scene::find_node(&eng.world(), root, "Kept");
+    assert!(back.is_some(), "control: the restore put Kept back");
+}

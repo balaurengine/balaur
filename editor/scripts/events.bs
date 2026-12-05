@@ -48,6 +48,7 @@ const SWITCH: str = "switch";
 const TRUE: str = "true";
 const ACTION: str = "action";
 const EVENT: str = "event";
+const FROM: str = "from";
 const TARGET: str = "target";
 const VALUE: str = "value";
 const WHEN: str = "when";
@@ -261,6 +262,9 @@ fn row_spec(state: editor::State, at: int, row: any) -> form::Row {
         });
     }
     controls.push(typed(state, at, VALUE, as_text(row[fields::VALUE]), VALUE));
+    if event.starts_with(EMITTED) {
+        controls.push(from_pick(state, at, row[FROM].as_str()));
+    }
     controls.push(ui::Control {
         kind: ui::WIDGET_BUTTON,
         role: roles::ICON_ACTION_FORM_QUIET,
@@ -271,6 +275,32 @@ fn row_spec(state: editor::State, at: int, row: any) -> form::Row {
         data: { fields::FN: on_remove_clicked, layout_fields::AT: at },
     });
     form::Row { slot_role: roles::LAYOUT_ACTIONS, controls: controls }
+}
+
+// Who an `emitted:` row hears: this node, any node (`*`), or one by path.
+fn from_pick(state: editor::State, at: int, from: str) -> ui::Control {
+    let options: [str] = [];
+    for path in target_paths(state) {
+        options.push(path);
+        if options.len() == 1 {
+            options.push(ANYONE);
+        }
+    }
+    ui::Control {
+        kind: ui::WIDGET_DROPDOWN,
+        role: roles::CHOICE_FORM,
+        grow: 1,
+        text: if from == "" { "(this node)" } else { from },
+        tooltip: "Who this row hears the event from",
+        options: options,
+        on_change: "handle", target: form::editor(),
+        data: { fields::FN: on_from_picked, layout_fields::AT: at },
+    }
+}
+
+fn on_from_picked(state: &mut editor::State, data: any, picked: any) {
+    let path = picked.as_str();
+    set_field(state, data[layout_fields::AT].as_int(), FROM, if path == "(this node)" { "" } else { path });
 }
 
 fn on_target_picked(state: &mut editor::State, data: any, picked: any) {
@@ -292,6 +322,8 @@ fn action_of(row: any) -> str {
 
 // The prefix an event row carries for what its own node emits by name.
 pub const EMITTED: str = "emitted:";
+// A row's `from` for an event sent by any node, or by none.
+const ANYONE: str = "*";
 
 /// The script a node's rows are equivalent to, which is what "Convert to
 /// script" writes: one method a hook, one line a row, spelling the call the
@@ -314,12 +346,17 @@ pub fn script_of(class_name: str, rows: any) -> str {
     // An `emitted:<name>` row hears the node's own event, which a script only
     // hears once it subscribes to it.
     let heard: [str] = [];
+    let listens: [str] = [];
     for row in rows {
         let event = event_of(row);
         let own = event.starts_with(EMITTED);
         let name = if own { event.slice(EMITTED.len(), event.len()) } else { event };
         if own && !util::contains(heard, name) {
             heard.push(name);
+        }
+        let listen = if own { listen_of(name, row[FROM].as_str()) } else { "" };
+        if listen != "" && !util::contains(listens, listen) {
+            listens.push(listen);
         }
         let hook = HOOK_PREFIX + name;
         if !byhook.has(hook) {
@@ -329,14 +366,14 @@ pub fn script_of(class_name: str, rows: any) -> str {
         byhook[hook].push(row);
     }
     let out = "// Written from this node's event bindings.\n\npub class {class_name} {{\n    node: Node,\n}}\n\nimpl {class_name} {{\n";
-    if heard.len() > 0 {
+    if listens.len() > 0 {
         out += "    pub fn init() {{\n";
-        for name in heard {
-            out += "        events::listen(self.node, \"{name}\", self.node);\n";
+        for listen in listens {
+            out += "        {listen}\n";
         }
         out += "    }}\n";
     }
-    let first = heard.len() == 0;
+    let first = listens.len() == 0;
     for hook in util::keys_sorted(byhook) {
         let own = util::contains(heard, hook.slice(HOOK_PREFIX.len(), hook.len()));
         let arguments = (if own { PAYLOAD } else { hook_arguments(hook) }) + ", source: Node";
@@ -348,6 +385,17 @@ pub fn script_of(class_name: str, rows: any) -> str {
         out += "    }}\n";
     }
     out + "}}\n"
+}
+
+// The listen a row hearing `name` from `from` is: this node, anyone, or a path.
+fn listen_of(name: str, from: str) -> str {
+    if from == ANYONE {
+        "events::listen(self.node, \"{name}\");"
+    } else if from == "" {
+        "events::listen(self.node, \"{name}\", self.node);"
+    } else {
+        "events::listen(self.node, \"{name}\", self.node.get_node(\"{from}\"));"
+    }
 }
 
 // What a hook with one value, or none the engine names, is handed first.

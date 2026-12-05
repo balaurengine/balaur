@@ -114,11 +114,8 @@ else
   log "==> runtime will be downloaded"
 fi
 
-# The last packaging step, where the platform has one. Both come out unsigned
-# or debug-signed; sign.sh signs them. An `.apk` needs the SDK, which is a
-# separate image tag.
-# A macOS .app is exported into /out and named by the export for the game
-# ([application] name), since the Dock and Finder show its file name.
+# The last packaging step, unsigned or debug-signed for sign.sh; an `.apk` needs
+# the SDK's image tag, and a macOS .app lands in /out under the game's name.
 APP_BUNDLE=0
 case "$BALAUR_TARGET" in
   ios)

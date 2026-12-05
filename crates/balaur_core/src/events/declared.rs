@@ -7,7 +7,7 @@ use crate::collections::DetHashSet;
 use crate::engine::Engine;
 
 use super::{
-    ASSETS_RELOADED, CHANGED, DEBUGGER_RESUMED, DEBUGGER_STOPPED, FILES_CHANGED, LOGGED,
+    ASSETS_RELOADED, CHANGED, DEBUGGER_RESUMED, DEBUGGER_STOPPED, DELIVERED, FILES_CHANGED, LOGGED,
     REPLAY_STATE_CHANGED,
 };
 
@@ -44,6 +44,7 @@ pub const SAID: &[Said] = &[
     (DEBUGGER_RESUMED, "nil", "The script the debugger last said was stopped went on."),
     (REPLAY_STATE_CHANGED, "the state playback moved to, a `replay::STATE_*` constant", "A recording was loaded, played, paused, sought, ran out or was unloaded."),
     (CHANGED, "a list of `{ node, kind, .. }` maps", "A write changed the scene since the last frame; heard from a node, the entries under it alone."),
+    (DELIVERED, "a list of `{ event, from, to, how, pump, cause, cause_from }` maps", "The last frame's pump handed events to hearers; heard from a node, what that node and the nodes under it sent."),
 ];
 
 /// What the plugins of this run declared beside core's own.

@@ -38,6 +38,33 @@ pub struct NamedCall {
     /// Each such argument: its place among the arguments, the text it
     /// spells, and where it is written.
     pub args: Vec<(usize, String, Pos)>,
+    /// Each argument that reads as a node the file's own node finds: its
+    /// place, and the path from that node, `.` the node itself and a path
+    /// opening with `/` one from the scene's root.
+    pub nodes: Vec<(usize, String)>,
+    /// The function or method the call is written in; empty outside one.
+    pub within: String,
+    /// Where the call is written.
+    pub pos: Pos,
+    /// How many arguments it is written with.
+    pub arity: usize,
+}
+
+/// An argument that hands on one of its function's parameters, as it is or
+/// inside a string: what lets a helper send an event its caller names.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Pass {
+    pub callee: String,
+    pub method: bool,
+    /// The argument's place in the call.
+    pub index: usize,
+    /// The function it is written in, and the place of its parameter there.
+    pub within: String,
+    pub param: usize,
+    /// The text before and after the parameter, `"{what}_changed"` being
+    /// `("", "_changed")`.
+    pub around: (String, String),
+    pub pos: Pos,
 }
 
 /// One file's names.
@@ -59,9 +86,22 @@ pub struct Names {
     pub calls: Vec<NamedCall>,
     /// The modules the file uses, by the name each goes by.
     pub modules: Vec<String>,
+    /// The modules the file's own `use` lines name, by the name each goes by:
+    /// one named `events` is what the file's `events::` calls.
+    pub uses: Vec<String>,
     /// Every method name the file and its modules declare on a type of
     /// their own.
     pub declared_methods: Vec<String>,
+    /// Each function of the file and a function it calls by name, as
+    /// `(caller, callee)` with the callee's last segment: what a handler
+    /// reaches through a helper.
+    pub reaches: Vec<(String, String)>,
+    /// Each function or method, by its last segment, called once or more
+    /// with a first argument nothing spells: an `emit(word)` whose name is
+    /// worked out at run time.
+    pub unspelled: Vec<String>,
+    /// Each argument handing on a parameter.
+    pub passes: Vec<Pass>,
 }
 
 /// The events `src` declares, in order.
@@ -90,6 +130,11 @@ pub fn names(src: &str, options: &Options) -> Result<Names, Error> {
             .collect(),
         ..Names::default()
     };
+    found.uses = prog
+        .uses
+        .iter()
+        .map(|(path, _)| path.rsplit("::").next().unwrap_or(path).to_string())
+        .collect();
     if !prog.uses.is_empty() {
         crate::modules::link(
             &mut prog,
@@ -110,6 +155,9 @@ pub fn names(src: &str, options: &Options) -> Result<Names, Error> {
         prog: &prog,
         host: &options.host,
         found: &mut found,
+        within: String::new(),
+        params: Vec::new(),
+        locals: Vec::new(),
     };
     for (_, value) in &prog.consts {
         walk.expr(value);
@@ -121,8 +169,16 @@ pub fn names(src: &str, options: &Options) -> Result<Names, Error> {
     }
     // A module's functions are linked without their bodies: these are the file's.
     for function in &prog.fns {
+        walk.within.clone_from(&function.name);
+        // copy: the walk keeps the parameter names across the function body.
+        walk.params = function.params.iter().map(|p| p.name.clone()).collect();
+        walk.locals.clear();
         walk.block(&function.body);
     }
+    found.reaches.sort_unstable();
+    found.reaches.dedup();
+    found.unspelled.sort_unstable();
+    found.unspelled.dedup();
     found.called.sort_unstable();
     found.called.dedup();
     found.strings.sort_unstable();
@@ -134,7 +190,18 @@ struct Walk<'a> {
     prog: &'a Program,
     host: &'a HostApi,
     found: &'a mut Names,
+    /// The function being walked, and its parameters.
+    within: String,
+    params: Vec<String>,
+    /// Each local the function binds to a node a path finds, latest last.
+    locals: Vec<(String, String)>,
 }
+
+/// What a node-finding argument reads as from the file's node: `self.node`,
+/// `self.node.get_node(P)` and `scene::root().get_node(P)` with `P` spelled.
+const SELF_NODE: &str = "node";
+const GET_NODE: &str = "get_node";
+const SCENE_ROOT: &str = "scene::root";
 
 impl Walk<'_> {
     // The text `e` spells where the compiler can read it: a literal, or a
@@ -155,21 +222,107 @@ impl Walk<'_> {
         }
     }
 
-    fn call(&mut self, callee: &str, method: bool, args: &[Expr]) {
+    // The parameter `e` hands on, and the text around it.
+    fn passed(&self, e: &Expr) -> Option<(usize, (String, String))> {
+        let param = |name: &str| self.params.iter().position(|p| p == name);
+        match &e.kind {
+            ExprKind::Var(name) => Some((param(name)?, (String::new(), String::new()))),
+            ExprKind::Interp(parts) => {
+                let mut before = String::new();
+                let mut after = String::new();
+                let mut found = None;
+                for part in parts {
+                    match (part, found) {
+                        (Part::Text(text), None) => before.push_str(text),
+                        (Part::Text(text), Some(_)) => after.push_str(text),
+                        (Part::Value(value), None) => match &value.kind {
+                            ExprKind::Var(name) => found = Some(param(name)?),
+                            _ => return None,
+                        },
+                        (Part::Value(_), Some(_)) => return None,
+                    }
+                }
+                Some((found?, (before, after)))
+            }
+            _ => None,
+        }
+    }
+
+    // The path `e` finds a node by from the file's own node, where it reads as one.
+    fn node_path(&self, e: &Expr) -> Option<String> {
+        match &e.kind {
+            ExprKind::Var(name) => self
+                .locals
+                .iter()
+                .rev()
+                .find(|(local, _)| local == name)
+                // copy: a call keeps the path after the local goes out of scope.
+                .map(|(_, path)| path.clone()),
+            ExprKind::Field(on, field)
+                if field == SELF_NODE && matches!(on.kind, ExprKind::SelfRef) =>
+            {
+                Some(".".to_string())
+            }
+            ExprKind::Method(on, callee, args) if callee == GET_NODE && args.len() == 1 => {
+                let path = self.spelled(&args[0], DEPTH)?;
+                match &on.kind {
+                    ExprKind::Call(root, none) if root == SCENE_ROOT && none.is_empty() => {
+                        Some(format!("/{}", path.trim_start_matches('/')))
+                    }
+                    _ if self.node_path(on).as_deref() == Some(".") => Some(path),
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
+    }
+
+    fn call(&mut self, callee: &str, method: bool, args: &[Expr], pos: Pos) {
         self.found.called.push(callee.to_string());
-        if let Some((_, last)) = callee.rsplit_once("::") {
+        let last = callee.rsplit_once("::").map_or(callee, |(_, last)| last);
+        if last != callee {
             self.found.called.push(last.to_string());
+        }
+        if !self.within.is_empty() {
+            self.found
+                .reaches
+                .push((self.within.clone(), last.to_string()));
         }
         let named: Vec<(usize, String, Pos)> = args
             .iter()
             .enumerate()
             .filter_map(|(at, arg)| Some((at, self.spelled(arg, DEPTH)?, arg.pos)))
             .collect();
+        for (index, arg) in args.iter().enumerate() {
+            if let Some((param, around)) = self.passed(arg) {
+                self.found.passes.push(Pass {
+                    callee: callee.to_string(),
+                    method,
+                    index,
+                    within: self.within.clone(),
+                    param,
+                    around,
+                    pos,
+                });
+            }
+        }
+        if !args.is_empty() && named.first().is_none_or(|(at, ..)| *at != 0) {
+            self.found.unspelled.push(last.to_string());
+        }
         if !named.is_empty() {
+            let nodes = args
+                .iter()
+                .enumerate()
+                .filter_map(|(at, arg)| Some((at, self.node_path(arg)?)))
+                .collect();
             self.found.calls.push(NamedCall {
                 callee: callee.to_string(),
                 method,
                 args: named,
+                nodes,
+                within: self.within.clone(),
+                pos,
+                arity: args.len(),
             });
         }
     }
@@ -177,7 +330,12 @@ impl Walk<'_> {
     fn block(&mut self, block: &Block) {
         for stmt in &block.stmts {
             match &stmt.kind {
-                StmtKind::Let { init, .. } => self.expr(init),
+                StmtKind::Let { name, init, .. } => {
+                    self.expr(init);
+                    if let Some(path) = self.node_path(init) {
+                        self.locals.push((name.clone(), path));
+                    }
+                }
                 StmtKind::Assign { target, value, .. } => {
                     self.expr(target);
                     self.expr(value);
@@ -254,11 +412,11 @@ impl Walk<'_> {
             | ExprKind::Cast(a, _)
             | ExprKind::Await(a) => self.expr(a),
             ExprKind::Call(callee, args) => {
-                self.call(callee, false, args);
+                self.call(callee, false, args, e.pos);
                 self.each(args);
             }
             ExprKind::Method(on, callee, args) => {
-                self.call(callee, true, args);
+                self.call(callee, true, args, e.pos);
                 self.expr(on);
                 self.each(args);
             }

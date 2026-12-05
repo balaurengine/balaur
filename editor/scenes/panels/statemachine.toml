@@ -5,6 +5,7 @@
 id = "panel"
 name = "StateMachine"
 script = { source = "scripts/panels/statemachine.bs" }
+bindings = { rows = [{ event = "emitted:docks_changed", action = "call", from = "/Editor" }, { event = "emitted:machine_changed", action = "call", from = "/Editor" }, { event = "emitted:outline_changed", action = "call", from = "/Editor" }, { event = "emitted:play_frame", action = "call", from = "/Editor" }] }
 visible = false
 [nodes.widget]
 kind = "column"

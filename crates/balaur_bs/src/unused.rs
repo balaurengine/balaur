@@ -230,7 +230,7 @@ pub(crate) fn unused(src: &str) -> Vec<Error> {
             found.push(Error {
                 pos: *at,
                 msg: format!(
-                    "`use {path};` is never reached: nothing in this file names `{alias}::`, so remove it"
+                    "`{path}` is never reached: nothing in this file names `{alias}::`, so take it out of its `use`"
                 ),
             });
         }
@@ -421,7 +421,7 @@ pub fn run(card: typed::Card) -> str {
     \"{spelled::NAME}\"
 }
 ";
-        assert_eq!(lines(src), [(1, "use stores::unused_store;".to_string())]);
+        assert_eq!(lines(src), [(1, "stores::unused_store".to_string())]);
     }
 
     #[test]

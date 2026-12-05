@@ -70,6 +70,7 @@ event stage_changed;
 
 /// What one panel shows moved, one event for each of `panels()`.
 event problems_changed;
+event event_map_changed;
 event docs_changed;
 event assets_changed;
 event library_changed;
@@ -98,7 +99,7 @@ fn panels() -> [str] {
     [
         PROBLEMS, DOCS, ASSETS, command::LIBRARY, tools::TILES, MACHINE, tabs::RECORDINGS, DEBUGGER,
         roles::SHEET, "picker", MANAGER, TEXTEDIT, PLUGINS, INPUTVIEW,
-        CODE, COMPLETE, REFACTOR, command::TIMELINE, tabs::WEIGHTS, BONEMAP, datadoc::CHANGED,
+        CODE, COMPLETE, REFACTOR, command::TIMELINE, tabs::WEIGHTS, BONEMAP, datadoc::CHANGED, tabs::EVENT_MAP,
     ]
 }
 

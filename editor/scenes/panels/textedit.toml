@@ -5,6 +5,7 @@
 id = "textedit"
 name = "TextEdit"
 script = { source = "scripts/panels/textedit.bs" }
+bindings = { rows = [{ event = "emitted:textedit_changed", action = "call", from = "/Editor" }] }
 visible = false
 [nodes.widget]
 kind = "panel"

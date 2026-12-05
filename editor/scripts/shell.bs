@@ -12,6 +12,7 @@ use documents;
 use docks;
 use docs;
 use editor;
+use eventmap;
 use history;
 use lint;
 use model;
@@ -36,6 +37,7 @@ use words::tabs;
 use words::tools;
 
 const WRITTEN: str = "written";
+const EDITOR: str = "Editor";
 const DEBUGGER: str = "debugger";
 const OUTPUT: str = "output";
 const INSPECTOR: str = "inspector";
@@ -393,6 +395,7 @@ pub fn toggle_play(state: &mut editor::State) {
         // Real play-in-editor: attach the game's scripts to the mirrored
         // nodes (their init sets up physics etc.), then run.
         model::attach_game_scripts(state);
+        eventmap::follow(state, scene::root().get_node(EDITOR), state.scene_root);
         // The game looks through its own camera from here.
         model::hold_game_cameras(state, true);
         state.playing = true;
@@ -457,6 +460,7 @@ pub fn stop_play(state: &mut editor::State) {
         state.stopped_as = model::scene_text(state);
         state.played = "";
     }
+    eventmap::forget(state, scene::root().get_node(EDITOR));
     state.playing = false;
     state.inspecting = false;
     put_back_after_play(state);
@@ -946,6 +950,7 @@ pub fn save_buffers(state: &mut editor::State, paths: [str]) {
         // A save is the one moment the whole project is known good or not;
         // the idle sweep only catches up to it.
         lint::run(state);
+        lint::map(state);
         if failure != "" {
             say_failed(state, failure);
             return;

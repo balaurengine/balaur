@@ -1,6 +1,7 @@
 // The tabs and pages a dock or a window opens.
 
 internal const ANIMATION: str = "animation";
+internal const EVENT_MAP: str = "event_map";
 internal const EVENTS: str = "events";
 internal const FILE: str = "file";
 internal const FORGE: str = "forge";

@@ -85,7 +85,7 @@ fn fits(pieces: &[String], text: &str) -> bool {
 /// Every file under `dir` whose extension is one of `extensions`, by its
 /// path from `root` and its text. A folder holding a manifest is another
 /// project's, and is left alone unless `nested`.
-fn files_under(
+pub(crate) fn files_under(
     fs: &dyn balaur_core::files::FileBackend,
     dir: &Path,
     prefix: &str,
@@ -122,7 +122,7 @@ fn files_under(
 
 /// The project's own files and each installed dependency's, by extension;
 /// with a project nested under it, `nested`, the editor's `library/`, say.
-fn project_files(
+pub(crate) fn project_files(
     engine: &balaur_core::Engine,
     project_root: &Path,
     extensions: &[&str],
@@ -170,7 +170,7 @@ fn script_findings(
         found.push(warning(rel, *pos, message));
     }
     // A file that uses a module of its own named `events` calls that one.
-    let engines = !names.modules.iter().any(|module| module == events::MODULE);
+    let engines = !names.uses.iter().any(|module| module == events::MODULE);
     let own_emit = names
         .declared_methods
         .iter()

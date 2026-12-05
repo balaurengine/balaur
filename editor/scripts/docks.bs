@@ -225,6 +225,7 @@ pub fn panels(state: &mut editor::State) -> any {
         RECORDINGS: { fields::NAME: "Recordings", fields::ICON: icons::panel(icons::RECORDINGS), dock_fields::TALL: true },
         PROFILER: { fields::NAME: "Profiler", fields::ICON: icons::panel(icons::PROFILER), dock_fields::TALL: true },
         COST: { fields::NAME: "Cost", fields::ICON: icons::panel(icons::COST), dock_fields::TALL: true },
+        tabs::EVENT_MAP: { fields::NAME: "Event map", fields::ICON: icons::panel(tabs::EVENT_MAP), dock_fields::TALL: true },
         panel_keys::LIBRARY: { fields::NAME: "Library", fields::ICON: icons::panel(icons::LIBRARY), dock_fields::TALL: false },
         panel_keys::TILES: { fields::NAME: "Tiles", fields::ICON: icons::panel(icons::TILES), dock_fields::TALL: true },
         geometry_fields::WEIGHTS: { fields::NAME: "Weights", fields::ICON: icons::panel(icons::WEIGHTS), dock_fields::TALL: true },
@@ -417,7 +418,7 @@ const BOTTOM: str = "Editor/Shell/Body/Centre/Bottom/";
 // The bottom panels, each a scene of its own under the dock with its own
 // script: shown and hidden here, filled by themselves. A panel's node by id.
 fn own_nodes() -> any {
-    { OUTPUT: "Output", PROBLEMS: "Problems", DOCS: "Docs", PROFILER: "Profiler", COST: "Cost", project_fields::ASSETS: "Assets", panel_keys::LIBRARY: "Library", panel_keys::TILES: "Tiles", STATEMACHINE: "StateMachine", RECORDINGS: "Recordings", DEBUGGER: "Debugger", TIMELINE: "Timeline", geometry_fields::WEIGHTS: "Weights", BONEMAP: "Bonemap" }
+    { OUTPUT: "Output", PROBLEMS: "Problems", DOCS: "Docs", PROFILER: "Profiler", COST: "Cost", tabs::EVENT_MAP: "EventMap", project_fields::ASSETS: "Assets", panel_keys::LIBRARY: "Library", panel_keys::TILES: "Tiles", STATEMACHINE: "StateMachine", RECORDINGS: "Recordings", DEBUGGER: "Debugger", TIMELINE: "Timeline", geometry_fields::WEIGHTS: "Weights", BONEMAP: "Bonemap" }
 }
 
 fn own_node(id: str) -> str {
@@ -462,6 +463,7 @@ fn node_owners() -> any {
             { HIDE: "Docs", dock_fields::PANELS: [DOCS] },
             { HIDE: "Profiler", dock_fields::PANELS: [PROFILER] },
             { HIDE: "Cost", dock_fields::PANELS: [COST] },
+            { HIDE: "EventMap", dock_fields::PANELS: [tabs::EVENT_MAP] },
             { HIDE: "Assets", dock_fields::PANELS: [project_fields::ASSETS] },
             { HIDE: "Library", dock_fields::PANELS: [panel_keys::LIBRARY] },
             { HIDE: "Tiles", dock_fields::PANELS: [panel_keys::TILES] },

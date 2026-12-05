@@ -2,7 +2,6 @@
 // when one is made, kept or dropped, and answers the verify switch.
 
 use editor;
-use signals;
 
 const NO_EDITOR: str = "recordings: no Editor script to answer";
 
@@ -13,10 +12,7 @@ pub class Recordings {
 
 impl Recordings {
     pub fn init() {
-        let source = scene::root().get_node("Editor");
-        self.editor = source.script;
-        events::listen(self.node, signals::DOCKS, source);
-        events::listen(self.node, signals::RECORDINGS, source);
+        self.editor = scene::root().get_node("Editor").script;
     }
 
     pub fn on_recordings_changed(_change: any) {

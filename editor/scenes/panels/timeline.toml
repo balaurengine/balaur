@@ -5,6 +5,7 @@
 id = "panel"
 name = "Timeline"
 script = { source = "scripts/panels/timeline.bs" }
+bindings = { rows = [{ event = "emitted:docks_changed", action = "call", from = "/Editor" }, { event = "emitted:resized", action = "call", from = "." }] }
 visible = false
 [nodes.widget]
 kind = "column"

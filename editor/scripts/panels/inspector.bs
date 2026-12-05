@@ -3,9 +3,7 @@
 // rows. A hidden Inspector does nothing, and is filled when it is shown.
 
 use editor;
-use signals;
 
-const RESIZED: str = "resized";
 const NO_EDITOR: str = "inspector: no Editor script to build the form";
 
 pub class Inspector {
@@ -17,12 +15,7 @@ pub class Inspector {
 impl Inspector {
     pub fn init() {
         self.query = "";
-        let source = scene::root().get_node("Editor");
-        self.editor = source.script;
-        events::listen(self.node, signals::OUTLINE, source);
-        events::listen(self.node, signals::INSPECTOR, source);
-        events::listen(self.node, signals::PLUGINS_CHANGED, source);
-        events::listen(self.node, RESIZED, self.node.get_node("Scroll"));
+        self.editor = scene::root().get_node("Editor").script;
     }
 
     /// The document or the selection moved.

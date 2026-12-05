@@ -5,6 +5,7 @@
 id = "panel"
 name = "Output"
 script = { source = "scripts/panels/output.bs" }
+bindings = { rows = [{ event = "emitted:docks_changed", action = "call", from = "/Editor" }, { event = "emitted:logged", action = "call", from = "*" }, { event = "emitted:outline_changed", action = "call", from = "/Editor" }] }
 visible = false
 [nodes.widget]
 kind = "column"

@@ -1,0 +1,67 @@
+# The Event map tab: who sends each event and who hears it, for the project
+# or the open scene, and Live, what the playing game delivered.
+
+[[nodes]]
+id = "panel"
+name = "EventMap"
+script = { source = "scripts/panels/event_map.bs" }
+bindings = { rows = [{ event = "emitted:docks_changed", action = "call", from = "/Editor" }, { event = "emitted:event_map_changed", action = "call", from = "/Editor" }] }
+visible = false
+[nodes.widget]
+kind = "column"
+role = "layout_dock"
+grow = 1
+
+[[nodes]]
+id = "tools"
+name = "Tools"
+parent = "panel"
+[nodes.widget]
+kind = "row"
+role = "toolbar_dock"
+[nodes.widget_layout]
+align_items = "center"
+
+[[nodes]]
+id = "view"
+name = "View"
+parent = "tools"
+bindings = { rows = [{ event = "emitted:value_changed", action = "call", target = "../..", value = "view_picked" }] }
+[nodes.widget]
+kind = "dropdown"
+role = "choice"
+grow = 1
+[nodes.widget_dropdown]
+options = []
+
+[[nodes]]
+id = "search"
+name = "Search"
+parent = "tools"
+bindings = { rows = [{ event = "emitted:value_changed", action = "call", target = "../..", value = "search_typed" }] }
+[nodes.widget]
+kind = "text_field"
+role = "input_dock"
+grow = 1
+[nodes.widget_field]
+icon = "magnifying-glass"
+placeholder = "Event"
+
+[[nodes]]
+id = "list"
+name = "List"
+parent = "panel"
+bindings = { rows = [{ event = "emitted:value_changed", action = "call", target = "..", value = "list_picked" }] }
+[nodes.widget]
+kind = "list"
+role = "list_log"
+grow = 1
+
+[[nodes]]
+id = "nothing"
+name = "Nothing"
+parent = "panel"
+visible = false
+[nodes.widget]
+kind = "label"
+role = "text_note"

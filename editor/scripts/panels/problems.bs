@@ -19,7 +19,6 @@ impl Problems {
         if self.editor == nil {
             log::warn("problems: the Editor node has no script");
         }
-        events::listen(self.node, signals::DOCKS, source);
         for word in [signals::PROBLEMS_CHANGED, signals::OUTLINE] {
             events::listen(self.node, word, source);
         }

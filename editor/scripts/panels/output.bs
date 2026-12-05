@@ -2,7 +2,6 @@
 // lines arrived, and answers its clear, its levels, its search and its copy.
 
 use editor;
-use signals;
 use util;
 use words::fields;
 
@@ -24,11 +23,7 @@ impl Output {
     pub fn init() {
         self.level = ALL;
         self.query = "";
-        let source = scene::root().get_node("Editor");
-        self.editor = source.script;
-        events::listen(self.node, signals::DOCKS, source);
-        events::listen(self.node, "logged");
-        events::listen(self.node, signals::OUTLINE, source);
+        self.editor = scene::root().get_node("Editor").script;
     }
 
     pub fn on_logged(_total: any) {

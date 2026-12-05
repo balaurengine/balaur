@@ -783,6 +783,17 @@ script_lints = { type = "list", of = { type = "string" }, host = true, default =
     );
     define_group(
         eng,
+        crate::events::MODULE,
+        Scope::Project,
+        &parse(
+            "settings.events",
+            r#"
+chain_limit = { type = "int", default = 64, min = 0, help = "How many events deep a chain may go, each sent by a handler of the one before, before the next is dropped with a warning: what ends a cycle no handler guards. `0` lets a chain run for ever, for a script that ticks itself with an event." }
+"#,
+        ),
+    );
+    define_group(
+        eng,
         words::functions::LOCALE,
         Scope::Project,
         &parse(

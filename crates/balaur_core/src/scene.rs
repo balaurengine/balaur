@@ -258,7 +258,7 @@ impl MaterialId {
 ///
 /// Nothing in physics reads any field: a hidden collider still collides,
 /// which is what a game hiding a sprite for a frame expects.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct Appearance {
     pub visible: bool,
     /// A colour multiplied into whatever the node draws, and into every

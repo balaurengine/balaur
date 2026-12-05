@@ -11,13 +11,11 @@ pub class Refactor {
 
 impl Refactor {
     pub fn init() {
-        let source = scene::root().get_node("Editor");
-        self.editor = source.script;
+        self.editor = scene::root().get_node("Editor").script;
         if self.editor == nil {
             log::warn("refactor: the Editor node has no script");
         }
         self.open = false;
-        events::listen(self.node, "refactor_changed", source);
     }
 
     pub fn on_refactor_changed(_change: any) {

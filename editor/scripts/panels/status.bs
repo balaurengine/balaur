@@ -2,7 +2,6 @@
 // is, and the workspace and tool in hand, filled when any of them moved.
 
 use editor;
-use signals;
 
 pub class Status {
     node: Node,
@@ -11,9 +10,7 @@ pub class Status {
 
 impl Status {
     pub fn init() {
-        let source = scene::root().get_node("Editor");
-        self.editor = source.script;
-        events::listen(self.node, signals::STATUS, source);
+        self.editor = scene::root().get_node("Editor").script;
     }
 
     // The Editor this panel answers to, set in `init`.

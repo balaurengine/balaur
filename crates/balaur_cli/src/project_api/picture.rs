@@ -222,7 +222,7 @@ fn main_scene_of(project: &Path) -> String {
 }
 
 /// The last line a failed run wrote, which is where it says why.
-fn last_line(stderr: &[u8]) -> Option<String> {
+pub(super) fn last_line(stderr: &[u8]) -> Option<String> {
     String::from_utf8_lossy(stderr)
         .lines()
         .rev()

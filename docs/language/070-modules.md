@@ -130,6 +130,26 @@ project root. `use a::b;` is `a/b.bs`, and its items read as `b::name`.
 | `use combat::damage;` | `combat/damage.bs` | `damage::roll` |
 | `use addons::gamend::core;` | `addons/gamend/core.bs` | `core::query` |
 
+Files under one folder take one `use`, with a name in the braces for each. A
+name may go further down, and each is used as if it had its own line.
+
+```bs
+// combat/damage.bs
+pub fn roll() -> int { 5 }
+```
+
+```bs
+// combat/rules/armour.bs
+pub fn block() -> int { 2 }
+```
+
+```bs
+use combat::{damage, rules::armour};
+
+pub fn hit() -> int { damage::roll() - armour::block() }
+// hit() == 3
+```
+
 Files may use each other in a circle, and a file may use the file that uses it.
 
 ## Scripts and modules

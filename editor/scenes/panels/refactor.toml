@@ -5,6 +5,7 @@
 id = "panel"
 name = "Refactor"
 script = { source = "scripts/panels/refactor.bs" }
+bindings = { rows = [{ event = "emitted:refactor_changed", action = "call", from = "/Editor" }] }
 visible = false
 [nodes.widget]
 kind = "panel"

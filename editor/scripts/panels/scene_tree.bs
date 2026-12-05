@@ -2,7 +2,6 @@
 // fills the tree from the rows the Editor, which owns the document, hands it.
 
 use editor;
-use signals;
 
 // The filter row that keeps every node.
 const ALL: str = "all";
@@ -21,12 +20,10 @@ impl SceneTree {
         self.query = "";
         self.facet = "";
         self.drawn = "";
-        let source = scene::root().get_node("Editor");
-        self.editor = source.script;
+        self.editor = scene::root().get_node("Editor").script;
         if self.editor == nil {
             log::warn("scene tree: the Editor node has no script");
         }
-        events::listen(self.node, signals::OUTLINE, source);
     }
 
     /// The Editor's word that the document, the selection, a lock or a warning

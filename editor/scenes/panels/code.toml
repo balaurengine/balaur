@@ -162,10 +162,21 @@ kind = "label"
 role = "text_heading"
 text = "Hooks in file"
 
+# More hooks than the sheet is tall, or a name wider than the column, scrolls.
+[[nodes]]
+id = "hooks_scroll"
+name = "List"
+parent = "hooks"
+[nodes.widget]
+kind = "scroll"
+grow = 1
+[nodes.widget_scroll]
+axis = "both"
+
 [[nodes]]
 id = "hooks_pills"
 name = "Pills"
-parent = "hooks"
+parent = "hooks_scroll"
 [nodes.widget]
 kind = "column"
 role = "list_hooks"

@@ -192,7 +192,7 @@ fn first_script(state: editor::State) -> str? {
     nil
 }
 
-fn found_in(state: editor::State, rel: str, severity: str) -> [any] {
+internal fn found_in(state: editor::State, rel: str, severity: str) -> [any] {
     let out: [any] = [];
     for finding in state.lint.found {
         if finding["file"].as_str() == rel && finding["severity"].as_str() == severity {
@@ -923,6 +923,14 @@ pub fn eventviews(state: &mut editor::State) {
     selftest::check(own.contains("pub fn on_died(payload: any, source: Node)") && own.contains("events::listen(self.node, \"died\", self.node)"), "a row on the node's own event hears it by subscribing: {own}");
     let own_problems = scene_checks::errors_in(own);
     selftest::check(own_problems.len() == 0, "and compiles: {own_problems}");
+    let heard = events::script_of("BellEvents", [
+        { "event": events::EMITTED + "rang", "action": "call", "from": "*" },
+        { "event": events::EMITTED + "hit", "action": "free", "from": "../Enemy" },
+    ]);
+    selftest::check(heard.contains("events::listen(self.node, \"rang\");"), "a row from anyone listens from anyone: {heard}");
+    selftest::check(heard.contains("events::listen(self.node, \"hit\", self.node.get_node(\"../Enemy\"));"), "and one from a path listens on that node");
+    let heard_problems = scene_checks::errors_in(heard);
+    selftest::check(heard_problems.len() == 0, "and compiles: {heard_problems}");
     let calls = events::script_of("PartEvents", [
         { "event": "pointer_drag", "action": "call", "value": "dragged" },
         { "event": "pointer_click", "action": "call", "target": "../Screen", "value": "picked" },

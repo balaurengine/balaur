@@ -43,7 +43,7 @@ const WAS: &str = "was";
 type Keys = Option<Vec<SmolStr>>;
 
 /// One write's mark.
-enum Change {
+pub(crate) enum Change {
     Component {
         node: Entity,
         index: usize,
@@ -95,7 +95,9 @@ pub struct Changes {
     leaving: Vec<Entity>,
 }
 
-fn push(eng: &Engine, change: impl FnOnce() -> Change) {
+/// Log `change` for a `changed` listener, and nothing else: what a snapshot
+/// restore records, since it announces no tree event and keeps no undo.
+pub(crate) fn push(eng: &Engine, change: impl FnOnce() -> Change) {
     let Some(changes) = eng.try_resource::<Changes>() else {
         return;
     };

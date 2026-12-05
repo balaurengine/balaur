@@ -35,6 +35,8 @@ pub use balaur_ui as ui;
 pub use balaur_webtransport as webtransport;
 
 #[cfg(all(feature = "bs-backend", feature = "compile"))]
+pub mod event_map;
+#[cfg(all(feature = "bs-backend", feature = "compile"))]
 mod event_names;
 mod interact;
 mod tools;
@@ -315,7 +317,7 @@ pub type ExtraPlugins<'a> = &'a mut [Box<dyn balaur_plugin::Plugin>];
 /// Boot the project as a build tool does and hand its engine and script host
 /// to `f`.
 #[cfg(feature = "bs-backend")]
-fn with_host<R>(
+pub(crate) fn with_host<R>(
     project_root: &std::path::Path,
     extra: ExtraPlugins<'_>,
     f: impl FnOnce(&balaur_core::Engine, &balaur_script_bs::BsHost) -> Result<R>,
@@ -333,7 +335,7 @@ fn with_host<R>(
 }
 
 #[cfg(not(feature = "bs-backend"))]
-fn with_host<R>(
+pub(crate) fn with_host<R>(
     project_root: &std::path::Path,
     extra: ExtraPlugins<'_>,
     f: impl FnOnce(&balaur_core::Engine, &NoScripts) -> Result<R>,
@@ -534,6 +536,7 @@ fn name_findings(
 ) -> Vec<Finding> {
     let checked = checked.iter().cloned().collect();
     let mut found = event_names::findings(engine, host, project_root, &checked);
+    found.extend(event_map::build(engine, host, project_root, Some(&checked)).findings);
     found.extend(event_names::unused_exports(
         engine,
         host,

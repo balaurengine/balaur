@@ -33,6 +33,22 @@ fn script_events(eng: &Engine, entity: crate::hecs::Entity) -> Vec<String> {
     }
 }
 
+/// What `entity` may announce: what any node does, its components' events and
+/// its script's `event` items, by name.
+pub(crate) fn sent_by(eng: &Engine, entity: crate::hecs::Entity) -> Vec<String> {
+    let mut announced: Vec<String> = crate::events::on_nodes(eng)
+        .iter()
+        .map(|(name, _)| (*name).to_string())
+        .collect();
+    announced.extend(
+        crate::components::events_on(eng, entity)
+            .into_iter()
+            .map(str::to_string),
+    );
+    announced.extend(script_events(eng, entity));
+    announced
+}
+
 /// The events a `[[nodes.bindings.rows]]` row may answer, for the Events view:
 /// the core hooks, then on a node what it, its components and its script
 /// announce.
@@ -46,18 +62,8 @@ pub(crate) fn bindable_events(eng: &Engine, args: &[Value]) -> Result<Value> {
         _ => None,
     };
     if let Some(entity) = node {
-        let mut announced: Vec<String> = crate::events::on_nodes(eng)
-            .iter()
-            .map(|(name, _)| (*name).to_string())
-            .collect();
-        announced.extend(
-            crate::components::events_on(eng, entity)
-                .into_iter()
-                .map(str::to_string),
-        );
-        announced.extend(script_events(eng, entity));
         // A core hook's name is already listed, spelled without the prefix.
-        for name in announced {
+        for name in sent_by(eng, entity) {
             if crate::hooks::BINDABLE.contains(&name.as_str()) {
                 continue;
             }

@@ -4,7 +4,6 @@
 
 use center;
 use editor;
-use signals;
 
 const NO_EDITOR: str = "rail: no Editor script to answer";
 
@@ -15,10 +14,7 @@ pub class Rail {
 
 impl Rail {
     pub fn init() {
-        let source = scene::root().get_node("Editor");
-        self.editor = source.script;
-        events::listen(self.node, signals::RAIL, source);
-        events::listen(self.node, signals::STAGE, source);
+        self.editor = scene::root().get_node("Editor").script;
     }
 
     pub fn on_rail_changed(_change: any) {

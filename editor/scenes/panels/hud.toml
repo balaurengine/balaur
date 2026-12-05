@@ -6,6 +6,7 @@
 id = "hud"
 name = "Hud"
 script = { source = "scripts/panels/hud.bs" }
+bindings = { rows = [{ event = "emitted:stage_changed", action = "call", from = "/Editor" }] }
 visible = false
 [nodes.widget]
 kind = "row"

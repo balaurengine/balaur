@@ -14,6 +14,7 @@ id = "viewport_lines"
 name = "ViewportLines"
 parent = "n_editor"
 script = { source = "scripts/panels/overlays.bs" }
+bindings = { rows = [{ event = "emitted:camera_moved", action = "call", from = "*" }, { event = "emitted:assets_reloaded", action = "call", from = "*" }] }
 
 [[nodes]]
 id = "shell"
@@ -34,6 +35,7 @@ id = "head"
 name = "Head"
 parent = "shell"
 script = { source = "scripts/panels/topbar.bs" }
+bindings = { rows = [{ event = "emitted:chrome_changed", action = "call", from = "/Editor" }, { event = "emitted:resized", action = "call", from = "." }, { event = "emitted:resized", action = "call", from = "HeadRow" }] }
 [nodes.widget]
 kind = "panel"
 role = "header_shell"
@@ -664,6 +666,7 @@ id = "railslot"
 name = "RailSlot"
 parent = "upper_row"
 script = { source = "scripts/panels/rail.bs" }
+bindings = { rows = [{ event = "emitted:rail_changed", action = "call", from = "/Editor" }, { event = "emitted:stage_changed", action = "call", from = "/Editor" }] }
 [nodes.widget]
 kind = "column"
 role = "layout_rail"
@@ -884,6 +887,13 @@ name = "Cost"
 parent = "bottom"
 instance = "scenes/panels/cost.toml"
 
+# Who sends each event and who hears it: see scenes/panels/event_map.toml.
+[[nodes]]
+id = "eventmap"
+name = "EventMap"
+parent = "bottom"
+instance = "scenes/panels/event_map.toml"
+
 # The file browser, the library, the tile palette, the state machine, the
 # recordings list and the debugger, each its own scene and script: see the
 # files of the same names under scenes/panels/.
@@ -966,6 +976,7 @@ id = "status"
 name = "Status"
 parent = "bottom"
 script = { source = "scripts/panels/status.bs" }
+bindings = { rows = [{ event = "emitted:status_changed", action = "call", from = "/Editor" }] }
 # Labels and a dot, so the theme dresses them; `chrome.bs` writes what each
 # says and hides the columns a narrow strip has no room for.
 [nodes.widget]
@@ -1075,6 +1086,7 @@ id = "viewer"
 name = "Viewer"
 parent = "stage"
 script = { source = "scripts/panels/viewer.bs" }
+bindings = { rows = [{ event = "emitted:resized", action = "call", from = "Body/Main/Picture" }] }
 visible = false
 [nodes.widget]
 kind = "column"
@@ -1824,6 +1836,7 @@ id = "manager"
 name = "Manager"
 parent = "n_editor"
 script = { source = "scripts/panels/manager.bs" }
+bindings = { rows = [{ event = "emitted:manager_changed", action = "call", from = "/Editor" }, { event = "emitted:resized", action = "call", from = "ManagerBody" }, { event = "emitted:resized", action = "call", from = "ManagerHead" }] }
 visible = false
 [nodes.widget]
 kind = "column"
@@ -2079,7 +2092,7 @@ id = "picker"
 name = "Picker"
 parent = "n_editor"
 script = { source = "scripts/panels/picker.bs" }
-bindings = { rows = [{ event = "emitted:closed", action = "call", value = "closed" }] }
+bindings = { rows = [{ event = "emitted:closed", action = "call", value = "closed" }, { event = "emitted:picker_changed", action = "call", from = "/Editor" }] }
 [nodes.widget]
 kind = "dialog"
 role = "sheet_picker"
@@ -2171,7 +2184,7 @@ id = "sheet"
 name = "Sheet"
 parent = "n_editor"
 script = { source = "scripts/panels/sheet.bs" }
-bindings = { rows = [{ event = "emitted:closed", action = "call", value = "closed" }] }
+bindings = { rows = [{ event = "emitted:closed", action = "call", value = "closed" }, { event = "emitted:sheet_changed", action = "call", from = "/Editor" }] }
 [nodes.widget]
 kind = "dialog"
 role = "sheet_dialog"

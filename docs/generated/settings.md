@@ -103,6 +103,15 @@ question as an old one is a second way to say it.
 </tbody>
 </table>
 
+## events
+
+<table>
+<thead><tr><th>key</th><th>type</th><th>default</th><th>notes</th><th>what it does</th></tr></thead>
+<tbody>
+<tr><td><code>chain_limit</code></td><td>int</td><td><code>64</code></td><td></td><td>How many events deep a chain may go, each sent by a handler of the one before, before the next is dropped with a warning: what ends a cycle no handler guards. <code>0</code> lets a chain run for ever, for a script that ticks itself with an event.</td></tr>
+</tbody>
+</table>
+
 ## export
 
 <table>

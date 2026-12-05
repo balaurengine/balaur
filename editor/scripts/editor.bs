@@ -19,6 +19,7 @@ use docks;
 use documents;
 use docs;
 use dropin;
+use eventmap;
 use events;
 use fonts;
 use exporter;
@@ -54,6 +55,7 @@ use settings;
 use shell;
 use showcase;
 use signals;
+use startup;
 use statemachine;
 use suite;
 use tests::anim_checks;
@@ -374,6 +376,7 @@ pub class State {
     internal library: library::LibraryState,
     internal manager: manager::ManagerState,
     internal lint: lint::LintState,
+    internal eventmap: eventmap::MapState,
     internal assets: dock::AssetsState,
     plugins: any,
     internal registry: plugins::PluginsState,
@@ -492,6 +495,7 @@ pub fn fresh_state() -> State {
         library: library::state(),
         manager: manager::state(),
         lint: lint::state(),
+        eventmap: eventmap::state(),
         assets: dock::assets_state(),
         plugins: {},
         registry: plugins::state(),
@@ -503,41 +507,10 @@ pub fn fresh_state() -> State {
     }
 }
 
-/// What `init` sets up, and what a `suite` run sets up again before each of
-/// its states. `listen` only the first time: a listener added twice hears
-/// every event twice.
-pub fn boot(state: &mut State, editor: Node, listen: bool) {
-    model::load(state);
-    ui::set_load_progress(0.3);
-    plugins::load(state);
-    if listen {
-        // Exports and imports run off the frame and report back here as they go.
-        for name in ["export_event", "import_event", "release_event", "forge_event", "picture_event"] {
-            events::listen(editor, name);
-        }
-        signals::hear_own(editor);
-        signals::hear_engine(editor);
-        signals::hear_boxes(state, editor);
-    }
-    // Before the theme and the scale are pushed: the preferences decide both,
-    // and until this ran they only took effect once Settings was opened.
-    settings::declare();
-    settings::load_files(state);
-    theme::apply(state);
-    chrome::set_app_icon(engine::dark_mode());
-    state.touchscreen = engine::target().touchscreen;
-    signals::inspector(state);
-    shell::apply_ui_scale(state);
-    shell::apply_camera(state);
-    log::info("editing {state.game_name} ({state.nodes.len()} nodes)");
-    signals::outline(state);
-    signals::docks(state);
-}
-
 impl Editor {
     pub fn init() {
         self.state = fresh_state();
-        boot(self.state, self.node, true);
+        startup::boot(self.state, self.node, true);
         // Optional start-up states, comma-separated (workspace id, "palette",
         // "light", "play", "select:<node>"), applied in order on the first
         // frame, after the screen's class has folded the docks.
@@ -546,6 +519,7 @@ impl Editor {
         settings::recall_window_size(self.state);
         disk::follow(self.state);
         session::follow(self.state);
+        lint::map(self.state);
     }
 
     pub fn update(delta_time: float) {
@@ -570,6 +544,9 @@ impl Editor {
 
     // A picture of the scene or of a card, written or not.
     pub fn on_picture_event(event: any) { shell::picture_done(self.state, event); }
+
+    // The project's event map, read by a second process after a load or a save.
+    pub fn on_event_map_event(event: any) { lint::mapped(self.state, event); }
 
     // A Forge search, add, fetch or copy: the Library and the start screen
     // each keep what they asked for.
@@ -701,6 +678,20 @@ impl Editor {
     pub fn on_problems_changed(_change: any) { signals::heard(self.state, signals::PROBLEMS_CHANGED); }
 
     pub fn on_docs_changed(_change: any) { signals::heard(self.state, "docs_changed"); }
+
+    pub fn on_event_map_changed(_change: any) { signals::heard(self.state, "event_map_changed"); }
+
+    // What the played game delivered this pump, for the Event map's Live view.
+    pub fn on_events_delivered(list: any) { eventmap::delivered(self.state, list); }
+
+    /// The Event map dock's lines, and what its picker and search do.
+    pub fn event_map_view() -> eventmap::MapView { eventmap::view(self.state) }
+
+    pub fn event_map_pick(row: str) { eventmap::pick(self.state, row); }
+
+    pub fn event_map_set_view(view: str) { eventmap::set_view(self.state, view); }
+
+    pub fn event_map_query(query: str) { eventmap::set_query(self.state, query); }
 
     pub fn on_assets_changed(_change: any) { signals::heard(self.state, signals::ASSETS_CHANGED); }
 

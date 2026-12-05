@@ -6,6 +6,7 @@
 id = "panel"
 name = "SceneTree"
 script = { source = "scripts/panels/scene_tree.bs" }
+bindings = { rows = [{ event = "emitted:outline_changed", action = "call", from = "/Editor" }] }
 visible = false
 [nodes.widget]
 kind = "column"
