@@ -100,7 +100,7 @@ impl ScriptHost<Engine> for BsHost {
                 }
                 Some(t) => {
                     let v = self.nodes_named(node, (path, name), v, &t);
-                    init.push((name.clone(), from_neutral(&v, &t, &file.compiled.meta)));
+                    init.push((name.clone(), from_neutral(&v, &t, &*file.compiled.meta)));
                 }
                 None => {
                     tracing::warn!("[{path}] a scene sets '{name}', which is no `pub` field");
@@ -256,7 +256,7 @@ impl ScriptHost<Engine> for BsHost {
                     && let Err(e) = file.home.rt.borrow_mut().set(
                         obj,
                         name,
-                        &from_neutral(v, &t, &file.compiled.meta),
+                        &from_neutral(v, &t, &*file.compiled.meta),
                     )
                 {
                     tracing::error!("[{}] load_state: {e}", inst.path);

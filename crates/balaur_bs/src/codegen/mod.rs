@@ -1013,7 +1013,7 @@ fn assemble(
     };
     Ok(Compiled {
         wasm: m.finish(),
-        meta,
+        meta: std::sync::Arc::new(meta),
         key: options.path.clone(),
         linked: vec![],
     })
@@ -1049,7 +1049,7 @@ fn variants(prog: &Program) -> Vec<(String, Vec<String>)> {
         .collect()
 }
 
-fn public_fields(prog: &Program) -> Vec<(String, Vec<(String, String)>)> {
+fn public_fields(prog: &Program) -> Vec<crate::PublicFields> {
     prog.structs
         .iter()
         .map(|(name, fields)| {
@@ -1060,15 +1060,16 @@ fn public_fields(prog: &Program) -> Vec<(String, Vec<(String, String)>)> {
             )
         })
         .filter(|(_, fields): &(String, Vec<(String, String)>)| !fields.is_empty())
+        .map(std::sync::Arc::new)
         .collect()
 }
 
-fn struct_fields(prog: &Program) -> Vec<(String, Vec<(String, Ty)>)> {
+fn struct_fields(prog: &Program) -> Vec<crate::StructFields> {
     prog.structs
         .iter()
         .map(|(name, fields)| {
             let fields = fields.iter().map(|f| (f.name.clone(), f.ty.clone()));
-            (name.clone(), fields.collect())
+            std::sync::Arc::new((name.clone(), fields.collect()))
         })
         .collect()
 }

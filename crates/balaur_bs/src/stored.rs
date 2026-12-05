@@ -2,6 +2,7 @@
 // the compiler when nothing changed, and reads any other compiler's as none.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use crate::{
     Compiled, ExternInfo, FnInfo, HostSignature, Import, Link, Literal, Meta, Probe, Slot, Ty,
@@ -37,12 +38,13 @@ impl Compiled {
     pub fn to_bytes_over(&self, base: Option<&Compiled>) -> Vec<u8> {
         let mut w = Writer(Vec::with_capacity(self.wasm.len() + 4096));
         let none = Meta::default();
-        let base = base.map_or(&none, |b| &b.meta);
+        let base = base.map_or(&none, |b| &*b.meta);
         w.str(Self::COMPILER);
         w.bytes(&self.wasm);
         w.str(&self.key);
         let m = &self.meta;
-        w.shared(&m.structs, &base.structs, |w, (n, fields)| {
+        w.shared(&m.structs, &base.structs, |w, shape| {
+            let (n, fields) = &**shape;
             w.str(n);
             w.list(fields, |w, (f, t)| {
                 w.str(f);
@@ -117,7 +119,8 @@ impl Compiled {
             w.str(class);
             w.str(file);
         });
-        w.shared(&m.public_fields, &base.public_fields, |w, (ty, fields)| {
+        w.shared(&m.public_fields, &base.public_fields, |w, shown| {
+            let (ty, fields) = &**shown;
             w.str(ty);
             w.list(fields, |w, (name, doc)| {
                 w.str(name);
@@ -143,7 +146,7 @@ impl Compiled {
     #[must_use]
     pub fn from_bytes_over(bytes: &[u8], base: Option<&Compiled>) -> Option<Compiled> {
         let none = Meta::default();
-        let base = base.map_or(&none, |b| &b.meta);
+        let base = base.map_or(&none, |b| &*b.meta);
         let mut r = Reader(bytes);
         if r.str()? != Self::COMPILER {
             return None;
@@ -151,7 +154,7 @@ impl Compiled {
         let wasm = r.bytes()?.to_vec();
         let key = r.str()?;
         let structs = r.shared(&base.structs, |r| {
-            Some((r.str()?, r.list(|r| Some((r.str()?, r.ty()?)))?))
+            Some(Arc::new((r.str()?, r.list(|r| Some((r.str()?, r.ty()?)))?)))
         })?;
         let classes = r.list(Reader::str)?;
         let fns = r.list(|r| {
@@ -230,7 +233,7 @@ impl Compiled {
         };
         r.0.is_empty().then_some(Compiled {
             wasm,
-            meta,
+            meta: Arc::new(meta),
             key,
             linked: vec![],
         })
@@ -256,6 +259,12 @@ trait Named {
 impl<T> Named for (String, T) {
     fn name(&self) -> &str {
         &self.0
+    }
+}
+
+impl<T: Named> Named for Arc<T> {
+    fn name(&self) -> &str {
+        (**self).name()
     }
 }
 
@@ -424,15 +433,18 @@ impl Reader<'_> {
     )]
     fn shapes(
         &mut self,
-        base: &[(String, Vec<(String, String)>)],
+        base: &[crate::PublicFields],
     ) -> Option<(
         Vec<(String, String)>,
-        Vec<(String, Vec<(String, String)>)>,
+        Vec<crate::PublicFields>,
         Vec<(String, Vec<String>)>,
     )> {
         let class_files = self.list(|r| Some((r.str()?, r.str()?)))?;
         let public_fields = self.shared(base, |r| {
-            Some((r.str()?, r.list(|r| Some((r.str()?, r.str()?)))?))
+            Some(Arc::new((
+                r.str()?,
+                r.list(|r| Some((r.str()?, r.str()?)))?,
+            )))
         })?;
         let variants = self.list(|r| Some((r.str()?, r.list(Reader::str)?)))?;
         Some((class_files, public_fields, variants))

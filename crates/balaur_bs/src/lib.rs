@@ -391,13 +391,22 @@ pub enum Literal {
 #[derive(Clone, Debug)]
 pub struct Compiled {
     pub wasm: Vec<u8>,
-    pub meta: Meta,
+    /// Shared with each instance that links the build, not copied into it.
+    pub meta: std::sync::Arc<Meta>,
     /// A unit's file key, which links from the units it uses name it by.
     pub key: String,
     /// A unit's: the units of every module it uses, by file key, which the
     /// runtime instantiates beside it on their first call.
     pub linked: Vec<(String, std::sync::Arc<Compiled>)>,
 }
+
+/// One struct and its fields: held once however many units of a pack name
+/// it, each unit's list pointing at the project unit's
+/// ([`Compiled::from_bytes_over`]).
+pub type StructFields = std::sync::Arc<(String, Vec<(String, Ty)>)>;
+
+/// One struct's `pub` fields, each with its doc, held as [`StructFields`] is.
+pub type PublicFields = std::sync::Arc<(String, Vec<(String, String)>)>;
 
 /// A struct's declared defaults: field, whether it is `pub`, the literal.
 pub type FieldDefaults = Vec<(String, bool, Literal)>;
@@ -408,7 +417,7 @@ pub type FieldDefaults = Vec<(String, bool, Literal)>;
 )]
 #[derive(Clone, Debug, Default)]
 pub struct Meta {
-    pub structs: Vec<(String, Vec<(String, Ty)>)>,
+    pub structs: Vec<StructFields>,
     /// The structs declared `class`, each held as a pointer to its object.
     pub classes: Vec<String>,
     pub fns: Vec<FnInfo>,
@@ -445,7 +454,7 @@ pub struct Meta {
     pub class_files: Vec<(String, String)>,
     /// Each struct's `pub` fields in declaration order, with the `///` text
     /// above each: what a scene may set and an inspector lists.
-    pub public_fields: Vec<(String, Vec<(String, String)>)>,
+    pub public_fields: Vec<PublicFields>,
     /// Each enum's variant names, in tag order.
     pub variants: Vec<(String, Vec<String>)>,
 }
@@ -491,8 +500,8 @@ impl Meta {
     pub fn fields(&self, ty: &str) -> Option<&[(String, Ty)]> {
         self.structs
             .iter()
-            .find(|(n, _)| n == ty)
-            .map(|(_, f)| f.as_slice())
+            .find(|s| s.0 == ty)
+            .map(|s| s.1.as_slice())
     }
     pub fn function(&self, key: &str) -> Option<&FnInfo> {
         self.by_key.get(key).map(|&i| &self.fns[i])
@@ -506,8 +515,8 @@ impl Meta {
     pub fn public_fields(&self, ty: &str) -> &[(String, String)] {
         self.public_fields
             .iter()
-            .find(|(n, _)| n == ty)
-            .map_or(&[], |(_, f)| f.as_slice())
+            .find(|s| s.0 == ty)
+            .map_or(&[], |s| s.1.as_slice())
     }
     /// Enum `ty`'s variant names, in tag order; `None` for any other type.
     pub fn variants(&self, ty: &str) -> Option<&[String]> {
@@ -600,7 +609,7 @@ fn host_structs(host: &HostApi, prog: &ast::Program) -> Vec<(String, Vec<ast::Fi
 pub fn compile(src: &str, options: &Options) -> Result<Compiled, Error> {
     let (prog, uses) = front(src, options)?;
     let mut compiled = codegen::generate(&prog, options)?;
-    compiled.meta.uses = uses;
+    std::sync::Arc::make_mut(&mut compiled.meta).uses = uses;
     Ok(compiled)
 }
 

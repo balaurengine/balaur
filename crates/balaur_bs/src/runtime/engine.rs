@@ -303,7 +303,7 @@ pub(crate) fn unit_layout(
     linked: &[(String, std::sync::Arc<crate::Compiled>)],
 ) -> Layout {
     let lens = std::iter::once(meta)
-        .chain(linked.iter().map(|(_, c)| &c.meta))
+        .chain(linked.iter().map(|(_, c)| &*c.meta))
         .map(|m| m.unit.as_ref().map_or(0, |u| u.data_len));
     let mut at = crate::codegen::DATA_START;
     let mut bases = vec![];

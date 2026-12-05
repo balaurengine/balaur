@@ -168,12 +168,12 @@ pub struct Runtime {
 
 impl Runtime {
     pub fn new(compiled: &Compiled, host: HostFns, limits: Limits) -> Result<Runtime, RunError> {
-        let meta = Arc::new(compiled.meta.clone());
+        let meta = compiled.meta.clone();
         let mut state = host::HostState::new(&compiled.key, meta.clone(), host)
             .map_err(|msg| RunError { msg, line: None })?;
         let mut units = vec![meta.clone()];
         for (key, unit) in &compiled.linked {
-            let unit_meta = Arc::new(unit.meta.clone());
+            let unit_meta = unit.meta.clone();
             state.counted |= unit_meta.profiled;
             state.debugger.add_unit(key, unit_meta.clone());
             units.push(unit_meta);
@@ -248,7 +248,7 @@ impl Runtime {
             .map_err(|msg| RunError { msg, line: None })?;
         let mut units = self.units.borrow_mut();
         if index == units.len() {
-            let meta = Arc::new(unit.meta.clone());
+            let meta = unit.meta.clone();
             let mut host = self.host.borrow_mut();
             host.counted |= meta.profiled;
             host.debugger.add_unit(key, meta.clone());

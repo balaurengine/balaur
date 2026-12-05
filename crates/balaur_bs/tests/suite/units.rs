@@ -967,7 +967,10 @@ fn a_unit_kept_as_bytes_keeps_its_probes_and_its_tables() {
     assert!(back.meta.debug && back.meta.profiled);
     assert_eq!(back.meta.probes.len(), unit.meta.probes.len());
     assert_eq!(back.meta.probes[0].line, unit.meta.probes[0].line);
-    let (kept, built) = (back.meta.unit.unwrap(), unit.meta.unit.clone().unwrap());
+    let (kept, built) = (
+        back.meta.unit.clone().unwrap(),
+        unit.meta.unit.clone().unwrap(),
+    );
     assert_eq!(kept.breaks_at, built.breaks_at);
     assert_eq!(kept.rows_at, built.rows_at);
     assert_eq!(kept.data_len, built.data_len);
