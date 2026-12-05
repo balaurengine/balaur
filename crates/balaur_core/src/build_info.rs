@@ -11,6 +11,11 @@ use crate::vocabulary::keys;
 const VERSION: &str = "version";
 const COMMIT: &str = "commit";
 const TARGET: &str = "target";
+const SCRIPTS: &str = "scripts";
+
+/// What runs the project's scripts, as the script host last made their
+/// instance: `native`, `wasmtime`, `wasmi` or `browser`.
+pub struct ScriptEngine(pub &'static str);
 
 /// Where an export writes the target it built for: `[build] target`. Written
 /// into the pack's manifest, never by hand.
@@ -48,5 +53,9 @@ pub fn table(eng: &Engine) -> Value {
         (keys::BUILD.to_string(), maybe(BUILD_ID)),
         (COMMIT.to_string(), maybe(COMMIT_HASH)),
         (TARGET.to_string(), maybe(export_target(eng).as_deref())),
+        (
+            SCRIPTS.to_string(),
+            maybe(eng.try_resource::<ScriptEngine>().map(|run| run.borrow().0)),
+        ),
     ])
 }

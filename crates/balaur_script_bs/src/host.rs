@@ -831,8 +831,20 @@ impl BsHost {
             self.instance_runtime(place, joining)?,
             self.debugged_in(place),
         );
-        *self.place_slot(place).borrow_mut() = Some(home.clone());
+        self.keep_home(place, &home);
         Ok(home)
+    }
+
+    /// `home` as the instance at `place`; the project's is what
+    /// `engine::build` says runs the scripts.
+    fn keep_home(&self, place: Place, home: &Rc<Home>) {
+        *self.place_slot(place).borrow_mut() = Some(home.clone());
+        if place == Place::Project {
+            let runs_on = home.rt.borrow().engine_name();
+            self.inner
+                .engine
+                .insert_resource(balaur_core::build_info::ScriptEngine(runs_on));
+        }
     }
 
     /// The unit an instance starts from: an empty file, as the pack's units

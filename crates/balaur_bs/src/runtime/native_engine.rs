@@ -782,6 +782,9 @@ unsafe extern "C" fn import(
 }
 
 impl Wasm for Native {
+    fn name(&self) -> &'static str {
+        "native"
+    }
     fn call(&mut self, name: &str, args: &[Raw], results: usize) -> Result<Vec<Raw>, String> {
         view(self.ctx).call(name, args, results)
     }

@@ -11172,6 +11172,7 @@
       "engine::Build": {
         "build": "str?",
         "commit": "str?",
+        "scripts": "str?",
         "target": "str?",
         "version": "str"
       },
@@ -29790,7 +29791,7 @@
       "docs": {
         "args": "The command-line arguments the app was started with, empty when it was given none.",
         "boot_phases": "The boot by phase, in the order they ran, each `{ name, seconds }`: what `--timings` prints under `boot`. A run that draws ends with `to first frame`, the process's start to its first picture, once that is on the screen; empty where the tool that started the run timed nothing. A replay answers the boot its recording read.",
-        "build": "The running engine and what it plays: its `version`, the `build` id (`v0.1.0`, `nightly-<sha>`) and the `commit` hash it was packaged from, nil for an engine built from source; and the `target` the game was exported for (`macos-universal`, `windows-x64`, `ios`, `android`, `web`), nil for a run from the sources.",
+        "build": "The running engine and what it plays: its `version`, the `build` id (`v0.1.0`, `nightly-<sha>`) and the `commit` hash it was packaged from, nil for an engine built from source; and the `target` the game was exported for (`macos-universal`, `windows-x64`, `ios`, `android`, `web`), nil for a run from the sources; and what runs its `scripts` (`native`, `wasmtime`, `wasmi`, `browser`), nil before they first run.",
         "dark_mode": "Whether the system is in dark mode this tick; every script's `on_dark_mode_changed(bool)` is called when it changes. False where nothing says.",
         "delta": "Seconds the frame in progress covers, the same number a system is handed.",
         "device": "The machine: `os_version` (`15.2` on macOS and iOS, `10.0.26100` on Windows, `14` on Android, the distribution's name and version on Linux), the `model` id (`Mac15,8`, `iPhone16,1`, `Google Pixel 8`, a PC's firmware product name), the CPU `arch` this build runs as, its logical `cores` and `performance_cores`, and its physical `memory` in bytes. A page says only its cores and the browser's rounded memory. Read from the OS at the call; a replay answers the machine its recording read. The GPU is `window::gpu`.",

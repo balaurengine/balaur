@@ -215,6 +215,11 @@ impl Runtime {
         self.wasm.native()
     }
 
+    /// What runs it: `native`, `wasmtime`, `wasmi` or `browser`.
+    pub fn engine_name(&self) -> &'static str {
+        self.wasm.name()
+    }
+
     /// `unit` and the units of the modules it uses, `uses`, as units of this
     /// instance, each added unless it is one: the index `unit` has, for
     /// [`Runtime::in_unit`]. Each is made on its first call. A project's

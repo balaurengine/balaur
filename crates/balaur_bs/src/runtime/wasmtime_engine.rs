@@ -1003,6 +1003,9 @@ impl Wasmtime {
 }
 
 impl Wasm for Wasmtime {
+    fn name(&self) -> &'static str {
+        "wasmtime"
+    }
     fn call(&mut self, name: &str, args: &[Raw], results: usize) -> Result<Vec<Raw>, String> {
         self.call_in(0, name, args, results)
     }

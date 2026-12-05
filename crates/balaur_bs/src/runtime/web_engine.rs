@@ -766,6 +766,9 @@ impl Browser {
 }
 
 impl Wasm for Browser {
+    fn name(&self) -> &'static str {
+        "browser"
+    }
     fn call(&mut self, name: &str, args: &[Raw], results: usize) -> Result<Vec<Raw>, String> {
         self.call_in(0, name, args, results)
     }

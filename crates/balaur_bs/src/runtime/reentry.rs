@@ -174,6 +174,10 @@ impl Inside {
 }
 
 impl Wasm for Inside {
+    // Only ever a call's view of its own engine, which a run reports.
+    fn name(&self) -> &'static str {
+        "a reentered call"
+    }
     fn call(&mut self, name: &str, args: &[Raw], results: usize) -> Result<Vec<Raw>, String> {
         self.ctx().call(name, args, results)
     }

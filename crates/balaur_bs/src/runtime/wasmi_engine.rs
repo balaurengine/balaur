@@ -864,6 +864,9 @@ impl Wasmi {
 }
 
 impl Wasm for Wasmi {
+    fn name(&self) -> &'static str {
+        "wasmi"
+    }
     fn call(&mut self, name: &str, args: &[Raw], results: usize) -> Result<Vec<Raw>, String> {
         self.call_in(0, name, args, results)
     }

@@ -495,7 +495,7 @@ impl BsHost {
         }
         let home = Home::new(fresh, self.debugged_in(place));
         self.arm(&home);
-        *self.place_slot(place).borrow_mut() = Some(home.clone());
+        self.keep_home(place, &home);
         let mut files = self.inner.files.borrow_mut();
         for ((key, compiled, ty), unit) in built.into_iter().zip(units) {
             let file = File {

@@ -125,6 +125,9 @@ pub(crate) trait Wasm {
     fn native(&self) -> bool {
         false
     }
+    /// What runs it, as a run reports it: `native`, `wasmtime`, `wasmi` or
+    /// `browser`.
+    fn name(&self) -> &'static str;
 }
 
 /// How a resumable call came back.
