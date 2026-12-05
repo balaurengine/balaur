@@ -157,7 +157,7 @@ fn an_embedded_game_will_not_read_a_file_beside_it() {
     // Packed with nothing, pointed at a real directory that has the file.
     let strict = ProjectFiles::packed(
         dir.path().to_path_buf(),
-        std::collections::BTreeMap::new(),
+        std::collections::BTreeMap::<String, Vec<u8>>::new(),
         AssetSource::Embedded,
     );
     let err = strict
@@ -170,7 +170,7 @@ fn an_embedded_game_will_not_read_a_file_beside_it() {
 
     let permissive = ProjectFiles::packed(
         dir.path().to_path_buf(),
-        std::collections::BTreeMap::new(),
+        std::collections::BTreeMap::<String, Vec<u8>>::new(),
         AssetSource::EmbeddedThenFiles,
     );
     assert_eq!(
@@ -187,7 +187,7 @@ fn a_missing_asset_names_where_it_looked() {
     use balaur_core::project::{AssetSource, ProjectFiles};
     let files = ProjectFiles::packed(
         "/some/root".into(),
-        std::collections::BTreeMap::new(),
+        std::collections::BTreeMap::<String, Vec<u8>>::new(),
         AssetSource::EmbeddedThenFiles,
     );
     let err = files.read("art/gone.png").unwrap_err().to_string();

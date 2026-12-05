@@ -106,7 +106,7 @@ pub use digest::{Digest, DigestRegistry};
 pub use engine::Engine;
 pub use handler::Handler;
 pub use ids::IdAllocator;
-pub use pack::Pack;
+pub use pack::{Pack, PackBytes, PackedFile};
 pub use plugins::{PluginInfo, PluginRegistry};
 pub use project::{PluginChoice, PluginConfigs};
 pub use replay::{ReplayMode, ReplayRegistry};

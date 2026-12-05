@@ -754,6 +754,15 @@ pub(crate) fn bundle(
 
     let module = work.join("base.zip");
     write_module(&module, &linked, layout)?;
+    // The pack stays uncompressed in the APKs Play builds, for the game to map.
+    let bundle_config = work.join("BundleConfig.json");
+    let stored = format!(
+        "{}/{}",
+        words::bundle::ASSETS,
+        balaur::standalone::BUNDLED_PACK
+    );
+    let compression = serde_json::json!({ "compression": { "uncompressedGlob": [stored] } });
+    balaur::whole::write_cached(&bundle_config, compression.to_string())?;
     let _ = std::fs::remove_file(&aab);
     run(
         Command::new(tool("java", JDK)?)
@@ -761,6 +770,7 @@ pub(crate) fn bundle(
             .arg(&jar)
             .arg("build-bundle")
             .arg(format!("--modules={}", module.display()))
+            .arg(format!("--config={}", bundle_config.display()))
             .arg(format!("--output={}", aab.display())),
         "bundletool build-bundle",
     )?;
@@ -877,8 +887,9 @@ fn write_module(module: &Path, linked: &Path, layout: &Path) -> Result<()> {
 /// The native library, the template's Java and the pack, added to what aapt2
 /// linked.
 ///
-/// A `.so` goes in uncompressed: the loader maps it out of the APK, and a
-/// deflated one has to be extracted to disk first.
+/// A `.so` and the pack go in uncompressed: the loader maps a library out of
+/// the APK and the game maps its pack, where a deflated one has to be
+/// extracted or inflated into memory first.
 fn add_payload(apk: &Path, layout: &Path) -> Result<()> {
     let file = std::fs::OpenOptions::new() // whole: a linked APK appended to
         .read(true)
@@ -888,7 +899,8 @@ fn add_payload(apk: &Path, layout: &Path) -> Result<()> {
     for (name, path) in payload_files(layout) {
         let stored = Path::new(&name)
             .extension()
-            .is_some_and(|e| e.eq_ignore_ascii_case(words::artifacts::SO));
+            .is_some_and(|e| e.eq_ignore_ascii_case(words::artifacts::SO))
+            || Path::new(&name).file_name() == Some(balaur::standalone::BUNDLED_PACK.as_ref());
         let options: zip::write::SimpleFileOptions = zip::write::SimpleFileOptions::default()
             .compression_method(if stored {
                 zip::CompressionMethod::Stored

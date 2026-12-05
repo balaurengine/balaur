@@ -160,7 +160,7 @@ fn play_own_pack() {
     let pack = balaur::standalone::own_pack()
         .unwrap()
         .expect("the game carries its pack");
-    let config = AppConfig::packed(balaur::Pack::decode(&pack).unwrap());
+    let config = AppConfig::packed(balaur::Pack::decode_in_place(&pack).unwrap());
     let mut app = standard_app(config).unwrap();
     app.load_project().unwrap();
     assert_eq!(said(&app).as_deref(), Some("hello, world"));

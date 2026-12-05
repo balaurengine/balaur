@@ -61,6 +61,37 @@ fn a_corrupted_pack_is_an_error_and_never_a_panic() {
     );
 }
 
+#[test]
+fn a_pack_read_in_place_serves_what_it_packed_and_refuses_a_flipped_byte_on_read() {
+    let valid = a_pack().encode();
+    let source: balaur_core::PackBytes = std::sync::Arc::new(valid.clone());
+    let mut pack = Pack::decode_in_place(&source).unwrap();
+    assert!(
+        pack.assets.is_empty(),
+        "the game's assets stay where they lie"
+    );
+    assert_eq!(
+        pack.encode(),
+        valid,
+        "a pack read in place encodes as it was"
+    );
+    let files = pack.take_files();
+    let png = files.get("art/a.png").expect("the asset is served");
+    assert_eq!(png.verified("art/a.png").unwrap(), [0x89, b'P', b'N', b'G']);
+
+    // Decoding reads no asset, so a flipped byte surfaces on the first read.
+    let mut flipped = valid;
+    let at = flipped
+        .windows(4)
+        .position(|w| w == [0x89, b'P', b'N', b'G'])
+        .unwrap();
+    flipped[at + 1] ^= 1;
+    let source: balaur_core::PackBytes = std::sync::Arc::new(flipped);
+    let files = Pack::decode_in_place(&source).unwrap().take_files();
+    assert!(files["art/a.png"].verified("art/a.png").is_err());
+    assert!(Pack::decode(&(*source).as_ref().to_vec()).is_err());
+}
+
 // A scene names components, properties and parents, and a corrupted one
 // names things that are not there. It has to report that, not fall over.
 #[test]

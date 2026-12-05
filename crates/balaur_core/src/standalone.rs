@@ -130,7 +130,7 @@ pub const BUNDLED_TAIL: &str = "game.bpak.tail";
 /// executable lives inside a `.app`, the pack is a resource beside the
 /// executable. A flat desktop binary never looks beside itself, because a
 /// stray `game.bpak` next to the CLI must not silently turn it into a game.
-pub fn own_pack() -> Result<Option<Vec<u8>>> {
+pub fn own_pack() -> Result<Option<crate::pack::PackBytes>> {
     let exe = std::env::current_exe().context("locating the running executable")?;
     if let Some(pack) = extract_from(&exe)? {
         return Ok(Some(pack));
@@ -143,9 +143,7 @@ pub fn own_pack() -> Result<Option<Vec<u8>>> {
     let bundled = macos_bundled_pack(&exe);
     #[cfg(any(target_os = "ios", target_os = "macos"))]
     if let Some(pack) = bundled.filter(|p| p.is_file()) {
-        return Ok(Some(std::fs::read(&pack).with_context(|| {
-            format!("reading the bundled pack {}", pack.display())
-        })?));
+        return map_pack(&pack).map(Some);
     }
     Ok(None)
 }
@@ -227,20 +225,74 @@ pub fn data_roots(exe_dir: &Path) -> Vec<PathBuf> {
 }
 
 /// `own_pack`, against a named file — the same logic a test can drive.
-pub fn extract_from(exe: &Path) -> Result<Option<Vec<u8>>> {
-    // Mapped, not read: only the trailer, a PE header and the pack page in.
-    // A binary we cannot read is not a standalone game; let the CLI carry on.
+pub fn extract_from(exe: &Path) -> Result<Option<crate::pack::PackBytes>> {
+    // Mapped, not read: only the trailer, a PE header and what the game reads
+    // of the pack page in. A binary we cannot read is not a standalone game;
+    // let the CLI carry on.
     let Some(map) = mapped(exe) else {
         return Ok(None);
     };
-    Ok(extract(&map).map(<[u8]>::to_vec))
+    let Some(pack) = extract(&map) else {
+        return Ok(None);
+    };
+    let at = pack.as_ptr() as usize - map.as_ptr() as usize;
+    let range = at..at + pack.len();
+    Ok(Some(std::sync::Arc::new(Region { map, range })))
+}
+
+/// The pack at `path`, mapped: read in place as the game asks for its files.
+///
+/// # Errors
+/// If the file cannot be opened or mapped.
+#[cfg(not(target_family = "wasm"))]
+pub fn map_pack(path: &Path) -> Result<crate::pack::PackBytes> {
+    let file = std::fs::File::open(path) // os files: a game's own pack
+        .with_context(|| format!("opening the pack {}", path.display()))?;
+    // SAFETY: mapped read-only. A game's pack is installed with it and not
+    // rewritten while it runs; one replaced by renaming over the path leaves
+    // this mapping on the old file.
+    let map = unsafe { memmap2::Mmap::map(&file) }
+        .with_context(|| format!("mapping the pack {}", path.display()))?;
+    Ok(std::sync::Arc::new(map))
+}
+
+/// `len` bytes of `file` from `offset`, mapped: a pack stored uncompressed
+/// inside another file, as an APK keeps its assets.
+///
+/// # Errors
+/// If the range cannot be mapped.
+#[cfg(not(target_family = "wasm"))]
+pub fn map_part(file: &std::fs::File, offset: u64, len: usize) -> Result<crate::pack::PackBytes> {
+    // SAFETY: mapped read-only from a file installed with the game, which
+    // nothing rewrites while it runs.
+    let map = unsafe {
+        memmap2::MmapOptions::new()
+            .offset(offset)
+            .len(len)
+            .map(file)
+    }
+    .context("mapping the pack")?;
+    Ok(std::sync::Arc::new(map))
+}
+
+/// The part of a mapped file that holds a pack.
+struct Region<M> {
+    map: M,
+    range: std::ops::Range<usize>,
+}
+
+impl<M: AsRef<[u8]>> AsRef<[u8]> for Region<M> {
+    fn as_ref(&self) -> &[u8] {
+        &self.map.as_ref()[self.range.clone()]
+    }
 }
 
 #[cfg(not(target_family = "wasm"))]
 fn mapped(exe: &Path) -> Option<memmap2::Mmap> {
     let file = std::fs::File::open(exe).ok()?; // os files: the running executable
-    // SAFETY: mapped read-only and dropped before this returns; a file
-    // replaced by renaming over the path leaves this mapping on the old one.
+    // SAFETY: mapped read-only, and kept while the game runs from the pack in
+    // it; an executable replaced by renaming over the path leaves this
+    // mapping on the old one.
     unsafe { memmap2::Mmap::map(&file) }.ok()
 }
 

@@ -41,13 +41,21 @@ fn android_main(app: AndroidApp) {
         );
         return;
     };
-    // Decoded straight off the asset's buffer, which goes before the run.
-    let pack = match asset.buffer() {
-        Ok(bytes) => balaur::Pack::decode(bytes),
-        Err(err) => {
-            tracing::error!("reading {PACK_ASSET:?} from the APK: {err}");
-            return;
+    // Mapped where the APK stores the pack uncompressed, so the game's files
+    // are read in place; a compressed one is inflated, decoded, and let go.
+    let pack = match asset.open_file_descriptor() {
+        Ok(opened) => {
+            let file = std::fs::File::from(opened.fd);
+            balaur::standalone::map_part(&file, opened.offset as u64, opened.size)
+                .and_then(|bytes| balaur::Pack::decode_in_place(&bytes))
         }
+        Err(_) => match asset.buffer() {
+            Ok(bytes) => balaur::Pack::decode(bytes),
+            Err(err) => {
+                tracing::error!("reading {PACK_ASSET:?} from the APK: {err}");
+                return;
+            }
+        },
     };
     drop(asset);
     if let Err(err) = pack.and_then(balaur::boot_pack) {

@@ -73,10 +73,12 @@ fn a_standalone_file_is_read_back_from_disk() {
     standalone::write_executable(&game, &bytes, &template).unwrap();
 
     assert_eq!(
-        standalone::extract_from(&game).unwrap().as_deref(),
-        Some(b"BPAK\x01payload".as_slice())
+        standalone::extract_from(&game)
+            .unwrap()
+            .map(|pack| (*pack).as_ref().to_vec()),
+        Some(b"BPAK\x01payload".to_vec())
     );
-    assert_eq!(standalone::extract_from(&template).unwrap(), None);
+    assert!(standalone::extract_from(&template).unwrap().is_none());
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;

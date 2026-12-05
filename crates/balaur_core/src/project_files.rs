@@ -31,7 +31,7 @@ pub enum AssetSource {
 /// this, which is what lets a packed game ship as one file.
 pub struct ProjectFiles {
     root: std::path::PathBuf,
-    packed: std::collections::BTreeMap<String, Vec<u8>>,
+    packed: std::collections::BTreeMap<String, crate::pack::PackedFile>,
     source: AssetSource,
     /// Where loose files come from. Held rather than reached for through the
     /// engine, because an asset loader has the files and not the engine.
@@ -64,14 +64,14 @@ impl ProjectFiles {
 
     /// Serves a pack's assets under the project's `assets` rule.
     #[must_use]
-    pub fn packed(
+    pub fn packed<F: Into<crate::pack::PackedFile>>(
         root: std::path::PathBuf,
-        assets: std::collections::BTreeMap<String, Vec<u8>>,
+        assets: std::collections::BTreeMap<String, F>,
         source: AssetSource,
     ) -> Self {
         Self {
             root,
-            packed: assets,
+            packed: assets.into_iter().map(|(k, v)| (k, v.into())).collect(),
             source,
             fs: crate::files::default_backend(),
             packed_index: None,
@@ -94,8 +94,12 @@ impl ProjectFiles {
     }
 
     /// Serve the files a pack's tail brought, beside the head's.
-    pub fn arrive(&mut self, files: std::collections::BTreeMap<String, Vec<u8>>) {
-        self.packed.extend(files);
+    pub fn arrive<F: Into<crate::pack::PackedFile>>(
+        &mut self,
+        files: std::collections::BTreeMap<String, F>,
+    ) {
+        self.packed
+            .extend(files.into_iter().map(|(k, v)| (k, v.into())));
     }
 
     /// Serve loose files from `fs` from now on: a dependency mounted after
@@ -231,8 +235,8 @@ impl ProjectFiles {
             self.source,
             AssetSource::Embedded | AssetSource::EmbeddedThenFiles
         );
-        if embedded && let Some(bytes) = self.packed.get(key.as_ref()) {
-            return Ok(bytes.clone());
+        if embedded && let Some(file) = self.packed.get(key.as_ref()) {
+            return Ok(file.verified(&key)?.to_vec());
         }
         if self.source != AssetSource::Embedded {
             let full = self.root.join(p);

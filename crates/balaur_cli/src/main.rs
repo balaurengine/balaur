@@ -400,7 +400,7 @@ fn main() -> Result<()> {
     // so boot it and never look at argv. A plain build finds nothing here and
     // carries on as the CLI.
     if let Some(bytes) = balaur::standalone::own_pack()? {
-        return boot_own_pack(Pack::decode(&bytes)?);
+        return boot_own_pack(Pack::decode_in_place(&bytes)?);
     }
     dispatch(Cli::parse_from(argv()).command)
 }
@@ -571,9 +571,7 @@ fn dispatch(command: Command) -> Result<()> {
 
 /// `balaur play`: an export pack, windowed, or headless for a frame budget.
 fn play_pack(pack: &Path, frames: Option<u64>) -> Result<()> {
-    let bytes = std::fs::read(pack).with_context(|| format!("reading {}", pack.display()))?;
-    let head = Pack::decode(&bytes)?;
-    drop(bytes);
+    let head = Pack::decode_in_place(&balaur::standalone::map_pack(pack)?)?;
     // A pack in pieces has its tail beside it, on hand from the first frame.
     if let Some(tail) = balaur::pack_tail::Tail::of(&head) {
         let path = pack.with_file_name(&tail.file);

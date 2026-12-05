@@ -818,7 +818,7 @@ fn a_run_from_a_pack_is_not_a_dev_run() {
     app.engine
         .insert_resource(balaur_core::project::ProjectFiles::packed(
             dir.path().to_path_buf(),
-            std::collections::BTreeMap::new(),
+            std::collections::BTreeMap::<String, Vec<u8>>::new(),
             balaur_core::project::AssetSource::Embedded,
         ));
     let Value::Map(facts) = call(&app.engine, "engine", "target", &[]).unwrap() else {

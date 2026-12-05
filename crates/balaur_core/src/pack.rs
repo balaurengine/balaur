@@ -32,6 +32,65 @@ pub fn content_hash(bytes: &[u8]) -> String {
     })
 }
 
+/// Bytes a pack is read from in place: a mapped file, or the part of one
+/// that holds the pack. Shared by every file served from it.
+pub type PackBytes = std::sync::Arc<dyn AsRef<[u8]> + Send + Sync>;
+
+/// One file of a pack, where it lies in the bytes the pack was read from: a
+/// mapped pack's files cost no memory until they are read, and then only the
+/// pages the system keeps.
+#[derive(Clone)]
+pub struct PackedFile {
+    source: PackBytes,
+    at: usize,
+    len: usize,
+    /// What the bytes must hash to, checked on the first read: decoding a
+    /// mapped pack does not read its files.
+    hash: Option<String>,
+    checked: std::sync::Arc<std::sync::OnceLock<bool>>,
+}
+
+impl PackedFile {
+    /// The file's bytes, unchecked.
+    #[must_use]
+    pub fn bytes(&self) -> &[u8] {
+        &(*self.source).as_ref()[self.at..self.at + self.len]
+    }
+
+    /// The file's bytes, once they hash to what the pack says.
+    ///
+    /// # Errors
+    /// If they do not: a pack truncated or altered on disk.
+    pub fn verified(&self, path: &str) -> Result<&[u8]> {
+        let bytes = self.bytes();
+        if let Some(want) = &self.hash
+            && !*self.checked.get_or_init(|| content_hash(bytes) == *want)
+        {
+            return Err(anyhow!("pack asset '{path}' is corrupt: expected {want}"));
+        }
+        Ok(bytes)
+    }
+}
+
+impl From<Vec<u8>> for PackedFile {
+    fn from(bytes: Vec<u8>) -> Self {
+        let len = bytes.len();
+        Self {
+            source: std::sync::Arc::new(bytes),
+            at: 0,
+            len,
+            hash: None,
+            checked: std::sync::Arc::default(),
+        }
+    }
+}
+
+impl std::fmt::Debug for PackedFile {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "PackedFile({} bytes at {})", self.len, self.at)
+    }
+}
+
 #[derive(Default, Clone, Debug)]
 pub struct Pack {
     /// `project.toml` source.
@@ -48,6 +107,9 @@ pub struct Pack {
     /// Without these a shipped game is only a single file when it is silent
     /// and untextured.
     pub assets: BTreeMap<String, Vec<u8>>,
+    /// The game's assets of a pack decoded in place ([`Pack::decode_in_place`]),
+    /// left where they lie; [`Pack::encode`] writes them with the rest.
+    pub mapped: BTreeMap<String, PackedFile>,
     /// The engine functions the scripts call, one line each with the types
     /// they were checked against, sorted (`ScriptCompiler::api`): the
     /// runtime that loads the pack says which it lacks or types otherwise,
@@ -92,22 +154,29 @@ impl Pack {
         );
         out.extend(self.scripts.iter().map(|(k, v)| (k.clone(), v.clone())));
         out.extend(self.assets.iter().map(|(k, v)| (k.clone(), v.clone())));
+        out.extend(
+            self.mapped
+                .iter()
+                // copy: a virtual filesystem owns what it is seeded with.
+                .map(|(k, v)| (k.clone(), v.bytes().to_vec())),
+        );
         out
     }
 
     /// The game's files, moved out for what serves them, with a copy of the
     /// engine's entries; the pack keeps only those, so one copy of each file
     /// stays in memory however many hold the pack.
-    pub fn take_files(&mut self) -> BTreeMap<String, Vec<u8>> {
-        let (engine, mut files): (BTreeMap<_, _>, BTreeMap<_, _>) =
-            std::mem::take(&mut self.assets)
-                .into_iter()
-                .partition(|(path, _)| path.starts_with(ENGINE_ENTRIES));
+    pub fn take_files(&mut self) -> BTreeMap<String, PackedFile> {
+        let (engine, owned): (BTreeMap<_, _>, BTreeMap<_, _>) = std::mem::take(&mut self.assets)
+            .into_iter()
+            .partition(|(path, _)| path.starts_with(ENGINE_ENTRIES));
+        let mut files = std::mem::take(&mut self.mapped);
+        files.extend(owned.into_iter().map(|(path, bytes)| (path, bytes.into())));
         files.extend(
             engine
                 .iter()
                 // copy: the engine's few small entries, which the pack and the files both serve.
-                .map(|(path, bytes)| (path.clone(), bytes.clone())),
+                .map(|(path, bytes)| (path.clone(), bytes.clone().into())),
         );
         self.assets = engine;
         files
@@ -140,8 +209,14 @@ impl Pack {
         }
         // Each asset carries its hash, so decode can tell a truncated or
         // altered entry from a good one rather than handing on bad bytes.
-        write_u32(&mut out, self.assets.len() as u32);
-        for (k, v) in &self.assets {
+        let mut assets: BTreeMap<&str, &[u8]> = self
+            .assets
+            .iter()
+            .map(|(k, v)| (k.as_str(), v.as_slice()))
+            .collect();
+        assets.extend(self.mapped.iter().map(|(k, v)| (k.as_str(), v.bytes())));
+        write_u32(&mut out, assets.len() as u32);
+        for (k, v) in assets {
             write_bytes(&mut out, k.as_bytes());
             write_bytes(&mut out, content_hash(v).as_bytes());
             write_bytes(&mut out, v);
@@ -154,44 +229,90 @@ impl Pack {
     }
 
     pub fn decode(data: &[u8]) -> Result<Self> {
-        let mut cursor = data;
-        let magic = take(&mut cursor, MAGIC.len())?;
-        if magic != MAGIC {
-            return Err(anyhow!("not a balaur pack (bad magic)"));
-        }
-        let manifest = String::from_utf8(read_bytes(&mut cursor)?.to_vec())?;
-        let mut pack = Self {
-            manifest,
-            ..Default::default()
-        };
-        for _ in 0..read_u32(&mut cursor)? {
-            let k = String::from_utf8(read_bytes(&mut cursor)?.to_vec())?;
-            let v = String::from_utf8(read_bytes(&mut cursor)?.to_vec())?;
-            pack.scenes.insert(k, v);
-        }
-        for _ in 0..read_u32(&mut cursor)? {
-            let k = String::from_utf8(read_bytes(&mut cursor)?.to_vec())?;
-            let v = read_bytes(&mut cursor)?.to_vec();
-            pack.scripts.insert(k, v);
-        }
-        for _ in 0..read_u32(&mut cursor)? {
-            let k = String::from_utf8(read_bytes(&mut cursor)?.to_vec())?;
-            let want = String::from_utf8(read_bytes(&mut cursor)?.to_vec())?;
-            let v = read_bytes(&mut cursor)?.to_vec();
-            let got = content_hash(&v);
-            if got != want {
-                return Err(anyhow!(
-                    "pack asset '{k}' is corrupt: expected {want}, got {got}"
-                ));
-            }
-            pack.assets.insert(k, v);
-        }
-        for _ in 0..read_u32(&mut cursor)? {
-            let line = String::from_utf8(read_bytes(&mut cursor)?.to_vec())?;
-            pack.api.push(line);
-        }
-        Ok(pack)
+        parse(data, |pack, key, want, bytes| {
+            let bytes = checked(&key, &want, bytes)?.to_vec();
+            pack.assets.insert(key, bytes);
+            Ok(())
+        })
     }
+
+    /// The pack in `source`, its game's assets left there to be read when
+    /// asked for: a mapped pack is not copied into memory, and only what the
+    /// game reads of it is paged in. Each asset's hash is checked on its first
+    /// read; the engine's entries are checked and copied here.
+    ///
+    /// # Errors
+    /// If `source` is not a whole pack, or an engine entry is corrupt.
+    pub fn decode_in_place(source: &PackBytes) -> Result<Self> {
+        let data = (**source).as_ref();
+        let start = data.as_ptr() as usize;
+        parse(data, |pack, key, want, bytes| {
+            if key.starts_with(ENGINE_ENTRIES) {
+                let bytes = checked(&key, &want, bytes)?.to_vec();
+                pack.assets.insert(key, bytes);
+                return Ok(());
+            }
+            let file = PackedFile {
+                source: source.clone(),
+                at: bytes.as_ptr() as usize - start,
+                len: bytes.len(),
+                hash: Some(want),
+                checked: std::sync::Arc::default(),
+            };
+            pack.mapped.insert(key, file);
+            Ok(())
+        })
+    }
+}
+
+/// `bytes`, if they hash to `want`.
+fn checked<'a>(key: &str, want: &str, bytes: &'a [u8]) -> Result<&'a [u8]> {
+    let got = content_hash(bytes);
+    if got != want {
+        return Err(anyhow!(
+            "pack asset '{key}' is corrupt: expected {want}, got {got}"
+        ));
+    }
+    Ok(bytes)
+}
+
+/// The pack in `data`, each asset handed to `asset` with its key and the hash
+/// it was written with.
+fn parse(
+    data: &[u8],
+    mut asset: impl FnMut(&mut Pack, String, String, &[u8]) -> Result<()>,
+) -> Result<Pack> {
+    let mut cursor = data;
+    let magic = take(&mut cursor, MAGIC.len())?;
+    if magic != MAGIC {
+        return Err(anyhow!("not a balaur pack (bad magic)"));
+    }
+    let manifest = String::from_utf8(read_bytes(&mut cursor)?.to_vec())?;
+    let mut pack = Pack {
+        manifest,
+        ..Default::default()
+    };
+    for _ in 0..read_u32(&mut cursor)? {
+        let k = String::from_utf8(read_bytes(&mut cursor)?.to_vec())?;
+        let v = String::from_utf8(read_bytes(&mut cursor)?.to_vec())?;
+        pack.scenes.insert(k, v);
+    }
+    for _ in 0..read_u32(&mut cursor)? {
+        let k = String::from_utf8(read_bytes(&mut cursor)?.to_vec())?;
+        let v = read_bytes(&mut cursor)?.to_vec();
+        pack.scripts.insert(k, v);
+    }
+    for _ in 0..read_u32(&mut cursor)? {
+        let k = String::from_utf8(read_bytes(&mut cursor)?.to_vec())?;
+        let want = String::from_utf8(read_bytes(&mut cursor)?.to_vec())?;
+        let v = read_bytes(&mut cursor)?;
+        asset(&mut pack, k, want, v)?;
+    }
+    for _ in 0..read_u32(&mut cursor)? {
+        let line = String::from_utf8(read_bytes(&mut cursor)?.to_vec())?;
+        pack.api.push(line);
+    }
+    Ok(pack)
 }
 
 fn write_u32(out: &mut Vec<u8>, v: u32) {
