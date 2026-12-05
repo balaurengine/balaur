@@ -7,6 +7,7 @@ use disk;
 use editor;
 use lint;
 use model;
+use shell;
 use signals;
 
 const RENAME: str = "rename";
@@ -137,7 +138,7 @@ pub fn view(state: editor::State) -> View {
     let renaming = state.refactor.mode == RENAME;
     let hits: [ui::Item] = [];
     for hit in state.refactor.hits {
-        hits.push(ui::Item { label: "{hit.file}:{hit.line}" });
+        hits.push(ui::Item { key: "{hits.len()}", label: "{hit.file}:{hit.line}" });
     }
     View {
         open: true,
@@ -150,6 +151,15 @@ pub fn view(state: editor::State) -> View {
         hits: hits,
         ready: state.refactor.to != "" && state.refactor.written.len() > 0,
     }
+}
+
+/// A match picked in the list: its script shown at its line.
+pub fn go(state: &mut editor::State, index: int) {
+    if index < 0 || index >= state.refactor.hits.len() {
+        return;
+    }
+    let hit = state.refactor.hits[index];
+    shell::open_script_at(state, hit.file, hit.line);
 }
 
 /// One of the two fields, as it is typed.

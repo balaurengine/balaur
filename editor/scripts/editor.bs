@@ -920,10 +920,9 @@ impl Editor {
     pub fn refactor_view() -> refactor::View { refactor::view(self.state) }
 
     pub fn refactor_set(field: str, text: str) { refactor::set(self.state, field, text); }
-
     pub fn refactor_apply() { refactor::apply(self.state); }
-
     pub fn refactor_close() { refactor::close(self.state); }
+    pub fn refactor_go(index: int) { refactor::go(self.state, index); }
 
     /// Fill the start screen, its filter as it is typed, and its commands.
     pub fn manager_fill() { manager::fill(self.state); }

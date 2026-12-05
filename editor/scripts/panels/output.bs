@@ -1,8 +1,10 @@
 // The Output tab's one script: it fills the log list when the engine says
-// lines arrived, and answers its clear, its levels and its search.
+// lines arrived, and answers its clear, its levels, its search and its copy.
 
 use editor;
 use signals;
+use util;
+use words::fields;
 
 const ALL: str = "all";
 const ERROR: str = "error";
@@ -58,6 +60,31 @@ impl Output {
     pub fn level_picked(_value: any, node: Node) {
         self.level = node.name();
         self.refresh();
+    }
+
+    /// The lines picked, or the one a right click landed on, to the clipboard.
+    pub fn copy_picked() {
+        let lines = self.node.get_node("Log");
+        let picked: [str] = [];
+        for key in util::list_or_empty(lines.widget_rows.selection) {
+            picked.push(key.as_str());
+        }
+        let texts: [str] = [];
+        for item in lines.widget_rows.items {
+            if util::contains(picked, item[fields::KEY].as_str()) {
+                texts.push(item[fields::LABEL].as_str());
+            }
+        }
+        ui::set_clipboard(util::join(texts, "\n"));
+    }
+
+    /// Every line the filter shows, to the clipboard.
+    pub fn copy_all() {
+        let texts: [str] = [];
+        for item in self.node.get_node("Log").widget_rows.items {
+            texts.push(item[fields::LABEL].as_str());
+        }
+        ui::set_clipboard(util::join(texts, "\n"));
     }
 
     pub fn search_typed(value: any) {

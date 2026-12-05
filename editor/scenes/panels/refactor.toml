@@ -55,6 +55,7 @@ role = "text_code_caption"
 id = "hits"
 name = "Hits"
 parent = "panel"
+bindings = { rows = [{ event = "emitted:value_changed", action = "call", target = "..", value = "hit_picked" }] }
 [nodes.widget]
 kind = "list"
 role = "list_refactor"

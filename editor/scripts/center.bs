@@ -2,6 +2,7 @@
 // game's screen stops short of it, so a game's bottom-anchored HUD sits above
 // the editor's chrome rather than under it.
 
+use canvas;
 use complete;
 use defs;
 use disk;
@@ -814,6 +815,17 @@ pub fn code_caret(state: &mut editor::State, caret: complete::Caret) {
     let text = if buffered == nil { model::source(state, file.relative_path).as_str() } else { buffered.as_str() };
     complete::update(state, file.relative_path, text, caret);
     signals::changed(state, changes::COMPLETE);
+    if clicked_with_command() {
+        shell::goto_definition(state);
+    }
+}
+
+// The caret moved under a click with the platform's command key held: a
+// go-to-definition, as in other code editors.
+fn clicked_with_command() -> bool {
+    let command = input::key_down(input::KEY_META) || input::key_down(input::KEY_CONTROL);
+    let clicked = input::mouse_down(canvas::LEFT_BUTTON) || input::mouse_just_released(canvas::LEFT_BUTTON);
+    command && clicked
 }
 
 /// A gutter line clicked: a breakpoint in a script, and in a shader the line

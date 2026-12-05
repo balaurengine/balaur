@@ -13,6 +13,7 @@ shortcuts = { rows = [
     { chord = "cmd+KeyB", name = "definition" },
     { chord = "cmd+shift+KeyR", name = "rename_symbol" },
     { chord = "cmd+shift+KeyF", name = "replace" },
+    { chord = "cmd+KeyF", name = "replace" },
     { chord = "cmd+shift+Backslash", name = "focus" },
     { chord = "cmd+Equal", name = "scale_up" },
     { chord = "cmd+Minus", name = "scale_down" },

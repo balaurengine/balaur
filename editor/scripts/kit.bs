@@ -34,6 +34,10 @@ const TOML: str = "toml";
 /// The deepest a file browser walks below its root.
 const FOLDER_DEPTH: int = 3;
 
+/// The most files an opened folder lists; the rest are counted. A game's data
+/// folder holds the script cache, thousands of files.
+const FILES_SHOWN: int = 100;
+
 /// The most of a text file shown inline, in characters.
 const TEXT_SHOWN: int = 4000;
 
@@ -463,26 +467,55 @@ fn revealed(state: &mut editor::State, data: any, _value: any) {
     engine::reveal(data[project_fields::PATH].as_str());
 }
 
-/// One directory's entries; answers how many files it put rows on.
+/// One directory's entries; answers how many rows it put. A folder is one
+/// row, opened on a click, unless `only` names the files to find in it.
 fn folder(state: &mut editor::State, id: str, directory: str, rel: str, only: [str], edit: bool, depth: int, out: [form::Row]) -> int {
     let drawn = 0;
-    for entry in util::list_or_empty(fs::list(directory)) {
+    let files = 0;
+    let entries = util::list_or_empty(fs::list(directory));
+    for entry in entries {
         let name = entry[fields::NAME].as_str();
         let path = directory + "/" + name;
         let here = if rel == "" { name } else { rel + "/" + name };
         if entry[project_fields::IS_DIR].as_bool() {
-            if depth < FOLDER_DEPTH {
+            if depth >= FOLDER_DEPTH {
+                continue;
+            }
+            if only.len() > 0 {
                 drawn += folder(state, id, path, here, only, edit, depth + 1, out);
+            } else {
+                drawn += 1 + folder_rows(state, id + ":" + here, path, here, edit, depth, out);
             }
             continue;
         }
         if only.len() > 0 && !util::contains(only, name) {
             continue;
         }
+        files += 1;
+        if files > FILES_SHOWN {
+            continue;
+        }
         file_rows(state, id + ":" + here, path, here, edit, out);
         drawn += 1;
     }
+    if files > FILES_SHOWN {
+        out.push(empty("{files - FILES_SHOWN} more files"));
+    }
     drawn
+}
+
+// A folder's row, and its entries under it while it is open.
+fn folder_rows(state: &mut editor::State, id: str, path: str, rel: str, edit: bool, depth: int, out: [form::Row]) -> int {
+    let key = "folder:" + id;
+    let open = memory(state)[key].as_bool();
+    let action = form::on(ui::Control { kind: ui::WIDGET_BUTTON }, folded, { fields::KEY: key, project_fields::OPEN: open });
+    let reveal: ui::Control = ui::Control { kind: ui::WIDGET_BUTTON, role: roles::CHIP, text: "reveal" };
+    let controls = [fold::head(open, rel, icons::panel(icons::ASSETS), "", 0, path, action), form::on(reveal, revealed, { project_fields::PATH: path })];
+    out.push(form::Row { controls: controls, slot_role: roles::LAYOUT_ACTIONS });
+    if !open {
+        return 0;
+    }
+    folder(state, id, path, rel, [], edit, depth + 1, out)
 }
 
 fn file_rows(state: &mut editor::State, id: str, path: str, rel: str, edit: bool, out: [form::Row]) {

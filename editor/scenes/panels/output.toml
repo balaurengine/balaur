@@ -87,6 +87,37 @@ parent = "panel"
 kind = "list"
 role = "list_log"
 grow = 1
+# A right click or a long press picks the line it lands on and opens these.
+context = "log_menu"
+[nodes.widget_rows]
+multi_select = true
+
+[[nodes]]
+id = "log_menu"
+name = "log_menu"
+parent = "panel"
+[nodes.widget]
+kind = "menu"
+
+[[nodes]]
+id = "copy"
+name = "Copy"
+parent = "log_menu"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../..", value = "copy_picked" }] }
+[nodes.widget]
+kind = "button"
+role = "action_tree"
+text = "Copy"
+
+[[nodes]]
+id = "copy_all"
+name = "CopyAll"
+parent = "log_menu"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../..", value = "copy_all" }] }
+[nodes.widget]
+kind = "button"
+role = "action_tree"
+text = "Copy all"
 
 [[nodes]]
 id = "nothing"

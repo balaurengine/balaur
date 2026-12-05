@@ -32,6 +32,15 @@ impl Refactor {
         editor.unwrap().refactor_set(node.name(), value.as_str());
     }
 
+    /// A match picked: the code shows its line.
+    pub fn hit_picked(value: any) {
+        let editor = self.editor;
+        if editor == nil {
+            return;
+        }
+        editor.unwrap().refactor_go(value.as_str().parse_int());
+    }
+
     pub fn apply() {
         let editor = self.editor;
         if editor == nil {

@@ -283,7 +283,7 @@ fn log_lines(rows: [any], tokens: any) -> [ui::Item] {
         let short = if tag.len() > 9 { tag.slice(0, 9) } else { tag };
         let time = util::fixed(entry[log_fields::TIME].as_float(), 1);
         let line = util::repeat(" ", util::int_max(0, 6 - time.len())) + time;
-        items.push(ui::Item { icon: marker, label: "{line}s  {short}  {entry["message"].as_str()}", tint: tint });
+        items.push(ui::Item { key: "{items.len()}", icon: marker, label: "{line}s  {short}  {entry["message"].as_str()}", tint: tint });
     }
     items
 }

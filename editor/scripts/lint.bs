@@ -110,6 +110,8 @@ fn at(file: str, line: int, severity: str, message: str) -> Finding {
 fn scene_findings(state: &mut editor::State) -> [Finding] {
     let found: [Finding] = [];
     let scene = state.scene_rel;
+    // By component: the same for every node that has one.
+    let assets: any = {};
     for found_node in state.nodes {
         if !found_node.is_valid() {
             continue;
@@ -129,15 +131,18 @@ fn scene_findings(state: &mut editor::State) -> [Finding] {
         for warning in util::list_or_empty(scene::warnings(found_node)) {
             found.push(at(scene, 0, WARNING, "{name}: {describe(warning)}"));
         }
-        let tables: any = {};
-        let names = found_node.component_names();
-        for component in names {
-            tables[component] = util::map_or_empty(found_node.get_component(component));
-        }
-        for component in names {
+        for component in found_node.component_names() {
             let schema = model::schema(state, component);
-            let data = util::map_or_empty(tables[component]);
-            for property in util::keys_sorted(schema) {
+            if assets[component] == nil {
+                assets[component] = asset_properties(schema);
+            }
+            let names = util::list_or_empty(assets[component]);
+            if names.len() == 0 || !found_node.is_valid() {
+                continue;
+            }
+            let data = util::map_or_empty(found_node.get_component(component));
+            for named in names {
+                let property = named.as_str();
                 let spec = schema[property];
                 if spec[fields::TYPE].as_str() == datatypes::VARIANT {
                     // A variant's assets are its kind's: a collider's mesh.
@@ -153,6 +158,19 @@ fn scene_findings(state: &mut editor::State) -> [Finding] {
         }
     }
     found
+}
+
+// A schema's properties that can name an asset, in key order: an asset, or a
+// variant, whose kind's fields may.
+fn asset_properties(schema: any) -> [str] {
+    let out: [str] = [];
+    for property in util::keys_sorted(schema) {
+        let kind = schema[property][fields::TYPE].as_str();
+        if kind == datatypes::ASSET || kind == datatypes::VARIANT {
+            out.push(property);
+        }
+    }
+    out
 }
 
 // One asset row: a file it names that is not there, and a material that does
