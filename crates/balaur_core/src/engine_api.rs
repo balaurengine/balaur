@@ -947,10 +947,16 @@ fn args(eng: &Engine, _: &[Value]) -> Result<Value> {
 /// A recording keeps the answer and its replay answers the same, so a replay
 /// run from another folder sees the path the recorded run saw.
 fn user_data_dir(eng: &Engine, _: &[Value]) -> Result<Value> {
+    let dir = user_data_directory(eng);
+    crate::files::backend(eng).mkdir(&dir)?;
+    Ok(Value::Str(dir.to_string_lossy().into_owned()))
+}
+
+/// What `engine::user_data_directory()` answers, a replay's recorded one
+/// included: where a run keeps what its scripts see it keep, its log too.
+pub fn user_data_directory(eng: &Engine) -> std::path::PathBuf {
     let own = data_home(eng);
-    let dir = crate::outside::data_directory(eng, || own.to_string_lossy().into_owned());
-    crate::files::backend(eng).mkdir(std::path::Path::new(&dir))?;
-    Ok(Value::Str(dir))
+    crate::outside::data_directory(eng, || own.to_string_lossy().into_owned()).into()
 }
 
 fn root(eng: &Engine, _: &[Value]) -> Result<Value> {
@@ -1074,12 +1080,14 @@ fn frame_stats(eng: &Engine, _: &[Value]) -> Result<Value> {
     Ok(crate::frame_stats::take(eng))
 }
 
-fn boot_phases(_eng: &Engine, _: &[Value]) -> Result<Value> {
-    Ok(crate::timings::boot_table())
+/// A recording keeps the answer and its replay answers the same.
+fn boot_phases(eng: &Engine, _: &[Value]) -> Result<Value> {
+    Ok(crate::outside::boot_phases(eng, crate::timings::boot_table))
 }
 
-fn device(_eng: &Engine, _: &[Value]) -> Result<Value> {
-    Ok(crate::hardware::table())
+/// A recording keeps the answer and its replay answers the same.
+fn device(eng: &Engine, _: &[Value]) -> Result<Value> {
+    Ok(crate::outside::device(eng, crate::hardware::table))
 }
 
 fn build(eng: &Engine, _: &[Value]) -> Result<Value> {
