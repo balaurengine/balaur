@@ -36,6 +36,17 @@ fn snapped(
     }
 }
 
+/// Before the draw: the frame a screenshot is due on kept for reading back,
+/// the one frame the window copies (`set_readback_on_ask`).
+pub(crate) fn keep_if_due(app: &App, window: &mut Window, frame: u64) {
+    let Some(request) = app.engine.try_resource::<ScreenshotRequest>() else {
+        return;
+    };
+    if frame >= request.borrow().after_frame {
+        window.keep_next_frame();
+    }
+}
+
 pub(crate) fn take_if_due(
     app: &App,
     window: &mut Window,

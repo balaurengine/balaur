@@ -190,6 +190,9 @@ impl Views {
                 std::collections::hash_map::Entry::Vacant(free) => {
                     let mut surface = OffscreenSurface::new(size.0, size.1).await;
                     surface.set_background_color(kiss3d::color::Color::new(0.0, 0.0, 0.0, 0.0));
+                    // The widget layer samples the output itself; nothing reads
+                    // a view's frame back.
+                    surface.window_mut().set_readback_on_ask(true);
                     let texture =
                         window.register_egui_texture(&surface.output_view(), wgpu_filter());
                     free.insert(Surface {

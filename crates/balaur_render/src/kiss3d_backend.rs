@@ -506,6 +506,10 @@ pub async fn run_windowed_async(
     // A lazy UI builds no widgets on an idle frame, so the last pass's shapes
     // have to be drawn again. kiss3d stopped doing that by default.
     window.set_ui_retained(true);
+    // A frame is copied for reading back only when a screenshot is due on
+    // it (`screenshot::keep_if_due`): every frame's copy is a full-screen
+    // pass a slow phone feels, and nothing else reads it.
+    window.set_readback_on_ask(true);
     if window_settings.mode != balaur_core::project::WindowMode::Windowed {
         // Seed the state a script's own toggle drives, so `apply_window_config`
         // puts the window up on the first frame through one path.
@@ -564,6 +568,7 @@ pub async fn run_windowed_async(
         // that is not there or that only views draw.
         let draws_2d = !f.scene_2d.data().children().is_empty() && !views_only(&app);
         f.shadows_for_window(&window, draws_2d).await;
+        screenshot::keep_if_due(&app, &mut window, f.frame);
         let open = window
             .render_chains(
                 Some(&mut f.scene),
@@ -698,6 +703,7 @@ pub fn run_offscreen(mut app: App, title: &str, width: u32, height: u32) -> anyh
         let mut window = Window::new_headless_with_setup(width, height, setup).await;
         boot_cost::note_window_opened(&phase);
         window.set_ui_retained(true);
+        window.set_readback_on_ask(true);
         let mut f = Frontend::new(&window_settings);
         f.on_screen = false;
         let mut in_flight = crate::pacing::InFlight::default();
@@ -720,6 +726,7 @@ pub fn run_offscreen(mut app: App, title: &str, width: u32, height: u32) -> anyh
             // N is then step N's shell rather than step N-1's.
             let draws_2d = !f.scene_2d.data().children().is_empty() && !views_only(&app);
             f.shadows_for_window(&window, draws_2d).await;
+            screenshot::keep_if_due(&app, &mut window, f.frame);
             let open = window
                 .render_chains(
                     Some(&mut f.scene),

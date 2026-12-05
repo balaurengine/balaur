@@ -240,6 +240,8 @@ impl Picture {
     async fn new(gpu: &Gpu, size: (u32, u32)) -> Self {
         let mut surface = OffscreenSurface::new(size.0, size.1).await;
         surface.set_background_color(kiss3d::color::Color::new(0.0, 0.0, 0.0, 0.0));
+        // The blur samples the output itself; nothing reads it back.
+        surface.window_mut().set_readback_on_ask(true);
         let params = [params_buffer(), params_buffer(), params_buffer()];
         let across = blur_texture(size.0, size.1);
         let down = blur_texture(size.0, size.1);
