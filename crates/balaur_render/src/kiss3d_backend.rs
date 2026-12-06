@@ -461,7 +461,8 @@ pub fn run_windowed(app: App, title: &str) -> anyhow::Result<()> {
 pub fn run_windowed(app: App, title: &str) -> anyhow::Result<()> {
     let title = title.to_owned();
     kiss3d::window::run_ios(async move {
-        if let Err(err) = run_windowed_async(app, &title, None).await {
+        // Boxed: the loop's future is too large to keep on the stack.
+        if let Err(err) = Box::pin(run_windowed_async(app, &title, None)).await {
             tracing::error!("the game stopped: {err:#}");
         }
         balaur_core::logbuf::flush_file();
