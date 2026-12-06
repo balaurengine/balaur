@@ -5,6 +5,7 @@
 id = "panel"
 name = "Cost"
 script = { source = "scripts/panels/meter.bs" }
+bindings = { rows = [{ event = "emitted:docks_changed", action = "call", from = "/Editor" }] }
 visible = false
 [nodes.widget]
 kind = "column"

@@ -49,13 +49,7 @@ const NEXT: &str = "next";
 const STOP_LISTENING: &str = "stop_listening";
 const HEARERS: &str = "hearers";
 
-/// How a hearer hears, in [`hearers`] and [`DELIVERED`].
-mod how {
-    pub(super) const HOOK: &str = "hook";
-    pub(super) const ROW: &str = "row";
-    pub(super) const LISTEN: &str = "listen";
-    pub(super) const AWAIT: &str = "await";
-}
+use crate::vocabulary::words::hearing as how;
 
 /// A subscriber, and where it falls in subscription order.
 ///
@@ -80,8 +74,8 @@ struct Queued {
     /// Said for the emitter's own subscribers alone: the catch-all hears a
     /// whole one of its own (`changed` under a root).
     scoped: bool,
-    /// The event whose handler sent this one, and how many links deep the
-    /// chain is: none and 0 for one sent outside a delivery.
+    /// The event whose handler sent this one: none for one sent outside a
+    /// delivery.
     cause: Option<Cause>,
 }
 
@@ -90,7 +84,8 @@ struct Queued {
 struct Cause {
     name: SmolStr,
     from: Option<Entity>,
-    depth: u32,
+    /// The chain it belongs to: the first event in it sent outside a delivery.
+    chain: u64,
 }
 
 /// Who hears what, what is waiting, and what the last pump handed over.
@@ -139,40 +134,75 @@ pub struct EventState {
     recording: bool,
     /// What was handed over since [`DELIVERED`] was last said, while recording.
     deliveries: Vec<Delivery>,
+    /// The last chain handed a number, see [`Cause::chain`].
+    chains: u64,
+    /// How many events each chain has queued since the last pump.
+    widths: DetHashMap<u64, u32>,
 }
 
 impl EventState {
-    /// Queue `event` as the delivery under way caused it, unless the chain
-    /// is past `limit`: then it is dropped, and said once.
+    /// Queue `event` as the delivery under way caused it, unless its chain
+    /// already queued `limit` since the last pump: then it is dropped, and the
+    /// first drop of a pump is said.
     fn push(&mut self, mut event: Queued, limit: u32) {
         event.cause.clone_from(&self.delivering);
-        let depth = event.cause.as_ref().map_or(0, |cause| cause.depth);
-        if limit > 0 && depth >= limit {
-            let cause = event
-                .cause
-                .as_ref()
-                .map_or_else(String::new, |c| c.name.to_string());
-            tracing::warn!(
-                "`{}` dropped: it is {limit} events down a chain, sent by a handler of `{cause}`; \
-                 a handler that sends what it hears goes round for ever ([events] chain_limit)",
-                event.name
-            );
-            return;
+        if let Some(cause) = &event.cause
+            && limit > 0
+        {
+            let width = self.widths.entry(cause.chain).or_default();
+            *width += 1;
+            if *width > limit {
+                if *width == limit + 1 {
+                    tracing::warn!(
+                        "`{}` dropped: handlers of one chain, started by `{}`, sent more than \
+                         {limit} events in a frame, so the chain grows each frame \
+                         ([events] chain_limit)",
+                        event.name,
+                        cause.name
+                    );
+                }
+                return;
+            }
         }
         self.queued.push(event);
     }
+
+    /// The chain each of `queued` belongs to: its cause's, or a new one.
+    fn chains_of(&mut self, queued: &[Queued]) -> Vec<u64> {
+        queued
+            .iter()
+            .map(|event| {
+                event.cause.as_ref().map_or_else(
+                    || {
+                        self.chains += 1;
+                        self.chains
+                    },
+                    |cause| cause.chain,
+                )
+            })
+            .collect()
+    }
+
+    /// Mark what is delivered next, so the events its handlers send join its
+    /// chain.
+    fn deliver(&mut self, name: &SmolStr, from: Option<Entity>, chain: u64) {
+        self.delivering = Some(Cause {
+            name: name.clone(),
+            from,
+            chain,
+        });
+    }
 }
 
-/// How deep a chain of events may go, `[events] chain_limit`.
+/// How many events one chain may send in a frame, `[events] chain_limit`.
 fn chain_limit(eng: &Engine) -> u32 {
     crate::settings::get(eng, CHAIN_LIMIT)
         .and_then(|v| v.as_integer())
         .and_then(|n| u32::try_from(n).ok())
-        .unwrap_or(DEFAULT_CHAIN_LIMIT)
+        .unwrap_or_default()
 }
 
 const CHAIN_LIMIT: &str = "events/chain_limit";
-const DEFAULT_CHAIN_LIMIT: u32 = 64;
 
 /// What one [`watch_hearers`] has not yet been told.
 #[derive(Default)]
@@ -711,35 +741,38 @@ fn hearing(
 pub(crate) fn pump_system(eng: &Engine, _dt: f32) {
     // Asked before the state is borrowed: the host keeps its own.
     let stop = eng.script_host().and_then(|host| host.paused());
-    let queued = {
+    let (queued, chains) = {
         let state = eng.resource::<EventState>();
         let mut state = state.borrow_mut();
         state.delivered.clear();
         notice(eng, &mut state, stop);
-        std::mem::take(&mut state.queued)
+        state.widths.clear();
+        let queued = std::mem::take(&mut state.queued);
+        let chains = state.chains_of(&queued);
+        (queued, chains)
     };
     if queued.is_empty() {
         return;
     }
-    own_rows(eng, &queued);
+    own_rows(eng, &queued, &chains);
     // Recorded with no script host too, so `delivered` answers a tool the same.
     let host = eng.script_host();
     sweep(eng);
-    for Queued {
-        name,
-        from,
-        payload,
-        announced,
-        scoped,
-        cause,
-    } in queued
-    {
-        let depth = cause.as_ref().map_or(0, |cause| cause.depth);
-        eng.resource::<EventState>().borrow_mut().delivering = Some(Cause {
-            name: name.clone(),
+    for (
+        Queued {
+            name,
             from,
-            depth: depth + 1,
-        });
+            payload,
+            announced,
+            scoped,
+            cause,
+        },
+        chain,
+    ) in queued.into_iter().zip(chains)
+    {
+        eng.resource::<EventState>()
+            .borrow_mut()
+            .deliver(&name, from, chain);
         rows_deliver(eng, (&name, from), scoped, &payload, cause.as_ref());
         let listeners = hearing(eng, &name, from, announced, scoped);
         let method = format!("on_{name}");
@@ -889,7 +922,8 @@ pub fn install_events_api(m: &mut Module<Engine>) {
     .effect(Effect::Changes);
     m.function(HEARERS, |eng: &Engine, (node,): (NodeId,)| {
         Ok(Value::List(hearers(eng, crate::entity_of(node)?)))
-    });
+    })
+    .effect(Effect::Reads);
     m.function(
         STOP_LISTENING,
         |eng: &Engine, (node, name, from): (NodeId, String, Option<NodeId>)| {

@@ -6,6 +6,9 @@
 id = "n_editor"
 name = "Editor"
 script = { source = "scripts/editor.bs" }
+# What the engine says from no node: the off-frame jobs reporting back, a
+# file reloaded, the debugger, a replay, a paste no field took, the pointer.
+bindings = { rows = [{ event = "emitted:export_event", action = "call", from = "*" }, { event = "emitted:import_event", action = "call", from = "*" }, { event = "emitted:release_event", action = "call", from = "*" }, { event = "emitted:forge_event", action = "call", from = "*" }, { event = "emitted:picture_event", action = "call", from = "*" }, { event = "emitted:event_map_event", action = "call", from = "*" }, { event = "emitted:assets_reloaded", action = "call", from = "*" }, { event = "emitted:files_changed", action = "call", from = "*" }, { event = "emitted:replay_state_changed", action = "call", from = "*" }, { event = "emitted:debugger_stopped", action = "call", from = "*" }, { event = "emitted:debugger_resumed", action = "call", from = "*" }, { event = "emitted:pasted", action = "call", from = "*" }, { event = "emitted:image_pasted", action = "call", from = "*" }, { event = "emitted:pointer_moved", action = "call", from = "*" }, { event = "emitted:pointer_pressed", action = "call", from = "*" }, { event = "emitted:pointer_released", action = "call", from = "*" }, { event = "emitted:pointer_scrolled", action = "call", from = "*" }, { event = "emitted:pointer_gestured", action = "call", from = "*" }, { event = "emitted:files_dropped", action = "call", from = "*" }] }
 
 # The viewport's lines: drawn on the words that what they show moved, and
 # kept until then. See scripts/panels/overlays.bs.
@@ -14,7 +17,7 @@ id = "viewport_lines"
 name = "ViewportLines"
 parent = "n_editor"
 script = { source = "scripts/panels/overlays.bs" }
-bindings = { rows = [{ event = "emitted:camera_moved", action = "call", from = "*" }, { event = "emitted:assets_reloaded", action = "call", from = "*" }] }
+bindings = { rows = [{ event = "emitted:camera_moved", action = "call", from = "*" }, { event = "emitted:assets_reloaded", action = "call", from = "*" }, { event = "emitted:outline_changed", action = "call", from = "/Editor" }, { event = "emitted:inspector_changed", action = "call", from = "/Editor" }, { event = "emitted:stage_changed", action = "call", from = "/Editor" }, { event = "emitted:play_frame", action = "call", from = "/Editor" }, { event = "emitted:timeline_changed", action = "call", from = "/Editor" }, { event = "emitted:recordings_changed", action = "call", from = "/Editor" }, { event = "emitted:plugins_changed", action = "call", from = "/Editor" }, { event = "emitted:chrome_changed", action = "call", from = "/Editor" }] }
 
 [[nodes]]
 id = "shell"
@@ -382,6 +385,7 @@ id = "left_sheet"
 name = "LeftSheet"
 parent = "left"
 script = { source = "scripts/panels/dock.bs" }
+bindings = { rows = [{ event = "emitted:docks_changed", action = "call", from = "/Editor" }] }
 [nodes.widget]
 kind = "panel"
 role = "sheet_dock"
@@ -539,6 +543,7 @@ id = "right_sheet"
 name = "RightSheet"
 parent = "right"
 script = { source = "scripts/panels/dock.bs" }
+bindings = { rows = [{ event = "emitted:docks_changed", action = "call", from = "/Editor" }] }
 [nodes.widget]
 kind = "panel"
 role = "sheet_dock"
@@ -756,6 +761,7 @@ id = "bottom"
 name = "Bottom"
 parent = "centre"
 script = { source = "scripts/panels/dock.bs" }
+bindings = { rows = [{ event = "emitted:docks_changed", action = "call", from = "/Editor" }] }
 [nodes.widget]
 kind = "panel"
 role = "sheet_dock_bottom"
@@ -1707,6 +1713,7 @@ id = "doc_panel"
 name = "DocPanel"
 parent = "stage"
 script = { source = "scripts/panels/events.bs" }
+bindings = { rows = [{ event = "emitted:outline_changed", action = "call", from = "/Editor" }, { event = "emitted:inspector_changed", action = "call", from = "/Editor" }] }
 visible = false
 [nodes.widget]
 kind = "panel"
@@ -1794,6 +1801,7 @@ id = "data_panel"
 name = "DataPanel"
 parent = "stage"
 script = { source = "scripts/panels/datadoc.bs" }
+bindings = { rows = [{ event = "emitted:inspector_changed", action = "call", from = "/Editor" }, { event = "emitted:datadoc_changed", action = "call", from = "/Editor" }] }
 visible = false
 [nodes.widget]
 kind = "panel"
@@ -2317,6 +2325,7 @@ id = "dialogs"
 name = "Dialogs"
 parent = "n_editor"
 script = { source = "scripts/panels/dialogs.bs" }
+bindings = { rows = [{ event = "emitted:plugins_changed", action = "call", from = "/Editor" }, { event = "emitted:outline_changed", action = "call", from = "/Editor" }, { event = "emitted:stage_changed", action = "call", from = "/Editor" }] }
 visible = false
 [nodes.widget]
 kind = "column"

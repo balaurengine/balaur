@@ -61,7 +61,8 @@ pub struct Entry<C: ?Sized> {
     /// The editor's, from a [`Module::editor_only`] module: only a script of
     /// the editor's may call it, and a game's runtime does not have it.
     pub editor: bool,
-    pub effect: Effect,
+    /// What [`Registered::effect`] said; none is taken as [`Effect::Calls`].
+    pub effect: Option<Effect>,
     /// The node it returns is live: never nil, and not freed.
     pub live_result: bool,
     /// It fails on a freed node as well as on nil, called on one.
@@ -77,7 +78,7 @@ impl<C: ?Sized> Default for Entry<C> {
             acts_on: &[],
             doc: None,
             editor: false,
-            effect: Effect::default(),
+            effect: None,
             live_result: false,
             live_receiver: false,
         }
@@ -136,6 +137,23 @@ impl<C: ?Sized> Module<C> {
     pub fn editor_only(mut self) -> Self {
         self.editor = true;
         self
+    }
+
+    /// Every function registered in any module so far whose effect was never
+    /// said, as `module::name`: what a checker would take to run a script.
+    #[must_use]
+    pub fn effects_unsaid(&self) -> Vec<String> {
+        let declared = self.declared.borrow();
+        declared
+            .modules
+            .iter()
+            .flat_map(|(module, entries)| {
+                entries
+                    .iter()
+                    .filter(|(_, entry)| entry.call.is_some() && entry.effect.is_none())
+                    .map(move |(name, _)| format!("{module}::{name}"))
+            })
+            .collect()
     }
 
     fn entry(&self, name: &str, f: impl FnOnce(&mut Entry<C>)) {
@@ -254,7 +272,8 @@ pub struct Registered<'m, 'n, C: ?Sized> {
 impl<C: ?Sized> Registered<'_, '_, C> {
     /// What the function does besides answering; [`Effect::Calls`] unless said.
     pub fn effect(&self, effect: Effect) -> &Self {
-        self.module.entry(self.name, |entry| entry.effect = effect);
+        self.module
+            .entry(self.name, |entry| entry.effect = Some(effect));
         self
     }
 

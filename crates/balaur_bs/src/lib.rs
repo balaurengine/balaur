@@ -194,6 +194,10 @@ pub struct HostApi {
     pub structs: Vec<(String, Vec<(String, Ty)>)>,
 }
 
+/// The reference's effect for a [`library`] function: the checker reads its
+/// body, so it declares none.
+pub const SCRIPT_EFFECT: &str = vocabulary::words::effects::SCRIPT;
+
 /// What a host function does besides answering, for the trap lint: a call
 /// keeps the facts it cannot change.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

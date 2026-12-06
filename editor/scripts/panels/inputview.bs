@@ -7,7 +7,6 @@
 const ACTION: str = "action:";
 
 use editor;
-use signals;
 use words::components;
 use words::dock_fields;
 use words::sides;
@@ -57,8 +56,7 @@ const RINGS: int = 4;
 
 impl Inputview {
     pub fn init() {
-        let source = scene::root().get_node("Editor");
-        self.editor = source.script;
+        self.editor = scene::root().get_node("Editor").script;
         if self.editor == nil {
             log::warn("inputview: the Editor node has no script");
         }
@@ -70,12 +68,6 @@ impl Inputview {
         self.at = At { x: 0.0, y: 0.0 };
         self.factor = 1.0;
         self.press = 0.0;
-        for word in ["pointer_moved", "pointer_pressed", "pointer_released"] {
-            events::listen(self.node, word);
-        }
-        for word in ["inputview_changed", signals::STAGE] {
-            events::listen(self.node, word, source);
-        }
     }
 
     /// The overlay was turned on or off, or the stage it sits under moved.

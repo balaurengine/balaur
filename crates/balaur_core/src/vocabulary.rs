@@ -189,6 +189,18 @@ pub(crate) mod words {
         pub(crate) const NAME: &str = "name";
     }
 
+    /// How a hearer hears an event, in `events::hearers` and `events_delivered`.
+    pub(crate) mod hearing {
+        pub(crate) const HOOK: &str = "hook";
+        pub(crate) const ROW: &str = "row";
+        pub(crate) const LISTEN: &str = "listen";
+        pub(crate) const AWAIT: &str = "await";
+    }
+
+    /// What a binding row's `from` hears every sender with, an event from no
+    /// node too.
+    pub const ANYONE: &str = "*";
+
     pub(crate) mod settings_api {
         pub(crate) const TAGS: &str = "tags";
     }
@@ -244,6 +256,19 @@ pub(crate) mod keys {
     pub(crate) const TIME: &str = "time";
     /// A binding row's sender, for a row that hears another node.
     pub(crate) const FROM: &str = "from";
+    /// The `bindings` component, and a row's keys.
+    pub(crate) const BINDINGS: &str = "bindings";
+    pub(crate) const EVENT: &str = "event";
+    pub(crate) const ACTION: &str = "action";
+    pub(crate) const WHEN: &str = "when";
+    /// An `events::hearers` entry's and an `events_delivered` one's keys.
+    pub(crate) const BY: &str = "by";
+    pub(crate) const HOW: &str = "how";
+    pub(crate) const TO: &str = "to";
+    pub(crate) const PUMP: &str = "pump";
+    pub(crate) const CAUSE: &str = "cause";
+    pub(crate) const CAUSE_FROM: &str = "cause_from";
+    pub(crate) const ANYONE: &str = "anyone";
     pub(crate) const TYPE: &str = "type";
     pub(crate) const VALUE: &str = "value";
     pub(crate) const VARIANTS: &str = "variants";

@@ -107,13 +107,7 @@ pub struct Binding {
     pub from: String,
 }
 
-/// The component's name, and a row's keys.
-pub const BINDINGS: &str = "bindings";
-pub const EVENT: &str = "event";
-pub const ACTION: &str = "action";
-
-/// What a row's `from` hears every sender with, an event from no node too.
-pub const ANYONE: &str = "*";
+pub use crate::vocabulary::words::ANYONE;
 
 impl Binding {
     /// The event's name as a script hears it, `emitted:` off.
@@ -332,9 +326,9 @@ pub fn parse_binding(row: &toml::Value) -> Result<Binding> {
     };
     binding_of(
         [
-            text(EVENT),
-            text("when"),
-            text(ACTION),
+            text(keys::EVENT),
+            text(keys::WHEN),
+            text(keys::ACTION),
             text(words::TARGET),
             text(keys::FROM),
         ],

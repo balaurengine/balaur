@@ -3,7 +3,6 @@
 // moved.
 
 use editor;
-use signals;
 
 pub class Hooks {
     node: Node,
@@ -12,13 +11,9 @@ pub class Hooks {
 
 impl Hooks {
     pub fn init() {
-        let source = scene::root().get_node("Editor");
-        self.editor = source.script;
+        self.editor = scene::root().get_node("Editor").script;
         if self.editor == nil {
             log::warn("hooks: the Editor node has no script");
-        }
-        for word in [signals::CODE_CHANGED, signals::CHROME, signals::OUTLINE] {
-            events::listen(self.node, word, source);
         }
     }
 

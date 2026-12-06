@@ -2,7 +2,6 @@
 // by the Editor when the selection, the file or a setting moved.
 
 use editor;
-use signals;
 
 pub class Import {
     node: Node,
@@ -11,13 +10,9 @@ pub class Import {
 
 impl Import {
     pub fn init() {
-        let source = scene::root().get_node("Editor");
-        self.editor = source.script;
+        self.editor = scene::root().get_node("Editor").script;
         if self.editor == nil {
             log::warn("import: the Editor node has no script");
-        }
-        for word in [signals::ASSETS_CHANGED, signals::OUTLINE] {
-            events::listen(self.node, word, source);
         }
     }
 

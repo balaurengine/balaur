@@ -5,19 +5,7 @@ use super::{
     Cause, DELIVERED, Engine, Entity, EventState, Listener, Queued, SmolStr, Value, count, how,
     row_event,
 };
-
-/// The keys of a [`hearers`] entry and a [`DELIVERED`] one.
-pub(super) mod keys {
-    pub(super) const EVENT: &str = "event";
-    pub(super) const BY: &str = "by";
-    pub(super) const HOW: &str = "how";
-    pub(super) const FROM: &str = "from";
-    pub(super) const TO: &str = "to";
-    pub(super) const PUMP: &str = "pump";
-    pub(super) const CAUSE: &str = "cause";
-    pub(super) const CAUSE_FROM: &str = "cause_from";
-    pub(super) const ANYONE: &str = "anyone";
-}
+use crate::vocabulary::keys;
 
 /// One hearer handed one event.
 pub(super) struct Delivery {
@@ -229,8 +217,11 @@ pub(super) fn say_delivered(eng: &Engine, state: &mut EventState) {
         .map(|((_, from), _)| *from)
         .collect();
     let (anyone, senders) = row_senders(eng, state.rows.get(DELIVERED), DELIVERED);
-    scopes.extend(senders.into_iter().map(Some).chain(anyone.then_some(None)));
-    scopes.dedup();
+    for scope in senders.into_iter().map(Some).chain(anyone.then_some(None)) {
+        if !scopes.contains(&scope) {
+            scopes.push(scope);
+        }
+    }
     let deliveries = std::mem::take(&mut state.deliveries);
     state.recording = !scopes.is_empty();
     if deliveries.is_empty() {
@@ -291,15 +282,21 @@ pub(super) fn say_delivered(eng: &Engine, state: &mut EventState) {
 /// Each emitter's own `emitted:<name>` rows first, the way a node's bindings
 /// run before its script: they need no script to be heard. A core hook's
 /// name keeps its one spelling, so it has no `emitted:` rows.
-pub(super) fn own_rows(eng: &Engine, queued: &[Queued]) {
-    for event in queued {
+pub(super) fn own_rows(eng: &Engine, queued: &[Queued], chains: &[u64]) {
+    for (event, &chain) in queued.iter().zip(chains) {
         if let Some(from) = event.from
             && !event.announced
             && !event.scoped
             && !crate::hooks::BINDABLE.contains(&event.name.as_str())
         {
             let row = format!("{}{}", crate::hooks::EMITTED, event.name);
-            if crate::bindings::fire(eng, from, &row, std::slice::from_ref(&event.payload)) {
+            // What the row's handler sends joins the event's chain.
+            eng.resource::<EventState>()
+                .borrow_mut()
+                .deliver(&event.name, Some(from), chain);
+            let ran = crate::bindings::fire(eng, from, &row, std::slice::from_ref(&event.payload));
+            eng.resource::<EventState>().borrow_mut().delivering = None;
+            if ran {
                 record(
                     eng,
                     (&event.name, Some(from)),

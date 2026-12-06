@@ -6,6 +6,7 @@
 id = "code"
 name = "Code"
 script = { source = "scripts/panels/code.bs" }
+bindings = { rows = [{ event = "emitted:code_changed", action = "call", from = "/Editor" }, { event = "emitted:outline_changed", action = "call", from = "/Editor" }, { event = "emitted:inspector_changed", action = "call", from = "/Editor" }, { event = "emitted:chrome_changed", action = "call", from = "/Editor" }, { event = "emitted:stage_changed", action = "call", from = "/Editor" }, { event = "emitted:docks_changed", action = "call", from = "/Editor" }, { event = "emitted:problems_changed", action = "call", from = "/Editor" }, { event = "emitted:debugger_changed", action = "call", from = "/Editor" }] }
 visible = false
 [nodes.widget]
 kind = "panel"
@@ -149,6 +150,7 @@ id = "hooks"
 name = "Hooks"
 parent = "body"
 script = { source = "scripts/panels/hooks.bs" }
+bindings = { rows = [{ event = "emitted:code_changed", action = "call", from = "/Editor" }, { event = "emitted:chrome_changed", action = "call", from = "/Editor" }, { event = "emitted:outline_changed", action = "call", from = "/Editor" }] }
 [nodes.widget]
 kind = "column"
 role = "layout_hooks"

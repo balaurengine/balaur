@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use balaur_core::attachments::{self, Leads, SceneFacts};
+use balaur_core::bindings::ANYONE;
 use balaur_core::events;
 use balaur_script_bs::{BsHost, NamedCall, Names, Pos};
 
@@ -47,8 +48,6 @@ const EXPECT: &str = "// expect-lint ";
 const LISTEN: &str = "listen";
 const NEXT: &str = "next";
 const INIT: &str = "init";
-/// What a listen or a row hears every sender with.
-const ANYONE: &str = "*";
 /// The node itself, as a path.
 const SELF: &str = ".";
 /// Where a library's files sit, whose own events are its users' to hear.
@@ -396,18 +395,23 @@ fn place(file: &str, pos: Pos, how: &'static str) -> Place {
 }
 
 /// The project's events as a map: who sends and hears each, which handler
-/// sends which, the cycles, and what is wrong in it. No script runs.
+/// sends which, the cycles, and what is wrong in it. No script runs; `extra`
+/// are the modules the project runs with, which declare events of their own.
 ///
 /// # Errors
 /// If the project will not boot.
-pub fn of(project_root: &std::path::Path) -> anyhow::Result<EventMap> {
-    crate::with_host(project_root, &mut [], |engine, host| {
+pub fn of(
+    project_root: &std::path::Path,
+    extra: crate::ExtraPlugins<'_>,
+) -> anyhow::Result<EventMap> {
+    crate::with_host(project_root, extra, |engine, host| {
         Ok(build(engine, host, project_root, None))
     })
 }
 
-/// The project's map, with what is wrong in it. Findings on scripts are kept
-/// for those `checked` names; every scene's are kept.
+/// The project's map, with what is wrong in it, the names nothing announces
+/// among it. Findings on scripts are kept for those `checked` names; every
+/// scene's are kept.
 pub(crate) fn build(
     engine: &balaur_core::Engine,
     host: &BsHost,
@@ -422,6 +426,12 @@ pub(crate) fn build(
     map.cycles = cycles(&map);
     let mut found = findings(&read, &map);
     machines::findings(&read, project_root, &mut found);
+    found.extend(super::event_names::findings(
+        engine,
+        host,
+        project_root,
+        checked,
+    ));
     found.retain(|f| {
         let scene = std::path::Path::new(&f.file)
             .extension()
@@ -904,7 +914,8 @@ fn constant_listen<'a>(call: &'a NamedCall, names: &Names) -> Option<ConstantLis
 }
 
 /// A listen a row could say: on a script one scene node carries. A library's
-/// script is left alone, since the scene carrying it is its user's.
+/// script is left alone, since the scene carrying it is its user's, and so is
+/// a core hook, which a row hears from its own node alone.
 fn listens(read: &Read, found: &mut Vec<Finding>) {
     for (rel, names) in &read.names {
         let carried = read.carried.get(rel).map_or(0, Vec::len);
@@ -912,7 +923,9 @@ fn listens(read: &Read, found: &mut Vec<Finding>) {
             continue;
         }
         for call in &names.calls {
-            let Some(listen) = constant_listen(call, names) else {
+            let Some(listen) = constant_listen(call, names)
+                .filter(|listen| !balaur_core::hooks::BINDABLE.contains(&listen.name))
+            else {
                 continue;
             };
             let row = format!(
@@ -943,7 +956,7 @@ fn cycle_finding(map: &EventMap, cycle: &[String], found: &mut Vec<Finding>) {
         .map(String::as_str)
         .collect();
     let message = format!(
-        "these events go round: {}; a handler that does not stop it runs until `[events] chain_limit` drops one",
+        "these events go round: {}, one link a frame until a handler stops it",
         round.join(" -> ")
     );
     // Said at an emit of the first name in a handler of the one before it.

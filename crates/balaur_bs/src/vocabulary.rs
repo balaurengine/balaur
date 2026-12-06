@@ -10,6 +10,8 @@ pub(crate) mod words {
         pub(crate) const CHANGES: &str = "changes";
         pub(crate) const FREES: &str = "frees";
         pub(crate) const CALLS: &str = "calls";
+        /// A library function written in Balaur Script, whose body the checker reads.
+        pub(crate) const SCRIPT: &str = "script";
     }
     pub(crate) mod builtins {
         pub(crate) const COLOR: &str = "color";

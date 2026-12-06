@@ -306,7 +306,10 @@ pub fn mapped(state: &mut editor::State, event: any) {
         state.lint.map = map;
         let found: [any] = [];
         for finding in util::list_or_empty(map[FINDINGS]) {
-            let message = "{finding[log_fields::MESSAGE]} ({finding[CODE]})";
+            let message = finding[log_fields::MESSAGE].as_str();
+            if finding[CODE] != nil {
+                message = "{message} ({finding[CODE]})";
+            }
             found.push(at(finding[project_fields::FILE].as_str(), finding[layout_fields::LINE].as_int(), WARNING, message));
         }
         state.lint.mapped = found;

@@ -13,11 +13,6 @@ pub class Statemachine {
 impl Statemachine {
     pub fn init() {
         self.editor = scene::root().get_node("Editor").script;
-        // The state a running machine is in moves with play.
-        let graph = self.node.get_node("Body/Graph");
-        for word in [statemachine::LINKED, statemachine::UNLINKED, statemachine::NODE_MOVED, statemachine::NODE_PICKED, statemachine::LINK_PICKED, statemachine::ACTIVATED] {
-            events::listen(self.node, word, graph);
-        }
     }
 
     // The Editor this panel answers to, set in `init`.

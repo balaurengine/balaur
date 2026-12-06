@@ -6,7 +6,7 @@
 id = "panel"
 name = "Weights"
 script = { source = "scripts/panels/weights.bs" }
-bindings = { rows = [{ event = "emitted:docks_changed", action = "call", from = "/Editor" }] }
+bindings = { rows = [{ event = "emitted:docks_changed", action = "call", from = "/Editor" }, { event = "emitted:weights_changed", action = "call", from = "/Editor" }, { event = "emitted:outline_changed", action = "call", from = "/Editor" }, { event = "emitted:inspector_changed", action = "call", from = "/Editor" }] }
 visible = false
 [nodes.widget]
 kind = "column"

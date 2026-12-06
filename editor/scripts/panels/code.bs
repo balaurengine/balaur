@@ -6,7 +6,6 @@ use center;
 use docks;
 use editor;
 use icons;
-use signals;
 use words::command;
 use words::components;
 use words::dock_fields;
@@ -20,22 +19,9 @@ pub class Code {
 
 impl Code {
     pub fn init() {
-        let source = scene::root().get_node("Editor");
-        self.editor = source.script;
+        self.editor = scene::root().get_node("Editor").script;
         self.path = "";
         self.rev = -1;
-        for word in [
-            signals::CODE_CHANGED,
-            signals::OUTLINE,
-            signals::INSPECTOR,
-            signals::CHROME,
-            signals::STAGE,
-            signals::DOCKS,
-            signals::PROBLEMS_CHANGED,
-            signals::DEBUGGER_CHANGED,
-        ] {
-            events::listen(self.node, word, source);
-        }
     }
 
     pub fn on_code_changed(_change: any) {

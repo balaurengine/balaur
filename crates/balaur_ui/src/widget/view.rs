@@ -163,8 +163,8 @@ fn pointed(ui: &mut egui::Ui, dragged: bool, through: bool) -> Vec<Value> {
             let scale = [(k::SCALE, Value::Num(f64::from(scale)))];
             said.push(pointer(vp::PINCH, point, held, scale));
         }
-        // The wheel over the view is the view's, now and as egui spreads it
-        // over the frames after, unless the view leaves it through.
+        // The page scrolls by none of the wheel over the view, nor by what egui
+        // spreads of a turn over the frames after, unless the view leaves it through.
         if !through {
             i.smooth_scroll_delta = egui::Vec2::ZERO;
         }

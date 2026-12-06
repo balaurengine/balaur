@@ -28946,7 +28946,7 @@
         "listener_position": "reads",
         "pan": "external",
         "play": "external",
-        "play_file": "calls",
+        "play_file": "script",
         "seek": "external",
         "set_bus_volume_linear": "external",
         "set_emitter_position": "external",
@@ -29783,9 +29783,9 @@
       },
       "editor": [],
       "effects": {
-        "base64": "calls",
-        "from_base64": "calls",
-        "from_utf8": "calls"
+        "base64": "script",
+        "from_base64": "script",
+        "from_utf8": "script"
       },
       "functions": [
         "base64",
@@ -30013,7 +30013,7 @@
       "editor": [],
       "effects": {
         "emit": "changes",
-        "hearers": "calls",
+        "hearers": "reads",
         "listen": "changes",
         "next": "changes",
         "stop_listening": "changes"
@@ -30207,15 +30207,15 @@
       },
       "editor": [],
       "effects": {
-        "area": "calls",
-        "contains": "calls",
+        "area": "script",
+        "contains": "script",
         "convex_decomposition": "reads",
-        "convex_hull": "calls",
+        "convex_hull": "script",
         "difference": "reads",
         "fill": "reads",
         "intersection": "reads",
-        "is_clockwise": "calls",
-        "segments_intersect": "calls",
+        "is_clockwise": "script",
+        "segments_intersect": "script",
         "symmetric_difference": "reads",
         "triangulate": "reads",
         "union": "reads"
@@ -36197,14 +36197,14 @@
       },
       "editor": [],
       "effects": {
-        "from_arc": "calls",
-        "from_axis_angle": "calls",
-        "from_euler": "calls",
-        "identity": "calls",
-        "inverse": "calls",
-        "mul": "calls",
-        "rotate": "calls",
-        "to_euler": "calls"
+        "from_arc": "script",
+        "from_axis_angle": "script",
+        "from_euler": "script",
+        "identity": "script",
+        "inverse": "script",
+        "mul": "script",
+        "rotate": "script",
+        "to_euler": "script"
       },
       "functions": [
         "from_arc",
@@ -36246,12 +36246,12 @@
       },
       "editor": [],
       "effects": {
-        "at": "calls",
+        "at": "script",
         "float": "external",
         "int": "external",
         "range": "external",
         "seed": "external",
-        "uuid": "calls"
+        "uuid": "script"
       },
       "functions": [
         "at",
@@ -52311,8 +52311,8 @@
       "path": "events/chain_limit",
       "scope": "project",
       "spec": {
-        "default": 64,
-        "help": "How many events deep a chain may go, each sent by a handler of the one before, before the next is dropped with a warning: what ends a cycle no handler guards. `0` lets a chain run for ever, for a script that ticks itself with an event.",
+        "default": 1024,
+        "help": "How many events one chain may send in a frame, a chain being an event and every event its handlers send, theirs and on: past it the rest of the frame's are dropped with a warning. What stops handlers that each send two of what they hear from doubling every frame. A chain one wide, a handler sending one event back, runs on as a script ticking itself does. `0` sets no limit.",
         "min": 0,
         "type": "int"
       }

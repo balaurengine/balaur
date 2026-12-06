@@ -9,7 +9,9 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
-use balaur::{App, AppConfig, Pack};
+#[cfg(not(target_arch = "wasm32"))]
+use balaur::Pack;
+use balaur::{App, AppConfig};
 use clap::{Parser, Subcommand};
 use export_cmd::ExportArgs;
 #[cfg(not(target_arch = "wasm32"))]
@@ -585,6 +587,7 @@ fn dispatch(command: Command) -> Result<()> {
 }
 
 /// `balaur play`: an export pack, windowed, or headless for a frame budget.
+#[cfg(not(target_arch = "wasm32"))]
 fn play_pack(pack: &Path, frames: Option<u64>) -> Result<()> {
     let head = Pack::decode_in_place(&balaur::standalone::map_pack(pack)?)?;
     // A pack in pieces has its tail beside it, on hand from the first frame.

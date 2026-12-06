@@ -20,6 +20,10 @@ pub mod keys {
     /// What a method key hands the method it calls.
     pub const ARGS: &str = "args";
     pub const CHECK: &str = "check";
+    /// The `state_machine` component's machine asset, and the node whose
+    /// script answers its transitions' `check`s.
+    pub const MACHINE: &str = "machine";
+    pub const CHECK_NODE: &str = "check_node";
     pub const CONDITION: &str = "condition";
     pub const DELAY: &str = "delay";
     pub const DURATION: &str = "duration";
@@ -67,6 +71,10 @@ pub mod keys {
 /// The closed sets of words a clip, a machine, a modifier and a script spell,
 /// written once so a parser, a schema and a read-back cannot disagree.
 pub mod words {
+    /// The `animation` call that heads a machine for a state through its
+    /// transitions, which a script spells to reach a state no `auto` one does.
+    pub const TRAVEL: &str = "travel";
+
     /// A clip's `loop_mode`, beside `LINEAR` below.
     pub const NONE: &str = "none";
     pub const PINGPONG: &str = "pingpong";

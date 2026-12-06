@@ -5,6 +5,7 @@
 
 pub(crate) mod geometry;
 mod instances;
+mod pacing;
 mod present;
 mod screenshot;
 mod sync_3d;
@@ -491,33 +492,7 @@ pub async fn run_windowed_async(
     // resource the first frame inserts.
     let window_settings = balaur_core::project::WindowSettings::of(&app.engine);
     let canvas_id = canvas_id.unwrap_or("canvas");
-    let setup = CanvasSetup {
-        canvas_id: canvas_id.to_string(),
-        vsync: window_settings.vsync,
-        samples: present::samples_of(&window_settings),
-        accessible: true,
-        ..CanvasSetup::default()
-    };
-    let phase = boot_cost::window_opening();
-    let mut window =
-        Window::new_with_setup(title, window_settings.width, window_settings.height, setup).await;
-    boot_cost::note_window_opened(&phase);
-    crate::titlebar::apply(window_settings.titlebar);
-    // A lazy UI builds no widgets on an idle frame, so the last pass's shapes
-    // have to be drawn again. kiss3d stopped doing that by default.
-    window.set_ui_retained(true);
-    // Copied for reading back only when a screenshot is due (`screenshot::keep_if_due`).
-    window.set_readback_on_ask(true);
-    if window_settings.mode != balaur_core::project::WindowMode::Windowed {
-        // Seed the state a script's own toggle drives, so `apply_window_config`
-        // puts the window up on the first frame through one path.
-        app.engine.insert_resource(WindowConfig {
-            mode: window_settings.mode,
-            changed: true,
-            ..WindowConfig::default()
-        });
-    }
-    window.set_ime_allowed(true);
+    let mut window = pacing::open_window(&app, title, canvas_id, &window_settings).await;
     let mut f = Frontend::new(&window_settings);
     // `[window] max_fps`: vsync already paces a display running at the tick
     // rate, and this is what caps the loop where it does not.
@@ -539,7 +514,7 @@ pub async fn run_windowed_async(
     let mut announced = false;
     loop {
         if low_processor {
-            sleep_until_owed(&app, &mut window).await;
+            pacing::sleep_until_owed(&app, &mut window).await;
         }
         // A hidden tab gets no animation frame, so `render` would never
         // return, and no timer stands in for one: the loop waits for the tab
@@ -592,78 +567,9 @@ pub async fn run_windowed_async(
         if app.engine.quit_requested() {
             break;
         }
-        cap_frame_rate(budget, last);
+        pacing::cap_frame_rate(budget, last);
     }
     Ok(())
-}
-
-/// Wait out the frames nothing is owed under `[window] low_processor`: no
-/// input, no `balaur_core::wake`, no repaint due, and the simulation at rest
-/// (`balaur_core::rest`). A desktop blocks in the window system; a browser
-/// owns its loop, so a tab awaits a promise a wake, input or the repaint due
-/// settles, or turning hidden, which is the loop's own case.
-#[cfg_attr(
-    not(target_family = "wasm"),
-    allow(clippy::unused_async, reason = "only a tab's wait is awaited")
-)]
-async fn sleep_until_owed(app: &App, window: &mut Window) {
-    // A frame run for a reason of its own: the step after it counts what it started.
-    let owed = || balaur_core::rest::disturb(&app.engine);
-    let repaint = loop {
-        let next = if balaur_core::wake::take() || window.has_unread_ui_input() {
-            balaur_ui::NextFrame::Now
-        } else {
-            balaur_ui::next_frame(&app.engine, window.egui_context())
-        };
-        let wait = match next {
-            balaur_ui::NextFrame::Now => break true,
-            // Simulated time moves only on frames, so a timer counting is owed them.
-            balaur_ui::NextFrame::Sleep(_) if balaur_core::rest::busy(&app.engine) => break false,
-            balaur_ui::NextFrame::Sleep(wait) => wait,
-        };
-        #[cfg(target_family = "wasm")]
-        if crate::hidden_tab::rest(window, wait).await {
-            return owed();
-        }
-        #[cfg(not(target_family = "wasm"))]
-        if window.wait_events(wait) {
-            // The frame about to run serves a wake that came with the input.
-            balaur_core::wake::take();
-            return owed();
-        }
-    };
-    // The renderer last polled before drawing. Input that arrived during that
-    // draw belongs to the step about to run, even if a repaint already woke it.
-    #[cfg(not(target_family = "wasm"))]
-    let repaint = if window.wait_events(Some(std::time::Duration::ZERO)) {
-        balaur_core::wake::take();
-        true
-    } else {
-        repaint
-    };
-    if repaint {
-        owed();
-    }
-}
-
-/// Sleep out whatever is left of the frame's budget.
-///
-/// A browser has no frame to sleep in — the animation frame it is handed is
-/// already paced — so the cap is a native one.
-#[allow(
-    clippy::disallowed_methods,
-    reason = "pacing the loop against a wall clock; nothing the tick reads"
-)]
-fn cap_frame_rate(budget: Option<std::time::Duration>, started: Instant) {
-    #[cfg(not(target_family = "wasm"))]
-    if let Some(budget) = budget
-        && let Some(left) = budget.checked_sub(started.elapsed())
-    {
-        // The frame cap itself: pacing, not a wait on anything.
-        std::thread::sleep(left);
-    }
-    #[cfg(target_family = "wasm")]
-    let _ = (budget, started);
 }
 
 /// Run the app against a hidden window: real GPU rendering, no OS window.

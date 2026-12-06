@@ -788,7 +788,7 @@ script_lints = { type = "list", of = { type = "string" }, host = true, default =
         &parse(
             "settings.events",
             r#"
-chain_limit = { type = "int", default = 64, min = 0, help = "How many events deep a chain may go, each sent by a handler of the one before, before the next is dropped with a warning: what ends a cycle no handler guards. `0` lets a chain run for ever, for a script that ticks itself with an event." }
+chain_limit = { type = "int", default = 1024, min = 0, help = "How many events one chain may send in a frame, a chain being an event and every event its handlers send, theirs and on: past it the rest of the frame's are dropped with a warning. What stops handlers that each send two of what they hear from doubling every frame. A chain one wide, a handler sending one event back, runs on as a script ticking itself does. `0` sets no limit." }
 "#,
         ),
     );

@@ -2,7 +2,7 @@ crates/balaur/src/event_names.rs	copy-per-item	.extend(names.events.iter().map(|
 crates/balaur/src/event_names.rs	copy-per-item	.map(|heard| (scene.clone(), heard)),
 crates/balaur/src/interact.rs	copy-per-item	names.iter().filter(|name| test(name)).cloned().collect()
 crates/balaur/src/lib.rs	copy-per-item	.filter_map(|(name, choice)| Some((name.clone(), choice.config()?.clone())))
-crates/balaur/src/lib.rs	copy-per-item	let checked = checked.iter().cloned().collect();
+crates/balaur/src/check.rs	copy-per-item	let checked = checked.iter().cloned().collect();
 crates/balaur_animation/src/bindings.rs	copy-per-item	Some(Value::Map(pairs)) => pairs.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone()),
 crates/balaur_animation/src/lib.rs	copy-per-item	.map(|held| (*held).clone())
 crates/balaur_animation/src/machine.rs	copy-per-item	..template.clone()

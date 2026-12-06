@@ -3,7 +3,6 @@
 // owns which panels a dock holds and fills its row when asked.
 
 use editor;
-use signals;
 use words::sides;
 
 pub class Dock {
@@ -25,12 +24,10 @@ fn side_of(name: str) -> str {
 impl Dock {
     pub fn init() {
         self.side = side_of(self.node.name());
-        let source = scene::root().get_node("Editor");
-        self.editor = source.script;
+        self.editor = scene::root().get_node("Editor").script;
         if self.editor == nil {
             log::warn("dock: the Editor node has no script");
         }
-        events::listen(self.node, signals::DOCKS, source);
     }
 
     pub fn on_docks_changed(_change: any) {

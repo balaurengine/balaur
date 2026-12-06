@@ -2,7 +2,6 @@
 // move, and hands the Editor a pick to open.
 
 use editor;
-use signals;
 
 const LIST: str = "List";
 const NOTHING: str = "Nothing";
@@ -14,13 +13,9 @@ pub class Problems {
 
 impl Problems {
     pub fn init() {
-        let source = scene::root().get_node("Editor");
-        self.editor = source.script;
+        self.editor = scene::root().get_node("Editor").script;
         if self.editor == nil {
             log::warn("problems: the Editor node has no script");
-        }
-        for word in [signals::PROBLEMS_CHANGED, signals::OUTLINE] {
-            events::listen(self.node, word, source);
         }
     }
 

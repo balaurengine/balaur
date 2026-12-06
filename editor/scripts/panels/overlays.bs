@@ -2,7 +2,6 @@
 // when the document, the selection, the tool, play, the camera or a file moved.
 
 use editor;
-use signals;
 
 pub class Overlays {
     node: Node,
@@ -11,20 +10,7 @@ pub class Overlays {
 
 impl Overlays {
     pub fn init() {
-        let source = scene::root().get_node("Editor");
-        self.editor = source.script;
-        for word in [
-            signals::OUTLINE,
-            signals::INSPECTOR,
-            signals::STAGE,
-            signals::PLAY,
-            signals::TIMELINE,
-            signals::RECORDINGS,
-            signals::PLUGINS_CHANGED,
-            signals::CHROME,
-        ] {
-            events::listen(self.node, word, source);
-        }
+        self.editor = scene::root().get_node("Editor").script;
     }
 
     pub fn on_outline_changed(_change: any) {

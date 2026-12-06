@@ -3,7 +3,6 @@
 // field writes itself, and a vertex's or bone's own button picks it.
 
 use editor;
-use signals;
 
 pub class Weights {
     node: Node,
@@ -12,11 +11,7 @@ pub class Weights {
 
 impl Weights {
     pub fn init() {
-        let source = scene::root().get_node("Editor");
-        self.editor = source.script;
-        for word in ["weights_changed", signals::OUTLINE, signals::INSPECTOR] {
-            events::listen(self.node, word, source);
-        }
+        self.editor = scene::root().get_node("Editor").script;
     }
 
     pub fn on_weights_changed(_change: any) {

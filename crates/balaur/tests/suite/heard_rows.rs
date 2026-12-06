@@ -131,62 +131,97 @@ impl Ear {
         }
     }
     pub fn on_ping(n: any, source: any) {
-        tell("ping {n}");
+        tell("ping");
         events::emit("pong", n.as_int() + 1);
     }
     pub fn on_pong(n: any, source: any) {
-        tell("pong {n}");
+        tell("pong");
         events::emit("ping", n.as_int() + 1);
     }
 }
 "#;
 
-fn with_limit(dir: &tempfile::TempDir, limit: u32) {
-    let manifest = dir.path().join("project.toml");
-    let text = std::fs::read_to_string(&manifest).unwrap();
-    std::fs::write(
-        manifest,
-        format!("{text}\n[events]\nchain_limit = {limit}\n"),
-    )
-    .unwrap();
+/// Each `split` heard sends two more, so the chain doubles every frame.
+const DOUBLING: &str = r#"
+pub class Ear { node: Node, frame: int }
+impl Ear {
+    pub fn update(dt: float) {
+        self.frame += 1;
+        if self.frame == 1 {
+            self.node.emit("split", 0);
+        }
+    }
+    pub fn split_again(n: any, source: any) {
+        tell("s");
+        self.node.emit("split", 0);
+        self.node.emit("split", 0);
+    }
 }
+"#;
 
-#[test]
-fn a_chain_past_its_limit_is_dropped_with_a_warning() {
-    let dir = tempfile::tempdir().unwrap();
-    std::fs::create_dir_all(dir.path().join("scenes")).unwrap();
-    std::fs::write(
-        dir.path().join("project.toml"),
-        "[application]\nname = \"fixture\"\nmain_scene = \"scenes/main.toml\"\n",
-    )
-    .unwrap();
-    with_limit(&dir, 3);
-    std::fs::write(
-        dir.path().join("scenes/main.toml"),
-        "[variables]\nsaid = { type = \"text\", value = \"\" }\n\n[[nodes]]\nid = \"n_ear\"\nname = \"Ear\"\nscript = { source = \"scenes/ear.bs\" }\n",
-    )
-    .unwrap();
-    std::fs::write(dir.path().join("scenes/ear.bs"), format!("{TELL}{VOLLEY}")).unwrap();
+fn app_limited(rows: &str, script: &str, limit: Option<u32>) -> (tempfile::TempDir, balaur::App) {
+    let (dir, _) = app_with(rows, "pub class Ear { node: Node }\n");
+    if let Some(limit) = limit {
+        let manifest = dir.path().join("project.toml");
+        let text = std::fs::read_to_string(&manifest).unwrap();
+        std::fs::write(
+            manifest,
+            format!("{text}\n[events]\nchain_limit = {limit}\n"),
+        )
+        .unwrap();
+    }
+    std::fs::write(dir.path().join("scenes/ear.bs"), format!("{TELL}{script}")).unwrap();
     let mut config = AppConfig::dev(dir.path().to_string_lossy().as_ref());
     config.watch = false;
     let mut app = standard_app(config).unwrap();
     app.load_project().unwrap();
-    balaur_core::logbuf::capture_for_test();
-    run(&mut app, 10);
-    assert_eq!(
-        said(&app),
-        "ping 0;pong 1;ping 2;",
-        "the first three links arrive, the fourth is cut"
-    );
-    let log: Vec<String> = balaur_core::logbuf::heard()
+    (dir, app)
+}
+
+fn dropped_said() -> String {
+    balaur_core::logbuf::heard()
         .into_iter()
         .map(|e| e.message)
-        .collect();
-    let log = log.join("\n");
+        .filter(|m| m.contains("dropped"))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+#[test]
+fn a_chain_one_wide_runs_on_as_a_ticking_script_does() {
+    let (_dir, mut app) = app_limited("", VOLLEY, Some(1));
+    balaur_core::logbuf::capture_for_test();
+    run(&mut app, 200);
+    let links = said(&app).matches(';').count();
+    assert!(links >= 190, "a link a frame, never cut: {links}");
+    assert_eq!(dropped_said(), "");
+}
+
+#[test]
+fn a_chain_that_doubles_each_frame_is_cut_with_a_warning() {
+    let row = r#"{ event = "emitted:split", from = ".", value = "split_again" }"#;
+    let (_dir, mut app) = app_limited(row, DOUBLING, Some(8));
+    balaur_core::logbuf::capture_for_test();
+    run(&mut app, 20);
+    let heard = said(&app).matches(';').count();
+    assert!(heard > 8, "control: the chain ran: {heard}");
+    assert!(heard <= 20 * 8, "at most eight a frame: {heard}");
+    let log = dropped_said();
     assert!(
-        log.contains("`pong` dropped") && log.contains("handler of `ping`"),
+        log.contains("`split` dropped") && log.contains("started by `split`"),
         "{log}"
     );
+}
+
+#[test]
+fn a_node_s_own_row_keeps_what_its_handler_sends_in_the_chain() {
+    let row = r#"{ event = "emitted:split", value = "split_again" }"#;
+    let (_dir, mut app) = app_limited(row, DOUBLING, Some(8));
+    balaur_core::logbuf::capture_for_test();
+    run(&mut app, 20);
+    let heard = said(&app).matches(';').count();
+    assert!(heard > 8 && heard <= 20 * 8, "{heard}");
+    assert!(dropped_said().contains("`split` dropped"));
 }
 
 fn app_with_bell(rows: &str, script: &str) -> (tempfile::TempDir, balaur::App) {

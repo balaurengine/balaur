@@ -5,7 +5,7 @@
 id = "panel"
 name = "Import"
 script = { source = "scripts/panels/import.bs" }
-bindings = { rows = [{ event = "emitted:docks_changed", action = "call", from = "/Editor" }] }
+bindings = { rows = [{ event = "emitted:docks_changed", action = "call", from = "/Editor" }, { event = "emitted:assets_changed", action = "call", from = "/Editor" }, { event = "emitted:outline_changed", action = "call", from = "/Editor" }] }
 visible = false
 [nodes.widget]
 kind = "column"

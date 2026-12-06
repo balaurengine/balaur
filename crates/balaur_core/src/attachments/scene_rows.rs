@@ -140,7 +140,7 @@ pub fn read(file: &str, text: &str) -> Option<SceneFacts> {
                 }
             };
             let rows = node
-                .get(crate::bindings::BINDINGS)
+                .get(crate::vocabulary::keys::BINDINGS)
                 .and_then(|b| b.get(keys::ROWS))
                 .and_then(toml::Value::as_array)
                 .map(|rows| {
@@ -152,8 +152,8 @@ pub fn read(file: &str, text: &str) -> Option<SceneFacts> {
                                 .find(|(n, r, ..)| *n == at && *r == index)
                                 .map_or((0, 0), |(_, _, line, column)| (*line, *column));
                             RowFacts {
-                                event: text_of(row, crate::bindings::EVENT),
-                                action: match text_of(row, crate::bindings::ACTION) {
+                                event: text_of(row, crate::vocabulary::keys::EVENT),
+                                action: match text_of(row, crate::vocabulary::keys::ACTION) {
                                     action if action.is_empty() => {
                                         crate::bindings::Action::Call.word().to_string()
                                     }
@@ -204,7 +204,7 @@ fn row_places(text: &str) -> Vec<(usize, usize, usize, usize)> {
         return out;
     };
     for (at, node) in nodes.iter().enumerate() {
-        let Some(bindings) = node.get(crate::bindings::BINDINGS) else {
+        let Some(bindings) = node.get(crate::vocabulary::keys::BINDINGS) else {
             continue;
         };
         let rows = bindings
@@ -214,7 +214,7 @@ fn row_places(text: &str) -> Vec<(usize, usize, usize, usize)> {
             Some(toml_edit::Item::ArrayOfTables(rows)) => rows
                 .iter()
                 .map(|row| {
-                    row.get(crate::bindings::EVENT)
+                    row.get(crate::vocabulary::keys::EVENT)
                         .and_then(toml_edit::Item::span)
                 })
                 .collect(),
@@ -222,7 +222,7 @@ fn row_places(text: &str) -> Vec<(usize, usize, usize, usize)> {
                 .iter()
                 .map(|row| {
                     row.as_inline_table()
-                        .and_then(|row| row.get(crate::bindings::EVENT))
+                        .and_then(|row| row.get(crate::vocabulary::keys::EVENT))
                         .and_then(toml_edit::Value::span)
                 })
                 .collect(),

@@ -40,7 +40,7 @@ check = "can_open"
 "#;
 
 fn codes(root: &Path) -> Vec<String> {
-    balaur::event_map::of(root)
+    balaur::event_map::of(root, &mut [])
         .unwrap()
         .findings
         .into_iter()

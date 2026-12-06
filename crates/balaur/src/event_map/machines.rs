@@ -5,19 +5,16 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use balaur_animation::machine::{self, AdvanceMode, GROUP_SEPARATOR, Machine};
+use balaur_animation::machine::{self, AdvanceMode, COMPONENT, GROUP_SEPARATOR, Machine};
+use balaur_animation::vocabulary::keys::{CHECK_NODE, MACHINE};
+use balaur_animation::vocabulary::words::TRAVEL;
 use balaur_animation::vocabulary::{keys as k, words as w};
 use balaur_core::attachments::Leads;
 
 use super::{Finding, Read, fits, rule, warning};
 
-/// The component that runs a machine, and the keys of it read here.
-const COMPONENT: &str = "state_machine";
-const MACHINE: &str = "machine";
-const CHECK_NODE: &str = "check_node";
+/// A scene file's list of nodes.
 const NODES: &str = "nodes";
-/// The call that heads for a state through `enabled` transitions.
-const TRAVEL: &str = "travel";
 
 /// One scene node running a machine, and where its `machine` is written.
 struct Run {

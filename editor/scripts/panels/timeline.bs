@@ -3,7 +3,6 @@
 // commands. Keys are picked and dragged from the pointer, in `timeline.bs`.
 
 use editor;
-use signals;
 
 const NO_EDITOR: str = "timeline: no Editor script to answer";
 
@@ -14,11 +13,7 @@ pub class Timeline {
 
 impl Timeline {
     pub fn init() {
-        let source = scene::root().get_node("Editor");
-        self.editor = source.script;
-        for word in [signals::TIMELINE, signals::PLAY, signals::OUTLINE] {
-            events::listen(self.node, word, source);
-        }
+        self.editor = scene::root().get_node("Editor").script;
     }
 
     pub fn on_timeline_changed(_change: any) {

@@ -33,18 +33,21 @@ Three rules hold for all of it:
 ## What is left
 
 The map, rows with `from`, the chain cut, `events_delivered`, the restore's
-change log and the editor's Event map dock are built. `ARCHITECTURE.md` "The
-seam" holds their rules. One step is left.
+change log, the editor's Event map dock and the Problems list's event-name
+warnings are built. `ARCHITECTURE.md` "The seam" holds their rules. One step
+is left.
 
 1. **Polyglot Pirates moves its listens to rows.** `balaur events` flags 40
    of its listens as rows a scene could say. A store's listens name a sender
    only code can reach (`stores::nav().source()`), so they stay. The app
-   moves once it pins an engine with rows that hear, using the same
-   converter the editor's 56 listens went through. Done: `balaur events`
+   moves once it pins an engine with rows that hear. Done: `balaur events`
    flags no `listen-as-row` in the app, and its suites pass.
 
 The Gamend addon keeps its one listen, `log_sink.bs` hearing `logged` on a
-node `service.bs` makes in code.
+node `service.bs` makes in code. The editor keeps three kinds: a plugin
+panel's, on a node made in code; the shell's boxes, found by id at boot; and
+the Editor hearing its own words, whose guard must clear after every panel
+has heard them, which a row delivered before the panels' would not.
 
 ## Not planned
 
@@ -56,4 +59,5 @@ node `service.bs` makes in code.
 - **A drawn graph of the map.** The dock lists it first. A picture is worth
   planning once the list shows what it needs.
 - **A cycle refused at load.** Whether a cycle ends depends on a guard no
-  checker reads, so it is listed, and `[events] chain_limit` cuts the ones that do not end.
+  checker reads, so it is listed. A cycle sends one event a frame, and
+  `[events] chain_limit` cuts one that grows.

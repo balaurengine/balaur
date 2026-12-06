@@ -3,7 +3,6 @@
 // open and empty it.
 
 use editor;
-use signals;
 
 pub class Bonemap {
     node: Node,
@@ -12,11 +11,7 @@ pub class Bonemap {
 
 impl Bonemap {
     pub fn init() {
-        let source = scene::root().get_node("Editor");
-        self.editor = source.script;
-        for word in ["bonemap_changed", signals::OUTLINE] {
-            events::listen(self.node, word, source);
-        }
+        self.editor = scene::root().get_node("Editor").script;
     }
 
     pub fn on_bonemap_changed(_change: any) {

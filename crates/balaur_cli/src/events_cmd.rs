@@ -8,7 +8,7 @@ use balaur::event_map::{EventMap, Place};
 use serde_json::json;
 
 pub(crate) fn print(path: &Path, as_json: bool) -> Result<()> {
-    let map = balaur::event_map::of(path)?;
+    let map = map(path)?;
     if as_json {
         println!("{}", serde_json::to_string_pretty(&to_json(&map))?);
     } else {
@@ -25,6 +25,15 @@ pub(crate) fn print(path: &Path, as_json: bool) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// The project's map, read with this binary's own modules as `balaur check`
+/// reads it: the events they announce are announced.
+pub(crate) fn map(path: &Path) -> Result<EventMap> {
+    balaur::event_map::of(
+        path,
+        &mut crate::own_modules(path, crate::editor_project(None)),
+    )
 }
 
 fn place(p: &Place) -> serde_json::Value {

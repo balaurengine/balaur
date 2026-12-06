@@ -31,7 +31,6 @@ const SET_CONDITION: &str = "set_condition";
 const STOP: &str = "stop";
 const STOP_TWEEN: &str = "stop_tween";
 const TIME: &str = "time";
-const TRAVEL: &str = "travel";
 const TWEEN: &str = "tween";
 
 /// Declare `animation` into a binding group.
@@ -84,7 +83,7 @@ pub fn install_animation_api(m: &mut Module<Engine>) {
 fn install_machine_api(m: &mut Module<Engine>) {
     const MACHINE: &[&str] = &[crate::machine::COMPONENT];
     m.describe(&[
-        (TRAVEL, MACHINE, "", "Head for the named state through the cheapest chain of transitions, each costing its priority and fading as it says; a state no transition reaches is cut to directly."),
+        (crate::vocabulary::words::TRAVEL, MACHINE, "", "Head for the named state through the cheapest chain of transitions, each costing its priority and fading as it says; a state no transition reaches is cut to directly."),
         (JUMP, MACHINE, "", "Cut the state machine to the named state on the next step, with no fade."),
         (SET_CONDITION, MACHINE, "", "Turn on or off a condition that `auto` transitions wait on."),
         (CURRENT_STATE, MACHINE, "(node: node) -> string?", "The state the machine is in, or nil before it has entered one."),
@@ -95,9 +94,12 @@ fn install_machine_api(m: &mut Module<Engine>) {
         "{ from: string, to: string, progress: float }",
         "A state machine's blend: the state it left, the state it entered, and how far the fade has gone, from 0 to 1.",
     )]);
-    m.function(TRAVEL, |eng: &Engine, (node, to): (NodeId, String)| {
-        crate::machine::travel(eng, entity_of(node)?, &to)
-    })
+    m.function(
+        crate::vocabulary::words::TRAVEL,
+        |eng: &Engine, (node, to): (NodeId, String)| {
+            crate::machine::travel(eng, entity_of(node)?, &to)
+        },
+    )
     .effect(Effect::Changes);
     m.function(JUMP, |eng: &Engine, (node, to): (NodeId, String)| {
         crate::machine::jump(eng, entity_of(node)?, &to)

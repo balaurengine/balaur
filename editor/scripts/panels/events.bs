@@ -3,7 +3,6 @@
 // row's own control ran.
 
 use editor;
-use signals;
 
 pub class Events {
     node: Node,
@@ -12,13 +11,9 @@ pub class Events {
 
 impl Events {
     pub fn init() {
-        let source = scene::root().get_node("Editor");
-        self.editor = source.script;
+        self.editor = scene::root().get_node("Editor").script;
         if self.editor == nil {
             log::warn("events: the Editor node has no script");
-        }
-        for word in [signals::OUTLINE, signals::INSPECTOR] {
-            events::listen(self.node, word, source);
         }
     }
 

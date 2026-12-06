@@ -208,12 +208,13 @@ fn script_findings(
     }
 }
 
-/// The warnings about names, over the scripts `checked` and every scene.
+/// The warnings about names, over the scripts `checked` (every one when none
+/// are named) and every scene.
 pub(crate) fn findings(
     engine: &balaur_core::Engine,
     host: &BsHost,
     project_root: &Path,
-    checked: &BTreeSet<String>,
+    checked: Option<&BTreeSet<String>>,
 ) -> Vec<Finding> {
     use balaur_script::ScriptCompiler as _;
     let scripts = project_files(engine, project_root, host.extensions(), false);
@@ -257,8 +258,8 @@ pub(crate) fn findings(
     }
     project.data = data.into_values().collect();
     let mut found = Vec::new();
-    for rel in checked {
-        if let Some(names) = read.get(rel) {
+    for (rel, names) in &read {
+        if checked.is_none_or(|checked| checked.contains(rel)) {
             script_findings(&project, rel, names, &mut found);
         }
     }

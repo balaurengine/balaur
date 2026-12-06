@@ -260,7 +260,7 @@ fn signature(
         ret,
         is_async: false,
         editor: entry.editor,
-        effect: effect(entry.effect),
+        effect: effect(entry.effect.unwrap_or_default()),
         live_result: entry.live_result,
         live_receiver: entry.live_receiver,
     }
@@ -567,8 +567,12 @@ pub(crate) fn reference(api: &HostApi, registry: &Registry) -> Value {
         if f.editor {
             row.editor.push(Value::text(name.as_str()));
         }
-        row.effects
-            .push((name.clone(), Value::text(f.effect.word())));
+        let effect = if written.clone().any(|w| w.signature.key == f.key) {
+            balaur_bs::SCRIPT_EFFECT
+        } else {
+            f.effect.word()
+        };
+        row.effects.push((name.clone(), Value::text(effect)));
         if f.live_result {
             row.live_results.push(Value::text(name.as_str()));
         }

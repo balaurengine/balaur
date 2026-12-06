@@ -289,7 +289,8 @@ EFFECTS_NOTE = (
     "Effect is what a call does besides answering, which `balaur check` keeps "
     "facts across: `reads` and `external` change nothing a script holds, "
     "`draws` changes how nodes look, `changes` writes nodes but frees none, "
-    "`frees` may free nodes, and `calls` may run script code.\n\n"
+    "`frees` may free nodes, and `calls` may run script code. A `script` "
+    "function is written in Balaur Script, and the checker reads its body.\n\n"
 )
 
 

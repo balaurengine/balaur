@@ -6,6 +6,7 @@
 id = "panel"
 name = "Outline"
 script = { source = "scripts/panels/outline.bs" }
+bindings = { rows = [{ event = "emitted:outline_changed", action = "call", from = "/Editor" }, { event = "emitted:inspector_changed", action = "call", from = "/Editor" }, { event = "emitted:docks_changed", action = "call", from = "/Editor" }] }
 visible = false
 [nodes.widget]
 kind = "column"

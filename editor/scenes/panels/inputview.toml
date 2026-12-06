@@ -6,6 +6,7 @@
 id = "view"
 name = "InputView"
 script = { source = "scripts/panels/inputview.bs" }
+bindings = { rows = [{ event = "emitted:pointer_moved", action = "call", from = "*" }, { event = "emitted:pointer_pressed", action = "call", from = "*" }, { event = "emitted:pointer_released", action = "call", from = "*" }, { event = "emitted:inputview_changed", action = "call", from = "/Editor" }, { event = "emitted:stage_changed", action = "call", from = "/Editor" }] }
 visible = false
 [nodes.widget]
 kind = "column"

@@ -2,7 +2,6 @@
 // what they show moved, the document moved, or the stage they sit on did.
 
 use editor;
-use signals;
 
 const NO_EDITOR: str = "dialogs: no Editor script to answer";
 
@@ -13,11 +12,7 @@ pub class Dialogs {
 
 impl Dialogs {
     pub fn init() {
-        let source = scene::root().get_node("Editor");
-        self.editor = source.script;
-        for word in [signals::PLUGINS_CHANGED, signals::OUTLINE, signals::STAGE] {
-            events::listen(self.node, word, source);
-        }
+        self.editor = scene::root().get_node("Editor").script;
     }
 
     pub fn on_plugins_changed(_change: any) {

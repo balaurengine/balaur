@@ -3,7 +3,6 @@
 // A mark's own dot seeks to its tick.
 
 use editor;
-use signals;
 
 pub class Lanes {
     node: Node,
@@ -12,11 +11,7 @@ pub class Lanes {
 
 impl Lanes {
     pub fn init() {
-        let source = scene::root().get_node("Editor");
-        self.editor = source.script;
-        for word in [signals::RECORDINGS, signals::PLAY] {
-            events::listen(self.node, word, source);
-        }
+        self.editor = scene::root().get_node("Editor").script;
     }
 
     // The Editor this panel answers to, set in `init`.

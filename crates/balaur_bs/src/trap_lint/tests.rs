@@ -371,6 +371,23 @@ fn node_reads_preserve_guards_but_unknown_calls_invalidate_them() {
     assert_eq!((found[0].pos.line, found[0].code), (5, OPTIONAL_UNWRAP));
 }
 
+// A library function written in Balaur Script declares no effect: the
+// checker reads its body, so a pure one keeps the guard and the unknown call
+// after it is the control.
+#[test]
+fn a_library_function_the_checker_reads_keeps_guards() {
+    let source = r"extern fn poke();
+pub fn read(map: {str: int}, key: str) -> int {
+    if !map.has(key) { return 0; }
+    if geometry2d::is_clockwise([]) { return 1; }
+    let kept = map[key].unwrap();
+    poke();
+    kept + map[key].unwrap()
+}
+";
+    assert_eq!(findings(source), [(7, OPTIONAL_UNWRAP, false)]);
+}
+
 #[test]
 fn updating_one_local_keeps_guards_about_others() {
     let source = r"pub fn guarded(rows: [int], index: int, total: int) -> int {

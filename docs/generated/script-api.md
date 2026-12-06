@@ -7,7 +7,7 @@ engine rather than the source, so derived constants are included and this
 cannot drift from what scripts actually see. A node's own operations are
 the `node` module's, called on the node: `self.node.add_tag("hit")`.
 
-Effect is what a call does besides answering, which `balaur check` keeps facts across: `reads` and `external` change nothing a script holds, `draws` changes how nodes look, `changes` writes nodes but frees none, `frees` may free nodes, and `calls` may run script code.
+Effect is what a call does besides answering, which `balaur check` keeps facts across: `reads` and `external` change nothing a script holds, `draws` changes how nodes look, `changes` writes nodes but frees none, `frees` may free nodes, and `calls` may run script code. A `script` function is written in Balaur Script, and the checker reads its body.
 
 Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `steam`, are on [their own page](steam-api.md).
 
@@ -190,7 +190,7 @@ Sound playback: `play` starts a node's `sound` component and returns a handle th
 | `is_playing` | `(int) -> bool` | reads |
 | `listener_position` | `() -> Vec3` | reads |
 | `pan` | `(int) -> float?` | external |
-| `play_file` | `(str, audio::PlayFileOptions?) -> Node` | calls |
+| `play_file` | `(str, audio::PlayFileOptions?) -> Node` | script |
 | `set_bus_volume_linear` | `(str, float)` | external |
 | `set_emitter_position` | `(int, Vec3)` | external |
 | `stop_all` | `()` | external |
@@ -328,9 +328,9 @@ Bytes to base64 text and back, and UTF-8 bytes back to text.
 
 | Function | Signature | Effect |
 | --- | --- | --- |
-| `base64` | `([int]) -> str` | calls |
-| `from_base64` | `(str) -> [int]` | calls |
-| `from_utf8` | `([int]) -> str?` | calls |
+| `base64` | `([int]) -> str` | script |
+| `from_base64` | `(str) -> [int]` | script |
+| `from_utf8` | `([int]) -> str?` | script |
 
 ## `engine`
 
@@ -394,7 +394,7 @@ Named events between scripts. A node hears its own events, and after `listen` an
 | Function | Signature | Effect |
 | --- | --- | --- |
 | `emit` | `(str, any)` | changes |
-| `hearers` | `(Node) -> [events::Hearer]` | calls |
+| `hearers` | `(Node) -> [events::Hearer]` | reads |
 | `listen` | `(Node, str, Node?)` | changes |
 | `next` | `(str, Node?) -> int` | changes |
 | `stop_listening` | `(Node, str, Node?)` | changes |
@@ -450,15 +450,15 @@ Polygons on the plane as lists of `Vec2` points in outline order: triangulation,
 
 | Function | Signature | Effect |
 | --- | --- | --- |
-| `area` | `([Vec2]) -> float` | calls |
-| `contains` | `([Vec2], Vec2) -> bool` | calls |
+| `area` | `([Vec2]) -> float` | script |
+| `contains` | `([Vec2], Vec2) -> bool` | script |
 | `convex_decomposition` | `([Vec2], geometry2d::DecompositionOptions?) -> [[Vec2]]` | reads |
-| `convex_hull` | `([Vec2]) -> [Vec2]` | calls |
+| `convex_hull` | `([Vec2]) -> [Vec2]` | script |
 | `difference` | `([Vec2], [Vec2], geometry2d::BooleanOptions?) -> [[[Vec2]]]` | reads |
 | `fill` | `([Vec2]) -> geometry2d::Fill` | reads |
 | `intersection` | `([Vec2], [Vec2], geometry2d::BooleanOptions?) -> [[[Vec2]]]` | reads |
-| `is_clockwise` | `([Vec2]) -> bool` | calls |
-| `segments_intersect` | `(Vec2, Vec2, Vec2, Vec2) -> Vec2?` | calls |
+| `is_clockwise` | `([Vec2]) -> bool` | script |
+| `segments_intersect` | `(Vec2, Vec2, Vec2, Vec2) -> Vec2?` | script |
 | `symmetric_difference` | `([Vec2], [Vec2], geometry2d::BooleanOptions?) -> [[[Vec2]]]` | reads |
 | `triangulate` | `([Vec2]) -> [[int]]` | reads |
 | `union` | `([Vec2], [Vec2], geometry2d::BooleanOptions?) -> [[[Vec2]]]` | reads |
@@ -1054,14 +1054,14 @@ Rotations as quaternions `{ x, y, z, w }`: from an axis and an angle, from one d
 
 | Function | Signature | Effect |
 | --- | --- | --- |
-| `from_arc` | `(Vec3, Vec3) -> quat::Quat` | calls |
-| `from_axis_angle` | `(Vec3, float) -> quat::Quat` | calls |
-| `from_euler` | `(Vec3) -> quat::Quat` | calls |
-| `identity` | `() -> quat::Quat` | calls |
-| `inverse` | `(quat::Quat) -> quat::Quat` | calls |
-| `mul` | `(quat::Quat, quat::Quat) -> quat::Quat` | calls |
-| `rotate` | `(quat::Quat, Vec3) -> Vec3` | calls |
-| `to_euler` | `(quat::Quat) -> Vec3` | calls |
+| `from_arc` | `(Vec3, Vec3) -> quat::Quat` | script |
+| `from_axis_angle` | `(Vec3, float) -> quat::Quat` | script |
+| `from_euler` | `(Vec3) -> quat::Quat` | script |
+| `identity` | `() -> quat::Quat` | script |
+| `inverse` | `(quat::Quat) -> quat::Quat` | script |
+| `mul` | `(quat::Quat, quat::Quat) -> quat::Quat` | script |
+| `rotate` | `(quat::Quat, Vec3) -> Vec3` | script |
+| `to_euler` | `(quat::Quat) -> Vec3` | script |
 
 ## `random`
 
@@ -1069,12 +1069,12 @@ The engine's one deterministic PCG32 stream: the same seed draws the same number
 
 | Function | Signature | Effect |
 | --- | --- | --- |
-| `at` | `(int, int) -> float` | calls |
+| `at` | `(int, int) -> float` | script |
 | `float` | `() -> float` | external |
 | `int` | `(int, int) -> int` | external |
 | `range` | `(float, float) -> float` | external |
 | `seed` | `(int)` | external |
-| `uuid` | `() -> str` | calls |
+| `uuid` | `() -> str` | script |
 
 ## `regex`
 

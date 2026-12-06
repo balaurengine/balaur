@@ -2,7 +2,6 @@
 // by the Editor when the tab, the inspector or the table moved.
 
 use editor;
-use signals;
 
 pub class Datadoc {
     node: Node,
@@ -11,11 +10,7 @@ pub class Datadoc {
 
 impl Datadoc {
     pub fn init() {
-        let source = scene::root().get_node("Editor");
-        self.editor = source.script;
-        for word in [signals::INSPECTOR, "datadoc_changed"] {
-            events::listen(self.node, word, source);
-        }
+        self.editor = scene::root().get_node("Editor").script;
     }
 
     // The Editor this panel answers to, set in `init`.

@@ -437,7 +437,8 @@ impl App {
         let engine = Engine::new();
         insert_core_resources(&engine, &mut config);
         let builtins = std::mem::take(&mut config.builtins);
-        let shell = config.pack.as_ref().map(Pack::shell); // the host keeps the rest
+        // The host keeps the pack; the app reads only its manifest and scenes.
+        let shell = config.pack.as_ref().map(Pack::shell);
         match config.script_backend.take() {
             Some(make) => {
                 engine.set_script_host(make(ScriptSetup {
@@ -470,6 +471,13 @@ impl App {
         for step in &builtins.steps {
             step(&mut app);
         }
+        app.add_core_systems();
+        Ok(app)
+    }
+
+    /// The kernel's own work each frame, in the order a frame needs it.
+    fn add_core_systems(&mut self) {
+        let app = self;
         // Before every plugin's First work, so a subsystem that dispatches
         // incoming traffic there sees the recording rather than the network.
         app.add_system(Stage::First, crate::replay::restore_feed_system);
@@ -543,7 +551,6 @@ impl App {
         });
         app.add_system(Stage::Last, crate::preload::warm_system);
         app.add_arrivals();
-        Ok(app)
     }
 
     /// What arrives after the start: a pack's tail, and files a backend

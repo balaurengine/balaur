@@ -2,7 +2,6 @@
 // builds for the workspace, and hands it a pick.
 
 use editor;
-use signals;
 
 const LIST: str = "List";
 
@@ -13,13 +12,9 @@ pub class Outline {
 
 impl Outline {
     pub fn init() {
-        let source = scene::root().get_node("Editor");
-        self.editor = source.script;
+        self.editor = scene::root().get_node("Editor").script;
         if self.editor == nil {
             log::warn("outline: the Editor node has no script");
-        }
-        for word in [signals::OUTLINE, signals::INSPECTOR, signals::DOCKS] {
-            events::listen(self.node, word, source);
         }
     }
 

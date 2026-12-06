@@ -113,8 +113,9 @@ the Problems list warn on what the map shows is wrong:
 | `machine-state-unreached` | A state no `auto` transition leads to from `start` and no script names to travel or jump to. |
 
 A cycle may be meant, a guarded countdown say. `// expect-lint event-cycle why` on the line above the
-`emit` says so, and silences any of the script's codes the same way. A cycle nothing guards runs until
-`[events] chain_limit`, 64 by default, drops an event with a warning naming it.
+`emit` says so, and silences any of the script's codes the same way. A cycle sends one event a frame, as a
+script ticking itself does. One whose handlers send two of what they hear doubles each frame, until
+`[events] chain_limit`, 1024 a frame by default, drops the rest with a warning.
 
 `event` is a word only where an item starts. Anywhere else it is a name like any other.
 

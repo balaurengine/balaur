@@ -2,7 +2,6 @@
 // filtered by its own search, and tells the Editor a new pick.
 
 use editor;
-use signals;
 
 const NO_EDITOR: str = "docs: no Editor script to answer";
 
@@ -15,11 +14,7 @@ pub class Docs {
 impl Docs {
     pub fn init() {
         self.query = "";
-        let source = scene::root().get_node("Editor");
-        self.editor = source.script;
-        for word in ["docs_changed", signals::OUTLINE] {
-            events::listen(self.node, word, source);
-        }
+        self.editor = scene::root().get_node("Editor").script;
     }
 
     pub fn on_docs_changed(_change: any) {
