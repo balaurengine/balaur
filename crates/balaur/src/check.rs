@@ -1,8 +1,9 @@
 //! `balaur check`: what a project's scenes refuse, each script's errors and
 //! lints compiled through a booted host, and the names its events go by.
 
-#[cfg(not(feature = "bs-backend"))]
+#[cfg(all(not(feature = "bs-backend"), feature = "compile"))]
 use crate::NoScripts;
+#[cfg(feature = "compile")]
 use crate::{ExtraPlugins, Result, text_of, with_host};
 #[cfg(all(feature = "bs-backend", feature = "compile"))]
 use crate::{event_map, event_names};
@@ -83,6 +84,7 @@ pub fn check_project_using(
     check_project_with_options(project_root, extra, CheckOptions::default())
 }
 
+#[cfg(feature = "compile")]
 #[derive(Clone, Copy, Default)]
 pub struct CheckOptions {
     pub audit_scripts: bool,
