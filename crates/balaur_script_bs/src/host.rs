@@ -614,6 +614,23 @@ impl BsHost {
     }
 
     #[cfg(feature = "compile")]
+    /// The files `source`, the script at `rel`, links in, near or far, by
+    /// key: every module linked whole into one program, as an export links
+    /// it.
+    ///
+    /// # Errors
+    /// A file that does not parse, a `use` that finds no file, or one file
+    /// that names two modules alike.
+    pub fn linked(&self, rel: &str, source: &str) -> Result<Vec<String>, balaur_bs::Error> {
+        let options = Options {
+            modules: Some(self.modules()),
+            path: key_of(rel),
+            ..Options::default()
+        };
+        balaur_bs::uses(source, &options)
+    }
+
+    #[cfg(feature = "compile")]
     /// What the file's own functions should say otherwise, though they compile.
     pub fn lints(&self, rel: &str, source: &str) -> Vec<balaur_bs::Error> {
         balaur_bs::lints(source, &self.check_options(&key_of(rel)))

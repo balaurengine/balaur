@@ -120,11 +120,12 @@ pub fn check_project_with_options(
                 ));
                 continue;
             };
-            found.extend(check_script(host, &rel, &source));
+            let errors = check_script(host, &rel, &source);
+            let used = linked(host, &rel, &source, errors.is_empty(), &mut found);
+            found.extend(errors);
             found.extend(ignored_uses(host, &ignored, &rel, &source));
             // Each file once, however many scripts link it. One from outside
             // the project, a dependency's, is not this project's to reword.
-            let used = host.uses(&rel, &source).unwrap_or_default();
             for file in std::iter::once(rel.clone()).chain(used) {
                 if linted.insert(file.clone())
                     && let Some(text) = text_of(&project_root.join(&file))
@@ -139,9 +140,11 @@ pub fn check_project_with_options(
             if linted.insert(rel.clone())
                 && let Some(source) = text_of(&project_root.join(&rel))
             {
-                found.extend(check_module(host, &rel, &source));
+                let errors = check_module(host, &rel, &source);
+                let used = linked(host, &rel, &source, errors.is_empty(), &mut found);
+                found.extend(errors);
                 found.extend(lint_script(host, &rel, &source, &rules));
-                waiting.extend(host.uses(&rel, &source).unwrap_or_default());
+                waiting.extend(used);
             }
         }
         found.extend(name_findings(engine, host, project_root, &linted));
@@ -321,6 +324,34 @@ fn check_script(host: &balaur_script_bs::BsHost, rel: &str, source: &str) -> Vec
 
 #[cfg(all(not(feature = "bs-backend"), feature = "compile"))]
 fn check_script(host: &NoScripts, _: &str, _: &str) -> Vec<Finding> {
+    match *host {}
+}
+
+/// The files the script at `rel` links in, near or far, linked as an export
+/// links them, whole: what the export refuses is an error here too, unless
+/// `rel` already has one.
+#[cfg(all(feature = "bs-backend", feature = "compile"))]
+fn linked(
+    host: &balaur_script_bs::BsHost,
+    rel: &str,
+    source: &str,
+    say: bool,
+    found: &mut Vec<Finding>,
+) -> Vec<String> {
+    match host.linked(rel, source) {
+        Ok(files) => files,
+        Err(e) => {
+            if say {
+                let (line, column) = (e.pos.line as usize, e.pos.col as usize);
+                found.push(Finding::error(rel, line, column, e.msg));
+            }
+            Vec::new()
+        }
+    }
+}
+
+#[cfg(all(not(feature = "bs-backend"), feature = "compile"))]
+fn linked(host: &NoScripts, _: &str, _: &str, _: bool, _: &mut Vec<Finding>) -> Vec<String> {
     match *host {}
 }
 

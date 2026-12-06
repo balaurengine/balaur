@@ -144,7 +144,13 @@ pub fn names(src: &str, options: &Options) -> Result<Names, Error> {
             options.parsed.as_ref(),
         )?;
     }
-    found.modules.clone_from(&prog.linked);
+    // A module linked under its folder too, another having its name, still
+    // goes by its own.
+    found.modules = prog
+        .linked
+        .iter()
+        .map(|m| m.rsplit('/').next().unwrap_or(m).to_string())
+        .collect();
     found.declared_methods = prog
         .fns
         .iter()

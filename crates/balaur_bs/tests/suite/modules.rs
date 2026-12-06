@@ -462,3 +462,96 @@ fn a_use_group_says_which_of_its_files_is_missing_or_unused() {
         ]
     );
 }
+
+// Two files called `card.bs`: the game's, under `scripts/parts/`, and an
+// addon's, which the addon's own `deck.bs` beside it uses.
+const GAME_CARD: &str = r#"
+pub struct Card { pub title: str }
+pub const KIND: str = "game";
+pub fn make(title: str) -> Card { Card { title: title } }
+"#;
+
+const ADDON_CARD: &str = r#"
+pub struct Card { pub id: int, pub name: str }
+pub enum Suit { Hearts, Spades }
+pub const KIND: str = "addon";
+pub fn make(id: int) -> Card { Card { id: id, name: "n{id}" } }
+pub fn suit(id: int) -> Suit { if id > 1 { Suit::Spades } else { Suit::Hearts } }
+"#;
+
+const DECK: &str = r#"
+use card;
+pub fn top() -> card::Card { card::make(2) }
+pub fn label() -> str {
+    let c = top();
+    let s = match card::suit(c.id) { card::Suit::Spades => "spades", card::Suit::Hearts => "hearts" };
+    "{card::KIND} {c.name} {s}"
+}
+"#;
+
+const DEALT: &str = r#"
+use addons::sdk::models::deck;
+use parts::card;
+pub fn shown() -> str { "{card::KIND} {card::make("a").title} {deck::label()} {deck::top().name}" }
+"#;
+
+const CARDS: [(&str, &str); 3] = [
+    ("scripts/parts/card.bs", GAME_CARD),
+    ("addons/sdk/models/card.bs", ADDON_CARD),
+    ("addons/sdk/models/deck.bs", DECK),
+];
+
+#[test]
+fn two_files_may_each_call_a_different_module_by_one_name() {
+    let c = compile(DEALT, &options(&CARDS)).unwrap_or_else(|e| panic!("{e}"));
+    let mut uses = c.meta.uses.clone();
+    uses.sort();
+    assert_eq!(
+        uses,
+        [
+            "addons/sdk/models/card.bs",
+            "addons/sdk/models/deck.bs",
+            "scripts/parts/card.bs"
+        ]
+    );
+    let mut rt = Runtime::new(&c, HostFns::default(), Limits::default()).unwrap();
+    assert_eq!(
+        rt.call("shown", &[]),
+        Ok(Value::Str("game a addon n2 spades n2".into()))
+    );
+    assert_eq!(rt.live(), 0);
+    // Declarations only, as a unit links them, and the files it names.
+    let unit = Options {
+        unit: true,
+        ..options(&CARDS)
+    };
+    compile(DEALT, &unit).unwrap_or_else(|e| panic!("{e}"));
+    assert!(balaur_bs::uses(DEALT, &options(&CARDS)).is_ok());
+}
+
+#[test]
+fn one_file_may_not_call_two_modules_by_one_name() {
+    let mut files = CARDS.to_vec();
+    files.push(("scripts/card.bs", GAME_CARD));
+    let e = error(
+        "use parts::card;\nuse card;\npub fn f() -> int { 1 }",
+        &files,
+    );
+    assert!(
+        e.contains("2:5: `card` names both `scripts/parts/card.bs` and `scripts/card.bs`"),
+        "{e}"
+    );
+    // A module that does is named, as the file it is.
+    files.push((
+        "addons/sdk/models/both.bs",
+        "use card;\nuse scripts::card;\npub fn f() -> int { 1 }",
+    ));
+    let e = error(
+        "use addons::sdk::models::both;\npub fn g() -> int { both::f() }",
+        &files,
+    );
+    assert!(
+        e.contains("in addons/sdk/models/both.bs: `card` names both"),
+        "{e}"
+    );
+}

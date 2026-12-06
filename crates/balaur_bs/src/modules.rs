@@ -246,9 +246,12 @@ pub(crate) fn link(
         out: Program::default(),
         deferred: vec![],
         typed_only: false,
+        names: HashMap::new(),
+        taken: HashSet::new(),
     };
     let uses = std::mem::take(&mut root.uses);
-    let own = linked.visit(from, &uses)?;
+    let (own, bound) = linked.visit(from, &uses)?;
+    requalify(root, &bound);
     if !own.is_empty() {
         unalias(root, &own, &linked.made);
     }
@@ -267,7 +270,7 @@ pub(crate) fn link(
         }
         for d in next {
             linked.typed_only = true;
-            linked.add(&d.name, d.key, None, d.pos)?;
+            linked.add(&d.name, d.key, d.source.as_deref())?;
             linked.typed_only = false;
         }
     }
@@ -314,14 +317,23 @@ struct Linker<'a> {
     /// Linking a module only for its types: its structs, their methods and
     /// its constants, all that a file that does not `use` it can reach of it.
     typed_only: bool,
+    /// The name each module file's items take in the linked program, by key:
+    /// the name its `use` writes, unless another file already took that one.
+    names: HashMap<String, String>,
+    taken: HashSet<String>,
 }
+
+/// What one file calls a module, and the name the module's items take in the
+/// linked program, where the two differ.
+type Bound = Vec<(String, String)>;
 
 /// A module a linked module uses, found but not linked.
 #[derive(Clone)]
 struct Deferred {
     name: String,
     key: String,
-    pos: Pos,
+    /// Its source, where no [`Parsed`] keeps its declarations.
+    source: Option<String>,
 }
 
 fn in_file(e: &Error, key: &str) -> Error {
@@ -332,27 +344,122 @@ fn in_file(e: &Error, key: &str) -> Error {
 }
 
 impl Linker<'_> {
-    // Links what `from` uses; answers the names `from` calls the root file by.
-    fn visit(&mut self, from: &str, uses: &[(String, Pos)]) -> Result<Vec<String>, Error> {
+    // Links what `from` uses; answers the names `from` calls the root file
+    // by, and the modules it names otherwise than they are linked. A name is
+    // the file's own: two files may each call a different module `util`, but
+    // one file may not call two modules by one name.
+    fn visit(&mut self, from: &str, uses: &[(String, Pos)]) -> Result<(Vec<String>, Bound), Error> {
         let mut aliases = vec![];
+        let mut found: Vec<(String, String, Option<String>)> = vec![];
         for (path, pos) in uses {
             let name = path.rsplit("::").next().unwrap_or(path).to_string();
             let Some((key, source)) = self.find(from, path) else {
                 let file = path.replace("::", "/");
-                return Err(Error {
-                    pos: *pos,
-                    msg: format!("no module `{path}`: no `{file}.bs` beside this file or above it"),
-                });
+                return Err(self.in_from(
+                    from,
+                    Error {
+                        pos: *pos,
+                        msg: format!(
+                            "no module `{path}`: no `{file}.bs` beside this file or above it"
+                        ),
+                    },
+                ));
             };
+            let other = (aliases.contains(&name))
+                .then_some(self.root.as_str())
+                .or_else(|| {
+                    found
+                        .iter()
+                        .find(|(n, ..)| *n == name)
+                        .map(|(_, k, ..)| k.as_str())
+                });
+            if let Some(other) = other.filter(|other| **other != key) {
+                return Err(self.in_from(
+                    from,
+                    Error {
+                        pos: *pos,
+                        msg: format!("`{name}` names both `{other}` and `{key}`"),
+                    },
+                ));
+            }
             if key == self.root {
                 if !aliases.contains(&name) {
                     aliases.push(name);
                 }
                 continue;
             }
-            self.add(&name, key, source.as_deref(), *pos)?;
+            // Its functions would take the names of the prelude's.
+            if crate::prelude::is_method(&format!("{name}::")) {
+                return Err(self.in_from(
+                    from,
+                    Error {
+                        pos: *pos,
+                        msg: format!("`{name}` is a built-in type: give the module another name"),
+                    },
+                ));
+            }
+            if crate::prelude::is_called(&format!("{name}::")) {
+                return Err(self.in_from(
+                    from,
+                    Error {
+                        pos: *pos,
+                        msg: format!(
+                            "`{name}` is a module of the prelude: give the module another name"
+                        ),
+                    },
+                ));
+            }
+            if !found.iter().any(|(_, k, ..)| *k == key) {
+                found.push((name, key, source));
+            }
         }
-        Ok(aliases)
+        // Every name this file writes is settled before any module it uses
+        // is read, so the file's own modules keep the names it gives them.
+        let mut bound = vec![];
+        for (name, key, ..) in &found {
+            let linked = self.name_for(key, name);
+            if linked != *name {
+                bound.push((name.clone(), linked));
+            }
+        }
+        for (_, key, source) in found {
+            let linked = self.names[&key].clone();
+            self.add(&linked, key, source.as_deref())?;
+        }
+        Ok((aliases, bound))
+    }
+
+    // An error in a module's `use`, said of that module's file.
+    fn in_from(&self, from: &str, e: Error) -> Error {
+        if from == self.root {
+            e
+        } else {
+            in_file(&e, from)
+        }
+    }
+
+    // The name the module at `key`, which a file calls `name`, is linked
+    // under: `name` when no other module took it, else its folder and name,
+    // which no script can write.
+    fn name_for(&mut self, key: &str, name: &str) -> String {
+        if let Some(linked) = self.names.get(key) {
+            return linked.clone();
+        }
+        let stem = key.strip_suffix(".bs").unwrap_or(key);
+        let mut linked = name.to_string();
+        let mut folders = stem.rsplit('/').skip(1);
+        let mut n = 1;
+        while self.taken.contains(&linked) {
+            linked = if let Some(folder) = folders.next() {
+                format!("{folder}/{linked}")
+            } else {
+                n += 1;
+                format!("{stem}#{n}")
+            };
+        }
+        self.taken.insert(linked.clone());
+        self.names.insert(key.to_string(), linked.clone());
+        linked
     }
 
     // Where `path`, used in `from`, leads, and the file's source when it was
@@ -398,46 +505,12 @@ impl Linker<'_> {
         }
     }
 
-    // Links the module at `key`, used as `name`, unless it is already.
-    fn add(
-        &mut self,
-        name: &str,
-        key: String,
-        source: Option<&str>,
-        pos: Pos,
-    ) -> Result<(), Error> {
+    // Links the module at `key` under `name`, unless it is already.
+    fn add(&mut self, name: &str, key: String, source: Option<&str>) -> Result<(), Error> {
         let name = name.to_string();
-        // Its functions would take the names of the prelude's.
-        if crate::prelude::is_method(&format!("{name}::")) {
-            return Err(Error {
-                pos,
-                msg: format!("`{name}` is a built-in type: give the module another name"),
-            });
-        }
-        if crate::prelude::is_called(&format!("{name}::")) {
-            return Err(Error {
-                pos,
-                msg: format!("`{name}` is a module of the prelude: give the module another name"),
-            });
-        }
-        {
-            let seen = self.stack.iter().chain(&self.done);
-            if let Some((_, other)) = seen.clone().find(|(k, _)| *k == key) {
-                if *other != name {
-                    return Err(Error {
-                        pos,
-                        msg: format!("`{key}` is used as both `{other}` and `{name}`"),
-                    });
-                }
-                // Being linked by a visit further out, or linked already.
-                return Ok(());
-            }
-            if let Some((other, _)) = seen.into_iter().find(|(_, n)| *n == name) {
-                return Err(Error {
-                    pos,
-                    msg: format!("`{name}` names both `{other}` and `{key}`"),
-                });
-            }
+        // Being linked by a visit further out, or linked already.
+        if self.stack.iter().chain(&self.done).any(|(k, _)| *k == key) {
+            return Ok(());
         }
         {
             let mut m = self.program(&key, source)?;
@@ -451,14 +524,15 @@ impl Linker<'_> {
                 m.externs.clear();
             }
             let inner = std::mem::take(&mut m.uses);
-            let calls_root = if self.bodies {
+            let (calls_root, bound) = if self.bodies {
                 self.stack.push((key.clone(), name.clone()));
-                let calls = self.visit(&key, &inner)?;
+                let visited = self.visit(&key, &inner)?;
                 self.stack.pop();
-                calls
+                visited
             } else {
                 self.defer(&key, &inner)
             };
+            requalify(&mut m, &bound);
             prefix(&mut m, &name, &key);
             // Only in the files that use the root: another's `events::listen`
             // is the engine's even when the root is `events.bs`.
@@ -481,28 +555,39 @@ impl Linker<'_> {
     }
 
     // A module's uses, for a unit: kept for later, but for the names the
-    // module calls the root file by, which it answers.
-    fn defer(&mut self, from: &str, uses: &[(String, Pos)]) -> Vec<String> {
+    // module calls the root file by, and the modules it names otherwise than
+    // they are linked, which it answers.
+    fn defer(&mut self, from: &str, uses: &[(String, Pos)]) -> (Vec<String>, Bound) {
         let mut aliases = vec![];
-        for (path, pos) in uses {
+        let mut bound = vec![];
+        for (path, _) in uses {
             let name = path.rsplit("::").next().unwrap_or(path).to_string();
             // One the module cannot find, or read, is its own unit's error.
-            let Some((key, None)) = self.find(from, path) else {
+            let Some((key, source)) = self.find(from, path) else {
                 continue;
             };
+            if source.is_some() && self.parsed.is_some() {
+                continue;
+            }
             if key == self.root {
                 if !aliases.contains(&name) {
                     aliases.push(name);
                 }
-            } else if !self.deferred.iter().any(|d| d.key == key) {
+                continue;
+            }
+            let linked = self.name_for(&key, &name);
+            if linked != name && !bound.iter().any(|(n, _)| *n == name) {
+                bound.push((name, linked.clone()));
+            }
+            if !self.deferred.iter().any(|d| d.key == key) {
                 self.deferred.push(Deferred {
-                    name,
+                    name: linked,
                     key,
-                    pos: *pos,
+                    source,
                 });
             }
         }
-        aliases
+        (aliases, bound)
     }
 
     // The module names the linked declarations' types are prefixed with.
@@ -625,6 +710,38 @@ impl Rename for Names {
     }
 }
 
+/// A file's names for the modules it uses, as they are linked: `util::f`
+/// in a file whose `util` is linked as `ui/util` is `ui/util::f`.
+struct Requalify<'a>(&'a [(String, String)]);
+
+impl Requalify<'_> {
+    fn linked(&self, n: &str) -> Option<String> {
+        let (module, item) = n.split_once("::")?;
+        self.0
+            .iter()
+            .find(|(name, _)| name == module)
+            .map(|(_, linked)| format!("{linked}::{item}"))
+    }
+}
+
+impl Rename for Requalify<'_> {
+    fn func(&self, n: &str) -> Option<String> {
+        self.linked(n)
+    }
+    fn value(&self, n: &str) -> Option<String> {
+        self.linked(n)
+    }
+    fn strukt(&self, n: &str) -> Option<String> {
+        self.linked(n)
+    }
+}
+
+fn requalify(prog: &mut Program, bound: &[(String, String)]) {
+    if !bound.is_empty() {
+        rename_all(prog, &Requalify(bound));
+    }
+}
+
 /// What a root function or constant is called from a module, a name no
 /// script writes, so no local of the same name can stand in front of it.
 pub(crate) const ROOT: &str = "#root";
@@ -680,7 +797,11 @@ impl Rename for Unalias<'_> {
 }
 
 fn unalias(prog: &mut Program, aliases: &[String], made: &Made) {
-    let names = Unalias(aliases, made);
+    rename_all(prog, &Unalias(aliases, made));
+}
+
+// Every name a program writes outside its own declarations' names.
+fn rename_all(prog: &mut Program, names: &dyn Rename) {
     for e in &mut prog.enums {
         for v in &mut e.variants {
             for (_, t) in &mut v.fields {
@@ -692,12 +813,12 @@ fn unalias(prog: &mut Program, aliases: &[String], made: &Made) {
         for f in fields {
             names.ty(&mut f.ty);
             if let Some(d) = &mut f.default {
-                expr(&names, &mut vec![], d);
+                expr(names, &mut vec![], d);
             }
         }
     }
     for (_, e) in &mut prog.consts {
-        expr(&names, &mut vec![], e);
+        expr(names, &mut vec![], e);
     }
     for f in &mut prog.fns {
         let mut scope: Vec<String> = f.params.iter().map(|p| p.name.clone()).collect();
@@ -705,7 +826,7 @@ fn unalias(prog: &mut Program, aliases: &[String], made: &Made) {
             names.ty(&mut p.ty);
         }
         names.ty(&mut f.ret);
-        block(&names, &mut scope, &mut f.body);
+        block(names, &mut scope, &mut f.body);
     }
 }
 

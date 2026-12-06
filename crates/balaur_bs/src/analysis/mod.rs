@@ -385,7 +385,8 @@ fn names(scope: &types::Scope<'_>, host: &HostApi) -> Vec<Completion> {
     {
         add(&f.name, Kind::Function, fn_signature(f));
     }
-    for m in &scope.prog.linked {
+    // One linked under its folder is another file's name for it.
+    for m in scope.prog.linked.iter().filter(|m| !m.contains('/')) {
         add(m, Kind::Module, format!("module {m}"));
     }
     for x in &scope.prog.externs {

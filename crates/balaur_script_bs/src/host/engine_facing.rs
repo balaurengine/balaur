@@ -66,13 +66,8 @@ impl ScriptCompiler for BsHost {
 
     #[cfg(feature = "compile")]
     fn uses(&self, rel: &str, source: &str) -> Result<Vec<String>> {
-        let key = key_of(rel);
-        let options = Options {
-            modules: Some(self.modules()),
-            path: key.clone(),
-            ..Options::default()
-        };
-        balaur_bs::uses(source, &options).map_err(|e| anyhow!("{key}:{e}"))
+        self.linked(rel, source)
+            .map_err(|e| anyhow!("{}:{e}", key_of(rel)))
     }
 
     #[cfg(not(feature = "compile"))]

@@ -112,6 +112,7 @@ on_every_engine!(
     a_unit_leaves_out_what_another_unit_declares_optional,
     a_unit_is_made_only_when_it_is_first_called,
     a_unit_reads_a_deeper_module_only_for_the_types_it_meets,
+    units_of_two_files_each_call_a_different_module_by_one_name,
     a_script_calls_another_script_of_its_instance_as_its_class,
     a_function_a_field_holds_still_answers_after_a_reload,
     a_held_function_the_new_code_dropped_holds_none_after_a_reload,
@@ -552,6 +553,41 @@ fn a_unit_reads_a_deeper_module_only_for_the_types_it_meets(engine: EngineKind) 
     assert_eq!(units.linked.len(), 3);
     let mut rt = runtime(&units, engine);
     assert_eq!(rt.call("width", &[]), Ok(Value::Float(12.0)), "{engine:?}");
+}
+
+// The game's `card` and an addon's, each the module its own files call
+// `card`: the deeper one read for the type `deck` hands back.
+fn units_of_two_files_each_call_a_different_module_by_one_name(engine: EngineKind) {
+    let main = "use deck;\nuse parts::card;\n\
+                pub fn shown() -> str { \"{card::make(\"a\").title} {deck::top().name} {deck::name()}\" }";
+    let files = [
+        ("scripts/main.bs", main),
+        (
+            "scripts/parts/card.bs",
+            "pub struct Card { pub title: str }\npub fn make(t: str) -> Card { Card { title: t } }",
+        ),
+        (
+            "scripts/deck.bs",
+            "use addons::sdk::card;\npub fn top() -> card::Card { card::make(2) }\n\
+             pub fn name() -> str { top().name }",
+        ),
+        (
+            "addons/sdk/card.bs",
+            "pub struct Card { pub id: int, pub name: str }\n\
+             pub fn make(id: int) -> Card { Card { id: id, name: \"n{id}\" } }",
+        ),
+    ];
+    let units = linked("scripts/main.bs", &files);
+    assert_eq!(units.linked.len(), 3);
+    let mut rt = runtime(&units, engine);
+    assert_eq!(
+        rt.call("shown", &[]),
+        Ok(Value::Str("a n2 n2".into())),
+        "{engine:?}"
+    );
+    let whole = whole("scripts/main.bs", &files);
+    let mut rt = Runtime::new(&whole, HostFns::default(), Limits::default()).unwrap();
+    assert_eq!(rt.call("shown", &[]), Ok(Value::Str("a n2 n2".into())));
 }
 
 #[test]

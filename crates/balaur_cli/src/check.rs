@@ -576,6 +576,84 @@ script = { source = \"editor/tool.bs\" }
         assert_eq!(errors, ["scripts/helper.bs"], "{found:?}");
     }
 
+    const DEALT: &str = "use addons::sdk::models::deck;
+use parts::card;
+
+pub class Dealt {
+    node: Node,
+    shown: str,
+}
+
+impl Dealt {
+    pub fn init() {
+        self.shown = \"{card::make(\\\"a\\\").title} {deck::top().name}\";
+    }
+}
+";
+
+    /// A game whose scene script calls the game's `scripts/parts/card.bs`
+    /// `card`, and an addon's `deck.bs` that calls the addon's own `card.bs`
+    /// `card`; with `deep`, a module of the addon calls two modules `card`.
+    fn dealing(dir: &Path, deep: bool) {
+        let both = "use card;\nuse scripts::parts::card;\npub fn n() -> int {\n    1\n}\n";
+        let deck = if deep {
+            "use card;\nuse both;\npub fn top() -> card::Card {\n    card::make(both::n())\n}\n"
+        } else {
+            "use card;\npub fn top() -> card::Card {\n    card::make(2)\n}\n"
+        };
+        let mut files = vec![
+            ("scripts/dealt.bs", DEALT),
+            (
+                "scripts/parts/card.bs",
+                "pub struct Card {\n    pub title: str,\n}\n\npub fn make(title: str) -> Card {\n    Card { title: title }\n}\n",
+            ),
+            (
+                "addons/sdk/models/card.bs",
+                "pub struct Card {\n    pub id: int,\n    pub name: str,\n}\n\npub fn make(id: int) -> Card {\n    Card { id: id, name: \"n{id}\" }\n}\n",
+            ),
+            ("addons/sdk/models/deck.bs", deck),
+        ];
+        if deep {
+            files.push(("addons/sdk/models/both.bs", both));
+        }
+        project(dir, "fixture-dealing", "scripts/dealt.bs", &files);
+    }
+
+    /// What `balaur check` refuses in a project, and what an
+    /// export does.
+    fn refused_by_check_and_export(dir: &Path) -> (Vec<String>, Option<String>) {
+        let found = super::findings(dir, false).unwrap();
+        let errors = found
+            .iter()
+            .filter(|f| f.severity == ERROR)
+            .map(|f| format!("{}:{}:{}: {}", f.file, f.line, f.column, f.message))
+            .collect();
+        let modules = &mut crate::own_modules(dir, crate::editor_project(None));
+        let export = balaur::build_pack_using(dir, false, modules)
+            .err()
+            .map(|e| format!("{e:#}"));
+        (errors, export)
+    }
+
+    // Check links each script whole, as an export does: what one refuses,
+    // the other does, and two files may each call a different module by
+    // one name in both.
+    #[test]
+    fn check_and_an_export_link_a_project_s_scripts_alike() {
+        let dir = tempfile::tempdir().unwrap();
+        dealing(dir.path(), false);
+        let (check, export) = refused_by_check_and_export(dir.path());
+        assert_eq!(check, Vec::<String>::new());
+        assert_eq!(export, None);
+        let dir = tempfile::tempdir().unwrap();
+        dealing(dir.path(), true);
+        let (check, export) = refused_by_check_and_export(dir.path());
+        let clash = "in addons/sdk/models/both.bs: `card` names both `addons/sdk/models/card.bs` and `scripts/parts/card.bs`";
+        assert!(check.iter().any(|e| e.contains(clash)), "{check:?}");
+        let export = export.expect("the export refuses it");
+        assert!(export.contains(clash), "{export}");
+    }
+
     /// `dir` as the editor names a folder: every link resolved.
     fn real(dir: &Path) -> PathBuf {
         dir.canonicalize().unwrap()
