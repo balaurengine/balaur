@@ -1,6 +1,7 @@
 // The editor's tooling on a `.bs` buffer, read against the engine's API.
 
 use super::{BsHost, key_of};
+use balaur_bs::Options;
 use balaur_bs::analysis::{Analysis, Kind, analyze_in};
 use balaur_script::{Diagnostic, Item, LanguageTools, Location, Symbol};
 
@@ -26,6 +27,66 @@ fn at(n: usize) -> u32 {
 }
 
 impl BsHost {
+    /// The files `source`, the script at `rel`, links in, near or far, by
+    /// key: every module linked whole into one program, as an export links
+    /// it.
+    ///
+    /// # Errors
+    /// A file that does not parse, a `use` that finds no file, or one file
+    /// that names two modules alike.
+    pub fn linked(&self, rel: &str, source: &str) -> Result<Vec<String>, balaur_bs::Error> {
+        let options = Options {
+            modules: Some(self.modules()),
+            path: key_of(rel),
+            ..Options::default()
+        };
+        balaur_bs::uses(source, &options)
+    }
+
+    /// What the file's own functions should say otherwise, though they compile.
+    pub fn lints(&self, rel: &str, source: &str) -> Vec<balaur_bs::Error> {
+        balaur_bs::lints(source, &self.check_options(&key_of(rel)))
+    }
+
+    /// The enabled rules for operations that can fail at runtime.
+    pub fn script_lints(
+        &self,
+        rel: &str,
+        source: &str,
+        rules: &[String],
+    ) -> Vec<balaur_bs::ScriptLint> {
+        if rules.is_empty() {
+            return vec![];
+        }
+        let key = key_of(rel);
+        let options = Options {
+            scenes: self.bound_scenes(&key),
+            ..self.check_options(&key)
+        };
+        balaur_bs::script_lints(source, &options, rules)
+    }
+
+    fn script_lint_rules(&self, path: &str) -> Vec<String> {
+        let path = self.inner.root.join(path);
+        let root = balaur_core::file_api::project_roots(&self.inner.engine)
+            .into_iter()
+            .filter(|root| path.starts_with(root))
+            .max_by_key(|root| root.components().count())
+            .unwrap_or_else(|| self.inner.root.clone());
+        balaur_core::files::backend(&self.inner.engine)
+            .read(&root.join("project.toml"))
+            .ok()
+            .and_then(|bytes| String::from_utf8(bytes).ok())
+            .and_then(|text| balaur_core::project::ProjectManifest::parse(&text).ok())
+            .map_or_else(Vec::new, |manifest| manifest.check.script_lints)
+    }
+
+    /// What the file declares, calls and spells by name, for a checker of
+    /// the events a project hears; `None` when it does not parse or link.
+    pub fn names(&self, rel: &str, source: &str) -> Option<crate::Names> {
+        balaur_bs::names(source, &self.check_options(&key_of(rel))).ok()
+    }
+
     // The buffer as the file at `path`, its `use`s found from there: a file
     // that is not the editor's is offered none of the editor's functions.
     fn analysis(&self, path: &str, source: &str) -> Analysis {
