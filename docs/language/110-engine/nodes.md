@@ -43,7 +43,9 @@ unique = true
 ```
 
 `node.get_node("%Rows")` finds it, as does a binding's `target` or a script property's path, and a path
-goes on from it: `%Rows/First`. The name belongs to the file that wrote the node. A part placed in a screen
+goes on from it: `%Rows/First`.
+
+The name belongs to the file that wrote the node. A part placed in a screen
 keeps its own, so each row of a list answers its own `%Label`, and the screen's names never reach into a
 part. A part's root reads its own file's names. A scene made at run time with `scene::instantiate` keeps
 its file's names too. Two unique nodes of one name in a file refuse to load, and so does a root marked
