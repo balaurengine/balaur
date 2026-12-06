@@ -344,10 +344,8 @@ fn in_file(e: &Error, key: &str) -> Error {
 }
 
 impl Linker<'_> {
-    // Links what `from` uses; answers the names `from` calls the root file
-    // by, and the modules it names otherwise than they are linked. A name is
-    // the file's own: two files may each call a different module `util`, but
-    // one file may not call two modules by one name.
+    // A module's name is the using file's own: two files may each call a
+    // different module `util`, but one file may not call two modules by one name.
     fn visit(&mut self, from: &str, uses: &[(String, Pos)]) -> Result<(Vec<String>, Bound), Error> {
         let mut aliases = vec![];
         let mut found: Vec<(String, String, Option<String>)> = vec![];
