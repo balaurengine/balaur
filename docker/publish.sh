@@ -12,6 +12,25 @@ log() { printf '%s\n' "$*"; }
 fail() { printf '%s\n' "error: $*" >&2; exit 1; }
 need() { for n in "$@"; do [ -s "/creds/$n" ] || fail "missing credential: $n"; done; }
 
+# Why steamcmd stopped, from its output in $1 and its exit status $2: its
+# last FAILED or ERROR line, and a new config.vdf only when that is the login.
+steam_refusal() {
+  said=$(tr '\r' '\n' <"$1" | grep -iE 'failed|error|steam guard|two-factor|cached credentials' \
+    | tail -n 1 | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+  case "$said" in
+    *"Invalid Password"*|*"Logon Denied"*|*[Ss]"team Guard"*|*[Tt]"wo-factor"*|*"Cached credentials"*)
+      printf 'Steam refused the login (%s): sign the builder account in again and upload its new config.vdf' "$said" ;;
+    "")
+      last=$(tr '\r' '\n' <"$1" | grep -v '^[[:space:]]*$' | tail -n 1)
+      if grep -q 'Logging in user' "$1"; then
+        printf 'steamcmd exited %s after logging in; its last line: %s' "$2" "$last"
+      else
+        printf 'steamcmd exited %s before logging in; its last line: %s' "$2" "${last:-none}"
+      fi ;;
+    *) printf 'Steam refused the upload: %s' "$said" ;;
+  esac
+}
+
 : "${PUBLISH_STORE:?PUBLISH_STORE is required}"
 : "${PUBLISH_ARTIFACT:?PUBLISH_ARTIFACT is required}"
 : "${PUBLISH_TARGET:?PUBLISH_TARGET is required}"
@@ -92,11 +111,16 @@ case "$PUBLISH_STORE" in
 
     log "==> steamcmd run_app_build ${PUBLISH_ARTIFACT} -> ${PUBLISH_TARGET}"
     # +@NoPromptForPassword: a config.vdf Steam refuses fails here
-    # rather than waiting on a prompt nobody will answer.
-    if ! /work/steamcmd/steamcmd.sh +@ShutdownOnFailedCommand 1 +@NoPromptForPassword 1 \
-      +login "$account" +run_app_build /in/app_build.vdf +quit; then
+    # rather than waiting on a prompt nobody will answer. The output is kept
+    # as well as shown, so the failure can quote steamcmd's own reason.
+    echo 0 >/work/steamcmd.status
+    { /work/steamcmd/steamcmd.sh +@ShutdownOnFailedCommand 1 +@NoPromptForPassword 1 \
+        +login "$account" +run_app_build /in/app_build.vdf +quit 2>&1 \
+        || echo $? >/work/steamcmd.status; } | tee /work/steamcmd.log
+    status=$(cat /work/steamcmd.status)
+    if [ "$status" -ne 0 ]; then
       tail -n 20 /work/steamcmd/logs/stderr.txt 2>/dev/null || true
-      fail "Steam refused the upload; a login asking for Steam Guard needs a new config.vdf"
+      fail "$(steam_refusal /work/steamcmd.log "$status")"
     fi
     ;;
   *)
