@@ -18,7 +18,7 @@ rustc-hash.workspace = true
 i_overlay = "9.2.1"
 # The one triangulator: `balaur_core::triangulate` is where it is named, and
 # `balaur_text`'s glyph filler goes through that. `i_overlay`'s sibling.
-i_triangle = "0.50.1"
+i_triangle = "0.52"
 # A model's simpler copies, generated at load; pure Rust, so a browser runs it.
 meshopt-rs = { version = "0.1.2", features = ["experimental"] }
 

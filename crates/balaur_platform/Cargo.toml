@@ -41,7 +41,7 @@ pollster = "1.0.3"
 
 # `secrets.*` in the Credential Manager.
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Security_Credentials"] }
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Security_Credentials"] }
 
 [dev-dependencies]
 balaur_testkit.workspace = true

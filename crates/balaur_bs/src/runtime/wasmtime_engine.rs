@@ -622,12 +622,12 @@ fn instantiate_linked(setup: &Setup<'_>) -> Result<Box<dyn Wasm>, String> {
     let bases = &layout.bases;
     let memory = Memory::new(
         &mut store,
-        MemoryType::new(layout.heap.div_ceil(65536), None),
+        MemoryType::new(layout.heap.div_ceil(65536), None).map_err(e)?,
     )
     .map_err(e)?;
     let table = Table::new(
         &mut store,
-        TableType::new(RefType::FUNCREF, 1, None),
+        TableType::new(RefType::FUNCREF, 1, None).map_err(e)?,
         Ref::Func(None),
     )
     .map_err(e)?;
