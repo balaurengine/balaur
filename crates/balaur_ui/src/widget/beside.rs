@@ -257,7 +257,7 @@ pub(crate) struct WidgetMenu {
     /// What shuts a `menu`'s popup besides a row: a click outside it, any click at all, or nothing but Escape
     #[property(default = CloseOn::new(w::CLICK_OUTSIDE))]
     pub(crate) close_on: CloseOn,
-    /// Holds a menu's rows up from the scene, as a click would; for an offscreen run or a tutorial, since nothing can click there
+    /// Whether a `menu`'s rows are up: a click on its button turns it over, a row picked or a click outside shuts it, as `close_on` says; set it to open or shut the menu from the scene
     pub(crate) showing: bool,
     /// The words a `menu` of strings offers, its `text` being the button's caption; `value_changed` carries every pick
     pub(crate) options: Vec<SmolStr>,

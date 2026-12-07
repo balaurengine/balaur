@@ -168,7 +168,7 @@ pub(crate) fn draw(eng: &Engine, ctx: &egui::Context) {
     );
     let clicked = std::mem::take(&mut painting.clicked);
     edits.extend(crate::widget::input::pass_edits(eng, ctx, &painting));
-    crate::widget::input::record_shut(eng, &painting);
+    crate::widget::shut::record_drawn(eng, painting.arena);
     crate::routing::widgets_drew(
         eng,
         std::mem::take(&mut painting.hits),
@@ -687,6 +687,8 @@ pub(crate) enum Edit {
     Value(f32),
     /// A fold shown or hidden.
     Open(bool),
+    /// A menu's rows up or shut: its `showing`.
+    Showing(bool),
     /// A dropdown's pick, and one of a field's `options` picked from its menu.
     Choice(String),
     /// A field's option picked: its index, and its words.

@@ -1772,14 +1772,18 @@ Source: `crates/balaur_ui/src/widget/kinds.rs`, `dropdown`, `menu`, `dropped`, `
 
 | State | What is true |
 |---|---|
-| Shut | Not drawn. A row's `shortcut` still fires. |
-| Up | The rows draw over everything, and the widget is in `Painting.shown`. |
+| Shut | Not drawn, `showing` false. Its rows are left out (`widget::shut`): `visible_in_tree` answers false and `ui::click` takes none. A row's `shortcut` still fires. |
+| Up | The rows draw over everything, `showing` true, and the widget is in `Painting.shown`. |
+
+`showing` is the state, drawn or headless. A pass where egui moved it writes it back as `Edit::Showing`, which lands at the next tick; the draw follows a `showing` the scene moved (`held_open`). `ui::click` on the button or a row moves it as a pointer's click does (`shut::after_click`).
 
 | From | Trigger | To | What it does |
 |---|---|---|---|
 | Shut | A click on the button, `Popup::menu` toggles | Up | Next tick emits `opened`. |
 | Up | A click on the button | Shut | Next tick emits `closed`. |
-| any | `showing=true` on a `menu` | Up | `dropped` holds it open from the scene. |
+| any | `showing` set on a `menu` | Up or Shut | The draw follows it. |
+| Shut | `ui::click` on the button | Up | Headless too. |
+| Up | `ui::click` on a row, or elsewhere | Shut | As a pointer's click: a row keeps it up with `keep_open`, a click elsewhere leaves it for `never`. |
 | any | `placement` `pointer`, a click | toggled | Opens at the pointer. |
 | Shut | A secondary click or a long touch, `context_menu` | Up | The innermost widget naming a menu takes it. Next tick the menu node emits `opened`. |
 | Shut | Hover on a menu inside an open menu, `SubMenu` | Up | One submenu at a time. |

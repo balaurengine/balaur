@@ -677,11 +677,41 @@ pub fn move_child_to(world: &World, parent: Entity, entity: Entity, index: usize
     }
 }
 
-/// The nodes whose children the last draw left out though none of them is
-/// hidden: a menu that is shut, a dialog that is closed. The UI layer writes
-/// it after each draw, and `visible_in_tree` answers false under them.
-#[derive(Default)]
-pub struct Shut(pub rustc_hash::FxHashSet<Entity>);
+/// What the UI leaves out of the picture though nothing there is hidden, so
+/// `visible_in_tree` answers as the renderer sees, drawn or headless.
+/// `left_out` reads a node as the scene stands: a row of a menu that is shut,
+/// a dialog or a window that is closed, the body of a folded fold, a tab's
+/// page not showing. `drawn` holds what the last draw left out besides: a
+/// viewport with no size. The UI layer installs both.
+pub struct Shut {
+    pub left_out: fn(&World, Entity) -> bool,
+    pub drawn: rustc_hash::FxHashSet<Entity>,
+}
+
+impl Default for Shut {
+    fn default() -> Self {
+        Self {
+            left_out: |_, _| false,
+            drawn: rustc_hash::FxHashSet::default(),
+        }
+    }
+}
+
+impl Shut {
+    /// Whether `node`, or any node above it, is left out.
+    pub fn hides(&self, world: &World, node: Entity) -> bool {
+        let mut at = node;
+        loop {
+            if self.drawn.contains(&at) || (self.left_out)(world, at) {
+                return true;
+            }
+            let Ok(parent) = world.get::<&Parent>(at).map(|parent| parent.0) else {
+                return false;
+            };
+            at = parent;
+        }
+    }
+}
 
 /// A node's world appearance composed from local ones, current this instant
 /// rather than as of the last scene sync.

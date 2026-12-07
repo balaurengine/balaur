@@ -249,16 +249,15 @@ pub(crate) fn menu(
     // button's right edge in Arabic, as a dropdown under `dir="rtl"` does.
     let flip = crate::widget::direction::mirrored(nodes, index);
     let fallbacks = fallbacks_of(widget, flip);
-    // A menu drawn inside an open menu is a submenu: egui opens it to the
-    // side on hover, keeps one of them open at a time, and shuts it with the
-    // menu it hangs off.
+    // A menu inside an open menu is a submenu: egui opens it to the side on
+    // hover, one at a time, and shuts it with the menu it hangs off.
     let inner = egui::containers::menu::is_in_menu(ui);
     let sheeted = !inner && widget.placement == w::SHEET;
     // The frame round what it opens, a fold's way: the theme's `body` table.
     let body = at.style(index).body.clone();
-    // A menu whose rows are nodes: its button is dressed by the theme like any
-    // other, and the rows carry the icons, shortcuts and ticks a flat list of
-    // strings cannot.
+    let held = (entity, at.eng.tick());
+    // Rows that are nodes: a button the theme dresses, and rows carrying the
+    // icons, shortcuts and ticks a flat list of strings cannot.
     if !placed.children.is_empty() {
         let response = crate::widget::button::button(ui, at, index, caption, font, color);
         let up = if inner {
@@ -274,21 +273,26 @@ pub(crate) fn menu(
         } else {
             // A popup of a stated width is filled across, as a sheet is.
             let fills = widget.egui.popup_width > 0.0;
-            dropped(&response, (widget, flip), &fallbacks, ui, body.is_some())
-                .show(|ui| {
-                    on_plate(ui, at.eng, body.as_deref(), None, |ui| {
-                        if crate::widget::popups::scrolled(ui, |ui| rows_in(ui, at, index, fills)) {
-                            ui.close();
-                        }
-                    });
-                })
-                .is_some()
+            dropped(
+                &response,
+                (held, widget, flip),
+                &fallbacks,
+                ui,
+                body.is_some(),
+            )
+            .show(|ui| {
+                on_plate(ui, at.eng, body.as_deref(), None, |ui| {
+                    if crate::widget::popups::scrolled(ui, |ui| rows_in(ui, at, index, fills)) {
+                        ui.close();
+                    }
+                });
+            })
+            .is_some()
         };
-        if up {
-            at.shown.push(entity);
-        }
+        menu_passed(ui, at, held, widget.showing, up);
         return;
     }
+    let showing = placed.widget.showing;
     let options = placed.widget.options.clone();
     let look = std::sync::Arc::clone(&placed.widget.text_look);
     let mut picked = None;
@@ -329,19 +333,41 @@ pub(crate) fn menu(
             shut
         })
     } else {
-        dropped(&response, (widget, flip), &fallbacks, ui, body.is_some())
-            .show(|ui| {
-                on_plate(ui, at.eng, body.as_deref(), None, |ui| {
-                    crate::widget::popups::scrolled(ui, &mut rows);
-                });
-            })
-            .is_some()
+        dropped(
+            &response,
+            (held, widget, flip),
+            &fallbacks,
+            ui,
+            body.is_some(),
+        )
+        .show(|ui| {
+            on_plate(ui, at.eng, body.as_deref(), None, |ui| {
+                crate::widget::popups::scrolled(ui, &mut rows);
+            });
+        })
+        .is_some()
     };
+    menu_passed(ui, at, held, showing, up);
+    if let Some(choice) = picked {
+        at.edits.push((entity, Edit::Choice(choice)));
+    }
+}
+
+/// What a menu's pass leaves: shown while it is up, and its `showing`
+/// written where egui moved it.
+fn menu_passed(
+    ui: &egui::Ui,
+    at: &mut Painting<'_>,
+    held: (balaur_core::hecs::Entity, u64),
+    showing: bool,
+    up: bool,
+) {
+    let entity = held.0;
     if up {
         at.shown.push(entity);
     }
-    if let Some(choice) = picked {
-        at.edits.push((entity, Edit::Choice(choice)));
+    if let Some(edit) = crate::widget::shut::held_up(ui.ctx(), held, showing, up) {
+        at.edits.push((entity, edit));
     }
 }
 
@@ -386,12 +412,12 @@ fn fallbacks_of(widget: &Widget, flip: bool) -> Vec<egui::RectAlign> {
         .collect()
 }
 
-/// A menu's popup, placed where the node says and held open where the scene
-/// says. `below` is egui's own: under the button, flipped above it where
-/// there is no room.
+/// A menu's popup, placed where the node says and held open as its
+/// `showing` says (`crate::widget::shut::held_open`). `below` is egui's own:
+/// under the button, flipped above it where there is no room.
 fn dropped<'a>(
     response: &egui::Response,
-    (widget, flip): (&Widget, bool),
+    (held, widget, flip): ((balaur_core::hecs::Entity, u64), &Widget, bool),
     fallbacks: &'a [egui::RectAlign],
     ui: &egui::Ui,
     plated: bool,
@@ -423,19 +449,12 @@ fn dropped<'a>(
         // Where the pointer was when the menu opened, not where it is now:
         // egui only remembers that for a popup told to open, so the click
         // says so itself rather than leaving it to the toggle.
-        w::POINTER => {
-            let id = egui::Popup::default_response_id(response);
-            let open = egui::Popup::is_id_open(ui.ctx(), id);
-            let set = response
-                .clicked()
-                .then_some(egui::SetOpenCommand::Bool(!open));
-            crate::widget::popups::kept_inside(
-                popup.at_pointer_fixed().open_memory(set),
-                start,
-                fallbacks,
-                o.popup_gap.max(0.0),
-            )
-        }
+        w::POINTER => crate::widget::popups::kept_inside(
+            popup.at_pointer_fixed(),
+            start,
+            fallbacks,
+            o.popup_gap.max(0.0),
+        ),
         // Over the middle of the screen, the viewport's where it sits in one,
         // and staying there: a menu the game put in the centre is not one
         // egui may nudge to fit.
@@ -453,10 +472,13 @@ fn dropped<'a>(
             crate::widget::popups::kept_inside(popup.align(asked), asked, fallbacks, gap)
         }
     };
-    if widget.showing {
-        popup = popup.open_memory(egui::SetOpenCommand::Bool(true));
-    }
-    popup
+    // Told only when it turns over, so a popup at the pointer stays where
+    // the pointer was when it opened.
+    let id = egui::Popup::default_response_id(response);
+    let open = egui::Popup::is_id_open(ui.ctx(), id);
+    let up =
+        crate::widget::shut::held_open(ui.ctx(), held, widget.showing, open, response.clicked());
+    popup.open_memory((up != open).then_some(egui::SetOpenCommand::Bool(up)))
 }
 
 /// A menu's rows, drawn inside the popup egui opened for it.

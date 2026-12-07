@@ -28,7 +28,8 @@ pub(crate) fn sheeting(index: usize) -> bool {
 /// a phone shows for a list too long to hang off a button (daisyUI's `modal
 /// modal-bottom`). Its button opens and shuts it, and so do Escape, the dim
 /// and a row that does not keep it open, as `close_on` says: `never` leaves
-/// the dim to Escape, `click` shuts it on any row; `showing` holds it up.
+/// the dim to Escape, `click` shuts it on any row; `showing` opens and shuts
+/// it as the scene says.
 /// As wide as the surface, its foot square and clear of the home bar, and
 /// no taller than the surface less the notch and 5em, as daisyUI's modal
 /// box: past that its rows scroll. Opening it shuts any other popup. Its
@@ -52,7 +53,8 @@ pub(crate) fn sheet(
     let was = ctx
         .data(|d| d.get_temp::<(bool, u64)>(id))
         .is_some_and(|(up, drawn)| up && drawn + 1 >= pass);
-    if !(showing || was != response.clicked()) {
+    let held = (entity, at.eng.tick());
+    if !crate::widget::shut::held_open(&ctx, held, showing, was, response.clicked()) {
         if was {
             ctx.data_mut(|d| d.remove::<(bool, u64)>(id));
         }

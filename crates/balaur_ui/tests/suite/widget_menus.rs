@@ -161,40 +161,56 @@ fn a_showing_menu_is_open_without_a_click() {
 // passes over a row hidden in a menu nobody opened.
 #[test]
 fn a_shut_menus_rows_are_not_visible_in_the_tree() {
-    let (_dir, app) = app();
+    let (_dir, mut app) = app();
     let params = toml::toml! { kind = "menu" text = "Menu" x = 10.0 y = 10.0 };
     let host = add_widget(&app, &params.into());
     let row = toml::toml! { kind = "button" text = "row" width = 173.0 height = 22.0 };
     let row = add_child_widget(&app, host, "R0", &row.into());
     let ctx = egui::Context::default();
     settle(&app, &ctx);
-    let seen = |entity: Entity| {
-        let op = balaur_core::node_api::NODE_OPS
-            .iter()
-            .find(|op| op.name == "visible_in_tree")
-            .expect("visible_in_tree is a node operation");
-        let node = balaur_script::Value::Node(balaur_core::node_id_of(entity).0);
-        (op.call)(&app.engine, &[node]).expect("a node's answer")
-    };
     pass(&app, &ctx, vec![]);
-    assert_eq!(
-        seen(host),
-        balaur_script::Value::Bool(true),
-        "the menu's button is drawn"
-    );
-    assert_eq!(
-        seen(row),
-        balaur_script::Value::Bool(false),
-        "a shut menu's row read as seen"
-    );
+    assert!(seen_in_tree(&app, host), "the menu's button is drawn");
+    assert!(!seen_in_tree(&app, row), "a shut menu's row read as seen");
+    // What a pass saw lands at the next tick, as every edit of a draw does.
     let at = root_rect(&ctx, host).center();
     pass(&app, &ctx, press(at, true));
     pass(&app, &ctx, press(at, false));
+    consume_input(&mut app);
     pass(&app, &ctx, vec![]);
+    assert!(seen_in_tree(&app, row), "an open menu's row read as unseen");
+    let at = balaur_ui::widget_rect(row)
+        .expect("the open menu draws its row")
+        .center();
+    pass(&app, &ctx, press(at, true));
+    pass(&app, &ctx, press(at, false));
+    pass(&app, &ctx, vec![]);
+    consume_input(&mut app);
+    assert!(
+        !seen_in_tree(&app, row),
+        "a row picked left its menu read as seen"
+    );
+}
+
+// A dialog that is closed draws none of its children: they are not seen.
+#[test]
+fn a_closed_dialogs_children_are_not_visible_in_the_tree() {
+    let (_dir, app) = app();
+    let params = toml::toml! { kind = "dialog" text = "" widget_window = { open = false } };
+    let host = add_widget(&app, &params.into());
+    let row = toml::toml! { kind = "button" text = "row" };
+    let row = add_child_widget(&app, host, "Start", &row.into());
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    pass(&app, &ctx, vec![]);
+    let op = balaur_core::node_api::NODE_OPS
+        .iter()
+        .find(|op| op.name == "visible_in_tree")
+        .expect("visible_in_tree is a node operation");
+    let node = balaur_script::Value::Node(balaur_core::node_id_of(row).0);
     assert_eq!(
-        seen(row),
-        balaur_script::Value::Bool(true),
-        "an open menu's row read as unseen"
+        (op.call)(&app.engine, &[node]).expect("a node's answer"),
+        balaur_script::Value::Bool(false),
+        "a closed dialog's child read as seen"
     );
 }
 
@@ -990,4 +1006,115 @@ fn a_tooltip_near_a_viewports_edge_stays_inside_it() {
         viewport.expand(2.0).contains_rect(tip),
         "the tooltip ran out of its viewport: {tip:?}"
     );
+}
+
+// What `visible_in_tree` answers for a node, as a script asks it.
+fn seen_in_tree(app: &balaur::App, entity: Entity) -> bool {
+    let op = balaur_core::node_api::NODE_OPS
+        .iter()
+        .find(|op| op.name == "visible_in_tree")
+        .expect("visible_in_tree is a node operation");
+    let node = balaur_script::Value::Node(balaur_core::node_id_of(entity).0);
+    (op.call)(&app.engine, &[node]).expect("a node's answer") == balaur_script::Value::Bool(true)
+}
+
+// Headless, with no draw at all, a menu is as a pointer leaves it: a click on
+// its button opens it, a row picked shuts it, and a row of a menu that is
+// shut is neither seen nor clicked.
+#[test]
+fn a_headless_click_opens_and_shuts_a_menu_as_a_pointer_does() {
+    let (_dir, mut app) = app();
+    let host = add_widget(&app, &toml::toml! { kind = "menu" text = "Menu" }.into());
+    let row = add_child_widget(
+        &app,
+        host,
+        "R0",
+        &toml::toml! { kind = "button" text = "row" }.into(),
+    );
+    let kept = add_child_widget(
+        &app,
+        host,
+        "R1",
+        &toml::toml! { kind = "button" text = "kept" widget_child = { keep_open = true } }.into(),
+    );
+    let other = add_widget(&app, &toml::toml! { kind = "button" text = "Other" }.into());
+    consume_input(&mut app);
+    assert!(!seen_in_tree(&app, row), "a shut menu's row read as seen");
+    assert!(
+        !balaur_ui::click(&app.engine, row, false),
+        "a shut menu's row took a click"
+    );
+    assert!(balaur_ui::click(&app.engine, host, false));
+    consume_input(&mut app);
+    assert!(seen_in_tree(&app, row), "a click left the menu shut");
+    assert!(balaur_ui::click(&app.engine, kept, false));
+    consume_input(&mut app);
+    assert!(seen_in_tree(&app, row), "a row kept open shut its menu");
+    assert!(balaur_ui::click(&app.engine, row, false));
+    consume_input(&mut app);
+    assert!(clicked(&app, row), "the row picked says so");
+    assert!(!seen_in_tree(&app, row), "a row picked left its menu up");
+    assert!(balaur_ui::click(&app.engine, host, false));
+    consume_input(&mut app);
+    assert!(balaur_ui::click(&app.engine, other, false));
+    consume_input(&mut app);
+    assert!(
+        !seen_in_tree(&app, row),
+        "a click elsewhere left the menu up"
+    );
+}
+
+// A closed dialog, a folded fold's body (not what its title bar holds) and a
+// page of `tabs` not showing are left out headless as they are drawn.
+#[test]
+fn what_a_widget_does_not_show_is_not_visible_in_the_tree_headless() {
+    let (_dir, mut app) = app();
+    let dialog = add_widget(
+        &app,
+        &toml::toml! { kind = "dialog" text = "" widget_window = { open = false } }.into(),
+    );
+    let inside = add_child_widget(
+        &app,
+        dialog,
+        "In",
+        &toml::toml! { kind = "button" text = "in" }.into(),
+    );
+    let fold = add_widget(
+        &app,
+        &toml::toml! { kind = "fold" text = "More" widget_fold = { open = false } }.into(),
+    );
+    let body = add_child_widget(
+        &app,
+        fold,
+        "Body",
+        &toml::toml! { kind = "label" text = "body" }.into(),
+    );
+    let titled = add_child_widget(
+        &app,
+        fold,
+        "Title",
+        &toml::toml! { kind = "label" text = "t" widget_child = { title_bar = true } }.into(),
+    );
+    let tabs = add_widget(
+        &app,
+        &toml::toml! { kind = "tabs" widget_tabs = { current_page = "Two" } }.into(),
+    );
+    let one = add_child_widget(&app, tabs, "One", &toml::toml! { kind = "panel" }.into());
+    let two = add_child_widget(&app, tabs, "Two", &toml::toml! { kind = "panel" }.into());
+    consume_input(&mut app);
+    assert!(!seen_in_tree(&app, dialog), "a closed dialog read as seen");
+    assert!(
+        !seen_in_tree(&app, inside),
+        "a closed dialog's child read as seen"
+    );
+    assert!(
+        !seen_in_tree(&app, body),
+        "a folded fold's body read as seen"
+    );
+    assert!(
+        seen_in_tree(&app, titled),
+        "a fold's title bar read as unseen"
+    );
+    assert!(!seen_in_tree(&app, one), "a page not showing read as seen");
+    assert!(seen_in_tree(&app, two), "the page showing read as unseen");
 }

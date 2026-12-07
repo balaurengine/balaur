@@ -564,6 +564,7 @@ pub(crate) mod keys {
     pub(crate) const MIN_HEIGHT: &str = "min_height";
     pub(crate) const MIN_WIDTH: &str = "min_width";
     pub(crate) const OPEN: &str = "open";
+    pub(crate) const SHOWING: &str = "showing";
     pub(crate) const PADDING: &str = "padding";
     pub(crate) const PADDING_X: &str = "padding_x";
     pub(crate) const PADDING_Y: &str = "padding_y";

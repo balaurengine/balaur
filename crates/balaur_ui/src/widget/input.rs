@@ -96,7 +96,7 @@ pub(crate) fn register(reg: &mut balaur_plugin::Registry<'_>) {
     reg.insert_resource(WidgetInputBuffer::default());
     reg.insert_resource(Hovered::default());
     reg.insert_resource(Shown::default());
-    reg.insert_resource(balaur_core::scene::Shut::default());
+    reg.insert_resource(crate::widget::shut::install());
     reg.insert_resource(WidgetInputSnapshot::default());
     reg.add_replay_resource::<WidgetInputSnapshot>(w::general::UI);
     // After core's replay restore, which is the first system in the stage, and
@@ -166,9 +166,11 @@ pub(crate) fn record(
 
 /// Click a widget as the pointer would, settled at the next tick: no window
 /// or draw pass needed, so a headless harness drives the game with it. False,
-/// and nothing clicked, for a node a pointer could not click: hidden,
-/// disabled, or no widget at all. `hidden` clicks a hidden one anyway, as a
-/// test emitting a button's signal does; a disabled one never.
+/// and nothing clicked, for a node a pointer could not click: hidden, left
+/// out (a row of a menu that is shut, `widget::shut`), disabled, or no widget
+/// at all. `hidden` clicks such a one anyway, as a test emitting a button's
+/// signal does; a disabled one never. A click opens and shuts menus as a
+/// pointer's does.
 pub fn click(eng: &Engine, entity: Entity, hidden: bool) -> bool {
     click_at(eng, entity, None, hidden)
 }
@@ -178,10 +180,11 @@ pub fn click(eng: &Engine, entity: Entity, hidden: bool) -> bool {
 pub fn click_at(eng: &Engine, entity: Entity, at: Option<[f32; 2]>, hidden: bool) -> bool {
     let clickable = {
         let world = eng.world();
-        // Shown as the tree stands now, as `visible_in_tree` answers: a
-        // widget revealed this frame takes the click its next tick delivers,
-        // though the frame's sync has not copied the change down yet.
-        let shown = hidden || balaur_core::scene::composed_appearance(&world, entity).visible;
+        // Shown as the tree stands now, as `visible_in_tree` answers, before
+        // the frame's sync copies a change down; a shut menu's row takes none.
+        let shown = hidden
+            || (balaur_core::scene::composed_appearance(&world, entity).visible
+                && !crate::widget::shut::hidden_by(eng, &world, entity));
         let enabled = world.get::<&Widget>(entity).is_ok_and(|w| !w.disabled);
         shown && enabled
     };
@@ -191,8 +194,12 @@ pub fn click_at(eng: &Engine, entity: Entity, at: Option<[f32; 2]>, hidden: bool
                 .get::<&Widget>(entity)
                 .is_ok_and(|widget| widget.kind == w::VIEW)
         });
-        let edits = on_view.map(|point| (entity, Edit::View(Pointed::Click(point))));
-        record(eng, &[entity], edits.into_iter().collect(), None);
+        let mut edits: Vec<_> = on_view
+            .map(|point| (entity, Edit::View(Pointed::Click(point))))
+            .into_iter()
+            .collect();
+        edits.extend(crate::widget::shut::after_click(&eng.world(), entity));
+        record(eng, &[entity], edits, None);
     }
     clickable
 }
@@ -415,34 +422,6 @@ pub(crate) fn hear_pasted_image(eng: &Engine, ctx: &egui::Context) {
             ),
         ]),
     );
-}
-
-/// Each node the pass left what it holds out of, though nothing in it is
-/// hidden: a menu whose rows are nodes, shut; a dialog or a window, closed;
-/// a viewport with no size. Core's `visible_in_tree` answers false under
-/// them, as the draw shows nothing there.
-pub(crate) fn record_shut(eng: &Engine, painting: &crate::widget::layer::Painting<'_>) {
-    let placed = painting.arena;
-    let mut held: rustc_hash::FxHashSet<Entity> = crate::widget::shortcuts::shut(placed)
-        .into_iter()
-        .map(|at| placed[at].entity)
-        .collect();
-    held.extend(
-        placed
-            .iter()
-            .filter(|one| holds_shut(one, &painting.shown))
-            .map(|one| one.entity),
-    );
-    eng.resource::<balaur_core::scene::Shut>().borrow_mut().0 = held;
-}
-
-/// Whether a widget holds what it opens shut this pass.
-fn holds_shut(one: &crate::widget::arena::Placed, shown: &[Entity]) -> bool {
-    match one.widget.kind.as_str() {
-        w::MENU => !one.children.is_empty() && !shown.contains(&one.entity),
-        w::DIALOG | w::WINDOW => !one.widget.open,
-        _ => false,
-    }
 }
 
 pub(crate) fn pass_edits(
@@ -860,7 +839,7 @@ fn settle_edits(
 /// and the column it sorts by. Written down so the scene keeps them.
 fn besides_written(eng: &Engine, entity: Entity, edit: &Edit) {
     use crate::widget::beside::{
-        self, WidgetColorPicker, WidgetRange, WidgetScroll, WidgetTable, WidgetWindow,
+        self, WidgetColorPicker, WidgetMenu, WidgetRange, WidgetScroll, WidgetTable, WidgetWindow,
     };
     use crate::widget::beside_box::{WidgetFold, WidgetTabs};
     use crate::widget::beside_controls::WidgetRows;
@@ -879,6 +858,9 @@ fn besides_written(eng: &Engine, entity: Entity, edit: &Edit) {
         Edit::Open(open) => {
             beside::edit::<WidgetFold>(eng, entity, &[k::OPEN], |held| held.open = *open);
             beside::edit::<WidgetWindow>(eng, entity, &[k::OPEN], |held| held.open = *open);
+        }
+        Edit::Showing(up) => {
+            beside::edit::<WidgetMenu>(eng, entity, &[k::SHOWING], |held| held.showing = *up);
         }
         Edit::Value(value) => {
             beside::edit::<WidgetRange>(eng, entity, &[k::VALUE], |held| held.value = *value);

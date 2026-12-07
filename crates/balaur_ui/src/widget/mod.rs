@@ -47,6 +47,7 @@ pub(crate) mod screens;
 pub(crate) mod scroll;
 pub(crate) mod sheet;
 pub(crate) mod shortcuts;
+pub(crate) mod shut;
 pub(crate) mod sizing;
 pub(crate) mod slide;
 pub(crate) mod table;
