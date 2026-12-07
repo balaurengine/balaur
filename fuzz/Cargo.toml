@@ -12,7 +12,7 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4"
 anyhow = "1"
-serde_json = "1"
+serde_json = "1.0.157"
 balaur_bs = { path = "../crates/balaur_bs", features = ["wasmi"] }
 balaur_core = { path = "../crates/balaur_core" }
 balaur_script = { path = "../crates/balaur_script" }
