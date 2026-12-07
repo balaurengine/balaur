@@ -24,7 +24,7 @@ balaur_script.workspace = true
 # `classes.dex` (scripts/package_runtime.sh), reached over JNI. Everywhere
 # else the crate still compiles and every call answers `unsupported`.
 [target.'cfg(target_os = "android")'.dependencies]
-jni = "0.22"
+jni = "0.22.4"
 
 [dev-dependencies]
 toml.workspace = true

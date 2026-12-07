@@ -26,41 +26,41 @@ serde_json.workspace = true
 sha2.workspace = true
 toml.workspace = true
 tracing.workspace = true
-zip = { version = "9", default-features = false, features = ["deflate"] }
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 # A provisioning profile's plist, read for the entitlements it grants.
-roxmltree = "0.21"
+roxmltree = "0.21.2"
 # A tool found on PATH as the shell finds it, `.exe` and PATHEXT included.
-which = "8"
+which = "8.0.7"
 # The user's home and local data folders, where the Android SDK and its debug
 # keystore live, on each platform's own terms.
 dirs = "7"
 # Re-encoding assets smaller without changing what they mean.
-image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
-image-webp = "0.2"
-flacenc = { version = "0.5", default-features = false }
-hound = "3"
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp"] }
+image-webp = "0.2.5"
+flacenc = { version = "0.5.1", default-features = false }
+hound = "3.5.1"
 # A sound resampled to `max_rate` at export; pure Rust, so a browser tab too.
-rubato = "5"
+rubato = "5.1.0"
 # libimagequant is pure Rust from 4 on, so a browser tab quantises too; its
 # `threads` default is rayon, which builds for wasm but cannot spawn there.
-imagequant = { version = "4", default-features = false }
+imagequant = { version = "4.4.1", default-features = false }
 # The icon written into a Windows runtime's resources, which Explorer and the
 # taskbar read. Pure Rust, so it runs wherever the exporter does.
-editpe = { version = "0.2", default-features = false, features = ["std"] }
+editpe = { version = "0.2.4", default-features = false, features = ["std"] }
 
 # HarfBuzz's subsetter and libvorbis are C builds: a browser tab exports too,
 # and neither compiles for wasm. Off there, an export keeps its whole faces
 # and its WAVs, and says so.
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
-imagequant = { version = "4", features = ["threads"] }
-vorbis_rs = "0.5"
+imagequant = { version = "4.4.1", features = ["threads"] }
+vorbis_rs = "0.5.6"
 # The fork vendors HarfBuzz, so no runner is asked for a system copy, and it
 # ships the bindings ready-made. Upstream generates them with bindgen instead,
 # which types the enums signed under MSVC, and reads paths through a unix trait.
 hb-subset = { package = "mkwebfont_hb-subset", version = "0.5", optional = true }
 
 [dev-dependencies]
-tempfile = "3"
+tempfile = "3.27.0"
 # An SVG rasterized in a test, which a game runtime never needs.
 balaur_core.workspace = true
 balaur_asset = { workspace = true, features = ["svg"] }
@@ -69,7 +69,7 @@ balaur_asset = { workspace = true, features = ["svg"] }
 libm.workspace = true
 # The tests that prove a re-encode kept the samples and the length decode
 # with symphonia, which is what the runtime reads FLAC and Vorbis through.
-symphonia = { version = "0.6", default-features = false, features = ["flac", "ogg", "vorbis"] }
+symphonia = { version = "0.6.1", default-features = false, features = ["flac", "ogg", "vorbis"] }
 
 [lints]
 workspace = true

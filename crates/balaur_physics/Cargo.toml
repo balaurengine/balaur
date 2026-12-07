@@ -13,7 +13,7 @@ serde_json.workspace = true
 # A snapshot carries the rapier world as bincode: JSON cannot hold a voxel
 # grid's vector-keyed map or a `user_data` above 64 bits.
 bincode.workspace = true
-base64 = "0.23"
+base64 = "0.23.1"
 balaur_core.workspace = true
 balaur_plugin.workspace = true
 # `scalar.rs` is the seam between rapier's `Real` and the engine's `f32`.
@@ -31,7 +31,7 @@ toml.workspace = true
 # A rope's wire and a decomposed circle turn by angles that have to resolve
 # the same way on every platform.
 libm.workspace = true
-rayon = { version = "1", optional = true }
+rayon = { version = "1.12.0", optional = true }
 
 [features]
 default = ["parallel", "physics2d", "physics3d"]
@@ -47,7 +47,7 @@ parallel = ["dep:rayon", "rapier2d/parallel", "rapier3d/parallel"]
 [dev-dependencies]
 # `bs`: the tests' scenes attach Balaur Script, which is a feature.
 balaur = { workspace = true, features = ["compile", "physics2d", "physics3d", "bs"] }
-tempfile = "3"
+tempfile = "3.27.0"
 
 [lints]
 workspace = true

@@ -29,7 +29,7 @@ balaur_webtransport = { workspace = true, optional = true }
 
 [dev-dependencies]
 balaur = { workspace = true, features = ["multiplayer", "websocket", "webtransport", "compile", "bs", "physics2d", "physics3d"] }
-tempfile = "3"
+tempfile = "3.27.0"
 
 [lints]
 workspace = true

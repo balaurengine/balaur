@@ -22,10 +22,10 @@ ureq.workspace = true
 # The browser: the Fetch API through web-sys. No threads — a promise settles
 # between frames and feeds the same channel.
 [target.'cfg(target_family = "wasm")'.dependencies]
-wasm-bindgen = "0.2.129"
-wasm-bindgen-futures = "0.4.79"
-js-sys = "0.3.106"
-web-sys = { version = "0.3.106", features = [
+wasm-bindgen = "0.2.130"
+wasm-bindgen-futures = "0.4.80"
+js-sys = "0.3.107"
+web-sys = { version = "0.3.107", features = [
     "Window",
     "Request",
     "RequestCredentials",
@@ -37,7 +37,7 @@ web-sys = { version = "0.3.106", features = [
 
 [dev-dependencies]
 balaur_testkit.workspace = true
-tempfile = "3"
+tempfile = "3.27.0"
 balaur = { workspace = true, features = ["http", "compile", "physics2d", "physics3d"] }
 balaur_plugin.workspace = true
 

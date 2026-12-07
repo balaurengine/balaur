@@ -116,18 +116,18 @@ sha2.workspace = true
 sha1 = "0.11"
 dirs = "7"
 # A runtime download's tarball, and the editor archive `update` unpacks.
-flate2 = "1"
-tar = "0.4"
+flate2 = "1.1.11"
+tar = "0.4.46"
 
 # The OS folder picker the start screen offers. Desktop only: rfd has no
 # backend for a phone, where a project arrives through the platform's own
 # document picker rather than a folder the reader browses to.
 [target.'cfg(not(any(target_family = "wasm", target_os = "ios", target_os = "android")))'.dependencies.rfd]
-version = "0.17"
+version = "0.17.2"
 optional = true
 
 [target.'cfg(windows)'.dependencies]
-zip = { version = "9", default-features = false, features = ["deflate"] }
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 
 # Rayon's workers as Web Workers, for the shared-memory template only: the
 # pool a browser cannot build through `std::thread`. `no-bundler` because the
@@ -138,10 +138,10 @@ wasm-bindgen-rayon = { version = "1.3", default-features = false, features = ["n
 # The browser entry point (src/web.rs): a fetch for the export pack, the canvas to
 # draw on, and panics reported on the console instead of as `unreachable`.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-wasm-bindgen = "0.2.129"
-wasm-bindgen-futures = "0.4.79"
-js-sys = "0.3.106"
-web-sys = { version = "0.3.106", features = [
+wasm-bindgen = "0.2.130"
+wasm-bindgen-futures = "0.4.80"
+js-sys = "0.3.107"
+web-sys = { version = "0.3.107", features = [
     "Window",
     # The start screen opens a project by loading the page again with its id
     # kept beside it (src/project_web.rs).
@@ -177,15 +177,15 @@ web-sys = { version = "0.3.106", features = [
     "FileList",
     "HtmlInputElement",
 ] }
-console_error_panic_hook = "0.1"
+console_error_panic_hook = "0.1.7"
 # A web bundle exported from a tab: the export pack zipped beside the glue and the
 # module (src/web_export.rs). `toml` reads the name off the manifest, which is
 # all a browser has to name the file it hands back.
-zip = { version = "9", default-features = false, features = ["deflate"] }
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 toml.workspace = true
 
 [dev-dependencies]
-tempfile = "3"
+tempfile = "3.27.0"
 toml.workspace = true
 
 [lints]

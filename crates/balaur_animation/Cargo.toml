@@ -28,7 +28,7 @@ libm.workspace = true
 # plugin whose `color` component an animation drives without depending on it,
 # and the script backend the `animation` module has to reach.
 balaur = { workspace = true, features = ["compile", "physics2d", "physics3d", "bs"] }
-tempfile = "3"
+tempfile = "3.27.0"
 
 [lints]
 workspace = true

@@ -37,7 +37,7 @@ tracing.workspace = true
 toml.workspace = true
 # The prelinked shader table, deflated in the export pack: a host serves a `.bpak` as
 # it is, and the table is mostly repeated WGSL. png links the same crate.
-flate2 = "1"
+flate2 = "1.1.11"
 # Emitter spread goes through sin/cos; the platform libm differs across
 # operating systems and this one does not.
 libm.workspace = true
@@ -45,8 +45,8 @@ libm.workspace = true
 # through balaur_core, so kiss3d's own text, faces and codecs stay out.
 kiss3d = { version = "0.47", optional = true, default-features = false, features = ["egui"] }
 egui = { workspace = true, optional = true }
-bytemuck = { version = "1", features = ["derive"], optional = true }
-pollster = { version = "1", optional = true }
+bytemuck = { version = "1.25.2", features = ["derive"], optional = true }
+pollster = { version = "1.0.3", optional = true }
 balaur_input = { workspace = true }
 # Not optional: `render::text_size` measures in a build with no window, and
 # every crate depending on this one already has balaur_text.
@@ -55,49 +55,49 @@ balaur_ui = { workspace = true, optional = true }
 # Not optional, and `webp` with it: a sprite's size comes off its image header
 # in every build, and an export may rewrite that PNG as lossless WebP. JPEG,
 # GIF and BMP are what `image.encode` reads from a picked photo.
-image = { version = "0.25", default-features = false, features = ["png", "webp", "jpeg", "gif", "bmp"] }
+image = { version = "0.25.10", default-features = false, features = ["png", "webp", "jpeg", "gif", "bmp"] }
 # Geometry only, never in a public signature: ARCHITECTURE.md "parry: geometry
 # every crate may use". `enhanced-determinism` is named, not inherited.
-parry3d = { version = "0.31", default-features = false, features = ["dim3", "f32", "std", "alloc", "enhanced-determinism"] }
-aseprite-loader = { version = "0.4", optional = true }
+parry3d = { version = "0.31.1", default-features = false, features = ["dim3", "f32", "std", "alloc", "enhanced-determinism"] }
+aseprite-loader = { version = "0.4.2", optional = true }
 # Not optional: linking a shader is CPU work, and `eval` validates one — and
 # asserts on a `@const` function — before naga and without a GPU, which is what
 # lets a headless test catch a shader that will not link.
 wesl = { version = "0.6", features = ["eval"], optional = true }
 # The dev-dependency's features, on the naga wgpu already links: a test build
 # would otherwise give naga, wgpu and every crate above them a second copy.
-naga = { version = "30.0.1", features = ["wgsl-in", "glsl-out"], optional = true }
+naga = { version = "30.0.2", features = ["wgsl-in", "glsl-out"], optional = true }
 
 # A hidden tab gets no animation frames, so the simulation is stepped on a
 # timer there instead; the page's clock and visibility come from web-sys.
 [target.'cfg(target_family = "wasm")'.dependencies]
-wasm-bindgen = "0.2.129"
-wasm-bindgen-futures = "0.4.79"
-js-sys = "0.3.106"
-web-sys = { version = "0.3.106", features = ["AddEventListenerOptions", "CssStyleDeclaration", "Document", "Element", "Event", "EventTarget", "MediaQueryList", "Navigator", "ResizeObserver", "VisualViewport", "Window"] }
+wasm-bindgen = "0.2.130"
+wasm-bindgen-futures = "0.4.80"
+js-sys = "0.3.107"
+web-sys = { version = "0.3.107", features = ["AddEventListenerOptions", "CssStyleDeclaration", "Document", "Element", "Event", "EventTarget", "MediaQueryList", "Navigator", "ResizeObserver", "VisualViewport", "Window"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-objc2 = { version = "0.6", optional = true }
-objc2-app-kit = { version = "0.3", features = ["NSAppearance", "NSApplication", "NSImage", "NSResponder", "NSScreen", "NSWindow", "NSWorkspace"], optional = true }
-objc2-foundation = { version = "0.3", optional = true }
+objc2 = { version = "0.6.5", optional = true }
+objc2-app-kit = { version = "0.3.2", features = ["NSAppearance", "NSApplication", "NSImage", "NSResponder", "NSScreen", "NSWindow", "NSWorkspace"], optional = true }
+objc2-foundation = { version = "0.3.2", optional = true }
 
 # Dark mode, asked of each system its own way: `appearance.rs`.
 [target.'cfg(target_os = "ios")'.dependencies]
-objc2 = { version = "0.6", optional = true }
-objc2-foundation = { version = "0.3", optional = true }
-objc2-ui-kit = { version = "0.3", features = ["UIApplication", "UIInterface", "UIResponder", "UIScene", "UITraitCollection", "UIWindowScene"], optional = true }
+objc2 = { version = "0.6.5", optional = true }
+objc2-foundation = { version = "0.3.2", optional = true }
+objc2-ui-kit = { version = "0.3.2", features = ["UIApplication", "UIInterface", "UIResponder", "UIScene", "UITraitCollection", "UIWindowScene"], optional = true }
 
 # The desktop's dark mode and its animation switch on Linux and Windows,
 # heard as they change.
 [target.'cfg(any(target_os = "linux", windows))'.dependencies]
-mundy = { version = "0.2", default-features = false, features = ["async-io", "callback", "color-scheme", "reduced-motion"], optional = true }
+mundy = { version = "0.2.3", default-features = false, features = ["async-io", "callback", "color-scheme", "reduced-motion"], optional = true }
 
 [dev-dependencies]
 balaur = { workspace = true, features = ["compile", "physics2d", "physics3d", "bs"] }
-tempfile = "3"
+tempfile = "3.27.0"
 # Validates a linked shader's types without a GPU, as wgpu will at
 # `create_shader_module`, and writes it as the GLSL ES a GLES device compiles.
-naga = { version = "30.0.1", features = ["wgsl-in", "glsl-out"] }
+naga = { version = "30.0.2", features = ["wgsl-in", "glsl-out"] }
 
 [lints]
 workspace = true

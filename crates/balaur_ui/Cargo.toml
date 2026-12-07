@@ -34,20 +34,20 @@ balaur_script.workspace = true
 tracing.workspace = true
 # `webp` because an export may re-encode a PNG as lossless WebP: a headless
 # run still reads that sprite's size off the header.
-image = { version = "0.25", default-features = false, features = ["png", "webp"] }
+image = { version = "0.25.10", default-features = false, features = ["png", "webp"] }
 # The wave in marked-up text is drawn with a sine that must not vary by OS.
 libm.workspace = true
 
 # The desktop's clipboard (`balaur_cfg`'s `desktop`, which a manifest key
 # cannot name): the window layer under egui opens none, nor arboard a phone's.
 [target.'cfg(not(any(target_family = "wasm", target_os = "ios", target_os = "android")))'.dependencies]
-arboard = "3"
+arboard = "3.7.0"
 
 [dev-dependencies]
 balaur_geometry.workspace = true
 # `fallback-fonts`: the editor's faces, which the glyph test checks it covers.
 balaur = { workspace = true, features = ["compile", "physics2d", "physics3d", "fallback-fonts", "bs"] }
-tempfile = "3"
+tempfile = "3.27.0"
 egui.workspace = true
 
 [lints]

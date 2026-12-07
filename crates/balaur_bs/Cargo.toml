@@ -9,30 +9,30 @@ description = "Balaur Script: a small statically typed scripting language compil
 [dependencies]
 # xxh3 for a module's name and a cached module's checksum: many bytes a
 # step, where FNV took one, and the same answer on every platform.
-twox-hash = { version = "2", default-features = false, features = ["xxhash3_64", "xxhash3_128"] }
+twox-hash = { version = "2.1.5", default-features = false, features = ["xxhash3_64", "xxhash3_128"] }
 libm.workspace = true
 rustc-hash.workspace = true
 smol_str.workspace = true
 wasm-encoder = "0.262"
 smallvec.workspace = true
-wasmi = { version = "2.0.3", optional = true, default-features = false, features = ["stable", "std", "validate", "auto-dispatch"] }
+wasmi = { version = "2.0.5", optional = true, default-features = false, features = ["stable", "std", "validate", "auto-dispatch"] }
 # Reads a module back for `c`, the translation an iOS export compiles.
 wasmparser = { version = "0.262", optional = true, default-features = false, features = ["std", "validate"] }
 
 # A JIT runs everywhere but a browser and iOS; elsewhere `wasmtime` is inert.
 [target.'cfg(not(any(target_arch = "wasm32", target_os = "ios")))'.dependencies]
-wasmtime = { version = "50.0.3", optional = true, default-features = false, features = ["cranelift", "runtime", "std", "parallel-compilation"] }
+wasmtime = { version = "50.0.4", optional = true, default-features = false, features = ["cranelift", "runtime", "std", "parallel-compilation"] }
 # Cranelift compiles a module's functions in a pool of its own, so rayon's
 # global pool stays the physics solver's to size.
-rayon = { version = "1", optional = true }
+rayon = { version = "1.12.0", optional = true }
 
 # Opens the native build of a game's scripts an export put beside the app; a
 # browser has no dlopen, so there `native` is inert like `wasmtime`.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-libloading = { version = "0.9", optional = true }
+libloading = { version = "0.9.1", optional = true }
 # The calling thread's real stack bottom, on every native platform, for a
 # native module's recursion guard.
-stacker = { version = "0.1", optional = true }
+stacker = { version = "0.1.25", optional = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 js-sys = { version = "0.3.106", optional = true }
@@ -41,8 +41,8 @@ wasm-bindgen = { version = "0.2.129", optional = true }
 # Unicode's decompositions and categories, which `build.rs` writes as the
 # tables the prelude's `without_marks` and `split_words` search.
 [build-dependencies]
-icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
-icu_properties = "2"
+icu_normalizer = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
+icu_properties = "2.4.0"
 
 [dev-dependencies]
 # The corpus runner validates every module it builds.
@@ -50,7 +50,7 @@ wasmparser = { version = "0.262", default-features = false, features = ["std", "
 
 # The corpus on the browser's engine, run in Node (`tests/web/main.rs`).
 [target.'cfg(target_arch = "wasm32")'.dev-dependencies]
-wasm-bindgen-test = "0.3"
+wasm-bindgen-test = "0.3.80"
 
 [features]
 default = ["wasmi"]

@@ -16,17 +16,17 @@ anyhow.workspace = true
 tracing.workspace = true
 toml.workspace = true
 # Bitmap font pages are PNGs.
-image = { version = "0.25", default-features = false, features = ["png", "webp"] }
+image = { version = "0.25.10", default-features = false, features = ["png", "webp"] }
 # The wave in marked-up text is drawn with a sine that must not vary by OS.
 libm.workspace = true
 # `monospace_fallback` measures a monospace face's advance, which
 # `monospace_width` resizes it to.
 cosmic-text = { version = "0.19", default-features = false, features = ["std", "shape-run-cache", "swash", "monospace_fallback"] }
-unicode-script = "0.5"
+unicode-script = "0.5.9"
 # Which characters want a face of their own, and which draw as emoji.
-unicode-properties = { version = "0.1", default-features = false, features = ["emoji", "general-category"] }
+unicode-properties = { version = "0.1.5", default-features = false, features = ["emoji", "general-category"] }
 # A caret moves and deletes by grapheme and by word (`edit.rs`).
-unicode-segmentation = "1"
+unicode-segmentation = "1.13.3"
 # A glyph's outline, for text that is geometry rather than an atlas quad.
 # The version is cosmic-text's, so `Font::as_swash` hands back this crate's
 # `FontRef` and not a second copy of it.
@@ -40,7 +40,7 @@ skrifa = "0.44"
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 fontique = { version = "0.12", features = ["fontconfig-dlopen"] }
 # The operating system's faces, mapped for the shaper and egui alike.
-memmap2 = "0.9"
+memmap2 = "0.9.12"
 
 [lints]
 workspace = true

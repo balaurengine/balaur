@@ -40,9 +40,9 @@ unexpected_cfgs    = { level = "warn", check-cfg = ["cfg(fuzzing)"] }
 rust_2018_idioms   = { level = "warn", priority = -1 }
 
 [workspace.dependencies]
-regex-lite = "0.1"
+regex-lite = "0.1.9"
 # Content hashes for packed binary assets, and the release checksums.
-sha2 = "0.11"
+sha2 = "0.11.3"
 balaur_cfg = { path = "crates/balaur_cfg", version = "0.2.0-alpha.1" }
 balaur_core = { path = "crates/balaur_core", version = "0.2.0-alpha.1" }
 balaur_geometry = { path = "crates/balaur_geometry", version = "0.2.0-alpha.1" }
@@ -76,26 +76,26 @@ balaur = { path = "crates/balaur", version = "0.2.0-alpha.1", default-features =
 balaur_testkit = { path = "crates/balaur_testkit", version = "0.2.0-alpha.1" }
 balaur_export = { path = "crates/balaur_export", version = "0.2.0-alpha.1" }
 
-hecs = "0.11"
+hecs = "0.11.2"
 # The two features parry's `enhanced-determinism` turns on. Named here too, so a
 # crate built without physics in its graph gets the same math, not the platform's.
-glamx = { version = "0.3", features = ["libm", "scalar-math"] }
-notify = "8"
+glamx = { version = "0.3.1", features = ["libm", "scalar-math"] }
+notify = "8.2.2"
 # `parallel` is added per target in balaur_physics: it threads the solver on
 # rayon, which no wasm build can block on. rapier compiles that pipeline only
 # without `unsync-callbacks`, so the hooks in balaur_physics hold no `Engine`.
-rapier3d = { version = "0.36", features = ["enhanced-determinism", "serde-serialize", "debug-render", "fem"] }
-rapier2d = { version = "0.36", features = ["enhanced-determinism", "serde-serialize", "debug-render", "fem"] }
-serde = { version = "1", features = ["derive"] }
-bincode = { version = "2", features = ["serde"] }
+rapier3d = { version = "0.36.1", features = ["enhanced-determinism", "serde-serialize", "debug-render", "fem"] }
+rapier2d = { version = "0.36.1", features = ["enhanced-determinism", "serde-serialize", "debug-render", "fem"] }
+serde = { version = "1.0.229", features = ["derive"] }
+bincode = { version = "2.0.1", features = ["serde"] }
 serde_json = "1.0.157"
 toml = "1"
-anyhow = "1"
+anyhow = "1.0.105"
 # `serde` so the deterministic collections inside a recorded snapshot
 # serialize in their insertion order, which is the order that matters.
-indexmap = { version = "2", features = ["serde"] }
-smallvec = "1.16.4"
-smol_str = "0.3"
+indexmap = { version = "2.14.2", features = ["serde"] }
+smallvec = "1.16.6"
+smol_str = "0.3.7"
 # egui's bundled faces are the editor's (`balaur/egui-fonts`); a game hands egui
 # balaur_text's.
 egui = { version = "0.37", default-features = false }
@@ -103,20 +103,20 @@ egui = { version = "0.37", default-features = false }
 egui-snarl = "0.13.0"
 # The widget tree's layout: retained flexbox and grid, so rects are decided
 # before anything draws. Block and float are off: Balaur lays out no blocks.
-taffy = { version = "0.15", default-features = false, features = ["std", "taffy_tree", "flexbox", "flexbox_balance", "grid", "content_size"] }
-rustc-hash = "2"
-libm = "0.2"
-tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["fmt"] }
+taffy = { version = "0.15.1", default-features = false, features = ["std", "taffy_tree", "flexbox", "flexbox_balance", "grid", "content_size"] }
+rustc-hash = "2.1.4"
+libm = "0.2.16"
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["fmt"] }
 # Bridges `log` records from third-party crates (wgpu, winit, rapier)
 # into tracing so they land in the same buffer.
 tracing-log = "0.2"
-clap = { version = "4", features = ["derive"] }
-ureq = "3"
+clap = { version = "4.6.10", features = ["derive"] }
+ureq = "3.6.0"
 tungstenite = { version = "0.30", features = ["rustls-tls-webpki-roots"] }
 # What a native I/O thread sleeps in: epoll, kqueue or IOCP, until its socket
 # is ready or its queue wakes it. Already built through tokio.
-mio = { version = "1", default-features = false, features = ["os-poll", "net"] }
+mio = { version = "1.2.5", default-features = false, features = ["os-poll", "net"] }
 
 # No debug info: on macOS any sends each link through dsymutil, 20 s of CPU a
 # test binary. A panic still names its line; `--profile debugging` keeps all.

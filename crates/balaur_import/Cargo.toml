@@ -16,18 +16,18 @@ balaur_render = { workspace = true, features = ["aseprite"] }
 balaur_text.workspace = true
 anyhow.workspace = true
 # `balaur shrink` decodes, scales and re-encodes a project's images.
-image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
 # `balaur atlas`: loose frames of any size packed onto one page.
 texture_packer = { version = "0.30", default-features = false }
 serde_json.workspace = true
 toml.workspace = true
 # Tiled and LDtk levels, read at import: the engine never sees either format.
-tiled = "0.16"
+tiled = "0.16.1"
 
 [dev-dependencies]
 # Its tests boot a dev app on what they imported.
 balaur = { workspace = true, features = ["compile", "physics2d", "physics3d", "bs"] }
-tempfile = "3"
+tempfile = "3.27.0"
 toml.workspace = true
 
 [lints]

@@ -121,7 +121,7 @@ balaur_steam.workspace = true
 [dev-dependencies]
 egui.workspace = true
 serde_json.workspace = true
-tempfile = "3"
+tempfile = "3.27.0"
 # The live Gamend suites: the e2e gate, and a second player over plain HTTP.
 balaur_testkit.workspace = true
 ureq.workspace = true

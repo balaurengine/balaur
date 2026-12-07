@@ -22,9 +22,9 @@ serde_json.workspace = true
 # The page itself, through web-sys. Native builds carry none of this and
 # answer every query with nil.
 [target.'cfg(target_family = "wasm")'.dependencies]
-wasm-bindgen = "0.2.129"
-js-sys = "0.3.106"
-web-sys = { version = "0.3.106", features = [
+wasm-bindgen = "0.2.130"
+js-sys = "0.3.107"
+web-sys = { version = "0.3.107", features = [
     "Document",
     "Event",
     "EventTarget",
@@ -37,7 +37,7 @@ web-sys = { version = "0.3.106", features = [
 
 [dev-dependencies]
 balaur = { workspace = true, features = ["browser", "compile", "physics2d", "physics3d"] }
-tempfile = "3"
+tempfile = "3.27.0"
 
 [lints]
 workspace = true

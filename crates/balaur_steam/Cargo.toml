@@ -23,7 +23,7 @@ balaur_script.workspace = true
 # build without it, or a machine without Steam, still starts. A browser has no
 # dlopen.
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
-libloading = "0.9"
+libloading = "0.9.1"
 
 [lints]
 workspace = true

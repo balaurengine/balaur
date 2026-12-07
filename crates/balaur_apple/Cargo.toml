@@ -10,7 +10,7 @@ authors.workspace = true
 # Swift library needs the runtime's search paths and rpaths, which differ for
 # a Mac, a device and the simulator.
 [target.'cfg(target_vendor = "apple")'.build-dependencies]
-swift-rs = { version = "1.0", features = ["build"] }
+swift-rs = { version = "1.0.9", features = ["build"] }
 
 [dependencies]
 serde.workspace = true
@@ -26,8 +26,8 @@ tracing.workspace = true
 # still compiles and every call answers `unsupported`, so a game's scripts and
 # its tests do not change shape between a Mac and a CI runner.
 [target.'cfg(target_vendor = "apple")'.dependencies]
-objc2 = "0.6"
-block2 = "0.6"
+objc2 = "0.6.5"
+block2 = "0.6.2"
 objc2-foundation = { version = "0.3.2", default-features = false, features = [
     "std",
     "block2",
@@ -79,7 +79,7 @@ objc2-game-kit = { version = "0.3.2", default-features = false, features = [
 # No facade here: what these tests drive is the plugin and the seam under it,
 # and pulling the whole engine in to do that costs a script backend.
 [dev-dependencies]
-tempfile = "3"
+tempfile = "3.27.0"
 
 [lints]
 workspace = true

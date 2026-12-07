@@ -15,15 +15,15 @@ glamx.workspace = true
 libm.workspace = true
 tracing.workspace = true
 rustc-hash.workspace = true
-i_overlay = "9"
+i_overlay = "9.2.1"
 # The one triangulator: `balaur_core::triangulate` is where it is named, and
 # `balaur_text`'s glyph filler goes through that. `i_overlay`'s sibling.
-i_triangle = "0.50"
+i_triangle = "0.50.1"
 # A model's simpler copies, generated at load; pure Rust, so a browser runs it.
-meshopt-rs = { version = "0.1", features = ["experimental"] }
+meshopt-rs = { version = "0.1.2", features = ["experimental"] }
 
 [dev-dependencies]
-tempfile = "3"
+tempfile = "3.27.0"
 
 [lints]
 workspace = true
