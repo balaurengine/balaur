@@ -4,54 +4,148 @@ name: container-signer
 
 on:
   workflow_call:
+    inputs:
+      publish:
+        description: "Push the image; a pull request only builds and checks it"
+        type: boolean
+        default: false
 
 jobs:
+  # Each architecture on a runner of its own: steamcmd is started in the
+  # image, and under qemu an arm64 layer would test the emulator, not a host.
   signer:
-    name: signing container
-    runs-on: ubuntu-latest
+    name: signing container · ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Docker's default seccomp profile refuses the 32-bit socketcall the
+          # x86 steamcmd opens sockets with (moby/moby#52506).
+          - arch: amd64
+            runner: ubuntu-latest
+            seccomp: --security-opt=seccomp=unconfined
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            seccomp: ""
     permissions:
       contents: read
       packages: write
     steps:
       - uses: actions/checkout@v7
-
-      # The arm64 layer runs `rcodesign --version` and `apksigner version` on
-      # an amd64 runner, so it needs emulation.
-      - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
 
-      - name: Work out the tags
-        id: tags
+      - name: The signing toolchain
+        uses: docker/build-push-action@v7
+        with:
+          context: docker
+          file: docker/Dockerfile.signer
+          platforms: linux/${{ matrix.arch }}
+          load: true
+          tags: balaur-signer:check
+          provenance: false
+          cache-from: type=gha,scope=signer-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=signer-${{ matrix.arch }}
+
+      # In the sandbox Forge publishes in: steamcmd fetches its update and
+      # logs in anonymously, so an install that cannot start fails here.
+      - name: steamcmd starts
         run: |
           set -euo pipefail
-          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/balaur-signer"
+          # shellcheck disable=SC2086 # SECCOMP is a flag or nothing
+          docker run --rm --read-only --cap-drop=ALL --security-opt=no-new-privileges $SECCOMP \
+            --pids-limit=512 --memory=2048m \
+            --tmpfs /work:rw,size=4096m,exec,mode=1777 --workdir /work \
+            balaur-signer:check sh -c '
+              balaur-steamcmd +@ShutdownOnFailedCommand 1 +@NoPromptForPassword 1 \
+                +login anonymous +quit && exit 0
+              status=$?
+              tail -n 40 /work/Steam/logs/*.txt /work/steamcmd/logs/*.txt 2>/dev/null
+              exit "$status"' 2>&1 | tee steamcmd.log
+          grep -q 'Waiting for user info\.\.\..*OK' steamcmd.log
+        env:
+          SECCOMP: ${{ matrix.seccomp }}
 
-          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            version="${GITHUB_REF#refs/tags/}"
-            echo "signer=${image}:${version},${image}:latest" >>"$GITHUB_OUTPUT"
-          else
-            echo "signer=${image}:nightly" >>"$GITHUB_OUTPUT"
-          fi
+      - name: The image's name
+        id: image
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/balaur-signer" >>"$GITHUB_OUTPUT"
 
-      - if: github.event_name == 'push'
+      - if: inputs.publish
         uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
 
-      # A pull request builds it to prove the Dockerfile still works; only a
-      # push publishes. Same rule the rest of this repo applies to releases.
-      - name: The signing toolchain
+      # The same build from the cache, pushed under its digest alone; the
+      # `publish` job names both architectures' digests with the tags.
+      - if: inputs.publish
+        id: push
         uses: docker/build-push-action@v7
         with:
           context: docker
           file: docker/Dockerfile.signer
-          platforms: linux/amd64,linux/arm64
-          push: ${{ github.event_name == 'push' }}
-          tags: ${{ steps.tags.outputs.signer }}
+          platforms: linux/${{ matrix.arch }}
+          outputs: type=image,name=${{ steps.image.outputs.name }},push-by-digest=true,name-canonical=true,push=true
           provenance: false
+          cache-from: type=gha,scope=signer-${{ matrix.arch }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.description=Signing tools for Balaur exports: rcodesign, apksigner, osslsigncode
             org.opencontainers.image.licenses=MIT
+
+      - if: inputs.publish
+        run: |
+          mkdir -p "${RUNNER_TEMP}/digests"
+          touch "${RUNNER_TEMP}/digests/${DIGEST#sha256:}"
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+
+      - if: inputs.publish
+        uses: actions/upload-artifact@v7
+        with:
+          name: signer-digest-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: signing container
+    if: inputs.publish
+    needs: signer
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: signer-digest-*
+          path: ${{ runner.temp }}/digests
+          merge-multiple: true
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Tag both architectures
+        working-directory: ${{ runner.temp }}/digests
+        run: |
+          set -euo pipefail
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/balaur-signer"
+
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            version="${GITHUB_REF#refs/tags/}"
+            tags=(-t "${image}:${version}" -t "${image}:latest")
+          else
+            tags=(-t "${image}:nightly")
+          fi
+
+          digests=()
+          for digest in *; do digests+=("${image}@sha256:${digest}"); done
+          [ "${#digests[@]}" -eq 2 ] || { echo "expected 2 digests, got ${#digests[@]}" >&2; exit 1; }
+          docker buildx imagetools create "${tags[@]}" "${digests[@]}"

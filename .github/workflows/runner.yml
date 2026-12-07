@@ -43,6 +43,8 @@ jobs:
       contents: read
       packages: write
     uses: ./.github/workflows/container-signer.yml
+    with:
+      publish: ${{ github.event_name == 'push' }}
 
   # The run's engine as an image: built even when a job failed, so a broken Dockerfile shows,
   # and pushed only with its release, so `:nightly` never names a build the release lacks.

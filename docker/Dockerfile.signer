@@ -116,22 +116,24 @@ RUN set -eux; \
     ln -s /usr/local/lib/butler/butler /usr/local/bin/butler; \
     rm /tmp/butler.zip
 
-# steamcmd: Valve's SteamPipe uploader, a 32-bit x86 program and nothing
-# else, so it needs the i386 C runtime on either architecture. On arm64 it
-# runs under qemu-i386 (from qemu-user-static, installed above for
-# zipalign), which `balaur-publish` puts in front of the binary through
-# steamcmd.sh's own DEBUGGER hook, so its self-update (it replaces linux32/
-# whenever Valve has moved on) keeps working. The bootstrap only: it updates
-# itself into the copy `balaur-publish` makes in /work, the root being
-# read-only.
+# steamcmd: Valve's SteamPipe uploader. A 32-bit x86 program on amd64, which
+# needs the i386 C runtime, and Valve's arm64 build on arm64, where an
+# emulated x86 one updates itself to that build anyway. The bootstrap only:
+# `balaur-steamcmd` runs it from a copy in /work, where it updates itself,
+# the root being read-only.
 RUN set -eux; \
-    dpkg --add-architecture i386; \
-    apt-get update; \
-    apt-get install -y --no-install-recommends libc6:i386 libgcc-s1:i386 libstdc++6:i386; \
-    rm -rf /var/lib/apt/lists/*; \
+    case "${TARGETARCH}" in \
+      amd64) \
+        steamcmd=steamcmd_linux; \
+        dpkg --add-architecture i386; \
+        apt-get update; \
+        apt-get install -y --no-install-recommends libc6:i386 libgcc-s1:i386 libstdc++6:i386; \
+        rm -rf /var/lib/apt/lists/* ;; \
+      arm64) steamcmd=steamcmd_linuxarm64 ;; \
+    esac; \
     mkdir -p /opt/steamcmd; \
     curl -fsSL --retry 5 --retry-delay 2 --retry-all-errors -o /tmp/steamcmd.tar.gz \
-      "https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz"; \
+      "https://steamcdn-a.akamaihd.net/client/installer/${steamcmd}.tar.gz"; \
     tar xzf /tmp/steamcmd.tar.gz -C /opt/steamcmd; \
     rm /tmp/steamcmd.tar.gz; \
     chmod -R a+rX /opt/steamcmd
@@ -152,17 +154,17 @@ RUN set -eux; \
 COPY sign.sh /usr/local/bin/balaur-sign
 COPY pkg.py /usr/local/bin/balaur-pkg
 COPY publish.sh /usr/local/bin/balaur-publish
+COPY steamcmd.sh /usr/local/bin/balaur-steamcmd
 COPY publish_play.py /usr/local/bin/balaur-publish-play
 COPY publish_appstore.py /usr/local/bin/balaur-publish-appstore
 
 # Every tool actually runs, in the image that publishes it. `apt-get install`
 # succeeding says a package exists; it does not say a JAR has a JVM or that an
 # x86-64 binary has a loader. Both of those have been wrong here before.
-RUN chmod +x /usr/local/bin/balaur-sign /usr/local/bin/balaur-pkg /usr/local/bin/balaur-publish /usr/local/bin/balaur-publish-* \
+RUN chmod +x /usr/local/bin/balaur-sign /usr/local/bin/balaur-pkg /usr/local/bin/balaur-publish /usr/local/bin/balaur-publish-* /usr/local/bin/balaur-steamcmd \
     && rcodesign --version \
     && butler -V \
-    && test -x /opt/steamcmd/steamcmd.sh && test -x /opt/steamcmd/linux32/steamcmd \
-    && { [ "${TARGETARCH}" != arm64 ] || qemu-i386-static --version >/dev/null; } \
+    && test -x /opt/steamcmd/steamcmd.sh \
     && osslsigncode --version \
     && jsign --help 2>&1 | grep -q TRUSTEDSIGNING \
     && apksigner version \
@@ -175,6 +177,10 @@ RUN chmod +x /usr/local/bin/balaur-sign /usr/local/bin/balaur-pkg /usr/local/bin
 # Never root, and never with a home worth writing to. Nothing in a signing run
 # should outlive it.
 RUN useradd --create-home --uid 10001 signer
+
+# The root is read-only and /work the run's writable tmpfs. steamcmd writes
+# its crash dumps under /tmp whatever TMPDIR says, and cannot start without.
+RUN rm -rf /tmp && ln -s /work /tmp
 USER signer
 
 WORKDIR /work

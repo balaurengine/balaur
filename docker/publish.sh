@@ -15,6 +15,7 @@ need() { for n in "$@"; do [ -s "/creds/$n" ] || fail "missing credential: $n"; 
 # Why steamcmd stopped, from its output in $1 and its exit status $2: its
 # last FAILED or ERROR line, and a new config.vdf only when that is the login.
 steam_refusal() {
+  sed -i 's/\x1b\[[0-9;]*m//g' "$1"
   said=$(tr '\r' '\n' <"$1" | grep -iE 'failed|error|steam guard|two-factor|cached credentials' \
     | tail -n 1 | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
   case "$said" in
@@ -85,15 +86,6 @@ case "$PUBLISH_STORE" in
     [ -s /in/app_build.vdf ] || fail "no app_build.vdf beside the artifact"
     account=$(tr -d '\r\n' </creds/steam_account)
 
-    # steamcmd updates itself where it is installed, and the root is
-    # read-only: it runs from a copy in /work.
-    cp -a /opt/steamcmd /work/steamcmd || fail "could not stage steamcmd"
-    # A 32-bit x86 program: on an Arm host, under qemu, through the hook
-    # steamcmd.sh runs its binary with.
-    case "$(uname -m)" in
-      aarch64|arm64) export DEBUGGER=qemu-i386-static ;;
-    esac
-
     # The login a machine that passed Steam Guard once kept: restored where
     # steamcmd reads it, so `+login <account>` needs no password and no code.
     for dir in /work/steamcmd/config /work/Steam/config; do
@@ -114,7 +106,7 @@ case "$PUBLISH_STORE" in
     # rather than waiting on a prompt nobody will answer. The output is kept
     # as well as shown, so the failure can quote steamcmd's own reason.
     echo 0 >/work/steamcmd.status
-    { /work/steamcmd/steamcmd.sh +@ShutdownOnFailedCommand 1 +@NoPromptForPassword 1 \
+    { balaur-steamcmd +@ShutdownOnFailedCommand 1 +@NoPromptForPassword 1 \
         +login "$account" +run_app_build /in/app_build.vdf +quit 2>&1 \
         || echo $? >/work/steamcmd.status; } | tee /work/steamcmd.log
     status=$(cat /work/steamcmd.status)

@@ -340,7 +340,9 @@ lets `+login <account>` in with no password and no code, and
 `+@NoPromptForPassword 1` fails a stale one rather than waiting on a
 prompt. A failed run's error quotes steamcmd's last `FAILED` or
 `ERROR` line, and asks for a new `config.vdf` only when that line is the
-login's. steamcmd is a 32-bit x86 program: the image carries the i386 C
-runtime, and on arm64 runs it under `qemu-i386` through steamcmd.sh's
-`DEBUGGER` hook. It updates itself on each run, into a copy in `/work`,
-since the root is read-only.
+login's. On amd64 steamcmd is Valve's 32-bit x86 build, and the image
+carries the i386 C runtime; on arm64 it is Valve's arm64 build. It updates
+itself on each run, into a copy in `/work`, since the root is read-only.
+`balaur-steamcmd` starts it that way, and CI starts it in each
+architecture's image, on a runner of that architecture, with an anonymous
+login.
