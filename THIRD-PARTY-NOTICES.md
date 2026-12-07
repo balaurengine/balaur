@@ -24,10 +24,10 @@ Regenerate with `python3 scripts/third_party_notices.py`.
 | --- | --- |
 | `MIT OR Apache-2.0` | 435 |
 | `MIT` | 163 |
-| `Apache-2.0 OR MIT` | 64 |
+| `Apache-2.0 OR MIT` | 63 |
+| `Zlib OR Apache-2.0 OR MIT` | 29 |
 | `Apache-2.0` | 28 |
 | `Apache-2.0 WITH LLVM-exception` | 28 |
-| `Zlib OR Apache-2.0 OR MIT` | 28 |
 | `Unicode-3.0` | 18 |
 | `BSD-3-Clause` | 16 |
 | `Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT` | 13 |
@@ -511,6 +511,7 @@ Regenerate with `python3 scripts/third_party_notices.py`.
 | [objc2-ui-kit](https://github.com/madsmtm/objc2) | 0.2.2 | `MIT` |
 | [objc2-ui-kit](https://github.com/madsmtm/objc2) | 0.3.2 | `Zlib OR Apache-2.0 OR MIT` |
 | [objc2-uniform-type-identifiers](https://github.com/madsmtm/objc2) | 0.2.2 | `MIT` |
+| [objc2-uniform-type-identifiers](https://github.com/madsmtm/objc2) | 0.3.2 | `Zlib OR Apache-2.0 OR MIT` |
 | [objc2-user-notifications](https://github.com/madsmtm/objc2) | 0.2.2 | `MIT` |
 | [objc2-user-notifications](https://github.com/madsmtm/objc2) | 0.3.2 | `Zlib OR Apache-2.0 OR MIT` |
 | [object](https://github.com/gimli-rs/object) | 0.39.1 | `Apache-2.0 OR MIT` |
@@ -551,7 +552,6 @@ Regenerate with `python3 scripts/third_party_notices.py`.
 | [plain](https://github.com/randomites/plain) | 0.2.3 | `MIT OR Apache-2.0` |
 | [png](https://github.com/image-rs/image-png) | 0.18.1 | `MIT OR Apache-2.0` |
 | [polling](https://github.com/smol-rs/polling) | 3.12.0 | `Apache-2.0 OR MIT` |
-| [pollster](https://github.com/zesterer/pollster) | 0.4.0 | `Apache-2.0 OR MIT` |
 | [pollster](https://github.com/zesterer/pollster) | 1.0.3 | `MIT OR Apache-2.0` |
 | [polycool](https://github.com/linebender/kurbo) | 0.4.0 | `MIT OR Apache-2.0` |
 | [portable-atomic](https://github.com/taiki-e/portable-atomic) | 1.15.0 | `Apache-2.0 OR MIT` |
@@ -616,7 +616,7 @@ Regenerate with `python3 scripts/third_party_notices.py`.
 | [regex-syntax](https://github.com/rust-lang/regex) | 0.8.12 | `MIT OR Apache-2.0` |
 | [renderdoc-sys](https://github.com/ebkalderon/renderdoc-rs) | 1.1.0 | `MIT OR Apache-2.0` |
 | [resvg](https://github.com/linebender/resvg) | 0.50.0 | `Apache-2.0 OR MIT` |
-| [rfd](https://github.com/PolyMeilex/rfd) | 0.17.2 | `MIT` |
+| [rfd](https://github.com/PolyMeilex/rfd) | 0.18.0 | `MIT` |
 | [rgb](https://github.com/kornelski/rust-rgb) | 0.8.53 | `MIT` |
 | [ring](https://github.com/briansmith/ring) | 0.17.14 | `Apache-2.0 AND ISC` |
 | [robust](https://github.com/georust/robust) | 1.2.0 | `MIT OR Apache-2.0` |
@@ -1053,12 +1053,12 @@ SPDX expression in the table above is the whole of what their authors
 granted; where it names a licence, that licence's text appears below,
 reproduced from a crate that does ship it: accesskit, accesskit_atspi_common, accesskit_consumer, accesskit_ios, accesskit_macos, accesskit_unix, accesskit_windows, accesskit_winit, aotuv_lancer_vorbis_sys, asn1-rs-impl, block2, clipboard-win, cranelift-assembler-x64, cranelift-assembler-x64-meta, cranelift-bitset, cranelift-isle, cranelift-srcgen, crc-catalog, dasp_sample, dispatch, dispatch2, ecolor, egui, egui-scale, egui-wgpu, emath, epaint, epaint_default_fonts, gdt-cpus, gilrs, gilrs-core, gl_generator, i_key_sort, i_overlay, i_triangle, jni, jni-macros, jni-sys-macros, khronos_api, kio, kiss3d-macro, ndk, ndk-context, ndk-sys, objc-sys, objc2, objc2-app-kit, objc2-audio-toolbox, objc2-authentication-services, objc2-avf-audio, objc2-cloud-kit, objc2-contacts, objc2-core-audio, objc2-core-audio-types, objc2-core-data, objc2-core-foundation, objc2-core-graphics, objc2-core-image, objc2-core-location, objc2-core-services, objc2-core-text, objc2-core-video, objc2-encode, objc2-foundation, objc2-game-kit, objc2-io-kit, objc2-io-surface, objc2-link-presentation, objc2-metal, objc2-quartz-core, objc2-symbols, objc2-ui-kit, objc2-uniform-type-identifiers, objc2-user-notifications, ogg_next_sys, parry2d, parry3d, profiling, profiling-procmacros, pulley-interpreter, pulley-macros, r-efi, rapier2d, rapier3d, rstar, rustls-platform-verifier-android, spirv, symphonia, symphonia-bundle-flac, symphonia-bundle-mp3, symphonia-codec-aac, symphonia-codec-pcm, symphonia-codec-vorbis, symphonia-core, symphonia-format-isomp4, symphonia-format-ogg, symphonia-format-riff, symphonia-metadata, symphonia-utils-xiph, taffy, tokrepr, tokrepr-derive, valuable, vorbis_rs, wasm_sync, wasmi, wasmi_collections, wasmi_core, wasmi_ir, wasmparser, wasmtime-internal-component-util, wasmtime-internal-core, wasmtime-internal-jit-debug, wasmtime-internal-jit-icache-coherence, wasmtime-internal-versioned-export-macros, web-transport-proto, web-transport-quinn, web-transport-trait, wesl, wesl-core, wesl-macros, wesl-quote, wgsl-parse, wgsl-types, winapi-i686-pc-windows-gnu, winapi-x86_64-pc-windows-gnu, zune-inflate.
 
-### LICENSE-APACHE — 193 packages
+### LICENSE-APACHE — 192 packages
 
 <details>
 <summary>Which packages carry this exact file</summary>
 
-addr2line 0.26.1, ahash 0.8.16, aligned 0.4.3, arbitrary 1.5.0, arrayvec 0.7.9, as-slice 0.2.1, asn1-rs 0.7.2, asn1-rs-derive 0.6.0, async-channel 2.5.0, async-executor 1.14.1, async-io 2.6.0, async-lock 3.5.0, async-process 2.6.0, async-recursion 1.2.0, async-signal 0.2.15, async-task 4.8.0, atomic-waker 1.1.2, autocfg 1.5.1, base64 0.13.1, base64 0.21.7, base64 0.22.1, base64 0.23.1, bitflags 1.3.2, bitflags 2.13.2, bitstream-io 4.10.0, blocking 1.7.0, bumpalo 3.20.4, cc 1.13.0, cfg-if 1.0.5, cmake 0.1.58, concurrent-queue 2.5.0, core-foundation 0.10.1, core-foundation 0.9.4, core-foundation-sys 0.8.7, core-graphics 0.23.2, core-graphics-types 0.1.3, core_detect 1.0.0, coreaudio-rs 0.14.2, cpp_demangle 0.5.1, crossbeam-channel 0.5.17, crossbeam-deque 0.8.8, crossbeam-epoch 0.9.21, crossbeam-utils 0.8.23, data-url 0.3.2, debug-ignore 1.0.5, der-parser 10.0.0, displaydoc 0.2.7, either 1.19.0, embedded-io 0.4.0, embedded-io 0.6.1, ena 0.14.4, equivalent 1.0.3, errno 0.3.15, euclid 0.22.14, event-listener 5.4.2, event-listener-strategy 0.5.4, fastrand 2.5.0, filetime 0.2.30, find-msvc-tools 0.1.17, flate2 1.1.11, fnv 1.0.7, fontique 0.12.0, form_urlencoded 1.2.3, futures-lite 2.7.0, gethostname 1.1.0, gif 0.14.2, gimli 0.33.0, glob 0.3.4, glow 0.17.0, gltf 1.4.1, gltf-derive 1.4.1, gltf-json 1.4.1, hash32 0.3.1, hashbrown 0.15.5, hashbrown 0.16.1, hashbrown 0.17.2, heapless 0.8.0, heck 0.5.0, hermit-abi 0.5.3, httparse 1.10.1, idna 1.1.0, idna_adapter 1.2.2, indexmap 2.14.2, itertools 0.14.0, itertools 0.15.0, jobserver 0.1.35, js-sys 0.3.107, khronos-egl 6.0.0, lalrpop-util 0.23.2, lazy_static 1.5.1, leb128fmt 0.1.0, libfuzzer-sys 0.4.13, linux-raw-sys 0.12.1, linux-raw-sys 0.4.15, lock_api 0.4.14, log 0.4.35, matrixmultiply 0.3.11, num-bigint 0.4.8, num-complex 0.4.6, num-derive 0.4.2, num-derive 0.5.1, num-integer 0.1.47, num-rational 0.4.2, num-traits 0.2.19, num_cpus 1.17.0, object 0.39.1, object 0.40.0, oid-registry 0.8.1, once_cell 1.21.4, openssl-probe 0.2.2, ordered-stream 0.2.0, parking 2.2.1, parking_lot 0.12.5, parking_lot_core 0.9.12, parlance 0.1.2, percent-encoding 2.3.2, piper 0.2.5, pkg-config 0.3.34, plain 0.2.3, png 0.18.1, polling 3.12.0, pollster 0.4.0, pollster 1.0.3, postcard 1.2.0, primal-check 0.3.4, rawpointer 0.2.1, rayon 1.12.0, rayon-core 1.13.0, regex-automata 0.4.19, regex-lite 0.1.9, regex-syntax 0.8.12, renderdoc-sys 1.1.0, robust 1.2.0, roxmltree 0.21.2, rtrb 0.3.6, rustc-demangle 0.1.28, rustc-hash 1.1.0, rustc_version 0.4.1, rusticata-macros 4.1.0, rustix 0.38.44, rustix 1.1.6, rustls 0.23.48, rustls-native-certs 0.8.5, scoped-tls 1.0.1, scopeguard 1.2.0, security-framework 3.7.0, security-framework-sys 2.17.0, sfv 0.15.0, signal-hook-registry 1.4.9, simd_cesu8 1.2.0, simplecss 0.2.2, smallvec 1.16.6, smol_str 0.2.2, smol_str 0.3.7, socket2 0.6.5, stable_deref_trait 1.2.1, stacker 0.1.25, svgtypes 0.16.2, swash 0.2.10, tar 0.4.46, tempfile 3.27.0, thread_local 1.1.10, ttf-parser 0.15.2, ttf-parser 0.25.1, tungstenite 0.30.0, unicode-bidi 0.3.18, unicode-properties 0.1.5, unicode-segmentation 1.13.3, unicode-width 0.2.3, unicode-xid 0.2.6, url 2.5.9, uuid 1.29.3, version_check 0.9.5, wasi 0.11.1+wasi-snapshot-preview1, wasip2 1.0.4+wasi-0.2.12, wasm-bindgen 0.2.130, wasm-bindgen-futures 0.4.80, wasm-bindgen-macro 0.2.130, wasm-bindgen-macro-support 0.2.130, wasm-bindgen-shared 0.2.130, wasm-encoder 0.263.0, wasm-encoder 0.264.0, wasmparser 0.263.0, wasmparser 0.264.0, wasmprinter 0.263.0, web-sys 0.3.107, weezl 0.1.12, wit-bindgen 0.57.1, x509-parser 0.18.1, xattr 1.7.0, yasna 0.6.0, yazi 0.2.2, zeno 0.3.3
+addr2line 0.26.1, ahash 0.8.16, aligned 0.4.3, arbitrary 1.5.0, arrayvec 0.7.9, as-slice 0.2.1, asn1-rs 0.7.2, asn1-rs-derive 0.6.0, async-channel 2.5.0, async-executor 1.14.1, async-io 2.6.0, async-lock 3.5.0, async-process 2.6.0, async-recursion 1.2.0, async-signal 0.2.15, async-task 4.8.0, atomic-waker 1.1.2, autocfg 1.5.1, base64 0.13.1, base64 0.21.7, base64 0.22.1, base64 0.23.1, bitflags 1.3.2, bitflags 2.13.2, bitstream-io 4.10.0, blocking 1.7.0, bumpalo 3.20.4, cc 1.13.0, cfg-if 1.0.5, cmake 0.1.58, concurrent-queue 2.5.0, core-foundation 0.10.1, core-foundation 0.9.4, core-foundation-sys 0.8.7, core-graphics 0.23.2, core-graphics-types 0.1.3, core_detect 1.0.0, coreaudio-rs 0.14.2, cpp_demangle 0.5.1, crossbeam-channel 0.5.17, crossbeam-deque 0.8.8, crossbeam-epoch 0.9.21, crossbeam-utils 0.8.23, data-url 0.3.2, debug-ignore 1.0.5, der-parser 10.0.0, displaydoc 0.2.7, either 1.19.0, embedded-io 0.4.0, embedded-io 0.6.1, ena 0.14.4, equivalent 1.0.3, errno 0.3.15, euclid 0.22.14, event-listener 5.4.2, event-listener-strategy 0.5.4, fastrand 2.5.0, filetime 0.2.30, find-msvc-tools 0.1.17, flate2 1.1.11, fnv 1.0.7, fontique 0.12.0, form_urlencoded 1.2.3, futures-lite 2.7.0, gethostname 1.1.0, gif 0.14.2, gimli 0.33.0, glob 0.3.4, glow 0.17.0, gltf 1.4.1, gltf-derive 1.4.1, gltf-json 1.4.1, hash32 0.3.1, hashbrown 0.15.5, hashbrown 0.16.1, hashbrown 0.17.2, heapless 0.8.0, heck 0.5.0, hermit-abi 0.5.3, httparse 1.10.1, idna 1.1.0, idna_adapter 1.2.2, indexmap 2.14.2, itertools 0.14.0, itertools 0.15.0, jobserver 0.1.35, js-sys 0.3.107, khronos-egl 6.0.0, lalrpop-util 0.23.2, lazy_static 1.5.1, leb128fmt 0.1.0, libfuzzer-sys 0.4.13, linux-raw-sys 0.12.1, linux-raw-sys 0.4.15, lock_api 0.4.14, log 0.4.35, matrixmultiply 0.3.11, num-bigint 0.4.8, num-complex 0.4.6, num-derive 0.4.2, num-derive 0.5.1, num-integer 0.1.47, num-rational 0.4.2, num-traits 0.2.19, num_cpus 1.17.0, object 0.39.1, object 0.40.0, oid-registry 0.8.1, once_cell 1.21.4, openssl-probe 0.2.2, ordered-stream 0.2.0, parking 2.2.1, parking_lot 0.12.5, parking_lot_core 0.9.12, parlance 0.1.2, percent-encoding 2.3.2, piper 0.2.5, pkg-config 0.3.34, plain 0.2.3, png 0.18.1, polling 3.12.0, pollster 1.0.3, postcard 1.2.0, primal-check 0.3.4, rawpointer 0.2.1, rayon 1.12.0, rayon-core 1.13.0, regex-automata 0.4.19, regex-lite 0.1.9, regex-syntax 0.8.12, renderdoc-sys 1.1.0, robust 1.2.0, roxmltree 0.21.2, rtrb 0.3.6, rustc-demangle 0.1.28, rustc-hash 1.1.0, rustc_version 0.4.1, rusticata-macros 4.1.0, rustix 0.38.44, rustix 1.1.6, rustls 0.23.48, rustls-native-certs 0.8.5, scoped-tls 1.0.1, scopeguard 1.2.0, security-framework 3.7.0, security-framework-sys 2.17.0, sfv 0.15.0, signal-hook-registry 1.4.9, simd_cesu8 1.2.0, simplecss 0.2.2, smallvec 1.16.6, smol_str 0.2.2, smol_str 0.3.7, socket2 0.6.5, stable_deref_trait 1.2.1, stacker 0.1.25, svgtypes 0.16.2, swash 0.2.10, tar 0.4.46, tempfile 3.27.0, thread_local 1.1.10, ttf-parser 0.15.2, ttf-parser 0.25.1, tungstenite 0.30.0, unicode-bidi 0.3.18, unicode-properties 0.1.5, unicode-segmentation 1.13.3, unicode-width 0.2.3, unicode-xid 0.2.6, url 2.5.9, uuid 1.29.3, version_check 0.9.5, wasi 0.11.1+wasi-snapshot-preview1, wasip2 1.0.4+wasi-0.2.12, wasm-bindgen 0.2.130, wasm-bindgen-futures 0.4.80, wasm-bindgen-macro 0.2.130, wasm-bindgen-macro-support 0.2.130, wasm-bindgen-shared 0.2.130, wasm-encoder 0.263.0, wasm-encoder 0.264.0, wasmparser 0.263.0, wasmparser 0.264.0, wasmprinter 0.263.0, web-sys 0.3.107, weezl 0.1.12, wit-bindgen 0.57.1, x509-parser 0.18.1, xattr 1.7.0, yasna 0.6.0, yazi 0.2.2, zeno 0.3.3
 
 </details>
 
@@ -9026,43 +9026,6 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### LICENSE-MIT — 2 packages
-
-<details>
-<summary>Which packages carry this exact file</summary>
-
-pollster 0.4.0, pollster 1.0.3
-
-</details>
-
-```
-Copyright (c) 2020-2021 Joshua Barretto
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-```
-
 ### LICENSE-MIT.md — 2 packages
 
 <details>
@@ -9169,7 +9132,7 @@ DEALINGS IN THE SOFTWARE.
 <details>
 <summary>Which packages carry this exact file</summary>
 
-rfd 0.17.2, sctk-adwaita 0.10.1
+rfd 0.18.0, sctk-adwaita 0.10.1
 
 </details>
 
@@ -21299,6 +21262,43 @@ png 0.18.1
 
 ```
 Copyright (c) 2015 nwin
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+```
+
+### LICENSE-MIT — 1 package
+
+<details>
+<summary>Which packages carry this exact file</summary>
+
+pollster 1.0.3
+
+</details>
+
+```
+Copyright (c) 2020-2021 Joshua Barretto
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated

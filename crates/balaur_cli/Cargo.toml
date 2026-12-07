@@ -123,7 +123,7 @@ tar = "0.4.46"
 # backend for a phone, where a project arrives through the platform's own
 # document picker rather than a folder the reader browses to.
 [target.'cfg(not(any(target_family = "wasm", target_os = "ios", target_os = "android")))'.dependencies.rfd]
-version = "0.17.2"
+version = "0.18"
 optional = true
 
 [target.'cfg(windows)'.dependencies]

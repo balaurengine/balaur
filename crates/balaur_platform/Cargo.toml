@@ -36,7 +36,7 @@ wasm-bindgen-futures = "0.4.80"
 # `device.pick_photo` on a desktop: the system's file dialog, waited for on
 # a thread of its own.
 [target.'cfg(not(any(target_family = "wasm", target_os = "ios", target_os = "android")))'.dependencies]
-rfd = "0.17.2"
+rfd = "0.18"
 pollster = "1.0.3"
 
 # `secrets.*` in the Credential Manager.
