@@ -234,7 +234,7 @@ depth = 16                   # snapshot ring: the furthest rollback, in ticks
 timeout = 5.0                # seconds a join may take, or a link stay silent
 ```
 
-**Wire format.** Messages stay serde types and move from JSON to bincode 2
+**Wire format.** Messages stay serde types and move from JSON to postcard
 (already a workspace dependency) behind one version byte; a recording of
 another version is refused. The reliable side gains a stream id:
 snapshots travel on their own stream, so a late joiner's world never queues
@@ -276,7 +276,7 @@ each.
 | Late join from a snapshot, for lockstep | Step 3. Replication's join in progress is `docs/PLAN-networking.md` step 9 on the same stream |
 | Reconnect with a grace period | Step 3 |
 | Spectators | Step 3 |
-| bincode with a version byte; a stream id on the reliable side | Step 4 |
+| postcard with a version byte; a stream id on the reliable side | Step 4 |
 | Host migration | Step 5, lockstep first; replication's variant lands with `docs/PLAN-networking.md` step 9 |
 | Multiplayer dock; "Play as two" | Step 6 |
 | Replay of a recorded match | Step 7 |
@@ -311,7 +311,7 @@ is the bar for every step.
 3. **Late join, reconnect, spectators.** The snapshot stream, the inputs
    since, the grace period, the resume token. Ends with: a client killed
    mid-game restarts and is back at the live tick.
-4. **Wire format.** bincode behind a version byte, the stream id, the
+4. **Wire format.** postcard behind a version byte, the stream id, the
    datagram size read from the link, bytes per tick measured in
    `examples/benchmark`. Ends with: a number in `docs/BENCHMARKS.md`.
 5. **Host migration.** Ends with: the host killed, the game continues.

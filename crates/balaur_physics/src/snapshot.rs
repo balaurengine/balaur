@@ -1,5 +1,5 @@
 //! The 3D world's snapshot frame, and the pieces the 2D frame and the
-//! vehicle and ragdoll rows share: node keys, and the world as bincode.
+//! vehicle and ragdoll rows share: node keys, and the world as postcard.
 
 use balaur_core::Engine;
 use balaur_core::collections::DetHashMap;
@@ -68,7 +68,7 @@ struct PhysicsFrameRef3d<'a> {
     sleeping_allowed: bool,
 }
 
-/// A rapier world inside a snapshot frame, as base64 bincode.
+/// A rapier world inside a snapshot frame, as base64 postcard.
 ///
 /// JSON cannot carry one: a voxel grid's map is keyed by vectors, and a
 /// one-way collider's `user_data` runs past 64 bits.
@@ -80,8 +80,8 @@ pub(crate) mod world_bytes {
         world: &T,
         out: S,
     ) -> Result<S::Ok, S::Error> {
-        let bytes = bincode::serde::encode_to_vec(world, bincode::config::standard())
-            .map_err(<S::Error as serde::ser::Error>::custom)?;
+        let bytes =
+            postcard::to_allocvec(world).map_err(<S::Error as serde::ser::Error>::custom)?;
         out.serialize_str(&base64::engine::general_purpose::STANDARD_NO_PAD.encode(bytes))
     }
 
@@ -92,9 +92,7 @@ pub(crate) mod world_bytes {
         let bytes = base64::engine::general_purpose::STANDARD_NO_PAD
             .decode(text)
             .map_err(<D::Error as serde::de::Error>::custom)?;
-        bincode::serde::decode_from_slice(&bytes, bincode::config::standard())
-            .map(|(world, _)| world)
-            .map_err(<D::Error as serde::de::Error>::custom)
+        postcard::from_bytes(&bytes).map_err(<D::Error as serde::de::Error>::custom)
     }
 }
 

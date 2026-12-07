@@ -10,9 +10,9 @@ authors.workspace = true
 balaur_geometry.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-# A snapshot carries the rapier world as bincode: JSON cannot hold a voxel
+# A snapshot carries the rapier world as postcard: JSON cannot hold a voxel
 # grid's vector-keyed map or a `user_data` above 64 bits.
-bincode.workspace = true
+postcard.workspace = true
 base64 = "0.23.1"
 balaur_core.workspace = true
 balaur_plugin.workspace = true

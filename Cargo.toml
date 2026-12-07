@@ -87,7 +87,7 @@ notify = "8.2.2"
 rapier3d = { version = "0.36.1", features = ["enhanced-determinism", "serde-serialize", "debug-render", "fem"] }
 rapier2d = { version = "0.36.1", features = ["enhanced-determinism", "serde-serialize", "debug-render", "fem"] }
 serde = { version = "1.0.229", features = ["derive"] }
-bincode = { version = "2.0.1", features = ["serde"] }
+postcard = { version = "1.2.0", default-features = false, features = ["alloc"] }
 serde_json = "1.0.157"
 toml = "1"
 anyhow = "1.0.105"
