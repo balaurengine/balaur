@@ -27365,7 +27365,7 @@
       },
       "showing": {
         "default": false,
-        "description": "Holds a menu's rows up from the scene, as a click would; for an offscreen run or a tutorial, since nothing can click there",
+        "description": "Whether a `menu`'s rows are up: a click on its button turns it over, a row picked or a click outside shuts it, as `close_on` says; set it to open or shut the menu from the scene",
         "type": "bool"
       }
     },
@@ -32225,7 +32225,7 @@
         "tags": "The names the node is filed under, sorted.",
         "tint": "The node's own tint as r, g, b, a channel floats; an ancestor's multiplies into it on the way to the screen.",
         "visible": "Whether the node itself is set to draw; an ancestor may still hide it.",
-        "visible_in_tree": "What the renderer sees: false when the node or any ancestor is hidden.",
+        "visible_in_tree": "What the renderer sees, drawn or headless: false when the node or any ancestor is hidden, or when it sits in a menu that is shut, a dialog or a window that is closed, a fold that is folded, a tab's page not showing, or a viewport with no size.",
         "z_index": "The node's own draw layer, added to its parent's unless set absolute."
       },
       "editor": [],

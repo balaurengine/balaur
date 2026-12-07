@@ -261,6 +261,11 @@ fi
 
 if [ "$mode" = "--files" ]; then
   start files files_stream
+  # A description in the source is a line of docs/generated: a change under
+  # crates/ checks them too, about a minute on a built target.
+  if git status --porcelain -- crates | grep -q .; then
+    start docs step 'generated docs' python3 scripts/gen_docs.py --check
+  fi
 else
   start host host_stream
   start features features_stream

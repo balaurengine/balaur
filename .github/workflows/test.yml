@@ -121,13 +121,20 @@ jobs:
         if: ${{ !cancelled() && runner.os == 'Linux' }}
         shell: bash
         run: ./scripts/editor_native.sh
-      # The same corpus on the browser's own WebAssembly engine, beside wasmi,
-      # in Node. The runner's version is the `wasm-bindgen` in Cargo.lock.
-      # Node refuses code from strings, as the site's content policy does.
+      # The corpus on the browser's WebAssembly engine in Node, refusing code
+      # from strings, as the site's content policy does.
+      # The runner must be the very version the test build links against.
+      - name: The wasm-bindgen Cargo.lock links
+        id: bindgen
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        shell: bash
+        run: |
+          want=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/[" ]/,""); sub(/version=/,""); print; exit}' Cargo.lock)
+          echo "version=$want" >> "$GITHUB_OUTPUT"
       - uses: taiki-e/install-action@v2
         if: ${{ !cancelled() && runner.os == 'Linux' }}
         with:
-          tool: wasm-bindgen@0.2.129
+          tool: wasm-bindgen@${{ steps.bindgen.outputs.version }}
       - name: Scripts on the browser's engine
         if: ${{ !cancelled() && runner.os == 'Linux' }}
         shell: bash

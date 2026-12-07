@@ -2938,7 +2938,7 @@ The rows a `menu` reads: where its popup opens and what shuts it.
 <tr><td><code>popup_gap</code></td><td>float</td><td><code>-1.0</code></td><td>The space between a `menu`&#x27;s button and its popup, in design pixels; below zero takes egui&#x27;s</td></tr>
 <tr><td><code>popup_width</code></td><td>float</td><td><code>0.0</code></td><td>How wide a `menu`&#x27;s popup starts, in design pixels; 0 sizes it to its rows At least 0.0.</td></tr>
 <tr><td><code>close_on</code></td><td>enum</td><td><code>click_outside</code></td><td>What shuts a `menu`&#x27;s popup besides a row: a click outside it, any click at all, or nothing but Escape One of <code>click_outside</code>, <code>click</code>, <code>never</code>.</td></tr>
-<tr><td><code>showing</code></td><td>bool</td><td><code>false</code></td><td>Holds a menu&#x27;s rows up from the scene, as a click would; for an offscreen run or a tutorial, since nothing can click there</td></tr>
+<tr><td><code>showing</code></td><td>bool</td><td><code>false</code></td><td>Whether a `menu`&#x27;s rows are up: a click on its button turns it over, a row picked or a click outside shuts it, as `close_on` says; set it to open or shut the menu from the scene</td></tr>
 <tr><td><code>options</code></td><td>list of string</td><td><code>[]</code></td><td>The words a `menu` of strings offers, its `text` being the button&#x27;s caption; `value_changed` carries every pick</td></tr>
 </tbody>
 </table>
