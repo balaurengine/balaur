@@ -96,6 +96,7 @@ pub(crate) fn register(reg: &mut balaur_plugin::Registry<'_>) {
     reg.insert_resource(WidgetInputBuffer::default());
     reg.insert_resource(Hovered::default());
     reg.insert_resource(Shown::default());
+    reg.insert_resource(balaur_core::scene::Shut::default());
     reg.insert_resource(WidgetInputSnapshot::default());
     reg.add_replay_resource::<WidgetInputSnapshot>(w::general::UI);
     // After core's replay restore, which is the first system in the stage, and
@@ -414,6 +415,34 @@ pub(crate) fn hear_pasted_image(eng: &Engine, ctx: &egui::Context) {
             ),
         ]),
     );
+}
+
+/// Each node the pass left what it holds out of, though nothing in it is
+/// hidden: a menu whose rows are nodes, shut; a dialog or a window, closed;
+/// a viewport with no size. Core's `visible_in_tree` answers false under
+/// them, as the draw shows nothing there.
+pub(crate) fn record_shut(eng: &Engine, painting: &crate::widget::layer::Painting<'_>) {
+    let placed = painting.arena;
+    let mut held: rustc_hash::FxHashSet<Entity> = crate::widget::shortcuts::shut(placed)
+        .into_iter()
+        .map(|at| placed[at].entity)
+        .collect();
+    held.extend(
+        placed
+            .iter()
+            .filter(|one| holds_shut(one, &painting.shown))
+            .map(|one| one.entity),
+    );
+    eng.resource::<balaur_core::scene::Shut>().borrow_mut().0 = held;
+}
+
+/// Whether a widget holds what it opens shut this pass.
+fn holds_shut(one: &crate::widget::arena::Placed, shown: &[Entity]) -> bool {
+    match one.widget.kind.as_str() {
+        w::MENU => !one.children.is_empty() && !shown.contains(&one.entity),
+        w::DIALOG | w::WINDOW => !one.widget.open,
+        _ => false,
+    }
 }
 
 pub(crate) fn pass_edits(

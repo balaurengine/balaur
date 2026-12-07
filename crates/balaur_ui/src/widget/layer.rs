@@ -168,6 +168,7 @@ pub(crate) fn draw(eng: &Engine, ctx: &egui::Context) {
     );
     let clicked = std::mem::take(&mut painting.clicked);
     edits.extend(crate::widget::input::pass_edits(eng, ctx, &painting));
+    crate::widget::input::record_shut(eng, &painting);
     crate::routing::widgets_drew(
         eng,
         std::mem::take(&mut painting.hits),

@@ -134,7 +134,7 @@ pub const NODE_OPS: &[NodeOp] = &[
     op("authored", READS, &[], "(component: string) -> any", "The component as a save writes it: every property it holds, an inline asset as its definition, a colour as `#rrggbb` where it is one, and no read-only property. Nil when the node does not carry it.", authored),
     op("visible", READS_LIVE, &[], "() -> bool", "Whether the node itself is set to draw; an ancestor may still hide it.", visible),
     op("set_visible", DRAWS_LIVE, &[], "(on: bool)", "Show or hide the node and everything under it, emitting `visibility_changed` with the new value when the flag moves. Physics is untouched: a hidden collider still collides.", set_visible),
-    op("visible_in_tree", READS, &[], "() -> bool", "What the renderer sees: false when the node or any ancestor is hidden.", visible_in_tree),
+    op("visible_in_tree", READS, &[], "() -> bool", "What the renderer sees: false when the node or any ancestor is hidden, or when it sits in a menu that is shut, a dialog or a window that is closed, or a viewport with no size.", visible_in_tree),
     op("tint", READS_LIVE, &[], "() -> color", "The node's own tint as r, g, b, a channel floats; an ancestor's multiplies into it on the way to the screen.", tint),
     op("set_tint", DRAWS_LIVE, &[], "(color: Color)", "Multiply a colour into everything the node and its subtree draw, alpha included, one meaning untinted. A renderable's own `color` is the node's alone; this is the one that inherits.", set_tint),
     op("effective_tint", READS, &[], "() -> color", "What the renderer multiplies by: this node's tint with every ancestor's folded in.", effective_tint),
@@ -262,11 +262,26 @@ pub const NODE_EVENTS: &[(&str, &str)] = &[
     ),
 ];
 
-/// What the renderer sees: false when any ancestor is hidden.
+/// What the renderer sees: false when any ancestor is hidden, or when one
+/// holds what it opens shut (`scene::Shut`).
 fn visible_in_tree(eng: &Engine, args: &[Value]) -> Result<Value> {
     let e = node(args)?;
     let world = eng.world();
-    Ok(Value::Bool(scene::composed_appearance(&world, e).visible))
+    if !scene::composed_appearance(&world, e).visible {
+        return Ok(Value::Bool(false));
+    }
+    let Some(shut) = eng.try_resource::<scene::Shut>() else {
+        return Ok(Value::Bool(true));
+    };
+    let shut = shut.borrow();
+    let mut at = e;
+    while let Ok(parent) = world.get::<&Parent>(at) {
+        at = parent.0;
+        if shut.0.contains(&at) {
+            return Ok(Value::Bool(false));
+        }
+    }
+    Ok(Value::Bool(true))
 }
 
 fn process(eng: &Engine, args: &[Value]) -> Result<Value> {

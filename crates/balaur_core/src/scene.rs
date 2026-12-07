@@ -677,6 +677,12 @@ pub fn move_child_to(world: &World, parent: Entity, entity: Entity, index: usize
     }
 }
 
+/// The nodes whose children the last draw left out though none of them is
+/// hidden: a menu that is shut, a dialog that is closed. The UI layer writes
+/// it after each draw, and `visible_in_tree` answers false under them.
+#[derive(Default)]
+pub struct Shut(pub rustc_hash::FxHashSet<Entity>);
+
 /// A node's world appearance composed from local ones, current this instant
 /// rather than as of the last scene sync.
 #[must_use]

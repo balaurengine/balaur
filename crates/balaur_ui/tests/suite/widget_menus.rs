@@ -156,6 +156,48 @@ fn a_showing_menu_is_open_without_a_click() {
     assert!(drawn, "a showing menu drew no rows");
 }
 
+// A shut menu's rows are not drawn, so a script asking whether one is seen
+// hears no: a test finding a button by name, or a tour pointing at one,
+// passes over a row hidden in a menu nobody opened.
+#[test]
+fn a_shut_menus_rows_are_not_visible_in_the_tree() {
+    let (_dir, app) = app();
+    let params = toml::toml! { kind = "menu" text = "Menu" x = 10.0 y = 10.0 };
+    let host = add_widget(&app, &params.into());
+    let row = toml::toml! { kind = "button" text = "row" width = 173.0 height = 22.0 };
+    let row = add_child_widget(&app, host, "R0", &row.into());
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let seen = |entity: Entity| {
+        let op = balaur_core::node_api::NODE_OPS
+            .iter()
+            .find(|op| op.name == "visible_in_tree")
+            .expect("visible_in_tree is a node operation");
+        let node = balaur_script::Value::Node(balaur_core::node_id_of(entity).0);
+        (op.call)(&app.engine, &[node]).expect("a node's answer")
+    };
+    pass(&app, &ctx, vec![]);
+    assert_eq!(
+        seen(host),
+        balaur_script::Value::Bool(true),
+        "the menu's button is drawn"
+    );
+    assert_eq!(
+        seen(row),
+        balaur_script::Value::Bool(false),
+        "a shut menu's row read as seen"
+    );
+    let at = root_rect(&ctx, host).center();
+    pass(&app, &ctx, press(at, true));
+    pass(&app, &ctx, press(at, false));
+    pass(&app, &ctx, vec![]);
+    assert_eq!(
+        seen(row),
+        balaur_script::Value::Bool(true),
+        "an open menu's row read as unseen"
+    );
+}
+
 // A menu whose rows are nodes is measured as the button it draws: its picture
 // and caret included, or whatever sits after it in a row draws over it.
 #[test]

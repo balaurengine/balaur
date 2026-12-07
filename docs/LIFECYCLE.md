@@ -268,7 +268,7 @@ stateDiagram-v2
 
 | Key | Values | Reach |
 | --- | --- | --- |
-| `visible` | true, false | The subtree draws or does not, and a pick skips it. Its logic and physics go on. `visible_in_tree` folds in the ancestors. |
+| `visible` | true, false | The subtree draws or does not, and a pick skips it. Its logic and physics go on. `visible_in_tree` folds in the ancestors, and answers false inside a menu that is shut, a dialog or a window that is closed, and a viewport with no size. |
 | `process` | See [Process mode](#process-mode) | Whether the subtree ticks. |
 
 ### Building a scene
