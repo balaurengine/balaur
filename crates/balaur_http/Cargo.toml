@@ -33,6 +33,7 @@ web-sys = { version = "0.3.107", features = [
     "Headers",
     "Response",
     "AbortSignal",
+    "Navigator",
 ] }
 
 [dev-dependencies]

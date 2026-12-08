@@ -83,6 +83,7 @@ fn run(agent: &ureq::Agent, job: &Job) {
         Err(err) => HttpEvent::Error {
             request,
             message: err.to_string(),
+            cause: cause_of(&err).to_string(),
         },
     };
     // The engine shutting down mid-flight drops the receiver; nothing to
@@ -90,8 +91,35 @@ fn run(agent: &ureq::Agent, job: &Job) {
     balaur_core::replay::report(&job.events, event);
 }
 
+/// Why `err` failed, from the first error in its chain that says.
+fn cause_of(err: &anyhow::Error) -> &'static str {
+    use balaur_core::handler::{cause, cause_of_io};
+    for e in err.chain() {
+        if let Some(e) = e.downcast_ref::<ureq::Error>() {
+            return match e {
+                ureq::Error::HostNotFound => cause::DNS,
+                ureq::Error::ConnectionFailed => cause::REFUSED,
+                ureq::Error::Timeout(ureq::Timeout::Resolve | ureq::Timeout::Connect) => {
+                    cause::CONNECT_TIMEOUT
+                }
+                ureq::Error::Timeout(_) => cause::TIMEOUT,
+                ureq::Error::Io(io) => cause_of_io(io),
+                ureq::Error::Tls(_) | ureq::Error::TlsRequired => cause::TLS,
+                _ if TLS_WORDS.iter().any(|word| e.to_string().contains(word)) => cause::TLS,
+                _ => cause::OTHER,
+            };
+        }
+        if let Some(e) = e.downcast_ref::<std::io::Error>() {
+            return cause_of_io(e);
+        }
+    }
+    cause::OTHER
+}
+
 /// How much of a download lands between two progress events.
 const PROGRESS_STEP: u64 = 256 * 1024;
+/// Words a TLS failure's message carries when no variant says so.
+const TLS_WORDS: [&str; 2] = ["tls", "certificate"];
 
 /// The call's own deadline for the whole request.
 fn timeout_of(call: &HttpCall) -> Result<Duration> {

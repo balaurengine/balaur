@@ -341,6 +341,11 @@ pub fn is_heard_on(eng: &Engine, node: Entity, name: &str) -> bool {
 /// reading the buffer each frame. Queued only while someone listens.
 pub const LOGGED: &str = "logged";
 
+/// What a run says from no node when a script call failed, with
+/// `{ message }`: the error as the log has it. Queued only while someone
+/// listens from anyone; a failure in its own handler is not said again.
+pub const SCRIPT_ERROR: &str = "script_error";
+
 /// What the asset cache says from no node when a file it holds was reloaded
 /// or declared stale since the last pump, with its generation: what an
 /// editor's file views listen for. Queued only while someone listens.
@@ -751,6 +756,7 @@ pub(crate) fn pump_system(eng: &Engine, _dt: f32) {
         let chains = state.chains_of(&queued);
         (queued, chains)
     };
+    wake_orphans(eng);
     if queued.is_empty() {
         return;
     }
@@ -836,6 +842,33 @@ pub(crate) fn pump_system(eng: &Engine, _dt: f32) {
     }
 }
 
+/// Wake with nil every wait on an event of a node that is gone: nothing will
+/// ever say it.
+fn wake_orphans(eng: &Engine) {
+    let gone: Vec<u64> = {
+        let state = eng.resource::<EventState>();
+        let mut state = state.borrow_mut();
+        if state.waiters.is_empty() {
+            return;
+        }
+        let world = eng.world();
+        let mut gone = Vec::new();
+        state.waiters.retain(|(_, emitter, token)| {
+            let orphan = emitter.is_some_and(|e| !world.contains(e));
+            if orphan {
+                gone.push(*token);
+            }
+            !orphan
+        });
+        gone
+    };
+    if let Some(host) = eng.script_host() {
+        for token in gone {
+            host.wake(token, &Value::Nil);
+        }
+    }
+}
+
 /// Drop subscribers that have been freed, and buckets whose emitter has.
 ///
 /// A freed emitter's bucket is inert rather than wrong — an entity id carries
@@ -908,7 +941,7 @@ pub fn install_events_api(m: &mut Module<Engine>) {
             NEXT,
             &[],
             "(name: string, from: node?) -> int",
-            "A token for `task.wait` that wakes, with the payload, the next time the name is delivered from that node or, left out, from anyone: `let payload = task::wait(events::next(\"finished\", door)).await;`, a GDScript `await door.finished`.",
+            "A token for `task.wait` that wakes, with the payload, the next time the name is delivered from that node or, left out, from anyone: `let payload = task::wait(events::next(\"finished\", door)).await;`, a GDScript `await door.finished`. It wakes with nil once that node is freed.",
         ),
     ]);
     m.function(

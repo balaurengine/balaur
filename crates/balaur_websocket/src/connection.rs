@@ -24,10 +24,14 @@ pub enum Arrival {
         reason: String,
     },
     /// `status` is the HTTP answer that refused the upgrade, where the
-    /// platform says; a browser never does.
+    /// platform says; a browser never does. `retry_after` is the seconds
+    /// that answer's `Retry-After` named.
     Failed {
         reason: String,
         status: Option<u16>,
+        retry_after: Option<u32>,
+        /// One of [`balaur_core::handler::cause`].
+        cause: String,
     },
 }
 
@@ -125,9 +129,20 @@ impl Connection {
                     self.state = LinkState::Closed(reason.clone());
                     Arrival::Closed { code, reason }
                 }
-                SocketEvent::Failed { reason, status, .. } => {
+                SocketEvent::Failed {
+                    reason,
+                    status,
+                    retry_after,
+                    cause,
+                    ..
+                } => {
                     self.state = LinkState::Closed(reason.clone());
-                    Arrival::Failed { reason, status }
+                    Arrival::Failed {
+                        reason,
+                        status,
+                        retry_after,
+                        cause,
+                    }
                 }
             };
             out.push(arrival);

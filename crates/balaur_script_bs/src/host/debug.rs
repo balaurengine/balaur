@@ -353,7 +353,7 @@ impl BsHost {
             }
             Err(e) => {
                 let e = anyhow!("[{path}] {e}");
-                tracing::error!("{e:#}");
+                self.failed(&e);
                 self.hold_error(&mut rt, node, &path, &e);
             }
         }

@@ -64,6 +64,7 @@ mod tests {
             "android.permission.VIBRATE",
             "android.permission.POST_NOTIFICATIONS",
             "android.permission.INTERNET",
+            "android.permission.ACCESS_NETWORK_STATE",
         ] {
             let line = format!(r#"<uses-permission android:name="{permission}" />"#);
             assert_eq!(xml.matches(&line).count(), 1, "{permission}\n{xml}");

@@ -112,11 +112,16 @@ image.
 
 Every tag carries clang and lld, Debian bookworm's own LLVM 14 (`ARG LLVM`),
 with `BALAUR_LLVM` naming their directory. So an export builds the game's
-scripts as native code (`[export] native_scripts`, on by default): inside the
-`.ipa`'s `BalaurScripts.framework`, and in the `.apk`'s `lib/arm64-v8a` and
-`lib/x86_64`. A desktop export writes `libBalaurScripts.so`,
-`BalaurScripts.dll` beside the executable, and the two go out together in
-`game.zip`; on macOS `libBalaurScripts.dylib` is inside the `.app`.
+scripts as native code (`[export] native_scripts`, on by default): in the
+`.apk`'s `lib/arm64-v8a` and `lib/x86_64`. A desktop export writes
+`libBalaurScripts.so`, `BalaurScripts.dll` beside the executable, and the two
+go out together in `game.zip`; on macOS `libBalaurScripts.dylib` is inside
+the `.app`. An iOS export puts them in the `.ipa`'s
+`BalaurScripts.framework`: with no Xcode here, lld links them against no SDK
+(they call nothing in one) and stamps the SDK the iOS template's executable
+was linked against, the framework's plist carrying that template's Xcode
+keys, as App Store Connect checks. A template with no such keys fails the
+export, naming `scripts/package_runtime.sh`.
 
 ## The icon's asset catalog
 

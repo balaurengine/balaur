@@ -213,11 +213,15 @@ pub(crate) enum SocketEvent {
         reason: String,
     },
     /// `status` is the HTTP answer that refused the upgrade, where the
-    /// platform can see it.
+    /// platform can see it, and `retry_after` the seconds its `Retry-After`
+    /// named.
     Failed {
         socket: u64,
         reason: String,
         status: Option<u16>,
+        retry_after: Option<u32>,
+        /// One of [`balaur_core::handler::cause`].
+        cause: String,
     },
 }
 
@@ -272,6 +276,8 @@ impl WebsocketState {
                     socket: id,
                     reason: format!("no worker for the connection: {err}"),
                     status: None,
+                    retry_after: None,
+                    cause: balaur_core::handler::cause::OTHER.into(),
                 },
             ),
         });
@@ -463,14 +469,20 @@ fn event_value(event: SocketEvent) -> Value {
             socket,
             reason,
             status,
+            retry_after,
+            cause,
         } => {
             let mut pairs = vec![
                 (SOCKET.into(), id_value(socket)),
                 (KIND.into(), Value::Str(kind::ERROR.into())),
                 (REASON.into(), Value::Str(reason)),
+                (balaur_core::handler::CAUSE.into(), Value::Str(cause)),
             ];
             if let Some(status) = status {
                 pairs.push(("status".into(), Value::Int(i64::from(status))));
+            }
+            if let Some(seconds) = retry_after {
+                pairs.push(("retry_after".into(), Value::Int(i64::from(seconds))));
             }
             pairs
         }
@@ -566,9 +578,10 @@ fn socket_options_of(opts: Option<&Value>, config: &WebsocketConfig) -> Result<S
 /// frame arrives as `Value::Str`, a binary one as `Value::Bytes`.
 fn install_websocket_api(m: &mut Module<Engine>) {
     m.module_doc(
-        "A long-lived socket for text or binary frames. Events reach the node's `on_websocket_event` (or `on_event`) as a map with `socket` and `kind`: `open`, `message`, `binary`, `closed` or `error`, each an `EVENT_*` constant. An `error` carries its `reason`, and the HTTP `status` when a server refused the upgrade.",
+        "A long-lived socket for text or binary frames. Events reach the node's `on_websocket_event` (or `on_event`) as a map with `socket` and `kind`: `open`, `message`, `binary`, `closed` or `error`, each an `EVENT_*` constant. An `error` carries its `reason`, its `cause` (a `CAUSE_*` constant: `offline`, `dns`, `refused`, `connect_timeout`, `timeout`, `tls`, `reset` or `other`), and the HTTP `status` when a server refused the upgrade, with `retry_after`, the seconds its `Retry-After` named (a 503 from a server starting).",
     );
     balaur_core::handler::install_event_kinds(m, kind::ALL);
+    balaur_core::handler::install_causes(m);
     m.records(&[
         (
             "Header",

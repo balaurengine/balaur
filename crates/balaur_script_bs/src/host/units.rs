@@ -11,6 +11,14 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
+/// The boot report's rows (`--timings`, and the boot's vitals) for a unit
+/// read from the cache on disk and one compiled from its source: parts of
+/// loading the project.
+#[cfg(feature = "compile")]
+const BOOT_READ: &str = "scripts cache";
+#[cfg(feature = "compile")]
+const BOOT_COMPILE: &str = "scripts compile";
+
 /// Why a build without the compiler cannot run a file the pack holds no unit for.
 #[cfg(not(feature = "compile"))]
 pub(super) const NO_COMPILER: &str =
@@ -222,13 +230,16 @@ impl BsHost {
         let source = self
             .kept_source(key)
             .ok_or_else(|| anyhow!("{key}: no such file"))?;
-        if let Some(u) = self.kept_unit(key, &source, build) {
+        let kept = balaur_core::timings::boot(BOOT_READ, || self.kept_unit(key, &source, build));
+        if let Some(u) = kept {
             return Ok(u);
         }
-        let u = balaur_bs::compile(&source, &self.options_of(key, build))
-            .map_err(|e| anyhow!("{key}:{e}"))?;
-        self.keep_unit(key, &source, build, &u);
-        Ok(u)
+        balaur_core::timings::boot(BOOT_COMPILE, || {
+            let u = balaur_bs::compile(&source, &self.options_of(key, build))
+                .map_err(|e| anyhow!("{key}:{e}"))?;
+            self.keep_unit(key, &source, build, &u);
+            Ok(u)
+        })
     }
 
     #[cfg(not(feature = "compile"))]

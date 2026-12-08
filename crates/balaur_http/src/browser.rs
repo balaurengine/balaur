@@ -35,7 +35,11 @@ pub(crate) fn spawn_request(
     spawn_local(async move {
         let event = match send(call, &events).await {
             Ok(event) => event,
-            Err(message) => HttpEvent::Error { request, message },
+            Err((message, cause)) => HttpEvent::Error {
+                request,
+                message,
+                cause: cause.to_string(),
+            },
         };
         balaur_core::replay::report(&events, event);
     });
@@ -44,7 +48,11 @@ pub(crate) fn spawn_request(
 /// Nothing to pump: the browser calls us, not the other way round.
 pub(crate) fn pump() {}
 
-async fn send(call: HttpCall, events: &Sender<HttpEvent>) -> Result<HttpEvent, String> {
+/// What failed, and why as far as fetch says: only a deadline and a page the
+/// browser holds offline tell themselves apart.
+type Failure = (String, &'static str);
+
+async fn send(call: HttpCall, events: &Sender<HttpEvent>) -> Result<HttpEvent, Failure> {
     let init = RequestInit::new();
     init.set_method(&call.method);
     init.set_credentials(RequestCredentials::Omit);
@@ -65,12 +73,16 @@ async fn send(call: HttpCall, events: &Sender<HttpEvent>) -> Result<HttpEvent, S
     init.set_headers(&headers);
 
     let request = Request::new_with_str_and_init(&call.url, &init).map_err(describe)?;
-    let window = web_sys::window().ok_or_else(|| String::from("no window to fetch from"))?;
+    let window = web_sys::window().ok_or_else(|| other(String::from("no window to fetch from")))?;
     let response: Response = JsFuture::from(window.fetch_with_request(&request))
         .await
         .map_err(describe)?
         .dyn_into()
-        .map_err(|_| String::from("fetch resolved to something that is not a Response"))?;
+        .map_err(|_| {
+            other(String::from(
+                "fetch resolved to something that is not a Response",
+            ))
+        })?;
 
     let status = response.status();
     let headers = read_headers(&response.headers());
@@ -89,7 +101,7 @@ async fn send(call: HttpCall, events: &Sender<HttpEvent>) -> Result<HttpEvent, S
         // it takes the whole body at once: a browser has no disk to stream to.
         balaur_core::files::default_backend()
             .write(path, &bytes)
-            .map_err(|err| err.to_string())?;
+            .map_err(|err| other(err.to_string()))?;
         balaur_core::replay::report(
             events,
             HttpEvent::Progress {
@@ -136,15 +148,32 @@ fn read_headers(headers: &Headers) -> Vec<(String, String)> {
     out
 }
 
+fn other(message: String) -> Failure {
+    (message, balaur_core::handler::cause::OTHER)
+}
+
 /// A thrown JS value is not always an `Error`; say something either way.
 #[allow(
     clippy::needless_pass_by_value,
     reason = "the argument of `map_err`, which hands the error over"
 )]
-fn describe(error: JsValue) -> String {
-    error
+fn describe(error: JsValue) -> Failure {
+    use balaur_core::handler::cause;
+    let message = error
         .dyn_ref::<js_sys::Error>()
         .map(|e| String::from(e.message()))
         .or_else(|| error.as_string())
-        .unwrap_or_else(|| String::from("the request failed"))
+        .unwrap_or_else(|| String::from("the request failed"));
+    let name = js_sys::Reflect::get(&error, &JsValue::from_str("name"))
+        .ok()
+        .and_then(|name| name.as_string());
+    let offline = web_sys::window().is_some_and(|window| !window.navigator().on_line());
+    let why = if name.as_deref() == Some("TimeoutError") {
+        cause::TIMEOUT
+    } else if offline {
+        cause::OFFLINE
+    } else {
+        cause::OTHER
+    };
+    (message, why)
 }

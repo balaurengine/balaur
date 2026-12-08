@@ -66,11 +66,7 @@ pub(crate) fn spawn_socket(
     let ws = match WebSocket::new(&url) {
         Ok(ws) => ws,
         Err(error) => {
-            let _ = events.send(SocketEvent::Failed {
-                socket,
-                reason: describe(&error),
-                status: None,
-            });
+            let _ = events.send(failure(socket, describe(&error), other_cause()));
             return;
         }
     };
@@ -100,11 +96,11 @@ pub(crate) fn spawn_socket(
             } else {
                 // A Blob, if the binary type did not take. Dropping it is
                 // wrong, so say so rather than going silent.
-                SocketEvent::Failed {
+                failure(
                     socket,
-                    reason: String::from("a frame arrived in a form this backend cannot read"),
-                    status: None,
-                }
+                    String::from("a frame arrived in a form this backend cannot read"),
+                    balaur_core::handler::cause::OTHER,
+                )
             };
             balaur_core::replay::report(&events, arrived);
         }) as Box<dyn FnMut(MessageEvent)>)
@@ -146,14 +142,7 @@ pub(crate) fn spawn_socket(
                 .filter(|m| !m.is_empty())
                 .unwrap_or_else(|| String::from("the connection failed"));
             finished.set(true);
-            balaur_core::replay::report(
-                &events,
-                SocketEvent::Failed {
-                    socket,
-                    reason,
-                    status: None,
-                },
-            );
+            balaur_core::replay::report(&events, failure(socket, reason, other_cause()));
         }) as Box<dyn FnMut(JsValue)>)
     };
     ws.set_onerror(Some(failed.as_ref().unchecked_ref()));
@@ -221,8 +210,32 @@ fn give_up(entry: &LiveSocket) {
             socket: entry.socket,
             reason: format!("the handshake took longer than {} seconds", entry.seconds),
             status: None,
+            retry_after: None,
+            cause: balaur_core::handler::cause::CONNECT_TIMEOUT.into(),
         },
     );
+}
+
+/// Why a socket failed as far as the browser says: it withholds the reason,
+/// so only a page it holds offline tells itself apart.
+/// A failure the browser gives no HTTP status for: it shows none to a page.
+fn failure(socket: u64, reason: String, cause: &str) -> SocketEvent {
+    SocketEvent::Failed {
+        socket,
+        reason,
+        status: None,
+        retry_after: None,
+        cause: cause.into(),
+    }
+}
+
+fn other_cause() -> &'static str {
+    use balaur_core::handler::cause;
+    if web_sys::window().is_some_and(|window| !window.navigator().on_line()) {
+        cause::OFFLINE
+    } else {
+        cause::OTHER
+    }
 }
 
 /// A thrown JS value is not always an `Error`; say something either way.

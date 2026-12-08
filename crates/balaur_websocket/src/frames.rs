@@ -63,7 +63,11 @@ pub(crate) fn spawn_socket(
                     SocketEvent::Failed {
                         socket,
                         reason: format!("{err:#}"),
-                        status: err.downcast_ref::<Refused>().map(|refused| refused.0),
+                        status: err.downcast_ref::<Refused>().map(|refused| refused.status),
+                        retry_after: err
+                            .downcast_ref::<Refused>()
+                            .and_then(|refused| refused.retry_after),
+                        cause: cause_of(&err).into(),
                     },
                 );
                 return;
@@ -101,21 +105,19 @@ impl Deadline {
     fn left(&self) -> Result<Duration> {
         let left = self.at.saturating_duration_since(Instant::now());
         if left.is_zero() {
-            bail!("{}", self.missed());
+            return Err(self.missed());
         }
         Ok(left)
     }
 
-    fn missed(&self) -> String {
-        format!("the handshake took longer than {} seconds", self.seconds)
+    fn missed(&self) -> anyhow::Error {
+        anyhow::Error::new(Late(self.seconds))
     }
 
     /// `err` said as the deadline passing, where a timed-out wait is what it is.
     fn named(&self, err: std::io::Error) -> anyhow::Error {
         match err.kind() {
-            std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut => {
-                anyhow!("{}", self.missed())
-            }
+            std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut => self.missed(),
             _ => err.into(),
         }
     }
@@ -139,7 +141,7 @@ fn dial(host: &str, port: u16, deadline: &Deadline) -> Result<TcpStream> {
             Err(err) => last = Some(deadline.named(err)),
         }
     }
-    Err(last.unwrap_or_else(|| anyhow!("{host} has no address")))
+    Err(last.unwrap_or_else(|| anyhow::Error::new(NoAddress(host.to_string()))))
 }
 
 fn tcp_of(stream: &MaybeTlsStream<TcpStream>) -> Option<&TcpStream> {
@@ -180,8 +182,7 @@ fn open(url: &str, options: &SocketOptions) -> Result<(Socket, Option<Deflate>)>
         .uri()
         .port_u16()
         .unwrap_or(if matches!(mode, Mode::Tls) { 443 } else { 80 });
-    let tcp =
-        dial(&host, port, &deadline).with_context(|| format!("connecting to {host}:{port}"))?;
+    let tcp = dial(&host, port, &deadline).with_context(|| Dialing(format!("{host}:{port}")))?;
     tcp.set_nodelay(true)?;
     deadline.bound(&tcp)?;
     let mut stream = match mode {
@@ -267,16 +268,93 @@ fn read_head(
 }
 
 /// An upgrade the server answered with something other than 101: a 401 is
-/// how a server refuses a stale token.
+/// how a server refuses a stale token, a 503 with `Retry-After` how one
+/// starting says when to come back.
 #[derive(Debug)]
-struct Refused(u16);
+struct Refused {
+    status: u16,
+    /// The seconds its `Retry-After` names; none where it names none, or a
+    /// date.
+    retry_after: Option<u32>,
+}
+
+/// The handshake's deadline passed.
+#[derive(Debug)]
+struct Late(f64);
+
+impl std::fmt::Display for Late {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "the handshake took longer than {} seconds", self.0)
+    }
+}
+
+impl std::error::Error for Late {}
+
+/// A name that resolved to no address.
+#[derive(Debug)]
+struct NoAddress(String);
+
+impl std::fmt::Display for NoAddress {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{} has no address", self.0)
+    }
+}
+
+impl std::error::Error for NoAddress {}
+
+/// What a failure happened during: reaching the server's address.
+#[derive(Debug)]
+struct Dialing(String);
+
+impl std::fmt::Display for Dialing {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "connecting to {}", self.0)
+    }
+}
+
+/// Why a handshake failed, from the first error in its chain that says.
+fn cause_of(err: &anyhow::Error) -> &'static str {
+    use balaur_core::handler::{cause, cause_of_io};
+    let dialing = err.downcast_ref::<Dialing>().is_some();
+    for e in err.chain() {
+        if e.is::<Late>() {
+            return if dialing {
+                cause::CONNECT_TIMEOUT
+            } else {
+                cause::TIMEOUT
+            };
+        }
+        if e.is::<NoAddress>() {
+            return cause::DNS;
+        }
+        if e.is::<Refused>() {
+            return cause::REFUSED;
+        }
+        if e.is::<rustls::Error>() {
+            return cause::TLS;
+        }
+        if let Some(io) = e.downcast_ref::<std::io::Error>() {
+            if io
+                .get_ref()
+                .is_some_and(<dyn std::error::Error + Send + Sync>::is::<rustls::Error>)
+            {
+                return cause::TLS;
+            }
+            return cause_of_io(io);
+        }
+        if let Some(tungstenite::Error::Io(io)) = e.downcast_ref::<tungstenite::Error>() {
+            return cause_of_io(io);
+        }
+    }
+    cause::OTHER
+}
 
 impl std::fmt::Display for Refused {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
             "the server answered {} instead of switching protocols",
-            self.0
+            self.status
         )
     }
 }
@@ -296,7 +374,17 @@ pub(crate) fn verify(
         .context("parsing the handshake response")?;
     let code = response.code.unwrap_or(0);
     if code != 101 {
-        return Err(Refused(code).into());
+        let retry_after = response
+            .headers
+            .iter()
+            .find(|h| h.name.eq_ignore_ascii_case("retry-after"))
+            .and_then(|h| std::str::from_utf8(h.value).ok())
+            .and_then(|value| value.trim().parse::<u32>().ok());
+        return Err(Refused {
+            status: code,
+            retry_after,
+        }
+        .into());
     }
     let header = |name: &str| -> Vec<String> {
         response
@@ -517,10 +605,13 @@ pub(crate) fn run(
     mut worker: Worker<SocketCommand>,
     events: &Sender<SocketEvent>,
 ) -> SocketEvent {
+    // Once open, a link that breaks was cut.
     let failed = |reason: String| SocketEvent::Failed {
         socket,
         reason,
         status: None,
+        retry_after: None,
+        cause: balaur_core::handler::cause::RESET.into(),
     };
     if let Err(err) = register(&worker, connection.get_mut()) {
         return failed(format!("the socket would not register: {err}"));
@@ -612,11 +703,13 @@ fn read_all(connection: &mut Socket, reading: Reading<'_>) -> Option<SocketEvent
         closing,
         events,
     } = reading;
-    let failed = |reason: String| {
+    let failed = |reason: String, cause: &str| {
         Some(SocketEvent::Failed {
             socket,
             reason,
             status: None,
+            retry_after: None,
+            cause: cause.into(),
         })
     };
     loop {
@@ -625,7 +718,9 @@ fn read_all(connection: &mut Socket, reading: Reading<'_>) -> Option<SocketEvent
                 match handle(socket, connection, &frame, inbox, deflate, closing, events) {
                     Ok(None) => {}
                     Ok(Some(event)) => return Some(event),
-                    Err(err) => return failed(format!("{err:#}")),
+                    Err(err) => {
+                        return failed(format!("{err:#}"), balaur_core::handler::cause::OTHER);
+                    }
                 }
             }
             // End of stream: a peer that hung up after (or without) a close
@@ -641,7 +736,10 @@ fn read_all(connection: &mut Socket, reading: Reading<'_>) -> Option<SocketEvent
             Err(tungstenite::Error::Io(err)) if err.kind() == std::io::ErrorKind::WouldBlock => {
                 return None;
             }
-            Err(err) => return failed(err.to_string()),
+            Err(tungstenite::Error::Io(err)) => {
+                return failed(err.to_string(), balaur_core::handler::cause_of_io(&err));
+            }
+            Err(err) => return failed(err.to_string(), balaur_core::handler::cause::OTHER),
         }
     }
 }

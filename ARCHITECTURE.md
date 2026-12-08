@@ -250,8 +250,9 @@ one backend.
 - Turning a debugger or a profiler on makes the whole instance again: a
   filled slot has no way back to a unit's old code.
 - A script runs on wasmtime on desktop and Android, on wasmi under a
-  debugger, on the browser's own engine, and as native C where `[export]
-  native_scripts` builds it. A dev run keeps what wasmtime compiled for each
+  debugger, on the browser's own engine, and as native C in every exported
+  build but the web's (`[export] native_scripts`, on by default: an export
+  with no compiler fails). A dev run keeps what wasmtime compiled for each
   module in the game's data folder, under `bs-cache/`, across runs. The
   folder holds 512 MB at most: what no run read for 14 days goes, then the
   least recently read (`balaur_core::disk_cache`).

@@ -5,6 +5,7 @@ use super::{BsHost, File, Instance};
 use crate::convert::{from_neutral, to_neutral};
 use anyhow::{Result, anyhow};
 use balaur_bs::runtime::{Object, RunError, Runtime, Step, Task, Value as L};
+use balaur_core::timers::Settled;
 use balaur_script::{NodeId, Value};
 
 /// An answer woken before anything awaited its token, kept for the node
@@ -63,7 +64,7 @@ impl BsHost {
                 Ok(None) => {}
                 Ok(Some(v)) => self.answer(start.done, v),
                 Err(e) => {
-                    tracing::error!("{e:#}");
+                    self.failed(&e);
                     self.answer(start.done, Value::Nil);
                 }
             }
@@ -109,6 +110,16 @@ impl BsHost {
     /// and a wait on its token takes it (`claim`).
     pub(super) fn deliver(&self, token: u64, payload: &Value) {
         self.run_waiting_starts();
+        let raced;
+        let (token, payload) = match balaur_core::timers::settle(&self.inner.engine, token, payload)
+        {
+            Settled::Plain => (token, payload),
+            Settled::Into(awaited, answer) => {
+                raced = answer;
+                (awaited, &raced)
+            }
+            Settled::Dropped => return,
+        };
         let owner = self.inner.engine.take_token_owner(token);
         let mut woke = false;
         for home in self.homes() {
@@ -150,10 +161,21 @@ impl BsHost {
         let Some(token) = rt.awaited_token(task) else {
             return false;
         };
-        let Some(kept) = self.inner.unclaimed.borrow_mut().shift_remove(&token) else {
+        if let Some(kept) = self.inner.unclaimed.borrow_mut().shift_remove(&token) {
+            return wake_in(rt, token, &kept.payload);
+        }
+        // A race whose watched token answered before the race was asked.
+        let engine = &self.inner.engine;
+        let Some(watched) = balaur_core::timers::watched_by(engine, token) else {
             return false;
         };
-        wake_in(rt, token, &kept.payload)
+        let Some(kept) = self.inner.unclaimed.borrow_mut().shift_remove(&watched) else {
+            return false;
+        };
+        match balaur_core::timers::settle(engine, watched, &kept.payload) {
+            Settled::Into(awaited, answer) => wake_in(rt, awaited, &answer),
+            Settled::Plain | Settled::Dropped => false,
+        }
     }
 
     /// Lets go of every answer kept for `node`, and of the tokens it asked for.
@@ -177,11 +199,15 @@ impl BsHost {
                 kept.push(p);
                 continue;
             }
+            let done = p.done;
             match self.step(p) {
                 Ok(Polled::Waiting(p)) => kept.push(p),
                 Ok(Polled::Done(v, done)) => self.answer(done, v),
                 Ok(Polled::Stopped) => {}
-                Err(e) => tracing::error!("{e:#}"),
+                Err(e) => {
+                    self.failed(&e);
+                    self.answer(done, Value::Nil);
+                }
             }
         }
         // A task these started meanwhile was filed behind them.
@@ -254,10 +280,11 @@ impl BsHost {
         !self.inner.tasks.borrow().is_empty()
     }
 
-    /// Ends what `node` was running.
+    /// Ends what `node` was running; a caller awaiting one hears nil.
     pub(super) fn cancel(&self, node: u64) {
         let ended = self.take_where(|p| p.node == node);
         for p in ended {
+            self.answer(p.done, Value::Nil);
             let Some(file) = self.inner.files.borrow().get(&p.path).cloned() else {
                 continue;
             };
@@ -276,6 +303,9 @@ impl BsHost {
         let dropped = self.take_where(|p| p.path == key);
         if !dropped.is_empty() {
             tracing::warn!("{key}: a reload ended {} running task(s)", dropped.len());
+        }
+        for p in dropped {
+            self.answer(p.done, Value::Nil);
         }
     }
 

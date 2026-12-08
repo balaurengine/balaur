@@ -259,3 +259,31 @@ impl Scenario {{
     });
     run_until(&source, &[&format!("kept {all}")]);
 }
+
+#[test]
+fn a_failed_request_names_its_cause() {
+    // A port bound and let go: nothing listens there, so the connect is refused.
+    let closed = TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap();
+    let slow = TcpListener::bind("127.0.0.1:0").unwrap();
+    let silent = slow.local_addr().unwrap();
+    let source = format!(
+        r#"
+pub class Scenario {{ node: Node }}
+impl Scenario {{
+    pub async fn init() {{
+        let r = await task::wait(http::request("http://{closed}"));
+        let cause = r["cause"].as_str();
+        log::info("refused as {{cause}}");
+        let r = await task::wait(http::request("http://{silent}", http::RequestOptions {{ timeout_seconds: 0.3 }}));
+        let cause = r["cause"].as_str();
+        log::info("silent as {{cause}}");
+    }}
+}}
+"#
+    );
+    run_until(&source, &["refused as refused", "silent as timeout"]);
+    drop(slow);
+}

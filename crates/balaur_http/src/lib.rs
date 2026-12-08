@@ -179,14 +179,12 @@ pub(crate) enum HttpEvent {
         total: Option<u64>,
     },
     /// Part of a long request body gone out.
-    Sent {
-        request: u64,
-        sent: u64,
-        total: u64,
-    },
+    Sent { request: u64, sent: u64, total: u64 },
     Error {
         request: u64,
         message: String,
+        /// One of [`balaur_core::handler::cause`].
+        cause: String,
     },
 }
 
@@ -433,10 +431,15 @@ fn event_value(event: HttpEvent) -> Value {
                 Value::Int(i64::try_from(total).unwrap_or(i64::MAX)),
             ),
         ],
-        HttpEvent::Error { request, message } => vec![
+        HttpEvent::Error {
+            request,
+            message,
+            cause,
+        } => vec![
             (KIND.into(), Value::Str(kind::ERROR.into())),
             (REQUEST.into(), id_value(request)),
             ("error".into(), Value::Str(message)),
+            (balaur_core::handler::CAUSE.into(), Value::Str(cause)),
         ],
     };
     Value::Map(pairs)
@@ -658,9 +661,10 @@ fn save_path_of(eng: &Engine, opts: Option<&Value>) -> Result<Option<std::path::
 /// `http.*`. Declared against the neutral seam, so it works on any backend.
 fn install_http_api(m: &mut Module<Engine>) {
     m.module_doc(
-        "HTTP requests off the frame: `method`, `headers`, `body` or `body_bytes`, `timeout_seconds` and `save_to` options. `task::wait` on the id answers a map whose `kind` is `response`, with `status`, `headers` and `body`, or `error`; a `save_to` download reports as the `http_progress` event with `kind` `progress`, and a body over 256 KB going out with `kind` `upload`, natively; a browser's fetch does not report one. Each kind is an `EVENT_*` constant.",
+        "HTTP requests off the frame: `method`, `headers`, `body` or `body_bytes`, `timeout_seconds` and `save_to` options. `task::wait` on the id answers a map whose `kind` is `response`, with `status`, `headers` and `body`, or `error`, with its text and a `cause` (a `CAUSE_*` constant: `offline`, `dns`, `refused`, `connect_timeout`, `timeout`, `tls`, `reset` or `other`); a `save_to` download reports as the `http_progress` event with `kind` `progress`, and a body over 256 KB going out with `kind` `upload`, natively; a browser's fetch does not report one. Each kind is an `EVENT_*` constant.",
     );
     balaur_core::handler::install_event_kinds(m, kind::ALL);
+    balaur_core::handler::install_causes(m);
     m.records(&[
         (
             "Header",

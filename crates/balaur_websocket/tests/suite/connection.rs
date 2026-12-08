@@ -166,12 +166,35 @@ fn a_refused_upgrade_reports_its_http_status() {
     let mut client = Connection::connect(&b.engine, &url, SocketOptions::default());
     let got = receive_until(&mut client, |got| !got.is_empty());
     match got.as_slice() {
-        [Arrival::Failed { reason, status }] => {
+        [Arrival::Failed { reason, status, .. }] => {
             assert_eq!(*status, Some(401));
             assert!(
                 reason.contains("401"),
                 "the reason names the answer: {reason}"
             );
+        }
+        other => panic!("expected one failure, got {other:?}"),
+    }
+}
+
+// A server starting refuses the upgrade with a 503 and says when to come
+// back: the failure carries the seconds its `Retry-After` names.
+#[test]
+fn a_refused_upgrade_carries_the_seconds_its_retry_after_names() {
+    let url = serve_refusal("503 Service Unavailable\r\nRetry-After: 8");
+    let b = app();
+    let mut client = Connection::connect(&b.engine, &url, SocketOptions::default());
+    let got = receive_until(&mut client, |got| !got.is_empty());
+    match got.as_slice() {
+        [
+            Arrival::Failed {
+                status,
+                retry_after,
+                ..
+            },
+        ] => {
+            assert_eq!(*status, Some(503));
+            assert_eq!(*retry_after, Some(8));
         }
         other => panic!("expected one failure, got {other:?}"),
     }
