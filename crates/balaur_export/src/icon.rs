@@ -58,6 +58,12 @@ impl Icons {
                 .map(str::to_string)
         };
         let Some(plain) = named(ICON) else {
+            if named(crate::launch::SPLASH).is_some() {
+                tracing::warn!(
+                    "[application] splash is set and icon is not: an export writes the launch \
+                     screen with the game's icon, so the phones show the system's plain one"
+                );
+            }
             return Ok(None);
         };
         let title = named(keys::NAME);

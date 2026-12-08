@@ -100,8 +100,8 @@ pub(crate) fn draw(eng: &Engine, ctx: &egui::Context) {
     );
     // The bar, under the picture: what `ui.set_load_progress` last said, in the
     // theme's accent so a project's own colours reach its first frame. No
-    // report, no bar.
-    let Some(loading) = loading else {
+    // report, or a load done in the seconds left, no bar: the picture alone.
+    let Some(loading) = loading.filter(|l| !l.done) else {
         return;
     };
     let (progress, label) = (loading.progress, loading.label);

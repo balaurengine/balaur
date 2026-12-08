@@ -16,7 +16,7 @@ use crate::vocabulary::keys;
 use crate::vocabulary::words::android::{RES, VALUES};
 
 /// The keys, in `[application]` and `[ui]`.
-const SPLASH: &str = "splash";
+pub(crate) const SPLASH: &str = "splash";
 const SPLASH_SIZE: &str = "splash_size";
 const UI: &str = "ui";
 const THEME: &str = "theme";
@@ -232,10 +232,11 @@ impl Launch {
             )
             .as_bytes(),
         )?;
-        for (night, rgb, parent) in [
-            ("", self.light, "Theme.DeviceDefault.Light.NoActionBar"),
-            ("-night", self.dark, "Theme.DeviceDefault.NoActionBar"),
-        ] {
+        // The theme an activity naming none has on the SDKs a template
+        // targets, so the style adds the launch screen and changes nothing
+        // else the activity reports, its content rect among them.
+        let parent = "Theme.DeviceDefault.Light.DarkActionBar";
+        for (night, rgb) in [("", self.light), ("-night", self.dark)] {
             let ground = format!("#{:02x}{:02x}{:02x}", rgb[0], rgb[1], rgb[2]);
             for (version, splash) in [("", false), ("-v31", true)] {
                 let mut items = format!(
@@ -355,7 +356,7 @@ mod tests {
         let icon = image::open(res.join("drawable-xxhdpi/balaur_launch_icon.png")).unwrap();
         assert_eq!(icon.width(), 864, "288 dp at three pixels a dp");
         let light = std::fs::read_to_string(res.join("values/balaur_launch.xml")).unwrap();
-        assert!(light.contains("#f8f8f8") && light.contains("Light.NoActionBar"));
+        assert!(light.contains("#f8f8f8") && light.contains("Light.DarkActionBar"));
         let dark = std::fs::read_to_string(res.join("values-night/balaur_launch.xml")).unwrap();
         assert!(dark.contains("#202020"));
         let v31 = std::fs::read_to_string(res.join("values-night-v31/balaur_launch.xml")).unwrap();
