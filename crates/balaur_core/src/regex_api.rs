@@ -45,23 +45,51 @@ pub(crate) fn regex_search(_: &Engine, args: &[Value]) -> Result<Value> {
 }
 
 pub(crate) fn regex_search_all(_: &Engine, args: &[Value]) -> Result<Value> {
-    let found = regex_of(args)?
-        .captures_iter(text(args, 1)?)
-        .map(|caps| regex_match(&caps))
-        .collect();
-    Ok(Value::List(found))
+    Ok(all_matches(&regex_of(args)?, text(args, 1)?))
+}
+
+fn all_matches(re: &regex_lite::Regex, text: &str) -> Value {
+    Value::List(
+        re.captures_iter(text)
+            .map(|caps| regex_match(&caps))
+            .collect(),
+    )
+}
+
+/// `regex.search_all_async`: the pattern compiled here, so a typo in it ends
+/// the script as `search_all` does, and the search run on a worker.
+pub(crate) fn regex_search_all_async(eng: &Engine, args: &[Value]) -> Result<Value> {
+    let re = regex_of(args)?;
+    let text = text(args, 1)?.to_owned();
+    Ok(crate::task::off_frame(eng, move || all_matches(&re, &text)))
 }
 
 pub(crate) fn regex_replace(_: &Engine, args: &[Value]) -> Result<Value> {
+    let (re, with, all) = replace_args(args)?;
+    Ok(Value::Str(replaced(&re, text(args, 1)?, with, all)))
+}
+
+/// `regex.replace_async`: as `search_all_async`, for `replace`.
+pub(crate) fn regex_replace_async(eng: &Engine, args: &[Value]) -> Result<Value> {
+    let (re, with, all) = replace_args(args)?;
+    let (text, with) = (text(args, 1)?.to_owned(), with.to_owned());
+    Ok(crate::task::off_frame(eng, move || {
+        Value::Str(replaced(&re, &text, &with, all))
+    }))
+}
+
+fn replace_args(args: &[Value]) -> Result<(regex_lite::Regex, &str, bool)> {
     let with = text(args, 2)?;
     let all = matches!(args.get(3), Some(Value::Bool(true)));
-    let re = regex_of(args)?;
-    let out = if all {
-        re.replace_all(text(args, 1)?, with)
+    Ok((regex_of(args)?, with, all))
+}
+
+fn replaced(re: &regex_lite::Regex, text: &str, with: &str, all: bool) -> String {
+    if all {
+        re.replace_all(text, with).into_owned()
     } else {
-        re.replace(text(args, 1)?, with)
-    };
-    Ok(Value::Str(out.into_owned()))
+        re.replace(text, with).into_owned()
+    }
 }
 
 pub(crate) fn regex_split(_: &Engine, args: &[Value]) -> Result<Value> {

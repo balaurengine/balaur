@@ -178,6 +178,75 @@ fn items(value: Option<&Value>) -> Result<Vec<Item<'_>>> {
         .collect()
 }
 
+/// Build, hidden among `host`'s spares, the instances `items` need that the
+/// host does not hold yet, while `more(built so far)` says to go on: what
+/// `scene.repeat_async` does a slice a tick before it calls `repeat`, which
+/// then builds nothing. Answers how many it built and whether none is left.
+pub(crate) fn build_ahead(
+    eng: &Engine,
+    host: Entity,
+    items_value: &Value,
+    more: &mut dyn FnMut(usize) -> bool,
+) -> Result<(usize, bool)> {
+    let items = items(Some(items_value))?;
+    let mut slots = take(eng, host);
+    let to_build: Vec<String> = {
+        let wanted: DetHashSet<(&str, &str)> =
+            items.iter().map(|item| (item.scene, item.key)).collect();
+        let held: DetHashSet<(&str, &str)> = slots
+            .iter()
+            .map(|slot| (slot.scene.as_str(), slot.key.as_str()))
+            .collect();
+        let mut spare: DetHashMap<&str, usize> = DetHashMap::default();
+        for slot in &slots {
+            if !wanted.contains(&(slot.scene.as_str(), slot.key.as_str())) {
+                *spare.entry(slot.scene.as_str()).or_insert(0) += 1;
+            }
+        }
+        let mut to_build = Vec::new();
+        for item in items
+            .iter()
+            .filter(|item| !held.contains(&(item.scene, item.key)))
+        {
+            match spare.get_mut(item.scene) {
+                Some(left) if *left > 0 => *left -= 1,
+                _ => to_build.push(item.scene.to_owned()),
+            }
+        }
+        to_build
+    };
+    let mut built = 0;
+    let mut failed = None;
+    for scene in &to_build {
+        if !more(built) {
+            break;
+        }
+        match build(eng, host, scene) {
+            Ok(node) => {
+                crate::scene::set_visible(eng, node, false);
+                slots.push(Slot {
+                    scene: scene.clone(),
+                    key: String::new(),
+                    node,
+                });
+                built += 1;
+            }
+            Err(why) => {
+                failed = Some(why);
+                break;
+            }
+        }
+    }
+    eng.resource::<Repeats>()
+        .borrow_mut()
+        .slots
+        .insert(host, slots);
+    match failed {
+        Some(why) => Err(why),
+        None => Ok((built, built == to_build.len())),
+    }
+}
+
 /// The host's slots whose node is still its child: one freed or moved away
 /// by a script is no longer the repeat's.
 fn take(eng: &Engine, host: Entity) -> Vec<Slot> {

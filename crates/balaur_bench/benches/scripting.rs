@@ -23,7 +23,7 @@ fn source(backend: Backend, body: Body) -> String {
         ),
         (Backend::Bs, Body::NodeApi) => script(
             "",
-            "    pub fn init() {}\n    pub fn update(dt: float) { self.node.transform.translate(dt, 0.0, 0.0); }",
+            "    pub fn init() {}\n    pub fn update(dt: float) { let at = self.node.transform.position; self.node.transform.position = vec3(at.x + dt, at.y, at.z); }",
         ),
     }
 }
@@ -175,7 +175,9 @@ fn compile_second_script(c: &mut Criterion) {
     for backend in Backend::ALL {
         let project = Project::new(backend, &source(backend, Body::State)).unwrap();
         let second = format!("s2.{}", backend.extension());
-        std::fs::write(project.path().join(&second), source(backend, Body::Empty)).unwrap();
+        // A script's class is named after its file.
+        let named = source(backend, Body::Empty).replace("Bench", "S2");
+        std::fs::write(project.path().join(&second), named).unwrap();
         group.bench_function(backend.name(), |b| {
             b.iter_batched(
                 || {

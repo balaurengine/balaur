@@ -78,36 +78,22 @@ a twin of the same shape.
 
 ### Steps
 
-1. **The rest of the pure calls.** `json::encode_async`, `toml::parse_async`,
-   `toml::encode_async`, `toml::patch_async`, `hash::sha256_text_async`, and
-   `regex::search_all_async` / `replace_async` over a long text. Each a line
-   on `off_frame`. Ends with: each twin's test that it answers what the sync
-   call answers, a step later.
-2. **Files.** `fs::read_async`, `fs::write_async`, `fs::copy_async`,
-   `fs::list_async`, `hash::sha256_file_async`. The file backend lives on the
-   main thread (a tab's filesystem, an export's packs): a backend lends a
-   `Send` reader for a path it can (a desktop folder, a pack's bytes by
-   offset), the work crosses to the pool with it, and a tab reads inline.
-   A file under the user directory is the outside world (`ExternalIo`); one
-   in the project or its packs is pure. Ends with: a 2.7 MB `fs::read_async`
-   and a save's `fs::write_async` off the frame, and their replays equal.
-3. **The heap write.** Measure what `json::parse_async` leaves in the frame
+The pure, file and scene twins are built: `json`, `toml`, `hash` and `regex`
+over a long text, `fs::read_async` and its kin, `scene::instantiate_async`
+and `scene::repeat_async`.
+
+1. **The heap write.** Measure what `json::parse_async` leaves in the frame
    that resumes. If it is still over a frame's budget, either write a large
    answer a slice a frame before the task resumes, or keep it on the host and
    hand the script a value that reads into the heap only what it touches.
    Ends with: no frame over 16 ms for a 2.7 MB document.
-4. **Scenes.** `scene::instantiate_async` and `scene::repeat_async`: read
-   and parse the files on the pool (as `scene::preload` does for pictures),
-   build the nodes a slice a frame, and answer the root or the rows when the
-   last is built. Ends with: a list of 150 rows opens without a frame over
-   16 ms and without the app pacing it.
-5. **A yield that keeps the pace.** `await task::yield()` resumes in the same
+2. **A yield that keeps the pace.** `await task::yield()` resumes in the same
    frame while it has time left, else on the next: a loop yields after each
    item without tuning how many a frame (what the app's `topics::paced`
    does by hand from the last frame's length). Needs an in-frame clock,
    which scripts lack (`engine::unix_time` is the frame's). Ends with: a
    loop of 150 items that yields after each, with no frame over 16 ms.
-6. **A lint.** `balaur check` warns where a script calls a sync twin on
+3. **A lint.** `balaur check` warns where a script calls a sync twin on
    text or a file it cannot know is small, inside `init` or a handler, and
    names the `_async` one. Ends with: the warning on a test script, and none
    on one that calls the `_async` twin.
@@ -116,9 +102,8 @@ a twin of the same shape.
 
 1. **Replays and the yield.** Whether a yield lands in the same frame
    depends on the machine's speed. A replay must record where each one
-   landed, or a yield must count work rather than time.
-2. **A pack's reader.** Whether every export pack can hand out a reader by
-   offset, or a compressed one must be read whole on the main thread first.
-3. **The web without threads.** A tab built without shared memory runs the
+   landed, as `repeat_async` records how many it built each tick, or a yield
+   must count work rather than time.
+2. **The web without threads.** A tab built without shared memory runs the
    pool inline, so the twin is the sync call a step later; measure whether
    that is worth a worker of its own.

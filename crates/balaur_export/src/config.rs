@@ -82,8 +82,11 @@ pub struct ExportConfig {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum NativeScripts {
-    /// Always; an export with no compiler fails.
+    /// When the target's compiler is found; without one the scripts stay on
+    /// the target's engine and the export warns. An iOS export still fails.
     #[default]
+    Auto,
+    /// Always; an export with no compiler fails.
     On,
     /// Never.
     Off,
@@ -135,7 +138,7 @@ impl Default for ExportConfig {
             audio_recode: crate::recode::AudioMode::Flac,
             audio_quality: crate::recode::DEFAULT_AUDIO_QUALITY,
             runtime: Runtime::Auto,
-            native_scripts: NativeScripts::On,
+            native_scripts: NativeScripts::Auto,
             later: Vec::new(),
         }
     }

@@ -140,6 +140,12 @@ queued, a deadline due. It never wakes on a timer to look. A socket sits on
 `timed-wait` house lint fails a sleep or a socket timeout outside tests with
 no comment saying why.
 
+Work that can take more than a millisecond or two, or that waits on a file,
+the network or a device, leaves the frame. In Rust it goes through
+`balaur_core::task` (`compute`, `off_frame`, `step`, a `Pool`), never a bare
+`std::thread::spawn`. A script calls the `_async` twin and awaits its token.
+`docs/PLAN-threads.md` holds what still runs in the frame.
+
 ## Tests
 
 - A test's name is a sentence about behaviour: `freeing_a_node_frees_its_children`,

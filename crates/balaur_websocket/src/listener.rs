@@ -9,7 +9,8 @@
 //!
 //! The accepting thread sleeps in a `mio::Poll` until a peer knocks or the
 //! listener is dropped; each peer's upgrade runs on that peer's own thread,
-//! so a slow client holds up nobody else. A peer whose upgrade request has
+//! so a slow client holds up nobody else, and the open link moves to the
+//! hub's one thread. A peer whose upgrade request has
 //! not arrived by its deadline is let go at the next
 //! [`WebsocketListener::accept`].
 //!
@@ -30,7 +31,7 @@ use tungstenite::protocol::frame::FrameSocket;
 use tungstenite::stream::MaybeTlsStream;
 
 use crate::connection::Connection;
-use crate::frames::{self, Abandoned, Handshake};
+use crate::frames::{Abandoned, Handshake};
 use crate::{Deadline, SocketCommand, SocketEvent, WebsocketConfig};
 
 /// A bound port, accepting peers until it is dropped.
@@ -246,7 +247,14 @@ fn serve(
         return;
     }
     balaur_core::replay::report(&event_tx, SocketEvent::Open { socket: 0 });
-    if let Some(event) = frames::run(0, connection, None, held, worker, &event_tx) {
+    let link = crate::hub::Link {
+        socket: 0,
+        connection,
+        deflate: None,
+        held,
+        events: event_tx.clone(),
+    };
+    if let Some(event) = crate::hub::adopt(link, worker) {
         balaur_core::replay::report(&event_tx, event);
     }
 }

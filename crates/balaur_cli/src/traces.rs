@@ -42,6 +42,7 @@ pub(super) fn log_timings(
 ) -> std::rc::Rc<std::cell::RefCell<balaur::timings::TimingLog>> {
     balaur::timings::count_cpu();
     balaur::timings::sample_gauges();
+    balaur::timings::time_systems();
     let log = std::rc::Rc::new(std::cell::RefCell::new(
         balaur::timings::TimingLog::default(),
     ));

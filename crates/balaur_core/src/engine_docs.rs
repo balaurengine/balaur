@@ -112,8 +112,10 @@ pub(crate) fn document_engine(m: &mut balaur_script::Module<Engine>) {
 pub(crate) fn document_hash(m: &mut balaur_script::Module<Engine>) {
     m.module_doc("SHA-256 content hashes of files and strings.");
     m.describe(&[
-        ("sha256_file", &[], "(path: string) -> string", "The SHA-256 of a file as lowercase hex, read through the project's file roots; an absolute path is read as given."),
-        ("sha256_text", &[], "(text: string) -> string", "The SHA-256 of a string as lowercase hex."),
+        (words::functions::SHA256_FILE, &[], "(path: string) -> string", "The SHA-256 of a file as lowercase hex, read through the project's file roots; an absolute path is read as given."),
+        (words::functions::SHA256_FILE_ASYNC, &[], "(path: string) -> int", "`sha256_file` on a worker where the files are the disk, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`. A file that cannot be read answers `{ kind: \"error\", error }`."),
+        (words::functions::SHA256_TEXT, &[], "(text: string) -> string", "The SHA-256 of a string as lowercase hex."),
+        (words::functions::SHA256_TEXT_ASYNC, &[], "(text: string) -> int", "`sha256_text` on a worker, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`."),
     ]);
 }
 
@@ -164,9 +166,11 @@ pub(crate) fn document_scene(m: &mut balaur_script::Module<Engine>) {
         ("with_component", &[], "(component: string) -> [node]", "Every node carrying the named component, in tree order. What a script asks instead of walking the tree itself."),
         ("tagged", &[], "(tag: string) -> [node]", "Every node filed under a tag, in tree order; what a scene's `tags` key and `node.add_tag` feed."),
         ("node_count", &[], "() -> int", "How many nodes are alive, every scene's: what a page's size costs, read without walking the tree."),
-        ("instantiate", &[], "(source: string, parent: node?, opts: InstantiateOptions?)", "Build a scene document (TOML text, not a path) under a parent. `scripts: false` names each node's script without running it; `root` is the project the text names its files from, when it is not this one, and every path is made absolute against it; under a node of the content the engine plays, that project is the default."),
+        (words::functions::INSTANTIATE, &[], "(source: string, parent: node?, opts: InstantiateOptions?)", "Build a scene document (TOML text, not a path) under a parent. `scripts: false` names each node's script without running it; `root` is the project the text names its files from, when it is not this one, and every path is made absolute against it; under a node of the content the engine plays, that project is the default."),
+        (words::functions::INSTANTIATE_ASYNC, &[], "(source: string, parent: node?, opts: InstantiateOptions?) -> int", "`instantiate` with the document parsed on a worker: `task::wait` on the token answers nil on the first tick after it is built, or `{ kind: \"error\", error }`. A replay builds it on the tick the recording did."),
         (words::functions::TO_TOML, &[], "(root: node, opts: ToTomlOptions?) -> string", "The scene under a node, that node its root, as a scene file's text: what `instantiate` builds again. Each component is what was asked of it, a prefab's nodes are their instance's `overrides`, and `root` writes every path under that project's root as it spells it."),
-        ("repeat", &[], "(host: node, items: [RepeatItem]) -> [node]", "One instance of each item's scene file under `host`, in the items' order after the host's other children, and the instance's root for each. An instance is kept from call to call: the same key keeps its node, a new key takes a spare of the same scene, and an instance no item asks for is hidden, not freed, so a list asked for every pass builds only when it grows. Each root is named for its item's `key`, so a binding row handing over the node says which item it is; a spare is named `spare0`, `spare1` and on. An instance's stable ids are the file's under `<host id>/<n>/`, as a prefab instance's are. A scene file with more than one root is an error, as are two items sharing a key and a key that is empty or holds a `/`."),
+        (words::functions::REPEAT, &[], "(host: node, items: [RepeatItem]) -> [node]", "One instance of each item's scene file under `host`, in the items' order after the host's other children, and the instance's root for each. An instance is kept from call to call: the same key keeps its node, a new key takes a spare of the same scene, and an instance no item asks for is hidden, not freed, so a list asked for every pass builds only when it grows. Each root is named for its item's `key`, so a binding row handing over the node says which item it is; a spare is named `spare0`, `spare1` and on. An instance's stable ids are the file's under `<host id>/<n>/`, as a prefab instance's are. A scene file with more than one root is an error, as are two items sharing a key and a key that is empty or holds a `/`."),
+        (words::functions::REPEAT_ASYNC, &[], "(host: node, items: [RepeatItem]) -> int", "`repeat` a slice a tick: the instances the host lacks are built hidden, as many a tick as fit in half of one, and `task::wait` on the token answers the nodes `repeat` answers once the last is built. A list `repeat` refuses is an error in the call; a replay builds as many each tick as the recording did."),
         ("attach_scripts", &[], "(root: node)", "Run every script the nodes under a node name, children first: what starts a scene built with `scripts: false`."),
         ("keep_changes", &[], "(root: node?)", "Keep every change under a node as it happens, each with what it replaced, until `take_changes` hands them over; nil stops, and what was kept goes. An editor's undo, which the `changed` event serves a frame late and merged."),
         ("take_changes", &[], "() -> [Change]", "The changes kept since the last take, oldest first, emptying the list: `{ node, kind, id }` with `kind` one of `component` (`component`, `properties`, `was`: the table asked before), `attached`, `removed` (`was`), `added` (`parent`), `freed` (`parent`, `place`, `was`: the subtree as scene text), `renamed` (`was`), `moved` (`parent`, `was`: `{ parent, place }`), `script` (`was`: `{ source, props }`, nil for none) and `keys` (`was`: every one of the node's own keys, `visible` to `tags`). Parents are stable ids, so a change outlives the nodes it names."),
@@ -233,8 +237,10 @@ pub(crate) fn document_regex(m: &mut balaur_script::Module<Engine>) {
     m.describe(&[
         ("matches", &[], "(pattern: string, text: string) -> bool", "Whether the pattern matches anywhere in `text`."),
         ("search", &[], "(pattern: string, text: string) -> Match?", "The first match, or nil."),
-        ("search_all", &[], "(pattern: string, text: string) -> [Match]", "Every non-overlapping match, in order."),
-        ("replace", &[], "(pattern: string, text: string, with: string, all: bool?) -> string", "`text` with the first match replaced, or every match when `all` is true; `$1` and `${name}` in `with` stand for groups."),
+        (words::functions::SEARCH_ALL, &[], "(pattern: string, text: string) -> [Match]", "Every non-overlapping match, in order."),
+        (words::functions::SEARCH_ALL_ASYNC, &[], "(pattern: string, text: string) -> int", "`search_all` over a long text: the pattern is compiled in the call, so a bad one is an error there, and the search runs on a worker, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`."),
+        (words::functions::REPLACE, &[], "(pattern: string, text: string, with: string, all: bool?) -> string", "`text` with the first match replaced, or every match when `all` is true; `$1` and `${name}` in `with` stand for groups."),
+        (words::functions::REPLACE_ASYNC, &[], "(pattern: string, text: string, with: string, all: bool?) -> int", "`replace` over a long text: the pattern is compiled in the call, and the replacing runs on a worker, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`."),
         ("split", &[], "(pattern: string, text: string) -> [string]", "The pieces of `text` between matches."),
         ("escape", &[], "(text: string) -> string", "`text` with every metacharacter escaped, so it matches itself."),
     ]);
@@ -316,13 +322,17 @@ pub(crate) fn document_fs(m: &mut balaur_script::Module<Engine>) {
     ]);
     m.describe(&[
         (words::functions::READ, &[], "(path: string) -> string?", "A whole file as text, project-relative unless absolute and found inside the pack in a packed run; nil when it cannot be read."),
+        (words::functions::READ_ASYNC, &[], "(path: string) -> int", "`read` on a worker where the files are the disk, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`. A file a pack holds is read in the call, from memory."),
         (words::functions::WRITE, &[], "(path: string, text: string, opts: WriteOptions?)", "Write text to a project-relative file, creating the directory it goes in. The text lands in a file of this write's own beside it, synced, then renamed over it and its folder synced, so a crash, a power cut or a second writer mid-write keeps the old file whole; `cached` skips both syncs."),
+        (words::functions::WRITE_ASYNC, &[], "(path: string, text: string, opts: WriteOptions?) -> int", "`write` on a worker where the files are the disk, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`. The token answers nil once the file is whole, or `{ kind: \"error\", error }`."),
         (words::functions::EXISTS, &[], "(path: string) -> bool", "Whether a project-relative path has anything at it, file or directory."),
         (words::datatypes::LIST, &[], "(path: string) -> [Entry]", "A directory's entries as `{ name, is_dir }`, sorted, dotfiles skipped; empty for a directory that is not there."),
+        (words::functions::LIST_ASYNC, &[], "(path: string) -> int", "`list` on a worker where the files are the disk, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`."),
         (words::functions::REMOVE, &[], "(path: string) -> bool", "Delete a project-relative file, or a directory and everything under it; false when there was nothing there."),
         ("create_directory", &[], "(path: string)", "Create a project-relative directory and every parent it needs."),
         (words::functions::RENAME, &[], "(from: string, to: string)", "Move a project-relative file or directory, creating the destination's parent first."),
-        ("copy", &[], "(from: string, to: string)", "Copy a file byte for byte, creating the destination's parent first. What `read` and `write` cannot do for an image or a model."),
+        (words::functions::COPY, &[], "(from: string, to: string)", "Copy a file byte for byte, creating the destination's parent first. What `read` and `write` cannot do for an image or a model."),
+        (words::functions::COPY_ASYNC, &[], "(from: string, to: string) -> int", "`copy` on a worker where the files are the disk, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`. The token answers nil once it is copied, or `{ kind: \"error\", error }`."),
         ("modified_time", &[], "(path: string) -> float?", "When a file last changed, in seconds since the Unix epoch; nil for one that is not there."),
         ("size", &[], "(path: string) -> int?", "How many bytes a file holds, as a cache's \"free up space\" counts them; nil for one that is not there and for a directory."),
     ]);
@@ -334,8 +344,11 @@ pub(crate) fn document_toml(m: &mut balaur_script::Module<Engine>) {
     );
     m.describe(&[
         (words::functions::PARSE, &[], "(text: string) -> map", "The table a TOML document describes; nil for text that does not parse."),
+        (words::functions::PARSE_ASYNC, &[], "(text: string) -> int", "`parse` on a worker, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`."),
         (words::functions::ENCODE, &[], "(value: any) -> string", "A table written back out as TOML text; a node or callback in it is not data and is an error."),
-        ("patch", &[], "(existing: string, table: any) -> string", "The document's text with this table's keys written into it, keeping every comment, the key order and any table the value does not name. What a tool saving a hand-written file uses instead of `encode`."),
+        (words::functions::ENCODE_ASYNC, &[], "(value: any) -> int", "`encode` with the text written on a worker, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`. A node in the value is read in the call; one the format cannot hold answers `{ kind: \"error\", error }`."),
+        (words::functions::PATCH_ASYNC, &[], "(existing: string, table: any) -> int", "`patch` with the document parsed and written on a worker, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`. A document that does not parse answers `{ kind: \"error\", error }`."),
+        (words::functions::PATCH, &[], "(existing: string, table: any) -> string", "The document's text with this table's keys written into it, keeping every comment, the key order and any table the value does not name. What a tool saving a hand-written file uses instead of `encode`."),
     ]);
 }
 
@@ -351,5 +364,6 @@ pub(crate) fn document_json(m: &mut balaur_script::Module<Engine>) {
         (words::functions::PARSE_CHECKED, &[], "(text: string) -> ParseResult", "Parse JSON with a diagnostic for malformed text."),
         (words::functions::PARSE_ASYNC, &[], "(text: string) -> int", "`parse` off the frame: the text is parsed on a worker, and `task::wait` on the token answers its value on the first tick after it is done; a replay wakes it on the tick the recording did, a rollback session on the next tick: `let pack = await task::wait(json::parse_async(text));`."),
         (words::functions::ENCODE, &[], "(value: any) -> string", "A value written back out as JSON text; NaN, infinity, a node or a callback has no JSON form and is an error."),
+        (words::functions::ENCODE_ASYNC, &[], "(value: any) -> int", "`encode` on a worker, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`. A value with no JSON form answers `{ kind: \"error\", error }` instead of ending the script."),
     ]);
 }

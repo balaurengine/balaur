@@ -14,20 +14,22 @@ use balaur_script::{Effect, Value};
 use crate::batteries_api::{
     assets_directory, assets_exists, assets_invalidate, assets_kind_of, assets_load, assets_reload,
     assets_rename, assets_save, assets_schema, assets_types, dark_mode, device_id, environment,
-    focused, hash_sha256_file, hash_sha256_text, log_clear, log_error, log_file, log_info,
-    log_print, log_since, log_warn, platform, prefers_reduced_motion, rng_int, rng_random,
-    rng_range, rng_seed, scene_tagged, strings_system_locale, time_zone, unix_time, utc_offset,
+    focused, hash_sha256_file, hash_sha256_file_async, hash_sha256_text, hash_sha256_text_async,
+    log_clear, log_error, log_file, log_info, log_print, log_since, log_warn, platform,
+    prefers_reduced_motion, rng_int, rng_random, rng_range, rng_seed, scene_tagged,
+    strings_system_locale, time_zone, unix_time, utc_offset,
 };
 use crate::engine::Engine;
 use crate::file_api::{
-    fs_copy, fs_exists, fs_list, fs_mkdir, fs_mtime, fs_read, fs_remove, fs_rename, fs_size,
-    fs_write, json_encode, json_parse, json_parse_async, json_parse_checked, toml_encode,
-    toml_parse, toml_patch,
+    fs_copy, fs_copy_async, fs_exists, fs_list, fs_list_async, fs_mkdir, fs_mtime, fs_read,
+    fs_read_async, fs_remove, fs_rename, fs_size, fs_write, fs_write_async, json_encode,
+    json_encode_async, json_parse, json_parse_async, json_parse_checked, toml_encode,
+    toml_encode_async, toml_parse, toml_parse_async, toml_patch, toml_patch_async,
 };
 use crate::regex_api::{
-    regex_escape, regex_matches, regex_replace, regex_search, regex_search_all, regex_split,
+    regex_escape, regex_matches, regex_replace, regex_replace_async, regex_search,
+    regex_search_all, regex_search_all_async, regex_split,
 };
-use crate::scene;
 
 // Callers reach these through `engine_api` because that is where they were
 // declared; the code lives in `file_api`.
@@ -35,13 +37,18 @@ pub(crate) use crate::file_api::resolve;
 pub use crate::file_api::{from_json, to_json};
 mod data_dir;
 mod registry;
+mod scene_calls;
 mod strings;
+use crate::scene_async::{instantiate_async, repeat_async};
+use crate::vocabulary::words::{functions, modules};
 use crate::vocabulary::{keys, words};
 pub use data_dir::{
     DATA_DIR_VAR, DataHome, EDITOR_NAME, data_home, platform_data_dir, set_data_home,
     set_platform_data_dir, user_data_dir_named, user_data_dir_of,
 };
 use registry::{component_expects, component_schema, component_tags, component_types, warnings};
+pub(crate) use scene_calls::instantiate_options;
+use scene_calls::{attach_scripts, instantiate, keep_changes, take_changes, to_toml};
 use strings::{
     strings_locale, strings_locales, strings_right_to_left, strings_set_locale, strings_tr,
 };
@@ -53,6 +60,20 @@ pub struct EngineOp {
     /// What it does besides answering, for the script checker.
     pub effect: Effect,
     pub call: fn(&Engine, &[Value]) -> Result<Value>,
+}
+
+/// An `_async` twin: work off the frame, its answer an outside arrival.
+const fn off_frame(
+    module: &'static str,
+    name: &'static str,
+    call: fn(&Engine, &[Value]) -> Result<Value>,
+) -> EngineOp {
+    EngineOp {
+        module,
+        name,
+        effect: Effect::External,
+        call,
+    }
 }
 
 /// The kernel's own calls, in four runs: the calls of the crates around the
@@ -226,10 +247,15 @@ pub const KERNEL_OPS: [&[EngineOp]; 4] = [
         },
         EngineOp {
             module: words::modules::SCENE,
-            name: "instantiate",
+            name: words::functions::INSTANTIATE,
             effect: Effect::Calls,
             call: instantiate,
         },
+        off_frame(
+            modules::SCENE,
+            functions::INSTANTIATE_ASYNC,
+            instantiate_async,
+        ),
         EngineOp {
             module: words::modules::SCENE,
             name: words::functions::TO_TOML,
@@ -238,10 +264,11 @@ pub const KERNEL_OPS: [&[EngineOp]; 4] = [
         },
         EngineOp {
             module: words::modules::SCENE,
-            name: "repeat",
+            name: words::functions::REPEAT,
             effect: Effect::Calls,
             call: crate::scene_repeat::scene_repeat,
         },
+        off_frame(modules::SCENE, functions::REPEAT_ASYNC, repeat_async),
         EngineOp {
             module: words::modules::SCENE,
             name: "attach_scripts",
@@ -420,16 +447,26 @@ pub const KERNEL_OPS: [&[EngineOp]; 4] = [
         },
         EngineOp {
             module: words::modules::REGEX,
-            name: "search_all",
+            name: words::functions::SEARCH_ALL,
             effect: Effect::Reads,
             call: regex_search_all,
         },
+        off_frame(
+            modules::REGEX,
+            functions::SEARCH_ALL_ASYNC,
+            regex_search_all_async,
+        ),
         EngineOp {
             module: words::modules::REGEX,
-            name: "replace",
+            name: words::functions::REPLACE,
             effect: Effect::Reads,
             call: regex_replace,
         },
+        off_frame(
+            modules::REGEX,
+            functions::REPLACE_ASYNC,
+            regex_replace_async,
+        ),
         EngineOp {
             module: words::modules::REGEX,
             name: "split",
@@ -614,28 +651,40 @@ pub const KERNEL_OPS: [&[EngineOp]; 4] = [
         },
         EngineOp {
             module: words::modules::HASH,
-            name: "sha256_file",
+            name: words::functions::SHA256_FILE,
             effect: Effect::Reads,
             call: hash_sha256_file,
         },
+        off_frame(
+            modules::HASH,
+            functions::SHA256_FILE_ASYNC,
+            hash_sha256_file_async,
+        ),
         EngineOp {
             module: words::modules::HASH,
-            name: "sha256_text",
+            name: words::functions::SHA256_TEXT,
             effect: Effect::Reads,
             call: hash_sha256_text,
         },
+        off_frame(
+            modules::HASH,
+            functions::SHA256_TEXT_ASYNC,
+            hash_sha256_text_async,
+        ),
         EngineOp {
             module: words::modules::FS,
             name: words::functions::READ,
             effect: Effect::Reads,
             call: fs_read,
         },
+        off_frame(modules::FS, functions::READ_ASYNC, fs_read_async),
         EngineOp {
             module: words::modules::FS,
             name: words::functions::WRITE,
             effect: Effect::External,
             call: fs_write,
         },
+        off_frame(modules::FS, functions::WRITE_ASYNC, fs_write_async),
         EngineOp {
             module: words::modules::FS,
             name: words::functions::EXISTS,
@@ -648,6 +697,7 @@ pub const KERNEL_OPS: [&[EngineOp]; 4] = [
             effect: Effect::Reads,
             call: fs_list,
         },
+        off_frame(modules::FS, functions::LIST_ASYNC, fs_list_async),
         EngineOp {
             module: words::modules::FS,
             name: words::functions::REMOVE,
@@ -668,10 +718,11 @@ pub const KERNEL_OPS: [&[EngineOp]; 4] = [
         },
         EngineOp {
             module: words::modules::FS,
-            name: "copy",
+            name: words::functions::COPY,
             effect: Effect::External,
             call: fs_copy,
         },
+        off_frame(modules::FS, functions::COPY_ASYNC, fs_copy_async),
         EngineOp {
             module: words::modules::FS,
             name: "modified_time",
@@ -702,30 +753,28 @@ pub const KERNEL_OPS: [&[EngineOp]; 4] = [
             effect: Effect::Reads,
             call: toml_parse,
         },
+        off_frame(modules::TOML, functions::PARSE_ASYNC, toml_parse_async),
         EngineOp {
             module: words::modules::TOML,
             name: words::functions::ENCODE,
             effect: Effect::Reads,
             call: toml_encode,
         },
+        off_frame(modules::TOML, functions::ENCODE_ASYNC, toml_encode_async),
         EngineOp {
             module: words::modules::TOML,
-            name: "patch",
+            name: words::functions::PATCH,
             effect: Effect::Reads,
             call: toml_patch,
         },
+        off_frame(modules::TOML, functions::PATCH_ASYNC, toml_patch_async),
         EngineOp {
             module: words::modules::JSON,
             name: words::functions::PARSE,
             effect: Effect::Reads,
             call: json_parse,
         },
-        EngineOp {
-            module: words::modules::JSON,
-            name: words::functions::PARSE_ASYNC,
-            effect: Effect::External,
-            call: json_parse_async,
-        },
+        off_frame(modules::JSON, functions::PARSE_ASYNC, json_parse_async),
         EngineOp {
             module: words::modules::JSON,
             name: words::functions::PARSE_CHECKED,
@@ -738,6 +787,7 @@ pub const KERNEL_OPS: [&[EngineOp]; 4] = [
             effect: Effect::Reads,
             call: json_encode,
         },
+        off_frame(modules::JSON, functions::ENCODE_ASYNC, json_encode_async),
     ],
 ];
 
@@ -995,63 +1045,6 @@ fn with_component(eng: &Engine, args: &[Value]) -> Result<Value> {
         }
     }
     Ok(Value::List(out))
-}
-
-fn instantiate(eng: &Engine, args: &[Value]) -> Result<Value> {
-    let base = optional_node(args, 1)?.unwrap_or_else(|| eng.root());
-    let scripts = option(args, 2, words::replay_api::SCRIPTS);
-    let attach = !matches!(scripts, Some(Value::Bool(false)));
-    let before = scene::child_count(&eng.world(), base);
-    match option(args, 2, words::functions::ROOT) {
-        Some(Value::Str(root)) => crate::project::instantiate_scene_from_root(
-            eng,
-            text(args, 0)?,
-            base,
-            attach,
-            std::path::Path::new(root.as_str()),
-        )?,
-        _ => crate::project::instantiate_scene(eng, text(args, 0)?, base, attach)?,
-    }
-    scene::announce_added_since(eng, base, before);
-    Ok(Value::Nil)
-}
-
-/// One entry of the options table at `i`, nil when there is no table.
-fn option<'a>(args: &'a [Value], i: usize, key: &str) -> Option<&'a Value> {
-    match args.get(i) {
-        Some(Value::Map(pairs)) => pairs.iter().find(|(k, _)| k == key).map(|(_, v)| v),
-        _ => None,
-    }
-}
-
-/// `scene.to_toml(root, opts)`: the scene under a node as a scene file's text.
-fn to_toml(eng: &Engine, args: &[Value]) -> Result<Value> {
-    let root =
-        optional_node(args, 0)?.ok_or_else(|| anyhow!("to_toml needs the scene's root node"))?;
-    let owner = match option(args, 1, words::functions::ROOT) {
-        Some(Value::Str(owner)) => Some(std::path::PathBuf::from(owner.as_str())),
-        _ => None,
-    };
-    let document = crate::scene_toml::to_toml(eng, root, owner.as_deref())?;
-    Ok(Value::Str(toml::to_string(&document)?))
-}
-
-/// `scene.keep_changes(root)`: keep every change under a node, nil stops.
-fn keep_changes(eng: &Engine, args: &[Value]) -> Result<Value> {
-    crate::changes::keep_changes(eng, optional_node(args, 0)?);
-    Ok(Value::Nil)
-}
-
-/// `scene.take_changes()`: the changes kept since the last take.
-fn take_changes(eng: &Engine, _: &[Value]) -> Result<Value> {
-    Ok(Value::List(crate::changes::take_changes(eng)))
-}
-
-/// `scene.attach_scripts(root)`: run every script the nodes under it name.
-fn attach_scripts(eng: &Engine, args: &[Value]) -> Result<Value> {
-    let root = optional_node(args, 0)?.ok_or_else(|| anyhow!("attach_scripts needs a node"))?;
-    crate::project::attach_scripts(eng, root)?;
-    Ok(Value::Nil)
 }
 
 fn engine_set_content_root(eng: &Engine, args: &[Value]) -> Result<Value> {

@@ -21,11 +21,24 @@ pub type ConditionFn = Box<dyn FnMut(&Engine) -> bool>;
 /// One system, and what orders it.
 pub struct System {
     name: String,
+    /// What `--timings` files its time under.
+    timed: String,
     run: SystemFn,
     sets: Vec<String>,
     before: Vec<String>,
     after: Vec<String>,
     conditions: Vec<ConditionFn>,
+}
+
+/// `system/` and the last two parts of a system's path, its closures left
+/// out: `system/timers::collect_answers_system`.
+fn timed_name(name: &str) -> String {
+    let parts: Vec<&str> = name
+        .split("::")
+        .filter(|part| !part.starts_with('{'))
+        .collect();
+    let short = parts[parts.len().saturating_sub(2)..].join("::");
+    format!("system/{short}")
 }
 
 impl System {
@@ -42,6 +55,7 @@ impl System {
 
     pub(crate) fn boxed(name: String, run: SystemFn) -> Self {
         Self {
+            timed: timed_name(&name),
             name,
             run,
             sets: Vec::new(),
@@ -178,7 +192,17 @@ impl Schedule {
                 continue;
             }
             eng.advance_change_tick();
-            (system.run)(eng, dt);
+            if crate::timings::timing_systems() {
+                #[allow(
+                    clippy::disallowed_methods,
+                    reason = "a profile of the frame; never a simulation input"
+                )]
+                let started = crate::time::Instant::now();
+                (system.run)(eng, dt);
+                crate::timings::record(eng, &system.timed, started.elapsed());
+            } else {
+                (system.run)(eng, dt);
+            }
             // What it wrote through a tracked query, stamped with its tick.
             crate::components::ticks::drain_written(eng);
             eng.advance_change_tick();

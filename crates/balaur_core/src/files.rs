@@ -29,6 +29,11 @@ use crate::engine::Engine;
 /// work of its own — it only has to answer for the paths it owns.
 pub trait FileBackend {
     fn read(&self, path: &Path) -> Result<Vec<u8>>;
+    /// Whether this is the machine's own disk, which a pool thread reaches as
+    /// [`DiskFs`]: an `_async` file call runs there, and inline otherwise.
+    fn is_disk(&self) -> bool {
+        false
+    }
     /// `bytes` over the file where it stands, which a crash mid-write cuts
     /// short: what [`FileBackend::write`] and [`FileBackend::write_cached`]
     /// write a file of their own with, and a backend's own methods call.
@@ -287,6 +292,10 @@ pub struct DiskFs;
 impl FileBackend for DiskFs {
     fn read(&self, path: &Path) -> Result<Vec<u8>> {
         std::fs::read(path).with_context(|| format!("reading '{}'", path.display()))
+    }
+
+    fn is_disk(&self) -> bool {
+        true
     }
 
     fn write_in_place(&self, path: &Path, bytes: &[u8]) -> Result<()> {

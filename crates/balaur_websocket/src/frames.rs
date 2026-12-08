@@ -1,11 +1,12 @@
-//! The websocket worker: one thread per connection, over raw frames.
+//! The websocket protocol over raw frames: the dial and its handshake, and
+//! what [`crate::hub`] does with each open link.
 //!
 //! tungstenite does the upgrade request and the frame codec; the protocol
 //! loop lives here because `permessage-deflate` (RFC 7692) sets a reserved
-//! bit that tungstenite's own `WebSocket` refuses to read. From the dial on,
-//! the thread sleeps in its `mio::Poll` until the socket is ready or the
-//! engine queues a command, so a send leaves at once, an idle link costs no
-//! wakeups, and a handshake past its deadline ends when the engine says so.
+//! bit that tungstenite's own `WebSocket` refuses to read. A dial runs on a
+//! thread of its own, asleep in its `mio::Poll` until the socket is ready or
+//! the engine queues a command, so a handshake past its deadline ends when
+//! the engine says so. The open link moves to the hub's one thread.
 
 use std::io::{Read, Write};
 use std::net::ToSocketAddrs;
@@ -29,14 +30,14 @@ use tungstenite::stream::{MaybeTlsStream, Mode};
 use crate::vocabulary::words;
 use crate::{SocketCommand, SocketEvent, SocketOptions};
 
-type Socket = FrameSocket<MaybeTlsStream<mio::net::TcpStream>>;
+pub(crate) type Socket = FrameSocket<MaybeTlsStream<mio::net::TcpStream>>;
 
 /// The one source a connection's poll watches besides its queue.
 const SOCKET: Token = Token(0);
 
 /// How long a close waits for the peer's close frame before giving up on it
 /// (RFC 6455 §7.1.1 leaves the wait to the endpoint).
-const CLOSE_GRACE: Duration = Duration::from_secs(5);
+pub(crate) const CLOSE_GRACE: Duration = Duration::from_secs(5);
 
 /// A message past this many bytes is a protocol failure, not game traffic.
 const MAX_MESSAGE: usize = 64 * 1024 * 1024;
@@ -79,7 +80,14 @@ pub(crate) fn spawn_socket(
             }
         };
         balaur_core::replay::report(&events, SocketEvent::Open { socket });
-        if let Some(event) = run(socket, connection, deflate, held, worker, &events) {
+        let link = crate::hub::Link {
+            socket,
+            connection,
+            deflate,
+            held,
+            events: events.clone(),
+        };
+        if let Some(event) = crate::hub::adopt(link, worker) {
             balaur_core::replay::report(&events, event);
         }
     });
@@ -555,7 +563,7 @@ impl Deflate {
 
 /// A message being assembled from its frames.
 #[derive(Default)]
-struct Inbox {
+pub(crate) struct Inbox {
     open: bool,
     text: bool,
     compressed: bool,
@@ -616,99 +624,8 @@ impl Inbox {
     }
 }
 
-/// Serve one open connection until it ends, returning the closing event;
-/// `None` when the engine abandoned it, having reported its end already.
-/// `held` is what the engine queued during the handshake.
-///
-/// Each pass sends what the engine queued, pushes out anything a full socket
-/// held back, and reads until the socket has nothing, then sleeps. mio wakes
-/// a source once per change, so a pass that stopped short would sleep
-/// through data already there.
-#[allow(
-    clippy::disallowed_methods,
-    reason = "how long a close has waited for the peer; never a simulation input"
-)]
-pub(crate) fn run(
-    socket: u64,
-    mut connection: Socket,
-    mut deflate: Option<Deflate>,
-    held: Vec<SocketCommand>,
-    mut worker: Worker<SocketCommand>,
-    events: &Sender<SocketEvent>,
-) -> Option<SocketEvent> {
-    // Once open, a link that breaks was cut.
-    let failed = |reason: String| {
-        Some(SocketEvent::Failed {
-            socket,
-            reason,
-            status: None,
-            retry_after: None,
-            cause: balaur_core::handler::cause::RESET.into(),
-        })
-    };
-    if let Err(err) = register(&worker, connection.get_mut()) {
-        return failed(format!("the socket would not register: {err}"));
-    }
-    let mut ready = Events::with_capacity(8);
-    let mut inbox = Inbox::default();
-    let mut closing = false;
-    let mut closed_at = None;
-    for command in held {
-        match obey(&mut connection, &mut deflate, &mut closing, command) {
-            Ok(()) => {}
-            Err(err) if err.is::<Abandoned>() => return None,
-            Err(err) => return failed(format!("{err:#}")),
-        }
-    }
-    loop {
-        match drain_commands(
-            &mut connection,
-            &mut deflate,
-            &mut closing,
-            &worker.commands,
-        ) {
-            Ok(()) => {}
-            Err(err) if err.is::<Abandoned>() => return None,
-            Err(err) => return failed(format!("{err:#}")),
-        }
-        if let Err(err) = pending_ok(connection.flush()) {
-            return failed(err.to_string());
-        }
-        let reading = Reading {
-            socket,
-            inbox: &mut inbox,
-            deflate: &mut deflate,
-            closing,
-            events,
-        };
-        if let Some(event) = read_all(&mut connection, reading) {
-            return Some(event);
-        }
-        let wait = if closing {
-            let since = *closed_at.get_or_insert_with(std::time::Instant::now);
-            match CLOSE_GRACE.checked_sub(since.elapsed()) {
-                Some(left) => Some(left),
-                None => {
-                    return Some(SocketEvent::Closed {
-                        socket,
-                        code: ABNORMAL,
-                        reason: String::from("the peer never answered the close"),
-                    });
-                }
-            }
-        } else {
-            None
-        };
-        if let Err(err) = worker.poll.poll(&mut ready, wait)
-            && err.kind() != std::io::ErrorKind::Interrupted
-        {
-            return failed(format!("waiting on the socket: {err}"));
-        }
-    }
-}
-
 /// The TCP socket under the TLS session, if there is one.
-fn tcp_of(
+pub(crate) fn tcp_of(
     stream: &mut MaybeTlsStream<mio::net::TcpStream>,
 ) -> std::io::Result<&mut mio::net::TcpStream> {
     match stream {
@@ -720,28 +637,17 @@ fn tcp_of(
     }
 }
 
-fn register(
-    worker: &Worker<SocketCommand>,
-    stream: &mut MaybeTlsStream<mio::net::TcpStream>,
-) -> std::io::Result<()> {
-    worker.poll.registry().register(
-        tcp_of(stream)?,
-        SOCKET,
-        Interest::READABLE | Interest::WRITABLE,
-    )
-}
-
 /// What handling a frame needs besides the socket.
-struct Reading<'a> {
-    socket: u64,
-    inbox: &'a mut Inbox,
-    deflate: &'a mut Option<Deflate>,
-    closing: bool,
-    events: &'a Sender<SocketEvent>,
+pub(crate) struct Reading<'a> {
+    pub(crate) socket: u64,
+    pub(crate) inbox: &'a mut Inbox,
+    pub(crate) deflate: &'a mut Option<Deflate>,
+    pub(crate) closing: bool,
+    pub(crate) events: &'a Sender<SocketEvent>,
 }
 
 /// Every frame the socket holds now; `Some` when the connection ended.
-fn read_all(connection: &mut Socket, reading: Reading<'_>) -> Option<SocketEvent> {
+pub(crate) fn read_all(connection: &mut Socket, reading: Reading<'_>) -> Option<SocketEvent> {
     let Reading {
         socket,
         inbox,
@@ -873,7 +779,7 @@ fn deliver(
 /// The close codes RFC 6455 §7.4 names for a close this end saw or sent.
 const NORMAL: u16 = 1000;
 const NO_STATUS: u16 = 1005;
-const ABNORMAL: u16 = 1006;
+pub(crate) const ABNORMAL: u16 = 1006;
 
 /// A close frame's status and reason; a frame naming no status is 1005.
 pub(crate) fn close_status(payload: &[u8]) -> (u16, String) {
@@ -884,7 +790,7 @@ pub(crate) fn close_status(payload: &[u8]) -> (u16, String) {
     (u16::from_be_bytes([high, low]), reason)
 }
 
-fn drain_commands(
+pub(crate) fn drain_commands(
     connection: &mut Socket,
     deflate: &mut Option<Deflate>,
     closing: &mut bool,
@@ -905,7 +811,7 @@ fn drain_commands(
 }
 
 /// One command from the engine, carried out on the connection.
-fn obey(
+pub(crate) fn obey(
     connection: &mut Socket,
     deflate: &mut Option<Deflate>,
     closing: &mut bool,
@@ -969,7 +875,7 @@ fn send(connection: &mut Socket, mut frame: Frame) -> tungstenite::Result<()> {
 }
 
 /// A write the socket could not take yet is queued, not failed.
-fn pending_ok(result: tungstenite::Result<()>) -> tungstenite::Result<()> {
+pub(crate) fn pending_ok(result: tungstenite::Result<()>) -> tungstenite::Result<()> {
     match result {
         Err(tungstenite::Error::Io(err)) if err.kind() == std::io::ErrorKind::WouldBlock => Ok(()),
         other => other,

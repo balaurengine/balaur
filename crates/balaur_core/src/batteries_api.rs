@@ -312,8 +312,28 @@ pub(crate) fn hash_sha256_file(eng: &Engine, args: &[Value]) -> Result<Value> {
     Ok(Value::Str(hex_digest(&bytes)))
 }
 
+/// `hash.sha256_file_async`: the file read and hashed on a worker; one that
+/// cannot be read answers an error map.
+pub(crate) fn hash_sha256_file_async(eng: &Engine, args: &[Value]) -> Result<Value> {
+    let path = crate::file_api::resolve(eng, text(args, 0)?)?;
+    Ok(crate::file_api::off_frame_files(eng, move |fs| {
+        fs.read(&path).map_or_else(
+            |why| crate::handler::failed(format!("{why:#}")),
+            |bytes| Value::Str(hex_digest(&bytes)),
+        )
+    }))
+}
+
 pub(crate) fn hash_sha256_text(_: &Engine, args: &[Value]) -> Result<Value> {
     Ok(Value::Str(hex_digest(text(args, 0)?.as_bytes())))
+}
+
+/// `hash.sha256_text_async`: `sha256_text` on a worker (`task::off_frame`).
+pub(crate) fn hash_sha256_text_async(eng: &Engine, args: &[Value]) -> Result<Value> {
+    let text = text(args, 0)?.to_owned();
+    Ok(crate::task::off_frame(eng, move || {
+        Value::Str(hex_digest(text.as_bytes()))
+    }))
 }
 
 /// Bytes as lowercase hex.

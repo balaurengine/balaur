@@ -657,9 +657,9 @@ pub(crate) fn dispatch(
         }
         Kind::Engine(call) => {
             let call = call.clone();
-            let outer = h.inside.replace(erase(ctx));
+            let entered = Entered::new(&mut h, state, ctx);
             drop(h);
-            engine_call(state, ctx, &call, args, outer)
+            engine_call(ctx, &call, args, entered)
         }
         // The engine answers with a token it wakes later; the script awaits a
         // handle of its own, so a token never collides with an extern's.
@@ -667,11 +667,11 @@ pub(crate) fn dispatch(
             let (sig, bound) = (sig.clone(), bound.clone());
             let meta = h.types(unit);
             let slots = Slots::read(&meta, ctx, &sig.params, args);
-            let outer = h.inside.replace(erase(ctx));
+            let entered = Entered::new(&mut h, state, ctx);
             drop(h);
-            let out = engine_async(state, &bound, &sig.key, &slots, sig.ret.clone());
-            state.borrow_mut().inside = outer;
-            out
+            let token = bound(&slots);
+            drop(entered);
+            engine_async(state, token, &sig.key, sig.ret.clone())
         }
     }
 }
@@ -679,17 +679,16 @@ pub(crate) fn dispatch(
 // The engine may run other scripts before it answers, so the state is not
 // held across the call.
 fn engine_call(
-    state: &Shared,
     ctx: &mut dyn ImportCtx,
     call: &EngineCall,
     args: &[Raw],
-    outer: Option<*mut (dyn ImportCtx + 'static)>,
+    entered: Entered<'_>,
 ) -> Result<Raws, String> {
     let answer = {
         let slots = Slots::read(&call.types, ctx, &call.sig.params, args);
         (call.bound)(&slots)
     };
-    state.borrow_mut().inside = outer;
+    drop(entered);
     let answer = answer?;
     if let Some(out) = scalar(&call.sig.ret, &answer) {
         return Ok(out);
@@ -705,12 +704,10 @@ fn engine_call(
 
 fn engine_async(
     state: &Shared,
-    bound: &Bound,
+    token: Result<Value, String>,
     key: &str,
-    args: &dyn CallArgs,
     ret: Ty,
 ) -> Result<Raws, String> {
-    let token = bound(args);
     let mut h = state.borrow_mut();
     let Value::Int(token) = token? else {
         return Err(format!("`{key}` answered without a token"));
@@ -789,6 +786,26 @@ pub(crate) fn direct_result(state: &Shared, k: usize) -> u64 {
         .map_or(0, to_bits)
 }
 
+/// [`HostState::inside`] pointing at one engine call's `ctx`. Dropping it, on
+/// return or on a panic unwinding through the call, puts back the one before.
+struct Entered<'s> {
+    state: &'s Shared,
+    outer: Option<*mut (dyn ImportCtx + 'static)>,
+}
+
+impl<'s> Entered<'s> {
+    fn new(h: &mut HostState, state: &'s Shared, ctx: &mut dyn ImportCtx) -> Self {
+        let outer = h.inside.replace(erase(ctx));
+        Self { state, outer }
+    }
+}
+
+impl Drop for Entered<'_> {
+    fn drop(&mut self) {
+        self.state.borrow_mut().inside = self.outer;
+    }
+}
+
 /// `ctx` with its lifetime forgotten, for [`HostState::inside`].
 #[allow(
     clippy::transmute_ptr_to_ptr,
@@ -796,8 +813,8 @@ pub(crate) fn direct_result(state: &Shared, k: usize) -> u64 {
 )]
 fn erase(ctx: &mut dyn ImportCtx) -> *mut (dyn ImportCtx + 'static) {
     let p: *mut (dyn ImportCtx + '_) = ctx;
-    // SAFETY: only the lifetime changes. `dispatch` clears the pointer before
-    // it touches `ctx` again, and `Reentry` dereferences it only while the
+    // SAFETY: only the lifetime changes. `Entered` clears the pointer before
+    // `dispatch` touches `ctx` again, even on a panic, and `Reentry` dereferences it only while the
     // engine call it was stored for is running, so it never outlives `ctx`.
     unsafe { std::mem::transmute::<*mut (dyn ImportCtx + '_), *mut (dyn ImportCtx + 'static)>(p) }
 }

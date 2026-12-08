@@ -166,6 +166,16 @@ pub fn id_value(id: u64) -> Value {
 /// protocol: what a script compares against `EVENT_ERROR`.
 pub const ERROR: &str = "error";
 
+/// What an `_async` twin's token answers when the work failed where the sync
+/// call would have ended the script: `{ kind: "error", error: why }`.
+#[must_use]
+pub fn failed(why: impl std::fmt::Display) -> Value {
+    Value::Map(vec![
+        (words::KIND.into(), Value::Str(ERROR.into())),
+        (ERROR.into(), Value::Str(why.to_string())),
+    ])
+}
+
 /// A module's event kinds as `EVENT_<KIND>` constants, so a script compares
 /// `e["kind"] == websocket::EVENT_OPEN` rather than spelling the word.
 pub fn install_event_kinds<E>(m: &mut Module<E>, kinds: &[&str]) {

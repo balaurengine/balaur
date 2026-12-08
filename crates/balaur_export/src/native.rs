@@ -53,6 +53,9 @@ const ANDROID_API: u32 = 21;
 /// What an export asked of native scripts: their C, built or the export fails.
 pub(crate) struct Request {
     pub scripts: balaur::NativeScripts,
+    /// `auto`: a desktop or Android export without a compiler leaves the
+    /// scripts on the target's engine instead of failing.
+    pub auto: bool,
     pub min_macos: String,
     /// Where each file's object is kept, by its C, its target and its compiler.
     pub cache: Option<crate::cache::Cache>,
@@ -81,6 +84,7 @@ pub(crate) fn request(
     };
     Ok(Some(Request {
         scripts,
+        auto: mode == NativeScripts::Auto,
         min_macos: apple.min_macos.clone(),
         cache: cache.cloned(),
     }))
@@ -159,13 +163,26 @@ fn search_dirs() -> Vec<PathBuf> {
     dirs
 }
 
-/// Without what a target needs the export fails: scripts left to the
-/// device compile at every first launch, or run interpreted where it cannot.
+/// Without what a target needs `on` fails, as does any iOS export: scripts
+/// left to the device compile at every first launch, or run interpreted on iOS.
 fn missing<T>(why: &str) -> Result<T> {
     bail!(
         "the scripts ship as native code, but {why}: install clang and lld, or name their \
          directory in BALAUR_LLVM ([export] native_scripts = \"off\" ships them without)"
     )
+}
+
+/// What a desktop or Android export does without a compiler: `on` fails,
+/// `auto` ships the scripts for the target's engine to compile, and says so.
+fn without(auto: bool, why: &str) -> Result<()> {
+    if !auto {
+        return missing(why);
+    }
+    tracing::warn!(
+        "{why}, so the scripts ship for the game to compile at every first launch: install \
+         clang and lld, or name their directory in BALAUR_LLVM, to ship them as native code"
+    );
+    Ok(())
 }
 
 /// A scratch directory for one build, removed when it goes, holding each of
@@ -492,7 +509,7 @@ pub(crate) fn build_desktop(
             };
             let (clang, ld) = match llvm.with(llvm.elf.as_deref(), "ld.lld") {
                 Ok(tools) => tools,
-                Err(why) => return missing(&why),
+                Err(why) => return without(request.auto, &why).map(|()| None),
             };
             let cc = Cc::Clang(clang);
             let objects = compile(&cc, &work, &format!("{arch}-linux-gnu"), cache)?;
@@ -508,7 +525,7 @@ pub(crate) fn build_desktop(
             };
             let (clang, link) = match llvm.with(llvm.coff.as_deref(), LLD_LINK) {
                 Ok(tools) => tools,
-                Err(why) => return missing(&why),
+                Err(why) => return without(request.auto, &why).map(|()| None),
             };
             let cc = Cc::Clang(clang);
             let objects = compile(&cc, &work, &format!("{arch}-pc-windows-msvc"), cache)?;
@@ -531,7 +548,7 @@ pub(crate) fn build_desktop(
                 };
                 let file = work.file(&format!("{arch}.dylib"));
                 if let Some(why) = apple_slice(&llvm, &work, &slice, &install, &file, cache)? {
-                    return missing(&why);
+                    return without(request.auto, &why).map(|()| None);
                 }
                 slices.push(std::fs::read(&file)?);
             }
@@ -580,7 +597,7 @@ pub(crate) fn build_android(layout: &Path, request: &Request) -> Result<()> {
         };
         let (clang, ld) = match llvm.with(llvm.elf.as_deref(), "ld.lld") {
             Ok(tools) => tools,
-            Err(why) => return missing(&why),
+            Err(why) => return without(request.auto, &why),
         };
         let triple = format!("{arch}-linux-android{ANDROID_API}");
         let objects = compile(&Cc::Clang(clang), &work, &triple, cache)?;
@@ -789,6 +806,7 @@ mod tests {
                 files: Vec::new(),
                 modules: 3,
             },
+            auto: false,
             min_macos: "11.0".into(),
             cache: None,
         }
@@ -840,6 +858,12 @@ mod tests {
         assert!(err.contains("native_scripts = \"off\""), "{err}");
     }
 
+    #[test]
+    fn auto_without_a_compiler_ships_the_scripts_for_the_engine() {
+        assert!(without(true, "no clang was found").is_ok());
+        assert!(without(false, "no clang was found").is_err());
+    }
+
     // The real thing, where clang and lld are installed: hello's scripts for
     // each target, each library needing nothing, and this machine's loaded.
     fn hello() -> Request {
@@ -850,6 +874,7 @@ mod tests {
             .unwrap();
         Request {
             scripts,
+            auto: false,
             min_macos: "11.0".into(),
             cache: None,
         }

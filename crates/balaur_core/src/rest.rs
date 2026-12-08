@@ -123,7 +123,7 @@ pub fn busy(eng: &Engine) -> bool {
 /// scenes still to warm.
 pub(crate) fn add_core_probes(eng: &Engine) {
     add_probe(eng, TASK, |eng| {
-        crate::timers::pending(eng) || crate::task::parked()
+        crate::timers::pending(eng) || crate::task::parked() || crate::scene_async::pending(eng)
     });
     add_probe(eng, REPLAY, crate::replay::is_advancing);
     add_probe(eng, PRELOAD, crate::preload::warming);

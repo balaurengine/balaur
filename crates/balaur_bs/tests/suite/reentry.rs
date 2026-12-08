@@ -21,6 +21,9 @@ impl Counter {
 }
 ";
 
+/// The method name that makes the engine call panic instead of reaching back.
+const PANICS: &str = "panics";
+
 /// What the engine reaches back into: the file's way in, and a second
 /// object of it, as a node running the same script would be.
 #[derive(Default)]
@@ -53,6 +56,7 @@ fn runtime(engine: EngineKind, debug: bool) -> (Runtime, Rc<RefCell<Other>>, Obj
     }));
     let reach = other.clone();
     let host = HostFns::default().engine(move |_, args, _| {
+        assert_ne!(reach.borrow().method, PANICS, "an engine call that panics");
         let (way, obj, method) = {
             let mut o = reach.borrow_mut();
             (o.way.clone(), o.obj.take(), o.method)
@@ -137,4 +141,22 @@ fn a_parked_call_holds_across_a_call_back_in() {
     assert_eq!((p.line, p.frames.len()), (5, 1));
     let done = rt.resume(Command::Continue).unwrap();
     assert_eq!(done, Step::Done(Value::Int(2)));
+}
+
+// The engine call unwinds past the place that would have cleared the pointer
+// to its context; a reach afterwards must not find that dead context.
+#[test]
+fn a_panicking_engine_call_leaves_no_context_behind() {
+    let (mut rt, other, me) = runtime(EngineKind::Auto, false);
+    other.borrow_mut().method = PANICS;
+    let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        rt.call_method(&me, "poke_other", &[Value::Int(1)])
+    }));
+    assert!(panicked.is_err(), "the engine call did not panic");
+    let (way, obj) = {
+        let mut o = other.borrow_mut();
+        (o.way.clone().unwrap(), o.obj.take().unwrap())
+    };
+    let e = way.call_method(&obj, "add", &[Value::Int(1)]).unwrap_err();
+    assert!(e.msg.contains("outside an engine call"), "{e}");
 }

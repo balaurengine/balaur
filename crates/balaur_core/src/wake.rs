@@ -163,12 +163,20 @@ pub fn set_hook(hook: Option<Hook>) {
         .unwrap_or_else(std::sync::PoisonError::into_inner) = hook;
 }
 
+/// What a send calls to wake whoever drains the queue: the worker's own
+/// waker, until [`Worker::hand_off`] points it at another thread.
+#[cfg(not(target_family = "wasm"))]
+pub type Notify = std::sync::Arc<dyn Fn() + Send + Sync>;
+
+#[cfg(not(target_family = "wasm"))]
+type Notified = std::sync::Arc<std::sync::RwLock<Notify>>;
+
 /// The engine's end of a thread's work queue. A send also fires the thread's
 /// waker, so the thread sleeps until then instead of checking the queue.
 pub struct Commands<T> {
     sender: Sender<T>,
     #[cfg(not(target_family = "wasm"))]
-    waker: Option<std::sync::Arc<mio::Waker>>,
+    notify: Option<Notified>,
 }
 
 impl<T> Commands<T> {
@@ -176,8 +184,12 @@ impl<T> Commands<T> {
     pub fn send(&self, command: T) -> bool {
         let sent = self.sender.send(command).is_ok();
         #[cfg(not(target_family = "wasm"))]
-        if sent && let Some(waker) = &self.waker {
-            let _ = waker.wake();
+        if sent && let Some(notify) = &self.notify {
+            let notify = notify
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .clone();
+            notify();
         }
         sent
     }
@@ -188,7 +200,7 @@ impl<T> Clone for Commands<T> {
         Self {
             sender: self.sender.clone(),
             #[cfg(not(target_family = "wasm"))]
-            waker: self.waker.clone(),
+            notify: self.notify.clone(),
         }
     }
 }
@@ -202,7 +214,7 @@ pub fn queue<T>() -> (Commands<T>, Receiver<T>) {
         Commands {
             sender,
             #[cfg(not(target_family = "wasm"))]
-            waker: None,
+            notify: None,
         },
         commands,
     )
@@ -219,6 +231,21 @@ pub const QUEUED: mio::Token = mio::Token(usize::MAX);
 pub struct Worker<T> {
     pub poll: mio::Poll,
     pub commands: Receiver<T>,
+    notify: Notified,
+}
+
+#[cfg(not(target_family = "wasm"))]
+impl<T> Worker<T> {
+    /// From now on a send calls `notify` rather than waking this worker's
+    /// poll: the queue moves to another thread that drains it, and this
+    /// worker's poll is left to be dropped.
+    pub fn hand_off(self, notify: Notify) -> Receiver<T> {
+        *self
+            .notify
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = notify;
+        self.commands
+    }
 }
 
 /// A queue whose sends wake the thread that holds the [`Worker`].
@@ -229,13 +256,21 @@ pub struct Worker<T> {
 pub fn worker<T>() -> std::io::Result<(Commands<T>, Worker<T>)> {
     let poll = mio::Poll::new()?;
     let waker = std::sync::Arc::new(mio::Waker::new(poll.registry(), QUEUED)?);
+    let wake: Notify = std::sync::Arc::new(move || {
+        let _ = waker.wake();
+    });
+    let notify = std::sync::Arc::new(std::sync::RwLock::new(wake));
     let (sender, commands) = channel();
     Ok((
         Commands {
             sender,
-            waker: Some(waker),
+            notify: Some(notify.clone()),
         },
-        Worker { poll, commands },
+        Worker {
+            poll,
+            commands,
+            notify,
+        },
     ))
 }
 

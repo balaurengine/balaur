@@ -339,7 +339,21 @@ pub(crate) fn fs_read(eng: &Engine, args: &[Value]) -> Result<Value> {
 pub(crate) fn fs_write(eng: &Engine, args: &[Value]) -> Result<Value> {
     let path = writable(eng, args, 0)?;
     let bytes = text(args, 1)?.as_bytes();
-    let cached = match args.get(2) {
+    written(&*files::backend(eng), &path, bytes, cached(args)?)?;
+    Ok(Value::Nil)
+}
+
+fn written(fs: &dyn FileBackend, path: &Path, bytes: &[u8], cached: bool) -> Result<()> {
+    if cached {
+        fs.write_cached(path, bytes)
+    } else {
+        fs.write(path, bytes)
+    }
+}
+
+/// `fs.write`'s `{ cached }`.
+fn cached(args: &[Value]) -> Result<bool> {
+    Ok(match args.get(2) {
         None | Some(Value::Nil) => false,
         Some(Value::Map(opts)) => {
             if let Some((key, _)) = opts
@@ -358,14 +372,53 @@ pub(crate) fn fs_write(eng: &Engine, args: &[Value]) -> Result<Value> {
             "fs.write's options are a table, not a {}",
             other.type_name()
         ),
-    };
+    })
+}
+
+/// `work` against the files on the compute pool where this engine's files are
+/// the disk, and here where they are not (a tab, a memory backend, mounted
+/// dependencies); either way its token answers on a later tick.
+pub(crate) fn off_frame_files(
+    eng: &Engine,
+    work: impl FnOnce(&dyn FileBackend) -> Value + Send + 'static,
+) -> Value {
     let fs = files::backend(eng);
-    if cached {
-        fs.write_cached(&path, bytes)?;
-    } else {
-        fs.write(&path, bytes)?;
+    if fs.is_disk() {
+        return crate::task::off_frame(eng, move || work(&files::DiskFs));
     }
-    Ok(Value::Nil)
+    let answer = work(&*fs);
+    crate::task::off_frame(eng, move || answer)
+}
+
+/// `fs.read_async`: `read` on a worker. A pack's file is read here, from
+/// memory the pack already holds.
+pub(crate) fn fs_read_async(eng: &Engine, args: &[Value]) -> Result<Value> {
+    let named = &*named(eng, args, 0)?;
+    if packed_files(eng, named).is_some() {
+        let answer = fs_read(eng, args)?;
+        return Ok(crate::task::off_frame(eng, move || answer));
+    }
+    let path = resolve(eng, named)?;
+    Ok(off_frame_files(eng, move |fs| {
+        fs.read(&path)
+            .ok()
+            .and_then(|bytes| String::from_utf8(bytes).ok())
+            .map_or(Value::Nil, Value::text)
+    }))
+}
+
+/// `fs.write_async`: `write` on a worker; a write that fails answers an error
+/// map rather than ending the script.
+pub(crate) fn fs_write_async(eng: &Engine, args: &[Value]) -> Result<Value> {
+    let path = writable(eng, args, 0)?;
+    let text = text(args, 1)?.to_owned();
+    let cached = cached(args)?;
+    Ok(off_frame_files(eng, move |fs| {
+        written(fs, &path, text.as_bytes(), cached).map_or_else(
+            |why| crate::handler::failed(format!("{why:#}")),
+            |()| Value::Nil,
+        )
+    }))
 }
 
 pub(crate) fn fs_exists(eng: &Engine, args: &[Value]) -> Result<Value> {
@@ -410,9 +463,25 @@ pub(crate) fn fs_rename(eng: &Engine, args: &[Value]) -> Result<Value> {
 pub(crate) fn fs_copy(eng: &Engine, args: &[Value]) -> Result<Value> {
     let from = resolve(eng, &named(eng, args, 0)?)?;
     let to = writable(eng, args, 1)?;
-    let bytes = files::backend(eng).read(&from)?;
-    files::backend(eng).write(&to, &bytes)?;
+    copied(&*files::backend(eng), &from, &to)?;
     Ok(Value::Nil)
+}
+
+fn copied(fs: &dyn FileBackend, from: &Path, to: &Path) -> Result<()> {
+    let bytes = fs.read(from)?;
+    fs.write(to, &bytes)
+}
+
+/// `fs.copy_async`: `copy` on a worker; a copy that fails answers an error map.
+pub(crate) fn fs_copy_async(eng: &Engine, args: &[Value]) -> Result<Value> {
+    let from = resolve(eng, &named(eng, args, 0)?)?;
+    let to = writable(eng, args, 1)?;
+    Ok(off_frame_files(eng, move |fs| {
+        copied(fs, &from, &to).map_or_else(
+            |why| crate::handler::failed(format!("{why:#}")),
+            |()| Value::Nil,
+        )
+    }))
 }
 
 /// When a file last changed, in seconds since the epoch, or `()` for one that
@@ -434,18 +503,35 @@ pub(crate) fn fs_size(eng: &Engine, args: &[Value]) -> Result<Value> {
 pub(crate) fn fs_list(eng: &Engine, args: &[Value]) -> Result<Value> {
     let dir = &*named(eng, args, 0)?;
     let path = resolve(eng, dir)?;
-    let mut names: Vec<(String, bool)> = files::backend(eng)
-        .list(&path)
+    let packed = packed_files(eng, dir).map(|project| project.borrow().packed_children(dir));
+    Ok(listed(
+        &*files::backend(eng),
+        &path,
+        packed.unwrap_or_default(),
+    ))
+}
+
+/// `fs.list_async`: `list` on a worker, with what a pack holds there read
+/// here, from memory.
+pub(crate) fn fs_list_async(eng: &Engine, args: &[Value]) -> Result<Value> {
+    let dir = &*named(eng, args, 0)?;
+    let path = resolve(eng, dir)?;
+    let packed = packed_files(eng, dir).map(|project| project.borrow().packed_children(dir));
+    let packed = packed.unwrap_or_default();
+    Ok(off_frame_files(eng, move |fs| listed(fs, &path, packed)))
+}
+
+fn listed(fs: &dyn FileBackend, path: &Path, packed: Vec<(String, bool)>) -> Value {
+    let mut names: Vec<(String, bool)> = fs
+        .list(path)
         .into_iter()
         .filter(|(name, _)| !name.starts_with('.'))
         .collect();
-    if let Some(project) = packed_files(eng, dir) {
-        names.extend(project.borrow().packed_children(dir));
-    }
+    names.extend(packed);
     // Sorted for stable UI and reproducible tooling runs.
     names.sort();
     names.dedup();
-    Ok(Value::List(
+    Value::List(
         names
             .into_iter()
             .map(|(name, is_dir)| {
@@ -455,16 +541,28 @@ pub(crate) fn fs_list(eng: &Engine, args: &[Value]) -> Result<Value> {
                 ])
             })
             .collect(),
-    ))
+    )
 }
 
 // Text that does not parse is nil rather than an error: a script reading a
 // file a person edits checks what it got, and has no way to catch.
 pub(crate) fn toml_parse(_: &Engine, args: &[Value]) -> Result<Value> {
-    match toml::from_str::<toml::Value>(text(args, 0)?) {
+    toml_parsed(text(args, 0)?)
+}
+
+fn toml_parsed(text: &str) -> Result<Value> {
+    match toml::from_str::<toml::Value>(text) {
         Ok(parsed) => crate::node_api::from_toml(&parsed),
         Err(_) => Ok(Value::Nil),
     }
+}
+
+/// `toml.parse_async`: `parse` on a worker (`task::off_frame`).
+pub(crate) fn toml_parse_async(eng: &Engine, args: &[Value]) -> Result<Value> {
+    let text = text(args, 0)?.to_owned();
+    Ok(crate::task::off_frame(eng, move || {
+        toml_parsed(&text).unwrap_or_else(crate::handler::failed)
+    }))
 }
 
 // A node is encoded as its path from the top of the tree, as a scene file
@@ -476,6 +574,16 @@ pub(crate) fn toml_encode(eng: &Engine, args: &[Value]) -> Result<Value> {
     )?)?))
 }
 
+/// `toml.encode_async`: the value is read here, where a node has a path, and
+/// written out as text on a worker.
+pub(crate) fn toml_encode_async(eng: &Engine, args: &[Value]) -> Result<Value> {
+    let value = args.first().ok_or_else(|| anyhow!("nothing to encode"))?;
+    let table = crate::node_api::to_toml_in(eng, value)?;
+    Ok(crate::task::off_frame(eng, move || {
+        toml::to_string(&table).map_or_else(crate::handler::failed, Value::Str)
+    }))
+}
+
 /// Write a table into an existing document, keeping everything the table
 /// does not describe: comments, key order, and tables nobody named.
 ///
@@ -483,6 +591,22 @@ pub(crate) fn toml_encode(eng: &Engine, args: &[Value]) -> Result<Value> {
 /// keep, which is why an editor saving through `encode` loses a hand-written
 /// file's comments. This edits the document instead.
 pub(crate) fn toml_patch(eng: &Engine, args: &[Value]) -> Result<Value> {
+    let (existing, table) = patch_args(eng, args)?;
+    Ok(Value::Str(patched(existing, &table)?))
+}
+
+/// `toml.patch_async`: the table is read here, where a node has a path, and
+/// the document parsed and written on a worker.
+pub(crate) fn toml_patch_async(eng: &Engine, args: &[Value]) -> Result<Value> {
+    let (existing, table) = patch_args(eng, args)?;
+    let existing = existing.to_owned();
+    Ok(crate::task::off_frame(eng, move || {
+        patched(&existing, &table)
+            .map_or_else(|why| crate::handler::failed(format!("{why:#}")), Value::Str)
+    }))
+}
+
+fn patch_args<'a>(eng: &Engine, args: &'a [Value]) -> Result<(&'a str, toml::Table)> {
     let existing = text(args, 0)?;
     let value = args
         .get(1)
@@ -490,12 +614,16 @@ pub(crate) fn toml_patch(eng: &Engine, args: &[Value]) -> Result<Value> {
     let toml::Value::Table(table) = crate::node_api::to_toml_in(eng, value)? else {
         bail!("toml.patch writes a table over a document");
     };
+    Ok((existing, table))
+}
+
+fn patched(existing: &str, table: &toml::Table) -> Result<String> {
     let before: toml::Table = toml::from_str(existing).context("parsing the document")?;
     let mut doc: toml_edit::DocumentMut = existing.parse().context("parsing the document")?;
-    for (key, value) in &table {
+    for (key, value) in table {
         patch_key(doc.as_table_mut(), key, before.get(key), value);
     }
-    Ok(Value::Str(doc.to_string()))
+    Ok(doc.to_string())
 }
 
 /// Write `value` at `key`, `was` being what the document held there. A table
@@ -731,7 +859,23 @@ impl<'de> serde::de::Visitor<'de> for ParsedVisitor {
 
 pub(crate) fn json_encode(_: &Engine, args: &[Value]) -> Result<Value> {
     let value = args.first().ok_or_else(|| anyhow!("nothing to encode"))?;
-    Ok(Value::Str(serde_json::to_string(&to_json(value)?)?))
+    Ok(Value::Str(json_text(value)?))
+}
+
+fn json_text(value: &Value) -> Result<String> {
+    Ok(serde_json::to_string(&to_json(value)?)?)
+}
+
+/// `json.encode_async`: `encode` on a worker; a value with no JSON form
+/// answers an error map rather than ending the script.
+pub(crate) fn json_encode_async(eng: &Engine, args: &[Value]) -> Result<Value> {
+    let value = args
+        .first()
+        .ok_or_else(|| anyhow!("nothing to encode"))?
+        .clone();
+    Ok(crate::task::off_frame(eng, move || {
+        json_text(&value).map_or_else(crate::handler::failed, Value::Str)
+    }))
 }
 
 /// Unlike TOML, JSON has null, so nil survives a round trip.

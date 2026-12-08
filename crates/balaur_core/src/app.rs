@@ -370,6 +370,13 @@ pub fn register_facts(app: &mut App) {
         crate::timers::capture_answers,
         crate::timers::restore_answers,
     );
+    app.engine
+        .insert_resource(crate::scene_async::SceneAsync::default());
+    app.add_replay_source(
+        crate::scene_async::SOURCE,
+        crate::scene_async::capture,
+        crate::scene_async::restore,
+    );
     app.add_replay_source(
         crate::vocabulary::words::facts::DEVICE,
         crate::facts::capture_device,
@@ -488,6 +495,7 @@ impl App {
         app.add_system(Stage::First, crate::facts::announce_device_system);
         app.add_system(Stage::First, crate::process::announce_pause_system);
         app.add_system(Stage::First, crate::timers::collect_answers_system);
+        app.add_system(Stage::First, crate::scene_async::scene_async_system);
         app.add_system(Stage::FixedUpdate, crate::timers::step_timers_system);
         app.add_system(Stage::FixedUpdate, crate::timer::step_system);
         crate::rest::add_core_probes(&app.engine);

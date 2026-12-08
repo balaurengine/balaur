@@ -8,8 +8,29 @@ use balaur_script::Value;
 
 const HOST: &str = "pub class Host {
     node: Node,
+    pub names: [str],
+    pub built: bool,
+    pub answered: bool,
 }
 impl Host {
+    pub async fn fill_async(keys: [str], file: str) {
+        let items: [scene::RepeatItem] = [];
+        for key in keys {
+            items.push(scene::RepeatItem { key: key, scene: file });
+        }
+        let rows = await task::wait(scene::repeat_async(self.node, items));
+        let out: [str] = [];
+        for i in 0..rows.len() {
+            out.push(rows[i].as_node().name());
+        }
+        self.names = out;
+        self.answered = true;
+    }
+    pub async fn build_async(text: str) {
+        let answer = await task::wait(scene::instantiate_async(text, self.node, nil));
+        self.built = answer == nil;
+        self.answered = true;
+    }
     pub fn fill(keys: [str], file: str) -> [str] {
         let items: [scene::RepeatItem] = [];
         for key in keys {
@@ -42,6 +63,9 @@ const ROW_SCENE: &str = "[[nodes]]\nid = \"row\"\nname = \"Row\"\nscript = { sou
 
 const PAIR_SCENE: &str =
     "[[nodes]]\nid = \"a\"\nname = \"A\"\n\n[[nodes]]\nid = \"b\"\nname = \"B\"\n";
+
+const NESTED_SCENE: &str =
+    "[[nodes]]\nid = \"a\"\nname = \"A\"\n\n[[nodes]]\nid = \"b\"\nname = \"B\"\nparent = \"a\"\n";
 
 fn app() -> (tempfile::TempDir, App) {
     let dir = tempfile::tempdir().unwrap();
@@ -245,4 +269,59 @@ fn a_scene_with_two_roots_or_two_items_sharing_a_key_end_the_call() {
         "the host still repeats"
     );
     assert_eq!(rows(&app).len(), 2, "on the rows it had built");
+}
+
+fn field(app: &App, name: &str) -> Option<Value> {
+    app.engine
+        .script_host()
+        .unwrap()
+        .script_field(balaur::node_id_of(host(app)), name)
+}
+
+/// Ticks until the host's async call has answered, or fails after a deadline
+/// far past any loaded machine's pace.
+fn until_answered(app: &mut App) {
+    for _ in 0..5000 {
+        if field(app, "answered") == Some(Value::Bool(true)) {
+            return;
+        }
+        app.tick(1.0 / 60.0);
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    panic!("the async call never answered");
+}
+
+#[test]
+fn repeat_async_answers_the_nodes_repeat_would_once_every_row_is_built() {
+    let (_dir, mut app) = app();
+    let keys: Vec<Value> = (0..40).map(|at| Value::Str(format!("r{at}"))).collect();
+    app.engine.script_host().unwrap().call_on(
+        balaur::node_id_of(host(&app)),
+        "fill_async",
+        &[Value::List(keys.clone()), Value::Str("row.toml".into())],
+    );
+    until_answered(&mut app);
+    assert_eq!(field(&app, "names"), Some(Value::List(keys.clone())));
+    // A sync call over the same items now builds nothing and answers the same.
+    let list = (0..40).map(|at| format!("r{at}")).collect::<Vec<_>>();
+    let names: Vec<&str> = list.iter().map(String::as_str).collect();
+    assert_eq!(fill(&app, &names, "row.toml"), Some(Value::List(keys)));
+}
+
+#[test]
+fn instantiate_async_builds_the_document_once_parsed() {
+    let (_dir, mut app) = app();
+    app.engine.script_host().unwrap().call_on(
+        balaur::node_id_of(host(&app)),
+        "build_async",
+        &[Value::Str(NESTED_SCENE.into())],
+    );
+    assert!(
+        scene::find_node(&app.engine.world(), host(&app), "A").is_none(),
+        "built off the frame that asked"
+    );
+    until_answered(&mut app);
+    assert_eq!(field(&app, "built"), Some(Value::Bool(true)));
+    let a = scene::find_node(&app.engine.world(), host(&app), "A").expect("A built");
+    assert!(scene::find_node(&app.engine.world(), a, "B").is_some());
 }

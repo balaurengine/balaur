@@ -36,11 +36,13 @@ pub mod connection;
 #[cfg(not(target_family = "wasm"))]
 mod frames;
 #[cfg(not(target_family = "wasm"))]
+mod hub;
+#[cfg(not(target_family = "wasm"))]
 pub mod listener;
 pub mod transport;
 
-/// The native backend: a thread per connection, asleep until its socket or
-/// its queue wakes it.
+/// The native backend: a dial's thread until the link opens, then the hub's
+/// one thread, asleep until a socket or a queue wakes it.
 #[cfg(not(target_family = "wasm"))]
 mod backend {
     use crate::SocketCommand;

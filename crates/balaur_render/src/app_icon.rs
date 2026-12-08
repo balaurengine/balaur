@@ -21,7 +21,7 @@ type Ready = Vec<u8>;
 #[cfg(any(target_os = "windows", target_os = "linux"))]
 type Ready = image::RgbaImage;
 
-/// The icon a worker thread is still preparing, if one is.
+/// The icon the compute pool is still preparing, if one is.
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 static PENDING: std::sync::Mutex<Option<std::sync::mpsc::Receiver<Prepared>>> =
     std::sync::Mutex::new(None);
@@ -36,7 +36,7 @@ const WINDOW_SIDE: u32 = 256;
 /// Apply a requested dock, taskbar or window icon: `window::set_app_icon`, or
 /// `[application] icon` when no script named one.
 ///
-/// The preparing runs on its own thread: decoding the picture, resizing it
+/// The preparing runs on the compute pool: decoding the picture, resizing it
 /// and encoding a 1024-square plate took the whole of the first frame, which
 /// is the frame a window has nothing else to show. Only the hand-over stays
 /// here, on the main thread AppKit and winit insist on.
@@ -166,21 +166,18 @@ fn inside_macos_bundle() -> bool {
             .is_ok_and(|exe| exe.to_string_lossy().contains(".app/Contents/MacOS"))
 }
 
-/// Start preparing what was asked, and answer what a thread finished.
+/// Start preparing what was asked, and answer what the pool finished.
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 fn hand_over(asked: Option<(Vec<u8>, String, [u8; 4])>) -> Option<Prepared> {
     let mut pending = PENDING
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     if let Some((source, name, plate)) = asked {
-        // In-process and one-way: pixels from a thread that only resizes an
-        // image already in memory, read by nothing simulated.
-        let (tx, rx) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
-            let _ = tx.send((prepare(&source, plate), name));
-            balaur_core::wake::wake();
-        });
-        *pending = Some(rx);
+        // In-process and one-way: pixels resized from an image already in
+        // memory, read by nothing simulated.
+        *pending = Some(balaur_core::task::compute(move || {
+            (prepare(&source, plate), name)
+        }));
     }
     match pending.as_ref().map(std::sync::mpsc::Receiver::try_recv) {
         Some(Ok(done)) => {

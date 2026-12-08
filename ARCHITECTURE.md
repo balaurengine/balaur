@@ -75,11 +75,19 @@ a `Builtins`; a bare app gets the kernel's own.
 - A native thread sleeps until its work arrives: a socket on `mio` with a
   `wake::Commands` waker, blocking work on a `task::Pool`, a deadline through
   `wake::at`. It never wakes on a timer to look.
+- Work over a millisecond or two, or that waits on the outside, leaves the
+  frame through `task`. A script's heavy call has an `_async` twin answering a
+  token (`json::parse_async`, `fs::read_async`, `scene::repeat_async`); a
+  recording keeps the tick each answer landed on, and how many instances each
+  tick of a `repeat_async` built, so a replay matches.
 - HTTP shares one `ureq::Agent` per engine, and `[http] max_parallel` workers,
-  six by default, take requests from a queue. A websocket worker sleeps in
-  its poll from the dial on, and only the DNS lookup blocks. A woken thread
-  reads until `WouldBlock`. The handshake's deadline is the main loop's: it
-  wakes then, and queues `Abandon` for a worker still upgrading.
+  six by default, take requests from a queue. A websocket dial or upgrade runs
+  on a thread of its own, asleep in its poll, since DNS blocks. Once open, the
+  link moves to the `balaur-websocket` thread, one poll for every link in the
+  process: `Worker::hand_off` points the queue's sends at it, and it steps a
+  link its queue marked or its socket woke. A woken link reads until
+  `WouldBlock`. The handshake's deadline is the main loop's: it wakes then,
+  and queues `Abandon` for a worker still upgrading.
 - The door, a query and a get are hecs's own, so they run at its speed. A
   system costs 2.7 ns a run, a typed one 5.3 ns (Apple M1, release,
   2026-10-31). A property written through the registry, as a script, a scene
@@ -252,8 +260,9 @@ one backend.
   filled slot has no way back to a unit's old code.
 - A script runs on wasmtime on desktop and Android, on wasmi under a
   debugger, on the browser's own engine, and as native C in every exported
-  build but the web's (`[export] native_scripts`, on by default: an export
-  with no compiler fails). A dev run keeps what wasmtime compiled for each
+  build but the web's (`[export] native_scripts`, `auto` by default: an
+  export with no compiler warns and ships them for the engine, and an iOS
+  one fails). A dev run keeps what wasmtime compiled for each
   module in the game's data folder, under `bs-cache/`, across runs. The
   folder holds 512 MB at most: what no run read for 14 days goes, then the
   least recently read (`balaur_core::disk_cache`).

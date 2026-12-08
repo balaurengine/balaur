@@ -4,7 +4,6 @@
 
 const AUTO: str = "auto";
 const HUD: str = "Hud";
-const MULTIPLAYER_EVENT: str = "multiplayer_event";
 
 pub class Arena {
     node: Node,
@@ -27,7 +26,6 @@ const AUTO_TICKS: int = 900;
 impl Arena {
     pub fn init() {
         self.auto = false;
-        events::listen(self.node, MULTIPLAYER_EVENT);
         for arg in engine::args() {
             if arg == AUTO {
                 self.auto = true;

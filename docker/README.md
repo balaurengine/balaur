@@ -112,7 +112,7 @@ image.
 
 Every tag carries clang and lld, Debian bookworm's own LLVM 14 (`ARG LLVM`),
 with `BALAUR_LLVM` naming their directory. So an export builds the game's
-scripts as native code (`[export] native_scripts`, on by default): in the
+scripts as native code (`[export] native_scripts`, `auto` by default): in the
 `.apk`'s `lib/arm64-v8a` and `lib/x86_64`. A desktop export writes
 `libBalaurScripts.so`, `BalaurScripts.dll` beside the executable, and the two
 go out together in `game.zip`; on macOS `libBalaurScripts.dylib` is inside

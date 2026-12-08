@@ -29,16 +29,16 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`events`](#events) | 5 | 0 |
 | [`export`](#export) | 5 | 0 |
 | [`forge`](#forge) | 5 | 0 |
-| [`fs`](#fs) | 10 | 0 |
+| [`fs`](#fs) | 14 | 0 |
 | [`geometry2d`](#geometry2d) | 12 | 0 |
 | [`geometry3d`](#geometry3d) | 7 | 0 |
 | [`google`](#google) | 1 | 4 |
-| [`hash`](#hash) | 2 | 0 |
+| [`hash`](#hash) | 4 | 0 |
 | [`http`](#http) | 3 | 13 |
 | [`image`](#image) | 2 | 3 |
 | [`import`](#import) | 6 | 0 |
 | [`input`](#input) | 51 | 188 |
-| [`json`](#json) | 4 | 0 |
+| [`json`](#json) | 5 | 0 |
 | [`log`](#log) | 7 | 0 |
 | [`math`](#math) | 24 | 3 |
 | [`multimesh2d`](#multimesh2d) | 0 | 0 |
@@ -53,12 +53,12 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`project`](#project) | 15 | 0 |
 | [`quat`](#quat) | 8 | 0 |
 | [`random`](#random) | 6 | 0 |
-| [`regex`](#regex) | 6 | 0 |
+| [`regex`](#regex) | 8 | 0 |
 | [`release`](#release) | 4 | 0 |
 | [`render`](#render) | 42 | 41 |
 | [`replay`](#replay) | 16 | 4 |
 | [`rollback`](#rollback) | 2 | 0 |
-| [`scene`](#scene) | 27 | 0 |
+| [`scene`](#scene) | 29 | 0 |
 | [`script`](#script) | 13 | 0 |
 | [`secrets`](#secrets) | 4 | 6 |
 | [`settings`](#settings) | 10 | 0 |
@@ -66,7 +66,7 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`steam`](#steam) | 3 | 2440 |
 | [`strings`](#strings) | 6 | 0 |
 | [`task`](#task) | 4 | 0 |
-| [`toml`](#toml) | 3 | 0 |
+| [`toml`](#toml) | 6 | 0 |
 | [`types`](#types) | 0 | 8 |
 | [`ui`](#ui) | 45 | 67 |
 | [`websocket`](#websocket) | 6 | 17 |
@@ -439,15 +439,19 @@ Files on disk, project-relative unless the path is absolute. In a packed build `
 | Function | Signature | Effect |
 | --- | --- | --- |
 | `copy` | `(str, str)` | external |
+| `copy_async` | `(str, str) -> int` | external |
 | `create_directory` | `(str)` | external |
 | `exists` | `(str) -> bool` | reads |
 | `list` | `(str) -> [fs::Entry]` | reads |
+| `list_async` | `(str) -> int` | external |
 | `modified_time` | `(str) -> float?` | reads |
 | `read` | `(str) -> str?` | reads |
+| `read_async` | `(str) -> int` | external |
 | `remove` | `(str) -> bool` | external |
 | `rename` | `(str, str)` | external |
 | `size` | `(str) -> int?` | reads |
 | `write` | `(str, str, fs::WriteOptions?)` | external |
+| `write_async` | `(str, str, fs::WriteOptions?) -> int` | external |
 
 ## `geometry2d`
 
@@ -506,7 +510,9 @@ SHA-256 content hashes of files and strings.
 | Function | Signature | Effect |
 | --- | --- | --- |
 | `sha256_file` | `(str) -> str` | reads |
+| `sha256_file_async` | `(str) -> int` | external |
 | `sha256_text` | `(str) -> str` | reads |
+| `sha256_text_async` | `(str) -> int` | external |
 
 ## `http`
 
@@ -664,6 +670,7 @@ JSON text to and from script values. Its `null` keeps nil through a round trip.
 | Function | Signature | Effect |
 | --- | --- | --- |
 | `encode` | `(any) -> str` | reads |
+| `encode_async` | `(any) -> int` | external |
 | `parse` | `(str) -> any` | reads |
 | `parse_async` | `(str) -> int` | external |
 | `parse_checked` | `(str) -> json::ParseResult` | reads |
@@ -1098,8 +1105,10 @@ Regular expressions, the `regex-lite` dialect: no look-around or back-references
 | `escape` | `(str) -> str` | reads |
 | `matches` | `(str, str) -> bool` | reads |
 | `replace` | `(str, str, str, bool?) -> str` | reads |
+| `replace_async` | `(str, str, str, bool?) -> int` | external |
 | `search` | `(str, str) -> regex::Match?` | reads |
 | `search_all` | `(str, str) -> [regex::Match]` | reads |
+| `search_all_async` | `(str, str) -> int` | external |
 | `split` | `(str, str) -> [str]` | reads |
 
 ## `release`
@@ -1254,12 +1263,14 @@ The node tree: its root, lookup by path and instancing, plus the component vocab
 | `component_types` | `() -> [str]` | reads |
 | `current` | `(Node?) -> Node` | reads |
 | `instantiate` | `(str, Node?, scene::InstantiateOptions?)` | calls |
+| `instantiate_async` | `(str, Node?, scene::InstantiateOptions?) -> int` | external |
 | `keep_changes` | `(Node?)` | external |
 | `node_by_id` | `(str, Node?) -> Node` | reads |
 | `node_count` | `() -> int` | reads |
 | `preload` | `(str)` | external |
 | `preloaded` | `(str) -> bool` | reads |
 | `repeat` | `(Node, [scene::RepeatItem]) -> [Node]` | calls |
+| `repeat_async` | `(Node, [scene::RepeatItem]) -> int` | external |
 | `root` | `() -> Node` | reads, returns a live node |
 | `set_variable` | `(str, any)` | external |
 | `switch` | `(str, scene::SwitchOptions?)` | calls |
@@ -1413,8 +1424,11 @@ TOML text to and from script tables, the format of scene files, asset definition
 | Function | Signature | Effect |
 | --- | --- | --- |
 | `encode` | `(any) -> str` | reads |
+| `encode_async` | `(any) -> int` | external |
 | `parse` | `(str) -> any` | reads |
+| `parse_async` | `(str) -> int` | external |
 | `patch` | `(str, any) -> str` | reads |
+| `patch_async` | `(str, any) -> int` | external |
 
 ## `types`
 

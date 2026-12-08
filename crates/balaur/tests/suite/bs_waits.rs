@@ -194,3 +194,56 @@ fn json_parse_async_answers_task_wait_with_what_parse_gives_once_it_is_done() {
         "the value parse gives"
     );
 }
+
+const TWINS_BS: &str = r##"pub class Twins { node: Node, same: int, failed: bool, done: bool }
+
+impl Twins {
+    pub async fn init() {
+        let doc = "# kept\nname = \"orc\"\nhp = 7\n";
+        let table = toml::parse(doc);
+        let text = "a1 b22 c333";
+        let parsed = await task::wait(toml::parse_async(doc));
+        if json::encode(parsed) == json::encode(table) { self.same += 1; }
+        let encoded = await task::wait(toml::encode_async(table));
+        if encoded.as_str() == toml::encode(table) { self.same += 1; }
+        let patched = await task::wait(toml::patch_async(doc, { "hp": 9 }));
+        if patched.as_str() == toml::patch(doc, { "hp": 9 }) { self.same += 1; }
+        let jsoned = await task::wait(json::encode_async(table));
+        if jsoned.as_str() == json::encode(table) { self.same += 1; }
+        let hashed = await task::wait(hash::sha256_text_async(text));
+        if hashed.as_str() == hash::sha256_text(text) { self.same += 1; }
+        let found = await task::wait(regex::search_all_async("[a-z](\\d+)", text));
+        if json::encode(found) == json::encode(regex::search_all("[a-z](\\d+)", text)) { self.same += 1; }
+        let replaced = await task::wait(regex::replace_async("\\d+", text, "#", true));
+        if replaced.as_str() == regex::replace("\\d+", text, "#", true) { self.same += 1; }
+        let bad = await task::wait(toml::patch_async("= =", { "hp": 1 }));
+        self.failed = bad["kind"].as_str() == "error";
+        self.done = true;
+    }
+}
+"##;
+
+#[test]
+fn each_async_twin_answers_what_its_sync_call_does() {
+    use balaur_script::Value::{Bool, Int};
+    let dir = one_script("Twins", TWINS_BS);
+    let mut app = booted(dir.path());
+    for _ in 0..2000 {
+        if field(&app, "Twins", "done") == Some(Bool(true)) {
+            break;
+        }
+        ticked(&mut app, 1);
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    assert_eq!(
+        field(&app, "Twins", "done"),
+        Some(Bool(true)),
+        "the script ran to its end"
+    );
+    assert_eq!(field(&app, "Twins", "same"), Some(Int(7)));
+    assert_eq!(
+        field(&app, "Twins", "failed"),
+        Some(Bool(true)),
+        "a document that does not parse answers an error map"
+    );
+}

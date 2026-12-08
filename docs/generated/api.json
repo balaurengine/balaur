@@ -4806,6 +4806,10 @@
         "least": 2,
         "signature": "(str, str)"
       },
+      "fs::copy_async": {
+        "least": 2,
+        "signature": "(str, str) -> int"
+      },
       "fs::create_directory": {
         "least": 1,
         "signature": "(str)"
@@ -4818,6 +4822,10 @@
         "least": 1,
         "signature": "(str) -> [fs::Entry]"
       },
+      "fs::list_async": {
+        "least": 1,
+        "signature": "(str) -> int"
+      },
       "fs::modified_time": {
         "least": 1,
         "signature": "(str) -> float?"
@@ -4825,6 +4833,10 @@
       "fs::read": {
         "least": 1,
         "signature": "(str) -> str?"
+      },
+      "fs::read_async": {
+        "least": 1,
+        "signature": "(str) -> int"
       },
       "fs::remove": {
         "least": 1,
@@ -4841,6 +4853,10 @@
       "fs::write": {
         "least": 2,
         "signature": "(str, str, fs::WriteOptions?)"
+      },
+      "fs::write_async": {
+        "least": 2,
+        "signature": "(str, str, fs::WriteOptions?) -> int"
       },
       "geometry2d::convex_decomposition": {
         "least": 1,
@@ -4906,9 +4922,17 @@
         "least": 1,
         "signature": "(str) -> str"
       },
+      "hash::sha256_file_async": {
+        "least": 1,
+        "signature": "(str) -> int"
+      },
       "hash::sha256_text": {
         "least": 1,
         "signature": "(str) -> str"
+      },
+      "hash::sha256_text_async": {
+        "least": 1,
+        "signature": "(str) -> int"
       },
       "http::cancel": {
         "least": 1,
@@ -5161,6 +5185,10 @@
       "json::encode": {
         "least": 0,
         "signature": "(any) -> str"
+      },
+      "json::encode_async": {
+        "least": 0,
+        "signature": "(any) -> int"
       },
       "json::parse": {
         "least": 1,
@@ -7014,6 +7042,10 @@
         "least": 3,
         "signature": "(str, str, str, bool?) -> str"
       },
+      "regex::replace_async": {
+        "least": 3,
+        "signature": "(str, str, str, bool?) -> int"
+      },
       "regex::search": {
         "least": 2,
         "signature": "(str, str) -> regex::Match?"
@@ -7021,6 +7053,10 @@
       "regex::search_all": {
         "least": 2,
         "signature": "(str, str) -> [regex::Match]"
+      },
+      "regex::search_all_async": {
+        "least": 2,
+        "signature": "(str, str) -> int"
       },
       "regex::split": {
         "least": 2,
@@ -7322,6 +7358,10 @@
         "least": 1,
         "signature": "(str, Node?, scene::InstantiateOptions?)"
       },
+      "scene::instantiate_async": {
+        "least": 1,
+        "signature": "(str, Node?, scene::InstantiateOptions?) -> int"
+      },
       "scene::keep_changes": {
         "least": 0,
         "signature": "(Node?)"
@@ -7345,6 +7385,10 @@
       "scene::repeat": {
         "least": 2,
         "signature": "(Node, [scene::RepeatItem]) -> [Node]"
+      },
+      "scene::repeat_async": {
+        "least": 2,
+        "signature": "(Node, [scene::RepeatItem]) -> int"
       },
       "scene::root": {
         "least": 0,
@@ -10818,13 +10862,25 @@
         "least": 0,
         "signature": "(any) -> str"
       },
+      "toml::encode_async": {
+        "least": 0,
+        "signature": "(any) -> int"
+      },
       "toml::parse": {
         "least": 1,
         "signature": "(str) -> any"
       },
+      "toml::parse_async": {
+        "least": 1,
+        "signature": "(str) -> int"
+      },
       "toml::patch": {
         "least": 1,
         "signature": "(str, any) -> str"
+      },
+      "toml::patch_async": {
+        "least": 1,
+        "signature": "(str, any) -> int"
       },
       "ui::chord_text": {
         "least": 1,
@@ -30196,40 +30252,52 @@
       "doc": "Files on disk, project-relative unless the path is absolute. In a packed build `read`, `exists` and `list` reach what the pack holds.",
       "docs": {
         "copy": "Copy a file byte for byte, creating the destination's parent first. What `read` and `write` cannot do for an image or a model.",
+        "copy_async": "`copy` on a worker where the files are the disk, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`. The token answers nil once it is copied, or `{ kind: \"error\", error }`.",
         "create_directory": "Create a project-relative directory and every parent it needs.",
         "exists": "Whether a project-relative path has anything at it, file or directory.",
         "list": "A directory's entries as `{ name, is_dir }`, sorted, dotfiles skipped; empty for a directory that is not there.",
+        "list_async": "`list` on a worker where the files are the disk, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`.",
         "modified_time": "When a file last changed, in seconds since the Unix epoch; nil for one that is not there.",
         "read": "A whole file as text, project-relative unless absolute and found inside the pack in a packed run; nil when it cannot be read.",
+        "read_async": "`read` on a worker where the files are the disk, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`. A file a pack holds is read in the call, from memory.",
         "remove": "Delete a project-relative file, or a directory and everything under it; false when there was nothing there.",
         "rename": "Move a project-relative file or directory, creating the destination's parent first.",
         "size": "How many bytes a file holds, as a cache's \"free up space\" counts them; nil for one that is not there and for a directory.",
-        "write": "Write text to a project-relative file, creating the directory it goes in. The text lands in a file of this write's own beside it, synced, then renamed over it and its folder synced, so a crash, a power cut or a second writer mid-write keeps the old file whole; `cached` skips both syncs."
+        "write": "Write text to a project-relative file, creating the directory it goes in. The text lands in a file of this write's own beside it, synced, then renamed over it and its folder synced, so a crash, a power cut or a second writer mid-write keeps the old file whole; `cached` skips both syncs.",
+        "write_async": "`write` on a worker where the files are the disk, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`. The token answers nil once the file is whole, or `{ kind: \"error\", error }`."
       },
       "editor": [],
       "effects": {
         "copy": "external",
+        "copy_async": "external",
         "create_directory": "external",
         "exists": "reads",
         "list": "reads",
+        "list_async": "external",
         "modified_time": "reads",
         "read": "reads",
+        "read_async": "external",
         "remove": "external",
         "rename": "external",
         "size": "reads",
-        "write": "external"
+        "write": "external",
+        "write_async": "external"
       },
       "functions": [
         "copy",
+        "copy_async",
         "create_directory",
         "exists",
         "list",
+        "list_async",
         "modified_time",
         "read",
+        "read_async",
         "remove",
         "rename",
         "size",
-        "write"
+        "write",
+        "write_async"
       ],
       "live_receivers": [],
       "live_results": [],
@@ -30237,15 +30305,19 @@
       "name": "fs",
       "signatures": {
         "copy": "(str, str)",
+        "copy_async": "(str, str) -> int",
         "create_directory": "(str)",
         "exists": "(str) -> bool",
         "list": "(str) -> [fs::Entry]",
+        "list_async": "(str) -> int",
         "modified_time": "(str) -> float?",
         "read": "(str) -> str?",
+        "read_async": "(str) -> int",
         "remove": "(str) -> bool",
         "rename": "(str, str)",
         "size": "(str) -> int?",
-        "write": "(str, str, fs::WriteOptions?)"
+        "write": "(str, str, fs::WriteOptions?)",
+        "write_async": "(str, str, fs::WriteOptions?) -> int"
       }
     },
     {
@@ -30409,16 +30481,22 @@
       "doc": "SHA-256 content hashes of files and strings.",
       "docs": {
         "sha256_file": "The SHA-256 of a file as lowercase hex, read through the project's file roots; an absolute path is read as given.",
-        "sha256_text": "The SHA-256 of a string as lowercase hex."
+        "sha256_file_async": "`sha256_file` on a worker where the files are the disk, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`. A file that cannot be read answers `{ kind: \"error\", error }`.",
+        "sha256_text": "The SHA-256 of a string as lowercase hex.",
+        "sha256_text_async": "`sha256_text` on a worker, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`."
       },
       "editor": [],
       "effects": {
         "sha256_file": "reads",
-        "sha256_text": "reads"
+        "sha256_file_async": "external",
+        "sha256_text": "reads",
+        "sha256_text_async": "external"
       },
       "functions": [
         "sha256_file",
-        "sha256_text"
+        "sha256_file_async",
+        "sha256_text",
+        "sha256_text_async"
       ],
       "live_receivers": [],
       "live_results": [],
@@ -30426,7 +30504,9 @@
       "name": "hash",
       "signatures": {
         "sha256_file": "(str) -> str",
-        "sha256_text": "(str) -> str"
+        "sha256_file_async": "(str) -> int",
+        "sha256_text": "(str) -> str",
+        "sha256_text_async": "(str) -> int"
       }
     },
     {
@@ -31586,6 +31666,7 @@
       "doc": "JSON text to and from script values. Its `null` keeps nil through a round trip.",
       "docs": {
         "encode": "A value written back out as JSON text; NaN, infinity, a node or a callback has no JSON form and is an error.",
+        "encode_async": "`encode` on a worker, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`. A value with no JSON form answers `{ kind: \"error\", error }` instead of ending the script.",
         "parse": "The value a JSON document describes; nil for text that does not parse, as for `null`.",
         "parse_async": "`parse` off the frame: the text is parsed on a worker, and `task::wait` on the token answers its value on the first tick after it is done; a replay wakes it on the tick the recording did, a rollback session on the next tick: `let pack = await task::wait(json::parse_async(text));`.",
         "parse_checked": "Parse JSON with a diagnostic for malformed text."
@@ -31593,12 +31674,14 @@
       "editor": [],
       "effects": {
         "encode": "reads",
+        "encode_async": "external",
         "parse": "reads",
         "parse_async": "external",
         "parse_checked": "reads"
       },
       "functions": [
         "encode",
+        "encode_async",
         "parse",
         "parse_async",
         "parse_checked"
@@ -31609,6 +31692,7 @@
       "name": "json",
       "signatures": {
         "encode": "(any) -> str",
+        "encode_async": "(any) -> int",
         "parse": "(str) -> any",
         "parse_async": "(str) -> int",
         "parse_checked": "(str) -> json::ParseResult"
@@ -36377,8 +36461,10 @@
         "escape": "`text` with every metacharacter escaped, so it matches itself.",
         "matches": "Whether the pattern matches anywhere in `text`.",
         "replace": "`text` with the first match replaced, or every match when `all` is true; `$1` and `${name}` in `with` stand for groups.",
+        "replace_async": "`replace` over a long text: the pattern is compiled in the call, and the replacing runs on a worker, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`.",
         "search": "The first match, or nil.",
         "search_all": "Every non-overlapping match, in order.",
+        "search_all_async": "`search_all` over a long text: the pattern is compiled in the call, so a bad one is an error there, and the search runs on a worker, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`.",
         "split": "The pieces of `text` between matches."
       },
       "editor": [],
@@ -36386,16 +36472,20 @@
         "escape": "reads",
         "matches": "reads",
         "replace": "reads",
+        "replace_async": "external",
         "search": "reads",
         "search_all": "reads",
+        "search_all_async": "external",
         "split": "reads"
       },
       "functions": [
         "escape",
         "matches",
         "replace",
+        "replace_async",
         "search",
         "search_all",
+        "search_all_async",
         "split"
       ],
       "live_receivers": [],
@@ -36406,8 +36496,10 @@
         "escape": "(str) -> str",
         "matches": "(str, str) -> bool",
         "replace": "(str, str, str, bool?) -> str",
+        "replace_async": "(str, str, str, bool?) -> int",
         "search": "(str, str) -> regex::Match?",
         "search_all": "(str, str) -> [regex::Match]",
+        "search_all_async": "(str, str) -> int",
         "split": "(str, str) -> [str]"
       }
     },
@@ -37023,12 +37115,14 @@
         "component_types": "The names of every registered component type, not the components on any node.",
         "current": "The root of the scene the last `switch`, or the run's start, built under a node, the tree's root when nil; no node while none stands there.",
         "instantiate": "Build a scene document (TOML text, not a path) under a parent. `scripts: false` names each node's script without running it; `root` is the project the text names its files from, when it is not this one, and every path is made absolute against it; under a node of the content the engine plays, that project is the default.",
+        "instantiate_async": "`instantiate` with the document parsed on a worker: `task::wait` on the token answers nil on the first tick after it is built, or `{ kind: \"error\", error }`. A replay builds it on the tick the recording did.",
         "keep_changes": "Keep every change under a node as it happens, each with what it replaced, until `take_changes` hands them over; nil stops, and what was kept goes. An editor's undo, which the `changed` event serves a frame late and merged.",
         "node_by_id": "The node carrying a stable id, which survives the rename and the reparent a path does not; nil when nothing carries it. `under` bounds the search to one subtree, for a tool holding more than one tree.",
         "node_count": "How many nodes are alive, every scene's: what a page's size costs, read without walking the tree.",
         "preload": "Ready a scene before a switch to it: its file and every prefab under it read and parsed now, and the pictures they name decoding on a worker thread. No node is built and nothing in the world changes, so a replay that never preloaded builds the same world. An error when a file does not read or parse, said now rather than at the switch.",
         "preloaded": "Whether a scene `preload` readied is ready to show: its file and every prefab under it read, and every picture they name decoded and on the GPU, so its first frame draws it whole with nothing decoded on that frame. Ask it after `preload` until it answers true, a frame or a `task::frames` apart. An error when a file does not read or parse.",
         "repeat": "One instance of each item's scene file under `host`, in the items' order after the host's other children, and the instance's root for each. An instance is kept from call to call: the same key keeps its node, a new key takes a spare of the same scene, and an instance no item asks for is hidden, not freed, so a list asked for every pass builds only when it grows. Each root is named for its item's `key`, so a binding row handing over the node says which item it is; a spare is named `spare0`, `spare1` and on. An instance's stable ids are the file's under `<host id>/<n>/`, as a prefab instance's are. A scene file with more than one root is an error, as are two items sharing a key and a key that is empty or holds a `/`.",
+        "repeat_async": "`repeat` a slice a tick: the instances the host lacks are built hidden, as many a tick as fit in half of one, and `task::wait` on the token answers the nodes `repeat` answers once the last is built. A list `repeat` refuses is an error in the call; a replay builds as many each tick as the recording did.",
         "root": "The tree's root node.",
         "set_variable": "Write a scene variable, coerced to the type it was declared with. Every node declaring `on_variable_changed` hears about it at the end of the tick; writing the value it already holds says nothing.",
         "switch": "Go to another scene at the end of this tick, so a script asking inside `update` is not moving the tree it runs in. The scene the last switch built under `under` is freed, each of its scripts' `on_free` running, and `path` is built there new, every `init` running: a visit always starts fresh, and a switch to the file already there is a reset. `under` is the tree's root when nil, where the main scene stands; only that scene's own root goes, so a node a script made beside it under the same parent stays and keeps running. `fade` is seconds of crossover: the old scene's root fades out to the clear colour over the first half, the switch happens, and the new one fades in over the second. A scene `preload` warmed builds from its caches; one it did not is read on the frame.",
@@ -37053,12 +37147,14 @@
         "component_types": "reads",
         "current": "reads",
         "instantiate": "calls",
+        "instantiate_async": "external",
         "keep_changes": "external",
         "node_by_id": "reads",
         "node_count": "reads",
         "preload": "external",
         "preloaded": "reads",
         "repeat": "calls",
+        "repeat_async": "external",
         "root": "reads",
         "set_variable": "external",
         "switch": "calls",
@@ -37082,12 +37178,14 @@
         "component_types",
         "current",
         "instantiate",
+        "instantiate_async",
         "keep_changes",
         "node_by_id",
         "node_count",
         "preload",
         "preloaded",
         "repeat",
+        "repeat_async",
         "root",
         "set_variable",
         "switch",
@@ -37117,12 +37215,14 @@
         "component_types": "() -> [str]",
         "current": "(Node?) -> Node",
         "instantiate": "(str, Node?, scene::InstantiateOptions?)",
+        "instantiate_async": "(str, Node?, scene::InstantiateOptions?) -> int",
         "keep_changes": "(Node?)",
         "node_by_id": "(str, Node?) -> Node",
         "node_count": "() -> int",
         "preload": "(str)",
         "preloaded": "(str) -> bool",
         "repeat": "(Node, [scene::RepeatItem]) -> [Node]",
+        "repeat_async": "(Node, [scene::RepeatItem]) -> int",
         "root": "() -> Node",
         "set_variable": "(str, any)",
         "switch": "(str, scene::SwitchOptions?)",
@@ -51108,19 +51208,28 @@
       "doc": "TOML text to and from script tables, the format of scene files, asset definitions and component properties.",
       "docs": {
         "encode": "A table written back out as TOML text; a node or callback in it is not data and is an error.",
+        "encode_async": "`encode` with the text written on a worker, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`. A node in the value is read in the call; one the format cannot hold answers `{ kind: \"error\", error }`.",
         "parse": "The table a TOML document describes; nil for text that does not parse.",
-        "patch": "The document's text with this table's keys written into it, keeping every comment, the key order and any table the value does not name. What a tool saving a hand-written file uses instead of `encode`."
+        "parse_async": "`parse` on a worker, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`.",
+        "patch": "The document's text with this table's keys written into it, keeping every comment, the key order and any table the value does not name. What a tool saving a hand-written file uses instead of `encode`.",
+        "patch_async": "`patch` with the document parsed and written on a worker, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`. A document that does not parse answers `{ kind: \"error\", error }`."
       },
       "editor": [],
       "effects": {
         "encode": "reads",
+        "encode_async": "external",
         "parse": "reads",
-        "patch": "reads"
+        "parse_async": "external",
+        "patch": "reads",
+        "patch_async": "external"
       },
       "functions": [
         "encode",
+        "encode_async",
         "parse",
-        "patch"
+        "parse_async",
+        "patch",
+        "patch_async"
       ],
       "live_receivers": [],
       "live_results": [],
@@ -51128,8 +51237,11 @@
       "name": "toml",
       "signatures": {
         "encode": "(any) -> str",
+        "encode_async": "(any) -> int",
         "parse": "(str) -> any",
-        "patch": "(str, any) -> str"
+        "parse_async": "(str) -> int",
+        "patch": "(str, any) -> str",
+        "patch_async": "(str, any) -> int"
       }
     },
     {
@@ -55677,9 +55789,10 @@
       "path": "export/native_scripts",
       "scope": "project",
       "spec": {
-        "default": "on",
-        "help": "Ship the scripts as native code, built from their C with Xcode for an Apple target or clang and lld for any. on fails an export with no compiler: scripts left to the device are compiled at every first launch, or run interpreted on iOS. off never builds them. Off a Mac an iOS device's scripts are linked by lld and stamped with the SDK and Xcode the iOS template was built with, which App Store Connect checks. Per target through that target's override.",
+        "default": "auto",
+        "help": "Ship the scripts as native code, built from their C with Xcode for an Apple target or clang and lld for any. auto builds them where the compiler is found and otherwise warns and ships them for the device to compile at every first launch; an iOS export without its compiler still fails, since iOS would run them interpreted. on fails any export with no compiler. off never builds them. Off a Mac an iOS device's scripts are linked by lld and stamped with the SDK and Xcode the iOS template was built with, which App Store Connect checks. Per target through that target's override.",
         "options": [
+          "auto",
           "on",
           "off"
         ],

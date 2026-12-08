@@ -367,6 +367,20 @@ pub fn memory_table() -> balaur_script::Value {
     ])
 }
 
+/// Whether each system's time is filed under `system/<name>`.
+static TIME_SYSTEMS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// File every system's time from now on, under `system/<its module and
+/// name>`: what says which systems a frame spends on.
+pub fn time_systems() {
+    TIME_SYSTEMS.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Whether [`time_systems`] was asked for.
+pub(crate) fn timing_systems() -> bool {
+    TIME_SYSTEMS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// Count every span's CPU time from now on, for [`TimingLog`]'s report.
 pub fn count_cpu() {
     COUNT_CPU.store(true, std::sync::atomic::Ordering::Relaxed);

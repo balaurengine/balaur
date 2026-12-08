@@ -632,6 +632,24 @@ fn instantiate_from(
     )
 }
 
+/// [`instantiate_scene`] over a document already parsed as TOML, which
+/// `scene.instantiate_async` parses on a worker.
+pub(crate) fn instantiate_parsed(
+    eng: &Engine,
+    mut value: toml::Value,
+    source: &str,
+    base: Entity,
+    attach_scripts: bool,
+    foreign: Option<&std::path::Path>,
+) -> Result<()> {
+    let played = crate::document_paths::content_root_of(eng, base);
+    if let Some(root) = foreign.or(played.as_deref()) {
+        crate::document_paths::absolute_in(eng, root, &mut value, Ids::Resolve);
+    }
+    let doc: SceneDoc = value.try_into().context("parsing scene")?;
+    instantiate_doc(eng, &doc, source, base, attach_scripts, String::new())
+}
+
 fn instantiate_doc(
     eng: &Engine,
     doc: &SceneDoc,
