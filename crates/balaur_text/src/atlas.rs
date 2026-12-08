@@ -39,6 +39,12 @@ pub(crate) struct Slot {
     pub(crate) colored: bool,
 }
 
+/// A whole image the atlas holds, a bitmap font's page: answered by
+/// [`GlyphAtlas::place_image`] and turned into a UV by
+/// [`GlyphAtlas::image_uv`] against the side the atlas has then.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct ImageId(usize);
+
 /// The atlas's own pixels, in the RGBA egui and wgpu both take.
 struct Pixels {
     rgba: Vec<u8>,
@@ -76,6 +82,10 @@ pub struct GlyphAtlas {
     /// The centre of a small opaque square, which a decoration line samples
     /// so it draws from the same texture as the glyphs around it.
     solid: Option<Rect>,
+    /// Every placed image's box in pixels as `[x, y, width, height]`, by
+    /// [`ImageId`]: kept in pixels so doubling leaves it right, and written
+    /// in again by a reset. `None` once a reset found no room for it.
+    images: Vec<Option<[usize; 4]>>,
 }
 
 impl Default for GlyphAtlas {
@@ -92,6 +102,7 @@ impl Default for GlyphAtlas {
             revision: 0,
             dirty: None,
             solid: None,
+            images: Vec::new(),
         }
     }
 }
@@ -121,15 +132,65 @@ impl GlyphAtlas {
     }
 
     /// Start over on a blank image; every slot handed out so far is void.
+    ///
+    /// A placed image is not a slot: nothing would draw it again, so its
+    /// pixels are carried over into the blank and its id stays good.
     pub(crate) fn reset(&mut self) {
+        let kept: Vec<Option<Vec<u8>>> = self
+            .images
+            .iter()
+            .map(|held| held.map(|[x, y, width, height]| self.read(x, y, width, height)))
+            .collect();
         self.pixels.rgba.fill(0);
         self.cursor = (0, 0);
         self.row_height = 0;
         self.slots.clear();
         self.solid = None;
+        for (index, pixels) in kept.into_iter().enumerate() {
+            let Some(pixels) = pixels else { continue };
+            let [_, _, width, height] = self.images[index].unwrap_or_default();
+            self.images[index] = match self.allocate(width + 2 * PAD, height + 2 * PAD) {
+                Some((x, y)) => {
+                    self.copy_in(x + PAD, y + PAD, width, height, &pixels);
+                    Some([x + PAD, y + PAD, width, height])
+                }
+                None => {
+                    tracing::warn!("a bitmap font's page no longer fits the atlas and was dropped");
+                    None
+                }
+            };
+        }
         self.generation += 1;
         self.revision += 1;
         self.dirty = Some([0, 0, self.side, self.side]);
+    }
+
+    /// One box of the image as raw RGBA, row after row.
+    fn read(&self, x: usize, y: usize, width: usize, height: usize) -> Vec<u8> {
+        let mut out = Vec::with_capacity(width * height * 4);
+        for row in y..y + height {
+            let at = (row * self.side + x) * 4;
+            out.extend_from_slice(&self.pixels.rgba[at..at + width * 4]);
+        }
+        out
+    }
+
+    /// Raw RGBA in, as [`Self::read`] gave it out.
+    fn copy_in(&mut self, x: usize, y: usize, width: usize, height: usize, rgba: &[u8]) {
+        for row in 0..height {
+            let at = ((y + row) * self.side + x) * 4;
+            self.pixels.rgba[at..at + width * 4]
+                .copy_from_slice(&rgba[row * width * 4..(row + 1) * width * 4]);
+        }
+        self.touched(x, y, width, height);
+    }
+
+    fn touched(&mut self, x: usize, y: usize, width: usize, height: usize) {
+        self.revision += 1;
+        self.dirty = Some(match self.dirty {
+            Some([x0, y0, x1, y1]) => [x0.min(x), y0.min(y), x1.max(x + width), y1.max(y + height)],
+            None => [x, y, x + width, y + height],
+        });
     }
 
     /// Double the square, keeping every glyph where it already sits.
@@ -184,20 +245,26 @@ impl GlyphAtlas {
                 self.pixels.rgba[at + 3] = a;
             }
         }
-        self.revision += 1;
-        self.dirty = Some(match self.dirty {
-            Some([x0, y0, x1, y1]) => [x0.min(x), y0.min(y), x1.max(x + width), y1.max(y + height)],
-            None => [x, y, x + width, y + height],
-        });
+        self.touched(x, y, width, height);
     }
 
-    /// Copy a whole image in — a bitmap font's page — and answer the box it
-    /// landed in, as atlas coordinates. `None` when it does not fit.
+    /// Copy a whole image in — a bitmap font's page — and answer the id its
+    /// box is asked for by. `None` when it does not fit.
     ///
     /// A page is one allocation rather than one per glyph: its glyphs are
     /// already packed, and re-packing them would only move them about.
-    pub(crate) fn place_image(&mut self, rgba: &[u8], width: usize, height: usize) -> Option<Rect> {
-        if width == 0 || height == 0 || width + 2 * PAD > SIDE_MAX || height + 2 * PAD > SIDE_MAX {
+    pub(crate) fn place_image(
+        &mut self,
+        rgba: &[u8],
+        width: usize,
+        height: usize,
+    ) -> Option<ImageId> {
+        if width == 0
+            || height == 0
+            || width + 2 * PAD > SIDE_MAX
+            || height + 2 * PAD > SIDE_MAX
+            || rgba.len() < width * height * 4
+        {
             return None;
         }
         let (x, y) = if let Some(at) = self.allocate(width + 2 * PAD, height + 2 * PAD) {
@@ -212,17 +279,19 @@ impl GlyphAtlas {
             .iter()
             .map(|p| Color32::from_rgba_unmultiplied(p[0], p[1], p[2], p[3]))
             .collect();
-        if pixels.len() < width * height {
-            return None;
-        }
         self.write(x + PAD, y + PAD, width, height, &pixels);
+        self.images.push(Some([x + PAD, y + PAD, width, height]));
+        Some(ImageId(self.images.len() - 1))
+    }
+
+    /// Where a placed image sits now, as a fraction of the side the atlas has
+    /// now. `None` for one a reset found no room for.
+    pub(crate) fn image_uv(&self, id: ImageId) -> Option<Rect> {
+        let [x, y, width, height] = (*self.images.get(id.0)?)?;
         let side = self.side as f32;
         Some(Rect::from_min_max(
-            egui::pos2((x + PAD) as f32 / side, (y + PAD) as f32 / side),
-            egui::pos2(
-                (x + PAD + width) as f32 / side,
-                (y + PAD + height) as f32 / side,
-            ),
+            egui::pos2(x as f32 / side, y as f32 / side),
+            egui::pos2((x + width) as f32 / side, (y + height) as f32 / side),
         ))
     }
 

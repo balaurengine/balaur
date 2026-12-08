@@ -181,6 +181,96 @@ fn an_atlas_that_fills_up_doubles_instead_of_starting_over() {
     assert!(inked, "the glyph's box in the grown atlas is blank");
 }
 
+/// [`bitmap::SAMPLE`]'s page, every pixel telling where it sits, so a quad
+/// reading the wrong box reads the wrong values.
+fn sample_page() -> (image::RgbaImage, Vec<u8>) {
+    let page = image::RgbaImage::from_fn(128, 128, |x, y| {
+        image::Rgba([(x * 2) as u8, (y * 2) as u8, 77, 255])
+    });
+    let mut png = Vec::new();
+    page.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .expect("the page encodes");
+    (page, png)
+}
+
+/// `AB` laid out in [`bitmap::SAMPLE`], filed as `pixel`.
+fn shape_pixel(state: &mut TextState) -> Rc<Shaped> {
+    let mut request = Request::new("AB", 16.0);
+    request.font = "pixel".into();
+    state.shape(&request)
+}
+
+/// Each quad's box in the atlas holds the page's pixels for its glyph: `A`
+/// at the page's origin, `B` eight pixels right of it.
+fn assert_quads_read_the_page(state: &TextState, shaped: &Shaped, page: &image::RgbaImage) {
+    assert_eq!(shaped.quads.len(), 2, "both glyphs are drawn");
+    let side = state.atlas().side();
+    let rgba = state.atlas().rgba();
+    for (quad, glyph_x) in shaped.quads.iter().zip([0u32, 8]) {
+        let x0 = (quad.uv.min.x * side as f32).round() as usize;
+        let y0 = (quad.uv.min.y * side as f32).round() as usize;
+        let x1 = (quad.uv.max.x * side as f32).round() as usize;
+        let y1 = (quad.uv.max.y * side as f32).round() as usize;
+        assert_eq!((x1 - x0, y1 - y0), (8, 10), "a glyph quotes {:?}", quad.uv);
+        for row in 0..10 {
+            for column in 0..8 {
+                let at = ((y0 + row) * side + x0 + column) * 4;
+                let want = page.get_pixel(glyph_x + column as u32, row as u32).0;
+                assert_eq!(
+                    rgba[at..at + 4],
+                    want,
+                    "pixel ({column}, {row}) of the glyph at {glyph_x} in an atlas of {side}"
+                );
+            }
+        }
+    }
+}
+
+// A page's box is a fraction of the side like a glyph's UV, so after the
+// atlas doubles a bitmap face has to quote the grown side or it reads a
+// box twice as large.
+#[test]
+fn a_bitmap_face_reads_its_own_page_after_the_atlas_doubles() {
+    let mut state = asking();
+    let (page, png) = sample_page();
+    state
+        .add_bitmap_font("fonts/pixel.fnt", bitmap::SAMPLE, &png)
+        .expect("the sample loads");
+    state.host.define_bitmap("pixel", "fonts/pixel.fnt");
+    let before = shape_pixel(&mut state);
+    assert_quads_read_the_page(&state, &before, &page);
+    let opened = state.atlas().side();
+    for c in ('a'..='z').chain('A'..='Z') {
+        state.shape(&Request::new(&c.to_string(), 64.0));
+    }
+    assert!(state.atlas().side() > opened, "the atlas never doubled");
+    let after = shape_pixel(&mut state);
+    assert_quads_read_the_page(&state, &after, &page);
+}
+
+// A reset blanks the atlas; a page nothing would draw again is written
+// back, wherever the fresh packing puts it.
+#[test]
+fn a_bitmap_face_reads_its_own_page_after_the_atlas_starts_over() {
+    let mut state = asking();
+    // A glyph first, so the page does not sit where a reset would put it.
+    state.shape(&Request::new("W", 64.0));
+    let (page, png) = sample_page();
+    state
+        .add_bitmap_font("fonts/pixel.fnt", bitmap::SAMPLE, &png)
+        .expect("the sample loads");
+    state.host.define_bitmap("pixel", "fonts/pixel.fnt");
+    let before = shape_pixel(&mut state);
+    assert_quads_read_the_page(&state, &before, &page);
+    state.forget_shaped();
+    let after = shape_pixel(&mut state);
+    assert_ne!(
+        before.quads[0].uv, after.quads[0].uv,
+        "the page did not move"
+    );
+    assert_quads_read_the_page(&state, &after, &page);
+}
+
 // A UV is a fraction of the side, so a quad placed before the glyph that
 // doubled the atlas reads another glyph's cell unless it is placed again.
 #[test]

@@ -226,11 +226,10 @@ impl BitmapFont {
     }
 }
 
+/// A two-glyph face over a 128-pixel page, for the tests here and the
+/// shaper's.
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const SAMPLE: &str = r#"
+pub(crate) const SAMPLE: &str = r#"
 info face="Pixel" size=16
 common lineHeight=18 base=14 scaleW=128 scaleH=128 pages=1
 page id=0 file="pixel_0.png"
@@ -240,6 +239,10 @@ char id=66 x=8 y=0 width=8 height=10 xoffset=0 yoffset=2 xadvance=9
 kernings count=1
 kerning first=65 second=66 amount=-1
 "#;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
 
     #[test]
     fn a_descriptor_reads_its_page_glyphs_and_kerning() {
