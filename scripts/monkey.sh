@@ -143,7 +143,7 @@ for example in "${examples[@]}"; do
     # Each alert after the press it is about; one whose press reached a
     # held-back call (a link, a dialog, another project) is not the UI's fault.
     awk '/monkey: frame [0-9]+ pressed /{held=0} /held back /{held=1}
-      /monkey: (no response|slow|out of reach):/{sub(/.*monkey: /,""); print (held ? "held back, " : "") $0}' \
+      /monkey: (no response|slow|out of reach|shows nil):/{sub(/.*monkey: /,""); print (held ? "held back, " : "") $0}' \
       <<<"$plain" >"$out/$tag.alerts"
     alerts=$(grep -vc '^held back, ' "$out/$tag.alerts")
     [ -z "$why" ] && [ -n "$strict" ] && [ "$alerts" -gt 0 ] && why="$alerts presses nothing answered in time"

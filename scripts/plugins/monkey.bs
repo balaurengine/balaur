@@ -126,6 +126,8 @@ pub class Monkey {
     settling: int = 0,
     settle_lines: str = "",
     moving: {str: bool},
+    // The words with `nil` in them already said, each once.
+    nils_said: {str: bool},
     pressed_at: int = 0,
     fed_back: bool = false,
     no_response: int = 0,
@@ -426,6 +428,8 @@ pub struct Look {
     print: str,
     // What `print` is the digest of: a line a widget, kind first.
     lines: str,
+    // The drawn widgets whose words say `nil`: a value missing, shown.
+    nils: [str],
 }
 
 /// The dialog `widget` is in, itself one, or nil.
@@ -451,6 +455,21 @@ fn in_dialog(widgets: [Node], open: str) -> [Node] {
     inside
 }
 
+// Whether `widget`'s words hold `nil` as a word of their own, which no
+// screen means to show: a value that was missing, printed.
+fn says_nil(widget: Node) -> bool {
+    let text = widget.component_property(WIDGET, TEXT);
+    if text == nil {
+        return false;
+    }
+    for word in text.as_str().split(" ") {
+        if word == "nil" {
+            return true;
+        }
+    }
+    false
+}
+
 // Those of `widgets` whose path starts with `prefix`: a menu's rows.
 fn under(widgets: [Node], prefix: str) -> [Node] {
     let inside: [Node] = [];
@@ -468,6 +487,7 @@ fn look() -> Look {
     let dialog: Node? = nil;
     let menu: Node? = nil;
     let paths: [str] = [];
+    let nils: [str] = [];
     let print = "";
     let window = ui::window_size();
     for widget in scene::with_component(WIDGET) {
@@ -480,6 +500,9 @@ fn look() -> Look {
         }
         let box = rect.unwrap();
         print = print + seen(widget, box) + "\n";
+        if says_nil(widget) {
+            nils.push("{widget.path()} \"{widget.component_property(WIDGET, TEXT)}\"");
+        }
         if "{widget.component_property(WIDGET, KIND)}" == DIALOG {
             dialog = widget;
         }
@@ -522,7 +545,7 @@ fn look() -> Look {
     for path in paths {
         joined = joined + path + "\n";
     }
-    Look { acting: acting, hidden: hidden, dialog: dialog, menu: menu, screen: short(joined), print: short(print), lines: print }
+    Look { acting: acting, hidden: hidden, dialog: dialog, menu: menu, screen: short(joined), print: short(print), lines: print, nils: nils }
 }
 
 impl Monkey {
@@ -916,6 +939,12 @@ impl Monkey {
 
     /// Count a screen once, and start its presses again when it changed.
     fn arrive(now: Look) {
+        for line in now.nils {
+            if !self.nils_said.has(line) {
+                self.nils_said[line] = true;
+                log::info("monkey: shows nil: {line}");
+            }
+        }
         if now.acting.len() > 0 {
             self.empty_since = self.frame;
         }
