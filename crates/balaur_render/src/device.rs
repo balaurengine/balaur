@@ -5,8 +5,9 @@
 //!
 //! Dark mode, the safe area, the keyboard and the text scale are asked of the
 //! platform only once it says they moved ([`moved`]): a resize, a scale or
-//! appearance change, the window coming back. What a platform never says is
-//! asked every frame ([`unheard`]).
+//! appearance change, the window coming back. Where winit does not carry the
+//! word, this listens for it itself: a phone's keyboard, its safe area and,
+//! on iOS, dark mode and reduced motion.
 
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -48,47 +49,31 @@ pub(crate) struct Reading {
     pub(crate) text_scale: f32,
 }
 
+/// The platform said a fact moved from outside the window's events: read
+/// again, and wake a resting loop to do it. Any thread.
+#[cfg(mobile)]
+fn heard() {
+    moved();
+    balaur_core::wake::wake();
+}
+
 impl Reading {
     fn of(window: &kiss3d::window::Window) -> Self {
         #[cfg(target_family = "wasm")]
         web::listen();
+        #[cfg(target_os = "android")]
+        balaur_platform::listen_insets(heard);
+        #[cfg(target_os = "ios")]
+        ios::listen();
         Self {
             dark_mode: crate::appearance::is_dark(),
             reduced_motion: crate::motion::reduced(),
             safe_area: safe_area(window),
             titlebar: crate::titlebar::covered(),
             keyboard_height: keyboard_height(window),
-            text_scale: window.text_scale().max(f32::EPSILON),
+            text_scale: text_scale(window).max(f32::EPSILON),
         }
     }
-}
-
-/// What this platform asks again every frame because nothing says when it
-/// moves: Android's content rect, which winit drops `ContentRectChanged` for;
-/// iOS's keyboard, whose notification kiss3d keeps to itself, and its safe
-/// area and dark mode, which only a view's own overrides hear.
-#[cfg_attr(
-    not(mobile),
-    allow(
-        clippy::missing_const_for_fn,
-        reason = "only a phone reads anything here"
-    )
-)]
-fn unheard(window: &kiss3d::window::Window, reading: &mut Reading) {
-    #[cfg(target_os = "android")]
-    {
-        reading.safe_area = safe_area(window);
-        reading.keyboard_height = keyboard_height(window);
-    }
-    #[cfg(target_os = "ios")]
-    {
-        reading.dark_mode = crate::appearance::is_dark();
-        reading.reduced_motion = crate::motion::reduced();
-        reading.safe_area = safe_area(window);
-        reading.keyboard_height = keyboard_height(window);
-    }
-    #[cfg(not(mobile))]
-    let _ = (window, reading);
 }
 
 /// Frame intervals the refresh rate is measured over, where the system does
@@ -115,11 +100,9 @@ pub(crate) struct Probe {
 
 impl Probe {
     /// This frame's answer: asked again only once the platform says a fact
-    /// moved, with what it never says asked every frame.
+    /// moved.
     pub(crate) fn read(&mut self, window: &kiss3d::window::Window) -> Reading {
-        let mut reading = self.reading(MOVED.load(Ordering::Relaxed), || Reading::of(window));
-        unheard(window, &mut reading);
-        reading
+        self.reading(MOVED.load(Ordering::Relaxed), || Reading::of(window))
     }
 
     /// The answer kept from `moved`, or a fresh one from `ask` when the
@@ -249,12 +232,24 @@ pub(crate) fn set_suspended(app: &App, suspended: bool) {
     balaur_core::facts::update_device(&app.engine, |facts| facts.suspended = suspended);
 }
 
+/// How much larger than standard the reader asked their text to be: iOS's
+/// Dynamic Type through kiss3d, Android's font scale through the activity.
+fn text_scale(window: &kiss3d::window::Window) -> f32 {
+    #[cfg(target_os = "android")]
+    {
+        let _ = window;
+        balaur_platform::font_scale().unwrap_or(1.0)
+    }
+    #[cfg(not(target_os = "android"))]
+    window.text_scale()
+}
+
 /// Ask the platform to keep the screen on, or let it dim again.
 pub(crate) fn keep_awake(on: bool) {
     #[cfg(target_family = "wasm")]
     web::keep_awake(on);
     #[cfg(not(target_family = "wasm"))]
-    tracing::debug!(on, "keep awake: nothing to ask on this platform");
+    crate::awake::set(on);
 }
 
 /// What the on-screen keyboard covers: the part of the window the visual
@@ -305,6 +300,148 @@ fn safe_area(_window: &kiss3d::window::Window) -> [f32; 4] {
 #[cfg(not(target_family = "wasm"))]
 fn safe_area(window: &kiss3d::window::Window) -> [f32; 4] {
     window.safe_area()
+}
+
+/// What UIKit says and winit does not pass on: the keyboard and Reduce
+/// Motion as notifications, the safe area and dark mode as overrides on
+/// winit's own view, added to its class here.
+#[cfg(target_os = "ios")]
+mod ios {
+    use objc2::runtime::{AnyClass, AnyObject, ClassBuilder, NSObject, Sel};
+    use objc2::{ClassType, msg_send, sel};
+    use objc2_foundation::NSString;
+
+    #[link(name = "UIKit", kind = "framework")]
+    unsafe extern "C" {
+        static UIKeyboardWillChangeFrameNotification: &'static NSString;
+        static UIAccessibilityReduceMotionStatusDidChangeNotification: &'static NSString;
+    }
+
+    /// The view winit makes for each window.
+    const WINIT_VIEW: &std::ffi::CStr = c"WinitUIView";
+    /// This crate's notification observer.
+    const OBSERVER: &std::ffi::CStr = c"BalaurDeviceObserver";
+
+    /// Listen once, from the main thread, which reading the facts runs on.
+    pub(super) fn listen() {
+        thread_local! {
+            static LISTENING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+        }
+        if LISTENING.with(|listening| listening.replace(true)) {
+            return;
+        }
+        observe();
+        override_view();
+    }
+
+    extern "C-unwind" fn notified(_this: *mut AnyObject, _cmd: Sel, _note: *mut AnyObject) {
+        super::heard();
+    }
+
+    fn observe() {
+        let Some(mut builder) = ClassBuilder::new(OBSERVER, NSObject::class()) else {
+            tracing::debug!("device: the observer class is already defined");
+            return;
+        };
+        // SAFETY: `notified` takes the receiver, the selector and one object,
+        // as `heard:`'s `v@:@` says.
+        unsafe {
+            builder.add_method(
+                sel!(heard:),
+                notified as extern "C-unwind" fn(*mut AnyObject, Sel, *mut AnyObject),
+            );
+        }
+        let class = builder.register();
+        // SAFETY: `new` on an NSObject subclass answers a retained instance;
+        // it is kept for the process, as the notification center holds it
+        // weakly.
+        let observer: *mut AnyObject = unsafe { msg_send![class, new] };
+        let Some(center_class) = AnyClass::get(c"NSNotificationCenter") else {
+            return;
+        };
+        // SAFETY: a class method of no arguments answering the shared center.
+        let center: *mut AnyObject = unsafe { msg_send![center_class, defaultCenter] };
+        if center.is_null() || observer.is_null() {
+            return;
+        }
+        // SAFETY: UIKit's own notification names, read once UIKit is loaded,
+        // which it is by the time a window exists.
+        let names = unsafe {
+            [
+                UIKeyboardWillChangeFrameNotification,
+                UIAccessibilityReduceMotionStatusDidChangeNotification,
+            ]
+        };
+        for name in names {
+            // SAFETY: `addObserver:selector:name:object:` with the observer,
+            // a selector it answers, a name and no particular sender.
+            unsafe {
+                let _: () = msg_send![
+                    center,
+                    addObserver: observer,
+                    selector: sel!(heard:),
+                    name: name,
+                    object: std::ptr::null_mut::<AnyObject>()
+                ];
+            }
+        }
+    }
+
+    extern "C-unwind" fn safe_area_changed(this: &AnyObject, _cmd: Sel) {
+        if let Some(view) = AnyClass::get(c"UIView") {
+            // SAFETY: UIView's own implementation, which this override stands
+            // in front of, with no arguments as it takes.
+            let _: () = unsafe { msg_send![super(this, view), safeAreaInsetsDidChange] };
+        }
+        super::heard();
+    }
+
+    extern "C-unwind" fn traits_changed(this: &AnyObject, _cmd: Sel, previous: *mut AnyObject) {
+        if let Some(view) = AnyClass::get(c"UIView") {
+            // SAFETY: as above, with the one trait collection it takes.
+            let _: () = unsafe { msg_send![super(this, view), traitCollectionDidChange: previous] };
+        }
+        super::heard();
+    }
+
+    /// winit's view overrides neither, so UIKit's word that the safe area or
+    /// the appearance moved reaches no one; added to its class, it does.
+    fn override_view() {
+        let Some(class) = AnyClass::get(WINIT_VIEW) else {
+            tracing::debug!("device: no {WINIT_VIEW:?} class to hear the safe area on");
+            return;
+        };
+        let class = std::ptr::from_ref(class).cast_mut();
+        // SAFETY: each function takes the receiver, the selector and what its
+        // type string says; `class_addMethod` refuses, leaving the class as
+        // it was, when the class already has its own.
+        let added = unsafe {
+            let safe_area: extern "C-unwind" fn(&AnyObject, Sel) = safe_area_changed;
+            let traits: extern "C-unwind" fn(&AnyObject, Sel, *mut AnyObject) = traits_changed;
+            [
+                objc2::ffi::class_addMethod(
+                    class,
+                    sel!(safeAreaInsetsDidChange),
+                    std::mem::transmute::<extern "C-unwind" fn(&AnyObject, Sel), objc2::runtime::Imp>(
+                        safe_area,
+                    ),
+                    c"v@:".as_ptr(),
+                ),
+                objc2::ffi::class_addMethod(
+                    class,
+                    sel!(traitCollectionDidChange:),
+                    std::mem::transmute::<
+                        extern "C-unwind" fn(&AnyObject, Sel, *mut AnyObject),
+                        objc2::runtime::Imp,
+                    >(traits),
+                    c"v@:@".as_ptr(),
+                ),
+            ]
+        };
+        if added.iter().any(|added| !added.as_bool()) {
+            tracing::debug!("device: {WINIT_VIEW:?} already overrides what it says moved");
+        }
+    }
 }
 
 #[cfg(target_family = "wasm")]

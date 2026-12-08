@@ -22,7 +22,14 @@ use jni::{Env, EnvUnowned, JavaVM, NativeMethod, jni_sig, jni_str};
 use crate::PlatformEvent;
 use crate::device::DeviceCall;
 
+pub use bars::set_system_bars;
+pub use configuration::font_scale;
+pub use insets::listen_insets;
+
+mod bars;
+mod configuration;
 pub(crate) mod device;
+mod insets;
 mod links;
 pub(crate) mod notifications;
 pub(crate) mod secrets;

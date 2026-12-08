@@ -4289,7 +4289,10 @@
       "websocket::STATE_CLOSED": "closed",
       "websocket::STATE_CLOSING": "closing",
       "websocket::STATE_CONNECTING": "connecting",
-      "websocket::STATE_OPEN": "open"
+      "websocket::STATE_OPEN": "open",
+      "window::STATUS_BAR_AUTO": "auto",
+      "window::STATUS_BAR_DARK": "dark",
+      "window::STATUS_BAR_LIGHT": "light"
     },
     "functions": {
       "animation::ease": {
@@ -11025,6 +11028,14 @@
         "signature": "(bool)"
       },
       "window::set_keep_awake": {
+        "least": 1,
+        "signature": "(bool)"
+      },
+      "window::set_status_bar": {
+        "least": 1,
+        "signature": "(str)"
+      },
+      "window::set_status_bar_hidden": {
         "least": 1,
         "signature": "(bool)"
       },
@@ -30046,7 +30057,7 @@
         "output": "Where an export for this target will be written, as the project's `[export] output` decides.",
         "preview": "What one file becomes in a target's pack, as the Import tab shows it: `{ source, before, after, width, height, drawn_width, drawn_height, gpu_bytes }`, where `source` is the file or the variant that ships and `drawn_*` is zero unless a smaller copy does. Nil when the file does not ship there. An empty target is this machine's own.",
         "running_count": "How many exports are in flight.",
-        "start": "Export the edited project for one target, on a thread. `download` allows fetching a missing template, `sign` names an identity, `output` overrides where it lands. Answers false while a recording plays.",
+        "start": "Export the edited project for one target, on a thread. `download` allows fetching a missing template, `sign` names an identity, `output` overrides where it lands. Answers false while a recording plays, and on a `--monkey` run.",
         "targets": "Every target, each `{ name, runtime, bundle, installed, fetchable, note }`: the runtime the project's `[export] runtime` puts it on, whether that is already here, whether a missing one could be fetched, and what a signed build of it would also need."
       },
       "editor": [
@@ -51633,7 +51644,20 @@
     {
       "acts_on": {},
       "components": [],
-      "constants": [],
+      "constants": [
+        {
+          "name": "STATUS_BAR_AUTO",
+          "value": "\"auto\""
+        },
+        {
+          "name": "STATUS_BAR_DARK",
+          "value": "\"dark\""
+        },
+        {
+          "name": "STATUS_BAR_LIGHT",
+          "value": "\"light\""
+        }
+      ],
       "doc": "The OS window and the display under it: mode, cursor, app icon, keep-awake, the safe area, the title bar, the refresh rate, the display and the GPU.",
       "docs": {
         "display": "The display the window is on, apart from the window: its whole `width` and `height` in physical pixels and its `scale`, physical pixels per logical one. A page answers the screen the browser reports. Read from the system at the call, never recorded. Nil on Linux and on a phone, where the window does not name its display, and with no window.",
@@ -51643,7 +51667,9 @@
         "set_app_icon": "Set the application icon, the dock or taskbar one, from a PNG or an SVG in the project. `opts.plate` colours the disc a macOS dock icon sits on, white by default. Replaces `[application] icon` for the run.",
         "set_cursor_grab": "Confine the cursor to the window, for FPS-style mouse look.",
         "set_cursor_hidden": "Hide or show the mouse cursor over the window.",
-        "set_keep_awake": "Keep the screen from dimming while the game runs: a page takes a wake lock, a phone its equivalent, a desktop needs nothing.",
+        "set_keep_awake": "Keep the display from dimming or sleeping while the game runs, or let it again: a page's screen wake lock, iOS's idle timer, Android's `FLAG_KEEP_SCREEN_ON`, a Mac's display-sleep activity, Windows' `ES_DISPLAY_REQUIRED`, and on Linux the desktop's `org.freedesktop.ScreenSaver` or the XDG portal's `Inhibit`.",
+        "set_status_bar": "Say what the page under a phone's status bar looks like, so its icons contrast with it: `STATUS_BAR_LIGHT` draws dark icons, `STATUS_BAR_DARK` light ones, and `STATUS_BAR_AUTO`, the default, follows the system's dark mode. Android's navigation bar follows too. Nothing on a desktop or a page.",
+        "set_status_bar_hidden": "Hide a phone's status bar, or show it again; a swipe from the edge shows it for a moment. The safe area follows. Nothing on a desktop or a page.",
         "set_window_mode": "`windowed`, `maximized`, `fullscreen` (borderless) or `exclusive` (the monitor's largest video mode): the same choice as `[window] mode`.",
         "titlebar": "What a see-through `[window] titlebar` covers, in design pixels: its `height`, and how far the window's buttons reach in from the `left` and the `right` edge. A bar drawn there starts past them. Zero where the system draws its own bar, and in fullscreen; it moves with `on_safe_area_changed`."
       },
@@ -51657,6 +51683,8 @@
         "set_cursor_grab": "external",
         "set_cursor_hidden": "external",
         "set_keep_awake": "external",
+        "set_status_bar": "external",
+        "set_status_bar_hidden": "external",
         "set_window_mode": "external",
         "titlebar": "reads"
       },
@@ -51669,6 +51697,8 @@
         "set_cursor_grab",
         "set_cursor_hidden",
         "set_keep_awake",
+        "set_status_bar",
+        "set_status_bar_hidden",
         "set_window_mode",
         "titlebar"
       ],
@@ -51685,6 +51715,8 @@
         "set_cursor_grab": "(bool)",
         "set_cursor_hidden": "(bool)",
         "set_keep_awake": "(bool)",
+        "set_status_bar": "(str)",
+        "set_status_bar_hidden": "(bool)",
         "set_window_mode": "(str)",
         "titlebar": "() -> window::Titlebar"
       }

@@ -692,6 +692,8 @@ fn apply_window_config(app: &App, window: &Window) {
         return;
     };
     let mut config = config.borrow_mut();
+    // Every frame: an automatic bar follows the system's dark mode as it moves.
+    crate::bars::apply(window, config.status_bar, config.status_bar_hidden);
     if !config.changed {
         return;
     }

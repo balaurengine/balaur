@@ -151,6 +151,10 @@ pub use tilemap::{
 mod app_icon;
 #[cfg(feature = "window")]
 mod appearance;
+#[cfg(all(feature = "window", not(target_family = "wasm")))]
+mod awake;
+#[cfg(feature = "window")]
+mod bars;
 #[cfg(feature = "window")]
 mod bind_layout;
 #[cfg(feature = "window")]
@@ -163,6 +167,7 @@ mod display;
 mod image_api;
 #[cfg(feature = "window")]
 mod motion;
+mod status_bar;
 #[cfg(feature = "window")]
 mod titlebar;
 #[cfg(all(feature = "window", target_os = "android"))]
@@ -306,6 +311,7 @@ fn unserved_screenshot_system(eng: &Engine, _dt: f32) {
 /// buffers: it drains them itself as it draws, so [`RenderPlugin`]'s
 /// headless fallback drain stands down while this is present.
 pub use config::*;
+pub use status_bar::StatusBar;
 
 use crate::vocabulary::keys;
 use crate::vocabulary::words;

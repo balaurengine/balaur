@@ -437,6 +437,18 @@ fn a_picked_picture_answers_its_bytes_and_a_stand_in_answers_in_place_of_the_os(
     assert_eq!(field(&named[0], "type"), Some(text("image/jpeg")));
 }
 
+#[test]
+fn a_monkeys_run_answers_the_photo_picker_as_shut_without_asking_the_os() {
+    let (mut app, _) = app_with_os();
+    replay::hold_back(&app.engine);
+    start(&app, 1, DeviceCall::PickPhoto);
+    tick(&mut app);
+    let answered = events(&app);
+    assert_eq!(answered.len(), 1, "the picker still answers its waiter");
+    assert_eq!(field(&answered[0], "kind"), Some(text("cancelled")));
+    assert_eq!(field(&answered[0], "request"), Some(Value::Int(1)));
+}
+
 // The OS's answers and arrivals are recorded with the store's, so a replay
 // with no OS behind it hears the same share and the same tap.
 #[test]

@@ -26,9 +26,12 @@ pub struct WindowConfig {
     pub mode: balaur_core::project::WindowMode,
     pub cursor_grabbed: bool,
     pub cursor_hidden: bool,
-    /// Keep the screen from dimming while the game runs; a page asks the
-    /// browser for a wake lock, a desktop needs nothing.
+    /// Keep the display from dimming while the game runs.
     pub keep_awake: bool,
+    /// What the page under a phone's status bar looks like, so its icons
+    /// contrast with it.
+    pub status_bar: crate::status_bar::StatusBar,
+    pub status_bar_hidden: bool,
     pub changed: bool,
     /// The mode last put on the window; it opens windowed. Only a change of
     /// mode touches maximize and fullscreen, so a cursor grab does not undo a

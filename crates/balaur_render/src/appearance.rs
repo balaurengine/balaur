@@ -147,6 +147,13 @@ pub fn keep_android_app(app: &kiss3d::winit::platform::android::activity::Androi
     let _ = ANDROID_APP.set(app.clone());
 }
 
+/// The activity handle `android_main` was given, once kept.
+#[cfg(target_os = "android")]
+pub(crate) fn android_app()
+-> Option<&'static kiss3d::winit::platform::android::activity::AndroidApp> {
+    ANDROID_APP.get()
+}
+
 /// The Java `Activity` the kept handle holds, as the raw JNI reference
 /// android-activity owns: valid while the handle is, which is the process.
 /// `ndk-context` holds the `Application` instead, which shows no UI.

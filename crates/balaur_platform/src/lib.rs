@@ -85,7 +85,10 @@ mod vocabulary;
 mod web;
 
 #[cfg(target_os = "android")]
-pub use android::{capability_available, keep_activity, shim, start_capability, with_activity};
+pub use android::{
+    capability_available, font_scale, keep_activity, listen_insets, set_system_bars, shim,
+    start_capability, with_activity,
+};
 
 pub use device::{DEVICE, DeviceBackend, DeviceCall, Haptic, Power, Thermal, set_device};
 pub use native::start_natively;
@@ -640,6 +643,16 @@ impl PlatformState {
                 if let Some(answer) = answer {
                     let _ = report.send(PlatformEvent::from_answer(id, answer));
                 }
+            });
+            return;
+        }
+        // The file dialog would leave the window; a monkey's run gets the
+        // answer a player who shut it gets.
+        if matches!(call, Outward::Device(DeviceCall::PickPhoto))
+            && balaur_core::replay::held_back(eng, call.name())
+        {
+            io.start(eng, |report| {
+                let _ = report.send(PlatformEvent::Cancelled { request: id });
             });
             return;
         }

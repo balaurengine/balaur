@@ -141,6 +141,7 @@ graph TD
   balaur_render --> balaur_core
   balaur_render --> balaur_geometry
   balaur_render --> balaur_input
+  balaur_render --> balaur_platform
   balaur_render --> balaur_plugin
   balaur_render --> balaur_script
   balaur_render --> balaur_text

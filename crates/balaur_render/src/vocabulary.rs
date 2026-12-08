@@ -167,6 +167,12 @@ pub(crate) mod words {
     #[allow(dead_code, reason = "read only behind the aseprite feature")]
     pub(crate) const PINGPONG: &str = "pingpong";
 
+    /// The page under a phone's status bar, so its icons contrast with it.
+    pub(crate) mod status_bar {
+        pub(crate) use super::{AUTO, LIGHT};
+        pub(crate) const DARK: &str = "dark";
+    }
+
     pub(crate) mod options {
         pub(crate) const HOLES: &str = "holes";
         pub(crate) const PIXELS_PER_UNIT: &str = "pixels_per_unit";

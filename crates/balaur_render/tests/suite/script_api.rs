@@ -760,6 +760,38 @@ window::set_keep_awake(true);"#);
     );
 }
 
+#[test]
+fn the_window_takes_the_status_bar_a_script_asks_for() {
+    use balaur_render::StatusBar;
+    let (app, errors) = run(r#"window::set_status_bar(window::STATUS_BAR_DARK);
+window::set_status_bar_hidden(true);"#);
+    assert!(errors.is_empty(), "{errors:#?}");
+    let config = app.engine.resource::<balaur_render::WindowConfig>();
+    let config = config.borrow();
+    assert_eq!(config.status_bar, StatusBar::Dark);
+    assert!(config.status_bar_hidden);
+    let (app, errors) = run(r#"window::set_status_bar(window::STATUS_BAR_LIGHT);"#);
+    assert!(errors.is_empty(), "{errors:#?}");
+    let config = app.engine.resource::<balaur_render::WindowConfig>();
+    assert_eq!(config.borrow().status_bar, StatusBar::Light);
+    assert!(!config.borrow().status_bar_hidden);
+    let (_app, errors) = run(r#"window::set_status_bar("blue");"#);
+    assert!(
+        errors
+            .iter()
+            .any(|e| e.contains("no status bar page 'blue'")),
+        "{errors:#?}"
+    );
+}
+
+#[test]
+fn a_window_opens_with_the_status_bar_following_the_system() {
+    assert_eq!(
+        balaur_render::WindowConfig::default().status_bar,
+        balaur_render::StatusBar::Auto
+    );
+}
+
 // The insets and the rate are what the device reported, read in the frame
 // after the report.
 #[test]

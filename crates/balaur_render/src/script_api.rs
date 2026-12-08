@@ -397,7 +397,7 @@ fn install_window_api(m: &mut Module<Engine>) {
         (SET_WINDOW_MODE, &[], "(mode: string)", "`windowed`, `maximized`, `fullscreen` (borderless) or `exclusive` (the monitor's largest video mode): the same choice as `[window] mode`."),
         (SET_CURSOR_GRAB, &[], "", "Confine the cursor to the window, for FPS-style mouse look."),
         (SET_CURSOR_HIDDEN, &[], "", "Hide or show the mouse cursor over the window."),
-        (SET_KEEP_AWAKE, &[], "(on: bool)", "Keep the screen from dimming while the game runs: a page takes a wake lock, a phone its equivalent, a desktop needs nothing."),
+        (SET_KEEP_AWAKE, &[], "(on: bool)", "Keep the display from dimming or sleeping while the game runs, or let it again: a page's screen wake lock, iOS's idle timer, Android's `FLAG_KEEP_SCREEN_ON`, a Mac's display-sleep activity, Windows' `ES_DISPLAY_REQUIRED`, and on Linux the desktop's `org.freedesktop.ScreenSaver` or the XDG portal's `Inhibit`."),
         (SAFE_AREA, &[], "() -> SafeArea", "The display's insets in pixels, `{ left, top, right, bottom }`: what a notch or a home bar covers, read once per frame and recorded. Zero on a desktop."),
         (TITLEBAR, &[], "() -> Titlebar", "What a see-through `[window] titlebar` covers, in design pixels: its `height`, and how far the window's buttons reach in from the `left` and the `right` edge. A bar drawn there starts past them. Zero where the system draws its own bar, and in fullscreen; it moves with `on_safe_area_changed`."),
         (REFRESH_RATE, &[], "() -> float", "Frames per second the display refreshes at, as measured over the last frames; 60 with no window."),
@@ -481,6 +481,7 @@ fn install_window_api(m: &mut Module<Engine>) {
     })
     .effect(Effect::External);
     install_window_insets(m);
+    crate::status_bar::install(m);
 }
 
 /// `render.safe_area` and `titlebar`: where the window's chrome and notches sit.

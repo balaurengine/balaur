@@ -18,8 +18,12 @@ the background runs no fixed step and holds its sounds until it comes back
    (`crates/balaur_platform/src/device.rs`) holds the motor, the share sheet,
    the photo picker (`pick_photo`, with `image.encode` to shrink it) and the
    review prompt; `secrets.*` keeps a token in the Keychain or behind an
-   Android Keystore key. The picker and the secrets are tested through
-   stand-ins and the file store only. Still to add behind it: the camera,
+   Android Keystore key. `window::set_keep_awake` holds the display on
+   through iOS's idle timer and Android's `FLAG_KEEP_SCREEN_ON`, and
+   `window::set_status_bar` and `set_status_bar_hidden` set the bar's icons
+   for the page under it and hide it. The picker and the secrets are tested
+   through stand-ins and the file store only; the display and the bar are
+   only compiled. Still to add behind it: the camera,
    geolocation and biometrics, `navigator.share` on a page, and an exact
    iPhone buzz through Core Haptics. Done: a game on a phone reads its
    position, picks a photo and keeps a secret across a restart, and a page
