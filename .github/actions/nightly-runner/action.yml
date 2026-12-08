@@ -1,8 +1,8 @@
 name: Ready a nightly job
 description: >-
-  Installs what the editor links and Mesa's software Vulkan (lavapipe), which
-  wgpu draws on where a runner has no GPU, and puts the build job's binary in
-  bin/balaur.
+  Installs the published `nightly` editor, what it links and Mesa's software
+  Vulkan (lavapipe), which wgpu draws on where a runner has no GPU, and moves
+  the checkout to the commit that editor was built from.
 
 inputs:
   ffmpeg:
@@ -24,9 +24,15 @@ runs:
           libasound2t64 libudev1 libx11-6 libxcursor1 libxrandr2 libxi6 \
           libxkbcommon0 libxkbcommon-x11-0 libwayland-client0 \
           libvulkan1 mesa-vulkan-drivers fonts-noto-core $extra
-    - uses: actions/download-artifact@v8
+    - id: setup
+      uses: ./.github/actions/setup
       with:
-        name: balaur-nightly
-        path: bin
+        version: nightly
+    # The scripts, examples and editor project the release was built with, so
+    # a run never mixes one commit's binary with another's sources.
     - shell: bash
-      run: chmod +x bin/balaur
+      run: |
+        set -euo pipefail
+        git fetch --depth=1 origin +refs/tags/nightly:refs/tags/nightly
+        git checkout --detach nightly
+        echo "BALAUR_BIN=${{ steps.setup.outputs.install }}/balaur" >>"$GITHUB_ENV"

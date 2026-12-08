@@ -15,7 +15,7 @@ latest commit's run finishes.
 | `docs.yml` | rustdoc, and `docs/generated/` against a booted engine |
 | `test.yml` | the tests, the live Gamend suites, the determinism traces, the reproducible build |
 | `fuzz.yml` | each night on main: every target in `fuzz/`, two hours each |
-| `nightly.yml` | each night on main, on Mesa's software Vulkan: the monkey in the editor on `interface`, `hello` and `objects` (two seeds, its memory kept from night to night), `scripts/e2e.sh` and `scripts/soak.sh`, each under a job time limit |
+| `nightly.yml` | each night, on the published `nightly` release build and Mesa's software Vulkan: the monkey in the editor on `interface`, `hello` and `objects` (two seeds, its memory kept from night to night), `scripts/e2e.sh` and `scripts/soak.sh`, each under a job time limit |
 | `build.yml` | every platform's build, templates, exports and signing check |
 | `container.yml`, `container-signer.yml` | the engine's and the signing toolchain's container images (`docker/README.md`) |
 

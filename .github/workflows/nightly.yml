@@ -1,7 +1,7 @@
 name: Nightly
 
-# The runs too long for a push, each night on main: the monkey, the end to end
-# pass and the soak. Linux has no GPU here, so wgpu draws on Mesa's lavapipe.
+# The runs too long for a push, each night, on the published `nightly` release
+# (main's last green build): the monkey, the end to end pass and the soak.
 on:
   schedule:
     - cron: "0 3 * * *"
@@ -11,35 +11,10 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  # One editor build for every job below, as the binary they all run.
-  build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v7
-      - name: Linux build deps
-        run: |
-          sudo rm -f /etc/apt/sources.list.d/*{google,microsoft}*
-          sudo apt-get update
-          sudo apt-get install -y \
-            libasound2-dev libudev-dev \
-            libx11-dev libxcursor-dev libxrandr-dev libxi-dev \
-            libxkbcommon-dev libwayland-dev lld
-      - uses: Swatinem/rust-cache@v2
-        with:
-          cache-on-failure: true
-      - run: cargo editor
-      - uses: actions/upload-artifact@v7
-        with:
-          name: balaur-nightly
-          path: target/debug/balaur
-          retention-days: 2
-
   # Random presses in the editor on three examples, two seeds each. What it
   # pressed carries over from night to night, so each run goes further.
   monkey:
     name: monkey · ${{ matrix.example }}
-    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
@@ -47,7 +22,6 @@ jobs:
       matrix:
         example: [interface, hello, objects]
     env:
-      BALAUR_BIN: ${{ github.workspace }}/bin/balaur
       BALAUR_MONKEY_SEEDS: "1 2"
       BALAUR_MONKEY_FRAMES: "2500"
       BALAUR_MONKEY_SECONDS: "1800"
@@ -86,15 +60,13 @@ jobs:
           retention-days: 7
 
   e2e:
-    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 120
-    env:
-      BALAUR_BIN: ${{ github.workspace }}/bin/balaur
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/nightly-runner
-      - run: scripts/e2e.sh target/e2e
+      # e2e.sh runs a copy of the binary, away from the editor project beside it.
+      - run: BALAUR_EDITOR="$PWD/editor" scripts/e2e.sh target/e2e
       - name: Its output
         if: failure()
         uses: actions/upload-artifact@v7
@@ -105,11 +77,8 @@ jobs:
 
   # Headless, so it needs no GPU: memory that grows over a long run.
   soak:
-    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    env:
-      BALAUR_BIN: ${{ github.workspace }}/bin/balaur
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/nightly-runner
