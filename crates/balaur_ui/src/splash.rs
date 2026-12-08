@@ -10,14 +10,35 @@ use crate::vocabulary::tokens as t;
 /// The loading bar's thickness, in design pixels.
 const HEIGHT: f32 = 4.0;
 
-/// Draw the splash while its seconds last. Engine time, so a replay shows
-/// it for exactly as long as the recording did.
-pub(crate) fn draw(eng: &Engine, ctx: &egui::Context) {
-    let seconds = balaur_core::settings::get(eng, "application/splash_seconds")
+/// The ground the splash is drawn on, for a host to fill its window with
+/// before the first frame: `None` for a project with no splash.
+#[must_use]
+pub fn ground(eng: &Engine) -> Option<Color32> {
+    let named = balaur_core::settings::get(eng, "application/splash")
+        .as_ref()
+        .and_then(toml::Value::as_str)
+        .is_some_and(|path| !path.is_empty());
+    named.then(|| crate::theme::ground(eng))
+}
+
+/// A number `[application]` holds, never under zero.
+fn number(eng: &Engine, key: &str) -> f32 {
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "a size or a few seconds, which an f32 holds"
+    )]
+    let value = balaur_core::settings::get(eng, key)
         .as_ref()
         .and_then(balaur_core::components::as_f64)
         .unwrap_or_default()
-        .max(0.0);
+        .max(0.0) as f32;
+    value
+}
+
+/// Draw the splash while its seconds last. Engine time, so a replay shows
+/// it for exactly as long as the recording did.
+pub(crate) fn draw(eng: &Engine, ctx: &egui::Context) {
+    let seconds = f64::from(number(eng, "application/splash_seconds"));
     let loading = eng
         .try_resource::<crate::Loading>()
         .map(|l| l.borrow().clone());
@@ -51,15 +72,24 @@ pub(crate) fn draw(eng: &Engine, ctx: &egui::Context) {
         ctx,
         egui::LayerId::new(egui::Order::Tooltip, egui::Id::unique("balaur-splash")),
     );
-    painter.fill(rect, 0.0, Color32::BLACK);
+    // The theme's ground, which is what each launch screen an export writes
+    // fills with: the system's screen gives way to this one unseen.
+    painter.fill(rect, 0.0, crate::theme::color(t::BG_APP));
     let Ok(texture) = crate::images::texture_of(eng, ctx, &path) else {
         return;
     };
-    // Fit inside the screen, keeping the picture's aspect.
+    // `splash_size` across the longer side, else the picture's own pixels;
+    // either inside the screen, keeping the picture's aspect.
     let native = crate::images::native_size(eng, &path, &texture);
+    let across = number(eng, "application/splash_size");
+    let wanted = if across > 0.0 {
+        across / native.x.max(native.y)
+    } else {
+        1.0
+    };
     let scale = (rect.width() / native.x)
         .min(rect.height() / native.y)
-        .min(1.0);
+        .min(wanted);
     let size = native * scale;
     let min = rect.center() - size / 2.0;
     painter.picture(

@@ -203,19 +203,28 @@ pub(crate) fn wear(eng: &Engine, ctx: &egui::Context) {
     if config.borrow().worn_theme == wanted {
         return;
     }
-    let tokens = if wanted.is_empty() {
-        ThemeTokens::default()
-    } else {
-        match balaur_core::assets::definition(eng, &wanted) {
-            Ok(doc) => ThemeTokens::from_doc(&doc),
-            Err(why) => {
-                tracing::warn!("theme '{wanted}': {why:#}");
-                ThemeTokens::default()
-            }
-        }
-    };
-    apply(&tokens, ctx);
+    apply(&tokens(eng, &wanted), ctx);
     config.borrow_mut().worn_theme = wanted;
+}
+
+/// The tokens of the theme `reference` names; the engine's own for none.
+fn tokens(eng: &Engine, reference: &str) -> ThemeTokens {
+    if reference.is_empty() {
+        return ThemeTokens::default();
+    }
+    match balaur_core::assets::definition(eng, reference) {
+        Ok(doc) => ThemeTokens::from_doc(&doc),
+        Err(why) => {
+            tracing::warn!("theme '{reference}': {why:#}");
+            ThemeTokens::default()
+        }
+    }
+}
+
+/// `bg_app` of the theme egui's controls should be in now, read before any
+/// pass has worn it: what a host fills its window with before the first frame.
+pub(crate) fn ground(eng: &Engine) -> Color32 {
+    tokens(eng, &for_controls(eng)).color(crate::vocabulary::tokens::BG_APP, Color32::GRAY)
 }
 
 #[cfg(test)]

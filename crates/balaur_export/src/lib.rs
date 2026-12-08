@@ -23,6 +23,7 @@ mod config;
 mod extensions;
 mod fits;
 mod icon;
+mod launch;
 mod macho;
 mod native;
 mod plist;

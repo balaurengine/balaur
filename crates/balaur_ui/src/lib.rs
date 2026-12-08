@@ -41,6 +41,7 @@ pub use access::{
 pub use loading::Loading;
 pub use pacing::{NextFrame, Pacing, honour_lazy, next_frame, wants_pass};
 pub use routing::{pointer_is_ui, takes_point};
+pub use splash::ground as splash_ground;
 pub use theme::ThemeTokens;
 pub use touch::draw_touch_controls;
 pub use widget::input::{
@@ -560,7 +561,11 @@ fn pass(eng: &Engine, ctx: &egui::Context) {
             ctx.request_discard("fonts installed");
             drop(state);
             // The one thing this frame can still show: a splash is a picture
-            // and a bar, and neither needs a font bound to paint.
+            // and a bar, and neither needs a font bound to paint. On the
+            // theme's ground, so the theme is worn for it.
+            if eng.try_resource::<UiConfig>().is_some() {
+                theme::wear(eng, ctx);
+            }
             splash::draw(eng, ctx);
             return;
         }

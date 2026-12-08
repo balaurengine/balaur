@@ -1813,7 +1813,7 @@ Starts as authored. Ends when the component is removed.
 
 ### Splash
 
-The `[application] splash` picture draws over everything while its seconds last or a load holds it. It has no variable and is derived on each pass.
+The `[application] splash` picture draws over everything, centred on the theme's `bg_app` at `splash_size` across, while its seconds last or a load holds it. It draws on the pass that binds the fonts too, so it is the first frame. It has no variable and is derived on each pass. An export writes the same picture and ground as iOS's and Android's launch screens (`crates/balaur_export/src/launch.rs`), and on iOS the window is filled with the ground before its first frame (`crates/balaur_render/src/launch_ground.rs`).
 
 Source: `crates/balaur_ui/src/splash.rs` and `crates/balaur_ui/src/loading.rs`, `draw` and `Loading`.
 

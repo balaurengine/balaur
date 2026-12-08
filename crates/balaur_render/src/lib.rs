@@ -166,6 +166,8 @@ mod device;
 mod display;
 mod image_api;
 #[cfg(feature = "window")]
+mod launch_ground;
+#[cfg(feature = "window")]
 mod motion;
 mod status_bar;
 #[cfg(feature = "window")]

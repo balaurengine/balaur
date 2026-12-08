@@ -785,7 +785,10 @@ impl AppleConfig {
     ) -> Result<String> {
         let mut own = String::new();
         own.push_str("  <key>LSRequiresIPhoneOS</key><true/>\n");
-        own.push_str("  <key>UILaunchScreen</key><dict/>\n");
+        // The launch screen the icon's catalog names, else the system's plain one.
+        if !icon_keys.contains("<key>UILaunchScreen</key>") {
+            own.push_str("  <key>UILaunchScreen</key><dict/>\n");
+        }
         string_key(&mut own, store::MINIMUM_OS, &self.min_ios);
         // A project naming a key itself keeps its own: it may want an order
         // or a set the settings here cannot say.

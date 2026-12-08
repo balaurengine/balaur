@@ -6,6 +6,7 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use crate::launch::Launch;
 use crate::vocabulary::keys;
 use crate::vocabulary::words;
 use anyhow::{Context, Result, bail};
@@ -37,6 +38,9 @@ pub(crate) struct Icons {
     monochrome: Option<RgbaImage>,
     /// `[application] name`, which a desktop entry and a web manifest show.
     title: Option<String>,
+    /// `[application] splash` as a phone's launch screen, which shows the
+    /// icon's tap through to the game's first frame.
+    launch: Option<Launch>,
 }
 
 impl Icons {
@@ -67,7 +71,13 @@ impl Icons {
                 .map(|p| read(ICON_MONOCHROME, &p))
                 .transpose()?,
             title,
+            launch: Launch::load(project, manifest)?,
         }))
+    }
+
+    /// The launch screen `[application] splash` names, if it names one.
+    pub(crate) const fn launch(&self) -> Option<&Launch> {
+        self.launch.as_ref()
     }
 
     /// Balaur's mark alone, for a project whose `[application]` names no icon.
@@ -85,6 +95,7 @@ impl Icons {
             dark: None,
             monochrome: None,
             title: None,
+            launch: None,
         })
     }
 
@@ -100,6 +111,7 @@ impl Icons {
             dark,
             monochrome,
             title: None,
+            launch: None,
         }
     }
 
@@ -270,8 +282,17 @@ impl Icons {
         } else {
             Catalog::Ios
         };
-        if let Some(catalog) = self.compile_catalog(app, app, platform, minimum) {
+        if let Some(mut catalog) = self.compile_catalog(app, app, platform, minimum) {
+            if self.launch.is_some() {
+                catalog.push_str(&Launch::plist_keys());
+            }
             return Ok(catalog);
+        }
+        if self.launch.is_some() {
+            tracing::warn!(
+                "[application] splash: no launch screen, which iOS reads only from an asset \
+                 catalog, and no actool ran to compile one"
+            );
         }
         for (file, size) in [
             ("AppIcon60x60@2x.png", 120),
@@ -361,6 +382,9 @@ impl Icons {
         .into_iter()
         .flatten()
         .collect();
+        if let (Some(launch), Catalog::Ios | Catalog::IosSimulator) = (&self.launch, catalog) {
+            launch.write_catalog(&assets)?;
+        }
         let mut images = Vec::new();
         for (suffix, picture, appearance) in forms {
             let look = if appearance.is_empty() {
@@ -648,7 +672,7 @@ fn resized(picture: &RgbaImage, side: u32) -> RgbaImage {
         .into_rgba8()
 }
 
-fn encode(picture: &RgbaImage) -> Vec<u8> {
+pub(crate) fn encode(picture: &RgbaImage) -> Vec<u8> {
     let mut out = Vec::new();
     // Writing to a Vec fails only if the image and its size disagree, which
     // they cannot: both come from the same buffer.
@@ -661,7 +685,7 @@ fn encode(picture: &RgbaImage) -> Vec<u8> {
     out
 }
 
-fn write(path: &Path, bytes: &[u8]) -> Result<()> {
+pub(crate) fn write(path: &Path, bytes: &[u8]) -> Result<()> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }

@@ -52196,7 +52196,7 @@
       "spec": {
         "applies": "restart",
         "default": "",
-        "help": "A project-relative picture shown over the first frames, on every target. Empty shows none.",
+        "help": "A project-relative picture shown centred on the theme's `bg_app` over the first frames, on every target. An export writes it as the platform's own launch screen too (iOS, Android), so the system's screen and the game's first frame show the picture in the same place. Empty shows none.",
         "host": true,
         "order": 6,
         "type": "string"
@@ -52218,6 +52218,21 @@
       }
     },
     {
+      "host": true,
+      "path": "application/splash_size",
+      "scope": "project",
+      "spec": {
+        "applies": "restart",
+        "default": 0.0,
+        "help": "The splash picture's longer side, in design pixels, on every target and in each launch screen: `96` for a logo. 0 draws it at its own pixels, shrunk to fit the screen.",
+        "host": true,
+        "max": 1024.0,
+        "min": 0.0,
+        "order": 8,
+        "type": "float"
+      }
+    },
+    {
       "host": false,
       "path": "application/ignore",
       "scope": "project",
@@ -52229,7 +52244,7 @@
           "default": "",
           "type": "string"
         },
-        "order": 8,
+        "order": 9,
         "type": "list"
       }
     },
@@ -52242,7 +52257,7 @@
         "default": "",
         "help": "A project-relative square picture, a PNG or an SVG, that every export writes as that platform's app icon, and the window shows while the game runs. 1024 pixels is what a store asks for. Empty: an iOS, Android or macOS app shows Balaur's.",
         "host": true,
-        "order": 9,
+        "order": 10,
         "type": "string"
       }
     },
@@ -52255,7 +52270,7 @@
         "default": "",
         "help": "The icon's form for a dark system: the dark appearance on iOS and macOS, the favicon a dark browser shows, and the window icon while `dark_mode()` is true.",
         "host": true,
-        "order": 10,
+        "order": 11,
         "type": "string"
       }
     },
@@ -52268,7 +52283,7 @@
         "default": "",
         "help": "A single-colour form, white on transparency, that iOS and macOS tint and Android 13 draws in the themed launcher.",
         "host": true,
-        "order": 11,
+        "order": 12,
         "type": "string"
       }
     },

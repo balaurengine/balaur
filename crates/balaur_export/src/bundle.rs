@@ -186,6 +186,10 @@ pub(crate) fn export_bundle(
         if let Some(icons) = icons {
             icons.write_android(&output)?;
             xml = crate::android::name_icon(&xml);
+            if let Some(launch) = icons.launch() {
+                launch.write_android(&output)?;
+                xml = crate::launch::name_style(&xml)?;
+            }
         }
         balaur::whole::write_cached(&path, xml)
             .with_context(|| format!("writing {}", path.display()))?;

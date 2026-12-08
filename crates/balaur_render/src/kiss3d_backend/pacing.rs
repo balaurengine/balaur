@@ -27,6 +27,7 @@ pub(super) async fn open_window(
     let mut window =
         Window::new_with_setup(title, window_settings.width, window_settings.height, setup).await;
     boot_cost::note_window_opened(&phase);
+    crate::launch_ground::fill(app);
     crate::titlebar::apply(window_settings.titlebar);
     // A lazy UI builds no widgets on an idle frame, so the last pass's shapes
     // have to be drawn again. kiss3d stopped doing that by default.
