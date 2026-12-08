@@ -28,6 +28,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "accesskit_android"
+version = "0.10.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ad26b08e8e407a76aa8c80f23fcbfba890b83d22596e274989937589149082ec"
+dependencies = [
+ "accesskit",
+ "accesskit_consumer",
+ "jni",
+ "log",
+]
+
+[[package]]
 name = "accesskit_atspi_common"
 version = "0.21.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1323,6 +1335,7 @@ dependencies = [
  "balaur_core",
  "balaur_geometry",
  "balaur_input",
+ "balaur_platform",
  "balaur_plugin",
  "balaur_script",
  "balaur_text",
@@ -1350,6 +1363,8 @@ dependencies = [
  "wasm-bindgen-futures",
  "web-sys",
  "wesl 0.6.0",
+ "windows-sys 0.101.0",
+ "zbus",
 ]
 
 [[package]]
@@ -3956,8 +3971,9 @@ dependencies = [
 [[package]]
 name = "kiss3d"
 version = "0.47.0"
-source = "git+https://github.com/Ughuuu/kiss3d.git?branch=balaur-wrapped-surface#75a84d87fbc34f19431162014def084b0a99c949"
+source = "git+https://github.com/Ughuuu/kiss3d.git?branch=balaur-wrapped-surface#f59ddd33b58c0837836448133e58862dc9a684f1"
 dependencies = [
+ "accesskit_android",
  "accesskit_ios 0.2.2",
  "accesskit_winit",
  "android-activity",
@@ -3994,7 +4010,7 @@ dependencies = [
 [[package]]
 name = "kiss3d-macro"
 version = "0.36.1"
-source = "git+https://github.com/Ughuuu/kiss3d.git?branch=balaur-wrapped-surface#75a84d87fbc34f19431162014def084b0a99c949"
+source = "git+https://github.com/Ughuuu/kiss3d.git?branch=balaur-wrapped-surface#f59ddd33b58c0837836448133e58862dc9a684f1"
 dependencies = [
  "proc-macro2",
  "quote",

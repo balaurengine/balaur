@@ -110,7 +110,12 @@ fn shot() -> image::RgbaImage {
 fn gilded(channel: u8, gold: f32) -> u8 {
     let linear = balaur_render::film::linear;
     let mixed = linear(f32::from(channel) / 255.0) * (1.0 - GOLD[3]) + linear(gold) * GOLD[3];
-    (balaur_core::libm::powf(mixed, 1.0 / 2.2) * 255.0).round() as u8
+    let encoded = if mixed <= 0.003_130_8 {
+        mixed * 12.92
+    } else {
+        1.055 * balaur_core::libm::powf(mixed, 1.0 / 2.4) - 0.055
+    };
+    (encoded * 255.0).round() as u8
 }
 
 /// Two steps either way, and six at the dark end, where the film's resolve

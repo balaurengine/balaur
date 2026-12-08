@@ -4,15 +4,19 @@
 //! `#3c4753` is (60, 71, 83). The film holds linear light and its resolve
 //! encodes it once, so each authored colour is decoded here on its way in.
 
-/// The power the fork's resolve encodes the film with (`tonemap_ops.wgsl`).
-/// Its exact inverse, so a colour comes back as the byte it was written as.
-const ENCODE_POWER: f32 = 2.2;
-
-/// One authored channel as linear light. Past one it keeps climbing, so a
-/// colour written bright enough to bloom still is.
+/// One authored channel as linear light, by the sRGB curve: the one the
+/// fork's resolve encodes the film with (`tonemap_ops.wgsl`) and a sampler
+/// decodes an `*Srgb` texture by, so a colour and a texel both come back as
+/// the byte they were written as. Past one it keeps climbing, so a colour
+/// written bright enough to bloom still is.
 #[must_use]
 pub fn linear(channel: f32) -> f32 {
-    libm::powf(channel.max(0.0), ENCODE_POWER)
+    let channel = channel.max(0.0);
+    if channel <= 0.040_45 {
+        channel / 12.92
+    } else {
+        libm::powf((channel + 0.055) / 1.055, 2.4)
+    }
 }
 
 /// An authored colour as linear light.
@@ -46,9 +50,32 @@ mod tests {
     use super::{linear, rgba};
 
     /// The byte the fork's resolve writes for a linear channel, spelled as
-    /// `apply_tonemap` spells it.
+    /// `apply_tonemap`'s `tm_srgb_encode` spells it.
     fn resolved(channel: f32) -> u8 {
-        (libm::powf(channel, 1.0 / 2.2) * 255.0).round() as u8
+        let encoded = if channel <= 0.003_130_8 {
+            channel * 12.92
+        } else {
+            1.055 * libm::powf(channel, 1.0 / 2.4) - 0.055
+        };
+        (encoded * 255.0).round() as u8
+    }
+
+    /// What a sampler hands the shader for a byte of an `*Srgb` texture,
+    /// per the sRGB curve wgpu decodes by.
+    fn sampled(byte: u8) -> f32 {
+        let c = f32::from(byte) / 255.0;
+        if c <= 0.040_45 {
+            c / 12.92
+        } else {
+            libm::powf((c + 0.055) / 1.055, 2.4)
+        }
+    }
+
+    #[test]
+    fn every_texel_comes_back_from_the_film_as_the_byte_it_holds() {
+        for held in 0..=255u8 {
+            assert_eq!(resolved(sampled(held)), held, "texel {held}");
+        }
     }
 
     #[test]

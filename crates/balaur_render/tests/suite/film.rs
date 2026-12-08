@@ -116,3 +116,131 @@ fn an_authored_colour_is_the_pixel_a_shot_holds() {
     let background = BACKGROUND.map(|channel| (channel * 255.0).round() as u8);
     assert_pixel(&picture, 6, background, "the background a script set");
 }
+
+/// A sprite of one grey texel's worth beside a sprite whose material paints a
+/// hex `[params]` colour: each 64 pixels wide under a camera at 100 pixels to
+/// the unit, so the left half of the frame is the texture and the right half
+/// the param.
+const SPRITES: &str = r##"
+[[nodes]]
+id = "n_root"
+name = "Root"
+
+[[nodes]]
+id = "n_camera"
+name = "Camera"
+parent = "n_root"
+
+[nodes.camera2d]
+pixels_per_unit = 100.0
+hidpi = false
+
+[[nodes]]
+id = "n_texel"
+name = "Texel"
+parent = "n_root"
+
+[nodes.transform]
+position = [-0.32, 0.0, 0.0]
+
+[nodes.sprite]
+texture = "art/grey.png"
+pixels_per_unit = 100
+
+[[nodes]]
+id = "n_param"
+name = "Param"
+parent = "n_root"
+
+[nodes.transform]
+position = [0.32, 0.0, 0.0]
+
+[nodes.sprite]
+texture = "art/grey.png"
+material = "materials/paint.toml"
+pixels_per_unit = 100
+"##;
+
+/// A shader that draws nothing but its param.
+const PAINT_SHADER: &str = r"
+import package::sprite::{VertexInput, VertexOutput, vertex};
+
+struct Params { paint: vec4<f32> }
+@group(3) @binding(0) var<uniform> params: Params;
+
+@vertex fn vs_main(in: VertexInput) -> VertexOutput {
+    return vertex(in);
+}
+
+@fragment fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+    return params.paint;
+}
+";
+
+const TEXEL: u8 = 60;
+const PAINT: [u8; 3] = [0x3c, 0x80, 0xc8];
+const SPRITE_SIDE: u32 = 128;
+
+/// The window at the sixth frame of `SPRITES`.
+fn sprites_shot() -> image::RgbaImage {
+    let dir = tempfile::tempdir().unwrap();
+    let write = |name: &str, bytes: &[u8]| {
+        let path = dir.path().join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, bytes).unwrap();
+    };
+    write(
+        "project.toml",
+        b"[application]\nname = \"film\"\nmain_scene = \"scenes/main.toml\"\n",
+    );
+    write("scenes/main.toml", SPRITES.as_bytes());
+    let grey = image::RgbaImage::from_pixel(64, 64, image::Rgba([TEXEL, TEXEL, TEXEL, 255]));
+    let mut png = Vec::new();
+    grey.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .unwrap();
+    write("art/grey.png", &png);
+    write("shaders/paint.wesl", PAINT_SHADER.as_bytes());
+    let [r, g, b] = PAINT;
+    write(
+        "materials/paint.toml",
+        format!(
+            "type = \"material\"\nshader = \"shaders/paint.wesl\"\n\n[params]\npaint = \"#{r:02x}{g:02x}{b:02x}\"\n"
+        )
+        .as_bytes(),
+    );
+    let mut config = AppConfig::dev(dir.path().to_string_lossy().as_ref());
+    config.watch = false;
+    let mut app = standard_app(config).unwrap();
+    app.load_project().unwrap();
+    let path = dir.path().join("sprites.png");
+    let shot = path.clone();
+    let mut frame = 0u64;
+    app.add_system(Stage::Last, move |eng, _| {
+        frame += 1;
+        if frame == 6 {
+            balaur_render::request_screenshot(eng, shot.clone());
+        }
+        if frame == 8 {
+            eng.request_quit();
+        }
+    });
+    balaur_render::kiss3d_backend::run_offscreen(app, "film", SPRITE_SIDE, SPRITE_SIDE).unwrap();
+    image::open(&path).unwrap().to_rgba8()
+}
+
+#[test]
+fn a_texel_and_a_hex_param_come_back_as_the_bytes_they_hold() {
+    if !gpu_present() {
+        return;
+    }
+    let picture = sprites_shot();
+    let middle = SPRITE_SIDE / 2;
+    for (x, wanted, what) in [
+        (middle / 2, [TEXEL; 3], "a texel of 60"),
+        (middle + middle / 2, PAINT, "a `[params]` colour"),
+    ] {
+        let got = picture.get_pixel(x, middle).0;
+        let near = (0..3).all(|c| got[c].abs_diff(wanted[c]) <= 1);
+        assert!(near, "{what}: wanted {wanted:?}, the picture holds {got:?}");
+    }
+}

@@ -375,7 +375,13 @@ pub fn parse(value: &toml::Value) -> Result<Material3d> {
     let mut params = Vec::new();
     if let Some(table) = value.get("params").and_then(toml::Value::as_table) {
         for (name, value) in table {
-            params.push((name.clone(), parse_param(name, value)?));
+            let param = match parse_param(name, value)? {
+                // A hex colour is an authored colour, decoded on its way to
+                // the film as every other is; a list of numbers is numbers.
+                Param::Vec4(rgba) if value.is_str() => Param::Vec4(crate::film::rgba(rgba)),
+                param => param,
+            };
+            params.push((name.clone(), param));
         }
     }
     Ok(Material3d {
@@ -602,7 +608,11 @@ mod tests {
         let by_name = |n: &str| m.params.iter().find(|(k, _)| k == n).unwrap().1.clone();
         assert_eq!(by_name("speed"), Param::Float(0.5));
         assert_eq!(by_name("offset"), Param::Vec2([1.0, 2.0]));
-        assert_eq!(by_name("tint"), Param::Vec4([1.0, 128.0 / 255.0, 0.0, 1.0]));
+        assert_eq!(
+            by_name("tint"),
+            Param::Vec4(crate::film::rgba([1.0, 128.0 / 255.0, 0.0, 1.0])),
+            "a hex colour reaches the shader as light, as every authored colour does"
+        );
     }
 
     #[test]

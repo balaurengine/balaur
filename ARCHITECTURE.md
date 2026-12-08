@@ -1331,7 +1331,8 @@ write. It walks widgets in scene order and wraps.
   and its `placement` says where it opens.
 - While a screen reader listens, each pass builds an AccessKit tree of the
   drawn widgets (`balaur_ui::access`). The kiss3d fork holds the adapter, on
-  every platform but the web and Android.
+  every platform but the web; on Android it is the accessibility delegate
+  of the view `NativeActivity` draws into.
 - egui paints and hit-tests. Every shape goes through `widget/paint.rs`,
   which the `epaint-outside-paint` house lint holds; egui keeps scrolling,
   popups, menus, modals, images and the colour picker.
@@ -2218,12 +2219,14 @@ pixel (60, 71, 83), and `render::set_background(color(0.2, 0.4, 0.6, 1.0))` clea
 each authored colour once, where the backend hands it to the renderer. Lights
 multiply light, and the resolve encodes the frame once.
 
-The decode is the inverse of the fork's resolve, a 2.2 power, so an unlit
-colour comes back as the byte written. A light's `color`, `ambient_color` and
-`fog_color` are colours like a shape's, and `intensity` multiplies in linear
-light. An image is decoded by its sampler, which `srgb` in its import settings
-turns off. A shader's `[params]` and a mesh's `colors` are numbers, and reach
-the shader as written.
+The decode is the inverse of the fork's resolve, the sRGB curve, so an unlit
+colour comes back as the byte written. An image is decoded by its sampler by
+the same curve, which `srgb` in its import settings turns off, so an unlit
+texel comes back as the byte it holds too. A light's `color`, `ambient_color`
+and `fog_color` are colours like a shape's, and `intensity` multiplies in
+linear light. A hex colour in a shader's `[params]` is an authored colour and
+is decoded as one; a list of numbers there, and a mesh's `colors`, are
+numbers, and reach the shader as written.
 
 ## Camera and screenshots
 
