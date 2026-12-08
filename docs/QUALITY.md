@@ -6,7 +6,7 @@ says how to run them locally and what each costs.
 ## CI
 
 `runner.yml` is the one push and pull-request trigger, and calls the rest but
-`fuzz.yml`. A newer push cancels the run before it, on main too, so only the
+`fuzz.yml` and `nightly.yml`. A newer push cancels the run before it, on main too, so only the
 latest commit's run finishes.
 
 | Workflow | Covers |
@@ -15,6 +15,7 @@ latest commit's run finishes.
 | `docs.yml` | rustdoc, and `docs/generated/` against a booted engine |
 | `test.yml` | the tests, the live Gamend suites, the determinism traces, the reproducible build |
 | `fuzz.yml` | each night on main: every target in `fuzz/`, two hours each |
+| `nightly.yml` | each night on main, on Mesa's software Vulkan: the monkey in the editor on `interface`, `hello` and `objects` (two seeds, its memory kept from night to night), `scripts/e2e.sh` and `scripts/soak.sh`, each under a job time limit |
 | `build.yml` | every platform's build, templates, exports and signing check |
 | `container.yml`, `container-signer.yml` | the engine's and the signing toolchain's container images (`docker/README.md`) |
 
@@ -319,7 +320,8 @@ too.
 `BALAUR_NO_PRESENT=1` runs every window as one whose display is asleep: its
 surface hands out no frame, and every state still has to pass.
 
-Three more runs look where a log does not, and none runs on a push:
+Three more runs look where a log does not. None runs on a push; `nightly.yml`
+runs all three each night:
 
 - `scripts/monkey.sh` feeds the editor or a game seeded random widget clicks,
   pointer moves, clicks, drags, scrolls and keys from

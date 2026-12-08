@@ -67,9 +67,6 @@ the plan on purpose is under "Not planned here".
 - **A GPU job.** CI runners have no adapter to render on, so a frame check
   would turn `main` red for no fault of the commit. `scripts/pictures.py`
   stays a run on the release Mac.
-- **The night's runs on a schedule.** `scripts/e2e.sh`, `scripts/monkey.sh`
-  and `scripts/soak.sh` stay runs by hand; `fuzz.yml` is the one scheduled
-  workflow.
 - **⌘Q on macOS asking first.** It leaves through AppKit's `terminate:`,
   which closes the windows without a close request, so `on_quit_requested`
   does not run. Routing it needs AppKit bindings beside winit's own; winit

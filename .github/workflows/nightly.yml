@@ -1,0 +1,116 @@
+name: Nightly
+
+# The runs too long for a push, each night on main: the monkey, the end to end
+# pass and the soak. Linux has no GPU here, so wgpu draws on Mesa's lavapipe.
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # One editor build for every job below, as the binary they all run.
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - name: Linux build deps
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/*{google,microsoft}*
+          sudo apt-get update
+          sudo apt-get install -y \
+            libasound2-dev libudev-dev \
+            libx11-dev libxcursor-dev libxrandr-dev libxi-dev \
+            libxkbcommon-dev libwayland-dev lld
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+      - run: cargo editor
+      - uses: actions/upload-artifact@v7
+        with:
+          name: balaur-nightly
+          path: target/debug/balaur
+          retention-days: 2
+
+  # Random presses in the editor on three examples, two seeds each. What it
+  # pressed carries over from night to night, so each run goes further.
+  monkey:
+    name: monkey · ${{ matrix.example }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        example: [interface, hello, objects]
+    env:
+      BALAUR_BIN: ${{ github.workspace }}/bin/balaur
+      BALAUR_MONKEY_SEEDS: "1 2"
+      BALAUR_MONKEY_FRAMES: "2500"
+      BALAUR_MONKEY_SECONDS: "1800"
+      BALAUR_MONKEY_CLIP: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/nightly-runner
+        with:
+          ffmpeg: true
+      # A cache key is never overwritten, so each run saves its own and the
+      # prefix restores the newest.
+      - name: What the last nights pressed
+        uses: actions/cache/restore@v6
+        with:
+          path: target/monkey/memory
+          key: monkey-memory-${{ matrix.example }}-${{ github.run_id }}
+          restore-keys: monkey-memory-${{ matrix.example }}-
+      - name: Monkey
+        run: scripts/monkey.sh ${{ matrix.example }}
+      - name: Keep what it pressed
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@v6
+        with:
+          path: target/monkey/memory
+          key: monkey-memory-${{ matrix.example }}-${{ github.run_id }}
+      - name: Its logs, alerts and clips
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: monkey-${{ matrix.example }}
+          path: |
+            target/monkey/*.log
+            target/monkey/*.alerts
+            target/monkey/*.mp4
+            target/monkey/*.png
+          retention-days: 7
+
+  e2e:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      BALAUR_BIN: ${{ github.workspace }}/bin/balaur
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/nightly-runner
+      - run: scripts/e2e.sh target/e2e
+      - name: Its output
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e
+          path: target/e2e
+          retention-days: 7
+
+  # Headless, so it needs no GPU: memory that grows over a long run.
+  soak:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      BALAUR_BIN: ${{ github.workspace }}/bin/balaur
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/nightly-runner
+      - run: scripts/soak.sh
