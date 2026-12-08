@@ -103,9 +103,13 @@ mod os {
         vibrate(crate::web::haptic_millis(effect));
     }
 
-    pub(super) const fn pump(_report: &Sender<PlatformEvent>) {}
+    pub(super) fn pump(report: &Sender<PlatformEvent>) {
+        crate::web::pump_network(report);
+    }
 
-    pub(super) const fn discard() {}
+    pub(super) fn discard() {
+        crate::web::discard_network();
+    }
 
     /// A page's motor, where the browser has one, and its file input.
     pub(super) fn provide(eng: &super::Engine) -> super::Result<()> {
@@ -139,8 +143,21 @@ mod os {
 
     pub(super) const fn haptic(_effect: Haptic) {}
 
+    /// Windows' and Linux's network word; Apple's comes from its plugin.
+    #[cfg(any(windows, target_os = "linux"))]
+    pub(super) fn pump(report: &Sender<PlatformEvent>) {
+        crate::desktop_network::pump(report);
+    }
+
+    #[cfg(any(windows, target_os = "linux"))]
+    pub(super) fn discard() {
+        crate::desktop_network::discard();
+    }
+
+    #[cfg(not(any(windows, target_os = "linux")))]
     pub(super) const fn pump(_report: &Sender<PlatformEvent>) {}
 
+    #[cfg(not(any(windows, target_os = "linux")))]
     pub(super) const fn discard() {}
 
     /// The file dialog, on a desktop.

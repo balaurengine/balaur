@@ -178,7 +178,7 @@ impl ScriptHost<Engine> for BsHost {
         self.unlink(node.0);
         if file.method(ON_FREE).is_some() {
             let r = self.run(&file, &inst, ON_FREE, &[], None);
-            report(r);
+            self.report(r);
         }
         self.cancel(node.0);
         self.release(node.0);
@@ -324,7 +324,7 @@ impl ScriptHost<Engine> for BsHost {
     fn call_on(&self, node: NodeId, method: &str, args: &[Value]) -> Option<Value> {
         let (file, inst) = self.instance(node)?;
         let r = self.run(&file, &inst, method, args, None);
-        report(r)
+        self.report(r)
     }
 
     fn call_on_async(
@@ -343,7 +343,7 @@ impl ScriptHost<Engine> for BsHost {
         match self.run(&file, &inst, method, args, Some(done)) {
             Ok(out) => out,
             Err(e) => {
-                tracing::error!("{e:#}");
+                self.failed(&e);
                 Some(Value::Nil)
             }
         }

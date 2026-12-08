@@ -41,7 +41,9 @@ web-sys = { version = "0.3.107", features = [
     "CloseEvent",
     "ErrorEvent",
     "MessageEvent",
+    "Navigator",
     "WebSocket",
+    "Window",
 ] }
 
 [dev-dependencies]

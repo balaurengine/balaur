@@ -23,6 +23,8 @@ const PACK_ASSET: &std::ffi::CStr = c"game.bpak";
 )]
 #[unsafe(no_mangle)]
 fn android_main(app: AndroidApp) {
+    // The boot's clock, for its `to first frame` row, as a desktop's `main`.
+    balaur::timings::mark_start();
     balaur::logbuf::capture(tracing::level_filters::LevelFilter::INFO);
 
     // Read the pack before handing the handle over: `init_android` takes the

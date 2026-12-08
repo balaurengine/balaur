@@ -14,6 +14,14 @@ cd "$(dirname "$0")/.."
 # reaches the cargo tree under it rather than orphaning a build holding locks.
 set -m
 
+# The lints read TOML with tomllib, Python 3.11's, and a Mac's own python3
+# is older: every `python3` below runs the first that has it.
+for candidate in python3.13 python3.12 python3.11; do
+  if ! python3 -c 'import tomllib' 2> /dev/null && command -v "$candidate" > /dev/null; then
+    eval "python3() { $candidate \"\$@\"; }"
+  fi
+done
+
 mode=--full
 fix=0
 for arg in "$@"; do

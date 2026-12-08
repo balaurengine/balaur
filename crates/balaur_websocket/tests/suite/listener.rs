@@ -116,3 +116,29 @@ fn a_dropped_listener_stops_accepting() {
         "the port still accepts after the listener was dropped"
     );
 }
+
+#[test]
+#[allow(clippy::disallowed_methods, reason = "a test's deadline")]
+fn a_peer_that_never_sends_its_request_is_let_go() {
+    use std::io::Read;
+    let a = app();
+    let mut listener = WebsocketListener::bind_with_timeout(&a.engine, "127.0.0.1:0", 0.2).unwrap();
+    let mut silent = std::net::TcpStream::connect(listener.addr()).unwrap();
+    silent.set_nonblocking(true).unwrap();
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let mut accepted = Vec::new();
+    let hung_up = loop {
+        accepted.extend(listener.accept());
+        match silent.read(&mut [0u8; 64]) {
+            Ok(0) => break true,
+            Err(err) if err.kind() == std::io::ErrorKind::ConnectionReset => break true,
+            _ => {}
+        }
+        if Instant::now() > deadline {
+            break false;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    };
+    assert!(hung_up, "the listener still holds a peer that never spoke");
+    assert!(accepted.is_empty(), "a peer with no request was accepted");
+}

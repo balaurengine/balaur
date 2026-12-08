@@ -22,7 +22,7 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`component`](#component) | 0 | 117 |
 | [`debugger`](#debugger) | 9 | 4 |
 | [`dependency`](#dependency) | 6 | 0 |
-| [`device`](#device) | 6 | 13 |
+| [`device`](#device) | 8 | 16 |
 | [`encoding`](#encoding) | 3 | 0 |
 | [`engine`](#engine) | 38 | 0 |
 | [`event_map`](#event_map) | 1 | 0 |
@@ -34,7 +34,7 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`geometry3d`](#geometry3d) | 7 | 0 |
 | [`google`](#google) | 1 | 4 |
 | [`hash`](#hash) | 2 | 0 |
-| [`http`](#http) | 3 | 5 |
+| [`http`](#http) | 3 | 13 |
 | [`image`](#image) | 2 | 3 |
 | [`import`](#import) | 6 | 0 |
 | [`input`](#input) | 51 | 188 |
@@ -65,12 +65,12 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`skeleton`](#skeleton) | 1 | 0 |
 | [`steam`](#steam) | 3 | 2440 |
 | [`strings`](#strings) | 6 | 0 |
-| [`task`](#task) | 3 | 0 |
+| [`task`](#task) | 4 | 0 |
 | [`toml`](#toml) | 3 | 0 |
 | [`types`](#types) | 0 | 8 |
 | [`ui`](#ui) | 45 | 67 |
-| [`websocket`](#websocket) | 6 | 9 |
-| [`window`](#window) | 12 | 3 |
+| [`websocket`](#websocket) | 6 | 17 |
+| [`window`](#window) | 10 | 0 |
 
 ## `Vec2`
 
@@ -298,13 +298,15 @@ What a phone lends a game beyond the store: its motor, the share sheet, the phot
 | Function | Signature | Effect |
 | --- | --- | --- |
 | `haptic` | `(str)` | external |
+| `network` | `() -> str` | reads |
 | `pick_photo` | `() -> int` | external |
 | `power` | `() -> device::Power` | reads |
 | `request_review` | `() -> int` | external |
 | `share` | `(device::ShareOptions) -> int` | external |
+| `stand_in_network` | `(bool)` | changes |
 | `vibrate` | `(float)` | external |
 
-**Constants** (13):
+**Constants** (16):
 
 | Name | Value |
 | --- | --- |
@@ -321,6 +323,9 @@ What a phone lends a game beyond the store: its motor, the share sheet, the phot
 | `HAPTIC_SELECTION` | `"selection"` |
 | `HAPTIC_SUCCESS` | `"success"` |
 | `HAPTIC_WARNING` | `"warning"` |
+| `NETWORK_OFFLINE` | `"offline"` |
+| `NETWORK_ONLINE` | `"online"` |
+| `NETWORK_UNKNOWN` | `"unknown"` |
 
 ## `encoding`
 
@@ -505,7 +510,7 @@ SHA-256 content hashes of files and strings.
 
 ## `http`
 
-HTTP requests off the frame: `method`, `headers`, `body` or `body_bytes`, `timeout_seconds` and `save_to` options. `task::wait` on the id answers a map whose `kind` is `response`, with `status`, `headers` and `body`, or `error`; a `save_to` download reports as the `http_progress` event with `kind` `progress`, and a body over 256 KB going out with `kind` `upload`, natively; a browser's fetch does not report one. Each kind is an `EVENT_*` constant.
+HTTP requests off the frame: `method`, `headers`, `body` or `body_bytes`, `timeout_seconds` and `save_to` options. `task::wait` on the id answers a map whose `kind` is `response`, with `status`, `headers` and `body`, or `error`, with its text and a `cause` (a `CAUSE_*` constant: `offline`, `dns`, `refused`, `connect_timeout`, `timeout`, `tls`, `reset` or `other`); a `save_to` download reports as the `http_progress` event with `kind` `progress`, and a body over 256 KB going out with `kind` `upload`, natively; a browser's fetch does not report one. Each kind is an `EVENT_*` constant.
 
 | Function | Signature | Effect |
 | --- | --- | --- |
@@ -513,10 +518,18 @@ HTTP requests off the frame: `method`, `headers`, `body` or `body_bytes`, `timeo
 | `in_flight` | `() -> int` | reads |
 | `request` | `(str, http::RequestOptions?) -> int` | external |
 
-**Constants** (5):
+**Constants** (13):
 
 | Name | Value |
 | --- | --- |
+| `CAUSE_CONNECT_TIMEOUT` | `"connect_timeout"` |
+| `CAUSE_DNS` | `"dns"` |
+| `CAUSE_OFFLINE` | `"offline"` |
+| `CAUSE_OTHER` | `"other"` |
+| `CAUSE_REFUSED` | `"refused"` |
+| `CAUSE_RESET` | `"reset"` |
+| `CAUSE_TIMEOUT` | `"timeout"` |
+| `CAUSE_TLS` | `"tls"` |
 | `EVENT_CANCELLED` | `"cancelled"` |
 | `EVENT_ERROR` | `"error"` |
 | `EVENT_PROGRESS` | `"progress"` |
@@ -1391,6 +1404,7 @@ Waiting inside an async method: `init` and event handlers may await; `update` is
 | `frames` | `(int)` | external |
 | `seconds` | `(float)` | external |
 | `wait` | `(int) -> any` | external |
+| `within` | `(float, int) -> any` | external |
 
 ## `toml`
 
@@ -1504,7 +1518,7 @@ What a script asks of the UI and tells it: where a `widget` node drew, focus, th
 
 ## `websocket`
 
-A long-lived socket for text or binary frames. Events reach the node's `on_websocket_event` (or `on_event`) as a map with `socket` and `kind`: `open`, `message`, `binary`, `closed` or `error`, each an `EVENT_*` constant. An `error` carries its `reason`, and the HTTP `status` when a server refused the upgrade.
+A long-lived socket for text or binary frames. Events reach the node's `on_websocket_event` (or `on_event`) as a map with `socket` and `kind`: `open`, `message`, `binary`, `closed` or `error`, each an `EVENT_*` constant. An `error` carries its `reason`, its `cause` (a `CAUSE_*` constant: `offline`, `dns`, `refused`, `connect_timeout`, `timeout`, `tls`, `reset` or `other`), and the HTTP `status` when a server refused the upgrade.
 
 | Function | Signature | Effect |
 | --- | --- | --- |
@@ -1515,10 +1529,18 @@ A long-lived socket for text or binary frames. Events reach the node's `on_webso
 | `send_text` | `(int, str) -> bool` | external |
 | `state` | `(int) -> str` | reads |
 
-**Constants** (9):
+**Constants** (17):
 
 | Name | Value |
 | --- | --- |
+| `CAUSE_CONNECT_TIMEOUT` | `"connect_timeout"` |
+| `CAUSE_DNS` | `"dns"` |
+| `CAUSE_OFFLINE` | `"offline"` |
+| `CAUSE_OTHER` | `"other"` |
+| `CAUSE_REFUSED` | `"refused"` |
+| `CAUSE_RESET` | `"reset"` |
+| `CAUSE_TIMEOUT` | `"timeout"` |
+| `CAUSE_TLS` | `"tls"` |
 | `EVENT_BINARY` | `"binary"` |
 | `EVENT_CLOSED` | `"closed"` |
 | `EVENT_ERROR` | `"error"` |
@@ -1543,16 +1565,6 @@ The OS window and the display under it: mode, cursor, app icon, keep-awake, the 
 | `set_cursor_grab` | `(bool)` | external |
 | `set_cursor_hidden` | `(bool)` | external |
 | `set_keep_awake` | `(bool)` | external |
-| `set_status_bar` | `(str)` | external |
-| `set_status_bar_hidden` | `(bool)` | external |
 | `set_window_mode` | `(str)` | external |
 | `titlebar` | `() -> window::Titlebar` | reads |
-
-**Constants** (3):
-
-| Name | Value |
-| --- | --- |
-| `STATUS_BAR_AUTO` | `"auto"` |
-| `STATUS_BAR_DARK` | `"dark"` |
-| `STATUS_BAR_LIGHT` | `"light"` |
 

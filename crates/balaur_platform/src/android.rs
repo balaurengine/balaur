@@ -31,6 +31,7 @@ mod configuration;
 pub(crate) mod device;
 mod insets;
 mod links;
+mod network;
 pub(crate) mod notifications;
 pub(crate) mod secrets;
 pub(crate) mod web_sign_in;
@@ -214,6 +215,7 @@ fn listen_once(
 pub(crate) fn pump(report: &Sender<PlatformEvent>) {
     notifications::listen();
     links::listen();
+    network::listen();
     listen_for_push(report);
     let arrived = std::mem::take(&mut *ARRIVALS.lock().unwrap_or_else(PoisonError::into_inner));
     for event in arrived {

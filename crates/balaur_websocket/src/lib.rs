@@ -186,6 +186,45 @@ pub(crate) enum SocketCommand {
     SendText(String),
     SendBytes(Vec<u8>),
     Close,
+    /// The handshake passed its deadline and the engine reported so: stop
+    /// without another word.
+    #[cfg(not(target_family = "wasm"))]
+    Abandon,
+}
+
+/// When the main loop gives up on a handshake. The worker never times its
+/// own waits: the loop wakes at the deadline, and its check decides.
+#[cfg(not(target_family = "wasm"))]
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Deadline {
+    at: balaur_core::time::Instant,
+    seconds: f64,
+}
+
+#[cfg(not(target_family = "wasm"))]
+impl Deadline {
+    /// `seconds` from now, with the loop woken then to look.
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "a handshake's deadline; what it decides reaches the simulation as a recorded arrival"
+    )]
+    pub(crate) fn after(seconds: f64) -> Self {
+        let at = balaur_core::time::Instant::now() + std::time::Duration::from_secs_f64(seconds);
+        balaur_core::wake::at(at);
+        Self { at, seconds }
+    }
+
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "a handshake's deadline; what it decides reaches the simulation as a recorded arrival"
+    )]
+    pub(crate) fn passed(&self) -> bool {
+        balaur_core::time::Instant::now() >= self.at
+    }
+
+    pub(crate) fn missed(&self) -> String {
+        format!("the handshake took longer than {} seconds", self.seconds)
+    }
 }
 
 /// One connection event crossing from a worker thread back to the frame loop.
@@ -213,11 +252,15 @@ pub(crate) enum SocketEvent {
         reason: String,
     },
     /// `status` is the HTTP answer that refused the upgrade, where the
-    /// platform can see it.
+    /// platform can see it, and `retry_after` the seconds its `Retry-After`
+    /// named.
     Failed {
         socket: u64,
         reason: String,
         status: Option<u16>,
+        retry_after: Option<u32>,
+        /// One of [`balaur_core::handler::cause`].
+        cause: String,
     },
 }
 
@@ -235,6 +278,10 @@ pub struct WebsocketState {
     /// Each socket `connect` asked for whose `open` or `error` has not been
     /// delivered.
     in_flight: DetHashSet<u64>,
+    /// When each handshake a worker runs fails. A replay starts no worker and
+    /// holds none: the failure it records arrives like any other event.
+    #[cfg(not(target_family = "wasm"))]
+    deadlines: DetHashMap<u64, Deadline>,
 }
 
 impl WebsocketState {
@@ -261,6 +308,8 @@ impl WebsocketState {
             Some(serde_json::json!({ "id": id, "url": url })),
         );
         let mut queued = None;
+        #[cfg(not(target_family = "wasm"))]
+        let seconds = options.handshake_timeout;
         self.io.start(eng, |report| match backend::queue() {
             Ok((commands, worker)) => {
                 backend::spawn_socket(id, url.to_string(), options, worker, report);
@@ -272,11 +321,48 @@ impl WebsocketState {
                     socket: id,
                     reason: format!("no worker for the connection: {err}"),
                     status: None,
+                    retry_after: None,
+                    cause: balaur_core::handler::cause::OTHER.into(),
                 },
             ),
         });
         if let Some(commands) = queued {
             self.sockets.insert(id, commands);
+            #[cfg(not(target_family = "wasm"))]
+            self.deadlines.insert(id, Deadline::after(seconds));
+        }
+    }
+
+    /// Fail each handshake past its deadline: its worker is told to stop, and
+    /// the `error` goes down the workers' channel so a recording holds it.
+    /// It arrives next tick, after any `open` the worker already sent.
+    #[cfg(not(target_family = "wasm"))]
+    fn give_up_late(&mut self, eng: &Engine) {
+        let late: Vec<u64> = self
+            .deadlines
+            .iter()
+            .filter(|(_, deadline)| deadline.passed())
+            .map(|(socket, _)| *socket)
+            .collect();
+        for socket in late {
+            let Some(deadline) = self.deadlines.shift_remove(&socket) else {
+                continue;
+            };
+            if let Some(commands) = self.sockets.shift_remove(&socket) {
+                let _ = commands.send(SocketCommand::Abandon);
+            }
+            self.io.start(eng, |report| {
+                balaur_core::replay::report(
+                    report,
+                    SocketEvent::Failed {
+                        socket,
+                        reason: deadline.missed(),
+                        status: None,
+                        retry_after: None,
+                        cause: balaur_core::handler::cause::CONNECT_TIMEOUT.into(),
+                    },
+                );
+            });
         }
     }
 
@@ -358,12 +444,16 @@ fn pump_websocket_system(eng: &Engine, _: f32) {
             // so iteration stays deterministic.
             let handler = match &event {
                 SocketEvent::Closed { socket, .. } | SocketEvent::Failed { socket, .. } => {
+                    #[cfg(not(target_family = "wasm"))]
+                    state.deadlines.shift_remove(socket);
                     state.sockets.shift_remove(socket);
                     state.status.shift_remove(socket);
                     state.in_flight.shift_remove(socket);
                     state.handlers.shift_remove(socket)
                 }
                 SocketEvent::Open { socket } => {
+                    #[cfg(not(target_family = "wasm"))]
+                    state.deadlines.shift_remove(socket);
                     state.in_flight.shift_remove(socket);
                     // A socket closed while it dialed is still on its way out.
                     if let Some(status) = state
@@ -392,6 +482,8 @@ fn pump_websocket_system(eng: &Engine, _: f32) {
                 dispatches.push((handler, value));
             }
         }
+        #[cfg(not(target_family = "wasm"))]
+        state.give_up_late(eng);
     }
     if let Some(host) = eng.script_host() {
         for (handler, value) in dispatches {
@@ -463,14 +555,20 @@ fn event_value(event: SocketEvent) -> Value {
             socket,
             reason,
             status,
+            retry_after,
+            cause,
         } => {
             let mut pairs = vec![
                 (SOCKET.into(), id_value(socket)),
                 (KIND.into(), Value::Str(kind::ERROR.into())),
                 (REASON.into(), Value::Str(reason)),
+                (balaur_core::handler::CAUSE.into(), Value::Str(cause)),
             ];
             if let Some(status) = status {
                 pairs.push(("status".into(), Value::Int(i64::from(status))));
+            }
+            if let Some(seconds) = retry_after {
+                pairs.push(("retry_after".into(), Value::Int(i64::from(seconds))));
             }
             pairs
         }
@@ -566,9 +664,10 @@ fn socket_options_of(opts: Option<&Value>, config: &WebsocketConfig) -> Result<S
 /// frame arrives as `Value::Str`, a binary one as `Value::Bytes`.
 fn install_websocket_api(m: &mut Module<Engine>) {
     m.module_doc(
-        "A long-lived socket for text or binary frames. Events reach the node's `on_websocket_event` (or `on_event`) as a map with `socket` and `kind`: `open`, `message`, `binary`, `closed` or `error`, each an `EVENT_*` constant. An `error` carries its `reason`, and the HTTP `status` when a server refused the upgrade.",
+        "A long-lived socket for text or binary frames. Events reach the node's `on_websocket_event` (or `on_event`) as a map with `socket` and `kind`: `open`, `message`, `binary`, `closed` or `error`, each an `EVENT_*` constant. An `error` carries its `reason`, its `cause` (a `CAUSE_*` constant: `offline`, `dns`, `refused`, `connect_timeout`, `timeout`, `tls`, `reset` or `other`), and the HTTP `status` when a server refused the upgrade, with `retry_after`, the seconds its `Retry-After` named (a 503 from a server starting).",
     );
     balaur_core::handler::install_event_kinds(m, kind::ALL);
+    balaur_core::handler::install_causes(m);
     m.records(&[
         (
             "Header",

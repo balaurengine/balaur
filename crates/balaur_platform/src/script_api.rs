@@ -10,8 +10,8 @@ use crate::vocabulary::keys as k;
 use crate::{
     BACKEND, CLOSE_WEB_SIGN_IN, CLOUD_READ, CLOUD_WRITE, Call, DEFAULT_SCORES, IDENTITY, PAGE_NONE,
     PAGE_OPEN, PLATFORM, PLAYER, PROGRESS, Period, PlatformState, SET_PRESENCE, SIGN_IN,
-    SUBMIT_SCORE, Scope, UNLOCK, WEB_SIGN_IN_STATE, counted, device, kind, number, player_value,
-    purchases, services, stand_in, start_call, text,
+    SUBMIT_SCORE, Scope, UNLOCK, WEB_SIGN_IN_STATE, counted, device, kind, number, purchases,
+    services, stand_in, start_call, text, values::player_value,
 };
 
 /// `platform.*`. Declared against the backend seam, so the same script runs

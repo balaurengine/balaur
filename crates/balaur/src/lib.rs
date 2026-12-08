@@ -725,6 +725,11 @@ pub fn run_offscreen(mut app: App, title: &str, width: u32, height: u32) -> Resu
     }
 }
 
+/// The boot report's rows (`--timings`, the boot's vitals) a shipped game
+/// files on its way to the first frame, as the CLI's runs do.
+const BOOT_ENGINE: &str = "engine";
+const BOOT_PROJECT: &str = "project";
+
 /// Dev mode: load a project directory with hot reload enabled and run it.
 pub fn boot_project(project_root: &str) -> Result<()> {
     let mut app = standard_app(AppConfig::dev(project_root))?;
@@ -750,9 +755,10 @@ pub async fn boot_pack_on_canvas(bytes: &[u8], canvas_id: &str) -> Result<()> {
 /// As [`boot_pack_on_canvas`].
 #[cfg(feature = "window")]
 pub async fn boot_packed_on_canvas(pack: Pack, canvas_id: &str) -> Result<()> {
-    let mut app = standard_app(AppConfig::packed(pack))?;
+    let mut app =
+        balaur_core::timings::boot(BOOT_ENGINE, || standard_app(AppConfig::packed(pack)))?;
     seed_device(&app);
-    app.load_project()?;
+    balaur_core::timings::boot(BOOT_PROJECT, || app.load_project())?;
     keep_log(&app);
     let title = app
         .manifest()
@@ -819,9 +825,10 @@ pub async fn boot_editor_on_canvas(
 /// Shipping mode: run a decoded pack. The caller lets the bytes it was
 /// decoded from go first, so the run holds the pack's files once.
 pub fn boot_pack(pack: Pack) -> Result<()> {
-    let mut app = standard_app(AppConfig::packed(pack))?;
+    let mut app =
+        balaur_core::timings::boot(BOOT_ENGINE, || standard_app(AppConfig::packed(pack)))?;
     seed_device(&app);
-    app.load_project()?;
+    balaur_core::timings::boot(BOOT_PROJECT, || app.load_project())?;
     let title = app
         .manifest()
         .map_or_else(|| BALAUR.to_string(), |m| m.name.clone());

@@ -482,6 +482,7 @@ ANY_ALLOWED = {
     "settings::set": ("(str, any)", BY_NAME),
     "strings::tr": ("(str, any) -> str", CALLERS_OWN),
     "task::wait": ("(int) -> any", CALLERS_OWN),
+    "task::within": ("(float, int) -> any", CALLERS_OWN),
     "toml::encode": ("(any) -> str", FROM_OUTSIDE),
     "toml::parse": ("(str) -> any", FROM_OUTSIDE),
     "toml::patch": ("(str, any) -> str", FROM_OUTSIDE),

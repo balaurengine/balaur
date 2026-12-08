@@ -61,6 +61,8 @@ mod gamekit;
 #[cfg(target_vendor = "apple")]
 mod icloud;
 #[cfg(target_vendor = "apple")]
+mod network;
+#[cfg(target_vendor = "apple")]
 mod notify;
 #[cfg(target_os = "ios")]
 mod photos;
