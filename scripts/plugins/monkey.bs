@@ -401,6 +401,29 @@ fn dialog_of(widget: Node) -> Node? {
     nil
 }
 
+// Those of `widgets` in the dialog at `open`.
+fn in_dialog(widgets: [Node], open: str) -> [Node] {
+    let inside: [Node] = [];
+    for widget in widgets {
+        let held = dialog_of(widget);
+        if held != nil && held.unwrap().path() == open {
+            inside.push(widget);
+        }
+    }
+    inside
+}
+
+// Those of `widgets` whose path starts with `prefix`: a menu's rows.
+fn under(widgets: [Node], prefix: str) -> [Node] {
+    let inside: [Node] = [];
+    for widget in widgets {
+        if widget.path().starts_with(prefix) {
+            inside.push(widget);
+        }
+    }
+    inside
+}
+
 fn look() -> Look {
     let acting: [Node] = [];
     let hidden: [Node] = [];
@@ -433,55 +456,23 @@ fn look() -> Look {
                 hidden.push(widget);
             } else {
                 acting.push(widget);
-                paths.push(widget.path());
             }
         }
     }
     // A dialog keeps every press outside it off what lies behind.
     if dialog != nil {
         let open = dialog.unwrap().path();
-        let inside: [Node] = [];
-        let inside_hidden: [Node] = [];
-        for widget in acting {
-            let held = dialog_of(widget);
-            if held != nil && held.unwrap().path() == open {
-                inside.push(widget);
-            }
-        }
-        for widget in hidden {
-            let held = dialog_of(widget);
-            if held != nil && held.unwrap().path() == open {
-                inside_hidden.push(widget);
-            }
-        }
-        acting = inside;
-        hidden = inside_hidden;
-        paths = [];
-        for widget in acting {
-            paths.push(widget.path());
-        }
+        acting = in_dialog(acting, open);
+        hidden = in_dialog(hidden, open);
     }
     // An open menu the same: a reader picks a row, or shuts it.
     if menu != nil {
         let rows = menu.unwrap().path() + "/";
-        let inside: [Node] = [];
-        let inside_hidden: [Node] = [];
-        for widget in acting {
-            if widget.path().starts_with(rows) {
-                inside.push(widget);
-            }
-        }
-        for widget in hidden {
-            if widget.path().starts_with(rows) {
-                inside_hidden.push(widget);
-            }
-        }
-        acting = inside;
-        hidden = inside_hidden;
-        paths = [];
-        for widget in acting {
-            paths.push(widget.path());
-        }
+        acting = under(acting, rows);
+        hidden = under(hidden, rows);
+    }
+    for widget in acting {
+        paths.push(widget.path());
     }
     let focused = ui::focused_widget();
     if focused.is_valid() {
