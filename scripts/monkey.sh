@@ -155,6 +155,11 @@ for example in "${examples[@]}"; do
     fi
     if [ -n "$why" ]; then
       echo "FAILED: $why ($out/$tag.log)"
+      # Where: the first error, and the press and scene it came after.
+      awk '/scene_switch: switched to /{scene=$NF}
+        /monkey: frame [0-9]+ pressed /{press=$0; sub(/.*monkey: /, "", press)}
+        / (ERROR|WARN) |panicked at|^Error: /{print "  " $0; print "  after " (press == "" ? "no press" : press);
+          print "  in " (scene == "" ? "the first scene" : scene); exit}' <<<"$plain"
       failed+=("$tag")
     else
       pressed=$(grep -c 'monkey: frame [0-9]* pressed ' <<<"$plain")

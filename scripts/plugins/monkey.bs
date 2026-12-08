@@ -247,29 +247,54 @@ fn seen(widget: Node, box: ui::Rect) -> str {
 
 /// The widget lines `after` and `before` do not share, by their widget's
 /// path (a widget gone counts as much as one come), less the paths in
-/// `moving`: `kind:path` for a widget, the whole line for focus and the
-/// node count.
+/// `moving` that were there on both sides: `kind:path` for a widget, the
+/// whole line for focus and the node count.
 fn changed(before: str, after: str, moving: {str: bool}) -> [str] {
-    let had: {str: bool} = {};
-    for line in before.split("\n") {
-        had[line] = true;
-    }
-    let has: {str: bool} = {};
-    for line in after.split("\n") {
-        has[line] = true;
-    }
+    let had = lines_of(before);
+    let has = lines_of(after);
+    let had_keys = keys_of(before);
+    let has_keys = keys_of(after);
     let keys: [str] = [];
     for line in after.split("\n") {
-        if line != "" && !had.has(line) && !moving.has(line_key(line)) {
-            keys.push(line_key(line));
+        // One that moved is still an answer when it came or went.
+        let key = line_key(line);
+        if line != "" && !had.has(line) && (!moving.has(key) || !had_keys.has(key)) {
+            keys.push(key);
         }
     }
     for line in before.split("\n") {
-        if line != "" && !has.has(line) && !moving.has(line_key(line)) {
-            keys.push(line_key(line));
+        let key = line_key(line);
+        if line != "" && !has.has(line) && (!moving.has(key) || !has_keys.has(key)) {
+            keys.push(key);
         }
     }
     keys
+}
+
+fn lines_of(print: str) -> {str: bool} {
+    let set: {str: bool} = {};
+    for line in print.split("\n") {
+        set[line] = true;
+    }
+    set
+}
+
+fn keys_of(print: str) -> {str: bool} {
+    let set: {str: bool} = {};
+    for line in print.split("\n") {
+        set[line_key(line)] = true;
+    }
+    set
+}
+
+// Whether one of `widgets` is at `path`.
+fn holds(widgets: [Node], path: str) -> bool {
+    for widget in widgets {
+        if widget.path() == path {
+            return true;
+        }
+    }
+    false
 }
 
 /// A screen line's widget, `kind:path`, or the line itself where it names
@@ -745,6 +770,10 @@ impl Monkey {
     /// to press.
     fn press_aimed() {
         let now = look();
+        // What moved while this press waited, and only that: a press
+        // answered by what moved before an earlier one still counts.
+        let none: {str: bool} = {};
+        self.moving = none;
         for path in changed(self.settle_lines, now.lines, self.moving) {
             self.moving[path] = true;
         }
@@ -754,6 +783,11 @@ impl Monkey {
             return;
         }
         let widget = aimed.unwrap();
+        // A dialog or menu that opened while it waited, or the widget gone
+        // off: no longer a press a reader could make.
+        if !holds(now.acting, widget.path()) {
+            return;
+        }
         let rect = ui::widget_rect(widget);
         if rect == nil {
             return;

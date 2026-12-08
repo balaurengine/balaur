@@ -361,7 +361,8 @@ runs all three each night:
   game's run is recorded at a fixed tick to `target/monkey/<tag>.replay` for
   `balaur replay`, its copy kept on a failure or under `BALAUR_MONKEY_KEEP=1`;
   `BALAUR_MONKEY_CLIP=1` makes `target/monkey/<tag>.mp4` from every fourth
-  frame, read against the log's frame numbers.
+  frame, read against the log's frame numbers. A failed run prints its first error with the
+  press and the scene it came after.
 - `scripts/soak.sh` runs each example headless for 600 frames and for 12,000,
   and fails one whose peak memory grew by more than 32 MB between them.
 - `scripts/pictures.py` runs each example offscreen at a fixed tick for 200
