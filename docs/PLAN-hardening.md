@@ -2,8 +2,11 @@
 
 The engine promises that the same inputs give the same bits everywhere, that
 a bad file is an error and never a crash, and that CI proves both. These are
-the gaps in that proof that are still open, and the faults a run of every
+the gaps in that proof that were open, and the faults a run of every
 example and editor state leaves.
+
+All eight steps are done, which closes 0.2's last row. What stays out of
+the plan on purpose is under "Not planned here".
 
 ## Steps
 
@@ -39,8 +42,8 @@ example and editor state leaves.
    drawn 62. A shader's `[params]` pass as written, never decoded; a hex
    colour there is an authored colour and is decoded as one, while a list of
    numbers stays numbers. Done: a texel and a hex param come back from the
-   film as the bytes they hold, and `scripts/pictures.py` matches every
-   example.
+   film as the bytes they hold. The committed pictures predate this and are
+   kept as they are; `shaders` is the one this step moves.
 6. **A phone's device facts by event.** `unheard` in
    `balaur_render/src/device.rs` asks every frame for iOS's dark mode, safe
    area and keyboard, and for Android's safe area and keyboard: winit drops

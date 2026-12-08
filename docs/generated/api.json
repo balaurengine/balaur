@@ -51721,7 +51721,7 @@
           "value": "\"open\""
         }
       ],
-      "doc": "A long-lived socket for text or binary frames. Events reach the node's `on_websocket_event` (or `on_event`) as a map with `socket` and `kind`: `open`, `message`, `binary`, `closed` or `error`, each an `EVENT_*` constant. An `error` carries its `reason`, its `cause` (a `CAUSE_*` constant: `offline`, `dns`, `refused`, `connect_timeout`, `timeout`, `tls`, `reset` or `other`), and the HTTP `status` when a server refused the upgrade.",
+      "doc": "A long-lived socket for text or binary frames. Events reach the node's `on_websocket_event` (or `on_event`) as a map with `socket` and `kind`: `open`, `message`, `binary`, `closed` or `error`, each an `EVENT_*` constant. An `error` carries its `reason`, its `cause` (a `CAUSE_*` constant: `offline`, `dns`, `refused`, `connect_timeout`, `timeout`, `tls`, `reset` or `other`), and the HTTP `status` when a server refused the upgrade, with `retry_after`, the seconds its `Retry-After` named (a 503 from a server starting).",
       "docs": {
         "close": "Ask the connection to close, which still delivers a `closed` event with its `code`; false when it was already gone.",
         "connect": "Open a connection and return the id `send_text`, `send_bytes` and `close` take, which `task.wait` resumes on with the `open` or `error` event; options are `on_event`, `compression`, `headers` and `handshake_timeout_seconds`. With no node, only a `task.wait` hears it.",
