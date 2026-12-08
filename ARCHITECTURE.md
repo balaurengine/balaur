@@ -76,9 +76,10 @@ a `Builtins`; a bare app gets the kernel's own.
   `wake::Commands` waker, blocking work on a `task::Pool`, a deadline through
   `wake::at`. It never wakes on a timer to look.
 - HTTP shares one `ureq::Agent` per engine, and `[http] max_parallel` workers,
-  six by default, take requests from a queue. A websocket handshake blocks;
-  the socket then turns non-blocking, and a woken thread reads until
-  `WouldBlock`.
+  six by default, take requests from a queue. A websocket worker sleeps in
+  its poll from the dial on, and only the DNS lookup blocks. A woken thread
+  reads until `WouldBlock`. The handshake's deadline is the main loop's: it
+  wakes then, and queues `Abandon` for a worker still upgrading.
 - The door, a query and a get are hecs's own, so they run at its speed. A
   system costs 2.7 ns a run, a typed one 5.3 ns (Apple M1, release,
   2026-10-31). A property written through the registry, as a script, a scene

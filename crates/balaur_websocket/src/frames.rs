@@ -2,16 +2,16 @@
 //!
 //! tungstenite does the upgrade request and the frame codec; the protocol
 //! loop lives here because `permessage-deflate` (RFC 7692) sets a reserved
-//! bit that tungstenite's own `WebSocket` refuses to read. The upgrade is a
-//! blocking exchange; after it the socket turns non-blocking and the thread
-//! sleeps in its `mio::Poll` until the socket is ready or the engine queues a
-//! command, so a send leaves at once and an idle link costs no wakeups.
+//! bit that tungstenite's own `WebSocket` refuses to read. From the dial on,
+//! the thread sleeps in its `mio::Poll` until the socket is ready or the
+//! engine queues a command, so a send leaves at once, an idle link costs no
+//! wakeups, and a handshake past its deadline ends when the engine says so.
 
 use std::io::{Read, Write};
-use std::net::{TcpStream, ToSocketAddrs};
+use std::net::ToSocketAddrs;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, TryRecvError};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use balaur_core::wake::Worker;
 use mio::{Events, Interest, Token};
@@ -48,15 +48,20 @@ pub(crate) fn spawn_socket(
     socket: u64,
     url: String,
     options: SocketOptions,
-    worker: Worker<SocketCommand>,
+    mut worker: Worker<SocketCommand>,
     events: &Sender<SocketEvent>,
 ) {
     let events = events.clone();
     std::thread::spawn(move || {
-        // The handshake blocks — DNS, TCP, TLS — which is exactly why it
-        // happens here and not in the `websocket.connect` binding.
-        let (connection, deflate) = match open(&url, &options) {
+        // DNS still blocks, which is why the handshake runs here and not in
+        // the `websocket.connect` binding.
+        let mut handshake = Handshake::new(&mut worker);
+        let opened = open(&url, &options, &mut handshake);
+        let held = handshake.finish();
+        let (connection, deflate) = match opened {
             Ok(opened) => opened,
+            // The engine passed the deadline and already reported it.
+            Err(err) if err.is::<Abandoned>() => return,
             Err(err) => {
                 balaur_core::replay::report(
                     &events,
@@ -74,87 +79,159 @@ pub(crate) fn spawn_socket(
             }
         };
         balaur_core::replay::report(&events, SocketEvent::Open { socket });
-        let event = run(socket, connection, deflate, worker, &events);
-        balaur_core::replay::report(&events, event);
+        if let Some(event) = run(socket, connection, deflate, held, worker, &events) {
+            balaur_core::replay::report(&events, event);
+        }
     });
 }
 
-/// When a handshake gives up: every blocking step of it waits at most the
-/// time left.
-struct Deadline {
-    at: Instant,
-    seconds: f64,
+/// A handshake the engine gave up on at its deadline, and already reported.
+#[derive(Debug)]
+pub(crate) struct Abandoned;
+
+impl std::fmt::Display for Abandoned {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("the engine gave up on the handshake")
+    }
 }
 
-impl Deadline {
-    #[allow(
-        clippy::disallowed_methods,
-        reason = "a handshake's deadline, on the worker's thread, not simulation"
-    )]
-    fn after(seconds: f64) -> Self {
+impl std::error::Error for Abandoned {}
+
+/// A handshake's waits: asleep in the worker's poll until the socket moves or
+/// the engine queues a command. The deadline is the main loop's, which queues
+/// [`SocketCommand::Abandon`] once it passes.
+pub(crate) struct Handshake<'a> {
+    worker: &'a mut Worker<SocketCommand>,
+    ready: Events,
+    /// What the engine queued before the link opened, for the frame loop.
+    held: Vec<SocketCommand>,
+}
+
+impl<'a> Handshake<'a> {
+    pub(crate) fn new(worker: &'a mut Worker<SocketCommand>) -> Self {
         Self {
-            at: Instant::now() + Duration::from_secs_f64(seconds),
-            seconds,
+            worker,
+            ready: Events::with_capacity(4),
+            held: Vec::new(),
         }
     }
 
-    #[allow(
-        clippy::disallowed_methods,
-        reason = "a handshake's deadline, on the worker's thread, not simulation"
-    )]
-    fn left(&self) -> Result<Duration> {
-        let left = self.at.saturating_duration_since(Instant::now());
-        if left.is_zero() {
-            return Err(self.missed());
-        }
-        Ok(left)
+    /// The commands queued while the handshake ran, in order.
+    pub(crate) fn finish(self) -> Vec<SocketCommand> {
+        self.held
     }
 
-    fn missed(&self) -> anyhow::Error {
-        anyhow::Error::new(Late(self.seconds))
-    }
-
-    /// `err` said as the deadline passing, where a timed-out wait is what it is.
-    fn named(&self, err: std::io::Error) -> anyhow::Error {
-        match err.kind() {
-            std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut => self.missed(),
-            _ => err.into(),
+    /// Stop once the engine gave up or went away; keep anything else it queued.
+    fn heard(&mut self) -> Result<()> {
+        loop {
+            match self.worker.commands.try_recv() {
+                Ok(SocketCommand::Abandon) | Err(TryRecvError::Disconnected) => {
+                    return Err(Abandoned.into());
+                }
+                Ok(command) => self.held.push(command),
+                Err(TryRecvError::Empty) => return Ok(()),
+            }
         }
     }
 
-    /// The time left as the socket's wait: the handshake blocks on this
-    /// thread, and a timeout is the one way a blocking read gives up.
-    fn bound(&self, tcp: &TcpStream) -> Result<()> {
-        let left = Some(self.left()?);
-        tcp.set_read_timeout(left)?; // the handshake's deadline
-        tcp.set_write_timeout(left)?; // the handshake's deadline
-        Ok(())
+    /// `step`, tried again each time the socket or the queue wakes the
+    /// thread, until it no longer would block.
+    pub(crate) fn complete<T>(
+        &mut self,
+        mut step: impl FnMut() -> std::io::Result<T>,
+    ) -> Result<T> {
+        loop {
+            match step() {
+                Err(err)
+                    if matches!(
+                        err.kind(),
+                        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::Interrupted
+                    ) =>
+                {
+                    if let Err(err) = self.worker.poll.poll(&mut self.ready, None)
+                        && err.kind() != std::io::ErrorKind::Interrupted
+                    {
+                        return Err(err.into());
+                    }
+                    self.heard()?;
+                }
+                result => return Ok(result?),
+            }
+        }
+    }
+
+    /// All of `bytes`, out through a socket that may take them in pieces.
+    pub(crate) fn send_all(&mut self, stream: &mut impl Write, bytes: &[u8]) -> Result<()> {
+        let mut sent = 0;
+        while sent < bytes.len() {
+            let wrote = self.complete(|| stream.write(&bytes[sent..]))?;
+            if wrote == 0 {
+                bail!("the connection closed during the handshake");
+            }
+            sent += wrote;
+        }
+        self.complete(|| stream.flush())
+    }
+
+    pub(crate) fn watch(&self, tcp: &mut mio::net::TcpStream) -> std::io::Result<()> {
+        self.worker
+            .poll
+            .registry()
+            .register(tcp, SOCKET, Interest::READABLE | Interest::WRITABLE)
+    }
+
+    /// Hand the socket back for the frame loop to register as its own.
+    pub(crate) fn unwatch(&self, tcp: &mut mio::net::TcpStream) -> std::io::Result<()> {
+        self.worker.poll.registry().deregister(tcp)
     }
 }
 
-/// The first of `host`'s addresses that answers before `deadline`.
-fn dial(host: &str, port: u16, deadline: &Deadline) -> Result<TcpStream> {
+/// The first of `host`'s addresses that accepts the connection.
+fn dial(host: &str, port: u16, handshake: &mut Handshake<'_>) -> Result<mio::net::TcpStream> {
     let mut last = None;
     for addr in (host, port).to_socket_addrs()? {
-        match TcpStream::connect_timeout(&addr, deadline.left()?) {
-            Ok(tcp) => return Ok(tcp),
-            Err(err) => last = Some(deadline.named(err)),
+        // The lookup blocked; the engine may have given up meanwhile.
+        handshake.heard()?;
+        let mut tcp = match mio::net::TcpStream::connect(addr) {
+            Ok(tcp) => tcp,
+            Err(err) => {
+                last = Some(err.into());
+                continue;
+            }
+        };
+        handshake.watch(&mut tcp)?;
+        match handshake.complete(|| connected(&tcp)) {
+            Ok(()) => return Ok(tcp),
+            Err(err) if err.is::<Abandoned>() => return Err(err),
+            Err(err) => {
+                handshake.unwatch(&mut tcp)?;
+                last = Some(err);
+            }
         }
     }
     Err(last.unwrap_or_else(|| anyhow::Error::new(NoAddress(host.to_string()))))
 }
 
-fn tcp_of(stream: &MaybeTlsStream<TcpStream>) -> Option<&TcpStream> {
-    match stream {
-        MaybeTlsStream::Plain(tcp) => Some(tcp),
-        MaybeTlsStream::Rustls(tls) => Some(tls.get_ref()),
-        _ => None,
+/// Whether a non-blocking connect finished; `WouldBlock` while it is under way.
+fn connected(tcp: &mio::net::TcpStream) -> std::io::Result<()> {
+    if let Some(err) = tcp.take_error()? {
+        return Err(err);
+    }
+    match tcp.peer_addr() {
+        Ok(_) => Ok(()),
+        Err(err) if err.kind() == std::io::ErrorKind::NotConnected => {
+            Err(std::io::ErrorKind::WouldBlock.into())
+        }
+        Err(err) => Err(err),
     }
 }
 
 /// Connect, upgrade, and negotiate compression; the frames start after.
-fn open(url: &str, options: &SocketOptions) -> Result<(Socket, Option<Deflate>)> {
-    let deadline = Deadline::after(options.handshake_timeout);
+fn open(
+    url: &str,
+    options: &SocketOptions,
+    handshake: &mut Handshake<'_>,
+) -> Result<(Socket, Option<Deflate>)> {
     let mut request = url
         .into_client_request()
         .with_context(|| format!("websocket url '{url}'"))?;
@@ -182,53 +259,27 @@ fn open(url: &str, options: &SocketOptions) -> Result<(Socket, Option<Deflate>)>
         .uri()
         .port_u16()
         .unwrap_or(if matches!(mode, Mode::Tls) { 443 } else { 80 });
-    let tcp = dial(&host, port, &deadline).with_context(|| Dialing(format!("{host}:{port}")))?;
+    let tcp = dial(&host, port, handshake).with_context(|| Dialing(format!("{host}:{port}")))?;
     tcp.set_nodelay(true)?;
-    deadline.bound(&tcp)?;
     let mut stream = match mode {
         Mode::Tls => MaybeTlsStream::Rustls(tls(tcp, &host)?),
         Mode::Plain => MaybeTlsStream::Plain(tcp),
     };
     let (bytes, key) = generate_request(request)?;
-    stream
-        .write_all(&bytes)
-        .map_err(|err| deadline.named(err))?;
-    let (head, tail) = read_head(&mut stream, &deadline)?;
+    handshake.send_all(&mut stream, &bytes)?;
+    let (head, tail) = read_head(&mut stream, handshake)?;
     let negotiated = verify(&head, &key, options.compression)?;
+    handshake.unwatch(tcp_of(&mut stream)?)?;
     Ok((
-        FrameSocket::from_partially_read(nonblocking(stream)?, tail),
+        FrameSocket::from_partially_read(stream, tail),
         negotiated.map(Deflate::new),
     ))
 }
 
-/// The upgraded stream, handed to the poll: non-blocking from here on. The
-/// TLS session moves over whole, with whatever it had already decrypted.
-pub(crate) fn nonblocking(
-    stream: MaybeTlsStream<TcpStream>,
-) -> std::io::Result<MaybeTlsStream<mio::net::TcpStream>> {
-    let socket = |tcp: TcpStream| -> std::io::Result<mio::net::TcpStream> {
-        tcp.set_nonblocking(true)?;
-        Ok(mio::net::TcpStream::from_std(tcp))
-    };
-    match stream {
-        MaybeTlsStream::Plain(tcp) => Ok(MaybeTlsStream::Plain(socket(tcp)?)),
-        MaybeTlsStream::Rustls(tls) => {
-            let rustls::StreamOwned { conn, sock } = tls;
-            Ok(MaybeTlsStream::Rustls(rustls::StreamOwned::new(
-                conn,
-                socket(sock)?,
-            )))
-        }
-        _ => Err(std::io::Error::other(
-            "a stream kind this worker does not run",
-        )),
-    }
-}
-
 fn tls(
-    tcp: TcpStream,
+    tcp: mio::net::TcpStream,
     host: &str,
-) -> Result<rustls::StreamOwned<rustls::ClientConnection, TcpStream>> {
+) -> Result<rustls::StreamOwned<rustls::ClientConnection, mio::net::TcpStream>> {
     let mut roots = rustls::RootCertStore::empty();
     roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
     let config = rustls::ClientConfig::builder()
@@ -243,8 +294,8 @@ fn tls(
 /// The upgrade response up to its blank line, and whatever the server sent
 /// after it — an eager server's first frame, which must not be lost.
 fn read_head(
-    stream: &mut MaybeTlsStream<TcpStream>,
-    deadline: &Deadline,
+    stream: &mut MaybeTlsStream<mio::net::TcpStream>,
+    handshake: &mut Handshake<'_>,
 ) -> Result<(Vec<u8>, Vec<u8>)> {
     let mut buffer = Vec::new();
     let mut chunk = [0u8; 4096];
@@ -256,10 +307,7 @@ fn read_head(
         if buffer.len() > 64 * 1024 {
             bail!("the handshake response never ended");
         }
-        if let Some(tcp) = tcp_of(stream) {
-            deadline.bound(tcp)?;
-        }
-        let read = stream.read(&mut chunk).map_err(|err| deadline.named(err))?;
+        let read = handshake.complete(|| stream.read(&mut chunk))?;
         if read == 0 {
             bail!("the server closed the connection during the handshake");
         }
@@ -277,18 +325,6 @@ struct Refused {
     /// date.
     retry_after: Option<u32>,
 }
-
-/// The handshake's deadline passed.
-#[derive(Debug)]
-struct Late(f64);
-
-impl std::fmt::Display for Late {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "the handshake took longer than {} seconds", self.0)
-    }
-}
-
-impl std::error::Error for Late {}
 
 /// A name that resolved to no address.
 #[derive(Debug)]
@@ -315,15 +351,7 @@ impl std::fmt::Display for Dialing {
 /// Why a handshake failed, from the first error in its chain that says.
 fn cause_of(err: &anyhow::Error) -> &'static str {
     use balaur_core::handler::{cause, cause_of_io};
-    let dialing = err.downcast_ref::<Dialing>().is_some();
     for e in err.chain() {
-        if e.is::<Late>() {
-            return if dialing {
-                cause::CONNECT_TIMEOUT
-            } else {
-                cause::TIMEOUT
-            };
-        }
         if e.is::<NoAddress>() {
             return cause::DNS;
         }
@@ -588,7 +616,9 @@ impl Inbox {
     }
 }
 
-/// Serve one open connection until it ends, returning the closing event.
+/// Serve one open connection until it ends, returning the closing event;
+/// `None` when the engine abandoned it, having reported its end already.
+/// `held` is what the engine queued during the handshake.
 ///
 /// Each pass sends what the engine queued, pushes out anything a full socket
 /// held back, and reads until the socket has nothing, then sleeps. mio wakes
@@ -602,16 +632,19 @@ pub(crate) fn run(
     socket: u64,
     mut connection: Socket,
     mut deflate: Option<Deflate>,
+    held: Vec<SocketCommand>,
     mut worker: Worker<SocketCommand>,
     events: &Sender<SocketEvent>,
-) -> SocketEvent {
+) -> Option<SocketEvent> {
     // Once open, a link that breaks was cut.
-    let failed = |reason: String| SocketEvent::Failed {
-        socket,
-        reason,
-        status: None,
-        retry_after: None,
-        cause: balaur_core::handler::cause::RESET.into(),
+    let failed = |reason: String| {
+        Some(SocketEvent::Failed {
+            socket,
+            reason,
+            status: None,
+            retry_after: None,
+            cause: balaur_core::handler::cause::RESET.into(),
+        })
     };
     if let Err(err) = register(&worker, connection.get_mut()) {
         return failed(format!("the socket would not register: {err}"));
@@ -620,14 +653,23 @@ pub(crate) fn run(
     let mut inbox = Inbox::default();
     let mut closing = false;
     let mut closed_at = None;
+    for command in held {
+        match obey(&mut connection, &mut deflate, &mut closing, command) {
+            Ok(()) => {}
+            Err(err) if err.is::<Abandoned>() => return None,
+            Err(err) => return failed(format!("{err:#}")),
+        }
+    }
     loop {
-        if let Err(err) = drain_commands(
+        match drain_commands(
             &mut connection,
             &mut deflate,
             &mut closing,
             &worker.commands,
         ) {
-            return failed(format!("{err:#}"));
+            Ok(()) => {}
+            Err(err) if err.is::<Abandoned>() => return None,
+            Err(err) => return failed(format!("{err:#}")),
         }
         if let Err(err) = pending_ok(connection.flush()) {
             return failed(err.to_string());
@@ -640,18 +682,18 @@ pub(crate) fn run(
             events,
         };
         if let Some(event) = read_all(&mut connection, reading) {
-            return event;
+            return Some(event);
         }
         let wait = if closing {
             let since = *closed_at.get_or_insert_with(std::time::Instant::now);
             match CLOSE_GRACE.checked_sub(since.elapsed()) {
                 Some(left) => Some(left),
                 None => {
-                    return SocketEvent::Closed {
+                    return Some(SocketEvent::Closed {
                         socket,
                         code: ABNORMAL,
                         reason: String::from("the peer never answered the close"),
-                    };
+                    });
                 }
             }
         } else {
@@ -665,24 +707,28 @@ pub(crate) fn run(
     }
 }
 
-/// Watch the TCP socket under the TLS session, if there is one.
+/// The TCP socket under the TLS session, if there is one.
+fn tcp_of(
+    stream: &mut MaybeTlsStream<mio::net::TcpStream>,
+) -> std::io::Result<&mut mio::net::TcpStream> {
+    match stream {
+        MaybeTlsStream::Plain(tcp) => Ok(tcp),
+        MaybeTlsStream::Rustls(tls) => Ok(&mut tls.sock),
+        _ => Err(std::io::Error::other(
+            "a stream kind this worker does not run",
+        )),
+    }
+}
+
 fn register(
     worker: &Worker<SocketCommand>,
     stream: &mut MaybeTlsStream<mio::net::TcpStream>,
 ) -> std::io::Result<()> {
-    let tcp = match stream {
-        MaybeTlsStream::Plain(tcp) => tcp,
-        MaybeTlsStream::Rustls(tls) => &mut tls.sock,
-        _ => {
-            return Err(std::io::Error::other(
-                "a stream kind this worker does not run",
-            ));
-        }
-    };
-    worker
-        .poll
-        .registry()
-        .register(tcp, SOCKET, Interest::READABLE | Interest::WRITABLE)
+    worker.poll.registry().register(
+        tcp_of(stream)?,
+        SOCKET,
+        Interest::READABLE | Interest::WRITABLE,
+    )
 }
 
 /// What handling a frame needs besides the socket.
@@ -846,15 +892,7 @@ fn drain_commands(
 ) -> Result<()> {
     loop {
         match commands.try_recv() {
-            Ok(SocketCommand::SendText(text)) => {
-                send_message(connection, deflate, text.into_bytes(), Data::Text)?;
-            }
-            Ok(SocketCommand::SendBytes(bytes)) => {
-                send_message(connection, deflate, bytes, Data::Binary)?;
-            }
-            // Closing twice (a script's close racing shutdown) is a no-op,
-            // not a failure worth reporting.
-            Ok(SocketCommand::Close) => request_close(connection, closing),
+            Ok(command) => obey(connection, deflate, closing, command)?,
             // The engine dropping its sender means shutdown; the close
             // handshake still runs so the server sees a clean goodbye.
             Err(TryRecvError::Disconnected) => {
@@ -863,6 +901,30 @@ fn drain_commands(
             }
             Err(TryRecvError::Empty) => return Ok(()),
         }
+    }
+}
+
+/// One command from the engine, carried out on the connection.
+fn obey(
+    connection: &mut Socket,
+    deflate: &mut Option<Deflate>,
+    closing: &mut bool,
+    command: SocketCommand,
+) -> Result<()> {
+    match command {
+        SocketCommand::SendText(text) => {
+            send_message(connection, deflate, text.into_bytes(), Data::Text)
+        }
+        SocketCommand::SendBytes(bytes) => send_message(connection, deflate, bytes, Data::Binary),
+        // Closing twice (a script's close racing shutdown) is a no-op, not a
+        // failure worth reporting.
+        SocketCommand::Close => {
+            request_close(connection, closing);
+            Ok(())
+        }
+        // The deadline passed as the link opened; the engine has already
+        // reported this connection's end.
+        SocketCommand::Abandon => Err(Abandoned.into()),
     }
 }
 

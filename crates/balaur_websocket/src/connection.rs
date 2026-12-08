@@ -40,13 +40,18 @@ pub struct Connection {
     events: Receiver<SocketEvent>,
     commands: Option<Commands<SocketCommand>>,
     state: LinkState,
+    /// When a handshake still running fails; checked by [`Self::receive`].
+    #[cfg(not(target_family = "wasm"))]
+    deadline: Option<crate::Deadline>,
 }
 
 impl Connection {
     /// Open a connection to `url`.
     ///
     /// Returns at once; the handshake runs on the worker and the connection
-    /// answers `Connecting` until [`Arrival::Opened`]. A replay or a
+    /// answers `Connecting` until [`Arrival::Opened`], or until
+    /// `options.handshake_timeout` passes and [`Arrival::Failed`] says so,
+    /// leaving it `Closed`. A replay or a
     /// re-simulated tick opens no socket, so the connection stays
     /// `Connecting`: neither may talk to anyone.
     #[must_use]
@@ -56,12 +61,18 @@ impl Connection {
             events,
             commands: None,
             state: LinkState::Connecting,
+            #[cfg(not(target_family = "wasm"))]
+            deadline: None,
         };
         if replay::suppressed(eng) {
             return connection;
         }
         match backend::queue() {
             Ok((commands, worker)) => {
+                #[cfg(not(target_family = "wasm"))]
+                {
+                    connection.deadline = Some(crate::Deadline::after(options.handshake_timeout));
+                }
                 // The socket id routes events inside `WebsocketState`; a
                 // connection owns its channel, so there is nothing to route.
                 backend::spawn_socket(0, url.to_string(), options, worker, &event_tx);
@@ -81,6 +92,7 @@ impl Connection {
             events: accepted.events,
             commands: Some(accepted.commands),
             state: LinkState::Connecting,
+            deadline: None,
         }
     }
 
@@ -147,7 +159,41 @@ impl Connection {
             };
             out.push(arrival);
         }
+        #[cfg(not(target_family = "wasm"))]
+        if let Some(failed) = self.give_up_late() {
+            out.push(failed);
+        }
         out
+    }
+
+    /// Fail a handshake past its deadline: the worker is told to stop, and
+    /// nothing it sends later reaches this connection.
+    #[cfg(not(target_family = "wasm"))]
+    fn give_up_late(&mut self) -> Option<Arrival> {
+        if self.state != LinkState::Connecting {
+            self.deadline = None;
+            return None;
+        }
+        let deadline = self.deadline.filter(crate::Deadline::passed)?;
+        self.deadline = None;
+        self.abandon();
+        self.events = channel().1;
+        let reason = deadline.missed();
+        self.state = LinkState::Closed(reason.clone());
+        Some(Arrival::Failed {
+            reason,
+            status: None,
+            retry_after: None,
+            cause: balaur_core::handler::cause::CONNECT_TIMEOUT.into(),
+        })
+    }
+
+    /// Stop a handshake's worker, which a dropped queue alone would not wake.
+    #[cfg(not(target_family = "wasm"))]
+    fn abandon(&mut self) {
+        if let Some(commands) = self.commands.take() {
+            let _ = commands.send(SocketCommand::Abandon);
+        }
     }
 
     /// Where the link stands, as of the last [`Self::receive`].
@@ -160,6 +206,15 @@ impl Connection {
     pub fn close(&mut self) {
         if let Some(commands) = &self.commands {
             let _ = commands.send(SocketCommand::Close);
+        }
+    }
+}
+
+#[cfg(not(target_family = "wasm"))]
+impl Drop for Connection {
+    fn drop(&mut self) {
+        if self.deadline.is_some() && self.state == LinkState::Connecting {
+            self.abandon();
         }
     }
 }

@@ -242,3 +242,35 @@ fn a_connection_opened_while_resimulating_never_connects() {
     );
     assert!(client.send_text("x").is_err());
 }
+
+#[test]
+fn a_server_that_never_answers_leaves_the_link_closed_at_its_deadline() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("ws://{}", listener.local_addr().unwrap());
+    let (held_tx, held) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        if let Ok((stream, _)) = listener.accept() {
+            let _ = held_tx.send(stream);
+        }
+    });
+    let b = app();
+    let options = SocketOptions {
+        handshake_timeout: 0.2,
+        ..SocketOptions::default()
+    };
+    let mut client = Connection::connect(&b.engine, &url, options);
+    let got = receive_until(&mut client, |got| !got.is_empty());
+    let _silent = held.recv().unwrap();
+    let reason = String::from("the handshake took longer than 0.2 seconds");
+    assert_eq!(
+        got,
+        vec![Arrival::Failed {
+            reason: reason.clone(),
+            status: None,
+            retry_after: None,
+            cause: String::from("connect_timeout"),
+        }]
+    );
+    assert_eq!(client.state(), LinkState::Closed(reason));
+    assert!(client.receive().is_empty(), "the worker says nothing after");
+}
