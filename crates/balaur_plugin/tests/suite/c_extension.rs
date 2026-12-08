@@ -272,11 +272,15 @@ fn a_library_exporting_neither_entry_point_names_both() {
 // rather than silently reinterpreting memory.
 #[test]
 fn the_rust_types_match_the_committed_header() {
-    use std::mem::size_of;
+    use balaur_plugin::capi;
+    use std::mem::{offset_of, size_of};
     assert_eq!(size_of::<BalaurValue>(), 24, "BalaurValue");
     assert_eq!(size_of::<balaur_plugin::BalaurStr>(), 16, "BalaurStr");
     assert_eq!(size_of::<balaur_plugin::BalaurSlice>(), 16, "BalaurSlice");
     assert_eq!(size_of::<balaur_plugin::BalaurEntry>(), 40, "BalaurEntry");
+    assert_eq!(size_of::<capi::BalaurMapRef>(), 16, "BalaurMapRef");
+    assert_eq!(size_of::<capi::BalaurPayload>(), 16, "BalaurPayload");
+    assert_eq!(size_of::<capi::BalaurApi>(), 48, "BalaurApi");
     assert_eq!(
         std::mem::offset_of!(BalaurValue, payload),
         8,
@@ -287,4 +291,25 @@ fn the_rust_types_match_the_committed_header() {
         16,
         "BalaurEntry value"
     );
+    for (field, offset, expected) in [
+        ("module_open", offset_of!(capi::BalaurApi, module_open), 8),
+        (
+            "module_function",
+            offset_of!(capi::BalaurApi, module_function),
+            16,
+        ),
+        (
+            "module_constant",
+            offset_of!(capi::BalaurApi, module_constant),
+            24,
+        ),
+        (
+            "module_close",
+            offset_of!(capi::BalaurApi, module_close),
+            32,
+        ),
+        ("log", offset_of!(capi::BalaurApi, log), 40),
+    ] {
+        assert_eq!(offset, expected, "BalaurApi {field}");
+    }
 }

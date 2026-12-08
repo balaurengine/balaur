@@ -218,6 +218,12 @@ _Static_assert(sizeof(BalaurValue) == 24, "BalaurValue disagrees with the rust d
 _Static_assert(sizeof(BalaurEntry) == 40, "BalaurEntry disagrees with the rust definition");
 _Static_assert(offsetof(BalaurValue, payload) == 8, "BalaurValue payload moved");
 _Static_assert(offsetof(BalaurEntry, value) == 16, "BalaurEntry value moved");
+_Static_assert(sizeof(BalaurApi) == 48, "BalaurApi disagrees with the rust definition");
+_Static_assert(offsetof(BalaurApi, module_open) == 8, "BalaurApi module_open moved");
+_Static_assert(offsetof(BalaurApi, module_function) == 16, "BalaurApi module_function moved");
+_Static_assert(offsetof(BalaurApi, module_constant) == 24, "BalaurApi module_constant moved");
+_Static_assert(offsetof(BalaurApi, module_close) == 32, "BalaurApi module_close moved");
+_Static_assert(offsetof(BalaurApi, log) == 40, "BalaurApi log moved");
 #endif
 
 #ifdef __cplusplus
