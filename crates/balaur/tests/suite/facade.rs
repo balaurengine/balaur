@@ -418,6 +418,31 @@ fn a_packed_project_lists_and_reads_its_documents() {
     assert_eq!(balaur::strings::locales(&app.engine), ["en", "ro"]);
 }
 
+// The editor reads its recipes from `presets.toml` at the project's root, a
+// document a pack holds beside its scenes.
+#[test]
+fn a_packed_project_reads_its_presets_file() {
+    const PRESETS: &str = "[marker2d]\ntags = [5]\n";
+    let dir = tempfile::tempdir().unwrap();
+    project(
+        dir.path(),
+        (
+            "root.bs",
+            "pub class Root { node: Node, text: str }\n\
+             impl Root { pub fn init() { self.text = fs::read(\"presets.toml\").or(\"\"); } }\n",
+        ),
+    );
+    std::fs::write(dir.path().join("presets.toml"), PRESETS).unwrap();
+    let pack = balaur::build_pack(dir.path()).unwrap();
+    let mut app = standard_app(AppConfig::packed(pack)).unwrap();
+    app.load_project().unwrap();
+    assert_eq!(
+        field(&app, root_node(&app), "text"),
+        Some(balaur_script::Value::text(PRESETS)),
+        "`fs.read` found no presets.toml in the pack"
+    );
+}
+
 // The keyboard moves focus until the game shows the keys are its own, and a
 // menu's actions keep it moving focus.
 #[test]

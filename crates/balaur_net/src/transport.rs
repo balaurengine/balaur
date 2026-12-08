@@ -177,6 +177,9 @@ pub struct Faulty<T> {
     /// Payloads waiting for the poll they come out on.
     held: Vec<(u64, Received)>,
     polls: u64,
+    /// When the latest reliable payload comes out: jitter may delay one but
+    /// never put it ahead of another, as a stream would not.
+    reliable_due: u64,
     rng: balaur_core::rng::Pcg32,
 }
 
@@ -189,6 +192,7 @@ impl<T: Transport> Faulty<T> {
             faults,
             held: Vec::new(),
             polls: 0,
+            reliable_due: 0,
             rng: balaur_core::rng::Pcg32::new(seed),
         }
     }
@@ -226,7 +230,11 @@ impl<T: Transport> Transport for Faulty<T> {
             } else {
                 self.rng.next_u32() % (self.faults.jitter + 1)
             };
-            let due = self.polls + u64::from(self.faults.delay) + u64::from(jitter);
+            let mut due = self.polls + u64::from(self.faults.delay) + u64::from(jitter);
+            if received.delivery == Delivery::Reliable {
+                due = due.max(self.reliable_due);
+                self.reliable_due = due;
+            }
             self.held.push((due, received));
         }
         // By due poll, so jitter reorders; stable, so two payloads due on the

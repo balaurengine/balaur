@@ -95,6 +95,10 @@ impl Arena {
 "#;
 
 fn project() -> tempfile::TempDir {
+    project_with(ARENA_SCRIPT)
+}
+
+fn project_with(arena_script: &str) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     std::fs::create_dir_all(root.join("scripts")).unwrap();
@@ -103,7 +107,7 @@ fn project() -> tempfile::TempDir {
         ("lobby.toml", LOBBY),
         ("arena.toml", ARENA),
         ("scripts/lobby.bs", LOBBY_SCRIPT),
-        ("scripts/arena.bs", ARENA_SCRIPT),
+        ("scripts/arena.bs", arena_script),
     ] {
         std::fs::write(root.join(path), text).unwrap();
     }
@@ -244,31 +248,18 @@ struct Pair {
 /// Host and join over `transport`, then play until both are well past tick
 /// 150, and compare every tick both have settled.
 fn play(transport: &str) -> Pair {
-    balaur::logbuf::capture_for_test();
-    let dirs = (project(), project());
-    let mut host = boot(&dirs.0);
-    let mut guest = boot(&dirs.1);
-    call(&host, "host_match", &[Value::Str(transport.into())]);
-    let (url, hash) = state(&host)
-        .borrow()
-        .address()
-        .expect("the host is listening");
-    call(
-        &guest,
-        "join_match",
-        &[Value::Str(url), hash.map_or(Value::Nil, Value::text)],
-    );
-    run(&mut [&mut host, &mut guest], "both play", |apps| {
-        apps.iter()
-            .all(|app| state(app).borrow().state() == State::Playing && tick(app) > 1)
-    });
-    assert_eq!(state(&host).borrow().local(), Some(0));
-    assert_eq!(state(&guest).borrow().local(), Some(1));
+    let Pair {
+        mut host,
+        mut guest,
+        _dirs,
+    } = start(transport, (ARENA_SCRIPT, ARENA_SCRIPT));
     run(&mut [&mut host, &mut guest], "both pass tick 150", |apps| {
         apps.iter().all(|app| tick(app) > 150)
     });
     compare(&host, &guest);
-    let errors: Vec<_> = balaur::logbuf::recent(200)
+    // This thread's own lines: the tests of this binary share the ring, and
+    // one that desyncs on purpose logs an error there.
+    let errors: Vec<_> = balaur::logbuf::heard()
         .into_iter()
         .filter(|entry| entry.level.eq_ignore_ascii_case("error"))
         .map(|entry| entry.message)
@@ -289,6 +280,32 @@ fn play(transport: &str) -> Pair {
         apart > 0.5,
         "each machine's local view follows its own marker"
     );
+    Pair { host, guest, _dirs }
+}
+
+/// Host and join over `transport`, each machine running its own arena
+/// script, until both play.
+fn start(transport: &str, arenas: (&str, &str)) -> Pair {
+    balaur::logbuf::capture_for_test();
+    let dirs = (project_with(arenas.0), project_with(arenas.1));
+    let mut host = boot(&dirs.0);
+    let mut guest = boot(&dirs.1);
+    call(&host, "host_match", &[Value::Str(transport.into())]);
+    let (url, hash) = state(&host)
+        .borrow()
+        .address()
+        .expect("the host is listening");
+    call(
+        &guest,
+        "join_match",
+        &[Value::Str(url), hash.map_or(Value::Nil, Value::text)],
+    );
+    run(&mut [&mut host, &mut guest], "both play", |apps| {
+        apps.iter()
+            .all(|app| state(app).borrow().state() == State::Playing && tick(app) > 1)
+    });
+    assert_eq!(state(&host).borrow().local(), Some(0));
+    assert_eq!(state(&guest).borrow().local(), Some(1));
     Pair {
         host,
         guest,
@@ -340,6 +357,98 @@ fn a_hosted_match_plays_the_same_on_both_machines_over_a_websocket() {
 #[test]
 fn a_hosted_match_plays_the_same_on_both_machines_over_quic() {
     let _ = play("webtransport");
+}
+
+// The guest's arena moves a marker no tag keeps out of the digest, so the two
+// machines disagree; each script hears it once, as `on_multiplayer_event`.
+const DRIFTING_ARENA_SCRIPT: &str = r#"
+const MULTIPLAYER_EVENT: str = "multiplayer_event";
+
+pub class Arena { node: Node }
+impl Arena {
+    pub fn init() {
+        events::listen(self.node, MULTIPLAYER_EVENT);
+    }
+
+    pub fn fixed_update(dt: float) {
+        let me = multiplayer::local_player().or(0);
+        multiplayer::set_input(me);
+        let marker = self.node.get_node("P0");
+        let at = marker.transform.position;
+        marker.transform.position = vec3(at.x + me * 0.5, at.y, at.z);
+    }
+
+    pub fn on_multiplayer_event(e: any) {
+        if e["kind"] == multiplayer::EVENT_DESYNC {
+            let me = multiplayer::local_player().or(0);
+            let tick = e["tick"];
+            log::info("player {me} heard a desync at tick {tick}");
+        }
+    }
+}
+"#;
+
+/// What each machine's script logged hearing about a desync, by machine.
+fn desyncs_heard() -> Vec<String> {
+    let mut heard: Vec<String> = balaur::logbuf::heard()
+        .into_iter()
+        .filter(|entry| entry.tag == "script" && entry.message.contains("heard a desync"))
+        .map(|entry| entry.message)
+        .collect();
+    heard.sort();
+    heard
+}
+
+#[test]
+fn a_desync_reaches_each_script_once() {
+    let Pair {
+        mut host,
+        mut guest,
+        _dirs,
+    } = start("websocket", (DRIFTING_ARENA_SCRIPT, DRIFTING_ARENA_SCRIPT));
+    run(&mut [&mut host, &mut guest], "both hear a desync", |_| {
+        let heard = desyncs_heard();
+        ["player 0", "player 1"]
+            .iter()
+            .all(|who| heard.iter().any(|line| line.starts_with(who)))
+    });
+    let at = tick(&host).max(tick(&guest));
+    run(&mut [&mut host, &mut guest], "both play on", |apps| {
+        apps.iter().all(|app| tick(app) > at + 60)
+    });
+
+    let heard = desyncs_heard();
+    let (ours, theirs) = (desync_tick(&host), desync_tick(&guest));
+    assert_eq!(ours, theirs, "both machines name the same tick");
+    assert_eq!(
+        heard,
+        [
+            format!("player 0 heard a desync at tick {ours}"),
+            format!("player 1 heard a desync at tick {ours}"),
+        ],
+        "each script heard it once, sorted by machine"
+    );
+    let errors: Vec<_> = balaur::logbuf::heard()
+        .into_iter()
+        .filter(|entry| entry.level.eq_ignore_ascii_case("error"))
+        .map(|entry| entry.message)
+        .collect();
+    assert!(
+        errors.iter().all(|message| message.contains("desynced")),
+        "nothing but the desync was an error: {errors:#?}"
+    );
+    assert!(!errors.is_empty(), "the session logged the desync");
+}
+
+/// The tick a machine's session says the machines first disagreed on.
+fn desync_tick(app: &App) -> u64 {
+    let state = state(app);
+    let state = state.borrow();
+    state
+        .session()
+        .and_then(balaur::NetSession::desync)
+        .expect("the session saw it")
+        .tick
 }
 
 #[test]

@@ -80,7 +80,11 @@ impl Transport for Pipe {
 
 /// Both players drive the same node, so an input landing on the wrong tick
 /// shows up in the digest.
-fn app() -> App {
+///
+/// `bias` is added every tick: non-zero on one peer is a simulation that
+/// genuinely differs. It lives in the tick, since a rollback would heal
+/// anything poked into the world.
+fn app(bias: f32) -> App {
     let mut app = App::new(AppConfig::bare(".")).unwrap();
     // The peer traffic a recording replays without a peer.
     balaur_net::netsession::build_session_source(&mut app);
@@ -107,7 +111,7 @@ fn app() -> App {
         let Ok(mut t) = world.get::<&mut Transform>(mover) else {
             return;
         };
-        t.position.x += delta;
+        t.position.x += delta + bias;
         balaur_core::transform::written(eng, mover);
     });
     app
@@ -121,9 +125,13 @@ struct Pair {
 }
 
 fn connect(faults: Faults) -> Pair {
+    connect_biased(faults, 0.0)
+}
+
+fn connect_biased(faults: Faults, guest_bias: f32) -> Pair {
     let (one, two) = pipe();
-    let host_app = app();
-    let guest_app = app();
+    let host_app = app(0.0);
+    let guest_app = app(guest_bias);
     let mut host = NetSession::new(HOST, &[HOST, GUEST], 64);
     // Wrapped here rather than through the Netcode setting, so a test says
     // what its link does instead of depending on an editor preference.
@@ -184,6 +192,23 @@ fn two_peers_agree_across_a_link_that_delays_drops_and_reorders() {
     assert_eq!(pair.guest.desync(), None);
 }
 
+// A peer whose tick differs is caught across a faulty link, and both peers
+// name the same tick: late and lost inputs do not move where it is reported.
+#[test]
+fn a_divergent_peer_is_caught_on_the_same_tick_by_both_sides() {
+    let mut pair = connect_biased(Faults::typical(), 1.0);
+    for tick in 1..=120 {
+        step(&mut pair, tick);
+    }
+
+    let host = pair.host.desync().expect("the host noticed");
+    let guest = pair.guest.desync().expect("the guest noticed");
+    assert_eq!(host.tick, guest.tick, "both stopped on the same tick");
+    assert_ne!(host.ours, host.theirs);
+    assert_eq!(host.ours, guest.theirs, "each saw the other's number");
+    assert_eq!(guest.ours, host.theirs);
+}
+
 // The faults are real: with this much loss and delay, a run has to have
 // actually lost and reordered something, or the test above proved nothing.
 #[test]
@@ -235,6 +260,27 @@ fn loss_never_touches_the_reliable_channel() {
     assert!(got.iter().all(|r| r.delivery == Delivery::Reliable));
 }
 
+// Jitter delays a reliable payload but never reorders the channel: a stream
+// delivers in the order it was written.
+#[test]
+fn jitter_keeps_the_reliable_channel_in_order() {
+    let (mut one, two) = pipe();
+    let mut link = Faulty::new(two, Faults::typical(), 0x5eed);
+    let mut got = Vec::new();
+    for n in 0..200u32 {
+        one.send_reliable(&n.to_be_bytes()).unwrap();
+        got.extend(link.receive());
+    }
+    for _ in 0..40 {
+        got.extend(link.receive());
+    }
+    let order: Vec<u32> = got
+        .iter()
+        .map(|r| u32::from_be_bytes(r.bytes.clone().try_into().unwrap()))
+        .collect();
+    assert_eq!(order, (0..200).collect::<Vec<_>>());
+}
+
 // A quiet link changes nothing, so `Faults::none()` is a real no-op rather
 // than a differently shaped path.
 #[test]
@@ -269,7 +315,7 @@ fn a_recorded_session_replays_with_no_peer() {
     }
     let recorded = pair.host.session().digest_at(6).expect("tick 6 was kept");
 
-    let mut app = app();
+    let mut app = app(0.0);
     *app.engine.resource::<ReplayMode>().borrow_mut() = ReplayMode::Playing;
     let mut session = NetSession::new(HOST, &[HOST, GUEST], 64);
     for (at, frame) in frames.into_iter().enumerate() {

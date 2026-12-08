@@ -292,3 +292,88 @@ fn unique_is_written_back_with_the_scene() {
         Some(String::from("Root/List/Right"))
     );
 }
+
+// Two nodes share `n_box`, which the file's parse repairs, and the parse is
+// kept: a second copy builds from the same document.
+const DUPLICATED: &str = r#"
+[[nodes]]
+id = "n_card"
+name = "Card"
+
+[[nodes]]
+id = "n_box"
+name = "Box"
+parent = "n_card"
+
+[[nodes]]
+id = "n_box"
+name = "Label"
+parent = "n_box"
+unique = true
+"#;
+
+const TABLE: &str = r#"
+[[nodes]]
+name = "Table"
+
+[[nodes]]
+name = "Left"
+parent = "Table"
+
+[[nodes]]
+name = "Right"
+parent = "Table"
+"#;
+
+#[test]
+fn a_file_instantiated_twice_builds_two_copies_apart() {
+    balaur_core::logbuf::capture_for_test();
+    let (_dir, app) = load(&[("scenes/card.toml", DUPLICATED)], TABLE);
+    for side in ["Table/Left", "Table/Right"] {
+        let under = find_node(&app.engine.world(), app.engine.root(), side).unwrap();
+        balaur_core::project::instantiate_scene_file(&app.engine, "scenes/card.toml", under, false)
+            .unwrap();
+    }
+    for side in ["Left", "Right"] {
+        assert_eq!(
+            path_of(&app, &format!("Table/{side}/Card/Box"), "%Label"),
+            Some(format!("Root/Table/{side}/Card/Box/Label")),
+            "the {side} copy built whole"
+        );
+    }
+
+    let world = app.engine.world();
+    let root = app.engine.root();
+    let ids_under = |side: &str| -> Vec<String> {
+        let card = find_node(&world, root, &format!("Table/{side}/Card")).unwrap();
+        let mut ids: Vec<String> = scene::collect_subtree(&world, card)
+            .into_iter()
+            .map(|node| balaur_core::ids::of(&world, node).unwrap())
+            .collect();
+        ids.sort();
+        ids
+    };
+    let (left, right) = (ids_under("Left"), ids_under("Right"));
+    assert_eq!(
+        left,
+        ["n_box", "n_card", "n_label"],
+        "the first keeps the file's"
+    );
+    assert!(
+        right.iter().all(|id| !left.contains(id)),
+        "the second copy's ids {right:?} are its own"
+    );
+    for id in &right {
+        let found = balaur_core::ids::find(&world, root, id).unwrap();
+        assert!(scene::node_path(&world, found).starts_with("Root/Table/Right/"));
+    }
+
+    let repairs = balaur_core::logbuf::heard()
+        .into_iter()
+        .filter(|entry| entry.level == "warn" && entry.message.contains("share an id"))
+        .count();
+    assert_eq!(
+        repairs, 1,
+        "the repair is the parse's, once for both copies"
+    );
+}
