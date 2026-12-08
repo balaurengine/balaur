@@ -36,6 +36,32 @@ pub struct Timers {
     /// In a replay, the ones the recording's tick woke.
     #[serde(skip)]
     replayed: Vec<u64>,
+    /// Waits raced against a deadline (`task::within`), in the order asked.
+    #[serde(default)]
+    races: Vec<Race>,
+    /// Tokens whose race the deadline won: their answer, when it comes, is
+    /// let go of.
+    #[serde(default)]
+    lost: Vec<u64>,
+}
+
+/// A token awaited in place of `watched`, woken by its answer or, first, by
+/// the timer `deadline`.
+#[derive(Clone, Copy, Serialize, Deserialize)]
+struct Race {
+    awaited: u64,
+    watched: u64,
+    deadline: u64,
+}
+
+/// Where an answer to a token goes.
+pub enum Settled {
+    /// To whatever awaits the token itself.
+    Plain,
+    /// To the race's token, with what it is woken by.
+    Into(u64, balaur_script::Value),
+    /// Nowhere: its race was already decided.
+    Dropped,
 }
 
 /// Wake `token` with the value `answer` brings, on the first tick it is in
@@ -68,6 +94,65 @@ pub fn after_frames(eng: &Engine, count: u32) -> u64 {
 /// next one for zero: counted in steps, as [`after_frames`] counts.
 pub fn after_seconds(eng: &Engine, seconds: f64) -> u64 {
     after_frames(eng, steps_in(seconds, crate::tick_hz()))
+}
+
+/// A token woken with `watched`'s answer, or with `{ kind: "timeout" }` once
+/// `seconds` of fixed steps pass first, as [`after_seconds`] counts them.
+pub fn within(eng: &Engine, seconds: f64, watched: u64) -> u64 {
+    let awaited = eng.next_token();
+    let deadline = after_seconds(eng, seconds);
+    eng.resource::<Timers>().borrow_mut().races.push(Race {
+        awaited,
+        watched,
+        deadline,
+    });
+    awaited
+}
+
+/// The token a race awaits in place of `awaited`'s watched one, for an answer
+/// that came before the race was asked.
+#[must_use]
+pub fn watched_by(eng: &Engine, awaited: u64) -> Option<u64> {
+    let timers = eng.try_resource::<Timers>()?;
+    let timers = timers.borrow();
+    timers
+        .races
+        .iter()
+        .find(|race| race.awaited == awaited)
+        .map(|race| race.watched)
+}
+
+/// Where the answer `payload` to `token` goes: a race it decides is over, and
+/// the loser's timer or answer is let go of.
+pub fn settle(eng: &Engine, token: u64, payload: &balaur_script::Value) -> Settled {
+    let Some(timers) = eng.try_resource::<Timers>() else {
+        return Settled::Plain;
+    };
+    let mut timers = timers.borrow_mut();
+    if let Some(at) = timers.lost.iter().position(|lost| *lost == token) {
+        timers.lost.swap_remove(at);
+        return Settled::Dropped;
+    }
+    let Some(at) = timers
+        .races
+        .iter()
+        .position(|race| race.watched == token || race.deadline == token)
+    else {
+        return Settled::Plain;
+    };
+    let race = timers.races.remove(at);
+    if race.watched == token {
+        timers.frames.retain(|(timer, _)| *timer != race.deadline);
+        return Settled::Into(race.awaited, payload.clone());
+    }
+    timers.lost.push(race.watched);
+    Settled::Into(
+        race.awaited,
+        balaur_script::Value::Map(vec![(
+            crate::vocabulary::words::KIND.to_string(),
+            balaur_script::Value::text(crate::vocabulary::words::TIMEOUT),
+        )]),
+    )
 }
 
 /// The whole steps `seconds` spans at `hz`. A product within 1e-6 of a whole

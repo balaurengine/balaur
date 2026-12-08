@@ -41,7 +41,11 @@ pollster = "1.0.3"
 
 # `secrets.*` in the Credential Manager.
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Security_Credentials"] }
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Security_Credentials", "Win32_NetworkManagement_IpHelper", "Win32_Networking_WinSock"] }
+
+# `device::network()` on Linux: a route socket.
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2.191"
 
 [dev-dependencies]
 balaur_testkit.workspace = true

@@ -72,14 +72,18 @@ pub const PAGE_NONE: &str = "none";
 pub const PAGE_OPEN: &str = "open";
 #[cfg(target_os = "android")]
 mod android;
+#[cfg(any(windows, target_os = "linux"))]
+mod desktop_network;
 pub mod device;
 mod native;
+pub mod network;
 pub mod photos;
 mod purchases;
 mod script_api;
 pub mod secrets;
 pub mod services;
 pub mod stand_ins;
+mod values;
 mod vocabulary;
 #[cfg(target_family = "wasm")]
 mod web;
@@ -547,6 +551,8 @@ pub struct PlatformState {
     /// The sign-in page asked for last, and the `kind` it answered: empty
     /// while it has not.
     page: Option<(u64, String)>,
+    /// Whether the device has a network, as the OS last said ([`network`]).
+    network: Option<bool>,
 }
 
 impl Default for PlatformState {
@@ -558,6 +564,7 @@ impl Default for PlatformState {
             services: services::Services::default(),
             pending: Vec::new(),
             player: None,
+            network: None,
             page: None,
         }
     }
@@ -766,6 +773,7 @@ fn pump_platform_system(eng: &Engine, _: f32) {
     let clock = balaur_core::rollback::clock(eng);
     let mut finished: Vec<(u64, Value)> = Vec::new();
     let mut arrivals = Vec::new();
+    let mut network = None;
     {
         let state = eng.resource::<PlatformState>();
         let snapshot = eng.resource::<PlatformSnapshot>();
@@ -804,11 +812,23 @@ fn pump_platform_system(eng: &Engine, _: f32) {
                     state.player = None;
                     true
                 }
+                PlatformEvent::Answer { answer, .. }
+                    if answer.get(KIND).and_then(serde_json::Value::as_str)
+                        == Some(network::NETWORK) =>
+                {
+                    if let Some(online) = network::heard(eng, answer)
+                        && state.network != Some(online)
+                    {
+                        state.network = Some(online);
+                        network = Some(online);
+                    }
+                    continue;
+                }
                 // A Java shim's sign-in, or a stand-in's, says who as a map.
                 PlatformEvent::Answer { answer, .. } => {
                     match answer.get(KIND).and_then(serde_json::Value::as_str) {
                         Some(kind::SIGNED_IN) => {
-                            state.player = answered_player(answer);
+                            state.player = values::answered_player(answer);
                             true
                         }
                         Some(kind::SIGNED_OUT) => {
@@ -820,7 +840,7 @@ fn pump_platform_system(eng: &Engine, _: f32) {
                 }
                 _ => request == 0,
             };
-            let value = event_value(event);
+            let value = values::event_value(event);
             if let Some((page, kind)) = &mut state.page
                 && *page == request
                 && let Value::Map(pairs) = &value
@@ -838,31 +858,14 @@ fn pump_platform_system(eng: &Engine, _: f32) {
     for arrival in arrivals {
         balaur_core::events::emit(eng, ARRIVAL_EVENT, arrival);
     }
+    if let Some(online) = network {
+        balaur_core::events::emit(
+            eng,
+            network::NETWORK_CHANGED,
+            network::changed_value(online),
+        );
+    }
     balaur_core::handler::wake_all(eng, finished);
-}
-
-/// The player a `signed_in` map names, `player` or its own `id` and `alias`.
-fn answered_player(answer: &serde_json::Value) -> Option<Player> {
-    let who = answer
-        .get(PLAYER)
-        .filter(|p| p.is_object())
-        .unwrap_or(answer);
-    let field = |key: &str| {
-        who.get(key)
-            .and_then(serde_json::Value::as_str)
-            .map(str::to_owned)
-    };
-    Some(Player {
-        id: field(ID)?,
-        alias: field(ALIAS).unwrap_or_default(),
-    })
-}
-
-fn player_value(player: &Player) -> Value {
-    Value::Map(vec![
-        (ID.into(), Value::Str(player.id.clone())),
-        (ALIAS.into(), Value::Str(player.alias.clone())),
-    ])
 }
 
 /// The `kind` each event map carries, and the `EVENT_*` constants of it.
@@ -927,171 +930,6 @@ pub mod kind {
     pub const DEVICE: &[&str] = &[SHARED, PICKED, DONE, CANCELLED, UNSUPPORTED, ERROR];
 }
 
-fn event_value(event: PlatformEvent) -> Value {
-    let mut pairs = vec![(REQUEST.into(), id_value(event.request()))];
-    match event {
-        PlatformEvent::SignedIn { player, .. } => {
-            pairs.push((KIND.into(), Value::Str(kind::SIGNED_IN.into())));
-            pairs.push((PLAYER.into(), player_value(&player)));
-            pairs.push((ID.into(), Value::Str(player.id)));
-            pairs.push((ALIAS.into(), Value::Str(player.alias)));
-        }
-        PlatformEvent::SignedOut { .. } => {
-            pairs.push((KIND.into(), Value::Str(kind::SIGNED_OUT.into())));
-        }
-        PlatformEvent::Done { call, .. } => {
-            pairs.push((KIND.into(), Value::Str(kind::DONE.into())));
-            pairs.push((CALL.into(), Value::Str(call)));
-        }
-        PlatformEvent::Scores { board, entries, .. } => {
-            pairs.push((KIND.into(), Value::Str(kind::SCORES.into())));
-            pairs.push(("board".into(), Value::Str(board)));
-            pairs.push((
-                "entries".into(),
-                Value::List(
-                    entries
-                        .into_iter()
-                        .map(|entry| {
-                            Value::Map(vec![
-                                (PLAYER.into(), Value::Str(entry.player)),
-                                (ALIAS.into(), Value::Str(entry.alias)),
-                                ("rank".into(), Value::Int(entry.rank)),
-                                ("score".into(), Value::Int(entry.score)),
-                            ])
-                        })
-                        .collect(),
-                ),
-            ));
-        }
-        PlatformEvent::Read { key, value, .. } => {
-            pairs.push((KIND.into(), Value::Str(kind::READ.into())));
-            pairs.push(("key".into(), Value::Str(key)));
-            pairs.push(("value".into(), value.map_or(Value::Nil, Value::text)));
-        }
-        PlatformEvent::Failed { message, .. } => {
-            pairs.push((KIND.into(), Value::Str(kind::ERROR.into())));
-            pairs.push(("error".into(), Value::Str(message)));
-        }
-        PlatformEvent::Unsupported { call, .. } => {
-            pairs.push((KIND.into(), Value::Str(kind::UNSUPPORTED.into())));
-            pairs.push((CALL.into(), Value::Str(call)));
-        }
-        PlatformEvent::WebSignIn { url, .. } => {
-            pairs.push((KIND.into(), Value::Str(kind::WEB_SIGN_IN.into())));
-            pairs.push((URL.into(), Value::Str(url)));
-        }
-        PlatformEvent::Cancelled { .. } => {
-            pairs.push((KIND.into(), Value::Str(kind::CANCELLED.into())));
-        }
-        PlatformEvent::Answer { answer, .. } => {
-            if let Ok(Value::Map(fields)) = balaur_core::engine_api::from_json(&answer) {
-                pairs.extend(fields.into_iter().filter(|(key, _)| key != REQUEST));
-            }
-        }
-        PlatformEvent::Identity { proof, .. } => {
-            pairs.push((KIND.into(), Value::Str(IDENTITY.into())));
-            if let Ok(Value::Map(fields)) = balaur_core::engine_api::from_json(&proof) {
-                pairs.extend(
-                    fields
-                        .into_iter()
-                        .filter(|(key, _)| key != REQUEST && key != KIND),
-                );
-            }
-        }
-        device => device_value(device, &mut pairs),
-    }
-    Value::Map(pairs)
-}
-
-/// What the OS's answers and arrivals carry. Split from [`event_value`]
-/// under `MAX_FN_LINES`.
-fn device_value(event: PlatformEvent, pairs: &mut Vec<(String, Value)>) {
-    let json =
-        |data: &serde_json::Value| balaur_core::engine_api::from_json(data).unwrap_or(Value::Nil);
-    match event {
-        PlatformEvent::Notifications { allowed, .. } => {
-            pairs.push((KIND.into(), Value::Str(kind::NOTIFICATIONS.into())));
-            pairs.push((k::ALLOWED.into(), Value::Bool(allowed)));
-        }
-        PlatformEvent::Scheduled { id, .. } => {
-            pairs.push((KIND.into(), Value::Str(kind::SCHEDULED.into())));
-            pairs.push((ID.into(), Value::Str(id)));
-        }
-        PlatformEvent::NotificationOpened { id, data } => {
-            pairs.push((KIND.into(), Value::Str(kind::NOTIFICATION_OPENED.into())));
-            pairs.push((ID.into(), Value::Str(id)));
-            pairs.push((k::DATA.into(), json(&data)));
-        }
-        PlatformEvent::NotificationReceived {
-            id,
-            title,
-            body,
-            data,
-        } => {
-            pairs.push((KIND.into(), Value::Str(kind::NOTIFICATION_RECEIVED.into())));
-            pairs.push((ID.into(), Value::Str(id)));
-            pairs.push((k::TITLE.into(), Value::Str(title)));
-            pairs.push((k::BODY.into(), Value::Str(body)));
-            pairs.push((k::DATA.into(), json(&data)));
-        }
-        PlatformEvent::Shared { target, .. } => {
-            pairs.push((KIND.into(), Value::Str(kind::SHARED.into())));
-            pairs.push((k::TARGET.into(), Value::Str(target)));
-        }
-        PlatformEvent::Picked {
-            bytes, media_type, ..
-        } => {
-            pairs.push((KIND.into(), Value::Str(kind::PICKED.into())));
-            pairs.push((k::BYTES.into(), Value::Bytes(bytes)));
-            pairs.push((k::TYPE.into(), Value::Str(media_type)));
-        }
-        PlatformEvent::UrlOpened { url } => {
-            pairs.push((KIND.into(), Value::Str(kind::URL_OPENED.into())));
-            pairs.push((URL.into(), Value::Str(url)));
-        }
-        push => push_value(push, pairs),
-    }
-}
-
-/// What a push answer or arrival carries: a token's three fields as Gamend
-/// takes them, or a push's own. Split from [`device_value`] under
-/// `MAX_FN_LINES`.
-fn push_value(event: PlatformEvent, pairs: &mut Vec<(String, Value)>) {
-    let token_fields = |pairs: &mut Vec<(String, Value)>, token: PushToken| {
-        pairs.push((k::TOKEN.into(), Value::Str(token.token)));
-        pairs.push((k::PROVIDER.into(), Value::Str(token.provider)));
-        pairs.push((k::PLATFORM.into(), Value::Str(token.platform)));
-    };
-    match event {
-        PlatformEvent::PushRegistered { token, .. } => {
-            pairs.push((KIND.into(), Value::Str(kind::PUSH_REGISTERED.into())));
-            token_fields(pairs, token);
-        }
-        PlatformEvent::PushTokenChanged { token } => {
-            pairs.push((KIND.into(), Value::Str(kind::PUSH_TOKEN_CHANGED.into())));
-            token_fields(pairs, token);
-        }
-        PlatformEvent::PushFailed { message, .. } => {
-            pairs.push((KIND.into(), Value::Str(kind::PUSH_FAILED.into())));
-            pairs.push((kind::ERROR.into(), Value::Str(message)));
-        }
-        PlatformEvent::PushReceived {
-            id,
-            title,
-            body,
-            data,
-        } => {
-            pairs.push((KIND.into(), Value::Str(kind::PUSH_RECEIVED.into())));
-            pairs.push((ID.into(), Value::Str(id)));
-            pairs.push((k::TITLE.into(), Value::Str(title)));
-            pairs.push((k::BODY.into(), Value::Str(body)));
-            let data = balaur_core::engine_api::from_json(&data).unwrap_or(Value::Nil);
-            pairs.push((k::DATA.into(), data));
-        }
-        _ => {}
-    }
-}
-
 #[derive(Default)]
 pub struct PlatformPlugin;
 
@@ -1106,13 +944,25 @@ impl balaur_plugin::Plugin for PlatformPlugin {
         let stand_ins = StandIns::from_env()?;
         stand_ins::hold(reg.engine(), &stand_ins)?;
         reg.insert_resource(stand_ins);
+        let named = network::stand_in_at_boot(reg.engine());
+        reg.engine()
+            .resource::<PlatformState>()
+            .borrow_mut()
+            .network = named;
         balaur_core::events::declare(
             reg.engine(),
-            &[(
-                ARRIVAL_EVENT,
-                "what arrived, carrying request 0",
-                "The player signed out in the OS or signed in as someone else, a notification or a push was tapped (`notification_opened`) or arrived while the game was in front (`notification_received`, `push_received`), a link opened the game (`url_opened`, with its `url`; the one it was launched with too), the OS replaced the push token (`push_token_changed`), or a purchase landed with nobody asking (`transaction`).",
-            )],
+            &[
+                (
+                    ARRIVAL_EVENT,
+                    "what arrived, carrying request 0",
+                    "The player signed out in the OS or signed in as someone else, a notification or a push was tapped (`notification_opened`) or arrived while the game was in front (`notification_received`, `push_received`), a link opened the game (`url_opened`, with its `url`; the one it was launched with too), the OS replaced the push token (`push_token_changed`), or a purchase landed with nobody asking (`transaction`).",
+                ),
+                (
+                    network::NETWORK_CHANGED,
+                    "{ online: bool }",
+                    "The device's network came or went, as the OS says it; `device::network()` reads the same.",
+                ),
+            ],
         );
         reg.add_system(Stage::First, pump_platform_system);
         #[cfg(target_os = "android")]
@@ -1124,6 +974,7 @@ impl balaur_plugin::Plugin for PlatformPlugin {
         script_api::install(&mut m);
         let mut m = reg.script_module(DEVICE)?;
         device::install_device(&mut m);
+        network::install(&mut m);
         let mut m = reg.script_module(secrets::SECRETS)?;
         secrets::install(&mut m);
         Ok(())

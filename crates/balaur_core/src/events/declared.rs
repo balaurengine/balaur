@@ -8,7 +8,7 @@ use crate::engine::Engine;
 
 use super::{
     ASSETS_RELOADED, CHANGED, DEBUGGER_RESUMED, DEBUGGER_STOPPED, DELIVERED, FILES_CHANGED, LOGGED,
-    REPLAY_STATE_CHANGED,
+    REPLAY_STATE_CHANGED, SCRIPT_ERROR,
 };
 
 /// An event said from no node: its name, what it carries, and when it is
@@ -38,6 +38,7 @@ pub const MODULE_EVENT_SUFFIX: &str = "_event";
 #[rustfmt::skip]
 pub const SAID: &[Said] = &[
     (LOGGED, "the log's running count", "Lines were logged since the last frame."),
+    (SCRIPT_ERROR, "`{ message }`, the error as the log has it", "A script call failed; not said again for a failure in its own handler."),
     (ASSETS_RELOADED, "the asset cache's generation", "A file the asset cache holds was reloaded or declared stale."),
     (FILES_CHANGED, "the paths, as a list; empty when the watcher lost count", "A burst of file writes under the project, or under a directory `engine::watch` follows, has ended; or files a browser tab had not loaded can be read now."),
     (DEBUGGER_STOPPED, "where a script is stopped", "A script stopped, or stopped somewhere else."),

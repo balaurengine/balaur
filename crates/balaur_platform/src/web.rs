@@ -102,3 +102,40 @@ pub(crate) fn pick_photo(request: u64, report: &std::sync::mpsc::Sender<crate::P
     shut.forget();
     input.click();
 }
+
+thread_local! {
+    /// What the page said of its network since the last pump.
+    static NETWORK: std::cell::RefCell<Vec<bool>> = const { std::cell::RefCell::new(Vec::new()) };
+    static WATCHING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Hear the page's `online` and `offline` events, once, and say where it
+/// stands now; then hand on what they said.
+pub(crate) fn pump_network(report: &std::sync::mpsc::Sender<crate::PlatformEvent>) {
+    use wasm_bindgen::JsCast;
+    use wasm_bindgen::closure::Closure;
+    if !WATCHING.get() {
+        WATCHING.set(true);
+        if let Some(window) = web_sys::window() {
+            NETWORK.with_borrow_mut(|said| said.push(window.navigator().on_line()));
+            for (name, online) in [("online", true), ("offline", false)] {
+                let heard = Closure::<dyn FnMut()>::new(move || {
+                    NETWORK.with_borrow_mut(|said| said.push(online));
+                    balaur_core::wake::wake();
+                });
+                let _ =
+                    window.add_event_listener_with_callback(name, heard.as_ref().unchecked_ref());
+                // The page keeps the listener for its life.
+                heard.forget();
+            }
+        }
+    }
+    for online in NETWORK.with_borrow_mut(std::mem::take) {
+        balaur_core::replay::report(report, crate::network::arrival(online));
+    }
+}
+
+/// What the page said during a replay is not this run's to deliver.
+pub(crate) fn discard_network() {
+    NETWORK.with_borrow_mut(Vec::clear);
+}

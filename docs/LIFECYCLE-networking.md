@@ -14,6 +14,7 @@ stateDiagram-v2
     [*] --> Closed: no worker queue
     Connecting --> Open: Open event read
     Connecting --> Closed: Closed or Failed event read
+    Connecting --> Closed: handshake deadline passed
     Open --> Closed: Closed or Failed event read
     Open --> Closed: worker gone on send
     Closed --> [*]
@@ -35,6 +36,7 @@ stateDiagram-v2
 | `Connecting` | `Connection::receive` reads `SocketEvent::Open` | `Open` | Returns `Arrival::Opened`. |
 | `Connecting`, `Open` | `Connection::receive` reads `SocketEvent::Closed` | `Closed(reason)` | Returns `Arrival::Closed`. |
 | `Connecting`, `Open` | `Connection::receive` reads `SocketEvent::Failed` | `Closed(reason)` | Returns `Arrival::Failed`. |
+| `Connecting` | `Connection::receive` finds `handshake_timeout` passed | `Closed("the handshake took longer than N seconds")` | Sends `SocketCommand::Abandon` and drops the queue and the events channel. Returns `Arrival::Failed` with no status and cause `connect_timeout`. |
 | `Open` | `Connection::send`, worker queue gone | `Closed("the worker is gone")` | Returns an error. |
 | `Connecting` | `WebTransportLink::receive` reads `LinkEvent::Open` | `Open` | Nothing else. |
 | `Connecting`, `Open` | `WebTransportLink::receive` reads `LinkEvent::Closed(reason)` | `Closed(reason)` | Nothing else. |
@@ -460,6 +462,7 @@ stateDiagram-v2
 |---|---|---|---|
 | none | `WebsocketState::connect` | `CONNECTING` | Stores the handler, logs `websocket.connect`, spawns the worker through `io.start`. With no queue it reports `Failed`. |
 | `CONNECTING` | `pump_websocket_system` drains `Open` | `OPEN` | Handler hears `open`. `host.wake(id)`. |
+| `CONNECTING`, `CLOSING` | After its drain, the pump finds the socket's `deadlines` row passed | same | Sends `SocketCommand::Abandon`, drops the `sockets` row, and reports `Failed`, "the handshake took longer than N seconds" with cause `connect_timeout`, through `io.start`. The next pump drains it. |
 | `CLOSING` | pump drains `Open` | same | Handler hears `open`. `host.wake(id)`. |
 | `CONNECTING`, `OPEN` | `close` | `CLOSING` | Sends `SocketCommand::Close`. Answers whether a worker took it. |
 | any | pump drains `Closed` | `CLOSED` | Removes status, sockets and handler. Handler hears `closed` with `code` and `reason`. No wake. |
@@ -467,6 +470,8 @@ stateDiagram-v2
 | `OPEN`, `CLOSING` | pump drains `Message`, `Binary` | same | Handler hears `message` or `binary`. |
 
 `Open` and a final event can drain in one pump. Handlers run after the drain, so a handler hearing `open` can read `closed` from `websocket.state`.
+
+`WebsocketState.deadlines` holds a row only for a socket whose worker started, so a replay holds none and plays back the recorded `Failed`. `connect` adds it with `wake::at`, and the pump drops it on that socket's `Open`, `Closed` or `Failed`. A worker that opens as the deadline passes can still deliver `Open` before the `Failed`. The browser backend keeps no rows: its `pump` gives up on its own.
 
 Starts in `CONNECTING`. Ends in `CLOSED`.
 
@@ -489,6 +494,7 @@ stateDiagram-v2
     [*] --> Handshaking
     Handshaking --> Serving: open ok
     Handshaking --> Ended: open failed
+    Handshaking --> Ended: Abandon or queue gone
     Serving --> Closing: Close command or queue gone
     Serving --> Ended: peer close, EOF, error
     Closing --> Ended: peer close, EOF, error, grace passed
@@ -497,7 +503,7 @@ stateDiagram-v2
 
 | State | What is true |
 |---|---|
-| inside `open` | DNS, TCP, TLS and the upgrade block the thread. Commands wait in the queue. |
+| inside `open` | Only DNS blocks. TCP, TLS and the upgrade sleep in the poll with no timeout. Commands other than `Abandon` are kept for `run`. |
 | `closing == false` | Serving frames. The poll has no timeout. |
 | `closing == true`, `closed_at` set | The close frame is sent. The poll waits at most what is left of `CLOSE_GRACE`, 5 seconds. |
 | returned | The final event is reported and the thread ended. |
@@ -506,6 +512,8 @@ stateDiagram-v2
 |---|---|---|---|
 | inside `open` | `open` succeeds | `closing == false` | Reports `SocketEvent::Open`, then `run`. |
 | inside `open` | `open` fails | returned | Reports `Failed`, with `status` when the upgrade was refused. |
+| inside `open` | `Handshake` reads `Abandon`, or the queue disconnects | returned | Reports nothing: the engine already reported the deadline. |
+| `closing == false`, `closing == true` | `run` reads `Abandon` | returned | Reports nothing. |
 | `closing == false` | `drain_commands` reads `Close`, or the queue disconnects | `closing == true` | `request_close` sends a close frame, 1000 "bye". |
 | `closing == false` | `handle` reads a peer close frame | returned | Answers it. Reports `Closed` with its code and reason. |
 | `closing == true` | `handle` reads a peer close frame | returned | Reports `Closed`. Sends no answer. |
@@ -514,6 +522,8 @@ stateDiagram-v2
 | either | `register`, `drain_commands`, `flush`, poll or a read fails | returned | Reports `Failed`. |
 
 Starts inside `open`. An accepted peer starts at `run`. Ends in returned.
+
+Commands queued during `open`, a `Close` among them, run first in `run`, in order.
 
 Refused or ignored: a second `Close` does nothing. `drain_commands` still sends frames queued after a `Close`.
 
@@ -553,14 +563,14 @@ stateDiagram-v2
 
 | State | What is true |
 |---|---|
-| alive, accepting | The accept thread sleeps in its poll and hands each knock a thread. |
+| alive, accepting | The accept thread sleeps in its poll and hands each knock a thread. `upgrading` holds each peer's queue and `Deadline` until it upgrades or is let go. |
 | alive, thread returned | The poll failed, so no new knock gets a thread. |
 | dropped | `_stop` is gone, so the accept thread returns at its next wake. |
 
 | From | Trigger | To | What it does |
 |---|---|---|---|
-| none | `WebsocketListener::bind` | alive, accepting | Binds and spawns the accept thread. |
-| alive, accepting | The listener is dropped | dropped | The command queue disconnects. |
+| none | `WebsocketListener::bind`, `bind_with_timeout` | alive, accepting | Binds and spawns the accept thread. `bind` gives each peer `[websocket] handshake_timeout_seconds`. |
+| alive, accepting | The listener is dropped | dropped | The command queue disconnects. Each peer still upgrading gets `Abandon`. |
 | alive, accepting | The poll fails with anything but `Interrupted` | alive, thread returned | Logs a warning. |
 | alive, thread returned | The listener is dropped | dropped | Nothing else. |
 
@@ -581,6 +591,7 @@ stateDiagram-v2
     [*] --> Upgrading: TCP accept
     Upgrading --> Serving: upgrade ok
     Upgrading --> Discarded: upgrade failed or listener gone
+    Upgrading --> Discarded: deadline passed at accept
     Serving --> Ended: run returned
     Discarded --> [*]
     Ended --> [*]
@@ -588,14 +599,15 @@ stateDiagram-v2
 
 | State | What is true |
 |---|---|
-| inside `upgrade` | The server half of the handshake blocks this thread. |
-| inside `frames::run` | `Accepted` is queued for `accept` and `Open` is reported. The worker runs as above. |
+| inside `upgrade` | `Peer::Knocked` was sent with a `Deadline` and `wake::at` was asked for it. The server half of the handshake sleeps in this thread's poll. |
+| inside `frames::run` | `Peer::Upgraded` is queued for `accept` and `Open` is reported. The worker runs as above. |
 | discarded | No `Connection` exists and no event was reported. |
 | returned | The final event is reported. |
 
 | From | Trigger | To | What it does |
 |---|---|---|---|
-| inside `upgrade` | `upgrade` succeeds | inside `frames::run` | Sends `Accepted`, reports `SocketEvent::Open`. |
+| inside `upgrade` | `upgrade` succeeds | inside `frames::run` | Sends `Peer::Upgraded`, reports `SocketEvent::Open`. |
+| inside `upgrade` | `WebsocketListener::accept` finds the deadline passed | discarded | Sends `Abandon`. The thread drops the socket and logs nothing. |
 | inside `upgrade` | `upgrade` fails | discarded | Logs a warning. |
 | inside `upgrade` | `arrivals.send` fails | discarded | Nothing else. |
 | inside `frames::run` | `run` returns | returned | Reports the final event. |
@@ -1120,7 +1132,7 @@ Starts in `None`. Never ends.
 | `EventKind` | `crates/balaur_multiplayer/src/vocabulary.rs` | `Connected` (`"connected"`), `Failed` (`"error"`), `Joined` (`"joined"`), `Left` (`"left"`), `Started` (`"started"`), `Desync` (`"desync"`), `Closed` (`"closed"`) | The `kind` of one `on_multiplayer_event` map, each an `EVENT_*` constant. |
 | `SocketEvent` | `crates/balaur_websocket/src/lib.rs` | `Open`, `Message`, `Binary`, `Closed`, `Failed` | One report from a socket worker, recorded and replayed through `ExternalIo`. |
 | `kind` | `crates/balaur_websocket/src/lib.rs` | `"open"`, `"message"`, `"binary"`, `"closed"`, `"error"` | The `kind` of a websocket event map, each an `EVENT_*` constant. |
-| `SocketCommand` | `crates/balaur_websocket/src/lib.rs` | `SendText`, `SendBytes`, `Close` | What the engine asks a socket worker to do. |
+| `SocketCommand` | `crates/balaur_websocket/src/lib.rs` | `SendText`, `SendBytes`, `Close`, `Abandon` (native) | What the engine asks a socket worker to do. |
 | `Arrival` | `crates/balaur_websocket/src/connection.rs` | `Opened`, `Text`, `Binary`, `Closed`, `Failed` | What `Connection::receive` returns per `SocketEvent`. |
 | `LinkEvent` | `crates/balaur_webtransport/src/lib.rs` | `Open`, `Payload`, `Closed` | One report from a link worker. |
 | `LinkCommand` | `crates/balaur_webtransport/src/lib.rs` | `Send`, `Close` | What the engine asks a link worker to do. |

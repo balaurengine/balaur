@@ -9,14 +9,15 @@
 //!
 //! The accepting thread sleeps in a `mio::Poll` until a peer knocks or the
 //! listener is dropped; each peer's upgrade runs on that peer's own thread,
-//! so a slow client holds up nobody else.
+//! so a slow client holds up nobody else. A peer whose upgrade request has
+//! not arrived by its deadline is let go at the next
+//! [`WebsocketListener::accept`].
 //!
 //! No TLS and no `permessage-deflate` here. A listener is what a game's own
 //! host process or a loopback test runs; anything public belongs behind a
 //! proxy that already terminates both.
 
-use std::io::Write as _;
-use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::net::{SocketAddr, TcpListener};
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 
 use anyhow::{Context, Result, bail};
@@ -29,13 +30,15 @@ use tungstenite::protocol::frame::FrameSocket;
 use tungstenite::stream::MaybeTlsStream;
 
 use crate::connection::Connection;
-use crate::frames;
-use crate::{SocketCommand, SocketEvent};
+use crate::frames::{self, Abandoned, Handshake};
+use crate::{Deadline, SocketCommand, SocketEvent, WebsocketConfig};
 
 /// A bound port, accepting peers until it is dropped.
 pub struct WebsocketListener {
     addr: SocketAddr,
-    arrivals: Receiver<Accepted>,
+    arrivals: Receiver<Peer>,
+    /// Each peer still upgrading: its queue, and when it is let go.
+    upgrading: Vec<(u64, Commands<SocketCommand>, Deadline)>,
     /// Dropping this ends the accepting thread: its queue disconnects.
     _stop: Commands<()>,
 }
@@ -46,11 +49,26 @@ pub(crate) struct Accepted {
     pub events: Receiver<SocketEvent>,
 }
 
+/// What the accepting side tells the listener about one peer, in order: it
+/// knocked, then, if it sent its request in time, it upgraded.
+enum Peer {
+    Knocked {
+        peer: u64,
+        commands: Commands<SocketCommand>,
+        deadline: Deadline,
+    },
+    Upgraded {
+        peer: u64,
+        events: Receiver<SocketEvent>,
+    },
+}
+
 /// The listening socket, among the accepting thread's poll sources.
 const LISTENING: Token = Token(0);
 
 impl WebsocketListener {
-    /// Bind and start accepting.
+    /// Bind and start accepting, giving each peer `[websocket]
+    /// handshake_timeout_seconds` to send its upgrade request.
     ///
     /// `addr` takes a port of 0 to let the OS choose, which is what a test
     /// wants; [`WebsocketListener::addr`] reports what it got.
@@ -59,6 +77,15 @@ impl WebsocketListener {
     /// When the port cannot be bound, or while a recording is playing or a
     /// tick is being re-simulated — neither of which may reach a network.
     pub fn bind(eng: &Engine, addr: &str) -> Result<Self> {
+        let seconds = WebsocketConfig::from_settings(eng).handshake_timeout;
+        Self::bind_with_timeout(eng, addr, seconds)
+    }
+
+    /// [`Self::bind`], giving each peer `handshake_timeout` seconds.
+    ///
+    /// # Errors
+    /// As [`Self::bind`].
+    pub fn bind_with_timeout(eng: &Engine, addr: &str, handshake_timeout: f64) -> Result<Self> {
         if replay::suppressed(eng) {
             bail!("a replayed or re-simulated tick does not accept connections");
         }
@@ -72,10 +99,13 @@ impl WebsocketListener {
             .registry()
             .register(&mut listener, LISTENING, Interest::READABLE)?;
         let (sender, arrivals) = channel();
-        std::thread::spawn(move || accept_until_dropped(&listener, worker, &sender));
+        std::thread::spawn(move || {
+            accept_until_dropped(&listener, worker, handshake_timeout, &sender);
+        });
         Ok(Self {
             addr: bound,
             arrivals,
+            upgrading: Vec::new(),
             _stop: stop,
         })
     }
@@ -92,17 +122,45 @@ impl WebsocketListener {
         format!("ws://{}", self.addr)
     }
 
-    /// Every peer that finished its upgrade since the last call.
+    /// Every peer that finished its upgrade since the last call. A peer
+    /// still upgrading past its deadline is let go here.
     ///
     /// Polled like everything else, so an accept lands between ticks rather
     /// than in the middle of one.
     pub fn accept(&mut self) -> Vec<Connection> {
         let mut out = Vec::new();
-        loop {
-            match self.arrivals.try_recv() {
-                Ok(accepted) => out.push(Connection::from_accepted(accepted)),
-                Err(TryRecvError::Empty | TryRecvError::Disconnected) => return out,
+        while let Ok(arrival) = self.arrivals.try_recv() {
+            match arrival {
+                Peer::Knocked {
+                    peer,
+                    commands,
+                    deadline,
+                } => self.upgrading.push((peer, commands, deadline)),
+                Peer::Upgraded { peer, events } => {
+                    // A peer let go already has no queue left to hand over.
+                    let Some(at) = self.upgrading.iter().position(|(id, ..)| *id == peer) else {
+                        continue;
+                    };
+                    let (_, commands, _) = self.upgrading.remove(at);
+                    out.push(Connection::from_accepted(Accepted { commands, events }));
+                }
             }
+        }
+        self.upgrading.retain(|(_, commands, deadline)| {
+            let late = deadline.passed();
+            if late {
+                let _ = commands.send(SocketCommand::Abandon);
+            }
+            !late
+        });
+        out
+    }
+}
+
+impl Drop for WebsocketListener {
+    fn drop(&mut self) {
+        for (_, commands, _) in &self.upgrading {
+            let _ = commands.send(SocketCommand::Abandon);
         }
     }
 }
@@ -112,9 +170,11 @@ impl WebsocketListener {
 fn accept_until_dropped(
     listener: &mio::net::TcpListener,
     mut worker: Worker<()>,
-    arrivals: &Sender<Accepted>,
+    handshake_timeout: f64,
+    arrivals: &Sender<Peer>,
 ) {
     let mut ready = Events::with_capacity(4);
+    let mut knocks = 0;
     loop {
         if matches!(worker.commands.try_recv(), Err(TryRecvError::Disconnected)) {
             return;
@@ -122,8 +182,25 @@ fn accept_until_dropped(
         loop {
             match listener.accept() {
                 Ok((stream, _)) => {
+                    knocks += 1;
+                    let peer = knocks;
+                    let (commands, worker) = match balaur_core::wake::worker() {
+                        Ok(queue) => queue,
+                        Err(err) => {
+                            tracing::warn!(error = %err, "no worker for a peer");
+                            continue;
+                        }
+                    };
+                    let knocked = Peer::Knocked {
+                        peer,
+                        commands,
+                        deadline: Deadline::after(handshake_timeout),
+                    };
+                    if arrivals.send(knocked).is_err() {
+                        return;
+                    }
                     let arrivals = arrivals.clone();
-                    std::thread::spawn(move || serve(stream.into(), &arrivals));
+                    std::thread::spawn(move || serve(peer, stream, worker, &arrivals));
                 }
                 Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => break,
                 Err(err) if err.kind() == std::io::ErrorKind::Interrupted => {}
@@ -146,36 +223,42 @@ fn accept_until_dropped(
 
 /// Upgrade one peer, then run the same frame loop the client side runs on
 /// this thread.
-fn serve(stream: TcpStream, arrivals: &Sender<Accepted>) {
-    match upgrade(stream) {
-        Ok((connection, worker, accepted, event_tx)) => {
-            if arrivals.send(accepted).is_err() {
-                return;
-            }
-            balaur_core::replay::report(&event_tx, SocketEvent::Open { socket: 0 });
-            let event = frames::run(0, connection, None, worker, &event_tx);
-            balaur_core::replay::report(&event_tx, event);
+fn serve(
+    peer: u64,
+    stream: mio::net::TcpStream,
+    mut worker: Worker<SocketCommand>,
+    arrivals: &Sender<Peer>,
+) {
+    let mut handshake = Handshake::new(&mut worker);
+    let upgraded = upgrade(stream, &mut handshake);
+    let held = handshake.finish();
+    let connection = match upgraded {
+        Ok(connection) => connection,
+        // The listener let it go at its deadline.
+        Err(err) if err.is::<Abandoned>() => return,
+        Err(err) => {
+            tracing::warn!(error = %format!("{err:#}"), "a peer failed to upgrade");
+            return;
         }
-        Err(err) => tracing::warn!(error = %format!("{err:#}"), "a peer failed to upgrade"),
+    };
+    let (event_tx, events) = channel();
+    if arrivals.send(Peer::Upgraded { peer, events }).is_err() {
+        return;
+    }
+    balaur_core::replay::report(&event_tx, SocketEvent::Open { socket: 0 });
+    if let Some(event) = frames::run(0, connection, None, held, worker, &event_tx) {
+        balaur_core::replay::report(&event_tx, event);
     }
 }
 
-/// What a finished upgrade leaves: the frames, the thread's end of the queue,
-/// the engine's two ends, and where events go.
-type Upgraded = (
-    FrameSocket<MaybeTlsStream<mio::net::TcpStream>>,
-    Worker<SocketCommand>,
-    Accepted,
-    Sender<SocketEvent>,
-);
-
-/// The server half of the upgrade, as a blocking exchange; the socket turns
-/// non-blocking once it is done.
-fn upgrade(stream: TcpStream) -> Result<Upgraded> {
-    stream.set_nonblocking(false)?;
-    stream.set_nodelay(true)?;
-    let mut stream = MaybeTlsStream::Plain(stream);
-    let (head, tail) = read_request(&mut stream)?;
+/// The server half of the upgrade, asleep between the peer's bytes.
+fn upgrade(
+    mut tcp: mio::net::TcpStream,
+    handshake: &mut Handshake<'_>,
+) -> Result<FrameSocket<MaybeTlsStream<mio::net::TcpStream>>> {
+    tcp.set_nodelay(true)?;
+    handshake.watch(&mut tcp)?;
+    let (head, tail) = read_request(&mut tcp, handshake)?;
     let key = request_key(&head)?;
     // No extensions echoed back, so the client's own negotiation resolves to
     // no compression and both ends send plain frames.
@@ -186,18 +269,20 @@ fn upgrade(stream: TcpStream) -> Result<Upgraded> {
          Sec-WebSocket-Accept: {}\r\n\r\n",
         derive_accept_key(key.as_bytes())
     );
-    stream.write_all(response.as_bytes())?;
-    stream.flush()?;
-
-    let connection = FrameSocket::from_partially_read(frames::nonblocking(stream)?, tail);
-    let (commands, worker) = balaur_core::wake::worker()?;
-    let (event_tx, events) = channel();
-    Ok((connection, worker, Accepted { commands, events }, event_tx))
+    handshake.send_all(&mut tcp, response.as_bytes())?;
+    handshake.unwatch(&mut tcp)?;
+    Ok(FrameSocket::from_partially_read(
+        MaybeTlsStream::Plain(tcp),
+        tail,
+    ))
 }
 
 /// The upgrade request up to its blank line, and whatever came after it — an
 /// eager client's first frame, which must not be lost.
-fn read_request(stream: &mut impl std::io::Read) -> Result<(Vec<u8>, Vec<u8>)> {
+fn read_request(
+    stream: &mut impl std::io::Read,
+    handshake: &mut Handshake<'_>,
+) -> Result<(Vec<u8>, Vec<u8>)> {
     let mut buffer = Vec::new();
     let mut chunk = [0u8; 4096];
     loop {
@@ -208,7 +293,7 @@ fn read_request(stream: &mut impl std::io::Read) -> Result<(Vec<u8>, Vec<u8>)> {
         if buffer.len() > 64 * 1024 {
             bail!("the handshake request never ended");
         }
-        let read = stream.read(&mut chunk)?;
+        let read = handshake.complete(|| stream.read(&mut chunk))?;
         if read == 0 {
             bail!("the peer closed the connection during the handshake");
         }

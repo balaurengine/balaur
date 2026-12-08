@@ -1229,10 +1229,21 @@
       "device::HAPTIC_SELECTION": "selection",
       "device::HAPTIC_SUCCESS": "success",
       "device::HAPTIC_WARNING": "warning",
+      "device::NETWORK_OFFLINE": "offline",
+      "device::NETWORK_ONLINE": "online",
+      "device::NETWORK_UNKNOWN": "unknown",
       "google::EVENT_CANCELLED": "cancelled",
       "google::EVENT_ERROR": "error",
       "google::EVENT_SIGNED_IN": "signed_in",
       "google::EVENT_UNSUPPORTED": "unsupported",
+      "http::CAUSE_CONNECT_TIMEOUT": "connect_timeout",
+      "http::CAUSE_DNS": "dns",
+      "http::CAUSE_OFFLINE": "offline",
+      "http::CAUSE_OTHER": "other",
+      "http::CAUSE_REFUSED": "refused",
+      "http::CAUSE_RESET": "reset",
+      "http::CAUSE_TIMEOUT": "timeout",
+      "http::CAUSE_TLS": "tls",
       "http::EVENT_CANCELLED": "cancelled",
       "http::EVENT_ERROR": "error",
       "http::EVENT_PROGRESS": "progress",
@@ -4281,6 +4292,14 @@
       "ui::WIDTH_MEDIUM": "medium",
       "ui::WIDTH_NARROW": "narrow",
       "ui::WIDTH_WIDE": "wide",
+      "websocket::CAUSE_CONNECT_TIMEOUT": "connect_timeout",
+      "websocket::CAUSE_DNS": "dns",
+      "websocket::CAUSE_OFFLINE": "offline",
+      "websocket::CAUSE_OTHER": "other",
+      "websocket::CAUSE_REFUSED": "refused",
+      "websocket::CAUSE_RESET": "reset",
+      "websocket::CAUSE_TIMEOUT": "timeout",
+      "websocket::CAUSE_TLS": "tls",
       "websocket::EVENT_BINARY": "binary",
       "websocket::EVENT_CLOSED": "closed",
       "websocket::EVENT_ERROR": "error",
@@ -4536,6 +4555,10 @@
         "least": 1,
         "signature": "(str)"
       },
+      "device::network": {
+        "least": 0,
+        "signature": "() -> str"
+      },
       "device::pick_photo": {
         "least": 0,
         "signature": "() -> int"
@@ -4551,6 +4574,10 @@
       "device::share": {
         "least": 1,
         "signature": "(device::ShareOptions) -> int"
+      },
+      "device::stand_in_network": {
+        "least": 1,
+        "signature": "(bool)"
       },
       "device::vibrate": {
         "least": 1,
@@ -10779,6 +10806,10 @@
       "task::wait": {
         "least": 1,
         "signature": "(int) -> any"
+      },
+      "task::within": {
+        "least": 2,
+        "signature": "(float, int) -> any"
       },
       "toml::encode": {
         "least": 0,
@@ -29730,32 +29761,50 @@
         {
           "name": "HAPTIC_WARNING",
           "value": "\"warning\""
+        },
+        {
+          "name": "NETWORK_OFFLINE",
+          "value": "\"offline\""
+        },
+        {
+          "name": "NETWORK_ONLINE",
+          "value": "\"online\""
+        },
+        {
+          "name": "NETWORK_UNKNOWN",
+          "value": "\"unknown\""
         }
       ],
       "doc": "What a phone lends a game beyond the store: its motor, the share sheet, the photo picker and the store's review prompt. A call that answers does so through `task::wait` with a map whose `kind` is `shared`, `picked`, `done`, `cancelled`, `error` or `unsupported`, each an `EVENT_*` constant. `platform::is_available` says which of them work here. A test answers `share`, `pick_photo` and `request_review` from the file `BALAUR_STAND_INS` names.",
       "docs": {
         "haptic": "One tap of feedback, named by a `HAPTIC_*` constant: iOS's feedback generators, Android's predefined effects, a short buzz on a page. Nothing on a desktop, and never recorded.",
+        "network": "Whether the device has a network, as the OS last said: `online`, `offline`, or `unknown` before it said or where no watcher runs. `network_changed` says each change, with `{ online }`. The OS's word, not the server's: a network can be up and lead nowhere, which a request's `cause` tells.",
         "pick_photo": "Show the OS's picker of one picture over the game, and return the id its answer carries: `picked` with the file's `bytes` (`[int]`) and its media `type` (`image/jpeg`, `image/png`), `cancelled` when shut with none, `error`, or `unsupported` where there is no picker. iOS's photo picker answers a JPEG; Android's photo picker, a Mac's, Windows' or Linux's file dialog (PNG, JPEG, WebP, GIF, BMP) and a page's file input the file as it is. `image::encode_async` makes it small enough to upload.",
         "power": "What the device's power says now: iOS and a Mac say how hot it runs and whether Low Power Mode is on, an iPhone its battery too; Android all four (its thermal status from Android 10). Read at the call, so every few seconds and not every frame. Presentation only, like `engine::timings`: nothing records it, so a `fixed_update` must not branch on it.",
         "request_review": "Ask the store to show its prompt to rate the game, and return the id its `done` answer carries. The store decides whether it shows, and says nothing about what the player did. On Android it is Play's review flow, in a build whose `[android] capabilities` has `in-app-review`; `unsupported` anywhere else.",
         "share": "Show the OS's share sheet over the game, and return the id its answer carries: `shared` with the `target` the player picked where the OS names it, `cancelled`, `error`, or `unsupported` where there is no sheet.",
+        "stand_in_network": "Move the network a test's stand-ins named (`\"device.network\"`), as the OS would: `network_changed` follows. Refused in a run whose stand-ins do not name it.",
         "vibrate": "Buzz the device's motor for that many seconds: Android's vibrator, a page's `navigator.vibrate`, the iPhone's one system buzz whatever the length. Nothing on a desktop, and never recorded, like rumble."
       },
       "editor": [],
       "effects": {
         "haptic": "external",
+        "network": "reads",
         "pick_photo": "external",
         "power": "reads",
         "request_review": "external",
         "share": "external",
+        "stand_in_network": "changes",
         "vibrate": "external"
       },
       "functions": [
         "haptic",
+        "network",
         "pick_photo",
         "power",
         "request_review",
         "share",
+        "stand_in_network",
         "vibrate"
       ],
       "live_receivers": [],
@@ -29764,10 +29813,12 @@
       "name": "device",
       "signatures": {
         "haptic": "(str)",
+        "network": "() -> str",
         "pick_photo": "() -> int",
         "power": "() -> device::Power",
         "request_review": "() -> int",
         "share": "(device::ShareOptions) -> int",
+        "stand_in_network": "(bool)",
         "vibrate": "(float)"
       }
     },
@@ -30007,7 +30058,7 @@
         "emit": "Queue an event from no particular node, delivered at the top of the next frame's update to whoever listens for the name from anyone.",
         "hearers": "Who hears what the node sends, for a tool. Each event a hearer hears from every node is listed on every node.",
         "listen": "Hear an event on this node, as its script's `on_<name>(payload, source)`, `source` being the node that said it, or nil for one said from no node. Pass the node whose events to hear, or leave it out for every emitter. Listening twice is once.",
-        "next": "A token for `task.wait` that wakes, with the payload, the next time the name is delivered from that node or, left out, from anyone: `let payload = task::wait(events::next(\"finished\", door)).await;`, a GDScript `await door.finished`.",
+        "next": "A token for `task.wait` that wakes, with the payload, the next time the name is delivered from that node or, left out, from anyone: `let payload = task::wait(events::next(\"finished\", door)).await;`, a GDScript `await door.finished`. It wakes with nil once that node is freed.",
         "stop_listening": "Stop hearing an event on this node, `from` being the emitter it listened with. Not an error when it never listened."
       },
       "editor": [],
@@ -30372,6 +30423,38 @@
       "components": [],
       "constants": [
         {
+          "name": "CAUSE_CONNECT_TIMEOUT",
+          "value": "\"connect_timeout\""
+        },
+        {
+          "name": "CAUSE_DNS",
+          "value": "\"dns\""
+        },
+        {
+          "name": "CAUSE_OFFLINE",
+          "value": "\"offline\""
+        },
+        {
+          "name": "CAUSE_OTHER",
+          "value": "\"other\""
+        },
+        {
+          "name": "CAUSE_REFUSED",
+          "value": "\"refused\""
+        },
+        {
+          "name": "CAUSE_RESET",
+          "value": "\"reset\""
+        },
+        {
+          "name": "CAUSE_TIMEOUT",
+          "value": "\"timeout\""
+        },
+        {
+          "name": "CAUSE_TLS",
+          "value": "\"tls\""
+        },
+        {
           "name": "EVENT_CANCELLED",
           "value": "\"cancelled\""
         },
@@ -30392,7 +30475,7 @@
           "value": "\"upload\""
         }
       ],
-      "doc": "HTTP requests off the frame: `method`, `headers`, `body` or `body_bytes`, `timeout_seconds` and `save_to` options. `task::wait` on the id answers a map whose `kind` is `response`, with `status`, `headers` and `body`, or `error`; a `save_to` download reports as the `http_progress` event with `kind` `progress`, and a body over 256 KB going out with `kind` `upload`, natively; a browser's fetch does not report one. Each kind is an `EVENT_*` constant.",
+      "doc": "HTTP requests off the frame: `method`, `headers`, `body` or `body_bytes`, `timeout_seconds` and `save_to` options. `task::wait` on the id answers a map whose `kind` is `response`, with `status`, `headers` and `body`, or `error`, with its text and a `cause` (a `CAUSE_*` constant: `offline`, `dns`, `refused`, `connect_timeout`, `timeout`, `tls`, `reset` or `other`); a `save_to` download reports as the `http_progress` event with `kind` `progress`, and a body over 256 KB going out with `kind` `upload`, natively; a browser's fetch does not report one. Each kind is an `EVENT_*` constant.",
       "docs": {
         "cancel": "Stop waiting on a request: its reply is dropped, a download stops writing, and any await hears `kind` `cancelled` next frame. False when it had already finished.",
         "in_flight": "How many requests started here have an answer, `cancelled` included, still to be delivered; 0 means every one has woken its waiter, so a test's end waits with `while http::in_flight() > 0 { await task::frames(1); }`.",
@@ -50980,18 +51063,21 @@
       "docs": {
         "frames": "Park an async method for a number of fixed steps; counted on the tick, so a replay waits exactly as long.",
         "seconds": "Park an async method for a span of simulation time, woken on fixed step `ceil(seconds * tick_hz)`, so 4/60 at 60 Hz is 4 steps; the wall clock never enters it.",
-        "wait": "Park an async method until the engine wakes the token a binding gave it, and answer what it woke with. An answer that came first is kept until a wait takes it, or the node that asked for it is freed."
+        "wait": "Park an async method until the engine wakes the token a binding gave it, and answer what it woke with. An answer that came first is kept until a wait takes it, or the node that asked for it is freed.",
+        "within": "`task::within(seconds, token)`: `task::wait` with a deadline. Answers what the token woke with, or `{ kind: \"timeout\" }` once `seconds` of simulation time pass first, counted as `task::seconds` counts; an answer after the deadline is let go of."
       },
       "editor": [],
       "effects": {
         "frames": "external",
         "seconds": "external",
-        "wait": "external"
+        "wait": "external",
+        "within": "external"
       },
       "functions": [
         "frames",
         "seconds",
-        "wait"
+        "wait",
+        "within"
       ],
       "live_receivers": [],
       "live_results": [],
@@ -51000,7 +51086,8 @@
       "signatures": {
         "frames": "(int)",
         "seconds": "(float)",
-        "wait": "(int) -> any"
+        "wait": "(int) -> any",
+        "within": "(float, int) -> any"
       }
     },
     {
@@ -51555,6 +51642,38 @@
       "components": [],
       "constants": [
         {
+          "name": "CAUSE_CONNECT_TIMEOUT",
+          "value": "\"connect_timeout\""
+        },
+        {
+          "name": "CAUSE_DNS",
+          "value": "\"dns\""
+        },
+        {
+          "name": "CAUSE_OFFLINE",
+          "value": "\"offline\""
+        },
+        {
+          "name": "CAUSE_OTHER",
+          "value": "\"other\""
+        },
+        {
+          "name": "CAUSE_REFUSED",
+          "value": "\"refused\""
+        },
+        {
+          "name": "CAUSE_RESET",
+          "value": "\"reset\""
+        },
+        {
+          "name": "CAUSE_TIMEOUT",
+          "value": "\"timeout\""
+        },
+        {
+          "name": "CAUSE_TLS",
+          "value": "\"tls\""
+        },
+        {
           "name": "EVENT_BINARY",
           "value": "\"binary\""
         },
@@ -51591,7 +51710,7 @@
           "value": "\"open\""
         }
       ],
-      "doc": "A long-lived socket for text or binary frames. Events reach the node's `on_websocket_event` (or `on_event`) as a map with `socket` and `kind`: `open`, `message`, `binary`, `closed` or `error`, each an `EVENT_*` constant. An `error` carries its `reason`, and the HTTP `status` when a server refused the upgrade.",
+      "doc": "A long-lived socket for text or binary frames. Events reach the node's `on_websocket_event` (or `on_event`) as a map with `socket` and `kind`: `open`, `message`, `binary`, `closed` or `error`, each an `EVENT_*` constant. An `error` carries its `reason`, its `cause` (a `CAUSE_*` constant: `offline`, `dns`, `refused`, `connect_timeout`, `timeout`, `tls`, `reset` or `other`), and the HTTP `status` when a server refused the upgrade.",
       "docs": {
         "close": "Ask the connection to close, which still delivers a `closed` event with its `code`; false when it was already gone.",
         "connect": "Open a connection and return the id `send_text`, `send_bytes` and `close` take, which `task.wait` resumes on with the `open` or `error` event; options are `on_event`, `compression`, `headers` and `handshake_timeout_seconds`. With no node, only a `task.wait` hears it.",
@@ -51731,6 +51850,11 @@
       "Lines were logged since the last frame."
     ],
     [
+      "script_error",
+      "`{ message }`, the error as the log has it",
+      "A script call failed; not said again for a failure in its own handler."
+    ],
+    [
       "assets_reloaded",
       "the asset cache's generation",
       "A file the asset cache holds was reloaded or declared stale."
@@ -51769,6 +51893,11 @@
       "platform_event",
       "what arrived, carrying request 0",
       "The player signed out in the OS or signed in as someone else, a notification or a push was tapped (`notification_opened`) or arrived while the game was in front (`notification_received`, `push_received`), a link opened the game (`url_opened`, with its `url`; the one it was launched with too), the OS replaced the push token (`push_token_changed`), or a purchase landed with nobody asking (`transaction`)."
+    ],
+    [
+      "network_changed",
+      "{ online: bool }",
+      "The device's network came or went, as the OS says it; `device::network()` reads the same."
     ],
     [
       "apple_event",
@@ -55516,10 +55645,9 @@
       "path": "export/native_scripts",
       "scope": "project",
       "spec": {
-        "default": "auto",
-        "help": "Ship the scripts as native code, built from their C with Xcode for an Apple target or clang and lld for any. auto falls back to the target's engine when no compiler is found, on fails the export instead, off never builds it. An iOS device's scripts need Xcode, whose SDK App Store Connect checks they were linked against. Per target through that target's override.",
+        "default": "on",
+        "help": "Ship the scripts as native code, built from their C with Xcode for an Apple target or clang and lld for any. on fails an export with no compiler: scripts left to the device are compiled at every first launch, or run interpreted on iOS. off never builds them. Off a Mac an iOS device's scripts are linked by lld and stamped with the SDK and Xcode the iOS template was built with, which App Store Connect checks. Per target through that target's override.",
         "options": [
-          "auto",
           "on",
           "off"
         ],

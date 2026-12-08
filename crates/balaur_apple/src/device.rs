@@ -64,6 +64,7 @@ impl DeviceBackend for AppleDevice {
     }
 
     fn pump(&mut self, report: &Sender<PlatformEvent>) {
+        crate::network::watch();
         crate::queue::drain_device(report);
     }
 

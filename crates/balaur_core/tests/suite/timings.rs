@@ -72,6 +72,40 @@ fn a_run_that_draws_ends_its_boot_at_the_first_picture() {
 }
 
 #[test]
+fn boot_work_sums_by_name_and_stops_counting_at_the_first_frame() {
+    on_its_own_thread(|| {
+        balaur_core::timings::mark_start();
+        balaur_core::timings::draws_pictures();
+        let work = |ms| {
+            balaur_core::timings::boot("scripts init", || {
+                std::thread::sleep(Duration::from_millis(ms));
+            });
+        };
+        work(2);
+        work(2);
+        assert!(balaur_core::timings::booting());
+        let at_boot = balaur_core::timings::boot_phases();
+        let (_, spent) = at_boot
+            .iter()
+            .find(|(name, _)| name.as_str() == "scripts init")
+            .expect("the work is a row of the boot");
+        assert!(
+            *spent >= Duration::from_millis(4),
+            "both runs summed, {spent:?}"
+        );
+        balaur_core::timings::note_first_frame();
+        assert!(!balaur_core::timings::booting());
+        work(5);
+        let after = balaur_core::timings::boot_phases();
+        let (_, kept) = after
+            .iter()
+            .find(|(name, _)| name.as_str() == "scripts init")
+            .expect("the row stays");
+        assert_eq!(kept, spent, "work after the first frame is no boot's");
+    });
+}
+
+#[test]
 fn shaders_built_after_the_boot_add_up_in_the_boot_table() {
     on_its_own_thread(|| {
         balaur_core::timings::note_boot("engine", Duration::from_millis(1));

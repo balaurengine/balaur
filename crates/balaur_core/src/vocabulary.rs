@@ -18,6 +18,8 @@ pub(crate) mod words {
     pub(crate) const UNDER: &str = "under";
     pub(crate) const VISIBLE: &str = "visible";
     pub(crate) const KIND: &str = "kind";
+    /// What a wait raced against a deadline answers when the deadline wins.
+    pub(crate) const TIMEOUT: &str = "timeout";
 
     pub(crate) mod datatypes {
         pub(crate) const ASSET: &str = "asset";

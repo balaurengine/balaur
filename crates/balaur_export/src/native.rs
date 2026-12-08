@@ -50,11 +50,9 @@ fn known_dirs() -> Vec<PathBuf> {
 /// a later one adds.
 const ANDROID_API: u32 = 21;
 
-/// What an export asked of native scripts: their C, and whether a missing
-/// compiler fails it.
+/// What an export asked of native scripts: their C, built or the export fails.
 pub(crate) struct Request {
     pub scripts: balaur::NativeScripts,
-    pub mode: NativeScripts,
     pub min_macos: String,
     /// Where each file's object is kept, by its C, its target and its compiler.
     pub cache: Option<crate::cache::Cache>,
@@ -83,7 +81,6 @@ pub(crate) fn request(
     };
     Ok(Some(Request {
         scripts,
-        mode,
         min_macos: apple.min_macos.clone(),
         cache: cache.cloned(),
     }))
@@ -162,20 +159,13 @@ fn search_dirs() -> Vec<PathBuf> {
     dirs
 }
 
-/// Without what a target needs: an error under `on`, else a note that the
-/// scripts stay on the target's engine.
-fn missing(request: &Request, why: &str) -> Result<Option<PathBuf>> {
-    if request.mode == NativeScripts::On {
-        bail!(
-            "[export] native_scripts = \"on\", but {why}: install clang and lld, or name \
-             their directory in BALAUR_LLVM"
-        );
-    }
-    tracing::info!(
-        "{} script(s) run on the target's engine, not as native code: {why}",
-        request.scripts.modules
-    );
-    Ok(None)
+/// Without what a target needs the export fails: scripts left to the
+/// device compile at every first launch, or run interpreted where it cannot.
+fn missing<T>(why: &str) -> Result<T> {
+    bail!(
+        "the scripts ship as native code, but {why}: install clang and lld, or name their \
+         directory in BALAUR_LLVM ([export] native_scripts = \"off\" ships them without)"
+    )
 }
 
 /// A scratch directory for one build, removed when it goes, holding each of
@@ -377,6 +367,9 @@ struct AppleSlice<'a> {
     sdk: &'a str,
     platform: &'a str,
     min: &'a str,
+    /// The SDK lld stamps where no Xcode links, `major.minor`; none stamps
+    /// the minimum OS.
+    linked: Option<String>,
 }
 
 fn apple_slice(
@@ -423,7 +416,7 @@ fn apple_slice(
                 "-platform_version",
                 slice.platform,
                 slice.min,
-                slice.min,
+                slice.linked.as_deref().unwrap_or(slice.min),
             ])
             .args(["-install_name", install, "-o"])
             .arg(out)
@@ -499,7 +492,7 @@ pub(crate) fn build_desktop(
             };
             let (clang, ld) = match llvm.with(llvm.elf.as_deref(), "ld.lld") {
                 Ok(tools) => tools,
-                Err(why) => return missing(request, &why),
+                Err(why) => return missing(&why),
             };
             let cc = Cc::Clang(clang);
             let objects = compile(&cc, &work, &format!("{arch}-linux-gnu"), cache)?;
@@ -515,7 +508,7 @@ pub(crate) fn build_desktop(
             };
             let (clang, link) = match llvm.with(llvm.coff.as_deref(), LLD_LINK) {
                 Ok(tools) => tools,
-                Err(why) => return missing(request, &why),
+                Err(why) => return missing(&why),
             };
             let cc = Cc::Clang(clang);
             let objects = compile(&cc, &work, &format!("{arch}-pc-windows-msvc"), cache)?;
@@ -534,10 +527,11 @@ pub(crate) fn build_desktop(
                     sdk: "macosx",
                     platform: words::native::MACOS,
                     min: &request.min_macos,
+                    linked: None,
                 };
                 let file = work.file(&format!("{arch}.dylib"));
                 if let Some(why) = apple_slice(&llvm, &work, &slice, &install, &file, cache)? {
-                    return missing(request, &why);
+                    return missing(&why);
                 }
                 slices.push(std::fs::read(&file)?);
             }
@@ -586,7 +580,7 @@ pub(crate) fn build_android(layout: &Path, request: &Request) -> Result<()> {
         };
         let (clang, ld) = match llvm.with(llvm.elf.as_deref(), "ld.lld") {
             Ok(tools) => tools,
-            Err(why) => return missing(request, &why).map(|_| ()),
+            Err(why) => return missing(&why),
         };
         let triple = format!("{arch}-linux-android{ANDROID_API}");
         let objects = compile(&Cc::Clang(clang), &work, &triple, cache)?;
@@ -680,30 +674,30 @@ pub(crate) fn build_framework(
         sdk,
         platform,
         min: &apple.min_ios,
+        linked: None,
     };
     let xcode = has_xcode(sdk);
-    // lld links against no SDK, and App Store Connect refuses a device's
-    // code built without the one it checks for.
-    if !slice.simulator && !xcode {
-        let why =
-            "a device's scripts are linked against Xcode's iOS SDK, and there is no Xcode here";
-        if request.mode == NativeScripts::On {
-            bail!("[export] native_scripts = \"on\", but {why}: export on a Mac with Xcode");
-        }
-        tracing::info!(
-            "{} script(s) run on the target's engine, not as native code: {why}",
-            request.scripts.modules
-        );
-        return Ok(());
+    // Off a Mac, a device's scripts take the SDK and Xcode keys the app's
+    // own executable was built with (app_toolchain).
+    let (linked, app_keys) = if xcode || slice.simulator {
+        None
+    } else {
+        Some(app_toolchain(app, &bin)?)
     }
+    .unzip();
+    let ios = AppleSlice { linked, ..ios };
     let install = format!("@rpath/{}", native_scripts_file(words::targets::IOS));
     let cache = request.cache.as_ref();
     if let Some(why) = apple_slice(&Llvm::find(), &work, &ios, &install, &staged, cache)? {
-        return missing(request, &why).map(|_| ());
+        return missing(&why);
     }
-    let toolchain = match xcode.then(|| store::toolchain_here(sdk)).transpose() {
-        Ok(toolchain) => toolchain.unwrap_or_default(),
-        Err(why) => return missing(request, &format!("{why:#}")).map(|_| ()),
+    let toolchain = match (app_keys, xcode) {
+        (Some(keys), _) => keys,
+        (None, true) => match store::toolchain_here(sdk) {
+            Ok(keys) => keys,
+            Err(why) => return missing(&format!("{why:#}")),
+        },
+        (None, false) => Vec::new(),
     };
     let name = balaur::standalone::NATIVE_SCRIPTS;
     let plist = apple.framework_plist(name, plist_platform, &toolchain)?;
@@ -723,6 +717,24 @@ pub(crate) fn build_framework(
         dir.display()
     );
     Ok(())
+}
+
+/// The SDK the app's executable `bin` was linked against, `major.minor`,
+/// and the Xcode keys its `Info.plist` carries from the template.
+fn app_toolchain(app: &Path, bin: &[u8]) -> Result<(String, Vec<(String, String)>)> {
+    let plist = app.join("Info.plist");
+    let text =
+        std::fs::read_to_string(&plist).with_context(|| format!("reading {}", plist.display()))?;
+    let keys = IosTemplate::read(&text)?.toolchain;
+    match crate::macho::sdk(bin) {
+        Some((major, minor)) if (major, minor) != (0, 0) && !keys.is_empty() => {
+            Ok((format!("{major}.{minor}"), keys))
+        }
+        _ => missing(
+            "the iOS template names no SDK or Xcode for its scripts to take, and there is no \
+             Xcode here: build the template again with scripts/package_runtime.sh",
+        ),
+    }
 }
 
 #[cfg(test)]
@@ -770,14 +782,13 @@ mod tests {
         assert_eq!(slice_of(b"#!/bin/sh"), None);
     }
 
-    fn request(mode: NativeScripts) -> Request {
+    fn request() -> Request {
         Request {
             scripts: balaur::NativeScripts {
                 framework: balaur::standalone::NATIVE_SCRIPTS,
                 files: Vec::new(),
                 modules: 3,
             },
-            mode,
             min_macos: "11.0".into(),
             cache: None,
         }
@@ -823,14 +834,10 @@ mod tests {
     }
 
     #[test]
-    fn without_a_compiler_auto_falls_back_and_on_fails() {
-        assert!(
-            missing(&request(NativeScripts::Auto), "no clang was found")
-                .unwrap()
-                .is_none()
-        );
-        let err = missing(&request(NativeScripts::On), "no clang was found").unwrap_err();
-        assert!(err.to_string().contains("BALAUR_LLVM"), "{err}");
+    fn without_a_compiler_the_export_fails_naming_the_way_out() {
+        let err = missing::<()>("no clang was found").unwrap_err().to_string();
+        assert!(err.contains("BALAUR_LLVM"), "{err}");
+        assert!(err.contains("native_scripts = \"off\""), "{err}");
     }
 
     // The real thing, where clang and lld are installed: hello's scripts for
@@ -843,7 +850,6 @@ mod tests {
             .unwrap();
         Request {
             scripts,
-            mode: NativeScripts::On,
             min_macos: "11.0".into(),
             cache: None,
         }
@@ -927,7 +933,7 @@ mod tests {
     #[test]
     fn the_web_builds_no_native_scripts() {
         let out = tempfile::tempdir().unwrap();
-        let built = build_desktop(&out.path().join("game"), "web", &request(NativeScripts::On));
+        let built = build_desktop(&out.path().join("game"), "web", &request());
         assert_eq!(built.unwrap(), None);
     }
 
@@ -952,14 +958,15 @@ mod tests {
         assert!(!layout.join("lib/armeabi-v7a/libBalaurScripts.so").exists());
     }
 
-    // With Xcode the framework carries its toolchain's keys; without it a
-    // device's scripts are refused, since lld links against no SDK.
+    // With Xcode the framework carries its toolchain's keys; without it
+    // they come from the app's template, which must name them.
     #[test]
-    fn ios_builds_hello_as_a_framework_with_xcode_alone() {
+    fn ios_builds_hello_as_a_framework_with_xcode_or_the_templates_keys() {
         let out = tempfile::tempdir().unwrap();
         let app = out.path().join("Run.app");
         std::fs::create_dir_all(&app).unwrap();
         std::fs::write(app.join("Run"), header(CPU_ARM64, Some(2))).unwrap();
+        std::fs::write(app.join("Info.plist"), plist_with(&[])).unwrap();
         let apple = AppleConfig {
             bundle_id: "org.balaur.hello".into(),
             version: "1.0".into(),
@@ -969,7 +976,7 @@ mod tests {
         let built = build_framework(&app, "Run", &hello(), &apple);
         if !has_xcode("iphoneos") {
             let why = format!("{:#}", built.unwrap_err());
-            assert!(why.contains("export on a Mac with Xcode"), "{why}");
+            assert!(why.contains("package_runtime.sh"), "{why}");
             return;
         }
         built.unwrap();
@@ -1001,6 +1008,7 @@ mod tests {
             sdk: "no-such-sdk",
             platform: "ios-simulator",
             min: "15.0",
+            linked: None,
         };
         let linked = out.path().join("lld-ios");
         assert_eq!(
@@ -1014,5 +1022,82 @@ mod tests {
                 simulator: true
             })
         );
+    }
+
+    /// An `Info.plist` holding `keys`, as a template's carries them.
+    fn plist_with(keys: &[(&str, &str)]) -> String {
+        let body = keys
+            .iter()
+            .map(|(key, value)| ["<key>", key, "</key><string>", value, "</string>"].concat())
+            .collect::<String>();
+        format!(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\"><dict>\
+             <key>CFBundleExecutable</key><string>Run</string>{body}</dict></plist>"
+        )
+    }
+
+    /// A device executable's header that names the SDK it was linked against.
+    fn linked_against(major: u32, minor: u32) -> Vec<u8> {
+        let mut bin = header(CPU_ARM64, Some(2));
+        bin[48..52].copy_from_slice(&(major << 16 | minor << 8).to_le_bytes());
+        bin
+    }
+
+    // Off a Mac a device's scripts take the SDK the app's executable was
+    // linked against and the Xcode keys its template carries; a template
+    // naming neither is refused, since lld links against no SDK.
+    #[test]
+    fn a_devices_scripts_off_a_mac_take_the_apps_sdk_and_xcode() {
+        let out = tempfile::tempdir().unwrap();
+        let keys = [("DTXcode", "2610"), ("DTPlatformVersion", "26.1")];
+        std::fs::write(out.path().join("Info.plist"), plist_with(&keys)).unwrap();
+        let (linked, toolchain) = app_toolchain(out.path(), &linked_against(26, 1)).unwrap();
+        assert_eq!(linked, "26.1");
+        assert_eq!(
+            toolchain,
+            keys.map(|(key, value)| (key.to_string(), value.to_string()))
+        );
+        let why = app_toolchain(out.path(), &header(CPU_ARM64, Some(2)))
+            .unwrap_err()
+            .to_string();
+        assert!(why.contains("package_runtime.sh"), "{why}");
+        std::fs::write(out.path().join("Info.plist"), plist_with(&[])).unwrap();
+        let why = app_toolchain(out.path(), &linked_against(26, 1))
+            .unwrap_err()
+            .to_string();
+        assert!(why.contains("package_runtime.sh"), "{why}");
+    }
+
+    // lld links a device's slice with the SDK it is told to stamp.
+    #[test]
+    fn lld_stamps_a_devices_scripts_with_the_apps_sdk() {
+        let llvm = Llvm::find();
+        if !found(&llvm, llvm.ld64.as_deref(), "ld64.lld") {
+            return;
+        }
+        let out = tempfile::tempdir().unwrap();
+        let work = Work::new(&hello().scripts).unwrap();
+        let device = AppleSlice {
+            arch: "arm64",
+            triple: "arm64-apple-ios15.0".into(),
+            sdk: "no-such-sdk",
+            platform: "ios",
+            min: "15.0",
+            linked: Some("26.1".into()),
+        };
+        let linked = out.path().join("lld-ios-device");
+        assert_eq!(
+            apple_slice(&llvm, &work, &device, "@rpath/x", &linked, None).unwrap(),
+            None
+        );
+        let bin = std::fs::read(&linked).unwrap();
+        assert_eq!(
+            slice_of(&bin),
+            Some(Slice {
+                arch: "arm64",
+                simulator: false
+            })
+        );
+        assert_eq!(crate::macho::sdk(&bin), Some((26, 1)));
     }
 }

@@ -6,6 +6,7 @@ pub(crate) mod words {
     pub(crate) const API: &str = "api";
     pub(crate) const COMPONENT: &str = "component";
     pub(crate) const EXPORTS: &str = "exports";
+    pub(crate) const MESSAGE: &str = "message";
 
     pub(crate) mod doc_types {
         pub(crate) const ANY: &str = "any";
