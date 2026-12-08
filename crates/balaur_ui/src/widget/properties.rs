@@ -192,6 +192,46 @@ words! {
     DragScroll = w::DRAG_SCROLLS;
 }
 
+/// A vocabulary held as its enum, a byte where the word would take a string:
+/// what a field holds and its Return key's label.
+macro_rules! word_enums {
+    ($($name:ty = $options:expr;)*) => {$(
+        impl Property for $name {
+            fn describe(spec: &mut toml::map::Map<String, toml::Value>) {
+                describe_enum(spec, $options);
+            }
+
+            fn to_value(&self) -> toml::Value {
+                toml::Value::String(self.word().to_string())
+            }
+
+            fn from_value(value: &toml::Value) -> Result<Self> {
+                let word = value.as_str().ok_or_else(|| not_text(value))?;
+                if !$options.contains(&word) {
+                    return Err(not_an_option(value, $options));
+                }
+                Ok(<$name>::from_word(word))
+            }
+
+            fn from_given(given: Given<'_>) -> Result<Self> {
+                match given {
+                    Given::Text(word) if $options.contains(&word) => Ok(<$name>::from_word(word)),
+                    other => from_given(other),
+                }
+            }
+
+            fn given(&self) -> Option<Given<'_>> {
+                Some(Given::Text(self.word()))
+            }
+        }
+    )*};
+}
+
+word_enums! {
+    crate::keyboard::Input = w::input::ALL;
+    crate::keyboard::EnterKey = w::enter_key::ALL;
+}
+
 /// Four sides, left, top, right and bottom: a `vec4` that one number also
 /// fills, every side alike, as `padding = 8.0` is written.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

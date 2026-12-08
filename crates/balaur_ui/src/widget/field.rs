@@ -132,7 +132,8 @@ impl Face<'_> {
         }
         let mut across = room.x;
         if !widget.egui.clip_text {
-            let shown = balaur_text::edit::Editing::new(&widget.text, false).shown(widget.secret);
+            let shown =
+                balaur_text::edit::Editing::new(&widget.text, false).shown(widget.input.secret());
             across = across.max(self.size_of(&shown.text, None).x);
         }
         vec2(
@@ -179,13 +180,13 @@ pub(crate) fn edit(
     let mut typing = Typing {
         id: crate::widget::layer::sensor_id(ui, FIELD, entity),
         multiline,
-        secret: widget.secret,
+        input: widget.input,
+        enter_key: widget.enter_key,
         editable: widget.egui.editable,
         clip: true,
         frame: true,
         tab_inserts: widget.egui.tab_inserts,
         keeps_escape: false,
-        numeric: widget.numeric,
         max_chars: widget.max_length as usize,
         submit: Some(submit),
         align: crate::widget::direction::physical_align(
@@ -489,7 +490,7 @@ fn lead_icon(
 }
 
 /// A field focus left: the submit chord and a click away both submit, and
-/// only the click away is a blur. Escape is a blur that keeps nothing, as it
+/// only the click away is a blur; the chord alone presses Enter. Escape is a blur that keeps nothing, as it
 /// is on a number, and so is `ui::clear_focus`.
 fn left(
     ui: &egui::Ui,
@@ -503,6 +504,9 @@ fn left(
         at.edits.push((entity, Edit::Submit(text.to_owned())));
     }
     if ui.input(|i| i.key_pressed(submit.logical_key)) {
+        if !kept {
+            at.edits.push((entity, Edit::EnterPressed(text.to_owned())));
+        }
         return;
     }
     at.edits.push((entity, Edit::Blurred));

@@ -291,6 +291,39 @@ pub(crate) mod words {
         pub(crate) const ALL: &[&str] = &[NONE, WRAP, WRAP_REVERSE, BALANCE, BALANCE_REVERSE];
     }
 
+    /// What a field holds, as HTML's `type` and `autocomplete` say it.
+    pub(crate) mod input {
+        pub(crate) const TEXT: &str = "text";
+        pub(crate) const EMAIL: &str = "email";
+        pub(crate) const NUMBER: &str = "number";
+        pub(crate) const PHONE: &str = "phone";
+        pub(crate) const URL: &str = "url";
+        pub(crate) const PASSWORD: &str = "password";
+        pub(crate) const NEW_PASSWORD: &str = "new_password";
+        pub(crate) const CODE: &str = "code";
+        pub(crate) const ALL: &[&str] = &[
+            TEXT,
+            EMAIL,
+            NUMBER,
+            PHONE,
+            URL,
+            PASSWORD,
+            NEW_PASSWORD,
+            CODE,
+        ];
+    }
+
+    /// The label on a phone keyboard's Return key, as HTML's `enterkeyhint`.
+    pub(crate) mod enter_key {
+        pub(crate) const ENTER: &str = "enter";
+        pub(crate) const DONE: &str = "done";
+        pub(crate) const GO: &str = "go";
+        pub(crate) const NEXT: &str = "next";
+        pub(crate) const SEARCH: &str = "search";
+        pub(crate) const SEND: &str = "send";
+        pub(crate) const ALL: &[&str] = &[ENTER, DONE, GO, NEXT, SEARCH, SEND];
+    }
+
     /// The order a grid places children that name no cell.
     pub(crate) mod flow {
         pub(crate) use super::{COLUMN, ROW};

@@ -90,8 +90,8 @@ mod web;
 
 #[cfg(target_os = "android")]
 pub use android::{
-    capability_available, font_scale, keep_activity, listen_insets, set_system_bars, shim,
-    start_capability, with_activity,
+    TextEdit, capability_available, font_scale, hide_keyboard, keep_activity, listen_insets,
+    set_system_bars, shim, show_keyboard, start_capability, take_text_edits, with_activity,
 };
 
 pub use device::{DEVICE, DeviceBackend, DeviceCall, Haptic, Power, Thermal, set_device};

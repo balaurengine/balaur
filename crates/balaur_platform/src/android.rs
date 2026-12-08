@@ -26,6 +26,7 @@ pub use bars::set_system_bars;
 pub use configuration::font_scale;
 pub use insets::listen_insets;
 pub(crate) use task::move_to_back;
+pub use text_input::{TextEdit, hide_keyboard, show_keyboard, take_text_edits};
 
 mod bars;
 mod configuration;
@@ -36,6 +37,7 @@ mod network;
 pub(crate) mod notifications;
 pub(crate) mod secrets;
 mod task;
+mod text_input;
 pub(crate) mod web_sign_in;
 
 /// Where the device shims' answers go: the platform's channel, which every

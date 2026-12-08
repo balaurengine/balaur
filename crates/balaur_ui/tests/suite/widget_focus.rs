@@ -807,17 +807,17 @@ fn focus_an_arrow_moves_is_scrolled_into_view() {
 
 /// A field holding the keyboard, in a column, and the context it is typed in.
 fn typing_field() -> (tempfile::TempDir, balaur_core::App, Entity, egui::Context) {
+    typing_into(&toml::toml! { kind = "text_field" text = "" }.into())
+}
+
+/// A field of `spec` holding the keyboard, as [`typing_field`].
+fn typing_into(spec: &toml::Value) -> (tempfile::TempDir, balaur_core::App, Entity, egui::Context) {
     let (dir, app) = app();
     let column = add_widget(
         &app,
         &toml::toml! { kind = "column" x = 0.0 y = 0.0 width = 200.0 }.into(),
     );
-    let field = add_child_widget(
-        &app,
-        column,
-        "Query",
-        &toml::toml! { kind = "text_field" text = "" }.into(),
-    );
+    let field = add_child_widget(&app, column, "Query", spec);
     let ctx = egui::Context::default();
     settle(&app, &ctx);
     {
@@ -840,7 +840,10 @@ fn typing_field() -> (tempfile::TempDir, balaur_core::App, Entity, egui::Context
 #[test]
 fn only_a_field_typed_into_asks_for_the_on_screen_keyboard() {
     let (_dir, mut app, field, ctx) = typing_field();
-    assert!(balaur_ui::typing(&app.engine), "a field typed into");
+    assert!(
+        balaur_ui::typing(&app.engine).is_some(),
+        "a field typed into"
+    );
     let button = add_widget(
         &app,
         &toml::toml! { kind = "button" text = "Go" x = 0.0 y = 200.0 widget_check = { checked = false } }.into(),
@@ -851,11 +854,46 @@ fn only_a_field_typed_into_asks_for_the_on_screen_keyboard() {
     pass(&app, &ctx, touch(on, true));
     pass(&app, &ctx, touch(on, false));
     pass(&app, &ctx, vec![]);
-    assert!(!balaur_ui::typing(&app.engine), "a tapped check button");
+    assert!(
+        balaur_ui::typing(&app.engine).is_none(),
+        "a tapped check button"
+    );
     set_shown(&app, field, false);
     consume_input(&mut app);
     pass(&app, &ctx, vec![]);
-    assert!(!balaur_ui::typing(&app.engine), "a field hidden");
+    assert!(balaur_ui::typing(&app.engine).is_none(), "a field hidden");
+}
+
+// The keyboard a phone raises is the one the field names: its input and
+// the label on Return, and a text area's Return breaks the line.
+#[test]
+fn a_field_asks_for_the_keyboard_its_input_names() {
+    use balaur_ui::{EnterKey, Input, Keyboard};
+    let (_dir, app, _, _ctx) = typing_into(
+        &toml::toml! {
+            kind = "text_field"
+            text = ""
+            widget_field = { input = "email", enter_key = "go" }
+        }
+        .into(),
+    );
+    assert_eq!(
+        balaur_ui::typing(&app.engine),
+        Some(Keyboard {
+            input: Input::Email,
+            enter_key: EnterKey::Go,
+            multiline: false,
+        })
+    );
+    let (_dir, app, _, _ctx) = typing_into(&toml::toml! { kind = "text_area" text = "" }.into());
+    assert_eq!(
+        balaur_ui::typing(&app.engine),
+        Some(Keyboard {
+            input: Input::Text,
+            enter_key: EnterKey::Enter,
+            multiline: true,
+        })
+    );
 }
 
 // `ui::clear_focus` is how a script takes focus off a field: the keyboard
@@ -1007,4 +1045,42 @@ fn a_script_moves_focus_sideways_along_a_row() {
     assert_eq!(step("put", &[first]), Some(first), "set_focus");
     assert_eq!(step("right", &[]), Some(second), "right");
     assert_eq!(step("left", &[]), Some(first), "left");
+}
+
+// Enter sends a field's form, as on a phone's Return: `enter_pressed` is
+// heard then and not on a click away, which `submitted` hears too.
+#[test]
+fn only_enter_presses_enter() {
+    let heard = |app: &balaur_core::App, field, event| {
+        balaur_core::events::delivered_from(&app.engine, field, event).len()
+    };
+    let (_dir, mut app, field, ctx) = typing_field();
+    pass(&app, &ctx, key(egui::Key::Enter));
+    consume_input(&mut app);
+    assert_eq!(
+        heard(&app, field, balaur_ui::ENTER_PRESSED_EVENT),
+        1,
+        "Enter"
+    );
+    assert_eq!(
+        heard(&app, field, balaur_ui::SUBMITTED_EVENT),
+        1,
+        "Enter submits"
+    );
+
+    let (_dir, mut app, field, ctx) = typing_field();
+    let away = egui::pos2(190.0, 400.0);
+    pass(&app, &ctx, press(away, true));
+    pass(&app, &ctx, press(away, false));
+    consume_input(&mut app);
+    assert_eq!(
+        heard(&app, field, balaur_ui::SUBMITTED_EVENT),
+        1,
+        "a click away submits"
+    );
+    assert_eq!(
+        heard(&app, field, balaur_ui::ENTER_PRESSED_EVENT),
+        0,
+        "a click away"
+    );
 }

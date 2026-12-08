@@ -264,7 +264,7 @@ fn node_of(eng: &Engine, widget: &Widget, scale: f64, entity: Entity) -> Node {
     match kind {
         // A field's text is what it holds; what it is called is elsewhere.
         w::TEXT_FIELD | w::TEXT_AREA | w::CODE => {
-            if !widget.secret {
+            if !widget.input.secret() {
                 node.set_value(caption.as_str());
             }
             let hint = crate::widget::field::placeholder_of(eng, widget);

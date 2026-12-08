@@ -3972,7 +3972,7 @@ dependencies = [
 [[package]]
 name = "kiss3d"
 version = "0.47.0"
-source = "git+https://github.com/Ughuuu/kiss3d.git?branch=balaur-wrapped-surface#f59ddd33b58c0837836448133e58862dc9a684f1"
+source = "git+https://github.com/Ughuuu/kiss3d.git?branch=balaur-wrapped-surface#c73fac5b3ad62ee1bd138c48f8705f0d3ef8b88a"
 dependencies = [
  "accesskit_android",
  "accesskit_ios 0.2.2",
@@ -3987,6 +3987,7 @@ dependencies = [
  "glamx",
  "gltf",
  "image",
+ "js-sys",
  "kiss3d-macro",
  "log",
  "num-traits",
@@ -4011,7 +4012,7 @@ dependencies = [
 [[package]]
 name = "kiss3d-macro"
 version = "0.36.1"
-source = "git+https://github.com/Ughuuu/kiss3d.git?branch=balaur-wrapped-surface#f59ddd33b58c0837836448133e58862dc9a684f1"
+source = "git+https://github.com/Ughuuu/kiss3d.git?branch=balaur-wrapped-surface#c73fac5b3ad62ee1bd138c48f8705f0d3ef8b88a"
 dependencies = [
  "proc-macro2",
  "quote",

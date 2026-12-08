@@ -579,7 +579,7 @@ const CONTROL: &str = "{ kind: string?, controls: [Control]?, on_click: string?,
     font_size: float?, icon_size: float?, corner_radius: float?, row_height: float?, \
     min: float?, max: float?, step: float?, drag_speed: float?, font_weight: int?, decimals: int?, \
     visible: bool?, enabled: bool?, interactive: bool?, wheel_through: bool?, focusable: bool?, checked: bool?, wrap: bool?, truncate: bool?, \
-    absolute: bool?, keep_open: bool?, secret: bool?, arrows: bool?, loading: bool?, \
+    absolute: bool?, keep_open: bool?, input: string?, enter_key: string?, arrows: bool?, loading: bool?, \
     options: [string]?, items: [Item]?, value: any, text_color: string?, picked_color: Color?, padding: Sides?, inset: Sides?, margin: Sides?, gap: Vec2?, \
     offset: Vec2?, scale: Vec2?, links: [Link]?, pan: Vec2?, zoom: float?, picked_link: int?, \
     graph_position: Vec2?, inputs: int?, outputs: int? }";

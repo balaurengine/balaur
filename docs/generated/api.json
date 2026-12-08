@@ -14453,6 +14453,7 @@
         "decimals": "int?",
         "drag_speed": "float?",
         "enabled": "bool?",
+        "enter_key": "str?",
         "fill": "str?",
         "fit": "str?",
         "focusable": "bool?",
@@ -14467,6 +14468,7 @@
         "icon_color": "str?",
         "icon_size": "float?",
         "image": "str?",
+        "input": "str?",
         "inputs": "int?",
         "inset": "ui::Sides?",
         "interactive": "bool?",
@@ -14496,7 +14498,6 @@
         "role": "str?",
         "row_height": "float?",
         "scale": "Vec2?",
-        "secret": "bool?",
         "state": "str?",
         "step": "float?",
         "stroke": "str?",
@@ -14961,6 +14962,10 @@
       ],
       [
         "submitted",
+        "the text"
+      ],
+      [
+        "enter_pressed",
         "the text"
       ],
       [
@@ -16175,8 +16180,8 @@
       "placeholder",
       "placeholder_key",
       "max_length",
-      "numeric",
-      "secret",
+      "input",
+      "enter_key",
       "editable",
       "clip_text",
       "caret_at_end",
@@ -26960,6 +26965,19 @@
         "description": "Let the reader change a `text_field`, `text_area` or `code`'s text; off, it can be neither edited nor selected",
         "type": "bool"
       },
+      "enter_key": {
+        "default": "enter",
+        "description": "The label on a phone keyboard's Return key while a `text_field` or `text_area` is typed into, as HTML's `enterkeyhint`: `enter`, `done`, `go`, `next`, `search` or `send`. Whatever it says, it presses Enter",
+        "options": [
+          "enter",
+          "done",
+          "go",
+          "next",
+          "search",
+          "send"
+        ],
+        "type": "enum"
+      },
       "icon": {
         "default": "",
         "description": "The name of a glyph in the theme's icon font drawn at a `text_field`'s start, before its prefix, as a search box's magnifying glass",
@@ -26969,6 +26987,21 @@
         "default": "",
         "description": "That glyph's ink, as `#rrggbb` or a name from the theme's `[colors]`; empty takes the role's `icon_color`, else the placeholder's",
         "type": "string"
+      },
+      "input": {
+        "default": "text",
+        "description": "What a `text_field` holds, as HTML's input `type`: `text`, `email`, `number` (digits, a sign and a point), `phone`, `url`, `password` (drawn as dots), `new_password` or `code` (a one-time code's digits). It picks a phone's keyboard and what the system may fill in",
+        "options": [
+          "text",
+          "email",
+          "number",
+          "phone",
+          "url",
+          "password",
+          "new_password",
+          "code"
+        ],
+        "type": "enum"
       },
       "line_break": {
         "default": "word_smart",
@@ -26986,11 +27019,6 @@
         "min": 0.0,
         "type": "float"
       },
-      "numeric": {
-        "default": false,
-        "description": "Keep a `text_field` to digits, a sign and a point",
-        "type": "bool"
-      },
       "placeholder": {
         "default": "",
         "description": "What a `text_field` or `text_area` shows while it is empty",
@@ -27005,11 +27033,6 @@
         "default": "",
         "description": "Text drawn before a `text_field`'s or `text_area`'s text",
         "type": "string"
-      },
-      "secret": {
-        "default": false,
-        "description": "Draw a `text_field`'s text as dots, for a password",
-        "type": "bool"
       },
       "submit_key": {
         "default": "",

@@ -258,7 +258,7 @@ fn option_picked(index: usize, option: &str) -> Value {
 }
 
 /// Submit a `text_field` as Enter would, settled at the next tick: the text lands
-/// on the widget and it says `submitted`. What a headless harness types with, and
+/// on the widget and it says `submitted`, then `enter_pressed`. What a headless harness types with, and
 /// what proves a written control hears it.
 pub fn submit(eng: &Engine, entity: Entity, text: &str) -> bool {
     let writable = eng
@@ -269,7 +269,10 @@ pub fn submit(eng: &Engine, entity: Entity, text: &str) -> bool {
         record(
             eng,
             &[],
-            vec![(entity, Edit::Submit(text.to_owned()))],
+            vec![
+                (entity, Edit::Submit(text.to_owned())),
+                (entity, Edit::EnterPressed(text.to_owned())),
+            ],
             None,
         );
     }
@@ -320,6 +323,9 @@ pub fn edit(eng: &Engine, entity: Entity, value: &Value) -> bool {
 /// connected in a scene does. A click is `pointer_click`, as a world node's.
 pub const VALUE_CHANGED_EVENT: &str = "value_changed";
 pub const SUBMITTED_EVENT: &str = "submitted";
+/// What a field emits when Enter is pressed in it, with its text, after
+/// `submitted`: a form's send, where `submitted` also hears a click away.
+pub const ENTER_PRESSED_EVENT: &str = "enter_pressed";
 /// What a `text_field` emits when one of its `options` is picked from the
 /// menu under it, or by `ui::click(field, { option: index })`, with
 /// `{ option, index }`: its words and its place in `options`.
@@ -514,6 +520,7 @@ fn pointer_edits(eng: &Engine, ctx: &egui::Context, under: &[Entity]) -> Vec<(En
 pub(crate) const EVENTS: &[(&str, &str)] = &[
     (VALUE_CHANGED_EVENT, "the new value"),
     (SUBMITTED_EVENT, "the text"),
+    (ENTER_PRESSED_EVENT, "the text"),
     (OPTION_PICKED_EVENT, "`{ option, index }`"),
     (OPTION_WALKED_EVENT, "`{ option, index }`"),
     (LINK_CLICKED_EVENT, "the link's target"),
@@ -684,6 +691,7 @@ fn settle_one(
         Edit::Active(name) => Some((VALUE_CHANGED_EVENT, Value::Str(name.clone()))),
         Edit::Text(text) => Some((VALUE_CHANGED_EVENT, Value::Str(text.clone()))),
         Edit::Submit(text) => Some((SUBMITTED_EVENT, Value::Str(text.clone()))),
+        Edit::EnterPressed(text) => Some((ENTER_PRESSED_EVENT, Value::Str(text.clone()))),
         Edit::Value(value) => Some((VALUE_CHANGED_EVENT, Value::Num(f64::from(*value)))),
         Edit::Open(open) => Some((VALUE_CHANGED_EVENT, Value::Bool(*open))),
         Edit::Color(rgba) => Some((VALUE_CHANGED_EVENT, Value::Color(*rgba))),

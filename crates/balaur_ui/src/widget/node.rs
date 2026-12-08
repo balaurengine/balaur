@@ -216,10 +216,10 @@ pub struct WidgetFields {
     pub placeholder_key: SmolStr,
     /// The most characters a `text_field` takes; 0 is no limit.
     pub max_length: f32,
-    /// Draw a `text_field`'s text as dots.
-    pub secret: bool,
-    /// Keep a `text_field` to digits, a sign and a point.
-    pub numeric: bool,
+    /// What a `text_field` holds, and so the keyboard it raises.
+    pub input: crate::keyboard::Input,
+    /// The label on a phone keyboard's Return key while it is typed into.
+    pub enter_key: crate::keyboard::EnterKey,
     /// What a `color_picker` holds, as `[r, g, b, a]` in 0..=1. Separate from
     /// `text_color`, which is the ink a widget draws its caption in.
     pub color: [f32; 4],

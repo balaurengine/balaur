@@ -911,7 +911,7 @@ fn editor_control(state: editor::State, setting: settings::Setting, path: str) -
         role: roles::INPUT_FORM,
         grow: 1,
         text: shown,
-        secret: spec["secret"].as_bool(),
+        input: if spec["secret"].as_bool() { "password" } else { "text" },
         on_submit: "handle_submit", target: form::editor(),
         data: { project_fields::SUBMIT: on_text_submitted, project_fields::PATH: path, schema_fields::DATATYPE: datatype },
     }

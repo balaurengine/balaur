@@ -684,6 +684,8 @@ pub(crate) enum Edit {
     Text(String),
     /// A field's text when Enter was pressed or focus left it.
     Submit(String),
+    /// A field's text when Enter was pressed: its form is sent.
+    EnterPressed(String),
     /// A slider's number.
     Value(f32),
     /// A fold shown or hidden.

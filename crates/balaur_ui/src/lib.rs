@@ -18,6 +18,7 @@ mod clipboard;
 pub mod contrast;
 mod fed;
 mod images;
+mod keyboard;
 mod loading;
 mod pacing;
 pub mod palette;
@@ -38,6 +39,7 @@ use std::collections::HashMap;
 pub use access::{
     AccessTree, access_enabled, act, disable_access, enable_access, take_access_update,
 };
+pub use keyboard::{EnterKey, Input, Keyboard};
 pub use loading::Loading;
 pub use pacing::{NextFrame, Pacing, honour_lazy, next_frame, wants_pass};
 pub use routing::{pointer_is_ui, takes_point};
@@ -46,11 +48,12 @@ pub use theme::ThemeTokens;
 pub use touch::draw_touch_controls;
 pub use widget::input::{
     ACTIVATED_EVENT, CARET_CHANGED_EVENT, CLOSE_REQUESTED_EVENT, CLOSED_EVENT, COMMITTED_EVENT,
-    DOUBLE_CLICKED_EVENT, DROPPED_EVENT, FOCUS_ENTERED_EVENT, FOCUS_EXITED_EVENT, FOLDED_EVENT,
-    GUTTER_CLICKED_EVENT, IMAGE_PASTED_EVENT, LINK_CLICKED_EVENT, MARKED_EVENT, MOVED_EVENT,
-    OPENED_EVENT, OPTION_PICKED_EVENT, OPTION_WALKED_EVENT, PASTED_EVENT, RESIZED_EVENT,
-    SCROLLED_EVENT, SUBMITTED_EVENT, VALUE_CHANGED_EVENT, VIEW_CLICKED_EVENT, VIEW_POINTER_EVENT,
-    WidgetInputBuffer, WidgetInputSnapshot, click, click_at, edit, pick_option, submit,
+    DOUBLE_CLICKED_EVENT, DROPPED_EVENT, ENTER_PRESSED_EVENT, FOCUS_ENTERED_EVENT,
+    FOCUS_EXITED_EVENT, FOLDED_EVENT, GUTTER_CLICKED_EVENT, IMAGE_PASTED_EVENT, LINK_CLICKED_EVENT,
+    MARKED_EVENT, MOVED_EVENT, OPENED_EVENT, OPTION_PICKED_EVENT, OPTION_WALKED_EVENT,
+    PASTED_EVENT, RESIZED_EVENT, SCROLLED_EVENT, SUBMITTED_EVENT, VALUE_CHANGED_EVENT,
+    VIEW_CLICKED_EVENT, VIEW_POINTER_EVENT, WidgetInputBuffer, WidgetInputSnapshot, click,
+    click_at, edit, pick_option, submit,
 };
 pub use widget::node::{Move, UiFocus, Widget, WidgetFields, WidgetLayerConfig};
 pub use widget::pin::WidgetPin;
@@ -331,10 +334,10 @@ pub struct UiState {
     pub pasted_image: Option<clipboard::Image>,
     /// Whether a widget held the keyboard when the last pass ended.
     pub wants_keyboard: bool,
-    /// Whether a field was being typed into when the last pass ended: one
-    /// focused and drawn asks for an input method. A button holds the
-    /// keyboard's focus too, and the on-screen keyboard is for typing.
-    pub typing: bool,
+    /// The keyboard a field being typed into asked for when the last pass
+    /// ended: one focused and drawn asks for an input method. A button holds
+    /// the keyboard's focus too, and the on-screen keyboard is for typing.
+    pub typing: Option<Keyboard>,
     /// A finger down on a `scroll` with a deadzone, until it lifts.
     pub scroll_drags: HashMap<u64, ScrollDrag>,
     /// A `scroll` still moving after the finger lifted: how fast, in points
@@ -472,11 +475,12 @@ fn hold_fades_to_the_step(eng: &Engine, ctx: &egui::Context) {
     }
 }
 
-/// Whether the last UI pass ended with a field being typed into, which is
-/// when a phone's on-screen keyboard is up.
-pub fn typing(eng: &Engine) -> bool {
+/// The keyboard the field being typed into when the last UI pass ended asks
+/// for, which is when a phone's on-screen keyboard is up; `None` while
+/// nothing is typed into.
+pub fn typing(eng: &Engine) -> Option<Keyboard> {
     eng.try_resource::<UiState>()
-        .is_some_and(|state| state.borrow().typing)
+        .and_then(|state| state.borrow().typing)
 }
 
 /// The UI pass with no window: the one a windowed backend makes, at its
@@ -604,7 +608,10 @@ fn pass(eng: &Engine, ctx: &egui::Context) {
                 .unwrap_or_default()
         });
         state.wants_keyboard = ctx.egui_wants_keyboard_input();
-        state.typing = ctx.output(|o| o.ime.is_some());
+        let asked = ctx.data_mut(|data| data.remove_temp::<Keyboard>(keyboard::asked_id()));
+        state.typing = ctx
+            .output(|o| o.ime.is_some())
+            .then(|| asked.unwrap_or_default());
     }
     widget::input::hear_pasted_image(eng, ctx);
     routing::pass_drew(eng, ctx);

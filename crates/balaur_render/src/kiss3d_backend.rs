@@ -5,6 +5,7 @@
 
 pub(crate) mod geometry;
 mod instances;
+mod keyboard;
 mod pacing;
 mod present;
 mod screenshot;
@@ -131,9 +132,9 @@ struct Frontend {
     frame: u64,
     /// Whether frames reach an OS window, which an offscreen run's do not.
     on_screen: bool,
-    /// Whether the on-screen keyboard was summoned last frame, so it is
-    /// shown/hidden on the edge rather than re-requested every frame.
-    keyboard_shown: bool,
+    /// The on-screen keyboard summoned last frame, so it is shown, changed
+    /// and hidden on the edge rather than re-requested every frame.
+    keyboard_shown: Option<balaur_ui::Keyboard>,
     /// What the display says, measured frame by frame.
     device: crate::device::Probe,
     /// One node per authored `light3d`, and the default sun they retire.
@@ -194,7 +195,7 @@ impl Frontend {
             text: crate::world_text::Frame::default(),
             frame: 0,
             on_screen: true,
-            keyboard_shown: false,
+            keyboard_shown: None,
             device: crate::device::Probe::default(),
             asset_generation: 0,
             present: present::Present::opened_with(settings),
@@ -389,10 +390,11 @@ impl Frontend {
                 let input = input.borrow();
                 !input.touches_just_started().is_empty() || input.any_mouse_just_pressed()
             });
-        if wants_keyboard != self.keyboard_shown || (wants_keyboard && tapped) {
+        if wants_keyboard != self.keyboard_shown || (wants_keyboard.is_some() && tapped) {
             self.keyboard_shown = wants_keyboard;
-            window.set_keyboard_visible(wants_keyboard);
+            keyboard::follow(window, wants_keyboard);
         }
+        keyboard::feed(window);
         self.frame += 1;
         !app.engine.quit_requested()
     }

@@ -2632,6 +2632,7 @@ Announced from a node carrying `widget`:
 <tbody>
 <tr><td><code>value_changed</code></td><td>the new value</td></tr>
 <tr><td><code>submitted</code></td><td>the text</td></tr>
+<tr><td><code>enter_pressed</code></td><td>the text</td></tr>
 <tr><td><code>option_picked</code></td><td><code>{ option, index }</code></td></tr>
 <tr><td><code>option_walked</code></td><td><code>{ option, index }</code></td></tr>
 <tr><td><code>link_clicked</code></td><td>the link&#x27;s target</td></tr>
@@ -2799,8 +2800,8 @@ The rows a `text_field`, `text_area` or `code` reads: what may be typed and how 
 <tr><td><code>placeholder</code></td><td>string</td><td>—</td><td>What a `text_field` or `text_area` shows while it is empty</td></tr>
 <tr><td><code>placeholder_key</code></td><td>string</td><td>—</td><td>A localization key shown in place of `placeholder`, read in the locale in force as `text_key` is</td></tr>
 <tr><td><code>max_length</code></td><td>float</td><td><code>0.0</code></td><td>The most characters a `text_field` takes; 0 is no limit At least 0.0.</td></tr>
-<tr><td><code>numeric</code></td><td>bool</td><td><code>false</code></td><td>Keep a `text_field` to digits, a sign and a point</td></tr>
-<tr><td><code>secret</code></td><td>bool</td><td><code>false</code></td><td>Draw a `text_field`&#x27;s text as dots, for a password</td></tr>
+<tr><td><code>input</code></td><td>enum</td><td><code>text</code></td><td>What a `text_field` holds, as HTML&#x27;s input `type`: `text`, `email`, `number` (digits, a sign and a point), `phone`, `url`, `password` (drawn as dots), `new_password` or `code` (a one-time code&#x27;s digits). It picks a phone&#x27;s keyboard and what the system may fill in One of <code>text</code>, <code>email</code>, <code>number</code>, <code>phone</code>, <code>url</code>, <code>password</code>, <code>new_password</code>, <code>code</code>.</td></tr>
+<tr><td><code>enter_key</code></td><td>enum</td><td><code>enter</code></td><td>The label on a phone keyboard&#x27;s Return key while a `text_field` or `text_area` is typed into, as HTML&#x27;s `enterkeyhint`: `enter`, `done`, `go`, `next`, `search` or `send`. Whatever it says, it presses Enter One of <code>enter</code>, <code>done</code>, <code>go</code>, <code>next</code>, <code>search</code>, <code>send</code>.</td></tr>
 <tr><td><code>editable</code></td><td>bool</td><td><code>true</code></td><td>Let the reader change a `text_field`, `text_area` or `code`&#x27;s text; off, it can be neither edited nor selected</td></tr>
 <tr><td><code>clip_text</code></td><td>bool</td><td><code>true</code></td><td>Cut a `text_field`&#x27;s text at its edge; off, the field grows to show it whole</td></tr>
 <tr><td><code>caret_at_end</code></td><td>bool</td><td><code>true</code></td><td>Put the caret at the end of a `text_field`, `text_area` or `code`&#x27;s text when it first takes focus; off, at the start</td></tr>

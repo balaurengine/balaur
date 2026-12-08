@@ -12,6 +12,7 @@ use balaur_core::Engine;
 use balaur_text::edit::{Change, Clusters, Editing, Laid, Motion};
 use egui::{Color32, Key, Rect, Sense, Vec2, pos2, vec2};
 
+use crate::keyboard::{EnterKey, Input, Keyboard};
 use crate::widget::arrange::Pad;
 use crate::widget::code::{BracketPairs, Syntax};
 use crate::widget::paint::Brush;
@@ -297,7 +298,10 @@ pub(crate) type LineColors<'a> = &'a dyn Fn(&str) -> Vec<(u32, Color32)>;
 pub(crate) struct Typing<'a> {
     pub(crate) id: egui::Id,
     pub(crate) multiline: bool,
-    pub(crate) secret: bool,
+    /// What it holds: the keyboard a phone raises, what it admits, and
+    /// whether it is drawn as dots.
+    pub(crate) input: Input,
+    pub(crate) enter_key: EnterKey,
     pub(crate) editable: bool,
     /// Kept to its box, the text scrolled to the caret; off, the box is the
     /// text's and whatever holds it scrolls.
@@ -308,7 +312,6 @@ pub(crate) struct Typing<'a> {
     /// Escape is the field's own while it holds the keyboard, which egui
     /// would otherwise let go of on it: a menu under it folds on it first.
     pub(crate) keeps_escape: bool,
-    pub(crate) numeric: bool,
     /// The most characters it holds; 0 is no limit.
     pub(crate) max_chars: usize,
     /// The chord that ends a single line: the field gives up focus.
@@ -405,7 +408,7 @@ impl Typing<'_> {
         let inner = self.inner(rect);
         let now = ui.input(|i| i.time);
         let before = (field.editing.caret(), field.editing.selection());
-        let shown = field.editing.shown(self.secret);
+        let shown = field.editing.shown(self.input.secret());
         let typeset = setter.set(eng, ui.ctx(), &shown.text, &mut field.kept);
         let origin = self.origin(inner, typeset.size, field.offset);
         if self.editable {
@@ -417,12 +420,12 @@ impl Typing<'_> {
         let mut changed = false;
         if self.editable && ui.memory(|mem| mem.has_focus(id)) {
             changed = self.keys(ui, field, &mut |field: &mut Field| {
-                let shown = field.editing.shown(self.secret);
+                let shown = field.editing.shown(self.input.secret());
                 setter.set(eng, ui.ctx(), &shown.text, &mut field.kept)
             });
         }
         let focused = self.editable && ui.memory(|mem| mem.has_focus(id));
-        let shown = field.editing.shown(self.secret);
+        let shown = field.editing.shown(self.input.secret());
         let typeset = setter.set(eng, ui.ctx(), &shown.text, &mut field.kept);
         let moved = changed || before != (field.editing.caret(), field.editing.selection());
         if moved {
@@ -485,7 +488,7 @@ impl Typing<'_> {
             return;
         };
         let drawn = typeset.clusters.offset_at((pos - origin).to_pos2());
-        let at = field.editing.from_shown(drawn, self.secret);
+        let at = field.editing.from_shown(drawn, self.input.secret());
         let (pressed, shift) = ui.input(|i| (i.pointer.any_pressed(), i.modifiers.shift));
         if response.triple_clicked() {
             field.editing.select_all();
@@ -721,16 +724,10 @@ impl Typing<'_> {
         changed
     }
 
-    /// What `text` may add: digits, a sign and a point where it is numeric,
-    /// and no more characters than the limit leaves room for.
+    /// What `text` may add: the characters its input admits, and no more of
+    /// them than the limit leaves room for.
     fn admit(&self, editing: &Editing, text: &str) -> String {
-        let mut text: String = if self.numeric {
-            text.chars()
-                .filter(|c| c.is_ascii_digit() || matches!(c, '-' | '.'))
-                .collect()
-        } else {
-            text.to_string()
-        };
+        let mut text: String = text.chars().filter(|c| self.input.admits(*c)).collect();
         if self.max_chars > 0 {
             let kept = editing.text().chars().count() - editing.selected().chars().count();
             let room = self.max_chars.saturating_sub(kept);
@@ -749,7 +746,7 @@ impl Typing<'_> {
     /// The selection onto the clipboard; never a secret's.
     fn copy(&self, ui: &egui::Ui, field: &Field) {
         let selected = field.editing.selected();
-        if !self.secret && !selected.is_empty() {
+        if !self.input.secret() && !selected.is_empty() {
             ui.ctx().copy_text(selected.to_string());
         }
     }
@@ -930,7 +927,7 @@ impl Typing<'_> {
             Key::N if emacs => Motion::Down,
             _ => return None,
         };
-        if !(self.secret || field.editing.composing()) {
+        if !(self.input.secret() || field.editing.composing()) {
             return Some(motion);
         }
         Some(match motion {
@@ -949,7 +946,7 @@ impl Typing<'_> {
             let caret = field.editing.caret();
             let (start, end) = typeset.clusters.line_bytes(caret);
             let to = if forward { end } else { start };
-            if self.secret || field.editing.composing() {
+            if self.input.secret() || field.editing.composing() {
                 let motion = if forward {
                     Motion::TextEnd
                 } else {
@@ -993,11 +990,17 @@ impl Typing<'_> {
             .ctx()
             .layer_transform_to_global(ui.layer_id())
             .unwrap_or_default();
-        let purpose = if self.secret {
+        let purpose = if self.input.secret() {
             egui::viewport::IMEPurpose::Password
         } else {
             egui::viewport::IMEPurpose::Normal
         };
+        let keyboard = Keyboard {
+            input: self.input,
+            enter_key: self.enter_key,
+            multiline: self.multiline,
+        };
+        ui.data_mut(|data| data.insert_temp(crate::keyboard::asked_id(), keyboard));
         ui.output_mut(|o| {
             o.ime = Some(egui::output::IMEOutput {
                 purpose,

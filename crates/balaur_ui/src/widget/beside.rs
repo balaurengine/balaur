@@ -429,10 +429,12 @@ pub(crate) struct WidgetField {
     /// The most characters a `text_field` takes; 0 is no limit
     #[property(min = 0.0)]
     pub(crate) max_length: f32,
-    /// Keep a `text_field` to digits, a sign and a point
-    pub(crate) numeric: bool,
-    /// Draw a `text_field`'s text as dots, for a password
-    pub(crate) secret: bool,
+    /// What a `text_field` holds, as HTML's input `type`: `text`, `email`, `number` (digits, a sign and a point), `phone`, `url`, `password` (drawn as dots), `new_password` or `code` (a one-time code's digits). It picks a phone's keyboard and what the system may fill in
+    #[property(default = crate::keyboard::Input::Text)]
+    pub(crate) input: crate::keyboard::Input,
+    /// The label on a phone keyboard's Return key while a `text_field` or `text_area` is typed into, as HTML's `enterkeyhint`: `enter`, `done`, `go`, `next`, `search` or `send`. Whatever it says, it presses Enter
+    #[property(default = crate::keyboard::EnterKey::Enter)]
+    pub(crate) enter_key: crate::keyboard::EnterKey,
     /// Let the reader change a `text_field`, `text_area` or `code`'s text; off, it can be neither edited nor selected
     #[property(default = true)]
     pub(crate) editable: bool,
@@ -485,8 +487,8 @@ impl Beside for WidgetField {
         placeholder => widget.placeholder = held.placeholder.clone();
         placeholder_key => widget.placeholder_key = held.placeholder_key.clone();
         max_length => widget.max_length = held.max_length;
-        numeric => widget.numeric = held.numeric;
-        secret => widget.secret = held.secret;
+        input => widget.input = held.input;
+        enter_key => widget.enter_key = held.enter_key;
         editable => egui(widget).editable = held.editable;
         clip_text => egui(widget).clip_text = held.clip_text;
         caret_at_end => egui(widget).caret_at_end = held.caret_at_end;

@@ -530,3 +530,24 @@ fn a_script_picks_a_field_s_option() {
     );
     assert!(!balaur_ui::pick_option(&app.engine, field, 2));
 }
+
+// A one-time code keeps its digits and a phone number its dialling marks,
+// whatever the keyboard typed: what the input admits is the field's.
+#[test]
+fn a_field_keeps_what_its_input_admits() {
+    let typed = "+1 (2)a3-.";
+    for (input, kept) in [
+        ("code", "123"),
+        ("phone", "+1 (2)3-"),
+        ("number", "123-."),
+        ("email", typed),
+    ] {
+        let (_dir, mut app, ctx, field) = field_from(toml::toml! {
+            text = ""
+            widget_field = { input = input }
+        });
+        pass(&app, &ctx, vec![egui::Event::Text(typed.into())]);
+        consume_input(&mut app);
+        assert_eq!(text_of(&app, field), kept, "{input}");
+    }
+}
