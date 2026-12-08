@@ -197,3 +197,29 @@ fn a_re_simulated_tick_does_not_award_an_achievement_twice() {
         "only the surviving run's unlock reaches the store"
     );
 }
+
+// A test's stand-ins name the network; moving it says `network_changed`, and
+// one with none names refuses the move.
+#[test]
+fn a_stand_in_network_moves_as_the_os_would_and_says_so() {
+    use balaur_platform::network;
+    let mut app = app();
+    assert!(network::stand_in(&app.engine, false).is_err());
+    let stand_ins = balaur_platform::StandIns::parse(r#"{ "device.network": "offline" }"#).unwrap();
+    balaur_platform::set_stand_ins(&app.engine, stand_ins).unwrap();
+    assert_eq!(network::online(&app.engine), Some(false));
+    network::stand_in(&app.engine, true).unwrap();
+    let mut said = Vec::new();
+    for _ in 0..3 {
+        app.tick(1.0 / 60.0);
+        said.extend(balaur_core::events::delivered(
+            &app.engine,
+            network::NETWORK_CHANGED,
+        ));
+    }
+    assert_eq!(network::online(&app.engine), Some(true));
+    assert_eq!(
+        said,
+        [Value::Map(vec![("online".into(), Value::Bool(true))])]
+    );
+}

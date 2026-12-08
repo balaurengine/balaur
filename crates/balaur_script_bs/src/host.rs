@@ -35,6 +35,12 @@ pub const EXTENSION: &str = "bs";
 /// Under the game's own data folder: what wasmtime compiled, kept across runs.
 const NODE_FIELD: &str = "node";
 const CACHE_DIR: &str = "bs-cache";
+/// The boot report's rows (`--timings`, and the boot's vitals) that are
+/// parts of loading the project: the scripts' units made into running code
+/// (the machine code a runtime compiles or reads from its cache), and their
+/// `init`, each to its first `await`.
+const BOOT_LOAD: &str = "scripts load";
+const BOOT_INIT: &str = "scripts init";
 /// What [`CACHE_DIR`] keeps: a day of editing writes 110 to 190 MB, so a few
 /// days' units stay and the folder stops growing.
 const CACHE_BYTES: u64 = 512 << 20;
@@ -706,13 +712,16 @@ impl BsHost {
         let joining: Vec<&Compiled> = std::iter::once(&*unit)
             .chain(compiled.linked.iter().map(|(_, linked)| &**linked))
             .collect();
-        let home = self.home(place, &joining)?;
-        let index = home
-            .either(
-                |rt| rt.link(key, &unit, &compiled.linked),
-                |re| re.link(key, &unit, &compiled.linked),
-            )
-            .map_err(|e| anyhow!("{key}: {e}"))?;
+        let (home, index) = balaur_core::timings::boot(BOOT_LOAD, || {
+            let home = self.home(place, &joining)?;
+            let index = home
+                .either(
+                    |rt| rt.link(key, &unit, &compiled.linked),
+                    |re| re.link(key, &unit, &compiled.linked),
+                )
+                .map_err(|e| anyhow!("{key}: {e}"))?;
+            anyhow::Ok((home, index))
+        })?;
         self.arm(&home);
         Ok(Rc::new(File {
             native: home.native,
@@ -931,7 +940,7 @@ impl BsHost {
                 continue;
             }
             for inst in group {
-                report(self.run(&file, inst, method, args, None));
+                self.report(self.run(&file, inst, method, args, None));
             }
         }
     }
@@ -985,8 +994,9 @@ impl BsHost {
     fn init(&self, node: u64) {
         self.point_links_of(node);
         if let Some((file, inst)) = self.instance(NodeId(node)) {
-            let r = self.run(&file, &inst, "init", &[], None);
-            report(r);
+            let r =
+                balaur_core::timings::boot(BOOT_INIT, || self.run(&file, &inst, "init", &[], None));
+            self.report(r);
         }
     }
 
@@ -1135,11 +1145,34 @@ pub(crate) fn script_type(key: &str, meta: &balaur_bs::Meta) -> String {
     }
 }
 
-fn report(r: Result<Option<Value>>) -> Option<Value> {
-    r.unwrap_or_else(|e| {
+impl BsHost {
+    fn report(&self, r: Result<Option<Value>>) -> Option<Value> {
+        r.unwrap_or_else(|e| {
+            self.failed(&e);
+            None
+        })
+    }
+
+    /// A script call that failed: logged, and said from no node as
+    /// `script_error` to whoever listens.
+    pub(super) fn failed(&self, e: &anyhow::Error) {
         tracing::error!("{e:#}");
-        None
-    })
+        let eng = &self.inner.engine;
+        let message = format!("{e:#}");
+        let handler = format!("on_{}", balaur_core::events::SCRIPT_ERROR);
+        let heard = balaur_core::events::heard(eng, balaur_core::events::SCRIPT_ERROR);
+        if message.contains(&handler) || !heard {
+            return;
+        }
+        balaur_core::events::emit(
+            eng,
+            balaur_core::events::SCRIPT_ERROR,
+            Value::Map(vec![(
+                crate::vocabulary::words::MESSAGE.to_string(),
+                Value::text(message),
+            )]),
+        );
+    }
 }
 
 // An export compiles every `.bs` as a check and packs the source it checked.

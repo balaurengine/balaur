@@ -10,6 +10,7 @@ mod bs_host;
 mod bs_packs;
 mod bs_types;
 mod bs_units;
+mod bs_waits;
 mod chapter;
 mod class_props;
 mod components;

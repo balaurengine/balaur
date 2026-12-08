@@ -78,6 +78,7 @@ said only while someone listens.
 <thead><tr><th>event</th><th>payload</th><th>when</th></tr></thead>
 <tbody>
 <tr><td><code>logged</code></td><td>the log&#x27;s running count</td><td>Lines were logged since the last frame.</td></tr>
+<tr><td><code>script_error</code></td><td><code>{ message }</code>, the error as the log has it</td><td>A script call failed; not said again for a failure in its own handler.</td></tr>
 <tr><td><code>assets_reloaded</code></td><td>the asset cache&#x27;s generation</td><td>A file the asset cache holds was reloaded or declared stale.</td></tr>
 <tr><td><code>files_changed</code></td><td>the paths, as a list; empty when the watcher lost count</td><td>A burst of file writes under the project, or under a directory <code>engine::watch</code> follows, has ended; or files a browser tab had not loaded can be read now.</td></tr>
 <tr><td><code>debugger_stopped</code></td><td>where a script is stopped</td><td>A script stopped, or stopped somewhere else.</td></tr>
@@ -86,6 +87,7 @@ said only while someone listens.
 <tr><td><code>changed</code></td><td>a list of <code>{ node, kind, .. }</code> maps</td><td>A write changed the scene since the last frame; heard from a node, the entries under it alone.</td></tr>
 <tr><td><code>events_delivered</code></td><td>a list of <code>{ event, from, to, how, pump, cause, cause_from }</code> maps</td><td>The last frame&#x27;s pump handed events to hearers; heard from a node, what that node and the nodes under it sent.</td></tr>
 <tr><td><code>platform_event</code></td><td>what arrived, carrying request 0</td><td>The player signed out in the OS or signed in as someone else, a notification or a push was tapped (<code>notification_opened</code>) or arrived while the game was in front (<code>notification_received</code>, <code>push_received</code>), a link opened the game (<code>url_opened</code>, with its <code>url</code>; the one it was launched with too), the OS replaced the push token (<code>push_token_changed</code>), or a purchase landed with nobody asking (<code>transaction</code>).</td></tr>
+<tr><td><code>network_changed</code></td><td>{ online: bool }</td><td>The device&#x27;s network came or went, as the OS says it; <code>device::network()</code> reads the same.</td></tr>
 <tr><td><code>apple_event</code></td><td>what arrived, carrying request 0</td><td>Something nobody asked for arrived: an invite, an iCloud change. A link that opened the game, a push and its token are <code>platform_event</code>.</td></tr>
 <tr><td><code>browser_event</code></td><td>the message, as the parent frame posted it</td><td>The page&#x27;s parent frame posted a message.</td></tr>
 <tr><td><code>http_progress</code></td><td>the progress, with the <code>request</code> it belongs to</td><td>A download or a long body moved on.</td></tr>

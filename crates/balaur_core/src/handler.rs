@@ -176,3 +176,65 @@ pub fn install_event_kinds<E>(m: &mut Module<E>, kinds: &[&str]) {
         );
     }
 }
+
+/// The key a failure's cause sits under, beside its `error` text.
+pub const CAUSE: &str = "cause";
+
+/// Why a request or a connection failed, as its `cause` names it: a script
+/// tells a device with no network from a server that does not answer without
+/// reading the error's text.
+pub mod cause {
+    /// The device has no network to send it on.
+    pub const OFFLINE: &str = "offline";
+    /// The server's name did not resolve.
+    pub const DNS: &str = "dns";
+    /// The server's address answered and refused, or could not be reached.
+    pub const REFUSED: &str = "refused";
+    /// Resolving or connecting took past the deadline.
+    pub const CONNECT_TIMEOUT: &str = "connect_timeout";
+    /// Connected, and the answer took past the deadline.
+    pub const TIMEOUT: &str = "timeout";
+    /// The secure handshake failed.
+    pub const TLS: &str = "tls";
+    /// The connection was cut once open.
+    pub const RESET: &str = "reset";
+    /// None of these.
+    pub const OTHER: &str = "other";
+    pub const ALL: &[&str] = &[
+        OFFLINE,
+        DNS,
+        REFUSED,
+        CONNECT_TIMEOUT,
+        TIMEOUT,
+        TLS,
+        RESET,
+        OTHER,
+    ];
+}
+
+/// The cause an I/O error names.
+#[must_use]
+pub fn cause_of_io(e: &std::io::Error) -> &'static str {
+    use std::io::ErrorKind as K;
+    match e.kind() {
+        K::NetworkUnreachable | K::NetworkDown | K::NotConnected => cause::OFFLINE,
+        K::ConnectionRefused | K::HostUnreachable | K::AddrNotAvailable => cause::REFUSED,
+        K::ConnectionReset | K::ConnectionAborted | K::BrokenPipe | K::UnexpectedEof => {
+            cause::RESET
+        }
+        K::TimedOut => cause::TIMEOUT,
+        // getaddrinfo's failure has no kind of its own, only std's text.
+        _ if e.to_string().contains("failed to lookup address") => cause::DNS,
+        _ => cause::OTHER,
+    }
+}
+
+/// A module's causes as `CAUSE_<CAUSE>` constants.
+pub fn install_causes<E>(m: &mut Module<E>) {
+    for word in cause::ALL {
+        m.constant(
+            &format!("CAUSE_{}", word.to_uppercase()),
+            Value::Str((*word).to_string()),
+        );
+    }
+}

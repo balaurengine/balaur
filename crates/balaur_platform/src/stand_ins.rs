@@ -168,5 +168,9 @@ pub fn set_stand_ins(eng: &Engine, stand_ins: StandIns) -> Result<()> {
         .ok_or_else(|| anyhow!("the platform plugin has to be loaded first"))?;
     hold(eng, &stand_ins)?;
     *held.borrow_mut() = stand_ins;
+    let named = crate::network::stand_in_at_boot(eng);
+    if let Some(state) = eng.try_resource::<crate::PlatformState>() {
+        state.borrow_mut().network = named;
+    }
     Ok(())
 }

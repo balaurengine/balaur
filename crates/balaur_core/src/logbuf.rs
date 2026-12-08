@@ -154,7 +154,19 @@ const QUIET_APPKIT: &str = "winit::platform_impl::macos::event_handler=off";
 /// events in, held to errors. The module path is winit 0.30's.
 const QUIET_IOS_REDRAW: &str = "winit::platform_impl::ios::app_state=error";
 
-/// `max_level`, or what `RUST_LOG` says, with the three quiet directives over
+/// Where android-activity reports a JVM callback after the activity it was
+/// for is gone, as an error: the app is ending, and nothing can act on it.
+const QUIET_ANDROID_GLUE: &str = "android_activity::native_activity::glue=off";
+
+/// Where winit's Android backend notes the lifecycle calls it does not pass
+/// on, held to errors: a line on every start and resume. winit 0.30's path.
+const QUIET_ANDROID_LIFECYCLE: &str = "winit::platform_impl::android=error";
+
+/// Where wgpu warns that the device misses flags a WebGPU device has, held to
+/// errors: it describes the phone's GPU, which no game can change.
+const QUIET_DOWNLEVEL: &str = "wgpu_core::instance=error";
+
+/// `max_level`, or what `RUST_LOG` says, with the quiet directives over
 /// it, read with tracing's full syntax.
 #[cfg(feature = "env-filter")]
 fn filter(max_level: LevelFilter) -> tracing_subscriber::EnvFilter {
@@ -172,6 +184,9 @@ fn filter(max_level: LevelFilter) -> tracing_subscriber::EnvFilter {
         // AboutToWait anyway, and warns about its own order: a line a frame,
         // forty a second, into the run's log file.
         .add_directive(QUIET_IOS_REDRAW.parse().expect("a fixed directive"))
+        .add_directive(QUIET_ANDROID_GLUE.parse().expect("a fixed directive"))
+        .add_directive(QUIET_ANDROID_LIFECYCLE.parse().expect("a fixed directive"))
+        .add_directive(QUIET_DOWNLEVEL.parse().expect("a fixed directive"))
 }
 
 /// The same filter without `env-filter`'s regex: `RUST_LOG` read as plain
@@ -185,10 +200,17 @@ fn filter(max_level: LevelFilter) -> tracing_subscriber::filter::Targets {
         .filter(|rows| !rows.trim().is_empty())
         .and_then(|rows| rows.parse::<tracing_subscriber::filter::Targets>().ok())
         .unwrap_or_else(|| tracing_subscriber::filter::Targets::new().with_default(max_level));
-    [QUIET_RUMBLE, QUIET_APPKIT, QUIET_IOS_REDRAW]
-        .iter()
-        .filter_map(|row| row.parse::<tracing_subscriber::filter::Targets>().ok())
-        .fold(asked, tracing_subscriber::filter::Targets::with_targets)
+    [
+        QUIET_RUMBLE,
+        QUIET_APPKIT,
+        QUIET_IOS_REDRAW,
+        QUIET_ANDROID_GLUE,
+        QUIET_ANDROID_LIFECYCLE,
+        QUIET_DOWNLEVEL,
+    ]
+    .iter()
+    .filter_map(|row| row.parse::<tracing_subscriber::filter::Targets>().ok())
+    .fold(asked, tracing_subscriber::filter::Targets::with_targets)
 }
 
 /// Start capturing: stderr output plus the ring buffer, and a bridge so `log`

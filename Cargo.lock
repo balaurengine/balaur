@@ -1266,6 +1266,7 @@ dependencies = [
  "balaur_testkit",
  "jni",
  "js-sys",
+ "libc",
  "ndk-context",
  "pollster",
  "rfd",

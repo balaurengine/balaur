@@ -79,12 +79,23 @@ pub fn mark_start() {
     STARTED.with_borrow_mut(|at| *at = Some(Instant::now()));
 }
 
-/// Time `body` and file it as boot work under `name`.
+/// Time `body` and file it as boot work under `name`: summed with the rest
+/// of that name, and only before the first frame, so work that runs at boot
+/// and later (a script's `init`) counts its boot share alone.
 pub fn boot<T>(name: &str, body: impl FnOnce() -> T) -> T {
+    if !booting() {
+        return body();
+    }
     let started = Instant::now();
     let out = body();
     note_boot(name, started.elapsed());
     out
+}
+
+/// Whether the first frame is still to come.
+#[must_use]
+pub fn booting() -> bool {
+    BOOT.with_borrow(|spans| !spans.iter().any(|(n, _)| n == TO_FIRST_FRAME))
 }
 
 /// A boot phase in progress, for work no closure can wrap: an awaited window,
