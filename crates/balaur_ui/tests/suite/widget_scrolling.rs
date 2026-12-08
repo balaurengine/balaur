@@ -431,6 +431,35 @@ fn dragged_from_an_offset(app: &mut App, ctx: &egui::Context, dead: f64) -> (Ent
     (sixth, start, balaur_ui::widget_rect(sixth).unwrap().min.y)
 }
 
+// A long swipe that is mostly sideways, on a list that scrolls down, flings
+// it down and moves nothing across: the list stays where it stands.
+#[test]
+fn a_fling_on_a_list_that_scrolls_down_moves_nothing_sideways() {
+    let (_dir, app) = app();
+    as_touchscreen(&app);
+    let (_holder, _first, sixth) = list(
+        &app,
+        toml::toml! { axis = "vertical" animated = false }.into(),
+    );
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let across = balaur_ui::widget_rect(sixth).unwrap().min.x;
+    pass(&app, &ctx, touch(pos2(180.0, 90.0), true));
+    for step in 1..=4 {
+        let at = pos2(180.0 - 40.0 * step as f32, 90.0 - 15.0 * step as f32);
+        pass(&app, &ctx, vec![egui::Event::PointerMoved(at)]);
+    }
+    pass(&app, &ctx, touch(pos2(20.0, 30.0), false));
+    for _ in 0..3 {
+        pass(&app, &ctx, vec![]);
+        let now = balaur_ui::widget_rect(sixth).unwrap().min.x;
+        assert!(
+            (now - across).abs() < 0.5,
+            "the fling moved the list across from {across} to {now}"
+        );
+    }
+}
+
 #[test]
 fn a_finger_s_drag_carries_on_from_where_the_list_was() {
     let (_dir, mut app) = app();
