@@ -147,3 +147,90 @@ fn the_event_map_hears_what_the_editor_s_modules_announce() {
     );
     assert!(!unannounced("export_event"));
 }
+
+// `--monkey`: every call that would leave the window answers as a reader who
+// shut the dialog would, and says at debug what it held.
+#[cfg(all(feature = "editor", any(feature = "bs", feature = "bs-jit")))]
+#[test]
+fn a_monkey_s_run_answers_every_call_that_leaves_the_window_as_cancelled() {
+    let dir = tempfile::tempdir().unwrap();
+    let other = tempfile::tempdir().unwrap();
+    std::fs::write(
+        other.path().join("project.toml"),
+        "[application]\nname = \"other\"\n",
+    )
+    .unwrap();
+    let other = other.path().to_string_lossy().replace('\\', "/");
+    let here = dir.path().to_string_lossy().replace('\\', "/");
+    std::fs::write(
+        dir.path().join("project.toml"),
+        "[application]\nname = \"game\"\nmain_scene = \"main.toml\"\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join("main.toml"),
+        "[[nodes]]\nid = \"n\"\nname = \"N\"\nscript = { source = \"gate.bs\" }\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join("gate.bs"),
+        format!(
+            "pub class Gate {{ node: Node }}\nimpl Gate {{\n    pub fn init() {{\n\
+             let picked = project::pick_directory();\n\
+             log::info(\"gate: picked {{picked == nil}}\");\n\
+             log::info(\"gate: imported {{import::choose()}}\");\n\
+             log::info(\"gate: exported {{export::start(\\\"web\\\")}}\");\n\
+             let opened = project::open(\"{other}\");\n\
+             log::info(\"gate: opened {{opened.error == nil}}\");\n\
+             let beside = project::open_beside(\"{other}\");\n\
+             log::info(\"gate: beside {{beside.error == nil}}\");\n\
+             engine::open_url(\"https://example.invalid/\");\n\
+             engine::reveal(\"{here}\");\n\
+             log::info(\"gate: done\");\n    }}\n}}\n"
+        ),
+    )
+    .unwrap();
+    balaur_core::logbuf::capture_for_test();
+    balaur_core::logbuf::clear();
+    let mut config = balaur::AppConfig::dev(dir.path().to_string_lossy().as_ref());
+    config.watch = false;
+    let mut app = balaur::standard_app(config).unwrap();
+    // Booted as the editor, whose own scripts may call the project module.
+    balaur_plugin::load_all(
+        &mut app,
+        &mut super::own_modules(dir.path(), Some(dir.path().to_path_buf())),
+    )
+    .unwrap();
+    balaur_core::replay::hold_back(&app.engine);
+    app.load_project().unwrap();
+    app.tick(1.0 / 60.0);
+    let heard = balaur_core::logbuf::heard();
+    let said = |line: &str| heard.iter().any(|entry| entry.message == line);
+    assert!(said("gate: done"), "the script never ran: {heard:#?}");
+    for answer in [
+        "gate: picked true",
+        "gate: imported false",
+        "gate: exported false",
+        "gate: opened true",
+        "gate: beside true",
+    ] {
+        assert!(said(answer), "missing `{answer}`");
+    }
+    for call in [
+        "project::pick_directory",
+        "import::choose",
+        "export::start",
+        "project::relaunch",
+        "engine::open_url",
+        "engine::reveal",
+    ] {
+        assert!(
+            said(&format!("held back {call}: answered as cancelled")),
+            "{call} was not held back"
+        );
+    }
+    assert!(
+        !app.engine.quit_requested(),
+        "opening another project quit the editor"
+    );
+}

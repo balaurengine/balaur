@@ -292,6 +292,9 @@ fn install_import_api(m: &mut Module<Engine>) {
 /// there it is `import_web`.
 #[cfg(all(feature = "import", not(target_family = "wasm")))]
 fn choose(eng: &Engine) -> bool {
+    if balaur_core::replay::held_back(eng, "import::choose") {
+        return false;
+    }
     match pick() {
         Some(path) => start(eng, Path::new(&path), None),
         None => false,

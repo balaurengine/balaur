@@ -659,9 +659,12 @@ fn asset_row(state: &mut editor::State, line: inspector::Line, spec: any, value:
     if asset_type == components::FONT && !inline {
         controls.push(pick_menu(line, icons::ui(icons::PICK_FONT), "Pick a font", fonts::choices(state), on_font_picked));
     }
-    if directory != "" {
-        // An empty field has no file to copy: the button makes one in place.
-        let empty = !inline && reference == "";
+    // An empty field has no file to copy: the button makes one in place. Not a
+    // texture or a font: from nothing there is no image or face to read, and
+    // the embedded row has no field to name one.
+    let empty = !inline && reference == "";
+    let needs_a_file = asset_type == asset_kinds::TEXTURE || asset_type == asset_kinds::FONT;
+    if directory != "" && !(empty && needs_a_file) {
         controls.push(ui::Control {
             kind: ui::WIDGET_BUTTON,
             role: roles::ICON_ACTION_FORM,

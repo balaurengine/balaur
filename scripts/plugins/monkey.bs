@@ -1,16 +1,170 @@
-// A monkey: seeded random pointer moves, clicks, drags, scrolls and keys fed
-// into the editor every frame, to find what crashes, freezes or logs an error.
+// A monkey: seeded random widget clicks, pointer moves, clicks, drags, scrolls
+// and keys fed into the editor or a game every frame, to find what crashes,
+// freezes, logs an error, or leaves the reader stuck.
+//
+// Every press is the pointer's: moved to the point, the button down, then up
+// the next frame, so what is on top there takes it, as it would a reader's
+// click. It aims only at what a pointer reaches: a widget's box cut by the
+// window and by what clips it, and while a dialog is open, what is in the
+// dialog, or now and then the dim around it, which shuts it. A widget out of
+// view is scrolled to with the wheel over what holds it.
+//
+// It presses widgets it has not pressed before where the screen has one, and
+// after each press feeds nothing until the screen answers: a press that must
+// change the screen (`answers`) and that nothing answers within WATCH_FRAMES
+// is `no response`, one answered later than
+// INSTANT_FRAMES whose widget never went disabled or loading meanwhile is
+// `slow`. Nothing to press for EMPTY_FRAMES, or STUCK_PRESSES presses in a
+// row that changed nothing at all, is a dead end, logged as a warning, which
+// fails the run.
+//
+// It remembers, across runs, in the file `scripts/monkey.sh` names as MEMORY:
+// every widget seen and pressed (by path, a numbered row such as `word_7`
+// counted once as `word_#`), every screen's widgets, and which press led
+// from one screen to another. Where the screen has nothing it has not
+// pressed, it takes the presses it knows toward the nearest screen that has.
+// `coverage` is the share of the widgets seen that it has pressed. Every press and key is logged
+// with its frame, so a seed replays and a clip of the run is read against the log.
 
 const SEED: int = 1;
 const WARM_UP_FRAMES: int = 40;
 const REPORT_EVERY_FRAMES: int = 250;
+const WIDGET: str = "widget";
+// The frames are a 60 Hz run's: 3 s for any answer, 0.2 s for an instant one.
+const WATCH_FRAMES: int = 180;
+const INSTANT_FRAMES: int = 12;
+const WATCH_STEP: int = 3;
+const EMPTY_FRAMES: int = 600;
+const STUCK_PRESSES: int = 30;
+// A scroll toward a widget out of view turns the wheel at most this far a
+// frame, in design pixels; past SEEK_FRAMES the widget is out of reach.
+const SCROLL_STEP: float = 120.0;
+// One press in this many, while a dialog is open, lands on the dim around it.
+const DISMISS_ONE_IN: int = 8;
+const SEEK_FRAMES: int = 40;
+// `scripts/monkey.sh` names a directory here for `BALAUR_MONKEY_CLIP=1`: a PNG
+// of every CAPTURE_EVERY-th frame, named by the frame, as the log counts it.
+const CAPTURE: str = "";
+const CAPTURE_EVERY: int = 4;
+// `scripts/monkey.sh` names the memory file here, kept from run to run.
+const MEMORY: str = "";
+const NUMBERED: str = "#";
+const DIGITS: str = "0123456789";
+
+const KIND: str = "kind";
+const TEXT: str = "text";
+const ENABLED: str = "enabled";
+const LOADING: str = "loading";
+const INTERACTIVE: str = "interactive";
+const SENSE: str = "sense";
+const SENSE_DRAG: str = "drag";
+const SENSE_HOVER: str = "hover";
+const STATE: str = "state";
+const ACTIVE: str = "active";
+const BINDINGS: str = "bindings";
+const WIDGET_BOX: str = "widget_box";
+const WIDGET_SCROLL: str = "widget_scroll";
+const OVERFLOW: str = "overflow";
+const OVERFLOW_VISIBLE: str = "visible";
+const OVERFLOW_SCROLL: str = "scroll";
+const AXIS: str = "axis";
+const AXIS_VERTICAL: str = "vertical";
+const AXIS_HORIZONTAL: str = "horizontal";
+const POINTER_CLICK: str = "pointer_click";
+const DIALOG: str = "dialog";
+const ON_POINTER_CLICK: str = "on_pointer_click";
+
+/// What the monkey keeps from one run to the next.
+pub struct Memory {
+    pressed: {str: int},
+    seen: {str: int},
+    screen_kinds: {str: str},
+    leads: {str: str},
+}
+
+/// A widget's path with a numbered row's number folded: `word_7` and
+/// `word_12` are one kind of row, `word_#`, as a reader sees a list.
+fn kind_of(path: str) -> str {
+    let out = "";
+    for part in path.split("/") {
+        let pieces = part.split("_");
+        let tail = pieces[pieces.len() - 1];
+        let digits = pieces.len() > 1 && tail.len() > 0;
+        for at in 0..tail.len() {
+            if !DIGITS.contains(tail.slice(at, at + 1)) {
+                digits = false;
+            }
+        }
+        let folded = if digits { part.slice(0, part.len() - tail.len()) + NUMBERED } else { part };
+        out = if out == "" { folded } else { out + "/" + folded };
+    }
+    out
+}
 
 pub class Monkey {
     node: Node,
     frame: int = 0,
     held: bool = false,
     held_right: bool = false,
+    // The button a press put down, let up the next frame.
+    pressing: bool = false,
     key: str = "",
+    // Every widget pressed, by its kind of path (`kind_of`), and how often;
+    // every one seen; each screen's, joined by lines; and the screen each
+    // press on a screen led to, `screen|kind`.
+    pressed: {str: int},
+    seen: {str: int},
+    screen_kinds: {str: str},
+    leads: {str: str},
+    pressed_from: str = "",
+    pressed_kind: str = "",
+    // Presses in a row that changed nothing at all.
+    unanswered: int = 0,
+    // Every screen seen, by its key, and the frame it was first seen.
+    screens: {str: int},
+    dead_ends: {str: int},
+    screen: str = "",
+    presses_here: int = 0,
+    empty_since: int = 0,
+    watching: bool = false,
+    watched: str = "",
+    watched_node: Node?,
+    // Whether the watched press must change the screen: see `answers`.
+    expected: bool = false,
+    before: str = "",
+    pressed_at: int = 0,
+    fed_back: bool = false,
+    no_response: int = 0,
+    slow: int = 0,
+    unreachable: int = 0,
+    // A widget out of view being scrolled to, and since when.
+    seeking: Node?,
+    seeking_since: int = 0,
+    // Widgets no scroll brought into view, by path: not sought again.
+    out_of_reach: {str: int},
+}
+
+// What a reader presses expecting something to happen. A label, a panel or a
+// picture counts where a script or a binding hears its click.
+fn acting_kinds() -> [str] {
+    ["button", "tabs", "text_field", "text_area", "checkbox", "switch", "color_picker",
+     "dropdown", "menu", "list", "tree", "table", "slider", "number_field", "fold"]
+}
+
+fn passive_kinds() -> [str] {
+    ["label", "panel", "image", "row", "column", "stack"]
+}
+
+// What holds items, so a press in its middle may land between them; and a
+// slider, whose middle may be where it already stands.
+fn holding_kinds() -> [str] {
+    ["tabs", "list", "tree", "table", "slider"]
+}
+
+// What a widget holds that a press changes and its text does not show.
+fn value_components() -> [str] {
+    ["widget_button", "widget_check", "widget_field", "widget_range", "widget_list", "widget_tabs",
+     "widget_dropdown", "widget_fold", "widget_menu", "widget_window", "widget_rows"]
 }
 
 fn keys() -> [str] {
@@ -19,7 +173,267 @@ fn keys() -> [str] {
      "Digit1", "Digit2", "F2", "F5"]
 }
 
+// Six digits, so the frames sort in the order they were taken.
+fn padded(number: int) -> str {
+    let digits = "{number}";
+    while digits.len() < 6 {
+        digits = "0" + digits;
+    }
+    digits
+}
+
+fn one_of(word: str, words: [str]) -> bool {
+    for each in words {
+        if each == word {
+            return true;
+        }
+    }
+    false
+}
+
+fn short(text: str) -> str {
+    hash::sha256_text(text).slice(0, 8)
+}
+
+/// What a press on `widget` is expected to do something about.
+fn acts(widget: Node) -> bool {
+    let kind = "{widget.component_property(WIDGET, KIND)}";
+    if widget.component_property(WIDGET, INTERACTIVE) == false {
+        return false;
+    }
+    let sense = "{widget.component_property(WIDGET, SENSE)}";
+    if sense == SENSE_DRAG || sense == SENSE_HOVER {
+        return false;
+    }
+    if one_of(kind, acting_kinds()) {
+        return true;
+    }
+    one_of(kind, passive_kinds()) && hears_click(widget)
+}
+
+/// A script's `on_pointer_click`, or a binding row on `pointer_click`; a
+/// binding on a key or an emitted event is no reason to press.
+fn hears_click(widget: Node) -> bool {
+    widget.has_method(ON_POINTER_CLICK)
+        || widget.has_component(BINDINGS) && "{widget.get_component(BINDINGS)}".contains(POINTER_CLICK)
+}
+
+/// Whether a press on `widget` must change what is shown: not the tab or
+/// choice already picked (drawn `active`), not the field that has the keys
+/// already, and not a press in the middle of what holds items.
+fn answers(widget: Node) -> bool {
+    if "{widget.component_property(WIDGET, STATE)}" == ACTIVE {
+        return false;
+    }
+    let focused = ui::focused_widget();
+    if focused.is_valid() && focused.path() == widget.path() {
+        return false;
+    }
+    !one_of("{widget.component_property(WIDGET, KIND)}", holding_kinds())
+}
+
+/// One widget as the reader sees it: where it is, what it says, whether it
+/// takes a press, and the value a press changes.
+fn seen(widget: Node, box: ui::Rect) -> str {
+    let line = "{widget.path()}@{box.x as int},{box.y as int},{box.width as int},{box.height as int}"
+        + "|{widget.component_property(WIDGET, TEXT)}|{widget.component_property(WIDGET, ENABLED)}"
+        + "|{widget.component_property(WIDGET, LOADING)}|{widget.component_property(WIDGET, STATE)}";
+    for name in value_components() {
+        if widget.has_component(name) {
+            line = line + "|{widget.get_component(name)}";
+        }
+    }
+    line
+}
+
+/// Edges of a box, in design pixels.
+pub struct Edges {
+    left: float,
+    top: float,
+    right: float,
+    bottom: float,
+}
+
+fn edges_of(box: ui::Rect) -> Edges {
+    Edges { left: box.x, top: box.y, right: box.x + box.width, bottom: box.y + box.height }
+}
+
+fn cut(a: Edges, b: Edges) -> Edges {
+    Edges {
+        left: math::max(a.left, b.left),
+        top: math::max(a.top, b.top),
+        right: math::min(a.right, b.right),
+        bottom: math::min(a.bottom, b.bottom),
+    }
+}
+
+fn empty(e: Edges) -> bool {
+    e.right - e.left < 1.0 || e.bottom - e.top < 1.0
+}
+
+/// What draws in a layer of its own, over everything: a menu's or a
+/// dropdown's list, a window. What holds it does not clip what is in it.
+fn layer_kinds() -> [str] {
+    ["menu", "dropdown", "window", DIALOG]
+}
+
+/// What cuts what it holds at its edge: what scrolls, and a box whose
+/// `overflow` says so.
+fn clipping_kinds() -> [str] {
+    ["scroll", "list", "tree", "table"]
+}
+
+fn overflow_of(node: Node) -> str {
+    if !node.has_component(WIDGET_BOX) {
+        return OVERFLOW_VISIBLE;
+    }
+    "{node.component_property(WIDGET_BOX, OVERFLOW)}"
+}
+
+fn clips(node: Node) -> bool {
+    one_of("{node.component_property(WIDGET, KIND)}", clipping_kinds()) || overflow_of(node) != OVERFLOW_VISIBLE
+}
+
+fn scrolls(node: Node) -> bool {
+    node.has_component(WIDGET_SCROLL)
+        && (one_of("{node.component_property(WIDGET, KIND)}", clipping_kinds()) || overflow_of(node) == OVERFLOW_SCROLL)
+}
+
+/// The part of `widget` a pointer can reach, as a reader sees it: its box
+/// cut by the window and by everything above it that clips, up to what
+/// draws in a layer of its own. Empty when it is scrolled out of view.
+fn shown_part(widget: Node, box: ui::Rect, window: Vec2) -> Edges {
+    let part = cut(edges_of(box), Edges { left: 0.0, top: 0.0, right: window.x, bottom: window.y });
+    let above = widget.parent();
+    while above.is_valid() && !empty(part) {
+        if above.has_component(WIDGET) {
+            if one_of("{above.component_property(WIDGET, KIND)}", layer_kinds()) {
+                break;
+            }
+            if clips(above) {
+                let held = ui::widget_rect(above);
+                if held != nil {
+                    part = cut(part, edges_of(held.unwrap()));
+                }
+            }
+        }
+        above = above.parent();
+    }
+    part
+}
+
+/// The nearest box above `widget` that scrolls, up to a layer of its own.
+fn scroller_of(widget: Node) -> Node? {
+    let above = widget.parent();
+    while above.is_valid() {
+        if above.has_component(WIDGET) {
+            if scrolls(above) {
+                return above;
+            }
+            if one_of("{above.component_property(WIDGET, KIND)}", layer_kinds()) {
+                return nil;
+            }
+        }
+        above = above.parent();
+    }
+    nil
+}
+
+/// What is on screen now: the widgets a press acts on, and a print of
+/// everything shown, which any answer to a press changes.
+pub struct Look {
+    // In view, where a pointer reaches them.
+    acting: [Node],
+    // Drawn, but scrolled or cut out of view.
+    hidden: [Node],
+    // The open dialog drawn last, which takes every press, or nil.
+    dialog: Node?,
+    screen: str,
+    print: str,
+}
+
+/// The dialog `widget` is in, itself one, or nil.
+fn dialog_of(widget: Node) -> Node? {
+    let at = widget;
+    while at.is_valid() {
+        if at.has_component(WIDGET) && "{at.component_property(WIDGET, KIND)}" == DIALOG {
+            return at;
+        }
+        at = at.parent();
+    }
+    nil
+}
+
+fn look() -> Look {
+    let acting: [Node] = [];
+    let hidden: [Node] = [];
+    let dialog: Node? = nil;
+    let paths: [str] = [];
+    let print = "";
+    let window = ui::window_size();
+    for widget in scene::with_component(WIDGET) {
+        if !widget.is_valid() {
+            continue;
+        }
+        let rect = ui::widget_rect(widget);
+        if rect == nil {
+            continue;
+        }
+        let box = rect.unwrap();
+        print = print + seen(widget, box) + "\n";
+        if "{widget.component_property(WIDGET, KIND)}" == DIALOG {
+            dialog = widget;
+        }
+        // Drawn at no size is not there to a reader: a collapsed spare.
+        let sized = box.width >= 1.0 && box.height >= 1.0;
+        if sized && acts(widget) && widget.component_property(WIDGET, ENABLED) != false {
+            if empty(shown_part(widget, box, window)) {
+                hidden.push(widget);
+            } else {
+                acting.push(widget);
+                paths.push(widget.path());
+            }
+        }
+    }
+    // A dialog keeps every press outside it off what lies behind.
+    if dialog != nil {
+        let open = dialog.unwrap().path();
+        let inside: [Node] = [];
+        let inside_hidden: [Node] = [];
+        for widget in acting {
+            let held = dialog_of(widget);
+            if held != nil && held.unwrap().path() == open {
+                inside.push(widget);
+            }
+        }
+        for widget in hidden {
+            let held = dialog_of(widget);
+            if held != nil && held.unwrap().path() == open {
+                inside_hidden.push(widget);
+            }
+        }
+        acting = inside;
+        hidden = inside_hidden;
+        paths = [];
+        for widget in acting {
+            paths.push(widget.path());
+        }
+    }
+    let focused = ui::focused_widget();
+    if focused.is_valid() {
+        print = print + "focus " + focused.path();
+    }
+    print = print + " nodes {scene::node_count()}";
+    paths.sort();
+    let joined = "";
+    for path in paths {
+        joined = joined + path + "\n";
+    }
+    Look { acting: acting, hidden: hidden, dialog: dialog, screen: short(joined), print: short(print) }
+}
+
 impl Monkey {
+    // keep: the editor calls a plugin's `register`; a game's scene does not.
     pub fn register() -> any {
         {}
     }
@@ -27,23 +441,116 @@ impl Monkey {
     pub fn init() {
         random::seed(SEED);
         log::info("monkey: seed {SEED}");
+        if MEMORY != "" && fs::exists(MEMORY) {
+            let kept = json::decode(Memory, fs::read(MEMORY).or(""));
+            if kept.value != nil {
+                let memory = kept.value.unwrap();
+                self.pressed = memory.pressed;
+                self.seen = memory.seen;
+                self.screen_kinds = memory.screen_kinds;
+                self.leads = memory.leads;
+                log::info("monkey: remembers {self.seen.len()} widgets, {self.pressed.len()} pressed, {self.screen_kinds.len()} screens");
+            }
+        }
+    }
+
+    /// The share of the widgets seen that were pressed, in percent.
+    fn coverage() -> int {
+        if self.seen.len() == 0 {
+            return 0;
+        }
+        let done = 0;
+        for kind in self.seen.keys() {
+            if self.pressed.has(kind) {
+                done += 1;
+            }
+        }
+        done * 100 / self.seen.len()
+    }
+
+    fn report() {
+        let done = 0;
+        for kind in self.seen.keys() {
+            if self.pressed.has(kind) {
+                done += 1;
+            }
+        }
+        log::info("monkey: coverage {self.coverage()}% ({done} of {self.seen.len()} widgets pressed, {self.screen_kinds.len()} screens)");
+        if MEMORY != "" {
+            fs::write(MEMORY, json::encode(Memory { pressed: self.pressed, seen: self.seen, screen_kinds: self.screen_kinds, leads: self.leads }));
+        }
+    }
+
+    /// The press on this screen that starts the shortest known way to a
+    /// screen with a widget never pressed, or "" where none is known.
+    fn way_on() -> str {
+        let from: {str: str} = {};
+        let first: {str: str} = {};
+        let queue: [str] = [self.screen];
+        from[self.screen] = "";
+        let at = 0;
+        while at < queue.len() {
+            let screen = queue[at];
+            at += 1;
+            if screen != self.screen && self.has_fresh(screen) {
+                return first[screen].or("");
+            }
+            let prefix = screen + "|";
+            for lead in self.leads.keys() {
+                if lead.starts_with(prefix) {
+                    let next = self.leads[lead].or("");
+                    if next != "" && !from.has(next) {
+                        from[next] = screen;
+                        let kind = lead.slice(prefix.len(), lead.len());
+                        first[next] = if screen == self.screen { kind } else { first[screen].or("") };
+                        queue.push(next);
+                    }
+                }
+            }
+        }
+        ""
+    }
+
+    fn has_fresh(screen: str) -> bool {
+        for kind in self.screen_kinds[screen].or("").split("\n") {
+            if kind != "" && !self.pressed.has(kind) {
+                return true;
+            }
+        }
+        false
     }
 
     pub fn update(dt: float) {
         self.frame += 1;
+        if CAPTURE != "" && self.frame % CAPTURE_EVERY == 0 {
+            render::screenshot("{CAPTURE}/{padded(self.frame)}.png");
+        }
         if self.frame < WARM_UP_FRAMES {
             return;
         }
         if self.frame % REPORT_EVERY_FRAMES == 0 {
-            log::info("monkey: frame {self.frame}");
+            log::info("monkey: frame {self.frame}, {self.pressed.len()} widgets pressed on {self.screens.len()} screens, {self.no_response} without response, {self.slow} slow, {self.unreachable} out of reach");
+            self.report();
         }
-        let size = ui::window_size();
-        let per_design = ui::pixels_per_design();
-        input::set_mouse_position(vec2(random::range(0.0, size.x) * per_design, random::range(0.0, size.y) * per_design));
         if self.key != "" {
             input::set_key_down(self.key, false);
             self.key = "";
         }
+        if self.pressing {
+            input::set_mouse_down(input::MOUSE_BUTTON_LEFT, false);
+            self.pressing = false;
+        }
+        if self.watching {
+            self.watch();
+            return;
+        }
+        if self.seeking != nil {
+            self.seek();
+            return;
+        }
+        let size = ui::window_size();
+        let per_design = ui::pixels_per_design();
+        input::set_mouse_position(vec2(random::range(0.0, size.x) * per_design, random::range(0.0, size.y) * per_design));
         if self.held {
             // Half the time the button stays down one more frame: a drag.
             if random::int(0, 100) < 50 {
@@ -58,7 +565,9 @@ impl Monkey {
             return;
         }
         let roll = random::int(0, 100);
-        if roll < 45 {
+        if roll < 15 {
+            self.press_a_widget();
+        } else if roll < 45 {
             input::set_mouse_down(input::MOUSE_BUTTON_LEFT, true);
             self.held = true;
         } else if roll < 52 {
@@ -70,6 +579,259 @@ impl Monkey {
             let names = keys();
             self.key = names[random::int(0, names.len() - 1)];
             input::set_key_down(self.key, true);
+            log::info("monkey: frame {self.frame} key {self.key}");
+        }
+    }
+
+    /// Press a widget on screen as a reader would, one not pressed yet where
+    /// there is one; the random presses above land wherever they fall.
+    fn press_a_widget() {
+        let now = look();
+        self.arrive(now);
+        if now.dialog != nil && (now.acting.len() == 0 || random::int(0, DISMISS_ONE_IN - 1) == 0) {
+            self.press_beside(now.dialog.unwrap(), now);
+            return;
+        }
+        // What is out of view and could be scrolled to counts as there.
+        let sought: [Node] = [];
+        for widget in now.hidden {
+            if !self.out_of_reach.has(widget.path()) && scroller_of(widget) != nil {
+                sought.push(widget);
+            }
+        }
+        if now.acting.len() == 0 && sought.len() == 0 {
+            if self.frame - self.empty_since >= EMPTY_FRAMES && !self.dead_ends.has(now.screen) {
+                self.dead_ends[now.screen] = self.frame;
+                log::warn("monkey: dead end at frame {self.frame}: nothing to press for {EMPTY_FRAMES} frames on screen {now.screen}");
+            }
+            return;
+        }
+        let fresh: [Node] = [];
+        for widget in now.acting {
+            if !self.pressed.has(kind_of(widget.path())) {
+                fresh.push(widget);
+            }
+        }
+        for widget in sought {
+            if !self.pressed.has(kind_of(widget.path())) {
+                fresh.push(widget);
+            }
+        }
+        if fresh.len() == 0 && now.acting.len() == 0 {
+            return;
+        }
+        // Nothing new here: the known way toward a screen with something new,
+        // most of the time; a random press otherwise, which finds new ways.
+        if fresh.len() == 0 && random::int(0, 3) > 0 {
+            let way = self.way_on();
+            for widget in now.acting {
+                if way != "" && fresh.len() == 0 && kind_of(widget.path()) == way {
+                    fresh.push(widget);
+                }
+            }
+        }
+        let from = if fresh.len() > 0 { fresh } else { now.acting };
+        let widget = from[random::int(0, from.len() - 1)];
+        let part = shown_part(widget, ui::widget_rect(widget).unwrap(), ui::window_size());
+        if empty(part) {
+            // Out of view: a reader scrolls to it first.
+            self.seeking = widget;
+            self.seeking_since = self.frame;
+            return;
+        }
+        self.press(widget, part, now);
+    }
+
+    /// Press `widget` where it shows, and watch for the screen's answer.
+    fn press(widget: Node, part: Edges, now: Look) {
+        let x = (part.left + part.right) / 2.0;
+        let y = (part.top + part.bottom) / 2.0;
+        let expected = answers(widget);
+        let path = widget.path();
+        let kind = kind_of(path);
+        self.pressed[kind] = self.pressed[kind].or(0) + 1;
+        self.pressed_from = now.screen;
+        self.pressed_kind = kind;
+        self.presses_here += 1;
+        self.press_at(x, y);
+        let shape = widget.component_property(WIDGET, KIND);
+        let text = widget.component_property(WIDGET, TEXT);
+        log::info("monkey: frame {self.frame} pressed {path} ({shape} \"{text}\") at {x as int},{y as int} on screen {now.screen}");
+        self.watching = true;
+        self.watched = path;
+        self.watched_node = widget;
+        self.expected = expected;
+        self.before = now.print;
+        self.pressed_at = self.frame;
+        self.fed_back = false;
+    }
+
+    /// The pointer's press at `x`, `y` in design pixels: let up next frame.
+    fn press_at(x: float, y: float) {
+        let per_design = ui::pixels_per_design();
+        input::set_mouse_position(vec2(x * per_design, y * per_design));
+        input::set_mouse_down(input::MOUSE_BUTTON_LEFT, true);
+        self.pressing = true;
+    }
+
+    /// A press on the dim beside an open dialog, which shuts it as a
+    /// reader's click there does.
+    fn press_beside(dialog: Node, now: Look) {
+        let window = ui::window_size();
+        let held = edges_of(ui::widget_rect(dialog).unwrap());
+        // The widest strip of the window the dialog leaves, and its middle.
+        let x = window.x / 2.0;
+        let y = window.y / 2.0;
+        let room = 0.0;
+        if held.top > room { room = held.top; x = window.x / 2.0; y = held.top / 2.0; }
+        if window.y - held.bottom > room { room = window.y - held.bottom; x = window.x / 2.0; y = (held.bottom + window.y) / 2.0; }
+        if held.left > room { room = held.left; x = held.left / 2.0; y = window.y / 2.0; }
+        if window.x - held.right > room { room = window.x - held.right; x = (held.right + window.x) / 2.0; y = window.y / 2.0; }
+        if room < 4.0 {
+            return;
+        }
+        let path = dialog.path();
+        self.pressed_from = now.screen;
+        self.pressed_kind = "";
+        self.presses_here += 1;
+        self.press_at(x, y);
+        log::info("monkey: frame {self.frame} pressed beside {path} at {x as int},{y as int} on screen {now.screen}");
+        self.watching = true;
+        self.watched = "beside " + path;
+        self.watched_node = nil;
+        self.expected = true;
+        self.before = now.print;
+        self.pressed_at = self.frame;
+        self.fed_back = false;
+    }
+
+    /// One frame of scrolling toward the widget sought, as a wheel over what
+    /// holds it would; pressed once it shows. A scroller itself out of view
+    /// is scrolled to first, by the one holding it.
+    fn seek() {
+        let widget = self.seeking.unwrap();
+        let window = ui::window_size();
+        let box = ui::widget_rect(widget);
+        if !widget.is_valid() || box == nil {
+            self.seeking = nil;
+            return;
+        }
+        let part = shown_part(widget, box.unwrap(), window);
+        if !empty(part) {
+            self.seeking = nil;
+            self.press(widget, part, look());
+            return;
+        }
+        let target = widget;
+        let scroller = scroller_of(widget);
+        while scroller != nil && ui::widget_rect(scroller.unwrap()) != nil
+            && empty(shown_part(scroller.unwrap(), ui::widget_rect(scroller.unwrap()).unwrap(), window)) {
+            target = scroller.unwrap();
+            scroller = scroller_of(target);
+        }
+        if scroller == nil || self.frame - self.seeking_since > SEEK_FRAMES {
+            let path = widget.path();
+            self.out_of_reach[path] = self.frame;
+            self.unreachable += 1;
+            log::info("monkey: out of reach: {path} is drawn out of view, and no scrolling in {SEEK_FRAMES} frames brought it in");
+            self.seeking = nil;
+            return;
+        }
+        let holder = scroller.unwrap();
+        let held = edges_of(ui::widget_rect(holder).unwrap());
+        let aim = edges_of(ui::widget_rect(target).unwrap());
+        // Only as far as the widget lies outside, and only the ways it moves.
+        let axis = "{holder.component_property(WIDGET_SCROLL, AXIS)}";
+        let dx = if aim.left < held.left { aim.left - held.left } else if aim.right > held.right { aim.right - held.right } else { 0.0 };
+        let dy = if aim.top < held.top { aim.top - held.top } else if aim.bottom > held.bottom { aim.bottom - held.bottom } else { 0.0 };
+        dx = if axis == AXIS_VERTICAL { 0.0 } else { math::clamp(dx, 0.0 - SCROLL_STEP, SCROLL_STEP) };
+        dy = if axis == AXIS_HORIZONTAL { 0.0 } else { math::clamp(dy, 0.0 - SCROLL_STEP, SCROLL_STEP) };
+        // The wheel, over the part of what scrolls that shows: turned down,
+        // the content moves up, as under a reader's hand.
+        let over = shown_part(holder, ui::widget_rect(holder).unwrap(), window);
+        let per_design = ui::pixels_per_design();
+        input::set_mouse_position(vec2((over.left + over.right) / 2.0 * per_design, (over.top + over.bottom) / 2.0 * per_design));
+        input::set_scroll_delta(vec2(0.0 - dx * per_design, 0.0 - dy * per_design));
+        log::info("monkey: frame {self.frame} scrolled {holder.path()} by {dx as int},{dy as int} toward {widget.path()}");
+    }
+
+    /// Count a screen once, and start its presses again when it changed.
+    fn arrive(now: Look) {
+        if now.acting.len() > 0 {
+            self.empty_since = self.frame;
+        }
+        for widget in now.acting {
+            self.seen[kind_of(widget.path())] = 1;
+        }
+        for widget in now.hidden {
+            if !self.out_of_reach.has(widget.path()) {
+                self.seen[kind_of(widget.path())] = 1;
+            }
+        }
+        if now.screen == self.screen {
+            return;
+        }
+        if !self.screens.has(now.screen) {
+            self.screens[now.screen] = self.frame;
+        }
+        if !self.screen_kinds.has(now.screen) {
+            let kinds: [str] = [];
+            for widget in now.acting {
+                kinds.push(kind_of(widget.path()));
+            }
+            for widget in now.hidden {
+                kinds.push(kind_of(widget.path()));
+            }
+            kinds.sort();
+            let joined = "";
+            for kind in kinds {
+                joined = joined + kind + "\n";
+            }
+            self.screen_kinds[now.screen] = joined;
+        }
+        self.screen = now.screen;
+        self.presses_here = 0;
+    }
+
+    /// After a press, nothing is fed until the screen answers or the wait ends.
+    fn watch() {
+        let waited = self.frame - self.pressed_at;
+        let node = self.watched_node;
+        if node != nil && node.unwrap().is_valid() {
+            let widget = node.unwrap();
+            if widget.component_property(WIDGET, ENABLED) == false || widget.component_property(WIDGET, LOADING) == true {
+                self.fed_back = true;
+            }
+        }
+        if waited % WATCH_STEP != 0 && waited < WATCH_FRAMES {
+            return;
+        }
+        let now = look();
+        if now.print != self.before {
+            if waited > INSTANT_FRAMES && !self.fed_back {
+                self.slow += 1;
+                log::info("monkey: slow: {self.watched} answered after {waited} frames, and showed nothing meanwhile (no disabled, no loading)");
+            }
+            self.watching = false;
+            self.unanswered = 0;
+            self.arrive(now);
+            if self.pressed_kind != "" && now.screen != self.pressed_from {
+                self.leads[self.pressed_from + "|" + self.pressed_kind] = now.screen;
+            }
+            return;
+        }
+        if waited >= WATCH_FRAMES {
+            self.watching = false;
+            self.unanswered += 1;
+            if self.unanswered >= STUCK_PRESSES && !self.dead_ends.has(now.screen) {
+                self.dead_ends[now.screen] = self.frame;
+                log::warn("monkey: dead end at frame {self.frame}: {self.unanswered} presses in a row on screen {now.screen} changed nothing");
+            }
+            if !self.expected {
+                return;
+            }
+            self.no_response += 1;
+            log::info("monkey: no response: {self.watched} changed nothing on screen in {WATCH_FRAMES} frames");
         }
     }
 }

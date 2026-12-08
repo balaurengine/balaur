@@ -428,7 +428,8 @@ fn doc_icon(kind: str) -> str {
     }
 }
 
-// Play, pause and stop; the last two are off until something runs.
+// Play, pause and stop; play is off until a scene is open, the other two
+// until something runs.
 fn transport(state: editor::State, strip: Node) {
     let play = button(strip, command::PLAY);
     let pause = button(strip, command::PAUSE);
@@ -442,8 +443,17 @@ fn transport(state: editor::State, strip: Node) {
         state.playing && (physics::is_paused())
     };
     if play.is_valid() {
-        face(play, "", icons::ui(command::PLAY), if state.playing { "Stop the scene (F5)" } else { "Run the scene (F5)" });
+        let can_run = state.playing || state.scene_rel != "";
+        let play_tip = if state.playing {
+            "Stop the scene (F5)"
+        } else if can_run {
+            "Run the scene (F5)"
+        } else {
+            "Open a scene to run it"
+        };
+        face(play, "", icons::ui(command::PLAY), play_tip);
         play.widget_check.checked = state.playing;
+        play.widget.enabled = can_run;
     }
     let pause_tip = if !running {
         "Run the scene first"

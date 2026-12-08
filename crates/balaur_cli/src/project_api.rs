@@ -269,10 +269,10 @@ fn install_project_verbs(m: &mut Module<Engine>) {
         Ok(open(eng, &home, Path::new(&path)))
     })
     .effect(Effect::External);
-    m.function(OPEN_BESIDE, |_: &Engine, path: String| {
+    m.function(OPEN_BESIDE, |eng: &Engine, path: String| {
         let path = Path::new(&path);
         let error = if path.join("project.toml").is_file() {
-            relaunch(path).err().map(|e| format!("{e:#}"))
+            relaunch(eng, path).err().map(|e| format!("{e:#}"))
         } else {
             Some(format!("no project.toml in {}", path.display()))
         };
@@ -337,7 +337,11 @@ fn install_project_verbs(m: &mut Module<Engine>) {
     })
     .effect(Effect::External);
     m.function(PICK_DIRECTORY, |eng: &Engine, ()| {
-        let picked = pick_folder();
+        let picked = if balaur_core::replay::held_back(eng, "project::pick_directory") {
+            None
+        } else {
+            pick_folder()
+        };
         // What the reader picked is theirs to hand over, so `fs.*` may read
         // it: Import project looks inside for the manifest.
         if let Some(folder) = &picked {
@@ -638,11 +642,12 @@ fn open(eng: &Engine, home: &Path, path: &Path) -> Value {
         )]);
     }
     remember(home, path, &name_of(path));
-    match relaunch(path) {
-        Ok(()) => {
+    match relaunch(eng, path) {
+        Ok(true) => {
             eng.request_quit();
             Value::Map(Vec::new())
         }
+        Ok(false) => Value::Map(Vec::new()),
         Err(e) => Value::Map(vec![(keys::ERROR.into(), Value::text(format!("{e:#}")))]),
     }
 }
@@ -650,8 +655,12 @@ fn open(eng: &Engine, home: &Path, path: &Path) -> Value {
 /// Start this same binary on another project. One process is one project:
 /// the export and import modules and the file root are built for the project
 /// the editor booted with, so the way to another is a new process.
+/// False when the run holds it back, having started nothing.
 #[cfg(not(target_family = "wasm"))]
-fn relaunch(path: &Path) -> Result<()> {
+fn relaunch(eng: &Engine, path: &Path) -> Result<bool> {
+    if balaur_core::replay::held_back(eng, "project::relaunch") {
+        return Ok(false);
+    }
     let exe = std::env::current_exe()?;
     let mut command = std::process::Command::new(exe);
     command.arg("edit").arg(path);
@@ -659,11 +668,11 @@ fn relaunch(path: &Path) -> Result<()> {
         command.arg("--editor").arg(editor);
     }
     command.spawn()?;
-    Ok(())
+    Ok(true)
 }
 
 #[cfg(target_family = "wasm")]
-fn relaunch(_path: &Path) -> Result<()> {
+fn relaunch(_: &Engine, _path: &Path) -> Result<bool> {
     anyhow::bail!("a tab opens a project through the page, not by starting a second editor")
 }
 

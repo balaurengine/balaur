@@ -328,19 +328,6 @@ pub fn remove_component(state: &mut editor::State, name: str) {
     if !found.is_valid() {
         return;
     }
-    // Whatever else on the node declares it needs this one goes first: taking
-    // the transform out from under a body leaves the body driving nothing.
-    let needed_by: [any] = [];
-    for other in util::list_or_empty(found.component_names()) {
-        if other.as_str() != name && util::contains(model::expects(state, other.as_str()), name) {
-            needed_by.push(other);
-        }
-    }
-    if needed_by.len() > 0 {
-        let list = util::join(needed_by, " and ");
-        log::warn("cannot remove {name}: {list} needs it; remove {list} first");
-        return;
-    }
     history::record(state, "remove {name}");
     if !found.is_valid() {
         log::warn("sceneedit: the selected node went before {name} was removed");

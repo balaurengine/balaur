@@ -925,3 +925,18 @@ fn a_session_records_into_the_backend_rather_than_the_disk() {
     .join()
     .unwrap();
 }
+
+#[test]
+fn a_held_back_run_holds_what_a_replay_holds_and_nothing_else_does() {
+    let monkey = app();
+    assert!(!replay::held_back(&monkey.engine, "engine::open_url"));
+    replay::hold_back(&monkey.engine);
+    assert!(replay::held_back(&monkey.engine, "engine::open_url"));
+    assert!(
+        !replay::suppressed(&monkey.engine),
+        "a monkey's run still reaches the network a replay does not"
+    );
+    let played = app();
+    *played.engine.resource::<replay::ReplayMode>().borrow_mut() = replay::ReplayMode::Playing;
+    assert!(replay::held_back(&played.engine, "engine::open_url"));
+}

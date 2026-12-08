@@ -197,6 +197,10 @@ enum Command {
         /// `balaur replay` can play back.
         #[arg(long, value_name = "PATH")]
         record: Option<PathBuf>,
+        /// Random input drives this run: links, file dialogs, exports and a
+        /// second process answer as cancelled. `BALAUR_MONKEY=1` says the same.
+        #[arg(long)]
+        monkey: bool,
         /// Serve the Debug Adapter Protocol on this port, so an editor can
         /// set breakpoints and step the game. Port 0 takes any free port and
         /// reports it.
@@ -524,6 +528,7 @@ fn dispatch(command: Command) -> Result<()> {
             timings,
             timings_json,
             record,
+            monkey,
             debug,
             debug_wait,
             args,
@@ -543,6 +548,7 @@ fn dispatch(command: Command) -> Result<()> {
             timings,
             timings_json,
             record,
+            monkey,
             debug,
             debug_wait,
             args,
@@ -634,6 +640,15 @@ fn add_frame_budget(app: &mut App, frames: u64, shot: Option<PathBuf>) {
     });
 }
 
+/// Hold back the run's desktop calls under `--monkey` or `BALAUR_MONKEY=1`.
+fn hold_back_if_asked(app: &App, monkey: bool) {
+    if monkey || std::env::var(MONKEY_ENV).is_ok_and(|value| value == "1") {
+        balaur_core::replay::hold_back(&app.engine);
+    }
+}
+
+const MONKEY_ENV: &str = "BALAUR_MONKEY";
+
 /// Frames a standalone game should run before quitting, from `BALAUR_FRAMES`.
 fn frame_budget() -> Option<u64> {
     std::env::var("BALAUR_FRAMES").ok()?.parse().ok()
@@ -683,6 +698,7 @@ struct RunOpts {
     timings: bool,
     timings_json: Option<PathBuf>,
     record: Option<PathBuf>,
+    monkey: bool,
     debug: Option<u16>,
     debug_wait: bool,
     args: Vec<String>,
@@ -749,6 +765,10 @@ struct EditOpts {
     /// read, and the boot table is where a slow start is.
     #[arg(long)]
     timings: bool,
+    /// Random input drives the editor: links, file dialogs, exports and
+    /// opening another project answer as cancelled. `BALAUR_MONKEY=1` says the same.
+    #[arg(long)]
+    monkey: bool,
 }
 
 fn run_project(opts: &RunOpts) -> Result<()> {
@@ -768,6 +788,7 @@ fn run_project(opts: &RunOpts) -> Result<()> {
         timings: _,
         timings_json,
         record,
+        monkey,
         debug,
         debug_wait,
         args,
@@ -781,6 +802,7 @@ fn run_project(opts: &RunOpts) -> Result<()> {
     // A run that opens a window is one somebody edits under; a test's is not.
     config.watch = *watch || (display == Display::Windowed && cfg!(feature = "window"));
     let mut app = balaur::timings::boot(ENGINE, || balaur::standard_app(config))?;
+    hold_back_if_asked(&app, *monkey);
     // Before the project loads, so a client that waits can have breakpoints
     // in place by the time `init` runs.
     let _debugger = debugger::start_debugger(&mut app, *debug, *debug_wait)?;
@@ -988,6 +1010,7 @@ fn edit_project(opts: &EditOpts) -> Result<()> {
         size,
         touch,
         timings,
+        monkey,
     } = opts;
     // A folder with no manifest is not an error: it is somebody who ran the
     // editor without saying which project, and the start screen is the answer.
@@ -1025,6 +1048,7 @@ fn edit_project(opts: &EditOpts) -> Result<()> {
         config.script_args.push(state);
     }
     let mut app = balaur::timings::boot(ENGINE, || balaur::standard_app(config))?;
+    hold_back_if_asked(&app, *monkey);
     // Registered here rather than in the engine: these are the CLI's library,
     // and the editor is the only app with a button for them.
     #[cfg(not(target_family = "wasm"))]

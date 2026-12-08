@@ -10,10 +10,10 @@ use balaur_script::{Effect, Value};
 
 use balaur_core::Engine;
 
-/// Neither reaches the world on a replay: a session replayed for a bug report
-/// must not open the reporter's browser.
+/// Neither reaches the world on a replay, a session replayed for a bug report
+/// must not open the reporter's browser, nor on a monkey's run.
 pub(crate) fn open_url(eng: &Engine, args: &[Value]) -> Result<Value> {
-    if !balaur_core::replay::suppressed(eng) {
+    if !balaur_core::replay::held_back(eng, "engine::open_url") {
         crate::desktop::open_url(balaur_core::engine_api::text(args, 0)?)?;
     }
     Ok(Value::Nil)
@@ -21,7 +21,7 @@ pub(crate) fn open_url(eng: &Engine, args: &[Value]) -> Result<Value> {
 
 #[cfg(desktop)]
 pub(crate) fn reveal(eng: &Engine, args: &[Value]) -> Result<Value> {
-    if !balaur_core::replay::suppressed(eng) {
+    if !balaur_core::replay::held_back(eng, "engine::reveal") {
         crate::desktop::reveal(std::path::Path::new(balaur_core::engine_api::text(
             args, 0,
         )?))?;

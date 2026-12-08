@@ -92,7 +92,7 @@ fn install_export_api(m: &mut Module<Engine>) {
     ]);
     m.describe(&[
         (words::functions::TARGETS, &[], "() -> [Target]", "Every target, each `{ name, runtime, bundle, installed, fetchable, note }`: the runtime the project's `[export] runtime` puts it on, whether that is already here, whether a missing one could be fetched, and what a signed build of it would also need."),
-        (words::functions::START, &[], "(target: string, options: StartOptions?) -> bool", "Export the edited project for one target, on a thread. `download` allows fetching a missing template, `sign` names an identity, `output` overrides where it lands. Answers false while a recording plays."),
+        (words::functions::START, &[], "(target: string, options: StartOptions?) -> bool", "Export the edited project for one target, on a thread. `download` allows fetching a missing template, `sign` names an identity, `output` overrides where it lands. Answers false while a recording plays, and on a `--monkey` run."),
         (words::functions::OUTPUT, &[], "(target: string) -> string", "Where an export for this target will be written, as the project's `[export] output` decides."),
         (words::functions::RUNNING_COUNT, &[], "() -> int", "How many exports are in flight."),
         (words::functions::PREVIEW, &[], "(path: string, target: string) -> Preview?", PREVIEW_DOC),
@@ -187,8 +187,12 @@ fn note(target: &str) -> &'static str {
     }
 }
 
-/// Begin one export on a thread, unless a recording is playing.
+/// Begin one export on a thread, unless a recording is playing or the run
+/// holds it back.
 fn start(eng: &Engine, target: &str, opts: Option<&Value>) -> bool {
+    if balaur_core::replay::held_back(eng, "export::start") {
+        return false;
+    }
     let state = eng.resource::<ExportState>();
     let (project, download, sign, output) = {
         let state = state.borrow();

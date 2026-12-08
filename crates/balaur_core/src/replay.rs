@@ -107,6 +107,28 @@ pub fn suppressed(eng: &Engine) -> bool {
     is_playing(eng) || crate::rollback::is_resimulating(eng)
 }
 
+/// Present on a run started with `--monkey` or `BALAUR_MONKEY=1`: random
+/// input drives it, so what would leave the window answers as cancelled.
+pub struct HeldBack;
+
+/// Hold back this run's desktop calls for the rest of its life.
+pub fn hold_back(eng: &Engine) {
+    eng.insert_resource(HeldBack);
+}
+
+/// Whether `call`, which reaches the desktop (a link, a file dialog, an
+/// export, a second process), must answer as cancelled: whenever
+/// [`suppressed`] holds, and on a run marked by [`hold_back`]. Says so at
+/// debug, so a monkey's log names what it reached.
+#[must_use]
+pub fn held_back(eng: &Engine, call: &str) -> bool {
+    let held = suppressed(eng) || eng.try_resource::<HeldBack>().is_some();
+    if held {
+        tracing::debug!("held back {call}: answered as cancelled");
+    }
+    held
+}
+
 /// Hand a worker's event to the tick, and wake a loop sleeping under
 /// `[window] low_processor` so the tick runs to read it. What every worker
 /// thread reports with; a send from the tick itself needs no wake but takes

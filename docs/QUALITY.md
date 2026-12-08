@@ -321,11 +321,40 @@ surface hands out no frame, and every state still has to pass.
 
 Three more runs look where a log does not, and none runs on a push:
 
-- `scripts/monkey.sh` feeds the editor seeded random pointer moves, clicks,
-  drags, scrolls and keys from `scripts/plugins/monkey.bs`, and fails on a
-  crash, a hang, an `ERROR` or a `WARN`. Fed input reaches what a script
-  reads, the viewport and the shortcuts; a widget hears the window's own
-  events, so it presses no button.
+- `scripts/monkey.sh` feeds the editor or a game seeded random widget clicks,
+  pointer moves, clicks, drags, scrolls and keys from
+  `scripts/plugins/monkey.bs`, and fails on a crash, a hang, an `ERROR` or a
+  `WARN`. Every press is the pointer's (moved there, the button down, up the
+  next frame), so what is on top at that point takes it, and each is logged by
+  path so a seed replays. `--game <project>` runs a copy of a game under the
+  same script, from a scene that instances its main scene, under its own
+  root's name, with a `Monkey` node in it. Every run passes `--monkey` (or
+  `BALAUR_MONKEY=1`): a link, a folder, a file dialog, an export, the photo
+  picker and opening another project answer as cancelled and log it at debug.
+  It aims only at what a pointer could reach: a widget's box cut by the window
+  and by every box above it that clips, and while a dialog is open, what is in
+  it, or now and then the dim beside it, which shuts it. One out of view is
+  scrolled to with the wheel over what holds it, and one no scrolling brings
+  in is `out of reach`. It presses widgets it has not pressed yet first, and
+  after each press waits for the screen to change. Each run has a data folder
+  of its own and keeps secrets in a file there (`BALAUR_STAND_INS`), never in
+  the developer's keychain. Nothing to press for 600 frames, or 30 presses in
+  a row that changed nothing at all, is a dead end and fails the run. It
+  remembers what it saw and pressed, each screen's widgets and which press led
+  where, in `target/monkey/memory/<name>.json` from run to run (a numbered row
+  such as `word_7` counts once), and where a screen holds nothing new it takes
+  the known way to the nearest screen that does. Each run ends with its
+  coverage, the share of the widgets seen that were pressed;
+  `BALAUR_MONKEY_UNTIL_DONE=1` runs seed after seed until that is 100% or
+  three runs press nothing new, and `BALAUR_MONKEY_FRESH=1` forgets. A press
+  that must answer (not the tab already picked, not the field already focused)
+  and changed nothing in 180 frames, one answered after 12 frames while its
+  widget never went disabled or loading, and one out of reach go to
+  `target/monkey/<tag>.alerts`; `BALAUR_MONKEY_STRICT=1` fails on them. A
+  game's run is recorded at a fixed tick to `target/monkey/<tag>.replay` for
+  `balaur replay`, its copy kept on a failure or under `BALAUR_MONKEY_KEEP=1`;
+  `BALAUR_MONKEY_CLIP=1` makes `target/monkey/<tag>.mp4` from every fourth
+  frame, read against the log's frame numbers.
 - `scripts/soak.sh` runs each example headless for 600 frames and for 12,000,
   and fails one whose peak memory grew by more than 32 MB between them.
 - `scripts/pictures.py` runs each example offscreen at a fixed tick for 200

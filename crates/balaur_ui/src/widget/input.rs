@@ -170,7 +170,7 @@ pub(crate) fn record(
 /// out (a row of a menu that is shut, `widget::shut`), disabled, or no widget
 /// at all. `hidden` clicks such a one anyway, as a test emitting a button's
 /// signal does; a disabled one never. A click opens and shuts menus as a
-/// pointer's does.
+/// pointer's does, and puts the caret in a field as a pointer's does.
 pub fn click(eng: &Engine, entity: Entity, hidden: bool) -> bool {
     click_at(eng, entity, None, hidden)
 }
@@ -200,8 +200,25 @@ pub fn click_at(eng: &Engine, entity: Entity, at: Option<[f32; 2]>, hidden: bool
             .collect();
         edits.extend(crate::widget::shut::after_click(&eng.world(), entity));
         record(eng, &[entity], edits, None);
+        take_caret(eng, entity);
     }
     clickable
+}
+
+/// A click into a field is focus arriving there, caret and all, as
+/// `ui::set_focus` puts it: the next draw takes it and says `focus_entered`.
+fn take_caret(eng: &Engine, entity: Entity) {
+    let types = eng.world().get::<&Widget>(entity).is_ok_and(|widget| {
+        widget.kind == w::TEXT_FIELD || widget.kind == w::TEXT_AREA || widget.kind == w::NUMBER_FIELD
+    });
+    if !types {
+        return;
+    }
+    if let Some(focus) = eng.try_resource::<crate::UiFocus>() {
+        let mut focus = focus.borrow_mut();
+        focus.focused = Some(entity);
+        focus.taking = true;
+    }
 }
 
 /// Pick the option at `index` of a `text_field`'s `options` as Enter or a
