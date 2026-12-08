@@ -27,7 +27,10 @@ fn app_from(scene: &str) -> (tempfile::TempDir, balaur::App) {
 }
 
 /// A project with scripts beside its scene.
-fn app_with_scripts(scene: &str, scripts: &[(&str, &str)]) -> (tempfile::TempDir, balaur::App) {
+pub(crate) fn app_with_scripts(
+    scene: &str,
+    scripts: &[(&str, &str)],
+) -> (tempfile::TempDir, balaur::App) {
     let dir = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(dir.path().join("scenes")).unwrap();
     std::fs::create_dir_all(dir.path().join("scripts")).unwrap();
@@ -49,7 +52,7 @@ fn app_with_scripts(scene: &str, scripts: &[(&str, &str)]) -> (tempfile::TempDir
 
 /// Two scripted nodes counting the hooks they hear. A broadcast walks the
 /// last child first, so B hears before A.
-const HEARERS: &str = r#"
+pub(crate) const HEARERS: &str = r#"
 [variables]
 hits = { type = "int", value = 0 }
 
@@ -77,7 +80,7 @@ const HIT: &str = r#"fn hit(by: int) {
 "#;
 
 /// The bystander hears what reaches it and takes nothing.
-const BYSTANDER_HEARS: &str = r"pub class Bystander { node: Node }
+pub(crate) const BYSTANDER_HEARS: &str = r"pub class Bystander { node: Node }
 impl Bystander {
     pub fn on_key_down(key: any) { hit(1); }
     pub fn on_pointer_down(button: any) { hit(10); }
@@ -85,7 +88,7 @@ impl Bystander {
 ";
 
 /// The gatekeeper hears first, takes the key, and lets every press through.
-const GATEKEEPER_HEARS: &str = r"pub class Gatekeeper { node: Node }
+pub(crate) const GATEKEEPER_HEARS: &str = r"pub class Gatekeeper { node: Node }
 impl Gatekeeper {
     pub fn on_key_down(key: any) -> bool {
         hit(1);
@@ -98,7 +101,7 @@ impl Gatekeeper {
 }
 ";
 
-fn hits(app: &balaur::App) -> i64 {
+pub(crate) fn hits(app: &balaur::App) -> i64 {
     let variables = app.engine.resource::<Variables>();
     let held = variables.borrow();
     held.get("hits")

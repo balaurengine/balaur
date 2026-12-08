@@ -142,13 +142,15 @@ fn handled(answer: Option<Value>) -> bool {
     answer.is_some_and(|value| matches!(value, Value::Bool(true)))
 }
 
-/// Send a hook to every node in the scene but `skip`, in tree order, until
-/// one answers `true`: for the events that belong to the whole window rather
-/// than to one node, and for a press the node under the pointer let through.
-fn broadcast(eng: &Engine, event: &str, args: &[Value], skip: Option<Entity>) {
+/// Send a hook to every node in the scene but `skip`, what is drawn last
+/// first (`scene::hearing_order`: children before their parent, the root
+/// last), until one answers `true`: for the events that belong to the whole
+/// window rather than to one node, and for a press the node under the pointer
+/// let through. Whether one took it.
+fn broadcast(eng: &Engine, event: &str, args: &[Value], skip: Option<Entity>) -> bool {
     let everyone = {
         let world = eng.world();
-        balaur_core::scene::collect_subtree(&world, eng.root())
+        balaur_core::scene::hearing_order(&world, eng.root())
     };
     // The hook's name is spelled once for the whole scene, not once a node.
     let hook = hooks::hook_of(event);
@@ -165,9 +167,10 @@ fn broadcast(eng: &Engine, event: &str, args: &[Value], skip: Option<Entity>) {
         if host.has_method(node, &hook)
             && handled(host.call_on(node, &hook, &bindings::with_source(args, entity)))
         {
-            return;
+            return true;
         }
     }
+    false
 }
 
 /// Whether a script in the scene has this hook.
@@ -315,9 +318,22 @@ fn pointer_system(eng: &Engine, state: &mut Pointer) {
             Some(node) => {
                 dispatch(eng, node, hooks::SCROLL, &args);
             }
-            None => broadcast(eng, hooks::SCROLL, &args, None),
+            None => {
+                broadcast(eng, hooks::SCROLL, &args, None);
+            }
         }
     }
+}
+
+/// The key Android's Back, a mouse's side button and a browser's back key
+/// arrive as.
+const BACK: &str = "BrowserBack";
+
+/// Whether a declared action reads Back: then the game took it, whatever
+/// hears the action.
+fn back_is_an_action(eng: &Engine) -> bool {
+    eng.try_resource::<balaur_input::InputActions>()
+        .is_some_and(|actions| actions.borrow().binds_any_key(&[BACK]))
 }
 
 /// Keys and declared actions, which belong to the scene rather than to a node.
@@ -347,7 +363,11 @@ fn input_system(eng: &Engine, state: &mut Pointer) {
         if balaur_input::FOCUS_KEYS.contains(&key.as_str()) && someone_declares(eng, &hook) {
             input.borrow_mut().note_focus_key_read();
         }
-        broadcast(eng, hooks::KEY_DOWN, &[Value::text(key)], None);
+        let taken = broadcast(eng, hooks::KEY_DOWN, &[Value::text(key.clone())], None);
+        // A Back no script took is the system's, as it is in any other app.
+        if !taken && key == BACK && !back_is_an_action(eng) {
+            balaur_platform::hand_back(eng);
+        }
     }
     for key in up {
         broadcast(eng, hooks::KEY_UP, &[Value::text(key)], None);

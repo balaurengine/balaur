@@ -834,6 +834,23 @@ pub fn collect_subtree(world: &World, entity: Entity) -> Vec<Entity> {
     out
 }
 
+/// A subtree in the order a broadcast reaches it: what is drawn last first,
+/// so a node's children before it and its last child first, `entity` last.
+/// An overlay hears a key before the screen under it, and the screen before
+/// the app around it, which a fallback on the root relies on.
+pub fn hearing_order(world: &World, entity: Entity) -> Vec<Entity> {
+    let mut out = Vec::new();
+    let mut stack = vec![entity];
+    while let Some(at) = stack.pop() {
+        out.push(at);
+        if let Ok(children) = world.get::<&Children>(at) {
+            stack.extend(children.0.iter().rev().copied());
+        }
+    }
+    out.reverse();
+    out
+}
+
 /// [`collect_subtree`] appending to `out`, for a caller with many to gather;
 /// a leaf costs no allocation.
 pub fn collect_subtree_into(world: &World, entity: Entity, out: &mut Vec<Entity>) {

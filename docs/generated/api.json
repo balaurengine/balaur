@@ -28133,7 +28133,7 @@
     [
       "on_key_down",
       "(key, source)",
-      "A key went down; every node hears it, the last child first, until one answers `true`."
+      "A key went down; every node hears it, what is drawn last first (a node's children before it, the last child first, the root last), until one answers `true`. A Back no node takes goes to the system: on Android the game moves behind the other apps."
     ],
     [
       "on_key_up",

@@ -22,7 +22,7 @@ the component in [components.md](./components.md).
 <tr><td><code>on_pointer_click(button, source)</code></td><td>A press and release over the same node, or a click on its widget.</td></tr>
 <tr><td><code>on_pointer_drag(dx, dy, source)</code></td><td>The pointer moved with a button held, having pressed on the node.</td></tr>
 <tr><td><code>on_pointer_drop(node, source)</code></td><td>A drag ended over this node, from the node given.</td></tr>
-<tr><td><code>on_key_down(key, source)</code></td><td>A key went down; every node hears it, the last child first, until one answers <code>true</code>.</td></tr>
+<tr><td><code>on_key_down(key, source)</code></td><td>A key went down; every node hears it, what is drawn last first (a node&#x27;s children before it, the last child first, the root last), until one answers <code>true</code>. A Back no node takes goes to the system: on Android the game moves behind the other apps.</td></tr>
 <tr><td><code>on_key_up(key, source)</code></td><td>A key came up, reaching nodes as <code>on_key_down</code> does.</td></tr>
 <tr><td><code>on_action_pressed(name, source)</code></td><td>A declared input action was pressed, reaching nodes as <code>on_key_down</code> does.</td></tr>
 <tr><td><code>on_action_released(name, source)</code></td><td>A declared input action was let go, reaching nodes as <code>on_key_down</code> does.</td></tr>

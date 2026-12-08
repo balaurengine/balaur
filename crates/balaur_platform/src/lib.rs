@@ -556,6 +556,8 @@ pub struct PlatformState {
     page: Option<(u64, String)>,
     /// Whether the device has a network, as the OS last said ([`network`]).
     network: Option<bool>,
+    /// The Backs no script took, handed to the system ([`hand_back`]).
+    backs: u64,
 }
 
 impl Default for PlatformState {
@@ -569,6 +571,7 @@ impl Default for PlatformState {
             player: None,
             network: None,
             page: None,
+            backs: 0,
         }
     }
 }
@@ -779,6 +782,31 @@ pub fn backend_name(eng: &Engine) -> &'static str {
 }
 
 const NONE: &str = "none";
+
+/// A Back nothing in the game took (no `on_key_down` answered `true` for
+/// `KEY_BROWSER_BACK`), handed to the system: on Android the game's task goes
+/// behind the others, as the system's own Back at an app's root does since
+/// Android 12, the game kept. A window and a page have no Back of their own,
+/// so elsewhere it is only counted; so is one a monkey or a replay pressed.
+pub fn hand_back(eng: &Engine) {
+    if let Some(state) = eng.try_resource::<PlatformState>() {
+        state.borrow_mut().backs += 1;
+    }
+    let held = balaur_core::replay::held_back(eng, "the system's back");
+    #[cfg(target_os = "android")]
+    if !held {
+        android::move_to_back();
+    }
+    #[cfg(not(target_os = "android"))]
+    let _ = held;
+}
+
+/// How many Backs this run handed to the system ([`hand_back`]).
+#[must_use]
+pub fn backs_handed(eng: &Engine) -> u64 {
+    eng.try_resource::<PlatformState>()
+        .map_or(0, |state| state.borrow().backs)
+}
 
 /// Drain the backend's reports, record them in the frame's snapshot, then
 /// wake what awaits each, in arrival order throughout.

@@ -25,6 +25,7 @@ use crate::device::DeviceCall;
 pub use bars::set_system_bars;
 pub use configuration::font_scale;
 pub use insets::listen_insets;
+pub(crate) use task::move_to_back;
 
 mod bars;
 mod configuration;
@@ -34,6 +35,7 @@ mod links;
 mod network;
 pub(crate) mod notifications;
 pub(crate) mod secrets;
+mod task;
 pub(crate) mod web_sign_in;
 
 /// Where the device shims' answers go: the platform's channel, which every

@@ -5,6 +5,7 @@
 //! its own process.
 
 mod app_events;
+mod back;
 mod bs;
 mod bs_host;
 mod bs_packs;
