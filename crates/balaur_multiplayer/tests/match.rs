@@ -251,7 +251,7 @@ fn play(transport: &str) -> Pair {
     let Pair {
         mut host,
         mut guest,
-        _dirs,
+        _dirs: dirs,
     } = start(transport, (ARENA_SCRIPT, ARENA_SCRIPT));
     run(&mut [&mut host, &mut guest], "both pass tick 150", |apps| {
         apps.iter().all(|app| tick(app) > 150)
@@ -280,7 +280,11 @@ fn play(transport: &str) -> Pair {
         apart > 0.5,
         "each machine's local view follows its own marker"
     );
-    Pair { host, guest, _dirs }
+    Pair {
+        host,
+        guest,
+        _dirs: dirs,
+    }
 }
 
 /// Host and join over `transport`, each machine running its own arena

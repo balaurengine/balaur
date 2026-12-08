@@ -37,7 +37,7 @@ mod window_kinds;
 use crate::vocabulary::keys;
 use crate::vocabulary::words;
 pub use crate::vocabulary::words::titlebars;
-use instances::{apply_overrides, apply_own_keys, instance};
+use instances::{apply_overrides, apply_own_keys, copy_prefix, instance};
 pub use problems::{Problem, RowNames, problems, row_names};
 use scene_keys::{SceneKeys, scene_keys};
 pub(crate) use scene_walks::{instantiate_main_scene, preload_scene, scene_ready, unload_scene};
@@ -597,45 +597,6 @@ pub fn instantiate_scene_file(
     let (source, doc) = scene_doc(eng, path)?;
     let prefix = copy_prefix(eng, &doc, base);
     instantiate_doc(eng, &doc, &source, base, attach_scripts, prefix)
-}
-
-/// No prefix for the first copy of a scene file, which keeps the file's ids,
-/// and a fresh one for a copy whose root id a live node already has: a
-/// snapshot and a binding row find a node by its id, so two copies sharing
-/// the file's would take each other's state and clicks.
-fn copy_prefix(eng: &Engine, doc: &SceneDoc, base: Entity) -> String {
-    let ids = doc
-        .ids
-        .get_or_init(|| repair_ids(&doc.nodes, !problems::checking(eng)));
-    let Some(root_id) = doc
-        .nodes
-        .iter()
-        .position(|node| node.parent.is_empty())
-        .and_then(|at| ids.get(at))
-    else {
-        return String::new();
-    };
-    // The game an editor plays stands apart from the editor's own nodes, as
-    // it would in a process of its own.
-    let content = content_scope(eng);
-    let taken = {
-        let world = eng.world();
-        let scope = content.filter(|&scope| scene::is_within(&world, base, scope));
-        scene::collect_subtree(&world, scope.unwrap_or_else(|| eng.root()))
-            .into_iter()
-            .any(|node| {
-                world
-                    .get::<&crate::components::StableId>(node)
-                    .is_ok_and(|id| id.0 == *root_id)
-                    && (scope.is_some()
-                        || content.is_none_or(|game| !scene::is_within(&world, node, game)))
-            })
-    };
-    if taken {
-        format!("{}/", crate::ids::mint(eng))
-    } else {
-        String::new()
-    }
 }
 
 /// [`instantiate_scene_file`] with every stable id under `prefix`, as a

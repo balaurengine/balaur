@@ -121,7 +121,7 @@ fn an_authored_colour_is_the_pixel_a_shot_holds() {
 /// hex `[params]` colour: each 64 pixels wide under a camera at 100 pixels to
 /// the unit, so the left half of the frame is the texture and the right half
 /// the param.
-const SPRITES: &str = r##"
+const SPRITES: &str = r#"
 [[nodes]]
 id = "n_root"
 name = "Root"
@@ -159,7 +159,7 @@ position = [0.32, 0.0, 0.0]
 texture = "art/grey.png"
 material = "materials/paint.toml"
 pixels_per_unit = 100
-"##;
+"#;
 
 /// A shader that draws nothing but its param.
 const PAINT_SHADER: &str = r"

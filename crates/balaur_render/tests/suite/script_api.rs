@@ -763,14 +763,14 @@ window::set_keep_awake(true);"#);
 #[test]
 fn the_window_takes_the_status_bar_a_script_asks_for() {
     use balaur_render::StatusBar;
-    let (app, errors) = run(r#"window::set_status_bar(window::STATUS_BAR_DARK);
-window::set_status_bar_hidden(true);"#);
+    let (app, errors) = run(r"window::set_status_bar(window::STATUS_BAR_DARK);
+window::set_status_bar_hidden(true);");
     assert!(errors.is_empty(), "{errors:#?}");
     let config = app.engine.resource::<balaur_render::WindowConfig>();
     let config = config.borrow();
     assert_eq!(config.status_bar, StatusBar::Dark);
     assert!(config.status_bar_hidden);
-    let (app, errors) = run(r#"window::set_status_bar(window::STATUS_BAR_LIGHT);"#);
+    let (app, errors) = run(r"window::set_status_bar(window::STATUS_BAR_LIGHT);");
     assert!(errors.is_empty(), "{errors:#?}");
     let config = app.engine.resource::<balaur_render::WindowConfig>();
     assert_eq!(config.borrow().status_bar, StatusBar::Light);

@@ -200,6 +200,8 @@ mod system {
         if let Err(err) = answered {
             tracing::debug!(%err, "keep awake: the release was refused; the closed connection lets go");
         }
+        // The connection closing is the release a refused call still makes.
+        drop(held);
     }
 }
 
