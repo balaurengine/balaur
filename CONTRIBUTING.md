@@ -28,7 +28,7 @@ The toolchain and the per-platform packages a build needs are in `README.md`,
 and in full at <https://balaurengine.org/docs/building>. `docs/QUALITY.md`
 names every check and what enforces it.
 
-Wall clock on an Apple M1, 8 cores, 16 GB, with `sccache` warm. **Warm** is a
+Wall clock on an Apple M1, 8 cores, 16 GB. **Warm** is a
 second run with nothing changed; **cold** is the first run of that shape, with
 its dependency tree still to compile. Every run prints its own per-stream
 times.
@@ -62,10 +62,8 @@ night the fuzz targets. `scripts/coverage.sh` gives the line coverage locally.
 
 ## Speed
 
-Four things carry the cost of a cold shape, and all four live on the machine:
+Three things carry the cost of a cold shape, and all three live on the machine:
 
-- **`sccache` as `rustc-wrapper`** — sized past its 10 GiB default, which the
-  dependency tree does not fit in.
 - **Room on disk** — `target/` runs to tens of gigabytes per shape.
   `scripts/clean.sh --sizes` reports what each tree costs, and `--prune` drops
   the incremental caches and what `cargo sweep` finds stale.

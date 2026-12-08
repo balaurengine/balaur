@@ -2,8 +2,8 @@
 # Everything CI checks that this machine can, before a commit goes out.
 #
 # Feature shapes thrash a target directory, not runs: each odd shape keeps its
-# own, sccache hands the dependencies between them, and the default shape
-# stays in `target/` so a plain `cargo test` is never cold.
+# own, and the default shape stays in `target/` so a plain `cargo test` is
+# never cold.
 #
 # Usage: precommit.sh [--files|--lints|--full|--e2e] [--fix]
 set -uo pipefail
@@ -90,9 +90,9 @@ shape() { # shape <dir> <cargo args...>
   env CARGO_TARGET_DIR="target/shape/$dir" cargo "$@"
 }
 
-# Incremental off: nothing iterates in a shape, and sccache declines to cache
-# an incremental compilation. Test threads capped because libtest otherwise
-# takes one per core, in every binary, on top of the host stream's own.
+# Incremental off: nothing iterates in a shape. Test threads capped because
+# libtest otherwise takes one per core, in every binary, on top of the host
+# stream's own.
 side_env() {
   export CARGO_BUILD_JOBS=$side_jobs CARGO_INCREMENTAL=0 RUST_TEST_THREADS=$side_jobs
 }

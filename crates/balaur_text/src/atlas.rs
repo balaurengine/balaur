@@ -149,16 +149,14 @@ impl GlyphAtlas {
         for (index, pixels) in kept.into_iter().enumerate() {
             let Some(pixels) = pixels else { continue };
             let [_, _, width, height] = self.images[index].unwrap_or_default();
-            self.images[index] = match self.allocate(width + 2 * PAD, height + 2 * PAD) {
-                Some((x, y)) => {
+            self.images[index] =
+                if let Some((x, y)) = self.allocate(width + 2 * PAD, height + 2 * PAD) {
                     self.copy_in(x + PAD, y + PAD, width, height, &pixels);
                     Some([x + PAD, y + PAD, width, height])
-                }
-                None => {
+                } else {
                     tracing::warn!("a bitmap font's page no longer fits the atlas and was dropped");
                     None
-                }
-            };
+                };
         }
         self.generation += 1;
         self.revision += 1;

@@ -23,7 +23,6 @@ case $mode in
   --sizes)
     printf 'entries in target/debug/deps: %s\n' "$(ls -f target/debug/deps 2>/dev/null | wc -l | tr -d ' ')"
     du -sh target/* 2>/dev/null | sort -h | tail -12
-    sccache --show-stats 2>/dev/null | grep -E 'Cache size|Max cache size' || true
     ;;
   --all)
     cargo clean

@@ -136,6 +136,9 @@ def skipped_spans(masked: str, rust: bool) -> list[tuple[int, int]]:
                 brace, semi = masked.find("{", end), masked.find(";", end)
                 if brace >= 0 and not 0 <= semi < brace:
                     spans.append((m.start(), closing(masked, brace, "{", "}")))
+        # An ABI (`extern "system"`) is the language's word, not a name to own.
+        for m in re.finditer(r"\bextern\s+", masked):
+            spans.append((m.start(), m.end()))
         for m in re.finditer(r"macro_rules!\s+\w+\s*\{", masked):
             spans.append((m.start(), closing(masked, m.end() - 1, "{", "}")))
         own_macros = "|".join(re.findall(r"macro_rules!\s+(\w+)", masked))
