@@ -42,6 +42,9 @@ this file; edit this one.
 A logged warning is a failure. A self-test that provokes one on purpose names
 it first with `expect_warning`; `docs/QUALITY.md` says which runs fail on one.
 
+**Commit messages are short:** one line, a few words, what changed. No body,
+no reasons, no file lists.
+
 These land in the same commit as the code:
 
 - **`docs/ROADMAP.md`**, when the change moves something on it. It is the only
