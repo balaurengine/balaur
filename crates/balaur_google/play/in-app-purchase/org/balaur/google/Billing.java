@@ -205,9 +205,9 @@ public final class Billing {
                 row.put("display_price", once.getFormattedPrice());
                 row.put("currency", once.getPriceCurrencyCode());
             }
-            List<ProductDetails.SubscriptionOfferDetails> offers = product.getSubscriptionOfferDetails();
-            if (offers != null && !offers.isEmpty()) {
-                List<ProductDetails.PricingPhase> phases = offers.get(0).getPricingPhases().getPricingPhaseList();
+            ProductDetails.SubscriptionOfferDetails offer = baseOffer(product);
+            if (offer != null) {
+                List<ProductDetails.PricingPhase> phases = offer.getPricingPhases().getPricingPhaseList();
                 ProductDetails.PricingPhase phase = phases.get(phases.size() - 1);
                 row.put("price", phase.getPriceAmountMicros() / MICROS);
                 row.put("display_price", phase.getFormattedPrice());
@@ -217,6 +217,25 @@ public final class Billing {
             // Keys and plain values never fail.
         }
         return row;
+    }
+
+    /**
+     * The offer a subscription is shown and sold by: its base plan's own
+     * (the one with no offer id), never a trial or an intro price Play
+     * happens to list first. The first offer only when no base plan is
+     * offered alone.
+     */
+    private static ProductDetails.SubscriptionOfferDetails baseOffer(ProductDetails product) {
+        List<ProductDetails.SubscriptionOfferDetails> offers = product.getSubscriptionOfferDetails();
+        if (offers == null || offers.isEmpty()) {
+            return null;
+        }
+        for (ProductDetails.SubscriptionOfferDetails offer : offers) {
+            if (offer.getOfferId() == null) {
+                return offer;
+            }
+        }
+        return offers.get(0);
     }
 
     private static void purchase(Activity game, long request, String product) throws JSONException {
@@ -242,9 +261,9 @@ public final class Billing {
         }
         BillingFlowParams.ProductDetailsParams.Builder item =
                 BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(details);
-        List<ProductDetails.SubscriptionOfferDetails> offers = details.getSubscriptionOfferDetails();
-        if (offers != null && !offers.isEmpty()) {
-            item.setOfferToken(offers.get(0).getOfferToken());
+        ProductDetails.SubscriptionOfferDetails offer = baseOffer(details);
+        if (offer != null) {
+            item.setOfferToken(offer.getOfferToken());
         }
         List<BillingFlowParams.ProductDetailsParams> items = new ArrayList<>();
         items.add(item.build());
