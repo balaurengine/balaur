@@ -5,6 +5,7 @@
 use crate::support::*;
 use balaur::{AppConfig, standard_app};
 use balaur_core::hecs::Entity;
+use egui::pos2;
 
 #[test]
 fn a_disabled_button_is_not_a_focus_stop() {
@@ -168,6 +169,63 @@ fn accepting_a_focused_fold_turns_it() {
     assert_eq!(
         beside_property(&app, fold, "widget_fold", "open"),
         toml::Value::Boolean(true)
+    );
+}
+
+// Every kind a click acts on is a stop, whatever draws it: a switch flips
+// on accept as a checkbox does, and a menu and a dropdown are reached to be
+// opened.
+#[test]
+fn every_kind_a_click_acts_on_is_a_focus_stop() {
+    let (_dir, mut app) = app();
+    let column = add_widget(
+        &app,
+        &toml::toml! { kind = "column" x = 0.0 y = 0.0 }.into(),
+    );
+    let switch = add_child_widget(
+        &app,
+        column,
+        "Sound",
+        &toml::toml! { kind = "switch" text = "Sound" }.into(),
+    );
+    let dropdown = add_child_widget(
+        &app,
+        column,
+        "Speed",
+        &toml::toml! { kind = "dropdown" text = "slow" widget_dropdown = { options = ["slow", "fast"] } }.into(),
+    );
+    let menu = add_child_widget(
+        &app,
+        column,
+        "More",
+        &toml::toml! { kind = "menu" text = "More" }.into(),
+    );
+    let number = add_child_widget(
+        &app,
+        column,
+        "Count",
+        &toml::toml! { kind = "number_field" widget_range = { value = 1.0 } }.into(),
+    );
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let mut reached = Vec::new();
+    for _ in 0..4 {
+        pass(&app, &ctx, key(egui::Key::ArrowDown));
+        reached.push(focused(&app));
+    }
+    assert_eq!(
+        reached,
+        vec![Some(switch), Some(dropdown), Some(menu), Some(number)],
+        "focus did not walk every kind a reader acts on"
+    );
+    pass(&app, &ctx, key(egui::Key::ArrowDown));
+    assert_eq!(focused(&app), Some(switch));
+    pass(&app, &ctx, key(egui::Key::Enter));
+    consume_input(&mut app);
+    assert_eq!(
+        beside_property(&app, switch, "widget_check", "checked"),
+        toml::Value::Boolean(true),
+        "accepting the focused switch did not flip it"
     );
 }
 
@@ -451,6 +509,103 @@ fn a_click_into_a_field_takes_the_caret() {
     assert_eq!(
         text, "go",
         "what was typed after the click did not reach the field"
+    );
+}
+
+// The pointer into a field, out of it onto nothing, and back: focus follows
+// each time, as a reader sees the caret come and go.
+#[test]
+fn a_field_left_and_clicked_again_takes_focus_again() {
+    let (_dir, mut app) = app();
+    let field = add_widget(
+        &app,
+        &toml::toml! { kind = "text_field" x = 0.0 y = 0.0 width = 120.0 text = "" }.into(),
+    );
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let (inside, outside) = (pos2(40.0, 10.0), pos2(300.0, 300.0));
+    for round in 0..3 {
+        pass(&app, &ctx, press(inside, true));
+        pass(&app, &ctx, press(inside, false));
+        pass(&app, &ctx, vec![]);
+        consume_input(&mut app);
+        assert_eq!(
+            focused(&app),
+            Some(field),
+            "round {round}: the click left focus elsewhere"
+        );
+        pass(&app, &ctx, press(outside, true));
+        pass(&app, &ctx, press(outside, false));
+        pass(&app, &ctx, vec![]);
+        consume_input(&mut app);
+        assert_eq!(
+            focused(&app),
+            None,
+            "round {round}: a click elsewhere kept focus"
+        );
+    }
+}
+
+// A number field opened for typing by the pointer holds focus as a text
+// field does, so Tab walks on from it and a script reading focus finds it.
+#[test]
+fn a_pointer_opening_a_number_field_gives_it_focus() {
+    let (_dir, mut app) = app();
+    let number = add_widget(
+        &app,
+        &toml::toml! { kind = "number_field" x = 0.0 y = 0.0 width = 90.0 widget_range = { value = 2.0 } }.into(),
+    );
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let at = pos2(40.0, 10.0);
+    pass(&app, &ctx, press(at, true));
+    pass(&app, &ctx, press(at, false));
+    pass(&app, &ctx, vec![]);
+    consume_input(&mut app);
+    assert_eq!(
+        focused(&app),
+        Some(number),
+        "the open number field did not hold focus"
+    );
+    pass(&app, &ctx, press(pos2(300.0, 300.0), true));
+    pass(&app, &ctx, press(pos2(300.0, 300.0), false));
+    pass(&app, &ctx, vec![]);
+    consume_input(&mut app);
+    assert_eq!(
+        focused(&app),
+        None,
+        "a click elsewhere left focus on the closed field"
+    );
+}
+
+// Tab, or a script, putting focus on a number field opens it for typing,
+// the whole number chosen, so what is typed replaces it.
+#[test]
+fn focus_put_on_a_number_field_opens_it_for_typing() {
+    let (_dir, mut app) = app();
+    let number = add_widget(
+        &app,
+        &toml::toml! { kind = "number_field" x = 0.0 y = 0.0 width = 90.0 widget_range = { value = 2.0 } }.into(),
+    );
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    {
+        let focus = app.engine.resource::<balaur_ui::UiFocus>();
+        let mut focus = focus.borrow_mut();
+        focus.focused = Some(number);
+        focus.taking = true;
+    }
+    pass(&app, &ctx, vec![]);
+    pass(&app, &ctx, vec![egui::Event::Text("7".to_owned())]);
+    pass(&app, &ctx, key(egui::Key::Enter));
+    pass(&app, &ctx, vec![]);
+    consume_input(&mut app);
+    let value =
+        balaur_core::components::as_f64(&beside_property(&app, number, "widget_range", "value"))
+            .unwrap();
+    assert!(
+        (value - 7.0).abs() < 1e-9,
+        "what was typed did not replace the number: {value}"
     );
 }
 

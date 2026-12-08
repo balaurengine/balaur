@@ -72,7 +72,12 @@ const AXIS_VERTICAL: str = "vertical";
 const AXIS_HORIZONTAL: str = "horizontal";
 const POINTER_CLICK: str = "pointer_click";
 const DIALOG: str = "dialog";
+const MENU: str = "menu";
+const WIDGET_MENU: str = "widget_menu";
+const SHOWING: str = "showing";
 const ON_POINTER_CLICK: str = "on_pointer_click";
+const WIDGET_CHECK: str = "widget_check";
+const CHECKED: str = "checked";
 
 /// What the monkey keeps from one run to the next.
 pub struct Memory {
@@ -132,6 +137,9 @@ pub class Monkey {
     // Whether the watched press must change the screen: see `answers`.
     expected: bool = false,
     before: str = "",
+    // The screen as read before the press, a line a widget, to tell what a
+    // late change touched.
+    before_lines: str = "",
     pressed_at: int = 0,
     fed_back: bool = false,
     no_response: int = 0,
@@ -219,10 +227,15 @@ fn hears_click(widget: Node) -> bool {
 }
 
 /// Whether a press on `widget` must change what is shown: not the tab or
-/// choice already picked (drawn `active`), not the field that has the keys
-/// already, and not a press in the middle of what holds items.
+/// choice already picked (drawn `active`, or checked), not the field that
+/// has the keys already, and not a press in the middle of what holds items.
 fn answers(widget: Node) -> bool {
     if "{widget.component_property(WIDGET, STATE)}" == ACTIVE {
+        return false;
+    }
+    // A tab already picked: pressing it again is rightly nothing. A toggle
+    // that is on is the same to a reader of the screen, and goes unwatched.
+    if widget.has_component(WIDGET_CHECK) && widget.component_property(WIDGET_CHECK, CHECKED) == true {
         return false;
     }
     let focused = ui::focused_widget();
@@ -235,7 +248,7 @@ fn answers(widget: Node) -> bool {
 /// One widget as the reader sees it: where it is, what it says, whether it
 /// takes a press, and the value a press changes.
 fn seen(widget: Node, box: ui::Rect) -> str {
-    let line = "{widget.path()}@{box.x as int},{box.y as int},{box.width as int},{box.height as int}"
+    let line = "{widget.component_property(WIDGET, KIND)}:{widget.path()}@{box.x as int},{box.y as int},{box.width as int},{box.height as int}"
         + "|{widget.component_property(WIDGET, TEXT)}|{widget.component_property(WIDGET, ENABLED)}"
         + "|{widget.component_property(WIDGET, LOADING)}|{widget.component_property(WIDGET, STATE)}";
     for name in value_components() {
@@ -244,6 +257,26 @@ fn seen(widget: Node, box: ui::Rect) -> str {
         }
     }
     line
+}
+
+/// Whether every widget line in `after` that `before` lacks is a label's:
+/// what changed was words on show, nothing a press opens, moves or turns.
+fn only_labels(before: str, after: str) -> bool {
+    let had: {str: bool} = {};
+    for line in before.split("\n") {
+        had[line] = true;
+    }
+    let any = false;
+    for line in after.split("\n") {
+        if line == "" || had.has(line) {
+            continue;
+        }
+        if !line.starts_with("label:") {
+            return false;
+        }
+        any = true;
+    }
+    any
 }
 
 /// Edges of a box, in design pixels.
@@ -348,8 +381,12 @@ pub struct Look {
     hidden: [Node],
     // The open dialog drawn last, which takes every press, or nil.
     dialog: Node?,
+    // The open menu drawn last, whose rows take every press, or nil.
+    menu: Node?,
     screen: str,
     print: str,
+    // What `print` is the digest of: a line a widget, kind first.
+    lines: str,
 }
 
 /// The dialog `widget` is in, itself one, or nil.
@@ -368,6 +405,7 @@ fn look() -> Look {
     let acting: [Node] = [];
     let hidden: [Node] = [];
     let dialog: Node? = nil;
+    let menu: Node? = nil;
     let paths: [str] = [];
     let print = "";
     let window = ui::window_size();
@@ -383,6 +421,10 @@ fn look() -> Look {
         print = print + seen(widget, box) + "\n";
         if "{widget.component_property(WIDGET, KIND)}" == DIALOG {
             dialog = widget;
+        }
+        if "{widget.component_property(WIDGET, KIND)}" == MENU && widget.has_component(WIDGET_MENU)
+            && widget.component_property(WIDGET_MENU, SHOWING) == true {
+            menu = widget;
         }
         // Drawn at no size is not there to a reader: a collapsed spare.
         let sized = box.width >= 1.0 && box.height >= 1.0;
@@ -419,6 +461,28 @@ fn look() -> Look {
             paths.push(widget.path());
         }
     }
+    // An open menu the same: a reader picks a row, or shuts it.
+    if menu != nil {
+        let rows = menu.unwrap().path() + "/";
+        let inside: [Node] = [];
+        let inside_hidden: [Node] = [];
+        for widget in acting {
+            if widget.path().starts_with(rows) {
+                inside.push(widget);
+            }
+        }
+        for widget in hidden {
+            if widget.path().starts_with(rows) {
+                inside_hidden.push(widget);
+            }
+        }
+        acting = inside;
+        hidden = inside_hidden;
+        paths = [];
+        for widget in acting {
+            paths.push(widget.path());
+        }
+    }
     let focused = ui::focused_widget();
     if focused.is_valid() {
         print = print + "focus " + focused.path();
@@ -429,7 +493,7 @@ fn look() -> Look {
     for path in paths {
         joined = joined + path + "\n";
     }
-    Look { acting: acting, hidden: hidden, dialog: dialog, screen: short(joined), print: short(print) }
+    Look { acting: acting, hidden: hidden, dialog: dialog, menu: menu, screen: short(joined), print: short(print), lines: print }
 }
 
 impl Monkey {
@@ -588,6 +652,15 @@ impl Monkey {
     fn press_a_widget() {
         let now = look();
         self.arrive(now);
+        if now.menu != nil && (now.acting.len() == 0 || random::int(0, DISMISS_ONE_IN - 1) == 0) {
+            // Its own button again, which shuts it.
+            let menu = now.menu.unwrap();
+            let part = shown_part(menu, ui::widget_rect(menu).unwrap(), ui::window_size());
+            if !empty(part) {
+                self.press(menu, part, now);
+                return;
+            }
+        }
         if now.dialog != nil && (now.acting.len() == 0 || random::int(0, DISMISS_ONE_IN - 1) == 0) {
             self.press_beside(now.dialog.unwrap(), now);
             return;
@@ -662,6 +735,7 @@ impl Monkey {
         self.watched_node = widget;
         self.expected = expected;
         self.before = now.print;
+        self.before_lines = now.lines;
         self.pressed_at = self.frame;
         self.fed_back = false;
     }
@@ -701,6 +775,7 @@ impl Monkey {
         self.watched_node = nil;
         self.expected = true;
         self.before = now.print;
+        self.before_lines = now.lines;
         self.pressed_at = self.frame;
         self.fed_back = false;
     }
@@ -807,7 +882,10 @@ impl Monkey {
             return;
         }
         let now = look();
-        if now.print != self.before {
+        // Late, and only a label's words: a clock ticking or a count going
+        // on by itself, not the press answered.
+        let ticked = waited > INSTANT_FRAMES && only_labels(self.before_lines, now.lines);
+        if now.print != self.before && !ticked {
             if waited > INSTANT_FRAMES && !self.fed_back {
                 self.slow += 1;
                 log::info("monkey: slow: {self.watched} answered after {waited} frames, and showed nothing meanwhile (no disabled, no loading)");

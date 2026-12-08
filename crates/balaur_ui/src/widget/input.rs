@@ -208,9 +208,10 @@ pub fn click_at(eng: &Engine, entity: Entity, at: Option<[f32; 2]>, hidden: bool
 /// A click into a field is focus arriving there, caret and all, as
 /// `ui::set_focus` puts it: the next draw takes it and says `focus_entered`.
 fn take_caret(eng: &Engine, entity: Entity) {
-    let types = eng.world().get::<&Widget>(entity).is_ok_and(|widget| {
-        widget.kind == w::TEXT_FIELD || widget.kind == w::TEXT_AREA || widget.kind == w::NUMBER_FIELD
-    });
+    let types = eng
+        .world()
+        .get::<&Widget>(entity)
+        .is_ok_and(|widget| crate::widget::focus::typed_into(&widget.kind));
     if !types {
         return;
     }

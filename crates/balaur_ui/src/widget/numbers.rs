@@ -255,11 +255,9 @@ pub(crate) fn drag_value(
     };
     let drag = DragNumber {
         value: &mut number,
-        speed: if o.drag_speed > 0.0 {
-            f64::from(o.drag_speed)
-        } else {
-            1.0
-        },
+        speed: Some(f64::from(o.drag_speed))
+            .filter(|speed| *speed > 0.0)
+            .unwrap_or(1.0),
         range: if bounded {
             f64::from(widget.min)..=f64::from(widget.max)
         } else {
@@ -275,6 +273,7 @@ pub(crate) fn drag_value(
         update_while_editing: o.update_while_editing,
         eng: at.eng,
         setter: crate::widget::typing::Typesetter::Plain(face.request(None)),
+        take: at.taking && at.focused == Some(placed.entity),
     };
     let want = solved_of(widget, &at.style(index), at.assigned);
     if want.x > 0.0 {
@@ -335,6 +334,7 @@ pub(crate) fn drag_value(
     } else if response.inner.changed() {
         at.edits.push((placed.entity, Edit::Value(value)));
     }
+    crate::widget::focus::follow_typing(at.eng, placed.entity, &response.inner);
     // A drag lets go, or the number typed in is left.
     if response.inner.drag_stopped() || response.inner.lost_focus() {
         at.edits.push((placed.entity, Edit::Committed(value)));

@@ -189,8 +189,10 @@ impl Assets {
         source.widget.tooltip = view.source_tip;
         rename.widget.role = if view.chosen { roles::ACTION_DOCK } else { roles::ACTION_DOCK_QUIET };
         rename.widget.tooltip = if view.chosen { "Rename the selected item" } else { "Select an item first" };
+        rename.widget.enabled = view.chosen;
         delete_button.widget.role = if view.chosen { roles::ACTION_DOCK_DANGER } else { roles::ACTION_DOCK_QUIET };
         delete_button.widget.tooltip = if view.chosen { "Delete the selected item" } else { "Select an item first" };
+        delete_button.widget.enabled = view.chosen;
         shown_as.widget_button.icon = view.view_icon;
         shown_as.widget.tooltip = if view.list { "Show the files as cards" } else { "Show the files as a list" };
         cards.widget_list.grid_columns = if view.list { "" } else { CARD_GRID };

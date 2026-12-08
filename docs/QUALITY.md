@@ -333,7 +333,8 @@ Three more runs look where a log does not, and none runs on a push:
   picker and opening another project answer as cancelled and log it at debug.
   It aims only at what a pointer could reach: a widget's box cut by the window
   and by every box above it that clips, and while a dialog is open, what is in
-  it, or now and then the dim beside it, which shuts it. One out of view is
+  it, or now and then the dim beside it, which shuts it; while a menu is open,
+  its rows, or now and then its own button, which shuts it. One out of view is
   scrolled to with the wheel over what holds it, and one no scrolling brings
   in is `out of reach`. It presses widgets it has not pressed yet first, and
   after each press waits for the screen to change. Each run has a data folder

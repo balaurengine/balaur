@@ -245,11 +245,7 @@ pub(crate) fn edit(
         walked_to(at, index, walked_before, field.offered.walked);
     }
     // A click into the field is focus arriving, as Tab reaching it is.
-    if typed.response.gained_focus()
-        && let Some(focus) = at.eng.try_resource::<crate::UiFocus>()
-    {
-        focus.borrow_mut().focused = Some(entity);
-    }
+    crate::widget::focus::follow_typing(at.eng, entity, &typed.response);
     if typed.changed {
         at.edits
             .push((entity, Edit::Text(field.editing.text().to_string())));

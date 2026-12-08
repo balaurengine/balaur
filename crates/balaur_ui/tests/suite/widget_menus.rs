@@ -97,6 +97,45 @@ fn a_menu_opens_its_child_rows() {
     assert!(!clicked(&app, rows[0]), "the click reached the wrong row");
 }
 
+// A press on another menu's button while one is open is a reader moving to
+// that menu: the open one shuts and the pressed one opens, as a menu bar's
+// do. Neither may swallow the press and leave the screen as it was.
+#[test]
+fn a_press_on_another_menu_shuts_the_open_one_and_opens_it() {
+    let (_dir, mut app) = app();
+    let mut menus = Vec::new();
+    for (name, x) in [("First", 10.0), ("Second", 200.0)] {
+        let params = toml::toml! { kind = "menu" text = name x = x y = 10.0 };
+        let host = add_widget(&app, &params.into());
+        let row = toml::toml! { kind = "button" text = "row" width = 120.0 height = 22.0 };
+        add_child_widget(&app, host, "Row", &row.into());
+        menus.push(host);
+    }
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let first = root_rect(&ctx, menus[0]).center();
+    pass(&app, &ctx, press(first, true));
+    pass(&app, &ctx, press(first, false));
+    pass(&app, &ctx, vec![]);
+    consume_input(&mut app);
+    assert!(showing(&app, menus[0]), "the first menu did not open");
+    let second = root_rect(&ctx, menus[1]).center();
+    pass(&app, &ctx, press(second, true));
+    pass(&app, &ctx, press(second, false));
+    pass(&app, &ctx, vec![]);
+    pass(&app, &ctx, vec![]);
+    consume_input(&mut app);
+    assert!(!showing(&app, menus[0]), "the first menu stayed open");
+    assert!(
+        showing(&app, menus[1]),
+        "the press on the second menu was swallowed"
+    );
+}
+
+fn showing(app: &balaur_core::App, menu: Entity) -> bool {
+    beside_property(app, menu, "widget_menu", "showing") == toml::Value::Boolean(true)
+}
+
 // An action row closes its menu; a toggle row says `keep_open` and stays,
 // which is what a grid of panel ticks needs.
 #[test]

@@ -369,6 +369,7 @@ impl Slide<'_> {
             update_while_editing: self.update_while_editing,
             eng: self.eng,
             setter: self.setter,
+            take: false,
         }
         .show(ui);
         if value != self.get() {

@@ -96,6 +96,8 @@ pub(crate) struct DragNumber<'a> {
     pub(crate) eng: &'a balaur_core::Engine,
     /// What the typed number is shaped from: the widget's face.
     pub(crate) setter: Typesetter<'a>,
+    /// Focus put here this pass, by Tab or a script: it opens for typing.
+    pub(crate) take: bool,
 }
 
 /// The value a typed number was typed over: a value changed by something
@@ -167,6 +169,9 @@ impl DragNumber<'_> {
         let id = ui.next_auto_id();
         let shift = ui.input(|i| i.modifiers.shift_only());
         let slow = shift && ui.ctx().is_being_dragged(id);
+        if self.take && ui.is_enabled() {
+            ui.memory_mut(|mem| mem.request_focus(id));
+        }
         // Focus shows the field at once, not a pass later.
         let typing = ui.is_enabled()
             && ui.memory_mut(|mem| {

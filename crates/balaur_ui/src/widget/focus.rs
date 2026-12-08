@@ -20,12 +20,38 @@ pub(crate) fn takes_focus(widget: &Widget) -> bool {
         && !widget.disabled
         && widget.focusable
         && !widget.pointer_through
-        && (matches!(
-            widget.kind.as_str(),
-            // A line being typed into is where focus lands as much as a
-            // button is: Tab reaches it, and a script may put the caret there.
-            w::BUTTON | w::CHECKBOX | w::FOLD | w::TEXT_FIELD | w::TEXT_AREA
-        ) || widget.hears_click)
+        && (activates(&widget.kind) || typed_into(&widget.kind) || widget.hears_click)
+}
+
+/// Kinds a click acts on with no binding of the game's: a button, a box that
+/// ticks, a fold that turns, a menu or a dropdown that opens. Accepting one
+/// with focus on it is that click.
+fn activates(kind: &str) -> bool {
+    matches!(
+        kind,
+        w::BUTTON | w::CHECKBOX | w::SWITCH | w::FOLD | w::MENU | w::DROPDOWN | w::COLOR_PICKER
+    )
+}
+
+/// Kinds typed into. Where focus lands as much as a button is: Tab reaches
+/// one, a click or a script puts the caret there, and leaving lets it go.
+pub(crate) fn typed_into(kind: &str) -> bool {
+    matches!(kind, w::TEXT_FIELD | w::TEXT_AREA | w::NUMBER_FIELD)
+}
+
+/// A typed-into widget's egui response told to focus: the pointer opening
+/// it for typing is focus arriving there, and its being left lets focus go,
+/// whichever kind draws it.
+pub(crate) fn follow_typing(eng: &Engine, entity: Entity, response: &egui::Response) {
+    let Some(focus) = eng.try_resource::<UiFocus>() else {
+        return;
+    };
+    let mut focus = focus.borrow_mut();
+    if response.gained_focus() {
+        focus.focused = Some(entity);
+    } else if response.lost_focus() && focus.focused == Some(entity) {
+        focus.focused = None;
+    }
 }
 
 /// What the keyboard asked this frame, if the game has not asked already.
