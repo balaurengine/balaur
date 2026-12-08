@@ -726,6 +726,10 @@ pub(crate) struct UpdateOpts {
 /// What `edit` was asked for. One bag rather than eight arguments, and the
 /// flags clap parses rather than a second spelling of them.
 #[derive(clap::Args)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each is one command-line flag, and they are not exclusive"
+)]
 struct EditOpts {
     /// The game project to edit.
     #[arg(default_value = ".")]
@@ -769,6 +773,23 @@ struct EditOpts {
     /// opening another project answer as cancelled. `BALAUR_MONKEY=1` says the same.
     #[arg(long)]
     monkey: bool,
+}
+
+/// `--fixed-tick` and `--trace-digest`. A trace without a fixed tick follows
+/// wall-clock frame times, so it is kept but said to match no other machine.
+fn fix_tick_and_trace(app: &mut App, fixed_tick: bool, trace: Option<&Path>) -> Result<()> {
+    if fixed_tick {
+        app.set_fixed_dt(Some(balaur::fixed_dt()));
+    }
+    if let Some(trace) = trace {
+        if !fixed_tick {
+            tracing::warn!(
+                "--trace-digest without --fixed-tick: the trace follows wall-clock frame times and will not match another machine's"
+            );
+        }
+        trace_digest_to(app, trace)?;
+    }
+    Ok(())
 }
 
 fn run_project(opts: &RunOpts) -> Result<()> {
@@ -823,17 +844,7 @@ fn run_project(opts: &RunOpts) -> Result<()> {
     }
     balaur::timings::boot(keys::PROJECT, || app.load_project())?;
     preview_device(&app, device, size);
-    if *fixed_tick {
-        app.set_fixed_dt(Some(balaur::fixed_dt()));
-    }
-    if let Some(trace) = trace_digest {
-        if !*fixed_tick {
-            tracing::warn!(
-                "--trace-digest without --fixed-tick: the trace follows wall-clock frame times and will not match another machine's"
-            );
-        }
-        trace_digest_to(&mut app, trace)?;
-    }
+    fix_tick_and_trace(&mut app, *fixed_tick, trace_digest.as_deref())?;
     let title = app
         .manifest()
         .map_or_else(|| words::general::BALAUR.to_string(), |m| m.name.clone());
