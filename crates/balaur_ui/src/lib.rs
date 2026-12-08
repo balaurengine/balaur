@@ -330,6 +330,10 @@ pub struct UiState {
     pub pasted_image: Option<clipboard::Image>,
     /// Whether a widget held the keyboard when the last pass ended.
     pub wants_keyboard: bool,
+    /// Whether a field was being typed into when the last pass ended: one
+    /// focused and drawn asks for an input method. A button holds the
+    /// keyboard's focus too, and the on-screen keyboard is for typing.
+    pub typing: bool,
     /// A finger down on a `scroll` with a deadzone, until it lifts.
     pub scroll_drags: HashMap<u64, ScrollDrag>,
     /// A `scroll` still moving after the finger lifted: how fast, in points
@@ -467,6 +471,13 @@ fn hold_fades_to_the_step(eng: &Engine, ctx: &egui::Context) {
     }
 }
 
+/// Whether the last UI pass ended with a field being typed into, which is
+/// when a phone's on-screen keyboard is up.
+pub fn typing(eng: &Engine) -> bool {
+    eng.try_resource::<UiState>()
+        .is_some_and(|state| state.borrow().typing)
+}
+
 /// The UI pass with no window: the one a windowed backend makes, at its
 /// pace, on a screen `width` by `height` points that nothing paints. What
 /// lets a headless editor run the checks that read its own shell.
@@ -588,6 +599,7 @@ fn pass(eng: &Engine, ctx: &egui::Context) {
                 .unwrap_or_default()
         });
         state.wants_keyboard = ctx.egui_wants_keyboard_input();
+        state.typing = ctx.output(|o| o.ime.is_some());
     }
     widget::input::hear_pasted_image(eng, ctx);
     routing::pass_drew(eng, ctx);

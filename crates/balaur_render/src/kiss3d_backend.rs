@@ -378,9 +378,10 @@ impl Frontend {
             crate::titlebar::answer(gesture);
         }
         crate::access::answer_reader(&app.engine, window);
-        // The on-screen keyboard follows UI focus, and a tap in a focused field
-        // asks again: Android's back key hides it and tells the field nothing.
-        let wants_keyboard = window.is_egui_capturing_keyboard();
+        // The on-screen keyboard follows a field being typed into, never a
+        // focused button, and a tap in that field asks again: Android's back
+        // key hides it and tells the field nothing.
+        let wants_keyboard = balaur_ui::typing(&app.engine);
         let tapped = app
             .engine
             .try_resource::<balaur_input::InputSnapshot>()

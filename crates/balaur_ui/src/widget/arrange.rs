@@ -402,7 +402,7 @@ fn area_of(
     // The box on both ends: egui's own least scrolled size is 64 points,
     // which drew a shorter box past its row.
     let area = egui::ScrollArea::new([sideways, downwards])
-        .id_salt(("balaur-scroll", entity))
+        .id_salt(crate::widget::scroll::area_salt(entity))
         .max_width(inner.x)
         .max_height(inner.y)
         .min_scrolled_width(inner.x)

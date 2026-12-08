@@ -84,6 +84,12 @@ pub(crate) fn deadzone(stated: f32) -> f32 {
     }
 }
 
+/// What the scroll area a box with `overflow = "scroll"` draws in is
+/// salted with.
+pub(crate) fn area_salt(entity: Entity) -> (&'static str, Entity) {
+    ("balaur-scroll", entity)
+}
+
 /// Below this a lift is a tap that happened to move, not a flick, and the
 /// list should stop where the finger left it. Points per second.
 const FLING_MIN: f32 = 120.0;
@@ -124,7 +130,7 @@ pub(crate) fn deadzone_drag(
         if let Some(drag) = state.scroll_drags.remove(&key)
             && drag.velocity.length() >= FLING_MIN
         {
-            let offset = (drag.base - (drag.last - drag.from)).max(egui::Vec2::ZERO);
+            let offset = (drag.base - (drag.last - drag.from) * along).max(egui::Vec2::ZERO);
             state.scroll_flings.insert(key, (drag.velocity, offset));
         }
         return fling(&mut state, key, dt);
@@ -151,7 +157,10 @@ pub(crate) fn deadzone_drag(
         if !inside {
             return None;
         }
-        let id = ui.make_persistent_id(("balaur-scroll", entity));
+        // `ScrollArea::id_salt` hashes its salt into an `IdSalt` once more
+        // than `make_persistent_id` does, so the area's state is read the
+        // same way it is written, or every drag starts from the top.
+        let id = ui.make_persistent_id(egui::IdSalt::new(area_salt(entity)));
         let offset = egui::scroll_area::State::load(ui.ctx(), id)
             .map_or(egui::Vec2::ZERO, |s| s.clamped_offset());
         slot.insert(crate::ScrollDrag {
@@ -193,9 +202,11 @@ fn fling(state: &mut crate::UiState, key: u64, dt: f32) -> Option<egui::Vec2> {
 /// whether it sticks to its end, how the wheel and a drag move it, and the
 /// offset a scene or a script sent it to.
 ///
-/// The offset is sent only when the widget's differs from the last one this
-/// pass saw or reported: the reader's own scrolling comes back as that same
-/// number a tick later, and must not be sent again over a newer one.
+/// The offset is sent only when the widget's changed and is not one this
+/// area reported: the reader's own scrolling comes back as that number a
+/// tick later, and the passes drawn before it lands (a display faster than
+/// the tick, a pass egui runs again) read the older one, which sent back
+/// would throw the page to where it was.
 pub(crate) fn dressed(
     ui: &egui::Ui,
     mut area: egui::ScrollArea,
@@ -234,11 +245,20 @@ pub(crate) fn dressed(
     if let Some(icon) = crate::widget::layer::pointer_icon(&o.drag_cursor) {
         area = area.on_drag_cursor(icon);
     }
-    let said = said_id(entity);
-    let seen = ui.data(|d| d.get_temp::<[f32; 2]>(said));
     let asked = o.scroll_offset;
-    ui.data_mut(|d| d.insert_temp(said, asked));
-    if seen == Some(asked) {
+    let mut said = said(ui, entity);
+    let changed = said.asked != Some(asked);
+    said.asked = Some(asked);
+    let echo = changed
+        .then(|| said.reported.iter().position(|was| same(*was, asked)))
+        .flatten();
+    match echo {
+        Some(at) => drop(said.reported.drain(..=at)),
+        None if changed => said.reported.clear(),
+        None => {}
+    }
+    keep_said(ui, entity, said);
+    if !changed || echo.is_some() {
         return area;
     }
     if asked[0] >= 0.0 {
@@ -269,8 +289,41 @@ pub(crate) fn report(
             entity,
             crate::widget::layer::Edit::Scrolled([offset.x, offset.y]),
         ));
-        ui.data_mut(|d| d.insert_temp(said_id(entity), [offset.x, offset.y]));
+        let mut said = said(ui, entity);
+        if said.reported.len() == REPORTS_HELD {
+            said.reported.remove(0);
+        }
+        said.reported.push([offset.x, offset.y]);
+        keep_said(ui, entity, said);
     }
+}
+
+/// How many reported offsets wait to come back at most: far more than a
+/// tick's passes ever report.
+const REPORTS_HELD: usize = 32;
+
+/// What a scroll area and its widget have told each other.
+#[derive(Clone, Default)]
+struct Said {
+    /// The widget's offset as the last pass read it.
+    asked: Option<[f32; 2]>,
+    /// The offsets reported since, oldest first, until the widget holds them.
+    reported: Vec<[f32; 2]>,
+}
+
+/// Whether two offsets are the one point: a reported offset comes back as
+/// the number it was written as.
+fn same(a: [f32; 2], b: [f32; 2]) -> bool {
+    (a[0] - b[0]).abs() <= f32::EPSILON && (a[1] - b[1]).abs() <= f32::EPSILON
+}
+
+fn said(ui: &egui::Ui, entity: Entity) -> Said {
+    ui.data(|d| d.get_temp::<Said>(said_id(entity)))
+        .unwrap_or_default()
+}
+
+fn keep_said(ui: &egui::Ui, entity: Entity, said: Said) {
+    ui.data_mut(|d| d.insert_temp(said_id(entity), said));
 }
 
 fn said_id(entity: Entity) -> egui::Id {

@@ -835,6 +835,29 @@ fn typing_field() -> (tempfile::TempDir, balaur_core::App, Entity, egui::Context
     (dir, app, field, ctx)
 }
 
+// A phone's keyboard is up while a field is typed into: a tapped button
+// that checks, as a picker's icon does, raises no keyboard.
+#[test]
+fn only_a_field_typed_into_asks_for_the_on_screen_keyboard() {
+    let (_dir, mut app, field, ctx) = typing_field();
+    assert!(balaur_ui::typing(&app.engine), "a field typed into");
+    let button = add_widget(
+        &app,
+        &toml::toml! { kind = "button" text = "Go" x = 0.0 y = 200.0 widget_check = { checked = false } }.into(),
+    );
+    consume_input(&mut app);
+    settle(&app, &ctx);
+    let on = balaur_ui::widget_rect(button).unwrap().center();
+    pass(&app, &ctx, touch(on, true));
+    pass(&app, &ctx, touch(on, false));
+    pass(&app, &ctx, vec![]);
+    assert!(!balaur_ui::typing(&app.engine), "a tapped check button");
+    set_shown(&app, field, false);
+    consume_input(&mut app);
+    pass(&app, &ctx, vec![]);
+    assert!(!balaur_ui::typing(&app.engine), "a field hidden");
+}
+
 // `ui::clear_focus` is how a script takes focus off a field: the keyboard
 // goes with it, as it does from a field folded away.
 #[test]

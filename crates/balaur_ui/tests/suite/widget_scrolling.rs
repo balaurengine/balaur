@@ -399,6 +399,80 @@ fn what_a_scrolled_box_holds_moves_with_it_under_a_finger() {
     );
 }
 
+/// A list sent 40 down, settled at a tick, then a finger pressed at
+/// (20, 90) and moved up 60 in six steps, held still till it would not
+/// fling, the project's deadzone as given. Answers where the sixth line
+/// stood before and after.
+fn dragged_from_an_offset(app: &mut App, ctx: &egui::Context, dead: f64) -> (Entity, f32, f32) {
+    as_touchscreen(app);
+    set(app, "ui/scroll_deadzone", toml::Value::Float(dead));
+    let (_holder, _first, sixth) = list(
+        app,
+        toml::toml! { axis = "vertical" animated = false scroll_offset = [-1.0, 40.0] }.into(),
+    );
+    settle(app, ctx);
+    consume_input(app);
+    pass(app, ctx, vec![]);
+    let start = balaur_ui::widget_rect(sixth).unwrap().min.y;
+    pass(app, ctx, touch(pos2(20.0, 90.0), true));
+    for step in 1..=6 {
+        pass(
+            app,
+            ctx,
+            vec![egui::Event::PointerMoved(pos2(
+                20.0,
+                90.0 - 10.0 * step as f32,
+            ))],
+        );
+    }
+    for _ in 0..8 {
+        pass(app, ctx, vec![]);
+    }
+    (sixth, start, balaur_ui::widget_rect(sixth).unwrap().min.y)
+}
+
+#[test]
+fn a_finger_s_drag_carries_on_from_where_the_list_was() {
+    let (_dir, mut app) = app();
+    let ctx = egui::Context::default();
+    let (_sixth, start, scrolled) = dragged_from_an_offset(&mut app, &ctx, 8.0);
+    assert!(
+        (start - scrolled - 60.0).abs() < 1.0,
+        "a drag of 60 moved the list {}",
+        start - scrolled
+    );
+}
+
+// A display faster than the tick draws again before the offset the list
+// reported lands on the widget; that pass reads the widget's older offset,
+// which is no place to go back to. With no deadzone egui drags the list.
+#[test]
+fn a_pass_drawn_before_the_tick_keeps_where_the_finger_left_the_list() {
+    let (_dir, mut app) = app();
+    let ctx = egui::Context::default();
+    let (sixth, start, scrolled) = dragged_from_an_offset(&mut app, &ctx, 0.0);
+    assert!(
+        start - scrolled > 40.0,
+        "a drag of 60 moved the list {}",
+        start - scrolled
+    );
+    pass(&app, &ctx, touch(pos2(20.0, 30.0), false));
+    pass(&app, &ctx, vec![]);
+    pass(&app, &ctx, vec![]);
+    let again = balaur_ui::widget_rect(sixth).unwrap().min.y;
+    assert!(
+        (again - scrolled).abs() < 0.5,
+        "a pass before the tick threw the list from {scrolled} to {again}"
+    );
+    consume_input(&mut app);
+    pass(&app, &ctx, vec![]);
+    let landed = balaur_ui::widget_rect(sixth).unwrap().min.y;
+    assert!(
+        (landed - scrolled).abs() < 0.5,
+        "the offset landing on the widget threw the list from {scrolled} to {landed}"
+    );
+}
+
 #[test]
 fn a_box_that_scrolls_goes_where_its_offset_sends_it_and_takes_all_it_holds() {
     let (_dir, app) = app();
