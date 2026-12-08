@@ -421,6 +421,39 @@ fn focus_put_on_a_field_takes_the_caret() {
     assert_eq!(text, "go", "what was typed did not reach the focused field");
 }
 
+// `ui::click` presses as a pointer would, and a pointer's press into a field
+// puts the caret there: a harness's click, then its typing, reach the field.
+#[test]
+fn a_click_into_a_field_takes_the_caret() {
+    let (_dir, mut app) = app();
+    let column = add_widget(
+        &app,
+        &toml::toml! { kind = "column" x = 0.0 y = 0.0 width = 200.0 }.into(),
+    );
+    let field = add_child_widget(
+        &app,
+        column,
+        "Query",
+        &toml::toml! { kind = "text_field" text = "" }.into(),
+    );
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    assert!(balaur_ui::click(&app.engine, field, false));
+    assert_eq!(focused(&app), Some(field), "the click left focus elsewhere");
+    pass(&app, &ctx, vec![]);
+    pass(&app, &ctx, vec![egui::Event::Text("go".to_owned())]);
+    consume_input(&mut app);
+    let held = balaur::components::get(&app.engine, field, "widget").unwrap();
+    let text = held
+        .get("text")
+        .and_then(toml::Value::as_str)
+        .unwrap_or_default();
+    assert_eq!(
+        text, "go",
+        "what was typed after the click did not reach the field"
+    );
+}
+
 fn key_with(k: egui::Key, modifiers: egui::Modifiers) -> Vec<egui::Event> {
     vec![egui::Event::Key {
         key: k,
@@ -669,4 +702,131 @@ fn a_field_cleared_or_hidden_lets_the_keyboard_go() {
     pass(&app, &ctx, vec![]);
     assert!(!ctx.egui_wants_keyboard_input(), "hidden");
     assert_eq!(focused(&app), None);
+}
+
+/// A script that moves focus with every `ui` verb a game has for it, on the
+/// node it is attached to, and reads where focus went.
+const FOCUS_SCRIPT: &str = "pub class Mover { node: Node }
+impl Mover {
+    pub fn next() { ui::focus_next(); }
+    pub fn previous() { ui::focus_previous(); }
+    pub fn up() { ui::focus_up(); }
+    pub fn down() { ui::focus_down(); }
+    pub fn left() { ui::focus_left(); }
+    pub fn right() { ui::focus_right(); }
+    pub fn put(target: Node) { ui::set_focus(target); }
+    pub fn clear() { ui::clear_focus(); }
+    pub fn is_on(target: Node) -> bool { ui::focused_widget() == target }
+    pub fn on_nothing() -> bool { !ui::focused_widget().is_valid() }
+}
+";
+
+/// A `Mover` attached under the root, and what calls it then draws a pass.
+fn mover(app: &mut balaur_core::App) -> Entity {
+    let root = app.engine.root();
+    let owner = balaur::scene::spawn_node(&mut app.engine.world_mut(), "Mover", root);
+    app.engine
+        .script_host()
+        .unwrap()
+        .attach(balaur::node_id_of(owner), "scripts/mover.bs")
+        .unwrap();
+    owner
+}
+
+fn call(
+    app: &balaur_core::App,
+    owner: Entity,
+    method: &str,
+    args: &[Entity],
+) -> balaur_script::Value {
+    let args: Vec<_> = args
+        .iter()
+        .map(|&e| balaur_script::Value::Node(balaur::node_id_of(e).0))
+        .collect();
+    app.engine
+        .script_host()
+        .unwrap()
+        .call_on(balaur::node_id_of(owner), method, &args)
+        .unwrap_or_else(|| panic!("the script's `{method}` did not run"))
+}
+
+// The pad's verbs are what a game reaches focus with; the keyboard's own
+// tests drive egui, and these drive the script bindings a stick or a d-pad's
+// action calls, Next and Previous among them, which no key test reaches.
+#[test]
+fn a_script_walks_a_menu_with_the_focus_verbs_and_reads_where_focus_is() {
+    let (_dir, mut app) = app_with_script("mover.bs", FOCUS_SCRIPT);
+    let owner = mover(&mut app);
+    let (column, buttons) = menu(&app);
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let step = |method: &str, args: &[Entity]| {
+        call(&app, owner, method, args);
+        pass(&app, &ctx, vec![]);
+        focused(&app)
+    };
+    assert_eq!(
+        call(&app, owner, "on_nothing", &[]),
+        balaur_script::Value::Bool(true),
+        "nothing is focused before a verb"
+    );
+
+    assert_eq!(step("next", &[]), Some(buttons[0]), "next from nothing");
+    assert_eq!(step("next", &[]), Some(buttons[1]), "next");
+    assert_eq!(step("previous", &[]), Some(buttons[0]), "previous");
+    assert_eq!(
+        step("previous", &[]),
+        Some(buttons[2]),
+        "previous wraps past the first"
+    );
+    assert_eq!(
+        step("next", &[]),
+        Some(buttons[0]),
+        "next wraps past the last"
+    );
+    assert_eq!(step("down", &[]), Some(buttons[1]), "down");
+    assert_eq!(step("up", &[]), Some(buttons[0]), "up");
+    assert_eq!(step("put", &[buttons[2]]), Some(buttons[2]), "set_focus");
+    assert_eq!(
+        call(&app, owner, "is_on", &[buttons[2]]),
+        balaur_script::Value::Bool(true),
+        "focused_widget answers the node focus is on"
+    );
+    assert_eq!(step("clear", &[]), None, "clear_focus");
+    assert_eq!(
+        call(&app, owner, "on_nothing", &[]),
+        balaur_script::Value::Bool(true),
+        "focused_widget answers no node once focus is cleared"
+    );
+
+    // A column draws no control of its own, so focus put there is refused
+    // when the layer next draws rather than resting on nothing visible.
+    step("put", &[column]);
+    pass(&app, &ctx, vec![]);
+    assert_ne!(focused(&app), Some(column), "a container kept focus");
+}
+
+#[test]
+fn a_script_moves_focus_sideways_along_a_row() {
+    let (_dir, mut app) = app_with_script("mover.bs", FOCUS_SCRIPT);
+    let owner = mover(&mut app);
+    let row = add_widget(&app, &toml::toml! { kind = "row" x = 0.0 y = 0.0 }.into());
+    let [first, second] = ["Yes", "No"].map(|label| {
+        add_child_widget(
+            &app,
+            row,
+            label,
+            &toml::toml! { kind = "button" text = label }.into(),
+        )
+    });
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let step = |method: &str, args: &[Entity]| {
+        call(&app, owner, method, args);
+        pass(&app, &ctx, vec![]);
+        focused(&app)
+    };
+    assert_eq!(step("put", &[first]), Some(first), "set_focus");
+    assert_eq!(step("right", &[]), Some(second), "right");
+    assert_eq!(step("left", &[]), Some(first), "left");
 }
