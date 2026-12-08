@@ -347,10 +347,12 @@ pub struct TextState {
     pub fonts_generation: u64,
 }
 
-/// A loaded bitmap font: the descriptor, and where its page sits.
+/// A loaded bitmap font: the descriptor, and its page in the atlas.
 struct BitmapPage {
     font: std::rc::Rc<bitmap::BitmapFont>,
-    region: Rect,
+    /// Asked for its box at every layout: a UV is a fraction of a side that
+    /// doubles, and a reset moves the page.
+    image: atlas::ImageId,
     page_size: Vec2,
 }
 
@@ -521,13 +523,14 @@ impl TextState {
         // A bitmap face's descriptor is as fixed as a project's face.
         if let Some(path) = &fonts.table.of(request.font).bitmap
             && let Some(page) = self.pages.get(path)
+            && let Some(region) = self.atlas.image_uv(page.image)
         {
             return page
                 .font
                 .layout(
                     &request.case.apply(request.text),
                     request.size,
-                    page.region,
+                    region,
                     page.page_size,
                 )
                 .size;
@@ -589,11 +592,12 @@ impl TextState {
         // so it lays out rather than shapes.
         if let Some(path) = &fonts.table.of(request.font).bitmap
             && let Some(page) = self.pages.get(path)
+            && let Some(region) = self.atlas.image_uv(page.image)
         {
             return page.font.layout(
                 &request.case.apply(request.text),
                 request.size,
-                page.region,
+                region,
                 page.page_size,
             );
         }
@@ -681,7 +685,7 @@ impl TextState {
         let font = bitmap::parse(descriptor)?;
         let image = image::load_from_memory(page_png)?.to_rgba8();
         let (width, height) = (image.width() as usize, image.height() as usize);
-        let region = self
+        let image_id = self
             .atlas
             .place_image(image.as_raw(), width, height)
             .ok_or_else(|| anyhow::anyhow!("the font's page does not fit the atlas"))?;
@@ -689,7 +693,7 @@ impl TextState {
             name.to_string(),
             BitmapPage {
                 font: std::rc::Rc::new(font),
-                region,
+                image: image_id,
                 page_size: Vec2::new(width as f32, height as f32),
             },
         );

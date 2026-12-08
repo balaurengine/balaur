@@ -598,6 +598,19 @@ impl ProjectFonts {
         }
     }
 
+    /// Put the bitmap face read from `path` under `reference`, as a `font`
+    /// naming a `.fnt` would.
+    #[cfg(test)]
+    pub(crate) fn define_bitmap(&mut self, reference: &str, path: &str) {
+        let font = LoadedFont {
+            bitmap: Some(path.to_string()),
+            ..self.table.default_font().clone()
+        };
+        self.table
+            .loaded
+            .insert(reference.to_string(), Rc::new(font));
+    }
+
     /// The references named and not read yet, taken.
     pub(crate) fn take_wanted(&self) -> Vec<String> {
         std::mem::take(&mut *self.table.wanted.borrow_mut())
