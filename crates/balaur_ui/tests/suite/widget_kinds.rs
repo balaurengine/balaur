@@ -924,6 +924,43 @@ fn an_on_top_notice_the_pointer_passes_through_leaves_the_press_below() {
     );
 }
 
+// The same with parts in it, as an input overlay is: a notice and the chips
+// on it each let the pointer through, so the layer takes nothing either. One
+// part that takes the pointer gives the layer back to it.
+#[test]
+fn an_overlay_whose_parts_all_let_the_pointer_through_leaves_the_press_below() {
+    let (_dir, mut app) = app();
+    let behind = add_widget(
+        &app,
+        &toml::toml! { kind = "button" text = "behind" x = 0.0 y = 0.0 width = 200.0 height = 60.0 }
+            .into(),
+    );
+    let overlay = add_widget(
+        &app,
+        &toml::toml! {
+            kind = "column" x = 0.0 y = 0.0 width = 400.0 height = 400.0
+            on_top = true interactive = false
+        }
+        .into(),
+    );
+    add_child_widget(
+        &app,
+        overlay,
+        "Chip",
+        &toml::toml! { kind = "label" text = "Space" interactive = false }.into(),
+    );
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let at = pos2(40.0, 20.0);
+    pass(&app, &ctx, press(at, true));
+    pass(&app, &ctx, press(at, false));
+    consume_input(&mut app);
+    assert!(
+        clicked(&app, behind),
+        "the overlay swallowed the press meant for the button under it"
+    );
+}
+
 /// Two buttons of different captions in a column, and the width each drew at.
 fn column_widths(align: Option<&str>) -> (f32, f32) {
     let (_dir, app) = app();

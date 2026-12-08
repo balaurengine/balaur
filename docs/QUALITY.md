@@ -337,7 +337,11 @@ Three more runs look where a log does not, and none runs on a push:
   its rows, or now and then its own button, which shuts it. One out of view is
   scrolled to with the wheel over what holds it, and one no scrolling brings
   in is `out of reach`. It presses widgets it has not pressed yet first, and
-  after each press waits for the screen to change. Each run has a data folder
+  aims a press 8 frames before making it, so what moves on its own then (a
+  clock, an animation) is not taken for the press's answer; only a change
+  beside that counts, and a label's words alone changing late is a clock
+  ticking. In a game it waits beside the game's root, under the tree's, so a
+  scene switch does not free it. Each run has a data folder
   of its own and keeps secrets in a file there (`BALAUR_STAND_INS`), never in
   the developer's keychain. Nothing to press for 600 frames, or 30 presses in
   a row that changed nothing at all, is a dead end and fails the run. It

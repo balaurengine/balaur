@@ -761,12 +761,24 @@ pub(crate) fn screen_of(
 }
 
 /// Whether egui hands a root's layer the pointer: not when the root lets it
-/// through and holds nothing that could take it, as a notice drawn on top,
-/// nor a viewport, whose contents are roots that take their own.
-pub(crate) fn takes_pointer(root: &Placed) -> bool {
-    let through =
-        root.widget.pointer_through || root.widget.kind == crate::vocabulary::words::VIEWPORT;
-    !(through && root.children.is_empty())
+/// through and holds nothing that could take it, as a notice or an overlay
+/// drawn on top whose every part lets it through too, nor an empty viewport,
+/// whose contents are roots that take their own.
+pub(crate) fn takes_pointer(placed: &[Placed], root: usize) -> bool {
+    let held = &placed[root];
+    if held.widget.kind == crate::vocabulary::words::VIEWPORT {
+        return !held.children.is_empty();
+    }
+    !held.widget.pointer_through || held.children.iter().any(|&child| reaches(placed, child))
+}
+
+/// Whether a widget, or one under it, could take the pointer: shown, and
+/// not letting it through.
+fn reaches(placed: &[Placed], index: usize) -> bool {
+    let held = &placed[index];
+    held.widget.visible
+        && (!held.widget.pointer_through
+            || held.children.iter().any(|&child| reaches(placed, child)))
 }
 
 /// A kind that draws and lays out but takes no press of its own.

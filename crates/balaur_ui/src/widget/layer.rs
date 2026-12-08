@@ -198,13 +198,13 @@ fn settle(eng: &Engine, ctx: &egui::Context) {
 fn root_area(
     root: &Placed,
     (pos, align, assigned, order): (egui::Pos2, Align2, egui::Vec2, egui::Order),
-    clip: Option<egui::Rect>,
+    (clip, takes): (Option<egui::Rect>, bool),
 ) -> egui::Area {
     let mut area = egui::Area::new(egui::Id::unique((BALAUR_WIDGET, root.entity)))
         .order(order)
         .pivot(align)
         .fixed_pos(pos)
-        .interactable(takes_pointer(root));
+        .interactable(takes);
     if assigned != egui::Vec2::ZERO {
         // Egui's first frame otherwise guesses a size and pushes the corner
         // in to keep the guess on screen, and the cursor keeps it there.
@@ -288,7 +288,8 @@ fn draw_root(
     let area_id = egui::Id::unique((BALAUR_WIDGET, entity));
     let layer = egui::LayerId::new(order, area_id);
     painting.root_layers.push(layer);
-    let root_area = root_area(&placed[root], (pos, align, assigned, order), clip);
+    let takes = takes_pointer(placed, root);
+    let root_area = root_area(&placed[root], (pos, align, assigned, order), (clip, takes));
     let dragged_by_box = widget.egui.movable && widget.kind != w::WINDOW;
     let fill = |ui: &mut egui::Ui, painting: &mut Painting<'_>| {
         crate::widget::popups::confine(ui, clip);
@@ -306,7 +307,7 @@ fn draw_root(
         (area_id, layer, (pos, align)),
         modal,
         painting.rects.get(&root),
-        takes_pointer(&placed[root]),
+        takes,
     );
     let shown = if let (true, Some(screen)) = (modal, clip) {
         crate::widget::window::dialog_in(ctx, painting, (root, screen, layer), root_area, fill)

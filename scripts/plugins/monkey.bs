@@ -42,6 +42,10 @@ const SCROLL_STEP: float = 120.0;
 // One press in this many, while a dialog is open, lands on the dim around it.
 const DISMISS_ONE_IN: int = 8;
 const SEEK_FRAMES: int = 40;
+// Frames the monkey holds still before a press, to see what changes on its
+// own (a clock, a spinner, a game playing in a view), which then answers
+// nothing.
+const SETTLE_FRAMES: int = 8;
 // `scripts/monkey.sh` names a directory here for `BALAUR_MONKEY_CLIP=1`: a PNG
 // of every CAPTURE_EVERY-th frame, named by the frame, as the log counts it.
 const CAPTURE: str = "";
@@ -140,6 +144,12 @@ pub class Monkey {
     // The screen as read before the press, a line a widget, to tell what a
     // late change touched.
     before_lines: str = "",
+    // The widget a press is aimed at while the screen settles, the screen
+    // read as it began, and every path seen changing with no press.
+    aimed: Node?,
+    settling: int = 0,
+    settle_lines: str = "",
+    moving: {str: bool},
     pressed_at: int = 0,
     fed_back: bool = false,
     no_response: int = 0,
@@ -259,24 +269,52 @@ fn seen(widget: Node, box: ui::Rect) -> str {
     line
 }
 
-/// Whether every widget line in `after` that `before` lacks is a label's:
-/// what changed was words on show, nothing a press opens, moves or turns.
-fn only_labels(before: str, after: str) -> bool {
+/// The widget lines `after` and `before` do not share, by their widget's
+/// path (a widget gone counts as much as one come), less the paths in
+/// `moving`: `kind:path` for a widget, the whole line for focus and the
+/// node count.
+fn changed(before: str, after: str, moving: {str: bool}) -> [str] {
     let had: {str: bool} = {};
     for line in before.split("\n") {
         had[line] = true;
     }
-    let any = false;
+    let has: {str: bool} = {};
     for line in after.split("\n") {
-        if line == "" || had.has(line) {
-            continue;
+        has[line] = true;
+    }
+    let keys: [str] = [];
+    for line in after.split("\n") {
+        if line != "" && !had.has(line) && !moving.has(line_key(line)) {
+            keys.push(line_key(line));
         }
-        if !line.starts_with("label:") {
+    }
+    for line in before.split("\n") {
+        if line != "" && !has.has(line) && !moving.has(line_key(line)) {
+            keys.push(line_key(line));
+        }
+    }
+    keys
+}
+
+/// A screen line's widget, `kind:path`, or the line itself where it names
+/// no widget.
+fn line_key(line: str) -> str {
+    let head = line.split("@")[0];
+    if head == line { line } else { head }
+}
+
+/// Whether every one of `keys` is a label's: what changed was words on show,
+/// nothing a press opens, moves or turns.
+fn only_labels(keys: [str]) -> bool {
+    if keys.len() == 0 {
+        return false;
+    }
+    for key in keys {
+        if !key.starts_with("label:") {
             return false;
         }
-        any = true;
     }
-    any
+    true
 }
 
 /// Edges of a box, in design pixels.
@@ -496,6 +534,13 @@ impl Monkey {
     pub fn init() {
         random::seed(SEED);
         log::info("monkey: seed {SEED}");
+        // In a game, beside it under the tree's root, which no switch frees:
+        // a game that reloads its main scene (a restart) keeps its monkey.
+        let game = self.node.parent();
+        if game.is_valid() && game.parent().is_valid() && game.parent().path() == scene::root().path() {
+            self.node.set_parent(scene::root());
+            log::info("monkey: beside {game.path()}, where a switch leaves it");
+        }
         if MEMORY != "" && fs::exists(MEMORY) {
             let kept = json::decode(Memory, fs::read(MEMORY).or(""));
             if kept.value != nil {
@@ -594,6 +639,13 @@ impl Monkey {
         if self.pressing {
             input::set_mouse_down(input::MOUSE_BUTTON_LEFT, false);
             self.pressing = false;
+        }
+        if self.settling > 0 {
+            self.settling -= 1;
+            if self.settling == 0 {
+                self.press_aimed();
+            }
+            return;
         }
         if self.watching {
             self.watch();
@@ -706,8 +758,40 @@ impl Monkey {
         self.press(widget, part, now);
     }
 
+    /// Aim at `widget`: hold still a few frames, noting what changes on its
+    /// own, then press it where it shows then.
+    fn press(widget: Node, _part: Edges, now: Look) {
+        self.aimed = widget;
+        self.settle_lines = now.lines;
+        self.settling = SETTLE_FRAMES;
+    }
+
+    /// The press aimed at, once the screen has settled, if it is still there
+    /// to press.
+    fn press_aimed() {
+        let now = look();
+        for path in changed(self.settle_lines, now.lines, self.moving) {
+            self.moving[path] = true;
+        }
+        let aimed = self.aimed;
+        self.aimed = nil;
+        if aimed == nil || !aimed.unwrap().is_valid() {
+            return;
+        }
+        let widget = aimed.unwrap();
+        let rect = ui::widget_rect(widget);
+        if rect == nil {
+            return;
+        }
+        let part = shown_part(widget, rect.unwrap(), ui::window_size());
+        if empty(part) {
+            return;
+        }
+        self.fire(widget, part, now);
+    }
+
     /// Press `widget` where it shows, and watch for the screen's answer.
-    fn press(widget: Node, part: Edges, now: Look) {
+    fn fire(widget: Node, part: Edges, now: Look) {
         let x = (part.left + part.right) / 2.0;
         let y = (part.top + part.bottom) / 2.0;
         let expected = answers(widget);
@@ -873,10 +957,12 @@ impl Monkey {
             return;
         }
         let now = look();
-        // Late, and only a label's words: a clock ticking or a count going
-        // on by itself, not the press answered.
-        let ticked = waited > INSTANT_FRAMES && only_labels(self.before_lines, now.lines);
-        if now.print != self.before && !ticked {
+        // What changed, past what was seen changing with no press; late, and
+        // only a label's words, it is a clock ticking or a count going on by
+        // itself, not the press answered.
+        let moved = changed(self.before_lines, now.lines, self.moving);
+        let ticked = waited > INSTANT_FRAMES && only_labels(moved);
+        if moved.len() > 0 && !ticked {
             if waited > INSTANT_FRAMES && !self.fed_back {
                 self.slow += 1;
                 log::info("monkey: slow: {self.watched} answered after {waited} frames, and showed nothing meanwhile (no disabled, no loading)");
