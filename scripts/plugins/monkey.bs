@@ -1,30 +1,6 @@
-// A monkey: seeded random widget clicks, pointer moves, clicks, drags, scrolls
-// and keys fed into the editor or a game every frame, to find what crashes,
-// freezes, logs an error, or leaves the reader stuck.
-//
-// Every press is the pointer's: moved to the point, the button down, then up
-// the next frame, so what is on top there takes it, as it would a reader's
-// click. It aims only at what a pointer reaches: a widget's box cut by the
-// window and by what clips it, and while a dialog is open, what is in the
-// dialog, or now and then the dim around it, which shuts it. A widget out of
-// view is scrolled to with the wheel over what holds it.
-//
-// It presses widgets it has not pressed before where the screen has one, and
-// after each press feeds nothing until the screen answers: a press that must
-// change the screen (`answers`) and that nothing answers within WATCH_FRAMES
-// is `no response`, one answered later than
-// INSTANT_FRAMES whose widget never went disabled or loading meanwhile is
-// `slow`. Nothing to press for EMPTY_FRAMES, or STUCK_PRESSES presses in a
-// row that changed nothing at all, is a dead end, logged as a warning, which
-// fails the run.
-//
-// It remembers, across runs, in the file `scripts/monkey.sh` names as MEMORY:
-// every widget seen and pressed (by path, a numbered row such as `word_7`
-// counted once as `word_#`), every screen's widgets, and which press led
-// from one screen to another. Where the screen has nothing it has not
-// pressed, it takes the presses it knows toward the nearest screen that has.
-// `coverage` is the share of the widgets seen that it has pressed. Every press and key is logged
-// with its frame, so a seed replays and a clip of the run is read against the log.
+// A monkey: seeded random widget presses, pointer moves, drags, scrolls and
+// keys, fed to the editor or a game by `scripts/monkey.sh`. How it aims,
+// watches a press, remembers and fails is in docs/QUALITY.md.
 
 const SEED: int = 1;
 const WARM_UP_FRAMES: int = 40;
@@ -439,7 +415,6 @@ fn dialog_of(widget: Node) -> Node? {
     nil
 }
 
-// Those of `widgets` in the dialog at `open`.
 fn in_dialog(widgets: [Node], open: str) -> [Node] {
     let inside: [Node] = [];
     for widget in widgets {

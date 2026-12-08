@@ -1,27 +1,12 @@
 #!/usr/bin/env bash
-# Seeded random input fed to the editor or to a game: widget clicks, pointer
-# moves, clicks, drags, scrolls and keys. It fails on a crash, a hang or a
-# logged ERROR or WARN, nothing else. Every run is `--monkey`, so a link, a
-# file dialog, an export or a second editor it reaches answers as cancelled.
+# Seeded random input fed to the editor or to a game under --monkey. It fails
+# on a crash, a hang, a logged ERROR or WARN, or a dead end; docs/QUALITY.md.
 #   scripts/monkey.sh [example...]        the editor, on each example
 #   scripts/monkey.sh --game <project>    the game itself, on a copy of it
 #   BALAUR_MONKEY_SEEDS="1 2"  BALAUR_MONKEY_FRAMES=2500  BALAUR_MONKEY_SECONDS=600
-# A game's run is recorded at a fixed tick to target/monkey/<tag>.replay, and
-# its copy kept beside it when the run failed, or always under
-# BALAUR_MONKEY_KEEP=1: `balaur replay` plays it back. BALAUR_MONKEY_CLIP=1
-# takes every fourth frame, the editor's input overlay on, into
-# target/monkey/<tag>.mp4 (ffmpeg), or a folder of PNGs without ffmpeg.
-# A dead end (nothing to press, or a screen every press leaves unchanged)
-# fails the run. A widget out of view is scrolled to as a reader would; one
-# no scrolling brings into view is `out of reach`. A press nothing answered,
-# a slow one with no feedback, and one out of reach go
-# to target/monkey/<tag>.alerts, a press that reached a held-back call marked
-# so; BALAUR_MONKEY_STRICT=1 fails on the rest.
-# It remembers what it saw and pressed in target/monkey/memory/<name>.json
-# from run to run, and each run says its coverage: the share of the widgets
-# seen that were pressed. BALAUR_MONKEY_UNTIL_DONE=1 runs seed after seed
-# until that is 100%, or three runs press nothing new (at most
-# BALAUR_MONKEY_MAX_RUNS, 20); BALAUR_MONKEY_FRESH=1 forgets first.
+#   BALAUR_MONKEY_CLIP, _KEEP, _STRICT, _UNTIL_DONE (_MAX_RUNS 20), _FRESH: =1
+# Writes target/monkey/<tag>.log, .alerts, .replay for a game, .mp4 for a clip,
+# and memory/<name>.json, what it pressed, kept from run to run.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
