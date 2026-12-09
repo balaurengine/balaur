@@ -254,8 +254,14 @@ fn a_node_an_earlier_pass_of_the_frame_built_is_not_handed_over() {
 
     let update = balaur_ui::take_access_update(&app.engine).expect("the column changed");
     let carried: Vec<NodeId> = update.nodes.iter().map(|(at, _)| *at).collect();
-    assert!(!carried.contains(&id(late)), "never drawn by the frame's last pass");
-    assert!(!carried.contains(&id(ticked)), "gone by the frame's last pass");
+    assert!(
+        !carried.contains(&id(late)),
+        "never drawn by the frame's last pass"
+    );
+    assert!(
+        !carried.contains(&id(ticked)),
+        "gone by the frame's last pass"
+    );
     for (at, node) in &update.nodes {
         held.insert(*at, node.children().to_vec());
     }
