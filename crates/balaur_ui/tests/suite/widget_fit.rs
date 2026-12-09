@@ -125,21 +125,40 @@ fn a_widget_s_classes_are_in_force_for_what_it_lays_out_and_nowhere_else() {
         "beside",
         &toml::toml! { kind = "label" text = "" role = "x" }.into(),
     );
+    let held = add_child_widget(
+        &app,
+        plain,
+        "held",
+        &toml::toml! { kind = "row" padding = 0.0 }.into(),
+    );
+    let deep = add_child_widget(
+        &app,
+        held,
+        "deep",
+        &toml::toml! { kind = "label" text = "" role = "x" }.into(),
+    );
     let ctx = egui::Context::default();
     settled(&app, &ctx);
     assert!(close(rect(inside).width(), 40.0), "{:?}", rect(inside));
     assert!(close(rect(beside).width(), 100.0), "{:?}", rect(beside));
+    assert!(close(rect(deep).width(), 100.0), "{:?}", rect(deep));
 
-    // A script's write moves it the same way.
-    balaur::components::patch(
-        &app.engine,
-        plain,
-        "widget",
-        &toml::toml! { classes = ["wf_compact"] }.into(),
-    )
-    .unwrap();
-    settled(&app, &ctx);
+    // A script's write moves it the same way, down to what it holds two
+    // widgets below, and leaves the widgets beside it as they were.
+    let write = |table: toml::Table| {
+        balaur::components::patch(&app.engine, plain, "widget", &table.into()).unwrap();
+        settled(&app, &ctx);
+    };
+    write(toml::toml! { classes = ["wf_compact"] });
     assert!(close(rect(beside).width(), 40.0), "{:?}", rect(beside));
+    assert!(close(rect(deep).width(), 40.0), "{:?}", rect(deep));
+    assert!(close(rect(inside).width(), 40.0), "{:?}", rect(inside));
+
+    // Taken off, the word is out of force under it again.
+    write(toml::toml! { classes = [] });
+    assert!(close(rect(beside).width(), 100.0), "{:?}", rect(beside));
+    assert!(close(rect(deep).width(), 100.0), "{:?}", rect(deep));
+    assert!(close(rect(inside).width(), 40.0), "{:?}", rect(inside));
 }
 
 #[test]
@@ -504,4 +523,35 @@ fn a_fit_bar_gives_way_beside_the_window_s_buttons_before_it_drops_below_them() 
         "beside buttons it cannot fit beside: {first:?}"
     );
     assert!(close(rect(bar).height(), 104.0), "{:?}", rect(bar));
+}
+
+#[test]
+fn a_window_put_in_a_class_word_passes_it_to_what_it_holds() {
+    let (_dir, app) =
+        app_with("[roles.x]\nwidth = 100.0\nheight = 10.0\n[roles.x.wf_compact]\nwidth = 40.0\n");
+    let window = add_widget(
+        &app,
+        &toml::toml! { kind = "window" text = "W" theme = "themes/t.toml" x = 0.0 y = 0.0 width = 300.0 height = 200.0 }
+            .into(),
+    );
+    let column = add_child_widget(
+        &app,
+        window,
+        "column",
+        &toml::toml! { kind = "column" padding = 0.0 }.into(),
+    );
+    let label = add_child_widget(
+        &app,
+        column,
+        "label",
+        &toml::toml! { kind = "label" text = "" role = "x" }.into(),
+    );
+    let ctx = egui::Context::default();
+    settled(&app, &ctx);
+    assert!(close(rect(label).width(), 100.0), "{:?}", rect(label));
+
+    let table = toml::toml! { classes = ["wf_compact"] };
+    balaur::components::patch(&app.engine, window, "widget", &table.into()).unwrap();
+    settled(&app, &ctx);
+    assert!(close(rect(label).width(), 40.0), "{:?}", rect(label));
 }

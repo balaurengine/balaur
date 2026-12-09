@@ -358,18 +358,97 @@ fn patch(
         // Gone from the world, or its component removed: either way the shape
         // of the forest is not what the arena says it is.
         let widget = world.get::<&Widget>(entity).ok()?;
-        // Words it puts in force changed: what it lays out answers others,
-        // and only the walk hands them down.
+        // Words it puts in force changed: it and everything under it answer
+        // others.
         if widget.named_classes != arena[index].widget.named_classes {
-            return None;
+            reword(eng, arena, index_of, entity, &mut touched)?;
+            continue;
         }
-        let widget = for_classes(eng, entity, &widget, &arena[index].words.list());
-        arena[index].draws_itself = draws_itself(&widget);
-        arena[index].widget = widget;
-        *arena[index].look.borrow_mut() = Looks::default();
+        let words = arena[index].words;
+        reread(eng, &mut arena[index], &widget, words);
         touched.push(index);
     }
+    // A write under a node whose words changed is read with the rest of it.
+    touched.sort_unstable();
+    touched.dedup();
     Some(touched)
+}
+
+/// The written slots `solve` pushes at their own nodes. Never its root: synced
+/// with the box it was handed, it would be restyled as a child with none. Nor
+/// one under a written container, whose deep sync goes down to it already.
+pub(crate) fn pushed(arena: &[Placed], root: usize, touched: &[usize]) -> Vec<usize> {
+    let written: rustc_hash::FxHashSet<usize> = touched.iter().copied().collect();
+    let reached = |index: usize| {
+        arena[index].parent.is_some_and(|parent| {
+            let host = &arena[parent];
+            parent != root
+                && written.contains(&parent)
+                && crate::widget::taffy::owns_children(&host.widget.kind)
+                && !(host.widget.kind == crate::vocabulary::words::WINDOW
+                    && crate::widget::window::folded(host.entity, &host.widget))
+                && !crate::widget::kinds::in_title_bar(arena, parent, index)
+        })
+    };
+    touched
+        .iter()
+        .copied()
+        .filter(|&index| index != root && !reached(index))
+        .collect()
+}
+
+/// What a widget hands down: the words reaching it, its classes, its fit step.
+fn hands_down(above: Words, entity: Entity, widget: &Widget) -> Words {
+    above
+        .with(class_words::words_of(&widget.named_classes))
+        .with(class_words::fit_words(entity.to_bits().get()))
+}
+
+fn reread(eng: &Engine, placed: &mut Placed, widget: &Widget, words: Words) {
+    let widget = for_classes(eng, placed.entity, widget, &words.list());
+    placed.draws_itself = draws_itself(&widget);
+    placed.widget = widget;
+    placed.words = words;
+    *placed.look.borrow_mut() = Looks::default();
+}
+
+/// `top` and every widget under it read again in place with the words that
+/// reach them now; `None` where one holds no slot.
+fn reword(
+    eng: &Engine,
+    arena: &mut [Placed],
+    index_of: &rustc_hash::FxHashMap<u64, usize>,
+    top: Entity,
+    touched: &mut Vec<usize>,
+) -> Option<()> {
+    use balaur_core::scene::{Children, Parent};
+    let world = eng.world();
+    let classes = pass_classes();
+    let mut above = Words::EMPTY;
+    let mut at = top;
+    while let Ok(parent) = world.get::<&Parent>(at) {
+        at = parent.0;
+        if let Ok(widget) = world.get::<&Widget>(at) {
+            above = hands_down(above, at, &widget);
+        }
+    }
+    let mut stack = vec![(top, above)];
+    while let Some((entity, above)) = stack.pop() {
+        let mut next_above = above;
+        if let Ok(widget) = world.get::<&Widget>(entity) {
+            let index = *index_of.get(&entity.to_bits().get())?;
+            next_above = hands_down(above, entity, &widget);
+            let own = crate::widget::screens::classes(eng, arena, arena[index].screen, classes);
+            reread(eng, &mut arena[index], &widget, next_above.with(own));
+            touched.push(index);
+        }
+        if let Ok(children) = world.get::<&Children>(entity) {
+            for child in &children.0 {
+                stack.push((*child, next_above));
+            }
+        }
+    }
+    Some(())
 }
 
 /// A node on the walk: it, the widget laying it out, whose faces, the
@@ -502,9 +581,7 @@ fn walk(
         let mut next_above = above;
         if let Ok(widget) = world.get::<&Widget>(entity) {
             let index = arena.len();
-            let passed = above
-                .with(class_words::words_of(&widget.named_classes))
-                .with(class_words::fit_words(entity.to_bits().get()));
+            let passed = hands_down(above, entity, &widget);
             let own = crate::widget::screens::classes(eng, &arena, screen, classes);
             let words = passed.with(own);
             next_above = passed;

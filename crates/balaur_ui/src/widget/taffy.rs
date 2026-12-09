@@ -91,7 +91,7 @@ fn lays_apart(kind: &str) -> bool {
     lays_out(kind) && !owns_children(kind)
 }
 
-fn owns_children(kind: &str) -> bool {
+pub(crate) fn owns_children(kind: &str) -> bool {
     lays_out(kind)
         && !matches!(
             kind,
@@ -512,12 +512,7 @@ pub(crate) fn solve(
         );
         // The slots a write touched, pushed straight at their own nodes: the
         // walk that would have found them is what this pass is skipping.
-        for &index in touched {
-            // Never this solve's own root: synced above with the box it was
-            // handed, it would be restyled here as a child with none.
-            if index == root {
-                continue;
-            }
+        for index in crate::widget::arena::pushed(arena, root, touched) {
             let at = crate::widget::arena::theme_at(eng, arena, index, theme);
             sync(
                 &mut held,
