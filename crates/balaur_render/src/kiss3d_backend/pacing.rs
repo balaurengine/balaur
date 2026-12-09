@@ -46,11 +46,6 @@ pub(super) async fn open_window(
         });
     }
     window.set_ime_allowed(true);
-    // The loop pumps before each frame instead, where a drag on the window's
-    // edge can draw (`Running::pump`): one a poll inside a frame started
-    // would draw nothing until the button came up.
-    #[cfg(not(any(target_family = "wasm", target_os = "ios")))]
-    window.set_polls_in_render(false);
     window
 }
 
