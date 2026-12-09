@@ -25,11 +25,11 @@ checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 
 [[package]]
 name = "balaur_cfg"
-version = "0.2.0-alpha.1"
+version = "0.2.0"
 
 [[package]]
 name = "balaur_core"
-version = "0.2.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "balaur_cfg",
@@ -67,7 +67,7 @@ dependencies = [
 
 [[package]]
 name = "balaur_derive"
-version = "0.2.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -76,7 +76,7 @@ dependencies = [
 
 [[package]]
 name = "balaur_plugin"
-version = "0.2.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "balaur_core",
@@ -89,7 +89,7 @@ dependencies = [
 
 [[package]]
 name = "balaur_script"
-version = "0.2.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "serde",
@@ -238,7 +238,7 @@ dependencies = [
  "libc",
  "option-ext",
  "redox_users",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]

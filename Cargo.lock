@@ -805,7 +805,7 @@ dependencies = [
 
 [[package]]
 name = "balaur"
-version = "0.2.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "balaur_animation",
@@ -844,7 +844,7 @@ dependencies = [
 
 [[package]]
 name = "balaur_android"
-version = "0.2.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "balaur",
  "kiss3d",
@@ -853,7 +853,7 @@ dependencies = [
 
 [[package]]
 name = "balaur_animation"
-version = "0.2.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "balaur",
@@ -872,7 +872,7 @@ dependencies = [
 
 [[package]]
 name = "balaur_apple"
-version = "0.2.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "balaur_core",
@@ -894,7 +894,7 @@ dependencies = [
 
 [[package]]
 name = "balaur_asset"
-version = "0.2.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "balaur_core",
@@ -911,7 +911,7 @@ dependencies = [
 
 [[package]]
 name = "balaur_audio"
-version = "0.2.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "balaur_core",
@@ -931,7 +931,7 @@ dependencies = [
 
 [[package]]
 name = "balaur_bench"
-version = "0.2.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "balaur",
@@ -947,7 +947,7 @@ dependencies = [
 
 [[package]]
 name = "balaur_browser"
-version = "0.2.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "balaur",
@@ -964,7 +964,7 @@ dependencies = [
 
 [[package]]
 name = "balaur_bs"
-version = "0.2.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "icu_normalizer",
  "icu_properties",
@@ -987,11 +987,11 @@ dependencies = [
 
 [[package]]
 name = "balaur_cfg"
-version = "0.2.0-alpha.1"
+version = "0.2.0"
 
 [[package]]
 name = "balaur_cli"
-version = "0.2.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "balaur",
@@ -1027,7 +1027,7 @@ dependencies = [
 
 [[package]]
 name = "balaur_core"
-version = "0.2.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "balaur_cfg",
@@ -1066,7 +1066,7 @@ dependencies = [
 
 [[package]]
 name = "balaur_debug"
-version = "0.2.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "balaur_core",
@@ -1077,7 +1077,7 @@ dependencies = [
 
 [[package]]
 name = "balaur_derive"
-version = "0.2.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1086,7 +1086,7 @@ dependencies = [
 
 [[package]]
 name = "balaur_export"
-version = "0.2.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "balaur",
@@ -1119,7 +1119,7 @@ dependencies = [
 
 [[package]]
 name = "balaur_geometry"
-version = "0.2.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "balaur_core",
@@ -1137,7 +1137,7 @@ dependencies = [
 
 [[package]]
 name = "balaur_google"
-version = "0.2.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "balaur_core",
@@ -1153,7 +1153,7 @@ dependencies = [
 
 [[package]]
 name = "balaur_http"
-version = "0.2.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "balaur",
@@ -1174,7 +1174,7 @@ dependencies = [
 
 [[package]]
 name = "balaur_import"
-version = "0.2.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "balaur",
@@ -1192,7 +1192,7 @@ dependencies = [
 
 [[package]]
 name = "balaur_input"
-version = "0.2.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "balaur_core",
@@ -1210,7 +1210,7 @@ dependencies = [
 
 [[package]]
 name = "balaur_multiplayer"
-version = "0.2.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "balaur",
@@ -1229,7 +1229,7 @@ dependencies = [
 
 [[package]]
 name = "balaur_net"
-version = "0.2.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "balaur_core",
@@ -1242,7 +1242,7 @@ dependencies = [
 
 [[package]]
 name = "balaur_physics"
-version = "0.2.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "balaur",
@@ -1268,7 +1268,7 @@ dependencies = [
 
 [[package]]
 name = "balaur_platform"
-version = "0.2.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "balaur",
@@ -1294,7 +1294,7 @@ dependencies = [
 
 [[package]]
 name = "balaur_plugin"
-version = "0.2.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "balaur_core",
@@ -1309,7 +1309,7 @@ dependencies = [
 
 [[package]]
 name = "balaur_project"
-version = "0.2.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "balaur_cfg",
@@ -1326,7 +1326,7 @@ dependencies = [
 
 [[package]]
 name = "balaur_render"
-version = "0.2.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "aseprite-loader",
@@ -1370,7 +1370,7 @@ dependencies = [
 
 [[package]]
 name = "balaur_script"
-version = "0.2.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "serde",
@@ -1378,7 +1378,7 @@ dependencies = [
 
 [[package]]
 name = "balaur_script_bs"
-version = "0.2.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "balaur_bs",
@@ -1392,7 +1392,7 @@ dependencies = [
 
 [[package]]
 name = "balaur_steam"
-version = "0.2.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "balaur_cfg",
@@ -1408,7 +1408,7 @@ dependencies = [
 
 [[package]]
 name = "balaur_testkit"
-version = "0.2.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "balaur",
  "balaur_core",
@@ -1417,7 +1417,7 @@ dependencies = [
 
 [[package]]
 name = "balaur_text"
-version = "0.2.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "balaur_core",
@@ -1441,7 +1441,7 @@ dependencies = [
 
 [[package]]
 name = "balaur_ui"
-version = "0.2.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "arboard",
@@ -1469,7 +1469,7 @@ dependencies = [
 
 [[package]]
 name = "balaur_websocket"
-version = "0.2.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "balaur",
@@ -1497,7 +1497,7 @@ dependencies = [
 
 [[package]]
 name = "balaur_webtransport"
-version = "0.2.0-alpha.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "balaur_core",
