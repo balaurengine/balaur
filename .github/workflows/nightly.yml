@@ -40,7 +40,8 @@ jobs:
           key: monkey-memory-${{ matrix.example }}-${{ github.run_id }}
           restore-keys: monkey-memory-${{ matrix.example }}-
       - name: Monkey
-        run: scripts/monkey.sh ${{ matrix.example }}
+        # monkey.sh runs a copy of the binary, away from the editor project beside it.
+        run: BALAUR_EDITOR="$PWD/editor" scripts/monkey.sh ${{ matrix.example }}
       - name: Keep what it pressed
         if: ${{ !cancelled() }}
         uses: actions/cache/save@v6
