@@ -21,8 +21,8 @@ pub(crate) fn covered() -> [f32; 3] {
 }
 
 /// Carry out what a `drags_window` widget heard this pass.
-pub(crate) fn answer(gesture: balaur_ui::WindowGesture) {
-    imp::answer(gesture);
+pub(crate) fn answer(window: &kiss3d::window::Window, gesture: balaur_ui::WindowGesture) {
+    imp::answer(window, gesture);
 }
 
 /// The app's own window, the one winit draws in.
@@ -130,15 +130,15 @@ mod imp {
         [height, from_left, from_right].map(|points| (points * scale) as f32)
     }
 
-    pub(super) fn answer(gesture: WindowGesture) {
-        let Some((mtm, window)) = window() else {
+    pub(super) fn answer(window: &kiss3d::window::Window, gesture: WindowGesture) {
+        let Some((mtm, ns_window)) = self::window() else {
             return;
         };
         match gesture {
             // AppKit moves the window itself until the button comes up.
             WindowGesture::Drag => {
                 if let Some(event) = NSApplication::sharedApplication(mtm).currentEvent() {
-                    window.performWindowDragWithEvent(&event);
+                    ns_window.performWindowDragWithEvent(&event);
                 }
             }
             WindowGesture::DoubleClick => {
@@ -148,8 +148,14 @@ mod imp {
                     .map(|action| action.to_string());
                 match action.as_deref() {
                     Some(NOTHING) => {}
-                    Some(MINIMIZE) => window.performMiniaturize(None),
-                    _ => window.performZoom(None),
+                    Some(MINIMIZE) => ns_window.performMiniaturize(None),
+                    // A fullscreen window has nothing to zoom to.
+                    _ if window.is_fullscreen() => {}
+                    // Through kiss3d, which zooms inside a turn of winit's
+                    // loop: AppKit resizes the view before the zoom returns,
+                    // and a resize winit hears between turns it drops,
+                    // leaving the frame stretched over the bigger window.
+                    _ => window.set_maximized(!window.is_maximized()),
                 }
             }
         }
@@ -167,5 +173,5 @@ mod imp {
         [0.0; 3]
     }
 
-    pub(super) const fn answer(_: WindowGesture) {}
+    pub(super) const fn answer(_: &kiss3d::window::Window, _: WindowGesture) {}
 }

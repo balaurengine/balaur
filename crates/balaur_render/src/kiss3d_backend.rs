@@ -376,7 +376,7 @@ impl Frontend {
             });
         }
         if let Some(gesture) = balaur_ui::take_window_gesture(&app.engine) {
-            crate::titlebar::answer(gesture);
+            crate::titlebar::answer(window, gesture);
         }
         crate::access::answer_reader(&app.engine, window);
         // The on-screen keyboard follows a field being typed into, never a

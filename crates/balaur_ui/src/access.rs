@@ -145,6 +145,10 @@ pub(crate) fn written(
     let tree = &mut *tree;
     tree.focus = focused;
     tree.sent.retain(|id, _| built.contains_key(id));
+    // A frame can run several passes before its update is taken. A node an
+    // earlier one built and this one did not is gone: handed over, it would
+    // reach the reader with no parent listing it.
+    tree.changed.retain(|id, _| built.contains_key(id));
     for (id, node) in built {
         if tree.sent.get(&id) != Some(&node) {
             tree.sent.insert(id, node.clone());

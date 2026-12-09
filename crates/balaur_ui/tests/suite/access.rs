@@ -214,6 +214,65 @@ fn the_last_widget_going_empties_the_tree() {
     assert!(node.children().is_empty());
 }
 
+// AccessKit drops a node no parent lists but keeps the children it named,
+// whose parent is then missing: a reader's next look at one of them panics.
+// A frame of several passes builds the tree once a pass, and only the last
+// one's nodes may be handed over.
+#[test]
+fn a_node_an_earlier_pass_of_the_frame_built_is_not_handed_over() {
+    let (_dir, app) = app();
+    let column = add_widget(
+        &app,
+        &toml::toml! { kind = "column" x = 0.0 y = 0.0 }.into(),
+    );
+    let label = toml::toml! { kind = "label" text = "Score" };
+    let kept = add_child_widget(&app, column, "Kept", &label.clone().into());
+    let ticked = add_child_widget(
+        &app,
+        column,
+        "Ticked",
+        &toml::toml! { kind = "checkbox" text = "Sound" widget_check = { checked = true } }.into(),
+    );
+    balaur_ui::enable_access(&app.engine);
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let update = balaur_ui::take_access_update(&app.engine).expect("a first update");
+    let root = update.tree.expect("the tree's description").root;
+    let mut held: std::collections::BTreeMap<NodeId, Vec<NodeId>> = update
+        .nodes
+        .iter()
+        .map(|(at, node)| (*at, node.children().to_vec()))
+        .collect();
+
+    // One pass adds a node and changes another; a second, in the same frame,
+    // takes both away.
+    let late = add_child_widget(&app, column, "Late", &label.into());
+    let off = toml::toml! { checked = false };
+    balaur::components::patch(&app.engine, ticked, "widget_check", &off.into()).unwrap();
+    pass(&app, &ctx, vec![]);
+    balaur_core::scene::free_node(&app.engine, late);
+    balaur_core::scene::free_node(&app.engine, ticked);
+    pass(&app, &ctx, vec![]);
+
+    let update = balaur_ui::take_access_update(&app.engine).expect("the column changed");
+    let carried: Vec<NodeId> = update.nodes.iter().map(|(at, _)| *at).collect();
+    assert!(!carried.contains(&id(late)), "never drawn by the frame's last pass");
+    assert!(!carried.contains(&id(ticked)), "gone by the frame's last pass");
+    for (at, node) in &update.nodes {
+        held.insert(*at, node.children().to_vec());
+    }
+    let mut reached = vec![root];
+    let mut at = 0;
+    while let Some(one) = reached.get(at).copied() {
+        reached.extend(held.get(&one).into_iter().flatten());
+        at += 1;
+    }
+    for one in &carried {
+        assert!(reached.contains(one), "{one:?} hangs from the root");
+    }
+    assert!(reached.contains(&id(kept)));
+}
+
 #[test]
 fn nothing_is_built_until_a_reader_asks() {
     let (_dir, app) = app();

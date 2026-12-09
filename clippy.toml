@@ -9,6 +9,16 @@ disallowed-methods = [
     { path = "std::time::Instant::now", reason = "wall-clock time in simulation makes a run unreproducible; simulation reads Engine::tick or DEFAULT_FIXED_DT" },
     { path = "std::time::SystemTime::now", reason = "wall-clock time in simulation makes a run unreproducible; simulation reads Engine::tick or DEFAULT_FIXED_DT" },
     { path = "rand::random", reason = "entropy in simulation desyncs a replay; the seeded `random` module is the simulation's only source of randomness" },
+    # A Mac window resized from the frame: AppKit resizes it before the call
+    # returns, winit drops the resize it hears between turns of its loop, and
+    # the surface keeps its old size, stretched over the new one. Absent from
+    # a build without AppKit, hence allow-invalid.
+    { path = "objc2_app_kit::NSWindow::performZoom", reason = "winit drops the resize: use kiss3d's Window::set_maximized, which zooms inside a turn of winit's loop", allow-invalid = true },
+    { path = "objc2_app_kit::NSWindow::zoom", reason = "winit drops the resize: use kiss3d's Window::set_maximized, which zooms inside a turn of winit's loop", allow-invalid = true },
+    { path = "objc2_app_kit::NSWindow::toggleFullScreen", reason = "winit drops the resize: use kiss3d's Window::set_fullscreen, which runs inside a turn of winit's loop", allow-invalid = true },
+    { path = "objc2_app_kit::NSWindow::setFrame_display", reason = "winit drops the resize: change the window's size through kiss3d's Window, inside a turn of winit's loop", allow-invalid = true },
+    { path = "objc2_app_kit::NSWindow::setFrame_display_animate", reason = "winit drops the resize: change the window's size through kiss3d's Window, inside a turn of winit's loop", allow-invalid = true },
+    { path = "objc2_app_kit::NSWindow::setContentSize", reason = "winit drops the resize: change the window's size through kiss3d's Window, inside a turn of winit's loop", allow-invalid = true },
 ]
 
 # Iterating either leaks hash order into behaviour. scripts/house_lints.py
