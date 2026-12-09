@@ -62,7 +62,7 @@ public final class TextInput {
                 field.composing = false;
                 keyboard.restartInput(field);
             }
-            keyboard.showSoftInput(field, InputMethodManager.SHOW_IMPLICIT);
+            keyboard.showSoftInput(field, 0);
         });
     }
 
