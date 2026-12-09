@@ -224,7 +224,12 @@ impl BsHost {
             let paths: Vec<&PathBuf> = event
                 .paths
                 .iter()
-                .filter(|path| !kept(out, &mut resolved, path))
+                // A folder a script asked to follow is heard even where the
+                // run's own data is kept out: the editor follows its recordings.
+                .filter(|path| {
+                    asides.iter().any(|aside| path.starts_with(&aside.at))
+                        || !kept(out, &mut resolved, path)
+                })
                 .collect();
             if paths.is_empty() && !event.need_rescan() {
                 continue;
