@@ -153,8 +153,7 @@ mod imp {
                     _ if window.is_fullscreen() => {}
                     // Through kiss3d, which zooms inside a turn of winit's
                     // loop: AppKit resizes the view before the zoom returns,
-                    // and a resize winit hears between turns it drops,
-                    // leaving the frame stretched over the bigger window.
+                    // and winit drops the events it hears between turns.
                     _ => window.set_maximized(!window.is_maximized()),
                 }
             }

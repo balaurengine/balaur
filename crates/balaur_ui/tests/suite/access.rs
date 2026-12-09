@@ -214,10 +214,8 @@ fn the_last_widget_going_empties_the_tree() {
     assert!(node.children().is_empty());
 }
 
-// AccessKit drops a node no parent lists but keeps the children it named,
-// whose parent is then missing: a reader's next look at one of them panics.
-// A frame of several passes builds the tree once a pass, and only the last
-// one's nodes may be handed over.
+// AccessKit drops a node no parent lists and keeps its children, which then
+// panic a reader: a frame of several passes hands over only its last pass's.
 #[test]
 fn a_node_an_earlier_pass_of_the_frame_built_is_not_handed_over() {
     let (_dir, app) = app();
