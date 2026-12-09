@@ -482,7 +482,7 @@ pub fn run_windowed(app: App, title: &str) -> anyhow::Result<()> {
     reason = "the loop driver measures a frame; what it feeds systems is fixed_dt"
 )]
 pub async fn run_windowed_async(
-    mut app: App,
+    app: App,
     title: &str,
     canvas_id: Option<&str>,
 ) -> anyhow::Result<()> {
@@ -497,7 +497,7 @@ pub async fn run_windowed_async(
     let window_settings = balaur_core::project::WindowSettings::of(&app.engine);
     let canvas_id = canvas_id.unwrap_or("canvas");
     let mut window = pacing::open_window(&app, title, canvas_id, &window_settings).await;
-    let mut f = Frontend::new(&window_settings);
+    let f = Frontend::new(&window_settings);
     // `[window] max_fps`: vsync already paces a display running at the tick
     // rate, and this is what caps the loop where it does not.
     let budget = app.frame_budget();
@@ -512,13 +512,21 @@ pub async fn run_windowed_async(
     if low_processor {
         crate::hidden_tab::wake_on_input(canvas_id);
     }
-    let mut last = Instant::now();
-    // Whether the page has been told the first frame is drawn.
-    #[cfg(target_family = "wasm")]
-    let mut announced = false;
-    loop {
+    let mut running = Running {
+        app,
+        f,
+        budget,
+        last: Instant::now(),
+        open: true,
+        #[cfg(target_family = "wasm")]
+        announced: false,
+    };
+    while running.open {
         if low_processor {
-            pacing::sleep_until_owed(&app, &mut window).await;
+            pacing::sleep_until_owed(&mut running, &mut window).await;
+        } else {
+            #[cfg(not(any(target_family = "wasm", target_os = "ios")))]
+            running.pump(&mut window, Some(std::time::Duration::ZERO));
         }
         // A hidden tab gets no animation frame, so `render` would never
         // return, and no timer stands in for one: the loop waits for the tab
@@ -526,26 +534,57 @@ pub async fn run_windowed_async(
         #[cfg(target_family = "wasm")]
         if crate::hidden_tab::is_hidden() {
             crate::hidden_tab::until_visible().await;
-            last = Instant::now();
+            running.last = Instant::now();
             continue;
         }
+        // A frame drawn inside the pump may have closed the window.
+        if running.open {
+            running.open = running.frame(&mut window).await;
+        }
+    }
+    Ok(())
+}
+
+/// What the windowed loop carries from one frame to the next.
+struct Running {
+    app: App,
+    f: Frontend,
+    /// `[window] max_fps` as a frame's length.
+    budget: Option<std::time::Duration>,
+    /// When the last frame started.
+    last: Instant,
+    /// Whether the window is open and the app has not quit.
+    open: bool,
+    /// Whether the page has been told the first frame is drawn.
+    #[cfg(target_family = "wasm")]
+    announced: bool,
+}
+
+impl Running {
+    /// One frame: step, draw, pace. Answers whether to keep going.
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "the loop driver measures a frame; what it feeds systems is fixed_dt"
+    )]
+    async fn frame(&mut self, window: &mut Window) -> bool {
         let now = Instant::now();
-        let dt = (now - last).as_secs_f32().min(0.1);
-        last = now;
+        let dt = (now - self.last).as_secs_f32().min(0.1);
+        self.last = now;
+        let (app, f) = (&mut self.app, &mut self.f);
         // Step before the draw: the pass a step opens is what the draw right
         // after it presents, and the other way round every frame is one late.
-        if !f.step(&mut app, &mut window, dt) {
-            break;
+        if !f.step(app, window, dt) {
+            return false;
         }
         f.views
-            .render(&app, &mut window, &mut f.scene_2d, &mut f.shadows)
+            .render(app, window, &mut f.scene_2d, &mut f.shadows)
             .await;
         // The 2D pass is a full-screen load and store of the film whether or
         // not anything draws into it, and the renderer skips it for a scene
         // that is not there or that only views draw.
-        let draws_2d = !f.scene_2d.data().children().is_empty() && !views_only(&app);
-        f.shadows_for_window(&window, draws_2d).await;
-        screenshot::keep_if_due(&app, &mut window, f.frame);
+        let draws_2d = !f.scene_2d.data().children().is_empty() && !views_only(app);
+        f.shadows_for_window(window, draws_2d).await;
+        screenshot::keep_if_due(app, window, f.frame);
         let open = window
             .render_chains(
                 Some(&mut f.scene),
@@ -558,22 +597,35 @@ pub async fn run_windowed_async(
             )
             .await;
         if !open {
-            break;
+            return false;
         }
         balaur_core::frame_stats::note(&app.engine, now.elapsed());
         #[cfg(target_family = "wasm")]
-        if !announced {
-            announced = true;
+        if !self.announced {
+            self.announced = true;
             crate::hidden_tab::announce_ready();
         }
         boot_cost::note_drawn(f.frame);
-        f.shoot(&app, &mut window);
+        f.shoot(app, window);
         if app.engine.quit_requested() {
-            break;
+            return false;
         }
-        pacing::cap_frame_rate(budget, last);
+        pacing::cap_frame_rate(self.budget, self.last);
+        true
     }
-    Ok(())
+
+    /// Pump the window system, waiting up to `timeout`. A drag on the
+    /// window's edge holds the pump until the button comes up, and the frames
+    /// meanwhile are drawn from inside it. Answers whether anything arrived.
+    #[cfg(not(target_family = "wasm"))]
+    fn pump(&mut self, window: &mut Window, timeout: Option<std::time::Duration>) -> bool {
+        window.wait_events_drawing(timeout, &mut |window| {
+            if self.open {
+                // Boxed: a frame's future is too large for a stack this deep.
+                self.open = pollster::block_on(Box::pin(self.frame(window)));
+            }
+        })
+    }
 }
 
 /// Run the app against a hidden window: real GPU rendering, no OS window.

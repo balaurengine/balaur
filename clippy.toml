@@ -17,6 +17,7 @@ disallowed-methods = [
     { path = "objc2_app_kit::NSWindow::setFrame_display", reason = "winit drops the events this raises: change the window's size through kiss3d's Window, inside a turn of winit's loop", allow-invalid = true },
     { path = "objc2_app_kit::NSWindow::setFrame_display_animate", reason = "winit drops the events this raises: change the window's size through kiss3d's Window, inside a turn of winit's loop", allow-invalid = true },
     { path = "objc2_app_kit::NSWindow::setContentSize", reason = "winit drops the events this raises: change the window's size through kiss3d's Window, inside a turn of winit's loop", allow-invalid = true },
+    { path = "kiss3d::window::Window::wait_events", reason = "a drag on the window's edge holds this pump and nothing draws until it ends: pump through Window::wait_events_drawing", allow-invalid = true },
 ]
 
 # Iterating either leaks hash order into behaviour. scripts/house_lints.py

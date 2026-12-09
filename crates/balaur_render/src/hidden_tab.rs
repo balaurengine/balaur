@@ -120,6 +120,7 @@ pub(crate) async fn until_visible() {
 
 /// One wait of a `low_processor` tab whose next repaint is `due` from now:
 /// true when a frame is owed already, else once the wait has ended.
+#[allow(clippy::disallowed_methods, reason = "a browser's poll holds no drag")]
 pub(crate) async fn rest(
     window: &mut kiss3d::window::Window,
     due: Option<std::time::Duration>,

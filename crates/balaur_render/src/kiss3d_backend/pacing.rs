@@ -5,7 +5,7 @@ use balaur_core::App;
 use balaur_core::time::Instant;
 use kiss3d::prelude::*;
 
-use super::{boot_cost, present};
+use super::{Running, boot_cost, present};
 use crate::WindowConfig;
 
 /// The window `[window]` asks for, on `canvas_id` in a browser, set up as the
@@ -46,6 +46,11 @@ pub(super) async fn open_window(
         });
     }
     window.set_ime_allowed(true);
+    // The loop pumps before each frame instead, where a drag on the window's
+    // edge can draw (`Running::pump`): one a poll inside a frame started
+    // would draw nothing until the button came up.
+    #[cfg(not(any(target_family = "wasm", target_os = "ios")))]
+    window.set_polls_in_render(false);
     window
 }
 
@@ -58,43 +63,44 @@ pub(super) async fn open_window(
     not(target_family = "wasm"),
     allow(clippy::unused_async, reason = "only a tab's wait is awaited")
 )]
-pub(super) async fn sleep_until_owed(app: &App, window: &mut Window) {
+pub(super) async fn sleep_until_owed(running: &mut Running, window: &mut Window) {
     // A frame run for a reason of its own: the step after it counts what it started.
-    let owed = || balaur_core::rest::disturb(&app.engine);
+    let owed = |app: &App| balaur_core::rest::disturb(&app.engine);
     let repaint = loop {
+        let engine = &running.app.engine;
         let next = if balaur_core::wake::take() || window.has_unread_ui_input() {
             balaur_ui::NextFrame::Now
         } else {
-            balaur_ui::next_frame(&app.engine, window.egui_context())
+            balaur_ui::next_frame(engine, window.egui_context())
         };
         let wait = match next {
             balaur_ui::NextFrame::Now => break true,
             // Simulated time moves only on frames, so a timer counting is owed them.
-            balaur_ui::NextFrame::Sleep(_) if balaur_core::rest::busy(&app.engine) => break false,
+            balaur_ui::NextFrame::Sleep(_) if balaur_core::rest::busy(engine) => break false,
             balaur_ui::NextFrame::Sleep(wait) => wait,
         };
         #[cfg(target_family = "wasm")]
         if crate::hidden_tab::rest(window, wait).await {
-            return owed();
+            return owed(&running.app);
         }
         #[cfg(not(target_family = "wasm"))]
-        if window.wait_events(wait) {
+        if running.pump(window, wait) {
             // The frame about to run serves a wake that came with the input.
             balaur_core::wake::take();
-            return owed();
+            return owed(&running.app);
         }
     };
-    // The renderer last polled before drawing. Input that arrived during that
-    // draw belongs to the step about to run, even if a repaint already woke it.
+    // Input that arrived during the last draw belongs to the step about to
+    // run, even if a repaint already woke it.
     #[cfg(not(target_family = "wasm"))]
-    let repaint = if window.wait_events(Some(std::time::Duration::ZERO)) {
+    let repaint = if running.pump(window, Some(std::time::Duration::ZERO)) {
         balaur_core::wake::take();
         true
     } else {
         repaint
     };
     if repaint {
-        owed();
+        owed(&running.app);
     }
 }
 
