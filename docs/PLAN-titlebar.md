@@ -24,8 +24,9 @@ in the strip (`editor/scripts/titlebar.bs`).
 
 1. **Polyglot Pirates.** Done: the app's bars carry `safe_padding`, which
    puts a bar's content beside the window's buttons where it fits and under
-   the band where it does not, and `drags_window`; `balaur run --device mac`
-   and a `viewport`'s `device = "mac"` show it without a Mac build.
+   the band where it does not, a `fit` container in it giving way first down
+   to its last step, and `drags_window`; `balaur run --device mac` and a
+   `viewport`'s `device = "mac"` show it without a Mac build.
 2. **Windows.** The caption buttons drawn over the content, with the bar
    removed through `WM_NCCALCSIZE` and the buttons' rect from
    `DwmGetWindowAttribute(DWMWA_CAPTION_BUTTON_BOUNDS)`, read into the same

@@ -622,7 +622,11 @@ pub(crate) fn keep_clear(
             let held_now = kept.safe.turned(flip);
             // The width its content has to spare without safe padding: a
             // stated width grew by what it holds, a stretched one did not.
+            // A `fit` container in it gives way first, down to its last step.
             let spare = || {
+                let Some(gives) = fits_give(arena, index, rects) else {
+                    return f32::INFINITY;
+                };
                 let at = crate::widget::arena::theme_at(eng, arena, index, theme);
                 let look = crate::widget::arena::look_of(arena, index, &at);
                 let grew = crate::widget::arrange::size_of(widget, &look.style).x > 0.0
@@ -633,7 +637,7 @@ pub(crate) fn keep_clear(
                     } else {
                         0.0
                     };
-                across - content_width(arena, index, rects, theme, measure)
+                across - content_width(arena, index, rects, theme, measure) + gives
             };
             let want = cover.padding(rect, edges, spare, held_now).turned(flip);
             let old = kept.safe;
@@ -706,6 +710,30 @@ fn content_width(
     } else {
         pad + widest
     }
+}
+
+/// How much narrower the outermost `fit` containers shown in the box at `index`
+/// can get: `None` while one has a step not yet measured.
+fn fits_give(arena: &[Placed], index: usize, rects: &Rects) -> Option<f32> {
+    let mut total = 0.0;
+    let mut stack = vec![index];
+    while let Some(at) = stack.pop() {
+        if !rects.get(&at).is_some_and(|rect| rect.width() > 0.0) {
+            continue;
+        }
+        let placed = &arena[at];
+        let fits = placed
+            .look
+            .borrow()
+            .resting_style()
+            .is_some_and(|style| !fit_list(&placed.widget, &style).is_empty());
+        if fits {
+            total += crate::widget::class_words::gives(placed.entity.to_bits().get())?;
+            continue;
+        }
+        stack.extend(&placed.children);
+    }
+    Some(total)
 }
 
 /// What one leaf needs, asked of the fonts rather than of last frame's draw.

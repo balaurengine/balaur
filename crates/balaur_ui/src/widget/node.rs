@@ -161,6 +161,9 @@ pub struct WidgetFields {
     pub hide_wider: f32,
     pub hide_shorter: f32,
     pub hide_taller: f32,
+    /// Neither laid out nor drawn: what a class table says where a word
+    /// takes the widget away (a `fit` step giving it up).
+    pub hidden: bool,
     pub min_width: f32,
     pub min_height: f32,
     /// How wide a grab the seams between this container's children get, in

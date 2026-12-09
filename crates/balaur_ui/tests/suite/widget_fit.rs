@@ -362,3 +362,146 @@ fn a_fit_row_settles_every_step_before_its_frame_draws() {
         rect(boxes[2])
     );
 }
+
+// A step can take a widget away whole: its class table's `hidden`, as the
+// site's `fit-name:hidden`. The first box goes at the last step, so the
+// boxes after it start the row.
+#[test]
+fn a_fit_step_takes_away_a_widget_its_class_table_hides() {
+    let (_dir, app) = app_with(BOXES);
+    let page = add_widget(
+        &app,
+        &toml::toml! {
+            kind = "column" theme = "themes/t.toml" x = 0.0 y = 0.0 width = 100.0 height = 100.0
+            padding = 0.0
+        }
+        .into(),
+    );
+    let row = add_child_widget(
+        &app,
+        page,
+        "bar",
+        &toml::toml! {
+            kind = "row" role = "bar" width_percent = 100.0 padding = 0.0
+            widget_layout = { gap = [0.0, 0.0], align_items = "start" }
+        }
+        .into(),
+    );
+    add_child_widget(
+        &app,
+        row,
+        "away",
+        &toml::toml! { kind = "label" text = "" role = "x" wf_two = { hidden = true } }.into(),
+    );
+    let boxes: Vec<Entity> = (0..3)
+        .map(|i| {
+            add_child_widget(
+                &app,
+                row,
+                &format!("b{i}"),
+                &toml::toml! { kind = "label" text = "" role = "x" }.into(),
+            )
+        })
+        .collect();
+    let ctx = egui::Context::default();
+    settled(&app, &ctx);
+    // 400, then 240 with the first word; 90 with the second, the first box gone.
+    assert!(close(rect(boxes[0]).width(), 30.0), "{:?}", rect(boxes[0]));
+    assert!(
+        close(rect(boxes[0]).min.x, rect(row).min.x),
+        "the hidden box kept its place: {:?} in {:?}",
+        rect(boxes[0]),
+        rect(row)
+    );
+
+    // Room for all of it: the word goes, and the widget with it comes back.
+    let wider = toml::toml! { width = 500.0 };
+    balaur::components::patch(&app.engine, page, "widget", &wider.into()).unwrap();
+    settled(&app, &ctx);
+    assert!(
+        close(rect(boxes[0]).min.x, rect(row).min.x + 100.0),
+        "the box back before it: {:?} in {:?}",
+        rect(boxes[0]),
+        rect(row)
+    );
+}
+
+/// The 640 by 480 the passes draw in, at a scale of one, under a Mac's
+/// see-through title bar 52 tall whose buttons reach 92 in from the left.
+fn under_title_bar(app: &App) {
+    balaur_core::facts::update_device(
+        &app.engine,
+        |facts: &mut balaur_core::facts::DeviceFacts| {
+            facts.screen_size = [640.0, 480.0];
+            facts.ui_scale = 1.0;
+            facts.safe_area = [0.0, 52.0, 0.0, 0.0];
+            facts.titlebar = [52.0, 92.0, 0.0];
+        },
+    );
+}
+
+/// A bar of role `bar` across a root `width` wide at the window's corner
+/// that keeps nothing clear itself, the bar keeping clear of the title bar,
+/// holding the three boxes of `BOXES`.
+fn title_bar_row(app: &App, width: f64) -> (Entity, Vec<Entity>) {
+    let shell = add_widget(
+        app,
+        &toml::toml! {
+            kind = "column" theme = "themes/t.toml" x = 0.0 y = 0.0 width = width height = 480.0
+            safe_area = [] padding = 0.0 widget_layout = { align_items = "stretch" }
+        }
+        .into(),
+    );
+    let bar = add_child_widget(
+        app,
+        shell,
+        "bar",
+        &toml::toml! {
+            kind = "row" role = "bar" height = 52.0 padding = 0.0 safe_padding = ["left", "top"]
+            widget_layout = { gap = [0.0, 0.0], align_items = "start" }
+        }
+        .into(),
+    );
+    let boxes = (0..3)
+        .map(|i| {
+            add_child_widget(
+                app,
+                bar,
+                &format!("b{i}"),
+                &toml::toml! { kind = "label" text = "" role = "x" }.into(),
+            )
+        })
+        .collect();
+    (bar, boxes)
+}
+
+// Beside a Mac window's buttons a fit gives way first (300: its first word);
+// where not even its last step fits (150), the bar goes below them.
+#[test]
+fn a_fit_bar_gives_way_beside_the_window_s_buttons_before_it_drops_below_them() {
+    let (_dir, app) = app_with(BOXES);
+    let (bar, boxes) = title_bar_row(&app, 300.0);
+    under_title_bar(&app);
+    let ctx = egui::Context::default();
+    settled(&app, &ctx);
+    let first = rect(boxes[0]);
+    assert!(close(first.width(), 60.0), "the first word: {first:?}");
+    assert!(
+        first.min.y < 52.0 && first.min.x >= 92.0 - 0.5,
+        "the boxes left the buttons' side: {first:?}"
+    );
+    assert!(close(rect(bar).height(), 52.0), "{:?}", rect(bar));
+
+    let (_dir, app) = app_with(BOXES);
+    let (bar, boxes) = title_bar_row(&app, 150.0);
+    under_title_bar(&app);
+    let ctx = egui::Context::default();
+    settled(&app, &ctx);
+    let first = rect(boxes[0]);
+    assert!(close(first.width(), 30.0), "the last word: {first:?}");
+    assert!(
+        first.min.y >= 52.0 - 0.5,
+        "beside buttons it cannot fit beside: {first:?}"
+    );
+    assert!(close(rect(bar).height(), 104.0), "{:?}", rect(bar));
+}

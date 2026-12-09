@@ -594,6 +594,7 @@ pub(crate) mod keys {
     pub(crate) const HIDE_WIDER: &str = "hide_wider";
     pub(crate) const HIDE_SHORTER: &str = "hide_shorter";
     pub(crate) const HIDE_TALLER: &str = "hide_taller";
+    pub(crate) const HIDDEN: &str = "hidden";
     pub(crate) const MIN_HEIGHT: &str = "min_height";
     pub(crate) const MIN_WIDTH: &str = "min_width";
     pub(crate) const OPEN: &str = "open";

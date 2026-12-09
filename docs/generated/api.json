@@ -16084,6 +16084,7 @@
       "hide_wider",
       "hide_shorter",
       "hide_taller",
+      "hidden",
       "padding",
       "border",
       "theme",
@@ -26266,6 +26267,12 @@
         "min": 0.0,
         "type": "float"
       },
+      "hidden": {
+        "default": false,
+        "description": "Neither laid out nor drawn, as HTML's `hidden`: what a class table says where a word takes the widget away, such as the step of a container's `fit` that gives it up (`[nodes.widget.<word>] hidden = true`)",
+        "group": "placement",
+        "type": "bool"
+      },
       "hide_narrower": {
         "default": 0.0,
         "description": "Not drawn while the room is narrower than this many design pixels. The room is the nearest container that states a size or grows, and the screen for a root: a minimum in numbers, where the class words are not fine enough. Zero is no line",
@@ -26482,7 +26489,7 @@
       },
       "safe_padding": {
         "default": [],
-        "description": "The edges where this widget's box reaches under what a notch, a status bar, a home bar or a Mac window's buttons cover, and its content is padded clear of it, as CSS's `padding: env(safe-area-inset-top)`: a bar's colour runs to the edge of the display with its buttons in the safe area. The padding is only what covers the box where it stands, so a bar beside a sidebar keeps none on the sidebar's side, and a stated size grows by it. Under a Mac's see-through title bar a box as tall as the bar keeps its content beside the window's buttons where it fits, and below the bar where it does not. Under a root that keeps clear itself (`safe_area`) nothing is covered, and a scroll or a stack pads what it holds, which scrolls under the inset and comes to rest clear of it",
+        "description": "The edges where this widget's box reaches under what a notch, a status bar, a home bar or a Mac window's buttons cover, and its content is padded clear of it, as CSS's `padding: env(safe-area-inset-top)`: a bar's colour runs to the edge of the display with its buttons in the safe area. The padding is only what covers the box where it stands, so a bar beside a sidebar keeps none on the sidebar's side, and a stated size grows by it. Under a Mac's see-through title bar a box as tall as the bar keeps its content beside the window's buttons where it fits, a `fit` container in it giving way first, down to its last step, and below the bar where it does not. Under a root that keeps clear itself (`safe_area`) nothing is covered, and a scroll or a stack pads what it holds, which scrolls under the inset and comes to rest clear of it",
         "group": "placement",
         "options": [
           "left",

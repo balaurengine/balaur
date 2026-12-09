@@ -437,6 +437,7 @@ cache_fields! {
         k::HIDE_WIDER => widget.hide_wider = asked.hide_wider;
         k::HIDE_SHORTER => widget.hide_shorter = asked.hide_shorter;
         k::HIDE_TALLER => widget.hide_taller = asked.hide_taller;
+        k::HIDDEN => widget.hidden = asked.hidden;
         k::PADDING => widget.padding = asked.padding.0;
         k::BORDER => widget.layout.border = asked.border.map(Bits::of);
         k::THEME => widget.theme = asked.theme.clone();

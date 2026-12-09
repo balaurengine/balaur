@@ -281,6 +281,22 @@ pub(crate) fn settle(bits: u64, list: &[&'static str], room: f32, need: f32) -> 
     })
 }
 
+/// How much narrower the fit container at `bits` can get than it is at the
+/// step in force: what that step needs less the least a later step was
+/// measured at. `None` while a later step has not been measured, or the
+/// container has settled none: it may give up all it holds.
+pub(crate) fn gives(bits: u64) -> Option<f32> {
+    FITS.with(|fits| {
+        let fits = fits.borrow();
+        let fit = fits.get(&bits)?;
+        let now = fit.needs[fit.step]?;
+        fit.needs[fit.step + 1..]
+            .iter()
+            .try_fold(now, |least, need| need.map(|n| least.min(n)))
+            .map(|least| now - least)
+    })
+}
+
 /// Forget the container at `bits`, gone or no longer fitting.
 pub(crate) fn forget(bits: u64) {
     let had = FITS.with(|fits| fits.borrow_mut().remove(&bits));
@@ -337,6 +353,23 @@ mod tests {
         // Narrower again: past the steps known not to fit at once.
         assert!(settle(bits, &list, 200.0, 300.0));
         assert_eq!(fit_words(bits), ["one", "two"]);
+        forget(bits);
+    }
+
+    #[test]
+    fn what_a_fit_gives_is_unknown_until_every_later_step_is_measured() {
+        let bits = 0xF1F0_0003;
+        let list: Vec<&'static str> = vec!["one", "two"];
+        assert_eq!(gives(bits), None, "never settled");
+        assert!(!settle(bits, &list, 400.0, 300.0), "it fits");
+        assert_eq!(gives(bits), None, "no later step measured");
+        assert!(settle(bits, &list, 200.0, 300.0));
+        assert!(settle(bits, &list, 200.0, 250.0));
+        assert!(!settle(bits, &list, 200.0, 180.0), "the last fits");
+        assert_eq!(gives(bits), Some(0.0), "the last step gives nothing");
+        // Wider: back to none, which can give way to the last step's 180.
+        assert!(settle(bits, &list, 320.0, 180.0));
+        assert_eq!(gives(bits), Some(120.0));
         forget(bits);
     }
 

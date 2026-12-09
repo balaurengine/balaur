@@ -109,9 +109,13 @@ impl Looks {
     }
 }
 
-/// Whether the surface is on the side of every line the widget draws. A
-/// surface of nothing is a headless run, which draws everything as authored.
+/// Whether the surface is on the side of every line the widget draws, and no
+/// word in force hides it. A surface of nothing is a headless run, which
+/// draws everything as authored.
 fn fits(widget: &Widget, width: f32, height: f32) -> bool {
+    if widget.hidden {
+        return false;
+    }
     if width <= 0.0 || height <= 0.0 {
         return true;
     }
@@ -704,7 +708,8 @@ fn shown_by_tree(eng: &Engine, placed: &mut [Placed], fresh: bool, touched: &mut
 }
 
 fn has_lines(widget: &Widget) -> bool {
-    widget.hide_narrower > 0.0
+    widget.hidden
+        || widget.hide_narrower > 0.0
         || widget.hide_wider > 0.0
         || widget.hide_shorter > 0.0
         || widget.hide_taller > 0.0

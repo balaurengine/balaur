@@ -111,10 +111,11 @@ impl Cover {
     /// screen's left, top, right and bottom, on the `edges` its
     /// `safe_padding` names: only what reaches the box where it stands.
     /// `spare` says how much wider than its content the box is without safe
-    /// padding, asked only under a title bar, and `held` is the padding it
-    /// has now. Under a title bar a box as tall as the bar keeps its content
-    /// beside the window's buttons where it has that much to spare, and below
-    /// the bar where it does not.
+    /// padding, a `fit` container in it counted at its last step, asked only
+    /// under a title bar, and `held` is the padding it has now. Under a title
+    /// bar a box as tall as the bar keeps its content beside the window's
+    /// buttons where it has that much to spare, and below the bar where it
+    /// does not.
     pub(crate) fn padding(
         &self,
         rect: Rect,

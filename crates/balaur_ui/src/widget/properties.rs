@@ -394,7 +394,7 @@ pub(crate) struct WidgetProperties {
     /// The edges this root keeps clear of what a notch, a status bar or a home bar covers. A `fill` root's own colour still reaches the edge, and one with no children is a backdrop and reaches it whole
     #[property(flags, default = vec![Edge::new(w::LEFT), Edge::new(w::TOP), Edge::new(w::RIGHT), Edge::new(w::BOTTOM)], group = "placement")]
     pub(crate) safe_area: Vec<Edge>,
-    /// The edges where this widget's box reaches under what a notch, a status bar, a home bar or a Mac window's buttons cover, and its content is padded clear of it, as CSS's `padding: env(safe-area-inset-top)`: a bar's colour runs to the edge of the display with its buttons in the safe area. The padding is only what covers the box where it stands, so a bar beside a sidebar keeps none on the sidebar's side, and a stated size grows by it. Under a Mac's see-through title bar a box as tall as the bar keeps its content beside the window's buttons where it fits, and below the bar where it does not. Under a root that keeps clear itself (`safe_area`) nothing is covered, and a scroll or a stack pads what it holds, which scrolls under the inset and comes to rest clear of it
+    /// The edges where this widget's box reaches under what a notch, a status bar, a home bar or a Mac window's buttons cover, and its content is padded clear of it, as CSS's `padding: env(safe-area-inset-top)`: a bar's colour runs to the edge of the display with its buttons in the safe area. The padding is only what covers the box where it stands, so a bar beside a sidebar keeps none on the sidebar's side, and a stated size grows by it. Under a Mac's see-through title bar a box as tall as the bar keeps its content beside the window's buttons where it fits, a `fit` container in it giving way first, down to its last step, and below the bar where it does not. Under a root that keeps clear itself (`safe_area`) nothing is covered, and a scroll or a stack pads what it holds, which scrolls under the inset and comes to rest clear of it
     #[property(flags, group = "placement")]
     pub(crate) safe_padding: Vec<Edge>,
     /// On a `viewport`, the device what sits in it is previewed as: what sits in it keeps clear of that device's notch, bars or window buttons as it would there, held the way the viewport is, and the device's shape is drawn over it
@@ -424,6 +424,9 @@ pub(crate) struct WidgetProperties {
     /// Not drawn while the room is this tall or taller, in design pixels. Zero is no line
     #[property(min = 0.0, group = "placement")]
     pub(crate) hide_taller: f32,
+    /// Neither laid out nor drawn, as HTML's `hidden`: what a class table says where a word takes the widget away, such as the step of a container's `fit` that gives it up (`[nodes.widget.<word>] hidden = true`)
+    #[property(group = "placement")]
+    pub(crate) hidden: bool,
     /// Space inside the widget's edge, in design pixels: one number for every side, or left, top, right and bottom. A container keeps it round its children, a `button` and a `label` round their text, and every other kind in its box. A side below zero takes the theme's (`padding_x` across and `padding_y` down, else `padding`), else 8 round a `panel`, 12 either side of a `button`'s or `menu`'s caption and 0 elsewhere; a stated zero is no space at all. On a `text_field`, `text_area` or `code` it is the margin round the text, where below zero takes egui's
     #[property(default = Sides([-1.0; 4]), group = "layout")]
     pub(crate) padding: Sides,
