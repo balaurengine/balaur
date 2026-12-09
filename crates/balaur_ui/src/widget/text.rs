@@ -3,7 +3,7 @@
 
 use egui::vec2;
 
-use crate::vocabulary::words as w;
+use crate::vocabulary::{tokens as t, words as w};
 use crate::widget::layer::{Edit, Painting};
 use crate::widget::node::Widget;
 use crate::widget::paint::Brush;
@@ -491,7 +491,7 @@ fn selecting(
     if from == to {
         return;
     }
-    let fill = ui.visuals().selection.bg_fill;
+    let fill = crate::theme::color(t::SELECTION);
     for quad in &shaped.quads {
         if quad.start >= from && quad.start < to {
             let box_ = quad

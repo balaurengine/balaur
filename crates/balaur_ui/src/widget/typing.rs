@@ -13,6 +13,7 @@ use balaur_text::edit::{Change, Clusters, Editing, Laid, Motion};
 use egui::{Color32, Key, Rect, Sense, Vec2, pos2, vec2};
 
 use crate::keyboard::{EnterKey, Input, Keyboard};
+use crate::vocabulary::tokens as t;
 use crate::widget::arrange::Pad;
 use crate::widget::code::{BracketPairs, Syntax};
 use crate::widget::paint::Brush;
@@ -602,7 +603,7 @@ impl Typing<'_> {
         };
         let text = Brush::clipped(ui, clip);
         if focused && !shown.selection.is_empty() {
-            let fill = ui.visuals().selection.bg_fill;
+            let fill = crate::theme::color(t::SELECTION);
             for at in typeset.clusters.selection(shown.selection.clone()) {
                 text.fill(at.translate(origin.to_vec2()), 0.0, fill);
             }

@@ -72,6 +72,11 @@ const MUTED_MIX: f64 = 0.30;
 const SUBTLE_MIX: f64 = 0.38;
 const FILL_HOVER_MIX: f64 = 0.15;
 const TINT_MIX: f64 = 0.12;
+/// Selected text's band: the least primary mixed into the panel, and how
+/// far it then stands from every ground text lies on, as a light page's
+/// browser highlight stands about 1.5 from white.
+const SELECTION_MIX: f64 = 0.40;
+const SELECTION_SHOWS: f64 = 1.25;
 const SYNTAX_MIX: f64 = 0.35;
 /// The lightness and most chroma an ink takes, dark and light.
 const INK_L_DARK: f64 = 0.73;
@@ -153,6 +158,37 @@ fn mix(a: Lab, b: Lab, t: f64) -> Lab {
         a: a.a + (b.a - a.a) * t,
         b: a.b + (b.b - a.b) * t,
     }
+}
+
+/// `own` mixed into `ground` up to `most`, and less while any of `inks`
+/// would stop reading on it.
+fn tint(ground: Lab, own: Lab, most: f64, inks: &[Lab]) -> Lab {
+    let mut amount = most;
+    while amount > 0.0
+        && inks
+            .iter()
+            .any(|&ink| contrast(ink, mix(ground, own, amount)) < AA)
+    {
+        amount -= 0.01;
+    }
+    mix(ground, own, amount.max(0.0))
+}
+
+/// The primary mixed into the panel from `SELECTION_MIX` on until the band
+/// shows on every one of `grounds`, and never so deep that `ink` stops
+/// reading on it.
+fn selection(panel: Lab, primary: Lab, ink: Lab, grounds: &[Lab]) -> Lab {
+    let band = |amount| mix(panel, primary, amount);
+    let shows = |amount| {
+        grounds
+            .iter()
+            .all(|&ground| contrast(band(amount), ground) >= SELECTION_SHOWS)
+    };
+    let mut amount = SELECTION_MIX;
+    while amount < 1.0 && !shows(amount) && contrast(ink, band(amount + 0.01)) >= AA {
+        amount += 0.01;
+    }
+    tint(panel, primary, amount, &[ink])
 }
 
 fn chroma(lab: Lab) -> f64 {
@@ -370,15 +406,15 @@ fn derive_colors(stated: &Table, stated_dark: Option<bool>, extra: &Extra<'_>) -
         work.put(&t::of(family, t::FILL_HOVER), mix(fill, fg, FILL_HOVER_MIX));
         // A tint light enough that the text and the family's own ink still
         // read on it.
-        let mut tint = TINT_MIX;
-        while tint > 0.0
-            && (contrast(fg, mix(panel, own, tint)) < AA
-                || contrast(text, mix(panel, own, tint)) < AA)
-        {
-            tint -= 0.01;
-        }
-        work.put(&t::of(family, t::BG), mix(panel, own, tint.max(0.0)));
+        work.put(
+            &t::of(family, t::BG),
+            tint(panel, own, TINT_MIX, &[fg, text]),
+        );
     }
+    // Selected text's band, CSS's `::selection`.
+    let primary = work.at(t::PRIMARY);
+    let grounds = [work.at(t::BG_APP), panel];
+    work.put(t::SELECTION, selection(panel, primary, fg, &grounds));
     derive_syntax(&mut work, fg);
     let number = balaur_core::components::as_f64;
     for (name, amount) in extra.mixes.into_iter().flatten() {
@@ -561,6 +597,33 @@ mod tests {
         for ink in ["text_default", "primary_text"] {
             let r = reads(&done, ink, "primary_bg");
             assert!(r >= AA, "{ink} on primary_bg is {r:.2}");
+        }
+    }
+
+    // Selected text shows on every ground it lies on, as a browser's
+    // highlight does, and still reads.
+    #[test]
+    fn a_selection_shows_on_every_ground_and_its_text_reads() {
+        for background in [
+            "#151f2a", "#ebe9e3", "#000000", "#ffffff", "#3a2f4f", "#292f37",
+        ] {
+            for primary in ["#4287cc", "#a05f88", "#e07020"] {
+                let done = colors(&format!(
+                    "[colors]\nbackground = \"{background}\"\nprimary = \"{primary}\"\n"
+                ));
+                let r = reads(&done, "text_default", "selection");
+                assert!(
+                    r >= AA,
+                    "{background} {primary}: text on the selection is {r:.2}"
+                );
+                for ground in ["bg_app", "bg_panel"] {
+                    let apart = reads(&done, "selection", ground);
+                    assert!(
+                        apart >= super::SELECTION_SHOWS,
+                        "{background} {primary}: the selection on {ground} is {apart:.2}"
+                    );
+                }
+            }
         }
     }
 

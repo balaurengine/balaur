@@ -804,6 +804,8 @@ pub(crate) mod tokens {
     pub(crate) const TEXT_SUBTLE: &str = "text_subtle";
     pub(crate) const PRIMARY_TEXT: &str = "primary_text";
     pub(crate) const PRIMARY_BG: &str = "primary_bg";
+    /// The band behind selected text, as CSS's `::selection`.
+    pub(crate) const SELECTION: &str = "selection";
     pub(crate) const SECONDARY_TEXT: &str = "secondary_text";
     pub(crate) const WARNING_TEXT: &str = "warning_text";
     pub(crate) const DANGER_TEXT: &str = "danger_text";
