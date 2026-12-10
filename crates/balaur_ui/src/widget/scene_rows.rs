@@ -1,16 +1,18 @@
-//! `scene_rows`: a `scroll`'s rows as instances of one scene part, built only
-//! while they are in view or near it. A script hands the rows their data with
-//! `ui::set_rows`, and each row's script hears its item through `show(data)`.
-//! A row not built holds the space it last measured, or the rows' mean until
-//! one is measured; a row that scrolls away is hidden and taken again for the
-//! next row that comes into view, and at most `per_frame` are built a frame.
+//! `scene_rows`: a list's rows as instances of one scene part, built only
+//! while they are in view or near it. The host is a `scroll`, or sits in one
+//! among other content, and the view is the part of the scrolls holding it
+//! that it fills. A script hands the rows their data with `ui::set_rows`, and
+//! each row's script hears its item through `show(data)`. A row not built
+//! holds the space it last measured, or the rows' mean until one is measured;
+//! a row that scrolls away is hidden and taken again for the next row that
+//! comes into view, and at most `per_frame` are built a frame.
 
 use balaur_core::Engine;
 use balaur_core::collections::DetHashMap;
 use balaur_core::components::ComponentDef;
 use balaur_core::components::derived::Component;
 use balaur_core::hecs::Entity;
-use balaur_core::scene::Children;
+use balaur_core::scene::{Children, Parent};
 use balaur_plugin::Registry;
 use balaur_script::Value;
 
@@ -18,7 +20,7 @@ use crate::vocabulary::control::WIDGET;
 use crate::vocabulary::keys as k;
 use crate::vocabulary::words as w;
 
-/// A `scroll`'s rows, each an instance of one scene part, built only while in view or `ahead` rows from it, at most `per_frame` a frame. `ui::set_rows` hands them their items, and each row's script hears its item through `show(data)` when it is bound to one; a row scrolled away is hidden and bound again to the next. Rows are as tall as their part lays them out, the theme's sizes included, and a row not built holds the space it last measured, or the rows' mean
+/// A list's rows, each an instance of one scene part, built only while in view or `ahead` rows from it, at most `per_frame` a frame. The node is a vertical `scroll`, or sits inside one among other content, such as a page column holding a header, the list and a footer; then the view is the part of the scrolls holding it that the node fills. `ui::set_rows` hands them their items, and each row's script hears its item through `show(data)` when it is bound to one; a row scrolled away is hidden and bound again to the next. Rows are as tall as their part lays them out, the theme's sizes included, and a row not built holds the space it last measured, or the rows' mean, or before any is measured the mean another list of the same part measured
 #[derive(Clone, Debug, PartialEq, Component)]
 #[component(name = "scene_rows")]
 pub(crate) struct SceneRows {
@@ -46,6 +48,9 @@ const HAIR: f32 = 0.5;
 pub(crate) struct RowsState {
     hosts: DetHashMap<Entity, Host>,
     asked: DetHashMap<Entity, Vec<Value>>,
+    /// Each part's rows' mean height as a host last measured it, which a host
+    /// of the same part that has measured none stands its rows at.
+    means: DetHashMap<String, f32>,
 }
 
 #[derive(Default)]
@@ -139,11 +144,21 @@ fn scene_rows_system(eng: &Engine, _: f32) {
         if let Some(items) = asked {
             replace_items(eng, &mut held, items);
         }
-        lay(eng, host, &rows, &mut held);
-        eng.resource::<RowsState>()
-            .borrow_mut()
-            .hosts
-            .insert(host, held);
+        let shared = eng
+            .resource::<RowsState>()
+            .borrow()
+            .means
+            .get(&rows.scene)
+            .copied()
+            .unwrap_or(0.0);
+        lay(eng, host, &rows, &mut held, shared);
+        let measured = mean_height(&held.heights);
+        let state = eng.resource::<RowsState>();
+        let mut state = state.borrow_mut();
+        if measured > 0.0 {
+            state.means.insert(rows.scene.clone(), measured);
+        }
+        state.hosts.insert(host, held);
     }
 }
 
@@ -164,8 +179,9 @@ fn replace_items(eng: &Engine, held: &mut Host, items: Vec<Value>) {
 }
 
 /// One frame of `host`'s rows: measured, the range in view found, the rows
-/// out of it let go of and the ones in it bound, placed and sized.
-fn lay(eng: &Engine, host: Entity, rows: &SceneRows, held: &mut Host) {
+/// out of it let go of and the ones in it bound, placed and sized. `shared`
+/// is the mean another host of the same part measured.
+fn lay(eng: &Engine, host: Entity, rows: &SceneRows, held: &mut Host, shared: f32) {
     let Some(content) = content_of(eng, host, held) else {
         return;
     };
@@ -175,21 +191,22 @@ fn lay(eng: &Engine, host: Entity, rows: &SceneRows, held: &mut Host) {
         held.spare.retain(|row| world.contains(*row));
     }
     measure(held);
-    let mean = match mean_height(&held.heights) {
-        measured if measured > 0.0 => measured,
-        _ => held.known_mean,
-    };
+    let mean = [mean_height(&held.heights), held.known_mean, shared]
+        .into_iter()
+        .find(|mean| *mean > 0.0)
+        .unwrap_or(0.0);
     let mut tops = Vec::with_capacity(held.items.len() + 1);
     let mut total = 0.0;
     for &height in &held.heights {
         tops.push(total);
         total += if height > 0.0 { height } else { mean };
     }
-    let (view, ahead) = in_view(eng, host, &tops, total, rows, mean);
+    let seen = seen_span(eng, host, content);
+    let (view, ahead) = in_view(&tops, total, rows, mean, seen);
     // Before a row is measured the column is the view's height, so the first
-    // rows are laid out and drawn, and so measured.
+    // rows are laid out and drawn, and so measured once the view reaches them.
     if mean <= 0.0 && !held.items.is_empty() {
-        total = crate::widget_rect(host).map_or(1.0, |rect| rect.height());
+        total = seen.map_or(1.0, |(top, bottom)| bottom - top);
     }
     let wanted = view.start.saturating_sub(ahead)..(view.end + ahead).min(held.items.len());
     let gone: Vec<usize> = held
@@ -302,34 +319,71 @@ fn mean_height(heights: &[f32]) -> f32 {
     measured.iter().sum::<f32>() / measured.len() as f32
 }
 
-/// The items whose rows the scroll's view shows, each row by its own
-/// bottom, and how many to keep past each edge. With nothing measured yet,
-/// the first rows, so one is.
+/// The items whose rows the view shows, each row by its own bottom, and how
+/// many to keep past each edge: none in view when the host is above or below
+/// it, the edge nearest it kept. With nothing measured yet, the first rows,
+/// so one is.
 fn in_view(
-    eng: &Engine,
-    host: Entity,
     tops: &[f32],
     total: f32,
     rows: &SceneRows,
     mean: f32,
+    seen: Option<(f32, f32)>,
 ) -> (std::ops::Range<usize>, usize) {
     let ahead = usize::try_from(rows.ahead).unwrap_or(0);
     if mean <= 0.0 {
         return (0..tops.len().min(ahead.max(1)), 0);
     }
-    let offset = eng
-        .world()
-        .get::<&crate::Widget>(host)
-        .map_or(0.0, |widget| widget.egui.scroll_offset[1].max(0.0));
-    let high = crate::widget_rect(host).map_or(0.0, |rect| rect.height());
-    let bottom = (offset + high).min(total);
-    // The row whose span holds the offset: the last to start at or above it.
-    let first = tops.partition_point(|top| *top <= offset).saturating_sub(1);
+    let (top, bottom) = seen.unwrap_or((0.0, 0.0));
+    let (top, bottom) = (top.max(0.0), bottom.min(total));
+    if bottom <= top {
+        let edge = if top >= total { tops.len() } else { 0 };
+        return (edge..edge, ahead);
+    }
+    // The row whose span holds the top: the last to start at or above it.
+    let first = tops.partition_point(|at| *at <= top).saturating_sub(1);
     let last = tops
-        .partition_point(|top| *top < bottom)
+        .partition_point(|at| *at < bottom)
         .max(first + 1)
         .min(tops.len());
     (first.min(last)..last, ahead)
+}
+
+/// The span of the rows' column the view shows, from the column's top, as
+/// drawn last frame. A host that is a scroll shows its offset and height;
+/// another, what every scroll holding it leaves in sight; one in none, all of
+/// it. `None` before the host has drawn.
+fn seen_span(eng: &Engine, host: Entity, content: Entity) -> Option<(f32, f32)> {
+    let world = eng.world();
+    if let Ok(widget) = world.get::<&crate::Widget>(host)
+        && scrolls(&widget)
+    {
+        let offset = widget.egui.scroll_offset[1].max(0.0);
+        let high = crate::widget_rect(host).map_or(0.0, |rect| rect.height());
+        return Some((offset, offset + high));
+    }
+    // The column is not drawn while its host is out of sight; the host is.
+    let at = crate::widget_rect(content).or_else(|| crate::widget_rect(host))?;
+    let mut view: Option<egui::Rangef> = None;
+    let mut up = host;
+    while let Ok(parent) = world.get::<&Parent>(up).map(|parent| parent.0) {
+        up = parent;
+        if world
+            .get::<&crate::Widget>(up)
+            .is_ok_and(|widget| scrolls(&widget))
+        {
+            let shown = crate::widget_rect(up)?.y_range();
+            view = Some(view.map_or(shown, |view| view.intersection(shown)));
+        }
+    }
+    let view = view.unwrap_or(at.y_range());
+    Some((view.min - at.top(), view.max - at.top()))
+}
+
+/// Whether a widget scrolls what it holds: a `scroll`, or a box whose
+/// `overflow` is `scroll`.
+fn scrolls(widget: &crate::Widget) -> bool {
+    widget.kind == w::SCROLL || crate::widget::node::scrolls_within(widget)
 }
 
 /// The column `host`'s rows sit in, made with the first frame.
