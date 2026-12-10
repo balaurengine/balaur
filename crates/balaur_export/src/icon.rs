@@ -26,6 +26,17 @@ pub(crate) const ICON_MONOCHROME: &str = "icon_monochrome";
 /// the middle 66: the picture is inset to that, so no shape crops it.
 const SAFE_ZONE: f32 = 66.0 / 108.0;
 
+/// A Mac icon on Apple's grid: the 1024 canvas holds an 824 body, a rounded
+/// square 100 in from each side, and transparency around it. macOS draws a
+/// picture of any other shape shrunk onto a grey tile of its own.
+const MAC_BODY: u32 = 824;
+/// Samples a side of each pixel on the body's edge, so the edge is smooth.
+const MAC_EDGE_SAMPLES: u32 = 4;
+/// The ground under a Mac icon's dark form, the system's dark tile, and
+/// under its tinted form, black, which the system tints over.
+const MAC_DARK_GROUND: [u8; 4] = [30, 30, 30, 255];
+const MAC_TINTED_GROUND: [u8; 4] = [0, 0, 0, 255];
+
 /// Balaur's own app icon, the editor's: what a bundle shows for a project
 /// that names none.
 const MARK: &[u8] = include_bytes!("../../../editor/assets/balaur-app-icon.png");
@@ -188,7 +199,8 @@ impl Icons {
         out
     }
 
-    /// An `.icns` of the sizes a Mac draws, each a PNG under its OSType.
+    /// An `.icns` of the sizes a Mac draws, each a PNG under its OSType, the
+    /// picture on Apple's grid ([`mac_tile`]).
     pub(crate) fn icns(&self) -> Vec<u8> {
         const ENTRIES: [(&[u8; 4], u32); 8] = [
             (b"ic11", 32),
@@ -201,8 +213,9 @@ impl Icons {
             (b"ic10", 1024),
         ];
         let mut body = Vec::new();
+        let tile = mac_tile(&self.plain, ground(&self.plain));
         for (kind, size) in ENTRIES {
-            let picture = png(&self.plain, size);
+            let picture = png(&tile, size);
             body.extend_from_slice(kind);
             body.extend_from_slice(&(picture.len() as u32 + 8).to_be_bytes());
             body.extend_from_slice(&picture);
@@ -371,7 +384,9 @@ impl Icons {
     }
 
     /// `Assets.xcassets/AppIcon.appiconset`, with the dark and tinted
-    /// appearances the set carries.
+    /// appearances the set carries. A Mac's are on Apple's grid
+    /// ([`mac_tile`]): the dark form on the system's dark ground, the tinted
+    /// on black.
     fn write_catalog(&self, work: &Path, catalog: Catalog) -> Result<PathBuf> {
         let assets = work.join("Assets.xcassets");
         let set = assets.join("AppIcon.appiconset");
@@ -380,10 +395,15 @@ impl Icons {
             &assets.join("Contents.json"),
             br#"{ "info" : { "author" : "balaur", "version" : 1 } }"#,
         )?;
-        let forms: Vec<(&str, &RgbaImage, &str)> = [
-            Some(("", &self.plain, "")),
-            self.dark.as_ref().map(|d| ("-dark", d, "dark")),
-            self.monochrome.as_ref().map(|m| ("-tinted", m, "tinted")),
+        // Each form, with the ground its Mac tile is laid on.
+        let forms: Vec<(&str, &RgbaImage, &str, [u8; 4])> = [
+            Some(("", &self.plain, "", ground(&self.plain))),
+            self.dark
+                .as_ref()
+                .map(|d| ("-dark", d, "dark", MAC_DARK_GROUND)),
+            self.monochrome
+                .as_ref()
+                .map(|m| ("-tinted", m, "tinted", MAC_TINTED_GROUND)),
         ]
         .into_iter()
         .flatten()
@@ -392,7 +412,7 @@ impl Icons {
             launch.write_catalog(&assets)?;
         }
         let mut images = Vec::new();
-        for (suffix, picture, appearance) in forms {
+        for (suffix, picture, appearance, under) in forms {
             let look = if appearance.is_empty() {
                 String::new()
             } else {
@@ -409,6 +429,7 @@ impl Icons {
                     ));
                 }
                 Catalog::Mac => {
+                    let tile = mac_tile(picture, under);
                     for (points, scale) in [
                         (16, 1),
                         (16, 2),
@@ -422,7 +443,7 @@ impl Icons {
                         (512, 2),
                     ] {
                         let file = format!("icon{suffix}-{points}@{scale}x.png");
-                        write(&set.join(&file), &png(picture, points * scale))?;
+                        write(&set.join(&file), &png(&tile, points * scale))?;
                         images.push(format!(
                             r#"{{ {look}"filename" : "{file}", "idiom" : "mac", "scale" : "{scale}x", "size" : "{points}x{points}" }}"#
                         ));
@@ -460,12 +481,8 @@ impl Icons {
                 )?;
             }
         }
-        let corner = self.plain.get_pixel(0, 0).0;
-        let ground = if corner[3] == 255 {
-            format!("#{:02x}{:02x}{:02x}", corner[0], corner[1], corner[2])
-        } else {
-            "#ffffff".to_string()
-        };
+        let [r, g, b, _] = ground(&self.plain);
+        let ground = format!("#{r:02x}{g:02x}{b:02x}");
         let colors = format!(
             "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <color name=\"icon_background\">{ground}</color>\n</resources>\n"
         );
@@ -658,6 +675,69 @@ fn png(picture: &RgbaImage, size: u32) -> Vec<u8> {
     encode(at)
 }
 
+/// What fills a tile under the picture: its corner when that is opaque, so
+/// a square icon's own ground fills the shape, and white otherwise.
+fn ground(picture: &RgbaImage) -> [u8; 4] {
+    let corner = picture.get_pixel(0, 0).0;
+    if corner[3] == u8::MAX {
+        corner
+    } else {
+        [u8::MAX; 4]
+    }
+}
+
+/// The picture as a Mac icon on Apple's grid: scaled to the [`MAC_BODY`]
+/// rounded square, laid on `ground` there, centred on a transparent canvas
+/// [`SIDE`] across.
+fn mac_tile(picture: &RgbaImage, ground: [u8; 4]) -> RgbaImage {
+    let body = resized(picture, MAC_BODY);
+    let margin = (SIDE - MAC_BODY) / 2;
+    let half = MAC_BODY as f32 / 2.0;
+    let step = 1.0 / MAC_EDGE_SAMPLES as f32;
+    let inside = |x: f32, y: f32| {
+        let (u, v) = (((x - half) / half).abs(), ((y - half) / half).abs());
+        fifth(u) + fifth(v) <= 1.0
+    };
+    let mut tile = RgbaImage::new(SIDE, SIDE);
+    for (x, y, pixel) in body.enumerate_pixels() {
+        let mut covered = 0;
+        for sy in 0..MAC_EDGE_SAMPLES {
+            for sx in 0..MAC_EDGE_SAMPLES {
+                let at_x = x as f32 + (sx as f32 + 0.5) * step;
+                let at_y = y as f32 + (sy as f32 + 0.5) * step;
+                covered += u32::from(inside(at_x, at_y));
+            }
+        }
+        if covered == 0 {
+            continue;
+        }
+        let [r, g, b, a] = pixel.0;
+        let over = f32::from(a) / 255.0;
+        let mix = |top: u8, under: u8| {
+            (f32::from(top) * over + f32::from(under) * (1.0 - over)).round() as u8
+        };
+        let coverage = covered as f32 / (MAC_EDGE_SAMPLES * MAC_EDGE_SAMPLES) as f32;
+        tile.put_pixel(
+            x + margin,
+            y + margin,
+            image::Rgba([
+                mix(r, ground[0]),
+                mix(g, ground[1]),
+                mix(b, ground[2]),
+                (f32::from(ground[3]) * coverage).round() as u8,
+            ]),
+        );
+    }
+    tile
+}
+
+/// `v` to the fifth: the power of the superellipse that draws a Mac body's
+/// continuous corners, multiplied out so it is the same on every system.
+fn fifth(v: f32) -> f32 {
+    let square = v * v;
+    square * square * v
+}
+
 /// The picture inset to an adaptive layer's safe zone, on transparency.
 fn inset_png(picture: &RgbaImage, size: u32) -> Vec<u8> {
     let inner = (size as f32 * SAFE_ZONE).round() as u32;
@@ -785,6 +865,30 @@ mod tests {
         assert!(kinds.contains(&("ic10".into(), 1024)));
         assert!(kinds.contains(&("ic11".into(), 32)));
         assert_eq!(kinds.len(), 8);
+    }
+
+    // A Mac icon is Apple's 824 rounded square on a 1024 canvas: the margin
+    // and the body's corner are empty, the body's middle and the middle of
+    // each side are the picture.
+    #[test]
+    fn a_mac_icon_is_the_picture_on_apples_grid() {
+        let tile = mac_tile(&square([200, 40, 40, 255]), [9, 9, 9, 255]);
+        assert_eq!(tile.dimensions(), (SIDE, SIDE));
+        assert_eq!(tile.get_pixel(50, 512).0[3], 0, "the margin");
+        assert_eq!(tile.get_pixel(102, 102).0[3], 0, "the body's corner");
+        assert_eq!(tile.get_pixel(512, 512).0, [200, 40, 40, 255]);
+        assert_eq!(tile.get_pixel(101, 512).0, [200, 40, 40, 255]);
+        assert_eq!(tile.get_pixel(512, 922).0, [200, 40, 40, 255]);
+    }
+
+    // A form with no ground of its own, as a dark one is, is laid on the
+    // ground given, so macOS still sees the rounded square.
+    #[test]
+    fn a_transparent_form_is_laid_on_the_ground_given() {
+        let tile = mac_tile(&square([0, 0, 0, 0]), MAC_DARK_GROUND);
+        assert_eq!(tile.get_pixel(512, 512).0, MAC_DARK_GROUND);
+        assert_eq!(ground(&square([0, 0, 0, 0])), [u8::MAX; 4]);
+        assert_eq!(ground(&square([200, 40, 40, 255])), [200, 40, 40, 255]);
     }
 
     #[test]
