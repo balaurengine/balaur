@@ -2,7 +2,7 @@
 //! for a checker that holds every script of a project against the events
 //! something announces.
 
-use crate::ast::{Block, EventDecl, Expr, ExprKind, Part, Pattern, Pos, Program, StmtKind};
+use crate::ast::{Block, EventDecl, Expr, ExprKind, Part, Pattern, Pos, Program, StmtKind, Ty};
 use crate::{Error, HostApi, Literal, Options, parse};
 
 /// How far a constant is followed through the constants it is made of.
@@ -102,6 +102,9 @@ pub struct Names {
     pub unspelled: Vec<String>,
     /// Each argument handing on a parameter.
     pub passes: Vec<Pass>,
+    /// Each `pub` field of the file's class a scene sets as node paths: a
+    /// `Node`, a `Node?` or a `[Node]`.
+    pub node_fields: Vec<String>,
 }
 
 /// The events `src` declares, in order.
@@ -127,6 +130,14 @@ pub fn names(src: &str, options: &Options) -> Result<Names, Error> {
             .iter()
             .filter(|f| f.owner.as_deref() == Some(class.as_str()))
             .map(|f| (f.name.clone(), f.pos))
+            .collect(),
+        node_fields: prog
+            .structs
+            .iter()
+            .filter(|(name, _)| *name == class)
+            .flat_map(|(_, fields)| fields)
+            .filter(|field| field.public && holds_nodes(&field.ty))
+            .map(|field| field.name.clone())
             .collect(),
         ..Names::default()
     };
@@ -190,6 +201,15 @@ pub fn names(src: &str, options: &Options) -> Result<Names, Error> {
     found.strings.sort_unstable();
     found.strings.dedup();
     Ok(found)
+}
+
+/// A type a scene writes as one node path or a list of them.
+fn holds_nodes(ty: &Ty) -> bool {
+    match ty {
+        Ty::Node => true,
+        Ty::Optional(inner) | Ty::Array(inner) => holds_nodes(inner),
+        _ => false,
+    }
 }
 
 struct Walk<'a> {

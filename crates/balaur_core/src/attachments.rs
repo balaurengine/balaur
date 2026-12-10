@@ -61,6 +61,9 @@ pub fn scene_attachments(
 pub struct BoundSubtree {
     pub scene: String,
     pub paths: BTreeSet<String>,
+    /// The names `%Name` finds from the node: its file's unique nodes.
+    /// `None` for a node that instances a prefab, whose own names it reads.
+    pub uniques: Option<BTreeSet<String>>,
 }
 
 /// For each script the project's scenes attach, the nodes under each node
@@ -91,6 +94,10 @@ pub fn bound_subtrees(
                 (Some(bound), Some(paths)) => bound.push(BoundSubtree {
                     scene: scene.clone(),
                     paths,
+                    uniques: node
+                        .get(keys::INSTANCE)
+                        .is_none()
+                        .then(|| tree.uniques()),
                 }),
                 _ => *entry = None,
             }
@@ -174,6 +181,19 @@ impl<'a> Tree<'a> {
             .get(keys::NAME)
             .and_then(toml::Value::as_str)
             .unwrap_or_default()
+    }
+
+    /// The names of the file's nodes marked `unique = true`.
+    fn uniques(&self) -> BTreeSet<String> {
+        (0..self.nodes.len())
+            .filter(|&at| {
+                self.nodes[at]
+                    .get(keys::UNIQUE)
+                    .and_then(toml::Value::as_bool)
+                    .unwrap_or(false)
+            })
+            .map(|at| self.name(at).to_string())
+            .collect()
     }
 
     /// The paths of the nodes under `at`, from it.
@@ -359,6 +379,7 @@ parent = "root"
 [[nodes]]
 name = "label"
 parent = "Panel/hud"
+unique = true
 
 [[nodes]]
 name = "ship"
@@ -385,6 +406,7 @@ instance = "prefabs/missing.toml"
             Some(vec![BoundSubtree {
                 scene: "panel.toml".into(),
                 paths: paths.into_iter().map(String::from).collect(),
+                uniques: Some(["label".to_string()].into()),
             }])
         );
         assert_eq!(bound["scripts/lost.bs"], None);

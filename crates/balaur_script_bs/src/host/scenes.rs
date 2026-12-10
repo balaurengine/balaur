@@ -36,6 +36,7 @@ fn read(root: &std::path::Path) -> BoundScenes {
                     .map(|one| BoundScene {
                         scene: one.scene,
                         paths: one.paths,
+                        uniques: one.uniques,
                     })
                     .collect()
             });

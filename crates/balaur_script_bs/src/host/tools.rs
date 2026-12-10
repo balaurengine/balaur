@@ -6,6 +6,7 @@ use balaur_bs::analysis::{Analysis, Kind, analyze_in};
 use balaur_script::{Diagnostic, Item, LanguageTools, Location, Symbol};
 
 const WARNING: &str = "warning";
+const ERROR: &str = "error";
 
 fn kind_name(k: Kind) -> &'static str {
     match k {
@@ -105,7 +106,7 @@ impl LanguageTools for BsHost {
             Ok(lints) => (true, lints),
             Err(errors) => (false, errors),
         };
-        let severity = if compiles { WARNING } else { "error" };
+        let severity = if compiles { WARNING } else { ERROR };
         let mut findings: Vec<_> = found
             .into_iter()
             .map(|e| Diagnostic {
@@ -124,7 +125,7 @@ impl LanguageTools for BsHost {
                     .map(|one| Diagnostic {
                         line: one.pos.line as usize,
                         column: one.pos.col as usize,
-                        severity: WARNING,
+                        severity: if one.error { ERROR } else { WARNING },
                         code: Some(one.code),
                         message: one.detail(),
                     }),

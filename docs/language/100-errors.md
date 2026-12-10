@@ -118,6 +118,7 @@ trap, stale expectation, or count above its limit fails the check.
 | `integer-division` | The divisor is nonzero and the quotient fits in an int. |
 | `invalid-node` | The handle is not nil, and valid where the operation needs a live node. |
 | `ignored-failure-result` | The caller uses the result of `node.patch_component`. |
+| `plain-node-path` | A spelled node path steps by `%Name` alone, never by a plain name or `..`. |
 
 Each engine function declares what it does besides answering, shown as its
 effect in the script API reference. A guard survives a call that only reads,
@@ -128,6 +129,12 @@ A function that uses a `Node` parameter before checking it passes that need
 to its callers, so a handle is checked once, where it is looked up. In a
 script class, `self.node.get_node("Path")` with a constant path needs no
 check when every scene that attaches the script has that node.
+
+`plain-node-path` keeps paths working when a scene is rearranged. It reads
+`get_node` with a spelled path, and in scene files a binding row's `target`
+and `from`, a component's `node` property and a script's `Node` field. A
+`%Name` that `self.node` reads and the attaching scene does not mark unique
+is an error. Steps into a model's bones are left alone.
 
 A finding says when the analysis established a failure. Other findings
 name a condition it could not establish. For an invariant the checker

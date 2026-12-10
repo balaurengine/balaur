@@ -6,7 +6,7 @@ use crate::NoScripts;
 #[cfg(feature = "compile")]
 use crate::{ExtraPlugins, Result, text_of, with_host};
 #[cfg(all(feature = "bs-backend", feature = "compile"))]
-use crate::{event_map, event_names};
+use crate::{event_map, event_names, node_paths};
 
 #[cfg(feature = "compile")]
 const ERROR: &str = "error";
@@ -109,6 +109,13 @@ pub fn check_project_with_options(
             .unwrap_or_default();
         let mut found = scene_problems(engine, project_root);
         let rules = script_lint_rules(manifest.as_deref(), options, &mut found);
+        #[cfg(feature = "bs-backend")]
+        if rules
+            .iter()
+            .any(|rule| rule == balaur_script_bs::PLAIN_NODE_PATH)
+        {
+            found.extend(node_paths::scene_findings(engine, host, project_root));
+        }
         let mut linted = std::collections::HashSet::new();
         for rel in scene_scripts(project_root) {
             let Some(source) = text_of(&project_root.join(&rel)) else {
@@ -417,6 +424,7 @@ fn lint_script(
             .map(|one| Finding {
                 code: Some(one.code),
                 definite_script_trap: one.definite,
+                severity: if one.error { ERROR } else { WARNING },
                 ..Finding::warning(
                     rel,
                     one.pos.line as usize,

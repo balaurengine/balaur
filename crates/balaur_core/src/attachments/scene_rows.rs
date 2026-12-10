@@ -25,8 +25,8 @@ pub struct NodeFacts {
     /// Its parent's place in the file; `None` for the file's root, or a node
     /// placed inside an instance.
     pub parent: Option<usize>,
-    /// It instances a prefab, whose nodes this file does not list.
-    pub instance: bool,
+    /// The prefab it instances, whose nodes this file does not list.
+    pub instance: Option<String>,
     /// Placed inside another node's instance, so a path through it is unknown.
     pub inside: bool,
     /// Found from anywhere in the file as `%name`.
@@ -89,7 +89,7 @@ impl SceneFacts {
                 .find(|&c| self.nodes[c].parent == Some(place) && self.nodes[c].name == step);
             match child {
                 Some(child) => place = child,
-                None if self.nodes[place].instance || self.nodes.iter().any(|n| n.inside) => {
+                None if self.nodes[place].instance.is_some() || self.nodes.iter().any(|n| n.inside) => {
                     return Leads::Unknown;
                 }
                 None => return Leads::Missing,
@@ -173,7 +173,10 @@ pub fn read(file: &str, text: &str) -> Option<SceneFacts> {
                 name: tree.name(at).to_string(),
                 script: attachment(node).map(|(script, _)| script),
                 parent: tree.parents[at],
-                instance: node.get(keys::INSTANCE).is_some(),
+                instance: node
+                    .get(keys::INSTANCE)
+                    .and_then(toml::Value::as_str)
+                    .map(str::to_string),
                 inside: !tree.inside[at].is_empty(),
                 unique: node
                     .get(keys::UNIQUE)

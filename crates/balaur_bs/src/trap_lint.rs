@@ -14,8 +14,15 @@ const LIST_BOUNDS: &str = "list-bounds";
 const INTEGER_DIVISION: &str = "integer-division";
 const INVALID_NODE: &str = "invalid-node";
 const IGNORED_RESULT: &str = "ignored-failure-result";
+/// A node path spelled by a plain name or `..`, which a rearranged scene
+/// breaks without a word.
+pub const PLAIN_NODE_PATH: &str = "plain-node-path";
 const STALE_EXPECTATION: &str = "unfulfilled-lint-expectation";
 const EXPECT: &str = "// expect-lint ";
+const UNIQUE_MARK: char = '%';
+const UP: &str = "..";
+const HERE: &str = ".";
+const ROOTED: char = '/';
 
 /// Rule IDs accepted by `[check] script_lints`.
 pub const SCRIPT_LINT_RULES: &[&str] = &[
@@ -25,7 +32,33 @@ pub const SCRIPT_LINT_RULES: &[&str] = &[
     INTEGER_DIVISION,
     INVALID_NODE,
     IGNORED_RESULT,
+    PLAIN_NODE_PATH,
 ];
+
+/// A node path's steps, `.` left out.
+pub fn node_path_steps(path: &str) -> impl Iterator<Item = &str> {
+    path.split('/').filter(|step| !step.is_empty() && *step != HERE)
+}
+
+/// The first step of a node path that is not `%Name`: a plain name, or `..`.
+#[must_use]
+pub fn plain_step(path: &str) -> Option<&str> {
+    node_path_steps(path).find(|step| !step.starts_with(UNIQUE_MARK))
+}
+
+/// What [`PLAIN_NODE_PATH`] says of `path`, whose `step` is a plain name or `..`.
+#[must_use]
+pub fn plain_node_path_message(path: &str, step: &str) -> String {
+    if step == UP {
+        format!(
+            "`{path}` climbs to a parent with `..`; mark the node it wants `unique = true` in its scene and reach it as `%Name`"
+        )
+    } else {
+        format!(
+            "`{path}` reaches {step} by its plain name; mark the node `unique = true` in its scene and reach it as `%{step}`"
+        )
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ScriptLint {
@@ -33,6 +66,8 @@ pub struct ScriptLint {
     pub code: &'static str,
     /// The operation fails on every path that reaches this site.
     pub definite: bool,
+    /// Wrong whatever runs: an error, not a warning.
+    pub error: bool,
     pub message: std::borrow::Cow<'static, str>,
 }
 
@@ -81,6 +116,8 @@ pub(crate) enum Site {
     HostFrees,
     /// A host call whose node is live.
     LiveResult,
+    /// A host call that takes a node path.
+    NodePath,
     NodeComponent,
     CheckedResult,
     Read,
@@ -188,6 +225,7 @@ pub(crate) fn check(
                 pos,
                 code: STALE_EXPECTATION,
                 definite: false,
+                error: false,
                 message: "expected a script lint rule ID followed by a reason".into(),
             });
         } else if check.enabled(rule) {
@@ -198,6 +236,7 @@ pub(crate) fn check(
                     pos,
                     code: STALE_EXPECTATION,
                     definite: false,
+                    error: false,
                     message: "the expected lint did not fire on the following line".into(),
                 });
             }
@@ -341,6 +380,7 @@ impl Check<'_> {
                 pos,
                 code,
                 definite: safe == Some(false),
+                error: false,
                 message: message.into(),
             });
         }
@@ -378,6 +418,54 @@ impl Check<'_> {
                 Some(String::new())
             }
             _ => None,
+        }
+    }
+
+    /// A spelled node path that steps by a plain name or `..`, or that reads a
+    /// `%Name` from `self.node` a scene binding this script does not mark unique.
+    fn node_path(&mut self, state: &State, base: &Expr, path: &Expr) {
+        let Some(Term::Str(text)) = Term::resolved_text(path, self.sites) else {
+            return;
+        };
+        // A path joined by `+` is placed at its first part, not at the operator.
+        let mut first = path;
+        while let ExprKind::Bin(_, left, _) = &first.kind {
+            first = left;
+        }
+        if let Some(step) = plain_step(&text) {
+            let message = plain_node_path_message(&text, step);
+            self.finding(first.pos, PLAIN_NODE_PATH, None, message);
+            return;
+        }
+        if text.starts_with(ROOTED)
+            || self.quiet > 0
+            || !self.enabled(PLAIN_NODE_PATH)
+            || self.scene_path(state, base).as_deref() != Some("")
+        {
+            return;
+        }
+        let Some(name) = node_path_steps(&text)
+            .next()
+            .and_then(|step| step.strip_prefix(UNIQUE_MARK))
+        else {
+            return;
+        };
+        let lacking = self.scenes.and_then(|scenes| {
+            scenes.iter().find(|scene| {
+                scene
+                    .uniques
+                    .as_ref()
+                    .is_some_and(|names| !names.contains(name))
+            })
+        });
+        if let Some(scene) = lacking {
+            self.found.push(ScriptLint {
+                pos: first.pos,
+                code: PLAIN_NODE_PATH,
+                definite: false,
+                error: true,
+                message: format!("`%{name}` names no unique node of {}", scene.scene).into(),
+            });
         }
     }
 
@@ -882,6 +970,11 @@ impl Check<'_> {
 
     fn method(&mut self, expr: &Expr, base: &Expr, args: &[Expr], state: &mut State) {
         self.expr(base, state);
+        if self.site(expr, Site::NodePath)
+            && let [path] = args
+        {
+            self.node_path(state, base, path);
+        }
         if self.site(expr, Site::LazyFallback)
             && let [fallback] = args
         {

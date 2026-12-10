@@ -35,7 +35,10 @@ pub use ast::{Pos, Ty};
 pub use modules::{EditorFiles, Find, Modules, Parsed};
 pub use names::{Event, NamedCall, Names, Pass, events, names};
 use rustc_hash::FxHashMap;
-pub use trap_lint::{SCRIPT_LINT_RULES, ScriptLint};
+pub use trap_lint::{
+    PLAIN_NODE_PATH, SCRIPT_LINT_RULES, ScriptLint, node_path_steps, plain_node_path_message,
+    plain_step,
+};
 pub use unused::{Exports, exports, unused_exports};
 
 /// What a module is known by outside the runtime: a compiled-module cache's
@@ -177,6 +180,8 @@ pub struct BoundScene {
     /// The scene file, as the project spells it.
     pub scene: String,
     pub paths: std::collections::BTreeSet<String>,
+    /// The names `%Name` finds from the binding node; `None` when unknown.
+    pub uniques: Option<std::collections::BTreeSet<String>>,
 }
 
 /// The engine's side, as the compiler types it: functions a script calls as

@@ -51,6 +51,9 @@ part. A part's root reads its own file's names. A scene made at run time with `s
 its file's names too. Two unique nodes of one name in a file refuse to load, and so does a root marked
 unique.
 
+A plain path breaks without a word when a scene is rearranged. The `plain-node-path` rule of
+`[check] script_lints` warns on each path a script or a scene spells with a plain name or `..`.
+
 ## Properties
 
 A component's properties read and write as fields, checked against its schema at compile time. A misspelled

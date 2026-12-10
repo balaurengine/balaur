@@ -420,3 +420,80 @@ fn an_addon_file_that_does_not_compile_is_an_error_in_that_file() {
     assert_eq!(found[0].0, "addons/kit/lib.bs:2:error", "{found:?}");
     assert!(found[0].1.contains("nowhere"), "{found:?}");
 }
+
+#[test]
+fn a_path_that_steps_by_a_plain_name_warns_and_a_unique_name_nothing_marks_is_an_error() {
+    let dir = tempfile::tempdir().unwrap();
+    let write = |file: &str, text: &str| std::fs::write(dir.path().join(file), text).unwrap();
+    write(
+        "project.toml",
+        "[application]\nname = \"fixture\"\nmain_scene = \"main.toml\"\n\n\
+         [check]\nscript_lints = [\"plain-node-path\"]\n",
+    );
+    write(
+        "screen.bs",
+        "pub class Screen { node: Node, pub title: Node?, pub rows: Node?, pub items: [Node] }\n\
+         impl Screen {\n    pub fn init() {\n        let _rows = self.node.get_node(\"%Rows\");\n        \
+         let _gone = self.node.get_node(\"%Gone\");\n    }\n}\n",
+    );
+    write(
+        "main.toml",
+        r#"[[nodes]]
+id = "root"
+name = "Screen"
+script = { source = "screen.bs", props = { title = "Panel/Title", rows = "%Rows", items = ["%Rows", "../Up"] } }
+
+[nodes.camera2d]
+view = "Panel/View"
+subtree = "%Rows/Bones/Hand"
+
+[[nodes.bindings.rows]]
+event = "pointer_click"
+target = "%Rows"
+
+[[nodes]]
+id = "panel"
+name = "Panel"
+parent = "root"
+
+[[nodes]]
+name = "Title"
+parent = "panel"
+
+[[nodes]]
+name = "View"
+parent = "panel"
+
+[[nodes]]
+name = "Rows"
+parent = "panel"
+unique = true
+bindings = { rows = [{ event = "pointer_click", target = "../Title" }] }
+"#,
+    );
+    let found: Vec<_> = balaur::check_project(dir.path())
+        .unwrap()
+        .into_iter()
+        .filter(|one| one.code == Some("plain-node-path"))
+        .map(|one| {
+            let at = format!("{}:{}:{}:{}", one.file, one.line, one.column, one.severity);
+            (at, one.message)
+        })
+        .collect();
+    let plain = |at: &str, path: &str, step: &str| {
+        (at.to_owned(), balaur::script_bs::plain_node_path_message(path, step))
+    };
+    assert_eq!(
+        found,
+        [
+            plain("main.toml:4:52:warning", "Panel/Title", "Panel"),
+            plain("main.toml:4:101:warning", "../Up", ".."),
+            plain("main.toml:7:8:warning", "Panel/View", "Panel"),
+            plain("main.toml:31:58:warning", "../Title", ".."),
+            (
+                "screen.bs:5:40:error".to_owned(),
+                "`%Gone` names no unique node of main.toml".to_owned()
+            ),
+        ]
+    );
+}

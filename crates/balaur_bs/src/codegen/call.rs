@@ -536,6 +536,9 @@ impl FnGen<'_> {
             for site in crate::trap_lint::node_sites(name, effect, live) {
                 self.trap_site(pos, site);
             }
+            if name == vocab::host_calls::GET_NODE {
+                self.trap_site(pos, crate::trap_lint::Site::NodePath);
+            }
             self.live_result(&key, pos);
         }
         self.node_call(base, &sig, args, pos, name)
