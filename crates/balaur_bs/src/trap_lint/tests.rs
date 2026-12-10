@@ -7,8 +7,10 @@ mod contracts;
 fn all(source: &str, options: &Options) -> Vec<ScriptLint> {
     let compile = errors(source, options);
     assert!(compile.is_empty(), "{compile:?}");
+    // `plain-node-path` has tests of its own; the others spell plain paths.
     let rules = SCRIPT_LINT_RULES
         .iter()
+        .filter(|rule| **rule != PLAIN_NODE_PATH)
         .map(|rule| (*rule).to_owned())
         .collect::<Vec<_>>();
     script_lints(source, options, &rules)
