@@ -24,6 +24,7 @@ use viewport;
 use transport;
 use util;
 use words::command;
+use words::components;
 use words::fields;
 use words::glyphs;
 use words::log_fields;
@@ -31,6 +32,7 @@ use words::log_fields;
 const BODY: str = "Editor/Shell/Body/Centre/Bottom/Timeline/Body";
 const PLAY_PAUSE: str = "play_pause";
 const POSITION: str = "position";
+const SKEW: str = "skew";
 const ON_STEP: str = "on_step";
 const LIBRARY: str = "animations/timeline_check.toml";
 const PLAYER: str = "animation";
@@ -492,6 +494,8 @@ pub fn tracks(state: &mut editor::State) {
             anim::seek(state, 0.0);
         }
     }
+    selftest::check(animedit::track_property_of(components::TRANSFORM, POSITION) == POSITION, "a transform part a track names alone is keyed by its own name");
+    selftest::check(animedit::track_property_of(components::TRANSFORM, SKEW) == "{components::TRANSFORM}/{SKEW}", "the transform's skew is keyed as a component property");
     let definition = anim::definition(state);
     let first = anim::track_id(anim::tracks(definition)[0]);
     timeline::fill(state);

@@ -701,7 +701,8 @@ pub fn animatable(state: &mut editor::State) -> [str] {
     if !found.is_valid() {
         return [];
     }
-    let out = [animation::PROPERTY_POSITION, animation::PROPERTY_ROTATION_EULER, animation::PROPERTY_SCALE, VISIBLE];
+    let out = transform_parts();
+    out.push(VISIBLE);
     for name in found.component_names() {
         if name == components::TRANSFORM || name == anim::COMPONENT_NAME {
             continue;
@@ -773,11 +774,17 @@ pub fn key_property(state: &mut editor::State, property: str) {
     state.anim.adding = -1;
 }
 
-/// The track a component row's key icon keys: a transform part by its own
-/// name, the rest as `<component>/<property>`.
+/// The track a component row's key icon keys: a transform part a track
+/// names on its own ([`transform_parts`]) by that name, the rest, the
+/// transform's `skew` too, as `<component>/<property>`.
 pub fn track_property_of(component: str, property: str) -> str {
-    if component == components::TRANSFORM {
+    if component == components::TRANSFORM && util::contains(transform_parts(), property) {
         return property;
     }
     "{component}/{property}"
+}
+
+// The transform's parts a track names on its own, without its component.
+fn transform_parts() -> [str] {
+    [animation::PROPERTY_POSITION, animation::PROPERTY_ROTATION_EULER, animation::PROPERTY_SCALE]
 }

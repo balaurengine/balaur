@@ -5,7 +5,6 @@
 use anim;
 use docks;
 use editor;
-use history;
 use inspector;
 use sceneedit;
 use selftest;
@@ -109,10 +108,11 @@ fn node_text_at(state: &mut editor::State, index: int) -> str {
     sceneedit::node_text(state, found.unwrap())
 }
 
-// Undo until the scene is as the test found it.
-fn undo_all(state: &mut editor::State) {
+// Undo the steps taken since the history stood `mark` deep, so the scene is
+// as the check found it: the machine `machine_node` added stays.
+fn undo_to(state: &mut editor::State, mark: int) {
     let guard = 0;
-    while history::can_undo(state) && guard < 200 {
+    while state.history.past.len() > mark && guard < 200 {
         shell::undo(state);
         guard += 1;
     }
@@ -149,6 +149,7 @@ pub fn rows(state: &mut editor::State) {
     }
     let node_index = found.unwrap();
     let before = node_text_at(state, node_index);
+    let mark = state.history.past.len();
     check(statemachine::source(state) != nil, "the node runs a state machine");
     let clips = anim::clip_names(state);
     statemachine::add_state(state, SM_PROBE);
@@ -179,8 +180,8 @@ pub fn rows(state: &mut editor::State) {
         }
     }
     check(!statemachine::states(doc).has(SM_PROBE) && !dangling, "removing a state removes its transitions");
-    undo_all(state);
-    check(node_text_at(state, node_index) == before, "undoing everything restores the node");
+    undo_to(state, mark);
+    check(node_text_at(state, node_index) == before, "undoing its steps restores the node");
     // Left on the List view with a transition open, so the shot this state
     // takes is of the fields as well as the rows.
     state.machine.view = LIST;
@@ -239,6 +240,7 @@ pub fn graph(state: &mut editor::State) {
     }
     let node_index = found.unwrap();
     let before = node_text_at(state, node_index);
+    let mark = state.history.past.len();
     check(state.machine.view == GRAPH, "the dock opens on the graph");
     statemachine::add_state(state, SM_PROBE);
     statemachine::body(state);
@@ -284,8 +286,8 @@ pub fn graph(state: &mut editor::State) {
     check(!statemachine::states(level(state)).has(SM_PROBE), "a state is removed");
     shell::undo(state);
     check(statemachine::states(level(state)).has(SM_PROBE), "one undo brings it back");
-    undo_all(state);
-    check(node_text_at(state, node_index) == before, "undoing everything restores the node");
+    undo_to(state, mark);
+    check(node_text_at(state, node_index) == before, "undoing its steps restores the node");
     signals::changed(state, MACHINE);
     log::info("selftest machine graph: done");
 }
@@ -368,6 +370,7 @@ pub fn nested(state: &mut editor::State) {
     }
     let node_index = found.unwrap();
     let before = node_text_at(state, node_index);
+    let mark = state.history.past.len();
     nest(state);
     check(statemachine::states(level(state)).has(NESTED), "a nested machine is a state");
     statemachine::graph_event(state, statemachine::ACTIVATED, child_of(state, NESTED));
@@ -397,8 +400,8 @@ pub fn nested(state: &mut editor::State) {
     statemachine::close_level(state, 0);
     check(state.machine.level.len() == 0, "the breadcrumb goes back to the whole machine");
     check(!statemachine::states(level(state)).has(SM_PROBE), "the state went into the nested machine, not the outer one");
-    undo_all(state);
-    check(node_text_at(state, node_index) == before, "undoing everything restores the node");
+    undo_to(state, mark);
+    check(node_text_at(state, node_index) == before, "undoing its steps restores the node");
     // Made again and left open, for the shot.
     nest(state);
     statemachine::open_level(state, NESTED);
