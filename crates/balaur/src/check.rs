@@ -159,15 +159,15 @@ pub fn check_project_with_options(
     })
 }
 
-#[cfg(feature = "compile")]
 /// Whether the project's `[check] script_lints` names `rule`.
-#[cfg(feature = "bs-backend")]
+#[cfg(all(feature = "compile", feature = "bs-backend"))]
 fn asks_for(manifest: Option<&str>, rule: &str) -> bool {
     manifest
         .and_then(|text| balaur_core::project::ProjectManifest::parse(text).ok())
         .is_some_and(|manifest| manifest.check.script_lints.iter().any(|one| one == rule))
 }
 
+#[cfg(feature = "compile")]
 fn script_lint_rules(
     manifest: Option<&str>,
     options: CheckOptions,
