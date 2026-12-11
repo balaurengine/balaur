@@ -56,7 +56,8 @@ pub fn scene_attachments(
 }
 
 /// The nodes under one that attaches a script, in one scene file: each by its
-/// path of names from that node, `Body/Title`, with prefab instances built in.
+/// path of names from that node, `Body/Title`, and by the `%Name` paths that
+/// reach it, with prefab instances built in.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BoundSubtree {
     pub scene: String,
@@ -88,13 +89,21 @@ pub fn bound_subtrees(
             let Some((script, _)) = attachment(node) else {
                 continue;
             };
-            let under = tree.under(at, project_root, &mut prefabs, 0);
+            let own_names = node.get(keys::INSTANCE).is_none();
+            let under = tree
+                .under(at, project_root, &mut prefabs, 0)
+                .map(|mut paths| {
+                    if own_names {
+                        paths.extend(tree.unique_paths(project_root, &mut prefabs));
+                    }
+                    paths
+                });
             let entry = out.entry(script).or_insert_with(|| Some(vec![]));
             match (entry.as_mut(), under) {
                 (Some(bound), Some(paths)) => bound.push(BoundSubtree {
                     scene: scene.clone(),
                     paths,
-                    uniques: node.get(keys::INSTANCE).is_none().then(|| tree.uniques()),
+                    uniques: own_names.then(|| tree.uniques()),
                 }),
                 _ => *entry = None,
             }
@@ -146,8 +155,19 @@ impl<'a> Tree<'a> {
                 let mut place = None;
                 let mut found = true;
                 for (step, name) in names_in.iter().enumerate() {
-                    let child = (0..nodes.len())
-                        .find(|&other| names[other] == *name && parents[other] == Some(place));
+                    // `%Name` is the file's unique node so named, wherever it stands.
+                    let child = match name.strip_prefix('%') {
+                        Some(bare) => (0..nodes.len()).find(|&other| {
+                            names[other] == bare
+                                && parents[other].is_some()
+                                && nodes[other]
+                                    .get(keys::UNIQUE)
+                                    .and_then(toml::Value::as_bool)
+                                    .unwrap_or(false)
+                        }),
+                        None => (0..nodes.len())
+                            .find(|&other| names[other] == *name && parents[other] == Some(place)),
+                    };
                     if let Some(child) = child {
                         place = Some(child);
                         continue;
@@ -183,17 +203,40 @@ impl<'a> Tree<'a> {
     /// The names of the file's nodes marked `unique = true`.
     fn uniques(&self) -> BTreeSet<String> {
         (0..self.nodes.len())
-            .filter(|&at| {
-                self.nodes[at]
-                    .get(keys::UNIQUE)
-                    .and_then(toml::Value::as_bool)
-                    .unwrap_or(false)
-            })
+            .filter(|&at| self.unique(at))
             .map(|at| self.name(at).to_string())
             .collect()
     }
 
-    /// The paths of the nodes under `at`, from it.
+    fn unique(&self, at: usize) -> bool {
+        self.nodes[at]
+            .get(keys::UNIQUE)
+            .and_then(toml::Value::as_bool)
+            .unwrap_or(false)
+    }
+
+    /// Every unique node of the file as `%Name` finds it from any of the
+    /// file's nodes, and what stands under it where that can be read.
+    fn unique_paths(
+        &self,
+        project_root: &std::path::Path,
+        prefabs: &mut BTreeMap<String, Option<BTreeSet<String>>>,
+    ) -> BTreeSet<String> {
+        let mut paths = BTreeSet::new();
+        for at in (0..self.nodes.len()).filter(|&at| self.unique(at)) {
+            let name = format!("%{}", self.name(at));
+            for inside in self.under(at, project_root, prefabs, 0).unwrap_or_default() {
+                paths.insert(joined(&name, &inside));
+            }
+            paths.insert(name);
+        }
+        paths
+    }
+
+    /// The paths of the nodes under `at`, from it, each as every spelling
+    /// reaches it: by names, and from a unique node on as `%Name`
+    /// (`%Title`, `%Card/Body`), into a prefab by its own (`%Card/%Inner`).
+    /// `at` reads this file's unique names unless it instances a prefab.
     fn under(
         &self,
         at: usize,
@@ -201,21 +244,30 @@ impl<'a> Tree<'a> {
         prefabs: &mut BTreeMap<String, Option<BTreeSet<String>>>,
         depth: usize,
     ) -> Option<BTreeSet<String>> {
+        let own_names = self.nodes[at].get(keys::INSTANCE).is_none();
         let mut paths = BTreeSet::new();
-        let mut todo = vec![(at, String::new())];
-        while let Some((node, path)) = todo.pop() {
+        let mut todo = vec![(at, vec![String::new()])];
+        while let Some((node, spellings)) = todo.pop() {
             if let Some(prefab) = self.nodes[node]
                 .get(keys::INSTANCE)
                 .and_then(toml::Value::as_str)
             {
                 for inside in prefab_paths(prefab, project_root, prefabs, depth)? {
-                    paths.insert(joined(&path, &inside));
+                    for path in &spellings {
+                        paths.insert(joined(path, &inside));
+                    }
                 }
             }
             for child in (0..self.nodes.len()).filter(|&child| self.parents[child] == Some(node)) {
-                let child_path = joined(&joined(&path, &self.inside[child]), self.name(child));
-                paths.insert(child_path.clone());
-                todo.push((child, child_path));
+                let mut child_spellings: Vec<String> = spellings
+                    .iter()
+                    .map(|path| joined(&joined(path, &self.inside[child]), self.name(child)))
+                    .collect();
+                if own_names && self.unique(child) {
+                    child_spellings.push(format!("%{}", self.name(child)));
+                }
+                paths.extend(child_spellings.iter().cloned());
+                todo.push((child, child_spellings));
             }
         }
         Some(paths)
@@ -360,7 +412,7 @@ mod tests {
         };
         write(
             "prefabs/ship.toml",
-            "[[nodes]]\nname = \"Ship\"\n\n[[nodes]]\nname = \"sail\"\nparent = \"Ship\"\n",
+            "[[nodes]]\nname = \"Ship\"\n\n[[nodes]]\nname = \"sail\"\nparent = \"Ship\"\nunique = true\n",
         );
         write(
             "panel.toml",
@@ -372,6 +424,7 @@ script = { source = "scripts/panel.bs" }
 [[nodes]]
 name = "hud"
 parent = "root"
+script = { source = "scripts/hud.bs" }
 
 [[nodes]]
 name = "label"
@@ -381,11 +434,16 @@ unique = true
 [[nodes]]
 name = "ship"
 parent = "root"
+unique = true
 instance = "prefabs/ship.toml"
 
 [[nodes]]
 name = "flag"
 parent = "Panel/ship/sail"
+
+[[nodes]]
+name = "mast"
+parent = "Panel/%ship/sail"
 "#,
         );
         write(
@@ -397,14 +455,45 @@ instance = "prefabs/missing.toml"
 "#,
         );
         let bound = bound_subtrees(project.path());
-        let paths = ["hud", "hud/label", "ship", "ship/sail", "ship/sail/flag"];
+        // A unique node by `%Name`, and a prefab's by its own from its root.
+        let paths = [
+            "hud",
+            "hud/label",
+            "%label",
+            "ship",
+            "%ship",
+            "ship/sail",
+            "ship/%sail",
+            "%ship/sail",
+            "%ship/%sail",
+            "ship/sail/flag",
+            "%ship/sail/flag",
+            "ship/sail/mast",
+            "%ship/sail/mast",
+        ];
         assert_eq!(
             bound["scripts/panel.bs"],
             Some(vec![BoundSubtree {
                 scene: "panel.toml".into(),
                 paths: paths.into_iter().map(String::from).collect(),
-                uniques: Some(["label".to_string()].into()),
+                uniques: Some(["label".to_string(), "ship".to_string()].into()),
             }])
+        );
+        // A node below the root reaches the file's unique nodes by name.
+        let hud = [
+            "label",
+            "%label",
+            "%ship",
+            "%ship/sail",
+            "%ship/%sail",
+            "%ship/sail/flag",
+            "%ship/sail/mast",
+        ];
+        assert_eq!(
+            bound["scripts/hud.bs"]
+                .as_ref()
+                .map(|bound| &bound[0].paths),
+            Some(&hud.into_iter().map(String::from).collect())
         );
         assert_eq!(bound["scripts/lost.bs"], None);
     }

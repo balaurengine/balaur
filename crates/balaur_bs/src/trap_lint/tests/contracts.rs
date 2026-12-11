@@ -107,6 +107,8 @@ impl Panel {
         let hud = self.node.get_node("hud");
         hud.get_node("label").set_visible(false);
         self.node.get_node("missing").set_visible(true);
+        self.node.get_node("%label").set_visible(true);
+        self.node.get_node("%gone").set_visible(true);
     }
     pub fn later() {
         elsewhere();
@@ -123,7 +125,10 @@ impl Panel {
     options.scenes = Some(
         vec![crate::BoundScene {
             scene: "scenes/panel.scn".into(),
-            paths: ["hud", "hud/label"].into_iter().map(String::from).collect(),
+            paths: ["hud", "hud/label", "%label"]
+                .into_iter()
+                .map(String::from)
+                .collect(),
             uniques: None,
         }]
         .into(),
@@ -143,7 +148,14 @@ impl Panel {
                     .to_owned()
             ),
             (
-                12,
+                10,
+                INVALID_NODE,
+                "scenes/panel.scn has no `%gone` under the node binding this script: \
+                 check the handle if the script adds it"
+                    .to_owned()
+            ),
+            (
+                14,
                 INVALID_NODE,
                 "node operation needs a valid handle".to_owned()
             )

@@ -273,10 +273,11 @@ impl Check<'_> {
                 let Some(Term::Str(path)) = Term::resolved_text(arg, self.sites) else {
                     return None;
                 };
-                let plain = path.split('/').all(|part| {
-                    !part.is_empty() && part != "." && part != ".." && !part.starts_with('%')
-                });
-                if !plain {
+                // Names and `%Name`s, which a binding scene's paths spell too.
+                let spelled = path
+                    .split('/')
+                    .all(|part| !part.is_empty() && part != "." && part != "..");
+                if !spelled {
                     return None;
                 }
                 let base = self.scene_path(state, base)?;
