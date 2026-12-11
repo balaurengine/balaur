@@ -91,26 +91,6 @@ pub(crate) struct FnGen<'a> {
 }
 
 impl<'a> FnGen<'a> {
-    pub(crate) fn recording(
-        &self,
-        pos: Pos,
-    ) -> Option<std::cell::RefMut<'_, crate::trap_lint::Sites>> {
-        let sites = self.g.trap_sites.as_ref()?;
-        (!self.prelude && self.module.is_empty() && pos.line > 0).then(|| sites.borrow_mut())
-    }
-
-    pub(crate) fn trap_site(&self, pos: Pos, site: crate::trap_lint::Site) {
-        if let Some(mut sites) = self.recording(pos) {
-            sites.checks.insert((pos, site));
-        }
-    }
-
-    pub(crate) fn trap_constant(&self, pos: Pos, value: &Expr) {
-        if let Some(mut sites) = self.recording(pos) {
-            sites.constants.insert(pos, value.clone());
-        }
-    }
-
     /// Refuses `item`, a method `T.m` or a field `T.f`, where its file keeps
     /// it from this one. The converters and the prelude reach every field.
     pub(crate) fn may_name(&self, item: &str, pos: Pos) -> R<()> {
@@ -846,7 +826,9 @@ impl<'a> FnGen<'a> {
             );
         }
         let got = self.expr(e)?;
-        self.coerce(&got, want, e.pos)
+        self.coerce(&got, want, e.pos)?;
+        self.trap_never_nil(&got, want, e.pos);
+        Ok(())
     }
 
     fn visible(&self) -> Vec<(String, LVal)> {

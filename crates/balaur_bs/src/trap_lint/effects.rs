@@ -4,7 +4,7 @@
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::ast::{Block, Expr, ExprKind, FnDecl, Part, Program, StmtKind, Ty};
-use crate::vocabulary::words::{builtins, host_calls, methods};
+use crate::vocabulary::words::{builtins, hooks, host_calls, methods};
 use crate::{HostEffect, HostSignature, Pos};
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
@@ -547,5 +547,82 @@ impl FirstUse<'_> {
             })),
             _ => None,
         }
+    }
+}
+
+/// The engine sets a script's `node` and frees the object with it, so the
+/// field is live in the class's methods unless the file reassigns it.
+pub(super) fn sits_on_a_node(program: &Program, class: &str) -> bool {
+    program.classes.iter().any(|name| name == class)
+        && program.structs.iter().any(|(name, fields)| {
+            name == class
+                && fields
+                    .iter()
+                    .any(|field| field.name == hooks::NODE_FIELD && field.ty == Ty::Node)
+        })
+        && !program
+            .fns
+            .iter()
+            .any(|function| assigns_self_node(&function.body))
+}
+
+fn assigns_self_node(block: &Block) -> bool {
+    block.stmts.iter().any(|stmt| match &stmt.kind {
+        StmtKind::Assign { target, value, .. } => {
+            matches!(&target.kind, ExprKind::Field(base, name)
+                if matches!(base.kind, ExprKind::SelfRef) && name == hooks::NODE_FIELD)
+                || expr_assigns_self_node(value)
+        }
+        StmtKind::Let { init: value, .. } | StmtKind::Expr(value) => expr_assigns_self_node(value),
+        StmtKind::Return(value) => value.as_ref().is_some_and(expr_assigns_self_node),
+        StmtKind::While { cond, body } => expr_assigns_self_node(cond) || assigns_self_node(body),
+        StmtKind::Loop(body) => assigns_self_node(body),
+        StmtKind::ForRange { from, to, body, .. } => {
+            expr_assigns_self_node(from) || expr_assigns_self_node(to) || assigns_self_node(body)
+        }
+        StmtKind::ForEach { items, body, .. } => {
+            expr_assigns_self_node(items) || assigns_self_node(body)
+        }
+        StmtKind::Break | StmtKind::Continue => false,
+    }) || block.tail.as_deref().is_some_and(expr_assigns_self_node)
+}
+
+fn expr_assigns_self_node(expr: &Expr) -> bool {
+    match &expr.kind {
+        ExprKind::If(cond, yes, no) => {
+            expr_assigns_self_node(cond)
+                || assigns_self_node(yes)
+                || no.as_ref().is_some_and(assigns_self_node)
+        }
+        ExprKind::Block(block) => assigns_self_node(block),
+        ExprKind::Match(subject, arms) => {
+            expr_assigns_self_node(subject)
+                || arms.iter().any(|arm| expr_assigns_self_node(&arm.body))
+        }
+        ExprKind::Bin(_, left, right)
+        | ExprKind::Index(left, right)
+        | ExprKind::ArrayRepeat(left, right) => {
+            expr_assigns_self_node(left) || expr_assigns_self_node(right)
+        }
+        ExprKind::Unary(_, value)
+        | ExprKind::Cast(value, _)
+        | ExprKind::Await(value)
+        | ExprKind::Field(value, _) => expr_assigns_self_node(value),
+        ExprKind::Call(_, args) | ExprKind::ArrayLit(args) => {
+            args.iter().any(expr_assigns_self_node)
+        }
+        ExprKind::Method(base, _, args) => {
+            expr_assigns_self_node(base) || args.iter().any(expr_assigns_self_node)
+        }
+        ExprKind::StructLit(_, fields) => fields
+            .iter()
+            .any(|(_, value)| expr_assigns_self_node(value)),
+        ExprKind::MapLit(rows) => rows
+            .iter()
+            .any(|(key, value)| expr_assigns_self_node(key) || expr_assigns_self_node(value)),
+        ExprKind::Interp(parts) => parts
+            .iter()
+            .any(|part| matches!(part, Part::Value(value) if expr_assigns_self_node(value))),
+        _ => false,
     }
 }

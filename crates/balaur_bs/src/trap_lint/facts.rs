@@ -320,7 +320,11 @@ impl State {
     }
 
     pub(super) fn bind(&mut self, name: &str, value: &Expr, typed_map: bool, sites: &Sites) {
-        let present = self.present(value);
+        let present = if sites.checks.contains(&(value.pos, Site::NeverNil)) {
+            Some(true)
+        } else {
+            self.present(value)
+        };
         let valid = self.valid(value);
         let length = literal_length(value);
         let shared_list = sites

@@ -1,7 +1,7 @@
 // What a program must hold before any code is made: every type it names
 // exists, no struct holds itself, and each field default is a literal.
 
-use super::func::{R, err, show};
+use super::func::{FnGen, R, err, show};
 use crate::FieldDefaults;
 use crate::Literal;
 use crate::ast::{Expr, ExprKind, Pos, Program, Ty};
@@ -353,4 +353,35 @@ pub(crate) fn errors(prog: &Program, options: &Options) -> Vec<Error> {
         found.push(e);
     }
     found
+}
+
+impl FnGen<'_> {
+    pub(crate) fn recording(
+        &self,
+        pos: Pos,
+    ) -> Option<std::cell::RefMut<'_, crate::trap_lint::Sites>> {
+        let sites = self.g.trap_sites.as_ref()?;
+        (!self.prelude && self.module.is_empty() && pos.line > 0).then(|| sites.borrow_mut())
+    }
+
+    pub(crate) fn trap_site(&self, pos: Pos, site: crate::trap_lint::Site) {
+        if let Some(mut sites) = self.recording(pos) {
+            sites.checks.insert((pos, site));
+        }
+    }
+
+    pub(crate) fn trap_constant(&self, pos: Pos, value: &Expr) {
+        if let Some(mut sites) = self.recording(pos) {
+            sites.constants.insert(pos, value.clone());
+        }
+    }
+
+    /// `got` went where `want` goes: a plain value in a `T?` is never nil.
+    pub(crate) fn trap_never_nil(&self, got: &Ty, want: &Ty, pos: Pos) {
+        if matches!(want, Ty::Optional(_))
+            && !matches!(got, Ty::Optional(_) | Ty::Any | Ty::Node | Ty::Void)
+        {
+            self.trap_site(pos, crate::trap_lint::Site::NeverNil);
+        }
+    }
 }

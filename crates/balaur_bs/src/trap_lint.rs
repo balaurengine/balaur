@@ -1,6 +1,6 @@
 use crate::HostEffect;
-use crate::ast::{BinOp, Block, Expr, ExprKind, Part, Pos, Program, Stmt, StmtKind, Ty, UnOp};
-use crate::vocabulary::words::{hooks, host_calls};
+use crate::ast::{BinOp, Block, Expr, ExprKind, Part, Pos, Stmt, StmtKind, UnOp};
+use crate::vocabulary::words::host_calls;
 pub(crate) mod effects;
 mod facts;
 mod node_path;
@@ -71,6 +71,8 @@ pub(crate) enum Site {
     CheckedResult,
     Read,
     LazyFallback,
+    /// A value of a type that is never nil, where a `T?` goes.
+    NeverNil,
 }
 
 #[derive(Default)]
@@ -143,7 +145,7 @@ pub(crate) fn check(
         quiet: 0,
         loops: vec![],
     };
-    let script = sits_on_a_node(&program, class);
+    let script = effects::sits_on_a_node(&program, class);
     for function in &program.fns {
         check.self_node = script && function.owner.as_deref() == Some(class);
         let mut state = State::default();
@@ -194,83 +196,6 @@ pub(crate) fn check(
     found.sort_by_key(|one| (one.pos.line, one.pos.col, one.code));
     found.dedup();
     found
-}
-
-/// The engine sets a script's `node` and frees the object with it, so the
-/// field is live in the class's methods unless the file reassigns it.
-fn sits_on_a_node(program: &Program, class: &str) -> bool {
-    program.classes.iter().any(|name| name == class)
-        && program.structs.iter().any(|(name, fields)| {
-            name == class
-                && fields
-                    .iter()
-                    .any(|field| field.name == hooks::NODE_FIELD && field.ty == Ty::Node)
-        })
-        && !program
-            .fns
-            .iter()
-            .any(|function| assigns_self_node(&function.body))
-}
-
-fn assigns_self_node(block: &Block) -> bool {
-    block.stmts.iter().any(|stmt| match &stmt.kind {
-        StmtKind::Assign { target, value, .. } => {
-            matches!(&target.kind, ExprKind::Field(base, name)
-                if matches!(base.kind, ExprKind::SelfRef) && name == hooks::NODE_FIELD)
-                || expr_assigns_self_node(value)
-        }
-        StmtKind::Let { init: value, .. } | StmtKind::Expr(value) => expr_assigns_self_node(value),
-        StmtKind::Return(value) => value.as_ref().is_some_and(expr_assigns_self_node),
-        StmtKind::While { cond, body } => expr_assigns_self_node(cond) || assigns_self_node(body),
-        StmtKind::Loop(body) => assigns_self_node(body),
-        StmtKind::ForRange { from, to, body, .. } => {
-            expr_assigns_self_node(from) || expr_assigns_self_node(to) || assigns_self_node(body)
-        }
-        StmtKind::ForEach { items, body, .. } => {
-            expr_assigns_self_node(items) || assigns_self_node(body)
-        }
-        StmtKind::Break | StmtKind::Continue => false,
-    }) || block.tail.as_deref().is_some_and(expr_assigns_self_node)
-}
-
-fn expr_assigns_self_node(expr: &Expr) -> bool {
-    match &expr.kind {
-        ExprKind::If(cond, yes, no) => {
-            expr_assigns_self_node(cond)
-                || assigns_self_node(yes)
-                || no.as_ref().is_some_and(assigns_self_node)
-        }
-        ExprKind::Block(block) => assigns_self_node(block),
-        ExprKind::Match(subject, arms) => {
-            expr_assigns_self_node(subject)
-                || arms.iter().any(|arm| expr_assigns_self_node(&arm.body))
-        }
-        ExprKind::Bin(_, left, right)
-        | ExprKind::Index(left, right)
-        | ExprKind::ArrayRepeat(left, right) => {
-            expr_assigns_self_node(left) || expr_assigns_self_node(right)
-        }
-        ExprKind::Unary(_, value)
-        | ExprKind::Cast(value, _)
-        | ExprKind::Await(value)
-        | ExprKind::Field(value, _) => expr_assigns_self_node(value),
-        ExprKind::Call(_, args) | ExprKind::ArrayLit(args) => {
-            args.iter().any(expr_assigns_self_node)
-        }
-        ExprKind::Method(base, _, args) => {
-            expr_assigns_self_node(base) || args.iter().any(expr_assigns_self_node)
-        }
-        ExprKind::StructLit(_, fields) => fields
-            .iter()
-            .any(|(_, value)| expr_assigns_self_node(value)),
-        ExprKind::MapLit(rows) => rows
-            .iter()
-            .any(|(key, value)| expr_assigns_self_node(key) || expr_assigns_self_node(value)),
-        ExprKind::Interp(parts) => parts
-            .iter()
-            .any(|part| matches!(part, Part::Value(value) if expr_assigns_self_node(value))),
-        _ => false,
-    }
 }
 
 fn local_field_root(expr: &Expr) -> Option<&str> {
@@ -630,6 +555,10 @@ impl Check<'_> {
         if self.sites.checks.contains(&(pos, Site::IntegerDivision)) {
             self.division(pos, op, target, value, state);
         }
+        // Read once the value is made, so its calls cannot erase what the write proves.
+        let filled = op.is_none()
+            && matches!(target.kind, ExprKind::Field(..))
+            && (self.site(value, Site::NeverNil) || state.present(value) == Some(true));
         if let ExprKind::Var(name) = &target.kind {
             if op.is_none() {
                 let path = self.scene_path(state, value);
@@ -648,6 +577,9 @@ impl Check<'_> {
             && let Some(place) = Term::of(target)
         {
             state.write_place(&place, false);
+            if filled {
+                state.record_presence(target, true);
+            }
         } else if self.sites.checks.contains(&(pos, Site::LocalFieldWrite))
             && let Some(name) = local_field_root(target)
         {
@@ -661,6 +593,9 @@ impl Check<'_> {
                 && let Some(place) = Term::of(target)
             {
                 state.write_place(&place, true);
+                if filled {
+                    state.record_presence(target, true);
+                }
             } else if map_set || memory {
                 state.write_heap(true);
             } else {

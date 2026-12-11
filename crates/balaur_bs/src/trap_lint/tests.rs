@@ -1123,3 +1123,54 @@ pub fn frees(node: Node) {
         .collect::<Vec<_>>();
     assert_eq!(found, [(15, LIST_BOUNDS, false), (20, INVALID_NODE, false)]);
 }
+
+#[test]
+fn a_field_assigned_a_value_that_is_never_nil_is_present() {
+    let source = r"pub class Rows { n: int }
+fn make() -> Rows { Rows { n: 1 } }
+fn maybe() -> Rows? { nil }
+fn loose() -> any { nil }
+pub class Store { internal held: Rows? }
+impl Store {
+    fn literal() -> Rows {
+        if self.held == nil { self.held = Rows { n: 0 }; }
+        self.held.unwrap()
+    }
+    fn made() -> Rows {
+        if self.held == nil { self.held = make(); }
+        self.held.unwrap()
+    }
+    fn optional() -> Rows {
+        if self.held == nil { self.held = maybe(); }
+        self.held.unwrap()
+    }
+    fn dynamic() -> Rows {
+        if self.held == nil { self.held = loose(); }
+        self.held.unwrap()
+    }
+    fn reset() { self.held = nil; }
+    fn cleared() -> Rows {
+        if self.held == nil { self.held = make(); }
+        self.reset();
+        self.held.unwrap()
+    }
+    fn other(store: Store) -> Rows {
+        store.held = make();
+        store.held.unwrap()
+    }
+}
+pub fn local() -> int {
+    let made: Rows? = nil;
+    made = make();
+    made.unwrap().n
+}
+";
+    assert_eq!(
+        findings(source),
+        [
+            (17, OPTIONAL_UNWRAP, false),
+            (21, OPTIONAL_UNWRAP, false),
+            (27, OPTIONAL_UNWRAP, false),
+        ]
+    );
+}

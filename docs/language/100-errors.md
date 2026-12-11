@@ -125,6 +125,28 @@ effect in the script API reference. A guard survives a call that only reads,
 draws or changes nodes. A call that frees nodes ends what was known about
 liveness, and one that runs scripts ends everything.
 
+A local or a field assigned a value whose type is never nil holds one
+afterwards: a struct literal, or a call to a function returning `Rows` rather
+than `Rows?` or `any`. So a field filled when empty needs no check before
+`unwrap()`:
+
+```bs
+pub class Rows { n: int }
+pub class Store { internal held: Rows? }
+
+impl Store {
+    fn rows() -> Rows {
+        if self.held == nil {
+            self.held = Rows { n: 0 };
+        }
+        self.held.unwrap()
+    }
+}
+```
+
+A call between the assignment and the `unwrap()` that may write the field,
+such as a method on `self` that assigns it, ends what the assignment proved.
+
 A function that uses a `Node` parameter before checking it passes that need
 to its callers, so a handle is checked once, where it is looked up. In a
 script class, `self.node.get_node("Path")` with a constant path needs no
