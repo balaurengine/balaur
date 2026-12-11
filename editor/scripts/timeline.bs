@@ -253,6 +253,11 @@ fn fill_head(state: &mut editor::State, node: Node, definition: any) {
             found.set_visible(!state.anim.renaming && names.len() > 0 || button == NEW_CLIP);
         }
     }
+    // A library keeps one clip, so its last one cannot be deleted.
+    let delete = scene::root().get_node(HEAD + "/" + DELETE_CLIP);
+    if delete.is_valid() {
+        delete.widget.enabled = names.len() > 1;
+    }
     util::set_visible(HEAD + "/" + CLOSE_LIBRARY, anim::in_library(state));
     chip(SNAP, state.anim.snap);
     chip(FRAMES, state.anim.frames);

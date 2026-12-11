@@ -273,6 +273,8 @@ pub fn clips(state: &mut editor::State) {
     }
     let first = animedit::shown_name(state);
     let count = anim::clip_names(state).len();
+    timeline::fill(state);
+    selftest::check(delete_enabled() == (count > 1), "Delete is off for a library's only clip ({count} clips)");
     animedit::new_clip(state);
     selftest::check(anim::clip_names(state).len() == count + 1 && animedit::shown_name(state) == "clip", "New adds a clip and shows it ('{animedit::shown_name(state)}')");
     animedit::rename_clip(state, "walk");
@@ -286,12 +288,18 @@ pub fn clips(state: &mut editor::State) {
     let picker = scene::root().get_node(BODY + "/HeadScroll/Head/Clips");
     let listed = if picker.is_valid() { picker.widget_dropdown.options.len() } else { -1 };
     selftest::check(listed == count + 1, "the picker lists every clip ({listed})");
+    selftest::check(delete_enabled(), "Delete is on with more than one clip");
     timeline::clip_picked(state, first);
     selftest::check(animedit::shown_name(state) == first, "picking a clip shows it");
     shell::undo(state);
     selftest::check(anim::clip_names(state).len() == count + 2, "one undo puts the deleted clip back");
     selftest::undo_all(state);
     log::info("selftest clips: done");
+}
+
+fn delete_enabled() -> bool {
+    let button = scene::root().get_node(BODY + "/HeadScroll/Head/DeleteClip");
+    button.is_valid() && button.widget.enabled
 }
 
 /// `--state test:keys`: a click picks, a box picks, a drag moves as one
