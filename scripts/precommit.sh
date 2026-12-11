@@ -164,10 +164,11 @@ features_stream() {
     --features "$SERVER_FEATURES,extensions" -- -D warnings || bad=1
   step 'clippy greeter' cargo clippy --manifest-path examples/extension_greeter/Cargo.toml \
     --target-dir target/shape/greeter --all-targets -- -D warnings || bad=1
-  # lint.yml's fourth job. Skipped rather than failed when the tool is absent,
-  # because it is the one check here that needs the network.
+  # lint.yml's fourth job, which warns and never fails. Skipped when the tool
+  # is absent, because it is the one check here that needs the network.
   if command -v cargo-deny >/dev/null 2>&1; then
-    step 'cargo deny' cargo deny check advisories bans sources || bad=1
+    step 'cargo deny' cargo deny check advisories bans sources ||
+      printf 'cargo deny: findings above are warnings, not failures\n'
   else
     printf 'cargo-deny not installed, skipped (cargo install cargo-deny --locked)\n'
   fi

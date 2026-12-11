@@ -404,8 +404,9 @@ the same on every machine. A case is one entry in `cases_kinds.bs` or
 ## Supply chain and releases
 
 - `cargo-deny` on every push: advisories, bans and sources, with
-  `all-features` so the audit reaches the windowed tree. Yanked crates, unknown
-  registries and git sources are denied, bar the three pinned forks
+  `all-features` so the audit reaches the windowed tree. A finding warns and
+  never fails the run, because advisories land upstream daily. Yanked crates,
+  unknown registries and git sources are flagged, bar the four pinned forks
   `deny.toml` allows by name.
 - Releases carry `SHA256SUMS`, which `setup`, `balaur export` and `balaur update`
   check every download against.
