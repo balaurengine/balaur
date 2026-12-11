@@ -191,7 +191,18 @@ fn script_lint_rules(
         }
     }
     if options.audit_scripts {
-        known.iter().copied().map(str::to_owned).collect()
+        // Every trap rule; a convention (`plain-node-path`) only where the
+        // project names it.
+        #[cfg(feature = "bs-backend")]
+        let convention = balaur_script_bs::PLAIN_NODE_PATH;
+        #[cfg(not(feature = "bs-backend"))]
+        let convention = "";
+        known
+            .iter()
+            .copied()
+            .filter(|rule| *rule != convention || configured.iter().any(|one| one == rule))
+            .map(str::to_owned)
+            .collect()
     } else {
         configured
     }
