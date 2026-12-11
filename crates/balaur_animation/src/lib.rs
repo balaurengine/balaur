@@ -189,7 +189,7 @@ pub struct Animation {
     #[property(default = 1.0)]
     pub speed_scale: f32,
     /// The node the clip's tracks resolve against; empty means this node
-    #[property(node)]
+    #[property(node, rig)]
     pub root_node: String,
 }
 

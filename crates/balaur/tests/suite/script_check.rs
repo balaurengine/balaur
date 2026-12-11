@@ -447,6 +447,9 @@ script = { source = "screen.bs", props = { title = "Panel/Title", rows = "%Rows"
 view = "Panel/View"
 subtree = "%Rows/Bones/Hand"
 
+[nodes.animation]
+root_node = ".."
+
 [[nodes.bindings.rows]]
 event = "pointer_click"
 target = "%Rows"
@@ -492,7 +495,7 @@ bindings = { rows = [{ event = "pointer_click", target = "../Title" }] }
             plain("main.toml:4:52:warning", "Panel/Title", "Panel"),
             plain("main.toml:4:101:warning", "../Up", ".."),
             plain("main.toml:7:8:warning", "Panel/View", "Panel"),
-            plain("main.toml:31:58:warning", "../Title", ".."),
+            plain("main.toml:34:58:warning", "../Title", ".."),
             (
                 "screen.bs:5:40:error".to_owned(),
                 "`%Gone` names no unique node of main.toml".to_owned()

@@ -1,7 +1,8 @@
 //! The `plain-node-path` rule over a project's scene files: a binding row's
 //! `target` or `from`, a component's `node` property, or a script field's
 //! node path, that reaches a node a scene file writes by its plain name or
-//! by `..`.
+//! by `..`. A `rig` property, the base a model's tracks or bones hang from,
+//! is the model's own and left alone, as its bones are.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -23,6 +24,7 @@ const SOURCE: &str = "source";
 const PROPS: &str = "props";
 const TYPE: &str = "type";
 const NODE_TYPE: &str = "node";
+const RIG: &str = "rig";
 const UNIQUE_MARK: char = '%';
 const UP: &str = "..";
 const ROOTED: char = '/';
@@ -86,14 +88,17 @@ pub(crate) fn scene_findings(
     found
 }
 
-/// Each registered component's properties of `type = "node"`.
+/// Each registered component's properties of `type = "node"`, but a rig's.
 fn node_properties(engine: &balaur_core::Engine) -> BTreeMap<String, Vec<String>> {
     balaur_core::components::schemas(engine)
         .into_iter()
         .filter_map(|(name, schema)| {
             let props: Vec<String> = schema
                 .ordered()
-                .filter(|(_, spec)| spec.get(TYPE).and_then(toml::Value::as_str) == Some(NODE_TYPE))
+                .filter(|(_, spec)| {
+                    spec.get(TYPE).and_then(toml::Value::as_str) == Some(NODE_TYPE)
+                        && spec.get(RIG).and_then(toml::Value::as_bool) != Some(true)
+                })
                 .map(|(prop, _)| prop.to_string())
                 .collect();
             (!props.is_empty()).then_some((name, props))

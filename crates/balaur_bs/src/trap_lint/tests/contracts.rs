@@ -208,6 +208,8 @@ impl Panel {
         self.node.get_node("%Gone").set_visible(true);
         self.other.get_node("%Gone").set_visible(true);
         self.node.get_node(name).set_visible(true);
+        self.node.get_node("Made/Row").set_visible(true);
+        self.other.get_node("Scroll").set_visible(true);
     }
 }
 "#;
@@ -220,7 +222,10 @@ impl Panel {
     options.scenes = Some(
         vec![crate::BoundScene {
             scene: "scenes/panel.toml".into(),
-            paths: std::collections::BTreeSet::new(),
+            paths: ["Scroll", "%Card/Title", "%Card/Body"]
+                .into_iter()
+                .map(String::from)
+                .collect(),
             uniques: Some(["Rows", "Card"].into_iter().map(String::from).collect()),
         }]
         .into(),

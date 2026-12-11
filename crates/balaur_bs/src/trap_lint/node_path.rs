@@ -39,8 +39,10 @@ pub fn plain_node_path_message(path: &str, step: &str) -> String {
 }
 
 impl Check<'_> {
-    /// A spelled node path that steps by a plain name or `..`, or that reads a
-    /// `%Name` from `self.node` a scene binding this script does not mark unique.
+    /// A spelled node path that steps by `..`, or by a plain name to a node a
+    /// binding scene writes, or that reads a `%Name` from `self.node` a scene
+    /// binding this script does not mark unique. A plain step no scene is
+    /// known to write names a node made at run time, which no scene can mark.
     pub(super) fn node_path(&mut self, state: &State, base: &Expr, path: &Expr) {
         let Some(Term::Str(text)) = Term::resolved_text(path, self.sites) else {
             return;
@@ -51,8 +53,10 @@ impl Check<'_> {
             first = left;
         }
         if let Some(step) = plain_step(&text) {
-            let message = plain_node_path_message(&text, step);
-            self.finding(first.pos, PLAIN_NODE_PATH, None, message);
+            if step == UP || self.written(state, base, &text, step) {
+                let message = plain_node_path_message(&text, step);
+                self.finding(first.pos, PLAIN_NODE_PATH, None, message);
+            }
             return;
         }
         if text.starts_with(ROOTED)
@@ -85,5 +89,24 @@ impl Check<'_> {
                 message: format!("`%{name}` names no unique node of {}", scene.scene).into(),
             });
         }
+    }
+
+    /// Whether a scene binding this script writes the node `path`, read from
+    /// `base`, reaches at its first plain `step`.
+    fn written(&self, state: &State, base: &Expr, path: &str, step: &str) -> bool {
+        let (Some(scenes), Some(from)) = (self.scenes, self.scene_path(state, base)) else {
+            return false;
+        };
+        let mut reached = from;
+        for one in node_path_steps(path) {
+            if !reached.is_empty() {
+                reached.push('/');
+            }
+            reached.push_str(one);
+            if one == step {
+                break;
+            }
+        }
+        scenes.iter().any(|scene| scene.paths.contains(&reached))
     }
 }

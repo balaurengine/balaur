@@ -44,7 +44,7 @@ pub struct Polygon {
     #[property(asset = "material")]
     pub material: String,
     /// The rig root; empty means this node
-    #[property(node)]
+    #[property(node, rig)]
     pub skeleton: String,
     /// Texture pixels per world unit, for the default UV mapping
     #[property(default = 100.0, min = 0.01, group = "placement")]
