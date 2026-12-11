@@ -97,9 +97,6 @@ A value crossing is built two or three times: module memory, the runtime's
 10. `runtime/web_engine.rs:287-292`: in a browser every word read makes a
     `Vec` and a JS view. Fix: `read_into` over `subarray().copy_to`, one
     kept view remade when memory grows.
-23. `convert.rs` (`Seam::value`): a typed binding's string, list, `any`
-    and record argument is copied again from what `Slots` read, since the
-    seam lends its arguments. A raw binding moves them (`CallArgs::take`).
 11. `balaur_script_bs/src/lib.rs:171`, `balaur_script/src/value.rs:271`: a
     text property read and every `String` parameter copied to a host
     `String` only to be copied again. Needs bindings that read to take
@@ -135,16 +132,9 @@ str, array and `any` answer (`marshal.rs:169-202`); a `Vec<Raw>` an
 argument and a call (`marshal.rs:14`, `engine.rs:40`); one call into the
 module to count down each lent object (`mod.rs:495-510`); `Meta::fields`
 and `is_class` linear over every struct (`lib.rs:425-433`), run a value.
-The browser's engine answers no `lend_heap`, so it calls the module's
-`__alloc` for each block it hands a script, where wasmtime, wasmi and a
-native build take the block from the engine's side (`runtime::heap`).
 
 ### Core (`balaur_core` and the crates it carries)
 
-3. `[V]` `balaur_http/src/lib.rs:279, 294, 302`, `balaur_websocket/src/
-   lib.rs:354`, `balaur_platform/src/lib.rs:399`: each event's whole value
-   pushed into a snapshot nothing outside tests reads. Its 47 reads in
-   tests move to the events first.
 8. `[V]` `project.rs:842`, `scene.rs:126`, `node_api/scripts.rs:36, 47,
    153, 164`: a script's props, a deep list, copied for each scripted node
    of each instantiate and twice for each `attach_script`. Fix:
@@ -190,15 +180,6 @@ native build take the block from the engine's side (`runtime::heap`).
 
 Recomputed on each call, where once would do:
 
-2. `project.rs:914` (`repair_ids`): two clones a node and two sets, for
-   every prefab instance, of a document that did not change.
-3. `project.rs:732-768`: for each prefab instance a path, every root, and
-   a `stat` of the file.
-5. `project/instances.rs:69-98, 212-243`: every scene-key handler probes
-   each node; then a linear scan a key.
-6. `project.rs:665` (`children_first`): the whole subtree under the
-   parent walked for each instantiate, so rows added one call at a time
-   cost the square of their count. Fix: return early under two scripts.
 7. `events.rs:214, 602, 618`: `format!("on_{name}")` for each queued
    event, a row's name before `Bindings` is checked.
 8. `components/values.rs:293`: `Passes::of` and the defaults worked out
@@ -289,17 +270,10 @@ Recomputed every frame, where it could wait for its inputs:
 
 ## Steps
 
-1. **`scene::instantiate` by path.** An instance by path with overrides
-   (core recomputed 2, 3, 5 and 6): what every list an app builds pays a
-   row. Done: the `rows` bench is held against it.
-2. **The script boundary's rest.** Script boundary 23, and the browser's
-   engine answering `lend_heap`, which lends the whole memory there: a
-   copy in and out a call, so it is measured in a browser against one
-   `__alloc` a block first. Done: the `json` bench has a release number.
-3. **Arrivals in tests.** Core 3. Done: the tests read the events, and no
-   subsystem keeps a snapshot.
-4. **The rest, a crate at a time.** Done: `scripts/copy_lints.baseline` is
-   empty.
+1. **What the lint cannot see, a crate at a time.** What is left in the
+   lists above: copies a type hides, work recomputed a call, and a frame's
+   costs. Done: the lists are empty, and each item that was hot has its
+   bench before and after, the `json` bench's release number among them.
 
 Each step: read the site again, change it, run the crate's tests, and
 where it was hot, the bench before and after. Each copy turned into a
