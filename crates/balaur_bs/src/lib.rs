@@ -24,6 +24,7 @@ mod parse;
 mod prelude;
 mod reach;
 pub mod runtime;
+pub mod similar;
 mod stored;
 mod trap_lint;
 mod unused;

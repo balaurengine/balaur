@@ -52,6 +52,7 @@ mod script_library;
 mod script_pause;
 mod script_reload;
 mod script_tooling;
+mod similar;
 mod tool_modules;
 mod touch_replay;
 mod tree_events;

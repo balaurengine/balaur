@@ -63,6 +63,26 @@ balaur fmt hello --check # name the files that would change
 
 `balaur fmt` keeps your line breaks and comments, and it changes no token.
 
+## Code written twice
+
+A copy drifts: a fix lands in one and the other keeps the bug. `balaur check`
+warns about each family of copies once, at its first member, naming every
+place. Make the shared part once and use it from each: a function in a module
+both `use`, with what differs passed in, or a scene instanced where each copy
+was.
+
+| Code | What it finds |
+| --- | --- |
+| `script-same` | Functions of 50 tokens or more with the same tokens, names and values aside. The warning says when they match word for word. |
+| `script-near` | Functions of 80 tokens or more sharing 85% of their runs of five tokens: the same steps with a line or two changed. |
+| `scene-subtree` | A node and its children, 3 nodes or more, built alike in two places, their ids, names, texts, icons and values aside. Only the biggest such subtree is named. |
+| `scene-near` | Two scenes of 8 nodes or more whose nodes are 80% alike. |
+| `clip-same` | An animation clip with the same tracks and keys in two animation libraries. |
+
+A library's own files, under `addons/` or `deps/`, and what `[application]
+ignore` leaves out are not compared. These are warnings, so `--strict` fails on
+them.
+
 ## In an editor
 
 The Balaur editor's Script workspace completes names, jumps to definitions and

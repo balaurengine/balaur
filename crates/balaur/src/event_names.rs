@@ -13,7 +13,7 @@ use balaur_script_bs::BsHost;
 
 use super::Finding;
 
-const TOML: &str = "toml";
+pub(crate) const TOML: &str = "toml";
 
 /// What the project itself announces and calls by name, gathered from every
 /// script and every data file under it, its dependencies included.

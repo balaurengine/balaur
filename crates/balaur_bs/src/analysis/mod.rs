@@ -39,7 +39,7 @@ pub struct Completion {
     pub key: String,
 }
 
-const KEYWORDS: [&str; 26] = [
+pub(crate) const KEYWORDS: [&str; 26] = [
     words::general::LET,
     words::keywords::IF,
     words::general::ELSE,

@@ -148,6 +148,7 @@ pub fn check_project_with_options(
             }
         }
         found.extend(name_findings(engine, host, project_root, &linted));
+        found.extend(similar_findings(host, project_root, &ignored));
         Ok(found)
     })
 }
@@ -211,6 +212,35 @@ fn name_findings(
     _: &std::path::Path,
     _: &std::collections::HashSet<String>,
 ) -> Vec<Finding> {
+    match *host {}
+}
+
+/// What the project writes twice: its scripts' functions, its scenes'
+/// subtrees and its animation clips, over what `ignore` keeps and no
+/// library's own.
+#[cfg(all(feature = "bs-backend", feature = "compile"))]
+fn similar_findings(
+    host: &balaur_script_bs::BsHost,
+    project_root: &std::path::Path,
+    ignored: &[String],
+) -> Vec<Finding> {
+    use balaur_script::ScriptCompiler as _;
+    let toml = crate::event_names::TOML;
+    let mut extensions = host.extensions().to_vec();
+    extensions.push(toml);
+    let mut files = project_scripts(&extensions, project_root, ignored);
+    files.retain(|rel| !crate::event_map::library(rel));
+    files.sort();
+    let (data, scripts): (Vec<_>, Vec<_>) = files
+        .into_iter()
+        .filter_map(|rel| Some((text_of(&project_root.join(&rel))?, rel)))
+        .map(|(text, rel)| (rel, text))
+        .partition(|(rel, _)| rel.ends_with(&format!(".{toml}")));
+    crate::similar::findings(&scripts, &data)
+}
+
+#[cfg(all(not(feature = "bs-backend"), feature = "compile"))]
+fn similar_findings(host: &NoScripts, _: &std::path::Path, _: &[String]) -> Vec<Finding> {
     match *host {}
 }
 

@@ -252,8 +252,9 @@ fn node_arg(call: &NamedCall, index: usize) -> Option<&str> {
         .map(|(_, path)| path.as_str())
 }
 
-/// Whether a library's file: its own events are for its users to hear.
-fn library(file: &str) -> bool {
+/// Whether a library's file, an addon's or a dependency's: its own events
+/// are for its users to hear, and its own code its own to share.
+pub(crate) fn library(file: &str) -> bool {
     LIBRARIES.iter().any(|prefix| file.starts_with(prefix))
 }
 

@@ -44,6 +44,8 @@ pub mod event_map;
 #[cfg(all(feature = "bs-backend", feature = "compile"))]
 mod event_names;
 mod interact;
+#[cfg(all(feature = "bs-backend", feature = "compile"))]
+mod similar;
 mod tools;
 
 pub use tools::ToolsPlugin;

@@ -19,6 +19,7 @@ mod waits;
 
 pub use balaur_bs::analysis::{builtins, value_types};
 pub use balaur_bs::fmt;
+pub use balaur_bs::similar;
 pub use balaur_bs::{
     Exports, HostApi, HostEffect, HostSignature, Literal, NamedCall, Names, Pos, SCRIPT_LINT_RULES,
     exports, unused_exports,
