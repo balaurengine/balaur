@@ -16802,6 +16802,7 @@
       "root_node": {
         "default": "",
         "description": "The node the clip's tracks resolve against; empty means this node",
+        "rig": true,
         "type": "node"
       },
       "speed_scale": {
@@ -21166,6 +21167,7 @@
       "skeleton": {
         "default": "",
         "description": "The rig a skinned mesh deforms with; empty means this node",
+        "rig": true,
         "type": "node"
       },
       "source": {
@@ -22059,6 +22061,7 @@
       "skeleton": {
         "default": "",
         "description": "The rig root; empty means this node",
+        "rig": true,
         "type": "node"
       },
       "texture": {
