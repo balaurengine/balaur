@@ -1490,6 +1490,7 @@ dependencies = [
  "toml",
  "tracing",
  "tungstenite",
+ "ureq",
  "wasm-bindgen",
  "web-sys",
  "webpki-roots 1.0.12",

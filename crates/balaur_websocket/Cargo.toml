@@ -55,6 +55,8 @@ balaur = { workspace = true, features = ["websocket", "compile", "physics2d", "p
 tungstenite.workspace = true
 flate2 = "1.1.11"
 balaur_plugin.workspace = true
+# ureq's aws-lc-rs beside this crate's ring, as a whole engine links them.
+ureq.workspace = true
 
 [lints]
 workspace = true

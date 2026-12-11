@@ -290,7 +290,16 @@ fn tls(
 ) -> Result<rustls::StreamOwned<rustls::ClientConnection, mio::net::TcpStream>> {
     let mut roots = rustls::RootCertStore::empty();
     roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-    let config = rustls::ClientConfig::builder()
+    // The provider named: a build that links ring and aws-lc-rs both (ureq's)
+    // has no process default, and `builder()` panics there.
+    #[allow(
+        deprecated,
+        reason = "ring, as balaur_webtransport picks, needs no C toolchain; its lack of post-quantum groups is the deprecation"
+    )]
+    let provider = rustls::crypto::ring::default_provider();
+    let config = rustls::ClientConfig::builder_with_provider(Arc::new(provider))
+        .with_safe_default_protocol_versions()
+        .context("TLS versions from the ring provider")?
         .with_root_certificates(roots)
         .with_no_client_auth();
     let name = rustls::pki_types::ServerName::try_from(host.to_string())
@@ -954,6 +963,15 @@ mod tests {
         let payload = [0xf3, 0x48, 0xcd, 0xc9, 0xc9, 0x07, 0x00, 0x00];
         assert_eq!(b.inflate(&payload).unwrap(), b"Hello");
         assert_eq!(b.inflate(&finished(b"World")).unwrap(), b"World");
+    }
+
+    // ureq's aws-lc-rs is linked beside ring here (a dev-dependency), as a
+    // whole engine links it: no process-wide provider can be picked.
+    #[test]
+    fn a_tls_client_starts_beside_two_crypto_providers() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let tcp = mio::net::TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        assert!(tls(tcp, "example.com").is_ok());
     }
 
     #[test]
