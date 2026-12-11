@@ -29,6 +29,8 @@ const IOS_PICTURE: &str = "LaunchPicture";
 
 /// What Android names the screen's resources by.
 const ANDROID_STYLE: &str = "balaur_launch";
+/// The style the game wears once it runs; `Game.java` names it too.
+const ANDROID_GAME_STYLE: &str = "balaur_game";
 const ANDROID_GROUND: &str = "balaur_launch_ground";
 const ANDROID_BACKGROUND: &str = "balaur_launch";
 const ANDROID_PICTURE: &str = "balaur_launch_picture";
@@ -188,9 +190,10 @@ impl Launch {
     }
 
     /// The resources an Android layout gains: the picture at each density,
-    /// alone and as Android 12's splash icon, the ground in both themes, and
-    /// the style the game's activity starts in. Before Android 12 the
-    /// system draws the style's `windowBackground`; from 12 its splash keys.
+    /// alone and as Android 12's splash icon, the ground in both themes, the
+    /// style the game's activity starts in and the one it runs in. Before
+    /// Android 12 the system draws the style's `windowBackground`; from 12
+    /// its splash keys.
     pub(crate) fn write_android(&self, layout: &Path) -> Result<()> {
         let res = layout.join(RES);
         // Inside the circle Android 12 shows, so nothing of it is cut there.
@@ -232,16 +235,19 @@ impl Launch {
             )
             .as_bytes(),
         )?;
-        // The theme an activity naming none has on the SDKs a template
-        // targets, so the style adds the launch screen and changes nothing
-        // else the activity reports, its content rect among them.
-        let parent = "Theme.DeviceDefault.Light.DarkActionBar";
-        for (night, rgb) in [("", self.light), ("-night", self.dark)] {
+        // What the system draws before the game wears no action bar. The game
+        // itself wears the theme an activity naming none has, so the content
+        // rect it reports keeps its place (`Game.onCreate` sets it).
+        let background = format!(
+            "        <item name=\"android:windowBackground\">@drawable/{ANDROID_BACKGROUND}</item>\n"
+        );
+        for (night, rgb, parent) in [
+            ("", self.light, "Theme.DeviceDefault.Light.NoActionBar"),
+            ("-night", self.dark, "Theme.DeviceDefault.NoActionBar"),
+        ] {
             let ground = format!("#{:02x}{:02x}{:02x}", rgb[0], rgb[1], rgb[2]);
             for (version, splash) in [("", false), ("-v31", true)] {
-                let mut items = format!(
-                    "        <item name=\"android:windowBackground\">@drawable/{ANDROID_BACKGROUND}</item>\n"
-                );
+                let mut items = background.clone();
                 if splash {
                     let _ = write!(
                         items,
@@ -249,8 +255,12 @@ impl Launch {
                          <item name=\"android:windowSplashScreenAnimatedIcon\">@drawable/{ANDROID_ICON}</item>\n"
                     );
                 }
-                let color = if version.is_empty() {
-                    format!("    <color name=\"{ANDROID_GROUND}\">{ground}</color>\n")
+                let shared = if version.is_empty() {
+                    format!(
+                        "    <color name=\"{ANDROID_GROUND}\">{ground}</color>\n    \
+                         <style name=\"{ANDROID_GAME_STYLE}\" parent=\"@android:style/Theme.DeviceDefault.Light.DarkActionBar\">\n\
+                         {background}    </style>\n"
+                    )
                 } else {
                     String::new()
                 };
@@ -258,7 +268,7 @@ impl Launch {
                     &res.join(format!("{VALUES}{night}{version}"))
                         .join(format!("{ANDROID_STYLE}.xml")),
                     format!(
-                        "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n{color}    \
+                        "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n{shared}    \
                          <style name=\"{ANDROID_STYLE}\" parent=\"@android:style/{parent}\">\n{items}    \
                          </style>\n</resources>\n"
                     )
@@ -356,9 +366,15 @@ mod tests {
         let icon = image::open(res.join("drawable-xxhdpi/balaur_launch_icon.png")).unwrap();
         assert_eq!(icon.width(), 864, "288 dp at three pixels a dp");
         let light = std::fs::read_to_string(res.join("values/balaur_launch.xml")).unwrap();
-        assert!(light.contains("#f8f8f8") && light.contains("Light.DarkActionBar"));
+        assert!(light.contains("#f8f8f8"));
+        assert!(light.contains(
+            "\"balaur_launch\" parent=\"@android:style/Theme.DeviceDefault.Light.NoActionBar\""
+        ));
+        assert!(light.contains(
+            "\"balaur_game\" parent=\"@android:style/Theme.DeviceDefault.Light.DarkActionBar\""
+        ));
         let dark = std::fs::read_to_string(res.join("values-night/balaur_launch.xml")).unwrap();
-        assert!(dark.contains("#202020"));
+        assert!(dark.contains("#202020") && dark.contains("Theme.DeviceDefault.NoActionBar"));
         let v31 = std::fs::read_to_string(res.join("values-night-v31/balaur_launch.xml")).unwrap();
         assert!(v31.contains("windowSplashScreenAnimatedIcon"));
         assert!(

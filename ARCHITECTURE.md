@@ -2065,9 +2065,8 @@ docks that fold and move, the command palette, dark and light token sets.
   polygon onto the live node, so undo and the saved scene agree.
 - `balaur edit <game> --offscreen --state "animation,select:Limb,tool:polygon,mode:weights" --frames N --shot out.png`
   screenshots any state; `scripts/e2e.sh` runs the self-tests headless.
-- The workspace patches `kiss3d` to `github.com/Ughuuu/kiss3d` (`balaur-hooks`):
-  upstream v0.46.0 plus the opaque web canvas, IME events, a mid-pass screen
-  copy for 2D materials and UIKit's safe area.
+- The workspace patches `kiss3d` to its fork, with the other forked crates in
+  `docs/FORKS.md`.
 
 ## Input
 

@@ -197,3 +197,8 @@ epaint = { git = "https://github.com/Ughuuu/egui.git", branch = "balaur-zeno-gly
 epaint_default_fonts = { git = "https://github.com/Ughuuu/egui.git", branch = "balaur-zeno-glyphs" }
 emath = { git = "https://github.com/Ughuuu/egui.git", branch = "balaur-zeno-glyphs" }
 ecolor = { git = "https://github.com/Ughuuu/egui.git", branch = "balaur-zeno-glyphs" }
+# 0.10.0 loading its dex under the system class loader, which Android 8 and 9
+# need; its accesskit and consumer with it, so one copy of each links.
+accesskit = { git = "https://github.com/balaurengine/accesskit.git", branch = "balaur-android9-loader" }
+accesskit_consumer = { git = "https://github.com/balaurengine/accesskit.git", branch = "balaur-android9-loader" }
+accesskit_android = { git = "https://github.com/balaurengine/accesskit.git", branch = "balaur-android9-loader" }
