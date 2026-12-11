@@ -25,6 +25,10 @@ pub const VALUE: Token = 1;
 const OPEN: &str = "{";
 const CLOSE: &str = "}";
 const END: &str = ";";
+const OPEN_ROUND: &str = "(";
+const CLOSE_ROUND: &str = ")";
+const OPEN_SQUARE: &str = "[";
+const CLOSE_SQUARE: &str = "]";
 
 // Every keyword and sign has a token of its own, after the two blanks.
 const _: () = assert!(2 + PUNCT.len() + KEYWORDS.len() < Token::MAX as usize);
@@ -40,6 +44,9 @@ pub struct Function {
     /// A hash of the same tokens as written: two functions word for word
     /// alike have the same one.
     pub words: u64,
+    /// Its body is one statement over and over, a list rather than steps:
+    /// two or more top-level statements, each the same shape.
+    pub list: bool,
 }
 
 /// Every function with a body in `src`, in the order written.
@@ -96,10 +103,34 @@ pub fn functions(src: &str) -> Result<Vec<Function>, Error> {
             pos: *pos,
             shape: body.iter().map(|(tok, _)| blank(tok)).collect(),
             words: hasher.finish(),
+            list: is_list(&toks[open + 1..close]),
         });
         i = close + 1;
     }
     Ok(out)
+}
+
+/// Whether `body`, a block's tokens inside its braces, is two or more
+/// statements of one shape.
+fn is_list(body: &[(Tok, Pos)]) -> bool {
+    let mut statements: Vec<Vec<Token>> = vec![vec![]];
+    let mut depth = 0usize;
+    for (tok, _) in body {
+        match tok {
+            Tok::P(OPEN_ROUND | OPEN_SQUARE | OPEN) => depth += 1,
+            Tok::P(CLOSE_ROUND | CLOSE_SQUARE | CLOSE) => depth = depth.saturating_sub(1),
+            Tok::P(END) if depth == 0 => {
+                statements.push(vec![]);
+                continue;
+            }
+            _ => {}
+        }
+        if let Some(last) = statements.last_mut() {
+            last.push(blank(tok));
+        }
+    }
+    statements.retain(|s| !s.is_empty());
+    statements.len() >= 2 && statements.iter().all(|s| *s == statements[0])
 }
 
 fn blank(tok: &Tok) -> Token {
@@ -157,6 +188,16 @@ mod tests {
         assert_eq!(one.shape, two.shape);
         assert_ne!(one.words, two.words);
         assert_eq!(one.words, three.words);
+    }
+
+    #[test]
+    fn a_body_of_one_statement_repeated_is_a_list() {
+        let list = &functions("fn a(n: Node) { f(n, x::A, g(1)); f(n, y::B, g(2)); }").unwrap()[0];
+        let steps = &functions("fn b(n: Node) { f(n, x::A); f(n, y::B); n.go(); }").unwrap()[0];
+        let one = &functions("fn c(n: Node) { f(n, x::A); }").unwrap()[0];
+        assert!(list.list);
+        assert!(!steps.list);
+        assert!(!one.list);
     }
 
     #[test]

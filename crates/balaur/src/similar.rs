@@ -101,12 +101,15 @@ fn script_findings(scripts: &[(String, String)]) -> Vec<Finding> {
         })
         .collect();
     let mut pairs = Vec::new();
-    let mut first: HashMap<&[Token], usize> = HashMap::new();
+    // A list is compared word for word only: its names are all it has.
+    let mut first: HashMap<(&[Token], Option<u64>), usize> = HashMap::new();
     for (at, one) in big.iter().enumerate() {
-        if let Some(&was) = first.get(one.function.shape.as_slice()) {
+        let f = &one.function;
+        let key = (f.shape.as_slice(), f.list.then_some(f.words));
+        if let Some(&was) = first.get(&key) {
             pairs.push((was, at));
         } else {
-            first.insert(&one.function.shape, at);
+            first.insert(key, at);
         }
     }
     pairs.extend(near_pairs(&big));
@@ -153,11 +156,11 @@ fn script_findings(scripts: &[(String, String)]) -> Vec<Finding> {
         .collect()
 }
 
-/// Each pair of functions of `NEAR_TOKENS` or more whose token runs, counted,
+/// Each pair of functions of `NEAR_TOKENS` or more, lists aside, whose token runs, counted,
 /// are `NEAR` alike. Candidates are the functions sharing a rare run.
 fn near_pairs(big: &[Found<'_>]) -> Vec<(usize, usize)> {
     let near: Vec<usize> = (0..big.len())
-        .filter(|&at| big[at].function.shape.len() >= NEAR_TOKENS)
+        .filter(|&at| big[at].function.shape.len() >= NEAR_TOKENS && !big[at].function.list)
         .collect();
     let counted: Vec<Vec<(u64, u32)>> = near
         .iter()

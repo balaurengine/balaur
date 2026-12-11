@@ -79,6 +79,9 @@ was.
 | `scene-near` | Two scenes of 8 nodes or more whose nodes are 80% alike. |
 | `clip-same` | An animation clip with the same tracks and keys in two animation libraries. |
 
+A function whose body is one line repeated, a list such as the events a node
+listens to, is compared only word for word: its names are all it holds.
+
 A library's own files, under `addons/` or `deps/`, and what `[application]
 ignore` leaves out are not compared. These are warnings, so `--strict` fails on
 them.

@@ -125,6 +125,48 @@ fn a_library_s_own_copy_and_an_ignored_one_are_not_compared() {
     );
 }
 
+const LISTEN: &str = "pub fn listen_lists(node: Node) {
+    events::listen(node, word_pools_store::CHANGED, stores::word_pools().source());
+    events::listen(node, word_lists_store::CHANGED, stores::word_lists().source());
+    events::listen(node, word_marks_store::CHANGED, stores::word_marks().source());
+    events::listen(node, topics_store::CHANGED, stores::topics().source());
+}
+";
+
+const HEAR: &str = "pub fn hear(bar: Node) {
+    events::listen(bar, route_store::CHANGED, stores::route().source());
+    events::listen(bar, shell_store::CHANGED, stores::shell().source());
+    events::listen(bar, nav_store::CHANGED, stores::nav().source());
+    events::listen(bar, first_run_store::CHANGED, stores::first_run().source());
+}
+";
+
+#[test]
+fn a_function_of_one_line_repeated_is_compared_only_word_for_word() {
+    assert_eq!(found(&[("a.bs", LISTEN), ("b.bs", HEAR)]), []);
+    let copied = found(&[("a.bs", LISTEN), ("b.bs", LISTEN)]);
+    assert_eq!(copied.len(), 1, "{copied:?}");
+    assert_eq!(copied[0].0, "script-same");
+    assert!(copied[0].1.contains("word for word"), "{}", copied[0].1);
+}
+
+#[test]
+fn a_repeated_line_beside_another_statement_is_compared_names_aside() {
+    let done =
+        |text: &str, node: &str| text.replace("\n}", &format!("\n    log::info({node});\n}}"));
+    let found = found(&[
+        ("a.bs", &done(LISTEN, "node")),
+        ("b.bs", &done(HEAR, "bar")),
+    ]);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].0, "script-same");
+    assert!(
+        found[0].1.contains("names and values aside"),
+        "{}",
+        found[0].1
+    );
+}
+
 const PANEL: &str = "
 [[nodes]]
 id = \"panel\"
