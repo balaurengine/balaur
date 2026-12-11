@@ -481,7 +481,10 @@ bindings = { rows = [{ event = "pointer_click", target = "../Title" }] }
         })
         .collect();
     let plain = |at: &str, path: &str, step: &str| {
-        (at.to_owned(), balaur::script_bs::plain_node_path_message(path, step))
+        (
+            at.to_owned(),
+            balaur::script_bs::plain_node_path_message(path, step),
+        )
     };
     assert_eq!(
         found,

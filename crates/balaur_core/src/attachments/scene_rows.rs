@@ -89,7 +89,9 @@ impl SceneFacts {
                 .find(|&c| self.nodes[c].parent == Some(place) && self.nodes[c].name == step);
             match child {
                 Some(child) => place = child,
-                None if self.nodes[place].instance.is_some() || self.nodes.iter().any(|n| n.inside) => {
+                None if self.nodes[place].instance.is_some()
+                    || self.nodes.iter().any(|n| n.inside) =>
+                {
                     return Leads::Unknown;
                 }
                 None => return Leads::Missing,
