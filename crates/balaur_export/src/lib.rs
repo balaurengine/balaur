@@ -554,7 +554,7 @@ fn exported(opts: &Options<'_>, cache: Option<&cache::Cache>) -> Result<()> {
         let wanted = runtime_name.as_deref().unwrap_or(target);
         let runtime = smallest_on_hand(wanted, full, |name| bundle_runtime(kind, name, opts))?;
         let shell = web_shell(&opts.path)?.replace("{{title}}", &title);
-        let web_assets = bundle::web_files(&opts.path)?;
+        let web_assets = bundle::web_files(&opts.path, &manifest)?;
         let output = declared_output(
             opts,
             &config,

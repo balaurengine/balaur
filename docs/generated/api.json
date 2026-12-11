@@ -52226,7 +52226,7 @@
       "spec": {
         "applies": "restart",
         "default": "",
-        "help": "A project-relative picture shown centred on the theme's `bg_app` over the first frames, on every target. An export writes it as the platform's own launch screen too (iOS, Android), so the system's screen and the game's first frame show the picture in the same place. Empty shows none.",
+        "help": "A project-relative picture shown centred on the theme's `bg_app` over the first frames, on every target. An export writes it as the platform's own launch screen too (iOS, Android), so the system's screen and the game's first frame show the picture in the same place. A web export writes it beside the page as `splash.<ext>`, for a page of its own to show while the game loads; a `web/` file of that name wins. Empty shows none.",
         "host": true,
         "order": 6,
         "type": "string"

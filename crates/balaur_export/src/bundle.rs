@@ -13,7 +13,7 @@ use crate::apple::{AppleConfig, Build, IosTemplate, Platform};
 use crate::icon::Icons;
 use crate::profile::Profile;
 use crate::roots_for_message;
-use crate::vocabulary::words;
+use crate::vocabulary::{keys, words};
 
 /// Where a Mac bundle carries its provisioning profile, under `Contents`.
 pub(crate) const EMBEDDED_MAC_PROFILE: &str = "embedded.provisionprofile";
@@ -70,11 +70,13 @@ const WEB_SHELL: &str = include_str!("web/index.html");
 
 /// Every file of the project's `web/` folder but its `index.html`, as a
 /// path inside the folder and its bytes: what a page of its own links to
-/// (a picture, a font, a stylesheet), copied beside it.
+/// (a picture, a font, a stylesheet), copied beside it. The picture
+/// `[application] splash` names comes along as `splash.<ext>`, unless
+/// `web/` has a file of that name.
 ///
 /// # Errors
-/// If a file there cannot be read.
-pub(crate) fn web_files(project: &Path) -> Result<Vec<(PathBuf, Vec<u8>)>> {
+/// If a file there, or the splash, cannot be read.
+pub(crate) fn web_files(project: &Path, manifest: &toml::Table) -> Result<Vec<(PathBuf, Vec<u8>)>> {
     let fs = balaur::files::default_backend();
     let root = project.join(words::targets::WEB);
     let mut found = Vec::new();
@@ -94,6 +96,23 @@ pub(crate) fn web_files(project: &Path) -> Result<Vec<(PathBuf, Vec<u8>)>> {
                 continue;
             }
             found.push((rel, fs.read(&path)?));
+        }
+    }
+    if let Some(splash) = manifest
+        .get(keys::APPLICATION)
+        .and_then(|a| a.get(crate::launch::SPLASH))
+        .and_then(toml::Value::as_str)
+        .filter(|path| !path.trim().is_empty())
+    {
+        let mut beside = PathBuf::from(crate::launch::SPLASH);
+        if let Some(ext) = Path::new(splash).extension() {
+            beside.set_extension(ext);
+        }
+        if !found.iter().any(|(rel, _)| *rel == beside) {
+            let bytes = fs
+                .read(&project.join(splash))
+                .with_context(|| format!("[application] splash = \"{splash}\""))?;
+            found.push((beside, bytes));
         }
     }
     found.sort();
@@ -624,6 +643,27 @@ mod tests {
             "the page fetches the pack beside it: {page}"
         );
         assert!(!page.contains("{{"), "every placeholder was filled: {page}");
+    }
+
+    #[test]
+    fn the_splash_goes_beside_the_page_unless_web_has_its_own() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join("art")).unwrap();
+        std::fs::write(dir.path().join("art").join("logo.png"), b"splash").unwrap();
+        let manifest: toml::Table =
+            toml::from_str("[application]\nsplash = \"art/logo.png\"").unwrap();
+
+        assert_eq!(
+            web_files(dir.path(), &manifest).unwrap(),
+            [(PathBuf::from("splash.png"), b"splash".to_vec())]
+        );
+
+        std::fs::create_dir(dir.path().join("web")).unwrap();
+        std::fs::write(dir.path().join("web").join("splash.png"), b"mine").unwrap();
+        assert_eq!(
+            web_files(dir.path(), &manifest).unwrap(),
+            [(PathBuf::from("splash.png"), b"mine".to_vec())]
+        );
     }
 
     #[test]
