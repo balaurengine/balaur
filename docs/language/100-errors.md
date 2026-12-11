@@ -134,7 +134,8 @@ check when every scene that attaches the script has that node.
 `get_node` with a spelled path, and in scene files a binding row's `target`
 and `from`, a component's `node` property and a script's `Node` field. A
 `%Name` that `self.node` reads and the attaching scene does not mark unique
-is an error. Steps into a model's bones are left alone.
+is an error. Steps into a model's bones are left alone. It is a convention,
+not a trap: `--audit-scripts` runs it only for a project that names it.
 
 A finding says when the analysis established a failure. Other findings
 name a condition it could not establish. For an invariant the checker
