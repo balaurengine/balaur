@@ -319,6 +319,7 @@ pub(crate) fn freed(eng: &Engine, parent: Entity, child: Entity) {
     keep(eng, child, FREED, || {
         let leaving = eng
             .try_resource::<Changes>()
+            // copy: the borrow ends before the node is written.
             .map(|changes| changes.borrow().leaving.clone())
             .unwrap_or_default();
         let text = crate::scene_toml::to_toml(eng, child, None)

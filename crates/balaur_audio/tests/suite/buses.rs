@@ -42,7 +42,11 @@ fn master_exists_without_being_declared() {
     let (_dir, app) = app("");
     assert!((gain(&app, "master") - 1.0).abs() < 1e-6);
     assert_eq!(
-        app.engine.resource::<Buses>().borrow().names(),
+        app.engine
+            .resource::<Buses>()
+            .borrow()
+            .names()
+            .collect::<Vec<_>>(),
         vec!["master"]
     );
 }
@@ -106,7 +110,7 @@ fn setting_a_volume_makes_a_bus_that_was_not_declared() {
             .resource::<Buses>()
             .borrow()
             .names()
-            .contains(&"voice".to_string())
+            .any(|name| name == "voice")
     );
 }
 
@@ -223,8 +227,7 @@ fn a_played_handle_remembers_its_bus_and_volume() {
     let handle = state
         .borrow_mut()
         .play_on_bus(Vec::new(), 0.8, 1.0, false, "ui", 0.25);
-    let routing = state.borrow().routing_of(handle);
-    assert_eq!(routing, Some(("ui".to_string(), 0.8)));
+    assert_eq!(state.borrow().routing_of(handle), Some(("ui", 0.8)));
 }
 
 #[test]

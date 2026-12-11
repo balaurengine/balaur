@@ -293,6 +293,7 @@ impl Stop {
                 let named = items
                     .iter()
                     .enumerate()
+                    // copy: the arena keeps its own past the pause.
                     .map(|(i, v)| (i.to_string(), v.clone()))
                     .collect();
                 self.reference(named)
@@ -503,6 +504,7 @@ impl Session {
             .pause
             .frames
             .get(index)
+            // copy: the arena keeps its own past the pause.
             .map(|f| f.locals.clone())
             .unwrap_or_default();
         let reference = stop.reference(locals);
@@ -554,6 +556,7 @@ impl Session {
             .frames
             .get(index)
             .and_then(|f| f.locals.iter().find(|(n, _)| n == expression))
+            // copy: `children` writes the stop the value is read from.
             .map(|(_, v)| v.clone());
         let Some(value) = found else {
             return Err(format!(
@@ -653,20 +656,19 @@ impl Session {
         let Some(host) = eng.script_host() else {
             return;
         };
-        let paths: Vec<String> = self.reported_lines.iter().map(|(p, _)| p.clone()).collect();
-        for path in paths {
-            let landed = host.breakpoints(&path);
-            let reported = self
-                .reported_lines
-                .iter()
-                .find(|(p, _)| *p == path)
-                .map(|(_, l)| l.clone())
-                .unwrap_or_default();
-            if landed == reported {
+        for at in 0..self.reported_lines.len() {
+            let Some((path, reported)) = self.reported_lines.get(at) else {
+                break;
+            };
+            let landed = host.breakpoints(path);
+            if landed == *reported {
                 continue;
             }
-            self.remember_lines(&path, &landed);
-            for breakpoint in self.breakpoint_list(&path, &landed) {
+            let breakpoints = self.breakpoint_list(path, &landed);
+            if let Some((_, lines)) = self.reported_lines.get_mut(at) {
+                *lines = landed;
+            }
+            for breakpoint in breakpoints {
                 self.event(
                     BREAKPOINT,
                     json!({ "reason": "changed", "breakpoint": breakpoint }),

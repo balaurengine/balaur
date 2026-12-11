@@ -291,9 +291,10 @@ pub(crate) fn node_of(
     // copy: handles onto the scene's nodes, which the order moves.
     slots
         .get(&entity)
-        .map(|slot| slot.node.clone())
-        .or_else(|| placeable.maps.get(&entity).map(|slot| slot.node.clone()))
-        .or_else(|| batches.head(entity).map(|run| run.node.clone()))
+        .map(|slot| &slot.node)
+        .or_else(|| placeable.maps.get(&entity).map(|slot| &slot.node))
+        .or_else(|| batches.head(entity).map(|run| &run.node))
+        .cloned()
         .or_else(|| placeable.text.group_2d(entity))
         .or_else(|| crate::particles::group_of(placeable.emitters, entity))
 }
@@ -433,7 +434,11 @@ fn overlay_mesh(
     let drawn_by_shader =
         !reference.is_empty() && crate::material::builtin_of(&app.engine, reference).is_none();
     drawn_by_shader
-        .then(|| node.data().object().map(|object| object.mesh().clone()))
+        .then(|| {
+            node.data()
+                .object()
+                .map(|object| std::rc::Rc::clone(object.mesh()))
+        })
         .flatten()
 }
 

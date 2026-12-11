@@ -44,6 +44,7 @@ impl GlyphNames {
             face.charmap()
                 .mappings()
                 .filter_map(|(code, glyph)| {
+                    // copy: the map outlives the font it reads.
                     Some((names.get(glyph)?.as_str().to_owned(), char::from_u32(code)?))
                 })
                 .collect(),
@@ -260,6 +261,7 @@ impl FacesRead {
                 .into_iter()
                 .map(|path| {
                     let written = files.borrow().mtime(&path);
+                    // copy: the import cache keeps its own.
                     let settings = balaur_core::import::resolved(eng, &path).stamp.clone();
                     (path, written, settings)
                 })

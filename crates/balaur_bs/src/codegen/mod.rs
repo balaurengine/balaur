@@ -275,12 +275,13 @@ impl Gen {
         });
         at as u32 + u32::from(!self.unit)
     }
-    /// The function each `fn` slot holds, in table order, by key.
-    fn ref_names(&self) -> Vec<String> {
+    /// The function each `fn` slot holds, in table order, by key; taken out,
+    /// so it is the table's last read.
+    fn take_ref_names(&self) -> Vec<String> {
         self.fn_refs
-            .borrow()
-            .iter()
-            .map(|(_, name)| name.clone())
+            .take()
+            .into_iter()
+            .map(|(_, name)| name)
             .collect()
     }
     pub(crate) fn elem_size(&self, ty: &Ty) -> u32 {
@@ -383,7 +384,7 @@ impl Gen {
     }
     fn self_vts(&self, owner: Option<&String>) -> Vec<ValType> {
         owner
-            .map(|o| self.vts(&Ty::Struct(o.clone())))
+            .map(|o| self.vts(&Ty::Struct(o.clone()))) // copy: a struct type owns its name.
             .unwrap_or_default()
     }
 }
@@ -417,6 +418,7 @@ fn import_sigs(
             x.name.clone(),
             Sig {
                 idx,
+                // copy: the signature table keeps its own types.
                 params: x.params.iter().map(|p| p.ty.clone()).collect(),
                 refs: vec![false; x.params.len()],
                 ret: x.ret.clone(),
@@ -457,11 +459,12 @@ fn layout(prog: &Program, options: &Options) -> R<Gen> {
         .iter()
         .map(|(n, fs)| {
             (
-                n.clone(),
-                fs.iter().map(|p| (p.name.clone(), p.ty.clone())).collect(),
+                n.clone(), // copy: the generator keeps its own struct table.
+                fs.iter().map(|p| (p.name.clone(), p.ty.clone())).collect(), // copy: the same.
             )
         })
         .collect();
+    // copy: the generator keeps its own class set.
     let classes: BTreeSet<String> = prog.classes.iter().cloned().collect();
     let mut sigs = HashMap::new();
     let (base, host_calls) = import_sigs(prog, options, &mut sigs);
@@ -494,6 +497,7 @@ fn layout(prog: &Program, options: &Options) -> R<Gen> {
     let class_files = prog
         .classes
         .iter()
+        // copy: the generator keeps its own class files.
         .map(|class| (class.clone(), options.path.clone()))
         .chain(prog.class_origin.iter().cloned())
         .collect();
@@ -505,10 +509,10 @@ fn layout(prog: &Program, options: &Options) -> R<Gen> {
             let declared = fields
                 .iter()
                 .filter(|f| f.required || f.default.is_some())
-                // copy: Code generation retains explicit defaults from the compiled declarations.
+                // copy: the generator keeps its own defaults.
                 .map(|f| (f.name.clone(), f.default.clone()))
                 .collect();
-            (name.clone(), declared)
+            (name.clone(), declared) // copy: the generator keeps its own defaults.
         })
         .collect();
     Ok(Gen {
@@ -555,7 +559,7 @@ fn lazy_sigs(prog: &Program, sigs: &mut HashMap<String, Sig>) -> HashMap<String,
     for func in &prog.lazy {
         let sig = Sig {
             idx: u32::MAX,
-            params: func.params.iter().map(|param| param.ty.clone()).collect(),
+            params: func.params.iter().map(|param| param.ty.clone()).collect(), // copy: kept.
             refs: func.params.iter().map(|param| param.by_ref).collect(),
             ret: func.ret.clone(),
             owner: None,
@@ -585,7 +589,7 @@ fn script_sigs(
         };
         let mut sig = Sig {
             idx,
-            params: f.params.iter().map(|p| p.ty.clone()).collect(),
+            params: f.params.iter().map(|p| p.ty.clone()).collect(), // copy: the table keeps it.
             refs: f.params.iter().map(|p| p.by_ref).collect(),
             ret: f.ret.clone(),
             owner: f.owner.clone(),
@@ -870,6 +874,7 @@ fn emit_dyns(g: &Gen, out: &mut Emitted) -> R<Vec<(u32, Ty)>> {
                 let func = convert::function(&ty, into, &fields);
                 let sig = Sig {
                     idx: index,
+                    // copy: the signature table keeps its own types; the body is made from `func` after.
                     params: func.params.iter().map(|param| param.ty.clone()).collect(),
                     refs: vec![false],
                     ret: func.ret.clone(),
@@ -885,11 +890,11 @@ fn emit_dyns(g: &Gen, out: &mut Emitted) -> R<Vec<(u32, Ty)>> {
         }
     }
     dyns.sort_by_key(|made| made.0);
-    let list = dyns
-        .iter()
-        .filter_map(|made| made.1.clone().map(|ty| (made.0, ty)))
-        .collect();
-    for (_, _, type_index, body) in dyns {
+    let mut list = vec![];
+    for (index, ty, type_index, body) in dyns {
+        if let Some(ty) = ty {
+            list.push((index, ty));
+        }
         out.bodies.push((type_index, body));
     }
     Ok(list)
@@ -990,7 +995,7 @@ fn assemble(
         by_key,
         by_owner,
         externs,
-        probes: g.probes.borrow().clone(),
+        probes: g.probes.take(),
         func_names: out.func_names,
         debug,
         metered: options.meter,
@@ -1002,7 +1007,7 @@ fn assemble(
         defaults,
         unit: g.unit.then(|| crate::Unit {
             data_len,
-            fns: g.ref_names(),
+            fns: g.take_ref_names(),
             links: link_list(g, prog),
             breaks_at,
             rows_at,
@@ -1042,8 +1047,8 @@ fn variants(prog: &Program) -> Vec<(String, Vec<String>)> {
         .iter()
         .map(|e| {
             (
-                e.name.clone(),
-                e.variants.iter().map(|v| v.name.clone()).collect(),
+                e.name.clone(), // copy: the module's metadata outlives the program.
+                e.variants.iter().map(|v| v.name.clone()).collect(), // copy: the same.
             )
         })
         .collect()
@@ -1055,8 +1060,8 @@ fn public_fields(prog: &Program) -> Vec<crate::PublicFields> {
         .map(|(name, fields)| {
             let shown = fields.iter().filter(|f| f.public);
             (
-                name.clone(),
-                shown.map(|f| (f.name.clone(), f.doc.clone())).collect(),
+                name.clone(), // copy: the module's metadata outlives the program.
+                shown.map(|f| (f.name.clone(), f.doc.clone())).collect(), // copy: the same.
             )
         })
         .filter(|(_, fields): &(String, Vec<(String, String)>)| !fields.is_empty())
@@ -1068,8 +1073,9 @@ fn struct_fields(prog: &Program) -> Vec<crate::StructFields> {
     prog.structs
         .iter()
         .map(|(name, fields)| {
+            // copy: the module's metadata outlives the program, its fields and name too.
             let fields = fields.iter().map(|f| (f.name.clone(), f.ty.clone()));
-            std::sync::Arc::new((name.clone(), fields.collect()))
+            std::sync::Arc::new((name.clone(), fields.collect())) // copy: the same.
         })
         .collect()
 }
@@ -1081,7 +1087,7 @@ pub(crate) fn lookups(infos: &[FnInfo]) -> (rustc_hash::FxHashMap<String, usize>
     let by_key = infos
         .iter()
         .enumerate()
-        .map(|(i, f)| (f.key.clone(), i))
+        .map(|(i, f)| (f.key.clone(), i)) // copy: the lookup keeps its own keys.
         .collect();
     let mut by_owner = ByOwner::default();
     for (i, f) in infos.iter().enumerate() {

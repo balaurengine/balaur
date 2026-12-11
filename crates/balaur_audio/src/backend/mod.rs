@@ -81,6 +81,7 @@ impl Device {
         }
         let map = routes
             .iter()
+            // copy: the device keeps its map past the borrowed routes.
             .map(|route| (route.name.clone(), joins(&route.name)))
             .collect();
         let whole: Boxed = match routes.iter().find(|r| r.name == MASTER) {

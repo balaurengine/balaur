@@ -45,7 +45,8 @@ impl SteamState {
 }
 
 /// This tick's call-result answers and callbacks, as their waiters and
-/// listeners received them.
+/// listeners received them: filled only once Rust code that watches them, a
+/// test, has inserted it.
 #[derive(Default)]
 pub struct SteamSnapshot {
     pub answers: Vec<Value>,
@@ -156,7 +157,7 @@ pub(crate) fn pump_steam_system(eng: &Engine, _: f32) {
         {
             steam.discard();
         }
-        state.io.drain()
+        state.io.drain(balaur_core::replay::is_recording(eng))
     };
     let mut finished = Vec::new();
     let mut events = Vec::new();
@@ -176,10 +177,9 @@ pub(crate) fn pump_steam_system(eng: &Engine, _: f32) {
             }
         }
     }
-    {
-        let snapshot = eng.resource::<SteamSnapshot>();
-        let mut snapshot = snapshot.borrow_mut();
-        // copy: the snapshot keeps what each waiter and listener is handed.
+    if let Some(watched) = eng.try_resource::<SteamSnapshot>() {
+        let mut snapshot = watched.borrow_mut();
+        // copy: a watcher keeps what each waiter and listener is handed.
         snapshot.answers = finished.iter().map(|(_, value)| value.clone()).collect();
         snapshot.events.clone_from(&events);
     }

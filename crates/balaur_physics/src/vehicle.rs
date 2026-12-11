@@ -526,6 +526,7 @@ pub(crate) fn frame_rows(
         .iter()
         .map(|(chassis, vehicle)| {
             let frame = VehicleFrame3d {
+                // copy: a rollback frame keeps its own.
                 controller: vehicle.controller.clone(),
                 wheels: vehicle
                     .wheels

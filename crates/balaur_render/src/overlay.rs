@@ -118,7 +118,11 @@ pub(crate) fn companion_3d(
         return;
     }
     if companion.is_none() {
-        let Some(mesh) = node.data().object().map(|object| object.mesh().clone()) else {
+        let Some(mesh) = node
+            .data()
+            .object()
+            .map(|object| std::rc::Rc::clone(object.mesh()))
+        else {
             return;
         };
         let mut child = node.add_mesh(mesh, glamx::Vec3::ONE);

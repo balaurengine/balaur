@@ -76,12 +76,12 @@ fn a_played_file_sounds_on_a_node_of_its_own_through_its_bus_and_place() {
     assert_eq!(voices.len(), 3, "one node a played file");
     let state = app.engine.resource::<AudioState>();
     let state = state.borrow();
-    let routed: Vec<Option<(String, f32)>> = voices
+    let routed: Vec<Option<(&str, f32)>> = voices
         .iter()
         .map(|(_, handle)| state.routing_of(*handle))
         .collect();
     assert!(
-        routed.contains(&Some((String::from("sfx"), 0.9))),
+        routed.contains(&Some(("sfx", 0.9))),
         "the bus and level it named: {routed:?}"
     );
     assert!(

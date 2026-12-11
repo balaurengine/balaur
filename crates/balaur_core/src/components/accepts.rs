@@ -33,6 +33,7 @@ pub fn unknown_key(eng: &Engine, name: &str, params: Option<&toml::Value>) -> Op
         .find(|(key, value)| {
             def.schema.get(key).is_none() && !accepts.is_some_and(|accepts| accepts(key, value))
         })
+        // copy: the caller names the key after the borrow.
         .map(|(key, _)| key.clone())
 }
 

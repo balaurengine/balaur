@@ -499,7 +499,7 @@ pub struct ManifestSource(pub String);
 #[must_use]
 pub fn manifest_source(eng: &Engine) -> Option<String> {
     eng.try_resource::<ManifestSource>()
-        .map(|m| m.borrow().0.clone())
+        .map(|m| m.borrow().0.clone()) // copy: the caller keeps it past the borrow.
 }
 
 /// The project directory, as an engine resource (used by `fs`, audio, and
@@ -527,7 +527,7 @@ pub fn set_content_root(eng: &Engine, root: &str) {
 #[must_use]
 pub fn content_root(eng: &Engine) -> Option<std::path::PathBuf> {
     eng.try_resource::<ContentRoot>()
-        .map(|root| root.borrow().0.clone())
+        .map(|root| root.borrow().0.clone()) // copy: the caller keeps it past the borrow.
 }
 
 /// The subtree playing the content of another project, when one is played:
@@ -892,7 +892,7 @@ pub fn attach_scripts(eng: &Engine, root: Entity) -> Result<()> {
             .into_iter()
             .filter_map(|entity| {
                 let script = world.get::<&scene::NodeScript>(entity).ok()?;
-                Some((entity, script.path.clone(), script.props.clone()))
+                Some((entity, script.path.clone(), script.props.clone())) // copy: before attaching.
             })
             .collect()
     };
@@ -1133,7 +1133,7 @@ fn repair_ids(nodes: &[SceneNode], announce: bool) -> Vec<String> {
     let mut taken: std::collections::BTreeSet<String> = nodes
         .iter()
         .filter(|n| !n.id.is_empty())
-        .map(|n| n.id.clone())
+        .map(|n| n.id.clone()) // copy: the set takes generated ids too.
         .collect();
     let mut seen: std::collections::BTreeSet<&str> = std::collections::BTreeSet::new();
     let mut out = Vec::with_capacity(nodes.len());

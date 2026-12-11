@@ -120,6 +120,7 @@ impl Variables {
     /// Every declared name, in order.
     #[must_use]
     pub fn names(&self) -> Vec<String> {
+        // copy: the caller owns the names.
         self.declared.keys().cloned().collect()
     }
 
@@ -213,14 +214,15 @@ pub fn dispatch_changes_system(eng: &Engine, _dt: f32) {
     };
     let host = eng.script_host();
     for (name, value) in changed {
-        let args = [Value::Str(name.clone()), value.clone()];
+        // The hook's arguments, the node that hears it written into the last.
+        let mut args = [Value::Str(name), value, Value::Nil];
         for entity in &listeners {
-            crate::bindings::fire(eng, *entity, crate::hooks::VARIABLE_CHANGED, &args);
+            crate::bindings::fire(eng, *entity, crate::hooks::VARIABLE_CHANGED, &args[..2]);
             let node = crate::node_id_of(*entity);
             if let Some(host) = &host
                 && host.has_method(node, crate::hooks::ON_VARIABLE_CHANGED)
             {
-                let args = crate::bindings::with_source(&args, *entity);
+                args[2] = Value::Node(node.0);
                 host.call_on(node, crate::hooks::ON_VARIABLE_CHANGED, &args);
             }
         }

@@ -146,6 +146,7 @@ impl MultiplayerState {
         self.roster
             .iter()
             .find(|member| member.slot == slot)
+            // copy: the roster keeps its own while the caller writes the state.
             .map(|member| member.name.clone())
             .unwrap_or_default()
     }

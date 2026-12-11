@@ -197,21 +197,15 @@ impl<'a> Measure<'a> {
             w::IMAGE if !widget.fit.is_empty() => vec2(widget.width, widget.height),
             // A picture knows its own size, so a row can divide by it.
             // A picture that will not load is the `alt_text` drawn instead.
-            w::IMAGE => {
-                crate::images::texture_of(self.eng, &self.painter.ctx().clone(), &widget.source)
-                    .map_or_else(
-                        |_| self.alt_text(index, widget, theme),
-                        |texture| {
-                            let native =
-                                crate::images::native_size(self.eng, &widget.source, &texture);
-                            let (_, drawn) = crate::images::region_uv(native, widget.egui.region);
-                            crate::widget::picture::image_size(
-                                vec2(widget.width, widget.height),
-                                drawn,
-                            )
-                        },
-                    )
-            }
+            w::IMAGE => crate::images::texture_of(self.eng, self.painter.ctx(), &widget.source)
+                .map_or_else(
+                    |_| self.alt_text(index, widget, theme),
+                    |texture| {
+                        let native = crate::images::native_size(self.eng, &widget.source, &texture);
+                        let (_, drawn) = crate::images::region_uv(native, widget.egui.region);
+                        crate::widget::picture::image_size(vec2(widget.width, widget.height), drawn)
+                    },
+                ),
             w::TABS => {
                 let strip = self.strip(index, theme);
                 let pages = self.widest_child(index, theme);
@@ -321,7 +315,7 @@ impl<'a> Measure<'a> {
             theme,
             project: placed.project,
         };
-        crate::widget::code::natural(self.eng, &self.painter.ctx().clone(), placed.entity, &look)
+        crate::widget::code::natural(self.eng, self.painter.ctx(), placed.entity, &look)
     }
 
     /// A window: its title bar over its children, or the bar alone while it
@@ -927,7 +921,7 @@ impl<'a> Measure<'a> {
             );
             return state
                 .borrow_mut()
-                .shape_for_egui(&self.painter.ctx().clone(), &request)
+                .shape_for_egui(self.painter.ctx(), &request)
                 .size;
         }
         match width {
@@ -964,7 +958,7 @@ impl<'a> Measure<'a> {
         );
         state
             .borrow_mut()
-            .shape_for_egui(&self.painter.ctx().clone(), &request)
+            .shape_for_egui(self.painter.ctx(), &request)
             .size
     }
 

@@ -797,6 +797,7 @@ pub fn reparent(world: &mut World, entity: Entity, new_parent: Entity) -> anyhow
     }
     let name = world
         .get::<&Name>(entity)
+        // copy: the world is written below.
         .map(|n| n.0.clone())
         .unwrap_or_default();
     world

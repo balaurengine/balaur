@@ -60,12 +60,12 @@ impl Runtime {
         args: &[Value],
     ) -> Result<Step, RunError> {
         self.in_unit(obj.unit, |rt| {
-            let key = format!("{}.{method}", obj.ty);
+            let key = format!("{}.{method}", obj.type_name());
             let info = rt.meta.function(&key).cloned().ok_or(RunError {
                 msg: format!("no method `{key}`"),
                 line: None,
             })?;
-            let mut a = obj.raw.clone();
+            let mut a = obj.raw.to_vec();
             for (t, v) in info.params.iter().zip(args) {
                 a.extend(rt.encode(t, v)?);
             }

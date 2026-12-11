@@ -92,8 +92,7 @@ fn a_set_orders_and_gates_its_members() {
 fn a_system_condition_skips_its_run() {
     let mut app = App::new(AppConfig::bare(".")).unwrap();
     let log = Log::default();
-    let frames = Rc::new(Cell::new(0));
-    let count = frames.clone();
+    let count = Rc::new(Cell::new(0));
     app.add_scheduled(
         Stage::Update,
         System::new("odd", note(&log, "odd")).run_if(move |_| {

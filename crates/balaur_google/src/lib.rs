@@ -147,7 +147,8 @@ pub fn server_client_id(eng: &Engine) -> String {
         .unwrap_or_default()
 }
 
-/// This tick's `google.*` answers, as their waiters received them.
+/// This tick's `google.*` answers, as their waiters received them: filled
+/// only once Rust code that watches them, a test, has inserted it.
 #[derive(Default)]
 pub struct GoogleSnapshot {
     pub events: Vec<Value>,
@@ -168,15 +169,17 @@ fn pump_google_system(eng: &Engine, _: f32) {
         .resource::<GoogleState>()
         .borrow_mut()
         .io
-        .drain()
+        .drain(balaur_core::replay::is_recording(eng))
         .into_iter()
         .map(|event| (event.request, event_value(&event)))
         .collect();
-    eng.resource::<GoogleSnapshot>().borrow_mut().events = finished
-        .iter()
-        // copy: the snapshot keeps what each waiter is handed.
-        .map(|(_, value)| value.clone())
-        .collect();
+    if let Some(watched) = eng.try_resource::<GoogleSnapshot>() {
+        watched.borrow_mut().events = finished
+            .iter()
+            // copy: a watcher keeps what each waiter is handed.
+            .map(|(_, value)| value.clone())
+            .collect();
+    }
     balaur_core::handler::wake_all(eng, finished);
 }
 
@@ -203,7 +206,6 @@ impl balaur_plugin::Plugin for GooglePlugin {
 
     fn declare(&mut self, reg: &mut balaur_plugin::Registry<'_>) -> Result<()> {
         reg.insert_resource(GoogleState::default());
-        reg.insert_resource(GoogleSnapshot::default());
         reg.add_system(Stage::First, pump_google_system);
         reg.add_replay_source(GOOGLE, capture, restore);
         balaur_core::settings::define_group(

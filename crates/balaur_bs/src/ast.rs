@@ -255,6 +255,20 @@ pub(crate) struct FnDecl {
 }
 
 impl FnDecl {
+    /// Its signature alone, the body left empty and never copied.
+    pub(crate) fn without_body(&self) -> FnDecl {
+        FnDecl {
+            name: self.name.clone(),
+            owner: self.owner.clone(),
+            public: self.public,
+            internal: self.internal,
+            is_async: self.is_async,
+            params: self.params.clone(),
+            ret: self.ret.clone(),
+            body: Block::default(),
+            pos: self.pos,
+        }
+    }
     pub(crate) fn key(&self) -> String {
         match &self.owner {
             Some(o) => format!("{o}.{}", self.name),

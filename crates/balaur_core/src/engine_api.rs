@@ -979,6 +979,7 @@ fn quit(eng: &Engine, args: &[Value]) -> Result<Value> {
 fn args(eng: &Engine, _: &[Value]) -> Result<Value> {
     let list = eng
         .try_resource::<crate::app::ScriptArgs>()
+        // copy: the script gets its own arguments.
         .map(|a| a.borrow().0.clone())
         .unwrap_or_default();
     Ok(Value::List(list.into_iter().map(Value::text).collect()))

@@ -180,6 +180,7 @@ impl Analysis {
                     label: name.to_string(),
                     kind: Kind::Function,
                     detail: host_signature(name, f, false),
+                    // copy: the completion keeps its own key.
                     key: f.key.clone(),
                 })
             })
@@ -390,11 +391,11 @@ fn names(scope: &types::Scope<'_>, host: &HostApi) -> Vec<Completion> {
         add(m, Kind::Module, format!("module {m}"));
     }
     for x in &scope.prog.externs {
-        let params: Vec<crate::Ty> = x.params.iter().map(|p| p.ty.clone()).collect();
+        let params = x.params.iter().map(|p| &p.ty);
         add(
             &x.name,
             Kind::Function,
-            types::signature(&x.name, &params, &x.ret),
+            types::signature(&x.name, params, &x.ret),
         );
     }
     for (s, _) in scope.prog.structs.iter().filter(|(s, _)| !s.contains("::")) {

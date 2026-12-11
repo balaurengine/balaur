@@ -46,6 +46,7 @@ impl PluginRegistry {
 #[must_use]
 pub fn loaded(eng: &Engine) -> Vec<PluginInfo> {
     eng.try_resource::<PluginRegistry>()
+        // copy: the caller keeps them past the borrow.
         .map(|r| r.borrow().0.clone())
         .unwrap_or_default()
 }
@@ -54,6 +55,7 @@ pub fn loaded(eng: &Engine) -> Vec<PluginInfo> {
 #[must_use]
 pub fn names(eng: &Engine) -> Vec<String> {
     eng.try_resource::<PluginRegistry>()
+        // copy: the caller keeps them past the borrow.
         .map(|r| r.borrow().0.iter().map(|p| p.name.clone()).collect())
         .unwrap_or_default()
 }

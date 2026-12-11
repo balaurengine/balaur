@@ -212,12 +212,12 @@ fn the_record_assets_above_are_all_of_them() {
     let (_dir, app) = app_with_every_component();
     let registry = app.engine.resource::<balaur_core::AssetTypeRegistry>();
     let registry = registry.borrow();
-    let mut records: Vec<String> = registry
+    let mut records: Vec<&str> = registry
         .names()
         .into_iter()
         .filter(|name| registry.schema(name).is_some())
         .collect();
-    records.sort();
+    records.sort_unstable();
     let mut named: Vec<&str> = RECORD_ASSETS.iter().map(|record| record.0).collect();
     named.sort_unstable();
     assert_eq!(records, named);

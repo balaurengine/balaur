@@ -36,8 +36,8 @@ impl States {
 
     /// Every state's name, in order, for a picker and for the digest.
     #[must_use]
-    pub fn names(&self) -> Vec<String> {
-        self.named.iter().map(|(name, _)| name.clone()).collect()
+    pub fn names(&self) -> Vec<&str> {
+        self.named.iter().map(|(name, _)| name.as_str()).collect()
     }
 }
 
@@ -64,6 +64,7 @@ pub fn go(eng: &Engine, entity: Entity, name: &str) -> Result<()> {
             .ok_or_else(|| anyhow!("no state `{name}`; this node has {:?}", states.names()))?;
         let patches: Vec<(String, toml::Value)> = table
             .iter()
+            // copy: the world's borrow ends before the patches apply.
             .map(|(component, body)| (component.clone(), body.clone()))
             .collect();
         (patches, states.current.clone())
@@ -80,14 +81,17 @@ pub fn go(eng: &Engine, entity: Entity, name: &str) -> Result<()> {
             states.current = name.to_string();
         }
     }
-    let args = [Value::Str(was), Value::Str(name.to_string())];
-    crate::bindings::fire(eng, entity, hooks::STATE_CHANGED, &args);
-    if let Some(host) = eng.script_host() {
-        let node = crate::node_id_of(entity);
-        if host.has_method(node, hooks::ON_STATE_CHANGED) {
-            let args = crate::bindings::with_source(&args, entity);
-            host.call_on(node, hooks::ON_STATE_CHANGED, &args);
-        }
+    let node = crate::node_id_of(entity);
+    let args = [
+        Value::Str(was),
+        Value::Str(name.to_string()),
+        Value::Node(node.0),
+    ];
+    crate::bindings::fire(eng, entity, hooks::STATE_CHANGED, &args[..2]);
+    if let Some(host) = eng.script_host()
+        && host.has_method(node, hooks::ON_STATE_CHANGED)
+    {
+        host.call_on(node, hooks::ON_STATE_CHANGED, &args);
     }
     Ok(())
 }

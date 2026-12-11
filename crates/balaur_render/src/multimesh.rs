@@ -656,7 +656,7 @@ fn mesh_reference(eng: &Engine, asset: &MultiMeshAsset) -> Result<String> {
                 .get(words::material_check::TYPE)
                 .and_then(toml::Value::as_str)
                 .unwrap_or(balaur_geometry::mesh::MESH_ASSET_TYPE);
-            Ok(balaur_core::assets::define_inline(eng, declared, table.clone())?.to_string())
+            Ok(balaur_core::assets::define_inline(eng, declared, table)?.to_string())
         }
     }
 }
@@ -683,6 +683,7 @@ fn adopt(eng: &Engine, entity: Entity, source: &str, flat: bool) -> Option<Strin
         flat,
         instances: asset
             .as_deref()
+            // copy: the node edits its own instances, not the asset's.
             .map(|asset| asset.instances.clone())
             .unwrap_or_default(),
         visible_instance_count: asset

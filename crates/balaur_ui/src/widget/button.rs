@@ -79,6 +79,7 @@ fn face_of(
     .then(|| crate::widget::icons::Icons::of(at.eng, &look).glyph(&widget.icon))
     .flatten()
     .map(|glyph| {
+        // copy: a handle.
         let mark = egui::FontId::new(px, look.icon.clone());
         Brush::of(ui).line_of(glyph, mark, Color32::PLACEHOLDER)
     });

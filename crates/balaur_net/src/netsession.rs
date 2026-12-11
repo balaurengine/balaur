@@ -546,7 +546,10 @@ impl NetSession {
                 }
             }
         });
-        let arrivals = traffic.borrow_mut().0.drain();
+        let arrivals = traffic
+            .borrow_mut()
+            .0
+            .drain(balaur_core::replay::is_recording(eng));
         for arrival in arrivals {
             match serde_json::from_slice::<Message>(&arrival.received.bytes) {
                 Ok(message) => self.handle(arrival.link, &arrival.received.bytes, message),
@@ -642,6 +645,7 @@ impl NetSession {
     fn broadcast_inputs(&mut self, tick: u64) {
         let lead = self.lead();
         let from = tick.saturating_sub(INPUT_WINDOW - 1).max(1);
+        // copy: a few ids, and the loop writes `self`.
         for local in self.locals.clone() {
             let value = self.pending.get(&local).cloned().unwrap_or(Input::Nil);
             self.session.submit(local, tick, value.clone());

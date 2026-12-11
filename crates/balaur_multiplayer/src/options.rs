@@ -162,6 +162,7 @@ fn setting_number(eng: &Engine, key: &str) -> f32 {
 /// The project's main scene, which a match loads when nothing names another.
 fn main_scene(eng: &Engine) -> String {
     eng.try_resource::<balaur_core::project::ProjectManifest>()
+        // copy: the manifest borrow ends here.
         .map(|manifest| manifest.borrow().main_scene.clone())
         .unwrap_or_default()
 }

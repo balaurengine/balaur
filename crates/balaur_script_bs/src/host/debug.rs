@@ -4,7 +4,7 @@
 
 use super::tasks::Pending;
 use super::{BsHost, File, Home, Instance, PLACES, Place, key_of, place_of};
-use crate::convert::to_neutral;
+use crate::convert::{into_neutral, to_neutral};
 use anyhow::{Result, anyhow};
 use balaur_bs::Compiled;
 use balaur_bs::runtime::{
@@ -197,7 +197,7 @@ impl BsHost {
             rt.drop_object(lent);
         }
         match step {
-            Ok(Step::Done(v)) => Ok(Some(to_neutral(&v))),
+            Ok(Step::Done(v)) => Ok(Some(into_neutral(v))),
             Ok(Step::Waiting | Step::Paused(_)) => Ok(None),
             Err(e) => {
                 let e = anyhow!("[{}] {method}: {e}", inst.path);
@@ -248,7 +248,7 @@ impl BsHost {
             return Ok(lines.to_vec());
         }
         let landed = landed(&*self.unit(&key)?, lines);
-        let home = self.place_slot(place).borrow().clone();
+        let home = self.place_slot(place).borrow().as_ref().map(Rc::clone);
         if let Some(home) = home {
             let mut debugger = home.reentry.debugger();
             if let Some(unit) = debugger.unit_named(&key) {
@@ -264,6 +264,7 @@ impl BsHost {
     /// The lines asked of `path`, where they landed once it compiled.
     pub(super) fn debug_breakpoints(&self, path: &str) -> Vec<usize> {
         let key = key_of(path);
+        // copy: the caller keeps the lines; compiling below may set them.
         let asked = self.inner.breaks.borrow().get(&key).cloned();
         let asked = asked.unwrap_or_default();
         if !self.in_use(&key) {
@@ -277,6 +278,7 @@ impl BsHost {
 
     /// Every loaded file stops at the next line it runs.
     pub(super) fn debug_request_break(&self) {
+        // copy: the debugging set keeps its own keys.
         let keys: Vec<String> = self.inner.files.borrow().keys().cloned().collect();
         self.inner.debugging.borrow_mut().extend(keys);
         self.rebuild_stale();
@@ -319,7 +321,7 @@ impl BsHost {
             self.inner.engine.set_frozen(false);
             return;
         };
-        let Some(file) = self.inner.files.borrow().get(&path).cloned() else {
+        let Some(file) = self.inner.files.borrow().get(&path).map(Rc::clone) else {
             self.inner.engine.set_frozen(false);
             return;
         };
@@ -345,7 +347,7 @@ impl BsHost {
             }
             Ok(Step::Done(v)) => {
                 if let Some(p) = &task {
-                    self.answer(p.done, to_neutral(&v));
+                    self.answer(p.done, into_neutral(v));
                 }
             }
             Ok(Step::Waiting) => {
@@ -426,12 +428,15 @@ fn pause_of(held: &Held, paused: &Paused, message: String) -> Pause {
         .frames
         .iter()
         .map(|f| Frame {
+            // copy: the stop stays held; the pause is the caller's.
             function: f.func.clone(),
+            // copy: the stop stays held.
             path: f.file.clone(),
             line: f.line as usize,
             locals: f
                 .locals
                 .iter()
+                // copy: the stop stays held.
                 .map(|(n, v)| (n.clone(), to_neutral(v)))
                 .collect(),
         })

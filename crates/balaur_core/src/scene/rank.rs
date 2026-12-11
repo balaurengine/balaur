@@ -64,7 +64,7 @@ pub fn tree_rank(world: &World, root: Entity) -> Rc<TreeRank> {
             .borrow()
             .as_ref()
             .filter(|(at, _)| *at == key)
-            .map(|(_, rank)| rank.clone())
+            .map(|(_, rank)| Rc::clone(rank))
     }) {
         return kept;
     }

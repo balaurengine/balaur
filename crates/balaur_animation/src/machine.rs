@@ -467,6 +467,7 @@ fn parse_transition(
         .into_iter()
         .map(|from| Transition {
             from,
+            // copy: one transition per state it leaves.
             ..template.clone()
         })
         .collect())
@@ -539,6 +540,7 @@ pub(crate) fn prepare(eng: &Engine) {
             .map(|(&entity, run)| {
                 (
                     entity,
+                    // copy: the state borrow ends before the machine loads.
                     run.reference.clone(),
                     player_of(&world, entity, &run.player),
                 )
@@ -565,16 +567,18 @@ pub(crate) fn prepare(eng: &Engine) {
                 machine
                     .states
                     .keys()
+                    // copy: the run keeps the name once the machine moves into it.
                     .map(|name| (name.clone(), playback.reference(machine.clip_of(name))))
                     .collect(),
             )
         });
+        let resolved = references.is_some();
         let clips: Vec<(String, Rc<Clip>)> = references
-            .iter()
+            .into_iter()
             .flatten()
             .filter_map(|(name, reference)| {
-                match balaur_core::assets::load_typed::<Clip>(eng, reference) {
-                    Ok(clip) => Some((name.clone(), clip)),
+                match balaur_core::assets::load_typed::<Clip>(eng, &reference) {
+                    Ok(clip) => Some((name, clip)),
                     Err(why) => {
                         tracing::warn!("state '{name}' plays '{reference}': {why:#}");
                         None
@@ -586,7 +590,7 @@ pub(crate) fn prepare(eng: &Engine) {
         if let Some(run) = state.machines.get_mut(&entity) {
             run.machine = machine;
             run.clips = clips.into_iter().collect();
-            if references.is_some() || reference.trim().is_empty() {
+            if resolved || reference.trim().is_empty() {
                 run.resolved_at = Some(generation);
             }
         }
@@ -736,6 +740,7 @@ fn decide(
         })
         .min_by_key(|t| (t.priority, !ready(t, playback, ended)))
         .filter(|t| ready(t, playback, ended))
+        // copy: the run takes it as its current state.
         .map(|t| (t.to.clone(), Entry::over(t)))
 }
 
@@ -863,6 +868,7 @@ pub(crate) fn evaluate_checks(eng: &Engine) {
                 let mut methods: Vec<String> = Vec::new();
                 for t in machine.transitions.iter().filter(|t| t.from == run.current) {
                     if !t.check.is_empty() && !methods.contains(&t.check) {
+                        // copy: the checks are called once the state borrow ends.
                         methods.push(t.check.clone());
                     }
                 }
@@ -981,6 +987,7 @@ pub fn current_state(eng: &Engine, entity: Entity) -> Option<String> {
     state
         .machines
         .get(&entity)
+        // copy: the caller keeps it past the borrow.
         .map(|run| run.current.clone())
         .filter(|current| !current.is_empty())
 }
@@ -1016,6 +1023,7 @@ pub(crate) fn written(eng: &Engine, entity: Entity, _: Written) -> Result<()> {
         .world()
         .get::<&StateMachine>(entity)
         .ok()
+        // copy: the world borrow ends before the run is written.
         .map(|held| (*held).clone())
     else {
         return Ok(());

@@ -546,9 +546,11 @@ impl FrameGroup {
 
     pub(crate) fn set_environment(&mut self, env: Option<EnvLight<'_>>) {
         let next = env.map(|env| {
+            // copy: handles the frame group keeps.
+            let (view, sampler) = (env.view.clone(), env.sampler.clone());
             (
-                env.view.clone(),
-                env.sampler.clone(),
+                view,
+                sampler,
                 // The coarsest mip is the roughest prefilter, which is what
                 // stands in for irradiance.
                 [
@@ -633,6 +635,7 @@ impl FrameGroup {
                     }
                 })
                 .collect::<Vec<_>>();
+            // copy: a handle.
             (p.array_view.clone(), records)
         });
         self.stale |= rebinds(self.supplied.probes.is_some(), next.is_some());

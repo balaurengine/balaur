@@ -280,9 +280,8 @@ impl Buses {
     }
 
     /// Every bus, in name order.
-    #[must_use]
-    pub fn names(&self) -> Vec<String> {
-        self.buses.keys().cloned().collect()
+    pub fn names(&self) -> impl Iterator<Item = &str> {
+        self.buses.keys().map(String::as_str)
     }
 
     /// One bus's limiter, `None` for a bus with none or a name nobody declared.
@@ -306,6 +305,7 @@ impl Buses {
         self.buses
             .iter()
             .map(|(name, bus)| Route {
+                // copy: the audio state keeps its routes beside the buses.
                 name: name.clone(),
                 parent: if name == MASTER {
                     String::new()
@@ -469,12 +469,14 @@ fn seconds(value: f32) -> f32 {
 /// fine, and a game that would not start over a mis-typed parent is worse
 /// than one that plays it at the wrong level and says so.
 fn validate(buses: &mut Buses) {
+    // copy: `detach` writes the map while it is walked.
     let names: Vec<String> = buses.buses.keys().cloned().collect();
     for name in names {
         let mut at = name.clone();
         let mut seen = vec![at.clone()];
         let mut ended = false;
         for _ in 0..MAX_DEPTH {
+            // copy: `detach` writes the map while it is walked.
             let Some(parent) = buses.buses.get(&at).map(|b| b.parent.clone()) else {
                 ended = true;
                 break;

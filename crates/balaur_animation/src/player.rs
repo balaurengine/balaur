@@ -510,7 +510,7 @@ pub fn is_playing(eng: &Engine, entity: Entity) -> bool {
 ///
 /// # Errors
 /// If the table is not a clip the `animation_library` parser accepts.
-pub fn add_clip(eng: &Engine, entity: Entity, clip_name: &str, body: toml::Value) -> Result<()> {
+pub fn add_clip(eng: &Engine, entity: Entity, clip_name: &str, body: &toml::Value) -> Result<()> {
     let reference = assets::define_inline(eng, LIBRARY_ASSET_TYPE, body)
         .with_context(|| format!("adding animation clip '{clip_name}'"))?
         .to_string();

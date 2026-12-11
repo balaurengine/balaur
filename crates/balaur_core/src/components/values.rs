@@ -33,18 +33,16 @@ fn fill_record_value(spec: &toml::Value, value: &mut toml::Value) {
         Some(words::datatypes::RECORD) => {
             // A value that is no table is left for the component's own read
             // to refuse, rather than filled into a record it never was.
-            let (Some(fields), Some(held)) = (
+            let (Some(fields), toml::Value::Table(held)) = (
                 spec.get(keys::FIELDS).and_then(toml::Value::as_table),
-                value.as_table().cloned(),
+                &mut *value,
             ) else {
                 return;
             };
+            let mut held = std::mem::take(held);
             let mut whole = toml::map::Map::new();
             for (name, field) in fields {
-                let mut inner = held
-                    .get(name)
-                    .cloned()
-                    .unwrap_or_else(|| schema::zero_of(field));
+                let mut inner = held.remove(name).unwrap_or_else(|| schema::zero_of(field));
                 fill_record_value(field, &mut inner);
                 whole.insert(name.clone(), inner);
             }
@@ -222,6 +220,7 @@ pub(super) fn overlay(
                     // Nothing held yet: a variant's fields fall over its default.
                     over_variant(spec, out.get(k).or_else(|| spec.get(keys::DEFAULT)), v)
                 });
+                // copy: the caller keeps `params`; the passes after rewrite `out`.
                 out.insert(k.clone(), merged.unwrap_or_else(|| v.clone()));
             }
         }
@@ -405,7 +404,7 @@ fn asset_reference(
                 .and_then(toml::Value::as_str)
                 .unwrap_or(type_name);
             Ok(Some(
-                crate::assets::define_inline(eng, declared, value.clone())?.to_string(),
+                crate::assets::define_inline(eng, declared, value)?.to_string(),
             ))
         }
         other => Err(anyhow!(

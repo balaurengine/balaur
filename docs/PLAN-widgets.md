@@ -25,29 +25,47 @@ missing, in the order the roadmap ships them.
 ## Containers
 
 4. **`aspect`.** A child held at a ratio inside whatever rect it is given,
-   Godot's `AspectRatioContainer`. Done: the child keeps its ratio as its
-   parent resizes.
-5. **`view`.** A camera's texture drawn as a widget the layout sizes, Godot's
-   `SubViewportContainer`. Waits on the render target
-   `PLAN-views-and-culling.md` adds.
-6. **`graph`.** A pan and zoom canvas of nodes with ports, and links a drag
-   connects, on `egui-snarl` at a release matching the workspace's egui. The
-   kind implements `SnarlViewer` over its child nodes and keeps the graph in
-   the scene's TOML, so the editor's undo and a replay see it. It lands
-   before the script graph (`PLAN-authoring-without-code.md`) and the shader
-   graph (`PLAN-shaders.md`), which both draw on it. Done: `widget_graph`
-   holds `links`, `pan`, `zoom` and `picked_link`, a child's `widget_child`
-   its `graph_position` and port counts, and a drag between ports says
-   `linked`; the State machine dock is its first user.
+   Godot's `AspectRatioContainer`. A widget's `aspect_ratio` already sets a
+   height from a width; this fits the child inside both. Done: the child keeps
+   its ratio as its parent resizes.
+5. **`view` for a 3D camera.** The `view` kind draws what a `camera2d` names
+   it in its `view` key. A `camera3d` cannot draw into one yet. Done: a
+   `camera3d` drawn in a `view` the layout sizes.
 
 ## Pickers and drag
 
-7. **`file`.** Project files as a `list` over `fs.list` with a filter, so it
+6. **`file`.** Project files as a `list` over `fs.list` with a filter, so it
    sees the web's `MemoryFs` and an export pack; an OS file goes through
    `rfd`. Not `egui-file-dialog`, which browses only `std::fs` and shows the
    machine's drives.
-8. **Drag and drop.** `drag` names the value a widget hands over, read off
+7. **Drag and drop.** `drag` names the value a widget hands over, read off
    the node, and `drop` the method called with it, resolved as a `call` row
    is. Built on egui's own `DragAndDrop` payload seam; a `list` or `tree`
    reorder (`reorderable`) stays apart, since it never leaves its widget.
-   Done: a row dragged from the Assets dock lands on the node tree.
+   Its first users are the editor's own: an Assets card dropped on a tree
+   row lands as a child or a component, and on an inspector property that
+   names an asset as its path. Today `dock::drop_card`
+   (`editor/scripts/dock.bs`) takes a card only over the viewport. Done: both
+   drops go through history, and a self-test makes each.
+
+## Website layout parity
+
+What Polyglot Pirates' screens need to lay out as its website does, from
+its `docs/plans/23_SITE_CHANGES.md`. A container's `fit` already gives up
+detail in as many steps as it names.
+
+8. **Classes by a container's width.** Class words come from the screen and
+   from a widget's `classes`, so a list that turns to two columns where it
+   is wide follows the window's width instead of its own. Done: a container
+   names widths and the class words each puts in force for what it lays
+   out, and a test resizes the container alone.
+9. **A child's place by class.** A badge sits after a word on a phone and
+   before it elsewhere, which takes two nodes today. Done: an `order` a class
+   table sets moves a child among its siblings.
+10. **A dim under every popup.** A `dialog` dims the screen behind it; a
+   menu, a popover and a dropdown dim nothing. Done: each takes the same
+   dim, set once in a theme.
+11. **A scroll that fades at an edge.** A box that scrolls fades out at an
+   edge it goes on past, as the website's CSS mask does. Done: a `scroll`
+   with content past an edge draws that edge faded, and a plain edge once
+   it reaches the end.

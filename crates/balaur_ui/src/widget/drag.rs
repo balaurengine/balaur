@@ -402,6 +402,7 @@ pub(crate) fn faces(
             crate::theme::asked_of_egui(text);
             let mut rich = egui::RichText::new(text);
             if is_number {
+                // copy: a handle.
                 rich = rich.text_style(number.clone());
             }
             egui::WidgetText::from(rich).into_galley_impl(

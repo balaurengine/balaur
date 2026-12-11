@@ -5,6 +5,8 @@
 //! a table the same dispatcher reads instead of a script file, so a scene can
 //! be interactive before anybody opens an editor for code.
 
+use std::rc::Rc;
+
 use anyhow::{Result, anyhow, bail};
 use balaur_script::Value;
 
@@ -729,7 +731,7 @@ impl Runners {
         self.registered
             .iter()
             .find(|(known, _)| *known == action)
-            .map(|(_, run)| run.clone())
+            .map(|(_, run)| Rc::clone(run))
     }
 }
 

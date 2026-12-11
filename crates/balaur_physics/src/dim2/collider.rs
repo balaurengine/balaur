@@ -500,6 +500,7 @@ pub(crate) fn reread_materials(eng: &Engine) {
             .collider_params
             .iter()
             .filter(|(_, asked)| crate::material::is_a_file(&asked.collider.physics_material))
+            // copy: the state borrow ends before they are rebuilt.
             .map(|(entity, asked)| (*entity, Some(asked.clone())));
         let soft = state
             .soft_params

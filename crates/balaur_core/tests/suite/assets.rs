@@ -403,12 +403,12 @@ fn an_inline_definition_is_refused_by_any_caller_unless_its_type_says_nothing() 
     let app = app_with_tone(dir.path());
     let table = |text: &str| toml::Value::Table(toml::from_str(text).unwrap());
     for (kind, said) in HELD_TO_KEYS {
-        let err = assets::define_inline(&app.engine, kind, table("pich = 2.0")).unwrap_err();
+        let err = assets::define_inline(&app.engine, kind, &table("pich = 2.0")).unwrap_err();
         assert!(format!("{err:#}").contains(said), "{err:#}");
-        assert!(assets::define_inline(&app.engine, kind, table("pitch = 2.0")).is_ok());
+        assert!(assets::define_inline(&app.engine, kind, &table("pitch = 2.0")).is_ok());
     }
     assert!(
-        assets::define_inline(&app.engine, "note", table("pitch = 2.0\npich = 3.0")).is_ok(),
+        assets::define_inline(&app.engine, "note", &table("pitch = 2.0\npich = 3.0")).is_ok(),
         "a type with neither a schema nor a check says nothing about its keys"
     );
 }
@@ -755,7 +755,7 @@ fn saving_something_that_is_not_a_file_says_which_reference_it_was() {
     );
 
     let inline =
-        assets::define_inline(&app.engine, "note", toml::toml! { pitch = 5.0 }.into()).unwrap();
+        assets::define_inline(&app.engine, "note", &toml::toml! { pitch = 5.0 }.into()).unwrap();
     let err = assets::save(&app.engine, &inline.to_string(), &body).unwrap_err();
     assert!(
         format!("{err:#}").contains("not a file"),

@@ -106,15 +106,15 @@ mod imp {
 
     /// The newest release of a prerelease line (`alpha`, `beta`, `rc`): its
     /// tag names the line, and the feed lists the newest first.
-    fn newest_on(feed: &[Release], line: &str) -> Option<String> {
+    fn newest_on<'a>(feed: &'a [Release], line: &str) -> Option<&'a str> {
         feed.iter()
             .find(|release| release.channel == line)
-            .map(|release| release.tag.clone())
+            .map(|release| release.tag.as_str())
     }
 
     /// The newest release of a prerelease line, read from the feed.
     fn newest_on_line(line: &str) -> Result<Option<String>> {
-        Ok(newest_on(&feed()?, line))
+        Ok(newest_on(&feed()?, line).map(str::to_owned))
     }
 
     /// Where an update reads from: stable or the nightly, followed; a
@@ -562,10 +562,7 @@ mod imp {
             );
             let lines: Vec<&str> = rows.iter().map(|r| r.channel.as_str()).collect();
             assert_eq!(lines, ["nightly", "alpha", "alpha", "stable"]);
-            assert_eq!(
-                super::newest_on(&rows, "alpha").as_deref(),
-                Some("v0.2.0-alpha.3")
-            );
+            assert_eq!(super::newest_on(&rows, "alpha"), Some("v0.2.0-alpha.3"));
             assert_eq!(super::newest_on(&rows, "beta"), None);
         }
 

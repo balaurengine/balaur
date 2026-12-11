@@ -316,7 +316,7 @@ pub fn make_local(eng: &Engine, from: &str, to: &str) -> Result<Vec<String>> {
     }
     let dep_root = backend.canonicalize(&dep.root);
     let inner = relative(&dep_root, &source)?;
-    let mut copies = vec![(source.clone(), target.clone())];
+    let mut copies = vec![(source, target.clone())];
     let sidecar = crate::import::sidecar_of(&inner);
     if backend.exists(&dep_root.join(&sidecar)) {
         let beside = target.with_file_name(

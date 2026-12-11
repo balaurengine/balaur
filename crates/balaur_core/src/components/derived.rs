@@ -64,6 +64,26 @@ impl Given<'_> {
             Self::Value(value) => value.clone(),
         }
     }
+
+    /// Whether [`Self::to_value`] would equal `value`, with nothing built.
+    #[must_use]
+    #[allow(clippy::float_cmp, reason = "equal as the built table would compare")]
+    pub fn matches(&self, value: &toml::Value) -> bool {
+        match (self, value) {
+            (Self::Float(number), toml::Value::Float(other)) => number == other,
+            (Self::Int(number), toml::Value::Integer(other)) => number == other,
+            (Self::Bool(flag), toml::Value::Boolean(other)) => flag == other,
+            (Self::Numbers(numbers, count), toml::Value::Array(others)) => {
+                others.len() == *count
+                    && numbers[..*count].iter().zip(others).all(|(number, other)| {
+                        matches!(other, toml::Value::Float(held) if *held == f64::from(*number))
+                    })
+            }
+            (Self::Text(text), toml::Value::String(other)) => *text == other,
+            (Self::Value(held), other) => *held == other,
+            _ => false,
+        }
+    }
 }
 
 impl<'a> From<&'a toml::Value> for Given<'a> {
@@ -216,6 +236,7 @@ pub fn to_table<F: Fields>(held: &F) -> toml::Value {
     toml::Value::Table(table_of(
         F::BY_NAME
             .iter()
+            // copy: a table owns its keys.
             .filter_map(|&(name, index)| Some((name.to_owned(), held.read(index)?)))
             .collect(),
     ))
@@ -302,6 +323,7 @@ pub fn describe_record<F: Fields>(spec: &mut toml::map::Map<String, toml::Value>
     let fields = F::NAMES
         .iter()
         .zip(F::specs())
+        // copy: a table owns its keys.
         .map(|(name, field)| ((*name).to_owned(), field))
         .collect();
     spec.insert(keys::FIELDS.into(), toml::Value::Table(table_of(fields)));
@@ -390,6 +412,7 @@ pub fn describe_enum(spec: &mut toml::map::Map<String, toml::Value>, options: &[
         toml::Value::Array(
             options
                 .iter()
+                // copy: a TOML value owns its text.
                 .map(|option| toml::Value::String((*option).to_owned()))
                 .collect(),
         )
@@ -856,6 +879,21 @@ impl<T: Property> Property for Vec<T> {
     }
 }
 
+/// A list many hold and nobody writes in place: a write hands the pointer on.
+impl<T: Property> Property for std::sync::Arc<[T]> {
+    fn describe(spec: &mut toml::map::Map<String, toml::Value>) {
+        <Vec<T> as Property>::describe(spec);
+    }
+
+    fn to_value(&self) -> toml::Value {
+        toml::Value::Array(self.iter().map(Property::to_value).collect())
+    }
+
+    fn from_value(value: &toml::Value) -> Result<Self> {
+        <Vec<T> as Property>::from_value(value).map(Self::from)
+    }
+}
+
 impl<T: Property> Property for indexmap::IndexMap<String, T> {
     fn describe(spec: &mut toml::map::Map<String, toml::Value>) {
         set_type(spec, words::datatypes::MAP);
@@ -869,6 +907,7 @@ impl<T: Property> Property for indexmap::IndexMap<String, T> {
     fn to_value(&self) -> toml::Value {
         toml::Value::Table(
             self.iter()
+                // copy: a table owns its keys.
                 .map(|(key, value)| (key.clone(), value.to_value()))
                 .collect(),
         )
@@ -881,7 +920,9 @@ impl<T: Property> Property for indexmap::IndexMap<String, T> {
             .iter()
             .map(|(key, entry)| {
                 T::from_value(entry)
+                    // copy: the map owns its keys.
                     .map(|held| (key.clone(), held))
+                    // copy: an error owns its context.
                     .map_err(|why| why.context(key.clone()))
             })
             .collect()
@@ -1101,6 +1142,7 @@ impl Held {
 pub fn schema_of<C: Component>() -> Rc<Schema> {
     let specs = C::NAMES
         .iter()
+        // copy: a schema owns its keys.
         .map(|name| (*name).to_owned())
         .zip(C::specs())
         .collect();

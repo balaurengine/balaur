@@ -12,11 +12,21 @@ pub(super) fn instantiate(eng: &Engine, args: &[Value]) -> Result<Value> {
     let base = optional_node(args, 1)?.unwrap_or_else(|| eng.root());
     let (attach, root) = instantiate_options(args)?;
     let before = scene::child_count(&eng.world(), base);
-    match root {
-        Some(root) => {
+    match (args.first(), root) {
+        // A document a script built: read as the tree it is, never written
+        // out as text to be parsed back.
+        (Some(table @ Value::Map(_)), root) => crate::project::instantiate_parsed(
+            eng,
+            crate::node_api::to_toml_in(eng, table)?,
+            "",
+            base,
+            attach,
+            root.as_deref(),
+        )?,
+        (_, Some(root)) => {
             crate::project::instantiate_scene_from_root(eng, text(args, 0)?, base, attach, &root)?;
         }
-        None => crate::project::instantiate_scene(eng, text(args, 0)?, base, attach)?,
+        (_, None) => crate::project::instantiate_scene(eng, text(args, 0)?, base, attach)?,
     }
     scene::announce_added_since(eng, base, before);
     Ok(Value::Nil)

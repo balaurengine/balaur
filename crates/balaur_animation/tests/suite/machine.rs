@@ -40,11 +40,11 @@ fn rig(app: &App, machine: &str) -> Entity {
     let root = eng.root();
     let entity = scene::spawn_node(&mut eng.world_mut(), "Hero", root);
     components::add(eng, entity, "animation", None).unwrap();
-    balaur_animation::add_clip(eng, entity, "idle", hold(0.0, 1.0, "linear")).unwrap();
-    balaur_animation::add_clip(eng, entity, "walk", hold(1.0, 1.0, "linear")).unwrap();
-    balaur_animation::add_clip(eng, entity, "jump", hold(2.0, 0.5, "none")).unwrap();
+    balaur_animation::add_clip(eng, entity, "idle", &hold(0.0, 1.0, "linear")).unwrap();
+    balaur_animation::add_clip(eng, entity, "walk", &hold(1.0, 1.0, "linear")).unwrap();
+    balaur_animation::add_clip(eng, entity, "jump", &hold(2.0, 0.5, "none")).unwrap();
     let body: toml::Value = toml::from_str(machine).unwrap();
-    let reference = assets::define_inline(eng, machine::MACHINE_ASSET_TYPE, body).unwrap();
+    let reference = assets::define_inline(eng, machine::MACHINE_ASSET_TYPE, &body).unwrap();
     let params = toml::Value::Table(toml::map::Map::from_iter([(
         "machine".to_string(),
         toml::Value::String(reference.to_string()),
@@ -185,7 +185,7 @@ fn ramp(length: f64, loop_mode: &str) -> toml::Value {
 }
 
 /// [`rig`], with `walk` swapped for a clip of the test's own.
-fn rig_walking(app: &App, walk: toml::Value, machine: &str) -> Entity {
+fn rig_walking(app: &App, walk: &toml::Value, machine: &str) -> Entity {
     let hero = rig(app, machine);
     balaur_animation::add_clip(&app.engine, hero, "walk", walk).unwrap();
     hero
@@ -196,7 +196,7 @@ fn a_transition_that_does_not_reset_resumes_the_state_where_it_was_left() {
     let mut app = app();
     let hero = rig_walking(
         &app,
-        ramp(1.0, "linear"),
+        &ramp(1.0, "linear"),
         &format!(
             "{STATES}\n[[transitions]]\nfrom = \"idle\"\nto = \"walk\"\nreset = false\n\n[[transitions]]\nfrom = \"walk\"\nto = \"idle\"\n"
         ),
@@ -299,7 +299,7 @@ fn break_loop_holds_a_looping_clip_at_its_end_while_it_fades_out() {
                 "{STATES}\n[[transitions]]\nfrom = \"idle\"\nto = \"walk\"\nblend_time = 1.0\nbreak_loop_at_end = {break_loop}\n"
             ),
         );
-        balaur_animation::add_clip(&app.engine, hero, "idle", ramp(0.5, "linear")).unwrap();
+        balaur_animation::add_clip(&app.engine, hero, "idle", &ramp(0.5, "linear")).unwrap();
         tick(&mut app, 16);
         machine::travel(&app.engine, hero, "walk").unwrap();
         tick(&mut app, 31);

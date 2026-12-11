@@ -152,9 +152,11 @@ fn broadcast(eng: &Engine, event: &str, args: &[Value], skip: Option<Entity>) ->
         let world = eng.world();
         balaur_core::scene::hearing_order(&world, eng.root())
     };
-    // The hook's name is spelled once for the whole scene, not once a node.
+    // The hook's name and arguments are built once for the whole scene, not
+    // once a node: each node is written into the last argument.
     let hook = hooks::hook_of(event);
     let host = eng.script_host();
+    let mut called = bindings::with_source(args, eng.root());
     for entity in everyone {
         if Some(entity) == skip {
             continue;
@@ -164,9 +166,13 @@ fn broadcast(eng: &Engine, event: &str, args: &[Value], skip: Option<Entity>) ->
             continue;
         };
         let node = node_id_of(entity);
-        if host.has_method(node, &hook)
-            && handled(host.call_on(node, &hook, &bindings::with_source(args, entity)))
-        {
+        if !host.has_method(node, &hook) {
+            continue;
+        }
+        if let Some(source) = called.last_mut() {
+            *source = Value::Node(node.0);
+        }
+        if handled(host.call_on(node, &hook, &called)) {
             return true;
         }
     }
@@ -373,17 +379,18 @@ fn input_system(eng: &Engine, state: &mut Pointer) {
         broadcast(eng, hooks::KEY_UP, &[Value::text(key)], None);
     }
     if let Some(actions) = eng.try_resource::<balaur_input::InputActions>() {
-        let (fired, let_go): (Vec<String>, Vec<String>) = {
+        let mut fired = Vec::new();
+        let mut let_go = Vec::new();
+        {
             let actions = actions.borrow();
-            let names = actions.names();
-            let when = |test: &dyn Fn(&str) -> bool| -> Vec<String> {
-                names.iter().filter(|name| test(name)).cloned().collect()
-            };
-            (
-                when(&|name| actions.just_pressed(name)),
-                when(&|name| actions.just_released(name)),
-            )
-        };
+            for name in actions.names() {
+                if actions.just_pressed(name) {
+                    fired.push(name.to_owned());
+                } else if actions.just_released(name) {
+                    let_go.push(name.to_owned());
+                }
+            }
+        }
         for name in fired {
             broadcast(eng, hooks::ACTION_PRESSED, &[Value::text(name)], None);
         }

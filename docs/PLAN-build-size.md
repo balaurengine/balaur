@@ -40,8 +40,7 @@ Sizes are bytes over 1048576, as `scripts/package_runtime.sh` prints them.
 Missing:
 
 - **A sweep of `balaur_core`.** A shipped game still links code only a
-  project on disk calls, `dependencies::install` and `project::build_doc`
-  among them.
+  project on disk calls, `dependencies::install` among them.
 - **The default face as a choice.** Source Sans 3 Regular, about 0.4 MB, is
   in every template through `balaur_text`, whether or not a game ships a
   face of its own.
@@ -146,7 +145,7 @@ so a game with physics would ship more bytes than the one binary does.
 ## 4. Steps
 
 1. **The sweep of `balaur_core`.** What a shipped game never calls,
-   `dependencies::install` and `project::build_doc` among them, behind a
+   `dependencies::install` among them, behind a
    feature the game templates leave out. Done:
    `crates-balaur-runtime-web-bare.txt` shows `balaur_core` smaller, and
    `interface`, `text` and `shaders` run on the `bare` web template in

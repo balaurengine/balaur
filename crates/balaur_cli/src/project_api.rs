@@ -497,19 +497,16 @@ fn read_list(home: &Path) -> Vec<Row> {
     rows
 }
 
-fn write_list(home: &Path, rows: &[Row]) {
+fn write_list(home: &Path, rows: Vec<Row>) {
     let items: Vec<toml::Value> = rows
-        .iter()
+        .into_iter()
         .take(KEPT)
         .map(|row| {
             let mut table = toml::Table::new();
-            table.insert(keys::PATH.into(), toml::Value::String(row.path.clone()));
-            table.insert(keys::NAME.into(), toml::Value::String(row.name.clone()));
+            table.insert(keys::PATH.into(), toml::Value::String(row.path));
+            table.insert(keys::NAME.into(), toml::Value::String(row.name));
             table.insert(keys::OPENED.into(), toml::Value::Integer(row.opened));
-            table.insert(
-                keys::VERSION.into(),
-                toml::Value::String(row.version.clone()),
-            );
+            table.insert(keys::VERSION.into(), toml::Value::String(row.version));
             toml::Value::Table(table)
         })
         .collect();
@@ -553,7 +550,7 @@ fn remember(home: &Path, project: &Path, name: &str) {
             version: env!("CARGO_PKG_VERSION").to_string(),
         },
     );
-    write_list(home, &rows);
+    write_list(home, rows);
 }
 
 /// A project's own name, which is what its manifest says rather than what its
@@ -618,7 +615,7 @@ fn forget(eng: &Engine, path: &Path) {
     let gone = path.to_string_lossy();
     let mut rows = read_list(&home);
     rows.retain(|row| row.path != gone);
-    write_list(&home, &rows);
+    write_list(&home, rows);
 }
 
 #[cfg(target_family = "wasm")]

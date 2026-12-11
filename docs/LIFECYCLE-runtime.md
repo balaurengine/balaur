@@ -1958,6 +1958,9 @@ stateDiagram-v2
 
 Starts in Opening. Ends in Over.
 
+⌘Q on macOS leaves through AppKit's `terminate:`, which closes the windows
+with no close request, so `on_quit_requested` does not run there.
+
 Held by a pause or a `process` mode: the loop keeps drawing through a pause and a freeze.
 
 ### Hidden tab

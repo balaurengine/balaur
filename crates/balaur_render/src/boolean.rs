@@ -495,6 +495,7 @@ fn stale(eng: &Engine, flat: bool) -> Vec<(Entity, Vec<Entity>, u64)> {
             let operands: Vec<Entity> = eng
                 .world()
                 .get::<&Children>(entity)
+                // copy: the world borrow ends before the operands are read.
                 .map(|children| children.0.clone())
                 .unwrap_or_default();
             let signature = signature_of(eng, &operands, flat);
@@ -579,6 +580,7 @@ fn resolve_2d(eng: &Engine) {
             .world()
             .get::<&Combined2d>(entity)
             .ok()
+            // copy: the world borrow ends before the operands are resolved.
             .map(|b| (b.op, b.options, b.look.texture.clone()))
         else {
             continue;

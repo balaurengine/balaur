@@ -122,6 +122,7 @@ pub(crate) fn queue_pack(eng: &Engine, pack: Option<&crate::pack::Pack>, main_sc
         .scenes
         .iter()
         .filter(|(path, text)| path.as_str() != main_scene && text.contains("[[nodes]]"))
+        // copy: the resource outlives the pack.
         .map(|(path, _)| path.clone())
         .collect();
     eng.insert_resource(ToWarm(scenes));
@@ -177,6 +178,7 @@ pub(crate) fn drop_value(eng: &Engine, key: &str, value: &toml::Value) {
 
 fn warmings(eng: &Engine, key: &str) -> Vec<Warming> {
     eng.try_resource::<Preloaders>()
+        // copy: the borrow ends before the warmings run.
         .and_then(|preloaders| preloaders.borrow().0.get(key).cloned())
         .unwrap_or_default()
 }

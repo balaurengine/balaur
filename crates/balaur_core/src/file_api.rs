@@ -104,6 +104,7 @@ fn resolved_roots(
     let named = project_roots(eng);
     let editor_named = eng
         .try_resource::<EditorRoot>()
+        // copy: the borrow ends before the roots resolve.
         .map(|editor| editor.borrow().0.clone());
     let resolved = eng.try_resource::<ResolvedRoots>().unwrap_or_else(|| {
         eng.insert_resource(ResolvedRoots::default());
@@ -930,6 +931,7 @@ pub fn to_json(v: &Value) -> Result<serde_json::Value> {
         Value::Map(pairs) => serde_json::Value::Object(
             pairs
                 .iter()
+                // copy: JSON owns its keys.
                 .map(|(k, val)| Ok((k.clone(), to_json(val)?)))
                 .collect::<Result<_>>()?,
         ),

@@ -177,13 +177,16 @@ impl<E: Clone + Serialize + DeserializeOwned> ExternalIo<E> {
         true
     }
 
-    /// This tick's arrivals, remembered for the recording on the way past.
-    pub fn drain(&mut self) -> Vec<E> {
+    /// This tick's arrivals, remembered on the way past where `recording`
+    /// ([`is_recording`]) will write them.
+    pub fn drain(&mut self, recording: bool) -> Vec<E> {
         self.recorded.clear();
-        while let Ok(event) = self.events.try_recv() {
-            self.recorded.push(event);
+        let arrived: Vec<E> = self.events.try_iter().collect();
+        if recording {
+            // copy: the recording writes them after the subsystem consumes its own.
+            self.recorded.clone_from(&arrived);
         }
-        self.recorded.clone()
+        arrived
     }
 
     /// What [`drain`](ExternalIo::drain) last saw, as a recording writes it.
@@ -440,6 +443,13 @@ fn amend_header(eng: &Engine, change: impl FnOnce(&mut Header)) {
     if let Some(header) = recorder.header.as_mut() {
         change(header);
     }
+}
+
+/// Whether a recording is open: what an arrival is kept for.
+#[must_use]
+pub fn is_recording(eng: &Engine) -> bool {
+    eng.try_resource::<Recording>()
+        .is_some_and(|recording| recording.borrow().0.is_some())
 }
 
 /// Whether a recording opened this tick, so [`amend_setup`] would land: what a
@@ -871,6 +881,7 @@ impl Session {
                 } else {
                     value.get(key)?.as_array()?
                 };
+                // copy: the caller keeps the marks.
                 (!list.is_empty()).then(|| (frame.tick, list.clone()))
             })
             .collect()

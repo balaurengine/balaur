@@ -16,7 +16,7 @@ fn app() -> App {
 fn mesh(text: &str) -> anyhow::Result<MeshData> {
     let app = app();
     let body: toml::Value = toml::from_str(text)?;
-    let reference = assets::define_inline(&app.engine, "mesh", body)?.to_string();
+    let reference = assets::define_inline(&app.engine, "mesh", &body)?.to_string();
     Ok((*assets::load_typed::<MeshData>(&app.engine, &reference)?).clone())
 }
 

@@ -13,6 +13,9 @@ use balaur_script::Value;
 fn app() -> App {
     let mut app = App::new(AppConfig::bare(".")).unwrap();
     balaur_plugin::load(&mut app, &mut PlatformPlugin).unwrap();
+    app.engine.insert_resource(PlatformSnapshot::default());
+    app.engine
+        .insert_resource(balaur_apple::AppleSnapshot::default());
     balaur_plugin::load(&mut app, &mut ApplePlugin).unwrap();
     app
 }

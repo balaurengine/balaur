@@ -23,6 +23,7 @@ use balaur_plugin::Registry;
 use glamx::{Quat, Vec3, Vec4};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::borrow::Cow;
 
 use crate::clip::{Clip, Interpolation, Key, LoopMode, Property, Track};
 use crate::ease::Easing;
@@ -79,38 +80,38 @@ fn accumulator(eng: &Engine) -> f32 {
 
 /// One node's playhead, in a form a snapshot can hold.
 #[derive(Serialize, Deserialize)]
-struct PlayerFrame {
+struct PlayerFrame<'a> {
     /// The node's stable id, empty for a node that carries none.
     id: String,
     /// The entity it was captured under, for a node with no id.
     entity: u64,
-    library: String,
-    autoplay: String,
-    clip_name: String,
+    library: Cow<'a, str>,
+    autoplay: Cow<'a, str>,
+    clip_name: Cow<'a, str>,
     time: f32,
     speed_scale: f32,
     playing: bool,
     paused: bool,
-    root_node: String,
-    queue: Vec<String>,
-    defined: Vec<(String, String)>,
-    finished: String,
+    root_node: Cow<'a, str>,
+    queue: Cow<'a, [String]>,
+    defined: Vec<(Cow<'a, str>, Cow<'a, str>)>,
+    finished: Cow<'a, str>,
     /// The bone map reference, re-resolved on restore the way the clip is.
-    retarget: String,
+    retarget: Cow<'a, str>,
     /// The clips crossfades are leaving, oldest first.
-    fades: Vec<FadeFrame>,
+    fades: Vec<FadeFrame<'a>>,
 }
 
 /// The outgoing half of a crossfade; its clip is re-resolved by name.
 #[derive(Serialize, Deserialize)]
-struct FadeFrame {
-    clip_name: String,
+struct FadeFrame<'a> {
+    clip_name: Cow<'a, str>,
     time: f32,
     speed: f32,
     elapsed: f32,
     duration: f32,
     ease: String,
-    curve: Vec<[f32; 2]>,
+    curve: Cow<'a, [[f32; 2]]>,
     break_loop_at_end: bool,
 }
 
@@ -118,7 +119,7 @@ struct FadeFrame {
 /// snapshot and the rollback has to come back, and nothing else holds its
 /// keys.
 #[derive(Serialize, Deserialize)]
-struct TweenFrame {
+struct TweenFrame<'a> {
     handle: TweenId,
     id: String,
     entity: u64,
@@ -128,33 +129,33 @@ struct TweenFrame {
     loops: u32,
     played: u32,
     after: Option<TweenId>,
-    pending: Option<String>,
-    clip: ClipFrame,
-    step_ends: Vec<f32>,
+    pending: Option<Cow<'a, str>>,
+    clip: ClipFrame<'a>,
+    step_ends: Cow<'a, [f32]>,
 }
 
 #[derive(Serialize, Deserialize)]
-struct ClipFrame {
+struct ClipFrame<'a> {
     length: f32,
     loop_mode: String,
-    tracks: Vec<TrackFrame>,
+    tracks: Vec<TrackFrame<'a>>,
 }
 
 #[derive(Serialize, Deserialize)]
-struct TrackFrame {
-    target: String,
+struct TrackFrame<'a> {
+    target: Cow<'a, str>,
     /// `None` is a method track, which is a clip document with no `property`.
     property: Option<String>,
     channels: usize,
     interpolation: String,
-    keys: Vec<KeyFrame>,
+    keys: Vec<KeyFrame<'a>>,
 }
 
 #[derive(Serialize, Deserialize)]
-struct KeyFrame {
+struct KeyFrame<'a> {
     time: f32,
     value: [f32; 4],
-    call: Option<String>,
+    call: Option<Cow<'a, str>>,
     ease: Option<String>,
 }
 
@@ -174,31 +175,31 @@ struct JiggleFrame {
 /// One node's state machine: where it is and where it is headed. Its asset
 /// and clips reload from the reference.
 #[derive(Serialize, Deserialize)]
-struct MachineFrame {
+struct MachineFrame<'a> {
     id: String,
     entity: u64,
-    reference: String,
-    player: String,
+    reference: Cow<'a, str>,
+    player: Cow<'a, str>,
     enabled: bool,
-    current: String,
-    travel: Vec<String>,
-    jump: Option<String>,
-    conditions: Vec<(String, bool)>,
-    times: Vec<(String, f32)>,
-    pending: Option<String>,
+    current: Cow<'a, str>,
+    travel: Cow<'a, [String]>,
+    jump: Option<Cow<'a, str>>,
+    conditions: Vec<(Cow<'a, str>, bool)>,
+    times: Vec<(Cow<'a, str>, f32)>,
+    pending: Option<Cow<'a, str>>,
     ended: bool,
-    check_node: String,
+    check_node: Cow<'a, str>,
 }
 
 #[derive(Serialize, Deserialize)]
-struct AnimationFrame {
+struct AnimationFrame<'a> {
     accumulator: f32,
     next_tween: TweenId,
-    players: Vec<PlayerFrame>,
-    tweens: Vec<TweenFrame>,
+    players: Vec<PlayerFrame<'a>>,
+    tweens: Vec<TweenFrame<'a>>,
     jiggle: Vec<JiggleFrame>,
     jiggle_accumulator: f32,
-    machines: Vec<MachineFrame>,
+    machines: Vec<MachineFrame<'a>>,
 }
 
 fn capture(eng: &Engine) -> Value {
@@ -217,22 +218,22 @@ fn capture(eng: &Engine) -> Value {
             .map(|(&entity, playback)| PlayerFrame {
                 id: id_of(entity),
                 entity: entity.to_bits().get(),
-                library: playback.library.clone(),
-                autoplay: playback.autoplay.clone(),
-                clip_name: playback.clip_name.clone(),
+                library: Cow::Borrowed(&playback.library),
+                autoplay: Cow::Borrowed(&playback.autoplay),
+                clip_name: Cow::Borrowed(&playback.clip_name),
                 time: playback.time,
                 speed_scale: playback.speed_scale,
                 playing: playback.playing,
                 paused: playback.paused,
-                root_node: playback.root_node.clone(),
-                queue: playback.queue.clone(),
+                root_node: Cow::Borrowed(&playback.root_node),
+                queue: Cow::Borrowed(&playback.queue),
                 defined: playback
                     .defined
                     .iter()
-                    .map(|(name, reference)| (name.clone(), reference.clone()))
+                    .map(|(name, reference)| (Cow::from(name), Cow::from(reference)))
                     .collect(),
-                finished: playback.finished.clone(),
-                retarget: playback.retarget_reference.clone(),
+                finished: Cow::Borrowed(&playback.finished),
+                retarget: Cow::Borrowed(&playback.retarget_reference),
                 fades: playback.fades.iter().map(fade_frame).collect(),
             })
             .collect(),
@@ -249,9 +250,9 @@ fn capture(eng: &Engine) -> Value {
                 loops: tween.loops,
                 played: tween.played,
                 after: tween.after,
-                pending: tween.pending.clone(),
+                pending: tween.pending.as_deref().map(Cow::Borrowed),
                 clip: clip_frame(&tween.clip),
-                step_ends: tween.step_ends.clone(),
+                step_ends: Cow::Borrowed(&tween.step_ends),
             })
             .collect(),
         jiggle: state
@@ -273,30 +274,30 @@ fn capture(eng: &Engine) -> Value {
             .map(|(&entity, run)| MachineFrame {
                 id: id_of(entity),
                 entity: entity.to_bits().get(),
-                reference: run.reference.clone(),
-                player: run.player.clone(),
+                reference: Cow::Borrowed(&run.reference),
+                player: Cow::Borrowed(&run.player),
                 enabled: run.enabled,
-                current: run.current.clone(),
-                travel: run.travel.clone(),
-                jump: run.jump.clone(),
+                current: Cow::Borrowed(&run.current),
+                travel: Cow::Borrowed(&run.travel),
+                jump: run.jump.as_deref().map(Cow::Borrowed),
                 conditions: run
                     .conditions
                     .iter()
-                    .map(|(k, v)| (k.clone(), *v))
+                    .map(|(k, v)| (Cow::from(k), *v))
                     .collect(),
-                times: run.times.iter().map(|(k, v)| (k.clone(), *v)).collect(),
-                pending: run.pending.clone(),
+                times: run.times.iter().map(|(k, v)| (Cow::from(k), *v)).collect(),
+                pending: run.pending.as_deref().map(Cow::Borrowed),
                 ended: run.ended,
-                check_node: run.check_node.clone(),
+                check_node: Cow::Borrowed(&run.check_node),
             })
             .collect(),
     };
     serde_json::to_value(frame).unwrap_or(Value::Null)
 }
 
-fn fade_frame(fade: &crate::player::Fade) -> FadeFrame {
+fn fade_frame(fade: &crate::player::Fade) -> FadeFrame<'_> {
     FadeFrame {
-        clip_name: fade.clip_name.clone(),
+        clip_name: Cow::Borrowed(&fade.clip_name),
         time: fade.time,
         speed: fade.speed,
         elapsed: fade.elapsed,
@@ -305,14 +306,13 @@ fn fade_frame(fade: &crate::player::Fade) -> FadeFrame {
         curve: fade
             .curve
             .as_ref()
-            .map(|curve| curve.points().to_vec())
-            .unwrap_or_default(),
+            .map_or(Cow::Borrowed(&[]), |curve| Cow::Borrowed(curve.points())),
         break_loop_at_end: fade.break_loop_at_end,
     }
 }
 
 /// The tweens a frame held, on the nodes that still answer to their ids.
-fn tweens_of(eng: &Engine, frames: Vec<TweenFrame>) -> Vec<(TweenId, Tween)> {
+fn tweens_of(eng: &Engine, frames: Vec<TweenFrame<'_>>) -> Vec<(TweenId, Tween)> {
     let world = eng.world();
     let root = eng.root();
     frames
@@ -323,15 +323,15 @@ fn tweens_of(eng: &Engine, frames: Vec<TweenFrame>) -> Vec<(TweenId, Tween)> {
                 tween.handle,
                 Tween {
                     node,
-                    clip: std::rc::Rc::new(clip_of(&tween.clip)),
+                    clip: std::rc::Rc::new(clip_of(tween.clip)),
                     time: tween.time,
                     speed: tween.speed,
                     running: tween.running,
                     loops: tween.loops,
                     played: tween.played,
                     after: tween.after,
-                    pending: tween.pending,
-                    step_ends: tween.step_ends,
+                    pending: tween.pending.map(Cow::into_owned),
+                    step_ends: tween.step_ends.into_owned(),
                 },
             ))
         })
@@ -339,14 +339,14 @@ fn tweens_of(eng: &Engine, frames: Vec<TweenFrame>) -> Vec<(TweenId, Tween)> {
 }
 
 fn restore(eng: &Engine, value: &Value) {
-    let frame: AnimationFrame = match AnimationFrame::deserialize(value) {
+    let frame: AnimationFrame<'_> = match AnimationFrame::deserialize(value) {
         Ok(frame) => frame,
         Err(why) => {
             tracing::warn!("animation snapshot: {why}");
             return;
         }
     };
-    let resolved: Vec<(Entity, PlayerFrame)> = {
+    let mut resolved: Vec<(Entity, PlayerFrame<'_>)> = {
         let world = eng.world();
         let root = eng.root();
         frame
@@ -364,8 +364,11 @@ fn restore(eng: &Engine, value: &Value) {
         .map(|(_, player)| clip_for(eng, player))
         .collect();
     let fades: Vec<Vec<crate::player::Fade>> = resolved
-        .iter()
-        .map(|(_, player)| fades_for(eng, player))
+        .iter_mut()
+        .map(|(_, player)| {
+            let fades = std::mem::take(&mut player.fades);
+            fades_for(eng, player, fades)
+        })
         .collect();
     // Resolved here, beside the clips and for the same reason: loading takes
     // the asset cache's borrow. A map that no longer loads leaves the
@@ -446,7 +449,7 @@ fn hold_restored(eng: &Engine, state: &AnimationState) {
 
 /// Each captured machine back on its node; the asset and clips reload from
 /// the reference on the next step.
-fn machines_of(eng: &Engine, frames: Vec<MachineFrame>) -> Vec<(Entity, MachineRun)> {
+fn machines_of(eng: &Engine, frames: Vec<MachineFrame<'_>>) -> Vec<(Entity, MachineRun)> {
     let world = eng.world();
     let root = eng.root();
     frames
@@ -454,19 +457,25 @@ fn machines_of(eng: &Engine, frames: Vec<MachineFrame>) -> Vec<(Entity, MachineR
         .filter_map(|machine| {
             let entity = entity_of(&world, root, &machine.id, machine.entity)?;
             let mut run = MachineRun {
-                reference: machine.reference,
-                player: machine.player,
+                reference: machine.reference.into_owned(),
+                player: machine.player.into_owned(),
                 enabled: machine.enabled,
-                current: machine.current,
-                travel: machine.travel,
-                jump: machine.jump,
-                pending: machine.pending,
+                current: machine.current.into_owned(),
+                travel: machine.travel.into_owned(),
+                jump: machine.jump.map(Cow::into_owned),
+                pending: machine.pending.map(Cow::into_owned),
                 ended: machine.ended,
-                check_node: machine.check_node,
+                check_node: machine.check_node.into_owned(),
                 ..MachineRun::default()
             };
-            run.conditions.extend(machine.conditions);
-            run.times.extend(machine.times);
+            run.conditions.extend(
+                machine
+                    .conditions
+                    .into_iter()
+                    .map(|(k, v)| (k.into_owned(), v)),
+            );
+            run.times
+                .extend(machine.times.into_iter().map(|(k, v)| (k.into_owned(), v)));
             Some((entity, run))
         })
         .collect()
@@ -491,43 +500,38 @@ fn entity_of(
 ///
 /// A reference that no longer loads leaves the playhead where it was with no
 /// clip, which is what a stopped player already looks like.
-fn clip_for(eng: &Engine, player: &PlayerFrame) -> Option<std::rc::Rc<Clip>> {
+fn clip_for(eng: &Engine, player: &PlayerFrame<'_>) -> Option<std::rc::Rc<Clip>> {
     if !player.playing && !player.paused {
         return None;
     }
-    let reference = if let Some(defined) = player
-        .defined
-        .iter()
-        .find(|(name, _)| *name == player.clip_name)
-    {
-        defined.1.clone()
-    } else if player.clip_name.is_empty() {
-        player.library.clone()
-    } else {
-        format!("{}#{}", player.library, player.clip_name)
-    };
+    let reference = reference_of(player, &player.clip_name);
     assets::load_typed::<Clip>(eng, &reference).ok()
+}
+
+/// The reference a clip name resolves to: a defined entry, the library itself
+/// for no name, else the library's entry of that name.
+fn reference_of<'a>(player: &'a PlayerFrame<'_>, clip_name: &str) -> Cow<'a, str> {
+    match player.defined.iter().find(|(name, _)| *name == clip_name) {
+        Some((_, reference)) => Cow::Borrowed(reference),
+        None if clip_name.is_empty() => Cow::Borrowed(&player.library),
+        None => Cow::Owned(format!("{}#{}", player.library, clip_name)),
+    }
 }
 
 /// The clips a restored crossfade stack was leaving, re-resolved by name. One
 /// that no longer loads drops out, which cuts rather than fades.
-fn fades_for(eng: &Engine, player: &PlayerFrame) -> Vec<crate::player::Fade> {
-    player
-        .fades
-        .iter()
+fn fades_for(
+    eng: &Engine,
+    player: &PlayerFrame<'_>,
+    fades: Vec<FadeFrame<'_>>,
+) -> Vec<crate::player::Fade> {
+    fades
+        .into_iter()
         .filter_map(|fade| {
-            let reference = match player
-                .defined
-                .iter()
-                .find(|(name, _)| *name == fade.clip_name)
-            {
-                Some((_, reference)) => reference.clone(),
-                None if fade.clip_name.is_empty() => player.library.clone(),
-                None => format!("{}#{}", player.library, fade.clip_name),
-            };
+            let reference = reference_of(player, &fade.clip_name);
             let clip = assets::load_typed::<Clip>(eng, &reference).ok()?;
             Some(crate::player::Fade {
-                clip_name: fade.clip_name.clone(),
+                clip_name: fade.clip_name.into_owned(),
                 clip,
                 time: fade.time,
                 speed: fade.speed,
@@ -535,7 +539,7 @@ fn fades_for(eng: &Engine, player: &PlayerFrame) -> Vec<crate::player::Fade> {
                 duration: fade.duration,
                 ease: Easing::parse(&fade.ease).unwrap_or(Easing::LINEAR),
                 curve: (!fade.curve.is_empty())
-                    .then(|| crate::ease::Points::from_points(fade.curve.clone())),
+                    .then(|| crate::ease::Points::from_points(fade.curve.into_owned())),
                 break_loop_at_end: fade.break_loop_at_end,
             })
         })
@@ -561,33 +565,35 @@ fn map_for(eng: &Engine, reference: &str) -> Option<crate::retarget::Retarget> {
 }
 
 fn playback_of(
-    player: PlayerFrame,
+    player: PlayerFrame<'_>,
     clip: Option<std::rc::Rc<Clip>>,
     retarget: Option<crate::retarget::Retarget>,
 ) -> Playback {
     let mut playback = Playback {
-        library: player.library,
-        autoplay: player.autoplay,
-        clip_name: player.clip_name,
+        library: player.library.into_owned(),
+        autoplay: player.autoplay.into_owned(),
+        clip_name: player.clip_name.into_owned(),
         clip,
         time: player.time,
         speed_scale: player.speed_scale,
         playing: player.playing,
         paused: player.paused,
-        root_node: player.root_node,
-        queue: player.queue,
-        finished: player.finished,
+        root_node: player.root_node.into_owned(),
+        queue: player.queue.into_owned(),
+        finished: player.finished.into_owned(),
         retarget,
-        retarget_reference: player.retarget,
+        retarget_reference: player.retarget.into_owned(),
         ..Playback::default()
     };
     for (name, reference) in player.defined {
-        playback.defined.insert(name, reference);
+        playback
+            .defined
+            .insert(name.into_owned(), reference.into_owned());
     }
     playback
 }
 
-fn clip_frame(clip: &Clip) -> ClipFrame {
+fn clip_frame(clip: &Clip) -> ClipFrame<'_> {
     ClipFrame {
         length: clip.length,
         loop_mode: clip.loop_mode.name().to_string(),
@@ -595,7 +601,7 @@ fn clip_frame(clip: &Clip) -> ClipFrame {
             .tracks
             .iter()
             .map(|track| TrackFrame {
-                target: track.target.clone(),
+                target: Cow::Borrowed(&track.target),
                 property: track.property.name(),
                 channels: track.channels,
                 interpolation: track.interpolation.name().to_string(),
@@ -605,7 +611,7 @@ fn clip_frame(clip: &Clip) -> ClipFrame {
                     .map(|key| KeyFrame {
                         time: key.time,
                         value: key.value.to_array(),
-                        call: key.call.clone(),
+                        call: key.call.as_deref().map(Cow::Borrowed),
                         ease: key.ease.map(|ease| ease.name().into_owned()),
                     })
                     .collect(),
@@ -617,15 +623,15 @@ fn clip_frame(clip: &Clip) -> ClipFrame {
 /// A frame back into the generated clip it came from. Every spelling here was
 /// written by [`clip_frame`], so an unreadable one falls back rather than
 /// failing: a snapshot is not content a stranger authored.
-fn clip_of(frame: &ClipFrame) -> Clip {
+fn clip_of(frame: ClipFrame<'_>) -> Clip {
     Clip {
         length: frame.length,
         loop_mode: LoopMode::parse(&frame.loop_mode).unwrap_or(LoopMode::None),
         tracks: frame
             .tracks
-            .iter()
+            .into_iter()
             .map(|track| Track {
-                target: track.target.clone(),
+                target: track.target.into_owned(),
                 property: track.property.as_deref().map_or(Property::Call, |name| {
                     Property::parse(name).unwrap_or(Property::Call)
                 }),
@@ -634,11 +640,11 @@ fn clip_of(frame: &ClipFrame) -> Clip {
                     .unwrap_or(Interpolation::Linear),
                 keys: track
                     .keys
-                    .iter()
+                    .into_iter()
                     .map(|key| Key {
                         time: key.time,
                         value: Vec4::from(key.value),
-                        call: key.call.clone(),
+                        call: key.call.map(Cow::into_owned),
                         ease: key
                             .ease
                             .as_deref()

@@ -47,7 +47,7 @@ pub fn written_of(eng: &Engine, entity: Entity) -> Vec<(String, toml::Value)> {
             .iter()
             .enumerate()
             .filter(|(index, _)| bits.has(*index))
-            .map(|(index, (name, def))| (index, name.to_string(), def.schema.clone()))
+            .map(|(index, (name, def))| (index, name.to_string(), Rc::clone(&def.schema)))
             .collect()
     };
     present
@@ -92,7 +92,7 @@ pub(crate) fn same(a: &toml::Value, b: &toml::Value) -> bool {
 fn schema_at(eng: &Engine, index: usize) -> Option<Rc<Schema>> {
     let registry = eng.try_resource::<ComponentRegistry>()?;
     let registry = registry.borrow();
-    registry.at(index).map(|(_, def)| def.schema.clone())
+    registry.at(index).map(|(_, def)| Rc::clone(&def.schema))
 }
 
 /// Spell every property of a component's table, and drop the read-only ones.

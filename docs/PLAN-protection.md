@@ -1,10 +1,9 @@
 # Protecting a shipped game
 
-How much harder each step makes it to take textures, scenes, scripts and the
-engine's symbols out of an exported game. A shipped game holds the key that
-opens it, so every step stops casual extraction and nothing more, and the
-manual says so beside each setting. Not anti-cheat and not DRM: a score that
-matters is written by a server.
+Plain export packs stay the default. With `[export] seal = true`, listing
+filenames or reading assets from the export pack requires the project's key.
+The matching runtime can open it offline. Someone controlling that runtime
+can recover the assets it reads.
 
 ## Where it stands
 
@@ -44,37 +43,44 @@ In build order: cheapest and always on first, then the settings.
    through `toml_edit`, keeping every value. Done: no doc sentence and no
    `#` line prints from either example's pack, both still run their
    self-tests from the pack, and the table above is measured again.
-2. **The seal.** `[export] seal = true`, off by default. A sealed pack has
-   its own magic beside `BPAK\x03`, under ChaCha20-Poly1305 from the
-   `chacha20poly1305` crate, which builds for wasm32. Each asset is sealed on
-   its own, because a pack is mapped and an asset is read on first use
-   (`Pack::decode_in_place`). `ProjectFiles::read` copies the bytes already,
-   so opening on read costs no copy. The manifest, scenes, scripts, the
-   engine's entries and the asset table, names included, are one sealed
-   block opened at boot. The 16-byte tag replaces the 64-byte hex hash. A
-   web tail is sealed under the same key.
-   - The key is 32 bytes. `BALAUR_PACK_KEY`, 64 hex digits, wins, for CI.
-     Otherwise `[export] pack_key` names a project-relative file, `pack.key`
-     by default. A sealed export with neither writes that file and adds it to
-     `.gitignore`.
-   - Each nonce is the first 12 bytes of SHA-256 over key, path and bytes,
-     stored beside its entry. Two exports of one tree stay byte-identical.
-   - The exporter writes the key ahead of the sealed body, so any runtime
-     opens the pack. A per-target override seals one target and not another.
-   - Measure: boot of each example sealed against plain, native and web; read
-     time of the largest asset; the bare web template's size against its
-     12 MB warning.
-   - Done: `strings game.bpak` prints the magic alone, a wrong key fails with
-     a named error, an `.app` holding a sealed pack passes
-     `codesign --verify --deep`, and the matrix diff still holds.
-3. **The key in the template.** A template built with `BALAUR_PACK_KEY` set
-   holds the key, split into two halves joined at run time, so a scan of
-   every 32-byte window of the binary does not find it. It also holds the
-   key's SHA-256 prefix. An export onto such a template (`--runtime`) writes
-   no key, and fails naming both prefixes when the project's key differs.
-   This step needs a developer who builds their own template: the published
-   ones hold no key. Done: a sealed game whose pack holds no key runs on its
-   template and fails on the published one with a named error.
+   Test one scene with a comment and a quoted value containing `#`. Check
+   the value after boot and check that `--keep-sources` preserves the comment.
+2. **Deterministic sealing.** Prototype AES-SIV from [RFC 5297](https://www.rfc-editor.org/rfc/rfc5297.html)
+   with a maintained library on native and wasm32. Verify against the RFC test
+   vectors before fixing the on-disk format. Keep existing plain readers.
+   - Give sealed exports a distinct, versioned header. Encrypt and authenticate
+     the manifest, scenes, scripts, engine entries and asset index together.
+     The index holds paths, offsets and lengths. Check bounds before slicing.
+   - Seal each asset independently. Bind its ciphertext to the format version,
+     entry kind and canonical project path using separately encoded associated
+     data. Read the path from the sealed index. Include each asset's authentication
+     tag in that index so swapping in an older asset at the same path also fails.
+     Apply the same binding to assets delivered in the web tail.
+   - Authenticate the index at boot and mapped assets on first read. Return
+     plaintext only after verification. Cover eager decode, mapped reads,
+     virtual filesystem reads and web delivery. Rust embedders pass the key
+     explicitly to keyed decode entry points before calling `boot_pack`.
+   - With the same key and inputs, two exports must match byte for byte.
+     Change one asset and verify that the index and that entry change while
+     other asset ciphertext stays identical. Renaming an asset must change
+     its ciphertext. Document that sizes and repeated ciphertext are visible.
+3. **Project key and runtime template.** Generate a random project key with
+   the OS random source before building the first keyed template. Use the
+   chosen AES-SIV variant's full key size. Take `BALAUR_PACK_KEY` first,
+   otherwise read the project-relative `[export] pack_key` file, default
+   `pack.key`. Generate only a missing file and add its path to `.gitignore`.
+   A malformed key fails with an error. Reuse the key across builds.
+   - Exclude the key file from every asset and source collection path,
+     including plain exports and `--keep-sources`. Keep key material out of
+     logs, published templates and export pack headers.
+   - Build a project template with the key. Keep reconstruction behind one
+     replaceable `key()` function. The default scatters masked bytes at build
+     time. Check that the complete key does not appear verbatim in the
+     template. The running game can still reconstruct it.
+   - When packaging a sealed game, check the selected template's key
+     fingerprint before writing output. Report a stock or mismatched template
+     by name. Support per-target sealing and key overrides. Rotating a key
+     requires rebuilding the affected templates and export packs.
 4. **Names the host never looks up.** Measure first which names a shipped
    unit carries that `balaur_script_bs` never reads: private function keys
    in the export section and `fns`, private struct and field names. The
@@ -91,34 +97,30 @@ In build order: cheapest and always on first, then the settings.
    backtrace from a run log against them. Done: a panic in a stripped
    nightly's run log resolves to function names.
 
-## What each step stops
+## Release checks
 
-| Who | Today | After 1 | After 2 | After 3 | After 4 |
-| --- | --- | --- | --- | --- | --- |
-| A player with `strings` or a hex editor | reads scenes, comments and docs | reads scenes | reads nothing | reads nothing | reads nothing |
-| Someone running a public unpacker | every asset | every asset | every asset, once a Balaur unpacker exists | no generic tool works | no generic tool works |
-| Someone with a debugger and an afternoon | everything | everything | everything | everything | everything, with script logic harder to follow |
+- Boot the existing plain fixtures and both example games in plain and sealed
+  form. A keyed template opens its own sealed export. Missing and wrong keys
+  fail before filenames or scene data are returned.
+- Search the sealed export and web tail for known fixture filenames, scene
+  text, asset signatures and key bytes. Corrupt the index and verify boot
+  fails. Corrupt one asset and verify its first read fails. Swap entries and
+  check that the runtime rejects them.
+- Compare native and web boot time, largest-asset read time, web download
+  size and bare Wasm size against the plain build. Check the existing 12 MB
+  web warning and macOS signing with `codesign --verify --deep`.
+- Benchmark zstd before encryption on the startup block and individual assets.
+  Keep compression a separate decision based on download size and read cost.
 
-The engine is MIT and public, so a sealed pack with its key beside it opens
-with the engine's own decode: step 2 holds only until somebody writes that
-tool. Step 3 makes each game its own job. Step 5 protects nothing: it keeps a
-player's crash report readable from a stripped binary.
+## Protection limits
 
-A sealed game cannot be modded by swapping files, which is why `seal` stays
-off by default.
+Someone with only the sealed export needs the project key to read its
+contents. Each project generates its own key. A player running the game can
+recover decrypted assets on native or web. The manual should explain this
+beside the setting. Projects that support file-swapping mods can use plain
+exports.
 
-## Not planned
+## Outside this plan
 
-Compression on its own, since zstd goes under the seal if web size asks.
-Packers and virtualisers such as Denuvo or VMProtect rewrite the executable a
-pack is appended to. GPU-compressed textures at export, anti-debugging,
-encrypted saves, licence keys and Subresource Integrity on the web shell are
-out too.
-
-## Open questions
-
-1. **A Rust game that embeds the engine** decodes its own pack from
-   `include_bytes!`. Does the facade offer `Pack::open_sealed(bytes, key)`,
-   or read the same `option_env!` the template does?
-2. **One key per project or per release?** Per project keeps every export
-   diffable against the last. Per project, unless a game asks.
+Executable packers, GPU texture compression, anti-debugging, encrypted saves,
+licence keys and Subresource Integrity for the web shell are outside this work.

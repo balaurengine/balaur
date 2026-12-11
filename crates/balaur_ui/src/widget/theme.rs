@@ -884,6 +884,7 @@ fn read(written: &toml::Value) -> (WidgetTheme, Vec<String>) {
             sizes
                 .iter()
                 .filter_map(|(name, v)| {
+                    // copy: the document is read again below.
                     Some((name.clone(), balaur_core::components::as_f64(v)? as f32))
                 })
                 .collect()
@@ -896,6 +897,7 @@ fn read(written: &toml::Value) -> (WidgetTheme, Vec<String>) {
         .map(|fonts| {
             fonts
                 .iter()
+                // copy: the document is read again below.
                 .filter_map(|(name, v)| Some((name.clone(), v.as_str()?.to_string())))
                 .collect()
         })

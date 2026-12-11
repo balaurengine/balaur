@@ -99,6 +99,7 @@ fn counter(world: &World, root: Entity) -> hecs::RefMut<'_, IdAllocator> {
 pub fn order_key(world: &World, entity: Entity) -> Result<String> {
     world
         .get::<&StableId>(entity)
+        // copy: the id outlives the world's borrow.
         .map(|id| id.0.clone())
         .map_err(|_| {
             let name = world.get::<&crate::scene::Name>(entity).map_or_else(
@@ -128,6 +129,7 @@ pub fn sort_by_id(world: &World, nodes: &mut [Entity]) -> Result<()> {
 /// A node's stable id, if it has one.
 #[must_use]
 pub fn of(world: &World, entity: Entity) -> Option<String> {
+    // copy: the id outlives the world's borrow.
     world.get::<&StableId>(entity).ok().map(|id| id.0.clone())
 }
 

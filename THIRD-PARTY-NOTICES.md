@@ -527,7 +527,7 @@ Regenerate with `python3 scripts/third_party_notices.py`.
 | [ordered-float](https://github.com/reem/rust-ordered-float) | 5.5.1 | `MIT` |
 | [ordered-stream](https://github.com/danieldg/ordered-stream) | 0.2.0 | `MIT OR Apache-2.0` |
 | [owned_ttf_parser](https://github.com/alexheretic/owned-ttf-parser) | 0.15.2 | `Apache-2.0` |
-| [owned_ttf_parser](https://github.com/alexheretic/owned-ttf-parser) | 0.25.1 | `Apache-2.0` |
+| [owned_ttf_parser](https://github.com/alexheretic/owned-ttf-parser) | 0.25.3 | `Apache-2.0` |
 | [parking](https://github.com/smol-rs/parking) | 2.2.1 | `Apache-2.0 OR MIT` |
 | [parking_lot](https://github.com/Amanieu/parking_lot) | 0.12.5 | `MIT OR Apache-2.0` |
 | [parking_lot_core](https://github.com/Amanieu/parking_lot) | 0.9.12 | `MIT OR Apache-2.0` |
@@ -1516,7 +1516,7 @@ Apache License
 <details>
 <summary>Which packages carry this exact file</summary>
 
-ab_glyph 0.2.32, ab_glyph_rasterizer 0.1.10, alsa 0.11.0, android-activity 0.6.1, arboard 3.7.0, fdeflate 0.3.7, half 2.7.1, image 0.25.10, image-webp 0.2.5, linebender_resource_handle 0.1.1, miniz_oxide 0.8.9, miniz_oxide 0.9.1, naga 30.0.2, naga-types 30.0.2, normpath 1.5.2, num-conv 0.2.2, owned_ttf_parser 0.25.1, pin-project 1.2.0, pin-project-internal 1.2.0, pin-project-lite 0.2.19, portable-atomic 1.15.0, portable-atomic-util 0.2.8, range-alloc 0.1.5, raw-window-handle 0.6.2, resvg 0.50.0, rodio 0.23.0, simdutf8 0.1.5, time 0.3.55, time-core 0.1.9, time-macros 0.2.32, usvg 0.50.0, wgpu 30.0.2, wgpu-core 30.0.2, wgpu-core-deps-apple 30.0.2, wgpu-core-deps-emscripten 30.0.2, wgpu-core-deps-wasm 30.0.2, wgpu-core-deps-windows-linux-android 30.0.2, wgpu-hal 30.0.2, wgpu-naga-bridge 30.0.2, wgpu-types 30.0.2
+ab_glyph 0.2.32, ab_glyph_rasterizer 0.1.10, alsa 0.11.0, android-activity 0.6.1, arboard 3.7.0, fdeflate 0.3.7, half 2.7.1, image 0.25.10, image-webp 0.2.5, linebender_resource_handle 0.1.1, miniz_oxide 0.8.9, miniz_oxide 0.9.1, naga 30.0.2, naga-types 30.0.2, normpath 1.5.2, num-conv 0.2.2, owned_ttf_parser 0.25.3, pin-project 1.2.0, pin-project-internal 1.2.0, pin-project-lite 0.2.19, portable-atomic 1.15.0, portable-atomic-util 0.2.8, range-alloc 0.1.5, raw-window-handle 0.6.2, resvg 0.50.0, rodio 0.23.0, simdutf8 0.1.5, time 0.3.55, time-core 0.1.9, time-macros 0.2.32, usvg 0.50.0, wgpu 30.0.2, wgpu-core 30.0.2, wgpu-core-deps-apple 30.0.2, wgpu-core-deps-emscripten 30.0.2, wgpu-core-deps-wasm 30.0.2, wgpu-core-deps-windows-linux-android 30.0.2, wgpu-hal 30.0.2, wgpu-naga-bridge 30.0.2, wgpu-types 30.0.2
 
 </details>
 

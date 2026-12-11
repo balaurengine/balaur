@@ -1262,7 +1262,7 @@ The node tree: its root, lookup by path and instancing, plus the component vocab
 | `component_tags` | `(str) -> [str]?` | reads |
 | `component_types` | `() -> [str]` | reads |
 | `current` | `(Node?) -> Node` | reads |
-| `instantiate` | `(str, Node?, scene::InstantiateOptions?)` | calls |
+| `instantiate` | `(any, Node?, scene::InstantiateOptions?)` | calls |
 | `instantiate_async` | `(str, Node?, scene::InstantiateOptions?) -> int` | external |
 | `keep_changes` | `(Node?)` | external |
 | `node_by_id` | `(str, Node?) -> Node` | reads |

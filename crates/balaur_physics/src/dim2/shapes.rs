@@ -30,7 +30,7 @@ pub(crate) fn mesh_of(eng: &Engine, reference: &str) -> Result<(Vec<Vector>, Vec
         .iter()
         .map(|p| scalar::v2(p[0], p[1]))
         .collect();
-    Ok((points, mesh.indices.clone()))
+    Ok((points, mesh.indices))
 }
 
 /// The mesh's triangles as they are, with the flags 3D passes, for the same

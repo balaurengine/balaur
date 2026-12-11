@@ -402,6 +402,7 @@ pub fn link(
     linked
         .syntax
         .global_declarations
+        // copy: a cached key outlives the declaration it was read from.
         .sort_by_cached_key(|decl| declared_name(decl).map(|ident| ident.name().clone()));
     Ok(linked)
 }

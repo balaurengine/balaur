@@ -216,7 +216,7 @@ pub(super) fn cards(
     let icon = at.look(index).icon.clone();
     let icons = crate::widget::icons::Icons::of(at.eng, &at.look(index));
     let want = solved_of(widget, &at.style(index), at.assigned);
-    let items = widget.items.as_slice();
+    let items = &*widget.items;
     let picked_rows = picked_set(widget);
     let ink = Ink::of(ui, &at.theme);
     let style = at.style(index);

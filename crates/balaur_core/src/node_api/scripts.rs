@@ -13,6 +13,7 @@ pub(super) fn script_path(eng: &Engine, args: &[Value]) -> Result<Value> {
     let path = world
         .get::<&NodeScript>(e)
         .ok()
+        // copy: the world's borrow ends before the path is spelled.
         .map(|script| script.path.clone());
     drop(world);
     Ok(path.map_or(Value::Nil, |path| Value::Str(spelled(eng, e, path))))
@@ -24,6 +25,7 @@ pub(super) fn script_props(eng: &Engine, args: &[Value]) -> Result<Value> {
     Ok(Value::Map(
         world
             .get::<&NodeScript>(e)
+            // copy: the script gets its own props.
             .map(|script| script.props.clone())
             .unwrap_or_default(),
     ))
@@ -56,6 +58,7 @@ pub(super) fn instance(eng: &Engine, args: &[Value]) -> Result<Value> {
         .world()
         .get::<&crate::scene_toml::Instanced>(e)
         .ok()
+        // copy: the world's borrow ends before the path is spelled.
         .map(|instanced| instanced.source.clone());
     Ok(source.map_or(Value::Nil, |source| Value::Str(spelled(eng, e, source))))
 }

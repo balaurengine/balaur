@@ -317,7 +317,8 @@ impl AppleState {
     }
 }
 
-/// This tick's `apple.*` arrivals, as their waiters received them.
+/// This tick's `apple.*` arrivals, as their waiters received them: filled
+/// only once Rust code that watches them, a test, has inserted it.
 #[derive(Default)]
 pub struct AppleSnapshot {
     pub events: Vec<Value>,
@@ -332,19 +333,24 @@ fn pump_apple_system(eng: &Engine, _: f32) {
     let mut arrivals = Vec::new();
     {
         let state = eng.resource::<AppleState>();
-        let snapshot = eng.resource::<AppleSnapshot>();
+        let watched = eng.try_resource::<AppleSnapshot>();
+        let mut watched = watched.as_ref().map(|held| held.borrow_mut());
         let mut state = state.borrow_mut();
-        let mut snapshot = snapshot.borrow_mut();
         // What arrived on its own crosses here, or nowhere: a replay is
         // answered by the file.
         if !state.io.start(eng, queue::drain_apple) {
             queue::discard_apple();
         }
-        snapshot.events.clear();
-        for event in state.io.drain() {
+        if let Some(held) = watched.as_mut() {
+            held.events.clear();
+        }
+        for event in state.io.drain(balaur_core::replay::is_recording(eng)) {
             let request = event.request();
             let value = event_value(event);
-            snapshot.events.push(value.clone());
+            if let Some(held) = watched.as_mut() {
+                // copy: a watcher keeps what each waiter is handed.
+                held.events.push(value.clone());
+            }
             if request == 0 {
                 arrivals.push(value);
             } else {
@@ -477,7 +483,6 @@ impl balaur_plugin::Plugin for ApplePlugin {
 
     fn declare(&mut self, reg: &mut balaur_plugin::Registry<'_>) -> Result<()> {
         reg.insert_resource(AppleState::default());
-        reg.insert_resource(AppleSnapshot::default());
         balaur_core::events::declare(
             reg.engine(),
             &[(

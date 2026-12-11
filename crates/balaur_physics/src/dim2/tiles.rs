@@ -280,6 +280,7 @@ fn rebuild(eng: &Engine, entity: Entity) -> Result<()> {
         world
             .get::<&TileGrid>(entity)
             .ok()
+            // copy: the world borrow ends before the colliders are built.
             .map(|grid| (*grid).clone())
     };
     let Some(grid) = grid else {

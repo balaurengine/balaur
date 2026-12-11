@@ -264,6 +264,7 @@ fn read(eng: &Engine, locale: &str) -> Catalogue {
             toml::Value::Table(forms) => Entry::Plural(
                 forms
                     .iter()
+                    // copy: the table outlives the parsed file.
                     .filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string())))
                     .collect(),
             ),
@@ -411,6 +412,7 @@ pub fn locales(eng: &Engine) -> Vec<String> {
     }
     let root = crate::project::content_root(eng).unwrap_or_else(|| {
         eng.try_resource::<crate::project::ProjectRoot>()
+            // copy: the borrow ends here.
             .map(|r| r.borrow().0.clone())
             .unwrap_or_default()
     });

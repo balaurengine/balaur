@@ -228,6 +228,7 @@ fn check_class_tables(params: &toml::Value) -> Result<()> {
 /// The class tables a whole write carries, `None` where it carries none.
 fn classes_of(params: &toml::Value) -> Option<ClassTables> {
     let found: Vec<_> = class_tables(params)
+        // copy: the write is lent; the widget keeps its tables.
         .filter_map(|(word, table)| Some((word, table.as_table()?.clone())))
         .collect();
     (!found.is_empty()).then(|| found.into())
@@ -265,6 +266,7 @@ pub(crate) fn reread_text_styles(eng: &Engine, read_at: &mut u64) {
         .query::<(Entity, &Widget)>()
         .iter()
         .filter(|(_, widget)| balaur_text::text_style::names_a_file(&widget.text_look.text_style))
+        // copy: a handle; the query ends before restyling.
         .map(|(entity, widget)| (entity, widget.text_look.text_style.clone()))
         .collect();
     for (entity, reference) in named {

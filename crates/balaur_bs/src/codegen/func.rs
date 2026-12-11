@@ -174,11 +174,12 @@ impl<'a> FnGen<'a> {
             s.iter()
                 .rev()
                 .find(|(n, _)| n == name)
+                // copy: the caller emits through `self` while it holds the place.
                 .map(|(_, l)| l.clone())
         })
     }
     pub(crate) fn get_raw(&mut self, lv: &LVal) {
-        for s in lv.slots.clone() {
+        for &s in &lv.slots {
             self.e(I::LocalGet(s));
         }
     }
@@ -237,9 +238,13 @@ impl<'a> FnGen<'a> {
         }
     }
     pub(crate) fn release_owned(&mut self) {
-        for (s, h) in self.owned.clone() {
-            self.emit([I::LocalGet(s), I::Call(self.g.dec_fn(&h))]);
-        }
+        let g = self.g;
+        let code: Vec<_> = self
+            .owned
+            .iter()
+            .flat_map(|(s, h)| [I::LocalGet(*s), I::Call(g.dec_fn(h))])
+            .collect();
+        self.emit(code);
     }
     pub(crate) fn open(&mut self, i: I<'static>) -> u32 {
         self.e(i);
@@ -949,7 +954,9 @@ impl<'a> FnGen<'a> {
             .visible()
             .iter()
             .map(|(n, lv)| VarInfo {
+                // copy: the probe table outlives the function's scopes.
                 name: n.clone(),
+                // copy: the probe table outlives the function's scopes.
                 ty: lv.ty.clone(),
                 offset: slot_offset(lv.slots.first().copied().unwrap_or(0)) as u32,
             })
@@ -1070,9 +1077,12 @@ impl<'a> FnGen<'a> {
             }
             self.e(I::I64Const(0));
         } else {
-            for r in self.refs.clone() {
-                self.get_raw(&r);
-            }
+            let slots: Vec<u32> = self
+                .refs
+                .iter()
+                .flat_map(|r| r.slots.iter().copied())
+                .collect();
+            self.emit(slots.into_iter().map(I::LocalGet));
             self.get_raw(&tmp);
         }
         if explicit {

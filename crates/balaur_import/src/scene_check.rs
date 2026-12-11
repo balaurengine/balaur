@@ -28,6 +28,7 @@ pub(crate) fn loaded(scene: &str) -> Vec<(String, Vec<String>)> {
 fn children(world: &hecs::World, node: Entity) -> Vec<Entity> {
     world
         .get::<&Children>(node)
+        // copy: the component borrow ends here.
         .map(|kids| kids.0.clone())
         .unwrap_or_default()
 }
@@ -39,6 +40,7 @@ fn named(world: &hecs::World, nodes: Vec<Entity>) -> Vec<String> {
 fn name(world: &hecs::World, node: Entity) -> String {
     world
         .get::<&Name>(node)
+        // copy: the caller keeps the name past the component borrow.
         .map(|name| name.0.clone())
         .unwrap_or_default()
 }

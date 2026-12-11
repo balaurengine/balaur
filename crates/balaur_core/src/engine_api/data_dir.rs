@@ -10,6 +10,7 @@ use crate::vocabulary::words;
 pub fn user_data_dir_of(eng: &Engine) -> std::path::PathBuf {
     let name = eng
         .try_resource::<crate::project::ProjectManifest>()
+        // copy: the borrow ends before the path is built.
         .map(|m| m.borrow().name.clone())
         .unwrap_or_default();
     user_data_dir_named(eng, &name)

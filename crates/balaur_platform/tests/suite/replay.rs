@@ -31,6 +31,7 @@ impl PlatformBackend for Canned {
 fn app() -> App {
     let mut app = App::new(AppConfig::bare(".")).unwrap();
     balaur_plugin::load(&mut app, &mut PlatformPlugin).unwrap();
+    app.engine.insert_resource(PlatformSnapshot::default());
     app
 }
 
@@ -59,7 +60,7 @@ fn first_kind(app: &App) -> Option<String> {
             _ => None,
         });
     match kind {
-        Some(Value::Str(kind)) => Some(kind.clone()),
+        Some(Value::Str(kind)) => Some(kind),
         _ => None,
     }
 }
@@ -67,6 +68,15 @@ fn first_kind(app: &App) -> Option<String> {
 #[test]
 fn a_recorded_unlock_replays_with_no_store_behind_it() {
     let mut recorded = app();
+    // An arrival is kept for capture only while a recording is open.
+    replay::start_recording(
+        &recorded.engine,
+        &std::env::temp_dir().join(format!("balaur-unlock-{}.replay", std::process::id())),
+        "fixture",
+        "",
+        false,
+    )
+    .unwrap();
     balaur_platform::set_backend(&recorded.engine, Box::new(Canned)).unwrap();
     unlock(&recorded);
     let mut frames = Vec::new();

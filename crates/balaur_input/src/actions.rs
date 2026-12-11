@@ -345,8 +345,8 @@ pub struct InputActions {
 
 impl InputActions {
     /// Action names, in a stable order.
-    pub fn names(&self) -> Vec<String> {
-        self.bound.keys().cloned().collect()
+    pub fn names(&self) -> impl Iterator<Item = &str> {
+        self.bound.keys().map(String::as_str)
     }
 
     /// What `name` is bound to now, as the strings a project file would use.
@@ -523,10 +523,9 @@ fn capture_bindings(eng: &Engine) -> serde_json::Value {
     ensure_loaded(eng);
     let actions = eng.resource::<InputActions>();
     let actions = actions.borrow();
-    let table: BTreeMap<String, Vec<String>> = actions
-        .bound
-        .keys()
-        .map(|name| (name.clone(), actions.bindings(name)))
+    let table: BTreeMap<&str, Vec<String>> = actions
+        .names()
+        .map(|name| (name, actions.bindings(name)))
         .collect();
     serde_json::to_value(table).unwrap_or(serde_json::Value::Null)
 }
@@ -649,10 +648,10 @@ fn apply_saved_rebindings(eng: &Engine, actions: &mut InputActions) {
 /// `input.bind`, because a rebinding screen that loses an edit on a crash is
 /// worse than a file write per click.
 fn save_rebindings(eng: &Engine, actions: &InputActions) {
-    let table: BTreeMap<String, Vec<String>> = actions
+    let table: BTreeMap<&str, Vec<String>> = actions
         .overrides
         .iter()
-        .map(|(name, list)| (name.clone(), list.iter().map(Binding::text).collect()))
+        .map(|(name, list)| (name.as_str(), list.iter().map(Binding::text).collect()))
         .collect();
     let path = bindings_path(eng);
     let encoded = match toml::to_string(&table) {
@@ -721,8 +720,9 @@ pub(crate) fn install_actions(m: &mut Module<Engine>) {
     // Every declared action, so a rebinding screen can list them.
     m.function(ACTIONS, |eng: &Engine, ()| {
         ensure_loaded(eng);
-        let names = eng.resource::<InputActions>().borrow().names();
-        Ok(Value::List(names.into_iter().map(Value::text).collect()))
+        let actions = eng.resource::<InputActions>();
+        let names = actions.borrow().names().map(Value::text).collect();
+        Ok(Value::List(names))
     })
     .effect(Effect::Reads);
     // -1..1. A digital binding reads 0 or 1; `keys:KeyA,KeyD` and an axis read the

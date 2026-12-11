@@ -138,7 +138,7 @@ fn a_rollback_mid_crossfade_restores_every_fade_in_the_stack() {
         "#,
     )
     .unwrap();
-    balaur_animation::add_clip(&app.engine, node, "hold", hold).unwrap();
+    balaur_animation::add_clip(&app.engine, node, "hold", &hold).unwrap();
     let fades = |app: &App| {
         app.engine.resource::<AnimationState>().borrow().players[&node]
             .fades

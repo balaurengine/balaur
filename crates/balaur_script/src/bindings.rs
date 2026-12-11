@@ -16,7 +16,7 @@ pub type BoundFn<C> = Box<dyn Fn(&C, &[Value]) -> Result<Value>>;
 /// An entry point that reads its arguments where the backend holds them
 /// ([`Args`]). Every typed binding is one, so a number crosses as a number and
 /// a string is borrowed, with no [`Value`] built for either.
-pub type TypedFn<C> = Box<dyn Fn(&C, &dyn Args) -> Result<Value>>;
+pub type TypedFn<C> = Box<dyn Fn(&C, &mut dyn Args) -> Result<Value>>;
 
 /// How a function was registered: over values, or reading its arguments where
 /// the backend holds them.

@@ -818,6 +818,7 @@ impl TimingLog {
             .iter()
             .map(|s| {
                 (
+                    // copy: JSON owns its keys.
                     s.name.clone(),
                     json!({
                         "mean": ms(s.total / frames),
@@ -832,6 +833,7 @@ impl TimingLog {
             .iter()
             .map(|g| {
                 (
+                    // copy: JSON owns its keys.
                     g.name.clone(),
                     json!({
                         "unit": g.unit.word(),

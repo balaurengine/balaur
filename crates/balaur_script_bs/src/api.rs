@@ -49,6 +49,7 @@ impl Registry {
         declared
             .records
             .iter()
+            // copy: the declared table stays behind its cell.
             .map(|(k, v)| (k.clone(), *v))
             .chain(own)
             .collect()
@@ -60,6 +61,7 @@ impl Registry {
         self.read
             .get_or_init(|| {
                 let records = self.all_records();
+                // copy: the records move into the table below.
                 let names: BTreeSet<String> = records.iter().map(|(k, _)| k.clone()).collect();
                 let read = records
                     .into_iter()
@@ -291,6 +293,7 @@ fn component_types(eng: &Engine) -> (Vec<ComponentTypes>, Vec<(String, Literal)>
         };
         let props = table
             .iter()
+            // copy: the API keeps its own; the schema stays registered.
             .filter_map(|(k, spec)| Some((k.clone(), schema_ty(spec.get("type")?.as_str()?)?)))
             .collect::<Vec<_>>();
         if !props.is_empty() {
@@ -304,9 +307,11 @@ fn component_types(eng: &Engine) -> (Vec<ComponentTypes>, Vec<(String, Literal)>
 /// after every plugin has registered.
 pub(crate) fn build(eng: &Engine, registry: &Registry) -> HostApi {
     let structs = registry.structs();
+    // copy: the registry keeps its table.
     let known: BTreeSet<String> = structs.keys().cloned().collect();
     let mut functions = crate::waits::signatures();
     functions.extend(crate::node_ops::signatures());
+    // copy: `functions` grows below while these are read.
     let typed_here: Vec<String> = functions.iter().map(|f| f.key.clone()).collect();
     let declared = registry.declared.borrow();
     for (module, entries) in &declared.modules {
@@ -358,6 +363,7 @@ pub(crate) fn build(eng: &Engine, registry: &Registry) -> HostApi {
     let constants = declared
         .constants
         .iter()
+        // copy: the declared table stays behind its cell.
         .filter_map(|(k, v)| Some((k.clone(), literal(v)?)))
         .chain(crate::tool_verbs::KINDS.iter().map(|(name, word)| {
             (
@@ -374,6 +380,7 @@ pub(crate) fn build(eng: &Engine, registry: &Registry) -> HostApi {
         constants,
         structs: structs
             .iter()
+            // copy: the registry keeps its table.
             .map(|(k, v)| (k.clone(), v.clone()))
             .collect(),
     }
@@ -687,7 +694,7 @@ mod tests {
             "docs of another arity say nothing"
         );
         assert_eq!(
-            documented_params(rust.clone(), Some((vec![Ty::Node, Ty::Float], Ty::Bool))),
+            documented_params(rust, Some((vec![Ty::Node, Ty::Float], Ty::Bool))),
             vec![Ty::Node, Ty::Float],
             "a documented scalar is as good as a record"
         );

@@ -92,8 +92,8 @@ impl Analysis {
                 if let Some(f) = scope.free_fn(&name) {
                     types::fn_signature(f)
                 } else if let Some(x) = prog.externs.iter().find(|x| x.name == name) {
-                    let params: Vec<crate::Ty> = x.params.iter().map(|p| p.ty.clone()).collect();
-                    types::signature(&name, &params, &x.ret)
+                    let params = x.params.iter().map(|p| &p.ty);
+                    types::signature(&name, params, &x.ret)
                 } else {
                     NATIVES.iter().find(|(n, _)| *n == name)?.1.to_string()
                 }

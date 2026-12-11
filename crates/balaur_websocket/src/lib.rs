@@ -2,9 +2,8 @@
 //! `balaur_net::transport::Transport` for sessions.
 //!
 //! Connections run on background threads; events cross back over a channel
-//! and enter the simulation once per tick, at [`Stage::First`], recorded in
-//! [`WebsocketSnapshot`] — the same model as input. Recording the snapshot
-//! per tick is all a replay needs.
+//! and enter the simulation once per tick, at [`Stage::First`], in arrival
+//! order — the same model as input.
 //!
 //! Scripts never poll. A connection names the node that handles its events,
 //! and the pump dispatches them as method calls — the same signal shape a
@@ -411,17 +410,15 @@ impl WebsocketState {
     }
 }
 
-/// This tick's events, as the neutral values the handlers received. Cleared
-/// and refilled by `pump_websocket_system` at [`Stage::First`]. Scripts never
-/// read it — it exists so Rust code can observe traffic, and so a recorder
-/// has one place to tap for replay.
+/// This tick's events, as the neutral values the handlers received: filled
+/// at [`Stage::First`] only once Rust code that watches traffic, a test, has
+/// inserted it.
 #[derive(Default)]
 pub struct WebsocketSnapshot {
     pub events: Vec<Value>,
 }
 
-/// Drain the worker threads' reports, record them in the frame's snapshot,
-/// then dispatch each to its handler — in arrival order throughout. Arrival
+/// Drain the worker threads' reports, then dispatch each to its handler — in arrival order throughout. Arrival
 /// order is an input to the simulation, like a key press: not reproducible
 /// across runs, but stable for everyone this tick.
 ///
@@ -437,11 +434,13 @@ fn pump_websocket_system(eng: &Engine, _: f32) {
     let mut settled: Vec<(u64, Value)> = Vec::new();
     {
         let state = eng.resource::<WebsocketState>();
-        let snapshot = eng.resource::<WebsocketSnapshot>();
+        let watched = eng.try_resource::<WebsocketSnapshot>();
+        let mut watched = watched.as_ref().map(|held| held.borrow_mut());
+        if let Some(held) = watched.as_mut() {
+            held.events.clear();
+        }
         let mut state = state.borrow_mut();
-        let mut snapshot = snapshot.borrow_mut();
-        snapshot.events.clear();
-        for event in state.io.drain() {
+        for event in state.io.drain(balaur_core::replay::is_recording(eng)) {
             // shift_remove: keeps the remaining entries in insertion order,
             // so iteration stays deterministic.
             let handler = match &event {
@@ -476,7 +475,10 @@ fn pump_websocket_system(eng: &Engine, _: f32) {
                 _ => None,
             };
             let value = event_value(event);
-            snapshot.events.push(value.clone());
+            if let Some(held) = watched.as_mut() {
+                // copy: a watcher keeps what each handler is handed.
+                held.events.push(value.clone());
+            }
             if let Some(socket) = opened {
                 settled.push((socket, value.clone()));
             }
@@ -588,7 +590,6 @@ impl balaur_plugin::Plugin for WebSocketPlugin {
 
     fn declare(&mut self, reg: &mut balaur_plugin::Registry<'_>) -> Result<()> {
         reg.insert_resource(WebsocketState::default());
-        reg.insert_resource(WebsocketSnapshot::default());
         reg.add_system(Stage::First, pump_websocket_system);
         reg.add_replay_source(WEBSOCKET, capture, restore);
         balaur_core::settings::define_group(

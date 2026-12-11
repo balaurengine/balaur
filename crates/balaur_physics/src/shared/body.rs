@@ -106,6 +106,7 @@ macro_rules! functions {
                 // mass wrote, which the body no longer explains.
                 let params = {
                     let state = eng.resource::<$State>();
+                    // copy: `apply_collider` takes the state again.
                     let params = state.borrow().collider_params.get(&collider).cloned();
                     params
                 };
@@ -153,8 +154,9 @@ macro_rules! functions {
         fn weigh_colliders(state: &mut $State, handle: $Handle) -> Vec<Entity> {
             let total = has_total_mass(&state.world.bodies[handle]);
             let mut rebuild = Vec::new();
-            for collider in state.world.bodies[handle].colliders().to_vec() {
-                let co = &mut state.world.colliders[collider];
+            let world = &mut state.world;
+            for &collider in world.bodies[handle].colliders() {
+                let co = &mut world.colliders[collider];
                 if total {
                     co.set_density(0.0);
                 } else if co.density() == 0.0

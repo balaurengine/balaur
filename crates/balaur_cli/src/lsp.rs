@@ -306,7 +306,7 @@ impl Server {
         let line = params[POSITION]["line"].as_u64().unwrap_or(0) as usize + 1;
         let column = params[POSITION]["character"].as_u64().unwrap_or(0) as usize + 1;
         let rel = self.rel_of(uri)?;
-        let source = self.source_of(&rel)?;
+        let source = self.source_of(&rel)?.into_owned();
         Some((rel, source, line, column))
     }
 
@@ -366,13 +366,17 @@ impl Server {
     }
 
     /// The client's copy of a file if it has one, else what is on disk.
-    fn source_of(&self, rel: &str) -> Option<String> {
+    fn source_of(&self, rel: &str) -> Option<std::borrow::Cow<'_, str>> {
         let uri = self.uri_of(rel);
         self.open
             .iter()
             .find(|(open, _)| *open == uri)
-            .map(|(_, text)| text.clone())
-            .or_else(|| std::fs::read_to_string(self.root.join(rel)).ok())
+            .map(|(_, text)| std::borrow::Cow::Borrowed(text.as_str()))
+            .or_else(|| {
+                std::fs::read_to_string(self.root.join(rel))
+                    .ok()
+                    .map(Into::into)
+            })
     }
 
     /// A project-relative path as the `file://` URI a client speaks in. An

@@ -11,6 +11,7 @@ fn app() -> App {
     let mut app = App::new(AppConfig::bare(".")).unwrap();
     balaur_plugin::load(&mut app, &mut PlatformPlugin).unwrap();
     balaur_plugin::load(&mut app, &mut GooglePlugin).unwrap();
+    app.engine.insert_resource(GoogleSnapshot::default());
     app
 }
 

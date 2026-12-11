@@ -256,9 +256,33 @@ pub(crate) fn holds_already(
     index: usize,
     asked: &toml::map::Map<String, toml::Value>,
 ) -> bool {
-    asked
-        .iter()
-        .all(|(key, value)| derived_read(eng, entity, index, key).as_ref() == Some(value))
+    let Some(registry) = eng.try_resource::<super::ComponentRegistry>() else {
+        return false;
+    };
+    let registry = registry.borrow();
+    let Some((_, def)) = registry.at(index) else {
+        return false;
+    };
+    asked.iter().all(|(key, value)| {
+        let Some(position) = def.schema.position(key) else {
+            return false;
+        };
+        // Compared where it is held; a type with no such form is read whole.
+        let mut same = false;
+        let given = def.read_given.as_ref().is_some_and(|read| {
+            read(eng, entity, position, &mut |held| {
+                same = held.matches(value);
+            })
+        });
+        if given {
+            return same;
+        }
+        def.read
+            .as_ref()
+            .and_then(|read| read(eng, entity, position))
+            .as_ref()
+            == Some(value)
+    })
 }
 
 /// [`property`] with the definition already resolved.

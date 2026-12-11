@@ -419,6 +419,7 @@ impl JointAsk3d {
             articulation: world
                 .get::<&Articulation3d>(entity)
                 .ok()
+                // copy: the params are a snapshot the caller keeps.
                 .map(|held| (*held).clone()),
             joint,
         })

@@ -172,7 +172,9 @@ fn log_entry(e: &crate::logbuf::LogEntry) -> Value {
         .iter()
         .map(|(name, value)| {
             Value::Map(vec![
+                // copy: the script gets its own text.
                 (words::scene_toml::NAME.into(), Value::Str(name.clone())),
+                // copy: the script gets its own text.
                 (keys::VALUE.into(), Value::Str(value.clone())),
             ])
         })

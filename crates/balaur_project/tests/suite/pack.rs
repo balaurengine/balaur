@@ -137,11 +137,7 @@ fn project_files_serve_a_packed_asset_without_touching_disk() {
     let dir = project();
     let pack = balaur_project::packing::build(dir.path(), &Reversing).unwrap();
     // A root that does not exist: anything found had to come from the pack.
-    let files = ProjectFiles::packed(
-        "/nonexistent".into(),
-        pack.assets.clone(),
-        AssetSource::Embedded,
-    );
+    let files = ProjectFiles::packed("/nonexistent".into(), pack.assets, AssetSource::Embedded);
 
     assert_eq!(files.read("art/hero.png").unwrap(), PNG);
     assert_eq!(files.list("art"), vec!["art/hero.png".to_string()]);

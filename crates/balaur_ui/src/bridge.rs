@@ -32,6 +32,7 @@ pub(crate) fn leave_pass() {
 pub(crate) fn with_ctx<R>(
     f: impl FnOnce(&egui::Context) -> anyhow::Result<R>,
 ) -> anyhow::Result<R> {
+    // copy: a handle.
     let ctx = PASS.with(|p| p.borrow().clone());
     match ctx {
         Some(ctx) => f(&ctx),

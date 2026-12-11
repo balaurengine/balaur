@@ -104,6 +104,7 @@ fn shared(cx: impl wasmi::AsContext<Data = Data>, name: &str) -> Option<Global> 
 fn unit_fns(meta: &crate::Meta) -> Vec<String> {
     meta.unit
         .as_ref()
+        // copy: each link keeps its own table.
         .map(|u| u.fns.clone())
         .unwrap_or_default()
 }

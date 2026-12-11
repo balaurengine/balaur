@@ -44,6 +44,7 @@ impl Runtime {
             costs.extend(meta.func_names.iter().zip(rows).filter_map(|(name, row)| {
                 let calls = u64::from_le_bytes(row[..8].try_into().ok()?);
                 let own = i64::from_le_bytes(row[8..].try_into().ok()?);
+                // copy: the costs outlive the unit's metadata.
                 (calls > 0).then(|| (name.clone(), calls, own.max(0).cast_unsigned()))
             }));
         }
@@ -65,7 +66,7 @@ impl Runtime {
             .iter()
             .enumerate()
             .filter(|(_, meta)| meta.profiled)
-            .map(|(unit, meta)| (unit, meta.clone()))
+            .map(|(unit, meta)| (unit, Arc::clone(meta)))
             .collect()
     }
 

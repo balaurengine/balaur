@@ -115,7 +115,7 @@ fn pump_web_system(eng: &Engine, _: f32) {
     {
         let state = eng.resource::<BrowserState>();
         let mut state = state.borrow_mut();
-        for event in state.io.drain() {
+        for event in state.io.drain(balaur_core::replay::is_recording(eng)) {
             match event {
                 WebEvent::Message { payload } => {
                     let value = from_json(&payload).unwrap_or(Value::Nil);

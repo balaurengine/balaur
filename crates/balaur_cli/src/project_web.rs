@@ -66,9 +66,11 @@ pub(crate) fn recent() -> Vec<Value> {
         kept.borrow()
             .iter()
             .map(|row| {
+                // copy: the script takes its own row.
+                let (id, name) = (row.id.clone(), row.name.clone());
                 Value::Map(vec![
-                    (keys::PATH.into(), Value::Str(row.id.clone())),
-                    (keys::NAME.into(), Value::Str(row.name.clone())),
+                    (keys::PATH.into(), Value::Str(id)),
+                    (keys::NAME.into(), Value::Str(name)),
                     (keys::OPENED.into(), Value::Num(row.modified)),
                     (keys::VERSION.into(), Value::Str(String::new())),
                     ("exists".into(), Value::Bool(true)),

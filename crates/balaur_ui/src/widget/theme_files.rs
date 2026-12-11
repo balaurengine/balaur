@@ -31,6 +31,7 @@ pub(crate) fn theme_of(
         };
         if themes.generation != generation || !same_root {
             themes.generation = generation;
+            // copy: the cache keeps its own root.
             themes.root = root.as_ref().map(|root| root.borrow().0.clone());
             themes.by_reference.clear();
         }

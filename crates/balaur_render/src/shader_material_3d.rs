@@ -358,7 +358,10 @@ impl ShaderMaterial3d {
         let shader = std::rc::Rc::new(ctxt.create_shader_module(Some("material3d_shader"), wgsl));
         let transparent = compiled.transparent_wgsl.is_some().then(|| {
             [Some(wgpu::Face::Back), None].map(|cull| {
-                let (layout, shader) = (pipeline_layout.clone(), shader.clone());
+                let (layout, shader) = (
+                    std::rc::Rc::clone(&pipeline_layout),
+                    std::rc::Rc::clone(&shader),
+                );
                 let attributes = (compiled.vertex_color, compiled.instance_custom);
                 PipelineCache::new(move |sample_count| {
                     crate::pipeline::transparent_pipeline(

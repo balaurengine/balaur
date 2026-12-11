@@ -356,14 +356,21 @@ fn paint_bar(
     if animate {
         ui.ctx().request_repaint();
     }
-    let visuals = ui.visuals().clone();
+    let (track, picked, ink) = {
+        let visuals = ui.visuals();
+        (
+            visuals.extreme_bg_color,
+            visuals.selection.bg_fill,
+            visuals.text_color(),
+        )
+    };
     let half = outer.height() / 2.0;
     let radius = style.radius.map_or_else(
         || egui::CornerRadius::from(half),
         |radius| egui::CornerRadius::same(radius.clamp(0.0, 255.0) as u8),
     );
     let painter = Brush::of(ui);
-    painter.fill(outer, radius, visuals.extreme_bg_color);
+    painter.fill(outer, radius, track);
     let least = 2.0 * f32::from(radius.sw.max(radius.nw)).min(half);
     let filled = egui::Rect::from_min_size(
         outer.min,
@@ -381,7 +388,7 @@ fn paint_bar(
     } else {
         1.0
     };
-    let fill = style.fill.unwrap_or(visuals.selection.bg_fill);
+    let fill = style.fill.unwrap_or(picked);
     // None at all at nothing, as daisyUI's `progress` at 0: the round end's
     // least width is for a bar under way, not one not begun.
     if fraction > 0.0 {
@@ -408,10 +415,7 @@ fn paint_bar(
                 tip + reach * vec2(cos as f32, sin as f32) + vec2(inward, 0.0)
             })
             .collect();
-        painter.add(paint::line(
-            points,
-            egui::Stroke::new(2.0, visuals.text_color()),
-        ));
+        painter.add(paint::line(points, egui::Stroke::new(2.0, ink)));
     }
 }
 

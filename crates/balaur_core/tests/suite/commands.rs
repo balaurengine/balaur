@@ -51,7 +51,6 @@ fn commands_run_in_the_order_asked_and_theirs_after() {
         app.engine.defer(move |eng| {
             order.borrow_mut().push(step);
             if step == 1 {
-                let order = order.clone();
                 eng.defer(move |_| order.borrow_mut().push(10));
             }
         });

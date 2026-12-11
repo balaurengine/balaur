@@ -70,6 +70,6 @@ engines on loopback in a headless CI run is the bar for 9 and 10.
 3. Which nodes a client predicts: whether prediction follows from
    `authority = "owner"` or is its own key on `replicate`. Settle it before
    step 9, since it decides how change detection is scoped.
-4. Where the send rate is set: a `[webtransport]` default, per node, or per
+4. Where the send rate is set: a `[multiplayer]` default, per node, or per
    observer. The answer decides whether interpolation delay can be a fixed
    number of frames.

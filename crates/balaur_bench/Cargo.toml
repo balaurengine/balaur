@@ -69,3 +69,7 @@ harness = false
 [[bench]]
 name = "json"
 harness = false
+
+[[bench]]
+name = "controls"
+harness = false

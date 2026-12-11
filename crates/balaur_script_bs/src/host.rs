@@ -4,7 +4,7 @@
 //! the script has them.
 
 use crate::api::{self, Registry};
-use crate::convert::{from_neutral, to_neutral};
+use crate::convert::{from_neutral, into_neutral, to_neutral};
 use anyhow::{Context, Result, anyhow};
 use balaur_bs::runtime::{HostFns, Limits, Object, Reentry, Runtime, Value as L};
 use balaur_bs::{Compiled, HostApi, Options, Ty};
@@ -153,6 +153,7 @@ impl File {
             .fields(&self.ty)?
             .iter()
             .find(|(n, _)| n == name)
+            // copy: the compiled unit keeps its types.
             .map(|(_, t)| t.clone())
     }
 
@@ -313,6 +314,7 @@ impl BsHost {
             .filter_map(|dep| {
                 let to = dep.mount.as_ref()?;
                 Some((
+                    // copy: the dependency keeps its mount.
                     to.canonicalize().unwrap_or_else(|_| to.clone()),
                     balaur_core::dependencies::folder(&dep.alias),
                 ))
@@ -748,7 +750,7 @@ impl BsHost {
             .borrow()
             .iter()
             .filter(|inst| inst.obj.borrow().is_some())
-            .filter_map(|inst| unit_of(&inst.path).map(|unit| (inst.clone(), unit)))
+            .filter_map(|inst| unit_of(&inst.path).map(|unit| (Rc::clone(inst), unit)))
             .collect();
         let mut objs: Vec<Object> = insts
             .iter()
@@ -862,14 +864,15 @@ impl BsHost {
     }
 
     fn instance(&self, node: NodeId) -> Option<(Rc<File>, Rc<Instance>)> {
-        let inst = self.inner.by_node.borrow().get(&node.0).cloned()?;
-        let file = self.inner.files.borrow().get(&inst.path).cloned()?;
+        let inst = self.inner.by_node.borrow().get(&node.0).map(Rc::clone)?;
+        let file = self.inner.files.borrow().get(&inst.path).map(Rc::clone)?;
         Some((file, inst))
     }
 
     // `method` on every instance nothing holds.
     fn each(&self, method: &str, args: &[Value], sync_only: bool) {
         let holds = self.holds();
+        // copy: handles; the scripts called may add instances.
         let mut all: Vec<Rc<Instance>> = self.inner.instances.borrow().clone();
         all.retain(|inst| self.ticks(inst.node, holds) && !self.stopped_in(&inst.path));
         self.each_of(&all, method, args, sync_only);
@@ -878,6 +881,7 @@ impl BsHost {
     // `method` on every instance but those a stop or a paused replay holds.
     fn tell(&self, method: &str, args: &[Value], about: impl Fn(&Instance) -> bool) {
         let holds = self.holds();
+        // copy: handles; the scripts called may add instances.
         let mut all: Vec<Rc<Instance>> = self.inner.instances.borrow().clone();
         all.retain(|inst| {
             about(inst) && !self.frozen(inst.node, holds) && !self.stopped_in(&inst.path)
@@ -927,7 +931,7 @@ impl BsHost {
                 .count();
             let group = &all[start..start + run];
             start += run;
-            let Some(file) = self.inner.files.borrow().get(path).cloned() else {
+            let Some(file) = self.inner.files.borrow().get(path).map(Rc::clone) else {
                 continue;
             };
             if file
@@ -1044,7 +1048,7 @@ impl BsHost {
             rt.drop_object(lent);
         }
         let v = out.map_err(|e| anyhow!("[{}] {method}: {e}", inst.path))?;
-        Ok(Some(to_neutral(&v)))
+        Ok(Some(into_neutral(v)))
     }
 
     // A call into an instance while another call into it runs, the plugin
@@ -1069,7 +1073,7 @@ impl BsHost {
         };
         file.drop_object(copy);
         let v = out.map_err(|e| anyhow!("[{}] {method}: {e}", inst.path))?;
-        Ok(Some(to_neutral(&v)))
+        Ok(Some(into_neutral(v)))
     }
 
     // A call into a file that is itself inside an engine call: a script
@@ -1106,6 +1110,7 @@ impl BsHost {
                     if out.is_none() {
                         self.inner.tasks.borrow_mut().push(Pending {
                             node: inst.node,
+                            // copy: the task outlives this call.
                             path: inst.path.clone(),
                             method: method.to_string(),
                             task,
@@ -1122,7 +1127,7 @@ impl BsHost {
             file.drop_object(lent);
         }
         let out = out.map_err(|e| anyhow!("[{}] {method}: {e}", inst.path))?;
-        Ok(out.map(|v| to_neutral(&v)))
+        Ok(out.map(into_neutral))
     }
 }
 

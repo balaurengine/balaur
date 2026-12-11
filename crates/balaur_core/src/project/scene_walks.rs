@@ -148,6 +148,7 @@ pub(crate) fn instantiate_main_scene(
 fn child_list(eng: &Engine, parent: Entity) -> Vec<Entity> {
     eng.world()
         .get::<&crate::scene::Children>(parent)
+        // copy: the world's borrow ends before the walk.
         .map(|c| c.0.clone())
         .unwrap_or_default()
 }

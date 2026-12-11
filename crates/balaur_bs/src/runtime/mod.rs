@@ -35,6 +35,7 @@ pub use values::Value;
 
 use crate::{Compiled, FnInfo, Literal, Meta, Ty, show, words};
 use engine::{Raw, Setup, Shared, Wasm};
+use smallvec::SmallVec;
 use std::cell::{RefCell, RefMut};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -114,14 +115,22 @@ pub struct Limits {
 /// and the unit whose class it is.
 #[derive(Debug)]
 pub struct Object {
-    ty: String,
-    raw: Vec<Raw>,
+    /// Always a `Ty::Struct`; shared, so a call or a release builds no name.
+    ty: Rc<Ty>,
+    raw: SmallVec<[Raw; 1]>,
     unit: usize,
+}
+
+fn ty_name(ty: &Ty) -> &str {
+    match ty {
+        Ty::Struct(name) => name,
+        _ => "",
+    }
 }
 
 impl Object {
     pub fn type_name(&self) -> &str {
-        &self.ty
+        ty_name(&self.ty)
     }
 }
 
@@ -264,7 +273,7 @@ impl Runtime {
         if unit == self.unit {
             return f(self);
         }
-        let Some(meta) = self.units.borrow().get(unit).cloned() else {
+        let Some(meta) = self.units.borrow().get(unit).map(Arc::clone) else {
             return f(self);
         };
         let was = (
@@ -330,6 +339,7 @@ impl Runtime {
             .borrow()
             .tokens
             .get(&token)
+            // copy: the host table is borrowed only here.
             .map(|(_, ty)| ty.clone())
     }
 
@@ -399,19 +409,21 @@ impl Runtime {
         }
         let fields = init
             .iter()
+            // copy: the caller keeps its own values.
             .map(|(name, value)| (smol_str::SmolStr::new(*name), value.clone()))
             .collect();
-        let raw = self.encode(&Ty::Struct(ty.into()), &Value::Struct(ty.into(), fields))?;
+        let ty = Rc::new(Ty::Struct(ty.into()));
+        let raw = self.encode(&ty, &Value::Struct(ty_name(&ty).into(), fields))?;
         Ok(Object {
-            ty: ty.into(),
-            raw,
+            ty,
+            raw: raw.into(),
             unit: self.unit,
         })
     }
 
     pub fn get(&mut self, obj: &Object, field: &str) -> Option<Value> {
         self.in_unit(obj.unit, |rt| {
-            let (off, ty) = rt.field_at(&obj.ty, field)?;
+            let (off, ty) = rt.field_at(obj.type_name(), field)?;
             let raw = rt.held(obj, off, &ty);
             Some(decode(&rt.meta, &Live(&*rt.wasm), &ty, &raw))
         })
@@ -437,7 +449,7 @@ impl Runtime {
     /// Every field of `obj`, by name.
     pub fn fields(&mut self, obj: &Object) -> Vec<(smol_str::SmolStr, Value)> {
         self.in_unit(obj.unit, |rt| {
-            let ty = Ty::Struct(obj.ty.clone());
+            let ty = Rc::clone(&obj.ty);
             match decode(&rt.meta, &Live(&*rt.wasm), &ty, &obj.raw) {
                 Value::Struct(_, fields) => fields,
                 _ => vec![],
@@ -447,7 +459,7 @@ impl Runtime {
 
     pub fn set(&mut self, obj: &mut Object, field: &str, value: &Value) -> Result<(), RunError> {
         self.in_unit(obj.unit, |rt| {
-            let (off, ty) = rt.field_at(&obj.ty, field).ok_or(RunError {
+            let (off, ty) = rt.field_at(obj.type_name(), field).ok_or(RunError {
                 msg: format!("no field `{field}`"),
                 line: None,
             })?;
@@ -472,7 +484,7 @@ impl Runtime {
         pointer: i32,
     ) -> Result<(), RunError> {
         self.in_unit(obj.unit, |rt| {
-            let (off, ty) = rt.field_at(&obj.ty, field).ok_or(RunError {
+            let (off, ty) = rt.field_at(obj.type_name(), field).ok_or(RunError {
                 msg: format!("no field `{field}`"),
                 line: None,
             })?;
@@ -515,7 +527,7 @@ impl Runtime {
             }
         }
         self.in_unit(obj.unit, |rt| {
-            let ty = Ty::Struct(obj.ty.clone());
+            let ty = Rc::clone(&obj.ty);
             rt.release(&ty, &obj.raw);
         });
     }
@@ -526,7 +538,7 @@ impl Runtime {
     /// list or an `any`, which the running call may free under the copy.
     /// [`Runtime::drop_object`] lets go of it.
     pub fn share(&mut self, obj: &Object) -> Option<Object> {
-        let plan = self.in_unit(obj.unit, |rt| rt.share_plan(&obj.ty))?;
+        let plan = self.in_unit(obj.unit, |rt| rt.share_plan(obj.type_name()))?;
         for &k in plan.iter() {
             let p = obj.raw[k].i32();
             if p != 0 {
@@ -535,7 +547,7 @@ impl Runtime {
             }
         }
         Some(Object {
-            ty: obj.ty.clone(),
+            ty: Rc::clone(&obj.ty),
             raw: obj.raw.clone(),
             unit: obj.unit,
         })
@@ -647,10 +659,12 @@ impl Runtime {
             .get(obj.unit)
             .cloned()
             .unwrap_or_else(|| self.meta.clone());
-        let info = meta.method(&obj.ty, method).ok_or_else(|| RunError {
-            msg: format!("no method `{}.{method}`", obj.ty),
-            line: None,
-        })?;
+        let info = meta
+            .method(obj.type_name(), method)
+            .ok_or_else(|| RunError {
+                msg: format!("no method `{}.{method}`", obj.type_name()),
+                line: None,
+            })?;
         self.call_info(obj, info, args)
     }
 
@@ -663,7 +677,7 @@ impl Runtime {
         args: &[Value],
     ) -> Result<Value, RunError> {
         self.in_unit(obj.unit, |rt| {
-            let mut a = obj.raw.clone();
+            let mut a = obj.raw.to_vec();
             for (t, v) in info.params.iter().zip(args) {
                 a.extend(rt.encode(t, v)?);
             }
@@ -816,37 +830,42 @@ impl Runtime {
         let mut replacements = vec![];
         for (index, (obj, unit)) in objects.iter().zip(units).enumerate() {
             let old_fields = self
-                .in_unit(obj.unit, |rt| rt.meta.fields(&obj.ty).map(<[_]>::to_vec))
+                .in_unit(obj.unit, |rt| {
+                    rt.meta.fields(obj.type_name()).map(<[_]>::to_vec)
+                })
                 .unwrap_or_default();
             let new_fields = into
-                .in_unit(*unit, |rt| rt.meta.fields(&obj.ty).map(<[_]>::to_vec))
+                .in_unit(*unit, |rt| {
+                    rt.meta.fields(obj.type_name()).map(<[_]>::to_vec)
+                })
                 .unwrap_or_default();
-            let carried: Vec<&String> = old_fields
+            let carried: Vec<bool> = old_fields
                 .iter()
-                .filter(|(name, old)| new_fields.iter().any(|(k, ty)| k == name && ty == old))
-                .map(|(name, _)| name)
+                .map(|(name, old)| new_fields.iter().any(|(k, ty)| k == name && ty == old))
                 .collect();
             // A field pointed at its replacement is never read: what a panel
             // holds of the Editor would read the Editor whole.
             let mut values: Vec<(&str, Value)> = vec![];
-            for name in &carried {
+            for ((name, ty), _) in old_fields.iter().zip(&carried).filter(|(_, kept)| **kept) {
                 let held = self.in_unit(obj.unit, |rt| rt.held_object(obj, name));
                 if let Some(target) = held.and_then(|pointer| carried_at.get(&pointer)) {
-                    links.push((index, (*name).clone(), *target));
+                    links.push((index, name.clone(), *target));
                     continue;
                 }
                 let Some(value) = self.get(obj, name) else {
                     continue;
                 };
-                let ty = old_fields.iter().find(|(k, _)| k == *name).map(|(_, t)| t);
-                let value = match ty {
-                    Some(ty) => self.refit_fns(into, obj.unit, &ty.clone(), value),
-                    None => value,
-                };
+                let value = self.refit_fns(into, obj.unit, ty, value);
                 values.push((name.as_str(), value));
             }
-            replacements.push(into.in_unit(*unit, |rt| rt.object(&obj.ty, &values))?);
-            kept_all.push(carried.into_iter().cloned().collect());
+            replacements.push(into.in_unit(*unit, |rt| rt.object(obj.type_name(), &values))?);
+            kept_all.push(
+                old_fields
+                    .into_iter()
+                    .zip(carried)
+                    .filter_map(|((name, _), kept)| kept.then_some(name))
+                    .collect(),
+            );
         }
         for (holder, field, target) in &links {
             let pointer = Runtime::pointer(&replacements[*target]);
@@ -854,7 +873,7 @@ impl Runtime {
         }
         // Nothing changes until every object has its replacement.
         for (obj, replacement) in objects.iter_mut().zip(replacements) {
-            let ty = Ty::Struct(obj.ty.clone());
+            let ty = Rc::clone(&obj.ty);
             self.in_unit(obj.unit, |rt| rt.release(&ty, &obj.raw));
             obj.raw = replacement.raw;
             obj.unit = replacement.unit;
@@ -908,7 +927,7 @@ impl Runtime {
     // The object field `field` of `obj` holds, a class or a class that is
     // there; `None` for a field of another type, or nil.
     fn held_object(&self, obj: &Object, field: &str) -> Option<i32> {
-        let (off, ty) = self.field_at(&obj.ty, field)?;
+        let (off, ty) = self.field_at(obj.type_name(), field)?;
         let raw = self.held(obj, off, &ty);
         match &ty {
             Ty::Struct(class) if self.meta.is_class(class) => Some(raw[0].i32()),
@@ -927,7 +946,7 @@ impl Runtime {
     // the object at `pointer`, counted once more; what it held is let go of.
     fn point_field(&mut self, obj: &Object, field: &str, pointer: i32) -> Result<(), RunError> {
         self.in_unit(obj.unit, |rt| {
-            let (off, ty) = rt.field_at(&obj.ty, field).ok_or(RunError {
+            let (off, ty) = rt.field_at(obj.type_name(), field).ok_or(RunError {
                 msg: format!("no field `{field}`"),
                 line: None,
             })?;

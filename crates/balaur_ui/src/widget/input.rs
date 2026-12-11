@@ -628,6 +628,7 @@ fn replayed_frame(
 fn this_frame(eng: &Engine) -> WidgetInputSnapshot {
     let kept = eng.resource::<WidgetInputSnapshot>();
     if balaur_core::rollback::is_resimulating(eng) {
+        // copy: the snapshot stays for the next re-simulated tick.
         return kept.borrow().clone();
     }
     let drawn = eng
@@ -700,6 +701,7 @@ fn settle_one(
         Edit::Dropped(moved, target, side) => {
             let parts = [moved, target, side]
                 .into_iter()
+                // copy: the event takes its own.
                 .map(|part| Value::Str(part.clone()))
                 .collect();
             Some((MOVED_EVENT, Value::List(parts)))
@@ -818,6 +820,7 @@ fn marked(row: &str, mark: &str) -> Value {
 /// row hit where it holds one.
 fn picked(multi: bool, row: &str, rows: &[String]) -> Value {
     if multi {
+        // copy: the event takes its own.
         return Value::List(rows.iter().map(|row| Value::Str(row.clone())).collect());
     }
     Value::Str(row.to_owned())
@@ -852,12 +855,40 @@ fn settle_edits(
                 continue;
             };
             // Written straight onto the component, so the arena's copy of
-            // this one is stale until the next pass re-reads it.
-            crate::widget::arena::widget_changed(entity);
+            // this one is stale until the next pass re-reads it. A scroll
+            // moves one number, which the arena takes without a re-read.
+            if !matches!(edit, Edit::Scrolled(_)) {
+                crate::widget::arena::widget_changed(entity);
+            }
             settle_one(entity, &mut asked, &mut widget, edit, said);
         }
         besides_written(eng, entity, edit);
     }
+}
+
+/// A scroll the reader moved, written onto `widget_scroll` and the widget's
+/// own row; a node that never held `widget_scroll` is given it.
+fn scrolled_to(eng: &Engine, entity: Entity, offset: [f32; 2]) {
+    use crate::widget::beside::{self, Beside as _, WidgetScroll};
+    {
+        let world = eng.world();
+        let (Ok(mut held), Ok(mut widget)) = (
+            world.get::<&mut WidgetScroll>(entity),
+            world.get::<&mut Widget>(entity),
+        ) else {
+            drop(world);
+            beside::edit::<WidgetScroll>(eng, entity, &[k::SCROLL_OFFSET], |held| {
+                held.scroll_offset = offset;
+            });
+            return;
+        };
+        if !WidgetScroll::reads(&widget.kind) {
+            return;
+        }
+        held.scroll_offset = offset;
+        held.put_row(&mut widget, k::SCROLL_OFFSET);
+    }
+    crate::widget::arena::widget_scrolled(entity);
 }
 
 /// What an edit writes onto a component beside the widget, where the rows
@@ -865,7 +896,7 @@ fn settle_edits(
 /// and the column it sorts by. Written down so the scene keeps them.
 fn besides_written(eng: &Engine, entity: Entity, edit: &Edit) {
     use crate::widget::beside::{
-        self, WidgetColorPicker, WidgetMenu, WidgetRange, WidgetScroll, WidgetTable, WidgetWindow,
+        self, WidgetColorPicker, WidgetMenu, WidgetRange, WidgetTable, WidgetWindow,
     };
     use crate::widget::beside_box::{WidgetFold, WidgetTabs};
     use crate::widget::beside_controls::WidgetRows;
@@ -893,11 +924,7 @@ fn besides_written(eng: &Engine, entity: Entity, edit: &Edit) {
         }
         // Written down as well as heard, so `scroll_offset` reads back where
         // the reader left it.
-        Edit::Scrolled(offset) => {
-            beside::edit::<WidgetScroll>(eng, entity, &[k::SCROLL_OFFSET], |held| {
-                held.scroll_offset = *offset;
-            });
-        }
+        Edit::Scrolled(offset) => scrolled_to(eng, entity, *offset),
         Edit::Color(rgba) => {
             beside::edit::<WidgetColorPicker>(eng, entity, &[k::PICKED_COLOR], |held| {
                 held.picked_color = *rgba;

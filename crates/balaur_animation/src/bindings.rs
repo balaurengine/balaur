@@ -166,27 +166,23 @@ fn install_transport_api(m: &mut Module<Engine>) {
         PLAY,
         |eng: &Engine, (node, name, opts): (NodeId, String, Option<Value>)| {
             let entity = entity_of(node)?;
-            if let Some(scale) = option(opts.as_ref(), k::SPEED_SCALE)
-                .as_ref()
-                .and_then(number)
-            {
+            if let Some(scale) = option(opts.as_ref(), k::SPEED_SCALE).and_then(number) {
                 player::set_speed_scale(eng, entity, scale);
             }
             // Before the clip starts: a map that will not load should stop
             // the call rather than let one frame play unretargeted.
             if let Some(Value::Str(reference)) = option(opts.as_ref(), k::RETARGET) {
-                player::set_retarget(eng, entity, &reference)?;
+                player::set_retarget(eng, entity, reference)?;
             }
             let from_start = !matches!(
                 option(opts.as_ref(), k::FROM_START),
                 Some(Value::Bool(false))
             );
             let blend_time = option(opts.as_ref(), k::BLEND_TIME)
-                .as_ref()
                 .and_then(number)
                 .unwrap_or(0.0);
             let ease = match option(opts.as_ref(), k::EASE) {
-                Some(Value::Str(name)) => Easing::parse(&name)?,
+                Some(Value::Str(name)) => Easing::parse(name)?,
                 _ => Easing::LINEAR,
             };
             player::play_blended(eng, entity, &name, blend_time, ease, from_start)
@@ -221,7 +217,7 @@ fn install_transport_api(m: &mut Module<Engine>) {
     m.function(
         ADD_CLIP,
         |eng: &Engine, (node, name, body): (NodeId, String, Value)| {
-            player::add_clip(eng, entity_of(node)?, &name, node_api::to_toml(&body)?)
+            player::add_clip(eng, entity_of(node)?, &name, &node_api::to_toml(&body)?)
         },
     )
     .effect(Effect::Changes);
@@ -277,9 +273,9 @@ fn number(value: &Value) -> Option<f32> {
 }
 
 /// One entry of a trailing options table, or `None` when it was left out.
-fn option(opts: Option<&Value>, key: &str) -> Option<Value> {
+fn option<'a>(opts: Option<&'a Value>, key: &str) -> Option<&'a Value> {
     match opts {
-        Some(Value::Map(pairs)) => pairs.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone()),
+        Some(Value::Map(pairs)) => pairs.iter().find(|(k, _)| k == key).map(|(_, v)| v),
         _ => None,
     }
 }

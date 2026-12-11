@@ -49,6 +49,7 @@ impl PlatformBackend for Sheet {
 fn app() -> App {
     let mut app = App::new(AppConfig::bare(".")).unwrap();
     balaur_plugin::load(&mut app, &mut PlatformPlugin).unwrap();
+    app.engine.insert_resource(PlatformSnapshot::default());
     app
 }
 

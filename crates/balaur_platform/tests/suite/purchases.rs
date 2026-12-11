@@ -61,6 +61,7 @@ impl PlatformBackend for Shimmed {
 fn app() -> App {
     let mut app = App::new(AppConfig::bare(".")).unwrap();
     balaur_plugin::load(&mut app, &mut PlatformPlugin).unwrap();
+    app.engine.insert_resource(PlatformSnapshot::default());
     app
 }
 
@@ -242,6 +243,15 @@ fn recorded_shim_answers_replay_with_no_store_behind_them() {
         calls
     };
     let mut recorded = app();
+    // An arrival is kept for capture only while a recording is open.
+    replay::start_recording(
+        &recorded.engine,
+        &std::env::temp_dir().join(format!("balaur-purchases-{}.replay", std::process::id())),
+        "fixture",
+        "",
+        false,
+    )
+    .unwrap();
     balaur_platform::set_backend(&recorded.engine, Box::new(Shimmed)).unwrap();
     for (n, call) in calls().into_iter().enumerate() {
         start(&recorded, n as u64 + 1, call);

@@ -290,6 +290,7 @@ fn players(eng: &Engine) -> Value {
                 (String::from(words::lobby::SLOT), slot_value(member.slot)),
                 (
                     String::from(words::lobby::NAME),
+                    // copy: a script value owns its text.
                     Value::Str(member.name.clone()),
                 ),
                 (String::from("bot"), Value::Bool(member.bot)),

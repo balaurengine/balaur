@@ -95,13 +95,17 @@ pub(super) fn backdrop(ui: &egui::Ui, at: &Painting<'_>, style: &Style, rect: Re
 
 /// The keys of the rows a widget holds picked: the set it carries when it
 /// holds many, and `text` alone when it holds one.
-pub(super) fn picked_set(widget: &Widget) -> BTreeSet<String> {
+pub(super) fn picked_set(widget: &Widget) -> BTreeSet<&str> {
     if !widget.selection.is_empty() {
-        return widget.selection.iter().map(ToString::to_string).collect();
+        return widget
+            .selection
+            .iter()
+            .map(smol_str::SmolStr::as_str)
+            .collect();
     }
     // `text` alone where nothing has been picked yet: a scene that states the
     // row it opens on writes the one it knows, as a `dropdown` does.
-    std::iter::once(widget.text.to_string())
+    std::iter::once(widget.text.as_str())
         .filter(|row| !row.is_empty())
         .collect()
 }
@@ -113,9 +117,9 @@ pub(super) fn picked_set(widget: &Widget) -> BTreeSet<String> {
 /// the last row clicked and this one, along `walk` rather than along `items`:
 /// a range over a tree is what the fold left on screen.
 pub(super) fn after_click(at: &Clicked<'_>, mods: egui::Modifiers) -> Vec<String> {
-    let row = at.items[at.hit].key().to_owned();
+    let row = at.items[at.hit].key();
     if !at.multi {
-        return vec![row];
+        return vec![row.to_owned()];
     }
     let mut next = at.picked.clone();
     let span = mods
@@ -125,7 +129,7 @@ pub(super) fn after_click(at: &Clicked<'_>, mods: egui::Modifiers) -> Vec<String
     if let Some(span) = span {
         next.extend(span);
     } else if mods.command {
-        if !next.remove(&row) {
+        if !next.remove(row) {
             next.insert(row);
         }
     } else {
@@ -145,7 +149,7 @@ pub(super) fn after_click(at: &Clicked<'_>, mods: egui::Modifiers) -> Vec<String
 pub(super) struct Clicked<'a> {
     pub(super) items: &'a [Item],
     pub(super) walk: &'a [usize],
-    pub(super) picked: &'a BTreeSet<String>,
+    pub(super) picked: &'a BTreeSet<&'a str>,
     pub(super) hit: usize,
     pub(super) anchor: &'a str,
     pub(super) multi: bool,
@@ -154,16 +158,11 @@ pub(super) struct Clicked<'a> {
 /// The rows between the last one clicked and this one, along the open walk.
 /// `None` where the walk holds neither, which is a shift click with nothing
 /// to measure from.
-fn run(items: &[Item], walk: &[usize], hit: usize, anchor: &str) -> Option<Vec<String>> {
+fn run<'a>(items: &'a [Item], walk: &[usize], hit: usize, anchor: &str) -> Option<Vec<&'a str>> {
     let from = walk.iter().position(|&i| items[i].key() == anchor)?;
     let to = walk.iter().position(|&i| i == hit)?;
     let (first, last) = (from.min(to), from.max(to));
-    Some(
-        walk[first..=last]
-            .iter()
-            .map(|&i| items[i].key().to_owned())
-            .collect(),
-    )
+    Some(walk[first..=last].iter().map(|&i| items[i].key()).collect())
 }
 
 /// A scrolling list of `items`, one row each: Godot's `ItemList`. `text` is
@@ -193,7 +192,7 @@ fn rows(
     // The pitch is the row, with nothing between: `show_rows` places by the
     // one and the rows draw at the other, and a gap makes them two numbers.
     ui.spacing_mut().item_spacing.y = 0.0;
-    let items = widget.items.as_slice();
+    let items = &*widget.items;
     let picked_rows = picked_set(widget);
     let (anchor, multi) = (widget.text.as_str(), widget.multi);
     let id = egui::Id::unique(("balaur-list", entity));

@@ -274,6 +274,7 @@ impl BsHost {
                 file.compiled
                     .linked
                     .iter()
+                    // copy: the set outlives the files' borrow.
                     .map(|(linked, _)| linked.clone()),
             );
         }
@@ -327,6 +328,7 @@ impl BsHost {
         };
         keys.sort_unstable();
         keys.retain(|key| {
+            // copy: a snapshot; reading the source may rewrite it.
             let before = self.inner.read.borrow().get(key).cloned();
             // A file gone is a change; `source` records what it read.
             self.source(key).is_err() || self.inner.read.borrow().get(key) != before.as_ref()
@@ -342,7 +344,6 @@ impl BsHost {
         }
         self.invalidate(edited);
         let edited: BTreeSet<&str> = edited.iter().map(String::as_str).collect();
-        let mut queued: BTreeSet<String> = todo.iter().cloned().collect();
         for (key, file) in self.inner.files.borrow().iter() {
             let uses = file.compiled.meta.uses.iter().map(String::as_str);
             let links = file
@@ -352,7 +353,7 @@ impl BsHost {
                 .map(|(linked, _)| linked.as_str());
             if edited.contains(key.as_str()) || uses.chain(links).any(|k| edited.contains(k)) {
                 self.inner.reload_owed.borrow_mut().push(key.clone());
-                if queued.insert(key.clone()) {
+                if !todo.contains(key) {
                     todo.push(key.clone());
                 }
             }

@@ -14,7 +14,8 @@ checks on code that compiles and can fail at runtime.
    `scripts/ball.bs:2:12: error: in scripts/helper.bs: unknown name …`. The
    finding should carry `scripts/helper.bs:2:12`, so the editor's Problems
    list and the language server open the right place. Where:
-   `check_project_using` in `crates/balaur/src/lib.rs` and
-   `BsHost::check_attached` in `crates/balaur_script_bs/src/host.rs`. Done: a
+   `check_script` in `crates/balaur/src/check.rs` and
+   `BsHost::module_errors` in `crates/balaur_script_bs/src/host.rs`, which
+   prefixes `in <file>:` and keeps the used file's position. Done: a
    case in `crates/balaur/tests/suite/script_check.rs` asserts the used file's
    path and line.

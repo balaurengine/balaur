@@ -59,6 +59,7 @@ fn move_into(eng: &Engine, args: &[Value]) -> Result<Value> {
     let moved = items
         .iter()
         .map(|item| match item {
+            // copy: asset_index::move_into takes owned paths.
             Value::Str(path) => Ok(path.clone()),
             other => Err(anyhow!("a path should be a string, got {other:?}")),
         })

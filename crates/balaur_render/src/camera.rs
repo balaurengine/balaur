@@ -163,7 +163,7 @@ pub(crate) fn drive_camera_system(eng: &Engine, _dt: f32) {
     if let Some(effects) = post {
         drive_post(eng, &effects_of(eng, &effects));
     }
-    let lens = spatial.as_ref().map(|s| s.1.clone()).unwrap_or_default();
+    let (spatial, lens) = spatial.map_or((None, Lens3d::default()), |(a, l)| (Some(a), l));
     {
         let config = eng.resource::<CameraConfig3d>();
         let mut config = config.borrow_mut();
@@ -172,7 +172,7 @@ pub(crate) fn drive_camera_system(eng: &Engine, _dt: f32) {
             config.lens_changed = true;
         }
     }
-    if let Some(([eye, target, up], _)) = spatial {
+    if let Some([eye, target, up]) = spatial {
         let config = eng.resource::<CameraConfig3d>();
         let mut config = config.borrow_mut();
         if config.eye != eye || config.target != target || config.up != up {

@@ -30,5 +30,3 @@ folding are built, and every chord has a palette line; the shots are taken by `s
   the editor's `COMPACT_WIDTH` sits at 1240.
 - Should a widget's `kind` turn by class? A row that becomes a column on
   `narrow` takes a `flow` or two nodes today.
-- Android's text size waits on the GameActivity glue reaching
-  `Configuration.fontScale`.

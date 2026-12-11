@@ -12,8 +12,14 @@ the background runs no fixed step and holds its sounds until it comes back
    install this" and checks the shaders as GLSL ES 3.10
    (`crates/balaur_render/src/shader_checks.rs`). The Android emulator's GLES
    backend draws an exported game. `touch_button`, `touch_stick`, the gestures
-   and the keyboard height are tested headless only. Done: an exported game
-   draws, plays sound and answers touch on one iPhone and one Android phone.
+   and the keyboard height are tested headless; the iPhone 13 mini runs
+   exported builds through `xcrun devicectl`, with no recorded touch check.
+   Done: an exported game draws, plays sound and answers touch on one
+   iPhone and one Android phone, and a CI job launches the export on the
+   iOS simulator and an Android emulator on every push. The Android run
+   also reads a screen with TalkBack and follows the system's font scale,
+   both built (the AccessKit fork, `balaur_platform::font_scale`) and never
+   run on a phone.
 2. **What a phone lends a game.** The `device` module
    (`crates/balaur_platform/src/device.rs`) holds the motor, the share sheet,
    the photo picker (`pick_photo`, with `image.encode` to shrink it) and the
@@ -57,3 +63,9 @@ the background runs no fixed step and holds its sounds until it comes back
    silicon Macs and Vision Pro. Still to add: Android TV, which takes a
    `LEANBACK_LAUNCHER` category, a banner and D-pad play. Done: one export
    installed from Play on a phone, a Chromebook without touch and a tablet.
+5. **Full frame rate on phones.** Polyglot Pirates 2.0.1 draws at 8 to 14
+   frames a second on an old Android phone, whose vitals report `gpu_ms` 0
+   at 360x760, likely the GLES backend. On an iPhone a tap is not answered
+   at once, and the run sends none of its event rows. Done: the same build
+   holds the display's rate on that phone and an iPhone, with the frame's
+   cost and the backend read from the game's vitals.

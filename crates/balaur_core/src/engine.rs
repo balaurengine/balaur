@@ -278,7 +278,7 @@ impl Engine {
     /// The script subsystem, as a trait object: the engine does not know
     /// which language is running.
     pub fn script_host(&self) -> Option<Rc<dyn balaur_script::ScriptHost<Engine>>> {
-        self.inner.script_host.borrow().clone()
+        self.inner.script_host.borrow().as_ref().map(Rc::clone)
     }
 
     pub fn set_script_host(&self, host: Rc<dyn balaur_script::ScriptHost<Engine>>) {

@@ -13,6 +13,7 @@ use crate::fake::{self, FRIEND, ME, World};
 fn app() -> App {
     let mut app = App::new(AppConfig::bare(".")).expect("an app with no window");
     balaur_plugin::load(&mut app, &mut PlatformPlugin).expect("the platform plugin");
+    app.engine.insert_resource(PlatformSnapshot::default());
     balaur_plugin::load(&mut app, &mut SteamPlugin).expect("the steam plugin");
     app
 }
@@ -352,6 +353,15 @@ fn session() -> Vec<Call> {
 #[test]
 fn a_recording_of_steam_s_answers_replays_the_same_with_no_steam() {
     let mut recorded = on_steam(achievements(&[("first_blood", false)]));
+    // An arrival is kept for capture only while a recording is open.
+    balaur_core::replay::start_recording(
+        &recorded.engine,
+        &std::env::temp_dir().join(format!("balaur-steam-{}.replay", std::process::id())),
+        "fixture",
+        "",
+        false,
+    )
+    .unwrap();
     for (request, call) in (1..).zip(session()) {
         ask(&recorded, request, call);
     }

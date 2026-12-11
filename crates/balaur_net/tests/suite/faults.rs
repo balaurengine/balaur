@@ -308,6 +308,15 @@ fn a_recorded_session_replays_with_no_peer() {
     // Record: the guest is only there to answer, and its frames are the ones
     // the host's traffic source captures.
     let mut pair = connect(Faults::none());
+    // An arrival is kept for capture only while a recording is open.
+    balaur_core::replay::start_recording(
+        &pair.host_app.engine,
+        &std::env::temp_dir().join(format!("balaur-faults-{}.replay", std::process::id())),
+        "fixture",
+        "",
+        false,
+    )
+    .unwrap();
     let mut frames = Vec::new();
     for tick in 1..=12 {
         step(&mut pair, tick);

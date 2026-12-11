@@ -68,6 +68,7 @@ pub(super) fn keep(
     let prefab = build
         .open
         .last()
+        // copy: the record keeps its own.
         .map(|prefab| path_of(eng, prefab).unwrap_or_else(|_| prefab.clone()));
     kept.borrow_mut().0.push(Refused {
         prefab,

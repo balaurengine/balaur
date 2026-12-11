@@ -371,7 +371,7 @@ impl BsHost {
     /// Whether what runs at `place` is not what its files are built as now, or
     /// on the engine they now ask for.
     pub(super) fn stale(&self, place: Place) -> bool {
-        let home = self.place_slot(place).borrow().clone();
+        let home = self.place_slot(place).borrow().as_ref().map(Rc::clone);
         let engine_moved = home.is_some_and(|home| {
             home.parking != self.debugged_in(place) || (home.native && !self.may_run_native(place))
         });
@@ -446,7 +446,8 @@ impl BsHost {
             .borrow()
             .iter()
             .filter(|(key, file)| file.place == place || changed.contains(key))
-            .map(|(key, file)| (key.clone(), file.clone()))
+            // copy: the files table is rebuilt while these are read.
+            .map(|(key, file)| (key.clone(), Rc::clone(file)))
             .collect();
         if members.is_empty() {
             return Ok(true);

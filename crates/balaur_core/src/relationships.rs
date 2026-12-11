@@ -37,6 +37,7 @@ pub fn target_of<R: Relationship>(world: &World, source: Entity) -> Option<Entit
 pub fn sources_of<R: Relationship>(world: &World, target: Entity) -> Vec<Entity> {
     world
         .get::<&R::Sources>(target)
+        // copy: the list outlives the world's borrow.
         .map(|held| held.list().to_vec())
         .unwrap_or_default()
 }

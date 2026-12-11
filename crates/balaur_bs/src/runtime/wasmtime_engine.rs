@@ -108,6 +108,7 @@ fn shared(cx: impl wasmtime::AsContext<Data = Data>, name: &str) -> Option<Globa
 fn unit_fns(meta: &crate::Meta) -> Vec<String> {
     meta.unit
         .as_ref()
+        // copy: each link keeps its own table.
         .map(|u| u.fns.clone())
         .unwrap_or_default()
 }

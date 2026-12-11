@@ -580,8 +580,9 @@ pub(crate) fn json_of(object: *mut AnyObject) -> serde_json::Value {
         let none: *mut *mut NSError = std::ptr::null_mut();
         let data: *mut NSData =
             msg_send![json, dataWithJSONObject: object, options: 0usize, error: none];
+        // A fresh NSData nobody else holds, so nothing mutates it under the slice.
         data.as_ref()
-            .and_then(|data| serde_json::from_slice(&data.to_vec()).ok())
+            .and_then(|data| serde_json::from_slice(data.as_bytes_unchecked()).ok())
             .unwrap_or(serde_json::Value::Null)
     }
 }

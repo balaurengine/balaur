@@ -32,7 +32,7 @@ impl FakeModule {
         let declared = self.declared.borrow();
         match declared.modules["fake"][name].call.as_ref().unwrap() {
             Call::Raw(func) => func(host, args),
-            Call::Typed(func) => func(host, &Values(args)),
+            Call::Typed(func) => func(host, &mut Values(args)),
         }
     }
 }
@@ -140,7 +140,7 @@ impl Args for Slots<'_> {
     fn is_nil(&self, index: usize) -> bool {
         index >= 2
     }
-    fn value(&self, index: usize) -> Value {
+    fn value(&mut self, index: usize) -> Value {
         panic!("argument {index} was built as a value")
     }
 }
@@ -155,7 +155,7 @@ fn a_typed_binding_reads_its_arguments_where_they_lie() {
         panic!("a typed registration keeps its typed entry point");
     };
     assert_eq!(
-        play(&host, &Slots("shot.ogg", 0.5)).unwrap(),
+        play(&host, &mut Slots("shot.ogg", 0.5)).unwrap(),
         Value::Str("shot.ogg@0.5".into())
     );
 }

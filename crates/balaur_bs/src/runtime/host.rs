@@ -17,7 +17,7 @@ pub(crate) type AsyncFn = Box<dyn FnMut(&[Value]) -> (f64, Value)>;
 /// One engine function, bound to what it calls when the module is made, so a
 /// call parses no key and looks nothing up. Shared, since the engine may call
 /// back into the same file while it answers.
-pub type Bound = Rc<dyn Fn(&dyn CallArgs) -> Result<Value, String>>;
+pub type Bound = Rc<dyn Fn(&mut dyn CallArgs) -> Result<Value, String>>;
 /// Binds an engine function by its key and the type it must return.
 pub(crate) type Binder = Rc<dyn Fn(&str, &Ty) -> Result<Bound, String>>;
 /// Where a node's script object lives, when it runs class `class` of file
@@ -62,10 +62,8 @@ impl HostFns {
         let f = Rc::new(f);
         self.bind_engine(move |key, ret| {
             let (f, key, ret) = (f.clone(), key.to_string(), ret.clone());
-            Ok(Rc::new(move |args: &dyn CallArgs| {
-                let values: Vec<Value> = (0..args.len())
-                    .map(|index| args.value(index).into_owned())
-                    .collect();
+            Ok(Rc::new(move |args: &mut dyn CallArgs| {
+                let values: Vec<Value> = (0..args.len()).map(|index| args.take(index)).collect();
                 f(&key, &values, &ret)
             }) as Bound)
         })
@@ -666,10 +664,10 @@ pub(crate) fn dispatch(
         Kind::EngineAsync(sig, bound) => {
             let (sig, bound) = (sig.clone(), bound.clone());
             let meta = h.types(unit);
-            let slots = Slots::read(&meta, ctx, &sig.params, args);
+            let mut slots = Slots::read(&meta, ctx, &sig.params, args);
             let entered = Entered::new(&mut h, state, ctx);
             drop(h);
-            let token = bound(&slots);
+            let token = bound(&mut slots);
             drop(entered);
             engine_async(state, token, &sig.key, sig.ret.clone())
         }
@@ -685,8 +683,8 @@ fn engine_call(
     entered: Entered<'_>,
 ) -> Result<Raws, String> {
     let answer = {
-        let slots = Slots::read(&call.types, ctx, &call.sig.params, args);
-        (call.bound)(&slots)
+        let mut slots = Slots::read(&call.types, ctx, &call.sig.params, args);
+        (call.bound)(&mut slots)
     };
     drop(entered);
     let answer = answer?;

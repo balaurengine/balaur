@@ -783,7 +783,7 @@ fn focus_an_arrow_moves_is_scrolled_into_view() {
                 "widget",
                 &toml::Value::Table(toml::map::Map::from_iter([(
                     "text".to_string(),
-                    toml::Value::String(name.clone()),
+                    toml::Value::String(name),
                 )])),
             )
             .unwrap();

@@ -24,6 +24,7 @@ fn app_with(dir: &std::path::Path, http: &str) -> App {
     std::fs::write(dir.join("scenes/main.toml"), "").unwrap();
     let mut app = App::new(AppConfig::bare(dir.to_path_buf())).unwrap();
     balaur_plugin::load(&mut app, &mut HttpPlugin).unwrap();
+    app.engine.insert_resource(HttpSnapshot::default());
     app.load_project().unwrap();
     app
 }

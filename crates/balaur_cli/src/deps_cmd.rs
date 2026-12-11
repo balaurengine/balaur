@@ -172,6 +172,7 @@ fn fetch_from(
     let mut lock: BTreeMap<String, Locked> = match std::fs::read_to_string(&lock_path) {
         Ok(text) => dependencies::read_lock(&text)?
             .into_iter()
+            // copy: the key is a field of the entry it holds.
             .map(|entry| (entry.name.clone(), entry))
             .collect(),
         Err(_) => BTreeMap::new(),
@@ -473,6 +474,7 @@ fn pathdiff(to: &Path, from: &Path) -> PathBuf {
     let parts = |path: &Path| -> Vec<std::ffi::OsString> {
         balaur::files::lexical(path)
             .components()
+            // copy: the lexical path is a temporary.
             .map(|c| c.as_os_str().to_owned())
             .collect()
     };

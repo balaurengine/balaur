@@ -268,3 +268,60 @@ fn every_program_answers_on_the_browsers_engine() {
         failures.join("\n")
     );
 }
+
+const DOCS: &str = r#"
+    extern fn doc(rows: int) -> any;
+    pub fn read(times: int, rows: int) -> int {
+        let seen = 0;
+        for t in 0..times {
+            let d = doc(rows);
+            for row in d["rows"] {
+                seen += row["tags"].len() + row["name"].as_str().len();
+            }
+        }
+        seen
+    }
+"#;
+
+fn doc(rows: i64) -> Value {
+    let row = |i: i64| {
+        Value::Map(vec![
+            ("name".into(), Value::Str(format!("row {i}"))),
+            (
+                "tags".into(),
+                Value::Array(vec![Value::Str("a".into()), Value::Str(format!("tag {i}"))]),
+            ),
+        ])
+    };
+    Value::Map(vec![(
+        "rows".into(),
+        Value::Array((0..rows).map(row).collect()),
+    )])
+}
+
+// A document the host hands back reads the same on the page's engine as on
+// wasmi, and is freed and its blocks reused.
+#[wasm_bindgen_test]
+fn a_handed_back_document_reads_alike_and_is_reused_on_the_browsers_engine() {
+    let run_on = |engine| {
+        let compiled = compile(DOCS, &Options::default()).unwrap();
+        let host = HostFns::default().on("doc", |args| match args.first() {
+            Some(Value::Int(rows)) => doc(*rows),
+            _ => Value::Void,
+        });
+        let limits = Limits {
+            engine,
+            ..Limits::default()
+        };
+        let mut rt = Runtime::new(&compiled, host, limits).unwrap();
+        let once = rt.call("read", &[Value::Int(1), Value::Int(400)]).unwrap();
+        assert_eq!(rt.live(), 0, "a document outlived the call that read it");
+        rt.call("read", &[Value::Int(3), Value::Int(400)]).unwrap();
+        let bytes = rt.memory_bytes();
+        rt.call("read", &[Value::Int(30), Value::Int(400)]).unwrap();
+        assert_eq!(rt.memory_bytes(), bytes, "a later document grew the heap");
+        assert_eq!(rt.live(), 0);
+        once
+    };
+    assert_eq!(run_on(EngineKind::Browser), run_on(EngineKind::Wasmi));
+}

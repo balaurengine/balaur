@@ -79,7 +79,7 @@ fn a_write_is_kept_with_what_it_replaced() {
         &app.engine,
         "patch_component",
         &[
-            lamp.clone(),
+            lamp,
             Value::Str("transform".into()),
             Value::Map(vec![("position".into(), Value::Vec3([4.0, 5.0, 6.0]))]),
         ],
@@ -114,7 +114,7 @@ fn a_component_put_on_and_taken_off_is_kept() {
     call(
         &app.engine,
         "remove_component",
-        &[post.clone(), Value::Str("transform".into())],
+        &[post, Value::Str("transform".into())],
     );
     let kept = take_changes(&app.engine);
     let kinds: Vec<&str> = kept.iter().map(|c| text(field(c, "kind"))).collect();
@@ -200,7 +200,7 @@ fn authored_reads_what_the_component_holds_as_a_save_writes_it() {
     let written = call(
         &app.engine,
         "authored",
-        &[lamp.clone(), Value::Str("transform".into())],
+        &[lamp, Value::Str("transform".into())],
     );
     let Value::Map(pairs) = &written else {
         panic!("{written:?}");

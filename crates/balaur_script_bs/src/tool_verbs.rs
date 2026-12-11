@@ -124,6 +124,7 @@ fn by_function(reference: &Value) -> Value {
                     _ => vec![],
                 };
                 Some(Value::Map(vec![
+                    // copy: the row owns its name; the reference stays whole.
                     (keys::NAME.into(), function.clone()),
                     ("signature".into(), of("signatures")),
                     (keys::DOC.into(), of("docs")),

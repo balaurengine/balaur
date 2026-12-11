@@ -101,8 +101,9 @@ pub trait Args {
     }
     /// Missing, or nil.
     fn is_nil(&self, index: usize) -> bool;
-    /// The argument whatever its kind; nil past the last.
-    fn value(&self, index: usize) -> Value;
+    /// The argument whatever its kind, moved out where the backend holds it
+    /// built: a second read of it may find nil. Nil past the last.
+    fn value(&mut self, index: usize) -> Value;
 }
 
 /// Values a backend built, read as [`Args`].
@@ -145,7 +146,8 @@ impl Args for Values<'_> {
     fn is_nil(&self, index: usize) -> bool {
         matches!(self.0.get(index), None | Some(Value::Nil))
     }
-    fn value(&self, index: usize) -> Value {
+    fn value(&mut self, index: usize) -> Value {
+        // copy: the caller keeps the values it built.
         self.0.get(index).cloned().unwrap_or(Value::Nil)
     }
 }
@@ -156,7 +158,7 @@ pub trait FromArg: Sized {
 
     /// Argument `index` where the backend holds it. A type with a cheaper read
     /// than a whole value says so.
-    fn read(args: &dyn Args, index: usize) -> Result<Self> {
+    fn read(args: &mut dyn Args, index: usize) -> Result<Self> {
         if index < args.len() {
             Self::from_arg(Some(&args.value(index)))
         } else {
@@ -168,11 +170,11 @@ pub trait FromArg: Sized {
 /// A whole argument list. Implemented for scalars (one argument) and for
 /// tuples (one argument each, positionally).
 pub trait FromArgs: Sized {
-    fn read_args(args: &dyn Args) -> Result<Self>;
+    fn read_args(args: &mut dyn Args) -> Result<Self>;
 
     /// The same from values a caller built.
     fn from_args(args: &[Value]) -> Result<Self> {
-        Self::read_args(&Values(args))
+        Self::read_args(&mut Values(args))
     }
 }
 
@@ -198,7 +200,7 @@ macro_rules! num_arg {
                     other => Err(want(other, "number")),
                 }
             }
-            fn read(args: &dyn Args, index: usize) -> Result<Self> {
+            fn read(args: &mut dyn Args, index: usize) -> Result<Self> {
                 match (args.num(index), args.int(index)) {
                     (Some(number), _) => Ok(number as Self),
                     (_, Some(whole)) => Ok(whole as Self),
@@ -225,7 +227,7 @@ macro_rules! int_arg {
                     other => Err(want(other, "integer")),
                 }
             }
-            fn read(args: &dyn Args, index: usize) -> Result<Self> {
+            fn read(args: &mut dyn Args, index: usize) -> Result<Self> {
                 match (args.int(index), args.num(index)) {
                     (Some(whole), _) => Self::try_from(whole)
                         .map_err(|_| anyhow::anyhow!("{whole} is out of range for {}", stringify!($t))),
@@ -251,7 +253,7 @@ impl FromArg for bool {
             other => Err(want(other, BOOL)),
         }
     }
-    fn read(args: &dyn Args, index: usize) -> Result<Self> {
+    fn read(args: &mut dyn Args, index: usize) -> Result<Self> {
         match args.flag(index) {
             Some(flag) => Ok(flag),
             None => Self::from_arg((index < args.len()).then(|| args.value(index)).as_ref()),
@@ -266,7 +268,7 @@ impl FromArg for String {
             other => Err(want(other, STRING)),
         }
     }
-    fn read(args: &dyn Args, index: usize) -> Result<Self> {
+    fn read(args: &mut dyn Args, index: usize) -> Result<Self> {
         match args.text(index) {
             Some(text) => Ok(text.to_string()),
             None => Self::from_arg((index < args.len()).then(|| args.value(index)).as_ref()),
@@ -285,7 +287,7 @@ impl FromArg for NodeId {
             other => Err(want(other, words::value::NODE)),
         }
     }
-    fn read(args: &dyn Args, index: usize) -> Result<Self> {
+    fn read(args: &mut dyn Args, index: usize) -> Result<Self> {
         match args.node(index) {
             Some(bits) => Ok(Self(bits)),
             None => Self::from_arg((index < args.len()).then(|| args.value(index)).as_ref()),
@@ -297,7 +299,7 @@ impl FromArg for Value {
     fn from_arg(v: Option<&Value>) -> Result<Self> {
         Ok(v.cloned().unwrap_or(Value::Nil))
     }
-    fn read(args: &dyn Args, index: usize) -> Result<Self> {
+    fn read(args: &mut dyn Args, index: usize) -> Result<Self> {
         Ok(args.value(index))
     }
 }
@@ -310,7 +312,7 @@ impl<T: FromArg> FromArg for Option<T> {
             some => T::from_arg(some).map(Some),
         }
     }
-    fn read(args: &dyn Args, index: usize) -> Result<Self> {
+    fn read(args: &mut dyn Args, index: usize) -> Result<Self> {
         if args.is_nil(index) {
             return Ok(None);
         }
@@ -360,7 +362,7 @@ impl<T: IntoValue> IntoValue for Vec<T> {
 }
 
 impl FromArgs for () {
-    fn read_args(_: &dyn Args) -> Result<Self> {
+    fn read_args(_: &mut dyn Args) -> Result<Self> {
         Ok(())
     }
 }
@@ -369,7 +371,7 @@ impl FromArgs for () {
 macro_rules! scalar_args {
     ($($t:ty),*) => { $(
         impl FromArgs for $t {
-            fn read_args(args: &dyn Args) -> Result<Self> { Self::read(args, 0) }
+            fn read_args(args: &mut dyn Args) -> Result<Self> { Self::read(args, 0) }
         }
     )* };
 }
@@ -378,7 +380,7 @@ scalar_args!(
 );
 
 impl<T: FromArg> FromArgs for Option<T> {
-    fn read_args(args: &dyn Args) -> Result<Self> {
+    fn read_args(args: &mut dyn Args) -> Result<Self> {
         Self::read(args, 0)
     }
 }
@@ -387,7 +389,7 @@ impl<T: FromArg> FromArgs for Option<T> {
 macro_rules! tuple_args {
     ($($n:tt $name:ident),+) => {
         impl<$($name: FromArg),+> FromArgs for ($($name,)+) {
-            fn read_args(args: &dyn Args) -> Result<Self> {
+            fn read_args(args: &mut dyn Args) -> Result<Self> {
                 Ok(($($name::read(args, $n)?,)+))
             }
         }

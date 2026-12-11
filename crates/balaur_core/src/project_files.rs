@@ -155,11 +155,13 @@ impl ProjectFiles {
             .as_ref()?
             .iter()
             .find(|(_, p)| p.as_str() == path)
+            // copy: the index keeps its own.
             .map(|(id, _)| id.clone())
     }
 
     fn index_entry(&self, id: &str) -> Option<String> {
         self.ensure_index();
+        // copy: the index keeps its own.
         self.index.borrow().as_ref()?.get(id).cloned()
     }
 

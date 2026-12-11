@@ -28,6 +28,9 @@ const WRITE: &str = "write";
 const PATCH: &str = "patch";
 
 type Spec = BTreeMap<String, Value>;
+/// A control as it is asked for, borrowed from the script's table and the
+/// defaults under it: compared with what was written before anything is owned.
+type Asked<'a> = BTreeMap<&'a str, &'a Value>;
 type Op = fn(&Engine, &[Value]) -> Result<Value>;
 
 /// What was last written to each node, and who hears each.
@@ -78,7 +81,7 @@ impl Call {
 #[derive(Default)]
 struct Memo {
     /// The table last written, as it was asked for.
-    asked: Option<Value>,
+    asked: Option<Spec>,
     /// The keys written since the node was last set whole: what a patch
     /// would leave on it.
     worn: FxHashSet<String>,
@@ -125,6 +128,15 @@ impl Ops {
 /// one's: a spacer that becomes a label would draw six pixels wide. Only rows
 /// every kind reads: one beside the widget would give each control its
 /// component, and a node that wore one is set whole when a control drops it.
+static SHAPELESS: std::sync::LazyLock<Spec> = std::sync::LazyLock::new(shapeless);
+
+/// What a control carrying `controls` is beneath its own keys: a row, with
+/// no air where it has no role and the role's air where it has one.
+static GROUP: std::sync::LazyLock<(Value, [Value; 2])> =
+    std::sync::LazyLock::new(|| (Value::text(w::ROW), [both(0), both(-1)]));
+
+const NIL: Value = Value::Nil;
+
 fn shapeless() -> Spec {
     Spec::from([
         (k::WIDTH.into(), Value::Int(0)),
@@ -143,28 +155,6 @@ fn shapeless() -> Spec {
 /// A `gap` the same across and down.
 fn both(px: i64) -> Value {
     Value::List(vec![Value::Int(px), Value::Int(px)])
-}
-
-/// `base` with every entry of `over` written on top.
-fn merge(mut base: Spec, over: &Value) -> Result<Spec> {
-    let Value::Map(entries) = over else {
-        return Err(anyhow!("a control is a table, got {over:?}"));
-    };
-    for (key, value) in entries {
-        base.insert(key.clone(), value.clone());
-    }
-    Ok(base)
-}
-
-/// A spec as a node operation takes it: keys in order, as a script's table
-/// arrives.
-fn as_value(spec: &Spec) -> Value {
-    Value::Map(
-        spec.iter()
-            // copy: the spec stays the memo's to compare against
-            .map(|(key, value)| (key.clone(), value.clone()))
-            .collect(),
-    )
 }
 
 // The rows a control gives as a `Sides`, and the widget holds as a `vec4`.
@@ -213,21 +203,21 @@ impl Writer<'_> {
         let Value::Map(entries) = spec else {
             return op(self.eng, &[self.node.clone(), Value::text(c::WIDGET), spec]).map(|_| ());
         };
-        let named = entries
-            .iter()
-            .find(|(key, _)| key == k::KIND)
+        let named = entries.iter().find_map(|(key, kind)| match kind {
             // copy: the entries move into their components below
-            .map(|(_, kind)| kind.clone());
+            Value::Str(word) if key == k::KIND => Some(word.clone()),
+            _ => None,
+        });
         // Asked for once, by a row two components hold for kinds apart.
         let kind = std::cell::OnceCell::new();
         let kind = || {
-            kind.get_or_init(
-                || match named.clone().unwrap_or_else(|| self.widget(k::KIND)) {
+            kind.get_or_init(|| {
+                named.clone().unwrap_or_else(|| match self.widget(k::KIND) {
                     Value::Str(word) => word,
                     _ => String::new(),
-                },
-            )
-            .clone()
+                })
+            })
+            .as_str()
         };
         let mut own = Vec::new();
         let mut beside: Vec<(&'static str, Vec<(String, Value)>)> = Vec::new();
@@ -245,7 +235,7 @@ impl Writer<'_> {
             let owner = match crate::widget::beside::owners_of(&key) {
                 [] => None,
                 [one] => Some(one.name),
-                several => crate::widget::beside::owner_for(several, &kind()).map(|one| one.name),
+                several => crate::widget::beside::owner_for(several, kind()).map(|one| one.name),
             };
             match owner {
                 Some(name) => match beside.iter_mut().find(|(held, _)| *held == name) {
@@ -286,54 +276,72 @@ impl Writer<'_> {
     /// Write `spec` unless it is what was written last; a patch carries only
     /// what differs from that, so a control whose one property moved takes
     /// the one property's write. True when an earlier write differed.
-    fn written(&self, spec: &Spec) -> Result<bool> {
-        let value = as_value(spec);
-        let before = self.with_memo(|memo| memo.asked.clone());
-        if before.as_ref() == Some(&value) {
+    fn written(&self, spec: &Asked<'_>) -> Result<bool> {
+        let same = self.with_memo(|memo| {
+            memo.asked.as_ref().is_some_and(|asked| {
+                asked.len() == spec.len()
+                    && asked
+                        .iter()
+                        .zip(spec)
+                        .all(|((was, held), (name, value))| was == name && held == *value)
+            })
+        });
+        if same {
             return Ok(false);
         }
         // A patch keeps every key the new table leaves out, so a node would
         // wear whatever its last control stated: a kind, a role, a range that
         // clamps the next number. Setting drops them.
-        let swapped = match spec.get(k::KIND) {
-            Some(kind) => {
-                *kind != self.widget(k::KIND)
-                    || spec
-                        .get(k::ROLE)
-                        .cloned()
-                        .unwrap_or_else(|| Value::text(""))
-                        != self.widget(k::ROLE)
-            }
-            None => false,
-        };
-        let whole = self.with_memo(|memo| {
-            let whole = swapped || memo.worn.iter().any(|key| !spec.contains_key(key));
+        let swapped = spec.get(k::KIND).is_some_and(|kind| {
+            let role = self.widget(k::ROLE);
+            **kind != self.widget(k::KIND)
+                || spec.get(k::ROLE).map_or(
+                    !matches!(&role, Value::Str(word) if word.is_empty()),
+                    |asked| **asked != role,
+                )
+        });
+        let owned = |name: &str, value: &Value| (name.to_owned(), value.clone());
+        let (had, write) = self.with_memo(|memo| {
+            let had = memo.asked.is_some();
+            let whole = swapped || memo.worn.iter().any(|key| !spec.contains_key(key.as_str()));
             if whole {
                 memo.worn.clear();
             }
-            memo.worn.extend(spec.keys().cloned());
-            memo.asked = Some(value.clone());
-            whole
+            for name in spec.keys() {
+                if !memo.worn.contains(*name) {
+                    memo.worn.insert((*name).to_owned());
+                }
+            }
+            if whole {
+                let all: Spec = spec
+                    .iter()
+                    .map(|(name, value)| owned(name, value))
+                    .collect();
+                // copy: the memo keeps what the node operation is handed
+                let write = Value::Map(all.iter().map(|(n, v)| (n.clone(), v.clone())).collect());
+                memo.asked = Some(all);
+                return (had, (self.ops.set, write));
+            }
+            let asked = memo.asked.get_or_insert_default();
+            asked.retain(|name, _| spec.contains_key(name.as_str()));
+            let mut moved = Vec::new();
+            for (name, value) in spec {
+                match asked.get_mut(*name) {
+                    Some(held) if held == *value => {}
+                    Some(held) => {
+                        held.clone_from(value);
+                        moved.push(owned(name, value));
+                    }
+                    None => {
+                        asked.insert((*name).to_owned(), (*value).clone());
+                        moved.push(owned(name, value));
+                    }
+                }
+            }
+            (had, (self.ops.patch, Value::Map(moved)))
         });
-        if whole {
-            self.write(self.ops.set, value)?;
-        } else {
-            let moved = match (&before, &value) {
-                (Some(Value::Map(before)), Value::Map(now)) => Value::Map(
-                    now.iter()
-                        .filter(|(name, held)| {
-                            !before
-                                .iter()
-                                .any(|(was, written)| was == name && written == held)
-                        })
-                        .cloned()
-                        .collect(),
-                ),
-                _ => value,
-            };
-            self.write(self.ops.patch, moved)?;
-        }
-        Ok(before.is_some())
+        self.write(write.0, write.1)?;
+        Ok(had)
     }
 
     /// Show or hide the node, whatever the memo says: something else may have
@@ -368,7 +376,7 @@ impl Writer<'_> {
             .collect();
         let moved = self.with_memo(|memo| {
             // An edit forgot it: the next write sets it whole.
-            let Some(Value::Map(held)) = memo.asked.as_mut() else {
+            let Some(held) = memo.asked.as_mut() else {
                 return entries
                     .iter()
                     .filter(|(_, value)| *value != Value::Nil)
@@ -381,9 +389,9 @@ impl Writer<'_> {
                 if *value == Value::Nil {
                     continue;
                 }
-                match held.iter_mut().find(|(was, _)| was == name) {
-                    Some((_, written)) if written == value => {}
-                    Some((_, written)) => {
+                match held.get_mut(name.as_str()) {
+                    Some(written) if written == value => {}
+                    Some(written) => {
                         written.clone_from(value);
                         moved.push((name.clone(), value.clone()));
                     }
@@ -418,45 +426,65 @@ fn writer(eng: &Engine, ops: Ops, node: NodeId) -> Result<Writer<'_>> {
 /// a row of `gap` air where it carries `controls`, whose nodes are the
 /// caller's to write.
 fn write(eng: &Engine, ops: Ops, node: NodeId, control: &Value) -> Result<bool> {
-    let want = merge(shapeless(), control)?;
-    let mut set = if want.contains_key(c::CONTROLS) {
+    let Value::Map(entries) = control else {
+        return Err(anyhow!("a control is a table, got {control:?}"));
+    };
+    let mut want: Asked<'_> = SHAPELESS
+        .iter()
+        .map(|(name, value)| (name.as_str(), value))
+        .collect();
+    if entries.iter().any(|(name, _)| name == c::CONTROLS) {
         // A box holding its own controls: the air its role states, and none
         // where it has no role, which is how a tab and its close mark read
         // as one tile.
-        let air = if want.contains_key(k::ROLE) { -1 } else { 0 };
-        let mut group = Spec::from([
-            (k::KIND.into(), Value::text(w::ROW)),
-            (k::GAP.into(), both(air)),
-        ]);
-        group.extend(want);
-        group
-    } else {
-        want
-    };
-    let writer = writer(eng, ops, node)?;
-    listen(eng, writer.entity, &set)?;
-    for key in NOT_WRITTEN {
-        set.remove(key);
+        let (row, air) = &*GROUP;
+        let role = entries.iter().any(|(name, _)| name == k::ROLE);
+        want.insert(k::KIND, row);
+        want.insert(k::GAP, &air[usize::from(role)]);
     }
-    let visible = set.remove(c::VISIBLE).unwrap_or(Value::Bool(true));
-    let changed = writer.written(&set)?;
+    for (name, value) in entries {
+        want.insert(name, value);
+    }
+    let writer = writer(eng, ops, node)?;
+    listen(eng, writer.entity, &want)?;
+    for key in NOT_WRITTEN {
+        want.remove(key);
+    }
+    let visible = want
+        .remove(c::VISIBLE)
+        .map_or(Value::Bool(true), Value::clone);
+    let changed = writer.written(&want)?;
     writer.shown(visible)?;
     Ok(changed)
 }
 
 /// Keep who hears `entity`'s events, from its control's `on_*`, `target` and
 /// `data`: none where it names no handler.
-fn listen(eng: &Engine, entity: Entity, control: &Spec) -> Result<()> {
+fn listen(eng: &Engine, entity: Entity, control: &Asked<'_>) -> Result<()> {
     let calls = HANDLERS.map(|(named, _)| match control.get(named) {
-        // copy: the table stays the writer's to compare
-        Some(Value::Str(method)) => method.clone(),
-        _ => String::new(),
+        Some(Value::Str(method)) => method.as_str(),
+        _ => "",
     });
     let named = calls.iter().find(|method| !method.is_empty());
     let target = match control.get(c::TARGET) {
         Some(Value::Node(id)) => Some(*id),
         _ => None,
     };
+    let data = control.get(c::DATA).copied().unwrap_or(&NIL);
+    let kept = eng
+        .resource::<Written>()
+        .borrow()
+        .heard
+        .get(&entity)
+        .is_some_and(|held| {
+            Some(held.target) == target
+                && named.is_some()
+                && held.data == *data
+                && held.calls.iter().zip(calls).all(|(was, now)| was == now)
+        });
+    if kept {
+        return Ok(());
+    }
     let fresh = match (named, target) {
         (None, _) => None,
         (Some(method), None) => {
@@ -466,9 +494,9 @@ fn listen(eng: &Engine, entity: Entity, control: &Spec) -> Result<()> {
             ));
         }
         (Some(_), Some(target)) => Some(Hearer {
-            data: control.get(c::DATA).cloned().unwrap_or(Value::Nil),
+            data: data.clone(),
             target,
-            calls,
+            calls: calls.map(str::to_owned),
         }),
     };
     let clicks = |hearer: Option<&Hearer>| {

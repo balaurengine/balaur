@@ -204,6 +204,9 @@ one backend.
   declarations, with the modules `balaur check` loads, whose events count as
   announced. It costs a game nothing at run time. The editor reads it in a
   second process and hears `events_delivered` only while its Live view plays.
+  There is no `events::since(cursor)`, since a view would poll it. A cycle is
+  listed, not refused at load: whether it ends depends on a guard no checker
+  reads, and `[events] chain_limit` cuts one that grows.
 - A `bindings` row's `when` is a comparison of scene variables with values,
   never a script expression: what a comparison cannot say is a script.
   Convert to script writes the `.bs` a node's rows equal, one method a hook

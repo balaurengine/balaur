@@ -98,7 +98,7 @@ fn fill(contours: &[Vec<[f32; 2]>]) -> (Vec<[f32; 2]>, Vec<[u32; 3]>) {
     // Delaunay flips away the slivers a plain fill leaves, which a bending
     // skin or a navmesh's path would otherwise follow.
     triangulator.delaunay(true);
-    let filled = triangulator.triangulate(&contours.to_vec());
+    let filled = triangulator.triangulate(contours);
     let triangles = filled.indices.as_chunks::<3>().0.to_vec();
     (filled.points, triangles)
 }

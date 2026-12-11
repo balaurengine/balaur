@@ -38,6 +38,7 @@ pub(super) fn exports(file: &File, path: &str) -> Vec<(String, Value)> {
                 pairs.push((keys::DESCRIPTION.into(), Value::text(doc)));
             }
             match balaur_core::node_api::checked_property_spec(&Value::Map(pairs)) {
+                // copy: the spec is the caller's; the unit keeps its names.
                 Ok(done) => Some((name.clone(), done)),
                 Err(why) => {
                     tracing::warn!("[{path}] property '{name}' is not shown: {why}");
@@ -91,6 +92,7 @@ fn struct_spec(meta: &Meta, name: &str, depth: usize) -> Option<Value> {
             let fields = meta
                 .fields(name)?
                 .iter()
+                // copy: the spec is the caller's; the unit keeps its names.
                 .map(|(field, ty)| Some((field.clone(), spec_of(meta, ty, depth + 1)?)))
                 .collect::<Option<_>>()?;
             return Some(record(fields));
@@ -121,6 +123,7 @@ fn struct_spec(meta: &Meta, name: &str, depth: usize) -> Option<Value> {
         .iter()
         .filter_map(|(field, _)| {
             let ty = &declared.iter().find(|(n, _)| n == field)?.1;
+            // copy: the spec is the caller's; the unit keeps its names.
             Some((field.clone(), spec_of(meta, ty, depth + 1)?))
         })
         .collect();
@@ -138,20 +141,7 @@ fn record(fields: Vec<(String, Value)>) -> Value {
 /// `variant`, each a record of its fields, tuple ones named `0`, `1`.
 fn enum_spec(meta: &Meta, name: &str, variants: &[String], depth: usize) -> Option<Value> {
     let holder = meta.fields(name).unwrap_or(&[]);
-    let payload = |variant: &str| -> Vec<(String, Ty)> {
-        let prefix = balaur_bs::enum_slot(variant, "");
-        holder
-            .iter()
-            .filter_map(|(slot, ty)| {
-                let field = slot.strip_prefix(&prefix)?;
-                let ty = match ty {
-                    Ty::Optional(inner) => (**inner).clone(),
-                    other => other.clone(),
-                };
-                Some((field.to_string(), ty))
-            })
-            .collect()
-    };
+    let payload = |variant: &str| payload_of(holder, variant);
     if variants.iter().all(|variant| payload(variant).is_empty()) {
         return Some(Value::Map(vec![
             (keys::TYPE.into(), Value::text(kinds::ENUM)),
@@ -165,7 +155,7 @@ fn enum_spec(meta: &Meta, name: &str, variants: &[String], depth: usize) -> Opti
     for variant in variants {
         let mut fields = Vec::new();
         for (field, ty) in payload(variant) {
-            fields.push((field, spec_of(meta, &ty, depth + 1)?));
+            fields.push((field.to_string(), spec_of(meta, ty, depth + 1)?));
         }
         shaped.push((variant.clone(), record(fields)));
     }
@@ -173,6 +163,23 @@ fn enum_spec(meta: &Meta, name: &str, variants: &[String], depth: usize) -> Opti
         (keys::TYPE.into(), Value::text(kinds::VARIANT)),
         (keys::VARIANTS.into(), Value::Map(shaped)),
     ]))
+}
+
+/// A variant's fields, each by its name inside the variant, an optional one
+/// by what it holds.
+fn payload_of<'a>(holder: &'a [(String, Ty)], variant: &str) -> Vec<(&'a str, &'a Ty)> {
+    let prefix = balaur_bs::enum_slot(variant, "");
+    holder
+        .iter()
+        .filter_map(|(slot, ty)| {
+            let field = slot.strip_prefix(&prefix)?;
+            let ty = match ty {
+                Ty::Optional(inner) => &**inner,
+                other => other,
+            };
+            Some((field, ty))
+        })
+        .collect()
 }
 
 /// A field's literal default, a float field's whole number read as a float.

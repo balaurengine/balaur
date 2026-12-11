@@ -530,6 +530,7 @@ fn save_tags(eng: &Engine) -> serde_json::Value {
             Some(TagsFrame {
                 id: crate::ids::of(&world, entity),
                 entity: entity.to_bits().get(),
+                // copy: the snapshot keeps its own.
                 tags: tags.0.clone(),
             })
         })
@@ -662,6 +663,7 @@ fn load_scenes(eng: &Engine, frames: &[SceneFrame]) {
                 };
                 Some(crate::scene_switch::Built {
                     under,
+                    // copy: the frame stays with the snapshot.
                     path: frame.path.clone(),
                     root: find_shared(&world, tree, &frame.root)?,
                 })
@@ -686,6 +688,7 @@ fn save_nodes(eng: &Engine) -> serde_json::Value {
             crate::ids::of(&world, entity).map(|id| {
                 let name = world
                     .get::<&Name>(entity)
+                    // copy: the snapshot keeps its own.
                     .map_or_else(|_| String::new(), |n| n.0.clone());
                 let above = world.get::<&Parent>(entity).ok().map(|p| p.0);
                 let index = above
@@ -695,11 +698,13 @@ fn save_nodes(eng: &Engine) -> serde_json::Value {
                 let parent = above
                     .filter(|&p| p != root)
                     .and_then(|p| crate::ids::of(&world, p));
-                let (script, props) = world
-                    .get::<&NodeScript>(entity)
-                    .map_or((None, Vec::new()), |s| {
-                        (Some(s.path.clone()), s.props.clone())
-                    });
+                let (script, props) =
+                    world
+                        .get::<&NodeScript>(entity)
+                        .map_or((None, Vec::new()), |s| {
+                            // copy: the snapshot keeps its own.
+                            (Some(s.path.clone()), s.props.clone())
+                        });
                 (id, name, parent, index, script, props)
             })
         }) else {

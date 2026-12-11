@@ -315,7 +315,7 @@ fn installs() {
         );
         let mut app =
             balaur::standard_app(AppConfig::dev(editor_root.to_string_lossy().as_ref())).unwrap();
-        let mut modules = crate::own_modules(&game_root, Some(editor_root.clone()));
+        let mut modules = crate::own_modules(&game_root, Some(editor_root));
         balaur_plugin::load_all(&mut app, &mut modules).unwrap();
         balaur::file_api::add_root(&app.engine, &game_root);
         app.load_project().unwrap();
@@ -480,7 +480,7 @@ script = { source = \"editor/tool.bs\" }
         reaching(&game_root, true);
         let mut app =
             balaur::standard_app(AppConfig::dev(editor_root.to_string_lossy().as_ref())).unwrap();
-        let mut modules = crate::own_modules(&game_root, Some(editor_root.clone()));
+        let mut modules = crate::own_modules(&game_root, Some(editor_root));
         balaur_plugin::load_all(&mut app, &mut modules).unwrap();
         balaur::file_api::add_root(&app.engine, &game_root);
         app.load_project().unwrap();

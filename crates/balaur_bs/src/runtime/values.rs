@@ -222,6 +222,20 @@ pub(crate) fn read_str(m: &(impl Reader + ?Sized), p: usize) -> Value {
     )
 }
 
+/// The `i`th string of the array whose items start at `data`.
+fn read_key(m: &(impl Reader + ?Sized), data: usize, i: usize) -> SmolStr {
+    let p = if data == 0 {
+        0
+    } else {
+        rd32(m, data + i * 8) as usize
+    };
+    if p == 0 {
+        return SmolStr::default();
+    }
+    let len = rd32(m, p + 4) as usize;
+    SmolStr::new(String::from_utf8_lossy(&m.bytes(p + 8, len)))
+}
+
 /// What the `any` cell at `p` holds; nil is `Void`.
 pub(crate) fn read_any(meta: &Meta, m: &(impl Reader + ?Sized), p: usize) -> Value {
     use crate::anys::{BOOL, FLOAT, INT, LIST, MAP, NODE, STR};
@@ -244,21 +258,25 @@ pub(crate) fn read_any(meta: &Meta, m: &(impl Reader + ?Sized), p: usize) -> Val
         }
         MAP => {
             READING.with(|reading| reading.borrow_mut().push(p));
-            let keys = read_array(meta, m, &Ty::Str, rd32(m, at) as usize);
+            let keys = rd32(m, at) as usize;
             let values = read_array(meta, m, &Ty::Any, rd32(m, at + 4) as usize);
             READING.with(|reading| reading.borrow_mut().pop());
-            match (keys, values) {
-                (Value::Array(k), Value::Array(v)) => Value::Map(
-                    k.into_iter()
-                        .zip(v)
-                        .map(|(k, v)| match k {
-                            Value::Str(k) => (SmolStr::from(k), v),
-                            _ => (SmolStr::default(), v),
-                        })
-                        .collect(),
-                ),
-                _ => Value::Map(vec![]),
-            }
+            let Value::Array(values) = values else {
+                return Value::Map(vec![]);
+            };
+            // Each key read straight into the pair: a short one is held inline.
+            let data = if keys == 0 {
+                0
+            } else {
+                rd32(m, keys + 12) as usize
+            };
+            Value::Map(
+                values
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, v)| (read_key(m, data, i), v))
+                    .collect(),
+            )
         }
         _ => Value::Void,
     }

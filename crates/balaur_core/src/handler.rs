@@ -73,6 +73,7 @@ pub fn headers_of(opts: Option<&Value>) -> Result<Vec<(String, String)>> {
             .iter()
             .map(|row| {
                 let text = |key| match opt(Some(row), key) {
+                    // copy: the request owns its headers.
                     Some(Value::Str(s)) => Ok(s.clone()),
                     other => Err(anyhow!(
                         "a header's `{key}` should be a string, got {other:?}"

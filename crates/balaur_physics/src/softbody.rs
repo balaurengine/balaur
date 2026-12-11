@@ -593,7 +593,7 @@ fn mesh_in_world(
         .iter()
         .map(|p| pose * scalar::v3a(*p))
         .collect();
-    Ok((points, mesh.indices.clone()))
+    Ok((points, mesh.indices))
 }
 
 /// What to change for fewer particles, by what a kind reads.

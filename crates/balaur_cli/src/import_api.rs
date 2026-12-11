@@ -406,6 +406,7 @@ type Picked = Vec<(String, Vec<u8>)>;
 fn picked(with: &Picked, uri: &str) -> Result<Vec<u8>> {
     with.iter()
         .find(|(name, _)| name == uri)
+        // copy: an import reader returns owned bytes.
         .map(|(_, bytes)| bytes.clone())
         .ok_or_else(|| {
             anyhow::anyhow!("'{uri}' was not among the files picked, so it cannot be read")

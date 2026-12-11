@@ -2,7 +2,7 @@
 
 Godot's Reparent, Make Scene Root, Save Branch as Scene, Make Local, its
 Sprite2D → Polygon2D menu and its CSG bake, over a tree where a node has no
-class. Changing a node's type is already the Add component palette. A
+class. Changing a node's type is already the Change type picker (`recipes::change_type`). A
 conversion is an editor recipe that swaps components and writes a `mesh`, and
 no script API or engine concept is added for it.
 
@@ -33,16 +33,18 @@ no script API or engine concept is added for it.
    into nodes with its overrides applied. Done when a saved branch reloads
    identically, keeps the assets it names, and a local copy keeps its
    overrides.
-5. **Fit what is drawn.** A script reader for any node's outline in local
-   space. `light::outline` in `crates/balaur_render/src/light.rs` is world
-   space and empty without an `occluder2d`. Over the reader: fit `collider2d` and
-   `occluder2d` to what is drawn, and convert a `shape2d` to a `polygon` from
-   `Flat::outline`. Done when a converted shape draws the same pixels.
-6. **Sprite to polygon.** Trace the alpha with `render::trace_texture`, swap
-   `sprite` for `polygon`, and carry `texture`, `pixels_per_unit`, `color` and
-   `size`. A sprite using `flip_x`, `flip_y`, `frame`, `sheet` or a region
-   refuses with a warning naming the property. Done when a sprite traced at a
-   threshold that keeps the whole quad draws the same pixels in the same place.
+5. **Fit what is drawn.** `editor/scripts/recipes.bs` reads the local outline
+   of a polygon, a sprite or a `shape2d` (`outline_2d`), fits a collider to it
+   when Change type adds one, and turns a `shape2d` into a `polygon`
+   (`to_polygon`). Left: an `occluder2d` fitted the same way. Done when a
+   converted shape draws the same pixels.
+6. **Sprite to polygon.** `recipes::sprite_to_polygon`, the palette's
+   `sprite_to_polygon`, traces, swaps and carries `texture`,
+   `pixels_per_unit`, `size` and `color` in one undo step. Left:
+   `sprite_convertible` refuses `sheet` and a region with one generic message,
+   and lets `flip_x`, `flip_y` and `frame` through. Done when each refusal
+   names its property, and a sprite traced at a threshold that keeps the whole
+   quad draws the same pixels in the same place.
 7. **Bake a boolean.** A 2D twin of `node.boolean3d.built_mesh`, and Bake on
    both, which swaps the boolean for a `mesh` or `polygon` and writes
    `visible = false` on every operand. Done when a baked boolean does not show

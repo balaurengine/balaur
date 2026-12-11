@@ -55,7 +55,6 @@ impl balaur_plugin::Plugin for SteamPlugin {
 
     fn declare(&mut self, reg: &mut balaur_plugin::Registry<'_>) -> Result<()> {
         reg.insert_resource(SteamState::default());
-        reg.insert_resource(SteamSnapshot::default());
         reg.add_system(Stage::First, answers::pump_steam_system);
         reg.add_replay_source(
             ARRIVALS,
@@ -148,6 +147,7 @@ mod tests {
         let mut app = App::new(AppConfig::bare(".")).unwrap();
         balaur_plugin::load(&mut app, &mut PlatformPlugin).unwrap();
         balaur_plugin::load(&mut app, &mut SteamPlugin).unwrap();
+        app.engine.insert_resource(SteamSnapshot::default());
         app
     }
 

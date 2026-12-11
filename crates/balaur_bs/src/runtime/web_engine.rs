@@ -72,6 +72,7 @@ thread_local! {
 
 fn unit_module(wasm: &[u8]) -> Result<WebAssembly::Module, String> {
     let hash = crate::module_hash(wasm);
+    // copy: a handle to the compiled module.
     if let Some(module) = MODULES.with(|modules| modules.borrow().get(&hash).cloned()) {
         return Ok(module);
     }
@@ -292,7 +293,13 @@ impl Live {
         buf.subarray(at as u32, (at + len) as u32).to_vec()
     }
     fn write(&self, at: usize, bytes: &[u8]) {
-        self.bytes().set(&Uint8Array::from(bytes), at as u32);
+        let buf = self.bytes();
+        if at + bytes.len() > buf.length() as usize {
+            return;
+        }
+        // Straight from the slice into the module's memory, with no JS copy between.
+        buf.subarray(at as u32, (at + bytes.len()) as u32)
+            .copy_from(bytes);
     }
     // A shared global, else an export of unit `unit` or of the script's own.
     fn global_object(&self, unit: usize, name: &str) -> Option<JsValue> {
@@ -433,6 +440,29 @@ impl ImportCtx for Ctx<'_> {
             Some(links) => links.link(key, unit),
             None => Err(format!("{key}: this script is not built as units")),
         }
+    }
+    // The page's memory is not ours to borrow, so it is lent as a copy and
+    // written back: still far cheaper than a call into the module a block.
+    fn lend_heap(&mut self, f: &mut dyn FnMut(&mut super::heap::Lent<'_>)) -> bool {
+        let (Some(bump), Some(count)) = (
+            self.global(crate::words::BUMP),
+            self.global(crate::words::LIVE),
+        ) else {
+            return false;
+        };
+        let buf = self.live.bytes();
+        let mut memory = buf.to_vec();
+        let mut lent = super::heap::Lent {
+            memory: &mut memory,
+            bump: bump.cast_unsigned(),
+            live: count,
+        };
+        f(&mut lent);
+        let (bump, count) = (lent.bump, lent.live);
+        buf.copy_from(&memory);
+        self.set_global(crate::words::BUMP, bump.cast_signed());
+        self.set_global(crate::words::LIVE, count);
+        true
     }
 }
 
@@ -621,7 +651,7 @@ fn instantiate_linked(setup: &Setup<'_>) -> Result<Box<dyn Wasm>, String> {
     *live.borrow_mut() = Some(Live {
         exports,
         memory,
-        links: Some(links.clone()),
+        links: Some(links),
     });
     Ok(Box::new(Browser {
         live,
@@ -678,7 +708,11 @@ fn register(direct: Direct) -> usize {
 }
 
 fn direct_of(ctx: i32) -> Option<Rc<Direct>> {
-    DIRECT.with(|t| t.borrow().get(ctx as usize).cloned().flatten())
+    DIRECT.with(|t| {
+        t.borrow()
+            .get(ctx as usize)
+            .and_then(|d| d.as_ref().map(Rc::clone))
+    })
 }
 
 // A direct module's entry points are the engine's own exports, so a call from

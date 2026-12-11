@@ -11,8 +11,10 @@ What is left of the screen the editor starts on when it was given no project
    through `std::fs`. Copy a template through the files backend, and fetch an
    example's export pack from the page. Done when New and an example card work
    in a tab and the page drops its own two start buttons.
-2. **A dirty document asks first.** `manager::go` calls `project::open`, which
-   quits this process, without looking at `history::dirty`. Ask to save, or
+2. **A dirty document asks first.** Closing the window asks already
+   (`unsaved::close_requested`). The Projects command does not: `manager::go`
+   calls `project::open`, which quits this process, without looking at
+   `history::dirty`. Ask to save, or
    save, before it does. Done when opening a project from a scene with
    unsaved edits keeps them.
 

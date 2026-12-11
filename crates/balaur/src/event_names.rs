@@ -236,6 +236,7 @@ pub(crate) fn findings(
         };
         project
             .declared
+            // copy: `read` keeps the names.
             .extend(names.events.iter().map(|event| event.name.clone()));
         project.called.extend(names.called.iter().cloned());
         project.strings.extend(names.strings.iter().cloned());
@@ -253,6 +254,7 @@ pub(crate) fn findings(
             written
                 .heard
                 .into_iter()
+                // copy: each row names its scene.
                 .map(|heard| (scene.clone(), heard)),
         );
     }

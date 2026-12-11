@@ -241,6 +241,7 @@ fn animation_written(eng: &Engine, entity: Entity, _: Written) -> Result<()> {
         .world()
         .get::<&Animation>(entity)
         .ok()
+        // copy: the world borrow ends before the clip plays.
         .map(|held| (*held).clone())
     else {
         return Ok(());

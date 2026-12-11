@@ -320,7 +320,7 @@ impl ProjectFs {
 
     /// The store this tab writes through, if one is installed.
     pub(crate) fn live() -> Option<Rc<Self>> {
-        LIVE.with(|live| live.borrow().clone())
+        LIVE.with(|live| live.borrow().as_ref().map(Rc::clone))
     }
 
     /// How many paths are written but not yet committed. What a page asks

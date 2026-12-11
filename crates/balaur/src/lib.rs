@@ -481,6 +481,7 @@ fn configs_from(asked: &Selection) -> balaur_core::PluginConfigs {
     balaur_core::PluginConfigs(
         asked
             .iter()
+            // copy: the caller still reads `asked` after.
             .filter_map(|(name, choice)| Some((name.clone(), choice.config()?.clone())))
             .collect(),
     )

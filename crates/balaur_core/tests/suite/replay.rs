@@ -627,7 +627,10 @@ fn wired(app: &mut App) {
     );
     app.add_system(balaur_core::Stage::First, |eng: &Engine, _| {
         let wire = eng.resource::<Wire>();
-        let arrivals = wire.borrow_mut().io.drain();
+        let arrivals = wire
+            .borrow_mut()
+            .io
+            .drain(balaur_core::replay::is_recording(eng));
         for reply in arrivals {
             wire.borrow_mut().got.push((reply.token, reply.value));
         }
@@ -898,7 +901,7 @@ fn a_session_records_into_the_backend_rather_than_the_disk() {
         balaur_core::files::set_default(fs.clone());
         let path = std::path::Path::new("/project/user_data/recordings/s.blr");
 
-        let mut recorder = Recorder::create(fs.clone(), path, header(), false, 0).unwrap();
+        let mut recorder = Recorder::create(fs, path, header(), false, 0).unwrap();
         recorder
             .write(&Frame {
                 tick: 1,

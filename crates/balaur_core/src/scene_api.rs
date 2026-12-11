@@ -22,6 +22,7 @@ fn script_events(eng: &Engine, entity: crate::hecs::Entity) -> Vec<String> {
         .world()
         .get::<&crate::scene::NodeScript>(entity)
         .ok()
+        // copy: the world's borrow ends before the host runs.
         .map(|script| script.path.clone());
     match (path, eng.script_host()) {
         (Some(path), Some(host)) => host
@@ -181,7 +182,7 @@ pub(crate) fn scene_variables(eng: &Engine, _args: &[Value]) -> Result<Value> {
             .map(|name| {
                 let spec = variables.spec(&name);
                 Value::Map(vec![
-                    (words::scene_toml::NAME.into(), Value::Str(name.clone())),
+                    (words::scene_toml::NAME.into(), Value::Str(name)),
                     (
                         keys::TYPE.into(),
                         Value::Str(
@@ -191,6 +192,7 @@ pub(crate) fn scene_variables(eng: &Engine, _args: &[Value]) -> Result<Value> {
                     ),
                     (
                         keys::VALUE.into(),
+                        // copy: the script gets its own value.
                         spec.map_or(Value::Nil, |s| s.value.clone()),
                     ),
                 ])

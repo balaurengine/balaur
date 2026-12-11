@@ -51,6 +51,7 @@ impl Tail {
             toml::Value::Array(
                 self.waits
                     .iter()
+                    // copy: a TOML value owns its text.
                     .map(|scene| toml::Value::String(scene.clone()))
                     .collect(),
             ),

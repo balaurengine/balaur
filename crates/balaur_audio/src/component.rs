@@ -133,6 +133,7 @@ fn written(eng: &Engine, entity: Entity, _: Written) -> Result<()> {
         .world()
         .get::<&Sound>(entity)
         .ok()
+        // copy: the world borrow ends before the engine is called.
         .map(|held| (*held).clone())
     else {
         return Ok(());

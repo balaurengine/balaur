@@ -129,6 +129,7 @@ pub fn names(src: &str, options: &Options) -> Result<Names, Error> {
             .fns
             .iter()
             .filter(|f| f.owner.as_deref() == Some(class.as_str()))
+            // copy: the names outlive the program.
             .map(|f| (f.name.clone(), f.pos))
             .collect(),
         node_fields: prog
@@ -167,6 +168,7 @@ pub fn names(src: &str, options: &Options) -> Result<Names, Error> {
         .fns
         .iter()
         .filter(|f| f.owner.is_some())
+        // copy: the names outlive the program.
         .map(|f| f.name.clone())
         .collect();
     let mut walk = Walk {

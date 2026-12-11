@@ -1,5 +1,5 @@
-> **Status:** steps 1 to 7 to build. This is the engine half of
-> `docs/PLAN-networking.md` step 8; `docs/PLAN-gamend.md` is the server half,
+> **Status:** steps 1 to 7 to build. This is the engine half of a match;
+> `docs/PLAN-gamend.md` is the server half,
 > and `docs/PLAN-voice.md` rides on the roster this plan defines.
 
 # Plan: multiplayer
@@ -21,7 +21,7 @@ over the rollback session that already exists.
 | `multiplayer.*`: host, join, start, leave, bots, the roster, input, events, stats | `crates/balaur_multiplayer` |
 | The frame hook a match steps the world through | `balaur_core::app::FrameDriver` |
 | Nodes a digest leaves out: a camera or HUD that differs per machine | `digest::TAG_LOCAL`, `multiplayer.TAG_LOCAL` |
-| Fault injection on every link from the editor's settings | `multiplayer/faults`, `delay`, `jitter`, `loss`, `transport::Faulty` |
+| Fault injection on every link from the editor's settings | `multiplayer/simulate_faults`, `delay_ticks`, `jitter_ticks`, `loss`, `transport::Faulty` |
 | A recording that carries the bytes the peers delivered, with the link each came on | `PeerTraffic`, the `multiplayer` replay source |
 | A websocket client and listener; a QUIC client and listener, native only | `balaur_websocket::listener`, `balaur_webtransport` (`bind`, `accept`) |
 | Ids minted at run time that survive a rollback, and script fields holding a node that survive it too | `ids::mint`; nodes in a script's saved fields travel by stable id |
@@ -100,7 +100,7 @@ tick decides from belongs to the tick: `rollback::input`, and
 | --- | --- |
 | The script module | `multiplayer::host`, `join`, `leave`, ... |
 | The project table | `[multiplayer]` in `project.toml` |
-| The editor's fault settings | `multiplayer/faults`, `delay`, `jitter`, `loss`; a setting's scope is its own, so one category holds the project's keys and the person's |
+| The editor's fault settings | `multiplayer/simulate_faults`, `delay_ticks`, `jitter_ticks`, `loss`; a setting's scope is its own, so one category holds the project's keys and the person's |
 | The script event | `multiplayer_event`, heard as `on_multiplayer_event` |
 | The recording source | `multiplayer` |
 | The dock | Multiplayer |
@@ -153,13 +153,13 @@ only; a joiner's one link to the host speaks for every slot but its own.
 
 - *Join.* `Hello` carries the protocol, a name and a token; `Welcome`
   carries the slot and the roster, and `Refuse` the reason. A join that is
-  not welcomed inside `multiplayer/timeout` fails with `EVENT_FAILED`. The
+  not welcomed inside `multiplayer/timeout_seconds` fails with `EVENT_FAILED`. The
   lobby starts when `players` slots are filled, or when the host calls
   `start`. Joining a running match is step 3.
 - *Leave.* A slot whose player left is absent: from the tick after its last
   input the match feeds it nil rather than predicting, and keeps the slot so
   ids and history stay stable. The host notices a closed link, a goodbye, or
-  a link silent for `timeout`, and tells the others with the leaver's last
+  a link silent for `timeout_seconds`, and tells the others with the leaver's last
   inputs attached. A host leaving ends the match.
 - *Reconnect.* A link that closes keeps its slot for a grace period, and a
   new link presenting the same token resumes it (step 3).
@@ -209,7 +209,7 @@ impl Match {
 | Call | Answers |
 | --- | --- |
 | `multiplayer::host(options)` | Listens and takes slot 0; returns `{ url, cert_hash, transport }`, the hash only for a self-signed QUIC listener. `options` override the `[multiplayer]` table and add `name` and `token` |
-| `multiplayer::join(url, options)` | Dials a `ws://`, `wss://` or `https://` host; `options` carry `cert_hash`, `name`, `token` and `timeout` |
+| `multiplayer::join(url, options)` | Dials a `ws://`, `wss://` or `https://` host; `options` carry `cert_hash`, `name`, `token` and `timeout_seconds` |
 | `multiplayer::start()`, `add_bot(name)` | On a host: start with whoever is in; a slot the host's own script plays |
 | `multiplayer::leave()` | Say goodbye and go idle |
 | `multiplayer::set_input(value)`, `set_input_for(slot, value)` | The input for the next tick, kept until set again; the second form drives a bot's slot |
@@ -231,7 +231,7 @@ address = "127.0.0.1:0"      # where a host listens; 0.0.0.0 for other machines
 players = 2                  # slots filled before the match starts on its own
 scene = "scenes/arena.toml"  # what every machine loads; empty for the main scene
 depth = 16                   # snapshot ring: the furthest rollback, in ticks
-timeout = 5.0                # seconds a join may take, or a link stay silent
+timeout_seconds = 5.0        # seconds a join may take, or a link stay silent
 ```
 
 **Wire format.** Messages stay serde types and move from JSON to postcard
@@ -272,7 +272,7 @@ each.
 | Host that stamps inputs | Step 1 |
 | Server role: a headless engine that orders inputs and simulates | Step 2 |
 | Server-ordered inputs and the input history | Step 2 |
-| Server-side digest verification, so a modified client is refused rather than trusted | Step 2. A lockstep game's only anti-cheat for state; hidden information stays impossible under lockstep (`docs/PLAN-networking.md` §4.1) |
+| Server-side digest verification, so a modified client is refused rather than trusted | Step 2. A lockstep game's only anti-cheat for state; hidden information stays impossible under lockstep |
 | Late join from a snapshot, for lockstep | Step 3. Replication's join in progress is `docs/PLAN-networking.md` step 9 on the same stream |
 | Reconnect with a grace period | Step 3 |
 | Spectators | Step 3 |

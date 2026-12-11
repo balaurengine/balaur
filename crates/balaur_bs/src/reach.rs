@@ -43,6 +43,7 @@ fn package(key: &str) -> &str {
 
 impl Reach {
     pub(crate) fn of(prog: &Program) -> Self {
+        // copy: the reach keeps its own table.
         let mut kept: BTreeMap<String, bool> = prog.kept.iter().cloned().collect();
         let enums = |name: &str| prog.enums.iter().any(|EnumDecl { name: n, .. }| n == name);
         for (owner, fields) in prog.structs.iter().filter(|(owner, _)| !enums(owner)) {
@@ -55,6 +56,7 @@ impl Reach {
         }
         Reach {
             kept,
+            // copy: the reach keeps its own table.
             files: prog.files.iter().cloned().collect(),
         }
     }
@@ -131,6 +133,7 @@ fn names(prog: &mut Program, reach: &Reach) -> Result<(), Error> {
     for f in &mut prog.fns {
         let names = Names::new(reach, module_of(f.owner.as_deref().unwrap_or(&f.name)));
         names.at(f.pos);
+        // copy: the params are rewritten while the scope is read.
         let mut scope: Vec<String> = f.params.iter().map(|p| p.name.clone()).collect();
         for p in &mut f.params {
             names.ty(&mut p.ty);

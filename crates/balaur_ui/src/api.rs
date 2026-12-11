@@ -218,8 +218,11 @@ fn install_theme(m: &mut Module<Engine>) {
             // theme already in force.
             table => {
                 let doc = balaur_core::node_api::to_toml(&table)?;
-                let inline =
-                    balaur_core::assets::define_inline(eng, crate::widget::theme::ASSET_TYPE, doc)?;
+                let inline = balaur_core::assets::define_inline(
+                    eng,
+                    crate::widget::theme::ASSET_TYPE,
+                    &doc,
+                )?;
                 Some(inline.to_string())
             }
         };

@@ -167,10 +167,9 @@ fn save_and_restore(
     let shift = prologue.len();
     prologue.append(&mut fg.code);
     fg.code = prologue;
-    let patches = fg
-        .patches
-        .iter()
-        .map(|(p, k)| (p + shift, k.clone()))
+    let patches = std::mem::take(&mut fg.patches)
+        .into_iter()
+        .map(|(p, k)| (p + shift, k))
         .collect();
     ((base + 8 * saved.len() as u64) as u32, patches)
 }

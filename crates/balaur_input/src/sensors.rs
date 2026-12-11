@@ -274,6 +274,7 @@ mod reader {
                     .iter()
                     .filter_map(|(key, path)| {
                         let (_, reading) = state.readings.iter().find(|(open, _)| open == path)?;
+                        // copy: the lock is let go before the frame reads it.
                         Some((*key, reading.clone()?))
                     })
                     .collect();
@@ -421,6 +422,7 @@ mod reader {
                 .filter(|dev| {
                     dev.usage_page() == 0 || (dev.usage_page(), dev.usage()) == GAMEPAD_USAGE
                 })
+                // copy: the device list is refreshed under the paths.
                 .map(|dev| dev.path().to_owned())
                 .collect()
         }

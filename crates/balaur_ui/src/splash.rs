@@ -41,6 +41,7 @@ pub(crate) fn draw(eng: &Engine, ctx: &egui::Context) {
     let seconds = f64::from(number(eng, "application/splash_seconds"));
     let loading = eng
         .try_resource::<crate::Loading>()
+        // copy: the resource borrow ends before the splash draws.
         .map(|l| l.borrow().clone());
     // Reporting a load holds the splash past its seconds. A run that reports
     // nothing has no resource, and goes when its seconds are up.

@@ -142,12 +142,34 @@ fn typed_arguments_read_without_building_values() {
         fn is_nil(&self, index: usize) -> bool {
             index >= 3
         }
-        fn value(&self, index: usize) -> Value {
+        fn value(&mut self, index: usize) -> Value {
             panic!("argument {index} was built as a value")
         }
     }
-    let read = <(i64, f32, String, Option<Value>)>::read_args(&Slots).unwrap();
+    let read = <(i64, f32, String, Option<Value>)>::read_args(&mut Slots).unwrap();
     assert_eq!(read, (3, 1.5, "name".to_string(), None));
+}
+
+// A backend may move a built argument out, so a binding reads each one once.
+#[test]
+fn a_typed_binding_reads_an_any_argument_once() {
+    struct Held(Option<Value>);
+    impl Args for Held {
+        fn len(&self) -> usize {
+            1
+        }
+        fn is_nil(&self, _: usize) -> bool {
+            false
+        }
+        fn value(&mut self, index: usize) -> Value {
+            self.0
+                .take()
+                .unwrap_or_else(|| panic!("argument {index} was read twice"))
+        }
+    }
+    let list = Value::List(vec![Value::Int(1), Value::Int(2)]);
+    let read = <Option<Value>>::read_args(&mut Held(Some(list.clone()))).unwrap();
+    assert_eq!(read, Some(list));
 }
 
 #[test]

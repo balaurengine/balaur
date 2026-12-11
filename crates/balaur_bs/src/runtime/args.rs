@@ -28,6 +28,11 @@ pub trait CallArgs {
     /// The argument whatever its kind; `Value::Void` past the last. Lent
     /// where it was read already, so converting it copies nothing twice.
     fn value(&self, index: usize) -> Cow<'_, Value>;
+    /// [`CallArgs::value`] moved out where it was read already: a second read
+    /// of the same argument finds `Value::Void`.
+    fn take(&mut self, index: usize) -> Value {
+        self.value(index).into_owned()
+    }
     /// One of the engine's vectors, read from its slots: its numbers, and how
     /// many. `None` for anything else, which [`CallArgs::value`] reads.
     fn vector(&self, index: usize) -> Option<([f32; 4], usize)> {
@@ -294,6 +299,12 @@ impl CallArgs for Slots<'_> {
     }
     fn is_nil(&self, index: usize) -> bool {
         index >= self.params.tys.len() || matches!(self.held(index), Some(Value::Void))
+    }
+    fn take(&mut self, index: usize) -> Value {
+        match self.held.iter_mut().find(|(place, _)| *place == index) {
+            Some((_, value)) => std::mem::replace(value, Value::Void),
+            None => self.value(index).into_owned(),
+        }
     }
     fn value(&self, index: usize) -> Cow<'_, Value> {
         if let Some(value) = self.held(index) {

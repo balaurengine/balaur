@@ -99,7 +99,7 @@ fn a_recording_header_carries_the_tuning_and_gravity_and_a_replay_keeps_them() {
 
     // Replayed on a machine whose manifest says otherwise.
     let (mut replayed_on, _dir2) = tuned("solver_iterations = 2");
-    let mut changed = header.clone();
+    let mut changed = header;
     changed["gravity_2d"] = serde_json::json!([0.0, -3.0]);
     restore(&replayed_on, &changed);
     replayed_on.tick(balaur_core::DEFAULT_FIXED_DT);

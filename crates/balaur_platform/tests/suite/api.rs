@@ -45,6 +45,7 @@ impl PlatformBackend for Canned {
 fn app() -> App {
     let mut app = App::new(AppConfig::bare(".")).unwrap();
     balaur_plugin::load(&mut app, &mut PlatformPlugin).unwrap();
+    app.engine.insert_resource(PlatformSnapshot::default());
     app
 }
 
@@ -70,7 +71,7 @@ fn kinds(app: &App) -> Vec<String> {
         .events
         .iter()
         .filter_map(|event| match field(event, "kind") {
-            Some(Value::Str(kind)) => Some(kind.clone()),
+            Some(Value::Str(kind)) => Some(kind),
             _ => None,
         })
         .collect()

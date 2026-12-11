@@ -161,7 +161,7 @@ pub fn authored(schema: &toml::Value, value: &toml::Value) -> toml::Value {
     let kept: toml::map::Map<String, toml::Value> = table
         .iter()
         .filter(|(prop, _)| !is_readonly(specs.get(prop.as_str())))
-        .map(|(prop, v)| (prop.clone(), v.clone()))
+        .map(|(prop, v)| (prop.clone(), v.clone())) // copy: a new table.
         .collect();
     toml::Value::Table(kept)
 }
@@ -475,7 +475,7 @@ impl ComponentDef {
             .unwrap_or_else(|e| panic!("component '{component}': schema is not valid TOML: {e}"));
         let ordered = written
             .iter()
-            .filter_map(|(key, _)| Some((key.to_owned(), specs.remove(key)?)))
+            .filter_map(|(key, _)| Some((key.to_owned(), specs.remove(key)?))) // copy: keys.
             .collect();
         Self::schema_from(component, ordered)
     }
@@ -772,6 +772,11 @@ pub fn patch(eng: &Engine, entity: Entity, name: &str, params: &toml::Value) -> 
         // Only what is written, read and written by place: reading the whole
         // table back to change one key was most of what a scene's override cost.
         if derived && asked.keys().all(|key| schema.position(key).is_some()) {
+            // Nothing to fill, expand, resolve or merge into a variant: the
+            // written table is what goes in, as `add` takes it.
+            if asked.keys().all(|key| !passes.rewrites(&schema, key)) {
+                return apply_at(eng, entity, index, name, params, Some(params), true);
+            }
             let mut out = toml::map::Map::new();
             for (key, value) in asked {
                 let merged = schema.get(key).and_then(|spec| {
@@ -1067,7 +1072,7 @@ pub fn remove_present(eng: &Engine, entity: Entity) {
         .iter()
         .enumerate()
         .filter(|(i, _)| bits & (1u128 << i) != 0)
-        .map(|(_, (name, def))| (name.clone(), def.lifecycle))
+        .map(|(_, (name, def))| (name.clone(), def.lifecycle)) // copy: before the hooks.
         .collect();
     // Every `on_despawn` first, so each hears the node whole, then each
     // component's way off.
@@ -1126,7 +1131,7 @@ pub fn has(eng: &Engine, entity: Entity, name: &str) -> bool {
 pub fn patch_at(eng: &Engine, entity: Entity, index: usize, params: &toml::Value) -> Result<()> {
     let name = eng
         .try_resource::<ComponentRegistry>()
-        .and_then(|r| r.borrow().at(index).map(|(n, _)| n.clone()))
+        .and_then(|r| r.borrow().at(index).map(|(n, _)| n.clone())) // copy: before the patch.
         .ok_or_else(|| anyhow!("no component at {index}"))?;
     patch(eng, entity, &name, params)
 }
@@ -1149,7 +1154,7 @@ pub fn schemas(eng: &Engine) -> Vec<(String, Rc<Schema>)> {
         .map(|r| {
             r.borrow()
                 .iter()
-                .map(|(n, d)| (n.to_string(), d.schema.clone()))
+                .map(|(n, d)| (n.to_string(), Rc::clone(&d.schema)))
                 .collect()
         })
         .unwrap_or_default()

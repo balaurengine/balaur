@@ -14,6 +14,8 @@
 //! a second backend fills them through [`GamepadState::set_motion`] and
 //! [`GamepadState::set_touchpad`].
 
+use std::borrow::Cow;
+
 use balaur_core::collections::DetHashSet;
 use serde::Deserialize as _;
 
@@ -206,48 +208,53 @@ impl PadEvent {
 /// Separate from [`Pad`] for one reason: an axis name is a `&'static str`
 /// borrowed from [`PAD_AXIS_NAMES`], which serializes but cannot be
 /// deserialized. Coming back in, the name is looked up in that list again.
+/// Borrowed from the pads going out, owned coming back.
 #[derive(serde::Serialize, serde::Deserialize)]
-struct PadFrame {
+struct PadFrame<'a> {
     id: i64,
-    name: String,
-    down: Vec<String>,
-    just_pressed: Vec<String>,
-    just_released: Vec<String>,
-    axes: Vec<(String, f32)>,
+    name: Cow<'a, str>,
+    down: Vec<Cow<'a, str>>,
+    just_pressed: Vec<Cow<'a, str>>,
+    just_released: Vec<Cow<'a, str>>,
+    axes: Vec<(Cow<'a, str>, f32)>,
     motion: Motion,
-    touches: Vec<PadTouch>,
+    touches: Cow<'a, [PadTouch]>,
     rumble: bool,
-    repeated: Vec<String>,
-    pressure: Vec<(String, f32)>,
+    repeated: Vec<Cow<'a, str>>,
+    pressure: Vec<(Cow<'a, str>, f32)>,
     power: Power,
-    info: PadInfo,
+    info: Cow<'a, PadInfo>,
 }
 
 /// Every pad's state this tick, for a recording.
 pub(crate) fn capture(state: &GamepadState) -> serde_json::Value {
-    let names = |set: &DetHashSet<String>| set.iter().cloned().collect();
-    let pairs = |list: &[(&str, f32)]| {
-        list.iter()
-            .map(|(name, value)| ((*name).to_string(), *value))
+    fn names(set: &DetHashSet<String>) -> Vec<Cow<'_, str>> {
+        set.iter()
+            .map(|name| Cow::Borrowed(name.as_str()))
             .collect()
-    };
-    let pads: Vec<PadFrame> = state
+    }
+    fn pairs(list: &[(&'static str, f32)]) -> Vec<(Cow<'static, str>, f32)> {
+        list.iter()
+            .map(|&(name, value)| (Cow::Borrowed(name), value))
+            .collect()
+    }
+    let pads: Vec<PadFrame<'_>> = state
         .pads
         .iter()
         .map(|pad| PadFrame {
             id: pad.id,
-            name: pad.info.name.clone(),
+            name: Cow::Borrowed(&pad.info.name),
             down: names(&pad.down),
             just_pressed: names(&pad.just_pressed),
             just_released: names(&pad.just_released),
             axes: pairs(&pad.axes),
             motion: pad.motion,
-            touches: pad.touches.clone(),
+            touches: Cow::Borrowed(&pad.touches),
             rumble: pad.info.rumble,
             repeated: names(&pad.repeated),
             pressure: pairs(&pad.pressure),
             power: pad.power,
-            info: pad.info.clone(),
+            info: Cow::Borrowed(&pad.info),
         })
         .collect();
     serde_json::to_value(pads).unwrap_or(serde_json::Value::Null)
@@ -256,14 +263,14 @@ pub(crate) fn capture(state: &GamepadState) -> serde_json::Value {
 /// Replace the pads with a recorded tick's. A name the build no longer knows
 /// is dropped rather than guessed at.
 pub(crate) fn restore(state: &mut GamepadState, value: &serde_json::Value) {
-    let frames: Vec<PadFrame> = match Vec::<PadFrame>::deserialize(value) {
+    let frames: Vec<PadFrame<'_>> = match Vec::<PadFrame<'_>>::deserialize(value) {
         Ok(frames) => frames,
         Err(e) => {
             tracing::error!(error = %e, "replaying gamepad input");
             return;
         }
     };
-    let known = |list: Vec<(String, f32)>, names: &'static [&'static str]| {
+    let known = |list: Vec<(Cow<'_, str>, f32)>, names: &'static [&'static str]| {
         list.into_iter()
             .filter_map(|(name, value)| {
                 names
@@ -276,20 +283,28 @@ pub(crate) fn restore(state: &mut GamepadState, value: &serde_json::Value) {
     state.pads = frames
         .into_iter()
         .map(|frame| {
-            let mut info = frame.info;
-            info.name = frame.name;
+            let mut info = frame.info.into_owned();
+            info.name = frame.name.into_owned();
             info.rumble = frame.rumble;
             Pad {
                 id: frame.id,
                 info,
-                down: frame.down.into_iter().collect(),
-                just_pressed: frame.just_pressed.into_iter().collect(),
-                just_released: frame.just_released.into_iter().collect(),
-                repeated: frame.repeated.into_iter().collect(),
+                down: frame.down.into_iter().map(Cow::into_owned).collect(),
+                just_pressed: frame
+                    .just_pressed
+                    .into_iter()
+                    .map(Cow::into_owned)
+                    .collect(),
+                just_released: frame
+                    .just_released
+                    .into_iter()
+                    .map(Cow::into_owned)
+                    .collect(),
+                repeated: frame.repeated.into_iter().map(Cow::into_owned).collect(),
                 pressure: known(frame.pressure, PAD_BUTTON_NAMES),
                 axes: known(frame.axes, PAD_AXIS_NAMES),
                 motion: frame.motion,
-                touches: frame.touches,
+                touches: frame.touches.into_owned(),
                 power: frame.power,
             }
         })
@@ -566,6 +581,7 @@ impl GamepadState {
             self.live
                 .iter()
                 .find(|live| live.id == id)
+                // copy: the caller keeps it past the pads.
                 .map(|live| live.info.clone())
         })
         .unwrap_or_default()
@@ -749,6 +765,7 @@ fn shape(live: &Live, edges: &Edges, dt: f32, settings: &PadSettings) -> Pad {
     }
     Pad {
         id: live.id,
+        // copy: the frame's snapshot keeps its own beside the live pad.
         info: live.info.clone(),
         down: PAD_BUTTON_NAMES
             .iter()

@@ -174,7 +174,7 @@ pub fn set_default(fs: Rc<dyn FileBackend>) {
 #[must_use]
 pub fn default_backend() -> Rc<dyn FileBackend> {
     DEFAULT
-        .with(|d| d.borrow().clone())
+        .with(|d| d.borrow().as_ref().map(Rc::clone))
         .unwrap_or_else(|| Rc::new(DiskFs))
 }
 

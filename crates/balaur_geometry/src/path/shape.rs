@@ -85,12 +85,12 @@ pub fn extrude(path: &Path2d, depth: f32, bevel: f32, segments: u32) -> Result<M
 /// consecutive rings, and a cap at each end.
 fn wall(rings: &[(Vec<Vec2>, f32)], base: &[Vec2]) -> MeshData {
     let mut build = crate::primitive::Build::default();
-    let mut stack: Vec<(Vec<Vec2>, f32)> = rings
+    let stack: Vec<(&[Vec2], f32)> = rings
         .iter()
         .rev()
-        .map(|(ring, z)| (ring.clone(), -z))
+        .map(|(ring, z)| (ring.as_slice(), -z))
+        .chain(rings.iter().map(|(ring, z)| (ring.as_slice(), *z)))
         .collect();
-    stack.extend(rings.iter().cloned());
     let count = base.len();
     let mut indices: Vec<Vec<u32>> = Vec::with_capacity(stack.len());
     for (ring, z) in &stack {
@@ -114,9 +114,9 @@ fn wall(rings: &[(Vec<Vec2>, f32)], base: &[Vec2]) -> MeshData {
             build.quad(pair[0][i], pair[0][j], pair[1][j], pair[1][i]);
         }
     }
-    cap(&mut build, &stack[0].0, stack[0].1, false);
+    cap(&mut build, stack[0].0, stack[0].1, false);
     let last = stack.len() - 1;
-    cap(&mut build, &stack[last].0, stack[last].1, true);
+    cap(&mut build, stack[last].0, stack[last].1, true);
     build.finish()
 }
 

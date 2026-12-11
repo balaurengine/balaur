@@ -87,6 +87,29 @@ flight sticks (an SDL mapping names their controls), remapping a connected
 pad through gilrs (`input.bind` remaps actions), and sensors on wasm. Steam
 Deck and Steam Controller input is `docs/PLAN-steam.md`.
 
+## 3. Full controller support
+
+What a game needs to be played with a pad alone, which a Steam Deck
+Verified review checks.
+
+1. **Focus in four directions from a pad.** `ui::focus_up`, `focus_down`,
+   `focus_left` and `focus_right` exist as verbs, but a pad reaches focus
+   only through `ui_next`, `ui_previous` and `ui_accept`
+   (`crates/balaur/src/lib.rs`). Done: the d-pad and the left stick move
+   focus by direction unless a game binds them, and a test walks every
+   control of a screen with a pad alone.
+2. **A keyboard on screen.** A text field focused from a pad opens a
+   keyboard: Steam's on a Steam build (`ISteamUtils::ShowGamepadTextInput`,
+   already in the `steam_*` modules), the system's on a phone. Done: on a
+   Deck, a text field focused with the pad opens Steam's keyboard and what is
+   typed lands in the field.
+3. **Glyphs that follow the pad.** An action names the button that does it
+   on the pad in hand: Steam Input's glyph on a Steam build
+   (`PLAN-steam.md` step 5), else one for the pad's kind. Done: a hint shows
+   the Deck's buttons on a Deck and a DualSense's on a DualSense.
+4. **A run on a Deck.** The release build in Game Mode at 1280x800. Done:
+   the game passes Valve's Deck Verified checks on one.
+
 ## Open questions
 
 1. Whether the sensor reader survives Steam Input: on a Steam build

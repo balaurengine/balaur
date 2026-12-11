@@ -97,8 +97,8 @@ impl AssetTypeRegistry {
     }
 
     /// Registered type names, in registration order, for error messages.
-    pub fn names(&self) -> Vec<String> {
-        self.0.iter().map(|(n, _)| n.clone()).collect()
+    pub fn names(&self) -> Vec<&str> {
+        self.0.iter().map(|(n, _)| n.as_str()).collect()
     }
 
     /// The properties a record asset holds; `None` for any other type.
@@ -190,7 +190,8 @@ pub(crate) struct Definition {
     /// From the document's or the block's `type` key. Absent means nothing
     /// said, which is an error at parse time rather than at resolution.
     type_name: Option<String>,
-    body: toml::Value,
+    /// Shared, so a cache hit hands it out without copying the table.
+    body: Rc<toml::Value>,
 }
 
 /// The asset cache: one parsed object per resolved reference, so two nodes
@@ -389,7 +390,8 @@ pub fn resolve(eng: &Engine, reference: &str) -> Result<AssetRef> {
 /// No parser is involved, so this works for an asset type no plugin has
 /// registered: which is what the `assets` script module hands to scripts.
 pub fn definition(eng: &Engine, reference: &str) -> Result<toml::Value> {
-    Ok(written(eng, reference)?.body)
+    // copy: the caller owns what it gets, and the cache keeps its own.
+    Ok(Rc::unwrap_or_clone(written(eng, reference)?.body))
 }
 
 /// The definition a reference resolves to, with the type it declares.
@@ -434,10 +436,8 @@ pub fn record<T: 'static>(
 ) -> Result<Rc<T>> {
     let reference = match row {
         Some(toml::Value::String(named)) if !named.trim().is_empty() => named.clone(),
-        Some(table @ toml::Value::Table(_)) => {
-            define_inline(eng, type_name, table.clone())?.to_string()
-        }
-        _ => define_inline(eng, type_name, toml::Value::Table(toml::map::Map::new()))?.to_string(),
+        Some(table @ toml::Value::Table(_)) => define_inline(eng, type_name, table)?.to_string(),
+        _ => define_inline(eng, type_name, &toml::Value::Table(toml::map::Map::new()))?.to_string(),
     };
     load_typed(eng, &reference)
 }
@@ -501,7 +501,9 @@ pub fn duplicate(eng: &Engine, reference: &str) -> Result<Rc<dyn Any>> {
 /// A private copy of the definition, read past the cache.
 pub fn duplicate_definition(eng: &Engine, reference: &str) -> Result<toml::Value> {
     let key = resolve(eng, reference)?;
-    Ok(read_definition(eng, &key, reference)?.body)
+    Ok(Rc::unwrap_or_clone(
+        read_definition(eng, &key, reference)?.body,
+    ))
 }
 
 /// Whether a reference resolves to something that is actually there.
@@ -624,16 +626,17 @@ pub fn inline_body(eng: &Engine, reference: &str) -> Option<toml::Value> {
     cache
         .definitions
         .get(&key)
-        .map(|definition| definition.body.clone())
+        // copy: a save writes it back, and the cache keeps its own.
+        .map(|definition| toml::Value::clone(&definition.body))
 }
 
 /// Record a definition table written inline on a component property.
 ///
 /// Keyed by a digest of the content, so applying the same component twice
 /// produces one entry rather than a new one every frame.
-pub fn define_inline(eng: &Engine, type_name: &str, body: toml::Value) -> Result<AssetRef> {
+pub fn define_inline(eng: &Engine, type_name: &str, body: &toml::Value) -> Result<AssetRef> {
     let mut hash = digest_bytes(FNV_OFFSET, type_name.as_bytes());
-    hash = digest_value(hash, &body);
+    hash = digest_value(hash, body);
     let key = AssetRef::Inline(hash);
     let state = state(eng)?;
     if state.borrow().definitions.contains_key(&key) {
@@ -641,7 +644,8 @@ pub fn define_inline(eng: &Engine, type_name: &str, body: toml::Value) -> Result
     }
     let definition = Definition {
         type_name: (!type_name.is_empty()).then(|| type_name.to_string()),
-        body,
+        // copy: the first sight of this table, which the cache then owns.
+        body: Rc::new(body.clone()),
     };
     definition.refuse_unknown_keys(eng, type_name)?;
     state
@@ -665,7 +669,16 @@ pub fn enter_scene_scope(eng: &Engine, source: &str, blocks: &[SceneAsset]) -> R
             "the scene declares [[assets]] but the asset cache is missing"
         ));
     };
-    let scene = digest_bytes(FNV_OFFSET, source.as_bytes());
+    // A document a script handed over as a table has no text: its blocks
+    // name the scope instead.
+    let scene = if source.is_empty() {
+        blocks.iter().fold(FNV_OFFSET, |at, block| {
+            let at = digest_bytes(at, block.id.as_bytes());
+            digest_bytes(at, block.body.to_string().as_bytes())
+        })
+    } else {
+        digest_bytes(FNV_OFFSET, source.as_bytes())
+    };
     let mut entries: DetHashMap<String, Definition> = DetHashMap::default();
     for block in blocks {
         if block.id.is_empty() {
@@ -673,7 +686,7 @@ pub fn enter_scene_scope(eng: &Engine, source: &str, blocks: &[SceneAsset]) -> R
         }
         let definition = Definition {
             type_name: Some(block.type_name.clone()),
-            body: toml::Value::Table(block.body.clone()),
+            body: Rc::new(toml::Value::Table(block.body.clone())),
         };
         if entries.insert(block.id.clone(), definition).is_some() {
             return Err(anyhow!("two [[assets]] blocks share the id '{}'", block.id));
@@ -716,6 +729,7 @@ impl Definition {
 /// The definition for a key, reading its source the first time only.
 fn cached_definition(eng: &Engine, key: &AssetRef, reference: &str) -> Result<Definition> {
     let state = state(eng)?;
+    // copy: the cache keeps its own.
     let hit = state.borrow().definitions.get(key).cloned();
     if let Some(definition) = hit {
         return Ok(definition);
@@ -748,14 +762,14 @@ fn read_definition(eng: &Engine, key: &AssetRef, reference: &str) -> Result<Defi
             }
             Ok(Definition {
                 type_name: Some(type_name.to_string()),
-                body,
+                body: Rc::new(body),
             })
         }
         AssetRef::File(path) => {
             let document = read_document(eng, path)?;
             Ok(Definition {
                 type_name: declared_type(&document),
-                body: document,
+                body: Rc::new(document),
             })
         }
         AssetRef::Entry(path, entry) => {
@@ -765,7 +779,7 @@ fn read_definition(eng: &Engine, key: &AssetRef, reference: &str) -> Result<Defi
             })?;
             Ok(Definition {
                 type_name: declared_type(body).or_else(|| declared_type(&document)),
-                body: body.clone(),
+                body: Rc::new(body.clone()),
             })
         }
         AssetRef::Scoped(scene, id) => state(eng)?
@@ -792,7 +806,7 @@ fn read_definition(eng: &Engine, key: &AssetRef, reference: &str) -> Result<Defi
             })?;
             Ok(Definition {
                 type_name: declared_type(body).or(document.type_name),
-                body: body.clone(),
+                body: Rc::new(body.clone()),
             })
         }
     }
@@ -854,7 +868,7 @@ fn parse(eng: &Engine, key: &AssetRef, reference: &str) -> Result<Rc<dyn Any>> {
     let body = match schema {
         Some(schema) => record_body(eng, &schema, &type_name, &definition.body)
             .with_context(|| format!("parsing asset '{reference}'"))?,
-        None => definition.body,
+        None => Rc::unwrap_or_clone(definition.body),
     };
     let registry = registry.borrow();
     let parser = registry.parser(&type_name).ok_or_else(|| {

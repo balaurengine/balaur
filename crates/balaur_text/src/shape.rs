@@ -215,6 +215,7 @@ pub(crate) fn shape_into(
             .map(|piece| {
                 let span = &parsed.spans[piece.span];
                 (
+                    // copy: a range is two indices.
                     &span.text[piece.range.clone()],
                     marked.attrs(&base, piece, line_height),
                 )

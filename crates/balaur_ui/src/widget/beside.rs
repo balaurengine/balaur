@@ -271,6 +271,7 @@ impl Beside for WidgetMenu {
     puts! { held, widget;
         placement => widget.placement = held.placement.0.clone();
         placement_fallbacks => egui(widget).placement_fallbacks =
+            // copy: the widget keeps its own sides.
             held.placement_fallbacks.iter().map(|side| side.0.clone()).collect();
         popup_gap => egui(widget).popup_gap = held.popup_gap;
         popup_width => egui(widget).popup_width = held.popup_width;
@@ -553,7 +554,7 @@ impl Beside for WidgetScroll {
     }
 
     /// A container reads these only once its `overflow` scrolls, and is
-    /// handed the defaults as it draws ([`crate::widget::scroll::rows_of`]).
+    /// handed the defaults as the arena reads it ([`crate::widget::scroll::fill_rows`]).
     fn defaults(kind: &str) -> bool {
         !crate::widget::node::may_scroll(kind)
     }

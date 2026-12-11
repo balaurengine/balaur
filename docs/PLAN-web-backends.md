@@ -26,6 +26,10 @@ left is an exported game that draws there.
    against the current web runtime and keep the comparison next to the
    numbers in `docs/BENCHMARKS.md`. Done: an exported web game draws on a
    page without WebGPU, at a size `docs/BENCHMARKS.md` records.
+4. **2D GI in a browser.** `camera2d`'s `gi` pass renders into an
+   `Rgba32Float` target that no browser run has drawn. Done: a web export of
+   a scene with `gi` shows the lit frame on WebGPU, and on WebGL2 if the
+   format is served there.
 
 ## What does not change
 

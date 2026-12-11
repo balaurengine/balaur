@@ -123,6 +123,7 @@ pub(crate) fn keyed<V: Clone>(
     map: &DetHashMap<Entity, V>,
 ) -> Vec<(NodeKey, V)> {
     map.iter()
+        // copy: a rollback frame keeps its own.
         .map(|(entity, value)| (key_of(world, *entity), value.clone()))
         .collect()
 }
@@ -207,6 +208,7 @@ pub(crate) fn filled(
         .map(|(key, mut params)| {
             if let Some(table) = params.as_table_mut() {
                 for (name, value) in &defaults {
+                    // copy: each row takes its own default.
                     table.entry(name.clone()).or_insert_with(|| value.clone());
                 }
             }
@@ -248,6 +250,7 @@ fn trimmed(params: &toml::Value, defaults: &toml::map::Map<String, toml::Value>)
         table
             .iter()
             .filter(|(name, value)| !defaults.get(*name).is_some_and(|d| same(d, value)))
+            // copy: a rollback frame keeps its own.
             .map(|(name, value)| (name.clone(), value.clone()))
             .collect(),
     )

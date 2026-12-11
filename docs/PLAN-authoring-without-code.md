@@ -10,9 +10,9 @@ writes a `.bs` file rather than running itself.
 1. **Scripts in the library.** A `script` kind in `editor/library/catalog.toml`
    and `.bs` claimed by `dropin.kind_of` (`editor/scripts/dropin.bs`). A drop
    attaches `[nodes.script]` to the selected node with its props filled from
-   the file's `exports()`, and merges the manifest's `needs.actions` into
+   the file's `pub` fields (the `exports(path)` tool verb), and merges the manifest's `needs.actions` into
    `[input.actions]`. Fifteen scripts ship, each under thirty lines with
-   `exports()`, a note and a card. They are `character2d` and `character3d`
+   a note and a card. They are `character2d` and `character3d`
    movement, orbit, first-person, third-person and click-to-move cameras,
    follow, patrol a path, spawner, timer, health and damage, pickup,
    parallax, turntable and hover highlight. Done: dropping each writes the

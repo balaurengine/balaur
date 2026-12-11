@@ -483,10 +483,10 @@ impl AudioState {
 
     /// The bus a live handle plays on, and the volume it was started at.
     #[must_use]
-    pub fn routing_of(&self, handle: u64) -> Option<(String, f32)> {
+    pub fn routing_of(&self, handle: u64) -> Option<(&str, f32)> {
         self.routing
             .get(&handle)
-            .map(|routed| (routed.bus.clone(), routed.volume))
+            .map(|routed| (routed.bus.as_str(), routed.volume))
     }
 
     /// The gain a live handle's sink is at: its own volume through its bus
@@ -874,6 +874,7 @@ pub(crate) fn play_node(eng: &Engine, entity: Entity, crossfade: bool) -> Result
         .world()
         .get::<&Sound>(entity)
         .ok()
+        // copy: the world borrow ends before the scene is read again.
         .map(|held| (*held).clone())
         .ok_or_else(|| anyhow!("this node has no `sound` component to play"))?;
     if sound.file.trim().is_empty() {

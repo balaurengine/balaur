@@ -32,6 +32,7 @@ pub(crate) fn held<C: Beside + Clone>(world: &World, entity: Entity, main: &C::M
     if C::reads(main) {
         world
             .get::<&C>(entity)
+            // copy: the caller keeps it past the world borrow.
             .map(|held| (*held).clone())
             .unwrap_or_default()
     } else {
@@ -140,12 +141,12 @@ fn restore_rows<C: Component>(eng: &Engine, rows: Vec<(NodeKey, toml::Value)>) {
 }
 
 /// The rows a frame keeps of every component in `list`, by name.
-pub(crate) type Frame = Vec<(String, Vec<(NodeKey, toml::Value)>)>;
+pub(crate) type Frame = Vec<(std::borrow::Cow<'static, str>, Vec<(NodeKey, toml::Value)>)>;
 
 /// Every component of `list` as a frame keeps it.
 pub(crate) fn save(eng: &Engine, world: &World, list: &[Carried]) -> Frame {
     list.iter()
-        .map(|carried| (carried.name.to_owned(), (carried.save)(eng, world)))
+        .map(|carried| (carried.name.into(), (carried.save)(eng, world)))
         .filter(|(_, rows)| !rows.is_empty())
         .collect()
 }

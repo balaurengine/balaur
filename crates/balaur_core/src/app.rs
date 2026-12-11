@@ -891,10 +891,12 @@ impl App {
                 refused.join(", ")
             );
         }
-        let tags = self.engine.resource::<crate::tags::Tags>().borrow().clone();
         // Before the scene: its step is what the first tick takes.
         self.apply_time_settings();
-        let manifest = ProjectManifest::parse_for(&manifest_src, &tags)?;
+        let manifest = ProjectManifest::parse_for(
+            &manifest_src,
+            &self.engine.resource::<crate::tags::Tags>().borrow(),
+        )?;
         let main_scene = self.main_scene.as_ref().unwrap_or(&manifest.main_scene);
         let main_scene = main_scene.clone();
         let scene_src = if let Some(pack) = &self.pack {
@@ -916,7 +918,7 @@ impl App {
             self.engine.insert_resource(manifest.clone());
         }
         self.engine
-            .insert_resource(project::ManifestSource(manifest_src.clone()));
+            .insert_resource(project::ManifestSource(manifest_src));
         let root = self.engine.root();
         project::instantiate_main_scene(&self.engine, &main_scene, &scene_src, root)?;
         // A script's first frame reads world poses as of the last sync, and a

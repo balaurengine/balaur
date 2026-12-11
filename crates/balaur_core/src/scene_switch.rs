@@ -96,6 +96,7 @@ pub fn current(eng: &Engine, under: Option<Entity>) -> Option<Built> {
 #[must_use]
 pub fn all(eng: &Engine) -> Vec<Built> {
     eng.try_resource::<Scenes>()
+        // copy: the caller keeps them past the borrow.
         .map(|scenes| scenes.borrow().0.clone())
         .unwrap_or_default()
 }
@@ -225,6 +226,7 @@ fn switch_now(eng: &Engine, scene: &str, under: Entity) -> Result<()> {
 fn children_of(eng: &Engine, under: Entity) -> Vec<Entity> {
     eng.world()
         .get::<&Children>(under)
+        // copy: the world's borrow ends before the walk.
         .map(|c| c.0.clone())
         .unwrap_or_default()
 }

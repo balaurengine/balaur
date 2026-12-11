@@ -122,33 +122,38 @@ fn upload_mesh(
     // The geometry the skinning material draws from, kept before the skin is
     // moved into the slot. Nothing to skin with no triangles, and an empty
     // vertex buffer is one wgpu refuses to create.
-    let geometry = data
-        .skin
-        .as_ref()
-        .filter(|_| !coords.is_empty() && !faces.is_empty())
-        .map(|skin| crate::skinned_3d::SkinnedMesh3d {
-            positions: coords.clone(),
-            normals: normals
-                .clone()
-                .unwrap_or_else(|| GpuMesh3d::compute_normals_array(&coords, &faces)),
-            uvs: uvs.clone().unwrap_or_default(),
-            joints: skin.joints.clone(),
-            weights: skin.weights.clone(),
-            indices: faces.clone(),
-        });
+    let geometry = match &data.skin {
+        Some(skin) if !coords.is_empty() && !faces.is_empty() => {
+            Some(crate::skinned_3d::SkinnedMesh3d {
+                positions: coords.clone(),
+                normals: normals
+                    .clone()
+                    .unwrap_or_else(|| GpuMesh3d::compute_normals_array(&coords, &faces)),
+                uvs: uvs.clone().unwrap_or_default(),
+                joints: skin.joints.clone(),
+                weights: skin.weights.clone(),
+                indices: faces.clone(),
+            })
+        }
+        _ => None,
+    };
     let lods = crate::lods::Lods::of(&app.engine, &data, &faces);
     // The shapes and the colours before the skin is moved out of the data.
     let morphs = crate::morph::targets_of(&data);
     let colors = data.colors.clone();
-    let skin = data.skin.map(|skin| MeshSkinSlot {
-        positions: coords.clone(),
-        normals: normals.clone(),
-        joints: skin.joints,
-        weights: skin.weights,
-        bones: skin.bones,
-        inverse_bind: skin.inverse_bind,
-        skeleton: renderable.skeleton.clone(),
-    });
+    // copy: the slot reskins from its own rest pose while the GPU mesh takes `coords`.
+    let skin = match data.skin {
+        Some(skin) => Some(MeshSkinSlot {
+            positions: coords.clone(),
+            normals: normals.clone(),
+            joints: skin.joints,
+            weights: skin.weights,
+            bones: skin.bones,
+            inverse_bind: skin.inverse_bind,
+            skeleton: renderable.skeleton.clone(),
+        }),
+        None => None,
+    };
     // A skinned mesh is rewritten every frame, and so is one a solver owns;
     // a rigid one is uploaded once.
     let mut gpu = GpuMesh3d::new(coords, faces, normals, uvs, skin.is_some() || solved);

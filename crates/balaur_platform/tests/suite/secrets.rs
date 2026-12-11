@@ -41,7 +41,7 @@ fn call(
     let held = declared.borrow();
     match held.modules["secrets"][name].call.as_ref().unwrap() {
         Call::Raw(func) => func(&app.engine, args),
-        Call::Typed(func) => func(&app.engine, &Values(args)),
+        Call::Typed(func) => func(&app.engine, &mut Values(args)),
     }
 }
 

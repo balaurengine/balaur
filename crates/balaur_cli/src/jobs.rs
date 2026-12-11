@@ -59,7 +59,10 @@ where
     let reports: Vec<Value> = {
         let state = eng.resource::<S>();
         let mut state = state.borrow_mut();
-        let reports = state.as_mut().io.drain();
+        let reports = state
+            .as_mut()
+            .io
+            .drain(balaur_core::replay::is_recording(eng));
         reports.iter().map(Reported::value).collect()
     };
     for report in reports {

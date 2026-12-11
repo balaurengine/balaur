@@ -474,6 +474,7 @@ ANY_ALLOWED = {
     "rollback::input": ("(int) -> any", CALLERS_OWN),
     "scene::component_properties": ("(str, any) -> any", BY_NAME),
     "scene::component_schema": ("(str) -> any", SPEC),
+    "scene::instantiate": ("(any, Node?, scene::InstantiateOptions?)", "a scene: its path, or its table as `toml::parse` gives it"),
     "scene::set_variable": ("(str, any)", BY_NAME),
     "scene::variable": ("(str) -> any", BY_NAME),
     "script::exports": ("(str) -> any", SPEC),

@@ -109,6 +109,7 @@ pub fn input(eng: &Engine, player: PlayerId) -> Option<Input> {
         .0
         .iter()
         .find(|(id, _)| *id == player)
+        // copy: the caller keeps it past the borrow.
         .map(|(_, value)| value.clone())
 }
 

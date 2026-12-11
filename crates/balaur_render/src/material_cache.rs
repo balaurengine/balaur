@@ -167,7 +167,7 @@ macro_rules! define {
                         // Registered, not just attached: kiss3d calls
                         // `begin_frame` only over the manager's own materials.
                         <$Manager>::get_global_manager(|manager| {
-                            manager.add(shared.clone(), &manager_name(reference));
+                            manager.add(std::rc::Rc::clone(&shared), &manager_name(reference));
                         });
                         shared
                     });

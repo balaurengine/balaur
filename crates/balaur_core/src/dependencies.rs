@@ -462,6 +462,7 @@ pub fn strings_at(document: &toml::Table, table: &str, key: &str) -> Vec<String>
 #[must_use]
 pub fn installed(eng: &Engine) -> Vec<Rc<Installed>> {
     eng.try_resource::<Installs>()
+        // copy: handles, so the borrow can end.
         .map(|installs| installs.borrow().0.clone())
         .unwrap_or_default()
 }
@@ -499,6 +500,7 @@ pub(crate) fn root_under(eng: &Engine, read_from: &Path, path: &str) -> Option<P
         .0
         .iter()
         .find(|dep| dep.alias == alias && dep.game == read_from)
+        // copy: the root outlives the borrow of the installs.
         .map(|dep| dep.root.clone())
 }
 
@@ -514,6 +516,7 @@ pub(crate) fn spelling(eng: &Engine, root: &Path) -> PathBuf {
             .0
             .iter()
             .find(|dep| dep.root == root)
+            // copy: they outlive the borrow of the installs.
             .map(|dep| (dep.game.clone(), dep.alias.clone()))
     });
     match (found, project) {

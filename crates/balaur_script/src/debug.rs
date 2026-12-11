@@ -95,14 +95,16 @@ impl Pause {
             .frames
             .iter()
             .map(|f| {
+                // copy: the caller may keep the pause it reads.
+                let frame = f.clone();
                 Value::Map(vec![
-                    ("function".into(), Value::Str(f.function.clone())),
-                    (PATH.into(), Value::Str(f.path.clone())),
+                    ("function".into(), Value::Str(frame.function)),
+                    (PATH.into(), Value::Str(frame.path)),
                     (
                         keys::LINE.into(),
-                        Value::Int(i64::try_from(f.line).unwrap_or(i64::MAX)),
+                        Value::Int(i64::try_from(frame.line).unwrap_or(i64::MAX)),
                     ),
-                    ("locals".into(), Value::Map(f.locals.clone())),
+                    ("locals".into(), Value::Map(frame.locals)),
                 ])
             })
             .collect();

@@ -302,6 +302,7 @@ impl Debugger {
                         .iter()
                         .map(|v| {
                             (
+                                // copy: the frames outlive the paused module.
                                 v.name.clone(),
                                 read_value(meta, m, &v.ty, (f.at + v.offset) as usize),
                             )
@@ -315,6 +316,7 @@ impl Debugger {
                     .unwrap_or_default();
                 Frame {
                     func,
+                    // copy: the frames outlive the paused module.
                     file: file.clone(),
                     line: probe.map_or(0, |p| p.line),
                     locals,

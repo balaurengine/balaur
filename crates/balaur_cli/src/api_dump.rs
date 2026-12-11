@@ -47,6 +47,7 @@ fn component_events(
                 .borrow()
                 .iter()
                 .filter(|(_, def)| !def.events.is_empty())
+                // copy: the registry borrow ends before serializing.
                 .map(|(name, def)| (name.to_string(), def.events.to_vec()))
                 .collect()
         })
@@ -124,6 +125,7 @@ pub(crate) fn api_value() -> Result<serde_json::Value> {
             registry
                 .borrow()
                 .iter()
+                // copy: the registry borrow ends before serializing.
                 .map(|(name, def)| (name.to_string(), def.tags.to_vec()))
                 .collect()
         })
@@ -153,6 +155,7 @@ pub(crate) fn api_value() -> Result<serde_json::Value> {
                         described["order"] =
                             serde_json::to_value(schema.order()).unwrap_or_default();
                     }
+                    // copy: the registry borrow ends before serializing.
                     (name.clone(), described)
                 })
                 .collect()
@@ -192,6 +195,7 @@ fn bs_api(api: &balaur::script_bs::HostApi) -> serde_json::Value {
         .iter()
         .map(|f| {
             let row = serde_json::json!({"signature": f.text(), "least": f.least()});
+            // copy: a JSON object owns its keys.
             (f.key.clone(), row)
         })
         .collect();
@@ -206,6 +210,7 @@ fn bs_api(api: &balaur::script_bs::HostApi) -> serde_json::Value {
                 Literal::Str(t) => serde_json::json!(t),
                 Literal::Vec2(values) => serde_json::json!(values),
             };
+            // copy: a JSON object owns its keys.
             (k.clone(), v)
         })
         .collect();
@@ -215,8 +220,10 @@ fn bs_api(api: &balaur::script_bs::HostApi) -> serde_json::Value {
         .map(|(k, fields)| {
             let fields: serde_json::Map<String, serde_json::Value> = fields
                 .iter()
+                // copy: a JSON object owns its keys.
                 .map(|(n, t)| (n.clone(), serde_json::json!(t.to_string())))
                 .collect();
+            // copy: a JSON object owns its keys.
             (k.clone(), serde_json::Value::Object(fields))
         })
         .collect();

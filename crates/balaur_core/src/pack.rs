@@ -130,6 +130,7 @@ impl Documents {
     /// Keep the paths of what `pack` holds, for a run from one.
     pub(crate) fn note(eng: &crate::engine::Engine, pack: Option<&Pack>) {
         if let Some(pack) = pack {
+            // copy: the resource outlives the pack.
             eng.insert_resource(Self(pack.scenes.keys().cloned().collect()));
         }
     }
@@ -150,9 +151,12 @@ impl Pack {
         out.extend(
             self.scenes
                 .iter()
+                // copy: a virtual filesystem owns what it is seeded with.
                 .map(|(k, v)| (k.clone(), v.clone().into_bytes())),
         );
+        // copy: a virtual filesystem owns what it is seeded with.
         out.extend(self.scripts.iter().map(|(k, v)| (k.clone(), v.clone())));
+        // copy: a virtual filesystem owns what it is seeded with.
         out.extend(self.assets.iter().map(|(k, v)| (k.clone(), v.clone())));
         out.extend(
             self.mapped

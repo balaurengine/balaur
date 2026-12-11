@@ -368,16 +368,21 @@ pub fn report_with(pack: &Pack, keep: &[String]) -> PackReport {
             .then_with(|| a.extension.cmp(&b.extension))
     });
 
-    let mut largest: Vec<EntryReport> = pack
+    let mut sized: Vec<(&String, usize)> = pack
         .assets
         .iter()
-        .map(|(key, value)| EntryReport {
+        .map(|(key, value)| (key, value.len()))
+        .collect();
+    sized.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(b.0)));
+    sized.truncate(LARGEST_ENTRIES);
+    let largest: Vec<EntryReport> = sized
+        .into_iter()
+        .map(|(key, bytes)| EntryReport {
+            // copy: the report outlives the pack.
             key: key.clone(),
-            bytes: value.len(),
+            bytes,
         })
         .collect();
-    largest.sort_by(|a, b| b.bytes.cmp(&a.bytes).then_with(|| a.key.cmp(&b.key)));
-    largest.truncate(LARGEST_ENTRIES);
 
     let unreferenced = unreferenced(pack, keep);
     let unreferenced_bytes = unreferenced
@@ -442,35 +447,38 @@ pub fn split(pack: &mut Pack, later: &[String], file: &str) -> Option<Pack> {
             .iter()
             .any(|pattern| balaur_core::ignore::glob_matches(pattern, key))
     };
-    let (waits, now): (BTreeMap<_, _>, BTreeMap<_, _>) =
-        pack.scenes.iter().partition(|(key, _)| is_later(key));
+    // The views hold the pack's own parts, handed back after each walk.
+    let (waits, now): (BTreeMap<_, _>, BTreeMap<_, _>) = std::mem::take(&mut pack.scenes)
+        .into_iter()
+        .partition(|(key, _)| is_later(key));
     // The walk reads an asset only for a bitmap font's pages.
     let fonts = pack
         .assets
         .iter()
         .filter(|(key, _)| extension_of(key) == words::FNT)
+        // copy: the font pages stay in the pack too.
         .map(|(k, v)| (k.clone(), v.clone()))
         .collect();
     let mut head_view = Pack {
-        manifest: pack.manifest.clone(),
-        scenes: now
-            .into_iter()
-            .map(|(k, v)| (k.clone(), v.clone()))
-            .collect(),
-        scripts: pack.scripts.clone(),
+        manifest: std::mem::take(&mut pack.manifest),
+        scenes: now,
+        scripts: std::mem::take(&mut pack.scripts),
         assets: fonts,
-        script_paths: pack.script_paths.clone(),
+        script_paths: std::mem::take(&mut pack.script_paths),
         ..Pack::default()
     };
     let head = references(&head_view);
-    head_view.scenes = waits
-        .iter()
-        .map(|(k, v)| ((*k).clone(), (*v).clone()))
-        .collect();
-    head_view.scripts.clear();
-    head_view.script_paths.clear();
-    head_view.manifest.clear();
+    pack.manifest = std::mem::take(&mut head_view.manifest);
+    pack.scripts = std::mem::take(&mut head_view.scripts);
+    pack.script_paths = std::mem::take(&mut head_view.script_paths);
+    pack.scenes = std::mem::replace(&mut head_view.scenes, waits);
     let tail_named = references(&head_view);
+    let mut waited = BTreeSet::new();
+    for (key, text) in head_view.scenes {
+        // copy: the note and the pack each keep the name.
+        waited.insert(key.clone());
+        pack.scenes.insert(key, text);
+    }
     let moved: Vec<String> = pack
         .assets
         .keys()
@@ -492,7 +500,7 @@ pub fn split(pack: &mut Pack, later: &[String], file: &str) -> Option<Pack> {
     }
     let note = balaur_core::pack_tail::Tail {
         file: file.to_string(),
-        waits: waits.keys().map(|key| (*key).clone()).collect(),
+        waits: waited,
     };
     pack.assets
         .insert(balaur_core::pack_tail::TAIL.into(), note.written());

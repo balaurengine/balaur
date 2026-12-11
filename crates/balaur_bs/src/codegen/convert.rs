@@ -89,6 +89,7 @@ fn struct_from(struct_name: &str, fields: &[(String, Ty)]) -> Block {
         struct_name.to_string(),
         fields
             .iter()
+            // copy: the generated tree owns its names.
             .map(|(name, _)| (name.clone(), index(var(CELL), text(name))))
             .collect(),
     ));
@@ -100,6 +101,7 @@ fn struct_from(struct_name: &str, fields: &[(String, Ty)]) -> Block {
         fields
             .iter()
             .zip(0i64..)
+            // copy: the generated tree owns its names.
             .map(|((name, _), at)| (name.clone(), index(var(CELL), expr(ExprKind::Int(at)))))
             .collect(),
     ));

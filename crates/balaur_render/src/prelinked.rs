@@ -260,6 +260,7 @@ fn write(table: &BTreeMap<u64, Linked>) -> String {
         .map(|(key, linked)| {
             let mut row = toml::map::Map::new();
             row.insert(KEY.into(), toml::Value::String(format!("{key:016x}")));
+            // copy: the TOML document owns its strings.
             row.insert(WGSL.into(), toml::Value::String(linked.wgsl.clone()));
             row.insert(PROBES.into(), toml::Value::Boolean(linked.probes));
             let fields = linked
@@ -267,6 +268,7 @@ fn write(table: &BTreeMap<u64, Linked>) -> String {
                 .iter()
                 .map(|f| {
                     toml::Value::Array(vec![
+                        // copy: the TOML document owns its strings.
                         toml::Value::String(f.name.clone()),
                         toml::Value::String(f.ty.name().into()),
                         toml::Value::Integer(i64::try_from(f.offset).unwrap_or(i64::MAX)),

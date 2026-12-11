@@ -320,10 +320,11 @@ pub fn library() -> Vec<LibraryModule> {
                         .docs
                         .iter()
                         .find(|(key, _)| *key == func.name)
+                        // copy: the library is shared; the listing keeps its own.
                         .map(|(_, doc)| doc.clone())
                         .unwrap_or_default(),
                     signature: HostSignature {
-                        params: func.params.iter().map(|param| param.ty.clone()).collect(),
+                        params: func.params.into_iter().map(|param| param.ty).collect(),
                         ret: func.ret,
                         key: func.name,
                         is_async: false,
@@ -333,7 +334,9 @@ pub fn library() -> Vec<LibraryModule> {
                 })
                 .collect();
             LibraryModule {
+                // copy: the library is shared; the listing keeps its own.
                 name: module.clone(),
+                // copy: the library is shared; the listing keeps its own.
                 doc: doc.clone(),
                 functions,
             }
@@ -601,7 +604,9 @@ fn host_structs(host: &HostApi, prog: &ast::Program) -> Vec<(String, Vec<ast::Fi
             let fields = fields
                 .iter()
                 .map(|(name, ty)| ast::Field {
+                    // copy: the program owns its fields; the host keeps its own.
                     name: name.clone(),
+                    // copy: the program owns its fields; the host keeps its own.
                     ty: ty.clone(),
                     public: true,
                     internal: false,
@@ -611,6 +616,7 @@ fn host_structs(host: &HostApi, prog: &ast::Program) -> Vec<(String, Vec<ast::Fi
                     doc: String::new(),
                 })
                 .collect();
+            // copy: the program owns its fields; the host keeps its own.
             (n.clone(), fields)
         })
         .collect()

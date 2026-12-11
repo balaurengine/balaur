@@ -222,7 +222,7 @@ fn firebase_messaging_without_its_google_services_file_is_refused() {
     assert!(refusal(push.clone()).contains("google_services is not set"));
     let missing = AndroidConfig {
         google_services: "google-services.json".into(),
-        ..push.clone()
+        ..push
     };
     assert!(refusal(missing.clone()).contains("does not read"));
     std::fs::write(
@@ -233,7 +233,7 @@ fn firebase_messaging_without_its_google_services_file_is_refused() {
                "api_key": [ { "current_key": "k" } ] } ] }"#,
     )
     .unwrap();
-    assert!(refusal(missing.clone()).contains("no app for application_id \"com.studio.tide\""));
+    assert!(refusal(missing).contains("no app for application_id \"com.studio.tide\""));
     let stray = AndroidConfig {
         google_services: "google-services.json".into(),
         project: dir.path().to_path_buf(),

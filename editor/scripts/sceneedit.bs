@@ -296,7 +296,7 @@ pub fn spawn(state: &mut editor::State, parent: Node, name: str, entry: any) -> 
     if assets != nil {
         document[project_fields::ASSETS] = assets;
     }
-    scene::instantiate(toml::encode(document), parent, scene::InstantiateOptions { scripts: false, root: state.game_root });
+    scene::instantiate(document, parent, scene::InstantiateOptions { scripts: false, root: state.game_root });
     let made = if parent.is_valid() { parent.children() } else { [] };
     if made.len() == 0 {
         log::warn("sceneedit: '{unique}' made no node under its parent");
@@ -540,7 +540,7 @@ pub fn undo_change(state: &mut editor::State, change: any) {
         if assets != nil {
             document[project_fields::ASSETS] = assets;
         }
-        scene::instantiate(toml::encode(document), parent, scene::InstantiateOptions { scripts: false, root: state.game_root });
+        scene::instantiate(document, parent, scene::InstantiateOptions { scripts: false, root: state.game_root });
         let made = if parent.is_valid() { parent.children() } else { [] };
         if made.len() == 0 {
             log::warn("sceneedit: an undone removal made no node again");

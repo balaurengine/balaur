@@ -250,7 +250,7 @@ pub struct WidgetFields {
     /// What a `dropdown` offers; `text` is the one chosen.
     pub options: Vec<SmolStr>,
     /// The rows a `list`, `tree` or `table` holds.
-    pub(crate) items: Vec<crate::widget::properties::Item>,
+    pub(crate) items: std::sync::Arc<[crate::widget::properties::Item]>,
     /// The keys of the rows a `list`, `tree` or `table` holding many has
     /// picked. `text` is the key of the last row clicked, which is where a
     /// shift range measures from.

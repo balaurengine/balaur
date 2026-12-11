@@ -506,7 +506,7 @@ fn queue(eng: &Engine, name: &str, from: Option<Entity>, payload: Value) {
 /// any other runs the `emitted:<name>` rows. Observers run first, then rows,
 /// then the hook, as they do for a pointer event, so each sees the world the
 /// one before left.
-pub fn announce(eng: &Engine, entity: Entity, name: &str, payload: Value) {
+pub fn announce(eng: &Engine, entity: Entity, name: &str, mut payload: Value) {
     observers::run(eng, entity, name, &payload);
     let cause = recording(eng)
         .then(|| eng.resource::<EventState>().borrow().delivering.clone())
@@ -543,7 +543,13 @@ pub fn announce(eng: &Engine, entity: Entity, name: &str, payload: Value) {
                 how::HOOK,
                 cause.as_ref(),
             );
-            host.call_on(node, &hook, &[payload.clone(), Value::Node(node.0)]);
+            // Lent to the hook and taken back: the queue below still carries it.
+            let mut args = [
+                std::mem::replace(&mut payload, Value::Nil),
+                Value::Node(node.0),
+            ];
+            host.call_on(node, &hook, &args);
+            payload = std::mem::replace(&mut args[0], Value::Nil);
         }
     }
     // A bare engine, with no event system installed, has nobody to queue for.
@@ -579,25 +585,29 @@ fn row_event(name: &str) -> String {
 #[must_use]
 pub fn delivered(eng: &Engine, name: &str) -> Vec<Value> {
     let state = eng.resource::<EventState>();
-    let found = state.borrow().delivered.get(name).cloned();
-    found
-        .unwrap_or_default()
-        .into_iter()
-        .map(|(_, payload)| payload)
-        .collect()
+    let state = state.borrow();
+    state.delivered.get(name).map_or_else(Vec::new, |found| {
+        found
+            .iter()
+            // copy: the caller keeps the payloads past the next pump.
+            .map(|(_, payload)| payload.clone())
+            .collect()
+    })
 }
 
 /// What the last pump delivered under `name` from `from`, in emission order.
 #[must_use]
 pub fn delivered_from(eng: &Engine, from: Entity, name: &str) -> Vec<Value> {
     let state = eng.resource::<EventState>();
-    let found = state.borrow().delivered.get(name).cloned();
-    found
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|(emitter, _)| *emitter == Some(from))
-        .map(|(_, payload)| payload)
-        .collect()
+    let state = state.borrow();
+    state.delivered.get(name).map_or_else(Vec::new, |found| {
+        found
+            .iter()
+            .filter(|(emitter, _)| *emitter == Some(from))
+            // copy: the caller keeps the payloads past the next pump.
+            .map(|(_, payload)| payload.clone())
+            .collect()
+    })
 }
 
 /// Deliver everything queued, then hold it for `delivered` until the next pump.
@@ -768,7 +778,7 @@ pub(crate) fn pump_system(eng: &Engine, _dt: f32) {
         Queued {
             name,
             from,
-            payload,
+            mut payload,
             announced,
             scoped,
             cause,
@@ -787,7 +797,8 @@ pub(crate) fn pump_system(eng: &Engine, _dt: f32) {
         {
             // The payload, then who said it: nil for an event from no node.
             let source = from.map_or(Value::Nil, |from| Value::Node(crate::node_id_of(from).0));
-            let args = [payload.clone(), source];
+            // Lent to every listener and taken back for the tasks woken below.
+            let mut args = [std::mem::replace(&mut payload, Value::Nil), source];
             for entity in listeners {
                 record(
                     eng,
@@ -798,6 +809,7 @@ pub(crate) fn pump_system(eng: &Engine, _dt: f32) {
                 );
                 host.call_on(crate::node_id_of(entity), &method, &args);
             }
+            payload = std::mem::replace(&mut args[0], Value::Nil);
         }
         // Every task parked on this event resumes with it, once.
         let woken: Vec<u64> = if host.is_none() {

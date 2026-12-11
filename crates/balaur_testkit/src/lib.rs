@@ -107,8 +107,9 @@ pub fn run_until_within(
         // This thread's lines only: the shared ring holds other tests' errors,
         // some logged on purpose, and drops lines a boot floods it with.
         let heard = balaur_core::logbuf::heard();
-        let fresh: Vec<_> = heard.iter().skip(heard_at).cloned().collect();
-        heard_at = heard.len();
+        let total = heard.len();
+        let fresh: Vec<_> = heard.into_iter().skip(heard_at).collect();
+        heard_at = total;
         let errors: Vec<_> = fresh
             .iter()
             .filter(|e| e.level.eq_ignore_ascii_case("error"))

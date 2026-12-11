@@ -76,6 +76,7 @@ impl ScriptCompiler for BsHost {
     }
 
     fn api(&self) -> Vec<String> {
+        // copy: the caller keeps the names.
         self.inner.called.borrow().iter().cloned().collect()
     }
 }
@@ -87,7 +88,7 @@ impl ScriptHost<Engine> for BsHost {
 
     fn attach_with_props(&self, node: NodeId, path: &str, props: &[(String, Value)]) -> Result<()> {
         let file = self.file(path)?;
-        let mut init: Vec<(String, L)> = vec![];
+        let mut init: Vec<(&str, L)> = vec![];
         for (name, v) in props {
             match file.property_ty(name) {
                 Some(t) if links::class_of(&file, &t).is_some() && links::path_of(v).is_some() => {
@@ -95,7 +96,7 @@ impl ScriptHost<Engine> for BsHost {
                 }
                 Some(t) => {
                     let v = self.nodes_named(node, (path, name), v, &t);
-                    init.push((name.clone(), from_neutral(&v, &t, &*file.compiled.meta)));
+                    init.push((name.as_str(), from_neutral(&v, &t, &*file.compiled.meta)));
                 }
                 None => {
                     tracing::warn!("[{path}] a scene sets '{name}', which is no `pub` field");
@@ -103,13 +104,12 @@ impl ScriptHost<Engine> for BsHost {
             }
         }
         if file.field_ty(NODE_FIELD) == Some(Ty::Node) {
-            init.push((NODE_FIELD.into(), L::Node(node.0.cast_signed())));
+            init.push((NODE_FIELD, L::Node(node.0.cast_signed())));
         }
-        let init_ref: Vec<(&str, L)> = init.iter().map(|(n, v)| (n.as_str(), v.clone())).collect();
         let obj = file
             .either(
-                |rt| rt.in_unit(file.unit, |rt| rt.object(&file.ty, &init_ref)),
-                |re| re.object(file.unit, &file.ty, &init_ref),
+                |rt| rt.in_unit(file.unit, |rt| rt.object(&file.ty, &init)),
+                |re| re.object(file.unit, &file.ty, &init),
             )
             .map_err(|e| anyhow!("[{path}] {e}"))?;
         self.detach(node);
@@ -207,10 +207,11 @@ impl ScriptHost<Engine> for BsHost {
     }
 
     fn save_state(&self) -> Vec<(NodeId, Value)> {
+        // copy: handles, so no borrow is held while fields are read.
         let all: Vec<Rc<Instance>> = self.inner.instances.borrow().clone();
         let mut out = vec![];
         for inst in all {
-            let Some(file) = self.inner.files.borrow().get(&inst.path).cloned() else {
+            let Some(file) = self.inner.files.borrow().get(&inst.path).map(Rc::clone) else {
                 continue;
             };
             let fields = inst
@@ -359,7 +360,7 @@ impl ScriptHost<Engine> for BsHost {
         let obj = inst.obj.borrow();
         let obj = obj.as_ref()?;
         file.either(|rt| rt.get(obj, name), |re| re.get(obj, name))
-            .map(|v| to_neutral(&v))
+            .map(into_neutral)
     }
 
     fn call_all(&self, method: &str) {

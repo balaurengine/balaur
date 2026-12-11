@@ -231,8 +231,9 @@ fn install_file_info(m: &mut Module<Engine>) {
 fn install_bus_readers(m: &mut Module<Engine>) {
     m.function(BUSES, |eng: &Engine, ()| {
         bus::ensure_loaded(eng);
-        let names = eng.resource::<bus::Buses>().borrow().names();
-        Ok(Value::List(names.into_iter().map(Value::text).collect()))
+        let buses = eng.resource::<bus::Buses>();
+        let names = buses.borrow().names().map(Value::text).collect();
+        Ok(Value::List(names))
     })
     .effect(Effect::Reads);
     m.function(BUS_LIMIT, |eng: &Engine, name: String| {
@@ -427,7 +428,7 @@ mod tests {
             let held = declared.borrow();
             match held.modules["audio"]["bus_effects"].call.as_ref().unwrap() {
                 Call::Raw(func) => func(&app.engine, &args),
-                Call::Typed(func) => func(&app.engine, &Values(&args)),
+                Call::Typed(func) => func(&app.engine, &mut Values(&args)),
             }
             .expect("the call succeeds")
         };

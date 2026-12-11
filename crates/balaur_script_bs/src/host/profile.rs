@@ -22,11 +22,10 @@ impl BsHost {
             return;
         }
         inner.profiling.set(on);
-        let keys: Vec<String> = inner.files.borrow().keys().cloned().collect();
         let mut rebuild = inner.rebuild.borrow_mut();
-        for key in keys {
-            if !rebuild.contains(&key) {
-                rebuild.push(key);
+        for key in inner.files.borrow().keys() {
+            if !rebuild.contains(key) {
+                rebuild.push(key.clone());
             }
         }
     }
@@ -55,6 +54,7 @@ impl BsHost {
             .tally
             .borrow()
             .iter()
+            // copy: the caller keeps the rows; the tally goes on counting.
             .map(|(path, (calls, steps))| (path.clone(), *calls, *steps))
             .collect();
         out.sort_by(|a, b| b.2.cmp(&a.2).then_with(|| a.0.cmp(&b.0)));

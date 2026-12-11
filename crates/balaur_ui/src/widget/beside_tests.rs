@@ -117,17 +117,16 @@ fn a_container_is_built_without_the_scroll_rows_it_seldom_reads() {
 
 #[test]
 fn a_box_that_scrolls_reads_the_rows_defaults_until_its_node_states_them() {
-    use std::borrow::Cow;
     let asked = WidgetProperties {
         kind: crate::widget::properties::Kind::new(w::COLUMN),
         ..WidgetProperties::default()
     };
-    let bare = Widget::from(widget_of(&asked));
-    let read = crate::widget::scroll::rows_of(&bare);
-    assert!(
-        matches!(read, Cow::Owned(_)),
-        "a bare column is read as it is"
-    );
+    let scrolling = |mut widget: Widget| {
+        widget.layout.overflow = w::overflow::SCROLL.into();
+        crate::widget::scroll::fill_rows(&mut widget);
+        widget
+    };
+    let read = scrolling(Widget::from(widget_of(&asked)));
     assert!(
         read.axis == w::BOTH
             && read.egui.wheel_scroll
@@ -139,7 +138,12 @@ fn a_box_that_scrolls_reads_the_rows_defaults_until_its_node_states_them() {
         ..WidgetScroll::default()
     }
     .put(&mut stated);
-    let stated = Widget::from(stated);
-    let read = crate::widget::scroll::rows_of(&stated);
-    assert!(matches!(read, Cow::Borrowed(_)) && !read.egui.wheel_scroll);
+    let read = scrolling(Widget::from(stated));
+    assert!(!read.egui.wheel_scroll, "what the node stated stays");
+    let mut still = Widget::from(widget_of(&asked));
+    crate::widget::scroll::fill_rows(&mut still);
+    assert!(
+        still.axis.is_empty(),
+        "a box that does not scroll is read as it is"
+    );
 }

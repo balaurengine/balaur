@@ -76,6 +76,7 @@ pub(crate) fn lower(prog: &mut Program) -> Result<(), Error> {
     }
     let mut lowering = Lowering {
         enums: &enums,
+        // copy: the program is rewritten while these names are read.
         consts: prog.consts.iter().map(|(n, _)| n.clone()).collect(),
         made: 0,
     };
@@ -325,6 +326,7 @@ impl<'e> Lowering<'e> {
         let given = v
             .fields
             .iter()
+            // copy: the made value owns its field names.
             .map(|(f, _)| f.clone())
             .zip(std::mem::take(args));
         Ok(Some(make(decl, i, given.collect(), pos)))
@@ -703,6 +705,7 @@ fn arm_block(
                 .fields
                 .iter()
                 .find(|(f, _)| f == field)
+                // copy: the generated read owns its type.
                 .map(|(_, t)| t.clone());
             let read = at(
                 ExprKind::Field(

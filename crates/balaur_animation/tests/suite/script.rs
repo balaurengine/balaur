@@ -641,7 +641,7 @@ fn machine_hero(script: &str) -> (tempfile::TempDir, App, Entity) {
     let machine = balaur_core::assets::define_inline(
         &app.engine,
         balaur_animation::machine::MACHINE_ASSET_TYPE,
-        body,
+        &body,
     )
     .unwrap();
     let params = toml::Value::Table(toml::map::Map::from_iter([(

@@ -400,7 +400,7 @@ tracks = [ { property = "position", keys = [
 ] } ]"#,
     )
     .unwrap();
-    balaur_animation::add_clip(&app.engine, entity, "hurt", body).unwrap();
+    balaur_animation::add_clip(&app.engine, entity, "hurt", &body).unwrap();
 
     balaur_animation::play(&app.engine, entity, "hurt").unwrap();
     tick(&mut app, 61);
@@ -423,7 +423,7 @@ fn a_definition_that_is_not_a_clip_is_refused_where_it_was_written() {
         toml::from_str("length = 1.0\ntracks = [ { property = \"jiggle\" } ]").unwrap();
     let why = format!(
         "{:#}",
-        balaur_animation::add_clip(&app.engine, entity, "hurt", body).unwrap_err()
+        balaur_animation::add_clip(&app.engine, entity, "hurt", &body).unwrap_err()
     );
     assert!(why.contains("hurt"), "the message owes the name: {why}");
     assert!(why.contains("jiggle"), "unhelpful: {why}");

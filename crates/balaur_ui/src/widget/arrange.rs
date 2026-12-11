@@ -444,11 +444,11 @@ fn scroll_held(
 ) {
     let nodes = at.arena;
     let entity = nodes[index].entity;
-    let widget = crate::widget::scroll::rows_of(&nodes[index].widget);
+    let widget = &nodes[index].widget;
     let mut inner_ui = ui.new_child(egui::UiBuilder::new().max_rect(viewport));
     let ui = &mut inner_ui;
     hold_to(ui, viewport.size());
-    let area = area_of(ui, at.eng, entity, &widget, viewport.size());
+    let area = area_of(ui, at.eng, entity, widget, viewport.size());
     let shown = area.show(ui, |ui| {
         shift(
             &mut at.rects,
@@ -662,16 +662,17 @@ pub(crate) fn tabs(ui: &mut egui::Ui, at: &mut Painting<'_>, index: usize) {
         .map(|child| {
             let page = &at.arena[*child];
             let label = if page.widget.text.is_empty() {
-                page.name.clone()
+                &page.name
             } else {
-                page.widget.text.clone()
+                &page.widget.text
             };
             let name = if page.name.is_empty() {
-                label.clone()
+                label
             } else {
-                page.name.clone()
+                &page.name
             };
-            (*child, name, label)
+            // copy: handles.
+            (*child, name.clone(), label.clone())
         })
         .collect();
     let showing = pages

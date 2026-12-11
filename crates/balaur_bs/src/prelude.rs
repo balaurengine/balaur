@@ -31,7 +31,7 @@ const METHODS: [(&str, &[&str]); 2] = [
 /// The modules a script calls by name, `encoding::base64(..)`: each one's
 /// name and source. One may share its name with an engine module, as
 /// `random` does, and call that module's functions.
-const CALLED: [(&str, &str); 6] = [
+static CALLED: [(&str, &str); 6] = [
     (words::library::AUDIO, include_str!("prelude/audio.bs")),
     (
         words::library::ENCODING,
@@ -73,12 +73,10 @@ pub(crate) fn library() -> Rc<Library> {
                 docs: vec![],
                 modules: vec![],
             };
-            let called = CALLED.map(|(name, source)| (name, vec![source]));
-            for (name, sources) in METHODS
-                .map(|(name, sources)| (name, sources.to_vec()))
-                .into_iter()
-                .chain(called)
-            {
+            let called = CALLED
+                .iter()
+                .map(|(name, source)| (*name, std::slice::from_ref(source)));
+            for (name, sources) in METHODS.into_iter().chain(called) {
                 let source = sources.join("\n");
                 let mut parsed = crate::parse::parse(&source)
                     .unwrap_or_else(|error| panic!("the prelude's `{name}`: {error}"));
@@ -153,10 +151,7 @@ pub(crate) fn called() -> Vec<FnDecl> {
         .fns
         .iter()
         .filter(|func| func.public && func.owner.is_none() && is_called(&func.name))
-        .map(|func| FnDecl {
-            body: crate::ast::Block::default(),
-            ..func.clone()
-        })
+        .map(FnDecl::without_body)
         .collect()
 }
 
@@ -179,8 +174,10 @@ pub(crate) fn methods(ty: &str) -> Vec<(String, Vec<Ty>, Ty)> {
                 .params
                 .iter()
                 .skip(1)
+                // copy: the library is shared; the caller keeps its own.
                 .map(|param| param.ty.clone())
                 .collect();
+            // copy: the library is shared; the caller keeps its own.
             Some((name.to_string(), params, func.ret.clone()))
         })
         .collect()

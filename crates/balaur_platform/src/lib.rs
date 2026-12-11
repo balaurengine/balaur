@@ -757,10 +757,8 @@ fn without_backend(id: u64, call: &Call, report: &Sender<PlatformEvent>) {
     });
 }
 
-/// This tick's arrivals, as the neutral values the handlers received.
-///
-/// Scripts never read it; it exists so Rust code can observe what the store
-/// answered, and so a test has one place to look.
+/// This tick's arrivals, as the neutral values the handlers received: filled
+/// only once Rust code that watches the store, a test, has inserted it.
 #[derive(Default)]
 pub struct PlatformSnapshot {
     pub events: Vec<Value>,
@@ -808,8 +806,7 @@ pub fn backs_handed(eng: &Engine) -> u64 {
         .map_or(0, |state| state.borrow().backs)
 }
 
-/// Drain the backend's reports, record them in the frame's snapshot, then
-/// wake what awaits each, in arrival order throughout.
+/// Drain the backend's reports, then wake what awaits each, in arrival order throughout.
 fn pump_platform_system(eng: &Engine, _: f32) {
     let clock = balaur_core::rollback::clock(eng);
     let mut finished: Vec<(u64, Value)> = Vec::new();
@@ -817,9 +814,9 @@ fn pump_platform_system(eng: &Engine, _: f32) {
     let mut network = None;
     {
         let state = eng.resource::<PlatformState>();
-        let snapshot = eng.resource::<PlatformSnapshot>();
+        let watched = eng.try_resource::<PlatformSnapshot>();
+        let mut watched = watched.as_ref().map(|held| held.borrow_mut());
         let mut state = state.borrow_mut();
-        let mut snapshot = snapshot.borrow_mut();
         // A tick being re-run queues its writes again, so whatever this tick
         // or a later one left behind belongs to the run being replaced.
         state.pending.retain(|(tick, ..)| *tick < clock.tick);
@@ -840,8 +837,10 @@ fn pump_platform_system(eng: &Engine, _: f32) {
                 device.discard();
             }
         }
-        snapshot.events.clear();
-        for event in state.io.drain() {
+        if let Some(held) = watched.as_mut() {
+            held.events.clear();
+        }
+        for event in state.io.drain(balaur_core::replay::is_recording(eng)) {
             let request = event.request();
             // Who is playing, and whatever arrived unasked under request 0.
             let announcement = match &event {
@@ -889,7 +888,10 @@ fn pump_platform_system(eng: &Engine, _: f32) {
             {
                 kind.clone_from(answered);
             }
-            snapshot.events.push(value.clone());
+            if let Some(held) = watched.as_mut() {
+                // copy: a watcher keeps what each handler is handed.
+                held.events.push(value.clone());
+            }
             if announcement {
                 arrivals.push(value.clone());
             }
@@ -981,7 +983,6 @@ impl balaur_plugin::Plugin for PlatformPlugin {
 
     fn declare(&mut self, reg: &mut balaur_plugin::Registry<'_>) -> Result<()> {
         reg.insert_resource(PlatformState::default());
-        reg.insert_resource(PlatformSnapshot::default());
         let stand_ins = StandIns::from_env()?;
         stand_ins::hold(reg.engine(), &stand_ins)?;
         reg.insert_resource(stand_ins);

@@ -128,8 +128,10 @@ fn fits(widget: &Widget, width: f32, height: f32) -> bool {
 /// One widget as this pass sees it: what the scene authored, with any class
 /// table the screen answers to folded over it.
 fn for_classes(eng: &Engine, entity: Entity, widget: &Widget, classes: &[&str]) -> Widget {
-    crate::widget::schema::for_classes(eng, entity, widget, classes)
-        .unwrap_or_else(|| Widget::clone(widget))
+    let mut read = crate::widget::schema::for_classes(eng, entity, widget, classes)
+        .unwrap_or_else(|| Widget::clone(widget));
+    crate::widget::scroll::fill_rows(&mut read);
+    read
 }
 
 /// The theme in force at one node, folded down its ancestors.
@@ -209,6 +211,9 @@ thread_local! {
     /// than counted: one inspector row changing its number should re-read that
     /// row, not the ten thousand nodes around it.
     pub(crate) static DIRTY: RefCell<rustc_hash::FxHashSet<u64>> = RefCell::new(rustc_hash::FxHashSet::default());
+    /// The widgets the reader scrolled since the last pass: the one number a
+    /// scroll frame moves, read from the world onto the arena's copy in place.
+    static SCROLLED: RefCell<Vec<u64>> = const { RefCell::new(Vec::new()) };
     /// The tree's appearance revision last pass drew at: when it moves, a
     /// node was hidden or shown and every widget's visibility is re-read.
     static SEEN: std::cell::Cell<u64> = const { std::cell::Cell::new(u64::MAX) };
@@ -239,6 +244,12 @@ pub(crate) fn widget_changed(entity: Entity) {
     DIRTY.with(|d| {
         d.borrow_mut().insert(entity.to_bits().get());
     });
+}
+
+/// A widget the reader scrolled: its arena copy takes the offset next pass,
+/// with no re-read, no look dropped and nothing laid out again.
+pub(crate) fn widget_scrolled(entity: Entity) {
+    SCROLLED.with(|s| s.borrow_mut().push(entity.to_bits().get()));
 }
 
 /// Whether a widget was written since the last pass began, which owes one.
@@ -498,9 +509,16 @@ fn forest(
     roots: Vec<usize>,
     index_of: rustc_hash::FxHashMap<u64, usize>,
     classes: [&'static str; 3],
+    written: &rustc_hash::FxHashSet<u64>,
 ) -> Arena {
     crate::widget::screens::forget();
-    walk(eng, (arena, roots, index_of), classes, Scope::Whole)
+    walk(
+        eng,
+        (arena, roots, index_of),
+        classes,
+        Scope::Whole,
+        Some(written),
+    )
 }
 
 /// One widget's subtree with the widgets above it, between passes: an arena
@@ -519,7 +537,7 @@ pub(crate) fn under(eng: &Engine, top: Entity) -> Option<(Vec<Placed>, usize)> {
     }
     let scope = Scope::Under { top, above: &above };
     let empty = (Vec::new(), Vec::new(), rustc_hash::FxHashMap::default());
-    let (mut placed, _, index_of) = walk(eng, empty, pass_classes(), scope);
+    let (mut placed, _, index_of) = walk(eng, empty, pass_classes(), scope, None);
     let index = *index_of.get(&top.to_bits().get())?;
     let world = eng.world();
     let shown_below = |mut at: Entity| {
@@ -549,9 +567,21 @@ fn walk(
     (mut arena, mut roots, mut index_of): Arena,
     classes: [&'static str; 3],
     scope: Scope<'_>,
+    written: Option<&rustc_hash::FxHashSet<u64>>,
 ) -> Arena {
     use balaur_core::scene::Children;
     let world = eng.world();
+    // A widget nobody wrote since last pass is moved over, not read again:
+    // a node added or freed anywhere walks the whole forest.
+    let mut last: rustc_hash::FxHashMap<u64, Placed> = rustc_hash::FxHashMap::default();
+    if written.is_some() {
+        last.reserve(arena.len());
+        last.extend(
+            arena
+                .drain(..)
+                .map(|placed| (placed.entity.to_bits().get(), placed)),
+        );
+    }
     // Refilled, not rebuilt: last pass's buffers hold room for about as many
     // nodes as this one has, so the walk pushes without growing.
     arena.clear();
@@ -585,7 +615,19 @@ fn walk(
             let own = crate::widget::screens::classes(eng, &arena, screen, classes);
             let words = passed.with(own);
             next_above = passed;
-            let widget = for_classes(eng, entity, &widget, &words.list());
+            let bits = entity.to_bits().get();
+            let kept = last.remove(&bits).filter(|held| {
+                held.words == words
+                    && held.project == project
+                    && written.is_some_and(|written| !written.contains(&bits))
+            });
+            let (widget, look) = match kept {
+                Some(held) => (held.widget, held.look),
+                None => (
+                    for_classes(eng, entity, &widget, &words.list()),
+                    RefCell::default(),
+                ),
+            };
             let name = world
                 .get::<&balaur_core::scene::Name>(entity)
                 .map_or_else(|_| SmolStr::default(), |n| SmolStr::new(&n.0));
@@ -609,7 +651,7 @@ fn walk(
                 draws_itself: draws_itself(&widget),
                 widget,
                 children: Vec::new(),
-                look: RefCell::default(),
+                look,
                 alpha: 1.0,
                 project,
                 screen,
@@ -675,11 +717,20 @@ pub(crate) fn begin(eng: &Engine, stamp: (u64, u64)) -> Begun {
                     touched = patched;
                     (arena, roots, index_of)
                 }
-                None => forest(eng, arena, roots, index_of, classes),
+                None => forest(eng, arena, roots, index_of, classes, &written),
             }
         }
-        Err((arena, roots, index_of)) => forest(eng, arena, roots, index_of, classes),
+        Err((arena, roots, index_of)) => forest(eng, arena, roots, index_of, classes, &written),
     };
+    for bits in SCROLLED.with(|s| std::mem::take(&mut *s.borrow_mut())) {
+        let world = eng.world();
+        if let Some(&index) = index_of.get(&bits)
+            && let Ok(held) = world.get::<&Widget>(placed[index].entity)
+        {
+            let offset = held.egui.scroll_offset;
+            std::sync::Arc::make_mut(&mut placed[index].widget.egui).scroll_offset = offset;
+        }
+    }
     shown_by_tree(eng, &mut placed, fresh, &mut touched);
     // A font named before its file was there is asked for again when the
     // assets move; a look holds the answer it got.

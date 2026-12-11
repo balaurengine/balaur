@@ -42,7 +42,7 @@ pub(crate) fn table(
     let placed = &nodes[index];
     let (entity, widget) = (placed.entity, &placed.widget);
     let want = solved_of(widget, &at.style(index), at.assigned);
-    let items = widget.items.as_slice();
+    let items = &*widget.items;
     let (heads, first) = header(widget, items);
     // The order the rows are drawn in, which is the order given unless a
     // column was named to sort by, or the whole of it was turned round.
@@ -255,7 +255,10 @@ fn ordered(widget: &Widget, items: &[Item], heads: &[String], first: usize) -> V
 fn compare(a: &str, b: &str) -> std::cmp::Ordering {
     match (leading(a), leading(b)) {
         (Some(a), Some(b)) => a.partial_cmp(&b).unwrap_or(std::cmp::Ordering::Equal),
-        _ => a.to_lowercase().cmp(&b.to_lowercase()),
+        _ => a
+            .chars()
+            .flat_map(char::to_lowercase)
+            .cmp(b.chars().flat_map(char::to_lowercase)),
     }
 }
 

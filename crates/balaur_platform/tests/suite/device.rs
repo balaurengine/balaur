@@ -84,6 +84,7 @@ impl DeviceBackend for Canned {
 fn app() -> App {
     let mut app = App::new(AppConfig::bare(".")).unwrap();
     balaur_plugin::load(&mut app, &mut PlatformPlugin).unwrap();
+    app.engine.insert_resource(PlatformSnapshot::default());
     app
 }
 
@@ -454,6 +455,15 @@ fn a_monkeys_run_answers_the_photo_picker_as_shut_without_asking_the_os() {
 #[test]
 fn a_recorded_share_and_tap_replay_with_no_os_behind_them() {
     let (mut recorded, asked) = app_with_os();
+    // An arrival is kept for capture only while a recording is open.
+    replay::start_recording(
+        &recorded.engine,
+        &std::env::temp_dir().join(format!("balaur-device455-{}.replay", std::process::id())),
+        "fixture",
+        "",
+        false,
+    )
+    .unwrap();
     start(
         &recorded,
         1,
@@ -541,6 +551,15 @@ fn the_link_shims_arrival_reaches_a_listener_as_the_map_it_wrote() {
 #[test]
 fn a_recorded_launch_link_and_running_link_replay_with_no_os_behind_them() {
     let (mut recorded, asked) = app_with_os();
+    // An arrival is kept for capture only while a recording is open.
+    replay::start_recording(
+        &recorded.engine,
+        &std::env::temp_dir().join(format!("balaur-device542-{}.replay", std::process::id())),
+        "fixture",
+        "",
+        false,
+    )
+    .unwrap();
     let mut frames = Vec::new();
     for url in ["game://launch", "game://running"] {
         asked
@@ -732,6 +751,15 @@ fn the_push_shims_arrivals_reach_a_listener_as_the_maps_it_wrote() {
 #[test]
 fn a_recorded_push_session_replays_with_no_os_behind_it() {
     let (mut recorded, asked) = app_with_os();
+    // An arrival is kept for capture only while a recording is open.
+    replay::start_recording(
+        &recorded.engine,
+        &std::env::temp_dir().join(format!("balaur-device733-{}.replay", std::process::id())),
+        "fixture",
+        "",
+        false,
+    )
+    .unwrap();
     start(&recorded, 1, DeviceCall::RegisterForPush);
     asked.borrow_mut().arriving.extend(push_arrivals());
     tick(&mut recorded);

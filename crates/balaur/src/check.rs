@@ -115,7 +115,7 @@ pub fn check_project_with_options(
         if asks_for(manifest.as_deref(), balaur_script_bs::PLAIN_NODE_PATH) {
             found.extend(node_paths::scene_findings(engine, host, project_root));
         }
-        let mut linted = std::collections::HashSet::new();
+        let mut linted = std::collections::BTreeSet::new();
         for rel in scene_scripts(project_root) {
             let Some(source) = text_of(&project_root.join(&rel)) else {
                 found.push(Finding::error(
@@ -217,15 +217,14 @@ fn name_findings(
     engine: &balaur_core::Engine,
     host: &balaur_script_bs::BsHost,
     project_root: &std::path::Path,
-    checked: &std::collections::HashSet<String>,
+    checked: &std::collections::BTreeSet<String>,
 ) -> Vec<Finding> {
-    let checked = checked.iter().cloned().collect();
-    let mut found = event_map::build(engine, host, project_root, Some(&checked)).findings;
+    let mut found = event_map::build(engine, host, project_root, Some(checked)).findings;
     found.extend(event_names::unused_exports(
         engine,
         host,
         project_root,
-        &checked,
+        checked,
     ));
     found
 }
@@ -235,7 +234,7 @@ fn name_findings(
     _: &balaur_core::Engine,
     host: &NoScripts,
     _: &std::path::Path,
-    _: &std::collections::HashSet<String>,
+    _: &std::collections::BTreeSet<String>,
 ) -> Vec<Finding> {
     match *host {}
 }

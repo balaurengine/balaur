@@ -59,15 +59,18 @@ pub(super) fn apply_own_keys(
     crate::scene::appearance_written(eng, entity);
     apply_process(eng, entity, node.process.as_deref(), &node.name)?;
     if !node.tags.is_empty() {
-        let mut tags = eng
-            .world()
-            .get::<&Tags>(entity)
-            .map(|t| (*t).clone())
-            .unwrap_or_default();
-        for tag in &node.tags {
-            tags.add(tag);
+        let held = eng.world().get::<&mut Tags>(entity).map(|mut tags| {
+            for tag in &node.tags {
+                tags.add(tag);
+            }
+        });
+        if held.is_err() {
+            let mut tags = Tags::default();
+            for tag in &node.tags {
+                tags.add(tag);
+            }
+            eng.world_mut().insert_one(entity, tags)?;
         }
-        eng.world_mut().insert_one(entity, tags)?;
     }
     for (key, handler, value) in handlers.of(&node.extra) {
         if let Err(why) = handler(eng, entity, value) {

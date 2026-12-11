@@ -84,13 +84,13 @@ fn row_type(ty: FieldType) -> &'static str {
 }
 
 /// A field's current value, or its zero when the material sets nothing.
-fn row_value(ty: FieldType, param: Option<Param>) -> balaur_script::Value {
+fn row_value(ty: FieldType, param: Option<&Param>) -> balaur_script::Value {
     use balaur_script::Value;
     match (ty, param) {
-        (FieldType::F32, Some(Param::Float(v))) => Value::Num(f64::from(v)),
-        (FieldType::Vec2, Some(Param::Vec2(v))) => Value::Vec2(v),
-        (FieldType::Vec3, Some(Param::Vec3(v))) => Value::Vec3(v),
-        (FieldType::Vec4, Some(Param::Vec4(v))) => Value::Color(v),
+        (FieldType::F32, Some(&Param::Float(v))) => Value::Num(f64::from(v)),
+        (FieldType::Vec2, Some(&Param::Vec2(v))) => Value::Vec2(v),
+        (FieldType::Vec3, Some(&Param::Vec3(v))) => Value::Vec3(v),
+        (FieldType::Vec4, Some(&Param::Vec4(v))) => Value::Color(v),
         (FieldType::F32, _) => Value::Num(0.0),
         (FieldType::Vec2, _) => Value::Vec2([0.0; 2]),
         (FieldType::Vec3, _) => Value::Vec3([0.0; 3]),
@@ -123,15 +123,15 @@ fn material_params(eng: &balaur_core::Engine, path: &str) -> Result<Vec<balaur_s
     )?;
     let mut rows: Vec<Value> = compiled
         .fields
-        .iter()
+        .into_iter()
         .map(|field| {
             let set = material
                 .params
                 .iter()
                 .find(|(name, _)| name == &field.name)
-                .map(|(_, param)| param.clone());
+                .map(|(_, param)| param);
             Value::Map(vec![
-                (NAME.to_string(), Value::Str(field.name.clone())),
+                (NAME.to_string(), Value::Str(field.name)),
                 (
                     words::material_check::TYPE.to_string(),
                     Value::Str(row_type(field.ty).to_string()),

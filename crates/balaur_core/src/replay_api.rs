@@ -217,6 +217,7 @@ fn record(eng: &Engine, args: &[Value]) -> Result<Value> {
     let project = match str_option(args, words::dependencies::PROJECT) {
         name if name.is_empty() => eng
             .try_resource::<crate::project::ProjectManifest>()
+            // copy: the borrow ends here.
             .map(|m| m.borrow().name.clone())
             .unwrap_or_default(),
         name => name,
@@ -351,7 +352,9 @@ fn events(eng: &Engine, args: &[Value]) -> Result<Value> {
             .map(|(tick, event)| {
                 Ok(Value::Map(vec![
                     (keys::TICK.into(), count(tick)),
+                    // copy: the script gets its own text.
                     (keys::KIND.into(), Value::Str(event.kind.clone())),
+                    // copy: the script gets its own text.
                     ("label".into(), Value::Str(event.label.clone())),
                     (
                         keys::DATA.into(),

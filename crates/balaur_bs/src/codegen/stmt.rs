@@ -437,7 +437,7 @@ impl FnGen<'_> {
                 },
                 Stmt {
                     kind: StmtKind::ForRange {
-                        var: at.clone(),
+                        var: at,
                         from: Expr {
                             kind: ExprKind::Int(0),
                             pos,

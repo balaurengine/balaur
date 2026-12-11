@@ -437,6 +437,7 @@ fn name(eng: &Engine, args: &[Value]) -> Result<Value> {
     Ok(Value::Str(
         world
             .get::<&Name>(e)
+            // copy: the name outlives the world's borrow.
             .map(|n| n.0.clone())
             .unwrap_or_default(),
     ))
@@ -445,6 +446,7 @@ fn name(eng: &Engine, args: &[Value]) -> Result<Value> {
 fn set_name(eng: &Engine, args: &[Value]) -> Result<Value> {
     let e = node(args)?;
     let name = text(args, 1)?;
+    // copy: the name outlives the world's borrow.
     let Ok(was) = eng.world().get::<&Name>(e).map(|n| n.0.clone()) else {
         bail!("node is dead");
     };
@@ -948,6 +950,7 @@ fn converted(v: &Value, node: &dyn Fn(u64) -> Result<toml::Value>) -> Result<tom
         Value::Map(pairs) => toml::Value::Table(
             pairs
                 .iter()
+                // copy: a table owns its keys.
                 .map(|(k, val)| Ok((k.clone(), converted(val, node)?)))
                 .collect::<Result<_>>()?,
         ),

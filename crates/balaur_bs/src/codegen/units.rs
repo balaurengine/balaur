@@ -33,6 +33,7 @@ impl UnitPlan {
             return UnitPlan::default();
         }
         let origins: std::collections::BTreeMap<String, String> =
+            // copy: the plan keeps its own origins.
             prog.origin.iter().cloned().collect();
         let (called, methods) = named(prog, &origins);
         UnitPlan {

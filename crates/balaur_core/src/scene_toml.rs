@@ -12,6 +12,7 @@
 
 use std::collections::BTreeMap;
 use std::path::Path;
+use std::rc::Rc;
 
 use anyhow::{Context, Result, bail};
 use hecs::Entity;
@@ -95,6 +96,7 @@ fn written_ids(eng: &Engine, root: Entity) -> DetHashMap<Entity, String> {
     let mut taken: crate::collections::DetHashSet<String> = ids
         .iter()
         .filter(|(_, id)| !crate::ids::is_minted(id))
+        // copy: `ids` is consumed below.
         .map(|(_, id)| id.clone())
         .collect();
     ids.into_iter()
@@ -103,8 +105,10 @@ fn written_ids(eng: &Engine, root: Entity) -> DetHashMap<Entity, String> {
                 return (entity, id);
             }
             let base = crate::project::slug(&name_of(eng, entity));
+            // copy: `base` names every later try.
             let mut candidate = base.clone();
             let mut n = 2;
+            // copy: the set and the result each keep one.
             while !taken.insert(candidate.clone()) {
                 candidate = format!("{base}_{n}");
                 n += 1;
@@ -117,6 +121,7 @@ fn written_ids(eng: &Engine, root: Entity) -> DetHashMap<Entity, String> {
 fn name_of(eng: &Engine, entity: Entity) -> String {
     eng.world()
         .get::<&Name>(entity)
+        // copy: the name outlives the world's borrow.
         .map(|name| name.0.clone())
         .unwrap_or_default()
 }
@@ -124,6 +129,7 @@ fn name_of(eng: &Engine, entity: Entity) -> String {
 fn children_of(eng: &Engine, entity: Entity) -> Vec<Entity> {
     eng.world()
         .get::<&Children>(entity)
+        // copy: the world's borrow ends before the walk.
         .map(|children| children.0.clone())
         .unwrap_or_default()
 }
@@ -151,6 +157,7 @@ fn write_node(
         .world()
         .get::<&Instanced>(entity)
         .ok()
+        // copy: the world's borrow ends before the prefab is read.
         .map(|instanced| (instanced.source.clone(), instanced.unmatched.clone()));
     // What the prefab built is the prefab's: its ids carry this node's as
     // their prefix, which a node added under the instance's does not.
@@ -328,15 +335,15 @@ fn prefab_path(eng: &Engine, entity: Entity) -> Option<(String, String)> {
 }
 
 /// What a component holds for each property nobody asked of it.
-fn defaults_of(eng: &Engine, component: &str) -> toml::Table {
+fn defaults_of(eng: &Engine, component: &str) -> Rc<toml::Table> {
     let Some(registry) = eng.try_resource::<crate::components::ComponentRegistry>() else {
-        return toml::Table::new();
+        return Rc::default();
     };
     let registry = registry.borrow();
     registry
         .index_of(component)
         .and_then(|index| registry.facts(index))
-        .map(|facts| (*facts.defaults).clone())
+        .map(|facts| Rc::clone(&facts.defaults))
         .unwrap_or_default()
 }
 
@@ -358,6 +365,7 @@ fn script_changes(script: &toml::Table, was: &toml::Table) -> Option<toml::Table
     let differing: toml::Table = props
         .iter()
         .filter(|(key, value)| before.get(*key).is_none_or(|old| !same(value, old)))
+        // copy: the table is lent and the result is new.
         .map(|(key, value)| (key.clone(), value.clone()))
         .collect();
     (!differing.is_empty()).then(|| {
@@ -379,6 +387,7 @@ fn script_of(eng: &Engine, entity: Entity) -> Option<toml::Value> {
     let props: toml::Table = script
         .props
         .iter()
+        // copy: a table owns its keys.
         .filter_map(|(key, value)| Some((key.clone(), crate::node_api::to_toml(value).ok()?)))
         .collect();
     if !props.is_empty() {
@@ -459,6 +468,7 @@ fn prefab_asks(
         let own: toml::Table = node
             .iter()
             .filter(|(key, _)| !STRUCTURE.contains(&key.as_str()))
+            // copy: the table is lent and the result is new.
             .map(|(key, value)| (key.clone(), value.clone()))
             .collect();
         let instance = text_of(node, INSTANCE);
@@ -643,6 +653,7 @@ impl NodeKeys {
                 toml::Value::Array(
                     self.tags
                         .iter()
+                        // copy: a TOML value owns its text.
                         .map(|tag| toml::Value::String(tag.clone()))
                         .collect(),
                 ),

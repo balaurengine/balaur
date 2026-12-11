@@ -474,7 +474,7 @@ fn mesh_in_world(
         .iter()
         .map(|p| pose * scalar::v2(p[0], p[1]))
         .collect();
-    Ok((points, mesh.indices.clone()))
+    Ok((points, mesh.indices))
 }
 
 /// The outline of a mesh, as the boundary segments of its triangles: the
@@ -937,6 +937,7 @@ pub(crate) fn write_solved_polygon(eng: &Engine, entity: Entity) {
         .world()
         .get::<&draw::SkinTriangles>(entity)
         .ok()
+        // copy: the world borrow ends before the state is read.
         .map(|t| t.0.clone());
     let mut fresh = None;
     let ((positions, indices), color) = {

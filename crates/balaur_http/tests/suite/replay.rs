@@ -15,6 +15,7 @@ use balaur_script::Value;
 fn app_with_http() -> App {
     let mut app = App::new(AppConfig::bare(".")).unwrap();
     balaur_plugin::load(&mut app, &mut HttpPlugin).unwrap();
+    app.engine.insert_resource(HttpSnapshot::default());
     app
 }
 
@@ -59,6 +60,16 @@ fn record_a_fetch_to(
     save_to: Option<std::path::PathBuf>,
 ) -> Vec<serde_json::Map<String, serde_json::Value>> {
     let mut app = app_with_http();
+    // An arrival is kept for capture only while a recording is open.
+    let dir = tempfile::tempdir().unwrap();
+    replay::start_recording(
+        &app.engine,
+        &dir.path().join("fetch.replay"),
+        "fixture",
+        "",
+        false,
+    )
+    .unwrap();
     app.engine.resource::<HttpState>().borrow_mut().request(
         &app.engine,
         1,

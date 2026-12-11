@@ -1,9 +1,8 @@
 //! HTTP as a Balaur plugin: `http.*` for scripts.
 //!
 //! Requests run on background threads; completions cross back over a channel
-//! and enter the simulation once per tick, at [`Stage::First`], recorded in
-//! [`HttpSnapshot`] — the same model as input. Recording the snapshot per
-//! tick is all a replay needs.
+//! and enter the simulation once per tick, at [`Stage::First`], in arrival
+//! order — the same model as input.
 //!
 //! Scripts never poll. A request answers an id the script suspends on until
 //! the pump wakes it: `let r = await task::wait(http::request(url));`. What
@@ -280,10 +279,9 @@ impl HttpState {
     }
 }
 
-/// This tick's completions, as the neutral values the waiters received.
-/// Cleared and refilled by `pump_http_system` at [`Stage::First`]. Scripts
-/// never read it — it exists so Rust code can observe traffic, and so a
-/// recorder has one place to tap for replay.
+/// This tick's completions, as the neutral values the waiters received:
+/// filled at [`Stage::First`] only once Rust code that watches traffic, a
+/// test, has inserted it.
 #[derive(Default)]
 pub struct HttpSnapshot {
     pub responses: Vec<Value>,
@@ -293,8 +291,7 @@ pub struct HttpSnapshot {
 /// `request` it belongs to: heard with `events::listen` as `on_http_progress`.
 pub const PROGRESS_EVENT: &str = "http_progress";
 
-/// Drain the worker threads' reports, record them in the frame's snapshot,
-/// then wake what awaits each — in arrival order throughout. Arrival order is
+/// Drain the worker threads' reports, then wake what awaits each — in arrival order throughout. Arrival order is
 /// an input to the simulation, like a key press: not reproducible across runs,
 /// but stable for everyone this tick.
 ///
@@ -308,20 +305,28 @@ fn pump_http_system(eng: &Engine, _: f32) {
     let mut progress: Vec<Value> = Vec::new();
     {
         let state = eng.resource::<HttpState>();
-        let snapshot = eng.resource::<HttpSnapshot>();
+        let watched = eng.try_resource::<HttpSnapshot>();
+        let mut watched = watched.as_ref().map(|held| held.borrow_mut());
+        if let Some(held) = watched.as_mut() {
+            held.responses.clear();
+        }
+        let mut watch = |value: &Value| {
+            if let Some(held) = watched.as_mut() {
+                // copy: a watcher keeps what each waiter is handed.
+                held.responses.push(value.clone());
+            }
+        };
         let mut state = state.borrow_mut();
-        let mut snapshot = snapshot.borrow_mut();
-        snapshot.responses.clear();
         state.saved_now.clear();
         for request in std::mem::take(&mut state.cancelled_now) {
             let value = Value::Map(vec![
                 (KIND.into(), Value::Str(kind::CANCELLED.into())),
                 (REQUEST.into(), id_value(request)),
             ]);
-            snapshot.responses.push(value.clone());
+            watch(&value);
             finished.push((request, value));
         }
-        for event in state.io.drain() {
+        for event in state.io.drain(balaur_core::replay::is_recording(eng)) {
             let request = event.request();
             // A cancelled request's reply still arrives; nobody is told.
             if state.cancelled.contains(&request) {
@@ -333,7 +338,7 @@ fn pump_http_system(eng: &Engine, _: f32) {
             // A chunk landing or leaving wakes nothing: the call is still going.
             if matches!(event, HttpEvent::Progress { .. } | HttpEvent::Sent { .. }) {
                 let value = event_value(event);
-                snapshot.responses.push(value.clone());
+                watch(&value);
                 progress.push(value);
                 continue;
             }
@@ -348,7 +353,7 @@ fn pump_http_system(eng: &Engine, _: f32) {
                 state.saved_now.push((request, bytes));
             }
             let value = event_value(event);
-            snapshot.responses.push(value.clone());
+            watch(&value);
             finished.push((request, value));
         }
     }
@@ -455,7 +460,6 @@ impl balaur_plugin::Plugin for HttpPlugin {
 
     fn declare(&mut self, reg: &mut balaur_plugin::Registry<'_>) -> Result<()> {
         reg.insert_resource(HttpState::default());
-        reg.insert_resource(HttpSnapshot::default());
         balaur_core::events::declare(
             reg.engine(),
             &[(

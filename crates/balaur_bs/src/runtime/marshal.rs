@@ -46,20 +46,19 @@ impl Runtime {
                 raw
             }
             (Ty::Struct(s), Value::Struct(_, fields)) => {
-                let decl = self.meta.fields(s).unwrap_or(&[]).to_vec();
+                let meta = Arc::clone(&self.meta);
                 let mut raw = vec![];
-                let defaults = self.meta.defaults(s).to_vec();
-                for (n, t) in &decl {
-                    let declared = defaults
+                for (n, t) in meta.fields(s).unwrap_or(&[]) {
+                    if let Some((_, fv)) = fields.iter().find(|(k, _)| k == n) {
+                        raw.extend(self.encode(t, fv)?);
+                        continue;
+                    }
+                    let declared = meta
+                        .defaults(s)
                         .iter()
                         .find(|(k, _, _)| k == n)
                         .map(|(_, _, l)| literal(l));
-                    match fields
-                        .iter()
-                        .find(|(k, _)| k == n)
-                        .map(|(_, v)| v.clone())
-                        .or(declared)
-                    {
+                    match declared {
                         Some(fv) => raw.extend(self.encode(t, &fv)?),
                         None => raw.extend(self.default_of(t)?),
                     }
@@ -132,9 +131,9 @@ impl Runtime {
                 self.encode(ty, &Value::Struct(smol_str::SmolStr::new(s), vec![]))
             }
             Ty::Struct(s) if has_heap(&self.meta, ty) => {
-                let decl = self.meta.fields(s).unwrap_or(&[]).to_vec();
+                let meta = Arc::clone(&self.meta);
                 let mut raw = vec![];
-                for (_, t) in &decl {
+                for (_, t) in meta.fields(s).unwrap_or(&[]) {
                     raw.extend(self.default_of(t)?);
                 }
                 Ok(raw)
@@ -217,20 +216,20 @@ impl Runtime {
                 }
                 return;
             }
-            let decl = self.meta.fields(s).unwrap_or(&[]).to_vec();
+            let meta = Arc::clone(&self.meta);
             let mut at = p as usize + values::OBJ_HEADER;
             let mut fields = vec![];
-            for (_, t) in &decl {
-                let raw: Vec<Raw> = slots(&self.meta, t)
+            for (_, t) in meta.fields(s).unwrap_or(&[]) {
+                let raw: Vec<Raw> = slots(&meta, t)
                     .iter()
                     .enumerate()
                     .map(|(j, (sl, _))| slot_at(&live, *sl, at + 8 * j))
                     .collect();
                 at += 8 * raw.len();
-                fields.push((t.clone(), raw));
+                fields.push((t, raw));
             }
             for (t, raw) in fields {
-                self.release(&t, &raw);
+                self.release(t, &raw);
             }
             let _ = self.invoke(words::FREE, &[Raw::I32(p)], 0);
             return;

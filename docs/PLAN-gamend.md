@@ -18,7 +18,9 @@ S steps run in the `gamend` repository and E steps here.
   slot, and a verify endpoint. The game server verifies it once and binds the
   slot to the link, so a leaderboard write comes from the server that saw the
   match. Ends with: a game server refuses a token for another lobby.
-- **S3. Rejoin.** A membership survives socket loss for
+- **S3. Rejoin.** The signalling channel already keeps a peer for
+  `signaling_reconnect_timeout` and says `user_rejoined`; the lobby channel
+  does not. A membership survives socket loss for
   `lobby.reconnect_grace` seconds, mirrored by the engine's
   `multiplayer/reconnect_grace`, and the lobby channel sends
   `user_rejoined`. Matchmaking tickets stay cancelled on close. Ends with: a
@@ -27,13 +29,15 @@ S steps run in the `gamend` repository and E steps here.
   digest as a lobby snapshot blob and writes the results. Ends with: a
   finished match replays from the admin portal's download under `balaur
   replay --verify`.
-- **S5. The WebRTC relay.** Gamend's `ex_webrtc` peer as a per-lobby star
+- **S5. The WebRTC relay.** Gamend already runs an `ex_webrtc` peer per user
+  for hook calls, relays lobby signalling, and reads TURN servers from its
+  environment. Left: that peer as a per-lobby star
   with unordered, unreliable channels, and `coturn` for symmetric NATs. Ends
   with: two browsers in one lobby exchange datagrams through Gamend with no
   engine web transport.
 - **S6. The addon's WebRTC layer.** The generator in Gamend's
-  `clients/sdkgen` emits a client that joins `signaling:<lobby_id>`, relays
-  offers, answers and ICE, and gives a game `send_data(user_id, label,
+  `clients/sdkgen` already emits a client that joins `signaling:<lobby_id>`
+  and relays offers, answers and ICE. Left: `send_data(user_id, label,
   bytes)`, `broadcast_data` and the `peer_*` and `channel_*` events. Waits on
   `docs/PLAN-networking.md` step 14. Ends with: two engines in one lobby
   exchange bytes through `send_data`.

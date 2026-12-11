@@ -41,13 +41,43 @@ const VEC: [(&str, &[&str]); 3] = [
 ];
 
 /// The argument at `index` as the seam's value, a vector read from its slots.
-pub(crate) fn neutral_at(args: &dyn CallArgs, index: usize) -> N {
+pub(crate) fn neutral_at(args: &mut dyn CallArgs, index: usize) -> N {
     match args.vector(index) {
         Some(([x, y, ..], 2)) => N::Vec2([x, y]),
         Some(([x, y, z, _], 3)) => N::Vec3([x, y, z]),
         Some((color, 4)) => N::Color(color),
-        _ => to_neutral(&args.value(index)),
+        _ => into_neutral(args.take(index)),
     }
+}
+
+/// [`to_neutral`] of a value its holder is done with: strings, lists and
+/// records are moved across rather than copied.
+pub(crate) fn into_neutral(v: L) -> N {
+    match v {
+        L::Str(s) => N::Str(s),
+        L::Array(items) => N::List(items.into_iter().map(into_neutral).collect()),
+        L::Map(entries) => N::Map(
+            entries
+                .into_iter()
+                .map(|(k, v)| (k.to_string(), into_neutral(v)))
+                .collect(),
+        ),
+        L::Struct(name, fields) if !is_vector_record(&name) => N::Map(
+            fields
+                .into_iter()
+                .filter(|(_, v)| !matches!(v, L::Void))
+                .map(|(k, v)| (k.to_string(), into_neutral(v)))
+                .collect(),
+        ),
+        other => to_neutral(&other),
+    }
+}
+
+fn is_vector_record(name: &str) -> bool {
+    matches!(
+        name,
+        "Vec2" | "Vec3" | "Color" | "Transform2d" | "Transform3d"
+    )
 }
 
 pub(crate) fn to_neutral(v: &L) -> N {
@@ -354,7 +384,7 @@ fn record<R: Records>(name: &str, fields: &[(String, Ty)], v: &N, records: &R) -
 
 /// Every argument of a call as the seam's values, for an engine function
 /// that takes them all: a node operation, a raw binding.
-pub(crate) fn neutral(args: &dyn CallArgs) -> smallvec::SmallVec<[N; 4]> {
+pub(crate) fn neutral(args: &mut dyn CallArgs) -> smallvec::SmallVec<[N; 4]> {
     (0..args.len())
         .map(|index| neutral_at(args, index))
         .collect()
@@ -363,7 +393,7 @@ pub(crate) fn neutral(args: &dyn CallArgs) -> smallvec::SmallVec<[N; 4]> {
 /// A script's arguments as a typed binding reads them: a number, a flag, a
 /// node or a string straight from the call, anything else converted when it
 /// is asked for.
-pub(crate) struct Seam<'a>(pub &'a dyn CallArgs);
+pub(crate) struct Seam<'a>(pub &'a mut dyn CallArgs);
 
 impl balaur_script::Args for Seam<'_> {
     fn len(&self) -> usize {
@@ -387,8 +417,13 @@ impl balaur_script::Args for Seam<'_> {
     fn is_nil(&self, index: usize) -> bool {
         self.0.is_nil(index)
     }
-    fn value(&self, index: usize) -> N {
-        neutral_at(self.0, index)
+    fn value(&mut self, index: usize) -> N {
+        match self.0.vector(index) {
+            Some(([x, y, ..], 2)) => N::Vec2([x, y]),
+            Some(([x, y, z, _], 3)) => N::Vec3([x, y, z]),
+            Some((color, 4)) => N::Color(color),
+            _ => into_neutral(self.0.take(index)),
+        }
     }
 }
 

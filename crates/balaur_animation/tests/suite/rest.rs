@@ -44,8 +44,8 @@ fn player(app: &App, name: &str) -> Entity {
     let eng = &app.engine;
     let entity = scene::spawn_node(&mut eng.world_mut(), name, eng.root());
     components::add(eng, entity, ANIMATION, None).unwrap();
-    balaur_animation::add_clip(eng, entity, "once", rise(0.25, "none")).unwrap();
-    balaur_animation::add_clip(eng, entity, "round", rise(0.25, "linear")).unwrap();
+    balaur_animation::add_clip(eng, entity, "once", &rise(0.25, "none")).unwrap();
+    balaur_animation::add_clip(eng, entity, "round", &rise(0.25, "linear")).unwrap();
     entity
 }
 
@@ -119,7 +119,7 @@ from = "wait"
 to = "go"
 "#;
     let body: toml::Value = toml::from_str(states).unwrap();
-    let reference = assets::define_inline(&app.engine, machine::MACHINE_ASSET_TYPE, body).unwrap();
+    let reference = assets::define_inline(&app.engine, machine::MACHINE_ASSET_TYPE, &body).unwrap();
     let mut params = toml::Table::new();
     params.insert("machine".into(), reference.to_string().into());
     components::add(&app.engine, hero, "state_machine", Some(&params.into())).unwrap();

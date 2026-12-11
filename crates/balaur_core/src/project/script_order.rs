@@ -29,7 +29,7 @@ pub(super) fn children_first(
         let next = order.len();
         order.insert(node, next);
     }
-    if pending.is_empty() {
+    if pending.len() < 2 {
         return;
     }
     let world = eng.world();

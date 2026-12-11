@@ -389,6 +389,7 @@ impl Parser {
             let name = prog
                 .enums
                 .last()
+                // copy: the program is changed while the name is read.
                 .map(|e| e.name.clone())
                 .unwrap_or_default();
             keep(prog, &name);

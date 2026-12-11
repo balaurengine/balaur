@@ -2,7 +2,8 @@
 
 What is left of the Apple backend, `crates/balaur_apple`, and the `[apple]`
 export table. ARCHITECTURE.md's "Store and platform services" holds what is
-built.
+built. The roadmap's "Store services run against the stores" row is these runs with
+step 1 of `PLAN-google.md` and of `PLAN-steam.md`.
 
 ## Steps
 
@@ -65,7 +66,9 @@ built.
    `associated_domains` are written into the plist and the entitlements and
    checked against the profile, and a link is `url_opened` on
    `platform_event`, through the delegate's proxy put up as launch ends.
-   Tested through the export and a replay of the two launch paths. Done: a
+   Tested through the export and a replay of the two launch paths. A
+   custom-scheme link has opened an exported Mac app, cold and running.
+   Done: a
    custom-scheme link and a universal link (with the domain's
    `apple-app-site-association` served) open the game, cold and running, on
    an iPhone and a Mac, each heard once.
@@ -92,3 +95,5 @@ built.
   Play Billing, with Steam answering `unsupported`. A transaction's `token`
   is StoreKit's JWS. Left open: whether `finish_purchase` should refuse a
   transaction StoreKit could not verify, rather than leave that to the server.
+  Today it finishes only a verified one, and an unverified one fails as
+  `no unfinished transaction`, which names the wrong cause.

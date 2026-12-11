@@ -133,11 +133,11 @@ fn from_settings(app: &App, dark: bool) {
     else {
         return;
     };
-    let current = app
+    let shown = app
         .engine
         .try_resource::<AppIconConfig>()
-        .map(|icon| icon.borrow().name.clone());
-    if current.as_deref() == Some(path.as_str()) {
+        .is_some_and(|icon| icon.borrow().name == path);
+    if shown {
         return;
     }
     let bytes = match app

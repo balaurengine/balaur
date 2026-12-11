@@ -409,6 +409,7 @@ pub fn recent(n: usize) -> Vec<LogEntry> {
     let guard = lock_buffer();
     guard.as_ref().map_or_else(Vec::new, |buffer| {
         let skip = buffer.entries.len().saturating_sub(n);
+        // copy: the entries stay behind the lock.
         buffer.entries.iter().skip(skip).cloned().collect()
     })
 }
@@ -454,6 +455,7 @@ pub fn clear() {
 /// What this thread logged since it called [`capture_for_test`] or [`clear`],
 /// oldest first, whatever other threads logged meanwhile.
 pub fn heard() -> Vec<LogEntry> {
+    // copy: the caller keeps what was heard.
     HEARD.with(|heard| heard.borrow().clone().unwrap_or_default())
 }
 
@@ -501,6 +503,7 @@ mod file {
 
     /// Where the file is, once one is open.
     pub fn path() -> Option<PathBuf> {
+        // copy: the path stays behind the lock.
         lock().as_ref().map(|sink| sink.path.clone())
     }
 

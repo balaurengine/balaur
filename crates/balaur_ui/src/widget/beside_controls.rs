@@ -93,7 +93,7 @@ impl Beside for WidgetCheck {
 #[component(name = "widget_rows")]
 pub(crate) struct WidgetRows {
     /// The rows a `list`, `tree` or `table` holds. `text` is the key of the one picked, and every row event reports a row by its key
-    pub(crate) items: Vec<Item>,
+    pub(crate) items: std::sync::Arc<[Item]>,
     /// The keys of the rows a `list`, `tree` or `table` has picked, one of them where it holds one. `text` is the key of the last row clicked, which is where a shift range measures from; `value_changed` carries the whole list where the widget holds many, and the key where it holds one
     pub(crate) selection: Vec<SmolStr>,
     /// Let a `list`, `tree` or `table` hold more than one row: the platform's command key toggles a row and shift takes the run from the last one clicked
@@ -109,7 +109,7 @@ impl Beside for WidgetRows {
     }
 
     puts! { held, widget;
-        items => widget.items.clone_from(&held.items);
+        items => widget.items = std::sync::Arc::clone(&held.items);
         selection => widget.selection.clone_from(&held.selection);
         multi_select => widget.multi = held.multi_select;
         row_height => widget.row_height = held.row_height;

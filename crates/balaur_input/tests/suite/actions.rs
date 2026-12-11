@@ -184,7 +184,9 @@ fn bindings_take_w3c_codes_and_position_names() {
 fn the_declared_actions_are_listed_in_a_stable_order() {
     let (_dir, mut app) = app(MANIFEST);
     frame(&mut app, &[]);
-    let names = app.engine.resource::<InputActions>().borrow().names();
+    let actions = app.engine.resource::<InputActions>();
+    let actions = actions.borrow();
+    let names: Vec<&str> = actions.names().collect();
     assert_eq!(names, vec!["fire", "jump", "move_x"]);
 }
 
@@ -197,7 +199,8 @@ fn a_project_declaring_no_actions_is_not_an_error() {
             .resource::<InputActions>()
             .borrow()
             .names()
-            .is_empty()
+            .next()
+            .is_none()
     );
 }
 

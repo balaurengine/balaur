@@ -2,11 +2,12 @@
 // engine wakes its token, then runs on from the await.
 
 use super::{BsHost, File, Instance};
-use crate::convert::{from_neutral, to_neutral};
+use crate::convert::{from_neutral, into_neutral};
 use anyhow::{Result, anyhow};
 use balaur_bs::runtime::{Object, RunError, Runtime, Step, Task, Value as L};
 use balaur_core::timers::Settled;
 use balaur_script::{NodeId, Value};
+use std::rc::Rc;
 
 /// An answer woken before anything awaited its token, kept for the node
 /// whose script asked for it until a wait takes it or the node is freed.
@@ -224,8 +225,8 @@ impl BsHost {
 
     // Busy file or instance: not yet, and the next frame asks again.
     fn step(&self, p: Pending) -> Result<Polled> {
-        let file = self.inner.files.borrow().get(&p.path).cloned();
-        let inst = self.inner.by_node.borrow().get(&p.node).cloned();
+        let file = self.inner.files.borrow().get(&p.path).map(Rc::clone);
+        let inst = self.inner.by_node.borrow().get(&p.node).map(Rc::clone);
         let (Some(file), Some(inst)) = (file, inst) else {
             return Err(anyhow!("[{}] {}: the instance is gone", p.path, p.method));
         };
@@ -266,7 +267,7 @@ impl BsHost {
         *inst.obj.borrow_mut() = Some(obj);
         match step {
             Ok(Step::Waiting) => Ok(Polled::Waiting(p)),
-            Ok(Step::Done(v)) => Ok(Polled::Done(to_neutral(&v), p.done)),
+            Ok(Step::Done(v)) => Ok(Polled::Done(into_neutral(v), p.done)),
             Ok(Step::Paused(_)) => unreachable!("held above"),
             Err(e) => {
                 let e = anyhow!("[{}] {}: {e}", p.path, p.method);
@@ -285,7 +286,7 @@ impl BsHost {
         let ended = self.take_where(|p| p.node == node);
         for p in ended {
             self.answer(p.done, Value::Nil);
-            let Some(file) = self.inner.files.borrow().get(&p.path).cloned() else {
+            let Some(file) = self.inner.files.borrow().get(&p.path).map(Rc::clone) else {
                 continue;
             };
             let ended = match file.home.rt.try_borrow_mut() {

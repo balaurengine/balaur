@@ -132,7 +132,11 @@ impl Parsed {
     }
 
     fn cached(&self, key: &str) -> Option<Rc<Program>> {
-        self.0.borrow().files.get(key).map(|d| d.program.clone())
+        self.0
+            .borrow()
+            .files
+            .get(key)
+            .map(|d| Rc::clone(&d.program))
     }
 
     fn get(&self, key: &str, source: &str) -> Result<(Rc<Program>, u64), Error> {
@@ -274,7 +278,6 @@ pub(crate) fn link(
             linked.typed_only = false;
         }
     }
-    let keys = linked.done.iter().map(|(k, _)| k.clone()).collect();
     let mut out = std::mem::take(&mut linked.out);
     root.linked.append(&mut out.linked);
     root.structs.append(&mut out.structs);
@@ -286,12 +289,12 @@ pub(crate) fn link(
     root.class_origin.append(&mut out.class_origin);
     root.kept.append(&mut out.kept);
     root.files.push((String::new(), from.to_string()));
-    root.files.extend(
-        linked
-            .done
-            .iter()
-            .map(|(key, name)| (name.clone(), key.clone())),
-    );
+    let mut keys = Vec::with_capacity(linked.done.len());
+    for (key, name) in std::mem::take(&mut linked.done) {
+        // copy: the key goes both to the program's files and to the caller.
+        root.files.push((name, key.clone()));
+        keys.push(key);
+    }
     for x in out.externs {
         if !root.externs.iter().any(|e| e.name == x.name) {
             root.externs.push(x);
@@ -491,6 +494,7 @@ impl Linker<'_> {
         let parsed = self.parsed.filter(|_| !self.bodies);
         match (parsed, source) {
             (Some(parsed), Some(source)) => Ok((*parsed.get(key, source)?.0).clone()),
+            // copy: the module is renamed in place; the cache keeps its own.
             (Some(parsed), None) => parsed.cached(key).map(|p| (*p).clone()).ok_or(Error {
                 pos: Pos::default(),
                 msg: format!("internal: {key} was found but not kept"),
@@ -756,11 +760,14 @@ impl Made {
             .fns
             .iter()
             .filter(|f| f.owner.is_none())
+            // copy: the names outlive the root, which linking changes.
             .map(|f| f.name.clone());
         Made {
             values: fns
+                // copy: the names outlive the root, which linking changes.
                 .chain(root.consts.iter().map(|(n, _)| n.clone()))
                 .collect(),
+            // copy: the names outlive the root, which linking changes.
             structs: root.structs.iter().map(|(n, _)| n.clone()).collect(),
         }
     }
@@ -819,6 +826,7 @@ fn rename_all(prog: &mut Program, names: &dyn Rename) {
         expr(names, &mut vec![], e);
     }
     for f in &mut prog.fns {
+        // copy: the params are rewritten while the scope is read.
         let mut scope: Vec<String> = f.params.iter().map(|p| p.name.clone()).collect();
         for p in &mut f.params {
             names.ty(&mut p.ty);
@@ -833,9 +841,13 @@ pub(crate) fn prefix(m: &mut Program, name: &str, key: &str) {
     let (public, private): (Vec<_>, Vec<_>) = free.partition(|f| f.public || f.internal);
     let names = Names {
         prefix: name.to_string(),
+        // copy: the names outlive the module, which is renamed below.
         public_fns: public.iter().map(|f| f.name.clone()).collect(),
+        // copy: the names outlive the module, which is renamed below.
         private_fns: private.iter().map(|f| f.name.clone()).collect(),
+        // copy: the names outlive the module, which is renamed below.
         structs: m.structs.iter().map(|(n, _)| n.clone()).collect(),
+        // copy: the names outlive the module, which is renamed below.
         consts: m.consts.iter().map(|(n, _)| n.clone()).collect(),
     };
     for (n, fields) in &mut m.structs {
@@ -871,6 +883,7 @@ pub(crate) fn prefix(m: &mut Program, name: &str, key: &str) {
             Some(o) => *o = format!("{name}::{o}"),
             None => f.name = names.func(&f.name).unwrap_or_else(|| f.name.clone()),
         }
+        // copy: the params are rewritten while the scope is read.
         let mut scope: Vec<String> = f.params.iter().map(|p| p.name.clone()).collect();
         for p in &mut f.params {
             names.ty(&mut p.ty);
@@ -955,6 +968,7 @@ fn pattern(n: &dyn Rename, scope: &mut Vec<String>, p: &mut Pattern, pos: Pos) {
         },
         Pattern::Variant { path, binds } => {
             variant_path(n, path);
+            // copy: the scope outlives the pattern, which is rewritten.
             scope.extend(binds.iter().map(|(_, bound)| bound.clone()));
         }
         Pattern::Bind(name) => match n.constant(name) {

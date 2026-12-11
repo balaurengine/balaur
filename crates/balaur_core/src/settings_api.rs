@@ -65,6 +65,7 @@ pub fn install_settings_api(m: &mut Module<Engine>) {
             .iter()
             .map(|def| {
                 Value::Map(vec![
+                    // copy: the script gets its own text.
                     (keys::PATH.into(), Value::Str(def.path.clone())),
                     ("category".into(), Value::Str(def.category().to_string())),
                     ("label".into(), Value::Str(def.label().to_string())),

@@ -602,6 +602,7 @@ pub(crate) fn group_of(
     slots: &std::collections::HashMap<Entity, EmitterSlot>,
     entity: Entity,
 ) -> Option<kiss3d::scene::SceneNode2d> {
+    // copy: a handle.
     slots.get(&entity).map(|slot| slot.group.clone())
 }
 

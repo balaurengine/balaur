@@ -144,6 +144,7 @@ pub(crate) fn blend_system(eng: &Engine, _dt: f32) {
         .query::<(Entity, &Ragdoll)>()
         .iter()
         .filter(|(_, r)| r.blend() > 0.0 && !r.bodies.is_empty())
+        // copy: the query borrow ends before transforms are written.
         .map(|(e, r)| (e, r.clone()))
         .collect();
     for (rig, ragdoll) in rigs {

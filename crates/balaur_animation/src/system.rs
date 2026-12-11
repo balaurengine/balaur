@@ -815,6 +815,7 @@ fn settle_ended(eng: &Engine, ended: &[Entity]) {
             state
                 .players
                 .get(&entity)
+                // copy: the event carries its own.
                 .map(|playback| playback.finished.clone())
                 .unwrap_or_default()
         };

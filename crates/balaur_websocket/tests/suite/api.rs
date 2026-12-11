@@ -12,6 +12,7 @@ use balaur_websocket::{SocketOptions, WebSocketPlugin, WebsocketSnapshot, Websoc
 fn app_with_websocket(dir: &std::path::Path) -> App {
     let mut app = App::new(AppConfig::bare(dir.to_path_buf())).unwrap();
     balaur_plugin::load(&mut app, &mut WebSocketPlugin).unwrap();
+    app.engine.insert_resource(WebsocketSnapshot::default());
     app
 }
 
@@ -402,7 +403,7 @@ fn echo_once(options: SocketOptions) -> (String, bool) {
     let compressed = saw
         .recv_timeout(std::time::Duration::from_secs(5))
         .expect("the server saw the first frame");
-    (echoed.clone(), compressed)
+    (echoed, compressed)
 }
 
 #[test]

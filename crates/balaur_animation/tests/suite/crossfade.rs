@@ -48,9 +48,9 @@ fn hero(app: &App) -> Entity {
     let root = eng.root();
     let entity = scene::spawn_node(&mut eng.world_mut(), "Hero", root);
     components::add(eng, entity, "animation", None).unwrap();
-    balaur_animation::add_clip(eng, entity, "left", clip(0.0, GROW)).unwrap();
-    balaur_animation::add_clip(eng, entity, "right", clip(1.0, "")).unwrap();
-    balaur_animation::add_clip(eng, entity, "far", clip(2.0, "")).unwrap();
+    balaur_animation::add_clip(eng, entity, "left", &clip(0.0, GROW)).unwrap();
+    balaur_animation::add_clip(eng, entity, "right", &clip(1.0, "")).unwrap();
+    balaur_animation::add_clip(eng, entity, "far", &clip(2.0, "")).unwrap();
     entity
 }
 
@@ -139,7 +139,7 @@ fn a_clip_that_ends_mid_fade_leaves_nothing_to_blend_later() {
         "#,
     )
     .unwrap();
-    balaur_animation::add_clip(&app.engine, hero, "once", once).unwrap();
+    balaur_animation::add_clip(&app.engine, hero, "once", &once).unwrap();
     balaur_animation::play(&app.engine, hero, "left").unwrap();
     balaur_animation::player::play_blended(&app.engine, hero, "once", 1.0, Easing::LINEAR, true)
         .unwrap();

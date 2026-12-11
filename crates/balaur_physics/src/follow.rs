@@ -148,6 +148,7 @@ fn follow_system(eng: &Engine, _dt: f32) {
     let followers: Vec<(Entity, Follow3d)> = {
         let world = eng.world();
         let mut query = world.query::<(Entity, &Follow3d)>();
+        // copy: the world borrow ends before the engine is called.
         query.iter().map(|(e, f)| (e, f.clone())).collect()
     };
     let dt: Real = fixed_dt();

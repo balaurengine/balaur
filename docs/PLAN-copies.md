@@ -57,10 +57,10 @@ Cheap handles are not copies in this sense: `Rc`, `Arc`, `SmolStr`,
 - clippy's `needless_pass_by_value`, `implicit_clone`,
   `unnecessary_to_owned`, `assigning_clones` and
   `large_types_passed_by_value`, on with `pedantic`. `redundant_clone` is
-  in `nursery`, which the workspace leaves off: step 1 turns it on by name.
+  in `nursery`, which the workspace leaves off, so it is turned on by name.
 - Benches in `crates/balaur_bench/benches/`: `json`, a megabyte document
-  read and handed to a script, and step 2's screen of form controls filled
-  twice, so the two costs this plan holds to have a number a change is held
+  read and handed to a script, and `controls`, a hundred form controls
+  filled through `ui::write`, so the two costs this plan holds to have a number a change is held
   against. A time is taken on a quiet machine, or by the CPU the process
   spent: a load of about 300 inflates it tenfold.
 
@@ -80,17 +80,6 @@ where it is hot, measured. Paths are under `crates/`.
 A value crossing is built two or three times: module memory, the runtime's
 `Value` (L), the engine's `Value` (N). L is only ever between.
 
-1. `convert.rs:44-51, 61, 66, 86, 320-324` (`to_neutral(&args.value(i))`),
-   callers `lib.rs:111, 117, 127, 145, 196`, `balaur_script/src/value.rs:
-   300`: every str, list, `any` and record argument, already decoded from
-   the module in `Slots::read` (`balaur_bs/src/runtime/args.rs:116-139`),
-   cloned again into N. Fix: take trees out of `Slots` by index, or decode
-   straight to N. Short strings keep the pooled buffer. The first copy is
-   needed (a binding may re-enter the module and memory may move).
-2. `balaur_bs/src/runtime/marshal.rs:47, 49, 51-54, 58`: a struct's field
-   list and defaults `.to_vec()`, each field value cloned, once a level of
-   nesting, for every `Vec2`, `Color` and record handed to a script. Fix:
-   `Arc::clone(&self.meta)` and borrow; build a default only on a miss.
 3. `runtime/values.rs:306-330` (`str_bytes`, `array_header`, `cell_bytes`):
    a `Vec<u8>` per string, per array header and per cell, to prepend eight
    bytes. Fix: the header from the stack, the body written from the slice.
@@ -102,22 +91,15 @@ A value crossing is built two or three times: module memory, the runtime's
    batch path at `:945` does it once). Fix: once a group. Encoding once in
    the module and retaining per handler would alias lists between
    handlers: safe only for `str`.
-6. `host.rs:1018, 1043, 1096`, `host/tasks.rs:176`, `host/engine_facing.rs:
-   362, 234`: `to_neutral(&v)` on an owned L just decoded. Fix:
-   `into_neutral(v)`.
-7. `balaur_bs/src/runtime/mod.rs:507, 527-528, 655`, `stepping.rs:68`: an
-   object's class name `String` and its one-slot `Vec<Raw>` cloned for
-   every call into a script, every batched instance a frame, every task
-   poll. Fix: `Rc<str>` and `SmallVec<[Raw; 1]>`.
-8. `runtime/values.rs:245-259` (`read_any`, a map): its keys read as a
-   `Vec` of `String`, each turned into a `SmolStr`, then zipped into a
-   third `Vec`. Fix: read each key straight into the pair.
 9. `host/engine_facing.rs:41, 103, 113`, `runtime/mod.rs:389-393`: each
    scene property of a scripted node copied five times on its way into
    the module at attach.
-10. `runtime/web_engine.rs:287-296`: in a browser every word read makes a
-    `Vec` and two JS views, every write copies twice. Fix: `read_into`
-    over `subarray().copy_to`, one kept view remade when memory grows.
+10. `runtime/web_engine.rs:287-292`: in a browser every word read makes a
+    `Vec` and a JS view. Fix: `read_into` over `subarray().copy_to`, one
+    kept view remade when memory grows.
+23. `convert.rs` (`Seam::value`): a typed binding's string, list, `any`
+    and record argument is copied again from what `Slots` read, since the
+    seam lends its arguments. A raw binding moves them (`CallArgs::take`).
 11. `balaur_script_bs/src/lib.rs:171`, `balaur_script/src/value.rs:271`: a
     text property read and every `String` parameter copied to a host
     `String` only to be copied again. Needs bindings that read to take
@@ -133,8 +115,6 @@ A value crossing is built two or three times: module memory, the runtime's
     the placed path.
 16. `convert.rs:262` (`tagged`): an enum's fields cloned, then copied again
     by `record`.
-17. `runtime/marshal.rs:133, 218, 228`: field lists `.to_vec()` in
-    `default_of` and `release_flat`.
 18. `host/links.rs:114`: two `String`s a link, for every link, on every
     attach. Fix: `Rc<str>`; the snapshot stays (a release can run a script
     that edits links).
@@ -161,41 +141,14 @@ native build take the block from the engine's side (`runtime::heap`).
 
 ### Core (`balaur_core` and the crates it carries)
 
-1. `[V]` `file_api.rs:458` (`toml_encode`), `engine_api.rs:856-869`,
-   `project.rs:703-713`: `scene::instantiate` takes text, so a script's
-   table becomes a TOML tree, text, a parsed tree and a `SceneDoc`: four
-   copies of every node, parsed again on every call (`project.rs:621`).
-   Fix: `instantiate` takes a table; an instance by path and a table of
-   overrides.
-2. `[V]` `replay.rs:160` (`ExternalIo::drain` returns `recorded.clone()`):
-   every arriving HTTP body, socket frame and platform event copied whole
-   whether or not anything records. Fix: `mem::take` unless recording.
 3. `[V]` `balaur_http/src/lib.rs:279, 294, 302`, `balaur_websocket/src/
    lib.rs:354`, `balaur_platform/src/lib.rs:399`: each event's whole value
-   pushed into a snapshot nothing outside tests reads.
-4. `[V]` `components/values.rs:392`, `assets.rs:690, 479, 698`,
-   `batteries_api.rs:20`: an asset's whole definition cloned to check its
-   keys, for every component write that names an asset: every node of an
-   instantiate. Fix: `Rc<Definition>`, and the check kept by reference.
-5. `[V]` `components.rs:782`: each patched value cloned into a table of its
-   own, for every `patch_component` of more than one key and every prefab
-   override. Fix: the shortcut `add` has at `:717`.
-6. `[V]` `components/derived.rs:936`: the old value of every written
-   property built, used only on a refusal. Fix: only where `after_write`
-   can refuse. The put-back stays.
-7. `[V]` `components/property.rs:261` (`holds_already`): an owned value
-   built to compare. Fix: compare through `read_given`.
+   pushed into a snapshot nothing outside tests reads. Its 47 reads in
+   tests move to the events first.
 8. `[V]` `project.rs:842`, `scene.rs:126`, `node_api/scripts.rs:36, 47,
    153, 164`: a script's props, a deep list, copied for each scripted node
    of each instantiate and twice for each `attach_script`. Fix:
    `Rc<[(String, Value)]>`. No world borrow may be held across the attach.
-9. `[V]` `events.rs:400, 624`: an event's payload cloned for each event
-   delivered. Fix: move it into the arguments and take it back.
-10. `[V]` `components/values.rs:225` (`overlay`): the whole table cloned on
-    every `add` that names a colour, an asset or a record: most UI nodes.
-11. `[V]` `components/values.rs:408`, `assets.rs:391`: an inline asset's
-    table cloned on every write, dropped when its digest is known.
-12. `[V]` `components/values.rs:38, 46`: each record value cloned twice.
 13. `[V]` `engine_api.rs:915`, `strings.rs:396, 410, 421`: `strings::tr`
     clones its arguments, the looked-up text twice, then a `format!` and a
     `replace` an argument.
@@ -209,9 +162,6 @@ native build take the block from the engine's side (`runtime::heap`).
 17. `[V]` `node_api.rs:515-525`: a name, a `format!` and a `json!` built
     for each child added before the replay log is asked whether it wants
     them. The same in http, websocket and platform.
-18. `[V]` `variables.rs:216`, `states.rs:88`, `bindings.rs:484, 537`,
-    `balaur/src/interact.rs:138, 166` (`with_source`): every argument
-    cloned into a new `Vec` for each node that hears a broadcast.
 19. `[V]` `states.rs:65`: a state's whole patch table cloned on each
     change. The copy ends a world borrow: `Rc`, not a held reference.
 20. `[V]` `events.rs:431, 443`: every kept payload cloned, then filtered.
@@ -240,12 +190,10 @@ native build take the block from the engine's side (`runtime::heap`).
 
 Recomputed on each call, where once would do:
 
-1. `project.rs:621`: TOML parsed on every `scene::instantiate(text)`.
 2. `project.rs:914` (`repair_ids`): two clones a node and two sets, for
    every prefab instance, of a document that did not change.
 3. `project.rs:732-768`: for each prefab instance a path, every root, and
    a `stat` of the file.
-4. `assets.rs:639`: a hash of the whole scene text for each build.
 5. `project/instances.rs:69-98, 212-243`: every scene-key handler probes
    each node; then a linear scan a key.
 6. `project.rs:665` (`children_first`): the whole subtree under the
@@ -272,46 +220,17 @@ table is cloned a widget a frame (`Rc<Look>`, memoised by kind and role);
 the text cache hashes a borrowed request and a hit allocates nothing; the
 render mirror copies only dirty nodes.
 
-Written controls (`balaur_ui/src/widget/write.rs`), for each control of
-each fill whether or not it changed:
-
-1. `write` by `merge`: a spec built from `shapeless`'s ten default keys,
-   then every key and value of the control cloned deep.
-2. `written` by `as_value`: the whole spec cloned again before it is known
-   to have changed.
-3. `written`: the table last written (`memo.asked`) cloned to compare.
-4. `written`: the new table cloned into the memo on the changed path.
-5. `Writer::write` and `listen`: the kind cloned twice, and each handler's
-   method name a `String` a write.
-
-Fix for all five: compare the borrowed spec with what was written, inside
-the memo's borrow; build owned data only for what differs; write after the
-borrow ends (a write can re-enter the writer).
-
 A widget read again (`balaur_ui/src/widget/`):
 
-6. `arena.rs:117` by `:315`: the whole `Widget` (about 1.8 KB, some fifty
-   `SmolStr`, nine `Vec`s) for each dirty widget a pass; and every pointer
-   move, press and scroll frame marks one dirty (`input.rs:704`).
-7. `arena.rs:117` by `:363`: the same for every widget when any node is
-   added or freed anywhere. Fix for both: the heavy lists behind `Arc`,
-   `Arc<Widget>` in the component and the arena, a dirty mark that says
-   what kind of change it is.
-8. `scroll.rs:61` (`rows_of`): a full `Widget` clone **every frame** for
-   each scrolling row, column, grid and panel with no `axis`.
 9. `schema.rs:131-153`: the whole `Widget` rebuilt on a write of two or
    more keys (core reports `Written::Whole`).
-10. `beside_controls.rs:109`, `beside.rs:151, 278, 669`: a list's items
-    copied component to widget on every write. Fix: `Arc<[Item]>`.
 
 Every frame for each widget of its kind:
 
-11. `rows.rs:92` (a `BTreeSet<String>` of what is picked, a list, tree,
-    table), `rows.rs:196, 204` (egui temp data cloned out), `icons.rs:41`
-    (a `String` an icon glyph), `kinds.rs:278` (a menu's options),
-    `table.rs:258` (two lowercased `String`s a comparison, in a sort run a
-    frame), `ease.rs:241-260`, `numbers.rs:358` (egui's `Visuals` for two
-    colours), `theme.rs:437`, `button.rs:73, 120`, `measure.rs:695, 775`.
+11. `rows.rs:196, 204` (egui temp data cloned out), `icons.rs:41` (a
+    `String` an icon glyph), `kinds.rs:278` (a menu's options),
+    `ease.rs:241-260`, `theme.rs:437`, `button.rs:73, 120`,
+    `measure.rs:695, 775`.
 
 An event or a keystroke:
 
@@ -340,9 +259,9 @@ Recomputed every frame, where it could wait for its inputs:
 
 1. `kinds.rs:859` (`stack`): a fresh measure of every child's whole
    subtree, each frame; also a fold's header and a window's title.
-2. `input.rs:704`: every edit marks its widget dirty, so a hover, a press
-   and each frame of a scroll re-read the widget, drop its looks, and
-   re-sync and re-measure its whole subtree in taffy. Fix: kinds of dirty
+2. `input.rs:704`: a hover and a press mark their widget dirty, so it is
+   read again, its looks dropped, and its whole subtree re-synced and
+   re-measured in taffy. A scroll no longer does. Fix: kinds of dirty
    (paint, look, layout).
 3. `input.rs:99` by `balaur_core/src/ids.rs:139`: the whole subtree
    collected and compared by string for each click and edit.
@@ -370,32 +289,16 @@ Recomputed every frame, where it could wait for its inputs:
 
 ## Steps
 
-1. **`redundant_clone` on.** The workspace's lints turn clippy's
-   `redundant_clone` on by name, and what it finds is cleared or says
-   `// copy:`. Done: `scripts/precommit.sh` passes with it on.
-2. **The form-controls bench.** A bench in `crates/balaur_bench/benches/`
-   fills a screen of form controls twice through `ui.write`. Done: it
-   prints a number, and step 3's and 4's changes are held against it and
-   against `json`.
-3. **Written controls and the widget re-read.** UI 1-10 and recomputed 2:
-   what every screen of an app pays on each fill and each scroll. Done:
-   the form-controls bench's second fill allocates only for the keys that
-   moved, and a scroll frame clones no `Widget`.
-4. **`scene::instantiate` by table.** An instance by path with overrides
-   (core 1, recomputed 1-6): what every list an app builds pays a row.
-   Done: `instantiate` takes a table, no TOML text is built or parsed on
-   the way, and the `rows` bench is held against it.
-5. **The component write path.** Core 4-7 and 10-12: what every node pays
-   at instantiate. Done: each site borrows or shares, and its crate's tests
-   pass.
-6. **The script boundary's second copies.** Script boundary 1, 2, 6, 7
-   and 8, the host-side allocator on the browser's engine, and a release
-   engine's numbers. Done: an argument is decoded once, the browser's
-   engine answers `lend_heap`, and the `json` bench has a release number.
-7. **Arrivals and events.** Core 2, 3, 9 and 18. Done: an arrival is moved
-   unless a recording wants it, and a delivered payload is moved into the
-   arguments.
-8. **The rest, a crate at a time.** Done: `scripts/copy_lints.baseline` is
+1. **`scene::instantiate` by path.** An instance by path with overrides
+   (core recomputed 2, 3, 5 and 6): what every list an app builds pays a
+   row. Done: the `rows` bench is held against it.
+2. **The script boundary's rest.** Script boundary 23, and the browser's
+   engine answering `lend_heap`, which lends the whole memory there: a
+   copy in and out a call, so it is measured in a browser against one
+   `__alloc` a block first. Done: the `json` bench has a release number.
+3. **Arrivals in tests.** Core 3. Done: the tests read the events, and no
+   subsystem keeps a snapshot.
+4. **The rest, a crate at a time.** Done: `scripts/copy_lints.baseline` is
    empty.
 
 Each step: read the site again, change it, run the crate's tests, and

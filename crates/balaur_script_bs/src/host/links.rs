@@ -83,6 +83,7 @@ impl BsHost {
             .filter(|link| link.target == Some(node))
             .map(|link| {
                 link.target = None;
+                // copy: the links borrow ends before the fields are cleared.
                 (link.holder, link.field.clone())
             })
             .collect();
@@ -111,6 +112,7 @@ impl BsHost {
             .links
             .borrow()
             .get(at)
+            // copy: the links borrow ends before the node is looked up.
             .map(|l| (l.holder, l.field.clone(), l.path.clone()))
         else {
             return;

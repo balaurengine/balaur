@@ -130,8 +130,5 @@ fn a_sound_on_a_limited_bus_plays() {
     );
     let handle = crate::sound_component::handle_of(&app, entity).expect("autoplay started it");
     let state = app.engine.resource::<balaur_audio::AudioState>();
-    assert_eq!(
-        state.borrow().routing_of(handle),
-        Some(("score".to_string(), 1.0))
-    );
+    assert_eq!(state.borrow().routing_of(handle), Some(("score", 1.0)));
 }

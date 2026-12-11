@@ -494,11 +494,12 @@ pub fn unknown(eng: &Engine, text: &str) -> Vec<String> {
     let Some(registry) = eng.try_resource::<SettingsRegistry>() else {
         return Vec::new();
     };
-    let declared: Vec<String> = registry.borrow().0.iter().map(|d| d.path.clone()).collect();
+    let registry = registry.borrow();
+    let declared: Vec<&str> = registry.0.iter().map(|d| d.path.as_str()).collect();
     let mut found = Vec::new();
     walk(&doc, "", &mut |path: &str| {
         let named = without_tag(path);
-        if declared.iter().any(|d| d == named) {
+        if declared.contains(&named) {
             return;
         }
         let Some((table, _)) = named.rsplit_once('/') else {
@@ -621,6 +622,7 @@ pub fn to_toml(eng: &Engine, scope: Scope, existing: &str) -> Result<String> {
         .0
         .iter()
         .filter(|d| d.scope == scope)
+        // copy: the borrow ends before each setting is read.
         .map(|d| d.path.clone())
         .collect();
     let tags = known_tags(eng);

@@ -42,6 +42,12 @@ probes and the finishing passes are built.
    Neither is in the fork; both read the shadow atlas.
 9. **Global illumination in 3D.** Light that bounces, in real time, as a
    screen-space pass or an SDF probe field; nothing in the fork does it.
+10. **Baked lightmap layers.** A second UV set unwrapped at import, and a
+    bake through the fork's path tracer writing each `light3d` marked baked
+    into a lightmap layer of its own, as Source's light styles do. A surface
+    sums the layers of the lights that are on, so switching one is a uniform
+    write, never a rebake, and a moving mesh takes the same lights live.
+    Done when a room with three baked lights toggles each one at run time.
 
 ## Open questions
 
@@ -57,3 +63,6 @@ probes and the finishing passes are built.
    scene should not learn two sets of names.
 4. **A probe taken back.** The fork's `ReflectionProbes` has no `clear`, so a
    removed probe keeps its array layer, shrunk to nothing.
+5. **How many layers a texel holds.** One texture per baked light costs
+   memory per light; a fixed number of layers per texel, with the brightest
+   kept, caps it but drops a light where too many overlap.

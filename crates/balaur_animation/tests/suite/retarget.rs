@@ -101,7 +101,7 @@ keys = [
 "#,
     )
     .unwrap();
-    balaur_animation::add_clip(&app.engine, node, "wave", def).unwrap();
+    balaur_animation::add_clip(&app.engine, node, "wave", &def).unwrap();
     balaur_animation::play(&app.engine, node, "wave").unwrap();
 
     // One tick in, the track is barely off its first key: the component is
@@ -170,7 +170,7 @@ keys = [ { time = 0.0, value = [0.0, 0.0, 0.0] } ]
 "#,
     )
     .unwrap();
-    balaur_animation::add_clip(&app.engine, rig, "idle", def).unwrap();
+    balaur_animation::add_clip(&app.engine, rig, "idle", &def).unwrap();
 
     // Without a map the track names no node and the bone keeps its rest.
     balaur_animation::play(&app.engine, rig, "idle").unwrap();
@@ -203,7 +203,7 @@ keys = [ { time = 0.0, value = [0.0, 0.0, 0.5] } ]
 "#,
     )
     .unwrap();
-    balaur_animation::add_clip(&app.engine, rig, "turn", turned).unwrap();
+    balaur_animation::add_clip(&app.engine, rig, "turn", &turned).unwrap();
     balaur_animation::play(&app.engine, rig, "turn").unwrap();
     app.tick(1.0 / 60.0);
     let angle = angle_about_z(app.engine.world().get::<&Transform>(hips).unwrap().rotation);
@@ -258,7 +258,7 @@ keys = [ { time = 0.0, value = [0.0, 0.0] }, { time = 1.0, value = [8.0, 0.0] } 
 "#,
     )
     .unwrap();
-    balaur_animation::add_clip(&app.engine, node, "both", def).unwrap();
+    balaur_animation::add_clip(&app.engine, node, "both", &def).unwrap();
     balaur_animation::play(&app.engine, node, "both").unwrap();
     for _ in 0..30 {
         app.tick(1.0 / 60.0);

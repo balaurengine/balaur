@@ -61,6 +61,7 @@ impl Certificate {
             .map(|der| {
                 ring::digest::digest(&ring::digest::SHA256, der.as_ref())
                     .as_ref()
+                    // copy: the digest is a temporary.
                     .to_vec()
             })
             .collect()

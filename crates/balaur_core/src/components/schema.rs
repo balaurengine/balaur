@@ -439,6 +439,7 @@ pub fn zero_of(spec: &toml::Value) -> toml::Value {
                 .map(|fields| {
                     fields
                         .iter()
+                        // copy: a table owns its keys.
                         .map(|(name, field)| (name.clone(), zero_of(field)))
                         .collect()
                 })
@@ -597,7 +598,11 @@ fn check_variant_default(
     let record = variants.get(kind).ok_or_else(|| {
         format!(
             "`{KIND} = \"{kind}\"` is none of {}",
-            variants.keys().cloned().collect::<Vec<_>>().join(", ")
+            variants
+                .keys()
+                .map(String::as_str)
+                .collect::<Vec<_>>()
+                .join(", ")
         )
     })?;
     let mut fields = table.clone();

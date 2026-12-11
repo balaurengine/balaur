@@ -60,8 +60,12 @@ pub(crate) struct Scope<'a> {
     pub vars: Vec<(String, Ty, Pos)>,
 }
 
-pub(crate) fn signature(name: &str, params: &[Ty], ret: &Ty) -> String {
-    let p: Vec<String> = params.iter().map(show).collect();
+pub(crate) fn signature<'a>(
+    name: &str,
+    params: impl IntoIterator<Item = &'a Ty>,
+    ret: &Ty,
+) -> String {
+    let p: Vec<String> = params.into_iter().map(show).collect();
     let ret = if *ret == Ty::Void {
         String::new()
     } else {
@@ -336,6 +340,7 @@ impl Scope<'_> {
                     label: name.to_string(),
                     kind: Kind::Method,
                     detail: host_signature(name, f, true),
+                    // copy: the completion keeps its own key.
                     key: f.key.clone(),
                 })
             })

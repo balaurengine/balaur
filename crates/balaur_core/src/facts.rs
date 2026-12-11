@@ -509,6 +509,7 @@ pub const PREFERS_REDUCED_MOTION: &str = "prefers_reduced_motion";
 /// The device facts as of this tick.
 pub fn device(eng: &Engine) -> DeviceFacts {
     eng.try_resource::<Device>()
+        // copy: the caller keeps the facts past this tick.
         .map(|d| d.borrow().now.clone())
         .unwrap_or_default()
 }

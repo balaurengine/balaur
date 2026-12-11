@@ -73,7 +73,7 @@ pub(crate) fn bind(
     };
     if waits::is_wait(key) {
         let key = key.to_string();
-        return Ok(Rc::new(move |args: &dyn CallArgs| {
+        return Ok(Rc::new(move |args: &mut dyn CallArgs| {
             waits::token(&eng, &key, args)
                 .map(|t| L::Int(t.cast_signed()))
                 .ok_or_else(|| format!("`{key}` was not given what it waits on"))
@@ -88,7 +88,7 @@ pub(crate) fn bind(
         // no name looked up and no node operation per call.
         if let Some(place) = balaur_core::components::place_of(&eng, comp, prop) {
             if dir == GET {
-                return Ok(Rc::new(move |args: &dyn CallArgs| {
+                return Ok(Rc::new(move |args: &mut dyn CallArgs| {
                     let entity = entity_at(args).map_err(|e| format!("{e:#}"))?;
                     let mut read = None;
                     balaur_core::components::given_placed(&eng, entity, &place, &mut |given| {
@@ -104,7 +104,7 @@ pub(crate) fn bind(
                 }));
             }
             // A property's write gives nothing back.
-            return Ok(Rc::new(move |args: &dyn CallArgs| {
+            return Ok(Rc::new(move |args: &mut dyn CallArgs| {
                 let entity = entity_at(args).map_err(|e| format!("{e:#}"))?;
                 write_at(&eng, entity, &place, args)
                     .map(|()| L::Void)
@@ -115,15 +115,15 @@ pub(crate) fn bind(
         if dir == GET {
             let op = node_op(COMPONENT_PROPERTY).map_err(|e| format!("{e:#}"))?;
             let prop = Value::text(prop);
-            return Ok(Rc::new(move |args: &dyn CallArgs| {
-                let node = convert::to_neutral(&args.value(0));
+            return Ok(Rc::new(move |args: &mut dyn CallArgs| {
+                let node = convert::into_neutral(args.take(0));
                 answer((op.call)(&eng, &[node, comp.clone(), prop.clone()]), &ret)
             }));
         }
         let op = node_op(PATCH_COMPONENT).map_err(|e| format!("{e:#}"))?;
-        return Ok(Rc::new(move |args: &dyn CallArgs| {
-            let node = convert::to_neutral(&args.value(0));
-            let value = convert::to_neutral(&args.value(1));
+        return Ok(Rc::new(move |args: &mut dyn CallArgs| {
+            let node = convert::into_neutral(args.take(0));
+            let value = convert::into_neutral(args.take(1));
             let patch = Value::Map(vec![(prop.clone(), value)]);
             answer((op.call)(&eng, &[node, comp.clone(), patch]), &ret)
         }));
@@ -131,7 +131,7 @@ pub(crate) fn bind(
     let driven = registry.component_fn(key);
     if let Some(name) = node_ops::op_name(key).filter(|_| driven.is_none()) {
         let op = node_op(name).map_err(|e| format!("{e:#}"))?;
-        return Ok(Rc::new(move |args: &dyn CallArgs| {
+        return Ok(Rc::new(move |args: &mut dyn CallArgs| {
             let mut neutral = convert::neutral(args);
             // Arguments left out arrive as nil: a method is not handed them.
             while neutral.len() > 2 && matches!(neutral.last(), Some(Value::Nil)) {
@@ -147,11 +147,11 @@ pub(crate) fn bind(
             .ok_or_else(|| format!("unknown engine function `{key}`"))?,
     };
     let call = registry.find(module, name).map_err(|e| format!("{e:#}"))?;
-    Ok(Rc::new(move |args: &dyn CallArgs| {
+    Ok(Rc::new(move |args: &mut dyn CallArgs| {
         let out = match &call {
             api::Call::Raw(func) if args.is_empty() => func(&eng, &[]),
             api::Call::Raw(func) => func(&eng, &convert::neutral(args)),
-            api::Call::Typed(func) => func(&eng, &convert::Seam(args)),
+            api::Call::Typed(func) => func(&eng, &mut convert::Seam(args)),
         };
         answer(out, &ret)
     }))
@@ -188,7 +188,7 @@ fn write_at(
     eng: &Engine,
     entity: balaur_core::hecs::Entity,
     place: &balaur_core::components::PropertyPlace,
-    args: &dyn CallArgs,
+    args: &mut dyn CallArgs,
 ) -> anyhow::Result<()> {
     let given = if let Some((numbers, count)) = args.vector(1) {
         Given::Numbers(numbers, count)

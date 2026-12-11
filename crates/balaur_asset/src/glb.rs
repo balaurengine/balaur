@@ -779,6 +779,7 @@ pub fn import(bytes: &[u8], model_file: &str, side: SideReader<'_>) -> Result<Gl
     let mut files: Vec<(String, Beside)> = model
         .side_files
         .iter()
+        // copy: `model` is still read below, and each file is named twice.
         .map(|uri| (uri.clone(), Beside::Named(uri.clone())))
         .collect();
     let mut images = Images {
@@ -1101,17 +1102,16 @@ fn clips_of(model: &Model) -> Option<toml::Value> {
                 channel.sampler().interpolation() == gltf::animation::Interpolation::CubicSpline;
             let (property, values): (&str, Vec<Vec<f32>>) = match outputs {
                 gltf::animation::util::ReadOutputs::Translations(it) => {
-                    (POSITION, it.map(|v| v.to_vec()).collect())
+                    (POSITION, it.map(Vec::from).collect())
                 }
                 gltf::animation::util::ReadOutputs::Scales(it) => {
-                    (SCALE, it.map(|v| v.to_vec()).collect())
+                    (SCALE, it.map(Vec::from).collect())
                 }
                 // Kept as the quaternion the file holds, so a re-export gives
                 // the same numbers back.
-                gltf::animation::util::ReadOutputs::Rotations(rotations) => (
-                    "rotation",
-                    rotations.into_f32().map(|q| q.to_vec()).collect(),
-                ),
+                gltf::animation::util::ReadOutputs::Rotations(rotations) => {
+                    ("rotation", rotations.into_f32().map(Vec::from).collect())
+                }
                 gltf::animation::util::ReadOutputs::MorphTargetWeights(_) => continue,
             };
             // A cubic key is (in tangent, value, out tangent); the value is

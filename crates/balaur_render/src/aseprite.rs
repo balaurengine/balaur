@@ -271,11 +271,11 @@ fn sequence(
 
 fn clips_toml(file: &AsepriteFile<'_>, stem: &str, packed: &[Packed]) -> Option<String> {
     let last = (packed.len() - 1) as u32;
-    let tags: Vec<(String, Vec<u32>, &str)> = if file.tags().is_empty() {
+    let tags: Vec<(&str, Vec<u32>, &str)> = if file.tags().is_empty() {
         if packed.len() < 2 {
             return None;
         }
-        vec![(stem.to_string(), (0..=last).collect(), words::LINEAR)]
+        vec![(stem, (0..=last).collect(), words::LINEAR)]
     } else {
         file.tags()
             .iter()
@@ -286,7 +286,7 @@ fn clips_toml(file: &AsepriteFile<'_>, stem: &str, packed: &[Packed]) -> Option<
                     tag.direction,
                     tag.repeat,
                 );
-                (tag.name.clone(), frames, loop_mode)
+                (tag.name.as_ref(), frames, loop_mode)
             })
             .collect()
     };
@@ -305,7 +305,7 @@ fn clips_toml(file: &AsepriteFile<'_>, stem: &str, packed: &[Packed]) -> Option<
             out,
             "\n[clips.{name}]\nlength = {}\nloop_mode = \"{loop_mode}\"\n\n[[clips.{name}.tracks]]\nproperty = \"sprite/frame\"\ninterpolation = \"step\"\nkeys = [\n{keys}]\n",
             seconds(at.max(1)),
-            name = key(&name)
+            name = key(name)
         );
     }
     Some(out)

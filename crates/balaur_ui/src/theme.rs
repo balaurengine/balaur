@@ -43,24 +43,24 @@ impl ThemeTokens {
         let mut doc = doc.as_table().cloned().unwrap_or_default();
         doc.entry(k::COLORS)
             .or_insert_with(|| toml::Value::Table(toml::Table::new()));
-        let doc = crate::palette::complete(&toml::Value::Table(doc));
-        let table = |key: &str| doc.get(key).and_then(toml::Value::as_table);
-        let colors: HashMap<String, Color32> = table(k::COLORS)
+        let mut doc = match crate::palette::complete(&toml::Value::Table(doc)) {
+            toml::Value::Table(doc) => doc,
+            _ => toml::Table::new(),
+        };
+        let colors: HashMap<String, Color32> = take_table(&mut doc, k::COLORS)
             .into_iter()
-            .flatten()
-            .filter_map(|(name, v)| Some((name.clone(), parse_hex(v.as_str()?)?)))
+            .filter_map(|(name, v)| Some((name, parse_hex(v.as_str()?)?)))
             .collect();
-        let fonts: HashMap<String, String> = table(k::FONTS)
+        let fonts: HashMap<String, String> = take_table(&mut doc, k::FONTS)
             .into_iter()
-            .flatten()
-            .filter_map(|(name, v)| Some((name.clone(), v.as_str()?.to_string())))
-            .collect();
-        let sizes: HashMap<String, f32> = table(k::SIZES)
-            .into_iter()
-            .flatten()
-            .filter_map(|(name, v)| {
-                Some((name.clone(), balaur_core::components::as_f64(v)? as f32))
+            .filter_map(|(name, v)| match v {
+                toml::Value::String(font) => Some((name, font)),
+                _ => None,
             })
+            .collect();
+        let sizes: HashMap<String, f32> = take_table(&mut doc, k::SIZES)
+            .into_iter()
+            .filter_map(|(name, v)| Some((name, balaur_core::components::as_f64(&v)? as f32)))
             .collect();
         Self {
             dark: doc
@@ -89,6 +89,14 @@ impl ThemeTokens {
     /// A named size; every document has them all, derived where not stated.
     pub fn size(&self, name: &str) -> f32 {
         self.sizes.get(name).copied().unwrap_or(0.0)
+    }
+}
+
+/// The table `doc` keeps under `key`, taken out; empty where it keeps none.
+fn take_table(doc: &mut toml::Table, key: &str) -> toml::Table {
+    match doc.remove(key) {
+        Some(toml::Value::Table(table)) => table,
+        _ => toml::Table::new(),
     }
 }
 
@@ -173,6 +181,7 @@ pub(crate) fn for_widgets(eng: &Engine) -> SmolStr {
             .asked_theme
             .as_ref()
             .filter(|asked| asked.under == balaur_core::project::content_root(eng))
+            // copy: a handle.
             .map(|asked| asked.reference.clone())
     });
     asked.unwrap_or_else(|| of_project(eng))
@@ -185,6 +194,7 @@ fn for_controls(eng: &Engine) -> SmolStr {
             .borrow()
             .asked_theme
             .as_ref()
+            // copy: a handle.
             .map(|asked| asked.reference.clone())
     });
     asked.unwrap_or_else(|| of_project(eng))

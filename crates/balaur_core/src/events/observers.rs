@@ -186,6 +186,10 @@ fn held(observers: &Observers, name: &str, on: Option<Entity>) -> Vec<ObserverFn
     observers
         .by_name
         .get(&(SmolStr::new(name), on))
-        .map(|list| list.iter().map(|(_, observer)| observer.clone()).collect())
+        .map(|list| {
+            list.iter()
+                .map(|(_, observer)| Rc::clone(observer))
+                .collect()
+        })
         .unwrap_or_default()
 }
