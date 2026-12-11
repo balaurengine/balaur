@@ -606,6 +606,7 @@ impl Running {
             crate::hidden_tab::announce_ready();
         }
         boot_cost::note_drawn(f.frame);
+        crate::launch_ground::lift(f.frame);
         f.shoot(app, window);
         if app.engine.quit_requested() {
             return false;
