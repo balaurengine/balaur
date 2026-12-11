@@ -3,10 +3,16 @@ use crate::ast::{BinOp, Block, Expr, ExprKind, Part, Pos, Program, Stmt, StmtKin
 use crate::vocabulary::words::{hooks, host_calls};
 pub(crate) mod effects;
 mod facts;
+mod node_path;
+mod script_lint;
 #[cfg(test)]
 mod tests;
 use effects::Need;
 use facts::{State, Term};
+const STALE_EXPECTATION: &str = "unfulfilled-lint-expectation";
+const EXPECT: &str = "// expect-lint ";
+pub use node_path::{PLAIN_NODE_PATH, node_path_steps, plain_node_path_message, plain_step};
+pub use script_lint::ScriptLint;
 
 const OPTIONAL_UNWRAP: &str = "optional-unwrap";
 const MAP_UPDATE: &str = "missing-map-key";
@@ -14,15 +20,6 @@ const LIST_BOUNDS: &str = "list-bounds";
 const INTEGER_DIVISION: &str = "integer-division";
 const INVALID_NODE: &str = "invalid-node";
 const IGNORED_RESULT: &str = "ignored-failure-result";
-/// A node path spelled by a plain name or `..`, which a rearranged scene
-/// breaks without a word.
-pub const PLAIN_NODE_PATH: &str = "plain-node-path";
-const STALE_EXPECTATION: &str = "unfulfilled-lint-expectation";
-const EXPECT: &str = "// expect-lint ";
-const UNIQUE_MARK: char = '%';
-const UP: &str = "..";
-const HERE: &str = ".";
-const ROOTED: char = '/';
 
 /// Rule IDs accepted by `[check] script_lints`.
 pub const SCRIPT_LINT_RULES: &[&str] = &[
@@ -34,54 +31,6 @@ pub const SCRIPT_LINT_RULES: &[&str] = &[
     IGNORED_RESULT,
     PLAIN_NODE_PATH,
 ];
-
-/// A node path's steps, `.` left out.
-pub fn node_path_steps(path: &str) -> impl Iterator<Item = &str> {
-    path.split('/').filter(|step| !step.is_empty() && *step != HERE)
-}
-
-/// The first step of a node path that is not `%Name`: a plain name, or `..`.
-#[must_use]
-pub fn plain_step(path: &str) -> Option<&str> {
-    node_path_steps(path).find(|step| !step.starts_with(UNIQUE_MARK))
-}
-
-/// What [`PLAIN_NODE_PATH`] says of `path`, whose `step` is a plain name or `..`.
-#[must_use]
-pub fn plain_node_path_message(path: &str, step: &str) -> String {
-    if step == UP {
-        format!(
-            "`{path}` climbs to a parent with `..`; mark the node it wants `unique = true` in its scene and reach it as `%Name`"
-        )
-    } else {
-        format!(
-            "`{path}` reaches {step} by its plain name; mark the node `unique = true` in its scene and reach it as `%{step}`"
-        )
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ScriptLint {
-    pub pos: Pos,
-    pub code: &'static str,
-    /// The operation fails on every path that reaches this site.
-    pub definite: bool,
-    /// Wrong whatever runs: an error, not a warning.
-    pub error: bool,
-    pub message: std::borrow::Cow<'static, str>,
-}
-
-impl ScriptLint {
-    /// What to show beside the rule ID in an editor or at a prompt.
-    #[must_use]
-    pub fn detail(&self) -> String {
-        if self.definite {
-            format!("will fail here: {}", self.message)
-        } else {
-            self.message.to_string()
-        }
-    }
-}
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum Site {
@@ -418,54 +367,6 @@ impl Check<'_> {
                 Some(String::new())
             }
             _ => None,
-        }
-    }
-
-    /// A spelled node path that steps by a plain name or `..`, or that reads a
-    /// `%Name` from `self.node` a scene binding this script does not mark unique.
-    fn node_path(&mut self, state: &State, base: &Expr, path: &Expr) {
-        let Some(Term::Str(text)) = Term::resolved_text(path, self.sites) else {
-            return;
-        };
-        // A path joined by `+` is placed at its first part, not at the operator.
-        let mut first = path;
-        while let ExprKind::Bin(_, left, _) = &first.kind {
-            first = left;
-        }
-        if let Some(step) = plain_step(&text) {
-            let message = plain_node_path_message(&text, step);
-            self.finding(first.pos, PLAIN_NODE_PATH, None, message);
-            return;
-        }
-        if text.starts_with(ROOTED)
-            || self.quiet > 0
-            || !self.enabled(PLAIN_NODE_PATH)
-            || self.scene_path(state, base).as_deref() != Some("")
-        {
-            return;
-        }
-        let Some(name) = node_path_steps(&text)
-            .next()
-            .and_then(|step| step.strip_prefix(UNIQUE_MARK))
-        else {
-            return;
-        };
-        let lacking = self.scenes.and_then(|scenes| {
-            scenes.iter().find(|scene| {
-                scene
-                    .uniques
-                    .as_ref()
-                    .is_some_and(|names| !names.contains(name))
-            })
-        });
-        if let Some(scene) = lacking {
-            self.found.push(ScriptLint {
-                pos: first.pos,
-                code: PLAIN_NODE_PATH,
-                definite: false,
-                error: true,
-                message: format!("`%{name}` names no unique node of {}", scene.scene).into(),
-            });
         }
     }
 

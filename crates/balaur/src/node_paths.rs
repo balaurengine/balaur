@@ -93,9 +93,7 @@ fn node_properties(engine: &balaur_core::Engine) -> BTreeMap<String, Vec<String>
         .filter_map(|(name, schema)| {
             let props: Vec<String> = schema
                 .ordered()
-                .filter(|(_, spec)| {
-                    spec.get(TYPE).and_then(toml::Value::as_str) == Some(NODE_TYPE)
-                })
+                .filter(|(_, spec)| spec.get(TYPE).and_then(toml::Value::as_str) == Some(NODE_TYPE))
                 .map(|(prop, _)| prop.to_string())
                 .collect();
             (!props.is_empty()).then_some((name, props))
@@ -159,7 +157,8 @@ fn components(
     }
 }
 
-/// Each node path the node's `script.props` hands a `Node` field of its script.
+/// The paths a scene writes into its script's exported node fields, which
+/// the script reads as nodes when it starts.
 fn script_props(
     node: &toml_edit::Table,
     node_fields: &mut impl FnMut(&str) -> Vec<String>,
@@ -235,13 +234,19 @@ fn plain_scene_step<'p>(
         let prefab = match &scene.nodes[place].instance {
             Some(prefab) => {
                 let prefab = *scenes.get(prefab.as_str())?;
-                Some((prefab, prefab.nodes.iter().position(|n| n.parent.is_none())?))
+                Some((
+                    prefab,
+                    prefab.nodes.iter().position(|n| n.parent.is_none())?,
+                ))
             }
             None => None,
         };
         if let Some(name) = step.strip_prefix(UNIQUE_MARK) {
             let scope = prefab.map_or(scene, |(prefab, _)| prefab);
-            let found = scope.nodes.iter().position(|n| n.unique && n.name == name)?;
+            let found = scope
+                .nodes
+                .iter()
+                .position(|n| n.unique && n.name == name)?;
             here = (scope, found);
             continue;
         }

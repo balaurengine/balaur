@@ -94,10 +94,7 @@ pub fn bound_subtrees(
                 (Some(bound), Some(paths)) => bound.push(BoundSubtree {
                     scene: scene.clone(),
                     paths,
-                    uniques: node
-                        .get(keys::INSTANCE)
-                        .is_none()
-                        .then(|| tree.uniques()),
+                    uniques: node.get(keys::INSTANCE).is_none().then(|| tree.uniques()),
                 }),
                 _ => *entry = None,
             }

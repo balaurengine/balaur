@@ -216,11 +216,17 @@ impl Panel {
     let rules = [PLAIN_NODE_PATH.to_owned()];
     let found = script_lints(source, &options, &rules)
         .into_iter()
-        .map(|one| (one.pos.line, one.pos.col, one.error, one.message.into_owned()))
+        .map(|one| {
+            (
+                one.pos.line,
+                one.pos.col,
+                one.error,
+                one.message.into_owned(),
+            )
+        })
         .collect::<Vec<_>>();
-    let plain = |line, path: &str, step: &str| {
-        (line, 28, false, plain_node_path_message(path, step))
-    };
+    let plain =
+        |line, path: &str, step: &str| (line, 28, false, plain_node_path_message(path, step));
     assert_eq!(
         found,
         [

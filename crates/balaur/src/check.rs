@@ -109,11 +109,10 @@ pub fn check_project_with_options(
             .unwrap_or_default();
         let mut found = scene_problems(engine, project_root);
         let rules = script_lint_rules(manifest.as_deref(), options, &mut found);
+        // Scenes are read only for a project that asks for the rule: an
+        // audit's every-rule pass covers scripts, which have a baseline.
         #[cfg(feature = "bs-backend")]
-        if rules
-            .iter()
-            .any(|rule| rule == balaur_script_bs::PLAIN_NODE_PATH)
-        {
+        if asks_for(manifest.as_deref(), balaur_script_bs::PLAIN_NODE_PATH) {
             found.extend(node_paths::scene_findings(engine, host, project_root));
         }
         let mut linted = std::collections::HashSet::new();
@@ -161,6 +160,14 @@ pub fn check_project_with_options(
 }
 
 #[cfg(feature = "compile")]
+/// Whether the project's `[check] script_lints` names `rule`.
+#[cfg(feature = "bs-backend")]
+fn asks_for(manifest: Option<&str>, rule: &str) -> bool {
+    manifest
+        .and_then(|text| balaur_core::project::ProjectManifest::parse(text).ok())
+        .is_some_and(|manifest| manifest.check.script_lints.iter().any(|one| one == rule))
+}
+
 fn script_lint_rules(
     manifest: Option<&str>,
     options: CheckOptions,

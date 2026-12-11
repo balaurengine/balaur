@@ -137,6 +137,7 @@ pub fn names(src: &str, options: &Options) -> Result<Names, Error> {
             .filter(|(name, _)| *name == class)
             .flat_map(|(_, fields)| fields)
             .filter(|field| field.public && holds_nodes(&field.ty))
+            // copy: the names outlive the program, which the walk below takes.
             .map(|field| field.name.clone())
             .collect(),
         ..Names::default()
