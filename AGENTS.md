@@ -170,6 +170,11 @@ the network or a device, leaves the frame. In Rust it goes through
   hangs.
 - A test boot turns the file watcher off, `watch: false`, unless reloading is
   what it tests: the watcher reports the files the test just wrote.
+- iOS is tested on the real iPhone 13 mini (`00008110-001C30D02193801E`), not
+  a simulator: the simulator skips code signing and library validation, so a
+  build can pass there and fail on the phone. `xcrun devicectl` launches the
+  app with `--console` and copies its `logs/run.log` out of the app's data
+  container.
 
 ## Writing
 

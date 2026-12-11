@@ -129,3 +129,13 @@ fn a_build_linked_against_nothing_answers_as_wasmi_does() {
     assert_eq!(trapped, 3);
     assert_eq!(native.live(), wasmi.live());
 }
+
+#[test]
+fn a_build_that_does_not_open_says_why() {
+    let lib = std::env::temp_dir().join(format!("not-a-library-{}", std::process::id()));
+    std::fs::write(&lib, b"plain text").unwrap();
+    let why = load_native(&lib).unwrap_err();
+    std::fs::remove_file(&lib).unwrap();
+    assert!(why.starts_with("dlopen failed: "), "{why}");
+    assert!(why.contains("not-a-library"), "{why}");
+}

@@ -138,12 +138,12 @@ static HOST: HostVtable = HostVtable {
 pub(crate) fn load(path: &Path) -> Result<usize, String> {
     // SAFETY: the library is one an export built from this runtime's own C
     // translation; loading it runs no initialisers of its own.
-    let lib = unsafe { libloading::Library::new(path) }.map_err(|e| e.to_string())?;
+    let lib = unsafe { libloading::Library::new(path) }.map_err(|e| said(&e))?;
     let lib: &'static libloading::Library = Box::leak(Box::new(lib));
     // SAFETY: `balaur_bs_modules` has this signature in every build `crate::c` writes.
     let list =
         unsafe { lib.get::<unsafe extern "C" fn(*mut u32) -> *const Entry>(b"balaur_bs_modules") }
-            .map_err(|e| e.to_string())?;
+            .map_err(|e| said(&e))?;
     let mut count = 0u32;
     // SAFETY: as above; the table it returns is static data of `count` entries.
     let entries = unsafe {
@@ -163,6 +163,16 @@ pub(crate) fn load(path: &Path) -> Result<usize, String> {
         loaded.0.push((hash.to_string_lossy().into_owned(), module));
     }
     Ok(entries.len())
+}
+
+/// A loader error with the system's own words (dlerror()), which libloading
+/// keeps as its source and leaves out of its message.
+fn said(e: &libloading::Error) -> String {
+    use std::error::Error;
+    match e.source() {
+        Some(why) => format!("{e}: {why}"),
+        None => e.to_string(),
+    }
 }
 
 /// The native build of `wasm`, when a loaded one has it.
