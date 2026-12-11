@@ -267,7 +267,7 @@ fn bounds(state: editor::State) -> Span {
     let span = Span { low: vec3(-1.0, 0.0, -1.0), high: vec3(1.0, 1.0, 1.0) };
     let started = false;
     for values in points {
-        let at = point(values);
+        let at = util::as_vec3(values);
         if !started {
             span = Span { low: at, high: at };
             started = true;
@@ -276,15 +276,6 @@ fn bounds(state: editor::State) -> Span {
         span.high = vec3(math::max(span.high.x, at.x), math::max(span.high.y, at.y), math::max(span.high.z, at.z));
     }
     span
-}
-
-// A three-entry point as a `Vec3`; a shorter one warns and reads as the origin.
-fn point(values: [float]) -> Vec3 {
-    if values.len() < 3 {
-        log::warn("geometry: a point without three coordinates: {values}");
-        return vec3(0.0, 0.0, 0.0);
-    }
-    vec3(values[0], values[1], values[2])
 }
 
 /// The strip's chips while a geometry asset shows, under `modes`, and the
@@ -441,12 +432,12 @@ pub fn closeness(state: editor::State, ray: [[float]], point: [float], pixels: f
 }
 
 pub fn line(out: [render::Line3d], from: [float], to: [float], ink: Color, width: float) {
-    out.push(render::Line3d { from: point(from), to: point(to), color: ink, width: width });
+    out.push(render::Line3d { from: util::as_vec3(from), to: util::as_vec3(to), color: ink, width: width });
 }
 
 /// A cross of three short lines at `at`: a point marked in 3D.
 pub fn cross(out: [render::Line3d], at: [float], half: float, ink: Color, width: float) {
-    let p = point(at);
+    let p = util::as_vec3(at);
     line(out, [p.x - half, p.y, p.z], [p.x + half, p.y, p.z], ink, width);
     line(out, [p.x, p.y - half, p.z], [p.x, p.y + half, p.z], ink, width);
     line(out, [p.x, p.y, p.z - half], [p.x, p.y, p.z + half], ink, width);
@@ -623,7 +614,7 @@ fn draw_bones(state: editor::State) {
     let options = render::TextOptions { font_size: 22.0, color: color(text.red, text.green, text.blue, 1.0), text_align: ui::ALIGN_CENTER, pixels_per_unit: 900.0 };
     at = 0;
     for values in places {
-        let place = point(values);
+        let place = util::as_vec3(values);
         render::draw_text_3d(vec3(place.x, place.y + 0.04, place.z), names.get(at).or(""), options);
         at += 1;
     }

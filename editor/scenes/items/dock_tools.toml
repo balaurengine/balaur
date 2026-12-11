@@ -1,0 +1,37 @@
+# A dock panel's toolbar: a dropdown of what the panel shows and a search
+# field over it. The panel's script hears `choice_picked` and `search_typed`,
+# and fills the dropdown's options.
+
+[[nodes]]
+id = "tools"
+name = "Tools"
+[nodes.widget]
+kind = "row"
+role = "toolbar_dock"
+[nodes.widget_layout]
+align_items = "center"
+
+[[nodes]]
+id = "choice"
+name = "Choice"
+parent = "tools"
+bindings = { rows = [{ event = "emitted:value_changed", action = "call", target = "../..", value = "choice_picked" }] }
+[nodes.widget]
+kind = "dropdown"
+role = "choice"
+grow = 1
+[nodes.widget_dropdown]
+options = []
+
+[[nodes]]
+id = "search"
+name = "Search"
+parent = "tools"
+bindings = { rows = [{ event = "emitted:value_changed", action = "call", target = "../..", value = "search_typed" }] }
+[nodes.widget]
+kind = "text_field"
+role = "input_dock"
+grow = 1
+[nodes.widget_field]
+icon = "magnifying-glass"
+placeholder = "Search"

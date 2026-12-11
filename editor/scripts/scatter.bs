@@ -70,7 +70,6 @@ fn signed(draws: Draws) -> float {
 fn add(a: Vec3, b: Vec3) -> Vec3 { vec3(a.x + b.x, a.y + b.y, a.z + b.z) }
 fn sub(a: Vec3, b: Vec3) -> Vec3 { vec3(a.x - b.x, a.y - b.y, a.z - b.z) }
 fn times(v: Vec3, k: float) -> Vec3 { vec3(v.x * k, v.y * k, v.z * k) }
-fn cross(a: Vec3, b: Vec3) -> Vec3 { vec3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x) }
 fn length(v: Vec3) -> float { math::sqrt(v.x * v.x + v.y * v.y + v.z * v.z) }
 
 fn up() -> Vec3 { vec3(0.0, 1.0, 0.0) }
@@ -142,7 +141,7 @@ pub fn on_surface(asked: Asked, corners: [Vec3]) -> [any] {
             slot = 2;
         } else {
             slot = 0;
-            let area = length(cross(sub(second, first), sub(corner, first))) / 2.0;
+            let area = length(util::cross(sub(second, first), sub(corner, first))) / 2.0;
             triangles.push(Triangle { a: first, b: second, c: corner, area: area });
             total += area;
         }
@@ -175,7 +174,7 @@ pub fn on_surface(asked: Asked, corners: [Vec3]) -> [any] {
             v = 1.0 - v;
         }
         let position = add(a, add(times(sub(b, a), u), times(sub(c, a), v)));
-        let normal = cross(sub(b, a), sub(c, a));
+        let normal = util::cross(sub(b, a), sub(c, a));
         let size = length(normal);
         let standing = if size > 0.0 { times(normal, 1.0 / size) } else { up() };
         let facing = if asked.flat { out_of_screen() } else { standing };

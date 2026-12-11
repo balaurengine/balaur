@@ -16,7 +16,6 @@ use words::fields;
 use words::hooks;
 use words::inspector_fields;
 use words::layout_fields;
-use words::project_fields;
 use words::roles;
 use words::tabs;
 
@@ -193,39 +192,11 @@ fn targets_a_variable(action: str) -> bool {
     action == SET_VARIABLE || action == ADD_VARIABLE
 }
 
-// A dropdown over one of a row's fields.
-fn pick(state: editor::State, at: int, key: str, current: str, choices: [str]) -> ui::Control {
-    ui::Control {
-        kind: ui::WIDGET_DROPDOWN,
-        role: roles::CHOICE_FORM,
-        grow: 1,
-        text: current,
-        options: choices,
-        on_change: "handle", target: form::editor(),
-        data: { fields::FN: on_field_picked, layout_fields::AT: at, fields::KEY: key },
-    }
-}
-
-fn on_field_picked(state: &mut editor::State, data: any, picked: any) {
-    set_field(state, data[layout_fields::AT].as_int(), data[fields::KEY].as_str(), picked.as_str());
-}
-
-// A field over one of a row's fields, written on Enter rather than per key.
-fn typed(state: editor::State, at: int, key: str, current: str, placeholder: str) -> ui::Control {
-    ui::Control {
-        kind: ui::WIDGET_TEXT_FIELD,
-        role: roles::INPUT_FORM,
-        grow: 1,
-        text: current,
-        placeholder: placeholder,
-        on_submit: "handle_submit", target: form::editor(),
-        data: { project_fields::SUBMIT: on_field_typed, inspector_fields::CURRENT: current, layout_fields::AT: at, fields::KEY: key },
-    }
-}
-
-fn on_field_typed(state: &mut editor::State, data: any, text: any) {
-    if text.as_str() != data[inspector_fields::CURRENT].as_str() {
-        set_field(state, data[layout_fields::AT].as_int(), data[fields::KEY].as_str(), text.as_str());
+// A row's field from a dropdown, or from a field when its text changed.
+fn on_field_set(state: &mut editor::State, data: any, value: any) {
+    let current = data[inspector_fields::CURRENT];
+    if current == nil || value.as_str() != current.as_str() {
+        set_field(state, data[layout_fields::AT].as_int(), data[fields::KEY].as_str(), value.as_str());
     }
 }
 
@@ -243,13 +214,13 @@ fn row_spec(state: editor::State, at: int, row: any) -> form::Row {
     // The fields share the row alike, so a column lines up down the rows.
     let controls: [ui::Control] = [
         ui::Control { kind: ui::WIDGET_LABEL, role: roles::TEXT_CAPTION, text: "{at + 1}" },
-        pick(state, at, EVENT, event, offered(state)),
-        typed(state, at, WHEN, row[fields::WHEN].as_str(), "always"),
+        form::row_dropdown(at, EVENT, event, offered(state), on_field_set),
+        form::row_text_field(at, WHEN, row[fields::WHEN].as_str(), "always", on_field_set),
         ui::Control { kind: ui::WIDGET_LABEL, role: roles::TEXT_CAPTION, text: "→" },
-        pick(state, at, ACTION, action, scene::binding_actions()),
+        form::row_dropdown(at, ACTION, action, scene::binding_actions(), on_field_set),
     ];
     if targets_a_variable(action) {
-        controls.push(pick(state, at, TARGET, if target == "" { "—" } else { target }, variable_names(state)));
+        controls.push(form::row_dropdown(at, TARGET, if target == "" { "—" } else { target }, variable_names(state), on_field_set));
     } else {
         controls.push(ui::Control {
             kind: ui::WIDGET_DROPDOWN,
@@ -258,10 +229,10 @@ fn row_spec(state: editor::State, at: int, row: any) -> form::Row {
             text: if target == "" { "(this node)" } else { target },
             options: target_paths(state),
             on_change: "handle", target: form::editor(),
-            data: { fields::FN: on_target_picked, layout_fields::AT: at },
+            data: { fields::FN: on_path_picked, layout_fields::AT: at, fields::KEY: TARGET },
         });
     }
-    controls.push(typed(state, at, VALUE, as_text(row[fields::VALUE]), VALUE));
+    controls.push(form::row_text_field(at, VALUE, as_text(row[fields::VALUE]), VALUE, on_field_set));
     if event.starts_with(EMITTED) {
         controls.push(from_pick(state, at, row[FROM].as_str()));
     }
@@ -294,18 +265,14 @@ fn from_pick(state: editor::State, at: int, from: str) -> ui::Control {
         tooltip: "Who this row hears the event from",
         options: options,
         on_change: "handle", target: form::editor(),
-        data: { fields::FN: on_from_picked, layout_fields::AT: at },
+        data: { fields::FN: on_path_picked, layout_fields::AT: at, fields::KEY: FROM },
     }
 }
 
-fn on_from_picked(state: &mut editor::State, data: any, picked: any) {
+// A row's `from` or `target` path; "(this node)" writes none.
+fn on_path_picked(state: &mut editor::State, data: any, picked: any) {
     let path = picked.as_str();
-    set_field(state, data[layout_fields::AT].as_int(), FROM, if path == "(this node)" { "" } else { path });
-}
-
-fn on_target_picked(state: &mut editor::State, data: any, picked: any) {
-    let path = picked.as_str();
-    set_field(state, data[layout_fields::AT].as_int(), TARGET, if path == "(this node)" { "" } else { path });
+    set_field(state, data[layout_fields::AT].as_int(), data[fields::KEY].as_str(), if path == "(this node)" { "" } else { path });
 }
 
 fn on_remove_clicked(state: &mut editor::State, data: any, _value: any) {

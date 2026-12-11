@@ -934,7 +934,7 @@ fn control_for(state: editor::State, doc: any, at: [str], key: str, value: any, 
                 options: options,
                 enabled: mine,
                 on_change: "handle", target: form::editor(),
-                data: { fields::FN: on_key_color_name_picked, layout_fields::AT: at, fields::KEY: key },
+                data: { fields::FN: on_key_set, layout_fields::AT: at, fields::KEY: key },
             },
         ];
     }
@@ -949,7 +949,7 @@ fn control_for(state: editor::State, doc: any, at: [str], key: str, value: any, 
                 options: words,
                 enabled: mine,
                 on_change: "handle", target: form::editor(),
-                data: { fields::FN: on_key_word_picked, layout_fields::AT: at, fields::KEY: key },
+                data: { fields::FN: on_key_set, layout_fields::AT: at, fields::KEY: key },
             },
         ];
     }
@@ -977,7 +977,7 @@ fn control_for(state: editor::State, doc: any, at: [str], key: str, value: any, 
             text: "{value}",
             enabled: mine,
             on_submit: "handle_submit", target: form::editor(),
-            data: { project_fields::SUBMIT: on_key_text_submitted, layout_fields::AT: at, fields::KEY: key },
+            data: { project_fields::SUBMIT: on_key_set, layout_fields::AT: at, fields::KEY: key },
         },
     ];
     typed
@@ -988,13 +988,8 @@ fn on_key_color_picked(state: &mut editor::State, data: any, rgba: any) {
     themeedit::edit(state, at, data[fields::KEY].as_str(), util::to_hex(rgba_list(rgba)));
 }
 
-fn on_key_color_name_picked(state: &mut editor::State, data: any, picked: any) {
-    let at: [str] = data[layout_fields::AT];
-    let key: str = data[fields::KEY].as_str();
-    themeedit::edit(state, at, key, picked);
-}
-
-fn on_key_word_picked(state: &mut editor::State, data: any, picked: any) {
+// A key's value as the control gives it: a colour's name, a word, a text.
+fn on_key_set(state: &mut editor::State, data: any, picked: any) {
     let at: [str] = data[layout_fields::AT];
     let key: str = data[fields::KEY].as_str();
     themeedit::edit(state, at, key, picked);
@@ -1004,12 +999,6 @@ fn on_key_number_changed(state: &mut editor::State, data: any, value: any) {
     let at: [str] = data[layout_fields::AT];
     let key: str = data[fields::KEY].as_str();
     themeedit::edit(state, at, key, whole(value));
-}
-
-fn on_key_text_submitted(state: &mut editor::State, data: any, text: any) {
-    let at: [str] = data[layout_fields::AT];
-    let key: str = data[fields::KEY].as_str();
-    themeedit::edit(state, at, key, text);
 }
 
 /// A number as a file would spell it: whole ones without the `.0`.

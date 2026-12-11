@@ -16,36 +16,7 @@ grow = 1
 id = "tools"
 name = "Tools"
 parent = "panel"
-[nodes.widget]
-kind = "row"
-role = "toolbar_dock"
-[nodes.widget_layout]
-align_items = "center"
-
-[[nodes]]
-id = "module"
-name = "Module"
-parent = "tools"
-bindings = { rows = [{ event = "emitted:value_changed", action = "call", target = "../..", value = "module_picked" }] }
-[nodes.widget]
-kind = "dropdown"
-role = "choice"
-grow = 1
-[nodes.widget_dropdown]
-options = []
-
-[[nodes]]
-id = "search"
-name = "Search"
-parent = "tools"
-bindings = { rows = [{ event = "emitted:value_changed", action = "call", target = "../..", value = "search_typed" }] }
-[nodes.widget]
-kind = "text_field"
-role = "input_dock"
-grow = 1
-[nodes.widget_field]
-icon = "magnifying-glass"
-placeholder = "Search"
+instance = "scenes/items/dock_tools.toml"
 
 [[nodes]]
 id = "list"

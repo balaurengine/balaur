@@ -2,6 +2,7 @@
 // builds for the workspace, and hands it a pick.
 
 use editor;
+use panels::pressed;
 
 const LIST: str = "List";
 
@@ -31,13 +32,9 @@ impl Outline {
     }
 
     pub fn list_picked(_value: any, node: Node) {
-        let row = node.widget.text;
-        node.widget.text = "";
-        if row != "" {
-            let editor = self.editor;
-            if editor == nil {
-                return;
-            }
+        let row = pressed::taken_row(node);
+        let editor = self.editor;
+        if row != "" && editor != nil {
             editor.unwrap().secondary_pick(row);
         }
     }

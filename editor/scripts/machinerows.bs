@@ -197,36 +197,6 @@ fn field_spec(indent: str, label: str, control: ui::Control) -> form::Row {
     form::Row { controls: [control], label: indent + label }
 }
 
-fn choice(state: editor::State, at: int, key: str, current: str, choices: [str]) -> ui::Control {
-    ui::Control {
-        kind: ui::WIDGET_DROPDOWN,
-        role: roles::CHOICE_FORM,
-        grow: 1,
-        text: current,
-        options: choices,
-        on_change: "handle", target: form::editor(),
-        data: { fields::FN: on_choice_picked, layout_fields::AT: at, fields::KEY: key },
-    }
-}
-
-fn on_choice_picked(state: &mut editor::State, data: any, picked: any) {
-    let at: int = data[layout_fields::AT].as_int();
-    let key: str = data[fields::KEY].as_str();
-    statemachine::set_field(state, at, key, picked);
-}
-
-fn text_of(state: editor::State, at: int, key: str, current: str, placeholder: str) -> ui::Control {
-    ui::Control {
-        kind: ui::WIDGET_TEXT_FIELD,
-        role: roles::INPUT_FORM,
-        grow: 1,
-        text: current,
-        placeholder: placeholder,
-        on_submit: "handle_submit", target: form::editor(),
-        data: { project_fields::SUBMIT: on_text_submitted, inspector_fields::CURRENT: current, layout_fields::AT: at, fields::KEY: key },
-    }
-}
-
 fn on_text_submitted(state: &mut editor::State, data: any, value: any) {
     let current: str = data[inspector_fields::CURRENT].as_str();
     let at: int = data[layout_fields::AT].as_int();
@@ -269,14 +239,12 @@ fn flag(state: editor::State, at: int, key: str, on: bool) -> ui::Control {
         role: roles::SWITCH_FORM,
         checked: on,
         on_change: "handle", target: form::editor(),
-        data: { fields::FN: on_flag_changed, layout_fields::AT: at, fields::KEY: key },
+        data: { fields::FN: on_field_set, layout_fields::AT: at, fields::KEY: key },
     }
 }
 
-fn on_flag_changed(state: &mut editor::State, data: any, value: any) {
-    let at: int = data[layout_fields::AT].as_int();
-    let key: str = data[fields::KEY].as_str();
-    statemachine::set_field(state, at, key, value);
+fn on_field_set(state: &mut editor::State, data: any, value: any) {
+    statemachine::set_field(state, data[layout_fields::AT].as_int(), data[fields::KEY].as_str(), value);
 }
 
 internal fn field_specs(state: editor::State, at: int, transition: any, names: [str], targets: [str], out: [form::Row], indent: str) {
@@ -285,14 +253,14 @@ internal fn field_specs(state: editor::State, at: int, transition: any, names: [
     let switch = statemachine::text_or(transition[SWITCH_MODE], animation::SWITCH_MODE_IMMEDIATE);
     let priority = if transition[PRIORITY] == nil { 1 } else { transition[PRIORITY].as_int() };
     let blend = if transition[BLEND_TIME] == nil { 0.0 } else { transition[BLEND_TIME].as_float() };
-    out.push(field_spec(indent, FROM, choice(state, at, FROM, statemachine::text_or(transition[FROM], ""), names)));
-    out.push(field_spec(indent, TO, choice(state, at, TO, statemachine::text_or(transition[layout_fields::TO], ""), targets)));
+    out.push(field_spec(indent, FROM, form::row_dropdown(at, FROM, statemachine::text_or(transition[FROM], ""), names, on_field_set)));
+    out.push(field_spec(indent, TO, form::row_dropdown(at, TO, statemachine::text_or(transition[layout_fields::TO], ""), targets, on_field_set)));
     out.push(field_spec(indent, "blend time", number(state, at, BLEND_TIME, blend, false)));
-    out.push(field_spec(indent, EASE, choice(state, at, EASE, ease, animation::ease_names())));
-    out.push(field_spec(indent, "advance mode", choice(state, at, ADVANCE_MODE, advance, [animation::ADVANCE_MODE_DISABLED, animation::ADVANCE_MODE_ENABLED, animation::ADVANCE_MODE_AUTO])));
-    out.push(field_spec(indent, "switch mode", choice(state, at, SWITCH_MODE, switch, [animation::SWITCH_MODE_IMMEDIATE, animation::SWITCH_MODE_SYNC, animation::SWITCH_MODE_AT_END])));
-    out.push(field_spec(indent, CONDITION, text_of(state, at, CONDITION, statemachine::text_or(transition[CONDITION], ""), general::NONE)));
-    out.push(field_spec(indent, CHECK, text_of(state, at, CHECK, statemachine::text_or(transition[CHECK], ""), "no method")));
+    out.push(field_spec(indent, EASE, form::row_dropdown(at, EASE, ease, animation::ease_names(), on_field_set)));
+    out.push(field_spec(indent, "advance mode", form::row_dropdown(at, ADVANCE_MODE, advance, [animation::ADVANCE_MODE_DISABLED, animation::ADVANCE_MODE_ENABLED, animation::ADVANCE_MODE_AUTO], on_field_set)));
+    out.push(field_spec(indent, "switch mode", form::row_dropdown(at, SWITCH_MODE, switch, [animation::SWITCH_MODE_IMMEDIATE, animation::SWITCH_MODE_SYNC, animation::SWITCH_MODE_AT_END], on_field_set)));
+    out.push(field_spec(indent, CONDITION, form::row_text_field(at, CONDITION, statemachine::text_or(transition[CONDITION], ""), general::NONE, on_text_submitted)));
+    out.push(field_spec(indent, CHECK, form::row_text_field(at, CHECK, statemachine::text_or(transition[CHECK], ""), "no method", on_text_submitted)));
     out.push(field_spec(indent, PRIORITY, number(state, at, PRIORITY, priority as float, true)));
     out.push(field_spec(indent, command::RESET, flag(state, at, command::RESET, transition[RESET] == nil || transition[RESET].as_bool())));
     out.push(field_spec(indent, "break loop at end", flag(state, at, BREAK_LOOP_AT_END, transition[BREAK_LOOP_AT_END] != nil && transition[BREAK_LOOP_AT_END].as_bool())));

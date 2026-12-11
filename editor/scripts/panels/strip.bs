@@ -2,6 +2,7 @@
 // group and its name, and the Editor fills the strip again.
 
 use editor;
+use panels::pressed;
 
 const NO_EDITOR: str = "strip: no Editor script to answer";
 
@@ -32,11 +33,9 @@ impl Strip {
             log::warn(NO_EDITOR);
             return;
         }
-        let group = node.parent();
-        if !group.is_valid() {
-            log::warn("strip: a chip with no group");
-            return;
+        let group = pressed::holder(node, "strip: a chip with no group");
+        if group != "" && node.is_valid() {
+            editor.unwrap().strip_pressed(group, node.name());
         }
-        editor.unwrap().strip_pressed(group.name(), node.name());
     }
 }

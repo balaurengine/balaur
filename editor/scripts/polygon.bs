@@ -311,7 +311,8 @@ fn ensure_mesh(state: editor::State) -> any {
     edited_component[components::MESH]
 }
 
-fn bone_list(mesh: any) -> any {
+/// A mesh's skin bones, or none.
+internal fn bone_list(mesh: any) -> any {
     let skin = mesh[geometry_fields::SKIN];
     if skin.kind() == types::KIND_MAP { util::list_or_empty(skin[geometry_fields::BONES]) } else { util::list_or_empty(nil) }
 }

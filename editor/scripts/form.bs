@@ -8,6 +8,8 @@ use editor;
 use util;
 use words::fields;
 use words::hooks;
+use words::inspector_fields;
+use words::layout_fields;
 use words::project_fields;
 use words::roles;
 
@@ -325,6 +327,25 @@ pub fn on(spec: ui::Control, handler: fn(&mut editor::State, any, any), data: an
     spec.target = editor();
     spec.data = carried;
     spec
+}
+
+/// A chip reading `text` whose press `handler` hears with `data`.
+pub fn chip(text: str, handler: fn(&mut editor::State, any, any), data: any) -> ui::Control {
+    on(ui::Control { kind: ui::WIDGET_BUTTON, role: roles::CHIP, text: text }, handler, data)
+}
+
+/// A dropdown of `choices` over `key` of the row at `at`, showing `current`:
+/// `handler` hears the pick, with `at` and `key` in its data.
+pub fn row_dropdown(at: int, key: str, current: str, choices: [str], handler: fn(&mut editor::State, any, any)) -> ui::Control {
+    on(ui::Control { kind: ui::WIDGET_DROPDOWN, role: roles::CHOICE_FORM, grow: 1, text: current, options: choices }, handler, { layout_fields::AT: at, fields::KEY: key })
+}
+
+/// A field over `key` of the row at `at`, showing `current` and written on
+/// Enter: `handler` hears the text, with `at`, `key` and `current` in its
+/// data.
+pub fn row_text_field(at: int, key: str, current: str, placeholder: str, handler: fn(&mut editor::State, any, any)) -> ui::Control {
+    let spec = ui::Control { kind: ui::WIDGET_TEXT_FIELD, role: roles::INPUT_FORM, grow: 1, text: current, placeholder: placeholder };
+    on_submit(spec, handler, { inspector_fields::CURRENT: current, layout_fields::AT: at, fields::KEY: key })
 }
 
 /// The same for Enter in a field, beside or instead of its edit.

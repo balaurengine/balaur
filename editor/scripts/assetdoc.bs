@@ -96,6 +96,13 @@ pub fn definition(state: editor::State) -> any {
     state.asset.definition
 }
 
+/// The project file the definition names at `path`, as a path `fs` reads,
+/// or "" when it names none.
+pub fn file_at(state: editor::State, path: [any]) -> str {
+    let rel = get(state, path);
+    if rel == nil || rel.as_str() == "" { "" } else { state.game_root + "/" + rel.as_str() }
+}
+
 /// What sits at `path` inside the definition, or nil.
 pub fn get(state: editor::State, path: [any]) -> any {
     let found = state.asset.definition;
@@ -193,26 +200,22 @@ fn write(state: &mut editor::State) {
 
 /// Step back through the document's own edits, answering what moved or nil.
 pub fn undo(state: &mut editor::State) -> str? {
-    let held = state.asset;
-    if held.past.len() == 0 {
-        return nil;
-    }
-    let previous = held.past.pop();
-    held.future.push(held.definition);
-    held.definition = previous;
-    held.key = nil;
-    write(state);
-    "edit of " + util::last_segment(held.rel)
+    step(state, state.asset.past, state.asset.future)
 }
 
 pub fn redo(state: &mut editor::State) -> str? {
-    let held = state.asset;
-    if held.future.len() == 0 {
+    step(state, state.asset.future, state.asset.past)
+}
+
+// The definition taken off the end of `from`, the one it replaces kept on `to`.
+fn step(state: &mut editor::State, from: [any], to: [any]) -> str? {
+    if from.len() == 0 {
         return nil;
     }
-    let next = held.future.pop();
-    held.past.push(held.definition);
-    held.definition = next;
+    let held = state.asset;
+    let taken = from.pop();
+    to.push(held.definition);
+    held.definition = taken;
     held.key = nil;
     write(state);
     "edit of " + util::last_segment(held.rel)

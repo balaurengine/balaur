@@ -189,7 +189,7 @@ fn at(sequence: Sequence, frame: int, run: fn(&mut editor::State, any), data: an
 }
 
 fn over(sequence: Sequence, from: int, to: int, run: fn(&mut editor::State, any, float), data: any) {
-    sequence.spans.push(Span { from: from, to: to, run: run, data: data });
+    span(sequence.spans, from, to, run, data);
 }
 
 fn act(sequence: Sequence, frame: int, run: fn(&mut editor::State, any), data: any) {
@@ -197,7 +197,11 @@ fn act(sequence: Sequence, frame: int, run: fn(&mut editor::State, any), data: a
 }
 
 fn over_ui(sequence: Sequence, from: int, to: int, run: fn(&mut editor::State, any, float), data: any) {
-    sequence.spans_ui.push(Span { from: from, to: to, run: run, data: data });
+    span(sequence.spans_ui, from, to, run, data);
+}
+
+fn span(spans: [Span], from: int, to: int, run: fn(&mut editor::State, any, float), data: any) {
+    spans.push(Span { from: from, to: to, run: run, data: data });
 }
 
 // One of `clip_step`'s steps as an act, with what else it reads.
@@ -520,12 +524,6 @@ fn index_of(state: editor::State, name: str) -> int? {
     nil
 }
 
-// The script at `rel` as it is open: its unsaved buffer, or the file.
-fn source_of(state: &mut editor::State, rel: str) -> str {
-    let buffer = state.script_buffers[state.game_root + "/" + rel];
-    if buffer == nil { model::source(state, rel).as_str() } else { buffer.as_str() }
-}
-
 fn line_of(state: &mut editor::State, rel: str, needle: str) -> int {
     let lines = model::source(state, rel).as_str().split("\n");
     let number = 0;
@@ -541,7 +539,7 @@ fn line_of(state: &mut editor::State, rel: str, needle: str) -> int {
 // Change the open buffer the way typing would; `save_active` writes it.
 fn edit_source(state: &mut editor::State, rel: str, from: str, to: str) {
     let absolute_path = state.game_root + "/" + rel;
-    state.script_buffers[absolute_path] = source_of(state, rel).replace(from, to);
+    state.script_buffers[absolute_path] = shell::open_source(state, rel).as_str().replace(from, to);
     center::code_written(state);
     state.script_dirty[absolute_path] = true;
     lint::touched(state);

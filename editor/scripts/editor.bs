@@ -578,14 +578,17 @@ impl Editor {
     /// A form control's edit, for the function its spec's data names: see
     /// `form::on`.
     pub fn handle(data: any, value: any, control: Node) {
-        let handler: fn(&mut State, any, any) = data[fields::FN];
-        handler(self.state, data, value);
-        refill_panel(control);
+        self.heard(data, value, control, fields::FN);
     }
 
     /// The same for Enter in a field: see `form::on_submit`.
     pub fn handle_submit(data: any, value: any, control: Node) {
-        let handler: fn(&mut State, any, any) = data[project_fields::SUBMIT];
+        self.heard(data, value, control, project_fields::SUBMIT);
+    }
+
+    // The function `data` holds at `key`, handed the control's edit.
+    fn heard(data: any, value: any, control: Node, key: str) {
+        let handler: fn(&mut State, any, any) = data[key];
         handler(self.state, data, value);
         refill_panel(control);
     }

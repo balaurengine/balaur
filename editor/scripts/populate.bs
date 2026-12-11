@@ -237,20 +237,7 @@ fn on_populate_pressed(state: &mut editor::State, data: any, _value: any) {
 }
 
 fn whole(state: editor::State, label: str, value: int, write: fn(&mut editor::State, int)) -> form::Row {
-    form::Row {
-        controls: [
-            ui::Control {
-                kind: ui::WIDGET_NUMBER_FIELD,
-                role: roles::INPUT_NUMBER,
-                grow: 1,
-                value: value as float,
-                drag_speed: 1.0,
-                on_change: "handle", target: form::editor(),
-                data: { fields::FN: on_whole_changed, project_fields::WRITE: write },
-            },
-        ],
-        label: label,
-    }
+    number_row(label, number_field(value as float, 1.0), on_whole_changed, write)
 }
 
 fn on_whole_changed(state: &mut editor::State, data: any, value: any) {
@@ -259,20 +246,7 @@ fn on_whole_changed(state: &mut editor::State, data: any, value: any) {
 }
 
 fn number(state: editor::State, label: str, value: float, step: float, write: fn(&mut editor::State, float)) -> form::Row {
-    form::Row {
-        controls: [
-            ui::Control {
-                kind: ui::WIDGET_NUMBER_FIELD,
-                role: roles::INPUT_NUMBER,
-                grow: 1,
-                value: value,
-                drag_speed: step,
-                on_change: "handle", target: form::editor(),
-                data: { fields::FN: on_number_changed, project_fields::WRITE: write },
-            },
-        ],
-        label: label,
-    }
+    number_row(label, number_field(value, step), on_number_changed, write)
 }
 
 fn on_number_changed(state: &mut editor::State, data: any, value: any) {
@@ -283,27 +257,25 @@ fn on_number_changed(state: &mut editor::State, data: any, value: any) {
 // A share from nothing to all of it: of a half turn for rotation and tilt, of
 // `scale` for its variation.
 fn fraction(state: editor::State, label: str, value: float, write: fn(&mut editor::State, float)) -> form::Row {
-    form::Row {
-        controls: [
-            ui::Control {
-                kind: ui::WIDGET_NUMBER_FIELD,
-                role: roles::INPUT_NUMBER,
-                grow: 1,
-                value: value,
-                drag_speed: 0.05,
-                min: 0.0,
-                max: 1.0,
-                on_change: "handle", target: form::editor(),
-                data: { fields::FN: on_fraction_changed, project_fields::WRITE: write },
-            },
-        ],
-        label: label,
-    }
+    let field = number_field(value, 0.05);
+    field.min = 0.0;
+    field.max = 1.0;
+    number_row(label, field, on_fraction_changed, write)
 }
 
 fn on_fraction_changed(state: &mut editor::State, data: any, value: any) {
     let write: fn(&mut editor::State, float) = data[project_fields::WRITE];
     write(state, math::clamp(value.as_float(), 0.0, 1.0));
+}
+
+fn number_field(value: float, step: float) -> ui::Control {
+    ui::Control { kind: ui::WIDGET_NUMBER_FIELD, role: roles::INPUT_NUMBER, grow: 1, value: value, drag_speed: step }
+}
+
+// `field` under `label`, its edits heard by `handler`, which writes them
+// through `write`.
+fn number_row(label: str, field: ui::Control, handler: fn(&mut editor::State, any, any), write: any) -> form::Row {
+    form::Row { controls: [form::on(field, handler, { project_fields::WRITE: write })], label: label }
 }
 
 // Whether a node draws something a surface can be read off.

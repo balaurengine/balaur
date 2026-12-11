@@ -204,11 +204,7 @@ fn basis_of(rows: [[float]]) -> Basis {
 fn basis_rows(basis: Basis) -> [[float]] { [util::xyz(basis.x), util::xyz(basis.y), util::xyz(basis.z)] }
 
 fn axis_of(basis: Basis, axis: int) -> Vec3 { if axis == 0 { basis.x } else if axis == 1 { basis.y } else { basis.z } }
-fn component(point: Vec3, axis: int) -> float { if axis == 0 { point.x } else if axis == 1 { point.y } else { point.z } }
-fn with_component(point: Vec3, axis: int, value: float) -> Vec3 {
-    if axis == 0 { vec3(value, point.y, point.z) } else if axis == 1 { vec3(point.x, value, point.z) } else { vec3(point.x, point.y, value) }
-}
-fn shifted(point: Vec3, axis: int, by: float) -> Vec3 { with_component(point, axis, component(point, axis) + by) }
+fn shifted(point: Vec3, axis: int, by: float) -> Vec3 { util::with_axis(point, axis, util::on_axis(point, axis) + by) }
 fn plus(first: Vec3, second: Vec3) -> Vec3 { vec3(first.x + second.x, first.y + second.y, first.z + second.z) }
 fn minus(first: Vec3, second: Vec3) -> Vec3 { vec3(first.x - second.x, first.y - second.y, first.z - second.z) }
 fn times(point: Vec3, factor: float) -> Vec3 { vec3(point.x * factor, point.y * factor, point.z * factor) }
@@ -506,13 +502,13 @@ fn faces(geometry: Geometry3d) -> [Face] {
     let half = geometry.half_extents;
     for axis in 0..3 {
         for sign in [-1.0, 1.0] {
-            let offset = with_component(vec3(0.0, 0.0, 0.0), axis, sign * component(half, axis));
+            let offset = util::with_axis(vec3(0.0, 0.0, 0.0), axis, sign * util::on_axis(half, axis));
             let spanning = face_axes(axis);
             let u_axis = spanning.first;
             let v_axis = spanning.second;
             let quad: [Vec3] = [];
             for uv in face_turn() {
-                let quad_corner = shifted(shifted(offset, u_axis, uv.x * component(half, u_axis)), v_axis, uv.y * component(half, v_axis));
+                let quad_corner = shifted(shifted(offset, u_axis, uv.x * util::on_axis(half, u_axis)), v_axis, uv.y * util::on_axis(half, v_axis));
                 quad.push(local_point(geometry, quad_corner));
             }
             out.push(Face { axis: axis, sign: sign, position: local_point(geometry, offset), quad: quad });
@@ -568,7 +564,7 @@ fn face_rect_points(geometry: Geometry3d, face: Face) -> [Vec3] {
     let v_axis = spanning.second;
     let half = geometry.marker * 0.9;
     // Float slightly off the face so it never z-fights the surface.
-    let centre = with_component(vec3(0.0, 0.0, 0.0), face.axis, face.sign * (component(geometry.half_extents, face.axis) + geometry.marker * 0.25));
+    let centre = util::with_axis(vec3(0.0, 0.0, 0.0), face.axis, face.sign * (util::on_axis(geometry.half_extents, face.axis) + geometry.marker * 0.25));
     let out: [Vec3] = [];
     for uv in face_turn() {
         out.push(local_point(geometry, shifted(shifted(centre, u_axis, uv.x * half), v_axis, uv.y * half)));
@@ -578,8 +574,8 @@ fn face_rect_points(geometry: Geometry3d, face: Face) -> [Vec3] {
 
 fn ring_point(geometry: Geometry3d, axis: int, turn: float) -> Vec3 {
     let angle = turn * math::PI * 2.0;
-    let offset = with_component(vec3(0.0, 0.0, 0.0), (axis + 1) % 3, math::cos(angle) * geometry.ring);
-    local_point(geometry, with_component(offset, (axis + 2) % 3, math::sin(angle) * geometry.ring))
+    let offset = util::with_axis(vec3(0.0, 0.0, 0.0), (axis + 1) % 3, math::cos(angle) * geometry.ring);
+    local_point(geometry, util::with_axis(offset, (axis + 2) % 3, math::sin(angle) * geometry.ring))
 }
 
 fn face_normal(geometry: Geometry3d, face: Face) -> Vec3 {
@@ -684,8 +680,8 @@ fn draw_handle_marker(out: [render::Line3d], geometry: Geometry3d, signs: Vec3, 
         let second_axis = spanning.second;
         for first_sign in [-1.0, 1.0] {
             for second_sign in [-1.0, 1.0] {
-                let first_inner = first_sign == -component(signs, first_axis);
-                let second_inner = second_sign == -component(signs, second_axis);
+                let first_inner = first_sign == -util::on_axis(signs, first_axis);
+                let second_inner = second_sign == -util::on_axis(signs, second_axis);
                 if !(first_inner && second_inner) {
                     let from = shifted(shifted(shifted(base, axis, -half), first_axis, first_sign * half), second_axis, second_sign * half);
                     let to = shifted(shifted(shifted(base, axis, half), first_axis, first_sign * half), second_axis, second_sign * half);
@@ -792,9 +788,9 @@ fn draw_edges(out: [render::Line3d], geometry: Geometry3d, hot: Part?) {
                         color = viewport::hover_color();
                     }
                 }
-                let across = with_component(with_component(vec3(0.0, 0.0, 0.0), first_axis, first_sign * component(half_extents, first_axis)), second_axis, second_sign * component(half_extents, second_axis));
-                let reach = component(half_extents, axis);
-                line(out, local_point(geometry, with_component(across, axis, -reach)), local_point(geometry, with_component(across, axis, reach)), color, STROKE_WIDTH, false);
+                let across = util::with_axis(util::with_axis(vec3(0.0, 0.0, 0.0), first_axis, first_sign * util::on_axis(half_extents, first_axis)), second_axis, second_sign * util::on_axis(half_extents, second_axis));
+                let reach = util::on_axis(half_extents, axis);
+                line(out, local_point(geometry, util::with_axis(across, axis, -reach)), local_point(geometry, util::with_axis(across, axis, reach)), color, STROKE_WIDTH, false);
             }
         }
     }
@@ -932,7 +928,7 @@ fn start_gizmo_drag(state: &mut editor::State, camera: Camera, geometry: Geometr
         basis: basis_rows(geometry.basis),
         mouse: [pointer_x, pointer_y],
         center: [screen_centre.x, screen_centre.y],
-        extent: component(geometry.half_extents, axis),
+        extent: util::on_axis(geometry.half_extents, axis),
         world_center: util::xyz(geometry.center),
         plane_normal: [0.0, 0.0, 1.0],
         plane_point: [0.0, 0.0, 0.0],
@@ -990,7 +986,7 @@ fn apply_gizmo_drag(state: &mut editor::State, camera: Camera, pointer_x: float,
                 let moved = ((pointer_x - mouse.x) * direction.x + (pointer_y - mouse.y) * direction.y) / length_squared;
                 let start_extent = math::max(drag.extent, 1e-3);
                 let factor = math::clamp((start_extent + moved * drag.part.sign.or(1.0)) / start_extent, 0.05, 20.0);
-                let factors = util::xyz(with_component(vec3(1.0, 1.0, 1.0), axis, factor));
+                let factors = util::xyz(util::with_axis(vec3(1.0, 1.0, 1.0), axis, factor));
                 selection::scale_by(state, drag.set, factors, drag.pivot);
             }
         }

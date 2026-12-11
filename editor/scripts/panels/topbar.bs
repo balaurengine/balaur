@@ -4,7 +4,9 @@
 
 use editor;
 use titlebar;
+use panels::pressed;
 
+const NO_TILE: str = "topbar: a document tab's button has no tile";
 const SHELL: str = "Editor/Shell";
 
 pub class Topbar {
@@ -57,27 +59,25 @@ impl Topbar {
 
     /// A document's tab picked, by the tile it sits in.
     pub fn doc_picked(_value: any, node: Node) {
-        let tile = node.parent();
-        if !tile.is_valid() {
-            log::warn("topbar: a document tab's button has no tile");
-            return;
-        }
-        let editor = self.host();
-        if editor != nil {
-            editor.unwrap().doc_picked(tile.name());
-        }
+        self.tab_pressed(node, true);
     }
 
     /// A document's tab closed.
     pub fn doc_closed(_value: any, node: Node) {
-        let tile = node.parent();
-        if !tile.is_valid() {
-            log::warn("topbar: a document tab's button has no tile");
+        self.tab_pressed(node, false);
+    }
+
+    // A document tab's button, picking its tile or closing it.
+    fn tab_pressed(node: Node, picked: bool) {
+        let tile = pressed::holder(node, NO_TILE);
+        let editor = self.host();
+        if tile == "" || editor == nil {
             return;
         }
-        let editor = self.host();
-        if editor != nil {
-            editor.unwrap().doc_closed(tile.name());
+        if picked {
+            editor.unwrap().doc_picked(tile);
+        } else {
+            editor.unwrap().doc_closed(tile);
         }
     }
 

@@ -571,6 +571,7 @@ fn hide_plugin_hosts(state: editor::State, side: str, active: str) {
     }
 }
 
+// Where `side`'s tab row is, `scenes/items/dock_head.toml`, ending in `/`.
 fn head_stem(side: str) -> str {
     let sheet = if side == sides::BOTTOM {
         "Editor/Shell/Body/Centre/Bottom"
@@ -579,12 +580,11 @@ fn head_stem(side: str) -> str {
     } else {
         "Editor/Shell/Body/Right/RightSheet"
     };
-    let name = if side == sides::BOTTOM { "Bottom" } else if side == sides::LEFT { "Left" } else { "Right" };
-    sheet + "/" + name + "Head/" + name
+    sheet + "/" + head_name(side) + "Head/"
 }
 
 fn head_of(side: str) -> str {
-    head_stem(side) + "Tabs/" + head_name(side) + "TabsRow"
+    head_stem(side) + "Scroll/TabsRow"
 }
 
 fn head_name(side: str) -> str {
@@ -602,7 +602,7 @@ fn tail_of(side: str) -> str {
 pub fn active_tab_box(state: &mut editor::State, side: str) -> ActiveTabBox? {
     let active = state.docks[side][dock_fields::ACTIVE];
     let tab = scene::root().get_node(head_of(side) + "/" + TABS + "/" + active.as_str());
-    let strip = scene::root().get_node(head_stem(side) + "Tabs");
+    let strip = scene::root().get_node(head_stem(side) + "Scroll");
     if !tab.is_valid() || !strip.is_valid() {
         return nil;
     }

@@ -332,7 +332,6 @@ pub fn colliders(state: editor::State) {
 fn add(a: Vec3, b: Vec3) -> Vec3 { vec3(a.x + b.x, a.y + b.y, a.z + b.z) }
 fn sub(a: Vec3, b: Vec3) -> Vec3 { vec3(a.x - b.x, a.y - b.y, a.z - b.z) }
 fn times(v: Vec3, k: float) -> Vec3 { vec3(v.x * k, v.y * k, v.z * k) }
-fn cross(a: Vec3, b: Vec3) -> Vec3 { vec3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x) }
 
 // The unit vector along `v`; a zero vector stays zero.
 fn unit(v: Vec3) -> Vec3 {
@@ -372,8 +371,8 @@ fn push_ring_3d(out: [render::Line3d], center: Vec3, first_axis: Vec3, second_ax
 /// Two axes across `direction`, for drawing a circle or a cone about it.
 fn across(direction: Vec3) -> Across {
     let up = if math::abs(direction.y) > 0.9 { vec3(1.0, 0.0, 0.0) } else { vec3(0.0, 1.0, 0.0) };
-    let first_axis = unit(cross(direction, up));
-    let second_axis = unit(cross(direction, first_axis));
+    let first_axis = unit(util::cross(direction, up));
+    let second_axis = unit(util::cross(direction, first_axis));
     Across { first_axis: first_axis, second_axis: second_axis }
 }
 

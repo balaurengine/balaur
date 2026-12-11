@@ -69,11 +69,6 @@ fn active_rel(state: editor::State) -> str {
     if rel == nil { "" } else { rel.as_str() }
 }
 
-fn source_of(state: &mut editor::State, rel: str) -> str {
-    let buffer = state.script_buffers[state.game_root + "/" + rel];
-    if buffer == nil { model::source(state, rel).as_str() } else { buffer.as_str() }
-}
-
 // The identifier under the caret, which is what a rename means by default.
 // The same word the completion list opens on, so both read one definition of
 // where an identifier starts.
@@ -82,7 +77,7 @@ fn word_at_caret(state: &mut editor::State, rel: str) -> str {
     if index < 0 {
         return "";
     }
-    complete::prefix_at(source_of(state, rel), index)
+    complete::prefix_at(shell::open_source(state, rel).as_str(), index)
 }
 
 /// Every place the name appears, and what a rename would write.
@@ -93,7 +88,7 @@ pub fn preview(state: &mut editor::State) {
         state.refactor.written = [];
         return;
     }
-    let source = source_of(state, rel);
+    let source = shell::open_source(state, rel).as_str();
     let renaming = state.refactor.mode == RENAME;
     state.refactor.hits = if renaming {
         script::references(rel, source, state.refactor.from)

@@ -955,27 +955,27 @@ pub fn index_of_live(state: editor::State, found: Node) -> int? {
 // A component's schema, cached: schemas are fixed for a session and the
 // inspector asks for one per component per frame.
 pub fn schema(state: &mut editor::State, name: str) -> any {
-    let cached = state.schemas[name];
-    if cached != nil {
-        cached
-    } else {
-        let fresh = util::map_or_empty(scene::component_schema(name));
-        state.schemas[name] = fresh;
-        fresh
-    }
+    cached(state.schemas, name, schema_of)
 }
 
 /// What a component declares it needs something from, cached beside the
 /// schemas: the inspector asks once per component per frame otherwise.
 pub fn expects(state: &mut editor::State, name: str) -> any {
-    let cached = state.expects[name];
-    if cached != nil {
-        cached
-    } else {
-        let fresh = util::list_or_empty(scene::component_expects(name));
-        state.expects[name] = fresh;
-        fresh
+    cached(state.expects, name, expects_of)
+}
+
+fn schema_of(name: str) -> any { util::map_or_empty(scene::component_schema(name)) }
+fn expects_of(name: str) -> any { util::list_or_empty(scene::component_expects(name)) }
+
+// What `cache` holds for `name`, read and kept the first time.
+fn cached(cache: any, name: str, read: fn(str) -> any) -> any {
+    let held = cache[name];
+    if held != nil {
+        return held;
     }
+    let fresh = read(name);
+    cache[name] = fresh;
+    fresh
 }
 
 /// Write a node's transform. `parts` carries any of `position`,

@@ -13,6 +13,7 @@ const CONNECTED_ANCHOR: str = "connected_anchor";
 const CONNECTED_BODY: str = "connected_body";
 const HEIGHT: str = "height";
 const KIND: str = "kind";
+const MESH: str = "mesh";
 const RADIUS: str = "radius";
 const RECTANGLE: str = "rectangle";
 const SHAPE: str = "shape";
@@ -158,6 +159,133 @@ pub fn grid(i: int, count: int, pitch: float) -> Vec2 {
     }
     let half = (side as float) * pitch * 0.5;
     vec2(((i % side) as float) * pitch - half, ((i / side) as float) * pitch - half)
+}
+
+/// The smash case's projectile: a heavy ball `radius` round, `gap` short of
+/// a wall `columns` wide and `rows` high of `cell`-sized boxes centred on
+/// the origin, at half its height, flying at it at `speed`. No gravity, and
+/// continuous collision so it cannot tunnel.
+pub fn smash_shot(w: World, columns: int, rows: int, cell: float, gap: float, radius: float, speed: float) {
+    let ox = -0.5 * ((columns - 1) as float) * cell;
+    let shot = body(w, vec3(ox - gap, (rows as float) * cell * 0.5, 0.0), ball(w, radius));
+    if !shot.is_valid() {
+        log::warn("world: the smash's shot was not made");
+        return;
+    }
+    let kind = if w.dimensions == 2 { BODY2D } else { BODY3D };
+    let tuned = shot.patch_component(kind, {
+        "mass": 800.0,
+        "gravity_scale": 0.0,
+        "continuous_collision": true,
+    });
+    // Launched whether or not the tuning took; a refusal is already logged.
+    if w.dimensions == 2 {
+        shot.body2d.set_linear_velocity(vec2(speed, 0.0));
+    } else {
+        shot.body3d.set_linear_velocity(vec3(speed, 0.0, 0.0));
+    }
+    if !tuned {
+        return;
+    }
+}
+
+/// A ball collider `radius` round: a circle in 2D, a sphere in 3D.
+pub fn ball(w: World, radius: float) -> any {
+    { KIND: if w.dimensions == 2 { CIRCLE } else { SPHERE }, RADIUS: radius }
+}
+
+/// A capsule collider `radius` round whose straight part is `length` long.
+pub fn capsule(radius: float, length: float) -> any {
+    { KIND: "capsule", RADIUS: radius, HEIGHT: length + 2.0 * radius }
+}
+
+/// The shapes a mixed pile draws from, each sized at random in its range:
+/// a block `block` makes, a ball, a capsule, and a hull of the mesh `hull`.
+/// A range runs from its `x` to its `y`.
+pub struct Pile {
+    pub block: fn() -> any,
+    pub ball: Vec2,
+    pub radius: Vec2,
+    pub length: Vec2,
+    pub hull: str,
+}
+
+/// Shape `kind` of a mixed pile: 0 a block, 1 a ball, 2 a capsule, else the
+/// hull. A hull has one size: it comes from a mesh asset, and the collider
+/// has no scale to vary it with.
+pub fn pile_shape(w: World, kind: int, pile: Pile) -> any {
+    if kind == 0 {
+        let block = pile.block;
+        block()
+    } else if kind == 1 {
+        ball(w, random::range(pile.ball.x, pile.ball.y))
+    } else if kind == 2 {
+        capsule(random::range(pile.radius.x, pile.radius.y), random::range(pile.length.x, pile.length.y))
+    } else {
+        { KIND: physics2d::FIT_CONVEX_HULL, MESH: pile.hull }
+    }
+}
+
+/// Pin body `i` of a lattice `columns` wide and `rows` deep to its right and
+/// lower neighbours, and a body of the top row to the anchor bar: `at` is
+/// where a lattice index stands and `anchor` the bar's origin.
+pub fn link_lattice(w: World, i: int, columns: int, rows: int, at: fn(int) -> Vec3, anchor: Vec3) {
+    if columns <= 0 {
+        log::warn("world: a lattice {columns} wide has no columns");
+        return;
+    }
+    let bodies = w.bodies;
+    if i < 0 || i >= bodies.len() {
+        log::warn("world: no body {i} to link");
+        return;
+    }
+    let body = bodies[i];
+    if !body.is_valid() {
+        log::warn("world: body {i} of the lattice is gone");
+        return;
+    }
+    let row = i / columns;
+    if i % columns + 1 < columns {
+        pin_at(w, body, i, i + 1, at);
+    }
+    if row + 1 < rows {
+        pin_at(w, body, i, i + columns, at);
+    }
+    if row == 0 {
+        hang(w, body, at(i), anchor);
+    }
+}
+
+// Pin `body`, standing at `at`, to the anchor bar, whose origin is `anchor`.
+fn hang(w: World, body: Node, at: Vec3, anchor: Vec3) {
+    let bar = w.anchor;
+    if !body.is_valid() {
+        log::warn("world: a body of the lattice's top row is gone");
+        return;
+    }
+    if !bar.is_valid() {
+        log::warn("world: the lattice has no anchor to hang from");
+        return;
+    }
+    pin(w, body, bar, at, anchor);
+}
+
+fn pin_at(w: World, body: Node, i: int, other: int, at: fn(int) -> Vec3) {
+    let bodies = w.bodies;
+    if other < 0 || other >= bodies.len() {
+        log::warn("world: no body {other} to pin {i} to");
+        return;
+    }
+    let to = bodies[other];
+    if !body.is_valid() {
+        log::warn("world: body {i} of the lattice is gone");
+        return;
+    }
+    if !to.is_valid() {
+        log::warn("world: body {other} of the lattice is gone");
+        return;
+    }
+    pin(w, body, to, at(i), at(other));
 }
 
 /// Tie two bodies at the point half way between them.

@@ -157,8 +157,8 @@ fn check_touch_targets(state: editor::State) {
     for path in [
         "Editor/Shell/Head/HeadRow/Brand",
         "Editor/Shell/Head/HeadRow/HeadScroll/HeadStrip",
-        "Editor/Shell/Body/Centre/Bottom/BottomHead/BottomTabs/BottomTabsRow",
-        "Editor/Shell/Body/Centre/Bottom/BottomHead/BottomTail",
+        "Editor/Shell/Body/Centre/Bottom/BottomHead/Scroll/TabsRow",
+        "Editor/Shell/Body/Centre/Bottom/BottomHead/Tail",
     ] {
         let node = scene::root().get_node(path);
         if !node.is_valid() {

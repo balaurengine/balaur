@@ -326,8 +326,8 @@ pub fn ask(state: &mut editor::State) {
 pub fn fill(state: &mut editor::State) {
     let actions: [ui::Control] = [];
     if state.script_held.len() > 1 {
-        actions.push(chip("Reload all", reload_all, {}));
-        actions.push(chip("Keep all", keep_all, {}));
+        actions.push(form::chip("Reload all", reload_all, {}));
+        actions.push(form::chip("Keep all", keep_all, {}));
     }
     let hosts = window::sheet_form(state, SHEET, "Changed on disk", actions);
     if hosts == nil {
@@ -362,17 +362,13 @@ fn file_row(state: editor::State, path: str) -> form::Row {
     let about: any = { project_fields::PATH: path };
     row([
         ui::Control { kind: ui::WIDGET_LABEL, role: roles::TEXT_CAPTION, grow: 1, text: name },
-        chip("Reload", reload_one, about),
-        chip("Keep", keep_one, about),
+        form::chip("Reload", reload_one, about),
+        form::chip("Keep", keep_one, about),
     ])
 }
 
 fn row(controls: [ui::Control]) -> form::Row {
     form::Row { slot_role: roles::LAYOUT_ACTIONS, controls: controls }
-}
-
-fn chip(text: str, handler: fn(&mut editor::State, any, any), data: any) -> ui::Control {
-    form::on(ui::Control { kind: ui::WIDGET_BUTTON, role: roles::CHIP, text: text }, handler, data)
 }
 
 /// Reload: what was typed since the file last agreed is dropped.

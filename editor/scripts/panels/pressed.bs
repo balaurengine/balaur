@@ -1,0 +1,21 @@
+// What a panel reads off the control pressed or picked, before it hands the
+// press to the Editor.
+
+/// The name of the row or group `node` sits in; "" with `warning` logged when
+/// it sits in none.
+pub fn holder(node: Node, warning: str) -> str {
+    let up = node.parent();
+    if !up.is_valid() {
+        log::warn(warning);
+        return "";
+    }
+    up.name()
+}
+
+/// The row a list's pick names, cleared from the list so the same row picked
+/// twice is heard twice; "" when none is.
+pub fn taken_row(node: Node) -> str {
+    let row = node.widget.text;
+    node.widget.text = "";
+    row
+}

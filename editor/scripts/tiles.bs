@@ -100,12 +100,7 @@ pub struct Sheet {
 
 /// Where a map's own origin sits and how a world point lands in it.
 pub struct Frame {
-    x: float,
-    y: float,
-    cosine: float,
-    sine: float,
-    scale_x: float,
-    scale_y: float,
+    place: util::Frame,
     tile_width: float,
     tile_height: float,
     columns: int,
@@ -610,19 +605,11 @@ pub fn frame(state: editor::State) -> Frame? {
         return nil;
     }
     let set = set_or.unwrap();
-    let position = found.transform.global_position();
-    let angle = found.transform.global_rotation_euler().z;
-    let scale = found.transform.global_scale();
     let rows = grid(state);
     let start = origin(state);
     let pixels_per_world_unit = pixels_per_unit(state);
     Frame {
-        x: position.x,
-        y: position.y,
-        cosine: math::cos(angle),
-        sine: math::sin(angle),
-        scale_x: scale.x,
-        scale_y: scale.y,
+        place: util::frame_of(found),
         tile_width: set.width / pixels_per_world_unit,
         tile_height: set.height / pixels_per_world_unit,
         columns: util::int_max(columns(rows), 1),
@@ -632,26 +619,10 @@ pub fn frame(state: editor::State) -> Frame? {
     }
 }
 
-fn to_local(frame: Frame, world_x: float, world_y: float) -> Vec2 {
-    let offset_x = world_x - frame.x;
-    let offset_y = world_y - frame.y;
-    let turned_x = frame.cosine * offset_x + frame.sine * offset_y;
-    let turned_y = -frame.sine * offset_x + frame.cosine * offset_y;
-    let divisor_x = if math::abs(frame.scale_x) > 1e-6 { frame.scale_x } else { 1.0 };
-    let divisor_y = if math::abs(frame.scale_y) > 1e-6 { frame.scale_y } else { 1.0 };
-    vec2(turned_x / divisor_x, turned_y / divisor_y)
-}
-
-fn to_world(frame: Frame, local_x: float, local_y: float) -> Vec2 {
-    let scaled_x = local_x * frame.scale_x;
-    let scaled_y = local_y * frame.scale_y;
-    vec2(frame.x + frame.cosine * scaled_x - frame.sine * scaled_y, frame.y + frame.sine * scaled_x + frame.cosine * scaled_y)
-}
-
 /// The cell a world point falls in, counted from the top left. Outside the
 /// grid is still a cell: painting there is what grows the map.
 pub fn cell_at(state: editor::State, frame: Frame, world_x: float, world_y: float) -> Cell {
-    let local = to_local(frame, world_x, world_y);
+    let local = util::to_local(frame.place, world_x, world_y);
     Cell { x: math::floor(local.x / frame.tile_width) as int, y: math::floor(-local.y / frame.tile_height) as int }
 }
 
@@ -672,10 +643,10 @@ fn cell_corners(frame: Frame, column: int, row: int) -> Corners {
     let left = (column as float) * frame.tile_width;
     let top = -(row as float) * frame.tile_height;
     Corners {
-        top_left: to_world(frame, left, top),
-        top_right: to_world(frame, left + frame.tile_width, top),
-        bottom_right: to_world(frame, left + frame.tile_width, top - frame.tile_height),
-        bottom_left: to_world(frame, left, top - frame.tile_height),
+        top_left: util::to_world(frame.place, left, top),
+        top_right: util::to_world(frame.place, left + frame.tile_width, top),
+        bottom_right: util::to_world(frame.place, left + frame.tile_width, top - frame.tile_height),
+        bottom_left: util::to_world(frame.place, left, top - frame.tile_height),
     }
 }
 

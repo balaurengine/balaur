@@ -894,7 +894,7 @@ pub fn record_step(state: &mut editor::State) {
             continue;
         }
         let found = model::node_by_id(state, change[fields::ID].as_str());
-        if !found.is_valid() || !under(found, owner.found) {
+        if !found.is_valid() || !model::is_within(found, owner.found) {
             continue;
         }
         for property in recorded(found, change) {
@@ -914,20 +914,6 @@ pub fn record_step(state: &mut editor::State) {
 // A write's kind, as the engine keeps it, for a component's properties.
 const COMPONENT_CHANGE: str = "component";
 const PROPERTIES: str = "properties";
-
-fn under(found: Node, player: Node) -> bool {
-    let at = found;
-    for _depth in 0..MAX_DEPTH {
-        if !at.is_valid() {
-            return false;
-        }
-        if at == player {
-            return true;
-        }
-        at = at.parent();
-    }
-    false
-}
 
 // The tracks a kept write names: a transform's parts by their own names, a
 // bone's rotation alone, and another component's keyable properties as

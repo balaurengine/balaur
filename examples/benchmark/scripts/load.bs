@@ -86,6 +86,17 @@ fn no_extra(w: world::World, c: Case) -> any {
     {}
 }
 
+/// A physics case of `count` bodies in `dimensions`, run `settle` ticks
+/// before it is timed and seen from `view`.
+pub fn physics(name: str, dimensions: int, count: int, settle: int, view: [float]) -> Case {
+    let c = blank(name, "physics");
+    c.dimensions = dimensions;
+    c.count = count;
+    c.settle = settle;
+    c.view = view;
+    c
+}
+
 /// A load case: `count` of whatever `place` makes.
 pub fn case(name: str, count: int, place: fn(world::World, Case, int)) -> Case {
     let c = blank(name, "load");

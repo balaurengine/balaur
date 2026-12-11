@@ -7,11 +7,8 @@ use stats;
 use world;
 
 const BOX: float = 20.0;
-const BODY2D: str = "body2d";
 const CIRCLE: str = "circle";
-const HEIGHT: str = "height";
 const KIND: str = "kind";
-const MESH: str = "mesh";
 const RADIUS: str = "radius";
 const RECTANGLE: str = "rectangle";
 const SIZE: str = "size";
@@ -21,12 +18,7 @@ pub fn all() -> [load::Case] {
 }
 
 fn case(name: str, count: int, settle: int, view: [float]) -> load::Case {
-    let c = load::blank(name, "physics");
-    c.dimensions = 2;
-    c.count = count;
-    c.settle = settle;
-    c.view = view;
-    c
+    load::physics(name, 2, count, settle, view)
 }
 
 /// Solver throughput on one large, well-conditioned stack: 10,000 boxes
@@ -99,7 +91,7 @@ fn pile_walls(w: world::World, c: load::Case) {
 
 fn pile_body(w: world::World, c: load::Case, i: int) {
     let at = world::lattice_2d(i, vec2(30.0, 30.0), 88, vec2(-1305.0, 930.0), 0.05);
-    let node = world::body(w, vec3(at.x, -at.y, 0.0), pile_shape(i % 4));
+    let node = world::body(w, vec3(at.x, -at.y, 0.0), world::pile_shape(w, i % 4, pile()));
     let turn = random::range(-3.14159, 3.14159);
     if !node.is_valid() {
         return;
@@ -107,23 +99,12 @@ fn pile_body(w: world::World, c: load::Case, i: int) {
     node.transform.rotation_euler = vec3(0.0, 0.0, turn);
 }
 
-fn pile_shape(kind: int) -> any {
-    if kind == 0 {
-        rect(random::range(14.0, 26.0), random::range(14.0, 26.0))
-    } else if kind == 1 {
-        { KIND: CIRCLE, RADIUS: random::range(7.0, 13.0) }
-    } else if kind == 2 {
-        let radius = random::range(6.0, 10.0);
-        {
-            KIND: "capsule",
-            RADIUS: radius,
-            HEIGHT: random::range(22.0, 34.0) + 2.0 * radius,
-        }
-    } else {
-        // A fixed pentagon rather than a sized one: a hull comes from a mesh
-        // asset, and the collider has no scale to vary it with.
-        { KIND: physics2d::FIT_CONVEX_HULL, MESH: "#pentagon" }
-    }
+fn pile() -> world::Pile {
+    world::Pile { block: pile_block, ball: vec2(7.0, 13.0), radius: vec2(6.0, 10.0), length: vec2(22.0, 34.0), hull: "#pentagon" }
+}
+
+fn pile_block() -> any {
+    rect(random::range(14.0, 26.0), random::range(14.0, 26.0))
 }
 
 /// A 100x50 lattice pinned to its right and lower neighbours (5,000 bodies
@@ -152,32 +133,7 @@ fn grid_body(w: world::World, c: load::Case, i: int) {
 }
 
 fn grid_link(w: world::World, c: load::Case, i: int) {
-    let bodies = w.bodies;
-    if i < 0 || i >= bodies.len() {
-        log::warn("cases2d: no body {i} to link");
-        return;
-    }
-    let body = bodies[i];
-    let col = i % COLS;
-    let row = i / COLS;
-    if col + 1 < COLS {
-        pin_to(w, body, i, i + 1);
-    }
-    if row + 1 < ROWS {
-        pin_to(w, body, i, i + COLS);
-    }
-    if row == 0 {
-        world::pin(w, body, w.anchor, lattice_at(i), anchor_at());
-    }
-}
-
-fn pin_to(w: world::World, body: Node, i: int, other: int) {
-    let bodies = w.bodies;
-    if other < 0 || other >= bodies.len() {
-        log::warn("cases2d: no body {other} to pin {i} to");
-        return;
-    }
-    world::pin(w, body, bodies[other], lattice_at(i), lattice_at(other));
+    world::link_lattice(w, i, COLS, ROWS, lattice_at, anchor_at());
 }
 
 fn grid_extra(w: world::World, c: load::Case) -> any {
@@ -232,23 +188,7 @@ fn smash_body(w: world::World, c: load::Case, i: int) {
 }
 
 fn smash_shot(w: world::World, c: load::Case) {
-    let ox = -0.5 * ((SMASH_COLUMNS - 1) as float) * BOX;
-    let shot = world::body(w, vec3(ox - 900.0, (SMASH_ROWS as float) * BOX * 0.5, 0.0),
-        { KIND: CIRCLE, RADIUS: 40.0 });
-    if !shot.is_valid() {
-        log::warn("cases2d: the smash's shot was not made");
-        return;
-    }
-    let tuned = shot.patch_component(BODY2D, {
-        "mass": 800.0,
-        "gravity_scale": 0.0,
-        "continuous_collision": true,
-    });
-    // Launched whether or not the tuning took; a refusal is already logged.
-    shot.body2d.set_linear_velocity(vec2(4000.0, 0.0));
-    if !tuned {
-        return;
-    }
+    world::smash_shot(w, SMASH_COLUMNS, SMASH_ROWS, BOX, 900.0, 40.0, 4000.0);
 }
 
 fn smash_at(i: int) -> Vec3 {

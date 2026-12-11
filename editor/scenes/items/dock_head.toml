@@ -1,0 +1,89 @@
+# A dock's tab row and its expand and fold marks, which sit outside the
+# scroll so they stay reachable however many tabs there are.
+
+[[nodes]]
+id = "head"
+name = "Head"
+[nodes.widget]
+kind = "row"
+role = "header_dock"
+
+[[nodes]]
+id = "scroll"
+name = "Scroll"
+parent = "head"
+[nodes.widget]
+kind = "scroll"
+role = "header_dock"
+grow = 1
+[nodes.widget_scroll]
+scroll_deadzone = 6
+axis = "horizontal"
+
+[[nodes]]
+id = "tabs_row"
+name = "TabsRow"
+parent = "scroll"
+[nodes.widget]
+kind = "row"
+role = "layout_tabs"
+[nodes.widget_layout]
+align_items = "center"
+
+# The tabs the row has room for, one `scenes/items/dock_tab.toml` a panel,
+# then the rest under "+N".
+[[nodes]]
+id = "tab_tiles"
+name = "Tabs"
+parent = "tabs_row"
+[nodes.widget]
+kind = "row"
+role = "layout_tabs"
+[nodes.widget_layout]
+align_items = "center"
+
+[[nodes]]
+id = "more"
+name = "More"
+parent = "tabs_row"
+bindings = { rows = [{ event = "emitted:value_changed", action = "call", target = "../../../..", value = "more_picked" }] }
+[nodes.widget]
+kind = "menu"
+role = "choice"
+tooltip = "More tabs"
+
+[[nodes]]
+id = "tail"
+name = "Tail"
+parent = "head"
+[nodes.widget]
+kind = "row"
+role = "layout_tabs"
+[nodes.widget_layout]
+align_items = "center"
+
+[[nodes]]
+id = "expand"
+name = "Expand"
+parent = "tail"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../..", value = "expand" }] }
+[nodes.widget]
+kind = "button"
+role = "icon_action_tab_caret"
+text = ""
+tooltip = "Expand"
+[nodes.widget_button]
+icon = "corners-out"
+
+[[nodes]]
+id = "fold"
+name = "Fold"
+parent = "tail"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../..", value = "fold" }] }
+[nodes.widget]
+kind = "button"
+role = "icon_action_tab_caret"
+text = ""
+tooltip = "Minimize"
+[nodes.widget_button]
+icon = "caret-left"

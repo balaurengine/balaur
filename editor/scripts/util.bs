@@ -3,6 +3,7 @@
 // 2D frame a node's own space is drawn in.
 
 use words::components;
+use words::project_fields;
 
 const FOV: str = "fov";
 const ID: str = "id";
@@ -284,6 +285,31 @@ pub fn list2_or(value: any, fallback: [float]) -> [float] {
 /// A live node's `Vec3` as the `[x, y, z]` the draw and document code uses.
 pub fn xyz(vector: Vec3) -> [float] {
     [vector.x, vector.y, vector.z]
+}
+
+/// The vector at right angles to both `a` and `b`, as long as the area they span.
+pub fn cross(a: Vec3, b: Vec3) -> Vec3 { vec3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x) }
+
+/// `point` along `axis`: 0 is x, 1 is y, 2 is z.
+pub fn on_axis(point: Vec3, axis: int) -> float {
+    if axis == 0 {
+        point.x
+    } else if axis == 1 {
+        point.y
+    } else {
+        point.z
+    }
+}
+
+/// A copy whose coordinate on that axis is replaced, the others kept.
+pub fn with_axis(point: Vec3, axis: int, value: float) -> Vec3 {
+    if axis == 0 {
+        vec3(value, point.y, point.z)
+    } else if axis == 1 {
+        vec3(point.x, value, point.z)
+    } else {
+        vec3(point.x, point.y, value)
+    }
 }
 
 pub fn vec3_of(values: [float]) -> Vec3? {
@@ -648,6 +674,16 @@ pub fn to_local(frame: Frame, world_x: float, world_y: float) -> Vec2 {
     let scale_x = if math::abs(frame.scale_x) > 1e-6 { frame.scale_x } else { 1.0 };
     let scale_y = if math::abs(frame.scale_y) > 1e-6 { frame.scale_y } else { 1.0 };
     vec2(rotated_x / scale_x, rotated_y / scale_y)
+}
+
+/// What the `project.toml` at `root` says for `[application] <key>`, or ""
+/// when there is no manifest.
+pub fn application_text(root: str, key: str) -> str {
+    let text = fs::read(root + "/project.toml");
+    if text == nil {
+        return "";
+    }
+    toml::parse(text.unwrap())[project_fields::APPLICATION][key].as_str()
 }
 
 /// A project path where the engine wants one. The editor's engine resolves a

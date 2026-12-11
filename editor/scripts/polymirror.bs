@@ -37,12 +37,6 @@ struct SideSwap {
     opposite: str,
 }
 
-// A mesh's skin bones, or none.
-fn bones_of(mesh: any) -> any {
-    let skin = mesh[geometry_fields::SKIN];
-    if skin.kind() == types::KIND_MAP { util::list_or_empty(skin[geometry_fields::BONES]) } else { util::list_or_empty(nil) }
-}
-
 // The same name on the other side, or nil when it names no side. Tried
 // longest first, so `left_arm` does not match on its leading `l`.
 pub fn mirror_name(path: str) -> str? {
@@ -109,7 +103,7 @@ fn reverse_outline(mesh: any) {
     }
     swap_outline(mesh[geometry_fields::POSITIONS], outline);
     swap_outline(mesh[geometry_fields::UVS], outline);
-    for bone in bones_of(mesh) {
+    for bone in polygon::bone_list(mesh) {
         swap_outline(bone[geometry_fields::WEIGHTS], outline);
     }
     for ring in util::list_or_empty(mesh[geometry_fields::POLYGONS]) {
@@ -138,7 +132,7 @@ fn swap_outline(list: any, outline: int) {
 // Every bone's weights handed to its opposite number, both ways at once, so
 // one call mirrors a whole rig rather than half of it twice.
 fn mirror_weights(mesh: any) {
-    let bones = bones_of(mesh);
+    let bones = polygon::bone_list(mesh);
     let weights_by_path: any = {};
     for bone in bones {
         weights_by_path[bone[project_fields::PATH].as_str()] = util::list_or_empty(bone[geometry_fields::WEIGHTS]);

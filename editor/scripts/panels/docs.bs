@@ -25,7 +25,7 @@ impl Docs {
         self.refresh();
     }
 
-    pub fn module_picked(value: any) {
+    pub fn choice_picked(value: any) {
         let editor = self.editor;
         if editor == nil {
             log::warn(NO_EDITOR);
@@ -67,7 +67,7 @@ impl Docs {
             return;
         }
         let view = editor.unwrap().docs_view(self.query);
-        let module = self.node.get_node("Tools/Module");
+        let module = self.node.get_node("Tools/Choice");
         let list = self.node.get_node("List");
         let nothing = self.node.get_node("Nothing");
         module.widget_dropdown.options = view.modules;

@@ -90,17 +90,6 @@ fn roots(state: editor::State) -> [any] {
     out
 }
 
-// The text to check: the unsaved buffer when there is one, so a finding is
-// about what is on screen rather than what is on disk.
-fn source_of(state: &mut editor::State, rel: str) -> any {
-    let buffer = state.script_buffers[state.game_root + "/" + rel];
-    if buffer != nil {
-        buffer
-    } else {
-        model::source(state, rel)
-    }
-}
-
 // A reference is a path, a path with `#entry`, or `#inline`; only the first
 // two name a file, and an inline definition is a table, not a string.
 fn asset_missing(state: editor::State, value: str) -> bool {
@@ -251,7 +240,9 @@ pub fn warned(state: editor::State, id: any) -> any {
 pub fn run(state: &mut editor::State) {
     let found: [any] = [];
     for rel in roots(state) {
-        let source_text = source_of(state, rel.as_str());
+        // The unsaved buffer when there is one, so a finding is about what
+        // is on screen rather than what is on disk.
+        let source_text = shell::open_source(state, rel.as_str());
         if source_text == nil {
             found.push(at(state.scene_rel, 0, "error", "missing file: {rel}"));
             continue;

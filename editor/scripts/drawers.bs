@@ -337,16 +337,7 @@ fn channel(values: any, index: int, fallback: float) -> float {
 }
 
 fn float_row(state: &mut editor::State, line: inspector::Line, spec: any, value: any) -> form::Row {
-    labelled(state, line, [
-        ui::Control {
-            kind: ui::WIDGET_NUMBER_FIELD,
-            grow: 1,
-            value: shown_as(spec, number_of(value)),
-            drag_speed: if spec[layout_fields::STEP] == nil { 0.02 } else { spec[layout_fields::STEP].as_float() },
-            on_change: "inspector_edit", target: form::editor(),
-            data: edit_of(line, on_float_edited),
-        },
-    ])
+    number_row(state, line, spec, shown_as(spec, number_of(value)), 0.02, on_float_edited)
 }
 
 fn on_float_edited(state: &mut editor::State, line: inspector::Line, _data: any, value: any) {
@@ -354,20 +345,26 @@ fn on_float_edited(state: &mut editor::State, line: inspector::Line, _data: any,
 }
 
 fn int_row(state: &mut editor::State, line: inspector::Line, spec: any, value: any) -> form::Row {
-    labelled(state, line, [
-        ui::Control {
-            kind: ui::WIDGET_NUMBER_FIELD,
-            grow: 1,
-            value: number_of(value),
-            drag_speed: if spec[layout_fields::STEP] == nil { 1.0 } else { spec[layout_fields::STEP].as_float() },
-            on_change: "inspector_edit", target: form::editor(),
-            data: edit_of(line, on_int_edited),
-        },
-    ])
+    number_row(state, line, spec, number_of(value), 1.0, on_int_edited)
 }
 
 fn on_int_edited(state: &mut editor::State, line: inspector::Line, _data: any, value: any) {
     inspector::write_at(state, line.at, math::round(clamped(line.spec, value.as_float())) as int);
+}
+
+// A number field showing `shown`, stepping by the spec's `step` or else by
+// `step`, whose edits `handler` writes.
+fn number_row(state: &mut editor::State, line: inspector::Line, spec: any, shown: float, step: float, handler: fn(&mut editor::State, inspector::Line, any, any)) -> form::Row {
+    labelled(state, line, [
+        ui::Control {
+            kind: ui::WIDGET_NUMBER_FIELD,
+            grow: 1,
+            value: shown,
+            drag_speed: if spec[layout_fields::STEP] == nil { step } else { spec[layout_fields::STEP].as_float() },
+            on_change: "inspector_edit", target: form::editor(),
+            data: edit_of(line, handler),
+        },
+    ])
 }
 
 // One number a channel, lettered.
@@ -542,15 +539,17 @@ fn on_node_picked(state: &mut editor::State, line: inspector::Line, _data: any, 
 // What a list says before its rows, and the chip that adds one at the spec's
 // own default.
 fn list_row(state: &mut editor::State, line: inspector::Line, spec: any, value: any) -> form::Row {
-    let of = util::map_or_empty(spec[schema_fields::OF]);
-    let what = if of[fields::TYPE] == nil { "?" } else { of[fields::TYPE].as_str() };
-    holder_row(state, line, "{what} · {util::list_or_empty(value).len()}", true)
+    holder_row(state, line, "{entry_type(spec)} · {util::list_or_empty(value).len()}", true)
 }
 
 fn map_row(state: &mut editor::State, line: inspector::Line, spec: any, value: any) -> form::Row {
+    holder_row(state, line, "{entry_type(spec)} · {util::map_or_empty(value).len()}", true)
+}
+
+// The type a list's or a map's entries are, "?" when the spec does not say.
+fn entry_type(spec: any) -> str {
     let of = util::map_or_empty(spec[schema_fields::OF]);
-    let what = if of[fields::TYPE] == nil { "?" } else { of[fields::TYPE].as_str() };
-    holder_row(state, line, "{what} · {util::map_or_empty(value).len()}", true)
+    if of[fields::TYPE] == nil { "?" } else { of[fields::TYPE].as_str() }
 }
 
 // A record naming a class says which: the rows are its fields, and the script

@@ -111,21 +111,22 @@ fn stepped(state: &mut editor::State, label: str, moved_or: str?) {
 }
 
 pub fn undo(state: &mut editor::State) {
-    if assetdoc::showing(state) {
-        stepped(state, command::UNDO, assetdoc::undo(state));
-        return;
-    }
-    stop_for(state, command::UNDO);
-    stepped(state, command::UNDO, history::undo(state));
+    step(state, command::UNDO);
 }
 
 pub fn redo(state: &mut editor::State) {
+    step(state, command::REDO);
+}
+
+// An undo or a redo, of the asset document when one is showing.
+fn step(state: &mut editor::State, which: str) {
+    let back = which == command::UNDO;
     if assetdoc::showing(state) {
-        stepped(state, command::REDO, assetdoc::redo(state));
+        stepped(state, which, if back { assetdoc::undo(state) } else { assetdoc::redo(state) });
         return;
     }
-    stop_for(state, command::REDO);
-    stepped(state, command::REDO, history::redo(state));
+    stop_for(state, which);
+    stepped(state, which, if back { history::undo(state) } else { history::redo(state) });
 }
 
 pub fn set_workspace(state: &mut editor::State, id: str) {
@@ -797,7 +798,7 @@ pub fn goto_definition(state: &mut editor::State) {
     if rel == "" {
         return;
     }
-    let source = buffer_of(state, rel);
+    let source = open_source(state, rel).as_str();
     let index = state.complete.at_index;
     if index < 0 {
         return;
@@ -818,10 +819,11 @@ pub fn goto_definition(state: &mut editor::State) {
     open_script_at(state, found.file, found.line);
 }
 
-/// The script at `rel` as it is open: its unsaved buffer, or the file.
-fn buffer_of(state: &mut editor::State, rel: str) -> str {
+/// The script at `rel` as it is open: its unsaved buffer, or the file; nil
+/// when neither is.
+pub fn open_source(state: &mut editor::State, rel: str) -> any {
     let buffer = state.script_buffers[state.game_root + "/" + rel];
-    if buffer == nil { model::source(state, rel).as_str() } else { buffer.as_str() }
+    if buffer != nil { buffer } else { model::source(state, rel) }
 }
 
 /// Show `rel` in the code pane, scrolled to `line`.
@@ -864,7 +866,7 @@ pub fn format_active(state: &mut editor::State) {
         return;
     }
     let absolute_path = state.game_root + "/" + rel;
-    let source = buffer_of(state, rel);
+    let source = open_source(state, rel).as_str();
     let formatted = script::format(rel, source);
     if formatted == source {
         return;

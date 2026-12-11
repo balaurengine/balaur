@@ -373,25 +373,27 @@ fn picker_rows_height(state: editor::State, count: int) -> float {
 
 /// What was typed in the picker, for whichever of its screens is up.
 pub fn picker_typed(state: &mut editor::State, text: str) {
-    if state.palette {
-        palette::typed(state, text);
-    } else if state.newnode {
-        newnode::typed(state, text);
-    } else if state.renaming {
-        left::rename_typed(state, text);
-    } else if fonts::finding(state) {
-        fonts::typed(state, text);
-    }
+    picker_text(state, text, false);
 }
 
 /// Enter in the picker's field.
 pub fn picker_submitted(state: &mut editor::State, text: str) {
-    if state.palette {
+    picker_text(state, text, true);
+}
+
+// The picker's text, typed or `submitted`: the palette and a rename tell the
+// two apart, the other screens read both as typing.
+fn picker_text(state: &mut editor::State, text: str, submitted: bool) {
+    if state.palette && submitted {
         palette::submitted(state, text);
+    } else if state.palette {
+        palette::typed(state, text);
     } else if state.newnode {
         newnode::typed(state, text);
-    } else if state.renaming {
+    } else if state.renaming && submitted {
         left::rename_submitted(state, text);
+    } else if state.renaming {
+        left::rename_typed(state, text);
     } else if fonts::finding(state) {
         fonts::typed(state, text);
     }

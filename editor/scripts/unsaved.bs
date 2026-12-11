@@ -27,9 +27,9 @@ pub fn fill(state: &mut editor::State) {
     let leaving = state.closing == LEAVE;
     let quitting = state.closing == QUIT || leaving;
     let actions = [
-        chip(if leaving { "Save and close" } else if quitting { "Save and quit" } else { "Save" }, save, {}),
-        chip(if leaving { "Close without saving" } else if quitting { "Quit without saving" } else { "Don't save" }, discard, {}),
-        chip("Cancel", cancel, {}),
+        form::chip(if leaving { "Save and close" } else if quitting { "Save and quit" } else { "Save" }, save, {}),
+        form::chip(if leaving { "Close without saving" } else if quitting { "Quit without saving" } else { "Don't save" }, discard, {}),
+        form::chip("Cancel", cancel, {}),
     ];
     let hosts = window::sheet_form(state, SHEET, "Unsaved changes", actions);
     if hosts == nil {
@@ -164,8 +164,4 @@ fn answer(state: &mut editor::State, close: bool) {
     if close && id != "" && id != QUIT && id != LEAVE {
         documents::drop_doc(state, id);
     }
-}
-
-fn chip(text: str, handler: fn(&mut editor::State, any, any), data: any) -> ui::Control {
-    form::on(ui::Control { kind: ui::WIDGET_BUTTON, role: roles::CHIP, text: text }, handler, data)
 }

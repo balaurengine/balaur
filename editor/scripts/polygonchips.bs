@@ -120,27 +120,29 @@ fn hint(state: editor::State, shown: bool, bones: int) -> str {
 }
 
 fn field(options: Node, name: str, shown: bool, value: float) {
-    let node = options.get_node(name);
-    if !node.is_valid() {
-        log::warn("polygonchips: no option at {name}");
-        return;
-    }
-    node.set_visible(shown);
-    if shown {
+    let node = option(options, name, shown);
+    if shown && node.is_valid() {
         node.widget_range.value = value;
     }
 }
 
 fn command(options: Node, name: str, shown: bool, text: str) {
-    let node = options.get_node(name);
-    if !node.is_valid() {
-        log::warn("polygonchips: no option at {name}");
-        return;
-    }
-    node.set_visible(shown);
-    if shown {
+    let node = option(options, name, shown);
+    if shown && node.is_valid() {
         node.widget.text = text;
     }
+}
+
+// The option at `name`, shown or hidden; not valid, with a warning, when
+// there is none.
+fn option(options: Node, name: str, shown: bool) -> Node {
+    let node = options.get_node(name);
+    if node.is_valid() {
+        node.set_visible(shown);
+    } else {
+        log::warn("polygonchips: no option at {name}");
+    }
+    node
 }
 
 /// One of the commands' chips pressed, by its name: each is one undo.

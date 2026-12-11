@@ -22,6 +22,7 @@ const CHANNEL: str = "channel";
 const COMPONENT: str = "component";
 const PROPERTY: str = "property";
 const EASE: str = "ease";
+const FIELD: str = "field";
 const LINEAR: str = "linear";
 
 /// The rows for the first picked key, with a note of how many are picked;
@@ -52,10 +53,10 @@ pub fn rows(state: &mut editor::State) -> [form::Row] {
     let out = [form::heading(if picked > 1 { "KEY · 1 of {picked} picked" } else { "KEY · {anim::track_label(track)}" })];
     out.push(form::Row {
         label: "Time",
-        controls: [form::on(ui::Control { kind: ui::WIDGET_NUMBER_FIELD, grow: 1.0, value: key[log_fields::TIME].as_float(), drag_speed: 0.01, min: 0.0, max: anim::length(definition) }, on_time, data)],
+        controls: [form::on(ui::Control { kind: ui::WIDGET_NUMBER_FIELD, grow: 1.0, value: key[log_fields::TIME].as_float(), drag_speed: 0.01, min: 0.0, max: anim::length(definition) }, on_key_field, field_of(data, log_fields::TIME))],
     });
     if anim::is_method_track(track) {
-        out.push(form::Row { label: "Call", controls: [form::on(ui::Control { kind: ui::WIDGET_TEXT_FIELD, grow: 1.0, text: key[anim::CALL].as_str() }, on_call, data)] });
+        out.push(form::Row { label: "Call", controls: [form::on(ui::Control { kind: ui::WIDGET_TEXT_FIELD, grow: 1.0, text: key[anim::CALL].as_str() }, on_key_field, field_of(data, anim::CALL))] });
         return out;
     }
     out.push(form::Row { label: "Value", controls: value_controls(key[fields::VALUE], data) });
@@ -67,7 +68,7 @@ pub fn rows(state: &mut editor::State) -> [form::Row] {
     out.push(form::Row {
         label: "Ease",
         tooltip: "How the curve eases into this key",
-        controls: [form::on(ui::Control { kind: ui::WIDGET_DROPDOWN, role: roles::CHOICE, grow: 1.0, text: if ease == nil { LINEAR } else { ease.as_str() }, options: eases }, on_ease, data)],
+        controls: [form::on(ui::Control { kind: ui::WIDGET_DROPDOWN, role: roles::CHOICE, grow: 1.0, text: if ease == nil { LINEAR } else { ease.as_str() }, options: eases }, on_key_field, field_of(data, EASE))],
     });
     out.push(form::Row {
         label: "Interpolation",
@@ -100,16 +101,24 @@ fn value_controls(value: any, data: any) -> [ui::Control] {
     return [form::on(ui::Control { kind: ui::WIDGET_NUMBER_FIELD, grow: 1.0, value: if value == nil { 0.0 } else { value.as_float() }, drag_speed: 0.01 }, on_value, data)];
 }
 
-fn on_time(state: &mut editor::State, data: any, value: any) {
-    animedit::set_key(state, data[TRACK].as_int(), data[KEY].as_int(), log_fields::TIME, value.as_float());
+// `data` naming one of a key's own fields.
+fn field_of(data: any, field: str) -> any {
+    let carried = util::copy(data);
+    carried[FIELD] = field;
+    carried
 }
 
-fn on_call(state: &mut editor::State, data: any, value: any) {
-    animedit::set_key(state, data[TRACK].as_int(), data[KEY].as_int(), anim::CALL, value.as_str());
-}
-
-fn on_ease(state: &mut editor::State, data: any, value: any) {
-    animedit::set_key(state, data[TRACK].as_int(), data[KEY].as_int(), EASE, value.as_str());
+// One of a key's own fields, which `data` names: its time a number, a call
+// or an ease a name.
+fn on_key_field(state: &mut editor::State, data: any, value: any) {
+    let field = data[FIELD].as_str();
+    let written: any = value;
+    if field == log_fields::TIME {
+        written = value.as_float();
+    } else {
+        written = value.as_str();
+    }
+    animedit::set_key(state, data[TRACK].as_int(), data[KEY].as_int(), field, written);
 }
 
 fn on_interpolation(state: &mut editor::State, data: any, value: any) {

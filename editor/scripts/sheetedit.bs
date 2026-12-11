@@ -91,12 +91,6 @@ pub fn state() -> SheetState {
     SheetState { mode: FRAMES, frame: 0, bar: transport::Bar { playing: false, looping: true, time: 0.0, length: 0.0 }, cut_width: 32.0, cut_height: 32.0, by_count: false, cut_margin: 0.0, cut_spacing: 0.0, numbers: true, grab: nil }
 }
 
-/// The texture the sheet cuts, as a path `fs` reads, or "".
-pub fn texture_path(state: editor::State) -> str {
-    let rel = assetdoc::get(state, [TEXTURE]);
-    if rel == nil || rel.as_str() == "" { "" } else { state.game_root + "/" + rel.as_str() }
-}
-
 pub fn chips(state: editor::State) -> strip::Groups {
     let held = state.viewer.sheet;
     let groups = strip::empty();
@@ -213,12 +207,7 @@ fn rect_of(holder: any) -> Box {
 
 /// Draw the sheet: the texture on the canvas and the boxes over it.
 pub fn fill(state: &mut editor::State, main: Node) {
-    let path = texture_path(state);
-    if path == "" {
-        return;
-    }
-    canvas::frame(state, main, path, render::texture_size(path));
-    canvas::marks(state, main, marks(state));
+    canvas::picture(state, main, assetdoc::file_at(state, [TEXTURE]), marks(state));
 }
 
 /// A click on the picture: the frame under it picked, or in Tags the tag
@@ -386,7 +375,7 @@ pub fn option(state: &mut editor::State, key: str, value: float) -> bool {
 /// to right then down, as one undo. The two numbers are a cell's size, or
 /// with By count how many go across and down.
 pub fn cut(state: &mut editor::State) {
-    let path = texture_path(state);
+    let path = assetdoc::file_at(state, [TEXTURE]);
     if path == "" {
         log::warn("the sheet names no texture to cut: set its texture first");
         return;
@@ -448,7 +437,7 @@ const TRACE_SCALE: float = 1.0;
 /// A frame round each opaque island of the texture, in reading order, as one
 /// undo.
 pub fn cut_islands(state: &mut editor::State) {
-    let path = texture_path(state);
+    let path = assetdoc::file_at(state, [TEXTURE]);
     if path == "" {
         log::warn("the sheet names no texture to cut: set its texture first");
         return;

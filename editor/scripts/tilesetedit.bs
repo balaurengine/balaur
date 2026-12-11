@@ -128,11 +128,6 @@ pub fn state() -> TilesetState {
     TilesetState { mode: TILES, quarter: 0, grab: nil, started: [], started_tile: "" }
 }
 
-fn texture_path(state: editor::State) -> str {
-    let rel = assetdoc::get(state, [TEXTURE]);
-    if rel == nil || rel.as_str() == "" { "" } else { state.game_root + "/" + rel.as_str() }
-}
-
 pub fn chips(state: editor::State) -> strip::Groups {
     let mode = state.viewer.tileset.mode;
     let layout = assetdoc::get(state, [LAYOUT]);
@@ -328,7 +323,7 @@ fn quarter_tiles(terrain: any) -> [int] {
 fn marks(state: editor::State) -> [canvas::Mark] {
     let definition = assetdoc::definition(state);
     let found = tiles::set_of(definition);
-    let path = texture_path(state);
+    let path = assetdoc::file_at(state, [TEXTURE]);
     if found == nil || path == "" {
         return [];
     }
@@ -606,12 +601,7 @@ fn with_point(polygons: [[Vec2]], at: Vec2) -> [[Vec2]] {
 }
 
 pub fn fill(state: &mut editor::State, main: Node) {
-    let path = texture_path(state);
-    if path == "" {
-        return;
-    }
-    canvas::frame(state, main, path, render::texture_size(path));
-    canvas::marks(state, main, marks(state));
+    canvas::picture(state, main, assetdoc::file_at(state, [TEXTURE]), marks(state));
 }
 
 /// A click on the picture: the tile under it picked. In Collision a click on
@@ -990,7 +980,7 @@ pub fn pressed(state: &mut editor::State, key: str) -> bool {
 
 // As many columns as the texture's width holds at the tile size and gaps.
 fn fit_columns(state: &mut editor::State) {
-    let path = texture_path(state);
+    let path = assetdoc::file_at(state, [TEXTURE]);
     let found = tiles::set_of(util::map_or_empty(assetdoc::definition(state)));
     if path == "" || found == nil {
         log::warn("the set needs a texture and a tile size before its columns fit");

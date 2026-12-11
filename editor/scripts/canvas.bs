@@ -73,6 +73,24 @@ pub fn shown_scale(state: editor::State) -> float {
     state.viewer.canvas.drawn
 }
 
+/// Draw the texture at `path` on the canvas under `host`, and `over` on it;
+/// nothing for no path or no host.
+pub fn picture(state: &mut editor::State, host: Node, path: str, over: [Mark]) {
+    if path == "" {
+        return;
+    }
+    if !host.is_valid() {
+        log::warn("canvas: no host to draw {path} under");
+        return;
+    }
+    frame(state, host, path, render::texture_size(path));
+    if !host.is_valid() {
+        log::warn("canvas: the host of {path} went while its frame was drawn");
+        return;
+    }
+    marks(state, host, over);
+}
+
 /// Draw `path`, `pixels` big, on the canvas under `host`: its frame placed at
 /// the scale and the pan, the checker and the grid cut to it.
 pub fn frame(state: &mut editor::State, host: Node, path: str, pixels: Vec2) {

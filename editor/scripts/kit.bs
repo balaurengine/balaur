@@ -68,7 +68,7 @@ pub fn adopt_game_data(state: editor::State) {
         project::use_data(nil);
         return;
     }
-    project::use_data(game_name(state));
+    project::use_data(util::application_text(state.game_root, fields::NAME));
 }
 
 /// The user data directory the open game has when it runs on its own.
@@ -76,15 +76,7 @@ pub fn game_data(state: editor::State) -> str {
     if state.game_root == "" {
         return engine::user_data_directory();
     }
-    engine::user_data_directory_of(game_name(state))
-}
-
-fn game_name(state: editor::State) -> str {
-    let text = fs::read(state.game_root + "/project.toml");
-    if text == nil {
-        return "";
-    }
-    toml::parse(text.unwrap())[project_fields::APPLICATION][fields::NAME].as_str()
+    engine::user_data_directory_of(util::application_text(state.game_root, fields::NAME))
 }
 
 /// What a command remembers between frames: open tabs, open branches, drafts.

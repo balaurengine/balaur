@@ -90,7 +90,7 @@ pub fn set_app_icon(dark: bool) {
 // The edited project's mark, when it ships one, else balaur's. A project
 // that brought its own logo gets its own name beside it too.
 fn brand_logo(state: editor::State) -> str {
-    let named = declared_icon(state);
+    let named = util::application_text(state.game_root, fields::ICON);
     if named != "" && fs::exists(state.game_root + "/" + named) {
         return state.game_root + "/" + named;
     }
@@ -100,15 +100,6 @@ fn brand_logo(state: editor::State) -> str {
         }
     }
     ""
-}
-
-// `[application] icon`, or "" for a project that names none.
-fn declared_icon(state: editor::State) -> str {
-    let text = fs::read(state.game_root + "/project.toml");
-    if text == nil {
-        return "";
-    }
-    toml::parse(text.unwrap())[project_fields::APPLICATION][fields::ICON].as_str()
 }
 
 // Answered once per session: whether the project ships a mark is up to five disk

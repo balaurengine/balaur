@@ -30,26 +30,6 @@ fn world_of(state: editor::State, row: int) -> Vec3 {
     }
 }
 
-fn along(at: Vec3, axis: int) -> float {
-    if axis == 0 {
-        at.x
-    } else if axis == 1 {
-        at.y
-    } else {
-        at.z
-    }
-}
-
-fn with_along(at: Vec3, axis: int, value: float) -> Vec3 {
-    if axis == 0 {
-        vec3(value, at.y, at.z)
-    } else if axis == 1 {
-        vec3(at.x, value, at.z)
-    } else {
-        vec3(at.x, at.y, value)
-    }
-}
-
 fn known_axis(axis: int) -> bool {
     if axis < 0 || axis > 2 {
         log::warn("arrange: no axis {axis}");
@@ -81,7 +61,7 @@ pub fn align(state: &mut editor::State, axis: int, mode: str) {
     let highest = -math::INFINITY;
     let sum = 0.0;
     for row in rows {
-        let coordinate = along(world_of(state, row), axis);
+        let coordinate = util::on_axis(world_of(state, row), axis);
         lowest = math::min(lowest, coordinate);
         highest = math::max(highest, coordinate);
         sum += coordinate;
@@ -95,7 +75,7 @@ pub fn align(state: &mut editor::State, axis: int, mode: str) {
     };
     history::record(state, "align {axis_name(axis)}");
     for row in rows {
-        move_world_to(state, row, with_along(world_of(state, row), axis, to));
+        move_world_to(state, row, util::with_axis(world_of(state, row), axis, to));
     }
     history::commit(state);
 }
@@ -117,7 +97,7 @@ pub fn distribute(state: &mut editor::State, axis: int) {
     let first = math::INFINITY;
     let last = -math::INFINITY;
     for row in rows {
-        let coordinate = along(world_of(state, row), axis);
+        let coordinate = util::on_axis(world_of(state, row), axis);
         first = math::min(first, coordinate);
         last = math::max(last, coordinate);
         let placed = false;
@@ -138,7 +118,7 @@ pub fn distribute(state: &mut editor::State, axis: int) {
     history::record(state, "distribute {axis_name(axis)}");
     let rank = 0;
     for spot in sorted {
-        move_world_to(state, spot.row, with_along(world_of(state, spot.row), axis, first + step * rank as float));
+        move_world_to(state, spot.row, util::with_axis(world_of(state, spot.row), axis, first + step * rank as float));
         rank += 1;
     }
     history::commit(state);
