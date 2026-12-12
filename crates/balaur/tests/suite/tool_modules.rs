@@ -178,3 +178,44 @@ fn a_game_runtime_has_no_debugger_and_no_script_tools() {
     );
     assert_eq!(field(&tools, "Pauser", "scoped"), Some(Bool(false)));
 }
+
+/// Hands the test the app's audio state, which `check` keeps to itself.
+#[cfg(feature = "audio")]
+struct AudioProbe(
+    std::rc::Rc<std::cell::OnceCell<std::rc::Rc<std::cell::RefCell<balaur::audio::AudioState>>>>,
+);
+
+#[cfg(feature = "audio")]
+impl balaur_plugin::Plugin for AudioProbe {
+    fn name(&self) -> &'static str {
+        "audio_probe"
+    }
+
+    fn requires(&self) -> Vec<String> {
+        vec!["audio".into()]
+    }
+
+    fn declare(&mut self, reg: &mut balaur_plugin::Registry<'_>) -> anyhow::Result<()> {
+        let _ = self
+            .0
+            .set(reg.engine().resource::<balaur::audio::AudioState>());
+        Ok(())
+    }
+}
+
+#[cfg(feature = "audio")]
+#[test]
+fn checking_a_scene_with_an_autoplay_sound_opens_no_device() {
+    let sound = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/sound");
+    let held = std::rc::Rc::default();
+    balaur::check_project_using(
+        &sound,
+        &mut [Box::new(AudioProbe(std::rc::Rc::clone(&held)))],
+    )
+    .unwrap();
+    let state = held.get().expect("the probe loaded after audio");
+    assert!(
+        !state.borrow().device_asked(),
+        "checking the sound example asked for an output device"
+    );
+}

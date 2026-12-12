@@ -334,6 +334,9 @@ pub(crate) fn with_host<R>(
         balaur_core::settings::load(&app.engine, &manifest)?;
     }
     balaur_plugin::load_all(&mut app, extra)?;
+    // A tool plays nothing: a scene's autoplay sound opens no device.
+    #[cfg(feature = "audio")]
+    balaur_audio::without_device(&app.engine);
     let host =
         balaur_script_bs::BsHost::of(&app.engine).context("no script backend for the project")?;
     f(&app.engine, &host)
