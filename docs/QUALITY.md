@@ -108,6 +108,39 @@ characters or more. `--project <path>` lints a game's own scripts, without its
 Every finding fails. `--summary` prints findings per package with its
 most-spelled words.
 
+## Copies
+
+A value is read through a reference and copied only where the copy is the
+point. A function that only reads takes `&T`, `&str` or `&[T]`. A value its
+holder is done with is moved. Data many hold and nobody writes sits behind
+`Rc` or `Arc`, and a writer gets its own with `Rc::make_mut`. Before a copy
+becomes a shared handle, check who else holds it and who writes it, since a
+write through it is seen by every holder.
+
+A copy that stays says why on the line above, starting `// copy:`. The value
+outlives what it was read from, or a snapshot is wanted, or a borrow must end
+before code takes the same cell. Cheap handles are not copies in this sense:
+`Rc`, `Arc`, `SmolStr`, `Entity`, an id, a `Copy` type.
+
+`scripts/copy_lints.py` fails on each shape below unless the line above says
+`// copy:`. It cannot see a type, so a cheap handle cloned in a closure is a
+finding too: `// copy: a handle`, or `.map(Rc::clone)`.
+
+| Rule | Fails on |
+| --- | --- |
+| `copy-per-item` | `.clone()`, `.to_vec()`, `.to_owned()` or `.to_string()` in the closure of a `map`, `for_each`, `filter_map` or `flat_map`, or `.cloned()` before a `collect` |
+| `copy-to-iterate` | `for x in y.clone()`, `for x in y.to_vec()` |
+| `copy-to-borrow` | `&x.clone()`, `&x.to_vec()`, `&x.to_owned()` |
+| `copy-out-of-a-cell` | `.borrow().<...>.get(k).cloned()` and `.borrow().clone()` |
+| `convert-by-reference` (report) | a `from_*`, `to_*` or `dynamic` converter called on `&local`, a second copy where `local` is not read again |
+
+Clippy holds the rest: `needless_pass_by_value`, `implicit_clone`,
+`unnecessary_to_owned`, `assigning_clones` and `large_types_passed_by_value`
+come with `pedantic`, and `redundant_clone` is turned on by name. The `json`
+and `controls` benches in `crates/balaur_bench/benches/` time a megabyte
+document handed to a script and a hundred form controls filled through
+`ui::write`.
+
 ## The script API
 
 `scripts/api_lints.py` checks the names in `docs/NAMING.md` against what a

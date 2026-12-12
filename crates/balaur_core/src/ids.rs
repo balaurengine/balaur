@@ -15,12 +15,16 @@
 //! spawn has to mint the same id the first run did, so the counter is
 //! restored with everything else.
 
+use std::hash::{BuildHasher, BuildHasherDefault};
+
 use anyhow::{Result, anyhow};
 use hecs::{Entity, World};
+use rustc_hash::FxHasher;
 
+use crate::collections::DetHashMap;
 use crate::components::StableId;
 use crate::engine::Engine;
-use crate::scene::collect_subtree;
+use crate::scene::{collect_subtree, is_within};
 
 /// Who is minting, and how many have been minted.
 pub struct IdAllocator {
@@ -135,11 +139,57 @@ pub fn of(world: &World, entity: Entity) -> Option<String> {
 
 /// The node carrying `id` somewhere under `root`.
 ///
-/// A scan rather than an index: the tree is walked in the same order the
-/// digest walks it, so a duplicate id resolves the same way every run.
+/// The tree is walked in the same order the digest walks it, so a duplicate
+/// id resolves the same way every run. [`node_of`] answers the same from an
+/// index.
 #[must_use]
 pub fn find(world: &World, root: Entity, id: &str) -> Option<Entity> {
     collect_subtree(world, root)
         .into_iter()
         .find(|&e| world.get::<&StableId>(e).is_ok_and(|found| found.0 == id))
+}
+
+/// The node [`find`] picks under the engine's root for each id, from one walk
+/// kept until [`crate::scene::shape_revision`] moves.
+#[derive(Default)]
+struct Index {
+    built: Option<(Entity, u64)>,
+    // By the id's hash, so a build copies no id; a lookup checks the node's.
+    first: DetHashMap<u64, Entity>,
+}
+
+fn hash_of(id: &str) -> u64 {
+    BuildHasherDefault::<FxHasher>::default().hash_one(id)
+}
+
+/// [`find`] under the engine's root, the same node for a duplicate id,
+/// without walking the tree while it holds still.
+#[must_use]
+pub fn node_of(eng: &Engine, id: &str) -> Option<Entity> {
+    let index = eng.try_resource::<Index>().unwrap_or_else(|| {
+        eng.insert_resource(Index::default());
+        eng.resource::<Index>()
+    });
+    let mut index = index.borrow_mut();
+    let world = eng.world();
+    let root = eng.root();
+    let at = (root, crate::scene::shape_revision());
+    if index.built != Some(at) {
+        index.first.clear();
+        for entity in collect_subtree(&world, root) {
+            if let Ok(held) = world.get::<&StableId>(entity) {
+                index.first.entry(hash_of(&held.0)).or_insert(entity);
+            }
+        }
+        index.built = Some(at);
+    }
+    let found = *index.first.get(&hash_of(id))?;
+    // Another id with the same hash, or a node gone or cut off without the
+    // shape moving: the walk answers.
+    let holds = world.get::<&StableId>(found).is_ok_and(|held| held.0 == id);
+    if holds && is_within(&world, found, root) {
+        Some(found)
+    } else {
+        find(&world, root, id)
+    }
 }

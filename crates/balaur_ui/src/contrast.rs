@@ -330,8 +330,8 @@ pub(crate) fn install(m: &mut Module<Engine>) {
         "{ role: string, ink: string, fill: string, ratio: float, need: float }",
         "One ink drawn on one fill: the role, the two colour names, their contrast ratio and the ratio it needs.",
     )]);
-    m.function(CONTRAST, |_: &Engine, (a, b): (String, String)| {
-        let (Some(a), Some(b)) = (parse_hex(&a), parse_hex(&b)) else {
+    m.function(CONTRAST, |_: &Engine, (a, b): (&str, &str)| {
+        let (Some(a), Some(b)) = (parse_hex(a), parse_hex(b)) else {
             anyhow::bail!("contrast takes two #rrggbb colours, got '{a}' and '{b}'");
         };
         Ok(Value::Num(ratio(a, b)))
@@ -339,9 +339,9 @@ pub(crate) fn install(m: &mut Module<Engine>) {
     .effect(Effect::Reads);
     m.function(
         CONTRAST_PAIRS,
-        |_: &Engine, (doc, ground): (Value, String)| {
+        |_: &Engine, (doc, ground): (Value, &str)| {
             let doc = balaur_core::node_api::to_toml(&doc)?;
-            let pairs = pairs(&doc, &ground)
+            let pairs = pairs(&doc, ground)
                 .into_iter()
                 .map(|pair| {
                     Value::Map(vec![

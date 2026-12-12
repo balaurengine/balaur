@@ -26,6 +26,8 @@ const MAX_SIDE_PIXELS: &str = "max_side_pixels";
 #[derive(Default)]
 pub(crate) struct Pictures {
     made: u64,
+    /// Moves on every free, so a size kept from a freed picture is measured again.
+    pub(crate) freed: u64,
     held: HashMap<String, Held>,
     /// What a worker decoded, handed over before the name it answers is heard.
     arriving: Arc<Mutex<Vec<(String, egui::ColorImage)>>>,
@@ -165,11 +167,13 @@ pub(crate) fn install(m: &mut Module<Engine>) {
         },
     )
     .effect(Effect::External);
-    m.function(FREE_PICTURE, |eng: &Engine, name: String| {
+    m.function(FREE_PICTURE, |eng: &Engine, name: &str| {
         let pictures = eng.resource::<Pictures>();
         let mut pictures = pictures.borrow_mut();
         pictures.settle();
-        Ok(pictures.held.remove(&name).is_some())
+        let was = pictures.held.remove(name).is_some();
+        pictures.freed += u64::from(was);
+        Ok(was)
     })
     .effect(Effect::External);
 }

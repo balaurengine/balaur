@@ -271,3 +271,36 @@ fn a_blend_is_drawn_every_frame_and_taken_back_once_it_stops() {
         assert_eq!(synced, globals(&app), "at alpha {alpha}");
     }
 }
+
+#[test]
+fn a_reader_keeps_the_nodes_its_pass_placed_through_the_next_pass() {
+    let mut app = App::new(AppConfig::bare(".")).unwrap();
+    let chain = deep_tree(&app);
+    app.tick(DT);
+    let root = app.engine.root();
+    let seen = scene::placed_since(&app.engine.world(), root, 0).0;
+    move_to(&app, chain[DEPTH - 1], 2.0);
+    app.tick(DT);
+    let (passes, held) = scene::placed_since(&app.engine.world(), root, seen);
+    let held = held.expect("one incremental pass names its nodes");
+    assert!(
+        held.contains(&chain[DEPTH - 1]),
+        "the moved node is not named"
+    );
+    assert!(
+        !held.contains(&chain[2]),
+        "a node that did not move is named"
+    );
+    let named = held.to_vec();
+    move_to(&app, chain[2], 3.0);
+    app.tick(DT);
+    assert_eq!(
+        *held, named,
+        "the next pass wrote over a list a reader holds"
+    );
+    let (_, next) = scene::placed_since(&app.engine.world(), root, passes);
+    assert!(
+        next.unwrap().contains(&chain[2]),
+        "the next pass lost its own nodes"
+    );
+}

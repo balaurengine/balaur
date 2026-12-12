@@ -187,13 +187,76 @@ fn read_with<T>(
     from_arg(Some(&args.value(index)))
 }
 
-/// A whole argument list. Implemented for scalars (one argument) and for
-/// tuples (one argument each, positionally).
-pub trait FromArgs: Sized {
-    fn read_args(args: &mut dyn Args) -> Result<Self>;
+/// One positional argument as a binding is handed it: owned, or for `&str`
+/// lent for the call, valid until the binding re-enters the script.
+pub trait Lend {
+    type Lent<'a>;
+    /// What a first pass reads out, in order, before any argument is lent.
+    type Held;
+    fn hold(args: &mut dyn Args, index: usize) -> Result<Self::Held>;
+    fn lend(held: Self::Held, args: &dyn Args, index: usize) -> Result<Self::Lent<'_>>;
+}
 
-    /// The same from values a caller built.
-    fn from_args(args: &[Value]) -> Result<Self> {
+impl<T: FromArg> Lend for T {
+    type Lent<'a> = T;
+    type Held = T;
+    fn hold(args: &mut dyn Args, index: usize) -> Result<T> {
+        T::read(args, index)
+    }
+    fn lend(held: T, _: &dyn Args, _: usize) -> Result<T> {
+        Ok(held)
+    }
+}
+
+/// Argument `index` as text where the backend holds it.
+fn text_of(args: &dyn Args, index: usize) -> Option<&str> {
+    args.text(index).or_else(|| match args.lent(index) {
+        Some(Value::Str(text)) => Some(text),
+        _ => None,
+    })
+}
+
+impl Lend for &str {
+    type Lent<'a> = &'a str;
+    type Held = ();
+    fn hold(args: &mut dyn Args, index: usize) -> Result<()> {
+        if text_of(args, index).is_some() {
+            return Ok(());
+        }
+        let other = (index < args.len()).then(|| args.value(index));
+        Err(want(other.as_ref(), STRING))
+    }
+    fn lend((): (), args: &dyn Args, index: usize) -> Result<&str> {
+        text_of(args, index).ok_or_else(|| want(args.lent(index), STRING))
+    }
+}
+
+/// A missing or nil argument is `None`; anything else must be text.
+impl Lend for Option<&str> {
+    type Lent<'a> = Option<&'a str>;
+    type Held = bool;
+    fn hold(args: &mut dyn Args, index: usize) -> Result<bool> {
+        if args.is_nil(index) {
+            return Ok(false);
+        }
+        <&str>::hold(args, index).map(|()| true)
+    }
+    fn lend(given: bool, args: &dyn Args, index: usize) -> Result<Option<&str>> {
+        given.then(|| <&str>::lend((), args, index)).transpose()
+    }
+}
+
+/// A whole argument list. Implemented for one argument and for tuples (one
+/// argument each, positionally).
+pub trait FromArgs {
+    type Lent<'a>;
+    fn read_args(args: &mut dyn Args) -> Result<Self::Lent<'_>>;
+
+    /// The same from values a caller built, for a list that lends nothing.
+    fn from_args(args: &[Value]) -> Result<Self>
+    where
+        Self: for<'a> FromArgs<Lent<'a> = Self> + Sized,
+    {
         Self::read_args(&mut Values(args))
     }
 }
@@ -382,35 +445,32 @@ impl<T: IntoValue> IntoValue for Vec<T> {
 }
 
 impl FromArgs for () {
-    fn read_args(_: &mut dyn Args) -> Result<Self> {
+    type Lent<'a> = ();
+    fn read_args(_: &mut dyn Args) -> Result<()> {
         Ok(())
     }
 }
 
-/// A single scalar consumes one argument.
-macro_rules! scalar_args {
-    ($($t:ty),*) => { $(
-        impl FromArgs for $t {
-            fn read_args(args: &mut dyn Args) -> Result<Self> { Self::read(args, 0) }
-        }
-    )* };
-}
-scalar_args!(
-    bool, i32, i64, u32, u64, usize, f32, f64, String, NodeId, Value
-);
-
-impl<T: FromArg> FromArgs for Option<T> {
-    fn read_args(args: &mut dyn Args) -> Result<Self> {
-        Self::read(args, 0)
+/// A single argument consumes the first.
+impl<T: Lend> FromArgs for T {
+    type Lent<'a> = T::Lent<'a>;
+    fn read_args(args: &mut dyn Args) -> Result<T::Lent<'_>> {
+        let held = T::hold(args, 0)?;
+        T::lend(held, args, 0)
     }
 }
 
-/// Tuples map positionally: element `n` reads argument `n`.
+/// Tuples map positionally: element `n` reads argument `n`. Every argument
+/// is read out before any is lent, as a read may move one out.
 macro_rules! tuple_args {
     ($($n:tt $name:ident),+) => {
-        impl<$($name: FromArg),+> FromArgs for ($($name,)+) {
-            fn read_args(args: &mut dyn Args) -> Result<Self> {
-                Ok(($($name::read(args, $n)?,)+))
+        impl<$($name: Lend),+> FromArgs for ($($name,)+) {
+            type Lent<'a> = ($($name::Lent<'a>,)+);
+            #[allow(non_snake_case, reason = "the macro binds the type-parameter idents")]
+            fn read_args(args: &mut dyn Args) -> Result<Self::Lent<'_>> {
+                let ($($name,)+) = ($($name::hold(args, $n)?,)+);
+                let args: &dyn Args = args;
+                Ok(($($name::lend($name, args, $n)?,)+))
             }
         }
         impl<$($name: IntoValue),+> IntoValue for ($($name,)+) {

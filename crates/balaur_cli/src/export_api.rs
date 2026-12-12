@@ -104,18 +104,16 @@ fn install_export_api(m: &mut Module<Engine>) {
     .effect(Effect::Reads);
     m.function(
         words::functions::START,
-        |eng: &Engine, (target, opts): (String, Option<Value>)| {
-            Ok(start(eng, &target, opts.as_ref()))
-        },
+        |eng: &Engine, (target, opts): (&str, Option<Value>)| Ok(start(eng, target, opts.as_ref())),
     )
     .effect(Effect::External);
-    m.function(words::functions::OUTPUT, |eng: &Engine, target: String| {
+    m.function(words::functions::OUTPUT, |eng: &Engine, target: &str| {
         let state = eng.resource::<ExportState>();
         let project = state.borrow().0.project.clone();
-        let config = balaur_export::ExportConfig::load(&project, Some(&target)).unwrap_or_default();
+        let config = balaur_export::ExportConfig::load(&project, Some(target)).unwrap_or_default();
         Ok(Value::Str(
             config
-                .output_for(&project, &target, "")
+                .output_for(&project, target, "")
                 .unwrap_or_else(|| project.clone())
                 .to_string_lossy()
                 .into_owned(),
@@ -128,9 +126,9 @@ fn install_export_api(m: &mut Module<Engine>) {
     .effect(Effect::Reads);
     m.function(
         words::functions::PREVIEW,
-        |eng: &Engine, (path, target): (String, String)| {
+        |eng: &Engine, (path, target): (&str, &str)| {
             let project = eng.resource::<ExportState>().borrow().0.project.clone();
-            Ok(crate::export_shared::preview(&project, &path, &target))
+            Ok(crate::export_shared::preview(&project, path, target))
         },
     )
     .effect(Effect::Reads);

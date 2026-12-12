@@ -492,6 +492,9 @@ The schema gives each property a `type` from the closed set (`float`, `int`,
   zero in. A `map`'s `key` is `"string"` or `"int"`, and the file spells a
   number key `"7"` either way. A `record` is a struct a script reads as its
   own type.
+- A scene node's components go on one at a time, each with its hooks run. A
+  by-hand apply such as `states` patches another of the node's components, so
+  one insert of them all let that patch build on a component not yet attached.
 - Two verbs: `set_component` merges over schema defaults (whole component),
   `components::patch` merges over the component's own `get` (leaves the rest).
   Animation and the inspector need the second: patching `collider3d/radius` with the

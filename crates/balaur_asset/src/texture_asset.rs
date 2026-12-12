@@ -68,7 +68,7 @@ pub fn parse(value: &toml::Value) -> Result<TextureAsset> {
 /// read with.
 #[derive(Clone)]
 pub struct TextureSource {
-    pub path: String,
+    pub path: Rc<str>,
     pub settings: Rc<Resolved>,
 }
 
@@ -93,12 +93,6 @@ fn is_plain_image(reference: &str) -> bool {
 /// # Errors
 /// If the reference names no texture.
 pub fn source(eng: &Engine, reference: &str) -> Result<TextureSource> {
-    if is_plain_image(reference) {
-        return Ok(TextureSource {
-            path: reference.to_string(),
-            settings: import::resolved(eng, reference),
-        });
-    }
     let generation = balaur_core::assets::generation(eng);
     if eng.try_resource::<Sources>().is_none() {
         eng.insert_resource(Sources::default());
@@ -112,16 +106,7 @@ pub fn source(eng: &Engine, reference: &str) -> Result<TextureSource> {
             return Ok(found.clone());
         }
     }
-    let asset = balaur_core::assets::load_typed::<TextureAsset>(eng, reference)?;
-    let mut settings = import::resolved(eng, &asset.source).settings.clone();
-    settings.extend(asset.settings.clone());
-    let found = TextureSource {
-        path: asset.source.clone(),
-        settings: Rc::new(Resolved {
-            stamp: import::stamp(&settings),
-            settings,
-        }),
-    };
+    let found = resolve(eng, reference)?;
     let mut held = cache.borrow_mut();
     if held.generation != generation {
         held.by_reference.clear();
@@ -132,8 +117,30 @@ pub fn source(eng: &Engine, reference: &str) -> Result<TextureSource> {
     Ok(found)
 }
 
+/// A reference resolved afresh; a plain image path needs no asset load.
+fn resolve(eng: &Engine, reference: &str) -> Result<TextureSource> {
+    if is_plain_image(reference) {
+        return Ok(TextureSource {
+            path: Rc::from(reference),
+            settings: import::resolved(eng, reference),
+        });
+    }
+    let asset = balaur_core::assets::load_typed::<TextureAsset>(eng, reference)?;
+    let mut settings = import::resolved(eng, &asset.source).settings.clone();
+    settings.extend(asset.settings.clone());
+    Ok(TextureSource {
+        path: Rc::from(asset.source.as_str()),
+        settings: Rc::new(Resolved {
+            stamp: import::stamp(&settings),
+            settings,
+        }),
+    })
+}
+
 #[cfg(test)]
 mod tests {
+    use std::rc::Rc;
+
     use super::{is_plain_image, parse};
 
     #[test]
@@ -168,5 +175,25 @@ mod tests {
         );
         assert!(is_plain_image("art/hero.png"));
         assert!(!is_plain_image("#crisp") && !is_plain_image("textures/hero.toml"));
+    }
+
+    #[test]
+    fn every_draw_of_an_image_shares_one_path_until_an_asset_is_saved() {
+        let app = balaur_core::App::new(balaur_core::AppConfig::bare(".")).unwrap();
+        let eng = &app.engine;
+        let first = super::source(eng, "art/hero.png").unwrap();
+        let again = super::source(eng, "art/hero.png").unwrap();
+        assert_eq!(&*again.path, "art/hero.png");
+        assert!(
+            Rc::ptr_eq(&first.path, &again.path),
+            "a draw built its own path"
+        );
+        balaur_core::assets::invalidate(eng);
+        let after = super::source(eng, "art/hero.png").unwrap();
+        assert_eq!(&*after.path, "art/hero.png");
+        assert!(
+            !Rc::ptr_eq(&first.path, &after.path),
+            "a save kept the old resolve"
+        );
     }
 }

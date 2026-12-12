@@ -165,9 +165,9 @@ pub fn install(m: &mut Module<Engine>) {
         Ok(Value::Str(Store::of(eng).name().into()))
     })
     .effect(Effect::Reads);
-    m.function(SET, |eng: &Engine, (key, value): (String, String)| {
-        let place = place(eng, &key)?;
-        let kept = Store::of(eng).set(&place, &value);
+    m.function(SET, |eng: &Engine, (key, value): (&str, &str)| {
+        let place = place(eng, key)?;
+        let kept = Store::of(eng).set(&place, value);
         Ok(Value::Bool(match kept {
             Ok(()) => true,
             Err(err) => {
@@ -177,8 +177,8 @@ pub fn install(m: &mut Module<Engine>) {
         }))
     })
     .effect(Effect::External);
-    m.function(GET, |eng: &Engine, key: String| {
-        let place = place(eng, &key)?;
+    m.function(GET, |eng: &Engine, key: &str| {
+        let place = place(eng, key)?;
         let held = Store::of(eng).get(&place);
         Ok(match held {
             Ok(held) => held.map_or(Value::Nil, Value::Str),
@@ -189,8 +189,8 @@ pub fn install(m: &mut Module<Engine>) {
         })
     })
     .effect(Effect::External);
-    m.function(REMOVE, |eng: &Engine, key: String| {
-        let place = place(eng, &key)?;
+    m.function(REMOVE, |eng: &Engine, key: &str| {
+        let place = place(eng, key)?;
         let removed = Store::of(eng).remove(&place);
         Ok(Value::Bool(removed.unwrap_or_else(|err| {
             tracing::warn!("secrets: removing {key}: {err:#}");

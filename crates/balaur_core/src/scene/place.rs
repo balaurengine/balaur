@@ -2,6 +2,7 @@
 //! the root down, the whole tree or only what changed since the last pass.
 
 use std::cell::RefCell;
+use std::sync::Arc;
 
 use glamx::Vec4;
 use hecs::{Entity, World};
@@ -35,7 +36,6 @@ pub fn propagate_transforms_at(world: &mut World, root: Entity, alpha: f32) {
         placement.blended = alpha < 1.0;
         placement.passes += 1;
         placement.everything = true;
-        placement.placed.clear();
     }
     let start = (
         root,
@@ -63,7 +63,9 @@ pub struct Placement {
     passes: u64,
     /// What the last pass placed: every node, or `placed`.
     everything: bool,
-    placed: Vec<Entity>,
+    /// Shared with the readers of the pass; its buffer is reused once they
+    /// have all let it go. `Arc` because a component is `Send`.
+    placed: Option<Arc<Vec<Entity>>>,
 }
 
 /// Hand `node` to the next pass, through the root above `from`.
@@ -133,14 +135,17 @@ pub fn sync_globals(eng: &Engine, alpha: f32) {
     let tops = topmost(&world, root, &dirty);
     let mut placed = world
         .get::<&mut Placement>(root)
-        .map(|mut placement| std::mem::take(&mut placement.placed))
+        .ok()
+        .and_then(|mut placement| placement.placed.take())
+        .filter(|held| Arc::strong_count(held) == 1)
         .unwrap_or_default();
-    placed.clear();
-    place_subtrees(&mut world, root, &tops, alpha, &mut placed);
+    let nodes = Arc::make_mut(&mut placed);
+    nodes.clear();
+    place_subtrees(&mut world, root, &tops, alpha, nodes);
     if let Ok(mut placement) = world.get::<&mut Placement>(root) {
         placement.passes += 1;
         placement.everything = false;
-        placement.placed = placed;
+        placement.placed = Some(placed);
     }
 }
 
@@ -271,15 +276,16 @@ fn place_one(
 
 /// What the scene syncs placed after pass `seen`, with the passes so far:
 /// `None` for every node, which a pass in between or a whole walk means.
+/// The nodes are the pass's own list, shared rather than copied.
 #[must_use]
-pub fn placed_since(world: &World, root: Entity, seen: u64) -> (u64, Option<Vec<Entity>>) {
+pub fn placed_since(world: &World, root: Entity, seen: u64) -> (u64, Option<Arc<Vec<Entity>>>) {
     let Ok(placement) = world.get::<&Placement>(root) else {
         return (seen.wrapping_add(1), None);
     };
     let passes = placement.passes;
     let placed = match passes.wrapping_sub(seen) {
-        0 => Some(Vec::new()),
-        1 if !placement.everything => Some(placement.placed.clone()),
+        0 => Some(Arc::default()),
+        1 if !placement.everything => Some(placement.placed.clone().unwrap_or_default()),
         _ => None,
     };
     (passes, placed)

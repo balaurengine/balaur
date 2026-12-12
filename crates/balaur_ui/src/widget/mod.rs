@@ -29,6 +29,7 @@ pub(crate) mod kinds;
 pub(crate) mod layer;
 pub(crate) mod marks;
 pub(crate) mod measure;
+pub(crate) mod measured;
 pub(crate) mod natural;
 pub(crate) mod node;
 pub(crate) mod numbers;
@@ -38,6 +39,7 @@ pub(crate) mod picture;
 pub(crate) mod pin;
 pub(crate) mod popups;
 pub(crate) mod properties;
+pub(crate) mod rects;
 pub(crate) mod rows;
 #[cfg(test)]
 mod rows_tests;

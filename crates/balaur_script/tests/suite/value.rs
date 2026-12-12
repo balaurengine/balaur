@@ -246,3 +246,87 @@ fn an_argument_the_backend_lends_is_read_without_moving_it_out() {
     let pair = Pair::read(&mut args, 0).unwrap();
     assert_eq!((pair.0, pair.1), (2, 5));
 }
+
+fn called(
+    module: &str,
+    name: &str,
+    declared: &balaur_script::Declared<()>,
+    args: &[Value],
+) -> anyhow::Result<Value> {
+    let Some(balaur_script::Call::Typed(func)) = &declared.modules[module][name].call else {
+        panic!("{name} is a typed binding");
+    };
+    func(&(), &mut balaur_script::Values(args))
+}
+
+#[test]
+fn a_str_parameter_reads_the_scripts_text_empty_and_non_ascii_too() {
+    let declared: std::rc::Rc<std::cell::RefCell<balaur_script::Declared<()>>> =
+        std::rc::Rc::default();
+    let mut m = Module::new("text", declared.clone());
+    m.function("tag", |(): &(), (text, n): (&str, i64)| {
+        Ok(format!("{text}#{n}:{}", text.chars().count()))
+    });
+    let declared = declared.borrow();
+    for (text, said) in [("", "#1:0"), ("ţară ✓", "ţară ✓#1:6")] {
+        let args = [Value::text(text), Value::Int(1)];
+        assert_eq!(
+            called("text", "tag", &declared, &args).unwrap(),
+            Value::text(said)
+        );
+    }
+    let err = called("text", "tag", &declared, &[Value::Int(1), Value::Int(1)]).unwrap_err();
+    assert!(
+        err.to_string().contains("expected string, got int"),
+        "{err}"
+    );
+}
+
+#[test]
+fn an_optional_str_parameter_is_none_for_nil_and_the_text_otherwise() {
+    let declared: std::rc::Rc<std::cell::RefCell<balaur_script::Declared<()>>> =
+        std::rc::Rc::default();
+    let mut m = Module::new("text", declared.clone());
+    m.function("or_bot", |(): &(), name: Option<&str>| {
+        Ok(name.unwrap_or("Bot").len())
+    });
+    let declared = declared.borrow();
+    assert_eq!(
+        called("text", "or_bot", &declared, &[]).unwrap(),
+        Value::Int(3)
+    );
+    assert_eq!(
+        called("text", "or_bot", &declared, &[Value::Nil]).unwrap(),
+        Value::Int(3)
+    );
+    assert_eq!(
+        called("text", "or_bot", &declared, &[Value::text("ăî")]).unwrap(),
+        Value::Int(4)
+    );
+}
+
+// A string the backend lends is read in place, and the arguments after it
+// are still read: every argument is read out before any is lent.
+#[test]
+fn a_lent_str_leaves_the_arguments_after_it_readable() {
+    struct Mixed(Option<Value>);
+    impl Args for Mixed {
+        fn len(&self) -> usize {
+            2
+        }
+        fn text(&self, index: usize) -> Option<&str> {
+            (index == 0).then_some("ţară")
+        }
+        fn is_nil(&self, _: usize) -> bool {
+            false
+        }
+        fn value(&mut self, index: usize) -> Value {
+            assert_eq!(index, 1, "the string was built as a value");
+            self.0.take().expect("argument 1 was read twice")
+        }
+    }
+    let list = Value::List(vec![Value::Int(1)]);
+    let mut args = Mixed(Some(list.clone()));
+    let (text, rest) = <(&str, Value)>::read_args(&mut args).unwrap();
+    assert_eq!((text, rest), ("ţară", list));
+}

@@ -56,8 +56,8 @@ struct Race {
 
 /// Where an answer to a token goes.
 pub enum Settled {
-    /// To whatever awaits the token itself.
-    Plain,
+    /// To whatever awaits the token itself, with the answer.
+    Plain(balaur_script::Value),
     /// To the race's token, with what it is woken by.
     Into(u64, balaur_script::Value),
     /// Nowhere: its race was already decided.
@@ -124,9 +124,9 @@ pub fn watched_by(eng: &Engine, awaited: u64) -> Option<u64> {
 
 /// Where the answer `payload` to `token` goes: a race it decides is over, and
 /// the loser's timer or answer is let go of.
-pub fn settle(eng: &Engine, token: u64, payload: &balaur_script::Value) -> Settled {
+pub fn settle(eng: &Engine, token: u64, payload: balaur_script::Value) -> Settled {
     let Some(timers) = eng.try_resource::<Timers>() else {
-        return Settled::Plain;
+        return Settled::Plain(payload);
     };
     let mut timers = timers.borrow_mut();
     if let Some(at) = timers.lost.iter().position(|lost| *lost == token) {
@@ -138,12 +138,12 @@ pub fn settle(eng: &Engine, token: u64, payload: &balaur_script::Value) -> Settl
         .iter()
         .position(|race| race.watched == token || race.deadline == token)
     else {
-        return Settled::Plain;
+        return Settled::Plain(payload);
     };
     let race = timers.races.remove(at);
     if race.watched == token {
         timers.frames.retain(|(timer, _)| *timer != race.deadline);
-        return Settled::Into(race.awaited, payload.clone());
+        return Settled::Into(race.awaited, payload);
     }
     timers.lost.push(race.watched);
     Settled::Into(
@@ -191,8 +191,8 @@ pub(crate) fn step_timers_system(eng: &Engine, _: f32) {
     // `always` subtree never gets its answer.
     let results = std::mem::take(&mut eng.resource::<Timers>().borrow_mut().results);
     if let Some(host) = eng.script_host() {
-        for (token, payload) in &results {
-            host.wake(*token, payload);
+        for (token, payload) in results {
+            host.wake(token, payload);
         }
     }
     // A wait counts simulation time, and a paused game takes none. Every wait
@@ -215,7 +215,7 @@ pub(crate) fn step_timers_system(eng: &Engine, _: f32) {
     };
     if let Some(host) = eng.script_host() {
         for token in due {
-            host.wake(token, &balaur_script::Value::Nil);
+            host.wake(token, balaur_script::Value::Nil);
         }
     }
 }

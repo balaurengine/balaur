@@ -56,8 +56,8 @@ pub fn install_animation_api(m: &mut Module<Engine>) {
             "The curve `name` spells at `t`, from 0 to 1: what a tween's `ease` does to its progress, for a number a script moves itself. A name is an `EASE_*` constant or CSS's `cubic-bezier(x1, y1, x2, y2)`, solved as a browser solves it.",
         ),
     ]);
-    m.function(EASE, |_: &Engine, (name, t): (String, f32)| {
-        Ok(Easing::parse(&name)?.apply(t))
+    m.function(EASE, |_: &Engine, (name, t): (&str, f32)| {
+        Ok(Easing::parse(name)?.apply(t))
     })
     .effect(Effect::Reads);
     m.function(EASE_NAMES, |_: &Engine, (): ()| {
@@ -96,19 +96,19 @@ fn install_machine_api(m: &mut Module<Engine>) {
     )]);
     m.function(
         crate::vocabulary::words::TRAVEL,
-        |eng: &Engine, (node, to): (NodeId, String)| {
-            crate::machine::travel(eng, entity_of(node)?, &to)
+        |eng: &Engine, (node, to): (NodeId, &str)| {
+            crate::machine::travel(eng, entity_of(node)?, to)
         },
     )
     .effect(Effect::Changes);
-    m.function(JUMP, |eng: &Engine, (node, to): (NodeId, String)| {
-        crate::machine::jump(eng, entity_of(node)?, &to)
+    m.function(JUMP, |eng: &Engine, (node, to): (NodeId, &str)| {
+        crate::machine::jump(eng, entity_of(node)?, to)
     })
     .effect(Effect::Changes);
     m.function(
         SET_CONDITION,
-        |eng: &Engine, (node, name, on): (NodeId, String, bool)| {
-            crate::machine::set_condition(eng, entity_of(node)?, &name, on)
+        |eng: &Engine, (node, name, on): (NodeId, &str, bool)| {
+            crate::machine::set_condition(eng, entity_of(node)?, name, on)
         },
     )
     .effect(Effect::Changes);
@@ -164,7 +164,7 @@ fn install_transport_api(m: &mut Module<Engine>) {
     ]);
     m.function(
         PLAY,
-        |eng: &Engine, (node, name, opts): (NodeId, String, Option<Value>)| {
+        |eng: &Engine, (node, name, opts): (NodeId, &str, Option<Value>)| {
             let entity = entity_of(node)?;
             if let Some(scale) = option(opts.as_ref(), k::SPEED_SCALE).and_then(number) {
                 player::set_speed_scale(eng, entity, scale);
@@ -185,14 +185,14 @@ fn install_transport_api(m: &mut Module<Engine>) {
                 Some(Value::Str(name)) => Easing::parse(name)?,
                 _ => Easing::LINEAR,
             };
-            player::play_blended(eng, entity, &name, blend_time, ease, from_start)
+            player::play_blended(eng, entity, name, blend_time, ease, from_start)
         },
     )
     .effect(Effect::Changes);
     // Plays once the current clip ends. A looping clip never ends, so a queue
     // behind one never drains.
-    m.function(QUEUE, |eng: &Engine, (node, name): (NodeId, String)| {
-        player::queue(eng, entity_of(node)?, &name);
+    m.function(QUEUE, |eng: &Engine, (node, name): (NodeId, &str)| {
+        player::queue(eng, entity_of(node)?, name);
         Ok(())
     })
     .effect(Effect::Changes);
@@ -216,8 +216,8 @@ fn install_transport_api(m: &mut Module<Engine>) {
     // scene file writes inline, and cached by its content like one.
     m.function(
         ADD_CLIP,
-        |eng: &Engine, (node, name, body): (NodeId, String, Value)| {
-            player::add_clip(eng, entity_of(node)?, &name, &node_api::to_toml(&body)?)
+        |eng: &Engine, (node, name, body): (NodeId, &str, Value)| {
+            player::add_clip(eng, entity_of(node)?, name, &node_api::to_toml(&body)?)
         },
     )
     .effect(Effect::Changes);

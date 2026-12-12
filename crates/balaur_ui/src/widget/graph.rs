@@ -320,7 +320,7 @@ impl SnarlViewer<usize> for Viewer<'_, '_> {
         );
         let held = std::mem::replace(&mut self.at.rects, solved);
         crate::widget::kinds::place_child(ui, self.at, child, rect, rect.size());
-        self.at.rects = held;
+        crate::widget::rects::restore(&mut self.at.rects, held);
     }
 
     /// A click on a child picks it and a second opens it; the drag beneath

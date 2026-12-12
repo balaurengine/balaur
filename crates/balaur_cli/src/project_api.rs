@@ -237,15 +237,15 @@ fn install_font_verbs(m: &mut Module<Engine>) {
     // disk is what `fs`'s roots are there to stop.
     m.function(
         COPY_SYSTEM_FONT,
-        |eng: &Engine, (path, to): (String, String)| {
+        |eng: &Engine, (path, to): (&str, &str)| {
             let installed = balaur_text::fonts::installed_faces()
                 .into_iter()
                 .any(|face| face.path == std::path::Path::new(&path));
             if !installed {
                 return Ok(false);
             }
-            let to = balaur::file_api::resolve(eng, &to)?;
-            let bytes = std::fs::read(&path)?; // os files: an installed face, checked above
+            let to = balaur::file_api::resolve(eng, to)?;
+            let bytes = std::fs::read(path)?; // os files: an installed face, checked above
             balaur_core::files::backend(eng).write(&to, &bytes)?;
             Ok(true)
         },
@@ -256,20 +256,17 @@ fn install_font_verbs(m: &mut Module<Engine>) {
 fn install_project_verbs(m: &mut Module<Engine>) {
     m.function(RECENT, |eng: &Engine, ()| Ok(Value::List(recent_rows(eng))))
         .effect(Effect::Reads);
-    m.function(
-        CREATE,
-        |eng: &Engine, (path, template): (String, String)| {
-            let home = home_of(eng);
-            Ok(create(&home, Path::new(&path), &template))
-        },
-    )
+    m.function(CREATE, |eng: &Engine, (path, template): (&str, &str)| {
+        let home = home_of(eng);
+        Ok(create(&home, Path::new(&path), template))
+    })
     .effect(Effect::External);
-    m.function(OPEN, |eng: &Engine, path: String| {
+    m.function(OPEN, |eng: &Engine, path: &str| {
         let home = home_of(eng);
         Ok(open(eng, &home, Path::new(&path)))
     })
     .effect(Effect::External);
-    m.function(OPEN_BESIDE, |eng: &Engine, path: String| {
+    m.function(OPEN_BESIDE, |eng: &Engine, path: &str| {
         let path = Path::new(&path);
         let error = if path.join("project.toml").is_file() {
             relaunch(eng, path).err().map(|e| format!("{e:#}"))
@@ -283,7 +280,7 @@ fn install_project_verbs(m: &mut Module<Engine>) {
         ))
     })
     .effect(Effect::External);
-    m.function(FORGET, |eng: &Engine, path: String| {
+    m.function(FORGET, |eng: &Engine, path: &str| {
         forget(eng, Path::new(&path));
         Ok(Value::Nil)
     })
@@ -295,12 +292,12 @@ fn install_project_verbs(m: &mut Module<Engine>) {
         }))
     })
     .effect(Effect::External);
-    m.function(COPY, |eng: &Engine, (from, into): (String, String)| {
+    m.function(COPY, |eng: &Engine, (from, into): (&str, &str)| {
         let home = home_of(eng);
-        Ok(copy(eng, &home, &from, Path::new(&into)))
+        Ok(copy(eng, &home, from, Path::new(&into)))
     })
     .effect(Effect::External);
-    m.function(EXISTS, |_: &Engine, path: String| {
+    m.function(EXISTS, |_: &Engine, path: &str| {
         Ok(Value::Bool(Path::new(&path).exists()))
     })
     .effect(Effect::Reads);
@@ -323,9 +320,9 @@ fn install_project_verbs(m: &mut Module<Engine>) {
     .effect(Effect::Reads);
     // A name, never a path: the directory stays under the user data base
     // whatever a script passes.
-    m.function(USE_DATA, |eng: &Engine, name: Option<String>| {
+    m.function(USE_DATA, |eng: &Engine, name: Option<&str>| {
         let home = name.filter(|name| !name.is_empty()).map(|name| {
-            let dir = balaur::engine_api::user_data_dir_named(eng, &name);
+            let dir = balaur::engine_api::user_data_dir_named(eng, name);
             balaur::file_api::add_root(eng, &dir);
             dir
         });

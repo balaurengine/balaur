@@ -244,18 +244,18 @@ fn install_import_api(m: &mut Module<Engine>) {
             "Stop the imports in flight at the end of the file each is writing. What they had written stays where it landed; each reports `cancelled` with the count it reached.",
         ),
     ]);
-    m.function(HANDLES, |_: &Engine, path: String| {
+    m.function(HANDLES, |_: &Engine, path: &str| {
         Ok(Value::Bool(handles(Path::new(&path))))
     })
     .effect(Effect::Reads);
-    m.function(words::functions::FILE, |eng: &Engine, path: String| {
+    m.function(words::functions::FILE, |eng: &Engine, path: &str| {
         let project = eng.resource::<ImportState>().borrow().core.project.clone();
         Ok(import(Path::new(&path), &project))
     })
     .effect(Effect::External);
     m.function(
         words::functions::START,
-        |eng: &Engine, (path, project): (String, Option<String>)| {
+        |eng: &Engine, (path, project): (&str, Option<&str>)| {
             Ok(Value::Bool(start(
                 eng,
                 Path::new(&path),

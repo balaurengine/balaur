@@ -152,7 +152,7 @@ pub fn wake_all(eng: &Engine, finished: Vec<(u64, Value)>) {
         return;
     };
     for (token, value) in finished {
-        host.wake(token, &value);
+        host.wake(token, value);
     }
 }
 

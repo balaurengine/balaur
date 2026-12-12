@@ -344,8 +344,8 @@ fn install_screenshot_api(m: &mut Module<Engine>) {
             "Render the 3D scene once more as `render.AOV_DEPTH` (nearest brightest), `AOV_NORMALS` (world space), `AOV_CAMERA_NORMALS` or `AOV_SEGMENTATION` (a colour per object) and save it as a PNG, announcing it as `screenshot` does. A read-back of the GPU, as `screenshot` is.",
         ),
     ]);
-    m.function(SCREENSHOT, |eng: &Engine, path: String| {
-        let full = resolve_project_path(eng, &path);
+    m.function(SCREENSHOT, |eng: &Engine, path: &str| {
+        let full = resolve_project_path(eng, path);
         eng.insert_resource(ScreenshotRequest {
             path: full,
             // The next rendered frame. No delay parameter on purpose: a
@@ -356,9 +356,9 @@ fn install_screenshot_api(m: &mut Module<Engine>) {
         Ok(())
     })
     .effect(Effect::External);
-    m.function(SNAP_AOV, |eng: &Engine, (kind, path): (String, String)| {
+    m.function(SNAP_AOV, |eng: &Engine, (kind, path): (&str, &str)| {
         use crate::vocabulary::words;
-        let aov = match kind.as_str() {
+        let aov = match kind {
             words::AOV_DEPTH => crate::Aov::Depth,
             words::AOV_NORMALS => crate::Aov::Normals,
             words::AOV_CAMERA_NORMALS => crate::Aov::CameraNormals,
@@ -369,7 +369,7 @@ fn install_screenshot_api(m: &mut Module<Engine>) {
             ),
         };
         eng.insert_resource(ScreenshotRequest {
-            path: resolve_project_path(eng, &path),
+            path: resolve_project_path(eng, path),
             after_frame: 0,
             aov: Some(aov),
         });
@@ -443,8 +443,8 @@ fn install_window_api(m: &mut Module<Engine>) {
     .effect(Effect::External);
     // No readers by design (N8): `WindowConfig` already holds what a backend
     // last applied.
-    m.function(SET_WINDOW_MODE, |eng: &Engine, mode: String| {
-        let Some(mode) = balaur_core::project::WindowMode::parse(&mode) else {
+    m.function(SET_WINDOW_MODE, |eng: &Engine, mode: &str| {
+        let Some(mode) = balaur_core::project::WindowMode::parse(mode) else {
             anyhow::bail!("no window mode '{mode}': windowed, maximized, fullscreen or exclusive");
         };
         let config = eng.resource::<WindowConfig>();
@@ -728,9 +728,9 @@ fn install_text_api(m: &mut Module<Engine>) {
     .effect(Effect::Draws);
     m.function(
         TEXT_SIZE,
-        |eng: &Engine, (text, opts): (String, Option<Value>)| {
+        |eng: &Engine, (text, opts): (&str, Option<Value>)| {
             let style = crate::world_text::style_of(opts)?;
-            let [w, h] = crate::world_text::measure(eng, &text, &style)?;
+            let [w, h] = crate::world_text::measure(eng, text, &style)?;
             Ok((w, h))
         },
     )
@@ -881,20 +881,20 @@ pub(crate) fn install_texture_api(m: &mut Module<Engine>) {
         "{ threshold: float?, tolerance: float?, pixels_per_unit: float?, holes: bool? }",
         "How `trace_texture` reads an image: the alpha counted as opaque, the pixels of detail dropped, the pixels in a world unit, and whether every loop is kept.",
     )]);
-    m.function(TEXTURE_SIZE, |eng: &Engine, path: String| {
-        let (width, height) = crate::texture::size_of(eng, &path)?;
+    m.function(TEXTURE_SIZE, |eng: &Engine, path: &str| {
+        let (width, height) = crate::texture::size_of(eng, path)?;
         Ok(Value::Vec2([width as f32, height as f32]))
     })
     .effect(Effect::Reads);
-    m.function(TEXTURE_PIXELS_PER_UNIT, |eng: &Engine, path: String| {
-        Ok(crate::texture::pixels_per_unit(eng, &path))
+    m.function(TEXTURE_PIXELS_PER_UNIT, |eng: &Engine, path: &str| {
+        Ok(crate::texture::pixels_per_unit(eng, path))
     })
     .effect(Effect::Reads);
     m.function(
         TRACE_TEXTURE,
-        |eng: &Engine, (path, opts): (String, Option<Value>)| {
+        |eng: &Engine, (path, opts): (&str, Option<Value>)| {
             let opts = TraceOpts::of(opts.as_ref());
-            let source = balaur_asset::texture_asset::source(eng, &path)?;
+            let source = balaur_asset::texture_asset::source(eng, path)?;
             let bytes = eng
                 .resource::<balaur_core::project::ProjectFiles>()
                 .borrow()
@@ -906,7 +906,7 @@ pub(crate) fn install_texture_api(m: &mut Module<Engine>) {
             let (w, h) = (image.width() as usize, image.height() as usize);
             // The file may be a smaller copy of what was drawn; the outline is
             // in the pixels the artist counted, like a sprite over it.
-            let (dw, dh) = crate::texture::size_of(eng, &path)
+            let (dw, dh) = crate::texture::size_of(eng, path)
                 .map_or((w as f32, h as f32), |(a, b)| (a as f32, b as f32));
             let (sx, sy) = (dw / w.max(1) as f32, dh / h.max(1) as f32);
             let cut = opts.threshold * 255.0;
@@ -1103,11 +1103,11 @@ fn install_file_reads(m: &mut Module<Engine>) {
         ("ModelScene", "{ scene: string, clips: string?, documents: [ModelDocument] }", "A model's scene as an import writes it, its clip library, nil for a file with no animations, and the text files written beside them."),
         ("ModelDocument", "{ path: string, text: string }", "A text file an import writes, at its project-relative path."),
     ]);
-    m.function(MODEL_INFO, |eng: &Engine, path: String| {
+    m.function(MODEL_INFO, |eng: &Engine, path: &str| {
         let Ok(bytes) = eng
             .resource::<balaur_core::project::ProjectFiles>()
             .borrow()
-            .read(&path)
+            .read(path)
         else {
             return Ok(Value::Nil);
         };
@@ -1157,11 +1157,11 @@ fn install_file_reads(m: &mut Module<Engine>) {
     .effect(Effect::Reads);
     m.function(
         TEXTURE_PIXEL,
-        |eng: &Engine, (path, x, y): (String, i64, i64)| texture_pixel(eng, &path, x, y),
+        |eng: &Engine, (path, x, y): (&str, i64, i64)| texture_pixel(eng, path, x, y),
     )
     .effect(Effect::Reads);
-    m.function(MODEL_SCENE, |eng: &Engine, path: String| {
-        model_scene(eng, &path)
+    m.function(MODEL_SCENE, |eng: &Engine, path: &str| {
+        model_scene(eng, path)
     })
     .effect(Effect::Reads);
 }

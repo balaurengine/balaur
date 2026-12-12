@@ -117,17 +117,17 @@ fn install_export_api(m: &mut Module<Engine>) {
     .effect(Effect::Reads);
     m.function(
         words::functions::START,
-        |eng: &Engine, (target, opts): (String, Option<Value>)| {
+        |eng: &Engine, (target, opts): (&str, Option<Value>)| {
             let _ = opts;
-            Ok(start(eng, &target))
+            Ok(start(eng, target))
         },
     )
     .effect(Effect::External);
-    m.function(words::functions::OUTPUT, |eng: &Engine, target: String| {
+    m.function(words::functions::OUTPUT, |eng: &Engine, target: &str| {
         let state = eng.resource::<ExportState>();
         let project = state.borrow().core.project.clone();
         let name = name_of(&project);
-        Ok(Value::Str(match target.as_str() {
+        Ok(Value::Str(match target {
             words::targets::WEB => format!("{name}-web.zip"),
             _ => format!("{name}.bpak"),
         }))
@@ -139,9 +139,9 @@ fn install_export_api(m: &mut Module<Engine>) {
     .effect(Effect::Reads);
     m.function(
         words::functions::PREVIEW,
-        |eng: &Engine, (path, target): (String, String)| {
+        |eng: &Engine, (path, target): (&str, &str)| {
             let project = eng.resource::<ExportState>().borrow().core.project.clone();
-            Ok(crate::export_shared::preview(&project, &path, &target))
+            Ok(crate::export_shared::preview(&project, path, target))
         },
     )
     .effect(Effect::Reads);

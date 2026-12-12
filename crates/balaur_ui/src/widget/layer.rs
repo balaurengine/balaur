@@ -95,6 +95,7 @@ pub(crate) fn draw(eng: &Engine, ctx: &egui::Context) {
         fresh,
         touched,
     } = begin(eng, stamp);
+    crate::widget::measured::begin_pass(eng, ctx, (&placed, fresh), &touched);
     // Nothing to draw and nothing to focus: a scene with no widgets pays for
     // the resource lookup and no more, and a reader hears an empty window.
     if placed.is_empty() {
@@ -141,7 +142,7 @@ pub(crate) fn draw(eng: &Engine, ctx: &egui::Context) {
         cover: crate::widget::cover::Cover::window(&facts),
         facts,
         edits: turned.into_iter().collect(),
-        rects: crate::widget::taffy::Rects::default(),
+        rects: crate::widget::rects::take(),
         fresh,
         touched: Written::new(touched),
         // An `accept` is a click by another name: same `clicked`, same
@@ -173,6 +174,7 @@ pub(crate) fn draw(eng: &Engine, ctx: &egui::Context) {
         std::mem::take(&mut painting.hits),
         std::mem::take(&mut painting.root_layers),
     );
+    crate::widget::rects::give_back(std::mem::take(&mut painting.rects));
     // Dropped before the arena moves: `Painting` borrows it for the draw.
     drop(painting);
     keep(placed, roots, index_of, stamp);
@@ -276,7 +278,8 @@ fn draw_root(
         assigned = measured(eng, ctx, painting, root, area, assigned);
     }
     painting.assigned = assigned;
-    painting.rects = place_root(eng, ctx, painting, root, area, (pos, align, assigned));
+    let solved = place_root(eng, ctx, painting, root, area, (pos, align, assigned));
+    crate::widget::rects::restore(&mut painting.rects, solved);
     // A box of known size is placed by its corner: egui's pivot works from
     // last frame's size, and with none it opens at its default and keeps it.
     let (pos, align) = if assigned == egui::Vec2::ZERO {
@@ -417,7 +420,7 @@ fn place_root(
         &probe,
         &theme,
     ) {
-        rects = crate::widget::taffy::solve(
+        let again = crate::widget::taffy::solve(
             eng,
             painting.arena,
             root,
@@ -427,6 +430,7 @@ fn place_root(
             false,
             &[],
         );
+        crate::widget::rects::restore(&mut rects, again);
         placed_at(&mut rects);
     }
     rects
@@ -468,6 +472,7 @@ fn measured(
         &touched,
     );
     let size = rects.get(&root).map_or(egui::Vec2::ZERO, egui::Rect::size);
+    crate::widget::rects::give_back(rects);
     vec2(
         if assigned.x > 0.0 { assigned.x } else { size.x },
         if assigned.y > 0.0 { assigned.y } else { size.y },

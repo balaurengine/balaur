@@ -384,7 +384,7 @@ impl ScriptHost<Engine> for BsHost {
         self.tell(method, args, |_| true);
     }
 
-    fn wake(&self, token: u64, payload: &Value) {
+    fn wake(&self, token: u64, payload: Value) {
         self.deliver(token, payload);
     }
 

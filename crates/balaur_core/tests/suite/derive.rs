@@ -352,3 +352,105 @@ fn a_write_by_its_place_is_stamped_and_kept() {
     assert_eq!(kept.len(), 1);
     assert!(format!("{:?}", kept[0]).contains("notches"), "{kept:?}");
 }
+
+/// A knob whose hook keeps what each write said it wrote.
+#[derive(Debug, Component)]
+#[component(name = "knob", after_write = heard_written)]
+struct Knob {
+    #[property(default = 0.0)]
+    turn: f32,
+    #[property(default = 1)]
+    clicks: i64,
+    #[property(default = "plain")]
+    face: String,
+    nudge: [f32; 2],
+}
+
+thread_local! {
+    static HEARD: std::cell::RefCell<Vec<Written>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the shape a component's `after_write` hook is registered as"
+)]
+fn heard_written(_: &balaur_core::Engine, _: hecs::Entity, written: Written) -> Result<()> {
+    HEARD.with(|heard| heard.borrow_mut().push(written));
+    Ok(())
+}
+
+fn last_heard() -> Option<Written> {
+    HEARD.with(|heard| heard.borrow().last().copied())
+}
+
+#[test]
+fn a_write_of_two_keys_names_both_and_leaves_the_rest() {
+    let mut app = App::new(AppConfig::bare(".")).unwrap();
+    app.add_component::<Knob>();
+    let root = app.engine.root();
+    let e = balaur_core::scene::spawn_node(&mut app.engine.world_mut(), "K", root);
+    components::add(&app.engine, e, "knob", None).unwrap();
+
+    let two: toml::Value = toml::from_str("turn = 0.5\nface = \"ridged\"").unwrap();
+    components::patch(&app.engine, e, "knob", &two).unwrap();
+    let Some(Written::Properties(indexes)) = last_heard() else {
+        panic!("a two-key write said {:?}", last_heard());
+    };
+    let names: Vec<&str> = indexes.iter().map(|index| Knob::NAMES[index]).collect();
+    assert_eq!(names, ["turn", "face"]);
+    let table = components::get(&app.engine, e, "knob").unwrap();
+    assert_eq!(table["turn"].as_float(), Some(0.5));
+    assert_eq!(table["face"].as_str(), Some("ridged"));
+    assert_eq!(
+        table["clicks"].as_integer(),
+        Some(1),
+        "an unwritten key moved"
+    );
+
+    let one: toml::Value = toml::from_str("clicks = 4").unwrap();
+    components::patch(&app.engine, e, "knob", &one).unwrap();
+    assert_eq!(
+        last_heard(),
+        Some(Written::Property(
+            Knob::NAMES.iter().position(|n| *n == "clicks").unwrap()
+        ))
+    );
+}
+
+#[test]
+fn a_patch_of_the_vector_a_node_holds_writes_nothing() {
+    let mut app = App::new(AppConfig::bare(".")).unwrap();
+    app.add_component::<Knob>();
+    let root = app.engine.root();
+    let e = balaur_core::scene::spawn_node(&mut app.engine.world_mut(), "K", root);
+    components::add(&app.engine, e, "knob", None).unwrap();
+    let heard = || HEARD.with(|heard| heard.borrow().len());
+
+    // 0.1 is no f32, so this is the vector as it reads back widened.
+    let same: toml::Value = toml::from_str("nudge = [0.1, 0.2]").unwrap();
+    components::patch(&app.engine, e, "knob", &same).unwrap();
+    let once = heard();
+    components::patch(&app.engine, e, "knob", &same).unwrap();
+    components::patch(&app.engine, e, "knob", &same).unwrap();
+    assert_eq!(
+        heard(),
+        once,
+        "a repeat of what the node held was written again"
+    );
+
+    let moved: toml::Value = toml::from_str("nudge = [0.1, 0.3]").unwrap();
+    components::patch(&app.engine, e, "knob", &moved).unwrap();
+    assert_eq!(heard(), once + 1, "a vector that moved was not written");
+}
+
+#[test]
+fn indexes_past_the_last_bit_are_a_whole_write() {
+    use balaur_core::components::derived::Indexes;
+    assert_eq!(Indexes::written([3]), Written::Property(3));
+    assert_eq!(Indexes::written([]), Written::Whole);
+    assert_eq!(Indexes::written([1, Indexes::MAX]), Written::Whole);
+    let Written::Properties(both) = Indexes::written([Indexes::MAX - 1, 0]) else {
+        panic!("two indexes are properties");
+    };
+    assert_eq!(both.iter().collect::<Vec<_>>(), [0, Indexes::MAX - 1]);
+}

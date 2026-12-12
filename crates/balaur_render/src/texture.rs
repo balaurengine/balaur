@@ -262,7 +262,7 @@ mod windowed {
         // Built on the miss rather than on every attach, which is also what
         // keeps the two warnings in `sampling` to one a texture.
         let (asked, alpha) = plan.sampling();
-        match balaur_asset::pixels::decode(&bytes, &plan.settings, alpha) {
+        match balaur_asset::pixels::decode(&bytes, &plan.settings.settings, alpha) {
             Ok(pixels) => Some(plan.upload(pixels, asked)),
             Err(why) => {
                 tracing::error!("decoding the image {}: {why}", plan.path);
@@ -275,15 +275,15 @@ mod windowed {
     struct Planned {
         /// The upload's name in kiss3d's cache ([`super::upload_name`]).
         name: String,
-        path: String,
-        settings: toml::Table,
+        path: std::rc::Rc<str>,
+        settings: std::rc::Rc<balaur_core::import::Resolved>,
         premultiply: bool,
         mips: bool,
     }
 
     impl Planned {
         fn sampling(&self) -> (TextureSampling, balaur_asset::pixels::Alpha) {
-            let mut asked = sampling(&self.path, &self.settings, self.premultiply);
+            let mut asked = sampling(&self.path, &self.settings.settings, self.premultiply);
             asked.mipmaps |= self.mips;
             let alpha = if asked.premultiply {
                 balaur_asset::pixels::Alpha::Premultiplied
@@ -331,15 +331,14 @@ mod windowed {
                 return None;
             }
         };
-        let (path, settings) = (source.path.as_str(), &source.settings);
-        let mips =
-            on_surface && balaur_core::import::texture::mips_on_a_surface(&settings.settings);
-        let stamp = super::upload_stamp(&settings.stamp, premultiply, mips);
-        let name = super::upload_name(path, files.borrow().mtime(path), &stamp);
+        let settings = &source.settings.settings;
+        let mips = on_surface && balaur_core::import::texture::mips_on_a_surface(settings);
+        let stamp = super::upload_stamp(&source.settings.stamp, premultiply, mips);
+        let name = super::upload_name(&source.path, files.borrow().mtime(&source.path), &stamp);
         Some(Planned {
             name,
-            path: path.to_string(),
-            settings: settings.settings.clone(),
+            path: source.path,
+            settings: source.settings,
             premultiply,
             mips,
         })
@@ -472,7 +471,8 @@ mod windowed {
                 continue;
             };
             let (asked, alpha) = plan.sampling();
-            let settings = plan.settings.clone();
+            // copy: the decode runs on a worker thread, which an `Rc` cannot reach.
+            let settings = plan.settings.settings.clone();
             let answer = balaur_core::task::compute(move || {
                 balaur_asset::pixels::decode(&bytes, &settings, alpha)
                     .map_err(|why| why.to_string())

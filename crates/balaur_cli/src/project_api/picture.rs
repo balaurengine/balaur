@@ -86,10 +86,10 @@ fn install_picture_api(m: &mut Module<Engine>) {
     ]);
     m.function(
         WRITE,
-        |eng: &Engine, (project, scene, opts): (String, String, Option<Value>)| {
+        |eng: &Engine, (project, scene, opts): (&str, &str, Option<Value>)| {
             let asked = Asked::read(opts.as_ref());
             Ok(
-                write(eng, Path::new(&project), &scene, &asked).map_or(Value::Nil, |path| {
+                write(eng, Path::new(&project), scene, &asked).map_or(Value::Nil, |path| {
                     Value::Str(path.to_string_lossy().into_owned())
                 }),
             )

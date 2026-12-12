@@ -111,7 +111,7 @@ fn binding_call(c: &mut Criterion) {
         {
             let mut m = app.script_module("bench").unwrap();
             let m: &mut Module<Engine> = &mut m;
-            m.function("noop", |_: &Engine, (a, b, c): (i64, f64, String)| {
+            m.function("noop", |_: &Engine, (a, b, c): (i64, f64, &str)| {
                 Ok(a as f64 + b + c.len() as f64)
             });
         }

@@ -28,11 +28,11 @@ pub(crate) fn install_material_check(m: &mut Module<balaur_core::Engine>) {
         "-> [script::Diagnostic]",
         "Every diagnostic about the material at that path, as `[{ file, line, column, severity, message }]`; empty when it links.",
     )]);
-    m.function(CHECK_MATERIAL, |eng: &balaur_core::Engine, path: String| {
+    m.function(CHECK_MATERIAL, |eng: &balaur_core::Engine, path: &str| {
         Ok(balaur_script::Value::List(
-            match check_material(eng, &path) {
+            match check_material(eng, path) {
                 Ok(()) => Vec::new(),
-                Err(why) => vec![finding(&path, &format!("{why:#}"))],
+                Err(why) => vec![finding(path, &format!("{why:#}"))],
             },
         ))
     })
@@ -60,14 +60,11 @@ pub(crate) fn install_material_params(m: &mut Module<balaur_core::Engine>) {
         "{ name: string, type: string, value: any }",
         "One editable row of a material: a field's name, the editor type it is drawn as, and its current value.",
     )]);
-    m.function(
-        MATERIAL_PARAMS,
-        |eng: &balaur_core::Engine, path: String| {
-            Ok(balaur_script::Value::List(
-                material_params(eng, &path).unwrap_or_default(),
-            ))
-        },
-    )
+    m.function(MATERIAL_PARAMS, |eng: &balaur_core::Engine, path: &str| {
+        Ok(balaur_script::Value::List(
+            material_params(eng, path).unwrap_or_default(),
+        ))
+    })
     .effect(Effect::Reads);
 }
 

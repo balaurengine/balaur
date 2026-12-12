@@ -1,10 +1,10 @@
 //! The `widget` component: its definition, and the [`Widget`] the layer reads,
 //! built from the [`WidgetProperties`] a scene or a script wrote.
 //!
-//! A write of one property redoes only the field of the [`Widget`] that
-//! property fills, where it fills one alone: the editor writes widget
-//! properties one at a time, hundreds while it is used. Any other write
-//! builds the [`Widget`] whole.
+//! A write of one property or several redoes only the fields of the
+//! [`Widget`] those properties fill, where each fills one alone: the editor
+//! writes widget properties hundreds of times while it is used. Any other
+//! write builds the [`Widget`] whole.
 
 use std::sync::Arc;
 
@@ -122,9 +122,16 @@ fn remove(eng: &Engine, entity: Entity) -> Result<()> {
 /// `clicked` cleared, which only the event pump sets, and the arena told its
 /// copy is a frame behind.
 fn written(eng: &Engine, entity: Entity, written: Written) -> Result<()> {
-    if let Written::Property(index) = written
-        && one_property(eng, entity, index)
-    {
+    let alone = match written {
+        Written::Property(index) => one_property(eng, entity, index),
+        // Stops at the first that fills more than its field; the rebuild
+        // covers those already put.
+        Written::Properties(indexes) => {
+            indexes.iter().all(|index| one_property(eng, entity, index))
+        }
+        Written::Whole => false,
+    };
+    if alone {
         return Ok(());
     }
     rebuild(eng, entity)
@@ -630,6 +637,44 @@ mod tests {
             &style,
         );
         assert_eq!(request.font, "fonts/SourceSans3-Semibold.ttf");
+    }
+
+    fn app_with_label() -> (balaur_core::App, Entity) {
+        let mut app = balaur_core::App::new(balaur_core::AppConfig::bare(".")).unwrap();
+        balaur_plugin::load(&mut app, &mut crate::UiPlugin).unwrap();
+        let root = app.engine.root();
+        let node = balaur_core::scene::spawn_node(&mut app.engine.world_mut(), "L", root);
+        let table = toml::toml! { kind = "label" x = 1.0 y = 2.0 text = "a" };
+        balaur_core::components::add(&app.engine, node, "widget", Some(&table.into())).unwrap();
+        (app, node)
+    }
+
+    #[test]
+    fn a_write_of_two_keys_shows_both_and_leaves_the_rest() {
+        let (app, node) = app_with_label();
+        let two = toml::toml! { x = 10.0 text = "b" };
+        balaur_core::components::patch(&app.engine, node, "widget", &two.into()).unwrap();
+        let world = app.engine.world();
+        let widget = world.get::<&Widget>(node).unwrap();
+        assert!((widget.x - 10.0).abs() < f32::EPSILON);
+        assert_eq!(widget.text, "b");
+        assert!(
+            (widget.y - 2.0).abs() < f32::EPSILON,
+            "an unwritten key moved"
+        );
+        assert_eq!(widget.kind, w::LABEL);
+    }
+
+    #[test]
+    fn a_write_naming_a_whole_key_still_shows_every_key() {
+        let (app, node) = app_with_label();
+        let mixed = toml::toml! { kind = "button" x = 3.0 };
+        balaur_core::components::patch(&app.engine, node, "widget", &mixed.into()).unwrap();
+        let world = app.engine.world();
+        let widget = world.get::<&Widget>(node).unwrap();
+        assert_eq!(widget.kind, w::BUTTON);
+        assert!((widget.x - 3.0).abs() < f32::EPSILON);
+        assert_eq!(widget.text, "a");
     }
 
     // The table places every property once: one it forgot would be left at

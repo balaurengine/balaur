@@ -222,8 +222,8 @@ pub struct HttpState {
 impl HttpState {
     /// Start a request under `id` — an [`Engine::next_token`] value, so
     /// awaiting it can never collide with another subsystem's ids. The
-    /// response (or error) wakes `id` on a later tick, and is recorded in that
-    /// tick's [`HttpSnapshot`] either way.
+    /// response (or error) wakes `id` on a later tick, and enters that tick's
+    /// [`HttpSnapshot`] when one is inserted.
     pub fn request(&mut self, eng: &Engine, id: u64, mut call: HttpCall) {
         call.id = id;
         // The outbound side, which no source records: a reply is captured
@@ -703,8 +703,8 @@ fn install_http_api(m: &mut Module<Engine>) {
     // token to suspend on.
     m.function(
         REQUEST,
-        |eng: &Engine, (url, opts): (String, Option<Value>)| {
-            let mut call = call_of(&url, opts.as_ref())?;
+        |eng: &Engine, (url, opts): (&str, Option<Value>)| {
+            let mut call = call_of(url, opts.as_ref())?;
             call.save_to = save_path_of(eng, opts.as_ref())?;
             if call.timeout.is_none() {
                 call.timeout = Some(HttpConfig::from_settings(eng).timeout);

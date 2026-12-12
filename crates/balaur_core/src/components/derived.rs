@@ -76,7 +76,7 @@ impl Given<'_> {
             (Self::Numbers(numbers, count), toml::Value::Array(others)) => {
                 others.len() == *count
                     && numbers[..*count].iter().zip(others).all(|(number, other)| {
-                        matches!(other, toml::Value::Float(held) if *held == f64::from(*number))
+                        matches!(other, toml::Value::Float(held) if *held == widened(*number))
                     })
             }
             (Self::Text(text), toml::Value::String(other)) => *text == other,
@@ -212,14 +212,53 @@ impl Lifecycle {
 /// alone cannot judge.
 pub type AfterWriteFn = fn(&Engine, Entity, Written) -> Result<()>;
 
-/// What a write did: wrote the component whole, the first write included, or
-/// one property of it, by its index, so a hook can redo only what that
-/// property feeds. Going onto the node is the component's `on_add`
+/// What a write did: wrote the component whole, the first write included,
+/// one property of it, or several, by index, so a hook can redo only what
+/// those properties feed. Going onto the node is the component's `on_add`
 /// ([`Lifecycle`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Written {
     Whole,
     Property(usize),
+    Properties(Indexes),
+}
+
+/// Two or more property indexes, each below [`Indexes::MAX`]: a write naming
+/// one past it is [`Written::Whole`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Indexes(u128);
+
+impl Indexes {
+    pub const MAX: usize = u128::BITS as usize;
+
+    /// What a write of `indexes` did: one is a [`Written::Property`]; none,
+    /// or one past [`Self::MAX`], is [`Written::Whole`].
+    pub fn written(indexes: impl IntoIterator<Item = usize>) -> Written {
+        let mut bits = 0u128;
+        let mut first = None;
+        for index in indexes {
+            if index >= Self::MAX {
+                return Written::Whole;
+            }
+            first.get_or_insert(index);
+            bits |= 1 << index;
+        }
+        match (first, bits.count_ones()) {
+            (Some(index), 1) => Written::Property(index),
+            (Some(_), _) => Written::Properties(Self(bits)),
+            (None, _) => Written::Whole,
+        }
+    }
+
+    /// Each index, lowest first.
+    pub fn iter(self) -> impl Iterator<Item = usize> {
+        let mut bits = self.0;
+        std::iter::from_fn(move || {
+            let index = bits.trailing_zeros() as usize;
+            bits &= bits.wrapping_sub(1);
+            (index < Self::MAX).then_some(index)
+        })
+    }
 }
 
 /// A table of `rows`, built in one pass.
@@ -1096,7 +1135,8 @@ fn write_each<C: Component>(after_write: Option<AfterWriteFn>) -> WriteEachFn {
         let Some(after) = after_write else {
             return Ok(true);
         };
-        after(eng, entity, Written::Whole).inspect_err(|_| {
+        let written = Indexes::written(each.iter().map(|&(index, _)| index));
+        after(eng, entity, written).inspect_err(|_| {
             let world = eng.world_mut();
             if let Ok(mut held) = world.get::<&mut C>(entity) {
                 put_back(&mut held, &before);

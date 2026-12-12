@@ -704,10 +704,10 @@ pub(crate) fn install_actions(m: &mut Module<Engine>) {
     // binding, so a project that never mentioned touch still answers.
     m.function(
         SET_ACTION_VALUE,
-        |eng: &Engine, (name, value): (String, f32)| {
+        |eng: &Engine, (name, value): (&str, f32)| {
             eng.resource::<InputActions>()
                 .borrow_mut()
-                .feed(&name, value.clamp(-1.0, 1.0));
+                .feed(name, value.clamp(-1.0, 1.0));
             Ok(())
         },
     )
@@ -722,34 +722,34 @@ pub(crate) fn install_actions(m: &mut Module<Engine>) {
     .effect(Effect::Reads);
     // -1..1. A digital binding reads 0 or 1; `keys:KeyA,KeyD` and an axis read the
     // whole range, so one action serves a key, a stick and a d-pad at once.
-    m.function(ACTION_VALUE, |eng: &Engine, name: String| {
-        check_action(eng, &name);
-        let v = eng.resource::<InputActions>().borrow().value(&name);
+    m.function(ACTION_VALUE, |eng: &Engine, name: &str| {
+        check_action(eng, name);
+        let v = eng.resource::<InputActions>().borrow().value(name);
         Ok(v)
     })
     .effect(Effect::Reads);
-    m.function(ACTION_DOWN, |eng: &Engine, name: String| {
-        check_action(eng, &name);
-        let v = eng.resource::<InputActions>().borrow().is_down(&name);
+    m.function(ACTION_DOWN, |eng: &Engine, name: &str| {
+        check_action(eng, name);
+        let v = eng.resource::<InputActions>().borrow().is_down(name);
         Ok(v)
     })
     .effect(Effect::Reads);
-    m.function(ACTION_JUST_PRESSED, |eng: &Engine, name: String| {
-        check_action(eng, &name);
-        let v = eng.resource::<InputActions>().borrow().just_pressed(&name);
+    m.function(ACTION_JUST_PRESSED, |eng: &Engine, name: &str| {
+        check_action(eng, name);
+        let v = eng.resource::<InputActions>().borrow().just_pressed(name);
         Ok(v)
     })
     .effect(Effect::Reads);
-    m.function(ACTION_JUST_RELEASED, |eng: &Engine, name: String| {
-        check_action(eng, &name);
-        let v = eng.resource::<InputActions>().borrow().just_released(&name);
+    m.function(ACTION_JUST_RELEASED, |eng: &Engine, name: &str| {
+        check_action(eng, name);
+        let v = eng.resource::<InputActions>().borrow().just_released(name);
         Ok(v)
     })
     .effect(Effect::Reads);
     // What the action is bound to now, project declaration or rebinding both.
-    m.function(BINDINGS, |eng: &Engine, name: String| {
-        check_action(eng, &name);
-        let list = eng.resource::<InputActions>().borrow().bindings(&name);
+    m.function(BINDINGS, |eng: &Engine, name: &str| {
+        check_action(eng, name);
+        let list = eng.resource::<InputActions>().borrow().bindings(name);
         Ok(Value::List(list.into_iter().map(Value::text).collect()))
     })
     .effect(Effect::Reads);
@@ -794,7 +794,7 @@ pub fn declare_manifest(eng: &Engine, input: &toml::Value) -> anyhow::Result<()>
 fn install_rebinding(m: &mut Module<Engine>) {
     use balaur_script::Value;
 
-    m.function(BIND, |eng: &Engine, (name, bindings): (String, Value)| {
+    m.function(BIND, |eng: &Engine, (name, bindings): (&str, Value)| {
         let Value::List(many) = bindings else {
             anyhow::bail!("bindings are a list, got {}", bindings.type_name());
         };
@@ -811,7 +811,7 @@ fn install_rebinding(m: &mut Module<Engine>) {
         let actions = eng.resource::<InputActions>();
         actions
             .borrow_mut()
-            .rebind(&name, &bindings)
+            .rebind(name, &bindings)
             .map_err(|why| anyhow::anyhow!("{why}"))?;
         save_rebindings(eng, &actions.borrow());
         Ok(())

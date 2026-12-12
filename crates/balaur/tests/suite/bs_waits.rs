@@ -247,3 +247,54 @@ fn each_async_twin_answers_what_its_sync_call_does() {
         "a document that does not parse answers an error map"
     );
 }
+
+const HEARER_BS: &str = "pub class Hearer { node: Node, pub heard: str }
+
+impl Hearer {
+    pub async fn waits_on(token: int) {
+        let said = await task::wait(token);
+        self.heard = said[\"name\"].as_str();
+    }
+}
+";
+
+#[test]
+fn a_wake_hands_its_payload_to_the_await_in_every_instance() {
+    use balaur_script::Value;
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(dir.path().join("scripts")).unwrap();
+    std::fs::write(
+        dir.path().join("project.toml"),
+        "[application]\nname = \"fixture\"\nmain_scene = \"main.toml\"\n",
+    )
+    .unwrap();
+    let scene = "[[nodes]]\nid = \"near\"\nname = \"Near\"\nscript = { source = \"scripts/hearer.bs\" }\n\n\
+                 [[nodes]]\nid = \"far\"\nname = \"Far\"\nparent = \"near\"\n";
+    std::fs::write(dir.path().join("main.toml"), scene).unwrap();
+    std::fs::write(dir.path().join("scripts/hearer.bs"), HEARER_BS).unwrap();
+    let mut app = booted(dir.path());
+    // A file from outside the project runs in an instance of its own.
+    let outside = tempfile::tempdir().unwrap();
+    let root = outside.path().canonicalize().unwrap();
+    let visitor = root.join("visitor.bs");
+    std::fs::write(&visitor, HEARER_BS.replace("Hearer", "Visitor")).unwrap();
+    balaur::file_api::add_root(&app.engine, &root);
+    let host = app.engine.script_host().unwrap();
+    let find = |id: &str| {
+        let world = app.engine.world();
+        balaur::node_id_of(balaur_core::ids::find(&world, app.engine.root(), id).unwrap())
+    };
+    let (near, far) = (find("near"), find("far"));
+    host.attach_with_props(far, &visitor.to_string_lossy(), &[])
+        .unwrap();
+    let token = [Value::Int(9_001)];
+    for at in [near, far] {
+        assert_eq!(host.call_on(at, "waits_on", &token), None);
+    }
+    let said = Value::Map(vec![("name".into(), Value::text("ţară"))]);
+    host.wake(9_001, said);
+    ticked(&mut app, 1);
+    for at in [near, far] {
+        assert_eq!(host.script_field(at, "heard"), Some(Value::text("ţară")));
+    }
+}

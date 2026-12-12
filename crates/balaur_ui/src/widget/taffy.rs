@@ -544,7 +544,7 @@ pub(crate) fn solve(
             tracing::warn!("widget layout: {err:?}");
             return Rects::default();
         }
-        let mut rects = Rects::default();
+        let mut rects = crate::widget::rects::take();
         // The root sits at the room's corner, whatever taffy says of where a
         // root goes in the space it was offered.
         let size = held.tree.layout(node).map_or(egui::Vec2::ZERO, |layout| {

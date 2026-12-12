@@ -113,14 +113,13 @@ fn key_of(world: &World, entity: Entity) -> WidgetKey {
 
 /// The widget a key names now, which is a different entity after a respawn.
 fn resolve(eng: &Engine, key: &WidgetKey) -> Option<Entity> {
-    let world = eng.world();
     if !key.0.is_empty()
-        && let Some(entity) = balaur_core::ids::find(&world, eng.root(), &key.0)
+        && let Some(entity) = balaur_core::ids::node_of(eng, &key.0)
     {
         return Some(entity);
     }
     let entity = Entity::from_bits(key.1)?;
-    world.contains(entity).then_some(entity)
+    eng.world().contains(entity).then_some(entity)
 }
 
 /// Hand one pass's clicks, edits and focus arrival to the next tick.
@@ -678,8 +677,8 @@ fn apply_system(eng: &Engine, _dt: f32) {
     }
 }
 
-/// The widgets a tick's keys named, each looked up once: a key with a stable
-/// id is found by walking the tree, and a hover's enter and a press share one.
+/// The widgets a tick's keys named, each looked up once: a hover's enter and a
+/// press share one.
 #[derive(Default)]
 struct Resolved<'a>(Vec<(&'a WidgetKey, Option<Entity>)>);
 

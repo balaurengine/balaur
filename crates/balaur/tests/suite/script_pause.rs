@@ -201,8 +201,8 @@ fn a_task_on_a_held_node_waits_for_the_pause_to_end() {
     }
     app.engine.set_paused(true);
     app.tick(DEFAULT_FIXED_DT);
-    host.wake(7_001, &Value::Nil);
-    host.wake(7_002, &Value::Nil);
+    host.wake(7_001, Value::Nil);
+    host.wake(7_002, Value::Nil);
     app.tick(DEFAULT_FIXED_DT);
     assert_eq!(
         field(&app, "always", "woke"),

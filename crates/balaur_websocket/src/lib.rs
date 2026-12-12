@@ -496,7 +496,7 @@ fn pump_websocket_system(eng: &Engine, _: f32) {
             host.call_on(handler.node, &handler.method, std::slice::from_ref(&value));
         }
         for (socket, value) in settled {
-            host.wake(socket, &value);
+            host.wake(socket, value);
         }
     }
 }
@@ -704,20 +704,20 @@ fn install_websocket_api(m: &mut Module<Engine>) {
     }
     m.function(
         CONNECT,
-        |eng: &Engine, (node, url, opts): (Value, String, Option<Value>)| {
+        |eng: &Engine, (node, url, opts): (Value, &str, Option<Value>)| {
             let handler = handler_of(&node, opts.as_ref(), "on_event", "on_websocket_event")?;
             let options = socket_options_of(opts.as_ref(), &WebsocketConfig::from_settings(eng))?;
             let id = eng.next_token();
             let state = eng.resource::<WebsocketState>();
-            state.borrow_mut().connect(eng, id, &url, options, handler);
+            state.borrow_mut().connect(eng, id, url, options, handler);
             Ok(id_value(id))
         },
     )
     .effect(Effect::External);
-    m.function(SEND_TEXT, |eng: &Engine, (socket, text): (i64, String)| {
+    m.function(SEND_TEXT, |eng: &Engine, (socket, text): (i64, &str)| {
         sent(eng, socket, text.as_bytes());
         let state = eng.resource::<WebsocketState>();
-        let sent = u64::try_from(socket).is_ok_and(|id| state.borrow_mut().send_text(id, &text));
+        let sent = u64::try_from(socket).is_ok_and(|id| state.borrow_mut().send_text(id, text));
         Ok(sent)
     })
     .effect(Effect::External);

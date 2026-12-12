@@ -222,7 +222,7 @@ pub trait ScriptHost<C: ?Sized> {
     /// deterministic point, in a deterministic order, never from an I/O
     /// thread; delivered that way, suspension adds nothing a replay has to
     /// account for beyond the payloads themselves.
-    fn wake(&self, token: u64, payload: &Value);
+    fn wake(&self, token: u64, payload: Value);
 
     /// Scene source by project-relative path, from the pack or from disk.
     fn scene_source(&self, rel: &str) -> Option<String>;

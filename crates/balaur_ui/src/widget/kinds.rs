@@ -516,7 +516,7 @@ fn rows_in(ui: &mut egui::Ui, at: &mut Painting<'_>, index: usize, fills: bool) 
     let held = std::mem::replace(&mut at.rects, solved);
     let before = at.clicked.len();
     lay_out(&mut inner, at, index, Axis::Column);
-    at.rects = held;
+    crate::widget::rects::restore(&mut at.rects, held);
     ui.advance_cursor_after_rect(inner.min_rect());
     let nodes = at.arena;
     // A row that opened a submenu chose nothing, so the menu it sits in
@@ -657,7 +657,7 @@ pub(crate) fn fold(
     let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(body));
     let held = std::mem::replace(&mut at.rects, solved);
     lay_out(&mut inner, at, index, Axis::Column);
-    at.rects = held;
+    crate::widget::rects::restore(&mut at.rects, held);
     let bottom = inner.min_rect().max.y + pad.bottom;
     let used = Rect::from_min_max(area.min, pos2(room.max.x, bottom));
     if let Some(body) = &style.body {
@@ -863,7 +863,7 @@ fn in_header(ui: &mut egui::Ui, at: &mut Painting<'_>, child: usize, rect: Rect)
     draw_one(&mut inner, at, child);
     record_measure(entity, inner.min_rect().size());
     at.assigned = restore;
-    at.rects = held;
+    crate::widget::rects::restore(&mut at.rects, held);
 }
 
 /// Children over one another, each in the whole box or placed in it by its
@@ -909,10 +909,7 @@ pub(crate) fn stack(ui: &mut egui::Ui, at: &mut Painting<'_>, index: usize) {
     }
     let area = pad.inside(outer);
     for child in children {
-        let want = {
-            let mut measure = Measure::new(at.eng, at.arena, ui);
-            measure.of(*child, &at.theme)
-        };
+        let want = crate::widget::measured::of(at, ui, *child);
         let nodes = at.arena;
         let rect = anchored_in(area, &nodes[*child].widget, &at.style(*child), want);
         // Mirrored, a child at the stack's start sits at its right, its
@@ -936,7 +933,7 @@ pub(crate) fn stack(ui: &mut egui::Ui, at: &mut Painting<'_>, index: usize) {
         );
         let held = std::mem::replace(&mut at.rects, solved);
         place_child(ui, at, *child, rect, rect.size());
-        at.rects = held;
+        crate::widget::rects::restore(&mut at.rects, held);
     }
     ui.allocate_rect(outer, Sense::hover());
 }

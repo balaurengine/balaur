@@ -50,8 +50,8 @@ pub(crate) fn install(m: &mut Module<Engine>) {
             Value::Str(style.name().into()),
         );
     }
-    m.function(SET_STATUS_BAR, |eng: &Engine, page: String| {
-        let Some(style) = StatusBar::parse(&page) else {
+    m.function(SET_STATUS_BAR, |eng: &Engine, page: &str| {
+        let Some(style) = StatusBar::parse(page) else {
             anyhow::bail!("no status bar page '{page}': a window::STATUS_BAR_* constant");
         };
         let config = eng.resource::<WindowConfig>();

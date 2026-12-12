@@ -963,7 +963,7 @@ fn written<C: Beside>(eng: &Engine, entity: Entity, written: Written) -> Result<
     }
     match written {
         Written::Property(index) => refresh::<C>(eng, entity, C::NAMES.get(index).copied()),
-        Written::Whole => refresh::<C>(eng, entity, None),
+        Written::Properties(_) | Written::Whole => refresh::<C>(eng, entity, None),
     }
     Ok(())
 }

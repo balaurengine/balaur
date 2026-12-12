@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use balaur_core::hecs::Entity;
 use egui::{Align2, Color32, Rect, Sense, Stroke, pos2, vec2};
 
 use crate::vocabulary::words as w;
@@ -26,7 +27,6 @@ const RIGHT: char = '>';
 /// What the column the rows are sorted by wears, one way and the other.
 const CARET_DOWN: char = '\u{25be}';
 const CARET_UP: char = '\u{25b4}';
-const ORDER: &str = "order";
 
 /// Godot's `Tree` with named columns: `items` holds the rows, each with one of
 /// its `cells` a column, and `text` is the key of the row picked.
@@ -50,7 +50,7 @@ pub(crate) fn table(
     let id = egui::Id::unique(("balaur-table", entity));
     // The order the rows are drawn in, which is the order given unless a
     // column was named to sort by, or the whole of it was turned round.
-    let walk = ordered(ui, id, widget, &heads, first);
+    let walk = ordered(entity, widget, &heads, first);
     let style = at.style(index);
     let row_h = row_pitch(ui, widget, &style, font);
     let look = Look {
@@ -236,22 +236,30 @@ struct Sorted {
     walk: Arc<[usize]>,
 }
 
+thread_local! {
+    /// Each table's last order, by node, let go of once its node is freed.
+    static ORDERS: std::cell::RefCell<std::collections::HashMap<u64, Arc<Sorted>>> =
+        std::cell::RefCell::default();
+}
+
+/// Let go of the order of each table freed.
+pub(crate) fn forget_freed(world: &balaur_core::hecs::World) {
+    ORDERS.with(|held| {
+        held.borrow_mut()
+            .retain(|bits, _| Entity::from_bits(*bits).is_some_and(|node| world.contains(node)));
+    });
+}
+
 /// The rows to draw and their order: every row past the header, sorted by the
 /// column the widget names and turned round where it asks; sorted again only
 /// when one of those moved, for a table of a log is sorted whole.
-fn ordered(
-    ui: &egui::Ui,
-    id: egui::Id,
-    widget: &Widget,
-    heads: &[String],
-    first: usize,
-) -> Arc<[usize]> {
+fn ordered(entity: Entity, widget: &Widget, heads: &[String], first: usize) -> Arc<[usize]> {
     let column = heads
         .iter()
         .position(|head| name(head) == widget.sort)
         .filter(|_| !widget.sort.is_empty());
     let by = (column, widget.reverse, first);
-    let held: Option<Arc<Sorted>> = ui.data(|d| d.get_temp(id.with(ORDER)));
+    let held = ORDERS.with(|held| held.borrow().get(&entity.to_bits().get()).cloned());
     if let Some(held) = held.filter(|held| held.by == by && Arc::ptr_eq(&held.items, &widget.items))
     {
         return Arc::clone(&held.walk);
@@ -262,7 +270,7 @@ fn ordered(
         by,
         walk: Arc::clone(&walk),
     });
-    ui.data_mut(|d| d.insert_temp(id.with(ORDER), kept));
+    ORDERS.with(|held| held.borrow_mut().insert(entity.to_bits().get(), kept));
     walk
 }
 
@@ -503,4 +511,36 @@ fn right(head: &str) -> bool {
 /// A column's name without the mark that aligned it.
 fn name(head: &str) -> &str {
     head.trim_end_matches(RIGHT)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_freed_tables_order_is_let_go_and_a_live_ones_kept() {
+        let mut world = balaur_core::hecs::World::new();
+        let (live, freed) = (world.spawn(()), world.spawn(()));
+        for node in [live, freed] {
+            let order = Arc::new(Sorted {
+                items: Arc::from(Vec::<Item>::new()),
+                by: (None, false, 0),
+                walk: Arc::from(Vec::new()),
+            });
+            ORDERS.with(|held| held.borrow_mut().insert(node.to_bits().get(), order));
+        }
+        world.despawn(freed).unwrap();
+        forget_freed(&world);
+        ORDERS.with(|held| {
+            let held = held.borrow();
+            assert!(
+                held.contains_key(&live.to_bits().get()),
+                "a live table lost its order"
+            );
+            assert!(
+                !held.contains_key(&freed.to_bits().get()),
+                "a freed table kept its order"
+            );
+        });
+    }
 }

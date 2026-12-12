@@ -577,7 +577,7 @@ pub(crate) fn scroller(ui: &mut egui::Ui, at: &mut Painting<'_>, index: usize) {
             }
             let held = std::mem::replace(&mut at.rects, solved);
             lay_out(ui, at, index, Axis::Column);
-            at.rects = held;
+            crate::widget::rects::restore(&mut at.rects, held);
             // The far air is part of what scrolls: the last row ends a
             // padding short of the box's end, not on it.
             let end = ui.min_rect().max + vec2(pad.right, pad.bottom);
@@ -759,7 +759,7 @@ pub(crate) fn tabs(ui: &mut egui::Ui, at: &mut Painting<'_>, index: usize) {
     let mut body = ui.new_child(egui::UiBuilder::new().max_rect(page));
     body.set_clip_rect(page.intersect(ui.clip_rect()));
     draw_one(&mut body, at, showing);
-    at.rects = held;
+    crate::widget::rects::restore(&mut at.rects, held);
     at.assigned = restore;
     ui.advance_cursor_after_rect(rect);
 }

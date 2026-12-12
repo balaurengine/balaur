@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Copy lints for Balaur (docs/PLAN-copies.md).
+"""Copy lints for Balaur (docs/QUALITY.md, Copies).
 
 A value is looked at through a reference and copied only where the copy is
 the point. These are the shapes a copy that is not the point takes, each

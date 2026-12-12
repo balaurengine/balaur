@@ -99,10 +99,10 @@ fn install_pad_readers(m: &mut Module<Engine>) {
     })
     .effect(Effect::Reads);
     install_button_readers(m);
-    m.function(GAMEPAD_AXIS, |eng: &Engine, (id, axis): (i64, String)| {
-        check_pad_axis(&axis);
+    m.function(GAMEPAD_AXIS, |eng: &Engine, (id, axis): (i64, &str)| {
+        check_pad_axis(axis);
         let state = eng.resource::<GamepadState>();
-        let v = state.borrow().pad(id).map_or(0.0, |p| p.axis(&axis));
+        let v = state.borrow().pad(id).map_or(0.0, |p| p.axis(axis));
         Ok(v)
     })
     .effect(Effect::Reads);
@@ -186,20 +186,20 @@ fn install_button_readers(m: &mut Module<Engine>) {
         (GAMEPAD_REPEATED, crate::Pad::is_repeated),
     ];
     for (name, read) in readers {
-        m.function(name, move |eng: &Engine, (id, button): (i64, String)| {
-            check_pad_button(&button);
+        m.function(name, move |eng: &Engine, (id, button): (i64, &str)| {
+            check_pad_button(button);
             let state = eng.resource::<GamepadState>();
-            let v = state.borrow().pad(id).is_some_and(|p| read(p, &button));
+            let v = state.borrow().pad(id).is_some_and(|p| read(p, button));
             Ok(v)
         })
         .effect(Effect::Reads);
     }
     m.function(
         GAMEPAD_PRESSURE,
-        |eng: &Engine, (id, button): (i64, String)| {
-            check_pad_button(&button);
+        |eng: &Engine, (id, button): (i64, &str)| {
+            check_pad_button(button);
             let state = eng.resource::<GamepadState>();
-            let v = state.borrow().pad(id).map_or(0.0, |p| p.pressure(&button));
+            let v = state.borrow().pad(id).map_or(0.0, |p| p.pressure(button));
             Ok(v)
         },
     )

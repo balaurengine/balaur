@@ -172,6 +172,13 @@ pub fn widget_drawn_size(entity: balaur_core::hecs::Entity) -> Option<egui::Vec2
     widget::arrange::drawn_size(entity)
 }
 
+/// How many times a `stack` drawn on this thread measured a child rather than
+/// take its last answer: a pass where nothing the measure reads moved adds none.
+#[must_use]
+pub fn stack_children_measured() -> u64 {
+    widget::measured::measured()
+}
+
 /// The smallest a control may be where a finger is what reaches it, in the
 /// points a platform measures its own guidance in. Apple asks for 44 and
 /// Material for 48; 44 is the smaller promise both are met by.
@@ -527,6 +534,8 @@ fn sweep_freed(eng: &Engine, state: &std::rc::Rc<std::cell::RefCell<UiState>>) {
         .retain(|_, field| field.owner.is_none_or(|node| world.contains(node)));
     widget::window::forget_freed(&world);
     widget::code::forget_freed(&world);
+    widget::rows::forget_freed(&world);
+    widget::table::forget_freed(&world);
 }
 
 fn pass(eng: &Engine, ctx: &egui::Context) {

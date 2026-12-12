@@ -48,7 +48,7 @@ fn register(m: &mut Module<Host>, hits: Rc<RefCell<Vec<String>>>) {
     m.function("set_position", |_: &Host, (x, y, z): (f32, f32, f32)| {
         Ok(f64::from(x + y + z))
     });
-    m.function("play", |_: &Host, (path, volume): (String, Option<f32>)| {
+    m.function("play", |_: &Host, (path, volume): (&str, Option<f32>)| {
         Ok(format!("{path}@{}", volume.unwrap_or(1.0)))
     });
     m.constant("DYNAMIC", Value::Int(0));

@@ -166,8 +166,8 @@ pub(crate) fn install_retained_api(m: &mut Module<Engine>) {
         (END_RETAINED, &[], "()", "Keep what was drawn since `begin_retained` under its key, in place of what the key held."),
         (CLEAR_RETAINED, &[], "(key: string)", "Stop drawing what `key` kept. A script hears the camera a frame was drawn with move, to draw a group sized in pixels again, with `events::listen(this.node, \"camera_moved\")`."),
     ]);
-    m.function(BEGIN_RETAINED, |eng: &Engine, key: String| {
-        begin(eng, &key);
+    m.function(BEGIN_RETAINED, |eng: &Engine, key: &str| {
+        begin(eng, key);
         Ok(())
     })
     .effect(Effect::Draws);
@@ -176,8 +176,8 @@ pub(crate) fn install_retained_api(m: &mut Module<Engine>) {
         Ok(())
     })
     .effect(Effect::Draws);
-    m.function(CLEAR_RETAINED, |eng: &Engine, key: String| {
-        clear(eng, &key);
+    m.function(CLEAR_RETAINED, |eng: &Engine, key: &str| {
+        clear(eng, key);
         Ok(())
     })
     .effect(Effect::Draws);

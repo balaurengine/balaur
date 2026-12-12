@@ -22,13 +22,13 @@ pub(super) struct Unclaimed {
 /// so a node that never waits on what it asks for holds a bounded few.
 const KEPT_PER_NODE: usize = 256;
 
-/// Wakes the task of `rt` awaiting `token` with `payload`, moved across when
-/// it is owned; false when none awaits it.
-fn wake_in(rt: &mut Runtime, token: u64, payload: Cow<'_, Value>) -> bool {
+/// Wakes the task of `rt` awaiting `token` with `payload`, moved across;
+/// false when none awaits it.
+fn wake_in(rt: &mut Runtime, token: u64, payload: Value) -> bool {
     let Some(ty) = rt.awaits(token) else {
         return false;
     };
-    wake_as(rt, token, &ty, payload)
+    wake_as(rt, token, &ty, Cow::Owned(payload))
 }
 
 /// Wakes `token` in `rt` with `payload` read as `ty`, what it awaits.
@@ -120,12 +120,12 @@ impl BsHost {
     /// Hands `payload` to the instance awaiting `token`, then runs on what can.
     /// An answer nothing awaits yet is kept for the node that asked for it,
     /// and a wait on its token takes it (`claim`).
-    pub(super) fn deliver(&self, token: u64, payload: &Value) {
+    pub(super) fn deliver(&self, token: u64, payload: Value) {
         self.run_waiting_starts();
         let (token, payload) = match balaur_core::timers::settle(&self.inner.engine, token, payload)
         {
-            Settled::Plain => (token, Cow::Borrowed(payload)),
-            Settled::Into(awaited, answer) => (awaited, Cow::Owned(answer)),
+            Settled::Plain(payload) => (token, payload),
+            Settled::Into(awaited, answer) => (awaited, answer),
             Settled::Dropped => return,
         };
         let owner = self.inner.engine.take_token_owner(token);
@@ -147,7 +147,7 @@ impl BsHost {
                     Cow::Borrowed(&payload),
                 );
             }
-            wake_as(&mut last.rt.borrow_mut(), token, &ty, payload);
+            wake_as(&mut last.rt.borrow_mut(), token, &ty, Cow::Owned(payload));
             self.run_tasks();
         } else if let Some(owner) = owner {
             let mut unclaimed = self.inner.unclaimed.borrow_mut();
@@ -162,13 +162,7 @@ impl BsHost {
                     unclaimed.shift_remove(&oldest);
                 }
             }
-            unclaimed.insert(
-                token,
-                Unclaimed {
-                    owner,
-                    payload: payload.into_owned(),
-                },
-            );
+            unclaimed.insert(token, Unclaimed { owner, payload });
         }
     }
 
@@ -182,7 +176,7 @@ impl BsHost {
             return false;
         };
         if let Some(kept) = self.inner.unclaimed.borrow_mut().shift_remove(&token) {
-            return wake_in(rt, token, Cow::Owned(kept.payload));
+            return wake_in(rt, token, kept.payload);
         }
         // A race whose watched token answered before the race was asked.
         let engine = &self.inner.engine;
@@ -192,9 +186,9 @@ impl BsHost {
         let Some(kept) = self.inner.unclaimed.borrow_mut().shift_remove(&watched) else {
             return false;
         };
-        match balaur_core::timers::settle(engine, watched, &kept.payload) {
-            Settled::Into(awaited, answer) => wake_in(rt, awaited, Cow::Owned(answer)),
-            Settled::Plain | Settled::Dropped => false,
+        match balaur_core::timers::settle(engine, watched, kept.payload) {
+            Settled::Into(awaited, answer) => wake_in(rt, awaited, answer),
+            Settled::Plain(_) | Settled::Dropped => false,
         }
     }
 

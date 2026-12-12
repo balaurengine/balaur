@@ -232,3 +232,72 @@ fn a_parent_path_may_not_leave_its_scene() {
         "unhelpful message: {err}"
     );
 }
+
+/// Where the index and the walk each put `id`, which must agree.
+fn both(app: &App, id: &str) -> Option<hecs::Entity> {
+    let indexed = balaur_core::ids::node_of(&app.engine, id);
+    let walked = balaur_core::ids::find(&app.engine.world(), app.engine.root(), id);
+    assert_eq!(indexed, walked, "the index and the walk disagree on `{id}`");
+    indexed
+}
+
+#[test]
+fn a_duplicate_id_resolves_to_the_node_the_walk_finds() {
+    use balaur_core::scene;
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let app = App::new(AppConfig::bare(dir.path().to_path_buf())).expect("an app");
+    let root = app.engine.root();
+    let (first, second, third) = {
+        let mut world = app.engine.world_mut();
+        let first = scene::spawn_node_with_id(&mut world, "First", root, "twin".into());
+        let holder = scene::spawn_node_with_id(&mut world, "Holder", root, "holder".into());
+        let second = scene::spawn_node_with_id(&mut world, "Second", holder, "twin".into());
+        let third = scene::spawn_node_with_id(&mut world, "Third", root, "twin".into());
+        (first, second, third)
+    };
+    // The walk reaches the root's last child first.
+    assert_eq!(both(&app, "twin"), Some(third));
+    assert!(both(&app, "holder").is_some());
+    assert_eq!(both(&app, "nobody"), None);
+
+    scene::rename(&app.engine.world(), third, "Renamed");
+    assert_eq!(both(&app, "twin"), Some(third), "a rename moved the pick");
+
+    let last = scene::child_count(&app.engine.world(), root);
+    scene::move_child_to(&app.engine.world(), root, first, last);
+    assert_eq!(both(&app, "twin"), Some(first), "a reorder left the pick");
+
+    scene::free_node(&app.engine, first);
+    assert_eq!(
+        both(&app, "twin"),
+        Some(third),
+        "the freed holder is picked"
+    );
+
+    scene::free_node(&app.engine, third);
+    assert_eq!(both(&app, "twin"), Some(second));
+
+    app.engine
+        .reparent(second, root)
+        .expect("a node moves under the root");
+    assert_eq!(both(&app, "twin"), Some(second));
+
+    scene::free_node(&app.engine, second);
+    assert_eq!(both(&app, "twin"), None, "every holder is freed");
+}
+
+#[test]
+fn a_node_despawned_behind_the_tree_s_back_is_not_resolved() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let app = App::new(AppConfig::bare(dir.path().to_path_buf())).expect("an app");
+    let root = app.engine.root();
+    let node = balaur_core::scene::spawn_node_with_id(
+        &mut app.engine.world_mut(),
+        "Lone",
+        root,
+        "lone".into(),
+    );
+    assert_eq!(both(&app, "lone"), Some(node));
+    app.engine.despawn(node).expect("the node was alive");
+    assert_eq!(both(&app, "lone"), None);
+}

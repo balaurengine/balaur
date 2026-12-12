@@ -217,9 +217,9 @@ fn install_load_mesh_api(m: &mut Module<Engine>) {
         "(reference: string) -> Mesh",
         "A `mesh` asset's points and triangles.",
     )]);
-    m.function(LOAD_MESH, |eng: &Engine, reference: String| {
+    m.function(LOAD_MESH, |eng: &Engine, reference: &str| {
         let definition =
-            balaur_core::assets::load_typed::<balaur_geometry::mesh::MeshData>(eng, &reference)?;
+            balaur_core::assets::load_typed::<balaur_geometry::mesh::MeshData>(eng, reference)?;
         let mesh = balaur_geometry::mesh::load_from(eng, &definition)?;
         let points: Vec<Vector> = mesh.positions.iter().map(|p| scalar::v3a(*p)).collect();
         Ok(mesh_value(&points, &mesh.indices))

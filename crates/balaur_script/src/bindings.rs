@@ -18,6 +18,25 @@ pub type BoundFn<C> = Box<dyn Fn(&C, &[Value]) -> Result<Value>>;
 /// a string is borrowed, with no [`Value`] built for either.
 pub type TypedFn<C> = Box<dyn Fn(&C, &mut dyn Args) -> Result<Value>>;
 
+/// A Rust function a script calls, taking its arguments as `A` spells them:
+/// a `&str` among them is lent for the call.
+pub trait Binding<C: ?Sized, A: FromArgs> {
+    type Returns: IntoValue;
+    fn call(&self, ctx: &C, args: A::Lent<'_>) -> Result<Self::Returns>;
+}
+
+// `Fn(&C, A)` names `A` from the closure's own types; the higher-ranked bound
+// is the one a call takes, with the arguments lent for it.
+impl<C: ?Sized, A: FromArgs, R: IntoValue, F> Binding<C, A> for F
+where
+    F: Fn(&C, A) -> Result<R> + for<'a> Fn(&C, A::Lent<'a>) -> Result<R>,
+{
+    type Returns = R;
+    fn call(&self, ctx: &C, args: A::Lent<'_>) -> Result<R> {
+        self(ctx, args)
+    }
+}
+
 /// How a function was registered: over values, or reading its arguments where
 /// the backend holds them.
 pub enum Call<C: ?Sized> {
@@ -188,24 +207,23 @@ impl<C: ?Sized> Module<C> {
 
     /// A Rust function with typed arguments and result, whose types are
     /// recorded for the generated reference.
-    pub fn function<'n, A, R, F>(&mut self, name: &'n str, func: F) -> Registered<'_, 'n, C>
+    pub fn function<'n, A, F>(&mut self, name: &'n str, func: F) -> Registered<'_, 'n, C>
     where
-        A: FromArgs + 'static,
-        R: IntoValue + 'static,
-        F: Fn(&C, A) -> Result<R> + 'static,
+        A: FromArgs,
+        F: Binding<C, A> + 'static,
         C: 'static,
     {
         self.function_typed(
             name,
             Box::new(move |ctx, args| {
                 let typed = A::read_args(args)?;
-                Ok(func(ctx, typed)?.into_value())
+                Ok(func.call(ctx, typed)?.into_value())
             }),
         );
         self.signature(
             name,
             &short_type(std::any::type_name::<A>()),
-            &short_type(std::any::type_name::<R>()),
+            &short_type(std::any::type_name::<F::Returns>()),
         );
         Registered { module: self, name }
     }

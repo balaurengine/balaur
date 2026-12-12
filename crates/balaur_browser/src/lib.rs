@@ -175,8 +175,8 @@ fn install_web_api(m: &mut Module<Engine>) {
         post_message(eng, &payload)
     })
     .effect(Effect::External);
-    m.function(REPLACE_LOCATION, |eng: &Engine, path: String| {
-        Ok(replace_location(eng, &path))
+    m.function(REPLACE_LOCATION, |eng: &Engine, path: &str| {
+        Ok(replace_location(eng, path))
     })
     .effect(Effect::External);
     m.function(VISIBLE, |eng: &Engine, ()| {

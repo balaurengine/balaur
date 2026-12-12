@@ -4,6 +4,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use balaur_core::hecs::Entity;
 use egui::{Color32, Rect, Sense, Stroke, pos2, vec2};
 
 use crate::vocabulary::keys as k;
@@ -17,7 +18,6 @@ use crate::widget::properties::Item;
 use crate::widget::theme::{Style, WidgetTheme};
 
 const DRAG: &str = "drag";
-const WALK: &str = "walk";
 
 // How far a tree row's caret reaches from its centre, as a share of the row.
 const CARET_REACH: f32 = 0.16;
@@ -199,7 +199,7 @@ fn rows(
     let (anchor, multi) = (widget.text.as_str(), widget.multi);
     let id = egui::Id::unique(("balaur-list", entity));
     let depth_of = |item: &Item| if indent { item.depth as usize } else { 0 };
-    let walked = walked(ui, id, &widget.items, indent);
+    let walked = walked(ui, id, entity, &widget.items, indent);
     let (shut, open_rows, trails) = (&walked.shut, &walked.open, &walked.trails);
     let mut seen = Seen::default();
     // The row a drag has hold of; `seen` has where the pass found it would land.
@@ -335,10 +335,30 @@ struct Walked {
     trails: Vec<Vec<bool>>,
 }
 
+thread_local! {
+    /// Each list's last walk, by node, let go of once its node is freed.
+    static WALKS: std::cell::RefCell<std::collections::HashMap<u64, Arc<Walked>>> =
+        std::cell::RefCell::default();
+}
+
+/// Let go of the walk of each list freed.
+pub(crate) fn forget_freed(world: &balaur_core::hecs::World) {
+    WALKS.with(|held| {
+        held.borrow_mut()
+            .retain(|bits, _| Entity::from_bits(*bits).is_some_and(|node| world.contains(node)));
+    });
+}
+
 /// The walk of `items` under the widget `id`, from the one kept where it holds.
-fn walked(ui: &egui::Ui, id: egui::Id, items: &Arc<[Item]>, indent: bool) -> Arc<Walked> {
+fn walked(
+    ui: &egui::Ui,
+    id: egui::Id,
+    entity: Entity,
+    items: &Arc<[Item]>,
+    indent: bool,
+) -> Arc<Walked> {
     let shut = ui.data_mut(|d| Arc::clone(d.get_temp_mut_or_default::<Arc<BTreeSet<String>>>(id)));
-    let held: Option<Arc<Walked>> = ui.data(|d| d.get_temp(id.with(WALK)));
+    let held = WALKS.with(|held| held.borrow().get(&entity.to_bits().get()).cloned());
     if let Some(held) = held.filter(|held| {
         Arc::ptr_eq(&held.items, items) && Arc::ptr_eq(&held.shut, &shut) && held.indent == indent
     }) {
@@ -354,7 +374,10 @@ fn walked(ui: &egui::Ui, id: egui::Id, items: &Arc<[Item]>, indent: bool) -> Arc
         open,
         trails,
     });
-    ui.data_mut(|d| d.insert_temp(id.with(WALK), Arc::clone(&made)));
+    WALKS.with(|held| {
+        held.borrow_mut()
+            .insert(entity.to_bits().get(), Arc::clone(&made))
+    });
     made
 }
 
@@ -936,5 +959,39 @@ fn caret_points(center: egui::Pos2, reach: f32, shut: bool) -> Vec<egui::Pos2> {
             pos2(x + reach, y - near),
             pos2(x, y + reach),
         ]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_freed_lists_walk_is_let_go_and_a_live_ones_kept() {
+        let mut world = balaur_core::hecs::World::new();
+        let (live, freed) = (world.spawn(()), world.spawn(()));
+        for node in [live, freed] {
+            let walk = Arc::new(Walked {
+                items: Arc::from(Vec::<Item>::new()),
+                shut: Arc::default(),
+                indent: false,
+                open: Vec::new(),
+                trails: Vec::new(),
+            });
+            WALKS.with(|held| held.borrow_mut().insert(node.to_bits().get(), walk));
+        }
+        world.despawn(freed).unwrap();
+        forget_freed(&world);
+        WALKS.with(|held| {
+            let held = held.borrow();
+            assert!(
+                held.contains_key(&live.to_bits().get()),
+                "a live list lost its walk"
+            );
+            assert!(
+                !held.contains_key(&freed.to_bits().get()),
+                "a freed list kept its walk"
+            );
+        });
     }
 }

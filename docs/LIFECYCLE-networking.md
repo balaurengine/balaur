@@ -477,7 +477,7 @@ Starts in `CONNECTING`. Ends in `CLOSED`.
 
 `websocket::in_flight()` counts the rows of `WebsocketState.in_flight`: `connect` adds one, and the pump removes it when it drains that socket's `Open`, `Failed` or `Closed`. 0 means every socket's first answer was delivered.
 
-Refused or ignored: `send_text`, `send_bytes` and `close` answer false once `sockets` has no row, which is every socket during a replay. `close` still marks that row `CLOSING`. `send` is not refused while connecting. The browser backend calls `ws.send_*` and ignores the result. A payload that is not a string or bytes returns an error. An event for a removed id finds no handler and still enters `WebsocketSnapshot`.
+Refused or ignored: `send_text`, `send_bytes` and `close` answer false once `sockets` has no row, which is every socket during a replay. `close` still marks that row `CLOSING`. `send` is not refused while connecting. The browser backend calls `ws.send_*` and ignores the result. A payload that is not a string or bytes returns an error. An event for a removed id finds no handler, and still enters `WebsocketSnapshot` when one is inserted.
 
 Held by a pause or a `process` mode: `pump_websocket_system` reads none of them. A handler runs through `call_on`, so a paused node hears it. A task awaiting the id stays suspended until its node can tick.
 

@@ -45,6 +45,7 @@ mod widget_scale;
 mod widget_scene_rows;
 mod widget_scrolling;
 mod widget_sizes;
+mod widget_stack_measure;
 mod widget_text;
 mod widget_transform;
 mod widget_tree;

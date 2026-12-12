@@ -152,54 +152,51 @@ fn install_mixing_api(m: &mut Module<Engine>) {
         ),
     ]);
     install_bus_readers(m);
-    m.function(
-        FILE_PEAKS,
-        |eng: &Engine, (path, buckets): (String, i64)| {
-            let Ok(sound) = crate::cache::read(eng, &path) else {
-                return Ok(Value::Nil);
-            };
-            let len = sound.bytes.len() as u64;
-            let opened = rodio::Decoder::builder()
-                .with_data(std::io::Cursor::new(sound.bytes))
-                .with_byte_len(len)
-                .build();
-            let Ok(decoder) = opened else {
-                return Ok(Value::Nil);
-            };
-            let channels = usize::from(decoder.channels().get());
-            let samples: Vec<f32> = decoder.collect();
-            let buckets = usize::try_from(buckets.max(1)).unwrap_or(1);
-            let frames = samples.len() / channels.max(1);
-            let mut peaks = vec![vec![0.0_f32; buckets]; channels];
-            for (index, sample) in samples.iter().enumerate() {
-                let frame = index / channels;
-                let bucket = (frame * buckets / frames.max(1)).min(buckets - 1);
-                let held = &mut peaks[index % channels][bucket];
-                *held = held.max(sample.abs().min(1.0));
-            }
-            Ok(Value::List(
-                peaks
-                    .into_iter()
-                    .map(|channel| {
-                        Value::List(
-                            channel
-                                .into_iter()
-                                .map(|peak| Value::Num(f64::from(peak)))
-                                .collect(),
-                        )
-                    })
-                    .collect(),
-            ))
-        },
-    )
+    m.function(FILE_PEAKS, |eng: &Engine, (path, buckets): (&str, i64)| {
+        let Ok(sound) = crate::cache::read(eng, path) else {
+            return Ok(Value::Nil);
+        };
+        let len = sound.bytes.len() as u64;
+        let opened = rodio::Decoder::builder()
+            .with_data(std::io::Cursor::new(sound.bytes))
+            .with_byte_len(len)
+            .build();
+        let Ok(decoder) = opened else {
+            return Ok(Value::Nil);
+        };
+        let channels = usize::from(decoder.channels().get());
+        let samples: Vec<f32> = decoder.collect();
+        let buckets = usize::try_from(buckets.max(1)).unwrap_or(1);
+        let frames = samples.len() / channels.max(1);
+        let mut peaks = vec![vec![0.0_f32; buckets]; channels];
+        for (index, sample) in samples.iter().enumerate() {
+            let frame = index / channels;
+            let bucket = (frame * buckets / frames.max(1)).min(buckets - 1);
+            let held = &mut peaks[index % channels][bucket];
+            *held = held.max(sample.abs().min(1.0));
+        }
+        Ok(Value::List(
+            peaks
+                .into_iter()
+                .map(|channel| {
+                    Value::List(
+                        channel
+                            .into_iter()
+                            .map(|peak| Value::Num(f64::from(peak)))
+                            .collect(),
+                    )
+                })
+                .collect(),
+        ))
+    })
     .effect(Effect::Reads);
     install_file_info(m);
 }
 
 /// `audio.file_info`: what a sound file holds, read without playing it.
 fn install_file_info(m: &mut Module<Engine>) {
-    m.function(FILE_INFO, |eng: &Engine, path: String| {
-        let Ok(sound) = crate::cache::read(eng, &path) else {
+    m.function(FILE_INFO, |eng: &Engine, path: &str| {
+        let Ok(sound) = crate::cache::read(eng, path) else {
             return Ok(Value::Nil);
         };
         let len = sound.bytes.len() as u64;
@@ -236,36 +233,36 @@ fn install_bus_readers(m: &mut Module<Engine>) {
         Ok(Value::List(names))
     })
     .effect(Effect::Reads);
-    m.function(BUS_LIMIT, |eng: &Engine, name: String| {
+    m.function(BUS_LIMIT, |eng: &Engine, name: &str| {
         bus::ensure_loaded(eng);
-        let limit = eng.resource::<bus::Buses>().borrow().limit(&name);
+        let limit = eng.resource::<bus::Buses>().borrow().limit(name);
         Ok(limit.map_or(Value::Nil, limit_table))
     })
     .effect(Effect::Reads);
-    m.function(BUS_EFFECTS, |eng: &Engine, name: String| {
+    m.function(BUS_EFFECTS, |eng: &Engine, name: &str| {
         bus::ensure_loaded(eng);
-        let effects = eng.resource::<bus::Buses>().borrow().effects(&name);
+        let effects = eng.resource::<bus::Buses>().borrow().effects(name);
         Ok(effects.map_or(Value::Nil, |effects| effects_table(&effects)))
     })
     .effect(Effect::Reads);
-    m.function(BUS_VOLUME_LINEAR, |eng: &Engine, name: String| {
+    m.function(BUS_VOLUME_LINEAR, |eng: &Engine, name: &str| {
         bus::ensure_loaded(eng);
-        let volume = eng.resource::<bus::Buses>().borrow().volume(&name);
+        let volume = eng.resource::<bus::Buses>().borrow().volume(name);
         Ok(volume)
     })
     .effect(Effect::Reads);
     m.function(
         SET_BUS_VOLUME_LINEAR,
-        |eng: &Engine, (name, volume): (String, f32)| {
+        |eng: &Engine, (name, volume): (&str, f32)| {
             // A mix being set is audio to come: the device starts opening.
             crate::ensure_loaded(eng);
             let buses = eng.resource::<bus::Buses>();
-            buses.borrow_mut().set_volume(&name, volume);
+            buses.borrow_mut().set_volume(name, volume);
             // Everything already sounding through that bus moves too, which
             // is the difference between a mixer and a default.
             eng.resource::<AudioState>()
                 .borrow_mut()
-                .reroute(&buses.borrow(), &name);
+                .reroute(&buses.borrow(), name);
             Ok(())
         },
     )

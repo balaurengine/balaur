@@ -1,6 +1,7 @@
 //! The component registry: how a plugin adds vocabulary that scene files and
 //! scripts both speak.
 
+use balaur_core::components::derived::Component;
 use balaur_core::components::{self, ComponentDef, ComponentRegistry};
 use balaur_core::{App, AppConfig, Engine};
 
@@ -659,4 +660,32 @@ fn a_component_that_takes_free_keys_still_takes_them() {
         held.get("open").is_some_and(toml::Value::is_table),
         "{held}"
     );
+}
+
+/// A kind a scene authors, and a colour a state writes over it.
+#[derive(Debug, Component)]
+#[component(name = "authored_look")]
+struct AuthoredLook {
+    #[property(default = "sphere")]
+    kind: String,
+    #[property(default = 0.0)]
+    color: f32,
+}
+
+// `states` writes its `current` state while the scene builds the node: that
+// patch must not put the schema defaults over what the scene authored.
+#[test]
+fn a_state_current_on_load_keeps_the_authored_values() {
+    let mut app = App::new(AppConfig::bare(".")).unwrap();
+    app.add_component::<AuthoredLook>();
+    let scene = "[[nodes]]\nid = \"n\"\nname = \"N\"\n\
+                 [nodes.authored_look]\nkind = \"box\"\ncolor = 1.0\n\
+                 [nodes.states]\ncurrent = \"shut\"\n\
+                 [nodes.states.shut]\nauthored_look = { color = 2.0 }\n";
+    let root = app.engine.root();
+    balaur_core::project::instantiate_scene(&app.engine, scene, root, false).unwrap();
+    let node = balaur_core::scene::find_node(&app.engine.world(), root, "N").unwrap();
+    let world = app.engine.world();
+    let look = world.get::<&AuthoredLook>(node).unwrap();
+    assert_eq!(look.kind, "box", "the authored kind was lost");
 }

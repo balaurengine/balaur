@@ -78,8 +78,8 @@ pub fn install_settings_api(m: &mut Module<Engine>) {
         Ok(Value::List(out))
     })
     .effect(Effect::Reads);
-    m.function(GET, |eng: &Engine, path: String| {
-        Ok(settings::get(eng, &path).map_or(Value::Nil, from_toml_owned))
+    m.function(GET, |eng: &Engine, path: &str| {
+        Ok(settings::get(eng, path).map_or(Value::Nil, from_toml_owned))
     })
     .effect(Effect::Reads);
     install_override_api(m);
@@ -104,18 +104,18 @@ pub fn install_settings_api(m: &mut Module<Engine>) {
         Ok(Value::Nil)
     })
     .effect(Effect::External);
-    m.function(MERGE_TOML, |eng: &Engine, text: String| {
-        settings::load(eng, &text)?;
+    m.function(MERGE_TOML, |eng: &Engine, text: &str| {
+        settings::load(eng, text)?;
         Ok(Value::Nil)
     })
     .effect(Effect::External);
     m.function(
         words::functions::TO_TOML,
-        |eng: &Engine, (scope, existing): (String, String)| {
+        |eng: &Engine, (scope, existing): (&str, &str)| {
             Ok(Value::Str(settings::to_toml(
                 eng,
-                scope_of(&scope),
-                &existing,
+                scope_of(scope),
+                existing,
             )?))
         },
     )
@@ -135,8 +135,8 @@ fn notice_change(eng: &Engine, path: String, value: Value) {
 /// the file's own value, the tags an override may name, and the overrides a
 /// key carries.
 fn install_override_api(m: &mut Module<Engine>) {
-    m.function(BASE, |eng: &Engine, path: String| {
-        Ok(settings::base(eng, &path).map_or(Value::Nil, from_toml_owned))
+    m.function(BASE, |eng: &Engine, path: &str| {
+        Ok(settings::base(eng, path).map_or(Value::Nil, from_toml_owned))
     })
     .effect(Effect::Reads);
     m.function(KNOWN_TAGS, |eng: &Engine, (): ()| {
@@ -148,17 +148,17 @@ fn install_override_api(m: &mut Module<Engine>) {
         ))
     })
     .effect(Effect::Reads);
-    m.function(keys::OVERRIDES, |eng: &Engine, path: String| {
+    m.function(keys::OVERRIDES, |eng: &Engine, path: &str| {
         Ok(Value::List(
-            settings::overrides(eng, &path)
+            settings::overrides(eng, path)
                 .into_iter()
                 .map(Value::text)
                 .collect(),
         ))
     })
     .effect(Effect::Reads);
-    m.function(words::functions::CLEAR, |eng: &Engine, path: String| {
-        settings::clear(eng, &path);
+    m.function(words::functions::CLEAR, |eng: &Engine, path: &str| {
+        settings::clear(eng, path);
         Ok(Value::Nil)
     })
     .effect(Effect::External);

@@ -148,9 +148,9 @@ fn install_lifecycle(m: &mut Module<Engine>) {
     .effect(Effect::External);
     m.function(
         "join",
-        |eng: &Engine, (url, opts): (String, Option<Value>)| {
+        |eng: &Engine, (url, opts): (&str, Option<Value>)| {
             let options = Options::read(eng, opts.as_ref())?;
-            lobby::join(&mut state(eng).borrow_mut(), eng, &url, options)?;
+            lobby::join(&mut state(eng).borrow_mut(), eng, url, options)?;
             Ok(Value::Nil)
         },
     )
@@ -159,9 +159,8 @@ fn install_lifecycle(m: &mut Module<Engine>) {
         Ok(Value::Bool(lobby::start(&mut state(eng).borrow_mut())))
     })
     .effect(Effect::External);
-    m.function("add_bot", |eng: &Engine, name: Option<String>| {
-        let name = name.unwrap_or_else(|| String::from("Bot"));
-        let slot = lobby::add_bot(&mut state(eng).borrow_mut(), &name);
+    m.function("add_bot", |eng: &Engine, name: Option<&str>| {
+        let slot = lobby::add_bot(&mut state(eng).borrow_mut(), name.unwrap_or("Bot"));
         Ok(slot.map_or(Value::Nil, slot_value))
     })
     .effect(Effect::External);

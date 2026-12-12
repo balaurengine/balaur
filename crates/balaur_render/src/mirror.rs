@@ -74,7 +74,12 @@ impl Since {
         match (started, placed, written) {
             (true, Some(placed), Some(written)) => Dirty {
                 all: false,
-                nodes: placed.into_iter().chain(written).chain(unseen).collect(),
+                nodes: placed
+                    .iter()
+                    .copied()
+                    .chain(written)
+                    .chain(unseen)
+                    .collect(),
             },
             _ => Dirty {
                 all: true,

@@ -234,19 +234,19 @@ fn install_theme(m: &mut Module<Engine>) {
         Ok(())
     })
     .effect(Effect::Draws);
-    m.function(THEME_COLOR, |eng: &Engine, name: String| {
+    m.function(THEME_COLOR, |eng: &Engine, name: &str| {
         let theme = crate::widget::theme::theme_of(
             eng,
             &theme::for_widgets(eng),
             &std::rc::Rc::new(crate::widget::theme::WidgetTheme::default()),
         );
-        Ok(theme.token(&name).map_or(Value::Nil, |colour| {
+        Ok(theme.token(name).map_or(Value::Nil, |colour| {
             let [r, g, b, a] = colour.to_srgba_unmultiplied();
             Value::Color([r, g, b, a].map(|c| f32::from(c) / 255.0))
         }))
     })
     .effect(Effect::Reads);
-    m.function(GLYPH, |eng: &Engine, name: String| {
+    m.function(GLYPH, |eng: &Engine, name: &str| {
         let theme = crate::widget::theme::theme_of(
             eng,
             &theme::for_widgets(eng),
@@ -254,7 +254,7 @@ fn install_theme(m: &mut Module<Engine>) {
         );
         let font = crate::widget::theme::icon_font(&theme);
         let names = balaur_text::glyph_names(eng, balaur_text::FontProject::Host, font);
-        Ok(names.get(&name).map(String::from).unwrap_or_default())
+        Ok(names.get(name).map(String::from).unwrap_or_default())
     })
     .effect(Effect::Reads);
     m.function(COMPLETE_THEME, |_: &Engine, doc: Value| {
@@ -580,8 +580,8 @@ fn install_queries(m: &mut Module<Engine>) {
         (TAKES_POINTER_AT, &[], "(point: Vec2) -> bool", "Whether the UI would take a press at this point, in design pixels, by the same layers as `wants_pointer`: what an editor asks of a point it is about to act on."),
         (CHORD_TEXT, &[], "(chord: string) -> string", "A chord as a widget's `shortcut` and `[input.actions]` spell it, `cmd+shift+KeyS`, in the spelling the platform shows: `⇧⌘S` on a Mac, `Ctrl+Shift+S` elsewhere. What a row naming a command writes beside it. A chord no key reads is an error."),
     ]);
-    m.function(CHORD_TEXT, |_eng: &Engine, chord: String| {
-        crate::chord::chord_text(&chord)
+    m.function(CHORD_TEXT, |_eng: &Engine, chord: &str| {
+        crate::chord::chord_text(chord)
             .ok_or_else(|| anyhow::anyhow!("no key reads the chord `{chord}`"))
     })
     .effect(Effect::Reads);
@@ -624,11 +624,11 @@ fn install_clipboard(m: &mut Module<Engine>) {
         Ok(eng.resource::<UiState>().borrow().pasted.clone())
     })
     .effect(Effect::Reads);
-    m.function(SAVE_PASTED_IMAGE, |eng: &Engine, path: String| {
+    m.function(SAVE_PASTED_IMAGE, |eng: &Engine, path: &str| {
         let Some(image) = eng.resource::<UiState>().borrow_mut().pasted_image.take() else {
             return Ok(false);
         };
-        let to = balaur_core::file_api::resolve(eng, &path)?;
+        let to = balaur_core::file_api::resolve(eng, path)?;
         balaur_core::files::backend(eng).write(&to, &crate::clipboard::png_of(&image)?)?;
         Ok(true)
     })
@@ -714,12 +714,12 @@ fn install_fonts(m: &mut Module<Engine>) {
         "{ family: str, style: str, weight: float, italic: bool, monospace: bool, ascent: float, descent: float, line_gap: float, glyphs: int, features: [str], characters: str }",
         "A face file's family and style, weight, vertical metrics in ems, glyph count, OpenType features and the characters it maps.",
     )]);
-    m.function(FONT_INFO, |eng: &Engine, path: String| {
+    m.function(FONT_INFO, |eng: &Engine, path: &str| {
         use crate::vocabulary::keys::font_info as fi;
         let Ok(bytes) = eng
             .resource::<balaur_core::project::ProjectFiles>()
             .borrow()
-            .read(&path)
+            .read(path)
         else {
             return Ok(Value::Nil);
         };

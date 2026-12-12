@@ -852,7 +852,8 @@ pub(crate) fn pump_system(eng: &Engine, _dt: f32) {
         }
         if let Some(host) = &host {
             for token in woken {
-                host.wake(token, &payload);
+                // copy: the event is kept as delivered after its waiters wake.
+                host.wake(token, payload.clone());
             }
         }
         let state = eng.resource::<EventState>();
@@ -888,7 +889,7 @@ fn wake_orphans(eng: &Engine) {
     };
     if let Some(host) = eng.script_host() {
         for token in gone {
-            host.wake(token, &Value::Nil);
+            host.wake(token, Value::Nil);
         }
     }
 }
@@ -980,9 +981,9 @@ pub fn install_events_api(m: &mut Module<Engine>) {
     ]);
     m.function(
         LISTEN,
-        |eng: &Engine, (node, name, from): (NodeId, String, Option<NodeId>)| {
+        |eng: &Engine, (node, name, from): (NodeId, &str, Option<NodeId>)| {
             let from = from.map(crate::entity_of).transpose()?;
-            subscribe(eng, crate::entity_of(node)?, &name, from);
+            subscribe(eng, crate::entity_of(node)?, name, from);
             Ok(())
         },
     )
@@ -993,26 +994,26 @@ pub fn install_events_api(m: &mut Module<Engine>) {
     .effect(Effect::Reads);
     m.function(
         STOP_LISTENING,
-        |eng: &Engine, (node, name, from): (NodeId, String, Option<NodeId>)| {
+        |eng: &Engine, (node, name, from): (NodeId, &str, Option<NodeId>)| {
             let from = from.map(crate::entity_of).transpose()?;
-            unsubscribe(eng, crate::entity_of(node)?, &name, from);
+            unsubscribe(eng, crate::entity_of(node)?, name, from);
             Ok(())
         },
     )
     .effect(Effect::Changes);
     m.function(
         EMIT,
-        |eng: &Engine, (name, payload): (String, Option<Value>)| {
-            emit(eng, &name, payload.unwrap_or(Value::Nil));
+        |eng: &Engine, (name, payload): (&str, Option<Value>)| {
+            emit(eng, name, payload.unwrap_or(Value::Nil));
             Ok(())
         },
     )
     .effect(Effect::Changes);
     m.function(
         NEXT,
-        |eng: &Engine, (name, from): (String, Option<NodeId>)| {
+        |eng: &Engine, (name, from): (&str, Option<NodeId>)| {
             let from = from.map(crate::entity_of).transpose()?;
-            Ok(i64::try_from(next(eng, &name, from)).unwrap_or(i64::MAX))
+            Ok(i64::try_from(next(eng, name, from)).unwrap_or(i64::MAX))
         },
     )
     .effect(Effect::Changes);

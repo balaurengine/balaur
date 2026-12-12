@@ -817,21 +817,21 @@ fn install_input_api(m: &mut Module<Engine>) {
     for (name, key, _) in keys::EITHER_SIDE {
         m.constant(name, balaur_script::Value::Str((*key).to_string()));
     }
-    m.function(KEY_DOWN, |eng: &Engine, key: String| {
-        check_key(&key);
-        let v = keys_for_script(eng, &key).borrow().key_down(&key);
+    m.function(KEY_DOWN, |eng: &Engine, key: &str| {
+        check_key(key);
+        let v = keys_for_script(eng, key).borrow().key_down(key);
         Ok(v)
     })
     .effect(Effect::Reads);
-    m.function(KEY_JUST_PRESSED, |eng: &Engine, key: String| {
-        check_key(&key);
-        let v = keys_for_script(eng, &key).borrow().key_just_pressed(&key);
+    m.function(KEY_JUST_PRESSED, |eng: &Engine, key: &str| {
+        check_key(key);
+        let v = keys_for_script(eng, key).borrow().key_just_pressed(key);
         Ok(v)
     })
     .effect(Effect::Reads);
-    m.function(KEY_JUST_RELEASED, |eng: &Engine, key: String| {
-        check_key(&key);
-        let v = keys_for_script(eng, &key).borrow().key_just_released(&key);
+    m.function(KEY_JUST_RELEASED, |eng: &Engine, key: &str| {
+        check_key(key);
+        let v = keys_for_script(eng, key).borrow().key_just_released(key);
         Ok(v)
     })
     .effect(Effect::Reads);
@@ -937,9 +937,9 @@ fn install_feed_api(m: &mut Module<Engine>) {
     .effect(Effect::External);
     m.function(
         SET_TOUCH,
-        |eng: &Engine, (id, position, phase): (i64, Value, String)| {
+        |eng: &Engine, (id, position, phase): (i64, Value, &str)| {
             let (x, y) = vec2_of("a touch position", &position)?;
-            let phase = match phase.as_str() {
+            let phase = match phase {
                 words::phases::START => TouchPhase::Start,
                 words::phases::MOVE => TouchPhase::Move,
                 words::phases::END => TouchPhase::End,
