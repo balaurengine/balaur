@@ -1041,12 +1041,14 @@ impl<'a> Measure<'a> {
             if caption.is_empty() {
                 return None;
             }
+            // Broken only past the draw's `SLACK`, so the lines measured
+            // are the lines drawn.
             self.galley_in(
                 index,
                 &caption,
                 widget,
                 &at,
-                Some((width - inset.x).max(1.0)),
+                Some((width - inset.x).max(1.0) + crate::widget::text::SLACK),
             )
         };
         let size = size.max(egui::Vec2::ZERO);

@@ -228,9 +228,11 @@ pub(crate) fn cuts(widget: &Widget, style: &crate::widget::theme::Style) -> bool
     widget.truncate || style.truncate == Some(true)
 }
 
-/// What a line may run past its column before it is cut: a layout's sums
-/// leave a box a hair short of the text it was measured for.
-const SLACK: f32 = 0.5;
+/// What a line may run past its box before it is cut or wrapped: a layout's
+/// sums leave a box a hair short of the text it was measured for (a
+/// centred word 152.54999 wide for 152.55003), and a line that fits would
+/// break before its last word.
+pub(crate) const SLACK: f32 = 0.5;
 
 /// The width a label shapes at, and the column it is cut at when it states
 /// one. A grown child was squeezed by the layout, so the box it was given is
@@ -257,10 +259,11 @@ fn label_width(
     } else {
         0.0
     };
-    // A wrapping block takes the room; a truncating line its column, cut only
-    // past its `SLACK`, as `caption_room` and `elided` allow.
+    // A wrapping block takes the room and a truncating line its column, each
+    // broken or cut only past its `SLACK`, as `caption_room` and `elided`
+    // allow.
     let width = if widget.wrap {
-        Some(room.max(1.0))
+        Some(room.max(1.0) + SLACK)
     } else if cuts(widget, style) && stated > 0.0 {
         Some(stated + SLACK)
     } else {

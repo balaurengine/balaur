@@ -291,3 +291,31 @@ fn a_widget_takes_the_text_keys_text2d_takes() {
     assert_eq!(style["underline"].as_str(), Some("double"));
     assert_eq!(style["letter_spacing"].as_float(), Some(2.0));
 }
+
+// A wrapping label draws on one line in a box a hair short of it, as a
+// layout's sums leave one (a centred word, 152.54999 for 152.55003).
+#[test]
+fn a_wrapping_label_in_a_box_a_hair_short_draws_on_one_line() {
+    let text = "to eat out";
+    let (_dir, app) = app_with_editor_fonts();
+    let ctx = egui::Context::default();
+    let free = toml::toml! { kind = "label" x = 0.0 y = 0.0 text = text font_size = 30.0 widget_text = { wrap = true } };
+    let free = add_widget(&app, &free.into());
+    settle(&app, &ctx);
+    settle(&app, &ctx);
+    let natural = balaur_ui::natural_size(&app.engine, free).expect("the word measured");
+    let short = f64::from(natural.x) - 0.00005;
+    let column = toml::toml! { kind = "column" x = 0.0 y = 100.0 width = short padding = 0.0 widget_layout = { align_items = "stretch" } };
+    let column = add_widget(&app, &column.into());
+    let boxed =
+        toml::toml! { kind = "label" text = text font_size = 30.0 widget_text = { wrap = true } };
+    let boxed = add_child_widget(&app, column, "Word", &boxed.into());
+    settle(&app, &ctx);
+    settle(&app, &ctx);
+    let said = balaur_ui::widget_rect(boxed).expect("the boxed word drew");
+    assert!(
+        said.height() < natural.y * 1.5,
+        "a box {short} wide for a line {} wide drew it on one: {said:?}",
+        natural.x
+    );
+}
