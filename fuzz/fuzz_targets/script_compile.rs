@@ -11,7 +11,7 @@ fuzz_target!(|data: &[u8]| {
     };
     let _ = errors(src, &Options::default());
     let _ = fmt::format(src);
-    let _ = analysis::analyze(src, &HostApi::default());
+    let _ = analysis::analyze(src, &std::sync::Arc::new(HostApi::default()));
     if let Ok(c) = compile(src, &Options::default()) {
         if let Err(e) = wasmparser::Validator::new().validate_all(&c.wasm) {
             panic!("the compiler wrote a module that does not validate: {e}");
