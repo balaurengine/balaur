@@ -2507,7 +2507,7 @@ On a node carrying `sound`, as `node.sound.<method>`:
 
 `ui` · 3 properties
 
-A list's rows, each an instance of one scene part, built only while in view or `ahead` rows from it, at most `per_frame` a frame. The node is a vertical `scroll`, or sits inside one among other content, such as a page column holding a header, the list and a footer; then the view is the part of the scrolls holding it that the node fills. `ui::set_rows` hands them their items, and each row's script hears its item through `show(data)` when it is bound to one; a row scrolled away is hidden and bound again to the next. Rows are as tall as their part lays them out, the theme's sizes included, and a row not built holds the space it last measured, or the rows' mean, or before any is measured the mean another list of the same part measured
+A `scroll`'s rows, each an instance of one scene part, built only while in view or `ahead` rows from it, at most `per_frame` a frame. `ui::set_rows` hands them their items, and each row's script hears its item through `show(data)` when it is bound to one; a row scrolled away is hidden and bound again to the next. Rows are as tall as their part lays them out, the theme's sizes included, and a row not built holds the space it last measured, or the rows' mean
 
 <table>
 <thead><tr><th>property</th><th>type</th><th>default</th><th>description</th></tr></thead>
