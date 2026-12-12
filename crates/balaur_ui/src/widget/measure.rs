@@ -753,12 +753,13 @@ impl<'a> Measure<'a> {
         }
         let parts = [pic.x, mark.x, text.x].iter().filter(|w| **w > 0.0).count();
         let between = gap * parts.saturating_sub(1) as f32;
+        let lead = if parts == 0 { 0.0 } else { tail_gap };
         let floor = vec2(style.width.unwrap_or(0.0), style.height.unwrap_or(0.0));
         let face = if style.stacked() {
             crate::widget::button::stacked_size(&[pic, mark, text], gap)
         } else {
             vec2(
-                pic.x + mark.x + text.x + between + tail_gap + tail.x,
+                pic.x + mark.x + text.x + between + lead + tail.x,
                 pic.y.max(mark.y).max(text.y).max(tail.y),
             )
         };

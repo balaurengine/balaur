@@ -119,11 +119,13 @@ fn face_of(
     // before the trailing text, which belongs to the far edge.
     let parts = [pic.x, mark.x, text.x].iter().filter(|w| **w > 0.0).count();
     let between = gap * parts.saturating_sub(1) as f32;
+    // A trailing part alone has no gap before it, so it stands centred.
+    let lead = if parts == 0 { 0.0 } else { tail_gap };
     let size = if style.stacked() {
         stacked_size(&[pic, mark, text], gap)
     } else {
         vec2(
-            pic.x + mark.x + text.x + between + tail_gap + tail.x,
+            pic.x + mark.x + text.x + between + lead + tail.x,
             pic.y.max(mark.y).max(text.y).max(tail.y),
         )
     };

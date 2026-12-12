@@ -477,3 +477,38 @@ fn a_trailing_role_wears_the_trailing_part_as_a_chip() {
     });
     assert!(words, "the price is drawn on the chip in the role's ink");
 }
+
+// A button that is its trailing chip alone, a level's badge, wears it
+// centred: no gap is kept before it with nothing there.
+#[test]
+fn a_button_that_is_its_trailing_chip_alone_wears_it_centred() {
+    let (dir, app) = app_with_editor_fonts();
+    std::fs::create_dir_all(dir.path().join("themes")).unwrap();
+    std::fs::write(
+        dir.path().join("themes/level.toml"),
+        "type = \"widget_theme\"\n\n[roles.level]\nfill = \"#ffcc00\"\npadding_x = 4\npadding_y = 1\n",
+    )
+    .unwrap();
+    let chip = add_widget(
+        &app,
+        &toml::toml! { kind = "button" text = "" theme = "themes/level.toml" x = 20.0 y = 20.0 widget_button = { trailing = "A1", trailing_role = "level" } }
+            .into(),
+    );
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let out = pass(&app, &ctx, vec![]);
+    let button = balaur_ui::widget_rect(chip).expect("it drew");
+    let gold = egui::Color32::from_rgb(0xff, 0xcc, 0x00);
+    let pill = out
+        .shapes
+        .iter()
+        .find_map(|s| match &s.shape {
+            egui::epaint::Shape::Rect(r) if r.fill == gold => Some(r.rect),
+            _ => None,
+        })
+        .expect("the chip's fill is drawn");
+    assert!(
+        (pill.center().x - button.center().x).abs() < 0.6,
+        "the chip {pill:?} stands in the middle of {button:?}"
+    );
+}

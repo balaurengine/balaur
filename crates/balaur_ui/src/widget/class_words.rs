@@ -218,6 +218,28 @@ pub(crate) fn fit_words(bits: u64) -> Vec<&'static str> {
     })
 }
 
+/// The class words a container takes until what it holds fits: its own
+/// `fit`, else its theme's.
+pub(crate) fn fit_list<'a>(
+    widget: &'a crate::Widget,
+    style: &'a crate::widget::theme::Style,
+) -> &'a [smol_str::SmolStr] {
+    if widget.layout.fit.is_empty() {
+        style.fit.as_deref().unwrap_or(&[])
+    } else {
+        &widget.layout.fit
+    }
+}
+
+/// Whether the fit container at `bits` has every word of its list in force.
+pub(crate) fn spent(bits: u64) -> bool {
+    FITS.with(|fits| {
+        fits.borrow()
+            .get(&bits)
+            .is_some_and(|fit| !fit.list.is_empty() && fit.step == fit.list.len())
+    })
+}
+
 /// The number that moves when any container's step does.
 pub(crate) fn generation() -> u64 {
     GENERATION.get()

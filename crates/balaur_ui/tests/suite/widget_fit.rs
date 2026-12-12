@@ -555,3 +555,53 @@ fn a_window_put_in_a_class_word_passes_it_to_what_it_holds() {
     settled(&app, &ctx);
     assert!(close(rect(label).width(), 40.0), "{:?}", rect(label));
 }
+
+// A fit row that wraps keeps one line while it has words left to give way,
+// and with every one in force wraps as it says rather than run past its end.
+#[test]
+fn a_fit_row_that_wraps_wraps_once_its_words_are_spent() {
+    let (_dir, app) = app_with(BOXES);
+    let page = add_widget(
+        &app,
+        &toml::toml! {
+            kind = "column" theme = "themes/t.toml" x = 0.0 y = 0.0 width = 80.0 height = 100.0
+            padding = 0.0
+        }
+        .into(),
+    );
+    let row = add_child_widget(
+        &app,
+        page,
+        "bar",
+        &toml::toml! {
+            kind = "row" role = "bar" width_percent = 100.0 padding = 0.0
+            widget_layout = { gap = [0.0, 0.0], align_items = "start", wrap_children = "wrap" }
+        }
+        .into(),
+    );
+    let boxes: Vec<Entity> = (0..3)
+        .map(|i| {
+            add_child_widget(
+                &app,
+                row,
+                &format!("b{i}"),
+                &toml::toml! { kind = "label" text = "" role = "x" }.into(),
+            )
+        })
+        .collect();
+    let ctx = egui::Context::default();
+    settled(&app, &ctx);
+    let drawn: Vec<egui::Rect> = boxes.iter().map(|b| rect(*b)).collect();
+    assert!(
+        close(drawn[0].width(), 30.0),
+        "every word in force: {drawn:?}"
+    );
+    assert!(
+        close(drawn[2].min.x, 0.0) && close(drawn[2].min.y, 10.0),
+        "the third box wraps to a second line: {drawn:?}"
+    );
+    assert!(
+        drawn.iter().all(|r| r.max.x <= 80.5),
+        "nothing runs past the row's end: {drawn:?}"
+    );
+}

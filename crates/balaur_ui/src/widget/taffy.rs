@@ -19,6 +19,7 @@ use taffy::style_helpers::TaffyMaxContent;
 use crate::vocabulary::words as w;
 use crate::widget::arena::Placed;
 use crate::widget::arrange::Pad;
+use crate::widget::class_words::fit_list;
 use crate::widget::measure::Measure;
 use crate::widget::node::{Widget, lays_out};
 use crate::widget::taffy_style::{
@@ -121,6 +122,8 @@ struct Shape {
     /// The padding its `safe_padding` keeps on taffy's sides, over `pad`; a
     /// size it states grows by it.
     safe: Pad,
+    /// A fit container with every word in force: it wraps as it says.
+    spent: bool,
 }
 
 /// Everything [`style_of`] and the `fills` override read, hashed into one
@@ -142,6 +145,7 @@ fn style_key(
         is_root,
         folded,
         safe,
+        spent,
     } = shape;
     let mut hasher = rustc_hash::FxHasher::default();
     // The role's own size is part of the shape, or a theme swap leaves the
@@ -154,6 +158,7 @@ fn style_key(
         side.to_bits().hash(&mut hasher);
     }
     shown.hash(&mut hasher);
+    spent.hash(&mut hasher);
     widget.kind.hash(&mut hasher);
     widget.grow.to_bits().hash(&mut hasher);
     widget.width.to_bits().hash(&mut hasher);
@@ -330,8 +335,9 @@ fn style_of(widget: &Widget, style: &crate::widget::theme::Style, shape: Shape) 
     box_into(&mut out, widget, shape.is_root);
     flex_into(&mut out, widget);
     grid_into(&mut out, widget);
-    // A fit container stays on one line: its words are what give way.
-    if !fit_list(widget, style).is_empty() {
+    // A fit container stays on one line while it has words left to give way;
+    // with every one in force it wraps as it says.
+    if !fit_list(widget, style).is_empty() && !shape.spent {
         out.flex_wrap = FlexWrap::NoWrap;
     }
     // A caption its theme cuts gives way in its row for the cut, as CSS's
@@ -341,19 +347,6 @@ fn style_of(widget: &Widget, style: &crate::widget::theme::Style, shape: Shape) 
         out.min_size.width = length(least.x);
     }
     out
-}
-
-/// The class words a container takes until what it holds fits: its own
-/// `fit`, else its theme's.
-pub(crate) fn fit_list<'a>(
-    widget: &'a Widget,
-    style: &'a crate::widget::theme::Style,
-) -> &'a [smol_str::SmolStr] {
-    if widget.layout.fit.is_empty() {
-        style.fit.as_deref().unwrap_or(&[])
-    } else {
-        &widget.layout.fit
-    }
 }
 
 /// The padding `shape` keeps, its `safe_padding` in, and `sizes` grown by
@@ -861,6 +854,7 @@ fn sync(
         shown: widget.visible || is_root,
         is_root,
         folded,
+        spent: crate::widget::class_words::spent(placed.entity.to_bits().get()),
     };
     let stamp = style_key(widget, &look.style, shape, fills);
     // A leaf's size is its content's, and nothing about the style says the
