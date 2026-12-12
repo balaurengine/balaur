@@ -99,6 +99,11 @@ pub trait Args {
     fn text(&self, _index: usize) -> Option<&str> {
         None
     }
+    /// The argument whatever its kind, lent where the backend holds it
+    /// built; `None` where it does not, or past the last.
+    fn lent(&self, _index: usize) -> Option<&Value> {
+        None
+    }
     /// Missing, or nil.
     fn is_nil(&self, index: usize) -> bool;
     /// The argument whatever its kind, moved out where the backend holds it
@@ -143,6 +148,9 @@ impl Args for Values<'_> {
             _ => None,
         }
     }
+    fn lent(&self, index: usize) -> Option<&Value> {
+        self.0.get(index)
+    }
     fn is_nil(&self, index: usize) -> bool {
         matches!(self.0.get(index), None | Some(Value::Nil))
     }
@@ -159,12 +167,24 @@ pub trait FromArg: Sized {
     /// Argument `index` where the backend holds it. A type with a cheaper read
     /// than a whole value says so.
     fn read(args: &mut dyn Args, index: usize) -> Result<Self> {
-        if index < args.len() {
-            Self::from_arg(Some(&args.value(index)))
-        } else {
-            Self::from_arg(None)
-        }
+        read_with(args, index, Self::from_arg)
     }
+}
+
+/// Argument `index` read by `from_arg`: borrowed where the backend lends it,
+/// else moved out, and `None` past the last.
+fn read_with<T>(
+    args: &mut dyn Args,
+    index: usize,
+    from_arg: impl FnOnce(Option<&Value>) -> Result<T>,
+) -> Result<T> {
+    if index >= args.len() {
+        return from_arg(None);
+    }
+    if let Some(v) = args.lent(index) {
+        return from_arg(Some(v));
+    }
+    from_arg(Some(&args.value(index)))
 }
 
 /// A whole argument list. Implemented for scalars (one argument) and for
@@ -204,7 +224,7 @@ macro_rules! num_arg {
                 match (args.num(index), args.int(index)) {
                     (Some(number), _) => Ok(number as Self),
                     (_, Some(whole)) => Ok(whole as Self),
-                    _ => Self::from_arg((index < args.len()).then(|| args.value(index)).as_ref()),
+                    _ => read_with(args, index, Self::from_arg),
                 }
             }
         }
@@ -232,7 +252,7 @@ macro_rules! int_arg {
                     (Some(whole), _) => Self::try_from(whole)
                         .map_err(|_| anyhow::anyhow!("{whole} is out of range for {}", stringify!($t))),
                     (_, Some(number)) => Ok(number as Self),
-                    _ => Self::from_arg((index < args.len()).then(|| args.value(index)).as_ref()),
+                    _ => read_with(args, index, Self::from_arg),
                 }
             }
         }
@@ -256,7 +276,7 @@ impl FromArg for bool {
     fn read(args: &mut dyn Args, index: usize) -> Result<Self> {
         match args.flag(index) {
             Some(flag) => Ok(flag),
-            None => Self::from_arg((index < args.len()).then(|| args.value(index)).as_ref()),
+            None => read_with(args, index, Self::from_arg),
         }
     }
 }
@@ -271,7 +291,7 @@ impl FromArg for String {
     fn read(args: &mut dyn Args, index: usize) -> Result<Self> {
         match args.text(index) {
             Some(text) => Ok(text.to_string()),
-            None => Self::from_arg((index < args.len()).then(|| args.value(index)).as_ref()),
+            None => read_with(args, index, Self::from_arg),
         }
     }
 }
@@ -290,7 +310,7 @@ impl FromArg for NodeId {
     fn read(args: &mut dyn Args, index: usize) -> Result<Self> {
         match args.node(index) {
             Some(bits) => Ok(Self(bits)),
-            None => Self::from_arg((index < args.len()).then(|| args.value(index)).as_ref()),
+            None => read_with(args, index, Self::from_arg),
         }
     }
 }

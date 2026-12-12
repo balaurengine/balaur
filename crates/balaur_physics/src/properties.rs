@@ -14,10 +14,19 @@ use balaur_core::layers::LayerSet;
 /// `balaur_core::components::as_node` does: `None` for the empty default and
 /// for a path that names nothing yet.
 pub(crate) fn node_at(eng: &Engine, from: Entity, path: &str) -> Option<Entity> {
+    node_in(&eng.world(), from, path)
+}
+
+/// [`node_at`], for a caller already holding the world.
+pub(crate) fn node_in(
+    world: &balaur_core::hecs::World,
+    from: Entity,
+    path: &str,
+) -> Option<Entity> {
     if path.trim().is_empty() {
         return None;
     }
-    balaur_core::scene::find_node(&eng.world(), from, path)
+    balaur_core::scene::find_node(world, from, path)
 }
 
 /// How physics drives a body's node.

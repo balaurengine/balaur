@@ -34,7 +34,7 @@ pub use stepping::Step;
 pub use values::Value;
 
 use crate::{Compiled, FnInfo, Literal, Meta, Ty, show, words};
-use engine::{Raw, Setup, Shared, Wasm};
+use engine::{Raw, Raws, Setup, Shared, Wasm};
 use smallvec::SmallVec;
 use std::cell::{RefCell, RefMut};
 use std::rc::Rc;
@@ -407,25 +407,20 @@ impl Runtime {
                 "`{ty}` is a struct: a script's own object is a class, `pub class {ty}`"
             ));
         }
-        let fields = init
-            .iter()
-            // copy: the caller keeps its own values.
-            .map(|(name, value)| (smol_str::SmolStr::new(*name), value.clone()))
-            .collect();
+        let raw = self.encode_struct(ty, |n| init.iter().find(|(k, _)| *k == n).map(|(_, v)| v))?;
         let ty = Rc::new(Ty::Struct(ty.into()));
-        let raw = self.encode(&ty, &Value::Struct(ty_name(&ty).into(), fields))?;
         Ok(Object {
             ty,
-            raw: raw.into(),
+            raw: raw.into_iter().collect(),
             unit: self.unit,
         })
     }
 
     pub fn get(&mut self, obj: &Object, field: &str) -> Option<Value> {
         self.in_unit(obj.unit, |rt| {
-            let (off, ty) = rt.field_at(obj.type_name(), field)?;
-            let raw = rt.held(obj, off, &ty);
-            Some(decode(&rt.meta, &Live(&*rt.wasm), &ty, &raw))
+            let (off, ty) = field_at(&rt.meta, obj.type_name(), field)?;
+            let raw = rt.held(obj, off, ty);
+            Some(decode(&rt.meta, &Live(&*rt.wasm), ty, &raw))
         })
     }
 
@@ -459,16 +454,17 @@ impl Runtime {
 
     pub fn set(&mut self, obj: &mut Object, field: &str, value: &Value) -> Result<(), RunError> {
         self.in_unit(obj.unit, |rt| {
-            let (off, ty) = rt.field_at(obj.type_name(), field).ok_or(RunError {
+            let meta = Arc::clone(&rt.meta);
+            let (off, ty) = field_at(&meta, obj.type_name(), field).ok_or(RunError {
                 msg: format!("no field `{field}`"),
                 line: None,
             })?;
-            let new = rt.encode(&ty, value)?;
-            let old = rt.held(obj, off, &ty);
+            let new = rt.encode(ty, value)?;
+            let old = rt.held(obj, off, ty);
             let base = obj.raw[0].i32() as u32 as usize + values::OBJ_HEADER + 8 * off;
             let bytes: Vec<u8> = new.iter().flat_map(|raw| raw.bytes()).collect();
             rt.wasm.write(base, &bytes);
-            rt.release(&ty, &old);
+            rt.release(ty, &old);
             Ok(())
         })
     }
@@ -484,12 +480,13 @@ impl Runtime {
         pointer: i32,
     ) -> Result<(), RunError> {
         self.in_unit(obj.unit, |rt| {
-            let (off, ty) = rt.field_at(obj.type_name(), field).ok_or(RunError {
+            let meta = Arc::clone(&rt.meta);
+            let (off, ty) = field_at(&meta, obj.type_name(), field).ok_or(RunError {
                 msg: format!("no field `{field}`"),
                 line: None,
             })?;
             let mut new = vec![Raw::I32(pointer)];
-            match &ty {
+            match ty {
                 Ty::Struct(class) if rt.meta.is_class(class) => {}
                 Ty::Optional(inner) if matches!(&**inner, Ty::Struct(c) if rt.meta.is_class(c)) => {
                     new.push(Raw::I32(1));
@@ -499,11 +496,11 @@ impl Runtime {
             let count = rd32(&Live(&*rt.wasm), pointer as u32 as usize);
             rt.wasm
                 .write(pointer as u32 as usize, &(count + 1).to_le_bytes());
-            let old = rt.held(obj, off, &ty);
+            let old = rt.held(obj, off, ty);
             let base = obj.raw[0].i32() as u32 as usize + values::OBJ_HEADER + 8 * off;
             let bytes: Vec<u8> = new.iter().flat_map(|raw| raw.bytes()).collect();
             rt.wasm.write(base, &bytes);
-            rt.release(&ty, &old);
+            rt.release(ty, &old);
             Ok(())
         })
     }
@@ -584,7 +581,8 @@ impl Runtime {
 
     /// Calls a free function.
     pub fn call(&mut self, key: &str, args: &[Value]) -> Result<Value, RunError> {
-        let info = self.meta.function(key).cloned().ok_or(RunError {
+        let meta = Arc::clone(&self.meta);
+        let info = meta.function(key).ok_or(RunError {
             msg: format!("no function `{key}`"),
             line: None,
         })?;
@@ -593,7 +591,7 @@ impl Runtime {
                 "`{key}` is a method or async; use `call_method` or `start`"
             ));
         }
-        let mut a = vec![];
+        let mut a = Raws::new();
         for (t, v) in info.params.iter().zip(args) {
             a.extend(self.encode(t, v)?);
         }
@@ -677,7 +675,7 @@ impl Runtime {
         args: &[Value],
     ) -> Result<Value, RunError> {
         self.in_unit(obj.unit, |rt| {
-            let mut a = obj.raw.to_vec();
+            let mut a: Raws = obj.raw.iter().copied().collect();
             for (t, v) in info.params.iter().zip(args) {
                 a.extend(rt.encode(t, v)?);
             }
@@ -689,7 +687,8 @@ impl Runtime {
 
     /// Starts `key` (`fn` or `Struct.method`); [`Runtime::poll`] runs it.
     pub fn start(&mut self, key: &str, args: &[Value]) -> Result<Task, RunError> {
-        let info = self.meta.function(key).cloned().ok_or(RunError {
+        let meta = Arc::clone(&self.meta);
+        let info = meta.function(key).ok_or(RunError {
             msg: format!("no function `{key}`"),
             line: None,
         })?;
@@ -697,7 +696,7 @@ impl Runtime {
             return fail(format!("`{key}` is not async"));
         }
         let frame = self.alloc(info.frame_size)?;
-        let mut a = vec![Raw::I32(frame as i32)];
+        let mut a: Raws = smallvec::smallvec![Raw::I32(frame as i32)];
         for (t, v) in info.params.iter().zip(args) {
             a.extend(self.encode(t, v)?);
         }
@@ -927,9 +926,9 @@ impl Runtime {
     // The object field `field` of `obj` holds, a class or a class that is
     // there; `None` for a field of another type, or nil.
     fn held_object(&self, obj: &Object, field: &str) -> Option<i32> {
-        let (off, ty) = self.field_at(obj.type_name(), field)?;
-        let raw = self.held(obj, off, &ty);
-        match &ty {
+        let (off, ty) = field_at(&self.meta, obj.type_name(), field)?;
+        let raw = self.held(obj, off, ty);
+        match ty {
             Ty::Struct(class) if self.meta.is_class(class) => Some(raw[0].i32()),
             Ty::Optional(inner) => match &**inner {
                 Ty::Struct(class) if self.meta.is_class(class) && raw[1].i32() != 0 => {
@@ -946,35 +945,25 @@ impl Runtime {
     // the object at `pointer`, counted once more; what it held is let go of.
     fn point_field(&mut self, obj: &Object, field: &str, pointer: i32) -> Result<(), RunError> {
         self.in_unit(obj.unit, |rt| {
-            let (off, ty) = rt.field_at(obj.type_name(), field).ok_or(RunError {
+            let meta = Arc::clone(&rt.meta);
+            let (off, ty) = field_at(&meta, obj.type_name(), field).ok_or(RunError {
                 msg: format!("no field `{field}`"),
                 line: None,
             })?;
-            let new = match &ty {
+            let new = match ty {
                 Ty::Optional(_) => [Raw::I32(pointer), Raw::I32(1)].to_vec(),
                 _ => vec![Raw::I32(pointer)],
             };
             let count = rd32(&Live(&*rt.wasm), pointer as u32 as usize);
             rt.wasm
                 .write(pointer as u32 as usize, &(count + 1).to_le_bytes());
-            let old = rt.held(obj, off, &ty);
+            let old = rt.held(obj, off, ty);
             let base = obj.raw[0].i32() as u32 as usize + values::OBJ_HEADER + 8 * off;
             let bytes: Vec<u8> = new.iter().flat_map(|raw| raw.bytes()).collect();
             rt.wasm.write(base, &bytes);
-            rt.release(&ty, &old);
+            rt.release(ty, &old);
             Ok(())
         })
-    }
-
-    fn field_at(&self, ty: &str, field: &str) -> Option<(usize, Ty)> {
-        let mut off = 0;
-        for (n, t) in self.meta.fields(ty)? {
-            if n == field {
-                return Some((off, t.clone()));
-            }
-            off += width(&self.meta, t);
-        }
-        None
     }
 
     fn alloc(&mut self, n: u32) -> Result<u32, RunError> {
@@ -1131,4 +1120,16 @@ fn literal(l: &Literal) -> Value {
             ],
         ),
     }
+}
+
+// Where field `field` of struct `ty` starts, in slots, and its type.
+fn field_at<'m>(meta: &'m Meta, ty: &str, field: &str) -> Option<(usize, &'m Ty)> {
+    let mut off = 0;
+    for (n, t) in meta.fields(ty)? {
+        if n == field {
+            return Some((off, t));
+        }
+        off += width(meta, t);
+    }
+    None
 }

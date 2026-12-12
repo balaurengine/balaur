@@ -89,7 +89,7 @@ fn unload_walk(eng: &Engine, path: &str, seen: &mut Vec<String>) {
     };
     let Some(file) = eng
         .try_resource::<SceneFiles>()
-        .and_then(|files| files.borrow_mut().0.shift_remove(&key))
+        .and_then(|files| files.borrow_mut().0.shift_remove(&*key))
     else {
         return;
     };
@@ -126,7 +126,7 @@ pub(crate) fn instantiate_main_scene(
             eng.resource::<SceneFiles>()
         });
         files.borrow_mut().0.insert(
-            key,
+            key.into_owned(),
             SceneFile {
                 stamp,
                 source: source.into(),

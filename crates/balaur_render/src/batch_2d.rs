@@ -61,24 +61,55 @@ pub(crate) fn batchable(renderable: &Renderable2d) -> Option<Mesh> {
     }
 }
 
-/// The key a batchable node joins a run by.
-pub(crate) fn key_of(
-    renderable: &Renderable2d,
+/// A [`BatchKey`] read in place: what a node is compared with its kept key
+/// by, each frame, and what a key is built from on a new cut.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct KeyView<'a> {
+    pub(crate) mesh: Mesh,
+    pub(crate) texture: &'a str,
+    pub(crate) material: &'a str,
+    pub(crate) debug: crate::debug_draw::DebugDraw,
+}
+
+impl KeyView<'_> {
+    pub(crate) fn to_key(self) -> BatchKey {
+        BatchKey {
+            mesh: self.mesh,
+            texture: self.texture.to_owned(),
+            material: self.material.to_owned(),
+            debug: self.debug,
+        }
+    }
+
+    /// Whether a node's key now, `None` for one no run can take, is the one kept.
+    pub(crate) fn same(now: Option<Self>, kept: Option<&BatchKey>) -> bool {
+        match (now, kept) {
+            (Some(now), Some(kept)) => {
+                now.mesh == kept.mesh
+                    && now.texture == kept.texture
+                    && now.material == kept.material
+                    && now.debug == kept.debug
+            }
+            (None, None) => true,
+            _ => false,
+        }
+    }
+}
+
+/// The key a batchable node joins a run by, `material` the node's own or
+/// the one it inherited.
+pub(crate) fn key_of<'a>(
+    renderable: &'a Renderable2d,
     mesh: Mesh,
     debug: crate::debug_draw::DebugDraw,
-    inherited: balaur_core::scene::MaterialId,
-) -> BatchKey {
-    let material = if renderable.material.is_empty() {
-        inherited.reference().to_string()
-    } else {
-        renderable.material.clone()
-    };
-    BatchKey {
+    material: &'a str,
+) -> KeyView<'a> {
+    KeyView {
         mesh,
         texture: renderable
             .sprite
             .as_ref()
-            .map_or_else(|| renderable.texture.clone(), |sprite| sprite.path.clone()),
+            .map_or(&renderable.texture, |sprite| &sprite.path),
         material,
         debug,
     }
@@ -137,20 +168,21 @@ pub(crate) struct Run {
 /// `entry` answers what a node would join a run by, and `None` for one that
 /// cannot join any. A stretch shorter than [`MIN_RUN`] is left out, so its
 /// nodes keep the objects they already have.
-pub(crate) fn runs(
+pub(crate) fn runs<'k>(
     order: &[Entity],
-    mut entry: impl FnMut(Entity) -> Option<BatchKey>,
+    mut entry: impl FnMut(Entity) -> Option<&'k BatchKey>,
 ) -> Vec<Run> {
     let mut out: Vec<Run> = Vec::new();
     let mut open: Option<Run> = None;
     for &entity in order {
         match entry(entity) {
             Some(key) => match &mut open {
-                Some(run) if run.key == key => run.members.push(entity),
+                Some(run) if run.key == *key => run.members.push(entity),
                 _ => {
                     close(&mut out, open.take());
                     open = Some(Run {
-                        key,
+                        // copy: once a run, which keeps its key past the cut
+                        key: key.clone(),
                         members: vec![entity],
                     });
                 }
@@ -225,15 +257,39 @@ mod tests {
     }
 
     #[test]
+    fn a_key_read_in_place_is_the_key_it_builds() {
+        let renderable =
+            Renderable2d::fresh(Shape2d::Flat(balaur_geometry::primitive::Flat::Circle {
+                radius: 1.0,
+                segments: 16,
+            }));
+        let mesh = batchable(&renderable).expect("a flat shape batches");
+        let debug = crate::debug_draw::DebugDraw::default();
+        let now = key_of(&renderable, mesh, debug, "inherited.material");
+        let kept = now.to_key();
+        assert_eq!(kept.material, "inherited.material");
+        assert!(KeyView::same(Some(now), Some(&kept)));
+        let other = key_of(&renderable, mesh, debug, "other.material");
+        assert!(!KeyView::same(Some(other), Some(&kept)));
+        assert!(
+            !KeyView::same(None, Some(&kept)),
+            "a node that left its run"
+        );
+        assert!(KeyView::same(None, None));
+    }
+
+    #[test]
     fn a_stretch_shorter_than_the_minimum_is_not_a_run() {
         let order: Vec<Entity> = (0..3).map(entity).collect();
-        assert!(runs(&order, |_| Some(key("a"))).is_empty());
+        let a = key("a");
+        assert!(runs(&order, |_| Some(&a)).is_empty());
     }
 
     #[test]
     fn nodes_sharing_a_key_become_one_run() {
         let order: Vec<Entity> = (0..6).map(entity).collect();
-        let cut = runs(&order, |_| Some(key("a")));
+        let a = key("a");
+        let cut = runs(&order, |_| Some(&a));
         assert_eq!(cut.len(), 1);
         assert_eq!(cut[0].members.len(), 6);
     }
@@ -241,7 +297,8 @@ mod tests {
     #[test]
     fn a_node_that_cannot_batch_cuts_the_run() {
         let order: Vec<Entity> = (0..9).map(entity).collect();
-        let cut = runs(&order, |e| (e != entity(4)).then(|| key("a")));
+        let a = key("a");
+        let cut = runs(&order, |e| (e != entity(4)).then_some(&a));
         assert_eq!(cut.len(), 2, "four each side of the node that cannot");
         assert_eq!(cut[0].members.len(), 4);
         assert_eq!(cut[1].members.len(), 4);
@@ -250,9 +307,8 @@ mod tests {
     #[test]
     fn a_different_key_starts_another_run() {
         let order: Vec<Entity> = (0..8).map(entity).collect();
-        let cut = runs(&order, |e| {
-            Some(if e.id() < 4 { key("a") } else { key("b") })
-        });
+        let (a, b) = (key("a"), key("b"));
+        let cut = runs(&order, |e| Some(if e.id() < 4 { &a } else { &b }));
         assert_eq!(cut.len(), 2);
         assert_eq!(cut[0].members.len(), 4);
         assert_eq!(cut[1].members.len(), 4);

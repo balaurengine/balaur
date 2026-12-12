@@ -128,9 +128,9 @@ impl ProjectFiles {
     ///
     /// # Errors
     /// When the id is not in `assets/index.toml`.
-    pub fn path_of(&self, reference: &str) -> Result<String> {
+    pub fn path_of<'a>(&self, reference: &'a str) -> Result<std::borrow::Cow<'a, str>> {
         let Some(rest) = reference.strip_prefix(crate::assets::ID_PREFIX) else {
-            return Ok(reference.to_string());
+            return Ok(reference.into());
         };
         let (id, entry) = rest.split_once('#').map_or((rest, ""), |(id, e)| (id, e));
         let path = self.index_entry(id).ok_or_else(|| {
@@ -140,9 +140,9 @@ impl ProjectFiles {
             )
         })?;
         Ok(if entry.is_empty() {
-            path
+            path.into()
         } else {
-            format!("{path}#{entry}")
+            format!("{path}#{entry}").into()
         })
     }
 
@@ -201,8 +201,8 @@ impl ProjectFiles {
     /// or `None` for one only the pack holds — the pack never changes.
     #[must_use]
     pub fn mtime(&self, path: &str) -> Option<f64> {
-        let path = &self.path_of(path).ok()?;
-        let p = std::path::Path::new(path);
+        let path = self.path_of(path).ok()?;
+        let p = std::path::Path::new(&*path);
         if crate::files::rooted(p) {
             return self.fs.mtime(p);
         }
@@ -220,7 +220,7 @@ impl ProjectFiles {
     /// that was tried, because "asset not found" without a location is the
     /// least useful sentence a shipped game can print.
     pub fn read(&self, path: &str) -> Result<Vec<u8>> {
-        let path = &self.path_of(path)?;
+        let path = &*self.path_of(path)?;
         let p = std::path::Path::new(path);
         if crate::files::rooted(p) {
             return self.fs.read(p);
@@ -231,7 +231,7 @@ impl ProjectFiles {
         let key = if path.contains('\\') {
             std::borrow::Cow::Owned(path.replace('\\', "/"))
         } else {
-            std::borrow::Cow::Borrowed(path.as_str())
+            std::borrow::Cow::Borrowed(path)
         };
         let embedded = matches!(
             self.source,
@@ -331,14 +331,14 @@ impl ProjectFiles {
 ///
 /// # Errors
 /// When the id is not in the index.
-pub fn path_of(eng: &Engine, reference: &str) -> Result<String> {
-    let reference = &*crate::dependencies::scoped(eng, reference);
+pub fn path_of<'a>(eng: &Engine, reference: &'a str) -> Result<std::borrow::Cow<'a, str>> {
+    let reference = crate::dependencies::scoped(eng, reference);
     if !reference.starts_with(crate::assets::ID_PREFIX) {
-        return Ok(reference.to_string());
+        return Ok(reference);
     }
     let files = eng
         .try_resource::<ProjectFiles>()
         .ok_or_else(|| anyhow!("'{reference}' cannot resolve: this app has no project files"))?;
-    let path = files.borrow().path_of(reference)?;
-    Ok(path)
+    let path = files.borrow().path_of(&reference)?.into_owned();
+    Ok(path.into())
 }

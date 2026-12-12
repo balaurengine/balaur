@@ -18,7 +18,6 @@ use crate::widget::arrange::{
 };
 use crate::widget::focus::{
     advance, focus_before, focus_moved, focus_stops, keyboard_move, keyboard_side, reachable,
-    shortcuts,
 };
 use crate::widget::node::{UiFocus, WidgetLayerConfig};
 use crate::widget::paint::Brush;
@@ -121,9 +120,8 @@ pub(crate) fn draw(eng: &Engine, ctx: &egui::Context) {
     let accepted = advance(eng, ctx, &stops, (asked, side));
     let turned = turned_fold(&placed, accepted);
     // A chord is a click by another name, as an `accept` is.
-    let fired = shortcuts(ctx, &placed, &shown);
-    let shut = crate::widget::shortcuts::shut(&placed);
-    let pressed = crate::widget::shortcuts::pressed(eng, ctx, &index_of, &shown, &shut);
+    let (fired, pressed) =
+        crate::widget::shortcuts::this_pass(eng, ctx, &placed, &shown, &index_of);
     let (focused, taking, arriving) = focus_before(eng);
     let facts = balaur_core::facts::device(eng);
     let mut painting = Painting {
@@ -131,6 +129,7 @@ pub(crate) fn draw(eng: &Engine, ctx: &egui::Context) {
         ctx: ctx.clone(),
         arena: &placed,
         focused,
+        focus: eng.try_resource::<UiFocus>(),
         taking,
         arrived: focused.filter(|_| arriving),
         theme: theme_root(eng),
@@ -496,6 +495,8 @@ pub(crate) struct Painting<'a> {
     pub(crate) ctx: egui::Context,
     pub(crate) arena: &'a [Placed],
     pub(crate) focused: Option<Entity>,
+    /// Read live, not from `focused`: a widget drawn earlier may take focus.
+    focus: Option<Rc<std::cell::RefCell<UiFocus>>>,
     /// Whether focus was put on `focused` this pass rather than resting there.
     pub(crate) taking: bool,
     /// The widget focus came to this pass by a key, a pad or a script, which
@@ -794,15 +795,12 @@ pub(crate) fn draw_one(ui: &mut egui::Ui, at: &mut Painting<'_>, index: usize) {
     ui.set_opacity(opacity);
 }
 
-/// What a widget shows: its key, translated in the locale in force, or its
-/// literal text. Resolved every frame, which is why a locale switch shows on
-/// the next one without anything having to be told.
 /// Everything a widget kind draws, with the theme already resolved.
 fn draw_themed(ui: &mut egui::Ui, at: &mut Painting<'_>, index: usize) {
     let disabled = at.arena[index].widget.disabled;
     let focused = at
-        .eng
-        .try_resource::<crate::UiFocus>()
+        .focus
+        .as_ref()
         .is_some_and(|focus| focus.borrow().focused == Some(at.arena[index].entity));
     // A widget the pointer passes through (`interactive = false`) is never
     // hovered or held, so it wears no `hover` or `active` look either: a

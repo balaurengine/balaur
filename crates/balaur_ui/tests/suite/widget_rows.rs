@@ -712,6 +712,42 @@ fn a_table_sorts_by_the_column_it_names() {
     assert_eq!(order("size", false), ["c", "b", "a"], "by size, as numbers");
 }
 
+// The order a table keeps between passes follows what it is sorted by and
+// the rows it holds, each written on the table it already drew.
+#[test]
+fn a_kept_table_order_follows_a_new_sort_and_new_rows() {
+    let (_dir, app) = app();
+    let params = toml::toml! {
+        kind = "table" x = 0.0 y = 0.0 width = 300.0 height = 200.0
+        widget_table = { titles = ["name"] }
+        widget_rows = { items = [{ cells = ["b"] }, { cells = ["a"] }, { cells = ["c"] }] }
+    };
+    let table = add_widget(&app, &params.into());
+    let ctx = egui::Context::default();
+    let order = || {
+        settle(&app, &ctx);
+        let mut rows: Vec<(String, f32)> = texts(&pass(&app, &ctx, vec![]))
+            .into_iter()
+            .filter(|(t, _)| ["a", "b", "c", "d"].contains(&t.as_str()))
+            .map(|(t, p)| (t, p.y))
+            .collect();
+        rows.sort_by(|a, b| a.1.total_cmp(&b.1));
+        rows.into_iter().map(|(t, _)| t).collect::<Vec<_>>()
+    };
+    let write = |component: &str, key: &str, value: toml::Value| {
+        balaur::components::set_property(&app.engine, table, component, key, &value).unwrap();
+    };
+    assert_eq!(order(), ["b", "a", "c"], "as given");
+    write("widget_table", "sort", toml::Value::String("name".into()));
+    assert_eq!(order(), ["a", "b", "c"], "by name");
+    let items: Vec<toml::Value> = ["d", "b"]
+        .into_iter()
+        .map(|cell| toml::toml! { cells = [cell] }.into())
+        .collect();
+    write("widget_rows", "items", toml::Value::Array(items));
+    assert_eq!(order(), ["b", "d"], "the new rows, sorted");
+}
+
 #[test]
 fn a_click_on_a_sortable_header_orders_by_that_column() {
     let (_dir, mut app) = app();

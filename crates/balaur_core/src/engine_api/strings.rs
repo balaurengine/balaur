@@ -7,15 +7,11 @@ use super::text;
 use crate::engine::Engine;
 
 pub(super) fn strings_tr(eng: &Engine, args: &[Value]) -> Result<Value> {
-    let args_table = match args.get(1) {
-        Some(Value::Map(fields)) => fields.clone(),
-        _ => Vec::new(),
+    let fields = match args.get(1) {
+        Some(Value::Map(fields)) => fields.as_slice(),
+        _ => &[],
     };
-    Ok(Value::Str(crate::strings::tr(
-        eng,
-        text(args, 0)?,
-        &args_table,
-    )))
+    Ok(Value::Str(crate::strings::tr(eng, text(args, 0)?, fields)))
 }
 
 pub(super) fn strings_locale(eng: &Engine, _: &[Value]) -> Result<Value> {

@@ -642,12 +642,8 @@ pub fn scoped<'a>(eng: &Engine, path: &'a str) -> Cow<'a, str> {
     let Some(calling) = eng.try_resource::<Calling>() else {
         return Cow::Borrowed(path);
     };
-    let owner = calling
-        .borrow()
-        .0
-        .last()
-        .and_then(|(owner, _)| owner.clone());
-    match owner {
+    let calling = calling.borrow();
+    match calling.0.last().and_then(|(owner, _)| owner.as_deref()) {
         Some(prefix)
             if !path.is_empty()
                 && !path.starts_with('#')

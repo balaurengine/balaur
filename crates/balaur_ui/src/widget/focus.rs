@@ -214,7 +214,7 @@ pub(super) fn focus_stops(placed: &[Placed], shown: &[usize]) -> Vec<Entity> {
 /// Consumed, so the chord a menu row owns does not also reach a script
 /// polling for it. A row of a shut menu answers: that is what a shortcut is
 /// for, and the menu never has to be opened to reach the command.
-pub(super) fn shortcuts(ctx: &egui::Context, placed: &[Placed], shown: &[usize]) -> Vec<Entity> {
+pub(crate) fn shortcuts(ctx: &egui::Context, placed: &[Placed], shown: &[usize]) -> Vec<Entity> {
     let typing = ctx.egui_wants_keyboard_input();
     shown
         .iter()

@@ -197,8 +197,7 @@ pub(crate) fn number_size(
     font: &egui::FontId,
 ) -> egui::Vec2 {
     let o = &widget.egui;
-    let mut style = (*ctx.global_style()).clone();
-    style.override_font_id = Some(font.clone());
+    let style = style_in(ctx, font);
     let decimals = usize::try_from(o.decimals).ok();
     let speed = if o.drag_speed > 0.0 {
         f64::from(o.drag_speed)
@@ -217,6 +216,38 @@ pub(crate) fn number_size(
     } else {
         face
     }
+}
+
+thread_local! {
+    /// The style a number was last measured in, and the global style and
+    /// font it was made from: a row of numbers measures in one.
+    static MEASURED_IN: std::cell::RefCell<Option<StyleIn>> = const { std::cell::RefCell::new(None) };
+}
+
+type StyleIn = (
+    std::sync::Arc<egui::Style>,
+    egui::FontId,
+    std::sync::Arc<egui::Style>,
+);
+
+/// egui's global style with every text in `font`.
+fn style_in(ctx: &egui::Context, font: &egui::FontId) -> std::sync::Arc<egui::Style> {
+    let global = ctx.global_style();
+    MEASURED_IN.with(|held| {
+        let mut held = held.borrow_mut();
+        if let Some((from, at, made)) = held.as_ref()
+            && std::sync::Arc::ptr_eq(from, &global)
+            && at == font
+        {
+            return std::sync::Arc::clone(made);
+        }
+        // copy: egui's style with one field changed, kept while its inputs hold.
+        let mut style = (*global).clone();
+        style.override_font_id = Some(font.clone());
+        let made = std::sync::Arc::new(style);
+        *held = Some((global, font.clone(), std::sync::Arc::clone(&made)));
+        made
+    })
 }
 
 /// A number dragged sideways, or typed into after a click. `SpinBox` in a

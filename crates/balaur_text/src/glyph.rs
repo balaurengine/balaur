@@ -49,6 +49,7 @@ struct Key {
 
 impl Key {
     fn of(shape: &TextShape) -> Self {
+        // copy: once a mesh asset load; a kept key owns its strings
         Self {
             text: shape.text.clone(),
             font: shape.font.clone(),
@@ -91,9 +92,11 @@ impl GlyphMesher {
         }
         let key = Key::of(shape);
         if let Some(mesh) = self.built.get(&key) {
+            // copy: once a mesh asset load, which owns what it answers
             return Ok(mesh.clone());
         }
         let mesh = self.build(fonts, shape)?;
+        // copy: one kept here, one handed to the asset
         self.built.insert(key, mesh.clone());
         Ok(mesh)
     }

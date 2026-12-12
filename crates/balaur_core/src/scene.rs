@@ -115,15 +115,15 @@ pub struct NodeScript {
     pub path: String,
     /// Only what differs from the exports, so a changed default reaches every
     /// node that did not set it.
-    pub props: Vec<(String, balaur_script::Value)>,
+    pub props: ScriptProps,
 }
 
+/// A script's props, shared between the node that names them and the attach
+/// that hands them to the host; nobody writes them in place.
+pub type ScriptProps = std::sync::Arc<[(String, balaur_script::Value)]>;
+
 /// Name the node's script, replacing whatever it named; `None` takes it off.
-pub fn name_script(
-    eng: &Engine,
-    entity: Entity,
-    script: Option<(&str, &[(String, balaur_script::Value)])>,
-) {
+pub fn name_script(eng: &Engine, entity: Entity, script: Option<(&str, ScriptProps)>) {
     let mut world = eng.world_mut();
     match script {
         Some((path, props)) => {
@@ -131,7 +131,7 @@ pub fn name_script(
                 entity,
                 NodeScript {
                     path: path.to_string(),
-                    props: props.to_vec(),
+                    props,
                 },
             );
         }

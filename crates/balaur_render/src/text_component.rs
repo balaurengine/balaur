@@ -576,14 +576,16 @@ fn stale_blocks(
             .map_or_else(|_| GlobalAppearance::identity().material, |a| a.material);
         let rebuild = slots.get(&entity).is_none_or(|slot| {
             slot.version != text.version
-                || slot.shaped != resolved
+                || slot.shaped != *resolved
                 || (slot.raster - raster).abs() > f32::EPSILON
                 || (text.material.is_empty() && slot.inherited != from_parent)
                 || (slot.assets != generation && names_a_file(text))
                 || slot.atlas != atlas
         });
         if rebuild {
-            wanted.push((entity, text.clone(), resolved, raster, from_parent));
+            // copy: the block is built after the world borrow ends
+            let text = text.clone();
+            wanted.push((entity, text, resolved.into_owned(), raster, from_parent));
         }
     }
     (seen, wanted)

@@ -137,7 +137,7 @@ fn zero(ty: &Ty) -> Option<Value> {
 fn exercise(src: &str) -> Result<(), String> {
     let _ = errors(src, &Options::default());
     let _ = fmt::format(src);
-    let _ = analysis::analyze(src, &HostApi::default());
+    let _ = analysis::analyze(src, &HostApi::default().into());
     let Ok(c) = compile(src, &Options::default()) else {
         return Ok(());
     };

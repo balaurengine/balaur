@@ -2,6 +2,7 @@
 //! keeps across a call, a pass of a loop and a write.
 
 use super::*;
+use std::sync::Arc;
 
 #[test]
 fn a_function_that_uses_a_node_first_holds_its_callers_to_it() {
@@ -29,8 +30,7 @@ pub fn after_check(node: Node) {
 }
 ";
     let mut options = freeing_options();
-    options
-        .host
+    Arc::make_mut(&mut options.host)
         .functions
         .push(host("node.name", vec![Ty::Node], Ty::Str));
     let found = all(source, &options)
@@ -86,8 +86,7 @@ pub fn shrinks(xs: [int]) -> int {
 }
 "#;
     let mut options = freeing_options();
-    options
-        .host
+    Arc::make_mut(&mut options.host)
         .functions
         .push(host("log::info", vec![Ty::Str], Ty::Void));
     let found = all(source, &options)
@@ -118,10 +117,11 @@ impl Panel {
 "#;
     let mut options = freeing_options();
     options.path = "scripts/panel.bs".into();
-    options
-        .host
-        .functions
-        .push(host("node.get_node", vec![Ty::Node, Ty::Str], Ty::Node));
+    Arc::make_mut(&mut options.host).functions.push(host(
+        "node.get_node",
+        vec![Ty::Node, Ty::Str],
+        Ty::Node,
+    ));
     options.scenes = Some(
         vec![crate::BoundScene {
             scene: "scenes/panel.scn".into(),
@@ -215,10 +215,11 @@ impl Panel {
 "#;
     let mut options = freeing_options();
     options.path = "scripts/panel.bs".into();
-    options
-        .host
-        .functions
-        .push(host("node.get_node", vec![Ty::Node, Ty::Str], Ty::Node));
+    Arc::make_mut(&mut options.host).functions.push(host(
+        "node.get_node",
+        vec![Ty::Node, Ty::Str],
+        Ty::Node,
+    ));
     options.scenes = Some(
         vec![crate::BoundScene {
             scene: "scenes/panel.toml".into(),

@@ -289,8 +289,24 @@ pub fn properties(
     schema: &toml::Value,
     params: Option<&toml::Value>,
 ) -> Result<toml::Value> {
-    let passes = Passes::of(schema);
-    let mut out = defaults_of(schema);
+    properties_from(
+        eng,
+        schema,
+        defaults_of(schema),
+        &Passes::of(schema),
+        params,
+    )
+}
+
+/// [`properties`] from the defaults and passes a registered component's
+/// [`Facts`] already hold.
+pub(crate) fn properties_from(
+    eng: &Engine,
+    schema: &toml::Value,
+    mut out: toml::map::Map<String, toml::Value>,
+    passes: &Passes,
+    params: Option<&toml::Value>,
+) -> Result<toml::Value> {
     overlay(schema, &mut out, params)?;
     fill_records(schema, &passes.record, &mut out);
     expand_colors(schema, &passes.color, &mut out);

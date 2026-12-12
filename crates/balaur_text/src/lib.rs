@@ -329,11 +329,45 @@ impl Shaped {
     }
 }
 
+/// Laid-out blocks, bounded: a chat log would otherwise keep every line ever
+/// shown. Past [`Layouts::MOST`] the newer half ages; a block met again there
+/// comes back, so what is on screen is never laid out again all at once.
+#[derive(Default)]
+struct Layouts {
+    fresh: FxHashMap<Key, Rc<Shaped>>,
+    aged: FxHashMap<Key, Rc<Shaped>>,
+}
+
+impl Layouts {
+    const MOST: usize = 2048;
+
+    fn get(&mut self, key: Key) -> Option<Rc<Shaped>> {
+        if let Some(found) = self.fresh.get(&key) {
+            return Some(Rc::clone(found));
+        }
+        let found = self.aged.remove(&key)?;
+        self.insert(key, Rc::clone(&found));
+        Some(found)
+    }
+
+    fn insert(&mut self, key: Key, shaped: Rc<Shaped>) {
+        if self.fresh.len() >= Self::MOST {
+            self.aged = std::mem::take(&mut self.fresh);
+        }
+        self.fresh.insert(key, shaped);
+    }
+
+    fn clear(&mut self) {
+        self.fresh.clear();
+        self.aged.clear();
+    }
+}
+
 /// The shaper, its glyph cache and the atlas: one per engine, made when the
 /// fonts are installed.
 pub struct TextState {
     atlas: GlyphAtlas,
-    layouts: FxHashMap<Key, Rc<Shaped>>,
+    layouts: Layouts,
     /// Bitmap faces by the `.fnt` path, with their page's box in the atlas.
     pages: FxHashMap<String, BitmapPage>,
     /// The engine's own project's faces.
@@ -345,6 +379,8 @@ pub struct TextState {
     /// so a consumer holding faces of its own (egui's) knows to take them
     /// again.
     pub fonts_generation: u64,
+    /// The assets' generation the faces were last followed to the files at.
+    followed_at: Option<u64>,
 }
 
 /// A loaded bitmap font: the descriptor, and its page in the atlas.
@@ -381,11 +417,12 @@ impl TextState {
     fn over(host: ProjectFonts) -> Self {
         Self {
             atlas: GlyphAtlas::default(),
-            layouts: FxHashMap::default(),
+            layouts: Layouts::default(),
             pages: FxHashMap::default(),
             host,
             content: None,
             fonts_generation: 0,
+            followed_at: None,
         }
     }
 
@@ -571,13 +608,8 @@ impl TextState {
     /// and filtered, which is what made the editor's own labels soft at 1.25.
     pub fn shape_at(&mut self, request: &RequestRef<'_>, scale: f32) -> Rc<Shaped> {
         let key = key_of(request, self.atlas.generation, scale);
-        if let Some(found) = self.layouts.get(&key) {
-            return Rc::clone(found);
-        }
-        // A bounded cache: a chat log would otherwise keep every line ever
-        // shown, and the atlas already keeps the glyphs.
-        if self.layouts.len() > 4096 {
-            self.layouts.clear();
+        if let Some(found) = self.layouts.get(key) {
+            return found;
         }
         let shaped = Rc::new(self.layout(request, scale));
         // Filed under the atlas it left: laying it out may have grown the one it met.
@@ -1033,6 +1065,10 @@ pub fn shaper(eng: &Engine) -> std::rc::Rc<std::cell::RefCell<TextState>> {
 /// Read a project's faces again where a file under its `fonts/` moved, and
 /// take up or let go of the content's as the content root moves.
 fn follow_files(eng: &Engine, state: &std::cell::RefCell<TextState>) {
+    let generation = balaur_core::assets::generation(eng);
+    if state.borrow().followed(eng, generation) {
+        return;
+    }
     let read_before: u64 = state
         .borrow()
         .projects()
@@ -1085,6 +1121,17 @@ fn follow_files(eng: &Engine, state: &std::cell::RefCell<TextState>) {
         for reference in named {
             state.borrow_mut().load_font(eng, project, &reference);
         }
+    }
+    state.borrow_mut().followed_at = Some(generation);
+}
+
+impl TextState {
+    /// Whether nothing `follow_files` reads moved since it last ran: the
+    /// assets, the content root, and no font named and not read yet.
+    fn followed(&self, eng: &Engine, generation: u64) -> bool {
+        self.followed_at == Some(generation)
+            && self.projects().all(|(_, fonts)| fonts.nothing_wanted())
+            && crate::fonts::content_apart_is(eng, self.content.as_ref().map(|(root, _)| root))
     }
 }
 

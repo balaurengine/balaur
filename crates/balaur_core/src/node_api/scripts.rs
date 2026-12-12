@@ -26,16 +26,17 @@ pub(super) fn script_props(eng: &Engine, args: &[Value]) -> Result<Value> {
         world
             .get::<&NodeScript>(e)
             // copy: the script gets its own props.
-            .map(|script| script.props.clone())
+            .map(|script| script.props.to_vec())
             .unwrap_or_default(),
     ))
 }
 
 pub(super) fn set_script(eng: &Engine, args: &[Value]) -> Result<Value> {
     let e = node(args)?;
-    let props = match args.get(2) {
-        None | Some(Value::Nil) => Vec::new(),
-        Some(Value::Map(fields)) => fields.clone(),
+    let props: scene::ScriptProps = match args.get(2) {
+        None | Some(Value::Nil) => std::sync::Arc::new([]),
+        // copy: the node keeps them past the call that lent them.
+        Some(Value::Map(fields)) => fields.as_slice().into(),
         Some(other) => bail!(
             "set_script props must be a table, got {}",
             other.type_name()
@@ -46,7 +47,7 @@ pub(super) fn set_script(eng: &Engine, args: &[Value]) -> Result<Value> {
         None | Some(Value::Nil) => scene::name_script(eng, e, None),
         Some(_) => {
             let path = rooted(eng, e, text(args, 1)?);
-            scene::name_script(eng, e, Some((&path, &props)));
+            scene::name_script(eng, e, Some((&path, props)));
         }
     }
     Ok(Value::Nil)
@@ -65,7 +66,9 @@ pub(super) fn instance(eng: &Engine, args: &[Value]) -> Result<Value> {
 
 pub(super) fn overrides(eng: &Engine, args: &[Value]) -> Result<Value> {
     let e = node(args)?;
-    from_toml(&toml::Value::Table(crate::scene_toml::overrides_of(eng, e)))
+    Ok(from_toml_owned(toml::Value::Table(
+        crate::scene_toml::overrides_of(eng, e),
+    )))
 }
 
 /// A path read off a node, as the project whose content it plays spells it.
@@ -141,9 +144,10 @@ pub(super) fn call_async(eng: &Engine, args: &[Value]) -> Result<Value> {
 
 pub(super) fn emit(eng: &Engine, args: &[Value]) -> Result<Value> {
     let e = node(args)?;
-    let name = text(args, 1)?.to_string();
+    let name = text(args, 1)?;
+    // copy: the queue holds the payload until the next pump.
     let payload = args.get(2).cloned().unwrap_or(Value::Nil);
-    crate::events::emit_from(eng, e, &name, payload);
+    crate::events::emit_from(eng, e, name, payload);
     Ok(Value::Nil)
 }
 
@@ -152,9 +156,10 @@ pub(super) fn emit(eng: &Engine, args: &[Value]) -> Result<Value> {
 /// exported defaults, so a spawned node is tuned the way an authored one is.
 pub(super) fn attach_script(eng: &Engine, args: &[Value]) -> Result<Value> {
     let e = node(args)?;
-    let props = match args.get(2) {
-        None | Some(Value::Nil) => Vec::new(),
-        Some(Value::Map(fields)) => fields.clone(),
+    let props: scene::ScriptProps = match args.get(2) {
+        None | Some(Value::Nil) => std::sync::Arc::new([]),
+        // copy: the node keeps them past the call that lent them.
+        Some(Value::Map(fields)) => fields.as_slice().into(),
         Some(other) => bail!(
             "attach_script props must be a table, got {}",
             other.type_name()
@@ -165,7 +170,7 @@ pub(super) fn attach_script(eng: &Engine, args: &[Value]) -> Result<Value> {
         .ok_or_else(|| anyhow!("no script backend is running"))?;
     let path = rooted(eng, e, text(args, 1)?);
     crate::changes::scripted(eng, e);
-    scene::name_script(eng, e, Some((&path, &props)));
+    scene::name_script(eng, e, Some((&path, props.clone())));
     host.attach_with_props(crate::node_id_of(e), &path, &props)?;
     crate::interpolate::follow_script(eng, e, host.as_ref());
     Ok(Value::Nil)
@@ -206,5 +211,5 @@ pub(super) fn authored(eng: &Engine, args: &[Value]) -> Result<Value> {
     let mut written = crate::components::written(eng, e, name)
         .unwrap_or_else(|| toml::Value::Table(toml::Table::new()));
     crate::document_paths::read_off(eng, e, &mut written);
-    from_toml(&written)
+    Ok(from_toml_owned(written))
 }

@@ -913,20 +913,16 @@ fn path_mesh(eng: &balaur_core::Engine, shape: &PathShape) -> Result<MeshData> {
     };
     match shape.kind.as_str() {
         EXTRUDE_KIND => crate::path::extrude(
-            &flat(&shape.path)?.as_ref().clone(),
+            &*flat(&shape.path)?,
             shape.depth,
             shape.bevel,
             shape.segments,
         ),
-        LATHE_KIND => crate::path::lathe(&flat(&shape.path)?.as_ref().clone(), shape.segments),
+        LATHE_KIND => crate::path::lathe(&*flat(&shape.path)?, shape.segments),
         SWEEP_KIND => {
             let rail = balaur_core::assets::load_typed::<crate::path::Path3d>(eng, &shape.path)
                 .map_err(|e| anyhow!("a sweep cannot read its rail '{}': {e}", shape.path))?;
-            crate::path::sweep(
-                rail.as_ref(),
-                &flat(&shape.profile)?.as_ref().clone(),
-                shape.closed,
-            )
+            crate::path::sweep(rail.as_ref(), &*flat(&shape.profile)?, shape.closed)
         }
         other => bail!("'{other}' is not a shape a path can be given"),
     }
@@ -991,6 +987,7 @@ pub fn load_from(eng: &balaur_core::Engine, definition: &MeshData) -> Result<Mes
         return (geometry.0)(eng, shape);
     }
     let Some(source) = definition.source.as_deref() else {
+        // copy: once an asset; the caller owns the geometry it is answered
         return Ok(definition.clone());
     };
     let files = eng.resource::<balaur_core::project::ProjectFiles>();

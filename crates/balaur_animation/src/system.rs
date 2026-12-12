@@ -25,14 +25,32 @@ use crate::sampler::{self, TrackValue};
 use crate::tween::{self, TweenId};
 use crate::words as w;
 
+/// A patch's value: worked out this step, or a discrete key's, shared with
+/// the clip it was authored in.
+pub(crate) enum Written {
+    Made(toml::Value),
+    Held(std::sync::Arc<toml::Value>),
+}
+
+impl std::ops::Deref for Written {
+    type Target = toml::Value;
+
+    fn deref(&self) -> &toml::Value {
+        match self {
+            Self::Made(value) => value,
+            Self::Held(value) => value,
+        }
+    }
+}
+
 /// Something a step wants done once the borrows are gone.
 pub(crate) enum Effect {
     /// Write one property of one component, leaving the rest of it alone.
     Patch {
         entity: Entity,
-        component: String,
-        property: String,
-        value: toml::Value,
+        component: std::sync::Arc<str>,
+        property: std::sync::Arc<str>,
+        value: Written,
     },
     /// Call a method on a node's script instance, with the key's arguments.
     Call {
@@ -485,9 +503,9 @@ pub(crate) fn write_pose<'a>(
             {
                 effects.push(Effect::Patch {
                     entity: target,
-                    component: component.clone(),
-                    property: property.clone(),
-                    value: raw,
+                    component: std::sync::Arc::clone(component),
+                    property: std::sync::Arc::clone(property),
+                    value: Written::Held(raw),
                 });
             }
             continue;
@@ -502,9 +520,9 @@ pub(crate) fn write_pose<'a>(
             };
             effects.push(Effect::Patch {
                 entity: target,
-                component: component.clone(),
-                property: property.clone(),
-                value: numbers(value, channels),
+                component: std::sync::Arc::clone(component),
+                property: std::sync::Arc::clone(property),
+                value: Written::Made(numbers(value, channels)),
             });
             continue;
         }
@@ -525,9 +543,9 @@ pub(crate) fn write_pose<'a>(
             if let Some((property, value)) = transform_patch(&value) {
                 effects.push(Effect::Patch {
                     entity: target,
-                    component: balaur_core::transform::COMPONENT.to_string(),
+                    component: balaur_core::transform::COMPONENT.into(),
                     property,
-                    value,
+                    value: Written::Made(value),
                 });
             }
             continue;
@@ -654,15 +672,15 @@ fn target_of(world: &World, entity: Entity, root: &str, target: &str) -> Option<
 /// schema spells `radius = 0.5` against `rgba = [1, 0, 0, 1]`.
 /// One transform track as a `transform` property and its value, for the node
 /// that has no `Transform` to write into yet.
-fn transform_patch(value: &TrackValue) -> Option<(String, toml::Value)> {
+fn transform_patch(value: &TrackValue) -> Option<(std::sync::Arc<str>, toml::Value)> {
     let vector = |v: Vec3| numbers(v.extend(0.0), 3);
     match value {
-        TrackValue::Position(position) => Some((w::POSITION.to_string(), vector(*position))),
-        TrackValue::Scale(scale) => Some((w::SCALE.to_string(), vector(*scale))),
+        TrackValue::Position(position) => Some((w::POSITION.into(), vector(*position))),
+        TrackValue::Scale(scale) => Some((w::SCALE.into(), vector(*scale))),
         TrackValue::Rotation(rotation) => {
             let (yaw, pitch, roll) = rotation.to_euler(EulerRot::ZYX);
             Some((
-                w::ROTATION_EULER.to_string(),
+                w::ROTATION_EULER.into(),
                 vector(Vec3::new(roll, pitch, yaw)),
             ))
         }
@@ -708,8 +726,8 @@ fn apply_effects(eng: &Engine, effects: &[Effect]) {
                 if let Err(why) = components::set_property(eng, *entity, component, property, value)
                 {
                     tracing::debug!(
-                        component = component.as_str(),
-                        property = property.as_str(),
+                        component = &**component,
+                        property = &**property,
                         "animation track: {why:#}"
                     );
                 }

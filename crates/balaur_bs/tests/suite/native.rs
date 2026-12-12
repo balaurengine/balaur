@@ -325,7 +325,7 @@ impl Counter {
     let c = compile(
         src,
         &Options {
-            host: api,
+            host: api.into(),
             ..Options::default()
         },
     )

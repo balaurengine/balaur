@@ -216,6 +216,20 @@ pub fn content_apart(eng: &Engine) -> Option<std::path::PathBuf> {
     })
 }
 
+/// Whether [`content_apart`] answers `held`, read without copying the root.
+pub(crate) fn content_apart_is(eng: &Engine, held: Option<&std::path::PathBuf>) -> bool {
+    let Some(root) = eng.try_resource::<balaur_core::project::ContentRoot>() else {
+        return held.is_none();
+    };
+    let root = &root.borrow().0;
+    let own = eng.try_resource::<balaur_core::project::ProjectRoot>();
+    if own.is_some_and(|own| own.borrow().0 == *root) {
+        held.is_none()
+    } else {
+        held == Some(root)
+    }
+}
+
 /// The directory a project's faces are read from, as `ProjectFiles` takes it.
 fn fonts_directory(eng: &Engine, project: FontProject) -> String {
     match (project, balaur_core::project::content_root(eng)) {
@@ -611,6 +625,11 @@ impl ProjectFonts {
         self.table
             .loaded
             .insert(reference.to_string(), Rc::new(font));
+    }
+
+    /// Whether no reference is named and not read yet.
+    pub(crate) fn nothing_wanted(&self) -> bool {
+        self.table.wanted.borrow().is_empty()
     }
 
     /// The references named and not read yet, taken.

@@ -44,7 +44,7 @@ fn options() -> Options {
         ..HostSignature::default()
     };
     Options {
-        host: HostApi {
+        host: std::sync::Arc::new(HostApi {
             functions: vec![line, clear, request],
             components: vec![],
             constants: vec![
@@ -54,7 +54,7 @@ fn options() -> Options {
                 ("input::HELD".into(), Literal::Bool(true)),
             ],
             structs: vec![],
-        },
+        }),
         ..Options::default()
     }
 }
@@ -239,7 +239,7 @@ fn an_engine_record_is_a_struct_a_script_reads_and_builds() {
     };
     let rect_ty = Ty::Struct("ui::Rect".into());
     let options = Options {
-        host: HostApi {
+        host: std::sync::Arc::new(HostApi {
             functions: vec![
                 sig("ui::widget_rect", vec![], "ui::Rect"),
                 sig("ui::label", vec![], "ui::Label"),
@@ -269,7 +269,7 @@ fn an_engine_record_is_a_struct_a_script_reads_and_builds() {
                     ],
                 ),
             ],
-        },
+        }),
         ..Options::default()
     };
     let host = HostFns::default().engine(|key, args, _| match key {
@@ -318,10 +318,10 @@ fn a_function_that_drives_a_component_is_refused_by_its_module_and_names_it() {
         ..HostSignature::default()
     };
     let options = Options {
-        host: HostApi {
+        host: std::sync::Arc::new(HostApi {
             functions: vec![on("node.body2d.apply_impulse")],
             ..HostApi::default()
-        },
+        }),
         ..Options::default()
     };
     let source = "pub fn push(node: Node) { physics2d::apply_impulse(node, 1.0); }";
@@ -353,10 +353,10 @@ fn an_editor_function_is_refused_outside_the_editor_s_files() {
         ..HostSignature::default()
     };
     let game = Options {
-        host: HostApi {
+        host: std::sync::Arc::new(HostApi {
             functions: vec![scope, list],
             ..HostApi::default()
-        },
+        }),
         path: "scripts/game.bs".into(),
         editor: Some(editor_folder()),
         ..Options::default()

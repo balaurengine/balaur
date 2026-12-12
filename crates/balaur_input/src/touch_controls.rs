@@ -501,7 +501,7 @@ fn push(
 /// The platform rather than a finger already seen: a control that appeared
 /// only after the first touch could never be found by the first touch.
 fn has_touchscreen(eng: &Engine) -> bool {
-    balaur_core::facts::platform(eng).touchscreen
+    balaur_core::facts::platform_with(eng, |facts| facts.touchscreen)
         || eng
             .try_resource::<crate::InputConfig>()
             .is_some_and(|config| config.borrow().emulate_touch_from_mouse)

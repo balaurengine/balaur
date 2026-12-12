@@ -293,18 +293,18 @@ pub(crate) fn menu(
         return;
     }
     let showing = placed.widget.showing;
-    let options = placed.widget.options.clone();
-    let look = std::sync::Arc::clone(&placed.widget.text_look);
+    let options = &placed.widget.options;
+    let look = &placed.widget.text_look;
     let mut picked = None;
     let slant = at.slant(index);
-    let label = rich(caption, font, color, slant, &look);
+    let label = rich(caption, font, color, slant, look);
     // What `Ui::menu_button` does, with the placement this node asked for:
     // the same button and the same menu popup, which is all that call is.
     let response = crate::widget::button::text_button(ui, label, None);
     let pick_from = |ui: &mut egui::Ui| {
         let mut chose = None;
-        for option in &options {
-            let row = rich(option.as_str(), font, color, slant, &look);
+        for option in options {
+            let row = rich(option.as_str(), font, color, slant, look);
             if crate::widget::button::text_button(ui, row, None).clicked() {
                 chose = Some(option.to_string());
             }

@@ -14,6 +14,10 @@ use crate::engine_api::text;
 use crate::files::{self, FileBackend};
 use crate::vocabulary::{keys, words};
 
+mod json;
+use json::json_text;
+pub use json::{from_json, to_json};
+
 /// The directories beyond the project's own that `fs.*` may reach.
 ///
 /// The project root and the game's user-data directory are always allowed;
@@ -212,9 +216,12 @@ pub fn resolve(eng: &Engine, path: &str) -> Result<PathBuf> {
     };
     let fs = files::backend(eng);
     let real = real_path(fs.as_ref(), &joined);
-    if roots(eng)
+    let reach = resolved_reach(eng, &fs);
+    if reach
+        .borrow()
+        .real
         .iter()
-        .any(|root| real.starts_with(real_path(fs.as_ref(), root)))
+        .any(|root| real.starts_with(root))
     {
         return Ok(real);
     }
@@ -228,6 +235,46 @@ pub fn resolve(eng: &Engine, path: &str) -> Result<PathBuf> {
 /// real filesystem every symlink in the part that exists resolved. A path
 /// that does not exist yet still has to be checked, which is why the tail is
 /// kept lexically rather than refused.
+/// Every root [`resolve`] checks against, resolved once while the roots named
+/// and the backend resolving them stay the same.
+#[derive(Default)]
+struct ResolvedReach {
+    /// Weak, so the backend's address is not reused while it is compared.
+    backend: Option<std::rc::Weak<dyn FileBackend>>,
+    named: Vec<PathBuf>,
+    real: Vec<PathBuf>,
+}
+
+fn resolved_reach(
+    eng: &Engine,
+    fs: &std::rc::Rc<dyn FileBackend>,
+) -> std::rc::Rc<std::cell::RefCell<ResolvedReach>> {
+    let named = roots(eng);
+    let reach = eng.try_resource::<ResolvedReach>().unwrap_or_else(|| {
+        eng.insert_resource(ResolvedReach::default());
+        eng.resource::<ResolvedReach>()
+    });
+    let stale = {
+        let kept = reach.borrow();
+        let same = |kept: &std::rc::Weak<dyn FileBackend>| {
+            std::ptr::addr_eq(kept.as_ptr(), std::rc::Rc::as_ptr(fs))
+        };
+        kept.named != named || !kept.backend.as_ref().is_some_and(same)
+    };
+    if stale {
+        let real = named
+            .iter()
+            .map(|root| real_path(fs.as_ref(), root))
+            .collect();
+        *reach.borrow_mut() = ResolvedReach {
+            backend: Some(std::rc::Rc::downgrade(fs)),
+            named,
+            real,
+        };
+    }
+    reach
+}
+
 fn real_path(fs: &dyn FileBackend, path: &Path) -> PathBuf {
     fs.canonicalize(path)
 }
@@ -548,22 +595,17 @@ fn listed(fs: &dyn FileBackend, path: &Path, packed: Vec<(String, bool)>) -> Val
 // Text that does not parse is nil rather than an error: a script reading a
 // file a person edits checks what it got, and has no way to catch.
 pub(crate) fn toml_parse(_: &Engine, args: &[Value]) -> Result<Value> {
-    toml_parsed(text(args, 0)?)
+    Ok(toml_parsed(text(args, 0)?))
 }
 
-fn toml_parsed(text: &str) -> Result<Value> {
-    match toml::from_str::<toml::Value>(text) {
-        Ok(parsed) => crate::node_api::from_toml(&parsed),
-        Err(_) => Ok(Value::Nil),
-    }
+fn toml_parsed(text: &str) -> Value {
+    toml::from_str::<toml::Value>(text).map_or(Value::Nil, crate::node_api::from_toml_owned)
 }
 
 /// `toml.parse_async`: `parse` on a worker (`task::off_frame`).
 pub(crate) fn toml_parse_async(eng: &Engine, args: &[Value]) -> Result<Value> {
     let text = text(args, 0)?.to_owned();
-    Ok(crate::task::off_frame(eng, move || {
-        toml_parsed(&text).unwrap_or_else(crate::handler::failed)
-    }))
+    Ok(crate::task::off_frame(eng, move || toml_parsed(&text)))
 }
 
 // A node is encoded as its path from the top of the tree, as a scene file
@@ -709,6 +751,12 @@ fn keep_leading_comment(was: Option<&toml_edit::Item>, now: &mut toml_edit::Item
     }
 }
 
+/// One value under a key, which is how `toml` writes a value alone.
+#[derive(serde::Serialize)]
+struct Lone<'a> {
+    v: &'a toml::Value,
+}
+
 /// A parsed value as a document item. An array of tables is written as one,
 /// so `[[nodes]]` comes back the way it was written rather than as an inline
 /// list a scene file would not be recognisable in.
@@ -732,7 +780,7 @@ pub(crate) fn as_item(value: &toml::Value) -> toml_edit::Item {
         }
         return toml_edit::Item::ArrayOfTables(out);
     }
-    let text = toml::to_string(&toml::toml! { v = (value.clone()) }).unwrap_or_default();
+    let text = toml::to_string(&Lone { v: value }).unwrap_or_default();
     text.parse::<toml_edit::DocumentMut>()
         .ok()
         .map_or_else(|| toml_edit::value(""), |doc| doc["v"].clone())
@@ -863,10 +911,6 @@ pub(crate) fn json_encode(_: &Engine, args: &[Value]) -> Result<Value> {
     Ok(Value::Str(json_text(value)?))
 }
 
-fn json_text(value: &Value) -> Result<String> {
-    Ok(serde_json::to_string(&to_json(value)?)?)
-}
-
 /// `json.encode_async`: `encode` on a worker; a value with no JSON form
 /// answers an error map rather than ending the script.
 pub(crate) fn json_encode_async(eng: &Engine, args: &[Value]) -> Result<Value> {
@@ -877,77 +921,6 @@ pub(crate) fn json_encode_async(eng: &Engine, args: &[Value]) -> Result<Value> {
     Ok(crate::task::off_frame(eng, move || {
         json_text(&value).map_or_else(crate::handler::failed, Value::Str)
     }))
-}
-
-/// Unlike TOML, JSON has null, so nil survives a round trip.
-pub fn from_json(v: &serde_json::Value) -> Result<Value> {
-    Ok(match v {
-        serde_json::Value::Null => Value::Nil,
-        serde_json::Value::Bool(b) => Value::Bool(*b),
-        serde_json::Value::Number(n) => match n.as_i64() {
-            Some(i) => Value::Int(i),
-            None => Value::Num(
-                n.as_f64()
-                    .ok_or_else(|| anyhow!("{n} does not fit a script number"))?,
-            ),
-        },
-        serde_json::Value::String(s) => Value::Str(s.clone()),
-        serde_json::Value::Array(items) => {
-            Value::List(items.iter().map(from_json).collect::<Result<_>>()?)
-        }
-        serde_json::Value::Object(map) => Value::Map(
-            map.iter()
-                .map(|(k, val)| Ok((k.as_str().into(), from_json(val)?)))
-                .collect::<Result<_>>()?,
-        ),
-    })
-}
-
-pub fn to_json(v: &Value) -> Result<serde_json::Value> {
-    Ok(match v {
-        Value::Nil => serde_json::Value::Null,
-        Value::Bool(b) => serde_json::Value::Bool(*b),
-        Value::Int(i) => serde_json::Value::Number((*i).into()),
-        // JSON has no NaN or infinity, so those error instead of encoding.
-        Value::Num(n) => serde_json::Number::from_f64(*n)
-            .map(serde_json::Value::Number)
-            .ok_or_else(|| anyhow!("{n} has no JSON representation"))?,
-        Value::Str(s) => serde_json::Value::String(s.clone()),
-        Value::Node(_) => {
-            return Err(anyhow!("a node is not JSON data"));
-        }
-        // JSON has no byte string, and guessing an encoding here would make
-        // the round trip lossy in a way the caller never asked for.
-        Value::Bytes(_) => return Err(anyhow!("bytes are not JSON data; encode them first")),
-        Value::Many(_) => return Err(anyhow!("several values are not one JSON document")),
-        Value::Vec2(a) => json_number_list(a)?,
-        Value::Vec3(a) => json_number_list(a)?,
-        Value::Color(a) => json_number_list(a)?,
-        Value::Transform2d(a) => json_number_list(a)?,
-        Value::Transform3d(a) => json_number_list(a)?,
-        Value::List(items) => {
-            serde_json::Value::Array(items.iter().map(to_json).collect::<Result<_>>()?)
-        }
-        Value::Map(pairs) => serde_json::Value::Object(
-            pairs
-                .iter()
-                // copy: JSON owns its keys.
-                .map(|(k, val)| Ok((k.clone(), to_json(val)?)))
-                .collect::<Result<_>>()?,
-        ),
-    })
-}
-
-fn json_number_list(a: &[f32]) -> Result<serde_json::Value> {
-    Ok(serde_json::Value::Array(
-        a.iter()
-            .map(|n| {
-                serde_json::Number::from_f64(f64::from(*n))
-                    .map(serde_json::Value::Number)
-                    .ok_or_else(|| anyhow!("{n} has no JSON representation"))
-            })
-            .collect::<Result<_>>()?,
-    ))
 }
 
 #[cfg(test)]
@@ -1148,6 +1121,28 @@ mod tests {
         let before = resolved();
         assert_eq!(editors_script(&engine, game), None);
         assert_eq!(resolved(), before, "a path inside a root resolves nothing");
+    }
+
+    #[test]
+    fn a_checked_path_resolves_each_root_once_until_one_is_added() {
+        let fs = std::rc::Rc::new(Recording::default());
+        let engine = crate::Engine::default();
+        files::set_backend(&engine, fs.clone());
+        engine.insert_resource(crate::project::ProjectRoot(PathBuf::from("/game")));
+        let canonicalized = || {
+            let asked = fs.asked.borrow();
+            asked
+                .iter()
+                .filter(|one| one.starts_with("canonicalize"))
+                .count()
+        };
+        assert!(resolve(&engine, "saves/one.toml").is_ok());
+        let first = canonicalized();
+        assert!(resolve(&engine, "saves/two.toml").is_ok());
+        assert_eq!(canonicalized(), first + 1, "only the path itself resolves");
+        assert!(resolve(&engine, "/shared/art.png").is_err());
+        add_root(&engine, "/shared");
+        assert!(resolve(&engine, "/shared/art.png").is_ok());
     }
 
     fn patched(existing: &str, table: &str) -> String {

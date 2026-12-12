@@ -70,6 +70,9 @@ fn written(eng: &Engine, entity: Entity, _written: Written) -> Result<()> {
 
 /// [`pressed`] in a pass with no widget, recorded at once: nothing else is.
 pub(crate) fn record_alone(eng: &Engine, ctx: &egui::Context) {
+    if !key_went_down(ctx) {
+        return;
+    }
     let edits: Vec<_> = pressed(eng, ctx, &rustc_hash::FxHashMap::default(), &[], &[])
         .into_iter()
         .map(|(node, name)| (node, crate::widget::layer::Edit::Shortcut(name)))
@@ -77,6 +80,31 @@ pub(crate) fn record_alone(eng: &Engine, ctx: &egui::Context) {
     if !edits.is_empty() {
         crate::widget::input::record(eng, &[], edits, None);
     }
+}
+
+/// The widgets whose chord fired this pass, and the rows pressed. With no key
+/// gone down, none can fire and the tree is not asked.
+pub(crate) fn this_pass(
+    eng: &Engine,
+    ctx: &egui::Context,
+    placed: &[crate::widget::arena::Placed],
+    shown: &[usize],
+    index_of: &rustc_hash::FxHashMap<u64, usize>,
+) -> (Vec<Entity>, Vec<(Entity, String)>) {
+    if !key_went_down(ctx) {
+        return (Vec::new(), Vec::new());
+    }
+    let fired = crate::widget::focus::shortcuts(ctx, placed, shown);
+    (fired, pressed(eng, ctx, index_of, shown, &shut(placed)))
+}
+
+fn key_went_down(ctx: &egui::Context) -> bool {
+    ctx.input(|input| {
+        input
+            .events
+            .iter()
+            .any(|event| matches!(event, egui::Event::Key { pressed: true, .. }))
+    })
 }
 
 /// The viewports with no size as last drawn: shown, but what sits in them is not.

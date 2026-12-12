@@ -41,7 +41,7 @@ fn wasm_math(name: &str) -> Option<(I<'static>, usize)> {
 impl FnGen<'_> {
     /// A function's name as a value: its slot in the module's table.
     pub(crate) fn fn_value(&mut self, name: &str, pos: Pos) -> R<Ty> {
-        let sig = self.g.sigs[name].clone();
+        let sig = &self.g.sigs[name];
         if sig.kind != Kind::Script || sig.owner.is_some() || self.g.lends_to(name) {
             return err(
                 pos,
@@ -56,7 +56,12 @@ impl FnGen<'_> {
         if self.g.unit {
             self.emit([I::GlobalGet(super::rt::G_TABLE_BASE), I::I32Add]);
         }
-        Ok(Ty::Fn(sig.params, Box::new(sig.ret), sig.refs))
+        // copy: a function value's type holds its own signature.
+        Ok(Ty::Fn(
+            sig.params.clone(),
+            Box::new(sig.ret.clone()),
+            sig.refs.clone(),
+        ))
     }
 
     // `f(..)` where `f` holds a `fn`: a call through the table.
@@ -89,7 +94,7 @@ impl FnGen<'_> {
         if let Some(r) = self.store_back(places, &sig.ret) {
             self.get_raw(&r);
         }
-        Ok(sig.ret)
+        Ok(sig.ret.clone())
     }
 
     fn host_signature(&self, key: &str) -> Option<&crate::HostSignature> {
@@ -148,7 +153,7 @@ impl FnGen<'_> {
             self.e(i);
             return Ok(Ty::Float);
         }
-        let sig = self.g.sigs.get(name).cloned().ok_or_else(|| Error {
+        let sig = self.g.sigs.get(name).ok_or_else(|| Error {
             pos,
             msg: self.no_function(name),
         })?;
@@ -184,20 +189,20 @@ impl FnGen<'_> {
                 let held =
                     self.prelude_args(&sig.params, &args.iter().collect::<Vec<_>>(), pos, name)?;
                 self.spill();
-                self.e(I::Call(self.g.callee(name, &sig)));
+                self.e(I::Call(self.g.callee(name, sig)));
                 self.release_all(held);
             }
             Kind::Script => {
                 self.trap_callee(pos, name);
-                let places = self.script_args(&sig, sig.least(), args, pos, name)?;
+                let places = self.script_args(sig, sig.least(), args, pos, name)?;
                 self.spill();
-                self.e(I::Call(self.g.callee(name, &sig)));
+                self.e(I::Call(self.g.callee(name, sig)));
                 if let Some(r) = self.store_back(places, &sig.ret) {
                     self.get_raw(&r);
                 }
             }
         }
-        Ok(sig.ret)
+        Ok(sig.ret.clone())
     }
 
     pub(super) fn native_math(&self, name: &str) -> Option<(I<'static>, usize)> {
@@ -262,7 +267,7 @@ impl FnGen<'_> {
         // `node.transform.translate(..)`: an operation a component drives is
         // called on that component.
         if let ExprKind::Field(node, comp) = &base.kind
-            && let Some(sig) = self.g.sigs.get(&format!("node.{comp}.{name}")).cloned()
+            && let Some(sig) = self.g.sigs.get(&format!("node.{comp}.{name}"))
             && sig.kind == Kind::Host
         {
             self.editors_only(&format!("node.{comp}.{name}"), pos)?;
@@ -280,7 +285,7 @@ impl FnGen<'_> {
             }
             self.trap_site(pos, crate::trap_lint::Site::NodeComponent);
             self.host_sites(&format!("node.{comp}.{name}"), pos);
-            return self.node_call(node, &sig, args, pos, name);
+            return self.node_call(node, sig, args, pos, name);
         }
         let place = self.place(base)?;
         let bty = match &place {
@@ -367,7 +372,7 @@ impl FnGen<'_> {
     ) -> R<Ty> {
         let bty = Ty::Struct(s.to_string());
         let key = format!("{s}.{name}");
-        let sig = self.g.sigs.get(&key).cloned().ok_or(Error {
+        let sig = self.g.sigs.get(&key).ok_or(Error {
             pos,
             msg: format!("no method `{name}` on {s}"),
         })?;
@@ -398,9 +403,9 @@ impl FnGen<'_> {
             if let Some(t) = held {
                 self.release(&t);
             }
-            return Ok(sig.ret);
+            return Ok(sig.ret.clone());
         }
-        let places = self.script_args(&sig, sig.least(), args, pos, &key)?;
+        let places = self.script_args(sig, sig.least(), args, pos, &key)?;
         self.spill();
         self.e(I::Call(sig.idx));
         let ret = self.store_back(places, &sig.ret);
@@ -410,7 +415,7 @@ impl FnGen<'_> {
         if let Some(r) = ret {
             self.get_raw(&r);
         }
-        Ok(sig.ret)
+        Ok(sig.ret.clone())
     }
 
     /// A script call's arguments, `least` of them at the fewest and the rest
@@ -513,13 +518,11 @@ impl FnGen<'_> {
             .g
             .sigs
             .get(name)
-            .cloned()
             .filter(|s| s.kind == Kind::Extern && takes_node(s));
         let sig = sig.or_else(|| {
             self.g
                 .sigs
                 .get(&format!("node.{name}"))
-                .cloned()
                 .filter(|s| s.kind == Kind::Host && takes_node(s))
         });
         let sig = sig.ok_or(Error {
@@ -541,7 +544,7 @@ impl FnGen<'_> {
             }
             self.live_result(&key, pos);
         }
-        self.node_call(base, &sig, args, pos, name)
+        self.node_call(base, sig, args, pos, name)
     }
 
     fn node_call(
@@ -586,7 +589,7 @@ impl FnGen<'_> {
         pos: Pos,
     ) -> R<Ty> {
         let key = format!("{ty}::{name}");
-        let sig = self.g.sigs[&key].clone();
+        let sig = &self.g.sigs[&key];
         if args.len() + 1 != sig.params.len() {
             return err(
                 pos,
@@ -629,15 +632,15 @@ impl FnGen<'_> {
         let all: Vec<&Expr> = std::iter::once(base).chain(args).collect();
         let held = self.lent(&sig.params, &all, Taker::Prelude)?;
         self.spill();
-        self.e(I::Call(self.g.callee(&key, &sig)));
+        self.e(I::Call(self.g.callee(&key, sig)));
         self.release_all(held);
-        Ok(sig.ret)
+        Ok(sig.ret.clone())
     }
 
     /// A call to prelude function `key` with its arguments on the stack,
     /// each owned: held for the call, which borrows them, and released after.
     pub(crate) fn call_prelude(&mut self, key: &str) -> Ty {
-        let sig = self.g.sigs[key].clone();
+        let sig = &self.g.sigs[key];
         let held: Vec<_> = sig.params.iter().map(|ty| self.alloc(ty)).collect();
         for temp in held.iter().rev() {
             self.set_raw(temp);
@@ -646,10 +649,10 @@ impl FnGen<'_> {
             self.get_raw(temp);
         }
         self.spill();
-        self.e(I::Call(self.g.callee(key, &sig)));
+        self.e(I::Call(self.g.callee(key, sig)));
         let heap = held.into_iter().filter(|temp| temp.ty.is_heap()).collect();
         self.release_all(heap);
-        sig.ret
+        sig.ret.clone()
     }
 
     // A method an `any` lacks: a `T?`'s, read as nil or not. A string's or a

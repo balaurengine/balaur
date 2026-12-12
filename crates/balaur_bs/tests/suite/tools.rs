@@ -69,7 +69,7 @@ fn complete_typing(typed: &str) -> Vec<String> {
     src.push('\n');
     src.push_str(&lines[13..].join("\n"));
     let col = 9 + typed.chars().count() as u32;
-    analyze(&src, &api())
+    analyze(&src, &api().into())
         .complete(14, col)
         .into_iter()
         .map(|c| c.label)
@@ -132,14 +132,14 @@ fn a_prelude_module_completes_as_an_engine_one_does() {
     assert!(complete_typing("label.").contains(&"bytes".to_string()));
     let typed = analyze(
         "pub fn f() -> str { let t = encoding::from_utf8([104]); t.unwrap() }",
-        &api(),
+        &api().into(),
     );
     assert!(typed.error().is_none(), "{:?}", typed.error());
 }
 
 #[test]
 fn hover_names_the_type_and_definition_finds_the_declaration() {
-    let a = analyze(SRC, &api());
+    let a = analyze(SRC, &api().into());
     assert!(a.error().is_none(), "{:?}", a.error());
     // `self.speed` on line 14, the `speed` part.
     assert_eq!(a.hover(14, 15).as_deref(), Some("speed: float"));
@@ -155,14 +155,14 @@ fn hover_names_the_type_and_definition_finds_the_declaration() {
 
 #[test]
 fn hovering_a_methods_name_where_it_is_declared_shows_its_signature() {
-    let a = analyze(SRC, &api());
+    let a = analyze(SRC, &api().into());
     assert_eq!(a.hover(8, 13).as_deref(), Some("fn update(float)"));
     assert_eq!(a.hover(17, 13).as_deref(), Some("fn boost(float) -> float"));
 }
 
 #[test]
 fn the_error_is_where_the_compiler_stopped() {
-    let a = analyze("fn f() -> int { true }", &api());
+    let a = analyze("fn f() -> int { true }", &api().into());
     let e = a.error().expect("a type error");
     assert_eq!(e.pos.line, 1);
     assert!(matches!(Kind::Field, Kind::Field));
@@ -170,7 +170,7 @@ fn the_error_is_where_the_compiler_stopped() {
 
 #[test]
 fn symbols_list_the_hooks_as_functions_and_the_tunables_as_properties() {
-    let found = analyze(SRC, &api()).symbols();
+    let found = analyze(SRC, &api().into()).symbols();
     let named: Vec<(&str, Kind)> = found.iter().map(|s| (s.name.as_str(), s.kind)).collect();
     assert_eq!(
         named,
@@ -188,12 +188,12 @@ fn symbols_list_the_hooks_as_functions_and_the_tunables_as_properties() {
 #[test]
 fn signature_help_names_the_call_and_the_argument() {
     let src = SRC.replace("log(h);", "self.node.transform.translate(1.0, ");
-    let a = analyze(&src, &api());
+    let a = analyze(&src, &api().into());
     let (sig, active) = a.signature(12, 49).expect("inside a call");
     assert_eq!(sig, "fn translate(float, float, float)");
     assert_eq!(active, 1);
     let src = SRC.replace("log(h);", "input::action_value(");
-    let (sig, active) = analyze(&src, &api())
+    let (sig, active) = analyze(&src, &api().into())
         .signature(12, 33)
         .expect("an engine call");
     assert_eq!(
@@ -205,7 +205,7 @@ fn signature_help_names_the_call_and_the_argument() {
 #[test]
 fn rename_reaches_every_use_and_leaves_text_alone() {
     let src = "pub class S { hp: int }\nimpl S {\n    pub fn update(dt: float) {\n        let msg = \"hp {self.hp}\";\n        self.hp += 1; // hp up\n    }\n}\n";
-    let a = analyze(src, &api());
+    let a = analyze(src, &api().into());
     assert_eq!(
         a.references("hp").len(),
         3,
@@ -228,10 +228,10 @@ fn rename_reaches_every_use_and_leaves_text_alone() {
 fn format_reindents_and_keeps_comments() {
     let messy = "pub class S { hp: int }\nimpl S {\n  pub fn update(dt: float) {   \n      // grow\n self.hp += 1;\n\n\n\n        let v = vec3(1.0,\n2.0, 3.0);\n  }\n}\n\n\n";
     let want = "pub class S { hp: int }\nimpl S {\n    pub fn update(dt: float) {\n        // grow\n        self.hp += 1;\n\n        let v = vec3(1.0,\n            2.0, 3.0);\n    }\n}\n";
-    let a = analyze(messy, &api());
+    let a = analyze(messy, &api().into());
     assert_eq!(a.format(), want);
     assert_eq!(
-        analyze(want, &api()).format(),
+        analyze(want, &api().into()).format(),
         want,
         "formatting is idempotent"
     );
@@ -240,7 +240,7 @@ fn format_reindents_and_keeps_comments() {
 #[test]
 fn an_optional_offers_its_two_methods() {
     let src = "fn f(x: str?) -> int {\n    x.\n    1\n}\n";
-    let got: Vec<String> = analyze(src, &HostApi::default())
+    let got: Vec<String> = analyze(src, &HostApi::default().into())
         .complete(2, 7)
         .into_iter()
         .map(|c| format!("{}: {}", c.label, c.detail))
@@ -260,8 +260,12 @@ fn a_used_module_offers_its_public_names() {
         (name == "util").then(|| ("util.bs".to_string(), util.to_string()))
     }));
     let src = "use util;\nfn f() -> float {\n    util::\n    1.0\n}\n";
-    let a =
-        balaur_bs::analysis::analyze_in(src, &HostApi::default(), Some(modules.clone()), "main.bs");
+    let a = balaur_bs::analysis::analyze_in(
+        src,
+        &HostApi::default().into(),
+        Some(modules.clone()),
+        "main.bs",
+    );
     let got: Vec<String> = a.complete(3, 11).into_iter().map(|c| c.label).collect();
     assert!(
         got.contains(&"area".into()) && got.contains(&"Rect".into()),
@@ -269,7 +273,8 @@ fn a_used_module_offers_its_public_names() {
     );
     assert!(!got.iter().any(|g| g.contains("hidden")), "{got:?}");
     let src = "use util;\nfn f(r: util::Rect) -> float { util::area(r) }\n";
-    let a = balaur_bs::analysis::analyze_in(src, &HostApi::default(), Some(modules), "main.bs");
+    let a =
+        balaur_bs::analysis::analyze_in(src, &HostApi::default().into(), Some(modules), "main.bs");
     assert!(a.error().is_none(), "{:?}", a.error());
     assert_eq!(
         a.hover(2, 39).as_deref(),
@@ -332,7 +337,7 @@ fn linking_a_module_cannot_replace_a_builtin_function() {
         let options = Options {
             modules: Some(modules),
             path: "main.bs".into(),
-            host: api(),
+            host: api().into(),
             ..Options::default()
         };
         let problems = errors(

@@ -132,11 +132,11 @@ impl Painting<'_> {
     ) -> Option<Style> {
         let time = base.transition?;
         let id = egui::Id::unique(("balaur-ease", self.arena[index].entity, by));
+        let linear = self.progress(id, state, time);
         let mut turns = [(Turn::Checked, 0.0); 5];
         let mut moving = false;
-        for (slot, (n, turn)) in turns.iter_mut().zip(Turn::ALL.into_iter().enumerate()) {
+        for ((slot, turn), linear) in turns.iter_mut().zip(Turn::ALL).zip(linear) {
             let on = turn.of(state);
-            let linear = self.progress(id.with(n), on, time);
             moving |= if on { linear < 1.0 } else { linear > 0.0 };
             *slot = (turn, egui::emath::easing::cubic_out(linear));
         }
@@ -158,31 +158,37 @@ impl Painting<'_> {
         }
     }
 
-    /// One turn's linear progress toward `on`, starting where it is: a turn
-    /// reversed halfway runs back from halfway. The time since the last pass
-    /// counts toward the state this pass found, so the frame after a change
-    /// already shows it begun. A widget seen for the first time starts
-    /// settled.
-    fn progress(&self, id: egui::Id, on: bool, seconds: f32) -> f32 {
+    /// Each turn's linear progress toward `state`, in `Turn::ALL` order,
+    /// starting where it is: a turn reversed halfway runs back from halfway.
+    /// The time since the last pass counts toward the state this pass found,
+    /// so the frame after a change already shows it begun. A widget seen for
+    /// the first time starts settled.
+    fn progress(&self, id: egui::Id, state: WidgetState, seconds: f32) -> [f32; 5] {
         let now = self.ui_now();
-        let settled = if on { 1.0 } else { 0.0 };
+        let on = Turn::ALL.map(|turn| turn.of(state));
         self.ctx.data_mut(|data| {
-            let kept = data.get_temp_mut_or_insert_with(id, || Progress {
-                linear: settled,
-                at: now,
+            let kept = data.get_temp_mut_or_insert_with(id, || {
+                on.map(|on| Progress {
+                    linear: if on { 1.0 } else { 0.0 },
+                    at: now,
+                })
             });
-            #[allow(
-                clippy::cast_possible_truncation,
-                reason = "seconds between two passes"
-            )]
-            let step = ((now - kept.at) as f32 / seconds).max(0.0);
-            kept.at = now;
-            kept.linear = if on {
-                (kept.linear + step).min(1.0)
-            } else {
-                (kept.linear - step).max(0.0)
-            };
-            kept.linear
+            let mut linear = [0.0; 5];
+            for ((kept, on), out) in kept.iter_mut().zip(on).zip(&mut linear) {
+                #[allow(
+                    clippy::cast_possible_truncation,
+                    reason = "seconds between two passes"
+                )]
+                let step = ((now - kept.at) as f32 / seconds).max(0.0);
+                kept.at = now;
+                kept.linear = if on {
+                    (kept.linear + step).min(1.0)
+                } else {
+                    (kept.linear - step).max(0.0)
+                };
+                *out = kept.linear;
+            }
+            linear
         })
     }
 }

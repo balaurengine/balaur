@@ -11,6 +11,7 @@ use crate::vocabulary::words;
 use crate::{Error, HostApi, Modules, Options};
 pub use edit::Symbol;
 use scan::Context;
+use std::sync::Arc;
 use types::{NATIVES, Recv, fn_signature, host_signature};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -84,28 +85,33 @@ pub fn builtins() -> &'static [(&'static str, &'static str)] {
 /// One file, read against the engine's API and the modules it `use`s.
 pub struct Analysis {
     src: String,
-    host: HostApi,
+    host: Arc<HostApi>,
     error: Option<Error>,
     modules: Option<Modules>,
     path: String,
 }
 
-pub fn analyze(src: &str, host: &HostApi) -> Analysis {
+pub fn analyze(src: &str, host: &Arc<HostApi>) -> Analysis {
     analyze_in(src, host, None, "")
 }
 
 /// [`analyze`] for the file at `path`, whose `use`s `modules` finds.
-pub fn analyze_in(src: &str, host: &HostApi, modules: Option<Modules>, path: &str) -> Analysis {
+pub fn analyze_in(
+    src: &str,
+    host: &Arc<HostApi>,
+    modules: Option<Modules>,
+    path: &str,
+) -> Analysis {
     let options = Options {
         debug: false,
-        host: host.clone(),
+        host: Arc::clone(host),
         modules: modules.clone(),
         path: path.to_string(),
         ..Options::default()
     };
     Analysis {
         src: src.to_string(),
-        host: host.clone(),
+        host: Arc::clone(host),
         error: crate::compile(src, &options).err(),
         modules,
         path: path.to_string(),

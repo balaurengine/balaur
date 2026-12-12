@@ -458,15 +458,6 @@ impl ScriptRef {
     pub(crate) fn source(&self) -> &str {
         &self.source
     }
-
-    /// The node's overrides, as the host takes them. Order is the table's,
-    /// which `toml` keeps sorted, so two runs write the same instance.
-    fn props(&self) -> Result<Vec<(String, Value)>> {
-        self.props
-            .iter()
-            .map(|(k, v)| Ok((k.as_str().into(), crate::node_api::from_toml(v)?)))
-            .collect()
-    }
 }
 
 /// A plugin hook for custom scene keys: `(engine, node, value)`.
@@ -547,7 +538,7 @@ pub fn in_content(eng: &Engine, entity: Entity) -> bool {
 
 /// A node's script, held until the whole tree exists: the node, the path, and
 /// the properties the scene set on it.
-type PendingScript = (Entity, String, Vec<(String, Value)>);
+type PendingScript = (Entity, String, scene::ScriptProps);
 
 /// Instantiate a scene document under `base`. Nodes are created in
 /// declaration order; scripts are attached (and `init` runs) after the whole
@@ -732,7 +723,7 @@ fn scene_doc(eng: &Engine, path: &str) -> Result<(std::rc::Rc<str>, std::rc::Rc<
         eng.insert_resource(SceneFiles::default());
         eng.resource::<SceneFiles>()
     });
-    if let Some(file) = files.borrow().0.get(&key)
+    if let Some(file) = files.borrow().0.get(&*key)
         && file.stamp == stamp
     {
         return Ok((file.source.clone(), file.doc.clone()));
@@ -741,7 +732,7 @@ fn scene_doc(eng: &Engine, path: &str) -> Result<(std::rc::Rc<str>, std::rc::Rc<
     let doc = std::rc::Rc::new(parse_scene(eng, &text, root.as_deref())?);
     let source: std::rc::Rc<str> = text.into();
     files.borrow_mut().0.insert(
-        key,
+        key.into_owned(),
         SceneFile {
             stamp,
             source: source.clone(),
@@ -799,7 +790,7 @@ pub(crate) fn scene_from_file(
     eng: &Engine,
     path: &str,
 ) -> Result<(String, Option<std::path::PathBuf>)> {
-    let path = &path_of(eng, path)?;
+    let path = &*path_of(eng, path)?;
     // The project's own root, then any a host added. `balaur edit <game>`
     // runs with the editor as the project root, so a scene the game names
     // relative to itself is only found under the game's.
@@ -836,7 +827,7 @@ fn attach_pending(eng: &Engine, build: &Build) -> Result<()> {
     // Named either way: a node built with its scripts held still says which
     // script it has, and a save writes it back.
     for (entity, script, props) in &build.pending {
-        scene::name_script(eng, *entity, Some((script, props)));
+        scene::name_script(eng, *entity, Some((script, props.clone())));
     }
     if !build.attach_scripts {
         return Ok(());
@@ -892,7 +883,8 @@ pub fn attach_scripts(eng: &Engine, root: Entity) -> Result<()> {
             .into_iter()
             .filter_map(|entity| {
                 let script = world.get::<&scene::NodeScript>(entity).ok()?;
-                Some((entity, script.path.clone(), script.props.clone())) // copy: before attaching.
+                // copy: the path, before attaching; the props are shared.
+                Some((entity, script.path.clone(), script.props.clone()))
             })
             .collect()
     };

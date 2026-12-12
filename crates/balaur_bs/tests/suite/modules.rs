@@ -363,7 +363,7 @@ fn completion_offers_only_what_the_file_may_name() {
     let files = [("scripts/lib.bs", KEPT)];
     let at = |src: &str, line: u32, col: u32| -> Vec<String> {
         let host = balaur_bs::HostApi::default();
-        balaur_bs::analysis::analyze_in(src, &host, Some(modules(&files)), "scripts/main.bs")
+        balaur_bs::analysis::analyze_in(src, &host.into(), Some(modules(&files)), "scripts/main.bs")
             .complete(line, col)
             .into_iter()
             .map(|c| c.label)

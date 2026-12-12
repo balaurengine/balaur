@@ -8,7 +8,7 @@
 use balaur_script::{Effect, Module, Value};
 
 use crate::engine::Engine;
-use crate::node_api::{from_toml, to_toml};
+use crate::node_api::{from_toml, from_toml_owned, to_toml};
 use crate::settings::{self, Scope, SettingDef};
 use crate::vocabulary::keys;
 use crate::vocabulary::words;
@@ -79,9 +79,7 @@ pub fn install_settings_api(m: &mut Module<Engine>) {
     })
     .effect(Effect::Reads);
     m.function(GET, |eng: &Engine, path: String| {
-        Ok(settings::get(eng, &path)
-            .and_then(|v| from_toml(&v).ok())
-            .unwrap_or(Value::Nil))
+        Ok(settings::get(eng, &path).map_or(Value::Nil, from_toml_owned))
     })
     .effect(Effect::Reads);
     install_override_api(m);
@@ -138,9 +136,7 @@ fn notice_change(eng: &Engine, path: String, value: Value) {
 /// key carries.
 fn install_override_api(m: &mut Module<Engine>) {
     m.function(BASE, |eng: &Engine, path: String| {
-        Ok(settings::base(eng, &path)
-            .and_then(|v| from_toml(&v).ok())
-            .unwrap_or(Value::Nil))
+        Ok(settings::base(eng, &path).map_or(Value::Nil, from_toml_owned))
     })
     .effect(Effect::Reads);
     m.function(KNOWN_TAGS, |eng: &Engine, (): ()| {

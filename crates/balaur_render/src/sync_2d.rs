@@ -520,11 +520,14 @@ fn cut_runs(
     batches: &mut Batches,
 ) -> HashMap<Entity, usize> {
     batches.keys.clear();
-    let cut = crate::batch_2d::runs(order, |entity| {
-        let key = run_key(app, world, entity);
-        batches.keys.insert(entity, key.clone());
-        key
-    });
+    for &entity in order {
+        let key = with_run_key(app, world, entity, |now| {
+            now.map(crate::batch_2d::KeyView::to_key)
+        });
+        batches.keys.insert(entity, key);
+    }
+    let keys = &batches.keys;
+    let cut = crate::batch_2d::runs(order, |entity| keys.get(&entity).and_then(Option::as_ref));
     let same = cut.len() == batches.runs.len()
         && cut
             .iter()
@@ -593,31 +596,46 @@ fn cut_runs(
     member_of
 }
 
-/// The run `entity` could be drawn through, or `None` where it draws alone.
-fn run_key(
+/// The run `entity` could join, `None` where it draws alone, read in place.
+fn with_run_key<R>(
     app: &App,
     world: &balaur_core::hecs::World,
     entity: Entity,
-) -> Option<crate::batch_2d::BatchKey> {
-    let renderable = world.get::<&Renderable2d>(entity).ok()?;
-    let mut mesh = crate::batch_2d::batchable(&renderable)?;
+    answer: impl FnOnce(Option<crate::batch_2d::KeyView<'_>>) -> R,
+) -> R {
+    let Ok(renderable) = world.get::<&Renderable2d>(entity) else {
+        return answer(None);
+    };
+    let inherited;
+    let material: &str = if renderable.material.is_empty() {
+        inherited = world
+            .get::<&GlobalAppearance>(entity)
+            .map_or_else(|_| GlobalAppearance::identity().material, |a| a.material)
+            .reference();
+        &inherited
+    } else {
+        &renderable.material
+    };
+    answer(run_view(app, world, entity, &renderable, material))
+}
+
+fn run_view<'a>(
+    app: &App,
+    world: &balaur_core::hecs::World,
+    entity: Entity,
+    renderable: &'a Renderable2d,
+    material: &'a str,
+) -> Option<crate::batch_2d::KeyView<'a>> {
+    let mut mesh = crate::batch_2d::batchable(renderable)?;
     if renderable.sprite.as_ref().is_some_and(|s| s.nine.is_some()) {
         mesh = crate::batch_2d::Mesh::NineSlice(nine_of(
             app,
-            &renderable,
+            renderable,
             &SceneNode2d::empty(),
             true,
         )?);
     }
-    let material = world
-        .get::<&GlobalAppearance>(entity)
-        .map_or_else(|_| GlobalAppearance::identity().material, |a| a.material);
-    let reference = if renderable.material.is_empty() {
-        material.reference().to_string()
-    } else {
-        renderable.material.clone()
-    };
-    if crate::lit_2d::of(&app.engine, &reference).is_some() {
+    if crate::lit_2d::of(&app.engine, material).is_some() {
         return None;
     }
     // A run draws through kiss3d's own material, which cannot lay one over.
@@ -630,7 +648,17 @@ fn run_key(
         return None;
     }
     let debug = crate::debug_draw::DebugDraw::of(world, entity);
-    Some(crate::batch_2d::key_of(&renderable, mesh, debug, material))
+    Some(crate::batch_2d::key_of(renderable, mesh, debug, material))
+}
+
+/// Whether `entity` moved in the order or now joins another run than its kept one.
+fn recut(app: &App, world: &balaur_core::hecs::World, entity: Entity, batches: &Batches) -> bool {
+    placing_of(app, world, entity).as_ref() != batches.placing.get(&entity)
+        || batches.keys.get(&entity).is_some_and(|key| {
+            !with_run_key(app, world, entity, |now| {
+                crate::batch_2d::KeyView::same(now, key.as_ref())
+            })
+        })
 }
 
 /// Where `entity` stands in the 2D order, or `None` for a node with nothing
@@ -777,13 +805,10 @@ pub(crate) fn sync_2d(
         || channel_changed
         || reloaded
         || shape != batches.shape
-        || dirty.nodes.iter().any(|&entity| {
-            placing_of(app, &world, entity).as_ref() != batches.placing.get(&entity)
-                || batches
-                    .keys
-                    .get(&entity)
-                    .is_some_and(|key| *key != run_key(app, &world, entity))
-        });
+        || dirty
+            .nodes
+            .iter()
+            .any(|&entity| recut(app, &world, entity, batches));
     let rescaled = rescaled(app, &world, batches);
     if !everything {
         let mut visit: Vec<Entity> = dirty
@@ -968,12 +993,14 @@ fn sync_one_2d(
         crate::laid_over::set_overlay(object, appearance.overlay.to_array());
     }
     let debug = crate::debug_draw::DebugDraw::of(world, entity);
-    let reference = if renderable.material.is_empty() {
-        appearance.material.reference().to_string()
+    let from_parent;
+    let reference: &str = if renderable.material.is_empty() {
+        from_parent = appearance.material.reference();
+        &from_parent
     } else {
-        renderable.material.clone()
+        &renderable.material
     };
-    let surface = crate::material::flat_surface_of(&app.engine, &reference);
+    let surface = crate::material::flat_surface_of(&app.engine, reference);
     if slot.overlay != Some((surface, debug)) {
         crate::overlay::apply_2d(&mut slot.node, &surface, &debug);
         let mesh = overlay_mesh(app, &slot.node, renderable, appearance.material);

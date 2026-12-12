@@ -131,7 +131,8 @@ impl Typesetter<'_> {
                 }
             }
             Self::Lines(_, syntax) => {
-                kept.lines = relaid(&kept.lines, text, |line| lay(&mut state, line));
+                let old = std::mem::take(&mut kept.lines);
+                kept.lines = relaid(old, text, |line| lay(&mut state, line));
                 stacked(&kept.lines, BracketPairs::scan(text, syntax))
             }
         };
@@ -147,7 +148,7 @@ impl Typesetter<'_> {
 /// A file's lines laid out again: the run at the start and the run at the
 /// end that did not change kept as they were, the lines between laid out.
 fn relaid(
-    old: &[(String, Rc<Laid>)],
+    mut old: Vec<(String, Rc<Laid>)>,
     text: &str,
     mut lay: impl FnMut(&str) -> Rc<Laid>,
 ) -> Vec<(String, Rc<Laid>)> {
@@ -163,12 +164,14 @@ fn relaid(
         .zip(wanted[head..].iter().rev())
         .take_while(|((had, _), want)| had == *want)
         .count();
-    let mut lines = Vec::with_capacity(wanted.len());
-    lines.extend(old[..head].iter().cloned());
+    let kept_tail = old.split_off(old.len() - tail);
+    old.truncate(head);
+    let mut lines = old;
+    lines.reserve(wanted.len() - head);
     for line in &wanted[head..wanted.len() - tail] {
         lines.push(((*line).to_string(), lay(line)));
     }
-    lines.extend(old[old.len() - tail..].iter().cloned());
+    lines.extend(kept_tail);
     lines
 }
 

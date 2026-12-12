@@ -40,25 +40,40 @@ pub fn written_of(eng: &Engine, entity: Entity) -> Vec<(String, toml::Value)> {
     let Some(registry) = eng.try_resource::<ComponentRegistry>() else {
         return Vec::new();
     };
-    let present: Vec<(usize, String, Rc<Schema>)> = {
+    let present: Vec<(usize, String, Rc<Schema>, Option<Facts>)> = {
         let registry = registry.borrow();
         let bits = attached_of(eng, entity);
         registry
             .iter()
             .enumerate()
             .filter(|(index, _)| bits.has(*index))
-            .map(|(index, (name, def))| (index, name.to_string(), Rc::clone(&def.schema)))
+            .map(|(index, (name, def))| {
+                let facts = registry.facts(index).map(|facts| Facts {
+                    defaults: Rc::clone(&facts.defaults),
+                    passes: Rc::clone(&facts.passes),
+                });
+                // copy: the name outlives the registry's borrow; the rest are handles.
+                (index, name.to_string(), Rc::clone(&def.schema), facts)
+            })
             .collect()
     };
     present
         .into_iter()
-        .map(|(index, name, schema)| {
+        .map(|(index, name, schema, facts)| {
             let mut held = get_at(eng, entity, index)
                 .unwrap_or_else(|| toml::Value::Table(toml::map::Map::new()));
             // What `add` hands `apply` for a component nobody asked anything
             // of: the defaults through the same passes, so a colour or an asset
             // compares in the shape the component holds it.
-            let defaults = properties(eng, &schema, None).ok();
+            let defaults = match facts {
+                Some(Facts { defaults, passes }) => {
+                    // copy: the passes rewrite their own table.
+                    let own = (*defaults).clone();
+                    values::properties_from(eng, &schema, own, &passes, None)
+                }
+                None => properties(eng, &schema, None),
+            }
+            .ok();
             if let (Some(table), Some(toml::Value::Table(defaults))) =
                 (held.as_table_mut(), defaults.as_ref())
             {

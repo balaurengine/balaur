@@ -208,3 +208,41 @@ fn a_handle_method_keeps_a_name_that_only_resembles_its_components() {
         assert_eq!(handle_method(component, function), function);
     }
 }
+
+// Lends its one argument; moving it out would fail the test.
+struct Lending(Value);
+
+impl Args for Lending {
+    fn len(&self) -> usize {
+        1
+    }
+    fn lent(&self, index: usize) -> Option<&Value> {
+        (index == 0).then_some(&self.0)
+    }
+    fn is_nil(&self, _index: usize) -> bool {
+        false
+    }
+    fn value(&mut self, _index: usize) -> Value {
+        panic!("a lent argument was moved out")
+    }
+}
+
+struct Pair(i64, i64);
+
+impl FromArg for Pair {
+    fn from_arg(v: Option<&Value>) -> anyhow::Result<Self> {
+        match v {
+            Some(Value::List(items)) if let [Value::Int(a), Value::Int(b)] = items.as_slice() => {
+                Ok(Pair(*a, *b))
+            }
+            _ => Err(anyhow::anyhow!("not a pair")),
+        }
+    }
+}
+
+#[test]
+fn an_argument_the_backend_lends_is_read_without_moving_it_out() {
+    let mut args = Lending(Value::List(vec![Value::Int(2), Value::Int(5)]));
+    let pair = Pair::read(&mut args, 0).unwrap();
+    assert_eq!((pair.0, pair.1), (2, 5));
+}

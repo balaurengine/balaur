@@ -154,8 +154,7 @@ fn component_name(eng: &Engine, index: usize) -> Value {
 
 /// What component `index` held before a write, as a script value.
 fn was_value(was: Option<toml::Value>) -> Value {
-    was.and_then(|held| crate::node_api::from_toml(&held).ok())
-        .unwrap_or(Value::Nil)
+    was.map_or(Value::Nil, crate::node_api::from_toml_owned)
 }
 
 /// Whether a change to `node` is kept, so a write reads what it replaces
@@ -199,16 +198,28 @@ pub(crate) fn component(
     was: Option<toml::Value>,
 ) {
     crate::components::ticks::changed(eng, node, index);
+    let Some(changes) = eng.try_resource::<Changes>() else {
+        return;
+    };
+    let (keeping, listening) = {
+        let changes = changes.borrow();
+        (changes.keeping.is_some(), changes.listening)
+    };
+    if !keeping && !listening {
+        return;
+    }
     let keys: Keys = asked
         .and_then(toml::Value::as_table)
         .map(|table| table.keys().map(SmolStr::new).collect());
-    keep(eng, node, keys::COMPONENT, || {
-        vec![
-            (keys::COMPONENT.into(), component_name(eng, index)),
-            (PROPERTIES.into(), properties(keys.as_deref())),
-            (WAS.into(), was_value(was)),
-        ]
-    });
+    if keeping {
+        keep(eng, node, keys::COMPONENT, || {
+            vec![
+                (keys::COMPONENT.into(), component_name(eng, index)),
+                (PROPERTIES.into(), properties(keys.as_deref())),
+                (WAS.into(), was_value(was)),
+            ]
+        });
+    }
     push(eng, || Change::Component { node, index, keys });
 }
 
@@ -373,7 +384,7 @@ pub(crate) fn scripted(eng: &Engine, node: Entity) {
             .map_or(Value::Nil, |script| {
                 Value::Map(vec![
                     (keys::SOURCE.into(), Value::Str(script.path.clone())),
-                    (keys::PROPS.into(), Value::Map(script.props.clone())),
+                    (keys::PROPS.into(), Value::Map(script.props.to_vec())),
                 ])
             });
         vec![(WAS.into(), was)]
@@ -497,10 +508,15 @@ pub(crate) fn take(eng: &Engine, scopes: &[Option<Entity>]) -> Vec<(Option<Entit
         changes.listening = !scopes.is_empty();
         std::mem::take(&mut changes.entries)
     };
-    if entries.is_empty() {
+    if entries.is_empty() || scopes.is_empty() {
         return vec![];
     }
-    let names = crate::components::names(eng);
+    let registry = eng.try_resource::<crate::components::ComponentRegistry>();
+    let registry = registry.as_ref().map(|registry| registry.borrow());
+    let name = |index: usize| {
+        let name = registry.as_ref().and_then(|registry| registry.at(index));
+        Value::text(name.map_or("", |(name, _)| name.as_str()))
+    };
     let world = eng.world();
     scopes
         .iter()
@@ -509,7 +525,7 @@ pub(crate) fn take(eng: &Engine, scopes: &[Option<Entity>]) -> Vec<(Option<Entit
                 .iter()
                 .filter(|change| scope.is_none_or(|root| under(&world, root, change)))
                 .collect();
-            (!within.is_empty()).then(|| (*scope, payload(&names, &within)))
+            (!within.is_empty()).then(|| (*scope, payload(&name, &within)))
         })
         .collect()
 }
@@ -540,9 +556,8 @@ fn under(world: &crate::hecs::World, root: Entity, change: &Change) -> bool {
 
 // The entries as the event's payload: a list of `{node, kind, ..}` maps, a
 // node's component once with its keys gathered, in first-written order.
-fn payload(names: &[String], entries: &[&Change]) -> Value {
+fn payload(component: &dyn Fn(usize) -> Value, entries: &[&Change]) -> Value {
     let node = |entity: Entity| Value::Node(crate::node_id_of(entity).0);
-    let component = |index: usize| Value::Str(names.get(index).cloned().unwrap_or_default());
     let mut out: Vec<Vec<(String, Value)>> = vec![];
     let mut seen: DetHashMap<(Entity, usize), (usize, Keys)> = DetHashMap::default();
     for change in entries {

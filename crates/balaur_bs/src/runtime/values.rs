@@ -320,30 +320,32 @@ pub(crate) fn any_cell<E>(
     }))
 }
 
-/// A string's bytes in memory: its count of one, its length, its text.
-pub(crate) fn str_bytes(s: &str) -> Vec<u8> {
-    let mut b = Vec::with_capacity(8 + s.len());
-    b.extend(1i32.to_le_bytes());
-    b.extend((s.len() as u32).to_le_bytes());
-    b.extend(s.as_bytes());
+/// A string's 8-byte header in memory: its count of one, its length. Its text
+/// follows, written from the string itself.
+pub(crate) fn str_header(len: usize) -> [u8; 8] {
+    let mut b = [0; 8];
+    b[..4].copy_from_slice(&1i32.to_le_bytes());
+    b[4..].copy_from_slice(&(len as u32).to_le_bytes());
     b
 }
 
 /// An array's 16-byte header: its count of one, its length and capacity,
 /// where its items are.
-pub(crate) fn array_header(len: usize, data: u32) -> Vec<u8> {
-    let mut b = 1i32.to_le_bytes().to_vec();
-    for x in [len as u32, len as u32, data] {
-        b.extend(x.to_le_bytes());
-    }
+pub(crate) fn array_header(len: usize, data: u32) -> [u8; 16] {
+    let mut b = [0; 16];
+    b[..4].copy_from_slice(&1i32.to_le_bytes());
+    b[4..8].copy_from_slice(&(len as u32).to_le_bytes());
+    b[8..12].copy_from_slice(&(len as u32).to_le_bytes());
+    b[12..].copy_from_slice(&data.to_le_bytes());
     b
 }
 
 /// The 16 bytes of a cell: one reference, the tag, the payload.
-pub(crate) fn cell_bytes(tag: i32, payload: u64) -> Vec<u8> {
-    let mut b = 1i32.to_le_bytes().to_vec();
-    b.extend(tag.to_le_bytes());
-    b.extend(payload.to_le_bytes());
+pub(crate) fn cell_bytes(tag: i32, payload: u64) -> [u8; 16] {
+    let mut b = [0; 16];
+    b[..4].copy_from_slice(&1i32.to_le_bytes());
+    b[4..8].copy_from_slice(&tag.to_le_bytes());
+    b[8..].copy_from_slice(&payload.to_le_bytes());
     b
 }
 

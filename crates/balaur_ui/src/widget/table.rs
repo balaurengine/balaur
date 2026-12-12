@@ -1,6 +1,8 @@
 //! The `table` kind: named columns a drag resizes, over the rows the box
 //! shows and no others.
 
+use std::sync::Arc;
+
 use egui::{Align2, Color32, Rect, Sense, Stroke, pos2, vec2};
 
 use crate::vocabulary::words as w;
@@ -24,6 +26,7 @@ const RIGHT: char = '>';
 /// What the column the rows are sorted by wears, one way and the other.
 const CARET_DOWN: char = '\u{25be}';
 const CARET_UP: char = '\u{25b4}';
+const ORDER: &str = "order";
 
 /// Godot's `Tree` with named columns: `items` holds the rows, each with one of
 /// its `cells` a column, and `text` is the key of the row picked.
@@ -44,12 +47,12 @@ pub(crate) fn table(
     let want = solved_of(widget, &at.style(index), at.assigned);
     let items = &*widget.items;
     let (heads, first) = header(widget, items);
+    let id = egui::Id::unique(("balaur-table", entity));
     // The order the rows are drawn in, which is the order given unless a
     // column was named to sort by, or the whole of it was turned round.
-    let walk = ordered(widget, items, &heads, first);
+    let walk = ordered(ui, id, widget, &heads, first);
     let style = at.style(index);
     let row_h = row_pitch(ui, widget, &style, font);
-    let id = egui::Id::unique(("balaur-table", entity));
     let look = Look {
         row_h,
         font,
@@ -225,17 +228,48 @@ fn shares(widget: &Widget, columns: usize) -> Vec<f32> {
     stated.iter().map(|share| share / total).collect()
 }
 
+/// The order a table's rows were last sorted in, and what it was sorted from:
+/// kept while the rows, the column and the way round hold.
+struct Sorted {
+    items: Arc<[Item]>,
+    by: (Option<usize>, bool, usize),
+    walk: Arc<[usize]>,
+}
+
 /// The rows to draw and their order: every row past the header, sorted by the
-/// column the widget names and turned round where it asks.
-///
-/// A cell that starts with a number sorts as one, so `12 KB` follows `3 KB`
-/// rather than leading it; anything else sorts as text, case folded.
-fn ordered(widget: &Widget, items: &[Item], heads: &[String], first: usize) -> Vec<usize> {
-    let mut walk: Vec<usize> = (first..items.len()).collect();
+/// column the widget names and turned round where it asks; sorted again only
+/// when one of those moved, for a table of a log is sorted whole.
+fn ordered(
+    ui: &egui::Ui,
+    id: egui::Id,
+    widget: &Widget,
+    heads: &[String],
+    first: usize,
+) -> Arc<[usize]> {
     let column = heads
         .iter()
         .position(|head| name(head) == widget.sort)
         .filter(|_| !widget.sort.is_empty());
+    let by = (column, widget.reverse, first);
+    let held: Option<Arc<Sorted>> = ui.data(|d| d.get_temp(id.with(ORDER)));
+    if let Some(held) = held.filter(|held| held.by == by && Arc::ptr_eq(&held.items, &widget.items))
+    {
+        return Arc::clone(&held.walk);
+    }
+    let walk: Arc<[usize]> = sorted(&widget.items, column, widget.reverse, first).into();
+    let kept = Arc::new(Sorted {
+        items: Arc::clone(&widget.items),
+        by,
+        walk: Arc::clone(&walk),
+    });
+    ui.data_mut(|d| d.insert_temp(id.with(ORDER), kept));
+    walk
+}
+
+/// A cell that starts with a number sorts as one, so `12 KB` follows `3 KB`
+/// rather than leading it; anything else sorts as text, case folded.
+fn sorted(items: &[Item], column: Option<usize>, reverse: bool, first: usize) -> Vec<usize> {
+    let mut walk: Vec<usize> = (first..items.len()).collect();
     if let Some(column) = column {
         let cell = |row: usize| {
             items[row]
@@ -245,7 +279,7 @@ fn ordered(widget: &Widget, items: &[Item], heads: &[String], first: usize) -> V
         };
         walk.sort_by(|a, b| compare(cell(*a), cell(*b)));
     }
-    if widget.reverse {
+    if reverse {
         walk.reverse();
     }
     walk

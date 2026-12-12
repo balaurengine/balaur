@@ -17,8 +17,8 @@ use crate::vocabulary::keys;
 use crate::vocabulary::words;
 
 pub(crate) fn assets_load(eng: &Engine, args: &[Value]) -> Result<Value> {
-    let definition = crate::assets::definition(eng, text(args, 0)?)?;
-    crate::node_api::from_toml(&definition)
+    let written = crate::assets::written(eng, text(args, 0)?)?;
+    crate::node_api::from_toml(&written.body)
 }
 
 pub(crate) fn assets_exists(eng: &Engine, args: &[Value]) -> Result<Value> {
@@ -252,7 +252,9 @@ pub(crate) fn platform(eng: &Engine, _: &[Value]) -> Result<Value> {
 }
 
 pub(crate) fn device_id(eng: &Engine, _: &[Value]) -> Result<Value> {
-    Ok(Value::Str(crate::facts::platform(eng).device_id))
+    Ok(crate::facts::platform_with(eng, |facts| {
+        Value::text(facts.device_id.as_str())
+    }))
 }
 
 pub(crate) fn focused(eng: &Engine, _: &[Value]) -> Result<Value> {
@@ -286,9 +288,12 @@ pub(crate) fn time_zone(eng: &Engine, _: &[Value]) -> Result<Value> {
 }
 
 pub(crate) fn strings_system_locale(eng: &Engine, _: &[Value]) -> Result<Value> {
-    Ok(crate::facts::platform(eng)
-        .system_locale
-        .map_or(Value::Nil, Value::text))
+    Ok(crate::facts::platform_with(eng, |facts| {
+        facts
+            .system_locale
+            .as_deref()
+            .map_or(Value::Nil, Value::text)
+    }))
 }
 
 pub(crate) fn scene_tagged(eng: &Engine, args: &[Value]) -> Result<Value> {

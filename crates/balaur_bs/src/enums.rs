@@ -14,8 +14,16 @@ use crate::vocabulary::words;
 pub(crate) const TAG: &str = "#tag";
 
 pub(crate) fn slot(variant: &str, field: &str) -> String {
-    format!("{variant}#{field}")
+    format!("{variant}{SLOT_MARK}{field}")
 }
+
+/// [`slot`] read back: its variant and its field.
+pub(crate) fn parts(slot: &str) -> Option<(&str, &str)> {
+    slot.split_once(SLOT_MARK)
+        .filter(|(variant, _)| !variant.is_empty())
+}
+
+const SLOT_MARK: char = '#';
 
 /// Whether a field of this type is stored as it is, already able to be nil.
 fn holds_nil(t: &Ty) -> bool {

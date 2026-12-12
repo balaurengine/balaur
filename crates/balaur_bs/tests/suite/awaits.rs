@@ -219,7 +219,7 @@ fn an_engine_await_waits_for_its_token() {
         Ok(Value::Int(next.get()))
     });
     let options = Options {
-        host: engine_api(),
+        host: engine_api().into(),
         ..Options::default()
     };
     let mut rt = run_with(ENGINE_WAITS, host, &options);
@@ -242,7 +242,7 @@ fn an_engine_await_waits_for_its_token() {
 fn a_cancelled_task_never_resumes() {
     let host = HostFns::default().engine(|_, _, _| Ok(Value::Int(5)));
     let options = Options {
-        host: engine_api(),
+        host: engine_api().into(),
         ..Options::default()
     };
     let mut rt = run_with(ENGINE_WAITS, host, &options);
@@ -297,7 +297,7 @@ fn an_await_hands_back_a_string_an_array_or_an_any() {
             Ok(Value::Int(next.get()))
         });
     let options = Options {
-        host: api,
+        host: api.into(),
         ..Options::default()
     };
     let mut rt = run_with(HEAP_AWAITS, host, &options);

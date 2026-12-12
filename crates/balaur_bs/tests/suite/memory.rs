@@ -116,7 +116,7 @@ fn rewriting() -> Options {
         ..HostSignature::default()
     };
     Options {
-        host: HostApi {
+        host: std::sync::Arc::new(HostApi {
             functions: vec![
                 takes("draw::row", row.clone()),
                 takes("draw::caption", Ty::Optional(Box::new(Ty::Str))),
@@ -136,7 +136,7 @@ fn rewriting() -> Options {
                 vec![("label".into(), Ty::Str), ("cells".into(), list(Ty::Str))],
             )],
             ..HostApi::default()
-        },
+        }),
         ..Options::default()
     }
 }

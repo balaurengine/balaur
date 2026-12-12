@@ -97,7 +97,11 @@ pub(crate) fn summaries(program: &Program, host: &[HostSignature]) -> FxHashMap<
         .iter()
         .map(|function| (function.key.as_str(), function.effect))
         .collect();
-    let functions: Vec<&FnDecl> = program.fns.iter().chain(&program.lazy).collect();
+    let functions: Vec<&FnDecl> = program
+        .fns
+        .iter()
+        .chain(program.lazy.iter().map(|f| &**f))
+        .collect();
     let mut by_name: FxHashMap<&str, Vec<String>> = FxHashMap::default();
     for function in &functions {
         if function.owner.is_some() {
@@ -360,7 +364,7 @@ pub(crate) fn needs(
     let mut known = FxHashMap::default();
     for _ in 0..NEED_PASSES {
         let mut out = FxHashMap::default();
-        for function in program.fns.iter().chain(&program.lazy) {
+        for function in program.fns.iter().chain(program.lazy.iter().map(|f| &**f)) {
             let needs: Vec<(usize, Need)> = function
                 .params
                 .iter()

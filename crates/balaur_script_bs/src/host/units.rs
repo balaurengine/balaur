@@ -105,6 +105,13 @@ impl Build {
     }
 }
 
+/// A file's unit as it runs: its types and the units it links. Its module's
+/// bytes stay in the unit kept by key ([`BsHost::unit`]).
+pub(super) struct Linked {
+    pub(super) meta: Arc<balaur_bs::Meta>,
+    pub(super) linked: Vec<(String, Arc<Compiled>)>,
+}
+
 impl BsHost {
     /// `home` as the instance at `place`; the project's is what
     /// `engine::build` says runs the scripts.
@@ -350,7 +357,7 @@ impl BsHost {
     }
 
     // The script's unit with the units of every module it uses, near or far.
-    pub(super) fn compile_units(&self, key: &str) -> Result<(Compiled, String)> {
+    pub(super) fn compile_units(&self, key: &str) -> Result<(Linked, String)> {
         let root = self.unit(key)?;
         let mut linked: BTreeMap<String, Arc<Compiled>> = BTreeMap::new();
         let mut queue: Vec<String> = root.meta.uses.clone();
@@ -362,8 +369,10 @@ impl BsHost {
             queue.extend(u.meta.uses.iter().cloned());
             linked.insert(k, u);
         }
-        let mut compiled = (*root).clone();
-        compiled.linked = linked.into_iter().collect();
+        let compiled = Linked {
+            meta: Arc::clone(&root.meta),
+            linked: linked.into_iter().collect(),
+        };
         let ty = script_type(key, &compiled.meta);
         Ok((compiled, ty))
     }
@@ -414,7 +423,7 @@ impl BsHost {
     fn linked_fresh(
         &self,
         place: Place,
-        built: &[(String, Compiled, String)],
+        built: &[(String, Linked, String)],
     ) -> Result<(balaur_bs::runtime::Runtime, Vec<usize>)> {
         let unit_builds = built
             .iter()

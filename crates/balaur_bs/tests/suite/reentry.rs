@@ -69,7 +69,7 @@ fn runtime(engine: EngineKind, debug: bool) -> (Runtime, Rc<RefCell<Other>>, Obj
         out.map_err(|e| e.to_string())
     });
     let options = Options {
-        host: api(),
+        host: api().into(),
         debug,
         ..Options::default()
     };

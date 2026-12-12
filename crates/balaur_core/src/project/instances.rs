@@ -105,8 +105,7 @@ pub(super) fn apply_own_keys(
         if script.source().is_empty() {
             bail!("node '{}' has a script key with no source", node.name);
         }
-        let props = script
-            .props()
+        let props = props_of(&script.props)
             .with_context(|| format!("script properties on node '{}'", node.name))?;
         // A checker holds the scripts, so it hears here what attaching refuses.
         if checking(eng)
@@ -117,7 +116,7 @@ pub(super) fn apply_own_keys(
         build.pending.retain(|(e, _, _)| *e != entity);
         build
             .pending
-            .push((entity, script.source().to_string(), props));
+            .push((entity, script.source().to_string(), props.into()));
     }
     Ok(())
 }
@@ -240,6 +239,16 @@ pub(super) fn apply_overrides(
     unmatched
 }
 
+/// A node's `props` overrides, as the host takes them. Order is the table's,
+/// which `toml` keeps sorted, so two runs write the same instance.
+fn props_of(props: &toml::Table) -> Result<Vec<(String, Value)>> {
+    props
+        .iter()
+        // copy: the host keeps the names past the scene.
+        .map(|(k, v)| Ok((k.clone(), crate::node_api::from_toml(v)?)))
+        .collect()
+}
+
 /// Retune a prefab node's script from the instance that named it: the
 /// override's `props` are merged over the ones the prefab set, and its
 /// `source` replaces the file.
@@ -249,20 +258,38 @@ pub(super) fn apply_overrides(
 /// override on a node the prefab gave no script to is one nothing can act on,
 /// so it says so.
 fn override_script(build: &mut Build, target: Entity, value: &toml::Value) -> Result<()> {
-    let over: ScriptRef = value.clone().try_into().context("reading the script key")?;
-    let props = over.props()?;
+    let over = value
+        .as_table()
+        .context("reading the script key: it is a table of `source` and `props`")?;
+    let source = match over.get(keys::SOURCE) {
+        None => "",
+        Some(source) => source
+            .as_str()
+            .context("reading the script key: `source` is a path")?,
+    };
+    let props = match over.get(keys::PROPS) {
+        None => Vec::new(),
+        Some(props) => props_of(
+            props
+                .as_table()
+                .context("reading the script key: `props` is a table")?,
+        )?,
+    };
     let Some(pending) = build.pending.iter_mut().find(|(e, _, _)| *e == target) else {
         bail!("the node it names has no script to retune");
     };
-    if !over.source().is_empty() {
-        pending.1 = over.source().to_string();
+    if !source.is_empty() {
+        pending.1 = source.to_string();
     }
+    // copy: the prefab's props are merged under the override's, once an override.
+    let mut merged = pending.2.to_vec();
     for (name, value) in props {
-        match pending.2.iter_mut().find(|(n, _)| *n == name) {
+        match merged.iter_mut().find(|(n, _)| *n == name) {
             Some(slot) => slot.1 = value,
-            None => pending.2.push((name, value)),
+            None => merged.push((name, value)),
         }
     }
+    pending.2 = merged.into();
     Ok(())
 }
 

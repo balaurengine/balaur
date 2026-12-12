@@ -29,8 +29,8 @@ fn offered(app: &balaur::App, module: &str) -> Vec<String> {
         .expect("a bs project has a bs host")
         .api()
         .functions
-        .into_iter()
-        .map(|function| function.key)
+        .iter()
+        .map(|function| function.key.clone())
         .filter(|key| key.starts_with(&prefix))
         .collect();
     found.sort();

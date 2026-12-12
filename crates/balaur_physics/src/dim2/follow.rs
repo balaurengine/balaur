@@ -1,6 +1,6 @@
 //! `follow2d`: the 2D twin of `follow3d`.
 
-use crate::properties::{Axis2d, FollowKind, Turn, node_at};
+use crate::properties::{Axis2d, FollowKind, Turn, node_in};
 use crate::rapier2d::control::{PdController, PidController};
 use crate::rapier2d::dynamics::{AxesMask, RigidBodyVelocity};
 use crate::scalar::{self, Real};
@@ -128,30 +128,33 @@ fn follow_system(eng: &Engine, _dt: f32) {
     if eng.paused() {
         return;
     }
-    let followers: Vec<(Entity, Follow2d)> = {
+    // Each follow read where it sits: the target resolved and the controller
+    // built while the world is borrowed, so nothing of the component is copied.
+    let followers: Vec<(Entity, Entity, RigidBodyVelocity<Real>, FollowRef2d)> = {
         let world = eng.world();
         let mut query = world.query::<(Entity, &Follow2d)>();
-        // copy: the world borrow ends before the engine is called.
-        query.iter().map(|(e, f)| (e, f.clone())).collect()
+        query
+            .iter()
+            .filter_map(|(entity, f)| {
+                let target = node_in(&world, entity, &f.target)?;
+                let wanted = RigidBodyVelocity {
+                    linvel: scalar::v2a(f.target_linear_velocity),
+                    angvel: f.target_angular_velocity,
+                };
+                Some((entity, target, wanted, controller_of(f)))
+            })
+            .collect()
     };
     let dt: Real = fixed_dt();
-    for (entity, follow) in followers {
-        let Some(target) = node_at(eng, entity, &follow.target) else {
-            continue;
-        };
+    for (entity, target, wanted, fresh) in followers {
         let Ok(goal) = super::node_pose_2d(eng, target) else {
             continue;
-        };
-        let wanted = RigidBodyVelocity {
-            linvel: scalar::v2a(follow.target_linear_velocity),
-            angvel: follow.target_angular_velocity,
         };
         let state = eng.resource::<PhysicsState2d>();
         let mut state = state.borrow_mut();
         let Some(&handle) = state.bodies.get(&entity) else {
             continue;
         };
-        let fresh = controller_of(&follow);
         let mut controller = *state.follows.entry(entity).or_insert(fresh);
         controller.retune(fresh);
         let Some(body) = state.world.bodies.get(handle) else {

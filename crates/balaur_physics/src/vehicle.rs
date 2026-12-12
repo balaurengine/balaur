@@ -143,6 +143,29 @@ fn drive_system(eng: &Engine, _dt: f32) {
     }
 }
 
+/// What a step reads of a `vehicle3d`, taken while the world is borrowed.
+struct Chassis {
+    up_axis: ChassisAxis,
+    forward_axis: ChassisAxis,
+    mask: u32,
+    passes: u32,
+}
+
+impl Chassis {
+    fn of(vehicle: &Vehicle3d) -> Self {
+        Self {
+            up_axis: vehicle.up_axis,
+            forward_axis: vehicle.forward_axis,
+            mask: vehicle.collision_mask.bits(true),
+            passes: crate::vocabulary::flags::filter_bits(
+                vehicle.exclude_kinds.iter().map(ExcludeKind::option),
+                vehicle.hit_sensors,
+                vehicle.hit_solids,
+            ),
+        }
+    }
+}
+
 /// One wheel node: the node, its `wheel3d` settings, and where it sits on
 /// the chassis.
 type WheelNode = (Entity, Wheel3d, glamx::Vec3);
@@ -152,7 +175,7 @@ fn drive_one(eng: &Engine, chassis: Entity) -> Result<()> {
         let world = eng.world();
         let chassis_settings = world
             .get::<&Vehicle3d>(chassis)
-            .map(|held| Vehicle3d::clone(&held))
+            .map(|held| Chassis::of(&held))
             .map_err(|_| anyhow!("no vehicle3d"))?;
         let mut wheels: Vec<WheelNode> = Vec::new();
         if let Ok(children) = world.get::<&Children>(chassis) {
@@ -163,6 +186,7 @@ fn drive_one(eng: &Engine, chassis: Entity) -> Result<()> {
                 let at = world
                     .get::<&Transform>(*child)
                     .map_or(glamx::Vec3::ZERO, |t| t.position);
+                // copy: plain numbers, read once the world borrow has ended
                 wheels.push((*child, Wheel3d::clone(&wheel), at));
             }
         }
@@ -208,22 +232,15 @@ fn drive_one(eng: &Engine, chassis: Entity) -> Result<()> {
     if wake && let Some(body) = state.world.bodies.get_mut(handle) {
         body.wake_up(true);
     }
-    let mask = chassis_settings.collision_mask.bits(true);
-    let passes = crate::vocabulary::flags::filter_bits(
-        chassis_settings
-            .exclude_kinds
-            .iter()
-            .map(ExcludeKind::option),
-        chassis_settings.hit_sensors,
-        chassis_settings.hit_solids,
-    );
-    let filter = QueryFilter::from(QueryFilterFlags::from_bits_truncate(passes))
-        .groups(InteractionGroups::new(
-            Group::ALL,
-            Group::from_bits_truncate(mask),
-            InteractionTestMode::And,
-        ))
-        .exclude_rigid_body(handle);
+    let filter = QueryFilter::from(QueryFilterFlags::from_bits_truncate(
+        chassis_settings.passes,
+    ))
+    .groups(InteractionGroups::new(
+        Group::ALL,
+        Group::from_bits_truncate(chassis_settings.mask),
+        InteractionTestMode::And,
+    ))
+    .exclude_rigid_body(handle);
     let dispatcher = state.world.narrow_phase.query_dispatcher();
     let queries = state.world.broad_phase.as_query_pipeline_mut(
         dispatcher,

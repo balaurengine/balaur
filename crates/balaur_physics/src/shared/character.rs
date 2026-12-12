@@ -55,13 +55,13 @@ macro_rules! functions {
             state: &$State,
             entity: Entity,
         ) -> Result<(SharedShape, $Pose, InteractionGroups)> {
-            let handles: Vec<ColliderHandle> = match state
+            let handles: &[ColliderHandle] = match state
                 .bodies
                 .get(&entity)
                 .and_then(|handle| state.world.bodies.get(*handle))
             {
-                Some(body) => body.colliders().to_vec(),
-                None => state.colliders.get(&entity).cloned().unwrap_or_default(),
+                Some(body) => body.colliders(),
+                None => state.colliders.get(&entity).map_or(&[], |held| &held[..]),
             };
             let solids: Vec<&Collider> = handles
                 .iter()

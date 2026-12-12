@@ -76,23 +76,30 @@ pub(crate) fn lower(prog: &mut Program) -> Result<(), Error> {
 
 /// Whether a script may call a map's method `name`: the template marks it `pub`.
 pub(crate) fn is_public(name: &str) -> bool {
-    template().is_ok_and(|map| {
+    with_template(|map| {
         map.fns
             .iter()
             .any(|f| f.public && f.owner.as_deref() == Some(CLASS) && f.name == name)
     })
+    .unwrap_or(false)
 }
 
+// copy: each map type makes its class from a template of its own.
 fn template() -> Result<Program, Error> {
+    with_template(Program::clone)
+}
+
+// `f` on the template, parsed once a thread.
+fn with_template<R>(f: impl FnOnce(&Program) -> R) -> Result<R, Error> {
     PARSED.with(|parsed| {
         if let Some(map) = parsed.get() {
-            return Ok(map.clone());
+            return Ok(f(map));
         }
         let map = crate::parse::parse(TEMPLATE).map_err(|e| Error {
             pos: e.pos,
             msg: format!("internal: the prelude's map: {}", e.msg),
         })?;
-        Ok(parsed.get_or_init(|| map).clone())
+        Ok(f(parsed.get_or_init(|| map)))
     })
 }
 

@@ -124,6 +124,15 @@ type Recorded = Vec<(serde_json::Map<String, serde_json::Value>, Option<u64>)>;
 #[allow(clippy::disallowed_methods, reason = "a test's deadline")]
 pub(super) fn record(dir: &std::path::Path) -> (Recorded, String) {
     let mut app = booted(dir, false);
+    // An arrival is kept for capture only while a recording is open.
+    replay::start_recording(
+        &app.engine,
+        &dir.join("gamend.replay"),
+        "fixture",
+        "",
+        false,
+    )
+    .unwrap();
     let mut frames = Vec::new();
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
     while said(&app).is_empty() {

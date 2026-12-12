@@ -48,7 +48,7 @@ static CALLED: [(&str, &str); 6] = [
 
 /// The prelude's functions and constants, named as a program calls them.
 pub(crate) struct Library {
-    pub fns: Vec<FnDecl>,
+    pub fns: Vec<Rc<FnDecl>>,
     pub consts: Vec<(String, Expr)>,
     /// What each public function of a called module does: its `///` lines.
     pub docs: Vec<(String, String)>,
@@ -94,7 +94,7 @@ pub(crate) fn library() -> Rc<Library> {
                     out.modules.push((name.to_string(), doc.join(" ")));
                 }
                 crate::modules::prefix(&mut parsed, name, &format!("prelude/{name}.bs"));
-                out.fns.append(&mut parsed.fns);
+                out.fns.extend(parsed.fns.drain(..).map(Rc::new));
                 out.consts.append(&mut parsed.consts);
             }
             Rc::new(out)
@@ -114,7 +114,7 @@ pub(crate) fn add(prog: &mut Program) -> Result<(), Error> {
     prog.structs = structs;
     let lib = library();
     prog.consts.extend(lib.consts.iter().cloned());
-    prog.lazy.clone_from(&lib.fns);
+    prog.lazy = lib.fns.iter().map(Rc::clone).collect();
     Ok(())
 }
 
@@ -151,7 +151,7 @@ pub(crate) fn called() -> Vec<FnDecl> {
         .fns
         .iter()
         .filter(|func| func.public && func.owner.is_none() && is_called(&func.name))
-        .map(FnDecl::without_body)
+        .map(|func| func.without_body())
         .collect()
 }
 
@@ -243,7 +243,7 @@ mod tests {
             ("doppler_level", optional(Ty::Float)),
         ];
         let options = crate::Options {
-            host: crate::HostApi {
+            host: std::sync::Arc::new(crate::HostApi {
                 functions: vec![
                     engine("random::int", vec![Ty::Int, Ty::Int], Ty::Int),
                     engine("scene::root", vec![], Ty::Node),
@@ -283,7 +283,7 @@ mod tests {
                             .collect(),
                     ),
                 ],
-            },
+            }),
             ..crate::Options::default()
         };
         let mut src = String::from("pub fn all() {\n");

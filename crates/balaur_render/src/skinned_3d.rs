@@ -518,18 +518,18 @@ pub(crate) fn draw_solved(
         return uploaded;
     }
     if uploaded != Some(solved.topology) {
-        let faces: Vec<[u32; 3]> = solved.indices.clone();
         node.modify_faces(&mut |fs: &mut Vec<[u32; 3]>| {
-            fs.clone_from(&faces);
+            // copy: the solver keeps its faces for the next step
+            fs.clone_from(&solved.indices);
         });
     }
-    let positions: Vec<Vec3> = solved
+    let mut positions: Vec<Vec3> = solved
         .positions
         .iter()
         .map(|p| Vec3::from_array(*p))
         .collect();
     node.modify_vertices(&mut |coords: &mut Vec<Vec3>| {
-        coords.clone_from(&positions);
+        std::mem::swap(coords, &mut positions);
     });
     // The asset's normals belong to the shape as authored; a deformed one has
     // to work its own out.

@@ -191,7 +191,7 @@ pub(crate) struct Definition {
     /// said, which is an error at parse time rather than at resolution.
     type_name: Option<String>,
     /// Shared, so a cache hit hands it out without copying the table.
-    body: Rc<toml::Value>,
+    pub(crate) body: Rc<toml::Value>,
 }
 
 /// The asset cache: one parsed object per resolved reference, so two nodes
@@ -261,6 +261,7 @@ pub fn changed_on_disk(eng: &Engine, paths: &[String]) {
     let normal: Vec<String> = paths
         .iter()
         .filter_map(|path| crate::project::path_of(eng, path).ok())
+        .map(std::borrow::Cow::into_owned)
         .collect();
     if let Ok(cache) = state(eng) {
         let mut cache = cache.borrow_mut();
@@ -679,6 +680,10 @@ pub fn enter_scene_scope(eng: &Engine, source: &str, blocks: &[SceneAsset]) -> R
     } else {
         digest_bytes(FNV_OFFSET, source.as_bytes())
     };
+    // A scope is never written once entered, so the same scene's blocks are already it.
+    if state.borrow().scopes.contains_key(&scene) {
+        return Ok(state.borrow_mut().current_scope.replace(scene));
+    }
     let mut entries: DetHashMap<String, Definition> = DetHashMap::default();
     for block in blocks {
         if block.id.is_empty() {
@@ -686,6 +691,7 @@ pub fn enter_scene_scope(eng: &Engine, source: &str, blocks: &[SceneAsset]) -> R
         }
         let definition = Definition {
             type_name: Some(block.type_name.clone()),
+            // copy: the scope outlives the document that lent the blocks.
             body: Rc::new(toml::Value::Table(block.body.clone())),
         };
         if entries.insert(block.id.clone(), definition).is_some() {

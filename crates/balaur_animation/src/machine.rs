@@ -672,9 +672,10 @@ pub(crate) fn step(
         let Some(playback) = players.get_mut(&player) else {
             continue;
         };
-        let left = run.current.clone();
         let to = decide(run, &machine, playback, ended.contains(&player));
         if let Some((to, entry)) = to {
+            // copy: entering a state replaces the one left, which the event names
+            let left = run.current.clone();
             if to == w::END {
                 finish(run, playback);
             } else {

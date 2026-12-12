@@ -1,12 +1,14 @@
 // Async methods: one that awaits the engine parks here as a task until the
 // engine wakes its token, then runs on from the await.
 
-use super::{BsHost, File, Instance};
-use crate::convert::{from_neutral, into_neutral};
+use super::{BsHost, File, Home, Instance};
+use crate::convert::{from_neutral, from_neutral_owned, into_neutral};
 use anyhow::{Result, anyhow};
+use balaur_bs::Ty;
 use balaur_bs::runtime::{Object, RunError, Runtime, Step, Task, Value as L};
 use balaur_core::timers::Settled;
 use balaur_script::{NodeId, Value};
+use std::borrow::Cow;
 use std::rc::Rc;
 
 /// An answer woken before anything awaited its token, kept for the node
@@ -20,12 +22,21 @@ pub(super) struct Unclaimed {
 /// so a node that never waits on what it asks for holds a bounded few.
 const KEPT_PER_NODE: usize = 256;
 
-/// Wakes the task of `rt` awaiting `token` with `payload`; false when none does.
-fn wake_in(rt: &mut Runtime, token: u64, payload: &Value) -> bool {
+/// Wakes the task of `rt` awaiting `token` with `payload`, moved across when
+/// it is owned; false when none awaits it.
+fn wake_in(rt: &mut Runtime, token: u64, payload: Cow<'_, Value>) -> bool {
     let Some(ty) = rt.awaits(token) else {
         return false;
     };
-    let payload = from_neutral(payload, &ty, rt.meta());
+    wake_as(rt, token, &ty, payload)
+}
+
+/// Wakes `token` in `rt` with `payload` read as `ty`, what it awaits.
+fn wake_as(rt: &mut Runtime, token: u64, ty: &Ty, payload: Cow<'_, Value>) -> bool {
+    let payload = match payload {
+        Cow::Borrowed(v) => from_neutral(v, ty, rt.meta()),
+        Cow::Owned(v) => from_neutral_owned(v, ty, rt.meta()),
+    };
     rt.wake(token, payload)
 }
 
@@ -111,24 +122,32 @@ impl BsHost {
     /// and a wait on its token takes it (`claim`).
     pub(super) fn deliver(&self, token: u64, payload: &Value) {
         self.run_waiting_starts();
-        let raced;
         let (token, payload) = match balaur_core::timers::settle(&self.inner.engine, token, payload)
         {
-            Settled::Plain => (token, payload),
-            Settled::Into(awaited, answer) => {
-                raced = answer;
-                (awaited, &raced)
-            }
+            Settled::Plain => (token, Cow::Borrowed(payload)),
+            Settled::Into(awaited, answer) => (awaited, Cow::Owned(answer)),
             Settled::Dropped => return,
         };
         let owner = self.inner.engine.take_token_owner(token);
-        let mut woke = false;
-        for home in self.homes() {
-            if let Ok(mut rt) = home.rt.try_borrow_mut() {
-                woke |= wake_in(&mut rt, token, payload);
+        let mut awaiting: Vec<(Rc<Home>, Ty)> = self
+            .homes()
+            .into_iter()
+            .filter_map(|home| {
+                let ty = home.rt.try_borrow().ok()?.awaits(token)?;
+                Some((home, ty))
+            })
+            .collect();
+        // The last home is handed the payload itself; the ones before it copy.
+        if let Some((last, ty)) = awaiting.pop() {
+            for (home, ty) in &awaiting {
+                wake_as(
+                    &mut home.rt.borrow_mut(),
+                    token,
+                    ty,
+                    Cow::Borrowed(&payload),
+                );
             }
-        }
-        if woke {
+            wake_as(&mut last.rt.borrow_mut(), token, &ty, payload);
             self.run_tasks();
         } else if let Some(owner) = owner {
             let mut unclaimed = self.inner.unclaimed.borrow_mut();
@@ -147,7 +166,7 @@ impl BsHost {
                 token,
                 Unclaimed {
                     owner,
-                    payload: payload.clone(),
+                    payload: payload.into_owned(),
                 },
             );
         }
@@ -163,7 +182,7 @@ impl BsHost {
             return false;
         };
         if let Some(kept) = self.inner.unclaimed.borrow_mut().shift_remove(&token) {
-            return wake_in(rt, token, &kept.payload);
+            return wake_in(rt, token, Cow::Owned(kept.payload));
         }
         // A race whose watched token answered before the race was asked.
         let engine = &self.inner.engine;
@@ -174,7 +193,7 @@ impl BsHost {
             return false;
         };
         match balaur_core::timers::settle(engine, watched, &kept.payload) {
-            Settled::Into(awaited, answer) => wake_in(rt, awaited, &answer),
+            Settled::Into(awaited, answer) => wake_in(rt, awaited, Cow::Owned(answer)),
             Settled::Plain | Settled::Dropped => false,
         }
     }

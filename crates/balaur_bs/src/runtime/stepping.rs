@@ -6,6 +6,7 @@ use super::debugger::{Command, Paused};
 use super::engine::{Outcome, Raw};
 use super::{Object, RunError, Runtime, Task, Value, fail, width};
 use crate::{Ty, words};
+use std::sync::Arc;
 
 /// How a steppable call came back.
 #[derive(Debug, PartialEq)]
@@ -61,11 +62,12 @@ impl Runtime {
     ) -> Result<Step, RunError> {
         self.in_unit(obj.unit, |rt| {
             let key = format!("{}.{method}", obj.type_name());
-            let info = rt.meta.function(&key).cloned().ok_or(RunError {
+            let meta = Arc::clone(&rt.meta);
+            let info = meta.function(&key).ok_or(RunError {
                 msg: format!("no method `{key}`"),
                 line: None,
             })?;
-            let mut a = obj.raw.to_vec();
+            let mut a: Vec<Raw> = obj.raw.iter().copied().collect();
             for (t, v) in info.params.iter().zip(args) {
                 a.extend(rt.encode(t, v)?);
             }
@@ -75,7 +77,8 @@ impl Runtime {
             }
             rt.prepare()?;
             rt.parked_call = Some(ParkedCall {
-                ret: info.ret,
+                // copy: the parked call outlives this read of the unit's types.
+                ret: info.ret.clone(),
                 poll: false,
                 unit: rt.unit,
                 top: None,

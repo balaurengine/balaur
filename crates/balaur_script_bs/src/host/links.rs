@@ -11,20 +11,20 @@ use std::rc::Rc;
 /// and the node it found, while that node stands.
 pub(super) struct Link {
     pub(super) holder: u64,
-    pub(super) field: String,
-    path: String,
+    pub(super) field: Rc<str>,
+    path: Rc<str>,
     target: Option<u64>,
 }
 
 /// The script's class a field holds, when its type is one or `T?` of one.
-pub(super) fn class_of(file: &File, ty: &Ty) -> Option<String> {
+pub(super) fn class_of<'t>(file: &File, ty: &'t Ty) -> Option<&'t str> {
     let class = match ty {
         Ty::Optional(inner) => &**inner,
         other => other,
     };
     match class {
         Ty::Struct(name) if super::exports::is_script_class(&file.compiled.meta, name) => {
-            Some(name.clone())
+            Some(name)
         }
         _ => None,
     }
@@ -34,11 +34,11 @@ impl BsHost {
     /// Note a field set to `path`, pointed when its holder's `init` is due.
     pub(super) fn note_link(&self, holder: u64, field: &str, path: &str) {
         let mut links = self.inner.links.borrow_mut();
-        links.retain(|link| !(link.holder == holder && link.field == field));
+        links.retain(|link| !(link.holder == holder && *link.field == *field));
         links.push(Link {
             holder,
-            field: field.to_string(),
-            path: path.to_string(),
+            field: Rc::from(field),
+            path: Rc::from(path),
             target: None,
         });
     }
@@ -75,7 +75,7 @@ impl BsHost {
             .links
             .borrow_mut()
             .retain(|link| link.holder != node);
-        let held: Vec<(u64, String)> = self
+        let held: Vec<(u64, Rc<str>)> = self
             .inner
             .links
             .borrow_mut()
@@ -83,8 +83,8 @@ impl BsHost {
             .filter(|link| link.target == Some(node))
             .map(|link| {
                 link.target = None;
-                // copy: the links borrow ends before the fields are cleared.
-                (link.holder, link.field.clone())
+                // copy: a handle; the links borrow ends before the fields are cleared.
+                (link.holder, Rc::clone(&link.field))
             })
             .collect();
         for (holder, field) in held {
@@ -101,7 +101,7 @@ impl BsHost {
             .links
             .borrow()
             .iter()
-            .any(|link| link.holder == holder && link.field == field)
+            .any(|link| link.holder == holder && *link.field == *field)
     }
 
     // The link at `at` pointed at what its path finds now; `say` warns when
@@ -112,8 +112,8 @@ impl BsHost {
             .links
             .borrow()
             .get(at)
-            // copy: the links borrow ends before the node is looked up.
-            .map(|l| (l.holder, l.field.clone(), l.path.clone()))
+            // copy: handles; the links borrow ends before the node is looked up.
+            .map(|l| (l.holder, Rc::clone(&l.field), Rc::clone(&l.path)))
         else {
             return;
         };
@@ -134,10 +134,8 @@ impl BsHost {
             }
             return;
         };
-        let class = file.field_ty(&field).and_then(|ty| class_of(&file, &ty));
-        let wanted = class
-            .as_deref()
-            .and_then(|class| file.compiled.meta.class_file(class));
+        let class = file.field_ty(&field).and_then(|ty| class_of(&file, ty));
+        let wanted = class.and_then(|class| file.compiled.meta.class_file(class));
         let pointer = self.instance(NodeId(target)).and_then(|(tfile, tinst)| {
             (Some(tinst.path.as_str()) == wanted && tfile.place == file.place && !tinst.gone.get())
                 .then(|| tinst.pointer.get())

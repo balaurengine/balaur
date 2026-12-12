@@ -184,7 +184,7 @@ pub(crate) struct Gen {
     pub sigs: HashMap<String, Sig>,
     pub h: Helpers,
     pub imp: Builtins,
-    pub host: HostApi,
+    pub host: std::sync::Arc<HostApi>,
     pub host_calls: Vec<HostSignature>,
     /// The file is the editor's ([`crate::Options::editor`]).
     pub editor: bool,
@@ -213,7 +213,7 @@ pub(crate) struct Gen {
     /// A unit's module functions none of its own names: no index, no link.
     pub unused: std::collections::HashSet<String>,
     /// The prelude's functions, by key, each given an index by its first call.
-    pub lazy: HashMap<String, FnDecl>,
+    pub lazy: HashMap<String, std::rc::Rc<FnDecl>>,
     /// Who may name what.
     pub reach: crate::reach::Reach,
     /// What [`crate::lints`] reports, found as the code is made.
@@ -554,7 +554,10 @@ fn layout(prog: &Program, options: &Options) -> R<Gen> {
 }
 
 // The prelude's signatures, with no index until a call gives them one.
-fn lazy_sigs(prog: &Program, sigs: &mut HashMap<String, Sig>) -> HashMap<String, FnDecl> {
+fn lazy_sigs(
+    prog: &Program,
+    sigs: &mut HashMap<String, Sig>,
+) -> HashMap<String, std::rc::Rc<FnDecl>> {
     let mut lazy = HashMap::new();
     for func in &prog.lazy {
         let sig = Sig {
@@ -566,7 +569,7 @@ fn lazy_sigs(prog: &Program, sigs: &mut HashMap<String, Sig>) -> HashMap<String,
             kind: Kind::Script,
         };
         sigs.insert(func.key(), sig);
-        lazy.insert(func.key(), func.clone());
+        lazy.insert(func.key(), std::rc::Rc::clone(func));
     }
     lazy
 }
@@ -719,7 +722,7 @@ fn emit_fns(g: &Gen, prog: &Program, debug: bool, mut sink: Option<&mut Vec<Erro
     let mut patches: Vec<(usize, usize, String)> = vec![];
     for f in &prog.fns {
         let key = f.key();
-        let sig = g.sigs[&key].clone();
+        let sig = g.sigs[&key].clone(); // copy: what emits it takes `g` mutably.
         if let Some(link) = g.links.get(&key) {
             link_stubs(g, &sig, link.slot, &mut out);
             continue;
@@ -854,7 +857,7 @@ fn emit_dyns(g: &Gen, out: &mut Emitted) -> R<Vec<(u32, Ty)>> {
             }
             Made::Lazy(key) => {
                 let func = &g.lazy[&key];
-                let mut sig = g.sigs[&key].clone();
+                let mut sig = g.sigs[&key].clone(); // copy: given its index here.
                 sig.idx = index;
                 let pid = out.func_names.len() as u32;
                 // The prelude's own line, not the script's that called it.
@@ -987,13 +990,10 @@ fn assemble(
         m.section(e);
     }
     m.section(&code).section(&ds);
-    let (by_key, by_owner) = lookups(&out.infos);
     let meta = Meta {
         structs: struct_fields(prog),
         classes: prog.classes.clone(),
         fns: out.infos,
-        by_key,
-        by_owner,
         externs,
         probes: g.probes.take(),
         func_names: out.func_names,
@@ -1015,10 +1015,11 @@ fn assemble(
         class_files: sorted(&g.class_files),
         public_fields: public_fields(prog),
         variants: variants(prog),
+        ..Meta::default()
     };
     Ok(Compiled {
         wasm: m.finish(),
-        meta: std::sync::Arc::new(meta),
+        meta: std::sync::Arc::new(meta.indexed()),
         key: options.path.clone(),
         linked: vec![],
     })
@@ -1078,28 +1079,6 @@ fn struct_fields(prog: &Program) -> Vec<crate::StructFields> {
             std::sync::Arc::new((name.clone(), fields.collect())) // copy: the same.
         })
         .collect()
-}
-
-pub(crate) type ByOwner = rustc_hash::FxHashMap<String, rustc_hash::FxHashMap<String, usize>>;
-
-// Where each function sits by key, and each method by its type and name.
-pub(crate) fn lookups(infos: &[FnInfo]) -> (rustc_hash::FxHashMap<String, usize>, ByOwner) {
-    let by_key = infos
-        .iter()
-        .enumerate()
-        .map(|(i, f)| (f.key.clone(), i)) // copy: the lookup keeps its own keys.
-        .collect();
-    let mut by_owner = ByOwner::default();
-    for (i, f) in infos.iter().enumerate() {
-        if let Some(owner) = &f.owner {
-            let name = f.key.rsplit('.').next().unwrap_or(&f.key);
-            by_owner
-                .entry(owner.clone())
-                .or_default()
-                .insert(name.to_string(), i);
-        }
-    }
-    (by_key, by_owner)
 }
 
 fn sync_fn(

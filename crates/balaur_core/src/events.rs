@@ -138,6 +138,9 @@ pub struct EventState {
     chains: u64,
     /// How many events each chain has queued since the last pump.
     widths: DetHashMap<u64, u32>,
+    /// Whether a node was freed since the last [`sweep`], which has nothing
+    /// to drop otherwise.
+    freed: bool,
 }
 
 impl EventState {
@@ -314,7 +317,7 @@ pub fn is_heard_on(eng: &Engine, node: Entity, name: &str) -> bool {
         }
         if world
             .get::<&crate::bindings::Bindings>(node)
-            .is_ok_and(|rows| rows.rows.iter().any(|one| one.event == row_event(name)))
+            .is_ok_and(|rows| rows.rows.iter().any(|one| row_answers(&one.event, name)))
         {
             return true;
         }
@@ -571,6 +574,15 @@ pub fn announce(eng: &Engine, entity: Entity, name: &str, mut payload: Value) {
     crate::wake::wake();
 }
 
+/// Whether a row spelled `event` answers `name`: [`row_event`] with no spelling built.
+fn row_answers(event: &str, name: &str) -> bool {
+    if crate::hooks::BINDABLE.contains(&name) {
+        event == name
+    } else {
+        event.strip_prefix(crate::hooks::EMITTED) == Some(name)
+    }
+}
+
 /// The binding event a row answers `name` with.
 fn row_event(name: &str) -> String {
     if crate::hooks::BINDABLE.contains(&name) {
@@ -791,10 +803,10 @@ pub(crate) fn pump_system(eng: &Engine, _dt: f32) {
             .deliver(&name, from, chain);
         rows_deliver(eng, (&name, from), scoped, &payload, cause.as_ref());
         let listeners = hearing(eng, &name, from, announced, scoped);
-        let method = format!("on_{name}");
         if let Some(host) = &host
             && !listeners.is_empty()
         {
+            let method = crate::hooks::hook_of(&name);
             // The payload, then who said it: nil for an event from no node.
             let source = from.map_or(Value::Nil, |from| Value::Node(crate::node_id_of(from).0));
             // Lent to every listener and taken back for the tasks woken below.
@@ -886,11 +898,14 @@ fn wake_orphans(eng: &Engine) {
 /// A freed emitter's bucket is inert rather than wrong — an entity id carries
 /// a generation, so a recycled slot never matches the dead one — but nothing
 /// would ever empty it, and a game that spawns and subscribes all session
-/// would grow one bucket per emitter it outlived. Sweeping here costs a walk
-/// of a map that is normally tiny, on frames that are delivering anyway.
+/// would grow one bucket per emitter it outlived. It walks the maps only after
+/// a node was freed ([`freed`]), on frames that are delivering anyway.
 fn sweep(eng: &Engine) {
-    observers::sweep(eng);
     let state = eng.resource::<EventState>();
+    if !std::mem::take(&mut state.borrow_mut().freed) {
+        return;
+    }
+    observers::sweep(eng);
     let mut state = state.borrow_mut();
     let world = eng.world();
     state.rows.retain(|_, holders| {
@@ -904,6 +919,13 @@ fn sweep(eng: &Engine) {
         listeners.retain(|l| world.contains(l.entity));
         !listeners.is_empty()
     });
+}
+
+/// Nodes were freed: the next [`sweep`] has buckets to drop.
+pub(crate) fn freed(eng: &Engine, _: &[Entity]) {
+    if let Some(state) = eng.try_resource::<EventState>() {
+        state.borrow_mut().freed = true;
+    }
 }
 
 /// Declare `events.*`. Called from `engine_api::install_engine_api`, which is
@@ -994,4 +1016,26 @@ pub fn install_events_api(m: &mut Module<Engine>) {
         },
     )
     .effect(Effect::Changes);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn freeing_an_emitter_drops_its_listeners_at_the_next_sweep() {
+        let eng = Engine::default();
+        eng.insert_resource(EventState::default());
+        crate::scene::on_freed(&eng, freed);
+        let (emitter, hearer) = {
+            let mut world = eng.world_mut();
+            (world.spawn(()), world.spawn(()))
+        };
+        subscribe(&eng, hearer, "hit", Some(emitter));
+        sweep(&eng);
+        assert_eq!(listened_on(&eng, "hit"), vec![emitter], "nothing was freed");
+        crate::scene::free_node(&eng, emitter);
+        sweep(&eng);
+        assert!(listened_on(&eng, "hit").is_empty());
+    }
 }

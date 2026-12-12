@@ -373,7 +373,7 @@ impl FnGen<'_> {
         self.close();
         self.close();
         // Each copy took a reference; the value gives its own back.
-        for (s, (_, heap)) in val.slots.clone().into_iter().zip(self.g.slots(&et)) {
+        for (s, (_, heap)) in val.slots.iter().copied().zip(self.g.slots(&et)) {
             if let Some(h) = heap {
                 self.emit([I::LocalGet(s), I::Call(self.g.dec_fn(&h))]);
             }

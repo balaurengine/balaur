@@ -247,7 +247,7 @@ impl Ball {
 }
 ";
     let options = Options {
-        host: host_api,
+        host: host_api.into(),
         ..Options::default()
     };
     let compiled = compile(src, &options).unwrap_or_else(|error| panic!("{error}"));
@@ -285,7 +285,7 @@ impl Ball {
 fn a_property_the_component_lacks_does_not_compile() {
     use balaur_bs::{HostApi, Ty};
     let options = Options {
-        host: HostApi {
+        host: std::sync::Arc::new(HostApi {
             components: vec![(
                 "transform".into(),
                 vec![
@@ -294,7 +294,7 @@ fn a_property_the_component_lacks_does_not_compile() {
                 ],
             )],
             ..HostApi::default()
-        },
+        }),
         ..Options::default()
     };
     let with = |line: &str| {

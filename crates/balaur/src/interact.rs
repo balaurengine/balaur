@@ -352,11 +352,8 @@ fn input_system(eng: &Engine, state: &mut Pointer) {
     // none of them would pay for all of them.
     let (down, up) = {
         let input = input.borrow();
-        let taken = |test: &dyn Fn(&str) -> bool| -> Vec<String> {
-            balaur_input::known_keys()
-                .filter(|key| test(key))
-                .map(str::to_string)
-                .collect()
+        let taken = |test: &dyn Fn(&str) -> bool| -> Vec<&'static str> {
+            balaur_input::known_keys().filter(|key| test(key)).collect()
         };
         (
             taken(&|key| input.key_just_pressed(key)),
@@ -366,10 +363,10 @@ fn input_system(eng: &Engine, state: &mut Pointer) {
     let hook = hooks::hook_of(hooks::KEY_DOWN);
     for key in down {
         // A script hearing a key makes it the game's, as reading it does.
-        if balaur_input::FOCUS_KEYS.contains(&key.as_str()) && someone_declares(eng, &hook) {
+        if balaur_input::FOCUS_KEYS.contains(&key) && someone_declares(eng, &hook) {
             input.borrow_mut().note_focus_key_read();
         }
-        let taken = broadcast(eng, hooks::KEY_DOWN, &[Value::text(key.clone())], None);
+        let taken = broadcast(eng, hooks::KEY_DOWN, &[Value::text(key)], None);
         // A Back no script took is the system's, as it is in any other app.
         if !taken && key == BACK && !back_is_an_action(eng) {
             balaur_platform::hand_back(eng);
@@ -383,6 +380,7 @@ fn input_system(eng: &Engine, state: &mut Pointer) {
         let mut let_go = Vec::new();
         {
             let actions = actions.borrow();
+            // copy: the names outlive the borrow, which a broadcast's script may need.
             for name in actions.names() {
                 if actions.just_pressed(name) {
                     fired.push(name.to_owned());

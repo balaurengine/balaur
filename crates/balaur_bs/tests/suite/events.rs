@@ -122,7 +122,7 @@ fn the_formatter_lays_an_event_out_and_leaves_it_laid() {
 
 #[test]
 fn an_editor_outlines_an_event_and_says_what_it_is() {
-    let found = analyze(BALL, &HostApi::default());
+    let found = analyze(BALL, &HostApi::default().into());
     let outlined: Vec<(String, Kind, String)> = found
         .symbols()
         .into_iter()
@@ -145,7 +145,7 @@ fn an_editor_outlines_an_event_and_says_what_it_is() {
         Some("/// The ball left the table; the payload is the points it scored.\nevent scored")
     );
     assert_eq!(found.hover(4, 8).as_deref(), Some("event lost"));
-    let offered = analyze("ev\n", &HostApi::default()).complete(1, 3);
+    let offered = analyze("ev\n", &HostApi::default().into()).complete(1, 3);
     assert!(
         offered
             .iter()
@@ -193,7 +193,7 @@ fn hearer() -> balaur_bs::Names {
     };
     let options = Options {
         modules: Some(modules),
-        host,
+        host: host.into(),
         ..options("scripts/hearer.bs")
     };
     names(HEARER, &options).unwrap()

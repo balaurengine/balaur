@@ -168,7 +168,7 @@ pub(crate) struct HostState {
     /// cannot be shared ([`super::Runtime::share`]).
     /// By unit, since two scripts may each name a type `Spinner`.
     pub(crate) shares: Vec<rustc_hash::FxHashMap<String, Option<Rc<[usize]>>>>,
-    /// What letting go of each script struct releases ([`Release`]), by unit.
+    /// What letting go of a value of each type releases ([`Release`]), by unit.
     pub(crate) releases: Vec<rustc_hash::FxHashMap<String, Rc<[Release]>>>,
     /// A batch call's object slots while it runs, by base and count: an
     /// object let go of meanwhile has its slot cleared, and the batch skips it.
@@ -445,7 +445,8 @@ pub(crate) fn encode_owned(
 /// A string the script owns, written in one go.
 fn str_owned(ctx: &mut dyn ImportCtx, s: &str) -> Result<usize, String> {
     let p = ctx.alloc(8 + s.len())?;
-    ctx.write(p, &super::values::str_bytes(s));
+    ctx.write(p, &super::values::str_header(s.len()));
+    ctx.write(p + 8, s.as_bytes());
     Ok(p)
 }
 
@@ -534,20 +535,41 @@ impl std::ops::Deref for Types {
 // script that asked, when it runs class `args[2]` of file `args[1]` in this
 // instance; else 0.
 fn script_of(ctx: &mut dyn ImportCtx, find: Option<&FindScript>, node: i64, args: &[Raw]) -> Raws {
-    let text = |ctx: &mut dyn ImportCtx, at: i32| match super::values::read_str(
-        &CtxReader(ctx),
-        at as u32 as usize,
-    ) {
-        Value::Str(text) => text,
-        _ => String::new(),
+    let (file_at, class_at) = (args[1].i32() as u32 as usize, args[2].i32() as u32 as usize);
+    let found = match (find, ctx.memory_bytes()) {
+        (None, _) => None,
+        // Two static names, read where they stand in memory.
+        (Some(find), Some(memory)) => find(node, str_in(memory, file_at), str_in(memory, class_at)),
+        (Some(find), None) => {
+            let text = |ctx: &mut dyn ImportCtx, at: usize| match super::values::read_str(
+                &CtxReader(ctx),
+                at,
+            ) {
+                Value::Str(text) => text,
+                _ => String::new(),
+            };
+            let (file, class) = (text(ctx, file_at), text(ctx, class_at));
+            find(node, &file, &class)
+        }
     };
-    let (file, class) = (text(ctx, args[1].i32()), text(ctx, args[2].i32()));
-    let pointer = find.and_then(|find| find(node, &file, &class)).unwrap_or(0);
+    let pointer = found.unwrap_or(0);
     if pointer != 0 {
         let count = super::values::rd32(&CtxReader(ctx), pointer as u32 as usize);
         ctx.write(pointer as u32 as usize, &(count + 1).to_le_bytes());
     }
     smallvec::smallvec![Raw::I32(pointer)]
+}
+
+/// The string at `p` in `memory`, borrowed; empty where it is not text.
+fn str_in(memory: &[u8], p: usize) -> &str {
+    if p == 0 {
+        return "";
+    }
+    let len = super::values::rd32(memory, p + 4) as usize;
+    memory
+        .get(p + 8..p + 8 + len)
+        .and_then(|bytes| std::str::from_utf8(bytes).ok())
+        .unwrap_or("")
 }
 
 /// What a failed `assert` ends its call with: where it is, and its message.

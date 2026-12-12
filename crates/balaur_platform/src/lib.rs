@@ -627,12 +627,14 @@ impl PlatformState {
     }
 
     fn begin(&mut self, eng: &Engine, id: u64, call: Outward) {
-        balaur_core::replay::event(
-            eng,
-            "platform.call",
-            call.name().to_string(),
-            Some(serde_json::json!({ "id": id, "call": call.name() })),
-        );
+        if balaur_core::replay::wants_events(eng) {
+            balaur_core::replay::event(
+                eng,
+                "platform.call",
+                call.name(),
+                Some(serde_json::json!({ "id": id, "call": call.name() })),
+            );
+        }
         let clock = balaur_core::rollback::clock(eng);
         if call.writes() && clock.tick >= clock.settled {
             self.pending.push((clock.tick, id, call));

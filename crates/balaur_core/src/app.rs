@@ -325,6 +325,7 @@ fn insert_core_resources(eng: &Engine, config: &mut AppConfig) {
     eng.insert_resource(crate::rollback::Resimulating::default());
     eng.insert_resource(crate::rollback::Clock::default());
     eng.insert_resource(crate::events::EventState::default());
+    crate::scene::on_freed(eng, crate::events::freed);
     eng.insert_resource(crate::changes::Changes::default());
     eng.insert_resource(crate::components::ticks::Ticks::default());
     eng.insert_resource(crate::digest::DigestRegistry::default());

@@ -100,6 +100,8 @@ pub struct Set {
     before: Vec<String>,
     after: Vec<String>,
     conditions: Vec<ConditionFn>,
+    /// What the conditions said this stage run, asked by its first system.
+    said: Option<bool>,
 }
 
 impl Set {
@@ -176,13 +178,15 @@ impl Schedule {
         }
         // Taken for the run and put back, so a frame copies nothing.
         let order = self.order.take().unwrap_or_default();
-        let mut sets_ran: HashMap<String, bool> = HashMap::new();
+        for set in self.sets.values_mut() {
+            set.said = None;
+        }
         for &at in &order {
             let system = &mut self.systems[at];
             let mut runs = true;
             for set in &system.sets {
-                let on = *sets_ran.entry(set.clone()).or_insert_with(|| {
-                    self.sets.get_mut(set).is_none_or(|held| {
+                let on = self.sets.get_mut(set).is_none_or(|held| {
+                    *held.said.get_or_insert_with(|| {
                         held.conditions.iter_mut().all(|condition| condition(eng))
                     })
                 });

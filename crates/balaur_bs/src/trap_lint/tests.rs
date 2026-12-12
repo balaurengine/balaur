@@ -1,6 +1,7 @@
 use crate::{HostEffect, HostSignature, Options, ScriptLint, Ty, errors, script_lints};
 
 use super::*;
+use std::sync::Arc;
 
 mod contracts;
 
@@ -147,8 +148,7 @@ fn host_results_and_node_guards_use_resolved_operations() {
             Ty::Bool,
         ),
     ] {
-        options
-            .host
+        Arc::make_mut(&mut options.host)
             .functions
             .push(host(format!("node.{name}"), args, ret));
     }
@@ -356,10 +356,11 @@ fn node_reads_preserve_guards_but_unknown_calls_invalidate_them() {
         ("name", Ty::Str),
         ("reenter", Ty::Void),
     ] {
-        options
-            .host
-            .functions
-            .push(host(format!("node.{name}"), vec![Ty::Node], ret));
+        Arc::make_mut(&mut options.host).functions.push(host(
+            format!("node.{name}"),
+            vec![Ty::Node],
+            ret,
+        ));
     }
     let source = r#"pub fn read(node: Node, count: int?) -> int {
     if count == nil { return 0; }
@@ -611,8 +612,7 @@ pub fn freed(node: Node) {
         ("set_visible", vec![Ty::Node, Ty::Bool], Ty::Void),
         ("free", vec![Ty::Node], Ty::Void),
     ] {
-        options
-            .host
+        Arc::make_mut(&mut options.host)
             .functions
             .push(host(format!("node.{name}"), args, ret));
     }
@@ -644,8 +644,7 @@ pub fn missing() -> bool {
 }
 ";
     let mut options = Options::default();
-    options
-        .host
+    Arc::make_mut(&mut options.host)
         .functions
         .push(host("node.visible", vec![Ty::Node], Ty::Bool));
     let findings = all(source, &options)
@@ -677,8 +676,7 @@ pub fn releases(node: Node) {
         ("set_visible", vec![Ty::Node, Ty::Bool], Ty::Void),
         ("free", vec![Ty::Node], Ty::Void),
     ] {
-        options
-            .host
+        Arc::make_mut(&mut options.host)
             .functions
             .push(host(format!("node.{name}"), args, ret));
     }
@@ -713,13 +711,13 @@ pub fn missing(other: Node) {
 ";
     let mut options = Options::default();
     for (name, ret) in [("is_valid", Ty::Bool), ("free", Ty::Void)] {
-        options
-            .host
-            .functions
-            .push(host(format!("node.{name}"), vec![Ty::Node], ret));
+        Arc::make_mut(&mut options.host).functions.push(host(
+            format!("node.{name}"),
+            vec![Ty::Node],
+            ret,
+        ));
     }
-    options
-        .host
+    Arc::make_mut(&mut options.host)
         .components
         .push(("widget".into(), vec![("width".into(), Ty::Float)]));
     let findings = all(source, &options)
@@ -755,8 +753,7 @@ pub fn edit(node: Node, rows: [int], named: {str: Node}, cell: any, selection: S
         ("is_valid", vec![Ty::Node], Ty::Bool),
         ("set_visible", vec![Ty::Node, Ty::Bool], Ty::Void),
     ] {
-        options
-            .host
+        Arc::make_mut(&mut options.host)
             .functions
             .push(host(format!("node.{name}"), args, ret));
     }
@@ -976,7 +973,7 @@ pub fn missing() {
 }
 ";
     let mut options = freeing_options();
-    options.host.components.push((
+    Arc::make_mut(&mut options.host).components.push((
         "widget".into(),
         vec![("width".into(), Ty::Float), ("height".into(), Ty::Float)],
     ));
@@ -997,7 +994,9 @@ fn freeing_options() -> Options {
         ("node.get_component", vec![Ty::Node, Ty::Str], Ty::Any),
         ("scene::root", vec![], Ty::Node),
     ] {
-        options.host.functions.push(host(key, params, ret));
+        Arc::make_mut(&mut options.host)
+            .functions
+            .push(host(key, params, ret));
     }
     options
 }
@@ -1075,9 +1074,11 @@ fn reading_host_modules_keep_guards_and_other_host_calls_clear_them() {
         ("input::action_down", vec![Ty::Str], Ty::Bool),
         ("game::reload", vec![Ty::Str], Ty::Bool),
     ] {
-        options.host.functions.push(host(key, params, ret));
+        Arc::make_mut(&mut options.host)
+            .functions
+            .push(host(key, params, ret));
     }
-    options.host.components.push((
+    Arc::make_mut(&mut options.host).components.push((
         "widget".into(),
         vec![("text".into(), Ty::Str), ("visible".into(), Ty::Bool)],
     ));
@@ -1113,8 +1114,7 @@ pub fn frees(node: Node) {
 }
 "#;
     let mut options = freeing_options();
-    options
-        .host
+    Arc::make_mut(&mut options.host)
         .functions
         .push(host("log::info", vec![Ty::Str], Ty::Void));
     let found = all(source, &options)

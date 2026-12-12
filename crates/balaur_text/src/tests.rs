@@ -305,6 +305,27 @@ fn shaping_the_same_run_twice_writes_the_atlas_once() {
     assert_eq!(after_first, state.atlas().revision());
 }
 
+// The cache is bounded, but a block met again as it fills is kept: only one
+// unseen for two fillings is laid out anew.
+#[test]
+fn a_block_met_again_as_the_cache_fills_is_not_laid_out_again() {
+    let mut state = TextState::over(ProjectFonts::new(&faces(), "en-US"));
+    let kept = Request::new("kept", 20.0);
+    let mut others = (0..).map(|i| Request::new(&format!("{i}"), 20.0));
+    let first = state.shape(&kept);
+    for other in others.by_ref().take(Layouts::MOST) {
+        state.shape(&other);
+    }
+    assert!(Rc::ptr_eq(&first, &state.shape(&kept)), "laid out again");
+    for other in others.take(Layouts::MOST * 2) {
+        state.shape(&other);
+    }
+    assert!(
+        !Rc::ptr_eq(&first, &state.shape(&kept)),
+        "control: a block unseen that long is let go"
+    );
+}
+
 #[test]
 fn latin_text_shapes_to_one_quad_per_letter_left_to_right() {
     let (_, shaped) = shape("abc", None);

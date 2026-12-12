@@ -55,7 +55,7 @@ fn host() -> HostFns {
 #[test]
 fn the_host_hands_back_strings_and_arrays_the_script_owns() {
     let options = Options {
-        host: api(),
+        host: api().into(),
         ..Options::default()
     };
     let mut rt = run_with(SCRIPT, host(), &options);

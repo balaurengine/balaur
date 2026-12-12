@@ -588,18 +588,18 @@ fn get_node(eng: &Engine, args: &[Value]) -> Result<Value> {
 
 fn add_child(eng: &Engine, args: &[Value]) -> Result<Value> {
     let e = node(args)?;
-    let mut world = eng.world_mut();
-    let name = text(args, 1)?.to_string();
-    let child = scene::spawn_node(&mut world, &name, e);
-    drop(world);
+    let name = text(args, 1)?;
+    let child = scene::spawn_node(&mut eng.world_mut(), name, e);
     // A game that adds a node is a game whose world changed, which is what a
     // session timeline is for. Scene loading does not come through here.
-    crate::replay::event(
-        eng,
-        "node.add_child",
-        format!("added {name}"),
-        Some(serde_json::json!({ "name": name })),
-    );
+    if crate::replay::wants_events(eng) {
+        crate::replay::event(
+            eng,
+            "node.add_child",
+            format!("added {name}"),
+            Some(serde_json::json!({ "name": name })),
+        );
+    }
     crate::changes::added(eng, e, child);
     Ok(Value::Node(crate::node_id_of(child).0))
 }
@@ -823,9 +823,7 @@ fn remove_component(eng: &Engine, args: &[Value]) -> Result<Value> {
 
 fn get_component(eng: &Engine, args: &[Value]) -> Result<Value> {
     let e = node(args)?;
-    crate::components::get(eng, e, text(args, 1)?)
-        .as_ref()
-        .map_or(Ok(Value::Nil), from_toml)
+    Ok(crate::components::get(eng, e, text(args, 1)?).map_or(Value::Nil, from_toml_owned))
 }
 
 // One property: a control reading what it now holds asked for the whole
@@ -900,7 +898,7 @@ pub fn checked_property_spec(spec: &Value) -> std::result::Result<Value, String>
     let mut table = to_toml(spec).map_err(|e| e.to_string())?;
     crate::components::validate_property(&table)?;
     crate::components::complete_property(&mut table);
-    from_toml(&table).map_err(|e| e.to_string())
+    Ok(from_toml_owned(table))
 }
 
 /// Component parameters travel as TOML, so a script table and a scene file
@@ -963,6 +961,25 @@ fn number_list(a: &[f32]) -> toml::Value {
             .map(|n| toml::Value::Float(f64::from(*n)))
             .collect(),
     )
+}
+
+/// [`from_toml`] of a tree nobody reads again: its strings move rather than copy.
+#[must_use]
+pub fn from_toml_owned(v: toml::Value) -> Value {
+    match v {
+        toml::Value::String(s) => Value::Str(s),
+        toml::Value::Integer(i) => Value::Int(i),
+        toml::Value::Float(f) => Value::Num(f),
+        toml::Value::Boolean(b) => Value::Bool(b),
+        toml::Value::Datetime(d) => Value::Str(d.to_string()),
+        toml::Value::Array(items) => Value::List(items.into_iter().map(from_toml_owned).collect()),
+        toml::Value::Table(table) => Value::Map(
+            table
+                .into_iter()
+                .map(|(k, val)| (k, from_toml_owned(val)))
+                .collect(),
+        ),
+    }
 }
 
 pub fn from_toml(v: &toml::Value) -> Result<Value> {

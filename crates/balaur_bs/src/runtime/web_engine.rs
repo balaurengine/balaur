@@ -23,6 +23,9 @@ struct Live {
     /// The module's, or a script built as units' own unit's.
     exports: Object,
     memory: WebAssembly::Memory,
+    /// A view over all of `memory`, kept across reads; a grown memory
+    /// detaches its buffer, which empties the view, and it is made again.
+    view: RefCell<Uint8Array>,
     /// A script built as units: them all.
     links: Option<Rc<Links>>,
 }
@@ -282,18 +285,43 @@ impl Links {
 }
 
 impl Live {
+    fn new(exports: Object, memory: WebAssembly::Memory, links: Option<Rc<Links>>) -> Live {
+        Live {
+            exports,
+            view: RefCell::new(Uint8Array::new(&memory.buffer())),
+            memory,
+            links,
+        }
+    }
+    // The kept view, made again when it no longer reaches `end`: the memory grew.
+    fn bytes_to(&self, end: usize) -> Uint8Array {
+        let mut view = self.view.borrow_mut();
+        if end > view.length() as usize {
+            *view = Uint8Array::new(&self.memory.buffer());
+        }
+        // copy: a handle to the same view.
+        view.clone()
+    }
     fn bytes(&self) -> Uint8Array {
-        Uint8Array::new(&self.memory.buffer())
+        self.bytes_to(usize::MAX)
     }
     fn read(&self, at: usize, len: usize) -> Vec<u8> {
-        let buf = self.bytes();
-        if at + len > buf.length() as usize {
-            return vec![0; len];
+        let mut out = vec![0; len];
+        self.read_into(at, &mut out);
+        out
+    }
+    // Straight from the module's memory into `out`; zeros past its end.
+    fn read_into(&self, at: usize, out: &mut [u8]) {
+        let buf = self.bytes_to(at + out.len());
+        if at + out.len() > buf.length() as usize {
+            out.fill(0);
+            return;
         }
-        buf.subarray(at as u32, (at + len) as u32).to_vec()
+        buf.subarray(at as u32, (at + out.len()) as u32)
+            .copy_to(out);
     }
     fn write(&self, at: usize, bytes: &[u8]) {
-        let buf = self.bytes();
+        let buf = self.bytes_to(at + bytes.len());
         if at + bytes.len() > buf.length() as usize {
             return;
         }
@@ -387,6 +415,9 @@ struct Ctx<'a> {
 impl ImportCtx for Ctx<'_> {
     fn read(&self, at: usize, len: usize) -> Vec<u8> {
         self.live.read(at, len)
+    }
+    fn read_into(&self, at: usize, out: &mut [u8]) {
+        self.live.read_into(at, out);
     }
     fn write(&mut self, at: usize, bytes: &[u8]) {
         self.live.write(at, bytes);
@@ -572,11 +603,7 @@ pub(crate) fn instantiate(setup: Setup<'_>) -> Result<Box<dyn Wasm>, String> {
     let memory = memory
         .dyn_into::<WebAssembly::Memory>()
         .map_err(|error| js_err(&error))?;
-    let live_now = Live {
-        exports,
-        memory,
-        links: None,
-    };
+    let live_now = Live::new(exports, memory, None);
     if let Some(id) = direct {
         live_now.set_global(0, words::HOST_CTX, id as i32);
     }
@@ -648,11 +675,7 @@ fn instantiate_linked(setup: &Setup<'_>) -> Result<Box<dyn Wasm>, String> {
         .exports
         .clone()
         .ok_or("the script's own unit is not made")?;
-    *live.borrow_mut() = Some(Live {
-        exports,
-        memory,
-        links: Some(links),
-    });
+    *live.borrow_mut() = Some(Live::new(exports, memory, Some(links)));
     Ok(Box::new(Browser {
         live,
         errors,
@@ -839,6 +862,17 @@ impl Wasm for Browser {
     }
     fn read(&self, at: usize, len: usize) -> Vec<u8> {
         self.with(|live| live.read(at, len), vec![0; len])
+    }
+    fn read_into(&self, at: usize, out: &mut [u8]) {
+        if self
+            .live
+            .borrow()
+            .as_ref()
+            .map(|live| live.read_into(at, out))
+            .is_none()
+        {
+            out.fill(0);
+        }
     }
     fn memory_len(&self) -> usize {
         self.with(|live| live.bytes().length() as usize, 0)

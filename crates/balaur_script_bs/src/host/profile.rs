@@ -42,9 +42,12 @@ impl BsHost {
         }
         let steps = u64::from(after.wrapping_sub(before).cast_unsigned());
         let mut tally = self.inner.tally.borrow_mut();
-        let cost = tally.entry(path.to_string()).or_default();
-        cost.0 += 1;
-        cost.1 += steps;
+        if let Some(cost) = tally.get_mut(path) {
+            cost.0 += 1;
+            cost.1 += steps;
+        } else {
+            tally.insert(path.to_string(), (1, steps));
+        }
     }
 
     /// Each script as `(path, calls, statements)`, dearest first.

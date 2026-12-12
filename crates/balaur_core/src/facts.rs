@@ -121,13 +121,21 @@ pub struct Facts(pub Option<PlatformFacts>);
 
 /// The facts, reading them on first use.
 pub fn platform(eng: &Engine) -> PlatformFacts {
+    // copy: the caller keeps the facts past the resource's borrow.
+    platform_with(eng, PlatformFacts::clone)
+}
+
+/// What `read` makes of the facts, read on first use, with no copy of them:
+/// `read` must not reach the engine, which still lends them.
+pub fn platform_with<R>(eng: &Engine, read: impl FnOnce(&PlatformFacts) -> R) -> R {
     let facts = eng.resource::<Facts>();
     if let Some(known) = &facts.borrow().0 {
-        return known.clone();
+        return read(known);
     }
-    let read = PlatformFacts::current(eng);
-    facts.borrow_mut().0 = Some(read.clone());
-    read
+    let current = PlatformFacts::current(eng);
+    let answer = read(&current);
+    facts.borrow_mut().0 = Some(current);
+    answer
 }
 
 /// Read the facts again on next use: the editor does this after pointing the

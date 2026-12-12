@@ -34,7 +34,7 @@ pub enum TrackValue {
     Visible(bool),
     /// A component's string or bool property: the last key's value as it
     /// was authored.
-    Discrete(toml::Value),
+    Discrete(std::sync::Arc<toml::Value>),
     /// The node's inherited tint, `[r, g, b, a]`.
     Tint(Vec4),
     /// The node's inherited overlay, `[r, g, b, a]`.
@@ -293,15 +293,15 @@ fn mix_values(a: TrackValue, b: TrackValue, weight: f32) -> TrackValue {
 }
 
 /// The value of the last key at or before `time`, or the first before any.
-fn held(track: &Track, time: f32) -> toml::Value {
+fn held(track: &Track, time: f32) -> std::sync::Arc<toml::Value> {
     let at = track
         .keys
         .partition_point(|k| k.time <= time)
         .saturating_sub(1);
-    track.keys[at]
-        .discrete
-        .clone()
-        .unwrap_or(toml::Value::Boolean(false))
+    track.keys[at].discrete.as_ref().map_or_else(
+        || std::sync::Arc::new(toml::Value::Boolean(false)),
+        std::sync::Arc::clone,
+    )
 }
 
 /// A track wider than four channels at `time`, interpolated channel by

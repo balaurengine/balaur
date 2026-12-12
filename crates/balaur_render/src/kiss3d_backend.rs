@@ -958,16 +958,17 @@ fn pose_mesh(
         handle.set(palette);
         return;
     }
-    let positions =
+    let mut positions =
         skeleton::skin_positions_3d(&skin.positions, &skin.joints, &skin.weights, &palette);
     node.modify_vertices(&mut |coords: &mut Vec<Vec3>| {
-        coords.clone_from(&positions);
+        std::mem::swap(coords, &mut positions);
     });
     match &skin.normals {
         Some(rest) => {
-            let normals = skeleton::skin_normals_3d(rest, &skin.joints, &skin.weights, &palette);
+            let mut normals =
+                skeleton::skin_normals_3d(rest, &skin.joints, &skin.weights, &palette);
             node.modify_normals(&mut |ns: &mut Vec<Vec3>| {
-                ns.clone_from(&normals);
+                std::mem::swap(ns, &mut normals);
             });
         }
         None => node.recompute_normals(),

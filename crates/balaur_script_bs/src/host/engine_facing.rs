@@ -7,19 +7,21 @@
 )]
 use super::*;
 
+use std::borrow::Cow;
+
 const ON_FREE: &str = "on_free";
 
 impl BsHost {
     /// A `Node` field's path, or each of a `[Node]` field's, as the node it
     /// names from `node`, read as `node.get_node` reads one. A path naming
     /// nothing is no node, and a warning naming the field and the path.
-    fn nodes_named(
+    fn nodes_named<'v>(
         &self,
         node: NodeId,
         (script, field): (&str, &str),
-        v: &Value,
+        v: &'v Value,
         ty: &Ty,
-    ) -> Value {
+    ) -> Cow<'v, Value> {
         match (ty, v) {
             (Ty::Optional(inner), _) => self.nodes_named(node, (script, field), v, inner),
             (Ty::Node, Value::Str(at)) => {
@@ -27,18 +29,21 @@ impl BsHost {
                     balaur_core::scene::find_node(&self.inner.engine.world(), from, at)
                 });
                 if let Some(found) = found {
-                    return Value::Node(balaur_core::node_id_of(found).0);
+                    return Cow::Owned(Value::Node(balaur_core::node_id_of(found).0));
                 }
                 tracing::warn!("[{script}] property '{field}' names no node at '{at}'");
-                Value::Nil
+                Cow::Owned(Value::Nil)
             }
-            (Ty::Array(inner), Value::List(items)) => Value::List(
+            (Ty::Array(inner), Value::List(items)) => Cow::Owned(Value::List(
                 items
                     .iter()
-                    .map(|item| self.nodes_named(node, (script, field), item, inner))
+                    .map(|item| {
+                        self.nodes_named(node, (script, field), item, inner)
+                            .into_owned()
+                    })
                     .collect(),
-            ),
-            _ => v.clone(),
+            )),
+            _ => Cow::Borrowed(v),
         }
     }
 }
@@ -91,19 +96,23 @@ impl ScriptHost<Engine> for BsHost {
         let mut init: Vec<(&str, L)> = vec![];
         for (name, v) in props {
             match file.property_ty(name) {
-                Some(t) if links::class_of(&file, &t).is_some() && links::path_of(v).is_some() => {
+                Some(t) if links::class_of(&file, t).is_some() && links::path_of(v).is_some() => {
                     self.note_link(node.0, name, links::path_of(v).unwrap_or_default());
                 }
                 Some(t) => {
-                    let v = self.nodes_named(node, (path, name), v, &t);
-                    init.push((name.as_str(), from_neutral(&v, &t, &*file.compiled.meta)));
+                    let meta = &*file.compiled.meta;
+                    let v = match self.nodes_named(node, (path, name), v, t) {
+                        Cow::Borrowed(v) => from_neutral(v, t, meta),
+                        Cow::Owned(v) => from_neutral_owned(v, t, meta),
+                    };
+                    init.push((name.as_str(), v));
                 }
                 None => {
                     tracing::warn!("[{path}] a scene sets '{name}', which is no `pub` field");
                 }
             }
         }
-        if file.field_ty(NODE_FIELD) == Some(Ty::Node) {
+        if file.field_ty(NODE_FIELD) == Some(&Ty::Node) {
             init.push((NODE_FIELD, L::Node(node.0.cast_signed())));
         }
         let obj = file
@@ -252,7 +261,7 @@ impl ScriptHost<Engine> for BsHost {
                     && let Err(e) = file.home.rt.borrow_mut().set(
                         obj,
                         name,
-                        &from_neutral(v, &t, &*file.compiled.meta),
+                        &from_neutral(v, t, &*file.compiled.meta),
                     )
                 {
                     tracing::error!("[{}] load_state: {e}", inst.path);

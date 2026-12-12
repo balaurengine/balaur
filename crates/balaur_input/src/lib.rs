@@ -708,8 +708,9 @@ impl balaur_plugin::Plugin for InputPlugin {
             // The settings shape the readings, and the poll after the first
             // read opens the pads with the project's mappings.
             settings::ensure_loaded(eng);
-            let pads = eng.resource::<InputConfig>().borrow().pads.clone();
-            eng.resource::<GamepadState>().borrow_mut().poll(dt, &pads);
+            let config = eng.resource::<InputConfig>();
+            let pads = &config.borrow().pads;
+            eng.resource::<GamepadState>().borrow_mut().poll(dt, pads);
         });
         reg.add_system(Stage::First, haptics::rumble_system);
         reg.insert_resource(SeenPads::default());

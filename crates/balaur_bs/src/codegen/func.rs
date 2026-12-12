@@ -186,7 +186,7 @@ impl<'a> FnGen<'a> {
     /// `lv`'s value moved onto the stack: its heap slots are zeroed, so the
     /// release a temp gets when the function ends finds nothing to free.
     pub(crate) fn take_out(&mut self, lv: &LVal) {
-        for (s, (_, heap)) in lv.slots.clone().into_iter().zip(self.g.slots(&lv.ty)) {
+        for (s, (_, heap)) in lv.slots.iter().copied().zip(self.g.slots(&lv.ty)) {
             self.e(I::LocalGet(s));
             if heap.is_some() {
                 self.emit([I::I32Const(0), I::LocalSet(s)]);
@@ -194,7 +194,7 @@ impl<'a> FnGen<'a> {
         }
     }
     pub(crate) fn get_owned(&mut self, lv: &LVal) {
-        for (s, (_, heap)) in lv.slots.clone().into_iter().zip(self.g.slots(&lv.ty)) {
+        for (s, (_, heap)) in lv.slots.iter().copied().zip(self.g.slots(&lv.ty)) {
             self.e(I::LocalGet(s));
             if heap.is_some() {
                 self.e(I::Call(self.g.h.retain));
@@ -202,14 +202,14 @@ impl<'a> FnGen<'a> {
         }
     }
     pub(crate) fn set_raw(&mut self, lv: &LVal) {
-        for s in lv.slots.clone().into_iter().rev() {
+        for s in lv.slots.iter().copied().rev() {
             self.e(I::LocalSet(s));
         }
     }
     // The old value is released once the new one is in hand: `x = x` stays alive.
     pub(crate) fn set_owned(&mut self, lv: &LVal) {
         let slots = self.g.slots(&lv.ty);
-        for (s, (_, heap)) in lv.slots.clone().into_iter().zip(slots).rev() {
+        for (s, (_, heap)) in lv.slots.iter().copied().zip(slots).rev() {
             if let Some(h) = heap {
                 self.e(I::LocalGet(s));
                 self.e(I::Call(self.g.dec_fn(&h)));
@@ -218,7 +218,7 @@ impl<'a> FnGen<'a> {
         }
     }
     pub(crate) fn release(&mut self, lv: &LVal) {
-        for (s, (_, heap)) in lv.slots.clone().into_iter().zip(self.g.slots(&lv.ty)) {
+        for (s, (_, heap)) in lv.slots.iter().copied().zip(self.g.slots(&lv.ty)) {
             if let Some(h) = heap {
                 self.emit([
                     I::LocalGet(s),

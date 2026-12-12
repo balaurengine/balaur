@@ -240,11 +240,11 @@ impl Default for TextRenderable {
 impl TextRenderable {
     /// What this draws right now: the localized string when a key names one,
     /// and the literal otherwise.
-    pub fn resolved(&self, eng: &Engine) -> String {
+    pub fn resolved(&self, eng: &Engine) -> std::borrow::Cow<'_, str> {
         if self.text_key.is_empty() {
-            return self.text.clone();
+            return std::borrow::Cow::Borrowed(&self.text);
         }
-        balaur_core::strings::tr(eng, &self.text_key, &[])
+        std::borrow::Cow::Owned(balaur_core::strings::tr(eng, &self.text_key, &[]))
     }
 }
 
@@ -337,7 +337,7 @@ mod backend {
     use kiss3d::resource::{GpuMesh2d, GpuMesh3d, Texture, TextureManager};
     use kiss3d::wgpu;
 
-    use super::{project_of, request_of};
+    use super::{project_of, request_of, request_options};
 
     /// The field of `shaders/text_mask.wesl`'s `Params` the cutoff fills.
     const CUTOFF_PARAM: &str = "cutoff";
@@ -476,14 +476,16 @@ mod backend {
         state
             .borrow_mut()
             .load_font(eng, project_of(style), &style.font);
-        let mut request = request_of(eng, text, style);
+        let look = balaur_text::text_style::of(eng, &style.text_style);
+        let mut options = request_options(style, &look);
         // The width and the height the lines stop at scale with the raster,
         // so the block wraps where it measures at any distance.
-        let ratio = raster.max(1.0) / request.size;
+        let ratio = raster.max(1.0) / balaur_text::bucket(style.size);
+        options.max_height = options.max_height.map(|height| height * ratio);
+        let mut request = request_of(text, style, &look, &options);
         request.width = request.width.map(|width| width * ratio);
-        request.options.max_height = request.options.max_height.map(|height| height * ratio);
         request.size = raster.max(1.0);
-        state.borrow_mut().shape(&request)
+        state.borrow_mut().shape_ref(&request)
     }
 
     /// What a block's UVs answer to past its own text: the shaper's
@@ -701,10 +703,14 @@ mod backend {
 /// The size is the bucket above what was asked for, so a camera zooming
 /// through it re-shapes a few times rather than every frame; the caller
 /// scales the block back down.
-pub(crate) fn request_of(eng: &Engine, text: &str, style: &TextStyle) -> balaur_text::Request {
-    let look = balaur_text::text_style::of(eng, &style.text_style);
-    balaur_text::Request {
-        text: text.to_string(),
+pub(crate) fn request_of<'a>(
+    text: &'a str,
+    style: &'a TextStyle,
+    look: &balaur_text::text_style::TextStyle,
+    options: &'a balaur_text::Options,
+) -> balaur_text::RequestRef<'a> {
+    balaur_text::RequestRef {
+        text,
         size: balaur_text::bucket(style.size),
         weight: style.weight,
         slant: balaur_text::Slant::of(&style.shaping.font_style),
@@ -719,15 +725,23 @@ pub(crate) fn request_of(eng: &Engine, text: &str, style: &TextStyle) -> balaur_
             Align::Justify => balaur_text::Align::Justify,
         },
         markup: style.markup,
-        font: style.font.clone(),
+        font: &style.font,
         project: project_of(style),
         line_height: look.line_height,
         letter_spacing: look.letter_spacing,
         case: balaur_text::Case::AsWritten,
-        options: balaur_text::Options {
-            decoration: look.decoration,
-            ..options_of(&style.shaping)
-        },
+        options,
+    }
+}
+
+/// The options [`request_of`] lends its request, dressed by the style's look.
+pub(crate) fn request_options(
+    style: &TextStyle,
+    look: &balaur_text::text_style::TextStyle,
+) -> balaur_text::Options {
+    balaur_text::Options {
+        decoration: look.decoration,
+        ..options_of(&style.shaping)
     }
 }
 
@@ -757,8 +771,10 @@ fn options_of(shaping: &Shaping) -> balaur_text::Options {
 /// face is measured from its own descriptor, which is as fixed.
 pub fn measure(eng: &Engine, text: &str, style: &TextStyle) -> anyhow::Result<[f32; 2]> {
     balaur_text::load_font(eng, project_of(style), &style.font);
-    let request = request_of(eng, text, style);
-    let size = balaur_text::shaper(eng).borrow_mut().measure(&request);
+    let look = balaur_text::text_style::of(eng, &style.text_style);
+    let options = request_options(style, &look);
+    let request = request_of(text, style, &look, &options);
+    let size = balaur_text::shaper(eng).borrow_mut().measure_ref(&request);
     Ok([size.x, size.y])
 }
 

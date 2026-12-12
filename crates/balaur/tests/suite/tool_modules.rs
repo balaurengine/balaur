@@ -139,8 +139,8 @@ fn functions_of(app: &App, module: &str) -> Vec<String> {
         .unwrap()
         .api()
         .functions
-        .into_iter()
-        .map(|function| function.key)
+        .iter()
+        .map(|function| function.key.clone())
         .filter(|key| key.starts_with(&prefix))
         .collect()
 }

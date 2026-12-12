@@ -140,18 +140,21 @@ pub(crate) fn blend_system(eng: &Engine, _dt: f32) {
     let memory = eng.resource::<BlendMemory>();
     let mut memory = memory.borrow_mut();
     let world = eng.world();
-    let rigs: Vec<(Entity, Ragdoll)> = world
+    // The bodies resolved while the query holds the rig, which ends before
+    // transforms are written.
+    let rigs: Vec<(Entity, Entity, f32)> = world
         .query::<(Entity, &Ragdoll)>()
         .iter()
         .filter(|(_, r)| r.blend() > 0.0 && !r.bodies.is_empty())
-        // copy: the query borrow ends before transforms are written.
-        .map(|(e, r)| (e, r.clone()))
+        .filter_map(|(rig, ragdoll)| {
+            let Some(container) = scene::find_node(&world, rig, &ragdoll.bodies) else {
+                tracing::debug!(bodies = ragdoll.bodies, "ragdoll bodies name no node");
+                return None;
+            };
+            Some((rig, container, ragdoll.blend()))
+        })
         .collect();
-    for (rig, ragdoll) in rigs {
-        let Some(container) = scene::find_node(&world, rig, &ragdoll.bodies) else {
-            tracing::debug!(bodies = ragdoll.bodies, "ragdoll bodies name no node");
-            continue;
-        };
+    for (rig, container, blend) in rigs {
         // Parents first, so a bone's parent pose is the one blended this frame.
         for bone in skeleton::bones_under(&world, rig) {
             let Ok(name) = world.get::<&scene::Name>(bone) else {
@@ -172,8 +175,8 @@ pub(crate) fn blend_system(eng: &Engine, _dt: f32) {
             let local_rotation = inverse * wanted_rotation;
             if let Ok(mut t) = world.get::<&mut Transform>(bone) {
                 let incoming = (t.position.to_array(), t.rotation.to_array());
-                t.position = t.position.lerp(local_position, ragdoll.blend());
-                t.rotation = t.rotation.slerp(local_rotation, ragdoll.blend());
+                t.position = t.position.lerp(local_position, blend);
+                t.rotation = t.rotation.slerp(local_rotation, blend);
                 let written = (t.position.to_array(), t.rotation.to_array());
                 balaur_core::transform::written(eng, bone);
                 memory.0.insert(bone, Blended { incoming, written });

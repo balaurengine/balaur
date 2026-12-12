@@ -217,7 +217,7 @@ fn terminate(fg: &mut FnGen<'_>, term: Term, b: usize, sig: &Sig, f: &FnDecl, l:
             let ExprKind::Call(name, args) = &call.kind else {
                 unreachable!("the lowering only makes host awaits of calls")
             };
-            let s = fg.g.sigs[name].clone();
+            let s = &fg.g.sigs[name];
             fg.sites.insert(site, Site::Host);
             let borrowed =
                 fg.host_args(&s.params, &args.iter().collect::<Vec<_>>(), call.pos, name)?;
@@ -256,7 +256,7 @@ fn start_child(
         ExprKind::Method(_, n, a) => (format!("{}.{n}", sig.owner.clone().unwrap_or_default()), a),
         _ => unreachable!("the lowering only awaits calls and `self` methods"),
     };
-    let callee = fg.g.sigs[&key].clone();
+    let callee = &fg.g.sigs[&key];
     let child = fg.local(ValType::I32);
     fg.sites.insert(site, Site::Script { child });
     fg.patches.push((fg.code.len(), key.clone()));
@@ -268,7 +268,7 @@ fn start_child(
     ]);
     fg.patches.push((fg.code.len(), key.clone()));
     fg.emit([I::I32Const(0), I::MemoryFill(0), I::LocalGet(child)]);
-    fg.script_args(&callee, callee.least(), args, call.pos, &key)?;
+    fg.script_args(callee, callee.least(), args, call.pos, &key)?;
     fg.e(I::Call(callee.idx));
     goto(fg, l, poll);
     fg.br(l.dispatch);
@@ -287,7 +287,7 @@ fn poll_child(
     let Some(Site::Script { child }) = fg.sites.get(&site).cloned() else {
         unreachable!("a poll block follows its start block")
     };
-    let callee = fg.g.sigs[key].clone();
+    let callee = &fg.g.sigs[key];
     let own_self = fg.self_lv.clone().filter(|_| with_self);
     fg.e(I::LocalGet(child));
     if let Some(s) = &own_self {

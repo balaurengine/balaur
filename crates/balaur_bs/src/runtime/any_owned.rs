@@ -204,7 +204,7 @@ impl Blocks<'_, '_> {
 #[cfg(test)]
 mod tests {
     use super::super::heap;
-    use super::super::values::{array_header, cell_bytes, str_bytes};
+    use super::super::values::{array_header, cell_bytes, str_header};
     use super::*;
 
     #[test]
@@ -255,10 +255,12 @@ mod tests {
         );
         assert_eq!(word(keys + 4), 4, "four keys");
         let first_key = word(word(keys + 12));
-        assert_eq!(read(first_key, 12), str_bytes("word"), "the first key");
+        assert_eq!(read(first_key, 8), str_header(4), "the first key's header");
+        assert_eq!(read(first_key + 8, 4), b"word", "the first key");
         let first_value = word(word(values + 12));
         let text = word(first_value + 8);
-        assert_eq!(read(text, 13), str_bytes("café"), "the word, its bytes");
+        assert_eq!(read(text, 8), str_header(5), "the word's header");
+        assert_eq!(read(text + 8, 5), "café".as_bytes(), "the word, its bytes");
         assert_eq!(word(first_value + 4), STR.cast_unsigned());
     }
 }

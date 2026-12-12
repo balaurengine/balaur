@@ -2,6 +2,7 @@
 //! single row they all build on screen.
 
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use egui::{Color32, Rect, Sense, Stroke, pos2, vec2};
 
@@ -16,6 +17,7 @@ use crate::widget::properties::Item;
 use crate::widget::theme::{Style, WidgetTheme};
 
 const DRAG: &str = "drag";
+const WALK: &str = "walk";
 
 // How far a tree row's caret reaches from its centre, as a share of the row.
 const CARET_REACH: f32 = 0.16;
@@ -197,13 +199,8 @@ fn rows(
     let (anchor, multi) = (widget.text.as_str(), widget.multi);
     let id = egui::Id::unique(("balaur-list", entity));
     let depth_of = |item: &Item| if indent { item.depth as usize } else { 0 };
-    // Folded branches are the tree's own business: a script hands over the
-    // whole outline and only hears a caret as a `folded` event.
-    let shut: BTreeSet<String> = ui.data(|d| d.get_temp(id).unwrap_or_default());
-    let open_rows = open_walk(items, &shut, &depth_of);
-    // Where each open row's branch still continues, so a guide is drawn only
-    // down a level that has another row below this one.
-    let trails = branches(items, &open_rows, &depth_of);
+    let walked = walked(ui, id, &widget.items, indent);
+    let (shut, open_rows, trails) = (&walked.shut, &walked.open, &walked.trails);
     let mut seen = Seen::default();
     // The row a drag has hold of; `seen` has where the pass found it would land.
     let held_row: Dragging = ui.data(|d| d.get_temp(id.with(DRAG)).unwrap_or_default());
@@ -270,7 +267,7 @@ fn rows(
         entity,
         &Clicked {
             items,
-            walk: &open_rows,
+            walk: open_rows,
             picked: &picked_rows,
             hit: 0,
             anchor,
@@ -324,6 +321,43 @@ pub(crate) fn stated_pitch(widget: &Widget, style: &crate::widget::theme::Style)
         .or(style.row_height)
 }
 
+/// The rows a fold leaves on screen and the guides beside them, kept while
+/// the rows, the shut branches and the indent hold: each is a walk of every row.
+struct Walked {
+    items: Arc<[Item]>,
+    /// Folded branches are the tree's own business: a script hands over the
+    /// whole outline and only hears a caret as a `folded` event.
+    shut: Arc<BTreeSet<String>>,
+    indent: bool,
+    open: Vec<usize>,
+    /// Where each open row's branch still continues, so a guide is drawn only
+    /// down a level that has another row below this one.
+    trails: Vec<Vec<bool>>,
+}
+
+/// The walk of `items` under the widget `id`, from the one kept where it holds.
+fn walked(ui: &egui::Ui, id: egui::Id, items: &Arc<[Item]>, indent: bool) -> Arc<Walked> {
+    let shut = ui.data_mut(|d| Arc::clone(d.get_temp_mut_or_default::<Arc<BTreeSet<String>>>(id)));
+    let held: Option<Arc<Walked>> = ui.data(|d| d.get_temp(id.with(WALK)));
+    if let Some(held) = held.filter(|held| {
+        Arc::ptr_eq(&held.items, items) && Arc::ptr_eq(&held.shut, &shut) && held.indent == indent
+    }) {
+        return held;
+    }
+    let depth_of = |item: &Item| if indent { item.depth as usize } else { 0 };
+    let open = open_walk(items, &shut, &depth_of);
+    let trails = branches(items, &open, &depth_of);
+    let made = Arc::new(Walked {
+        items: Arc::clone(items),
+        shut,
+        indent,
+        open,
+        trails,
+    });
+    ui.data_mut(|d| d.insert_temp(id.with(WALK), Arc::clone(&made)));
+    made
+}
+
 /// The rows a fold left on screen, as indices into `items`: everything under
 /// a shut row is skipped until the walk comes back up to its level.
 fn open_walk(
@@ -374,16 +408,17 @@ pub(super) fn held_to(area: egui::ScrollArea, id: egui::Id, want: egui::Vec2) ->
 fn settle_folds(
     ui: &egui::Ui,
     id: egui::Id,
-    shut: BTreeSet<String>,
+    shut: &BTreeSet<String>,
     toggled: Option<String>,
 ) -> Option<(String, bool)> {
     let item = toggled?;
-    let mut next = shut;
+    // copy: the walk kept for this pass still holds the set before.
+    let mut next = shut.clone();
     let open = next.remove(&item);
     if !open {
         next.insert(item.clone());
     }
-    ui.data_mut(|d| d.insert_temp(id, next));
+    ui.data_mut(|d| d.insert_temp(id, Arc::new(next)));
     Some((item, open))
 }
 

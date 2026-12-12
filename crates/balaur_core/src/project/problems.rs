@@ -65,11 +65,10 @@ pub(super) fn keep(
     let Some(kept) = eng.try_resource::<Kept>() else {
         return false;
     };
-    let prefab = build
-        .open
-        .last()
+    let prefab = build.open.last().map(|prefab| {
         // copy: the record keeps its own.
-        .map(|prefab| path_of(eng, prefab).unwrap_or_else(|_| prefab.clone()));
+        path_of(eng, prefab).map_or_else(|_| prefab.clone(), std::borrow::Cow::into_owned)
+    });
     kept.borrow_mut().0.push(Refused {
         prefab,
         index,

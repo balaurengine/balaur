@@ -302,12 +302,14 @@ impl WebsocketState {
         }
         self.status.insert(id, state::CONNECTING);
         self.in_flight.insert(id);
-        balaur_core::replay::event(
-            eng,
-            balaur_core::replay::WEBSOCKET_CONNECT,
-            format!("connect {url}"),
-            Some(serde_json::json!({ "id": id, "url": url })),
-        );
+        if balaur_core::replay::wants_events(eng) {
+            balaur_core::replay::event(
+                eng,
+                balaur_core::replay::WEBSOCKET_CONNECT,
+                format!("connect {url}"),
+                Some(serde_json::json!({ "id": id, "url": url })),
+            );
+        }
         let mut queued = None;
         #[cfg(not(target_family = "wasm"))]
         let seconds = options.handshake_timeout;
@@ -501,6 +503,9 @@ fn pump_websocket_system(eng: &Engine, _: f32) {
 
 /// A frame a script sends, for a recording to hold a replay's against.
 fn sent(eng: &Engine, socket: i64, frame: &[u8]) {
+    if !balaur_core::replay::wants_events(eng) {
+        return;
+    }
     let body = balaur_core::replay::body_print(frame);
     balaur_core::replay::event(
         eng,

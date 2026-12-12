@@ -228,18 +228,20 @@ impl HttpState {
         call.id = id;
         // The outbound side, which no source records: a reply is captured
         // with the id it answers, and nothing else says the request went out.
-        let body = call.body.as_ref().map(|body| match body {
-            Body::Text(text) => balaur_core::replay::body_print(text.as_bytes()),
-            Body::Bytes(bytes) => balaur_core::replay::body_print(bytes),
-        });
-        balaur_core::replay::event(
-            eng,
-            balaur_core::replay::HTTP_REQUEST,
-            format!("{} {}", call.method, call.url),
-            Some(
-                serde_json::json!({ "id": id, "method": call.method, "url": call.url, "body": body }),
-            ),
-        );
+        if balaur_core::replay::wants_events(eng) {
+            let body = call.body.as_ref().map(|body| match body {
+                Body::Text(text) => balaur_core::replay::body_print(text.as_bytes()),
+                Body::Bytes(bytes) => balaur_core::replay::body_print(bytes),
+            });
+            balaur_core::replay::event(
+                eng,
+                balaur_core::replay::HTTP_REQUEST,
+                format!("{} {}", call.method, call.url),
+                Some(
+                    serde_json::json!({ "id": id, "method": call.method, "url": call.url, "body": body }),
+                ),
+            );
+        }
         let cancel = std::sync::Arc::<std::sync::atomic::AtomicBool>::default();
         self.in_flight.insert(id, cancel.clone());
         if let Some(path) = &call.save_to {

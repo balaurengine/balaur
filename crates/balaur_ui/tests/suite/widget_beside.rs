@@ -3,7 +3,7 @@
 
 use balaur_script::Value;
 
-use crate::support::{add_widget, app, beside_property};
+use crate::support::{add_widget, app, beside_property, painted, pass, settle};
 
 fn add(app: &balaur_core::App, params: &toml::Value) -> anyhow::Result<()> {
     let root = app.engine.root();
@@ -149,5 +149,40 @@ fn a_reader_s_tick_lands_on_a_component_the_node_says_it_carries() {
     assert_eq!(
         beside_property(&app, entity, "widget_check", "checked"),
         toml::Value::Boolean(true)
+    );
+}
+
+// A colour is a look and not a size: written, it shows on the next pass with
+// the box where it stood, and a size written after it still moves the box.
+#[test]
+fn a_fill_written_shows_on_the_next_pass_and_moves_nothing() {
+    let (_dir, app) = app();
+    let panel = add_widget(
+        &app,
+        &toml::toml! { kind = "panel" x = 10.0 y = 20.0 width = 50.0 height = 30.0 fill = "#ff0000" }
+            .into(),
+    );
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let (red, blue) = (egui::Color32::RED, egui::Color32::BLUE);
+    let before = painted(&pass(&app, &ctx, vec![]), red);
+    assert_eq!(before.len(), 1, "control: the panel drew red");
+    let write = |key: &str, value: toml::Value| {
+        balaur::components::set_property(&app.engine, panel, "widget", key, &value).unwrap();
+    };
+    write("fill", toml::Value::String("#0000ff".into()));
+    let out = pass(&app, &ctx, vec![]);
+    assert!(painted(&out, red).is_empty(), "the red stayed");
+    assert_eq!(
+        painted(&out, blue),
+        before,
+        "the box moved or was not drawn"
+    );
+    write("width", toml::Value::Float(80.0));
+    settle(&app, &ctx);
+    let wider = painted(&pass(&app, &ctx, vec![]), blue);
+    assert!(
+        wider.iter().any(|rect| (rect.width() - 80.0).abs() < 0.5),
+        "the width written after the fill was not laid out: {wider:?}"
     );
 }

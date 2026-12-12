@@ -288,10 +288,10 @@ fn ensure_ready(eng: &Engine) {
     let config = LocaleConfig::load(eng);
     let start = if config.default.is_empty() {
         let shipped = locales(eng);
-        crate::facts::platform(eng)
-            .system_locale
-            .and_then(|reported| closest(&reported, &shipped))
-            .unwrap_or_else(|| config.fallback.clone())
+        crate::facts::platform_with(eng, |facts| {
+            closest(facts.system_locale.as_deref()?, &shipped)
+        })
+        .unwrap_or_else(|| config.fallback.clone())
     } else {
         config.default
     };
@@ -435,7 +435,7 @@ pub fn plain(eng: &Engine, key: &str) -> smol_str::SmolStr {
     if let Some(text) = held.borrow().plain.borrow().get(key) {
         return text.clone();
     }
-    let text: smol_str::SmolStr = tr(eng, key, &[]).into();
+    let text: smol_str::SmolStr = tr_ready(eng, key, &[]).into();
     held.borrow()
         .plain
         .borrow_mut()
@@ -449,6 +449,11 @@ pub fn plain(eng: &Engine, key: &str) -> smol_str::SmolStr {
 /// has a string for comes back as itself.
 pub fn tr(eng: &Engine, key: &str, args: &[(String, balaur_script::Value)]) -> String {
     ensure_ready(eng);
+    tr_ready(eng, key, args)
+}
+
+/// [`tr`] once [`ensure_ready`] has followed the content root.
+fn tr_ready(eng: &Engine, key: &str, args: &[(String, balaur_script::Value)]) -> String {
     let (current, fallback) = {
         let strings = eng.resource::<Strings>();
         let strings = strings.borrow();
@@ -467,12 +472,11 @@ pub fn tr(eng: &Engine, key: &str, args: &[(String, balaur_script::Value)]) -> S
         // The key itself: visible in the game, which is how a missing string
         // gets noticed rather than showing as a blank label.
         .unwrap_or_else(|| key.to_string());
-    interpolate(&text, args)
+    interpolate(text, args)
 }
 
 /// One locale's answer for a key, if it has one.
 fn lookup(eng: &Engine, locale: &str, key: &str, count: Option<i64>) -> Option<String> {
-    follow_content_root(eng);
     // Read outside every borrow: a catalogue comes from the pack or the disk,
     // and that path reaches the script host.
     let missing = {
@@ -504,21 +508,41 @@ fn lookup(eng: &Engine, locale: &str, key: &str, count: Option<i64>) -> Option<S
 
 /// `{name}` becomes the argument called `name`. A placeholder nothing was
 /// passed for is left as it is, so a translator sees the hole.
-fn interpolate(text: &str, args: &[(String, balaur_script::Value)]) -> String {
+fn interpolate(text: String, args: &[(String, balaur_script::Value)]) -> String {
+    use std::fmt::Write as _;
     if args.is_empty() || !text.contains('{') {
-        return text.to_string();
+        return text;
     }
-    let mut out = text.to_string();
-    for (name, value) in args {
-        let shown = match value {
-            balaur_script::Value::Str(s) => s.clone(),
-            balaur_script::Value::Int(n) => n.to_string(),
-            balaur_script::Value::Num(n) => format!("{n}"),
-            balaur_script::Value::Bool(b) => b.to_string(),
-            other => other.type_name().to_string(),
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text.as_str();
+    while let Some(open) = rest.find('{') {
+        out.push_str(&rest[..open]);
+        let after = &rest[open + 1..];
+        let name = after.find('}').map(|close| &after[..close]);
+        let value = name
+            .filter(|name| !name.contains('{'))
+            .and_then(|name| args.iter().find(|(arg, _)| arg == name));
+        let (Some(name), Some((_, value))) = (name, value) else {
+            out.push('{');
+            rest = after;
+            continue;
         };
-        out = out.replace(&format!("{{{name}}}"), &shown);
+        let _ = match value {
+            balaur_script::Value::Str(s) => {
+                out.push_str(s);
+                Ok(())
+            }
+            balaur_script::Value::Int(n) => write!(out, "{n}"),
+            balaur_script::Value::Num(n) => write!(out, "{n}"),
+            balaur_script::Value::Bool(b) => write!(out, "{b}"),
+            other => {
+                out.push_str(other.type_name());
+                Ok(())
+            }
+        };
+        rest = &after[name.len() + 1..];
     }
+    out.push_str(rest);
     out
 }
 
@@ -536,6 +560,21 @@ pub fn reload(eng: &Engine) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::category;
+    use balaur_script::Value;
+
+    #[test]
+    fn interpolation_fills_each_placeholder_once_and_leaves_the_unknown() {
+        let args = [
+            ("who".to_string(), Value::Str("{n}".into())),
+            ("n".to_string(), Value::Int(3)),
+        ];
+        assert_eq!(
+            super::interpolate("{who} has {n} {coins} {a{n}".into(), &args),
+            "{n} has 3 {coins} {a3",
+            "a value is not read for placeholders"
+        );
+        assert_eq!(super::interpolate("{n".into(), &args), "{n");
+    }
 
     #[test]
     fn a_locale_is_right_to_left_by_its_language_or_whole() {

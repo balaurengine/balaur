@@ -99,6 +99,7 @@ fn fill(contours: &[Vec<[f32; 2]>]) -> (Vec<[f32; 2]>, Vec<[u32; 3]>) {
     // skin or a navmesh's path would otherwise follow.
     triangulator.delaunay(true);
     let filled = triangulator.triangulate(contours);
+    // copy: the triangulator answers flat indices, and a mesh holds triangles
     let triangles = filled.indices.as_chunks::<3>().0.to_vec();
     (filled.points, triangles)
 }

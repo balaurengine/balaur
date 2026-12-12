@@ -57,6 +57,13 @@ pub fn enum_slot(variant: &str, field: &str) -> String {
     enums::slot(variant, field)
 }
 
+/// The variant and the field an enum holder's field `slot` carries:
+/// [`enum_slot`] read back. `None` for a field that is no variant's.
+#[must_use]
+pub fn enum_slot_parts(slot: &str) -> Option<(&str, &str)> {
+    enums::parts(slot)
+}
+
 /// A typed map class's key and value types, read off `fields`, the table it
 /// is; `None` for any other type.
 #[must_use]
@@ -137,7 +144,7 @@ pub struct Options {
     /// Instrument every statement for the debugger: slower, never shipped.
     pub debug: bool,
     /// What the engine offers beyond the script's own `extern fn`s.
-    pub host: HostApi,
+    pub host: std::sync::Arc<HostApi>,
     /// Count loop passes and calls in the module itself, against the fuel a
     /// call is given: for an engine with no fuel of its own, a browser's.
     pub meter: bool,
@@ -440,6 +447,9 @@ pub struct Meta {
     /// The same for methods, by type and then name, so finding one builds
     /// no key.
     pub by_owner: FxHashMap<String, FxHashMap<String, usize>>,
+    /// Where each of `structs` sits by name, and whether it is a class: the
+    /// runtime asks both of every struct value it encodes or reads.
+    pub by_struct: FxHashMap<String, (Option<usize>, bool)>,
     pub externs: Vec<ExternInfo>,
     pub probes: Vec<Probe>,
     pub func_names: Vec<String>,
@@ -508,13 +518,36 @@ impl Unit {
 
 impl Meta {
     pub fn is_class(&self, ty: &str) -> bool {
-        self.classes.iter().any(|c| c == ty)
+        self.by_struct.get(ty).is_some_and(|&(_, class)| class)
     }
     pub fn fields(&self, ty: &str) -> Option<&[(String, Ty)]> {
-        self.structs
-            .iter()
-            .find(|s| s.0 == ty)
-            .map(|s| s.1.as_slice())
+        let at = self.by_struct.get(ty)?.0?;
+        Some(self.structs[at].1.as_slice())
+    }
+    /// With its lookups built from `structs`, `classes` and `fns`.
+    #[must_use]
+    pub(crate) fn indexed(mut self) -> Self {
+        // copy: each lookup keeps its own keys.
+        for (i, s) in self.structs.iter().enumerate() {
+            self.by_struct
+                .entry(s.0.clone())
+                .or_insert((Some(i), false));
+        }
+        for class in &self.classes {
+            self.by_struct
+                .entry(class.clone())
+                .or_insert((None, false))
+                .1 = true;
+        }
+        for (i, f) in self.fns.iter().enumerate() {
+            self.by_key.insert(f.key.clone(), i);
+            if let Some(owner) = &f.owner {
+                let name = f.key.rsplit('.').next().unwrap_or(&f.key);
+                let methods = self.by_owner.entry(owner.clone()).or_default();
+                methods.insert(name.to_string(), i);
+            }
+        }
+        self
     }
     pub fn function(&self, key: &str) -> Option<&FnInfo> {
         self.by_key.get(key).map(|&i| &self.fns[i])

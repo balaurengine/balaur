@@ -38,6 +38,7 @@ use balaur_bs::runtime::{Bound, CallArgs, Value as L};
 use balaur_core::Engine;
 use balaur_core::components::derived::Given;
 use balaur_script::Value;
+use std::cell::Cell;
 use std::rc::Rc;
 
 const GET: &str = "get";
@@ -111,21 +112,30 @@ pub(crate) fn bind(
                     .map_err(|e| format!("{e:#}"))
             }));
         }
-        let (comp, prop) = (Value::text(comp), prop.to_string());
-        if dir == GET {
+        let comp = Value::text(comp);
+        let (op, template) = if dir == GET {
             let op = node_op(COMPONENT_PROPERTY).map_err(|e| format!("{e:#}"))?;
-            let prop = Value::text(prop);
-            return Ok(Rc::new(move |args: &mut dyn CallArgs| {
-                let node = convert::into_neutral(args.take(0));
-                answer((op.call)(&eng, &[node, comp.clone(), prop.clone()]), &ret)
-            }));
-        }
-        let op = node_op(PATCH_COMPONENT).map_err(|e| format!("{e:#}"))?;
+            (op, [Value::Nil, comp, Value::text(prop)])
+        } else {
+            let patch = Value::Map(vec![(prop.to_string(), Value::Nil)]);
+            let op = node_op(PATCH_COMPONENT).map_err(|e| format!("{e:#}"))?;
+            (op, [Value::Nil, comp, patch])
+        };
+        // The call's arguments, kept between calls so the names are built once.
+        let kept = Cell::new(None);
         return Ok(Rc::new(move |args: &mut dyn CallArgs| {
-            let node = convert::into_neutral(args.take(0));
-            let value = convert::into_neutral(args.take(1));
-            let patch = Value::Map(vec![(prop.clone(), value)]);
-            answer((op.call)(&eng, &[node, comp.clone(), patch]), &ret)
+            // copy: the first call, or one made while another has the kept arguments.
+            let mut call = kept.take().unwrap_or_else(|| template.clone());
+            call[0] = convert::into_neutral(args.take(0));
+            if let Value::Map(patch) = &mut call[2] {
+                patch[0].1 = convert::into_neutral(args.take(1));
+            }
+            let out = (op.call)(&eng, &call);
+            if let Value::Map(patch) = &mut call[2] {
+                patch[0].1 = Value::Nil;
+            }
+            kept.set(Some(call));
+            answer(out, &ret)
         }));
     }
     let driven = registry.component_fn(key);

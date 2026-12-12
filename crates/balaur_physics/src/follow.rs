@@ -4,7 +4,7 @@
 //! against another; this turns the gap between a body and a target node into
 //! a velocity change every fixed step, before the solver runs.
 
-use crate::properties::{Axis3d, FollowKind, node_at};
+use crate::properties::{Axis3d, FollowKind, node_in};
 use crate::rapier3d::control::{PdController, PidController};
 use crate::rapier3d::dynamics::{AxesMask, RigidBodyVelocity};
 use crate::scalar::{self, Real};
@@ -145,17 +145,25 @@ fn follow_system(eng: &Engine, _dt: f32) {
     if eng.paused() {
         return;
     }
-    let followers: Vec<(Entity, Follow3d)> = {
+    // Each follow read where it sits: the target resolved and the controller
+    // built while the world is borrowed, so nothing of the component is copied.
+    let followers: Vec<(Entity, Entity, RigidBodyVelocity<Real>, FollowRef3d)> = {
         let world = eng.world();
         let mut query = world.query::<(Entity, &Follow3d)>();
-        // copy: the world borrow ends before the engine is called.
-        query.iter().map(|(e, f)| (e, f.clone())).collect()
+        query
+            .iter()
+            .filter_map(|(entity, f)| {
+                let target = node_in(&world, entity, &f.target)?;
+                let wanted = RigidBodyVelocity {
+                    linvel: scalar::v3a(f.target_linear_velocity),
+                    angvel: scalar::v3a(f.target_angular_velocity),
+                };
+                Some((entity, target, wanted, controller_of(f)))
+            })
+            .collect()
     };
     let dt: Real = fixed_dt();
-    for (entity, follow) in followers {
-        let Some(target) = node_at(eng, entity, &follow.target) else {
-            continue;
-        };
+    for (entity, target, wanted, fresh) in followers {
         let Some(goal) = eng
             .world()
             .get::<&GlobalTransform>(target)
@@ -164,16 +172,11 @@ fn follow_system(eng: &Engine, _dt: f32) {
         else {
             continue;
         };
-        let wanted = RigidBodyVelocity {
-            linvel: scalar::v3a(follow.target_linear_velocity),
-            angvel: scalar::v3a(follow.target_angular_velocity),
-        };
         let state = eng.resource::<PhysicsState3d>();
         let mut state = state.borrow_mut();
         let Some(&handle) = state.bodies.get(&entity) else {
             continue;
         };
-        let fresh = controller_of(&follow);
         let mut controller = *state.follows.entry(entity).or_insert(fresh);
         controller.retune(fresh);
         let Some(body) = state.world.bodies.get(handle) else {

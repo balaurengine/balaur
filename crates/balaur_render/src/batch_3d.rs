@@ -72,17 +72,67 @@ fn even(scale: Vec3) -> bool {
     spread / largest < 1e-3
 }
 
-/// The key a batchable node joins a group by.
-pub(crate) fn key_of(
-    renderable: &Renderable3d,
+/// A [`BatchKey3d`] read in place: what a node is compared with its kept
+/// key by, each frame, and what a key is built from on a new cut.
+#[derive(Clone, Copy)]
+pub(crate) struct KeyView3d<'a> {
+    shape: crate::Shape3d,
+    mesh: Option<&'a str>,
+    texture: &'a str,
+    material: &'a str,
+    shadows: bool,
+    layers: u32,
+    render_layers: u32,
+    overlay: crate::overlay::Overlay3d,
     debug: crate::debug_draw::DebugDraw,
-    material: &str,
-) -> BatchKey3d {
-    BatchKey3d {
+}
+
+impl KeyView3d<'_> {
+    pub(crate) fn to_key(self) -> BatchKey3d {
+        BatchKey3d {
+            shape: self.shape,
+            mesh: self.mesh.map(str::to_owned),
+            texture: self.texture.to_owned(),
+            material: self.material.to_owned(),
+            shadows: self.shadows,
+            layers: self.layers,
+            render_layers: self.render_layers,
+            overlay: self.overlay,
+            debug: self.debug,
+        }
+    }
+
+    /// Whether a node's key now, `None` for one no group can take, is the one kept.
+    pub(crate) fn same(now: Option<Self>, kept: Option<&BatchKey3d>) -> bool {
+        match (now, kept) {
+            (Some(now), Some(kept)) => {
+                now.shape == kept.shape
+                    && now.mesh == kept.mesh.as_deref()
+                    && now.texture == kept.texture
+                    && now.material == kept.material
+                    && now.shadows == kept.shadows
+                    && now.layers == kept.layers
+                    && now.render_layers == kept.render_layers
+                    && now.overlay == kept.overlay
+                    && now.debug == kept.debug
+            }
+            (None, None) => true,
+            _ => false,
+        }
+    }
+}
+
+/// The key a batchable node joins a group by.
+pub(crate) fn key_of<'a>(
+    renderable: &'a Renderable3d,
+    debug: crate::debug_draw::DebugDraw,
+    material: &'a str,
+) -> KeyView3d<'a> {
+    KeyView3d {
         shape: renderable.shape,
-        mesh: renderable.mesh.clone(),
-        texture: renderable.texture.clone(),
-        material: material.to_string(),
+        mesh: renderable.mesh.as_deref(),
+        texture: &renderable.texture,
+        material,
         shadows: renderable.shadows,
         layers: renderable.layers,
         render_layers: renderable.render_layers,
@@ -192,11 +242,15 @@ impl Batches3d {
     ) -> bool {
         nodes.iter().any(|&entity| {
             let mut found = world.query_one::<(&Renderable3d, &GlobalTransform)>(entity);
-            let now = found
-                .get()
-                .ok()
-                .map(|(renderable, global)| group_key(world, entity, renderable, global));
-            now.as_ref() != self.keys.get(&entity)
+            match (found.get().ok(), self.keys.get(&entity)) {
+                (Some((renderable, global)), Some(kept)) => {
+                    !with_group_key(world, entity, renderable, global, |now| {
+                        KeyView3d::same(now, kept.as_ref())
+                    })
+                }
+                (None, None) => false,
+                _ => true,
+            }
         })
     }
 
@@ -230,18 +284,17 @@ pub(crate) fn cut_groups(
     for (entity, renderable, global) in
         &mut world.query::<(Entity, &Renderable3d, &GlobalTransform)>()
     {
-        let key = group_key(&world, entity, renderable, global);
-        batches.keys.insert(entity, key.clone());
-        let Some(key) = key else {
-            continue;
-        };
-        if batches.refused.contains(&key) {
-            continue;
+        let key = with_group_key(&world, entity, renderable, global, |now| {
+            now.map(KeyView3d::to_key)
+        });
+        if let Some(key) = key.as_ref().filter(|key| !batches.refused.contains(key)) {
+            match cut.iter_mut().find(|(known, _)| known == key) {
+                Some((_, members)) => members.push(entity),
+                // copy: once a group, which keeps its key past the cut
+                None => cut.push((key.clone(), vec![entity])),
+            }
         }
-        match cut.iter_mut().find(|(known, _)| *known == key) {
-            Some((_, members)) => members.push(entity),
-            None => cut.push((key, vec![entity])),
-        }
+        batches.keys.insert(entity, key);
     }
     // Sorted, so the same scene groups the same way every frame whatever
     // order the archetypes were walked in.
@@ -278,15 +331,38 @@ pub(crate) fn cut_groups(
     member_of
 }
 
-/// The group `entity` could be drawn through, or `None` where it must draw
-/// on its own.
+/// The group `entity` could be drawn through, `None` where it must draw on
+/// its own, handed to `answer` read in place.
 #[cfg(feature = "window")]
-fn group_key(
+fn with_group_key<R>(
     world: &balaur_core::hecs::World,
     entity: Entity,
     renderable: &Renderable3d,
     global: &GlobalTransform,
-) -> Option<BatchKey3d> {
+    answer: impl FnOnce(Option<KeyView3d<'_>>) -> R,
+) -> R {
+    // The material a node effectively draws with: its own, or an ancestor's.
+    let inherited;
+    let material: &str = if renderable.material.is_empty() {
+        inherited = world
+            .get::<&balaur_core::GlobalAppearance>(entity)
+            .map_or(balaur_core::scene::MaterialId::NONE, |a| a.material)
+            .reference();
+        &inherited
+    } else {
+        &renderable.material
+    };
+    answer(group_view(world, entity, renderable, global, material))
+}
+
+#[cfg(feature = "window")]
+fn group_view<'a>(
+    world: &balaur_core::hecs::World,
+    entity: Entity,
+    renderable: &'a Renderable3d,
+    global: &GlobalTransform,
+    material: &'a str,
+) -> Option<KeyView3d<'a>> {
     let debug = crate::debug_draw::DebugDraw::of(world, entity);
     if !batchable(renderable, &debug, global) {
         return None;
@@ -310,26 +386,7 @@ fn group_key(
     {
         return None;
     }
-    Some(key_of(
-        renderable,
-        debug,
-        &material_of(world, entity, renderable),
-    ))
-}
-
-/// The material a node effectively draws with: its own, or an ancestor's.
-#[cfg(feature = "window")]
-fn material_of(
-    world: &balaur_core::hecs::World,
-    entity: Entity,
-    renderable: &Renderable3d,
-) -> String {
-    if !renderable.material.is_empty() {
-        return renderable.material.clone();
-    }
-    world
-        .get::<&balaur_core::GlobalAppearance>(entity)
-        .map_or_else(|_| String::new(), |a| a.material.reference().to_string())
+    Some(key_of(renderable, debug, material))
 }
 
 /// Build the one object a group draws through, or `None` where the geometry

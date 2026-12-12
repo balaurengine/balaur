@@ -148,9 +148,37 @@ fn one_property(eng: &Engine, entity: Entity, index: usize) -> bool {
             return false;
         }
     }
-    crate::widget::arena::widget_changed(entity);
+    if PAINTED.contains(name) {
+        crate::widget::arena::widget_looked(entity);
+    } else {
+        crate::widget::arena::widget_changed(entity);
+    }
     true
 }
+
+/// The properties that change how a widget is painted and never the box it
+/// is laid out in: a write of one is not laid out again.
+const PAINTED: &[&str] = &[
+    k::TEXT_COLOR,
+    k::FILL,
+    k::FILL_OVER,
+    k::STROKE,
+    k::STROKE_OVER,
+    k::TEXT_OVER,
+    k::SHADOW,
+    k::SHADOW_COLOR,
+    k::DASHED,
+    k::CORNER_RADIUS,
+    k::OFFSET,
+    k::SCALE,
+    k::ROTATION,
+    k::ROTATION_Y,
+    k::STATE,
+    k::TOOLTIP,
+    k::TOOLTIP_KEY,
+    k::CURSOR,
+    k::FADE_IN,
+];
 
 /// Build the [`Widget`] whole from the properties and the components beside
 /// them.

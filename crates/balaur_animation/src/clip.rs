@@ -110,8 +110,8 @@ pub enum Property {
     /// Resolved when the pose is written, not here: a clip may be parsed
     /// before the plugin owning the component has registered it.
     Component {
-        component: String,
-        property: String,
+        component: std::sync::Arc<str>,
+        property: std::sync::Arc<str>,
     },
     /// `polygon/deform`: an `[dx, dy]` offset per vertex, added to the mesh's
     /// authored positions before it is skinned. Spelled like a component
@@ -153,8 +153,8 @@ impl Property {
                     if !component.is_empty() && !property.is_empty() && !property.contains('/') =>
                 {
                     Ok(Self::Component {
-                        component: component.to_string(),
-                        property: property.to_string(),
+                        component: component.into(),
+                        property: property.into(),
                     })
                 }
                 _ => Err(anyhow!(
@@ -258,7 +258,7 @@ pub struct Key {
     /// A string or a bool, on a component track whose property is one: a
     /// widget's `role`, a check's `checked`. Held rather than blended, since
     /// there is nothing between two names, and written as it was authored.
-    pub discrete: Option<toml::Value>,
+    pub discrete: Option<std::sync::Arc<toml::Value>>,
     /// What a method key hands the method, in order. Empty on every value key.
     pub args: Vec<balaur_script::Value>,
 }
@@ -485,7 +485,7 @@ fn parse_key(
             call: None,
             ease,
             wide: Vec::new(),
-            discrete: Some(raw.clone()),
+            discrete: Some(std::sync::Arc::new(raw.clone())),
             args: Vec::new(),
         });
     }

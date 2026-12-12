@@ -461,11 +461,9 @@ pub(crate) fn tick(eng: &Engine) {
     } = &mut *actions;
     // Every action with a binding, and every action only a control fed. The
     // second set is what lets a scene carry its own controls.
-    let names: Vec<&String> = bound
+    let names = bound
         .keys()
-        .chain(fed.keys().filter(|name| !bound.contains_key(*name)))
-        .collect();
-    let mut next: Vec<(String, f32)> = Vec::with_capacity(names.len());
+        .chain(fed.keys().filter(|name| !bound.contains_key(*name)));
     for name in names {
         let bound_value = bound.get(name).map_or(0.0, |bindings| {
             bindings
@@ -480,14 +478,11 @@ pub(crate) fn tick(eng: &Engine) {
             Some(v) if v.abs() > bound_value.abs() => *v,
             _ => bound_value,
         };
-        next.push((name.clone(), value));
-    }
-    for (name, value) in next {
         // Looked up before inserting: the entry is there after the first
         // frame, and `entry` would clone the name on every one.
-        let slot = match state.get_mut(&name) {
+        let slot = match state.get_mut(name) {
             Some(slot) => slot,
-            None => state.entry(name).or_default(),
+            None => state.entry(name.clone()).or_default(),
         };
         slot.previous = slot.value;
         slot.value = value;

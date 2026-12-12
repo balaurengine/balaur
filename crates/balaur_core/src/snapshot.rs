@@ -703,7 +703,7 @@ fn save_nodes(eng: &Engine) -> serde_json::Value {
                         .get::<&NodeScript>(entity)
                         .map_or((None, Vec::new()), |s| {
                             // copy: the snapshot keeps its own.
-                            (Some(s.path.clone()), s.props.clone())
+                            (Some(s.path.clone()), s.props.to_vec())
                         });
                 (id, name, parent, index, script, props)
             })
@@ -888,7 +888,8 @@ fn respawn(eng: &Engine, root: Entity, node: &NodeFrame) -> Option<Entity> {
     if let Some(path) = &node.script
         && eng.script_host().is_some()
     {
-        crate::scene::name_script(eng, entity, Some((path, &node.props)));
+        // copy: the node gets its own, the snapshot is kept for the next restore.
+        crate::scene::name_script(eng, entity, Some((path, node.props.as_slice().into())));
     }
     Some(entity)
 }

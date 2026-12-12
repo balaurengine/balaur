@@ -211,6 +211,9 @@ thread_local! {
     /// than counted: one inspector row changing its number should re-read that
     /// row, not the ten thousand nodes around it.
     pub(crate) static DIRTY: RefCell<rustc_hash::FxHashSet<u64>> = RefCell::new(rustc_hash::FxHashSet::default());
+    /// The widgets written since the last pass in what they paint alone: read
+    /// again with their looks dropped, and left where taffy has them.
+    static LOOKED: RefCell<rustc_hash::FxHashSet<u64>> = RefCell::new(rustc_hash::FxHashSet::default());
     /// The widgets the reader scrolled since the last pass: the one number a
     /// scroll frame moves, read from the world onto the arena's copy in place.
     static SCROLLED: RefCell<Vec<u64>> = const { RefCell::new(Vec::new()) };
@@ -246,6 +249,14 @@ pub(crate) fn widget_changed(entity: Entity) {
     });
 }
 
+/// Say that one widget changed only in how it is painted, so the next pass
+/// re-reads it and drops its looks without laying it out again.
+pub(crate) fn widget_looked(entity: Entity) {
+    LOOKED.with(|d| {
+        d.borrow_mut().insert(entity.to_bits().get());
+    });
+}
+
 /// A widget the reader scrolled: its arena copy takes the offset next pass,
 /// with no re-read, no look dropped and nothing laid out again.
 pub(crate) fn widget_scrolled(entity: Entity) {
@@ -254,7 +265,7 @@ pub(crate) fn widget_scrolled(entity: Entity) {
 
 /// Whether a widget was written since the last pass began, which owes one.
 pub(crate) fn has_dirty() -> bool {
-    DIRTY.with(|d| !d.borrow().is_empty())
+    DIRTY.with(|d| !d.borrow().is_empty()) || LOOKED.with(|d| !d.borrow().is_empty())
 }
 
 pub(crate) fn stamp_now(eng: &Engine) -> (u64, u64) {
@@ -306,7 +317,9 @@ pub(crate) fn read_classes(eng: &Engine) -> [&'static str; 3] {
     let [width, height] = facts.design_game_size();
     let lines = crate::class_lines(eng);
     [
-        balaur_core::tags::input_class(balaur_core::facts::platform(eng).touchscreen),
+        balaur_core::tags::input_class(balaur_core::facts::platform_with(eng, |facts| {
+            facts.touchscreen
+        })),
         balaur_core::facts::height_class(height, lines),
         balaur_core::facts::width_class(width, lines),
     ]
@@ -699,28 +712,34 @@ pub(crate) struct Begun {
 /// those slots are re-read where they stand. Kept: neither, and last pass's
 /// arena is this pass's.
 pub(crate) fn begin(eng: &Engine, stamp: (u64, u64)) -> Begun {
-    let written = DIRTY.with(|d| std::mem::take(&mut *d.borrow_mut()));
+    let mut written = DIRTY.with(|d| std::mem::take(&mut *d.borrow_mut()));
+    let mut looked_at = LOOKED.with(|d| std::mem::take(&mut *d.borrow_mut()));
+    looked_at.retain(|bits| !written.contains(bits));
     // What the pass began with, so a widget re-read here resolves against the
     // same words the stamp and the kept arena did.
     let classes = pass_classes();
     let mut fresh = true;
     let mut touched = Vec::new();
+    let mut looked = Vec::new();
     let (mut placed, roots, index_of) = match kept(stamp) {
         Ok((mut arena, roots, index_of)) => {
-            match if written.is_empty() {
-                Some(Vec::new())
+            let patched = patch(eng, &mut arena, &index_of, &written).and_then(|patched| {
+                Some((patched, patch(eng, &mut arena, &index_of, &looked_at)?))
+            });
+            if let Some((patched, repainted)) = patched {
+                fresh = false;
+                touched = patched;
+                looked = repainted;
+                (arena, roots, index_of)
             } else {
-                patch(eng, &mut arena, &index_of, &written)
-            } {
-                Some(patched) => {
-                    fresh = false;
-                    touched = patched;
-                    (arena, roots, index_of)
-                }
-                None => forest(eng, arena, roots, index_of, classes, &written),
+                written.extend(looked_at);
+                forest(eng, arena, roots, index_of, classes, &written)
             }
         }
-        Err((arena, roots, index_of)) => forest(eng, arena, roots, index_of, classes, &written),
+        Err((arena, roots, index_of)) => {
+            written.extend(looked_at);
+            forest(eng, arena, roots, index_of, classes, &written)
+        }
     };
     for bits in SCROLLED.with(|s| std::mem::take(&mut *s.borrow_mut())) {
         let world = eng.world();
@@ -731,7 +750,7 @@ pub(crate) fn begin(eng: &Engine, stamp: (u64, u64)) -> Begun {
             std::sync::Arc::make_mut(&mut placed[index].widget.egui).scroll_offset = offset;
         }
     }
-    shown_by_tree(eng, &mut placed, fresh, &mut touched);
+    shown_by_tree(eng, &mut placed, (fresh, &looked), &mut touched);
     // A font named before its file was there is asked for again when the
     // assets move; a look holds the answer it got.
     let assets = balaur_core::assets::generation(eng);
@@ -767,29 +786,32 @@ fn draws_itself(widget: &Widget) -> bool {
 /// Read against the tree's appearance revision, so a pass in which nothing
 /// was hidden or shown costs nothing; a slot re-read from its component this
 /// pass has its own `visible` back and is folded again either way.
-fn shown_by_tree(eng: &Engine, placed: &mut [Placed], fresh: bool, touched: &mut Vec<usize>) {
+fn shown_by_tree(
+    eng: &Engine,
+    placed: &mut [Placed],
+    (fresh, looked): (bool, &[usize]),
+    touched: &mut Vec<usize>,
+) {
     let revision = balaur_core::scene::appearance_revision();
     let moved = SEEN.with(|seen| seen.replace(revision)) != revision;
     let [width, height] = crate::widget::screens::window(eng);
     let surface = (width as i32, height as i32);
     let resized = SURFACE.with(|seen| seen.replace(surface)) != surface;
-    let reread = touched.clone();
-    // Each widget with a line, against its room (`room_of`); a room not laid
-    // out yet is the screen's for this pass alone (`LINES_UNLAID`).
-    let (roomed, laid): (Vec<bool>, Vec<bool>) = placed
-        .iter()
-        .enumerate()
-        .map(|(index, one)| {
-            if !has_lines(&one.widget) {
-                return (true, true);
-            }
-            let ([w, h], laid) = room_of(placed, index, [width, height]);
-            (fits(&one.widget, w, h), laid)
-        })
-        .unzip();
+    // copy: the slots re-read, which the fold below adds to.
+    let mut reread = touched.clone();
+    reread.extend_from_slice(looked);
     let world = eng.world();
-    let mut fold = |index: usize, one: &mut Placed| {
-        let authored = one.draws_itself && roomed[index];
+    let mut fold = |index: usize, placed: &mut [Placed]| {
+        // Each widget with a line, against its room (`room_of`); a room not
+        // laid out yet is the screen's for this pass alone (`LINES_UNLAID`).
+        let (roomed, laid) = if has_lines(&placed[index].widget) {
+            let ([w, h], laid) = room_of(placed, index, [width, height]);
+            (fits(&placed[index].widget, w, h), laid)
+        } else {
+            (true, true)
+        };
+        let one = &mut placed[index];
+        let authored = one.draws_itself && roomed;
         // A tree built this tick (a scene switch) has no propagated
         // appearance yet: compose it, or every hidden node shows one frame.
         let (shown, alpha) = world
@@ -805,7 +827,7 @@ fn shown_by_tree(eng: &Engine, placed: &mut [Placed], fresh: bool, touched: &mut
         // without marking the slot for the layout pass.
         one.alpha = alpha;
         let visible = authored && shown;
-        if shown && !laid[index] {
+        if shown && !laid {
             LINES_UNLAID.set(true);
         }
         if one.widget.visible != visible {
@@ -816,20 +838,20 @@ fn shown_by_tree(eng: &Engine, placed: &mut [Placed], fresh: bool, touched: &mut
         }
     };
     if fresh || moved || resized {
-        for (index, one) in placed.iter_mut().enumerate() {
-            fold(index, one);
+        for index in 0..placed.len() {
+            fold(index, placed);
         }
     } else {
-        for index in &reread {
-            if let Some(one) = placed.get_mut(*index) {
-                fold(*index, one);
+        for &index in &reread {
+            if index < placed.len() {
+                fold(index, placed);
             }
         }
         // A container can change size without the screen doing so, as a dock
         // drag does, so a widget with a line is asked every pass.
-        for (index, one) in placed.iter_mut().enumerate() {
-            if has_lines(&one.widget) && !reread.contains(&index) {
-                fold(index, one);
+        for index in 0..placed.len() {
+            if has_lines(&placed[index].widget) && !reread.contains(&index) {
+                fold(index, placed);
             }
         }
     }

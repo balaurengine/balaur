@@ -4,6 +4,7 @@ use super::{BsHost, key_of};
 use balaur_bs::Options;
 use balaur_bs::analysis::{Analysis, Kind, analyze_in};
 use balaur_script::{Diagnostic, Item, LanguageTools, Location, Symbol};
+use std::sync::Arc;
 
 const WARNING: &str = "warning";
 const ERROR: &str = "error";
@@ -94,7 +95,10 @@ impl BsHost {
         let key = key_of(path);
         let mut api = self.api();
         if !self.editors(&key) {
-            api.functions.retain(|function| !function.editor);
+            // copy: the shared API keeps the editor's functions for the editor's files.
+            Arc::make_mut(&mut api)
+                .functions
+                .retain(|function| !function.editor);
         }
         analyze_in(source, &api, Some(self.modules()), &key)
     }

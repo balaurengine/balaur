@@ -1111,7 +1111,7 @@ fn component_properties(eng: &Engine, args: &[Value]) -> Result<Value> {
     };
     crate::components::refuse_unknown_keys(eng, name, params.as_ref())?;
     let full = crate::components::properties(eng, &schema, params.as_ref())?;
-    crate::node_api::from_toml(&full)
+    Ok(crate::node_api::from_toml_owned(full))
 }
 
 /// An asset's definition table, from any of the three reference forms.

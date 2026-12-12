@@ -625,11 +625,12 @@ fn replayed_frame(
 /// The widget input this tick applies. A re-simulated tick applies what its
 /// first run had and leaves the draw's report to the live tick after it. A
 /// replayed tick keeps nothing, so a paused replay does not apply it again.
-fn this_frame(eng: &Engine) -> WidgetInputSnapshot {
+/// `true` beside it where the tick hands the frame back once applied: a
+/// re-simulated tick's for the next one, a live tick's for the recording.
+fn this_frame(eng: &Engine) -> (WidgetInputSnapshot, bool) {
     let kept = eng.resource::<WidgetInputSnapshot>();
     if balaur_core::rollback::is_resimulating(eng) {
-        // copy: the snapshot stays for the next re-simulated tick.
-        return kept.borrow().clone();
+        return (std::mem::take(&mut *kept.borrow_mut()), true);
     }
     let drawn = eng
         .resource::<WidgetInputBuffer>()
@@ -639,27 +640,28 @@ fn this_frame(eng: &Engine) -> WidgetInputSnapshot {
         .unwrap_or_default();
     if replay::is_playing(eng) {
         let recorded = std::mem::take(&mut *kept.borrow_mut());
-        return replayed_frame(eng, recorded, drawn);
+        return (replayed_frame(eng, recorded, drawn), false);
     }
-    // Kept for the recording, which writes this frame's at its end.
-    *kept.borrow_mut() = drawn.clone();
-    drawn
+    (drawn, true)
 }
 
 fn apply_system(eng: &Engine, _dt: f32) {
     follow_hearers(eng);
-    let WidgetInputSnapshot {
-        clicked,
-        focused,
-        edits,
-    } = this_frame(eng);
+    let (frame, keep) = this_frame(eng);
     // In the order they happened: a press and its release, the click they
     // made, then the check that click flipped.
     let mut said = Vec::new();
     let mut flipped = Vec::new();
-    settle_edits(eng, &edits, &mut said);
-    settle_clicks(eng, &clicked, &mut said, &mut flipped);
+    let mut keys = Resolved::default();
+    settle_edits(eng, &frame.edits, &mut said, &mut keys);
+    settle_clicks(eng, &frame.clicked, &mut said, &mut flipped, &mut keys);
     said.append(&mut flipped);
+    // copy: found once the handlers ran, which may free the node it names.
+    let focused = frame.focused.clone();
+    // Put back before a handler runs, which may record what the next tick takes.
+    if keep {
+        *eng.resource::<WidgetInputSnapshot>().borrow_mut() = frame;
+    }
     // The controls hear their edits and clicks here, and whom each calls
     // is found before any handler runs, which may reshape the tree.
     let mut heard = crate::widget::write::heard(eng, &said).into_iter();
@@ -671,20 +673,41 @@ fn apply_system(eng: &Engine, _dt: f32) {
             call.run(eng);
         }
     }
-    announce_focus(eng, focused.as_ref());
+    if let Some(entity) = focused.and_then(|key| resolve(eng, &key)) {
+        balaur_core::events::announce(eng, entity, FOCUS_ENTERED_EVENT, Value::Nil);
+    }
+}
+
+/// The widgets a tick's keys named, each looked up once: a key with a stable
+/// id is found by walking the tree, and a hover's enter and a press share one.
+#[derive(Default)]
+struct Resolved<'a>(Vec<(&'a WidgetKey, Option<Entity>)>);
+
+impl<'a> Resolved<'a> {
+    fn of(&mut self, eng: &Engine, key: &'a WidgetKey) -> Option<Entity> {
+        if let Some((_, found)) = self.0.iter().find(|(held, _)| *held == key) {
+            return *found;
+        }
+        let found = resolve(eng, key);
+        self.0.push((key, found));
+        found
+    }
 }
 
 /// One edit written onto the properties of the widget it names, the widget's
 /// fields brought after them, and what the edit says pushed onto `said`.
+/// Whether it wrote a property.
 fn settle_one(
     entity: Entity,
     asked: &mut WidgetProperties,
     widget: &mut WidgetFields,
     edit: &Edit,
     said: &mut Vec<(Entity, &'static str, Value)>,
-) {
+) -> bool {
     let keys = written(asked, edit);
-    follow(widget, asked, keys);
+    if !keys.is_empty() {
+        follow(widget, asked, keys);
+    }
     let saying = match edit {
         Edit::Width(_) | Edit::Height(_) | Edit::Moved(_) | Edit::Widths(_) | Edit::Sorted(..) => {
             None
@@ -730,6 +753,7 @@ fn settle_one(
     if let Some((event, value)) = saying {
         said.push((entity, event, value));
     }
+    !keys.is_empty()
 }
 
 /// What an edit writes onto the properties, and the keys it wrote: where
@@ -828,13 +852,14 @@ fn picked(multi: bool, row: &str, rows: &[String]) -> Value {
 
 /// Apply a dragged seam, a chosen tab or typed text to the widget that owns
 /// it, and collect what each says.
-fn settle_edits(
+fn settle_edits<'a>(
     eng: &Engine,
-    edits: &[(WidgetKey, Edit)],
+    edits: &'a [(WidgetKey, Edit)],
     said: &mut Vec<(Entity, &'static str, Value)>,
+    keys: &mut Resolved<'a>,
 ) {
     for (key, edit) in edits {
-        let Some(entity) = resolve(eng, key) else {
+        let Some(entity) = keys.of(eng, key) else {
             continue;
         };
         // Raised on a node that need not be a widget.
@@ -854,13 +879,12 @@ fn settle_edits(
             ) else {
                 continue;
             };
-            // Written straight onto the component, so the arena's copy of
-            // this one is stale until the next pass re-reads it. A scroll
-            // moves one number, which the arena takes without a re-read.
-            if !matches!(edit, Edit::Scrolled(_)) {
+            // Only an edit that wrote a property leaves the arena's copy stale:
+            // a hover or a press is painted from egui's state, a scroll's one
+            // number is taken in place, and a row beside it says so itself.
+            if settle_one(entity, &mut asked, &mut widget, edit, said) {
                 crate::widget::arena::widget_changed(entity);
             }
-            settle_one(entity, &mut asked, &mut widget, edit, said);
         }
         besides_written(eng, entity, edit);
     }
@@ -980,13 +1004,14 @@ fn graph_written(eng: &Engine, entity: Entity, edit: &Edit) {
 
 /// Tick what this frame's clicks tick: each click onto `said`, and each
 /// check it flipped onto `changed`.
-fn settle_clicks(
+fn settle_clicks<'a>(
     eng: &Engine,
-    clicked: &[WidgetKey],
+    clicked: &'a [WidgetKey],
     said: &mut Vec<(Entity, &'static str, Value)>,
     changed: &mut Vec<(Entity, &'static str, Value)>,
+    keys: &mut Resolved<'a>,
 ) {
-    let hit: Vec<Entity> = clicked.iter().filter_map(|key| resolve(eng, key)).collect();
+    let hit: Vec<Entity> = clicked.iter().filter_map(|key| keys.of(eng, key)).collect();
     // The grouped checks this tick ticked, unticked below: the rest of a
     // group are other widgets.
     let mut ticked: Vec<(Entity, smol_str::SmolStr)> = Vec::new();
@@ -1061,11 +1086,4 @@ fn set_checked(eng: &Engine, entity: Entity, now: bool) {
 /// A widget a click ticks and unticks: a `checkbox`, or a `toggle` button.
 fn flips(widget: &Widget) -> bool {
     widget.kind == w::CHECKBOX || widget.kind == w::SWITCH || widget.toggle
-}
-
-/// Say `focus_entered` from the widget focus arrived at.
-fn announce_focus(eng: &Engine, focused: Option<&WidgetKey>) {
-    if let Some(entity) = focused.and_then(|key| resolve(eng, key)) {
-        balaur_core::events::announce(eng, entity, FOCUS_ENTERED_EVENT, Value::Nil);
-    }
 }

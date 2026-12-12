@@ -30,6 +30,7 @@ thread_local! {
     /// The tree, kept between frames: a scene that did not change restyles
     /// nothing and taffy re-solves only what it marked dirty.
     static TREE: RefCell<Held> = RefCell::new(Held::default());
+    static SWEPT_AT: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
 }
 
 struct Held {
@@ -1170,9 +1171,13 @@ fn natural(
     (inner + edge).max(least)
 }
 
-/// Drop the nodes of widgets that are gone, so a session that opens and
-/// closes a thousand panels does not grow the tree forever.
+/// Drop the nodes of widgets that are gone, so a thousand panels opened and
+/// shut do not grow the tree; only freeing leaves one, and it moves the shape.
 pub(crate) fn sweep(eng: &Engine) {
+    let shape = balaur_core::scene::shape_revision();
+    if SWEPT_AT.replace(Some(shape)) == Some(shape) {
+        return;
+    }
     TREE.with(|held| {
         let mut held = held.borrow_mut();
         let world = eng.world();

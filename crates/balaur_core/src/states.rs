@@ -5,6 +5,8 @@
 //! entry rather than a tween a script writes; a script that wants the tween
 //! still writes one, and the two coexist.
 
+use std::sync::Arc;
+
 use anyhow::{Result, anyhow, bail};
 use balaur_script::Value;
 
@@ -20,14 +22,15 @@ const STATES: &str = "states";
 /// The `states` component: the named looks a node has, and which one it is in.
 pub struct States {
     /// Every state, in the order written, each a table of
-    /// `<component> = { <property> = value }`.
-    pub named: Vec<(String, toml::Table)>,
+    /// `<component> = { <property> = value }`. Shared, so a change reads it
+    /// past the world's borrow without copying it.
+    pub named: Vec<(String, Arc<toml::Table>)>,
     /// The state the node is in. Empty means the pose the scene gave it.
     pub current: String,
 }
 
 impl States {
-    fn table(&self, name: &str) -> Option<&toml::Table> {
+    fn table(&self, name: &str) -> Option<&Arc<toml::Table>> {
         self.named
             .iter()
             .find(|(known, _)| known == name)
@@ -51,7 +54,7 @@ impl States {
 /// # Errors
 /// If the node has no `states`, or names a state it does not declare.
 pub fn go(eng: &Engine, entity: Entity, name: &str) -> Result<()> {
-    let (patches, was) = {
+    let (table, was) = {
         let world = eng.world();
         let states = world
             .get::<&States>(entity)
@@ -62,18 +65,13 @@ pub fn go(eng: &Engine, entity: Entity, name: &str) -> Result<()> {
         let table = states
             .table(name)
             .ok_or_else(|| anyhow!("no state `{name}`; this node has {:?}", states.names()))?;
-        let patches: Vec<(String, toml::Value)> = table
-            .iter()
-            // copy: the world's borrow ends before the patches apply.
-            .map(|(component, body)| (component.clone(), body.clone()))
-            .collect();
-        (patches, states.current.clone())
+        (Arc::clone(table), states.current.clone())
     };
-    for (component, body) in patches {
-        let toml::Value::Table(_) = &body else {
+    for (component, body) in table.iter() {
+        let toml::Value::Table(_) = body else {
             bail!("state `{name}`: `{component}` is a table of properties");
         };
-        crate::components::patch(eng, entity, &component, &body)?;
+        crate::components::patch(eng, entity, component, body)?;
     }
     {
         let world = eng.world();
@@ -123,7 +121,8 @@ pub fn register_states_component(app: &mut App) {
                         let toml::Value::Table(body) = body else {
                             bail!("state `{key}` is a table of components");
                         };
-                        named.push((key.clone(), body.clone()));
+                        // copy: the component keeps its own past the scene.
+                        named.push((key.clone(), Arc::new(body.clone())));
                     }
                 }
                 let current = params
@@ -165,7 +164,8 @@ pub fn register_states_component(app: &mut App) {
                     toml::Value::String(states.current.clone()),
                 );
                 for (name, body) in &states.named {
-                    map.insert(name.clone(), toml::Value::Table(body.clone()));
+                    // copy: the reader owns what it writes back.
+                    map.insert(name.clone(), toml::Value::Table(toml::Table::clone(body)));
                 }
                 Some(toml::Value::Table(map))
             }),

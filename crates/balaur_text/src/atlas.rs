@@ -351,7 +351,7 @@ impl GlyphAtlas {
         if let Some(slot) = self.slots.get(&key_in) {
             return *slot;
         }
-        let image = swash.get_image(fonts, key).clone()?;
+        let image = swash.get_image(fonts, key).as_ref()?;
         let (width, height) = (
             image.placement.width as usize,
             image.placement.height as usize,

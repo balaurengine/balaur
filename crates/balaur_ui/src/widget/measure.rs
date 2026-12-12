@@ -11,7 +11,7 @@ use crate::widget::arrange::padding_of;
 use crate::widget::node::{Widget, lays_out};
 use crate::widget::paint::Brush;
 use crate::widget::text::caption;
-use crate::widget::theme::WidgetTheme;
+use crate::widget::theme::{WidgetTheme, theme_of};
 use balaur_core::Engine;
 use egui::vec2;
 use rustc_hash::FxHashMap;
@@ -44,6 +44,8 @@ pub(crate) struct Measure<'a> {
     /// What a wrapping leaf answered at one width, keyed by both: taffy asks
     /// the same block at several widths while it settles a row.
     wraps: FxHashMap<(usize, u32), egui::Vec2>,
+    /// Each widget's theme, by the base it was resolved over.
+    themes: FxHashMap<usize, (Rc<WidgetTheme>, Rc<WidgetTheme>)>,
 }
 
 impl<'a> Measure<'a> {
@@ -67,7 +69,26 @@ impl<'a> Measure<'a> {
             seen: FxHashMap::default(),
             leaves: FxHashMap::default(),
             wraps: FxHashMap::default(),
+            themes: FxHashMap::default(),
         }
+    }
+
+    /// [`crate::widget::arena::theme_at`], each ancestor resolved once a measure.
+    fn theme_at(&mut self, index: usize, base: &Rc<WidgetTheme>) -> Rc<WidgetTheme> {
+        if let Some((from, theme)) = self.themes.get(&index)
+            && Rc::ptr_eq(from, base)
+        {
+            return Rc::clone(theme);
+        }
+        let inherited = match self.arena[index].parent {
+            Some(parent) => self.theme_at(parent, base),
+            None => Rc::clone(base),
+        };
+        let above = crate::widget::arena::theme_above(self.eng, self.arena, index, &inherited);
+        let theme = theme_of(self.eng, &self.arena[index].widget.theme, &above);
+        self.themes
+            .insert(index, (Rc::clone(base), Rc::clone(&theme)));
+        theme
     }
 
     /// What one leaf's content asks for, with no recursion into children:
@@ -85,7 +106,7 @@ impl<'a> Measure<'a> {
         // The whole chain, not this widget's own `theme`: a measure caches the
         // look it resolves, and a solve that starts below the node carrying
         // the theme would cache one dressed by no theme at all.
-        let theme = crate::widget::arena::theme_at(self.eng, self.arena, index, theme);
+        let theme = self.theme_at(index, theme);
         let whole = self.natural(index, &theme);
         let size = (whole - self.inset(index, &theme)).max(egui::Vec2::ZERO);
         self.leaves.insert(index, size);
@@ -127,7 +148,7 @@ impl<'a> Measure<'a> {
         if !widget.visible {
             return egui::Vec2::ZERO;
         }
-        let theme = crate::widget::arena::theme_at(self.eng, self.arena, index, theme);
+        let theme = self.theme_at(index, theme);
         let size = self.natural(index, &theme);
         // What the node states, else its role: the size taffy gives it, so a
         // kind that measures its children (a stack) agrees with the layout.
@@ -438,7 +459,7 @@ impl<'a> Measure<'a> {
     /// does, up to the cap. Its content box, as [`Measure::wrapped`] answers.
     fn capped_at(&mut self, index: usize, width: f32, theme: &Rc<WidgetTheme>) -> egui::Vec2 {
         let arena = self.arena;
-        let theme = crate::widget::arena::theme_at(self.eng, arena, index, theme);
+        let theme = self.theme_at(index, theme);
         let inset = self.inset(index, &theme);
         let room = (width - inset.x).max(1.0);
         let mut down = 0.0f32;
@@ -674,9 +695,10 @@ impl<'a> Measure<'a> {
         let icon = crate::widget::text::icon_px(widget, style, font.size, inside);
         let mut text = self.text(index, widget, theme);
         let spinner = widget.loading.then(|| egui::Vec2::splat(icon));
+        let icons = crate::widget::icons::Icons::of(self.eng, &look);
         let mark =
             (!widget.loading && !widget.icon.is_empty() && crate::widget::text::shows_icon(style))
-                .then(|| crate::widget::icons::Icons::of(self.eng, &look).glyph(&widget.icon))
+                .then(|| icons.glyph(&widget.icon))
                 .flatten()
                 .map_or(spinner.unwrap_or(egui::Vec2::ZERO), |glyph| {
                     let face = egui::FontId::new(icon, look.icon.clone());
@@ -687,7 +709,6 @@ impl<'a> Measure<'a> {
         let pic = self.picture(widget, style, icon);
         // The trailing part worn as a chip, else a glyph in the icon font,
         // else trailing text.
-        let icons = crate::widget::icons::Icons::of(self.eng, &look);
         let chip = crate::widget::button::chip_of(&self.painter, &icons, theme, &look, widget);
         let tail_glyph = (chip.is_none() && !widget.trailing_icon.is_empty())
             .then(|| icons.glyph(&widget.trailing_icon))
@@ -995,7 +1016,7 @@ impl<'a> Measure<'a> {
         if let Some(size) = self.wraps.get(&key) {
             return Some(*size);
         }
-        let at = crate::widget::arena::theme_at(self.eng, arena, index, theme);
+        let at = self.theme_at(index, theme);
         if kind == w::SCROLL && self.most(index, &at).y > 0.0 {
             let size = self.capped_at(index, width, theme);
             self.wraps.insert(key, size);

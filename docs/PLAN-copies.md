@@ -75,205 +75,46 @@ they run. `[V]` was verified by reading the function and its callers; `[I]`
 was inferred from the line. None is taken down until it is read again and,
 where it is hot, measured. Paths are under `crates/`.
 
-### Script boundary (`balaur_bs`, `balaur_script_bs`, `balaur_script`)
+### Left, each across crates
 
-A value crossing is built two or three times: module memory, the runtime's
-`Value` (L), the engine's `Value` (N). L is only ever between.
+Each needs one change in two or more crates at once, so it waits for its
+own commit. Paths are under `crates/`.
 
-3. `runtime/values.rs:306-330` (`str_bytes`, `array_header`, `cell_bytes`):
-   a `Vec<u8>` per string, per array header and per cell, to prepend eight
-   bytes. Fix: the header from the stack, the body written from the slice.
-4. `balaur_script_bs/src/host/tasks.rs:96`: a wake's payload converted by
-   reference; the last home to await it can be handed it. Two homes may
-   await one token: the earlier ones still copy.
-5. `balaur_script_bs/src/host.rs:988-993`: a broadcast's arguments
-   converted N to L once an instance of the same script and method (the
-   batch path at `:945` does it once). Fix: once a group. Encoding once in
-   the module and retaining per handler would alias lists between
-   handlers: safe only for `str`.
-9. `host/engine_facing.rs:41, 103, 113`, `runtime/mod.rs:389-393`: each
-   scene property of a scripted node copied five times on its way into
-   the module at attach.
-10. `runtime/web_engine.rs:287-292`: in a browser every word read makes a
-    `Vec` and a JS view. Fix: `read_into` over `subarray().copy_to`, one
-    kept view remade when memory grows.
-11. `balaur_script_bs/src/lib.rs:171`, `balaur_script/src/value.rs:271`: a
-    text property read and every `String` parameter copied to a host
-    `String` only to be copied again. Needs bindings that read to take
-    `&str`, valid only until the binding re-enters the script.
-12. `runtime/host.rs:534-541` (`script_of`): two static names read out of
-    the module as `String`s for every `node.script`.
-13. `runtime/mod.rs:564, 667`, `stepping.rs:64`: `meta.function(key)
-    .cloned()` (a `FnInfo` with a `Vec<Ty>`) for every call.
-14. `runtime/mod.rs:943`, `balaur_script_bs/src/host.rs:144`: a `Ty` cloned
-    for every get or set of a script's field.
-15. `balaur_script_bs/src/lib.rs:112, 119`: two `Value::Str` and a
-    one-entry map built for a component property get or set that misses
-    the placed path.
-16. `convert.rs:262` (`tagged`): an enum's fields cloned, then copied again
-    by `record`.
-18. `host/links.rs:114`: two `String`s a link, for every link, on every
-    attach. Fix: `Rc<str>`; the snapshot stays (a release can run a script
-    that edits links).
-19. `host/profile.rs:46`: `entry(path.to_string())` on a hit.
-20. `balaur_script/src/value.rs:149, 161, 298`: N cloned an argument on the
-    `&[Value]` path.
-21. `runtime/mod.rs:170, 175, 245`, `host/units.rs:290`: a whole `Meta`
-    and a whole `Compiled` cloned for each instance built and each reload.
-22. Compile time, not a frame's: `host.rs:524` (`api()` returns the whole
-    `HostApi` by clone, twice a compile), `balaur_bs/src/prelude.rs:118`
-    and `codegen/mod.rs:584` (the prelude's whole tree, twice),
-    `maps.rs:79`, `host.rs:487, 423`, `codegen/func.rs:181-220` (`for s in
-    lv.slots.clone()`, six), `codegen/call.rs` (`sigs.get(..).cloned()`,
-    about fourteen).
-
-Beside the copies, on the same paths: a release plan rebuilt for every
-str, array and `any` answer (`marshal.rs:169-202`); a `Vec<Raw>` an
-argument and a call (`marshal.rs:14`, `engine.rs:40`); one call into the
-module to count down each lent object (`mod.rs:495-510`); `Meta::fields`
-and `is_class` linear over every struct (`lib.rs:425-433`), run a value.
-
-### Core (`balaur_core` and the crates it carries)
-
-8. `[V]` `project.rs:842`, `scene.rs:126`, `node_api/scripts.rs:36, 47,
-   153, 164`: a script's props, a deep list, copied for each scripted node
-   of each instantiate and twice for each `attach_script`. Fix:
-   `Rc<[(String, Value)]>`. No world borrow may be held across the attach.
-13. `[V]` `engine_api.rs:915`, `strings.rs:396, 410, 421`: `strings::tr`
-    clones its arguments, the looked-up text twice, then a `format!` and a
-    `replace` an argument.
-14. `[V]` `assets.rs:646-654`: every `[[assets]]` block cloned into a new
-    scope, the same as the one it replaces, for each prefab instance.
-15. `[V]` `file_api.rs:451` (`toml_parse`): a tree, then `from_toml(&tree)`
-    cloning every string. The same at `node_api.rs:751, 760, 826`,
-    `node_api/scripts.rs:65, 205`, `engine_api.rs:985`,
-    `batteries_api.rs:21`, `settings_api.rs:80, 135`, `changes.rs:155`.
-16. `[V]` `file_api.rs:687` (`json_encode`): a tree, then its text.
-17. `[V]` `node_api.rs:515-525`: a name, a `format!` and a `json!` built
-    for each child added before the replay log is asked whether it wants
-    them. The same in http, websocket and platform.
-19. `[V]` `states.rs:65`: a state's whole patch table cloned on each
-    change. The copy ends a world borrow: `Rc`, not a held reference.
-20. `[V]` `events.rs:431, 443`: every kept payload cloned, then filtered.
-21. `[V]` `scene_api.rs:154`, `node_api/scripts.rs:140`: a clone only to
-    pass `&local`.
-22. `[V]` `changes.rs:200, 500`: a `Vec<SmolStr>` of keys for each
-    component write, and every component's name a pump, dropped when
-    nobody listens.
-23. `facts.rs:126` (`platform()`): three `String`s to read one bool, once
-    a UI pass (`balaur_ui/src/widget/arena.rs:251`).
-24. `[V]` `balaur_input/src/actions.rs:483, 349`, `lib.rs:685`,
-    `balaur/src/interact.rs:358`: every action's name, and the pads with
-    their mappings, cloned a frame.
-25. `[V]` `schedule.rs:174`: a `String` a system and a set, a stage, a
-    frame.
-26. `assets.rs:335`, `project_files.rs:328`: two `String`s for each
-    `assets::load`.
-27. `balaur_asset/src/texture_asset.rs:98, 112`: a path `String` for each
-    sprite drawn.
-28. `[V]` `scene/place.rs:278`: every placed node's `Entity` in a `Vec`
-    for each reader a frame. Fix: `Rc<[Entity]>`.
-29. `[V]` `components.rs:1064`, `project/instances.rs:59, 107, 257`,
-    `file_api.rs:593` (`as_item`, a save's), `project_files.rs:235` (a
-    packed file's bytes for each read), `dependencies.rs:576, 648`,
-    `node_api.rs:440`, `settings.rs:199, 332`.
-
-Recomputed on each call, where once would do:
-
-7. `events.rs:214, 602, 618`: `format!("on_{name}")` for each queued
-   event, a row's name before `Bindings` is checked.
-8. `components/values.rs:293`: `Passes::of` and the defaults worked out
-   though `Facts` holds both.
-9. `components.rs:773, 929`: `schema.position` linear three times a key.
-10. `file_api.rs:202` (`resolve`): every root cloned and canonicalized for
-    each `fs::` call.
-11. `regex_api.rs:15`: `Regex::new` on every `regex::` call.
-12. `strings.rs:207, 373`: the content root followed two or three times a
-    `tr`.
-13. `events.rs:521`: every listener bucket scanned a frame.
-14. `components/derived.rs:829` `[I]`: one archetype move a component a
-    node at instantiate, where one insert a node would do.
-
-### UI, text, render, animation, physics
-
-Checked and found sound: the widget arena is kept between passes; no look
-table is cloned a widget a frame (`Rc<Look>`, memoised by kind and role);
-the text cache hashes a borrowed request and a hit allocates nothing; the
-render mirror copies only dirty nodes.
-
-A widget read again (`balaur_ui/src/widget/`):
-
-9. `schema.rs:131-153`: the whole `Widget` rebuilt on a write of two or
-   more keys (core reports `Written::Whole`).
-
-Every frame for each widget of its kind:
-
-11. `rows.rs:196, 204` (egui temp data cloned out), `icons.rs:41` (a
-    `String` an icon glyph), `kinds.rs:278` (a menu's options),
-    `ease.rs:241-260`, `theme.rs:437`, `button.rs:73, 120`,
-    `measure.rs:695, 775`.
-
-An event or a keystroke:
-
-12. `input.rs:508` (the whole input snapshot every tick with an edit),
-    `input.rs:91` (a stable id `String` an edit), `input.rs:555-612` (a
-    field's text twice a keystroke), `input.rs:338, 359`,
-    `typing.rs:113, 154, 158` (every unchanged line of a text area),
-    `numbers.rs:199` (egui's whole `Style` for one font).
-
-Render, animation, physics:
-
-13. `balaur_render/src/text_component.rs:556`, `world_text.rs:237, 698`,
-    `sync_2d.rs:513-540, 684`, `batch_2d.rs:65`, `batch_3d.rs:76, 198` (a
-    key of two or three `String`s built to compare with the kept one, for
-    each moving sprite), `kiss3d_backend.rs:907` `[I]`.
-14. `balaur_animation/src/system.rs:488-525` (a component and a property
-    name cloned into each patch, a track a step), `sampler.rs:299`,
-    `machine.rs:663`.
-15. `balaur_physics/src/follow.rs:151`, `dim2/follow.rs:134`,
-    `vehicle.rs:155, 166`, `shared/character.rs:63`, `ragdoll.rs:147`
-    `[I]`: a component cloned for each body a step.
-16. `balaur_geometry/src/mesh.rs:916-927, 994`, `triangulate.rs:84`,
-    `balaur_text/src/atlas.rs:287`, `glyph.rs:53, 94`: once an asset.
-
-Recomputed every frame, where it could wait for its inputs:
-
-1. `kinds.rs:859` (`stack`): a fresh measure of every child's whole
-   subtree, each frame; also a fold's header and a window's title.
-2. `input.rs:704`: a hover and a press mark their widget dirty, so it is
-   read again, its looks dropped, and its whole subtree re-synced and
-   re-measured in taffy. A scroll no longer does. Fix: kinds of dirty
-   (paint, look, layout).
-3. `input.rs:99` by `balaur_core/src/ids.rs:139`: the whole subtree
-   collected and compared by string for each click and edit.
-4. `taffy.rs:650, 906` (`gather`): a new map for every root and every
-   scroll, tab, stack and fold solve, an insert a widget.
-5. `layer.rs:626`, `ease.rs:135`: a style with a transition looked up five
-   ways a call, three to six calls a widget a frame.
-6. `icons.rs:19` by `balaur_text/src/lib.rs:981`: `shaper()` follows its
-   files for each icon drawn.
-7. `rows.rs:198, 771`, `table.rs:233`: the whole item list walked and
-   sorted a frame, though only the rows in view draw.
-8. `balaur_text/src/lib.rs:545`: the layout cache cleared whole at 4,096
-   entries, so the next frame shapes everything again.
-9. `layer.rs:152`: reachable widgets, focus stops and shortcuts (each
-   chord parsed) worked out every pass, key or no key.
-10. `arena.rs:497`, `taffy.rs:936`, `layer.rs:799`: a `Vec` over every
-    widget a pass; every kept taffy node swept; a resource lookup a widget.
-11. `layer.rs:789`, `text.rs:534`: a keyed caption resolved through
-    `strings` for each keyed widget a frame.
-12. `measure.rs:77-986` (`theme_at`): a climb to the root for every
-    measured widget.
-13. `balaur_text/src/lib.rs:890` `[I]`: a label's glyph mesh rebuilt each
-    frame for unchanged text.
-14. `theme.rs:518` (`load_fonts`): a font named late rebuilds every family.
+1. `balaur_script_bs/src/host/tasks.rs` (`deliver`): a wake's payload is
+   lent to each waiting home and moved into the last, but
+   `ScriptHost::wake` takes it by reference, so the first convert still
+   copies. Fix: `wake` takes the value, with its callers in `balaur_core`
+   (events, handler, timers) and `balaur_websocket`.
+2. `balaur_script/src/value.rs` (`FromArg`): a text property read and
+   every `String` parameter copied to a host `String` only to be copied
+   again. Needs bindings that read to take `&str`, valid only until the
+   binding re-enters the script, in every crate with bindings.
+3. `balaur_asset/src/texture_asset.rs`: a path `String` for each sprite
+   drawn. `TextureSource.path` becomes `Rc<str>` with its readers in
+   `balaur_render` and `balaur_ui`.
+4. `balaur_core/src/scene/place.rs`: every placed node's `Entity` in a
+   `Vec` for each reader a frame. Fix: `Rc<[Entity]>`, with
+   `balaur_render/src/mirror.rs` iterating it by reference.
+5. `balaur_core/src/components/derived.rs` `[I]`: one archetype move a
+   component a node at instantiate. Each component applies through its
+   own type-erased `apply`, so one insert a node needs a batched builder.
+6. `balaur_ui/src/widget/schema.rs`: the whole `Widget` rebuilt on a
+   write of two or more keys, because core reports `Written::Whole`.
+   Fix: `Written` names the indexes it wrote.
+7. `balaur_ui/src/widget/input.rs` by `balaur_core/src/ids.rs`: a click
+   or an edit resolves its id by walking the subtree, once a tick now.
+   Fix: an index in `ids`, picking the same duplicate `ids::find` does.
+8. `balaur_ui/src/widget/kinds.rs` (`stack`): every child's subtree
+   measured again each frame. A cache needs one epoch over what a
+   measure reads: the theme, the text generation, the scale, the fonts.
+9. `balaur_ui/src/widget/taffy.rs` (`gather`): a new map for every root
+   and every scroll, tab, stack and fold solve. Reuse threads a pool
+   through the solve, and the file is at the 1,200-line limit.
 
 ## Steps
 
-1. **What the lint cannot see, a crate at a time.** What is left in the
-   lists above: copies a type hides, work recomputed a call, and a frame's
-   costs. Done: the lists are empty, and each item that was hot has its
-   bench before and after, the `json` bench's release number among them.
+1. **Across crates.** The nine items above, one commit each. Done: the
+   list is empty.
 
 Each step: read the site again, change it, run the crate's tests, and
 where it was hot, the bench before and after. Each copy turned into a

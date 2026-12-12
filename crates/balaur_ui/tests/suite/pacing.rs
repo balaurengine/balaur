@@ -167,3 +167,31 @@ fn a_focused_caret_stops_blinking_ten_seconds_after_the_last_input() {
     // A key or a click starts it blinking again.
     assert!(focused_field(&app, &ctx, 31.0, true) < Duration::from_secs(1));
 }
+
+// A hover is drawn from egui's own state: it repaints the button, keeps it
+// where it was laid out, and owes the sleeping loop nothing after.
+#[test]
+fn a_hover_repaints_and_lays_nothing_out_again() {
+    let (_dir, app) = crate::support::app();
+    let button = crate::support::add_widget(
+        &app,
+        &toml::toml! { kind = "button" text = "Go" x = 0.0 y = 0.0 }.into(),
+    );
+    let ctx = egui::Context::default();
+    crate::support::settle(&app, &ctx);
+    let rect = balaur_ui::widget_rect(button).expect("the button drew");
+    let over = vec![egui::Event::PointerMoved(rect.center())];
+    let mut passes = 0;
+    crate::pass::feed(&app, &ctx, over);
+    while balaur_ui::next_frame(&app.engine, &ctx) == NextFrame::Now && passes < 4 {
+        let _ = balaur_ui::wants_pass(&app.engine, &ctx, false);
+        crate::pass::feed(&app, &ctx, Vec::new());
+        passes += 1;
+    }
+    assert_eq!(balaur_ui::widget_rect(button), Some(rect));
+    assert_eq!(
+        balaur_ui::next_frame(&app.engine, &ctx),
+        NextFrame::Sleep(None),
+        "a hover kept the loop awake ({passes} passes)"
+    );
+}

@@ -111,6 +111,7 @@ pub mod derived;
 mod freeing;
 mod property;
 mod schema;
+mod specs;
 pub mod ticks;
 mod values;
 mod written;
@@ -134,6 +135,7 @@ pub use schema::{
     KIND, PROPERTY_TYPES, UNITS, active_variant, complete_property, inner_specs, validate_property,
     validate_value, zero_of,
 };
+pub use specs::Schema;
 pub(crate) use written::{same, written_at};
 pub use written::{written, written_of};
 
@@ -385,47 +387,6 @@ impl ComponentDef {
     }
 }
 
-/// A component's property specs, and the order its schema writes them in.
-///
-/// That order is the one an inspector shows: the rows with no `group` first,
-/// then each group, its rows together. A TOML table sorts its keys, so the
-/// order is kept beside the table rather than in it.
-#[derive(Debug)]
-pub struct Schema {
-    specs: toml::Value,
-    order: Box<[String]>,
-}
-
-impl Schema {
-    /// Every property name, in the order the schema writes them.
-    #[must_use]
-    pub fn order(&self) -> &[String] {
-        &self.order
-    }
-
-    /// Where property `name` sits in that order, which is its field's place
-    /// in a derived component: the index its read and write take.
-    #[must_use]
-    pub fn position(&self, name: &str) -> Option<usize> {
-        self.order.iter().position(|held| held == name)
-    }
-
-    /// Every property's name and spec, in the order the schema writes them.
-    pub fn ordered(&self) -> impl Iterator<Item = (&str, &toml::Value)> {
-        self.order
-            .iter()
-            .filter_map(|name| Some((name.as_str(), self.specs.get(name)?)))
-    }
-}
-
-impl std::ops::Deref for Schema {
-    type Target = toml::Value;
-
-    fn deref(&self) -> &toml::Value {
-        &self.specs
-    }
-}
-
 pub mod tag {
     pub const DIM_3D: &str = "3d";
     pub const DIM_2D: &str = "2d";
@@ -497,10 +458,7 @@ impl ComponentDef {
                 "component '{component}': property '{prop}' is declared twice"
             );
         }
-        Rc::new(Schema {
-            specs: toml::Value::Table(table),
-            order: order.into_boxed_slice(),
-        })
+        Rc::new(Schema::new(table, order))
     }
 }
 
@@ -710,8 +668,8 @@ pub fn add(eng: &Engine, entity: Entity, name: &str, params: Option<&toml::Value
         index,
         schema,
         derived,
+        defaults,
         passes,
-        ..
     } = resolve(eng, name)?;
     // Most of a scene's tables have nothing to fill or resolve: they go to the
     // component's read as written.
@@ -724,7 +682,8 @@ pub fn add(eng: &Engine, entity: Entity, name: &str, params: Option<&toml::Value
     let full = if derived {
         values::properties_known(eng, &schema, &passes, params)?
     } else {
-        values::properties(eng, &schema, params)?
+        // copy: the write's own table, started from the defaults.
+        values::properties_from(eng, &schema, (*defaults).clone(), &passes, params)?
     };
     apply_at(eng, entity, index, name, &full, None, false)
 }

@@ -175,7 +175,7 @@ pub(crate) fn host_calls(prog: &Program, api: &HostApi) -> Vec<HostSignature> {
             .filter(|f| f.owner.is_none())
             .map(|f| f.name.as_str())
             .collect(),
-        lazy: prog.lazy.iter().map(|f| (f.key(), f)).collect(),
+        lazy: prog.lazy.iter().map(|f| (f.key(), &**f)).collect(),
     };
     for f in &prog.fns {
         scan.block(&f.body);

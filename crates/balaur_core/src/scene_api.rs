@@ -164,10 +164,10 @@ pub(crate) fn scene_variable(eng: &Engine, args: &[Value]) -> Result<Value> {
 /// value nobody declared has no type and reaches no `on_variable_changed`.
 pub(crate) fn scene_set_variable(eng: &Engine, args: &[Value]) -> Result<Value> {
     let name = text(args, 0)?;
-    let value = args.get(1).cloned().unwrap_or(Value::Nil);
+    let value = args.get(1).unwrap_or(&Value::Nil);
     let variables = eng.resource::<crate::variables::Variables>();
     let mut variables = variables.borrow_mut();
-    variables.set(name, &value)?;
+    variables.set(name, value)?;
     Ok(Value::Nil)
 }
 

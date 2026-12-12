@@ -323,7 +323,7 @@ pub(crate) struct Program {
     /// A linked class's name, and the file that declares it.
     pub class_origin: Vec<(String, String)>,
     /// Functions compiled in only once a call reaches them: the prelude's.
-    pub lazy: Vec<FnDecl>,
+    pub lazy: Vec<std::rc::Rc<FnDecl>>,
     /// Each `enum`, also in `structs` as the struct that holds it: what
     /// `enums::lower` reads a variant's constructor and a `match` by.
     pub enums: Vec<EnumDecl>,

@@ -21,13 +21,13 @@ pub(super) fn exports(file: &File, path: &str) -> Vec<(String, Value)> {
         .iter()
         .filter_map(|(name, doc)| {
             let ty = file.field_ty(name)?;
-            let spec = spec_of(meta, &ty, 0)?;
+            let spec = spec_of(meta, ty, 0)?;
             let literal = defaults
                 .iter()
                 .find(|(field, _, _)| field == name)
                 .map(|(_, _, literal)| literal);
             let default = match literal {
-                Some(literal) => written(literal, &ty),
+                Some(literal) => written(literal, ty),
                 None => zero(&spec)?,
             };
             let Value::Map(mut pairs) = spec else {

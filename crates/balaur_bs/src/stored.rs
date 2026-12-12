@@ -208,13 +208,10 @@ impl Compiled {
         })?;
         let unit = if r.bool()? { Some(r.unit()?) } else { None };
         let (class_files, public_fields, variants) = r.shapes(&base.public_fields)?;
-        let (by_key, by_owner) = crate::codegen::lookups(&fns);
         let meta = Meta {
             structs,
             classes,
             fns,
-            by_key,
-            by_owner,
             externs,
             probes,
             func_names,
@@ -230,10 +227,11 @@ impl Compiled {
             class_files,
             public_fields,
             variants,
+            ..Meta::default()
         };
         r.0.is_empty().then_some(Compiled {
             wasm,
-            meta: Arc::new(meta),
+            meta: Arc::new(meta.indexed()),
             key,
             linked: vec![],
         })

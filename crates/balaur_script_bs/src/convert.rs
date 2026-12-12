@@ -296,11 +296,22 @@ pub(crate) fn from_neutral<R: Records>(v: &N, ty: &Ty, records: &R) -> L {
                     return map(name, &key, &value, v, records);
                 }
                 if let Some(variants) = records.variants_of(name)
-                    && let Some(tagged) = tagged(variants, v)
+                    && let Some((tag, kind, given)) = tagged(variants, v)
                 {
-                    return record(name, fields, &tagged, records);
+                    let tag = N::Int(tag);
+                    return record(name, fields, records, |slot| {
+                        if slot == balaur_bs::ENUM_TAG {
+                            return Some(&tag);
+                        }
+                        let (variant, field) = balaur_bs::enum_slot_parts(slot)?;
+                        (variant == kind && field != keys::KIND)
+                            .then(|| given.iter().find(|(k, _)| k == field).map(|(_, v)| v))?
+                    });
                 }
-                return record(name, fields, v, records);
+                let entries = entries_of(v);
+                return record(name, fields, records, |field| {
+                    entries.iter().find(|(k, _)| k == field).map(|(_, v)| v)
+                });
             }
             match v {
                 N::Map(_) => L::Struct(SmolStr::new(name), vec![]),
@@ -311,10 +322,13 @@ pub(crate) fn from_neutral<R: Records>(v: &N, ty: &Ty, records: &R) -> L {
     }
 }
 
-// An enum as a scene writes it, its variant's name or `{ kind, ..fields }`,
-// spelled as its holder's fields. `None` for a value already in that shape.
-fn tagged(variants: &[String], v: &N) -> Option<N> {
-    let (kind, fields): (&str, &[(String, N)]) = match v {
+type Entries = [(String, N)];
+
+// An enum as a scene writes it, its variant's name or `{ kind, ..fields }`:
+// the variant's tag, its name, and the fields given. `None` for a value
+// already spelled as its holder's fields.
+fn tagged<'v>(variants: &[String], v: &'v N) -> Option<(i64, &'v str, &'v Entries)> {
+    let (kind, fields): (&str, &Entries) = match v {
         N::Str(kind) => (kind, &[]),
         N::Map(entries) => match entries.iter().find(|(k, _)| k == keys::KIND) {
             Some((_, N::Str(kind))) => (kind, entries),
@@ -323,21 +337,21 @@ fn tagged(variants: &[String], v: &N) -> Option<N> {
         _ => return None,
     };
     let at = variants.iter().position(|name| name == kind)?;
-    let tag = i64::try_from(at).ok()?;
-    let mut held = vec![(balaur_bs::ENUM_TAG.to_string(), N::Int(tag))];
-    for (field, value) in fields.iter().filter(|(k, _)| k != keys::KIND) {
-        held.push((balaur_bs::enum_slot(kind, field), value.clone()));
+    Some((i64::try_from(at).ok()?, kind, fields))
+}
+
+// What a table holds, none where it is no table.
+fn entries_of(v: &N) -> &Entries {
+    match v {
+        N::Map(entries) => entries,
+        _ => &[],
     }
-    Some(N::Map(held))
 }
 
 // A table as typed map `name`, each key read as the map's key type. A key
 // given twice, as `1` and `01` are, keeps the last value, as a literal does.
 fn map<R: Records>(name: &str, key: &Ty, value: &Ty, v: &N, records: &R) -> L {
-    let entries: &[(String, N)] = match v {
-        N::Map(entries) => entries,
-        _ => &[],
-    };
+    let entries = entries_of(v);
     let mut keys: Vec<L> = Vec::with_capacity(entries.len());
     let mut values = Vec::with_capacity(entries.len());
     for (written, item) in entries {
@@ -362,20 +376,18 @@ fn map<R: Records>(name: &str, key: &Ty, value: &Ty, v: &N, records: &R) -> L {
     balaur_bs::map_value(name, keys, values)
 }
 
-// A table as the record it is declared to be, field by field; one it does
-// not carry is that field's default.
-fn record<R: Records>(name: &str, fields: &[(String, Ty)], v: &N, records: &R) -> L {
-    let entries: &[(String, N)] = match v {
-        N::Map(entries) => entries,
-        _ => &[],
-    };
+// A table as the record it is declared to be, field by field, each read by
+// `given`; one it does not carry is that field's default.
+fn record<'v, R: Records>(
+    name: &str,
+    fields: &[(String, Ty)],
+    records: &R,
+    given: impl Fn(&str) -> Option<&'v N>,
+) -> L {
     let values = fields
         .iter()
         .map(|(f, t)| {
-            let got = entries
-                .iter()
-                .find(|(k, _)| k == f)
-                .map_or(&N::Nil, |(_, v)| v);
+            let got = given(f).unwrap_or(&N::Nil);
             (SmolStr::new(f), from_neutral(got, t, records))
         })
         .collect();

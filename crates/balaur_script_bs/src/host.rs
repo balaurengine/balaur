@@ -4,7 +4,7 @@
 //! the script has them.
 
 use crate::api::{self, Registry};
-use crate::convert::{from_neutral, into_neutral, to_neutral};
+use crate::convert::{from_neutral, from_neutral_owned, into_neutral, to_neutral};
 use anyhow::{Context, Result, anyhow};
 use balaur_bs::runtime::{HostFns, Limits, Object, Reentry, Runtime, Value as L};
 use balaur_bs::{Compiled, HostApi, Options, Ty};
@@ -114,7 +114,7 @@ struct File {
     unit: usize,
     /// Whether it runs from the native build an export made.
     native: bool,
-    compiled: Compiled,
+    compiled: units::Linked,
     ty: String,
 }
 
@@ -147,18 +147,28 @@ impl File {
             .method(&self.ty, name)
             .filter(|info| info.public)
     }
-    fn field_ty(&self, name: &str) -> Option<Ty> {
+
+    /// `args` read as `method`'s parameters; one the call leaves out is nil.
+    fn args_of(&self, method: &str, args: &[Value]) -> Vec<L> {
+        let params = self.method(method).map_or(&[][..], |info| &info.params);
+        params
+            .iter()
+            .zip(args.iter().chain(std::iter::repeat(&Value::Nil)))
+            .map(|(t, v)| from_neutral(v, t, &*self.compiled.meta))
+            .collect()
+    }
+
+    fn field_ty(&self, name: &str) -> Option<&Ty> {
         self.compiled
             .meta
             .fields(&self.ty)?
             .iter()
             .find(|(n, _)| n == name)
-            // copy: the compiled unit keeps its types.
-            .map(|(_, t)| t.clone())
+            .map(|(_, t)| t)
     }
 
     /// A `pub` field's type: a property, the only field a scene sets.
-    fn property_ty(&self, name: &str) -> Option<Ty> {
+    fn property_ty(&self, name: &str) -> Option<&Ty> {
         let public = self.compiled.meta.public_fields(&self.ty);
         public
             .iter()
@@ -190,7 +200,7 @@ struct Inner {
     root: PathBuf,
     pack: Option<Pack>,
     registry: Rc<Registry>,
-    api: RefCell<Option<HostApi>>,
+    api: RefCell<Option<Arc<HostApi>>>,
     files: RefCell<BTreeMap<String, Rc<File>>>,
     /// The instance the project's files share, made with the first.
     project: RefCell<Option<Rc<Home>>>,
@@ -527,18 +537,16 @@ impl BsHost {
     /// What a script compiles against: the engine's functions, component
     /// properties, constants and records, typed. Built once every plugin has
     /// registered.
-    pub fn api(&self) -> HostApi {
-        self.inner
-            .api
-            .borrow_mut()
-            .get_or_insert_with(|| {
-                let built = api::build(&self.inner.engine, &self.inner.registry);
-                if let Some(pack) = &self.inner.pack {
-                    Self::compare_api(&built, &pack.api);
-                }
-                built
-            })
-            .clone()
+    pub fn api(&self) -> Arc<HostApi> {
+        let mut api = self.inner.api.borrow_mut();
+        let built = api.get_or_insert_with(|| {
+            let built = api::build(&self.inner.engine, &self.inner.registry);
+            if let Some(pack) = &self.inner.pack {
+                Self::compare_api(&built, &pack.api);
+            }
+            Arc::new(built)
+        });
+        Arc::clone(built)
     }
 
     /// What this runtime's API lacks, or types otherwise, of the one the
@@ -943,8 +951,9 @@ impl BsHost {
             if run > 1 && self.batch(&file, group, method, args) {
                 continue;
             }
+            let typed = file.args_of(method, args);
             for inst in group {
-                self.report(self.run(&file, inst, method, args, None));
+                self.report(self.run_typed(&file, inst, method, &typed, None));
             }
         }
     }
@@ -954,9 +963,9 @@ impl BsHost {
     /// and a method that takes or gives a string, an array or an `any` has no
     /// batch entry.
     fn batch(&self, file: &File, group: &[Rc<Instance>], method: &str, args: &[Value]) -> bool {
-        let Some(info) = file.method(method) else {
+        if file.method(method).is_none() {
             return false;
-        };
+        }
         let Ok(mut rt) = file.home.rt.try_borrow_mut() else {
             return false;
         };
@@ -974,12 +983,7 @@ impl BsHost {
             };
             objs.push(shared);
         }
-        let args: Vec<L> = info
-            .params
-            .iter()
-            .zip(args.iter().chain(std::iter::repeat(&Value::Nil)))
-            .map(|(ty, value)| from_neutral(value, ty, &*file.compiled.meta))
-            .collect();
+        let args = file.args_of(method, args);
         let before = rt.steps();
         let out = rt.call_batch(&file.ty, &objs, method, &args);
         self.charge(&group[0].path, before, rt.steps());
@@ -1013,35 +1017,44 @@ impl BsHost {
         args: &[Value],
         done: Option<u64>,
     ) -> Result<Option<Value>> {
+        if file.method(method).is_none() || inst.gone.get() {
+            return Ok(None);
+        }
+        self.run_typed(file, inst, method, &file.args_of(method, args), done)
+    }
+
+    // `run` with its arguments already read as the method's types.
+    fn run_typed(
+        &self,
+        file: &File,
+        inst: &Instance,
+        method: &str,
+        args: &[L],
+        done: Option<u64>,
+    ) -> Result<Option<Value>> {
         let Some(info) = file.method(method).filter(|_| !inst.gone.get()) else {
             return Ok(None);
         };
         // A path the script builds reads from its own project's folder.
         let _turn = balaur_core::dependencies::calling(&self.inner.engine, &inst.path, inst.node);
-        let args: Vec<L> = info
-            .params
-            .iter()
-            .zip(args.iter().chain(std::iter::repeat(&Value::Nil)))
-            .map(|(t, v)| from_neutral(v, t, &*file.compiled.meta))
-            .collect();
         let Ok(mut rt) = file.home.rt.try_borrow_mut() else {
-            return self.reenter(file, inst, method, &args, info.is_async, done);
+            return self.reenter(file, inst, method, args, info.is_async, done);
         };
         if info.is_async {
             drop(rt);
-            return self.start(file, inst, method, &args, done);
+            return self.start(file, inst, method, args, done);
         }
         if rt.steppable() && !self.is_held() {
             drop(rt);
-            return self.run_steppable(file, inst, method, &args);
+            return self.run_steppable(file, inst, method, args);
         }
         let Some(obj) = inst.obj.borrow_mut().take() else {
             drop(rt);
-            return Self::nested(file, inst, method, &args);
+            return Self::nested(file, inst, method, args);
         };
         *inst.lent.borrow_mut() = rt.share(&obj);
         let before = rt.steps();
-        let out = rt.call_info(&obj, info, &args);
+        let out = rt.call_info(&obj, info, args);
         self.charge(&inst.path, before, rt.steps());
         *inst.obj.borrow_mut() = Some(obj);
         if let Some(lent) = inst.lent.borrow_mut().take() {

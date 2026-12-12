@@ -7,15 +7,16 @@
     reason = "a part of the module above, split for length"
 )]
 use super::*;
+use engine::Raws;
 use values::Part;
 
 impl Runtime {
     // The module's own copy of `v`: strings and arrays are allocated in it.
-    pub(super) fn encode(&mut self, ty: &Ty, v: &Value) -> Result<Vec<Raw>, RunError> {
+    pub(super) fn encode(&mut self, ty: &Ty, v: &Value) -> Result<Raws, RunError> {
         Ok(match (ty, v) {
-            (Ty::Str, Value::Str(s)) => vec![Raw::I32(self.str_of(s)? as i32)],
+            (Ty::Str, Value::Str(s)) => smallvec::smallvec![Raw::I32(self.str_of(s)? as i32)],
             (Ty::Array(et), Value::Array(items)) => {
-                vec![Raw::I32(self.array_of(et, items.iter())? as i32)]
+                smallvec::smallvec![Raw::I32(self.array_of(et, items.iter())? as i32)]
             }
             (Ty::Any, v) => {
                 let cell = values::any_cell(v, |part| match part {
@@ -33,46 +34,58 @@ impl Runtime {
                     }
                 })?;
                 let Some((tag, payload)) = cell else {
-                    return Ok(vec![Raw::I32(0)]);
+                    return Ok(smallvec::smallvec![Raw::I32(0)]);
                 };
-                vec![Raw::I32(
+                smallvec::smallvec![Raw::I32(
                     self.written(&values::cell_bytes(tag, payload))? as i32
                 )]
             }
-            (Ty::Optional(_), Value::Void) => values::zero(&self.meta, ty),
+            (Ty::Optional(_), Value::Void) => Raws::from_vec(values::zero(&self.meta, ty)),
             (Ty::Optional(t), v) => {
                 let mut raw = self.encode(t, v)?;
                 raw.push(Raw::I32(1));
                 raw
             }
             (Ty::Struct(s), Value::Struct(_, fields)) => {
-                let meta = Arc::clone(&self.meta);
-                let mut raw = vec![];
-                for (n, t) in meta.fields(s).unwrap_or(&[]) {
-                    if let Some((_, fv)) = fields.iter().find(|(k, _)| k == n) {
-                        raw.extend(self.encode(t, fv)?);
-                        continue;
-                    }
-                    let declared = meta
-                        .defaults(s)
-                        .iter()
-                        .find(|(k, _, _)| k == n)
-                        .map(|(_, _, l)| literal(l));
-                    match declared {
-                        Some(fv) => raw.extend(self.encode(t, &fv)?),
-                        None => raw.extend(self.default_of(t)?),
-                    }
-                }
-                if self.meta.is_class(s) {
-                    return Ok(vec![self.object_of(s, &raw)?]);
-                }
-                raw
+                self.encode_struct(s, |n| fields.iter().find(|(k, _)| k == n).map(|(_, v)| v))?
             }
-            _ => values::encode_plain(&self.meta, ty, v).map_err(|_| RunError {
-                msg: format!("{v:?} is not a {}", show(ty)),
-                line: None,
-            })?,
+            _ => Raws::from_vec(
+                values::encode_plain(&self.meta, ty, v).map_err(|_| RunError {
+                    msg: format!("{v:?} is not a {}", show(ty)),
+                    line: None,
+                })?,
+            ),
         })
+    }
+
+    // A struct of `s`, each field from `field` or else its declared default;
+    // a class is made an object holding them.
+    pub(super) fn encode_struct<'v>(
+        &mut self,
+        s: &str,
+        field: impl Fn(&str) -> Option<&'v Value>,
+    ) -> Result<Raws, RunError> {
+        let meta = Arc::clone(&self.meta);
+        let mut raw = Raws::new();
+        for (n, t) in meta.fields(s).unwrap_or(&[]) {
+            if let Some(fv) = field(n) {
+                raw.extend(self.encode(t, fv)?);
+                continue;
+            }
+            let declared = meta
+                .defaults(s)
+                .iter()
+                .find(|(k, _, _)| k == n)
+                .map(|(_, _, l)| literal(l));
+            match declared {
+                Some(fv) => raw.extend(self.encode(t, &fv)?),
+                None => raw.extend(self.default_of(t)?),
+            }
+        }
+        if meta.is_class(s) {
+            return Ok(smallvec::smallvec![self.object_of(s, &raw)?]);
+        }
+        Ok(raw)
     }
 
     // `bytes` in a block of their own: allocated and written in one go, with
@@ -84,7 +97,10 @@ impl Runtime {
     }
 
     fn str_of(&mut self, s: &str) -> Result<u32, RunError> {
-        self.written(&values::str_bytes(s))
+        let p = self.alloc_unzeroed((8 + s.len()) as u32)?;
+        self.wasm.write(p as usize, &values::str_header(s.len()));
+        self.wasm.write(p as usize + 8, s.as_bytes());
+        Ok(p)
     }
 
     // An array of `et`, its items encoded into one buffer and written once,
@@ -122,7 +138,7 @@ impl Runtime {
         Ok(Raw::I32(p as i32))
     }
 
-    pub(super) fn default_of(&mut self, ty: &Ty) -> Result<Vec<Raw>, RunError> {
+    pub(super) fn default_of(&mut self, ty: &Ty) -> Result<Raws, RunError> {
         match ty {
             Ty::Str => self.encode(ty, &Value::Str(String::new())),
             Ty::Array(_) => self.encode(ty, &Value::Array(vec![])),
@@ -132,13 +148,13 @@ impl Runtime {
             }
             Ty::Struct(s) if has_heap(&self.meta, ty) => {
                 let meta = Arc::clone(&self.meta);
-                let mut raw = vec![];
+                let mut raw = Raws::new();
                 for (_, t) in meta.fields(s).unwrap_or(&[]) {
                     raw.extend(self.default_of(t)?);
                 }
                 Ok(raw)
             }
-            _ => Ok(zero(&self.meta, ty)),
+            _ => Ok(Raws::from_vec(zero(&self.meta, ty))),
         }
     }
 
@@ -155,9 +171,18 @@ impl Runtime {
         for part in self.release_plan(ty).iter() {
             let r = raw[part.slot];
             match &part.dec {
-                Some(name) => {
-                    let _ = self.invoke(name, &[r], 0);
-                }
+                // The module's `dec` frees only the last count; any other the
+                // host counts down here, without a call.
+                Some(name) => match r.i32() {
+                    0 => {}
+                    p => match rd32(&Live(&*self.wasm), p as u32 as usize) as i32 {
+                        1 => {
+                            let _ = self.invoke(name, &[r], 0);
+                        }
+                        n if n > 1 => self.wasm.write(p as u32 as usize, &(n - 1).to_le_bytes()),
+                        _ => {}
+                    },
+                },
                 // No release export for the type: nothing in the module keeps one, so
                 // the host made it; strings and plain arrays have no children to release.
                 None => self.release_flat(&part.ty, r.i32()),
@@ -166,21 +191,23 @@ impl Runtime {
     }
 
     // What letting go of a `ty` releases, slot by slot: worked out once per
-    // struct, since the host lets go of a script's copy after every call.
+    // type, since the host lets go of a script's copy after every call.
     pub(super) fn release_plan(&mut self, ty: &Ty) -> Rc<[host::Release]> {
-        let key = match ty {
-            Ty::Struct(name) => Some(name),
-            _ => None,
+        // A struct by its name; any other type by how it is spelled, which no
+        // struct's name can be.
+        let key: std::borrow::Cow<'_, str> = match ty {
+            Ty::Struct(name) => name.as_str().into(),
+            _ => show(ty).into(),
         };
         let unit = self.unit;
-        if let Some(plan) = key.and_then(|k| {
-            self.host
-                .borrow()
-                .releases
-                .get(unit)
-                .and_then(|releases| releases.get(k).cloned())
-        }) {
-            return plan;
+        if let Some(plan) = self
+            .host
+            .borrow()
+            .releases
+            .get(unit)
+            .and_then(|releases| releases.get(&*key))
+        {
+            return Rc::clone(plan);
         }
         let plan: Rc<[host::Release]> = slots(&self.meta, ty)
             .into_iter()
@@ -192,13 +219,11 @@ impl Runtime {
                 Some(host::Release { slot, ty, dec })
             })
             .collect();
-        if let Some(k) = key {
-            let mut host = self.host.borrow_mut();
-            if host.releases.len() <= unit {
-                host.releases.resize_with(unit + 1, Default::default);
-            }
-            host.releases[unit].insert(k.clone(), plan.clone());
+        let mut host = self.host.borrow_mut();
+        if host.releases.len() <= unit {
+            host.releases.resize_with(unit + 1, Default::default);
         }
+        host.releases[unit].insert(key.into_owned(), Rc::clone(&plan));
         plan
     }
 
