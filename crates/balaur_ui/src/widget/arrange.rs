@@ -399,10 +399,11 @@ fn area_of(
     let dead = crate::widget::scroll::deadzone(widget.deadzone);
     let drags = crate::widget::scroll::drags(&widget.egui.drag_scroll);
     let (sideways, downwards) = crate::widget::taffy::scroll_axes(&widget.axis);
-    // The box on both ends: egui's own least scrolled size is 64 points,
-    // which drew a shorter box past its row.
+    // The whole box on both ends, as a page's scrollport: egui's own shrinks
+    // to what it holds and keeps 64 points at least, short of its row.
     let area = egui::ScrollArea::new([sideways, downwards])
         .id_salt(crate::widget::scroll::area_salt(entity))
+        .auto_shrink([false, false])
         .max_width(inner.x)
         .max_height(inner.y)
         .min_scrolled_width(inner.x)

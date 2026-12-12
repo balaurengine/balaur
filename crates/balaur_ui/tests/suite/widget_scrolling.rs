@@ -768,3 +768,68 @@ fn a_padded_scroll_ends_its_padding_past_the_last_line() {
         box_.max.y
     );
 }
+
+// A page centred in a scroll wider than it, as a screen's at its widest:
+// the wheel turned over the air beside the page scrolls it, as a web page's
+// does, for the scroll is the whole box and not the page it holds.
+#[test]
+fn the_wheel_beside_a_page_narrower_than_its_scroll_scrolls_it() {
+    let (_dir, mut app) = app();
+    let column = add_widget(
+        &app,
+        &toml::toml! { kind = "column" x = 0.0 y = 0.0 width = 400.0 height = 300.0 padding = 0.0 widget_layout = { gap = [0.0, 0.0] } }.into(),
+    );
+    let held = add_child_widget(
+        &app,
+        column,
+        "held",
+        &toml::toml! { kind = "scroll" grow = 1.0 padding = 0.0 widget_scroll = { axis = "vertical" } widget_layout = { gap = [0.0, 0.0], align_items = "center" } }.into(),
+    );
+    let page = add_child_widget(
+        &app,
+        held,
+        "page",
+        &toml::toml! { kind = "column" width_percent = 100.0 max_width = 200.0 widget_layout = { gap = [0.0, 0.0] } }.into(),
+    );
+    let mut first = page;
+    for n in 0..30 {
+        let text = format!("line {n}");
+        let line = add_child_widget(
+            &app,
+            page,
+            "line",
+            &toml::toml! { kind = "button" text = text height = 40.0 }.into(),
+        );
+        if n == 0 {
+            first = line;
+        }
+    }
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    pass(&app, &ctx, vec![]);
+    let page_rect = balaur_ui::widget_rect(page).expect("it drew");
+    assert!(
+        page_rect.max.x < 350.0,
+        "the page {page_rect:?} leaves air beside it"
+    );
+    let was = balaur_ui::widget_rect(first).expect("it drew").min.y;
+    pass(
+        &app,
+        &ctx,
+        wheel(
+            pos2(380.0, 100.0),
+            egui::MouseWheelUnit::Point,
+            -90.0,
+            egui::Modifiers::NONE,
+        ),
+    );
+    for _ in 0..10 {
+        pass(&app, &ctx, vec![]);
+    }
+    consume_input(&mut app);
+    let now = balaur_ui::widget_rect(first).expect("it drew").min.y;
+    assert!(
+        was - now > 10.0,
+        "the wheel beside the page moved it from {was} to {now}"
+    );
+}
