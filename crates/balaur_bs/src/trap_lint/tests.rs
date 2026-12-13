@@ -3,6 +3,7 @@ use crate::{HostEffect, HostSignature, Options, ScriptLint, Ty, errors, script_l
 use super::*;
 use std::sync::Arc;
 
+mod builtins;
 mod contracts;
 
 fn all(source: &str, options: &Options) -> Vec<ScriptLint> {

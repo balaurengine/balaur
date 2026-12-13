@@ -756,6 +756,7 @@ impl FnGen<'_> {
             }
             // `xs.sort()` puts the list in order where it is.
             ("sort", []) => {
+                self.trap_site(pos, crate::trap_lint::Site::ScriptMemoryWrite);
                 let Some(lv) = self.place(base)? else {
                     return err(
                         pos,
