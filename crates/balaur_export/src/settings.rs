@@ -21,6 +21,8 @@ use balaur::settings::{Scope, define_group};
 pub(crate) const EXPORT_SCHEMA: &str = r#"
 runtime = { type = "enum", default = "auto", options = ["auto", "full", "2d", "3d", "bare"], order = 0, help = "The runtime a game is put on. 2d and 3d carry one physics world each and bare carries neither, so each weighs less than full, and auto takes the smallest the scenes and scripts fit, or the full one where only that is on hand; name one where a script builds a component's name at run time. A server target keeps its own. Per target through that target's override." }
 output = { type = "string", default = "", order = 1, help = "A project-relative directory; each target gets a subdirectory of it. Empty exports where the command stands." }
+seal = { type = "bool", default = false, help = "Encrypt the export pack for a runtime built with the project key. A player running the game can recover decrypted assets." }
+pack_key = { type = "string", default = "pack.key", help = "Project-relative key file for sealed exports. BALAUR_PACK_KEY takes precedence." }
 strip = { type = "bool", default = false, order = 2, help = "Drop an asset no scene, script or include glob names. Off by default: a script may compute a path this cannot see, and losing an asset is worse than shipping one." }
 tags = { type = "list", of = { type = "string" }, default = [], order = 11, help = "Names this build answers to besides its platform's, such as demo or store. An override or an asset variant may be written for any of them; per target, set it under that target's override." }
 include = { type = "list", of = { type = "string" }, default = [], order = 3, help = "Globs an export includes whatever else it decides, for the paths a script builds at run time." }

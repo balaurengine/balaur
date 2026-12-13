@@ -41,7 +41,26 @@ RUN set -eux; \
     cargo install --locked --root /opt/accord --target "${triple}" \
         --git https://github.com/MiloLug/dine-accord --rev "${ACCORD_REV}" accord
 
+# Refresh the ad hoc Apple signature after sealing, before any store signature.
+FROM debian:bookworm-slim AS adhoc
+ARG TARGETARCH
+ARG RCODESIGN_VERSION=0.29.0
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl
+RUN set -eux; \
+    case "${TARGETARCH}" in \
+      arm64) rc_arch=aarch64 ;; \
+      amd64) rc_arch=x86_64 ;; \
+      *) echo "unsupported architecture ${TARGETARCH}" >&2; exit 1 ;; \
+    esac; \
+    curl -fsSL --retry 5 --retry-delay 2 --retry-all-errors -o /tmp/rcodesign.tar.gz \
+      "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F${RCODESIGN_VERSION}/apple-codesign-${RCODESIGN_VERSION}-${rc_arch}-unknown-linux-musl.tar.gz"; \
+    tar xzf /tmp/rcodesign.tar.gz -C /tmp; \
+    mv /tmp/apple-codesign-*/rcodesign /usr/local/bin/rcodesign; \
+    chmod +x /usr/local/bin/rcodesign; \
+    rm -rf /tmp/rcodesign.tar.gz /tmp/apple-codesign-*
+
 FROM debian:bookworm-slim AS engine
+COPY --from=adhoc /usr/local/bin/rcodesign /usr/local/bin/rcodesign
 
 ARG TARGETARCH
 

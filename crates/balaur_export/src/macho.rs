@@ -36,7 +36,7 @@ pub(crate) fn sdk(bin: &[u8]) -> Option<(u32, u32)> {
 
 /// `read` of each slice of a universal binary, or of `bin` alone; `None`
 /// where any slice answers none.
-fn slices<T>(bin: &[u8], read: impl Fn(&[u8]) -> Option<T>) -> Option<Vec<T>> {
+pub(crate) fn slices<T>(bin: &[u8], read: impl Fn(&[u8]) -> Option<T>) -> Option<Vec<T>> {
     let big = |at: usize| Some(u32::from_be_bytes(bin.get(at..at + 4)?.try_into().ok()?));
     if big(0)? != FAT_MAGIC {
         return Some(vec![read(bin)?]);
@@ -44,7 +44,8 @@ fn slices<T>(bin: &[u8], read: impl Fn(&[u8]) -> Option<T>) -> Option<Vec<T>> {
     (0..big(4)? as usize)
         .map(|slice| {
             let offset = big(8 + slice * FAT_ARCH + FAT_OFFSET)? as usize;
-            read(bin.get(offset..)?)
+            let size = big(8 + slice * FAT_ARCH + FAT_OFFSET + 4)? as usize;
+            read(bin.get(offset..offset.checked_add(size)?)?)
         })
         .collect()
 }

@@ -6,6 +6,8 @@
 //! straight into a release binary with `include_bytes!`. Running from a pack
 //! needs no compiler, no source files, and no file watcher.
 
+pub mod seal;
+
 use std::collections::BTreeMap;
 use std::fmt::Write;
 
@@ -47,11 +49,12 @@ pub struct PackedFile {
     /// What the bytes must hash to, checked on the first read: decoding a
     /// mapped pack does not read its files.
     hash: Option<String>,
+    sealed: Option<std::sync::Arc<seal::Asset>>,
     checked: std::sync::Arc<std::sync::OnceLock<bool>>,
 }
 
 impl PackedFile {
-    /// The file's bytes, unchecked.
+    /// Stored bytes. A sealed mapping holds ciphertext until `verified` opens it.
     #[must_use]
     pub fn bytes(&self) -> &[u8] {
         &(*self.source).as_ref()[self.at..self.at + self.len]
@@ -63,6 +66,9 @@ impl PackedFile {
     /// If they do not: a pack truncated or altered on disk.
     pub fn verified(&self, path: &str) -> Result<&[u8]> {
         let bytes = self.bytes();
+        if let Some(seal) = &self.sealed {
+            return seal.open(bytes);
+        }
         if let Some(want) = &self.hash
             && !*self.checked.get_or_init(|| content_hash(bytes) == *want)
         {
@@ -79,6 +85,7 @@ impl From<Vec<u8>> for PackedFile {
             source: std::sync::Arc::new(bytes),
             at: 0,
             len,
+            sealed: None,
             hash: None,
             checked: std::sync::Arc::default(),
         }
@@ -144,6 +151,11 @@ impl Pack {
     /// project it fetched as one file.
     #[must_use]
     pub fn entries(&self) -> Vec<(String, Vec<u8>)> {
+        self.try_entries()
+            .expect("invalid mapped asset; use try_entries for untrusted mappings")
+    }
+
+    pub fn try_entries(&self) -> Result<Vec<(String, Vec<u8>)>> {
         let mut out = vec![(
             "project.toml".to_string(),
             self.manifest.clone().into_bytes(),
@@ -158,13 +170,10 @@ impl Pack {
         out.extend(self.scripts.iter().map(|(k, v)| (k.clone(), v.clone())));
         // copy: a virtual filesystem owns what it is seeded with.
         out.extend(self.assets.iter().map(|(k, v)| (k.clone(), v.clone())));
-        out.extend(
-            self.mapped
-                .iter()
-                // copy: a virtual filesystem owns what it is seeded with.
-                .map(|(k, v)| (k.clone(), v.bytes().to_vec())),
-        );
-        out
+        for (path, file) in &self.mapped {
+            out.push((path.clone(), file.verified(path)?.to_vec()));
+        }
+        Ok(out)
     }
 
     /// The game's files, moved out for what serves them, with a copy of the
@@ -198,6 +207,11 @@ impl Pack {
     }
 
     pub fn encode(&self) -> Vec<u8> {
+        self.try_encode()
+            .expect("invalid mapped asset; use try_encode for untrusted mappings")
+    }
+
+    pub fn try_encode(&self) -> Result<Vec<u8>> {
         let mut out = Vec::new();
         out.extend_from_slice(MAGIC);
         write_bytes(&mut out, self.manifest.as_bytes());
@@ -218,7 +232,9 @@ impl Pack {
             .iter()
             .map(|(k, v)| (k.as_str(), v.as_slice()))
             .collect();
-        assets.extend(self.mapped.iter().map(|(k, v)| (k.as_str(), v.bytes())));
+        for (path, file) in &self.mapped {
+            assets.insert(path.as_str(), file.verified(path)?);
+        }
         write_u32(&mut out, assets.len() as u32);
         for (k, v) in assets {
             write_bytes(&mut out, k.as_bytes());
@@ -229,10 +245,16 @@ impl Pack {
         for line in &self.api {
             write_bytes(&mut out, line.as_bytes());
         }
-        out
+        Ok(out)
     }
 
     pub fn decode(data: &[u8]) -> Result<Self> {
+        if data.starts_with(seal::MAGIC) {
+            return Self::decode_sealed(
+                data,
+                &seal::key().ok_or_else(|| anyhow!("sealed pack requires a keyed runtime"))?,
+            );
+        }
         parse(data, |pack, key, want, bytes| {
             let bytes = checked(&key, &want, bytes)?.to_vec();
             pack.assets.insert(key, bytes);
@@ -249,6 +271,12 @@ impl Pack {
     /// If `source` is not a whole pack, or an engine entry is corrupt.
     pub fn decode_in_place(source: &PackBytes) -> Result<Self> {
         let data = (**source).as_ref();
+        if data.starts_with(seal::MAGIC) {
+            return Self::decode_sealed_in_place(
+                source,
+                &seal::key().ok_or_else(|| anyhow!("sealed pack requires a keyed runtime"))?,
+            );
+        }
         let start = data.as_ptr() as usize;
         parse(data, |pack, key, want, bytes| {
             if key.starts_with(ENGINE_ENTRIES) {
@@ -260,6 +288,7 @@ impl Pack {
                 source: source.clone(),
                 at: bytes.as_ptr() as usize - start,
                 len: bytes.len(),
+                sealed: None,
                 hash: Some(want),
                 checked: std::sync::Arc::default(),
             };

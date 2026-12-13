@@ -32,6 +32,10 @@ pub struct ExportConfig {
     /// a script may compute a path this cannot see, and losing an asset is
     /// worse than shipping one.
     pub strip: bool,
+    /// Use the project key to seal the export pack.
+    pub seal: bool,
+    /// Project-relative path to the key file.
+    pub pack_key: String,
     /// Globs an export includes whatever else it decides, for the paths a
     /// script builds at run time.
     pub include: Vec<String>,
@@ -127,6 +131,8 @@ impl Default for ExportConfig {
         Self {
             output: String::new(),
             strip: false,
+            seal: false,
+            pack_key: "pack.key".into(),
             include: Vec::new(),
             tags: Vec::new(),
             image_recode: crate::recode::ImageMode::Webp,

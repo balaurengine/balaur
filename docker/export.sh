@@ -168,6 +168,19 @@ log "\$ balaur $*"
 cd "$WORK"
 balaur "$@" || fail "export failed"
 
+if [ "${BALAUR_CLOUD_PACK:-}" = prepare ]; then
+  case "$BALAUR_TARGET" in
+    web) [ -f "$OUT/game/game.bpak" ] || fail "missing prepared pack" ;;
+    ios) [ -f "$OUT/game/game.bpak" ] || fail "missing prepared iOS pack" ;;
+    android) [ -f "$OUT/game/assets/game.bpak" ] || fail "missing prepared Android pack" ;;
+    windows-*) [ -f "$OUT/game.exe" ] || fail "missing prepared executable" ;;
+    macos-universal) [ "$APP_BUNDLE" = 1 ] || [ -f "$OUT/game" ] || fail "missing prepared Mac game" ;;
+    linux-x64|linux-arm64) [ -f "$OUT/game" ] || fail "missing prepared game" ;;
+    *) fail "unsupported sealed target" ;;
+  esac
+  exit 0
+fi
+
 # A macOS bundle is one zip of the .app, with the entitlements the export
 # wrote beside it (if the game needs any) for the signer to apply and drop.
 if [ "$APP_BUNDLE" = 1 ]; then

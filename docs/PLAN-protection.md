@@ -80,7 +80,8 @@ In build order: cheapest and always on first, then the settings.
    - When packaging a sealed game, check the selected template's key
      fingerprint before writing output. Report a stock or mismatched template
      by name. Support per-target sealing and key overrides. Rotating a key
-     requires rebuilding the affected templates and export packs.
+     requires rebuilding these custom templates and export packs. For
+     stock templates see [Balaur Cloud](#balaur-cloud).
 4. **Names the host never looks up.** Measure first which names a shipped
    unit carries that `balaur_script_bs` never reads: private function keys
    in the export section and `fns`, private struct and field names. The
@@ -97,7 +98,131 @@ In build order: cheapest and always on first, then the settings.
    backtrace from a run log against them. Done: a panic in a stripped
    nightly's run log resolves to function names.
 
+## Balaur Cloud
+
+The release handoff covers Linux and Windows on x64 and ARM64, universal
+macOS, iOS devices, Android and web. Each target has full, 2d, 3d and
+bare templates. The simulator, threaded web editor and servers stay out.
+
+GitHub Actions builds each game template once per engine release.
+The same bytes serve plain exports and every project's sealed exports.
+Forge supplies the key when exporting a game. No game key reaches GitHub.
+Forge handles key insertion into stock templates.
+
+For local sealed exports, compile a matching runtime with
+`BALAUR_PACK_KEY` and pass it to `--runtime`. Keep the stock template
+rejection for local sealed bundles. Plain exports remain the default.
+
+### Stock runtime
+
+1. Keep the existing compiled provider in `balaur_core/build.rs` for custom
+   builds. For stock game templates, reserve three separate initialized
+   data regions per executable slice. Store a 64-byte mask, 64 masked
+   key bytes and a 32-byte SHA-256 fingerprint in different locations.
+   Reserve the existing text marker for locally compiled keyed runtimes.
+2. Runtime code reads the regions through compiled references. A fingerprint
+   matching the mask hash returns `None`. Otherwise reconstruct the key with XOR
+   and check its fingerprint before opening a sealed pack. Reject invalid
+   data. Test that optimized code reads the final bytes after linking.
+3. Find each region by the random bytes generated for that job.
+   Reject missing or duplicate matches in the final file. Track layout changes through stripping, universal assembly and
+   Wasm processing. Verify distinct, non-overlapping regions in each final
+   binary, including both macOS slices, every Android `libmain.so`, the
+   iOS executable and the web module. Block sealing for unsupported layouts.
+4. Ship no offset table, slot locator, discovery command or patcher in
+   Balaur. Exclude layout symbols from public debug files. The engine
+   needs memory references for playback, never the build's file offsets.
+
+### Private release handoff
+
+Use synthetic offsets and dummy credentials in public contract fixtures.
+Both repositories use this interface.
+
+- Send `POST /api/v1/forge/runtimes` over HTTPS with bearer authentication.
+  The body is `application/octet-stream`. Prefix the encrypted envelope
+  with its four-byte big-endian length. Append the runtime bytes and
+  then the matching Steam library or web template archive.
+- Each template job signs the JSON with Ed25519. Encrypt the signature
+  and JSON with a fresh X25519 exchange and AES-256-GCM. The envelope
+  carries the ephemeral public key, nonce, ciphertext and tag.
+- Schema 1 binds `build_id`, `commit`, `target`, `variant`, runtime `size`
+  and `sha256`, and the companion hash in `steam` or `archive`.
+  Each entry in `slots` gives the role, file offset, length and SHA-256
+  of the original bytes. Offsets refer to the final executable or Wasm.
+- Schema 2 uses the same identity fields. For macOS, the runtime is
+  the universal binary. For iOS and Android it is the release archive.
+  Each entry in `parts` binds a slice or library by size, SHA-256 and
+  three offsets relative to that image. Android covers arm64-v8a,
+  armeabi-v7a, x86 and x86_64. The game can select a subset.
+- Expect 201 on first upload, 200 on identical retry and 409 for conflicting
+  metadata for the same checksum list, target and variant. Retrying
+  encryption changes the envelope but preserves the signed metadata.
+- Forge groups uploads by build id and the SHA-256 of `SHA256SUMS`.
+  Only a complete set of 32 templates becomes active. A replacement for
+  the same version gets its own cache directory. Queued builds keep
+  their original set.
+
+In `.github/workflows/build.yml`, create the signed, encrypted envelope
+in each trusted template job before discarding its build data. Use the same
+build id calculation as `scripts/release.sh`. Keep raw offsets, maps and
+unstripped intermediates out of logs, caches, artifacts and release files.
+
+Pass only the encrypted envelope between jobs, outside the `balaur-*`
+release glob. After `released=true`, match its template against the final
+release hashes and upload the pair. Keep `BALAUR_RUNTIME_UPLOAD_TOKEN` in
+GitHub Actions secrets, scoped to this upload step. Pull requests get no
+production credentials. Retain the encrypted envelope for bounded retries.
+A public download alone cannot restore a lost private manifest through
+this workflow.
+
+### Export in stages
+
+1. In `docker/export.sh` and `balaur_export`, keep Off on the plain path.
+   Fail on a conflicting explicit request to seal. For Cloud sealing,
+   prepare the pack and native side files in the source sandbox. Resolve
+   the runtime variant and describe the expected outputs. Skip key lookup
+   and generation. No offset map or game key enters this sandbox.
+2. Expose pack sealing separately from runtime preparation. Reuse
+   AES-256-SIV in `seal-pack` for the index, assets and web tail.
+   The private Forge worker calls this code and patches a runtime copy.
+   Only Forge interprets the private manifest or writes the key regions.
+3. Assemble the verified pair with expected side files before compression,
+   checksums and signing. Pass no key or manifest to assembly. Discard
+   staging on failure. Never substitute a plain pack.
+
+### Acceptance
+
+- Prove the flow on `linux-x64` first. Run two games with different keys
+  from one template with downloads and compilation disabled. Boot plain
+  and sealed outputs. Swapping packs must fail before reading scenes.
+- Repeat a fixed input and key. Pack bytes match, masked bytes differ
+  and the stock template hash stays fixed. Reject stale hashes, wrong
+  architectures, truncated or overlapping regions and already filled slots.
+- Check that release downloads and public CI outputs omit readable maps.
+  Test local sealing with a compiled key. A stock runtime must reject
+  that sealed pack and continue to boot plain games.
+- Gate each remaining target on packaged boot tests. Check both macOS
+  slices and signatures, Windows and Linux executables, iOS on device,
+  Android APK and AAB per ABI, and browser startup and deferred reads.
+  Keep the existing compiled-key and plain fixtures in CI.
+- Document both workflows in [Sealed packs](manual/sealed-packs.md) before
+  rollout. Comparing the public template with a shipped game can reveal
+  the regions. Anyone who obtains both halves can recover the key. Private
+  offsets and fresh masks provide no cryptographic protection.
+
+## Exporting with a project key
+
+See [Sealed packs](manual/sealed-packs.md) for key setup, runtime builds,
+and the protection limits. Rust games that embed the engine can supply the key
+through `Pack::decode_sealed` or `Pack::decode_sealed_in_place`.
+
 ## Release checks
+
+The RFC vector, pack corruption tests and exporter integration test pass.
+Keyed macOS exports of `angrynerds` and `interface` passed
+`codesign --verify --deep` and ran five headless frames each. The web
+runtime and browser export code compile for wasm32.
+
 
 - Boot the existing plain fixtures and both example games in plain and sealed
   form. A keyed template opens its own sealed export. Missing and wrong keys
@@ -111,6 +236,17 @@ In build order: cheapest and always on first, then the settings.
   web warning and macOS signing with `codesign --verify --deep`.
 - Benchmark zstd before encryption on the startup block and individual assets.
   Keep compression a separate decision based on download size and read cost.
+
+## Native codec measurements
+
+Apple Silicon development build, median of 31 in-memory reads. The plain
+column verifies SHA-256 on first asset read. Index time excludes game boot.
+The benchmark used the existing plain example exports as input to sealing.
+
+| Example | Plain bytes | Sealed bytes | Plain index | Sealed index | Plain largest asset | Sealed largest asset |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `angrynerds` | 161,688 | 161,717 | 94 µs | 783 µs | | |
+| `interface` | 1,810,700 | 1,810,569 | 115 µs | 1,161 µs | 319 µs | 2,475 µs |
 
 ## Protection limits
 

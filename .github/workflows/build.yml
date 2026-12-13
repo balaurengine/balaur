@@ -94,6 +94,11 @@ jobs:
       - uses: actions/checkout@v7
       # The same action a game's own repository calls to build a custom
       # engine, so one that stopped working would fail this build first.
+      - if: vars.FORGE_RUNTIME_URL != '' && (github.event_name == 'release' || (github.event_name == 'push' && github.ref == 'refs/heads/main'))
+        shell: bash
+        run: |
+          set -eu
+          bash scripts/cloud_layout.sh
       - uses: ./.github/actions/build-engine
         with:
           target: ${{ matrix.target }}
@@ -102,6 +107,19 @@ jobs:
           build-deps: ${{ matrix.container && 'false' || 'true' }}
           # A gigabyte each, forty of them: cached, they evict the test caches.
           cache: "false"
+      - if: vars.FORGE_RUNTIME_URL != '' && (github.event_name == 'release' || (github.event_name == 'push' && github.ref == 'refs/heads/main'))
+        env:
+          RUNTIME_SIGNING_KEY: ${{ secrets.RUNTIME_SIGNING_KEY }}
+          FORGE_PUBLIC_KEY: ${{ vars.FORGE_PUBLIC_KEY }}
+        shell: bash
+        run: |
+          "$RUNTIME_PYTHON" scripts/cloud_template.py prepare ${{ matrix.target }} full
+      - if: vars.FORGE_RUNTIME_URL != '' && (github.event_name == 'release' || (github.event_name == 'push' && github.ref == 'refs/heads/main'))
+        uses: actions/upload-artifact@v7
+        with:
+          name: envelope-${{ matrix.target }}-full
+          path: "*.enc"
+          if-no-files-found: error
 
   # Runtimes for the non-desktop platforms, packaged as the shape
   # each OS starts (scripts/package_runtime.sh). Web is wasm-bindgen on
@@ -176,6 +194,10 @@ jobs:
       - uses: actions/checkout@v7
       # The action carries the NDK and wasm-bindgen setup each platform needs,
       # so a game building its own template gets the same toolchain this does.
+      - if: vars.FORGE_RUNTIME_URL != '' && (github.event_name == 'release' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && matrix.platform != 'ios-sim' && matrix.variant != 'editor' && matrix.variant != 'threads'
+        shell: bash
+        run: |
+          bash scripts/cloud_layout.sh
       - uses: ./.github/actions/build-engine
         with:
           platform: ${{ matrix.platform }}
@@ -184,6 +206,19 @@ jobs:
           threads: ${{ matrix.threads }}
           # A gigabyte each, forty of them: cached, they evict the test caches.
           cache: "false"
+      - if: vars.FORGE_RUNTIME_URL != '' && (github.event_name == 'release' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && matrix.platform != 'ios-sim' && matrix.variant != 'editor' && matrix.variant != 'threads'
+        env:
+          RUNTIME_SIGNING_KEY: ${{ secrets.RUNTIME_SIGNING_KEY }}
+          FORGE_PUBLIC_KEY: ${{ vars.FORGE_PUBLIC_KEY }}
+        shell: bash
+        run: |
+          "$RUNTIME_PYTHON" scripts/cloud_template.py prepare ${{ matrix.platform }} ${{ matrix.variant || 'full' }}
+      - if: vars.FORGE_RUNTIME_URL != '' && (github.event_name == 'release' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && matrix.platform != 'ios-sim' && matrix.variant != 'editor' && matrix.variant != 'threads'
+        uses: actions/upload-artifact@v7
+        with:
+          name: envelope-${{ matrix.platform }}-${{ matrix.variant || 'full' }}
+          path: "*.enc"
+          if-no-files-found: error
 
   # A game template per desktop and variant: one physics world, neither, or a
   # headless server. Each exports an example with this run's editor and plays it.
@@ -224,6 +259,11 @@ jobs:
       - uses: ./.github/actions/unpack-editor
         with:
           target: ${{ matrix.desktop.target }}
+      - if: vars.FORGE_RUNTIME_URL != '' && (github.event_name == 'release' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && matrix.variant != 'server'
+        shell: bash
+        run: |
+          set -eu
+          bash scripts/cloud_layout.sh
       - uses: ./.github/actions/build-engine
         with:
           target: ${{ matrix.desktop.target }}
@@ -231,6 +271,19 @@ jobs:
           build-deps: ${{ matrix.desktop.container && 'false' || 'true' }}
           # A gigabyte each, forty of them: cached, they evict the test caches.
           cache: "false"
+      - if: vars.FORGE_RUNTIME_URL != '' && (github.event_name == 'release' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && matrix.variant != 'server'
+        env:
+          RUNTIME_SIGNING_KEY: ${{ secrets.RUNTIME_SIGNING_KEY }}
+          FORGE_PUBLIC_KEY: ${{ vars.FORGE_PUBLIC_KEY }}
+        shell: bash
+        run: |
+          "$RUNTIME_PYTHON" scripts/cloud_template.py prepare ${{ matrix.desktop.target }} ${{ matrix.variant }}
+      - if: vars.FORGE_RUNTIME_URL != '' && (github.event_name == 'release' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && matrix.variant != 'server'
+        uses: actions/upload-artifact@v7
+        with:
+          name: envelope-${{ matrix.desktop.target }}-${{ matrix.variant }}
+          path: "*.enc"
+          if-no-files-found: error
 
   # Exports a game with each template and checks the result is what the OS
   # installs or a host serves — the half a template build cannot check.
@@ -460,3 +513,26 @@ jobs:
       # Nothing tells the site. balaurengine.org is served by Forge, whose image
       # build fetches this release's balaur-play.tar.gz (`mix forge.site.play`),
       # so a deploy there picks up the newest nightly by itself.
+
+  upload-runtimes:
+    needs: release
+    if: vars.FORGE_RUNTIME_URL != '' && needs.release.outputs.released == 'true' && (github.event_name == 'release' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: envelope-*
+          path: envelopes
+          merge-multiple: true
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: balaur-*
+          path: dist
+          merge-multiple: true
+      - run: python3 scripts/cloud_template.py upload
+        env:
+          FORGE_RUNTIME_URL: ${{ vars.FORGE_RUNTIME_URL }}
+          BALAUR_RUNTIME_UPLOAD_TOKEN: ${{ secrets.BALAUR_RUNTIME_UPLOAD_TOKEN }}

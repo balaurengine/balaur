@@ -634,3 +634,19 @@ impl BsHost {
         }
     }
 }
+
+/// Drop what a shipped unit never reads: function names, unless a debug or
+/// profiled build asks for them, and field docs.
+pub(super) fn strip_for_pack(unit: &mut Compiled) {
+    let meta = Arc::make_mut(&mut unit.meta);
+    if !meta.debug && !meta.profiled {
+        meta.func_names.clear();
+    }
+    for fields in &mut meta.public_fields {
+        if fields.1.iter().any(|(_, doc)| !doc.is_empty()) {
+            for (_, doc) in &mut Arc::make_mut(fields).1 {
+                doc.clear();
+            }
+        }
+    }
+}

@@ -9,6 +9,19 @@ use crate::Pack;
 use crate::engine::Engine;
 use crate::vocabulary::keys;
 
+pub const SEALED_TAIL_HASH: &str = ".balaur/tail.sha256";
+
+pub fn decode(bytes: &[u8], expected: Option<&[u8]>) -> anyhow::Result<Pack> {
+    if let Some(expected) = expected {
+        anyhow::ensure!(
+            bytes.starts_with(crate::pack::seal::MAGIC)
+                && crate::pack::content_hash(bytes).as_bytes() == expected,
+            "sealed export tail does not match head"
+        );
+    }
+    Pack::decode(bytes)
+}
+
 /// Where a head names its tail: the tail's file, beside the head, and the
 /// scenes that wait for it.
 pub const TAIL: &str = ".balaur/tail.toml";

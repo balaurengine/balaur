@@ -159,6 +159,18 @@ pub fn build_pack_for(
     browser: bool,
     variants: Option<&balaur_project::packing::Variants>,
 ) -> Result<Pack> {
+    build_pack_excluding(project_root, keep_sources, extra, browser, variants, &[])
+}
+
+/// Build a pack with additional canonical paths excluded before collection.
+pub fn build_pack_excluding(
+    project_root: &std::path::Path,
+    keep_sources: bool,
+    extra: ExtraPlugins<'_>,
+    browser: bool,
+    variants: Option<&balaur_project::packing::Variants>,
+    excluded: &[std::path::PathBuf],
+) -> Result<Pack> {
     with_host(project_root, extra, |engine, host| {
         #[cfg(feature = "bs-backend")]
         host.compile_for_browser(browser);
@@ -175,6 +187,13 @@ pub fn build_pack_for(
             );
         }
         let plugin = |rel: &str| {
+            if !excluded.is_empty()
+                && excluded.contains(
+                    &balaur_core::files::default_backend().canonicalize(&project_root.join(rel)),
+                )
+            {
+                return true;
+            }
             let judged = file_api::editors_script(engine, std::path::Path::new(rel));
             judged == Some(file_api::EditorsScript::Plugin)
         };

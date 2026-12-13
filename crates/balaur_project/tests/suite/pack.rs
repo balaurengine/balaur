@@ -598,3 +598,21 @@ fn a_target_s_ignore_leaves_a_folder_out_of_that_target_s_export_alone() {
     let desktop = exported_for(dir.path(), "linux-x64").unwrap();
     assert!(desktop.assets.contains_key("packs/words/index.json"));
 }
+
+#[test]
+fn release_export_removes_comments_and_preserves_quoted_hashes() {
+    let dir = project();
+    let path = dir.path().join("colors.toml");
+    let source = "# inspector note\ncolor = '#33bbff' # inline note\n";
+    std::fs::write(&path, source).unwrap();
+    let pack = balaur_project::packing::build(dir.path(), &Reversing).unwrap();
+    let text = &pack.scenes["colors.toml"];
+    assert_eq!(
+        text.parse::<toml::Table>().unwrap()["color"].as_str(),
+        Some("#33bbff")
+    );
+    assert!(!text.contains("note"));
+    let pack = balaur_project::packing::build_with(dir.path(), &Reversing, true, &|_| false, None)
+        .unwrap();
+    assert_eq!(pack.scenes["colors.toml"], source);
+}

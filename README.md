@@ -52,6 +52,8 @@ cargo build --release -p balaur_cli                           # the runtime a ga
 cargo run -p balaur_cli -- export my-game --runtime target/release/balaur
 ```
 
+See [Sealed packs](docs/manual/sealed-packs.md) to encrypt a shipped export.
+
 Hot reload: run `cargo run -p balaur_cli -- run examples/hello --headless --watch` and edit
 `examples/hello/scripts/spinner.bs` while it goes.
 

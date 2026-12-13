@@ -351,3 +351,17 @@ itself on each run, into a copy in `/work`, since the root is read-only.
 `balaur-steamcmd` starts it that way, and CI starts it in each
 architecture's image, on a runner of that architecture, with an anonymous
 login.
+
+### Sealed Cloud exports
+
+Forge sets `BALAUR_CLOUD_PACK=off` for plain builds. A project that
+explicitly requests sealing then fails until its owner chooses a key.
+Leaving the variable unset preserves local export settings.
+
+With `BALAUR_CLOUD_PACK=prepare`, the exporter leaves a **plaintext
+intermediate** in the isolated output directory. Never publish that
+directory. Forge checks the runtime, seals the pack in a fresh container
+and patches a private runtime copy. The assembly container receives neither
+the key environment nor the project checkout. It applies Windows icons,
+refreshes ad hoc Mac signatures or builds the requested IPA, APK or AAB
+before the signing worker runs.

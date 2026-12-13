@@ -235,7 +235,11 @@ async fn run(project: &Path, target: &str, runtimes: &str) -> Result<String> {
     let (name, bytes) = match target {
         words::targets::PACK => {
             let pack = build(project)?;
-            (format!("{}.bpak", name_of(project)), pack.encode())
+            let key = balaur_export::seal::project_key(project, None)?;
+            (
+                format!("{}.bpak", name_of(project)),
+                balaur_export::seal::encode(&pack, key.as_ref())?,
+            )
         }
         words::targets::WEB => bundle(project, runtimes).await?,
         other => {
@@ -277,7 +281,7 @@ fn build_for_web(project: &Path) -> Result<balaur::Pack> {
 /// runtime `[export] runtime` names, zipped as one directory to drop on a
 /// static host.
 async fn bundle(project: &Path, runtimes: &str) -> Result<(String, Vec<u8>)> {
-    let pack = build_for_web(project)?;
+    let mut pack = build_for_web(project)?;
     let runtime = balaur_export::runtime_of(
         project,
         words::targets::WEB,
@@ -294,12 +298,21 @@ async fn bundle(project: &Path, runtimes: &str) -> Result<(String, Vec<u8>)> {
     let module = crate::web::fetch_bytes(&beside(&served, "balaur_bg.wasm"))
         .await
         .map_err(|why| anyhow!("fetching the web module: {}", described(&why)))?;
+    let key = balaur_export::seal::project_key(project, Some(words::targets::WEB))?;
+    if let Some(key) = &key {
+        balaur_export::seal::check_template(&module, key, &runtime)?;
+    }
+    let config = balaur_export::seal::web_config(project)?;
+    let (head, tail) = balaur_export::seal::web_pieces(&mut pack, &config.later, key.as_ref())?;
     let mut files = vec![
         ("index.html".to_string(), shell.into_bytes()),
-        (BUNDLED_PACK.to_string(), pack.encode()),
+        (BUNDLED_PACK.to_string(), head),
         ("balaur.js".to_string(), glue),
         ("balaur_bg.wasm".to_string(), module),
     ];
+    if let Some(tail) = tail {
+        files.push((balaur::standalone::BUNDLED_TAIL.into(), tail));
+    }
     files.extend(icons);
     Ok((format!("{name}-web.zip"), zip(&files)?))
 }

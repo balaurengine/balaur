@@ -20,6 +20,8 @@ use export_cmd::export_game;
 mod api_dump;
 #[cfg(not(target_arch = "wasm32"))]
 mod image_tools;
+#[cfg(not(target_arch = "wasm32"))]
+mod pack_cmd;
 // The editor's Export sheet, over the same library the command line drives.
 #[cfg(all(not(target_family = "wasm"), feature = "compile"))]
 mod check;
@@ -72,6 +74,16 @@ struct Cli {
 #[derive(Subcommand)]
 #[command(defer = true)]
 enum Command {
+    /// Seal a prepared pack using BALAUR_PACK_KEY.
+    #[command(hide = true)]
+    SealPack { input: PathBuf, output: PathBuf },
+    #[cfg(feature = "editor")]
+    #[command(hide = true)]
+    FinishPrepared {
+        kind: String,
+        input: PathBuf,
+        output: PathBuf,
+    },
     /// Create a new project directory with a starter scene and script.
     New {
         path: PathBuf,
@@ -560,6 +572,13 @@ fn dispatch(command: Command) -> Result<()> {
             entries_at,
         } => replay_session(&file, verify, entries_at),
         Command::Edit(opts) => edit_project(&opts),
+        #[cfg(feature = "editor")]
+        Command::FinishPrepared {
+            kind,
+            input,
+            output,
+        } => balaur_export::finish_prepared(&kind, &input, &output),
+        Command::SealPack { input, output } => pack_cmd::seal(&input, &output),
         Command::Export(args) => export_game(&args),
         #[cfg(feature = "compile")]
         Command::Check {
@@ -589,40 +608,8 @@ fn dispatch(command: Command) -> Result<()> {
             anyhow::bail!("this build has no script compiler: build with the `compile` feature")
         }
         Command::Update(opts) => update::run(&opts),
-        Command::Play { pack, frames } => play_pack(&pack, frames),
+        Command::Play { pack, frames } => pack_cmd::play(&pack, frames),
     }
-}
-
-/// `balaur play`: an export pack, windowed, or headless for a frame budget.
-#[cfg(not(target_arch = "wasm32"))]
-fn play_pack(pack: &Path, frames: Option<u64>) -> Result<()> {
-    let head = Pack::decode_in_place(&balaur::standalone::map_pack(pack)?)?;
-    // A pack in pieces has its tail beside it, on hand from the first frame.
-    if let Some(tail) = balaur::pack_tail::Tail::of(&head) {
-        let path = pack.with_file_name(&tail.file);
-        let bytes = std::fs::read(&path).with_context(|| format!("reading {}", path.display()))?;
-        balaur::pack_tail::deliver(Pack::decode(&bytes)?);
-    }
-    let mut config = AppConfig::packed(head);
-    // Beside the pack: this executable is the CLI, not the game.
-    config.extensions = Some(pack.with_file_name(balaur::standalone::EXTENSIONS_DIR));
-    let mut app = balaur::standard_app(config)?;
-    balaur::seed_device(&app);
-    // A frame budget plays with no window, so it opens no sound device.
-    if frames.is_some() {
-        without_sound_device(&app);
-    }
-    app.load_project()?;
-    if let Some(frames) = frames {
-        for _ in 0..frames {
-            app.tick(balaur::fixed_dt());
-        }
-        return Ok(());
-    }
-    let title = app
-        .manifest()
-        .map_or_else(|| words::general::BALAUR.to_string(), |m| m.name.clone());
-    balaur::run(app, &title)
 }
 
 /// A frame budget as a quit-after-N system, so it works the same in every

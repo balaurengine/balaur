@@ -55662,6 +55662,26 @@
     },
     {
       "host": false,
+      "path": "export/seal",
+      "scope": "project",
+      "spec": {
+        "default": false,
+        "help": "Encrypt the export pack for a runtime built with the project key. A player running the game can recover decrypted assets.",
+        "type": "bool"
+      }
+    },
+    {
+      "host": false,
+      "path": "export/pack_key",
+      "scope": "project",
+      "spec": {
+        "default": "pack.key",
+        "help": "Project-relative key file for sealed exports. BALAUR_PACK_KEY takes precedence.",
+        "type": "string"
+      }
+    },
+    {
+      "host": false,
       "path": "export/strip",
       "scope": "project",
       "spec": {
