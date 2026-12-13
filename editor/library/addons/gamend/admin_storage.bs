@@ -71,7 +71,7 @@ pub async fn usage(options: any) -> any {
 
 /// Upload or overwrite an object at any key (admin)
 /// `PUT /api/v1/admin/storage/object`
-pub async fn upload_storage_object(bytes: [int], content_type: str, options: any) -> any {
+pub async fn upload_storage_object(bytes: bytes, content_type: str, options: any) -> any {
     if !core::given(options, "key") {
         return core::missing("gamend::admin_storage::upload_storage_object", "key");
     }

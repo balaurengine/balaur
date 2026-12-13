@@ -154,6 +154,11 @@ pub(crate) mod words {
 
     pub(crate) mod functions {
         pub(crate) const CLEAR: &str = "clear";
+        pub(crate) const DATE: &str = "date";
+        pub(crate) const UTC_DATE: &str = "utc_date";
+        pub(crate) const FROM_DATE: &str = "from_date";
+        pub(crate) const ISO: &str = "iso";
+        pub(crate) const FROM_ISO: &str = "from_iso";
         pub(crate) const DEVICE_ID: &str = "device_id";
         pub(crate) const DIRECTORY: &str = "directory";
         pub(crate) const ELAPSED: &str = "elapsed";
@@ -190,6 +195,10 @@ pub(crate) mod words {
         pub(crate) const REPEAT: &str = "repeat";
         pub(crate) const REPEAT_ASYNC: &str = "repeat_async";
         pub(crate) const WRITE_ASYNC: &str = "write_async";
+        pub(crate) const READ_BYTES: &str = "read_bytes";
+        pub(crate) const READ_BYTES_ASYNC: &str = "read_bytes_async";
+        pub(crate) const WRITE_BYTES: &str = "write_bytes";
+        pub(crate) const WRITE_BYTES_ASYNC: &str = "write_bytes_async";
         pub(crate) const COPY: &str = "copy";
         pub(crate) const COPY_ASYNC: &str = "copy_async";
         pub(crate) const LIST_ASYNC: &str = "list_async";
@@ -252,6 +261,8 @@ pub(crate) mod keys {
     pub(crate) const BUILD: &str = "build";
     /// `fs.write`'s option for a cache's file, written unsynced.
     pub(crate) const CACHED: &str = "cached";
+    /// `fs.write`'s option to add to the end of a file.
+    pub(crate) const APPEND: &str = "append";
     /// An `assets.types` entry's name, and whether a schema describes it.
     pub(crate) const NAME: &str = "name";
     pub(crate) const OVERLAY: &str = "overlay";
@@ -316,4 +327,15 @@ pub(crate) mod keys {
     pub(crate) const VARIANTS: &str = "variants";
     pub(crate) const FILE: &str = "file";
     pub(crate) const WAITS: &str = "waits";
+    /// A `time::Date`'s fields.
+    pub(crate) mod date {
+        pub(crate) const YEAR: &str = "year";
+        pub(crate) const MONTH: &str = "month";
+        pub(crate) const DAY: &str = "day";
+        pub(crate) const WEEKDAY: &str = "weekday";
+        pub(crate) const HOUR: &str = "hour";
+        pub(crate) const MINUTE: &str = "minute";
+        pub(crate) const SECOND: &str = "second";
+        pub(crate) const OFFSET: &str = "offset";
+    }
 }

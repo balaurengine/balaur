@@ -47,6 +47,9 @@ fn sizes(eng: &crate::Engine) -> std::rc::Rc<std::cell::RefCell<Sizes>> {
 /// get at it. Setting a sprite property re-sizes the quad, so this is asked
 /// once a frame for every sprite an animation drives.
 pub(crate) fn size_of(eng: &crate::Engine, reference: &str) -> Result<(u32, u32)> {
+    if balaur_asset::pictures::is_picture(reference) {
+        return picture_size(eng, reference);
+    }
     let cache = sizes(eng);
     if let Some(size) = cache.borrow().drawn.get(reference) {
         return Ok(*size);
@@ -60,6 +63,15 @@ pub(crate) fn size_of(eng: &crate::Engine, reference: &str) -> Result<(u32, u32)
     };
     cache.borrow_mut().drawn.insert(reference.to_string(), size);
     Ok(size)
+}
+
+/// A picture `image::decode` made, measured as it is held.
+fn picture_size(eng: &crate::Engine, name: &str) -> Result<(u32, u32)> {
+    balaur_asset::pictures::store(eng)
+        .borrow_mut()
+        .get(name)
+        .map(|pixels| pixels.dimensions())
+        .ok_or_else(|| anyhow!("no picture is named {name}: it was freed, or never made"))
 }
 
 /// How many of a texture's pixels make a world unit when the node says
@@ -79,6 +91,9 @@ pub(crate) fn pixels_per_unit(eng: &crate::Engine, reference: &str) -> f32 {
 /// `reference` is anything a texture property takes: an image path, a
 /// `texture` asset or an inline one.
 pub(crate) fn shipped_size_of(eng: &crate::Engine, reference: &str) -> Result<(u32, u32)> {
+    if balaur_asset::pictures::is_picture(reference) {
+        return picture_size(eng, reference);
+    }
     let cache = sizes(eng);
     if let Some(size) = cache.borrow().shipped.get(reference) {
         return Ok(*size);
@@ -240,6 +255,9 @@ mod windowed {
         premultiply: bool,
         on_surface: bool,
     ) -> Option<Arc<Texture>> {
+        if balaur_asset::pictures::is_picture(reference) {
+            return crate::picture_texture::uploaded(eng, reference, on_surface);
+        }
         let plan = planned(eng, reference, premultiply, on_surface, SAY)?;
         if let Some(cached) = TextureManager::get_global_manager(|tm| tm.get(&plan.name)) {
             return Some(cached);
@@ -316,7 +334,7 @@ mod windowed {
         on_surface: bool,
         say: bool,
     ) -> Option<Planned> {
-        if reference.is_empty() {
+        if reference.is_empty() || balaur_asset::pictures::is_picture(reference) {
             return None;
         }
         let files = eng.resource::<balaur_core::project::ProjectFiles>();
@@ -445,6 +463,7 @@ mod windowed {
     /// rather than make one long. A picture that does not read or decode is
     /// left for the draw that names it to report.
     pub(crate) fn settle_preloads(eng: &Engine) {
+        crate::picture_texture::sweep(eng);
         let Some(preloads) = eng.try_resource::<Preloads>() else {
             return;
         };

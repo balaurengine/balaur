@@ -18,7 +18,7 @@ use core;
 
 /// Upload a file's bytes to an upload ticket (local storage)
 /// `PUT /api/v1/storage/upload`
-pub async fn upload(bytes: [int], content_type: str, options: any) -> any {
+pub async fn upload(bytes: bytes, content_type: str, options: any) -> any {
     if !core::given(options, "token") {
         return core::missing("gamend::storage::upload", "token");
     }

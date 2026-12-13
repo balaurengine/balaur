@@ -102,8 +102,13 @@ pub(crate) fn document_engine(m: &mut balaur_script::Module<Engine>) {
 
 pub(crate) fn document_time(m: &mut balaur_script::Module<Engine>) {
     m.module_doc(
-        "The clock: the game's own seconds and frames, how fast they run, and the wall clock with the player's time zone.",
+        "The clock: the game's own seconds and frames, how fast they run, the wall clock with the player's time zone, and calendar dates.",
     );
+    m.records(&[(
+        "Date",
+        "{ year: int, month: int, day: int, weekday: int, hour: int, minute: int, second: int, offset: int }",
+        "A moment on a calendar: `month` from 1, `weekday` from 1 for Monday to 7 for Sunday, and `offset` the seconds its zone is east of UTC.",
+    )]);
     m.describe(&[
         (words::functions::ELAPSED, &[], "() -> float", "Seconds of engine time since the app started, accumulated as a float."),
         ("delta", &[], "() -> float", "Seconds the frame in progress covers, the same number a system is handed."),
@@ -113,6 +118,11 @@ pub(crate) fn document_time(m: &mut balaur_script::Module<Engine>) {
         (words::functions::SCALE, &[], "() -> float", "What time is being multiplied by; 1.0 is real time."),
         ("unix_time", &[], "() -> float", "The wall clock at the top of this tick, in seconds since 1970. Read once per frame and recorded, so a replay sees the time the recording saw. A tool's own script, on a node outside the subtree `debugger::set_scope` names, reads the machine's clock, which a replay does not feed."),
         ("utc_offset", &[], "(at: float) -> int", "How far the player's time zone is from UTC at `at` (seconds since 1970), in seconds east, daylight saving included: `unix_time() + utc_offset(t)` is what their clock says of `t`. 0 where the platform says nothing. Read from the system, never recorded."),
+        (words::functions::DATE, &[], "(at: float) -> Date", "The date and time `at` (seconds since 1970) falls on in the player's zone, daylight saving included, as `utc_offset(at)` puts it."),
+        (words::functions::UTC_DATE, &[], "(at: float) -> Date", "The date and time `at` (seconds since 1970) falls on in UTC, its `offset` 0."),
+        (words::functions::FROM_DATE, &[], "(date: Date) -> float", "The seconds since 1970 of `date` in the zone its `offset` names; `weekday` is not read. A month or a day past its end rolls over, so `month + 1` with `day` 1 is the next month's first."),
+        (words::functions::ISO, &[], "(at: float) -> string", "`at` (seconds since 1970) as an ISO 8601 time in UTC, to the second: `2026-12-13T14:42:32Z`."),
+        (words::functions::FROM_ISO, &[], "(text: string) -> float?", "The seconds since 1970 of an ISO 8601 date (`2026-12-13`) or date and time, with a fraction and a zone if it has them; a time without a zone is UTC. Nil for anything else."),
         (crate::facts::TIME_ZONE, &[], "() -> string?", "The player's time zone by its IANA name, as `Europe/Madrid`: what a server that keeps a zone by name is sent. macOS's and iOS's system zone, Android's setting, Windows' zone as CLDR names it, a Linux's `TZ` or `/etc/localtime`, a page's `Intl` zone. Nil where the platform names none. Read from the system on each call, never recorded, and no hook says it changed: read it when it is needed. A test names it in the file `BALAUR_STAND_INS` names, `\"time.time_zone\": \"Europe/Madrid\"`."),
     ]);
 }
@@ -335,8 +345,8 @@ pub(crate) fn document_fs(m: &mut balaur_script::Module<Engine>) {
         ),
         (
             "WriteOptions",
-            "{ cached: bool? }",
-            "`cached` writes a file a cache keeps, which checks what it reads: whole, but unsynced, so a power cut may cost it, where a synced write waits for the disk, ten milliseconds on a Mac against a fifth of one.",
+            "{ cached: bool?, append: bool? }",
+            "`cached` writes a file a cache keeps, which checks what it reads: whole, but unsynced, so a power cut may cost it, where a synced write waits for the disk, ten milliseconds on a Mac against a fifth of one. `append` adds to the end of the file where it stands, making it when it is not there; a crash mid-write may cut the addition short, and `cached` then changes nothing.",
         ),
     ]);
     m.describe(&[
@@ -344,13 +354,17 @@ pub(crate) fn document_fs(m: &mut balaur_script::Module<Engine>) {
         (words::functions::READ_ASYNC, &[], "(path: string) -> int", "`read` on a worker where the files are the disk, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`. A file a pack holds is read in the call, from memory."),
         (words::functions::WRITE, &[], "(path: string, text: string, opts: WriteOptions?)", "Write text to a project-relative file, creating the directory it goes in. The text lands in a file of this write's own beside it, synced, then renamed over it and its folder synced, so a crash, a power cut or a second writer mid-write keeps the old file whole; `cached` skips both syncs."),
         (words::functions::WRITE_ASYNC, &[], "(path: string, text: string, opts: WriteOptions?) -> int", "`write` on a worker where the files are the disk, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`. The token answers nil once the file is whole, or `{ kind: \"error\", error }`."),
+        (words::functions::READ_BYTES, &[], "(path: string) -> bytes?", "A whole file's bytes as they are, found as `read` finds it; nil when it cannot be read."),
+        (words::functions::READ_BYTES_ASYNC, &[], "(path: string) -> int", "`read_bytes` on a worker where the files are the disk, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`. A file a pack holds is read in the call, from memory."),
+        (words::functions::WRITE_BYTES, &[], "(path: string, data: bytes, opts: WriteOptions?)", "Write bytes to a project-relative file as `write` writes text: the directory made, the file whole after a crash."),
+        (words::functions::WRITE_BYTES_ASYNC, &[], "(path: string, data: bytes, opts: WriteOptions?) -> int", "`write_bytes` on a worker where the files are the disk, and `task::wait` on the token answers it on the first tick after it is done. The token answers nil once the file is whole, or `{ kind: \"error\", error }`."),
         (words::functions::EXISTS, &[], "(path: string) -> bool", "Whether a project-relative path has anything at it, file or directory."),
         (words::datatypes::LIST, &[], "(path: string) -> [Entry]", "A directory's entries as `{ name, is_dir }`, sorted, dotfiles skipped; empty for a directory that is not there."),
         (words::functions::LIST_ASYNC, &[], "(path: string) -> int", "`list` on a worker where the files are the disk, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`."),
         (words::functions::REMOVE, &[], "(path: string) -> bool", "Delete a project-relative file, or a directory and everything under it; false when there was nothing there."),
         ("create_directory", &[], "(path: string)", "Create a project-relative directory and every parent it needs."),
         (words::functions::RENAME, &[], "(from: string, to: string)", "Move a project-relative file or directory, creating the destination's parent first."),
-        (words::functions::COPY, &[], "(from: string, to: string)", "Copy a file byte for byte, creating the destination's parent first. What `read` and `write` cannot do for an image or a model."),
+        (words::functions::COPY, &[], "(from: string, to: string)", "Copy a file byte for byte, creating the destination's parent first."),
         (words::functions::COPY_ASYNC, &[], "(from: string, to: string) -> int", "`copy` on a worker where the files are the disk, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`. The token answers nil once it is copied, or `{ kind: \"error\", error }`."),
         ("modified_time", &[], "(path: string) -> float?", "When a file last changed, in seconds since the Unix epoch; nil for one that is not there."),
         ("size", &[], "(path: string) -> int?", "How many bytes a file holds, as a cache's \"free up space\" counts them; nil for one that is not there and for a directory."),

@@ -309,11 +309,11 @@ pub class State {
     /// A component a tool is changing in place, held for the frame.
     internal edited: model::Edited?,
     /// The scene as play found it, which stop builds again.
-    internal played: str = "",
-    /// The text the last play ran from, and what the scene reads as once
+    internal played: any,
+    /// The table the last play ran from, and what the scene reads as once
     /// stopping has rebuilt it: while it still reads so, nothing was edited.
-    internal last_played: str = "",
-    internal stopped_as: str = "",
+    internal last_played: any,
+    internal stopped_as: any,
     internal theme: any,
     // The half a start-up state pinned for the run, or "" to follow the mode.
     internal theme_half: str = "",
@@ -1019,13 +1019,13 @@ impl Editor {
         settings::heard(self.state, game);
         let reread = disk::scene_heard(self.state, game);
         if reread != nil {
-            self.node.call("scene_reread", reread.unwrap().text, reread.unwrap().fresh);
+            self.node.call("scene_reread", reread.unwrap().doc, reread.unwrap().fresh);
         }
     }
 
     /// The open scene built again from `text`, in a call of its own: a file
     /// another tool left broken ends this call alone.
-    pub fn scene_reread(text: str, fresh: bool) { disk::reread(self.state, text, fresh); }
+    pub fn scene_reread(doc: any, fresh: bool) { disk::reread(self.state, doc, fresh); }
 
     /// The replay moved: loaded, played, paused, sought, ran out or unloaded.
     pub fn on_replay_state_changed(playback: str) { session::moved(self.state, playback); }

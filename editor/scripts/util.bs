@@ -633,7 +633,7 @@ pub fn frame_of(found: Node) -> Frame {
         return Frame { x: 0.0, y: 0.0, cosine: 1.0, sine: 0.0, scale_x: 1.0, scale_y: 1.0 };
     }
     let origin = found.transform.global_position();
-    let angle = found.transform.global_rotation_euler().z;
+    let angle = quat::to_euler(found.transform.global_rotation()).z;
     let scale = found.transform.global_scale();
     Frame { x: origin.x, y: origin.y, cosine: math::cos(angle), sine: math::sin(angle), scale_x: scale.x, scale_y: scale.y }
 }

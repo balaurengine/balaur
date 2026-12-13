@@ -752,7 +752,7 @@ fn install_http_api(m: &mut Module<Engine>) {
         ),
         (
             "RequestOptions",
-            "{ method: string?, headers: [Header]?, body: string?, body_bytes: [int]?, json: any, parse_json: bool?, timeout_seconds: float?, save_to: string? }",
+            "{ method: string?, headers: [Header]?, body: string?, body_bytes: bytes?, json: any, parse_json: bool?, timeout_seconds: float?, save_to: string? }",
             "One request: its `method` and `headers`, its body as text in `body`, as bytes in `body_bytes` or as a value in `json`, which the engine writes as JSON and labels `application/json` (one of the three), whether the reply hands its body over parsed, how long it may take, and the file under the user directory a download is written to.",
         ),
     ]);

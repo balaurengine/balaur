@@ -2,7 +2,7 @@
 title: Optionals and nil
 description: "T? and nil in Balaur Script: what nil is, where it may go, comparing with nil, or and unwrap, and how nil differs from an empty map."
 image: /img/social/scripting.png
-sidebar_position: 7
+sidebar_position: 8
 ---
 
 # Optionals and nil

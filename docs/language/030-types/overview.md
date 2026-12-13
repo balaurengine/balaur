@@ -16,6 +16,7 @@ script that adds a bool to an int does not start.
 | `float` | a 64-bit float | [Numbers](numbers.md) |
 | `bool` | `true` or `false` | [Booleans](booleans.md) |
 | `str` | UTF-8 text | [Strings](strings.md) |
+| `bytes` | bytes, one to an element | [Bytes](bytes.md) |
 | `[T]` | a list of `T` | [Lists](lists.md) |
 | `{str: V}`, `{int: V}` | a map from keys to `V` | [Maps](maps.md) |
 | `T?` | a `T`, or `nil` | [Optionals and nil](optionals.md) |
@@ -81,7 +82,7 @@ Assigning a value, or passing it to a function, does one of two things.
 
 | Copied | Shared |
 | --- | --- |
-| `int`, `float`, `bool` | `str`, which never changes, so sharing cannot show |
+| `int`, `float`, `bool` | `str` and `bytes`, which never change, so sharing cannot show |
 | `Vec2`, `Vec3`, `Color`, the transforms | lists and maps |
 | structs and enums | class objects, and what an `any` holds when it is a list or a map |
 

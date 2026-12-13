@@ -59,14 +59,14 @@ fn a_picture_made_from_bytes_draws_at_its_own_size_until_it_is_freed() {
         "pub class Root {{ node: Node, big: str, small: str, freed: str, whole: str }}
 impl Root {{
     pub fn init() {{
-        let bytes: [int] = {png};
+        let bytes = encoding::pack({png});
         self.node.call(\"show\", ui::picture_async(bytes, nil));
         let small = ui::picture(bytes, ui::PictureOptions {{ max_side_pixels: 12 }});
         self.small = small.unwrap();
         self.node.get_node(\"Small\").widget_image.image = self.small;
         let whole = ui::picture(bytes, ui::PictureOptions {{}});
         self.whole = if whole == nil {{ \"nil\" }} else {{ \"named\" }};
-        let none = ui::picture([1, 2, 3], nil);
+        let none = ui::picture(encoding::pack([1, 2, 3]), nil);
         self.freed = if none == nil {{ \"nil\" }} else {{ \"named\" }};
     }}
     pub async fn show(id: int) {{

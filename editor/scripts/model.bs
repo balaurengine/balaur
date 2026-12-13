@@ -775,15 +775,8 @@ pub fn build(state: &mut editor::State, doc: any) {
     scene::keep_changes(state.scene_root);
 }
 
-/// The scene as a scene file's text, its `[[assets]]` with it: what play
-/// keeps for stop to build again.
-pub fn scene_text(state: &mut editor::State) -> str {
-    let written = scene_table(state);
-    if written == nil { "" } else { toml::encode(written) }
-}
-
-/// The scene as a scene file's table, its `[[assets]]` with it; nil with no
-/// scene.
+/// The scene as a scene file's table, its `[[assets]]` with it: what play
+/// keeps for stop to build again; nil with no scene.
 pub fn scene_table(state: &mut editor::State) -> any {
     arrange::leave_isolate(state);
     let root = state.scene_root;

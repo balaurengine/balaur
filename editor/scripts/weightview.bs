@@ -203,7 +203,7 @@ pub fn brush(state: editor::State, color: [float]) {
     if !viewport::owns_pointer(state, pointer.x, pointer.y) {
         return;
     }
-    let world = render::mouse_world_2d();
+    let world = render::screen_to_world_2d(input::mouse_position());
     let radius = state.polygon.radius * viewport::world_per_pixel();
     render::draw_arc_2d(world, radius, 0.0, math::TAU, LINE_WIDTH, util::as_color(color));
 }

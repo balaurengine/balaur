@@ -431,12 +431,12 @@ pub fn release_world(state: &mut editor::State) {
 /// nothing the game does is the edited scene's to undo.
 pub fn begin_play(state: &mut editor::State) {
     history::commit(state);
-    // Writing a scene out rounds its rotations, so a text made from a scene
-    // built from text is a bit off the one before. An unedited scene plays
-    // from the same text again, or a replay starts from another world.
-    let text = model::scene_text(state);
-    state.played = if text == state.stopped_as { state.last_played } else { text };
-    model::build(state, toml::parse(state.played));
+    // Reading a scene out rounds its rotations, so a table read from a scene
+    // built from a table is a bit off the one before. An unedited scene plays
+    // from the same table again, or a replay starts from another world.
+    let table = model::scene_table(state);
+    state.played = if table == state.stopped_as { state.last_played } else { table };
+    model::build(state, state.played);
     scene::keep_changes(nil);
 }
 
@@ -455,11 +455,11 @@ pub fn stop_play(state: &mut editor::State) {
     // scaled the shell too; the editor's own comes back with the edit.
     apply_ui_scale(state);
     session::end(state, statuses::STOP);
-    if state.played != "" {
-        model::build(state, toml::parse(state.played));
+    if state.played != nil {
+        model::build(state, state.played);
         state.last_played = state.played;
-        state.stopped_as = model::scene_text(state);
-        state.played = "";
+        state.stopped_as = model::scene_table(state);
+        state.played = nil;
     }
     eventmap::forget(state, scene::root().get_node(EDITOR));
     state.playing = false;

@@ -6,7 +6,7 @@ use editor;
 use history;
 use model;
 
-const PARKED_TEXT: str = "text";
+const PARKED_SCENE: str = "scene";
 const PARKED_DISK: str = "disk";
 const PARKED_DOC: str = "doc";
 const PARKED_HISTORY: str = "history";
@@ -14,16 +14,16 @@ const PARKED_SELECTED: str = "selected";
 const PARKED_VIEW: str = "view";
 const PARKED_ZOOM: str = "zoom";
 
-// The scene showing, kept as text beside its undo: a step names nodes by id,
-// so building the text again later leaves every step good.
+// The scene showing, kept as a table beside its undo: a step names nodes by
+// id, so building the table again later leaves every step good.
 pub fn park(state: &mut editor::State) {
-    // A preview has no scene text of its own: it is built from its file again.
+    // A preview has no scene of its own: it is built from its file again.
     if state.scene_rel == "" || state.scene_root == nil || state.scene_path == "" {
         return;
     }
     history::take(state);
     state.parked[state.scene_rel] = {
-        PARKED_TEXT: model::scene_text(state),
+        PARKED_SCENE: model::scene_table(state),
         PARKED_DISK: state.scene_disk,
         PARKED_DOC: state.scene_doc,
         PARKED_HISTORY: state.history,
@@ -63,7 +63,7 @@ pub fn unpark(state: &mut editor::State, rel: str) -> bool {
     state.scene_path = state.game_root + "/" + rel;
     state.scene_disk = held[PARKED_DISK].as_str();
     state.scene_doc = held[PARKED_DOC];
-    model::build(state, toml::parse(held[PARKED_TEXT].as_str()));
+    model::build(state, held[PARKED_SCENE]);
     // What building made is no edit.
     scene::take_changes();
     state.history = held[PARKED_HISTORY];

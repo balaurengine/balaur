@@ -1,6 +1,6 @@
 //! The built-ins only the prelude may call (`crate::prelude`): a string's
-//! bytes, a string made and filled byte by byte, and the parts of an `any`'s
-//! cell. Each is a few loads and stores, with no call out. A string's index is
+//! bytes, a string made and filled byte by byte, a `bytes` read as the string
+//! it is laid out as, and the parts of an `any`'s cell. Each is a few loads and stores, with no call out. A string's index is
 //! checked against its length and traps outside it; a cell's kind is the
 //! caller's to check.
 
@@ -76,11 +76,23 @@ impl FnGen<'_> {
                 ty
             }
             // Retained before the cell may go, with the temp holding it.
-            "__str" => {
+            "__str" | "__bytes" => {
                 let held = self.borrowing(&[Ty::Any], args, pos, name)?;
                 self.emit([I::I32Load(mem(8, 2)), I::Call(self.g.h.retain)]);
                 self.release_all(held);
-                Ty::Str
+                if name == "__str" { Ty::Str } else { Ty::Bytes }
+            }
+            // A `bytes` and a `str` are laid out alike: the same object, retained.
+            "__as_text" | "__as_bytes" => {
+                let (from, to) = if name == "__as_text" {
+                    (Ty::Bytes, Ty::Str)
+                } else {
+                    (Ty::Str, Ty::Bytes)
+                };
+                let held = self.borrowing(&[from], args, pos, name)?;
+                self.e(I::Call(self.g.h.retain));
+                self.release_all(held);
+                to
             }
             "__items" | "__keys" => self.cell_array(args, pos, name, 8)?,
             "__vals" => self.cell_array(args, pos, name, 12)?,

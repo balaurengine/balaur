@@ -239,7 +239,7 @@ fn camera_frame(state: editor::State) -> Camera {
     let screen_width = state.screen_width;
     let screen_height = state.screen_height;
     let world_per_pixel = 2.0 * distance * math::tan(fov / 2.0) / math::max(screen_height, 1.0);
-    let ray = render::mouse_ray();
+    let ray = render::screen_ray(input::mouse_position());
     Camera {
         eye: eye,
         forward: forward,
@@ -350,7 +350,7 @@ pub fn extents_at(state: editor::State, row: int) -> ExtentsAt? {
     }
     let scale = found.transform.global_scale();
     let at = found.transform.global_position();
-    let euler = found.transform.global_rotation_euler();
+    let euler = quat::to_euler(found.transform.global_rotation());
     let shaped = shape_half_extents(found);
     let drawn = render::bounds(found);
     let pair: [Vec3] = if drawn != nil { drawn.unwrap() } else { [] };

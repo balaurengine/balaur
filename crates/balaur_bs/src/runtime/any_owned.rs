@@ -15,7 +15,7 @@
 use super::engine::ImportCtx;
 use super::heap::Lent;
 use super::values::Value;
-use crate::anys::{BOOL, CELL, FLOAT, INT, LIST, MAP, NODE, STR};
+use crate::anys::{BOOL, BYTES, CELL, FLOAT, INT, LIST, MAP, NODE, STR};
 use smol_str::SmolStr;
 
 /// A slot of a list of `any`: the cell's address as the script's `i32`.
@@ -69,6 +69,7 @@ fn plan(v: &Value, sizes: &mut Vec<usize>) {
         Value::Void | Value::Vector(_) => return,
         Value::Bool(_) | Value::Int(_) | Value::Node(_) | Value::Float(_) => {}
         Value::Str(s) => sizes.push(8 + s.len()),
+        Value::Bytes(b) => sizes.push(8 + b.len()),
         Value::Array(items) => {
             if !items.is_empty() {
                 sizes.push(items.len() * SLOT);
@@ -143,9 +144,13 @@ impl Blocks<'_, '_> {
     }
 
     fn string(&mut self, s: &str) -> Result<u32, String> {
+        self.packed(s.as_bytes())
+    }
+
+    fn packed(&mut self, b: &[u8]) -> Result<u32, String> {
         let p = self.next()?;
-        let len = u32::try_from(s.len()).map_err(|e| e.to_string())?;
-        self.put(p, &[len], s.as_bytes())?;
+        let len = u32::try_from(b.len()).map_err(|e| e.to_string())?;
+        self.put(p, &[len], b)?;
         Ok(p)
     }
 
@@ -183,6 +188,10 @@ impl Blocks<'_, '_> {
             Value::Str(s) => {
                 let p = self.string(s)?;
                 self.cell(STR, u64::from(p))?
+            }
+            Value::Bytes(b) => {
+                let p = self.packed(b)?;
+                self.cell(BYTES, u64::from(p))?
             }
             Value::Array(items) => {
                 let h = self.list(items, Self::write)?;

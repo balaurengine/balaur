@@ -2,7 +2,7 @@
 title: Maps
 description: "{str: V} and {int: V} in Balaur Script: literals, reading a missing key, has, remove, keys and values, ordering and sharing."
 image: /img/social/scripting.png
-sidebar_position: 6
+sidebar_position: 7
 ---
 
 # Maps

@@ -297,12 +297,14 @@ impl FnGen<'_> {
         };
         match &bty {
             Ty::Array(_) => self.array_method(base, name, args, pos),
-            Ty::Str if name == methods::LEN => {
+            Ty::Str | Ty::Bytes if name == methods::LEN => {
                 self.trap_site(pos, crate::trap_lint::Site::Read);
-                self.trap_site(pos, crate::trap_lint::Site::StringLen);
+                if bty == Ty::Str {
+                    self.trap_site(pos, crate::trap_lint::Site::StringLen);
+                }
                 self.args(&[], args, pos, vocab::methods::LEN)?;
                 self.expr(base)?;
-                let t = self.temp(&Ty::Str);
+                let t = self.temp(&bty);
                 self.set_raw(&t);
                 self.emit([
                     I::LocalGet(t.slots[0]),
@@ -313,6 +315,7 @@ impl FnGen<'_> {
                 Ok(Ty::Int)
             }
             Ty::Str => self.str_method(base, name, args, pos),
+            Ty::Bytes => self.bytes_method(base, name, args, pos),
             Ty::Any => self.any_method(base, name, args, pos),
             Ty::Optional(inner) => self.optional_method(base, inner, name, args, pos),
             Ty::Node => self.node_method(base, name, args, pos),
@@ -721,6 +724,23 @@ impl FnGen<'_> {
             );
         }
         self.prelude_method(vocab::keywords::STR, base, name, args, pos)
+    }
+
+    // `data.slice(0, 4)` is the prelude's `bytes::slice(data, 0, 4)`.
+    fn bytes_method(&mut self, base: &Expr, name: &str, args: &[Expr], pos: Pos) -> R<Ty> {
+        let kind = vocab::keywords::BYTES;
+        if !self.g.sigs.contains_key(&format!("{kind}::{name}")) {
+            let names: Vec<String> = crate::prelude::methods(kind)
+                .into_iter()
+                .map(|method| method.0)
+                .collect();
+            return err(
+                pos,
+                format!("bytes have `len`, `{}`, not `{name}`", names.join("`, `")),
+            );
+        }
+        self.trap_site(pos, crate::trap_lint::Site::Read);
+        self.prelude_method(kind, base, name, args, pos)
     }
 
     // `extend` and `sort`, written with what a list has already.

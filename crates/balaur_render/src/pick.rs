@@ -242,20 +242,12 @@ pub(crate) fn along_ray(eng: &Engine, origin: Vec3, dir: Vec3) -> Option<(hecs::
 
 /// The node the pointer is over, or `None`.
 ///
-/// 3D casts the viewport's own picking ray, which the backend publishes each
-/// frame and a replay restores; 2D takes the smallest shape whose box holds
-/// the point. Headless the snapshots are zero, so nothing is ever under the
-/// pointer and no hook fires, which is what a test with no window wants.
+/// 3D casts the ray through the pointer, from the camera the backend drew
+/// with; 2D takes the smallest shape whose box holds the point. Headless the
+/// snapshots are zero, so nothing is ever under the pointer and no hook
+/// fires, which is what a test with no window wants.
 pub fn under_pointer(eng: &Engine) -> Option<hecs::Entity> {
-    let (origin, dir) = {
-        let vp = eng.resource::<crate::ViewportSnapshot3d>();
-        let vp = vp.borrow();
-        (
-            Vec3::from_array(vp.ray_origin),
-            Vec3::from_array(vp.ray_dir),
-        )
-    };
-    if dir.length_squared() > 1e-8
+    if let Some((origin, dir)) = crate::screen_points::pointer_ray(eng)
         && let Some((entity, _)) = along_ray(eng, origin, dir)
     {
         return Some(entity);
@@ -267,16 +259,9 @@ pub fn under_pointer(eng: &Engine) -> Option<hecs::Entity> {
 /// editor's own picker uses, so what a click selects and what a hook fires on
 /// are the same node.
 fn under_pointer_2d(eng: &Engine) -> Option<hecs::Entity> {
-    // A zoom of zero is a viewport no windowed backend ever published into,
-    // so there is no pointer and the scan below would answer about (0, 0).
-    let point = {
-        let vp = eng.resource::<crate::ViewportSnapshot2d>();
-        let vp = vp.borrow();
-        if vp.zoom <= 0.0 {
-            return None;
-        }
-        vp.mouse_world
-    };
+    // A viewport no windowed backend published into has no pointer, and the
+    // scan below would answer about (0, 0).
+    let point = crate::screen_points::pointer_world_2d(eng)?.to_array();
     let world = eng.world();
     let mut best: Option<(hecs::Entity, f32)> = None;
     for (entity, renderable, at) in &mut world.query::<(

@@ -10,6 +10,8 @@ pub enum Ty {
     Float,
     Bool,
     Str,
+    /// Bytes packed one to a byte, laid out as a `str` is; never changed in place.
+    Bytes,
     Node,
     #[default]
     Void,
@@ -30,7 +32,7 @@ pub enum Ty {
 
 impl Ty {
     pub(crate) fn is_heap(&self) -> bool {
-        matches!(self, Ty::Str | Ty::Array(_) | Ty::Any)
+        matches!(self, Ty::Str | Ty::Bytes | Ty::Array(_) | Ty::Any)
     }
 }
 

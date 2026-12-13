@@ -84,7 +84,7 @@ impl Scan<'_, '_> {
         self.counter_changed |= self.is_counter(target);
         if let Some(writes) = &mut self.writes {
             if let (ExprKind::Var(name), Ok(Some(lv))) = (&target.kind, &place)
-                && matches!(lv.ty, Ty::Int | Ty::Float | Ty::Bool | Ty::Str)
+                && matches!(lv.ty, Ty::Int | Ty::Float | Ty::Bool | Ty::Str | Ty::Bytes)
             {
                 if !writes.contains(name) {
                     writes.push(name.clone());
@@ -117,7 +117,7 @@ impl Scan<'_, '_> {
             return false;
         };
         let builtin = match place.ty {
-            Ty::Array(_) | Ty::Any | Ty::Str => true,
+            Ty::Array(_) | Ty::Any | Ty::Str | Ty::Bytes => true,
             Ty::Struct(name) => crate::maps::is_map(&name),
             _ => false,
         };

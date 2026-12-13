@@ -407,7 +407,7 @@ pub fn ink(state: editor::State, token: str) -> Color {
 
 /// The pointer's ray, as two lists.
 pub fn ray() -> [[float]] {
-    let ray = render::mouse_ray();
+    let ray = render::screen_ray(input::mouse_position());
     [[ray.origin.x, ray.origin.y, ray.origin.z], [ray.direction.x, ray.direction.y, ray.direction.z]]
 }
 

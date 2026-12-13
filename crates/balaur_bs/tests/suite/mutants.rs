@@ -125,6 +125,7 @@ fn zero(ty: &Ty) -> Option<Value> {
         Ty::Float => Value::Float(0.0),
         Ty::Bool => Value::Bool(false),
         Ty::Str => Value::Str(String::new()),
+        Ty::Bytes => Value::Bytes(Vec::new()),
         Ty::Node => Value::Node(0),
         Ty::Void | Ty::Any | Ty::Optional(_) => Value::Void,
         Ty::Array(_) => Value::Array(Vec::new()),

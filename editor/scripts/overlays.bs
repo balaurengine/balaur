@@ -171,7 +171,7 @@ pub fn colliders2d(state: editor::State) {
             continue;
         }
         let position = found.transform.global_position();
-        let angle = found.transform.global_rotation_euler().z;
+        let angle = quat::to_euler(found.transform.global_rotation()).z;
         let scale = found.transform.global_scale();
         let collider = util::map_or_empty(util::map_or_empty(found.authored(components::COLLIDER2D))[schema_fields::SHAPE]);
         let cosine = math::cos(angle);
@@ -225,7 +225,7 @@ pub fn lights2d(state: editor::State) {
         }
         if found.has_component(LIGHT2D) {
             let position = found.transform.global_position();
-            let angle = found.transform.global_rotation_euler().z;
+            let angle = quat::to_euler(found.transform.global_rotation()).z;
             light_gizmo(position, angle, found.authored(LIGHT2D));
         }
         if found.has_component(OCCLUDER2D) {
@@ -399,7 +399,7 @@ pub fn lights3d(state: &mut editor::State) {
         }
         // The pose first: reading a component's table goes through the host.
         let position = found.transform.global_position();
-        let rotation = found.transform.global_rotation_euler();
+        let rotation = quat::to_euler(found.transform.global_rotation());
         let fov = if camera { found.component_property(components::CAMERA3D, FOV_DEGREES) } else { nil };
         let light = if lit { found.authored(LIGHT3D) } else { nil };
         if light == nil && !camera {

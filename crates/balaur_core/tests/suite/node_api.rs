@@ -4,7 +4,9 @@
 //! every script at once — which makes it worth testing without a language in
 //! the way.
 
-use balaur_core::glamx::{EulerRot, Quat, Vec3};
+use std::f32::consts::FRAC_PI_2;
+
+use balaur_core::glamx::{Quat, Vec3};
 use balaur_core::node_api::NODE_OPS;
 use balaur_core::{App, AppConfig, Engine};
 use balaur_script::Value;
@@ -332,19 +334,72 @@ fn world_transforms_report_the_composed_result() {
     );
 
     assert!(matches!(
-        call(&app.engine, "global_rotation_euler", &[child]).unwrap(),
-        Value::Vec3(_)
+        call(&app.engine, "global_rotation", &[child]).unwrap(),
+        Value::Map(_)
     ));
+}
+
+#[test]
+fn a_point_turns_between_a_nodes_space_and_the_world_and_a_world_rotation_is_set() {
+    let mut app = app();
+    let parent = spawn(&app, "Parent");
+    let child = spawn(&app, "Child");
+    call(&app.engine, "set_parent", &[child.clone(), parent.clone()]).unwrap();
+    set_transform(&app.engine, &parent, "position", [1.0, 0.0, 0.0]);
+    set_transform(&app.engine, &parent, "scale", [2.0, 2.0, 2.0]);
+    set_transform(&app.engine, &parent, "rotation_euler", [0.0, 0.0, FRAC_PI_2]);
+    set_transform(&app.engine, &child, "position", [2.0, 0.0, 0.0]);
+    app.tick(0.0);
+
+    let point = |name: &str, at: [f32; 3]| {
+        let Value::Vec3(out) = call(&app.engine, name, &[child.clone(), Value::Vec3(at)]).unwrap()
+        else {
+            panic!("{name} answers a vector");
+        };
+        Vec3::from_array(out)
+    };
+    // The child sits at 1 + R(90°)·(2·2, 0) = (1, 4); its own x is world +y, twice as long.
+    assert!(point("to_global", [1.0, 0.0, 0.0]).abs_diff_eq(Vec3::new(1.0, 6.0, 0.0), 1e-4));
+    assert!(point("to_local", [1.0, 6.0, 0.0]).abs_diff_eq(Vec3::new(1.0, 0.0, 0.0), 1e-4));
+
+    let Value::Transform3d(m) = call(&app.engine, "global_transform_3d", &[child.clone()]).unwrap()
+    else {
+        panic!("global_transform_3d answers a Transform3d");
+    };
+    let x_axis = Vec3::new(m[0], m[1], m[2]);
+    let origin = Vec3::new(m[9], m[10], m[11]);
+    assert!(x_axis.abs_diff_eq(Vec3::new(0.0, 2.0, 0.0), 1e-4), "{x_axis}");
+    assert!(origin.abs_diff_eq(Vec3::new(1.0, 4.0, 0.0), 1e-4), "{origin}");
+    let Value::Transform2d(flat) = call(&app.engine, "global_transform_2d", &[child.clone()]).unwrap()
+    else {
+        panic!("global_transform_2d answers a Transform2d");
+    };
+    assert!((flat[1] - 2.0).abs() < 1e-4 && (flat[5] - 4.0).abs() < 1e-4, "{flat:?}");
+
+    let none = Value::Map(["x", "y", "z", "w"].map(|key| {
+        (key.to_string(), Value::Num(if key == "w" { 1.0 } else { 0.0 }))
+    }).to_vec());
+    call(&app.engine, "set_global_rotation", &[child.clone(), none]).unwrap();
+    app.tick(0.0);
+    let turned = world_rotation(&app.engine, &child);
+    assert!(turned.angle_between(Quat::IDENTITY) < 1e-4, "{turned}");
 }
 
 /// The world axis a node's own `axis` lies along, as of the last sync.
 fn world_axis(eng: &Engine, node: &Value, axis: Vec3) -> Vec3 {
-    let Value::Vec3([x, y, z]) =
-        call(eng, "global_rotation_euler", std::slice::from_ref(node)).unwrap()
-    else {
-        panic!("global_rotation_euler should be a vector");
+    world_rotation(eng, node) * axis
+}
+
+fn world_rotation(eng: &Engine, node: &Value) -> Quat {
+    let Value::Map(parts) = call(eng, "global_rotation", std::slice::from_ref(node)).unwrap() else {
+        panic!("global_rotation should be a quat::Quat");
     };
-    Quat::from_euler(EulerRot::ZYX, z, y, x) * axis
+    let part = |key: &str| match parts.iter().find(|(name, _)| name == key) {
+        #[allow(clippy::cast_possible_truncation, reason = "a rotation is f32")]
+        Some((_, Value::Num(n))) => *n as f32,
+        _ => panic!("global_rotation has no {key}"),
+    };
+    Quat::from_xyzw(part("x"), part("y"), part("z"), part("w"))
 }
 
 fn world_position(eng: &Engine, node: &Value) -> Vec3 {

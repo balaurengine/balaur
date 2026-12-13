@@ -14,8 +14,10 @@ use crate::engine_api::text;
 use crate::files::{self, FileBackend};
 use crate::vocabulary::{keys, words};
 
+mod bytes;
 mod data;
 mod json;
+pub(crate) use bytes::{fs_read_bytes, fs_read_bytes_async, fs_write_bytes, fs_write_bytes_async};
 pub(crate) use data::{
     json_read, json_read_async, json_write, json_write_async, toml_patch_file,
     toml_patch_file_async, toml_read, toml_read_async, toml_write, toml_write_async,
@@ -287,7 +289,7 @@ fn real_path(fs: &dyn FileBackend, path: &Path) -> PathBuf {
 /// The project files of a game run from a pack, for a project-relative path:
 /// its data files are there, and the backend holds only what it wrote. The
 /// pack answers first, so a file in the working directory cannot stand in.
-fn packed_files(
+pub(crate) fn packed_files(
     eng: &Engine,
     path: &str,
 ) -> Option<std::rc::Rc<std::cell::RefCell<crate::project::ProjectFiles>>> {
@@ -300,13 +302,13 @@ fn packed_files(
 }
 
 /// A document a pack holds apart from its assets, a scene or a `strings/` file.
-fn packed_document(eng: &Engine, path: &str) -> Option<String> {
+pub(crate) fn packed_document(eng: &Engine, path: &str) -> Option<String> {
     packed_files(eng, path)?;
     eng.script_host()?.scene_source(path)
 }
 
 /// The path a script named, as its own project spells it.
-fn named<'a>(eng: &Engine, args: &'a [Value], at: usize) -> Result<std::borrow::Cow<'a, str>> {
+pub(crate) fn named<'a>(eng: &Engine, args: &'a [Value], at: usize) -> Result<std::borrow::Cow<'a, str>> {
     Ok(crate::dependencies::scoped(eng, text(args, at)?))
 }
 
@@ -392,40 +394,56 @@ pub(crate) fn fs_read(eng: &Engine, args: &[Value]) -> Result<Value> {
 pub(crate) fn fs_write(eng: &Engine, args: &[Value]) -> Result<Value> {
     let path = writable(eng, args, 0)?;
     let bytes = text(args, 1)?.as_bytes();
-    written(&*files::backend(eng), &path, bytes, cached(args)?)?;
+    written(&*files::backend(eng), &path, bytes, WriteHow::of(args)?)?;
     Ok(Value::Nil)
 }
 
-fn written(fs: &dyn FileBackend, path: &Path, bytes: &[u8], cached: bool) -> Result<()> {
-    if cached {
+/// `fs.write`'s options.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct WriteHow {
+    cached: bool,
+    append: bool,
+}
+
+impl WriteHow {
+    pub(crate) fn of(args: &[Value]) -> Result<Self> {
+        let flag = |key: &str| -> Result<bool> {
+            Ok(match crate::handler::opt(args.get(2), key) {
+                None | Some(Value::Bool(false)) => false,
+                Some(Value::Bool(true)) => true,
+                Some(other) => bail!("fs.write's `{key}` is a bool, not a {}", other.type_name()),
+            })
+        };
+        match args.get(2) {
+            None | Some(Value::Nil) => {}
+            Some(Value::Map(opts)) => {
+                if let Some((key, _)) = opts
+                    .iter()
+                    .find(|(key, _)| key != keys::CACHED && key != keys::APPEND)
+                {
+                    bail!("fs.write takes `{{ cached, append }}`, not `{key}`");
+                }
+            }
+            Some(other) => bail!(
+                "fs.write's options are a table, not a {}",
+                other.type_name()
+            ),
+        }
+        Ok(Self {
+            cached: flag(keys::CACHED)?,
+            append: flag(keys::APPEND)?,
+        })
+    }
+}
+
+pub(crate) fn written(fs: &dyn FileBackend, path: &Path, bytes: &[u8], how: WriteHow) -> Result<()> {
+    if how.append {
+        fs.append(path, bytes)
+    } else if how.cached {
         fs.write_cached(path, bytes)
     } else {
         fs.write(path, bytes)
     }
-}
-
-/// `fs.write`'s `{ cached }`.
-fn cached(args: &[Value]) -> Result<bool> {
-    Ok(match args.get(2) {
-        None | Some(Value::Nil) => false,
-        Some(Value::Map(opts)) => {
-            if let Some((key, _)) = opts
-                .iter()
-                .find(|(key, _)| key != crate::vocabulary::keys::CACHED)
-            {
-                bail!("fs.write takes `{{ cached }}`, not `{key}`");
-            }
-            match crate::handler::opt(args.get(2), crate::vocabulary::keys::CACHED) {
-                None | Some(Value::Bool(false)) => false,
-                Some(Value::Bool(true)) => true,
-                Some(other) => bail!("fs.write's `cached` is a bool, not a {}", other.type_name()),
-            }
-        }
-        Some(other) => bail!(
-            "fs.write's options are a table, not a {}",
-            other.type_name()
-        ),
-    })
 }
 
 /// `work` against the files on the compute pool where this engine's files are
@@ -465,9 +483,9 @@ pub(crate) fn fs_read_async(eng: &Engine, args: &[Value]) -> Result<Value> {
 pub(crate) fn fs_write_async(eng: &Engine, args: &[Value]) -> Result<Value> {
     let path = writable(eng, args, 0)?;
     let text = text(args, 1)?.to_owned();
-    let cached = cached(args)?;
+    let how = WriteHow::of(args)?;
     Ok(off_frame_files(eng, move |fs| {
-        written(fs, &path, text.as_bytes(), cached).map_or_else(
+        written(fs, &path, text.as_bytes(), how).map_or_else(
             |why| crate::handler::failed(format!("{why:#}")),
             |()| Value::Nil,
         )
@@ -511,8 +529,6 @@ pub(crate) fn fs_rename(eng: &Engine, args: &[Value]) -> Result<Value> {
 
 /// Copy a file, bytes and all, making the destination's directory first.
 ///
-/// Not `read` then `write`: those go through script strings, and a `.png` or
-/// a `.glb` is not text.
 pub(crate) fn fs_copy(eng: &Engine, args: &[Value]) -> Result<Value> {
     let from = resolve(eng, &named(eng, args, 0)?)?;
     let to = writable(eng, args, 1)?;

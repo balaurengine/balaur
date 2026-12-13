@@ -87,25 +87,6 @@ pub fn headers_of(opts: Option<&Value>) -> Result<Vec<(String, String)>> {
     }
 }
 
-/// A size in whole pixels out of a script options table, 1 to `most`, or
-/// `None` where the table leaves `key` out or nil.
-///
-/// # Errors
-/// When the value is no whole number, or outside 1 to `most`.
-pub fn side_pixels(opts: Option<&Value>, key: &str, most: u32) -> Result<Option<u32>> {
-    match opt(opts, key) {
-        None | Some(Value::Nil) => Ok(None),
-        Some(Value::Int(side)) => u32::try_from(*side)
-            .ok()
-            .filter(|side| (1..=most).contains(side))
-            .map(Some)
-            .ok_or_else(|| anyhow!("`{key}` is 1 to {most}, got {side}")),
-        Some(other) => Err(anyhow!(
-            "`{key}` is a whole number of pixels, got {other:?}"
-        )),
-    }
-}
-
 /// The bytes a script handed over, moved out where they already are bytes:
 /// [`bytes_of`] for a value the caller owns.
 ///
@@ -118,30 +99,15 @@ pub fn into_bytes(value: Value) -> Result<Vec<u8>> {
     }
 }
 
-/// The bytes a script's `[int]` holds, each one 0 to 255.
+/// The bytes a script's `bytes` holds.
 ///
 /// # Errors
-/// When `value` is not a list of ints, or one is past a byte.
+/// When `value` is not a `bytes`.
 pub fn bytes_of(value: &Value) -> Result<Vec<u8>> {
-    let items = match value {
-        Value::Bytes(bytes) => return Ok(bytes.clone()),
-        Value::List(items) => items,
-        other => {
-            return Err(anyhow!(
-                "bytes are a list of ints, got {}",
-                other.type_name()
-            ));
-        }
-    };
-    items
-        .iter()
-        .map(|item| match item {
-            Value::Int(byte) => {
-                u8::try_from(*byte).map_err(|_| anyhow!("{byte} is not a byte: 0 to 255"))
-            }
-            other => Err(anyhow!("bytes hold ints, not a {}", other.type_name())),
-        })
-        .collect()
+    match value {
+        Value::Bytes(bytes) => Ok(bytes.clone()),
+        other => Err(anyhow!("wanted bytes, got {}", other.type_name())),
+    }
 }
 
 /// Wake whatever awaits each finished call's token, with its value. Called

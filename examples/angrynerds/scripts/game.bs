@@ -181,7 +181,7 @@ impl Game {
             self.restart();
             return;
         }
-        let mouse = render::mouse_world_2d();
+        let mouse = render::screen_to_world_2d(input::mouse_position());
         let pressed = input::mouse_just_pressed(input::MOUSE_BUTTON_LEFT);
         let released = input::mouse_just_released(input::MOUSE_BUTTON_LEFT);
         let bird = self.bird;

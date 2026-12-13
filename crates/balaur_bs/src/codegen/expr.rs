@@ -303,7 +303,7 @@ impl FnGen<'_> {
                     Ty::Int | Ty::Node => self.g.imp.await_i64,
                     Ty::Float => self.g.imp.await_f64,
                     Ty::Bool => self.g.imp.await_i32,
-                    Ty::Str | Ty::Array(_) | Ty::Any => self.g.imp.await_heap,
+                    Ty::Str | Ty::Bytes | Ty::Array(_) | Ty::Any => self.g.imp.await_heap,
                     Ty::Void => return Ok(Ty::Void),
                     Ty::Map(..) => unreachable!("a map type is made its class before code is made"),
                     Ty::Struct(_) | Ty::Optional(_) | Ty::Fn(..) => {
@@ -507,8 +507,8 @@ impl FnGen<'_> {
                 self.emit(no);
                 self.e(I::End);
             }
-            // A list, struct or `T?`: what its `any` says of it.
-            Ty::Array(_) | Ty::Struct(_) | Ty::Optional(_) => {
+            // A list, struct, `bytes` or `T?`: what its `any` says of it.
+            Ty::Array(_) | Ty::Struct(_) | Ty::Optional(_) | Ty::Bytes => {
                 self.box_any(t);
                 self.stringify(&Ty::Any, pos)?;
             }
@@ -658,14 +658,17 @@ impl FnGen<'_> {
                 (ExprKind::Nil, _) => return self.nil_compare(b, op, pos),
                 _ => {}
             }
-            if self.type_of(a).ok() == Some(Ty::Str) && self.type_of(b).ok() == Some(Ty::Str) {
-                return self.str_compare(op, a, b);
+            if let Ok(ty @ (Ty::Str | Ty::Bytes)) = self.type_of(a)
+                && self.type_of(b).ok().as_ref() == Some(&ty)
+            {
+                return self.str_compare(op, a, b, &ty);
             }
         }
         let mut ta = self.expr(a)?;
         let mark = self.code.len();
         let mut tb = self.expr(b)?;
-        let plain = |t: &Ty| matches!(t, Ty::Int | Ty::Float | Ty::Bool | Ty::Str | Ty::Node);
+        let plain =
+            |t: &Ty| matches!(t, Ty::Int | Ty::Float | Ty::Bool | Ty::Str | Ty::Bytes | Ty::Node);
         // `==` asks whether the `any` holds that value, so nil is no `false`
         // and no `""`: both are compared as values. Anything but `==` wants the
         // `any` read first.
@@ -716,8 +719,8 @@ impl FnGen<'_> {
                 format!("cannot combine {} and {}", show(&ta), show(&tb)),
             );
         }
-        if ta == Ty::Str && matches!(op, BinOp::Eq | BinOp::Ne) {
-            return Ok(self.str_compare_owned(op));
+        if matches!(ta, Ty::Str | Ty::Bytes) && matches!(op, BinOp::Eq | BinOp::Ne) {
+            return Ok(self.str_compare_owned(op, &ta));
         }
         let (i, out) = self.operator(op, &ta).ok_or(Error {
             pos,
@@ -750,6 +753,7 @@ impl FnGen<'_> {
         };
         Some(match (t, op) {
             (Ty::Str, Add) => (I::Call(self.g.h.concat), Ty::Str),
+            (Ty::Bytes, Add) => (I::Call(self.g.h.concat), Ty::Bytes),
             (Ty::Int, Add) => (I::I64Add, Ty::Int),
             (Ty::Int, Sub) => (I::I64Sub, Ty::Int),
             (Ty::Int, Mul) => (I::I64Mul, Ty::Int),

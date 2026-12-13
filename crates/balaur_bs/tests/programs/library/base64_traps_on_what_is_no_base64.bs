@@ -1,8 +1,8 @@
 // A value no byte holds, and text that is not canonical base64, trap. A trap
 // leaves what the call allocated behind.
 
-pub fn encoded(data: [int]) -> str { encoding::base64(data) }
-pub fn decoded(text: str) -> [int] { encoding::from_base64(text) }
+pub fn encoded(data: [int]) -> str { encoding::base64(encoding::pack(data)) }
+pub fn decoded(text: str) -> [int] { encoding::from_base64(text).to_list() }
 
 // expect: encoded([256]) traps unreachable
 // expect: encoded([1, 2, -1]) traps unreachable

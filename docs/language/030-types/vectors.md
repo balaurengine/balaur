@@ -2,7 +2,7 @@
 title: Vectors and colours
 description: "Vec2, Vec3, Color and the transforms in Balaur Script: making them, reading and writing fields, and how they behave as values."
 image: /img/social/scripting.png
-sidebar_position: 9
+sidebar_position: 10
 ---
 
 # Vectors and colours

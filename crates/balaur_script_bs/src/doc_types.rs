@@ -100,7 +100,7 @@ fn doc_ty(t: &str, cx: &Cx<'_>) -> Option<Ty> {
         return None;
     }
     match t {
-        words::doc_types::BYTES => return Some(Ty::Array(Box::new(Ty::Int))),
+        words::doc_types::BYTES => return Some(Ty::Bytes),
         words::doc_types::STR => return Some(Ty::Str),
         "Vec2" | "Vec3" | "Color" | "Transform2d" | "Transform3d" => {
             return Some(Ty::Struct(t.into()));
@@ -205,7 +205,7 @@ mod tests {
             read("(path: string, lines: [int])"),
             (vec![Ty::Str, list(Ty::Int)], Ty::Void)
         );
-        assert_eq!(read("(data: bytes)"), (vec![list(Ty::Int)], Ty::Void));
+        assert_eq!(read("(data: bytes)"), (vec![Ty::Bytes], Ty::Void));
         assert!(
             signature("(data: bytes | string)", &cx).is_none(),
             "a function has one shape"
@@ -230,7 +230,7 @@ mod tests {
             (vec![Ty::Str], Ty::Optional(Box::new(Ty::Str)))
         );
         assert_eq!(read("() -> map"), (vec![], Ty::Any));
-        assert_eq!(read("() -> bytes"), (vec![], list(Ty::Int)));
+        assert_eq!(read("() -> bytes"), (vec![], Ty::Bytes));
         assert_eq!(
             read("() -> (float, float)"),
             (vec![], Ty::Struct("Vec2".into()))

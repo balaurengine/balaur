@@ -62,6 +62,7 @@ pub(crate) mod words {
     pub(crate) mod keywords {
         pub(crate) const ANY: &str = "any";
         pub(crate) const BOOL: &str = "bool";
+        pub(crate) const BYTES: &str = "bytes";
         pub(crate) const FALSE: &str = "false";
         pub(crate) const FLOAT: &str = "float";
         pub(crate) const FN: &str = "fn";
@@ -100,6 +101,7 @@ pub(crate) mod words {
         pub(crate) const AS_INT: &str = "as_int";
         pub(crate) const AS_NODE: &str = "as_node";
         pub(crate) const AS_STR: &str = "as_str";
+        pub(crate) const AS_BYTES: &str = "as_bytes";
         pub(crate) const BYTES: &str = "bytes";
         pub(crate) const CHARS: &str = "chars";
         pub(crate) const CHAR_AT: &str = "char_at";

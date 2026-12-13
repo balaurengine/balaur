@@ -16,6 +16,7 @@ pub(crate) fn primitive_type(name: &str) -> Option<Ty> {
         words::keywords::FLOAT => Ty::Float,
         words::keywords::BOOL => Ty::Bool,
         words::keywords::STR => Ty::Str,
+        words::keywords::BYTES => Ty::Bytes,
         words::keywords::ANY => Ty::Any,
         "Node" => Ty::Node,
         _ => return None,

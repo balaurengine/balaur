@@ -139,7 +139,7 @@ pub async fn rest(method: str, path: str, body: any) -> any {
 
 /// `rest` with `bytes` for the body, sent as `content_type`: a file's
 /// bytes, as `storage::upload` sends them. Answered as `rest` is.
-pub async fn rest_bytes(method: str, path: str, bytes: [int], content_type: str) -> any {
+pub async fn rest_bytes(method: str, path: str, bytes: bytes, content_type: str) -> any {
     let reply = await exchange(method, path, nil, bytes, content_type);
     reply
 }
@@ -152,7 +152,7 @@ pub async fn rest_bytes(method: str, path: str, bytes: [int], content_type: str)
 /// call (`users::set_current_user_avatar`) records its `key`. Answered as
 /// `rest` is; a refusal's body is decoded where it is JSON, the server's
 /// `{ error }` (`too_large`, `content_mismatch`, `ticket_expired`, …).
-pub async fn upload(ticket: any, bytes: [int]) -> any {
+pub async fn upload(ticket: any, bytes: bytes) -> any {
     let address = ticket[URL].text();
     // The query is the ticket's signature, which the log never holds.
     let row = activity::started(UPLOAD, address.split("?")[0], "{bytes.len()} bytes");

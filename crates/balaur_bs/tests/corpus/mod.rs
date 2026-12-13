@@ -421,6 +421,7 @@ pub(crate) fn show(v: &Value) -> String {
         Value::Bool(b) => b.to_string(),
         Value::Node(n) => format!("node({n})"),
         Value::Str(s) => format!("{s:?}"),
+        Value::Bytes(b) => format!("encoding::pack({b:?})"),
         Value::Array(items) => format!(
             "[{}]",
             items.iter().map(show).collect::<Vec<_>>().join(", ")

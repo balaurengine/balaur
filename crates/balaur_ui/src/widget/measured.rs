@@ -50,9 +50,7 @@ fn epoch(eng: &Engine, ctx: &egui::Context) -> u64 {
         .map(|state| state.borrow().generation())
         .hash(&mut hasher);
     crate::theme::families_taken().hash(&mut hasher);
-    eng.try_resource::<crate::pictures::Pictures>()
-        .map(|pictures| pictures.borrow().freed)
-        .hash(&mut hasher);
+    crate::pictures::freed(eng).hash(&mut hasher);
     ctx.pixels_per_point().to_bits().hash(&mut hasher);
     crate::theme::for_widgets(eng).hash(&mut hasher);
     if let Some(config) = eng.try_resource::<crate::UiConfig>() {
@@ -191,7 +189,6 @@ mod tests {
     #[test]
     fn freeing_a_script_picture_moves_what_a_kept_size_holds_to() {
         let eng = Engine::default();
-        eng.insert_resource(crate::pictures::Pictures::default());
         let ctx = egui::Context::default();
         let before = epoch(&eng, &ctx);
         assert_eq!(
@@ -199,9 +196,7 @@ mod tests {
             before,
             "nothing moved, yet the epoch did"
         );
-        eng.resource::<crate::pictures::Pictures>()
-            .borrow_mut()
-            .freed += 1;
+        balaur_asset::pictures::store(&eng).borrow_mut().freed += 1;
         assert_ne!(
             epoch(&eng, &ctx),
             before,

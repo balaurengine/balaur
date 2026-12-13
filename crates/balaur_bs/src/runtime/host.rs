@@ -376,7 +376,11 @@ pub(crate) fn encode_owned(
             } else {
                 ""
             };
-            smallvec::smallvec![Raw::I32(str_owned(ctx, s)? as i32)]
+            smallvec::smallvec![Raw::I32(packed_owned(ctx, s.as_bytes())? as i32)]
+        }
+        (Ty::Bytes, Value::Bytes(_) | Value::Void) => {
+            let b: &[u8] = if let Value::Bytes(b) = v { b } else { &[] };
+            smallvec::smallvec![Raw::I32(packed_owned(ctx, b)? as i32)]
         }
         (Ty::Array(et), Value::Array(_) | Value::Void) => {
             let items: &[Value] = if let Value::Array(items) = v {
@@ -392,7 +396,7 @@ pub(crate) fn encode_owned(
             }
             let cell = super::values::any_cell(v, |part| {
                 let p = match part {
-                    Part::Str(s) => str_owned(ctx, s)?,
+                    Part::Packed(b) => packed_owned(ctx, b)?,
                     Part::List(items) => array_owned(ctx, meta, &Ty::Any, items.iter())?,
                     Part::Keys(entries) => strs_owned(ctx, entries)?,
                     Part::Values(entries) => {
@@ -443,10 +447,11 @@ pub(crate) fn encode_owned(
 }
 
 /// A string the script owns, written in one go.
-fn str_owned(ctx: &mut dyn ImportCtx, s: &str) -> Result<usize, String> {
-    let p = ctx.alloc(8 + s.len())?;
-    ctx.write(p, &super::values::str_header(s.len()));
-    ctx.write(p + 8, s.as_bytes());
+// A `str` and a `bytes` are laid out alike.
+fn packed_owned(ctx: &mut dyn ImportCtx, b: &[u8]) -> Result<usize, String> {
+    let p = ctx.alloc(8 + b.len())?;
+    ctx.write(p, &super::values::str_header(b.len()));
+    ctx.write(p + 8, b);
     Ok(p)
 }
 
@@ -485,7 +490,7 @@ fn strs_owned(ctx: &mut dyn ImportCtx, entries: &[(SmolStr, Value)]) -> Result<u
     };
     let mut bytes = Vec::with_capacity(entries.len() * 8);
     for (key, _) in entries {
-        bytes.extend(Raw::I32(str_owned(ctx, key)? as i32).bytes());
+        bytes.extend(Raw::I32(packed_owned(ctx, key.as_bytes())? as i32).bytes());
     }
     if data != 0 {
         ctx.write(data, &bytes);

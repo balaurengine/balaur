@@ -108,12 +108,13 @@ back onto it.
 
 ## Bytes
 
-`bytes()` gives the UTF-8 of a string as a list of ints, one byte each. `encoding::from_utf8`
-turns such a list back into text, and answers nil when the bytes are not UTF-8.
+`bytes()` gives the UTF-8 of a string as [`bytes`](bytes.md), sharing the string rather than
+copying it. `encoding::from_utf8` turns bytes back into text, and answers nil when they are not
+UTF-8.
 
 ```bs
-pub fn code(s: str) -> [int] { s.bytes() }
-pub fn text(data: [int]) -> str { encoding::from_utf8(data).or("?") }
+pub fn code(s: str) -> [int] { s.bytes().to_list() }
+pub fn text(data: [int]) -> str { encoding::from_utf8(encoding::pack(data)).or("?") }
 
 // code("hé") == [104, 195, 169]
 // text([104, 195, 169]) == "hé"
@@ -125,7 +126,7 @@ pub fn text(data: [int]) -> str { encoding::from_utf8(data).or("?") }
 | Method | Answers |
 | --- | --- |
 | `len()` | the length in bytes |
-| `bytes()` | the UTF-8 bytes, as a list of ints |
+| `bytes()` | the UTF-8 bytes, as a `bytes` |
 | `contains(s)`, `starts_with(s)`, `ends_with(s)` | whether the text is there |
 | `find(s)` | the byte offset of the first match, or `-1` |
 | `slice(a, b)` | the text between two byte offsets |

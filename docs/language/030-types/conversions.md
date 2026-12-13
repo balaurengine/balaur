@@ -2,7 +2,7 @@
 title: Conversions
 description: "How one type becomes another in Balaur Script: as, an int meeting a float, text and numbers, and reading typed values out of an any."
 image: /img/social/scripting.png
-sidebar_position: 10
+sidebar_position: 11
 ---
 
 # Conversions
@@ -18,10 +18,14 @@ else has one spelling.
 | `int` | `bool` | `x != 0` |
 | anything | `str` | `"{x}"` |
 | `str` | `int`, `float` | `s.parse_int()`, `s.parse_float()`, `0` when it is no number |
+| `str` | `bytes` | `s.bytes()` |
+| `bytes` | `str` | `encoding::from_utf8(b)`, nil when they are not UTF-8 |
+| `[int]` | `bytes` | `encoding::pack(xs)` |
+| `bytes` | `[int]` | `b.to_list()` |
 | `T` | `T?` | nothing |
 | `T?` | `T` | `x.or(fallback)`, `x.unwrap()` |
 | anything | `any` | nothing |
-| `any` | `int`, `float`, `bool`, `str`, `Node` | `.as_int()`, `.as_float()`, `.as_bool()`, `.as_str()`, `.as_node()` |
+| `any` | `int`, `float`, `bool`, `str`, `bytes`, `Node` | `.as_int()`, `.as_float()`, `.as_bool()`, `.as_str()`, `.as_bytes()`, `.as_node()` |
 | `any` | a struct, a list, a map, a `T?`, a `fn` | nothing, at a typed place |
 | `any` | a checked struct | `types::decode(Record, value)` |
 

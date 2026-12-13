@@ -147,7 +147,7 @@ pub fn copy_system_font(state: &mut editor::State, path: str) -> str? {
 /// camera looks at in 3D, so a dropped thing is where the view already is.
 fn drop_point(state: &mut editor::State) -> [float] {
     if model::is_2d(state) {
-        let at = render::mouse_world_2d();
+        let at = render::screen_to_world_2d(input::mouse_position());
         return [at.x, at.y, 0.0];
     }
     sceneedit::view_centre(state)

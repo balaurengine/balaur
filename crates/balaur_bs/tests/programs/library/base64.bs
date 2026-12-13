@@ -1,14 +1,15 @@
 // Standard base64 with padding, RFC 4648's vectors among them. Decoding
 // asks for the canonical form, as the encoder writes it.
 
-pub fn encoded(data: [int]) -> str { encoding::base64(data) }
+pub fn encoded(data: [int]) -> str { encoding::base64(encoding::pack(data)) }
 pub fn text(text: str) -> str { encoding::base64(text.bytes()) }
-pub fn decoded(text: str) -> [int] { encoding::from_base64(text) }
+pub fn decoded(text: str) -> [int] { encoding::from_base64(text).to_list() }
 pub fn every_byte() -> bool {
-    let data: [int] = [];
+    let values: [int] = [];
     for value in 0..256 {
-        data.push(value);
+        values.push(value);
     }
+    let data = encoding::pack(values);
     encoding::from_base64(encoding::base64(data)) == data
 }
 

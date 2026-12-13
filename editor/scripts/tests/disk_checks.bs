@@ -74,7 +74,7 @@ fn named(state: editor::State, name: str) -> bool {
 fn hear(state: &mut editor::State, paths: [any]) {
     let reread = disk::scene_heard(state, paths);
     if reread != nil {
-        disk::reread(state, reread.unwrap().text, reread.unwrap().fresh);
+        disk::reread(state, reread.unwrap().doc, reread.unwrap().fresh);
     }
 }
 

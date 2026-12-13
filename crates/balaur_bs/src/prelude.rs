@@ -1,5 +1,5 @@
 //! What every program has without a `use`: the engine's vectors and colours,
-//! the methods of `str` and `any`, and the modules a script calls by name,
+//! the methods of `str`, `bytes` and `any`, and the modules a script calls by name,
 //! `encoding`, `quat` and parts of `audio`, `random` and `geometry2d`,
 //! written in Balaur Script. A method is its module's `pub` function, named as `prefix` names a linked module's
 //! (`str::find`, a helper `str::#part`), and a program compiles one in only
@@ -16,7 +16,7 @@ use std::rc::Rc;
 pub(crate) const CORE: &str = include_str!("prelude/core.bs");
 
 /// Each built-in type's methods: its name and its module's sources.
-const METHODS: [(&str, &[&str]); 2] = [
+const METHODS: [(&str, &[&str]); 3] = [
     (
         words::keywords::STR,
         &[
@@ -26,6 +26,7 @@ const METHODS: [(&str, &[&str]); 2] = [
         ],
     ),
     (words::keywords::ANY, &[include_str!("prelude/any.bs")]),
+    (words::keywords::BYTES, &[include_str!("prelude/bytes.bs")]),
 ];
 
 /// The modules a script calls by name, `encoding::base64(..)`: each one's
@@ -195,6 +196,7 @@ mod tests {
             Ty::Float => "0.0",
             Ty::Bool => "false",
             Ty::Str => "\"\"",
+            Ty::Bytes => "\"\".bytes()",
             Ty::Array(_) => "[]",
             Ty::Struct(name) if name == "Vec2" => "vec2(0.0, 0.0)",
             Ty::Struct(name) if name == "Vec3" => "vec3(0.0, 0.0, 0.0)",

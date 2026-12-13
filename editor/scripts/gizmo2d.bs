@@ -227,7 +227,7 @@ fn placed_box(found: Node, fallback: LocalBox?) -> PlacedBox? {
     let held = covered.unwrap();
     let scale = found.transform.global_scale();
     let origin = found.transform.global_position();
-    let angle = found.transform.global_rotation_euler().z;
+    let angle = quat::to_euler(found.transform.global_rotation()).z;
     let off_x = held.centre.x * scale.x;
     let off_y = held.centre.y * scale.y;
     let cosine = math::cos(angle);
@@ -688,7 +688,7 @@ fn pick(state: editor::State, world_x: any, world_y: any) -> int? {
 // Runs every frame from the root's `update` (via gizmo::update's 2D
 // dispatch). `viewport_rect` is the viewport rect in design px.
 pub fn update(state: &mut editor::State, viewport_rect: editor::Viewport) {
-    let world = render::mouse_world_2d();
+    let world = render::screen_to_world_2d(input::mouse_position());
     let world_x = world.x;
     let world_y = world.y;
     let geometry = selection_geometry(state);

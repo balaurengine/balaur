@@ -126,7 +126,7 @@ fn a_prelude_module_completes_as_an_engine_one_does() {
     assert!(complete_typing("enc").contains(&"encoding".to_string()));
     assert_eq!(
         complete_typing("encoding::"),
-        ["base64", "from_base64", "from_url", "from_utf8", "url"]
+        ["base64", "from_base64", "from_url", "from_utf8", "pack", "url"]
     );
     assert_eq!(
         complete_typing("random::"),
@@ -134,7 +134,7 @@ fn a_prelude_module_completes_as_an_engine_one_does() {
     );
     assert!(complete_typing("label.").contains(&"bytes".to_string()));
     let typed = analyze(
-        "pub fn f() -> str { let t = encoding::from_utf8([104]); t.unwrap() }",
+        "pub fn f() -> str { let t = encoding::from_utf8(encoding::pack([104])); t.unwrap() }",
         &api().into(),
     );
     assert!(typed.error().is_none(), "{:?}", typed.error());

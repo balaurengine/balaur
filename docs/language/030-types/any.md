@@ -2,7 +2,7 @@
 title: The any type
 description: "any holds a value whose kind is read at run time: an HTTP reply, a save file or an event payload. Read it, write it and turn it into typed values."
 image: /img/social/scripting.png
-sidebar_position: 8
+sidebar_position: 9
 ---
 
 # The any type

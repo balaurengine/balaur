@@ -83,6 +83,7 @@ pub mod prelinked;
 mod probe;
 pub mod reflection;
 pub mod retained;
+mod screen_points;
 mod script_api;
 #[cfg(test)]
 mod shader_checks;
@@ -95,6 +96,8 @@ pub mod stats;
 mod sync_2d;
 mod text_component;
 mod texture;
+#[cfg(feature = "window")]
+mod picture_texture;
 #[cfg(feature = "window")]
 mod tile_quad;
 mod tilemap;

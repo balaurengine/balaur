@@ -156,7 +156,7 @@ pub fn geometry(state: editor::State, row: int) -> Geometry? {
         util::xyz(child_ref.transform.global_position())
     } else {
         // Read before `bone_data`, whose lookup goes through the host.
-        let turned = found.transform.global_rotation_euler().z;
+        let turned = quat::to_euler(found.transform.global_rotation()).z;
         let scale_x = found.transform.global_scale().x;
         let grows_up = found.has_component(components::BONE3D);
         let bone = bone_data(found);
@@ -569,7 +569,7 @@ fn in_frame(parent: Node, world_x: float, world_y: float) -> Vec2 {
         return vec2(world_x, world_y);
     }
     let origin = parent.transform.global_position();
-    let angle = parent.transform.global_rotation_euler().z;
+    let angle = quat::to_euler(parent.transform.global_rotation()).z;
     let parent_scale = parent.transform.global_scale();
     let offset_x = world_x - origin.x;
     let offset_y = world_y - origin.y;
@@ -854,7 +854,7 @@ pub fn set_tip(state: &mut editor::State, row: int, world_x: float, world_y: flo
     let reach_y = world_y - origin.y;
     let scale = math::max(math::abs(found.transform.global_scale().x), 1e-6);
     let length = math::sqrt(reach_x * reach_x + reach_y * reach_y) / scale;
-    let angle = math::atan2(reach_y, reach_x) - found.transform.global_rotation_euler().z;
+    let angle = math::atan2(reach_y, reach_x) - quat::to_euler(found.transform.global_rotation()).z;
     if !state.rig.tip_moved {
         history::record(state, "set bone length");
         state.rig.tip_moved = true;

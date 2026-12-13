@@ -1063,7 +1063,7 @@ pub fn idle(state: &mut editor::State) {
         return;
     }
     backdrop.transform.position = found.transform.global_position();
-    backdrop.transform.rotation_euler = found.transform.global_rotation_euler();
+    backdrop.transform.rotation_euler = quat::to_euler(found.transform.global_rotation());
     backdrop.transform.scale = vec3(node_frame.scale_x, node_frame.scale_y, 1.0);
 }
 

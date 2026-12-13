@@ -310,7 +310,7 @@ pub(crate) fn build(eng: &Engine, registry: &Registry) -> HostApi {
     // copy: the registry keeps its table.
     let known: BTreeSet<String> = structs.keys().cloned().collect();
     let mut functions = crate::waits::signatures();
-    functions.extend(crate::node_ops::signatures());
+    functions.extend(crate::node_ops::signatures(&known));
     // copy: `functions` grows below while these are read.
     let typed_here: Vec<String> = functions.iter().map(|f| f.key.clone()).collect();
     let declared = registry.declared.borrow();

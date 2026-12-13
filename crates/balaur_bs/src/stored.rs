@@ -373,6 +373,7 @@ impl Writer {
                 self.ty(key);
                 self.ty(value);
             }
+            Ty::Bytes => self.0.push(12),
         }
     }
     fn literal(&mut self, l: &Literal) {
@@ -545,6 +546,7 @@ impl Reader<'_> {
                 self.list(Reader::bool)?,
             ),
             11 => Ty::Map(Box::new(self.ty()?), Box::new(self.ty()?)),
+            12 => Ty::Bytes,
             _ => return None,
         })
     }

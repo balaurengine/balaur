@@ -127,37 +127,38 @@ pub fn scene_heard(state: &mut editor::State, paths: [any]) -> Reread? {
         let text = fs::read(state.scene_path).or("");
         if text != state.scene_disk {
             state.scene_disk = text;
-            if toml::parse(text) == nil {
+            let doc = toml::parse(text);
+            if doc == nil {
                 log::warn("{state.scene_rel} on disk is not TOML; the scene stays as it was");
                 return nil;
             }
             if !history::dirty(state) {
-                return Reread { text: text, fresh: true };
+                return Reread { doc: doc, fresh: true };
             }
             log::warn("{state.scene_rel} changed on disk; the unsaved edits here stay, and saving writes over it");
         }
     }
-    if prefab { Reread { text: model::scene_text(state), fresh: false } } else { nil }
+    if prefab { Reread { doc: model::scene_table(state), fresh: false } } else { nil }
 }
 
 /// What the open scene is built from again, and whether that is its file as
 /// it now is, which starts the undo history over.
 pub struct Reread {
-    internal text: str,
+    internal doc: any,
     internal fresh: bool,
 }
 
-/// Build the open scene from `text`, a trial build first: a document that
+/// Build the open scene from `doc`, a trial build first: a document that
 /// does not build ends the call there, with the open scene as it was.
-pub fn reread(state: &mut editor::State, text: str, fresh: bool) {
+pub fn reread(state: &mut editor::State, doc: any, fresh: bool) {
     let trial = scene::root().add_child(TRIAL);
-    scene::instantiate_text(text, trial, scene::InstantiateOptions { scripts: false, root: state.game_root });
+    scene::instantiate(doc, trial, scene::InstantiateOptions { scripts: false, root: state.game_root });
     if trial.is_valid() {
         trial.free();
     }
-    model::build(state, toml::parse(text));
+    model::build(state, doc);
     if fresh {
-        state.scene_doc = util::map_or_empty(toml::parse(text));
+        state.scene_doc = util::map_or_empty(doc);
         history::reset(state);
         log::info("reloaded {state.scene_rel} from disk");
     } else {

@@ -157,7 +157,11 @@ impl Default for CameraConfig2d {
 pub struct ViewportSnapshot2d {
     pub center: [f32; 2],
     pub zoom: f32,
-    pub mouse_world: [f32; 2],
+    /// OS pixels per logical point (HiDPI factor).
+    pub scale_factor: f32,
+    /// The window this was drawn into, in logical points. Zero headless.
+    pub width: u32,
+    pub height: u32,
 }
 
 /// The actual camera pose this frame, published by windowed backends so
@@ -177,9 +181,6 @@ pub struct ViewportSnapshot3d {
     pub scale_factor: f32,
     /// The camera's exact projection*view matrix, column-major.
     pub view_proj: [f32; 16],
-    /// Picking ray through the current mouse position.
-    pub ray_origin: [f32; 3],
-    pub ray_dir: [f32; 3],
     /// The window this was drawn into, in logical points. Zero headless.
     pub width: u32,
     pub height: u32,
@@ -193,8 +194,6 @@ impl Default for ViewportSnapshot3d {
             fov: 0.0,
             scale_factor: 1.0,
             view_proj: [0.0; 16],
-            ray_origin: [0.0; 3],
-            ray_dir: [0.0; 3],
             width: 0,
             height: 0,
         }

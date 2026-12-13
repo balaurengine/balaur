@@ -21,7 +21,7 @@ impl ClickToMove {
         }
         let feet = self.node.transform.global_position().y;
         // Origin then direction: ox, oy, oz, dx, dy, dz.
-        let ray = render::mouse_ray();
+        let ray = render::screen_ray(input::mouse_position());
         let oy = ray.origin.y;
         let dy = ray.direction.y;
         // A ray running along the plane never meets it, and one pointing

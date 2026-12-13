@@ -202,16 +202,17 @@ impl FnGen<'_> {
                 || self.g.sigs.get(callee).is_some_and(|sig| !sig.has_refs()))
     }
 
-    /// `a == b` on two strings: lent, and compared by the helper that takes
-    /// them as they are.
-    pub(crate) fn str_compare(&mut self, op: BinOp, a: &Expr, b: &Expr) -> R<Ty> {
-        let held = self.lent(&[Ty::Str, Ty::Str], &[a, b], Taker::Leaf)?;
+    /// `a == b` on two strings, or two `bytes`: lent, and compared by the
+    /// helper that takes them as they are.
+    pub(crate) fn str_compare(&mut self, op: BinOp, a: &Expr, b: &Expr, ty: &Ty) -> R<Ty> {
+        let held = self.lent(&[ty.clone(), ty.clone()], &[a, b], Taker::Leaf)?;
         Ok(self.compare_lent(op, held))
     }
 
-    /// The two strings on the stack, `a` under `b`, owned: held for the compare.
-    pub(crate) fn str_compare_owned(&mut self, op: BinOp) -> Ty {
-        let (a, b) = (self.alloc(&Ty::Str), self.alloc(&Ty::Str));
+    /// The two strings or `bytes` on the stack, `a` under `b`, owned: held
+    /// for the compare.
+    pub(crate) fn str_compare_owned(&mut self, op: BinOp, ty: &Ty) -> Ty {
+        let (a, b) = (self.alloc(ty), self.alloc(ty));
         self.set_raw(&b);
         self.set_raw(&a);
         self.get_raw(&a);

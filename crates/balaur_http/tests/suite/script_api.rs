@@ -126,7 +126,7 @@ pub class Scenario {{ node: Node }}
 impl Scenario {{
     pub async fn init() {{
         let headers = [http::Header {{ name: "Content-Type", value: "image/jpeg" }}];
-        let options = http::RequestOptions {{ method: "PUT", headers: headers, body_bytes: [0, 255, 128, 74] }};
+        let options = http::RequestOptions {{ method: "PUT", headers: headers, body_bytes: encoding::pack([0, 255, 128, 74]) }};
         let r = await task::wait(http::request("{url}", options));
         let status = r["status"];
         let body = r["body"];

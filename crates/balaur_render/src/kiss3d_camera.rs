@@ -6,7 +6,6 @@
 //! frame loop there is the only caller.
 
 use balaur_core::App;
-use balaur_input::InputSnapshot;
 use glamx::Mat4;
 use kiss3d::camera::{Camera3d, FirstPersonCamera3dStereo};
 use kiss3d::prelude::*;
@@ -242,11 +241,9 @@ pub(crate) fn apply_camera_2d(app: &App, camera: &mut Flat, window: &Window) {
     }
 }
 
-/// Publish the actual 2D camera state (zoom back in logical px per world
-/// unit) and the mouse position unprojected to 2D world coordinates.
+/// Publish the actual 2D camera state: zoom back in logical px per world
+/// unit, and the window's size and scale a window pixel is read against.
 pub(crate) fn publish_camera_2d(app: &App, camera: &Flat, window: &Window) {
-    use kiss3d::camera::Camera2d;
-
     let Some(vp) = app.engine.try_resource::<ViewportSnapshot2d>() else {
         return;
     };
@@ -255,18 +252,13 @@ pub(crate) fn publish_camera_2d(app: &App, camera: &Flat, window: &Window) {
     let at = camera.0.at();
     vp.center = [at.x, at.y];
     vp.zoom = camera.0.zoom() / scale;
-    if let Some(input) = app.engine.try_resource::<InputSnapshot>() {
-        let (mx, my) = input.borrow().mouse_pos();
-        // The 2D camera's projection is built from the framebuffer size, so
-        // unproject in physical pixels.
-        let size = Vec2::new(window.width() as f32, window.height() as f32);
-        let world = camera.unproject(Vec2::new(mx, my), size);
-        vp.mouse_world = [world.x, world.y];
-    }
+    vp.scale_factor = scale;
+    vp.width = (window.width() as f32 / scale) as u32;
+    vp.height = (window.height() as f32 / scale) as u32;
 }
 
-/// Expose the real camera state — pose, exact projection matrix, and the
-/// picking ray through the current mouse position — for script-side math.
+/// Expose the real camera state, its pose and exact projection matrix, for
+/// screen-space math.
 pub(crate) fn publish_camera(app: &App, camera: &Eye, window: &Window) {
     let Some(vp) = app.engine.try_resource::<ViewportSnapshot3d>() else {
         return;
@@ -282,17 +274,4 @@ pub(crate) fn publish_camera(app: &App, camera: &Eye, window: &Window) {
     vp.width = (window.width() as f32 / scale) as u32;
     vp.height = (window.height() as f32 / scale) as u32;
     vp.view_proj = camera.transformation().to_cols_array();
-    if let Some(input) = app.engine.try_resource::<InputSnapshot>() {
-        let (mx, my) = {
-            let input = input.borrow();
-            input.mouse_pos()
-        };
-        let size = Vec2::new(
-            window.width() as f32 / scale,
-            window.height() as f32 / scale,
-        );
-        let (origin, dir) = camera.unproject(Vec2::new(mx / scale, my / scale), size);
-        vp.ray_origin = [origin.x, origin.y, origin.z];
-        vp.ray_dir = [dir.x, dir.y, dir.z];
-    }
 }

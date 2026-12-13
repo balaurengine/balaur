@@ -89,6 +89,7 @@ pub(crate) fn to_neutral(v: &L) -> N {
         L::Bool(b) => N::Bool(*b),
         L::Node(x) => N::Node(x.cast_unsigned()),
         L::Str(s) => N::Str(s.clone()),
+        L::Bytes(b) => N::Bytes(b.clone()),
         L::Array(items) => N::List(items.iter().map(to_neutral).collect()),
         L::Map(entries) => N::Map(
             entries
@@ -186,7 +187,7 @@ pub(crate) fn dynamic(v: &N) -> L {
         N::Str(s) => L::Str(s.clone()),
         N::Node(x) => L::Node(x.cast_signed()),
         N::List(items) | N::Many(items) => L::Array(items.iter().map(dynamic).collect()),
-        N::Bytes(b) => L::Array(b.iter().map(|x| L::Int(i64::from(*x))).collect()),
+        N::Bytes(b) => L::Bytes(b.clone()),
         N::Map(entries) => L::Map(
             entries
                 .iter()
@@ -229,6 +230,7 @@ pub(crate) fn dynamic(v: &N) -> L {
 pub(crate) fn dynamic_owned(v: N) -> L {
     match v {
         N::Str(s) => L::Str(s),
+        N::Bytes(b) => L::Bytes(b),
         N::List(items) | N::Many(items) => L::Array(items.into_iter().map(dynamic_owned).collect()),
         N::Map(entries) => L::Map(
             entries
@@ -248,6 +250,7 @@ pub(crate) fn from_neutral_owned<R: Records>(v: N, ty: &Ty, records: &R) -> L {
     match (ty, v) {
         (Ty::Any, v) => dynamic_owned(v),
         (Ty::Str, N::Str(s)) => L::Str(s),
+        (Ty::Bytes, N::Bytes(b)) => L::Bytes(b),
         (Ty::Optional(t), v) if !matches!(v, N::Nil) => from_neutral_owned(v, t, records),
         (Ty::Array(et), N::List(items) | N::Many(items)) => L::Array(
             items
@@ -273,7 +276,7 @@ pub(crate) fn from_neutral<R: Records>(v: &N, ty: &Ty, records: &R) -> L {
         (Ty::Str, N::Str(s)) => L::Str(s.clone()),
         (Ty::Node, N::Node(x)) => L::Node(x.cast_signed()),
         (Ty::Array(_), N::Nil) => L::Array(vec![]),
-        (Ty::Array(_), N::Bytes(_)) => dynamic(v),
+        (Ty::Bytes, N::Bytes(b)) => L::Bytes(b.clone()),
         (Ty::Array(et), N::List(items) | N::Many(items)) => {
             L::Array(items.iter().map(|i| from_neutral(i, et, records)).collect())
         }

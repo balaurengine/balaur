@@ -28,8 +28,6 @@ const DRAW_SPHERE_3D: &str = "draw_sphere_3d";
 const DRAW_TEXT_2D: &str = "draw_text_2d";
 const DRAW_TEXT_3D: &str = "draw_text_3d";
 const HOLD_CAMERAS: &str = "hold_cameras";
-const MOUSE_RAY: &str = "mouse_ray";
-const MOUSE_WORLD_2D: &str = "mouse_world_2d";
 const PICK_RAY_AT: &str = "pick_ray_at";
 const REFRESH_RATE: &str = "refresh_rate";
 const GPU: &str = "gpu";
@@ -70,7 +68,6 @@ const TEXTURE_SIZE: &str = "texture_size";
 const TRACE_TEXTURE: &str = "trace_texture";
 
 /// The fields of the records this file answers in and reads.
-const DIRECTION: &str = "direction";
 const EYE: &str = "eye";
 const FOV: &str = "fov";
 const FROM: &str = "from";
@@ -217,10 +214,9 @@ pub(crate) fn install_camera_api(m: &mut Module<Engine>) {
     install_screenshot_api(m);
 }
 
-/// Picking: the ray through the mouse, and what a ray meets first.
+/// Picking: a ray through a window pixel, and what a ray meets first.
 fn install_pick_api(m: &mut Module<Engine>) {
     m.describe(&[
-        (MOUSE_RAY, &[], "() -> Ray", "The picking ray through the mouse position, in world units: where it starts and which way it goes."),
         (PICK_RAY_AT, &[], "(origin: Vec3, direction: Vec3) -> Hit?", "The nearest node with a 3D shape that a world-space ray meets, from its origin along its direction, as `node` and `at`, how far along the ray it was met; nil when the ray meets nothing."),
     ]);
     m.records(&[
@@ -235,15 +231,7 @@ fn install_pick_api(m: &mut Module<Engine>) {
             "A ray in world units: where it starts and which way it goes.",
         ),
     ]);
-    m.function(MOUSE_RAY, |eng: &Engine, ()| {
-        let cam = eng.resource::<ViewportSnapshot3d>();
-        let cam = cam.borrow();
-        Ok(Value::Map(vec![
-            (keys::ORIGIN.to_string(), Value::Vec3(cam.ray_origin)),
-            (DIRECTION.to_string(), Value::Vec3(cam.ray_dir)),
-        ]))
-    })
-    .effect(Effect::Reads);
+    crate::screen_points::install_screen_points_api(m);
     // The ray is an argument rather than the mouse because the viewport
     // snapshot is empty without a window, and the editor's own tests run
     // headless.
@@ -267,12 +255,11 @@ fn install_pick_api(m: &mut Module<Engine>) {
     .effect(Effect::Reads);
 }
 
-/// The 2D camera: its target center and zoom, the state it published this
-/// frame, and the mouse unprojected through it.
+/// The 2D camera: its target center and zoom, and the state it published
+/// this frame.
 pub(crate) fn install_camera_2d_api(m: &mut Module<Engine>) {
     m.describe(&[
         (CAMERA_2D, &[], "() -> Viewport2d", "The 2D camera this frame: its `center` and its `zoom` in logical pixels per world unit; all zeros with no window."),
-        (MOUSE_WORLD_2D, &[], "", "The mouse position in 2D world coordinates, for picking."),
         (VIEW_POINT, &[], "(camera: node, at: Vec2) -> Vec2?", "The point of the world a `camera2d` drawing into a `view` shows at `at`, in the window's design pixels as `ui::widget_rect`, `view_clicked` and `view_pointer` give it, with the offset, scale and rotation the view and what holds it are drawn with undone; nil while its view is not drawn, while one of them is scaled to nothing, or in a run with no window."),
     ]);
     m.function(
@@ -307,13 +294,6 @@ pub(crate) fn install_camera_2d_api(m: &mut Module<Engine>) {
             (vocab::CENTER.to_string(), Value::Vec2(vp.center)),
             (ZOOM.to_string(), Value::Num(f64::from(vp.zoom))),
         ]))
-    })
-    .effect(Effect::Reads);
-    // The mouse position in 2D world coordinates (picking).
-    m.function(MOUSE_WORLD_2D, |eng: &Engine, ()| {
-        let vp = eng.resource::<ViewportSnapshot2d>();
-        let vp = vp.borrow();
-        Ok((vp.mouse_world[0], vp.mouse_world[1]))
     })
     .effect(Effect::Reads);
 }

@@ -13,6 +13,7 @@ const STR: int = 4;
 const LIST: int = 5;
 const MAP: int = 6;
 const NODE: int = 7;
+const BYTES: int = 8;
 const NIL_WORD: str = "nil";
 
 pub fn kind(value: any) -> str {
@@ -31,6 +32,8 @@ pub fn kind(value: any) -> str {
         "map"
     } else if tag == NODE {
         "node"
+    } else if tag == BYTES {
+        "bytes"
     } else {
         NIL_WORD
     }
@@ -72,6 +75,14 @@ pub fn as_str(value: any) -> str {
     }
 }
 
+pub fn as_bytes(value: any) -> bytes {
+    if __tag(value) == BYTES {
+        __bytes(value)
+    } else {
+        "".bytes()
+    }
+}
+
 // Anything else is the invalid node.
 pub fn as_node(value: any) -> Node {
     if __tag(value) == NODE {
@@ -88,6 +99,8 @@ pub fn len(value: any) -> int {
         __keys(value).len()
     } else if tag == STR {
         __str(value).len()
+    } else if tag == BYTES {
+        __bytes(value).len()
     } else {
         0
     }
@@ -286,6 +299,9 @@ fn same(value: any, other: any) -> bool {
     if tag == STR {
         return __str(value) == __str(other);
     }
+    if tag == BYTES {
+        return __bytes(value) == __bytes(other);
+    }
     if tag == LIST {
         let items = __items(value);
         let other_items = __items(other);
@@ -438,6 +454,9 @@ fn quoted(value: any) -> str {
     }
     if tag == STR {
         return escaped(__str(value));
+    }
+    if tag == BYTES {
+        return "bytes({__bytes(value).len()})";
     }
     let parts: [str] = [];
     if tag == LIST {

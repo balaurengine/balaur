@@ -1,25 +1,20 @@
-//! Bytes to base64 text and back, UTF-8 bytes back to text, and text to a
-//! URL's percent-encoding and back.
+//! Bytes to base64 text and back, UTF-8 bytes back to text, numbers packed
+//! into bytes, and text to a URL's percent-encoding and back.
 
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 const PAD = 61;
 const HEX = "0123456789ABCDEF";
 const PERCENT = 37;
 
-/// Bytes as standard base64 with padding; a value outside 0 to 255 traps.
-pub fn base64(data: [int]) -> str {
-    let length = data.len();
+/// Bytes as standard base64 with padding.
+pub fn base64(data: bytes) -> str {
+    let raw = __as_text(data);
+    let length = raw.len();
     let out = __str_new((length + 2) / 3 * 4);
     let at = 0;
     let put = 0;
     while at + 3 <= length {
-        let first = data[at];
-        let second = data[at + 1];
-        let third = data[at + 2];
-        if (first | second | third) & -256 != 0 {
-            __trap();
-        }
-        let group = first << 16 | second << 8 | third;
+        let group = __byte(raw, at) << 16 | __byte(raw, at + 1) << 8 | __byte(raw, at + 2);
         __str_put(out, put, __byte(ALPHABET, group >> 18));
         __str_put(out, put + 1, __byte(ALPHABET, group >> 12 & 63));
         __str_put(out, put + 2, __byte(ALPHABET, group >> 6 & 63));
@@ -29,16 +24,16 @@ pub fn base64(data: [int]) -> str {
     }
     let left = length - at;
     if left == 1 {
-        write(out, put, byte(data, at) << 16, 2);
+        write(out, put, __byte(raw, at) << 16, 2);
     } else if left == 2 {
-        write(out, put, byte(data, at) << 16 | byte(data, at + 1) << 8, 3);
+        write(out, put, __byte(raw, at) << 16 | __byte(raw, at + 1) << 8, 3);
     }
     out
 }
 
 /// The bytes a base64 string encodes, in the standard alphabet with its
 /// padding; text that is not base64 traps.
-pub fn from_base64(text: str) -> [int] {
+pub fn from_base64(text: str) -> bytes {
     let length = text.len();
     if length % 4 != 0 {
         __trap();
@@ -47,7 +42,8 @@ pub fn from_base64(text: str) -> [int] {
     if length > 0 && __byte(text, length - 1) == PAD {
         pads = if __byte(text, length - 2) == PAD { 2 } else { 1 };
     }
-    let out = [0; length / 4 * 3 - pads];
+    let size = length / 4 * 3 - pads;
+    let out = __str_new(size);
     let at = 0;
     let put = 0;
     while at < length {
@@ -67,61 +63,37 @@ pub fn from_base64(text: str) -> [int] {
                 group |= digit(text, at + 3);
             }
         }
-        out[put] = group >> 16;
-        if put + 1 < out.len() {
-            out[put + 1] = group >> 8 & 255;
+        __str_put(out, put, group >> 16);
+        if put + 1 < size {
+            __str_put(out, put + 1, group >> 8 & 255);
         }
-        if put + 2 < out.len() {
-            out[put + 2] = group & 255;
+        if put + 2 < size {
+            __str_put(out, put + 2, group & 255);
         }
         at += 4;
         put += 3;
     }
-    out
+    __as_bytes(out)
 }
 
-/// The text UTF-8 bytes spell; nil when they are not UTF-8, a value outside
-/// 0 to 255 included.
-pub fn from_utf8(data: [int]) -> str? {
-    let length = data.len();
-    let at = 0;
-    while at < length {
-        let lead = data[at];
-        let width = if lead >= 0 && lead < 128 {
-            1
-        } else if lead >= 194 && lead < 224 {
-            2
-        } else if lead >= 224 && lead < 240 {
-            3
-        } else if lead >= 240 && lead < 245 {
-            4
-        } else {
-            0
-        };
-        if width == 0 || at + width > length {
-            return nil;
-        }
-        // Past the lead, only the second byte's range narrows: that keeps
-        // out an overlong form, a surrogate and a code point past U+10FFFF.
-        let low = if lead == 224 { 160 } else if lead == 240 { 144 } else { 128 };
-        let high = if lead == 237 { 159 } else if lead == 244 { 143 } else { 191 };
-        let next = 1;
-        while next < width {
-            let follow = data[at + next];
-            if follow < low || follow > high {
-                return nil;
-            }
-            low = 128;
-            high = 191;
-            next += 1;
-        }
-        at += width;
-    }
+/// The text UTF-8 bytes spell; nil when they are not UTF-8.
+pub fn from_utf8(data: bytes) -> str? {
+    let raw = __as_text(data);
+    if utf8(raw) { raw } else { nil }
+}
+
+/// Numbers from 0 to 255 packed one to a byte; one outside that range traps.
+pub fn pack(values: [int]) -> bytes {
+    let length = values.len();
     let out = __str_new(length);
     for index in 0..length {
-        __str_put(out, index, data[index]);
+        let value = values[index];
+        if value & -256 != 0 {
+            __trap();
+        }
+        __str_put(out, index, value);
     }
-    out
+    __as_bytes(out)
 }
 
 /// Text as a URL's path segment or query value carries it (RFC 3986): every
@@ -154,27 +126,73 @@ pub fn url(text: str) -> str {
 /// are not UTF-8.
 pub fn from_url(text: str) -> str? {
     let length = text.len();
-    let data: [int] = [];
+    let size = 0;
     let at = 0;
     while at < length {
-        let code = __byte(text, at);
-        if code != PERCENT {
-            data.push(code);
+        if __byte(text, at) != PERCENT {
             at += 1;
-            continue;
-        }
-        if at + 2 >= length {
+        } else if at + 2 >= length {
             return nil;
-        }
-        let high = hex_digit(__byte(text, at + 1));
-        let low = hex_digit(__byte(text, at + 2));
-        if high < 0 || low < 0 {
+        } else if hex_digit(__byte(text, at + 1)) < 0 || hex_digit(__byte(text, at + 2)) < 0 {
             return nil;
+        } else {
+            at += 3;
         }
-        data.push(high << 4 | low);
-        at += 3;
+        size += 1;
     }
-    from_utf8(data)
+    let out = __str_new(size);
+    let put = 0;
+    at = 0;
+    while at < length {
+        let code = __byte(text, at);
+        if code == PERCENT {
+            code = hex_digit(__byte(text, at + 1)) << 4 | hex_digit(__byte(text, at + 2));
+            at += 2;
+        }
+        __str_put(out, put, code);
+        put += 1;
+        at += 1;
+    }
+    if utf8(out) { out } else { nil }
+}
+
+// Whether a string's bytes are UTF-8: only the second byte's range narrows
+// past the lead, which keeps out an overlong form, a surrogate and a code
+// point past U+10FFFF.
+fn utf8(raw: str) -> bool {
+    let length = raw.len();
+    let at = 0;
+    while at < length {
+        let lead = __byte(raw, at);
+        let width = if lead < 128 {
+            1
+        } else if lead >= 194 && lead < 224 {
+            2
+        } else if lead >= 224 && lead < 240 {
+            3
+        } else if lead >= 240 && lead < 245 {
+            4
+        } else {
+            0
+        };
+        if width == 0 || at + width > length {
+            return false;
+        }
+        let low = if lead == 224 { 160 } else if lead == 240 { 144 } else { 128 };
+        let high = if lead == 237 { 159 } else if lead == 244 { 143 } else { 191 };
+        let next = 1;
+        while next < width {
+            let follow = __byte(raw, at + next);
+            if follow < low || follow > high {
+                return false;
+            }
+            low = 128;
+            high = 191;
+            next += 1;
+        }
+        at += width;
+    }
+    true
 }
 
 // A byte RFC 3986 leaves as it is: a letter, a digit, `-`, `.`, `_` or `~`.
@@ -194,14 +212,6 @@ fn hex_digit(code: int) -> int {
     } else {
         -1
     }
-}
-
-fn byte(data: [int], at: int) -> int {
-    let value = data[at];
-    if value & -256 != 0 {
-        __trap();
-    }
-    value
 }
 
 // The first `count` digits of a 24-bit group from `put`, padded to four.

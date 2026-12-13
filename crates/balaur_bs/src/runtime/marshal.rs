@@ -15,12 +15,15 @@ impl Runtime {
     pub(super) fn encode(&mut self, ty: &Ty, v: &Value) -> Result<Raws, RunError> {
         Ok(match (ty, v) {
             (Ty::Str, Value::Str(s)) => smallvec::smallvec![Raw::I32(self.str_of(s)? as i32)],
+            (Ty::Bytes, Value::Bytes(b)) => {
+                smallvec::smallvec![Raw::I32(self.packed_of(b)? as i32)]
+            }
             (Ty::Array(et), Value::Array(items)) => {
                 smallvec::smallvec![Raw::I32(self.array_of(et, items.iter())? as i32)]
             }
             (Ty::Any, v) => {
                 let cell = values::any_cell(v, |part| match part {
-                    Part::Str(s) => self.str_of(s),
+                    Part::Packed(b) => self.packed_of(b),
                     Part::List(items) => self.array_of(&Ty::Any, items.iter()),
                     Part::Keys(entries) => {
                         let mut bytes = Vec::with_capacity(entries.len() * 8);
@@ -97,9 +100,14 @@ impl Runtime {
     }
 
     fn str_of(&mut self, s: &str) -> Result<u32, RunError> {
-        let p = self.alloc_unzeroed((8 + s.len()) as u32)?;
-        self.wasm.write(p as usize, &values::str_header(s.len()));
-        self.wasm.write(p as usize + 8, s.as_bytes());
+        self.packed_of(s.as_bytes())
+    }
+
+    // A `str` and a `bytes` are laid out alike: a count, a length, the bytes.
+    fn packed_of(&mut self, b: &[u8]) -> Result<u32, RunError> {
+        let p = self.alloc_unzeroed((8 + b.len()) as u32)?;
+        self.wasm.write(p as usize, &values::str_header(b.len()));
+        self.wasm.write(p as usize + 8, b);
         Ok(p)
     }
 
@@ -141,6 +149,7 @@ impl Runtime {
     pub(super) fn default_of(&mut self, ty: &Ty) -> Result<Raws, RunError> {
         match ty {
             Ty::Str => self.encode(ty, &Value::Str(String::new())),
+            Ty::Bytes => self.encode(ty, &Value::Bytes(vec![])),
             Ty::Array(_) => self.encode(ty, &Value::Array(vec![])),
             // A class is never null: a field of one starts as its defaults.
             Ty::Struct(s) if self.meta.is_class(s) => {

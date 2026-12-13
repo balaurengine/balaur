@@ -430,7 +430,7 @@ fn hero_checks(state: &mut editor::State, run: RigRun) {
         return;
     }
     let length = run.tip.bone2d.length;
-    let angle = run.tip.bone2d.angle + run.tip.transform.global_rotation_euler().z;
+    let angle = run.tip.bone2d.angle + quat::to_euler(run.tip.transform.global_rotation()).z;
     selftest::check(math::abs(length - 1.0) < 1e-3 && math::abs(angle - math::PI / 2.0) < 1e-3, "dragging Tip's tip sets its length and angle ({util::fixed(length, 2)}, {util::fixed(angle, 2)})");
     let place = PLACE();
     rig::add_bone(state, row_of(state, run.root), place.x, place.y - 0.5);

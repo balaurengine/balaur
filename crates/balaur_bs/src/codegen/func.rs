@@ -626,7 +626,7 @@ impl<'a> FnGen<'a> {
     // The value on the stack, wrapped in a fresh `any` cell that takes it
     // over; false for a kind an `any` does not hold.
     pub(crate) fn box_any(&mut self, got: &Ty) -> bool {
-        use crate::anys::{BOOL, FLOAT, INT, LIST, NODE, STR};
+        use crate::anys::{BOOL, BYTES, FLOAT, INT, LIST, NODE, STR};
         let (tag, widen) = match got {
             Ty::Int => (INT, None),
             // The invalid node is nil: an `any` holding it is nothing.
@@ -649,6 +649,7 @@ impl<'a> FnGen<'a> {
             // A `fn` value is its table slot: an int, read back as the `fn` wanted.
             Ty::Fn(..) => (INT, Some(I::I64ExtendI32U)),
             Ty::Str => (STR, Some(I::I64ExtendI32U)),
+            Ty::Bytes => (BYTES, Some(I::I64ExtendI32U)),
             Ty::Array(et) if **et == Ty::Any => (LIST, Some(I::I64ExtendI32U)),
             // An `any` map's keys are strings.
             Ty::Struct(name) if crate::maps::is_map(name) && name.starts_with("{ int:") => {
@@ -1109,6 +1110,7 @@ pub(crate) fn any_read(want: &Ty) -> Option<&'static str> {
         Ty::Float => Some(words::methods::AS_FLOAT),
         Ty::Bool => Some(words::methods::AS_BOOL),
         Ty::Str => Some(words::methods::AS_STR),
+        Ty::Bytes => Some(words::methods::AS_BYTES),
         Ty::Node => Some(words::methods::AS_NODE),
         _ => None,
     }
@@ -1141,6 +1143,7 @@ pub(crate) fn show(t: &Ty) -> String {
         Ty::Float => words::keywords::FLOAT.into(),
         Ty::Bool => words::keywords::BOOL.into(),
         Ty::Str => words::keywords::STR.into(),
+        Ty::Bytes => words::keywords::BYTES.into(),
         Ty::Node => "Node".into(),
         Ty::Void => "nothing".into(),
         Ty::Array(e) => format!("[{}]", show(e)),

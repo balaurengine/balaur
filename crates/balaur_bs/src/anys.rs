@@ -15,3 +15,5 @@ pub(crate) const LIST: i32 = 5;
 /// The payload points at a `[str]` of keys, then an `[any]` of values.
 pub(crate) const MAP: i32 = 6;
 pub(crate) const NODE: i32 = 7;
+/// The payload points at a `bytes`, laid out as a string is.
+pub(crate) const BYTES: i32 = 8;

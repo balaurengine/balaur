@@ -174,8 +174,9 @@ impl Scope<'_> {
             Recv::Ty(Ty::Struct(s)) => self.method(s, name)?.ret.clone(),
             Recv::Ty(Ty::Node) => self.host.function(&format!("node.{name}"))?.ret.clone(),
             Recv::Component(c) => self.host.function(&format!("node.{c}.{name}"))?.ret.clone(),
-            Recv::Ty(Ty::Str) if name == words::methods::LEN => Ty::Int,
+            Recv::Ty(Ty::Str | Ty::Bytes) if name == words::methods::LEN => Ty::Int,
             Recv::Ty(Ty::Str) => prelude_ret(words::keywords::STR, name)?,
+            Recv::Ty(Ty::Bytes) => prelude_ret(words::keywords::BYTES, name)?,
             Recv::Ty(Ty::Any) => prelude_ret(words::keywords::ANY, name)?,
             Recv::Ty(Ty::Array(t)) => match name {
                 words::methods::LEN => Ty::Int,
@@ -288,9 +289,14 @@ impl Scope<'_> {
                     }
                 }
             }
-            Recv::Ty(Ty::Str) => {
+            Recv::Ty(ty @ (Ty::Str | Ty::Bytes)) => {
                 add(words::methods::LEN, Kind::Method, "fn len() -> int".into());
-                for (name, params, ret) in crate::prelude::methods(words::keywords::STR) {
+                let kind = if *ty == Ty::Str {
+                    words::keywords::STR
+                } else {
+                    words::keywords::BYTES
+                };
+                for (name, params, ret) in crate::prelude::methods(kind) {
                     add(&name, Kind::Method, signature(&name, &params, &ret));
                 }
             }

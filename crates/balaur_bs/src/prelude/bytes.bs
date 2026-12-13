@@ -1,0 +1,37 @@
+//! The methods of a `bytes`, compiled into a program that calls them. It is
+//! laid out as a `str` is and never changes in place, so it is read through
+//! the string built-ins.
+
+/// The byte at `index`, from 0 to 255; an index outside the bytes traps.
+pub fn at(data: bytes, index: int) -> int {
+    __byte(__as_text(data), index)
+}
+
+/// The bytes from `from` up to `to`, each held within the bytes.
+pub fn slice(data: bytes, from: int, to: int) -> bytes {
+    let raw = __as_text(data);
+    let length = raw.len();
+    let start = within(from, 0, length);
+    let end = within(to, start, length);
+    if start == 0 && end == length {
+        return data;
+    }
+    let out = __str_new(end - start);
+    __str_copy(out, 0, raw, start, end - start);
+    __as_bytes(out)
+}
+
+/// Each byte as an int: `encoding::pack` is the way back.
+pub fn to_list(data: bytes) -> [int] {
+    let raw = __as_text(data);
+    let length = raw.len();
+    let out = [0; length];
+    for at in 0..length {
+        out[at] = __byte(raw, at);
+    }
+    out
+}
+
+fn within(value: int, low: int, high: int) -> int {
+    if value < low { low } else if value > high { high } else { value }
+}

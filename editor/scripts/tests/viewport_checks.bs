@@ -708,7 +708,7 @@ fn scale_a_sprite(state: &mut editor::State) -> selftest::ScaleASprite? {
         let scale = found.transform.scale;
         let position = found.transform.global_position();
         let wide = math::abs(found.transform.global_scale().x);
-        let angle = found.transform.global_rotation_euler().z;
+        let angle = quat::to_euler(found.transform.global_rotation()).z;
         // Twice its drawn half-width out along its own x: past its edge now,
         // and inside once it is three times as wide.
         let out = 2.0 * half.x * wide;
@@ -756,7 +756,7 @@ fn turn_a_box(state: &mut editor::State) -> selftest::TurnABox? {
         if !found.is_valid() {
             continue;
         }
-        let rotation = found.transform.global_rotation_euler();
+        let rotation = quat::to_euler(found.transform.global_rotation());
         let scale = found.transform.global_scale();
         let at = found.transform.global_position();
         let held = util::xyz(found.transform.rotation_euler);

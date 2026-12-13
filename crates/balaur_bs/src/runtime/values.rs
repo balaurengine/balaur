@@ -14,6 +14,7 @@ pub enum Value {
     Bool(bool),
     Node(i64),
     Str(String),
+    Bytes(Vec<u8>),
     Array(Vec<Value>),
     /// The struct's name, then its fields in declaration order. Names are
     /// short and repeated, so they are held inline and copied without an
@@ -82,7 +83,7 @@ pub(crate) fn slots(meta: &Meta, ty: &Ty) -> Vec<(crate::Slot, Option<Ty>)> {
         Ty::Int | Ty::Node => vec![(Slot::I64, None)],
         Ty::Float => vec![(Slot::F64, None)],
         Ty::Bool | Ty::Fn(..) => vec![(Slot::I32, None)],
-        Ty::Str | Ty::Array(_) | Ty::Any => vec![(Slot::I32, Some(ty.clone()))],
+        Ty::Str | Ty::Bytes | Ty::Array(_) | Ty::Any => vec![(Slot::I32, Some(ty.clone()))],
         Ty::Void => vec![],
         Ty::Struct(s) if meta.is_class(s) => vec![(Slot::I32, Some(ty.clone()))],
         Ty::Struct(s) => meta
@@ -133,7 +134,7 @@ pub(crate) fn width(meta: &Meta, ty: &Ty) -> usize {
 
 pub(crate) fn has_heap(meta: &Meta, ty: &Ty) -> bool {
     match ty {
-        Ty::Str | Ty::Array(_) | Ty::Any => true,
+        Ty::Str | Ty::Bytes | Ty::Array(_) | Ty::Any => true,
         Ty::Optional(t) => has_heap(meta, t),
         Ty::Struct(s) if meta.is_class(s) => true,
         Ty::Struct(s) => meta
@@ -155,6 +156,7 @@ pub(crate) fn read_value(meta: &Meta, m: &(impl Reader + ?Sized), ty: &Ty, at: u
         // A `fn` shows as its table slot.
         Ty::Fn(..) => Value::Int(i64::from(rd32(m, at))),
         Ty::Str => read_str(m, rd32(m, at) as usize),
+        Ty::Bytes => read_bytes(m, rd32(m, at) as usize),
         Ty::Array(et) => read_array(meta, m, et, rd32(m, at) as usize),
         Ty::Any => read_any(meta, m, rd32(m, at) as usize),
         Ty::Void => Value::Void,
@@ -222,6 +224,13 @@ pub(crate) fn read_str(m: &(impl Reader + ?Sized), p: usize) -> Value {
     )
 }
 
+pub(crate) fn read_bytes(m: &(impl Reader + ?Sized), p: usize) -> Value {
+    if p == 0 {
+        return Value::Bytes(vec![]);
+    }
+    Value::Bytes(m.bytes(p + 8, rd32(m, p + 4) as usize))
+}
+
 /// The `i`th string of the array whose items start at `data`.
 fn read_key(m: &(impl Reader + ?Sized), data: usize, i: usize) -> SmolStr {
     let p = if data == 0 {
@@ -238,7 +247,7 @@ fn read_key(m: &(impl Reader + ?Sized), data: usize, i: usize) -> SmolStr {
 
 /// What the `any` cell at `p` holds; nil is `Void`.
 pub(crate) fn read_any(meta: &Meta, m: &(impl Reader + ?Sized), p: usize) -> Value {
-    use crate::anys::{BOOL, FLOAT, INT, LIST, MAP, NODE, STR};
+    use crate::anys::{BOOL, BYTES, FLOAT, INT, LIST, MAP, NODE, STR};
     if p == 0 {
         return Value::Void;
     }
@@ -249,6 +258,7 @@ pub(crate) fn read_any(meta: &Meta, m: &(impl Reader + ?Sized), p: usize) -> Val
         NODE => Value::Node(rd64(m, at) as i64),
         FLOAT => Value::Float(float(rd64(m, at))),
         STR => read_str(m, rd32(m, at) as usize),
+        BYTES => read_bytes(m, rd32(m, at) as usize),
         LIST | MAP if READING.with(|reading| reading.borrow().contains(&p)) => Value::Void,
         LIST => {
             READING.with(|reading| reading.borrow_mut().push(p));
@@ -283,14 +293,14 @@ pub(crate) fn read_any(meta: &Meta, m: &(impl Reader + ?Sized), p: usize) -> Val
 }
 
 /// What the payload of an `any` cell points at, borrowed from the value the
-/// cell holds: a string, a list's items, or a map's keys or values, each
+/// cell holds: a string's or a `bytes`'s bytes, a list's items, or a map's keys or values, each
 /// made by the encoder as the array or string it is in memory.
 ///
 /// Borrowed, so a map's values are written from where they stand: built as
 /// a list of their own, every level of a nested map copied all below it
 /// again, and a parsed document paid for its depth over and over.
 pub(crate) enum Part<'a> {
-    Str(&'a str),
+    Packed(&'a [u8]),
     List(&'a [Value]),
     Keys(&'a [(SmolStr, Value)]),
     Values(&'a [(SmolStr, Value)]),
@@ -302,7 +312,7 @@ pub(crate) fn any_cell<E>(
     v: &Value,
     mut heap: impl FnMut(Part<'_>) -> Result<u32, E>,
 ) -> Result<Option<(i32, u64)>, E> {
-    use crate::anys::{BOOL, FLOAT, INT, LIST, MAP, NODE, STR};
+    use crate::anys::{BOOL, BYTES, FLOAT, INT, LIST, MAP, NODE, STR};
     Ok(Some(match v {
         // A binding answers a vector only for a struct, never for an `any`.
         Value::Void | Value::Vector(_) => return Ok(None),
@@ -310,7 +320,8 @@ pub(crate) fn any_cell<E>(
         Value::Int(x) => (INT, *x as u64),
         Value::Node(x) => (NODE, *x as u64),
         Value::Float(x) => (FLOAT, x.to_bits()),
-        Value::Str(s) => (STR, u64::from(heap(Part::Str(s))?)),
+        Value::Str(s) => (STR, u64::from(heap(Part::Packed(s.as_bytes()))?)),
+        Value::Bytes(b) => (BYTES, u64::from(heap(Part::Packed(b))?)),
         Value::Array(items) => (LIST, u64::from(heap(Part::List(items))?)),
         Value::Map(entries) | Value::Struct(_, entries) => {
             let k = heap(Part::Keys(entries))?;
@@ -380,6 +391,7 @@ pub(crate) fn decode(meta: &Meta, m: &(impl Reader + ?Sized), ty: &Ty, raw: &[Ra
         Ty::Bool => Value::Bool(raw[0].i32() != 0),
         Ty::Fn(..) => Value::Int(i64::from(raw[0].i32())),
         Ty::Str => read_str(m, raw[0].i32() as u32 as usize),
+        Ty::Bytes => read_bytes(m, raw[0].i32() as u32 as usize),
         Ty::Array(et) => read_array(meta, m, et, raw[0].i32() as u32 as usize),
         Ty::Any => read_any(meta, m, raw[0].i32() as u32 as usize),
         Ty::Void => Value::Void,

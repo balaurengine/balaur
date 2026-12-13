@@ -17,6 +17,7 @@ pub mod asset_index;
 pub mod assets;
 pub mod attachments;
 mod batteries_api;
+mod calendar;
 pub mod bindings;
 pub mod build_info;
 pub mod changes;

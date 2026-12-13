@@ -2,7 +2,7 @@
 title: Lists
 description: "[T] in Balaur Script: literals, indexing, push, pop, insert, remove, extend and sort, walking a list, and how lists are shared."
 image: /img/social/scripting.png
-sidebar_position: 5
+sidebar_position: 6
 ---
 
 # Lists

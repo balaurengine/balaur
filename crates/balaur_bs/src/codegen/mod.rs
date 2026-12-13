@@ -227,7 +227,9 @@ impl Gen {
             Ty::Int | Ty::Node => vec![(ValType::I64, None)],
             Ty::Float => vec![(ValType::F64, None)],
             Ty::Bool | Ty::Fn(..) => vec![(ValType::I32, None)],
-            Ty::Str | Ty::Array(_) | Ty::Any => vec![(ValType::I32, Some(ty.clone()))],
+            Ty::Str | Ty::Bytes | Ty::Array(_) | Ty::Any => {
+                vec![(ValType::I32, Some(ty.clone()))]
+            }
             Ty::Void => vec![],
             // A class is its object's pointer, released like a string.
             Ty::Struct(s) if self.classes.contains(s) => vec![(ValType::I32, Some(ty.clone()))],
@@ -328,7 +330,7 @@ impl Gen {
         }
     }
     pub(crate) fn dec_fn(&self, ty: &Ty) -> u32 {
-        if *ty == Ty::Str {
+        if matches!(ty, Ty::Str | Ty::Bytes) {
             return self.h.dec_str;
         }
         self.made(show(ty), || Made::Release(ty.clone()))
@@ -391,7 +393,7 @@ impl Gen {
 
 fn has_heap(t: &Ty, structs: &Structs, classes: &BTreeSet<String>) -> bool {
     match t {
-        Ty::Str | Ty::Array(_) | Ty::Any => true,
+        Ty::Str | Ty::Bytes | Ty::Array(_) | Ty::Any => true,
         Ty::Struct(s) if classes.contains(s) => true,
         Ty::Struct(s) => structs[s]
             .iter()

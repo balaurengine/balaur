@@ -21,6 +21,11 @@ use crate::scene::{
 use crate::vocabulary::keys as k;
 
 mod scripts;
+mod spaces;
+use spaces::{
+    global_rotation, global_transform_2d, global_transform_3d, set_global_rotation, to_global,
+    to_local,
+};
 use scripts::{
     attach_script, authored, call, call_async, detach_script, emit, free, has_method, instance,
     overrides, queue_free, script_field, script_path, script_props, set_script,
@@ -96,7 +101,12 @@ pub const NODE_OPS: &[NodeOp] = &[
     op("set_name", CHANGES_LIVE, &[], "(name: string)", "Rename the node, doing nothing when it carries no name.", set_name),
     op("path", READS, &[], "() -> string", "The node's slash-separated path, built by climbing parents from the node up to the root.", path),
     op("global_position", READS_LIVE, &["transform"], "() -> vec3", "The node's position in world space, as of the last transform sync.", global_position),
-    op("global_rotation_euler", READS_LIVE, &["transform"], "() -> vec3", "The node's world rotation as euler angles in radians, as of the last transform sync.", global_rotation_euler),
+    op("global_rotation", READS_LIVE, &["transform"], "() -> quat::Quat", "The node's rotation in world space, as of the last transform sync; `quat::to_euler` reads it as a `rotation_euler`.", global_rotation),
+    op("set_global_rotation", CHANGES_LIVE, &["transform"], "(rotation: quat::Quat)", "Turn the node to a world rotation: it writes the `rotation_euler` that turns it so under its parent's rotation as of the last transform sync.", set_global_rotation),
+    op("global_transform_2d", READS_LIVE, &["transform"], "() -> Transform2d", "The node's world transform in the plane, its shear and scale in the axes, as of the last transform sync.", global_transform_2d),
+    op("global_transform_3d", READS_LIVE, &["transform"], "() -> Transform3d", "The node's world transform, its rotation and scale in the axes, as of the last transform sync.", global_transform_3d),
+    op("to_global", READS_LIVE, &["transform"], "(point: vec3) -> vec3", "A point in the node's own space, where its children sit, as a world point, as of the last transform sync.", to_global),
+    op("to_local", READS_LIVE, &["transform"], "(point: vec3) -> vec3", "A world point in the node's own space, the `position` a child would take to sit there, as of the last transform sync. An axis a zero scale flattens is not finite.", to_local),
     op("global_scale", READS_LIVE, &["transform"], "() -> vec3", "The node's scale in world space, as of the last transform sync.", global_scale),
     op("set_global_position", CHANGES_LIVE, &["transform"], "(point: vec3)", "Put the node at a world point, Godot's `global_position = point`: it writes the `position` that lands there under its parent's pose as of the last transform sync, so `global_position` reads the point once the next sync has run. An axis a zero scale above flattens, or a point that is not finite, keeps the node's own coordinate.", set_global_position),
     op("look_at", CHANGES_LIVE, &["transform"], "(point: vec3)", "Turn the node so its -z, the way a camera and a light face, points at a world point, with +y up. It faces from where its `position` puts it now, under its parent's pose as of the last transform sync.", look_at),
@@ -466,11 +476,7 @@ fn path(eng: &Engine, args: &[Value]) -> Result<Value> {
     Ok(Value::Str(scene::node_path(&eng.world(), e)))
 }
 
-/// The same rotation as `rotation_euler`, in degrees.
-///
-/// Radians are the engine's unit and stay the default; degrees are what a
-/// person authors, so the pair exists rather than every caller carrying its
-/// own `math.to_degrees` conversion the way the editor's inspector used to.
+/// `f` over the node's world pose, as of the last transform sync.
 fn global<R>(eng: &Engine, args: &[Value], f: impl FnOnce(&GlobalTransform) -> R) -> Result<R> {
     let e = node(args)?;
     let world = eng.world();
@@ -486,13 +492,6 @@ fn global_position(eng: &Engine, args: &[Value]) -> Result<Value> {
 
 fn global_scale(eng: &Engine, args: &[Value]) -> Result<Value> {
     global(eng, args, |g| vec3(g.scale))
-}
-
-fn global_rotation_euler(eng: &Engine, args: &[Value]) -> Result<Value> {
-    global(eng, args, |g| {
-        let (yaw, pitch, roll) = g.rotation.to_euler(EulerRot::ZYX);
-        Value::Vec3([roll, pitch, yaw])
-    })
 }
 
 /// The rotation that faces -z along `ahead` with +y up. Straight up or down

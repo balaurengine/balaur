@@ -2,8 +2,8 @@
 //!
 //! Most of this module is state a windowed backend later reads — camera pose,
 //! grid settings, per-node shape and colour — so it is all settable and
-//! readable without a window. Only `mouse_ray` needs a real viewport, and it
-//! is left to a windowed run.
+//! readable without a window; the screen calls read a published camera this
+//! writes.
 
 use balaur::{AppConfig, standard_app};
 use balaur_core::App;
@@ -166,8 +166,6 @@ fn the_cameras_pose_reads_what_the_backend_published() {
             snapshot.fov = 0.75;
             snapshot.scale_factor = 2.0;
             snapshot.view_proj[5] = 6.0;
-            snapshot.ray_origin = [7.0, 0.0, 0.0];
-            snapshot.ray_dir = [0.0, 0.0, -1.0];
         },
         r#"
         let pose = render::camera_pose();
@@ -180,10 +178,55 @@ fn the_cameras_pose_reads_what_the_backend_published() {
         if dpi != 2.0 { log::error("scale {dpi}"); }
         let matrix: [float] = render::camera_matrix();
         if matrix.len() != 16 || matrix[5] != 6.0 || matrix[0] != 0.0 { log::error("matrix {matrix[5]}"); }
-        let ray = render::mouse_ray();
-        let origin: Vec3 = ray.origin;
+        "#,
+    );
+}
+
+#[test]
+fn a_window_pixel_and_a_world_point_turn_into_each_other_through_the_drawn_cameras() {
+    reads_back(
+        |app| {
+            // A camera at z = 10 looking down -z, its projection OpenGL's.
+            let view = glamx::Mat4::from_translation(glamx::Vec3::new(0.0, 0.0, -10.0));
+            let (near, far, aspect) = (0.1_f32, 100.0_f32, 2.0_f32);
+            let f = 1.0 / (0.4_f32).tan();
+            let proj = glamx::Mat4::from_cols_array(&[
+                f / aspect, 0.0, 0.0, 0.0,
+                0.0, f, 0.0, 0.0,
+                0.0, 0.0, (far + near) / (near - far), -1.0,
+                0.0, 0.0, 2.0 * far * near / (near - far), 0.0,
+            ]);
+            let three = app.engine.resource::<balaur_render::ViewportSnapshot3d>();
+            let mut three = three.borrow_mut();
+            three.view_proj = (proj * view).to_cols_array();
+            three.scale_factor = 2.0;
+            three.width = 400;
+            three.height = 200;
+            let two = app.engine.resource::<balaur_render::ViewportSnapshot2d>();
+            let mut two = two.borrow_mut();
+            two.center = [3.0, -5.0];
+            two.zoom = 40.0;
+            two.scale_factor = 2.0;
+            two.width = 400;
+            two.height = 200;
+        },
+        r#"
+        let middle = render::world_to_screen(vec3(0.0, 0.0, 0.0)).unwrap();
+        if math::abs(middle.x - 400.0) > 0.01 || math::abs(middle.y - 200.0) > 0.01 { log::error("middle {middle.x} {middle.y}"); }
+        if render::world_to_screen(vec3(0.0, 0.0, 20.0)) != nil { log::error("a point behind the eye lands"); }
+        let ray = render::screen_ray(vec2(400.0, 200.0));
         let direction: Vec3 = ray.direction;
-        if origin.x != 7.0 || direction.z != -1.0 { log::error("ray {origin.x} {direction.z}"); }
+        if math::abs(direction.z + 1.0) > 0.001 || math::abs(direction.x) > 0.001 { log::error("ray {direction.x} {direction.z}"); }
+        let right = render::world_to_screen(vec3(1.0, 0.0, 0.0)).unwrap();
+        let back = render::screen_ray(right);
+        let origin: Vec3 = back.origin;
+        let along: Vec3 = back.direction;
+        let t = -origin.z / along.z;
+        if math::abs(origin.x + along.x * t - 1.0) > 0.001 { log::error("round trip {origin.x + along.x * t}"); }
+        let world = render::screen_to_world_2d(vec2(480.0, 200.0));
+        if world.x != 4.0 || world.y != -5.0 { log::error("2d {world.x} {world.y}"); }
+        let again = render::world_to_screen_2d(vec2(4.0, -4.0));
+        if again.x != 480.0 || again.y != 120.0 { log::error("2d back {again.x} {again.y}"); }
         "#,
     );
 }

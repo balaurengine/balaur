@@ -8,7 +8,7 @@ use anyhow::{Result, anyhow, bail};
 use balaur_script::Value;
 
 use super::{
-    cached, fs_read, json_text, named, off_frame_files, packed_files, parsed, patched, resolve,
+    WriteHow, fs_read, json_text, named, off_frame_files, packed_files, parsed, patched, resolve,
     toml_parsed, writable, written,
 };
 use crate::engine::Engine;
@@ -33,7 +33,7 @@ pub(crate) fn json_read_async(eng: &Engine, args: &[Value]) -> Result<Value> {
 pub(crate) fn toml_write(eng: &Engine, args: &[Value]) -> Result<Value> {
     let (path, value) = write_args(eng, args)?;
     let text = toml::to_string(&crate::node_api::to_toml_in(eng, value)?)?;
-    written(&*files::backend(eng), &path, text.as_bytes(), cached(args)?)?;
+    written(&*files::backend(eng), &path, text.as_bytes(), WriteHow::of(args)?)?;
     Ok(Value::Nil)
 }
 
@@ -42,8 +42,8 @@ pub(crate) fn toml_write(eng: &Engine, args: &[Value]) -> Result<Value> {
 pub(crate) fn toml_write_async(eng: &Engine, args: &[Value]) -> Result<Value> {
     let (path, value) = write_args(eng, args)?;
     let table = crate::node_api::to_toml_in(eng, value)?;
-    let cached = cached(args)?;
-    Ok(write_off_frame(eng, path, cached, move || {
+    let how = WriteHow::of(args)?;
+    Ok(write_off_frame(eng, path, how, move || {
         Ok(toml::to_string(&table)?)
     }))
 }
@@ -51,15 +51,15 @@ pub(crate) fn toml_write_async(eng: &Engine, args: &[Value]) -> Result<Value> {
 pub(crate) fn json_write(eng: &Engine, args: &[Value]) -> Result<Value> {
     let (path, value) = write_args(eng, args)?;
     let text = json_text(value)?;
-    written(&*files::backend(eng), &path, text.as_bytes(), cached(args)?)?;
+    written(&*files::backend(eng), &path, text.as_bytes(), WriteHow::of(args)?)?;
     Ok(Value::Nil)
 }
 
 pub(crate) fn json_write_async(eng: &Engine, args: &[Value]) -> Result<Value> {
     let (path, value) = write_args(eng, args)?;
     let value = value.clone();
-    let cached = cached(args)?;
-    Ok(write_off_frame(eng, path, cached, move || {
+    let how = WriteHow::of(args)?;
+    Ok(write_off_frame(eng, path, how, move || {
         json_text(&value)
     }))
 }
@@ -70,7 +70,7 @@ pub(crate) fn toml_patch_file(eng: &Engine, args: &[Value]) -> Result<Value> {
     let table = table_of(eng, args.get(1))?;
     let fs = files::backend(eng);
     let text = patched(&existing(&*fs, &path), &table)?;
-    written(&*fs, &path, text.as_bytes(), false)?;
+    written(&*fs, &path, text.as_bytes(), WriteHow::default())?;
     Ok(Value::Nil)
 }
 
@@ -81,7 +81,7 @@ pub(crate) fn toml_patch_file_async(eng: &Engine, args: &[Value]) -> Result<Valu
     let table = table_of(eng, args.get(1))?;
     Ok(off_frame_files(eng, move |fs| {
         patched(&existing(fs, &path), &table)
-            .and_then(|text| written(fs, &path, text.as_bytes(), false))
+            .and_then(|text| written(fs, &path, text.as_bytes(), WriteHow::default()))
             .map_or_else(
                 |why| crate::handler::failed(format!("{why:#}")),
                 |()| Value::Nil,
@@ -141,12 +141,12 @@ fn write_args<'a>(eng: &Engine, args: &'a [Value]) -> Result<(PathBuf, &'a Value
 fn write_off_frame(
     eng: &Engine,
     path: PathBuf,
-    cached: bool,
+    how: WriteHow,
     text: impl FnOnce() -> Result<String> + Send + 'static,
 ) -> Value {
     off_frame_files(eng, move |fs| {
         text()
-            .and_then(|text| written(fs, &path, text.as_bytes(), cached))
+            .and_then(|text| written(fs, &path, text.as_bytes(), how))
             .map_or_else(
                 |why| crate::handler::failed(format!("{why:#}")),
                 |()| Value::Nil,

@@ -33,10 +33,10 @@ pub(crate) fn driven(comp: &str, method: &str) -> Option<&'static str> {
 
 /// An argument the engine takes as a table, or a payload, is an `any`, and may
 /// be left out at the end, as a `T?` may.
-pub(crate) fn signatures() -> Vec<HostSignature> {
+pub(crate) fn signatures(records: &BTreeSet<String>) -> Vec<HostSignature> {
     let cx = Cx {
         module: MODULE,
-        records: &BTreeSet::new(),
+        records,
     };
     NODE_OPS
         .iter()

@@ -70,7 +70,14 @@ that decides.
 - `contains`, `starts_with`, `ends_with`, `find` (or `-1`), `replace`, `split`, `split_once`, `chars`, `trim`,
   `to_upper`, `to_lower`, `without_marks` (decomposed, less combining marks), `split_words` (the runs
   of letters and digits), `parse_int` and `parse_float` (`0` when the text is no number).
-- `bytes()` is the UTF-8 as a `[int]`, and `encoding::from_utf8(bytes)` the way back, nil when they are not UTF-8.
+- `bytes()` is the UTF-8 as a `bytes`, and `encoding::from_utf8(data)` the way back, nil when they are not UTF-8.
+
+## Bytes
+
+- `bytes` holds one byte an element and never changes in place, as a `str` does not.
+- `encoding::pack(xs)` makes one from ints from 0 to 255, and `to_list()` gives them back.
+- `len`, `at(i)` (an index past either end traps), `slice(a, b)` (held within the bytes), `+` joins two,
+  and `==` compares them.
 
 ## Lists
 
