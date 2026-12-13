@@ -135,9 +135,12 @@ pub(crate) fn say_disabled(err: &dyn std::fmt::Display) {
 }
 
 /// Open no output device in this app: a run with no window. Its sounds still
-/// play out on the fixed step, silently, as on a machine with no device.
+/// play out on the fixed step, silently, as on a machine with no device. A
+/// project that turns audio off has no device to hold back.
 pub fn without_device(eng: &Engine) {
-    let state = eng.resource::<AudioState>();
+    let Some(state) = eng.try_resource::<AudioState>() else {
+        return;
+    };
     let mut state = state.borrow_mut();
     state.access = crate::Access::Withheld;
     state.opening = None;

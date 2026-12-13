@@ -328,15 +328,15 @@ pub(crate) fn with_host<R>(
     f: impl FnOnce(&balaur_core::Engine, &balaur_script_bs::BsHost) -> Result<R>,
 ) -> Result<R> {
     let mut app = standard_app(AppConfig::export(project_root))?;
+    // A tool plays nothing: no setting, plugin or autoplay sound opens a device.
+    #[cfg(feature = "audio")]
+    balaur_audio::without_device(&app.engine);
     // What the manifest sets, which a scene may lean on: the class words
     // `[ui] classes` declares, for one.
     if let Some(manifest) = text_of(&project_root.join("project.toml")) {
         balaur_core::settings::load(&app.engine, &manifest)?;
     }
     balaur_plugin::load_all(&mut app, extra)?;
-    // A tool plays nothing: a scene's autoplay sound opens no device.
-    #[cfg(feature = "audio")]
-    balaur_audio::without_device(&app.engine);
     let host =
         balaur_script_bs::BsHost::of(&app.engine).context("no script backend for the project")?;
     f(&app.engine, &host)

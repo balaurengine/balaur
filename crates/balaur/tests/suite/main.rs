@@ -13,6 +13,7 @@ mod bs_types;
 mod bs_units;
 mod bs_waits;
 mod chapter;
+mod check_sound;
 mod class_props;
 mod components;
 mod dap;
