@@ -700,7 +700,10 @@ fn walk_asset(state: &mut editor::State, at: inspector::AtTop, spec: any, value:
         // Not when the node's own `material` component is the source: it
         // draws them.
         if !from.here {
-            walk_material(state, at, if own == "" { from.material } else { own });
+            // An inline material another node holds has no file and no row
+            // here: its values show, written only where it lives.
+            let elsewhere = own == "" && from.material.starts_with("#");
+            walk_material(state, at, if own == "" { from.material } else { own }, elsewhere);
         }
         return;
     }
@@ -717,29 +720,29 @@ fn walk_asset(state: &mut editor::State, at: inspector::AtTop, spec: any, value:
 
 // The values a material's shader takes, read off the linked shader so the
 // rows cannot drift from it. One that will not link has none.
-fn walk_material(state: &mut editor::State, at: inspector::AtTop, reference: str) {
+fn walk_material(state: &mut editor::State, at: inspector::AtTop, reference: str, elsewhere: bool) {
     if reference == "" {
         return;
     }
     let definition = assets::load(reference);
     let shader = if definition.kind() == types::KIND_MAP { definition["shader"].as_str() } else { "" };
     if shader != "" {
-        material_line(state, at, reference, datatypes::SHADER, "@shader", "Shader", shader);
+        material_line(state, at, reference, elsewhere, datatypes::SHADER, "@shader", "Shader", shader);
         let features = util::map_or_empty(definition[project_fields::FEATURES]);
         for name in util::keys_sorted(features) {
-            material_line(state, at, reference, datatypes::FEATURE, name, "@" + name, features[name]);
+            material_line(state, at, reference, elsewhere, datatypes::FEATURE, name, "@" + name, features[name]);
         }
     }
     for parameter in render::material_params(reference) {
-        material_line(state, at, reference, parameter.type, parameter.name, util::property_label(parameter.name), parameter.value);
+        material_line(state, at, reference, elsewhere, parameter.type, parameter.name, util::property_label(parameter.name), parameter.value);
     }
 }
 
 // One row under a material. Indented, because it belongs to the row above
 // rather than the node.
-fn material_line(state: &mut editor::State, at: inspector::AtTop, reference: str, datatype: str, name: str, label: str, value: any) {
+fn material_line(state: &mut editor::State, at: inspector::AtTop, reference: str, elsewhere: bool, datatype: str, name: str, label: str, value: any) {
     let inner = inspector::at_step(at, "@" + name, "  " + label);
-    value_line(state, inner, { fields::TYPE: asset_kinds::MATERIAL, schema_fields::DATATYPE: datatype, inspector_fields::REFERENCE: reference, fields::NAME: name }, value);
+    value_line(state, inner, { fields::TYPE: asset_kinds::MATERIAL, schema_fields::DATATYPE: datatype, inspector_fields::REFERENCE: reference, fields::NAME: name, schema_fields::READONLY: elsewhere }, value);
 }
 
 fn script_section(state: &mut editor::State, node: Node) {

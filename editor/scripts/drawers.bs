@@ -948,10 +948,25 @@ fn write_parameter(state: &mut editor::State, line: inspector::Line, value: any)
     save_material(state, line, definition);
 }
 
-// A material is a file: nothing in the log names it, so the rows are told.
+// A material in a file is saved there: nothing in the log names it, so the
+// rows are told. One written inline lives in the row above its values.
 fn save_material(state: &mut editor::State, line: inspector::Line, definition: any) {
-    assets::save(line.spec[inspector_fields::REFERENCE].as_str(), definition);
+    let reference = line.spec[inspector_fields::REFERENCE].as_str();
+    if reference.starts_with("#") {
+        inspector::write_at(state, holder_of(line.at), definition);
+        return;
+    }
+    assets::save(reference, definition);
     inspector::rows_moved(state, line.at.component, [line.at.property]);
+}
+
+// The row a value's row stands under: its cursor one step back.
+fn holder_of(at: inspector::AtTop) -> inspector::AtTop {
+    let holder = inspector::at_top(at.component, at.property, at.whole);
+    for index in 0..at.path.len() - 1 {
+        holder = inspector::at_step(holder, at.path[index], at.label);
+    }
+    holder
 }
 
 // A `readonly` property is engine output: a write here would be overwritten
