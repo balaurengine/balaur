@@ -3,6 +3,15 @@
 use crate::joinable;
 use std::path::{Path, PathBuf};
 
+// The log buffer is the process's: one test's `clear` would wipe the error
+// another is about to read, so every test that reads it holds this first.
+static LOG: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+pub(crate) fn log_held() -> std::sync::MutexGuard<'static, ()> {
+    LOG.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 // The editor joins `<root>/project.toml` by hand, which a `\\?\` path
 // cannot open: Windows stops normalising one, so `/` is not a separator.
 #[test]
@@ -190,6 +199,7 @@ fn a_monkey_s_run_answers_every_call_that_leaves_the_window_as_cancelled() {
         ),
     )
     .unwrap();
+    let _held = log_held();
     balaur_core::logbuf::capture_for_test();
     balaur_core::logbuf::clear();
     let mut config = balaur::AppConfig::dev(dir.path().to_string_lossy().as_ref());
