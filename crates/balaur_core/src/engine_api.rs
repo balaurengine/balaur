@@ -60,7 +60,8 @@ use scene_calls::{
     patch_components, set_components, take_changes, to_table, to_toml,
 };
 use strings::{
-    strings_locale, strings_locales, strings_right_to_left, strings_set_locale, strings_tr,
+    strings_date, strings_locale, strings_locales, strings_number, strings_percent,
+    strings_right_to_left, strings_set_locale, strings_tr,
 };
 
 /// One engine operation, tagged with the module it belongs to.
@@ -69,7 +70,39 @@ pub struct EngineOp {
     pub name: &'static str,
     /// What it does besides answering, for the script checker.
     pub effect: Effect,
-    pub call: fn(&Engine, &[Value]) -> Result<Value>,
+    pub call: OpCall,
+}
+
+/// How an operation takes its arguments.
+#[derive(Clone, Copy)]
+pub enum OpCall {
+    /// Each argument built as a value first.
+    Values(fn(&Engine, &[Value]) -> Result<Value>),
+    /// Each read as the call asks: a list walked where the script holds it.
+    Args(fn(&Engine, &mut dyn balaur_script::Args) -> Result<Value>),
+}
+
+impl EngineOp {
+    /// The operation added to `m` as a script function.
+    pub fn register<'m>(
+        &self,
+        m: &'m mut balaur_script::Module<Engine>,
+    ) -> balaur_script::Registered<'m, 'static, Engine> {
+        let registered = match self.call {
+            OpCall::Values(call) => m.function_raw(self.name, Box::new(call)),
+            OpCall::Args(call) => m.function_typed(self.name, Box::new(call)),
+        };
+        registered.effect(self.effect);
+        registered
+    }
+
+    /// The operation run on values already built, as a test calls it.
+    pub fn run(&self, eng: &Engine, args: &[Value]) -> Result<Value> {
+        match self.call {
+            OpCall::Values(call) => call(eng, args),
+            OpCall::Args(call) => call(eng, &mut balaur_script::Values(args)),
+        }
+    }
 }
 
 /// An `_async` twin: work off the frame, its answer an outside arrival.
@@ -83,7 +116,7 @@ const fn op(
         module,
         name,
         effect,
-        call,
+        call: OpCall::Values(call),
     }
 }
 
@@ -327,6 +360,9 @@ pub const KERNEL_OPS: [&[EngineOp]; 4] = [
         op(modules::STRINGS, functions::LOCALE, Reads, strings_locale),
         op(modules::STRINGS, "set_locale", Draws, strings_set_locale),
         op(modules::STRINGS, "locales", Reads, strings_locales),
+        op(modules::STRINGS, "number", Reads, strings_number),
+        op(modules::STRINGS, "percent", Reads, strings_percent),
+        op(modules::STRINGS, "date", Reads, strings_date),
         op(
             modules::STRINGS,
             "system_locale",
@@ -457,7 +493,12 @@ pub const KERNEL_OPS: [&[EngineOp]; 4] = [
             Reads,
             json_parse_checked,
         ),
-        op(modules::JSON, functions::ENCODE, Reads, json_encode),
+        EngineOp {
+            module: modules::JSON,
+            name: functions::ENCODE,
+            effect: Reads,
+            call: OpCall::Args(json_encode),
+        },
         off_frame(modules::JSON, functions::ENCODE_ASYNC, json_encode_async),
         op(modules::JSON, functions::READ, Reads, json_read),
         off_frame(modules::JSON, functions::READ_ASYNC, json_read_async),

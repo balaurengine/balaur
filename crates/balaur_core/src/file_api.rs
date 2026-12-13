@@ -17,6 +17,7 @@ use crate::vocabulary::{keys, words};
 mod bytes;
 mod data;
 mod json;
+mod json_out;
 pub(crate) use bytes::{fs_read_bytes, fs_read_bytes_async, fs_write_bytes, fs_write_bytes_async};
 pub(crate) use data::{
     json_read, json_read_async, json_write, json_write_async, toml_patch_file,
@@ -847,9 +848,17 @@ fn parse_json_text(text: &str) -> serde_json::Result<Value> {
     serde_json::from_str::<json::Parsed>(text).map(|json::Parsed(value)| value)
 }
 
-pub(crate) fn json_encode(_: &Engine, args: &[Value]) -> Result<Value> {
-    let value = args.first().ok_or_else(|| anyhow!("nothing to encode"))?;
-    Ok(Value::Str(json_text(value)?))
+/// `json.encode`: a list or map written from where the script holds it,
+/// with no copy of it built first.
+pub(crate) fn json_encode(_: &Engine, args: &mut dyn balaur_script::Args) -> Result<Value> {
+    if args.is_empty() {
+        bail!("nothing to encode");
+    }
+    let mut out = json_out::JsonOut::default();
+    if !args.walk(0, &mut out) {
+        balaur_script::walk_value(&args.value(0), &mut out);
+    }
+    Ok(Value::Str(out.finish()?))
 }
 
 /// `json.encode_async`: `encode` on a worker; a value with no JSON form

@@ -293,13 +293,12 @@ fn a_set_of_what_a_component_holds_already_changes_nothing() {
     assert!(take_changes(&app.engine).is_empty(), "the same whole again");
 }
 
-fn scene_op(name: &str) -> fn(&Engine, &[Value]) -> anyhow::Result<Value> {
+fn scene_op(name: &str) -> &'static balaur_core::engine_api::EngineOp {
     balaur_core::engine_api::KERNEL_OPS
         .iter()
         .flat_map(|ops| ops.iter())
         .find(|op| op.module == "scene" && op.name == name)
         .unwrap_or_else(|| panic!("no scene.{name}"))
-        .call
 }
 
 fn write(node: &Value, component: &str, values: Value) -> Value {
@@ -323,7 +322,9 @@ fn one_list_writes_several_components_of_one_node_in_its_order() {
         ),
         write(&lamp, "transform", position([3.0, 0.0, 0.0])),
     ]);
-    let took = scene_op("patch_components")(&app.engine, &[writes]).unwrap();
+    let took = scene_op("patch_components")
+        .run(&app.engine, &[writes])
+        .unwrap();
     assert_eq!(took, Value::Bool(true));
     let transform = call(
         &app.engine,

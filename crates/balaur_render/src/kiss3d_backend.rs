@@ -611,6 +611,13 @@ impl Running {
         if app.engine.quit_requested() {
             return false;
         }
+        if let Some(fps) = app
+            .engine
+            .try_resource::<WindowConfig>()
+            .and_then(|config| config.borrow_mut().max_fps.take())
+        {
+            self.budget = balaur_core::project::frame_budget_of(fps);
+        }
         pacing::cap_frame_rate(self.budget, self.last);
         true
     }
@@ -743,17 +750,21 @@ fn chain_of(
 }
 
 /// Apply fullscreen and cursor state scripts asked for since the last frame.
-fn apply_window_config(app: &App, window: &Window) {
+fn apply_window_config(app: &App, window: &mut Window) {
     let Some(config) = app.engine.try_resource::<WindowConfig>() else {
         return;
     };
     let mut config = config.borrow_mut();
     // Every frame: an automatic bar follows the system's dark mode as it moves.
     crate::bars::apply(window, config.status_bar, config.status_bar_hidden);
+    crate::window_place::apply(&app.engine, &mut config, window);
     if !config.changed {
         return;
     }
     config.changed = false;
+    if let Some(title) = config.title.take() {
+        window.set_title(&title);
+    }
     // A window mode is a window-manager idea: on a phone the app already owns
     // the screen, and kiss3d exposes no toggle there.
     #[cfg(not(mobile))]

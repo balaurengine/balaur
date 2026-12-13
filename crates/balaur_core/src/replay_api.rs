@@ -13,7 +13,7 @@ use anyhow::{Result, anyhow};
 use balaur_script::{Effect, Module, Value};
 
 use crate::engine::Engine;
-use crate::engine_api::{EngineOp, number, text};
+use crate::engine_api::{EngineOp, OpCall, number, text};
 use crate::replay::{self, PlayState, Recording, ReplayPlayer, Session};
 use crate::vocabulary::keys;
 use crate::vocabulary::words;
@@ -26,97 +26,97 @@ pub const REPLAY_OPS: &[EngineOp] = &[
         module: "replay",
         name: "record",
         effect: Effect::External,
-        call: record,
+        call: OpCall::Values(record),
     },
     EngineOp {
         module: "replay",
         name: "stop",
         effect: Effect::External,
-        call: stop,
+        call: OpCall::Values(stop),
     },
     EngineOp {
         module: "replay",
         name: "recording",
         effect: Effect::Reads,
-        call: recording,
+        call: OpCall::Values(recording),
     },
     EngineOp {
         module: "replay",
         name: "load",
         effect: Effect::External,
-        call: load,
+        call: OpCall::Values(load),
     },
     EngineOp {
         module: "replay",
         name: "unload",
         effect: Effect::External,
-        call: unload,
+        call: OpCall::Values(unload),
     },
     EngineOp {
         module: "replay",
         name: "play",
         effect: Effect::External,
-        call: play,
+        call: OpCall::Values(play),
     },
     EngineOp {
         module: "replay",
         name: "pause",
         effect: Effect::External,
-        call: pause,
+        call: OpCall::Values(pause),
     },
     EngineOp {
         module: "replay",
         name: "seek",
         effect: Effect::External,
-        call: seek,
+        call: OpCall::Values(seek),
     },
     EngineOp {
         module: "replay",
         name: "state",
         effect: Effect::Reads,
-        call: state,
+        call: OpCall::Values(state),
     },
     EngineOp {
         module: "replay",
         name: "position",
         effect: Effect::Reads,
-        call: position,
+        call: OpCall::Values(position),
     },
     EngineOp {
         module: "replay",
         name: "header",
         effect: Effect::Reads,
-        call: header,
+        call: OpCall::Values(header),
     },
     EngineOp {
         module: "replay",
         name: "info",
         effect: Effect::External,
-        call: info,
+        call: OpCall::Values(info),
     },
     EngineOp {
         module: "replay",
         name: "events",
         effect: Effect::Reads,
-        call: events,
+        call: OpCall::Values(events),
     },
     EngineOp {
         module: "replay",
         name: "marks",
         effect: Effect::Reads,
-        call: marks,
+        call: OpCall::Values(marks),
     },
     EngineOp {
         module: "replay",
         name: "divergence_tick",
         effect: Effect::Reads,
-        call: diverged,
+        call: OpCall::Values(diverged),
     },
     EngineOp {
         module: "replay",
         name: "recording_name",
         effect: Effect::Reads,
-        call: recording_name,
+        call: OpCall::Values(recording_name),
     },
 ];
 
@@ -172,7 +172,7 @@ pub fn install_replay_api(m: &mut Module<Engine>) {
         ("recording_name", &[], "() -> string", "A file-safe name for a recording starting now, so a list of them sorts by when they ran."),
     ]);
     for d in REPLAY_OPS {
-        m.function_raw(d.name, Box::new(d.call)).effect(d.effect);
+        d.register(m);
     }
     m.constant(
         "STATE_STOPPED",

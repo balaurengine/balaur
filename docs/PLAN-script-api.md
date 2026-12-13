@@ -3,8 +3,7 @@
 A review of the script API against Polyglot Pirates found its calls generic.
 The game shows through in a few calls, a few jobs have two routes, and some
 basics are missing, so scripts write them by hand. What is left is the
-cleanup, what a call copies (steps 2 and 3), and two pieces that wait on a
-choice. Vector operators are step 4 of
+cleanup, and what a call copies (step 2). Vector operators are step 4 of
 [PLAN-balaur-script.md](PLAN-balaur-script.md).
 
 One rule holds every step: a call takes one shape. Where a call would take two
@@ -23,7 +22,18 @@ pictures a sprite and `render::draw_texture_2d` draw. A transform's
 `set_global_rotation`, and `render::screen_ray`,
 `world_to_screen`, `screen_to_world_2d` and `world_to_screen_2d`. A call
 marked `reads` or `external` reads its string arguments where the script left
-them, and `engine::function_costs` counts each engine call.
+them, and `engine::function_costs` counts each engine call. A value one script
+passes to another of the same instance through `node.call` is the same
+counted value; `emit` copies it once as it queues it. `json::encode` writes
+a list or map from where the script holds it: a 1000-row list allocates no
+more than a number does. `strings::number`,
+`percent` and `date` write as the locale in force does, from a CLDR 47 table
+of 266 locales that `scripts/locale_formats.mjs` reads out of Node's ICU: it
+adds 66 KB to a wasm where ICU4X's `icu_decimal` and `icu_datetime` added
+748 KB. `events::listen` takes a `data` value it hands the handler.
+`window::set_title`, `set_max_fps`, `set_size`, `set_position` and
+`set_monitor` change the window from the next frame, and `window::monitors`
+lists where it may go, over calls the kiss3d fork gained for them.
 
 The editor and Polyglot Pirates were profiled over 100 frames at rest. The
 editor made 20,991 `node.is_valid` and 20,592 `node.has_component` calls,
@@ -39,53 +49,25 @@ No call runs hundreds of times a frame, so none takes a list form yet.
    a `ui::Control` record onto a widget's components and calls a script's
    method on `on_click`, `on_change` and `on_submit`
    (`crates/balaur_ui/src/widget/write.rs`, 693 lines). The editor's forms are
-   built on it (`editor/scripts/form.bs`). Done: the forms write through the
-   batch calls and hear their widgets through `events::listen`, and both calls
-   are gone. `ui::edit` stays: it acts as the reader would. A widget that acts
+   built on it (`editor/scripts/form.bs`) and pass `data` to 151 handlers,
+   which `events::listen` now carries. Two gaps stay: `ui::write` calls a
+   handler in the frame the edit happens, and `events::listen` hears it at
+   the next frame's top; and `set_components` finds a value already held by
+   building the component's whole table, which `ui::write`'s memo skips. Done: the forms write through
+   the batch calls and hear their widgets through `events::listen`, and both
+   calls are gone. `ui::edit` stays: it acts as the reader would. A widget that acts
    on the same value written again, as `scroll_offset` or a menu's `showing`
    may, is tested and given its own call if it needs one.
-2. **Lists and maps read where they lie.** A call marked `reads` or
-   `external` reads its strings in the script's memory; every other argument
-   is still copied out before the call. `json::encode`, `toml::encode`, the
+2. **The other lists read where they lie.** `toml::encode`, the
    `render::draw_*` lists and `scene::repeat`'s items each build a copy of a
-   list or map. A call that changes a node is no candidate: it may announce
-   the change, and the hook runs before the call returns. Done: those calls
-   walk the list or map in place, and a budget test holds a list argument to
-   what a number costs.
-3. **A value passed between scripts as it is.** `node.call` and `node.emit`
-   hand their values to the engine, which makes its own of them and writes
-   those back for the script that hears: 296 and 189 call sites, most in
-   Polyglot Pirates. Every unit of a project lives in one memory
-   (`ARCHITECTURE.md`). Done: a value one script passes to another of the same
-   instance is the same counted value, as it is in a direct call, so a list the
-   hearer changes is the sender's list. A value that leaves the instance is
-   still copied: into a recording, or between the editor's scripts and a
-   game's.
-4. **Numbers and dates in the locale's format.** `strings::tr` picks a plural
-   form, but nothing writes a number or a date for a locale. Polyglot Pirates'
-   `grouped` (`scripts/numbers.bs`) always puts a comma between thousands.
-   Done: `strings` writes a number, a percentage and a date as the current
-   locale writes them, from CLDR's data for the project's locales.
-5. **The window as the game runs.** `[window] width`, `height` and `max_fps`
-   apply on the next run, and nothing sets the title, the position or the
-   monitor. An options screen cannot apply a resolution or a frame cap. Done:
-   each changes while the game runs, through one route. `set_window_mode`
-   follows the same route.
+   list or map. A draw call is marked `draws`, and some `draws` calls change a
+   node and announce it, so a draw list needs a mark of its own saying the
+   call runs no script. `toml::encode` turns nodes into paths as it builds its
+   table, so it would walk into that table rather than into text. Done: those
+   calls walk their list, and `lent_lists.rs` holds each to what a number
+   costs.
 
 ## Open questions
 
-- **How a form hears its widgets** (step 1). `ui::write` calls
-  `on_click(data, edit, node)` on a `target` it names, and the editor's forms
-  pass `data` in 151 handlers. `events::listen` calls `on_<event>(payload,
-  source)` and carries no `data`. Either a listen row takes `data`, or each
-  handler reads what it needs from the source node.
-- **Which route changes the window** (step 5): `settings::set` applied at
-  once, or calls in `window`, but never both.
-- **Whether a queued event shares its value** (step 3). A sender that
-  changes a list after `emit` and before the event is heard would change
-  what is heard. Copy a queued value once, or say that it is shared.
 - **`node.call` has four `any` slots.** One list of arguments would hold any
   number; every caller moves.
-- **Which crate holds the locale data** (step 4). ICU4X's formatters carry
-  more than a phone or a page wants. A cut of CLDR for the project's locales
-  may be enough. Measure both against `docs/PLAN-build-size.md`.

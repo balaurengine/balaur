@@ -41,12 +41,12 @@ pub const OPS: &[balaur_core::engine_api::EngineOp] = &[
         module: "engine",
         name: "open_url",
         effect: Effect::External,
-        call: open_url,
+        call: balaur_core::engine_api::OpCall::Values(open_url),
     },
     balaur_core::engine_api::EngineOp {
         module: "engine",
         name: "reveal",
         effect: Effect::External,
-        call: reveal,
+        call: balaur_core::engine_api::OpCall::Values(reveal),
     },
 ];

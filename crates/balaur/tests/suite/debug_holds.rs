@@ -196,7 +196,7 @@ fn a_stop_and_the_resume_after_it_are_two_events() {
         balaur_core::events::DEBUGGER_STOPPED,
         balaur_core::events::DEBUGGER_RESUMED,
     ] {
-        balaur_core::events::subscribe(&app.engine, ear, name, None);
+        balaur_core::events::subscribe(&app.engine, ear, name, None, balaur_script::Value::Nil);
     }
     let heard = |app: &App, name: &str| balaur_core::events::delivered(&app.engine, name);
     let host = app.engine.script_host().unwrap();

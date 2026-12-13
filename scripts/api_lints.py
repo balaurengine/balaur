@@ -453,6 +453,7 @@ ANY_ALLOWED = {
     "assets::schema": ("(str) -> any", SPEC),
     "browser::post_message": ("(any) -> bool", FROM_OUTSIDE),
     "events::emit": ("(str, any)", CALLERS_OWN),
+    "events::listen": ("(Node, str, Node?, any)", CALLERS_OWN),
     "json::encode": ("(any) -> str", FROM_OUTSIDE),
     "json::encode_async": ("(any) -> int", FROM_OUTSIDE),
     "json::parse": ("(str) -> any", FROM_OUTSIDE),

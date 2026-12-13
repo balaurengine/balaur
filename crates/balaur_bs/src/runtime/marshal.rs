@@ -21,6 +21,24 @@ impl Runtime {
             (Ty::Array(et), Value::Array(items)) => {
                 smallvec::smallvec![Raw::I32(self.array_of(et, items.iter())? as i32)]
             }
+            (Ty::Any, Value::Held(p)) => {
+                // A constant's count is below one and stays so.
+                let count = if *p == 0 {
+                    0
+                } else {
+                    rd32(&Live(&*self.wasm), *p as usize) as i32
+                };
+                if count >= 1 {
+                    self.wasm.write(*p as usize, &(count + 1).to_le_bytes());
+                }
+                smallvec::smallvec![Raw::I32(*p as i32)]
+            }
+            (_, Value::Held(_)) => {
+                return fail(format!(
+                    "a held `any` is handed only to an `any`, not a {}",
+                    show(ty)
+                ));
+            }
             (Ty::Any, v) => {
                 let cell = values::any_cell(v, |part| match part {
                     Part::Packed(b) => self.packed_of(b),

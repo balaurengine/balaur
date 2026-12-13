@@ -605,8 +605,7 @@ impl App {
     /// second on a machine with vsync off, which on a laptop is audible.
     #[must_use]
     pub fn frame_budget(&self) -> Option<Duration> {
-        let fps = crate::project::max_fps(&self.engine);
-        (fps > 0).then(|| Duration::from_secs_f32(1.0 / fps as f32))
+        crate::project::frame_budget_of(crate::project::max_fps(&self.engine))
     }
 
     #[must_use]

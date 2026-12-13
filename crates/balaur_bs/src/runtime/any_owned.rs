@@ -66,7 +66,8 @@ pub(crate) fn any_owned(ctx: &mut dyn ImportCtx, v: &Value) -> Result<Option<u32
 /// them: what a value holds before the block holding it.
 fn plan(v: &Value, sizes: &mut Vec<usize>) {
     match v {
-        Value::Void | Value::Vector(_) => return,
+        // A held cell is handed whole to an `any`, never written inside another.
+        Value::Void | Value::Vector(_) | Value::Held(_) => return,
         Value::Bool(_) | Value::Int(_) | Value::Node(_) | Value::Float(_) => {}
         Value::Str(s) => sizes.push(8 + s.len()),
         Value::Bytes(b) => sizes.push(8 + b.len()),
@@ -180,7 +181,7 @@ impl Blocks<'_, '_> {
     /// The cell holding `v`, 0 for nil.
     fn write(&mut self, v: &Value) -> Result<u32, String> {
         Ok(match v {
-            Value::Void | Value::Vector(_) => 0,
+            Value::Void | Value::Vector(_) | Value::Held(_) => 0,
             Value::Bool(b) => self.cell(BOOL, u64::from(*b))?,
             Value::Int(x) => self.cell(INT, x.cast_unsigned())?,
             Value::Node(x) => self.cell(NODE, x.cast_unsigned())?,

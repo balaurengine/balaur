@@ -20,55 +20,55 @@ pub const DEBUGGER_OPS: &[EngineOp] = &[
         module: "debugger",
         name: "set_breakpoints",
         effect: Effect::External,
-        call: set_breakpoints,
+        call: balaur_core::engine_api::OpCall::Values(set_breakpoints),
     },
     EngineOp {
         module: "debugger",
         name: "breakpoints",
         effect: Effect::Reads,
-        call: breakpoints,
+        call: balaur_core::engine_api::OpCall::Values(breakpoints),
     },
     EngineOp {
         module: "debugger",
         name: "stop_location",
         effect: Effect::Reads,
-        call: paused,
+        call: balaur_core::engine_api::OpCall::Values(paused),
     },
     EngineOp {
         module: "debugger",
         name: "resume",
         effect: Effect::Calls,
-        call: resume,
+        call: balaur_core::engine_api::OpCall::Values(resume),
     },
     EngineOp {
         module: "debugger",
         name: "set_break_on_error",
         effect: Effect::External,
-        call: set_break_on_error,
+        call: balaur_core::engine_api::OpCall::Values(set_break_on_error),
     },
     EngineOp {
         module: "debugger",
         name: "break_on_error",
         effect: Effect::Reads,
-        call: break_on_error,
+        call: balaur_core::engine_api::OpCall::Values(break_on_error),
     },
     EngineOp {
         module: "debugger",
         name: "request_break",
         effect: Effect::External,
-        call: request_break,
+        call: balaur_core::engine_api::OpCall::Values(request_break),
     },
     EngineOp {
         module: "debugger",
         name: "set_scope",
         effect: Effect::Changes,
-        call: set_scope,
+        call: balaur_core::engine_api::OpCall::Values(set_scope),
     },
     EngineOp {
         module: "debugger",
         name: "scope",
         effect: Effect::Reads,
-        call: scope,
+        call: balaur_core::engine_api::OpCall::Values(scope),
     },
 ];
 
@@ -101,7 +101,7 @@ pub fn install_debugger_api(m: &mut Module<Engine>) {
         ("scope", &[], "() -> node?", "The node whose subtree a pause holds still, or nil when a pause stops the whole tree."),
     ]);
     for d in DEBUGGER_OPS {
-        m.function_raw(d.name, Box::new(d.call)).effect(d.effect);
+        d.register(m);
     }
     m.constant("CONTINUE", Value::Str(StepMode::Continue.name().into()));
     m.constant("STEP_OVER", Value::Str(StepMode::Over.name().into()));

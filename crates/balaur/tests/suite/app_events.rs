@@ -370,3 +370,29 @@ fn a_snapshot_restore_is_heard_as_the_nodes_it_changed() {
     let back = balaur_core::scene::find_node(&eng.world(), root, "Kept");
     assert!(back.is_some(), "control: the restore put Kept back");
 }
+
+// A form hears each row's widget with the row it belongs to: what a listen
+// passes comes back with every event, and listening again replaces it.
+#[test]
+fn a_listener_hears_with_the_data_it_listened_with() {
+    let script = ear(r#"
+    pub fn init() {
+        events::listen(self.node, "ping", nil, { "row": 1 });
+        events::listen(self.node, "ping", nil, { "row": 2 });
+    }
+    pub fn update(dt: float) {
+        if scene::variable("said").as_str() == "" {
+            scene::set_variable("said", "sent;");
+            events::emit("ping", 7);
+        }
+    }
+    pub fn on_ping(payload: any, source: any, data: any) {
+        tell("payload {payload.as_int()} row {data[\"row\"].as_int()}");
+    }
+"#);
+    let (_dir, mut app) = app_with(&script);
+    for _ in 0..3 {
+        app.tick(1.0 / 60.0);
+    }
+    assert!(said(&app).contains("payload 7 row 2;"), "{}", said(&app));
+}

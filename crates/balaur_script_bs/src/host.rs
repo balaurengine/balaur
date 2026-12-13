@@ -24,6 +24,7 @@ mod engine_facing;
 mod exports;
 mod holds;
 mod links;
+mod passing;
 mod profile;
 mod scenes;
 mod tasks;
@@ -465,7 +466,7 @@ impl BsHost {
         let (engine, registry) = (self.inner.engine.clone(), self.inner.registry.clone());
         let host = Rc::downgrade(&self.inner);
         HostFns::default()
-            .bind_engine(move |key, ret| crate::bind(&engine, &registry, key, ret))
+            .bind_engine(passing::binder(engine, registry, host.clone(), place))
             .scripts(move |node, file, class| {
                 let inner = host.upgrade()?;
                 let inst = inner.by_node.borrow().get(&node.cast_unsigned()).cloned()?;

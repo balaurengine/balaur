@@ -265,6 +265,7 @@ fn signature(
         effect: effect(entry.effect.unwrap_or_default()),
         live_result: entry.live_result,
         live_receiver: entry.live_receiver,
+        passes_any: false,
     }
 }
 

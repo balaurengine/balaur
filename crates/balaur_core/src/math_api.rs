@@ -13,7 +13,7 @@ use anyhow::Result;
 use balaur_script::{Effect, Module, Value};
 
 use crate::engine::Engine;
-use crate::engine_api::{EngineOp, number};
+use crate::engine_api::{EngineOp, OpCall, number};
 use crate::vocabulary::words;
 
 pub const MATH_OPS: &[EngineOp] = &[
@@ -21,145 +21,145 @@ pub const MATH_OPS: &[EngineOp] = &[
         module: "math",
         name: "sin",
         effect: Effect::Reads,
-        call: sin,
+        call: OpCall::Values(sin),
     },
     EngineOp {
         module: "math",
         name: "cos",
         effect: Effect::Reads,
-        call: cos,
+        call: OpCall::Values(cos),
     },
     EngineOp {
         module: "math",
         name: "tan",
         effect: Effect::Reads,
-        call: tan,
+        call: OpCall::Values(tan),
     },
     EngineOp {
         module: "math",
         name: "asin",
         effect: Effect::Reads,
-        call: asin,
+        call: OpCall::Values(asin),
     },
     EngineOp {
         module: "math",
         name: "acos",
         effect: Effect::Reads,
-        call: acos,
+        call: OpCall::Values(acos),
     },
     EngineOp {
         module: "math",
         name: "atan",
         effect: Effect::Reads,
-        call: atan,
+        call: OpCall::Values(atan),
     },
     EngineOp {
         module: "math",
         name: "atan2",
         effect: Effect::Reads,
-        call: atan2,
+        call: OpCall::Values(atan2),
     },
     EngineOp {
         module: "math",
         name: "sinh",
         effect: Effect::Reads,
-        call: sinh,
+        call: OpCall::Values(sinh),
     },
     EngineOp {
         module: "math",
         name: "cosh",
         effect: Effect::Reads,
-        call: cosh,
+        call: OpCall::Values(cosh),
     },
     EngineOp {
         module: "math",
         name: "tanh",
         effect: Effect::Reads,
-        call: tanh,
+        call: OpCall::Values(tanh),
     },
     EngineOp {
         module: "math",
         name: "exp",
         effect: Effect::Reads,
-        call: exp,
+        call: OpCall::Values(exp),
     },
     EngineOp {
         module: "math",
         name: "log",
         effect: Effect::Reads,
-        call: log,
+        call: OpCall::Values(log),
     },
     EngineOp {
         module: "math",
         name: "log10",
         effect: Effect::Reads,
-        call: log10,
+        call: OpCall::Values(log10),
     },
     EngineOp {
         module: "math",
         name: "pow",
         effect: Effect::Reads,
-        call: pow,
+        call: OpCall::Values(pow),
     },
     EngineOp {
         module: "math",
         name: "sqrt",
         effect: Effect::Reads,
-        call: sqrt,
+        call: OpCall::Values(sqrt),
     },
     EngineOp {
         module: "math",
         name: "abs",
         effect: Effect::Reads,
-        call: abs,
+        call: OpCall::Values(abs),
     },
     EngineOp {
         module: "math",
         name: "floor",
         effect: Effect::Reads,
-        call: floor,
+        call: OpCall::Values(floor),
     },
     EngineOp {
         module: "math",
         name: "ceil",
         effect: Effect::Reads,
-        call: ceil,
+        call: OpCall::Values(ceil),
     },
     EngineOp {
         module: "math",
         name: "round",
         effect: Effect::Reads,
-        call: round,
+        call: OpCall::Values(round),
     },
     EngineOp {
         module: "math",
         name: "min",
         effect: Effect::Reads,
-        call: min,
+        call: OpCall::Values(min),
     },
     EngineOp {
         module: "math",
         name: "max",
         effect: Effect::Reads,
-        call: max,
+        call: OpCall::Values(max),
     },
     EngineOp {
         module: "math",
         name: "clamp",
         effect: Effect::Reads,
-        call: clamp,
+        call: OpCall::Values(clamp),
     },
     EngineOp {
         module: "math",
         name: "to_radians",
         effect: Effect::Reads,
-        call: rad,
+        call: OpCall::Values(rad),
     },
     EngineOp {
         module: "math",
         name: "to_degrees",
         effect: Effect::Reads,
-        call: deg,
+        call: OpCall::Values(deg),
     },
 ];
 
@@ -195,7 +195,7 @@ pub fn install_math_api(m: &mut Module<Engine>) {
         ("to_degrees", &[], "(radians: float) -> float", "Radians converted to degrees."),
     ]);
     for d in MATH_OPS {
-        m.function_raw(d.name, Box::new(d.call)).effect(d.effect);
+        d.register(m);
     }
     m.constant("PI", Value::Num(std::f64::consts::PI));
     m.constant("TAU", Value::Num(std::f64::consts::TAU));

@@ -11,6 +11,7 @@ mod language;
 mod tools;
 mod value;
 mod vocabulary;
+mod walk;
 
 pub use bindings::{
     Binding, BoundFn, Call, Declared, Effect, Entry, FnDoc, Module, RecordDoc, Registered, TypedFn,
@@ -20,3 +21,4 @@ pub use debug::{Frame, Pause, PauseReason, StepMode};
 pub use language::{ScriptCompiler, ScriptHost};
 pub use tools::{Diagnostic, Item, LanguageTools, Location, Symbol, tool_answer};
 pub use value::{Args, FromArg, FromArgs, IntoValue, Lend, NodeId, Value, Values, expect_arity};
+pub use walk::{Walk, walk_value};

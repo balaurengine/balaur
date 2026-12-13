@@ -106,6 +106,11 @@ pub trait Args {
     }
     /// Missing, or nil.
     fn is_nil(&self, index: usize) -> bool;
+    /// The argument told to `out` where the backend holds it, with no value
+    /// built; `false` where it cannot, and [`Args::value`] reads it.
+    fn walk(&self, _index: usize, _out: &mut dyn crate::Walk) -> bool {
+        false
+    }
     /// The argument whatever its kind, moved out where the backend holds it
     /// built: a second read of it may find nil. Nil past the last.
     fn value(&mut self, index: usize) -> Value;

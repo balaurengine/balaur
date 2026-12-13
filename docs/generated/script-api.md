@@ -64,14 +64,14 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`settings`](#settings) | 11 | 0 |
 | [`skeleton`](#skeleton) | 1 | 0 |
 | [`steam`](#steam) | 3 | 2440 |
-| [`strings`](#strings) | 6 | 0 |
+| [`strings`](#strings) | 9 | 2 |
 | [`task`](#task) | 4 | 0 |
 | [`time`](#time) | 14 | 0 |
 | [`toml`](#toml) | 12 | 0 |
 | [`types`](#types) | 0 | 8 |
 | [`ui`](#ui) | 40 | 67 |
 | [`websocket`](#websocket) | 7 | 17 |
-| [`window`](#window) | 12 | 7 |
+| [`window`](#window) | 19 | 7 |
 
 ## `Vec2`
 
@@ -397,7 +397,7 @@ Named events between scripts. A node hears its own events, and after `listen` an
 | --- | --- | --- |
 | `emit` | `(str, any)` | changes |
 | `hearers` | `(Node) -> [events::Hearer]` | reads |
-| `listen` | `(Node, str, Node?)` | changes |
+| `listen` | `(Node, str, Node?, any)` | changes |
 | `next` | `(str, Node?) -> int` | changes |
 | `stop_listening` | `(Node, str, Node?)` | changes |
 
@@ -1428,12 +1428,22 @@ Localization: one `strings/<locale>.toml` per language, keys to strings. `[local
 
 | Function | Signature | Effect |
 | --- | --- | --- |
+| `date` | `(time::Date, str) -> str` | reads |
 | `locale` | `() -> str` | reads |
 | `locales` | `() -> [str]` | reads |
+| `number` | `(float, int?) -> str` | reads |
+| `percent` | `(float, int?) -> str` | reads |
 | `right_to_left` | `() -> bool` | reads |
 | `set_locale` | `(str)` | draws |
 | `system_locale` | `() -> str?` | reads |
 | `tr` | `(str, any) -> str` | reads |
+
+**Constants** (2):
+
+| Name | Value |
+| --- | --- |
+| `LONG` | `"long"` |
+| `SHORT` | `"short"` |
 
 ## `task`
 
@@ -1625,14 +1635,21 @@ The OS window and the display under it: mode, cursor, app icon, keep-awake, the 
 | --- | --- | --- |
 | `display` | `() -> window::Display?` | reads |
 | `gpu` | `() -> window::Gpu?` | reads |
+| `monitor` | `() -> int?` | reads |
+| `monitors` | `() -> [window::Monitor]` | reads |
 | `refresh_rate` | `() -> float` | reads |
 | `safe_area` | `() -> window::SafeArea` | reads |
 | `set_app_icon` | `(str, window::AppIconOptions?)` | external |
 | `set_cursor_grab` | `(bool)` | external |
 | `set_cursor_hidden` | `(bool)` | external |
 | `set_keep_awake` | `(bool)` | external |
+| `set_max_fps` | `(int)` | external |
+| `set_monitor` | `(int)` | external |
+| `set_position` | `(int, int)` | external |
+| `set_size` | `(float, float)` | external |
 | `set_status_bar` | `(str)` | external |
 | `set_status_bar_hidden` | `(bool)` | external |
+| `set_title` | `(str)` | external |
 | `set_window_mode` | `(str)` | external |
 | `titlebar` | `() -> window::Titlebar` | reads |
 

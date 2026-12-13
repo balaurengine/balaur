@@ -67,18 +67,18 @@ pub const OPS: &[balaur_core::engine_api::EngineOp] = &[
         module: "engine",
         name: "set_script_profiling",
         effect: Effect::Calls,
-        call: set_script_profiling,
+        call: balaur_core::engine_api::OpCall::Values(set_script_profiling),
     },
     balaur_core::engine_api::EngineOp {
         module: "engine",
         name: "script_costs",
         effect: Effect::Reads,
-        call: script_costs,
+        call: balaur_core::engine_api::OpCall::Values(script_costs),
     },
     balaur_core::engine_api::EngineOp {
         module: "engine",
         name: "function_costs",
         effect: Effect::Calls,
-        call: function_costs,
+        call: balaur_core::engine_api::OpCall::Values(function_costs),
     },
 ];

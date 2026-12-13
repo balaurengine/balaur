@@ -32,6 +32,16 @@ pub struct WindowConfig {
     /// contrast with it.
     pub status_bar: crate::status_bar::StatusBar,
     pub status_bar_hidden: bool,
+    /// The title a script asked for, until the window takes it.
+    pub title: Option<String>,
+    /// The frame cap a script asked for, until the loop takes it.
+    pub max_fps: Option<u32>,
+    /// The inner size in logical pixels a script asked for, until the window takes it.
+    pub size: Option<(f64, f64)>,
+    /// The desktop position in physical pixels a script asked for.
+    pub position: Option<(i32, i32)>,
+    /// The monitor a script asked the window onto, by its place in `window::monitors`.
+    pub monitor: Option<usize>,
     pub changed: bool,
     /// The mode last put on the window; it opens windowed. Only a change of
     /// mode touches maximize and fullscreen, so a cursor grab does not undo a

@@ -336,7 +336,13 @@ fn a_label_takes_a_click_while_a_listener_names_it() {
     };
     assert!(!click(&mut app), "nothing hears it yet");
     let name = balaur_core::hooks::POINTER_CLICK;
-    balaur_core::events::subscribe(&app.engine, listener, name, Some(label));
+    balaur_core::events::subscribe(
+        &app.engine,
+        listener,
+        name,
+        Some(label),
+        balaur_script::Value::Nil,
+    );
     assert!(click(&mut app), "a listener names the label");
     balaur_core::events::unsubscribe(&app.engine, listener, name, Some(label));
     assert!(!click(&mut app), "and has stopped");

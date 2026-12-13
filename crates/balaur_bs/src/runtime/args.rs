@@ -39,7 +39,24 @@ pub trait CallArgs {
         let _ = index;
         None
     }
+    /// The address of an `any` argument held where the script left it, for a
+    /// call that passes it on ([`crate::HostSignature::passes_any`]); 0 for nil.
+    fn held_any(&self, index: usize) -> Option<u32> {
+        let _ = index;
+        None
+    }
+    /// The argument told to `out` where it lies in the script's memory, with
+    /// no value built; `false` where it is not kept there, and
+    /// [`CallArgs::value`] reads it.
+    fn walk(&self, index: usize, out: &mut dyn super::Walk) -> bool {
+        let _ = (index, out);
+        false
+    }
 }
+
+/// What a call that passes its `any` arguments on answers when it cannot,
+/// before it runs anything: the call is made again with them read out.
+pub const COPY_ARGS: &str = "the call copies its arguments";
 
 /// Values already read, as an `extern fn` or a test has them.
 pub struct Read<'a>(pub &'a [Value]);
@@ -118,11 +135,22 @@ pub(crate) struct Slots<'a> {
     held: SmallVec<[(usize, Held<'a>); 2]>,
 }
 
-/// An argument that lives in memory: read before the call, or a string lent
-/// where it lies.
+/// An argument that lives in memory: read before the call, a string lent
+/// where it lies, a list or `any` left in the memory it lies in until it is
+/// read or walked, or an `any`'s address for a call that passes it on.
 enum Held<'a> {
     Read(Value),
     Lent(&'a str),
+    Lies(&'a [u8]),
+    At(u32),
+}
+
+/// What [`Slots::reading`] leaves where it lies.
+#[derive(Clone, Copy)]
+enum Keep<'a> {
+    Nothing,
+    Strings(&'a [u8]),
+    Anys,
 }
 
 impl<'a> Slots<'a> {
@@ -133,7 +161,7 @@ impl<'a> Slots<'a> {
         params: &'a Params,
         raw: &'a [Raw],
     ) -> Self {
-        Self::reading(meta, ctx, params, raw, None)
+        Self::reading(meta, ctx, params, raw, Keep::Nothing)
     }
 
     /// [`Slots::read`], with each string lent from `memory` rather than
@@ -145,7 +173,20 @@ impl<'a> Slots<'a> {
         params: &'a Params,
         raw: &'a [Raw],
     ) -> Self {
-        Self::reading(meta, ctx, params, raw, ctx.memory_bytes())
+        match ctx.memory_bytes() {
+            Some(memory) => Self::reading(meta, ctx, params, raw, Keep::Strings(memory)),
+            None => Self::read(meta, ctx, params, raw),
+        }
+    }
+
+    /// [`Slots::read`], with each `any` held by its address and not read.
+    pub(crate) fn passing(
+        meta: &'a Meta,
+        ctx: &dyn ImportCtx,
+        params: &'a Params,
+        raw: &'a [Raw],
+    ) -> Self {
+        Self::reading(meta, ctx, params, raw, Keep::Anys)
     }
 
     fn reading(
@@ -153,17 +194,33 @@ impl<'a> Slots<'a> {
         ctx: &dyn ImportCtx,
         params: &'a Params,
         raw: &'a [Raw],
-        lend: Option<&'a [u8]>,
+        keep: Keep<'a>,
     ) -> Self {
         let mut held = SmallVec::new();
         for index in &params.in_memory {
             let (index, ty) = (*index, &params.tys[*index]);
             let slots = &raw[params.at[index]..params.at[index + 1]];
-            if let (Some(memory), Ty::Str) = (lend, ty)
-                && let Some(text) = lent_str(memory, slots[0].i32() as u32 as usize)
-            {
-                held.push((index, Held::Lent(text)));
-                continue;
+            let at = slots[0].i32() as u32;
+            match (keep, ty) {
+                (Keep::Strings(memory), Ty::Str) => {
+                    if let Some(text) = lent_str(memory, at as usize) {
+                        held.push((index, Held::Lent(text)));
+                        continue;
+                    }
+                }
+                (Keep::Strings(memory), Ty::Array(_)) => {
+                    held.push((index, Held::Lies(memory)));
+                    continue;
+                }
+                (Keep::Strings(memory), Ty::Any) if at != 0 => {
+                    held.push((index, Held::Lies(memory)));
+                    continue;
+                }
+                (Keep::Anys, Ty::Any) => {
+                    held.push((index, Held::At(at)));
+                    continue;
+                }
+                _ => {}
             }
             let value = match ctx.memory_bytes() {
                 Some(memory) => read_held(meta, memory, ty, slots),
@@ -191,6 +248,10 @@ impl<'a> Slots<'a> {
         (0..self.params.tys.len())
             .map(|index| self.take(index))
             .collect()
+    }
+
+    fn slots_of(&self, index: usize) -> &'a [Raw] {
+        &self.raw[self.params.at[index]..self.params.at[index + 1]]
     }
 
     fn slot(&self, index: usize) -> Option<Raw> {
@@ -341,19 +402,43 @@ impl CallArgs for Slots<'_> {
         }
     }
     fn is_nil(&self, index: usize) -> bool {
-        index >= self.params.tys.len() || matches!(self.held(index), Some(Held::Read(Value::Void)))
+        index >= self.params.tys.len()
+            || matches!(
+                self.held(index),
+                Some(Held::Read(Value::Void) | Held::At(0))
+            )
+    }
+    fn held_any(&self, index: usize) -> Option<u32> {
+        match self.held(index) {
+            Some(Held::At(at)) => Some(*at),
+            _ => None,
+        }
     }
     fn take(&mut self, index: usize) -> Value {
         match self.held.iter_mut().find(|(place, _)| *place == index) {
             Some((_, Held::Read(value))) => std::mem::replace(value, Value::Void),
             Some((_, Held::Lent(text))) => Value::Str((*text).to_string()),
-            None => self.value(index).into_owned(),
+            Some((_, Held::At(at))) => Value::Held(*at),
+            Some((_, Held::Lies(_))) | None => self.value(index).into_owned(),
         }
+    }
+    fn walk(&self, index: usize, out: &mut dyn super::Walk) -> bool {
+        let Some(Held::Lies(memory)) = self.held(index) else {
+            return false;
+        };
+        super::walk::Walker::new(self.meta, memory, out)
+            .slots(&self.params.tys[index], self.slots_of(index));
+        true
     }
     fn value(&self, index: usize) -> Cow<'_, Value> {
         match self.held(index) {
             Some(Held::Read(value)) => return Cow::Borrowed(value),
             Some(Held::Lent(text)) => return Cow::Owned(Value::Str((*text).to_string())),
+            Some(Held::At(at)) => return Cow::Owned(Value::Held(*at)),
+            Some(Held::Lies(memory)) => {
+                let ty = &self.params.tys[index];
+                return Cow::Owned(decode(self.meta, *memory, ty, self.slots_of(index)));
+            }
             None => {}
         }
         let Some(raw) = self.slot(index) else {

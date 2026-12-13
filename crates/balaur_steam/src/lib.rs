@@ -268,7 +268,7 @@ mod tests {
             &declared.borrow(),
             "steam_user",
             "request_encrypted_app_ticket",
-            &[Value::List(vec![])],
+            &[Value::Bytes(vec![])],
         );
         let Value::Int(id) = id else {
             panic!("a call result answers its id, got {id:?}");

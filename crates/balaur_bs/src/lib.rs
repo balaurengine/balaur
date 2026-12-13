@@ -231,6 +231,16 @@ pub enum HostEffect {
 }
 
 impl HostEffect {
+    /// Every effect, in the order a stored unit numbers them.
+    pub const ALL: [Self; 6] = [
+        Self::Reads,
+        Self::External,
+        Self::Draws,
+        Self::Changes,
+        Self::Frees,
+        Self::Calls,
+    ];
+
     /// Its name in the generated reference.
     #[must_use]
     pub fn word(self) -> &'static str {
@@ -266,6 +276,9 @@ pub struct HostSignature {
     pub live_result: bool,
     /// A node operation that fails on a freed node as well as on nil.
     pub live_receiver: bool,
+    /// Hands each `any` argument on to a script of the same module as it is,
+    /// by its address: `node.call`.
+    pub passes_any: bool,
 }
 
 /// A type as a script writes it: `[str]`, `ui::Rect?`.

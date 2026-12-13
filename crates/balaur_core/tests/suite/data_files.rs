@@ -14,7 +14,7 @@ fn call(eng: &Engine, module: &str, name: &str, args: &[Value]) -> anyhow::Resul
         .flatten()
         .find(|op| op.module == module && op.name == name)
         .unwrap_or_else(|| panic!("`{module}.{name}` is not declared"));
-    (op.call)(eng, args)
+    op.run(eng, args)
 }
 
 fn s(text: &str) -> Value {

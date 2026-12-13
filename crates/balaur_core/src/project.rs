@@ -156,6 +156,13 @@ pub fn max_fps(eng: &Engine) -> u32 {
     setting_u32(eng, "window/max_fps", 0)
 }
 
+/// The shortest a frame may be at `fps` frames a second; `None` for zero,
+/// which paces the loop against the tick.
+#[must_use]
+pub fn frame_budget_of(fps: u32) -> Option<std::time::Duration> {
+    (fps > 0).then(|| std::time::Duration::from_secs_f32(1.0 / fps as f32))
+}
+
 /// The settings registry answers in `toml::Value`; these are the three shapes
 /// a manifest key comes back as, each falling back to the schema's own.
 fn setting_u32(eng: &Engine, path: &str, fallback: u32) -> u32 {

@@ -46,6 +46,7 @@ pub mod ignore;
 pub mod import;
 pub mod interpolate;
 pub mod layers;
+mod locale_formats;
 pub mod logbuf;
 pub mod math_api;
 pub mod messages;

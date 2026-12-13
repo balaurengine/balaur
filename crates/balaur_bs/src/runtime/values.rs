@@ -25,6 +25,9 @@ pub enum Value {
     /// One of the engine's vectors as a binding answers it: its numbers in
     /// field order, for the struct the call returns, with nothing to allocate.
     Vector([f64; 4]),
+    /// An `any` already in the module's memory, at this address: handed to an
+    /// `any` parameter of the same module as it is, one count more, never copied.
+    Held(u32),
 }
 
 impl Value {
@@ -314,8 +317,9 @@ pub(crate) fn any_cell<E>(
 ) -> Result<Option<(i32, u64)>, E> {
     use crate::anys::{BOOL, BYTES, FLOAT, INT, LIST, MAP, NODE, STR};
     Ok(Some(match v {
-        // A binding answers a vector only for a struct, never for an `any`.
-        Value::Void | Value::Vector(_) => return Ok(None),
+        // A binding answers a vector only for a struct, never for an `any`;
+        // a held cell is encoded as itself, before it would reach here.
+        Value::Void | Value::Vector(_) | Value::Held(_) => return Ok(None),
         Value::Bool(b) => (BOOL, u64::from(*b)),
         Value::Int(x) => (INT, *x as u64),
         Value::Node(x) => (NODE, *x as u64),

@@ -248,7 +248,7 @@ fn call(eng: &Engine, name: &str, args: &[Value]) -> Value {
         .iter()
         .find(|d| d.module == "skeleton" && d.name == name)
         .unwrap_or_else(|| panic!("`skeleton.{name}` is not declared"));
-    (op.call)(eng, args).unwrap()
+    op.run(eng, args).unwrap()
 }
 
 #[test]

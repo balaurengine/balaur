@@ -484,6 +484,7 @@ fn each_move_of_playback_is_said_once_with_the_state_it_moved_to() {
         ear,
         balaur_core::events::REPLAY_STATE_CHANGED,
         None,
+        balaur_script::Value::Nil,
     );
     // Every word each tick was told, as the names `replay::state` answers:
     // a seek runs several ticks in one frame.

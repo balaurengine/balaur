@@ -83,7 +83,8 @@ fn is_vector_record(name: &str) -> bool {
 pub(crate) fn to_neutral(v: &L) -> N {
     match v {
         L::Vector(numbers) => N::List(numbers.iter().map(|n| N::Num(*n)).collect()),
-        L::Void => N::Nil,
+        // A held cell is passed into its own module, never read out of it.
+        L::Void | L::Held(_) => N::Nil,
         L::Int(x) => N::Int(*x),
         L::Float(x) => N::Num(*x),
         L::Bool(b) => N::Bool(*b),
@@ -432,6 +433,9 @@ impl balaur_script::Args for Seam<'_> {
     fn is_nil(&self, index: usize) -> bool {
         self.0.is_nil(index)
     }
+    fn walk(&self, index: usize, out: &mut dyn balaur_script::Walk) -> bool {
+        self.0.walk(index, &mut Told(out))
+    }
     fn value(&mut self, index: usize) -> N {
         match self.0.vector(index) {
             Some(([x, y, ..], 2)) => N::Vec2([x, y]),
@@ -439,6 +443,45 @@ impl balaur_script::Args for Seam<'_> {
             Some((color, 4)) => N::Color(color),
             _ => into_neutral(self.0.take(index)),
         }
+    }
+}
+
+/// A walk of the script's memory told to a binding's walk.
+struct Told<'a>(&'a mut dyn balaur_script::Walk);
+
+impl balaur_bs::runtime::Walk for Told<'_> {
+    fn nil(&mut self) {
+        self.0.nil();
+    }
+    fn flag(&mut self, b: bool) {
+        self.0.flag(b);
+    }
+    fn int(&mut self, n: i64) {
+        self.0.int(n);
+    }
+    fn num(&mut self, x: f64) {
+        self.0.num(x);
+    }
+    fn node(&mut self, id: i64) {
+        self.0.node(id.cast_unsigned());
+    }
+    fn text(&mut self, s: &str) {
+        self.0.text(s);
+    }
+    fn bytes(&mut self, b: &[u8]) {
+        self.0.bytes(b);
+    }
+    fn list(&mut self) {
+        self.0.list();
+    }
+    fn map(&mut self) {
+        self.0.map();
+    }
+    fn key(&mut self, key: &str) {
+        self.0.key(key);
+    }
+    fn end(&mut self) {
+        self.0.end();
     }
 }
 

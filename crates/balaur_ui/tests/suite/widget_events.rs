@@ -200,7 +200,7 @@ fn a_paste_no_field_took_is_heard_with_its_text() {
         &app,
         &toml::toml! { kind = "label" text = "ear" x = 0.0 y = 0.0 }.into(),
     );
-    balaur_core::events::subscribe(&app.engine, ear, "pasted", None);
+    balaur_core::events::subscribe(&app.engine, ear, "pasted", None, balaur_script::Value::Nil);
     let ctx = egui::Context::default();
     settle(&app, &ctx);
     pass(&app, &ctx, vec![egui::Event::Paste("[[nodes]]".to_owned())]);

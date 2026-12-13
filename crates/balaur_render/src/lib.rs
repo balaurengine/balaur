@@ -175,6 +175,7 @@ mod motion;
 mod status_bar;
 #[cfg(feature = "window")]
 mod titlebar;
+mod window_place;
 #[cfg(all(feature = "window", target_os = "android"))]
 pub use appearance::{android_activity, keep_android_app};
 #[cfg(feature = "window")]
@@ -1028,6 +1029,10 @@ fn insert_render_resources(reg: &mut balaur_plugin::Registry<'_>) {
         changed: true,
     });
     reg.insert_resource(WindowConfig::default());
+    reg.insert_resource(window_place::Monitors {
+        stale: true,
+        ..window_place::Monitors::default()
+    });
     reg.insert_resource(DebugLineBuffer3d::default());
     reg.insert_resource(DebugLineBuffer2d::default());
     reg.insert_resource(DrawBuffer2d::default());

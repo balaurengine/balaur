@@ -831,21 +831,8 @@ mod tests {
     }
 
     #[test]
-    fn body_bytes_past_a_byte_are_refused() {
-        let past = Value::Map(vec![(
-            BODY_BYTES.into(),
-            Value::List(vec![Value::Int(0), Value::Int(256)]),
-        )]);
-        let refused = call_of("http://localhost", Some(&past));
-        assert!(refused.is_err_and(|err| err.to_string().contains("256 is not a byte")));
-    }
-
-    #[test]
     fn body_bytes_become_the_call_body_byte_for_byte() {
-        let bytes = Value::Map(vec![(
-            BODY_BYTES.into(),
-            Value::List(vec![Value::Int(0), Value::Int(255), Value::Int(128)]),
-        )]);
+        let bytes = Value::Map(vec![(BODY_BYTES.into(), Value::Bytes(vec![0, 255, 128]))]);
         let call = call_of("http://localhost", Some(&bytes)).unwrap();
         assert_eq!(call.body, Some(Body::Bytes(vec![0, 255, 128])));
     }

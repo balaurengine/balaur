@@ -18,6 +18,7 @@ mod profile;
 mod reentry;
 mod stepping;
 mod values;
+mod walk;
 #[cfg(feature = "wasmi")]
 mod wasmi_engine;
 #[cfg(jit)]
@@ -25,13 +26,14 @@ mod wasmtime_engine;
 #[cfg(all(target_arch = "wasm32", feature = "web"))]
 mod web_engine;
 
-pub use args::{CallArgs, Read};
+pub use args::{COPY_ARGS, CallArgs, Read};
 pub use debugger::{Command, Debugger, Frame, Paused, StopReason};
 pub use engine::EngineKind;
 pub use host::{Bound, HostFns};
 pub use reentry::Reentry;
 pub use stepping::Step;
 pub use values::Value;
+pub use walk::Walk;
 
 use crate::{Compiled, FnInfo, Literal, Meta, Ty, show, words};
 use engine::{Raw, Raws, Setup, Shared, Wasm};
@@ -642,6 +644,13 @@ impl Runtime {
         self.host.borrow_mut().batching = None;
         self.invoke(words::FREE, &[Raw::I32(base as i32)], 0)?;
         out.map(|_| true)
+    }
+
+    /// The `any` at `at` in the module's memory, read out: what an argument
+    /// held by its address is to a parameter that is no `any`.
+    #[must_use]
+    pub fn read_held(&self, at: u32) -> Value {
+        values::read_any(&self.meta, &Live(&*self.wasm), at as usize)
     }
 
     /// Calls `Struct.method` on `obj`, which comes back with whatever the method changed.

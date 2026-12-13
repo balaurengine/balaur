@@ -73,8 +73,10 @@ impl Tower {
 - A row with `from` hears another node's event: `from` is a path from the row's node, or `"*"` for every
   sender and for an event sent from no node. With no `value`, it calls `on_<name>`.
 - `events::listen(node, name, from)` hears only that emitter. Leave out `from` to hear every one.
-- A handler is `on_<name>(payload, source)`. `source` is the node that sent the event, nil for one sent from
-  no node, and a handler may leave it out.
+- `events::listen(node, name, from, data)` hands `data` to the handler with every event. A form passes the
+  row a widget belongs to. Listening again replaces it.
+- A handler is `on_<name>(payload, source, data)`. `source` is the node that sent the event, nil for one
+  sent from no node. A handler may leave out `data`, or both.
 - `node.emit(name, payload)` sends from a node, and `events::emit(name, payload)` from no node.
 - `events::stop_listening` ends a listen, and a freed node stops by itself.
 - A subscription is a node and a name. There are no closures to keep alive.

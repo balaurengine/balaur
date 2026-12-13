@@ -207,3 +207,51 @@ fn a_system_locale_lands_on_the_nearest_one_shipped() {
         );
     }
 }
+
+fn call(eng: &balaur_core::Engine, name: &str, args: &[Value]) -> anyhow::Result<Value> {
+    use balaur_core::engine_api::{ApiPart, kernel_api};
+    let op = kernel_api()
+        .into_iter()
+        .filter_map(|part| match part {
+            ApiPart::Ops(ops) => Some(ops.iter()),
+            ApiPart::Module(..) => None,
+        })
+        .flatten()
+        .find(|op| op.module == "strings" && op.name == name)
+        .unwrap_or_else(|| panic!("`strings.{name}` is not declared"));
+    op.run(eng, args)
+}
+
+#[test]
+fn numbers_percentages_and_dates_follow_the_locale_in_force() {
+    let dir = project("", &[("en.toml", EN)]);
+    let app = app_in(dir.path());
+    let eng = &app.engine;
+    let date = Value::Map(
+        [("year", 2026), ("month", 1), ("day", 5)]
+            .iter()
+            .map(|(k, v)| ((*k).into(), Value::Int(*v)))
+            .collect(),
+    );
+    let text = |name: &str, args: &[Value]| match call(eng, name, args).unwrap() {
+        Value::Str(s) => s,
+        other => panic!("{name} answered {other:?}"),
+    };
+    strings::set_locale(eng, "en");
+    assert_eq!(
+        text("number", &[Value::Num(1234.5), Value::Int(1)]),
+        "1,234.5"
+    );
+    strings::set_locale(eng, "de_DE");
+    assert_eq!(
+        text("number", &[Value::Num(1234.5), Value::Int(1)]),
+        "1.234,5"
+    );
+    assert_eq!(text("number", &[Value::Int(1234)]), "1.234");
+    assert_eq!(text("percent", &[Value::Num(0.25)]), "25\u{a0}%");
+    assert_eq!(
+        text("date", &[date.clone(), Value::Str("long".into())]),
+        "5. Januar 2026"
+    );
+    assert!(call(eng, "date", &[date, Value::Str("medium".into())]).is_err());
+}

@@ -276,6 +276,12 @@ pub(crate) fn document_regex(m: &mut balaur_script::Module<Engine>) {
 }
 
 pub(crate) fn document_strings(m: &mut balaur_script::Module<Engine>) {
+    use crate::vocabulary::words::date_styles;
+    m.constant(
+        "SHORT",
+        balaur_script::Value::Str(date_styles::SHORT.into()),
+    );
+    m.constant("LONG", balaur_script::Value::Str(date_styles::LONG.into()));
     m.module_doc(
         "Localization: one `strings/<locale>.toml` per language, keys to strings. `[locale]` in `project.toml` sets the starting locale, the fallback and the locales written right to left (`right_to_left`); a key neither has comes back as itself.",
     );
@@ -284,6 +290,9 @@ pub(crate) fn document_strings(m: &mut balaur_script::Module<Engine>) {
         (words::functions::LOCALE, &[], "() -> string", "The locale in force."),
         ("set_locale", &[], "(locale: string)", "Switch locale; the next `tr` answers in it, which for a widget showing a key is the next frame."),
         ("locales", &[], "() -> [string]", "Every locale the project ships a `strings/<locale>.toml` for, in name order."),
+        ("number", &[], "(value: float, decimals: int?) -> string", "`value` as the locale in force writes it: its decimal mark, its thousands grouped, and `decimals` places after the mark, none when left out. A region CLDR has no data for writes as its language, and a language it has none for writes as English."),
+        ("percent", &[], "(ratio: float, decimals: int?) -> string", "`ratio` as a percentage the way the locale in force writes one, 0.5 being 50 %, with `decimals` places."),
+        ("date", &[], "(date: time::Date, style: string) -> string", "The day of `date` as the locale in force writes it: `strings::SHORT` in numbers, 05/01/2026 in `en_GB`, or `strings::LONG` with its month named, 5 January 2026."),
         ("system_locale", &[], "() -> string?", "The locale the operating system reports, like `en-US`, or nil when it says nothing; recorded with the session. A run starts in the shipped locale nearest it unless `[locale] initial` says."),
         ("right_to_left", &[], "() -> bool", "Whether the locale in force is written right to left: its language is in `[locale] right_to_left`, which starts as Arabic, Sorani, Dhivehi, Persian, Hebrew, Pashto, Sindhi, Uyghur, Urdu and Yiddish. A UI in one lays out mirrored: rows run from the right, start and end swap, and an icon its theme lists under `[icons] mirrored` turns round."),
     ]);

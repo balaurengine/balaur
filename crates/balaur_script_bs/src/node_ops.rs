@@ -10,6 +10,9 @@ use std::collections::BTreeSet;
 /// What a key names when it is a node operation: `node.get_node`, or
 /// `node.transform.translate` for one its component drives.
 pub(crate) const PREFIX: &str = "node.";
+/// The operation that calls a node's script, which its `any` arguments pass
+/// on to as they are.
+pub(crate) const CALL: &str = "call";
 /// The binding group the engine installs the operations into, docs and all.
 pub(crate) const MODULE: &str = "node";
 
@@ -59,6 +62,7 @@ pub(crate) fn signatures(records: &BTreeSet<String>) -> Vec<HostSignature> {
                 effect: crate::api::effect(op.contract.effect),
                 live_result: op.contract.live_result,
                 live_receiver: op.contract.live_receiver,
+                passes_any: op.name == CALL,
             }
         })
         .collect()

@@ -365,6 +365,7 @@ pub(crate) fn register_window_module(reg: &mut Registry<'_>) -> anyhow::Result<(
         "The OS window and the display under it: mode, cursor, app icon, keep-awake, the safe area, the title bar, the refresh rate, the display and the GPU.",
     );
     install_window_api(&mut m);
+    crate::window_place::install(&mut m);
     install_gpu(&mut m);
     install_display(&mut m);
     Ok(())

@@ -35,7 +35,7 @@ pub fn install_engine_api(eng: &Engine, api: &[ApiPart]) -> Result<()> {
                 for d in *ops {
                     if d.module == words::modules::ENGINE && EDITOR_OPS.contains(&d.name) {
                         let mut m = host.module(d.module)?.editor_only();
-                        m.function_raw(d.name, Box::new(d.call)).effect(d.effect);
+                        d.register(&mut m);
                         continue;
                     }
                     let m = match &mut current {
@@ -47,8 +47,7 @@ pub fn install_engine_api(eng: &Engine, api: &[ApiPart]) -> Result<()> {
                             &mut current.as_mut().expect("just assigned").1
                         }
                     };
-                    let registered = m.function_raw(d.name, Box::new(d.call));
-                    registered.effect(d.effect);
+                    let registered = d.register(m);
                     if d.name == words::functions::ROOT {
                         registered.live_result();
                     }

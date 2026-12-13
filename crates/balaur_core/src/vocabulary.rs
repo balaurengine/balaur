@@ -2,6 +2,11 @@
 
 #[allow(dead_code, reason = "a word's only reader may sit behind a feature")]
 pub(crate) mod words {
+    /// The forms `strings::date` writes a date in.
+    pub(crate) mod date_styles {
+        pub(crate) const SHORT: &str = "short";
+        pub(crate) const LONG: &str = "long";
+    }
     pub(crate) const ADDONS: &str = "addons";
     pub(crate) const CURRENT: &str = "current";
     pub(crate) const EDITOR: &str = "editor";

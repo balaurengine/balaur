@@ -900,6 +900,56 @@ window::set_status_bar_hidden(true);");
 }
 
 #[test]
+fn a_script_retitles_the_window_and_caps_its_frames_while_the_game_runs() {
+    let (app, errors) = run(r#"window::set_title("Level 2");
+window::set_max_fps(30);"#);
+    assert!(errors.is_empty(), "{errors:#?}");
+    let config = app.engine.resource::<balaur_render::WindowConfig>();
+    let config = config.borrow();
+    assert_eq!(config.title.as_deref(), Some("Level 2"));
+    assert!(
+        config.changed,
+        "the window takes the title on the next frame"
+    );
+    assert_eq!(config.max_fps, Some(30));
+    assert_eq!(
+        balaur_core::project::frame_budget_of(30),
+        Some(std::time::Duration::from_secs_f32(1.0 / 30.0))
+    );
+    assert_eq!(balaur_core::project::frame_budget_of(0), None);
+    let (_app, errors) = run(r"window::set_max_fps(-1);");
+    assert!(
+        errors.iter().any(|e| e.contains("zero or more frames")),
+        "{errors:#?}"
+    );
+}
+
+// Headless, the asks are held for a window that never takes them, and no
+// monitor is listed to move to.
+#[test]
+fn a_script_sizes_and_places_the_window_and_names_no_monitor_without_one() {
+    let (app, errors) = run(r#"window::set_size(1280.0, 720.0);
+window::set_position(40, 60);
+if window::monitors().len() == 0 && window::monitor() == nil { window::set_title("none"); }"#);
+    assert!(errors.is_empty(), "{errors:#?}");
+    let config = app.engine.resource::<balaur_render::WindowConfig>();
+    let config = config.borrow();
+    assert_eq!(config.size, Some((1280.0, 720.0)));
+    assert_eq!(config.position, Some((40, 60)));
+    assert_eq!(config.title.as_deref(), Some("none"));
+    let (_app, errors) = run(r"window::set_monitor(0);");
+    assert!(
+        errors.iter().any(|e| e.contains("no monitor 0")),
+        "{errors:#?}"
+    );
+    let (_app, errors) = run(r"window::set_size(0.0, 720.0);");
+    assert!(
+        errors.iter().any(|e| e.contains("wider and taller")),
+        "{errors:#?}"
+    );
+}
+
+#[test]
 fn a_window_opens_with_the_status_bar_following_the_system() {
     assert_eq!(
         balaur_render::WindowConfig::default().status_bar,

@@ -532,5 +532,5 @@ pub const OPS: &[balaur_core::engine_api::EngineOp] = &[balaur_core::engine_api:
     module: "skeleton",
     name: "bones",
     effect: Effect::Reads,
-    call: bones_op,
+    call: balaur_core::engine_api::OpCall::Values(bones_op),
 }];

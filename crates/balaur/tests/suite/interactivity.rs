@@ -1020,7 +1020,7 @@ fn a_listener_is_handed_the_payload_and_then_who_said_it() {
     let (_dir, mut app) = app_with_scripts(PART, &[("scripts/hearer.bs", HEARER)]);
     let (screen, bell) = (node(&app, "Screen"), node(&app, "Screen/Bell"));
     for name in ["ping", "pong"] {
-        balaur_core::events::subscribe(&app.engine, screen, name, None);
+        balaur_core::events::subscribe(&app.engine, screen, name, None, balaur_script::Value::Nil);
     }
     balaur_core::events::emit_from(&app.engine, bell, "ping", Value::Int(4));
     balaur_core::events::emit_from(&app.engine, bell, "pong", Value::Int(9));

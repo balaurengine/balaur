@@ -218,6 +218,10 @@ pub(crate) fn apply_ui_zoom(app: &App, window: &mut kiss3d::window::Window, text
 /// The window came to the front or went behind.
 pub(crate) fn set_focused(app: &App, focused: bool) {
     balaur_core::facts::update_device(&app.engine, |facts| facts.focused = focused);
+    // A monitor may have come or gone while the window was away.
+    if focused {
+        crate::window_place::mark_stale(&app.engine);
+    }
 }
 
 /// The system warned it is short of memory.

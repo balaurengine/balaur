@@ -31,7 +31,7 @@ fn call(eng: &Engine, module: &str, name: &str, args: &[Value]) -> anyhow::Resul
         .into_iter()
         .find(|d| d.module == module && d.name == name)
         .unwrap_or_else(|| panic!("`{module}.{name}` is not declared"));
-    (decl.call)(eng, args)
+    decl.run(eng, args)
 }
 
 #[test]

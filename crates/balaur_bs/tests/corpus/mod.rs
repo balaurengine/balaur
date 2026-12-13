@@ -436,6 +436,7 @@ pub(crate) fn show(v: &Value) -> String {
                 .join(", ")
         ),
         Value::Vector(numbers) => format!("{numbers:?}"),
+        Value::Held(at) => format!("held({at})"),
         Value::Map(pairs) if pairs.is_empty() => "{}".into(),
         Value::Map(pairs) => format!(
             "{{ {} }}",

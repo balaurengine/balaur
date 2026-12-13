@@ -4220,6 +4220,8 @@
       "steam::k_unTimelinePriority_KeepCurrentValue": 1000000,
       "steam::k_usFriendGameInfoQueryPort_Error": 65534,
       "steam::k_usFriendGameInfoQueryPort_NotInitialized": 65535,
+      "strings::LONG": "long",
+      "strings::SHORT": "short",
       "types::KIND_BOOL": "bool",
       "types::KIND_FLOAT": "float",
       "types::KIND_INT": "int",
@@ -4723,7 +4725,7 @@
       },
       "events::listen": {
         "least": 2,
-        "signature": "(Node, str, Node?)"
+        "signature": "(Node, str, Node?, any)"
       },
       "events::next": {
         "least": 1,
@@ -10893,6 +10895,10 @@
         "least": 0,
         "signature": "() -> steam_video::IsBroadcasting?"
       },
+      "strings::date": {
+        "least": 2,
+        "signature": "(time::Date, str) -> str"
+      },
       "strings::locale": {
         "least": 0,
         "signature": "() -> str"
@@ -10900,6 +10906,14 @@
       "strings::locales": {
         "least": 0,
         "signature": "() -> [str]"
+      },
+      "strings::number": {
+        "least": 1,
+        "signature": "(float, int?) -> str"
+      },
+      "strings::percent": {
+        "least": 1,
+        "signature": "(float, int?) -> str"
       },
       "strings::right_to_left": {
         "least": 0,
@@ -11233,6 +11247,14 @@
         "least": 0,
         "signature": "() -> window::Gpu?"
       },
+      "window::monitor": {
+        "least": 0,
+        "signature": "() -> int?"
+      },
+      "window::monitors": {
+        "least": 0,
+        "signature": "() -> [window::Monitor]"
+      },
       "window::refresh_rate": {
         "least": 0,
         "signature": "() -> float"
@@ -11257,6 +11279,22 @@
         "least": 1,
         "signature": "(bool)"
       },
+      "window::set_max_fps": {
+        "least": 1,
+        "signature": "(int)"
+      },
+      "window::set_monitor": {
+        "least": 1,
+        "signature": "(int)"
+      },
+      "window::set_position": {
+        "least": 2,
+        "signature": "(int, int)"
+      },
+      "window::set_size": {
+        "least": 2,
+        "signature": "(float, float)"
+      },
       "window::set_status_bar": {
         "least": 1,
         "signature": "(str)"
@@ -11264,6 +11302,10 @@
       "window::set_status_bar_hidden": {
         "least": 1,
         "signature": "(bool)"
+      },
+      "window::set_title": {
+        "least": 1,
+        "signature": "(str)"
       },
       "window::set_window_mode": {
         "least": 1,
@@ -14758,6 +14800,14 @@
         "driver": "str",
         "kind": "str",
         "name": "str"
+      },
+      "window::Monitor": {
+        "height": "int",
+        "name": "str",
+        "scale": "float",
+        "width": "int",
+        "x": "int",
+        "y": "int"
       },
       "window::SafeArea": {
         "bottom": "float",
@@ -30264,7 +30314,7 @@
       "docs": {
         "emit": "Queue an event from no particular node, delivered at the top of the next frame's update to whoever listens for the name from anyone.",
         "hearers": "Who hears what the node sends, for a tool. Each event a hearer hears from every node is listed on every node.",
-        "listen": "Hear an event on this node, as its script's `on_<name>(payload, source)`, `source` being the node that said it, or nil for one said from no node. Pass the node whose events to hear, or leave it out for every emitter. Listening twice is once.",
+        "listen": "Hear an event on this node, as its script's `on_<name>(payload, source, data)`, `source` being the node that said it, or nil for one said from no node, and `data` what this call passed. Pass the node whose events to hear, or leave it out for every emitter. Listening twice is once, with the later `data`.",
         "next": "A token for `task.wait` that wakes, with the payload, the next time the name is delivered from that node or, left out, from anyone: `let payload = task::wait(events::next(\"finished\", door)).await;`, a GDScript `await door.finished`. It wakes with nil once that node is freed.",
         "stop_listening": "Stop hearing an event on this node, `from` being the emitter it listened with. Not an error when it never listened."
       },
@@ -30290,7 +30340,7 @@
       "signatures": {
         "emit": "(str, any)",
         "hearers": "(Node) -> [events::Hearer]",
-        "listen": "(Node, str, Node?)",
+        "listen": "(Node, str, Node?, any)",
         "next": "(str, Node?) -> int",
         "stop_listening": "(Node, str, Node?)"
       }
@@ -51428,11 +51478,23 @@
     {
       "acts_on": {},
       "components": [],
-      "constants": [],
+      "constants": [
+        {
+          "name": "LONG",
+          "value": "\"long\""
+        },
+        {
+          "name": "SHORT",
+          "value": "\"short\""
+        }
+      ],
       "doc": "Localization: one `strings/<locale>.toml` per language, keys to strings. `[locale]` in `project.toml` sets the starting locale, the fallback and the locales written right to left (`right_to_left`); a key neither has comes back as itself.",
       "docs": {
+        "date": "The day of `date` as the locale in force writes it: `strings::SHORT` in numbers, 05/01/2026 in `en_GB`, or `strings::LONG` with its month named, 5 January 2026.",
         "locale": "The locale in force.",
         "locales": "Every locale the project ships a `strings/<locale>.toml` for, in name order.",
+        "number": "`value` as the locale in force writes it: its decimal mark, its thousands grouped, and `decimals` places after the mark, none when left out. A region CLDR has no data for writes as its language, and a language it has none for writes as English.",
+        "percent": "`ratio` as a percentage the way the locale in force writes one, 0.5 being 50 %, with `decimals` places.",
         "right_to_left": "Whether the locale in force is written right to left: its language is in `[locale] right_to_left`, which starts as Arabic, Sorani, Dhivehi, Persian, Hebrew, Pashto, Sindhi, Uyghur, Urdu and Yiddish. A UI in one lays out mirrored: rows run from the right, start and end swap, and an icon its theme lists under `[icons] mirrored` turns round.",
         "set_locale": "Switch locale; the next `tr` answers in it, which for a widget showing a key is the next frame.",
         "system_locale": "The locale the operating system reports, like `en-US`, or nil when it says nothing; recorded with the session. A run starts in the shipped locale nearest it unless `[locale] initial` says.",
@@ -51440,16 +51502,22 @@
       },
       "editor": [],
       "effects": {
+        "date": "reads",
         "locale": "reads",
         "locales": "reads",
+        "number": "reads",
+        "percent": "reads",
         "right_to_left": "reads",
         "set_locale": "draws",
         "system_locale": "reads",
         "tr": "reads"
       },
       "functions": [
+        "date",
         "locale",
         "locales",
+        "number",
+        "percent",
         "right_to_left",
         "set_locale",
         "system_locale",
@@ -51460,8 +51528,11 @@
       "methods": {},
       "name": "strings",
       "signatures": {
+        "date": "(time::Date, str) -> str",
         "locale": "() -> str",
         "locales": "() -> [str]",
+        "number": "(float, int?) -> str",
+        "percent": "(float, int?) -> str",
         "right_to_left": "() -> bool",
         "set_locale": "(str)",
         "system_locale": "() -> str?",
@@ -52294,14 +52365,21 @@
       "docs": {
         "display": "The display the window is on, apart from the window: its whole `width` and `height` in physical pixels and its `scale`, physical pixels per logical one. A page answers the screen the browser reports. Read from the system at the call, never recorded. Nil on Linux and on a phone, where the window does not name its display, and with no window.",
         "gpu": "The graphics adapter the window draws with: its `name`, the `backend` (`metal`, `vulkan`, `gl`, `dx12`, `webgpu`), its `kind` (`integrated`, `discrete`, `virtual`, `cpu`, `other`) and the `driver` it says, \"\" where none. Nil before the first window and in a headless run.",
+        "monitor": "Where in `monitors()` the window is; nil where the system does not say.",
+        "monitors": "The monitors the system offers, as the window last read them: when it opened, gained focus or was moved. Empty with no window, on a phone and on the web.",
         "refresh_rate": "Frames per second the display refreshes at, as measured over the last frames; 60 with no window.",
         "safe_area": "The display's insets in pixels, `{ left, top, right, bottom }`: what a notch or a home bar covers, read once per frame and recorded. Zero on a desktop.",
         "set_app_icon": "Set the application icon, the dock or taskbar one, from a PNG or an SVG in the project. `opts.plate` colours the disc a macOS dock icon sits on, white by default. Replaces `[application] icon` for the run.",
         "set_cursor_grab": "Confine the cursor to the window, for FPS-style mouse look.",
         "set_cursor_hidden": "Hide or show the mouse cursor over the window.",
         "set_keep_awake": "Keep the display from dimming or sleeping while the game runs, or let it again: a page's screen wake lock, iOS's idle timer, Android's `FLAG_KEEP_SCREEN_ON`, a Mac's display-sleep activity, Windows' `ES_DISPLAY_REQUIRED`, and on Linux the desktop's `org.freedesktop.ScreenSaver` or the XDG portal's `Inhibit`.",
+        "set_max_fps": "The most frames a second the loop draws, from the next frame; zero paces it against the tick. `[window] max_fps` is what it opens with. A page's frames are the browser's, so it is held and changes nothing there.",
+        "set_monitor": "Move the window onto monitor `index` of `monitors()` from the next frame: centred there, or fullscreen there in the mode it is fullscreen in.",
+        "set_position": "Put the window's top left corner at `x`, `y` on the desktop, in physical pixels, from the next frame. Wayland and the web place windows themselves and ignore it.",
+        "set_size": "Ask for a window this many logical pixels inside, from the next frame. The system may give another size, which `on_resized` reports. Held and ignored on a phone and on the web, where the window is the screen or the page.",
         "set_status_bar": "Say what the page under a phone's status bar looks like, so its icons contrast with it: `STATUS_BAR_LIGHT` draws dark icons, `STATUS_BAR_DARK` light ones, and `STATUS_BAR_AUTO`, the default, follows the system's dark mode. Android's navigation bar follows too. Nothing on a desktop or a page.",
         "set_status_bar_hidden": "Hide a phone's status bar, or show it again; a swipe from the edge shows it for a moment. The safe area follows. Nothing on a desktop or a page.",
+        "set_title": "The window's title, from the next frame; a page's tab title. `[application] name` is what it opens with.",
         "set_window_mode": "A `window::MODE_*` constant: `MODE_WINDOWED`, `MODE_MAXIMIZED`, `MODE_FULLSCREEN` (borderless) or `MODE_EXCLUSIVE` (the monitor's largest video mode): the same choice as `[window] mode`.",
         "titlebar": "What a see-through `[window] titlebar` covers, in design pixels: its `height`, and how far the window's buttons reach in from the `left` and the `right` edge. A bar drawn there starts past them. Zero where the system draws its own bar, and in fullscreen; it moves with `on_safe_area_changed`."
       },
@@ -52309,28 +52387,42 @@
       "effects": {
         "display": "reads",
         "gpu": "reads",
+        "monitor": "reads",
+        "monitors": "reads",
         "refresh_rate": "reads",
         "safe_area": "reads",
         "set_app_icon": "external",
         "set_cursor_grab": "external",
         "set_cursor_hidden": "external",
         "set_keep_awake": "external",
+        "set_max_fps": "external",
+        "set_monitor": "external",
+        "set_position": "external",
+        "set_size": "external",
         "set_status_bar": "external",
         "set_status_bar_hidden": "external",
+        "set_title": "external",
         "set_window_mode": "external",
         "titlebar": "reads"
       },
       "functions": [
         "display",
         "gpu",
+        "monitor",
+        "monitors",
         "refresh_rate",
         "safe_area",
         "set_app_icon",
         "set_cursor_grab",
         "set_cursor_hidden",
         "set_keep_awake",
+        "set_max_fps",
+        "set_monitor",
+        "set_position",
+        "set_size",
         "set_status_bar",
         "set_status_bar_hidden",
+        "set_title",
         "set_window_mode",
         "titlebar"
       ],
@@ -52341,14 +52433,21 @@
       "signatures": {
         "display": "() -> window::Display?",
         "gpu": "() -> window::Gpu?",
+        "monitor": "() -> int?",
+        "monitors": "() -> [window::Monitor]",
         "refresh_rate": "() -> float",
         "safe_area": "() -> window::SafeArea",
         "set_app_icon": "(str, window::AppIconOptions?)",
         "set_cursor_grab": "(bool)",
         "set_cursor_hidden": "(bool)",
         "set_keep_awake": "(bool)",
+        "set_max_fps": "(int)",
+        "set_monitor": "(int)",
+        "set_position": "(int, int)",
+        "set_size": "(float, float)",
         "set_status_bar": "(str)",
         "set_status_bar_hidden": "(bool)",
+        "set_title": "(str)",
         "set_window_mode": "(str)",
         "titlebar": "() -> window::Titlebar"
       }

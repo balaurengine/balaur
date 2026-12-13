@@ -325,7 +325,7 @@ fn event_delivery(c: &mut Criterion) {
         let root = app.engine.root();
         for i in 0..count {
             let e = scene::spawn_node(&mut app.engine.world_mut(), &format!("l{i}"), root);
-            balaur_core::events::subscribe(&app.engine, e, "ping", None);
+            balaur_core::events::subscribe(&app.engine, e, "ping", None, balaur_script::Value::Nil);
         }
         group.throughput(Throughput::Elements(count as u64));
         group.bench_with_input(BenchmarkId::from_parameter(count), &count, |b, _| {

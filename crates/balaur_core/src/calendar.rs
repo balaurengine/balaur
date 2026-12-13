@@ -89,11 +89,15 @@ pub(crate) fn time_utc_date(_: &Engine, args: &[Value]) -> Result<Value> {
     Ok(date_of(number(args, 0)?, 0))
 }
 
-pub(crate) fn time_from_date(_: &Engine, args: &[Value]) -> Result<Value> {
+/// A reader of the `time::Date` a call named `call` takes first.
+pub(crate) fn date_fields<'a>(
+    args: &'a [Value],
+    call: &'a str,
+) -> Result<impl Fn(&str) -> Result<i64> + 'a> {
     let Some(Value::Map(fields)) = args.first() else {
-        return Err(anyhow!("from_date takes a time::Date"));
+        return Err(anyhow!("{call} takes a time::Date"));
     };
-    let field = |key: &str| -> Result<i64> {
+    Ok(move |key: &str| {
         match fields
             .iter()
             .find(|(name, _)| name == key)
@@ -101,9 +105,13 @@ pub(crate) fn time_from_date(_: &Engine, args: &[Value]) -> Result<Value> {
         {
             Some(Value::Int(n)) => Ok(*n),
             Some(Value::Num(n)) => Ok(whole(*n)),
-            _ => Err(anyhow!("from_date: the date has no `{key}`")),
+            _ => Err(anyhow!("{call}: the date has no `{key}`")),
         }
-    };
+    })
+}
+
+pub(crate) fn time_from_date(_: &Engine, args: &[Value]) -> Result<Value> {
+    let field = date_fields(args, crate::vocabulary::words::functions::FROM_DATE)?;
     let days = days_from(field(date::YEAR)?, field(date::MONTH)?, field(date::DAY)?);
     let clock = field(date::HOUR)? * HOUR + field(date::MINUTE)? * MINUTE + field(date::SECOND)?;
     Ok(Value::Num(seconds(

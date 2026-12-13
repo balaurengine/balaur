@@ -88,12 +88,7 @@ impl Compiled {
             w.slots(&i.params);
             w.slots(&i.results);
         });
-        w.list(&m.host_calls, |w, h| {
-            w.str(&h.key);
-            w.list(&h.params, Writer::ty);
-            w.ty(&h.ret);
-            w.bool(h.is_async);
-        });
+        w.list(&m.host_calls, Writer::host_call);
         w.list(&m.defaults, |w, (n, fields)| {
             w.str(n);
             w.list(fields, |w, (f, public, lit)| {
@@ -197,6 +192,8 @@ impl Compiled {
                 is_async: r.bool()?,
                 // Who may call it was settled when the unit compiled.
                 editor: false,
+                effect: *crate::HostEffect::ALL.get(r.u32()? as usize)?,
+                passes_any: r.bool()?,
                 ..HostSignature::default()
             })
         })?;
@@ -269,6 +266,15 @@ impl<T: Named> Named for Arc<T> {
 impl Writer {
     fn u32(&mut self, v: u32) {
         self.0.extend_from_slice(&v.to_le_bytes());
+    }
+    fn host_call(&mut self, h: &HostSignature) {
+        self.str(&h.key);
+        self.list(&h.params, Writer::ty);
+        self.ty(&h.ret);
+        self.bool(h.is_async);
+        let effect = crate::HostEffect::ALL.iter().position(|e| *e == h.effect);
+        self.len(effect.unwrap_or_default());
+        self.bool(h.passes_any);
     }
     fn len(&mut self, n: usize) {
         self.u32(u32::try_from(n).unwrap_or(u32::MAX));

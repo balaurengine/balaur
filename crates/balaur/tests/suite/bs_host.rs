@@ -48,6 +48,103 @@ fn a_script_calls_a_node_running_its_own_file() {
     assert_eq!(field(&app, "Outer/Inner", "hits"), Some(Int(10)));
 }
 
+const SHARER: &str = "pub class Sharer { node: Node, kept: any, size: int, typed: int }
+impl Sharer {
+    pub fn update(dt: float) {
+        if self.node.name() == \"Outer\" && self.size == 0 {
+            self.kept = [1];
+            let inner = self.node.get_node(\"Inner\");
+            inner.call(\"grow\", self.kept);
+            self.typed = inner.call(\"count\", self.kept).as_int();
+            self.size = self.kept.len();
+        }
+    }
+    pub fn grow(items: any) {
+        items.push(2);
+    }
+    pub fn count(items: [any]) -> int {
+        items.len()
+    }
+}
+";
+
+#[test]
+fn a_list_passed_to_a_script_of_the_same_instance_is_the_callers_list() {
+    use balaur_script::Value::Int;
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(dir.path().join("scripts")).unwrap();
+    std::fs::write(
+        dir.path().join("project.toml"),
+        "[application]\nname = \"fixture\"\nmain_scene = \"main.toml\"\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join("main.toml"),
+        "[[nodes]]\nid = \"outer\"\nname = \"Outer\"\nscript = { source = \"scripts/sharer.bs\" }\n\n\
+         [[nodes]]\nid = \"inner\"\nname = \"Inner\"\nparent = \"outer\"\nscript = { source = \"scripts/sharer.bs\" }\n",
+    )
+    .unwrap();
+    std::fs::write(dir.path().join("scripts/sharer.bs"), SHARER).unwrap();
+    let mut app = booted(dir.path());
+    ticked(&mut app, 1);
+    assert_eq!(field(&app, "Outer", "typed"), Some(Int(2)));
+    assert_eq!(field(&app, "Outer", "size"), Some(Int(2)));
+}
+
+const CODER: &str = "struct Row { name: str, score: float, tag: str? }
+pub class Coder { node: Node, text: str, rows: str, point: str, done: int }
+impl Coder {
+    pub fn update(dt: float) {
+        if self.done == 0 {
+            let doc: any = { \"zeta\": 1, \"alpha\": [true, nil, 2.5, \"q\\\"uote\"], \"mid\": { \"b\": 1, \"a\": \"x\" }, \"Alpha\": -3, \"a b\": 0, \"a\": 9 };
+            self.text = json::encode(doc);
+            self.rows = json::encode([Row { name: \"a\", score: 1.5, tag: nil }, Row { name: \"b\", score: 2.0, tag: \"t\" }]);
+            self.point = json::encode([vec2(1.0, 2.5)]);
+            self.done = 1;
+        }
+    }
+}
+";
+
+// The text is the one a built value writes: keys sorted, records as maps
+// without their nil fields, vectors as their numbers.
+#[test]
+fn json_encode_writes_a_list_from_where_the_script_holds_it() {
+    use balaur_script::Value::{Int, Str};
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(dir.path().join("scripts")).unwrap();
+    std::fs::write(
+        dir.path().join("project.toml"),
+        "[application]\nname = \"fixture\"\nmain_scene = \"main.toml\"\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join("main.toml"),
+        "[[nodes]]\nid = \"coder\"\nname = \"Coder\"\nscript = { source = \"scripts/coder.bs\" }\n",
+    )
+    .unwrap();
+    std::fs::write(dir.path().join("scripts/coder.bs"), CODER).unwrap();
+    let mut app = booted(dir.path());
+    ticked(&mut app, 1);
+    assert_eq!(field(&app, "Coder", "done"), Some(Int(1)));
+    assert_eq!(
+        field(&app, "Coder", "text"),
+        Some(Str(
+            r#"{"Alpha":-3,"a":9,"a b":0,"alpha":[true,null,2.5,"q\"uote"],"mid":{"a":"x","b":1},"zeta":1}"#.into()
+        ))
+    );
+    assert_eq!(
+        field(&app, "Coder", "rows"),
+        Some(Str(
+            r#"[{"name":"a","score":1.5},{"name":"b","score":2.0,"tag":"t"}]"#.into()
+        ))
+    );
+    assert_eq!(
+        field(&app, "Coder", "point"),
+        Some(Str("[[1.0,2.5]]".into()))
+    );
+}
+
 // `Host` calls `Guest`, which calls `Host` back while `Host`'s call runs:
 // the plugin answering the Editor and calling the Editor back.
 const HOST: &str = "pub class Count { n: int }

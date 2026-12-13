@@ -61,6 +61,8 @@ use crate::vocabulary::words::hearing as how;
 struct Listener {
     entity: Entity,
     seq: u64,
+    /// Handed to the handler after the payload and the source.
+    data: Value,
 }
 
 /// One event waiting for the pump.
@@ -414,16 +416,17 @@ pub fn next(eng: &Engine, name: &str, from: Option<Entity>) -> u64 {
 /// a bug nobody writing the second call intended. Subscribing to the same
 /// name once with an emitter and once without is two subscriptions, and
 /// deliberately so — the second is the catch-all.
-pub fn subscribe(eng: &Engine, entity: Entity, name: &str, from: Option<Entity>) {
+pub fn subscribe(eng: &Engine, entity: Entity, name: &str, from: Option<Entity>, data: Value) {
     let state = eng.resource::<EventState>();
     let mut state = state.borrow_mut();
     state.listening(name, from);
     let seq = state.next_seq;
     let listeners = state.listeners.entry((name.into(), from)).or_default();
-    if listeners.iter().any(|l| l.entity == entity) {
+    if let Some(listener) = listeners.iter_mut().find(|l| l.entity == entity) {
+        listener.data = data;
         return;
     }
-    listeners.push(Listener { entity, seq });
+    listeners.push(Listener { entity, seq, data });
     state.next_seq += 1;
 }
 
@@ -732,7 +735,7 @@ fn hearing(
     from: Option<Entity>,
     announced: bool,
     scoped: bool,
-) -> Vec<Entity> {
+) -> Vec<(Entity, Value)> {
     let state = eng.resource::<EventState>();
     let state = state.borrow();
     let mut targeted = from
@@ -759,7 +762,7 @@ fn hearing(
         if let Some(listener) = next
             && !(announced && Some(listener.entity) == from)
         {
-            merged.push(listener.entity);
+            merged.push((listener.entity, listener.data.clone()));
         }
     }
     merged
@@ -807,11 +810,17 @@ pub(crate) fn pump_system(eng: &Engine, _dt: f32) {
             && !listeners.is_empty()
         {
             let method = crate::hooks::hook_of(&name);
-            // The payload, then who said it: nil for an event from no node.
+            // The payload, who said it (nil for an event from no node), then
+            // the listener's data.
             let source = from.map_or(Value::Nil, |from| Value::Node(crate::node_id_of(from).0));
             // Lent to every listener and taken back for the tasks woken below.
-            let mut args = [std::mem::replace(&mut payload, Value::Nil), source];
-            for entity in listeners {
+            let mut args = [
+                std::mem::replace(&mut payload, Value::Nil),
+                source,
+                Value::Nil,
+            ];
+            for (entity, data) in listeners {
+                args[2] = data;
                 record(
                     eng,
                     (&name, from),
@@ -951,8 +960,8 @@ pub fn install_events_api(m: &mut Module<Engine>) {
         (
             LISTEN,
             &[],
-            "(node: node, name: string, from: node?)",
-            "Hear an event on this node, as its script's `on_<name>(payload, source)`, `source` being the node that said it, or nil for one said from no node. Pass the node whose events to hear, or leave it out for every emitter. Listening twice is once.",
+            "(node: node, name: string, from: node?, data: any)",
+            "Hear an event on this node, as its script's `on_<name>(payload, source, data)`, `source` being the node that said it, or nil for one said from no node, and `data` what this call passed. Pass the node whose events to hear, or leave it out for every emitter. Listening twice is once, with the later `data`.",
         ),
         (
             HEARERS,
@@ -981,9 +990,9 @@ pub fn install_events_api(m: &mut Module<Engine>) {
     ]);
     m.function(
         LISTEN,
-        |eng: &Engine, (node, name, from): (NodeId, &str, Option<NodeId>)| {
+        |eng: &Engine, (node, name, from, data): (NodeId, &str, Option<NodeId>, Value)| {
             let from = from.map(crate::entity_of).transpose()?;
-            subscribe(eng, crate::entity_of(node)?, name, from);
+            subscribe(eng, crate::entity_of(node)?, name, from, data);
             Ok(())
         },
     )
@@ -1032,7 +1041,7 @@ mod tests {
             let mut world = eng.world_mut();
             (world.spawn(()), world.spawn(()))
         };
-        subscribe(&eng, hearer, "hit", Some(emitter));
+        subscribe(&eng, hearer, "hit", Some(emitter), Value::Nil);
         sweep(&eng);
         assert_eq!(listened_on(&eng, "hit"), vec![emitter], "nothing was freed");
         crate::scene::free_node(&eng, emitter);

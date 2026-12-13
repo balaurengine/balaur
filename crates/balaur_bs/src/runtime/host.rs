@@ -109,6 +109,8 @@ struct EngineCall {
     /// Runs no script code, so its strings are read where they lie. A call
     /// that changes a node may announce it, and a hook runs at once.
     lends: bool,
+    /// Holds its `any` arguments by their address, to pass them on.
+    passes: bool,
     bound: Bound,
     types: Types,
     /// How many floats its result is when one of the engine's vectors.
@@ -331,6 +333,7 @@ impl HostState {
                             f.effect,
                             crate::HostEffect::Reads | crate::HostEffect::External
                         ),
+                        passes: f.passes_any,
                         bound: bind(&f.key, &f.ret)?,
                         types: types.clone(),
                         answers_vector: usize::from(vector_width(&f.ret)),
@@ -740,6 +743,18 @@ fn engine_call(
 ) -> Result<Raws, String> {
     let answer = if call.lends {
         (call.bound)(&mut Slots::lent(&call.types, ctx, &call.sig.params, args))
+    } else if call.passes {
+        match (call.bound)(&mut Slots::passing(
+            &call.types,
+            ctx,
+            &call.sig.params,
+            args,
+        )) {
+            Err(why) if why == super::args::COPY_ARGS => {
+                (call.bound)(&mut Slots::read(&call.types, ctx, &call.sig.params, args))
+            }
+            answer => answer,
+        }
     } else {
         (call.bound)(&mut Slots::read(&call.types, ctx, &call.sig.params, args))
     };

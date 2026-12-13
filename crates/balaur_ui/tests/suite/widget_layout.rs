@@ -689,7 +689,13 @@ fn a_listened_widget_says_when_its_box_moved() {
         &toml::toml! { kind = "panel" text = "" x = 10.0 y = 10.0 width = 100.0 height = 40.0 }
             .into(),
     );
-    balaur_core::events::subscribe(&app.engine, panel, "resized", Some(panel));
+    balaur_core::events::subscribe(
+        &app.engine,
+        panel,
+        "resized",
+        Some(panel),
+        balaur_script::Value::Nil,
+    );
     let ctx = egui::Context::default();
     let heard = |app: &mut balaur::App, ctx: &egui::Context| {
         pass(app, ctx, vec![]);
