@@ -1,6 +1,6 @@
 //! `device.pick_photo` on iOS: `PHPickerViewController`, which needs no
 //! permission to read the photo library, asked for a JPEG so a HEIC photo
-//! arrives as one `image::encode` reads. A Mac's file dialog is the platform
+//! arrives as one `image::decode` reads. A Mac's file dialog is the platform
 //! crate's own.
 
 /// Whether a picker is here to show.

@@ -78,6 +78,8 @@ mod preview {
         source
     }
 }
+#[cfg(feature = "window")]
+mod picture_texture;
 pub mod prelinked;
 #[cfg(feature = "window")]
 mod probe;
@@ -96,8 +98,6 @@ pub mod stats;
 mod sync_2d;
 mod text_component;
 mod texture;
-#[cfg(feature = "window")]
-mod picture_texture;
 #[cfg(feature = "window")]
 mod tile_quad;
 mod tilemap;

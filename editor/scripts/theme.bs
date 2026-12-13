@@ -94,19 +94,11 @@ pub fn path_of(name: str, half: str) -> str {
 
 /// Every pair there is to pick: the bundled ones, then the person's, by name.
 pub fn names() -> [str] {
-    let out: [any] = copy_names(BUNDLED());
+    let out: [any] = BUNDLED();
     for entry in util::list_or_empty(fs::list(user_directory())) {
         if entry[project_fields::IS_DIR].as_bool() && !is_bundled(entry[fields::NAME].as_str()) {
             out.push(entry[fields::NAME]);
         }
-    }
-    out
-}
-
-fn copy_names(items: [str]) -> [str] {
-    let out: [str] = [];
-    for item in items {
-        out.push(item);
     }
     out
 }

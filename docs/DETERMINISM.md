@@ -129,7 +129,7 @@ scenes standing are world state.
 | Variable `dt` | Handled if you simulate in `fixed_update` |
 | Network replies | Handled — recorded and replayed, outbound suppressed |
 | A file a request's `save_to` wrote | Handled — its bytes are recorded with the reply, and the replay writes them again as the reply lands |
-| A worker's answer (`json::parse_async`, `ui::picture_async`, `image::encode`) | Handled — the tick each answer was taken on is recorded, and a replay waits for that worker on that tick |
+| A worker's answer (`json::parse_async`, `image::decode_async`, `image::encode_async`) | Handled — the tick each answer was taken on is recorded, and a replay waits for that worker on that tick |
 | `audio::device_ready`, `audio::devices` | Handled — the machine is asked once a tick and the answer recorded; a replay answers from the recording |
 | `engine::user_data_directory()`, `engine::environment(name)` | Handled — each answer is recorded where it was first read, and a replay from any folder or machine answers the recorded one |
 | `engine::dark_mode()`, `focused()` and the rest of the device's facts | Handled — recorded each tick, and in the header as they stood when `init` read them |

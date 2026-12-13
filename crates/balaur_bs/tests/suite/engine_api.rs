@@ -425,3 +425,41 @@ fn a_game_file_may_not_use_a_module_that_is_the_editor_s() {
         "the control: the module links"
     );
 }
+
+#[test]
+fn a_call_marked_as_running_no_script_that_reaches_back_fails_naming_itself() {
+    use balaur_bs::HostEffect;
+    use balaur_bs::runtime::{Bound, CallArgs, Reentry};
+    use std::cell::RefCell;
+    let peek = HostSignature {
+        key: "debug::peek".into(),
+        params: vec![Ty::Str],
+        ret: Ty::Int,
+        effect: HostEffect::Reads,
+        ..HostSignature::default()
+    };
+    let options = Options {
+        host: std::sync::Arc::new(HostApi {
+            functions: vec![peek],
+            ..HostApi::default()
+        }),
+        ..Options::default()
+    };
+    let back: Rc<RefCell<Option<Reentry>>> = Rc::default();
+    let host = {
+        let back = back.clone();
+        HostFns::default().bind_engine(move |_, _| {
+            let back = back.clone();
+            Ok(Rc::new(move |_: &mut dyn CallArgs| {
+                if let Some(back) = back.borrow().as_ref() {
+                    back.clear_profile();
+                }
+                Ok(Value::Int(0))
+            }) as Bound)
+        })
+    };
+    let mut rt = run_with(r#"pub fn f() -> int { debug::peek("x") }"#, host, &options);
+    *back.borrow_mut() = Some(rt.reentry());
+    let why = rt.call("f", &[]).unwrap_err().to_string();
+    assert!(why.contains("`debug::peek` reached back"), "{why}");
+}

@@ -290,7 +290,7 @@ Valve's `ISteamHTTP`, through `SteamHTTP()`: each method in snake case, nil with
 | `set_http_request_get_or_post_parameter` | `(int, str?, str?) -> bool?` | external |
 | `set_http_request_header_value` | `(int, str?, str?) -> bool?` | external |
 | `set_http_request_network_activity_timeout` | `(int, int) -> bool?` | external |
-| `set_http_request_raw_post_body` | `(int, str?, [int]) -> bool?` | external |
+| `set_http_request_raw_post_body` | `(int, str?, bytes) -> bool?` | external |
 | `set_http_request_requires_verified_certificate` | `(int, bool) -> bool?` | external |
 | `set_http_request_user_agent_info` | `(int, str?) -> bool?` | external |
 
@@ -357,7 +357,7 @@ Valve's `ISteamInventory`, through `SteamInventory()`: each method in snake case
 | `add_promo_items` | `([int]) -> steam_inventory::AddPromoItems?` | external |
 | `check_result_steam_id` | `(int, int) -> bool?` | external |
 | `consume_item` | `(int, int) -> steam_inventory::ConsumeItem?` | external |
-| `deserialize_result` | `([int], bool) -> steam_inventory::DeserializeResult?` | external |
+| `deserialize_result` | `(bytes, bool) -> steam_inventory::DeserializeResult?` | external |
 | `destroy_result` | `(int)` | external |
 | `exchange_items` | `([int], [int], [int], [int]) -> steam_inventory::ExchangeItems?` | external |
 | `generate_items` | `([int], [int]) -> steam_inventory::GenerateItems?` | external |
@@ -441,7 +441,7 @@ Valve's `ISteamMatchmaking`, through `SteamMatchmaking()`: each method in snake 
 | `remove_favorite_game` | `(int, int, int, int, int) -> bool?` | external |
 | `request_lobby_data` | `(int) -> bool?` | external |
 | `request_lobby_list` | `() -> int` | external |
-| `send_lobby_chat_msg` | `(int, [int]) -> bool?` | external |
+| `send_lobby_chat_msg` | `(int, bytes) -> bool?` | external |
 | `set_linked_lobby` | `(int, int) -> bool?` | external |
 | `set_lobby_data` | `(int, str?, str?) -> bool?` | external |
 | `set_lobby_game_server` | `(int, int, int, int)` | external |
@@ -501,8 +501,8 @@ Valve's `ISteamNetworking`, through `SteamNetworking()`: each method in snake ca
 | `read_p2_p_packet` | `(int, int) -> steam_networking::ReadP2PPacket?` | external |
 | `retrieve_data` | `(int, int) -> steam_networking::RetrieveData?` | external |
 | `retrieve_data_from_socket` | `(int, int) -> steam_networking::RetrieveDataFromSocket?` | external |
-| `send_data_on_socket` | `(int, [int], bool) -> bool?` | external |
-| `send_p2_p_packet` | `(int, [int], int, int) -> bool?` | external |
+| `send_data_on_socket` | `(int, bytes, bool) -> bool?` | external |
+| `send_p2_p_packet` | `(int, bytes, int, int) -> bool?` | external |
 
 ## `steam_networking_config_value`
 
@@ -534,7 +534,7 @@ The functions on Valve's `SteamNetworkingIdentity`, which take one as `value`.
 | `is_invalid` | `(steam::SteamNetworkingIdentity) -> bool?` | reads |
 | `is_local_host` | `(steam::SteamNetworkingIdentity) -> bool?` | reads |
 | `parse_string` | `(steam::SteamNetworkingIdentity, str?) -> steam_networking_identity::ParseString?` | reads |
-| `set_generic_bytes` | `(steam::SteamNetworkingIdentity, [int]) -> steam_networking_identity::SetGenericBytes?` | reads |
+| `set_generic_bytes` | `(steam::SteamNetworkingIdentity, bytes) -> steam_networking_identity::SetGenericBytes?` | reads |
 | `set_generic_string` | `(steam::SteamNetworkingIdentity, str?) -> steam_networking_identity::SetGenericString?` | reads |
 | `set_ip_addr` | `(steam::SteamNetworkingIdentity, steam::SteamNetworkingIPAddr) -> steam::SteamNetworkingIdentity?` | reads |
 | `set_ipv4_addr` | `(steam::SteamNetworkingIdentity, int, int) -> steam::SteamNetworkingIdentity?` | reads |
@@ -574,7 +574,7 @@ Valve's `ISteamNetworkingMessages`, through `SteamNetworkingMessages_SteamAPI()`
 | `close_channel_with_user` | `(steam::SteamNetworkingIdentity, int) -> bool?` | external |
 | `close_session_with_user` | `(steam::SteamNetworkingIdentity) -> bool?` | external |
 | `get_session_connection_info` | `(steam::SteamNetworkingIdentity) -> steam_networking_messages::GetSessionConnectionInfo?` | reads |
-| `send_message_to_user` | `(steam::SteamNetworkingIdentity, [int], int, int) -> int?` | external |
+| `send_message_to_user` | `(steam::SteamNetworkingIdentity, bytes, int, int) -> int?` | external |
 
 ## `steam_networking_sockets`
 
@@ -611,8 +611,8 @@ Valve's `ISteamNetworkingSockets`, through `SteamNetworkingSockets_SteamAPI()`: 
 | `init_authentication` | `() -> int?` | external |
 | `reset_identity` | `(steam::SteamNetworkingIdentity?)` | external |
 | `run_callbacks` | `()` | external |
-| `send_message_to_connection` | `(int, [int], int) -> steam_networking_sockets::SendMessageToConnection?` | external |
-| `set_certificate` | `([int]) -> steam_networking_sockets::SetCertificate?` | external |
+| `send_message_to_connection` | `(int, bytes, int) -> steam_networking_sockets::SendMessageToConnection?` | external |
+| `set_certificate` | `(bytes) -> steam_networking_sockets::SetCertificate?` | external |
 | `set_connection_name` | `(int, str?)` | external |
 | `set_connection_poll_group` | `(int, int) -> bool?` | external |
 | `set_connection_user_data` | `(int, int) -> bool?` | external |
@@ -734,12 +734,12 @@ Valve's `ISteamRemoteStorage`, through `SteamRemoteStorage()`: each method in sn
 | `file_read_async` | `(str?, int, int) -> int` | external |
 | `file_read_async_complete` | `(int, int) -> steam_remote_storage::FileReadAsyncComplete?` | external |
 | `file_share` | `(str?) -> int` | external |
-| `file_write` | `(str?, [int]) -> bool?` | external |
-| `file_write_async` | `(str?, [int]) -> int` | external |
+| `file_write` | `(str?, bytes) -> bool?` | external |
+| `file_write_async` | `(str?, bytes) -> int` | external |
 | `file_write_stream_cancel` | `(int) -> bool?` | external |
 | `file_write_stream_close` | `(int) -> bool?` | external |
 | `file_write_stream_open` | `(str?) -> int?` | external |
-| `file_write_stream_write_chunk` | `(int, [int]) -> bool?` | external |
+| `file_write_stream_write_chunk` | `(int, bytes) -> bool?` | external |
 | `get_cached_ugc_count` | `() -> int?` | reads |
 | `get_cached_ugc_handle` | `(int) -> int?` | reads |
 | `get_file_count` | `() -> int?` | reads |
@@ -787,7 +787,7 @@ Valve's `ISteamScreenshots`, through `SteamScreenshots()`: each method in snake 
 | `tag_published_file` | `(int, int) -> bool?` | external |
 | `tag_user` | `(int, int) -> bool?` | external |
 | `trigger_screenshot` | `()` | external |
-| `write_screenshot` | `([int], int, int) -> int?` | external |
+| `write_screenshot` | `(bytes, int, int) -> int?` | external |
 
 ## `steam_servernetadr`
 
@@ -944,9 +944,9 @@ Valve's `ISteamUser`, through `SteamUser()`: each method in snake case, nil with
 | Function | Signature | Effect |
 | --- | --- | --- |
 | `advertise_game` | `(int, int, int)` | external |
-| `begin_auth_session` | `([int], int) -> int?` | external |
+| `begin_auth_session` | `(bytes, int) -> int?` | external |
 | `cancel_auth_ticket` | `(int)` | external |
-| `decompress_voice` | `([int], int, int) -> steam_user::DecompressVoice?` | external |
+| `decompress_voice` | `(bytes, int, int) -> steam_user::DecompressVoice?` | external |
 | `end_auth_session` | `(int)` | external |
 | `get_auth_session_ticket` | `(int, steam::SteamNetworkingIdentity?) -> steam_user::GetAuthSessionTicket?` | external |
 | `get_auth_ticket_for_web_api` | `(str?) -> int?` | external |
@@ -968,7 +968,7 @@ Valve's `ISteamUser`, through `SteamUser()`: each method in snake case, nil with
 | `is_phone_verified` | `() -> bool?` | reads |
 | `is_two_factor_enabled` | `() -> bool?` | reads |
 | `logged_on` | `() -> bool?` | reads |
-| `request_encrypted_app_ticket` | `([int]) -> int` | external |
+| `request_encrypted_app_ticket` | `(bytes) -> int` | external |
 | `request_store_auth_url` | `(str?) -> int` | external |
 | `set_duration_control_online_state` | `(int) -> bool?` | external |
 | `start_voice_recording` | `()` | external |

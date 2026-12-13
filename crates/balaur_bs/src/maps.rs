@@ -29,6 +29,11 @@ pub(crate) fn is_map(name: &str) -> bool {
     name.starts_with('{') && name.ends_with(&format!("}}::{CLASS}"))
 }
 
+/// Whether the map whose class is `name` has `int` keys.
+pub(crate) fn is_keyed_by_int(name: &str) -> bool {
+    is_map(name) && name.starts_with("{ int:")
+}
+
 /// What an error shows for type `name`: a map's class as the map it is.
 pub(crate) fn shown(name: &str) -> &str {
     name.strip_suffix(CLASS)

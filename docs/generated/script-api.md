@@ -23,19 +23,19 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`debugger`](#debugger) | 9 | 4 |
 | [`dependency`](#dependency) | 6 | 0 |
 | [`device`](#device) | 8 | 16 |
-| [`encoding`](#encoding) | 5 | 0 |
+| [`encoding`](#encoding) | 6 | 0 |
 | [`engine`](#engine) | 29 | 0 |
 | [`event_map`](#event_map) | 1 | 0 |
 | [`events`](#events) | 5 | 0 |
 | [`export`](#export) | 5 | 0 |
 | [`forge`](#forge) | 5 | 0 |
-| [`fs`](#fs) | 14 | 0 |
+| [`fs`](#fs) | 18 | 0 |
 | [`geometry2d`](#geometry2d) | 12 | 0 |
 | [`geometry3d`](#geometry3d) | 7 | 0 |
 | [`google`](#google) | 1 | 4 |
 | [`hash`](#hash) | 4 | 0 |
 | [`http`](#http) | 3 | 13 |
-| [`image`](#image) | 2 | 3 |
+| [`image`](#image) | 8 | 3 |
 | [`import`](#import) | 6 | 0 |
 | [`input`](#input) | 51 | 188 |
 | [`json`](#json) | 9 | 0 |
@@ -55,7 +55,7 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`random`](#random) | 8 | 0 |
 | [`regex`](#regex) | 8 | 0 |
 | [`release`](#release) | 4 | 0 |
-| [`render`](#render) | 42 | 41 |
+| [`render`](#render) | 44 | 41 |
 | [`replay`](#replay) | 16 | 4 |
 | [`rollback`](#rollback) | 2 | 0 |
 | [`scene`](#scene) | 35 | 0 |
@@ -66,10 +66,10 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`steam`](#steam) | 3 | 2440 |
 | [`strings`](#strings) | 6 | 0 |
 | [`task`](#task) | 4 | 0 |
-| [`time`](#time) | 9 | 0 |
+| [`time`](#time) | 14 | 0 |
 | [`toml`](#toml) | 12 | 0 |
 | [`types`](#types) | 0 | 8 |
-| [`ui`](#ui) | 43 | 67 |
+| [`ui`](#ui) | 40 | 67 |
 | [`websocket`](#websocket) | 7 | 17 |
 | [`window`](#window) | 12 | 7 |
 
@@ -330,14 +330,15 @@ What a phone lends a game beyond the store: its motor, the share sheet, the phot
 
 ## `encoding`
 
-Bytes to base64 text and back, UTF-8 bytes back to text, and text to a URL's percent-encoding and back.
+Bytes to base64 text and back, UTF-8 bytes back to text, numbers packed into bytes, and text to a URL's percent-encoding and back.
 
 | Function | Signature | Effect |
 | --- | --- | --- |
-| `base64` | `([int]) -> str` | script |
-| `from_base64` | `(str) -> [int]` | script |
+| `base64` | `(bytes) -> str` | script |
+| `from_base64` | `(str) -> bytes` | script |
 | `from_url` | `(str) -> str?` | script |
-| `from_utf8` | `([int]) -> str?` | script |
+| `from_utf8` | `(bytes) -> str?` | script |
+| `pack` | `([int]) -> bytes` | script |
 | `url` | `(str) -> str` | script |
 
 ## `engine`
@@ -355,7 +356,7 @@ The running app: command-line `args`, `user_data_directory`, loaded `plugins` an
 | `environment` | `(str) -> str?` | reads |
 | `focused` | `() -> bool` | reads |
 | `frame_stats` | `() -> engine::FrameStats?` | reads |
-| `function_costs` | `() -> [engine::FunctionCost]` | reads |
+| `function_costs` | `() -> [engine::FunctionCost]` | calls |
 | `hold_quit` | `()` | external |
 | `memory` | `() -> engine::Memory?` | reads |
 | `open_url` | `(str)` | external |
@@ -369,7 +370,7 @@ The running app: command-line `args`, `user_data_directory`, loaded `plugins` an
 | `script_costs` | `() -> [engine::ScriptCost]` | reads |
 | `set_content_root` | `(str)` | external |
 | `set_paused` | `(bool)` | external |
-| `set_script_profiling` | `(bool)` | external |
+| `set_script_profiling` | `(bool)` | calls |
 | `target` | `() -> engine::Target` | reads |
 | `timings` | `() -> engine::Timings?` | reads |
 | `user_data_directory` | `() -> str` | reads |
@@ -443,11 +444,15 @@ Files on disk, project-relative unless the path is absolute. In a packed build `
 | `modified_time` | `(str) -> float?` | reads |
 | `read` | `(str) -> str?` | reads |
 | `read_async` | `(str) -> int` | external |
+| `read_bytes` | `(str) -> bytes?` | reads |
+| `read_bytes_async` | `(str) -> int` | external |
 | `remove` | `(str) -> bool` | external |
 | `rename` | `(str, str)` | external |
 | `size` | `(str) -> int?` | reads |
 | `write` | `(str, str, fs::WriteOptions?)` | external |
 | `write_async` | `(str, str, fs::WriteOptions?) -> int` | external |
+| `write_bytes` | `(str, bytes, fs::WriteOptions?)` | external |
+| `write_bytes_async` | `(str, bytes, fs::WriteOptions?) -> int` | external |
 
 ## `geometry2d`
 
@@ -540,12 +545,18 @@ HTTP requests off the frame: `method`, `headers`, `body` or `body_bytes`, `timeo
 
 ## `image`
 
-A picture's bytes, PNG, JPEG, WebP, GIF or BMP, decoded, turned upright as its EXIF orientation says, fitted inside `max_side_pixels` and written again: what a photo from `device::pick_photo` goes through before an upload. `encode_async` does the work off the frame.
+Pictures from bytes, PNG, JPEG, WebP, GIF or BMP: decoded and turned upright as their EXIF orientation says, cropped, resized and written again as bytes, each its own call. A decoded picture is held by its `name`, which a widget's `image`, a sprite's `texture` and `render::draw_texture_2d` draw, until `free` lets it go. Decoding, resizing and encoding a photo take tens of milliseconds each: their `_async` twins do the work off the frame.
 
 | Function | Signature | Effect |
 | --- | --- | --- |
-| `encode` | `([int], image::EncodeOptions?) -> [int]?` | reads |
-| `encode_async` | `([int], image::EncodeOptions?) -> int` | external |
+| `crop` | `(str, int, int, int, int) -> image::Picture` | external |
+| `decode` | `(bytes) -> image::Picture?` | external |
+| `decode_async` | `(bytes) -> int` | external |
+| `encode` | `(str, image::EncodeOptions?) -> bytes` | reads |
+| `encode_async` | `(str, image::EncodeOptions?) -> int` | external |
+| `free` | `(str) -> bool` | external |
+| `resize` | `(str, int, int) -> image::Picture` | external |
+| `resize_async` | `(str, int, int) -> int` | external |
 
 **Constants** (3):
 
@@ -823,7 +834,7 @@ What every node has: name, path, transform, children, components and script. Eac
 | `remove_component` | `(Node, str)` | changes, needs a live node |
 | `remove_tag` | `(Node, str)` | changes, needs a live node |
 | `reset_interpolation` | `(Node)` | draws |
-| `script_field` | `(Node, str) -> any` | reads |
+| `script_field` | `(Node, str) -> any` | calls |
 | `script_path` | `(Node) -> str` | reads |
 | `script_props` | `(Node) -> any` | reads |
 | `set_name` | `(Node, str)` | changes, needs a live node |
@@ -1165,9 +1176,9 @@ What a frame is made of: the shape, sprite, mesh or emitter a node draws, the 2D
 | `material_params` | `(str) -> [render::Param]` | reads |
 | `model_info` | `(str) -> render::ModelInfo?` | reads |
 | `model_scene` | `(str) -> render::ModelScene?` | reads |
-| `mouse_ray` | `() -> render::Ray` | reads |
-| `mouse_world_2d` | `() -> Vec2` | reads |
 | `pick_ray_at` | `(Vec3, Vec3) -> render::Hit?` | reads |
+| `screen_ray` | `(Vec2) -> render::Ray` | reads |
+| `screen_to_world_2d` | `(Vec2) -> Vec2` | reads |
 | `screenshot` | `(str)` | external |
 | `set_background` | `(Color)` | draws |
 | `set_debug_view` | `(str)` | draws |
@@ -1181,6 +1192,8 @@ What a frame is made of: the shape, sprite, mesh or emitter a node draws, the 2D
 | `trace_texture` | `(str, render::TraceOptions?) -> [[Vec2]]` | reads |
 | `triangles_of` | `(Node, Node?) -> [Vec3]` | reads |
 | `view_point` | `(Node, Vec2) -> Vec2?` | reads |
+| `world_to_screen` | `(Vec3) -> Vec2?` | reads |
+| `world_to_screen_2d` | `(Vec2) -> Vec2` | reads |
 
 Called on a node's component: `boolean3d`, `occluder2d`, `screen_notifier2d`, `tilemap`. See [components](components.md).
 
@@ -1435,18 +1448,23 @@ Waiting inside an async method: `init` and event handlers may await; `update` is
 
 ## `time`
 
-The clock: the game's own seconds and frames, how fast they run, and the wall clock with the player's time zone.
+The clock: the game's own seconds and frames, how fast they run, the wall clock with the player's time zone, and calendar dates.
 
 | Function | Signature | Effect |
 | --- | --- | --- |
+| `date` | `(float) -> time::Date` | reads |
 | `delta` | `() -> float` | reads |
 | `elapsed` | `() -> float` | reads |
+| `from_date` | `(time::Date) -> float` | reads |
+| `from_iso` | `(str) -> float?` | reads |
+| `iso` | `(float) -> str` | reads |
 | `scale` | `() -> float` | reads |
 | `set_scale` | `(float)` | external |
 | `tick` | `() -> int` | reads |
 | `tick_hz` | `() -> int` | reads |
 | `time_zone` | `() -> str?` | reads |
 | `unix_time` | `() -> float` | reads |
+| `utc_date` | `(float) -> time::Date` | reads |
 | `utc_offset` | `(float) -> int` | reads |
 
 ## `toml`
@@ -1508,14 +1526,11 @@ What a script asks of the UI and tells it: where a `widget` node drew, focus, th
 | `focus_up` | `()` | draws |
 | `focused_widget` | `() -> Node` | reads |
 | `font_info` | `(str) -> ui::FontInfo?` | reads |
-| `free_picture` | `(str) -> bool` | external |
 | `glyph` | `(str) -> str` | reads |
 | `height_class` | `() -> str` | reads |
 | `natural_size` | `(Node) -> Vec2` | reads |
 | `pasted_text` | `() -> str` | reads |
 | `patch` | `(Node, ui::Control) -> bool` | changes |
-| `picture` | `([int], ui::PictureOptions?) -> str?` | external |
-| `picture_async` | `([int], ui::PictureOptions?) -> int` | external |
 | `pixels_per_design` | `() -> float` | reads |
 | `request_repaint` | `(ui::RepaintOptions?)` | draws |
 | `save_pasted_image` | `(str) -> bool` | external |
@@ -1575,7 +1590,7 @@ A long-lived socket for text or binary frames. Events reach the node's `on_webso
 | `close` | `(int) -> bool` | external |
 | `connect` | `(Node?, str, websocket::ConnectOptions?) -> int` | external |
 | `in_flight` | `() -> int` | reads |
-| `send_bytes` | `(int, [int]) -> bool` | external |
+| `send_bytes` | `(int, bytes) -> bool` | external |
 | `send_json` | `(int, any) -> bool` | external |
 | `send_text` | `(int, str) -> bool` | external |
 | `state` | `(int) -> str` | reads |

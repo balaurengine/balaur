@@ -1028,7 +1028,7 @@ impl Check {
         let color = util::hex_to_rgb(\"#ff8000\");
         let back = util::rotate_euler([0.1, 0.2, 0.3], 2, 0.0);
         let table: any = { \"b\": 1, \"a\": 2 };
-        let copy = util::deep(table);
+        let copy = table.deep_copy();
         copy[\"c\"] = 3;
         self.said = \"{util::property_label(\\\"edge_radius\\\")}|{util::property_label(\\\"uv_scale\\\")}|{util::match_case(\\\"Arm_L\\\", \\\"arm_r\\\")}|{util::to_hex([1.0, 0.5, 0.0])}|{color.red} {color.blue}|{util::index_of(\\\"a/b\\\", \\\"/\\\").or(-1)}|{util::join(util::keys_sorted(table), \\\",\\\")}|{table.has(\\\"c\\\")}|{util::distance([0.0, 0.0, 0.0], [3.0, 4.0, 0.0])}|{util::engine_path(\\\"/g\\\", \\\"a.toml\\\")}|{back.len()}|{defs::workspace_name(\\\"ui\\\")}|{defs::chip_on({}, \\\"scene\\\", \\\"proj\\\")}|{icons::component(\\\"widget\\\").token}\";
     }

@@ -33,7 +33,11 @@ impl Dates {
 fn a_date_reads_and_writes_back_in_utc_in_the_players_zone_and_as_iso() {
     let dir = one_script("Dates", DATES_BS);
     let app = booted(dir.path());
-    assert_eq!(field(&app, "Dates", "ran"), Some(Bool(true)), "the script ran");
+    assert_eq!(
+        field(&app, "Dates", "ran"),
+        Some(Bool(true)),
+        "the script ran"
+    );
     assert_eq!(
         field(&app, "Dates", "said"),
         Some(Str(

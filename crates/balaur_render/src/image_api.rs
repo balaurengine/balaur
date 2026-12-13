@@ -90,7 +90,11 @@ fn asked(opts: Option<&Value>) -> Result<Asked> {
 /// The pixels `bytes` hold, turned as their EXIF orientation says, or `None`
 /// for bytes that are no picture this reads.
 fn decoded(bytes: &[u8]) -> Option<RgbaImage> {
-    Some(balaur_asset::pixels::upright(bytes, None).ok()?.into_rgba8())
+    Some(
+        balaur_asset::pixels::upright(bytes, None)
+            .ok()?
+            .into_rgba8(),
+    )
 }
 
 fn encoded(picture: &RgbaImage, asked: Asked) -> image::ImageResult<Vec<u8>> {
@@ -104,14 +108,20 @@ fn encoded(picture: &RgbaImage, asked: Asked) -> image::ImageResult<Vec<u8>> {
                 &mut out,
                 asked.quality,
             ))?,
-        Format::Webp => picture
-            .write_with_encoder(image::codecs::webp::WebPEncoder::new_lossless(&mut out))?,
+        Format::Webp => {
+            picture.write_with_encoder(image::codecs::webp::WebPEncoder::new_lossless(&mut out))?;
+        }
     }
     Ok(out)
 }
 
 fn resized(picture: &RgbaImage, width: u32, height: u32) -> RgbaImage {
-    image::imageops::resize(picture, width, height, image::imageops::FilterType::CatmullRom)
+    image::imageops::resize(
+        picture,
+        width,
+        height,
+        image::imageops::FilterType::CatmullRom,
+    )
 }
 
 /// What a script holds of a picture: its name and its size.
@@ -255,7 +265,9 @@ pub(crate) fn install(m: &mut Module<Engine>) {
         |eng: &Engine, (name, width, height): (&str, i64, i64)| {
             let (width, height) = (side(WIDTH, width)?, side(HEIGHT, height)?);
             let pixels = pixels_of(eng, name)?;
-            Ok(held_off_frame(eng, move || Some(resized(&pixels, width, height))))
+            Ok(held_off_frame(eng, move || {
+                Some(resized(&pixels, width, height))
+            }))
         },
     )
     .effect(Effect::External);

@@ -88,8 +88,8 @@ impl HostFns {
 }
 
 /// An import's key, parameters and result, shared so a call clones nothing.
-struct Sig {
-    key: String,
+pub(crate) struct Sig {
+    pub(crate) key: String,
     params: Params,
     ret: Ty,
 }
@@ -106,6 +106,9 @@ fn sig(meta: &Meta, key: &str, params: &[Ty], ret: &Ty) -> Rc<Sig> {
 /// reference and looks nothing up.
 struct EngineCall {
     sig: Rc<Sig>,
+    /// Runs no script code, so its strings are read where they lie. A call
+    /// that changes a node may announce it, and a hook runs at once.
+    lends: bool,
     bound: Bound,
     types: Types,
     /// How many floats its result is when one of the engine's vectors.
@@ -163,6 +166,13 @@ pub(crate) struct HostState {
     pub calls: u64,
     /// A unit of the instance was built with counters.
     pub(crate) counted: bool,
+    /// Each engine function called while counted, by key, and how often.
+    pub(crate) engine_calls: HashMap<String, u64>,
+    /// The engine call running with its strings lent, which no call may
+    /// reach back into the module from.
+    pub(crate) sealed: Option<Rc<Sig>>,
+    /// Something tried to reach the module while it was sealed.
+    pub(crate) breached: bool,
     /// Which slots of each script struct hold a class, worked out once, or
     /// nil for one that holds a string, list or `any` outside a class and so
     /// cannot be shared ([`super::Runtime::share`]).
@@ -223,6 +233,9 @@ impl HostState {
             extra: Raws::new(),
             calls: 0,
             counted: meta_profiled,
+            engine_calls: HashMap::new(),
+            sealed: None,
+            breached: false,
             shares: vec![],
             releases: vec![],
             batching: None,
@@ -314,6 +327,10 @@ impl HostState {
                 } else {
                     Kind::Engine(Rc::new(EngineCall {
                         sig: signature,
+                        lends: matches!(
+                            f.effect,
+                            crate::HostEffect::Reads | crate::HostEffect::External
+                        ),
                         bound: bind(&f.key, &f.ret)?,
                         types: types.clone(),
                         answers_vector: usize::from(vector_width(&f.ret)),
@@ -682,7 +699,7 @@ pub(crate) fn dispatch(
         }
         Kind::Engine(call) => {
             let call = call.clone();
-            let entered = Entered::new(&mut h, state, ctx);
+            let entered = Entered::for_call(&mut h, state, ctx, &call);
             drop(h);
             engine_call(ctx, &call, args, entered)
         }
@@ -690,6 +707,9 @@ pub(crate) fn dispatch(
         // handle of its own, so a token never collides with an extern's.
         Kind::EngineAsync(sig, bound) => {
             let (sig, bound) = (sig.clone(), bound.clone());
+            if h.counted {
+                tally(&mut h.engine_calls, &sig.key);
+            }
             let meta = h.types(unit);
             let mut slots = Slots::read(&meta, ctx, &sig.params, args);
             let entered = Entered::new(&mut h, state, ctx);
@@ -697,6 +717,15 @@ pub(crate) fn dispatch(
             let token = bound(&mut slots);
             drop(entered);
             engine_async(state, token, &sig.key, sig.ret.clone())
+        }
+    }
+}
+
+fn tally(calls: &mut HashMap<String, u64>, key: &str) {
+    match calls.get_mut(key) {
+        Some(count) => *count += 1,
+        None => {
+            calls.insert(key.to_string(), 1);
         }
     }
 }
@@ -709,11 +738,19 @@ fn engine_call(
     args: &[Raw],
     entered: Entered<'_>,
 ) -> Result<Raws, String> {
-    let answer = {
-        let mut slots = Slots::read(&call.types, ctx, &call.sig.params, args);
-        (call.bound)(&mut slots)
+    let answer = if call.lends {
+        (call.bound)(&mut Slots::lent(&call.types, ctx, &call.sig.params, args))
+    } else {
+        (call.bound)(&mut Slots::read(&call.types, ctx, &call.sig.params, args))
     };
+    let breached = call.lends && std::mem::take(&mut entered.state.borrow_mut().breached);
     drop(entered);
+    if breached {
+        return Err(format!(
+            "`{}` reached back into the script that called it, yet is not marked as running script code",
+            call.sig.key
+        ));
+    }
     let answer = answer?;
     if let Some(out) = scalar(&call.sig.ret, &answer) {
         return Ok(out);
@@ -816,18 +853,56 @@ pub(crate) fn direct_result(state: &Shared, k: usize) -> u64 {
 struct Entered<'s> {
     state: &'s Shared,
     outer: Option<*mut (dyn ImportCtx + 'static)>,
+    sealed: Option<Rc<Sig>>,
 }
 
 impl<'s> Entered<'s> {
     fn new(h: &mut HostState, state: &'s Shared, ctx: &mut dyn ImportCtx) -> Self {
         let outer = h.inside.replace(erase(ctx));
-        Self { state, outer }
+        let sealed = h.sealed.take();
+        Self {
+            state,
+            outer,
+            sealed,
+        }
+    }
+
+    /// What an engine call runs inside, once it is counted.
+    fn for_call(
+        h: &mut HostState,
+        state: &'s Shared,
+        ctx: &mut dyn ImportCtx,
+        call: &EngineCall,
+    ) -> Self {
+        if h.counted {
+            tally(&mut h.engine_calls, &call.sig.key);
+        }
+        if call.lends {
+            Self::sealed(h, state, &call.sig)
+        } else {
+            Self::new(h, state, ctx)
+        }
+    }
+
+    /// For a call that reads its strings where they lie: no way back into the
+    /// module while it runs, even through an outer call's context, so a
+    /// mislabelled effect fails rather than writes under a lent string.
+    fn sealed(h: &mut HostState, state: &'s Shared, sig: &Rc<Sig>) -> Self {
+        let outer = h.inside.take();
+        let sealed = h.sealed.replace(Rc::clone(sig));
+        Self {
+            state,
+            outer,
+            sealed,
+        }
     }
 }
 
 impl Drop for Entered<'_> {
     fn drop(&mut self) {
-        self.state.borrow_mut().inside = self.outer;
+        let mut h = self.state.borrow_mut();
+        h.inside = self.outer;
+        h.sealed = self.sealed.take();
     }
 }
 

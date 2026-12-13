@@ -64,10 +64,18 @@ pub(super) fn global_transform_3d(eng: &Engine, args: &[Value]) -> Result<Value>
 fn axes(g: &GlobalTransform) -> (Vec3, Vec3, Vec3) {
     let z = g.rotation * (Vec3::Z * g.scale.z);
     if g.skew == 0.0 {
-        return (g.rotation * (Vec3::X * g.scale.x), g.rotation * (Vec3::Y * g.scale.y), z);
+        return (
+            g.rotation * (Vec3::X * g.scale.x),
+            g.rotation * (Vec3::Y * g.scale.y),
+            z,
+        );
     }
     let m = g.affine_2d();
-    (m.x_axis.truncate().extend(0.0), m.y_axis.truncate().extend(0.0), z)
+    (
+        m.x_axis.truncate().extend(0.0),
+        m.y_axis.truncate().extend(0.0),
+        z,
+    )
 }
 
 pub(super) fn global_rotation(eng: &Engine, args: &[Value]) -> Result<Value> {

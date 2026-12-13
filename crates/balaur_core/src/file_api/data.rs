@@ -33,7 +33,12 @@ pub(crate) fn json_read_async(eng: &Engine, args: &[Value]) -> Result<Value> {
 pub(crate) fn toml_write(eng: &Engine, args: &[Value]) -> Result<Value> {
     let (path, value) = write_args(eng, args)?;
     let text = toml::to_string(&crate::node_api::to_toml_in(eng, value)?)?;
-    written(&*files::backend(eng), &path, text.as_bytes(), WriteHow::of(args)?)?;
+    written(
+        &*files::backend(eng),
+        &path,
+        text.as_bytes(),
+        WriteHow::of(args)?,
+    )?;
     Ok(Value::Nil)
 }
 
@@ -51,7 +56,12 @@ pub(crate) fn toml_write_async(eng: &Engine, args: &[Value]) -> Result<Value> {
 pub(crate) fn json_write(eng: &Engine, args: &[Value]) -> Result<Value> {
     let (path, value) = write_args(eng, args)?;
     let text = json_text(value)?;
-    written(&*files::backend(eng), &path, text.as_bytes(), WriteHow::of(args)?)?;
+    written(
+        &*files::backend(eng),
+        &path,
+        text.as_bytes(),
+        WriteHow::of(args)?,
+    )?;
     Ok(Value::Nil)
 }
 
@@ -59,9 +69,7 @@ pub(crate) fn json_write_async(eng: &Engine, args: &[Value]) -> Result<Value> {
     let (path, value) = write_args(eng, args)?;
     let value = value.clone();
     let how = WriteHow::of(args)?;
-    Ok(write_off_frame(eng, path, how, move || {
-        json_text(&value)
-    }))
+    Ok(write_off_frame(eng, path, how, move || json_text(&value)))
 }
 
 /// `toml.patch` over a file: a file not there yet is an empty document.

@@ -65,6 +65,7 @@ pub fn missing() -> int {
 | `remove(k)` | takes the key out and answers its value as a `V?` |
 | `keys()` | answers a list of the keys, in order |
 | `values()` | answers a list of the values, in the same order |
+| `deep_copy()` | answers a copy that shares nothing; a map with `str` keys only |
 
 ```bs
 pub fn order() -> [str] {
@@ -103,6 +104,7 @@ Setting a key that exists keeps its place. Removing a key and setting it again m
 
 A map is shared like a list. A map inside a map comes out as a `V?`, so `unwrap` reaches it,
 and writing through it changes the inner map. A class object in a map is the same object.
+`deep_copy()` makes each of them again, a class object from its fields.
 
 ```bs
 pub class Player { name: str, score: int }

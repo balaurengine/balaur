@@ -40,7 +40,11 @@ fn bytes_written_read_back_as_they_are_and_an_append_adds_to_the_end() {
         // The async half's file work runs on a worker.
         std::thread::sleep(std::time::Duration::from_millis(1));
     }
-    assert_eq!(field(&app, "Saver", "ran"), Some(Bool(true)), "the async half never finished");
+    assert_eq!(
+        field(&app, "Saver", "ran"),
+        Some(Bool(true)),
+        "the async half never finished"
+    );
     assert_eq!(
         field(&app, "Saver", "back"),
         Some(balaur_script::Value::List(

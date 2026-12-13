@@ -102,6 +102,16 @@ fn glow_png() -> Vec<u8> {
     png
 }
 
+/// A whole red square the glow's size, for a script to decode.
+fn red_png() -> Vec<u8> {
+    let picture = image::RgbaImage::from_pixel(GLOW, GLOW, image::Rgba([255, 0, 0, 255]));
+    let mut png = Vec::new();
+    picture
+        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .unwrap();
+    png
+}
+
 /// The window at the sixth frame of `scene`.
 fn shot(scene: &str, script: Option<&str>) -> image::RgbaImage {
     let dir = tempfile::tempdir().unwrap();
@@ -115,6 +125,7 @@ fn shot(scene: &str, script: Option<&str>) -> image::RgbaImage {
     .unwrap();
     std::fs::write(dir.path().join("scenes/main.toml"), scene).unwrap();
     std::fs::write(dir.path().join("art/glow.png"), glow_png()).unwrap();
+    std::fs::write(dir.path().join("art/red.png"), red_png()).unwrap();
     if let Some(script) = script {
         std::fs::write(dir.path().join("scripts/tint.bs"), script).unwrap();
     }
@@ -223,5 +234,23 @@ fn a_tint_set_on_a_drawn_sprite_colours_it() {
     assert!(
         off(*middle, [255, 0, 0]) <= 32,
         "the tinted glow drew as {middle:?}"
+    );
+}
+
+#[test]
+fn a_sprite_draws_a_picture_a_script_decoded() {
+    if !gpu_present() {
+        return;
+    }
+    let script = "pub class Tint { node: Node }\n\
+         impl Tint {\n    pub fn init() {\n        \
+         let red = image::decode(fs::read_bytes(\"art/red.png\").unwrap()).unwrap();\n        \
+         self.node.sprite.texture = red.name;\n    }\n}\n";
+    let sprite = "script = { source = \"scripts/tint.bs\" }";
+    let picture = shot(&scene(WINDOW_CAMERA, sprite, ""), Some(script));
+    let corner = picture.get_pixel(SIDE / 2 - GLOW / 2 + 2, SIDE / 2 - GLOW / 2 + 2);
+    assert!(
+        off(*corner, [255, 0, 0]) <= 4,
+        "the decoded picture's corner drew as {corner:?}"
     );
 }

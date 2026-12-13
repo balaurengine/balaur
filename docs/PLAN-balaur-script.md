@@ -47,10 +47,6 @@ lint showed scripts writing by hand.
    `init`, so panels hold `editor: Editor?` and check it for nil 114 times.
    Done: a field without a default may be non-optional when `init` assigns
    it on every path. The compiler holds that, and the panels drop the check.
-8. **A copy all the way down for typed values.** `any.deep_copy()` answers a
-   copy that shares nothing with the first, and the editor's and Polyglot
-   Pirates' copies use it. A typed list and map are still shared, and nothing
-   copies one. Done: `deep_copy()` on `[T]` and a map of `T` as well.
 
 ## Not planned
 

@@ -963,8 +963,10 @@ fn save_material(state: &mut editor::State, line: inspector::Line, definition: a
 // The row a value's row stands under: its cursor one step back.
 fn holder_of(at: inspector::AtTop) -> inspector::AtTop {
     let holder = inspector::at_top(at.component, at.property, at.whole);
-    for index in 0..at.path.len() - 1 {
-        holder = inspector::at_step(holder, at.path[index], at.label);
+    for index in 0..at.path.len() {
+        if index + 1 < at.path.len() {
+            holder = inspector::at_step(holder, at.path[index], at.label);
+        }
     }
     holder
 }

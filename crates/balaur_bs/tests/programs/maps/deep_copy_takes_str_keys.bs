@@ -1,0 +1,3 @@
+pub fn f() -> int { let m: {int: int} = {}; m.deep_copy().len() }
+
+// error: 1:46: `deep_copy` copies a map with `str` keys, as an `any` holds one

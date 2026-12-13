@@ -545,8 +545,9 @@ fn load_scene(state: &mut editor::State, rel: str) {
     state.scene_disk = text;
     // The file's other tables: its `[[assets]]`, which a tool writes and a
     // save writes back beside the nodes.
-    state.scene_doc = util::map_or_empty(toml::parse(text));
-    build(state, text);
+    let doc = util::map_or_empty(toml::parse(text));
+    state.scene_doc = doc;
+    build(state, doc);
     selection::only(state, 0);
     history::reset(state);
 }

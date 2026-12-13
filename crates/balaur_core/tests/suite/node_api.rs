@@ -347,7 +347,12 @@ fn a_point_turns_between_a_nodes_space_and_the_world_and_a_world_rotation_is_set
     call(&app.engine, "set_parent", &[child.clone(), parent.clone()]).unwrap();
     set_transform(&app.engine, &parent, "position", [1.0, 0.0, 0.0]);
     set_transform(&app.engine, &parent, "scale", [2.0, 2.0, 2.0]);
-    set_transform(&app.engine, &parent, "rotation_euler", [0.0, 0.0, FRAC_PI_2]);
+    set_transform(
+        &app.engine,
+        &parent,
+        "rotation_euler",
+        [0.0, 0.0, FRAC_PI_2],
+    );
     set_transform(&app.engine, &child, "position", [2.0, 0.0, 0.0]);
     app.tick(0.0);
 
@@ -362,23 +367,47 @@ fn a_point_turns_between_a_nodes_space_and_the_world_and_a_world_rotation_is_set
     assert!(point("to_global", [1.0, 0.0, 0.0]).abs_diff_eq(Vec3::new(1.0, 6.0, 0.0), 1e-4));
     assert!(point("to_local", [1.0, 6.0, 0.0]).abs_diff_eq(Vec3::new(1.0, 0.0, 0.0), 1e-4));
 
-    let Value::Transform3d(m) = call(&app.engine, "global_transform_3d", &[child.clone()]).unwrap()
-    else {
+    let Value::Transform3d(m) = call(
+        &app.engine,
+        "global_transform_3d",
+        std::slice::from_ref(&child),
+    )
+    .unwrap() else {
         panic!("global_transform_3d answers a Transform3d");
     };
     let x_axis = Vec3::new(m[0], m[1], m[2]);
     let origin = Vec3::new(m[9], m[10], m[11]);
-    assert!(x_axis.abs_diff_eq(Vec3::new(0.0, 2.0, 0.0), 1e-4), "{x_axis}");
-    assert!(origin.abs_diff_eq(Vec3::new(1.0, 4.0, 0.0), 1e-4), "{origin}");
-    let Value::Transform2d(flat) = call(&app.engine, "global_transform_2d", &[child.clone()]).unwrap()
-    else {
+    assert!(
+        x_axis.abs_diff_eq(Vec3::new(0.0, 2.0, 0.0), 1e-4),
+        "{x_axis}"
+    );
+    assert!(
+        origin.abs_diff_eq(Vec3::new(1.0, 4.0, 0.0), 1e-4),
+        "{origin}"
+    );
+    let Value::Transform2d(flat) = call(
+        &app.engine,
+        "global_transform_2d",
+        std::slice::from_ref(&child),
+    )
+    .unwrap() else {
         panic!("global_transform_2d answers a Transform2d");
     };
-    assert!((flat[1] - 2.0).abs() < 1e-4 && (flat[5] - 4.0).abs() < 1e-4, "{flat:?}");
+    assert!(
+        (flat[1] - 2.0).abs() < 1e-4 && (flat[5] - 4.0).abs() < 1e-4,
+        "{flat:?}"
+    );
 
-    let none = Value::Map(["x", "y", "z", "w"].map(|key| {
-        (key.to_string(), Value::Num(if key == "w" { 1.0 } else { 0.0 }))
-    }).to_vec());
+    let none = Value::Map(
+        ["x", "y", "z", "w"]
+            .map(|key| {
+                (
+                    key.to_string(),
+                    Value::Num(if key == "w" { 1.0 } else { 0.0 }),
+                )
+            })
+            .to_vec(),
+    );
     call(&app.engine, "set_global_rotation", &[child.clone(), none]).unwrap();
     app.tick(0.0);
     let turned = world_rotation(&app.engine, &child);
@@ -391,7 +420,8 @@ fn world_axis(eng: &Engine, node: &Value, axis: Vec3) -> Vec3 {
 }
 
 fn world_rotation(eng: &Engine, node: &Value) -> Quat {
-    let Value::Map(parts) = call(eng, "global_rotation", std::slice::from_ref(node)).unwrap() else {
+    let Value::Map(parts) = call(eng, "global_rotation", std::slice::from_ref(node)).unwrap()
+    else {
         panic!("global_rotation should be a quat::Quat");
     };
     let part = |key: &str| match parts.iter().find(|(name, _)| name == key) {

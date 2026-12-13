@@ -1,8 +1,8 @@
 //! What an engine function is handed: the call's arguments where the module
 //! left them. A number, a flag or a node is read from its slot when asked
-//! for. A string or a value of another kind is read out of the module's memory
-//! before the call, once: the engine function may call back into the module,
-//! which changes that memory.
+//! for. A value of another kind is read out of the module's memory before the
+//! call, once, since the engine function may call back into the module and
+//! change it. A call that runs no script code reads a string where it lies.
 
 use super::engine::{ImportCtx, Raw};
 use super::host::CtxReader;
@@ -114,26 +114,62 @@ pub(crate) struct Slots<'a> {
     meta: &'a Meta,
     params: &'a Params,
     raw: &'a [Raw],
-    /// Each argument that lives in memory, read before the call, by its place.
-    held: SmallVec<[(usize, Value); 2]>,
+    /// Each argument that lives in memory, by its place.
+    held: SmallVec<[(usize, Held<'a>); 2]>,
+}
+
+/// An argument that lives in memory: read before the call, or a string lent
+/// where it lies.
+enum Held<'a> {
+    Read(Value),
+    Lent(&'a str),
 }
 
 impl<'a> Slots<'a> {
+    /// Each argument in memory read out of it before the call.
     pub(crate) fn read(
         meta: &'a Meta,
         ctx: &dyn ImportCtx,
         params: &'a Params,
         raw: &'a [Raw],
     ) -> Self {
+        Self::reading(meta, ctx, params, raw, None)
+    }
+
+    /// [`Slots::read`], with each string lent from `memory` rather than
+    /// copied: for a call that runs no script code, so nothing changes the
+    /// memory while it runs.
+    pub(crate) fn lent(
+        meta: &'a Meta,
+        ctx: &'a dyn ImportCtx,
+        params: &'a Params,
+        raw: &'a [Raw],
+    ) -> Self {
+        Self::reading(meta, ctx, params, raw, ctx.memory_bytes())
+    }
+
+    fn reading(
+        meta: &'a Meta,
+        ctx: &dyn ImportCtx,
+        params: &'a Params,
+        raw: &'a [Raw],
+        lend: Option<&'a [u8]>,
+    ) -> Self {
         let mut held = SmallVec::new();
         for index in &params.in_memory {
             let (index, ty) = (*index, &params.tys[*index]);
             let slots = &raw[params.at[index]..params.at[index + 1]];
+            if let (Some(memory), Ty::Str) = (lend, ty)
+                && let Some(text) = lent_str(memory, slots[0].i32() as u32 as usize)
+            {
+                held.push((index, Held::Lent(text)));
+                continue;
+            }
             let value = match ctx.memory_bytes() {
                 Some(memory) => read_held(meta, memory, ty, slots),
                 None => read_held(meta, &CtxReader(ctx), ty, slots),
             };
-            held.push((index, value));
+            held.push((index, Held::Read(value)));
         }
         Slots {
             meta,
@@ -143,22 +179,17 @@ impl<'a> Slots<'a> {
         }
     }
 
-    fn held(&self, index: usize) -> Option<&Value> {
+    fn held(&self, index: usize) -> Option<&Held<'a>> {
         self.held
             .iter()
             .find(|(place, _)| *place == index)
-            .map(|(_, value)| value)
+            .map(|(_, held)| held)
     }
 
     /// Every argument whole, what was read moved out rather than copied.
     pub(crate) fn into_values(mut self) -> Vec<Value> {
         (0..self.params.tys.len())
-            .map(
-                |index| match self.held.iter_mut().find(|(place, _)| *place == index) {
-                    Some((_, value)) => std::mem::replace(value, Value::Void),
-                    None => self.value(index).into_owned(),
-                },
-            )
+            .map(|index| self.take(index))
             .collect()
     }
 
@@ -188,6 +219,17 @@ fn read_held(meta: &Meta, memory: &(impl Reader + ?Sized), ty: &Ty, slots: &[Raw
     decode(meta, memory, ty, slots)
 }
 
+/// The string at `at` as it lies in `memory`; `None` where it is no UTF-8,
+/// which the copy reads in its stead.
+fn lent_str(memory: &[u8], at: usize) -> Option<&str> {
+    if at == 0 {
+        return Some("");
+    }
+    let text = at.checked_add(8)?;
+    let length = u32::from_le_bytes(memory.get(text - 4..text)?.try_into().ok()?) as usize;
+    std::str::from_utf8(memory.get(text..text.checked_add(length)?)?).ok()
+}
+
 fn spare_str(memory: &(impl Reader + ?Sized), at: usize) -> Value {
     if at == 0 {
         return Value::Str(String::new());
@@ -207,8 +249,8 @@ fn spare_str(memory: &(impl Reader + ?Sized), at: usize) -> Value {
 
 impl Drop for Slots<'_> {
     fn drop(&mut self) {
-        for (_, value) in &mut self.held {
-            if let Value::Str(text) = std::mem::replace(value, Value::Void)
+        for (_, held) in &mut self.held {
+            if let Held::Read(Value::Str(text)) = std::mem::replace(held, Held::Read(Value::Void))
                 && (1..=SPARE_LENGTH).contains(&text.capacity())
             {
                 SPARE.with(|spare| {
@@ -293,22 +335,26 @@ impl CallArgs for Slots<'_> {
     }
     fn text(&self, index: usize) -> Option<&str> {
         match self.held(index) {
-            Some(Value::Str(text)) => Some(text),
+            Some(Held::Read(Value::Str(text))) => Some(text),
+            Some(Held::Lent(text)) => Some(text),
             _ => None,
         }
     }
     fn is_nil(&self, index: usize) -> bool {
-        index >= self.params.tys.len() || matches!(self.held(index), Some(Value::Void))
+        index >= self.params.tys.len() || matches!(self.held(index), Some(Held::Read(Value::Void)))
     }
     fn take(&mut self, index: usize) -> Value {
         match self.held.iter_mut().find(|(place, _)| *place == index) {
-            Some((_, value)) => std::mem::replace(value, Value::Void),
+            Some((_, Held::Read(value))) => std::mem::replace(value, Value::Void),
+            Some((_, Held::Lent(text))) => Value::Str((*text).to_string()),
             None => self.value(index).into_owned(),
         }
     }
     fn value(&self, index: usize) -> Cow<'_, Value> {
-        if let Some(value) = self.held(index) {
-            return Cow::Borrowed(value);
+        match self.held(index) {
+            Some(Held::Read(value)) => return Cow::Borrowed(value),
+            Some(Held::Lent(text)) => return Cow::Owned(Value::Str((*text).to_string())),
+            None => {}
         }
         let Some(raw) = self.slot(index) else {
             return Cow::Owned(Value::Void);

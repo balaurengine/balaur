@@ -1012,14 +1012,23 @@ pub fn set_recording(state: &mut editor::State, on: bool) {
 // the engine's first tick after that: every player is held until play.
 fn hold_still(state: &mut editor::State) {
     let shown = player(state).found;
-    for found in state.nodes {
-        if found.is_valid() && found.has_component(COMPONENT) && found.animation.is_playing() {
+    for found in scene::with_component(COMPONENT) {
+        if found.is_valid() && found.animation.is_playing() && is_edited(state, found) {
             found.animation.pause();
             if found == shown {
                 found.animation.seek(state.anim.time);
             }
         }
     }
+}
+
+fn is_edited(state: editor::State, found: Node) -> bool {
+    for node in state.nodes {
+        if node == found {
+            return true;
+        }
+    }
+    false
 }
 
 /// Another clip is shown: nothing of the last one's stays picked, and the

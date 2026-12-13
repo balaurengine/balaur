@@ -69,7 +69,10 @@ fn date_of(at: f64, offset: i64) -> Value {
         (date::MONTH.into(), Value::Int(month)),
         (date::DAY.into(), Value::Int(day)),
         // 1970-01-01 was a Thursday; ISO counts Monday as 1.
-        (date::WEEKDAY.into(), Value::Int((days + 3).rem_euclid(7) + 1)),
+        (
+            date::WEEKDAY.into(),
+            Value::Int((days + 3).rem_euclid(7) + 1),
+        ),
         (date::HOUR.into(), Value::Int(into / HOUR)),
         (date::MINUTE.into(), Value::Int(into % HOUR / MINUTE)),
         (date::SECOND.into(), Value::Int(into % MINUTE)),
@@ -91,7 +94,11 @@ pub(crate) fn time_from_date(_: &Engine, args: &[Value]) -> Result<Value> {
         return Err(anyhow!("from_date takes a time::Date"));
     };
     let field = |key: &str| -> Result<i64> {
-        match fields.iter().find(|(name, _)| name == key).map(|(_, value)| value) {
+        match fields
+            .iter()
+            .find(|(name, _)| name == key)
+            .map(|(_, value)| value)
+        {
             Some(Value::Int(n)) => Ok(*n),
             Some(Value::Num(n)) => Ok(whole(*n)),
             _ => Err(anyhow!("from_date: the date has no `{key}`")),
@@ -99,7 +106,9 @@ pub(crate) fn time_from_date(_: &Engine, args: &[Value]) -> Result<Value> {
     };
     let days = days_from(field(date::YEAR)?, field(date::MONTH)?, field(date::DAY)?);
     let clock = field(date::HOUR)? * HOUR + field(date::MINUTE)? * MINUTE + field(date::SECOND)?;
-    Ok(Value::Num(seconds(days * DAY + clock - field(date::OFFSET)?)))
+    Ok(Value::Num(seconds(
+        days * DAY + clock - field(date::OFFSET)?,
+    )))
 }
 
 pub(crate) fn time_iso(_: &Engine, args: &[Value]) -> Result<Value> {

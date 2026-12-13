@@ -447,10 +447,10 @@ mod tests {
     use super::{L, N, dynamic};
 
     #[test]
-    fn bytes_reach_a_script_as_a_list_of_ints() {
+    fn bytes_reach_a_script_as_bytes() {
         assert_eq!(
             dynamic(&N::Bytes(vec![0, 255, 16])),
-            L::Array(vec![L::Int(0), L::Int(255), L::Int(16)])
+            L::Bytes(vec![0, 255, 16])
         );
     }
 }

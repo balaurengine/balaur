@@ -652,7 +652,7 @@ impl<'a> FnGen<'a> {
             Ty::Bytes => (BYTES, Some(I::I64ExtendI32U)),
             Ty::Array(et) if **et == Ty::Any => (LIST, Some(I::I64ExtendI32U)),
             // An `any` map's keys are strings.
-            Ty::Struct(name) if crate::maps::is_map(name) && name.starts_with("{ int:") => {
+            Ty::Struct(name) if crate::maps::is_keyed_by_int(name) => {
                 return false;
             }
             Ty::Array(_) | Ty::Struct(_) | Ty::Optional(_) => {

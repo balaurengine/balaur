@@ -20,6 +20,9 @@ pub fn is_picture(source: &str) -> bool {
     source.starts_with(PREFIX)
 }
 
+/// Where a worker hands over the pictures it made, by name.
+pub type Arriving = Arc<Mutex<Vec<(String, Arc<RgbaImage>)>>>;
+
 /// The pictures held, by name.
 #[derive(Default)]
 pub struct Pictures {
@@ -29,7 +32,7 @@ pub struct Pictures {
     pub freed: u64,
     held: HashMap<String, Arc<RgbaImage>>,
     /// What a worker made, handed over before the name it answers is heard.
-    arriving: Arc<Mutex<Vec<(String, Arc<RgbaImage>)>>>,
+    arriving: Arriving,
 }
 
 impl Pictures {
@@ -65,7 +68,7 @@ impl Pictures {
 
     /// Where a worker puts what it made.
     #[must_use]
-    pub fn arriving(&self) -> Arc<Mutex<Vec<(String, Arc<RgbaImage>)>>> {
+    pub fn arriving(&self) -> Arriving {
         Arc::clone(&self.arriving)
     }
 

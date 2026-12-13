@@ -59,7 +59,7 @@ fn code_points(text: str) -> [int] {
     let point = 0;
     // Bytes still to come of the code point being read.
     let left = 0;
-    for byte in text.bytes() {
+    for byte in text.bytes().to_list() {
         if left > 0 {
             point = point * SIX_BITS + byte % SIX_BITS;
             left -= 1;

@@ -121,6 +121,9 @@ fn onto_window(cam: &ViewportSnapshot3d, point: Vec3) -> Option<Vec2> {
     }
     let ndc = clip.truncate() / clip.w;
     let size = size_of(cam);
-    let points = Vec2::new((ndc.x + 1.0) / 2.0 * size.x, (1.0 - ndc.y) / 2.0 * size.y);
+    let points = Vec2::new(
+        f32::midpoint(ndc.x, 1.0) * size.x,
+        f32::midpoint(1.0, -ndc.y) * size.y,
+    );
     Some(points * cam.scale_factor)
 }

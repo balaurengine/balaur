@@ -54,6 +54,7 @@ pub fn bumped() -> [int] {
 | `remove(i)` | takes out `i`, moving the rest down, and answers it |
 | `extend(other)` | adds every element of another list |
 | `sort()` | puts numbers or strings in order |
+| `deep_copy()` | answers a copy that shares nothing: each list and map in it made again |
 
 Use `get(i).or(default)` when a missing element has a fallback.
 
@@ -134,26 +135,20 @@ pub fn doubled() -> [int] {
 ## Lists are shared
 
 Assigning a list gives a second name for the same list. A function that takes a list
-changes the caller's. To copy, build a new one.
+changes the caller's. `deep_copy()` answers one of its own, with each list and map
+inside it made again.
 
 ```bs
-fn copy(xs: [int]) -> [int] {
-    let out: [int] = [];
-    out.extend(xs);
-    out
-}
-
 pub fn lengths() -> str {
-    let a = [1];
+    let a = [[1]];
     let same = a;
-    let other = copy(a);
-    same.push(2);
-    other.push(3);
-    other.push(4);
-    "{a.len()} {other.len()}"
+    let other = a.deep_copy();
+    same.push([2]);
+    other[0].push(3);
+    "{a} {other}"
 }
 
-// lengths() == "2 3"
+// lengths() == "[[1], [2]] [[1, 3]]"
 ```
 
 A struct in a list is a value, so `let p = ps[0];` copies it, and `ps[0].x = 1` writes in place.

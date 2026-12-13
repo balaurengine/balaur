@@ -171,6 +171,11 @@ impl Scope<'_> {
 
     fn method_ret(&self, recv: &Recv, name: &str) -> Option<Ty> {
         Some(match recv {
+            Recv::Ty(t @ Ty::Struct(s))
+                if crate::maps::is_map(s) && name == words::methods::DEEP_COPY =>
+            {
+                t.clone()
+            }
             Recv::Ty(Ty::Struct(s)) => self.method(s, name)?.ret.clone(),
             Recv::Ty(Ty::Node) => self.host.function(&format!("node.{name}"))?.ret.clone(),
             Recv::Component(c) => self.host.function(&format!("node.{c}.{name}"))?.ret.clone(),
@@ -182,6 +187,7 @@ impl Scope<'_> {
                 words::methods::LEN => Ty::Int,
                 words::methods::GET => Ty::Optional(t.clone()),
                 words::methods::POP | words::methods::REMOVE => (**t).clone(),
+                words::methods::DEEP_COPY => Ty::Array(t.clone()),
                 _ => Ty::Void,
             },
             Recv::Ty(Ty::Optional(t)) => match name {

@@ -134,6 +134,10 @@ impl Reentry {
         f: impl FnOnce(&mut Runtime) -> Result<R, RunError>,
     ) -> Result<R, RunError> {
         let Some(ctx) = self.host.borrow().inside else {
+            let mut h = self.host.borrow_mut();
+            if h.sealed.is_some() {
+                h.breached = true;
+            }
             return fail("the file is busy outside an engine call");
         };
         let meta = self.units.borrow()[0].clone();

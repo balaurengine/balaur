@@ -206,24 +206,25 @@ fn a_held_network_answers_in_place_of_the_os_and_says_so() {
     use balaur_platform::network;
     let mut app = app();
     let mut said = Vec::new();
-    let mut tick = |app: &mut App| {
-        app.tick(1.0 / 60.0);
-        said.extend(balaur_core::events::delivered(
-            &app.engine,
-            network::NETWORK_CHANGED,
-        ));
-    };
-    network::set(&app.engine, Some(false));
-    tick(&mut app);
-    assert_eq!(network::online(&app.engine), Some(false));
-    assert!(balaur_core::network::is_held_off(&app.engine));
-    network::set(&app.engine, Some(true));
-    tick(&mut app);
-    assert_eq!(network::online(&app.engine), Some(true));
-    network::set(&app.engine, None);
-    tick(&mut app);
-    assert!(balaur_core::network::held(&app.engine).is_none());
-    drop(tick);
+    {
+        let mut tick = |app: &mut App| {
+            app.tick(1.0 / 60.0);
+            said.extend(balaur_core::events::delivered(
+                &app.engine,
+                network::NETWORK_CHANGED,
+            ));
+        };
+        network::set(&app.engine, Some(false));
+        tick(&mut app);
+        assert_eq!(network::online(&app.engine), Some(false));
+        assert!(balaur_core::network::is_held_off(&app.engine));
+        network::set(&app.engine, Some(true));
+        tick(&mut app);
+        assert_eq!(network::online(&app.engine), Some(true));
+        network::set(&app.engine, None);
+        tick(&mut app);
+        assert!(balaur_core::network::held(&app.engine).is_none());
+    }
     assert_eq!(
         said,
         [

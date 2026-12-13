@@ -22,13 +22,13 @@ use crate::vocabulary::keys as k;
 
 mod scripts;
 mod spaces;
-use spaces::{
-    global_rotation, global_transform_2d, global_transform_3d, set_global_rotation, to_global,
-    to_local,
-};
 use scripts::{
     attach_script, authored, call, call_async, detach_script, emit, free, has_method, instance,
     overrides, queue_free, script_field, script_path, script_props, set_script,
+};
+use spaces::{
+    global_rotation, global_transform_2d, global_transform_3d, set_global_rotation, to_global,
+    to_local,
 };
 
 /// One node operation: what a script calls, what the reference says of it, and
@@ -131,7 +131,7 @@ pub const NODE_OPS: &[NodeOp] = &[
     op("set_script", CHANGES, &[], "(path: string?, props: any)", "Name the node's script and what it sets, without running it: what a scene's `script` key says and `attach_script` also starts. Nil takes the script off.", set_script),
     op("instance", READS, &[], "() -> string?", "The prefab file the node instances, nil when it instances none.", instance),
     op("has_method", READS, &[], "(method: string) -> bool", "Whether the node's script declares this method, so a caller can tell \"no handler\" from \"a handler that answered nothing\".", has_method),
-    op("script_field", READS, &[], "(name: string) -> any", "A member the node's script instance holds, read by another script: GDScript's `node.speed`. Nil for no script or no such member.", script_field),
+    op("script_field", CALLS, &[], "(name: string) -> any", "A member the node's script instance holds, read by another script: GDScript's `node.speed`. Nil for no script or no such member.", script_field),
     op("call", CALLS, &[], "(method: string, arg1: any, arg2: any, arg3: any, arg4: any) -> any", "Call a method on the node's script and return what it gives back; nil when there is no such script or method.", call),
     op("call_async", CALLS, &[], "(method: string, arg1: any, arg2: any, arg3: any, arg4: any) -> int", "Call a method that may suspend, and get a token `task.wait` resumes with its result once it returns: `task::wait(door.call_async(\"open\")).await`, a GDScript `await door.open()`.", call_async),
     op("emit", CHANGES, &[], "(name: string, payload: any)", "Emit an event from this node, delivered at the top of the next frame to whoever subscribed to `name` on this node, and to whoever subscribed to `name` from anyone. `call` is the twin that reaches one known script, now.", emit),

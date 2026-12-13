@@ -320,6 +320,11 @@ impl FnGen<'_> {
             Ty::Optional(inner) => self.optional_method(base, inner, name, args, pos),
             Ty::Node => self.node_method(base, name, args, pos),
             Ty::Struct(s)
+                if crate::maps::is_map(s) && name == methods::DEEP_COPY && args.is_empty() =>
+            {
+                self.deep_copy(base, pos)
+            }
+            Ty::Struct(s)
                 if crate::maps::is_map(s) && !self.prelude && !crate::maps::is_public(name) =>
             {
                 err(
@@ -778,6 +783,7 @@ impl FnGen<'_> {
                 self.stmt(&walk)?;
                 return Ok(Some(Ty::Void));
             }
+            (methods::DEEP_COPY, []) => return self.deep_copy(base, pos).map(Some),
             // `xs.sort()` puts the list in order where it is.
             ("sort", []) => {
                 self.trap_site(pos, crate::trap_lint::Site::ScriptMemoryWrite);
@@ -798,6 +804,26 @@ impl FnGen<'_> {
             _ => {}
         }
         Ok(None)
+    }
+
+    /// `xs.deep_copy()` on a typed list or map: a copy that shares nothing
+    /// with the first, made as an `any`'s is and read back as its type.
+    fn deep_copy(&mut self, base: &Expr, pos: Pos) -> R<Ty> {
+        self.trap_site(pos, crate::trap_lint::Site::Read);
+        let t = self.type_of(base)?;
+        if let Ty::Struct(name) = &t
+            && crate::maps::is_keyed_by_int(name)
+        {
+            return err(
+                pos,
+                "`deep_copy` copies a map with `str` keys, as an `any` holds one",
+            );
+        }
+        self.expr(base)?;
+        self.coerce(&t, &Ty::Any, pos)?;
+        self.call_prelude("any::deep_copy");
+        self.unbox_any(&t);
+        Ok(t)
     }
 
     fn array_method(&mut self, base: &Expr, name: &str, args: &[Expr], pos: Pos) -> R<Ty> {
@@ -888,7 +914,7 @@ impl FnGen<'_> {
                 return err(
                     pos,
                     format!(
-                        "arrays have `len`, `get`, `push`, `pop`, `insert` and `remove`, not `{name}`"
+                        "arrays have `len`, `get`, `push`, `pop`, `insert`, `remove`, `extend`, `sort` and `deep_copy`, not `{name}`"
                     ),
                 );
             }

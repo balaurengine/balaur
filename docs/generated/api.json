@@ -4809,6 +4809,14 @@
         "least": 1,
         "signature": "(str) -> int"
       },
+      "fs::read_bytes": {
+        "least": 1,
+        "signature": "(str) -> bytes?"
+      },
+      "fs::read_bytes_async": {
+        "least": 1,
+        "signature": "(str) -> int"
+      },
       "fs::remove": {
         "least": 1,
         "signature": "(str) -> bool"
@@ -4828,6 +4836,14 @@
       "fs::write_async": {
         "least": 2,
         "signature": "(str, str, fs::WriteOptions?) -> int"
+      },
+      "fs::write_bytes": {
+        "least": 2,
+        "signature": "(str, bytes, fs::WriteOptions?)"
+      },
+      "fs::write_bytes_async": {
+        "least": 2,
+        "signature": "(str, bytes, fs::WriteOptions?) -> int"
       },
       "geometry2d::convex_decomposition": {
         "least": 1,
@@ -4917,13 +4933,37 @@
         "least": 1,
         "signature": "(str, http::RequestOptions?) -> int"
       },
+      "image::crop": {
+        "least": 5,
+        "signature": "(str, int, int, int, int) -> image::Picture"
+      },
+      "image::decode": {
+        "least": 1,
+        "signature": "(bytes) -> image::Picture?"
+      },
+      "image::decode_async": {
+        "least": 1,
+        "signature": "(bytes) -> int"
+      },
       "image::encode": {
         "least": 1,
-        "signature": "([int], image::EncodeOptions?) -> [int]?"
+        "signature": "(str, image::EncodeOptions?) -> bytes"
       },
       "image::encode_async": {
         "least": 1,
-        "signature": "([int], image::EncodeOptions?) -> int"
+        "signature": "(str, image::EncodeOptions?) -> int"
+      },
+      "image::free": {
+        "least": 1,
+        "signature": "(str) -> bool"
+      },
+      "image::resize": {
+        "least": 3,
+        "signature": "(str, int, int) -> image::Picture"
+      },
+      "image::resize_async": {
+        "least": 3,
+        "signature": "(str, int, int) -> int"
       },
       "import::cancel": {
         "least": 0,
@@ -6625,13 +6665,21 @@
         "least": 1,
         "signature": "(Node) -> Color"
       },
+      "node.transform.global_2d": {
+        "least": 1,
+        "signature": "(Node) -> Transform2d"
+      },
+      "node.transform.global_3d": {
+        "least": 1,
+        "signature": "(Node) -> Transform3d"
+      },
       "node.transform.global_position": {
         "least": 1,
         "signature": "(Node) -> Vec3"
       },
-      "node.transform.global_rotation_euler": {
+      "node.transform.global_rotation": {
         "least": 1,
-        "signature": "(Node) -> Vec3"
+        "signature": "(Node) -> quat::Quat"
       },
       "node.transform.global_scale": {
         "least": 1,
@@ -6644,6 +6692,18 @@
       "node.transform.set_global_position": {
         "least": 2,
         "signature": "(Node, Vec3)"
+      },
+      "node.transform.set_global_rotation": {
+        "least": 2,
+        "signature": "(Node, quat::Quat)"
+      },
+      "node.transform.to_global": {
+        "least": 2,
+        "signature": "(Node, Vec3) -> Vec3"
+      },
+      "node.transform.to_local": {
+        "least": 2,
+        "signature": "(Node, Vec3) -> Vec3"
       },
       "node.vehicle3d.speed": {
         "least": 1,
@@ -7161,17 +7221,17 @@
         "least": 1,
         "signature": "(str) -> render::ModelScene?"
       },
-      "render::mouse_ray": {
-        "least": 0,
-        "signature": "() -> render::Ray"
-      },
-      "render::mouse_world_2d": {
-        "least": 0,
-        "signature": "() -> Vec2"
-      },
       "render::pick_ray_at": {
         "least": 2,
         "signature": "(Vec3, Vec3) -> render::Hit?"
+      },
+      "render::screen_ray": {
+        "least": 1,
+        "signature": "(Vec2) -> render::Ray"
+      },
+      "render::screen_to_world_2d": {
+        "least": 1,
+        "signature": "(Vec2) -> Vec2"
       },
       "render::screenshot": {
         "least": 1,
@@ -7224,6 +7284,14 @@
       "render::view_point": {
         "least": 2,
         "signature": "(Node, Vec2) -> Vec2?"
+      },
+      "render::world_to_screen": {
+        "least": 1,
+        "signature": "(Vec3) -> Vec2?"
+      },
+      "render::world_to_screen_2d": {
+        "least": 1,
+        "signature": "(Vec2) -> Vec2"
       },
       "replay::divergence_tick": {
         "least": 0,
@@ -8391,7 +8459,7 @@
       },
       "steam_http::set_http_request_raw_post_body": {
         "least": 3,
-        "signature": "(int, str?, [int]) -> bool?"
+        "signature": "(int, str?, bytes) -> bool?"
       },
       "steam_http::set_http_request_requires_verified_certificate": {
         "least": 2,
@@ -8603,7 +8671,7 @@
       },
       "steam_inventory::deserialize_result": {
         "least": 2,
-        "signature": "([int], bool) -> steam_inventory::DeserializeResult?"
+        "signature": "(bytes, bool) -> steam_inventory::DeserializeResult?"
       },
       "steam_inventory::destroy_result": {
         "least": 1,
@@ -8855,7 +8923,7 @@
       },
       "steam_matchmaking::send_lobby_chat_msg": {
         "least": 2,
-        "signature": "(int, [int]) -> bool?"
+        "signature": "(int, bytes) -> bool?"
       },
       "steam_matchmaking::set_linked_lobby": {
         "least": 2,
@@ -9011,11 +9079,11 @@
       },
       "steam_networking::send_data_on_socket": {
         "least": 3,
-        "signature": "(int, [int], bool) -> bool?"
+        "signature": "(int, bytes, bool) -> bool?"
       },
       "steam_networking::send_p2_p_packet": {
         "least": 4,
-        "signature": "(int, [int], int, int) -> bool?"
+        "signature": "(int, bytes, int, int) -> bool?"
       },
       "steam_networking_config_value::set_float": {
         "least": 3,
@@ -9087,7 +9155,7 @@
       },
       "steam_networking_identity::set_generic_bytes": {
         "least": 2,
-        "signature": "(steam::SteamNetworkingIdentity, [int]) -> steam_networking_identity::SetGenericBytes?"
+        "signature": "(steam::SteamNetworkingIdentity, bytes) -> steam_networking_identity::SetGenericBytes?"
       },
       "steam_networking_identity::set_generic_string": {
         "least": 1,
@@ -9191,7 +9259,7 @@
       },
       "steam_networking_messages::send_message_to_user": {
         "least": 4,
-        "signature": "(steam::SteamNetworkingIdentity, [int], int, int) -> int?"
+        "signature": "(steam::SteamNetworkingIdentity, bytes, int, int) -> int?"
       },
       "steam_networking_sockets::accept_connection": {
         "least": 1,
@@ -9311,11 +9379,11 @@
       },
       "steam_networking_sockets::send_message_to_connection": {
         "least": 3,
-        "signature": "(int, [int], int) -> steam_networking_sockets::SendMessageToConnection?"
+        "signature": "(int, bytes, int) -> steam_networking_sockets::SendMessageToConnection?"
       },
       "steam_networking_sockets::set_certificate": {
         "least": 1,
-        "signature": "([int]) -> steam_networking_sockets::SetCertificate?"
+        "signature": "(bytes) -> steam_networking_sockets::SetCertificate?"
       },
       "steam_networking_sockets::set_connection_name": {
         "least": 1,
@@ -9663,11 +9731,11 @@
       },
       "steam_remote_storage::file_write": {
         "least": 2,
-        "signature": "(str?, [int]) -> bool?"
+        "signature": "(str?, bytes) -> bool?"
       },
       "steam_remote_storage::file_write_async": {
         "least": 2,
-        "signature": "(str?, [int]) -> int"
+        "signature": "(str?, bytes) -> int"
       },
       "steam_remote_storage::file_write_stream_cancel": {
         "least": 1,
@@ -9683,7 +9751,7 @@
       },
       "steam_remote_storage::file_write_stream_write_chunk": {
         "least": 2,
-        "signature": "(int, [int]) -> bool?"
+        "signature": "(int, bytes) -> bool?"
       },
       "steam_remote_storage::get_cached_ugc_count": {
         "least": 0,
@@ -9847,7 +9915,7 @@
       },
       "steam_screenshots::write_screenshot": {
         "least": 3,
-        "signature": "([int], int, int) -> int?"
+        "signature": "(bytes, int, int) -> int?"
       },
       "steam_servernetadr::assign": {
         "least": 2,
@@ -10363,7 +10431,7 @@
       },
       "steam_user::begin_auth_session": {
         "least": 2,
-        "signature": "([int], int) -> int?"
+        "signature": "(bytes, int) -> int?"
       },
       "steam_user::cancel_auth_ticket": {
         "least": 1,
@@ -10371,7 +10439,7 @@
       },
       "steam_user::decompress_voice": {
         "least": 3,
-        "signature": "([int], int, int) -> steam_user::DecompressVoice?"
+        "signature": "(bytes, int, int) -> steam_user::DecompressVoice?"
       },
       "steam_user::end_auth_session": {
         "least": 1,
@@ -10459,7 +10527,7 @@
       },
       "steam_user::request_encrypted_app_ticket": {
         "least": 1,
-        "signature": "([int]) -> int"
+        "signature": "(bytes) -> int"
       },
       "steam_user::request_store_auth_url": {
         "least": 0,
@@ -10865,6 +10933,10 @@
         "least": 2,
         "signature": "(float, int) -> any"
       },
+      "time::date": {
+        "least": 1,
+        "signature": "(float) -> time::Date"
+      },
       "time::delta": {
         "least": 0,
         "signature": "() -> float"
@@ -10872,6 +10944,18 @@
       "time::elapsed": {
         "least": 0,
         "signature": "() -> float"
+      },
+      "time::from_date": {
+        "least": 1,
+        "signature": "(time::Date) -> float"
+      },
+      "time::from_iso": {
+        "least": 1,
+        "signature": "(str) -> float?"
+      },
+      "time::iso": {
+        "least": 1,
+        "signature": "(float) -> str"
       },
       "time::scale": {
         "least": 0,
@@ -10896,6 +10980,10 @@
       "time::unix_time": {
         "least": 0,
         "signature": "() -> float"
+      },
+      "time::utc_date": {
+        "least": 1,
+        "signature": "(float) -> time::Date"
       },
       "time::utc_offset": {
         "least": 1,
@@ -11017,10 +11105,6 @@
         "least": 1,
         "signature": "(str) -> ui::FontInfo?"
       },
-      "ui::free_picture": {
-        "least": 1,
-        "signature": "(str) -> bool"
-      },
       "ui::glyph": {
         "least": 1,
         "signature": "(str) -> str"
@@ -11040,14 +11124,6 @@
       "ui::patch": {
         "least": 2,
         "signature": "(Node, ui::Control) -> bool"
-      },
-      "ui::picture": {
-        "least": 1,
-        "signature": "([int], ui::PictureOptions?) -> str?"
-      },
-      "ui::picture_async": {
-        "least": 1,
-        "signature": "([int], ui::PictureOptions?) -> int"
       },
       "ui::pixels_per_design": {
         "least": 0,
@@ -11135,7 +11211,7 @@
       },
       "websocket::send_bytes": {
         "least": 2,
-        "signature": "(int, [int]) -> bool"
+        "signature": "(int, bytes) -> bool"
       },
       "websocket::send_json": {
         "least": 1,
@@ -11446,6 +11522,7 @@
         "name": "str"
       },
       "fs::WriteOptions": {
+        "append": "bool?",
         "cached": "bool?"
       },
       "geometry2d::BooleanOptions": {
@@ -11488,7 +11565,7 @@
       },
       "http::RequestOptions": {
         "body": "str?",
-        "body_bytes": "[int]?",
+        "body_bytes": "bytes?",
         "headers": "[http::Header]?",
         "json": "any",
         "method": "str?",
@@ -11498,8 +11575,12 @@
       },
       "image::EncodeOptions": {
         "format": "str?",
-        "max_side_pixels": "int?",
         "quality": "float?"
+      },
+      "image::Picture": {
+        "height": "int",
+        "name": "str",
+        "width": "int"
       },
       "import::Imported": {
         "error": "str?",
@@ -12767,7 +12848,7 @@
       },
       "steam::FileDetailsResult": {
         "e_result": "int",
-        "file_sha": "[int]",
+        "file_sha": "bytes",
         "file_size": "int",
         "flags": "int"
       },
@@ -12919,7 +13000,7 @@
         "auth_ticket": "int",
         "cub_ticket": "int",
         "e_result": "int",
-        "rgub_ticket": "[int]"
+        "rgub_ticket": "bytes"
       },
       "steam::GetUserItemVoteResult": {
         "e_result": "int",
@@ -13458,7 +13539,7 @@
         "param": "int"
       },
       "steam::SteamIPAddress": {
-        "ipv6": "[int]",
+        "ipv6": "bytes",
         "type": "int"
       },
       "steam::SteamInputConfigurationLoaded": {
@@ -13562,7 +13643,7 @@
         "old_state": "int"
       },
       "steam::SteamNetworkPingLocation": {
-        "data": "[int]"
+        "data": "bytes"
       },
       "steam::SteamNetworkingConfigValue": {
         "data_type": "int",
@@ -13570,7 +13651,7 @@
         "int64": "int"
       },
       "steam::SteamNetworkingIPAddr": {
-        "ipv6": "[int]",
+        "ipv6": "bytes",
         "port": "int"
       },
       "steam::SteamNetworkingIdentity": {
@@ -13864,7 +13945,7 @@
       },
       "steam_friends::GetFriendMessage": {
         "chat_entry_type": "int",
-        "pv_data": "[int]",
+        "pv_data": "bytes",
         "result": "int"
       },
       "steam_friends::GetFriendsGroupMembersList": {
@@ -13879,7 +13960,7 @@
         "was_timed_out": "bool"
       },
       "steam_http::GetHTTPResponseBodyData": {
-        "body_data_buffer": "[int]",
+        "body_data_buffer": "bytes",
         "result": "bool"
       },
       "steam_http::GetHTTPResponseBodySize": {
@@ -13891,11 +13972,11 @@
         "result": "bool"
       },
       "steam_http::GetHTTPResponseHeaderValue": {
-        "header_value_buffer": "[int]",
+        "header_value_buffer": "bytes",
         "result": "bool"
       },
       "steam_http::GetHTTPStreamingResponseBodyData": {
-        "body_data_buffer": "[int]",
+        "body_data_buffer": "bytes",
         "result": "bool"
       },
       "steam_http::SendHTTPRequest": {
@@ -14019,7 +14100,7 @@
       },
       "steam_matchmaking::GetLobbyChatEntry": {
         "chat_entry_type": "int",
-        "pv_data": "[int]",
+        "pv_data": "bytes",
         "result": "int",
         "steam_id_user": "int"
       },
@@ -14064,17 +14145,17 @@
       },
       "steam_networking::ReadP2PPacket": {
         "id_remote": "[int]",
-        "pub_dest": "[int]",
+        "pub_dest": "bytes",
         "result": "bool"
       },
       "steam_networking::RetrieveData": {
-        "pub_dest": "[int]",
+        "pub_dest": "bytes",
         "result": "bool",
         "socket": "[int]"
       },
       "steam_networking::RetrieveDataFromSocket": {
         "msg_size": "int",
-        "pub_dest": "[int]",
+        "pub_dest": "bytes",
         "result": "bool"
       },
       "steam_networking_identity::ParseString": {
@@ -14226,11 +14307,11 @@
         "result": "int"
       },
       "steam_remote_storage::FileRead": {
-        "data": "[int]",
+        "data": "bytes",
         "result": "int"
       },
       "steam_remote_storage::FileReadAsyncComplete": {
-        "buffer": "[int]",
+        "buffer": "bytes",
         "result": "bool"
       },
       "steam_remote_storage::GetFileNameAndSize": {
@@ -14260,7 +14341,7 @@
         "result": "bool"
       },
       "steam_remote_storage::UGCRead": {
-        "data": "[int]",
+        "data": "bytes",
         "result": "int"
       },
       "steam_ugc::GetDownloadedItems": {
@@ -14345,11 +14426,11 @@
       },
       "steam_user::DecompressVoice": {
         "bytes_written": "int",
-        "dest_buffer": "[int]",
+        "dest_buffer": "bytes",
         "result": "int"
       },
       "steam_user::GetAuthSessionTicket": {
-        "p_ticket": "[int]",
+        "p_ticket": "bytes",
         "pcb_ticket": "int",
         "result": "int"
       },
@@ -14359,7 +14440,7 @@
         "uncompressed_deprecated": "int"
       },
       "steam_user::GetEncryptedAppTicket": {
-        "p_ticket": "[int]",
+        "p_ticket": "bytes",
         "pcb_ticket": "int",
         "result": "bool"
       },
@@ -14369,13 +14450,13 @@
       },
       "steam_user::GetVoice": {
         "bytes_written": "int",
-        "dest_buffer": "[int]",
+        "dest_buffer": "bytes",
         "result": "int",
         "uncompress_bytes_written_deprecated": "int",
-        "uncompressed_dest_buffer_deprecated": "[int]"
+        "uncompressed_dest_buffer_deprecated": "bytes"
       },
       "steam_user::InitiateGameConnection_DEPRECATED": {
-        "auth_blob": "[int]",
+        "auth_blob": "bytes",
         "result": "int"
       },
       "steam_user_stats::GetAchievement": {
@@ -14464,7 +14545,7 @@
         "result": "int"
       },
       "steam_utils::GetAPICallResult": {
-        "p_callback": "[int]",
+        "p_callback": "bytes",
         "pb_failed": "bool",
         "result": "bool"
       },
@@ -14473,7 +14554,7 @@
         "result": "bool"
       },
       "steam_utils::GetImageRGBA": {
-        "dest": "[int]",
+        "dest": "bytes",
         "result": "bool"
       },
       "steam_utils::GetImageSize": {
@@ -14492,6 +14573,16 @@
       "steam_video::IsBroadcasting": {
         "num_viewers": "int",
         "result": "bool"
+      },
+      "time::Date": {
+        "day": "int",
+        "hour": "int",
+        "minute": "int",
+        "month": "int",
+        "offset": "int",
+        "second": "int",
+        "weekday": "int",
+        "year": "int"
       },
       "ui::ClickOptions": {
         "at": "Vec2?",
@@ -14627,9 +14718,6 @@
       "ui::Mark": {
         "icon": "str",
         "name": "str"
-      },
-      "ui::PictureOptions": {
-        "max_side_pixels": "int?"
       },
       "ui::Rect": {
         "height": "float",
@@ -26768,7 +26856,7 @@
       },
       "image": {
         "default": "",
-        "description": "The project-relative picture drawn before the caption at the icon's size: `icon_size`, else the caption's height; or the name `ui::picture` gave one made from bytes",
+        "description": "The project-relative picture drawn before the caption at the icon's size: `icon_size`, else the caption's height; or the name `image::decode` gave one made from bytes",
         "type": "string"
       },
       "loading": {
@@ -27294,7 +27382,7 @@
       },
       "image": {
         "default": "",
-        "description": "The project-relative picture an `image` draws, or the name `ui::picture` gave one made from bytes",
+        "description": "The project-relative picture an `image` draws, or the name `image::decode` gave one made from bytes",
         "type": "string"
       },
       "mip_level": {
@@ -29917,7 +30005,7 @@
       "docs": {
         "haptic": "One tap of feedback, named by a `HAPTIC_*` constant: iOS's feedback generators, Android's predefined effects, a short buzz on a page. Nothing on a desktop, and never recorded.",
         "network": "Whether the device has a network: `online`, `offline`, or `unknown` before the OS said or where no watcher runs. A hold `set_network` made answers instead of the OS. `network_changed` says each change, with `{ online }`. The OS's word, not the server's: a network can be up and lead nowhere, which a request's `cause` tells.",
-        "pick_photo": "Show the OS's picker of one picture over the game, and return the id its answer carries: `picked` with the file's `bytes` (`[int]`) and its media `type` (`image/jpeg`, `image/png`), `cancelled` when shut with none, `error`, or `unsupported` where there is no picker. iOS's photo picker answers a JPEG; Android's photo picker, a Mac's, Windows' or Linux's file dialog (PNG, JPEG, WebP, GIF, BMP) and a page's file input the file as it is. `image::encode_async` makes it small enough to upload.",
+        "pick_photo": "Show the OS's picker of one picture over the game, and return the id its answer carries: `picked` with the file's `bytes` and its media `type` (`image/jpeg`, `image/png`), `cancelled` when shut with none, `error`, or `unsupported` where there is no picker. iOS's photo picker answers a JPEG; Android's photo picker, a Mac's, Windows' or Linux's file dialog (PNG, JPEG, WebP, GIF, BMP) and a page's file input the file as it is. `image::decode_async`, `image::resize_async` and `image::encode_async` make it small enough to upload.",
         "power": "What the device's power says now: iOS and a Mac say how hot it runs and whether Low Power Mode is on, an iPhone its battery too; Android all four (its thermal status from Android 10). Read at the call, so every few seconds and not every frame. Presentation only, like `engine::timings`: nothing records it, so a `fixed_update` must not branch on it.",
         "request_review": "Ask the store to show its prompt to rate the game, and return the id its `done` answer carries. The store decides whether it shows, and says nothing about what the player did. On Android it is Play's review flow, in a build whose `[android] capabilities` has `in-app-review`; `unsupported` anywhere else.",
         "set_network": "Hold the network `device::NETWORK_ONLINE` or `device::NETWORK_OFFLINE` whatever the OS says, or follow the OS again with nil. Held offline, every engine socket is off: `http::request`, `websocket::connect` and a multiplayer link fail with the `offline` cause, and those open end as a dropped link does. `network()` and `network_changed` follow the hold. For a test, or a game's own offline setting.",
@@ -29964,12 +30052,13 @@
       "acts_on": {},
       "components": [],
       "constants": [],
-      "doc": "Bytes to base64 text and back, UTF-8 bytes back to text, and text to a URL's percent-encoding and back.",
+      "doc": "Bytes to base64 text and back, UTF-8 bytes back to text, numbers packed into bytes, and text to a URL's percent-encoding and back.",
       "docs": {
-        "base64": "Bytes as standard base64 with padding; a value outside 0 to 255 traps.",
+        "base64": "Bytes as standard base64 with padding.",
         "from_base64": "The bytes a base64 string encodes, in the standard alphabet with its padding; text that is not base64 traps.",
         "from_url": "The text a percent-encoded URL part spells, each `%XX` its byte and `+` left a `+`; nil where a `%` is not followed by two hex digits or the bytes are not UTF-8.",
-        "from_utf8": "The text UTF-8 bytes spell; nil when they are not UTF-8, a value outside 0 to 255 included.",
+        "from_utf8": "The text UTF-8 bytes spell; nil when they are not UTF-8.",
+        "pack": "Numbers from 0 to 255 packed one to a byte; one outside that range traps.",
         "url": "Text as a URL's path segment or query value carries it (RFC 3986): every byte but a letter, a digit and `-._~` written as `%XX`."
       },
       "editor": [],
@@ -29978,6 +30067,7 @@
         "from_base64": "script",
         "from_url": "script",
         "from_utf8": "script",
+        "pack": "script",
         "url": "script"
       },
       "functions": [
@@ -29985,6 +30075,7 @@
         "from_base64",
         "from_url",
         "from_utf8",
+        "pack",
         "url"
       ],
       "live_receivers": [],
@@ -29992,10 +30083,11 @@
       "methods": {},
       "name": "encoding",
       "signatures": {
-        "base64": "([int]) -> str",
-        "from_base64": "(str) -> [int]",
+        "base64": "(bytes) -> str",
+        "from_base64": "(str) -> bytes",
         "from_url": "(str) -> str?",
-        "from_utf8": "([int]) -> str?",
+        "from_utf8": "(bytes) -> str?",
+        "pack": "([int]) -> bytes",
         "url": "(str) -> str"
       }
     },
@@ -30014,7 +30106,7 @@
         "environment": "An environment variable's value, nil when it is unset. Nil on the web, which has none. Outside the simulation, like `args`: a replay does not record it.",
         "focused": "Whether the window is in front of the player this tick; every script's `on_focused_changed(bool)` is called when it changes. True with no window.",
         "frame_stats": "What the frames since the last call cost, then a fresh count: read it once a stretch, not every frame. A frame's cost is the loop's own work for it, from the tick through the scene mirrored, the UI pass and the render call, the wait for a free swapchain image included; a run with no window counts the tick. `buckets` has one more entry than `bounds`, the upper edge of each in seconds but the last's: 1/120, 1/60, 1/30, 0.05, 0.1, 0.25 and 0.5. A period ends at an idle wait over 50 ms, and one still running when read counts in the next stretch too. Presentation only, like `timings`.",
-        "function_costs": "What each function has cost since `set_script_profiling(true)`, dearest first: a list of `{ function, calls, instructions }`, a function's own statements without its callees'. A function of a module two files use counts once for the two.",
+        "function_costs": "What each function has cost since `set_script_profiling(true)`, dearest first: a list of `{ function, calls, instructions }`, a function's own statements without its callees'. A function of a module two files use counts once for the two. Each engine function the scripts called is a row too, named by its key (`node.set_visible`), with its calls and no instructions.",
         "hold_quit": "Keep the app open through the window's close being asked for now: called from `on_quit_requested`, so a script can ask about unsaved work and call `quit` once it has the answer. Anywhere else it does nothing.",
         "memory": "What the process holds now, in bytes, read from the OS at the call: a system call, so read it every few seconds, not every frame. Nil on the web. Presentation only, like `timings`: nothing records it.",
         "open_url": "Open an http, https or mailto URL in whatever the player browses with: an opener on a desktop, a new tab on the web, the browser on a phone. An effect on the world outside the game: never recorded, and it does nothing while a recording plays.",
@@ -30051,7 +30143,7 @@
         "environment": "reads",
         "focused": "reads",
         "frame_stats": "reads",
-        "function_costs": "reads",
+        "function_costs": "calls",
         "hold_quit": "external",
         "memory": "reads",
         "open_url": "external",
@@ -30065,7 +30157,7 @@
         "script_costs": "reads",
         "set_content_root": "external",
         "set_paused": "external",
-        "set_script_profiling": "external",
+        "set_script_profiling": "calls",
         "target": "reads",
         "timings": "reads",
         "user_data_directory": "reads",
@@ -30299,7 +30391,7 @@
       "constants": [],
       "doc": "Files on disk, project-relative unless the path is absolute. In a packed build `read`, `exists` and `list` reach what the pack holds.",
       "docs": {
-        "copy": "Copy a file byte for byte, creating the destination's parent first. What `read` and `write` cannot do for an image or a model.",
+        "copy": "Copy a file byte for byte, creating the destination's parent first.",
         "copy_async": "`copy` on a worker where the files are the disk, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`. The token answers nil once it is copied, or `{ kind: \"error\", error }`.",
         "create_directory": "Create a project-relative directory and every parent it needs.",
         "exists": "Whether a project-relative path has anything at it, file or directory.",
@@ -30308,11 +30400,15 @@
         "modified_time": "When a file last changed, in seconds since the Unix epoch; nil for one that is not there.",
         "read": "A whole file as text, project-relative unless absolute and found inside the pack in a packed run; nil when it cannot be read.",
         "read_async": "`read` on a worker where the files are the disk, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`. A file a pack holds is read in the call, from memory.",
+        "read_bytes": "A whole file's bytes as they are, found as `read` finds it; nil when it cannot be read.",
+        "read_bytes_async": "`read_bytes` on a worker where the files are the disk, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`. A file a pack holds is read in the call, from memory.",
         "remove": "Delete a project-relative file, or a directory and everything under it; false when there was nothing there.",
         "rename": "Move a project-relative file or directory, creating the destination's parent first.",
         "size": "How many bytes a file holds, as a cache's \"free up space\" counts them; nil for one that is not there and for a directory.",
         "write": "Write text to a project-relative file, creating the directory it goes in. The text lands in a file of this write's own beside it, synced, then renamed over it and its folder synced, so a crash, a power cut or a second writer mid-write keeps the old file whole; `cached` skips both syncs.",
-        "write_async": "`write` on a worker where the files are the disk, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`. The token answers nil once the file is whole, or `{ kind: \"error\", error }`."
+        "write_async": "`write` on a worker where the files are the disk, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`. The token answers nil once the file is whole, or `{ kind: \"error\", error }`.",
+        "write_bytes": "Write bytes to a project-relative file as `write` writes text: the directory made, the file whole after a crash.",
+        "write_bytes_async": "`write_bytes` on a worker where the files are the disk, and `task::wait` on the token answers it on the first tick after it is done. The token answers nil once the file is whole, or `{ kind: \"error\", error }`."
       },
       "editor": [],
       "effects": {
@@ -30325,11 +30421,15 @@
         "modified_time": "reads",
         "read": "reads",
         "read_async": "external",
+        "read_bytes": "reads",
+        "read_bytes_async": "external",
         "remove": "external",
         "rename": "external",
         "size": "reads",
         "write": "external",
-        "write_async": "external"
+        "write_async": "external",
+        "write_bytes": "external",
+        "write_bytes_async": "external"
       },
       "functions": [
         "copy",
@@ -30341,11 +30441,15 @@
         "modified_time",
         "read",
         "read_async",
+        "read_bytes",
+        "read_bytes_async",
         "remove",
         "rename",
         "size",
         "write",
-        "write_async"
+        "write_async",
+        "write_bytes",
+        "write_bytes_async"
       ],
       "live_receivers": [],
       "live_results": [],
@@ -30361,11 +30465,15 @@
         "modified_time": "(str) -> float?",
         "read": "(str) -> str?",
         "read_async": "(str) -> int",
+        "read_bytes": "(str) -> bytes?",
+        "read_bytes_async": "(str) -> int",
         "remove": "(str) -> bool",
         "rename": "(str, str)",
         "size": "(str) -> int?",
         "write": "(str, str, fs::WriteOptions?)",
-        "write_async": "(str, str, fs::WriteOptions?) -> int"
+        "write_async": "(str, str, fs::WriteOptions?) -> int",
+        "write_bytes": "(str, bytes, fs::WriteOptions?)",
+        "write_bytes_async": "(str, bytes, fs::WriteOptions?) -> int"
       }
     },
     {
@@ -30658,27 +30766,51 @@
           "value": "\"webp\""
         }
       ],
-      "doc": "A picture's bytes, PNG, JPEG, WebP, GIF or BMP, decoded, turned upright as its EXIF orientation says, fitted inside `max_side_pixels` and written again: what a photo from `device::pick_photo` goes through before an upload. `encode_async` does the work off the frame.",
+      "doc": "Pictures from bytes, PNG, JPEG, WebP, GIF or BMP: decoded and turned upright as their EXIF orientation says, cropped, resized and written again as bytes, each its own call. A decoded picture is held by its `name`, which a widget's `image`, a sprite's `texture` and `render::draw_texture_2d` draw, until `free` lets it go. Decoding, resizing and encoding a photo take tens of milliseconds each: their `_async` twins do the work off the frame.",
       "docs": {
-        "encode": "The picture `bytes` hold, written as `opts` asks, or nil where they are no picture this reads. A photo takes tens of milliseconds: call `encode_async` from a frame that has to stay smooth.",
-        "encode_async": "`encode` on a worker: the id `task::wait` answers the bytes on, or nil, once it is done."
+        "crop": "The part of a picture from the pixel `x`, `y` across `width` by `height`, held as a picture of its own. A part not wholly inside the picture is an error.",
+        "decode": "The picture bytes hold, turned upright and held until `free`; nil for bytes that are no picture.",
+        "decode_async": "`decode` on a worker: the id `task::wait` answers the `Picture`, or nil, on once it is done. The picture is held from then on, waited on or not.",
+        "encode": "A picture written as `opts` asks.",
+        "encode_async": "`encode` on a worker: the id `task::wait` answers the bytes on once it is done.",
+        "free": "Let a picture go, and the textures drawn from it; a widget still naming it draws its `alt_text`. False for a name no picture has.",
+        "resize": "A picture drawn again at `width` by `height` pixels, 1 to 16384 each, held as a picture of its own.",
+        "resize_async": "`resize` on a worker: the id `task::wait` answers the `Picture` on once it is done."
       },
       "editor": [],
       "effects": {
+        "crop": "external",
+        "decode": "external",
+        "decode_async": "external",
         "encode": "reads",
-        "encode_async": "external"
+        "encode_async": "external",
+        "free": "external",
+        "resize": "external",
+        "resize_async": "external"
       },
       "functions": [
+        "crop",
+        "decode",
+        "decode_async",
         "encode",
-        "encode_async"
+        "encode_async",
+        "free",
+        "resize",
+        "resize_async"
       ],
       "live_receivers": [],
       "live_results": [],
       "methods": {},
       "name": "image",
       "signatures": {
-        "encode": "([int], image::EncodeOptions?) -> [int]?",
-        "encode_async": "([int], image::EncodeOptions?) -> int"
+        "crop": "(str, int, int, int, int) -> image::Picture",
+        "decode": "(bytes) -> image::Picture?",
+        "decode_async": "(bytes) -> int",
+        "encode": "(str, image::EncodeOptions?) -> bytes",
+        "encode_async": "(str, image::EncodeOptions?) -> int",
+        "free": "(str) -> bool",
+        "resize": "(str, int, int) -> image::Picture",
+        "resize_async": "(str, int, int) -> int"
       }
     },
     {
@@ -32386,10 +32518,16 @@
         "global_position": [
           "transform"
         ],
-        "global_rotation_euler": [
+        "global_rotation": [
           "transform"
         ],
         "global_scale": [
+          "transform"
+        ],
+        "global_transform_2d": [
+          "transform"
+        ],
+        "global_transform_3d": [
           "transform"
         ],
         "look_at": [
@@ -32398,8 +32536,17 @@
         "set_global_position": [
           "transform"
         ],
+        "set_global_rotation": [
+          "transform"
+        ],
         "set_state": [
           "states"
+        ],
+        "to_global": [
+          "transform"
+        ],
+        "to_local": [
+          "transform"
         ]
       },
       "components": [
@@ -32444,8 +32591,10 @@
         "get_component": "The named component's properties as a table, nil when the node does not carry it.",
         "get_node": "The node at an `A/B/C` path relative to this one, `..` climbing to the parent, a leading `/` starting from the root and `%Name` the node this one's scene marks `unique = true` as `Name`; nil when nothing matches.",
         "global_position": "The node's position in world space, as of the last transform sync.",
-        "global_rotation_euler": "The node's world rotation as euler angles in radians, as of the last transform sync.",
+        "global_rotation": "The node's rotation in world space, as of the last transform sync; `quat::to_euler` reads it as a `rotation_euler`.",
         "global_scale": "The node's scale in world space, as of the last transform sync.",
+        "global_transform_2d": "The node's world transform in the plane, its shear and scale in the axes, as of the last transform sync.",
+        "global_transform_3d": "The node's world transform, its rotation and scale in the axes, as of the last transform sync.",
         "has_component": "Whether the node carries the named component.",
         "has_method": "Whether the node's script declares this method, so a caller can tell \"no handler\" from \"a handler that answered nothing\".",
         "has_tag": "Whether the node is filed under a name.",
@@ -32467,6 +32616,7 @@
         "script_path": "The path of the script the node names, nil when it names none; named whether or not it runs.",
         "script_props": "What the node sets over its script's exported defaults, as a table; empty when it sets nothing.",
         "set_global_position": "Put the node at a world point, Godot's `global_position = point`: it writes the `position` that lands there under its parent's pose as of the last transform sync, so `global_position` reads the point once the next sync has run. An axis a zero scale above flattens, or a point that is not finite, keeps the node's own coordinate.",
+        "set_global_rotation": "Turn the node to a world rotation: it writes the `rotation_euler` that turns it so under its parent's rotation as of the last transform sync.",
         "set_name": "Rename the node, doing nothing when it carries no name.",
         "set_overlay": "Lay a colour over every pixel the node and its subtree draw, mixing its colour `a` of the way toward it and keeping its alpha, as a canvas fills `source-atop`: `Color(1.0, 0.78, 0.24, 0.6)` gilds a sprite's opaque pixels at 60 %. An ancestor's lays over the node's. Transparent black lays nothing.",
         "set_parent": "Move the node under another, keeping where it is in the world; an error for a cycle or a dead parent.",
@@ -32481,6 +32631,8 @@
         "stable_id": "The node's stable id: what a scene file declared, or what it was given when it was spawned. Survives rename and reparent, which a path does not.",
         "tags": "The names the node is filed under, sorted.",
         "tint": "The node's own tint as r, g, b, a channel floats; an ancestor's multiplies into it on the way to the screen.",
+        "to_global": "A point in the node's own space, where its children sit, as a world point, as of the last transform sync.",
+        "to_local": "A world point in the node's own space, the `position` a child would take to sit there, as of the last transform sync. An axis a zero scale flattens is not finite.",
         "visible": "Whether the node itself is set to draw; an ancestor may still hide it.",
         "visible_in_tree": "What the renderer sees, drawn or headless: false when the node or any ancestor is hidden, or when it sits in a menu that is shut, a dialog or a window that is closed, a fold that is folded, a tab's page not showing, or a viewport with no size.",
         "z_index": "The node's own draw layer, added to its parent's unless set absolute."
@@ -32505,8 +32657,10 @@
         "get_component": "reads",
         "get_node": "reads",
         "global_position": "reads",
-        "global_rotation_euler": "reads",
+        "global_rotation": "reads",
         "global_scale": "reads",
+        "global_transform_2d": "reads",
+        "global_transform_3d": "reads",
         "has_component": "reads",
         "has_method": "reads",
         "has_tag": "reads",
@@ -32524,10 +32678,11 @@
         "remove_component": "changes",
         "remove_tag": "changes",
         "reset_interpolation": "draws",
-        "script_field": "reads",
+        "script_field": "calls",
         "script_path": "reads",
         "script_props": "reads",
         "set_global_position": "changes",
+        "set_global_rotation": "changes",
         "set_name": "changes",
         "set_overlay": "draws",
         "set_parent": "changes",
@@ -32542,6 +32697,8 @@
         "stable_id": "reads",
         "tags": "reads",
         "tint": "reads",
+        "to_global": "reads",
+        "to_local": "reads",
         "visible": "reads",
         "visible_in_tree": "reads",
         "z_index": "reads"
@@ -32565,8 +32722,10 @@
         "get_component",
         "get_node",
         "global_position",
-        "global_rotation_euler",
+        "global_rotation",
         "global_scale",
+        "global_transform_2d",
+        "global_transform_3d",
         "has_component",
         "has_method",
         "has_tag",
@@ -32588,6 +32747,7 @@
         "script_path",
         "script_props",
         "set_global_position",
+        "set_global_rotation",
         "set_name",
         "set_overlay",
         "set_parent",
@@ -32602,6 +32762,8 @@
         "stable_id",
         "tags",
         "tint",
+        "to_global",
+        "to_local",
         "visible",
         "visible_in_tree",
         "z_index"
@@ -32609,14 +32771,17 @@
       "live_receivers": [
         "add_tag",
         "global_position",
-        "global_rotation_euler",
+        "global_rotation",
         "global_scale",
+        "global_transform_2d",
+        "global_transform_3d",
         "look_at",
         "material",
         "overlay",
         "remove_component",
         "remove_tag",
         "set_global_position",
+        "set_global_rotation",
         "set_name",
         "set_overlay",
         "set_parent",
@@ -32624,6 +32789,8 @@
         "set_visible",
         "set_z_index",
         "tint",
+        "to_global",
+        "to_local",
         "visible",
         "z_index"
       ],
@@ -32634,11 +32801,17 @@
         "global_position": {
           "transform": "global_position"
         },
-        "global_rotation_euler": {
-          "transform": "global_rotation_euler"
+        "global_rotation": {
+          "transform": "global_rotation"
         },
         "global_scale": {
           "transform": "global_scale"
+        },
+        "global_transform_2d": {
+          "transform": "global_2d"
+        },
+        "global_transform_3d": {
+          "transform": "global_3d"
         },
         "look_at": {
           "transform": "look_at"
@@ -32646,8 +32819,17 @@
         "set_global_position": {
           "transform": "set_global_position"
         },
+        "set_global_rotation": {
+          "transform": "set_global_rotation"
+        },
         "set_state": {
           "states": "set_state"
+        },
+        "to_global": {
+          "transform": "to_global"
+        },
+        "to_local": {
+          "transform": "to_local"
         }
       },
       "name": "node",
@@ -32670,8 +32852,10 @@
         "get_component": "(Node, str) -> any",
         "get_node": "(Node, str) -> Node",
         "global_position": "(Node) -> Vec3",
-        "global_rotation_euler": "(Node) -> Vec3",
+        "global_rotation": "(Node) -> quat::Quat",
         "global_scale": "(Node) -> Vec3",
+        "global_transform_2d": "(Node) -> Transform2d",
+        "global_transform_3d": "(Node) -> Transform3d",
         "has_component": "(Node, str) -> bool",
         "has_method": "(Node, str) -> bool",
         "has_tag": "(Node, str) -> bool",
@@ -32693,6 +32877,7 @@
         "script_path": "(Node) -> str",
         "script_props": "(Node) -> any",
         "set_global_position": "(Node, Vec3)",
+        "set_global_rotation": "(Node, quat::Quat)",
         "set_name": "(Node, str)",
         "set_overlay": "(Node, Color)",
         "set_parent": "(Node, Node)",
@@ -32707,6 +32892,8 @@
         "stable_id": "(Node) -> str",
         "tags": "(Node) -> [str]",
         "tint": "(Node) -> Color",
+        "to_global": "(Node, Vec3) -> Vec3",
+        "to_local": "(Node, Vec3) -> Vec3",
         "visible": "(Node) -> bool",
         "visible_in_tree": "(Node) -> bool",
         "z_index": "(Node) -> int"
@@ -36850,10 +37037,10 @@
         "material_params": "The material's editable rows, one `{ name, type, value }` per field its linked shader declares; empty when it will not link.",
         "model_info": "What a `.glb` or `.gltf` file holds, read from its JSON without building it: each mesh's name and triangles, its materials' names, the joints of its skins and each animation's name and length. Nil for any other file.",
         "model_scene": "The scene and the clip library `balaur import` would write for a `.glb` or `.gltf` file, as their text, with nothing written: a bone node per joint, and the file's animations as clips keyed by node path, and the text files it would write beside them, the shader its materials draw with. What a model's preview plays its clips on. Nil for any other file.",
-        "mouse_ray": "The picking ray through the mouse position, in world units: where it starts and which way it goes.",
-        "mouse_world_2d": "The mouse position in 2D world coordinates, for picking.",
         "outline": "The outline this node blocks 2D light with, as its points in world space, with the first repeated at the end when the outline is closed. Empty on a node with no `occluder2d`.",
         "pick_ray_at": "The nearest node with a 3D shape that a world-space ray meets, from its origin along its direction, as `node` and `at`, how far along the ray it was met; nil when the ray meets nothing.",
+        "screen_ray": "The ray through a window pixel, `input::mouse_position()`'s units, in world units: where it starts on the near plane and which way it goes. All zeros with no window.",
+        "screen_to_world_2d": "The 2D world point a window pixel, `input::mouse_position()`'s units, shows; the camera's centre with no window.",
         "screenshot": "Save the next rendered frame as a PNG at a project-relative path. `screenshot_saved` goes to every listener with the path once it is on disk, and `screenshot_failed` with `{ path, error }` when it cannot be, a run with no renderer included.",
         "set_background": "Set the colour the viewport is cleared to behind everything drawn: the colour a `#rrggbb` writes, each channel from 0 to 1. Its alpha is not read.",
         "set_cell": "Put one tile at a column and row; a tile below zero clears the cell, and a cell outside the map grows it in that direction. The mesh rebuilds on the next frame.",
@@ -36868,7 +37055,9 @@
         "texture_size": "An image's width and height in pixels, read from the file's own header.",
         "trace_texture": "The outline of an image's opaque pixels, as `[x, y]` points in a node's own space, ready to be a polygon's `positions`. `opts` takes `threshold` (alpha counted as opaque, 0 to 1, default 0.5), `tolerance` (how many pixels of detail to drop, default 2), `pixels_per_unit` (default 100) and `holes` (every loop, largest first: each other island counter-clockwise and each hole clockwise; default false keeps the largest alone). Counter-clockwise with y up, centred on the origin, the way a sprite at the same `pixels_per_unit` is drawn.",
         "triangles_of": "The triangles `node` draws, from its mesh, its shape or its 2D polygon, as three corners each in the space of `space`, or of the world where it is left out.",
-        "view_point": "The point of the world a `camera2d` drawing into a `view` shows at `at`, in the window's design pixels as `ui::widget_rect`, `view_clicked` and `view_pointer` give it, with the offset, scale and rotation the view and what holds it are drawn with undone; nil while its view is not drawn, while one of them is scaled to nothing, or in a run with no window."
+        "view_point": "The point of the world a `camera2d` drawing into a `view` shows at `at`, in the window's design pixels as `ui::widget_rect`, `view_clicked` and `view_pointer` give it, with the offset, scale and rotation the view and what holds it are drawn with undone; nil while its view is not drawn, while one of them is scaled to nothing, or in a run with no window.",
+        "world_to_screen": "Where a world point lands on the window, in `input::mouse_position()`'s units; nil behind the camera or with no window.",
+        "world_to_screen_2d": "Where a 2D world point lands on the window, in `input::mouse_position()`'s units; zeros with no window."
       },
       "editor": [],
       "effects": {
@@ -36902,10 +37091,10 @@
         "material_params": "reads",
         "model_info": "reads",
         "model_scene": "reads",
-        "mouse_ray": "reads",
-        "mouse_world_2d": "reads",
         "outline": "reads",
         "pick_ray_at": "reads",
+        "screen_ray": "reads",
+        "screen_to_world_2d": "reads",
         "screenshot": "external",
         "set_background": "draws",
         "set_cell": "changes",
@@ -36920,7 +37109,9 @@
         "texture_size": "reads",
         "trace_texture": "reads",
         "triangles_of": "reads",
-        "view_point": "reads"
+        "view_point": "reads",
+        "world_to_screen": "reads",
+        "world_to_screen_2d": "reads"
       },
       "functions": [
         "begin_retained",
@@ -36953,10 +37144,10 @@
         "material_params",
         "model_info",
         "model_scene",
-        "mouse_ray",
-        "mouse_world_2d",
         "outline",
         "pick_ray_at",
+        "screen_ray",
+        "screen_to_world_2d",
         "screenshot",
         "set_background",
         "set_cell",
@@ -36971,7 +37162,9 @@
         "texture_size",
         "trace_texture",
         "triangles_of",
-        "view_point"
+        "view_point",
+        "world_to_screen",
+        "world_to_screen_2d"
       ],
       "live_receivers": [],
       "live_results": [],
@@ -37030,10 +37223,10 @@
         "material_params": "(str) -> [render::Param]",
         "model_info": "(str) -> render::ModelInfo?",
         "model_scene": "(str) -> render::ModelScene?",
-        "mouse_ray": "() -> render::Ray",
-        "mouse_world_2d": "() -> Vec2",
         "outline": "(Node) -> [Vec2]",
         "pick_ray_at": "(Vec3, Vec3) -> render::Hit?",
+        "screen_ray": "(Vec2) -> render::Ray",
+        "screen_to_world_2d": "(Vec2) -> Vec2",
         "screenshot": "(str)",
         "set_background": "(Color)",
         "set_cell": "(Node, int, int, int)",
@@ -37048,7 +37241,9 @@
         "texture_size": "(str) -> Vec2",
         "trace_texture": "(str, render::TraceOptions?) -> [[Vec2]]",
         "triangles_of": "(Node, Node?) -> [Vec3]",
-        "view_point": "(Node, Vec2) -> Vec2?"
+        "view_point": "(Node, Vec2) -> Vec2?",
+        "world_to_screen": "(Vec3) -> Vec2?",
+        "world_to_screen_2d": "(Vec2) -> Vec2"
       }
     },
     {
@@ -48307,7 +48502,7 @@
         "set_http_request_get_or_post_parameter": "(int, str?, str?) -> bool?",
         "set_http_request_header_value": "(int, str?, str?) -> bool?",
         "set_http_request_network_activity_timeout": "(int, int) -> bool?",
-        "set_http_request_raw_post_body": "(int, str?, [int]) -> bool?",
+        "set_http_request_raw_post_body": "(int, str?, bytes) -> bool?",
         "set_http_request_requires_verified_certificate": "(int, bool) -> bool?",
         "set_http_request_user_agent_info": "(int, str?) -> bool?"
       }
@@ -48644,7 +48839,7 @@
         "add_promo_items": "([int]) -> steam_inventory::AddPromoItems?",
         "check_result_steam_id": "(int, int) -> bool?",
         "consume_item": "(int, int) -> steam_inventory::ConsumeItem?",
-        "deserialize_result": "([int], bool) -> steam_inventory::DeserializeResult?",
+        "deserialize_result": "(bytes, bool) -> steam_inventory::DeserializeResult?",
         "destroy_result": "(int)",
         "exchange_items": "([int], [int], [int], [int]) -> steam_inventory::ExchangeItems?",
         "generate_items": "([int], [int]) -> steam_inventory::GenerateItems?",
@@ -48884,7 +49079,7 @@
         "remove_favorite_game": "(int, int, int, int, int) -> bool?",
         "request_lobby_data": "(int) -> bool?",
         "request_lobby_list": "() -> int",
-        "send_lobby_chat_msg": "(int, [int]) -> bool?",
+        "send_lobby_chat_msg": "(int, bytes) -> bool?",
         "set_linked_lobby": "(int, int) -> bool?",
         "set_lobby_data": "(int, str?, str?) -> bool?",
         "set_lobby_game_server": "(int, int, int, int)",
@@ -49076,8 +49271,8 @@
         "read_p2_p_packet": "(int, int) -> steam_networking::ReadP2PPacket?",
         "retrieve_data": "(int, int) -> steam_networking::RetrieveData?",
         "retrieve_data_from_socket": "(int, int) -> steam_networking::RetrieveDataFromSocket?",
-        "send_data_on_socket": "(int, [int], bool) -> bool?",
-        "send_p2_p_packet": "(int, [int], int, int) -> bool?"
+        "send_data_on_socket": "(int, bytes, bool) -> bool?",
+        "send_p2_p_packet": "(int, bytes, int, int) -> bool?"
       }
     },
     {
@@ -49214,7 +49409,7 @@
         "is_invalid": "(steam::SteamNetworkingIdentity) -> bool?",
         "is_local_host": "(steam::SteamNetworkingIdentity) -> bool?",
         "parse_string": "(steam::SteamNetworkingIdentity, str?) -> steam_networking_identity::ParseString?",
-        "set_generic_bytes": "(steam::SteamNetworkingIdentity, [int]) -> steam_networking_identity::SetGenericBytes?",
+        "set_generic_bytes": "(steam::SteamNetworkingIdentity, bytes) -> steam_networking_identity::SetGenericBytes?",
         "set_generic_string": "(steam::SteamNetworkingIdentity, str?) -> steam_networking_identity::SetGenericString?",
         "set_ip_addr": "(steam::SteamNetworkingIdentity, steam::SteamNetworkingIPAddr) -> steam::SteamNetworkingIdentity?",
         "set_ipv4_addr": "(steam::SteamNetworkingIdentity, int, int) -> steam::SteamNetworkingIdentity?",
@@ -49329,7 +49524,7 @@
         "close_channel_with_user": "(steam::SteamNetworkingIdentity, int) -> bool?",
         "close_session_with_user": "(steam::SteamNetworkingIdentity) -> bool?",
         "get_session_connection_info": "(steam::SteamNetworkingIdentity) -> steam_networking_messages::GetSessionConnectionInfo?",
-        "send_message_to_user": "(steam::SteamNetworkingIdentity, [int], int, int) -> int?"
+        "send_message_to_user": "(steam::SteamNetworkingIdentity, bytes, int, int) -> int?"
       }
     },
     {
@@ -49480,8 +49675,8 @@
         "init_authentication": "() -> int?",
         "reset_identity": "(steam::SteamNetworkingIdentity?)",
         "run_callbacks": "()",
-        "send_message_to_connection": "(int, [int], int) -> steam_networking_sockets::SendMessageToConnection?",
-        "set_certificate": "([int]) -> steam_networking_sockets::SetCertificate?",
+        "send_message_to_connection": "(int, bytes, int) -> steam_networking_sockets::SendMessageToConnection?",
+        "set_certificate": "(bytes) -> steam_networking_sockets::SetCertificate?",
         "set_connection_name": "(int, str?)",
         "set_connection_poll_group": "(int, int) -> bool?",
         "set_connection_user_data": "(int, int) -> bool?"
@@ -50026,12 +50221,12 @@
         "file_read_async": "(str?, int, int) -> int",
         "file_read_async_complete": "(int, int) -> steam_remote_storage::FileReadAsyncComplete?",
         "file_share": "(str?) -> int",
-        "file_write": "(str?, [int]) -> bool?",
-        "file_write_async": "(str?, [int]) -> int",
+        "file_write": "(str?, bytes) -> bool?",
+        "file_write_async": "(str?, bytes) -> int",
         "file_write_stream_cancel": "(int) -> bool?",
         "file_write_stream_close": "(int) -> bool?",
         "file_write_stream_open": "(str?) -> int?",
-        "file_write_stream_write_chunk": "(int, [int]) -> bool?",
+        "file_write_stream_write_chunk": "(int, bytes) -> bool?",
         "get_cached_ugc_count": "() -> int?",
         "get_cached_ugc_handle": "(int) -> int?",
         "get_file_count": "() -> int?",
@@ -50118,7 +50313,7 @@
         "tag_published_file": "(int, int) -> bool?",
         "tag_user": "(int, int) -> bool?",
         "trigger_screenshot": "()",
-        "write_screenshot": "([int], int, int) -> int?"
+        "write_screenshot": "(bytes, int, int) -> int?"
       }
     },
     {
@@ -50803,9 +50998,9 @@
       "name": "steam_user",
       "signatures": {
         "advertise_game": "(int, int, int)",
-        "begin_auth_session": "([int], int) -> int?",
+        "begin_auth_session": "(bytes, int) -> int?",
         "cancel_auth_ticket": "(int)",
-        "decompress_voice": "([int], int, int) -> steam_user::DecompressVoice?",
+        "decompress_voice": "(bytes, int, int) -> steam_user::DecompressVoice?",
         "end_auth_session": "(int)",
         "get_auth_session_ticket": "(int, steam::SteamNetworkingIdentity?) -> steam_user::GetAuthSessionTicket?",
         "get_auth_ticket_for_web_api": "(str?) -> int?",
@@ -50827,7 +51022,7 @@
         "is_phone_verified": "() -> bool?",
         "is_two_factor_enabled": "() -> bool?",
         "logged_on": "() -> bool?",
-        "request_encrypted_app_ticket": "([int]) -> int",
+        "request_encrypted_app_ticket": "(bytes) -> int",
         "request_store_auth_url": "(str?) -> int",
         "set_duration_control_online_state": "(int) -> bool?",
         "start_voice_recording": "()",
@@ -51312,39 +51507,54 @@
       "acts_on": {},
       "components": [],
       "constants": [],
-      "doc": "The clock: the game's own seconds and frames, how fast they run, and the wall clock with the player's time zone.",
+      "doc": "The clock: the game's own seconds and frames, how fast they run, the wall clock with the player's time zone, and calendar dates.",
       "docs": {
+        "date": "The date and time `at` (seconds since 1970) falls on in the player's zone, daylight saving included, as `utc_offset(at)` puts it.",
         "delta": "Seconds the frame in progress covers, the same number a system is handed.",
         "elapsed": "Seconds of engine time since the app started, accumulated as a float.",
+        "from_date": "The seconds since 1970 of `date` in the zone its `offset` names; `weekday` is not read. A month or a day past its end rolls over, so `month + 1` with `day` 1 is the next month's first.",
+        "from_iso": "The seconds since 1970 of an ISO 8601 date (`2026-12-13`) or date and time, with a fraction and a zone if it has them; a time without a zone is UTC. Nil for anything else.",
+        "iso": "`at` (seconds since 1970) as an ISO 8601 time in UTC, to the second: `2026-12-13T14:42:32Z`.",
         "scale": "What time is being multiplied by; 1.0 is real time.",
         "set_scale": "Multiply wall-clock time before the simulation is owed it: 0.5 is slow motion, 2.0 fast forward, each still whole fixed steps. Zero stops time without stopping a single node. A replay and a networked session drive by tick and ignore it.",
         "tick": "Which frame this is, counted whole: what simulation code branches on instead of `elapsed`.",
         "tick_hz": "How many fixed steps a second this run takes, from `[time] tick_hz`. 60 unless the project says otherwise.",
         "time_zone": "The player's time zone by its IANA name, as `Europe/Madrid`: what a server that keeps a zone by name is sent. macOS's and iOS's system zone, Android's setting, Windows' zone as CLDR names it, a Linux's `TZ` or `/etc/localtime`, a page's `Intl` zone. Nil where the platform names none. Read from the system on each call, never recorded, and no hook says it changed: read it when it is needed. A test names it in the file `BALAUR_STAND_INS` names, `\"time.time_zone\": \"Europe/Madrid\"`.",
         "unix_time": "The wall clock at the top of this tick, in seconds since 1970. Read once per frame and recorded, so a replay sees the time the recording saw. A tool's own script, on a node outside the subtree `debugger::set_scope` names, reads the machine's clock, which a replay does not feed.",
+        "utc_date": "The date and time `at` (seconds since 1970) falls on in UTC, its `offset` 0.",
         "utc_offset": "How far the player's time zone is from UTC at `at` (seconds since 1970), in seconds east, daylight saving included: `unix_time() + utc_offset(t)` is what their clock says of `t`. 0 where the platform says nothing. Read from the system, never recorded."
       },
       "editor": [],
       "effects": {
+        "date": "reads",
         "delta": "reads",
         "elapsed": "reads",
+        "from_date": "reads",
+        "from_iso": "reads",
+        "iso": "reads",
         "scale": "reads",
         "set_scale": "external",
         "tick": "reads",
         "tick_hz": "reads",
         "time_zone": "reads",
         "unix_time": "reads",
+        "utc_date": "reads",
         "utc_offset": "reads"
       },
       "functions": [
+        "date",
         "delta",
         "elapsed",
+        "from_date",
+        "from_iso",
+        "iso",
         "scale",
         "set_scale",
         "tick",
         "tick_hz",
         "time_zone",
         "unix_time",
+        "utc_date",
         "utc_offset"
       ],
       "live_receivers": [],
@@ -51352,14 +51562,19 @@
       "methods": {},
       "name": "time",
       "signatures": {
+        "date": "(float) -> time::Date",
         "delta": "() -> float",
         "elapsed": "() -> float",
+        "from_date": "(time::Date) -> float",
+        "from_iso": "(str) -> float?",
+        "iso": "(float) -> str",
         "scale": "() -> float",
         "set_scale": "(float)",
         "tick": "() -> int",
         "tick_hz": "() -> int",
         "time_zone": "() -> str?",
         "unix_time": "() -> float",
+        "utc_date": "(float) -> time::Date",
         "utc_offset": "(float) -> int"
       }
     },
@@ -51770,14 +51985,11 @@
         "focus_up": "Move focus to the nearest widget above, as the up arrow does: the one the focused widget names in `neighbour_up`, else by where the widgets were drawn, round to the bottom past the top. What a stick or a d-pad's action calls.",
         "focused_widget": "The widget node focus is on, or nil.",
         "font_info": "What a face file is, read from the file: its family and style, its weight, its ascent, descent and line gap as fractions of the em, how many glyphs it holds, the OpenType features its layout names, and the characters it maps in code point order. Nil for a file that is no face.",
-        "free_picture": "Let the picture `picture` named go, its texture with it; a widget still naming it draws its `alt_text`. False for a name no picture has.",
         "glyph": "The character the icon font of the theme in force draws the glyph called `name` with, in the running project's own faces (the editor's, in the editor): for text that carries an icon among its words. Empty when the font has no glyph by that name. A widget's `icon`, a row's and a mark's take the name itself.",
         "height_class": "How much height this screen has, as `ui::HEIGHT_SHORT` or `ui::HEIGHT_TALL`.",
         "natural_size": "The width and height a `widget` node asks for before its container grows or shrinks it, as CSS's max-content, in design pixels: its content and padding, or what it or its role states, a container's from its children's. What a row of words weighs against its room. Read at once after a write: a widget not laid out yet, or with a widget in it written since its last layout, is measured on the spot. A hidden one keeps what it asked for when last shown, and one never shown is measured as if shown. Before the first UI pass that draws, which binds the fonts text is measured in, only a size the node or its role states on both sides is known, and anything else is zero.",
         "pasted_text": "The text the last UI pass saw pasted, empty when it saw none: the platform clipboard is not readable on demand. The `pasted` event carries text no field took as it arrives.",
         "patch": "What `patch` names written onto a widget node and remembered, so the next `write` compares against it: for a value that follows the node, what it leaves out is not asked about. False where nothing moved.",
-        "picture": "A picture from the bytes a script holds, PNG, JPEG, WebP, GIF or BMP, turned upright as its EXIF orientation says: the name an `image`'s `image` or a button's `image` draws it by, `picture:<n>`, held until `free_picture` lets it go. Nil for bytes that are no picture. What shows a photo from `device::pick_photo` before it is uploaded. A photo takes tens of milliseconds: call `picture_async` from a frame that has to stay smooth.",
-        "picture_async": "`picture` decoded on a worker: the id `task::wait` answers the picture's name on, or nil, once it is done. The picture is held from then on, waited on or not.",
         "pixels_per_design": "How many of the window's own pixels a design pixel covers this frame: the UI scale, the display's scale and the reader's text size together. Divide `input::mouse_position()` by it for design pixels.",
         "request_repaint": "Run the frame and its UI pass under `[window] low_processor`; call it every frame something on screen moves without input, such as while the scene plays. `after` seconds asks for one that far ahead instead.",
         "save_pasted_image": "Write the image last pasted where no field took it, which the `image_pasted` event announced with its `{ width, height }`, to `path` as a PNG. Answers false when there is none, or it was written already.",
@@ -51816,14 +52028,11 @@
         "focus_up": "draws",
         "focused_widget": "reads",
         "font_info": "reads",
-        "free_picture": "external",
         "glyph": "reads",
         "height_class": "reads",
         "natural_size": "reads",
         "pasted_text": "reads",
         "patch": "changes",
-        "picture": "external",
-        "picture_async": "external",
         "pixels_per_design": "reads",
         "request_repaint": "draws",
         "save_pasted_image": "external",
@@ -51861,14 +52070,11 @@
         "focus_up",
         "focused_widget",
         "font_info",
-        "free_picture",
         "glyph",
         "height_class",
         "natural_size",
         "pasted_text",
         "patch",
-        "picture",
-        "picture_async",
         "pixels_per_design",
         "request_repaint",
         "save_pasted_image",
@@ -51910,14 +52116,11 @@
         "focus_up": "()",
         "focused_widget": "() -> Node",
         "font_info": "(str) -> ui::FontInfo?",
-        "free_picture": "(str) -> bool",
         "glyph": "(str) -> str",
         "height_class": "() -> str",
         "natural_size": "(Node) -> Vec2",
         "pasted_text": "() -> str",
         "patch": "(Node, ui::Control) -> bool",
-        "picture": "([int], ui::PictureOptions?) -> str?",
-        "picture_async": "([int], ui::PictureOptions?) -> int",
         "pixels_per_design": "() -> float",
         "request_repaint": "(ui::RepaintOptions?)",
         "save_pasted_image": "(str) -> bool",
@@ -52048,7 +52251,7 @@
         "close": "(int) -> bool",
         "connect": "(Node?, str, websocket::ConnectOptions?) -> int",
         "in_flight": "() -> int",
-        "send_bytes": "(int, [int]) -> bool",
+        "send_bytes": "(int, bytes) -> bool",
         "send_json": "(int, any) -> bool",
         "send_text": "(int, str) -> bool",
         "state": "(int) -> str"

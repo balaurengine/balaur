@@ -189,12 +189,24 @@ fn a_window_pixel_and_a_world_point_turn_into_each_other_through_the_drawn_camer
             // A camera at z = 10 looking down -z, its projection OpenGL's.
             let view = glamx::Mat4::from_translation(glamx::Vec3::new(0.0, 0.0, -10.0));
             let (near, far, aspect) = (0.1_f32, 100.0_f32, 2.0_f32);
-            let f = 1.0 / (0.4_f32).tan();
+            let f = 1.0 / libm::tanf(0.4);
             let proj = glamx::Mat4::from_cols_array(&[
-                f / aspect, 0.0, 0.0, 0.0,
-                0.0, f, 0.0, 0.0,
-                0.0, 0.0, (far + near) / (near - far), -1.0,
-                0.0, 0.0, 2.0 * far * near / (near - far), 0.0,
+                f / aspect,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                f,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                (far + near) / (near - far),
+                -1.0,
+                0.0,
+                0.0,
+                2.0 * far * near / (near - far),
+                0.0,
             ]);
             let three = app.engine.resource::<balaur_render::ViewportSnapshot3d>();
             let mut three = three.borrow_mut();
@@ -588,6 +600,50 @@ log::info("size {size.x} {size.y}");"#,
         .map(|e| e.message)
         .collect();
     assert!(lines.iter().any(|l| l == "size 200.0 100.0"), "{lines:#?}");
+}
+
+#[test]
+fn a_picture_from_bytes_is_cropped_resized_encoded_and_measured_as_a_texture() {
+    let _guard = LOG
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let dir = project(
+        r#"let whole = image::decode(fs::read_bytes("art/sprite.png").unwrap()).unwrap();
+let part = image::crop(whole.name, 10, 20, 50, 40);
+let small = image::resize(part.name, 5, 4);
+let png = image::encode(small.name, image::EncodeOptions { format: image::FORMAT_PNG });
+let again = image::decode(png).unwrap();
+let size = render::texture_size(again.name);
+let freed = image::free(whole.name);
+let twice = image::free(whole.name);
+log::info("picture {whole.width} {whole.height} {part.width} {part.height} {size.x} {size.y} {freed} {twice}");"#,
+    );
+    std::fs::create_dir_all(dir.path().join("art")).unwrap();
+    std::fs::copy(
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/fixtures/sprite_200x100.png"
+        ),
+        dir.path().join("art/sprite.png"),
+    )
+    .unwrap();
+    balaur_core::logbuf::capture_for_test();
+    balaur_core::logbuf::clear();
+    let mut config = AppConfig::dev(dir.path().to_string_lossy().as_ref());
+    config.watch = false;
+    let mut app = standard_app(config).unwrap();
+    app.load_project().unwrap();
+    app.tick(1.0 / 60.0);
+    let lines: Vec<String> = balaur_core::logbuf::heard()
+        .into_iter()
+        .map(|e| e.message)
+        .collect();
+    assert!(
+        lines
+            .iter()
+            .any(|l| l == "picture 200 100 50 40 5.0 4.0 true false"),
+        "{lines:#?}"
+    );
 }
 
 #[test]

@@ -566,6 +566,21 @@ mod tests {
     }
 
     #[test]
+    fn a_held_picture_measures_as_its_pixels_until_it_is_freed() {
+        let eng = crate::Engine::default();
+        let store = balaur_asset::pictures::store(&eng);
+        let name = store.borrow_mut().next_name();
+        let pixels = image::RgbaImage::new(6, 3);
+        store
+            .borrow_mut()
+            .hold(name.clone(), std::sync::Arc::new(pixels));
+        assert_eq!(super::size_of(&eng, &name).unwrap(), (6, 3));
+        assert_eq!(super::shipped_size_of(&eng, &name).unwrap(), (6, 3));
+        store.borrow_mut().free(&name);
+        assert!(super::size_of(&eng, &name).is_err());
+    }
+
+    #[test]
     fn an_edited_image_is_uploaded_under_a_new_name() {
         assert_ne!(
             upload_name("art/hero.png", Some(1.0), ""),

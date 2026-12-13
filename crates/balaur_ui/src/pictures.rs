@@ -37,7 +37,9 @@ pub(crate) fn texture(
     let mut textures = textures.borrow_mut();
     let Some(pixels) = balaur_asset::pictures::store(eng).borrow_mut().get(name) else {
         textures.up.remove(name);
-        return Err(anyhow!("no picture is named {name}: it was freed, or never made"));
+        return Err(anyhow!(
+            "no picture is named {name}: it was freed, or never made"
+        ));
     };
     if let Some(texture) = textures.up.get(name) {
         return Ok(texture.clone());
@@ -61,7 +63,9 @@ mod tests {
         let store = balaur_asset::pictures::store(&eng);
         let name = store.borrow_mut().next_name();
         let pixels = image::RgbaImage::from_pixel(8, 4, image::Rgba([20, 120, 220, 255]));
-        store.borrow_mut().hold(name.clone(), std::sync::Arc::new(pixels));
+        store
+            .borrow_mut()
+            .hold(name.clone(), std::sync::Arc::new(pixels));
         assert!(is_picture(&name), "{name}");
         assert_eq!(texture(&eng, &ctx, &name).unwrap().size(), [8, 4]);
         assert!(store.borrow_mut().free(&name));

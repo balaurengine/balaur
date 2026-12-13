@@ -24,11 +24,12 @@ use crate::calendar::{time_date, time_from_date, time_from_iso, time_iso, time_u
 use crate::engine::Engine;
 use crate::file_api::{
     fs_copy, fs_copy_async, fs_exists, fs_list, fs_list_async, fs_mkdir, fs_mtime, fs_read,
-    fs_read_async, fs_read_bytes, fs_read_bytes_async, fs_remove, fs_rename, fs_size, fs_write, fs_write_async, fs_write_bytes, fs_write_bytes_async, json_encode,
-    json_encode_async, json_parse, json_parse_async, json_parse_checked, json_read,
-    json_read_async, json_write, json_write_async, toml_encode, toml_encode_async, toml_parse,
-    toml_parse_async, toml_patch, toml_patch_async, toml_patch_file, toml_patch_file_async,
-    toml_read, toml_read_async, toml_write, toml_write_async,
+    fs_read_async, fs_read_bytes, fs_read_bytes_async, fs_remove, fs_rename, fs_size, fs_write,
+    fs_write_async, fs_write_bytes, fs_write_bytes_async, json_encode, json_encode_async,
+    json_parse, json_parse_async, json_parse_checked, json_read, json_read_async, json_write,
+    json_write_async, toml_encode, toml_encode_async, toml_parse, toml_parse_async, toml_patch,
+    toml_patch_async, toml_patch_file, toml_patch_file_async, toml_read, toml_read_async,
+    toml_write, toml_write_async,
 };
 use crate::regex_api::{
     regex_escape, regex_matches, regex_replace, regex_replace_async, regex_search,
@@ -399,9 +400,22 @@ pub const KERNEL_OPS: [&[EngineOp]; 4] = [
         op(modules::FS, functions::WRITE, External, fs_write),
         off_frame(modules::FS, functions::WRITE_ASYNC, fs_write_async),
         op(modules::FS, functions::READ_BYTES, Reads, fs_read_bytes),
-        off_frame(modules::FS, functions::READ_BYTES_ASYNC, fs_read_bytes_async),
-        op(modules::FS, functions::WRITE_BYTES, External, fs_write_bytes),
-        off_frame(modules::FS, functions::WRITE_BYTES_ASYNC, fs_write_bytes_async),
+        off_frame(
+            modules::FS,
+            functions::READ_BYTES_ASYNC,
+            fs_read_bytes_async,
+        ),
+        op(
+            modules::FS,
+            functions::WRITE_BYTES,
+            External,
+            fs_write_bytes,
+        ),
+        off_frame(
+            modules::FS,
+            functions::WRITE_BYTES_ASYNC,
+            fs_write_bytes_async,
+        ),
         op(modules::FS, functions::EXISTS, Reads, fs_exists),
         op(modules::FS, words::datatypes::LIST, Reads, fs_list),
         off_frame(modules::FS, functions::LIST_ASYNC, fs_list_async),

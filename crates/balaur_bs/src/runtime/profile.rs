@@ -32,7 +32,7 @@ impl Runtime {
     }
 
     /// Each function that ran, in each unit made, as `(name, calls, own
-    /// statements)`.
+    /// statements)`, then each engine function called, with no statements.
     pub fn function_costs(&mut self) -> Vec<(String, u64, u64)> {
         let mut costs = vec![];
         for (unit, meta) in self.profiled_units() {
@@ -48,11 +48,19 @@ impl Runtime {
                 (calls > 0).then(|| (name.clone(), calls, own.max(0).cast_unsigned()))
             }));
         }
+        let host = self.host.borrow();
+        costs.extend(
+            host.engine_calls
+                .iter()
+                // copy: the rows outlive the tally, which goes on counting.
+                .map(|(key, calls)| (key.clone(), *calls, 0)),
+        );
         costs
     }
 
     /// Every row back to nothing.
     pub fn clear_profile(&mut self) {
+        self.host.borrow_mut().engine_calls.clear();
         for (unit, meta) in self.profiled_units() {
             if let Some(at) = self.table(unit) {
                 self.wasm.write(at, &vec![0; meta.func_names.len() * ROW]);

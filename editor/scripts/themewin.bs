@@ -805,7 +805,7 @@ fn inspector_specs(state: editor::State, doc: any, path: [str], out: [form::Row]
         controls: state_chips(state, role_table),
         label: "  table",
     });
-    let at = copy_path(path);
+    let at = path.deep_copy();
     if state.themewin.table != "" {
         at.push(state.themewin.table);
     }
@@ -844,14 +844,6 @@ fn inspector_specs(state: editor::State, doc: any, path: [str], out: [form::Row]
             }
         }
     }
-}
-
-fn copy_path(items: [str]) -> [str] {
-    let out: [str] = [];
-    for item in items {
-        out.push(item);
-    }
-    out
 }
 
 fn on_key_added(state: &mut editor::State, data: any, picked: any) {

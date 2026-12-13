@@ -7,7 +7,7 @@ use crate::PlatformEvent;
 use crate::vocabulary::keys;
 
 /// Each picture a file dialog offers, by extension, with its media type:
-/// what `image::encode` reads.
+/// what `image::decode` reads.
 const PICTURES: [(&str, &str); 6] = [
     ("png", "image/png"),
     ("jpg", "image/jpeg"),

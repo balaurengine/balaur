@@ -1,4 +1,4 @@
-//! `ui::picture`: a picture made from bytes a script holds, drawn by the
+//! `image::decode`: a picture made from bytes a script holds, drawn by the
 //! name it answers wherever a file's path is drawn.
 
 use balaur::{AppConfig, standard_app};
@@ -60,23 +60,23 @@ fn a_picture_made_from_bytes_draws_at_its_own_size_until_it_is_freed() {
 impl Root {{
     pub fn init() {{
         let bytes = encoding::pack({png});
-        self.node.call(\"show\", ui::picture_async(bytes, nil));
-        let small = ui::picture(bytes, ui::PictureOptions {{ max_side_pixels: 12 }});
-        self.small = small.unwrap();
+        self.node.call(\"show\", image::decode_async(bytes));
+        let whole = image::decode(bytes).unwrap();
+        let small = image::resize(whole.name, 12, 6);
+        self.small = small.name;
         self.node.get_node(\"Small\").widget_image.image = self.small;
-        let whole = ui::picture(bytes, ui::PictureOptions {{}});
-        self.whole = if whole == nil {{ \"nil\" }} else {{ \"named\" }};
-        let none = ui::picture(encoding::pack([1, 2, 3]), nil);
+        self.whole = \"{{whole.width}} {{whole.height}}\";
+        let none = image::decode(encoding::pack([1, 2, 3]));
         self.freed = if none == nil {{ \"nil\" }} else {{ \"named\" }};
     }}
     pub async fn show(id: int) {{
-        let name = await task::wait(id);
-        self.big = name.text();
+        let picture = await task::wait(id);
+        self.big = picture[\"name\"].text();
         self.node.get_node(\"Big\").widget_image.image = self.big;
     }}
     pub fn free() {{
-        let once = ui::free_picture(self.small);
-        let twice = ui::free_picture(self.small);
+        let once = image::free(self.small);
+        let twice = image::free(self.small);
         self.freed = \"{{once}} {{twice}}\";
     }}
 }}
@@ -106,8 +106,8 @@ impl Root {{
     );
     assert_eq!(
         script_text(&app, root, "whole").as_deref(),
-        Some("named"),
-        "options that leave the size out"
+        Some("48 24"),
+        "the size decoded"
     );
     let ctx = egui::Context::default();
     settle(&app, &ctx);

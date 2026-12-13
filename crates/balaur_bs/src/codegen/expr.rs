@@ -667,8 +667,12 @@ impl FnGen<'_> {
         let mut ta = self.expr(a)?;
         let mark = self.code.len();
         let mut tb = self.expr(b)?;
-        let plain =
-            |t: &Ty| matches!(t, Ty::Int | Ty::Float | Ty::Bool | Ty::Str | Ty::Bytes | Ty::Node);
+        let plain = |t: &Ty| {
+            matches!(
+                t,
+                Ty::Int | Ty::Float | Ty::Bool | Ty::Str | Ty::Bytes | Ty::Node
+            )
+        };
         // `==` asks whether the `any` holds that value, so nil is no `false`
         // and no `""`: both are compared as values. Anything but `==` wants the
         // `any` read first.

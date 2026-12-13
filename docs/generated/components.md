@@ -1199,7 +1199,7 @@ An on-screen stick that drives `action_x` and `action_y` from -1..1 while a thum
 
 ### `transform`
 
-`2d` · `3d` · 4 properties · 5 methods
+`2d` · `3d` · 4 properties · 10 methods
 
 The node's `position`, `rotation_euler`, `scale` and `skew` in its parent's space. A node without one sits at its parent.
 
@@ -1218,11 +1218,16 @@ On a node carrying `transform`, as `node.transform.<method>`:
 <table>
 <thead><tr><th>method</th><th>gives</th><th>description</th><th>module</th></tr></thead>
 <tbody>
+<tr><td><code>global_2d()</code></td><td><code>Transform2d</code></td><td>The node&#x27;s world transform in the plane, its shear and scale in the axes, as of the last transform sync.</td><td><code>node</code></td></tr>
+<tr><td><code>global_3d()</code></td><td><code>Transform3d</code></td><td>The node&#x27;s world transform, its rotation and scale in the axes, as of the last transform sync.</td><td><code>node</code></td></tr>
 <tr><td><code>global_position()</code></td><td><code>Vec3</code></td><td>The node&#x27;s position in world space, as of the last transform sync.</td><td><code>node</code></td></tr>
-<tr><td><code>global_rotation_euler()</code></td><td><code>Vec3</code></td><td>The node&#x27;s world rotation as euler angles in radians, as of the last transform sync.</td><td><code>node</code></td></tr>
+<tr><td><code>global_rotation()</code></td><td><code>quat::Quat</code></td><td>The node&#x27;s rotation in world space, as of the last transform sync; `quat::to_euler` reads it as a `rotation_euler`.</td><td><code>node</code></td></tr>
 <tr><td><code>global_scale()</code></td><td><code>Vec3</code></td><td>The node&#x27;s scale in world space, as of the last transform sync.</td><td><code>node</code></td></tr>
 <tr><td><code>look_at(Vec3)</code></td><td>—</td><td>Turn the node so its -z, the way a camera and a light face, points at a world point, with +y up. It faces from where its `position` puts it now, under its parent&#x27;s pose as of the last transform sync.</td><td><code>node</code></td></tr>
 <tr><td><code>set_global_position(Vec3)</code></td><td>—</td><td>Put the node at a world point, Godot&#x27;s `global_position = point`: it writes the `position` that lands there under its parent&#x27;s pose as of the last transform sync, so `global_position` reads the point once the next sync has run. An axis a zero scale above flattens, or a point that is not finite, keeps the node&#x27;s own coordinate.</td><td><code>node</code></td></tr>
+<tr><td><code>set_global_rotation(quat::Quat)</code></td><td>—</td><td>Turn the node to a world rotation: it writes the `rotation_euler` that turns it so under its parent&#x27;s rotation as of the last transform sync.</td><td><code>node</code></td></tr>
+<tr><td><code>to_global(Vec3)</code></td><td><code>Vec3</code></td><td>A point in the node&#x27;s own space, where its children sit, as a world point, as of the last transform sync.</td><td><code>node</code></td></tr>
+<tr><td><code>to_local(Vec3)</code></td><td><code>Vec3</code></td><td>A world point in the node&#x27;s own space, the `position` a child would take to sit there, as of the last transform sync. An axis a zero scale flattens is not finite.</td><td><code>node</code></td></tr>
 </tbody>
 </table>
 
@@ -2677,7 +2682,7 @@ The rows a `button` or `menu` reads: what its face holds beside its caption, and
 <tr><td><code>icon</code></td><td>string</td><td>—</td><td>The name of a glyph in the theme&#x27;s icon font, `plus`, drawn before `text`; a name the font lacks warns and draws none</td></tr>
 <tr><td><code>icon_color</code></td><td>string</td><td>—</td><td>What that glyph is tinted with, as `#rrggbb` or a name from the theme&#x27;s `[colors]`; empty takes the role&#x27;s own</td></tr>
 <tr><td><code>icon_size</code></td><td>float</td><td><code>-1.0</code></td><td>That glyph&#x27;s size in design pixels; below zero takes the caption&#x27;s</td></tr>
-<tr><td><code>image</code></td><td>string</td><td>—</td><td>The project-relative picture drawn before the caption at the icon&#x27;s size: `icon_size`, else the caption&#x27;s height; or the name `ui::picture` gave one made from bytes</td></tr>
+<tr><td><code>image</code></td><td>string</td><td>—</td><td>The project-relative picture drawn before the caption at the icon&#x27;s size: `icon_size`, else the caption&#x27;s height; or the name `image::decode` gave one made from bytes</td></tr>
 <tr><td><code>face_gap</code></td><td>float</td><td><code>-1.0</code></td><td>The space between its picture, icon and caption, in design pixels; below zero takes the theme&#x27;s own, else half the font size</td></tr>
 <tr><td><code>trailing</code></td><td>string</td><td>—</td><td>Text drawn against its far edge, dimmer than its caption: a shortcut, or a menu&#x27;s caret</td></tr>
 <tr><td><code>trailing_icon</code></td><td>string</td><td>—</td><td>The name of a glyph in the theme&#x27;s icon font drawn after `text`, at the icon&#x27;s size and in its ink: `gap` from the caption, or against the far edge where the caption starts at its start (`text_align = &quot;start&quot;`), as a picker&#x27;s `chevron-down`. It takes `trailing`&#x27;s place. On a button and a menu whose rows are nodes; a menu of `options` has none</td></tr>
@@ -2859,7 +2864,7 @@ The rows an `image` reads: its picture, the part of it drawn and how it sits in 
 <table>
 <thead><tr><th>property</th><th>type</th><th>default</th><th>description</th></tr></thead>
 <tbody>
-<tr><td><code>image</code></td><td>string</td><td>—</td><td>The project-relative picture an `image` draws, or the name `ui::picture` gave one made from bytes</td></tr>
+<tr><td><code>image</code></td><td>string</td><td>—</td><td>The project-relative picture an `image` draws, or the name `image::decode` gave one made from bytes</td></tr>
 <tr><td><code>slice</code></td><td>vec4</td><td><code>[0.0, 0.0, 0.0, 0.0]</code></td><td>Left, top, right and bottom borders of an `image` kept unstretched, in the picture&#x27;s own pixels; all zero stretches the whole picture</td></tr>
 <tr><td><code>tint</code></td><td>color</td><td><code>[1.0, 1.0, 1.0, 1.0]</code></td><td>What an `image` is multiplied by; white draws it as it is</td></tr>
 <tr><td><code>fit</code></td><td>enum</td><td>—</td><td>How an `image` sits in the box it was given: `contain` and `cover` keep its shape, `fill` stretches, `none` leaves it its own size, centred. Empty lets the picture decide the box instead One of <code></code>, <code>contain</code>, <code>cover</code>, <code>fill</code>, <code>none</code>.</td></tr>

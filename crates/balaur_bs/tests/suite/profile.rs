@@ -49,3 +49,33 @@ fn a_module_built_without_counters_reports_none() {
     assert_eq!(rt.steps(), None);
     assert!(rt.function_costs().is_empty());
 }
+
+#[test]
+fn a_profiled_module_counts_each_engine_function_it_calls() {
+    use balaur_bs::{HostApi, HostSignature, Ty};
+    let hide = HostSignature {
+        key: "node::hide".into(),
+        params: vec![Ty::Int],
+        ret: Ty::Void,
+        ..HostSignature::default()
+    };
+    let options = Options {
+        profile: true,
+        host: std::sync::Arc::new(HostApi {
+            functions: vec![hide],
+            ..HostApi::default()
+        }),
+        ..Options::default()
+    };
+    let src = "pub fn each(n: int) {\n    for i in 0..n {\n        node::hide(i);\n    }\n}\n";
+    let host = HostFns::default().engine(|_, _, _| Ok(Value::Void));
+    let mut rt = run_with(src, host, &options);
+    call(&mut rt, "each", &[Value::Int(4)]);
+    let costs = rt.function_costs();
+    assert!(
+        costs.contains(&("node::hide".to_string(), 4, 0)),
+        "{costs:?}"
+    );
+    rt.clear_profile();
+    assert!(rt.function_costs().is_empty());
+}
