@@ -328,3 +328,84 @@ fn a_button_s_icon_size_sizes_its_glyph() {
         "the unstated glyph did not take its caption's size: {sizes:?}"
     );
 }
+
+// A role's box smaller than its glyph: the glyph stands over the box's middle,
+// the box where its row put it, not grown down and right from its top left.
+#[test]
+fn a_glyph_larger_than_its_button_stands_over_its_middle() {
+    let (dir, app) = app_with_editor_fonts();
+    std::fs::create_dir_all(dir.path().join("themes")).unwrap();
+    std::fs::write(
+        dir.path().join("themes/small.toml"),
+        "type = \"widget_theme\"\n\n[fonts]\nicon = \"fonts/Phosphor.ttf\"\n\n[roles.small]\npadding_x = 0\nwidth = 16\nheight = 16\nicon_size = 24\n",
+    )
+    .unwrap();
+    let icon = "\u{e1dc}";
+    let row = add_widget(
+        &app,
+        &toml::toml! { kind = "row" theme = "themes/small.toml" x = 0.0 y = 0.0 width = 200.0 height = 40.0 widget_layout = { align_items = "center" } }
+            .into(),
+    );
+    let node = balaur::scene::spawn_node(&mut app.engine.world_mut(), "Small", row);
+    add_widget_to(
+        &app,
+        node,
+        &toml::toml! { kind = "button" text = "" role = "small" widget_button = { icon = "cursor" } }.into(),
+    );
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let out = pass(&app, &ctx, vec![]);
+    let glyph = out
+        .shapes
+        .iter()
+        .find_map(|shape| match &shape.shape {
+            egui::epaint::Shape::Text(text) if text.galley.text() == icon => {
+                Some(text.galley.rect.translate(text.pos.to_vec2()))
+            }
+            _ => None,
+        })
+        .expect("the glyph drew");
+    let button = balaur_ui::widget_rect(node).expect("it drew");
+    assert!(
+        (button.height() - 16.0).abs() < 0.5 && (button.center().y - 20.0).abs() < 0.5,
+        "the button {button:?} keeps its 16 in the middle of its 40 row"
+    );
+    assert!(
+        (glyph.center() - button.center()).length() < 0.6,
+        "the glyph {glyph:?} stands over the middle of {button:?}"
+    );
+}
+
+// A dot under a control's height: its fill is the 10 its role sets, not a
+// pill grown down to the height a control is clicked at.
+#[test]
+fn a_dot_under_a_control_s_height_keeps_its_box() {
+    let (dir, app) = app_with_editor_fonts();
+    std::fs::create_dir_all(dir.path().join("themes")).unwrap();
+    std::fs::write(
+        dir.path().join("themes/dot.toml"),
+        "type = \"widget_theme\"\n\n[roles.dot]\nfill = \"#ff0000\"\ncorner_radius = \"full\"\npadding_x = 0\nwidth = 10\nheight = 10\n",
+    )
+    .unwrap();
+    add_widget(
+        &app,
+        &toml::toml! { kind = "button" text = "" role = "dot" theme = "themes/dot.toml" x = 20.0 y = 20.0 interactive = false }
+            .into(),
+    );
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let out = pass(&app, &ctx, vec![]);
+    let red = egui::Color32::from_rgb(0xff, 0x00, 0x00);
+    let dot = out
+        .shapes
+        .iter()
+        .find_map(|s| match &s.shape {
+            egui::epaint::Shape::Rect(r) if r.fill == red => Some(r.rect),
+            _ => None,
+        })
+        .expect("the dot's fill is drawn");
+    assert!(
+        (dot.width() - 10.0).abs() < 0.5 && (dot.height() - 10.0).abs() < 0.5,
+        "the dot {dot:?} keeps its 10 by 10"
+    );
+}

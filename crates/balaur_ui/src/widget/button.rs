@@ -322,9 +322,19 @@ pub(crate) fn sensor(
     kind: egui::Role,
     label: &str,
 ) -> egui::Response {
-    let spacing = ui.spacing();
-    let mut size = min;
-    size.y = size.y.max(spacing.interact_size.y);
+    let floor = ui.spacing().interact_size.y;
+    sensor_sized(ui, vec2(min.x, min.y.max(floor)), sense, kind, label)
+}
+
+/// `sensor` exactly `size`: the box a layout settled, which no control's
+/// height floor grows past.
+fn sensor_sized(
+    ui: &mut egui::Ui,
+    size: egui::Vec2,
+    sense: egui::Sense,
+    kind: egui::Role,
+    label: &str,
+) -> egui::Response {
     let (id, rect) = ui.allocate_space(size);
     let response = ui.interact(rect, id, sense);
     if let Some(cursor) = ui.visuals().interact_cursor
@@ -335,6 +345,22 @@ pub(crate) fn sensor(
     let enabled = ui.is_enabled();
     response.widget_info(|| egui::WidgetInfo::labeled(kind, enabled, label));
     response
+}
+
+/// The box a button takes: the one the layout gave it, on each side it gave
+/// one, so a face larger than it stands over its middle rather than growing
+/// it past its row from the top left, and a dot keeps under a control's
+/// height; else what its face asks, at least that height.
+fn settled_size(ui: &egui::Ui, given: egui::Vec2, min: egui::Vec2) -> egui::Vec2 {
+    let floor = ui.spacing().interact_size.y;
+    vec2(
+        if given.x > 0.0 { given.x } else { min.x },
+        if given.y > 0.0 {
+            given.y
+        } else {
+            min.y.max(floor)
+        },
+    )
 }
 
 /// A button of one line of text, painted as egui's: the frame the pointer's
@@ -682,7 +708,8 @@ pub(crate) fn button(
     }
     let plate = Brush::of(ui).slot();
     let sense = widget.sense(sense_of(&widget.egui.sense));
-    let response = sensor(ui, min, sense, egui::Role::Button, caption);
+    let size = settled_size(ui, given, min);
+    let response = sensor_sized(ui, size, sense, egui::Role::Button, caption);
     let pointer = at.pointer(index, &response);
     let down = pointer == Pointer::Held || widget.checked;
     let style = at.dressed(
