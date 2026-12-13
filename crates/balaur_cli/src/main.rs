@@ -454,6 +454,7 @@ fn boot_own_pack(pack: Pack) -> Result<()> {
         return balaur::boot_pack(pack);
     };
     let mut app = balaur::standard_app(AppConfig::packed(pack))?;
+    without_sound_device(&app);
     app.load_project()?;
     for _ in 0..frames {
         app.tick(balaur::fixed_dt());
@@ -607,6 +608,10 @@ fn play_pack(pack: &Path, frames: Option<u64>) -> Result<()> {
     config.extensions = Some(pack.with_file_name(balaur::standalone::EXTENSIONS_DIR));
     let mut app = balaur::standard_app(config)?;
     balaur::seed_device(&app);
+    // A frame budget plays with no window, so it opens no sound device.
+    if frames.is_some() {
+        without_sound_device(&app);
+    }
     app.load_project()?;
     if let Some(frames) = frames {
         for _ in 0..frames {
