@@ -246,6 +246,8 @@ pub(crate) mod words {
 
 #[allow(dead_code, reason = "a word's only reader may sit behind a feature")]
 pub(crate) mod keys {
+    pub(crate) const EXPORT: &str = "export";
+    pub(crate) const PACK_KEY: &str = "pack_key";
     /// The manifest's `[build]` section an export stamps, and `engine::build`.
     pub(crate) const BUILD: &str = "build";
     /// `fs.write`'s option for a cache's file, written unsynced.

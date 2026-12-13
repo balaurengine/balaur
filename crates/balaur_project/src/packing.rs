@@ -126,7 +126,7 @@ pub fn build_with(
         None => balaur_core::ignore::from_manifest(&pack.manifest),
     };
     let (fs, mut files, shipped) = gathered(fs, project_root, &pack.manifest, &ignored)?;
-    files.retain(|rel| !editors(rel));
+    exclude_private_files(&*fs, project_root, &pack.manifest, &mut files, editors)?;
     let nested = nested_roots(&files);
     let chosen = variants.map(|variants| chosen_scripts(&files, &nested, compiler, variants));
     // Every script is compiled before the build fails, so one export
@@ -209,6 +209,9 @@ pub fn build_with(
             }
             _ => {}
         }
+    }
+    if !keep_sources {
+        strip_pack_comments(&mut pack);
     }
     every_one_compiled(&failed)?;
     every_import_ships(&pack, &used, &ignored)?;
@@ -811,6 +814,56 @@ fn descriptor_values(line: &str, name: &str) -> Vec<String> {
         }
     }
     out
+}
+
+fn exclude_private_files(
+    fs: &dyn balaur_core::files::FileBackend,
+    project_root: &Path,
+    manifest: &str,
+    files: &mut Vec<String>,
+    editors: &dyn Fn(&str) -> bool,
+) -> Result<()> {
+    let table = toml::from_str(manifest)?;
+    let keys: Vec<_> = balaur_core::pack::seal::key_paths(&table)
+        .into_iter()
+        .map(|path| project_root.join(path))
+        .filter(|path| fs.exists(path))
+        .map(|path| fs.canonicalize(&path))
+        .collect();
+    files.retain(|rel| {
+        !editors(rel)
+            && (keys.is_empty() || !keys.contains(&fs.canonicalize(&project_root.join(rel))))
+    });
+    Ok(())
+}
+
+fn strip_pack_comments(pack: &mut Pack) {
+    strip_comments(&mut pack.manifest);
+    for (path, text) in &mut pack.scenes {
+        if Path::new(path)
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case(words::TOML))
+        {
+            strip_comments(text);
+        }
+    }
+}
+
+fn strip_comments(text: &mut String) {
+    if !text.contains('#') {
+        return;
+    }
+    let tokens = toml_parser::Source::new(text);
+    let mut out = String::with_capacity(text.len());
+    let mut start = 0;
+    for token in tokens.lex() {
+        if token.kind() == toml_parser::lexer::TokenKind::Comment {
+            out.push_str(&text[start..token.span().start()]);
+            start = token.span().end();
+        }
+    }
+    out.push_str(&text[start..]);
+    *text = out;
 }
 
 /// One file's text, wherever the backend keeps it.

@@ -4,6 +4,14 @@
 pub(crate) mod words {
     pub(crate) const EXE: &str = "exe";
 
+    pub(crate) mod cloud {
+        pub(crate) const OFF: &str = "off";
+        pub(crate) const APK: &str = "apk";
+        pub(crate) const AAB: &str = "aab";
+        pub(crate) const IPA: &str = "ipa";
+        pub(crate) const PREPARE: &str = "prepare";
+    }
+
     pub(crate) mod artifacts {
         pub(crate) const BUNDLE: &str = "bundle";
         pub(crate) const DYLIB: &str = "dylib";

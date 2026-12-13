@@ -42,16 +42,20 @@ pub async fn start(canvas_id: String, pack_url: String) -> Result<(), JsValue> {
         .await?;
     fs.install();
     balaur::files::set_default(fs);
-    let pack = balaur::Pack::decode(&bytes).map_err(err)?;
-    drop(bytes);
+    let source: balaur::PackBytes = std::sync::Arc::new(bytes);
+    let pack = balaur::Pack::decode_in_place(&source).map_err(err)?;
     // The rest of a pack in pieces arrives while the game runs.
     if let Some(tail) = balaur::pack_tail::Tail::of(&pack) {
+        let expected = pack
+            .assets
+            .get(balaur::pack_tail::SEALED_TAIL_HASH)
+            .cloned();
         let url = beside(&fetched_from, &tail.file);
         wasm_bindgen_futures::spawn_local(async move {
             let fetched = fetch_bytes(&url).await.map_err(|e| format!("{e:?}"));
-            match fetched
-                .and_then(|bytes| balaur::Pack::decode(&bytes).map_err(|e| format!("{e:#}")))
-            {
+            match fetched.and_then(|bytes| {
+                balaur::pack_tail::decode(&bytes, expected.as_deref()).map_err(|e| format!("{e:#}"))
+            }) {
                 Ok(tail) => balaur::pack_tail::deliver(tail),
                 Err(why) => tracing::error!("fetching the pack's tail {url}: {why}"),
             }

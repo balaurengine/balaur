@@ -151,3 +151,120 @@ scale = [2.0, 2.0, 2.0]
          itself was barely exercised"
     );
 }
+
+#[test]
+fn sealed_packs_reproduce_and_hide_the_index_and_assets() {
+    let pack = a_pack();
+    let key = [39; 64];
+    let bytes = pack.encode_sealed(&key).unwrap();
+    assert_eq!(bytes, pack.encode_sealed(&key).unwrap());
+    for secret in [
+        b"art/a.png".as_slice(),
+        b"main.toml",
+        b"robust",
+        &[0x89, b'P', b'N', b'G'],
+        &key,
+    ] {
+        assert!(!bytes.windows(secret.len()).any(|w| w == secret));
+    }
+    let decoded = Pack::decode_sealed(&bytes, &key).unwrap();
+    assert_eq!(decoded.encode(), pack.encode());
+    assert!(Pack::decode_sealed(&bytes, &[38; 64]).is_err());
+    let mut corrupt = bytes.clone();
+    corrupt[10] ^= 1;
+    assert!(Pack::decode_sealed(&corrupt, &key).is_err());
+    let mut corrupt = bytes;
+    *corrupt.last_mut().unwrap() ^= 1;
+    let source: balaur_core::PackBytes = std::sync::Arc::new(corrupt);
+    let mut decoded = Pack::decode_sealed_in_place(&source, &key).unwrap();
+    assert!(
+        decoded.take_files()["art/a.png"]
+            .verified("art/a.png")
+            .is_err()
+    );
+}
+
+#[test]
+fn streamed_sealing_verifies_every_body_before_publication() {
+    let mut pack = a_pack();
+    pack.assets.insert("empty".into(), Vec::new());
+    pack.assets.insert("last".into(), vec![91; 65536]);
+    let key = [27; 64];
+    let source: balaur_core::PackBytes = std::sync::Arc::new(pack.encode());
+    let mapped = Pack::decode_in_place(&source).unwrap();
+    let mut out = std::io::Cursor::new(Vec::new());
+    mapped.write_sealed(&key, &mut out).unwrap();
+    assert_eq!(out.position(), out.get_ref().len() as u64);
+    let mut bytes = out.into_inner();
+    assert_eq!(
+        Pack::decode_sealed(&bytes, &key).unwrap().encode(),
+        pack.encode()
+    );
+    let valid: balaur_core::PackBytes = std::sync::Arc::new(bytes.clone());
+    Pack::verify_sealed(&valid, &key).unwrap();
+    *bytes.last_mut().unwrap() ^= 1;
+    let bad: balaur_core::PackBytes = std::sync::Arc::new(bytes);
+    assert!(Pack::verify_sealed(&bad, &key).is_err());
+}
+
+#[test]
+fn sealed_index_rejects_an_older_revision_of_the_same_asset() {
+    let mut pack = a_pack();
+    let key = [39; 64];
+    let first = pack.encode_sealed(&key).unwrap();
+    pack.assets.get_mut("art/a.png").unwrap()[0] ^= 1;
+    let mut next = pack.encode_sealed(&key).unwrap();
+    let at = next.len() - 20;
+    next[at..].copy_from_slice(&first[at..]);
+    assert!(Pack::decode_sealed(&next, &key).is_err());
+}
+
+#[test]
+fn sealed_cipher_matches_the_rfc_5297_deterministic_vector() {
+    use aes_siv::{KeyInit, siv::Aes128Siv};
+    fn hex(input: &str) -> Vec<u8> {
+        (0..input.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&input[i..i + 2], 16).unwrap())
+            .collect()
+    }
+    let key = hex("fffefdfcfbfaf9f8f7f6f5f4f3f2f1f0f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff");
+    let cipher = Aes128Siv::new_from_slice(&key)
+        .unwrap()
+        .encrypt(
+            [hex("101112131415161718191a1b1c1d1e1f2021222324252627")],
+            &hex("112233445566778899aabbccddee"),
+        )
+        .unwrap();
+    assert_eq!(
+        cipher,
+        hex("85632d07c6e8f37f950acd320a2ecc9340c02b9690c4dc04daef7f6afe5c")
+    );
+}
+
+#[test]
+fn sealed_assets_keep_their_bytes_across_exports_until_they_change_path_or_content() {
+    let mut pack = a_pack();
+    let key = [39; 64];
+    pack.assets.insert("art/b.png".into(), vec![7; 5]);
+    let first = pack.encode_sealed(&key).unwrap();
+    pack.assets.get_mut("art/a.png").unwrap()[0] ^= 1;
+    let revised = pack.encode_sealed(&key).unwrap();
+    let body = |bytes: Vec<u8>, path: &str| {
+        let source: balaur_core::PackBytes = std::sync::Arc::new(bytes);
+        let pack = Pack::decode_sealed_in_place(&source, &key).unwrap();
+        pack.mapped[path].bytes().to_vec()
+    };
+    assert_ne!(
+        body(first.clone(), "art/a.png"),
+        body(revised.clone(), "art/a.png")
+    );
+    let unchanged = body(first, "art/b.png");
+    assert_eq!(unchanged, body(revised, "art/b.png"));
+    let asset = pack.assets.remove("art/b.png").unwrap();
+    pack.assets.insert("art/c.png".into(), asset);
+    assert_ne!(
+        unchanged,
+        body(pack.encode_sealed(&key).unwrap(), "art/c.png")
+    );
+}

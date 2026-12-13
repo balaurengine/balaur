@@ -158,11 +158,15 @@ impl Icons {
     /// the taskbar read it. Written before the pack is fused and the file is
     /// signed, since both come after the image this rewrites.
     pub(crate) fn exe_with_icon(&self, runtime: &[u8]) -> Result<Vec<u8>> {
+        Self::apply_icon(runtime, self.ico())
+    }
+
+    pub(crate) fn apply_icon(runtime: &[u8], ico: Vec<u8>) -> Result<Vec<u8>> {
         let mut image =
             editpe::Image::parse(runtime).context("reading the runtime as a PE image")?;
         let mut resources = image.resource_directory().cloned().unwrap_or_default();
         resources
-            .set_main_icon(self.ico())
+            .set_main_icon(ico)
             .context("writing the icon into the runtime's resources")?;
         image
             .set_resource_directory(resources)

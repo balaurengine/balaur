@@ -3,5 +3,6 @@
 #[allow(dead_code, reason = "a word's only reader may sit behind a feature")]
 pub(crate) mod words {
     pub(crate) const FNT: &str = "fnt";
+    pub(crate) const TOML: &str = "toml";
     pub(crate) const WESL: &str = "wesl";
 }

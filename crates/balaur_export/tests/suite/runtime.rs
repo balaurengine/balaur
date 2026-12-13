@@ -163,3 +163,67 @@ fn a_game_goes_on_the_smallest_runtime_it_fits() {
     let named = project("[export]\nruntime = \"full\"\n");
     assert_eq!(runtime(&named), "web", "a project may still name one");
 }
+
+#[test]
+fn sealed_export_generates_one_key_and_requires_its_template() {
+    let dir = project("[export]\nseal = true\npack_key = 'private.bin'\n");
+    let output = dir.path().join("game.bpak");
+    let opts = Options {
+        path: dir.path().into(),
+        output: Some(output.clone()),
+        ..Options::default()
+    };
+    balaur_export::export(&opts).unwrap();
+    let first = std::fs::read(&output).unwrap();
+    let key_text = std::fs::read_to_string(dir.path().join("private.bin")).unwrap();
+    let key = balaur::pack::seal::parse_key(&key_text).unwrap();
+    let pack = balaur::Pack::decode_sealed(&first, &key).unwrap();
+    assert!(!pack.assets.contains_key("private.bin"));
+    assert!(
+        std::fs::read_to_string(dir.path().join(".gitignore"))
+            .unwrap()
+            .lines()
+            .any(|line| line == "/private.bin")
+    );
+    balaur_export::export(&opts).unwrap();
+    assert_eq!(std::fs::read(&output).unwrap(), first);
+    install(dir.path(), "balaur-runtime-linux-x64");
+    let error = export_for(dir.path(), "linux-x64").unwrap_err();
+    assert!(
+        error.to_string().contains("no matching project pack key"),
+        "{error:#}"
+    );
+    assert!(!dir.path().join("game").exists());
+}
+
+#[test]
+fn a_sealed_web_head_rejects_a_tail_from_an_older_export() {
+    fn build(key: &balaur::pack::seal::Key, asset: u8) -> (Vec<u8>, Vec<u8>) {
+        let mut pack = balaur::Pack::default();
+        pack.scenes.insert(
+            "levels/two.toml".into(),
+            "[[nodes]]\nid = 'far'\ntexture = 'art/spare.png'\n".into(),
+        );
+        pack.assets.insert("art/spare.png".into(), vec![asset]);
+        let (head, tail) =
+            balaur_export::seal::web_pieces(&mut pack, &["levels/*".into()], Some(key)).unwrap();
+        (head, tail.unwrap())
+    }
+
+    let key = [39; 64];
+    let (_, old_tail) = build(&key, 1);
+    let (head, tail) = build(&key, 2);
+    let head = balaur::Pack::decode_sealed(&head, &key).unwrap();
+    let expected = &head.assets[balaur::pack_tail::SEALED_TAIL_HASH];
+    assert_eq!(expected, balaur::pack::content_hash(&tail).as_bytes());
+    assert_eq!(
+        balaur::Pack::decode_sealed(&tail, &key).unwrap().assets["art/spare.png"],
+        [2]
+    );
+    assert!(
+        balaur::pack_tail::decode(&old_tail, Some(expected))
+            .unwrap_err()
+            .to_string()
+            .contains("does not match head")
+    );
+}

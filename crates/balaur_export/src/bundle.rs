@@ -17,6 +17,8 @@ use crate::vocabulary::{keys, words};
 
 /// Where a Mac bundle carries its provisioning profile, under `Contents`.
 pub(crate) const EMBEDDED_MAC_PROFILE: &str = "embedded.provisionprofile";
+pub(crate) const WEB_MODULE: &str = "balaur_bg.wasm";
+
 /// Where an iOS bundle carries its own, at its top.
 pub(crate) const EMBEDDED_IOS_PROFILE: &str = "embedded.mobileprovision";
 
@@ -78,6 +80,13 @@ const WEB_SHELL: &str = include_str!("web/index.html");
 /// If a file there, or the splash, cannot be read.
 pub(crate) fn web_files(project: &Path, manifest: &toml::Table) -> Result<Vec<(PathBuf, Vec<u8>)>> {
     let fs = balaur::files::default_backend();
+    let original = crate::config::manifest_text(project).unwrap_or_default();
+    let mut keys = balaur::pack::seal::key_paths(&toml::from_str(&original)?);
+    keys.extend(balaur::pack::seal::key_paths(manifest));
+    let excluded: Vec<_> = keys
+        .iter()
+        .map(|p| fs.canonicalize(&project.join(p)))
+        .collect();
     let root = project.join(words::targets::WEB);
     let mut found = Vec::new();
     let mut dirs = vec![root.clone()];
@@ -92,7 +101,7 @@ pub(crate) fn web_files(project: &Path, manifest: &toml::Table) -> Result<Vec<(P
                 continue;
             }
             let rel = path.strip_prefix(&root).unwrap_or(&path).to_path_buf();
-            if rel == Path::new("index.html") {
+            if rel == Path::new("index.html") || excluded.contains(&fs.canonicalize(&path)) {
                 continue;
             }
             found.push((rel, fs.read(&path)?));
@@ -104,6 +113,10 @@ pub(crate) fn web_files(project: &Path, manifest: &toml::Table) -> Result<Vec<(P
         .and_then(toml::Value::as_str)
         .filter(|path| !path.trim().is_empty())
     {
+        anyhow::ensure!(
+            !excluded.contains(&fs.canonicalize(&project.join(splash))),
+            "splash names a pack key"
+        );
         let mut beside = PathBuf::from(crate::launch::SPLASH);
         if let Some(ext) = Path::new(splash).extension() {
             beside.set_extension(ext);
@@ -129,6 +142,14 @@ pub fn web_shell(project: &Path) -> Result<String> {
     let fs = balaur::files::default_backend();
     let own = project.join(words::targets::WEB).join("index.html");
     if fs.exists(&own) && !fs.is_dir(&own) {
+        let manifest = crate::config::manifest_text(project).unwrap_or_default();
+        let own_path = fs.canonicalize(&own);
+        anyhow::ensure!(
+            !balaur::pack::seal::key_paths(&toml::from_str(&manifest)?)
+                .iter()
+                .any(|key| fs.canonicalize(&project.join(key)) == own_path),
+            "web shell names a pack key"
+        );
         let bytes = fs.read(&own)?;
         return String::from_utf8(bytes).with_context(|| format!("{} is not text", own.display()));
     }
@@ -226,6 +247,16 @@ pub(crate) fn export_bundle(
     if kind == Bundle::Web {
         let page = crate::icon::web_page(shell, name, balaur::standalone::BUNDLED_PACK, icons);
         for (file, bytes) in web_assets {
+            if [
+                balaur::standalone::BUNDLED_PACK,
+                balaur::standalone::BUNDLED_TAIL,
+                WEB_MODULE,
+            ]
+            .iter()
+            .any(|reserved| file == Path::new(reserved))
+            {
+                continue;
+            }
             let path = output.join(file);
             if let Some(dir) = path.parent() {
                 std::fs::create_dir_all(dir)?;
@@ -474,6 +505,7 @@ pub(crate) fn export_macos_app(
         "exported {} ({} signature)",
         app.display(),
         match sign {
+            _ if crate::seal::preparing() => "pending",
             Some(identity) => identity,
             None if cfg!(target_os = "macos") => "ad-hoc",
             None => "no",
@@ -518,6 +550,9 @@ fn sign_mac_app(
     // Beside the bundle whatever signs it here: a signer that applies the
     // identity later reads the capabilities from it.
     let entitlements = apple.write_entitlements(app, name, Platform::Macos, build, jit, steam)?;
+    if crate::seal::preparing() {
+        return Ok(());
+    }
     let restricted = apple.restricted(Platform::Macos);
     let ad_hoc = sign.is_none() && !restricted.is_empty() && cfg!(target_os = "macos");
     if ad_hoc {

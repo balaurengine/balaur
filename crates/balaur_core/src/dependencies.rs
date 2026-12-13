@@ -403,7 +403,7 @@ pub fn install(eng: &Engine, game: &Path) {
                 .and_then(toml::Value::as_table)
                 .cloned()
                 .unwrap_or_default(),
-            include: strings_at(&table, "export", "include"),
+            include: strings_at(&table, keys::EXPORT, "include"),
             license: table
                 .get(keys::APPLICATION)
                 .and_then(|app| app.get(LICENSE))

@@ -829,9 +829,11 @@ impl BsHost {
     /// # Errors
     /// The project's unit does not compile.
     pub fn pack_units(&self, pack: &mut Pack) -> Result<()> {
-        let project = self.project_unit()?;
+        let mut project = self.project_unit()?;
+        units::strip_for_pack(&mut project);
         for bytes in pack.scripts.values_mut() {
-            if let Some(unit) = Compiled::from_bytes(bytes) {
+            if let Some(mut unit) = Compiled::from_bytes(bytes) {
+                units::strip_for_pack(&mut unit);
                 *bytes = unit.to_bytes_over(Some(&project));
             }
         }

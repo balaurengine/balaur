@@ -34,7 +34,10 @@ pub async fn start_manager(canvas_id: String, editor_pack_url: String) -> Result
     // The screen writes nothing that outlives the tab, so the editor's own
     // root is memory rather than a store: what it edits comes later.
     let fs = balaur::files::MemoryFs::new();
-    fs.seed(Path::new(EDITOR_ROOT), editor_pack.entries());
+    fs.seed(
+        Path::new(EDITOR_ROOT),
+        editor_pack.try_entries().map_err(err)?,
+    );
     balaur::files::set_default(std::rc::Rc::new(fs));
     crate::project_web::set_kept(&crate::web_store::list().await?);
     balaur::boot_editor_on_canvas(
@@ -100,9 +103,12 @@ pub async fn open_project(
                 .as_deref()
                 .unwrap_or(&project_id),
         );
-        fs.seed_at(Path::new(PROJECT_ROOT), seed.entries());
+        fs.seed_at(Path::new(PROJECT_ROOT), seed.try_entries().map_err(err)?);
     }
-    fs.seed_at(Path::new(EDITOR_ROOT), editor_pack.entries());
+    fs.seed_at(
+        Path::new(EDITOR_ROOT),
+        editor_pack.try_entries().map_err(err)?,
+    );
     fs.arrive(EARLY.with(|early| std::mem::take(&mut *early.borrow_mut())));
     balaur::files::set_default(fs);
     // What the start screen lists, read here because the store is
@@ -310,7 +316,8 @@ pub async fn import_project_pack(
 ) -> Result<(), JsValue> {
     let pack = balaur::Pack::decode(&fetch_bytes(&pack_url).await?).map_err(err)?;
     let entries = pack
-        .entries()
+        .try_entries()
+        .map_err(err)?
         .into_iter()
         .map(|(path, bytes)| (path, js_sys::Uint8Array::from(bytes.as_slice())));
     crate::web_store::import(&project_id, &name, entries).await

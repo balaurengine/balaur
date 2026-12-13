@@ -80,7 +80,7 @@ pub fn declared_in(doc: &toml::value::Table) -> Vec<String> {
     let mut found: Vec<String> = Vec::new();
     let mut take = |table: &toml::value::Table| {
         let names = table
-            .get("export")
+            .get(crate::vocabulary::keys::EXPORT)
             .and_then(|export| export.get(keys::TAGS))
             .and_then(toml::Value::as_array);
         for name in names.into_iter().flatten().filter_map(toml::Value::as_str) {
