@@ -52,6 +52,23 @@ pub enum WindowMode {
 }
 
 impl WindowMode {
+    pub const ALL: [Self; 4] = [
+        Self::Windowed,
+        Self::Maximized,
+        Self::Fullscreen,
+        Self::Exclusive,
+    ];
+
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Windowed => words::window_modes::WINDOWED,
+            Self::Maximized => words::window_modes::MAXIMIZED,
+            Self::Fullscreen => words::window_modes::FULLSCREEN,
+            Self::Exclusive => words::window_modes::EXCLUSIVE,
+        }
+    }
+
     #[must_use]
     pub fn parse(name: &str) -> Option<Self> {
         match name {

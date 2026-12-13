@@ -696,7 +696,7 @@ fn a_recorded_reply_reaches_the_request_that_asked_for_it() {
     );
 }
 
-// The clock is the recording's: a script branching on `engine::tick()` reads a tick a recorded
+// The clock is the recording's: a script branching on `time::tick()` reads a tick a recorded
 // frame ran at.
 #[test]
 fn frames_held_between_begin_and_play_do_not_move_the_replayed_tick() {

@@ -394,7 +394,7 @@ pub(crate) fn register_window_module(reg: &mut Registry<'_>) -> anyhow::Result<(
 fn install_window_api(m: &mut Module<Engine>) {
     m.describe(&[
         (SET_APP_ICON, &[], "(path: string, opts: AppIconOptions?)", "Set the application icon, the dock or taskbar one, from a PNG or an SVG in the project. `opts.plate` colours the disc a macOS dock icon sits on, white by default. Replaces `[application] icon` for the run."),
-        (SET_WINDOW_MODE, &[], "(mode: string)", "`windowed`, `maximized`, `fullscreen` (borderless) or `exclusive` (the monitor's largest video mode): the same choice as `[window] mode`."),
+        (SET_WINDOW_MODE, &[], "(mode: string)", "A `window::MODE_*` constant: `MODE_WINDOWED`, `MODE_MAXIMIZED`, `MODE_FULLSCREEN` (borderless) or `MODE_EXCLUSIVE` (the monitor's largest video mode): the same choice as `[window] mode`."),
         (SET_CURSOR_GRAB, &[], "", "Confine the cursor to the window, for FPS-style mouse look."),
         (SET_CURSOR_HIDDEN, &[], "", "Hide or show the mouse cursor over the window."),
         (SET_KEEP_AWAKE, &[], "(on: bool)", "Keep the display from dimming or sleeping while the game runs, or let it again: a page's screen wake lock, iOS's idle timer, Android's `FLAG_KEEP_SCREEN_ON`, a Mac's display-sleep activity, Windows' `ES_DISPLAY_REQUIRED`, and on Linux the desktop's `org.freedesktop.ScreenSaver` or the XDG portal's `Inhibit`."),
@@ -443,9 +443,15 @@ fn install_window_api(m: &mut Module<Engine>) {
     .effect(Effect::External);
     // No readers by design (N8): `WindowConfig` already holds what a backend
     // last applied.
+    for mode in balaur_core::project::WindowMode::ALL {
+        m.constant(
+            &format!("MODE_{}", mode.name().to_ascii_uppercase()),
+            Value::Str(mode.name().into()),
+        );
+    }
     m.function(SET_WINDOW_MODE, |eng: &Engine, mode: &str| {
         let Some(mode) = balaur_core::project::WindowMode::parse(mode) else {
-            anyhow::bail!("no window mode '{mode}': windowed, maximized, fullscreen or exclusive");
+            anyhow::bail!("no window mode '{mode}': a window::MODE_* constant");
         };
         let config = eng.resource::<WindowConfig>();
         let mut config = config.borrow_mut();

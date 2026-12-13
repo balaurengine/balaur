@@ -93,10 +93,8 @@ fn a_node_held_in_an_any_survives_a_reload_in_a_map_a_list_and_a_nested_map() {
     )
     .unwrap();
     std::fs::write(dir.path().join("scripts/holder.bs"), HOLDER).unwrap();
-    let mut config = balaur::AppConfig::dev(dir.path().to_string_lossy().as_ref());
-    config.watch = false;
-    let mut app = balaur::standard_app(config).unwrap();
-    app.load_project().unwrap();
+    // Run as the editor, whose scripts may call `engine::reload_scripts`.
+    let mut app = super::tool_modules::booted(dir.path());
     let host = app.engine.script_host().unwrap();
     let holder = {
         let world = app.engine.world();

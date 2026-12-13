@@ -138,6 +138,29 @@ impl Scenario {{
     run_until(&source, &["put-bytes 200 image/jpeg 00ff804a"]);
 }
 
+#[test]
+fn a_json_value_goes_out_labelled_and_a_json_reply_comes_back_parsed() {
+    let labelled = echo_body_bytes();
+    let echoed = echo_body();
+    let source = format!(
+        r#"
+pub class Scenario {{ node: Node }}
+impl Scenario {{
+    pub async fn init() {{
+        let sent = await task::wait(http::request("{labelled}", http::RequestOptions {{ method: "POST", json: {{ "n": 3 }} }}));
+        let label = sent["body"].as_str().split(" ")[0];
+        let back = await task::wait(http::request("{echoed}", http::RequestOptions {{ method: "POST", json: {{ "name": "café", "n": 3 }}, parse_json: true }}));
+        let name = back["json"]["name"];
+        let n = back["json"]["n"];
+        let body = back["body"] == nil;
+        log::info("json {{label}} {{name}} {{n}} {{body}}");
+    }}
+}}
+"#
+    );
+    run_until(&source, &["json application/json café 3 true"]);
+}
+
 // The count is read in the call that starts a request: its answer lands at
 // a later frame's pump, so 1 holds whenever the server answers.
 #[test]

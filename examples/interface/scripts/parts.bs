@@ -1,10 +1,11 @@
-// A thousand words in a scroll whose rows are a scene part: only the rows in
-// view and a few past them are built, and each is told its word by `show`.
+// A hundred words in a scroll, each row an instance of one scene part that
+// `scene::repeat` keeps, told its word as it is built.
 
-const WORD: str = "word";
-const GLOSS: str = "gloss";
-const COUNT: int = 1000;
-const WORDS: str = "Sheet/Words";
+use word_row;
+
+const COUNT: int = 100;
+const LIST: str = "Sheet/Words/List";
+const ROW_SCENE: str = "scenes/word_row.toml";
 
 pub class Parts {
     node: Node,
@@ -12,15 +13,21 @@ pub class Parts {
 
 impl Parts {
     pub fn init() {
-        let items: [any] = [];
+        let items: [scene::RepeatItem] = [];
         for n in 0..COUNT {
+            items.push(scene::RepeatItem { key: "word{n}", scene: ROW_SCENE });
+        }
+        let rows = scene::repeat(self.node.get_node(LIST), items);
+        for n in 0..rows.len() {
             let lines = n % 3 + 1;
             let gloss = "";
             for line in 0..lines {
                 gloss = "{gloss}the meaning of word {n}, line {line + 1}. ";
             }
-            items.push({ WORD: "word {n}", GLOSS: gloss });
+            let row: word_row::WordRow? = rows[n].script;
+            if row != nil {
+                row.unwrap().show("word {n}", gloss);
+            }
         }
-        ui::set_rows(self.node.get_node(WORDS), items);
     }
 }

@@ -58,8 +58,8 @@ impl Scenario {{
         client::configure("{url}", "sdk_probe");
         let login = await client::login_device("{device}");
         while login["error"].as_str().contains("(429)") {{
-            let until = engine::unix_time() + 15.0;
-            while engine::unix_time() < until {{
+            let until = time::unix_time() + 15.0;
+            while time::unix_time() < until {{
                 await task::frames(1);
             }}
             login = await client::login_device("{device}");

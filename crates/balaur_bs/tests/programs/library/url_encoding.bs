@@ -1,0 +1,18 @@
+// RFC 3986's percent-encoding: a letter, a digit and `-._~` kept, every other
+// byte `%XX` in upper case, and the way back.
+
+pub fn encoded(text: str) -> str { encoding::url(text) }
+pub fn decoded(text: str) -> str { encoding::from_url(text).or("nil") }
+pub fn round_trip(text: str) -> bool { encoding::from_url(encoding::url(text)).or("") == text }
+
+// expect: encoded("") == ""
+// expect: encoded("abc-XYZ_0.9~") == "abc-XYZ_0.9~"
+// expect: encoded("a b&c=d/e?f#g+h%") == "a%20b%26c%3Dd%2Fe%3Ff%23g%2Bh%25"
+// expect: encoded("ă") == "%C4%83"
+// expect: decoded("a%20b%2fc+d") == "a b/c+d"
+// expect: decoded("%C4%83") == "ă"
+// expect: decoded("%4") == "nil"
+// expect: decoded("%zz") == "nil"
+// expect: decoded("%FF") == "nil"
+// expect: round_trip("café & crème/brûlée?") == true
+// live: 0

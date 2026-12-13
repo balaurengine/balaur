@@ -48,6 +48,7 @@ pub mod layers;
 pub mod logbuf;
 pub mod math_api;
 pub mod messages;
+pub mod network;
 pub mod node_api;
 pub mod node_meta;
 mod outside;

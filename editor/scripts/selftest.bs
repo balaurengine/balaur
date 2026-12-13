@@ -255,7 +255,7 @@ pub fn picture(state: &mut editor::State) {
     if path == nil {
         return;
     }
-    state.picture_check = PictureCheck { path: path.unwrap(), until: engine::unix_time() + 60.0 };
+    state.picture_check = PictureCheck { path: path.unwrap(), until: time::unix_time() + 60.0 };
     stepping(state, "picture_check");
 }
 
@@ -269,7 +269,7 @@ fn picture_check_step(state: &mut editor::State) {
         check(true, "the picture is written ({util::last_segment(waiting.path)})");
         fs::remove(waiting.path);
         state.picture_check = nil;
-    } else if engine::unix_time() > waiting.until {
+    } else if time::unix_time() > waiting.until {
         check(false, "the picture is written within a minute ({waiting.path})");
         state.picture_check = nil;
     }

@@ -554,7 +554,8 @@ pub struct PlatformState {
     /// The sign-in page asked for last, and the `kind` it answered: empty
     /// while it has not.
     page: Option<(u64, String)>,
-    /// Whether the device has a network, as the OS last said ([`network`]).
+    /// Whether the device has a network, as the OS last said ([`network`]);
+    /// a hold answers in its place.
     network: Option<bool>,
     /// The Backs no script took, handed to the system ([`hand_back`]).
     backs: u64,
@@ -858,11 +859,13 @@ fn pump_platform_system(eng: &Engine, _: f32) {
                     if answer.get(KIND).and_then(serde_json::Value::as_str)
                         == Some(network::NETWORK) =>
                 {
-                    if let Some(online) = network::heard(eng, answer)
+                    if let Some(online) = network::heard(answer)
                         && state.network != Some(online)
                     {
                         state.network = Some(online);
-                        network = Some(online);
+                        if balaur_core::network::held(eng).is_none() {
+                            network = Some(online);
+                        }
                     }
                     continue;
                 }
@@ -988,11 +991,6 @@ impl balaur_plugin::Plugin for PlatformPlugin {
         let stand_ins = StandIns::from_env()?;
         stand_ins::hold(reg.engine(), &stand_ins)?;
         reg.insert_resource(stand_ins);
-        let named = network::stand_in_at_boot(reg.engine());
-        reg.engine()
-            .resource::<PlatformState>()
-            .borrow_mut()
-            .network = named;
         balaur_core::events::declare(
             reg.engine(),
             &[

@@ -184,7 +184,7 @@ pub struct WidgetFields {
     /// A glyph after a button's caption, in its icon's ink: a picker's chevron.
     pub trailing_icon: SmolStr,
     /// A role the button's trailing glyph and text wear together as a chip:
-    /// a price in coins on a Start button.
+    /// a count on a Buy button.
     pub trailing_role: SmolStr,
     /// A chord that clicks this widget from anywhere, as `cmd+shift+KeyS`.
     pub shortcut: SmolStr,

@@ -361,7 +361,7 @@ impl Engine {
     /// reports the tick and time the recording did.
     ///
     /// The counters keep running across an editor's play sessions; a script
-    /// that branches on `engine::tick()` would otherwise see different
+    /// that branches on `time::tick()` would otherwise see different
     /// numbers on the replay than it saw when the session was recorded.
     pub fn set_clock(&self, tick: u64, time: f64) {
         self.inner.tick.set(tick);

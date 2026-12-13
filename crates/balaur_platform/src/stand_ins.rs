@@ -20,8 +20,8 @@
 //! the store `platform.backend()` names, so a test plays a store's build;
 //! `"engine.prefers_reduced_motion": "reduce"` (or `"no-preference"`, CSS's
 //! two words) is the system's reduce-motion setting, whatever the machine
-//! says; `"engine.time_zone": "Europe/Madrid"` is the time zone
-//! `engine::time_zone()` answers; `"secrets.backend": "file"` keeps
+//! says; `"time.time_zone": "Europe/Madrid"` is the time zone
+//! `time::time_zone()` answers; `"secrets.backend": "file"` keeps
 //! `secrets.*` in a file under the user directory rather than the OS's
 //! keychain.
 //!
@@ -99,6 +99,8 @@ const NO_PREFERENCE: &str = "no-preference";
 /// The module the reduce-motion and time zone calls are in, which their
 /// stand-ins are keyed by.
 const ENGINE: &str = "engine";
+/// The module the clock's stand-ins are keyed by.
+const TIME: &str = "time";
 
 /// What `stand_ins` holds the device to, if they name any of it: the
 /// reduce-motion setting.
@@ -128,11 +130,11 @@ fn held_device(stand_ins: &StandIns) -> Result<Option<balaur_core::facts::Device
 /// # Errors
 /// For a zone that is no name.
 fn held_time_zone(stand_ins: &StandIns) -> Result<Option<String>> {
-    match stand_ins.answer(ENGINE, balaur_core::facts::TIME_ZONE) {
+    match stand_ins.answer(TIME, balaur_core::facts::TIME_ZONE) {
         None | Some(None) => Ok(None),
         Some(Some(serde_json::Value::String(zone))) if !zone.is_empty() => Ok(Some(zone)),
         Some(Some(other)) => Err(anyhow!(
-            "engine.time_zone names a zone, as \"Europe/Madrid\", got {other}"
+            "time.time_zone names a zone, as \"Europe/Madrid\", got {other}"
         )),
     }
 }
@@ -168,9 +170,5 @@ pub fn set_stand_ins(eng: &Engine, stand_ins: StandIns) -> Result<()> {
         .ok_or_else(|| anyhow!("the platform plugin has to be loaded first"))?;
     hold(eng, &stand_ins)?;
     *held.borrow_mut() = stand_ins;
-    let named = crate::network::stand_in_at_boot(eng);
-    if let Some(state) = eng.try_resource::<crate::PlatformState>() {
-        state.borrow_mut().network = named;
-    }
     Ok(())
 }

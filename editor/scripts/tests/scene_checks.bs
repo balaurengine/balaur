@@ -41,7 +41,7 @@ pub fn autosaving(state: &mut editor::State) {
     selection::only(state, row);
     let was = selftest::name_at(state, row);
     sceneedit::rename_selected(state, "Autosaved");
-    let now = engine::unix_time();
+    let now = time::unix_time();
     selftest::check(history::dirty(state), "a rename leaves the scene to write");
     selftest::check(!autosave::write_settled(state, now), "and nothing is written while the edits may go on");
     // The write is one frame asked for at its moment, not a frame a frame.
@@ -53,15 +53,15 @@ pub fn autosaving(state: &mut editor::State) {
     selftest::check(!history::dirty(state), "leaving nothing to save");
     selftest::check(fs::read(state.scene_path).or("").contains("Autosaved"), "and the file holds the edit");
     sceneedit::rename_selected(state, was);
-    autosave::write_settled(state, engine::unix_time() + autosave::SETTLE + 0.1);
+    autosave::write_settled(state, time::unix_time() + autosave::SETTLE + 0.1);
     selftest::check(!fs::read(state.scene_path).or("").contains("Autosaved"), "putting the name back writes it back");
     // A script typed into is written once the typing rests, and compiled.
     let path = state.game_root + "/scripts/autosaved_probe.bs";
     let source = "pub fn probe() -> int {{\n    1\n}}\n";
     state.script_buffers[path] = source;
-    state.script_dirty[path] = engine::unix_time();
-    selftest::check(autosave::write_typed(state, engine::unix_time()) == 0, "a buffer still being typed into waits");
-    selftest::check(autosave::write_typed(state, engine::unix_time() + autosave::TYPING_SETTLE + 0.1) == 1, "and is written once the typing rests");
+    state.script_dirty[path] = time::unix_time();
+    selftest::check(autosave::write_typed(state, time::unix_time()) == 0, "a buffer still being typed into waits");
+    selftest::check(autosave::write_typed(state, time::unix_time() + autosave::TYPING_SETTLE + 0.1) == 1, "and is written once the typing rests");
     selftest::check(fs::read(path).or("") == source && !state.script_dirty.has(path), "leaving nothing to save");
     fs::remove(path);
     state.script_buffers.remove(path);
@@ -95,7 +95,7 @@ pub fn disk_changed(state: &mut editor::State) {
     fs::write(path, disk_probe(3));
     disk::heard(state, [path]);
     selftest::check(state.script_held.has(path) && window::showing(state, disk::SHEET), "with something unsaved it asks");
-    selftest::check(autosave::write_typed(state, engine::unix_time() + rest) == 0, "and the autosave leaves it alone");
+    selftest::check(autosave::write_typed(state, time::unix_time() + rest) == 0, "and the autosave leaves it alone");
     selftest::check(fs::read(path).or("") == disk_probe(3) && state.script_buffers[path].as_str() == disk_probe(2) + typed, "both sides stand");
 
     disk::keep_one(state, disk_about(path));
@@ -114,9 +114,9 @@ pub fn disk_changed(state: &mut editor::State) {
     window::hide(state);
     disk::ask(state);
     selftest::check(!window::showing(state, disk::SHEET) && state.script_held.has(path), "shut unanswered it holds on");
-    selftest::check(autosave::write_typed(state, engine::unix_time() + rest) == 0, "and still writes nothing");
+    selftest::check(autosave::write_typed(state, time::unix_time() + rest) == 0, "and still writes nothing");
     disk::edit(state, path, disk_probe(4) + typed + typed);
-    selftest::check(autosave::write_typed(state, engine::unix_time() + rest) == 0 && window::showing(state, disk::SHEET), "the next write asks again");
+    selftest::check(autosave::write_typed(state, time::unix_time() + rest) == 0 && window::showing(state, disk::SHEET), "the next write asks again");
     disk::reload_all(state);
 
     disk::edit(state, path, disk_probe(5) + typed);
@@ -875,7 +875,7 @@ pub fn librarydemo(state: &mut editor::State) {
     shell::undo(state);
     let unpainted = model::node(state, at);
     selftest::check(unpainted.is_valid() && util::map_or_empty(unpainted.authored("shape3d"))["material"].as_str() != placed, "undo takes the material off the node");
-    let manifest = toml::parse(fs::read("library/catalog.toml").or(""));
+    let manifest = toml::read("library/catalog.toml");
     let listed = util::list_or_empty(util::map_or_empty(manifest)["entries"]);
     library_manifest_checks(listed);
     library_addon_checks(state, root, listed);

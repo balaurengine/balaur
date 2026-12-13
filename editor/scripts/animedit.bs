@@ -129,7 +129,7 @@ pub fn is_library_at(root: str, rel: str) -> bool {
     if !fs::exists(path) {
         return false;
     }
-    let doc = toml::parse(fs::read(path).or(""));
+    let doc = toml::read(path);
     doc != nil && doc.kind() == types::KIND_MAP && doc[fields::TYPE].as_str() == LIBRARY_TYPE
 }
 
@@ -147,7 +147,7 @@ const LINK: float = 1.2;
 /// The scene a library at `rel` plays in: a player holding it, and a box for
 /// every node its tracks name, nested as their paths say.
 pub fn preview_doc(root: str, rel: str) -> any {
-    let doc = toml::parse(fs::read(util::engine_path(root, rel)).or(""));
+    let doc = toml::read(util::engine_path(root, rel));
     let player: any = { fields::ID: PREVIEW, fields::NAME: PREVIEW_PLAYER, components::TRANSFORM: { inspector_fields::POSITION: [0.0, 0.0, 0.0] }, components::MESH: { inspector_fields::SOURCE: box_mesh() }, anim::COMPONENT: { panel_keys::LIBRARY: rel, AUTOPLAY: first_clip(doc) } };
     let nodes: [any] = [player];
     let made: any = {};
@@ -231,7 +231,7 @@ pub fn duplicate_clip(state: &mut editor::State) {
     }
     anim::record(state, "duplicate clip");
     let name = free_name(group, shown_name(state) + COPY);
-    group[name] = util::deep(shown);
+    group[name] = shown.deep_copy();
     anim::touch(state);
     show_clip(state, name);
 }
@@ -537,7 +537,7 @@ pub fn copy_picked(state: &mut editor::State) {
         }
         let lane = pick[0];
         let index = pick[1];
-        let key = util::deep(key_at(clip_definition, lane, index));
+        let key = key_at(clip_definition, lane, index).deep_copy();
         let track = tracks[lane];
         copied.push({
             inspector_fields::TARGET: track[inspector_fields::TARGET].as_str(),
@@ -564,7 +564,7 @@ pub fn paste(state: &mut editor::State) {
     let length = anim::length(clip_definition);
     let placed: [any] = [];
     for held in state.anim.copied {
-        let key = util::deep(held[KEY]);
+        let key = held[KEY].deep_copy();
         key[log_fields::TIME] = math::clamp(state.anim.time + held[OFFSET].as_float(), 0.0, length);
         let property = held[inspector_fields::PROPERTY];
         let track = anim::track_of(clip_definition, if property == nil { "" } else { property.as_str() }, held[inspector_fields::TARGET].as_str(), property == nil);

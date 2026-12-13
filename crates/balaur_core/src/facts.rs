@@ -196,7 +196,7 @@ pub struct WallClock {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct MachineClock(pub f64);
 
-/// What `engine::unix_time` answers the script calling now: the game's
+/// What `time::unix_time` answers the script calling now: the game's
 /// recorded clock, or the machine's to a script on a node outside the
 /// subtree `debugger::set_scope` names, which is a tool's own.
 #[must_use]

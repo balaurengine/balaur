@@ -151,11 +151,11 @@ pub struct Reread {
 /// does not build ends the call there, with the open scene as it was.
 pub fn reread(state: &mut editor::State, text: str, fresh: bool) {
     let trial = scene::root().add_child(TRIAL);
-    scene::instantiate(text, trial, scene::InstantiateOptions { scripts: false, root: state.game_root });
+    scene::instantiate_text(text, trial, scene::InstantiateOptions { scripts: false, root: state.game_root });
     if trial.is_valid() {
         trial.free();
     }
-    model::build(state, text);
+    model::build(state, toml::parse(text));
     if fresh {
         state.scene_doc = util::map_or_empty(toml::parse(text));
         history::reset(state);
@@ -174,7 +174,7 @@ pub fn edit(state: &mut editor::State, path: str, text: str) {
     }
     state.script_held.remove(path);
     state.script_buffers[path] = text;
-    state.script_dirty[path] = engine::unix_time();
+    state.script_dirty[path] = time::unix_time();
 }
 
 /// The buffer at `path` was just written: the file holds `text` now.

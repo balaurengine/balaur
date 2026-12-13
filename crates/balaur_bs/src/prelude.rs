@@ -220,14 +220,18 @@ mod tests {
         }
     }
 
+    fn fields(row: &[(&str, Ty)]) -> Vec<(String, Ty)> {
+        row.iter()
+            .map(|(name, ty)| ((*name).to_string(), ty.clone()))
+            .collect()
+    }
+
     #[test]
     fn every_called_function_compiles_with_the_engine_calls_it_makes() {
         let engine = |key: &str, params: Vec<Ty>, ret: Ty| crate::HostSignature {
             key: key.into(),
             params,
             ret,
-            is_async: false,
-            editor: false,
             ..crate::HostSignature::default()
         };
         let optional = |ty: Ty| Ty::Optional(Box::new(ty));
@@ -246,12 +250,15 @@ mod tests {
             host: std::sync::Arc::new(crate::HostApi {
                 functions: vec![
                     engine("random::int", vec![Ty::Int, Ty::Int], Ty::Int),
+                    engine("random::float", vec![], Ty::Float),
                     engine("scene::root", vec![], Ty::Node),
                     engine("node.add_child", vec![Ty::Node, Ty::Str], Ty::Node),
                     engine("node.set_process", vec![Ty::Node, Ty::Str], Ty::Void),
                     engine(
-                        "node.set_component",
-                        vec![Ty::Node, Ty::Str, Ty::Any],
+                        "scene::set_components",
+                        vec![Ty::Array(Box::new(Ty::Struct(
+                            "scene::ComponentWrite".into(),
+                        )))],
                         Ty::Void,
                     ),
                     engine("node.sound.play", vec![Ty::Node], Ty::Int),
@@ -268,19 +275,18 @@ mod tests {
                     ),
                 ],
                 structs: vec![
+                    ("audio::PlayFileOptions".into(), fields(&played)),
                     (
-                        "audio::PlayFileOptions".into(),
-                        played
-                            .into_iter()
-                            .map(|(name, ty)| (name.to_string(), ty))
-                            .collect(),
+                        "scene::ComponentWrite".into(),
+                        fields(&[
+                            ("node", Ty::Node),
+                            ("component", Ty::Str),
+                            ("values", Ty::Any),
+                        ]),
                     ),
                     (
                         "quat::Quat".into(),
-                        ["x", "y", "z", "w"]
-                            .into_iter()
-                            .map(|name| (name.to_string(), Ty::Float))
-                            .collect(),
+                        fields(&["x", "y", "z", "w"].map(|name| (name, Ty::Float))),
                     ),
                 ],
             }),
@@ -308,9 +314,10 @@ mod tests {
                 "node.set_process",
                 "transform.position.get",
                 "transform.position.set",
-                "node.set_component",
+                "scene::set_components",
                 "node.sound.play",
-                "random::int"
+                "random::int",
+                "random::float"
             ],
             "{src}"
         );

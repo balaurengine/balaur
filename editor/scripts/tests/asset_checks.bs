@@ -26,13 +26,13 @@ use words::tabs;
 fn opened(state: &mut editor::State, rel: str, table: any) -> str {
     let path = state.game_root + "/" + rel;
     fs::create_directory(util::parent_directory(path));
-    fs::write(path, toml::encode(table));
+    toml::write(path, table);
     geometry::open(state, rel);
     path
 }
 
 fn on_disk(path: str) -> any {
-    util::map_or_empty(toml::parse(fs::read(path).or("")))
+    util::map_or_empty(toml::read(path))
 }
 
 // One coordinate of one point, infinity where there is none so a check on it fails.

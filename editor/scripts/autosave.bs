@@ -44,7 +44,7 @@ pub fn step(state: &mut editor::State) {
     if scripted(state) {
         return;
     }
-    let now = engine::unix_time();
+    let now = time::unix_time();
     write_settled(state, now);
     write_typed(state, now);
     disk::ask(state);

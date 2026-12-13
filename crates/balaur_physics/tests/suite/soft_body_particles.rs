@@ -10,7 +10,7 @@ fn pinning_a_free_particle_holds_it_and_unpinning_lets_it_fall() {
 impl Scenario {
     pub fn init() {
         let n = self.node;
-        n.set_component("soft_rope3d", { "particle_count": 8 }); n.set_component("softbody3d", { "kind": physics3d::SOFT_ROPE });
+        scene::set_components([scene::ComponentWrite { node: n, component: "soft_rope3d", values: { "particle_count": 8 } }]); scene::set_components([scene::ComponentWrite { node: n, component: "softbody3d", values: { "kind": physics3d::SOFT_ROPE } }]);
         n.softbody3d.pin_particle(0);
         self.first = n.softbody3d.particle(0).position.y;
     }
@@ -42,7 +42,7 @@ fn a_held_particle_is_dragged_to_its_target() {
 impl Scenario {
     pub fn init() {
         let n = self.node;
-        n.set_component("soft_rope3d", { "particle_count": 8 }); n.set_component("softbody3d", { "kind": physics3d::SOFT_ROPE, "pinned_particles": [0] });
+        scene::set_components([scene::ComponentWrite { node: n, component: "soft_rope3d", values: { "particle_count": 8 } }]); scene::set_components([scene::ComponentWrite { node: n, component: "softbody3d", values: { "kind": physics3d::SOFT_ROPE, "pinned_particles": [0] } }]);
         n.softbody3d.set_particle_target(0, vec3(2.0, 1.0, 0.0));
     }
 
@@ -68,7 +68,7 @@ fn an_impulse_kicks_the_body_and_the_edges_report_their_stress() {
 impl Scenario {
     pub fn init() {
         let n = self.node;
-        n.set_component("soft_rope3d", { "particle_count": 8 }); n.set_component("softbody3d", { "kind": physics3d::SOFT_ROPE, "pinned_particles": [0] });
+        scene::set_components([scene::ComponentWrite { node: n, component: "soft_rope3d", values: { "particle_count": 8 } }]); scene::set_components([scene::ComponentWrite { node: n, component: "softbody3d", values: { "kind": physics3d::SOFT_ROPE, "pinned_particles": [0] } }]);
         n.softbody3d.apply_impulse(vec3(0.0, 20.0, 0.0));
         self.first = n.softbody3d.particle(7).position.y;
     }
@@ -99,9 +99,9 @@ fn a_particle_tied_to_a_body_hangs_from_it() {
 impl Scenario {
     pub fn init() {
         let hook = self.node.add_child("Hook");
-        hook.set_component("transform", { "position": [0.0, 0.0, 0.0] });
-        hook.set_component("body3d", { "kind": physics3d::BODY_STATIC });
-        self.node.set_component("soft_rope3d", { "particle_count": 8 }); self.node.set_component("softbody3d", { "kind": physics3d::SOFT_ROPE });
+        scene::set_components([scene::ComponentWrite { node: hook, component: "transform", values: { "position": [0.0, 0.0, 0.0] } }]);
+        scene::set_components([scene::ComponentWrite { node: hook, component: "body3d", values: { "kind": physics3d::BODY_STATIC } }]);
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "soft_rope3d", values: { "particle_count": 8 } }]); scene::set_components([scene::ComponentWrite { node: self.node, component: "softbody3d", values: { "kind": physics3d::SOFT_ROPE } }]);
         self.hook = hook;
         self.first = self.node.softbody3d.particle(0).position.y;
     }
@@ -132,7 +132,7 @@ fn the_2d_body_takes_the_same_calls() {
 impl Scenario {
     pub fn init() {
         let blob = self.node.get_node("Blob2d");
-        blob.set_component("soft_rope2d", { "particle_count": 6 }); blob.set_component("softbody2d", { "kind": physics2d::SOFT_ROPE });
+        scene::set_components([scene::ComponentWrite { node: blob, component: "soft_rope2d", values: { "particle_count": 6 } }]); scene::set_components([scene::ComponentWrite { node: blob, component: "softbody2d", values: { "kind": physics2d::SOFT_ROPE } }]);
         blob.softbody2d.pin_particle(0);
         blob.softbody2d.apply_radial_impulse(vec2(0.0, 0.0), 5.0, 0.0);
     }
@@ -162,13 +162,13 @@ fn per_particle_and_per_edge_rows_build_and_name_what_they_cannot() {
         r#"pub class Scenario { node: Node }
 impl Scenario {
     pub fn init() {
-        self.node.set_component("soft_rope3d", { "particle_count": 4 });
-        self.node.set_component("softbody3d", {
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "soft_rope3d", values: { "particle_count": 4 } }]);
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "softbody3d", values: {
             "kind": physics3d::SOFT_ROPE,
             "masses": [1.0, 1.0, 1.0, 50.0],
             "tear_resistance": [{ "a": 1, "b": 2, "resistance": 0.2 }],
             "edge_springs": [{ "a": 0, "b": 1, "frequency": 90.0, "damping": 1.0 }],
-        });
+        } }]);
         if self.node.softbody3d.particle_count() != 4 { log::error("the rows changed the layout"); }
         log::error("checked: rows built");
     }
@@ -180,7 +180,7 @@ impl Scenario {
     let short = run(r#"pub class Scenario { node: Node }
 impl Scenario {
     pub fn init() {
-        self.node.set_component("soft_rope3d", { "particle_count": 4 }); self.node.set_component("softbody3d", { "kind": physics3d::SOFT_ROPE, "masses": [1.0, 2.0] });
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "soft_rope3d", values: { "particle_count": 4 } }]); scene::set_components([scene::ComponentWrite { node: self.node, component: "softbody3d", values: { "kind": physics3d::SOFT_ROPE, "masses": [1.0, 2.0] } }]);
     }
 }
 "#);
@@ -188,7 +188,7 @@ impl Scenario {
     let stray = run(r#"pub class Scenario { node: Node }
 impl Scenario {
     pub fn init() {
-        self.node.set_component("soft_rope3d", { "particle_count": 4 }); self.node.set_component("softbody3d", { "kind": physics3d::SOFT_ROPE, "tear_resistance": [{ "a": 0, "b": 3, "resistance": 0.5 }] });
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "soft_rope3d", values: { "particle_count": 4 } }]); scene::set_components([scene::ComponentWrite { node: self.node, component: "softbody3d", values: { "kind": physics3d::SOFT_ROPE, "tear_resistance": [{ "a": 0, "b": 3, "resistance": 0.5 }] } }]);
     }
 }
 "#);

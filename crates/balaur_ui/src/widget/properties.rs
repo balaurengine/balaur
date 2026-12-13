@@ -385,7 +385,7 @@ pub(crate) struct WidgetProperties {
     /// How many times its width and its height the widget and what it holds are drawn, `[x, y]` about its middle, as CSS's `scale: x y`: the layout and what sits beside it stay. Times its role's own, axis by axis, in whatever state it is in; a tween pops a count with it, and `[0, 1]` draws nothing wide, a card turned to its edge
     #[property(default = [1.0, 1.0], min = 0.0, group = "placement")]
     pub(crate) scale: [f32; 2],
-    /// How far the widget and what it holds are drawn turned about its middle, clockwise in degrees, as CSS's `rotate`: the layout and what the pointer reaches stay; a tween turns it, as a chest shaking
+    /// How far the widget and what it holds are drawn turned about its middle, clockwise in degrees, as CSS's `rotate`: the layout and what the pointer reaches stay; a tween turns it, as a shake does
     #[property(group = "placement")]
     pub(crate) rotation: f32,
     /// How far the widget and what it holds are drawn turned about their upright axis, in degrees, as CSS's `rotateY` with no perspective: the width narrows to an edge at 90 and shows mirrored past it, as a card turned over
@@ -445,10 +445,10 @@ pub(crate) struct WidgetProperties {
     /// What is painted behind this widget, an `image`'s picture included, as `#rrggbb` or a name from the theme's `[colors]`; empty takes the theme's own
     #[property(group = "paint")]
     pub(crate) fill: SmolStr,
-    /// A colour laid over the fill or the gradient at its own alpha, in every state, as `#rrggbbaa` or channels: what a tween fades in or out, a row's flash or a missed key's red; fully transparent lays nothing
+    /// A colour laid over the fill or the gradient at its own alpha, in every state, as `#rrggbbaa` or channels: what a tween fades in or out, a row's flash or a wrong answer's red; fully transparent lays nothing
     #[property(color, default = [0.0, 0.0, 0.0, 0.0], group = "paint")]
     pub(crate) fill_over: [f32; 4],
-    /// A colour laid over the edge at its own alpha, in every state, as `fill_over` over the fill: a missed key's edge held in its red, then eased out by a tween; fully transparent lays nothing
+    /// A colour laid over the edge at its own alpha, in every state, as `fill_over` over the fill: an edge held in red, then eased out by a tween; fully transparent lays nothing
     #[property(color, default = [0.0, 0.0, 0.0, 0.0], group = "paint")]
     pub(crate) stroke_over: [f32; 4],
     /// A colour laid over the words' ink at its own alpha, in every state, as `fill_over` over the fill; fully transparent lays nothing

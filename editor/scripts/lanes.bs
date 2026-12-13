@@ -144,7 +144,7 @@ fn fill_lane(row: Node, lane: Lane, mark_scene: str, marks_width: float, half: f
         }
         node.widget_check.checked = mark.passed;
         node.widget.tooltip = mark.tooltip;
-        if !node.patch_component(components::WIDGET, { dock_fields::INSET: [mark.x - half, 0.0, -1.0, -1.0] }) {
+        if !scene::patch_components([scene::ComponentWrite { node: node, component: components::WIDGET, values: { dock_fields::INSET: [mark.x - half, 0.0, -1.0, -1.0] } }]) {
             continue;
         }
     }

@@ -548,7 +548,7 @@ pub fn plugin_host(state: editor::State, side: str, id: str) -> str {
         if util::is_nil(under) {
             return "";
         }
-        scene::instantiate(host_fragment(host_name(id)), under);
+        scene::instantiate_text(host_fragment(host_name(id)), under);
     }
     util::set_visible(parent, true);
     util::set_visible(path, true);

@@ -14,7 +14,7 @@ impl Reader {
         }
         self.there = fs::exists("data/only.txt");
         fs::write("data/written.txt", "from {self.node.name()}");
-        self.node.set_component("collider3d", { "shape": { "kind": physics3d::SHAPE_SPHERE, "radius": 0.5 } });
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "collider3d", values: { "shape": { "kind": physics3d::SHAPE_SPHERE, "radius": 0.5 } } }]);
         self.shaped = true;
     }
 }

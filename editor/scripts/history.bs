@@ -10,7 +10,6 @@ use model;
 use sceneedit;
 use signals;
 use tiles;
-use util;
 use words::fields;
 use words::project_fields;
 
@@ -48,7 +47,7 @@ const COALESCE: float = 0.4;
 // and undoing it has to put the block back.
 fn step(state: editor::State, label: str, changes: [any]) -> Step {
     let assets = state.scene_doc[project_fields::ASSETS];
-    let kept = if assets == nil { assets } else { util::deep(assets) };
+    let kept = if assets == nil { assets } else { assets.deep_copy() };
     Step { changes: changes, selected: model::selected_ids(state), assets: kept, label: label }
 }
 
@@ -87,7 +86,7 @@ pub fn record_applied(state: &mut editor::State, label: str, key: str?) {
 
 fn record_changes(state: &mut editor::State, label: str, key: str?, changes: [any]) {
     let stack = state.history;
-    let now = engine::unix_time();
+    let now = time::unix_time();
     if key != nil && stack.key == key && now - stack.at < COALESCE && stack.past.len() > 0 {
         let open = stack.past[stack.past.len() - 1];
         for change in changes {
@@ -187,10 +186,10 @@ fn restore(state: &mut editor::State, into: [Step], from: [Step]) -> str? {
         tiles::files_restored(state);
         importer::files_restored(state);
     }
-    if top.assets != nil && blocks_text(top.assets) != blocks_text(state.scene_doc[project_fields::ASSETS]) {
+    if top.assets != nil && top.assets != state.scene_doc[project_fields::ASSETS] {
         state.scene_doc[project_fields::ASSETS] = top.assets;
         // A scene's blocks are read when it is built, so it is built again.
-        model::build(state, model::scene_text(state));
+        model::build(state, model::scene_table(state));
     }
     model::reindex(state);
     model::select_ids(state, top.selected);
@@ -200,10 +199,6 @@ fn restore(state: &mut editor::State, into: [Step], from: [Step]) -> str? {
 }
 
 // The scene's `[[assets]]` as text, to tell two apart.
-fn blocks_text(assets: any) -> str {
-    if assets == nil { "" } else { toml::encode({ project_fields::ASSETS: assets }) }
-}
-
 // Both return the label of the step they moved through, or `nil` when the
 // stack is empty.
 pub fn undo(state: &mut editor::State) -> str? {

@@ -30,9 +30,12 @@ lint showed scripts writing by hand.
 4. **Vector arithmetic.** `Vec2` and `Vec3` take no operators, so the
    editor and Polyglot Pirates hold 79 small helpers. `add`, `sub`, `times`,
    `cross` and `length` each appear in four editor files, and so does
-   `lerp`. Done: `+`, `-`, unary `-` and `*` and `/` by a float apply to
-   them, with `dot`, `cross`, `length`, `normalized`, `lerp` and `distance`
-   as methods, and the helpers are deleted.
+   `lerp`. The types are already Balaur Script structs
+   (`crates/balaur_bs/src/prelude/core.bs`), so the operators and methods
+   are prelude functions the compiler routes to, as `s.contains(t)` routes to
+   `prelude/str.bs`. Done: `+`, `-`, unary `-` and `*` and `/` by a float
+   apply to them, with `dot`, `cross`, `length`, `normalized`, `lerp` and
+   `distance` as methods, and the helpers are deleted.
 5. **Vectors from data.** Components and TOML give a vector as
    `[x, y, z]`. `types::decode(Vec3, ..)` wants `{x, y, z}`, so about ten
    files convert lists by hand. Done: decoding takes the list form for
@@ -44,6 +47,16 @@ lint showed scripts writing by hand.
    `init`, so panels hold `editor: Editor?` and check it for nil 114 times.
    Done: a field without a default may be non-optional when `init` assigns
    it on every path. The compiler holds that, and the panels drop the check.
+8. **A copy all the way down for typed values.** `any.deep_copy()` answers a
+   copy that shares nothing with the first, and the editor's and Polyglot
+   Pirates' copies use it. A typed list and map are still shared, and nothing
+   copies one. Done: `deep_copy()` on `[T]` and a map of `T` as well.
+
+## Not planned
+
+- **Operators a script declares.** `+` on a script's own struct would call a
+  different function for each type: an overload, which the API avoids.
+  Operators stay on the numbers, strings and the engine's maths types.
 
 ## Open questions
 

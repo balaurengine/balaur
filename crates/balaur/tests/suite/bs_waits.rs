@@ -298,3 +298,47 @@ fn a_wake_hands_its_payload_to_the_await_in_every_instance() {
         assert_eq!(host.script_field(at, "heard"), Some(Value::text("ţară")));
     }
 }
+
+const FILER_BS: &str = r##"pub class Filer { node: Node, hp: int, kept: str, name: str, done: bool }
+
+impl Filer {
+    pub async fn init() {
+        await task::wait(toml::write_async("saves/a.toml", { "hp": 3 }));
+        let read = await task::wait(toml::read_async("saves/a.toml"));
+        self.hp = read["hp"].as_int();
+        fs::write("saves/b.toml", "# kept\nhp = 1\n");
+        await task::wait(toml::patch_file_async("saves/b.toml", { "hp": 2 }));
+        let kept = fs::read("saves/b.toml");
+        self.kept = if kept == nil { "" } else { kept.unwrap() };
+        await task::wait(json::write_async("saves/c.json", { "name": "café" }));
+        let json = await task::wait(json::read_async("saves/c.json"));
+        self.name = json["name"].as_str();
+        self.done = true;
+    }
+}
+"##;
+
+#[test]
+fn a_file_written_read_and_patched_off_the_frame_answers_what_the_frame_calls_would() {
+    use balaur_script::Value::{Bool, Int, Str};
+    let dir = one_script("Filer", FILER_BS);
+    let mut app = booted(dir.path());
+    for _ in 0..2000 {
+        if field(&app, "Filer", "done") == Some(Bool(true)) {
+            break;
+        }
+        ticked(&mut app, 1);
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    assert_eq!(
+        field(&app, "Filer", "done"),
+        Some(Bool(true)),
+        "the script ran"
+    );
+    assert_eq!(field(&app, "Filer", "hp"), Some(Int(3)));
+    assert_eq!(
+        field(&app, "Filer", "kept"),
+        Some(Str("# kept\nhp = 2\n".into()))
+    );
+    assert_eq!(field(&app, "Filer", "name"), Some(Str("café".into())));
+}

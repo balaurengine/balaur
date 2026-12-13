@@ -215,7 +215,7 @@ fn poll_system(eng: &Engine, _dt: f32) {
     let state = eng.resource::<MultiplayerState>();
     let mut state = state.borrow_mut();
     match state.phase {
-        Phase::Hosting(_) => lobby::poll_host(&mut state),
+        Phase::Hosting(_) => lobby::poll_host(eng, &mut state),
         Phase::Joining(_) => lobby::poll_join(&mut state),
         _ => {}
     }

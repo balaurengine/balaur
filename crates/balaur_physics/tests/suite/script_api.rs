@@ -61,9 +61,9 @@ fn run_to_the_end(body: &str) {
 fn colliders_can_be_added_in_every_shape_the_api_offers() {
     run_to_the_end(
         r#"
-        self.node.set_component("body3d", { "kind": physics3d::BODY_DYNAMIC });
-        self.node.set_component("collider3d", { "shape": { "kind": physics3d::SHAPE_SPHERE, "radius": 0.5 } });
-        self.node.set_component("collider3d", { "shape": { "kind": physics3d::SHAPE_BOX, "size": [1.0, 1.0, 1.0] } });
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "body3d", values: { "kind": physics3d::BODY_DYNAMIC } }]);
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "collider3d", values: { "shape": { "kind": physics3d::SHAPE_SPHERE, "radius": 0.5 } } }]);
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "collider3d", values: { "shape": { "kind": physics3d::SHAPE_BOX, "size": [1.0, 1.0, 1.0] } } }]);
         "#,
     );
 }
@@ -72,8 +72,8 @@ fn colliders_can_be_added_in_every_shape_the_api_offers() {
 fn linear_velocity_is_set_and_read_back() {
     run_to_the_end(
         r#"
-        self.node.set_component("body3d", { "kind": physics3d::BODY_DYNAMIC });
-        self.node.set_component("collider3d", { "shape": { "kind": physics3d::SHAPE_SPHERE, "radius": 0.5 } });
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "body3d", values: { "kind": physics3d::BODY_DYNAMIC } }]);
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "collider3d", values: { "shape": { "kind": physics3d::SHAPE_SPHERE, "radius": 0.5 } } }]);
         self.node.body3d.set_linear_velocity(vec3(1.0, 2.0, 3.0));
         let v = self.node.body3d.linear_velocity();
         if math::abs(v.x - 1.0) >= 0.0001 { log::error("x was not kept: {v.x}"); }
@@ -87,8 +87,8 @@ fn linear_velocity_is_set_and_read_back() {
 fn an_impulse_starts_a_body_moving() {
     run_to_the_end(
         r#"
-        self.node.set_component("body3d", { "kind": physics3d::BODY_DYNAMIC });
-        self.node.set_component("collider3d", { "shape": { "kind": physics3d::SHAPE_SPHERE, "radius": 0.5 } });
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "body3d", values: { "kind": physics3d::BODY_DYNAMIC } }]);
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "collider3d", values: { "shape": { "kind": physics3d::SHAPE_SPHERE, "radius": 0.5 } } }]);
         self.node.body3d.apply_impulse(vec3(10.0, 0.0, 0.0));
         let x = self.node.body3d.linear_velocity().x;
         if x <= 0.0 { log::error("the impulse did nothing: {x}"); }
@@ -117,8 +117,8 @@ fn pause_and_sleeping_are_readable_after_being_set() {
 fn clear_removes_every_collider_and_keeps_the_gravity() {
     run_to_the_end(
         r#"
-        self.node.set_component("collider3d", { "shape": { "kind": physics3d::SHAPE_SPHERE, "radius": 0.5 } });
-        self.node.set_component("collider2d", { "shape": { "kind": physics2d::SHAPE_CIRCLE, "radius": 0.5 } });
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "collider3d", values: { "shape": { "kind": physics3d::SHAPE_SPHERE, "radius": 0.5 } } }]);
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "collider2d", values: { "shape": { "kind": physics2d::SHAPE_CIRCLE, "radius": 0.5 } } }]);
         let deep = physics3d::RayQuery { origin: vec3(0.0, 5.0, 0.0), direction: vec3(0.0, -1.0, 0.0), max_distance: 10.0 };
         let flat = physics2d::RayQuery { origin: vec2(0.0, 5.0), direction: vec2(0.0, -1.0), max_distance: 10.0 };
         if physics3d::raycast(deep) == nil { log::error("the 3D ray missed the ball before the clear"); }
@@ -140,8 +140,8 @@ fn clear_removes_every_collider_and_keeps_the_gravity() {
 fn the_2d_world_has_the_same_shape_of_api() {
     run_to_the_end(
         r#"
-        self.node.set_component("body2d", { "kind": physics2d::BODY_DYNAMIC });
-        self.node.set_component("collider2d", { "shape": { "kind": physics2d::SHAPE_CIRCLE, "radius": 0.5 } });
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "body2d", values: { "kind": physics2d::BODY_DYNAMIC } }]);
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "collider2d", values: { "shape": { "kind": physics2d::SHAPE_CIRCLE, "radius": 0.5 } } }]);
         self.node.body2d.set_linear_velocity(vec2(1.0, 2.0));
         let v = self.node.body2d.linear_velocity();
         if !(math::abs(v.x - 1.0) < 0.0001 && math::abs(v.y - 2.0) < 0.0001) { log::error("the velocity was not kept"); }
@@ -157,11 +157,11 @@ fn the_2d_world_has_the_same_shape_of_api() {
 fn overlaps_returns_an_empty_list_for_a_node_touching_nothing() {
     run_to_the_end(
         r#"
-        self.node.set_component("body3d", { "kind": physics3d::BODY_DYNAMIC });
-        self.node.set_component("collider3d", { "shape": { "kind": physics3d::SHAPE_SPHERE, "radius": 0.5 } });
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "body3d", values: { "kind": physics3d::BODY_DYNAMIC } }]);
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "collider3d", values: { "shape": { "kind": physics3d::SHAPE_SPHERE, "radius": 0.5 } } }]);
         if self.node.collider3d.overlaps().len() != 0 { log::error("3D overlaps should be empty"); }
-        self.node.set_component("body2d", { "kind": physics2d::BODY_DYNAMIC });
-        self.node.set_component("collider2d", { "shape": { "kind": physics2d::SHAPE_CIRCLE, "radius": 0.5 }, "sensor": true });
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "body2d", values: { "kind": physics2d::BODY_DYNAMIC } }]);
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "collider2d", values: { "shape": { "kind": physics2d::SHAPE_CIRCLE, "radius": 0.5 }, "sensor": true } }]);
         if self.node.collider2d.overlaps().len() != 0 { log::error("2D overlaps should be empty"); }
         "#,
     );
@@ -172,7 +172,7 @@ fn overlaps_returns_an_empty_list_for_a_node_touching_nothing() {
 #[test]
 fn a_wrong_argument_is_reported_not_fatal() {
     let errors = run(
-        "self.node.set_component(\"body3d\", { \"kind\": physics3d::BODY_DYNAMIC });\n\
+        "scene::set_components([scene::ComponentWrite { node: self.node, component: \"body3d\", values: { \"kind\": physics3d::BODY_DYNAMIC } }]);\n\
          self.node.body3d.apply_impulse(\"sideways\");",
     );
     assert!(!errors.is_empty(), "a string was accepted as an impulse");
@@ -186,7 +186,7 @@ fn a_wrong_argument_is_reported_not_fatal() {
 fn a_component_call_binds_the_node_for_the_module_driving_it() {
     run_to_the_end(
         r#"
-        self.node.set_component("body2d", { "kind": physics2d::BODY_DYNAMIC });
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "body2d", values: { "kind": physics2d::BODY_DYNAMIC } }]);
         self.node.body2d.apply_impulse(vec2(1.0, 0.0));
         self.node.body2d.set_linear_velocity(vec2(2.0, 0.0));
         if !self.node.has_component("body2d") {
@@ -210,13 +210,13 @@ fn a_component_call_no_driving_module_declares_is_refused() {
 }
 
 const BALL_3D: &str = r#"
-        self.node.set_component("body3d", { "kind": physics3d::BODY_DYNAMIC, "gravity_scale": 0.0, "mass": 1.0 });
-        self.node.set_component("collider3d", { "shape": { "kind": physics3d::SHAPE_SPHERE, "radius": 0.5 } });
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "body3d", values: { "kind": physics3d::BODY_DYNAMIC, "gravity_scale": 0.0, "mass": 1.0 } }]);
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "collider3d", values: { "shape": { "kind": physics3d::SHAPE_SPHERE, "radius": 0.5 } } }]);
 "#;
 
 const BALL_2D: &str = r#"
-        self.node.set_component("body2d", { "kind": physics2d::BODY_DYNAMIC, "gravity_scale": 0.0, "mass": 1.0 });
-        self.node.set_component("collider2d", { "shape": { "kind": physics2d::SHAPE_CIRCLE, "radius": 0.5 } });
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "body2d", values: { "kind": physics2d::BODY_DYNAMIC, "gravity_scale": 0.0, "mass": 1.0 } }]);
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "collider2d", values: { "shape": { "kind": physics2d::SHAPE_CIRCLE, "radius": 0.5 } } }]);
 "#;
 
 #[test]
@@ -359,8 +359,8 @@ fn teleport_puts_a_body_at_the_vector_it_is_given() {
 fn a_character_moves_by_a_vector_and_answers_the_offset_it_applied() {
     run_to_the_end(
         r#"
-        self.node.set_component("collider3d", { "shape": { "kind": physics3d::SHAPE_CAPSULE, "radius": 0.4, "height": 1.0 } });
-        self.node.set_component("character3d", { "floor_snap_length": 0.0 });
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "collider3d", values: { "shape": { "kind": physics3d::SHAPE_CAPSULE, "radius": 0.4, "height": 1.0 } } }]);
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "character3d", values: { "floor_snap_length": 0.0 } }]);
         let moved = self.node.character3d.move_by(vec3(0.25, 0.0, -0.5));
         if !(math::abs(moved.applied.x - 0.25) < 0.001 && math::abs(moved.applied.z + 0.5) < 0.001) {
             log::error("nothing was in the way, yet it applied {moved.applied.x}, {moved.applied.z}");
@@ -371,8 +371,8 @@ fn a_character_moves_by_a_vector_and_answers_the_offset_it_applied() {
     );
     run_to_the_end(
         r#"
-        self.node.set_component("collider2d", { "shape": { "kind": physics2d::SHAPE_CAPSULE, "radius": 0.4, "height": 1.0 } });
-        self.node.set_component("character2d", { "floor_snap_length": 0.0 });
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "collider2d", values: { "shape": { "kind": physics2d::SHAPE_CAPSULE, "radius": 0.4, "height": 1.0 } } }]);
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "character2d", values: { "floor_snap_length": 0.0 } }]);
         let moved = self.node.character2d.move_by(vec2(0.25, 0.5));
         if !(math::abs(moved.applied.x - 0.25) < 0.001 && math::abs(moved.applied.y - 0.5) < 0.001) {
             log::error("nothing was in the way, yet it applied {moved.applied.x}, {moved.applied.y}");
@@ -437,8 +437,8 @@ fn a_body_refuses_loose_floats_and_the_other_dimensions_vector() {
 fn a_handle_method_drops_its_components_name() {
     run_to_the_end(
         r#"
-        self.node.set_component("body3d", { "kind": physics3d::BODY_DYNAMIC });
-        self.node.set_component("collider3d", { "shape": { "kind": physics3d::SHAPE_BOX } });
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "body3d", values: { "kind": physics3d::BODY_DYNAMIC } }]);
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "collider3d", values: { "shape": { "kind": physics3d::SHAPE_BOX } } }]);
         if self.node.collider3d.volume() <= 0.0 { log::error("a box encloses nothing"); }
         if self.node.collider3d.mass_properties().mass <= 0.0 { log::error("a box weighs nothing"); }
         "#,
@@ -515,9 +515,9 @@ fn voxelize_refuses_a_resolution_it_would_never_finish() {
 fn vehicle_speed_measures_along_the_chassis_forward_axis() {
     run_to_the_end(
         r#"
-        self.node.set_component("body3d", { "kind": "dynamic" });
-        self.node.set_component("collider3d", { "shape": { "kind": "box" } });
-        self.node.set_component("vehicle3d", { "forward_axis": physics3d::AXIS_X });
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "body3d", values: { "kind": "dynamic" } }]);
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "collider3d", values: { "shape": { "kind": "box" } } }]);
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "vehicle3d", values: { "forward_axis": physics3d::AXIS_X } }]);
         self.node.body3d.set_linear_velocity(vec3(5.0, 0.0, 0.0));
         let along_x = self.node.vehicle3d.speed();
         if along_x <= 4.9 { log::error("a car built on x reads {along_x} along its own forward"); }
@@ -531,8 +531,8 @@ fn vehicle_speed_measures_along_the_chassis_forward_axis() {
 fn a_collider_property_is_read_and_written_as_a_field() {
     run_to_the_end(
         r#"
-        self.node.set_component("body3d", { "kind": "dynamic" });
-        self.node.set_component("collider3d", { "shape": { "kind": "box" }, "density": 1.0 });
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "body3d", values: { "kind": "dynamic" } }]);
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "collider3d", values: { "shape": { "kind": "box" }, "density": 1.0 } }]);
         self.node.collider3d.density = 15.0;
         let back = self.node.collider3d.density;
         if math::abs(back - 15.0) >= 0.0001 { log::error("density came back as {back}"); }
@@ -548,7 +548,7 @@ fn a_collider_property_is_read_and_written_as_a_field() {
 fn writing_one_property_field_leaves_the_others() {
     run_to_the_end(
         r#"
-        self.node.set_component("collider3d", { "shape": { "kind": "sphere", "radius": 0.75 }, "density": 2.5 });
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "collider3d", values: { "shape": { "kind": "sphere", "radius": 0.75 }, "density": 2.5 } }]);
         self.node.collider3d.density = 0.9;
         let radius = self.node.collider3d.shape["radius"].as_float();
         if math::abs(radius - 0.75) >= 0.0001 { log::error("radius became {radius}"); }
@@ -578,8 +578,8 @@ fn a_property_of_another_component_is_refused() {
 fn apply_force_pushes_for_one_step_and_leaves_no_constant_force() {
     run_to_the_end(
         r#"
-        self.node.set_component("body3d", { "kind": physics3d::BODY_DYNAMIC, "gravity_scale": 0.0, "mass": 1.0 });
-        self.node.set_component("collider3d", { "shape": { "kind": physics3d::SHAPE_SPHERE, "radius": 0.5 } });
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "body3d", values: { "kind": physics3d::BODY_DYNAMIC, "gravity_scale": 0.0, "mass": 1.0 } }]);
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "collider3d", values: { "shape": { "kind": physics3d::SHAPE_SPHERE, "radius": 0.5 } } }]);
         self.node.body3d.apply_force(vec3(60.0, 0.0, 0.0));
         let vx = self.node.body3d.linear_velocity().x;
         if !(vx > 0.9 && vx < 1.1) { log::error("one step of 60 N on 1 kg is 1 m/s at 60 Hz, got {vx}"); }

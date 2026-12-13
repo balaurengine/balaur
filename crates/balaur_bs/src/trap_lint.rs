@@ -93,7 +93,6 @@ pub(crate) fn node_sites(name: &str, effect: HostEffect, live: bool) -> Vec<Site
             return vec![Site::NodePresence, Site::Read, Site::NodeRead];
         }
         host_calls::FREE => return vec![Site::FreeNode, Site::NodeRead],
-        host_calls::PATCH_COMPONENT => return vec![Site::CheckedResult, Site::NodeMethod],
         _ => {}
     }
     if !live {

@@ -1145,7 +1145,6 @@
       "component::REFLECTION_PROBE": "reflection_probe",
       "component::ROPE_JOINT2D": "rope_joint2d",
       "component::ROPE_JOINT3D": "rope_joint3d",
-      "component::SCENE_ROWS": "scene_rows",
       "component::SCREEN_NOTIFIER2D": "screen_notifier2d",
       "component::SHAPE2D": "shape2d",
       "component::SHAPE3D": "shape3d",
@@ -1461,6 +1460,10 @@
       "multiplayer::TAG_LOCAL": "local",
       "multiplayer::TRANSPORT_WEBSOCKET": "websocket",
       "multiplayer::TRANSPORT_WEBTRANSPORT": "webtransport",
+      "node::PROCESS_ALWAYS": "always",
+      "node::PROCESS_DISABLED": "disabled",
+      "node::PROCESS_INHERIT": "inherit",
+      "node::PROCESS_PAUSABLE": "pausable",
       "physics2d::AXIS_ROTATION": "rotation",
       "physics2d::AXIS_X": "x",
       "physics2d::AXIS_Y": "y",
@@ -4309,6 +4312,10 @@
       "websocket::STATE_CLOSING": "closing",
       "websocket::STATE_CONNECTING": "connecting",
       "websocket::STATE_OPEN": "open",
+      "window::MODE_EXCLUSIVE": "exclusive",
+      "window::MODE_FULLSCREEN": "fullscreen",
+      "window::MODE_MAXIMIZED": "maximized",
+      "window::MODE_WINDOWED": "windowed",
       "window::STATUS_BAR_AUTO": "auto",
       "window::STATUS_BAR_DARK": "dark",
       "window::STATUS_BAR_LIGHT": "light"
@@ -4574,13 +4581,13 @@
         "least": 0,
         "signature": "() -> int"
       },
+      "device::set_network": {
+        "least": 0,
+        "signature": "(str?)"
+      },
       "device::share": {
         "least": 1,
         "signature": "(device::ShareOptions) -> int"
-      },
-      "device::stand_in_network": {
-        "least": 1,
-        "signature": "(bool)"
       },
       "device::vibrate": {
         "least": 1,
@@ -4601,10 +4608,6 @@
       "engine::dark_mode": {
         "least": 0,
         "signature": "() -> bool"
-      },
-      "engine::delta": {
-        "least": 0,
-        "signature": "() -> float"
       },
       "engine::device": {
         "least": 0,
@@ -4686,41 +4689,13 @@
         "least": 1,
         "signature": "(bool)"
       },
-      "engine::set_time_scale": {
-        "least": 1,
-        "signature": "(float)"
-      },
       "engine::target": {
         "least": 0,
         "signature": "() -> engine::Target"
       },
-      "engine::tick": {
-        "least": 0,
-        "signature": "() -> int"
-      },
-      "engine::tick_hz": {
-        "least": 0,
-        "signature": "() -> int"
-      },
-      "engine::time": {
-        "least": 0,
-        "signature": "() -> float"
-      },
-      "engine::time_scale": {
-        "least": 0,
-        "signature": "() -> float"
-      },
-      "engine::time_zone": {
-        "least": 0,
-        "signature": "() -> str?"
-      },
       "engine::timings": {
         "least": 0,
         "signature": "() -> engine::Timings?"
-      },
-      "engine::unix_time": {
-        "least": 0,
-        "signature": "() -> float"
       },
       "engine::user_data_directory": {
         "least": 0,
@@ -4729,10 +4704,6 @@
       "engine::user_data_directory_of": {
         "least": 1,
         "signature": "(str) -> str"
-      },
-      "engine::utc_offset": {
-        "least": 1,
-        "signature": "(float) -> int"
       },
       "engine::watch": {
         "least": 2,
@@ -5201,6 +5172,22 @@
       "json::parse_checked": {
         "least": 1,
         "signature": "(str) -> json::ParseResult"
+      },
+      "json::read": {
+        "least": 1,
+        "signature": "(str) -> any"
+      },
+      "json::read_async": {
+        "least": 1,
+        "signature": "(str) -> int"
+      },
+      "json::write": {
+        "least": 1,
+        "signature": "(str, any, fs::WriteOptions?)"
+      },
+      "json::write_async": {
+        "least": 1,
+        "signature": "(str, any, fs::WriteOptions?) -> int"
       },
       "log::clear": {
         "least": 0,
@@ -6146,10 +6133,6 @@
         "least": 1,
         "signature": "(Node) -> Node"
       },
-      "node.patch_component": {
-        "least": 2,
-        "signature": "(Node, str, any) -> bool"
-      },
       "node.path": {
         "least": 1,
         "signature": "(Node) -> str"
@@ -6189,10 +6172,6 @@
       "node.script_props": {
         "least": 1,
         "signature": "(Node) -> any"
-      },
-      "node.set_component": {
-        "least": 2,
-        "signature": "(Node, str, any)"
       },
       "node.set_name": {
         "least": 2,
@@ -7358,7 +7337,19 @@
         "least": 0,
         "signature": "(any, Node?, scene::InstantiateOptions?)"
       },
-      "scene::instantiate_async": {
+      "scene::instantiate_file": {
+        "least": 1,
+        "signature": "(str, Node?, scene::InstantiateOptions?)"
+      },
+      "scene::instantiate_file_async": {
+        "least": 1,
+        "signature": "(str, Node?, scene::InstantiateOptions?) -> int"
+      },
+      "scene::instantiate_text": {
+        "least": 1,
+        "signature": "(str, Node?, scene::InstantiateOptions?)"
+      },
+      "scene::instantiate_text_async": {
         "least": 1,
         "signature": "(str, Node?, scene::InstantiateOptions?) -> int"
       },
@@ -7373,6 +7364,10 @@
       "scene::node_count": {
         "least": 0,
         "signature": "() -> int"
+      },
+      "scene::patch_components": {
+        "least": 1,
+        "signature": "([scene::ComponentWrite]) -> bool"
       },
       "scene::preload": {
         "least": 1,
@@ -7394,6 +7389,10 @@
         "least": 0,
         "signature": "() -> Node"
       },
+      "scene::set_components": {
+        "least": 1,
+        "signature": "([scene::ComponentWrite])"
+      },
       "scene::set_variable": {
         "least": 1,
         "signature": "(str, any)"
@@ -7409,6 +7408,10 @@
       "scene::take_changes": {
         "least": 0,
         "signature": "() -> [scene::Change]"
+      },
+      "scene::to_table": {
+        "least": 1,
+        "signature": "(Node, scene::ToTomlOptions?) -> any"
       },
       "scene::to_toml": {
         "least": 1,
@@ -7526,21 +7529,25 @@
         "least": 0,
         "signature": "() -> [str]"
       },
-      "settings::merge_toml": {
+      "settings::load": {
         "least": 1,
-        "signature": "(str)"
+        "signature": "(str) -> bool"
+      },
+      "settings::merge": {
+        "least": 0,
+        "signature": "(any)"
       },
       "settings::overrides": {
         "least": 1,
         "signature": "(str) -> [str]"
       },
+      "settings::save": {
+        "least": 2,
+        "signature": "(str, str)"
+      },
       "settings::set": {
         "least": 1,
         "signature": "(str, any)"
-      },
-      "settings::to_toml": {
-        "least": 2,
-        "signature": "(str, str) -> str"
       },
       "skeleton::bones": {
         "least": 1,
@@ -10858,6 +10865,42 @@
         "least": 2,
         "signature": "(float, int) -> any"
       },
+      "time::delta": {
+        "least": 0,
+        "signature": "() -> float"
+      },
+      "time::elapsed": {
+        "least": 0,
+        "signature": "() -> float"
+      },
+      "time::scale": {
+        "least": 0,
+        "signature": "() -> float"
+      },
+      "time::set_scale": {
+        "least": 1,
+        "signature": "(float)"
+      },
+      "time::tick": {
+        "least": 0,
+        "signature": "() -> int"
+      },
+      "time::tick_hz": {
+        "least": 0,
+        "signature": "() -> int"
+      },
+      "time::time_zone": {
+        "least": 0,
+        "signature": "() -> str?"
+      },
+      "time::unix_time": {
+        "least": 0,
+        "signature": "() -> float"
+      },
+      "time::utc_offset": {
+        "least": 1,
+        "signature": "(float) -> int"
+      },
       "toml::encode": {
         "least": 0,
         "signature": "(any) -> str"
@@ -10881,6 +10924,30 @@
       "toml::patch_async": {
         "least": 1,
         "signature": "(str, any) -> int"
+      },
+      "toml::patch_file": {
+        "least": 1,
+        "signature": "(str, any)"
+      },
+      "toml::patch_file_async": {
+        "least": 1,
+        "signature": "(str, any) -> int"
+      },
+      "toml::read": {
+        "least": 1,
+        "signature": "(str) -> any"
+      },
+      "toml::read_async": {
+        "least": 1,
+        "signature": "(str) -> int"
+      },
+      "toml::write": {
+        "least": 1,
+        "signature": "(str, any, fs::WriteOptions?)"
+      },
+      "toml::write_async": {
+        "least": 1,
+        "signature": "(str, any, fs::WriteOptions?) -> int"
       },
       "ui::chord_text": {
         "least": 1,
@@ -10990,10 +11057,6 @@
         "least": 0,
         "signature": "(ui::RepaintOptions?)"
       },
-      "ui::row_of": {
-        "least": 2,
-        "signature": "(Node, int) -> Node"
-      },
       "ui::save_pasted_image": {
         "least": 1,
         "signature": "(str) -> bool"
@@ -11013,10 +11076,6 @@
       "ui::set_load_progress": {
         "least": 1,
         "signature": "(float, str?)"
-      },
-      "ui::set_rows": {
-        "least": 2,
-        "signature": "(Node, [any]) -> bool"
       },
       "ui::set_scale": {
         "least": 1,
@@ -11077,6 +11136,10 @@
       "websocket::send_bytes": {
         "least": 2,
         "signature": "(int, [int]) -> bool"
+      },
+      "websocket::send_json": {
+        "least": 1,
+        "signature": "(int, any) -> bool"
       },
       "websocket::send_text": {
         "least": 2,
@@ -11427,7 +11490,9 @@
         "body": "str?",
         "body_bytes": "[int]?",
         "headers": "[http::Header]?",
+        "json": "any",
         "method": "str?",
+        "parse_json": "bool?",
         "save_to": "str?",
         "timeout_seconds": "float?"
       },
@@ -12480,6 +12545,11 @@
         "place": "int?",
         "properties": "any",
         "was": "any"
+      },
+      "scene::ComponentWrite": {
+        "component": "str",
+        "node": "Node",
+        "values": "any"
       },
       "scene::InstantiateOptions": {
         "root": "str?",
@@ -14580,7 +14650,8 @@
         "compression": "bool?",
         "handshake_timeout_seconds": "float?",
         "headers": "[websocket::Header]?",
-        "on_event": "str?"
+        "on_event": "str?",
+        "parse_json": "bool?"
       },
       "websocket::Header": {
         "name": "str",
@@ -14672,7 +14743,6 @@
     "reflection_probe": "A box the room around it was captured inside. A reflective surface within it mirrors that capture, aimed at the box, instead of the distant sky.",
     "rope_joint2d": "How long a `joint2d` of kind rope may stretch.",
     "rope_joint3d": "How long a `joint3d` of kind rope may stretch.",
-    "scene_rows": "A `scroll`'s rows, each an instance of one scene part, built only while in view or `ahead` rows from it, at most `per_frame` a frame. `ui::set_rows` hands them their items, and each row's script hears its item through `show(data)` when it is bound to one; a row scrolled away is hidden and bound again to the next. Rows are as tall as their part lays them out, the theme's sizes included, and a row not built holds the space it last measured, or the rows' mean",
     "screen_notifier2d": "A box that announces `screen_entered` as it comes on screen and `screen_exited` as it leaves; `offset` and `size` place it around the node. A hidden node is off screen.",
     "shape2d": "A 2D primitive at the node, tinted by `color` and drawn with `texture`: `shape` is a `circle`, `rectangle`, `capsule`, `ellipse`, `star` or `ngon`, and the dimensions that kind reads. A stroked line is `line2d`.",
     "shape3d": "A 3D primitive at the node, tinted by `color` and drawn with `texture`: `shape` is a `sphere`, `box`, `capsule`, `cylinder`, `cone`, `plane`, `torus`, `pyramid`, `prism` or `tube`, and the dimensions that kind reads.",
@@ -14727,7 +14797,7 @@
     "widget_grid": "The rows a `grid` reads: its tracks and its named areas.",
     "widget_image": "The rows an `image` reads: its picture, the part of it drawn and how it sits in its box.",
     "widget_layout": "The rows a container reads: how it lays out what is in it.",
-    "widget_list": "The rows a `list` or `tree` reads: its card faces, and what a drag or a mark on a row does.",
+    "widget_list": "The rows a `list` or `tree` reads: how its cards are laid out, and what a drag or a mark on a row does.",
     "widget_menu": "The rows a `menu` reads: where its popup opens and what shuts it.",
     "widget_pin": "Holds a root widget to a node of the 2D world, where `camera` draws it into its `view`: the root's `anchor` sits on that point, `x` and `y` in from it, and follows it every frame. A `constrain`ed one stays inside the view. Not drawn while the point is unknown: no window, or a view not drawn yet.",
     "widget_range": "The rows a `slider`, `number_field` or `progress_bar` reads: where it stands in its range, how it moves and how it is drawn.",
@@ -15654,11 +15724,6 @@
     "rope_joint3d": [
       "max_length"
     ],
-    "scene_rows": [
-      "scene",
-      "ahead",
-      "per_frame"
-    ],
     "screen_notifier2d": [
       "size",
       "offset"
@@ -16546,9 +16611,6 @@
     "rope_joint3d": [
       "3d",
       "physics"
-    ],
-    "scene_rows": [
-      "ui"
     ],
     "screen_notifier2d": [
       "2d",
@@ -22199,26 +22261,6 @@
         "type": "float"
       }
     },
-    "scene_rows": {
-      "ahead": {
-        "default": 4,
-        "description": "Rows kept built past each edge of the view",
-        "min": 0,
-        "type": "int"
-      },
-      "per_frame": {
-        "default": 4,
-        "description": "The most rows built in one frame; a row already built and scrolled away is bound again without counting",
-        "min": 1,
-        "type": "int"
-      },
-      "scene": {
-        "asset": "scene",
-        "default": "",
-        "description": "The part each row is an instance of; its root is a widget",
-        "type": "asset"
-      }
-    },
     "screen_notifier2d": {
       "offset": {
         "default": [
@@ -26206,7 +26248,7 @@
           0.0,
           0.0
         ],
-        "description": "A colour laid over the fill or the gradient at its own alpha, in every state, as `#rrggbbaa` or channels: what a tween fades in or out, a row's flash or a missed key's red; fully transparent lays nothing",
+        "description": "A colour laid over the fill or the gradient at its own alpha, in every state, as `#rrggbbaa` or channels: what a tween fades in or out, a row's flash or a wrong answer's red; fully transparent lays nothing",
         "group": "paint",
         "type": "color"
       },
@@ -26463,7 +26505,7 @@
       },
       "rotation": {
         "default": 0.0,
-        "description": "How far the widget and what it holds are drawn turned about its middle, clockwise in degrees, as CSS's `rotate`: the layout and what the pointer reaches stay; a tween turns it, as a chest shaking",
+        "description": "How far the widget and what it holds are drawn turned about its middle, clockwise in degrees, as CSS's `rotate`: the layout and what the pointer reaches stay; a tween turns it, as a shake does",
         "group": "placement",
         "type": "float"
       },
@@ -26565,7 +26607,7 @@
           0.0,
           0.0
         ],
-        "description": "A colour laid over the edge at its own alpha, in every state, as `fill_over` over the fill: a missed key's edge held in its red, then eased out by a tween; fully transparent lays nothing",
+        "description": "A colour laid over the edge at its own alpha, in every state, as `fill_over` over the fill: an edge held in red, then eased out by a tween; fully transparent lays nothing",
         "group": "paint",
         "type": "color"
       },
@@ -26757,7 +26799,7 @@
       },
       "trailing_role": {
         "default": "",
-        "description": "A role from the theme the trailing part wears as a chip, as a price in coins on a Start button (daisyUI's badge inside a `btn`): `trailing_icon` then `trailing` side by side, `gap` from the caption, inside the role's padding on its `fill` and `radius` (half the chip's height where it names none), the glyph in its `icon_color` and the words in its `text_color` at its `font_size`. Empty draws the trailing part bare",
+        "description": "A role from the theme the trailing part wears as a chip, as a count on a Buy button (daisyUI's badge inside a `btn`): `trailing_icon` then `trailing` side by side, `gap` from the caption, inside the role's padding on its `fill` and `radius` (half the chip's height where it names none), the glyph in its `icon_color` and the words in its `text_color` at its `font_size`. Empty draws the trailing part bare",
         "type": "string"
       }
     },
@@ -27414,7 +27456,7 @@
       },
       "sheet": {
         "default": "",
-        "description": "The picture a `list` cuts its card faces from",
+        "description": "The picture a `list` cuts its cards' icons from, each card naming its part",
         "type": "string"
       }
     },
@@ -29657,10 +29699,6 @@
           "value": "\"shortcuts\""
         },
         {
-          "name": "SCENE_ROWS",
-          "value": "\"scene_rows\""
-        },
-        {
           "name": "WIDGET",
           "value": "\"widget\""
         }
@@ -29878,12 +29916,12 @@
       "doc": "What a phone lends a game beyond the store: its motor, the share sheet, the photo picker and the store's review prompt. A call that answers does so through `task::wait` with a map whose `kind` is `shared`, `picked`, `done`, `cancelled`, `error` or `unsupported`, each an `EVENT_*` constant. `platform::is_available` says which of them work here. A test answers `share`, `pick_photo` and `request_review` from the file `BALAUR_STAND_INS` names.",
       "docs": {
         "haptic": "One tap of feedback, named by a `HAPTIC_*` constant: iOS's feedback generators, Android's predefined effects, a short buzz on a page. Nothing on a desktop, and never recorded.",
-        "network": "Whether the device has a network, as the OS last said: `online`, `offline`, or `unknown` before it said or where no watcher runs. `network_changed` says each change, with `{ online }`. The OS's word, not the server's: a network can be up and lead nowhere, which a request's `cause` tells.",
+        "network": "Whether the device has a network: `online`, `offline`, or `unknown` before the OS said or where no watcher runs. A hold `set_network` made answers instead of the OS. `network_changed` says each change, with `{ online }`. The OS's word, not the server's: a network can be up and lead nowhere, which a request's `cause` tells.",
         "pick_photo": "Show the OS's picker of one picture over the game, and return the id its answer carries: `picked` with the file's `bytes` (`[int]`) and its media `type` (`image/jpeg`, `image/png`), `cancelled` when shut with none, `error`, or `unsupported` where there is no picker. iOS's photo picker answers a JPEG; Android's photo picker, a Mac's, Windows' or Linux's file dialog (PNG, JPEG, WebP, GIF, BMP) and a page's file input the file as it is. `image::encode_async` makes it small enough to upload.",
         "power": "What the device's power says now: iOS and a Mac say how hot it runs and whether Low Power Mode is on, an iPhone its battery too; Android all four (its thermal status from Android 10). Read at the call, so every few seconds and not every frame. Presentation only, like `engine::timings`: nothing records it, so a `fixed_update` must not branch on it.",
         "request_review": "Ask the store to show its prompt to rate the game, and return the id its `done` answer carries. The store decides whether it shows, and says nothing about what the player did. On Android it is Play's review flow, in a build whose `[android] capabilities` has `in-app-review`; `unsupported` anywhere else.",
+        "set_network": "Hold the network `device::NETWORK_ONLINE` or `device::NETWORK_OFFLINE` whatever the OS says, or follow the OS again with nil. Held offline, every engine socket is off: `http::request`, `websocket::connect` and a multiplayer link fail with the `offline` cause, and those open end as a dropped link does. `network()` and `network_changed` follow the hold. For a test, or a game's own offline setting.",
         "share": "Show the OS's share sheet over the game, and return the id its answer carries: `shared` with the `target` the player picked where the OS names it, `cancelled`, `error`, or `unsupported` where there is no sheet.",
-        "stand_in_network": "Move the network a test's stand-ins named (`\"device.network\"`), as the OS would: `network_changed` follows. Refused in a run whose stand-ins do not name it.",
         "vibrate": "Buzz the device's motor for that many seconds: Android's vibrator, a page's `navigator.vibrate`, the iPhone's one system buzz whatever the length. Nothing on a desktop, and never recorded, like rumble."
       },
       "editor": [],
@@ -29893,8 +29931,8 @@
         "pick_photo": "external",
         "power": "reads",
         "request_review": "external",
+        "set_network": "changes",
         "share": "external",
-        "stand_in_network": "changes",
         "vibrate": "external"
       },
       "functions": [
@@ -29903,8 +29941,8 @@
         "pick_photo",
         "power",
         "request_review",
+        "set_network",
         "share",
-        "stand_in_network",
         "vibrate"
       ],
       "live_receivers": [],
@@ -29917,8 +29955,8 @@
         "pick_photo": "() -> int",
         "power": "() -> device::Power",
         "request_review": "() -> int",
+        "set_network": "(str?)",
         "share": "(device::ShareOptions) -> int",
-        "stand_in_network": "(bool)",
         "vibrate": "(float)"
       }
     },
@@ -29926,22 +29964,28 @@
       "acts_on": {},
       "components": [],
       "constants": [],
-      "doc": "Bytes to base64 text and back, and UTF-8 bytes back to text.",
+      "doc": "Bytes to base64 text and back, UTF-8 bytes back to text, and text to a URL's percent-encoding and back.",
       "docs": {
         "base64": "Bytes as standard base64 with padding; a value outside 0 to 255 traps.",
         "from_base64": "The bytes a base64 string encodes, in the standard alphabet with its padding; text that is not base64 traps.",
-        "from_utf8": "The text UTF-8 bytes spell; nil when they are not UTF-8, a value outside 0 to 255 included."
+        "from_url": "The text a percent-encoded URL part spells, each `%XX` its byte and `+` left a `+`; nil where a `%` is not followed by two hex digits or the bytes are not UTF-8.",
+        "from_utf8": "The text UTF-8 bytes spell; nil when they are not UTF-8, a value outside 0 to 255 included.",
+        "url": "Text as a URL's path segment or query value carries it (RFC 3986): every byte but a letter, a digit and `-._~` written as `%XX`."
       },
       "editor": [],
       "effects": {
         "base64": "script",
         "from_base64": "script",
-        "from_utf8": "script"
+        "from_url": "script",
+        "from_utf8": "script",
+        "url": "script"
       },
       "functions": [
         "base64",
         "from_base64",
-        "from_utf8"
+        "from_url",
+        "from_utf8",
+        "url"
       ],
       "live_receivers": [],
       "live_results": [],
@@ -29950,20 +29994,21 @@
       "signatures": {
         "base64": "([int]) -> str",
         "from_base64": "(str) -> [int]",
-        "from_utf8": "([int]) -> str?"
+        "from_url": "(str) -> str?",
+        "from_utf8": "([int]) -> str?",
+        "url": "(str) -> str"
       }
     },
     {
       "acts_on": {},
       "components": [],
       "constants": [],
-      "doc": "The running app: its clock, command-line `args`, `user_data_dir`, loaded `plugins` and `quit`.",
+      "doc": "The running app: command-line `args`, `user_data_directory`, loaded `plugins` and `quit`. The clock is `time`'s.",
       "docs": {
         "args": "The command-line arguments the app was started with, empty when it was given none.",
         "boot_phases": "The boot by phase, in the order they ran, each `{ name, seconds }`: what `--timings` prints under `boot`. A run that draws ends with `to first frame`, the process's start to its first picture, once that is on the screen; empty where the tool that started the run timed nothing. A replay answers the boot its recording read.",
         "build": "The running engine and what it plays: its `version`, the `build` id (`v0.1.0`, `nightly-<sha>`) and the `commit` hash it was packaged from, nil for an engine built from source; and the `target` the game was exported for (`macos-universal`, `windows-x64`, `ios`, `android`, `web`), nil for a run from the sources; and what runs its `scripts` (`native`, `wasmtime`, `wasmi`, `browser`), nil before they first run.",
         "dark_mode": "Whether the system is in dark mode this tick; every script's `on_dark_mode_changed(bool)` is called when it changes. False where nothing says.",
-        "delta": "Seconds the frame in progress covers, the same number a system is handed.",
         "device": "The machine: `os_version` (`15.2` on macOS and iOS, `10.0.26100` on Windows, `14` on Android, the distribution's name and version on Linux), the `model` id (`Mac15,8`, `iPhone16,1`, `Google Pixel 8`, a PC's firmware product name), the CPU `arch` this build runs as, its logical `cores` and `performance_cores`, and its physical `memory` in bytes. A page says only its cores and the browser's rounded memory. Read from the OS at the call; a replay answers the machine its recording read. The GPU is `window::gpu`.",
         "device_id": "One id per install, made on first use and kept in the user directory: what a device login sends. Recorded with the session.",
         "environment": "An environment variable's value, nil when it is unset. Nil on the web, which has none. Outside the simulation, like `args`: a replay does not record it.",
@@ -29984,27 +30029,23 @@
         "set_content_root": "Play the content of the project at `root`: its `strings/` catalogues and its `fonts/` are read from there, and the subtree `debugger.set_scope` names draws in them. For a host running a project other than its own: the editor, whose own root has neither. An empty string plays the project's own again.",
         "set_paused": "Pause or resume the game. Every node whose `process` mode is `pausable` stops ticking, physics holds both worlds, and the frame loop keeps drawing; an `always` subtree is what a pause menu runs in. Every script's `on_paused_changed(bool)` follows, the ones the pause just stopped included.",
         "set_script_profiling": "Start or stop counting what each script costs. Turning it on clears the tally; on from off, or off from on, rebuilds every Balaur Script file between frames, with counters or without, carrying its fields across.",
-        "set_time_scale": "Multiply wall-clock time before the simulation is owed it: 0.5 is slow motion, 2.0 fast forward, each still whole fixed steps. Zero stops time without stopping a single node. A replay and a networked session drive by tick and ignore it.",
         "target": "Where this runs: `{ os, web, mobile, touchscreen, editor, dev }`, `dev` being a run from the sources rather than an exported pack. Recorded in a session's header, so a replay on another machine answers as the original did.",
-        "tick": "Which frame this is, counted whole: what simulation code branches on instead of `time`.",
-        "tick_hz": "How many fixed steps a second this run takes, from `[time] tick_hz`. 60 unless the project says otherwise.",
-        "time": "Seconds of engine time since the app started, accumulated as a float.",
-        "time_scale": "What time is being multiplied by; 1.0 is real time.",
-        "time_zone": "The player's time zone by its IANA name, as `Europe/Madrid`: what a server that keeps a zone by name is sent. macOS's and iOS's system zone, Android's setting, Windows' zone as CLDR names it, a Linux's `TZ` or `/etc/localtime`, a page's `Intl` zone. Nil where the platform names none. Read from the system on each call, never recorded, and no hook says it changed: read it when it is needed. A test names it in the file `BALAUR_STAND_INS` names, `\"engine.time_zone\": \"Europe/Madrid\"`.",
         "timings": "What the last frame cost, in seconds: `{ frame, wall, cpu, cost, fixed_steps, stages, spans }`. Presentation only: branching a `fixed_update` on wall time desyncs, and nothing records it.",
-        "unix_time": "The wall clock at the top of this tick, in seconds since 1970. Read once per frame and recorded, so a replay sees the time the recording saw. A tool's own script, on a node outside the subtree `debugger::set_scope` names, reads the machine's clock, which a replay does not feed.",
         "user_data_directory": "A writable per-user directory for saves and settings, created on first call and named after the project. A game the editor plays answers with its own, the folder it has when run alone.",
         "user_data_directory_of": "The user data directory a project of that name has, not created: where a tool finds another game's saves and logs.",
-        "utc_offset": "How far the player's time zone is from UTC at `at` (seconds since 1970), in seconds east, daylight saving included: `unix_time() + utc_offset(t)` is what their clock says of `t`. 0 where the platform says nothing. Read from the system, never recorded.",
         "watch": "Follow a directory outside the project the way a run follows the project: a script loaded from it hot reloads when its file changes, and with no `extensions` every other file reloads as the project's own content does. A script hears each burst of changes once with `events::listen(this.node, \"files_changed\")`, as `on_files_changed(paths)`, each path spelled from `directory` and with one of `extensions`, or any file when that is empty. A run hears its own project's files the same way, by project-relative path, every file but its scripts and those under a dot folder. An empty list is more than the watcher could name, so what is held has to be checked again. Answers false where nothing can be followed: a pack, a browser, a run with watching off, as `balaur run --headless` and `--offscreen` are without `--watch`. The directory has to be one `fs` may reach."
       },
-      "editor": [],
+      "editor": [
+        "reload_scripts",
+        "set_content_root",
+        "user_data_directory_of",
+        "watch"
+      ],
       "effects": {
         "args": "reads",
         "boot_phases": "reads",
         "build": "reads",
         "dark_mode": "reads",
-        "delta": "reads",
         "device": "reads",
         "device_id": "reads",
         "environment": "reads",
@@ -30025,18 +30066,10 @@
         "set_content_root": "external",
         "set_paused": "external",
         "set_script_profiling": "external",
-        "set_time_scale": "external",
         "target": "reads",
-        "tick": "reads",
-        "tick_hz": "reads",
-        "time": "reads",
-        "time_scale": "reads",
-        "time_zone": "reads",
         "timings": "reads",
-        "unix_time": "reads",
         "user_data_directory": "reads",
         "user_data_directory_of": "reads",
-        "utc_offset": "reads",
         "watch": "external"
       },
       "functions": [
@@ -30044,7 +30077,6 @@
         "boot_phases",
         "build",
         "dark_mode",
-        "delta",
         "device",
         "device_id",
         "environment",
@@ -30065,18 +30097,10 @@
         "set_content_root",
         "set_paused",
         "set_script_profiling",
-        "set_time_scale",
         "target",
-        "tick",
-        "tick_hz",
-        "time",
-        "time_scale",
-        "time_zone",
         "timings",
-        "unix_time",
         "user_data_directory",
         "user_data_directory_of",
-        "utc_offset",
         "watch"
       ],
       "live_receivers": [],
@@ -30088,7 +30112,6 @@
         "boot_phases": "() -> [engine::BootPhase]",
         "build": "() -> engine::Build",
         "dark_mode": "() -> bool",
-        "delta": "() -> float",
         "device": "() -> engine::Device",
         "device_id": "() -> str",
         "environment": "(str) -> str?",
@@ -30109,18 +30132,10 @@
         "set_content_root": "(str)",
         "set_paused": "(bool)",
         "set_script_profiling": "(bool)",
-        "set_time_scale": "(float)",
         "target": "() -> engine::Target",
-        "tick": "() -> int",
-        "tick_hz": "() -> int",
-        "time": "() -> float",
-        "time_scale": "() -> float",
-        "time_zone": "() -> str?",
         "timings": "() -> engine::Timings?",
-        "unix_time": "() -> float",
         "user_data_directory": "() -> str",
         "user_data_directory_of": "(str) -> str",
-        "utc_offset": "(float) -> int",
         "watch": "(str, [str]) -> bool"
       }
     },
@@ -30599,7 +30614,7 @@
           "value": "\"upload\""
         }
       ],
-      "doc": "HTTP requests off the frame: `method`, `headers`, `body` or `body_bytes`, `timeout_seconds` and `save_to` options. `task::wait` on the id answers a map whose `kind` is `response`, with `status`, `headers` and `body`, or `error`, with its text and a `cause` (a `CAUSE_*` constant: `offline`, `dns`, `refused`, `connect_timeout`, `timeout`, `tls`, `reset` or `other`); a `save_to` download reports as the `http_progress` event with `kind` `progress`, and a body over 256 KB going out with `kind` `upload`, natively; a browser's fetch does not report one. Each kind is an `EVENT_*` constant.",
+      "doc": "HTTP requests off the frame: `method`, `headers`, `body` or `body_bytes`, `timeout_seconds` and `save_to` options. `task::wait` on the id answers a map whose `kind` is `response`, with `status`, `headers` and `body`, or `json` in place of `body` where the request asked `parse_json`, nil for a body that is not JSON; or `error`, with its text and a `cause` (a `CAUSE_*` constant: `offline`, `dns`, `refused`, `connect_timeout`, `timeout`, `tls`, `reset` or `other`); a `save_to` download reports as the `http_progress` event with `kind` `progress`, and a body over 256 KB going out with `kind` `upload`, natively; a browser's fetch does not report one. Each kind is an `EVENT_*` constant.",
       "docs": {
         "cancel": "Stop waiting on a request: its reply is dropped, a download stops writing, and any await hears `kind` `cancelled` next frame. False when it had already finished.",
         "in_flight": "How many requests started here have an answer, `cancelled` included, still to be delivered; 0 means every one has woken its waiter, so a test's end waits with `while http::in_flight() > 0 { await task::frames(1); }`.",
@@ -31702,7 +31717,11 @@
         "encode_async": "`encode` on a worker, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`. A value with no JSON form answers `{ kind: \"error\", error }` instead of ending the script.",
         "parse": "The value a JSON document describes; nil for text that does not parse, as for `null`.",
         "parse_async": "`parse` off the frame: the text is parsed on a worker, and `task::wait` on the token answers its value on the first tick after it is done; a replay wakes it on the tick the recording did, a rollback session on the next tick: `let pack = await task::wait(json::parse_async(text));`.",
-        "parse_checked": "Parse JSON with a diagnostic for malformed text."
+        "parse_checked": "Parse JSON with a diagnostic for malformed text.",
+        "read": "The value a JSON file describes, read as `fs::read` reads it; nil where the file is missing or does not parse.",
+        "read_async": "`read` with the file read and parsed on a worker, and `task::wait` on the token answers it on the first tick after it is done, as for `parse_async`.",
+        "write": "A value written to a file as JSON, as `fs::write` writes text; one with no JSON form is an error.",
+        "write_async": "`write` with the text written out and saved on a worker. The token answers nil once the file is whole, or `{ kind: \"error\", error }`."
       },
       "editor": [],
       "effects": {
@@ -31710,14 +31729,22 @@
         "encode_async": "external",
         "parse": "reads",
         "parse_async": "external",
-        "parse_checked": "reads"
+        "parse_checked": "reads",
+        "read": "reads",
+        "read_async": "external",
+        "write": "external",
+        "write_async": "external"
       },
       "functions": [
         "encode",
         "encode_async",
         "parse",
         "parse_async",
-        "parse_checked"
+        "parse_checked",
+        "read",
+        "read_async",
+        "write",
+        "write_async"
       ],
       "live_receivers": [],
       "live_results": [],
@@ -31728,7 +31755,11 @@
         "encode_async": "(any) -> int",
         "parse": "(str) -> any",
         "parse_async": "(str) -> int",
-        "parse_checked": "(str) -> json::ParseResult"
+        "parse_checked": "(str) -> json::ParseResult",
+        "read": "(str) -> any",
+        "read_async": "(str) -> int",
+        "write": "(str, any, fs::WriteOptions?)",
+        "write_async": "(str, any, fs::WriteOptions?) -> int"
       }
     },
     {
@@ -32294,7 +32325,7 @@
         "start": "On a host, start with whoever is in rather than waiting for `players`; false when there is no lobby to start.",
         "state": "`STATE_IDLE`, `STATE_CONNECTING`, `STATE_LOBBY` or `STATE_PLAYING`.",
         "stats": "`{ rtt_ms, loss, bytes_in, bytes_out }` for the link a slot is reached over; nil for this machine's own. An observer: never simulate from it.",
-        "tick": "The match tick being simulated; what a match branches on instead of `engine.tick`."
+        "tick": "The match tick being simulated; what a match branches on instead of `time::tick`."
       },
       "editor": [],
       "effects": {
@@ -32375,7 +32406,24 @@
         "states",
         "transform"
       ],
-      "constants": [],
+      "constants": [
+        {
+          "name": "PROCESS_ALWAYS",
+          "value": "\"always\""
+        },
+        {
+          "name": "PROCESS_DISABLED",
+          "value": "\"disabled\""
+        },
+        {
+          "name": "PROCESS_INHERIT",
+          "value": "\"inherit\""
+        },
+        {
+          "name": "PROCESS_PAUSABLE",
+          "value": "\"pausable\""
+        }
+      ],
       "doc": "What every node has: name, path, transform, children, components and script. Each function takes the node first; scripts call it as a method, `self.node.get_node(\"Arm\")`.",
       "docs": {
         "add_child": "Create a named child node under this one and return it.",
@@ -32409,9 +32457,8 @@
         "overlay": "The node's own overlay colour as r, g, b, a channel floats; transparent black lays nothing over.",
         "overrides": "What the node changes of what the prefab that built it asks: a table by component of the properties it sets differently, and its script's under `script`. Empty for a node no prefab built.",
         "parent": "The node's parent, nil at the root.",
-        "patch_component": "Change the properties the table names and leave the rest of the component where they were. On a node without the component this adds it, the schema defaults being what it currently holds. Answers whether the component took the values: one it refuses goes to the log with its reason, and the script goes on. A component or property nothing has, or a node that is gone, is an error.",
         "path": "The node's slash-separated path, built by climbing parents from the node up to the root.",
-        "process": "When this node ticks: \"inherit\", \"pausable\", \"always\" or \"disabled\". \"inherit\" is the default and takes the nearest ancestor's answer.",
+        "process": "When this node ticks, as a `node::PROCESS_*` constant. `PROCESS_INHERIT` is the default and takes the nearest ancestor's answer.",
         "queue_free": "Destroy the node and its subtree at the end of the frame.",
         "remove_component": "Take the named component off the node.",
         "remove_tag": "Take a name off the node; a name it never had is left alone.",
@@ -32419,12 +32466,11 @@
         "script_field": "A member the node's script instance holds, read by another script: GDScript's `node.speed`. Nil for no script or no such member.",
         "script_path": "The path of the script the node names, nil when it names none; named whether or not it runs.",
         "script_props": "What the node sets over its script's exported defaults, as a table; empty when it sets nothing.",
-        "set_component": "Give the node the named component, built from the given table over the component's schema defaults. Every property the table leaves out goes back to its default; `patch_component` is the one that changes a property and leaves the rest. A script hears every write to the scene, this one and a node added, freed, renamed or moved, with `events::listen(this.node, \"changed\")`, as `on_changed(entries)` at the top of the next frame.",
         "set_global_position": "Put the node at a world point, Godot's `global_position = point`: it writes the `position` that lands there under its parent's pose as of the last transform sync, so `global_position` reads the point once the next sync has run. An axis a zero scale above flattens, or a point that is not finite, keeps the node's own coordinate.",
         "set_name": "Rename the node, doing nothing when it carries no name.",
         "set_overlay": "Lay a colour over every pixel the node and its subtree draw, mixing its colour `a` of the way toward it and keeping its alpha, as a canvas fills `source-atop`: `Color(1.0, 0.78, 0.24, 0.6)` gilds a sprite's opaque pixels at 60 %. An ancestor's lays over the node's. Transparent black lays nothing.",
         "set_parent": "Move the node under another, keeping where it is in the world; an error for a cycle or a dead parent.",
-        "set_process": "Set when the node and its subtree tick. \"always\" runs through a pause, which is what a pause menu is; \"disabled\" never runs; \"inherit\" goes back to the parent's. Physics is one world and is held whole by a pause whatever this says.",
+        "set_process": "Set when the node and its subtree tick, as a `node::PROCESS_*` constant. `PROCESS_ALWAYS` runs through a pause, which is what a pause menu is; `PROCESS_DISABLED` never runs; `PROCESS_INHERIT` goes back to the parent's. Physics is one world and is held whole by a pause whatever this says.",
         "set_script": "Name the node's script and what it sets, without running it: what a scene's `script` key says and `attach_script` also starts. Nil takes the script off.",
         "set_sibling_index": "Move the node to that place among its siblings, clamped to the end. Order is draw order in a `row` or a `column`, and tree order in the digest.",
         "set_state": "Put the node in one of its `states`: the state's table is patched over the components it names, and `on_state_changed(from, to)` follows. A node already in that state is left alone.",
@@ -32472,7 +32518,6 @@
         "overlay": "reads",
         "overrides": "reads",
         "parent": "reads",
-        "patch_component": "changes",
         "path": "reads",
         "process": "reads",
         "queue_free": "changes",
@@ -32482,7 +32527,6 @@
         "script_field": "reads",
         "script_path": "reads",
         "script_props": "reads",
-        "set_component": "changes",
         "set_global_position": "changes",
         "set_name": "changes",
         "set_overlay": "draws",
@@ -32534,7 +32578,6 @@
         "overlay",
         "overrides",
         "parent",
-        "patch_component",
         "path",
         "process",
         "queue_free",
@@ -32544,7 +32587,6 @@
         "script_field",
         "script_path",
         "script_props",
-        "set_component",
         "set_global_position",
         "set_name",
         "set_overlay",
@@ -32572,10 +32614,8 @@
         "look_at",
         "material",
         "overlay",
-        "patch_component",
         "remove_component",
         "remove_tag",
-        "set_component",
         "set_global_position",
         "set_name",
         "set_overlay",
@@ -32643,7 +32683,6 @@
         "overlay": "(Node) -> Color",
         "overrides": "(Node) -> any",
         "parent": "(Node) -> Node",
-        "patch_component": "(Node, str, any) -> bool",
         "path": "(Node) -> str",
         "process": "(Node) -> str",
         "queue_free": "(Node)",
@@ -32653,7 +32692,6 @@
         "script_field": "(Node, str) -> any",
         "script_path": "(Node) -> str",
         "script_props": "(Node) -> any",
-        "set_component": "(Node, str, any)",
         "set_global_position": "(Node, Vec3)",
         "set_name": "(Node, str)",
         "set_overlay": "(Node, Color)",
@@ -36451,26 +36489,32 @@
         "at": "The `index`th number of the stream `seed` names, uniform in `[0, 1)`: the same for the same two on every platform, and apart from the engine stream, so a tool's layout draws nothing a game would.",
         "float": "A float from the deterministic engine stream, uniform in `[0, 1)`.",
         "int": "A whole number from the deterministic engine stream, uniform in `[low, high]`, both ends included.",
+        "order": "The numbers 0 to `count - 1` in a new order, every order as likely, drawn from the engine stream: a list read in this order is shuffled.",
         "range": "A float from the deterministic engine stream, uniform in `[low, high)`: the two arguments.",
         "seed": "Restart the deterministic engine stream at the given seed, so every draw after it repeats.",
-        "uuid": "A version-4 UUID drawn from the deterministic engine stream, so a replay makes the same ids; not for anything that must be unique across machines."
+        "uuid": "A version-4 UUID drawn from the deterministic engine stream, so a replay makes the same ids; not for anything that must be unique across machines.",
+        "weighted": "An index of `weights`, each drawn with its weight's share of their sum from the engine stream; a weight of zero or less is never drawn, and -1 answers a list with none above zero."
       },
       "editor": [],
       "effects": {
         "at": "script",
         "float": "external",
         "int": "external",
+        "order": "script",
         "range": "external",
         "seed": "external",
-        "uuid": "script"
+        "uuid": "script",
+        "weighted": "script"
       },
       "functions": [
         "at",
         "float",
         "int",
+        "order",
         "range",
         "seed",
-        "uuid"
+        "uuid",
+        "weighted"
       ],
       "live_receivers": [],
       "live_results": [],
@@ -36480,9 +36524,11 @@
         "at": "(int, int) -> float",
         "float": "() -> float",
         "int": "(int, int) -> int",
+        "order": "(int) -> [int]",
         "range": "(float, float) -> float",
         "seed": "(int)",
-        "uuid": "() -> str"
+        "uuid": "() -> str",
+        "weighted": "([float]) -> int"
       }
     },
     {
@@ -37147,21 +37193,27 @@
         "component_tags": "The facets a component type is filed under, for filtering a palette; nil for a name nothing registered.",
         "component_types": "The names of every registered component type, not the components on any node.",
         "current": "The root of the scene the last `switch`, or the run's start, built under a node, the tree's root when nil; no node while none stands there.",
-        "instantiate": "Build a scene document under a parent: its table, as `toml::parse` reads a scene file, or its TOML text, never a path. A table is built as it is, with no text written or parsed on the way. `scripts: false` names each node's script without running it; `root` is the project the text names its files from, when it is not this one, and every path is made absolute against it; under a node of the content the engine plays, that project is the default.",
-        "instantiate_async": "`instantiate` with the document parsed on a worker: `task::wait` on the token answers nil on the first tick after it is built, or `{ kind: \"error\", error }`. A replay builds it on the tick the recording did.",
+        "instantiate": "Build a scene document under a parent from its table, as `toml::read` reads a scene file, with no text written or parsed on the way. `scripts: false` names each node's script without running it; `root` is the project the table names its files from, when it is not this one, and every path is made absolute against it; under a node of the content the engine plays, that project is the default.",
+        "instantiate_file": "`instantiate` from a scene file, read as a prefab is: from the pack in a packed run, and its paths named from the root it lies under, so it takes no `root`.",
+        "instantiate_file_async": "`instantiate_file` with the file read and parsed on a worker, as for `instantiate_text_async`.",
+        "instantiate_text": "`instantiate` from a scene document's TOML text.",
+        "instantiate_text_async": "`instantiate_text` with the text parsed on a worker: `task::wait` on the token answers nil on the first tick after it is built, or `{ kind: \"error\", error }`. A replay builds it on the tick the recording did.",
         "keep_changes": "Keep every change under a node as it happens, each with what it replaced, until `take_changes` hands them over; nil stops, and what was kept goes. An editor's undo, which the `changed` event serves a frame late and merged.",
         "node_by_id": "The node carrying a stable id, which survives the rename and the reparent a path does not; nil when nothing carries it. `under` bounds the search to one subtree, for a tool holding more than one tree.",
         "node_count": "How many nodes are alive, every scene's: what a page's size costs, read without walking the tree.",
+        "patch_components": "Change the properties each write names, in the list's order, and leave the rest where they were; a property already holding its value is left alone. On a node without the component this adds it, the schema defaults being what it holds. Answers whether every component took its values: one it refuses goes to the log with its reason, and the rest are still written. A component or property nothing has, or a node that is gone, is an error.",
         "preload": "Ready a scene before a switch to it: its file and every prefab under it read and parsed now, and the pictures they name decoding on a worker thread. No node is built and nothing in the world changes, so a replay that never preloaded builds the same world. An error when a file does not read or parse, said now rather than at the switch.",
         "preloaded": "Whether a scene `preload` readied is ready to show: its file and every prefab under it read, and every picture they name decoded and on the GPU, so its first frame draws it whole with nothing decoded on that frame. Ask it after `preload` until it answers true, a frame or a `task::frames` apart. An error when a file does not read or parse.",
         "repeat": "One instance of each item's scene file under `host`, in the items' order after the host's other children, and the instance's root for each. An instance is kept from call to call: the same key keeps its node, a new key takes a spare of the same scene, and an instance no item asks for is hidden, not freed, so a list asked for every pass builds only when it grows. Each root is named for its item's `key`, so a binding row handing over the node says which item it is; a spare is named `spare0`, `spare1` and on. An instance's stable ids are the file's under `<host id>/<n>/`, as a prefab instance's are. A scene file with more than one root is an error, as are two items sharing a key and a key that is empty or holds a `/`.",
         "repeat_async": "`repeat` a slice a tick: the instances the host lacks are built hidden, as many a tick as fit in half of one, and `task::wait` on the token answers the nodes `repeat` answers once the last is built. A list `repeat` refuses is an error in the call; a replay builds as many each tick as the recording did.",
         "root": "The tree's root node.",
+        "set_components": "Give each write's node its component whole, in the list's order: the values over the component's schema defaults, every property left out back at its default, the component added where the node lacks it. A component already holding all of it is left alone. A script keeping its list in a field changes the `values` maps in place and passes the same list again. A script hears every write to the scene with `events::listen(this.node, \"changed\")`, as `on_changed(entries)` at the top of the next frame.",
         "set_variable": "Write a scene variable, coerced to the type it was declared with. Every node declaring `on_variable_changed` hears about it at the end of the tick; writing the value it already holds says nothing.",
         "switch": "Go to another scene at the end of this tick, so a script asking inside `update` is not moving the tree it runs in. The scene the last switch built under `under` is freed, each of its scripts' `on_free` running, and `path` is built there new, every `init` running: a visit always starts fresh, and a switch to the file already there is a reset. `under` is the tree's root when nil, where the main scene stands; only that scene's own root goes, so a node a script made beside it under the same parent stays and keeps running. `fade` is seconds of crossover: the old scene's root fades out to the clear colour over the first half, the switch happens, and the new one fades in over the second. A scene `preload` warmed builds from its caches; one it did not is read on the frame.",
         "tagged": "Every node filed under a tag, in tree order; what a scene's `tags` key and `node.add_tag` feed.",
         "take_changes": "The changes kept since the last take, oldest first, emptying the list: `{ node, kind, id }` with `kind` one of `component` (`component`, `properties`, `was`: the table asked before), `attached`, `removed` (`was`), `added` (`parent`), `freed` (`parent`, `place`, `was`: the subtree as scene text), `renamed` (`was`), `moved` (`parent`, `was`: `{ parent, place }`), `script` (`was`: `{ source, props }`, nil for none) and `keys` (`was`: every one of the node's own keys, `visible` to `tags`). Parents are stable ids, so a change outlives the nodes it names.",
-        "to_toml": "The scene under a node, that node its root, as a scene file's text: what `instantiate` builds again. Each component is what was asked of it, a prefab's nodes are their instance's `overrides`, and `root` writes every path under that project's root as it spells it.",
+        "to_table": "What `to_toml` writes, as the table `instantiate` builds again, with no text written on the way.",
+        "to_toml": "The scene under a node, that node its root, as a scene file's text: what `instantiate_text` builds again. Each component is what was asked of it, a prefab's nodes are their instance's `overrides`, and `root` writes every path under that project's root as it spells it.",
         "unload": "Let go of what `preload`, or a pack warming its scenes, readied: the parsed text of the file and its prefabs, and the pictures they name. A scene standing stays where it is, and a picture something still draws is read again when it next asks.",
         "variable": "A scene variable's value, or nil for a name nothing declared. A scene declares them under `[variables]`.",
         "variables": "Every declared variable as `{ name, type, value }`, in name order.",
@@ -37180,19 +37232,25 @@
         "component_types": "reads",
         "current": "reads",
         "instantiate": "calls",
-        "instantiate_async": "external",
+        "instantiate_file": "calls",
+        "instantiate_file_async": "external",
+        "instantiate_text": "calls",
+        "instantiate_text_async": "external",
         "keep_changes": "external",
         "node_by_id": "reads",
         "node_count": "reads",
+        "patch_components": "changes",
         "preload": "external",
         "preloaded": "reads",
         "repeat": "calls",
         "repeat_async": "external",
         "root": "reads",
+        "set_components": "changes",
         "set_variable": "external",
         "switch": "calls",
         "tagged": "reads",
         "take_changes": "external",
+        "to_table": "reads",
         "to_toml": "reads",
         "unload": "external",
         "variable": "reads",
@@ -37211,19 +37269,25 @@
         "component_types",
         "current",
         "instantiate",
-        "instantiate_async",
+        "instantiate_file",
+        "instantiate_file_async",
+        "instantiate_text",
+        "instantiate_text_async",
         "keep_changes",
         "node_by_id",
         "node_count",
+        "patch_components",
         "preload",
         "preloaded",
         "repeat",
         "repeat_async",
         "root",
+        "set_components",
         "set_variable",
         "switch",
         "tagged",
         "take_changes",
+        "to_table",
         "to_toml",
         "unload",
         "variable",
@@ -37248,19 +37312,25 @@
         "component_types": "() -> [str]",
         "current": "(Node?) -> Node",
         "instantiate": "(any, Node?, scene::InstantiateOptions?)",
-        "instantiate_async": "(str, Node?, scene::InstantiateOptions?) -> int",
+        "instantiate_file": "(str, Node?, scene::InstantiateOptions?)",
+        "instantiate_file_async": "(str, Node?, scene::InstantiateOptions?) -> int",
+        "instantiate_text": "(str, Node?, scene::InstantiateOptions?)",
+        "instantiate_text_async": "(str, Node?, scene::InstantiateOptions?) -> int",
         "keep_changes": "(Node?)",
         "node_by_id": "(str, Node?) -> Node",
         "node_count": "() -> int",
+        "patch_components": "([scene::ComponentWrite]) -> bool",
         "preload": "(str)",
         "preloaded": "(str) -> bool",
         "repeat": "(Node, [scene::RepeatItem]) -> [Node]",
         "repeat_async": "(Node, [scene::RepeatItem]) -> int",
         "root": "() -> Node",
+        "set_components": "([scene::ComponentWrite])",
         "set_variable": "(str, any)",
         "switch": "(str, scene::SwitchOptions?)",
         "tagged": "(str) -> [Node]",
         "take_changes": "() -> [scene::Change]",
+        "to_table": "(Node, scene::ToTomlOptions?) -> any",
         "to_toml": "(Node, scene::ToTomlOptions?) -> str",
         "unload": "(str)",
         "variable": "(str) -> any",
@@ -37426,10 +37496,11 @@
         "define": "Declare a setting of your own: `type`, `default`, and optionally `min`, `max`, `options`, `help`, `order` and `applies`. A path starting `editor/` is kept on this machine; anything else ships with the game.",
         "get": "One setting's value here: the narrowest `[override.<tag>]` this platform answers to, else what was set, else what its definition defaults to, else nil.",
         "known_tags": "Every tag a project may write an override for: the engine's, then the project's own from `[export] tags`.",
-        "merge_toml": "Read values out of a TOML text, folding them onto what is already loaded.",
+        "load": "Fold a settings file onto what is already loaded, read as `fs::read` reads it. False where there is no file; one that does not parse is an error.",
+        "merge": "Fold a table of values, as a settings file holds them, onto what is already loaded.",
         "overrides": "The tags this project holds an override for at `path`, in tag order.",
-        "set": "Change one setting, in memory. Whether it takes effect now or on the next run is the setting's own business; `all` reports it as `applies`.",
-        "to_toml": "The text one scope would write, starting from `existing` so anything no setting describes survives. Scope is \"project\" or \"editor\"."
+        "save": "Write one scope's settings into a file, `project` or `editor`, keeping its comments and everything no setting describes; a file not there yet is made.",
+        "set": "Change one setting, in memory. Whether it takes effect now or on the next run is the setting's own business; `all` reports it as `applies`."
       },
       "editor": [],
       "effects": {
@@ -37439,10 +37510,11 @@
         "define": "external",
         "get": "reads",
         "known_tags": "reads",
-        "merge_toml": "external",
+        "load": "external",
+        "merge": "external",
         "overrides": "reads",
-        "set": "external",
-        "to_toml": "reads"
+        "save": "external",
+        "set": "external"
       },
       "functions": [
         "all",
@@ -37451,10 +37523,11 @@
         "define",
         "get",
         "known_tags",
-        "merge_toml",
+        "load",
+        "merge",
         "overrides",
-        "set",
-        "to_toml"
+        "save",
+        "set"
       ],
       "live_receivers": [],
       "live_results": [],
@@ -37467,10 +37540,11 @@
         "define": "(str, any)",
         "get": "(str) -> any",
         "known_tags": "() -> [str]",
-        "merge_toml": "(str)",
+        "load": "(str) -> bool",
+        "merge": "(any)",
         "overrides": "(str) -> [str]",
-        "set": "(str, any)",
-        "to_toml": "(str, str) -> str"
+        "save": "(str, str)",
+        "set": "(str, any)"
       }
     },
     {
@@ -51238,6 +51312,61 @@
       "acts_on": {},
       "components": [],
       "constants": [],
+      "doc": "The clock: the game's own seconds and frames, how fast they run, and the wall clock with the player's time zone.",
+      "docs": {
+        "delta": "Seconds the frame in progress covers, the same number a system is handed.",
+        "elapsed": "Seconds of engine time since the app started, accumulated as a float.",
+        "scale": "What time is being multiplied by; 1.0 is real time.",
+        "set_scale": "Multiply wall-clock time before the simulation is owed it: 0.5 is slow motion, 2.0 fast forward, each still whole fixed steps. Zero stops time without stopping a single node. A replay and a networked session drive by tick and ignore it.",
+        "tick": "Which frame this is, counted whole: what simulation code branches on instead of `elapsed`.",
+        "tick_hz": "How many fixed steps a second this run takes, from `[time] tick_hz`. 60 unless the project says otherwise.",
+        "time_zone": "The player's time zone by its IANA name, as `Europe/Madrid`: what a server that keeps a zone by name is sent. macOS's and iOS's system zone, Android's setting, Windows' zone as CLDR names it, a Linux's `TZ` or `/etc/localtime`, a page's `Intl` zone. Nil where the platform names none. Read from the system on each call, never recorded, and no hook says it changed: read it when it is needed. A test names it in the file `BALAUR_STAND_INS` names, `\"time.time_zone\": \"Europe/Madrid\"`.",
+        "unix_time": "The wall clock at the top of this tick, in seconds since 1970. Read once per frame and recorded, so a replay sees the time the recording saw. A tool's own script, on a node outside the subtree `debugger::set_scope` names, reads the machine's clock, which a replay does not feed.",
+        "utc_offset": "How far the player's time zone is from UTC at `at` (seconds since 1970), in seconds east, daylight saving included: `unix_time() + utc_offset(t)` is what their clock says of `t`. 0 where the platform says nothing. Read from the system, never recorded."
+      },
+      "editor": [],
+      "effects": {
+        "delta": "reads",
+        "elapsed": "reads",
+        "scale": "reads",
+        "set_scale": "external",
+        "tick": "reads",
+        "tick_hz": "reads",
+        "time_zone": "reads",
+        "unix_time": "reads",
+        "utc_offset": "reads"
+      },
+      "functions": [
+        "delta",
+        "elapsed",
+        "scale",
+        "set_scale",
+        "tick",
+        "tick_hz",
+        "time_zone",
+        "unix_time",
+        "utc_offset"
+      ],
+      "live_receivers": [],
+      "live_results": [],
+      "methods": {},
+      "name": "time",
+      "signatures": {
+        "delta": "() -> float",
+        "elapsed": "() -> float",
+        "scale": "() -> float",
+        "set_scale": "(float)",
+        "tick": "() -> int",
+        "tick_hz": "() -> int",
+        "time_zone": "() -> str?",
+        "unix_time": "() -> float",
+        "utc_offset": "(float) -> int"
+      }
+    },
+    {
+      "acts_on": {},
+      "components": [],
+      "constants": [],
       "doc": "TOML text to and from script tables, the format of scene files, asset definitions and component properties.",
       "docs": {
         "encode": "A table written back out as TOML text; a node or callback in it is not data and is an error.",
@@ -51245,7 +51374,13 @@
         "parse": "The table a TOML document describes; nil for text that does not parse.",
         "parse_async": "`parse` on a worker, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`.",
         "patch": "The document's text with this table's keys written into it, keeping every comment, the key order and any table the value does not name. What a tool saving a hand-written file uses instead of `encode`.",
-        "patch_async": "`patch` with the document parsed and written on a worker, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`. A document that does not parse answers `{ kind: \"error\", error }`."
+        "patch_async": "`patch` with the document parsed and written on a worker, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`. A document that does not parse answers `{ kind: \"error\", error }`.",
+        "patch_file": "`patch` over a file: its comments, key order and every table the value does not name stay. A file not there yet is an empty document; one that does not parse is an error.",
+        "patch_file_async": "`patch_file` with the file read, patched and written on a worker. The token answers nil once the file is whole, or `{ kind: \"error\", error }`.",
+        "read": "The table a TOML file describes, read as `fs::read` reads it; nil where the file is missing or does not parse.",
+        "read_async": "`read` with the file read and parsed on a worker, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`.",
+        "write": "A table written to a file as TOML, as `fs::write` writes text; a node in it is written as its path.",
+        "write_async": "`write` with the text written out and saved on a worker. The token answers nil once the file is whole, or `{ kind: \"error\", error }`."
       },
       "editor": [],
       "effects": {
@@ -51254,7 +51389,13 @@
         "parse": "reads",
         "parse_async": "external",
         "patch": "reads",
-        "patch_async": "external"
+        "patch_async": "external",
+        "patch_file": "external",
+        "patch_file_async": "external",
+        "read": "reads",
+        "read_async": "external",
+        "write": "external",
+        "write_async": "external"
       },
       "functions": [
         "encode",
@@ -51262,7 +51403,13 @@
         "parse",
         "parse_async",
         "patch",
-        "patch_async"
+        "patch_async",
+        "patch_file",
+        "patch_file_async",
+        "read",
+        "read_async",
+        "write",
+        "write_async"
       ],
       "live_receivers": [],
       "live_results": [],
@@ -51274,7 +51421,13 @@
         "parse": "(str) -> any",
         "parse_async": "(str) -> int",
         "patch": "(str, any) -> str",
-        "patch_async": "(str, any) -> int"
+        "patch_async": "(str, any) -> int",
+        "patch_file": "(str, any)",
+        "patch_file_async": "(str, any) -> int",
+        "read": "(str) -> any",
+        "read_async": "(str) -> int",
+        "write": "(str, any, fs::WriteOptions?)",
+        "write_async": "(str, any, fs::WriteOptions?) -> int"
       }
     },
     {
@@ -51619,7 +51772,7 @@
         "font_info": "What a face file is, read from the file: its family and style, its weight, its ascent, descent and line gap as fractions of the em, how many glyphs it holds, the OpenType features its layout names, and the characters it maps in code point order. Nil for a file that is no face.",
         "free_picture": "Let the picture `picture` named go, its texture with it; a widget still naming it draws its `alt_text`. False for a name no picture has.",
         "glyph": "The character the icon font of the theme in force draws the glyph called `name` with, in the running project's own faces (the editor's, in the editor): for text that carries an icon among its words. Empty when the font has no glyph by that name. A widget's `icon`, a row's and a mark's take the name itself.",
-        "height_class": "How much height this screen has, as `ui::SHORT` or `ui::TALL`.",
+        "height_class": "How much height this screen has, as `ui::HEIGHT_SHORT` or `ui::HEIGHT_TALL`.",
         "natural_size": "The width and height a `widget` node asks for before its container grows or shrinks it, as CSS's max-content, in design pixels: its content and padding, or what it or its role states, a container's from its children's. What a row of words weighs against its room. Read at once after a write: a widget not laid out yet, or with a widget in it written since its last layout, is measured on the spot. A hidden one keeps what it asked for when last shown, and one never shown is measured as if shown. Before the first UI pass that draws, which binds the fonts text is measured in, only a size the node or its role states on both sides is known, and anything else is zero.",
         "pasted_text": "The text the last UI pass saw pasted, empty when it saw none: the platform clipboard is not readable on demand. The `pasted` event carries text no field took as it arrives.",
         "patch": "What `patch` names written onto a widget node and remembered, so the next `write` compares against it: for a value that follows the node, what it leaves out is not asked about. False where nothing moved.",
@@ -51627,13 +51780,11 @@
         "picture_async": "`picture` decoded on a worker: the id `task::wait` answers the picture's name on, or nil, once it is done. The picture is held from then on, waited on or not.",
         "pixels_per_design": "How many of the window's own pixels a design pixel covers this frame: the UI scale, the display's scale and the reader's text size together. Divide `input::mouse_position()` by it for design pixels.",
         "request_repaint": "Run the frame and its UI pass under `[window] low_processor`; call it every frame something on screen moves without input, such as while the scene plays. `after` seconds asks for one that far ahead instead.",
-        "row_of": "The row a `scroll`'s `scene_rows` built for its item at `index`, while it is built: nil for one out of view or not built yet.",
         "save_pasted_image": "Write the image last pasted where no field took it, which the `image_pasted` event announced with its `{ width, height }`, to `path` as a PNG. Answers false when there is none, or it was written already.",
         "scale": "The global UI scale: how many screen pixels a design pixel is drawn at, on top of the display's own.",
         "set_clipboard": "Copy text to the system clipboard. The next UI pass hands it over, and asks for itself.",
         "set_focus": "Put focus on a widget node. A node focus cannot activate is refused at the next draw.",
         "set_load_progress": "Report how far a load is, zero to one. This is what holds `[application] splash` past its seconds, and what draws the bar under it.",
-        "set_rows": "Hand a `scroll`'s `scene_rows` their items: each row built is bound to the item at its place again, its script hearing it through `show(data)`, and the rows past the last are let go of. False for a node with no `scene_rows`.",
         "set_scale": "Set the global UI scale, clamped to between 0.25 and 3.0. It is egui's zoom factor, so it grows every control and every font; `screen_size` already answers in the design pixels it leaves.",
         "set_theme": "Put a theme in force over `[ui] theme` and `theme_dark`, for every widget and egui's own controls: a `widget_theme` file's path, or a theme document, with source colours under `colors` and sizes under `sizes`. What the document leaves out is derived from its sources. A root's own `theme` still dresses its subtree with that one, and nil goes back to the project's.",
         "tab_rect": "Where a `tabs` page's own button in the strip was last drawn, as `{ x, y, width, height }` in design pixels; empty before the strip has drawn. `widget_rect` on the same node answers with the page body.",
@@ -51642,7 +51793,7 @@
         "wants_keyboard": "Whether a UI widget held keyboard focus when the last pass ended, so the game should leave key presses alone.",
         "wants_pointer": "Whether the UI has the pointer or finger, so the game should leave it alone: what stops a tap on a HUD button also firing the shot behind it. A press is routed once, from the top: an open dialog, then a popup or window, then a widget that is not `interactive = false` or a seam between boxes, and the world last; it keeps that answer until the button comes up. False without a window.",
         "widget_rect": "Where a `widget` node was last drawn, as `{ x, y, width, height }` in design pixels; empty until it has drawn once.",
-        "width_class": "How much width this screen has, as `ui::NARROW`, `ui::MEDIUM` or `ui::WIDE`. Read every frame: a rotation changes it. A run with no window answers `ui::WIDE`.",
+        "width_class": "How much width this screen has, as `ui::WIDTH_NARROW`, `ui::WIDTH_MEDIUM` or `ui::WIDTH_WIDE`. Read every frame: a rotation changes it. A run with no window answers `ui::WIDTH_WIDE`.",
         "window_size": "The window's width and height, in design pixels; a headless run, and a script's `init` before the window opens, answer the `[window]` size the project states at the UI scale.",
         "write": "Write each control table onto the widget node in its place, the lists side by side and in one call however long: each key to the component that holds it, `visible` to the node, and only what moved since the last write, a key an earlier write named and this one leaves out put back to its shape's default. A control carrying `controls` is a row; its children are the caller's to write. What names who hears it, `on_click`, `on_change`, `on_submit`, `target` and `data`, is never written. True when an earlier write differed."
       },
@@ -51675,13 +51826,11 @@
         "picture_async": "external",
         "pixels_per_design": "reads",
         "request_repaint": "draws",
-        "row_of": "reads",
         "save_pasted_image": "external",
         "scale": "reads",
         "set_clipboard": "external",
         "set_focus": "draws",
         "set_load_progress": "external",
-        "set_rows": "changes",
         "set_scale": "draws",
         "set_theme": "draws",
         "tab_rect": "reads",
@@ -51722,13 +51871,11 @@
         "picture_async",
         "pixels_per_design",
         "request_repaint",
-        "row_of",
         "save_pasted_image",
         "scale",
         "set_clipboard",
         "set_focus",
         "set_load_progress",
-        "set_rows",
         "set_scale",
         "set_theme",
         "tab_rect",
@@ -51773,13 +51920,11 @@
         "picture_async": "([int], ui::PictureOptions?) -> int",
         "pixels_per_design": "() -> float",
         "request_repaint": "(ui::RepaintOptions?)",
-        "row_of": "(Node, int) -> Node",
         "save_pasted_image": "(str) -> bool",
         "scale": "() -> float",
         "set_clipboard": "(str)",
         "set_focus": "(Node)",
         "set_load_progress": "(float, str?)",
-        "set_rows": "(Node, [any]) -> bool",
         "set_scale": "(float)",
         "set_theme": "(any)",
         "tab_rect": "(Node) -> ui::Rect?",
@@ -51869,9 +52014,10 @@
       "doc": "A long-lived socket for text or binary frames. Events reach the node's `on_websocket_event` (or `on_event`) as a map with `socket` and `kind`: `open`, `message`, `binary`, `closed` or `error`, each an `EVENT_*` constant. An `error` carries its `reason`, its `cause` (a `CAUSE_*` constant: `offline`, `dns`, `refused`, `connect_timeout`, `timeout`, `tls`, `reset` or `other`), and the HTTP `status` when a server refused the upgrade, with `retry_after`, the seconds its `Retry-After` named (a 503 from a server starting).",
       "docs": {
         "close": "Ask the connection to close, which still delivers a `closed` event with its `code`; false when it was already gone.",
-        "connect": "Open a connection and return the id `send_text`, `send_bytes` and `close` take, which `task.wait` resumes on with the `open` or `error` event; options are `on_event`, `compression`, `headers` and `handshake_timeout_seconds`. With no node, only a `task.wait` hears it.",
+        "connect": "Open a connection and return the id `send_text`, `send_bytes` and `close` take, which `task.wait` resumes on with the `open` or `error` event; options are `on_event`, `compression`, `headers`, `handshake_timeout_seconds` and `parse_json`. With no node, only a `task.wait` hears it.",
         "in_flight": "How many sockets `connect` asked for still have their `open` or `error` to deliver; 0 means every one has woken its waiter, so a test's end waits with `while websocket::in_flight() > 0 { await task::frames(1); }`.",
         "send_bytes": "Queue a binary frame on the connection; false when it is already gone.",
+        "send_json": "Queue a value as a text frame of JSON; false when the connection is already gone. A value with no JSON form is an error.",
         "send_text": "Queue a text frame on the connection; false when it is already gone.",
         "state": "Where the connection is: `connecting`, `open`, `closing` or `closed`, each a `STATE_*` constant."
       },
@@ -51881,6 +52027,7 @@
         "connect": "external",
         "in_flight": "reads",
         "send_bytes": "external",
+        "send_json": "external",
         "send_text": "external",
         "state": "reads"
       },
@@ -51889,6 +52036,7 @@
         "connect",
         "in_flight",
         "send_bytes",
+        "send_json",
         "send_text",
         "state"
       ],
@@ -51901,6 +52049,7 @@
         "connect": "(Node?, str, websocket::ConnectOptions?) -> int",
         "in_flight": "() -> int",
         "send_bytes": "(int, [int]) -> bool",
+        "send_json": "(int, any) -> bool",
         "send_text": "(int, str) -> bool",
         "state": "(int) -> str"
       }
@@ -51909,6 +52058,22 @@
       "acts_on": {},
       "components": [],
       "constants": [
+        {
+          "name": "MODE_EXCLUSIVE",
+          "value": "\"exclusive\""
+        },
+        {
+          "name": "MODE_FULLSCREEN",
+          "value": "\"fullscreen\""
+        },
+        {
+          "name": "MODE_MAXIMIZED",
+          "value": "\"maximized\""
+        },
+        {
+          "name": "MODE_WINDOWED",
+          "value": "\"windowed\""
+        },
         {
           "name": "STATUS_BAR_AUTO",
           "value": "\"auto\""
@@ -51934,7 +52099,7 @@
         "set_keep_awake": "Keep the display from dimming or sleeping while the game runs, or let it again: a page's screen wake lock, iOS's idle timer, Android's `FLAG_KEEP_SCREEN_ON`, a Mac's display-sleep activity, Windows' `ES_DISPLAY_REQUIRED`, and on Linux the desktop's `org.freedesktop.ScreenSaver` or the XDG portal's `Inhibit`.",
         "set_status_bar": "Say what the page under a phone's status bar looks like, so its icons contrast with it: `STATUS_BAR_LIGHT` draws dark icons, `STATUS_BAR_DARK` light ones, and `STATUS_BAR_AUTO`, the default, follows the system's dark mode. Android's navigation bar follows too. Nothing on a desktop or a page.",
         "set_status_bar_hidden": "Hide a phone's status bar, or show it again; a swipe from the edge shows it for a moment. The safe area follows. Nothing on a desktop or a page.",
-        "set_window_mode": "`windowed`, `maximized`, `fullscreen` (borderless) or `exclusive` (the monitor's largest video mode): the same choice as `[window] mode`.",
+        "set_window_mode": "A `window::MODE_*` constant: `MODE_WINDOWED`, `MODE_MAXIMIZED`, `MODE_FULLSCREEN` (borderless) or `MODE_EXCLUSIVE` (the monitor's largest video mode): the same choice as `[window] mode`.",
         "titlebar": "What a see-through `[window] titlebar` covers, in design pixels: its `height`, and how far the window's buttons reach in from the `left` and the `right` edge. A bar drawn there starts past them. Zero where the system draws its own bar, and in fullscreen; it moves with `on_safe_area_changed`."
       },
       "editor": [],

@@ -320,7 +320,7 @@ pub fn apply(state: editor::State) {
         if root.is_valid() {
             // A table, so no `str` the property's type could write.
             let inline: any = { project_fields::THEME: doc };
-            if !root.patch_component(components::WIDGET, inline) {
+            if !scene::patch_components([scene::ComponentWrite { node: root, component: components::WIDGET, values: inline }]) {
                 continue;
             }
         }

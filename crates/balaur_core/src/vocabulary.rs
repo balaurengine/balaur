@@ -108,6 +108,7 @@ pub(crate) mod words {
         pub(crate) const SCENE: &str = "scene";
         pub(crate) const SKELETON: &str = "skeleton";
         pub(crate) const STRINGS: &str = "strings";
+        pub(crate) const TIME: &str = "time";
         pub(crate) const TOML: &str = "toml";
     }
 
@@ -155,6 +156,11 @@ pub(crate) mod words {
         pub(crate) const CLEAR: &str = "clear";
         pub(crate) const DEVICE_ID: &str = "device_id";
         pub(crate) const DIRECTORY: &str = "directory";
+        pub(crate) const ELAPSED: &str = "elapsed";
+        pub(crate) const SET_CONTENT_ROOT: &str = "set_content_root";
+        pub(crate) const RELOAD_SCRIPTS: &str = "reload_scripts";
+        pub(crate) const WATCH: &str = "watch";
+        pub(crate) const USER_DATA_DIRECTORY_OF: &str = "user_data_directory_of";
         pub(crate) const ENCODE: &str = "encode";
         pub(crate) const EXISTS: &str = "exists";
         pub(crate) const INFO: &str = "info";
@@ -165,6 +171,10 @@ pub(crate) mod words {
         pub(crate) const ENCODE_ASYNC: &str = "encode_async";
         pub(crate) const PATCH: &str = "patch";
         pub(crate) const PATCH_ASYNC: &str = "patch_async";
+        pub(crate) const PATCH_FILE: &str = "patch_file";
+        pub(crate) const PATCH_FILE_ASYNC: &str = "patch_file_async";
+        pub(crate) const PATCH_COMPONENTS: &str = "patch_components";
+        pub(crate) const SET_COMPONENTS: &str = "set_components";
         pub(crate) const SHA256_TEXT: &str = "sha256_text";
         pub(crate) const SHA256_TEXT_ASYNC: &str = "sha256_text_async";
         pub(crate) const SEARCH_ALL: &str = "search_all";
@@ -173,7 +183,10 @@ pub(crate) mod words {
         pub(crate) const REPLACE_ASYNC: &str = "replace_async";
         pub(crate) const READ_ASYNC: &str = "read_async";
         pub(crate) const INSTANTIATE: &str = "instantiate";
-        pub(crate) const INSTANTIATE_ASYNC: &str = "instantiate_async";
+        pub(crate) const INSTANTIATE_TEXT: &str = "instantiate_text";
+        pub(crate) const INSTANTIATE_TEXT_ASYNC: &str = "instantiate_text_async";
+        pub(crate) const INSTANTIATE_FILE: &str = "instantiate_file";
+        pub(crate) const INSTANTIATE_FILE_ASYNC: &str = "instantiate_file_async";
         pub(crate) const REPEAT: &str = "repeat";
         pub(crate) const REPEAT_ASYNC: &str = "repeat_async";
         pub(crate) const WRITE_ASYNC: &str = "write_async";
@@ -192,7 +205,10 @@ pub(crate) mod words {
         pub(crate) const REMOVE: &str = "remove";
         pub(crate) const RENAME: &str = "rename";
         pub(crate) const ROOT: &str = "root";
+        pub(crate) const SCALE: &str = "scale";
+        pub(crate) const SET_SCALE: &str = "set_scale";
         pub(crate) const TO_TOML: &str = "to_toml";
+        pub(crate) const TO_TABLE: &str = "to_table";
         pub(crate) const UNLOAD: &str = "unload";
         pub(crate) const VERSION: &str = "version";
         pub(crate) const WRITE: &str = "write";
@@ -265,6 +281,7 @@ pub(crate) mod keys {
     pub(crate) const KEY: &str = "key";
     pub(crate) const KIND: &str = "kind";
     pub(crate) const LAST: &str = "last";
+    pub(crate) const NODE: &str = "node";
     pub(crate) const NODES: &str = "nodes";
     pub(crate) const OF: &str = "of";
     pub(crate) const OPTIONS: &str = "options";
@@ -293,6 +310,7 @@ pub(crate) mod keys {
     pub(crate) const ANYONE: &str = "anyone";
     pub(crate) const TYPE: &str = "type";
     pub(crate) const VALUE: &str = "value";
+    pub(crate) const VALUES: &str = "values";
     pub(crate) const VARIANTS: &str = "variants";
     pub(crate) const FILE: &str = "file";
     pub(crate) const WAITS: &str = "waits";

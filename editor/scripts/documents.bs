@@ -292,7 +292,7 @@ fn asset_preview_text(root: str, asset: str, look: Look) -> str {
 // The camera's effects row: the file named, or with passes held off, its
 // table written in place without them.
 fn effects_text(root: str, asset: str, off: [str]) -> str {
-    let table = if off.len() == 0 { nil } else { toml::parse(fs::read(root + "/" + asset).or("")) };
+    let table = if off.len() == 0 { nil } else { toml::read(root + "/" + asset) };
     if table == nil {
         return "effects = \"{asset}\"\n";
     }
@@ -308,7 +308,7 @@ fn effects_text(root: str, asset: str, off: [str]) -> str {
 
 // The type a definition file declares, or "".
 fn type_at(root: str, asset: str) -> str {
-    let table = toml::parse(fs::read(root + "/" + asset).or(""));
+    let table = toml::read(root + "/" + asset);
     if table == nil || table[fields::TYPE] == nil { "" } else { table[fields::TYPE].as_str() }
 }
 
@@ -325,7 +325,7 @@ pub fn kind_of(state: editor::State, rel: str) -> str {
         return CODE;
     }
     if lower.ends_with(SETTINGS_FILE) {
-        let parsed = toml::parse(fs::read(state.game_root + "/" + rel).or(""));
+        let parsed = toml::read(state.game_root + "/" + rel);
         if parsed != nil && parsed[NODES] != nil {
             return SCENE;
         }

@@ -234,7 +234,7 @@ pub fn write(state: &mut editor::State, rel: str, key: str, value: any) {
             fs::remove(path);
         }
     } else {
-        fs::write(path, toml::encode(table));
+        toml::write(path, table);
     }
     // The renderer uploads a texture under a name built from its settings, so
     // the change shows without a restart.

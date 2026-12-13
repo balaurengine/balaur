@@ -236,15 +236,15 @@ internal fn build(rig: Node, segments: [Segment], under: Node, opts: Options) ->
         if follow {
             let table: any = util::copy(opts.follow.or({}));
             table[inspector_fields::TARGET] = relative_path(body.path(), segment.path);
-            body.set_component(if three { FOLLOW3D } else { FOLLOW2D }, table);
+            scene::set_components([scene::ComponentWrite { node: body, component: if three { FOLLOW3D } else { FOLLOW2D }, values: table }]);
         }
         made.push(body);
         spawned.push(Spawned { segment: segment, body: body.path() });
     }
-    rig.set_component(RAGDOLL, {
+    scene::set_components([scene::ComponentWrite { node: rig, component: RAGDOLL, values: {
         BODIES: relative_path(rig.path(), container.path()),
         INFLUENCE: math::clamp(opts.influence, 0.0, 1.0),
-    });
+    } }]);
     made
 }
 
@@ -283,7 +283,7 @@ fn dress_body(node: Node, segment: Segment, opts: Options, three: bool) {
     if opts.continuous_collision != nil {
         body[CONTINUOUS_COLLISION] = opts.continuous_collision.unwrap();
     }
-    node.set_component(if three { components::BODY3D } else { components::BODY2D }, body);
+    scene::set_components([scene::ComponentWrite { node: node, component: if three { components::BODY3D } else { components::BODY2D }, values: body }]);
     let collider: any = {
         schema_fields::SHAPE: shape_of(opts, reach, three),
         DENSITY: math::max(opts.density, 0.0),
@@ -304,7 +304,7 @@ fn dress_body(node: Node, segment: Segment, opts: Options, three: bool) {
     if opts.collision_mask != nil {
         collider[COLLISION_MASK] = layers(opts.collision_mask.unwrap());
     }
-    node.set_component(if three { components::COLLIDER3D } else { components::COLLIDER2D }, collider);
+    scene::set_components([scene::ComponentWrite { node: node, component: if three { components::COLLIDER3D } else { components::COLLIDER2D }, values: collider }]);
 }
 
 // The collider's `shape`: a capsule tip to tip, a ball spanning the bone, or
@@ -370,9 +370,9 @@ fn add_joint(node: Node, here: str, other: str, segment: Segment, parent: Segmen
     }
     // Beside the joint before it, so the joint is made in its chain at once.
     if opts.articulation {
-        node.set_component(if three { ARTICULATION3D } else { ARTICULATION2D }, {});
+        scene::set_components([scene::ComponentWrite { node: node, component: if three { ARTICULATION3D } else { ARTICULATION2D }, values: {} }]);
     }
-    node.set_component(if three { JOINT3D } else { JOINT2D }, joint);
+    scene::set_components([scene::ComponentWrite { node: node, component: if three { JOINT3D } else { JOINT2D }, values: joint }]);
 }
 
 // Each joint's `axes`: the options' own records, with a position motor

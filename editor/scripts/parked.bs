@@ -63,7 +63,7 @@ pub fn unpark(state: &mut editor::State, rel: str) -> bool {
     state.scene_path = state.game_root + "/" + rel;
     state.scene_disk = held[PARKED_DISK].as_str();
     state.scene_doc = held[PARKED_DOC];
-    model::build(state, held[PARKED_TEXT].as_str());
+    model::build(state, toml::parse(held[PARKED_TEXT].as_str()));
     // What building made is no edit.
     scene::take_changes();
     state.history = held[PARKED_HISTORY];

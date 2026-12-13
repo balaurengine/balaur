@@ -108,7 +108,7 @@ impl Game {
         let w = node.get_component(WIDGET);
         if w.kind() == types::KIND_MAP {
             w["text"] = text;
-            node.set_component(WIDGET, w);
+            scene::set_components([scene::ComponentWrite { node: node, component: WIDGET, values: w }]);
         }
     }
 }
@@ -139,12 +139,12 @@ impl Game {
             }
             node.transform.position = entry.pos;
             node.transform.rotation_euler = entry.rot;
-            node.set_component(SHAPE2D, entry.shape2d);
+            scene::set_components([scene::ComponentWrite { node: node, component: SHAPE2D, values: entry.shape2d }]);
             if entry.body2d.kind() == types::KIND_MAP {
-                node.set_component(BODY2D, entry.body2d);
+                scene::set_components([scene::ComponentWrite { node: node, component: BODY2D, values: entry.body2d }]);
             }
             if entry.collider2d.kind() == types::KIND_MAP {
-                node.set_component(COLLIDER2D, entry.collider2d);
+                scene::set_components([scene::ComponentWrite { node: node, component: COLLIDER2D, values: entry.collider2d }]);
             }
             if entry.name.starts_with("Pig") {
                 self.pigs[entry.name] = true;
@@ -213,7 +213,7 @@ impl Game {
                     let ix = (ANCHOR_X - p.x) * POWER;
                     let iy = (ANCHOR_Y - p.y) * POWER;
                     if math::sqrt(ix * ix + iy * iy) > 1.0 {
-                        bird.set_component(BODY2D, { KIND: physics2d::BODY_DYNAMIC });
+                        scene::set_components([scene::ComponentWrite { node: bird, component: BODY2D, values: { KIND: physics2d::BODY_DYNAMIC } }]);
                         bird.body2d.apply_impulse(vec2(ix, iy));
                         self.launched = true;
                         self.birds_left -= 1;
@@ -299,7 +299,7 @@ impl Game {
         }
         bird.transform.position = vec3(ANCHOR_X, ANCHOR_Y, 0.0);
         bird.transform.rotation_euler = vec3(0.0, 0.0, 0.0);
-        bird.set_component(BODY2D, { KIND: physics2d::BODY_KINEMATIC });
+        scene::set_components([scene::ComponentWrite { node: bird, component: BODY2D, values: { KIND: physics2d::BODY_KINEMATIC } }]);
         self.launched = false;
         self.rest_timer = 0.0;
     }

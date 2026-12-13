@@ -31,6 +31,8 @@ pub(crate) mod words {
     }
 
     pub(crate) mod host_calls {
+        /// The one engine call whose answer says a write was refused.
+        pub(crate) const PATCH_COMPONENTS: &str = "scene::patch_components";
         pub(crate) const CHILDREN: &str = "children";
         pub(crate) const COMPONENT_PROPERTY: &str = "component_property";
         pub(crate) const FREE: &str = "free";
@@ -41,7 +43,6 @@ pub(crate) mod words {
         pub(crate) const IS_VALID: &str = "is_valid";
         pub(crate) const NAME: &str = "name";
         pub(crate) const PARENT: &str = "parent";
-        pub(crate) const PATCH_COMPONENT: &str = "patch_component";
         pub(crate) const PATH: &str = "path";
         pub(crate) const SET_NAME: &str = "set_name";
         pub(crate) const SET_VISIBLE: &str = "set_visible";
@@ -103,6 +104,7 @@ pub(crate) mod words {
         pub(crate) const CHARS: &str = "chars";
         pub(crate) const CHAR_AT: &str = "char_at";
         pub(crate) const CONTAINS: &str = "contains";
+        pub(crate) const DEEP_COPY: &str = "deep_copy";
         pub(crate) const ENDS_WITH: &str = "ends_with";
         pub(crate) const FIND: &str = "find";
         pub(crate) const GET: &str = "get";
@@ -142,8 +144,6 @@ pub(crate) mod words {
         /// The field the engine sets to the node a script sits on.
         pub(crate) const NODE_FIELD: &str = "node";
         pub(crate) const ON: &str = "on_";
-        /// What a `scroll`'s `scene_rows` tells a row its item by.
-        pub(crate) const SHOW: &str = "show";
         pub(crate) const UPDATE: &str = "update";
     }
 

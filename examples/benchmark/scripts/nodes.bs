@@ -107,23 +107,13 @@ fn ordered(children: [Node], order: str) -> [Node] {
     }
     // A shuffle from the deterministic stream, so two runs walk the same
     // order and a repeat compares with a repeat.
-    out.extend(children);
-    let i = out.len();
-    while i > 1 {
-        i -= 1;
-        swap(out, i, random::int(0, i));
+    for at in random::order(children.len()) {
+        let child = children.get(at);
+        if child != nil {
+            out.push(child.unwrap());
+        }
     }
     out
-}
-
-fn swap(items: [Node], i: int, j: int) {
-    if i < 0 || i >= items.len() || j < 0 || j >= items.len() {
-        log::warn("nodes: no slots {i} and {j} among {items.len()}");
-        return;
-    }
-    let held = items[i];
-    items[i] = items[j];
-    items[j] = held;
 }
 
 /// `get_node` on every node of a randomly nested tree, by the path from its

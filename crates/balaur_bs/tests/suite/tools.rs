@@ -126,9 +126,12 @@ fn a_prelude_module_completes_as_an_engine_one_does() {
     assert!(complete_typing("enc").contains(&"encoding".to_string()));
     assert_eq!(
         complete_typing("encoding::"),
-        ["base64", "from_base64", "from_utf8"]
+        ["base64", "from_base64", "from_url", "from_utf8", "url"]
     );
-    assert_eq!(complete_typing("random::"), ["at", "uuid"]);
+    assert_eq!(
+        complete_typing("random::"),
+        ["at", "order", "uuid", "weighted"]
+    );
     assert!(complete_typing("label.").contains(&"bytes".to_string()));
     let typed = analyze(
         "pub fn f() -> str { let t = encoding::from_utf8([104]); t.unwrap() }",

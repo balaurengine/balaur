@@ -120,7 +120,7 @@ const DOCS: &[balaur_script::FnDoc] = &[
         "tick",
         &[],
         "() -> int",
-        "The match tick being simulated; what a match branches on instead of `engine.tick`.",
+        "The match tick being simulated; what a match branches on instead of `time::tick`.",
     ),
     (
         "settled_tick",

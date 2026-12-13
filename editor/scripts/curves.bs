@@ -277,7 +277,7 @@ pub fn fill(state: &mut editor::State, definition: any, at: timeline::View) {
             return;
         }
         node.widget.role = role;
-        if !node.patch_component(components::WIDGET, { dock_fields::INSET: [one.x - dot, one.y - dot, -1.0, -1.0] }) {
+        if !scene::patch_components([scene::ComponentWrite { node: node, component: components::WIDGET, values: { dock_fields::INSET: [one.x - dot, one.y - dot, -1.0, -1.0] } }]) {
             continue;
         }
     }
@@ -297,7 +297,7 @@ pub fn fill(state: &mut editor::State, definition: any, at: timeline::View) {
         }
         node.widget.tooltip = if curve == nil { LINEAR } else { curve.as_str() };
         node.widget.role = if picked { roles::MARK_HANDLE_PICKED } else { roles::MARK_HANDLE };
-        if !node.patch_component(components::WIDGET, { dock_fields::INSET: [grip.x - half, grip.y - half, -1.0, -1.0] }) {
+        if !scene::patch_components([scene::ComponentWrite { node: node, component: components::WIDGET, values: { dock_fields::INSET: [grip.x - half, grip.y - half, -1.0, -1.0] } }]) {
             continue;
         }
     }

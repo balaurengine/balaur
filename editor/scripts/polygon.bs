@@ -988,7 +988,7 @@ fn enter_uv(state: &mut editor::State) {
         return;
     }
     let backdrop = mirror.add_child("UvBackdrop");
-    backdrop.set_component(component::SPRITE, sprite);
+    scene::set_components([scene::ComponentWrite { node: backdrop, component: component::SPRITE, values: sprite }]);
     state.polygon.backdrop = backdrop;
     signals::inspector(state);
 }
@@ -1189,7 +1189,7 @@ fn brush(state: &mut editor::State, mesh: any, node_frame: util::Frame, world_x:
         return;
     }
     let radius = state.polygon.radius * viewport::world_per_pixel();
-    let amount = sign * state.polygon.strength * engine::delta() * 2.0;
+    let amount = sign * state.polygon.strength * time::delta() * 2.0;
     let at = 0;
     for point in world_points(state, mesh, node_frame, false) {
         if math::sqrt((point.x - world_x) * (point.x - world_x) + (point.y - world_y) * (point.y - world_y)) <= radius {

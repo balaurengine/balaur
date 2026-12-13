@@ -27,9 +27,24 @@ impl Host {
         self.answered = true;
     }
     pub async fn build_async(text: str) {
-        let answer = await task::wait(scene::instantiate_async(text, self.node, nil));
+        let answer = await task::wait(scene::instantiate_text_async(text, self.node, nil));
         self.built = answer == nil;
         self.answered = true;
+    }
+    pub async fn build_file_async(path: str) {
+        let answer = await task::wait(scene::instantiate_file_async(path, self.node, nil));
+        self.built = answer == nil;
+        self.answered = true;
+    }
+    pub fn build_file(path: str) {
+        scene::instantiate_file(path, self.node, nil);
+    }
+    pub fn table_of(name: str) -> any {
+        scene::to_table(self.node.get_node(name), nil)
+    }
+    pub fn table_is_its_text(name: str) -> bool {
+        let found = self.node.get_node(name);
+        scene::to_table(found, nil) == toml::parse(scene::to_toml(found, nil))
     }
     pub fn fill(keys: [str], file: str) -> [str] {
         let items: [scene::RepeatItem] = [];
@@ -80,6 +95,7 @@ fn app() -> (tempfile::TempDir, App) {
     std::fs::write(at.join("row.toml"), ROW_SCENE).unwrap();
     std::fs::write(at.join("other.toml"), ROW_SCENE).unwrap();
     std::fs::write(at.join("pair.toml"), PAIR_SCENE).unwrap();
+    std::fs::write(at.join("nested.toml"), NESTED_SCENE).unwrap();
     std::fs::write(at.join("scripts/host.bs"), HOST).unwrap();
     std::fs::write(at.join("scripts/row.bs"), ROW).unwrap();
     let mut app = standard_app(AppConfig {
@@ -309,7 +325,7 @@ fn repeat_async_answers_the_nodes_repeat_would_once_every_row_is_built() {
 }
 
 #[test]
-fn instantiate_async_builds_the_document_once_parsed() {
+fn instantiate_text_async_builds_the_document_once_parsed() {
     let (_dir, mut app) = app();
     app.engine.script_host().unwrap().call_on(
         balaur::node_id_of(host(&app)),
@@ -324,4 +340,55 @@ fn instantiate_async_builds_the_document_once_parsed() {
     assert_eq!(field(&app, "built"), Some(Value::Bool(true)));
     let a = scene::find_node(&app.engine.world(), host(&app), "A").expect("A built");
     assert!(scene::find_node(&app.engine.world(), a, "B").is_some());
+}
+
+#[test]
+fn instantiate_file_async_reads_and_builds_the_file_off_the_frame() {
+    let (_dir, mut app) = app();
+    app.engine.script_host().unwrap().call_on(
+        balaur::node_id_of(host(&app)),
+        "build_file_async",
+        &[Value::Str("nested.toml".into())],
+    );
+    assert!(
+        scene::find_node(&app.engine.world(), host(&app), "A").is_none(),
+        "built off the frame that asked"
+    );
+    until_answered(&mut app);
+    assert_eq!(field(&app, "built"), Some(Value::Bool(true)));
+    let a = scene::find_node(&app.engine.world(), host(&app), "A").expect("A built");
+    assert!(scene::find_node(&app.engine.world(), a, "B").is_some());
+}
+
+#[test]
+fn instantiate_file_builds_the_file_in_the_call() {
+    let (_dir, app) = app();
+    app.engine.script_host().unwrap().call_on(
+        balaur::node_id_of(host(&app)),
+        "build_file",
+        &[Value::Str("nested.toml".into())],
+    );
+    let a = scene::find_node(&app.engine.world(), host(&app), "A").expect("A built");
+    assert!(scene::find_node(&app.engine.world(), a, "B").is_some());
+}
+
+#[test]
+fn to_table_answers_the_table_to_toml_writes() {
+    let (_dir, app) = app();
+    let host = balaur::node_id_of(host(&app));
+    let call = |method: &str| {
+        app.engine
+            .script_host()
+            .unwrap()
+            .call_on(host, method, &[Value::Str("Head".into())])
+    };
+    let Some(Value::Map(table)) = call("table_of") else {
+        panic!("a table");
+    };
+    let nodes = table.iter().find(|(key, _)| key == "nodes").map(|(_, v)| v);
+    let Some(Value::List(nodes)) = nodes else {
+        panic!("a scene table lists its nodes");
+    };
+    assert_eq!(nodes.len(), 1, "Head alone");
+    assert_eq!(call("table_is_its_text"), Some(Value::Bool(true)));
 }

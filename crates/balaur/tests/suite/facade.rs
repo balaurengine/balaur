@@ -560,7 +560,7 @@ fn reload_script_picks_up_a_rewritten_file() {
     let dir = tempfile::tempdir().unwrap();
     project(dir.path(), SCRIPT);
     // `reload` asks through the script API from a script of its own, the way
-    // an editor would.
+    // an editor would, in a run as the editor.
     std::fs::write(
         dir.path().join("main.toml"),
         "[[nodes]]\nid = \"root\"\nname = \"Root\"\nscript = { source = \"scripts/root.bs\" }\n\n\
@@ -583,10 +583,7 @@ fn reload_script_picks_up_a_rewritten_file() {
     )
     .unwrap();
 
-    let mut config = AppConfig::dev(dir.path().to_string_lossy().as_ref());
-    config.watch = false;
-    let mut app = standard_app(config).unwrap();
-    app.load_project().unwrap();
+    let mut app = super::tool_modules::booted(dir.path());
     let root = root_node(&app);
     assert_eq!(
         field(&app, root, "version"),

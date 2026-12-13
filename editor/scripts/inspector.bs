@@ -865,7 +865,7 @@ fn current_whole(state: editor::State, at: AtTop) -> any {
     }
     // A row naming a record asset is edited as the definition it names.
     let reference = as_text(now);
-    let definition: any = if reference == "" { {} } else { util::deep(util::map_or_empty(assets::load(reference))) };
+    let definition: any = if reference == "" { {} } else { util::map_or_empty(assets::load(reference)).deep_copy() };
     definition.remove(fields::TYPE);
     definition
 }
@@ -962,7 +962,7 @@ pub fn write_at(state: &mut editor::State, at: AtTop, value: any) {
         return;
     }
     let step = path[path.len() - 1];
-    let whole = util::deep(current_whole(state, at));
+    let whole = current_whole(state, at).deep_copy();
     let holder = inner_at(whole, path, path.len() - 1);
     if holder == nil {
         return;
@@ -977,7 +977,7 @@ pub fn write_at(state: &mut editor::State, at: AtTop, value: any) {
 
 /// Take one entry out of the list or map the cursor names.
 pub fn drop_entry(state: &mut editor::State, at: AtTop, step: any) {
-    let whole = util::deep(current_whole(state, at));
+    let whole = current_whole(state, at).deep_copy();
     let holder = inner_at(whole, at.path, at.path.len());
     if holder == nil {
         return;
@@ -989,8 +989,8 @@ pub fn drop_entry(state: &mut editor::State, at: AtTop, step: any) {
 /// Add one entry to the list or map the cursor names, at the spec's own
 /// default: `complete_property` wrote one in for every nested spec.
 pub fn add_entry(state: &mut editor::State, at: AtTop, of: any, key: str) {
-    let fresh_value = util::deep(of[schema_fields::DEFAULT]);
-    let whole = util::deep(current_whole(state, at));
+    let fresh_value = of[schema_fields::DEFAULT].deep_copy();
+    let whole = current_whole(state, at).deep_copy();
     let holder = inner_at(whole, at.path, at.path.len());
     if holder == nil {
         return;

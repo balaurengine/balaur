@@ -775,7 +775,7 @@ impl Logger {
         log::warn(\"bs says warn\");
         log::error(\"bs says error\");
         self.matched = regex::matches(\"a+\", \"caaat\");
-        self.scale = engine::time_scale();
+        self.scale = time::scale();
     }
 }
 ";
@@ -1048,13 +1048,13 @@ fn the_editor_libraries_answer_a_script_that_uses_them() {
     copy(&editor.join("words"), &dir.path().join("scripts/words"));
     // The libraries come without the editor that calls the rest of them, so
     // what they share and nothing here names is only a warning.
-    let found: Vec<_> = balaur::check_project(dir.path())
-        .unwrap()
+    // As the editor runs them: `util` asks for another project's data folder.
+    let found: Vec<_> = super::tool_modules::checked(dir.path())
         .into_iter()
         .filter(|finding| finding.severity != "warning")
         .collect();
     assert!(found.is_empty(), "{found:?}");
-    let app = booted(dir.path());
+    let app = super::tool_modules::booted(dir.path());
     assert_eq!(
         field(&app, "Check", "said"),
         Some(balaur_script::Value::Str(

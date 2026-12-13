@@ -107,7 +107,7 @@ pub fn check_project_with_options(
             .as_deref()
             .map(balaur_core::ignore::from_manifest_every_target)
             .unwrap_or_default();
-        let mut found = scene_problems(engine, project_root);
+        let mut found = scene_problems(engine, project_root, &ignored);
         let rules = script_lint_rules(manifest.as_deref(), options, &mut found);
         // Scenes are read only for a project that asks for the rule: an
         // audit's every-rule pass covers scripts, which have a baseline.
@@ -270,11 +270,19 @@ fn similar_findings(host: &NoScripts, _: &std::path::Path, _: &[String]) -> Vec<
 
 /// What the loader refuses in each scene file of the project, as it would
 /// when a run built the scene, by file and line. A prefab's own are met once
-/// per scene that instances it and kept once.
+/// per scene that instances it and kept once. A scene `ignore` leaves out is
+/// not the game's (a scratch folder, a tool's output), as its scripts are not.
 #[cfg(feature = "compile")]
-fn scene_problems(engine: &balaur_core::Engine, project_root: &std::path::Path) -> Vec<Finding> {
+fn scene_problems(
+    engine: &balaur_core::Engine,
+    project_root: &std::path::Path,
+    ignored: &[String],
+) -> Vec<Finding> {
     let mut found: Vec<Finding> = Vec::new();
     for scene in balaur_core::attachments::scene_files(project_root) {
+        if balaur_core::ignore::ignored(ignored, &scene) {
+            continue;
+        }
         for one in balaur_core::project::problems(engine, &scene) {
             // A parse error ends in a newline of its own.
             let message = one.message.trim_end().to_string();

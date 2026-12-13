@@ -46,7 +46,7 @@ pub fn state() -> AssetDocState {
 /// The type a project file declares, or "" for a file that is not an asset
 /// definition: a `.toml` holding `type` and no `[nodes]`.
 pub fn type_of(state: editor::State, rel: str) -> str {
-    let parsed = toml::parse(fs::read(state.game_root + "/" + rel).or(""));
+    let parsed = toml::read(state.game_root + "/" + rel);
     if parsed == nil || parsed.kind() != types::KIND_MAP || parsed.has("nodes") {
         return "";
     }
@@ -78,7 +78,7 @@ pub fn hold(state: &mut editor::State, rel: str) {
 }
 
 fn read(state: editor::State, rel: str) -> any {
-    let parsed = toml::parse(fs::read(state.game_root + "/" + rel).or(""));
+    let parsed = toml::read(state.game_root + "/" + rel);
     if parsed == nil || parsed.kind() != types::KIND_MAP { {} } else { parsed }
 }
 
@@ -139,7 +139,7 @@ pub fn set(state: &mut editor::State, path: [any], value: any, key: str?) {
         return;
     }
     let last = path[path.len() - 1];
-    let whole = util::deep(state.asset.definition);
+    let whole = state.asset.definition.deep_copy();
     let holder = whole;
     let steps = path.len() - 1;
     let at = 0;
@@ -175,7 +175,7 @@ pub fn drag_key(state: &mut editor::State) -> str {
 /// The whole definition replaced, as one undo, and written to the file.
 pub fn replace(state: &mut editor::State, whole: any, key: str?) {
     let held = state.asset;
-    let now = engine::unix_time();
+    let now = time::unix_time();
     let folds = key != nil && held.key == key && (key.unwrap().starts_with(DRAG_KEY) || now - held.at < COALESCE);
     if !folds {
         held.past.push(held.definition);

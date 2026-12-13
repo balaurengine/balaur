@@ -226,7 +226,7 @@ pub fn event(category: str, name: str, data: any, screen: str) {
     if state.log_events.kind() != types::KIND_LIST {
         state.log_events = [];
     }
-    state.log_events.push({ AT: engine::unix_time(), CATEGORY: category, core::MESSAGE: message, SCREEN: screen, NAME: name, DATA: data });
+    state.log_events.push({ AT: time::unix_time(), CATEGORY: category, core::MESSAGE: message, SCREEN: screen, NAME: name, DATA: data });
     while state.log_events.len() > HELD {
         state.log_events.remove(0);
     }
@@ -250,7 +250,7 @@ pub fn flush_asked() {
 pub fn begin(sink: &mut Sink, node: Node) {
     let state = service::get();
     state.log_sink = node;
-    sink.started_at = engine::unix_time();
+    sink.started_at = time::unix_time();
     sink.run = core::run_id();
     sink.session = description(sink);
     sink.earlier = earlier_runs(sink.started_at);
@@ -267,7 +267,7 @@ pub fn heard(sink: &mut Sink, node: Node) {
         return;
     }
     if sink.status != SHIPPING {
-        if sink.policy == 0 && sink.status != STOPPED && engine::unix_time() - sink.asked_at >= RETRY {
+        if sink.policy == 0 && sink.status != STOPPED && time::unix_time() - sink.asked_at >= RETRY {
             ask_policy(sink, node);
         }
         return;
@@ -560,7 +560,7 @@ fn ask_policy(sink: &mut Sink, node: Node) {
     if !node.is_valid() {
         return;
     }
-    sink.asked_at = engine::unix_time();
+    sink.asked_at = time::unix_time();
     let url = sink.url + POLICY_PATH;
     let opts: any = { HEADERS: headers(sink), TIMEOUT_SECONDS: 10.0 };
     sink.policy = http::request(url, opts);
@@ -639,7 +639,7 @@ fn take(sink: &mut Sink) -> bool {
     if read.entries.len() == 0 && (events.kind() != types::KIND_LIST || events.len() == 0) {
         return false;
     }
-    let now = engine::unix_time();
+    let now = time::unix_time();
     let lobby: any = nil;
     let urgent = false;
     for entry in read.entries {

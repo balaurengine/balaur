@@ -426,12 +426,16 @@ fn table_at<'a>(root: &'a mut toml::value::Table, tables: &[&str]) -> &'a mut to
 /// # Errors
 /// When the text is not valid TOML.
 pub fn load(eng: &Engine, text: &str) -> Result<()> {
-    let parsed: toml::value::Table = toml::from_str(text).context("parsing settings")?;
+    merge_table(eng, toml::from_str(text).context("parsing settings")?);
+    Ok(())
+}
+
+/// Fold a table of values onto what is loaded, as [`load`] does its text.
+pub fn merge_table(eng: &Engine, table: toml::value::Table) {
     if let Some(values) = eng.try_resource::<SettingsValues>() {
-        merge(&mut values.borrow_mut().0, parsed);
+        merge(&mut values.borrow_mut().0, table);
     }
     moved(eng);
-    Ok(())
 }
 
 /// Every tag an override may be written for here: the engine's, then the

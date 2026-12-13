@@ -38,7 +38,7 @@ fn label(row: ui::Item) -> str {
 impl Rows {
     fn fill(name: str, rows: any, text: str) {
         let found = self.node.get_node(name);
-        if found.is_valid() && found.patch_component(component::WIDGET_ROWS, rows) {
+        if found.is_valid() && scene::patch_components([scene::ComponentWrite { node: found, component: component::WIDGET_ROWS, values: rows }]) {
             found.widget.text = text;
         }
     }

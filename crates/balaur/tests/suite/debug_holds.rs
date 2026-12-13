@@ -230,7 +230,7 @@ fn a_stop_and_the_resume_after_it_are_two_events() {
 const CLOCKED: &str = "pub class Clocked { node: Node, pub now: float }
 impl Clocked {
     pub fn update(dt: float) {
-        self.now = engine::unix_time();
+        self.now = time::unix_time();
     }
 }
 ";

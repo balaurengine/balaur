@@ -8,7 +8,7 @@
 //!
 //! 1. a scene-file key (`body = { kind = "dynamic" }`) applied at
 //!    instantiation, in registration order;
-//! 2. a runtime script API on every node (`node:set_component`,
+//! 2. a runtime script API (`scene.set_components`, `scene.patch_components`,
 //!    `get_component`, `has_component`, `remove_component`,
 //!    `node:component_names()`), plus `scene.component_types()` /
 //!    `scene.component_schema(name)` for enumeration;
@@ -658,6 +658,30 @@ pub fn index_of(eng: &Engine, name: &str) -> Option<usize> {
 }
 
 pub fn add(eng: &Engine, entity: Entity, name: &str, params: Option<&toml::Value>) -> Result<()> {
+    whole(eng, entity, name, params, false)
+}
+
+/// [`add`], leaving a component that already holds every value of the whole
+/// alone: a script writing the same component each frame changes nothing.
+///
+/// # Errors
+/// What [`add`] errors on.
+pub fn set_whole(
+    eng: &Engine,
+    entity: Entity,
+    name: &str,
+    params: Option<&toml::Value>,
+) -> Result<()> {
+    whole(eng, entity, name, params, true)
+}
+
+fn whole(
+    eng: &Engine,
+    entity: Entity,
+    name: &str,
+    params: Option<&toml::Value>,
+    keep_same: bool,
+) -> Result<()> {
     let content = params.and_then(|params| crate::document_paths::written_on(eng, entity, params));
     let params = content.as_ref().or(params);
     refuse_unknown_keys(eng, name, params)?;
@@ -671,9 +695,11 @@ pub fn add(eng: &Engine, entity: Entity, name: &str, params: Option<&toml::Value
         defaults,
         passes,
     } = resolve(eng, name)?;
+    let attached = keep_same && attached_of(eng, entity).has(index);
     // Most of a scene's tables have nothing to fill or resolve: they go to the
-    // component's read as written.
+    // component's read as written. One kept when the same is read whole.
     if derived
+        && !attached
         && let Some(written @ toml::Value::Table(table)) = params
         && table.keys().all(|key| !passes.rewrites(&schema, key))
     {
@@ -685,6 +711,13 @@ pub fn add(eng: &Engine, entity: Entity, name: &str, params: Option<&toml::Value
         // copy: the write's own table, started from the defaults.
         values::properties_from(eng, &schema, (*defaults).clone(), &passes, params)?
     };
+    if attached
+        && let Some(table) = full.as_table()
+        && property::holds_already(eng, entity, index, table)
+    {
+        unchanged(eng, entity, name);
+        return Ok(());
+    }
     apply_at(eng, entity, index, name, &full, None, false)
 }
 

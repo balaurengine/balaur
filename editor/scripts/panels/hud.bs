@@ -57,7 +57,7 @@ impl Hud {
         }
         let view = editor.unwrap().hud_view();
         self.node.set_visible(view.shown);
-        if !self.node.patch_component(components::WIDGET, { dock_fields::INSET: view.inset }) {
+        if !scene::patch_components([scene::ComponentWrite { node: self.node, component: components::WIDGET, values: { dock_fields::INSET: view.inset } }]) {
             return;
         }
         if !view.shown {
@@ -73,8 +73,8 @@ impl Hud {
         let reading = zoom.get_node("Reading");
         let open = bottom.get_node("Open");
         // Each axis in its own hue, which no role carries.
-        let x_inked = x.patch_component(components::WIDGET, { themewin::TEXT_COLOR: view.x_ink });
-        let y_inked = y.patch_component(components::WIDGET, { themewin::TEXT_COLOR: view.y_ink });
+        let x_inked = scene::patch_components([scene::ComponentWrite { node: x, component: components::WIDGET, values: { themewin::TEXT_COLOR: view.x_ink } }]);
+        let y_inked = scene::patch_components([scene::ComponentWrite { node: y, component: components::WIDGET, values: { themewin::TEXT_COLOR: view.y_ink } }]);
         if !x_inked || !y_inked {
             return;
         }

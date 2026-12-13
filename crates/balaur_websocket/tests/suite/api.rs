@@ -498,3 +498,48 @@ fn a_socket_closed_while_it_dials_never_reads_open() {
     });
     assert!(opened, "the control: the dial finished before the close");
 }
+
+#[test]
+fn a_socket_dialled_while_the_network_is_held_off_fails_offline() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = app_with_websocket(dir.path());
+    balaur_core::network::hold(&app.engine, Some(false));
+    let id = app.engine.next_token();
+    {
+        let state = app.engine.resource::<WebsocketState>();
+        state.borrow_mut().connect(
+            &app.engine,
+            id,
+            "ws://127.0.0.1:9",
+            SocketOptions::default(),
+            None,
+        );
+    }
+    let failed = wait_for(&mut app, |snapshot| socket_event(snapshot, "error"));
+    assert_eq!(field(&failed, "cause"), Some(&Value::Str("offline".into())));
+    assert_eq!(
+        app.engine.resource::<WebsocketState>().borrow().in_flight(),
+        0
+    );
+}
+
+#[test]
+fn an_open_socket_closes_when_the_network_goes_off_and_says_nothing_after() {
+    let url = serve_echo();
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = app_with_websocket(dir.path());
+    let id = app.engine.next_token();
+    {
+        let state = app.engine.resource::<WebsocketState>();
+        state
+            .borrow_mut()
+            .connect(&app.engine, id, &url, SocketOptions::default(), None);
+    }
+    wait_for(&mut app, |snapshot| socket_event(snapshot, "open"));
+    balaur_core::network::hold(&app.engine, Some(false));
+    let closed = wait_for(&mut app, |snapshot| socket_event(snapshot, "closed"));
+    assert_eq!(field(&closed, "code"), Some(&Value::Int(1006)));
+    let state = app.engine.resource::<WebsocketState>();
+    assert!(!state.borrow_mut().send_text(id, "late"));
+    assert_eq!(state.borrow().state(id), "closed");
+}

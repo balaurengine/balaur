@@ -184,7 +184,7 @@ pub async fn login_steam(ticket: str) -> any {
 /// account signed in to gets what the guest did; the server ignores any
 /// other.
 async fn signed(path: str, body: any, who: str) -> any {
-    while engine::unix_time() <= 0.0 {
+    while time::unix_time() <= 0.0 {
         await task::frames(1);
     }
     if core::due() {
@@ -192,7 +192,7 @@ async fn signed(path: str, body: any, who: str) -> any {
     }
     let row = activity::started(LOGIN, who);
     let asked = core::request(core::POST, path, body, true);
-    let sent = engine::unix_time();
+    let sent = time::unix_time();
     let reply = await task::wait(http::request(asked[core::URL].as_str(), asked[core::OPTIONS]));
     let answer = core::opened(core::received(reply, sent), LOGIN);
     activity::finished(row, answer);

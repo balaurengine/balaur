@@ -82,7 +82,7 @@ fn park_newest(state: &mut editor::State) {
 pub fn begin_idle(state: &mut editor::State, spec: str) {
     let parts = spec.split(":");
     let span = parts[0].parse_float();
-    let start = engine::unix_time() + span;
+    let start = time::unix_time() + span;
     state.idle = Idle { edit: if parts.len() > 1 { parts[1] } else { "" }, from: -1, start: start, until: start + span, span: span };
     // The frame the count starts on: nothing else need draw one.
     util::wake_at(0.0, start);
@@ -95,7 +95,7 @@ pub fn count_idle(state: &mut editor::State) {
         return;
     }
     let idle = state.idle.unwrap();
-    let now = engine::unix_time();
+    let now = time::unix_time();
     if idle.from < 0 && now >= idle.start {
         idle.from = state.frame;
         if idle.edit == REPLAY {

@@ -1,4 +1,4 @@
-# A thousand rows of a scene part in a scroll, built only in view:
+# A hundred rows of a scene part in a scroll, each an instance `scene::repeat` keeps:
 # `balaur run examples/interface --scene scenes/parts.toml`.
 
 [[nodes]]
@@ -29,7 +29,7 @@ name = "Title"
 parent = "sheet"
 [nodes.widget]
 kind = "label"
-text = "A thousand rows of a scene part"
+text = "A hundred rows of a scene part"
 role = "title"
 
 [[nodes]]
@@ -41,5 +41,10 @@ kind = "scroll"
 grow = 1
 [nodes.widget_scroll]
 axis = "vertical"
-[nodes.scene_rows]
-scene = "scenes/word_row.toml"
+
+[[nodes]]
+id = "list"
+name = "List"
+parent = "words"
+[nodes.widget]
+kind = "column"

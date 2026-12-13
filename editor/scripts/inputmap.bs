@@ -47,7 +47,7 @@ pub fn bindings(state: editor::State, action: str) -> [str] {
 
 /// project.toml read again, after an undo wrote it back.
 pub fn reread(state: &mut editor::State) {
-    let parsed = toml::parse(fs::read(manifest_path(state)).or(""));
+    let parsed = toml::read(manifest_path(state));
     if parsed != nil && parsed.kind() == types::KIND_MAP {
         state.settings.manifest = parsed;
     }
@@ -66,7 +66,7 @@ fn write(state: &mut editor::State, label: str, held: any) {
     }
     manifest[INPUT][ACTIONS] = held;
     let path = manifest_path(state);
-    fs::write(path, toml::patch(fs::read(path).or(""), { INPUT: { ACTIONS: held } }));
+    toml::patch_file(path, { INPUT: { ACTIONS: held } });
     history::commit(state);
     datadoc::moved(state);
 }

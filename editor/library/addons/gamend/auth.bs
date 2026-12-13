@@ -173,7 +173,7 @@ fn page_shut() -> bool {
 /// A session the server just made expires `expires_in` seconds from now.
 fn fresh(session: any) {
     if session[EXPIRES_IN].kind() == types::KIND_INT {
-        session[EXPIRES_AT] = (engine::unix_time() as int) + session[EXPIRES_IN].as_int();
+        session[EXPIRES_AT] = (time::unix_time() as int) + session[EXPIRES_IN].as_int();
     }
 }
 

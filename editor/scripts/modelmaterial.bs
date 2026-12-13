@@ -78,7 +78,7 @@ fn extract(state: &mut editor::State, rel: str, name: str, target: str) -> bool 
         log::warn("{rel} draws nothing with the material {name}");
         return false;
     }
-    let definition = util::deep(block);
+    let definition = block.deep_copy();
     definition.remove(fields::ID);
     let params = util::map_or_empty(definition[PARAMS]);
     for key in params.keys() {

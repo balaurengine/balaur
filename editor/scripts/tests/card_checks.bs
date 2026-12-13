@@ -40,7 +40,7 @@ pub fn card_pictures(state: &mut editor::State) {
 }
 
 fn wait_for(state: &mut editor::State, before: str) {
-    state.assets.cards.check = CardCheck { path: cards::path_of(state, MATERIAL), before: before, until: engine::unix_time() + WAIT };
+    state.assets.cards.check = CardCheck { path: cards::path_of(state, MATERIAL), before: before, until: time::unix_time() + WAIT };
 }
 
 pub fn step(state: &mut editor::State) {
@@ -50,7 +50,7 @@ pub fn step(state: &mut editor::State) {
     let waiting: CardCheck = state.assets.cards.check;
     if fs::exists(waiting.path) && state.assets.cards.drawing == "" {
         landed(state, waiting);
-    } else if engine::unix_time() > waiting.until || state.assets.cards.off {
+    } else if time::unix_time() > waiting.until || state.assets.cards.off {
         selftest::check(false, "the picture lands within {WAIT as int} s ({waiting.path})");
         state.assets.cards.check = nil;
     }

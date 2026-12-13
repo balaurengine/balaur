@@ -373,3 +373,24 @@ fn a_session_measures_its_link() {
         .resource::<balaur_net::netsession::SessionStats>();
     assert_eq!(published.borrow().0.len(), 1);
 }
+
+#[test]
+fn a_held_link_closes_when_the_network_goes_off_and_one_dialled_while_off_never_opens() {
+    use balaur_net::transport::Held;
+    let app = App::new(AppConfig::bare(".")).unwrap();
+    let (near, mut far) = pipe();
+    let mut link = Held::new(&app.engine, near);
+    link.send_reliable(b"before").unwrap();
+    assert_eq!(far.receive().len(), 1, "the control: the link carries");
+    balaur_core::network::hold(&app.engine, Some(false));
+    assert!(
+        matches!(link.state(), LinkState::Closed(_)),
+        "{:?}",
+        link.state()
+    );
+    assert!(link.send_reliable(b"after").is_err());
+    assert!(far.receive().is_empty());
+    let (late, _) = pipe();
+    let dialled = Held::new(&app.engine, late);
+    assert!(matches!(dialled.state(), LinkState::Closed(_)));
+}

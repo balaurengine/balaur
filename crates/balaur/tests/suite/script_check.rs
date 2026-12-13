@@ -294,7 +294,7 @@ fn a_module_one_target_ignores_is_an_error_on_its_user() {
 
 #[test]
 fn a_trailing_nil_a_call_may_leave_out_is_a_warning() {
-    let found = check(r#"self.node.set_component("transform", nil);"#);
+    let found = check(r#"events::listen(self.node, "changed", nil);"#);
     assert_eq!(found.len(), 1, "{found:?}");
     assert_eq!(found[0].0, "main.bs:4:warning", "{found:?}");
     assert!(found[0].1.contains("leave this `nil` out"), "{found:?}");
@@ -383,7 +383,7 @@ fn an_addon_no_scene_attaches_is_compiled_and_its_warning_reported() {
     std::fs::create_dir_all(dir.path().join("addons/kit/editor")).unwrap();
     std::fs::write(
         dir.path().join("addons/kit/lib.bs"),
-        "pub fn clear(node: Node) {\n    node.set_component(\"transform\", nil);\n}\n",
+        "pub fn clear(node: Node) {\n    events::listen(node, \"changed\", nil);\n}\n",
     )
     .unwrap();
     std::fs::write(
@@ -501,5 +501,29 @@ bindings = { rows = [{ event = "pointer_click", target = "../Title" }] }
                 "`%Gone` names no unique node of main.toml".to_owned()
             ),
         ]
+    );
+}
+
+// A scene `[application] ignore` leaves out is not the game's: a broken one
+// in a scratch folder (`_build/`, a tool's output) is not the check's to
+// report, as an ignored script is not.
+#[test]
+fn a_scene_the_project_ignores_is_not_checked() {
+    let dir = project(&script("        let n = 1;"));
+    std::fs::write(
+        dir.path().join("project.toml"),
+        "[application]\nname = \"fixture\"\nmain_scene = \"main.toml\"\nignore = [\"_build/**\"]\n",
+    )
+    .unwrap();
+    std::fs::create_dir_all(dir.path().join("_build")).unwrap();
+    std::fs::write(
+        dir.path().join("_build/broken.toml"),
+        "[[nodes]]\nid = \"d\"\nname = \"Demo\"\ninstance = \"missing.toml\"\n",
+    )
+    .unwrap();
+    let found = balaur::check_project(dir.path()).unwrap();
+    assert!(
+        found.iter().all(|f| !f.file.starts_with("_build/")),
+        "{found:?}"
     );
 }

@@ -117,7 +117,7 @@ trap, stale expectation, or count above its limit fails the check.
 | `list-bounds` | The index is in range or the list is nonempty for `pop()`. |
 | `integer-division` | The divisor is nonzero and the quotient fits in an int. |
 | `invalid-node` | The handle is not nil, and valid where the operation needs a live node. |
-| `ignored-failure-result` | The caller uses the result of `node.patch_component`. |
+| `ignored-failure-result` | The caller uses the result of `scene::patch_components`. |
 | `plain-node-path` | A spelled node path steps by `%Name` alone, never by a plain name or `..`. |
 
 Each engine function declares what it does besides answering, shown as its
@@ -210,5 +210,5 @@ pub fn run() -> str { describe(Loaded::Bad { line: 4 }) }
 ## Engine calls
 
 An engine call that fails ends the script's call and logs the error, like a trap. Where failure is
-expected, the engine answers instead: `node.patch_component` answers `false`, `toml::parse` answers nil.
+expected, the engine answers instead: `scene::patch_components` answers `false`, `toml::parse` answers nil.
 Check those, and write `log::error` when something is worth reporting.

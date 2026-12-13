@@ -2503,21 +2503,6 @@ On a node carrying `sound`, as `node.sound.<method>`:
 
 ## UI
 
-### `scene_rows`
-
-`ui` · 3 properties
-
-A `scroll`'s rows, each an instance of one scene part, built only while in view or `ahead` rows from it, at most `per_frame` a frame. `ui::set_rows` hands them their items, and each row's script hears its item through `show(data)` when it is bound to one; a row scrolled away is hidden and bound again to the next. Rows are as tall as their part lays them out, the theme's sizes included, and a row not built holds the space it last measured, or the rows' mean
-
-<table>
-<thead><tr><th>property</th><th>type</th><th>default</th><th>description</th></tr></thead>
-<tbody>
-<tr><td><code>scene</code></td><td>asset · <code>scene</code></td><td>—</td><td>The part each row is an instance of; its root is a widget</td></tr>
-<tr><td><code>ahead</code></td><td>int</td><td><code>4</code></td><td>Rows kept built past each edge of the view At least 0.</td></tr>
-<tr><td><code>per_frame</code></td><td>int</td><td><code>4</code></td><td>The most rows built in one frame; a row already built and scrolled away is bound again without counting At least 1.</td></tr>
-</tbody>
-</table>
-
 ### `shortcuts`
 
 `ui` · 1 property
@@ -2574,7 +2559,7 @@ A HUD element drawn every frame: `kind` picks `label`, `button`, `panel` and mor
 <tr><td><code>inset</code></td><td>vec4</td><td><code>[0.0, 0.0, 0.0, 0.0]</code></td><td>Left, top, right and bottom margins a root with `anchor = &quot;fill&quot;` keeps from its surface, and how far an `absolute` child sits in from each edge of its container inside its border, where a side below zero is left free; in design pixels</td></tr>
 <tr><td><code>offset</code></td><td>vec2</td><td><code>[0.0, 0.0]</code></td><td>How far the widget and what it holds are drawn from where the layout put them, `[x, y]` in design pixels, as CSS&#x27;s `translate`: what sits beside it never moves. Added to its role&#x27;s own, in whatever state it is in; a tween moves it, as a bar sliding away</td></tr>
 <tr><td><code>scale</code></td><td>vec2</td><td><code>[1.0, 1.0]</code></td><td>How many times its width and its height the widget and what it holds are drawn, `[x, y]` about its middle, as CSS&#x27;s `scale: x y`: the layout and what sits beside it stay. Times its role&#x27;s own, axis by axis, in whatever state it is in; a tween pops a count with it, and `[0, 1]` draws nothing wide, a card turned to its edge At least 0.0.</td></tr>
-<tr><td><code>rotation</code></td><td>float</td><td><code>0.0</code></td><td>How far the widget and what it holds are drawn turned about its middle, clockwise in degrees, as CSS&#x27;s `rotate`: the layout and what the pointer reaches stay; a tween turns it, as a chest shaking</td></tr>
+<tr><td><code>rotation</code></td><td>float</td><td><code>0.0</code></td><td>How far the widget and what it holds are drawn turned about its middle, clockwise in degrees, as CSS&#x27;s `rotate`: the layout and what the pointer reaches stay; a tween turns it, as a shake does</td></tr>
 <tr><td><code>rotation_y</code></td><td>float</td><td><code>0.0</code></td><td>How far the widget and what it holds are drawn turned about their upright axis, in degrees, as CSS&#x27;s `rotateY` with no perspective: the width narrows to an edge at 90 and shows mirrored past it, as a card turned over</td></tr>
 <tr><td><code>safe_area</code></td><td>flags</td><td><code>[&quot;left&quot;, &quot;top&quot;, &quot;right&quot;, &quot;bottom&quot;]</code></td><td>The edges this root keeps clear of what a notch, a status bar or a home bar covers. A `fill` root&#x27;s own colour still reaches the edge, and one with no children is a backdrop and reaches it whole One of <code>left</code>, <code>top</code>, <code>right</code>, <code>bottom</code>.</td></tr>
 <tr><td><code>safe_padding</code></td><td>flags</td><td><code>[]</code></td><td>The edges where this widget&#x27;s box reaches under what a notch, a status bar, a home bar or a Mac window&#x27;s buttons cover, and its content is padded clear of it, as CSS&#x27;s `padding: env(safe-area-inset-top)`: a bar&#x27;s colour runs to the edge of the display with its buttons in the safe area. The padding is only what covers the box where it stands, so a bar beside a sidebar keeps none on the sidebar&#x27;s side, and a stated size grows by it. Under a Mac&#x27;s see-through title bar a box as tall as the bar keeps its content beside the window&#x27;s buttons where it fits, a `fit` container in it giving way first, down to its last step, and below the bar where it does not. Under a root that keeps clear itself (`safe_area`) nothing is covered, and a scroll or a stack pads what it holds, which scrolls under the inset and comes to rest clear of it One of <code>left</code>, <code>top</code>, <code>right</code>, <code>bottom</code>.</td></tr>
@@ -2594,8 +2579,8 @@ A HUD element drawn every frame: `kind` picks `label`, `button`, `panel` and mor
 <tr><td><code>role</code></td><td>string</td><td>—</td><td>A `[roles.&lt;name&gt;]` entry of the widget&#x27;s theme, taken over its kind&#x27;s own style; the one place a look is named rather than spelled</td></tr>
 <tr><td><code>classes</code></td><td>list of string</td><td><code>[]</code></td><td>Class words this widget puts in force for itself and everything it lays out, beside the screen&#x27;s: the project&#x27;s own, which `[ui] classes` declares. A theme&#x27;s role answers one with a table of its name, as it answers `narrow`, and so does a widget&#x27;s own</td></tr>
 <tr><td><code>fill</code></td><td>string</td><td>—</td><td>What is painted behind this widget, an `image`&#x27;s picture included, as `#rrggbb` or a name from the theme&#x27;s `[colors]`; empty takes the theme&#x27;s own</td></tr>
-<tr><td><code>fill_over</code></td><td>color</td><td><code>[0.0, 0.0, 0.0, 0.0]</code></td><td>A colour laid over the fill or the gradient at its own alpha, in every state, as `#rrggbbaa` or channels: what a tween fades in or out, a row&#x27;s flash or a missed key&#x27;s red; fully transparent lays nothing</td></tr>
-<tr><td><code>stroke_over</code></td><td>color</td><td><code>[0.0, 0.0, 0.0, 0.0]</code></td><td>A colour laid over the edge at its own alpha, in every state, as `fill_over` over the fill: a missed key&#x27;s edge held in its red, then eased out by a tween; fully transparent lays nothing</td></tr>
+<tr><td><code>fill_over</code></td><td>color</td><td><code>[0.0, 0.0, 0.0, 0.0]</code></td><td>A colour laid over the fill or the gradient at its own alpha, in every state, as `#rrggbbaa` or channels: what a tween fades in or out, a row&#x27;s flash or a wrong answer&#x27;s red; fully transparent lays nothing</td></tr>
+<tr><td><code>stroke_over</code></td><td>color</td><td><code>[0.0, 0.0, 0.0, 0.0]</code></td><td>A colour laid over the edge at its own alpha, in every state, as `fill_over` over the fill: an edge held in red, then eased out by a tween; fully transparent lays nothing</td></tr>
 <tr><td><code>text_over</code></td><td>color</td><td><code>[0.0, 0.0, 0.0, 0.0]</code></td><td>A colour laid over the words&#x27; ink at its own alpha, in every state, as `fill_over` over the fill; fully transparent lays nothing</td></tr>
 <tr><td><code>shadow</code></td><td>vec4</td><td><code>[0.0, 0.0, 0.0, 0.0]</code></td><td>A shadow this one widget casts beside its role&#x27;s, in every state, `[x, y, blur, spread]` in design pixels, in `shadow_color`: what a tween grows, a ring opening out of an edge</td></tr>
 <tr><td><code>shadow_color</code></td><td>color</td><td><code>[0.0, 0.0, 0.0, 0.0]</code></td><td>The colour of the widget&#x27;s own `shadow`; fully transparent casts none</td></tr>
@@ -2696,7 +2681,7 @@ The rows a `button` or `menu` reads: what its face holds beside its caption, and
 <tr><td><code>face_gap</code></td><td>float</td><td><code>-1.0</code></td><td>The space between its picture, icon and caption, in design pixels; below zero takes the theme&#x27;s own, else half the font size</td></tr>
 <tr><td><code>trailing</code></td><td>string</td><td>—</td><td>Text drawn against its far edge, dimmer than its caption: a shortcut, or a menu&#x27;s caret</td></tr>
 <tr><td><code>trailing_icon</code></td><td>string</td><td>—</td><td>The name of a glyph in the theme&#x27;s icon font drawn after `text`, at the icon&#x27;s size and in its ink: `gap` from the caption, or against the far edge where the caption starts at its start (`text_align = &quot;start&quot;`), as a picker&#x27;s `chevron-down`. It takes `trailing`&#x27;s place. On a button and a menu whose rows are nodes; a menu of `options` has none</td></tr>
-<tr><td><code>trailing_role</code></td><td>string</td><td>—</td><td>A role from the theme the trailing part wears as a chip, as a price in coins on a Start button (daisyUI&#x27;s badge inside a `btn`): `trailing_icon` then `trailing` side by side, `gap` from the caption, inside the role&#x27;s padding on its `fill` and `radius` (half the chip&#x27;s height where it names none), the glyph in its `icon_color` and the words in its `text_color` at its `font_size`. Empty draws the trailing part bare</td></tr>
+<tr><td><code>trailing_role</code></td><td>string</td><td>—</td><td>A role from the theme the trailing part wears as a chip, as a count on a Buy button (daisyUI&#x27;s badge inside a `btn`): `trailing_icon` then `trailing` side by side, `gap` from the caption, inside the role&#x27;s padding on its `fill` and `radius` (half the chip&#x27;s height where it names none), the glyph in its `icon_color` and the words in its `text_color` at its `font_size`. Empty draws the trailing part bare</td></tr>
 <tr><td><code>loading</code></td><td>bool</td><td><code>false</code></td><td>A spinner before `text` in place of its icon, as daisyUI&#x27;s `loading` button: what a button shows while what it started is under way. It still clicks; `enabled = false` beside it keeps a second press out</td></tr>
 <tr><td><code>sense</code></td><td>enum</td><td><code>click</code></td><td>What the pointer may do to it: `click` reports a press let go as a click; under `click_and_drag` a press that moves past egui&#x27;s drag distance is a drag and no click; `drag` and `hover` never click One of <code>click</code>, <code>click_and_drag</code>, <code>drag</code>, <code>hover</code>.</td></tr>
 </tbody>
@@ -2914,13 +2899,13 @@ The rows a container reads: how it lays out what is in it.
 
 `ui` · 4 properties
 
-The rows a `list` or `tree` reads: its card faces, and what a drag or a mark on a row does.
+The rows a `list` or `tree` reads: how its cards are laid out, and what a drag or a mark on a row does.
 
 <table>
 <thead><tr><th>property</th><th>type</th><th>default</th><th>description</th></tr></thead>
 <tbody>
 <tr><td><code>grid_columns</code></td><td>string</td><td>—</td><td>How many columns a `list` flows its cards into, in the words a `grid`&#x27;s `grid_columns` takes; empty draws a line a row</td></tr>
-<tr><td><code>sheet</code></td><td>string</td><td>—</td><td>The picture a `list` cuts its card faces from</td></tr>
+<tr><td><code>sheet</code></td><td>string</td><td>—</td><td>The picture a `list` cuts its cards&#x27; icons from, each card naming its part</td></tr>
 <tr><td><code>draggable</code></td><td>bool</td><td><code>false</code></td><td>Let a drag carry a card of a `list` with `grid_columns` out of it, drawn under the pointer; `dropped` says which card was let go</td></tr>
 <tr><td><code>reorderable</code></td><td>bool</td><td><code>false</code></td><td>Let a drag move a row of a `list` or a `tree`. The kind moves nothing itself: it draws where the row would land and announces `moved`, and the rows are the script&#x27;s to reorder</td></tr>
 </tbody>

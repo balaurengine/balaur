@@ -628,13 +628,13 @@ impl Beside for WidgetImage {
     }
 }
 
-/// The rows a `list` or `tree` reads: its card faces, and what a drag or a mark on a row does.
+/// The rows a `list` or `tree` reads: how its cards are laid out, and what a drag or a mark on a row does.
 #[derive(Clone, PartialEq, Component)]
 #[component(name = "widget_list")]
 pub(crate) struct WidgetList {
     /// How many columns a `list` flows its cards into, in the words a `grid`'s `grid_columns` takes; empty draws a line a row
     pub(crate) grid_columns: SmolStr,
-    /// The picture a `list` cuts its card faces from
+    /// The picture a `list` cuts its cards' icons from, each card naming its part
     pub(crate) sheet: SmolStr,
     /// Let a drag carry a card of a `list` with `grid_columns` out of it, drawn under the pointer; `dropped` says which card was let go
     pub(crate) draggable: bool,

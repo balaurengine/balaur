@@ -79,8 +79,8 @@ a twin of the same shape.
 ### Steps
 
 The pure, file and scene twins are built: `json`, `toml`, `hash` and `regex`
-over a long text, `fs::read_async` and its kin, `scene::instantiate_async`
-and `scene::repeat_async`.
+over a long text, `fs::read_async` and its kin, `scene::instantiate_text_async`,
+`scene::instantiate_file_async` and `scene::repeat_async`.
 
 1. **The heap write.** Measure what `json::parse_async` leaves in the frame
    that resumes. If it is still over a frame's budget, either write a large

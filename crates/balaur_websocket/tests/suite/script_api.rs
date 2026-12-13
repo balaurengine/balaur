@@ -62,6 +62,36 @@ impl Scenario {{
 }
 
 #[test]
+fn a_value_sent_as_json_comes_back_parsed() {
+    let echo = serve_echo();
+    let source = format!(
+        r#"
+pub class Scenario {{ node: Node, socket: int }}
+impl Scenario {{
+    pub fn init() {{
+        self.socket = websocket::connect(self.node, "{echo}", websocket::ConnectOptions {{ parse_json: true }});
+    }}
+
+    pub fn on_websocket_event(e: any) {{
+        let kind = e["kind"].as_str();
+        if kind == "open" {{
+            websocket::send_json(self.socket, {{ "name": "café", "n": 3 }});
+        }} else if kind == "message" {{
+            let name = e["json"]["name"];
+            let text = e["text"] == nil;
+            log::info("json {{name}} {{text}}");
+            websocket::close(self.socket);
+        }} else if kind == "closed" {{
+            log::info("json-closed");
+        }}
+    }}
+}}
+"#
+    );
+    run_until(&source, &["json café true", "json-closed"]);
+}
+
+#[test]
 fn a_script_sends_and_receives_a_binary_frame() {
     let echo = serve_echo();
     let source = format!(

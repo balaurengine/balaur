@@ -30,9 +30,9 @@ internal fn load_own(state: &mut editor::State) {
 // A game's theme as it stands: the open document's, so an undo shows, else the file's.
 fn game_doc(state: editor::State, rel: str) -> any {
     if state.asset.rel == rel {
-        return util::deep(state.asset.definition);
+        return state.asset.definition.deep_copy();
     }
-    let parsed = toml::parse(fs::read(state.game_root + "/" + rel).or(""));
+    let parsed = toml::read(state.game_root + "/" + rel);
     if parsed == nil || parsed.kind() != types::KIND_MAP { { fields::TYPE: WIDGET_THEME } } else { parsed }
 }
 
@@ -52,7 +52,7 @@ internal fn follow_file(state: &mut editor::State) {
     if rel == "" || state.asset.rel != rel {
         return;
     }
-    if toml::encode(state.asset.definition) != toml::encode(state.themewin.own) {
+    if state.asset.definition != state.themewin.own {
         load_own(state);
     }
 }
@@ -122,7 +122,7 @@ fn write_game(state: &mut editor::State, rel: str, own: any, path: [str], key: s
         edit_key = edit_key + "." + part;
     }
     if state.asset.rel == rel {
-        assetdoc::replace(state, util::deep(own), edit_key + "." + key);
+        assetdoc::replace(state, own.deep_copy(), edit_key + "." + key);
     } else {
         assets::save(state.game_root + "/" + rel, own);
     }
@@ -161,7 +161,7 @@ pub fn save(state: &mut editor::State) {
     out[fields::TYPE] = WIDGET_THEME;
     out[fields::BASE] = base_name;
     fs::create_directory(theme::folder_of(state.theme[fields::NAME].as_str()));
-    fs::write(theme::path_of(state.theme[fields::NAME].as_str(), half), toml::encode(out));
+    toml::write(theme::path_of(state.theme[fields::NAME].as_str(), half), out);
     state.themewin.own = out;
     state.themewin.dirty = false;
     state.themewin.said = "Saved themes/{state.theme["name"]}/{half}.toml";
@@ -211,7 +211,7 @@ pub fn duplicate(state: &mut editor::State) -> str {
         };
         if copy.kind() == types::KIND_MAP {
             copy[fields::TYPE] = WIDGET_THEME;
-            fs::write(theme::path_of(name, half), toml::encode(copy));
+            toml::write(theme::path_of(name, half), copy);
         }
     }
     choose(state, name);

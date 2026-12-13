@@ -200,10 +200,10 @@ fn drop_shader(state: &mut editor::State, path: str) -> Node {
     let name = stem_of(path);
     let material = "materials/{name}.toml";
     fs::create_directory(state.game_root + "/materials");
-    fs::write(state.game_root + "/" + material, toml::encode({
+    toml::write(state.game_root + "/" + material, {
         fields::TYPE: asset_kinds::MATERIAL,
         "shader": rel,
-    }));
+    });
     model::forget(state);
     log::info("wrote " + material);
     nil
@@ -306,7 +306,7 @@ pub fn in_flight(state: editor::State) -> int {
 /// would take its files out of the count, and the bar would go backwards.
 pub fn sweep(state: &mut editor::State) {
     let until = kept_until(state);
-    if until > 0.0 && engine::unix_time() > until {
+    if until > 0.0 && time::unix_time() > until {
         state.jobs = {};
     }
 }
@@ -341,7 +341,7 @@ fn ended(state: &mut editor::State, source: str, over: str) {
         job = new_job(source, 0);
     }
     job[layout_fields::OVER] = over;
-    job[layout_fields::AT] = engine::unix_time();
+    job[layout_fields::AT] = time::unix_time();
     state.jobs[source] = job;
 }
 

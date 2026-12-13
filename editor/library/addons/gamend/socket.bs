@@ -118,7 +118,7 @@ impl Socket {
     }
 
     pub fn update(_dt: float) {
-        let now = engine::unix_time();
+        let now = time::unix_time();
         if self.phase == WAITING && now >= self.retry_at {
             self.begin();
             return;
@@ -183,7 +183,7 @@ impl Socket {
         self.joins = {};
         self.user_ref = "";
         self.beat_ref = "";
-        self.beat_at = engine::unix_time() + HEARTBEAT;
+        self.beat_at = time::unix_time() + HEARTBEAT;
     }
 
     /// What the engine's websocket says about the current connection.
@@ -280,7 +280,7 @@ impl Socket {
         if call[KIND].as_str() == JOIN && status != OK {
             self.topics.remove(call[TOPIC].as_str());
         }
-        let ms = (engine::unix_time() - call[SENT].as_float()) * 1000.0;
+        let ms = (time::unix_time() - call[SENT].as_float()) * 1000.0;
         self.answer(call, { KIND: REPLY, STATUS: status, RESPONSE: response, MS: ms });
     }
 
@@ -393,7 +393,7 @@ impl Socket {
         let kind = command[KIND].as_str();
         let topic = if command[TOPIC].as_str() == "" { self.user_topic } else { command[TOPIC].as_str() };
         let call = command[CALL];
-        call[SENT] = engine::unix_time();
+        call[SENT] = time::unix_time();
         if kind == JOIN {
             self.topics[topic] = command[PAYLOAD];
             self.pending[self.send_join(topic, command[PAYLOAD])] = call;
@@ -453,7 +453,7 @@ impl Socket {
         let wait = backoff(self.tries);
         self.phase = WAITING;
         self.reason = reason;
-        self.retry_at = engine::unix_time() + wait;
+        self.retry_at = time::unix_time() + wait;
         self.tell({ SOCKET: self.id, KIND: RECONNECTING, ATTEMPT: self.tries, REASON: reason, "wait": wait });
     }
 
@@ -515,7 +515,7 @@ impl Socket {
             }
             payload = self.topics[topic];
         }
-        self.crashed[topic] = { PAYLOAD: payload, AT: engine::unix_time() + backoff(1), ATTEMPT: 1 };
+        self.crashed[topic] = { PAYLOAD: payload, AT: time::unix_time() + backoff(1), ATTEMPT: 1 };
     }
 
     /// The crashed channels whose wait is over, joined again.
@@ -540,7 +540,7 @@ impl Socket {
             self.topics.remove(topic);
             return;
         }
-        self.crashed[topic] = { PAYLOAD: back[PAYLOAD], AT: engine::unix_time() + backoff(attempt + 1), ATTEMPT: attempt + 1 };
+        self.crashed[topic] = { PAYLOAD: back[PAYLOAD], AT: time::unix_time() + backoff(attempt + 1), ATTEMPT: attempt + 1 };
     }
 
     fn forget_crash(topic: str) {

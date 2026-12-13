@@ -314,7 +314,7 @@ impl Bench {
         self.frame_view(c.dimensions, c.view);
         let w = world::new(self.node, c.dimensions, self.draw);
         self.world = w;
-        self.started = engine::time();
+        self.started = time::elapsed();
         if c.kind == NODES {
             self.state = PREP;
             self.build_ms = 0.0;
@@ -350,7 +350,7 @@ impl Bench {
             AFTER => {
                 let after = c.after;
                 after(w, c);
-                self.build_ms = (engine::time() - self.started) * 1000.0;
+                self.build_ms = (time::elapsed() - self.started) * 1000.0;
                 self.tick = 0;
                 self.state = WARM;
                 self.status = "{e.key}: settling";
@@ -376,10 +376,10 @@ impl Bench {
             // work: the tree is rebuilt, the loop runs, the profiler is read.
             PREP => {
                 release(w);
-                let started = engine::time();
+                let started = time::elapsed();
                 let prepare = c.prepare;
                 prepare(w, c);
-                self.build_ms = (engine::time() - started) * 1000.0;
+                self.build_ms = (time::elapsed() - started) * 1000.0;
                 self.state = WORK;
             }
             WORK => {

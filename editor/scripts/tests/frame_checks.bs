@@ -128,7 +128,7 @@ fn generic_rows(state: &mut editor::State, type_name: str, key: str, value: floa
     selftest::check(assetdoc::showing(state) && state.asset.type == type_name && row != nil, "a new {type_name} opens with its {key} row");
     let was = assetdoc::get(state, [key]);
     inspector::write_at(state, inspector::at_top(assetdoc::COMPONENT, key, was), value);
-    let written = toml::parse(fs::read(state.game_root + "/" + rel).or(""));
+    let written = toml::read(state.game_root + "/" + rel);
     selftest::check(written != nil && written[key] != nil && written[key].as_float() == value, "its row's edit writes {key} to the file");
     shell::undo(state);
     selftest::check(assetdoc::get(state, [key]) == was, "and one undo puts it back");
@@ -233,7 +233,7 @@ fn effects_passes(state: &mut editor::State) {
     let effects = util::map_or_empty(util::map_or_empty(camera[components::CAMERA3D])[ROW_EFFECTS]);
     let kept = util::list_or_empty(effects[documents::POST]);
     selftest::check(kept.len() == 1 && kept[0].as_str() == SECOND_PASS, "the preview's camera runs the passes left ({kept})");
-    let written = toml::parse(fs::read(state.game_root + "/" + rel).or(""));
+    let written = toml::read(state.game_root + "/" + rel);
     selftest::check(util::list_or_empty(util::map_or_empty(written)[documents::POST]).len() == 2, "and the file keeps both");
     documents::drop_doc(state, documents::scene_id(rel + documents::PREVIEW));
     documents::open_path(state, rel);

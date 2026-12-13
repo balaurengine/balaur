@@ -14,7 +14,12 @@ use crate::engine_api::text;
 use crate::files::{self, FileBackend};
 use crate::vocabulary::{keys, words};
 
+mod data;
 mod json;
+pub(crate) use data::{
+    json_read, json_read_async, json_write, json_write_async, toml_patch_file,
+    toml_patch_file_async, toml_read, toml_read_async, toml_write, toml_write_async,
+};
 use json::json_text;
 pub use json::{from_json, to_json};
 
@@ -307,7 +312,7 @@ fn named<'a>(eng: &Engine, args: &'a [Value], at: usize) -> Result<std::borrow::
 
 /// A path a script writes to: resolved, and refused inside a dependency or a
 /// root that is only read.
-fn writable(eng: &Engine, args: &[Value], at: usize) -> Result<PathBuf> {
+pub(crate) fn writable(eng: &Engine, args: &[Value], at: usize) -> Result<PathBuf> {
     let path = resolve(eng, &named(eng, args, at)?)?;
     crate::dependencies::refuse_write(eng, &path)?;
     let fs = files::backend(eng);
@@ -650,14 +655,7 @@ pub(crate) fn toml_patch_async(eng: &Engine, args: &[Value]) -> Result<Value> {
 }
 
 fn patch_args<'a>(eng: &Engine, args: &'a [Value]) -> Result<(&'a str, toml::Table)> {
-    let existing = text(args, 0)?;
-    let value = args
-        .get(1)
-        .ok_or_else(|| anyhow!("nothing to write into the document"))?;
-    let toml::Value::Table(table) = crate::node_api::to_toml_in(eng, value)? else {
-        bail!("toml.patch writes a table over a document");
-    };
-    Ok((existing, table))
+    Ok((text(args, 0)?, data::table_of(eng, args.get(1))?))
 }
 
 fn patched(existing: &str, table: &toml::Table) -> Result<String> {

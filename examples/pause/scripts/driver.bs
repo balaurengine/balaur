@@ -61,14 +61,14 @@ fn drop_box(parent: Node, n: int) {
     let box = parent.add_child("Box{n}");
     let col = (n % 6) as float;
     let row = (n / 6) as float;
-    box.set_component("transform", {
+    scene::set_components([scene::ComponentWrite { node: box, component: "transform", values: {
         "position": [-3.0 + col * 1.2, 0.8 + row * 1.4, 0.0],
         animation::PROPERTY_ROTATION_EULER: [0.0, 0.0, 0.25 * (n as float)],
-    });
+    } }]);
     // Light gravity, so the fall is long enough to pause in the middle of.
-    box.set_component("body2d", { KIND: "dynamic", "gravity_scale": 0.35 });
-    box.set_component("collider2d", { SHAPE: { KIND: RECTANGLE, SIZE: [0.68, 0.68] }, "physics_material": { "restitution": 0.3 } });
-    box.set_component("shape2d", { SHAPE: { KIND: RECTANGLE, SIZE: [0.68, 0.68], "corner_radius": 0.08 }, "color": tint(n) });
+    scene::set_components([scene::ComponentWrite { node: box, component: "body2d", values: { KIND: "dynamic", "gravity_scale": 0.35 } }]);
+    scene::set_components([scene::ComponentWrite { node: box, component: "collider2d", values: { SHAPE: { KIND: RECTANGLE, SIZE: [0.68, 0.68] }, "physics_material": { "restitution": 0.3 } } }]);
+    scene::set_components([scene::ComponentWrite { node: box, component: "shape2d", values: { SHAPE: { KIND: RECTANGLE, SIZE: [0.68, 0.68], "corner_radius": 0.08 }, "color": tint(n) } }]);
 }
 
 fn tint(n: int) -> str {
@@ -107,18 +107,18 @@ impl Driver {
         }
         if self.frame == RESUME_AT {
             engine::set_paused(false);
-            engine::set_time_scale(SLOW);
+            time::set_scale(SLOW);
         }
         if self.frame == FULL_SPEED_AT {
-            engine::set_time_scale(1.0);
+            time::set_scale(1.0);
         }
         self.spin += dt * 2.2;
         marker(vec2(-3.6, 3.25), self.spin);
         let paused = engine::paused();
         let state = if paused {
             "paused"
-        } else if engine::time_scale() < 0.9 {
-            "{engine::time_scale()}x"
+        } else if time::scale() < 0.9 {
+            "{time::scale()}x"
         } else {
             "running"
         };

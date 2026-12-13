@@ -1037,7 +1037,7 @@ fn expires(at: int?) -> str {
     if at == nil {
         return UNKNOWN;
     }
-    let left = at.unwrap() - (engine::unix_time() as int);
+    let left = at.unwrap() - (time::unix_time() as int);
     if left <= 0 {
         return "expired: the next call refreshes it";
     }

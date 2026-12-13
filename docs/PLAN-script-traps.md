@@ -125,8 +125,8 @@ fallback, whether a write can be skipped, and which work a node owns.
 
 ### 4. Handle rejected inspector writes
 
-`patch_component()` currently returns true when a change applies and false
-when a component refuses a value. The reason is logged. A stale node or
+`scene::patch_components()` currently returns true when every change applies
+and false when a component refuses a value. The reason is logged. A stale node or
 unknown component or property can end the call. The single-property edit
 path checks the result and records only applied writes in undo history.
 
@@ -134,7 +134,7 @@ If the field needs the reason, add a structured result for the editor.
 Proposed syntax follows.
 
 ```rust
-match node.try_patch_component(component::BODY3D, { "mass": draft }) {
+match scene::try_patch_components([write]) {
     Patch::Applied => record_undo(),
     Patch::Rejected(error) => show_field_error(error),
 }

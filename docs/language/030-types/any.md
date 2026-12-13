@@ -150,6 +150,7 @@ A list or a map in an `any` is shared, so a change is seen by everyone holding i
 | `remove(k)` | takes out a key or an index, and answers it or nil |
 | `len()`, `has(k)`, `keys()` | answer about the size and the keys |
 | `sorted()` | answers an ordered copy of a list |
+| `deep_copy()` | answers a copy that shares nothing: each map and list in it made again |
 | `text()` | answers the text form; `"{a}"` does the same |
 
 ```bs
@@ -164,6 +165,19 @@ pub fn edited() -> str {
 }
 
 // edited() == "{\"tags\": [\"x\", \"y\"]} 12"
+```
+
+`deep_copy()` gives a value of its own to change:
+
+```bs
+pub fn kept() -> str {
+    let a: any = { "tags": ["x"] };
+    let b = a.deep_copy();
+    b["tags"].push("y");
+    "{a} {b}"
+}
+
+// kept() == "{\"tags\": [\"x\"]} {\"tags\": [\"x\", \"y\"]}"
 ```
 
 `for x in a` walks an `any` list, and `a == b` compares by value, with ints and floats equal

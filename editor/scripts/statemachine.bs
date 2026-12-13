@@ -168,7 +168,7 @@ fn editable(state: &mut editor::State) -> Source? {
         return nil;
     }
     let held = found.unwrap();
-    Source { doc: util::deep(held.doc), path: held.path }
+    Source { doc: held.doc.deep_copy(), path: held.path }
 }
 
 // The machine nested `level` deep in `doc`; nil where a name on the way is
@@ -226,7 +226,7 @@ fn write(state: &mut editor::State, found: Source, label: str) {
     if found.path != nil {
         let path = found.path.unwrap();
         let absolute_path = util::engine_path(state.game_root, path);
-        fs::write(absolute_path, toml::encode(found.doc));
+        toml::write(absolute_path, found.doc);
         assets::reload(absolute_path);
         state.machine.file = File { path: path, doc: found.doc };
         log::info("{label}: {path}");
@@ -238,7 +238,7 @@ fn write(state: &mut editor::State, found: Source, label: str) {
             log::warn("statemachine: the selected node went before {label}");
             return;
         }
-        let written = node.patch_component(COMPONENT, { MACHINE: found.doc });
+        let written = scene::patch_components([scene::ComponentWrite { node: node, component: COMPONENT, values: { MACHINE: found.doc } }]);
         history::commit(state);
         if !written {
             return;
@@ -261,7 +261,7 @@ pub fn create(state: &mut editor::State) {
         return;
     }
     let machine: any = { fields::TYPE: MACHINE_TYPE, START: "", STATES: {}, TRANSITIONS: [] };
-    found.set_component(COMPONENT, { MACHINE: machine, "player": "", inspector::ENABLED: true });
+    scene::set_components([scene::ComponentWrite { node: found, component: COMPONENT, values: { MACHINE: machine, "player": "", inspector::ENABLED: true } }]);
     history::commit(state);
 }
 

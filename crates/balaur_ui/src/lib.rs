@@ -57,7 +57,6 @@ pub use widget::input::{
 };
 pub use widget::node::{Move, UiFocus, Widget, WidgetFields, WidgetLayerConfig};
 pub use widget::pin::WidgetPin;
-pub use widget::scene_rows::{row_of, set_rows};
 pub use widget::theme::WidgetTheme;
 pub use widget::theme::dropped_theme_values;
 pub use window_gesture::{WindowGesture, take_window_gesture};
@@ -432,7 +431,6 @@ impl balaur_plugin::Plugin for UiPlugin {
         widget::beside::register_all(reg);
         reg.add_component::<widget::pin::WidgetPin>();
         widget::shortcuts::register(reg);
-        widget::scene_rows::register(reg);
         widget::schema::register_widget_component(reg);
         // The two components holding a picture a widget draws.
         for component in [

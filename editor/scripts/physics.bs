@@ -124,7 +124,7 @@ fn patch_beside(state: &mut editor::State, two_d: bool, beside: any) {
             continue;
         }
         for component in beside.keys() {
-            if !found.patch_component(component, beside[component]) {
+            if !scene::patch_components([scene::ComponentWrite { node: found, component: component, values: beside[component] }]) {
                 continue;
             }
         }

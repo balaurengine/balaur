@@ -226,6 +226,11 @@ pub fn sorted(list: any) -> any {
     out
 }
 
+// A copy that shares nothing with this one: each map and list in it made again.
+pub fn deep_copy(value: any) -> any {
+    copy(value)
+}
+
 // A map or a list made again, all the way down; anything else is shared,
 // since nothing changes it in place.
 fn copy(value: any) -> any {

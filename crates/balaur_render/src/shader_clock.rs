@@ -1,4 +1,4 @@
-//! What a shader's `time()` reads: the simulation's seconds, `engine::time()`,
+//! What a shader's `time()` reads: the simulation's seconds, `time::elapsed()`,
 //! so a run at a fixed tick draws the same frames and a replay draws its own.
 
 use std::cell::Cell;

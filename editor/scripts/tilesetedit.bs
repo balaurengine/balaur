@@ -763,7 +763,7 @@ fn paint_terrain(state: &mut editor::State, tile: int) {
 fn paint_rule(state: &mut editor::State, terrain: int, tile: int) {
     let rule = picked_rule(state);
     if rule >= 0 {
-        let fresh = util::deep(util::map_or_empty(assetdoc::get(state, [RULES, rule])));
+        let fresh = util::map_or_empty(assetdoc::get(state, [RULES, rule])).deep_copy();
         fresh.remove(TILES);
         fresh[TILE] = tile;
         assetdoc::set(state, [RULES, rule], fresh);

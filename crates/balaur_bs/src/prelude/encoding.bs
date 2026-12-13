@@ -1,7 +1,10 @@
-//! Bytes to base64 text and back, and UTF-8 bytes back to text.
+//! Bytes to base64 text and back, UTF-8 bytes back to text, and text to a
+//! URL's percent-encoding and back.
 
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 const PAD = 61;
+const HEX = "0123456789ABCDEF";
+const PERCENT = 37;
 
 /// Bytes as standard base64 with padding; a value outside 0 to 255 traps.
 pub fn base64(data: [int]) -> str {
@@ -119,6 +122,78 @@ pub fn from_utf8(data: [int]) -> str? {
         __str_put(out, index, data[index]);
     }
     out
+}
+
+/// Text as a URL's path segment or query value carries it (RFC 3986): every
+/// byte but a letter, a digit and `-._~` written as `%XX`.
+pub fn url(text: str) -> str {
+    let length = text.len();
+    let size = 0;
+    for at in 0..length {
+        size += if kept(__byte(text, at)) { 1 } else { 3 };
+    }
+    let out = __str_new(size);
+    let put = 0;
+    for at in 0..length {
+        let code = __byte(text, at);
+        if kept(code) {
+            __str_put(out, put, code);
+            put += 1;
+        } else {
+            __str_put(out, put, PERCENT);
+            __str_put(out, put + 1, __byte(HEX, code >> 4));
+            __str_put(out, put + 2, __byte(HEX, code & 15));
+            put += 3;
+        }
+    }
+    out
+}
+
+/// The text a percent-encoded URL part spells, each `%XX` its byte and `+`
+/// left a `+`; nil where a `%` is not followed by two hex digits or the bytes
+/// are not UTF-8.
+pub fn from_url(text: str) -> str? {
+    let length = text.len();
+    let data: [int] = [];
+    let at = 0;
+    while at < length {
+        let code = __byte(text, at);
+        if code != PERCENT {
+            data.push(code);
+            at += 1;
+            continue;
+        }
+        if at + 2 >= length {
+            return nil;
+        }
+        let high = hex_digit(__byte(text, at + 1));
+        let low = hex_digit(__byte(text, at + 2));
+        if high < 0 || low < 0 {
+            return nil;
+        }
+        data.push(high << 4 | low);
+        at += 3;
+    }
+    from_utf8(data)
+}
+
+// A byte RFC 3986 leaves as it is: a letter, a digit, `-`, `.`, `_` or `~`.
+fn kept(code: int) -> bool {
+    code >= 65 && code <= 90 || code >= 97 && code <= 122 || code >= 48 && code <= 57
+        || code == 45 || code == 46 || code == 95 || code == 126
+}
+
+// A hex digit's value, either case; -1 for anything else.
+fn hex_digit(code: int) -> int {
+    if code >= 48 && code <= 57 {
+        code - 48
+    } else if code >= 65 && code <= 70 {
+        code - 55
+    } else if code >= 97 && code <= 102 {
+        code - 87
+    } else {
+        -1
+    }
 }
 
 fn byte(data: [int], at: int) -> int {

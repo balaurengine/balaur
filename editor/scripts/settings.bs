@@ -181,17 +181,13 @@ pub fn load_files(state: &mut editor::State) {
     learn_definitions(state);
     state.settings.manifest = nil;
     if state.game_root != "" {
-        let text = fs::read(state.game_root + "/project.toml");
-        let parsed = if text == nil { nil } else { toml::parse(text.unwrap()) };
+        let parsed = toml::read(state.game_root + "/project.toml");
         if parsed != nil && parsed.kind() == types::KIND_MAP {
             state.settings.manifest = parsed;
-            settings::merge_toml(toml::encode(run_part(state, parsed)));
+            settings::merge(run_part(state, parsed));
         }
     }
-    let preferences = fs::read(preferences_path());
-    if preferences != nil {
-        settings::merge_toml(preferences.unwrap());
-    }
+    settings::load(preferences_path());
     apply(state);
 }
 
@@ -221,7 +217,7 @@ pub fn heard(state: &mut editor::State, paths: [any]) {
 pub fn manifest_heard(state: &mut editor::State, text: str) -> [str] {
     let after = toml::parse(text);
     let before = state.settings.manifest;
-    if after == nil || after.kind() != types::KIND_MAP || (before != nil && toml::encode(before) == toml::encode(after)) {
+    if after == nil || after.kind() != types::KIND_MAP || (before != nil && before == after) {
         return [];
     }
     let waiting: [str] = [];
@@ -232,7 +228,7 @@ pub fn manifest_heard(state: &mut editor::State, text: str) -> [str] {
         }
         let was = if before == nil { nil } else { held(before, path) };
         let now = held(after, path);
-        if "{was}" == "{now}" {
+        if was == now {
             continue;
         }
         if now == nil {
@@ -243,7 +239,7 @@ pub fn manifest_heard(state: &mut editor::State, text: str) -> [str] {
         }
     }
     state.settings.manifest = after;
-    settings::merge_toml(toml::encode(run_part(state, after)));
+    settings::merge(run_part(state, after));
     apply(state);
     waiting
 }
@@ -594,13 +590,13 @@ pub fn commit_project(state: editor::State) {
         return;
     }
     let path = state.game_root + "/project.toml";
-    fs::write(path, toml::patch(fs::read(path).or(""), state.settings.manifest));
+    toml::patch_file(path, state.settings.manifest);
 }
 
 /// The editor's half alone: what a self-test can round-trip without rewriting
 /// the game's manifest.
 pub fn commit_preferences(state: editor::State) {
-    fs::write(preferences_path(), settings::to_toml(EDITOR, fs::read(preferences_path()).or("")));
+    settings::save(EDITOR, preferences_path());
 }
 
 // Under this the list of categories goes above the rows rather than beside

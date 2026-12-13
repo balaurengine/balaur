@@ -396,12 +396,12 @@ fn a_volumetric_crust_holds_fewer_particles_than_a_solid_fill() {
 impl Scenario {
     pub fn init() {
         let n = self.node;
-        n.set_component("soft_volumetric3d", { "cell_size": 0.2 }); n.set_component("softbody3d", { "kind": physics3d::SOFT_VOLUMETRIC, "mesh": "#cube" });
+        scene::set_components([scene::ComponentWrite { node: n, component: "soft_volumetric3d", values: { "cell_size": 0.2 } }]); scene::set_components([scene::ComponentWrite { node: n, component: "softbody3d", values: { "kind": physics3d::SOFT_VOLUMETRIC, "mesh": "#cube" } }]);
         let solid = n.softbody3d.particle_count();
-        n.set_component("soft_volumetric3d", { "cell_size": 0.2, "fill": physics3d::FILL_SURFACE }); n.set_component("softbody3d", { "kind": physics3d::SOFT_VOLUMETRIC, "mesh": "#cube" });
+        scene::set_components([scene::ComponentWrite { node: n, component: "soft_volumetric3d", values: { "cell_size": 0.2, "fill": physics3d::FILL_SURFACE } }]); scene::set_components([scene::ComponentWrite { node: n, component: "softbody3d", values: { "kind": physics3d::SOFT_VOLUMETRIC, "mesh": "#cube" } }]);
         let crust = n.softbody3d.particle_count();
         if crust >= solid { log::error("the crust held {crust} particles against the fill's {solid}"); }
-        n.set_component("soft_grid3d", { "cells": [1.0, 1.0, 1.0] }); n.set_component("soft_skin3d", { "skin": true }); n.set_component("softbody3d", { "kind": physics3d::SOFT_BOX, "mesh": "#cube" });
+        scene::set_components([scene::ComponentWrite { node: n, component: "soft_grid3d", values: { "cells": [1.0, 1.0, 1.0] } }]); scene::set_components([scene::ComponentWrite { node: n, component: "soft_skin3d", values: { "skin": true } }]); scene::set_components([scene::ComponentWrite { node: n, component: "softbody3d", values: { "kind": physics3d::SOFT_BOX, "mesh": "#cube" } }]);
         if n.softbody3d.particle_count() != 8 { log::error("the skin changed the box's particles"); }
         log::error("checked: fills");
     }
@@ -512,12 +512,12 @@ fn a_2d_polyline_takes_its_meshs_triangle_edges_when_asked() {
 impl Scenario {
     pub fn init() {
         let flat = scene::root().get_node("World/Flat");
-        flat.set_component("softbody2d", { "kind": physics2d::SOFT_POLYLINE, "mesh": "#square" });
+        scene::set_components([scene::ComponentWrite { node: flat, component: "softbody2d", values: { "kind": physics2d::SOFT_POLYLINE, "mesh": "#square" } }]);
         let chain = flat.softbody2d.edges().len();
-        flat.set_component("soft_polyline2d", { "edges": physics2d::EDGES_MESH }); flat.set_component("softbody2d", { "kind": physics2d::SOFT_POLYLINE, "mesh": "#square" });
+        scene::set_components([scene::ComponentWrite { node: flat, component: "soft_polyline2d", values: { "edges": physics2d::EDGES_MESH } }]); scene::set_components([scene::ComponentWrite { node: flat, component: "softbody2d", values: { "kind": physics2d::SOFT_POLYLINE, "mesh": "#square" } }]);
         let mesh = flat.softbody2d.edges().len();
         if mesh <= chain { log::error("the mesh's edges gave {mesh} against the chain's {chain}"); }
-        flat.set_component("soft_volumetric2d", { "cell_size": 0.2, "min_angle": 0.3 }); flat.set_component("softbody2d", { "kind": physics2d::SOFT_VOLUMETRIC, "mesh": "#square" });
+        scene::set_components([scene::ComponentWrite { node: flat, component: "soft_volumetric2d", values: { "cell_size": 0.2, "min_angle": 0.3 } }]); scene::set_components([scene::ComponentWrite { node: flat, component: "softbody2d", values: { "kind": physics2d::SOFT_VOLUMETRIC, "mesh": "#square" } }]);
         if flat.softbody2d.particle_count() <= 4 { log::error("the fill added no particles"); }
         log::error("checked: polyline");
     }

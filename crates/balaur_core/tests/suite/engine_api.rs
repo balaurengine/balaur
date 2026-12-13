@@ -675,11 +675,11 @@ fn the_wall_clock_is_read_at_the_top_of_a_tick() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = app_in(dir.path());
     assert_eq!(
-        call(&app.engine, "engine", "unix_time", &[]).unwrap(),
+        call(&app.engine, "time", "unix_time", &[]).unwrap(),
         Value::Num(0.0)
     );
     app.tick(1.0 / 60.0);
-    let Value::Num(now) = call(&app.engine, "engine", "unix_time", &[]).unwrap() else {
+    let Value::Num(now) = call(&app.engine, "time", "unix_time", &[]).unwrap() else {
         panic!("a number")
     };
     assert!(now > 1.7e9, "seconds since 1970, got {now}");

@@ -114,12 +114,12 @@ impl Inputview {
         let pointer = self.node.get_node("Pointer");
         let press = self.node.get_node("Press");
         pointer.set_visible(true);
-        if !pointer.patch_component(components::WIDGET, { dock_fields::INSET: [design_x, design_y, -1.0, -1.0] }) {
+        if !scene::patch_components([scene::ComponentWrite { node: pointer, component: components::WIDGET, values: { dock_fields::INSET: [design_x, design_y, -1.0, -1.0] } }]) {
             return;
         }
-        if !press.patch_component(components::WIDGET, {
+        if !scene::patch_components([scene::ComponentWrite { node: press, component: components::WIDGET, values: {
             dock_fields::INSET: [design_x - self.press / 2.0, design_y - self.press / 2.0, -1.0, -1.0],
-        }) {
+        } }]) {
             return;
         }
     }
@@ -140,7 +140,7 @@ impl Inputview {
                 return;
             }
             press.set_visible(true);
-            if !press.patch_component(components::WIDGET, { dock_fields::INSET: [design_x - self.press / 2.0, design_y - self.press / 2.0, -1.0, -1.0] }) {
+            if !scene::patch_components([scene::ComponentWrite { node: press, component: components::WIDGET, values: { dock_fields::INSET: [design_x - self.press / 2.0, design_y - self.press / 2.0, -1.0, -1.0] } }]) {
                 return;
             }
         }
@@ -161,7 +161,7 @@ impl Inputview {
     /// The clock: a chip let go a moment ago comes down, and a ripple that ran
     /// its course goes, on the frame the repaint each asked for runs.
     pub fn update(_delta_time: float) {
-        let now = engine::unix_time();
+        let now = time::unix_time();
         let gone: [str] = [];
         for name in self.chips.keys() {
             let until = self.chips[name];
@@ -208,7 +208,7 @@ impl Inputview {
         self.press = view.press;
         self.node.set_visible(view.shown);
         let chips = self.node.get_node("Chips");
-        if !chips.patch_component(components::WIDGET, { dock_fields::INSET: [view.chips_x, view.chips_y, -1.0, -1.0] }) {
+        if !scene::patch_components([scene::ComponentWrite { node: chips, component: components::WIDGET, values: { dock_fields::INSET: [view.chips_x, view.chips_y, -1.0, -1.0] } }]) {
             return;
         }
     }
@@ -231,7 +231,7 @@ impl Inputview {
         if !self.chips.has(name) {
             return;
         }
-        self.chips[name] = engine::unix_time() + HOLD;
+        self.chips[name] = time::unix_time() + HOLD;
         ui::request_repaint(ui::RepaintOptions { after: HOLD + 0.05 });
     }
 
@@ -279,7 +279,7 @@ impl Inputview {
             node.set_visible(true);
             node.widget.width = RIPPLE_FROM;
             node.widget.height = RIPPLE_FROM;
-            if !node.patch_component(components::WIDGET, { dock_fields::INSET: [click_x.as_float() - RIPPLE_FROM / 2.0, click_y.as_float() - RIPPLE_FROM / 2.0, -1.0, -1.0] }) {
+            if !scene::patch_components([scene::ComponentWrite { node: node, component: components::WIDGET, values: { dock_fields::INSET: [click_x.as_float() - RIPPLE_FROM / 2.0, click_y.as_float() - RIPPLE_FROM / 2.0, -1.0, -1.0] } }]) {
                 continue;
             }
             // Centred on the click as it grows, so the box's corner moves too.
@@ -293,7 +293,7 @@ impl Inputview {
                 ],
             });
         }
-        self.rings.push(Ring { slot: slot, until: engine::unix_time() + RIPPLE });
+        self.rings.push(Ring { slot: slot, until: time::unix_time() + RIPPLE });
         ui::request_repaint(ui::RepaintOptions { after: RIPPLE + 0.05 });
     }
 }

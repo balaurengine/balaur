@@ -1,7 +1,5 @@
-// A row of the parts list: told its item, it shows the word and its gloss.
+// A row of the parts list: it shows the word and its gloss it is given.
 
-const WORD: str = "word";
-const GLOSS: str = "gloss";
 const WORD_NODE: str = "Word";
 const GLOSS_NODE: str = "Gloss";
 
@@ -10,8 +8,8 @@ pub class WordRow {
 }
 
 impl WordRow {
-    pub fn show(data: any) {
-        self.node.get_node(WORD_NODE).widget.text = data[WORD].as_str();
-        self.node.get_node(GLOSS_NODE).widget.text = data[GLOSS].as_str();
+    pub fn show(word: str, gloss: str) {
+        self.node.get_node(WORD_NODE).widget.text = word;
+        self.node.get_node(GLOSS_NODE).widget.text = gloss;
     }
 }

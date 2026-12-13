@@ -257,7 +257,7 @@ pub fn run(state: &mut editor::State) {
     }
     state.lint.own = found;
     merge(state);
-    state.lint.at = engine::unix_time();
+    state.lint.at = time::unix_time();
 }
 
 fn merge(state: &mut editor::State) {
@@ -322,7 +322,7 @@ pub fn mapped(state: &mut editor::State, event: any) {
 /// a large file, so it waits out a burst of keystrokes rather than running
 /// inside one.
 pub fn touched(state: &mut editor::State) {
-    state.lint.due = engine::unix_time() + IDLE;
+    state.lint.due = time::unix_time() + IDLE;
     // The frame the sweep runs in: under `low_processor` nothing else draws one.
     state.lint.asked = util::wake_at(state.lint.asked, state.lint.due);
 }
@@ -343,7 +343,7 @@ pub fn idle(state: &mut editor::State) {
         return;
     }
     // Typing since the frame asked for moved the sweep on: ask for the new one.
-    if engine::unix_time() < state.lint.due {
+    if time::unix_time() < state.lint.due {
         state.lint.asked = util::wake_at(state.lint.asked, state.lint.due);
         return;
     }

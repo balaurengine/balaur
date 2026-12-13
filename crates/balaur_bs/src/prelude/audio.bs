@@ -44,9 +44,9 @@ pub fn play_file(path: str, options: audio::PlayFileOptions?) -> Node {
     if asked.doppler_level != nil {
         sound["doppler_level"] = asked.doppler_level.unwrap();
     }
-    player.set_component(SOUND, sound);
+    scene::set_components([scene::ComponentWrite { node: player, component: SOUND, values: sound }]);
     let rows: any = { "rows": [{ "event": EMITTED + audio::EVENT_SOUND_FINISHED, "action": FREE }] };
-    player.set_component(BINDINGS, rows);
+    scene::set_components([scene::ComponentWrite { node: player, component: BINDINGS, values: rows }]);
     player.sound.play();
     player
 }

@@ -113,7 +113,7 @@ pub fn update(state: &mut editor::State) {
         return;
     }
     let pointer = viewport::pointer(state);
-    let now = engine::unix_time();
+    let now = time::unix_time();
     let quick = now - state.textedit.clicked_at < GAP;
     let near = math::abs(pointer.x - state.textedit.click_x) < SLOP && math::abs(pointer.y - state.textedit.click_y) < SLOP;
     state.textedit.clicked_at = now;

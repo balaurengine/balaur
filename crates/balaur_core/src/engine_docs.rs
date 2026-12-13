@@ -8,7 +8,7 @@ use crate::vocabulary::words;
 
 pub(crate) fn document_engine(m: &mut balaur_script::Module<Engine>) {
     m.module_doc(
-        "The running app: its clock, command-line `args`, `user_data_dir`, loaded `plugins` and `quit`.",
+        "The running app: command-line `args`, `user_data_directory`, loaded `plugins` and `quit`. The clock is `time`'s.",
     );
     m.records(&[
         (
@@ -68,7 +68,6 @@ pub(crate) fn document_engine(m: &mut balaur_script::Module<Engine>) {
         ),
     ]);
     m.describe(&[
-        (keys::TIME, &[], "() -> float", "Seconds of engine time since the app started, accumulated as a float."),
         ("timings", &[], "() -> Timings?", "What the last frame cost, in seconds: `{ frame, wall, cpu, cost, fixed_steps, stages, spans }`. Presentation only: branching a `fixed_update` on wall time desyncs, and nothing records it."),
         ("memory", &[], "() -> Memory?", "What the process holds now, in bytes, read from the OS at the call: a system call, so read it every few seconds, not every frame. Nil on the web. Presentation only, like `timings`: nothing records it."),
         ("frame_stats", &[], "() -> FrameStats?", "What the frames since the last call cost, then a fresh count: read it once a stretch, not every frame. A frame's cost is the loop's own work for it, from the tick through the scene mirrored, the UI pass and the render call, the wait for a free swapchain image included; a run with no window counts the tick. `buckets` has one more entry than `bounds`, the upper edge of each in seconds but the last's: 1/120, 1/60, 1/30, 0.05, 0.1, 0.25 and 0.5. A period ends at an idle wait over 50 ms, and one still running when read counts in the next stretch too. Presentation only, like `timings`."),
@@ -78,34 +77,43 @@ pub(crate) fn document_engine(m: &mut balaur_script::Module<Engine>) {
         ("set_script_profiling", &[], "(on: bool)", "Start or stop counting what each script costs. Turning it on clears the tally; on from off, or off from on, rebuilds every Balaur Script file between frames, with counters or without, carrying its fields across."),
         ("script_costs", &[], "() -> [ScriptCost]", "What each script has cost since `set_script_profiling(true)`, dearest first: a list of `{ path, calls, instructions }`, `calls` the engine's calls into it. A file counts the statements it ran: not seconds, so the number is the same on every machine."),
         ("function_costs", &[], "() -> [FunctionCost]", "What each function has cost since `set_script_profiling(true)`, dearest first: a list of `{ function, calls, instructions }`, a function's own statements without its callees'. A function of a module two files use counts once for the two."),
-        ("delta", &[], "() -> float", "Seconds the frame in progress covers, the same number a system is handed."),
-        (keys::TICK, &[], "() -> int", "Which frame this is, counted whole: what simulation code branches on instead of `time`."),
         ("set_paused", &[], "(on: bool)", "Pause or resume the game. Every node whose `process` mode is `pausable` stops ticking, physics holds both worlds, and the frame loop keeps drawing; an `always` subtree is what a pause menu runs in. Every script's `on_paused_changed(bool)` follows, the ones the pause just stopped included."),
         (words::functions::PAUSED, &[], "() -> bool", "Whether the game is paused."),
-        ("set_time_scale", &[], "(scale: float)", "Multiply wall-clock time before the simulation is owed it: 0.5 is slow motion, 2.0 fast forward, each still whole fixed steps. Zero stops time without stopping a single node. A replay and a networked session drive by tick and ignore it."),
-        ("time_scale", &[], "() -> float", "What time is being multiplied by; 1.0 is real time."),
-        ("tick_hz", &[], "() -> int", "How many fixed steps a second this run takes, from `[time] tick_hz`. 60 unless the project says otherwise."),
         (words::functions::QUIT, &[], "(code: int?)", "Ask the app to shut down; the frame in flight still finishes, and the process exits with `code`, 0 when left out."),
         (words::functions::HOLD_QUIT, &[], "()", "Keep the app open through the window's close being asked for now: called from `on_quit_requested`, so a script can ask about unsaved work and call `quit` once it has the answer. Anywhere else it does nothing."),
         ("args", &[], "() -> [string]", "The command-line arguments the app was started with, empty when it was given none."),
-        ("set_content_root", &[], "(root: string)", "Play the content of the project at `root`: its `strings/` catalogues and its `fonts/` are read from there, and the subtree `debugger.set_scope` names draws in them. For a host running a project other than its own: the editor, whose own root has neither. An empty string plays the project's own again."),
+        (words::functions::SET_CONTENT_ROOT, &[], "(root: string)", "Play the content of the project at `root`: its `strings/` catalogues and its `fonts/` are read from there, and the subtree `debugger.set_scope` names draws in them. For a host running a project other than its own: the editor, whose own root has neither. An empty string plays the project's own again."),
         ("environment", &[], "(name: string) -> string?", "An environment variable's value, nil when it is unset. Nil on the web, which has none. Outside the simulation, like `args`: a replay does not record it."),
-        ("reload_scripts", &[], "(keys: [string]) -> string", "Recompile scripts by their project-relative keys in one build, however many there are, for a tool editing files outside the watched root; answers what kept them from compiling, empty when they did."),
-        ("watch", &[], "(directory: string, extensions: [string]) -> bool", "Follow a directory outside the project the way a run follows the project: a script loaded from it hot reloads when its file changes, and with no `extensions` every other file reloads as the project's own content does. A script hears each burst of changes once with `events::listen(this.node, \"files_changed\")`, as `on_files_changed(paths)`, each path spelled from `directory` and with one of `extensions`, or any file when that is empty. A run hears its own project's files the same way, by project-relative path, every file but its scripts and those under a dot folder. An empty list is more than the watcher could name, so what is held has to be checked again. Answers false where nothing can be followed: a pack, a browser, a run with watching off, as `balaur run --headless` and `--offscreen` are without `--watch`. The directory has to be one `fs` may reach."),
+        (words::functions::RELOAD_SCRIPTS, &[], "(keys: [string]) -> string", "Recompile scripts by their project-relative keys in one build, however many there are, for a tool editing files outside the watched root; answers what kept them from compiling, empty when they did."),
+        (words::functions::WATCH, &[], "(directory: string, extensions: [string]) -> bool", "Follow a directory outside the project the way a run follows the project: a script loaded from it hot reloads when its file changes, and with no `extensions` every other file reloads as the project's own content does. A script hears each burst of changes once with `events::listen(this.node, \"files_changed\")`, as `on_files_changed(paths)`, each path spelled from `directory` and with one of `extensions`, or any file when that is empty. A run hears its own project's files the same way, by project-relative path, every file but its scripts and those under a dot folder. An empty list is more than the watcher could name, so what is held has to be checked again. Answers false where nothing can be followed: a pack, a browser, a run with watching off, as `balaur run --headless` and `--offscreen` are without `--watch`. The directory has to be one `fs` may reach."),
         ("user_data_directory", &[], "() -> string", "A writable per-user directory for saves and settings, created on first call and named after the project. A game the editor plays answers with its own, the folder it has when run alone."),
-        ("user_data_directory_of", &[], "(project: string) -> string", "The user data directory a project of that name has, not created: where a tool finds another game's saves and logs."),
+        (words::functions::USER_DATA_DIRECTORY_OF, &[], "(project: string) -> string", "The user data directory a project of that name has, not created: where a tool finds another game's saves and logs."),
         ("open_url", &[], "(url: string)", "Open an http, https or mailto URL in whatever the player browses with: an opener on a desktop, a new tab on the web, the browser on a phone. An effect on the world outside the game: never recorded, and it does nothing while a recording plays."),
         ("reveal", &[], "(path: string)", "Show a file or directory in the system file manager, selected where the platform can. Desktops only: neither a browser tab nor a phone has a file manager to ask. Never recorded, like `open_url`."),
         ("plugins", &[], "() -> [string]", "Every plugin this build loaded, named, in load order."),
         ("plugin_version", &[], "(name: string) -> string?", "The version of one loaded plugin, or nil when it did not load: how a game shipped without `http` says so rather than call into a module that is not there."),
         (words::TARGET, &[], "() -> Target", "Where this runs: `{ os, web, mobile, touchscreen, editor, dev }`, `dev` being a run from the sources rather than an exported pack. Recorded in a session's header, so a replay on another machine answers as the original did."),
         (words::functions::DEVICE_ID, &[], "() -> string", "One id per install, made on first use and kept in the user directory: what a device login sends. Recorded with the session."),
-        ("unix_time", &[], "() -> float", "The wall clock at the top of this tick, in seconds since 1970. Read once per frame and recorded, so a replay sees the time the recording saw. A tool's own script, on a node outside the subtree `debugger::set_scope` names, reads the machine's clock, which a replay does not feed."),
-        ("utc_offset", &[], "(at: float) -> int", "How far the player's time zone is from UTC at `at` (seconds since 1970), in seconds east, daylight saving included: `unix_time() + utc_offset(t)` is what their clock says of `t`. 0 where the platform says nothing. Read from the system, never recorded."),
-        (crate::facts::TIME_ZONE, &[], "() -> string?", "The player's time zone by its IANA name, as `Europe/Madrid`: what a server that keeps a zone by name is sent. macOS's and iOS's system zone, Android's setting, Windows' zone as CLDR names it, a Linux's `TZ` or `/etc/localtime`, a page's `Intl` zone. Nil where the platform names none. Read from the system on each call, never recorded, and no hook says it changed: read it when it is needed. A test names it in the file `BALAUR_STAND_INS` names, `\"engine.time_zone\": \"Europe/Madrid\"`."),
         ("focused", &[], "() -> bool", "Whether the window is in front of the player this tick; every script's `on_focused_changed(bool)` is called when it changes. True with no window."),
         ("dark_mode", &[], "() -> bool", "Whether the system is in dark mode this tick; every script's `on_dark_mode_changed(bool)` is called when it changes. False where nothing says."),
         (crate::facts::PREFERS_REDUCED_MOTION, &[], "() -> bool", "Whether the player asked the system to reduce motion this tick, as CSS's `prefers-reduced-motion: reduce`: macOS's and iOS's Reduce Motion, Android's Remove animations, Windows' Show animations off, GNOME's animations off, a browser's media query. Every script's `on_prefers_reduced_motion_changed(bool)` is called when it changes. False where nothing says; a test names it in the file `BALAUR_STAND_INS` names, `\"engine.prefers_reduced_motion\": \"reduce\"` or `\"no-preference\"`."),
+    ]);
+}
+
+pub(crate) fn document_time(m: &mut balaur_script::Module<Engine>) {
+    m.module_doc(
+        "The clock: the game's own seconds and frames, how fast they run, and the wall clock with the player's time zone.",
+    );
+    m.describe(&[
+        (words::functions::ELAPSED, &[], "() -> float", "Seconds of engine time since the app started, accumulated as a float."),
+        ("delta", &[], "() -> float", "Seconds the frame in progress covers, the same number a system is handed."),
+        (keys::TICK, &[], "() -> int", "Which frame this is, counted whole: what simulation code branches on instead of `elapsed`."),
+        ("tick_hz", &[], "() -> int", "How many fixed steps a second this run takes, from `[time] tick_hz`. 60 unless the project says otherwise."),
+        (words::functions::SET_SCALE, &[], "(scale: float)", "Multiply wall-clock time before the simulation is owed it: 0.5 is slow motion, 2.0 fast forward, each still whole fixed steps. Zero stops time without stopping a single node. A replay and a networked session drive by tick and ignore it."),
+        (words::functions::SCALE, &[], "() -> float", "What time is being multiplied by; 1.0 is real time."),
+        ("unix_time", &[], "() -> float", "The wall clock at the top of this tick, in seconds since 1970. Read once per frame and recorded, so a replay sees the time the recording saw. A tool's own script, on a node outside the subtree `debugger::set_scope` names, reads the machine's clock, which a replay does not feed."),
+        ("utc_offset", &[], "(at: float) -> int", "How far the player's time zone is from UTC at `at` (seconds since 1970), in seconds east, daylight saving included: `unix_time() + utc_offset(t)` is what their clock says of `t`. 0 where the platform says nothing. Read from the system, never recorded."),
+        (crate::facts::TIME_ZONE, &[], "() -> string?", "The player's time zone by its IANA name, as `Europe/Madrid`: what a server that keeps a zone by name is sent. macOS's and iOS's system zone, Android's setting, Windows' zone as CLDR names it, a Linux's `TZ` or `/etc/localtime`, a page's `Intl` zone. Nil where the platform names none. Read from the system on each call, never recorded, and no hook says it changed: read it when it is needed. A test names it in the file `BALAUR_STAND_INS` names, `\"time.time_zone\": \"Europe/Madrid\"`."),
     ]);
 }
 
@@ -135,9 +143,14 @@ pub(crate) fn document_scene(m: &mut balaur_script::Module<Engine>) {
             "A scene variable: its name, declared type and current value.",
         ),
         (
+            "ComponentWrite",
+            "{ node: node, component: string, values: any }",
+            "One write `set_components` or `patch_components` makes: the node, the component, and its values by property name.",
+        ),
+        (
             "InstantiateOptions",
             "{ scripts: bool?, root: string? }",
-            "How `instantiate` builds: `scripts: false` names each node's script without running it, and `root` is the project the text names its files from.",
+            "How the `instantiate` calls build: `scripts: false` names each node's script without running it, and `root` is the project a table or text names its files from.",
         ),
         (
             "RepeatItem",
@@ -147,7 +160,7 @@ pub(crate) fn document_scene(m: &mut balaur_script::Module<Engine>) {
         (
             "ToTomlOptions",
             "{ root: string? }",
-            "The project whose root `to_toml` writes every path under, as it spells it.",
+            "The project whose root `to_toml` and `to_table` write every path under, as it spells it.",
         ),
         (
             "SwitchOptions",
@@ -166,9 +179,15 @@ pub(crate) fn document_scene(m: &mut balaur_script::Module<Engine>) {
         ("with_component", &[], "(component: string) -> [node]", "Every node carrying the named component, in tree order. What a script asks instead of walking the tree itself."),
         ("tagged", &[], "(tag: string) -> [node]", "Every node filed under a tag, in tree order; what a scene's `tags` key and `node.add_tag` feed."),
         ("node_count", &[], "() -> int", "How many nodes are alive, every scene's: what a page's size costs, read without walking the tree."),
-        (words::functions::INSTANTIATE, &[], "(source: any, parent: node?, opts: InstantiateOptions?)", "Build a scene document under a parent: its table, as `toml::parse` reads a scene file, or its TOML text, never a path. A table is built as it is, with no text written or parsed on the way. `scripts: false` names each node's script without running it; `root` is the project the text names its files from, when it is not this one, and every path is made absolute against it; under a node of the content the engine plays, that project is the default."),
-        (words::functions::INSTANTIATE_ASYNC, &[], "(source: string, parent: node?, opts: InstantiateOptions?) -> int", "`instantiate` with the document parsed on a worker: `task::wait` on the token answers nil on the first tick after it is built, or `{ kind: \"error\", error }`. A replay builds it on the tick the recording did."),
-        (words::functions::TO_TOML, &[], "(root: node, opts: ToTomlOptions?) -> string", "The scene under a node, that node its root, as a scene file's text: what `instantiate` builds again. Each component is what was asked of it, a prefab's nodes are their instance's `overrides`, and `root` writes every path under that project's root as it spells it."),
+        (words::functions::INSTANTIATE, &[], "(table: any, parent: node?, opts: InstantiateOptions?)", "Build a scene document under a parent from its table, as `toml::read` reads a scene file, with no text written or parsed on the way. `scripts: false` names each node's script without running it; `root` is the project the table names its files from, when it is not this one, and every path is made absolute against it; under a node of the content the engine plays, that project is the default."),
+        (words::functions::INSTANTIATE_TEXT, &[], "(text: string, parent: node?, opts: InstantiateOptions?)", "`instantiate` from a scene document's TOML text."),
+        (words::functions::INSTANTIATE_TEXT_ASYNC, &[], "(text: string, parent: node?, opts: InstantiateOptions?) -> int", "`instantiate_text` with the text parsed on a worker: `task::wait` on the token answers nil on the first tick after it is built, or `{ kind: \"error\", error }`. A replay builds it on the tick the recording did."),
+        (words::functions::INSTANTIATE_FILE, &[], "(path: string, parent: node?, opts: InstantiateOptions?)", "`instantiate` from a scene file, read as a prefab is: from the pack in a packed run, and its paths named from the root it lies under, so it takes no `root`."),
+        (words::functions::INSTANTIATE_FILE_ASYNC, &[], "(path: string, parent: node?, opts: InstantiateOptions?) -> int", "`instantiate_file` with the file read and parsed on a worker, as for `instantiate_text_async`."),
+        (words::functions::TO_TOML, &[], "(root: node, opts: ToTomlOptions?) -> string", "The scene under a node, that node its root, as a scene file's text: what `instantiate_text` builds again. Each component is what was asked of it, a prefab's nodes are their instance's `overrides`, and `root` writes every path under that project's root as it spells it."),
+        (words::functions::TO_TABLE, &[], "(root: node, opts: ToTomlOptions?) -> map", "What `to_toml` writes, as the table `instantiate` builds again, with no text written on the way."),
+        (words::functions::SET_COMPONENTS, &[], "(writes: [ComponentWrite])", "Give each write's node its component whole, in the list's order: the values over the component's schema defaults, every property left out back at its default, the component added where the node lacks it. A component already holding all of it is left alone. A script keeping its list in a field changes the `values` maps in place and passes the same list again. A script hears every write to the scene with `events::listen(this.node, \"changed\")`, as `on_changed(entries)` at the top of the next frame."),
+        (words::functions::PATCH_COMPONENTS, &[], "(writes: [ComponentWrite]) -> bool", "Change the properties each write names, in the list's order, and leave the rest where they were; a property already holding its value is left alone. On a node without the component this adds it, the schema defaults being what it holds. Answers whether every component took its values: one it refuses goes to the log with its reason, and the rest are still written. A component or property nothing has, or a node that is gone, is an error."),
         (words::functions::REPEAT, &[], "(host: node, items: [RepeatItem]) -> [node]", "One instance of each item's scene file under `host`, in the items' order after the host's other children, and the instance's root for each. An instance is kept from call to call: the same key keeps its node, a new key takes a spare of the same scene, and an instance no item asks for is hidden, not freed, so a list asked for every pass builds only when it grows. Each root is named for its item's `key`, so a binding row handing over the node says which item it is; a spare is named `spare0`, `spare1` and on. An instance's stable ids are the file's under `<host id>/<n>/`, as a prefab instance's are. A scene file with more than one root is an error, as are two items sharing a key and a key that is empty or holds a `/`."),
         (words::functions::REPEAT_ASYNC, &[], "(host: node, items: [RepeatItem]) -> int", "`repeat` a slice a tick: the instances the host lacks are built hidden, as many a tick as fit in half of one, and `task::wait` on the token answers the nodes `repeat` answers once the last is built. A list `repeat` refuses is an error in the call; a replay builds as many each tick as the recording did."),
         ("attach_scripts", &[], "(root: node)", "Run every script the nodes under a node name, children first: what starts a scene built with `scripts: false`."),
@@ -349,6 +368,12 @@ pub(crate) fn document_toml(m: &mut balaur_script::Module<Engine>) {
         (words::functions::ENCODE_ASYNC, &[], "(value: any) -> int", "`encode` with the text written on a worker, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`. A node in the value is read in the call; one the format cannot hold answers `{ kind: \"error\", error }`."),
         (words::functions::PATCH_ASYNC, &[], "(existing: string, table: any) -> int", "`patch` with the document parsed and written on a worker, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`. A document that does not parse answers `{ kind: \"error\", error }`."),
         (words::functions::PATCH, &[], "(existing: string, table: any) -> string", "The document's text with this table's keys written into it, keeping every comment, the key order and any table the value does not name. What a tool saving a hand-written file uses instead of `encode`."),
+        (words::functions::READ, &[], "(path: string) -> map", "The table a TOML file describes, read as `fs::read` reads it; nil where the file is missing or does not parse."),
+        (words::functions::READ_ASYNC, &[], "(path: string) -> int", "`read` with the file read and parsed on a worker, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`."),
+        (words::functions::WRITE, &[], "(path: string, value: any, opts: fs::WriteOptions?)", "A table written to a file as TOML, as `fs::write` writes text; a node in it is written as its path."),
+        (words::functions::WRITE_ASYNC, &[], "(path: string, value: any, opts: fs::WriteOptions?) -> int", "`write` with the text written out and saved on a worker. The token answers nil once the file is whole, or `{ kind: \"error\", error }`."),
+        (words::functions::PATCH_FILE, &[], "(path: string, table: any)", "`patch` over a file: its comments, key order and every table the value does not name stay. A file not there yet is an empty document; one that does not parse is an error."),
+        (words::functions::PATCH_FILE_ASYNC, &[], "(path: string, table: any) -> int", "`patch_file` with the file read, patched and written on a worker. The token answers nil once the file is whole, or `{ kind: \"error\", error }`."),
     ]);
 }
 
@@ -365,5 +390,9 @@ pub(crate) fn document_json(m: &mut balaur_script::Module<Engine>) {
         (words::functions::PARSE_ASYNC, &[], "(text: string) -> int", "`parse` off the frame: the text is parsed on a worker, and `task::wait` on the token answers its value on the first tick after it is done; a replay wakes it on the tick the recording did, a rollback session on the next tick: `let pack = await task::wait(json::parse_async(text));`."),
         (words::functions::ENCODE, &[], "(value: any) -> string", "A value written back out as JSON text; NaN, infinity, a node or a callback has no JSON form and is an error."),
         (words::functions::ENCODE_ASYNC, &[], "(value: any) -> int", "`encode` on a worker, and `task::wait` on the token answers it on the first tick after it is done, as for `json::parse_async`. A value with no JSON form answers `{ kind: \"error\", error }` instead of ending the script."),
+        (words::functions::READ, &[], "(path: string) -> any", "The value a JSON file describes, read as `fs::read` reads it; nil where the file is missing or does not parse."),
+        (words::functions::READ_ASYNC, &[], "(path: string) -> int", "`read` with the file read and parsed on a worker, and `task::wait` on the token answers it on the first tick after it is done, as for `parse_async`."),
+        (words::functions::WRITE, &[], "(path: string, value: any, opts: fs::WriteOptions?)", "A value written to a file as JSON, as `fs::write` writes text; one with no JSON form is an error."),
+        (words::functions::WRITE_ASYNC, &[], "(path: string, value: any, opts: fs::WriteOptions?) -> int", "`write` with the text written out and saved on a worker. The token answers nil once the file is whole, or `{ kind: \"error\", error }`."),
     ]);
 }

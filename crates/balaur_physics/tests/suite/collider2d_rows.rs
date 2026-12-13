@@ -296,7 +296,7 @@ impl Scenario {
             physics2d::time_of_impact(n, wall, physics2d::ImpactOptions { velocity_a: vec2(6.0, 0.0) }),
             n.collider2d.mass_properties(), n.collider2d.pose_in_body(), n.collider2d.handles(),
             cells.collider2d.mesh(), true];
-        n.set_component("collider2d", { "shape": { "kind": "rectangle", "size": [2.0, 2.0] } });
+        scene::set_components([scene::ComponentWrite { node: n, component: "collider2d", values: { "shape": { "kind": "rectangle", "size": [2.0, 2.0] } } }]);
         found
     }
 }
@@ -340,5 +340,5 @@ impl Scenario {
     let replaced = collider(&b, "World/Ball", |c| {
         c.shape().as_cuboid().map(|s| s.half_extents.to_array())
     });
-    assert_eq!(replaced, Some([1.0, 1.0]), "set_component left the circle");
+    assert_eq!(replaced, Some([1.0, 1.0]), "set_components left the circle");
 }

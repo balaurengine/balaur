@@ -118,6 +118,6 @@ pub fn with(w: world::World, i: int, pitch: float, component: str, params: any) 
     } else {
         node.transform.position = vec3(at.x, 0.0, at.y);
     }
-    node.set_component(component, params);
+    scene::set_components([scene::ComponentWrite { node: node, component: component, values: params }]);
     node
 }

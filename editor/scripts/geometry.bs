@@ -92,7 +92,7 @@ pub fn type_of(state: editor::State, rel: str) -> str {
     if !rel.ends_with(".toml") {
         return "";
     }
-    let parsed = toml::parse(fs::read(state.game_root + "/" + rel).or(""));
+    let parsed = toml::read(state.game_root + "/" + rel);
     if parsed == nil || parsed.kind() != types::KIND_MAP || parsed[NODES] != nil || parsed[fields::TYPE] == nil {
         return "";
     }
@@ -120,9 +120,9 @@ fn absolute(state: editor::State) -> str {
 /// Open a geometry asset in the viewport: the scene tab shows it, with its
 /// chips in the strip and its rows in the inspector.
 pub fn open(state: &mut editor::State, rel: str) {
-    let parsed = toml::parse(fs::read(state.game_root + "/" + rel).or(""));
+    let parsed = toml::read(state.game_root + "/" + rel);
     if parsed == nil || parsed.kind() != types::KIND_MAP {
-        log::warn("{rel} does not parse as TOML");
+        log::warn("{rel} does not read as TOML");
         return;
     }
     let kind = parsed[fields::TYPE].as_str();
@@ -166,7 +166,7 @@ fn default_mode(kind: str) -> str {
 /// Build the preview again from the table held: after an edit, and after an
 /// undo put the file back.
 pub fn rebuild(state: &mut editor::State) {
-    model::build(state, toml::encode(preview_doc(state)));
+    model::build(state, preview_doc(state));
     if state.nodes.len() > 0 && !model::has_selection(state) {
         selection::only(state, 0);
     }
@@ -177,7 +177,7 @@ pub fn files_restored(state: &mut editor::State) {
     if !active(state) {
         return;
     }
-    let parsed = toml::parse(fs::read(absolute(state)).or(""));
+    let parsed = toml::read(absolute(state));
     if parsed != nil && parsed.kind() == types::KIND_MAP {
         state.geo.data = parsed;
     }
@@ -195,7 +195,7 @@ pub fn edit(state: &mut editor::State, label: str, key: str?) {
 /// Called after an edit: the file is rewritten and the preview rebuilt.
 pub fn changed(state: &mut editor::State) {
     let path = absolute(state);
-    fs::write(path, toml::patch(fs::read(path).or(""), state.geo.data));
+    toml::patch_file(path, state.geo.data);
     assets::reload(path);
     rebuild(state);
     history::mark_saved(state);

@@ -1129,7 +1129,7 @@ pub(crate) fn feed_next(eng: &Engine) -> Option<FedFrame> {
         taken
     };
     // One before, because `App::tick` is about to count this frame: a script
-    // branching on `engine::tick()` has to read the number it read when the
+    // branching on `time::tick()` has to read the number it read when the
     // session was recorded, however many frames were held on the way here.
     eng.set_clock(tick.saturating_sub(1), eng.time());
     eng.resource::<ReplayFeed>().borrow_mut().0 = Some(sources);

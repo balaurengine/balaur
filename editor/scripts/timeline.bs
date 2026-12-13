@@ -334,8 +334,8 @@ fn fill_ruler(state: &mut editor::State, definition: any, at: View) {
         let clear = tick_x >= shown_end;
         tick.widget.text = label;
         tick.set_visible(clear);
-        let placed = tick.patch_component(components::WIDGET, { dock_fields::INSET: [tick_x, 2.0, -1.0, -1.0] });
-        let ruled = rule.patch_component(components::WIDGET, { dock_fields::INSET: [tick_x, 0.0, -1.0, 0.0] });
+        let placed = scene::patch_components([scene::ComponentWrite { node: tick, component: components::WIDGET, values: { dock_fields::INSET: [tick_x, 2.0, -1.0, -1.0] } }]);
+        let ruled = scene::patch_components([scene::ComponentWrite { node: rule, component: components::WIDGET, values: { dock_fields::INSET: [tick_x, 0.0, -1.0, 0.0] } }]);
         if clear {
             shown_end = tick_x + math::max(ui::natural_size(tick).x, room);
         }
@@ -451,7 +451,7 @@ fn fill_lane(state: &mut editor::State, row: Node, track: any, index: int, at: V
             mark.widget.text = "▸{entry.held[anim::CALL].as_str()}";
         }
         mark.widget.tooltip = "{util::fixed(when, 2)} s";
-        if !mark.patch_component(components::WIDGET, { dock_fields::INSET: inset }) {
+        if !scene::patch_components([scene::ComponentWrite { node: mark, component: components::WIDGET, values: { dock_fields::INSET: inset } }]) {
             continue;
         }
     }

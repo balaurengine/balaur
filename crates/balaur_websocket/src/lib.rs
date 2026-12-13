@@ -26,6 +26,10 @@ const IN_FLIGHT: &str = "in_flight";
 const KIND: &str = "kind";
 const REASON: &str = "reason";
 const SEND_BYTES: &str = "send_bytes";
+const SEND_JSON: &str = "send_json";
+const PARSE_JSON: &str = "parse_json";
+const TEXT: &str = "text";
+const JSON: &str = "json";
 const SEND_TEXT: &str = "send_text";
 const SOCKET: &str = "socket";
 const STATE: &str = "state";
@@ -265,6 +269,18 @@ pub(crate) enum SocketEvent {
     },
 }
 
+impl SocketEvent {
+    const fn socket(&self) -> u64 {
+        match self {
+            Self::Open { socket }
+            | Self::Message { socket, .. }
+            | Self::Binary { socket, .. }
+            | Self::Closed { socket, .. }
+            | Self::Failed { socket, .. } => *socket,
+        }
+    }
+}
+
 /// Handle tables and the channel every worker thread reports into.
 #[derive(Default)]
 pub struct WebsocketState {
@@ -273,6 +289,8 @@ pub struct WebsocketState {
     io: ExternalIo<SocketEvent>,
     sockets: DetHashMap<u64, Commands<SocketCommand>>,
     handlers: DetHashMap<u64, Handler>,
+    /// Sockets whose text frames are handed over parsed, as `json`.
+    parse_json: DetHashSet<u64>,
     /// Where each connection is, from the events a replay reproduces rather
     /// than from the worker channels a replay never opens.
     status: DetHashMap<u64, &'static str>,
@@ -283,9 +301,59 @@ pub struct WebsocketState {
     /// holds none: the failure it records arrives like any other event.
     #[cfg(not(target_family = "wasm"))]
     deadlines: DetHashMap<u64, Deadline>,
+    /// What the held-off network ended, delivered at the next pump.
+    offline_now: Vec<SocketEvent>,
+    /// Sockets the held-off network ended whose worker may still report.
+    dropped: DetHashSet<u64>,
+    /// [`balaur_core::network::cuts`] as the last pump saw it.
+    seen_cuts: u64,
+}
+
+/// What a socket the held-off network ended answers: `error` while it was
+/// still dialing, else `closed` as a link with no close frame (1006).
+fn held_off(socket: u64, dialing: bool) -> SocketEvent {
+    if dialing {
+        SocketEvent::Failed {
+            socket,
+            reason: balaur_core::network::held_off_reason(),
+            status: None,
+            retry_after: None,
+            cause: balaur_core::handler::cause::OFFLINE.into(),
+        }
+    } else {
+        SocketEvent::Closed {
+            socket,
+            code: 1006,
+            reason: balaur_core::network::held_off_reason(),
+        }
+    }
 }
 
 impl WebsocketState {
+    /// End every socket when the network has been held off since the last
+    /// pump: each worker stops, and each script hears its socket go.
+    fn drop_if_cut(&mut self, eng: &Engine) {
+        let cuts = balaur_core::network::cuts(eng);
+        if cuts == self.seen_cuts {
+            return;
+        }
+        self.seen_cuts = cuts;
+        let sockets: Vec<u64> = self.status.keys().copied().collect();
+        for socket in sockets {
+            if let Some(commands) = self.sockets.shift_remove(&socket) {
+                #[cfg(not(target_family = "wasm"))]
+                let _ = commands.send(SocketCommand::Abandon);
+                #[cfg(target_family = "wasm")]
+                let _ = commands.send(SocketCommand::Close);
+            }
+            #[cfg(not(target_family = "wasm"))]
+            self.deadlines.shift_remove(&socket);
+            let dialing = self.in_flight.contains(&socket);
+            self.dropped.insert(socket);
+            self.offline_now.push(held_off(socket, dialing));
+        }
+    }
+
     /// Open a connection under `id` (an [`Engine::next_token`] value); the
     /// handshake happens off-thread, and every event — `open` first, `closed`
     /// or `error` last — reaches `handler` on a later tick.
@@ -302,6 +370,10 @@ impl WebsocketState {
         }
         self.status.insert(id, state::CONNECTING);
         self.in_flight.insert(id);
+        if balaur_core::network::is_held_off(eng) {
+            self.offline_now.push(held_off(id, true));
+            return;
+        }
         if balaur_core::replay::wants_events(eng) {
             balaur_core::replay::event(
                 eng,
@@ -442,7 +514,23 @@ fn pump_websocket_system(eng: &Engine, _: f32) {
             held.events.clear();
         }
         let mut state = state.borrow_mut();
-        for event in state.io.drain(balaur_core::replay::is_recording(eng)) {
+        state.drop_if_cut(eng);
+        let mut arrived = state.io.drain(balaur_core::replay::is_recording(eng));
+        arrived.retain(|event| {
+            let socket = event.socket();
+            if !state.dropped.contains(&socket) {
+                return true;
+            }
+            if matches!(
+                event,
+                SocketEvent::Closed { .. } | SocketEvent::Failed { .. }
+            ) {
+                state.dropped.shift_remove(&socket);
+            }
+            false
+        });
+        arrived.append(&mut state.offline_now);
+        for event in arrived {
             // shift_remove: keeps the remaining entries in insertion order,
             // so iteration stays deterministic.
             let handler = match &event {
@@ -476,7 +564,19 @@ fn pump_websocket_system(eng: &Engine, _: f32) {
                 SocketEvent::Open { socket } | SocketEvent::Failed { socket, .. } => Some(*socket),
                 _ => None,
             };
-            let value = event_value(event);
+            let parse = match &event {
+                SocketEvent::Message { socket, .. } => state.parse_json.contains(socket),
+                SocketEvent::Closed { socket, .. } | SocketEvent::Failed { socket, .. } => {
+                    state.parse_json.shift_remove(socket);
+                    false
+                }
+                _ => false,
+            };
+            let value = if parse {
+                with_json(event_value(event))
+            } else {
+                event_value(event)
+            };
             if let Some(held) = watched.as_mut() {
                 // copy: a watcher keeps what each handler is handed.
                 held.events.push(value.clone());
@@ -534,6 +634,29 @@ pub mod state {
     pub const ALL: &[&str] = &[CONNECTING, OPEN, CLOSING, CLOSED];
 }
 
+/// A message with its text parsed, under `json` in place of `text`: nil for a
+/// frame that is not JSON.
+fn with_json(message: Value) -> Value {
+    let Value::Map(pairs) = message else {
+        return message;
+    };
+    Value::Map(
+        pairs
+            .into_iter()
+            .map(|(key, value)| match value {
+                Value::Str(text) if key == TEXT => (
+                    JSON.into(),
+                    serde_json::from_str(&text)
+                        .ok()
+                        .and_then(|parsed| balaur_core::file_api::from_json(&parsed).ok())
+                        .unwrap_or(Value::Nil),
+                ),
+                other => (key, other),
+            })
+            .collect(),
+    )
+}
+
 fn event_value(event: SocketEvent) -> Value {
     let pairs = match event {
         SocketEvent::Open { socket } => vec![
@@ -543,7 +666,7 @@ fn event_value(event: SocketEvent) -> Value {
         SocketEvent::Message { socket, text } => vec![
             (SOCKET.into(), id_value(socket)),
             (KIND.into(), Value::Str(kind::MESSAGE.into())),
-            ("text".into(), Value::Str(text)),
+            (TEXT.into(), Value::Str(text)),
         ],
         SocketEvent::Binary { socket, bytes } => vec![
             (SOCKET.into(), id_value(socket)),
@@ -684,14 +807,15 @@ fn install_websocket_api(m: &mut Module<Engine>) {
         ),
         (
             "ConnectOptions",
-            "{ on_event: string?, compression: bool?, headers: [Header]?, handshake_timeout_seconds: float? }",
-            "How `connect` opens a socket: the method that hears its events, whether frames are compressed, the upgrade request's `headers`, and the seconds the connect and upgrade may take before an `error` (`[websocket] handshake_timeout_seconds` when left out).",
+            "{ on_event: string?, compression: bool?, headers: [Header]?, handshake_timeout_seconds: float?, parse_json: bool? }",
+            "How `connect` opens a socket: the method that hears its events, whether frames are compressed, the upgrade request's `headers`, the seconds the connect and upgrade may take before an `error` (`[websocket] handshake_timeout_seconds` when left out), and whether each `message` hands its text over parsed, as `json` in place of `text`, nil for a frame that is not JSON.",
         ),
     ]);
     m.describe(&[
-        (CONNECT, &[], "(node: node?, url: string, opts: ConnectOptions?) -> int", "Open a connection and return the id `send_text`, `send_bytes` and `close` take, which `task.wait` resumes on with the `open` or `error` event; options are `on_event`, `compression`, `headers` and `handshake_timeout_seconds`. With no node, only a `task.wait` hears it."),
+        (CONNECT, &[], "(node: node?, url: string, opts: ConnectOptions?) -> int", "Open a connection and return the id `send_text`, `send_bytes` and `close` take, which `task.wait` resumes on with the `open` or `error` event; options are `on_event`, `compression`, `headers`, `handshake_timeout_seconds` and `parse_json`. With no node, only a `task.wait` hears it."),
         (SEND_TEXT, &[], "(socket: int, text: string) -> bool", "Queue a text frame on the connection; false when it is already gone."),
         (SEND_BYTES, &[], "(socket: int, data: bytes) -> bool", "Queue a binary frame on the connection; false when it is already gone."),
+        (SEND_JSON, &[], "(socket: int, value: any) -> bool", "Queue a value as a text frame of JSON; false when the connection is already gone. A value with no JSON form is an error."),
         (CLOSE, &[], "(socket: int) -> bool", "Ask the connection to close, which still delivers a `closed` event with its `code`; false when it was already gone."),
         (STATE, &[], "(socket: int) -> string", "Where the connection is: `connecting`, `open`, `closing` or `closed`, each a `STATE_*` constant."),
         (IN_FLIGHT, &[], "() -> int", "How many sockets `connect` asked for still have their `open` or `error` to deliver; 0 means every one has woken its waiter, so a test's end waits with `while websocket::in_flight() > 0 { await task::frames(1); }`."),
@@ -709,7 +833,11 @@ fn install_websocket_api(m: &mut Module<Engine>) {
             let options = socket_options_of(opts.as_ref(), &WebsocketConfig::from_settings(eng))?;
             let id = eng.next_token();
             let state = eng.resource::<WebsocketState>();
-            state.borrow_mut().connect(eng, id, url, options, handler);
+            let mut state = state.borrow_mut();
+            if matches!(opt(opts.as_ref(), PARSE_JSON), Some(Value::Bool(true))) {
+                state.parse_json.insert(id);
+            }
+            state.connect(eng, id, url, options, handler);
             Ok(id_value(id))
         },
     )
@@ -726,6 +854,14 @@ fn install_websocket_api(m: &mut Module<Engine>) {
         sent(eng, socket, &data);
         let state = eng.resource::<WebsocketState>();
         let sent = u64::try_from(socket).is_ok_and(|id| state.borrow_mut().send_bytes(id, data));
+        Ok(sent)
+    })
+    .effect(Effect::External);
+    m.function(SEND_JSON, |eng: &Engine, (socket, value): (i64, Value)| {
+        let text = serde_json::to_string(&balaur_core::file_api::to_json(&value)?)?;
+        sent(eng, socket, text.as_bytes());
+        let state = eng.resource::<WebsocketState>();
+        let sent = u64::try_from(socket).is_ok_and(|id| state.borrow_mut().send_text(id, &text));
         Ok(sent)
     })
     .effect(Effect::External);

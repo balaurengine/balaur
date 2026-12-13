@@ -97,11 +97,11 @@ fn widget(w: world::World, c: load::Case, i: int) {
     if !node.is_valid() {
         return;
     }
-    node.set_component(WIDGET, {
+    scene::set_components([scene::ComponentWrite { node: node, component: WIDGET, values: {
         KIND: ui::WIDGET_LABEL,
         TEXT: SAMPLE_TEXT,
         ANCHOR: ui::ANCHOR_TOP_LEFT,
         "x": 8.0 + at.x,
         "y": 8.0 + at.y,
-    });
+    } }]);
 }

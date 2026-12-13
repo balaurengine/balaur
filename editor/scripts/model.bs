@@ -660,7 +660,7 @@ fn view(name: str, camera: str) -> Node {
         return found;
     }
     let made = root.add_child(name);
-    made.set_component(camera);
+    scene::set_components([scene::ComponentWrite { node: made, component: camera, values: {} }]);
     if camera == CAMERA_3D {
         aim_3d(made, vec3(8.0, 5.0, 12.0), vec3(0.0, 1.0, 0.0));
     }
@@ -710,7 +710,7 @@ fn mirror(state: &mut editor::State) -> Node {
     let made = scene::root().add_child("Edited");
     // The scene's screen: its widgets are placed and clipped in the stage
     // as a game's are in the window, and none of them reaches the shell.
-    made.set_component(components::WIDGET, { fields::KIND: ui::WIDGET_VIEWPORT });
+    scene::set_components([scene::ComponentWrite { node: made, component: components::WIDGET, values: { fields::KIND: ui::WIDGET_VIEWPORT } }]);
     // What the edited scene's writes move, and nothing the shell writes.
     events::listen(scene::root().get_node("Editor"), CHANGED, made);
     debugger::set_scope(made);
@@ -740,17 +740,17 @@ pub fn clear_scene(state: &mut editor::State) {
     state.nodes = [];
 }
 
-/// Build the scene from a scene file's text in place of what was built, the
+/// Build the scene from a scene file's table in place of what was built, the
 /// selection kept on the nodes of the same ids: held unscripted, unstepped
 /// and unanimated, its cameras not driving the view, until play.
-pub fn build(state: &mut editor::State, text: str) {
+pub fn build(state: &mut editor::State, doc: any) {
     scene::keep_changes(nil);
     let picked = selected_ids(state);
     drop_edited(state);
     clear_scene(state);
     physics::clear();
     let under = mirror(state);
-    scene::instantiate(text, under, scene::InstantiateOptions { scripts: false, root: state.game_root });
+    scene::instantiate(doc, under, scene::InstantiateOptions { scripts: false, root: state.game_root });
     let built = if under.is_valid() { under.children() } else { [] };
     state.scene_root = if built.len() > 0 { built[0] } else { nil };
     physics::set_paused(true);
@@ -778,18 +778,25 @@ pub fn build(state: &mut editor::State, text: str) {
 /// The scene as a scene file's text, its `[[assets]]` with it: what play
 /// keeps for stop to build again.
 pub fn scene_text(state: &mut editor::State) -> str {
+    let written = scene_table(state);
+    if written == nil { "" } else { toml::encode(written) }
+}
+
+/// The scene as a scene file's table, its `[[assets]]` with it; nil with no
+/// scene.
+pub fn scene_table(state: &mut editor::State) -> any {
     arrange::leave_isolate(state);
     let root = state.scene_root;
     if root == nil {
         log::warn("model: no scene to write out");
-        return "";
+        return nil;
     }
-    let written = toml::parse(scene::to_toml(root.unwrap(), scene::ToTomlOptions { root: state.game_root }));
+    let written = scene::to_table(root.unwrap(), scene::ToTomlOptions { root: state.game_root });
     let assets = state.scene_doc[project_fields::ASSETS];
     if assets != nil {
         written[project_fields::ASSETS] = assets;
     }
-    toml::encode(written)
+    written
 }
 
 /// List the scene's nodes in tree order again, after its structure moved,
@@ -905,7 +912,7 @@ pub fn follow_changes(state: &mut editor::State, entries: any) {
                 inspector::rows_moved(state, name, written[name]);
             }
         }
-        state.inspector_after = engine::unix_time() + REFILL_AFTER;
+        state.inspector_after = time::unix_time() + REFILL_AFTER;
     }
 }
 
@@ -1074,7 +1081,7 @@ pub fn write(state: &mut editor::State) {
         log::warn("model: no scene to save to {state.scene_path}");
         return;
     }
-    let written = toml::parse(scene::to_toml(root.unwrap(), scene::ToTomlOptions { root: state.game_root }));
+    let written = scene::to_table(root.unwrap(), scene::ToTomlOptions { root: state.game_root });
     // The blocks only once a tool changed one: patching them rewrites the
     // whole list, comments and all.
     if state.assets_touched {
@@ -1128,8 +1135,8 @@ pub fn write_row(found: Node, row: any) {
     }
     for name in row.keys() {
         let wanted = util::map_or_empty(row[name]);
-        if !found.has_component(name) || toml::encode({ "v": found.authored(name) }) != toml::encode({ "v": wanted }) {
-            found.set_component(name, wanted);
+        if !found.has_component(name) || found.authored(name) != wanted {
+            scene::set_components([scene::ComponentWrite { node: found, component: name, values: wanted }]);
         }
     }
 }
@@ -1168,7 +1175,7 @@ pub fn edited(state: &mut editor::State, found: Node, component: str) -> any {
 pub fn write_edited(state: &mut editor::State, found: Node, component: str) {
     let table = edited(state, found, component);
     if table != nil && found.is_valid() {
-        found.set_component(component, table);
+        scene::set_components([scene::ComponentWrite { node: found, component: component, values: table }]);
     }
 }
 

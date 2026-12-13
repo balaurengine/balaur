@@ -636,7 +636,7 @@ pub fn mirror(state: &mut editor::State, axis: str) {
         moved += 1;
         let live = model::node(state, mine[fields::INDEX].as_int());
         if live.is_valid() {
-            live.set_component(mine[fields::KEY].as_str(), rest);
+            scene::set_components([scene::ComponentWrite { node: live, component: mine[fields::KEY].as_str(), values: rest }]);
         }
     }
     apply_rest(state);
@@ -864,7 +864,6 @@ pub fn set_tip(state: &mut editor::State, row: int, world_x: float, world_y: flo
     }
     found.bone2d.length = length;
     found.bone2d.angle = angle;
-    found.set_component(components::BONE2D, found.get_component(components::BONE2D));
 }
 
 /// Take hold of bone `row` at a world point, to turn it about its origin as
@@ -930,33 +929,6 @@ pub fn bone_count(state: editor::State, row: int) -> int {
     }
 }
 
-// File what a rest command moved behind the components' backs, under row
-// `root_index`: each bone's transform, or its `bone2d`, as what it asks for, so a
-// save and an undo see it.
-fn sync_bones(state: &mut editor::State, root_index: int, transforms: bool) {
-    let root = model::node(state, root_index);
-    if !root.is_valid() {
-        return;
-    }
-    for bone in util::list_or_empty(skeleton::bones(root)) {
-        let found = bone.as_node();
-        let row_or = model::index_of_node(state, found);
-        if row_or == nil || !found.is_valid() {
-            continue;
-        }
-        if transforms {
-            model::set_transform(state, row_or.unwrap(), Parts {
-                position: util::xyz(found.transform.position),
-                rotation_euler: util::xyz(found.transform.rotation_euler),
-                scale: util::xyz(found.transform.scale),
-            });
-        } else {
-            let component = if found.has_component(components::BONE3D) { components::BONE3D } else { components::BONE2D };
-            found.set_component(component, found.get_component(component));
-        }
-    }
-}
-
 // Create Physical Skeleton: walk the rig into bodies and joints, and leave
 // the `ragdoll` component that drives the bones back from them. The nodes it
 // makes are ordinary ones, so they land in the tree and in the file.
@@ -980,15 +952,20 @@ pub fn physical_bones(state: &mut editor::State) {
 
 // Reset to Rest Pose, for every bone under the selection.
 pub fn apply_rest(state: &mut editor::State) {
-    let found = model::selected_node(state);
-    if !found.is_valid() {
-        return;
-    }
-    history::record(state, "reset to rest pose");
-    for bone in util::list_or_empty(skeleton::bones(found)) {
+    for bone in selected_bones(state, "reset to rest pose") {
         rest_bone(bone.as_node());
     }
-    sync_bones(state, state.selected, true);
+}
+
+// Every bone under the selection, once a step named `label` is recorded;
+// none without a selection.
+fn selected_bones(state: &mut editor::State, label: str) -> any {
+    let found = model::selected_node(state);
+    if !found.is_valid() {
+        return [];
+    }
+    history::record(state, label);
+    util::list_or_empty(skeleton::bones(found))
 }
 
 // A bone takes the transform its `bone2d` or `bone3d` rests at, unskewed.
@@ -1031,13 +1008,7 @@ internal fn keep_as_rest(bone: Node) {
 // Overwrite Rest Pose: the pose every bone under the selection is in now
 // becomes the one it returns to.
 pub fn overwrite_rest(state: &mut editor::State) {
-    let found = model::selected_node(state);
-    if !found.is_valid() {
-        return;
-    }
-    history::record(state, "overwrite rest pose");
-    for bone in util::list_or_empty(skeleton::bones(found)) {
+    for bone in selected_bones(state, "overwrite rest pose") {
         keep_as_rest(bone.as_node());
     }
-    sync_bones(state, state.selected, false);
 }

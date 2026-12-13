@@ -380,7 +380,7 @@ fn body_count(state: editor::State) -> int {
 fn shape_bone(made: Node, three: bool, at: Vec3, turn: Vec3, reach: float) {
     made.transform.position = at;
     made.transform.rotation_euler = turn;
-    made.set_component(if three { components::BONE3D } else { components::BONE2D }, { fields::LENGTH: reach });
+    scene::set_components([scene::ComponentWrite { node: made, component: if three { components::BONE3D } else { components::BONE2D }, values: { fields::LENGTH: reach } }]);
 }
 
 // Three bones along +x, the knee bent about z in 2D and about two axes in 3D,
@@ -636,11 +636,11 @@ pub fn tiles_tool(state: &mut editor::State) {
     }
     // The editor's own cursor image as the atlas: it is there whichever game
     // is open, so the map draws rather than logging a missing texture.
-    node.set_component("tilemap", selftest::Tilemap {
+    scene::set_components([scene::ComponentWrite { node: node, component: "tilemap", values: selftest::Tilemap {
         tileset: selftest::Tileset { texture: "assets/cursor.png", tile_size: 16.0, columns: 4 },
         cells: selftest::InlineCells { kind: "inline", rows: [[-1, -1], [-1, -1]] },
         pixels_per_unit: 16.0,
-    });
+    } }]);
     selftest::check(tiles::editable(state), "a node with a tilemap is paintable");
     let set = tiles::tileset(state);
     selftest::check(set != nil, "the inline tile set is read off the node");
@@ -714,11 +714,11 @@ pub fn tiles_cells(state: &mut editor::State) {
         selftest::check(false, "adding a child selects it");
         return;
     }
-    node.set_component("tilemap", {
+    scene::set_components([scene::ComponentWrite { node: node, component: "tilemap", values: {
         "tileset": { "texture": "assets/cursor.png", "tile_size": 16.0, "columns": 4 },
         "cells": { "kind": "file", "path": rel },
         "pixels_per_unit": 16.0,
-    });
+    } }]);
     selftest::check(tiles::editable(state), "a map with a .cells file is paintable");
     selftest::check(tiles::cell(state, 0, 0) == 1 && tiles::cell(state, 1, 1) == 2, "its cells are read from the file");
     selftest::check(tiles::paint(state, 0, 1, 3), "painting writes a cell");
@@ -787,7 +787,7 @@ pub fn pendemo(state: &mut editor::State) {
     selftest::check(selftest::mirror_resolves(state), "the mirror still resolves");
     // Read as a file rather than through `assets`, which here is this
     // module's own demo: the point is what landed on disk.
-    let saved = util::map_or_empty(toml::parse(fs::read(state.game_root + "/" + rel).or("")));
+    let saved = util::map_or_empty(toml::read(state.game_root + "/" + rel));
     selftest::check(util::list_or_empty(saved["points"]).len() == count(state), "and the asset on disk holds the same points");
     fs::remove(state.game_root + "/" + rel);
     log::info("selftest pendemo: done");

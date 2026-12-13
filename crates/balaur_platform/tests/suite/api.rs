@@ -199,28 +199,36 @@ fn a_re_simulated_tick_does_not_award_an_achievement_twice() {
     );
 }
 
-// A test's stand-ins name the network; moving it says `network_changed`, and
-// one with none names refuses the move.
+// A hold moves what the device answers and says `network_changed`; letting
+// go follows the OS again.
 #[test]
-fn a_stand_in_network_moves_as_the_os_would_and_says_so() {
+fn a_held_network_answers_in_place_of_the_os_and_says_so() {
     use balaur_platform::network;
     let mut app = app();
-    assert!(network::stand_in(&app.engine, false).is_err());
-    let stand_ins = balaur_platform::StandIns::parse(r#"{ "device.network": "offline" }"#).unwrap();
-    balaur_platform::set_stand_ins(&app.engine, stand_ins).unwrap();
-    assert_eq!(network::online(&app.engine), Some(false));
-    network::stand_in(&app.engine, true).unwrap();
     let mut said = Vec::new();
-    for _ in 0..3 {
+    let mut tick = |app: &mut App| {
         app.tick(1.0 / 60.0);
         said.extend(balaur_core::events::delivered(
             &app.engine,
             network::NETWORK_CHANGED,
         ));
-    }
+    };
+    network::set(&app.engine, Some(false));
+    tick(&mut app);
+    assert_eq!(network::online(&app.engine), Some(false));
+    assert!(balaur_core::network::is_held_off(&app.engine));
+    network::set(&app.engine, Some(true));
+    tick(&mut app);
     assert_eq!(network::online(&app.engine), Some(true));
+    network::set(&app.engine, None);
+    tick(&mut app);
+    assert!(balaur_core::network::held(&app.engine).is_none());
+    drop(tick);
     assert_eq!(
         said,
-        [Value::Map(vec![("online".into(), Value::Bool(true))])]
+        [
+            Value::Map(vec![("online".into(), Value::Bool(false))]),
+            Value::Map(vec![("online".into(), Value::Bool(true))]),
+        ]
     );
 }

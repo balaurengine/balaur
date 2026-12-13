@@ -197,12 +197,12 @@ pub(crate) fn leave(state: &mut MultiplayerState) {
     clippy::disallowed_methods,
     reason = "a lobby's timeouts are wall time, never a simulation input"
 )]
-pub(crate) fn poll_host(state: &mut MultiplayerState) {
+pub(crate) fn poll_host(eng: &Engine, state: &mut MultiplayerState) {
     let timeout = state.options.as_ref().map_or(5.0, |o| o.timeout);
     let Phase::Hosting(lobby) = &mut state.phase else {
         return;
     };
-    for link in lobby.listener.accept() {
+    for link in lobby.listener.accept(eng) {
         lobby.arriving.push((link, Instant::now()));
     }
     let mut hellos = Vec::new();

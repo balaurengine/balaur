@@ -1,4 +1,5 @@
-//! `random::at` and `random::uuid`, beside the engine's own draws.
+//! `random::at`, `random::uuid`, `random::order` and `random::weighted`,
+//! beside the engine's own draws.
 
 // splitmix64's increment and multipliers, as ints: 0x9E3779B97F4A7C15,
 // 0xBF58476D1CE4E5B9 and 0x94D049BB133111EB.
@@ -43,6 +44,52 @@ pub fn uuid() -> str {
         }
     }
     out
+}
+
+/// The numbers 0 to `count - 1` in a new order, every order as likely, drawn
+/// from the engine stream: a list read in this order is shuffled.
+pub fn order(count: int) -> [int] {
+    let out: [int] = [];
+    for index in 0..count {
+        out.push(index);
+    }
+    let at = count - 1;
+    while at > 0 {
+        let other = random::int(0, at);
+        let kept = out[at];
+        out[at] = out[other];
+        out[other] = kept;
+        at -= 1;
+    }
+    out
+}
+
+/// An index of `weights`, each drawn with its weight's share of their sum
+/// from the engine stream; a weight of zero or less is never drawn, and -1
+/// answers a list with none above zero.
+pub fn weighted(weights: [float]) -> int {
+    let total = 0.0;
+    for weight in weights {
+        if weight > 0.0 {
+            total += weight;
+        }
+    }
+    if total <= 0.0 {
+        return -1;
+    }
+    let drawn = random::float() * total;
+    let last = -1;
+    for index in 0..weights.len() {
+        let weight = weights[index];
+        if weight > 0.0 {
+            if drawn < weight {
+                return index;
+            }
+            drawn -= weight;
+            last = index;
+        }
+    }
+    last
 }
 
 fn digit(value: int) -> int {

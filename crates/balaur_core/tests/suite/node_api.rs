@@ -13,7 +13,14 @@ fn app() -> App {
     App::new(AppConfig::bare(".")).unwrap()
 }
 
+/// A node operation, or one write of `scene.set_components` and
+/// `scene.patch_components`, which take a node first as the operations do.
 fn call(eng: &Engine, name: &str, args: &[Value]) -> anyhow::Result<Value> {
+    match name {
+        "set_component" => return balaur_core::node_api::set_component(eng, args),
+        "patch_component" => return balaur_core::node_api::patch_component(eng, args),
+        _ => {}
+    }
     let decl = NODE_OPS
         .iter()
         .find(|d| d.name == name)
@@ -28,7 +35,7 @@ fn spawn(app: &App, name: &str) -> Value {
 }
 
 /// The transform is a component like any other, so a test writes one property
-/// through `patch_component` and reads it back through `get_component`.
+/// through a patch and reads it back through `get_component`.
 fn set_transform(eng: &Engine, node: &Value, prop: &str, v: [f32; 3]) {
     call(
         eng,

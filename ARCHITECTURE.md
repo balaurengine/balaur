@@ -495,10 +495,12 @@ The schema gives each property a `type` from the closed set (`float`, `int`,
 - A scene node's components go on one at a time, each with its hooks run. A
   by-hand apply such as `states` patches another of the node's components, so
   one insert of them all let that patch build on a component not yet attached.
-- Two verbs: `set_component` merges over schema defaults (whole component),
-  `components::patch` merges over the component's own `get` (leaves the rest).
-  Animation and the inspector need the second: patching `collider3d/radius` with the
-  first would reset `size`.
+- Two verbs, each over a list of writes: `scene.set_components` merges over
+  schema defaults (whole component), `scene.patch_components` over the
+  component's own `get` (leaves the rest). Animation and the inspector need
+  the second: patching `collider3d/radius` with the first would reset `size`.
+  Both leave a value already held alone, so a write repeated each frame
+  changes nothing.
 - A key the schema does not declare is refused by both verbs and by a scene
   file, naming the component and the key, since a typo would otherwise apply
   as nothing. A scene logs the refusal and loads the rest. A component that
@@ -535,7 +537,7 @@ The schema gives each property a `type` from the closed set (`float`, `int`,
   reads `node.meta["fade"]`, and `node.meta = { … }` replaces the table.
 - A handle indexes as well as it reads fields: `node.widget["checked"]` names
   a property at run time, which is the only way to reach a schema-less one.
-- One registration buys the scene key, the node API (`set_component`,
+- One registration buys the scene key, the node API (`scene.set_components`,
   `get_component`, `has_component`, `remove_component`, `component_names`,
   `scene.component_types`, `scene.component_schema`) and the editor: the
   Add-component palette and every inspector row are generated from the registry,
@@ -578,7 +580,7 @@ The schema gives each property a `type` from the closed set (`float`, `int`,
   which was used, so components stay free to come and go. They are the editor's
   data, not the engine's: `editor/presets.toml` lists them, a game's
   `editor/presets.toml` and each addon's add more, and the picker builds one
-  with `set_component`. Anything spanning nodes is a scene.
+  with `scene.set_components`. Anything spanning nodes is a scene.
 - **Expectations** are advisory: a component names others it needs something
   from, and the editor warns while none is present. Nothing blocks. Built-ins
   declare one where a component is inert alone: a body or a bone expects
@@ -1338,12 +1340,6 @@ write. It walks widgets in scene order and wraps.
   (`ScrollArea::show_rows`); each row is an item record named by its `key`.
   A row view owns no model: `sort` orders only the drawing, and a reorder drag
   announces `moved` and moves nothing.
-- A row that is a part is a `scroll`'s `scene_rows` (`widget/scene_rows.rs`):
-  instances of one scene, built only in view and `ahead` rows past it, at
-  most `per_frame` a frame, each told its item by its script's `show(data)`
-  after `ui::set_rows`. A row sits out of the column's run at its top, the
-  rows it holds no instance for keep the height last measured or the mean,
-  and a row scrolled away is hidden and bound to the next one in view.
 - There is no `popup` kind: a `menu` whose children are widgets is the popup,
   and its `placement` says where it opens.
 - While a screen reader listens, each pass builds an AccessKit tree of the

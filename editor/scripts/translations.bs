@@ -41,7 +41,7 @@ pub fn locales(state: editor::State) -> [str] {
 
 /// One locale's strings by key; a nested table reads as dotted keys.
 pub fn strings_of(state: editor::State, locale: str) -> any {
-    let parsed = util::map_or_empty(toml::parse(fs::read(path_of(state, locale)).or("")));
+    let parsed = util::map_or_empty(toml::read(path_of(state, locale)));
     let out: any = {};
     flatten(parsed, "", out);
     out
@@ -93,7 +93,7 @@ pub fn set(state: &mut editor::State, locale: str, key: str, text: str) {
     let path = path_of(state, locale);
     history::record(state, "translate {key}", "strings:{locale}:{key}");
     history::note_file(state, path, fs::read(path).or(""));
-    fs::write(path, toml::patch(fs::read(path).or(""), { key: text }));
+    toml::patch_file(path, { key: text });
 }
 
 /// Give every locale an empty entry for a new key, which shows it missing.

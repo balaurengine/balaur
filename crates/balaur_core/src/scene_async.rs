@@ -1,7 +1,7 @@
-//! `scene.instantiate_async` and `scene.repeat_async`: a scene built without
-//! freezing the frame that asked.
+//! `scene.instantiate_text_async`, `scene.instantiate_file_async` and
+//! `scene.repeat_async`: a scene built without freezing the frame that asked.
 //!
-//! `instantiate_async` parses the document's TOML on the compute pool and
+//! The instantiates read and parse the document on the compute pool and
 //! builds it on the first tick the parse is done by. `repeat_async` builds the
 //! instances its host lacks, hidden, a slice a tick, then answers what
 //! `repeat` answers. A recording keeps which parses landed and how many
@@ -9,16 +9,17 @@
 //! ticks; a rollback session, which keeps no recording, does all of it on the
 //! next tick on every peer.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
-use anyhow::{Result, anyhow};
+use anyhow::{Result, anyhow, bail};
 use balaur_script::Value;
 use hecs::Entity;
 use serde::{Deserialize, Serialize};
 
 use crate::engine::Engine;
 use crate::engine_api::{optional_node, text};
+use crate::project::SceneRead;
 
 /// The replay source each tick's landings and slices are kept under.
 pub(crate) const SOURCE: &str = "scene_async";
@@ -27,13 +28,15 @@ pub(crate) const SOURCE: &str = "scene_async";
 /// frame still has to run and draw.
 const SLICE_SHARE: f64 = 0.5;
 
+/// A document read and parsed: its table, its text, and the root its paths
+/// name, `None` for the project's own.
+type Parsed = Result<(toml::Value, String, Option<PathBuf>), String>;
+
 enum Work {
     Parse {
-        answer: Receiver<Result<toml::Value, String>>,
-        source: String,
+        answer: Receiver<Parsed>,
         base: Entity,
         attach: bool,
-        foreign: Option<PathBuf>,
     },
     Repeat {
         host: Entity,
@@ -71,26 +74,63 @@ fn start(eng: &Engine, work: Work) -> Value {
     crate::handler::id_value(token)
 }
 
-/// `scene.instantiate_async(source, parent, opts)`: as `instantiate`, its
-/// token answering nil once built, or an error map.
-pub(crate) fn instantiate_async(eng: &Engine, args: &[Value]) -> Result<Value> {
+/// `scene.instantiate_text_async(text, parent, opts)`: as `instantiate_text`,
+/// its token answering nil once built, or an error map.
+pub(crate) fn instantiate_text_async(eng: &Engine, args: &[Value]) -> Result<Value> {
     let source = text(args, 0)?.to_owned();
     let base = optional_node(args, 1)?.unwrap_or_else(|| eng.root());
     let (attach, foreign) = crate::engine_api::instantiate_options(args)?;
-    let parsing = source.clone();
-    let answer = crate::task::compute(move || {
-        toml::from_str::<toml::Value>(&parsing).map_err(|why| format!("parsing scene: {why}"))
-    });
+    let answer = crate::task::compute(move || parse(source, foreign));
     Ok(start(
         eng,
         Work::Parse {
             answer,
-            source,
             base,
             attach,
-            foreign,
         },
     ))
+}
+
+/// `scene.instantiate_file_async(path, parent, opts)`: as `instantiate_file`,
+/// the file read on the worker too where the files are the disk.
+pub(crate) fn instantiate_file_async(eng: &Engine, args: &[Value]) -> Result<Value> {
+    let base = optional_node(args, 1)?.unwrap_or_else(|| eng.root());
+    let (attach, foreign) = crate::engine_api::instantiate_options(args)?;
+    if foreign.is_some() {
+        bail!("a scene file's paths are named from where it lies, so it takes no `root`");
+    }
+    let answer = match crate::project::scene_reads(eng, text(args, 0)?)? {
+        SceneRead::Held(source, root) => crate::task::compute(move || parse(source, root)),
+        SceneRead::Tries(tries) if crate::files::backend(eng).is_disk() => {
+            crate::task::compute(move || {
+                let (source, root) = tries
+                    .read(&crate::files::DiskFs)
+                    .map_err(|why| format!("{why:#}"))?;
+                parse(source, root)
+            })
+        }
+        SceneRead::Tries(tries) => {
+            let read = tries.read(&*crate::files::backend(eng));
+            crate::task::compute(move || {
+                let (source, root) = read.map_err(|why| format!("{why:#}"))?;
+                parse(source, root)
+            })
+        }
+    };
+    Ok(start(
+        eng,
+        Work::Parse {
+            answer,
+            base,
+            attach,
+        },
+    ))
+}
+
+fn parse(source: String, foreign: Option<PathBuf>) -> Parsed {
+    let value =
+        toml::from_str::<toml::Value>(&source).map_err(|why| format!("parsing scene: {why}"))?;
+    Ok((value, source, foreign))
 }
 
 /// `scene.repeat_async(host, items)`: as `repeat`, its token answering the
@@ -129,10 +169,8 @@ pub(crate) fn scene_async_system(eng: &Engine, _: f32) {
         let answer = match &job.work {
             Work::Parse {
                 answer,
-                source,
                 base,
                 attach,
-                foreign,
             } => {
                 let recorded = replayed.landed.contains(&token);
                 let Some(parsed) = landing(answer, playing, recorded, lockstep) else {
@@ -140,7 +178,7 @@ pub(crate) fn scene_async_system(eng: &Engine, _: f32) {
                     continue;
                 };
                 ticked.landed.push(token);
-                built_parsed(eng, parsed, source, *base, *attach, foreign.as_deref())
+                built_parsed(eng, parsed, *base, *attach)
             }
             Work::Repeat { host, items } => {
                 let recorded = replayed
@@ -177,11 +215,11 @@ pub(crate) fn scene_async_system(eng: &Engine, _: f32) {
 /// A parse's result if it lands this tick: in a replay on the tick the
 /// recording did, in a rollback session on the first tick after the call.
 fn landing(
-    answer: &Receiver<Result<toml::Value, String>>,
+    answer: &Receiver<Parsed>,
     playing: bool,
     recorded: bool,
     lockstep: bool,
-) -> Option<Result<toml::Value, String>> {
+) -> Option<Parsed> {
     const LOST: &str = "the parse was lost";
     if playing && !recorded {
         return None;
@@ -196,21 +234,23 @@ fn landing(
     }
 }
 
-fn built_parsed(
-    eng: &Engine,
-    parsed: Result<toml::Value, String>,
-    source: &str,
-    base: Entity,
-    attach: bool,
-    foreign: Option<&Path>,
-) -> Value {
+fn built_parsed(eng: &Engine, parsed: Parsed, base: Entity, attach: bool) -> Value {
     if !eng.world().contains(base) {
         return crate::handler::failed("the parent was freed before the scene was built");
     }
     let before = crate::scene::child_count(&eng.world(), base);
-    let built = parsed.map_err(|why| anyhow!(why)).and_then(|value| {
-        crate::project::instantiate_parsed(eng, value, source, base, attach, foreign)
-    });
+    let built = parsed
+        .map_err(|why| anyhow!(why))
+        .and_then(|(value, source, foreign)| {
+            crate::project::instantiate_parsed(
+                eng,
+                value,
+                &source,
+                base,
+                attach,
+                foreign.as_deref(),
+            )
+        });
     crate::scene::announce_added_since(eng, base, before);
     built.map_or_else(
         |why| crate::handler::failed(format!("{why:#}")),

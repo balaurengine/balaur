@@ -196,7 +196,7 @@ fn tail_glyph(
 
 /// A button's trailing part worn as a chip (`trailing_role`): its glyph
 /// (`trailing_icon`) and its words (`trailing`) side by side inside the
-/// role's padding, on its `fill`: a price in coins on a Start button.
+/// role's padding, on its `fill`: a count on a Buy button.
 pub(crate) struct Chip {
     glyph: Option<std::sync::Arc<egui::Galley>>,
     words: Option<std::sync::Arc<egui::Galley>>,

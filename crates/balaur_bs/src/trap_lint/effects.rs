@@ -56,6 +56,7 @@ const READ_METHODS: &[&str] = &[
     methods::CHAR_AT,
     methods::CHARS,
     methods::CONTAINS,
+    methods::DEEP_COPY,
     methods::ENDS_WITH,
     methods::FIND,
     methods::GET,

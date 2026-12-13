@@ -10,7 +10,7 @@ fn a_2d_particle_is_placed_pushed_and_struck_from_a_script() {
 impl Scenario {
     pub fn init() {
         let b = self.node.get_node("Blob2d");
-        b.set_component("soft_grid2d", { "cells": [2.0, 2.0] }); b.set_component("softbody2d", { "kind": physics2d::SOFT_GRID, "gravity_scale": 0.0 });
+        scene::set_components([scene::ComponentWrite { node: b, component: "soft_grid2d", values: { "cells": [2.0, 2.0] } }]); scene::set_components([scene::ComponentWrite { node: b, component: "softbody2d", values: { "kind": physics2d::SOFT_GRID, "gravity_scale": 0.0 } }]);
         b.softbody2d.set_particle_position(0, vec2(5.0, 6.0));
         let at = b.softbody2d.particle(0).position;
         if !(at.x == 5.0 && at.y == 6.0) { log::error("set_particle_position left it at {at.x}, {at.y}"); }
@@ -58,7 +58,7 @@ fn a_2d_soft_body_reports_its_elements_mass_and_centre() {
 impl Scenario {
     pub fn init() {
         let b = self.node.get_node("Blob2d");
-        b.set_component("soft_grid2d", { "cells": [2.0, 2.0] }); b.set_component("softbody2d", { "kind": physics2d::SOFT_GRID, "gravity_scale": 0.0 });
+        scene::set_components([scene::ComponentWrite { node: b, component: "soft_grid2d", values: { "cells": [2.0, 2.0] } }]); scene::set_components([scene::ComponentWrite { node: b, component: "softbody2d", values: { "kind": physics2d::SOFT_GRID, "gravity_scale": 0.0 } }]);
         let count = b.softbody2d.particle_count();
         let mass = 0.0;
         let x = 0.0;
@@ -110,8 +110,8 @@ impl Scenario {
     pub fn init() {
         let b = self.node.get_node("Blob2d");
         let hook = b.add_child("Hook");
-        hook.set_component("body2d", { "kind": physics2d::BODY_STATIC });
-        b.set_component("soft_rope2d", { "particle_count": 4 }); b.set_component("softbody2d", { "kind": physics2d::SOFT_ROPE });
+        scene::set_components([scene::ComponentWrite { node: hook, component: "body2d", values: { "kind": physics2d::BODY_STATIC } }]);
+        scene::set_components([scene::ComponentWrite { node: b, component: "soft_rope2d", values: { "particle_count": 4 } }]); scene::set_components([scene::ComponentWrite { node: b, component: "softbody2d", values: { "kind": physics2d::SOFT_ROPE } }]);
         b.softbody2d.attach_particle(1, hook);
         let ties = b.softbody2d.attachments();
         if !(ties.len() == 1 && ties[0].particle == 1 && ties[0].body.unwrap() == hook) { log::error("attachments does not list the tie"); }
@@ -134,7 +134,7 @@ fn a_2d_rope_is_torn_and_cut_at_once() {
 impl Scenario {
     pub fn init() {
         let b = self.node.get_node("Blob2d");
-        b.set_component("soft_rope2d", { "particle_count": 12 }); b.set_component("softbody2d", { "kind": physics2d::SOFT_ROPE, "gravity_scale": 0.0, "min_piece": 1 });
+        scene::set_components([scene::ComponentWrite { node: b, component: "soft_rope2d", values: { "particle_count": 12 } }]); scene::set_components([scene::ComponentWrite { node: b, component: "softbody2d", values: { "kind": physics2d::SOFT_ROPE, "gravity_scale": 0.0, "min_piece": 1 } }]);
         let before = b.softbody2d.particle_count();
         let crossing = b.softbody2d.crossing([vec2(-1.0, -0.5), vec2(1.0, -0.5)]);
         let torn = b.softbody2d.tear(crossing.edges, crossing.cells);
@@ -160,7 +160,7 @@ fn a_2d_edge_marked_to_tear_splits_at_the_next_step() {
 impl Scenario {
     pub fn init() {
         let b = self.node.get_node("Blob2d");
-        b.set_component("soft_rope2d", { "particle_count": 12 }); b.set_component("softbody2d", { "kind": physics2d::SOFT_ROPE, "gravity_scale": 0.0, "min_piece": 1 });
+        scene::set_components([scene::ComponentWrite { node: b, component: "soft_rope2d", values: { "particle_count": 12 } }]); scene::set_components([scene::ComponentWrite { node: b, component: "softbody2d", values: { "kind": physics2d::SOFT_ROPE, "gravity_scale": 0.0, "min_piece": 1 } }]);
         self.before = b.softbody2d.particle_count();
         if b.softbody2d.has_pending_tears() { log::error("a tear is pending before any was asked for"); }
         b.softbody2d.tear_edge(b.softbody2d.crossing([vec2(-1.0, -0.5), vec2(1.0, -0.5)]).edges[0]);
@@ -190,7 +190,7 @@ fn a_2d_cell_marked_to_tear_splits_at_the_next_step() {
 impl Scenario {
     pub fn init() {
         let b = self.node.get_node("Blob2d");
-        b.set_component("soft_grid2d", { "cells": [2.0, 2.0] }); b.set_component("softbody2d", { "kind": physics2d::SOFT_GRID, "gravity_scale": 0.0 });
+        scene::set_components([scene::ComponentWrite { node: b, component: "soft_grid2d", values: { "cells": [2.0, 2.0] } }]); scene::set_components([scene::ComponentWrite { node: b, component: "softbody2d", values: { "kind": physics2d::SOFT_GRID, "gravity_scale": 0.0 } }]);
         self.before = b.softbody2d.particle_count();
         b.softbody2d.tear_cell(0);
         if !b.softbody2d.has_pending_tears() { log::error("tear_cell marked nothing"); }
@@ -219,7 +219,7 @@ fn a_stretched_2d_rope_sets_and_reset_plasticity_undoes_it() {
 impl Scenario {
     pub fn init() {
         let b = self.node.get_node("Blob2d");
-        b.set_component("soft_rope2d", { "particle_count": 3 }); b.set_component("softbody2d", { "kind": physics2d::SOFT_ROPE, "gravity_scale": 0.0, "pinned_particles": [0, 2], "soft_material": { "edge_plastic_yield": 0.01, "edge_plastic_creep": 50.0, "edge_plastic_max": 2.0 } });
+        scene::set_components([scene::ComponentWrite { node: b, component: "soft_rope2d", values: { "particle_count": 3 } }]); scene::set_components([scene::ComponentWrite { node: b, component: "softbody2d", values: { "kind": physics2d::SOFT_ROPE, "gravity_scale": 0.0, "pinned_particles": [0, 2], "soft_material": { "edge_plastic_yield": 0.01, "edge_plastic_creep": 50.0, "edge_plastic_max": 2.0 } } }]);
         let end = b.softbody2d.particle(2).position;
         b.softbody2d.set_particle_position(2, vec2(end.x, end.y * 3.0));
     }
@@ -250,12 +250,12 @@ fn two_2d_soft_bodies_that_meet_report_the_contact() {
 impl Scenario {
     pub fn init() {
         let b = self.node.get_node("Blob2d");
-        b.set_component("soft_grid2d", { "cells": [2.0, 2.0] }); b.set_component("softbody2d", { "kind": physics2d::SOFT_GRID, "gravity_scale": 0.0, "pinned_particles": [0, 1, 2, 3, 4, 5, 6, 7, 8] });
+        scene::set_components([scene::ComponentWrite { node: b, component: "soft_grid2d", values: { "cells": [2.0, 2.0] } }]); scene::set_components([scene::ComponentWrite { node: b, component: "softbody2d", values: { "kind": physics2d::SOFT_GRID, "gravity_scale": 0.0, "pinned_particles": [0, 1, 2, 3, 4, 5, 6, 7, 8] } }]);
         let none = b.softbody2d.contacts();
         if !(none.edges.len() == 0 && none.vertices.len() == 0) { log::error("contacts before a step"); }
         let other = self.node.add_child("Other");
-        other.set_component("transform", { "position": [0.0, 1.5, 0.0] });
-        other.set_component("soft_grid2d", { "cells": [2.0, 2.0] }); other.set_component("softbody2d", { "kind": physics2d::SOFT_GRID });
+        scene::set_components([scene::ComponentWrite { node: other, component: "transform", values: { "position": [0.0, 1.5, 0.0] } }]);
+        scene::set_components([scene::ComponentWrite { node: other, component: "soft_grid2d", values: { "cells": [2.0, 2.0] } }]); scene::set_components([scene::ComponentWrite { node: other, component: "softbody2d", values: { "kind": physics2d::SOFT_GRID } }]);
         self.other = other;
     }
 
@@ -282,9 +282,9 @@ fn a_resting_soft_body_sleeps_and_wake_up_wakes_it_in_both_dimensions() {
         r#"pub class Scenario { node: Node, ticks: int, slept: bool }
 impl Scenario {
     pub fn init() {
-        self.node.set_component("soft_grid3d", { "cells": [1.0, 1.0, 1.0] }); self.node.set_component("softbody3d", { "kind": physics3d::SOFT_BOX, "gravity_scale": 0.0 });
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "soft_grid3d", values: { "cells": [1.0, 1.0, 1.0] } }]); scene::set_components([scene::ComponentWrite { node: self.node, component: "softbody3d", values: { "kind": physics3d::SOFT_BOX, "gravity_scale": 0.0 } }]);
         let b = self.node.get_node("Blob2d");
-        b.set_component("soft_grid2d", { "cells": [1.0, 1.0] }); b.set_component("softbody2d", { "kind": physics2d::SOFT_GRID, "gravity_scale": 0.0 });
+        scene::set_components([scene::ComponentWrite { node: b, component: "soft_grid2d", values: { "cells": [1.0, 1.0] } }]); scene::set_components([scene::ComponentWrite { node: b, component: "softbody2d", values: { "kind": physics2d::SOFT_GRID, "gravity_scale": 0.0 } }]);
     }
 
     pub fn fixed_update(dt: float) {
@@ -314,7 +314,7 @@ fn a_collision_mesh_rides_a_2d_body_as_one_more_collider() {
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     let colliders = |first: &str| {
         let script = format!(
-            "pub class Scenario {{ node: Node }}\nimpl Scenario {{\n    pub fn init() {{\n        let b = self.node.get_node(\"Blob2d\");\n        {first}b.set_component(\"soft_grid2d\", {{ \"cells\": [2.0, 2.0] }}); b.set_component(\"softbody2d\", {{ \"kind\": \"grid\" }});\n    }}\n}}\n"
+            "pub class Scenario {{ node: Node }}\nimpl Scenario {{\n    pub fn init() {{\n        let b = self.node.get_node(\"Blob2d\");\n        {first}scene::set_components([scene::ComponentWrite {{ node: b, component: \"soft_grid2d\", values: {{ \"cells\": [2.0, 2.0] }} }}]); scene::set_components([scene::ComponentWrite {{ node: b, component: \"softbody2d\", values: {{ \"kind\": \"grid\" }} }}]);\n    }}\n}}\n"
         );
         let (dir, app) = boot(&script, 2);
         let state = app.engine.resource::<balaur_physics::PhysicsState2d>();
@@ -324,7 +324,7 @@ fn a_collision_mesh_rides_a_2d_body_as_one_more_collider() {
     };
     let plain = colliders("");
     let meshed = colliders(
-        "b.set_component(\"soft_collision2d\", { \"collision_mesh\": \"#square\", \"collision_binding\": { \"kind\": \"nearest\", \"distance\": 2.0 } }); ",
+        "scene::set_components([scene::ComponentWrite { node: b, component: \"soft_collision2d\", values: { \"collision_mesh\": \"#square\", \"collision_binding\": { \"kind\": \"nearest\", \"distance\": 2.0 } } }]); ",
     );
     assert_eq!(meshed, plain + 1, "the mesh is one deformable collider");
 }
@@ -336,7 +336,7 @@ fn a_3d_particle_is_placed_pushed_and_struck_from_a_script() {
 impl Scenario {
     pub fn init() {
         let n = self.node;
-        n.set_component("soft_grid3d", { "cells": [1.0, 1.0, 1.0] }); n.set_component("softbody3d", { "kind": physics3d::SOFT_BOX, "gravity_scale": 0.0 });
+        scene::set_components([scene::ComponentWrite { node: n, component: "soft_grid3d", values: { "cells": [1.0, 1.0, 1.0] } }]); scene::set_components([scene::ComponentWrite { node: n, component: "softbody3d", values: { "kind": physics3d::SOFT_BOX, "gravity_scale": 0.0 } }]);
         n.softbody3d.set_particle_position(0, vec3(5.0, 6.0, 7.0));
         let at = n.softbody3d.particle(0).position;
         if !(at.x == 5.0 && at.y == 6.0 && at.z == 7.0) { log::error("set_particle_position left it at {at.x}, {at.y}, {at.z}"); }
@@ -377,14 +377,14 @@ fn a_3d_soft_body_reports_its_rest_volume_cells_and_hinges() {
 impl Scenario {
     pub fn init() {
         let n = self.node;
-        n.set_component("soft_grid3d", { "cells": [1.0, 1.0, 1.0] }); n.set_component("softbody3d", { "kind": physics3d::SOFT_BOX, "gravity_scale": 0.0 });
+        scene::set_components([scene::ComponentWrite { node: n, component: "soft_grid3d", values: { "cells": [1.0, 1.0, 1.0] } }]); scene::set_components([scene::ComponentWrite { node: n, component: "softbody3d", values: { "kind": physics3d::SOFT_BOX, "gravity_scale": 0.0 } }]);
         let rest = n.softbody3d.rest_volume();
         if math::abs(rest - n.softbody3d.volume()) >= 0.001 { log::error("a body at rest encloses {n.softbody3d.volume()} against its rest volume {rest}"); }
         if rest <= 0.0 { log::error("a box holds no volume"); }
         n.softbody3d.set_cell_tear_resistance(0, 3.0);
         if n.softbody3d.cell(0).tear_resistance != 3.0 { log::error("set_cell_tear_resistance was not kept"); }
-        n.set_component("soft_custom3d", { "points": [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [1.0, 1.0, 0.0]], "edge_indices": [[0, 1], [1, 2], [2, 0], [1, 3], [3, 2]], "surface_indices": [[0, 1, 2], [1, 3, 2]], "dihedral_indices": [[1, 2, 0, 3]] });
-        n.set_component("softbody3d", { "kind": physics3d::SOFT_CUSTOM, "gravity_scale": 0.0 });
+        scene::set_components([scene::ComponentWrite { node: n, component: "soft_custom3d", values: { "points": [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [1.0, 1.0, 0.0]], "edge_indices": [[0, 1], [1, 2], [2, 0], [1, 3], [3, 2]], "surface_indices": [[0, 1, 2], [1, 3, 2]], "dihedral_indices": [[1, 2, 0, 3]] } }]);
+        scene::set_components([scene::ComponentWrite { node: n, component: "softbody3d", values: { "kind": physics3d::SOFT_CUSTOM, "gravity_scale": 0.0 } }]);
         let hinges = n.softbody3d.dihedrals();
         if hinges.len() != 1 { log::error("two triangles on one edge make {hinges.len()} hinges"); }
         let hinge = n.softbody3d.dihedral(0);
@@ -406,11 +406,11 @@ fn a_3d_body_is_torn_at_once_and_its_marked_cell_at_the_next_step() {
 impl Scenario {
     pub fn init() {
         let n = self.node;
-        n.set_component("soft_rope3d", { "particle_count": 12 }); n.set_component("softbody3d", { "kind": physics3d::SOFT_ROPE, "gravity_scale": 0.0, "min_piece": 1 });
+        scene::set_components([scene::ComponentWrite { node: n, component: "soft_rope3d", values: { "particle_count": 12 } }]); scene::set_components([scene::ComponentWrite { node: n, component: "softbody3d", values: { "kind": physics3d::SOFT_ROPE, "gravity_scale": 0.0, "min_piece": 1 } }]);
         let crossing = n.softbody3d.crossing([vec3(-1.0, -0.5, -1.0), vec3(1.0, -0.5, -1.0), vec3(0.0, -0.5, 2.0)]);
         let torn = n.softbody3d.tear(crossing.edges, crossing.cells);
         if !(torn.len() == 1 && torn[0].pieces >= 2) { log::error("tear did not split the rope"); }
-        n.set_component("soft_grid3d", { "cells": [2.0, 2.0, 2.0] }); n.set_component("softbody3d", { "kind": physics3d::SOFT_BOX, "gravity_scale": 0.0 });
+        scene::set_components([scene::ComponentWrite { node: n, component: "soft_grid3d", values: { "cells": [2.0, 2.0, 2.0] } }]); scene::set_components([scene::ComponentWrite { node: n, component: "softbody3d", values: { "kind": physics3d::SOFT_BOX, "gravity_scale": 0.0 } }]);
         self.before = n.softbody3d.particle_count();
         n.softbody3d.tear_cell(0);
         if !n.softbody3d.has_pending_tears() { log::error("tear_cell marked nothing"); }

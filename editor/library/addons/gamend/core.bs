@@ -215,7 +215,7 @@ fn outgoing(method: str, path: str, body: any, bytes: any, content_type: str) ->
 /// renewed, in this file.
 async fn send(asked: any) -> any {
     await clocked();
-    let sent = engine::unix_time();
+    let sent = time::unix_time();
     let reply = await task::wait(http::request(asked[URL].as_str(), asked[OPTIONS]));
     received(reply, sent)
 }
@@ -259,7 +259,7 @@ fn sent_headers(authenticated: bool) -> [http::Header] {
 
 /// What `http` answered to a call sent at `sent`, as this client answers it.
 internal fn received(reply: any, sent: float) -> any {
-    let ms = (engine::unix_time() - sent) * 1000.0;
+    let ms = (time::unix_time() - sent) * 1000.0;
     if reply[KIND].text() != http::EVENT_RESPONSE {
         let why = if reply.has(ERROR) { reply[ERROR].text() } else { reply[KIND].text() };
         return refusal(why);
@@ -295,7 +295,7 @@ fn json_reply(reply: any) -> bool {
 pub async fn renew_session() -> str {
     let state = service::get();
     let running = state.renewing;
-    if running.kind() == types::KIND_MAP && running.has(RENEWAL_FIELD) && engine::unix_time() - running[BEGAN].as_float() < RENEWAL_STALE {
+    if running.kind() == types::KIND_MAP && running.has(RENEWAL_FIELD) && time::unix_time() - running[BEGAN].as_float() < RENEWAL_STALE {
         let shared = await task::wait(events::next(running[RENEWAL_FIELD].as_str()));
         return shared.text();
     }
@@ -305,7 +305,7 @@ pub async fn renew_session() -> str {
     }
     state.renewals += 1;
     let name = RENEWAL_EVENT + "{state.renewals}";
-    let under_way: any = { RENEWAL_FIELD: name, BEGAN: engine::unix_time() };
+    let under_way: any = { RENEWAL_FIELD: name, BEGAN: time::unix_time() };
     state.renewing = under_way;
     let reply = await send(request(POST, REFRESH_PATH, body, false));
     let why = renewed(reply);
@@ -393,7 +393,7 @@ internal fn opened(reply: any, what: str) -> any {
         ACCESS_TOKEN: data.access_token,
         REFRESH_TOKEN: data.refresh_token.or(before[REFRESH_TOKEN].as_str()),
         EXPIRES_IN: lifetime,
-        EXPIRES_AT: (engine::unix_time() as int) + lifetime,
+        EXPIRES_AT: (time::unix_time() as int) + lifetime,
     };
     let state = service::get();
     state.session = session;
@@ -509,7 +509,7 @@ internal fn refresh_token() -> str {
 /// seconds of it. A session with no expiry to read counts as stale.
 internal fn stale(margin: float) -> bool {
     let at = held()[EXPIRES_AT];
-    at.kind() != types::KIND_INT || (at.as_int() as float) - margin <= engine::unix_time()
+    at.kind() != types::KIND_INT || (at.as_int() as float) - margin <= time::unix_time()
 }
 
 /// Talk to `url` from now on; empty takes `[gamend]`'s. A different server
@@ -566,7 +566,7 @@ fn trimmed(url: str) -> str {
 /// a call made there waits a step, and its round trip and the run's id are
 /// then the clock's.
 internal async fn clocked() {
-    while engine::unix_time() <= 0.0 {
+    while time::unix_time() <= 0.0 {
         await task::frames(1);
     }
 }
@@ -579,10 +579,10 @@ internal fn run_id() -> str {
     if state.run != "" {
         return state.run;
     }
-    if engine::unix_time() <= 0.0 {
+    if time::unix_time() <= 0.0 {
         return "";
     }
-    state.run = "balaur-" + "{(engine::unix_time() * 1000000.0) as int}";
+    state.run = "balaur-" + "{(time::unix_time() * 1000000.0) as int}";
     state.run
 }
 

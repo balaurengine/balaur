@@ -29,7 +29,7 @@ fn host(key: impl Into<String>, params: Vec<Ty>, ret: Ty) -> HostSignature {
         "node.visible" => (HostEffect::Reads, true, false),
         "log::info" => (HostEffect::External, false, false),
         "node.set_visible" => (HostEffect::Draws, true, false),
-        "node.patch_component" => (HostEffect::Changes, true, false),
+        "scene::patch_components" => (HostEffect::Changes, false, false),
         "node.free" => (HostEffect::Frees, false, false),
         "scene::root" => (HostEffect::Reads, false, true),
         _ => (HostEffect::Calls, false, false),
@@ -143,20 +143,20 @@ fn host_results_and_node_guards_use_resolved_operations() {
     for (name, args, ret) in [
         ("is_valid", vec![Ty::Node], Ty::Bool),
         ("set_visible", vec![Ty::Node, Ty::Bool], Ty::Void),
-        (
-            "patch_component",
-            vec![Ty::Node, Ty::Str, Ty::Any],
-            Ty::Bool,
-        ),
     ] {
         Arc::make_mut(&mut options.host)
             .functions
             .push(host(format!("node.{name}"), args, ret));
     }
-    let source = r#"pub fn edit(node: Node) -> bool {
+    Arc::make_mut(&mut options.host).functions.push(host(
+        "scene::patch_components",
+        vec![Ty::Any],
+        Ty::Bool,
+    ));
+    let source = r"pub fn edit(node: Node) -> bool {
     if !node.is_valid() { return false; }
-    node.patch_component("draw", {});
-    if node.is_valid() { return node.patch_component("draw", {}); }
+    scene::patch_components(nil);
+    if node.is_valid() { return scene::patch_components(nil); }
     false
 }
 pub fn unknown(node: Node) { node.set_visible(true); }
@@ -164,7 +164,7 @@ pub fn missing() {
     let node: Node = nil;
     node.set_visible(true);
 }
-"#;
+";
     let found = all(source, &options)
         .into_iter()
         .map(|one| (one.pos.line, one.code, one.definite))

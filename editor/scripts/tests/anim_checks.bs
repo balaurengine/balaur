@@ -690,7 +690,7 @@ pub fn library(state: &mut editor::State) {
     let written = fs::read(path).or("");
     selftest::check(written != before && util::index_of(written, "0.5") != nil, "the edit is written to the file");
     shell::undo(state);
-    let back = toml::parse(fs::read(path).or(""));
+    let back = toml::read(path);
     let key_time = back["clips"]["bob"]["tracks"][0]["keys"][1]["time"].as_float();
     selftest::check(key_time == 1.0, "one undo writes the file back ({key_time})");
     selftest::check(anim::definition(state)["tracks"][0]["keys"][1]["time"].as_float() == 1.0, "and the Timeline reads it again");

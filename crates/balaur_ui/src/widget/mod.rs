@@ -43,7 +43,6 @@ pub(crate) mod rects;
 pub(crate) mod rows;
 #[cfg(test)]
 mod rows_tests;
-pub(crate) mod scene_rows;
 pub(crate) mod schema;
 pub(crate) mod screens;
 pub(crate) mod scroll;

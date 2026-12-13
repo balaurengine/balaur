@@ -23,8 +23,10 @@ use crate::engine::Engine;
 use crate::file_api::{
     fs_copy, fs_copy_async, fs_exists, fs_list, fs_list_async, fs_mkdir, fs_mtime, fs_read,
     fs_read_async, fs_remove, fs_rename, fs_size, fs_write, fs_write_async, json_encode,
-    json_encode_async, json_parse, json_parse_async, json_parse_checked, toml_encode,
-    toml_encode_async, toml_parse, toml_parse_async, toml_patch, toml_patch_async,
+    json_encode_async, json_parse, json_parse_async, json_parse_checked, json_read,
+    json_read_async, json_write, json_write_async, toml_encode, toml_encode_async, toml_parse,
+    toml_parse_async, toml_patch, toml_patch_async, toml_patch_file, toml_patch_file_async,
+    toml_read, toml_read_async, toml_write, toml_write_async,
 };
 use crate::regex_api::{
     regex_escape, regex_matches, regex_replace, regex_replace_async, regex_search,
@@ -39,7 +41,7 @@ mod data_dir;
 mod registry;
 mod scene_calls;
 mod strings;
-use crate::scene_async::{instantiate_async, repeat_async};
+use crate::scene_async::{instantiate_file_async, instantiate_text_async, repeat_async};
 use crate::vocabulary::words::{functions, modules};
 use crate::vocabulary::{keys, words};
 pub use data_dir::{
@@ -48,7 +50,10 @@ pub use data_dir::{
 };
 use registry::{component_expects, component_schema, component_tags, component_types, warnings};
 pub(crate) use scene_calls::instantiate_options;
-use scene_calls::{attach_scripts, instantiate, keep_changes, take_changes, to_toml};
+use scene_calls::{
+    attach_scripts, instantiate, instantiate_file, instantiate_text, keep_changes,
+    patch_components, set_components, take_changes, to_table, to_toml,
+};
 use strings::{
     strings_locale, strings_locales, strings_right_to_left, strings_set_locale, strings_tr,
 };
@@ -82,19 +87,19 @@ const fn off_frame(
 pub const KERNEL_OPS: [&[EngineOp]; 4] = [
     &[
         EngineOp {
-            module: words::modules::ENGINE,
-            name: keys::TIME,
+            module: words::modules::TIME,
+            name: words::functions::ELAPSED,
             effect: Effect::Reads,
             call: time,
         },
         EngineOp {
-            module: words::modules::ENGINE,
+            module: words::modules::TIME,
             name: "delta",
             effect: Effect::Reads,
             call: delta,
         },
         EngineOp {
-            module: words::modules::ENGINE,
+            module: words::modules::TIME,
             name: keys::TICK,
             effect: Effect::Reads,
             call: tick,
@@ -112,19 +117,19 @@ pub const KERNEL_OPS: [&[EngineOp]; 4] = [
             call: paused,
         },
         EngineOp {
-            module: words::modules::ENGINE,
-            name: "set_time_scale",
+            module: words::modules::TIME,
+            name: words::functions::SET_SCALE,
             effect: Effect::External,
             call: set_time_scale,
         },
         EngineOp {
-            module: words::modules::ENGINE,
-            name: "time_scale",
+            module: words::modules::TIME,
+            name: words::functions::SCALE,
             effect: Effect::Reads,
             call: time_scale,
         },
         EngineOp {
-            module: words::modules::ENGINE,
+            module: words::modules::TIME,
             name: "tick_hz",
             effect: Effect::Reads,
             call: tick_hz,
@@ -149,7 +154,7 @@ pub const KERNEL_OPS: [&[EngineOp]; 4] = [
         },
         EngineOp {
             module: words::modules::ENGINE,
-            name: "set_content_root",
+            name: words::functions::SET_CONTENT_ROOT,
             effect: Effect::External,
             call: engine_set_content_root,
         },
@@ -161,13 +166,13 @@ pub const KERNEL_OPS: [&[EngineOp]; 4] = [
         },
         EngineOp {
             module: words::modules::ENGINE,
-            name: "reload_scripts",
+            name: words::functions::RELOAD_SCRIPTS,
             effect: Effect::Calls,
             call: crate::file_api::reload_scripts,
         },
         EngineOp {
             module: words::modules::ENGINE,
-            name: "watch",
+            name: words::functions::WATCH,
             effect: Effect::External,
             call: crate::file_api::engine_watch,
         },
@@ -192,19 +197,19 @@ pub const KERNEL_OPS: [&[EngineOp]; 4] = [
             call: device_id,
         },
         EngineOp {
-            module: words::modules::ENGINE,
+            module: words::modules::TIME,
             name: "unix_time",
             effect: Effect::Reads,
             call: unix_time,
         },
         EngineOp {
-            module: words::modules::ENGINE,
+            module: words::modules::TIME,
             name: "utc_offset",
             effect: Effect::Reads,
             call: utc_offset,
         },
         EngineOp {
-            module: words::modules::ENGINE,
+            module: words::modules::TIME,
             name: crate::facts::TIME_ZONE,
             effect: Effect::Reads,
             call: time_zone,
@@ -251,16 +256,51 @@ pub const KERNEL_OPS: [&[EngineOp]; 4] = [
             effect: Effect::Calls,
             call: instantiate,
         },
+        EngineOp {
+            module: words::modules::SCENE,
+            name: words::functions::INSTANTIATE_TEXT,
+            effect: Effect::Calls,
+            call: instantiate_text,
+        },
         off_frame(
             modules::SCENE,
-            functions::INSTANTIATE_ASYNC,
-            instantiate_async,
+            functions::INSTANTIATE_TEXT_ASYNC,
+            instantiate_text_async,
         ),
+        EngineOp {
+            module: words::modules::SCENE,
+            name: words::functions::INSTANTIATE_FILE,
+            effect: Effect::Calls,
+            call: instantiate_file,
+        },
+        off_frame(
+            modules::SCENE,
+            functions::INSTANTIATE_FILE_ASYNC,
+            instantiate_file_async,
+        ),
+        EngineOp {
+            module: words::modules::SCENE,
+            name: words::functions::SET_COMPONENTS,
+            effect: Effect::Changes,
+            call: set_components,
+        },
+        EngineOp {
+            module: words::modules::SCENE,
+            name: words::functions::PATCH_COMPONENTS,
+            effect: Effect::Changes,
+            call: patch_components,
+        },
         EngineOp {
             module: words::modules::SCENE,
             name: words::functions::TO_TOML,
             effect: Effect::Reads,
             call: to_toml,
+        },
+        EngineOp {
+            module: words::modules::SCENE,
+            name: words::functions::TO_TABLE,
+            effect: Effect::Reads,
+            call: to_table,
         },
         EngineOp {
             module: words::modules::SCENE,
@@ -429,7 +469,7 @@ pub const KERNEL_OPS: [&[EngineOp]; 4] = [
     &[
         EngineOp {
             module: words::modules::ENGINE,
-            name: "user_data_directory_of",
+            name: words::functions::USER_DATA_DIRECTORY_OF,
             effect: Effect::Reads,
             call: user_data_dir_of_project,
         },
@@ -769,6 +809,31 @@ pub const KERNEL_OPS: [&[EngineOp]; 4] = [
         },
         off_frame(modules::TOML, functions::PATCH_ASYNC, toml_patch_async),
         EngineOp {
+            module: words::modules::TOML,
+            name: words::functions::READ,
+            effect: Effect::Reads,
+            call: toml_read,
+        },
+        off_frame(modules::TOML, functions::READ_ASYNC, toml_read_async),
+        EngineOp {
+            module: words::modules::TOML,
+            name: words::functions::WRITE,
+            effect: Effect::External,
+            call: toml_write,
+        },
+        off_frame(modules::TOML, functions::WRITE_ASYNC, toml_write_async),
+        EngineOp {
+            module: words::modules::TOML,
+            name: words::functions::PATCH_FILE,
+            effect: Effect::External,
+            call: toml_patch_file,
+        },
+        off_frame(
+            modules::TOML,
+            functions::PATCH_FILE_ASYNC,
+            toml_patch_file_async,
+        ),
+        EngineOp {
             module: words::modules::JSON,
             name: words::functions::PARSE,
             effect: Effect::Reads,
@@ -788,6 +853,20 @@ pub const KERNEL_OPS: [&[EngineOp]; 4] = [
             call: json_encode,
         },
         off_frame(modules::JSON, functions::ENCODE_ASYNC, json_encode_async),
+        EngineOp {
+            module: words::modules::JSON,
+            name: words::functions::READ,
+            effect: Effect::Reads,
+            call: json_read,
+        },
+        off_frame(modules::JSON, functions::READ_ASYNC, json_read_async),
+        EngineOp {
+            module: words::modules::JSON,
+            name: words::functions::WRITE,
+            effect: Effect::External,
+            call: json_write,
+        },
+        off_frame(modules::JSON, functions::WRITE_ASYNC, json_write_async),
     ],
 ];
 
@@ -825,6 +904,14 @@ pub const KERNEL_MODULES: [ApiPart; 7] = [
     ApiPart::Module("events", crate::events::install_events_api),
 ];
 
+/// The `engine` calls only the editor's scripts reach: a tool's, never a game's.
+const EDITOR_OPS: [&str; 4] = [
+    words::functions::SET_CONTENT_ROOT,
+    words::functions::RELOAD_SCRIPTS,
+    words::functions::WATCH,
+    words::functions::USER_DATA_DIRECTORY_OF,
+];
+
 /// Register every part of the engine's script API into the host, in order.
 ///
 /// Called once when an app gains a script backend. A backend that gives its
@@ -844,6 +931,11 @@ pub fn install_engine_api(eng: &Engine, api: &[ApiPart]) -> Result<()> {
         match part {
             ApiPart::Ops(ops) => {
                 for d in *ops {
+                    if d.module == words::modules::ENGINE && EDITOR_OPS.contains(&d.name) {
+                        let mut m = host.module(d.module)?.editor_only();
+                        m.function_raw(d.name, Box::new(d.call)).effect(d.effect);
+                        continue;
+                    }
                     let m = match &mut current {
                         Some((name, m)) if *name == d.module => m,
                         _ => {
@@ -877,6 +969,7 @@ pub fn install_engine_api(eng: &Engine, api: &[ApiPart]) -> Result<()> {
 fn document(module: &str, m: &mut balaur_script::Module<Engine>) {
     match module {
         words::modules::ENGINE => crate::engine_docs::document_engine(m),
+        words::modules::TIME => crate::engine_docs::document_time(m),
         words::modules::SCENE => crate::engine_docs::document_scene(m),
         words::modules::SKELETON => crate::engine_docs::document_skeleton(m),
         words::modules::ASSETS => crate::engine_docs::document_assets(m),
@@ -1060,7 +1153,7 @@ fn user_data_dir_of_project(eng: &Engine, args: &[Value]) -> Result<Value> {
 
 /// `engine.timings()`: what the last frame cost.
 ///
-/// Presentation, like `engine.time()`: reading it from `fixed_update` would
+/// Presentation, like `time::elapsed()`: reading it from `fixed_update` would
 /// branch the simulation on wall time, which no two machines agree about.
 fn timings(eng: &Engine, _: &[Value]) -> Result<Value> {
     Ok(crate::timings::table(eng))

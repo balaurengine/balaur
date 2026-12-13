@@ -436,7 +436,7 @@ pub fn begin_play(state: &mut editor::State) {
     // from the same text again, or a replay starts from another world.
     let text = model::scene_text(state);
     state.played = if text == state.stopped_as { state.last_played } else { text };
-    model::build(state, state.played);
+    model::build(state, toml::parse(state.played));
     scene::keep_changes(nil);
 }
 
@@ -456,7 +456,7 @@ pub fn stop_play(state: &mut editor::State) {
     apply_ui_scale(state);
     session::end(state, statuses::STOP);
     if state.played != "" {
-        model::build(state, state.played);
+        model::build(state, toml::parse(state.played));
         state.last_played = state.played;
         state.stopped_as = model::scene_text(state);
         state.played = "";

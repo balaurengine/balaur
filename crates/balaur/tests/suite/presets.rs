@@ -5,7 +5,7 @@
 //! actually want (presets), and a nudge when a combination is incomplete
 //! (expectations). None of them adds a type -- a node is still exactly the
 //! components on it. Tags and expectations are the engine's; the presets are
-//! the editor's data, `editor/presets.toml`, built with `set_component`.
+//! the editor's data, `editor/presets.toml`, built with `scene::set_components`.
 
 use balaur::{App, AppConfig, components, scene};
 
@@ -108,8 +108,8 @@ fn the_script_api_exposes_tags_and_warnings_and_builds_a_recipe() {
                 // A recipe is its components set in order, as the editor's picker
                 // builds one; nothing records that a recipe was used.
                 let n = scene::root().add_child("Thing");
-                n.set_component("body2d", { "kind": "dynamic" });
-                n.set_component("collider2d");
+                scene::set_components([scene::ComponentWrite { node: n, component: "body2d", values: { "kind": "dynamic" } }]);
+                scene::set_components([scene::ComponentWrite { node: n, component: "collider2d", values: {} }]);
                 let present = n.component_names();
                 self.check(has(present, "body2d"), "body2d not applied");
                 self.check(has(present, "collider2d"), "collider2d not applied");
@@ -216,7 +216,7 @@ fn editor_presets() -> Vec<(String, Vec<(String, toml::Table)>)> {
 }
 
 // Every recipe the picker reads names only keys its components read, lands
-// whole on a fresh node as `set_component` builds it, and survives the
+// whole on a fresh node as `scene::set_components` builds it, and survives the
 // frames after it.
 #[test]
 fn every_editor_preset_builds_whole_and_runs() {

@@ -22,8 +22,12 @@ pub(crate) struct Listener {
 
 impl Listener {
     /// Every peer that finished connecting since the last call.
-    pub(crate) fn accept(&mut self) -> Vec<Box<dyn Transport>> {
-        self.inner.accept()
+    pub(crate) fn accept(&mut self, eng: &Engine) -> Vec<Box<dyn Transport>> {
+        self.inner
+            .accept()
+            .into_iter()
+            .map(|link| Box::new(balaur_net::transport::Held::new(eng, link)) as Box<dyn Transport>)
+            .collect()
     }
 }
 
@@ -49,13 +53,14 @@ pub(crate) fn connect(
     url: &str,
     cert_hash: Option<&str>,
 ) -> Result<Box<dyn Transport>> {
-    if url.starts_with("ws://") || url.starts_with("wss://") {
-        return connect_websocket(eng, url);
-    }
-    if url.starts_with("https://") {
-        return connect_webtransport(eng, url, cert_hash);
-    }
-    bail!("`{url}` is not a ws://, wss:// or https:// address")
+    let link = if url.starts_with("ws://") || url.starts_with("wss://") {
+        connect_websocket(eng, url)?
+    } else if url.starts_with("https://") {
+        connect_webtransport(eng, url, cert_hash)?
+    } else {
+        bail!("`{url}` is not a ws://, wss:// or https:// address")
+    };
+    Ok(Box::new(balaur_net::transport::Held::new(eng, link)))
 }
 
 /// An address a peer on this machine can dial, for a listener bound to

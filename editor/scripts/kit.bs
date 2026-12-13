@@ -406,7 +406,7 @@ fn put(out: any, keys: [any], now: any) {
     let write = out[project_fields::WRITE];
     if write.has(project_fields::FILE) {
         let path = write[project_fields::FILE].as_str();
-        fs::write(path, if write[TOML].as_bool() { toml::encode(out[fields::VALUE]) } else { json::encode(out[fields::VALUE]) });
+        if write[TOML].as_bool() { toml::write(path, out[fields::VALUE]); } else { json::write(path, out[fields::VALUE]); }
     } else if write != nil {
         let to = write[layout_fields::TO].as_node();
         if to.is_valid() {
@@ -518,7 +518,7 @@ fn file_rows(state: &mut editor::State, id: str, path: str, rel: str, edit: bool
     let when = fs::modified_time(path);
     if when != nil {
         let modified = when.unwrap();
-        controls.push(ui::Control { kind: ui::WIDGET_LABEL, role: roles::TEXT_CAPTION, text: ago(engine::unix_time() - modified) });
+        controls.push(ui::Control { kind: ui::WIDGET_LABEL, role: roles::TEXT_CAPTION, text: ago(time::unix_time() - modified) });
     }
     let reveal: ui::Control = ui::Control { kind: ui::WIDGET_BUTTON, role: roles::CHIP, text: "reveal" };
     controls.push(form::on(reveal, revealed, { project_fields::PATH: path }));

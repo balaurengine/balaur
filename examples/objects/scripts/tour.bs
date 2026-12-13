@@ -54,11 +54,10 @@ impl Tour {
         self.at = -1;
         self.shots = "";
         // The 2D layer lives in its own file so the editor keeps this scene 3D.
-        let flat = fs::read(FLAT_SCENE);
-        if flat == nil {
-            log::warn("tour: no {FLAT_SCENE}");
+        if fs::exists(FLAT_SCENE) {
+            scene::instantiate_file(FLAT_SCENE, self.node);
         } else {
-            scene::instantiate(flat.unwrap(), self.node);
+            log::warn("tour: no {FLAT_SCENE}");
         }
         for arg in engine::args() {
             let parts = arg.split("=");

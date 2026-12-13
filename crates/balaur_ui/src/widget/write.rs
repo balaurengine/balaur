@@ -114,8 +114,8 @@ impl Ops {
         let node_op = |name: &str| NODE_OPS.iter().find(|o| o.name == name).map(|o| o.call);
         Some(Self {
             get: node_op("component_property")?,
-            set: node_op("set_component")?,
-            patch: node_op("patch_component")?,
+            set: balaur_core::node_api::set_component,
+            patch: balaur_core::node_api::patch_component,
             has: node_op("has_component")?,
             remove: node_op("remove_component")?,
             set_visible: node_op("set_visible")?,

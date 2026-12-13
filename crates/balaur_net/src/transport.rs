@@ -118,6 +118,81 @@ impl<T: Transport + ?Sized> Transport for Box<T> {
     }
 }
 
+/// A link that ends when the network is held off (`device::set_network`):
+/// one dialled while it is off never opens, and one open when it goes off
+/// closes as a dropped link does.
+pub struct Held<T: Transport> {
+    inner: T,
+    watch: balaur_core::network::Watch,
+    closed: Option<String>,
+}
+
+impl<T: Transport> Held<T> {
+    /// `inner` under the network's hold as it stands now.
+    pub fn new(eng: &balaur_core::Engine, mut inner: T) -> Self {
+        let closed = balaur_core::network::is_held_off(eng).then(|| {
+            inner.close();
+            balaur_core::network::held_off_reason()
+        });
+        Self {
+            inner,
+            watch: balaur_core::network::watch(eng),
+            closed,
+        }
+    }
+
+    fn check(&mut self) {
+        if self.closed.is_none() && self.watch.cut() {
+            self.inner.close();
+            self.closed = Some(balaur_core::network::held_off_reason());
+        }
+    }
+}
+
+impl<T: Transport> Transport for Held<T> {
+    fn send_reliable(&mut self, bytes: &[u8]) -> Result<()> {
+        self.check();
+        if let Some(reason) = &self.closed {
+            anyhow::bail!("{reason}");
+        }
+        self.inner.send_reliable(bytes)
+    }
+
+    fn send_datagram(&mut self, bytes: &[u8]) -> Result<()> {
+        self.check();
+        if let Some(reason) = &self.closed {
+            anyhow::bail!("{reason}");
+        }
+        self.inner.send_datagram(bytes)
+    }
+
+    fn receive(&mut self) -> Vec<Received> {
+        self.check();
+        if self.closed.is_some() {
+            return Vec::new();
+        }
+        self.inner.receive()
+    }
+
+    fn max_datagram(&self) -> usize {
+        self.inner.max_datagram()
+    }
+
+    fn state(&self) -> LinkState {
+        if let Some(reason) = &self.closed {
+            return LinkState::Closed(reason.clone());
+        }
+        if self.watch.cut() {
+            return LinkState::Closed(balaur_core::network::held_off_reason());
+        }
+        self.inner.state()
+    }
+
+    fn close(&mut self) {
+        self.inner.close();
+    }
+}
+
 /// The three ways a real link misbehaves.
 ///
 /// Loopback does none of them: it never delays a payload, never drops one and

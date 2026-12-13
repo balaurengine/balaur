@@ -103,13 +103,13 @@ fn run_clean(body: &str) {
 fn shapes_can_be_set_from_a_script_in_both_dimensions() {
     run_clean(
         r#"
-        self.node.set_component("shape3d", { "shape": { "kind": "sphere", "radius": 0.5 } });
-        self.node.set_component("shape3d", { "shape": { "kind": "box", "size": [2.0, 4.0, 6.0] } });
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "shape3d", values: { "shape": { "kind": "sphere", "radius": 0.5 } } }]);
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "shape3d", values: { "shape": { "kind": "box", "size": [2.0, 4.0, 6.0] } } }]);
         let kind = self.node.shape3d.shape["kind"];
         if kind != "box" { log::error("the last shape set should win, got {kind}"); }
 
-        self.node.set_component("shape2d", { "shape": { "kind": "circle", "radius": 0.25 } });
-        self.node.set_component("shape2d", { "shape": { "kind": "rectangle", "size": [2.0, 4.0] } });
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "shape2d", values: { "shape": { "kind": "circle", "radius": 0.25 } } }]);
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "shape2d", values: { "shape": { "kind": "rectangle", "size": [2.0, 4.0] } } }]);
         let kind_2d = self.node.shape2d.shape["kind"];
         if kind_2d != "rectangle" { log::error("the last 2D shape set should win, got {kind_2d}"); }
         "#,
@@ -120,7 +120,7 @@ fn shapes_can_be_set_from_a_script_in_both_dimensions() {
 fn a_colour_set_from_a_script_reads_back() {
     run_clean(
         r#"
-        self.node.set_component("shape3d", { "shape": { "kind": "sphere", "radius": 0.5 } });
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "shape3d", values: { "shape": { "kind": "sphere", "radius": 0.5 } } }]);
         self.node.shape3d.color = color(0.25, 0.5, 0.75, 1.0);
         let c = self.node.shape3d.color;
         if math::abs(c.r - 0.25) >= 0.0001 { log::error("red was not kept: {c.r}"); }
@@ -134,8 +134,8 @@ fn a_colour_set_from_a_script_reads_back() {
 fn a_colour_may_be_set_without_alpha() {
     run_clean(
         r#"
-        self.node.set_component("shape3d", { "shape": { "kind": "sphere", "radius": 0.5 } });
-        self.node.patch_component("shape3d", { "color": [1.0, 0.0, 0.0], "shape": { "kind": "sphere", "radius": 0.5 } });
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "shape3d", values: { "shape": { "kind": "sphere", "radius": 0.5 } } }]);
+        scene::patch_components([scene::ComponentWrite { node: self.node, component: "shape3d", values: { "color": [1.0, 0.0, 0.0], "shape": { "kind": "sphere", "radius": 0.5 } } }]);
         let r = self.node.shape3d.color.r;
         if math::abs(r - 1.0) >= 0.0001 { log::error("red was not kept: {r}"); }
         "#,
@@ -222,7 +222,7 @@ fn bounds_reports_the_box_a_2d_shape_draws() {
     let (_app, errors, lines) = run_logged(
         r#"
         if render::bounds(self.node) != nil { log::error("a node that draws nothing has no bounds"); }
-        self.node.set_component("shape2d", { "shape": { "kind": "rectangle", "size": [2.0, 4.0] } });
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "shape2d", values: { "shape": { "kind": "rectangle", "size": [2.0, 4.0] } } }]);
         let found = render::bounds(self.node);
         if found == nil {
             log::error("a 2D shape has bounds");
@@ -474,8 +474,8 @@ render::draw_texture_2d("art/missing.png", vec2(6.0, 7.0), vec2(8.0, 9.0));"#,
 #[test]
 fn an_occluders_outline_answers_its_points_as_vectors() {
     let (_app, errors, lines) = run_frames(
-        r#"self.node.set_component("shape2d", { "shape": { "kind": "rectangle", "size": [2.0, 4.0] } });
-self.node.set_component("occluder2d", {});
+        r#"scene::set_components([scene::ComponentWrite { node: self.node, component: "shape2d", values: { "shape": { "kind": "rectangle", "size": [2.0, 4.0] } } }]);
+scene::set_components([scene::ComponentWrite { node: self.node, component: "occluder2d", values: {} }]);
 }
 pub fn update(dt: float) {
 let points = self.node.occluder2d.outline();
@@ -587,7 +587,7 @@ render::draw_texture_2d("art/missing.png", vec2(0.0, 0.0), vec2(1.0, 1.0), nil, 
 fn a_tile_set_from_a_script_reads_back_and_the_map_grows_to_fit() {
     let (app, errors, lines) = run_logged(
         r#"let rows: [any] = [[-1, -1]];
-self.node.set_component("tilemap", { "cells": { "kind": "inline", "rows": rows } });
+scene::set_components([scene::ComponentWrite { node: self.node, component: "tilemap", values: { "cells": { "kind": "inline", "rows": rows } } }]);
 self.node.tilemap.set_cell(3, 1, 7);
 log::info("cell {self.node.tilemap.cell(3, 1)} {self.node.tilemap.cell(0, 0)} {self.node.tilemap.cell(9, 9)}");"#,
     );
@@ -744,10 +744,10 @@ impl Scenario {
 #[test]
 fn the_window_takes_the_mode_cursor_and_wake_a_script_asks_for() {
     use balaur_core::project::WindowMode;
-    let (app, errors) = run(r#"window::set_window_mode("fullscreen");
+    let (app, errors) = run(r"window::set_window_mode(window::MODE_FULLSCREEN);
 window::set_cursor_grab(true);
 window::set_cursor_hidden(true);
-window::set_keep_awake(true);"#);
+window::set_keep_awake(true);");
     assert!(errors.is_empty(), "{errors:#?}");
     let config = app.engine.resource::<balaur_render::WindowConfig>();
     let config = config.borrow();
@@ -757,6 +757,22 @@ window::set_keep_awake(true);"#);
     assert!(
         errors.iter().any(|e| e.contains("no window mode 'tiny'")),
         "{errors:#?}"
+    );
+}
+
+#[test]
+fn a_process_mode_set_through_its_constant_reads_back_as_that_constant() {
+    let (_app, errors, all) = run_logged(
+        r#"self.node.set_process(node::PROCESS_ALWAYS);
+if self.node.process() != node::PROCESS_ALWAYS {
+    log::error("process read back as {self.node.process()}");
+}
+log::info("process checked");"#,
+    );
+    assert!(errors.is_empty(), "{errors:#?}");
+    assert!(
+        all.iter().any(|l| l.contains("process checked")),
+        "{all:#?}"
     );
 }
 
@@ -876,10 +892,10 @@ fn a_painted_terrain_value_reads_back_at_its_cell_and_nowhere_else() {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     let dir = project(
-        r#"self.node.set_component("tilemap", {
+        r#"scene::set_components([scene::ComponentWrite { node: self.node, component: "tilemap", values: {
     "cells": { "kind": "inline", "rows": [[-1, -1, -1], [-1, -1, -1], [-1, -1, -1]] },
     "tileset": { "texture": "art/tiles.png", "tile_size": 50, "columns": 4, "terrains": [{ "name": "grass", "value": 1, "kind": "quarters", "first_tile": 0 }] },
-});
+} }]);
 self.node.tilemap.set_cell_terrain(1, 1, 1);
 let painted = self.node.tilemap.cell_terrain(1, 1);
 let bare = self.node.tilemap.cell_terrain(0, 0);

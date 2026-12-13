@@ -136,9 +136,9 @@ scenes standing are world state.
 | `cmd` in an `[input.actions]` binding | Handled — whether it is ⌘ or Control is in the header, and a replay's bindings read that, not the replaying machine's |
 | A tick rate per platform | Handled — `[time] tick_hz` takes no override, and the header carries the rate |
 | `task::seconds` | Handled — counted in whole fixed steps, `ceil(seconds * tick_hz)`, not summed as a float |
-| `engine::unix_time()` | Handled — read once a tick and recorded, so a replay reads the time its recording did. A tool's own script, on a node outside `debugger::set_scope`'s subtree, reads the machine's clock, which is never recorded |
-| `engine::time()`, `engine::delta()` | **Yours** — both accumulate real frame time. Use `engine::tick()` or `fixed_update`'s `dt` |
-| A shader's `time()` | Handled — it reads `engine::time()`, so a run at `--fixed-tick` and a replay draw the same frames |
+| `time::unix_time()` | Handled — read once a tick and recorded, so a replay reads the time its recording did. A tool's own script, on a node outside `debugger::set_scope`'s subtree, reads the machine's clock, which is never recorded |
+| `time::elapsed()`, `time::delta()` | **Yours** — both accumulate real frame time. Use `time::tick()` or `fixed_update`'s `dt` |
+| A shader's `time()` | Handled — it reads `time::elapsed()`, so a run at `--fixed-tick` and a replay draw the same frames |
 | Iterating a map's keys | Handled — a map keeps the order its keys were added |
 | A recording started part-way through a frame | Handled — the game holds through the rest of that frame, as a replay holds the frame it loads in |
 | A tween's handle | Handled — the editor's own tweens count apart from the game's, and the header carries where the game's start |
@@ -160,7 +160,7 @@ approximations bought under 1% of a tick wherever they were measured.
 ## Rules of thumb
 
 1. Simulation in `fixed_update`, presentation in `update`.
-2. Never branch simulation on accumulated time; `engine::tick()` is the exact
+2. Never branch simulation on accumulated time; `time::tick()` is the exact
    integer.
 3. Iterate a `Vec`, or sort an object's keys first.
 4. Record a session in CI and `--verify` it.

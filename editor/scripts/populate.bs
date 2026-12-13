@@ -381,7 +381,7 @@ fn write(state: &mut editor::State, node: Node, name: str, instances: any) -> st
             return "";
         }
         asked[inspector_fields::SOURCE][INSTANCES] = instances;
-        node.set_component(name, asked);
+        scene::set_components([scene::ComponentWrite { node: node, component: name, values: asked }]);
         return "this node's asset";
     }
     let source = asked[inspector_fields::SOURCE].as_str();
@@ -395,7 +395,7 @@ fn write(state: &mut editor::State, node: Node, name: str, instances: any) -> st
         }
         state.assets_touched = true;
         // A scene's blocks are read when it is built, so it is built again.
-        model::build(state, model::scene_text(state));
+        model::build(state, model::scene_table(state));
         return source;
     }
     assets::reload(source);
@@ -407,6 +407,6 @@ fn write(state: &mut editor::State, node: Node, name: str, instances: any) -> st
         log::warn("populate: the node went while {source} was written");
         return source;
     }
-    node.set_component(name, asked);
+    scene::set_components([scene::ComponentWrite { node: node, component: name, values: asked }]);
     source
 }

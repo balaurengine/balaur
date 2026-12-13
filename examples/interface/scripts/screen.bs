@@ -275,7 +275,7 @@ impl Screen {
             return;
         }
         cursor.set_visible(true);
-        if !cursor.patch_component(WIDGET, { "x": x, "y": y }) {
+        if !scene::patch_components([scene::ComponentWrite { node: cursor, component: WIDGET, values: { "x": x, "y": y } }]) {
             return;
         }
     }
@@ -309,7 +309,7 @@ impl Screen {
             node.set_visible(false);
         }
         // Last: the ring ages and ends whether or not this frame's shape took.
-        if !node.patch_component(WIDGET, drawn) {
+        if !scene::patch_components([scene::ComponentWrite { node: node, component: WIDGET, values: drawn }]) {
             return;
         }
     }

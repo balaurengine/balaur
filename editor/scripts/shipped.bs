@@ -26,7 +26,7 @@ pub fn examples() -> [any] {
         return [];
     }
     let root = found.unwrap();
-    let notes = util::map_or_empty(toml::parse(fs::read(EXAMPLE_NOTES).or("")));
+    let notes = util::map_or_empty(toml::read(EXAMPLE_NOTES));
     let out: [any] = [];
     for id in folders(root) {
         let path = root + "/" + id;

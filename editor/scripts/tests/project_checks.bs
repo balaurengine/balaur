@@ -665,14 +665,14 @@ fn replayed_and_check(state: &mut editor::State, demo: selftest::Demo) {
     fs::copy(session::directory(state) + "/" + demo.file, session::directory(state) + "/" + demo.copy);
     selftest::check(state.session.listed, "a recording written behind the editor's back reads nothing on its own");
     demo.waiting = COPIED;
-    demo.until = engine::unix_time() + HEARD_WITHIN;
+    demo.until = time::unix_time() + HEARD_WITHIN;
 }
 
 // The recordings folder moved under the list: each step waits until the
 // watcher said so, which leaves the list to be read again.
 fn folder_heard(state: &mut editor::State, demo: selftest::Demo) {
     if state.session.listed {
-        if engine::unix_time() > demo.until {
+        if time::unix_time() > demo.until {
             selftest::check(false, "the watcher said nothing of the recordings folder in {HEARD_WITHIN} s ({demo.waiting})");
             finish_sessions(state, demo);
         }
@@ -687,7 +687,7 @@ fn folder_heard(state: &mut editor::State, demo: selftest::Demo) {
         selftest::check(state.session.playback == replay::STATE_STOPPED, "and the editor heard the replay unloaded");
         fs::remove(session::directory(state) + "/" + demo.copy);
         demo.waiting = REMOVED;
-        demo.until = engine::unix_time() + HEARD_WITHIN;
+        demo.until = time::unix_time() + HEARD_WITHIN;
         return;
     }
     selftest::check(!util::contains(names, demo.copy), "one removed behind its back leaves the list too");
@@ -723,7 +723,7 @@ pub fn cached_reads(state: &mut editor::State) {
     selftest::check(util::list_or_empty(model::list(state, READS)).len() == 2, "and its folder listed");
     fs::write(state.game_root + "/" + READ, "two");
     fs::write(state.game_root + "/" + KEPT, "two");
-    state.reads_check = selftest::ReadsCheck { stage: 0, until: engine::unix_time() + HELD_FOR };
+    state.reads_check = selftest::ReadsCheck { stage: 0, until: time::unix_time() + HELD_FOR };
     selftest::stepping(state, "reads");
 }
 
@@ -732,7 +732,7 @@ pub fn reads_step(state: &mut editor::State) {
         return;
     }
     let check = state.reads_check.unwrap();
-    let now = engine::unix_time();
+    let now = time::unix_time();
     let folder = state.game_root + "/" + READS;
     if check.stage == 0 {
         if now < check.until {

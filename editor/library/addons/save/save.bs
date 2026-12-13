@@ -25,7 +25,7 @@ pub fn write(slot: str, data: any) -> bool {
     if !named(slot) {
         return false;
     }
-    fs::write(path_of(slot), toml::encode({ DATA: data }));
+    toml::write(path_of(slot), { DATA: data });
     events::emit(SAVED, slot);
     true
 }

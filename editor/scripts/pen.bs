@@ -126,7 +126,7 @@ fn save(state: &mut editor::State) {
     // under it moved; re-applying the component is what re-reads it.
     let stroked = model::selected_node(state);
     if stroked.is_valid() && stroked.has_component(components::LINE2D) {
-        stroked.set_component(components::LINE2D, stroked.authored(components::LINE2D));
+        scene::set_components([scene::ComponentWrite { node: stroked, component: components::LINE2D, values: stroked.authored(components::LINE2D) }]);
     }
 }
 

@@ -24,8 +24,8 @@ blocks, and it sleeps until its work arrives.
   call took 580.2 ns before and 579.8 ns after, six interleaved runs each.
 - The app icon is resized on `task::compute`.
 - `_async` twins for `json`, `toml`, `hash` and `regex` over a long text, for
-  `fs` reads, writes, copies and listings, and for `scene::instantiate` and
-  `scene::repeat`. [PLAN-loading.md](PLAN-loading.md) holds the rest.
+  `fs` reads, writes, copies and listings, and for `scene::instantiate_text`,
+  `scene::instantiate_file` and `scene::repeat`. [PLAN-loading.md](PLAN-loading.md) holds the rest.
 - Every open WebSocket is served from one `balaur-websocket` thread and one
   poll. A dial or an upgrade keeps a thread of its own, since DNS blocks.
   With 200 peers on a listener in one process, 400 sockets, the run added 401

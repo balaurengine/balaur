@@ -25,7 +25,7 @@ const WAKE_SLACK: float = 0.02;
 /// low_processor` a deadline wakes the editor once, not every frame until it
 /// comes. Answers what is asked for now, for the caller to hand back.
 pub fn wake_at(asked: float, at: float) -> float {
-    let now = engine::unix_time();
+    let now = time::unix_time();
     if asked > now && asked <= at {
         return asked;
     }
@@ -96,7 +96,7 @@ pub fn said_ago_since(unix_seconds: any) -> str {
     if unix_seconds == nil || unix_seconds.as_float() <= 0.0 {
         return "";
     }
-    said_ago(engine::unix_time() - unix_seconds.as_float())
+    said_ago(time::unix_time() - unix_seconds.as_float())
 }
 
 pub fn join(parts: [str], separator: str) -> str {
@@ -166,7 +166,7 @@ pub fn list_or_empty(value: any) -> any {
 
 /// Fill a widget node from a table.
 ///
-/// `patch_component` rather than get-mutate-set: every property the table
+/// `scene::patch_components` rather than get-mutate-set: every property the table
 /// leaves out stays where it was, and a view that only sets `options` and
 /// `visible` cannot flatten the rest of the widget by forgetting one.
 pub fn fill(id: str, parameters: any) {
@@ -174,7 +174,7 @@ pub fn fill(id: str, parameters: any) {
     if !found.is_valid() {
         return;
     }
-    if !found.patch_component(components::WIDGET, parameters) {
+    if !scene::patch_components([scene::ComponentWrite { node: found, component: components::WIDGET, values: parameters }]) {
         return;
     }
 }
@@ -202,7 +202,7 @@ pub fn fill_beside(id: str, component: str, parameters: any) {
     if !found.is_valid() {
         return;
     }
-    if !found.patch_component(component, parameters) {
+    if !scene::patch_components([scene::ComponentWrite { node: found, component: component, values: parameters }]) {
         return;
     }
 }
@@ -485,25 +485,6 @@ pub fn copy(value: any) -> any {
         let out: [any] = [];
         for item in value {
             out.push(item);
-        }
-        return out;
-    }
-    value
-}
-
-/// A copy all the way down.
-pub fn deep(value: any) -> any {
-    if value.kind() == types::KIND_MAP {
-        let out: any = {};
-        for key in value.keys() {
-            out[key] = deep(value[key]);
-        }
-        return out;
-    }
-    if value.kind() == types::KIND_LIST {
-        let out: [any] = [];
-        for item in value {
-            out.push(deep(item));
         }
         return out;
     }

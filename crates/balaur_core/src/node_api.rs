@@ -107,8 +107,6 @@ pub const NODE_OPS: &[NodeOp] = &[
     op("set_parent", CHANGES_LIVE, &[], "(parent: node)", "Move the node under another, keeping where it is in the world; an error for a cycle or a dead parent.", set_parent),
     op("sibling_index", READS, &[], "() -> int", "Where the node sits among its parent's children, counting from zero; 0 at the root.", sibling_index),
     op("set_sibling_index", CHANGES, &[], "(index: int)", "Move the node to that place among its siblings, clamped to the end. Order is draw order in a `row` or a `column`, and tree order in the digest.", set_sibling_index),
-    op("set_component", CHANGES_LIVE, &[], "(component: string, params: any)", "Give the node the named component, built from the given table over the component's schema defaults. Every property the table leaves out goes back to its default; `patch_component` is the one that changes a property and leaves the rest. A script hears every write to the scene, this one and a node added, freed, renamed or moved, with `events::listen(this.node, \"changed\")`, as `on_changed(entries)` at the top of the next frame.", set_component),
-    op("patch_component", CHANGES_LIVE, &[], "(component: string, params: any) -> bool", "Change the properties the table names and leave the rest of the component where they were. On a node without the component this adds it, the schema defaults being what it currently holds. Answers whether the component took the values: one it refuses goes to the log with its reason, and the script goes on. A component or property nothing has, or a node that is gone, is an error.", patch_component),
     op("set_state", CHANGES, &["states"], "(state: string)", "Put the node in one of its `states`: the state's table is patched over the components it names, and `on_state_changed(from, to)` follows. A node already in that state is left alone.", go_to_state),
     op("remove_component", CHANGES_LIVE, &[], "(component: string)", "Take the named component off the node.", remove_component),
     op("get_component", READS, &[], "(component: string) -> any", "The named component's properties as a table, nil when the node does not carry it.", get_component),
@@ -144,8 +142,8 @@ pub const NODE_OPS: &[NodeOp] = &[
     op("material", READS_LIVE, &[], "() -> string", "The `material` asset the node names itself, empty when it takes its parent's.", material),
     op("z_index", READS_LIVE, &[], "() -> int", "The node's own draw layer, added to its parent's unless set absolute.", z_index),
     op("set_z_index", DRAWS_LIVE, &[], "(z: int, relative: bool?)", "Put the node and its subtree on a draw layer: higher draws later. It adds to the parent's layer unless `relative` is false, which makes it absolute.", set_z_index),
-    op(crate::process::KEY, READS, &[], "() -> string", "When this node ticks: \"inherit\", \"pausable\", \"always\" or \"disabled\". \"inherit\" is the default and takes the nearest ancestor's answer.", process),
-    op("set_process", CHANGES, &[], "(mode: string)", "Set when the node and its subtree tick. \"always\" runs through a pause, which is what a pause menu is; \"disabled\" never runs; \"inherit\" goes back to the parent's. Physics is one world and is held whole by a pause whatever this says.", set_process),
+    op(crate::process::KEY, READS, &[], "() -> string", "When this node ticks, as a `node::PROCESS_*` constant. `PROCESS_INHERIT` is the default and takes the nearest ancestor's answer.", process),
+    op("set_process", CHANGES, &[], "(mode: string)", "Set when the node and its subtree tick, as a `node::PROCESS_*` constant. `PROCESS_ALWAYS` runs through a pause, which is what a pause menu is; `PROCESS_DISABLED` never runs; `PROCESS_INHERIT` goes back to the parent's. Physics is one world and is held whole by a pause whatever this says.", set_process),
     op("reset_interpolation", DRAWS, &[], "()", "Throw away the poses the node was blending and start again from where it is, so a teleport does not streak across the level. `physics3d.teleport` and `physics2d.teleport` call it for you.", reset_interpolation),
     op("tags", READS, &[], "() -> [string]", "The names the node is filed under, sorted.", tags),
     op("has_tag", READS, &[], "(tag: string) -> bool", "Whether the node is filed under a name.", has_tag),
@@ -161,6 +159,12 @@ pub fn install_node_api(m: &mut Module<Engine>) {
     m.module_doc(
         "What every node has: name, path, transform, children, components and script. Each function takes the node first; scripts call it as a method, `self.node.get_node(\"Arm\")`.",
     );
+    for mode in crate::process::ProcessMode::ALL {
+        m.constant(
+            &format!("PROCESS_{}", mode.name().to_ascii_uppercase()),
+            Value::Str(mode.name().into()),
+        );
+    }
     for op in NODE_OPS {
         m.describe(&[(op.name, op.acts_on, op.signature, op.doc)]);
         let registered = m.function_raw(op.name, Box::new(op.call));
@@ -685,17 +689,27 @@ fn children(eng: &Engine, args: &[Value]) -> Result<Value> {
     Ok(Value::List(out))
 }
 
-/// Adds the component if the node lacks it, merges over it if it has it, so
-/// one verb covers both. There is deliberately no `add_component`: the family
-/// reads set_ / get_ / has_ / remove_.
-fn set_component(eng: &Engine, args: &[Value]) -> Result<Value> {
-    let e = node(args)?;
-    let params = match args.get(2) {
+/// `(node, component, values)`: the component whole, from the values over its
+/// schema defaults, added where the node lacks it. One already holding all of
+/// it is left alone. What `scene.set_components` does for each write.
+///
+/// # Errors
+/// A node that is gone, or a component or value the node cannot take.
+pub fn set_component(eng: &Engine, args: &[Value]) -> Result<Value> {
+    set_component_of(eng, node(args)?, text(args, 1)?, args.get(2))?;
+    Ok(Value::Nil)
+}
+
+/// [`set_component`] with its arguments read.
+///
+/// # Errors
+/// What [`set_component`] errors on.
+pub fn set_component_of(eng: &Engine, e: Entity, name: &str, values: Option<&Value>) -> Result<()> {
+    let params = match values {
         None | Some(Value::Nil) => None,
         Some(v) => Some(to_toml_in(eng, v)?),
     };
-    crate::components::add(eng, e, text(args, 1)?, params.as_ref())?;
-    Ok(Value::Nil)
+    crate::components::set_whole(eng, e, name, params.as_ref())
 }
 
 /// Write one property of the component at `index`, for a backend that has
@@ -727,37 +741,53 @@ pub fn set_property_at(
 /// A value the component refuses answers `false` rather than ending the
 /// script's call, which nothing could catch: an inspector writing what a reader
 /// typed expects them. A name nothing has is a typo, and ends the call.
-fn patch_component(eng: &Engine, args: &[Value]) -> Result<Value> {
-    let e = node(args)?;
+///
+/// # Errors
+/// A node that is gone, or a component or property nothing has.
+pub fn patch_component(eng: &Engine, args: &[Value]) -> Result<Value> {
     let given = args
         .get(2)
-        .ok_or_else(|| anyhow!("patch_component needs the properties to change"))?;
-    let name = text(args, 1)?;
-    // One key whose place is known is written there, with no table made for
-    // it: an inspector's write of a name it learned at run time.
+        .ok_or_else(|| anyhow!("a patch needs the properties to change"))?;
+    patch_component_of(eng, node(args)?, text(args, 1)?, given).map(Value::Bool)
+}
+
+/// [`patch_component`] with its arguments read: whether the component took
+/// the values.
+///
+/// # Errors
+/// What [`patch_component`] errors on.
+pub fn patch_component_of(eng: &Engine, e: Entity, name: &str, given: &Value) -> Result<bool> {
+    // Keys whose places are known are written there, with no table made for
+    // them: an inspector's write of a name it learned at run time.
     let written = match given {
-        Value::Map(pairs) if pairs.len() == 1 => {
-            let (key, value) = &pairs[0];
-            match crate::components::place_of(eng, name, key) {
-                Some(place) => write_placed(eng, e, &place, value),
+        Value::Map(pairs) => {
+            let places: Option<Vec<_>> = pairs
+                .iter()
+                .map(|(key, _)| crate::components::place_of(eng, name, key))
+                .collect();
+            match places {
+                Some(places) => pairs
+                    .iter()
+                    .zip(&places)
+                    .try_for_each(|((_, value), place)| write_placed(eng, e, place, value)),
                 None => patched(eng, e, name, &to_toml_in(eng, given)?),
             }
         }
         _ => patched(eng, e, name, &to_toml_in(eng, given)?),
     };
     let Err(why) = written else {
-        return Ok(Value::Bool(true));
+        return Ok(true);
     };
     if names_nothing(eng, e, name, &to_toml_in(eng, given)?) {
         return Err(why);
     }
     let node = scene::node_path(&eng.world(), e);
     tracing::warn!(node, "write refused: {why:#}");
-    Ok(Value::Bool(false))
+    Ok(false)
 }
 
 /// A script's value written at a place: a value is built only for a kind
-/// [`Given`] does not hold.
+/// [`Given`] does not hold, and nothing is written where the place holds it.
 fn write_placed(
     eng: &Engine,
     e: Entity,
@@ -781,10 +811,27 @@ fn write_placed(
         Value::Color(held) => numbers(held),
         other => {
             let built = to_toml_in(eng, other)?;
+            if holds(eng, e, place, Given::Value(&built)) {
+                return Ok(());
+            }
             return crate::components::set_property_placed(eng, e, place, Given::Value(&built));
         }
     };
+    if holds(eng, e, place, given) {
+        return Ok(());
+    }
     crate::components::set_property_placed(eng, e, place, given)
+}
+
+/// Whether the property at `place` already holds what a write hands over.
+fn holds(
+    eng: &Engine,
+    e: Entity,
+    place: &crate::components::PropertyPlace,
+    written: crate::components::derived::Given<'_>,
+) -> bool {
+    let mut same = false;
+    crate::components::given_placed(eng, e, place, &mut |held| same = held.same_as(written)) && same
 }
 
 /// Whether a write that failed named a node that is gone, or a component or

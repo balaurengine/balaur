@@ -20,7 +20,7 @@
 //!    `[nodes.animation]` writes) and the plugin that wires it all together,
 //!    including the `animation` script module.
 //!
-//! Playback advances on its own 1/60 accumulator, never on `engine.time()`:
+//! Playback advances on its own 1/60 accumulator, never on `time::elapsed()`:
 //! a variable dt in a simulation path is a different result on every machine.
 //! The system runs in `Stage::Update`, after the script tick, so a script's
 //! `node.animation.play()` lands the same frame — and before `Stage::PostUpdate`,

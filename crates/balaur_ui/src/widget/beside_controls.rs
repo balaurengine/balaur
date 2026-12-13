@@ -33,7 +33,7 @@ pub(crate) struct WidgetButton {
     pub(crate) trailing: SmolStr,
     /// The name of a glyph in the theme's icon font drawn after `text`, at the icon's size and in its ink: `gap` from the caption, or against the far edge where the caption starts at its start (`text_align = "start"`), as a picker's `chevron-down`. It takes `trailing`'s place. On a button and a menu whose rows are nodes; a menu of `options` has none
     pub(crate) trailing_icon: SmolStr,
-    /// A role from the theme the trailing part wears as a chip, as a price in coins on a Start button (daisyUI's badge inside a `btn`): `trailing_icon` then `trailing` side by side, `gap` from the caption, inside the role's padding on its `fill` and `radius` (half the chip's height where it names none), the glyph in its `icon_color` and the words in its `text_color` at its `font_size`. Empty draws the trailing part bare
+    /// A role from the theme the trailing part wears as a chip, as a count on a Buy button (daisyUI's badge inside a `btn`): `trailing_icon` then `trailing` side by side, `gap` from the caption, inside the role's padding on its `fill` and `radius` (half the chip's height where it names none), the glyph in its `icon_color` and the words in its `text_color` at its `font_size`. Empty draws the trailing part bare
     pub(crate) trailing_role: SmolStr,
     /// A spinner before `text` in place of its icon, as daisyUI's `loading` button: what a button shows while what it started is under way. It still clicks; `enabled = false` beside it keeps a second press out
     pub(crate) loading: bool,

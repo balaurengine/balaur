@@ -35,7 +35,7 @@ pub enum Action {
     Play,
     /// `sound.play` on the target.
     PlaySound,
-    /// `scene.instantiate(value)` under the target.
+    /// `scene.instantiate_file(value)` under the target.
     Instantiate,
     /// `node.free()` on the target.
     Free,

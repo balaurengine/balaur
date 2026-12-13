@@ -172,9 +172,7 @@ fn keep_rest(found: Node) {
         log::warn("boneedit: no bone to keep the rest of");
         return;
     }
-    let component = if found.has_component(components::BONE3D) { components::BONE3D } else { components::BONE2D };
     rig::keep_as_rest(found);
-    found.set_component(component, found.get_component(component));
 }
 
 // What names the bone by path follows it: skins and inline clips' tracks.
@@ -233,7 +231,7 @@ pub fn retarget_tracks(state: &mut editor::State, was: str, now: str) {
             }
         }
         if changed {
-            found.set_component(COMPONENT, table);
+            scene::set_components([scene::ComponentWrite { node: found, component: COMPONENT, values: table }]);
         }
     }
     model::drop_edited(state);
@@ -270,7 +268,7 @@ pub fn retarget_skins(state: &mut editor::State, was: str, now: str) {
             }
         }
         if changed {
-            found.set_component(components::POLYGON, table);
+            scene::set_components([scene::ComponentWrite { node: found, component: components::POLYGON, values: table }]);
         }
     }
     model::drop_edited(state);

@@ -104,6 +104,9 @@ impl FnGen<'_> {
 
     /// What the trap lint keeps across a call of the host's `key`.
     fn host_sites(&self, key: &str, pos: Pos) {
+        if key == crate::vocabulary::words::host_calls::PATCH_COMPONENTS {
+            self.trap_site(pos, crate::trap_lint::Site::CheckedResult);
+        }
         if let Some(site) = self
             .host_signature(key)
             .and_then(|f| crate::trap_lint::effect_site(f.effect))
@@ -617,6 +620,7 @@ impl FnGen<'_> {
                 | methods::AS_INT
                 | methods::AS_NODE
                 | methods::AS_STR
+                | methods::DEEP_COPY
                 | methods::HAS
                 | methods::KEYS
                 | methods::KIND

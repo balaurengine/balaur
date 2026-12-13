@@ -5,6 +5,7 @@
 //! changes one at run time, or defines its own: which is the same call the
 //! engine's own plugins make, so a game's setting is not a lesser kind.
 
+use anyhow::{Result, bail};
 use balaur_script::{Effect, Module, Value};
 
 use crate::engine::Engine;
@@ -18,7 +19,8 @@ const BASE: &str = "base";
 const DEFINE: &str = "define";
 const GET: &str = "get";
 const KNOWN_TAGS: &str = "known_tags";
-const MERGE_TOML: &str = "merge_toml";
+const MERGE: &str = "merge";
+const SAVE: &str = "save";
 const SET: &str = "set";
 
 fn scope_of(name: &str) -> Scope {
@@ -54,8 +56,9 @@ pub fn install_settings_api(m: &mut Module<Engine>) {
         (words::functions::CLEAR, &[], "(path: string) -> ()", "Forget one value, so the next write drops the key: how an override is removed."),
         (SET, &[], "(path: string, value: any) -> ()", "Change one setting, in memory. Whether it takes effect now or on the next run is the setting's own business; `all` reports it as `applies`."),
         (DEFINE, &[], "(path: string, spec: table)", "Declare a setting of your own: `type`, `default`, and optionally `min`, `max`, `options`, `help`, `order` and `applies`. A path starting `editor/` is kept on this machine; anything else ships with the game."),
-        (MERGE_TOML, &[], "(text: string) -> ()", "Read values out of a TOML text, folding them onto what is already loaded."),
-        (words::functions::TO_TOML, &[], "(scope: string, existing: string) -> string", "The text one scope would write, starting from `existing` so anything no setting describes survives. Scope is \"project\" or \"editor\"."),
+        (MERGE, &[], "(values: map) -> ()", "Fold a table of values, as a settings file holds them, onto what is already loaded."),
+        (words::functions::LOAD, &[], "(path: string) -> bool", "Fold a settings file onto what is already loaded, read as `fs::read` reads it. False where there is no file; one that does not parse is an error."),
+        (SAVE, &[], "(scope: string, path: string)", "Write one scope's settings into a file, `project` or `editor`, keeping its comments and everything no setting describes; a file not there yet is made."),
     ]);
     m.function(ALL, |eng: &Engine, (): ()| {
         let registry = settings::all(eng);
@@ -104,22 +107,43 @@ pub fn install_settings_api(m: &mut Module<Engine>) {
         Ok(Value::Nil)
     })
     .effect(Effect::External);
-    m.function(MERGE_TOML, |eng: &Engine, text: &str| {
-        settings::load(eng, text)?;
+    m.function(MERGE, |eng: &Engine, values: Value| {
+        let toml::Value::Table(table) = to_toml(&values)? else {
+            bail!("merge takes a table of settings");
+        };
+        settings::merge_table(eng, table);
         Ok(Value::Nil)
     })
     .effect(Effect::External);
-    m.function(
-        words::functions::TO_TOML,
-        |eng: &Engine, (scope, existing): (&str, &str)| {
-            Ok(Value::Str(settings::to_toml(
-                eng,
-                scope_of(scope),
-                existing,
-            )?))
-        },
-    )
-    .effect(Effect::Reads);
+    m.function(words::functions::LOAD, |eng: &Engine, path: String| {
+        let Value::Str(text) = crate::file_api::fs_read(eng, &[Value::Str(path)])? else {
+            return Ok(Value::Bool(false));
+        };
+        settings::load(eng, &text)?;
+        Ok(Value::Bool(true))
+    })
+    .effect(Effect::External);
+    m.function(SAVE, |eng: &Engine, (scope, path): (&str, String)| {
+        save(eng, scope, path)
+    })
+    .effect(Effect::External);
+}
+
+fn save(eng: &Engine, scope: &str, path: String) -> Result<Value> {
+    let scope = match scope {
+        words::EDITOR => Scope::Editor,
+        words::dependencies::PROJECT => Scope::Project,
+        other => bail!("a settings scope is `project` or `editor`, not `{other}`"),
+    };
+    let file = crate::file_api::writable(eng, &[Value::Str(path)], 0)?;
+    let fs = crate::files::backend(eng);
+    let existing = fs
+        .read(&file)
+        .ok()
+        .and_then(|bytes| String::from_utf8(bytes).ok())
+        .unwrap_or_default();
+    fs.write(&file, settings::to_toml(eng, scope, &existing)?.as_bytes())?;
+    Ok(Value::Nil)
 }
 
 /// Tell every script that a setting changed, as `on_setting_changed`.

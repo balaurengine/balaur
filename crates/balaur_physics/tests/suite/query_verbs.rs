@@ -66,9 +66,8 @@ impl Scenario {
         if hits.len() != 2 { log::error("raycast_all down the axis met {hits.len()} balls"); }
         if !(hits[0].node == self.node && hits[0].distance < hits[1].distance) { log::error("raycast_all is not nearest first"); }
         if physics2d::intersects(self.node, far) { log::error("two balls 4 apart intersect"); }
-        self.node.transform.position = vec3(0.0, 2.5, 0.0);
-        self.node.set_component("collider2d", { "shape": { "kind": physics2d::SHAPE_CIRCLE, "radius": 0.5 } });
-        if !physics2d::intersects(self.node, far) { log::error("two balls half a radius apart do not intersect"); }
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "collider2d", values: { "shape": { "kind": physics2d::SHAPE_CIRCLE, "radius": 4.0 } } }]);
+        if !physics2d::intersects(self.node, far) { log::error("a ball grown to reach the other does not intersect it"); }
         log::error("checked: 2d queries");
     }
 }

@@ -29,9 +29,11 @@ pub use crate::project_files::{AssetSource, ProjectFiles, path_of};
 mod instances;
 mod problems;
 mod scene_keys;
+mod scene_read;
 mod scene_walks;
 mod script_order;
 mod stamps;
+pub(crate) use scene_read::{SceneRead, scene_from_file, scene_reads};
 mod window_kinds;
 
 use crate::vocabulary::keys;
@@ -624,7 +626,7 @@ fn instantiate_from(
 }
 
 /// [`instantiate_scene`] over a document already parsed as TOML, which
-/// `scene.instantiate_async` parses on a worker.
+/// `scene.instantiate_text_async` parses on a worker.
 pub(crate) fn instantiate_parsed(
     eng: &Engine,
     mut value: toml::Value,
@@ -781,46 +783,6 @@ fn build_doc(
 /// If no root has the file, or it is not UTF-8.
 pub fn scene_text(eng: &Engine, path: &str) -> Result<String> {
     Ok(scene_from_file(eng, path)?.0)
-}
-
-/// A scene file's text and the root that owns the paths inside it, or `None`
-/// for the project's own. Reading is what knows: by the time a node's `mesh`
-/// is drawn the scene it came from is long built.
-pub(crate) fn scene_from_file(
-    eng: &Engine,
-    path: &str,
-) -> Result<(String, Option<std::path::PathBuf>)> {
-    let path = &*path_of(eng, path)?;
-    // The project's own root, then any a host added. `balaur edit <game>`
-    // runs with the editor as the project root, so a scene the game names
-    // relative to itself is only found under the game's.
-    let backend = crate::files::backend(eng);
-    let mut roots = crate::file_api::project_roots(eng);
-    if roots.is_empty() {
-        roots.push(std::path::PathBuf::new());
-    }
-    // The script host reads under the project's root, so a relative path it
-    // answers is the project's; an absolute one still names the root it is in.
-    if let Some(source) = eng.script_host().and_then(|host| host.scene_source(path)) {
-        let project = roots.first().cloned().unwrap_or_default();
-        return Ok((
-            source,
-            crate::document_paths::foreign_root(eng, path, &project),
-        ));
-    }
-    let mut last = None;
-    for root in &roots {
-        match backend.read(&root.join(path)) {
-            Ok(bytes) => {
-                let text = String::from_utf8(bytes)
-                    .with_context(|| format!("scene file '{path}' is not UTF-8"))?;
-                return Ok((text, crate::document_paths::foreign_root(eng, path, root)));
-            }
-            Err(why) => last = Some(why),
-        }
-    }
-    Err(last.unwrap_or_else(|| anyhow!("no project root to read it from")))
-        .with_context(|| format!("reading scene file '{path}'"))
 }
 
 fn attach_pending(eng: &Engine, build: &Build) -> Result<()> {

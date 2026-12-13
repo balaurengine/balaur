@@ -398,7 +398,7 @@ fn size(state: editor::State, id: str, key: str, value: any) {
     }
     let parameters = util::map_or_empty(shown.get_component(components::WIDGET));
     parameters[key] = value;
-    shown.set_component(components::WIDGET, parameters);
+    scene::set_components([scene::ComponentWrite { node: shown, component: components::WIDGET, values: parameters }]);
 }
 
 /// Draw a box, or stop drawing it. Memoised like `size`, because a component

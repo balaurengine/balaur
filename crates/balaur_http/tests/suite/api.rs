@@ -330,3 +330,58 @@ fn a_long_body_reports_going_out_before_the_reply() {
         "{kinds:?}"
     );
 }
+
+#[test]
+fn a_request_made_while_the_network_is_held_off_fails_offline() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = app_with_http(dir.path());
+    balaur_core::network::hold(&app.engine, Some(false));
+    let id = app.engine.next_token();
+    {
+        let state = app.engine.resource::<HttpState>();
+        state
+            .borrow_mut()
+            .request(&app.engine, id, get_call("http://127.0.0.1:9"));
+    }
+    let failed = wait_for(&mut app, |snapshot| snapshot.responses.first().cloned());
+    assert_eq!(field(&failed, "kind"), Some(&Value::Str("error".into())));
+    assert_eq!(field(&failed, "cause"), Some(&Value::Str("offline".into())));
+}
+
+#[test]
+fn a_request_in_flight_when_the_network_goes_off_fails_offline_and_its_reply_is_dropped() {
+    let (release, held) = std::sync::mpsc::channel::<()>();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    std::thread::spawn(move || {
+        if let Ok((mut stream, _)) = listener.accept() {
+            let mut request = [0u8; 4096];
+            let _ = stream.read(&mut request);
+            let _ = held.recv();
+            let reply = "HTTP/1.1 200 OK\r\ncontent-length: 4\r\nconnection: close\r\n\r\nlate";
+            let _ = stream.write_all(reply.as_bytes());
+        }
+    });
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = app_with_http(dir.path());
+    let id = app.engine.next_token();
+    {
+        let state = app.engine.resource::<HttpState>();
+        state
+            .borrow_mut()
+            .request(&app.engine, id, get_call(&format!("http://{addr}")));
+    }
+    balaur_core::network::hold(&app.engine, Some(false));
+    let failed = wait_for(&mut app, |snapshot| snapshot.responses.first().cloned());
+    assert_eq!(field(&failed, "cause"), Some(&Value::Str("offline".into())));
+    release.send(()).unwrap();
+    for _ in 0..40 {
+        app.tick(1.0 / 60.0);
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        let snapshot = app.engine.resource::<HttpSnapshot>();
+        assert!(
+            snapshot.borrow().responses.is_empty(),
+            "the late reply reached the snapshot"
+        );
+    }
+}

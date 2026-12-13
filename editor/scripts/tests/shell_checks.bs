@@ -730,7 +730,7 @@ fn settings_round_trip(state: &mut editor::State) {
     if selftest::check(text != nil, "the preferences file was written") {
         let written = text.or("");
         selftest::check(written.contains("keep"), "and names the setting that changed");
-        settings::merge_toml(written);
+        settings::load(settings::preferences_path());
         selftest::check((settings::get(path).as_float() as int) == want, "a re-read of the file agrees ({settings::get(path)})");
     }
     settings::write(state, path, before);

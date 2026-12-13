@@ -6,7 +6,14 @@ use balaur_core::node_api::NODE_OPS;
 use balaur_core::{App, AppConfig, Engine};
 use balaur_script::Value;
 
+/// A node operation, or one write of `scene.set_components` and
+/// `scene.patch_components`, which take a node first as the operations do.
 fn call(eng: &Engine, name: &str, args: &[Value]) -> Value {
+    match name {
+        "set_component" => return balaur_core::node_api::set_component(eng, args).unwrap(),
+        "patch_component" => return balaur_core::node_api::patch_component(eng, args).unwrap(),
+        _ => {}
+    }
     let decl = NODE_OPS
         .iter()
         .find(|d| d.name == name)
@@ -246,4 +253,98 @@ fn a_node_key_and_a_script_are_kept_with_what_they_were() {
         &Value::Nil,
         "it named no script before"
     );
+}
+
+fn position(at: [f32; 3]) -> Value {
+    Value::Map(vec![("position".into(), Value::Vec3(at))])
+}
+
+#[test]
+fn a_patch_of_what_a_component_holds_already_changes_nothing() {
+    let (app, world) = scene();
+    let lamp = child(&app.engine, &world, "Lamp");
+    let transform = Value::Str("transform".into());
+    let patch = [lamp, transform, position([4.0, 5.0, 6.0])];
+    call(&app.engine, "patch_component", &patch);
+    assert_eq!(
+        take_changes(&app.engine).len(),
+        1,
+        "the control: a write is kept"
+    );
+    call(&app.engine, "patch_component", &patch);
+    assert!(take_changes(&app.engine).is_empty(), "the same value again");
+}
+
+#[test]
+fn a_set_of_what_a_component_holds_already_changes_nothing() {
+    let (app, world) = scene();
+    let lamp = child(&app.engine, &world, "Lamp");
+    let set = [
+        lamp,
+        Value::Str("transform".into()),
+        position([4.0, 5.0, 6.0]),
+    ];
+    call(&app.engine, "set_component", &set);
+    assert!(
+        !take_changes(&app.engine).is_empty(),
+        "the control: a write is kept"
+    );
+    call(&app.engine, "set_component", &set);
+    assert!(take_changes(&app.engine).is_empty(), "the same whole again");
+}
+
+fn scene_op(name: &str) -> fn(&Engine, &[Value]) -> anyhow::Result<Value> {
+    balaur_core::engine_api::KERNEL_OPS
+        .iter()
+        .flat_map(|ops| ops.iter())
+        .find(|op| op.module == "scene" && op.name == name)
+        .unwrap_or_else(|| panic!("no scene.{name}"))
+        .call
+}
+
+fn write(node: &Value, component: &str, values: Value) -> Value {
+    Value::Map(vec![
+        ("node".into(), node.clone()),
+        ("component".into(), Value::Str(component.into())),
+        ("values".into(), values),
+    ])
+}
+
+#[test]
+fn one_list_writes_several_components_of_one_node_in_its_order() {
+    let (app, world) = scene();
+    let lamp = child(&app.engine, &world, "Lamp");
+    let writes = Value::List(vec![
+        write(&lamp, "transform", position([1.0, 0.0, 0.0])),
+        write(
+            &lamp,
+            "transform",
+            Value::Map(vec![("scale".into(), Value::Vec3([2.0, 2.0, 2.0]))]),
+        ),
+        write(&lamp, "transform", position([3.0, 0.0, 0.0])),
+    ]);
+    let took = scene_op("patch_components")(&app.engine, &[writes]).unwrap();
+    assert_eq!(took, Value::Bool(true));
+    let transform = call(
+        &app.engine,
+        "get_component",
+        &[lamp, Value::Str("transform".into())],
+    );
+    let field = |key: &str| match &transform {
+        Value::Map(pairs) => pairs.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone()),
+        _ => None,
+    };
+    let list = |a: f64, b: f64, c: f64| {
+        Some(Value::List(vec![
+            Value::Num(a),
+            Value::Num(b),
+            Value::Num(c),
+        ]))
+    };
+    assert_eq!(
+        field("position"),
+        list(3.0, 0.0, 0.0),
+        "the last write wins"
+    );
+    assert_eq!(field("scale"), list(2.0, 2.0, 2.0), "the middle one stays");
 }

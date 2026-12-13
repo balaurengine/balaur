@@ -136,7 +136,7 @@ internal fn run(state: &mut editor::State, delta_time: float) {
     }
     // A run of edits the Inspector's rows followed alone has stopped.
     if state.inspector_after > 0.0 {
-        if engine::unix_time() >= state.inspector_after {
+        if time::unix_time() >= state.inspector_after {
             state.inspector_after = 0.0;
             signals::refill_inspector(state);
         } else {

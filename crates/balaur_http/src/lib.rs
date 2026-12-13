@@ -20,6 +20,10 @@ use balaur_script::{Effect, Module, Value};
 
 const BODY: &str = "body";
 const BODY_BYTES: &str = "body_bytes";
+const JSON: &str = "json";
+const PARSE_JSON: &str = "parse_json";
+const CONTENT_TYPE: &str = "content-type";
+const JSON_TYPE: &str = "application/json";
 const CANCEL: &str = "cancel";
 const HTTP: &str = "http";
 const IN_FLIGHT: &str = "in_flight";
@@ -217,6 +221,13 @@ pub struct HttpState {
     saved_now: Vec<(u64, Vec<u8>)>,
     /// The workers, started with the first request.
     pool: Option<backend::Pool>,
+    /// Requests the held-off network ended, whose waiters wake at the next
+    /// pump with an `offline` error.
+    offline_now: Vec<u64>,
+    /// [`balaur_core::network::cuts`] as the last pump saw it.
+    seen_cuts: u64,
+    /// Requests whose reply hands its body over parsed, as `json`.
+    parse_json: balaur_core::collections::DetHashSet<u64>,
 }
 
 impl HttpState {
@@ -244,6 +255,11 @@ impl HttpState {
         }
         let cancel = std::sync::Arc::<std::sync::atomic::AtomicBool>::default();
         self.in_flight.insert(id, cancel.clone());
+        if balaur_core::network::is_held_off(eng) {
+            self.in_flight.shift_remove(&id);
+            self.offline_now.push(id);
+            return;
+        }
         if let Some(path) = &call.save_to {
             self.saving.insert(id, path.clone());
         }
@@ -277,7 +293,7 @@ impl HttpState {
     /// or cancelled with its `cancelled` answer not yet woken.
     #[must_use]
     pub fn in_flight(&self) -> usize {
-        self.in_flight.len() + self.cancelled_now.len()
+        self.in_flight.len() + self.cancelled_now.len() + self.offline_now.len()
     }
 }
 
@@ -320,6 +336,25 @@ fn pump_http_system(eng: &Engine, _: f32) {
         };
         let mut state = state.borrow_mut();
         state.saved_now.clear();
+        let cuts = balaur_core::network::cuts(eng);
+        if cuts != state.seen_cuts {
+            state.seen_cuts = cuts;
+            for (request, flag) in std::mem::take(&mut state.in_flight) {
+                flag.store(true, std::sync::atomic::Ordering::Relaxed);
+                state.cancelled.insert(request);
+                state.saving.shift_remove(&request);
+                state.offline_now.push(request);
+            }
+        }
+        for request in std::mem::take(&mut state.offline_now) {
+            let value = event_value(HttpEvent::Error {
+                request,
+                message: balaur_core::network::held_off_reason(),
+                cause: balaur_core::handler::cause::OFFLINE.into(),
+            });
+            watch(&value);
+            finished.push((request, value));
+        }
         for request in std::mem::take(&mut state.cancelled_now) {
             let value = Value::Map(vec![
                 (KIND.into(), Value::Str(kind::CANCELLED.into())),
@@ -354,7 +389,10 @@ fn pump_http_system(eng: &Engine, _: f32) {
             {
                 state.saved_now.push((request, bytes));
             }
-            let value = event_value(event);
+            let mut value = event_value(event);
+            if state.parse_json.shift_remove(&request) {
+                value = with_json(value);
+            }
             watch(&value);
             finished.push((request, value));
         }
@@ -373,6 +411,29 @@ pub mod kind {
     pub const CANCELLED: &str = "cancelled";
     pub const ERROR: &str = balaur_core::handler::ERROR;
     pub const ALL: &[&str] = &[RESPONSE, PROGRESS, UPLOAD, CANCELLED, ERROR];
+}
+
+/// A reply with its body parsed, under `json` in place of `body`: nil for a
+/// body that is not JSON.
+fn with_json(reply: Value) -> Value {
+    let Value::Map(pairs) = reply else {
+        return reply;
+    };
+    Value::Map(
+        pairs
+            .into_iter()
+            .map(|(key, value)| match value {
+                Value::Str(body) if key == BODY => (
+                    JSON.into(),
+                    serde_json::from_str(&body)
+                        .ok()
+                        .and_then(|parsed| balaur_core::file_api::from_json(&parsed).ok())
+                        .unwrap_or(Value::Nil),
+                ),
+                other => (key, other),
+            })
+            .collect(),
+    )
 }
 
 fn event_value(event: HttpEvent) -> Value {
@@ -596,20 +657,32 @@ fn call_of(url: &str, opts: Option<&Value>) -> Result<HttpCall> {
         Some(other) => return Err(anyhow!("method should be a string, got {other:?}")),
         None => "GET".into(),
     };
-    let body = match (opt(opts, BODY), opt(opts, BODY_BYTES)) {
-        (Some(_), Some(_)) => {
-            return Err(anyhow!(
-                "`body` and `body_bytes` are both a request's body; give one"
-            ));
+    let body = match (opt(opts, BODY), opt(opts, BODY_BYTES), opt(opts, JSON)) {
+        (Some(Value::Str(text)), None, None) => Some(Body::Text(text.clone())),
+        (Some(other), None, None) => {
+            return Err(anyhow!("body should be a string, got {other:?}"));
         }
-        (Some(Value::Str(text)), None) => Some(Body::Text(text.clone())),
-        (Some(other), None) => return Err(anyhow!("body should be a string, got {other:?}")),
-        (None, Some(bytes)) => Some(Body::Bytes(
+        (None, Some(bytes), None) => Some(Body::Bytes(
             bytes_of(bytes).map_err(|err| anyhow!("`body_bytes`: {err}"))?,
         )),
-        (None, None) => None,
+        (None, None, Some(value)) => Some(Body::Text(serde_json::to_string(
+            &balaur_core::file_api::to_json(value).map_err(|err| anyhow!("`json`: {err}"))?,
+        )?)),
+        (None, None, None) => None,
+        _ => {
+            return Err(anyhow!(
+                "`body`, `body_bytes` and `json` are each a request's body; give one"
+            ));
+        }
     };
-    let headers = headers_of(opts)?;
+    let mut headers = headers_of(opts)?;
+    if opt(opts, JSON).is_some()
+        && !headers
+            .iter()
+            .any(|(name, _)| name.eq_ignore_ascii_case(CONTENT_TYPE))
+    {
+        headers.push((CONTENT_TYPE.into(), JSON_TYPE.into()));
+    }
     let timeout = match opt(opts, "timeout_seconds") {
         Some(Value::Num(n)) => Some(*n),
         #[allow(clippy::cast_precision_loss, reason = "a timeout in seconds")]
@@ -667,7 +740,7 @@ fn save_path_of(eng: &Engine, opts: Option<&Value>) -> Result<Option<std::path::
 /// `http.*`. Declared against the neutral seam, so it works on any backend.
 fn install_http_api(m: &mut Module<Engine>) {
     m.module_doc(
-        "HTTP requests off the frame: `method`, `headers`, `body` or `body_bytes`, `timeout_seconds` and `save_to` options. `task::wait` on the id answers a map whose `kind` is `response`, with `status`, `headers` and `body`, or `error`, with its text and a `cause` (a `CAUSE_*` constant: `offline`, `dns`, `refused`, `connect_timeout`, `timeout`, `tls`, `reset` or `other`); a `save_to` download reports as the `http_progress` event with `kind` `progress`, and a body over 256 KB going out with `kind` `upload`, natively; a browser's fetch does not report one. Each kind is an `EVENT_*` constant.",
+        "HTTP requests off the frame: `method`, `headers`, `body` or `body_bytes`, `timeout_seconds` and `save_to` options. `task::wait` on the id answers a map whose `kind` is `response`, with `status`, `headers` and `body`, or `json` in place of `body` where the request asked `parse_json`, nil for a body that is not JSON; or `error`, with its text and a `cause` (a `CAUSE_*` constant: `offline`, `dns`, `refused`, `connect_timeout`, `timeout`, `tls`, `reset` or `other`); a `save_to` download reports as the `http_progress` event with `kind` `progress`, and a body over 256 KB going out with `kind` `upload`, natively; a browser's fetch does not report one. Each kind is an `EVENT_*` constant.",
     );
     balaur_core::handler::install_event_kinds(m, kind::ALL);
     balaur_core::handler::install_causes(m);
@@ -679,8 +752,8 @@ fn install_http_api(m: &mut Module<Engine>) {
         ),
         (
             "RequestOptions",
-            "{ method: string?, headers: [Header]?, body: string?, body_bytes: [int]?, timeout_seconds: float?, save_to: string? }",
-            "One request: its `method` and `headers`, its body as text in `body` or as bytes in `body_bytes` (never both), how long it may take, and the file under the user directory a download is written to.",
+            "{ method: string?, headers: [Header]?, body: string?, body_bytes: [int]?, json: any, parse_json: bool?, timeout_seconds: float?, save_to: string? }",
+            "One request: its `method` and `headers`, its body as text in `body`, as bytes in `body_bytes` or as a value in `json`, which the engine writes as JSON and labels `application/json` (one of the three), whether the reply hands its body over parsed, how long it may take, and the file under the user directory a download is written to.",
         ),
     ]);
     m.describe(&[
@@ -710,9 +783,12 @@ fn install_http_api(m: &mut Module<Engine>) {
                 call.timeout = Some(HttpConfig::from_settings(eng).timeout);
             }
             let id = eng.next_token();
-            eng.resource::<HttpState>()
-                .borrow_mut()
-                .request(eng, id, call);
+            let state = eng.resource::<HttpState>();
+            let mut state = state.borrow_mut();
+            if matches!(opt(opts.as_ref(), PARSE_JSON), Some(Value::Bool(true))) {
+                state.parse_json.insert(id);
+            }
+            state.request(eng, id, call);
             Ok(id_value(id))
         },
     )

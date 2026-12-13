@@ -10,8 +10,8 @@ pub class Ball {
 
 impl Ball {
     pub fn init() {
-        self.node.set_component("body3d", { KIND: physics3d::BODY_DYNAMIC });
-        self.node.set_component("collider3d", { "shape": { KIND: physics3d::SHAPE_SPHERE, "radius": 0.5 } });
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "body3d", values: { KIND: physics3d::BODY_DYNAMIC } }]);
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "collider3d", values: { "shape": { KIND: physics3d::SHAPE_SPHERE, "radius": 0.5 } } }]);
         self.reported = false;
     }
 
@@ -19,7 +19,7 @@ impl Ball {
         let y = self.node.transform.position.y;
         if y < 0.2 && !self.reported {
             self.reported = true;
-            log::info("ball touched down at t = {two_places(engine::time())}");
+            log::info("ball touched down at t = {two_places(time::elapsed())}");
         }
     }
 }

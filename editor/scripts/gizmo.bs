@@ -896,7 +896,7 @@ pub fn fill_marquee(state: editor::State) {
         filled.set_visible(state.viewport_live && (width >= 2.0 || height >= 2.0));
         let left = math::min(marquee.start_x, marquee.end_x);
         let top = math::min(marquee.start_y, marquee.end_y);
-        if !filled.patch_component(components::WIDGET, { X: left, Y: top, layout_fields::WIDTH: width, layout_fields::HEIGHT: height }) {
+        if !scene::patch_components([scene::ComponentWrite { node: filled, component: components::WIDGET, values: { X: left, Y: top, layout_fields::WIDTH: width, layout_fields::HEIGHT: height } }]) {
             return;
         }
     }

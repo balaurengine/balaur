@@ -124,6 +124,9 @@ being built, marked `done`, never back in the shipped one.
 | **Extensions in WebAssembly** — a third tier beside the Rust and C ones: a `.wasm` module over `wasmtime` natively and the browser's own engine on the web. | 1.1 | [PLAN-wasm-extensions.md](PLAN-wasm-extensions.md) |
 | **Properties that hold properties** — a `list`, a `map` and a `record` a component or a script exports, drawn a row an entry in the inspector. | 0.2 done | no plan |
 | **Balaur Script, filled in** — vector operators, a loop index, vectors decoded from lists, fields `init` assigns, and hover and cross-file rename in the editor. | 0.5 | [PLAN-balaur-script.md](PLAN-balaur-script.md) |
+| **Dates and local formats** — a `time` module of calendar dates in the player's zone and ISO 8601, and numbers and dates written from CLDR's data. | 0.5 | [PLAN-script-api.md](PLAN-script-api.md) |
+| **Bytes, pictures and URLs** — files read and written as bytes, pictures decoded, cropped and resized and drawn by a sprite, and `encoding::url`. | 0.5 | [PLAN-script-api.md](PLAN-script-api.md) |
+| **Points between spaces** — a node's point, rotation and transform in world or local space, and any screen point turned into the world and back. | 0.5 | [PLAN-script-api.md](PLAN-script-api.md) |
 | **Traps proved across files** — `balaur check` follows a node's need into other modules, fields, `%Name` lookups and `node.call`, so fewer guards stay. | (0.5) | [PLAN-script-traps.md](PLAN-script-traps.md) |
 | **Switching a component off** — `components::set_enabled` keeps a component's data while every system skips it, saved as `disabled` and toggled in the inspector. | 0.7 | [PLAN-component-enabled.md](PLAN-component-enabled.md) |
 | **Appearance as a component** — `visible`, `tint`, `overlay`, `z_index` and `z_as_relative` move from the node into a component's table, if they move at all. | (0.7) | [PLAN-transform-component.md](PLAN-transform-component.md) |
@@ -185,6 +188,7 @@ being built, marked `done`, never back in the shipped one.
 | **Rows that fit by giving up detail** — a project's own class words, put in force by a widget's `classes` or a container's measured `fit`. | 0.2 done | no plan |
 | **Drawn edge to edge** — `safe_padding` keeps content clear of a notch, a home bar or the Mac title bar, and `--device` previews a phone, tablet or Mac. | 0.2 done | no plan |
 | **A project names its engine** — `[application] engine` is the build it is made with, written by `balaur pin`; the Forge builds on it. | 0.2 done | no plan |
+| **The window as the game runs** — size, title, position, monitor and frame cap changed without a restart, as an options screen asks. | 0.5 | [PLAN-script-api.md](PLAN-script-api.md) |
 | **Title bars drawn under on Windows and the web** — the game draws beneath the window's own buttons, as on the Mac, through `WM_NCCALCSIZE` and Window Controls Overlay. | 0.7 | [PLAN-titlebar.md](PLAN-titlebar.md) |
 
 ## Rendering

@@ -47,7 +47,7 @@ impl Meter {
 
     /// The clock: a frame the repaint it scheduled ran, while the tab shows.
     pub fn update(_delta_time: float) {
-        if self.next > 0.0 && engine::unix_time() >= self.next {
+        if self.next > 0.0 && time::unix_time() >= self.next {
             self.sample();
         }
     }
@@ -75,7 +75,7 @@ impl Meter {
             self.next = 0.0;
             return;
         }
-        self.next = engine::unix_time() + EVERY;
+        self.next = time::unix_time() + EVERY;
         ui::request_repaint(ui::RepaintOptions { after: EVERY });
         let editor = self.host();
         if editor == nil {

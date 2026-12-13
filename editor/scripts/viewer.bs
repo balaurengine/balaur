@@ -251,7 +251,7 @@ fn fill_wave(state: &mut editor::State, wave: Node, path: str) {
             log::warn("viewer: wave row {at} has no channel or node");
             continue;
         }
-        let sized = row.patch_component(components::WIDGET, { layout_fields::HEIGHT: BAR_HEIGHT });
+        let sized = scene::patch_components([scene::ComponentWrite { node: row, component: components::WIDGET, values: { layout_fields::HEIGHT: BAR_HEIGHT } }]);
         let index = 0;
         for bar in scene::repeat(row, bars) {
             let tall = math::max(1.0, levels.get(index).or(0.0) * BAR_HEIGHT);
@@ -260,7 +260,7 @@ fn fill_wave(state: &mut editor::State, wave: Node, path: str) {
                 log::warn("viewer: wave bar {index} has no node");
                 continue;
             }
-            if !bar.patch_component(components::WIDGET, { layout_fields::HEIGHT: tall }) {
+            if !scene::patch_components([scene::ComponentWrite { node: bar, component: components::WIDGET, values: { layout_fields::HEIGHT: tall } }]) {
                 continue;
             }
         }
@@ -929,7 +929,7 @@ fn fill_sound_bar(state: &mut editor::State, path: str) {
     let head = scene::root().get_node(PANEL + WAVE + "/Head");
     if room != nil && head.is_valid() && held.bar.length > 0.0 {
         let width = room.unwrap().width;
-        let placed = head.patch_component(components::WIDGET, { dock_fields::INSET: [width * held.bar.time / held.bar.length - 1.0, 0.0, -1.0, 0.0] });
+        let placed = scene::patch_components([scene::ComponentWrite { node: head, component: components::WIDGET, values: { dock_fields::INSET: [width * held.bar.time / held.bar.length - 1.0, 0.0, -1.0, 0.0] } }]);
         let looped = has_region(held);
         let region = scene::root().get_node(PANEL + WAVE + "/Region");
         if !region.is_valid() {
@@ -937,7 +937,7 @@ fn fill_sound_bar(state: &mut editor::State, path: str) {
             return;
         }
         region.set_visible(looped);
-        let spanned = !looped || region.patch_component(components::WIDGET, { dock_fields::INSET: [width * held.from / held.bar.length, 0.0, width * (1.0 - held.to / held.bar.length), 0.0] });
+        let spanned = !looped || scene::patch_components([scene::ComponentWrite { node: region, component: components::WIDGET, values: { dock_fields::INSET: [width * held.from / held.bar.length, 0.0, width * (1.0 - held.to / held.bar.length), 0.0] } }]);
         if !placed || !spanned {
             return;
         }

@@ -521,7 +521,7 @@ pub fn give_soft_body(state: &mut editor::State, index: int, source: newnode::En
 fn fill_soft(state: &mut editor::State, index: int, source: newnode::Entry) -> bool {
     let found = model::node(state, index);
     let row = model::row_of(found);
-    switch(row, util::deep(source.parts));
+    switch(row, source.parts.deep_copy());
     model::write_row(found, row);
     let parts = soft_parts(state, index);
     if parts == nil {
@@ -628,7 +628,7 @@ fn soft_parts_2d(state: editor::State, node: any) -> any {
         if polygon == nil {
             return nil;
         }
-        let body: any = { fields::KIND: physics2d::SOFT_VOLUMETRIC, MESH: util::deep(polygon[MESH]) };
+        let body: any = { fields::KIND: physics2d::SOFT_VOLUMETRIC, MESH: polygon[MESH].deep_copy() };
         let fill: any = { CELL_SIZE: cell_size(polygon[MESH][geometry_fields::POSITIONS]) };
         return { "-sprite": true, SOFTBODY2D: body, SOFT_VOLUMETRIC2D: fill, POLYGON: polygon };
     }

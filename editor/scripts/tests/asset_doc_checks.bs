@@ -138,7 +138,7 @@ fn record_type(state: &mut editor::State) {
     selftest::check(inspector::line_named(state, assetdoc::COMPONENT + "." + FRICTION) != nil, "and the Inspector shows its friction row");
     let was = assetdoc::get(state, [FRICTION]);
     inspector::write_at(state, inspector::at_top(assetdoc::COMPONENT, FRICTION, was), 0.25);
-    let written = toml::parse(fs::read(state.game_root + "/" + rel).or(""));
+    let written = toml::read(state.game_root + "/" + rel);
     selftest::check(assetdoc::get(state, [FRICTION]).as_float() == 0.25 && written[FRICTION].as_float() == 0.25, "a row's edit writes the file");
     shell::undo(state);
     selftest::check(assetdoc::get(state, [FRICTION]) == was, "undo puts the friction back ({was})");
@@ -304,7 +304,7 @@ fn collision_points(state: &mut editor::State) {
     selftest::check(took && shape(state) == "1 1 | 6 1 | 8 7 | 1 6" && state.asset.past.len() == steps + 1, "a drag moves a point, kept on the tile, as one undo ({shape(state)})");
     tilesetedit::gestured(state, canvas::Gesture { kind: canvas::RIGHT_PRESS, from: vec2(1.0, 6.0), to: vec2(1.0, 6.0) });
     selftest::check(shape(state) == "1 1 | 6 1 | 8 7", "a right press takes a point out ({shape(state)})");
-    let written = toml::parse(fs::read(state.game_root + "/" + state.asset.rel).or(""));
+    let written = toml::read(state.game_root + "/" + state.asset.rel);
     selftest::check(util::list_or_empty(util::map_or_empty(util::map_or_empty(written[TILES])["0"])[COLLISION]).len() == 1, "the file holds the polygon in tile pixels");
     let shown = assetdoc::fields_shown(state)[COLLISION]["type"].as_str();
     selftest::check(shown == datatypes::LIST, "the Inspector shows the polygons as a list, not the Full choice ({shown})");
@@ -378,7 +378,7 @@ fn rules_terrain(state: &mut editor::State) {
     tilesetedit::pressed(state, "remove_rule");
     let focus = state.asset.focus;
     selftest::check(util::list_or_empty(assetdoc::get(state, [RULES])).len() == 2 && focus.len() > 0 && focus[0].as_str() == TERRAINS, "− Rule takes the picked rule out and picks its terrain");
-    let written = toml::parse(fs::read(state.game_root + "/" + state.asset.rel).or(""));
+    let written = toml::read(state.game_root + "/" + state.asset.rel);
     let rules = util::list_or_empty(written[RULES]);
     let first = util::map_or_empty(rules[0]);
     let second = util::map_or_empty(rules[1]);
@@ -392,18 +392,18 @@ fn rules_terrain(state: &mut editor::State) {
 // a cell alone takes the second rule, and two side by side the first, the
 // right one through its turn.
 fn rules_resolve(state: &mut editor::State) {
-    let inline = util::deep(assetdoc::definition(state));
+    let inline = assetdoc::definition(state).deep_copy();
     inline.remove("type");
     inline[TEXTURE] = "assets/cursor.png";
     inline["tile_size"] = 16;
     inline["columns"] = 4;
     let value = assetdoc::get(state, [TERRAINS, 0, "value"]).as_int();
     let node = scene::root().add_child(RULES_MAP);
-    node.set_component("tilemap", {
+    scene::set_components([scene::ComponentWrite { node: node, component: "tilemap", values: {
         "tileset": inline,
         "cells": { "kind": "inline", "rows": [[-1, -1, -1], [-1, -1, -1], [-1, -1, -1]] },
         "pixels_per_unit": 16.0,
-    });
+    } }]);
     node.tilemap.set_cell_terrain(1, 1, value);
     let alone = node.tilemap.cell(1, 1);
     node.tilemap.set_cell_terrain(2, 1, value);
@@ -532,7 +532,7 @@ fn sound_import(state: &mut editor::State, examples: str) {
         let data = found.unwrap().data;
         let handler: fn(&mut editor::State, any, any) = data[fields::FN];
         handler(state, data, true);
-        let written = toml::parse(fs::read(side).or(""));
+        let written = toml::read(side);
         selftest::check(written != nil && written[LOOP].as_bool() && state.history.past.len() == steps + 1, "ticking loop writes it to the sidecar, as one undo");
         inspector::refill(state);
         let back = first_control(fixed_row(state, LOOP));
@@ -540,7 +540,7 @@ fn sound_import(state: &mut editor::State, examples: str) {
         shell::undo(state);
         selftest::check(!fs::exists(side), "undo takes the sidecar away again");
         shell::redo(state);
-        selftest::check(toml::parse(fs::read(side).or(""))[LOOP].as_bool(), "and redo writes it back");
+        selftest::check(toml::read(side)[LOOP].as_bool(), "and redo writes it back");
     }
     documents::close(state, documents::file_id(SOUND_COPY));
     for rel in [SOUND_COPY, importer::sidecar_of(SOUND_COPY)] {
@@ -692,7 +692,7 @@ pub fn game_theme(state: &mut editor::State) {
     selftest::check(window::showing(state, command::THEME) && state.themewin.target == GAME_THEME, "Open in Theme window shows the file in the window");
     selftest::check(themewin::editable(state) && themewin::shown(state)[fields::DOC][BUTTON][FILL].as_str() == WAS_FILL, "editable, with its button's fill");
     themeedit::edit(state, [BUTTON], FILL, NEW_FILL);
-    let written = toml::parse(fs::read(state.game_root + "/" + GAME_THEME).or(""));
+    let written = toml::read(state.game_root + "/" + GAME_THEME);
     selftest::check(written[BUTTON][FILL].as_str() == NEW_FILL && written[BUTTON][RADIUS].as_int() == 6, "an edit in the window writes the file, keeping the rest");
     selftest::check(assetdoc::get(state, [BUTTON, FILL]).as_str() == NEW_FILL, "and the document shows it");
     selftest::check(state.theme_revision == worn, "and the editor wears nothing new");

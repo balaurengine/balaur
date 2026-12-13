@@ -114,10 +114,10 @@ fn a_script_reads_the_tick_it_runs_in_and_the_rate_the_project_set() {
         r"pub class Probe { node: Node, rate: int, seen: int, steps: int }
 impl Probe {
     pub fn init() {
-        self.rate = engine::tick_hz();
+        self.rate = time::tick_hz();
     }
     pub fn fixed_update(dt: float) {
-        self.seen = engine::tick();
+        self.seen = time::tick();
         self.steps += 1;
     }
 }
@@ -379,12 +379,12 @@ impl Probe {
     }
     pub async fn seconds_wait(k: int) {
         await task::seconds(k as float / 60.0);
-        self.by_seconds[k] = engine::tick();
+        self.by_seconds[k] = time::tick();
         self.woken += 1;
     }
     pub async fn frames_wait(k: int) {
         await task::frames(k);
-        self.by_frames[k] = engine::tick();
+        self.by_frames[k] = time::tick();
         self.woken += 1;
     }
 }
@@ -425,7 +425,7 @@ fn a_script_reads_the_time_zone_a_test_holds_by_its_name() {
         r#"pub class Probe { node: Node, zone: str }
 impl Probe {
     pub fn init() {
-        let zone = engine::time_zone();
+        let zone = time::time_zone();
         self.zone = if zone == nil { "none" } else { zone.unwrap() };
     }
 }
@@ -444,10 +444,10 @@ fn a_script_reads_the_machines_time_zone_at_an_instant() {
         r"pub class Probe { node: Node, summer: int, winter: int, whole: int, now: int }
 impl Probe {
     pub fn init() {
-        self.summer = engine::utc_offset(1784894400.0);
-        self.winter = engine::utc_offset(1768478400.0);
-        self.whole = engine::utc_offset(1784894400);
-        self.now = engine::utc_offset(engine::unix_time());
+        self.summer = time::utc_offset(1784894400.0);
+        self.winter = time::utc_offset(1768478400.0);
+        self.whole = time::utc_offset(1784894400);
+        self.now = time::utc_offset(time::unix_time());
     }
 }
 ",

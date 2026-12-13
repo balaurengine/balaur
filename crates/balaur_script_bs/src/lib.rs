@@ -44,7 +44,7 @@ use std::rc::Rc;
 const GET: &str = "get";
 const SET: &str = "set";
 const COMPONENT_PROPERTY: &str = "component_property";
-const PATCH_COMPONENT: &str = "patch_component";
+type Op = fn(&balaur_core::Engine, &[Value]) -> anyhow::Result<Value>;
 
 fn node_op(name: &str) -> anyhow::Result<&'static balaur_core::node_api::NodeOp> {
     balaur_core::node_api::NODE_OPS
@@ -113,13 +113,15 @@ pub(crate) fn bind(
             }));
         }
         let comp = Value::text(comp);
-        let (op, template) = if dir == GET {
+        let (op, template): (Op, _) = if dir == GET {
             let op = node_op(COMPONENT_PROPERTY).map_err(|e| format!("{e:#}"))?;
-            (op, [Value::Nil, comp, Value::text(prop)])
+            (op.call, [Value::Nil, comp, Value::text(prop)])
         } else {
             let patch = Value::Map(vec![(prop.to_string(), Value::Nil)]);
-            let op = node_op(PATCH_COMPONENT).map_err(|e| format!("{e:#}"))?;
-            (op, [Value::Nil, comp, patch])
+            (
+                balaur_core::node_api::patch_component,
+                [Value::Nil, comp, patch],
+            )
         };
         // The call's arguments, kept between calls so the names are built once.
         let kept = Cell::new(None);
@@ -130,7 +132,7 @@ pub(crate) fn bind(
             if let Value::Map(patch) = &mut call[2] {
                 patch[0].1 = convert::into_neutral(args.take(1));
             }
-            let out = (op.call)(&eng, &call);
+            let out = op(&eng, &call);
             if let Value::Map(patch) = &mut call[2] {
                 patch[0].1 = Value::Nil;
             }

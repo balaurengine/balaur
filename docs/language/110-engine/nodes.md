@@ -94,13 +94,18 @@ Where a component's name is computed, or several keys change at once, pass an `a
 
 ```bs
 pub fn make_solid(node: Node) {
-    node.set_component("body3d", { "kind": physics3d::BODY_DYNAMIC });
-    node.patch_component("body3d", { "mass": 2.0, "gravity_scale": 0.5 });
+    let body = scene::ComponentWrite { node: node, component: "body3d", values: { "kind": physics3d::BODY_DYNAMIC } };
+    scene::set_components([body]);
+    body.values = { "mass": 2.0, "gravity_scale": 0.5 };
+    if !scene::patch_components([body]) {
+        log::warn("the body refused its mass");
+    }
 }
 ```
 
-`set_component` replaces a component, and `patch_component` changes the keys it names.
-`patch_component` answers `false`, and logs why, where the component refuses the value.
+`scene::set_components` gives each node its component whole, and `scene::patch_components` changes
+only the keys each write names. Both take a list, applied in order, and leave a value that is already
+held alone. `patch_components` answers `false`, and logs why, where a component refuses a value.
 
 ## Other scripts
 

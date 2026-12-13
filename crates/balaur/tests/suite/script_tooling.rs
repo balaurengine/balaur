@@ -311,13 +311,14 @@ fn renaming_to_something_that_is_not_an_identifier_is_refused() {
 // complete as the reference rather than sampled.
 #[test]
 fn every_engine_function_hovers() {
-    let keys: Vec<String> = {
+    // An editor-only function hovers in a file of the editor's.
+    let keys: Vec<(String, bool)> = {
         let (_dir, app) = host();
         tools(&app)
             .api()
             .functions
             .iter()
-            .map(|f| f.key.clone())
+            .map(|f| (f.key.clone(), f.editor))
             .collect()
     };
     // A share of the functions on every core, each thread with a host of its
@@ -332,7 +333,8 @@ fn every_engine_function_hovers() {
                     let (_dir, app) = host();
                     let mut checked = 0;
                     let mut missing = Vec::new();
-                    for key in part {
+                    for (key, editor) in part {
+                        let path = if *editor { "editor/ball.bs" } else { PATH };
                         let Some((module, name)) = key.split_once("::") else {
                             continue;
                         };
@@ -341,7 +343,7 @@ fn every_engine_function_hovers() {
                             &format!("        {module}::{name};\n        let node = self.node;"),
                         );
                         let column = 8 + module.len() + 2 + 2;
-                        match tools(&app).hover(PATH, &source, 6, column) {
+                        match tools(&app).hover(path, &source, 6, column) {
                             Some(text) if text.contains(name) => checked += 1,
                             _ => missing.push(key.clone()),
                         }

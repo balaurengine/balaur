@@ -208,13 +208,13 @@ impl Scenario {
     pub fn init() {
         // One end pinned and edges that break at a tenth of their rest length,
         // so the heavy free end tears it and falls onto the ground.
-        self.node.set_component("soft_rope3d", { "a": [0.0, 0.0, 0.0], "b": [0.0, -2.0, 0.0], "particle_count": 12 });
-        self.node.set_component("softbody3d", {
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "soft_rope3d", values: { "a": [0.0, 0.0, 0.0], "b": [0.0, -2.0, 0.0], "particle_count": 12 } }]);
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "softbody3d", values: {
             "kind": physics3d::SOFT_ROPE,
             "pinned_particles": [0],
             "mass": 400.0,
             "soft_material": { "tear_strain": 0.05, "tear_force": 2.0, "edge_hz": 4.0 },
-        });
+        } }]);
     }
     pub fn on_torn(tear: any) { bump("edges", tear["edges"].len()); }
     pub fn on_collision_enter(collision: any) { bump("hit", 1); }
@@ -244,13 +244,13 @@ script = { source = "scripts/scenario.bs" }
         r#"pub class Scenario { node: Node }
 impl Scenario {
     pub fn init() {
-        self.node.set_component("soft_rope3d", { "a": [0.0, 0.0, 0.0], "b": [0.0, -2.0, 0.0], "particle_count": 12 });
-        self.node.set_component("softbody3d", {
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "soft_rope3d", values: { "a": [0.0, 0.0, 0.0], "b": [0.0, -2.0, 0.0], "particle_count": 12 } }]);
+        scene::set_components([scene::ComponentWrite { node: self.node, component: "softbody3d", values: {
             "kind": physics3d::SOFT_ROPE,
             "pinned_particles": [0],
             "mass": 400.0,
             "soft_material": { "tear_strain": 0.05, "tear_force": 2.0, "edge_hz": 4.0 },
-        });
+        } }]);
     }
     pub fn on_torn(tear: any) {
         bump("tears", 1);

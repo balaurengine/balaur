@@ -161,7 +161,7 @@ async fn profile(r: Run, me: str) {
     // and a socket whose token is refused renews it once and opens.
     let stale = kept_session();
     stale["access_token"] = "stale";
-    stale["expires_at"] = (engine::unix_time() as int) + 900;
+    stale["expires_at"] = (time::unix_time() as int) + 900;
     auth::restore(stale);
     let healed = await users::get_current_user();
     note(r, "healed", healed);
@@ -177,7 +177,7 @@ async fn profile(r: Run, me: str) {
     let spoiled = kept_session();
     spoiled["access_token"] = "spoiled";
     spoiled["refresh_token"] = "not-a-refresh-token";
-    spoiled["expires_at"] = (engine::unix_time() as int) + 900;
+    spoiled["expires_at"] = (time::unix_time() as int) + 900;
     auth::restore(spoiled);
     let refused = await task::wait(client::connect(r.node));
     check(r, "socket_refused", same(refused["kind"], "error"));
@@ -655,14 +655,14 @@ async fn kicked(r: Run, me: str) {
 
 /// Whether the socket delivers `kind` within a few seconds.
 async fn heard(r: Run, kind: str) -> bool {
-    let until = engine::unix_time() + HEARD_WAIT;
+    let until = time::unix_time() + HEARD_WAIT;
     loop {
         for seen in r.heard {
             if seen == kind {
                 return true;
             }
         }
-        if engine::unix_time() > until {
+        if time::unix_time() > until {
             let got = "";
             for seen in r.heard {
                 got = got + " " + seen;
@@ -701,8 +701,8 @@ fn limited_login(login: any) -> bool {
 /// Let a rate-limit window pass. Wall-clock seconds: this harness ticks
 /// faster than real time.
 async fn pause() {
-    let until = engine::unix_time() + LIMITED_WAIT;
-    while engine::unix_time() < until {
+    let until = time::unix_time() + LIMITED_WAIT;
+    while time::unix_time() < until {
         await task::frames(1);
     }
 }

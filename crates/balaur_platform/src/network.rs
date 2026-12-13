@@ -9,8 +9,8 @@
 //! run on either). Elsewhere it stays `unknown`. A watcher's word is an arrival under request 0 on the
 //! platform's channel, so it is recorded and a replay hears it again.
 //!
-//! A test names `"device.network": "online"` or `"offline"` in its stand-ins:
-//! the OS's word is then not heard, and `device::stand_in_network` moves it.
+//! `device::set_network` holds the network on or off whatever the OS says
+//! (`balaur_core::network`), and every engine socket obeys the hold.
 
 use balaur_core::Engine;
 use balaur_script::{Effect, Module, Value};
@@ -21,16 +21,14 @@ use crate::{PlatformEvent, PlatformState};
 /// `{ online }`.
 pub const NETWORK_CHANGED: &str = "network_changed";
 
-/// The `kind` of a watcher's arrival, and the call a stand-in names.
+/// The `kind` of a watcher's arrival.
 pub const NETWORK: &str = "network";
 
 pub const ONLINE: &str = "online";
 pub const OFFLINE: &str = "offline";
 pub const UNKNOWN: &str = "unknown";
 
-const STAND_IN_NETWORK: &str = "stand_in_network";
-/// What marks an arrival as a stand-in's, which a test's run hears alone.
-const STAND_IN: &str = "stand_in";
+const SET_NETWORK: &str = "set_network";
 
 /// What a watcher hands the channel when the OS says the network is `online`
 /// or not.
@@ -42,27 +40,12 @@ pub fn arrival(online: bool) -> PlatformEvent {
     }
 }
 
-/// The word `answer` brings, when it is a network arrival this run hears:
-/// with a stand-in named, only the stand-in's.
-pub(crate) fn heard(eng: &Engine, answer: &serde_json::Value) -> Option<bool> {
+/// The word a network arrival brings.
+pub(crate) fn heard(answer: &serde_json::Value) -> Option<bool> {
     if answer.get(crate::KIND).and_then(serde_json::Value::as_str) != Some(NETWORK) {
         return None;
     }
-    let from_stand_in = answer.get(STAND_IN).is_some();
-    if from_stand_in != stand_in_named(eng) {
-        return None;
-    }
     answer.get(ONLINE).and_then(serde_json::Value::as_bool)
-}
-
-fn stand_in_named(eng: &Engine) -> bool {
-    crate::stand_in(eng, crate::device::DEVICE, NETWORK).is_some()
-}
-
-/// What the stand-ins say at boot: `Some` when they name the network.
-pub(crate) fn stand_in_at_boot(eng: &Engine) -> Option<bool> {
-    let named = crate::stand_in(eng, crate::device::DEVICE, NETWORK)??;
-    Some(named.as_str() != Some(OFFLINE))
 }
 
 pub(crate) fn word(online: Option<bool>) -> &'static str {
@@ -89,48 +72,55 @@ pub(crate) fn install(m: &mut Module<Engine>) {
             NETWORK,
             &[],
             "() -> string",
-            "Whether the device has a network, as the OS last said: `online`, `offline`, or `unknown` before it said or where no watcher runs. `network_changed` says each change, with `{ online }`. The OS's word, not the server's: a network can be up and lead nowhere, which a request's `cause` tells.",
+            "Whether the device has a network: `online`, `offline`, or `unknown` before the OS said or where no watcher runs. A hold `set_network` made answers instead of the OS. `network_changed` says each change, with `{ online }`. The OS's word, not the server's: a network can be up and lead nowhere, which a request's `cause` tells.",
         ),
         (
-            STAND_IN_NETWORK,
+            SET_NETWORK,
             &[],
-            "(online: bool)",
-            "Move the network a test's stand-ins named (`\"device.network\"`), as the OS would: `network_changed` follows. Refused in a run whose stand-ins do not name it.",
+            "(state: string?)",
+            "Hold the network `device::NETWORK_ONLINE` or `device::NETWORK_OFFLINE` whatever the OS says, or follow the OS again with nil. Held offline, every engine socket is off: `http::request`, `websocket::connect` and a multiplayer link fail with the `offline` cause, and those open end as a dropped link does. `network()` and `network_changed` follow the hold. For a test, or a game's own offline setting.",
         ),
     ]);
     m.function(NETWORK, |eng: &Engine, ()| {
         Ok(Value::Str(word(online(eng)).into()))
     })
     .effect(Effect::Reads);
-    m.function(STAND_IN_NETWORK, |eng: &Engine, online: bool| {
-        stand_in(eng, online)
+    m.function(SET_NETWORK, |eng: &Engine, state: Option<Value>| {
+        let held = match &state {
+            None | Some(Value::Nil) => None,
+            Some(Value::Str(word)) if word.as_str() == ONLINE => Some(true),
+            Some(Value::Str(word)) if word.as_str() == OFFLINE => Some(false),
+            Some(other) => anyhow::bail!(
+                "set_network takes device::NETWORK_ONLINE, device::NETWORK_OFFLINE or nil, not {other:?}"
+            ),
+        };
+        set(eng, held);
+        Ok(Value::Nil)
     })
     .effect(Effect::Changes);
 }
 
-/// Whether the device has a network, as the OS last said; `None` before it
-/// said, or where no watcher runs.
+/// Whether the device has a network: the hold where there is one, else the
+/// OS's last word; `None` before it said, or where no watcher runs.
 #[must_use]
 pub fn online(eng: &Engine) -> Option<bool> {
+    balaur_core::network::held(eng).or_else(|| os_word(eng))
+}
+
+fn os_word(eng: &Engine) -> Option<bool> {
     eng.try_resource::<PlatformState>()?.borrow().network
 }
 
-/// Move the network a test's stand-ins named, as the OS would.
-///
-/// # Errors
-/// When the run's stand-ins do not name `device.network`.
-pub fn stand_in(eng: &Engine, online: bool) -> anyhow::Result<()> {
-    if !stand_in_named(eng) {
-        anyhow::bail!("device::stand_in_network needs \"device.network\" in the stand-ins");
+/// Hold the network on or off, or follow the OS again with `None`:
+/// `network_changed` says it when what [`online`] answers moves.
+pub fn set(eng: &Engine, held: Option<bool>) {
+    let before = online(eng);
+    if !balaur_core::network::hold(eng, held) {
+        return;
     }
-    let event = PlatformEvent::Answer {
-        request: 0,
-        answer: serde_json::json!({ crate::KIND: NETWORK, ONLINE: online, STAND_IN: true }),
-    };
-    let state = eng.resource::<PlatformState>();
-    state
-        .borrow()
-        .io
-        .start(eng, |report| balaur_core::replay::report(report, event));
-    Ok(())
+    if let Some(now) = online(eng)
+        && before != Some(now)
+    {
+        balaur_core::events::emit(eng, NETWORK_CHANGED, changed_value(now));
+    }
 }

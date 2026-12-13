@@ -458,7 +458,7 @@ pub fn files_restored(state: &mut editor::State) {
         if found.is_valid() && found.has_component(COMPONENT) {
             let table = found.get_component(COMPONENT);
             if file_backed(table) {
-                found.set_component(COMPONENT, table);
+                scene::set_components([scene::ComponentWrite { node: found, component: COMPONENT, values: table }]);
             }
         }
     }

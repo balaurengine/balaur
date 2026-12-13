@@ -296,3 +296,22 @@ pub fn property_at(eng: &Engine, entity: Entity, index: usize, key: &str) -> Opt
         other => other.get(key).cloned(),
     }
 }
+
+impl Given<'_> {
+    /// Whether a value held and one a write hands over are the same, compared
+    /// with nothing built where both are numbers, flags or text.
+    #[must_use]
+    #[allow(clippy::float_cmp, reason = "equal as the built table would compare")]
+    pub fn same_as(self, written: Given<'_>) -> bool {
+        match (self, written) {
+            (Self::Float(held), Given::Float(other)) => held == other,
+            (Self::Int(held), Given::Int(other)) => held == other,
+            (Self::Bool(held), Given::Bool(other)) => held == other,
+            (Self::Numbers(held, count), Given::Numbers(other, given)) => {
+                held[..count] == other[..given]
+            }
+            (Self::Text(held), Given::Text(other)) => held == other,
+            (held, other) => held.matches(&other.to_value()),
+        }
+    }
+}

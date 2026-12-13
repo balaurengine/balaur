@@ -213,7 +213,7 @@ The three holds on the whole simulation. Source: `balaur_core/src/engine.rs`, `f
 
 All three start false and never end. [LIFECYCLE-tools.md](LIFECYCLE-tools.md) has the player and the stop itself.
 
-A hold covers `frozen_root` alone. A node outside it, a tool's own, animates on: its clips, tweens and machines step on a remainder of their own, `AnimationState.held_accumulator`, so the game's stays as the hold left it, and a held player's ended and begun clips are told once it lets go. A script on such a node reads the machine's clock from `engine::unix_time`, which no recording feeds.
+A hold covers `frozen_root` alone. A node outside it, a tool's own, animates on: its clips, tweens and machines step on a remainder of their own, `AnimationState.held_accumulator`, so the game's stays as the hold left it, and a held player's ended and begun clips are told once it lets go. A script on such a node reads the machine's clock from `time::unix_time`, which no recording feeds.
 
 ### Process mode
 

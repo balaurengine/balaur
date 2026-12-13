@@ -71,9 +71,9 @@ pub fn build(node: Node, preset: Preset) {
     for component in preset.components {
         let own = preset.parts[component];
         if own.len() == 0 {
-            node.set_component(component);
+            scene::set_components([scene::ComponentWrite { node: node, component: component, values: {} }]);
         } else {
-            node.set_component(component, own);
+            scene::set_components([scene::ComponentWrite { node: node, component: component, values: own }]);
         }
     }
 }

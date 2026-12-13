@@ -150,7 +150,7 @@ pub fn frame(state: &mut editor::State, host: Node, path: str, pixels: Vec2) {
         grid.widget_image.region = [0.0, 0.0, pixels.x * GRID_CELL, pixels.y * GRID_CELL];
     }
     // Last: nothing above rests on where the frame went.
-    let placed = frame.patch_component(components::WIDGET, { X: (space.width - width) / 2.0 + held.pan.x, Y: (space.height - height) / 2.0 + held.pan.y, layout_fields::WIDTH: width, layout_fields::HEIGHT: height });
+    let placed = scene::patch_components([scene::ComponentWrite { node: frame, component: components::WIDGET, values: { X: (space.width - width) / 2.0 + held.pan.x, Y: (space.height - height) / 2.0 + held.pan.y, layout_fields::WIDTH: width, layout_fields::HEIGHT: height } }]);
     if placed && scale != before {
         signals::inspector(state);
     }
@@ -400,7 +400,7 @@ pub fn marks(state: editor::State, host: Node, marks: [Mark]) {
             label.widget.text = one.label;
         }
         // Last: the label does not rest on the box's place.
-        if !drawn.patch_component(components::WIDGET, patch) {
+        if !scene::patch_components([scene::ComponentWrite { node: drawn, component: components::WIDGET, values: patch }]) {
             continue;
         }
     }

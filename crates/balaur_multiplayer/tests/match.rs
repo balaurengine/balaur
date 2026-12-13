@@ -18,8 +18,14 @@ script = { source = "scripts/lobby.bs" }
 "#;
 
 const LOBBY_SCRIPT: &str = r#"
-pub class Lobby { node: Node }
+pub class Lobby { node: Node, pub bots: [int] }
 impl Lobby {
+    pub fn add_bots(count: int) {
+        for _ in 0..count {
+            self.bots.push(multiplayer::add_bot("bot").or(-1));
+        }
+    }
+
     pub fn host_match(transport: str) {
         multiplayer::host(multiplayer::HostOptions { transport: transport, name: "host" });
     }
@@ -518,4 +524,27 @@ fn a_machine_in_a_lobby_keeps_a_sleeping_loop_awake_until_it_leaves() {
     call(&app, "leave_lobby", &[]);
     assert_eq!(state(&app).borrow().state(), State::Idle);
     assert!(!pends(), "left, it is idle again");
+}
+
+#[test]
+fn a_host_seats_a_bot_in_the_next_free_slot_until_the_lobby_is_full() {
+    let dir = project();
+    let app = boot(&dir);
+    call(&app, "host_match", &[Value::Str("websocket".into())]);
+    call(&app, "add_bots", &[Value::Int(2)]);
+    let lobby = {
+        let world = app.engine.world();
+        balaur_core::ids::find(&world, app.engine.root(), "n_lobby").unwrap()
+    };
+    let bots = app
+        .engine
+        .script_host()
+        .unwrap()
+        .script_field(balaur::node_id_of(lobby), "bots");
+    assert_eq!(
+        bots,
+        Some(Value::List(vec![Value::Int(1), Value::Int(-1)])),
+        "slot 1 for the first, none past the two players"
+    );
+    call(&app, "leave_lobby", &[]);
 }

@@ -19,12 +19,12 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`assets`](#assets) | 10 | 0 |
 | [`audio`](#audio) | 17 | 1 |
 | [`browser`](#browser) | 6 | 0 |
-| [`component`](#component) | 0 | 117 |
+| [`component`](#component) | 0 | 116 |
 | [`debugger`](#debugger) | 9 | 4 |
 | [`dependency`](#dependency) | 6 | 0 |
 | [`device`](#device) | 8 | 16 |
-| [`encoding`](#encoding) | 3 | 0 |
-| [`engine`](#engine) | 38 | 0 |
+| [`encoding`](#encoding) | 5 | 0 |
+| [`engine`](#engine) | 29 | 0 |
 | [`event_map`](#event_map) | 1 | 0 |
 | [`events`](#events) | 5 | 0 |
 | [`export`](#export) | 5 | 0 |
@@ -38,13 +38,13 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`image`](#image) | 2 | 3 |
 | [`import`](#import) | 6 | 0 |
 | [`input`](#input) | 51 | 188 |
-| [`json`](#json) | 5 | 0 |
+| [`json`](#json) | 9 | 0 |
 | [`log`](#log) | 7 | 0 |
 | [`math`](#math) | 24 | 3 |
 | [`multimesh2d`](#multimesh2d) | 0 | 0 |
 | [`multimesh3d`](#multimesh3d) | 0 | 0 |
 | [`multiplayer`](#multiplayer) | 14 | 18 |
-| [`node`](#node) | 54 | 0 |
+| [`node`](#node) | 52 | 4 |
 | [`physics`](#physics) | 12 | 0 |
 | [`physics2d`](#physics2d) | 13 | 106 |
 | [`physics3d`](#physics3d) | 13 | 113 |
@@ -52,25 +52,26 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`platform`](#platform) | 24 | 46 |
 | [`project`](#project) | 15 | 0 |
 | [`quat`](#quat) | 8 | 0 |
-| [`random`](#random) | 6 | 0 |
+| [`random`](#random) | 8 | 0 |
 | [`regex`](#regex) | 8 | 0 |
 | [`release`](#release) | 4 | 0 |
 | [`render`](#render) | 42 | 41 |
 | [`replay`](#replay) | 16 | 4 |
 | [`rollback`](#rollback) | 2 | 0 |
-| [`scene`](#scene) | 29 | 0 |
+| [`scene`](#scene) | 35 | 0 |
 | [`script`](#script) | 13 | 0 |
 | [`secrets`](#secrets) | 4 | 6 |
-| [`settings`](#settings) | 10 | 0 |
+| [`settings`](#settings) | 11 | 0 |
 | [`skeleton`](#skeleton) | 1 | 0 |
 | [`steam`](#steam) | 3 | 2440 |
 | [`strings`](#strings) | 6 | 0 |
 | [`task`](#task) | 4 | 0 |
-| [`toml`](#toml) | 6 | 0 |
+| [`time`](#time) | 9 | 0 |
+| [`toml`](#toml) | 12 | 0 |
 | [`types`](#types) | 0 | 8 |
-| [`ui`](#ui) | 45 | 67 |
-| [`websocket`](#websocket) | 6 | 17 |
-| [`window`](#window) | 12 | 3 |
+| [`ui`](#ui) | 43 | 67 |
+| [`websocket`](#websocket) | 7 | 17 |
+| [`window`](#window) | 12 | 7 |
 
 ## `Vec2`
 
@@ -218,7 +219,7 @@ The page a browser build runs in; off the web every query answers nil. A parent-
 
 ## `component`
 
-**Constants** (117):
+**Constants** (116):
 
 | Name | Value |
 | --- | --- |
@@ -247,7 +248,7 @@ The page a browser build runs in; off the web every query answers nil. A parent-
 | `SPRING_JOINT3D` | `"spring_joint3d"` |
 | `GENERIC_JOINT3D` | `"generic_joint3d"` |
 
-…and 93 more.
+…and 92 more.
 
 ## `debugger`
 
@@ -302,8 +303,8 @@ What a phone lends a game beyond the store: its motor, the share sheet, the phot
 | `pick_photo` | `() -> int` | external |
 | `power` | `() -> device::Power` | reads |
 | `request_review` | `() -> int` | external |
+| `set_network` | `(str?)` | changes |
 | `share` | `(device::ShareOptions) -> int` | external |
-| `stand_in_network` | `(bool)` | changes |
 | `vibrate` | `(float)` | external |
 
 **Constants** (16):
@@ -329,17 +330,19 @@ What a phone lends a game beyond the store: its motor, the share sheet, the phot
 
 ## `encoding`
 
-Bytes to base64 text and back, and UTF-8 bytes back to text.
+Bytes to base64 text and back, UTF-8 bytes back to text, and text to a URL's percent-encoding and back.
 
 | Function | Signature | Effect |
 | --- | --- | --- |
 | `base64` | `([int]) -> str` | script |
 | `from_base64` | `(str) -> [int]` | script |
+| `from_url` | `(str) -> str?` | script |
 | `from_utf8` | `([int]) -> str?` | script |
+| `url` | `(str) -> str` | script |
 
 ## `engine`
 
-The running app: its clock, command-line `args`, `user_data_dir`, loaded `plugins` and `quit`.
+The running app: command-line `args`, `user_data_directory`, loaded `plugins` and `quit`. The clock is `time`'s.
 
 | Function | Signature | Effect |
 | --- | --- | --- |
@@ -347,7 +350,6 @@ The running app: its clock, command-line `args`, `user_data_dir`, loaded `plugin
 | `boot_phases` | `() -> [engine::BootPhase]` | reads |
 | `build` | `() -> engine::Build` | reads |
 | `dark_mode` | `() -> bool` | reads |
-| `delta` | `() -> float` | reads |
 | `device` | `() -> engine::Device` | reads |
 | `device_id` | `() -> str` | reads |
 | `environment` | `(str) -> str?` | reads |
@@ -368,19 +370,13 @@ The running app: its clock, command-line `args`, `user_data_dir`, loaded `plugin
 | `set_content_root` | `(str)` | external |
 | `set_paused` | `(bool)` | external |
 | `set_script_profiling` | `(bool)` | external |
-| `set_time_scale` | `(float)` | external |
 | `target` | `() -> engine::Target` | reads |
-| `tick` | `() -> int` | reads |
-| `tick_hz` | `() -> int` | reads |
-| `time` | `() -> float` | reads |
-| `time_scale` | `() -> float` | reads |
-| `time_zone` | `() -> str?` | reads |
 | `timings` | `() -> engine::Timings?` | reads |
-| `unix_time` | `() -> float` | reads |
 | `user_data_directory` | `() -> str` | reads |
 | `user_data_directory_of` | `(str) -> str` | reads |
-| `utc_offset` | `(float) -> int` | reads |
 | `watch` | `(str, [str]) -> bool` | external |
+
+`reload_scripts`, `set_content_root`, `user_data_directory_of`, `watch` are the editor's, called only from a script of the editor, or one under a game's or an addon's `editor/` folder. A game's runtime does not have them, and `balaur check` refuses a call from any other file.
 
 ## `event_map`
 
@@ -516,7 +512,7 @@ SHA-256 content hashes of files and strings.
 
 ## `http`
 
-HTTP requests off the frame: `method`, `headers`, `body` or `body_bytes`, `timeout_seconds` and `save_to` options. `task::wait` on the id answers a map whose `kind` is `response`, with `status`, `headers` and `body`, or `error`, with its text and a `cause` (a `CAUSE_*` constant: `offline`, `dns`, `refused`, `connect_timeout`, `timeout`, `tls`, `reset` or `other`); a `save_to` download reports as the `http_progress` event with `kind` `progress`, and a body over 256 KB going out with `kind` `upload`, natively; a browser's fetch does not report one. Each kind is an `EVENT_*` constant.
+HTTP requests off the frame: `method`, `headers`, `body` or `body_bytes`, `timeout_seconds` and `save_to` options. `task::wait` on the id answers a map whose `kind` is `response`, with `status`, `headers` and `body`, or `json` in place of `body` where the request asked `parse_json`, nil for a body that is not JSON; or `error`, with its text and a `cause` (a `CAUSE_*` constant: `offline`, `dns`, `refused`, `connect_timeout`, `timeout`, `tls`, `reset` or `other`); a `save_to` download reports as the `http_progress` event with `kind` `progress`, and a body over 256 KB going out with `kind` `upload`, natively; a browser's fetch does not report one. Each kind is an `EVENT_*` constant.
 
 | Function | Signature | Effect |
 | --- | --- | --- |
@@ -674,6 +670,10 @@ JSON text to and from script values. Its `null` keeps nil through a round trip.
 | `parse` | `(str) -> any` | reads |
 | `parse_async` | `(str) -> int` | external |
 | `parse_checked` | `(str) -> json::ParseResult` | reads |
+| `read` | `(str) -> any` | reads |
+| `read_async` | `(str) -> int` | external |
+| `write` | `(str, any, fs::WriteOptions?)` | external |
+| `write_async` | `(str, any, fs::WriteOptions?) -> int` | external |
 
 ## `log`
 
@@ -817,7 +817,6 @@ What every node has: name, path, transform, children, components and script. Eac
 | `overlay` | `(Node) -> Color` | reads, needs a live node |
 | `overrides` | `(Node) -> any` | reads |
 | `parent` | `(Node) -> Node` | reads |
-| `patch_component` | `(Node, str, any) -> bool` | changes, needs a live node |
 | `path` | `(Node) -> str` | reads |
 | `process` | `(Node) -> str` | reads |
 | `queue_free` | `(Node)` | changes |
@@ -827,7 +826,6 @@ What every node has: name, path, transform, children, components and script. Eac
 | `script_field` | `(Node, str) -> any` | reads |
 | `script_path` | `(Node) -> str` | reads |
 | `script_props` | `(Node) -> any` | reads |
-| `set_component` | `(Node, str, any)` | changes, needs a live node |
 | `set_name` | `(Node, str)` | changes, needs a live node |
 | `set_overlay` | `(Node, Color)` | draws, needs a live node |
 | `set_parent` | `(Node, Node)` | changes, needs a live node |
@@ -846,6 +844,15 @@ What every node has: name, path, transform, children, components and script. Eac
 | `z_index` | `(Node) -> int` | reads, needs a live node |
 
 Called on a node's component: `states`, `transform`. See [components](components.md).
+
+**Constants** (4):
+
+| Name | Value |
+| --- | --- |
+| `PROCESS_ALWAYS` | `"always"` |
+| `PROCESS_DISABLED` | `"disabled"` |
+| `PROCESS_INHERIT` | `"inherit"` |
+| `PROCESS_PAUSABLE` | `"pausable"` |
 
 ## `physics`
 
@@ -1092,9 +1099,11 @@ The engine's one deterministic PCG32 stream: the same seed draws the same number
 | `at` | `(int, int) -> float` | script |
 | `float` | `() -> float` | external |
 | `int` | `(int, int) -> int` | external |
+| `order` | `(int) -> [int]` | script |
 | `range` | `(float, float) -> float` | external |
 | `seed` | `(int)` | external |
 | `uuid` | `() -> str` | script |
+| `weighted` | `([float]) -> int` | script |
 
 ## `regex`
 
@@ -1263,19 +1272,25 @@ The node tree: its root, lookup by path and instancing, plus the component vocab
 | `component_types` | `() -> [str]` | reads |
 | `current` | `(Node?) -> Node` | reads |
 | `instantiate` | `(any, Node?, scene::InstantiateOptions?)` | calls |
-| `instantiate_async` | `(str, Node?, scene::InstantiateOptions?) -> int` | external |
+| `instantiate_file` | `(str, Node?, scene::InstantiateOptions?)` | calls |
+| `instantiate_file_async` | `(str, Node?, scene::InstantiateOptions?) -> int` | external |
+| `instantiate_text` | `(str, Node?, scene::InstantiateOptions?)` | calls |
+| `instantiate_text_async` | `(str, Node?, scene::InstantiateOptions?) -> int` | external |
 | `keep_changes` | `(Node?)` | external |
 | `node_by_id` | `(str, Node?) -> Node` | reads |
 | `node_count` | `() -> int` | reads |
+| `patch_components` | `([scene::ComponentWrite]) -> bool` | changes |
 | `preload` | `(str)` | external |
 | `preloaded` | `(str) -> bool` | reads |
 | `repeat` | `(Node, [scene::RepeatItem]) -> [Node]` | calls |
 | `repeat_async` | `(Node, [scene::RepeatItem]) -> int` | external |
 | `root` | `() -> Node` | reads, returns a live node |
+| `set_components` | `([scene::ComponentWrite])` | changes |
 | `set_variable` | `(str, any)` | external |
 | `switch` | `(str, scene::SwitchOptions?)` | calls |
 | `tagged` | `(str) -> [Node]` | reads |
 | `take_changes` | `() -> [scene::Change]` | external |
+| `to_table` | `(Node, scene::ToTomlOptions?) -> any` | reads |
 | `to_toml` | `(Node, scene::ToTomlOptions?) -> str` | reads |
 | `unload` | `(str)` | external |
 | `variable` | `(str) -> any` | reads |
@@ -1339,10 +1354,11 @@ Every setting the engine, its plugins and the game declare, by path: `physics/so
 | `define` | `(str, any)` | external |
 | `get` | `(str) -> any` | reads |
 | `known_tags` | `() -> [str]` | reads |
-| `merge_toml` | `(str)` | external |
+| `load` | `(str) -> bool` | external |
+| `merge` | `(any)` | external |
 | `overrides` | `(str) -> [str]` | reads |
+| `save` | `(str, str)` | external |
 | `set` | `(str, any)` | external |
-| `to_toml` | `(str, str) -> str` | reads |
 
 ## `skeleton`
 
@@ -1417,6 +1433,22 @@ Waiting inside an async method: `init` and event handlers may await; `update` is
 | `wait` | `(int) -> any` | external |
 | `within` | `(float, int) -> any` | external |
 
+## `time`
+
+The clock: the game's own seconds and frames, how fast they run, and the wall clock with the player's time zone.
+
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `delta` | `() -> float` | reads |
+| `elapsed` | `() -> float` | reads |
+| `scale` | `() -> float` | reads |
+| `set_scale` | `(float)` | external |
+| `tick` | `() -> int` | reads |
+| `tick_hz` | `() -> int` | reads |
+| `time_zone` | `() -> str?` | reads |
+| `unix_time` | `() -> float` | reads |
+| `utc_offset` | `(float) -> int` | reads |
+
 ## `toml`
 
 TOML text to and from script tables, the format of scene files, asset definitions and component properties.
@@ -1429,6 +1461,12 @@ TOML text to and from script tables, the format of scene files, asset definition
 | `parse_async` | `(str) -> int` | external |
 | `patch` | `(str, any) -> str` | reads |
 | `patch_async` | `(str, any) -> int` | external |
+| `patch_file` | `(str, any)` | external |
+| `patch_file_async` | `(str, any) -> int` | external |
+| `read` | `(str) -> any` | reads |
+| `read_async` | `(str) -> int` | external |
+| `write` | `(str, any, fs::WriteOptions?)` | external |
+| `write_async` | `(str, any, fs::WriteOptions?) -> int` | external |
 
 ## `types`
 
@@ -1480,13 +1518,11 @@ What a script asks of the UI and tells it: where a `widget` node drew, focus, th
 | `picture_async` | `([int], ui::PictureOptions?) -> int` | external |
 | `pixels_per_design` | `() -> float` | reads |
 | `request_repaint` | `(ui::RepaintOptions?)` | draws |
-| `row_of` | `(Node, int) -> Node` | reads |
 | `save_pasted_image` | `(str) -> bool` | external |
 | `scale` | `() -> float` | reads |
 | `set_clipboard` | `(str)` | external |
 | `set_focus` | `(Node)` | draws |
 | `set_load_progress` | `(float, str?)` | external |
-| `set_rows` | `(Node, [any]) -> bool` | changes |
 | `set_scale` | `(float)` | draws |
 | `set_theme` | `(any)` | draws |
 | `tab_rect` | `(Node) -> ui::Rect?` | reads |
@@ -1540,6 +1576,7 @@ A long-lived socket for text or binary frames. Events reach the node's `on_webso
 | `connect` | `(Node?, str, websocket::ConnectOptions?) -> int` | external |
 | `in_flight` | `() -> int` | reads |
 | `send_bytes` | `(int, [int]) -> bool` | external |
+| `send_json` | `(int, any) -> bool` | external |
 | `send_text` | `(int, str) -> bool` | external |
 | `state` | `(int) -> str` | reads |
 
@@ -1584,10 +1621,14 @@ The OS window and the display under it: mode, cursor, app icon, keep-awake, the 
 | `set_window_mode` | `(str)` | external |
 | `titlebar` | `() -> window::Titlebar` | reads |
 
-**Constants** (3):
+**Constants** (7):
 
 | Name | Value |
 | --- | --- |
+| `MODE_EXCLUSIVE` | `"exclusive"` |
+| `MODE_FULLSCREEN` | `"fullscreen"` |
+| `MODE_MAXIMIZED` | `"maximized"` |
+| `MODE_WINDOWED` | `"windowed"` |
 | `STATUS_BAR_AUTO` | `"auto"` |
 | `STATUS_BAR_DARK` | `"dark"` |
 | `STATUS_BAR_LIGHT` | `"light"` |

@@ -10,6 +10,7 @@ mod change_ticks;
 mod classes;
 mod commands;
 mod components;
+mod data_files;
 mod declared_events;
 mod dependencies;
 mod derive;
