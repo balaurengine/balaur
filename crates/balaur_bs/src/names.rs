@@ -78,8 +78,9 @@ pub struct Names {
     /// Each method of the class the file is named for, and where it is
     /// declared: what the engine may call on a node running the file.
     pub methods: Vec<(String, Pos)>,
-    /// The `async` ones among `methods`: a call starts one and does not wait.
-    pub async_methods: Vec<String>,
+    /// The `pub` ones among `methods` that are not `async`: those a call by
+    /// name reaches and a typed call can stand in for.
+    pub typed_callable: Vec<String>,
     /// Every function and method the file calls, or hands on as a value, by
     /// the name written.
     pub called: Vec<String>,
@@ -137,10 +138,10 @@ pub fn names(src: &str, options: &Options) -> Result<Names, Error> {
             // copy: the names outlive the program.
             .map(|f| (f.name.clone(), f.pos))
             .collect(),
-        async_methods: prog
+        typed_callable: prog
             .fns
             .iter()
-            .filter(|f| f.is_async && f.owner.as_deref() == Some(class.as_str()))
+            .filter(|f| f.public && !f.is_async && f.owner.as_deref() == Some(class.as_str()))
             // copy: the names outlive the program.
             .map(|f| f.name.clone())
             .collect(),

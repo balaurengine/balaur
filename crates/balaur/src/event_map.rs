@@ -55,12 +55,13 @@ pub mod rule {
         STATE_UNREACHED = "machine-state-unreached",
     }
 
-    /// An `expect-lint` naming a rule neither the map nor a script lint has.
-    pub const EXPECTS_NOTHING: &str = "unfulfilled-lint-expectation";
+    /// An `expect-lint` naming a rule neither the map nor a script lint has,
+    /// or one of the map's with no reason.
+    pub const EXPECTS_NOTHING: &str = balaur_script_bs::STALE_EXPECTATION;
 }
 
 /// Where a finding is silenced: the line above it, `// expect-lint <rule> why`.
-const EXPECT: &str = "// expect-lint ";
+const EXPECT: &str = balaur_script_bs::EXPECT_LINT;
 const LISTEN: &str = "listen";
 const NEXT: &str = "next";
 const INIT: &str = "init";
@@ -364,13 +365,23 @@ impl Read {
         }
     }
 
-    /// The script a row reaches: the node `target` leads to, or its own node.
+    /// The script of the node `target` leads to from `node`, or of `node`
+    /// itself: the node's own, or the root's of the scene it places.
     fn script_at(&self, scene: usize, node: usize, target: &str) -> Option<&String> {
         let facts = &self.scenes[scene];
         let Leads::Node(at) = facts.leads(node, target) else {
             return None;
         };
-        facts.nodes[at].script.as_ref()
+        let reached = &facts.nodes[at];
+        reached.script.as_ref().or_else(|| {
+            let placed = reached.instance.as_ref()?;
+            let inner = self.scenes.iter().find(|scene| scene.file == *placed)?;
+            let root = inner
+                .nodes
+                .iter()
+                .find(|n| n.parent.is_none() && !n.inside)?;
+            root.script.as_ref()
+        })
     }
 
     /// Whether `text` could be a string some script builds around values.
@@ -718,7 +729,8 @@ fn findings(read: &Read, map: &EventMap) -> Vec<Finding> {
     found
 }
 
-/// An `expect-lint` whose rule is neither the map's nor a script lint's.
+/// An `expect-lint` whose rule is neither the map's nor a script lint's, or
+/// one of the map's with no reason; a script lint's is the trap lint's to judge.
 fn unknown_expectations(read: &Read, found: &mut Vec<Finding>) {
     for rel in read.names.keys().filter(|rel| !library(rel)) {
         let lines = read.sources.get(rel).into_iter().flat_map(|s| s.lines());
@@ -726,16 +738,19 @@ fn unknown_expectations(read: &Read, found: &mut Vec<Finding>) {
             let Some(rest) = text.trim_start().strip_prefix(EXPECT) else {
                 continue;
             };
-            let named = rest.split_whitespace().next().unwrap_or_default();
-            if !rule::ALL.contains(&named) && !balaur_script_bs::SCRIPT_LINT_RULES.contains(&named)
-            {
-                found.push(warning(
-                    rel,
-                    at + 1,
-                    1,
-                    rule::EXPECTS_NOTHING,
-                    format!("no lint rule is named `{named}`"),
-                ));
+            let (named, reason) = rest.split_once(char::is_whitespace).unwrap_or((rest, ""));
+            let problem = if rule::ALL.contains(&named) {
+                reason
+                    .trim()
+                    .is_empty()
+                    .then(|| format!("expected a reason after `{named}`"))
+            } else if balaur_script_bs::SCRIPT_LINT_RULES.contains(&named) {
+                None
+            } else {
+                Some(format!("no lint rule is named `{named}`"))
+            };
+            if let Some(problem) = problem {
+                found.push(warning(rel, at + 1, 1, rule::EXPECTS_NOTHING, problem));
             }
         }
     }

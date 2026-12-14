@@ -1,10 +1,10 @@
-//! What a plugin fills its dock with. A plugin cannot `use` the editor's
-//! modules, so each command is an Editor method it calls by name: `kit_rows`,
-//! `kit_field` and the rest in editor.bs.
+//! What a plugin fills its dock with: `kit_rows`, `kit_field` and the rest
+//! in editor.bs. A plugin under `plugins/` reads the Editor as its class; one a
+//! game's addon carries is another project's, and calls them by name.
 
 // A command answers a row, and the form kit writes it onto the dock's subtree. A control
 // with `on_click: "method"`, `target: node` gets a binding row calling `method(value, control)`
-// on that node; a plugin reads the control's `data` with `control.call("data")`.
+// on that node, which reads what it was written with as `control.data()`.
 
 use editor;
 use fold;

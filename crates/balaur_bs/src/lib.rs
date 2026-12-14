@@ -36,8 +36,8 @@ pub use modules::{EditorFiles, Find, Modules, Parsed};
 pub use names::{Event, NamedCall, Names, Pass, events, names};
 use rustc_hash::FxHashMap;
 pub use trap_lint::{
-    PLAIN_NODE_PATH, SCRIPT_LINT_RULES, ScriptLint, node_path_steps, plain_node_path_message,
-    plain_step,
+    EXPECT_LINT, PLAIN_NODE_PATH, SCRIPT_LINT_RULES, STALE_EXPECTATION, ScriptLint,
+    node_path_steps, plain_node_path_message, plain_step,
 };
 pub use unused::{Exports, exports, unused_exports};
 

@@ -32,12 +32,13 @@ fn scope_of(world: &World, from: Entity) -> Option<Entity> {
 }
 
 /// The node a bare `%` names from `from`: the root of the scene that holds
-/// it, which for a placed scene's root is the scene that placed it. The
-/// tree's top holds itself.
+/// it, which for a placed scene's root is the scene that placed it, while
+/// `from` is still under it. The tree's top holds itself.
 pub(super) fn holder_of(world: &World, from: Entity) -> Option<Entity> {
-    match world.get::<&Owner>(from) {
-        Ok(owner) => Some(owner.0),
-        Err(_) => world.get::<&UniqueNames>(from).is_ok().then_some(from),
+    let owner = world.get::<&Owner>(from).ok().map(|owner| owner.0);
+    match owner {
+        Some(root) => is_within(world, from, root).then_some(root),
+        None => world.get::<&UniqueNames>(from).is_ok().then_some(from),
     }
 }
 

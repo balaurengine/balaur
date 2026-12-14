@@ -17,10 +17,10 @@ use words::hooks;
 use words::inspector_fields;
 use words::layout_fields;
 use words::roles;
+use words::binding_fields;
 use words::tabs;
 
 const ADD_VARIABLE: str = "add_variable";
-const CALL: str = "call";
 const EMIT: str = "emit";
 const FALSE: str = "false";
 const FREE: str = "free";
@@ -45,11 +45,7 @@ const SET_STATE: str = "set_state";
 const SET_VARIABLE: str = "set_variable";
 const SWITCH: str = "switch";
 const TRUE: str = "true";
-const ACTION: str = "action";
-const EVENT: str = "event";
 const FROM: str = "from";
-const TARGET: str = "target";
-const VALUE: str = "value";
 const WHEN: str = "when";
 
 pub class EventsState {
@@ -67,17 +63,16 @@ pub fn state() -> EventsState {
 /// `rows`; both are the same list.
 pub fn rows(state: editor::State) -> any {
     let found = model::selected_node(state);
-    let held = if found.is_valid() { found.authored(COMPONENT) } else { nil };
+    let held = if found.is_valid() { found.authored(component::BINDINGS) } else { nil };
     if held.kind() == types::KIND_MAP { util::list_or_empty(held[fields::ROWS]) } else { util::list_or_empty(held) }
 }
 
 /// The component a node's bindings are.
-const COMPONENT: str = "bindings";
 
 /// The method `node`'s rows call when it is clicked, empty where none does.
 pub fn click_method(node: Node) -> str {
     for row in rows_on(node) {
-        if event_of(row) == DEFAULT_EVENT && action_of(row) == CALL {
+        if event_of(row) == DEFAULT_EVENT && action_of(row) == binding_fields::CALL {
             return as_text(row[fields::VALUE]);
         }
     }
@@ -95,7 +90,7 @@ pub fn sets_a_state(node: Node) -> bool {
 }
 
 fn rows_on(node: Node) -> [any] {
-    util::list_or_empty(util::map_or_empty(node.get_component(COMPONENT))[fields::ROWS])
+    util::list_or_empty(util::map_or_empty(node.get_component(component::BINDINGS))[fields::ROWS])
 }
 
 fn write(state: &mut editor::State, rows: any, label: str) {
@@ -107,11 +102,11 @@ fn write(state: &mut editor::State, rows: any, label: str) {
     if !found.is_valid() {
         log::warn("events: the selected node went before its bindings were written");
     } else if rows.len() == 0 {
-        if found.has_component(COMPONENT) {
-            found.remove_component(COMPONENT);
+        if found.has_component(component::BINDINGS) {
+            found.remove_component(component::BINDINGS);
         }
     } else {
-        scene::set_components([scene::ComponentWrite { node: found, component: COMPONENT, values: { fields::ROWS: rows } }]);
+        scene::set_components([scene::ComponentWrite { node: found, component: component::BINDINGS, values: { fields::ROWS: rows } }]);
     }
     history::commit(state);
 }
@@ -129,7 +124,7 @@ const HOOK_PREFIX: str = "on_";
 
 pub fn add_row(state: &mut editor::State) {
     let rows = editable(state);
-    rows.push({ EVENT: DEFAULT_EVENT, ACTION: SET_STATE, inspector_fields::TARGET: "", fields::VALUE: "" });
+    rows.push({ binding_fields::EVENT: DEFAULT_EVENT, binding_fields::ACTION: SET_STATE, inspector_fields::TARGET: "", fields::VALUE: "" });
     write(state, rows, "add binding");
 }
 
@@ -214,13 +209,13 @@ fn row_spec(state: editor::State, at: int, row: any) -> form::Row {
     // The fields share the row alike, so a column lines up down the rows.
     let controls: [ui::Control] = [
         ui::Control { kind: ui::WIDGET_LABEL, role: roles::TEXT_CAPTION, text: "{at + 1}" },
-        form::row_dropdown(at, EVENT, event, offered(state), on_field_set),
+        form::row_dropdown(at, binding_fields::EVENT, event, offered(state), on_field_set),
         form::row_text_field(at, WHEN, row[fields::WHEN].as_str(), "always", on_field_set),
         ui::Control { kind: ui::WIDGET_LABEL, role: roles::TEXT_CAPTION, text: "→" },
-        form::row_dropdown(at, ACTION, action, scene::binding_actions(), on_field_set),
+        form::row_dropdown(at, binding_fields::ACTION, action, scene::binding_actions(), on_field_set),
     ];
     if targets_a_variable(action) {
-        controls.push(form::row_dropdown(at, TARGET, if target == "" { "—" } else { target }, variable_names(state), on_field_set));
+        controls.push(form::row_dropdown(at, binding_fields::TARGET, if target == "" { "—" } else { target }, variable_names(state), on_field_set));
     } else {
         controls.push(ui::Control {
             kind: ui::WIDGET_DROPDOWN,
@@ -229,11 +224,11 @@ fn row_spec(state: editor::State, at: int, row: any) -> form::Row {
             text: if target == "" { "(this node)" } else { target },
             options: target_paths(state),
             on_change: "handle", target: form::editor(),
-            data: { fields::FN: on_path_picked, layout_fields::AT: at, fields::KEY: TARGET },
+            data: { fields::FN: on_path_picked, layout_fields::AT: at, fields::KEY: binding_fields::TARGET },
         });
     }
-    controls.push(form::row_text_field(at, VALUE, as_text(row[fields::VALUE]), VALUE, on_field_set));
-    if event.starts_with(EMITTED) {
+    controls.push(form::row_text_field(at, binding_fields::VALUE, as_text(row[fields::VALUE]), binding_fields::VALUE, on_field_set));
+    if event.starts_with(binding_fields::EMITTED) {
         controls.push(from_pick(state, at, row[FROM].as_str()));
     }
     controls.push(ui::Control {
@@ -280,15 +275,13 @@ fn on_remove_clicked(state: &mut editor::State, data: any, _value: any) {
 }
 
 fn event_of(row: any) -> str {
-    if row[EVENT] == nil { DEFAULT_EVENT } else { row[EVENT].as_str() }
+    if row[binding_fields::EVENT] == nil { DEFAULT_EVENT } else { row[binding_fields::EVENT].as_str() }
 }
 
 fn action_of(row: any) -> str {
-    if row[ACTION] == nil { SET_STATE } else { row[ACTION].as_str() }
+    if row[binding_fields::ACTION] == nil { SET_STATE } else { row[binding_fields::ACTION].as_str() }
 }
 
-// The prefix an event row carries for what its own node emits by name.
-pub const EMITTED: str = "emitted:";
 // A row's `from` for an event sent by any node, or by none.
 const ANYONE: str = "*";
 
@@ -316,8 +309,8 @@ pub fn script_of(class_name: str, rows: any) -> str {
     let listens: [str] = [];
     for row in rows {
         let event = event_of(row);
-        let own = event.starts_with(EMITTED);
-        let name = if own { event.slice(EMITTED.len(), event.len()) } else { event };
+        let own = event.starts_with(binding_fields::EMITTED);
+        let name = if own { event.slice(binding_fields::EMITTED.len(), event.len()) } else { event };
         if own && !util::contains(heard, name) {
             heard.push(name);
         }
@@ -472,7 +465,7 @@ fn as_call(row: any, handed: [str]) -> str {
         "engine::open_url(\"{value}\");"
     } else if action == EMIT {
         "{node}.emit(\"{value}\", nil);"
-    } else if action == CALL {
+    } else if action == binding_fields::CALL {
         "{node}.call(\"{value}\", {util::join(handed, ", ")});"
     } else if action == components::VISIBLE {
         "{node}.set_visible({literal(value)});"

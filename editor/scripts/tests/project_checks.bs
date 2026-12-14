@@ -25,6 +25,7 @@ use shipped;
 use util;
 use versions;
 use window;
+use words::binding_fields;
 use words::dock_fields;
 use words::project_fields;
 use words::tabs;
@@ -919,13 +920,13 @@ pub fn eventviews(state: &mut editor::State) {
     selftest::check(!written.contains("self.get_node") && !written.contains("self.queue_free"), "a row's call goes through the node, not the script's own fields");
     let problems = scene_checks::errors_in(written);
     selftest::check(problems.len() == 0, "and the script it writes compiles: {problems}");
-    let own = events::script_of("DoorEvents", [{ "event": events::EMITTED + "died", "action": "free" }]);
+    let own = events::script_of("DoorEvents", [{ "event": binding_fields::EMITTED + "died", "action": "free" }]);
     selftest::check(own.contains("pub fn on_died(payload: any, source: Node)") && own.contains("events::listen(self.node, \"died\", self.node)"), "a row on the node's own event hears it by subscribing: {own}");
     let own_problems = scene_checks::errors_in(own);
     selftest::check(own_problems.len() == 0, "and compiles: {own_problems}");
     let heard = events::script_of("BellEvents", [
-        { "event": events::EMITTED + "rang", "action": "call", "from": "*" },
-        { "event": events::EMITTED + "hit", "action": "free", "from": "../Enemy" },
+        { "event": binding_fields::EMITTED + "rang", "action": "call", "from": "*" },
+        { "event": binding_fields::EMITTED + "hit", "action": "free", "from": "../Enemy" },
     ]);
     selftest::check(heard.contains("events::listen(self.node, \"rang\");"), "a row from anyone listens from anyone: {heard}");
     selftest::check(heard.contains("events::listen(self.node, \"hit\", self.node.get_node(\"../Enemy\"));"), "and one from a path listens on that node");

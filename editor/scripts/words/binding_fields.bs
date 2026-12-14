@@ -1,6 +1,5 @@
 //! A `bindings` component's keys, and the action a row names.
 
-internal const COMPONENT: str = "bindings";
 internal const ROWS: str = "rows";
 internal const EVENT: str = "event";
 internal const ACTION: str = "action";

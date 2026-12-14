@@ -108,8 +108,8 @@ fn app() -> (tempfile::TempDir, App) {
         include_str!("../../../editor/scripts/items/control.bs"),
     );
     write(
-        "scripts/words/rows.bs",
-        include_str!("../../../editor/scripts/words/rows.bs"),
+        "scripts/words/binding_fields.bs",
+        include_str!("../../../editor/scripts/words/binding_fields.bs"),
     );
     let mut config = AppConfig::dev(dir.path().to_string_lossy().as_ref());
     config.watch = false;

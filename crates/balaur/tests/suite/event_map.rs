@@ -429,6 +429,48 @@ impl Ear {
 }
 
 #[test]
+fn a_call_by_name_to_a_method_that_is_not_pub_is_left() {
+    const BELL: &str = "pub class Bell { node: Node }
+impl Bell {
+    fn muffle() {}
+}
+";
+    const EAR: &str = "pub class Ear { node: Node }
+impl Ear {
+    pub fn init() {
+        self.node.get_node(\"Bell\").call(\"muffle\");
+    }
+}
+";
+    let dir = project(&[
+        ("main.toml", &scene("")),
+        ("bell.bs", BELL),
+        ("ear.bs", EAR),
+    ]);
+    assert_eq!(codes(dir.path()), Vec::<String>::new());
+}
+
+#[test]
+fn a_map_expectation_with_no_reason_is_reported() {
+    let dir = project(&[
+        ("main.toml", &scene("")),
+        ("bell.bs", QUIET_BELL),
+        (
+            "ear.bs",
+            "pub class Ear { node: Node }
+impl Ear {
+    pub fn quiet(bell: Node) {
+        // expect-lint untyped-call
+        bell.call(\"hush\");
+    }
+}
+",
+        ),
+    ]);
+    assert_eq!(codes(dir.path()), ["ear.bs:4 unfulfilled-lint-expectation"]);
+}
+
+#[test]
 fn an_expectation_naming_no_rule_is_reported() {
     let dir = project(&[
         ("main.toml", &scene("")),

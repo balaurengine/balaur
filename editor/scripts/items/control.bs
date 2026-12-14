@@ -3,7 +3,7 @@
 //! binding row hands its handler the event's value and this node, so what the
 //! handler needs beside them is kept here.
 
-use words::rows;
+use words::binding_fields;
 
 // Rows whose value is not the row's own type, written as a table.
 const KIND: str = "kind";
@@ -33,6 +33,8 @@ pub class Control {
     on_change: str?,
     on_submit: str?,
     target: Node?,
+    // The target's path as the rows name it: a renamed or moved target binds again.
+    bound: str,
     // The rows last written, and whether any were.
     was: ui::Control,
     written: bool,
@@ -236,7 +238,7 @@ impl Control {
 
     // Whether the widget wrote a row of its own since the last write.
     fn edited() -> bool {
-        (self.was.text != nil && self.was.kind != nil && types(self.was.kind.unwrap()) && self.node.widget.text != self.was.text.unwrap())
+        (self.was.text != nil && self.node.widget.text != self.was.text.unwrap())
             || (self.was.value != nil && self.node.widget_range.value != self.left_value)
             || (self.was.checked != nil && self.node.widget_check.checked != self.left_checked)
             || (self.was.picked_color != nil && self.node.widget_color_picker.picked_color != self.left_picked_color)
@@ -307,7 +309,7 @@ impl Control {
             self.was.role = spec.role;
             self.sum += 1;
         }
-        if spec.text != nil && (spec.text != self.was.text || (types(kind) && self.node.widget.text != spec.text.unwrap())) {
+        if spec.text != nil && (spec.text != self.was.text || self.node.widget.text != spec.text.unwrap()) {
             self.node.widget.text = spec.text.unwrap();
             self.was.text = spec.text;
             self.sum += 1;
@@ -677,37 +679,41 @@ impl Control {
             if presses(kind) {
                 self.node.widget_button.icon = spec.icon.unwrap();
                 self.wore = self.wore | WORE_BUTTON;
+                self.sum += 1;
             } else if types(kind) {
                 self.node.widget_field.icon = spec.icon.unwrap();
                 self.wore = self.wore | WORE_FIELD;
+                self.sum += 1;
             }
             self.was.icon = spec.icon;
-            self.sum += 1;
         }
         if spec.icon_color != nil && (spec.icon_color != self.was.icon_color) {
             if presses(kind) {
                 self.node.widget_button.icon_color = spec.icon_color.unwrap();
                 self.wore = self.wore | WORE_BUTTON;
+                self.sum += 1;
             } else if types(kind) {
                 self.node.widget_field.icon_color = spec.icon_color.unwrap();
                 self.wore = self.wore | WORE_FIELD;
+                self.sum += 1;
             } else if ranges(kind) {
                 self.node.widget_range.icon_color = spec.icon_color.unwrap();
                 self.wore = self.wore | WORE_RANGE;
+                self.sum += 1;
             }
             self.was.icon_color = spec.icon_color;
-            self.sum += 1;
         }
         if spec.image != nil && (spec.image != self.was.image) {
             if presses(kind) {
                 self.node.widget_button.image = spec.image.unwrap();
                 self.wore = self.wore | WORE_BUTTON;
+                self.sum += 1;
             } else if pictures(kind) {
                 self.node.widget_image.image = spec.image.unwrap();
                 self.wore = self.wore | WORE_IMAGE;
+                self.sum += 1;
             }
             self.was.image = spec.image;
-            self.sum += 1;
         }
     }
 
@@ -717,48 +723,53 @@ impl Control {
             if types(kind) {
                 self.node.widget_field.prefix = spec.prefix.unwrap();
                 self.wore = self.wore | WORE_FIELD;
+                self.sum += 1;
             } else if ranges(kind) {
                 self.node.widget_range.prefix = spec.prefix.unwrap();
                 self.wore = self.wore | WORE_RANGE;
+                self.sum += 1;
             }
             self.was.prefix = spec.prefix;
-            self.sum += 1;
         }
         if spec.text_align != nil && (spec.text_align != self.was.text_align) {
             if types(kind) {
                 self.node.widget_field.text_align = spec.text_align.unwrap();
                 self.wore = self.wore | WORE_FIELD;
+                self.sum += 1;
             } else if tables(kind) {
                 self.node.widget_table.text_align = spec.text_align.unwrap();
                 self.wore = self.wore | WORE_TABLE;
+                self.sum += 1;
             } else if words(kind) {
                 self.node.widget_text.text_align = spec.text_align.unwrap();
                 self.wore = self.wore | WORE_TEXT;
+                self.sum += 1;
             }
             self.was.text_align = spec.text_align;
-            self.sum += 1;
         }
         if spec.options != nil && (spec.options != self.was.options) {
             if picks(kind) {
                 self.node.widget_dropdown.options = spec.options.unwrap();
                 self.wore = self.wore | WORE_DROPDOWN;
+                self.sum += 1;
             } else if menus(kind) {
                 self.node.widget_menu.options = spec.options.unwrap();
                 self.wore = self.wore | WORE_MENU;
+                self.sum += 1;
             }
             self.was.options = spec.options;
-            self.sum += 1;
         }
         if spec.fit != nil && spec.fit != self.was.fit {
             if pictures(kind) {
                 self.node.widget_image.fit = spec.fit.unwrap();
                 self.wore = self.wore | WORE_IMAGE;
+                self.sum += 1;
             } else if lays(kind) {
                 self.loose(component::WIDGET_LAYOUT, FIT, spec.fit.unwrap());
                 self.wore = self.wore | WORE_LAYOUT;
+                self.sum += 1;
             }
             self.was.fit = spec.fit;
-            self.sum += 1;
         }
     }
 
@@ -769,29 +780,32 @@ impl Control {
     /// that method on its target: a `call` row, as a scene would carry.
     internal fn bind(spec: ui::Control) {
         self.held = spec.data;
-        if spec.on_click == self.on_click && spec.on_change == self.on_change && spec.on_submit == self.on_submit && spec.target == self.target {
+        let named = spec.on_click != nil || spec.on_change != nil || spec.on_submit != nil;
+        let at = if named && spec.target != nil && spec.target.unwrap().is_valid() { rooted(spec.target.unwrap().path()) } else { "" };
+        if spec.on_click == self.on_click && spec.on_change == self.on_change && spec.on_submit == self.on_submit && spec.target == self.target && at == self.bound {
             return;
         }
         self.on_click = spec.on_click;
         self.on_change = spec.on_change;
         self.on_submit = spec.on_submit;
         self.target = spec.target;
-        let bound: [any] = [];
-        let path = self.target_path();
+        self.bound = at;
+        let made: [any] = [];
+        let path = self.target_path(at);
         if path != "" {
-            add(bound, ui::EVENT_POINTER_CLICK, spec.on_click, path);
-            add(bound, rows::EMITTED + ui::EVENT_VALUE_CHANGED, spec.on_change, path);
-            add(bound, rows::EMITTED + ui::EVENT_SUBMITTED, spec.on_submit, path);
+            add(made, ui::EVENT_POINTER_CLICK, spec.on_click, path);
+            add(made, binding_fields::EMITTED + ui::EVENT_VALUE_CHANGED, spec.on_change, path);
+            add(made, binding_fields::EMITTED + ui::EVENT_SUBMITTED, spec.on_submit, path);
         }
-        if bound.len() > 0 {
-            scene::set_components([scene::ComponentWrite { node: self.node, component: rows::COMPONENT, values: { rows::ROWS: bound } }]);
-        } else if self.node.has_component(rows::COMPONENT) {
-            self.node.remove_component(rows::COMPONENT);
+        if made.len() > 0 {
+            scene::set_components([scene::ComponentWrite { node: self.node, component: component::BINDINGS, values: { binding_fields::ROWS: made } }]);
+        } else if self.node.has_component(component::BINDINGS) {
+            self.node.remove_component(component::BINDINGS);
         }
     }
 
     // The target as a row names it, empty where the control names none.
-    fn target_path() -> str {
+    fn target_path(path: str) -> str {
         if self.target == nil {
             if self.on_click != nil || self.on_change != nil || self.on_submit != nil {
                 let name = self.node.path();
@@ -804,7 +818,9 @@ impl Control {
             log::warn("form: a control's target is gone");
             return "";
         }
-        let path = rooted(target.path());
+        if path == "" {
+            return "";
+        }
         if self.node.get_node(path) != target {
             log::warn("form: two nodes answer to {path}, and a row finds the first");
         }
@@ -889,7 +905,7 @@ fn add(bound: [any], event: str, method: str?, path: str) {
     if method == nil || method.unwrap() == "" {
         return;
     }
-    bound.push({ rows::EVENT: event, rows::ACTION: rows::CALL, rows::TARGET: path, rows::VALUE: method.unwrap() });
+    bound.push({ binding_fields::EVENT: event, binding_fields::ACTION: binding_fields::CALL, binding_fields::TARGET: path, binding_fields::VALUE: method.unwrap() });
 }
 
 // A node's path as a row reads it from anywhere: `/` and the names below the root.

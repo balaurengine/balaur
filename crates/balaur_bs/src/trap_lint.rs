@@ -9,8 +9,10 @@ mod script_lint;
 mod tests;
 use effects::Need;
 use facts::{State, Term};
-const STALE_EXPECTATION: &str = "unfulfilled-lint-expectation";
-const EXPECT: &str = "// expect-lint ";
+/// The code of an `expect-lint` that names no rule, gives no reason, or no longer matches.
+pub const STALE_EXPECTATION: &str = "unfulfilled-lint-expectation";
+/// What opens a line that expects a lint on the line below it.
+pub const EXPECT_LINT: &str = "// expect-lint ";
 pub use node_path::{PLAIN_NODE_PATH, node_path_steps, plain_node_path_message, plain_step};
 pub use script_lint::ScriptLint;
 
@@ -163,7 +165,7 @@ pub(crate) fn check(
     }
     let mut found = std::mem::take(&mut check.found);
     for (line, text) in (1u32..).zip(src.lines()) {
-        let Some(expected) = text.trim_start().strip_prefix(EXPECT) else {
+        let Some(expected) = text.trim_start().strip_prefix(EXPECT_LINT) else {
             continue;
         };
         let (rule, reason) = expected

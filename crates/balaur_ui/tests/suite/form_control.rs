@@ -8,7 +8,7 @@ use balaur_core::App;
 use balaur_core::hecs::Entity;
 
 const CONTROL_SCRIPT: &str = include_str!("../../../../editor/scripts/items/control.bs");
-const ROW_WORDS: &str = include_str!("../../../../editor/scripts/words/rows.bs");
+const ROW_WORDS: &str = include_str!("../../../../editor/scripts/words/binding_fields.bs");
 
 /// What every `Root` script opens with: the control a node runs, typed.
 const HELD: &str = "use items::control;
@@ -70,7 +70,7 @@ fn app_with_bar(body: &str, bar: Option<&str>) -> (tempfile::TempDir, App) {
     );
     write("scripts/root.bs", &format!("{HELD}{body}"));
     write("scripts/items/control.bs", CONTROL_SCRIPT);
-    write("scripts/words/rows.bs", ROW_WORDS);
+    write("scripts/words/binding_fields.bs", ROW_WORDS);
     if let Some(bar) = bar {
         write("scripts/bar.bs", bar);
     }

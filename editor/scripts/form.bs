@@ -245,6 +245,9 @@ fn under(host: Node, controls: [ui::Control]) -> bool {
 /// handlers it names: the node runs `items/control.bs`. True when an earlier
 /// write differed.
 pub fn write(nodes: [Node], specs: [ui::Control]) -> bool {
+    if nodes.len() < specs.len() {
+        log::warn("form: {specs.len()} controls for {nodes.len()} nodes, and the rest are left unwritten");
+    }
     let changed = false;
     let at = 0;
     for spec in specs {

@@ -118,6 +118,21 @@ parent = "Screen/Bar"
 }
 
 #[test]
+fn a_bare_percent_names_the_scene_root_only_while_the_node_is_under_it() {
+    let (_dir, app) = load(&[], SCREEN);
+    assert_eq!(
+        path_of(&app, "Screen/Bar/Button", "%"),
+        Some(String::from("Root/Screen"))
+    );
+    {
+        let mut world = app.engine.world_mut();
+        let bar = find_node(&world, app.engine.root(), "Screen/Bar").unwrap();
+        scene::reparent(&mut world, bar, app.engine.root()).unwrap();
+    }
+    assert_eq!(path_of(&app, "Bar/Button", "%"), None);
+}
+
+#[test]
 fn a_unique_node_renamed_or_freed_is_found_as_it_now_is() {
     let (_dir, app) = load(&[], SCREEN);
     {
