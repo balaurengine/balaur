@@ -32,33 +32,31 @@ pub mod how {
 
 /// The codes the map's findings carry, which `expect-lint` names.
 pub mod rule {
-    pub const UNHEARD: &str = "event-unheard";
-    pub const UNSENT: &str = "event-unsent";
-    pub const TWICE: &str = "event-heard-twice";
-    pub const CALLS_NOTHING: &str = "row-calls-nothing";
-    pub const FROM_NOWHERE: &str = "row-from-nowhere";
-    pub const LISTEN_AS_ROW: &str = "listen-as-row";
-    pub const UNTYPED_CALL: &str = "untyped-call";
-    pub const CYCLE: &str = "event-cycle";
-    pub const CONDITION_UNSET: &str = "machine-condition-unset";
-    pub const CHECK_MISSING: &str = "machine-check-missing";
-    pub const STATE_UNREACHED: &str = "machine-state-unreached";
+    /// Each rule's constant, and `ALL` holding every one: a rule cannot be
+    /// declared without being one an `expect-lint` may name.
+    macro_rules! rules {
+        ($($name:ident = $code:literal,)*) => {
+            $(pub const $name: &str = $code;)*
+            pub(in crate::event_map) const ALL: &[&str] = &[$($name),*];
+        };
+    }
+
+    rules! {
+        UNHEARD = "event-unheard",
+        UNSENT = "event-unsent",
+        TWICE = "event-heard-twice",
+        CALLS_NOTHING = "row-calls-nothing",
+        FROM_NOWHERE = "row-from-nowhere",
+        LISTEN_AS_ROW = "listen-as-row",
+        UNTYPED_CALL = "untyped-call",
+        CYCLE = "event-cycle",
+        CONDITION_UNSET = "machine-condition-unset",
+        CHECK_MISSING = "machine-check-missing",
+        STATE_UNREACHED = "machine-state-unreached",
+    }
+
     /// An `expect-lint` naming a rule neither the map nor a script lint has.
     pub const EXPECTS_NOTHING: &str = "unfulfilled-lint-expectation";
-
-    pub(super) const ALL: [&str; 11] = [
-        UNHEARD,
-        UNSENT,
-        TWICE,
-        CALLS_NOTHING,
-        FROM_NOWHERE,
-        LISTEN_AS_ROW,
-        UNTYPED_CALL,
-        CYCLE,
-        CONDITION_UNSET,
-        CHECK_MISSING,
-        STATE_UNREACHED,
-    ];
 }
 
 /// Where a finding is silenced: the line above it, `// expect-lint <rule> why`.
