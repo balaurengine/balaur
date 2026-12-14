@@ -60,7 +60,7 @@ pub(crate) fn apply_app_icon(
         let mut icon = icon.borrow_mut();
         if icon.changed {
             icon.changed = false;
-            Some((icon.bytes.clone(), icon.name.clone(), icon.plate))
+            Some((icon.bytes.clone(), icon.name.clone(), icon.plate, icon.face))
         } else {
             None
         }
@@ -112,8 +112,10 @@ fn follow_settings(app: &App, frame: u64) {
 }
 
 /// The icon `[application]` names, or its dark form while the system is
-/// dark. Not inside a macOS bundle: its asset catalog already carries the
-/// dark and tinted forms, which a plate drawn here would cover.
+/// dark, each the plate's whole face: the light one on a white plate, the
+/// dark one on a dark plate, as a Mac draws an app's icon in each. Not inside
+/// a macOS bundle: its asset catalog already carries the dark and tinted
+/// forms, which a plate drawn here would cover.
 fn from_settings(app: &App, dark: bool) {
     if inside_macos_bundle() {
         return;
@@ -126,11 +128,13 @@ fn from_settings(app: &App, dark: bool) {
             .filter(|path| !path.is_empty())
     };
     app.engine.insert_resource(SettingsIconState { dark });
-    let Some(path) = dark
-        .then(|| named(ICON_DARK))
-        .flatten()
-        .or_else(|| named(ICON))
-    else {
+    let dark_form = dark.then(|| named(ICON_DARK)).flatten();
+    let plate = if dark_form.is_some() {
+        crate::config::DARK_PLATE
+    } else {
+        crate::config::WHITE_PLATE
+    };
+    let Some(path) = dark_form.or_else(|| named(ICON)) else {
         return;
     };
     let shown = app
@@ -155,7 +159,8 @@ fn from_settings(app: &App, dark: bool) {
     app.engine.insert_resource(AppIconConfig {
         bytes,
         name: path,
-        plate: crate::config::WHITE_PLATE,
+        plate,
+        face: true,
         changed: true,
     });
 }
@@ -168,15 +173,15 @@ fn inside_macos_bundle() -> bool {
 
 /// Start preparing what was asked, and answer what the pool finished.
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
-fn hand_over(asked: Option<(Vec<u8>, String, [u8; 4])>) -> Option<Prepared> {
+fn hand_over(asked: Option<(Vec<u8>, String, [u8; 4], bool)>) -> Option<Prepared> {
     let mut pending = PENDING
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    if let Some((source, name, plate)) = asked {
+    if let Some((source, name, plate, face)) = asked {
         // In-process and one-way: pixels resized from an image already in
         // memory, read by nothing simulated.
         *pending = Some(balaur_core::task::compute(move || {
-            (prepare(&source, plate), name)
+            (prepare(&source, plate, face), name)
         }));
     }
     match pending.as_ref().map(std::sync::mpsc::Receiver::try_recv) {
@@ -237,22 +242,24 @@ fn picture(source: &[u8], side: u32) -> Option<image::RgbaImage> {
 }
 
 #[cfg(any(target_os = "windows", target_os = "linux"))]
-fn prepare(source: &[u8], _plate: [u8; 4]) -> Option<Ready> {
+fn prepare(source: &[u8], _plate: [u8; 4], _face: bool) -> Option<Ready> {
     picture(source, WINDOW_SIDE)
 }
 
 /// Build a macOS-style dock icon: the source image composited onto a rounded
 /// plate of `plate`'s colour (Big Sur proportions: 824-of-1024 plate, ~185
-/// corner radius) with transparent margins.
+/// corner radius) with transparent margins. A `face` covers the whole plate,
+/// its corners rounded off; a logo sits 660 across in its middle.
 #[cfg(target_os = "macos")]
-fn prepare(source: &[u8], plate: [u8; 4]) -> Option<Ready> {
+fn prepare(source: &[u8], plate: [u8; 4], face: bool) -> Option<Ready> {
     use image::ImageEncoder;
 
     const CANVAS: u32 = 1024;
     const PLATE: u32 = 824;
     const RADIUS: f32 = 185.0;
     const LOGO: u32 = 660;
-    let logo = picture(source, LOGO)?;
+    let side = if face { PLATE } else { LOGO };
+    let logo = picture(source, side)?;
     let mut canvas = image::RgbaImage::new(CANVAS, CANVAS);
     let plate_min = ((CANVAS - PLATE) / 2) as f32;
     let plate_max = plate_min + PLATE as f32;
@@ -264,11 +271,11 @@ fn prepare(source: &[u8], plate: [u8; 4]) -> Option<Ready> {
         let cy = y.clamp(plate_min + RADIUS, plate_max - RADIUS);
         (x - cx).powi(2) + (y - cy).powi(2) <= RADIUS * RADIUS
     };
-    let logo_min = (CANVAS - LOGO) / 2;
+    let logo_min = (CANVAS - side) / 2;
     for (x, y, px) in canvas.enumerate_pixels_mut() {
         if inside_plate(x as f32 + 0.5, y as f32 + 0.5) {
             let mut color = [plate[0], plate[1], plate[2], 255];
-            if x >= logo_min && x < logo_min + LOGO && y >= logo_min && y < logo_min + LOGO {
+            if x >= logo_min && x < logo_min + side && y >= logo_min && y < logo_min + side {
                 let lp = logo.get_pixel(x - logo_min, y - logo_min).0;
                 // Alpha-over the plate.
                 let a = f32::from(lp[3]) / 255.0;

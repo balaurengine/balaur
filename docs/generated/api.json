@@ -52819,6 +52819,36 @@
     },
     {
       "host": true,
+      "path": "window/min_width",
+      "scope": "project",
+      "spec": {
+        "applies": "restart",
+        "default": 0,
+        "help": "The narrowest a desktop window resizes to, in logical pixels; zero leaves it free. A phone's or a browser's window is its screen, and keeps none.",
+        "host": true,
+        "max": 16384,
+        "min": 0,
+        "order": 3,
+        "type": "int"
+      }
+    },
+    {
+      "host": true,
+      "path": "window/min_height",
+      "scope": "project",
+      "spec": {
+        "applies": "restart",
+        "default": 0,
+        "help": "The shortest a desktop window resizes to, in logical pixels; zero leaves it free.",
+        "host": true,
+        "max": 16384,
+        "min": 0,
+        "order": 4,
+        "type": "int"
+      }
+    },
+    {
+      "host": true,
       "path": "window/mode",
       "scope": "project",
       "spec": {
@@ -52832,7 +52862,7 @@
           "fullscreen",
           "exclusive"
         ],
-        "order": 3,
+        "order": 5,
         "type": "enum"
       }
     },
@@ -52850,7 +52880,7 @@
           "portrait",
           "landscape"
         ],
-        "order": 4,
+        "order": 6,
         "type": "enum"
       }
     },
@@ -52862,7 +52892,7 @@
         "default": true,
         "help": "Present in step with the display.",
         "host": true,
-        "order": 5,
+        "order": 7,
         "type": "bool"
       }
     },
@@ -52876,7 +52906,7 @@
         "host": true,
         "max": 4,
         "min": 1,
-        "order": 6,
+        "order": 8,
         "type": "int"
       }
     },
@@ -52891,7 +52921,7 @@
         "host": true,
         "max": 1000,
         "min": 0,
-        "order": 7,
+        "order": 9,
         "type": "int"
       }
     },
@@ -52904,7 +52934,7 @@
         "default": false,
         "help": "Run a frame only while something asks for one: input, ui.request_repaint, a log line, a changed file, work finished on another thread, or simulation still under way. That is a timer or a task wait counting, a clip or a tween playing, a body awake, particles alive, a sound that will end, a replay or a match. With none of them the loop sleeps. What a tool or an app of still screens wants; a game that moves every frame gains nothing from it.",
         "host": true,
-        "order": 8,
+        "order": 10,
         "type": "bool"
       }
     },
@@ -52922,7 +52952,7 @@
           "overlay",
           "unified"
         ],
-        "order": 9,
+        "order": 11,
         "type": "enum"
       }
     },

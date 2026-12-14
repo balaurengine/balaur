@@ -93,6 +93,10 @@ pub struct WindowSettings {
     /// which is what the render targets are sized from.
     pub width: u32,
     pub height: u32,
+    /// The least a desktop window resizes to, in logical pixels; zero on a
+    /// side leaves that side free.
+    pub min_width: u32,
+    pub min_height: u32,
     /// Samples per pixel. `1`, the default, is off; `4` is the only other
     /// count the renderer offers, and it costs two render targets of four
     /// samples each — over a hundred megabytes at a retina backing store,
@@ -115,6 +119,8 @@ impl Default for WindowSettings {
         Self {
             width: 1600,
             height: 1000,
+            min_width: 0,
+            min_height: 0,
             msaa: 1,
             vsync: true,
             mode: WindowMode::Windowed,
@@ -138,6 +144,8 @@ impl WindowSettings {
         Self {
             width: setting_u32(eng, "window/width", fallback.width),
             height: setting_u32(eng, "window/height", fallback.height),
+            min_width: setting_u32(eng, "window/min_width", fallback.min_width),
+            min_height: setting_u32(eng, "window/min_height", fallback.min_height),
             msaa: setting_u32(eng, "window/msaa", fallback.msaa),
             vsync: setting_bool(eng, "window/vsync", fallback.vsync),
             mode: WindowMode::parse(&setting_string(eng, "window/mode")).unwrap_or(fallback.mode),
