@@ -30,8 +30,15 @@ pub(crate) fn spawn_request(
     call: HttpCall,
     events: Sender<HttpEvent>,
     _cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    trace: balaur_core::traffic::Request,
 ) {
+    use balaur_core::traffic::outcome;
     let request = call.id;
+    let sent = call
+        .body
+        .as_ref()
+        .map_or(0, |body| body.bytes().len() as u64);
+    trace.sending();
     spawn_local(async move {
         let event = match send(call, &events).await {
             Ok(event) => event,
@@ -41,6 +48,15 @@ pub(crate) fn spawn_request(
                 cause: cause.to_string(),
             },
         };
+        match &event {
+            HttpEvent::Response { status, body, .. } => {
+                trace.finished(Some(*status), (sent, body.len() as u64), outcome::OK, None);
+            }
+            HttpEvent::Error { cause, .. } => {
+                trace.finished(None, (sent, 0), outcome::ERROR, Some(cause));
+            }
+            HttpEvent::Progress { .. } | HttpEvent::Sent { .. } => {}
+        }
         balaur_core::replay::report(&events, event);
     });
 }

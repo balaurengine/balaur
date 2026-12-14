@@ -161,6 +161,31 @@ impl Scenario {{
     run_until(&source, &["json application/json café 3 true"]);
 }
 
+#[test]
+fn stats_hand_a_script_the_requests_it_sent() {
+    let ok = "HTTP/1.1 200 OK\r\ncontent-length: 2\r\nconnection: close\r\n\r\nok";
+    let url = serve_one(ok);
+    let source = format!(
+        r#"
+pub class Scenario {{ node: Node }}
+impl Scenario {{
+    pub async fn init() {{
+        let before = http::stats().len();
+        await task::wait(http::request("{url}/score?token=abc"));
+        let row = http::stats()[0];
+        let path = row.path;
+        let status = row.status;
+        let outcome = row.outcome;
+        let took = row.end_ms != nil && row.bytes_received == {length};
+        log::info("stats {{before}} {{path}} {{status}} {{outcome}} {{took}}");
+    }}
+}}
+"#,
+        length = ok.len()
+    );
+    run_until(&source, &["stats 0 /score?token 200 ok true"]);
+}
+
 // The count is read in the call that starts a request: its answer lands at
 // a later frame's pump, so 1 holds whenever the server answers.
 #[test]

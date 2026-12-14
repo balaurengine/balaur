@@ -29,6 +29,7 @@ const HTTP: &str = "http";
 const IN_FLIGHT: &str = "in_flight";
 const KIND: &str = "kind";
 const REQUEST: &str = "request";
+const STATS: &str = "stats";
 const TOTAL: &str = "total";
 
 #[cfg(not(target_family = "wasm"))]
@@ -70,8 +71,9 @@ mod backend {
             events: std::sync::mpsc::Sender<crate::HttpEvent>,
             cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
             _parallel: usize,
+            trace: balaur_core::traffic::Request,
         ) {
-            crate::browser::spawn_request(call, events, cancel);
+            crate::browser::spawn_request(call, events, cancel, trace);
         }
     }
 }
@@ -209,7 +211,7 @@ pub struct HttpState {
     /// never reaches the network — all three live in here.
     io: ExternalIo<HttpEvent>,
     /// Each request still in flight, with the flag that stops its worker.
-    in_flight: DetHashMap<u64, std::sync::Arc<std::sync::atomic::AtomicBool>>,
+    in_flight: DetHashMap<u64, Running>,
     /// Cancelled requests whose late reply is still to be dropped.
     cancelled: balaur_core::collections::DetHashSet<u64>,
     /// Cancelled since the last pump, whose waiters wake there.
@@ -228,6 +230,24 @@ pub struct HttpState {
     seen_cuts: u64,
     /// Requests whose reply hands its body over parsed, as `json`.
     parse_json: balaur_core::collections::DetHashSet<u64>,
+}
+
+/// A request in flight: the flag that stops its worker, and its row in the
+/// run's traffic ledger once it reached the network.
+struct Running {
+    cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    trace: Option<balaur_core::traffic::Request>,
+}
+
+impl Running {
+    /// Stop the worker, and close the row as `outcome` with its `cause`.
+    fn stop(self, outcome: &'static str, cause: Option<&str>) {
+        self.cancel
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+        if let Some(trace) = self.trace {
+            trace.finished(None, (0, 0), outcome, cause);
+        }
+    }
 }
 
 impl HttpState {
@@ -253,26 +273,30 @@ impl HttpState {
                 ),
             );
         }
-        let cancel = std::sync::Arc::<std::sync::atomic::AtomicBool>::default();
-        self.in_flight.insert(id, cancel.clone());
         if balaur_core::network::is_held_off(eng) {
-            self.in_flight.shift_remove(&id);
             self.offline_now.push(id);
             return;
         }
+        let cancel = std::sync::Arc::<std::sync::atomic::AtomicBool>::default();
         if let Some(path) = &call.save_to {
             self.saving.insert(id, path.clone());
         }
         let parallel = HttpConfig::from_settings(eng).max_parallel;
         let pool = &mut self.pool;
+        let mut trace = None;
+        let stop = cancel.clone();
         self.io.start(eng, |report| {
+            let filed = balaur_core::traffic::of(eng).request(&call.method, &call.url);
+            trace = Some(filed.clone());
             pool.get_or_insert_with(backend::Pool::new).submit(
                 call,
                 report.clone(),
-                cancel,
+                stop,
                 parallel,
+                filed,
             );
         });
+        self.in_flight.insert(id, Running { cancel, trace });
     }
 
     /// Stop waiting on a request: its reply is never delivered, a download
@@ -280,10 +304,10 @@ impl HttpState {
     /// pump.
     /// False when it had already finished.
     pub fn cancel(&mut self, request: u64) -> bool {
-        let Some(flag) = self.in_flight.shift_remove(&request) else {
+        let Some(running) = self.in_flight.shift_remove(&request) else {
             return false;
         };
-        flag.store(true, std::sync::atomic::Ordering::Relaxed);
+        running.stop(balaur_core::traffic::outcome::CANCELLED, None);
         self.cancelled.insert(request);
         self.cancelled_now.push(request);
         true
@@ -339,8 +363,11 @@ fn pump_http_system(eng: &Engine, _: f32) {
         let cuts = balaur_core::network::cuts(eng);
         if cuts != state.seen_cuts {
             state.seen_cuts = cuts;
-            for (request, flag) in std::mem::take(&mut state.in_flight) {
-                flag.store(true, std::sync::atomic::Ordering::Relaxed);
+            for (request, running) in std::mem::take(&mut state.in_flight) {
+                running.stop(
+                    balaur_core::traffic::outcome::ERROR,
+                    Some(balaur_core::handler::cause::OFFLINE),
+                );
                 state.cancelled.insert(request);
                 state.saving.shift_remove(&request);
                 state.offline_now.push(request);
@@ -755,15 +782,25 @@ fn install_http_api(m: &mut Module<Engine>) {
             "{ method: string?, headers: [Header]?, body: string?, body_bytes: bytes?, json: any, parse_json: bool?, timeout_seconds: float?, save_to: string? }",
             "One request: its `method` and `headers`, its body as text in `body`, as bytes in `body_bytes` or as a value in `json`, which the engine writes as JSON and labels `application/json` (one of the three), whether the reply hands its body over parsed, how long it may take, and the file under the user directory a download is written to.",
         ),
+        (
+            "RequestStats",
+            "{ method: string, host: string, path: string, status: int?, start_ms: float, send_ms: float?, end_ms: float?, ms: float?, bytes_sent: int, bytes_received: int, outcome: string, cause: string? }",
+            "One request the run sent: its `path` with the query's names and no values, when it was asked for, went out and ended in milliseconds from the run's start, its bytes each way, headers and bodies before TLS, and its `outcome`: `pending`, `ok`, `error` with a `cause`, or `cancelled`.",
+        ),
     ]);
     m.describe(&[
         (REQUEST, &[], "(url: string, opts: RequestOptions?) -> int", "Start an HTTP request and return the id `task::wait` answers its reply on. With `save_to` the body is written under the user directory and the reply says where in `path`."),
         (CANCEL, &[], "(request: int) -> bool", "Stop waiting on a request: its reply is dropped, a download stops writing, and any await hears `kind` `cancelled` next frame. False when it had already finished."),
         (IN_FLIGHT, &[], "() -> int", "How many requests started here have an answer, `cancelled` included, still to be delivered; 0 means every one has woken its waiter, so a test's end waits with `while http::in_flight() > 0 { await task::frames(1); }`."),
+        (STATS, &[], "() -> [RequestStats]", "Every request the run sent, in the order asked: the rows `--timings-json` writes as `net.requests`. Wall time, so never a simulation input."),
     ]);
     m.function(IN_FLIGHT, |eng: &Engine, ()| {
         let count = eng.resource::<HttpState>().borrow().in_flight();
         Ok(Value::Int(i64::try_from(count).unwrap_or(i64::MAX)))
+    })
+    .effect(Effect::Reads);
+    m.function(STATS, |eng: &Engine, ()| {
+        balaur_core::file_api::from_json(&balaur_core::traffic::of(eng).requests_json())
     })
     .effect(Effect::Reads);
     m.function(CANCEL, |eng: &Engine, request: i64| {

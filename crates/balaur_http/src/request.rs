@@ -21,6 +21,7 @@ struct Job {
     call: HttpCall,
     events: Sender<HttpEvent>,
     cancel: Arc<AtomicBool>,
+    trace: balaur_core::traffic::Request,
 }
 
 /// The engine's requests, the threads that run them, and the agent they
@@ -32,12 +33,19 @@ pub(crate) struct Pool {
 
 impl Pool {
     pub(crate) fn new() -> Self {
-        let agent = ureq::Agent::config_builder()
+        let config = ureq::Agent::config_builder()
             // A 4xx or 5xx is a response the script must see, not a transfer
             // failure.
             .http_status_as_error(false)
-            .build()
-            .into();
+            .build();
+        let agent = ureq::Agent::with_parts(
+            config,
+            ureq::unversioned::transport::Connector::chain(
+                ureq::unversioned::transport::DefaultConnector::new(),
+                Counted,
+            ),
+            ureq::unversioned::resolver::DefaultResolver::default(),
+        );
         Self {
             tasks: balaur_core::task::Pool::new("balaur-http"),
             agent,
@@ -52,19 +60,24 @@ impl Pool {
         events: Sender<HttpEvent>,
         cancel: Arc<AtomicBool>,
         parallel: usize,
+        trace: balaur_core::traffic::Request,
     ) {
         let agent = self.agent.clone();
         let job = Job {
             call,
             events,
             cancel,
+            trace,
         };
         self.tasks.submit(move || run(&agent, &job), parallel);
     }
 }
 
 fn run(agent: &ureq::Agent, job: &Job) {
+    use balaur_core::traffic::outcome;
     let request = job.call.id;
+    job.trace.sending();
+    WIRE.set((0, 0));
     // Cancelled while it waited: it never goes out, and saying so clears the
     // engine's note of it.
     let outcome = if job.cancel.load(Ordering::Relaxed) {
@@ -72,6 +85,14 @@ fn run(agent: &ureq::Agent, job: &Job) {
     } else {
         perform(agent, &job.call, &job.events, &job.cancel)
     };
+    match &outcome {
+        Ok((status, ..)) => job
+            .trace
+            .finished(Some(*status), WIRE.get(), outcome::OK, None),
+        Err(err) => job
+            .trace
+            .finished(None, WIRE.get(), outcome::ERROR, Some(cause_of(err))),
+    }
     let event = match outcome {
         Ok((status, headers, body, saved)) => HttpEvent::Response {
             request,
@@ -89,6 +110,70 @@ fn run(agent: &ureq::Agent, job: &Job) {
     // The engine shutting down mid-flight drops the receiver; nothing to
     // report to, nothing to do.
     balaur_core::replay::report(&job.events, event);
+}
+
+thread_local! {
+    /// The bytes this worker's request has written and read so far, before
+    /// TLS: a worker runs one request at a time, start to end.
+    static WIRE: std::cell::Cell<(u64, u64)> = const { std::cell::Cell::new((0, 0)) };
+}
+
+/// The last link of the agent's connector chain: what it makes counts its
+/// bytes into [`WIRE`] for whichever request is driving it.
+#[derive(Debug)]
+struct Counted;
+
+impl ureq::unversioned::transport::Connector<Box<dyn ureq::unversioned::transport::Transport>>
+    for Counted
+{
+    type Out = Counting;
+
+    fn connect(
+        &self,
+        _: &ureq::unversioned::transport::ConnectionDetails<'_>,
+        chained: Option<Box<dyn ureq::unversioned::transport::Transport>>,
+    ) -> Result<Option<Self::Out>, ureq::Error> {
+        Ok(chained.map(Counting))
+    }
+}
+
+#[derive(Debug)]
+struct Counting(Box<dyn ureq::unversioned::transport::Transport>);
+
+impl ureq::unversioned::transport::Transport for Counting {
+    fn buffers(&mut self) -> &mut dyn ureq::unversioned::transport::Buffers {
+        self.0.buffers()
+    }
+
+    fn transmit_output(
+        &mut self,
+        amount: usize,
+        timeout: ureq::unversioned::transport::NextTimeout,
+    ) -> Result<(), ureq::Error> {
+        let (sent, received) = WIRE.get();
+        WIRE.set((sent + amount as u64, received));
+        self.0.transmit_output(amount, timeout)
+    }
+
+    fn await_input(
+        &mut self,
+        timeout: ureq::unversioned::transport::NextTimeout,
+    ) -> Result<bool, ureq::Error> {
+        let before = self.0.buffers().input().len();
+        let made = self.0.await_input(timeout)?;
+        let read = self.0.buffers().input().len().saturating_sub(before);
+        let (sent, received) = WIRE.get();
+        WIRE.set((sent, received + read as u64));
+        Ok(made)
+    }
+
+    fn is_open(&mut self) -> bool {
+        self.0.is_open()
+    }
+
+    fn is_tls(&self) -> bool {
+        self.0.is_tls()
+    }
 }
 
 /// Why `err` failed, from the first error in its chain that says.

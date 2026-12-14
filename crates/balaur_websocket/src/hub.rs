@@ -32,6 +32,7 @@ pub(crate) struct Link {
     /// What the engine queued during the handshake, sent first.
     pub(crate) held: Vec<SocketCommand>,
     pub(crate) events: Sender<SocketEvent>,
+    pub(crate) trace: balaur_core::traffic::Socket,
 }
 
 struct Served {
@@ -203,6 +204,7 @@ fn admit(poll: &Poll, id: usize, served: &mut Served) -> Option<Ended> {
             &mut link.deflate,
             &mut served.closing,
             command,
+            &link.trace,
         ) {
             Ok(()) => {}
             Err(err) if err.is::<Abandoned>() => return Some(Ended::Abandoned),
@@ -228,6 +230,7 @@ fn step(served: &mut Served) -> Option<Ended> {
         &mut link.deflate,
         &mut served.closing,
         &served.commands,
+        &link.trace,
     ) {
         Ok(()) => {}
         Err(err) if err.is::<Abandoned>() => return Some(Ended::Abandoned),
@@ -242,6 +245,7 @@ fn step(served: &mut Served) -> Option<Ended> {
         deflate: &mut link.deflate,
         closing: served.closing,
         events: &link.events,
+        trace: &link.trace,
     };
     if let Some(event) = read_all(&mut link.connection, reading) {
         return Some(Ended::With(event));
@@ -267,8 +271,16 @@ enum Ended {
 }
 
 fn end_link(poll: &Poll, mut served: Served, end: Ended) {
+    use balaur_core::traffic::outcome;
     if let Ok(tcp) = tcp_of(served.link.connection.get_mut()) {
         let _ = poll.registry().deregister(tcp);
+    }
+    match &end {
+        Ended::Abandoned => served.link.trace.ended(outcome::CANCELLED, None),
+        Ended::With(SocketEvent::Failed { cause, .. }) => {
+            served.link.trace.ended(outcome::ERROR, Some(cause));
+        }
+        Ended::With(_) => served.link.trace.ended(outcome::CLOSED, None),
     }
     if let Ended::With(event) = end {
         balaur_core::replay::report(&served.link.events, event);

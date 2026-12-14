@@ -23,6 +23,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::mpsc::{Receiver, Sender, TryRecvError};
 
+use balaur_core::traffic::{frame, outcome};
 use wasm_bindgen::closure::Closure;
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{BinaryType, CloseEvent, ErrorEvent, MessageEvent, WebSocket};
@@ -40,6 +41,7 @@ struct LiveSocket {
     socket: u64,
     events: Sender<SocketEvent>,
     seconds: f64,
+    trace: balaur_core::traffic::Socket,
     /// The callbacks stay owned here: dropping one unregisters it, and a
     /// socket whose handlers vanished is a socket that goes quiet.
     _callbacks: Vec<Closure<dyn FnMut(JsValue)>>,
@@ -62,11 +64,14 @@ pub(crate) fn spawn_socket(
     options: SocketOptions,
     commands: Receiver<SocketCommand>,
     events: &Sender<SocketEvent>,
+    trace: balaur_core::traffic::Socket,
 ) {
     let ws = match WebSocket::new(&url) {
         Ok(ws) => ws,
         Err(error) => {
-            let _ = events.send(failure(socket, describe(&error), other_cause()));
+            let cause = other_cause();
+            trace.ended(outcome::ERROR, Some(cause));
+            let _ = events.send(failure(socket, describe(&error), cause));
             return;
         }
     };
@@ -78,7 +83,9 @@ pub(crate) fn spawn_socket(
 
     let opened = {
         let events = events.clone();
+        let trace = trace.clone();
         Closure::wrap(Box::new(move |_: JsValue| {
+            trace.opened(0, 0);
             balaur_core::replay::report(&events, SocketEvent::Open { socket });
         }) as Box<dyn FnMut(JsValue)>)
     };
@@ -86,12 +93,15 @@ pub(crate) fn spawn_socket(
 
     let on_message = {
         let events = events.clone();
+        let trace = trace.clone();
         Closure::wrap(Box::new(move |event: MessageEvent| {
             let data = event.data();
             let arrived = if let Some(text) = data.as_string() {
+                trace.frame(false, frame::TEXT, text.len() as u64, text.as_bytes());
                 SocketEvent::Message { socket, text }
             } else if let Ok(buffer) = data.dyn_into::<js_sys::ArrayBuffer>() {
                 let bytes = js_sys::Uint8Array::new(&buffer).to_vec();
+                trace.frame(false, frame::BINARY, bytes.len() as u64, &bytes);
                 SocketEvent::Binary { socket, bytes }
             } else {
                 // A Blob, if the binary type did not take. Dropping it is
@@ -110,7 +120,9 @@ pub(crate) fn spawn_socket(
     let closed = {
         let events = events.clone();
         let finished = Rc::clone(&finished);
+        let trace = trace.clone();
         Closure::wrap(Box::new(move |event: JsValue| {
+            trace.ended(outcome::CLOSED, None);
             let close = event.dyn_ref::<CloseEvent>();
             let code = close.map_or(1006, CloseEvent::code);
             let reason = close
@@ -133,6 +145,7 @@ pub(crate) fn spawn_socket(
     let failed = {
         let events = events.clone();
         let finished = Rc::clone(&finished);
+        let trace = trace.clone();
         Closure::wrap(Box::new(move |event: JsValue| {
             // The browser deliberately withholds why a socket failed, so this
             // is as specific as it can honestly be.
@@ -142,7 +155,9 @@ pub(crate) fn spawn_socket(
                 .filter(|m| !m.is_empty())
                 .unwrap_or_else(|| String::from("the connection failed"));
             finished.set(true);
-            balaur_core::replay::report(&events, failure(socket, reason, other_cause()));
+            let cause = other_cause();
+            trace.ended(outcome::ERROR, Some(cause));
+            balaur_core::replay::report(&events, failure(socket, reason, cause));
         }) as Box<dyn FnMut(JsValue)>)
     };
     ws.set_onerror(Some(failed.as_ref().unchecked_ref()));
@@ -156,6 +171,7 @@ pub(crate) fn spawn_socket(
             socket,
             events: events.clone(),
             seconds: options.handshake_timeout,
+            trace,
             _callbacks: vec![opened, closed, failed],
             _on_message: on_message,
         });
@@ -179,9 +195,13 @@ pub(crate) fn pump() {
             loop {
                 match entry.commands.try_recv() {
                     Ok(SocketCommand::SendText(text)) => {
+                        let wire = text.len() as u64;
+                        entry.trace.frame(true, frame::TEXT, wire, text.as_bytes());
                         let _ = entry.ws.send_with_str(&text);
                     }
                     Ok(SocketCommand::SendBytes(bytes)) => {
+                        let wire = bytes.len() as u64;
+                        entry.trace.frame(true, frame::BINARY, wire, &bytes);
                         let _ = entry.ws.send_with_u8_array(&bytes);
                     }
                     Ok(SocketCommand::Close) | Err(TryRecvError::Disconnected) => {
@@ -204,6 +224,10 @@ fn give_up(entry: &LiveSocket) {
     entry.ws.set_onclose(None);
     entry.ws.set_onmessage(None);
     let _ = entry.ws.close();
+    entry.trace.ended(
+        outcome::ERROR,
+        Some(balaur_core::handler::cause::CONNECT_TIMEOUT),
+    );
     balaur_core::replay::report(
         &entry.events,
         SocketEvent::Failed {

@@ -62,6 +62,38 @@ impl Scenario {{
 }
 
 #[test]
+fn stats_hand_a_script_its_sockets_and_their_frames() {
+    let echo = serve_echo();
+    let source = format!(
+        r#"
+pub class Scenario {{ node: Node, socket: int }}
+impl Scenario {{
+    pub fn init() {{
+        self.socket = websocket::connect(self.node, "{echo}/socket?token=abc");
+    }}
+
+    pub fn on_websocket_event(e: any) {{
+        let kind = e["kind"].as_str();
+        if kind == "open" {{
+            websocket::send_text(self.socket, "hello");
+        }} else if kind == "message" {{
+            let row = websocket::stats()[0];
+            let path = row.path;
+            let outcome = row.outcome;
+            let frame = row.frames[0];
+            let direction = frame.direction;
+            let text = frame.text;
+            let counted = row.frames_sent;
+            log::info("stats {{path}} {{outcome}} {{direction}} {{text}} {{counted}}");
+        }}
+    }}
+}}
+"#
+    );
+    run_until(&source, &["stats /socket?token open sent hello 1"]);
+}
+
+#[test]
 fn a_value_sent_as_json_comes_back_parsed() {
     let echo = serve_echo();
     let source = format!(

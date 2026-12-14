@@ -75,7 +75,8 @@ impl Connection {
                 }
                 // The socket id routes events inside `WebsocketState`; a
                 // connection owns its channel, so there is nothing to route.
-                backend::spawn_socket(0, url.to_string(), options, worker, &event_tx);
+                let trace = balaur_core::traffic::of(eng).socket(url);
+                backend::spawn_socket(0, url.to_string(), options, worker, &event_tx, trace);
                 connection.commands = Some(commands);
             }
             Err(err) => {

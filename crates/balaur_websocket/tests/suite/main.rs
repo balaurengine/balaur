@@ -9,4 +9,5 @@ mod connection;
 mod listener;
 mod lockstep;
 mod script_api;
+mod traffic;
 mod transport;

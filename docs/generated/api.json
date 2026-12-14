@@ -4938,6 +4938,10 @@
         "least": 1,
         "signature": "(str, http::RequestOptions?) -> int"
       },
+      "http::stats": {
+        "least": 0,
+        "signature": "() -> [http::RequestStats]"
+      },
       "image::crop": {
         "least": 5,
         "signature": "(str, int, int, int, int) -> image::Picture"
@@ -11234,6 +11238,10 @@
         "least": 1,
         "signature": "(int) -> str"
       },
+      "websocket::stats": {
+        "least": 0,
+        "signature": "() -> [websocket::SocketStats]"
+      },
       "window::display": {
         "least": 0,
         "signature": "() -> window::Display?"
@@ -11609,6 +11617,20 @@
         "parse_json": "bool?",
         "save_to": "str?",
         "timeout_seconds": "float?"
+      },
+      "http::RequestStats": {
+        "bytes_received": "int",
+        "bytes_sent": "int",
+        "cause": "str?",
+        "end_ms": "float?",
+        "host": "str",
+        "method": "str",
+        "ms": "float?",
+        "outcome": "str",
+        "path": "str",
+        "send_ms": "float?",
+        "start_ms": "float",
+        "status": "int?"
       },
       "image::EncodeOptions": {
         "format": "str?",
@@ -14778,9 +14800,33 @@
         "on_event": "str?",
         "parse_json": "bool?"
       },
+      "websocket::FrameStats": {
+        "bytes": "int",
+        "direction": "str",
+        "kind": "str",
+        "ms": "float",
+        "size": "int",
+        "text": "str?"
+      },
       "websocket::Header": {
         "name": "str",
         "value": "str"
+      },
+      "websocket::SocketStats": {
+        "bytes_received": "int",
+        "bytes_sent": "int",
+        "cause": "str?",
+        "end_ms": "float?",
+        "frames": "[websocket::FrameStats]",
+        "frames_received": "int",
+        "frames_sent": "int",
+        "handshake_bytes_received": "int",
+        "handshake_bytes_sent": "int",
+        "host": "str",
+        "open_ms": "float?",
+        "outcome": "str",
+        "path": "str",
+        "start_ms": "float"
       },
       "window::AppIconOptions": {
         "plate": "Color?"
@@ -30782,18 +30828,21 @@
       "docs": {
         "cancel": "Stop waiting on a request: its reply is dropped, a download stops writing, and any await hears `kind` `cancelled` next frame. False when it had already finished.",
         "in_flight": "How many requests started here have an answer, `cancelled` included, still to be delivered; 0 means every one has woken its waiter, so a test's end waits with `while http::in_flight() > 0 { await task::frames(1); }`.",
-        "request": "Start an HTTP request and return the id `task::wait` answers its reply on. With `save_to` the body is written under the user directory and the reply says where in `path`."
+        "request": "Start an HTTP request and return the id `task::wait` answers its reply on. With `save_to` the body is written under the user directory and the reply says where in `path`.",
+        "stats": "Every request the run sent, in the order asked: the rows `--timings-json` writes as `net.requests`. Wall time, so never a simulation input."
       },
       "editor": [],
       "effects": {
         "cancel": "external",
         "in_flight": "reads",
-        "request": "external"
+        "request": "external",
+        "stats": "reads"
       },
       "functions": [
         "cancel",
         "in_flight",
-        "request"
+        "request",
+        "stats"
       ],
       "live_receivers": [],
       "live_results": [],
@@ -30802,7 +30851,8 @@
       "signatures": {
         "cancel": "(int) -> bool",
         "in_flight": "() -> int",
-        "request": "(str, http::RequestOptions?) -> int"
+        "request": "(str, http::RequestOptions?) -> int",
+        "stats": "() -> [http::RequestStats]"
       }
     },
     {
@@ -52303,7 +52353,8 @@
         "send_bytes": "Queue a binary frame on the connection; false when it is already gone.",
         "send_json": "Queue a value as a text frame of JSON; false when the connection is already gone. A value with no JSON form is an error.",
         "send_text": "Queue a text frame on the connection; false when it is already gone.",
-        "state": "Where the connection is: `connecting`, `open`, `closing` or `closed`, each a `STATE_*` constant."
+        "state": "Where the connection is: `connecting`, `open`, `closing` or `closed`, each a `STATE_*` constant.",
+        "stats": "Every socket the run opened, in order: the rows `--timings-json` writes as `net.sockets`. Wall time, so never a simulation input."
       },
       "editor": [],
       "effects": {
@@ -52313,7 +52364,8 @@
         "send_bytes": "external",
         "send_json": "external",
         "send_text": "external",
-        "state": "reads"
+        "state": "reads",
+        "stats": "reads"
       },
       "functions": [
         "close",
@@ -52322,7 +52374,8 @@
         "send_bytes",
         "send_json",
         "send_text",
-        "state"
+        "state",
+        "stats"
       ],
       "live_receivers": [],
       "live_results": [],
@@ -52335,7 +52388,8 @@
         "send_bytes": "(int, bytes) -> bool",
         "send_json": "(int, any) -> bool",
         "send_text": "(int, str) -> bool",
-        "state": "(int) -> str"
+        "state": "(int) -> str",
+        "stats": "() -> [websocket::SocketStats]"
       }
     },
     {

@@ -34,7 +34,7 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`geometry3d`](#geometry3d) | 7 | 0 |
 | [`google`](#google) | 1 | 4 |
 | [`hash`](#hash) | 4 | 0 |
-| [`http`](#http) | 3 | 13 |
+| [`http`](#http) | 4 | 13 |
 | [`image`](#image) | 8 | 3 |
 | [`import`](#import) | 6 | 0 |
 | [`input`](#input) | 51 | 188 |
@@ -70,7 +70,7 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`toml`](#toml) | 12 | 0 |
 | [`types`](#types) | 0 | 8 |
 | [`ui`](#ui) | 38 | 70 |
-| [`websocket`](#websocket) | 7 | 17 |
+| [`websocket`](#websocket) | 8 | 17 |
 | [`window`](#window) | 19 | 7 |
 
 ## `Vec2`
@@ -524,6 +524,7 @@ HTTP requests off the frame: `method`, `headers`, `body` or `body_bytes`, `timeo
 | `cancel` | `(int) -> bool` | external |
 | `in_flight` | `() -> int` | reads |
 | `request` | `(str, http::RequestOptions?) -> int` | external |
+| `stats` | `() -> [http::RequestStats]` | reads |
 
 **Constants** (13):
 
@@ -1602,6 +1603,7 @@ A long-lived socket for text or binary frames. Events reach the node's `on_webso
 | `send_json` | `(int, any) -> bool` | external |
 | `send_text` | `(int, str) -> bool` | external |
 | `state` | `(int) -> str` | reads |
+| `stats` | `() -> [websocket::SocketStats]` | reads |
 
 **Constants** (17):
 

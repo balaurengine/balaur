@@ -27,6 +27,8 @@ use tungstenite::protocol::frame::coding::{Control, Data, OpCode};
 use tungstenite::protocol::frame::{Frame, FrameHeader, FrameSocket};
 use tungstenite::stream::{MaybeTlsStream, Mode};
 
+use balaur_core::traffic::{self, outcome};
+
 use crate::vocabulary::words;
 use crate::{SocketCommand, SocketEvent, SocketOptions};
 
@@ -51,19 +53,24 @@ pub(crate) fn spawn_socket(
     options: SocketOptions,
     mut worker: Worker<SocketCommand>,
     events: &Sender<SocketEvent>,
+    trace: traffic::Socket,
 ) {
     let events = events.clone();
     std::thread::spawn(move || {
         // DNS still blocks, which is why the handshake runs here and not in
         // the `websocket.connect` binding.
         let mut handshake = Handshake::new(&mut worker);
-        let opened = open(&url, &options, &mut handshake);
+        let opened = open(&url, &options, &mut handshake, &trace);
         let held = handshake.finish();
         let (connection, deflate) = match opened {
             Ok(opened) => opened,
             // The engine passed the deadline and already reported it.
-            Err(err) if err.is::<Abandoned>() => return,
+            Err(err) if err.is::<Abandoned>() => {
+                trace.ended(outcome::CANCELLED, None);
+                return;
+            }
             Err(err) => {
+                trace.ended(outcome::ERROR, Some(cause_of(&err)));
                 balaur_core::replay::report(
                     &events,
                     SocketEvent::Failed {
@@ -86,6 +93,7 @@ pub(crate) fn spawn_socket(
             deflate,
             held,
             events: events.clone(),
+            trace,
         };
         if let Some(event) = crate::hub::adopt(link, worker) {
             balaur_core::replay::report(&events, event);
@@ -239,6 +247,7 @@ fn open(
     url: &str,
     options: &SocketOptions,
     handshake: &mut Handshake<'_>,
+    trace: &traffic::Socket,
 ) -> Result<(Socket, Option<Deflate>)> {
     let mut request = url
         .into_client_request()
@@ -278,6 +287,7 @@ fn open(
     let (head, tail) = read_head(&mut stream, handshake)?;
     let negotiated = verify(&head, &key, options.compression)?;
     handshake.unwatch(tcp_of(&mut stream)?)?;
+    trace.opened(bytes.len() as u64, head.len() as u64);
     Ok((
         FrameSocket::from_partially_read(stream, tail),
         negotiated.map(Deflate::new),
@@ -577,6 +587,8 @@ pub(crate) struct Inbox {
     text: bool,
     compressed: bool,
     bytes: Vec<u8>,
+    /// The frames of the message so far, headers included, as they came.
+    wire: u64,
 }
 
 /// One complete message: whether it was text, whether it came compressed,
@@ -585,6 +597,7 @@ struct Incoming {
     text: bool,
     compressed: bool,
     bytes: Vec<u8>,
+    wire: u64,
 }
 
 impl Inbox {
@@ -593,6 +606,7 @@ impl Inbox {
         kind: Data,
         header: &FrameHeader,
         payload: &[u8],
+        wire: u64,
     ) -> Result<Option<Incoming>> {
         match kind {
             Data::Continue => {
@@ -611,6 +625,7 @@ impl Inbox {
                 self.text = kind == Data::Text;
                 self.compressed = header.rsv1;
                 self.bytes.clear();
+                self.wire = 0;
             }
             Data::Reserved(code) => bail!("reserved data opcode {code}"),
         }
@@ -621,6 +636,7 @@ impl Inbox {
             bail!("a message ran past {MAX_MESSAGE} bytes");
         }
         self.bytes.extend_from_slice(payload);
+        self.wire += wire;
         if !header.is_final {
             return Ok(None);
         }
@@ -629,6 +645,7 @@ impl Inbox {
             text: self.text,
             compressed: self.compressed,
             bytes: std::mem::take(&mut self.bytes),
+            wire: self.wire,
         }))
     }
 }
@@ -653,6 +670,7 @@ pub(crate) struct Reading<'a> {
     pub(crate) deflate: &'a mut Option<Deflate>,
     pub(crate) closing: bool,
     pub(crate) events: &'a Sender<SocketEvent>,
+    pub(crate) trace: &'a traffic::Socket,
 }
 
 /// Every frame the socket holds now; `Some` when the connection ended.
@@ -663,6 +681,7 @@ pub(crate) fn read_all(connection: &mut Socket, reading: Reading<'_>) -> Option<
         deflate,
         closing,
         events,
+        trace,
     } = reading;
     let failed = |reason: String, cause: &str| {
         Some(SocketEvent::Failed {
@@ -676,7 +695,15 @@ pub(crate) fn read_all(connection: &mut Socket, reading: Reading<'_>) -> Option<
     loop {
         match connection.read(Some(MAX_MESSAGE)) {
             Ok(Some(frame)) => {
-                match handle(socket, connection, &frame, inbox, deflate, closing, events) {
+                let reading = Reading {
+                    socket,
+                    inbox,
+                    deflate,
+                    closing,
+                    events,
+                    trace,
+                };
+                match handle(connection, &frame, reading) {
                     Ok(None) => {}
                     Ok(Some(event)) => return Some(event),
                     Err(err) => {
@@ -708,23 +735,33 @@ pub(crate) fn read_all(connection: &mut Socket, reading: Reading<'_>) -> Option<
 /// One frame from the peer, answered or assembled; `Some` when the
 /// connection is over.
 fn handle(
-    socket: u64,
     connection: &mut Socket,
     frame: &Frame,
-    inbox: &mut Inbox,
-    deflate: &mut Option<Deflate>,
-    closing: bool,
-    events: &Sender<SocketEvent>,
+    reading: Reading<'_>,
 ) -> Result<Option<SocketEvent>> {
+    let Reading {
+        socket,
+        inbox,
+        deflate,
+        closing,
+        events,
+        trace,
+    } = reading;
     let header = frame.header().clone();
     let payload = unmasked(frame, &header);
+    let wire = frame.len() as u64;
+    if let Some(kind) = control_kind(header.opcode) {
+        trace.frame(false, kind, wire, &payload);
+    }
     match header.opcode {
-        OpCode::Control(Control::Ping) => send(connection, Frame::pong(payload.into_owned()))?,
+        OpCode::Control(Control::Ping) => {
+            send(connection, Frame::pong(payload.into_owned()), trace, None)?;
+        }
         OpCode::Control(Control::Pong) => {}
         OpCode::Control(Control::Close) => {
             let (code, reason) = close_status(&payload);
             if !closing {
-                let _ = send(connection, Frame::close(None));
+                let _ = send(connection, Frame::close(None), trace, None);
             }
             return Ok(Some(SocketEvent::Closed {
                 socket,
@@ -734,8 +771,8 @@ fn handle(
         }
         OpCode::Control(Control::Reserved(code)) => bail!("reserved control opcode {code}"),
         OpCode::Data(kind) => {
-            if let Some(message) = inbox.push(kind, &header, &payload)? {
-                deliver(socket, message, deflate, events)?;
+            if let Some(message) = inbox.push(kind, &header, &payload, wire)? {
+                deliver(socket, message, deflate, events, trace)?;
             }
         }
     }
@@ -765,6 +802,7 @@ fn deliver(
     message: Incoming,
     deflate: &mut Option<Deflate>,
     events: &Sender<SocketEvent>,
+    trace: &traffic::Socket,
 ) -> Result<()> {
     let bytes = if message.compressed {
         match deflate {
@@ -774,6 +812,12 @@ fn deliver(
     } else {
         message.bytes
     };
+    let kind = if message.text {
+        traffic::frame::TEXT
+    } else {
+        traffic::frame::BINARY
+    };
+    trace.frame(false, kind, message.wire, &bytes);
     let event = if message.text {
         let text = String::from_utf8(bytes).context("a text frame was not UTF-8")?;
         SocketEvent::Message { socket, text }
@@ -804,14 +848,15 @@ pub(crate) fn drain_commands(
     deflate: &mut Option<Deflate>,
     closing: &mut bool,
     commands: &Receiver<SocketCommand>,
+    trace: &traffic::Socket,
 ) -> Result<()> {
     loop {
         match commands.try_recv() {
-            Ok(command) => obey(connection, deflate, closing, command)?,
+            Ok(command) => obey(connection, deflate, closing, command, trace)?,
             // The engine dropping its sender means shutdown; the close
             // handshake still runs so the server sees a clean goodbye.
             Err(TryRecvError::Disconnected) => {
-                request_close(connection, closing);
+                request_close(connection, closing, trace);
                 return Ok(());
             }
             Err(TryRecvError::Empty) => return Ok(()),
@@ -825,16 +870,19 @@ pub(crate) fn obey(
     deflate: &mut Option<Deflate>,
     closing: &mut bool,
     command: SocketCommand,
+    trace: &traffic::Socket,
 ) -> Result<()> {
     match command {
         SocketCommand::SendText(text) => {
-            send_message(connection, deflate, text.into_bytes(), Data::Text)
+            send_message(connection, deflate, text.into_bytes(), Data::Text, trace)
         }
-        SocketCommand::SendBytes(bytes) => send_message(connection, deflate, bytes, Data::Binary),
+        SocketCommand::SendBytes(bytes) => {
+            send_message(connection, deflate, bytes, Data::Binary, trace)
+        }
         // Closing twice (a script's close racing shutdown) is a no-op, not a
         // failure worth reporting.
         SocketCommand::Close => {
-            request_close(connection, closing);
+            request_close(connection, closing, trace);
             Ok(())
         }
         // The deadline passed as the link opened; the engine has already
@@ -843,14 +891,14 @@ pub(crate) fn obey(
     }
 }
 
-fn request_close(connection: &mut Socket, closing: &mut bool) {
+fn request_close(connection: &mut Socket, closing: &mut bool, trace: &traffic::Socket) {
     if !*closing {
         *closing = true;
         let normal = tungstenite::protocol::CloseFrame {
             code: tungstenite::protocol::frame::coding::CloseCode::from(NORMAL),
             reason: "bye".into(),
         };
-        let _ = send(connection, Frame::close(Some(normal)));
+        let _ = send(connection, Frame::close(Some(normal)), trace, None);
     }
 }
 
@@ -860,14 +908,15 @@ fn send_message(
     deflate: &mut Option<Deflate>,
     bytes: Vec<u8>,
     kind: Data,
+    trace: &traffic::Socket,
 ) -> Result<()> {
-    let (payload, compressed) = match deflate {
-        Some(deflate) => (deflate.deflate(&bytes)?, true),
-        None => (bytes, false),
+    let (payload, original) = match deflate {
+        Some(deflate) => (deflate.deflate(&bytes)?, Some(bytes)),
+        None => (bytes, None),
     };
     let mut frame = Frame::message(payload, OpCode::Data(kind), true);
-    frame.header_mut().rsv1 = compressed;
-    send(connection, frame)?;
+    frame.header_mut().rsv1 = original.is_some();
+    send(connection, frame, trace, original.as_deref())?;
     Ok(())
 }
 
@@ -878,9 +927,34 @@ fn send_message(
     clippy::disallowed_methods,
     reason = "the mask must be unpredictable per RFC 6455; it never reaches simulation"
 )]
-fn send(connection: &mut Socket, mut frame: Frame) -> tungstenite::Result<()> {
+fn send(
+    connection: &mut Socket,
+    mut frame: Frame,
+    trace: &traffic::Socket,
+    message: Option<&[u8]>,
+) -> tungstenite::Result<()> {
     frame.header_mut().mask = Some(rand::random());
+    let kind = match frame.header().opcode {
+        OpCode::Data(Data::Binary) => Some(traffic::frame::BINARY),
+        OpCode::Data(_) => Some(traffic::frame::TEXT),
+        control @ OpCode::Control(_) => control_kind(control),
+    };
+    if let Some(kind) = kind {
+        // The message before compression, or the payload as it goes.
+        let message = message.unwrap_or_else(|| frame.payload());
+        trace.frame(true, kind, frame.len() as u64, message);
+    }
     pending_ok(connection.send(frame))
+}
+
+/// A control frame's kind as a traffic row names it.
+const fn control_kind(opcode: OpCode) -> Option<&'static str> {
+    match opcode {
+        OpCode::Control(Control::Ping) => Some(traffic::frame::PING),
+        OpCode::Control(Control::Pong) => Some(traffic::frame::PONG),
+        OpCode::Control(Control::Close) => Some(traffic::frame::CLOSE),
+        _ => None,
+    }
 }
 
 /// A write the socket could not take yet is queued, not failed.

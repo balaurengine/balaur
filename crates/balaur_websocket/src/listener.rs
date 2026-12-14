@@ -253,6 +253,7 @@ fn serve(
         deflate: None,
         held,
         events: event_tx.clone(),
+        trace: balaur_core::traffic::Socket::untraced(),
     };
     if let Some(event) = crate::hub::adopt(link, worker) {
         balaur_core::replay::report(&event_tx, event);

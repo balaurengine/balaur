@@ -91,6 +91,7 @@ pub mod time_zone;
 pub mod timer;
 pub mod timers;
 pub mod timings;
+pub mod traffic;
 pub mod transform;
 pub mod variables;
 pub mod viewpoint;

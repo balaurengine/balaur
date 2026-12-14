@@ -8,27 +8,37 @@
 use super::*;
 
 /// What `--timings` prints: the boot on the way to the first frame, then what
-/// each frame cost.
-pub(super) fn print_timings(log: &std::rc::Rc<std::cell::RefCell<balaur::timings::TimingLog>>) {
+/// each frame cost, then the network calls where the run's are at hand.
+pub(super) fn print_timings(
+    log: &std::rc::Rc<std::cell::RefCell<balaur::timings::TimingLog>>,
+    traffic: Option<&balaur::traffic::Traffic>,
+) {
     print!(
-        "{}{}",
+        "{}{}{}",
         balaur::timings::boot_report(),
-        log.borrow().report()
+        log.borrow().report(),
+        traffic
+            .map(balaur::traffic::Traffic::summary)
+            .unwrap_or_default()
     );
 }
 
 /// A run's timings at its end: printed where `--timings` asked, written as
-/// JSON where `--timings-json` named a file.
+/// JSON where `--timings-json` named a file, with every network call as `net`.
 pub(super) fn end_timings(
     log: &std::rc::Rc<std::cell::RefCell<balaur::timings::TimingLog>>,
+    engine: &balaur::Engine,
     print: bool,
     json: Option<&Path>,
 ) -> Result<()> {
+    let traffic = balaur::traffic::of(engine);
     if print {
-        print_timings(log);
+        print_timings(log, Some(&traffic));
     }
     if let Some(path) = json {
-        let text = serde_json::to_string_pretty(&log.borrow().json())?;
+        let mut value = log.borrow().json();
+        value["net"] = traffic.json();
+        let text = serde_json::to_string_pretty(&value)?;
         balaur_core::whole::write_cached(path, text)
             .with_context(|| format!("writing {}", path.display()))?;
     }

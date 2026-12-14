@@ -79,6 +79,12 @@ pub fn mark_start() {
     STARTED.with_borrow_mut(|at| *at = Some(Instant::now()));
 }
 
+/// When the process started, where [`mark_start`] noted it.
+#[must_use]
+pub fn started() -> Option<Instant> {
+    STARTED.with_borrow(|at| *at)
+}
+
 /// Time `body` and file it as boot work under `name`: summed with the rest
 /// of that name, and only before the first frame, so work that runs at boot
 /// and later (a script's `init`) counts its boot share alone.

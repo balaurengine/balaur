@@ -203,6 +203,8 @@ enum Command {
         /// Write the same summary as JSON to this file when the run ends,
         /// with every gauge (the nodes, the memory): what a tool holding a
         /// budget reads. Logs the run's timings whether or not `--timings` prints them.
+        /// `net` holds every network call: the rows `http::stats()` and
+        /// `websocket::stats()` give, and their totals.
         #[arg(long, value_name = "PATH")]
         timings_json: Option<PathBuf>,
         /// Record the run — every tick's input and digest — to a file
@@ -859,7 +861,7 @@ fn run_project(opts: &RunOpts) -> Result<()> {
         balaur_core::replay::stop_recording(&engine, QUIT);
         balaur::logbuf::flush_file();
         if let Some(log) = &timings {
-            end_timings(log, opts.timings, timings_json.as_deref())?;
+            end_timings(log, &engine, opts.timings, timings_json.as_deref())?;
         }
         exit_with(engine.exit_code());
         return Ok(());
@@ -884,7 +886,7 @@ fn run_project(opts: &RunOpts) -> Result<()> {
     };
     balaur_core::replay::stop_recording(&engine, QUIT);
     if let Some(log) = &timings {
-        end_timings(log, opts.timings, timings_json.as_deref())?;
+        end_timings(log, &engine, opts.timings, timings_json.as_deref())?;
     }
     ran?;
     exit_with(engine.exit_code());
@@ -1098,7 +1100,7 @@ fn edit_project(opts: &EditOpts) -> Result<()> {
         balaur::run(app, "balaur editor")
     };
     if let Some(log) = &log {
-        traces::print_timings(log);
+        traces::print_timings(log, None);
     }
     ran
 }

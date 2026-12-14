@@ -33,6 +33,7 @@ const JSON: &str = "json";
 const SEND_TEXT: &str = "send_text";
 const SOCKET: &str = "socket";
 const STATE: &str = "state";
+const STATS: &str = "stats";
 const WEBSOCKET: &str = "websocket";
 
 pub mod connection;
@@ -387,7 +388,8 @@ impl WebsocketState {
         let seconds = options.handshake_timeout;
         self.io.start(eng, |report| match backend::queue() {
             Ok((commands, worker)) => {
-                backend::spawn_socket(id, url.to_string(), options, worker, report);
+                let trace = balaur_core::traffic::of(eng).socket(url);
+                backend::spawn_socket(id, url.to_string(), options, worker, report, trace);
                 queued = Some(commands);
             }
             Err(err) => balaur_core::replay::report(
@@ -793,12 +795,36 @@ fn socket_options_of(opts: Option<&Value>, config: &WebsocketConfig) -> Result<S
 
 /// `websocket.*`. Text and binary frames both cross as themselves: a text
 /// frame arrives as `Value::Str`, a binary one as `Value::Bytes`.
+/// `websocket::stats`: the sockets as the run's traffic ledger holds them.
+fn install_stats(m: &mut Module<Engine>) {
+    m.records(&[
+        (
+            "FrameStats",
+            "{ ms: float, direction: string, kind: string, bytes: int, size: int, text: string? }",
+            "One frame: when it went `sent` or `received`, its `kind` (`text`, `binary`, `ping`, `pong` or `close`), its `bytes` on the wire, its message's `size` uncompressed, and a text frame's first 80 characters.",
+        ),
+        (
+            "SocketStats",
+            "{ host: string, path: string, start_ms: float, open_ms: float?, end_ms: float?, outcome: string, cause: string?, handshake_bytes_sent: int, handshake_bytes_received: int, frames_sent: int, frames_received: int, bytes_sent: int, bytes_received: int, frames: [FrameStats] }",
+            "One socket the run opened: when it was asked for, opened and ended in milliseconds from the run's start, its `outcome` (`pending`, `open`, `closed`, `error` with a `cause`, or `cancelled`), its bytes each way before TLS, and its frames.",
+        ),
+    ]);
+    m.describe(&[
+        (STATS, &[], "() -> [SocketStats]", "Every socket the run opened, in order: the rows `--timings-json` writes as `net.sockets`. Wall time, so never a simulation input."),
+    ]);
+    m.function(STATS, |eng: &Engine, ()| {
+        balaur_core::file_api::from_json(&balaur_core::traffic::of(eng).sockets_json())
+    })
+    .effect(Effect::Reads);
+}
+
 fn install_websocket_api(m: &mut Module<Engine>) {
     m.module_doc(
         "A long-lived socket for text or binary frames. Events reach the node's `on_websocket_event` (or `on_event`) as a map with `socket` and `kind`: `open`, `message`, `binary`, `closed` or `error`, each an `EVENT_*` constant. An `error` carries its `reason`, its `cause` (a `CAUSE_*` constant: `offline`, `dns`, `refused`, `connect_timeout`, `timeout`, `tls`, `reset` or `other`), and the HTTP `status` when a server refused the upgrade, with `retry_after`, the seconds its `Retry-After` named (a 503 from a server starting).",
     );
     balaur_core::handler::install_event_kinds(m, kind::ALL);
     balaur_core::handler::install_causes(m);
+    install_stats(m);
     m.records(&[
         (
             "Header",
