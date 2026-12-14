@@ -9,11 +9,18 @@ pub struct AppIconConfig {
     pub name: String,
     /// The disc a macOS dock icon is composited on.
     pub plate: [u8; 4],
+    /// Whether the picture is the plate's whole face, an app icon drawn edge
+    /// to edge as an export's is, rather than a logo set in from the plate's edge.
+    pub face: bool,
     pub changed: bool,
 }
 
 /// The plate a dock icon sits on unless a script names another.
 pub const WHITE_PLATE: [u8; 4] = [255, 255, 255, 255];
+
+/// The plate under `[application] icon_dark` while the system is dark: the
+/// near-black of a Mac's own icons in dark mode.
+pub const DARK_PLATE: [u8; 4] = [30, 30, 32, 255];
 
 /// Fullscreen and cursor state scripts asked for, applied by windowed
 /// backends when changed. Headless runs hold the values and touch nothing,

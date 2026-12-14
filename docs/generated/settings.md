@@ -508,6 +508,8 @@ question as an old one is a second way to say it.
 <tbody>
 <tr><td><code>width</code></td><td>int</td><td><code>1600</code></td><td>host, on restart</td><td>Logical width. The backing store is this times the display&#x27;s scale, which is what the render targets are sized from.</td></tr>
 <tr><td><code>height</code></td><td>int</td><td><code>1000</code></td><td>host, on restart</td><td>Logical height.</td></tr>
+<tr><td><code>min_width</code></td><td>int</td><td><code>0</code></td><td>host, on restart</td><td>The narrowest a desktop window resizes to, in logical pixels; zero leaves it free. A phone&#x27;s or a browser&#x27;s window is its screen, and keeps none.</td></tr>
+<tr><td><code>min_height</code></td><td>int</td><td><code>0</code></td><td>host, on restart</td><td>The shortest a desktop window resizes to, in logical pixels; zero leaves it free.</td></tr>
 <tr><td><code>mode</code></td><td>enum</td><td><code>&quot;windowed&quot;</code></td><td>host, on restart</td><td>How the window opens: at its size, maximized, borderless over the whole screen, or exclusive, which takes the monitor&#x27;s largest video mode. window.set_window_mode changes it later through the same state.</td></tr>
 <tr><td><code>orientation</code></td><td>enum</td><td><code>&quot;any&quot;</code></td><td>host, on restart</td><td>Which way up a phone may hold the game. Written into the export&#x27;s own manifest, since a device decides this before the game runs.</td></tr>
 <tr><td><code>vsync</code></td><td>bool</td><td><code>true</code></td><td>host</td><td>Present in step with the display.</td></tr>

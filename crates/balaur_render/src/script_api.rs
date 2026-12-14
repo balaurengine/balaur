@@ -414,6 +414,7 @@ fn install_window_api(m: &mut Module<Engine>) {
                 bytes,
                 name: path,
                 plate,
+                face: false,
                 changed: true,
             });
             #[cfg(feature = "window")]
