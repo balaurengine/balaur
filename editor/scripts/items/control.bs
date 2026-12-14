@@ -781,7 +781,13 @@ impl Control {
     internal fn bind(spec: ui::Control) {
         self.held = spec.data;
         let named = spec.on_click != nil || spec.on_change != nil || spec.on_submit != nil;
-        let at = if named && spec.target != nil && spec.target.unwrap().is_valid() { rooted(spec.target.unwrap().path()) } else { "" };
+        let at = "";
+        if named && spec.target != nil {
+            let target = spec.target.unwrap();
+            if target.is_valid() {
+                at = rooted(target.path());
+            }
+        }
         if spec.on_click == self.on_click && spec.on_change == self.on_change && spec.on_submit == self.on_submit && spec.target == self.target && at == self.bound {
             return;
         }

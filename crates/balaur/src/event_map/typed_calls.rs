@@ -21,10 +21,13 @@ pub(super) fn findings(read: &Read, found: &mut Vec<Finding>) {
                 continue;
             }
             let at = call.on.as_deref().and_then(|path| at_path(read, rel, path));
-            let (owner, why) = match at.map(|owner| (owner, "the node runs")) {
-                Some(found) => found,
+            let (owner, known) = match at {
+                Some(owner) => (
+                    owner,
+                    format!("the node runs `{owner}`, which declares `{method}`"),
+                ),
                 None => match only_owner(read, method) {
-                    Some(owner) => (owner, "only"),
+                    Some(owner) => (owner, format!("only `{owner}` declares `{method}`")),
                     None => continue,
                 },
             };
@@ -38,9 +41,7 @@ pub(super) fn findings(read: &Read, found: &mut Vec<Finding>) {
                     call.pos.line as usize,
                     call.pos.col as usize,
                     rule::UNTYPED_CALL,
-                    format!(
-                        "{why} `{owner}` declares `{method}`: read `node.script` as that class and call the method on it"
-                    ),
+                    format!("{known}: read `node.script` as that class and call the method on it"),
                 ));
             }
         }
