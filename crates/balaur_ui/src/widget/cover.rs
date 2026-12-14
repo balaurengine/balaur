@@ -112,16 +112,20 @@ impl Cover {
     /// `safe_padding` names: only what reaches the box where it stands.
     /// `spare` says how much wider than its content the box is without safe
     /// padding, a `fit` container in it counted at its last step, asked only
-    /// under a title bar, and `held` is the padding it has now. Under a title
-    /// bar a box as tall as the bar keeps its content beside the window's
-    /// buttons where it has that much to spare, and below the bar where it
-    /// does not.
+    /// under a title bar, `held` is the padding it has now and `own` the
+    /// padding its look gives it. Under a title bar a box as tall as the bar
+    /// keeps its content beside the window's buttons where it has that much
+    /// to spare, and below the bar where it does not. The buttons' reach
+    /// holds their margin already, so beside them the box's own padding is
+    /// counted in it rather than added after it, as CSS's
+    /// `max(padding, inset)`; what a notch or a bar covers is added to.
     pub(crate) fn padding(
         &self,
         rect: Rect,
         edges: [bool; 4],
         spare: impl FnOnce() -> f32,
         held: Pad,
+        own: Pad,
     ) -> Pad {
         let screen = self.screen;
         let from = [
@@ -139,8 +143,8 @@ impl Cover {
         let [band, left_reach, right_reach] = self.titlebar;
         if edges[1] && band > 0.0 && from[1] < band {
             let beside = [
-                (left_reach - from[0]).max(0.0),
-                (right_reach - from[2]).max(0.0),
+                (left_reach - from[0] - own.left).max(0.0),
+                (right_reach - from[2] - own.right).max(0.0),
             ];
             // Its height without the padding it holds now, or a box pushed
             // below the bar would be tall enough to go back beside it.

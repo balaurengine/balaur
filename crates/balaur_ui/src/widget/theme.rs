@@ -108,8 +108,9 @@ pub struct Style {
     /// `outline`, which leaves `stroke`, the edge, as it is. Unset rings in
     /// the edge's colour.
     pub outline: Option<Color32>,
-    /// What a `dialog` or a sheet dims the screen behind it with, as the
-    /// web's `::backdrop`; a dialog's own `backdrop_color` wins.
+    /// What a `dialog`, a sheet or an open dropdown dims the screen behind
+    /// it with, as the web's `::backdrop`; a dialog's own `backdrop_color`
+    /// wins. A dropdown with none dims nothing.
     pub backdrop: Option<Color32>,
     /// That ring's width and its gap from the edge, in design pixels, as
     /// CSS's `outline-width` and `outline-offset`; 2 and 2 unset.

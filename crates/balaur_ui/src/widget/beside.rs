@@ -257,6 +257,9 @@ pub(crate) struct WidgetMenu {
     /// What shuts a `menu`'s popup besides a row: a click outside it, any click at all, or nothing but Escape
     #[property(default = CloseOn::new(w::CLICK_OUTSIDE))]
     pub(crate) close_on: CloseOn,
+    /// What a `menu`'s open popup dims the screen under it with, clear for no dim; unset (the default, a negative alpha) takes its theme's `backdrop`, its role's or else the `menu` table's, and none where neither names one. The dim takes the clicks on what it covers
+    #[property(color, default = [0.0, 0.0, 0.0, -1.0])]
+    pub(crate) backdrop_color: [f32; 4],
     /// Whether a `menu`'s rows are up: a click on its button turns it over, a row picked or a click outside shuts it, as `close_on` says; set it to open or shut the menu from the scene
     pub(crate) showing: bool,
     /// The words a `menu` of strings offers, its `text` being the button's caption; `value_changed` carries every pick
@@ -276,6 +279,7 @@ impl Beside for WidgetMenu {
         popup_gap => egui(widget).popup_gap = held.popup_gap;
         popup_width => egui(widget).popup_width = held.popup_width;
         close_on => egui(widget).close_on = held.close_on.0.clone();
+        backdrop_color => egui(widget).backdrop_color = held.backdrop_color;
         showing => widget.showing = held.showing;
         options => widget.options.clone_from(&held.options);
     }

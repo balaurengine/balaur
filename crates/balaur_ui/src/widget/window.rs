@@ -331,15 +331,12 @@ pub(crate) fn dialog_in(
     let entity = painting.arena[root].entity;
     let dismissable = painting.arena[root].widget.egui.dismissable;
     let ink = dim(painting.eng, painting, root);
-    let backdrop = egui::Area::new(egui::Id::unique(("balaur-dialog-dim", entity)))
-        .order(layer.order)
-        .fixed_pos(screen.min)
-        .constrain(false)
-        .show(ctx, |ui| {
-            let (rect, response) = ui.allocate_exact_size(screen.size(), Sense::click());
-            Brush::of(ui).fill(rect, 0.0, ink);
-            response
-        });
+    let backdrop = dim_area(
+        ctx,
+        egui::Id::unique(("balaur-dialog-dim", entity)),
+        (layer.order, screen),
+        ink,
+    );
     let shown = area.show(ctx, |ui| fill(ui, painting)).response;
     // Directly above its dim, wherever egui moves the dim; a popup the
     // dialog opens still goes above both.
@@ -355,6 +352,51 @@ pub(crate) fn dialog_in(
         ESCAPABLE.set(Some(entity));
     }
     shown
+}
+
+/// A dim over `screen` on an area of its own at `order`, which takes the
+/// clicks on what it covers.
+fn dim_area(
+    ctx: &egui::Context,
+    id: egui::Id,
+    (order, screen): (egui::Order, egui::Rect),
+    ink: Color32,
+) -> egui::InnerResponse<egui::Response> {
+    egui::Area::new(id)
+        .order(order)
+        .fixed_pos(screen.min)
+        .constrain(false)
+        .show(ctx, |ui| {
+            let (rect, response) = ui.allocate_exact_size(screen.size(), Sense::click());
+            Brush::of(ui).fill(rect, 0.0, ink);
+            response
+        })
+}
+
+/// An open dropdown at `index` dims the screen under it, as the web's
+/// `::backdrop` under a popover: with its own `backdrop_color`, else its
+/// style's `backdrop`, else its kind's, and not at all where none is named
+/// or the colour is clear. Over every root, under every popup, the dim
+/// takes the clicks on what it covers, so a click behind the menu presses
+/// nothing there and shuts the menu as `close_on` says.
+pub(crate) fn dim_under_menu(ctx: &egui::Context, at: &Painting<'_>, index: usize) {
+    let placed = &at.arena[index];
+    let stated = placed.widget.egui.backdrop_color;
+    let ink = if stated[3] >= 0.0 {
+        Some(crate::widget::node::rgba_color(stated))
+    } else {
+        at.style(index)
+            .backdrop
+            .or_else(|| at.theme.resolved(vocab::MENU, "").backdrop)
+    };
+    let Some(ink) = ink.filter(|ink| ink.a() > 0) else {
+        return;
+    };
+    let screen = crate::widget::popups::screen().unwrap_or_else(|| ctx.viewport_rect());
+    let id = egui::Id::unique(("balaur-menu-dim", placed.entity));
+    let dim = dim_area(ctx, id, (egui::Order::Middle, screen), ink);
+    // Above the roots, whichever was pressed last.
+    ctx.move_to_top(dim.response.layer_id);
 }
 
 /// Escape, once every root has drawn, for the topmost dialog in a viewport

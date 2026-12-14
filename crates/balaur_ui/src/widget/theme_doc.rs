@@ -111,6 +111,9 @@ padding = 8.0
 [dialog]
 backdrop = "#0000004c"           # what it dims the screen with, a sheet's too, as the web's ::backdrop
 
+[menu]
+backdrop = "#0000004c"           # what an open dropdown dims the screen with; none dims nothing
+
 [menu.body]                      # the frame round what a menu opens, its shadows too: a dropdown, a sheet,
                                  # a context menu; egui's popup where none, and on a submenu
 fill = "bg_panel"

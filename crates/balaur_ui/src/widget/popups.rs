@@ -87,6 +87,12 @@ fn sized_inside<'a>(
 /// off, so it still opens beside that and reaches its last row in a short
 /// window. A submenu, which hangs off a row, scrolls at the screen's foot.
 pub(crate) fn scrolled<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    // The pass that measures a popup as it opens takes its rows whole: a
+    // scroll there would stop at the size egui guesses for a new area, and
+    // the popup would keep that height with the room to show every row.
+    if ui.is_sizing_pass() {
+        return add(ui);
+    }
     let screen = SCREEN.get().unwrap_or_else(|| ui.ctx().viewport_rect());
     let room = match ANCHOR.take() {
         Some((anchor, gap)) => {

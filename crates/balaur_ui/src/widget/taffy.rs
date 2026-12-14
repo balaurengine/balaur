@@ -609,6 +609,8 @@ pub(crate) fn keep_clear(
             // sides swap on the way between it and the screen.
             let flip = crate::widget::direction::mirrored(arena, index);
             let held_now = kept.safe.turned(flip);
+            let at = crate::widget::arena::theme_at(eng, arena, index, theme);
+            let look = crate::widget::arena::look_of(arena, index, &at);
             // The width its content has to spare without safe padding: a
             // stated width grew by what it holds, a stretched one did not.
             // A `fit` container in it gives way first, down to its last step.
@@ -616,8 +618,6 @@ pub(crate) fn keep_clear(
                 let Some(gives) = fits_give(arena, index, rects) else {
                     return f32::INFINITY;
                 };
-                let at = crate::widget::arena::theme_at(eng, arena, index, theme);
-                let look = crate::widget::arena::look_of(arena, index, &at);
                 let grew = crate::widget::arrange::size_of(widget, &look.style).x > 0.0
                     && widget.layout.box_sizing != w::sizing::CONTENT;
                 let across = rect.width()
@@ -628,7 +628,10 @@ pub(crate) fn keep_clear(
                     };
                 across - content_width(arena, index, rects, theme, measure) + gives
             };
-            let want = cover.padding(rect, edges, spare, held_now).turned(flip);
+            let own = crate::widget::arrange::padding_of(widget, &look.style).turned(flip);
+            let want = cover
+                .padding(rect, edges, spare, held_now, own)
+                .turned(flip);
             let old = kept.safe;
             if [
                 want.left - old.left,
@@ -646,7 +649,6 @@ pub(crate) fn keep_clear(
             if lays_apart(&widget.kind) {
                 continue;
             }
-            let at = crate::widget::arena::theme_at(eng, arena, index, theme);
             sync(
                 &mut held,
                 arena,

@@ -253,6 +253,7 @@ pub(crate) fn menu(
     // hover, one at a time, and shuts it with the menu it hangs off.
     let inner = egui::containers::menu::is_in_menu(ui);
     let sheeted = !inner && widget.placement == w::SHEET;
+    let dims = (!inner && !sheeted).then_some(index);
     // The frame round what it opens, a fold's way: the theme's `body` table.
     let body = at.style(index).body.clone();
     let held = (entity, at.eng.tick());
@@ -289,10 +290,9 @@ pub(crate) fn menu(
             })
             .is_some()
         };
-        menu_passed(ui, at, held, widget.showing, up);
+        menu_passed(ui, at, held, (widget.showing, up), dims);
         return;
     }
-    let showing = placed.widget.showing;
     let options = &placed.widget.options;
     let look = &placed.widget.text_look;
     let mut picked = None;
@@ -347,24 +347,28 @@ pub(crate) fn menu(
         })
         .is_some()
     };
-    menu_passed(ui, at, held, showing, up);
+    menu_passed(ui, at, held, (widget.showing, up), dims);
     if let Some(choice) = picked {
         at.edits.push((entity, Edit::Choice(choice)));
     }
 }
 
-/// What a menu's pass leaves: shown while it is up, and its `showing`
+/// What a menu's pass leaves: shown while it is up, the screen under it
+/// dimmed where it is a dropdown (`dims`, its index), and its `showing`
 /// written where egui moved it.
 fn menu_passed(
     ui: &egui::Ui,
     at: &mut Painting<'_>,
     held: (balaur_core::hecs::Entity, u64),
-    showing: bool,
-    up: bool,
+    (showing, up): (bool, bool),
+    dims: Option<usize>,
 ) {
     let entity = held.0;
     if up {
         at.shown.push(entity);
+        if let Some(index) = dims {
+            crate::widget::window::dim_under_menu(ui.ctx(), at, index);
+        }
     }
     if let Some(edit) = crate::widget::shut::held_up(ui.ctx(), held, showing, up) {
         at.edits.push((entity, edit));
