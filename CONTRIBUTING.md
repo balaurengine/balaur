@@ -38,7 +38,7 @@ times.
 | `cargo check -p <crate>` | that crate and what depends on it | n/a | seconds |
 | `cargo check --workspace` | the loop while writing; fingerprints 400 crates | a full build | 23 s |
 | `scripts/precommit.sh --files` | rustfmt and the six lints that only read files | 25 s | 25 s |
-| `scripts/precommit.sh --lints` | the above, every clippy shape (thirteen on macOS, ten elsewhere) and cargo-deny | a full build | 6 s |
+| `scripts/precommit.sh --lints` | the above, every clippy shape (thirteen on macOS, ten elsewhere), the fuzz crate compiled and cargo-deny | a full build | 6 s |
 | `scripts/precommit.sh` | the above, plus every test, the scripts checked and both kinds of docs | a full build | not measured |
 | `scripts/precommit.sh --e2e` | the above, plus the live Gamend suites, every example project and the editor as native code | a full build | the above plus the pipeline |
 | `scripts/e2e.sh target/e2e hello` | one project through check, run, export, play, edit and render | n/a | 8 m |

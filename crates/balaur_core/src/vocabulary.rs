@@ -253,6 +253,10 @@ pub(crate) mod words {
     /// node too.
     pub const ANYONE: &str = "*";
 
+    /// What a `call` row's `target` names the nearest node above with: the
+    /// first one whose script has the row's method.
+    pub const ABOVE: &str = "^";
+
     pub(crate) mod settings_api {
         pub(crate) const TAGS: &str = "tags";
     }

@@ -3,8 +3,8 @@
 Balaur Script is the engine's one language, compiled to WebAssembly;
 `ARCHITECTURE.md` "Scripting" and `docs/language/` describe it. What is left
 is native code proven on two more targets, two editor tools, what an `any`
-read and a string search cost, and four additions that clearing the trap
-lint showed scripts writing by hand.
+read and a string search cost, four additions that clearing the trap lint
+showed scripts writing by hand, and a `const` list.
 
 ## Steps
 
@@ -47,6 +47,11 @@ lint showed scripts writing by hand.
    `init`, so panels hold `editor: Editor?` and check it for nil 114 times.
    Done: a field without a default may be non-optional when `init` assigns
    it on every path. The compiler holds that, and the panels drop the check.
+8. **A `const` list.** A `const` is a literal the compiler pastes at each
+   use, and a unit holds no storage of its own, so a list cannot be one. A
+   file's word list is a function that builds the list again on every call,
+   as `docks::sides()` does. Done: a `const` may be a list or a map of
+   literals, held once in the unit's static data and never changed.
 
 ## Not planned
 

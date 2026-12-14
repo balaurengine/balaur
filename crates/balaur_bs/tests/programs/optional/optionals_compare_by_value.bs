@@ -1,0 +1,75 @@
+// Two optionals are equal when both are nil, or both are there and hold equal
+// values; a struct of plain fields compares the same way, field by field.
+
+pub struct Spot { name: str?, at: Vec2?, size: float?, on: bool?, count: int }
+pub struct Pair { first: Spot, second: Spot? }
+
+fn word(k: int) -> str? {
+    if k < 0 { nil } else { "w{k}" }
+}
+fn number(k: int) -> float? {
+    if k < 0 { nil } else { k as float }
+}
+
+pub fn strings(a: int, b: int) -> str {
+    let x = word(a);
+    let y = word(b);
+    "{x == y} {x != y}"
+}
+pub fn numbers(a: int, b: int) -> str {
+    let x = number(a);
+    let y = number(b);
+    "{x == y} {x != y}"
+}
+pub fn zero_is_not_nil() -> str {
+    let none: float? = nil;
+    let zero: float? = 0.0;
+    let empty: str? = "";
+    let no_word: str? = nil;
+    let off: bool? = false;
+    let no_flag: bool? = nil;
+    "{none == zero} {empty == no_word} {off == no_flag}"
+}
+pub fn structs(k: int) -> str {
+    let a = Spot { name: word(1), at: vec2(1.0, 2.0), size: 3.0, on: true, count: 4 };
+    let b = Spot { name: word(1), at: vec2(1.0, 2.0), size: 3.0, on: true, count: 4 };
+    if k == 1 { b.name = word(2); }
+    if k == 2 { b.at = nil; }
+    if k == 3 { b.at = vec2(1.0, 2.5); }
+    if k == 4 { b.count = 5; }
+    if k == 5 { b.on = nil; }
+    "{a == b} {a != b}"
+}
+pub fn nested(k: int) -> str {
+    let spot = Spot { name: nil, at: nil, size: nil, on: nil, count: 1 };
+    let a = Pair { first: spot, second: spot };
+    let b = Pair { first: spot, second: if k == 0 { spot } else { nil } };
+    "{a == b} {a.second == b.second}"
+}
+pub fn built_strings() -> bool {
+    // Two strings of one text and two addresses.
+    let x: str? = "ab" + "c";
+    let y: str? = "a" + "bc";
+    x == y
+}
+
+// expect: strings(1, 1) == "true false"
+// expect: strings(1, 2) == "false true"
+// expect: strings(-1, -1) == "true false"
+// expect: strings(-1, 1) == "false true"
+// expect: strings(1, -1) == "false true"
+// expect: numbers(2, 2) == "true false"
+// expect: numbers(2, 3) == "false true"
+// expect: numbers(-1, -1) == "true false"
+// expect: numbers(0, -1) == "false true"
+// expect: zero_is_not_nil() == "false false false"
+// expect: structs(0) == "true false"
+// expect: structs(1) == "false true"
+// expect: structs(2) == "false true"
+// expect: structs(3) == "false true"
+// expect: structs(4) == "false true"
+// expect: structs(5) == "false true"
+// expect: nested(0) == "true true"
+// expect: nested(1) == "false false"
+// expect: built_strings() == true
+// live: 0

@@ -135,6 +135,16 @@ pub const CLASSES: &[(&str, &str)] = &[
     ("INPUT_POINTER", balaur_core::tags::POINTER),
 ];
 
+/// The events a control says, as a `bindings` row names them.
+pub(crate) const CONTROL_EVENTS: &[(&str, &str)] = &[
+    ("EVENT_POINTER_CLICK", balaur_core::hooks::POINTER_CLICK),
+    (
+        "EVENT_VALUE_CHANGED",
+        crate::widget::input::VALUE_CHANGED_EVENT,
+    ),
+    ("EVENT_SUBMITTED", crate::widget::input::SUBMITTED_EVENT),
+];
+
 /// Keyboard modifiers accepted by shortcut bindings.
 pub const MODIFIERS: &[(&str, &str)] = &[
     ("MODIFIER_CMD", w::CMD),
@@ -159,6 +169,7 @@ pub(crate) fn install_ui_api(m: &mut Module<Engine>) {
         .chain(FONT_STYLES)
         .chain(CLASSES)
         .chain(MODIFIERS)
+        .chain(CONTROL_EVENTS)
     {
         m.constant(name, Value::Str((*value).to_string()));
     }
@@ -166,7 +177,7 @@ pub(crate) fn install_ui_api(m: &mut Module<Engine>) {
     install_fonts(m);
     crate::contrast::install(m);
     install_widget_layer(m);
-    crate::widget::write::install(m);
+    crate::widget::control::install(m);
     install_scale(m);
     install_classes(m);
     crate::pacing::install(m);

@@ -201,6 +201,22 @@ fn a_float_reads_back_as_written_and_a_whole_one_fills_an_int() {
 }
 
 #[test]
+fn a_whole_set_naming_what_a_component_holds_puts_the_rest_back_at_its_defaults() {
+    let (app, e) = app_with_dial();
+    let both: toml::Value = toml::from_str("level = 0.5\nnotches = 7").unwrap();
+    components::set_whole(&app.engine, e, "dial", Some(&both)).unwrap();
+    let level: toml::Value = toml::from_str("level = 0.5").unwrap();
+    components::set_whole(&app.engine, e, "dial", Some(&level)).unwrap();
+    let table = components::get(&app.engine, e, "dial").unwrap();
+    assert_eq!(
+        table["level"].as_float(),
+        Some(0.5),
+        "the control: what it named"
+    );
+    assert_eq!(table["notches"].as_integer(), Some(2));
+}
+
+#[test]
 fn a_refused_write_puts_back_what_the_node_held() {
     let (app, e) = app_with_dial();
     let too_far: toml::Value = toml::from_str("level = 3.0").unwrap();
@@ -415,6 +431,32 @@ fn a_write_of_two_keys_names_both_and_leaves_the_rest() {
             Knob::NAMES.iter().position(|n| *n == "clicks").unwrap()
         ))
     );
+}
+
+#[test]
+fn a_script_s_patch_of_two_keys_is_one_write_naming_both() {
+    use balaur_script::Value;
+    let mut app = App::new(AppConfig::bare(".")).unwrap();
+    app.add_component::<Knob>();
+    let root = app.engine.root();
+    let e = balaur_core::scene::spawn_node(&mut app.engine.world_mut(), "K", root);
+    components::add(&app.engine, e, "knob", None).unwrap();
+    let heard = || HEARD.with(|heard| heard.borrow().len());
+
+    let before = heard();
+    let two = Value::Map(vec![
+        ("face".into(), Value::Str("ridged".into())),
+        ("turn".into(), Value::Num(0.5)),
+    ]);
+    assert!(balaur_core::node_api::patch_component_of(&app.engine, e, "knob", &two).unwrap());
+    assert_eq!(heard(), before + 1, "the hook ran once for the two keys");
+    let Some(Written::Properties(indexes)) = last_heard() else {
+        panic!("a two-key write said {:?}", last_heard());
+    };
+    assert_eq!(indexes.iter().count(), 2);
+    let table = components::get(&app.engine, e, "knob").unwrap();
+    assert_eq!(table["face"].as_str(), Some("ridged"));
+    assert_eq!(table["turn"].as_float(), Some(0.5));
 }
 
 #[test]

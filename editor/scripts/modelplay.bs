@@ -150,7 +150,7 @@ pub fn fill(state: &mut editor::State) {
     if !foot.is_valid() {
         return;
     }
-    ui::write([foot.get_node("Clip")], [choice]);
+    form::write([foot.get_node("Clip")], [choice]);
     transport::fill(state, foot.get_node("Bar"), held.bar, heard);
 }
 

@@ -46,7 +46,7 @@ pub enum Action {
     /// `events.emit(value)`.
     Emit,
     /// Call the method `value` on the target with the event's values, then
-    /// the bound node; with no target, on the nearest node at or above the
+    /// the bound node. The target [`ABOVE`] is the nearest node above the
     /// bound one whose script has the method.
     Call,
     /// Show or hide the target; `value` is read as a bool.
@@ -99,9 +99,9 @@ pub struct Binding {
     pub when_source: String,
     pub action: Action,
     /// A node path relative to the bound node (`%Name` its scene's unique
-    /// node), or a variable name for the
-    /// variable actions. Empty means the bound node itself, and for `call`
-    /// the nearest at or above it whose script has the method.
+    /// node, `%` the root of the scene holding it), or a variable name for the variable
+    /// actions. Empty means the bound node itself. A `call` row also takes
+    /// [`ABOVE`].
     pub target: String,
     pub value: Value,
     /// Whose event the row hears: empty for the bound node's own, a path
@@ -109,7 +109,7 @@ pub struct Binding {
     pub from: String,
 }
 
-pub use crate::vocabulary::words::ANYONE;
+pub use crate::vocabulary::words::{ABOVE, ANYONE};
 
 impl Binding {
     /// The event's name as a script hears it, `emitted:` off.
@@ -391,7 +391,7 @@ fn binding_of(
 // Written `[[nodes.bindings.rows]]` in a scene: a table with one property,
 // like every other component. The rows as parsed, conditions read, are the
 // `Bindings` beside it.
-/// Reactions the node runs from a table: each row is an `event`, a `when` over the scene's `[variables]`, an `action`, a `target` node and a `value`. A row with `from` hears another node's event: a path from this node, or `"*"` for every sender.
+/// Reactions the node runs from a table: each row is an `event`, a `when` over the scene's `[variables]`, an `action`, a `target` node and a `value`. A row with `from` hears another node's event: a path from this node, or `"*"` for every sender. A row naming no `target` acts on its own node; `%` is the root of the scene holding it, and a `call` row's `^` the nearest node above whose script has the method.
 #[derive(Clone, Debug, PartialEq, Component)]
 #[component(
     name = "bindings",
@@ -572,31 +572,32 @@ fn target_of(eng: &Engine, entity: Entity, row: &Binding) -> Result<Entity> {
         .ok_or_else(|| anyhow!("`{}` names no node from here", row.target))
 }
 
-/// The node a row naming no target calls `method` on: the bound node where
-/// its script has it, else the nearest node above it whose script does, as
-/// a scene's buttons reach the script of the screen that holds them. Where
-/// none has it, the bound node, with a warning: a row that reaches nothing
-/// is a slip.
-fn answerer(
+/// The node a `call` row runs `method` on: its target, where [`ABOVE`] is
+/// the nearest node above the bound one whose script has the method.
+fn called(
     eng: &Engine,
     host: &dyn balaur_script::ScriptHost<Engine>,
     entity: Entity,
+    row: &Binding,
     method: &str,
-) -> Entity {
-    let mut at = Some(entity);
-    while let Some(node) = at {
-        if host.has_method(crate::node_id_of(node), method) {
-            return node;
+) -> Result<Entity> {
+    let on = if row.target == ABOVE {
+        let world = eng.world();
+        let above = |node| world.get::<&crate::scene::Parent>(node).ok().map(|p| p.0);
+        let mut at = above(entity);
+        while let Some(node) = at.filter(|&node| !host.has_method(crate::node_id_of(node), method))
+        {
+            at = above(node);
         }
-        at = eng
-            .world()
-            .get::<&crate::scene::Parent>(node)
-            .ok()
-            .map(|p| p.0);
+        at.ok_or_else(|| anyhow!("no script above has `{method}`, which the row calls"))?
+    } else {
+        target_of(eng, entity, row)?
+    };
+    if !host.has_method(crate::node_id_of(on), method) {
+        let path = crate::scene::node_path(&eng.world(), on);
+        bail!("`{path}` has no method `{method}`, which the row calls");
     }
-    let path = crate::scene::node_path(&eng.world(), entity);
-    tracing::warn!("the binding at `{path}` calls `{method}`, which no script at or above it has");
-    entity
+    Ok(on)
 }
 
 /// An event's values as a handler is handed them: `args`, then `source`, the
@@ -668,19 +669,15 @@ fn run(
             } else {
                 named
             };
-            let target = target_of(eng, entity, row)?;
-            if let Some(host) = eng.script_host() {
-                let mut args = args.to_vec();
-                args.push(source.map_or(Value::Nil, |source| {
-                    Value::Node(crate::node_id_of(source).0)
-                }));
-                let on = if row.target.is_empty() {
-                    answerer(eng, host.as_ref(), entity, &method)
-                } else {
-                    target
-                };
-                host.call_on(crate::node_id_of(on), &method, &args);
-            }
+            let Some(host) = eng.script_host() else {
+                return Ok(());
+            };
+            let on = called(eng, host.as_ref(), entity, row, &method)?;
+            let mut args = args.to_vec();
+            args.push(source.map_or(Value::Nil, |source| {
+                Value::Node(crate::node_id_of(source).0)
+            }));
+            host.call_on(crate::node_id_of(on), &method, &args);
             Ok(())
         }
         // The rest reach verbs core does not own. Each plugin that owns one

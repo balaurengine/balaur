@@ -2,6 +2,8 @@
 // extension, a row per line and a cell per comma. The Header chip reads the
 // first line as the columns' names.
 
+use scripts::editor;
+
 const ASSET_EDITORS: str = "asset_editors";
 const EXTENSIONS: str = "extensions";
 const TITLE: str = "title";
@@ -63,11 +65,11 @@ impl Csvtable {
             rows.push({ CONTROLS: cells });
             first = false;
         }
-        let editor = scene::root().get_node(EDITOR);
-        if !editor.is_valid() {
+        let editor: editor::Editor? = scene::root().get_node(EDITOR).script;
+        if editor == nil {
             log::warn("csvtable: no {EDITOR} node to fill the table through");
             return;
         }
-        editor.call("kit_rows", payload[HOST], BODY, rows);
+        editor.unwrap().kit_rows(payload[HOST].as_str(), BODY, rows);
     }
 }

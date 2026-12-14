@@ -115,6 +115,13 @@ jobs:
         run: |
           cargo clippy --manifest-path examples/extension_greeter/Cargo.toml \
             --target-dir target/extension_greeter --all-targets -- -D warnings
+      # fuzz/ is its own workspace too, and fuzz.yml builds it only at night.
+      # `fuzzing` is the cfg `cargo fuzz` sets, which opens each crate's hooks.
+      - name: Fuzz targets
+        if: runner.os == 'Linux'
+        env:
+          RUSTFLAGS: --cfg fuzzing
+        run: cargo check --manifest-path fuzz/Cargo.toml --target-dir target/fuzz
 
   house-rules:
     name: house rules

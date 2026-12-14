@@ -1,13 +1,42 @@
-//! `ui::write` and `ui::patch`: a control table written onto a widget node,
-//! each key to the component its kind reads and only what moved, and a
-//! reader's edit reaching the method the table names.
+//! The editor's control script (`editor/scripts/items/control.bs`): a
+//! `ui::Control` written onto a widget node, each row to the component its
+//! kind reads and only what moved, and a reader's edit reaching the method
+//! the control names.
 
 use balaur::{AppConfig, standard_app};
 use balaur_core::App;
 use balaur_core::hecs::Entity;
 
-/// A `Root` running `body`, over a `Bar` row holding two plain widgets, `A`
-/// and `B`, to write.
+const CONTROL_SCRIPT: &str = include_str!("../../../../editor/scripts/items/control.bs");
+const ROW_WORDS: &str = include_str!("../../../../editor/scripts/words/rows.bs");
+
+/// What every `Root` script opens with: the control a node runs, typed.
+const HELD: &str = "use items::control;
+
+fn held(node: Node) -> control::Control {
+    let found: control::Control? = node.script;
+    found.unwrap()
+}
+
+";
+
+const CONTROL: &str =
+    "script = { source = \"scripts/items/control.bs\" }\nwidget = { kind = \"label\" }\n";
+
+/// The rows of a control that say who hears it, what it holds and whether
+/// it shows: its script writes none of them onto a component.
+const HEARERS: [&str; 7] = [
+    "controls",
+    "on_click",
+    "on_change",
+    "on_submit",
+    "target",
+    "data",
+    "visible",
+];
+
+/// A `Root` running `body`, over a `Bar` row holding two controls, `A` and
+/// `B`, to write.
 fn app_with(body: &str) -> (tempfile::TempDir, App) {
     app_with_bar(body, None)
 }
@@ -16,25 +45,34 @@ fn app_with(body: &str) -> (tempfile::TempDir, App) {
 /// than the root.
 fn app_with_bar(body: &str, bar: Option<&str>) -> (tempfile::TempDir, App) {
     let dir = tempfile::tempdir().unwrap();
-    std::fs::write(
-        dir.path().join("project.toml"),
+    let write = |name: &str, text: &str| {
+        let path = dir.path().join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    };
+    write(
+        "project.toml",
         "[application]\nname = \"p\"\nmain_scene = \"main.toml\"\n",
-    )
-    .unwrap();
-    std::fs::write(
-        dir.path().join("main.toml"),
-        format!(
-            "[[nodes]]\nid = \"root\"\nname = \"Root\"\nscript = {{ source = \"root.bs\" }}\n\n\
+    );
+    write(
+        "main.toml",
+        &format!(
+            "[[nodes]]\nid = \"root\"\nname = \"Root\"\nscript = {{ source = \"scripts/root.bs\" }}\n\n\
          [[nodes]]\nid = \"bar\"\nname = \"Bar\"\nparent = \"root\"\nwidget = {{ kind = \"row\", x = 0.0, y = 0.0 }}\n{}\n\
-         [[nodes]]\nid = \"a\"\nname = \"A\"\nparent = \"bar\"\nwidget = {{ kind = \"label\" }}\n\n\
-         [[nodes]]\nid = \"b\"\nname = \"B\"\nparent = \"bar\"\nwidget = {{ kind = \"label\" }}\n",
-            if bar.is_some() { "script = { source = \"bar.bs\" }" } else { "" }
+         [[nodes]]\nid = \"a\"\nname = \"A\"\nparent = \"bar\"\n{CONTROL}\n\
+         [[nodes]]\nid = \"b\"\nname = \"B\"\nparent = \"bar\"\n{CONTROL}",
+            if bar.is_some() {
+                "script = { source = \"scripts/bar.bs\" }"
+            } else {
+                ""
+            }
         ),
-    )
-    .unwrap();
-    std::fs::write(dir.path().join("root.bs"), body).unwrap();
+    );
+    write("scripts/root.bs", &format!("{HELD}{body}"));
+    write("scripts/items/control.bs", CONTROL_SCRIPT);
+    write("scripts/words/rows.bs", ROW_WORDS);
     if let Some(bar) = bar {
-        std::fs::write(dir.path().join("bar.bs"), bar).unwrap();
+        write("scripts/bar.bs", bar);
     }
     let mut config = AppConfig::dev(dir.path().to_string_lossy().as_ref());
     config.watch = false;
@@ -73,11 +111,11 @@ impl Root {
         self.frames += 1;
         let a = self.node.get_node(\"Bar/A\");
         if self.frames == 1 {
-            ui::write([a], [ui::Control { kind: \"text_field\", prefix: \"at\" }]);
+            held(a).write(ui::Control { kind: \"text_field\", prefix: \"at\" });
         } else {
-            ui::write([a], [ui::Control { kind: \"label\", text: \"plain\" }]);
+            held(a).write(ui::Control { kind: \"label\", text: \"plain\" });
         }
-        ui::write([self.node.get_node(\"Bar/B\")], [ui::Control { kind: \"number_field\", prefix: \"at\" }]);
+        held(self.node.get_node(\"Bar/B\")).write(ui::Control { kind: \"number_field\", prefix: \"at\" });
     }
 }
 ",
@@ -104,16 +142,20 @@ impl Root {
 }
 
 #[test]
-fn a_reader_s_click_reaches_its_method_and_a_script_s_write_does_not() {
+fn a_reader_s_click_reaches_the_method_a_control_names_and_a_script_s_write_does_not() {
     let (_dir, mut app) = app_with(
-        "pub class Root { node: Node, on: bool, edits: int }
+        "pub class Root { node: Node, on: bool, edits: int, of: int }
 impl Root {
     pub fn update(dt: float) {
-        ui::write([self.node.get_node(\"Bar/A\")], [ui::Control { kind: \"checkbox\", checked: self.on, on_change: \"toggled\", target: self.node }]);
+        let boxed = held(self.node.get_node(\"Bar/A\"));
+        let spec = ui::Control { kind: \"checkbox\", checked: self.on, on_change: \"toggled\", target: self.node, data: 7 };
+        boxed.write(spec);
+        boxed.bind(spec);
     }
-    pub fn toggled(data: any, v: any) {
+    pub fn toggled(v: any, control: control::Control) {
         self.edits += 1;
         self.on = v.as_bool();
+        self.of = control.data().as_int();
     }
 }
 ",
@@ -127,6 +169,7 @@ impl Root {
     assert!(balaur_ui::click(&app.engine, boxed, false));
     app.tick(1.0 / 60.0);
     assert_eq!(number(&app, "edits"), Some(1.0));
+    assert_eq!(number(&app, "of"), Some(7.0), "the control holds its data");
     assert_eq!(
         prop(&app, boxed, "widget_check", "checked"),
         Some(toml::Value::Boolean(true))
@@ -143,56 +186,33 @@ impl Root {
     );
     assert_eq!(
         prop(&app, boxed, "widget_check", "checked"),
-        Some(toml::Value::Boolean(false)),
-        "and `ui.write` writes only what its own table changed"
+        Some(toml::Value::Boolean(true)),
+        "and the control's next write holds the box to what it asks"
     );
 }
 
-// The handler's name is the writer's to keep: the label senses the pointer's
-// click for it, the method is handed the table's data, a `true` and the
-// control, and the widget holds no such row.
+// Every row of the record, but those that say who hears a control, what it
+// holds and whether it shows.
 #[test]
-fn a_label_s_click_calls_the_method_its_table_names() {
-    let (_dir, mut app) = app_with(
-        "pub class Root { node: Node, picked: str, with: bool }
-impl Root {
-    pub fn update(dt: float) {
-        ui::write([self.node.get_node(\"Bar/A\")], [ui::Control { kind: \"label\", text: \"One\", width: 80, on_click: \"pick\", target: self.node, data: \"one\" }]);
-        ui::write([self.node.get_node(\"Bar/B\")], [ui::Control { kind: \"label\", text: \"Two\", width: 80 }]);
-    }
-    pub fn pick(data: str, on: bool, node: Node) {
-        self.picked = \"{data} from {node.name()}\";
-        self.with = on;
-    }
-}
-",
-    );
-    let ctx = egui::Context::default();
-    app.tick(1.0 / 60.0);
-    crate::support::settle(&app, &ctx);
-    let (a, b) = (node(&app, "Root/Bar/A"), node(&app, "Root/Bar/B"));
-    assert_eq!(prop(&app, a, "widget", "on_click"), None, "no row holds it");
-    assert_eq!(prop(&app, a, "widget", "target"), None, "nor its target");
-    let root = node(&app, "Root");
-    let picked = |app: &App| crate::support::script_text(app, root, "picked");
-    let click = |app: &mut App, at: Entity| {
-        let at = balaur_ui::widget_rect(at).expect("drawn").center();
-        crate::support::pass(app, &ctx, crate::support::press(at, true));
-        crate::support::pass(app, &ctx, crate::support::press(at, false));
-        app.tick(1.0 / 60.0);
-    };
-    click(&mut app, b);
-    assert_eq!(
-        picked(&app),
-        Some(String::new()),
-        "a label naming none lets it by"
-    );
-    click(&mut app, a);
-    assert_eq!(picked(&app), Some("one from A".into()));
-    assert_eq!(
-        flag(&app, "with"),
-        Some(balaur_script::Value::Bool(true)),
-        "a click is a `true`"
+fn the_control_script_writes_every_row_a_control_names() {
+    let (_dir, app) = app_with("pub class Root { node: Node }\n");
+    let host = balaur::script_bs::BsHost::of(&app.engine).expect("the script host");
+    let api = host.api();
+    let (_, fields) = api
+        .structs
+        .iter()
+        .find(|(name, _)| name == "ui::Control")
+        .expect("the record a control is");
+    assert!(fields.len() > 60, "the control: the record whole");
+    let unwritten: Vec<&str> = fields
+        .iter()
+        .map(|(name, _)| name.as_str())
+        .filter(|name| !HEARERS.contains(name))
+        .filter(|name| !CONTROL_SCRIPT.contains(&format!("self.was.{name} = ")))
+        .collect();
+    assert!(
+        unwritten.is_empty(),
+        "rows the script never writes: {unwritten:?}"
     );
 }
 
@@ -210,7 +230,7 @@ impl Root {
         } else {
             ui::Control { kind: \"number_field\", value: -24.0, tooltip: \"Start\" }
         };
-        ui::write([self.node.get_node(\"Bar/A\")], [control]);
+        held(self.node.get_node(\"Bar/A\")).write(control);
     }
 }
 ",
@@ -259,13 +279,13 @@ impl Root {
         self.frame += 1;
         let a = self.node.get_node(\"Bar/A\");
         if self.frame == 1 {
-            ui::write([a], [ui::Control { kind: \"label\", text: \"first\" }]);
+            held(a).write(ui::Control { kind: \"label\", text: \"first\" });
         } else if self.frame == 2 {
-            self.wrote = ui::patch(a, ui::Control { text: \"moved\" });
+            self.wrote = held(a).patch(ui::Control { text: \"moved\" });
         } else if self.frame == 3 {
-            self.again = ui::patch(a, ui::Control { text: \"moved\" });
+            self.again = held(a).patch(ui::Control { text: \"moved\" });
         } else if self.frame == 4 {
-            ui::write([a], [ui::Control { kind: \"label\", text: \"first\" }]);
+            held(a).write(ui::Control { kind: \"label\", text: \"first\" });
         }
     }
 }
@@ -295,25 +315,29 @@ fn a_patch_writes_what_moved_and_the_next_write_compares_against_it() {
 }
 
 #[test]
-fn a_click_calls_its_target_and_not_a_nearer_node_with_the_same_method() {
+fn a_row_a_script_writes_calls_its_target_and_not_a_nearer_node_with_the_method() {
     let (_dir, mut app) = app_with_bar(
         "pub class Root { node: Node, frames: int, picks: int }
 impl Root {
     pub fn update(dt: float) {
         self.frames += 1;
         let a = self.node.get_node(\"Bar/A\");
-        ui::write([a], [ui::Control { kind: \"button\", text: \"Go\", on_click: \"pick\", target: self.node }]);
+        if self.frames == 1 {
+            scene::set_components([scene::ComponentWrite { node: a, component: \"widget\", values: { \"kind\": \"button\", \"text\": \"Go\" } }]);
+            let row: any = { \"event\": \"pointer_click\", \"action\": \"call\", \"target\": \"../..\", \"value\": \"pick\" };
+            scene::set_components([scene::ComponentWrite { node: a, component: \"bindings\", values: { \"rows\": [row] } }]);
+        }
         if self.frames == 2 {
             ui::click(a);
         }
     }
-    pub fn pick(data: any, on: any) { self.picks += 1; }
+    pub fn pick(button: any, control: Node) { self.picks += 1; }
 }
 ",
         Some(
             "pub class Bar { node: Node, stolen: int }
 impl Bar {
-    pub fn pick(data: any, on: any) { self.stolen += 1; }
+    pub fn pick(button: any, control: Node) { self.stolen += 1; }
 }
 ",
         ),
@@ -325,39 +349,7 @@ impl Bar {
     assert_eq!(
         crate::support::script_number(&app, node(&app, "Root/Bar"), "stolen"),
         Some(0.0),
-        "the row's own script declares `pick` too, and is not called"
-    );
-}
-
-#[test]
-fn a_control_naming_a_handler_and_no_target_is_refused() {
-    balaur_core::logbuf::capture_for_test();
-    let (_dir, mut app) = app_with(
-        "pub class Root { node: Node, frames: int, written: int }
-impl Root {
-    pub fn update(dt: float) {
-        self.frames += 1;
-        ui::write([self.node.get_node(\"Bar/A\")], [ui::Control { kind: \"button\", text: \"Go\", on_click: \"pick\" }]);
-        self.written += 1;
-    }
-    pub fn pick(data: any, on: any) {}
-}
-",
-    );
-    app.tick(1.0 / 60.0);
-    assert!(
-        number(&app, "frames").is_some_and(|n| n > 0.0),
-        "the script ran"
-    );
-    assert_eq!(number(&app, "written"), Some(0.0));
-    let said: Vec<String> = balaur_core::logbuf::heard()
-        .into_iter()
-        .map(|e| e.message)
-        .collect();
-    assert!(
-        said.iter()
-            .any(|line| line.contains("pick") && line.contains("target")),
-        "the error names the method and what is missing: {said:#?}"
+        "the bar between them declares `pick` too, and is not called"
     );
 }
 
@@ -374,7 +366,7 @@ impl Root {
         if self.frames == 2 {
             a.set_visible(true);
         }
-        ui::write([a], [ui::Control { kind: \"label\", text: \"\", visible: false }]);
+        held(a).write(ui::Control { kind: \"label\", text: \"\", visible: false });
     }
 }
 ",
@@ -404,7 +396,7 @@ impl Root {
         } else {
             ui::Control { kind: \"number_field\", value: -24.0 }
         };
-        ui::write([a], [control]);
+        held(a).write(control);
         if self.frames == 2 {
             ui::edit(a, 0.75);
         }
@@ -425,4 +417,36 @@ impl Root {
         Some(toml::Value::Float(1.0)),
         "the edit did not keep the range the next table dropped"
     );
+}
+
+#[test]
+fn a_listener_hears_a_reader_s_edit_in_the_tick_that_applies_it() {
+    let (_dir, mut app) = app_with(
+        "pub class Root { node: Node, edits: int, at: int, frames: int, got: int }
+impl Root {
+    pub fn init() {
+        let a = self.node.get_node(\"Bar/A\");
+        scene::set_components([scene::ComponentWrite { node: a, component: \"widget\", values: { \"kind\": \"checkbox\" } }]);
+        events::listen(self.node, \"value_changed\", a, 7);
+    }
+    pub fn update(dt: float) { self.frames += 1; }
+    pub fn on_value_changed(value: any, source: Node, data: any) {
+        self.edits += 1;
+        self.at = self.frames;
+        self.got = data.as_int();
+    }
+}
+",
+    );
+    app.tick(1.0 / 60.0);
+    let boxed = node(&app, "Root/Bar/A");
+    assert!(balaur_ui::click(&app.engine, boxed, false));
+    app.tick(1.0 / 60.0);
+    assert_eq!(number(&app, "edits"), Some(1.0), "heard in the one tick");
+    assert_eq!(
+        number(&app, "at"),
+        Some(1.0),
+        "and before that tick's update"
+    );
+    assert_eq!(number(&app, "got"), Some(7.0));
 }

@@ -732,37 +732,17 @@ macro_rules! each_beside {
 #[cfg(test)]
 pub(crate) use each_beside;
 
-/// Every component beside `widget`, by name.
-pub(crate) fn names() -> &'static [&'static str] {
-    macro_rules! name_each {
-        (; $($beside:ty),*) => {
-            &[$(<$beside as Component>::NAME),*]
-        };
-    }
-    each_beside!(name_each!())
-}
-
-/// A component beside `widget` holding a row, and the kinds it holds it for.
-pub(crate) struct Owner {
-    pub(crate) name: &'static str,
-    pub(crate) reads: fn(&str) -> bool,
-}
-
 /// Every component beside `widget` holding the row `key`: two where their
-/// kinds are apart, as a `scroll`'s and a `slider`'s `axis`. `ui.write` asks
-/// for each row of a control's table, so the answer is looked up, not searched.
-pub(crate) fn owners_of(key: &str) -> &'static [Owner] {
-    static OWNERS: OnceLock<FxHashMap<&'static str, Vec<Owner>>> = OnceLock::new();
+/// kinds are apart, as a `scroll`'s and a `slider`'s `axis`.
+pub(crate) fn owners_of(key: &str) -> &'static [&'static str] {
+    static OWNERS: OnceLock<FxHashMap<&'static str, Vec<&'static str>>> = OnceLock::new();
     OWNERS
         .get_or_init(|| {
-            let mut owners: FxHashMap<&'static str, Vec<Owner>> = FxHashMap::default();
+            let mut owners: FxHashMap<&'static str, Vec<&'static str>> = FxHashMap::default();
             macro_rules! own_each {
                 ($owners:expr; $($beside:ty),*) => {
                     $(for row in <$beside as Fields>::NAMES {
-                        $owners.entry(*row).or_default().push(Owner {
-                            name: <$beside as Component>::NAME,
-                            reads: <$beside>::reads,
-                        });
+                        $owners.entry(*row).or_default().push(<$beside as Component>::NAME);
                     })*
                 };
             }
@@ -771,15 +751,6 @@ pub(crate) fn owners_of(key: &str) -> &'static [Owner] {
         })
         .get(key)
         .map_or(&[][..], Vec::as_slice)
-}
-
-/// The component holding the row `key` for a widget of `kind`: the one of its
-/// owners that kind reads, else the first, which then says it is idle there.
-pub(crate) fn owner_for<'a>(owners: &'a [Owner], kind: &str) -> Option<&'a Owner> {
-    owners
-        .iter()
-        .find(|owner| (owner.reads)(kind))
-        .or_else(|| owners.first())
 }
 
 /// Refuse a row of a screen class's table that no component a widget of
@@ -796,7 +767,7 @@ pub(crate) fn check_class_row(kind: &str, key: &str, value: &toml::Value) -> Res
     }
     each_beside!(try_each!(key, value, kind));
     match owners_of(key).first() {
-        Some(owner) => anyhow::bail!("a `{kind}` widget reads nothing of `{}`", owner.name),
+        Some(owner) => anyhow::bail!("a `{kind}` widget reads nothing of `{owner}`"),
         None => anyhow::bail!("is not a widget property"),
     }
 }

@@ -711,9 +711,12 @@ fn whole(
         // copy: the write's own table, started from the defaults.
         values::properties_from(eng, &schema, (*defaults).clone(), &passes, params)?
     };
+    // A derived one's table names only some keys: the rest go back to their
+    // defaults, so it is the same only where they are there already.
     if attached
         && let Some(table) = full.as_table()
         && property::holds_already(eng, entity, index, table)
+        && (!derived || property::holds_defaults_but(eng, entity, index, table, &defaults))
     {
         unchanged(eng, entity, name);
         return Ok(());

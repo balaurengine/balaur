@@ -51,6 +51,9 @@ part. A part's root reads its own file's names. A scene made at run time with `s
 its file's names too. Two unique nodes of one name in a file refuse to load, and so does a root marked
 unique.
 
+A bare `%` is the root of the scene holding the node, which no name marks: `node.get_node("%")` from a
+screen's button is the screen. A part's root is held by the scene that placed it.
+
 A plain path breaks without a word when a scene is rearranged. The `plain-node-path` rule of
 `[check] script_lints` warns on each path a script or a scene spells with a plain name or `..`.
 
@@ -120,6 +123,10 @@ There are three ways to reach another script.
 The typed form answers nil when the node runs another class. On a match, a call on it is a direct call,
 with its types checked.
 
+`balaur check` warns with `untyped-call` on a call by name whose node runs a script it can tell, since
+the typed form reaches that one. A call on the script's own node stays: it runs as a call of its own,
+so an error in it ends that call alone.
+
 ```bs
 // scripts/scene_tree.bs
 pub class SceneTree {
@@ -141,6 +148,28 @@ impl Inspector {
         let tree: scene_tree::SceneTree? = self.node.get_node("../Tree").script;
         if tree != nil {
             log::info("{tree.unwrap().size}");
+        }
+    }
+}
+```
+
+A parameter typed as a script's class does the same for a node the engine hands in: the source of an
+event, or the node a `bindings` row sits on. A `scene_tree::SceneTree?` parameter is nil for a node running
+another class, and a plain `scene_tree::SceneTree` fails that call with an error naming the class.
+
+```bs
+// scripts/outline.bs
+use scene_tree;
+
+pub class Outline {
+    node: Node,
+    pub rows: int,
+}
+
+impl Outline {
+    pub fn on_resized(_size: any, tree: scene_tree::SceneTree?) {
+        if tree != nil {
+            self.rows = tree.unwrap().size;
         }
     }
 }

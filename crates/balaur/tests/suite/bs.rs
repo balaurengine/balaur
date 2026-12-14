@@ -1064,41 +1064,73 @@ fn the_editor_libraries_answer_a_script_that_uses_them() {
     );
 }
 
-const NAMED_HANDLERS: &str = r#"pub class Panel { node: Node, frame: int, said: str, clicks: int }
+const HELD_CONTROL: &str = r"pub class Control { node: Node, held: any }
+impl Control {
+    pub fn hold(data: any) { self.held = data; }
+    pub fn data() -> any { self.held }
+}
+";
+
+const ROW_HANDLERS: &str = r#"use control;
+
+pub class Panel { node: Node, frame: int, said: str, clicks: int }
 impl Panel {
     pub fn update(dt: float) {
         self.frame += 1;
         let field = self.node.get_node("Strip/Field");
         let go = self.node.get_node("Strip/Go");
-        ui::write([field], [ui::Control { kind: "text_field", text: "", on_change: "typed", target: self.node, data: "query" }]);
-        ui::write([go], [ui::Control { kind: "button", text: "Go", on_click: "pressed", target: self.node, data: 7 }]);
+        if self.frame == 1 {
+            field.widget.kind = "text_field";
+            go.widget.kind = "button";
+            go.widget.text = "Go";
+            bind(field, "emitted:value_changed", "typed", "query");
+            bind(go, "pointer_click", "pressed", 7);
+        }
         if self.frame == 2 {
             ui::edit(field, "ball");
             ui::click(go);
         }
     }
-    pub fn typed(data: any, text: any) {
-        self.said = "{data}={text}";
+    pub fn typed(text: any, field: control::Control) {
+        self.said = "{field.data()}={text}";
     }
-    pub fn pressed(data: any, on: any) {
-        if on.as_bool() {
-            self.clicks += data.as_int();
-        }
+    pub fn pressed(_button: any, go: control::Control) {
+        self.clicks += go.data().as_int();
     }
+}
+
+fn bind(node: Node, event: str, method: str, data: any) {
+    let held: control::Control? = node.script;
+    held.unwrap().hold(data);
+    let row: any = { "event": event, "action": "call", "target": "../..", "value": method };
+    scene::set_components([scene::ComponentWrite { node: node, component: "bindings", values: { "rows": [row] } }]);
 }
 "#;
 
-// A script that hands the engine no functions names its handler: the edit
-// calls it on the control's target, with the table's data first.
+// What a form kit does in script: a control's row calls the method on its
+// target with the edit and the control, typed as the class it runs, which
+// holds the data.
 #[test]
-fn a_written_control_calls_the_method_it_names_with_its_data() {
+fn a_bound_control_hands_its_method_the_edit_and_itself_holding_its_data() {
     use balaur_script::Value::{Int, Str};
-    let dir = one_script("Panel", NAMED_HANDLERS);
+    let dir = one_script("Panel", ROW_HANDLERS);
+    std::fs::write(dir.path().join("scripts/control.bs"), HELD_CONTROL).unwrap();
     let scene = dir.path().join("main.toml");
     let mut text = std::fs::read_to_string(&scene).unwrap();
+    let held = "script = { source = \"scripts/control.bs\" }\n";
     text.push_str("\n[[nodes]]\nid = \"strip\"\nname = \"Strip\"\nparent = \"panel\"\n[nodes.widget]\nkind = \"row\"\n");
-    text.push_str("\n[[nodes]]\nid = \"field\"\nname = \"Field\"\nparent = \"strip\"\n[nodes.widget]\nkind = \"label\"\n");
-    text.push_str("\n[[nodes]]\nid = \"go\"\nname = \"Go\"\nparent = \"strip\"\n[nodes.widget]\nkind = \"label\"\n");
+    for (id, name) in [("field", "Field"), ("go", "Go")] {
+        text += &[
+            "\n[[nodes]]\nid = \"",
+            id,
+            "\"\nname = \"",
+            name,
+            "\"\nparent = \"strip\"\n",
+            held,
+            "[nodes.widget]\nkind = \"label\"\n",
+        ]
+        .concat();
+    }
     std::fs::write(&scene, text).unwrap();
     let mut app = booted(dir.path());
     ticked(&mut app, 4);

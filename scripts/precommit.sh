@@ -164,6 +164,9 @@ features_stream() {
     --features "$SERVER_FEATURES,extensions" -- -D warnings || bad=1
   step 'clippy greeter' cargo clippy --manifest-path examples/extension_greeter/Cargo.toml \
     --target-dir target/shape/greeter --all-targets -- -D warnings || bad=1
+  # Out of the workspace as well, and otherwise built only at night.
+  step 'check fuzz' env RUSTFLAGS='--cfg fuzzing' cargo check --manifest-path fuzz/Cargo.toml \
+    --target-dir target/shape/fuzz || bad=1
   # lint.yml's fourth job, which warns and never fails. Skipped when the tool
   # is absent, because it is the one check here that needs the network.
   if command -v cargo-deny >/dev/null 2>&1; then

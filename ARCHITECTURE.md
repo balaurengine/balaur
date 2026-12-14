@@ -185,12 +185,15 @@ one backend.
 - One handler shape: `on_<name>(payload, source)`, `source` the node the event
   was said on. A node hears its own engine events unasked and another's after
   `events.listen`. A method naming fewer parameters is handed fewer.
-- A `call` row in `bindings` calls the node its `target` path names, or its
-  own node when it names none, with the event's values and then the row's
-  node. A written control names its `target` node beside its `on_click`. Nothing
-  searches the tree for a method, so a panel declaring a method of the same
-  name cannot take another's click. A core hook of two values keeps both:
-  `on_pointer_drag(dx, dy, source)`.
+- A `call` row in `bindings` calls the node its `target` path names with the
+  event's values and then the row's node. A row naming no target calls its
+  own node and no other. `%` is the root of the scene holding the row's node,
+  and `^` the nearest node above whose script has the method, which is how a
+  part reaches whichever screen placed it. A row whose node lacks the method
+  logs a warning. A form's control is bound by a row naming its target, so a
+  panel declaring a method of the same name cannot take another's click. A
+  parameter typed as a script's class takes the node as the script it runs.
+  A core hook of two values keeps both: `on_pointer_drag(dx, dy, source)`.
 - A row with `from` hears another node's `emitted:` event: a path from the
   row's node, or `*` for any sender. It sits on the hearer, is matched at the
   pump before listeners, and is what a scene says where a script would listen
@@ -377,8 +380,11 @@ A node a scene file marks `unique = true` is found from any node of that
 file as `%Name` (`scene::find_node`, so `get_node`, a binding's `target` and
 a node-typed property alike), Godot's scene-unique names. Every node a file
 builds carries `scene::Owner`, the root of that build; the root carries
-`scene::UniqueNames`, its file's index. A prefab's root is both, so `%` read
-from it is its own file's, and a screen's names never reach into a part's.
+`scene::UniqueNames`, its file's index. A prefab's root is both, so `%Name`
+read from it is its own file's, and a screen's names never reach into a
+part's. A bare `%` is the node's `Owner`, the root of the scene holding it:
+for a prefab's root that is the scene that placed it, and the tree's top
+holds itself.
 A scene made at run time is the root of its own file's build and owns no
 outer name. The index is kept on rename and free, and a hit is checked still
 under its root, so a node moved out of its scene is no longer found. Two
@@ -893,9 +899,6 @@ Each measurement is in instructions retired or milliseconds under wasmtime.
   its cells solid, against 27 million native.
 - `screen_notifier2d`: at least 1.8 million instructions a frame for 200
   notifiers as scripts, against 0.26 million native.
-- `ui::write`: a control's table routed to the components that hold it,
-  written only where it moved, and its `data` handed to its handler, which a
-  script cannot do without a call a key.
 - `max_contact_impulse`, the character, vehicle and follow controllers, and
   rumble shaping: rapier's contact impulses and a pad's per-frame state are
   out of a script's reach.
@@ -1257,15 +1260,21 @@ write. It walks widgets in scene order and wraps.
   action = "call", value = "start" }`.
 - A `label`, a `panel` or an `image` senses a click only while one is heard on
   its node: a row, its script's `on_pointer_click`, a listener or a waiter
-  naming it, or the `on_click` its control table names (`Widget::hears_click`,
-  kept by `input::follow_hearers` from `events::watch_hearers`).
-- `ui.write` keeps a control table's `on_click`, `on_change` and `on_submit`
-  off the widget and calls each from the event its control announces, with
-  the table's `data`, the edit and the control. It writes only what moved,
-  but `visible` every time, since `scene.repeat` shows a node it reuses. A
-  form's rows are item scenes
-  through `scene.repeat`, `scenes/items/control.toml` a control and
-  `control_group.toml` a group, written with `ui.write` by `editor/scripts/form.bs`.
+  naming it (`Widget::hears_click`, kept by `input::follow_hearers` from
+  `events::watch_hearers`).
+- A form's control is a `ui::Control` record its own script writes onto its
+  node: `editor/scripts/items/control.bs`, on the root of
+  `scenes/items/control.toml` and `control_group.toml`, which
+  `scene.repeat` places as a form's rows. `write(spec)` sends each row to the
+  component whose kind reads it, with typed property writes, and only the
+  rows that moved since the last write; `visible` goes to the node every
+  time, since `scene.repeat` shows a node it reuses. A row the last write
+  named and this one leaves out, or another `kind` or `role`, sets `widget`
+  whole and takes off the components the control put beside it.
+  `bind(spec)` writes a `call` row for each of `on_click`, `on_change` and
+  `on_submit`, naming the target by path, and the script holds the `data`
+  the handler asks for. A handler is `method(value, control)`, the control
+  typed as that class. The engine holds the record and no writer.
 - `scene.repeat(host, items)` keeps one instance of an item scene per key
   under a host. A key asked again keeps its node, a new key takes a hidden
   spare of the same scene, and one no item asks for is hidden, not freed.

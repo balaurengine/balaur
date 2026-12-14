@@ -35,6 +35,8 @@ machine runs one linter version. `cargo fmt --all --check`, then
   the NDK, whose clang builds the C and C++ under `ring` and HarfBuzz.
 - `examples/extension_greeter`, outside the workspace on purpose: the only
   thing proving an extension builds without the engine's build tree.
+- `fuzz/`, a workspace of its own: `cargo check` with the `fuzzing` cfg that
+  `cargo fuzz` sets, so a type the targets match on fails a push, not a night.
 
 ## House rules
 
@@ -138,8 +140,8 @@ Clippy holds the rest: `needless_pass_by_value`, `implicit_clone`,
 `unnecessary_to_owned`, `assigning_clones` and `large_types_passed_by_value`
 come with `pedantic`, and `redundant_clone` is turned on by name. The `json`
 and `controls` benches in `crates/balaur_bench/benches/` time a megabyte
-document handed to a script and a hundred form controls filled through
-`ui::write`.
+document handed to a script and a hundred form controls filled by their
+control script.
 
 ## The script API
 

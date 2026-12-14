@@ -170,13 +170,17 @@ pub(crate) fn check(
             .split_once(char::is_whitespace)
             .unwrap_or((expected, ""));
         let pos = Pos { line, col: 1 };
-        if !SCRIPT_LINT_RULES.contains(&rule) || reason.trim().is_empty() {
+        // Another checker's rule: the one that owns it answers for it.
+        if !SCRIPT_LINT_RULES.contains(&rule) {
+            continue;
+        }
+        if reason.trim().is_empty() {
             found.push(ScriptLint {
                 pos,
                 code: STALE_EXPECTATION,
                 definite: false,
                 error: false,
-                message: "expected a script lint rule ID followed by a reason".into(),
+                message: "expected a reason after the script lint rule ID".into(),
             });
         } else if check.enabled(rule) {
             let before = found.len();

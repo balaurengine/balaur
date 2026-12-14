@@ -1,10 +1,11 @@
 //! A form: rows of a label beside, or above, the controls it names. A row is
 //! plain controls, which `strip` puts on a host as item scenes, one a control,
-//! each written by `ui::write`; `slot_at` keeps the few rows of a long form on
+//! each written by its node's `items/control.bs`; `slot_at` keeps the few rows of a long form on
 //! screen. Under the host, a row's label is `C<row>/C0` and its controls
 //! `C<row>/C1/C<n>`.
 
 use editor;
+use items::control;
 use util;
 use words::fields;
 use words::hooks;
@@ -165,8 +166,12 @@ pub fn slot_at(host: Node, slot: int, control: ui::Control?) -> bool {
         }
         node = made.unwrap();
     }
+    if !node.is_valid() {
+        return false;
+    }
     if control == nil {
-        return ui::patch(node, ui::Control { visible: false });
+        node.set_visible(false);
+        return true;
     }
     let held = control.unwrap();
     let changed = one(node, held);
@@ -193,7 +198,13 @@ pub fn patch_at(host: Node, at: [int], patch: ui::Control) -> bool {
             return false;
         }
     }
-    ui::patch(node, patch)
+    let held: control::Control? = node.script;
+    if held == nil {
+        let name = node.path();
+        log::warn("form: {name} runs no control script, so nothing writes it");
+        return false;
+    }
+    held.unwrap().patch(patch)
 }
 
 // A host is shown by filling it: a script hides a whole form with a plain write.
@@ -210,7 +221,7 @@ fn under(host: Node, controls: [ui::Control]) -> bool {
         items.push(scene::RepeatItem { key: PLACE + "{items.len()}", scene: scene });
     }
     let nodes = scene::repeat(host, items);
-    let changed = ui::write(nodes, controls);
+    let changed = write(nodes, controls);
     let at = 0;
     for control in controls {
         let inner = control.controls;
@@ -230,8 +241,39 @@ fn under(host: Node, controls: [ui::Control]) -> bool {
     changed
 }
 
+/// Each of `specs` written onto the node in its place and bound to the
+/// handlers it names: the node runs `items/control.bs`. True when an earlier
+/// write differed.
+pub fn write(nodes: [Node], specs: [ui::Control]) -> bool {
+    let changed = false;
+    let at = 0;
+    for spec in specs {
+        let made = nodes.get(at);
+        at += 1;
+        if made == nil {
+            continue;
+        }
+        let node = made.unwrap();
+        if !node.is_valid() {
+            continue;
+        }
+        let held: control::Control? = node.script;
+        if held == nil {
+            let name = node.path();
+            log::warn("form: {name} runs no control script, so nothing writes it");
+            continue;
+        }
+        let control = held.unwrap();
+        if control.write(spec) {
+            changed = true;
+        }
+        control.bind(spec);
+    }
+    changed
+}
+
 fn one(node: Node, control: ui::Control) -> bool {
-    let changed = ui::write([node], [control]);
+    let changed = write([node], [control]);
     let inner = control.controls;
     if inner != nil && under(node, inner.unwrap()) {
         changed = true;
@@ -320,7 +362,7 @@ pub fn on(spec: ui::Control, handler: fn(&mut editor::State, any, any), data: an
     let carried = util::copy(util::map_or_empty(data));
     carried[fields::FN] = handler;
     if spec.kind.or("") == BUTTON {
-        spec.on_click = hooks::HANDLE;
+        spec.on_click = hooks::HANDLE_CLICK;
     } else {
         spec.on_change = hooks::HANDLE;
     }

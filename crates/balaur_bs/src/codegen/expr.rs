@@ -713,7 +713,11 @@ impl FnGen<'_> {
             self.e(I::F64ConvertI64S);
             tb = Ty::Float;
         }
-        // Lists or structs are equal as values: both boxed and compared.
+        if matches!(op, BinOp::Eq | BinOp::Ne) && ta == tb && boxed(&ta) && self.compares_flat(&ta)
+        {
+            return Ok(self.flat_compare(op, &ta));
+        }
+        // Lists, and structs holding one, are equal as values: both boxed and compared.
         if matches!(op, BinOp::Eq | BinOp::Ne) && (boxed(&ta) || boxed(&tb)) {
             return self.equal_as_values(op, &ta, &tb, pos);
         }

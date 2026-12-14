@@ -61,6 +61,22 @@ impl Runtime {
                     self.written(&values::cell_bytes(tag, payload))? as i32
                 )]
             }
+            (Ty::Struct(class), Value::Node(node)) if self.meta.is_class(class) => {
+                let Some(pointer) = self.script_at(class, *node) else {
+                    return fail(format!("node {node} runs no `{class}`"));
+                };
+                smallvec::smallvec![Raw::I32(pointer)]
+            }
+            (Ty::Optional(inner), Value::Node(node)) if matches!(&**inner, Ty::Struct(class) if self.meta.is_class(class)) =>
+            {
+                let Ty::Struct(class) = &**inner else {
+                    return Ok(Raws::from_vec(values::zero(&self.meta, ty)));
+                };
+                match self.script_at(class, *node) {
+                    Some(pointer) => smallvec::smallvec![Raw::I32(pointer), Raw::I32(1)],
+                    None => Raws::from_vec(values::zero(&self.meta, ty)),
+                }
+            }
             (Ty::Optional(_), Value::Void) => Raws::from_vec(values::zero(&self.meta, ty)),
             (Ty::Optional(t), v) => {
                 let mut raw = self.encode(t, v)?;
@@ -77,6 +93,19 @@ impl Runtime {
                 })?,
             ),
         })
+    }
+
+    // The script object `node` runs when it is a `class`, counted once more
+    // for the parameter that takes it: what `node.script` answers.
+    fn script_at(&mut self, class: &str, node: i64) -> Option<i32> {
+        let file = self.meta.class_file(class)?.to_string();
+        let own = class.rsplit("::").next().unwrap_or(class);
+        let find = self.host.borrow().script_finder()?;
+        let pointer = find(node, &file, own).filter(|pointer| *pointer != 0)?;
+        let at = pointer as u32 as usize;
+        let count = rd32(&Live(&*self.wasm), at);
+        self.wasm.write(at, &(count + 1).to_le_bytes());
+        Some(pointer)
     }
 
     // A struct of `s`, each field from `field` or else its declared default;

@@ -132,8 +132,9 @@ fn child_named(world: &World, parent: Entity, name: &str) -> Option<Entity> {
 
 /// Resolve a `A/B/C` path relative to `from` by matching child names; `.`
 /// is the node itself, `..` climbs to the parent, a leading `/` starts from
-/// the top of the tree, and `%Name` is the node its scene marks unique as
-/// `Name`, as a Godot NodePath does.
+/// the top of the tree, `%Name` is the node its scene marks unique as
+/// `Name`, as a Godot NodePath does, and a bare `%` is the root of the scene
+/// that holds the node: for a placed scene's root, the scene that placed it.
 pub fn find_node(world: &World, from: Entity, path: &str) -> Option<Entity> {
     let mut current = from;
     if path.starts_with('/') {
@@ -147,7 +148,11 @@ pub fn find_node(world: &World, from: Entity, path: &str) -> Option<Entity> {
             continue;
         }
         if let Some(name) = segment.strip_prefix('%') {
-            current = unique::unique_named(world, current, name)?;
+            current = if name.is_empty() {
+                unique::holder_of(world, current)?
+            } else {
+                unique::unique_named(world, current, name)?
+            };
             continue;
         }
         current = named_child(world, current, segment)?;

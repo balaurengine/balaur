@@ -76,6 +76,15 @@ impl SceneFacts {
                 }
                 continue;
             }
+            if step.len() == UNIQUE_MARK.len_utf8() && step.starts_with(UNIQUE_MARK) {
+                match self.root_of(place) {
+                    Some(root) => {
+                        place = root;
+                        continue;
+                    }
+                    None => return Leads::Unknown,
+                }
+            }
             if let Some(name) = step.strip_prefix(UNIQUE_MARK) {
                 match self.nodes.iter().position(|n| n.unique && n.name == name) {
                     Some(found) => {
@@ -98,6 +107,16 @@ impl SceneFacts {
             }
         }
         Leads::Node(place)
+    }
+
+    /// The file's root as a bare `%` on `at` names it; `None` for the root
+    /// itself and a node inside an instance, whose holder is another file's.
+    fn root_of(&self, at: usize) -> Option<usize> {
+        let mut place = self.nodes[at].parent?;
+        while let Some(parent) = self.nodes[place].parent {
+            place = parent;
+        }
+        (!self.nodes[place].inside).then_some(place)
     }
 }
 

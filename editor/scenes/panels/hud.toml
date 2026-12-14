@@ -83,6 +83,7 @@ align_items = "center"
 id = "foot_clip"
 name = "Clip"
 parent = "foot"
+script = { source = "scripts/items/control.bs" }
 [nodes.widget]
 kind = "dropdown"
 role = "choice"

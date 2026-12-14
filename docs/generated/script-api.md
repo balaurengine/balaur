@@ -69,7 +69,7 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`time`](#time) | 14 | 0 |
 | [`toml`](#toml) | 12 | 0 |
 | [`types`](#types) | 0 | 8 |
-| [`ui`](#ui) | 40 | 67 |
+| [`ui`](#ui) | 38 | 70 |
 | [`websocket`](#websocket) | 7 | 17 |
 | [`window`](#window) | 19 | 7 |
 
@@ -1540,7 +1540,6 @@ What a script asks of the UI and tells it: where a `widget` node drew, focus, th
 | `height_class` | `() -> str` | reads |
 | `natural_size` | `(Node) -> Vec2` | reads |
 | `pasted_text` | `() -> str` | reads |
-| `patch` | `(Node, ui::Control) -> bool` | changes |
 | `pixels_per_design` | `() -> float` | reads |
 | `request_repaint` | `(ui::RepaintOptions?)` | draws |
 | `save_pasted_image` | `(str) -> bool` | external |
@@ -1558,9 +1557,8 @@ What a script asks of the UI and tells it: where a `widget` node drew, focus, th
 | `widget_rect` | `(Node) -> ui::Rect?` | reads |
 | `width_class` | `() -> str` | reads |
 | `window_size` | `() -> Vec2` | reads |
-| `write` | `([Node], [ui::Control]) -> bool` | changes |
 
-**Constants** (67):
+**Constants** (70):
 
 | Name | Value |
 | --- | --- |
@@ -1585,11 +1583,11 @@ What a script asks of the UI and tells it: where a `widget` node drew, focus, th
 | `ANCHOR_FILL_TOP` | `"fill_top"` |
 | `ANCHOR_TOP_LEFT` | `"top_left"` |
 | `ANCHOR_TOP_RIGHT` | `"top_right"` |
-| `FONT_STYLE_ITALIC` | `"italic"` |
-| `FONT_STYLE_NORMAL` | `"normal"` |
-| `FONT_STYLE_OBLIQUE` | `"oblique"` |
+| `EVENT_POINTER_CLICK` | `"pointer_click"` |
+| `EVENT_SUBMITTED` | `"submitted"` |
+| `EVENT_VALUE_CHANGED` | `"value_changed"` |
 
-…and 43 more.
+…and 46 more.
 
 ## `websocket`
 

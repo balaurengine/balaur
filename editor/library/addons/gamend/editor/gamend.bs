@@ -707,12 +707,13 @@ impl Gamend {
         }
     }
 
-    // What the dock's controls call on this node: each is handed the
-    // control's `data` and its edit, and fills the dock again after it.
+    // What the dock's controls call on this node, each from a binding row and
+    // handed the edit and the control, whose `data` it asks for by name.
 
     /// Talk to the other of the project's servers from now on, remembered
     /// for this person only.
-    pub fn pick_server(data: any, _value: any) {
+    pub fn pick_server(_value: any, control: Node) {
+        let data = control.call(DATA);
         let name = data[SERVER].as_str();
         let target = client::server();
         if target.name == name && client::connection().url == target.url {
@@ -727,7 +728,7 @@ impl Gamend {
     }
 
     /// Ask the account for a code, then wait for the person to approve it.
-    pub fn cloud_connect(_data: any, _value: any) {
+    pub fn cloud_connect(_value: any, _control: Node) {
         self.cloud_replies = {};
         let body = json::encode({ LABEL: "Balaur editor" });
         self.cloud_send(LINK, "POST", LINKS_PATH, body, 15.0);
@@ -735,7 +736,7 @@ impl Gamend {
     }
 
     /// Stop waiting: the held claim is cut and the code left to run out.
-    pub fn cloud_cancel(_data: any, _value: any) {
+    pub fn cloud_cancel(_value: any, _control: Node) {
         if self.cloud_asked.has(CLAIM) {
             http::cancel(self.cloud_asked[CLAIM].as_int());
             self.cloud_asked.remove(CLAIM);
@@ -744,14 +745,14 @@ impl Gamend {
         dock_changed();
     }
 
-    pub fn cloud_refresh(_data: any, _value: any) {
+    pub fn cloud_refresh(_value: any, _control: Node) {
         self.cloud_replies.remove(SERVERS);
         dock_changed();
     }
 
     /// Forget the token here. gamend.org's `/editor/connect` lists it until
     /// it is disconnected there too.
-    pub fn cloud_disconnect(_data: any, _value: any) {
+    pub fn cloud_disconnect(_value: any, _control: Node) {
         settings::set(CLOUD_TOKEN, "");
         kit0(KIT_SAVE_PREFS);
         self.cloud_replies = {};
@@ -760,7 +761,8 @@ impl Gamend {
 
     /// Make a server this project's: `gamend/url`, kept in `project.toml`,
     /// and the dock talking to it when production is the target.
-    pub fn cloud_pick(data: any, _value: any) {
+    pub fn cloud_pick(_value: any, control: Node) {
+        let data = control.call(DATA);
         settings::set(core::URL_SETTING, data[core::URL].as_str());
         kit0("kit_save_project");
         client::configure("", "");
@@ -768,14 +770,16 @@ impl Gamend {
         dock_changed();
     }
 
-    pub fn open_site(data: any, _value: any) {
+    pub fn open_site(_value: any, control: Node) {
+        let data = control.call(DATA);
         engine::open_url(data[core::URL].as_str());
         dock_changed();
     }
 
     /// Ask again for what a page shows; a feature's page takes the id
     /// typed into it too.
-    pub fn refresh(data: any, _value: any) {
+    pub fn refresh(_value: any, control: Node) {
+        let data = control.call(DATA);
         let name = data[FEATURE].as_str();
         if name == "" {
             self.forget("");
@@ -787,14 +791,14 @@ impl Gamend {
         dock_changed();
     }
 
-    pub fn sign_in(_data: any, _value: any) {
+    pub fn sign_in(_value: any, _control: Node) {
         self.replies.remove(LOGIN);
         self.node.call("await_sign_in");
         dock_changed();
     }
 
     /// The session as `auth.bs` keeps it.
-    pub fn keep_session(_data: any, _value: any) {
+    pub fn keep_session(_value: any, _control: Node) {
         let held = auth::session();
         if held == nil {
             dock_changed();
@@ -804,35 +808,39 @@ impl Gamend {
         dock_changed();
     }
 
-    pub fn sign_out(_data: any, _value: any) {
+    pub fn sign_out(_value: any, _control: Node) {
         auth::restore(nil);
         self.forget("");
         dock_changed();
     }
 
-    pub fn restore_saved(_data: any, _value: any) {
+    pub fn restore_saved(_value: any, _control: Node) {
         auth::restore(saved_session());
         self.forget("");
         dock_changed();
     }
 
-    pub fn forget_saved(_data: any, _value: any) {
+    pub fn forget_saved(_value: any, _control: Node) {
         save::remove(SESSION_SLOT);
         dock_changed();
     }
 
     /// A field's change and its Enter both land here: Enter brings the text
     /// the field already said, and is what asks.
-    pub fn kv_typed(_data: any, value: any) {
+    pub fn kv_typed(value: any, _control: Node) {
         let typed = value.as_str();
         if typed == self.kv_draft {
-            self.kv_get();
+            self.ask_key();
         }
         self.kv_draft = typed;
         dock_changed();
     }
 
-    pub fn kv_get(_data: any, _value: any) {
+    pub fn kv_get(_value: any, _control: Node) {
+        self.ask_key();
+    }
+
+    fn ask_key() {
         self.kv_key = self.kv_draft;
         let key = "kv:" + self.kv_key;
         self.drop_key(key);
@@ -843,7 +851,8 @@ impl Gamend {
     }
 
     /// As `kv_typed`, for a feature's id: Enter asks its views with it.
-    pub fn id_typed(data: any, value: any) {
+    pub fn id_typed(value: any, control: Node) {
+        let data = control.call(DATA);
         let name = data[FEATURE].as_str();
         let typed = value.as_str();
         if typed == self.drafts[name].as_str() {
@@ -853,23 +862,25 @@ impl Gamend {
         dock_changed();
     }
 
-    pub fn filter_by(data: any, _value: any) {
+    pub fn filter_by(_value: any, control: Node) {
+        let data = control.call(DATA);
         self.filter = data[FILTER].as_str();
         dock_changed();
     }
 
-    pub fn clear_activity(_data: any, _value: any) {
+    pub fn clear_activity(_value: any, _control: Node) {
         activity::clear();
         dock_changed();
     }
 
-    pub fn toggle_row(data: any, _value: any) {
+    pub fn toggle_row(_value: any, control: Node) {
+        let data = control.call(DATA);
         let key = data[KEY].as_str();
         self.open[key] = !self.open[key].as_bool();
         dock_changed();
     }
 
-    pub fn flush_logs(_data: any, _value: any) {
+    pub fn flush_logs(_value: any, _control: Node) {
         logs::flush_asked();
         dock_changed();
     }
@@ -1157,7 +1168,7 @@ fn buttons(controls: [any]) -> any {
     { HEIGHT: 26, CONTROLS: controls }
 }
 
-/// A chip whose press calls `method` on the dock's node, with `data`.
+/// A chip whose press calls `method` on the dock's node, its `data` kept on the chip.
 fn button(to: Node, text: str, method: str, data: any) -> any {
     {
         KIND: ui::WIDGET_BUTTON,

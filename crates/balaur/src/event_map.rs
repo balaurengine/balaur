@@ -13,6 +13,7 @@ use balaur_script_bs::{BsHost, NamedCall, Names, Pos};
 use super::Finding;
 
 mod machines;
+mod typed_calls;
 
 /// How a place sends or hears an event.
 pub mod how {
@@ -37,10 +38,27 @@ pub mod rule {
     pub const CALLS_NOTHING: &str = "row-calls-nothing";
     pub const FROM_NOWHERE: &str = "row-from-nowhere";
     pub const LISTEN_AS_ROW: &str = "listen-as-row";
+    pub const UNTYPED_CALL: &str = "untyped-call";
     pub const CYCLE: &str = "event-cycle";
     pub const CONDITION_UNSET: &str = "machine-condition-unset";
     pub const CHECK_MISSING: &str = "machine-check-missing";
     pub const STATE_UNREACHED: &str = "machine-state-unreached";
+    /// An `expect-lint` naming a rule neither the map nor a script lint has.
+    pub const EXPECTS_NOTHING: &str = "unfulfilled-lint-expectation";
+
+    pub(super) const ALL: [&str; 11] = [
+        UNHEARD,
+        UNSENT,
+        TWICE,
+        CALLS_NOTHING,
+        FROM_NOWHERE,
+        LISTEN_AS_ROW,
+        UNTYPED_CALL,
+        CYCLE,
+        CONDITION_UNSET,
+        CHECK_MISSING,
+        STATE_UNREACHED,
+    ];
 }
 
 /// Where a finding is silenced: the line above it, `// expect-lint <rule> why`.
@@ -690,6 +708,7 @@ fn findings(read: &Read, map: &EventMap) -> Vec<Finding> {
     declared(read, map, &mut found);
     rows(read, &mut found);
     listens(read, &mut found);
+    typed_calls::findings(read, &mut found);
     for cycle in &map.cycles {
         cycle_finding(map, cycle, &mut found);
     }
@@ -697,7 +716,31 @@ fn findings(read: &Read, map: &EventMap) -> Vec<Finding> {
         f.code
             .is_none_or(|code| !expected(read.sources.get(&f.file), f.line, code))
     });
+    unknown_expectations(read, &mut found);
     found
+}
+
+/// An `expect-lint` whose rule is neither the map's nor a script lint's.
+fn unknown_expectations(read: &Read, found: &mut Vec<Finding>) {
+    for rel in read.names.keys().filter(|rel| !library(rel)) {
+        let lines = read.sources.get(rel).into_iter().flat_map(|s| s.lines());
+        for (at, text) in lines.enumerate() {
+            let Some(rest) = text.trim_start().strip_prefix(EXPECT) else {
+                continue;
+            };
+            let named = rest.split_whitespace().next().unwrap_or_default();
+            if !rule::ALL.contains(&named) && !balaur_script_bs::SCRIPT_LINT_RULES.contains(&named)
+            {
+                found.push(warning(
+                    rel,
+                    at + 1,
+                    1,
+                    rule::EXPECTS_NOTHING,
+                    format!("no lint rule is named `{named}`"),
+                ));
+            }
+        }
+    }
 }
 
 /// An `event` nothing hears, and one nothing sends.
@@ -825,11 +868,29 @@ fn rows(read: &Read, found: &mut Vec<Finding>) {
                         format!("the engine already calls `{hook}` on this node's script, so this row runs it twice"),
                     ));
                 }
-                if row.target.is_empty() || method.is_empty() {
+                if method.is_empty() || row.target == balaur_core::bindings::ABOVE {
                     continue;
                 }
-                if let Some(script) = read.script_at(s, n, &row.target)
-                    && let Some(names) = read.names.get(script)
+                let Leads::Node(called) = scene.leads(n, &row.target) else {
+                    continue;
+                };
+                let called = &scene.nodes[called];
+                let Some(script) = &called.script else {
+                    // An instance's script is its prefab's to name, and a
+                    // target's may be set as the game runs.
+                    if row.target.is_empty() && called.instance.is_none() {
+                        found.push(at(
+                            row,
+                            rule::CALLS_NOTHING,
+                            format!(
+                                "`{}` runs no script, so this row calls nothing",
+                                called.name
+                            ),
+                        ));
+                    }
+                    continue;
+                };
+                if let Some(names) = read.names.get(script)
                     && !names.methods.iter().any(|(m, _)| *m == method)
                     && !names.declared_methods.contains(&method)
                 {

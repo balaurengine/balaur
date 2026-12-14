@@ -91,7 +91,7 @@ pub fn fill(state: &mut editor::State, host: Node, now: Bar, heard: fn(&mut edit
         form::on(ui::Control { kind: ui::WIDGET_SLIDER, grow: 1.0, min: 0.0, max: math::max(length, 1e-4), value: math::clamp(now.time, 0.0, length) }, heard, { ASK: SEEK }),
         form::on(ui::Control { kind: ui::WIDGET_DROPDOWN, role: roles::CHOICE, text: speed_text(now.speed), options: speed_options(), tooltip: "Playback speed" }, heard, { ASK: SPEED }),
     ];
-    ui::write(nodes, controls);
+    form::write(nodes, controls);
 }
 
 /// What the press `data` and `value` heard by a bar's `heard` asks.

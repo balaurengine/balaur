@@ -2,6 +2,8 @@
 // prefs among them, opened as structures and edited in place. What a game
 // played here writes lands in the same folder as the game run on its own.
 
+use scripts::editor;
+
 const BODY: str = "body";
 const DRAW: str = "draw";
 const EDITOR: str = "Editor";
@@ -24,14 +26,15 @@ impl Userdata {
     /// Filled when its dock shows, and again on a word: a save the game wrote
     /// while the editor watches is one of them, so it shows without a click.
     pub fn draw(payload: any) {
-        let editor = scene::root().get_node(EDITOR);
-        if !editor.is_valid() {
+        let editor: editor::Editor? = scene::root().get_node(EDITOR).script;
+        if editor == nil {
             log::warn("userdata: no {EDITOR} node to fill the dock through");
             return;
         }
-        let files = editor.call("kit_files", USERDATA, {});
-        if editor.is_valid() {
-            editor.call("kit_rows", payload[HOST], BODY, files);
+        let rows: [any] = [];
+        for row in editor.unwrap().kit_files(USERDATA, {}) {
+            rows.push(row);
         }
+        editor.unwrap().kit_rows(payload[HOST].as_str(), BODY, rows);
     }
 }

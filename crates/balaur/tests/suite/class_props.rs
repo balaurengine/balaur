@@ -35,6 +35,8 @@ impl Level {
         self.settings.unwrap().louder()
     }
     pub fn holds() -> bool { self.settings != nil }
+    pub fn louder_of(other: settings::Settings) -> float { other.louder() }
+    pub fn is_settings(other: settings::Settings?) -> bool { other != nil }
 }
 ";
 
@@ -142,6 +144,49 @@ fn a_class_field_naming_a_node_of_another_script_is_nil_and_warns() {
         said.iter()
             .any(|w| w.contains("'settings'") && w.contains("runs no")),
         "the warning names the field: {said:#?}"
+    );
+}
+
+fn call_with(app: &App, method: &str, node: &str) -> Option<Value> {
+    let handed = Value::Node(id(app, node).0);
+    app.engine
+        .script_host()
+        .unwrap()
+        .call_on(id(app, "Game/Level"), method, &[handed])
+}
+
+#[test]
+fn a_class_parameter_handed_a_node_takes_that_nodes_script_itself() {
+    let (_dir, app) = booted("../Other");
+    assert_eq!(
+        call_with(&app, "louder_of", "Game/Settings"),
+        Some(Value::Num(0.6))
+    );
+    assert_eq!(
+        field(&app, "Game/Settings", "volume"),
+        Some(Value::Num(0.6)),
+        "the call moved the settings node's own object"
+    );
+    assert_eq!(
+        call_with(&app, "is_settings", "Game/Settings"),
+        Some(Value::Bool(true))
+    );
+}
+
+#[test]
+fn a_class_parameter_handed_a_node_of_another_script_is_nil_or_fails_the_call() {
+    balaur_core::logbuf::capture_for_test();
+    let (_dir, app) = booted("../Other");
+    assert_eq!(
+        call_with(&app, "is_settings", "Game/Other"),
+        Some(Value::Bool(false))
+    );
+    assert_eq!(call_with(&app, "louder_of", "Game/Other"), None);
+    let said = balaur_core::logbuf::heard();
+    assert!(
+        said.iter()
+            .any(|e| e.message.contains("runs no `settings::Settings`")),
+        "the failed call says why: {said:#?}"
     );
 }
 

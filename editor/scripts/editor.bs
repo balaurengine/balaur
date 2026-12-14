@@ -31,6 +31,7 @@ use history;
 use importer;
 use inputview;
 use inspector;
+use items::control;
 use kit;
 use lanes;
 use layout;
@@ -577,20 +578,26 @@ impl Editor {
 
     /// A form control's edit, for the function its spec's data names: see
     /// `form::on`.
-    pub fn handle(data: any, value: any, control: Node) {
-        self.heard(data, value, control, fields::FN);
+    pub fn handle(value: any, control: control::Control) {
+        self.heard(control, value, fields::FN);
+    }
+
+    /// The same for a button, whose press its handler hears as `true`.
+    pub fn handle_click(_button: any, control: control::Control) {
+        self.heard(control, true, fields::FN);
     }
 
     /// The same for Enter in a field: see `form::on_submit`.
-    pub fn handle_submit(data: any, value: any, control: Node) {
-        self.heard(data, value, control, project_fields::SUBMIT);
+    pub fn handle_submit(value: any, control: control::Control) {
+        self.heard(control, value, project_fields::SUBMIT);
     }
 
-    // The function `data` holds at `key`, handed the control's edit.
-    fn heard(data: any, value: any, control: Node, key: str) {
+    // The function the control's data holds at `key`, handed the edit.
+    fn heard(control: control::Control, value: any, key: str) {
+        let data = control.data();
         let handler: fn(&mut State, any, any) = data[key];
         handler(self.state, data, value);
-        refill_panel(control);
+        refill_panel(control.node);
     }
 
     /// Reload kept every field of the Editor whose name and type held; the
@@ -773,10 +780,10 @@ impl Editor {
     /// A plugin property editor's control writing its value: `data.at` is
     // keep: a plugin drawer's controls name it as `on_change` (drawers.bs)
     /// the `at` its `controls` method was handed.
-    pub fn inspector_write(data: any, value: any, control: Node) {
-        let at: inspector::AtTop = data[layout_fields::AT];
+    pub fn inspector_write(value: any, control: control::Control) {
+        let at: inspector::AtTop = control.data()[layout_fields::AT];
         inspector::write_at(self.state, at, value);
-        refill_panel(control);
+        refill_panel(control.node);
     }
 
     /// The kit, for a plugin filling its dock: see kit.bs. `part` names
@@ -1159,7 +1166,7 @@ impl Editor {
     pub fn inspector_resized() { inspector::resized(self.state); }
 
     /// An edit on one of the Inspector's rows.
-    pub fn inspector_edit(data: any, value: any, _control: Node) { inspector::edited(self.state, data, value); }
+    pub fn inspector_edit(value: any, control: control::Control) { inspector::edited(self.state, control.data(), value); }
 
     /// The Inspector's "Add component".
     pub fn inspector_add() { inspector::add(self.state); }

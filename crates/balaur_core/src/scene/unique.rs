@@ -1,5 +1,6 @@
 //! Scene-unique names: a node its scene file marks `unique = true`, found
 //! from any node of that scene as `%Name` wherever it stands, as Godot's are.
+//! A bare `%` is the root of the scene holding the node, which no name marks.
 //!
 //! The scope is the scene file that wrote the node. Every node a file builds
 //! carries [`Owner`], that build's root; the root carries [`UniqueNames`],
@@ -28,6 +29,16 @@ fn scope_of(world: &World, from: Entity) -> Option<Entity> {
         return Some(from);
     }
     world.get::<&Owner>(from).ok().map(|owner| owner.0)
+}
+
+/// The node a bare `%` names from `from`: the root of the scene that holds
+/// it, which for a placed scene's root is the scene that placed it. The
+/// tree's top holds itself.
+pub(super) fn holder_of(world: &World, from: Entity) -> Option<Entity> {
+    match world.get::<&Owner>(from) {
+        Ok(owner) => Some(owner.0),
+        Err(_) => world.get::<&UniqueNames>(from).is_ok().then_some(from),
+    }
 }
 
 /// The node `%name` names from `from`, still under the scene that wrote it.

@@ -152,6 +152,53 @@ fn a_row_calling_a_method_its_target_lacks_or_hearing_no_node_is_a_warning() {
 }
 
 #[test]
+fn a_row_naming_no_target_calls_its_own_node_and_one_naming_its_scene_the_root() {
+    const SCENE: &str = r#"[[nodes]]
+id = "ear"
+name = "Ear"
+script = { source = "ear.bs" }
+
+[[nodes]]
+id = "bell"
+name = "Bell"
+parent = "ear"
+script = { source = "bell.bs" }
+bindings = { rows = [
+    { event = "pointer_click", action = "call", value = "hush" },
+    { event = "pointer_click", action = "call", value = "on_rang" },
+    { event = "pointer_click", action = "call", target = "%", value = "on_rang" },
+    { event = "pointer_click", action = "call", target = "%", value = "hush" },
+    { event = "pointer_click", action = "call", target = "^", value = "anything" },
+] }
+
+[[nodes]]
+id = "knob"
+name = "Knob"
+parent = "ear"
+bindings = { rows = [
+    { event = "pointer_click", action = "call", value = "on_rang" },
+] }
+"#;
+    let dir = project(&[
+        ("main.toml", SCENE),
+        ("bell.bs", BELL),
+        (
+            "ear.bs",
+            "pub class Ear { node: Node }\nimpl Ear {\n    pub fn on_rang(n: any, from: any) {}\n}\n",
+        ),
+    ]);
+    assert_eq!(
+        codes(dir.path()),
+        [
+            "main.toml:13 row-calls-nothing",
+            "main.toml:15 row-calls-nothing",
+            "main.toml:24 row-calls-nothing"
+        ],
+        "the bell has `hush` and the ear `on_rang`; what is above is the running tree's to say"
+    );
+}
+
+#[test]
 fn a_library_script_keeps_its_listen_since_its_user_owns_the_scene() {
     const EAR: &str = "pub class Ear { node: Node }\nimpl Ear {\n    pub fn init() { events::listen(self.node, \"rang\", self.node.get_node(\"Bell\")); }\n    pub fn on_rang(n: any, from: any) {}\n}\n";
     let own = project(&[
@@ -295,4 +342,109 @@ fn a_helper_that_sends_what_its_caller_names_is_followed() {
         .map(|p| (p.how, p.line))
         .collect();
     assert_eq!(senders, [("event", 4), ("emit", 7)]);
+}
+
+const QUIET_BELL: &str = "pub class Bell { node: Node }
+impl Bell {
+    pub fn hush() {}
+    pub fn toll() {}
+    pub async fn ring_soon() {}
+}
+";
+
+#[test]
+fn a_call_by_name_on_a_node_a_scene_gives_a_script_asks_for_the_typed_call() {
+    const EAR: &str = "pub class Ear { node: Node }
+impl Ear {
+    pub fn init() {
+        self.node.get_node(\"Bell\").call(\"toll\");
+        self.node.get_node(\"Bell\").call(\"ring_soon\");
+        self.node.call(\"toll\");
+    }
+    pub fn toll() {}
+}
+";
+    let dir = project(&[
+        ("main.toml", &scene("")),
+        ("bell.bs", QUIET_BELL),
+        ("ear.bs", EAR),
+    ]);
+    assert_eq!(
+        codes(dir.path()),
+        ["ear.bs:4 untyped-call"],
+        "the path names the bell, though the ear has a `toll` too; an async method and its own node are the controls"
+    );
+}
+
+#[test]
+fn a_call_by_name_one_script_alone_declares_asks_for_the_typed_call() {
+    const EAR: &str = "pub class Ear { node: Node }
+impl Ear {
+    pub fn quiet(bell: Node) {
+        bell.call(\"hush\");
+        bell.call(\"toll\");
+    }
+    pub fn toll() {}
+}
+";
+    let dir = project(&[
+        ("main.toml", &scene("")),
+        ("bell.bs", QUIET_BELL),
+        ("ear.bs", EAR),
+    ]);
+    assert_eq!(
+        codes(dir.path()),
+        ["ear.bs:4 untyped-call"],
+        "control: two scripts declare `toll`, so the name alone says nothing"
+    );
+}
+
+#[test]
+fn an_expected_call_by_name_and_a_library_s_are_left() {
+    const EAR: &str = "pub class Ear { node: Node }
+impl Ear {
+    pub fn quiet(bell: Node) {
+        // expect-lint untyped-call the bell may be another project's
+        bell.call(\"hush\");
+        bell.call(\"ring_soon\");
+    }
+    pub fn loud(bell: Node) { bell.call(\"hush\"); }
+}
+";
+    let own = project(&[
+        ("main.toml", &scene("")),
+        ("bell.bs", QUIET_BELL),
+        ("ear.bs", EAR),
+    ]);
+    assert_eq!(codes(own.path()), ["ear.bs:8 untyped-call"]);
+    let library = project(&[
+        (
+            "main.toml",
+            &scene("").replace("\"ear.bs\"", "\"addons/kit/ear.bs\""),
+        ),
+        ("bell.bs", QUIET_BELL),
+        ("addons/kit/ear.bs", EAR),
+    ]);
+    assert_eq!(codes(library.path()), Vec::<String>::new());
+}
+
+#[test]
+fn an_expectation_naming_no_rule_is_reported() {
+    let dir = project(&[
+        ("main.toml", &scene("")),
+        ("bell.bs", QUIET_BELL),
+        (
+            "ear.bs",
+            "pub class Ear { node: Node }
+impl Ear {
+    pub fn quiet(value: int?) -> int {
+        // expect-lint optional-unwrap the caller gives one
+        // expect-lint untyped-cal a typo
+        value.unwrap()
+    }
+}
+",
+        ),
+    ]);
+    assert_eq!(codes(dir.path()), ["ear.bs:5 unfulfilled-lint-expectation"]);
 }

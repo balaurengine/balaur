@@ -1,0 +1,12 @@
+//! A `bindings` component's keys, and the action a row names.
+
+internal const COMPONENT: str = "bindings";
+internal const ROWS: str = "rows";
+internal const EVENT: str = "event";
+internal const ACTION: str = "action";
+internal const TARGET: str = "target";
+internal const VALUE: str = "value";
+internal const CALL: str = "call";
+
+/// What a row's event opens with for a name its node emits, a widget's own included.
+internal const EMITTED: str = "emitted:";

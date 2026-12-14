@@ -35,6 +35,9 @@ pub struct NamedCall {
     pub callee: String,
     /// Called on a value, with a dot.
     pub method: bool,
+    /// The node a method is called on, as a path from the file's own node
+    /// where it reads as one; `.` is that node.
+    pub on: Option<String>,
     /// Each such argument: its place among the arguments, the text it
     /// spells, and where it is written.
     pub args: Vec<(usize, String, Pos)>,
@@ -75,6 +78,8 @@ pub struct Names {
     /// Each method of the class the file is named for, and where it is
     /// declared: what the engine may call on a node running the file.
     pub methods: Vec<(String, Pos)>,
+    /// The `async` ones among `methods`: a call starts one and does not wait.
+    pub async_methods: Vec<String>,
     /// Every function and method the file calls, or hands on as a value, by
     /// the name written.
     pub called: Vec<String>,
@@ -131,6 +136,13 @@ pub fn names(src: &str, options: &Options) -> Result<Names, Error> {
             .filter(|f| f.owner.as_deref() == Some(class.as_str()))
             // copy: the names outlive the program.
             .map(|f| (f.name.clone(), f.pos))
+            .collect(),
+        async_methods: prog
+            .fns
+            .iter()
+            .filter(|f| f.is_async && f.owner.as_deref() == Some(class.as_str()))
+            // copy: the names outlive the program.
+            .map(|f| f.name.clone())
             .collect(),
         node_fields: prog
             .structs
@@ -306,7 +318,9 @@ impl Walk<'_> {
         }
     }
 
-    fn call(&mut self, callee: &str, method: bool, args: &[Expr], pos: Pos) {
+    // `on` is what a method is called on; a function has none.
+    fn call(&mut self, callee: &str, on: Option<&Expr>, args: &[Expr], pos: Pos) {
+        let method = on.is_some();
         self.found.called.push(callee.to_string());
         let last = callee.rsplit_once("::").map_or(callee, |(_, last)| last);
         if last != callee {
@@ -347,6 +361,7 @@ impl Walk<'_> {
             self.found.calls.push(NamedCall {
                 callee: callee.to_string(),
                 method,
+                on: on.and_then(|on| self.node_path(on)),
                 args: named,
                 nodes,
                 within: self.within.clone(),
@@ -441,11 +456,11 @@ impl Walk<'_> {
             | ExprKind::Cast(a, _)
             | ExprKind::Await(a) => self.expr(a),
             ExprKind::Call(callee, args) => {
-                self.call(callee, false, args, e.pos);
+                self.call(callee, None, args, e.pos);
                 self.each(args);
             }
             ExprKind::Method(on, callee, args) => {
-                self.call(callee, true, args, e.pos);
+                self.call(callee, Some(on), args, e.pos);
                 self.expr(on);
                 self.each(args);
             }

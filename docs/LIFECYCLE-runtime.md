@@ -1446,9 +1446,9 @@ Source: `crates/balaur_ui/src/widget/input.rs`, `follow_hearers` and `hears_clic
 
 | From | Trigger | To | What it does |
 |---|---|---|---|
-| any | `follow_hearers`, each tick and at the top of each pass, for a node whose hearers may have changed | as `hears_click` finds | True for a `pointer_click` row, the script's `on_pointer_click`, a listener or a waiter naming the node, an observer on it, or the `on_click` its control table names. |
+| any | `follow_hearers`, each tick and at the top of each pass, for a node whose hearers may have changed | as `hears_click` finds | True for a `pointer_click` row, the script's `on_pointer_click`, a listener or a waiter naming the node, or an observer on it. |
 
-Any of these may change a node's hearers: a `bindings` write or removal, a script attached, a listen or a stop, a waiter woken, its `widget` first built, or a handler `ui.write` gives or takes.
+Any of these may change a node's hearers: a `bindings` write or removal, a script attached, a listen or a stop, a waiter woken, or its `widget` first built.
 
 Starts false. Ends when the component is removed.
 

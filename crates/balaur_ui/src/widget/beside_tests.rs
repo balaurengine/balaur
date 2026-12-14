@@ -1,7 +1,7 @@
 //! What holds for every component beside `widget`: each row has its one
 //! place, and no kind reads one row from two components.
 
-use balaur_core::components::derived::Fields;
+use balaur_core::components::derived::{Component, Fields};
 
 use crate::vocabulary::words as w;
 use crate::widget::beside::{
@@ -74,13 +74,18 @@ fn no_kind_reads_two_components_holding_one_row() {
             [$(<$beside as Fields>::NAMES),*]
         };
     }
+    macro_rules! readers_each {
+        ($row:expr, $kind:expr; $($beside:ty),*) => {
+            [$((<$beside as Fields>::NAMES.contains($row) && <$beside>::reads($kind))
+                .then_some(<$beside as Component>::NAME)),*]
+        };
+    }
     for rows in each_beside!(rows_of_each!()) {
         for row in rows {
             for kind in w::WIDGET_KINDS {
-                let readers: Vec<&str> = owners_of(row)
-                    .iter()
-                    .filter(|owner| (owner.reads)(kind))
-                    .map(|owner| owner.name)
+                let readers: Vec<&str> = each_beside!(readers_each!(row, kind))
+                    .into_iter()
+                    .flatten()
                     .collect();
                 assert!(
                     readers.len() <= 1,
@@ -99,7 +104,7 @@ fn no_row_beside_the_widget_is_a_row_of_the_widget() {
         assert!(
             owners_of(row).is_empty(),
             "`{row}` is on `widget` and on `{}`",
-            owners_of(row)[0].name
+            owners_of(row)[0]
         );
     }
 }

@@ -158,6 +158,9 @@ fn apply_start_states(state: &mut editor::State) {
         return;
     }
     state.states_applied = true;
+    // A suite's reopened editor has laid nothing out yet: its boxes are as the
+    // last state left them, hidden where that one was playing.
+    relayout_if_moved(state);
     for token in state.start_states.split(",") {
         if token != "" {
             startstates::apply_start_state(state, token);

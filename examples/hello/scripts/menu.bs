@@ -1,6 +1,8 @@
 // The menu's own script. Each button's `pointer_click` row names a method
 // here, and the buttons say nothing about where they sit — the panel lays them out.
 
+use spinner;
+
 pub class Menu {
     node: Node,
     spinner: Node,
@@ -20,14 +22,25 @@ impl Menu {
     }
 
     pub fn on_reverse() {
-        if self.spinner.is_valid() {
-            self.spinner.call("reverse");
+        let held = self.held();
+        if held != nil {
+            held.unwrap().reverse();
         }
     }
 
     fn nudge(factor: float) {
-        if self.spinner.is_valid() {
-            self.spinner.call("scale_speed", factor);
+        let held = self.held();
+        if held != nil {
+            held.unwrap().scale_speed(factor);
         }
+    }
+
+    // The spinner's script, read as its class: nil when the node is gone.
+    fn held() -> spinner::Spinner? {
+        if !self.spinner.is_valid() {
+            return nil;
+        }
+        let held: spinner::Spinner? = self.spinner.script;
+        held
     }
 }

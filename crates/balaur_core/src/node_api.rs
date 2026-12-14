@@ -110,7 +110,7 @@ pub const NODE_OPS: &[NodeOp] = &[
     op("global_scale", READS_LIVE, &["transform"], "() -> vec3", "The node's scale in world space, as of the last transform sync.", global_scale),
     op("set_global_position", CHANGES_LIVE, &["transform"], "(point: vec3)", "Put the node at a world point, Godot's `global_position = point`: it writes the `position` that lands there under its parent's pose as of the last transform sync, so `global_position` reads the point once the next sync has run. An axis a zero scale above flattens, or a point that is not finite, keeps the node's own coordinate.", set_global_position),
     op("look_at", CHANGES_LIVE, &["transform"], "(point: vec3)", "Turn the node so its -z, the way a camera and a light face, points at a world point, with +y up. It faces from where its `position` puts it now, under its parent's pose as of the last transform sync.", look_at),
-    op("get_node", READS, &[], "(path: string) -> node", "The node at an `A/B/C` path relative to this one, `..` climbing to the parent, a leading `/` starting from the root and `%Name` the node this one's scene marks `unique = true` as `Name`; nil when nothing matches.", get_node),
+    op("get_node", READS, &[], "(path: string) -> node", "The node at an `A/B/C` path relative to this one, `..` climbing to the parent, a leading `/` starting from the root, `%Name` the node this one's scene marks `unique = true` as `Name` and a bare `%` the root of the scene holding it; nil when nothing matches.", get_node),
     op("add_child", CHANGES_ADDED, &[], "(name: string) -> node", "Create a named child node under this one and return it.", add_child),
     op("parent", READS, &[], "() -> node", "The node's parent, nil at the root.", parent),
     op("children", READS, &[], "() -> [node]", "The node's direct children, an empty list when it has none.", children),
@@ -756,23 +756,20 @@ pub fn patch_component(eng: &Engine, args: &[Value]) -> Result<Value> {
 /// # Errors
 /// What [`patch_component`] errors on.
 pub fn patch_component_of(eng: &Engine, e: Entity, name: &str, given: &Value) -> Result<bool> {
-    // Keys whose places are known are written there, with no table made for
-    // them: an inspector's write of a name it learned at run time.
-    let written = match given {
-        Value::Map(pairs) => {
-            let places: Option<Vec<_>> = pairs
-                .iter()
-                .map(|(key, _)| crate::components::place_of(eng, name, key))
-                .collect();
-            match places {
-                Some(places) => pairs
-                    .iter()
-                    .zip(&places)
-                    .try_for_each(|((_, value), place)| write_placed(eng, e, place, value)),
-                None => patched(eng, e, name, &to_toml_in(eng, given)?),
+    // One key whose place is known is written there, with no table made.
+    // Several are one write, so a component checks them together.
+    let placed = match given {
+        Value::Map(pairs) => match pairs.as_slice() {
+            [(key, value)] => {
+                crate::components::place_of(eng, name, key).map(|place| (place, value))
             }
-        }
-        _ => patched(eng, e, name, &to_toml_in(eng, given)?),
+            _ => None,
+        },
+        _ => None,
+    };
+    let written = match placed {
+        Some((place, value)) => write_placed(eng, e, &place, value),
+        None => patched(eng, e, name, &to_toml_in(eng, given)?),
     };
     let Err(why) = written else {
         return Ok(true);

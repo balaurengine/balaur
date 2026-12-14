@@ -106,9 +106,10 @@ the Problems list warn on what the map shows is wrong:
 | `event-unheard` | An `event` no row, listen, await or `on_<name>` method hears. A library's own, under `addons/` or `deps/`, is left out. |
 | `event-unsent` | An `event` no `emit` or row sends. |
 | `event-heard-twice` | One node hearing one event twice: two equal rows, a row and a listen, or a row calling a hook the engine already calls. |
-| `row-calls-nothing` | A `call` row whose target's script has no such method. |
+| `row-calls-nothing` | A `call` row whose target's script has no such method; with no `target`, its own node's. |
 | `row-from-nowhere` | A `from` path that names no node of the row's scene. |
 | `listen-as-row` | An `events::listen` in `init` a row could say, on a script one scene node carries. The warning writes the row. |
+| `untyped-call` | A `node.call("method")` on a node whose script the map knows: the one a scene puts at that path, or the one script declaring the method. A call on the script's own node, an `async` method and a library's file are left out. |
 | `event-cycle` | Handlers that send each other's events round a loop. |
 | `machine-condition-unset` | An `auto` transition of a scene's state machine waiting on a `condition` no script spells, so nothing turns it on. |
 | `machine-check-missing` | A transition's `check` method the check node's script lacks, or a `check_node` naming no node. |

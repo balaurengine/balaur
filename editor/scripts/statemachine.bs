@@ -847,11 +847,13 @@ fn graph_zoom() -> float {
 // A step in or out, or 0 for back to the start.
 fn on_zoom_chip(state: &mut editor::State, data: any, _value: any) {
     let step = data[VIEW].as_float();
+    let zoom = if step == 0.0 { ZOOM_HOME } else { graph_zoom() * step };
     let graph = scene::root().get_node(GRAPH_NODE);
-    if step == 0.0 {
-        ui::patch(graph, ui::Control { zoom: ZOOM_HOME, pan: vec2(0.0, 0.0) });
-    } else {
-        ui::patch(graph, ui::Control { zoom: graph_zoom() * step });
+    if graph.is_valid() {
+        graph.widget_graph.zoom = zoom;
+        if step == 0.0 {
+            graph.widget_graph.pan = vec2(0.0, 0.0);
+        }
     }
     signals::changed(state, MACHINE);
 }
@@ -1033,7 +1035,11 @@ fn graph_fill(state: &mut editor::State, machine: any) {
         });
     }
     let picked = if state.machine.picked == nil { -1 } else { state.machine.picked.unwrap() };
-    ui::patch(scene::root().get_node(GRAPH_NODE), ui::Control { links: links, picked_link: picked });
+    let graph = scene::root().get_node(GRAPH_NODE);
+    if graph.is_valid() {
+        graph.widget_graph.links = links;
+        graph.widget_graph.picked_link = picked;
+    }
 }
 
 /// What the inspector shows of the dock's pick: the state's or the

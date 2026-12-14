@@ -3,7 +3,8 @@
 //! `kit_field` and the rest in editor.bs.
 
 // A command answers a row, and the form kit writes it onto the dock's subtree. A control
-// with `on_click: "method"`, `target: node` gets `method(data, value)` on that node.
+// with `on_click: "method"`, `target: node` gets a binding row calling `method(value, control)`
+// on that node; a plugin reads the control's `data` with `control.call("data")`.
 
 use editor;
 use fold;

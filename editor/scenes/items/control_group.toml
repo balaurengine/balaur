@@ -1,9 +1,10 @@
-# One group of a form's controls: a row or a column `ui::write` lays out,
+# One group of a form's controls: a row or a column its script lays out,
 # holding a `control.toml` or a group each. Apart from a single control so a
 # place that changes from one to the other gets a node of its own.
 
 [[nodes]]
 id = "group"
 name = "Group"
+script = { source = "scripts/items/control.bs" }
 [nodes.widget]
 kind = "row"

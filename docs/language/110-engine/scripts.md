@@ -72,6 +72,17 @@ parent, the node its `target` path names; a row naming no `target` calls the but
 bindings = { rows = [{ event = "pointer_click", action = "call", target = "..", value = "pressed" }] }
 ```
 
+A `target` is a path from the row's node, and two marks name a node no path spells:
+
+| `target` | The node called |
+| --- | --- |
+| none | The row's own node, and no other. |
+| `..`, `%Rows`, `/Ui/Bar` | The node the path names, as `get_node` reads it. |
+| `%` | The root of the scene holding the row's node: a screen's button reaches the screen. |
+| `^` | The nearest node above whose script has the method: a part reaches whichever screen placed it. |
+
+A row whose node has no such method calls nothing and logs a warning.
+
 The method is handed the event's value and then the node the row sits on, and may name neither.
 
 ```bs

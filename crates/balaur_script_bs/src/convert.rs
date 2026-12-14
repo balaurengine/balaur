@@ -17,11 +17,19 @@ pub(crate) trait Records {
     fn variants_of(&self, _name: &str) -> Option<&[String]> {
         None
     }
+    /// Whether `name` is a class: a node handed where one is wanted stays a
+    /// node, and the runtime finds the script it runs.
+    fn is_class(&self, _name: &str) -> bool {
+        false
+    }
 }
 
 impl Records for Meta {
     fn fields_of(&self, name: &str) -> Option<&[(String, Ty)]> {
         self.fields(name)
+    }
+    fn is_class(&self, name: &str) -> bool {
+        Meta::is_class(self, name)
     }
     fn variants_of(&self, name: &str) -> Option<&[String]> {
         self.variants(name)
@@ -281,6 +289,7 @@ pub(crate) fn from_neutral<R: Records>(v: &N, ty: &Ty, records: &R) -> L {
         (Ty::Array(et), N::List(items) | N::Many(items)) => {
             L::Array(items.iter().map(|i| from_neutral(i, et, records)).collect())
         }
+        (Ty::Struct(name), N::Node(x)) if records.is_class(name) => L::Node(x.cast_signed()),
         (Ty::Struct(name), v) => {
             if let Some(value) = transform(name, v) {
                 return value;

@@ -215,6 +215,10 @@ fn math(name: &str) -> Option<Kind> {
 }
 
 impl HostState {
+    /// What `node.script` finds with, for a value the engine hands in.
+    pub(crate) fn script_finder(&self) -> Option<ScriptOf> {
+        self.fns.script_of.clone()
+    }
     pub(crate) fn new(key: &str, meta: Arc<Meta>, fns: HostFns) -> Result<Self, String> {
         let debugger = Debugger::new(key, meta.clone());
         let meta_profiled = meta.profiled;

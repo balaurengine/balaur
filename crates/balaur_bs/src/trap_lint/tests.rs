@@ -191,6 +191,20 @@ pub fn stale(value: int?) -> int {
 }
 
 #[test]
+fn an_expectation_naming_another_checker_s_rule_is_left_to_it() {
+    let source = r"pub fn ring(value: int?) -> int {
+    // expect-lint event-cycle it stops at ten
+    // expect-lint optional-unwrap
+    value.unwrap()
+}
+";
+    assert_eq!(
+        findings(source),
+        [(3, STALE_EXPECTATION, false), (4, OPTIONAL_UNWRAP, false)]
+    );
+}
+
+#[test]
 fn a_shared_map_guard_does_not_survive_await() {
     let source = r"extern async fn wait();
 pub async fn read(map: {str: int}, key: str) -> int {

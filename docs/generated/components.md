@@ -3140,7 +3140,7 @@ The rows a `window` or a `dialog` reads: whether it is up, its chrome, and what 
 
 `interaction` · 1 property
 
-Reactions the node runs from a table: each row is an `event`, a `when` over the scene's `[variables]`, an `action`, a `target` node and a `value`. A row with `from` hears another node's event: a path from this node, or `"*"` for every sender.
+Reactions the node runs from a table: each row is an `event`, a `when` over the scene's `[variables]`, an `action`, a `target` node and a `value`. A row with `from` hears another node's event: a path from this node, or `"*"` for every sender. A row naming no `target` acts on its own node; `%` is the root of the scene holding it, and a `call` row's `^` the nearest node above whose script has the method.
 
 <table>
 <thead><tr><th>property</th><th>type</th><th>default</th><th>description</th></tr></thead>

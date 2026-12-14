@@ -44,20 +44,19 @@ pub struct WidgetInputBuffer(Option<WidgetInputSnapshot>);
 pub(crate) struct ClickHearers(balaur_core::events::HearerWatch);
 
 /// Whether a click on this widget is heard: by a row on its node, its
-/// script's `on_pointer_click`, a listener or a waiter naming it, or the
-/// handler its control table names; a `view`'s `view_clicked` too. What a label, a panel or a picture
-/// senses a click for.
+/// script's `on_pointer_click`, a listener or a waiter naming it; a `view`'s
+/// `view_clicked` too. What a label, a panel
+/// or a picture senses a click for.
 fn hears_click(eng: &Engine, entity: Entity) -> bool {
     [hooks::POINTER_CLICK, VIEW_CLICKED_EVENT]
         .into_iter()
         .any(|event| heard_on(eng, entity, event))
 }
 
-/// Whether `event` from this node is heard: by its control table's handler,
-/// a row on it, its script, a listener or a waiter naming it.
+/// Whether `event` from this node is heard: by a row on it, its script, a
+/// listener or a waiter naming it.
 fn heard_on(eng: &Engine, entity: Entity, event: &str) -> bool {
-    crate::widget::write::hears(eng, entity, event)
-        || balaur_core::events::is_heard_on(eng, entity, event)
+    balaur_core::events::is_heard_on(eng, entity, event)
 }
 
 /// Bring each widget whose hearers may have changed to know whether its
@@ -661,16 +660,10 @@ fn apply_system(eng: &Engine, _dt: f32) {
     if keep {
         *eng.resource::<WidgetInputSnapshot>().borrow_mut() = frame;
     }
-    // The controls hear their edits and clicks here, and whom each calls
-    // is found before any handler runs, which may reshape the tree.
-    let mut heard = crate::widget::write::heard(eng, &said).into_iter();
     // Each is the node's own event: its rows and its `on_<name>` now, its
-    // listeners at the next pump.
+    // listeners at this frame's pump.
     for (entity, event, value) in said {
         balaur_core::events::announce(eng, entity, event, value);
-        if let Some(Some(call)) = heard.next() {
-            call.run(eng);
-        }
     }
     if let Some(entity) = focused.and_then(|key| resolve(eng, &key)) {
         balaur_core::events::announce(eng, entity, FOCUS_ENTERED_EVENT, Value::Nil);

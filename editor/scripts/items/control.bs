@@ -1,0 +1,899 @@
+//! A form's control: a `ui::Control` written onto this node, each row to the
+//! component that holds it and only what moved since the last write. A
+//! binding row hands its handler the event's value and this node, so what the
+//! handler needs beside them is kept here.
+
+use words::rows;
+
+// Rows whose value is not the row's own type, written as a table.
+const KIND: str = "kind";
+const TEXT_COLOR: str = "text_color";
+const FIT: str = "fit";
+
+// A component this control put beside its widget, taken off when it is reset.
+const WORE_BUTTON: int = 1;
+const WORE_FIELD: int = 2;
+const WORE_LAYOUT: int = 4;
+const WORE_ROWS: int = 8;
+const WORE_RANGE: int = 16;
+const WORE_CHECK: int = 32;
+const WORE_TEXT: int = 64;
+const WORE_CHILD: int = 128;
+const WORE_COLOR_PICKER: int = 256;
+const WORE_GRAPH: int = 512;
+const WORE_IMAGE: int = 1024;
+const WORE_TABLE: int = 2048;
+const WORE_DROPDOWN: int = 4096;
+const WORE_MENU: int = 8192;
+
+pub class Control {
+    internal node: Node,
+    held: any,
+    on_click: str?,
+    on_change: str?,
+    on_submit: str?,
+    target: Node?,
+    // The rows last written, and whether any were.
+    was: ui::Control,
+    written: bool,
+    wore: int,
+    // Rows written so far, so a write knows whether it wrote any.
+    sum: int,
+    // What the node held after a row its widget writes as it is used.
+    left_value: float,
+    left_checked: bool,
+    left_picked_color: Color,
+    left_pan: Vec2,
+    left_zoom: float,
+    left_picked_link: int,
+    left_graph_position: Vec2,
+}
+
+impl Control {
+    /// Writes `spec` onto the node: shown unless it says otherwise, a row of
+    /// `gap` air where it carries `controls`, and only the rows that moved
+    /// since the last write. A row the last write named and this one leaves
+    /// out, or another `kind` or `role`, sets the node whole. True when an
+    /// earlier write differed.
+    internal fn write(spec: ui::Control) -> bool {
+        self.node.set_visible(spec.visible == nil || spec.visible.unwrap());
+        // A control holding `controls` is a row, whose air its role says.
+        let group = spec.controls != nil;
+        let kind: str? = if spec.kind == nil && group { ui::WIDGET_ROW } else { spec.kind };
+        let gap: Vec2? = if spec.gap == nil && group { air(spec.role == nil) } else { spec.gap };
+        if self.written && !self.moved(spec, kind, gap) && !self.edited() {
+            return false;
+        }
+        let had = self.written;
+        // Another kind or role wears other rows: a patch would keep the last one's.
+        let swaps = kind != nil && (kind != self.was.kind || spec.role != self.was.role);
+        if !had || swaps || self.drops(spec, kind, gap) {
+            self.reset(kind);
+        }
+        self.put(spec, kind, gap);
+        self.written = true;
+        had
+    }
+
+    /// Writes the rows `patch` names and keeps them, so the next write
+    /// compares against them. False where nothing moved.
+    internal fn patch(patch: ui::Control) -> bool {
+        if patch.visible != nil {
+            self.node.set_visible(patch.visible.unwrap());
+        }
+        let wrote = self.put(patch, patch.kind, patch.gap);
+        patch.visible != nil || wrote
+    }
+
+    // Whether a row of `spec` differs from the one last written. A list or
+    // an `any` is walked only where one side holds one.
+    fn moved(spec: ui::Control, kind: str?, gap: Vec2?) -> bool {
+        kind != self.was.kind
+            || gap != self.was.gap
+            || spec.role != self.was.role
+            || spec.text != self.was.text
+            || spec.tooltip != self.was.tooltip
+            || spec.tooltip_key != self.was.tooltip_key
+            || spec.font != self.was.font
+            || spec.fill != self.was.fill
+            || spec.stroke != self.was.stroke
+            || spec.anchor != self.was.anchor
+            || spec.state != self.was.state
+            || spec.grow != self.was.grow
+            || spec.width != self.was.width
+            || spec.height != self.was.height
+            || spec.min_width != self.was.min_width
+            || spec.x != self.was.x
+            || spec.y != self.was.y
+            || spec.font_size != self.was.font_size
+            || spec.corner_radius != self.was.corner_radius
+            || spec.font_weight != self.was.font_weight
+            || spec.enabled != self.was.enabled
+            || spec.interactive != self.was.interactive
+            || spec.wheel_through != self.was.wheel_through
+            || spec.focusable != self.was.focusable
+            || spec.absolute != self.was.absolute
+            || spec.offset != self.was.offset
+            || spec.scale != self.was.scale
+            || spec.padding != self.was.padding
+            || spec.inset != self.was.inset
+            || spec.margin != self.was.margin
+            || spec.text_color != self.was.text_color
+            || spec.trailing_icon != self.was.trailing_icon
+            || spec.trailing_role != self.was.trailing_role
+            || spec.trailing != self.was.trailing
+            || spec.icon_size != self.was.icon_size
+            || spec.loading != self.was.loading
+            || spec.placeholder_key != self.was.placeholder_key
+            || spec.placeholder != self.was.placeholder
+            || spec.input != self.was.input
+            || spec.enter_key != self.was.enter_key
+            || spec.align_items != self.was.align_items
+            || spec.justify != self.was.justify
+            || spec.row_height != self.was.row_height
+            || spec.min != self.was.min
+            || spec.max != self.was.max
+            || spec.step != self.was.step
+            || spec.drag_speed != self.was.drag_speed
+            || spec.decimals != self.was.decimals
+            || spec.arrows != self.was.arrows
+            || spec.wrap != self.was.wrap
+            || spec.truncate != self.was.truncate
+            || spec.keep_open != self.was.keep_open
+            || spec.inputs != self.was.inputs
+            || spec.outputs != self.was.outputs
+            || spec.icon != self.was.icon
+            || spec.icon_color != self.was.icon_color
+            || spec.image != self.was.image
+            || spec.prefix != self.was.prefix
+            || spec.text_align != self.was.text_align
+            || spec.checked != self.was.checked
+            || spec.picked_color != self.was.picked_color
+            || spec.pan != self.was.pan
+            || spec.zoom != self.was.zoom
+            || spec.picked_link != self.was.picked_link
+            || spec.graph_position != self.was.graph_position
+            || spec.fit != self.was.fit
+            || ((spec.items != nil || self.was.items != nil) && spec.items != self.was.items)
+            || ((spec.options != nil || self.was.options != nil) && spec.options != self.was.options)
+            || ((spec.links != nil || self.was.links != nil) && spec.links != self.was.links)
+            || ((spec.value != nil || self.was.value != nil) && spec.value != self.was.value)
+    }
+
+    // Whether `spec` leaves out a row the last write named.
+    fn drops(spec: ui::Control, kind: str?, gap: Vec2?) -> bool {
+        (self.was.role != nil && spec.role == nil)
+            || (self.was.text != nil && spec.text == nil)
+            || (self.was.tooltip != nil && spec.tooltip == nil)
+            || (self.was.tooltip_key != nil && spec.tooltip_key == nil)
+            || (self.was.font != nil && spec.font == nil)
+            || (self.was.fill != nil && spec.fill == nil)
+            || (self.was.stroke != nil && spec.stroke == nil)
+            || (self.was.anchor != nil && spec.anchor == nil)
+            || (self.was.state != nil && spec.state == nil)
+            || (self.was.grow != nil && spec.grow == nil)
+            || (self.was.width != nil && spec.width == nil)
+            || (self.was.height != nil && spec.height == nil)
+            || (self.was.min_width != nil && spec.min_width == nil)
+            || (self.was.x != nil && spec.x == nil)
+            || (self.was.y != nil && spec.y == nil)
+            || (self.was.font_size != nil && spec.font_size == nil)
+            || (self.was.corner_radius != nil && spec.corner_radius == nil)
+            || (self.was.font_weight != nil && spec.font_weight == nil)
+            || (self.was.enabled != nil && spec.enabled == nil)
+            || (self.was.interactive != nil && spec.interactive == nil)
+            || (self.was.wheel_through != nil && spec.wheel_through == nil)
+            || (self.was.focusable != nil && spec.focusable == nil)
+            || (self.was.absolute != nil && spec.absolute == nil)
+            || (self.was.offset != nil && spec.offset == nil)
+            || (self.was.scale != nil && spec.scale == nil)
+            || (self.was.padding != nil && spec.padding == nil)
+            || (self.was.inset != nil && spec.inset == nil)
+            || (self.was.margin != nil && spec.margin == nil)
+            || (self.was.text_color != nil && spec.text_color == nil)
+            || (self.was.trailing_icon != nil && spec.trailing_icon == nil)
+            || (self.was.trailing_role != nil && spec.trailing_role == nil)
+            || (self.was.trailing != nil && spec.trailing == nil)
+            || (self.was.icon_size != nil && spec.icon_size == nil)
+            || (self.was.loading != nil && spec.loading == nil)
+            || (self.was.placeholder_key != nil && spec.placeholder_key == nil)
+            || (self.was.placeholder != nil && spec.placeholder == nil)
+            || (self.was.input != nil && spec.input == nil)
+            || (self.was.enter_key != nil && spec.enter_key == nil)
+            || (self.was.align_items != nil && spec.align_items == nil)
+            || (self.was.justify != nil && spec.justify == nil)
+            || (self.was.gap != nil && gap == nil)
+            || (self.was.row_height != nil && spec.row_height == nil)
+            || (self.was.items != nil && spec.items == nil)
+            || (self.was.min != nil && spec.min == nil)
+            || (self.was.max != nil && spec.max == nil)
+            || (self.was.step != nil && spec.step == nil)
+            || (self.was.drag_speed != nil && spec.drag_speed == nil)
+            || (self.was.decimals != nil && spec.decimals == nil)
+            || (self.was.arrows != nil && spec.arrows == nil)
+            || (self.was.wrap != nil && spec.wrap == nil)
+            || (self.was.truncate != nil && spec.truncate == nil)
+            || (self.was.keep_open != nil && spec.keep_open == nil)
+            || (self.was.inputs != nil && spec.inputs == nil)
+            || (self.was.outputs != nil && spec.outputs == nil)
+            || (self.was.links != nil && spec.links == nil)
+            || (self.was.icon != nil && spec.icon == nil)
+            || (self.was.icon_color != nil && spec.icon_color == nil)
+            || (self.was.image != nil && spec.image == nil)
+            || (self.was.prefix != nil && spec.prefix == nil)
+            || (self.was.text_align != nil && spec.text_align == nil)
+            || (self.was.options != nil && spec.options == nil)
+            || (self.was.value != nil && spec.value == nil)
+            || (self.was.checked != nil && spec.checked == nil)
+            || (self.was.picked_color != nil && spec.picked_color == nil)
+            || (self.was.pan != nil && spec.pan == nil)
+            || (self.was.zoom != nil && spec.zoom == nil)
+            || (self.was.picked_link != nil && spec.picked_link == nil)
+            || (self.was.graph_position != nil && spec.graph_position == nil)
+            || (self.was.fit != nil && spec.fit == nil)
+            || (self.was.kind != nil && kind == nil)
+    }
+
+    // Whether the widget wrote a row of its own since the last write.
+    fn edited() -> bool {
+        (self.was.text != nil && self.was.kind != nil && types(self.was.kind.unwrap()) && self.node.widget.text != self.was.text.unwrap())
+            || (self.was.value != nil && self.node.widget_range.value != self.left_value)
+            || (self.was.checked != nil && self.node.widget_check.checked != self.left_checked)
+            || (self.was.picked_color != nil && self.node.widget_color_picker.picked_color != self.left_picked_color)
+            || (self.was.pan != nil && self.node.widget_graph.pan != self.left_pan)
+            || (self.was.zoom != nil && self.node.widget_graph.zoom != self.left_zoom)
+            || (self.was.picked_link != nil && self.node.widget_graph.picked_link != self.left_picked_link)
+            || (self.was.graph_position != nil && self.node.widget_child.graph_position != self.left_graph_position)
+    }
+
+    // The widget alone, of `kind`, and nothing this control put beside it.
+    fn reset(kind: str?) {
+        if self.wore & WORE_BUTTON != 0 { self.node.remove_component(component::WIDGET_BUTTON); }
+        if self.wore & WORE_FIELD != 0 { self.node.remove_component(component::WIDGET_FIELD); }
+        if self.wore & WORE_LAYOUT != 0 { self.node.remove_component(component::WIDGET_LAYOUT); }
+        if self.wore & WORE_ROWS != 0 { self.node.remove_component(component::WIDGET_ROWS); }
+        if self.wore & WORE_RANGE != 0 { self.node.remove_component(component::WIDGET_RANGE); }
+        if self.wore & WORE_CHECK != 0 { self.node.remove_component(component::WIDGET_CHECK); }
+        if self.wore & WORE_TEXT != 0 { self.node.remove_component(component::WIDGET_TEXT); }
+        if self.wore & WORE_CHILD != 0 { self.node.remove_component(component::WIDGET_CHILD); }
+        if self.wore & WORE_COLOR_PICKER != 0 { self.node.remove_component(component::WIDGET_COLOR_PICKER); }
+        if self.wore & WORE_GRAPH != 0 { self.node.remove_component(component::WIDGET_GRAPH); }
+        if self.wore & WORE_IMAGE != 0 { self.node.remove_component(component::WIDGET_IMAGE); }
+        if self.wore & WORE_TABLE != 0 { self.node.remove_component(component::WIDGET_TABLE); }
+        if self.wore & WORE_DROPDOWN != 0 { self.node.remove_component(component::WIDGET_DROPDOWN); }
+        if self.wore & WORE_MENU != 0 { self.node.remove_component(component::WIDGET_MENU); }
+        self.wore = 0;
+        let values: any = {};
+        if kind != nil {
+            values[KIND] = kind.unwrap();
+        }
+        scene::set_components([scene::ComponentWrite { node: self.node, component: component::WIDGET, values: values }]);
+        self.was = ui::Control { kind: kind };
+    }
+
+    // One row written as a table, for a value the row's own type does not take.
+    fn loose(component: str, row: str, value: any) {
+        if !scene::patch_components([scene::ComponentWrite { node: self.node, component: component, values: { row: value } }]) {
+            let name = self.node.path();
+            log::warn("form: {name} takes no such {row}");
+        }
+    }
+
+    // Each row `spec` names that differs from the last written, to the
+    // component its kind reads it from. A row no component of the kind reads
+    // is left unwritten. True when it wrote one.
+    fn put(spec: ui::Control, asked: str?, gap: Vec2?) -> bool {
+        let was = self.sum;
+        if asked != nil && asked != self.was.kind {
+            self.node.widget.kind = asked.unwrap();
+            self.was.kind = asked;
+            self.sum += 1;
+        }
+        let kind = if self.was.kind != nil { self.was.kind.unwrap() } else { self.node.widget.kind };
+        self.put_look(spec, kind);
+        self.put_place(spec);
+        self.put_press(spec);
+        self.put_parts(spec, gap);
+        self.put_edited(spec);
+        self.put_pictures(spec, kind);
+        self.put_shared(spec, kind);
+        self.sum != was
+    }
+
+    // What it says and how it is drawn.
+    fn put_look(spec: ui::Control, kind: str) {
+        if spec.role != nil && spec.role != self.was.role {
+            self.node.widget.role = spec.role.unwrap();
+            self.was.role = spec.role;
+            self.sum += 1;
+        }
+        if spec.text != nil && (spec.text != self.was.text || (types(kind) && self.node.widget.text != spec.text.unwrap())) {
+            self.node.widget.text = spec.text.unwrap();
+            self.was.text = spec.text;
+            self.sum += 1;
+        }
+        if spec.tooltip != nil && spec.tooltip != self.was.tooltip {
+            self.node.widget.tooltip = spec.tooltip.unwrap();
+            self.was.tooltip = spec.tooltip;
+            self.sum += 1;
+        }
+        if spec.tooltip_key != nil && spec.tooltip_key != self.was.tooltip_key {
+            self.node.widget.tooltip_key = spec.tooltip_key.unwrap();
+            self.was.tooltip_key = spec.tooltip_key;
+            self.sum += 1;
+        }
+        if spec.font != nil && spec.font != self.was.font {
+            self.node.widget.font = spec.font.unwrap();
+            self.was.font = spec.font;
+            self.sum += 1;
+        }
+        if spec.fill != nil && spec.fill != self.was.fill {
+            self.node.widget.fill = spec.fill.unwrap();
+            self.was.fill = spec.fill;
+            self.sum += 1;
+        }
+        if spec.stroke != nil && spec.stroke != self.was.stroke {
+            self.node.widget.stroke = spec.stroke.unwrap();
+            self.was.stroke = spec.stroke;
+            self.sum += 1;
+        }
+        if spec.anchor != nil && spec.anchor != self.was.anchor {
+            self.node.widget.anchor = spec.anchor.unwrap();
+            self.was.anchor = spec.anchor;
+            self.sum += 1;
+        }
+        if spec.state != nil && spec.state != self.was.state {
+            self.node.widget.state = spec.state.unwrap();
+            self.was.state = spec.state;
+            self.sum += 1;
+        }
+        if spec.font_size != nil && spec.font_size != self.was.font_size {
+            self.node.widget.font_size = spec.font_size.unwrap();
+            self.was.font_size = spec.font_size;
+            self.sum += 1;
+        }
+        if spec.corner_radius != nil && spec.corner_radius != self.was.corner_radius {
+            self.node.widget.corner_radius = spec.corner_radius.unwrap();
+            self.was.corner_radius = spec.corner_radius;
+            self.sum += 1;
+        }
+        if spec.font_weight != nil && spec.font_weight != self.was.font_weight {
+            self.node.widget.font_weight = spec.font_weight.unwrap();
+            self.was.font_weight = spec.font_weight;
+            self.sum += 1;
+        }
+        if spec.text_color != nil && spec.text_color != self.was.text_color {
+            self.loose(component::WIDGET, TEXT_COLOR, spec.text_color.unwrap());
+            self.was.text_color = spec.text_color;
+            self.sum += 1;
+        }
+    }
+
+    // Where it sits, its size and what it answers.
+    fn put_place(spec: ui::Control) {
+        if spec.grow != nil && spec.grow != self.was.grow {
+            self.node.widget.grow = spec.grow.unwrap();
+            self.was.grow = spec.grow;
+            self.sum += 1;
+        }
+        if spec.width != nil && spec.width != self.was.width {
+            self.node.widget.width = spec.width.unwrap();
+            self.was.width = spec.width;
+            self.sum += 1;
+        }
+        if spec.height != nil && spec.height != self.was.height {
+            self.node.widget.height = spec.height.unwrap();
+            self.was.height = spec.height;
+            self.sum += 1;
+        }
+        if spec.min_width != nil && spec.min_width != self.was.min_width {
+            self.node.widget.min_width = spec.min_width.unwrap();
+            self.was.min_width = spec.min_width;
+            self.sum += 1;
+        }
+        if spec.x != nil && spec.x != self.was.x {
+            self.node.widget.x = spec.x.unwrap();
+            self.was.x = spec.x;
+            self.sum += 1;
+        }
+        if spec.y != nil && spec.y != self.was.y {
+            self.node.widget.y = spec.y.unwrap();
+            self.was.y = spec.y;
+            self.sum += 1;
+        }
+        if spec.enabled != nil && spec.enabled != self.was.enabled {
+            self.node.widget.enabled = spec.enabled.unwrap();
+            self.was.enabled = spec.enabled;
+            self.sum += 1;
+        }
+        if spec.interactive != nil && spec.interactive != self.was.interactive {
+            self.node.widget.interactive = spec.interactive.unwrap();
+            self.was.interactive = spec.interactive;
+            self.sum += 1;
+        }
+        if spec.wheel_through != nil && spec.wheel_through != self.was.wheel_through {
+            self.node.widget.wheel_through = spec.wheel_through.unwrap();
+            self.was.wheel_through = spec.wheel_through;
+            self.sum += 1;
+        }
+        if spec.focusable != nil && spec.focusable != self.was.focusable {
+            self.node.widget.focusable = spec.focusable.unwrap();
+            self.was.focusable = spec.focusable;
+            self.sum += 1;
+        }
+        if spec.absolute != nil && spec.absolute != self.was.absolute {
+            self.node.widget.absolute = spec.absolute.unwrap();
+            self.was.absolute = spec.absolute;
+            self.sum += 1;
+        }
+        if spec.offset != nil && spec.offset != self.was.offset {
+            self.node.widget.offset = spec.offset.unwrap();
+            self.was.offset = spec.offset;
+            self.sum += 1;
+        }
+        if spec.scale != nil && spec.scale != self.was.scale {
+            self.node.widget.scale = spec.scale.unwrap();
+            self.was.scale = spec.scale;
+            self.sum += 1;
+        }
+        if spec.padding != nil && spec.padding != self.was.padding {
+            self.node.widget.padding = four(spec.padding.unwrap());
+            self.was.padding = spec.padding;
+            self.sum += 1;
+        }
+        if spec.inset != nil && spec.inset != self.was.inset {
+            self.node.widget.inset = four(spec.inset.unwrap());
+            self.was.inset = spec.inset;
+            self.sum += 1;
+        }
+        if spec.margin != nil && spec.margin != self.was.margin {
+            self.node.widget.margin = four(spec.margin.unwrap());
+            self.was.margin = spec.margin;
+            self.sum += 1;
+        }
+    }
+
+    // A button's rows and a field's.
+    fn put_press(spec: ui::Control) {
+        if spec.trailing_icon != nil && spec.trailing_icon != self.was.trailing_icon {
+            self.node.widget_button.trailing_icon = spec.trailing_icon.unwrap();
+            self.wore = self.wore | WORE_BUTTON;
+            self.was.trailing_icon = spec.trailing_icon;
+            self.sum += 1;
+        }
+        if spec.trailing_role != nil && spec.trailing_role != self.was.trailing_role {
+            self.node.widget_button.trailing_role = spec.trailing_role.unwrap();
+            self.wore = self.wore | WORE_BUTTON;
+            self.was.trailing_role = spec.trailing_role;
+            self.sum += 1;
+        }
+        if spec.trailing != nil && spec.trailing != self.was.trailing {
+            self.node.widget_button.trailing = spec.trailing.unwrap();
+            self.wore = self.wore | WORE_BUTTON;
+            self.was.trailing = spec.trailing;
+            self.sum += 1;
+        }
+        if spec.icon_size != nil && spec.icon_size != self.was.icon_size {
+            self.node.widget_button.icon_size = spec.icon_size.unwrap();
+            self.wore = self.wore | WORE_BUTTON;
+            self.was.icon_size = spec.icon_size;
+            self.sum += 1;
+        }
+        if spec.loading != nil && spec.loading != self.was.loading {
+            self.node.widget_button.loading = spec.loading.unwrap();
+            self.wore = self.wore | WORE_BUTTON;
+            self.was.loading = spec.loading;
+            self.sum += 1;
+        }
+        if spec.placeholder_key != nil && spec.placeholder_key != self.was.placeholder_key {
+            self.node.widget_field.placeholder_key = spec.placeholder_key.unwrap();
+            self.wore = self.wore | WORE_FIELD;
+            self.was.placeholder_key = spec.placeholder_key;
+            self.sum += 1;
+        }
+        if spec.placeholder != nil && spec.placeholder != self.was.placeholder {
+            self.node.widget_field.placeholder = spec.placeholder.unwrap();
+            self.wore = self.wore | WORE_FIELD;
+            self.was.placeholder = spec.placeholder;
+            self.sum += 1;
+        }
+        if spec.input != nil && spec.input != self.was.input {
+            self.node.widget_field.input = spec.input.unwrap();
+            self.wore = self.wore | WORE_FIELD;
+            self.was.input = spec.input;
+            self.sum += 1;
+        }
+        if spec.enter_key != nil && spec.enter_key != self.was.enter_key {
+            self.node.widget_field.enter_key = spec.enter_key.unwrap();
+            self.wore = self.wore | WORE_FIELD;
+            self.was.enter_key = spec.enter_key;
+            self.sum += 1;
+        }
+    }
+
+    // A layout's rows, a list's, a range's, a text's and a graph's.
+    fn put_parts(spec: ui::Control, gap: Vec2?) {
+        if spec.align_items != nil && spec.align_items != self.was.align_items {
+            self.node.widget_layout.align_items = spec.align_items.unwrap();
+            self.wore = self.wore | WORE_LAYOUT;
+            self.was.align_items = spec.align_items;
+            self.sum += 1;
+        }
+        if spec.justify != nil && spec.justify != self.was.justify {
+            self.node.widget_layout.justify = spec.justify.unwrap();
+            self.wore = self.wore | WORE_LAYOUT;
+            self.was.justify = spec.justify;
+            self.sum += 1;
+        }
+        if gap != nil && gap != self.was.gap {
+            self.node.widget_layout.gap = gap.unwrap();
+            self.wore = self.wore | WORE_LAYOUT;
+            self.was.gap = gap;
+            self.sum += 1;
+        }
+        if spec.row_height != nil && spec.row_height != self.was.row_height {
+            self.node.widget_rows.row_height = spec.row_height.unwrap();
+            self.wore = self.wore | WORE_ROWS;
+            self.was.row_height = spec.row_height;
+            self.sum += 1;
+        }
+        if spec.items != nil && spec.items != self.was.items {
+            self.node.widget_rows.items = spec.items.unwrap();
+            self.wore = self.wore | WORE_ROWS;
+            self.was.items = spec.items;
+            self.sum += 1;
+        }
+        if spec.min != nil && spec.min != self.was.min {
+            self.node.widget_range.min = spec.min.unwrap();
+            self.wore = self.wore | WORE_RANGE;
+            self.was.min = spec.min;
+            self.sum += 1;
+        }
+        if spec.max != nil && spec.max != self.was.max {
+            self.node.widget_range.max = spec.max.unwrap();
+            self.wore = self.wore | WORE_RANGE;
+            self.was.max = spec.max;
+            self.sum += 1;
+        }
+        if spec.step != nil && spec.step != self.was.step {
+            self.node.widget_range.step = spec.step.unwrap();
+            self.wore = self.wore | WORE_RANGE;
+            self.was.step = spec.step;
+            self.sum += 1;
+        }
+        if spec.drag_speed != nil && spec.drag_speed != self.was.drag_speed {
+            self.node.widget_range.drag_speed = spec.drag_speed.unwrap();
+            self.wore = self.wore | WORE_RANGE;
+            self.was.drag_speed = spec.drag_speed;
+            self.sum += 1;
+        }
+        if spec.decimals != nil && spec.decimals != self.was.decimals {
+            self.node.widget_range.decimals = spec.decimals.unwrap();
+            self.wore = self.wore | WORE_RANGE;
+            self.was.decimals = spec.decimals;
+            self.sum += 1;
+        }
+        if spec.arrows != nil && spec.arrows != self.was.arrows {
+            self.node.widget_range.arrows = spec.arrows.unwrap();
+            self.wore = self.wore | WORE_RANGE;
+            self.was.arrows = spec.arrows;
+            self.sum += 1;
+        }
+        if spec.wrap != nil && spec.wrap != self.was.wrap {
+            self.node.widget_text.wrap = spec.wrap.unwrap();
+            self.wore = self.wore | WORE_TEXT;
+            self.was.wrap = spec.wrap;
+            self.sum += 1;
+        }
+        if spec.truncate != nil && spec.truncate != self.was.truncate {
+            self.node.widget_text.truncate = spec.truncate.unwrap();
+            self.wore = self.wore | WORE_TEXT;
+            self.was.truncate = spec.truncate;
+            self.sum += 1;
+        }
+        if spec.keep_open != nil && spec.keep_open != self.was.keep_open {
+            self.node.widget_child.keep_open = spec.keep_open.unwrap();
+            self.wore = self.wore | WORE_CHILD;
+            self.was.keep_open = spec.keep_open;
+            self.sum += 1;
+        }
+        if spec.inputs != nil && spec.inputs != self.was.inputs {
+            self.node.widget_child.inputs = spec.inputs.unwrap();
+            self.wore = self.wore | WORE_CHILD;
+            self.was.inputs = spec.inputs;
+            self.sum += 1;
+        }
+        if spec.outputs != nil && spec.outputs != self.was.outputs {
+            self.node.widget_child.outputs = spec.outputs.unwrap();
+            self.wore = self.wore | WORE_CHILD;
+            self.was.outputs = spec.outputs;
+            self.sum += 1;
+        }
+        if spec.links != nil && spec.links != self.was.links {
+            self.node.widget_graph.links = spec.links.unwrap();
+            self.wore = self.wore | WORE_GRAPH;
+            self.was.links = spec.links;
+            self.sum += 1;
+        }
+    }
+
+    // A row its widget writes as it is used: written where the node no longer
+    // holds what the last write left.
+    fn put_edited(spec: ui::Control) {
+        if spec.value != nil && (spec.value != self.was.value || self.node.widget_range.value != self.left_value) {
+            self.node.widget_range.value = spec.value.as_float();
+            self.wore = self.wore | WORE_RANGE;
+            self.was.value = spec.value;
+            self.sum += 1;
+            self.left_value = self.node.widget_range.value;
+        }
+        if spec.checked != nil && (spec.checked != self.was.checked || self.node.widget_check.checked != self.left_checked) {
+            self.node.widget_check.checked = spec.checked.unwrap();
+            self.wore = self.wore | WORE_CHECK;
+            self.was.checked = spec.checked;
+            self.sum += 1;
+            self.left_checked = self.node.widget_check.checked;
+        }
+        if spec.picked_color != nil && (spec.picked_color != self.was.picked_color || self.node.widget_color_picker.picked_color != self.left_picked_color) {
+            self.node.widget_color_picker.picked_color = spec.picked_color.unwrap();
+            self.wore = self.wore | WORE_COLOR_PICKER;
+            self.was.picked_color = spec.picked_color;
+            self.sum += 1;
+            self.left_picked_color = self.node.widget_color_picker.picked_color;
+        }
+        if spec.pan != nil && (spec.pan != self.was.pan || self.node.widget_graph.pan != self.left_pan) {
+            self.node.widget_graph.pan = spec.pan.unwrap();
+            self.wore = self.wore | WORE_GRAPH;
+            self.was.pan = spec.pan;
+            self.sum += 1;
+            self.left_pan = self.node.widget_graph.pan;
+        }
+        if spec.zoom != nil && (spec.zoom != self.was.zoom || self.node.widget_graph.zoom != self.left_zoom) {
+            self.node.widget_graph.zoom = spec.zoom.unwrap();
+            self.wore = self.wore | WORE_GRAPH;
+            self.was.zoom = spec.zoom;
+            self.sum += 1;
+            self.left_zoom = self.node.widget_graph.zoom;
+        }
+        if spec.picked_link != nil && (spec.picked_link != self.was.picked_link || self.node.widget_graph.picked_link != self.left_picked_link) {
+            self.node.widget_graph.picked_link = spec.picked_link.unwrap();
+            self.wore = self.wore | WORE_GRAPH;
+            self.was.picked_link = spec.picked_link;
+            self.sum += 1;
+            self.left_picked_link = self.node.widget_graph.picked_link;
+        }
+        if spec.graph_position != nil && (spec.graph_position != self.was.graph_position || self.node.widget_child.graph_position != self.left_graph_position) {
+            self.node.widget_child.graph_position = spec.graph_position.unwrap();
+            self.wore = self.wore | WORE_CHILD;
+            self.was.graph_position = spec.graph_position;
+            self.sum += 1;
+            self.left_graph_position = self.node.widget_child.graph_position;
+        }
+    }
+
+    // A row two components hold, to the one this kind reads it from.
+    fn put_pictures(spec: ui::Control, kind: str) {
+        if spec.icon != nil && (spec.icon != self.was.icon) {
+            if presses(kind) {
+                self.node.widget_button.icon = spec.icon.unwrap();
+                self.wore = self.wore | WORE_BUTTON;
+            } else if types(kind) {
+                self.node.widget_field.icon = spec.icon.unwrap();
+                self.wore = self.wore | WORE_FIELD;
+            }
+            self.was.icon = spec.icon;
+            self.sum += 1;
+        }
+        if spec.icon_color != nil && (spec.icon_color != self.was.icon_color) {
+            if presses(kind) {
+                self.node.widget_button.icon_color = spec.icon_color.unwrap();
+                self.wore = self.wore | WORE_BUTTON;
+            } else if types(kind) {
+                self.node.widget_field.icon_color = spec.icon_color.unwrap();
+                self.wore = self.wore | WORE_FIELD;
+            } else if ranges(kind) {
+                self.node.widget_range.icon_color = spec.icon_color.unwrap();
+                self.wore = self.wore | WORE_RANGE;
+            }
+            self.was.icon_color = spec.icon_color;
+            self.sum += 1;
+        }
+        if spec.image != nil && (spec.image != self.was.image) {
+            if presses(kind) {
+                self.node.widget_button.image = spec.image.unwrap();
+                self.wore = self.wore | WORE_BUTTON;
+            } else if pictures(kind) {
+                self.node.widget_image.image = spec.image.unwrap();
+                self.wore = self.wore | WORE_IMAGE;
+            }
+            self.was.image = spec.image;
+            self.sum += 1;
+        }
+    }
+
+    // The same for the rows a field shares.
+    fn put_shared(spec: ui::Control, kind: str) {
+        if spec.prefix != nil && (spec.prefix != self.was.prefix) {
+            if types(kind) {
+                self.node.widget_field.prefix = spec.prefix.unwrap();
+                self.wore = self.wore | WORE_FIELD;
+            } else if ranges(kind) {
+                self.node.widget_range.prefix = spec.prefix.unwrap();
+                self.wore = self.wore | WORE_RANGE;
+            }
+            self.was.prefix = spec.prefix;
+            self.sum += 1;
+        }
+        if spec.text_align != nil && (spec.text_align != self.was.text_align) {
+            if types(kind) {
+                self.node.widget_field.text_align = spec.text_align.unwrap();
+                self.wore = self.wore | WORE_FIELD;
+            } else if tables(kind) {
+                self.node.widget_table.text_align = spec.text_align.unwrap();
+                self.wore = self.wore | WORE_TABLE;
+            } else if words(kind) {
+                self.node.widget_text.text_align = spec.text_align.unwrap();
+                self.wore = self.wore | WORE_TEXT;
+            }
+            self.was.text_align = spec.text_align;
+            self.sum += 1;
+        }
+        if spec.options != nil && (spec.options != self.was.options) {
+            if picks(kind) {
+                self.node.widget_dropdown.options = spec.options.unwrap();
+                self.wore = self.wore | WORE_DROPDOWN;
+            } else if menus(kind) {
+                self.node.widget_menu.options = spec.options.unwrap();
+                self.wore = self.wore | WORE_MENU;
+            }
+            self.was.options = spec.options;
+            self.sum += 1;
+        }
+        if spec.fit != nil && spec.fit != self.was.fit {
+            if pictures(kind) {
+                self.node.widget_image.fit = spec.fit.unwrap();
+                self.wore = self.wore | WORE_IMAGE;
+            } else if lays(kind) {
+                self.loose(component::WIDGET_LAYOUT, FIT, spec.fit.unwrap());
+                self.wore = self.wore | WORE_LAYOUT;
+            }
+            self.was.fit = spec.fit;
+            self.sum += 1;
+        }
+    }
+
+    /// The `data` its control was last written with.
+    pub fn data() -> any { self.held }
+
+    /// Keeps `spec`'s data, and binds each event `spec` names a method for to
+    /// that method on its target: a `call` row, as a scene would carry.
+    internal fn bind(spec: ui::Control) {
+        self.held = spec.data;
+        if spec.on_click == self.on_click && spec.on_change == self.on_change && spec.on_submit == self.on_submit && spec.target == self.target {
+            return;
+        }
+        self.on_click = spec.on_click;
+        self.on_change = spec.on_change;
+        self.on_submit = spec.on_submit;
+        self.target = spec.target;
+        let bound: [any] = [];
+        let path = self.target_path();
+        if path != "" {
+            add(bound, ui::EVENT_POINTER_CLICK, spec.on_click, path);
+            add(bound, rows::EMITTED + ui::EVENT_VALUE_CHANGED, spec.on_change, path);
+            add(bound, rows::EMITTED + ui::EVENT_SUBMITTED, spec.on_submit, path);
+        }
+        if bound.len() > 0 {
+            scene::set_components([scene::ComponentWrite { node: self.node, component: rows::COMPONENT, values: { rows::ROWS: bound } }]);
+        } else if self.node.has_component(rows::COMPONENT) {
+            self.node.remove_component(rows::COMPONENT);
+        }
+    }
+
+    // The target as a row names it, empty where the control names none.
+    fn target_path() -> str {
+        if self.target == nil {
+            if self.on_click != nil || self.on_change != nil || self.on_submit != nil {
+                let name = self.node.path();
+                log::warn("form: {name} names a handler and no target");
+            }
+            return "";
+        }
+        let target = self.target.unwrap();
+        if !target.is_valid() {
+            log::warn("form: a control's target is gone");
+            return "";
+        }
+        let path = rooted(target.path());
+        if self.node.get_node(path) != target {
+            log::warn("form: two nodes answer to {path}, and a row finds the first");
+        }
+        path
+    }
+}
+
+// The kinds that read each component a row may land on.
+
+fn presses(kind: str) -> bool {
+    kind == ui::WIDGET_BUTTON
+        || kind == ui::WIDGET_MENU
+}
+
+fn types(kind: str) -> bool {
+    kind == ui::WIDGET_TEXT_FIELD
+        || kind == ui::WIDGET_TEXT_AREA
+        || kind == ui::WIDGET_CODE
+}
+
+fn ranges(kind: str) -> bool {
+    kind == ui::WIDGET_SLIDER
+        || kind == ui::WIDGET_NUMBER_FIELD
+        || kind == ui::WIDGET_PROGRESS_BAR
+}
+
+fn pictures(kind: str) -> bool {
+    kind == ui::WIDGET_IMAGE
+}
+
+fn tables(kind: str) -> bool {
+    kind == ui::WIDGET_TABLE
+}
+
+fn picks(kind: str) -> bool {
+    kind == ui::WIDGET_DROPDOWN
+        || kind == ui::WIDGET_TEXT_FIELD
+}
+
+fn menus(kind: str) -> bool {
+    kind == ui::WIDGET_MENU
+}
+
+fn words(kind: str) -> bool {
+    kind == ui::WIDGET_LABEL
+        || kind == ui::WIDGET_BUTTON
+        || kind == ui::WIDGET_MENU
+        || kind == ui::WIDGET_DROPDOWN
+        || kind == ui::WIDGET_CHECKBOX
+        || kind == ui::WIDGET_TABS
+        || kind == ui::WIDGET_PANEL
+        || kind == ui::WIDGET_DIALOG
+        || kind == ui::WIDGET_PROGRESS_BAR
+}
+
+fn lays(kind: str) -> bool {
+    kind == ui::WIDGET_ROW
+        || kind == ui::WIDGET_COLUMN
+        || kind == ui::WIDGET_STACK
+        || kind == ui::WIDGET_PANEL
+        || kind == ui::WIDGET_SCROLL
+        || kind == ui::WIDGET_TABS
+        || kind == ui::WIDGET_GRID
+        || kind == ui::WIDGET_FOLD
+        || kind == ui::WIDGET_DIALOG
+        || kind == ui::WIDGET_WINDOW
+        || kind == ui::WIDGET_MENU
+        || kind == ui::WIDGET_GRAPH
+}
+
+// The air between a group's controls: none where it has no role, its role's where it has one.
+fn air(bare: bool) -> Vec2 {
+    if bare { vec2(0.0, 0.0) } else { vec2(-1.0, -1.0) }
+}
+
+// A control's sides as the widget holds them.
+fn four(sides: ui::Sides) -> [float] {
+    return [sides.left, sides.top, sides.right, sides.bottom];
+}
+
+fn add(bound: [any], event: str, method: str?, path: str) {
+    if method == nil || method.unwrap() == "" {
+        return;
+    }
+    bound.push({ rows::EVENT: event, rows::ACTION: rows::CALL, rows::TARGET: path, rows::VALUE: method.unwrap() });
+}
+
+// A node's path as a row reads it from anywhere: `/` and the names below the root.
+fn rooted(path: str) -> str {
+    let below = path.find("/");
+    if below < 0 { "/" } else { path.slice(below, path.len()) }
+}

@@ -4,6 +4,7 @@
 //! one binary per crate links it once, and nextest still gives each test
 //! its own process.
 
+mod form_control;
 mod support;
 
 mod access;
@@ -51,4 +52,3 @@ mod widget_tree;
 mod widget_typing;
 mod widget_viewports;
 mod widget_window;
-mod widget_write;

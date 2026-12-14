@@ -157,16 +157,19 @@ check when every scene that attaches the script has that node.
 and `from`, a component's `node` property and a script's `Node` field. A
 plain step counts where it reaches a node a scene writes: from a script, one
 a scene binding it holds under the node read from. A node made at run time
-has no scene to mark it. A `%Name` that `self.node` reads and the attaching
-scene does not mark unique is an error. Steps into a model's bones are left
-alone, and so is a `rig` property, the node a model's tracks or bones hang
-from (an animation's `root_node`, a skin's `skeleton`). It is a convention,
-not a trap: `--audit-scripts` runs it only for a project that names it.
+has no scene to mark it.
+
+A `%Name` that `self.node` reads and the attaching scene does not mark unique
+is an error. Steps into a model's bones are left alone, and so is a `rig`
+property, the node a model's tracks or bones hang from (an animation's
+`root_node`, a skin's `skeleton`). It is a convention, not a trap:
+`--audit-scripts` runs it only for a project that names it.
 
 A finding says when the analysis established a failure. Other findings
 name a condition it could not establish. For an invariant the checker
 cannot see, put `// expect-lint RULE-ID reason` immediately before the line.
-The checker reports an expectation for an enabled rule if it stops matching.
+The checker reports an expectation for an enabled rule if it stops matching,
+and one naming a rule it does not have.
 
 ## Expected failures
 
