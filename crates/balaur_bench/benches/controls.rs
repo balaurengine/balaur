@@ -5,8 +5,8 @@
 //! `bindings` row on each control heard.
 //!
 //! *same* writes the table the last fill wrote, which is what a form pays
-//! every pass it redraws with nothing changed. *moved* changes one value in
-//! ten controls, which is what a form pays as a value slides.
+//! every pass it redraws with nothing changed. *moved* changes the value of
+//! ten number fields, which is what a form pays as a value slides.
 
 use std::fmt::Write as _;
 
@@ -31,7 +31,7 @@ impl Form {
 
     pub fn fill(moved: int) {
         for i in 0..COUNT {
-            let value = if i % 10 == 0 { moved } else { i };
+            let value = if i % 10 == 1 { moved } else { i };
             let spec = match i % 5 {
                 0 => ui::Control { kind: "label", text: "Row {i}", width: 120 },
                 1 => ui::Control { kind: "number_field", value: value, min: 0, max: 1000, on_change: "changed", target: self.node, data: i },
@@ -48,7 +48,7 @@ impl Form {
     pub fn fill_components(moved: int, heard: bool) {
         let writes: [scene::ComponentWrite] = [];
         for i in 0..COUNT {
-            let value = if i % 10 == 0 { moved } else { i };
+            let value = if i % 10 == 1 { moved } else { i };
             let node = self.nodes[i];
             let kind = i % 5;
             if kind == 0 {
