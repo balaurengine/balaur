@@ -134,6 +134,31 @@ fn an_open_dialog_takes_every_point() {
     );
 }
 
+// Of two dialogs the one opened last is on top: it covers the other, and
+// what stands in it is covered by neither.
+#[test]
+fn the_top_dialog_covers_everything_but_what_it_holds() {
+    let (_dir, app) = app();
+    let (_dock, button) = shell(&app);
+    let dialog = || toml::toml! { kind = "dialog" text = "Sure?" width = 200.0 height = 100.0 };
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let over = |node| balaur_ui::covered_by(&app.engine, node);
+    assert_eq!(over(button), None, "nothing is open");
+
+    let first = add_widget(&app, &dialog().into());
+    let yes = toml::toml! { kind = "button" text = "Yes" };
+    let held = add_child_widget(&app, first, "Yes", &yes.into());
+    settle(&app, &ctx);
+    assert_eq!(over(button), Some(first), "behind the dialog");
+    assert_eq!(over(held), None, "in the dialog");
+
+    let second = add_widget(&app, &dialog().into());
+    settle(&app, &ctx);
+    assert_eq!(over(held), Some(second), "in the one under");
+    assert_eq!(over(second), None);
+}
+
 #[test]
 fn a_popup_the_widget_layer_did_not_draw_takes_its_own_area() {
     let (_dir, app) = app();

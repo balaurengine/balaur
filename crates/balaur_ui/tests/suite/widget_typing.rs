@@ -43,6 +43,22 @@ fn field_from(
     (dir, app, ctx, field)
 }
 
+// A field being typed into when a dialog opens over it lets the keyboard go.
+#[test]
+fn a_field_behind_a_dialog_takes_no_typing() {
+    let (_dir, mut app, ctx, field) = focused_field("");
+    pass(&app, &ctx, vec![egui::Event::Text("a".into())]);
+    consume_input(&mut app);
+    add_widget(
+        &app,
+        &toml::toml! { kind = "dialog" text = "Sure?" width = 200.0 height = 100.0 }.into(),
+    );
+    settle(&app, &ctx);
+    pass(&app, &ctx, vec![egui::Event::Text("b".into())]);
+    consume_input(&mut app);
+    assert_eq!(text_of(&app, field), "a");
+}
+
 fn text_of(app: &balaur_core::App, field: balaur_core::hecs::Entity) -> String {
     property(app, field, "text")
         .as_str()

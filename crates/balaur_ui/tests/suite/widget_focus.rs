@@ -32,6 +32,32 @@ fn a_disabled_button_is_not_a_focus_stop() {
     assert_eq!(focused(&app), Some(on));
 }
 
+// A key moves focus among what the open dialog holds, never behind its dim.
+#[test]
+fn focus_stays_in_an_open_dialog() {
+    let (_dir, app) = app();
+    add_widget(
+        &app,
+        &toml::toml! { kind = "button" text = "Behind" x = 0.0 y = 0.0 }.into(),
+    );
+    let dialog = add_widget(
+        &app,
+        &toml::toml! { kind = "dialog" text = "Sure?" width = 200.0 height = 100.0 }.into(),
+    );
+    let yes = add_child_widget(
+        &app,
+        dialog,
+        "Yes",
+        &toml::toml! { kind = "button" text = "Yes" }.into(),
+    );
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    for _ in 0..3 {
+        pass(&app, &ctx, key(egui::Key::Tab));
+        assert_eq!(focused(&app), Some(yes));
+    }
+}
+
 // Focus follows the tree that was drawn, not the arena: an accept on a
 // button under a hidden panel would be clicked where nobody could see.
 #[test]

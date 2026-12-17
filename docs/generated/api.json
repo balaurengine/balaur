@@ -11086,6 +11086,10 @@
         "least": 2,
         "signature": "(any, str) -> [ui::ContrastPair]"
       },
+      "ui::covered_by": {
+        "least": 1,
+        "signature": "(Node) -> Node"
+      },
       "ui::edit": {
         "least": 1,
         "signature": "(Node, any) -> bool"
@@ -52114,6 +52118,7 @@
         "complete_theme": "The theme document with every colour and size it leaves out derived from its sources, and `dark` stated.",
         "contrast": "The WCAG contrast ratio between two `#rrggbb` colours, 1 to 21. Body text wants 4.5, large or bold text 3.",
         "contrast_pairs": "Every ink a `widget_theme` document's roles draw on the fill each draws it on, as `{ role, ink, fill, ratio, need }`. A role with no fill is read on the `ground` token; `need` is 3 for large or bold text and 4.5 otherwise.",
+        "covered_by": "The open `dialog`, or `menu` open as a sheet, that stands over this node: the top one, where the node is not in it; nil when nothing covers it. What a script asks before it acts on a key or on `pointer_pressed`, which are said to the whole scene; a press, a drag and focus never reach a covered widget. A dialog in a `viewport` covers that viewport alone. Nil before the first UI pass.",
         "edit": "Change a widget's value as the reader would, at the next tick, so it announces `value_changed`: a number for a slider or a number field, text for a text field, a dropdown's pick, a list's row or a tab, a colour for a swatch, a boolean for a fold. False for a disabled widget or a value its kind does not take.",
         "finish_loading": "Say the load is through, which lets a held splash go once `splash_seconds` has also passed. The editor calls it once its shell has settled.",
         "focus_down": "The same downwards, by `neighbour_down`.",
@@ -52155,6 +52160,7 @@
         "complete_theme": "reads",
         "contrast": "reads",
         "contrast_pairs": "reads",
+        "covered_by": "reads",
         "edit": "changes",
         "finish_loading": "external",
         "focus_down": "draws",
@@ -52195,6 +52201,7 @@
         "complete_theme",
         "contrast",
         "contrast_pairs",
+        "covered_by",
         "edit",
         "finish_loading",
         "focus_down",
@@ -52239,6 +52246,7 @@
         "complete_theme": "(any) -> any",
         "contrast": "(str, str) -> float",
         "contrast_pairs": "(any, str) -> [ui::ContrastPair]",
+        "covered_by": "(Node) -> Node",
         "edit": "(Node, any) -> bool",
         "finish_loading": "()",
         "focus_down": "()",

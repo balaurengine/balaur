@@ -88,6 +88,7 @@ pub(crate) fn sheet(
     let area = egui::Modal::default_area(id.with(w::SHEET))
         .constrain_to(edge)
         .anchor(egui::Align2::CENTER_BOTTOM, egui::Vec2::ZERO);
+    at.modals.push((area.layer(), entity));
     let before = at.clicked.len();
     SHEETING.with(|now| now.set(Some(index)));
     let shown = egui::Modal::new(id.with(w::SHEET))

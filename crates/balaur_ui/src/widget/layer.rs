@@ -9,6 +9,7 @@ use egui::{Align2, Color32, pos2, vec2};
 use smol_str::SmolStr;
 
 use crate::vocabulary::words as w;
+use crate::widget::anchor::{first_pass, root_area, root_frame};
 use crate::widget::arena::{
     Begun, Look, Placed, begin, keep, look_of, screen_of, stamp_now, takes_pointer,
 };
@@ -24,7 +25,7 @@ use crate::widget::paint::Brush;
 use crate::widget::theme::{Pointer, Style, WidgetState, WidgetTheme, face, rich, theme_of};
 use crate::widget::theme_files::theme_root;
 
-const BALAUR_WIDGET: &str = "balaur-widget";
+pub(crate) const BALAUR_WIDGET: &str = "balaur-widget";
 
 /// `area` less the part the on-screen keyboard covers. The keyboard is
 /// measured in the window's pixels, which are this pass's units.
@@ -117,7 +118,9 @@ pub(crate) fn draw(eng: &Engine, ctx: &egui::Context) {
             .is_none_or(|viewport| screen_of(&placed, viewport, drawn_at).is_some())
     };
     let shown = reachable(&placed, &roots, &live);
-    let stops = focus_stops(&placed, &shown);
+    let mut stops = focus_stops(&placed, &shown);
+    // What a dialog covers takes no key, as it takes no press.
+    stops.retain(|&stop| crate::routing::covered_by(eng, stop).is_none());
     let accepted = advance(eng, ctx, &stops, (asked, side));
     let turned = turned_fold(&placed, accepted);
     // A chord is a click by another name, as an `accept` is.
@@ -152,6 +155,7 @@ pub(crate) fn draw(eng: &Engine, ctx: &egui::Context) {
         context_opened: false,
         hits: Vec::new(),
         root_layers: Vec::new(),
+        modals: Vec::new(),
         under: Vec::new(),
         shown: Vec::new(),
     };
@@ -173,6 +177,7 @@ pub(crate) fn draw(eng: &Engine, ctx: &egui::Context) {
         eng,
         std::mem::take(&mut painting.hits),
         std::mem::take(&mut painting.root_layers),
+        std::mem::take(&mut painting.modals),
     );
     crate::widget::rects::give_back(std::mem::take(&mut painting.rects));
     // Dropped before the arena moves: `Painting` borrows it for the draw.
@@ -194,31 +199,6 @@ fn settle(eng: &Engine, ctx: &egui::Context) {
     crate::widget::taffy::sweep(eng);
 }
 
-/// The egui area a root draws in: at `pos` by `align`, at its `order`, kept
-/// to `clip` where it sits in a viewport.
-fn root_area(
-    root: &Placed,
-    (pos, align, assigned, order): (egui::Pos2, Align2, egui::Vec2, egui::Order),
-    (clip, takes): (Option<egui::Rect>, bool),
-) -> egui::Area {
-    let mut area = egui::Area::new(egui::Id::unique((BALAUR_WIDGET, root.entity)))
-        .order(order)
-        .pivot(align)
-        .fixed_pos(pos)
-        .interactable(takes);
-    if assigned != egui::Vec2::ZERO {
-        // Egui's first frame otherwise guesses a size and pushes the corner
-        // in to keep the guess on screen, and the cursor keeps it there.
-        area = area.default_size(assigned);
-    }
-    if let Some(clip) = clip {
-        area = area.constrain_to(clip);
-    }
-    // A widget appears when the scene says so, at the alpha its own theme
-    // sets, unless it asks for egui's fade.
-    area.fade_in(root.widget.egui.fade_in)
-}
-
 /// Draw one root into the area its screen gives it, and record where it
 /// landed. Split from [`draw`] under `MAX_FN_LINES`; the seam is one root's
 /// own placement and pass, which needs nothing from the loop around it.
@@ -238,9 +218,6 @@ fn draw_root(
     if modal && !widget.open {
         return;
     }
-    if modal {
-        painting.shown.push(entity);
-    }
     // A `fill` root with nothing in it is a backdrop, which reaches the edge;
     // one with children keeps them clear of the notch and the keyboard.
     let fills = widget.anchor == w::FILL;
@@ -259,7 +236,7 @@ fn draw_root(
     if pinned == crate::widget::pin::Frame::Unknown {
         return;
     }
-    let (pos, align, mut assigned, order) = crate::widget::anchor::root_frame(widget, area);
+    let (pos, align, mut assigned, order) = root_frame(widget, area);
     // A mirrored UI anchors to the mirrored corner: `top_left` is the top
     // right in Arabic, and `x` runs in from that edge.
     let flip = crate::widget::direction::mirrored_above(placed, root);
@@ -290,6 +267,10 @@ fn draw_root(
     let area_id = egui::Id::unique((BALAUR_WIDGET, entity));
     let layer = egui::LayerId::new(order, area_id);
     painting.root_layers.push(layer);
+    if modal {
+        painting.shown.push(entity);
+        painting.modals.push((layer, entity));
+    }
     let takes = takes_pointer(placed, root);
     let root_area = root_area(&placed[root], (pos, align, assigned, order), (clip, takes));
     let dragged_by_box = widget.egui.movable && widget.kind != w::WINDOW;
@@ -304,7 +285,7 @@ fn draw_root(
         }
         draw_one(ui, painting, root);
     };
-    let first_pass = crate::widget::anchor::first_pass(
+    let first_pass = first_pass(
         ctx,
         (area_id, layer, (pos, align)),
         modal,
@@ -532,6 +513,9 @@ pub(crate) struct Painting<'a> {
     pub(crate) hits: Vec<egui::Rect>,
     /// The egui layer each root drew on, whose points `hits` answers for.
     pub(crate) root_layers: Vec<egui::LayerId>,
+    /// The dialogs and sheets up this pass, each with the layer it drew on:
+    /// the top one covers everything else.
+    pub(crate) modals: Vec<(egui::LayerId, Entity)>,
     /// Where the layout pass put every widget in the subtree being drawn.
     pub(crate) rects: crate::widget::taffy::Rects,
     /// Whether the arena was rebuilt this pass. False means the tree taffy

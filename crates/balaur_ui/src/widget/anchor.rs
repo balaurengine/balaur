@@ -6,6 +6,8 @@
 use egui::{Align2, pos2, vec2};
 
 use crate::vocabulary::words as w;
+use crate::widget::arena::Placed;
+use crate::widget::layer::BALAUR_WIDGET;
 use crate::widget::node::Widget;
 
 /// Where a widget sits on one axis of the box it was given.
@@ -155,6 +157,31 @@ fn wide(widget: &Widget, area: egui::Rect) -> Option<(egui::Pos2, Align2, egui::
         ),
         _ => return None,
     })
+}
+
+/// The egui area a root draws in: at `pos` by `align`, at its `order`, kept
+/// to `clip` where it sits in a viewport.
+pub(crate) fn root_area(
+    root: &Placed,
+    (pos, align, assigned, order): (egui::Pos2, Align2, egui::Vec2, egui::Order),
+    (clip, takes): (Option<egui::Rect>, bool),
+) -> egui::Area {
+    let mut area = egui::Area::new(egui::Id::unique((BALAUR_WIDGET, root.entity)))
+        .order(order)
+        .pivot(align)
+        .fixed_pos(pos)
+        .interactable(takes);
+    if assigned != egui::Vec2::ZERO {
+        // Egui's first frame otherwise guesses a size and pushes the corner
+        // in to keep the guess on screen, and the cursor keeps it there.
+        area = area.default_size(assigned);
+    }
+    if let Some(clip) = clip {
+        area = area.constrain_to(clip);
+    }
+    // A widget appears when the scene says so, at the alpha its own theme
+    // sets, unless it asks for egui's fade.
+    area.fade_in(root.widget.egui.fade_in)
 }
 
 /// Whether this is the first pass of the root egui keeps as `id`, which it

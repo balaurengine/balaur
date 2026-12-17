@@ -11,7 +11,12 @@
 //! a panel never reaches the world.
 
 use balaur_core::Engine;
+use balaur_core::hecs::{Entity, World};
+use balaur_core::scene::{Parent, is_within};
 use balaur_input::InputSnapshot;
+
+use crate::vocabulary::words as w;
+use crate::widget::node::Widget;
 
 /// What the last UI pass drew that takes the pointer, in egui points: kept
 /// from pass to pass, because egui forgets what was visible over a frame the
@@ -25,6 +30,11 @@ pub(crate) struct UiHits {
     own: Vec<egui::LayerId>,
     /// Every other window or popup egui showed, which takes all it covers.
     foreign: Vec<egui::Rect>,
+    /// The dialogs and sheets the last whole pass drew, the top one last:
+    /// what [`covered_by`] reads, the pass under way included.
+    modals: Vec<(egui::LayerId, Entity)>,
+    /// Those of the pass under way, until it is done.
+    drawing: Vec<(egui::LayerId, Entity)>,
     modal: bool,
     per_point: f32,
     ctx: Option<egui::Context>,
@@ -47,15 +57,22 @@ pub(crate) fn pass_begins(eng: &Engine) {
     with_hits(eng, |hits| {
         hits.taking.clear();
         hits.own.clear();
+        hits.drawing.clear();
     });
 }
 
 /// File what the widget layer drew: what takes the pointer, and the layers
-/// its roots are on.
-pub(crate) fn widgets_drew(eng: &Engine, taking: Vec<egui::Rect>, roots: Vec<egui::LayerId>) {
+/// its roots are on, its dialogs and sheets named.
+pub(crate) fn widgets_drew(
+    eng: &Engine,
+    taking: Vec<egui::Rect>,
+    roots: Vec<egui::LayerId>,
+    modals: Vec<(egui::LayerId, Entity)>,
+) {
     with_hits(eng, |hits| {
         hits.taking.extend(taking);
         hits.own.extend(roots);
+        hits.drawing.extend(modals);
     });
 }
 
@@ -77,6 +94,13 @@ pub(crate) fn pass_drew(eng: &Engine, ctx: &egui::Context) {
             (foreign, m.top_modal_layer().is_some())
         });
         hits.foreign = foreign;
+        hits.modals = std::mem::take(&mut hits.drawing);
+        if hits.modals.len() > 1 {
+            // Back to front, as egui stacks them: the one opened last is on top.
+            let order: Vec<egui::LayerId> = ctx.memory(|m| m.layer_ids().collect());
+            hits.modals
+                .sort_by_key(|(layer, _)| order.iter().position(|at| at == layer));
+        }
         hits.modal = modal;
         hits.per_point = ctx.pixels_per_point();
         hits.ctx = Some(ctx.clone());
@@ -98,6 +122,43 @@ pub fn takes_point(eng: &Engine, at: egui::Pos2) -> bool {
         || ctx.dragged_id().is_some()
         || hits.foreign.iter().any(|rect| rect.contains(at))
         || hits.taking.iter().any(|rect| rect.contains(at))
+}
+
+/// The open dialog, or menu open as a sheet, that stands over `node`: the
+/// top one on the node's screen, where the node is not in it. A dialog in a
+/// `viewport` covers what that viewport holds; any other covers everything.
+#[must_use]
+pub fn covered_by(eng: &Engine, node: Entity) -> Option<Entity> {
+    let hits = eng.try_resource::<UiHits>()?;
+    let hits = hits.borrow();
+    if hits.modals.is_empty() {
+        return None;
+    }
+    let world = eng.world();
+    hits.modals
+        .iter()
+        .rev()
+        .map(|&(_, modal)| modal)
+        .find(|&modal| {
+            world.contains(modal)
+                && viewport_of(&world, modal).is_none_or(|screen| is_within(&world, node, screen))
+        })
+        .filter(|&modal| !is_within(&world, node, modal))
+}
+
+/// The `viewport` a node is drawn in; `None` in the window itself.
+fn viewport_of(world: &World, node: Entity) -> Option<Entity> {
+    let mut at = node;
+    while let Ok(parent) = world.get::<&Parent>(at).map(|parent| parent.0) {
+        if world
+            .get::<&Widget>(parent)
+            .is_ok_and(|widget| widget.kind == w::VIEWPORT)
+        {
+            return Some(parent);
+        }
+        at = parent;
+    }
+    None
 }
 
 /// Whether the UI has the pointer: what the press answered while a button is

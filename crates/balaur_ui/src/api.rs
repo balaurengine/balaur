@@ -35,6 +35,7 @@ const SET_SCALE: &str = "set_scale";
 const SET_THEME: &str = "set_theme";
 const THEME_COLOR: &str = "theme_color";
 const TAB_RECT: &str = "tab_rect";
+const COVERED_BY: &str = "covered_by";
 const TAKES_POINTER_AT: &str = "takes_pointer_at";
 const WANTS_KEYBOARD: &str = "wants_keyboard";
 const WANTS_POINTER: &str = "wants_pointer";
@@ -641,6 +642,12 @@ fn install_rects(m: &mut Module<Engine>) {
             "The width and height a `widget` node asks for before its container grows or shrinks it, as CSS's max-content, in design pixels: its content and padding, or what it or its role states, a container's from its children's. What a row of words weighs against its room. Read at once after a write: a widget not laid out yet, or with a widget in it written since its last layout, is measured on the spot. A hidden one keeps what it asked for when last shown, and one never shown is measured as if shown. Before the first UI pass that draws, which binds the fonts text is measured in, only a size the node or its role states on both sides is known, and anything else is zero.",
         ),
         (
+            COVERED_BY,
+            &[],
+            "-> node?",
+            "The open `dialog`, or `menu` open as a sheet, that stands over this node: the top one, where the node is not in it; nil when nothing covers it. What a script asks before it acts on a key or on `pointer_pressed`, which are said to the whole scene; a press, a drag and focus never reach a covered widget. A dialog in a `viewport` covers that viewport alone. Nil before the first UI pass.",
+        ),
+        (
             TAB_RECT,
             &[],
             "-> Rect?",
@@ -662,6 +669,11 @@ fn install_rects(m: &mut Module<Engine>) {
         let size = crate::widget::natural::natural_size(eng, balaur_core::entity_of(node)?)
             .unwrap_or(egui::Vec2::ZERO);
         Ok((size.x, size.y))
+    })
+    .effect(Effect::Reads);
+    m.function(COVERED_BY, |eng: &Engine, node: balaur_script::NodeId| {
+        let over = crate::routing::covered_by(eng, balaur_core::entity_of(node)?);
+        Ok(over.map_or(Value::Nil, |e| Value::Node(balaur_core::node_id_of(e).0)))
     })
     .effect(Effect::Reads);
     m.function(TAB_RECT, |_eng: &Engine, node: balaur_script::NodeId| {

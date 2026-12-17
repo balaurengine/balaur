@@ -134,14 +134,15 @@ pub(crate) fn deadzone_drag(
     // expects of a list still coasting.
     state.scroll_flings.remove(&key);
     // A drag a child took (a slider, the bar's handle) is never the list's;
-    // one a box round the list took, as egui's modal takes every drag, is.
+    // one a box round the list took, as egui's modal takes every drag, is,
+    // where the list is in that box and not behind it.
     let around = crate::widget::arrange::drawn_at(entity);
     let taken = ui.ctx().dragged_id().is_some_and(|id| {
         ui.ctx()
             .read_response(id)
             .is_none_or(|held| around.is_none_or(|list| !held.rect.contains_rect(list)))
     });
-    if taken {
+    if taken || crate::routing::covered_by(eng, entity).is_some() {
         state.scroll_drags.remove(&key);
         return None;
     }

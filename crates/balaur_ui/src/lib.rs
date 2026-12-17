@@ -42,7 +42,7 @@ pub use access::{
 pub use keyboard::{EnterKey, Input, Keyboard};
 pub use loading::Loading;
 pub use pacing::{NextFrame, Pacing, honour_lazy, next_frame, wants_pass};
-pub use routing::{pointer_is_ui, takes_point};
+pub use routing::{covered_by, pointer_is_ui, takes_point};
 pub use splash::ground as splash_ground;
 pub use theme::ThemeTokens;
 pub use touch::draw_touch_controls;

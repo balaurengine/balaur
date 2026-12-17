@@ -69,7 +69,7 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`time`](#time) | 14 | 0 |
 | [`toml`](#toml) | 12 | 0 |
 | [`types`](#types) | 0 | 8 |
-| [`ui`](#ui) | 38 | 70 |
+| [`ui`](#ui) | 39 | 70 |
 | [`websocket`](#websocket) | 8 | 17 |
 | [`window`](#window) | 19 | 7 |
 
@@ -1527,6 +1527,7 @@ What a script asks of the UI and tells it: where a `widget` node drew, focus, th
 | `complete_theme` | `(any) -> any` | reads |
 | `contrast` | `(str, str) -> float` | reads |
 | `contrast_pairs` | `(any, str) -> [ui::ContrastPair]` | reads |
+| `covered_by` | `(Node) -> Node` | reads |
 | `edit` | `(Node, any) -> bool` | changes |
 | `finish_loading` | `()` | external |
 | `focus_down` | `()` | draws |

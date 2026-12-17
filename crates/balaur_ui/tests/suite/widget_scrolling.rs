@@ -213,6 +213,37 @@ fn a_list_in_a_dialog_scrolls_under_a_finger() {
     );
 }
 
+// A dialog's dim takes the drag on it, so the page behind stays where it is,
+// in the window and in a played game's viewport alike.
+#[test]
+fn a_list_behind_a_dialog_stays_under_a_finger() {
+    for in_viewport in [false, true] {
+        let (_dir, app) = app();
+        as_touchscreen(&app);
+        let (holder, _first, sixth) = list(&app, toml::toml! { axis = "vertical" }.into());
+        let asked = toml::toml! { kind = "dialog" text = "Sure?" width = 60.0 height = 40.0 widget_window = { open = true } };
+        let dialog = if in_viewport {
+            let screen = add_widget(
+                &app,
+                &toml::toml! { kind = "viewport" x = 0.0 y = 0.0 width = 400.0 height = 300.0 }
+                    .into(),
+            );
+            app.engine.reparent(holder, screen).unwrap();
+            add_child_widget(&app, screen, "Ask", &asked.into())
+        } else {
+            add_widget(&app, &asked.into())
+        };
+        let ctx = egui::Context::default();
+        settle(&app, &ctx);
+        let moved = drag_up(&app, &ctx, sixth, touch);
+        assert!(
+            moved.abs() < 0.5,
+            "a list behind a dialog scrolled (in a viewport: {in_viewport}): {moved}"
+        );
+        assert_eq!(balaur_ui::covered_by(&app.engine, holder), Some(dialog));
+    }
+}
+
 #[test]
 fn a_child_that_takes_the_drag_keeps_it_from_the_scroll() {
     let (_dir, app) = app();
