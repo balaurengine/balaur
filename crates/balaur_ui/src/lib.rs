@@ -346,9 +346,6 @@ pub struct UiState {
     pub typing: Option<Keyboard>,
     /// A finger down on a `scroll` with a deadzone, until it lifts.
     pub scroll_drags: HashMap<u64, ScrollDrag>,
-    /// A `scroll` still moving after the finger lifted: how fast, in points
-    /// per second, and where the offset has got to. Dropped once it stops.
-    pub scroll_flings: HashMap<u64, (egui::Vec2, egui::Vec2)>,
     pub textures: HashMap<String, egui::TextureHandle>,
     /// The pictures whose sampler repeats, by path: a region past their edge tiles.
     pub repeating: std::collections::HashSet<String>,
@@ -366,15 +363,13 @@ pub struct UiState {
     swept_at: u64,
 }
 
-/// A finger dragging a `scroll`: where it started, what the offset was then,
-/// and how fast it is moving now, so a lift can carry on at that speed.
+/// A finger on a `scroll`.
 pub struct ScrollDrag {
-    pub from: egui::Pos2,
-    pub base: egui::Vec2,
+    /// Where the finger was when the content last followed it: where it
+    /// landed, until it has travelled past the deadzone.
     pub last: egui::Pos2,
-    /// Points per second, smoothed: one jittery frame should not decide how
-    /// far a flick throws the list.
-    pub velocity: egui::Vec2,
+    /// Whether it has travelled past the deadzone.
+    pub scrolling: bool,
 }
 
 /// Put a message on screen that stacks in the corner and leaves on its own.

@@ -1,10 +1,12 @@
 //! A finger dragging a `scroll`: the deadzone before it scrolls, and the
-//! fling that carries on after it lifts.
+//! drag and the lift egui moves the content by.
 
 use std::cell::Cell;
+use std::collections::hash_map::Entry;
 
 use balaur_core::Engine;
 use balaur_core::hecs::Entity;
+use egui::scroll_area::ContentDrag;
 
 thread_local! {
     /// What this pass's drags read once: whether a finger drives the screen
@@ -85,54 +87,43 @@ pub(crate) fn area_salt(entity: Entity) -> (&'static str, Entity) {
     ("balaur-scroll", entity)
 }
 
-/// Below this a lift is a tap that happened to move, not a flick, and the
-/// list should stop where the finger left it. Points per second.
-const FLING_MIN: f32 = 120.0;
-/// How fast a flick runs out, as a proportion kept per second. Time-based, so
-/// the same flick throws the same distance at any frame rate.
-const FLING_DECAY: f32 = 0.0025;
 /// How far a press may move and still click, egui's own default, in points.
 const CLICK_SLOP: f32 = 6.0;
 
-/// The offset a finger past a scroll's deadzone asks for, or `None` while
-/// nothing is dragging that far. The press is remembered with the offset
-/// the scroll had then, so the content follows the finger from there.
+/// What a finger does to a scroll's content this pass, or `None` with no
+/// finger on it: past the deadzone the content follows it, and a lift leaves
+/// at the finger's speed. egui moves the content from there: it coasts, and
+/// past an end it resists and springs back.
 ///
-/// A lift hands over to a fling: the list keeps the speed the finger had and
-/// slows to a stop. Godot's `ScrollContainer` does this, and a phone feels
-/// broken without it. `axes` are the ones the area scrolls along: a finger
-/// moving across the other one moves nothing.
+/// `axes` are the ones the area scrolls along: a finger moving across the
+/// other one moves nothing.
 pub(crate) fn deadzone_drag(
     ui: &egui::Ui,
     eng: &Engine,
     entity: Entity,
     (dead, axes): (f32, [bool; 2]),
-) -> Option<egui::Vec2> {
+) -> Option<ContentDrag> {
     let along = egui::vec2(f32::from(u8::from(axes[0])), f32::from(u8::from(axes[1])));
-    let (down, origin, latest, dt) = ui.input(|i| {
+    let (down, origin, latest, velocity) = ui.input(|i| {
         (
             i.pointer.primary_down(),
             i.pointer.press_origin(),
             i.pointer.latest_pos(),
-            i.stable_dt,
+            i.pointer.velocity(),
         )
     });
     let state = eng.resource::<crate::UiState>();
     let mut state = state.borrow_mut();
     let key = entity.to_bits().get();
     if !down {
-        // The finger left: carry its speed over, then let it run down.
-        if let Some(drag) = state.scroll_drags.remove(&key)
-            && drag.velocity.length() >= FLING_MIN
-        {
-            let offset = (drag.base - (drag.last - drag.from) * along).max(egui::Vec2::ZERO);
-            state.scroll_flings.insert(key, (drag.velocity, offset));
-        }
-        return fling(&mut state, key, dt);
+        let drag = state.scroll_drags.remove(&key)?;
+        // A lift inside the deadzone is a tap that moved, not a flick.
+        return Some(ContentDrag::Released(if drag.scrolling {
+            velocity * along
+        } else {
+            egui::Vec2::ZERO
+        }));
     }
-    // A finger back on the list stops it where it is, which is what everyone
-    // expects of a list still coasting.
-    state.scroll_flings.remove(&key);
     // A drag a child took (a slider, the bar's handle) is never the list's;
     // one a box round the list took, as egui's modal takes every drag, is,
     // where the list is in that box and not behind it.
@@ -142,56 +133,32 @@ pub(crate) fn deadzone_drag(
             .read_response(id)
             .is_none_or(|held| around.is_none_or(|list| !held.rect.contains_rect(list)))
     });
-    if taken || crate::routing::covered_by(eng, entity).is_some() {
+    let taken = taken || crate::routing::covered_by(eng, entity).is_some();
+    // A cancelled touch leaves the button down and the pointer nowhere.
+    let (false, Some(origin), Some(latest)) = (taken, origin, latest) else {
         state.scroll_drags.remove(&key);
         return None;
-    }
-    let (origin, latest) = (origin?, latest?);
-    if let std::collections::hash_map::Entry::Vacant(slot) = state.scroll_drags.entry(key) {
-        let inside =
-            crate::widget::arrange::drawn_at(entity).is_some_and(|rect| rect.contains(origin));
-        if !inside {
-            return None;
+    };
+    let drag = match state.scroll_drags.entry(key) {
+        Entry::Occupied(held) => held.into_mut(),
+        Entry::Vacant(slot) => {
+            if !around.is_some_and(|rect| rect.contains(origin)) {
+                return None;
+            }
+            slot.insert(crate::ScrollDrag {
+                last: origin,
+                scrolling: false,
+            })
         }
-        // `ScrollArea::id_salt` hashes its salt into an `IdSalt` once more
-        // than `make_persistent_id` does, so the area's state is read the
-        // same way it is written, or every drag starts from the top.
-        let id = ui.make_persistent_id(egui::IdSalt::new(area_salt(entity)));
-        let offset = egui::scroll_area::State::load(ui.ctx(), id)
-            .map_or(egui::Vec2::ZERO, |s| s.clamped_offset());
-        slot.insert(crate::ScrollDrag {
-            from: origin,
-            base: offset,
-            last: origin,
-            velocity: egui::Vec2::ZERO,
-        });
+    };
+    let moved = (latest - drag.last) * along;
+    if !drag.scrolling && moved.length() < dead {
+        // A finger back on a list still coasting stops it where it is.
+        return Some(ContentDrag::Held(egui::Vec2::ZERO));
     }
-    let drag = state.scroll_drags.get_mut(&key)?;
-    if dt > 0.0 {
-        // Half the new reading, half the old: enough smoothing that one bad
-        // frame cannot throw the list across the screen.
-        let instant = (latest - drag.last) * along / dt;
-        drag.velocity = (drag.velocity + instant) / 2.0;
-    }
+    drag.scrolling = true;
     drag.last = latest;
-    let (start, base) = (drag.from, drag.base);
-    let travelled = (latest - start) * along;
-    if travelled.length() < dead {
-        return None;
-    }
-    Some((base - travelled).max(egui::Vec2::ZERO))
-}
-
-/// One frame of a list still coasting, or `None` once it has stopped.
-fn fling(state: &mut crate::UiState, key: u64, dt: f32) -> Option<egui::Vec2> {
-    let (velocity, offset) = state.scroll_flings.get_mut(&key)?;
-    *offset = (*offset - *velocity * dt).max(egui::Vec2::ZERO);
-    *velocity *= libm::powf(FLING_DECAY, dt);
-    let out = *offset;
-    if velocity.length() < FLING_MIN / 4.0 {
-        state.scroll_flings.remove(&key);
-    }
-    Some(out)
+    Some(ContentDrag::Held(moved))
 }
 
 /// A scroll area dressed with what the widget states: when its bars show,

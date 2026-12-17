@@ -2676,7 +2676,7 @@ checksum = "92773504d58c093f6de2459af4af33faa518c13451eb8f2b5698ed3d36e7c813"
 [[package]]
 name = "ecolor"
 version = "0.37.0"
-source = "git+https://github.com/Ughuuu/egui.git?branch=balaur-zeno-glyphs#ceecbc6e4b3f6ce6027e866071d04219ebc9b18a"
+source = "git+https://github.com/Ughuuu/egui.git?branch=balaur-zeno-glyphs#16f9bd3a08bee2f4592c3f98f0da1b1e48357372"
 dependencies = [
  "bytemuck",
  "emath",
@@ -2699,7 +2699,7 @@ dependencies = [
 [[package]]
 name = "egui"
 version = "0.37.0"
-source = "git+https://github.com/Ughuuu/egui.git?branch=balaur-zeno-glyphs#ceecbc6e4b3f6ce6027e866071d04219ebc9b18a"
+source = "git+https://github.com/Ughuuu/egui.git?branch=balaur-zeno-glyphs#16f9bd3a08bee2f4592c3f98f0da1b1e48357372"
 dependencies = [
  "accesskit",
  "ahash",
@@ -2739,7 +2739,7 @@ dependencies = [
 [[package]]
 name = "egui-wgpu"
 version = "0.37.0"
-source = "git+https://github.com/Ughuuu/egui.git?branch=balaur-zeno-glyphs#ceecbc6e4b3f6ce6027e866071d04219ebc9b18a"
+source = "git+https://github.com/Ughuuu/egui.git?branch=balaur-zeno-glyphs#16f9bd3a08bee2f4592c3f98f0da1b1e48357372"
 dependencies = [
  "ahash",
  "bytemuck",
@@ -2762,7 +2762,7 @@ checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
 [[package]]
 name = "emath"
 version = "0.37.0"
-source = "git+https://github.com/Ughuuu/egui.git?branch=balaur-zeno-glyphs#ceecbc6e4b3f6ce6027e866071d04219ebc9b18a"
+source = "git+https://github.com/Ughuuu/egui.git?branch=balaur-zeno-glyphs#16f9bd3a08bee2f4592c3f98f0da1b1e48357372"
 dependencies = [
  "bytemuck",
 ]
@@ -2832,7 +2832,7 @@ dependencies = [
 [[package]]
 name = "epaint"
 version = "0.37.0"
-source = "git+https://github.com/Ughuuu/egui.git?branch=balaur-zeno-glyphs#ceecbc6e4b3f6ce6027e866071d04219ebc9b18a"
+source = "git+https://github.com/Ughuuu/egui.git?branch=balaur-zeno-glyphs#16f9bd3a08bee2f4592c3f98f0da1b1e48357372"
 dependencies = [
  "ahash",
  "bytemuck",
@@ -2857,7 +2857,7 @@ dependencies = [
 [[package]]
 name = "epaint_default_fonts"
 version = "0.37.0"
-source = "git+https://github.com/Ughuuu/egui.git?branch=balaur-zeno-glyphs#ceecbc6e4b3f6ce6027e866071d04219ebc9b18a"
+source = "git+https://github.com/Ughuuu/egui.git?branch=balaur-zeno-glyphs#16f9bd3a08bee2f4592c3f98f0da1b1e48357372"
 
 [[package]]
 name = "equator"

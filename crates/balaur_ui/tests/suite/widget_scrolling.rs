@@ -491,6 +491,162 @@ fn a_fling_on_a_list_that_scrolls_down_moves_nothing_sideways() {
     }
 }
 
+/// A finger pressed at `from` and moved down `by` in ten steps, still held.
+fn pull(app: &App, ctx: &egui::Context, from: egui::Pos2, by: f32) {
+    pass(app, ctx, touch(from, true));
+    for step in 1..=10 {
+        let at = from + egui::vec2(0.0, by * step as f32 / 10.0);
+        pass(app, ctx, vec![egui::Event::PointerMoved(at)]);
+    }
+}
+
+/// Holds a finger still till it has no speed.
+fn rest(app: &App, ctx: &egui::Context) {
+    for _ in 0..12 {
+        pass(app, ctx, vec![]);
+    }
+}
+
+fn top_of(line: Entity) -> f32 {
+    balaur_ui::widget_rect(line).unwrap().min.y
+}
+
+#[test]
+fn a_list_pulled_past_its_top_resists_the_finger_and_springs_back() {
+    let (_dir, mut app) = app();
+    as_touchscreen(&app);
+    let (_holder, _first, sixth) = list(&app, toml::toml! { axis = "vertical" }.into());
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let start = top_of(sixth);
+    pull(&app, &ctx, pos2(20.0, 10.0), 80.0);
+    let pulled = top_of(sixth) - start;
+    assert!(
+        pulled > 10.0 && pulled < 70.0,
+        "a pull of 80 past the top moved the list {pulled}"
+    );
+    consume_input(&mut app);
+    rest(&app, &ctx);
+    let held = top_of(sixth) - start;
+    assert!(
+        (held - pulled).abs() < 0.5,
+        "the list moved from {pulled} to {held} under a still finger"
+    );
+    pass(&app, &ctx, touch(pos2(20.0, 90.0), false));
+    pass(&app, &ctx, vec![]);
+    pass(&app, &ctx, vec![]);
+    let springing = top_of(sixth) - start;
+    assert!(
+        springing > 0.0 && springing < held,
+        "let go at {held}, the list stood at {springing}"
+    );
+    for _ in 0..60 {
+        pass(&app, &ctx, vec![]);
+    }
+    assert!((top_of(sixth) - start).abs() < 0.5, "it never came back");
+}
+
+#[test]
+fn a_list_pulled_past_its_end_springs_back_to_it() {
+    let (_dir, mut app) = app();
+    as_touchscreen(&app);
+    let (_holder, _first, sixth) = list(
+        &app,
+        toml::toml! { axis = "vertical" animated = false scroll_offset = [-1.0, 100_000.0] }.into(),
+    );
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    consume_input(&mut app);
+    settle(&app, &ctx);
+    let end = top_of(sixth);
+    pull(&app, &ctx, pos2(20.0, 90.0), -80.0);
+    let pulled = end - top_of(sixth);
+    assert!(
+        pulled > 10.0 && pulled < 70.0,
+        "a pull of 80 past the end moved the list {pulled}"
+    );
+    pass(&app, &ctx, touch(pos2(20.0, 10.0), false));
+    for _ in 0..90 {
+        pass(&app, &ctx, vec![]);
+    }
+    assert!((top_of(sixth) - end).abs() < 0.5, "it never came back");
+}
+
+#[test]
+fn a_fling_runs_past_the_top_and_comes_back() {
+    let (_dir, mut app) = app();
+    as_touchscreen(&app);
+    let (_holder, _first, sixth) = list(
+        &app,
+        toml::toml! { axis = "vertical" animated = false scroll_offset = [-1.0, 60.0] }.into(),
+    );
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    consume_input(&mut app);
+    settle(&app, &ctx);
+    let top = top_of(sixth) + 60.0;
+    pull(&app, &ctx, pos2(20.0, 20.0), 50.0);
+    pass(&app, &ctx, touch(pos2(20.0, 70.0), false));
+    let mut furthest = 0.0f32;
+    for _ in 0..120 {
+        pass(&app, &ctx, vec![]);
+        consume_input(&mut app);
+        furthest = furthest.max(top_of(sixth) - top);
+    }
+    assert!(furthest > 2.0, "the fling stopped at the top: {furthest}");
+    assert!((top_of(sixth) - top).abs() < 0.5, "it never came back");
+}
+
+#[test]
+fn a_finger_back_on_a_coasting_list_stops_it() {
+    let (_dir, app) = app();
+    as_touchscreen(&app);
+    let (_holder, _first, sixth) = list(&app, toml::toml! { axis = "vertical" }.into());
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    pull(&app, &ctx, pos2(20.0, 90.0), -60.0);
+    pass(&app, &ctx, touch(pos2(20.0, 30.0), false));
+    let lifted = top_of(sixth);
+    pass(&app, &ctx, vec![]);
+    pass(&app, &ctx, vec![]);
+    assert!(top_of(sixth) < lifted - 1.0, "a flick did not coast");
+    pass(&app, &ctx, touch(pos2(20.0, 50.0), true));
+    let caught = top_of(sixth);
+    pass(&app, &ctx, vec![]);
+    pass(&app, &ctx, touch(pos2(20.0, 50.0), false));
+    rest(&app, &ctx);
+    assert!(
+        (top_of(sixth) - caught).abs() < 0.5,
+        "caught at {caught}, it went on to {}",
+        top_of(sixth)
+    );
+}
+
+#[test]
+fn a_list_that_fits_its_box_stays_put_under_a_finger() {
+    let (_dir, app) = app();
+    as_touchscreen(&app);
+    let holder = add_widget(
+        &app,
+        &toml::toml! { kind = "scroll" x = 0.0 y = 0.0 width = 200.0 height = 100.0 widget_scroll = { axis = "vertical" } }.into(),
+    );
+    let line = add_child_widget(
+        &app,
+        holder,
+        "line",
+        &toml::toml! { kind = "label" text = "line" }.into(),
+    );
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let start = top_of(line);
+    pull(&app, &ctx, pos2(20.0, 10.0), 80.0);
+    assert!(
+        (top_of(line) - start).abs() < 0.5,
+        "a list that fits moved from {start} to {}",
+        top_of(line)
+    );
+}
+
 #[test]
 fn a_finger_s_drag_carries_on_from_where_the_list_was() {
     let (_dir, mut app) = app();

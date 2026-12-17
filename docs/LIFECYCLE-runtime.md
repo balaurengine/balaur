@@ -1684,39 +1684,33 @@ Starts Open. Never ends. The set stays in egui's temp data after its widget.
 
 ### Scroll drag
 
-`UiState` holds a finger on a `scroll` that has a deadzone, and what it left coasting. The state is derived from two maps.
+`UiState` holds a finger on a `scroll` that has a deadzone. Each pass it answers an egui `ContentDrag`, and egui's scroll area moves the content by it: coasting after a lift, resisting past an end and springing back. Content that fits its box does not move.
 
-Source: `crates/balaur_ui/src/lib.rs` and `crates/balaur_ui/src/widget/scroll.rs`, `UiState.scroll_drags`, `UiState.scroll_flings` and `deadzone_drag`.
+Source: `crates/balaur_ui/src/lib.rs` and `crates/balaur_ui/src/widget/scroll.rs`, `UiState.scroll_drags`, `ScrollDrag.scrolling` and `deadzone_drag`.
 
 ```mermaid
 stateDiagram-v2
     [*] --> rest
     rest --> pressed: press inside
     pressed --> scrolling: travels past the deadzone
-    pressed --> rest: lift, slow
-    pressed --> flinging: lift, fast
-    scrolling --> rest: lift, slow
-    scrolling --> flinging: lift, fast
-    flinging --> pressed: press inside
-    flinging --> rest: speed falls
+    pressed --> rest: lift, cancel, a child takes the drag, or a dialog covers it
+    scrolling --> rest: lift, cancel, a child takes the drag, or a dialog covers it
 ```
 
 | State | What is true |
 |---|---|
-| Rest | In neither map. |
-| Pressed: in `scroll_drags`, travelled under the deadzone | The offset does not follow yet. |
-| Scrolling: in `scroll_drags`, travelled past the deadzone | The offset follows the finger. |
-| Flinging: in `scroll_flings` | The offset coasts and the speed decays with time. |
+| Rest | Not in `scroll_drags`. egui may still be coasting or springing back. |
+| Pressed: in `scroll_drags`, `scrolling` false | The content is held still. |
+| Scrolling: in `scroll_drags`, `scrolling` true | The content follows the finger, with resistance past an end. |
 
 | From | Trigger | To | What it does |
 |---|---|---|---|
-| Rest | `deadzone_drag`, a press that began inside the box | Pressed | Records the offset then. |
-| Pressed | `deadzone_drag`, past `dead` | Scrolling | Answers the offset each pass. |
-| Pressed, Scrolling | `deadzone_drag`, lift at `FLING_MIN` or faster | Flinging | Keeps the smoothed speed. |
-| Pressed, Scrolling | `deadzone_drag`, lift slower | Rest | Stops where it is. |
-| Flinging | `deadzone_drag`, a press | Pressed | Removes the fling, then records a new press if it began inside. |
-| Flinging | `fling`, speed under a quarter of `FLING_MIN` | Rest | Removes it. |
-| Scrolling, Flinging | The offset moved | same | The kind reports `Edit::Scrolled`, which emits `scrolled` with the offset and writes `scroll_offset`. |
+| Rest | `deadzone_drag`, a press that began inside the box | Pressed | Stops the content where it is. |
+| Pressed | `deadzone_drag`, past `dead` | Scrolling | Answers the whole travel, then each pass's. |
+| Pressed | `deadzone_drag`, a lift | Rest | Releases the content at no speed. |
+| Scrolling | `deadzone_drag`, a lift | Rest | Releases the content at the finger's speed. |
+| Pressed, Scrolling | `deadzone_drag`, a cancelled touch, a drag a child took, or a dialog over the box | Rest | Lets go at no speed. |
+| any | The offset moved inside the content | same | The kind reports `Edit::Scrolled`, which emits `scrolled` with the offset and writes `scroll_offset`. |
 
 Starts in Rest. Never ends.
 

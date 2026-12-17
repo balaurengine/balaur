@@ -410,8 +410,8 @@ fn area_of(
         .min_scrolled_height(inner.y);
     let mut area = crate::widget::scroll::dressed(ui, area, widget, entity);
     // With a deadzone the finger scrolls nothing until it has travelled
-    // that far, so a tap on a child lands; past it, this drags the
-    // offset itself.
+    // that far, so a tap on a child lands; past it, this hands egui the
+    // finger's drag.
     let dragged = (dead > 0.0 && drags)
         .then(|| {
             crate::widget::scroll::deadzone_drag(ui, eng, entity, (dead, [sideways, downwards]))
@@ -424,10 +424,7 @@ fn area_of(
             mouse_wheel: widget.egui.wheel_scroll,
         });
     }
-    if let Some(offset) = dragged {
-        area = area.scroll_offset(offset);
-    }
-    area
+    area.content_drag(dragged)
 }
 
 /// What a box whose `overflow` is `scroll` holds, drawn in a scroll area over
