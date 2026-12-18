@@ -51,6 +51,7 @@ mod snapshot;
 mod standalone;
 mod strings;
 mod task;
+mod timer;
 mod timings;
 mod typed_systems;
 mod unique_names;

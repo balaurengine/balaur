@@ -50,6 +50,7 @@ impl Runtime {
         }
         let host = self.host.borrow();
         costs.extend(
+            // order: the profiler sums the rows by name and sorts them.
             host.engine_calls
                 .iter()
                 // copy: the rows outlive the tally, which goes on counting.

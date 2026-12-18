@@ -1059,13 +1059,13 @@ fn flush(
     let Some(seen) = seen else {
         return;
     };
+    // order: each slot takes away its own nodes.
     slots.retain(|entity, slot| {
         if seen.contains(entity) {
-            true
-        } else {
-            slot.node.detach();
-            false
+            return true;
         }
+        slot.node.detach();
+        false
     });
 }
 

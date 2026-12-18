@@ -86,8 +86,8 @@ pub(crate) struct TimerState {
 }
 
 /// One fixed step of every running timer, emitting `timeout` from each one
-/// that ran out: a one-shot stops, any other counts the next wait on from
-/// where this one ended.
+/// that ran out, in tree order: a one-shot stops, any other counts the next
+/// wait on from where this one ended.
 pub(crate) fn step_system(eng: &Engine, dt: f32) {
     let mut fired = Vec::new();
     let mut counting = false;
@@ -111,6 +111,7 @@ pub(crate) fn step_system(eng: &Engine, dt: f32) {
             }
             counting = counting || crate::rest::counts(&world, entity, hosted);
         }
+        crate::scene::in_tree_order(&world, &mut fired, |entity| *entity);
     }
     if let Some(state) = eng.try_resource::<TimerState>() {
         state.borrow_mut().counting = counting;

@@ -2,7 +2,7 @@
 //! a bone to aim, the joints a chain reaches with, and the two-bone solve.
 
 use balaur_core::hecs::{Entity, World};
-use balaur_core::scene::{self, Children, Parent, Transform};
+use balaur_core::scene::{Children, Parent, Transform};
 use balaur_geometry::skeleton::{Bone, affine_2d, affine_3d, quat_about_z, quat_from_euler};
 use glamx::{Mat3, Mat4, Quat, Vec2, Vec3};
 
@@ -48,22 +48,6 @@ pub(crate) fn rotation_3d(world: &World, entity: Entity) -> Quat {
         }
     }
     q
-}
-
-/// Where a node sits in the scene, as the child index at each step down from
-/// the root: the order the scene file reads in, and one that stays put when a
-/// node elsewhere is added or removed.
-pub(crate) fn scene_order(world: &World, entity: Entity) -> Vec<u32> {
-    let line = ancestry(world, entity);
-    line.windows(2)
-        .map(|step| {
-            world
-                .get::<&scene::Children>(step[0])
-                .ok()
-                .and_then(|kids| kids.0.iter().position(|child| *child == step[1]))
-                .unwrap_or(0) as u32
-        })
-        .collect()
 }
 
 /// `entity` and every ancestor, root first — the order a pose composes in.

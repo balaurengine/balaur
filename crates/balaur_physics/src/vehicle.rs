@@ -134,7 +134,9 @@ fn drive_system(eng: &Engine, _dt: f32) {
     let vehicles: Vec<Entity> = {
         let world = eng.world();
         let mut query = world.query::<(Entity, &Vehicle3d)>();
-        query.iter().map(|(entity, _)| entity).collect()
+        let mut found: Vec<Entity> = query.iter().map(|(entity, _)| entity).collect();
+        balaur_core::scene::in_tree_order(&world, &mut found, |chassis| *chassis);
+        found
     };
     for chassis in vehicles {
         if let Err(why) = drive_one(eng, chassis) {

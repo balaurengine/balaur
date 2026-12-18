@@ -860,6 +860,7 @@ fn take_over(
 
 /// Take away the nodes of everything that no longer draws.
 fn drop_unseen(slots: &mut HashMap<Entity, Slot>, seen: &HashSet<Entity>) {
+    // order: each slot takes away its own nodes.
     slots.retain(|entity, slot| {
         if seen.contains(entity) {
             true

@@ -26,9 +26,10 @@ import argparse
 import concurrent.futures
 import os
 import json
+import functools
 import re
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -132,6 +133,104 @@ TIMED_WAIT = re.compile(
     r"\bthread::sleep\s*\(|\.set_(?:read|write)_timeout\s*\(|\btokio::time::(?:sleep|interval)\s*\("
     r"|\.(?:recv|wait|park)_timeout\s*\(|\bthread::park_timeout\s*\("
 )
+
+# A name and the head of what it is typed or bound as: a field, a parameter
+# or a `let`, through the wrappers that hold a value. `DetHashMap` and
+# `DetHashSet` are other words than the plain ones.
+_PATH = r"(?:[a-z_][a-z0-9_]*::)*"
+_HOLDER = (r"(?:&(?:'\w+\s+)?(?:mut\s+)?"
+           rf"|{_PATH}(?:Rc|Arc|RefCell|Cell|Mutex|RwLock|Option|Box|OnceLock|LazyLock)<)*")
+NAMED = re.compile(
+    rf"\b([A-Za-z_]\w*)\s*:\s*{_HOLDER}{_PATH}"
+    r"([A-Z]\w*|\[|\(|dyn\b|impl\b|[iuf]\d+\b|bool\b|[iu]size\b|str\b)"
+    rf"|\blet\s+(?:mut\s+)?([a-z_]\w*)\s*=\s*{_PATH}(\w*)")
+HASH_TYPES = {"HashMap", "HashSet"}
+# What a struct literal gives a field without naming its type.
+UNTYPED = {"Self", "Default"}
+# Every way of taking a hash map's entries in the order it happens to hold them.
+HASH_WALK = "iter|iter_mut|keys|values|values_mut|into_iter|into_keys|into_values|drain|retain|extract_if"
+HASH_THROUGH = r"(?:\s*\.\s*(?:borrow|borrow_mut|lock|read|write|unwrap|as_ref|as_mut|get_mut)\(\))*"
+HASH_TYPE_WALKED = re.compile(
+    r"\bfor\s+.*\bin\s+.*\b(?:HashMap|HashSet)\b"
+    rf"|\b(?:HashMap|HashSet)\b[^=;]*\.(?:{HASH_WALK})\(")
+
+
+def named(text: str) -> tuple[tuple[set[str], set[str]], tuple[set[str], set[str]]]:
+    """The names `text` gives a plain hash map or set, then the names it gives
+    anything else: in each pair, those typed where they are declared, then
+    those a `let` binds."""
+    held, other = (set(), set()), (set(), set())
+    for typed, kind, bound, made in NAMED.findall(text):
+        head = kind if typed else made
+        if head not in UNTYPED:
+            (held if head in HASH_TYPES else other)[0 if typed else 1].add(typed or bound)
+    return held, other
+
+
+def hash_names(text: str) -> set[str]:
+    """The names this file gives a plain hash map or set and nothing else."""
+    held, other = named(text)
+    return (held[0] | held[1]) - (other[0] | other[1])
+
+
+@functools.lru_cache(maxsize=None)
+def hash_walks(names: frozenset[str], reached: bool) -> re.Pattern | None:
+    """A walk over a plain hash map called one of `names`: a method that hands
+    out its entries, or a `for` over it.
+
+    A name spelled bare or on `self` is the file's own. One `reached` through
+    another value is a field declared anywhere, and a regex cannot tell two
+    types' fields of one name apart, so those names are the ones the tree
+    types as a hash map and as nothing else.
+    """
+    if not names:
+        return None
+    named_ = "|".join(sorted(map(re.escape, names)))
+    start = r"\." if reached else r"(?:(?<![\w.])|\bself\s*\.)"
+    held = rf"{start}\s*(?:{named_})\b{HASH_THROUGH}"
+    return re.compile(
+        rf"{held}\s*\.\s*(?:{HASH_WALK})\s*\("
+        rf"|\bfor\b.*\bin\s+(?:&\s*(?:mut\s+)?)?(?:[a-z_][a-z0-9_]*)?{held}\s*\{{")
+
+
+# A world query hands nodes out in the order the world stores them, which a
+# node freed anywhere else moves. The renderer draws what it finds.
+WORLD_QUERY = re.compile(r"\.query(?:_mut)?::<")
+QUERY_ORDERED = re.compile(r"\b(?:in_tree_order|tree_place|tree_rank)\(")
+STORAGE_ORDER_EXEMPT = {"balaur_render"}
+
+
+def ordered_after(lines: list[str], idx: int) -> bool:
+    """Whether what the query at `idx` found is put in tree order before the
+    block it stands in ends."""
+    depth = 0
+    for raw in lines[idx:idx + 80]:
+        code = LITERAL.sub("", raw.split("//", 1)[0])
+        if QUERY_ORDERED.search(code):
+            return True
+        depth += code.count("{") - code.count("}")
+        if depth < 0:
+            return False
+    return False
+
+
+def order_answered(lines: list[str], idx: int) -> bool:
+    """Whether the site says `// order:` on its statement or in the comment
+    above it: why hash or storage order cannot be seen there, or where what
+    it took is sorted. rustfmt breaks a chain before each `.`, so the
+    statement may start above `idx`."""
+    first = idx
+    while first > 0 and lines[first].strip().startswith("."):
+        first -= 1
+    if any("// order:" in one for one in lines[first:idx + 1]):
+        return True
+    above = first - 1
+    while above >= 0 and lines[above].strip().startswith("//"):
+        if lines[above].strip().startswith("// order:"):
+            return True
+        above -= 1
+    return False
+
 
 # A node's pose or appearance written in place. No change tick hears that
 # write, so the scene sync never places the node again and it stands still on
@@ -341,12 +440,23 @@ class Context:
     det_aliases: set[str]   # the sanctioned Det* type aliases
     plugin_crates: set[str] # crates with an `impl Plugin`, where install/register mean something
     foreign: set[str]       # CamelCase names a dependency declares, named through its path
+    # Names the tree types as a plain hash map and as nothing else, and each
+    # file's own such names, by its path.
+    hash_fields: frozenset[str] = frozenset()
+    hash_own: dict[str, frozenset[str]] = field(default_factory=dict)
 
 
 def scan_context(files: list[Path]) -> Context:
     glued, det_aliases, plugin_crates = set(), set(), set()
+    hash_typed, other_typed, hash_own = set(), set(), {}
     for path in files:
         text = path.read_text(encoding="utf-8", errors="replace")
+        rel = path.relative_to(ROOT)
+        if not is_test_file(rel):
+            held, other = named(text)
+            hash_typed |= held[0]
+            other_typed |= other[0]
+            hash_own[rel.as_posix()] = frozenset((held[0] | held[1]) - (other[0] | other[1]))
         # `host.module("...")` is how core registers its own script modules,
         # and an asset type's name is user-facing the same way a key is.
         for pat in (r'register_component\(\s*"([a-z0-9_]+)"', r'script_module\(\s*"([a-z0-9_]+)"',
@@ -383,7 +493,8 @@ def scan_context(files: list[Path]) -> Context:
         for listed in re.findall(rf"\b(?:{crates})::(?:\w+::)*\{{([^}}]*)\}}", text):
             foreign.update(re.findall(r"\b[A-Z][A-Za-z0-9]*", listed))
         foreign.update(re.findall(rf"\b(?:{crates})::(?:\w+::)*([A-Z][A-Za-z0-9]*)", text))
-    return Context(glued, det_aliases, plugin_crates, foreign)
+    return Context(glued, det_aliases, plugin_crates, foreign,
+                   frozenset(hash_typed - other_typed), hash_own)
 
 
 def crate_of(path: Path) -> str:
@@ -663,6 +774,14 @@ def check_file(path: Path, ctx: Context) -> list[Finding]:
                for name, alias in ((m.group(0), m.group(1)) for m in BARE_FS_NAME.finditer(found))}
     opens_options = "OpenOptions::new" in text or "File::options" in text
 
+    # Plain hash maps this file names, and a walk over any of them.
+    in_tests = is_test_file(rel)
+    own = ctx.hash_own.get(rel.as_posix())
+    if own is None:
+        own = frozenset(hash_names(text))
+    hash_walked = [] if in_tests else [
+        found for found in (hash_walks(own, False), hash_walks(ctx.hash_fields, True)) if found]
+
     in_test_mod = False
     test_brace_depth = None
     test_attr_line = 0
@@ -864,11 +983,34 @@ def check_file(path: Path, ctx: Context) -> list[Finding]:
                 findings.append(Finding(rel, i, "log-instead-of-tracing",
                                         "use tracing::* rather than log::*", "ERROR"))
 
-            if re.search(r"\bfor\s+.*\bin\s+.*\b(HashMap|HashSet)\b", line) or \
-               re.search(r"\b(HashMap|HashSet)\b.*\.(iter|keys|values)\(\)", line):
+            if (not in_test_mod and not is_comment and not in_tests
+                    and crate not in STORAGE_ORDER_EXEMPT and WORLD_QUERY.search(line)
+                    and not ordered_after(lines, i - 1) and not order_answered(lines, i - 1)):
+                findings.append(Finding(rel, i, "storage-order",
+                                        "a query hands nodes out in the world's storage order, "
+                                        "which a node freed anywhere else moves; put what it found "
+                                        "in tree order with `scene::in_tree_order` before acting on "
+                                        "it, or say `// order:` here: why no order can be seen",
+                                        "ERROR"))
+
+            walked = bool(HASH_TYPE_WALKED.search(line))
+            if not walked and hash_walked and not in_test_mod and not is_comment:
+                # rustfmt breaks a chain before each `.`, so a walk may start
+                # on the lines after the name.
+                chain = start = line.split("//", 1)[0].rstrip()
+                for after in lines[i:i + 3]:
+                    if not after.strip().startswith("."):
+                        break
+                    chain += after.strip()
+                walked = any(
+                    (found := walk.search(chain)) and found.start() < len(start)
+                    for walk in hash_walked)
+            if walked and not order_answered(lines, i - 1):
                 findings.append(Finding(rel, i, "nondeterministic-iteration",
-                                        "iterating a HashMap/HashSet leaks hash order into behaviour; "
-                                        "use an ordered map or sort first", "ERROR"))
+                                        "a HashMap or HashSet hands out its entries in hash order, "
+                                        "which no two runs share; hold them in a `DetHashMap` or "
+                                        "`DetHashSet`, or say `// order:` here: where what it took "
+                                        "is sorted, or why no order can be seen", "ERROR"))
 
             m = re.match(r"impl(?:<[^>]*>)?\s+(?:[A-Za-z0-9_:<>, ]+\s+for\s+)?([A-Za-z_][A-Za-z0-9_]*)", line)
             if m:

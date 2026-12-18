@@ -124,6 +124,7 @@ pub fn sync_globals(eng: &Engine, alpha: f32) {
     // one takes it back.
     if blending || blended {
         dirty.extend(
+            // order: sorted below, once every dirty node is in.
             world
                 .query::<(Entity, &crate::interpolate::Interpolation)>()
                 .iter()

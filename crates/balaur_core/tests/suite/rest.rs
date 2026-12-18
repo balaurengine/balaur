@@ -15,7 +15,7 @@ fn pends(app: &App, name: &str) -> bool {
 }
 
 /// A node under the root carrying a running timer of `seconds`.
-fn timer_on(app: &App, name: &str, seconds: f64, one_shot: bool) -> hecs::Entity {
+pub(crate) fn timer_on(app: &App, name: &str, seconds: f64, one_shot: bool) -> hecs::Entity {
     let node = spawn_node(&mut app.engine.world_mut(), name, app.engine.root());
     let mut asked = toml::Table::new();
     asked.insert("wait_time".into(), seconds.into());

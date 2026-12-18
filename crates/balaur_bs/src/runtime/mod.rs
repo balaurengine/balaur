@@ -321,6 +321,7 @@ impl Runtime {
         let mut h = self.host.borrow_mut();
         h.now += dt;
         let now = h.now;
+        // order: each moves to `resolved` under its own key.
         let due: Vec<i64> = h
             .timers
             .iter()

@@ -240,6 +240,7 @@ impl Batches3d {
         world: &balaur_core::hecs::World,
         nodes: &std::collections::HashSet<Entity>,
     ) -> bool {
+        // order: asks only whether any moved.
         nodes.iter().any(|&entity| {
             let mut found = world.query_one::<(&Renderable3d, &GlobalTransform)>(entity);
             match (found.get().ok(), self.keys.get(&entity)) {

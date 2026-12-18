@@ -140,6 +140,7 @@ scenes standing are world state.
 | `time::elapsed()`, `time::delta()` | **Yours** — both accumulate real frame time. Use `time::tick()` or `fixed_update`'s `dt` |
 | A shader's `time()` | Handled — it reads `time::elapsed()`, so a run at `--fixed-tick` and a replay draw the same frames |
 | Iterating a map's keys | Handled — a map keeps the order its keys were added |
+| Timers that run out on one step | Handled — each `timeout` goes out in tree order, whatever else the world holds |
 | A recording started part-way through a frame | Handled — the game holds through the rest of that frame, as a replay holds the frame it loads in |
 | A tween's handle | Handled — the editor's own tweens count apart from the game's, and the header carries where the game's start |
 | A plugin's own fixed-step accumulator | Handled for the animation player's playhead and springs — each drops its remainder when `Engine::step_restarts` moves, and under a hold only when `Engine::hold_keeps_remainder` says to, as the app does. A tool's own clips and tweens, outside the held subtree, step through a hold on a remainder apart from the game's |
@@ -173,6 +174,9 @@ reg.add_replay_resource::<WidgetInputSnapshot>("ui");
 
 // State a component does not report — `body3d` reports its kind, not velocity.
 reg.add_digest_source("physics", |eng, out| { /* push labelled entries */ });
+
+// Nodes a query found, before doing to them what order shows in.
+scene::in_tree_order(&world, &mut found, |node| *node);
 
 // Something a timeline should show. Free when nothing is recording.
 replay::event(eng, "net.request", format!("{method} {url}"), None);

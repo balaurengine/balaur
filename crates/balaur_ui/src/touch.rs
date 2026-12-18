@@ -31,7 +31,9 @@ pub fn draw_touch_controls(eng: &Engine, ctx: &egui::Context) {
     // in, and egui paints in points. One divide is the whole difference.
     let per_point = balaur_core::facts::device(eng).ui_scale.max(f32::EPSILON);
     let world = eng.world();
+    // order: painted, and nothing reads a painting back.
     let mut buttons = world.query::<&TouchButton>();
+    // order: painted, as the buttons are.
     let mut sticks = world.query::<&TouchStick>();
     let mut painter = None;
     for button in &mut buttons {

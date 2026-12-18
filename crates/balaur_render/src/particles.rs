@@ -587,6 +587,7 @@ pub(crate) fn sync_particles(
             quad.set_visible(appearance.visible && !instances.is_empty());
         }
     }
+    // order: each slot detaches its own group.
     slots.retain(|entity, slot| {
         if seen.contains(entity) {
             return true;

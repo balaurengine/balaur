@@ -821,6 +821,7 @@ impl Frame {
 
     /// Every node drawing a `text2d` block, in no order.
     pub(crate) fn drawn_2d(&self) -> impl Iterator<Item = balaur_core::hecs::Entity> + '_ {
+        // order: the one caller sorts what it takes.
         self.slots
             .iter()
             .filter(|(_, slot)| slot.group_2d().is_some())

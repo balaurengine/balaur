@@ -278,6 +278,7 @@ fn matching(eng: &Engine, index: usize, since: u64, of: impl Fn(&Stamp) -> u64) 
     let mut found: Vec<Entity> = if restored {
         drop(ticks);
         let world = eng.world();
+        // order: sorted by node before it is handed back.
         world
             .query::<(Entity, &super::Attached)>()
             .iter()
@@ -394,6 +395,7 @@ impl TickColumn {
                 let _ = eng.remove_one::<Ticked<C>>(node);
             },
             changed_since: |world, since| {
+                // order: the one caller sorts by node.
                 world
                     .query::<(Entity, &Ticked<C>)>()
                     .iter()

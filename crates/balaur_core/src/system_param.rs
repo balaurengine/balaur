@@ -192,11 +192,14 @@ pub struct Query<'w, Q: hecs::Query> {
 impl<Q: hecs::Query> Query<'_, Q> {
     /// Every match, borrowed for as long as the borrow lives.
     pub fn borrow(&mut self) -> hecs::QueryBorrow<'_, Q> {
+        // order: the world's own, handed on; a system whose order shows puts
+        // what it takes in tree order (`scene::in_tree_order`).
         self.world.query::<Q>()
     }
 
     /// Hand `each` every match.
     pub fn for_each(&mut self, mut each: impl FnMut(Q::Item<'_>)) {
+        // order: the world's own, as `borrow` hands it on.
         for item in &mut self.world.query::<Q>() {
             each(item);
         }
@@ -226,6 +229,7 @@ impl<Q: hecs::Query> Query<'_, Q> {
     where
         for<'a> Q::Item<'a>: Send,
     {
+        // order: batches fold in the order cut and combine in it.
         let mut borrowed = self.world.query::<Q>();
         let batches: Vec<hecs::Batch<'_, Q>> = borrowed.iter_batched(batch.max(1)).collect();
         let now = crate::components::ticks::now_here();

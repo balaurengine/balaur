@@ -142,7 +142,7 @@ pub(crate) fn blend_system(eng: &Engine, _dt: f32) {
     let world = eng.world();
     // The bodies resolved while the query holds the rig, which ends before
     // transforms are written.
-    let rigs: Vec<(Entity, Entity, f32)> = world
+    let mut rigs: Vec<(Entity, Entity, f32)> = world
         .query::<(Entity, &Ragdoll)>()
         .iter()
         .filter(|(_, r)| r.blend() > 0.0 && !r.bodies.is_empty())
@@ -154,6 +154,7 @@ pub(crate) fn blend_system(eng: &Engine, _dt: f32) {
             Some((rig, container, ragdoll.blend()))
         })
         .collect();
+    balaur_core::scene::in_tree_order(&world, &mut rigs, |rig| rig.0);
     for (rig, container, blend) in rigs {
         // Parents first, so a bone's parent pose is the one blended this frame.
         for bone in skeleton::bones_under(&world, rig) {

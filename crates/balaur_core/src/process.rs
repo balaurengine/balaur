@@ -147,6 +147,7 @@ pub fn pause(eng: &Engine) -> Pause {
     Pause {
         on: eng.paused(),
         scope: eng.debug_scope(),
+        // order: asks only whether any node holds one.
         modes: eng.world().query::<&ProcessMode>().iter().next().is_some(),
     }
 }

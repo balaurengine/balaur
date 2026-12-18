@@ -78,6 +78,7 @@ impl BsHost {
                 cost.1 += own;
             }
         }
+        // order: sorted on the next statement.
         let mut out: Vec<(String, u64, u64)> = summed
             .into_iter()
             .map(|(name, (calls, own))| (name, calls, own))

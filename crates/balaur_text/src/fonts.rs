@@ -795,6 +795,7 @@ impl ProjectFonts {
     /// The font face `index` draws as, shaped with `settings`.
     fn outline(&self, index: usize, settings: FontSettings) -> Option<LoadedFont> {
         let face = self.faces.get(index)?;
+        // order: the least id is taken, wherever it stands.
         let (id, _) = self
             .face_of_id
             .iter()

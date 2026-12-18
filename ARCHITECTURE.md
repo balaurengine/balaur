@@ -1739,6 +1739,10 @@ Engine-side:
 - rapier's `enhanced-determinism` workspace-wide; physics at `f32` only.
 - `DetHashMap` (`IndexMap` + unseeded FxHasher) wherever order matters, never
   bare `HashMap`. Scene instantiation and scene-key order are deterministic.
+- A query hands nodes out in the world's storage order, which a node freed
+  anywhere else moves, a `local` one included. A system that does to them
+  what order shows in (a timer's `timeout`, a menu shut, a row in a table a
+  snapshot keeps) takes them in tree order, `scene::in_tree_order`.
 - Rendering and audio are pure observers; a headless run computes what a
   windowed run computes.
 - Transcendentals use `libm`, glam's included (`glamx/libm`,
@@ -1746,9 +1750,10 @@ Engine-side:
   script has no other path to one.
 - Dev-mode and shipped bytecode come from one compiler configuration.
 - The solver threads on rayon wherever the default `parallel` feature builds,
-  which is every native target. `tests/suite/threads.rs` asserts one thread and
-  eight give the same digest, so the default follows the machine: one less than
-  `available_parallelism`, capped at eight. rapier compiles its threaded
+  which is every native target. `tests/suite/threads.rs` asserts a falling
+  pile digests alike at every step on one thread, two and eight, so the
+  default follows the machine: its fast cores where it has two kinds, every
+  core otherwise. rapier compiles its threaded
   pipeline only under `not(unsync-callbacks)`, so a script has no physics
   hooks: the `layers`/`mask` groups filter contacts, and a one-way platform's
   axis is collider data.

@@ -296,6 +296,7 @@ pub(crate) fn reread_text_styles(eng: &Engine, read_at: &mut u64) {
     if std::mem::replace(read_at, generation) == generation {
         return;
     }
+    // order: each widget is dressed alone.
     let named: Vec<(Entity, smol_str::SmolStr)> = eng
         .world()
         .query::<(Entity, &Widget)>()

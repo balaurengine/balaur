@@ -657,6 +657,7 @@ fn place(
 
     // Place what survives, and drop what the scene no longer holds.
     let world = app.engine.world();
+    // order: each slot is placed or dropped alone.
     slots.retain(|entity, slot| {
         if !seen.contains(entity) {
             slot.detach();

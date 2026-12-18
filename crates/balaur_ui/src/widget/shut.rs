@@ -89,7 +89,7 @@ pub(crate) fn hidden_by(eng: &Engine, world: &World, node: Entity) -> bool {
 /// menu clicked turns over; a row picked (not a menu, not `keep_open`)
 /// shuts every menu it sits in; any other menu up shuts unless its
 /// `close_on` is `never`, and one that says `click` shuts on a row kept open
-/// too.
+/// too. In tree order, the order their `showing` is then written in.
 pub(crate) fn after_click(world: &World, clicked: Entity) -> Vec<(Entity, Edit)> {
     let mut above = Vec::new();
     let mut at = clicked;
@@ -121,6 +121,7 @@ pub(crate) fn after_click(world: &World, clicked: Entity) -> Vec<(Entity, Edit)>
             out.push((entity, Edit::Showing(up)));
         }
     }
+    balaur_core::scene::in_tree_order(world, &mut out, |edit| edit.0);
     out
 }
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The house lints' file-writing rules held to fixtures: each line a rule
+"""The house lints' file-writing and ordering rules held to fixtures: each line a rule
 must flag says so, `// caught: <rule>`, and every other line must pass.
 
 A fixture is the rule's memory of the spellings it was widened for; a
@@ -19,7 +19,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import house_lints as lints  # noqa: E402
 
-RULES = ("in-place-write", "hand-made-partial")
+RULES = ("in-place-write", "hand-made-partial", "nondeterministic-iteration",
+         "storage-order")
 
 FIXTURE = r'''
 use std::fs::{read, write as put};
@@ -56,6 +57,45 @@ fn keep(path: &std::path::Path, other: &std::path::Path) -> std::io::Result<()> 
     balaur_core::whole::write(path, b"x")?;
     balaur_core::whole::Batch::new().write(path, b"x")?;
     Ok(())
+}
+
+struct Tally {
+    seen: std::collections::HashSet<u32>,
+    rows: Vec<u32>,
+}
+
+impl Tally {
+    fn walk(&self, names: &HashMap<String, u32>) {
+        for name in names.keys() {} // caught: nondeterministic-iteration
+        let listed: Vec<_> = names // caught: nondeterministic-iteration
+            .iter()
+            .collect();
+        self.seen.iter().count(); // caught: nondeterministic-iteration
+        for one in &self.seen {} // caught: nondeterministic-iteration
+        names.retain(|_, count| *count > 0); // caught: nondeterministic-iteration
+        for row in &self.rows {}
+        self.rows.iter().count();
+        names.get("a");
+        // order: sorted on the next line.
+        let mut sorted: Vec<_> = names.keys().collect();
+        sorted.sort();
+        let total: u32 = names.values().sum(); // order: a sum of whole numbers.
+    }
+}
+
+fn ring(world: &hecs::World, root: Entity) {
+    for (node, _) in &mut world.query::<(Entity, &Timer)>() {} // caught: storage-order
+}
+
+fn ring_in_order(world: &hecs::World, root: Entity) {
+    let mut found: Vec<Entity> = world.query::<(Entity, &Timer)>().iter().collect();
+    in_tree_order(world, &mut found, |node| *node);
+    // order: each node keeps its own count.
+    for (node, _) in &mut world.query::<(Entity, &Timer)>() {}
+    {
+        let late: Vec<Entity> = world.query::<&Timer>().iter().collect(); // caught: storage-order
+    }
+    late.sort();
 }
 '''
 

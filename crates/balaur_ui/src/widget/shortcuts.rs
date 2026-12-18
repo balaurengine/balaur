@@ -5,7 +5,7 @@ use balaur_core::Engine;
 use balaur_core::components::ComponentDef;
 use balaur_core::components::derived::{Component, Record, Result, Written};
 use balaur_core::hecs::{Entity, World};
-use balaur_core::scene::{Children, Parent};
+use balaur_core::scene::Parent;
 use balaur_plugin::Registry;
 use smol_str::SmolStr;
 
@@ -129,20 +129,19 @@ pub(crate) fn pressed(
     shut: &[usize],
 ) -> Vec<(Entity, String)> {
     let world = eng.world();
-    let mut nodes: Vec<(Vec<usize>, Entity)> = world
+    let mut nodes: Vec<Entity> = world
         .query::<(Entity, &Shortcuts)>()
         .iter()
         .map(|(entity, _)| entity)
         .filter(|&entity| answers(&world, entity, index_of, shown, shut))
-        .map(|entity| (tree_place(&world, entity), entity))
         .collect();
     if nodes.is_empty() {
         return Vec::new();
     }
-    nodes.sort();
+    balaur_core::scene::in_tree_order(&world, &mut nodes, |node| *node);
     let typing = ctx.egui_wants_keyboard_input();
     let mut out = Vec::new();
-    for (_, entity) in nodes {
+    for entity in nodes {
         let Ok(held) = world.get::<&Shortcuts>(entity) else {
             continue;
         };
@@ -190,22 +189,4 @@ fn answers(
         at = world.get::<&Parent>(node).ok().map(|p| p.0);
     }
     true
-}
-
-// Where the node sits in the tree: its place among its siblings at each
-// depth from the root, so sorting these sorts nodes in tree order.
-fn tree_place(world: &World, entity: Entity) -> Vec<usize> {
-    let mut place = Vec::new();
-    let mut at = entity;
-    while let Ok(parent) = world.get::<&Parent>(at).map(|p| p.0) {
-        let index = world
-            .get::<&Children>(parent)
-            .ok()
-            .and_then(|c| c.0.iter().position(|&child| child == at))
-            .unwrap_or(0);
-        place.push(index);
-        at = parent;
-    }
-    place.reverse();
-    place
 }

@@ -163,6 +163,7 @@ pub(crate) fn asked_rows<C: Component>(
     eng: &Engine,
     world: &balaur_core::hecs::World,
 ) -> Vec<(NodeKey, toml::Value)> {
+    // order: the rows are sorted by node key below.
     let held: DetHashMap<Entity, toml::Value> = world
         .query::<(Entity, &C)>()
         .iter()
@@ -177,6 +178,7 @@ pub(crate) fn asked_rows<C: Component>(
 /// they leave out: what a node reports is what its restored body, collider,
 /// joint or soft body was built from.
 pub(crate) fn restore_asked<C: Component>(eng: &Engine, rows: &DetHashMap<Entity, toml::Value>) {
+    // order: each node loses its own.
     let stale: Vec<Entity> = eng
         .world()
         .query::<(Entity, &C)>()

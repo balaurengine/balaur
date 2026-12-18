@@ -750,3 +750,12 @@ fn reparenting_under_a_skewed_parent_keeps_the_world_pose() {
         .affine_2d();
     assert!(close(before, after), "moved from {before:?}\nto {after:?}");
 }
+
+#[test]
+fn in_tree_order_reads_a_parent_before_its_children_and_siblings_as_they_stand() {
+    let (engine, a, b, c) = tree();
+    let d = scene::spawn_node(&mut engine.world_mut(), "D", engine.root());
+    let mut found = [d, c, a, b];
+    scene::in_tree_order(&engine.world(), &mut found, |node| *node);
+    assert_eq!(found, [a, b, c, d]);
+}

@@ -220,6 +220,7 @@ impl GlyphAtlas {
             )
         };
         self.solid = self.solid.map(halve);
+        // order: each slot halves its own.
         for held in self.slots.values_mut().flatten() {
             held.uv = halve(held.uv);
         }

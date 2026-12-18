@@ -348,6 +348,8 @@ pub(crate) fn tick(eng: &Engine) {
     let mut actions = actions.borrow_mut();
     let world = eng.world();
 
+    // order: each control keeps its own finger, and an action takes the
+    // strongest of what feeds it.
     for button in &mut world.query::<&mut TouchButton>() {
         press(
             button,
@@ -359,6 +361,7 @@ pub(crate) fn tick(eng: &Engine) {
             &mut actions,
         );
     }
+    // order: as the buttons above.
     for stick in &mut world.query::<&mut TouchStick>() {
         push(
             stick,

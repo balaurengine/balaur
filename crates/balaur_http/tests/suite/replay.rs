@@ -6,6 +6,7 @@
 
 use std::io::{Read, Write};
 use std::net::TcpListener;
+use std::sync::mpsc::Sender;
 
 use balaur_core::replay::{self, ReplayFeed, ReplayMode};
 use balaur_core::{App, AppConfig};
@@ -34,29 +35,38 @@ fn body_of(snapshot: &HttpSnapshot) -> Option<String> {
     }
 }
 
-/// Serve one canned response on a fresh port, returning the url.
-fn serve_one(response: &'static str) -> String {
+/// Serve one canned response on a fresh port, returning the url and the word
+/// that lets the answer go. The server holds it until then, so the test and
+/// not the machine's load picks the tick it lands after.
+fn serve_one(response: &'static str) -> (String, Sender<()>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let addr = listener.local_addr().unwrap();
+    let (answer, asked) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         if let Ok((mut stream, _)) = listener.accept() {
             let mut request = [0u8; 4096];
             let _ = stream.read(&mut request);
+            let _ = asked.recv();
             let _ = stream.write_all(response.as_bytes());
         }
     });
-    format!("http://{addr}")
+    (format!("http://{addr}"), answer)
 }
 
 /// Record a session that fetches `url`, returning each tick's captured
-/// sources. The recording stops once the reply has landed.
-fn record_a_fetch(url: &str) -> Vec<serde_json::Map<String, serde_json::Value>> {
-    record_a_fetch_to(url, None)
+/// sources. The server is told to `answer` after the first tick, and the
+/// recording stops once the reply has landed.
+fn record_a_fetch(
+    url: &str,
+    answer: &Sender<()>,
+) -> Vec<serde_json::Map<String, serde_json::Value>> {
+    record_a_fetch_to(url, answer, None)
 }
 
 /// [`record_a_fetch`], its body written to `save_to` when one is named.
 fn record_a_fetch_to(
     url: &str,
+    answer: &Sender<()>,
     save_to: Option<std::path::PathBuf>,
 ) -> Vec<serde_json::Map<String, serde_json::Value>> {
     let mut app = app_with_http();
@@ -88,6 +98,7 @@ fn record_a_fetch_to(
     for _ in 0..1000 {
         app.tick(1.0 / 60.0);
         frames.push(replay::capture(&app.engine));
+        let _ = answer.send(());
         let snapshot = app.engine.resource::<HttpSnapshot>();
         let landed = !snapshot.borrow().responses.is_empty();
         drop(snapshot);
@@ -101,8 +112,9 @@ fn record_a_fetch_to(
 
 #[test]
 fn a_recorded_response_replays_with_no_server_listening() {
-    let url = serve_one("HTTP/1.1 200 OK\r\ncontent-length: 5\r\nconnection: close\r\n\r\nhello");
-    let frames = record_a_fetch(&url);
+    let (url, answer) =
+        serve_one("HTTP/1.1 200 OK\r\ncontent-length: 5\r\nconnection: close\r\n\r\nhello");
+    let frames = record_a_fetch(&url, &answer);
     assert!(
         frames.len() > 1,
         "the reply should land a tick or more later"
@@ -189,8 +201,9 @@ fn replaying_does_not_reach_the_network() {
 fn a_file_a_request_saved_is_written_again_by_its_replay() {
     let dir = tempfile::tempdir().unwrap();
     let saved = dir.path().join("pictures/one.png");
-    let url = serve_one("HTTP/1.1 200 OK\r\ncontent-length: 5\r\nconnection: close\r\n\r\nhello");
-    let frames = record_a_fetch_to(&url, Some(saved.clone()));
+    let (url, answer) =
+        serve_one("HTTP/1.1 200 OK\r\ncontent-length: 5\r\nconnection: close\r\n\r\nhello");
+    let frames = record_a_fetch_to(&url, &answer, Some(saved.clone()));
     assert_eq!(std::fs::read(&saved).unwrap(), b"hello");
     std::fs::remove_file(&saved).unwrap();
 

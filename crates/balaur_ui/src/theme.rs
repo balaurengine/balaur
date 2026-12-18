@@ -429,6 +429,7 @@ struct Families(
 impl Families {
     fn of(given: HashSet<FontKey>) -> Self {
         let mut families = Self::default();
+        // order: each key lands under its own name.
         for key in given {
             let name: Arc<str> = family_name(&key).into();
             let (project, reference, weight, italic) = key;

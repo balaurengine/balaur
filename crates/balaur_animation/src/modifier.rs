@@ -25,7 +25,7 @@
 
 use crate::modifier_solve::{
     MIN_BONE, aim_at_angle, aim_at_dir_3d, aim_at_point_2d, aim_at_point_3d, aim_local_2d,
-    aim_local_3d, angle_of, chain_points, clamp_angle_2d, clamp_angle_3d, rotation_3d, scene_order,
+    aim_local_3d, angle_of, chain_points, clamp_angle_2d, clamp_angle_3d, rotation_3d,
     segment_lengths, tip_of, two_bone_ik_2d, two_bone_ik_3d,
 };
 use crate::player::{AnimationState, fixed_dt, max_substeps};
@@ -550,7 +550,7 @@ pub(crate) fn modify_system(eng: &Engine, dt: f32) {
             )
             .filter(|(_, m, _)| m.enabled && !(m.kind.wants_target() && m.target.is_empty()))
             .filter(|(e, _, _)| balaur_core::process::ticks(&world, *e, paused))
-            .map(|(e, m, dim3)| (scene_order(&world, e), e, m, dim3))
+            .map(|(e, m, dim3)| (balaur_core::scene::tree_place(&world, e), e, m, dim3))
             .collect();
         // Two modifiers on one bone have to land the same way twice, and the
         // scene's reading order does not move when another node is added.

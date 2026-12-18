@@ -11,44 +11,57 @@ fn app() -> App {
     app
 }
 
-/// A ball resting on a floor, both `x` units from the origin.
-fn resting_ball_at(app: &App, x: f32) -> Entity {
-    let root = app.engine.root();
-    let ground = scene::spawn_node(&mut app.engine.world_mut(), "Ground", root);
-    {
-        let world = app.engine.world();
-        let mut transform = world.get::<&mut Transform>(ground).unwrap();
-        transform.position.x = x;
-        transform.position.y = -1.0;
-    }
+/// `kind` on `node`, as the scene text `asked` spells it.
+fn add(app: &App, node: Entity, kind: &str, asked: &str) {
     components::add(
         &app.engine,
+        node,
+        kind,
+        Some(&toml::from_str(asked).unwrap()),
+    )
+    .unwrap();
+}
+
+/// A floor a hundred units wide under `x`.
+fn floor_at(app: &App, x: f32) {
+    let ground = scene::spawn_node(&mut app.engine.world_mut(), "Ground", app.engine.root());
+    let position = glamx::Vec3::new(x, -1.0, 0.0);
+    app.engine
+        .world()
+        .get::<&mut Transform>(ground)
+        .unwrap()
+        .position = position;
+    add(
+        app,
         ground,
         "collider3d",
-        Some(&toml::from_str("shape = { kind = \"box\", size = [100.0, 1.0, 100.0] }").unwrap()),
-    )
-    .unwrap();
+        "shape = { kind = \"box\", size = [100.0, 1.0, 100.0] }",
+    );
+}
 
-    let ball = scene::spawn_node(&mut app.engine.world_mut(), "Ball", root);
-    {
-        let world = app.engine.world();
-        world.get::<&mut Transform>(ball).unwrap().position.x = x;
-    }
-    components::add(
-        &app.engine,
-        ball,
-        "body3d",
-        Some(&toml::from_str("kind = \"dynamic\"\ncan_sleep = false").unwrap()),
-    )
-    .unwrap();
-    components::add(
-        &app.engine,
+/// A ball half a unit round at `position`, its body as `body` asks.
+fn ball_at(app: &App, position: glamx::Vec3, body: &str) -> Entity {
+    let ball = scene::spawn_node(&mut app.engine.world_mut(), "Ball", app.engine.root());
+    app.engine
+        .world()
+        .get::<&mut Transform>(ball)
+        .unwrap()
+        .position = position;
+    add(app, ball, "body3d", body);
+    add(
+        app,
         ball,
         "collider3d",
-        Some(&toml::from_str("shape = { kind = \"sphere\", radius = 0.5 }").unwrap()),
-    )
-    .unwrap();
+        "shape = { kind = \"sphere\", radius = 0.5 }",
+    );
     ball
+}
+
+/// A ball resting on a floor, both `x` units from the origin.
+fn resting_ball_at(app: &App, x: f32) -> Entity {
+    floor_at(app, x);
+    let still = "kind = \"dynamic\"\ncan_sleep = false";
+    ball_at(app, glamx::Vec3::new(x, 0.0, 0.0), still)
 }
 
 /// How fast the ball is still moving after it should have settled.
@@ -74,27 +87,53 @@ fn a_body_rests_near_the_origin() {
     );
 }
 
+/// Balls `side` to a side over a floor, each layer a little out of line with
+/// the one below, so they fall into each other and the solver has contacts
+/// between many bodies to colour.
+fn pile(app: &App, side: u8) {
+    floor_at(app, 0.0);
+    for at in 0..side.pow(3) {
+        let [x, y, z] = [at % side, at / side % side, at / side / side].map(f32::from);
+        let position = glamx::Vec3::new(x + y * 0.2, 1.0 + y * 1.1, z + y * 0.1);
+        ball_at(app, position, "kind = \"dynamic\"");
+    }
+}
+
+/// The pile's digest at each step of its fall, built and stepped inside a
+/// pool of `threads`: rapier runs on the pool it is called in.
+fn pile_on(threads: usize) -> Vec<u64> {
+    let pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(threads)
+        .build()
+        .unwrap();
+    pool.install(|| {
+        assert_eq!(rayon::current_num_threads(), threads);
+        let mut app = app();
+        pile(&app, 5);
+        (0..180)
+            .map(|_| {
+                app.tick(1.0 / 60.0);
+                balaur_core::digest::digest(&app.engine).0
+            })
+            .collect()
+    })
+}
+
 // The claim a threaded solver rests on: the thread count does not change
 // results. Rapier's solver is coloured and staged, so this holds it to that
 // rather than trusting it.
 #[test]
 fn the_thread_count_does_not_change_the_simulation() {
-    use balaur_core::digest;
-
-    let digest_at = |threads: usize| {
-        let mut app = app();
-        let _ = rayon::ThreadPoolBuilder::new()
-            .num_threads(threads)
-            .build_global();
-        resting_ball_at(&app, 0.0);
-        for _ in 0..120 {
-            app.tick(1.0 / 60.0);
-        }
-        digest::digest(&app.engine).0
-    };
-    // The pool is global and set once per process, so the comparison is
-    // between whatever it was and what one thread gives.
-    let a = digest_at(8);
-    let b = digest_at(1);
-    assert_eq!(a, b, "the simulation depends on the thread count");
+    let alone = pile_on(1);
+    assert!(
+        alone.windows(2).any(|pair| pair[0] != pair[1]),
+        "the pile never moved"
+    );
+    for threads in [2, 8] {
+        let parted = alone
+            .iter()
+            .zip(&pile_on(threads))
+            .position(|(one, many)| one != many);
+        assert_eq!(parted, None, "{threads} threads part from one at this step");
+    }
 }

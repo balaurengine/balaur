@@ -49,6 +49,7 @@ pub(super) fn sync(
         || reloaded
         || batches.keys_moved(&world, &dirty.nodes);
     if !everything {
+        // order: sorted on the next line.
         let mut visit: Vec<Entity> = dirty.nodes.iter().chain(live.iter()).copied().collect();
         visit.sort_unstable();
         visit.dedup();

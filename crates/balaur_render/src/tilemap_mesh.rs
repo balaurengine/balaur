@@ -20,7 +20,7 @@ pub(crate) struct TilemapSlot {
     /// once however many chunks it happens to be made of, and the draw order
     /// moves the map by moving this.
     pub(crate) node: kiss3d::scene::SceneNode2d,
-    chunks: std::collections::HashMap<[i32; 2], Chunk>,
+    chunks: balaur_core::collections::DetHashMap<[i32; 2], Chunk>,
     version: u64,
     /// Which frame the map's animated tiles were built at. A picture, not a
     /// rule: it moves on the frame clock and stays out of the digest.
@@ -81,7 +81,7 @@ pub(crate) fn sync_tilemaps(
             scene.add_child(node.clone());
             TilemapSlot {
                 node,
-                chunks: std::collections::HashMap::new(),
+                chunks: balaur_core::collections::DetHashMap::default(),
                 version: map.version,
                 frame,
                 inherited: appearance.material,
@@ -96,7 +96,7 @@ pub(crate) fn sync_tilemaps(
                 map.material.as_str()
             };
             if slot.drawn != reference {
-                for (_, mut chunk) in slot.chunks.drain() {
+                for (_, mut chunk) in slot.chunks.drain(..) {
                     chunk.node.detach();
                 }
                 slot.drawn = reference.to_string();
@@ -115,7 +115,7 @@ pub(crate) fn sync_tilemaps(
             if failed {
                 // Nothing to draw rather than the last good mesh: a map whose
                 // tileset went missing is missing.
-                for (_, mut chunk) in slot.chunks.drain() {
+                for (_, mut chunk) in slot.chunks.drain(..) {
                     chunk.node.detach();
                 }
             }
@@ -152,6 +152,7 @@ pub(crate) fn sync_tilemaps(
             .set_local_scale(global.scale.x, global.scale.y)
             .set_visible(visible);
     }
+    // order: each slot takes away its own chunks.
     slots.retain(|entity, slot| {
         if seen.contains(entity) {
             true
@@ -187,7 +188,7 @@ fn rebuild_chunks(
         {
             continue;
         }
-        if let Some(mut old) = slot.chunks.remove(key) {
+        if let Some(mut old) = slot.chunks.swap_remove(key) {
             old.node.detach();
         }
         let mut node = build_chunk_node(&tileset, &grid, sheet, cells);

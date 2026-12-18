@@ -150,7 +150,7 @@ fn follow_system(eng: &Engine, _dt: f32) {
     let followers: Vec<(Entity, Entity, RigidBodyVelocity<Real>, FollowRef3d)> = {
         let world = eng.world();
         let mut query = world.query::<(Entity, &Follow3d)>();
-        query
+        let mut found: Vec<_> = query
             .iter()
             .filter_map(|(entity, f)| {
                 let target = node_in(&world, entity, &f.target)?;
@@ -160,7 +160,10 @@ fn follow_system(eng: &Engine, _dt: f32) {
                 };
                 Some((entity, target, wanted, controller_of(f)))
             })
-            .collect()
+            .collect();
+        // The order their bodies wake in, and `follows` fills in.
+        balaur_core::scene::in_tree_order(&world, &mut found, |follower| follower.0);
+        found
     };
     let dt: Real = fixed_dt();
     for (entity, target, wanted, fresh) in followers {

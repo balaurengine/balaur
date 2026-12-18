@@ -45,12 +45,13 @@ rules, and reads `scripts/showcase.sh` and `scripts/features.sh`. **ERROR**
 fails CI; **REPORT** prints only. `--stats FILE` appends what the size rules
 measured to `FILE`: per crate or top folder, the files, lines, test lines,
 functions, function length and branches, then the functions and files nearest
-a limit. CI writes it to the house-rules job's summary, and gates on none of it. `scripts/house_lints_fixtures.py` holds the file-writing rules, `in-place-write` and `hand-made-partial`, to a fixture of the spellings each catches and the ones it lets pass.
+a limit. CI writes it to the house-rules job's summary, and gates on none of it. `scripts/house_lints_fixtures.py` holds the file-writing rules, `in-place-write` and `hand-made-partial`, and the ordering rules, `nondeterministic-iteration` and `storage-order`, to a fixture of the spellings each catches and the ones it lets pass.
 
 | Rule | Fails on |
 | --- | --- |
 | `platform-float-math` | `.sin()`, `f32::sin(x)`, `.powf()` and the rest of the inexact list |
-| `nondeterministic-iteration` | iterating a `HashMap`/`HashSet`; `DetHashMap`/`DetHashSet` are the substitutes |
+| `nondeterministic-iteration` | a walk over a `HashMap`/`HashSet`: a `for`, `iter`, `keys`, `values`, `drain`, `retain` and the like, on the type or on a name the file gives one. A name spelled bare or on `self` is read from the file's own declarations; a field reached through another value counts where the tree types that name as a hash map and as nothing else. `DetHashMap`/`DetHashSet` are the substitutes; a site says `// order:` where what it took is sorted, or why no order can be seen |
+| `storage-order` | a `world.query` outside the renderer whose block neither puts what it found in tree order (`scene::in_tree_order`, `tree_place`, `tree_rank`) nor says `// order:` why no order can be seen |
 | `channel-outside-external-io` | an `mpsc` channel in a file naming neither `ExternalIo` nor `replay::suppressed` |
 | `world-write` | `.world_mut()` outside `balaur_core` and tests; `Engine`'s spawn, insert, remove, reparent and despawn are the door |
 | `borrow-across-reentry` | a `RefCell` borrow still held across a call that can re-enter the engine |
@@ -199,8 +200,8 @@ Every exemption carries its reason inline, so it stops being cited as precedent.
 - `clippy.toml` disallows `Instant::now`, `SystemTime::now`, `rand::random` and
   `RandomState`. A call outside the simulation carries
   `#[allow(clippy::disallowed_methods, reason = "..")]`.
-- `platform-float-math` and `nondeterministic-iteration` catch what clippy
-  cannot see.
+- `platform-float-math`, `nondeterministic-iteration` and `storage-order`
+  catch what clippy cannot see.
 - `.gitattributes` pins LF: a CRLF checkout on Windows exports different pack
   bytes from the same sources.
 - **Every platform steps the same simulation.** `scripts/determinism_trace.sh`

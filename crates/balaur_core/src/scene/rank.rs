@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use hecs::{Entity, World};
 
-use super::{Children, shape_revision};
+use super::{Children, Parent, shape_revision};
 
 /// Every node under a root in tree order, a node before its children and a
 /// child's subtree before the next child's, with each node's place in it.
@@ -84,4 +84,37 @@ pub fn tree_rank(world: &World, root: Entity) -> Rc<TreeRank> {
     let built = Rc::new(TreeRank { order, rank });
     RANKED.with(|ranked| *ranked.borrow_mut() = Some((key, built.clone())));
     built
+}
+
+/// Where `entity` sits in the tree: its place among its siblings at each step
+/// down from the top, so sorting these sorts nodes in tree order. It stays
+/// put when a node elsewhere comes or goes.
+#[must_use]
+pub fn tree_place(world: &World, entity: Entity) -> Vec<u32> {
+    let mut place = Vec::new();
+    let mut at = entity;
+    while let Ok(parent) = world.get::<&Parent>(at).map(|parent| parent.0) {
+        let index = world
+            .get::<&Children>(parent)
+            .ok()
+            .and_then(|children| children.0.iter().position(|&child| child == at))
+            .unwrap_or(0);
+        place.push(u32::try_from(index).unwrap_or(u32::MAX));
+        at = parent;
+    }
+    place.reverse();
+    place
+}
+
+/// Put `found` in tree order by the node each of them names.
+///
+/// A query hands nodes out in the order the world stores them, which a node
+/// freed anywhere else moves. A system that does to them what order shows in
+/// (an event, a script call, a row in a shared table) sorts them first. Each
+/// is placed by its own line of parents, so a few nodes cost no walk of the
+/// tree.
+pub fn in_tree_order<T>(world: &World, found: &mut [T], node: impl Fn(&T) -> Entity) {
+    if found.len() > 1 {
+        found.sort_by_cached_key(|one| tree_place(world, node(one)));
+    }
 }

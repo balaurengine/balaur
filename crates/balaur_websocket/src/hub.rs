@@ -7,7 +7,7 @@
 //! or whose socket is ready, and sleeps until the next one or the nearest
 //! close deadline.
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -118,7 +118,8 @@ fn serve(
     arrived: &Receiver<(usize, Link, Receiver<SocketCommand>)>,
     dirty: &Mutex<Vec<usize>>,
 ) {
-    let mut links: HashMap<usize, Served> = HashMap::new();
+    // By id, so links that end together end in the same order every run.
+    let mut links: BTreeMap<usize, Served> = BTreeMap::new();
     let mut ready = Events::with_capacity(256);
     loop {
         let mut due: Vec<usize> = Vec::new();
@@ -171,7 +172,7 @@ fn serve(
         if let Err(err) = poll.poll(&mut ready, wait)
             && err.kind() != std::io::ErrorKind::Interrupted
         {
-            for (_, served) in links.drain() {
+            for (_, served) in std::mem::take(&mut links) {
                 let end = Ended::With(failed(
                     served.link.socket,
                     format!("waiting on the socket: {err}"),

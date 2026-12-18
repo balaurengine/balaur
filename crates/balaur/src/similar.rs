@@ -458,6 +458,7 @@ fn subtree_findings(shapes: &Shapes<'_>) -> Vec<Finding> {
             .iter()
             .map(|p| shapes.parents.get(&(p.file, p.id)))
             .collect();
+        // order: read only where the set holds one.
         if let [Some(up)] = ups.into_iter().collect::<Vec<_>>()[..]
             && shapes
                 .places

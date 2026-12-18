@@ -52,6 +52,7 @@ macro_rules! define {
                 }
                 self.generation = now;
                 let had = !self.linked.is_empty();
+                // order: each reference drops its own material.
                 for reference in self.linked.keys() {
                     <$Manager>::get_global_manager(|manager| {
                         manager.remove(&manager_name(reference));

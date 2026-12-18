@@ -118,6 +118,7 @@ pub fn reset(eng: &Engine, entity: Entity) {
 /// Take every kept node's pose, right after a fixed step ran.
 pub fn capture(eng: &Engine) {
     let world = eng.world();
+    // order: each node keeps its own pose.
     for (kept, pose) in &mut world.query::<(&mut Interpolation, &Transform)>() {
         kept.previous = kept.current;
         kept.current = *pose;
