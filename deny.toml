@@ -24,10 +24,7 @@ yanked = "deny"
 unmaintained = "none"
 # `quick-xml` and `zstd` under `tiled`, reachable only through `balaur import
 # level.tmx`; ARCHITECTURE.md "Tile maps" says why and until when.
-ignore = [
-    "RUSTSEC-2026-0194", "RUSTSEC-2026-0195",
-    "RUSTSEC-2026-0391", "RUSTSEC-2026-0398", "RUSTSEC-2026-0403",
-]
+ignore = ["RUSTSEC-2026-0194", "RUSTSEC-2026-0195"]
 
 [sources]
 unknown-registry = "deny"
