@@ -711,10 +711,11 @@ pub fn write_cells(state: &mut editor::State, cells: [Cell], tile: int, label: s
     }
     edited_component[ORIGIN] = [low_x as float, low_y as float];
     apply(state);
-    if file_backed(edited_component) {
+    let painted = model::selected_node(state);
+    if painted.is_valid() && file_backed(edited_component) {
         // The component still names the same file, so the write above may
         // have changed nothing.
-        model::selected_node(state).tilemap.reload_cells();
+        painted.tilemap.reload_cells();
     }
     true
 }

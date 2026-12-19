@@ -160,12 +160,13 @@ fn place(state: &mut editor::State, label: str, name: str, parts: any) -> Node {
     if root == nil {
         return nil;
     }
+    let parent = root.unwrap();
     history::record(state, label);
     let entry: any = { components::TRANSFORM: { inspector_fields::POSITION: drop_point(state) } };
     for key in parts.keys() {
         entry[key] = parts[key];
     }
-    sceneedit::spawn(state, root.unwrap(), name, entry)
+    sceneedit::spawn(state, parent, name, entry)
 }
 
 /// An image becomes a `sprite` in 2D and a textured `shape3d` plane in 3D.
@@ -228,8 +229,10 @@ pub fn name_sky(state: &mut editor::State, rel: str, label: str) -> Node {
     for found in state.nodes {
         if found.is_valid() && found.has_component(ENVIRONMENT) {
             history::record(state, label);
-            found.environment.sky = rel;
-            log::info("sky is now " + rel);
+            if found.is_valid() {
+                found.environment.sky = rel;
+                log::info("sky is now " + rel);
+            }
             return found;
         }
     }

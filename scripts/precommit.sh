@@ -278,6 +278,10 @@ if [ "$mode" = "--files" ]; then
   if git status --porcelain -- crates | grep -q .; then
     start docs step 'generated docs' python3 scripts/gen_docs.py --check
   fi
+  # A script's node and unwrap checks read the whole project it is in.
+  if git status --porcelain -- editor examples crates | grep -q .; then
+    start scripts step 'scripts checked' ./scripts/check_scripts.sh
+  fi
 else
   start host host_stream
   start features features_stream
