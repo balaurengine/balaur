@@ -53,21 +53,19 @@ pub(crate) fn dropdown(
         (font, color, slant),
         &metrics,
     );
-    let width = Some(if want.x > 0.0 { want.x } else { natural.x });
-    let button = ui
-        .horizontal(|ui| {
-            let flip = crate::widget::direction::mirrored(at.arena, index);
-            let response = picker(ui, (id, open, flip), picked, (fold, width), &metrics);
-            let enabled = ui.is_enabled();
-            response.widget_info(|| {
-                let mut info = egui::WidgetInfo::new(egui::Role::ComboBox);
-                info.enabled = enabled;
-                info.current_text_value = Some(widget.text.to_string());
-                info
-            });
-            response
-        })
-        .inner;
+    let size = vec2(
+        if want.x > 0.0 { want.x } else { natural.x },
+        natural.y.max(want.y),
+    );
+    let flip = crate::widget::direction::mirrored(at.arena, index);
+    let button = picker(ui, (id, open, flip), picked, (fold, size), &metrics);
+    let enabled = ui.is_enabled();
+    button.widget_info(|| {
+        let mut info = egui::WidgetInfo::new(egui::Role::ComboBox);
+        info.enabled = enabled;
+        info.current_text_value = Some(widget.text.to_string());
+        info
+    });
     let height = list_height(widget, ui);
     let list = egui::Popup::menu(&button)
         .id(popup)
@@ -112,25 +110,28 @@ pub(crate) fn list_height(widget: &Widget, ui: &egui::Ui) -> f32 {
 }
 
 /// A dropdown's button, sized and painted as egui's combo box: the picked
-/// text, a downward triangle at the far edge, at least `width` or the
-/// spacing's `combo_width` across, in the look the pointer leaves or the open
-/// look while the list shows. Mirrored, the triangle is at the left and
+/// text, a downward triangle at the far edge, at least `size` across and
+/// `size` high from the room's top, in the look the pointer leaves or the
+/// open look while the list shows. Mirrored, the triangle is at the left and
 /// the text against the right.
 fn picker(
     ui: &mut egui::Ui,
     (id, open, flip): (egui::Id, bool, bool),
     picked: egui::RichText,
-    (fold, width): (egui::TextWrapMode, Option<f32>),
+    (fold, size): (egui::TextWrapMode, egui::Vec2),
     metrics: &crate::widget::sizing::Metrics,
 ) -> egui::Response {
     let plate = Brush::of(ui).slot();
-    let spacing = ui.spacing().clone();
     let margin = metrics.padding;
     let mut outer = ui.available_rect_before_wrap();
-    outer.set_height(outer.height().max(metrics.height));
-    let mut inner_ui = ui.new_child(egui::UiBuilder::new().max_rect(outer.shrink2(margin)));
+    outer.set_height(size.y);
+    let mut inner_ui = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(outer.shrink2(margin))
+            .layout(egui::Layout::left_to_right(egui::Align::Center)),
+    );
     let mark = egui::Vec2::splat(metrics.mark);
-    let least = width.unwrap_or(spacing.combo_width) - 2.0 * margin.x;
+    let least = size.x - 2.0 * margin.x;
     let room = if fold == egui::TextWrapMode::Extend {
         f32::INFINITY
     } else {
@@ -145,8 +146,8 @@ fn picker(
     let wide = (galley.size().x + metrics.gap + mark.x).max(least);
     let tall = galley.size().y.max(mark.y);
     let (_, slot) = inner_ui.allocate_space(vec2(wide, tall));
-    let mut rect = inner_ui.min_rect().expand2(margin);
-    rect.set_height(rect.height().max(metrics.height));
+    let words = inner_ui.min_rect().expand2(margin);
+    let rect = words.union(Rect::from_x_y_ranges(words.x_range(), outer.y_range()));
     let response = ui.interact(rect, id, Sense::click());
     if ui.is_rect_visible(rect) {
         let look = if open {

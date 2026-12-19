@@ -239,6 +239,42 @@ fn a_checked_role_s_weight_sizes_the_widget_it_draws() {
     );
 }
 
+// A dropdown shorter or taller than a control's height is painted in the
+// box the layout gave it, level with what is beside it.
+#[test]
+fn a_dropdown_is_painted_in_the_box_it_was_given() {
+    let (dir, app) = app();
+    theme_in(
+        dir.path(),
+        "[sizes]\ncontrol_height = 44\n\n[roles.low]\nheight = 32\nstroke = \"#ff0000\"\nstroke_width = 1.0\n",
+    );
+    let row = add_widget(
+        &app,
+        &toml::toml! { kind = "row" theme = "themes/roles.toml" x = 0.0 y = 0.0 height = 80.0 widget_layout = { align_items = "center" } }
+            .into(),
+    );
+    let low = toml::toml! { kind = "dropdown" role = "low" text = "One" widget_dropdown = { options = ["One", "Two"] } };
+    let high = toml::toml! { kind = "dropdown" role = "low" height = 60.0 text = "One" widget_dropdown = { options = ["One", "Two"] } };
+    let boxes = [
+        add_child_widget(&app, row, "Low", &low.into()),
+        add_child_widget(&app, row, "High", &high.into()),
+    ];
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let out = pass(&app, &ctx, vec![]);
+    let edges: Vec<egui::Rect> = strokes(&out)
+        .into_iter()
+        .filter(|(_, color)| *color == egui::Color32::RED)
+        .map(|(rect, _)| rect)
+        .collect();
+    assert_eq!(edges.len(), 2, "each draws one plate: {edges:?}");
+    for (entity, edge) in boxes.into_iter().zip(edges) {
+        let given = balaur_ui::widget_rect(entity).expect("it drew");
+        let off = (given.min - edge.min).abs() + (given.max - edge.max).abs();
+        assert!(off.max_elem() < 0.5, "given {given:?}, painted {edge:?}");
+    }
+}
+
 /// Whether `out` strokes anything in `colour`.
 fn stroked_in(out: &egui::FullOutput, colour: egui::Color32) -> bool {
     out.shapes.iter().any(|clipped| match &clipped.shape {
