@@ -101,6 +101,35 @@ pub fn missing_await() -> int { f() }
 // error: 3:33: `f` is async: `await f(..)` inside an `async fn`
 ```
 
+A plain function cannot wait, but a script's method can start a `pub async` method by name, on its
+own node or another:
+
+```bs
+// scripts/hatch.bs
+pub class Hatch {
+    node: Node,
+    state: str,
+}
+
+impl Hatch {
+    pub fn open() {
+        self.state = "opening";
+        self.node.call("swing");
+        log::info(self.state);
+    }
+
+    pub async fn swing() {
+        self.state = "moving";
+        await task::seconds(0.5);
+        self.state = "open";
+    }
+}
+```
+
+`swing` runs at once, up to its first `await`, and `open` carries on from there: this logs `moving`.
+The rest of `swing` runs on a later frame. It is the same however `open` was called, so set whatever the
+async method reads before you start it.
+
 ## Which hooks may wait
 
 `init` and an event handler may be `async`. `update` and `fixed_update` run every frame and may not.

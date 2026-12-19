@@ -7,7 +7,7 @@ use anyhow::{Result, anyhow};
 use balaur_bs::Ty;
 use balaur_bs::runtime::{Object, RunError, Runtime, Step, Task, Value as L};
 use balaur_core::timers::Settled;
-use balaur_script::{NodeId, Value};
+use balaur_script::Value;
 use std::borrow::Cow;
 use std::rc::Rc;
 
@@ -50,39 +50,7 @@ pub(super) struct Pending {
     pub(super) done: Option<u64>,
 }
 
-/// An async method a script asked of its own instance from a plain method:
-/// `self.node.call("await_reply", id)`. It starts once the instance is free,
-/// which is before any wake, so the token it waits on cannot wake first.
-pub(super) struct WaitingStart {
-    pub(super) node: u64,
-    pub(super) method: String,
-    pub(super) args: Vec<Value>,
-    pub(super) done: Option<u64>,
-}
-
 impl BsHost {
-    /// Starts what was asked of an instance that was busy, and answers one
-    /// that finished at its first await or cannot start.
-    pub(super) fn run_waiting_starts(&self) {
-        let waiting = std::mem::take(&mut *self.inner.waiting_starts.borrow_mut());
-        for start in waiting {
-            let out = match self.instance(NodeId(start.node)) {
-                Some((file, inst)) if file.method(&start.method).is_some() => {
-                    self.run(&file, &inst, &start.method, &start.args, start.done)
-                }
-                _ => Ok(Some(Value::Nil)),
-            };
-            match out {
-                Ok(None) => {}
-                Ok(Some(v)) => self.answer(start.done, v),
-                Err(e) => {
-                    self.failed(&e);
-                    self.answer(start.done, Value::Nil);
-                }
-            }
-        }
-    }
-
     /// Starts async `method` and runs it to its first await; `Some` when it
     /// finished there.
     pub(super) fn start(
@@ -117,11 +85,45 @@ impl BsHost {
         Ok(None)
     }
 
+    /// [`BsHost::start`] on `obj`, from inside the file's engine call.
+    pub(super) fn start_inside(
+        &self,
+        file: &File,
+        inst: &Instance,
+        method: &str,
+        args: &[L],
+        obj: &Object,
+        done: Option<u64>,
+    ) -> Result<Option<Value>> {
+        let key = format!("{}.{method}", file.ty);
+        let (task, out) = file
+            .home
+            .reentry
+            .start(&key, args, obj)
+            .map_err(|e| anyhow!("[{}] {method}: {e}", inst.path))?;
+        if let Some(v) = out {
+            return Ok(Some(into_neutral(v)));
+        }
+        let p = Pending {
+            node: inst.node,
+            // copy: the task outlives this call.
+            path: inst.path.clone(),
+            method: method.to_string(),
+            task,
+            done,
+        };
+        if inst.gone.get() {
+            self.end(file, p);
+        } else {
+            self.inner.tasks.borrow_mut().push(p);
+        }
+        Ok(None)
+    }
+
     /// Hands `payload` to the instance awaiting `token`, then runs on what can.
     /// An answer nothing awaits yet is kept for the node that asked for it,
     /// and a wait on its token takes it (`claim`).
     pub(super) fn deliver(&self, token: u64, payload: Value) {
-        self.run_waiting_starts();
         let (token, payload) = match balaur_core::timers::settle(&self.inner.engine, token, payload)
         {
             Settled::Plain(payload) => (token, payload),
@@ -230,6 +232,18 @@ impl BsHost {
         *tasks = kept;
     }
 
+    // Ends `p`; a caller awaiting it hears nil.
+    fn end(&self, file: &File, p: Pending) {
+        self.answer(p.done, Value::Nil);
+        let ended = match file.home.rt.try_borrow_mut() {
+            Ok(mut rt) => rt.cancel(p.task),
+            Err(_) => file.home.reentry.cancel(p.task),
+        };
+        if let Err(e) = ended {
+            tracing::error!("[{}] {}: {e}", p.path, p.method);
+        }
+    }
+
     pub(super) fn answer(&self, done: Option<u64>, v: Value) {
         if let Some(done) = done {
             balaur_core::timers::wake_next_step(&self.inner.engine, done, v);
@@ -279,6 +293,14 @@ impl BsHost {
         }
         *inst.obj.borrow_mut() = Some(obj);
         match step {
+            // Its method took the script off the node, when `cancel` had no
+            // task here to end.
+            Ok(Step::Waiting) if inst.gone.get() => {
+                self.answer(p.done, Value::Nil);
+                rt.cancel(p.task)
+                    .map_err(|e| anyhow!("[{}] {}: {e}", p.path, p.method))?;
+                Ok(Polled::Stopped)
+            }
             Ok(Step::Waiting) => Ok(Polled::Waiting(p)),
             Ok(Step::Done(v)) => Ok(Polled::Done(into_neutral(v), p.done)),
             Ok(Step::Paused(_)) => unreachable!("held above"),
@@ -298,16 +320,10 @@ impl BsHost {
     pub(super) fn cancel(&self, node: u64) {
         let ended = self.take_where(|p| p.node == node);
         for p in ended {
-            self.answer(p.done, Value::Nil);
-            let Some(file) = self.inner.files.borrow().get(&p.path).map(Rc::clone) else {
-                continue;
-            };
-            let ended = match file.home.rt.try_borrow_mut() {
-                Ok(mut rt) => rt.cancel(p.task),
-                Err(_) => file.home.reentry.cancel(p.task),
-            };
-            if let Err(e) = ended {
-                tracing::error!("[{}] {}: {e}", p.path, p.method);
+            let file = self.inner.files.borrow().get(&p.path).map(Rc::clone);
+            match file {
+                Some(file) => self.end(&file, p),
+                None => self.answer(p.done, Value::Nil),
             }
         }
     }
@@ -336,7 +352,8 @@ enum Polled {
     Waiting(Pending),
     /// The result, and who awaits it.
     Done(Value, Option<u64>),
-    /// A debugger stop holds the task.
+    /// Nothing to file: a debugger stop holds the task, or it ended with its
+    /// script.
     Stopped,
 }
 

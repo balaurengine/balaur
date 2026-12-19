@@ -4,7 +4,7 @@
 //! the script has them.
 
 use crate::api::{self, Registry};
-use crate::convert::{from_neutral, from_neutral_owned, into_neutral, to_neutral};
+use crate::convert::{from_neutral, from_neutral_owned, into_neutral};
 use anyhow::{Context, Result, anyhow};
 use balaur_bs::runtime::{HostFns, Limits, Object, Reentry, Runtime, Value as L};
 use balaur_bs::{Compiled, HostApi, Options, Ty};
@@ -16,7 +16,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
-use tasks::{Pending, Unclaimed, WaitingStart};
+use tasks::{Pending, Unclaimed};
 
 mod burst;
 mod debug;
@@ -239,8 +239,6 @@ struct Inner {
     /// [`api::line`]: what the pack records.
     called: RefCell<std::collections::BTreeSet<String>>,
     tasks: RefCell<Vec<Pending>>,
-    /// Async methods asked of an instance busy in the call that asked.
-    waiting_starts: RefCell<Vec<WaitingStart>>,
     /// Answers woken before anything awaited them, by token.
     unclaimed: RefCell<balaur_core::collections::DetHashMap<u64, Unclaimed>>,
     /// Files built with probes, their instance on an engine that can hold a
@@ -390,7 +388,6 @@ impl BsHost {
                 burst: RefCell::default(),
                 called: RefCell::default(),
                 tasks: RefCell::default(),
-                waiting_starts: RefCell::default(),
                 unclaimed: RefCell::default(),
                 debugging: RefCell::default(),
                 breaks: RefCell::default(),
@@ -1067,18 +1064,7 @@ impl BsHost {
     // that answers the Editor calling the Editor back: on a second holder of
     // the object, so the class it keeps its state in is the one both see.
     fn nested(file: &File, inst: &Instance, method: &str, args: &[L]) -> Result<Option<Value>> {
-        let busy = || {
-            anyhow!(
-                "[{}] {method}: the instance is busy, and holds a string, list or any outside a class",
-                inst.path
-            )
-        };
-        let copy = {
-            let lent = inst.lent.borrow();
-            let lent = lent.as_ref().ok_or_else(busy)?;
-            file.either(|rt| rt.share(lent), |re| re.share(lent))
-                .ok_or_else(busy)?
-        };
+        let copy = Self::second_holder(file, inst, method)?;
         let out = match file.home.rt.try_borrow_mut() {
             Ok(mut rt) => rt.call_method(&copy, method, args),
             Err(_) => file.home.reentry.call_method(&copy, method, args),
@@ -1088,9 +1074,21 @@ impl BsHost {
         Ok(Some(into_neutral(v)))
     }
 
-    // A call into a file that is itself inside an engine call: a script
-    // calling a method of its own file, on another node, through the engine.
-    // It runs on the same module, and a debugger stop inside it is passed by.
+    // Another holder of the object a running call has out.
+    fn second_holder(file: &File, inst: &Instance, method: &str) -> Result<Object> {
+        let lent = inst.lent.borrow();
+        lent.as_ref()
+            .and_then(|lent| file.either(|rt| rt.share(lent), |re| re.share(lent)))
+            .ok_or_else(|| {
+                anyhow!(
+                    "[{}] {method}: the instance is busy, and holds a string, list or any outside a class",
+                    inst.path
+                )
+            })
+    }
+
+    // A call into a file that is itself inside an engine call: it runs on the
+    // same module, and a debugger stop inside it is passed by.
     fn reenter(
         &self,
         file: &File,
@@ -1101,45 +1099,27 @@ impl BsHost {
         done: Option<u64>,
     ) -> Result<Option<Value>> {
         let Some(obj) = inst.obj.borrow_mut().take() else {
-            if is_async {
-                self.inner.waiting_starts.borrow_mut().push(WaitingStart {
-                    node: inst.node,
-                    method: method.to_string(),
-                    args: args.iter().map(to_neutral).collect(),
-                    done,
-                });
-                return Ok(None);
+            if !is_async {
+                return Self::nested(file, inst, method, args);
             }
-            return Self::nested(file, inst, method, args);
+            let copy = Self::second_holder(file, inst, method)?;
+            let out = self.start_inside(file, inst, method, args, &copy, done);
+            file.drop_object(copy);
+            return out;
         };
         *inst.lent.borrow_mut() = file.home.reentry.share(&obj);
         let out = if is_async {
-            let key = format!("{}.{method}", file.ty);
-            file.home
-                .reentry
-                .start(&key, args, &obj)
-                .map(|(task, out)| {
-                    if out.is_none() {
-                        self.inner.tasks.borrow_mut().push(Pending {
-                            node: inst.node,
-                            // copy: the task outlives this call.
-                            path: inst.path.clone(),
-                            method: method.to_string(),
-                            task,
-                            done,
-                        });
-                    }
-                    out
-                })
+            self.start_inside(file, inst, method, args, &obj, done)
         } else {
-            file.home.reentry.call_method(&obj, method, args).map(Some)
+            let out = file.home.reentry.call_method(&obj, method, args);
+            out.map(|v| Some(into_neutral(v)))
+                .map_err(|e| anyhow!("[{}] {method}: {e}", inst.path))
         };
         *inst.obj.borrow_mut() = Some(obj);
         if let Some(lent) = inst.lent.borrow_mut().take() {
             file.drop_object(lent);
         }
-        let out = out.map_err(|e| anyhow!("[{}] {method}: {e}", inst.path))?;
-        Ok(out.map(into_neutral))
+        out
     }
 }
 

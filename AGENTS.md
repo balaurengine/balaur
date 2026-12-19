@@ -121,8 +121,8 @@ The traps a newcomer meets first. `docs/language/` is the whole language.
   Write `return [..];`.
 - A `{` in a string starts an interpolation; `{{` and `}}` write braces.
 - A plain method cannot await. To hear a call's reply it starts a `pub` async
-  method of its own, `self.node.call("await_reply", id)`, which runs once the
-  plain method has returned.
+  method of its own, `self.node.call("await_reply", id)`. It runs to its first
+  `await` before the call returns, so set what it reads first.
 - An unmarked item is its file's own, `internal` its package's (the
   `addons/<name>` or `deps/<alias>` it sits in, else the project), `pub`
   everyone's. Only a `pub` function or method is one the engine calls: a

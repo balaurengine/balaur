@@ -581,8 +581,7 @@ fn a_reload_keeps_the_typed_link_under_every_build() {
     assert_eq!(seen(&app), 122, "under probes");
 }
 
-// A `str` field, so a second holder of the object is refused: the wait starts
-// once the plain method that asked for it has returned.
+// The wait is asked for while `init` runs, and answered before it returns.
 const ASKER: &str = "pub class Asker { node: Node, heard: str }
 impl Asker {
     pub fn init() {
@@ -606,4 +605,119 @@ fn a_plain_method_starts_its_own_async_method_through_its_node() {
         field(&app, "Asker", "heard"),
         Some(balaur_script::Value::Str("hello".into()))
     );
+}
+
+const STARTER: &str = "pub class Starter { node: Node, log: str, now: int }
+impl Starter {
+    pub fn update(dt: float) {
+        if self.now != 0 {
+            return;
+        }
+        if self.node.name() == \"Own\" {
+            self.begin();
+        } else if self.node.name() == \"Outer\" {
+            self.now = 1;
+            self.node.get_node(\"Named\").call(\"begin\");
+            let typed: Starter? = self.node.get_node(\"Typed\").script;
+            if typed != nil {
+                typed.unwrap().begin();
+            }
+        }
+    }
+    pub fn begin() {
+        self.node.call(\"work\");
+        self.log += \"back,\";
+        self.now = self.node.call(\"done_now\", 2).as_int();
+    }
+    pub async fn work() {
+        self.log += \"start,\";
+        await task::frames(1);
+        self.log += \"end,\";
+    }
+    pub async fn done_now(n: int) -> int {
+        n * 2
+    }
+}
+";
+
+#[test]
+fn an_async_method_starts_at_once_however_its_caller_was_called() {
+    use balaur_script::Value::{Int, Str};
+    let dir = one_script("Starter", STARTER);
+    let node = |name: &str, parent: &str| {
+        format!(
+            "[[nodes]]\nid = \"{name}\"\nname = \"{name}\"\n{parent}script = {{ source = \"scripts/starter.bs\" }}\n\n"
+        )
+    };
+    let under = "parent = \"Outer\"\n";
+    std::fs::write(
+        dir.path().join("main.toml"),
+        [
+            node("Outer", ""),
+            node("Own", under),
+            node("Named", under),
+            node("Typed", under),
+        ]
+        .concat(),
+    )
+    .unwrap();
+    let mut app = booted(dir.path());
+    ticked(&mut app, 6);
+    for path in ["Outer/Own", "Outer/Named", "Outer/Typed"] {
+        assert_eq!(
+            field(&app, path, "log"),
+            Some(Str("start,back,end,".into())),
+            "{path}"
+        );
+        assert_eq!(field(&app, path, "now"), Some(Int(4)), "{path}");
+    }
+}
+
+// Takes its own script off its node, then waits: from a call by name, from an
+// async `init`, and from a task already running.
+const LEAVER: &str = "pub class Leaver { node: Node }
+impl Leaver {
+    pub async fn init() {
+        if self.node.name() == \"Named\" {
+            return;
+        }
+        if self.node.name() == \"Later\" {
+            await task::frames(1);
+        }
+        self.node.detach_script();
+        await task::frames(1);
+        log::info(\"leaver went on\");
+    }
+    pub fn update(dt: float) {
+        if self.node.name() == \"Named\" {
+            self.node.call(\"leave\");
+        }
+    }
+    pub async fn leave() {
+        self.node.detach_script();
+        await task::frames(1);
+        log::info(\"leaver went on\");
+    }
+}
+";
+
+#[test]
+fn an_async_method_that_takes_its_script_off_ends_at_its_next_await() {
+    balaur_core::logbuf::capture_for_test();
+    let dir = one_script("Leaver", LEAVER);
+    let leaver = |name: &str| {
+        format!(
+            "[[nodes]]\nid = \"{name}\"\nname = \"{name}\"\nparent = \"root\"\nscript = {{ source = \"scripts/leaver.bs\" }}\n\n"
+        )
+    };
+    let root = "[[nodes]]\nid = \"root\"\nname = \"Root\"\n\n".to_string();
+    let scene = [root, leaver("Named"), leaver("Init"), leaver("Later")].concat();
+    std::fs::write(dir.path().join("main.toml"), scene).unwrap();
+    let mut app = booted(dir.path());
+    ticked(&mut app, 5);
+    let said: Vec<_> = balaur_core::logbuf::heard()
+        .into_iter()
+        .filter(|e| e.message.contains("leaver"))
+        .collect();
+    assert!(said.is_empty(), "{said:#?}");
 }
