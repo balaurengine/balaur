@@ -196,22 +196,7 @@ def hash_walks(names: frozenset[str], reached: bool) -> re.Pattern | None:
 # A world query hands nodes out in the order the world stores them, which a
 # node freed anywhere else moves. The renderer draws what it finds.
 WORLD_QUERY = re.compile(r"\.query(?:_mut)?::<")
-QUERY_ORDERED = re.compile(r"\b(?:in_tree_order|tree_place|tree_rank)\(")
 STORAGE_ORDER_EXEMPT = {"balaur_render"}
-
-
-def ordered_after(lines: list[str], idx: int) -> bool:
-    """Whether what the query at `idx` found is put in tree order before the
-    block it stands in ends."""
-    depth = 0
-    for raw in lines[idx:idx + 80]:
-        code = LITERAL.sub("", raw.split("//", 1)[0])
-        if QUERY_ORDERED.search(code):
-            return True
-        depth += code.count("{") - code.count("}")
-        if depth < 0:
-            return False
-    return False
 
 
 def order_answered(lines: list[str], idx: int) -> bool:
@@ -985,12 +970,12 @@ def check_file(path: Path, ctx: Context) -> list[Finding]:
 
             if (not in_test_mod and not is_comment and not in_tests
                     and crate not in STORAGE_ORDER_EXEMPT and WORLD_QUERY.search(line)
-                    and not ordered_after(lines, i - 1) and not order_answered(lines, i - 1)):
+                    and not order_answered(lines, i - 1)):
                 findings.append(Finding(rel, i, "storage-order",
                                         "a query hands nodes out in the world's storage order, "
-                                        "which a node freed anywhere else moves; put what it found "
-                                        "in tree order with `scene::in_tree_order` before acting on "
-                                        "it, or say `// order:` here: why no order can be seen",
+                                        "which a node freed anywhere else moves; find them with "
+                                        "`scene::query_in_tree_order`, or say `// order:` here: "
+                                        "why no order can be seen",
                                         "ERROR"))
 
             walked = bool(HASH_TYPE_WALKED.search(line))

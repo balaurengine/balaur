@@ -129,19 +129,15 @@ pub(crate) fn pressed(
     shut: &[usize],
 ) -> Vec<(Entity, String)> {
     let world = eng.world();
-    let mut nodes: Vec<Entity> = world
-        .query::<(Entity, &Shortcuts)>()
-        .iter()
-        .map(|(entity, _)| entity)
-        .filter(|&entity| answers(&world, entity, index_of, shown, shut))
-        .collect();
+    let nodes = balaur_core::scene::query_in_tree_order::<&Shortcuts, _>(&world, |entity, _| {
+        answers(&world, entity, index_of, shown, shut).then_some(())
+    });
     if nodes.is_empty() {
         return Vec::new();
     }
-    balaur_core::scene::in_tree_order(&world, &mut nodes, |node| *node);
     let typing = ctx.egui_wants_keyboard_input();
     let mut out = Vec::new();
-    for entity in nodes {
+    for (entity, ()) in nodes {
         let Ok(held) = world.get::<&Shortcuts>(entity) else {
             continue;
         };

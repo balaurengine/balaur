@@ -88,8 +88,9 @@ fn ring(world: &hecs::World, root: Entity) {
 }
 
 fn ring_in_order(world: &hecs::World, root: Entity) {
-    let mut found: Vec<Entity> = world.query::<(Entity, &Timer)>().iter().collect();
-    in_tree_order(world, &mut found, |node| *node);
+    for (node, ()) in query_in_tree_order::<&Timer, _>(world, |_, _| Some(())) {}
+    let mut found: Vec<Entity> = world.query::<(Entity, &Timer)>().iter().collect(); // caught: storage-order
+    found.sort_by_key(|node| rank.of(*node));
     // order: each node keeps its own count.
     for (node, _) in &mut world.query::<(Entity, &Timer)>() {}
     {

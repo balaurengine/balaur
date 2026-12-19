@@ -102,27 +102,22 @@ pub(crate) fn after_click(world: &World, clicked: Entity) -> Vec<(Entity, Edit)>
         .map_or((false, true), |widget| {
             (widget.kind == w::MENU, widget.keep_open)
         });
-    let mut out = Vec::new();
-    for (entity, widget) in &mut world.query::<(Entity, &Widget)>() {
+    balaur_core::scene::query_in_tree_order::<&Widget, _>(world, |entity, widget| {
         if widget.kind != w::MENU {
-            continue;
+            return None;
         }
         let close_on = widget.egui.close_on.as_str();
         let up = if entity == clicked {
             !widget.showing
         } else if !widget.showing {
-            continue;
+            return None;
         } else if above.contains(&entity) {
             (menu || keeps) && close_on != w::CLICK
         } else {
             close_on == w::NEVER
         };
-        if up != widget.showing {
-            out.push((entity, Edit::Showing(up)));
-        }
-    }
-    balaur_core::scene::in_tree_order(world, &mut out, |edit| edit.0);
-    out
+        (up != widget.showing).then_some(Edit::Showing(up))
+    })
 }
 
 /// What a menu's draw last stood for: the `showing` it read or wrote, and

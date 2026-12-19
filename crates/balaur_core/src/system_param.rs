@@ -192,8 +192,8 @@ pub struct Query<'w, Q: hecs::Query> {
 impl<Q: hecs::Query> Query<'_, Q> {
     /// Every match, borrowed for as long as the borrow lives.
     pub fn borrow(&mut self) -> hecs::QueryBorrow<'_, Q> {
-        // order: the world's own, handed on; a system whose order shows puts
-        // what it takes in tree order (`scene::in_tree_order`).
+        // order: the world's own, handed on; a system whose order shows asks
+        // `scene::query_in_tree_order`.
         self.world.query::<Q>()
     }
 

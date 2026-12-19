@@ -21,7 +21,7 @@ pub use place::{
     Placement, appearance_written, overlay_under, placed_since, propagate_transforms,
     propagate_transforms_at, sync_globals,
 };
-pub use rank::{TreeRank, in_tree_order, tree_place, tree_rank};
+pub use rank::{TreeRank, query_in_tree_order, tree_rank};
 pub(crate) use unique::mark as mark_unique;
 pub use unique::{Owner, Unique, UniqueNames};
 

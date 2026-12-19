@@ -118,8 +118,7 @@ pub fn tree_rank(world: &World, root: Entity) -> Rc<TreeRank> {
 /// Where `entity` sits in the tree: its place among its siblings at each step
 /// down from the top, so sorting these sorts nodes in tree order. It stays
 /// put when a node elsewhere comes or goes.
-#[must_use]
-pub fn tree_place(world: &World, entity: Entity) -> Vec<u32> {
+fn tree_place(world: &World, entity: Entity) -> Vec<u32> {
     let mut place = Vec::new();
     let mut at = entity;
     while let Ok(parent) = world.get::<&Parent>(at).map(|parent| parent.0) {
@@ -135,15 +134,28 @@ pub fn tree_place(world: &World, entity: Entity) -> Vec<u32> {
     place
 }
 
-/// Put `found` in tree order by the node each of them names.
+/// The nodes holding `Q`, in tree order, each with what `pick` took of it;
+/// one it answers `None` for is left out.
 ///
 /// A query hands nodes out in the order the world stores them, which a node
 /// freed anywhere else moves. A system that does to them what order shows in
-/// (an event, a script call, a row in a shared table) sorts them first. Each
-/// is placed by its own line of parents, so a few nodes cost no walk of the
-/// tree.
-pub fn in_tree_order<T>(world: &World, found: &mut [T], node: impl Fn(&T) -> Entity) {
-    if found.len() > 1 {
-        found.sort_by_cached_key(|one| tree_place(world, node(one)));
+/// (an event, a script call, a row in a shared table) finds them here, so
+/// `pick` reads and writes its own node alone and the rest is done to what
+/// this returns. Each is placed by its own line of parents, so a few nodes
+/// cost no walk of the tree.
+pub fn query_in_tree_order<Q: hecs::Query, T>(
+    world: &World,
+    mut pick: impl FnMut(Entity, Q::Item<'_>) -> Option<T>,
+) -> Vec<(Entity, T)> {
+    let mut found = Vec::new();
+    // order: sorted below.
+    for (entity, held) in &mut world.query::<(Entity, Q)>() {
+        if let Some(picked) = pick(entity, held) {
+            found.push((entity, picked));
+        }
     }
+    if found.len() > 1 {
+        found.sort_by_cached_key(|(entity, _)| tree_place(world, *entity));
+    }
+    found
 }

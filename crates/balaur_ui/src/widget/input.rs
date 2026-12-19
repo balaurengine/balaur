@@ -1033,20 +1033,17 @@ fn settle_clicks<'a>(
         }
     }
     for (struck, group) in &ticked {
-        let mut others: Vec<Entity> = eng
-            .world()
-            .query::<(Entity, &Widget)>()
-            .iter()
-            .filter(|(entity, widget)| {
-                *entity != *struck
+        let others = balaur_core::scene::query_in_tree_order::<&Widget, _>(
+            &eng.world(),
+            |entity, widget| {
+                let unticks = entity != *struck
                     && flips(widget)
                     && widget.radio_group == *group
-                    && widget.checked
-            })
-            .map(|(entity, _)| entity)
-            .collect();
-        balaur_core::scene::in_tree_order(&eng.world(), &mut others, |entity| *entity);
-        for entity in others {
+                    && widget.checked;
+                unticks.then_some(())
+            },
+        );
+        for (entity, ()) in others {
             set_checked(eng, entity, false);
             changed.push((entity, VALUE_CHANGED_EVENT, Value::Bool(false)));
         }

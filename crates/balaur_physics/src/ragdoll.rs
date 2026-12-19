@@ -142,20 +142,18 @@ pub(crate) fn blend_system(eng: &Engine, _dt: f32) {
     let world = eng.world();
     // The bodies resolved while the query holds the rig, which ends before
     // transforms are written.
-    let mut rigs: Vec<(Entity, Entity, f32)> = world
-        .query::<(Entity, &Ragdoll)>()
-        .iter()
-        .filter(|(_, r)| r.blend() > 0.0 && !r.bodies.is_empty())
-        .filter_map(|(rig, ragdoll)| {
-            let Some(container) = scene::find_node(&world, rig, &ragdoll.bodies) else {
-                tracing::debug!(bodies = ragdoll.bodies, "ragdoll bodies name no node");
-                return None;
-            };
-            Some((rig, container, ragdoll.blend()))
-        })
-        .collect();
-    balaur_core::scene::in_tree_order(&world, &mut rigs, |rig| rig.0);
-    for (rig, container, blend) in rigs {
+    let rigs = scene::query_in_tree_order::<&Ragdoll, _>(&world, |rig, ragdoll| {
+        let armed = ragdoll.blend() > 0.0 && !ragdoll.bodies.is_empty();
+        if !armed {
+            return None;
+        }
+        let Some(container) = scene::find_node(&world, rig, &ragdoll.bodies) else {
+            tracing::debug!(bodies = ragdoll.bodies, "ragdoll bodies name no node");
+            return None;
+        };
+        Some((container, ragdoll.blend()))
+    });
+    for (rig, (container, blend)) in rigs {
         // Parents first, so a bone's parent pose is the one blended this frame.
         for bone in skeleton::bones_under(&world, rig) {
             let Ok(name) = world.get::<&scene::Name>(bone) else {

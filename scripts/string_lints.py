@@ -41,7 +41,7 @@ TOKEN = re.compile(
     r"//[^\n]*"
     r"|/\*.*?\*/"
     r'|(?<![\w])b?r(?P<hashes>#*)"(?P<raw>.*?)"(?P=hashes)'
-    r'|(?<![\w])b?"(?P<text>(?:[^"\\]|\\.)*)"'
+    r'|(?<![\w])[bc]?"(?P<text>(?:[^"\\]|\\.)*)"'
     r"|'(?:\\.[^'\n]*|[^\\'\n])'",
     re.S,
 )
@@ -110,7 +110,7 @@ def masked_tokens(text: str, rust: bool) -> tuple[str, list[tuple[int, int, str]
         out.append(re.sub(r"[^\n]", " ", m.group(0)))
         last = m.end()
         value = raw if raw is not None else m.group("text")
-        if value is not None and not m.group(0).startswith("b"):
+        if value is not None and not m.group(0).startswith(("b", "c")):
             strings.append((m.start(), m.end(), value))
     out.append(text[last:])
     return "".join(out), strings

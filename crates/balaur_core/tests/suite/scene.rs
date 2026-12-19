@@ -752,12 +752,20 @@ fn reparenting_under_a_skewed_parent_keeps_the_world_pose() {
 }
 
 #[test]
-fn in_tree_order_reads_a_parent_before_its_children_and_siblings_as_they_stand() {
+fn query_in_tree_order_reads_a_parent_before_its_children_and_siblings_as_they_stand() {
+    struct Mark(u32);
     let (engine, a, b, c) = tree();
     let d = scene::spawn_node(&mut engine.world_mut(), "D", engine.root());
-    let mut found = [d, c, a, b];
-    scene::in_tree_order(&engine.world(), &mut found, |node| *node);
-    assert_eq!(found, [a, b, c, d]);
+    for (at, node) in (0..).zip([d, c, a, b]) {
+        engine.world_mut().insert_one(node, Mark(at)).unwrap();
+    }
+    let world = engine.world();
+    let found = scene::query_in_tree_order::<&Mark, _>(&world, |_, mark| Some(mark.0));
+    assert_eq!(found, [(a, 2), (b, 3), (c, 1), (d, 0)]);
+
+    let picked =
+        scene::query_in_tree_order::<&Mark, _>(&world, |node, _| (node != b).then_some(()));
+    assert_eq!(picked, [(a, ()), (c, ()), (d, ())], "left out by the pick");
 }
 
 #[test]

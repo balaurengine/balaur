@@ -176,8 +176,8 @@ reg.add_replay_resource::<WidgetInputSnapshot>("ui");
 // State a component does not report — `body3d` reports its kind, not velocity.
 reg.add_digest_source("physics", |eng, out| { /* push labelled entries */ });
 
-// Nodes a query found, before doing to them what order shows in.
-scene::in_tree_order(&world, &mut found, |node| *node);
+// The nodes holding a component, for doing to them what order shows in.
+let found = scene::query_in_tree_order::<&Timer, _>(&world, |node, timer| timer.running.then_some(()));
 
 // Something a timeline should show. Free when nothing is recording.
 replay::event(eng, "net.request", format!("{method} {url}"), None);

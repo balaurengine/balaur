@@ -130,26 +130,20 @@ fn follow_system(eng: &Engine, _dt: f32) {
     }
     // Each follow read where it sits: the target resolved and the controller
     // built while the world is borrowed, so nothing of the component is copied.
-    let followers: Vec<(Entity, Entity, RigidBodyVelocity<Real>, FollowRef2d)> = {
+    // In the order their bodies wake in, and `follows` fills in.
+    let followers = {
         let world = eng.world();
-        let mut query = world.query::<(Entity, &Follow2d)>();
-        let mut found: Vec<_> = query
-            .iter()
-            .filter_map(|(entity, f)| {
-                let target = node_in(&world, entity, &f.target)?;
-                let wanted = RigidBodyVelocity {
-                    linvel: scalar::v2a(f.target_linear_velocity),
-                    angvel: f.target_angular_velocity,
-                };
-                Some((entity, target, wanted, controller_of(f)))
-            })
-            .collect();
-        // The order their bodies wake in, and `follows` fills in.
-        balaur_core::scene::in_tree_order(&world, &mut found, |follower| follower.0);
-        found
+        balaur_core::scene::query_in_tree_order::<&Follow2d, _>(&world, |entity, f| {
+            let target = node_in(&world, entity, &f.target)?;
+            let wanted = RigidBodyVelocity {
+                linvel: scalar::v2a(f.target_linear_velocity),
+                angvel: f.target_angular_velocity,
+            };
+            Some((target, wanted, controller_of(f)))
+        })
     };
     let dt: Real = fixed_dt();
-    for (entity, target, wanted, fresh) in followers {
+    for (entity, (target, wanted, fresh)) in followers {
         let Ok(goal) = super::node_pose_2d(eng, target) else {
             continue;
         };

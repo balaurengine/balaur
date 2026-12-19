@@ -89,34 +89,33 @@ pub(crate) struct TimerState {
 /// that ran out, in tree order: a one-shot stops, any other counts the next
 /// wait on from where this one ended.
 pub(crate) fn step_system(eng: &Engine, dt: f32) {
-    let mut fired = Vec::new();
     let mut counting = false;
-    {
+    let fired = {
         let paused = crate::process::pause(eng);
         let hosted = eng.debug_scope();
         let world = eng.world();
-        for (entity, timer) in &mut world.query::<(Entity, &mut Timer)>() {
+        crate::scene::query_in_tree_order::<&mut Timer, _>(&world, |entity, timer| {
             if !timer.running || !crate::process::ticks(&world, entity, paused) {
-                continue;
+                return None;
             }
             timer.left -= dt;
-            if timer.left <= 0.0 {
-                fired.push(entity);
-                if timer.one_shot {
-                    timer.running = false;
-                    timer.left = 0.0;
-                    continue;
-                }
+            let ran_out = timer.left <= 0.0;
+            if ran_out && timer.one_shot {
+                timer.running = false;
+                timer.left = 0.0;
+                return Some(());
+            }
+            if ran_out {
                 timer.left += timer.wait_seconds();
             }
             counting = counting || crate::rest::counts(&world, entity, hosted);
-        }
-        crate::scene::in_tree_order(&world, &mut fired, |entity| *entity);
-    }
+            ran_out.then_some(())
+        })
+    };
     if let Some(state) = eng.try_resource::<TimerState>() {
         state.borrow_mut().counting = counting;
     }
-    for entity in fired {
+    for (entity, ()) in fired {
         crate::events::announce(eng, entity, TIMEOUT, Value::Nil);
     }
 }

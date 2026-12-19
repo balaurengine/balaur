@@ -536,27 +536,22 @@ pub(crate) fn modify_system(eng: &Engine, dt: f32) {
         return;
     }
     let paused = balaur_core::process::pause(eng);
+    // Two modifiers on one bone have to land the same way twice: the 2D ones,
+    // then the 3D, each in tree order.
     let mut work: Vec<(Entity, Arc<Params>, bool)> = {
         let world = eng.world();
-        let mut work: Vec<(Vec<u32>, Entity, Arc<Params>, bool)> = world
-            .query::<(Entity, &Params2d)>()
-            .iter()
-            .map(|(e, m)| (e, Arc::clone(&m.0), false))
-            .chain(
-                world
-                    .query::<(Entity, &Params3d)>()
-                    .iter()
-                    .map(|(e, m)| (e, Arc::clone(&m.0), true)),
-            )
-            .filter(|(_, m, _)| m.enabled && !(m.kind.wants_target() && m.target.is_empty()))
-            .filter(|(e, _, _)| balaur_core::process::ticks(&world, *e, paused))
-            .map(|(e, m, dim3)| (balaur_core::scene::tree_place(&world, e), e, m, dim3))
-            .collect();
-        // Two modifiers on one bone have to land the same way twice, and the
-        // scene's reading order does not move when another node is added.
-        work.sort_by(|a, b| (a.3, &a.0).cmp(&(b.3, &b.0)));
-        work.into_iter()
-            .map(|(_, e, m, dim3)| (e, m, dim3))
+        let running = |entity, m: &Arc<Params>| {
+            let runs = m.enabled
+                && !(m.kind.wants_target() && m.target.is_empty())
+                && balaur_core::process::ticks(&world, entity, paused);
+            runs.then(|| Arc::clone(m))
+        };
+        let flat =
+            scene::query_in_tree_order::<&Params2d, _>(&world, |entity, m| running(entity, &m.0));
+        let deep =
+            scene::query_in_tree_order::<&Params3d, _>(&world, |entity, m| running(entity, &m.0));
+        let flat = flat.into_iter().map(|(entity, m)| (entity, m, false));
+        flat.chain(deep.into_iter().map(|(entity, m)| (entity, m, true)))
             .collect()
     };
     let steps = fixed_steps(eng, dt, &work);
