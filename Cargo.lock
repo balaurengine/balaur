@@ -1378,6 +1378,7 @@ dependencies = [
  "balaur_script",
  "balaur_text",
  "balaur_ui",
+ "block2 0.6.2",
  "bytemuck",
  "egui",
  "flate2",

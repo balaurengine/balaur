@@ -463,6 +463,7 @@ pub fn run_windowed(app: App, title: &str) -> anyhow::Result<()> {
 #[cfg(target_os = "ios")]
 pub fn run_windowed(app: App, title: &str) -> anyhow::Result<()> {
     let title = title.to_owned();
+    crate::launch_ground::cover_launch();
     kiss3d::window::run_ios(async move {
         // Boxed: the loop's future is too large to keep on the stack.
         if let Err(err) = Box::pin(run_windowed_async(app, &title, None)).await {
@@ -606,7 +607,7 @@ impl Running {
             crate::hidden_tab::announce_ready();
         }
         boot_cost::note_drawn(f.frame);
-        crate::launch_ground::lift(f.frame);
+        crate::launch_ground::lift(window);
         f.shoot(app, window);
         if app.engine.quit_requested() {
             return false;
