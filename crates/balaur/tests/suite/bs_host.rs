@@ -265,6 +265,73 @@ fn a_script_detached_in_a_frame_is_not_called_later_in_it() {
     );
 }
 
+// The host keeps which scripts declare `update` and `fixed_update`, so a
+// frame asks only those. `Idle` declares neither until its file changes;
+// `Late` declares both and arrives after frames have run.
+const IDLE: &str = "pub class Idle { node: Node, frames: int }
+impl Idle {
+    pub fn bring() {
+        self.node.get_node(\"Other\").attach_script(\"scripts/late.bs\", nil);
+    }
+    pub fn send_off() {
+        self.node.get_node(\"Other\").detach_script();
+    }
+}
+";
+
+const LATE: &str = "pub class Late { node: Node, frames: int, steps: int }
+impl Late {
+    pub fn update(dt: float) {
+        self.frames += 1;
+    }
+    pub fn fixed_update(dt: float) {
+        self.steps += 1;
+    }
+}
+";
+
+#[test]
+fn a_script_that_comes_goes_or_changes_is_ticked_from_then_on() {
+    use balaur_script::{ScriptHost as _, Value::Int};
+    let dir = one_script("Idle", IDLE);
+    std::fs::write(dir.path().join("scripts/late.bs"), LATE).unwrap();
+    let scene = dir.path().join("main.toml");
+    let nodes = std::fs::read_to_string(&scene).unwrap();
+    std::fs::write(
+        &scene,
+        format!("{nodes}\n[[nodes]]\nid = \"other\"\nname = \"Other\"\nparent = \"idle\"\n"),
+    )
+    .unwrap();
+    let mut app = booted(dir.path());
+    // Frames with nothing to tick, which is what the host then keeps.
+    ticked(&mut app, 2);
+    let host = balaur::script_bs::BsHost::of(&app.engine).unwrap();
+
+    host.call_all("bring");
+    ticked(&mut app, 3);
+    assert_eq!(field(&app, "Idle/Other", "frames"), Some(Int(3)));
+    let steps = field(&app, "Idle/Other", "steps");
+    assert!(
+        matches!(steps, Some(Int(2..=4))),
+        "a step a frame: {steps:?}"
+    );
+
+    let ticking = IDLE.replace(
+        "pub fn bring()",
+        "pub fn update(dt: float) {\n        self.frames += 1;\n    }\n    pub fn bring()",
+    );
+    std::fs::write(dir.path().join("scripts/idle.bs"), ticking).unwrap();
+    host.reload(&["scripts/idle.bs"]).unwrap();
+    ticked(&mut app, 2);
+    assert_eq!(field(&app, "Idle", "frames"), Some(Int(2)));
+    assert_eq!(field(&app, "Idle/Other", "frames"), Some(Int(5)));
+
+    host.call_all("send_off");
+    ticked(&mut app, 2);
+    assert_eq!(field(&app, "Idle/Other", "frames"), None);
+    assert_eq!(field(&app, "Idle", "frames"), Some(Int(4)));
+}
+
 #[test]
 fn a_profiler_rebuilds_the_scripts_with_counters_and_without() {
     use balaur_script::ScriptHost as _;

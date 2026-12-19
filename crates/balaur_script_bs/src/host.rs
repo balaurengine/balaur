@@ -24,6 +24,7 @@ mod engine_facing;
 mod exports;
 mod holds;
 mod links;
+mod passes;
 mod passing;
 mod profile;
 mod scenes;
@@ -208,6 +209,8 @@ struct Inner {
     /// The instance beside it, made with the first file that needs it.
     aside: RefCell<Option<Rc<Home>>>,
     instances: RefCell<Vec<Rc<Instance>>>,
+    /// The instances `update` and `fixed_update` are called on.
+    tickers: RefCell<passes::Tickers>,
     /// The same instances by node: a call to one node finds its script at once.
     by_node: RefCell<std::collections::HashMap<u64, Rc<Instance>>>,
     /// The fields a scene set to a node's path that hold its script.
@@ -373,6 +376,7 @@ impl BsHost {
                 aside: RefCell::default(),
                 instances: RefCell::default(),
                 by_node: RefCell::default(),
+                tickers: RefCell::default(),
                 links: RefCell::default(),
                 bound_scenes: RefCell::default(),
                 reload_owed: RefCell::default(),
@@ -871,6 +875,7 @@ impl BsHost {
         }
         let f = self.load(&key)?;
         self.inner.files.borrow_mut().insert(key, f.clone());
+        self.forget_tickers();
         Ok(f)
     }
 
@@ -878,15 +883,6 @@ impl BsHost {
         let inst = self.inner.by_node.borrow().get(&node.0).map(Rc::clone)?;
         let file = self.inner.files.borrow().get(&inst.path).map(Rc::clone)?;
         Some((file, inst))
-    }
-
-    // `method` on every instance nothing holds.
-    fn each(&self, method: &str, args: &[Value], sync_only: bool) {
-        let holds = self.holds();
-        // copy: handles; the scripts called may add instances.
-        let mut all: Vec<Rc<Instance>> = self.inner.instances.borrow().clone();
-        all.retain(|inst| self.ticks(inst.node, holds) && !self.stopped_in(&inst.path));
-        self.each_of(&all, method, args, sync_only);
     }
 
     // `method` on every instance but those a stop or a paused replay holds.

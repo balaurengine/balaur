@@ -247,6 +247,19 @@ macro_rules! functions {
             changed
         }
 
+        /// Whether a step would move, report or forget nothing: no body,
+        /// collider, joint or soft body in the world, no collider removed
+        /// since the last step, and nobody asleep whose waking is owed. A game
+        /// of screens has a physics world and nothing in it.
+        fn nothing_to_step(state: &$State) -> bool {
+            state.world.bodies.len() == 0
+                && state.world.colliders.len() == 0
+                && state.joints.is_empty()
+                && state.soft_bodies.is_empty()
+                && state.gone.is_empty()
+                && state.asleep.is_empty()
+        }
+
         /// Whether the step left anything moving: a dynamic body awake, a
         /// kinematic one in motion, or a soft body or a torn piece not asleep.
         fn moving(state: &$State) -> bool {

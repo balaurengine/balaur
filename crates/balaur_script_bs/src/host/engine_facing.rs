@@ -132,6 +132,7 @@ impl ScriptHost<Engine> for BsHost {
         });
         self.inner.by_node.borrow_mut().insert(node.0, made.clone());
         self.inner.instances.borrow_mut().push(made);
+        self.forget_tickers();
         if self.inner.holds.get() > 0 {
             self.inner.held.borrow_mut().push(node.0);
         } else {
@@ -195,6 +196,7 @@ impl ScriptHost<Engine> for BsHost {
             .instances
             .borrow_mut()
             .retain(|i| i.node != node.0);
+        self.forget_tickers();
         self.inner.by_node.borrow_mut().remove(&node.0);
         inst.gone.set(true);
         if let Some(obj) = inst.obj.borrow_mut().take() {
@@ -208,11 +210,14 @@ impl ScriptHost<Engine> for BsHost {
         if self.has_tasks() {
             self.run_tasks();
         }
-        self.each("update", &[Value::Num(f64::from(dt))], true);
+        self.each_frame(balaur_core::hooks::UPDATE, &[Value::Num(f64::from(dt))]);
     }
 
     fn fixed_update(&self, dt: f32) {
-        self.each("fixed_update", &[Value::Num(f64::from(dt))], true);
+        self.each_frame(
+            balaur_core::hooks::FIXED_UPDATE,
+            &[Value::Num(f64::from(dt))],
+        );
     }
 
     fn save_state(&self) -> Vec<(NodeId, Value)> {

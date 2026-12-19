@@ -541,6 +541,8 @@ impl BsHost {
             };
             files.insert(key, Rc::new(file));
         }
+        drop(files);
+        self.forget_tickers();
         Ok(true)
     }
 

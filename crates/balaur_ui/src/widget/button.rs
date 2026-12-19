@@ -156,9 +156,13 @@ fn tail_of(
     widget: &Widget,
     (font, px): (&egui::FontId, f32),
 ) -> (Option<std::sync::Arc<egui::Galley>>, Option<Chip>, bool) {
-    let icons = crate::widget::icons::Icons::of(at.eng, look);
-    if let Some(chip) = chip_of(&Brush::of(ui), &icons, &at.theme, look, widget) {
-        return (None, Some(chip), true);
+    // Asked only of a button that wears a chip: most wear none, and the
+    // icon font is looked up for each that is asked.
+    if !widget.trailing_role.is_empty() {
+        let icons = crate::widget::icons::Icons::of(at.eng, look);
+        if let Some(chip) = chip_of(&Brush::of(ui), &icons, &at.theme, look, widget) {
+            return (None, Some(chip), true);
+        }
     }
     if let Some(glyph) = tail_glyph(ui, at, look, widget, px) {
         return (Some(glyph), None, true);

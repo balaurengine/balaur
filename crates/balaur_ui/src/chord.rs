@@ -7,6 +7,11 @@
 /// a modifier nor a key answers `None`, so a typo is a shortcut that never
 /// fires rather than a key nobody asked for.
 pub(crate) fn chord(text: &str) -> Option<(egui::Modifiers, egui::Key)> {
+    // Most widgets say no shortcut, and every pass asks each of them: an
+    // empty one is not looked up among the keys.
+    if text.is_empty() {
+        return None;
+    }
     let parts = balaur_input::chord_parts(text).ok()?;
     let mut modifiers = egui::Modifiers::NONE;
     for (held, modifier) in [

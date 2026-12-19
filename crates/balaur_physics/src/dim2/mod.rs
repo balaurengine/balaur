@@ -182,6 +182,10 @@ fn step_system(eng: &Engine, _dt: f32) {
         if state.paused {
             return;
         }
+        if nothing_to_step(state) {
+            state.awake = false;
+            return;
+        }
 
         // Feed the kinematic bodies their targets before the step reads them.
         {

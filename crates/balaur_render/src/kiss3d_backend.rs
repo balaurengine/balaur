@@ -433,6 +433,13 @@ fn report_render_cost(app: &App, window: &Window) {
     };
     balaur_core::timings::note_wall(&app.engine, timings.frame_wall);
     balaur_core::timings::record(&app.engine, "render cpu", timings.total);
+    // The parts of it that wait on the GPU and the display, and the UI's own:
+    // a phone whose render call takes 45 ms spent them painting or waiting,
+    // and only these say which.
+    balaur_core::timings::record(&app.engine, "render/acquire", timings.cpu_acquire);
+    balaur_core::timings::record(&app.engine, "render/ui", timings.cpu_ui);
+    balaur_core::timings::record(&app.engine, "render/submit", timings.cpu_submit);
+    balaur_core::timings::record(&app.engine, "render/present", timings.cpu_present);
     if let Some(gpu) = timings.gpu_total() {
         balaur_core::timings::record(&app.engine, "render gpu", gpu);
     }

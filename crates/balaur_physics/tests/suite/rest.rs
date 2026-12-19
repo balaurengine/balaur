@@ -96,6 +96,48 @@ fn a_falling_2d_body_is_pending_until_it_lands_and_falls_asleep() {
     assert!(state.world.bodies[state.bodies[&ball]].is_sleeping());
 }
 
+/// Whether the last tick ran rapier's step in either world.
+fn stepped(app: &App) -> bool {
+    let timings = app.engine.resource::<balaur_core::timings::Timings>();
+    let timings = timings.borrow();
+    let mut spans = timings.spans.iter();
+    spans.any(|(name, _)| name == "physics3d/step" || name == "physics2d/step")
+}
+
+#[test]
+fn a_world_with_nothing_in_it_takes_no_step() {
+    let mut app = app();
+    app.tick(fixed_dt());
+    assert!(!stepped(&app), "nothing to step");
+    assert!(!pends(&app));
+
+    let ball = node_with(
+        &app,
+        "Ball",
+        0.0,
+        &[("body3d", DYNAMIC), ("collider3d", BALL_3D)],
+    );
+    app.tick(fixed_dt());
+    assert!(stepped(&app), "a body arrived");
+    assert!(pends(&app), "and it is falling");
+    let fell = app
+        .engine
+        .world()
+        .get::<&Transform>(ball)
+        .unwrap()
+        .position
+        .y;
+    assert!(fell < 0.0, "it fell: {fell}");
+
+    scene::free_node(&app.engine, ball);
+    // The step after a collider goes tells what touched it; then none.
+    for _ in 0..3 {
+        app.tick(fixed_dt());
+    }
+    assert!(!stepped(&app), "the world is empty again");
+    assert!(!pends(&app));
+}
+
 #[test]
 fn a_world_of_static_colliders_is_at_rest() {
     let mut app = app();
