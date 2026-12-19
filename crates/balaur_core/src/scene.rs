@@ -75,7 +75,9 @@ fn shape_changed() {
 ///
 /// A list kept in tree order reads it to know when to sort again. The order
 /// is the tree's and the number only says when to read it, so like `SHAPE`
-/// it is outside the digest.
+/// it is outside the digest, and a second engine in the same process only
+/// makes it move more often, which costs a look at the list and never a
+/// wrong order.
 static ORDER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// What the order of the nodes in the tree is at now. While the number

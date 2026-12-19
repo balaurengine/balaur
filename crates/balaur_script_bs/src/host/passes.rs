@@ -23,8 +23,6 @@ impl BsHost {
     // The frame hook `method`, `update` or `fixed_update`, on every instance
     // that declares it and nothing holds.
     pub(super) fn each_frame(&self, method: &str, args: &[Value]) {
-        // A node moved since the lists were kept puts them out of order.
-        self.settle_order();
         let declared = self.tickers(method);
         if !declared.is_empty() {
             // copy: handles; the scripts called may add instances.
@@ -43,19 +41,22 @@ impl BsHost {
     // engine calls: `pub`, and not async (`each_of`). Read from every instance
     // once, then kept until `forget_tickers`.
     fn tickers(&self, method: &str) -> Rc<[Rc<Instance>]> {
+        // A node moved since the lists were kept puts them out of order.
+        self.settle_order();
         let hook = usize::from(method == balaur_core::hooks::FIXED_UPDATE);
         if let Some(kept) = &self.inner.tickers.borrow().0[hook] {
             return Rc::clone(kept);
         }
         let found: Rc<[Rc<Instance>]> = {
             let files = self.inner.files.borrow();
-            let declares = |inst: &Rc<Instance>| {
+            let declares = |inst: &&Rc<Instance>| {
                 files
                     .get(&inst.path)
                     .and_then(|file| file.method(method))
                     .is_some_and(|found| !found.is_async)
             };
-            self.instances().into_iter().filter(declares).collect()
+            // copy: a handle to each that declares it, kept for the frames after.
+            self.read_instances(|all| all.iter().filter(declares).cloned().collect())
         };
         self.inner.tickers.borrow_mut().0[hook] = Some(Rc::clone(&found));
         found

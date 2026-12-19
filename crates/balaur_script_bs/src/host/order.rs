@@ -11,8 +11,8 @@ use std::rc::Rc;
 ///
 /// The list is private so that nothing walks it in the order scripts were
 /// attached, which two runs of one scene need not share: a restore, a reload
-/// and a node spawned late each attach in another. [`BsHost::instances`] is
-/// the one way to read it, and it sorts first when something moved.
+/// and a node spawned late each attach in another. [`BsHost::read_instances`]
+/// is the one way to read it, and it sorts first when something moved.
 #[derive(Default)]
 pub(super) struct Roster {
     list: RefCell<Vec<Rc<Instance>>>,
@@ -41,19 +41,27 @@ impl BsHost {
     /// Every instance in pass order: handles, so the scripts a pass calls may
     /// attach and free others while it runs.
     pub(super) fn instances(&self) -> Vec<Rc<Instance>> {
-        self.settle_order();
         // copy: handles, as the doc says.
-        self.inner.instances.list.borrow().clone()
+        self.read_instances(<[_]>::to_vec)
+    }
+
+    /// What `read` makes of every instance in pass order. It borrows the
+    /// list, so it calls no script: one that attached another would find the
+    /// list held.
+    pub(super) fn read_instances<R>(&self, read: impl FnOnce(&[Rc<Instance>]) -> R) -> R {
+        self.settle_order();
+        read(&self.inner.instances.list.borrow())
     }
 
     /// Put the instances in pass order, when a script was attached or a node
-    /// took another place since the last ask: a pass that reads a kept list
-    /// asks first. Sorted by the tree's kept ranking; an instance whose node
-    /// is outside the tree comes last, in the order it was attached.
+    /// took another place since the last ask: a reader of a list kept from
+    /// this one asks first. Sorted by the tree's kept ranking; an instance
+    /// whose node is outside the tree comes last, in the order it was
+    /// attached.
     pub(super) fn settle_order(&self) {
         let roster = &self.inner.instances;
         let now = scene::order_revision();
-        if roster.sorted.replace(Some(now)) == Some(now) {
+        if roster.sorted.replace(Some(now)) == Some(now) || roster.len() < 2 {
             return;
         }
         let engine = &self.inner.engine;

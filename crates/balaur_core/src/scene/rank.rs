@@ -1,7 +1,7 @@
 //! The tree in order, kept until its shape moves: what a per-frame pass
 //! sorts the few nodes it wants by, instead of walking every node.
 
-use std::cell::{OnceCell, RefCell};
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use hecs::{Entity, World};
@@ -18,11 +18,9 @@ use crate::collections::DetHashMap;
 /// Built once and kept until [`shape_revision`] moves.
 pub struct TreeRank {
     order: Vec<Entity>,
-    /// How far under the root each of `order` is.
-    depth: Vec<u32>,
     rank: DetHashMap<Entity, u32>,
-    /// Each node's place when it comes after its children, built when asked.
-    after: OnceCell<DetHashMap<Entity, u32>>,
+    /// Each of `order`'s place when a node comes after its children.
+    after: Vec<u32>,
 }
 
 impl TreeRank {
@@ -37,29 +35,8 @@ impl TreeRank {
     /// `None` for one not under the root.
     #[must_use]
     pub fn children_first(&self, entity: Entity) -> Option<u32> {
-        self.after
-            .get_or_init(|| {
-                let mut after = DetHashMap::default();
-                // The nodes whose children are still being read, each with
-                // its depth: one is done once a node no deeper comes up.
-                let mut open: Vec<(Entity, u32)> = Vec::new();
-                let done = |after: &mut DetHashMap<Entity, u32>, entity| {
-                    let next = u32::try_from(after.len()).unwrap_or(u32::MAX);
-                    after.insert(entity, next);
-                };
-                for (&entity, &depth) in self.order.iter().zip(&self.depth) {
-                    while let Some((above, _)) = open.pop_if(|(_, at)| *at >= depth) {
-                        done(&mut after, above);
-                    }
-                    open.push((entity, depth));
-                }
-                while let Some((above, _)) = open.pop() {
-                    done(&mut after, above);
-                }
-                after
-            })
-            .get(&entity)
-            .copied()
+        let at = usize::try_from(self.of(entity)?).ok()?;
+        self.after.get(at).copied()
     }
 
     /// Every node under the root, the root first, in tree order. A node freed
@@ -79,6 +56,12 @@ impl TreeRank {
         ranked.sort_unstable_by_key(|(rank, _)| *rank);
         ranked.into_iter().map(|(_, entity)| entity).collect()
     }
+}
+
+/// A node to read, or the place in the order of one whose children are read.
+enum Step {
+    Enter(Entity),
+    Leave(usize),
 }
 
 /// Which world, root and tree shape a ranking was built for.
@@ -103,13 +86,23 @@ pub fn tree_rank(world: &World, root: Entity) -> Rc<TreeRank> {
     }) {
         return kept;
     }
-    let (mut order, mut depth) = (Vec::new(), Vec::new());
-    let mut stack = vec![(root, 0)];
-    while let Some((entity, under)) = stack.pop() {
-        order.push(entity);
-        depth.push(under);
-        if let Ok(children) = world.get::<&Children>(entity) {
-            stack.extend(children.0.iter().rev().map(|&child| (child, under + 1)));
+    let (mut order, mut after) = (Vec::new(), Vec::new());
+    let mut left = 0;
+    let mut stack = vec![Step::Enter(root)];
+    while let Some(step) = stack.pop() {
+        match step {
+            Step::Enter(entity) => {
+                stack.push(Step::Leave(order.len()));
+                order.push(entity);
+                after.push(0);
+                if let Ok(children) = world.get::<&Children>(entity) {
+                    stack.extend(children.0.iter().rev().copied().map(Step::Enter));
+                }
+            }
+            Step::Leave(at) => {
+                after[at] = left;
+                left += 1;
+            }
         }
     }
     let rank = order
@@ -117,12 +110,7 @@ pub fn tree_rank(world: &World, root: Entity) -> Rc<TreeRank> {
         .enumerate()
         .map(|(at, &entity)| (entity, u32::try_from(at).unwrap_or(u32::MAX)))
         .collect();
-    let built = Rc::new(TreeRank {
-        order,
-        depth,
-        rank,
-        after: OnceCell::new(),
-    });
+    let built = Rc::new(TreeRank { order, rank, after });
     RANKED.with(|ranked| *ranked.borrow_mut() = Some((key, built.clone())));
     built
 }
