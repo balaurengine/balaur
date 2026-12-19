@@ -1743,6 +1743,12 @@ Engine-side:
   anywhere else moves, a `local` one included. A system that does to them
   what order shows in (a timer's `timeout`, a menu shut, a row in a table a
   snapshot keeps) takes them in tree order, `scene::in_tree_order`.
+- A script pass (`update`, `fixed_update`, a hook told to every script) calls
+  a node's children before it and siblings as the tree has them, the order
+  `init` runs in. The order scripts were attached in is not it: a restore, a
+  reload and a node spawned late each attach in another. The host keeps its
+  instances sorted (`host/order.rs`) and sorts again only once a script was
+  attached or `scene::order_revision` moved.
 - Rendering and audio are pure observers; a headless run computes what a
   windowed run computes.
 - Transcendentals use `libm`, glam's included (`glamx/libm`,

@@ -1,0 +1,144 @@
+//! The order a pass calls scripts in: a node's children before it and
+//! siblings as the tree has them, however each script came to be attached.
+
+#![cfg(any(feature = "bs", feature = "bs-jit"))]
+
+use super::bs::{booted, field, ticked};
+use balaur::App;
+use balaur_core::hecs::Entity;
+use balaur_core::scene;
+
+const CLOCK: &str = "pub class Clock { node: Node, count: int }
+impl Clock {
+    pub fn next() -> int {
+        self.count += 1;
+        self.count
+    }
+}
+";
+
+/// Each pass, a mark takes the next number off the clock on the scene's root.
+const MARK: &str = "pub class Mark { node: Node, at: int }
+impl Mark {
+    pub fn update(dt: float) {
+        self.at = self.node.get_node(\"/Stage\").call(\"next\").as_int();
+    }
+}
+";
+
+const SCENE: &str = "[[nodes]]
+id = \"stage\"
+name = \"Stage\"
+script = { source = \"scripts/clock.bs\" }
+
+[[nodes]]
+id = \"a\"
+name = \"A\"
+parent = \"stage\"
+script = { source = \"scripts/mark.bs\" }
+
+[[nodes]]
+id = \"b\"
+name = \"B\"
+parent = \"a\"
+script = { source = \"scripts/mark.bs\" }
+
+[[nodes]]
+id = \"c\"
+name = \"C\"
+parent = \"stage\"
+script = { source = \"scripts/mark.bs\" }
+";
+
+fn stage() -> (tempfile::TempDir, App) {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(dir.path().join("scripts")).unwrap();
+    std::fs::write(
+        dir.path().join("project.toml"),
+        "[application]\nname = \"fixture\"\nmain_scene = \"main.toml\"\n",
+    )
+    .unwrap();
+    std::fs::write(dir.path().join("main.toml"), SCENE).unwrap();
+    std::fs::write(dir.path().join("scripts/clock.bs"), CLOCK).unwrap();
+    std::fs::write(dir.path().join("scripts/mark.bs"), MARK).unwrap();
+    let app = booted(dir.path());
+    (dir, app)
+}
+
+fn node(app: &App, path: &str) -> Entity {
+    scene::find_node(&app.engine.world(), app.engine.root(), path).unwrap()
+}
+
+/// The marks at `paths` by name, in the order one more pass calls them.
+fn called(app: &mut App, paths: &[&'static str]) -> Vec<&'static str> {
+    ticked(app, 1);
+    let mut marks: Vec<(i64, &str)> = paths
+        .iter()
+        .map(|path| match field(app, path, "at") {
+            Some(balaur_script::Value::Int(at)) => (at, path.rsplit('/').next().unwrap()),
+            other => panic!("{path} has no turn: {other:?}"),
+        })
+        .collect();
+    marks.sort_unstable();
+    marks.into_iter().map(|(_, name)| name).collect()
+}
+
+#[test]
+fn a_pass_calls_a_nodes_children_before_it_and_siblings_in_order() {
+    let (_dir, mut app) = stage();
+    let marks = ["Stage/A", "Stage/A/B", "Stage/C"];
+    assert_eq!(called(&mut app, &marks), ["B", "A", "C"]);
+}
+
+#[test]
+fn a_script_attached_late_is_called_where_its_node_stands() {
+    let (_dir, mut app) = stage();
+    let a = node(&app, "Stage/A");
+    let late = scene::spawn_node(&mut app.engine.world_mut(), "D", a);
+    let host = app.engine.script_host().unwrap();
+    host.attach(balaur_core::node_id_of(late), "scripts/mark.bs")
+        .unwrap();
+    let marks = ["Stage/A", "Stage/A/B", "Stage/C", "Stage/A/D"];
+    assert_eq!(called(&mut app, &marks), ["B", "D", "A", "C"]);
+}
+
+#[test]
+fn a_node_moved_is_called_from_its_new_place() {
+    let (_dir, mut app) = stage();
+    let (stage, b, c) = (
+        node(&app, "Stage"),
+        node(&app, "Stage/A/B"),
+        node(&app, "Stage/C"),
+    );
+    assert_eq!(
+        called(&mut app, &["Stage/A", "Stage/A/B", "Stage/C"]),
+        ["B", "A", "C"]
+    );
+
+    scene::move_child_to(&app.engine.world(), stage, c, 0);
+    assert_eq!(
+        called(&mut app, &["Stage/A", "Stage/A/B", "Stage/C"]),
+        ["C", "B", "A"],
+        "moved among its siblings"
+    );
+
+    scene::reparent(&mut app.engine.world_mut(), b, c).unwrap();
+    assert_eq!(
+        called(&mut app, &["Stage/A", "Stage/C/B", "Stage/C"]),
+        ["B", "C", "A"],
+        "given another parent"
+    );
+}
+
+#[test]
+fn a_script_freed_leaves_the_rest_in_their_order() {
+    let (_dir, mut app) = stage();
+    let a = node(&app, "Stage/A");
+    let late = scene::spawn_node(&mut app.engine.world_mut(), "D", a);
+    let host = app.engine.script_host().unwrap();
+    host.attach(balaur_core::node_id_of(late), "scripts/mark.bs")
+        .unwrap();
+    scene::free_node(&app.engine, node(&app, "Stage/A/B"));
+    let marks = ["Stage/A", "Stage/C", "Stage/A/D"];
+    assert_eq!(called(&mut app, &marks), ["D", "A", "C"]);
+}

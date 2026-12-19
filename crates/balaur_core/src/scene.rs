@@ -70,6 +70,26 @@ fn shape_changed() {
     SHAPE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// Bumped whenever a node takes another place in the tree: one given another
+/// parent, or moved among its siblings.
+///
+/// A list kept in tree order reads it to know when to sort again. The order
+/// is the tree's and the number only says when to read it, so like `SHAPE`
+/// it is outside the digest.
+static ORDER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// What the order of the nodes in the tree is at now. While the number
+/// holds, the nodes in the tree stand in the same order relative to each
+/// other, however many were added or freed around them.
+#[must_use]
+pub fn order_revision() -> u64 {
+    ORDER.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+fn order_changed() {
+    ORDER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// Bumped whenever a node's world visibility, tint or overlay changes, so a
 /// layer that caches what it drew knows when the tree hid, showed or faded
 /// something.
@@ -663,6 +683,7 @@ pub fn move_child_to(world: &World, parent: Entity, entity: Entity, index: usize
     {
         return;
     }
+    order_changed();
     // Among siblings sharing its name, the earliest may now be another; a
     // unique name stays on its one holder wherever it moves.
     if let Ok(name) = world.get::<&Name>(entity)
@@ -804,6 +825,7 @@ pub fn reparent(world: &mut World, entity: Entity, new_parent: Entity) -> anyhow
         .insert(entity, (Parent(new_parent), local))
         .map_err(|_| anyhow::anyhow!("node is dead"))?;
     attach(world, new_parent, &name, entity);
+    order_changed();
     Ok(())
 }
 

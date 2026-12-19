@@ -132,7 +132,7 @@ impl ScriptHost<Engine> for BsHost {
             gone: Cell::new(false),
         });
         self.inner.by_node.borrow_mut().insert(node.0, made.clone());
-        self.inner.instances.borrow_mut().push(made);
+        self.inner.instances.push(made);
         self.forget_tickers();
         if self.inner.holds.get() > 0 {
             self.inner.held.borrow_mut().push(node.0);
@@ -193,10 +193,7 @@ impl ScriptHost<Engine> for BsHost {
         }
         self.cancel(node.0);
         self.release(node.0);
-        self.inner
-            .instances
-            .borrow_mut()
-            .retain(|i| i.node != node.0);
+        self.inner.instances.remove(node.0);
         self.forget_tickers();
         self.inner.by_node.borrow_mut().remove(&node.0);
         inst.gone.set(true);
@@ -221,10 +218,8 @@ impl ScriptHost<Engine> for BsHost {
     }
 
     fn save_state(&self) -> Vec<(NodeId, Value)> {
-        // copy: handles, so no borrow is held while fields are read.
-        let all: Vec<Rc<Instance>> = self.inner.instances.borrow().clone();
         let mut out = vec![];
-        for inst in all {
+        for inst in self.instances() {
             let Some(file) = self.inner.files.borrow().get(&inst.path).map(Rc::clone) else {
                 continue;
             };
@@ -405,7 +400,7 @@ impl ScriptHost<Engine> for BsHost {
     }
 
     fn instance_count(&self) -> usize {
-        self.inner.instances.borrow().len()
+        self.inner.instances.len()
     }
 
     fn set_breakpoints(&self, path: &str, lines: &[usize]) -> Result<Vec<usize>> {

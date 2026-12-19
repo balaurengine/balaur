@@ -384,6 +384,8 @@ stateDiagram-v2
 | `held` | In `instances`, and a pause, a `process` mode, a debugger stop or a paused replay holds it. A stop holds its debug scope and every instance of the file it stopped in, so an editor around the game runs on. `update`, `fixed_update` and `call_all` pass it by. `call_on` reaches it, and `announce` does under a pause or a mode. |
 | `gone` | Out of `instances`, `gone` set, its object dropped. A pass begun before still holds it and calls nothing. |
 
+A pass (`update`, `fixed_update`, a hook told to every script) calls a node's children before it and siblings as the tree has them, as `init` runs; a script attached late or a node moved takes its place in the next pass.
+
 `held` and `running` are not stored: each pass asks. While a method runs, the object is out of the instance (`obj` is none) and a call back in runs on a second holder (`lent`). That is a moment within `running`, not a state of its own.
 
 | From | Trigger | To | What it does |

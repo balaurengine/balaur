@@ -759,3 +759,33 @@ fn in_tree_order_reads_a_parent_before_its_children_and_siblings_as_they_stand()
     scene::in_tree_order(&engine.world(), &mut found, |node| *node);
     assert_eq!(found, [a, b, c, d]);
 }
+
+#[test]
+fn children_first_reads_a_node_after_its_children_and_siblings_as_they_stand() {
+    let (engine, a, b, c) = tree();
+    let d = scene::spawn_node(&mut engine.world_mut(), "D", a);
+    let e = scene::spawn_node(&mut engine.world_mut(), "E", engine.root());
+    let rank = scene::tree_rank(&engine.world(), engine.root());
+    let mut found = [engine.root(), e, d, a, b, c];
+    found.sort_by_key(|node| rank.children_first(*node));
+    assert_eq!(found, [c, b, d, a, e, engine.root()]);
+
+    let stray = engine.world_mut().spawn(());
+    assert_eq!(rank.children_first(stray), None);
+}
+
+#[test]
+fn the_order_revision_moves_when_a_node_takes_another_place_and_only_then() {
+    let (engine, a, b, c) = tree();
+    let at = scene::order_revision();
+    let d = scene::spawn_node(&mut engine.world_mut(), "D", a);
+    scene::free_nodes(&engine, &[c]);
+    scene::rename(&engine.world(), b, "Bee");
+    assert_eq!(scene::order_revision(), at, "added, freed, renamed");
+
+    scene::move_child_to(&engine.world(), a, d, 0);
+    let moved = scene::order_revision();
+    assert_ne!(moved, at, "moved among its siblings");
+    scene::reparent(&mut engine.world_mut(), d, b).unwrap();
+    assert_ne!(scene::order_revision(), moved, "given another parent");
+}

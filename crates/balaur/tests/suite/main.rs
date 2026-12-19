@@ -54,6 +54,7 @@ mod screenshot_events;
 mod script_check;
 mod script_exports;
 mod script_library;
+mod script_order;
 mod script_pause;
 mod script_reload;
 mod script_tooling;

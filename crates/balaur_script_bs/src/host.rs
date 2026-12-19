@@ -24,6 +24,7 @@ mod engine_facing;
 mod exports;
 mod holds;
 mod links;
+mod order;
 mod passes;
 mod passing;
 mod profile;
@@ -208,7 +209,7 @@ struct Inner {
     project: RefCell<Option<Rc<Home>>>,
     /// The instance beside it, made with the first file that needs it.
     aside: RefCell<Option<Rc<Home>>>,
-    instances: RefCell<Vec<Rc<Instance>>>,
+    instances: order::Roster,
     /// The instances `update` and `fixed_update` are called on.
     tickers: RefCell<passes::Tickers>,
     /// The same instances by node: a call to one node finds its script at once.
@@ -372,7 +373,7 @@ impl BsHost {
                 files: RefCell::default(),
                 project: RefCell::default(),
                 aside: RefCell::default(),
-                instances: RefCell::default(),
+                instances: order::Roster::default(),
                 by_node: RefCell::default(),
                 tickers: RefCell::default(),
                 links: RefCell::default(),
@@ -755,12 +756,10 @@ impl BsHost {
         unit_of: impl Fn(&str) -> Option<usize>,
     ) -> Result<()> {
         let insts: Vec<(Rc<Instance>, usize)> = self
-            .inner
-            .instances
-            .borrow()
-            .iter()
+            .instances()
+            .into_iter()
             .filter(|inst| inst.obj.borrow().is_some())
-            .filter_map(|inst| unit_of(&inst.path).map(|unit| (Rc::clone(inst), unit)))
+            .filter_map(|inst| unit_of(&inst.path).map(|unit| (inst, unit)))
             .collect();
         let mut objs: Vec<Object> = insts
             .iter()
@@ -885,8 +884,7 @@ impl BsHost {
     // `method` on every instance but those a stop or a paused replay holds.
     fn tell(&self, method: &str, args: &[Value], about: impl Fn(&Instance) -> bool) {
         let holds = self.holds();
-        // copy: handles; the scripts called may add instances.
-        let mut all: Vec<Rc<Instance>> = self.inner.instances.borrow().clone();
+        let mut all = self.instances();
         all.retain(|inst| {
             about(inst) && !self.frozen(inst.node, holds) && !self.stopped_in(&inst.path)
         });

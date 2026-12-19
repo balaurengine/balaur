@@ -6,24 +6,25 @@ use std::rc::Rc;
 use super::{BsHost, Instance, Value};
 
 /// The instances whose script declares a hook the engine calls every frame
-/// (`update`, first) or every fixed step (`fixed_update`), in scene order;
-/// `None` until asked for, and again once an instance comes or goes or a
-/// file is built. A screen of a thousand nodes has three that tick, and a
-/// pass over all of them to find the three costs more than the three do.
+/// (`update`, first) or every fixed step (`fixed_update`), in pass order;
+/// `None` until asked for, and again once an instance comes, goes or takes
+/// another place, or a file is built. A screen of a thousand nodes has three
+/// that tick, and a pass over all of them to find the three costs more than
+/// the three do.
 #[derive(Default)]
 pub(super) struct Tickers([Option<Rc<[Rc<Instance>]>>; 2]);
 
 impl BsHost {
     // `method` on every instance nothing holds.
     pub(super) fn each(&self, method: &str, args: &[Value], sync_only: bool) {
-        // copy: handles; the scripts called may add instances.
-        let all: Vec<Rc<Instance>> = self.inner.instances.borrow().clone();
-        self.pass(all, method, args, sync_only);
+        self.pass(self.instances(), method, args, sync_only);
     }
 
     // The frame hook `method`, `update` or `fixed_update`, on every instance
     // that declares it and nothing holds.
     pub(super) fn each_frame(&self, method: &str, args: &[Value]) {
+        // A node moved since the lists were kept puts them out of order.
+        self.settle_order();
         let declared = self.tickers(method);
         if !declared.is_empty() {
             // copy: handles; the scripts called may add instances.
@@ -48,22 +49,20 @@ impl BsHost {
         }
         let found: Rc<[Rc<Instance>]> = {
             let files = self.inner.files.borrow();
-            let instances = self.inner.instances.borrow();
-            let declares = |inst: &&Rc<Instance>| {
+            let declares = |inst: &Rc<Instance>| {
                 files
                     .get(&inst.path)
                     .and_then(|file| file.method(method))
                     .is_some_and(|found| !found.is_async)
             };
-            // copy: handles; the list is kept past this borrow.
-            instances.iter().filter(declares).cloned().collect()
+            self.instances().into_iter().filter(declares).collect()
         };
         self.inner.tickers.borrow_mut().0[hook] = Some(Rc::clone(&found));
         found
     }
 
-    // What `tickers` was read from changed: an instance came or went, or a
-    // file was built.
+    // What `tickers` was read from changed: an instance came, went or took
+    // another place, or a file was built.
     pub(super) fn forget_tickers(&self) {
         *self.inner.tickers.borrow_mut() = Tickers::default();
     }
