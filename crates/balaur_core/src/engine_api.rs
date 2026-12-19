@@ -318,6 +318,8 @@ pub const KERNEL_OPS: [&[EngineOp]; 4] = [
         op(modules::ENGINE, "timings", Reads, timings),
         op(modules::ENGINE, "memory", Reads, memory),
         op(modules::ENGINE, "frame_stats", Reads, frame_stats),
+        op(modules::ENGINE, "frame_cost", Reads, frame_cost),
+        op(modules::ENGINE, "frame_wall", Reads, frame_wall),
         op(
             modules::ENGINE,
             crate::outside::BOOT_PHASES,
@@ -721,6 +723,20 @@ fn memory(_eng: &Engine, _: &[Value]) -> Result<Value> {
 
 fn frame_stats(eng: &Engine, _: &[Value]) -> Result<Value> {
     Ok(crate::frame_stats::take(eng))
+}
+
+fn frame_cost(eng: &Engine, _: &[Value]) -> Result<Value> {
+    if eng
+        .try_resource::<crate::frame_stats::FrameStats>()
+        .is_none()
+    {
+        return Ok(Value::Nil);
+    }
+    Ok(Value::Num(crate::frame_stats::last(eng).as_secs_f64()))
+}
+
+fn frame_wall(eng: &Engine, _: &[Value]) -> Result<Value> {
+    Ok(Value::Num(crate::timings::wall(eng).as_secs_f64()))
 }
 
 /// A recording keeps the answer and its replay answers the same.

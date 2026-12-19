@@ -4630,9 +4630,17 @@
         "least": 0,
         "signature": "() -> bool"
       },
+      "engine::frame_cost": {
+        "least": 0,
+        "signature": "() -> float?"
+      },
       "engine::frame_stats": {
         "least": 0,
         "signature": "() -> engine::FrameStats?"
+      },
+      "engine::frame_wall": {
+        "least": 0,
+        "signature": "() -> float"
       },
       "engine::function_costs": {
         "least": 0,
@@ -11481,10 +11489,14 @@
       "engine::FrameStats": {
         "bounds": "[float]",
         "buckets": "[int]",
+        "cpu": "float",
+        "fixed_steps": "int",
         "frames": "int",
         "longest": "float",
         "periods": "int",
         "seconds": "float",
+        "spans": "[engine::Span]",
+        "stages": "engine::Stages",
         "total": "float"
       },
       "engine::FunctionCost": {
@@ -11493,6 +11505,7 @@
         "instructions": "int"
       },
       "engine::Memory": {
+        "files": "int?",
         "graphics": "int?",
         "left": "int?",
         "peak": "int?",
@@ -30211,7 +30224,9 @@
         "device_id": "One id per install, made on first use and kept in the user directory: what a device login sends. Recorded with the session.",
         "environment": "An environment variable's value, nil when it is unset. Nil on the web, which has none. Outside the simulation, like `args`: a replay does not record it.",
         "focused": "Whether the window is in front of the player this tick; every script's `on_focused_changed(bool)` is called when it changes. True with no window.",
+        "frame_cost": "The last frame's whole cost in seconds, as `frame_stats` counts it, or nil in a run that counts no frames: what a script reads every frame without building `timings`. Presentation only, like `timings`.",
         "frame_stats": "What the frames since the last call cost, then a fresh count: read it once a stretch, not every frame. A frame's cost is the loop's own work for it, from the tick through the scene mirrored, the UI pass and the render call, the wait for a free swapchain image included; a run with no window counts the tick. `buckets` has one more entry than `bounds`, the upper edge of each in seconds but the last's: 1/120, 1/60, 1/30, 0.05, 0.1, 0.25 and 0.5. A period ends at an idle wait over 50 ms, and one still running when read counts in the next stretch too. Presentation only, like `timings`.",
+        "frame_wall": "The wall time from the frame before the last to it, in seconds, as the window's loop measured it; zero under a driver that reports none. Presentation only, like `timings`.",
         "function_costs": "What each function has cost since `set_script_profiling(true)`, dearest first: a list of `{ function, calls, instructions }`, a function's own statements without its callees'. A function of a module two files use counts once for the two. Each engine function the scripts called is a row too, named by its key (`node.set_visible`), with its calls and no instructions.",
         "hold_quit": "Keep the app open through the window's close being asked for now: called from `on_quit_requested`, so a script can ask about unsaved work and call `quit` once it has the answer. Anywhere else it does nothing.",
         "memory": "What the process holds now, in bytes, read from the OS at the call: a system call, so read it every few seconds, not every frame. Nil on the web. Presentation only, like `timings`: nothing records it.",
@@ -30248,7 +30263,9 @@
         "device_id": "reads",
         "environment": "reads",
         "focused": "reads",
+        "frame_cost": "reads",
         "frame_stats": "reads",
+        "frame_wall": "reads",
         "function_costs": "calls",
         "hold_quit": "external",
         "memory": "reads",
@@ -30279,7 +30296,9 @@
         "device_id",
         "environment",
         "focused",
+        "frame_cost",
         "frame_stats",
+        "frame_wall",
         "function_costs",
         "hold_quit",
         "memory",
@@ -30314,7 +30333,9 @@
         "device_id": "() -> str",
         "environment": "(str) -> str?",
         "focused": "() -> bool",
+        "frame_cost": "() -> float?",
         "frame_stats": "() -> engine::FrameStats?",
+        "frame_wall": "() -> float",
         "function_costs": "() -> [engine::FunctionCost]",
         "hold_quit": "()",
         "memory": "() -> engine::Memory?",
@@ -53025,6 +53046,38 @@
           "unified"
         ],
         "order": 11,
+        "type": "enum"
+      }
+    },
+    {
+      "host": true,
+      "path": "window/render_scale",
+      "scope": "project",
+      "spec": {
+        "default": 1.0,
+        "help": "The share of the window's pixels a side that is drawn; the system stretches the picture over the window, so 0.75 fills a little over half the pixels and everything keeps its size on the screen, less sharp. For a GPU too slow to fill its own screen: set it under [override.android.window], or from a script for the devices that need it. Taken where the system stretches a surface, which is Android's Vulkan and Apple's Metal; elsewhere every pixel is drawn.",
+        "host": true,
+        "max": 1.0,
+        "min": 0.25,
+        "order": 12,
+        "type": "float"
+      }
+    },
+    {
+      "host": true,
+      "path": "window/graphics",
+      "scope": "project",
+      "spec": {
+        "applies": "restart",
+        "default": "auto",
+        "help": "Which graphics API draws the window where a platform has more than one. auto is the platform's first choice, Vulkan on Android, and the next where that finds no adapter. opengl is OpenGL ES on a phone, which an old phone's driver may run better than its Vulkan. One the platform lacks falls back to auto.",
+        "host": true,
+        "options": [
+          "auto",
+          "vulkan",
+          "opengl"
+        ],
+        "order": 13,
         "type": "enum"
       }
     },

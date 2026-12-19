@@ -43,37 +43,22 @@ fn other_compiler(pack: &balaur_core::Pack) -> Option<String> {
         .find(|theirs| theirs != Compiled::COMPILER)
 }
 
-/// The units `pack` carries, by key, each read over its project unit
-/// (`BsHost::pack_units`); that unit; and the compiler build that wrote them
-/// when it is another than this one, which reads none of them.
-pub(super) fn packed(
-    pack: Option<&balaur_core::Pack>,
-) -> (
-    HashMap<String, Arc<Compiled>>,
-    Option<Compiled>,
-    Option<String>,
-) {
+/// `pack`'s project unit, which each of its units is read over
+/// ([`BsHost::packed_unit`]), and the compiler build that wrote them when it
+/// is another than this one, which reads none of them.
+pub(super) fn packed(pack: Option<&balaur_core::Pack>) -> (Option<Compiled>, Option<String>) {
     let Some(pack) = pack else {
-        return (HashMap::new(), None, None);
+        return (None, None);
     };
     let project = pack
         .assets
         .get(super::PROJECT_UNIT)
         .and_then(|bytes| Compiled::from_bytes(bytes));
-    let units = pack
-        .scripts
-        .iter()
-        .filter_map(|(key, bytes)| {
-            let unit = Compiled::from_bytes_over(bytes, project.as_ref())?;
-            // copy: the host keeps the pack, so its keys stay where they are.
-            Some((key.clone(), Arc::new(unit)))
-        })
-        .collect();
     let theirs = other_compiler(pack);
     if let Some(theirs) = &theirs {
         tracing::error!("{}", stale_pack(theirs));
     }
-    (units, project, theirs)
+    (project, theirs)
 }
 
 /// More scripts reloaded at once than this are counted in the log, not named.
@@ -127,7 +112,11 @@ impl BsHost {
 
     /// How the file at `key` is built now.
     fn build_of(&self, key: &str) -> Build {
-        if !cfg!(feature = "compile") || self.inner.packed.contains_key(key) {
+        let packed = || {
+            let pack = self.inner.pack.as_ref();
+            pack.is_some_and(|pack| pack.scripts.contains_key(key))
+        };
+        if !cfg!(feature = "compile") || packed() {
             return Build::PLAIN;
         }
         Build {
@@ -200,11 +189,28 @@ impl BsHost {
                 .is_ok_and(|root| crate::native::has_native(&root.wasm))
     }
 
+    /// The unit the pack carries for the file at `key`, read over its project
+    /// unit the first time it is asked for and kept: a run holds the tables
+    /// of the files it uses, not of every file the game has.
+    fn packed_unit(&self, key: &str) -> Option<Arc<Compiled>> {
+        if let Some(unit) = self.inner.packed.borrow().get(key) {
+            return Some(Arc::clone(unit));
+        }
+        let bytes = self.inner.pack.as_ref()?.scripts.get(key)?;
+        let unit = Compiled::from_bytes_over(bytes, self.inner.packed_project.as_ref())?;
+        let unit = Arc::new(unit);
+        self.inner
+            .packed
+            .borrow_mut()
+            .insert(key.to_string(), Arc::clone(&unit));
+        Some(unit)
+    }
+
     /// The file at `key` built as a unit as it is built now, once until an
     /// edit, and kept on disk between runs.
     pub(super) fn unit(&self, key: &str) -> Result<Arc<Compiled>> {
-        if let Some(u) = self.inner.packed.get(key) {
-            return Ok(u.clone());
+        if let Some(u) = self.packed_unit(key) {
+            return Ok(u);
         }
         if let Some(theirs) = &self.inner.pack_compiler
             && self

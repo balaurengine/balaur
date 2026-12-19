@@ -24,7 +24,7 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`dependency`](#dependency) | 6 | 0 |
 | [`device`](#device) | 8 | 16 |
 | [`encoding`](#encoding) | 6 | 0 |
-| [`engine`](#engine) | 29 | 0 |
+| [`engine`](#engine) | 31 | 0 |
 | [`event_map`](#event_map) | 1 | 0 |
 | [`events`](#events) | 5 | 0 |
 | [`export`](#export) | 5 | 0 |
@@ -355,7 +355,9 @@ The running app: command-line `args`, `user_data_directory`, loaded `plugins` an
 | `device_id` | `() -> str` | reads |
 | `environment` | `(str) -> str?` | reads |
 | `focused` | `() -> bool` | reads |
+| `frame_cost` | `() -> float?` | reads |
 | `frame_stats` | `() -> engine::FrameStats?` | reads |
+| `frame_wall` | `() -> float` | reads |
 | `function_costs` | `() -> [engine::FunctionCost]` | calls |
 | `hold_quit` | `()` | external |
 | `memory` | `() -> engine::Memory?` | reads |

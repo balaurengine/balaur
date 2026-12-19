@@ -1,5 +1,5 @@
 //! The closed choices `[window]` makes: how a window opens, which way up a
-//! phone holds it, and how its title bar is drawn.
+//! phone holds it, how its title bar is drawn, and which graphics API draws it.
 
 use serde::Deserialize;
 
@@ -101,6 +101,31 @@ impl Titlebar {
             words::titlebars::SYSTEM => Some(Self::System),
             words::titlebars::OVERLAY => Some(Self::Overlay),
             words::titlebars::UNIFIED => Some(Self::Unified),
+            _ => None,
+        }
+    }
+}
+
+/// Which graphics API draws the window, where a platform offers more than
+/// one: Android has Vulkan and OpenGL ES, and an old phone's driver may run
+/// one far better than the other.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum GraphicsApi {
+    /// The platform's first choice, and its next where that finds no adapter.
+    #[default]
+    Auto,
+    Vulkan,
+    /// OpenGL, and OpenGL ES on a phone.
+    OpenGl,
+}
+
+impl GraphicsApi {
+    #[must_use]
+    pub fn parse(name: &str) -> Option<Self> {
+        match name {
+            words::graphics_apis::AUTO => Some(Self::Auto),
+            words::graphics_apis::VULKAN => Some(Self::Vulkan),
+            words::graphics_apis::OPENGL => Some(Self::OpenGl),
             _ => None,
         }
     }

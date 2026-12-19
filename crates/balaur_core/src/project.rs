@@ -46,7 +46,7 @@ pub(crate) use scene_walks::{instantiate_main_scene, preload_scene, scene_ready,
 use script_order::children_first;
 use stamps::held_stamp_of;
 pub(crate) use stamps::hold_stamps;
-pub use window_kinds::{Orientation, Titlebar, WindowMode};
+pub use window_kinds::{GraphicsApi, Orientation, Titlebar, WindowMode};
 
 /// The file that makes a directory a project.
 pub const MANIFEST: &str = "project.toml";
@@ -112,6 +112,11 @@ pub struct WindowSettings {
     /// Run a frame only when something asks for one, and sleep between.
     pub low_processor: bool,
     pub titlebar: Titlebar,
+    /// The share of the window's pixels a side that is drawn, the system
+    /// stretching the rest: `1.0` draws every pixel, `0.75` a little over
+    /// half of them. What is laid out keeps its size on the screen.
+    pub render_scale: f32,
+    pub graphics: GraphicsApi,
 }
 
 impl Default for WindowSettings {
@@ -127,6 +132,8 @@ impl Default for WindowSettings {
             orientation: Orientation::Any,
             low_processor: false,
             titlebar: Titlebar::System,
+            render_scale: 1.0,
+            graphics: GraphicsApi::Auto,
         }
     }
 }
@@ -153,6 +160,9 @@ impl WindowSettings {
             low_processor: setting_bool(eng, "window/low_processor", fallback.low_processor),
             titlebar: Titlebar::parse(&setting_string(eng, "window/titlebar"))
                 .unwrap_or(fallback.titlebar),
+            render_scale: setting_f32(eng, "window/render_scale", fallback.render_scale),
+            graphics: GraphicsApi::parse(&setting_string(eng, "window/graphics"))
+                .unwrap_or(fallback.graphics),
         }
     }
 }

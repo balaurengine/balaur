@@ -28,18 +28,18 @@ pub(crate) fn document_engine(m: &mut balaur_script::Module<Engine>) {
         ),
         (
             "Memory",
-            "{ used: int, peak: int?, left: int?, graphics: int? }",
-            "What the process holds, in bytes: `used` now (the footprint on Apple, which is what ends an iOS app; the resident set elsewhere), the `peak` since it started, what is `left` before the OS ends it (iOS), and the `graphics` part of `used` (Apple). A field the platform does not say is nil.",
+            "{ used: int, peak: int?, left: int?, graphics: int?, files: int? }",
+            "What the process holds, in bytes: `used` now (the footprint on Apple, which is what ends an iOS app; the resident set elsewhere), the `peak` since it started, what is `left` before the OS ends it (iOS), the `graphics` part of `used` (Apple), and the part of `used` that is `files` mapped in and memory shared with other processes, which the OS drops and reads again at need (Linux and Android). A field the platform does not say is nil.",
         ),
         (
             "Span",
             "{ name: string, seconds: float }",
-            "What one named span a plugin measured cost in the last frame.",
+            "What one named span a plugin measured cost: in the last frame, or summed over a stretch of them.",
         ),
         (
             "FrameStats",
-            "{ frames: int, periods: int, seconds: float, total: float, longest: float, buckets: [int], bounds: [float] }",
-            "The frames since the last read: how many, the `periods` of frames drawn back to back, the wall `seconds` the stretch covered, their `total` and `longest` cost in seconds, and how many fell into each bucket of `bounds`.",
+            "{ frames: int, periods: int, seconds: float, total: float, longest: float, buckets: [int], bounds: [float], cpu: float, fixed_steps: int, stages: Stages, spans: [Span] }",
+            "The frames since the last read: how many, the `periods` of frames drawn back to back, the wall `seconds` the stretch covered, their `total` and `longest` cost in seconds, and how many fell into each bucket of `bounds`. Then what they were made of, each summed over the stretch as `timings` says it for one frame: the process's `cpu`, the `fixed_steps` run, every stage and every span by name. Those four count from the first read on, so the first stretch read has none.",
         ),
         (
             "BootPhase",
@@ -71,6 +71,8 @@ pub(crate) fn document_engine(m: &mut balaur_script::Module<Engine>) {
         ("timings", &[], "() -> Timings?", "What the last frame cost, in seconds: `{ frame, wall, cpu, cost, fixed_steps, stages, spans }`. Presentation only: branching a `fixed_update` on wall time desyncs, and nothing records it."),
         ("memory", &[], "() -> Memory?", "What the process holds now, in bytes, read from the OS at the call: a system call, so read it every few seconds, not every frame. Nil on the web. Presentation only, like `timings`: nothing records it."),
         ("frame_stats", &[], "() -> FrameStats?", "What the frames since the last call cost, then a fresh count: read it once a stretch, not every frame. A frame's cost is the loop's own work for it, from the tick through the scene mirrored, the UI pass and the render call, the wait for a free swapchain image included; a run with no window counts the tick. `buckets` has one more entry than `bounds`, the upper edge of each in seconds but the last's: 1/120, 1/60, 1/30, 0.05, 0.1, 0.25 and 0.5. A period ends at an idle wait over 50 ms, and one still running when read counts in the next stretch too. Presentation only, like `timings`."),
+        ("frame_cost", &[], "() -> float?", "The last frame's whole cost in seconds, as `frame_stats` counts it, or nil in a run that counts no frames: what a script reads every frame without building `timings`. Presentation only, like `timings`."),
+        ("frame_wall", &[], "() -> float", "The wall time from the frame before the last to it, in seconds, as the window's loop measured it; zero under a driver that reports none. Presentation only, like `timings`."),
         (crate::outside::BOOT_PHASES, &[], "() -> [BootPhase]", "The boot by phase, in the order they ran, each `{ name, seconds }`: what `--timings` prints under `boot`. A run that draws ends with `to first frame`, the process's start to its first picture, once that is on the screen; empty where the tool that started the run timed nothing. A replay answers the boot its recording read."),
         (crate::outside::DEVICE, &[], "() -> Device", "The machine: `os_version` (`15.2` on macOS and iOS, `10.0.26100` on Windows, `14` on Android, the distribution's name and version on Linux), the `model` id (`Mac15,8`, `iPhone16,1`, `Google Pixel 8`, a PC's firmware product name), the CPU `arch` this build runs as, its logical `cores` and `performance_cores`, and its physical `memory` in bytes. A page says only its cores and the browser's rounded memory. Read from the OS at the call; a replay answers the machine its recording read. The GPU is `window::gpu`."),
         (keys::BUILD, &[], "() -> Build", "The running engine and what it plays: its `version`, the `build` id (`v0.1.0`, `nightly-<sha>`) and the `commit` hash it was packaged from, nil for an engine built from source; and the `target` the game was exported for (`macos-universal`, `windows-x64`, `ios`, `android`, `web`), nil for a run from the sources; and what runs its `scripts` (`native`, `wasmtime`, `wasmi`, `browser`), nil before they first run."),

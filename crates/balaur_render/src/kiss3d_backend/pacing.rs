@@ -21,6 +21,7 @@ pub(super) async fn open_window(
         vsync: window_settings.vsync,
         samples: present::samples_of(window_settings),
         accessible: true,
+        graphics: present::graphics_of(window_settings),
         ..CanvasSetup::default()
     };
     let phase = boot_cost::window_opening();

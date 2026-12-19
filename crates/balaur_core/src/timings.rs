@@ -48,7 +48,7 @@ const USED: &str = "used";
 const PEAK: &str = "peak";
 const LEFT: &str = "left";
 const GRAPHICS: &str = "graphics";
-const CPU: &str = "cpu";
+const FILES: &str = "files";
 const SECONDS: &str = "seconds";
 /// The whole of a frame, as `frame_stats` counts it.
 const COST: &str = "cost";
@@ -311,6 +311,13 @@ pub fn sample_gauges() {
     SAMPLE_GAUGES.store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// Whether [`sample_gauges`] was asked for: a plugin whose gauge costs
+/// something to read files it only then.
+#[must_use]
+pub fn samples_gauges() -> bool {
+    SAMPLE_GAUGES.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// File `value` as this frame's level of `name`: a count a plugin keeps,
 /// widgets drawn or draw calls. Filed twice in a frame, the last one stands.
 pub fn gauge(eng: &Engine, name: &str, value: f64, unit: Unit) {
@@ -348,6 +355,10 @@ pub struct Memory {
     pub left: Option<u64>,
     /// What of `used` the GPU's buffers and textures hold: Apple only.
     pub graphics: Option<u64>,
+    /// What of `used` is files mapped in and memory shared with other
+    /// processes, which the OS drops and reads again at need: Linux and
+    /// Android only.
+    pub files: Option<u64>,
 }
 
 /// What the process holds now; `None` where the platform does not say (the web).
@@ -370,6 +381,7 @@ pub fn memory_table() -> balaur_script::Value {
         (PEAK.to_string(), maybe(memory.peak)),
         (LEFT.to_string(), maybe(memory.left)),
         (GRAPHICS.to_string(), maybe(memory.graphics)),
+        (FILES.to_string(), maybe(memory.files)),
     ])
 }
 
@@ -500,11 +512,20 @@ pub(crate) fn publish(eng: &Engine, frame: Duration, stages: [Duration; 8], fixe
         _ => Duration::ZERO,
     };
     timings.cpu_at = now;
+    crate::frame_stats::add_parts(eng, stages, fixed_steps, timings.cpu, &timings.spans);
     let at = Instant::now();
     timings.interval = timings
         .published_at
         .map_or(Duration::ZERO, |before| at.duration_since(before));
     timings.published_at = Some(at);
+}
+
+/// Frame to frame as the loop driving the window last measured it
+/// ([`Timings::wall`]); zero under a driver that reports none.
+#[must_use]
+pub fn wall(eng: &Engine) -> Duration {
+    eng.try_resource::<Timings>()
+        .map_or(Duration::ZERO, |timings| timings.borrow().wall)
 }
 
 /// The last frame, as a script sees it: seconds, because every other duration
@@ -517,48 +538,20 @@ pub fn table(eng: &Engine) -> balaur_script::Value {
     let cost = crate::frame_stats::last(eng);
     let timings = timings.borrow();
     let seconds = |d: Duration| Value::Num(d.as_secs_f64());
-    let stages = STAGE_NAMES
-        .iter()
-        .zip(timings.stages)
-        .map(|(name, d)| ((*name).to_string(), seconds(d)))
-        .collect();
-    // Spans repeat when a system ran more than once, so they are summed by
-    // name: a caller wants "physics cost 4 ms", not four rows of one.
-    let mut spans: Vec<(SmolStr, Duration)> = Vec::new();
-    for (name, elapsed) in &timings.spans {
-        match spans.iter_mut().find(|(n, _)| n == name.as_str()) {
-            Some(slot) => slot.1 += *elapsed,
-            None => spans.push((SmolStr::new(name), *elapsed)),
-        }
-    }
-    Value::Map(vec![
+    let mut parts = crate::frame_stats::Parts::default();
+    parts.add(
+        timings.stages,
+        timings.fixed_steps,
+        timings.cpu,
+        &timings.spans,
+    );
+    let mut read = vec![
         (FRAME.to_string(), seconds(timings.frame)),
         (WALL.to_string(), seconds(timings.wall)),
-        (CPU.to_string(), seconds(timings.cpu)),
         (COST.to_string(), seconds(cost)),
-        (
-            "fixed_steps".to_string(),
-            Value::Int(i64::from(timings.fixed_steps)),
-        ),
-        ("stages".to_string(), Value::Map(stages)),
-        (
-            "spans".to_string(),
-            Value::List(
-                spans
-                    .into_iter()
-                    .map(|(name, d)| {
-                        Value::Map(vec![
-                            (
-                                words::scene_toml::NAME.to_string(),
-                                Value::text(name.as_str()),
-                            ),
-                            (SECONDS.to_string(), seconds(d)),
-                        ])
-                    })
-                    .collect(),
-            ),
-        ),
-    ])
+    ];
+    read.extend(parts.table());
+    Value::Map(read)
 }
 
 /// Running totals over a whole run, for the summary `--timings` prints.
@@ -1035,165 +1028,4 @@ fn millis(d: Duration) -> String {
     format!("{:.3} ms", d.as_secs_f64() * 1000.0)
 }
 
-/// The process's resident set, per platform.
-mod memory {
-    #[cfg(any(target_os = "linux", target_os = "android"))]
-    pub(super) fn resident() -> Option<u64> {
-        // `statm`'s second field is the resident set, in pages.
-        let statm = std::fs::read_to_string("/proc/self/statm").ok()?; // os files: the kernel's, never a game's
-        let pages: u64 = statm.split_whitespace().nth(1)?.parse().ok()?;
-        // SAFETY: `sysconf` reads a constant of the system and touches no memory of ours.
-        let page = unsafe { libc::sysconf(libc::_SC_PAGESIZE) };
-        Some(pages * u64::try_from(page).ok()?)
-    }
-
-    #[cfg(any(target_os = "macos", target_os = "ios"))]
-    pub(super) fn resident() -> Option<u64> {
-        use mach2::task_info::{MACH_TASK_BASIC_INFO, MACH_TASK_BASIC_INFO_COUNT};
-        let mut info = std::mem::MaybeUninit::<mach2::task_info::mach_task_basic_info>::zeroed();
-        let mut count = MACH_TASK_BASIC_INFO_COUNT;
-        // SAFETY: the buffer is a zeroed `mach_task_basic_info` of the count
-        // passed, which is what `MACH_TASK_BASIC_INFO` fills.
-        let answered = unsafe {
-            mach2::task::task_info(
-                mach2::traps::mach_task_self(),
-                MACH_TASK_BASIC_INFO,
-                info.as_mut_ptr().cast(),
-                &raw mut count,
-            )
-        };
-        if answered != mach2::kern_return::KERN_SUCCESS {
-            return None;
-        }
-        // SAFETY: `task_info` succeeded, so it filled the struct.
-        Some(unsafe { info.assume_init() }.resident_size)
-    }
-
-    #[cfg(windows)]
-    pub(super) fn resident() -> Option<u64> {
-        use windows_sys::Win32::System::ProcessStatus::{
-            GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS,
-        };
-        use windows_sys::Win32::System::Threading::GetCurrentProcess;
-        let mut counters = std::mem::MaybeUninit::<PROCESS_MEMORY_COUNTERS>::zeroed();
-        let size = u32::try_from(std::mem::size_of::<PROCESS_MEMORY_COUNTERS>()).ok()?;
-        // SAFETY: the buffer is a zeroed `PROCESS_MEMORY_COUNTERS` of the size
-        // passed, and the pseudo handle of the current process needs no closing.
-        let ok = unsafe { GetProcessMemoryInfo(GetCurrentProcess(), counters.as_mut_ptr(), size) };
-        if ok == 0 {
-            return None;
-        }
-        // SAFETY: the call succeeded, so it filled the struct.
-        let counters = unsafe { counters.assume_init() };
-        u64::try_from(counters.WorkingSetSize).ok()
-    }
-
-    #[cfg(not(any(
-        target_os = "linux",
-        target_os = "android",
-        target_os = "macos",
-        target_os = "ios",
-        windows
-    )))]
-    pub(super) fn resident() -> Option<u64> {
-        None
-    }
-
-    #[cfg(any(target_os = "linux", target_os = "android"))]
-    pub(super) fn detail() -> Option<super::Memory> {
-        // `status` names the resident set and its high-water mark in kB.
-        let status = std::fs::read_to_string("/proc/self/status").ok()?; // os files: the kernel's, never a game's
-        let field = |name: &str| {
-            status
-                .lines()
-                .find_map(|line| line.strip_prefix(name))
-                .and_then(|rest| rest.split_whitespace().next()?.parse::<u64>().ok())
-                .map(|kb| kb * 1024)
-        };
-        Some(super::Memory {
-            used: field("VmRSS:").or_else(resident)?,
-            peak: field("VmHWM:"),
-            left: None,
-            graphics: None,
-        })
-    }
-
-    #[cfg(any(target_os = "macos", target_os = "ios"))]
-    pub(super) fn detail() -> Option<super::Memory> {
-        use mach2::task_info::{TASK_VM_INFO, task_vm_info};
-        let mut info = std::mem::MaybeUninit::<task_vm_info>::zeroed();
-        let mut count = u32::try_from(
-            std::mem::size_of::<task_vm_info>() / std::mem::size_of::<mach2::vm_types::natural_t>(),
-        )
-        .ok()?;
-        // SAFETY: the buffer is a zeroed `task_vm_info` of the count passed;
-        // an older kernel fills fewer of its words and says how many.
-        let answered = unsafe {
-            mach2::task::task_info(
-                mach2::traps::mach_task_self(),
-                TASK_VM_INFO,
-                info.as_mut_ptr().cast(),
-                &raw mut count,
-            )
-        };
-        if answered != mach2::kern_return::KERN_SUCCESS {
-            return None;
-        }
-        // SAFETY: `task_info` succeeded and zeroed words stand for the rest.
-        let info = unsafe { info.assume_init() };
-        // A field is the kernel's only when the words it answered reach past it.
-        let filled = count as usize * std::mem::size_of::<mach2::vm_types::natural_t>();
-        let reached = |end: usize| end <= filled;
-        let peak = reached(std::mem::offset_of!(task_vm_info, ledger_phys_footprint_peak) + 8)
-            .then(|| u64::try_from(info.ledger_phys_footprint_peak).ok())
-            .flatten();
-        let graphics =
-            reached(std::mem::offset_of!(task_vm_info, ledger_tag_graphics_footprint) + 8)
-                .then(|| u64::try_from(info.ledger_tag_graphics_footprint).ok())
-                .flatten();
-        // Zero where the OS sets no limit: a Mac.
-        let left = reached(std::mem::offset_of!(task_vm_info, limit_bytes_remaining) + 8)
-            .then_some(info.limit_bytes_remaining)
-            .filter(|left| *left > 0);
-        Some(super::Memory {
-            used: info.phys_footprint,
-            peak,
-            left,
-            graphics,
-        })
-    }
-
-    #[cfg(windows)]
-    pub(super) fn detail() -> Option<super::Memory> {
-        use windows_sys::Win32::System::ProcessStatus::{
-            GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS,
-        };
-        use windows_sys::Win32::System::Threading::GetCurrentProcess;
-        let mut counters = std::mem::MaybeUninit::<PROCESS_MEMORY_COUNTERS>::zeroed();
-        let size = u32::try_from(std::mem::size_of::<PROCESS_MEMORY_COUNTERS>()).ok()?;
-        // SAFETY: as in `resident`.
-        let ok = unsafe { GetProcessMemoryInfo(GetCurrentProcess(), counters.as_mut_ptr(), size) };
-        if ok == 0 {
-            return None;
-        }
-        // SAFETY: the call succeeded, so it filled the struct.
-        let counters = unsafe { counters.assume_init() };
-        Some(super::Memory {
-            used: u64::try_from(counters.WorkingSetSize).ok()?,
-            peak: u64::try_from(counters.PeakWorkingSetSize).ok(),
-            left: None,
-            graphics: None,
-        })
-    }
-
-    #[cfg(not(any(
-        target_os = "linux",
-        target_os = "android",
-        target_os = "macos",
-        target_os = "ios",
-        windows
-    )))]
-    pub(super) fn detail() -> Option<super::Memory> {
-        None
-    }
-}
+mod memory;

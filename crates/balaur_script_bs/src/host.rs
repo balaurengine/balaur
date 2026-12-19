@@ -270,9 +270,10 @@ struct Inner {
     /// units of the modules it uses, each built once for every script
     /// ([`BsHost::unit`]).
     units: RefCell<HashMap<String, HashMap<units::Build, Arc<Compiled>>>>,
-    /// The units an export compiled into the pack, by key: each runs as it
-    /// came, plain, whatever a debugger or a profiler asks.
-    packed: HashMap<String, Arc<Compiled>>,
+    /// The units an export compiled into the pack, by key, each read the
+    /// first time its file is asked for ([`BsHost::packed_unit`]): it runs as
+    /// it came, plain, whatever a debugger or a profiler asks.
+    packed: RefCell<HashMap<String, Arc<Compiled>>>,
     /// The pack's [`PROJECT_UNIT`], when it carries units.
     packed_project: Option<Compiled>,
     /// The compiler build the pack's units were written by, when it is
@@ -362,7 +363,7 @@ impl BsHost {
         } else {
             (None, None)
         };
-        let (packed, packed_project, pack_compiler) = units::packed(pack.as_ref());
+        let (packed_project, pack_compiler) = units::packed(pack.as_ref());
         BsHost {
             inner: Rc::new(Inner {
                 engine,
@@ -400,7 +401,7 @@ impl BsHost {
                 tally: RefCell::default(),
                 rebuild: RefCell::default(),
                 units: RefCell::default(),
-                packed,
+                packed: RefCell::default(),
                 packed_project,
                 pack_compiler,
                 browser_units: Cell::new(false),

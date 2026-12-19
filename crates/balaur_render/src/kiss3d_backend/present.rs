@@ -1,8 +1,9 @@
-//! `[window] msaa` and `vsync`, applied to the window when a setting moves
-//! rather than only when it opens.
+//! `[window] msaa`, `vsync` and `render_scale`, applied to the window when a
+//! setting moves rather than only when it opens, and `graphics`, which it
+//! opens with.
 
 use balaur_core::App;
-use balaur_core::project::WindowSettings;
+use balaur_core::project::{GraphicsApi, WindowSettings};
 use kiss3d::window::{NumSamples, Window};
 
 /// The sample count `[window] msaa` asks for, in kiss3d's words; a count the
@@ -15,6 +16,16 @@ pub(super) fn samples_of(settings: &WindowSettings) -> NumSamples {
         );
         NumSamples::Four
     })
+}
+
+/// Which API the project asks an adapter of first, for the canvas that opens
+/// the window.
+pub(super) fn graphics_of(settings: &WindowSettings) -> kiss3d::window::GraphicsApi {
+    match settings.graphics {
+        GraphicsApi::Auto => kiss3d::window::GraphicsApi::Auto,
+        GraphicsApi::Vulkan => kiss3d::window::GraphicsApi::Vulkan,
+        GraphicsApi::OpenGl => kiss3d::window::GraphicsApi::OpenGl,
+    }
 }
 
 /// Set to anything, it starts a run whose window cannot present.
@@ -72,6 +83,7 @@ impl Present {
         if settings.vsync != window.vsync() {
             window.set_vsync(settings.vsync);
         }
+        window.set_render_scale(f64::from(settings.render_scale));
     }
 }
 

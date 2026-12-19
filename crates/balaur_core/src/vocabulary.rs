@@ -100,6 +100,12 @@ pub(crate) mod words {
         pub(crate) const ZH: &str = "zh";
     }
 
+    pub(crate) mod graphics_apis {
+        pub(crate) const AUTO: &str = "auto";
+        pub(crate) const OPENGL: &str = "opengl";
+        pub(crate) const VULKAN: &str = "vulkan";
+    }
+
     pub(crate) mod modules {
         pub(crate) const ASSETS: &str = "assets";
         pub(crate) const ENGINE: &str = "engine";

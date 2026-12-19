@@ -448,6 +448,29 @@ fn report_render_cost(app: &App, window: &Window) {
     for (name, cost) in timings.gpu_steps.iter().flatten() {
         balaur_core::timings::record(&app.engine, name, *cost);
     }
+    report_ui_fill(app, window);
+}
+
+/// While a run's gauges are sampled, file what the UI last drawn fills: the
+/// share of the window's pixels, 250 being two and a half layers deep, with
+/// its triangles and draw calls. What a GPU that fills slowly pays for.
+fn report_ui_fill(app: &App, window: &Window) {
+    use balaur_core::timings::{Unit, gauge, samples_gauges};
+    if !samples_gauges() {
+        return;
+    }
+    let Some(drawn) = window.ui_coverage() else {
+        return;
+    };
+    let eng = &app.engine;
+    gauge(
+        eng,
+        "ui fill %",
+        f64::from(drawn.layers) * 100.0,
+        Unit::Count,
+    );
+    gauge(eng, "ui triangles", f64::from(drawn.triangles), Unit::Count);
+    gauge(eng, "ui draws", f64::from(drawn.draws), Unit::Count);
 }
 
 /// Run the app inside a kiss3d window until the window closes or the game
