@@ -28,6 +28,18 @@ pub(super) fn graphics_of(settings: &WindowSettings) -> kiss3d::window::Graphics
     }
 }
 
+thread_local! {
+    /// What [`taken_scale`] answers, kept as the setting is handed over.
+    static TAKEN: std::cell::Cell<Option<f64>> = const { std::cell::Cell::new(None) };
+}
+
+/// The share of its pixels a side the window draws, where the system
+/// stretches a surface over its window and `[window] render_scale` is taken;
+/// `None` where it is not, and before a window's first frame.
+pub(crate) fn taken_scale() -> Option<f64> {
+    TAKEN.get()
+}
+
 /// Set to anything, it starts a run whose window cannot present.
 pub const NO_PRESENT_VAR: &str = "BALAUR_NO_PRESENT";
 
@@ -84,6 +96,7 @@ impl Present {
             window.set_vsync(settings.vsync);
         }
         window.set_render_scale(f64::from(settings.render_scale));
+        TAKEN.set(window.stretches().then(|| window.render_scale()));
     }
 }
 

@@ -11,6 +11,7 @@ mod present;
 mod screenshot;
 mod sync_3d;
 
+pub(crate) use present::taken_scale;
 pub use present::{NO_PRESENT_VAR, NoPresent};
 
 use balaur_core::time::Instant;

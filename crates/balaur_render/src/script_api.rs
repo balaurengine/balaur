@@ -31,6 +31,7 @@ const HOLD_CAMERAS: &str = "hold_cameras";
 const PICK_RAY_AT: &str = "pick_ray_at";
 const REFRESH_RATE: &str = "refresh_rate";
 const GPU: &str = "gpu";
+const RENDER_SCALE: &str = "render_scale";
 const DISPLAY: &str = "display";
 #[cfg(feature = "window")]
 const BACKEND: &str = "backend";
@@ -511,8 +512,11 @@ fn install_gpu(m: &mut Module<Engine>) {
     )]);
     m.describe(&[
         (GPU, &[], "() -> Gpu?", "The graphics adapter the window draws with: its `name`, the `backend` (`metal`, `vulkan`, `gl`, `dx12`, `webgpu`), its `kind` (`integrated`, `discrete`, `virtual`, `cpu`, `other`) and the `driver` it says, \"\" where none. Nil before the first window and in a headless run."),
+        (RENDER_SCALE, &[], "() -> float?", "The share of the window's pixels a side that is drawn, as `[window] render_scale` asks: 1 for every pixel. Nil where the system stretches no surface over its window, so the setting is not taken (OpenGL, Windows, Linux, the web, an offscreen run), and before the first frame. Presentation only."),
     ]);
     m.function(GPU, |_eng: &Engine, ()| Ok(gpu()))
+        .effect(Effect::Reads);
+    m.function(RENDER_SCALE, |_eng: &Engine, ()| Ok(render_scale()))
         .effect(Effect::Reads);
 }
 
@@ -562,6 +566,17 @@ fn gpu() -> Value {
 
 #[cfg(not(feature = "window"))]
 fn gpu() -> Value {
+    Value::Nil
+}
+
+/// The render scale the window took; nil where none is.
+#[cfg(feature = "window")]
+fn render_scale() -> Value {
+    crate::kiss3d_backend::taken_scale().map_or(Value::Nil, Value::Num)
+}
+
+#[cfg(not(feature = "window"))]
+fn render_scale() -> Value {
     Value::Nil
 }
 

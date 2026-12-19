@@ -11274,6 +11274,10 @@
         "least": 0,
         "signature": "() -> float"
       },
+      "window::render_scale": {
+        "least": 0,
+        "signature": "() -> float?"
+      },
       "window::safe_area": {
         "least": 0,
         "signature": "() -> window::SafeArea"
@@ -52461,6 +52465,7 @@
         "monitor": "Where in `monitors()` the window is; nil where the system does not say.",
         "monitors": "The monitors the system offers, as the window last read them: when it opened, gained focus or was moved. Empty with no window, on a phone and on the web.",
         "refresh_rate": "Frames per second the display refreshes at, as measured over the last frames; 60 with no window.",
+        "render_scale": "The share of the window's pixels a side that is drawn, as `[window] render_scale` asks: 1 for every pixel. Nil where the system stretches no surface over its window, so the setting is not taken (OpenGL, Windows, Linux, the web, an offscreen run), and before the first frame. Presentation only.",
         "safe_area": "The display's insets in pixels, `{ left, top, right, bottom }`: what a notch or a home bar covers, read once per frame and recorded. Zero on a desktop.",
         "set_app_icon": "Set the application icon, the dock or taskbar one, from a PNG or an SVG in the project. `opts.plate` colours the disc a macOS dock icon sits on, white by default. Replaces `[application] icon` for the run.",
         "set_cursor_grab": "Confine the cursor to the window, for FPS-style mouse look.",
@@ -52483,6 +52488,7 @@
         "monitor": "reads",
         "monitors": "reads",
         "refresh_rate": "reads",
+        "render_scale": "reads",
         "safe_area": "reads",
         "set_app_icon": "external",
         "set_cursor_grab": "external",
@@ -52504,6 +52510,7 @@
         "monitor",
         "monitors",
         "refresh_rate",
+        "render_scale",
         "safe_area",
         "set_app_icon",
         "set_cursor_grab",
@@ -52529,6 +52536,7 @@
         "monitor": "() -> int?",
         "monitors": "() -> [window::Monitor]",
         "refresh_rate": "() -> float",
+        "render_scale": "() -> float?",
         "safe_area": "() -> window::SafeArea",
         "set_app_icon": "(str, window::AppIconOptions?)",
         "set_cursor_grab": "(bool)",

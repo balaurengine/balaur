@@ -71,7 +71,7 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`types`](#types) | 0 | 8 |
 | [`ui`](#ui) | 39 | 70 |
 | [`websocket`](#websocket) | 8 | 17 |
-| [`window`](#window) | 19 | 7 |
+| [`window`](#window) | 20 | 7 |
 
 ## `Vec2`
 
@@ -1641,6 +1641,7 @@ The OS window and the display under it: mode, cursor, app icon, keep-awake, the 
 | `monitor` | `() -> int?` | reads |
 | `monitors` | `() -> [window::Monitor]` | reads |
 | `refresh_rate` | `() -> float` | reads |
+| `render_scale` | `() -> float?` | reads |
 | `safe_area` | `() -> window::SafeArea` | reads |
 | `set_app_icon` | `(str, window::AppIconOptions?)` | external |
 | `set_cursor_grab` | `(bool)` | external |
