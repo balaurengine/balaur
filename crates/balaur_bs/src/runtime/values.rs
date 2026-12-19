@@ -201,19 +201,30 @@ pub(crate) fn read_object(meta: &Meta, m: &(impl Reader + ?Sized), s: &str, p: u
     if p == 0 || READING.with(|reading| reading.borrow().contains(&p)) {
         return Value::Void;
     }
+    Value::Struct(SmolStr::new(s), read_fields(meta, m, s, p, &|_| true))
+}
+
+/// The fields `wanted` names of the class object at `p`, which is not null.
+pub(crate) fn read_fields(
+    meta: &Meta,
+    m: &(impl Reader + ?Sized),
+    s: &str,
+    p: usize,
+    wanted: &dyn Fn(&str) -> bool,
+) -> Vec<(SmolStr, Value)> {
     READING.with(|reading| reading.borrow_mut().push(p));
     let mut off = p + OBJ_HEADER;
     let fields = meta.fields(s).unwrap_or(&[]);
     let values = fields
         .iter()
-        .map(|(n, t)| {
-            let v = read_value(meta, m, t, off);
+        .filter_map(|(n, t)| {
+            let at = off;
             off += 8 * width(meta, t);
-            (SmolStr::new(n), v)
+            wanted(n).then(|| (SmolStr::new(n), read_value(meta, m, t, at)))
         })
         .collect();
     READING.with(|reading| reading.borrow_mut().pop());
-    Value::Struct(SmolStr::new(s), values)
+    values
 }
 
 pub(crate) fn read_str(m: &(impl Reader + ?Sized), p: usize) -> Value {

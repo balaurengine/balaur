@@ -188,6 +188,7 @@ pub fn build_core_sources(app: &mut crate::app::App) {
             }
         },
     );
+    app.add_run_digest_source(words::replay_api::SCRIPTS, crate::digest::push_scripts);
     // Script instances, through the host's own save/load contract. Core never
     // learns the language; NodeId carries no serde, so it travels as bits.
     app.add_snapshot_source(
@@ -201,9 +202,8 @@ pub fn build_core_sources(app: &mut crate::app::App) {
                 .into_iter()
                 .collect();
             let states: Vec<ScriptFrame> = host
-                .save_state()
+                .save_state(&|node| crate::entity_of(node).is_ok_and(|e| shared.contains(&e)))
                 .into_iter()
-                .filter(|(node, _)| crate::entity_of(*node).is_ok_and(|e| shared.contains(&e)))
                 .map(|(node, value)| ScriptFrame {
                     id: crate::entity_of(node)
                         .ok()

@@ -199,6 +199,37 @@ bindings = { rows = [
 }
 
 #[test]
+fn a_row_whose_target_stops_short_of_the_script_that_has_the_method_is_a_warning() {
+    let scene = |target: &str| {
+        format!(
+            r#"[[nodes]]
+id = "bell"
+name = "Bell"
+script = {{ source = "bell.bs" }}
+
+[[nodes]]
+id = "frame"
+name = "Frame"
+parent = "bell"
+
+[[nodes]]
+id = "knob"
+name = "Knob"
+parent = "frame"
+bindings = {{ rows = [
+    {{ event = "pointer_click", action = "call", target = "{target}", value = "hush" }},
+] }}
+"#
+        )
+    };
+    const HUSH: &str = "pub class Bell { node: Node }\nimpl Bell {\n    pub fn hush() {}\n}\n";
+    let said =
+        |target: &str| codes(project(&[("main.toml", &scene(target)), ("bell.bs", HUSH)]).path());
+    assert_eq!(said(".."), ["main.toml:16 row-calls-nothing"]);
+    assert!(said("../..").is_empty(), "{:?}", said("../.."));
+}
+
+#[test]
 fn a_library_script_keeps_its_listen_since_its_user_owns_the_scene() {
     const EAR: &str = "pub class Ear { node: Node }\nimpl Ear {\n    pub fn init() { events::listen(self.node, \"rang\", self.node.get_node(\"Bell\")); }\n    pub fn on_rang(n: any, from: any) {}\n}\n";
     let own = project(&[

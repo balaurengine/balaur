@@ -561,7 +561,10 @@ impl balaur_script::ScriptHost<Engine> for PackedHost {
     fn detach(&self, _: balaur_script::NodeId) {}
     fn update(&self, _: f32) {}
     fn fixed_update(&self, _: f32) {}
-    fn save_state(&self) -> Vec<(balaur_script::NodeId, balaur_script::Value)> {
+    fn save_state(
+        &self,
+        _: &dyn Fn(balaur_script::NodeId) -> bool,
+    ) -> Vec<(balaur_script::NodeId, balaur_script::Value)> {
         Vec::new()
     }
     fn load_state(&self, _: &[(balaur_script::NodeId, balaur_script::Value)]) {}

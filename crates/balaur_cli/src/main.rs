@@ -1071,6 +1071,7 @@ fn edit_project(opts: &EditOpts) -> Result<()> {
     // Before the project loads: the editor's scripts read the platform at
     // init, and a fact that lands after that is a frame of the wrong shell.
     balaur::seed_device(&app);
+    quiet_without_window(&app, Display::of(false, *offscreen));
     if *touch {
         pretend_touchscreen(&app);
     }

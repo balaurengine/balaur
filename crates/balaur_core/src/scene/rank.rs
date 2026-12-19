@@ -115,27 +115,53 @@ pub fn tree_rank(world: &World, root: Entity) -> Rc<TreeRank> {
     built
 }
 
-/// Where `entity` sits in the tree: its place among its siblings at each step
-/// down from the top, so sorting these sorts nodes in tree order. It stays
-/// put when a node elsewhere comes or goes.
-fn tree_place(world: &World, entity: Entity) -> Vec<u32> {
-    let mut place = Vec::new();
-    let mut at = entity;
-    while let Ok(parent) = world.get::<&Parent>(at).map(|parent| parent.0) {
-        let index = world
-            .get::<&Children>(parent)
-            .ok()
-            .and_then(|children| children.0.iter().position(|&child| child == at))
-            .unwrap_or(0);
-        place.push(u32::try_from(index).unwrap_or(u32::MAX));
-        at = parent;
-    }
-    place.reverse();
-    place
+/// Where a node sits: every node of the tree before any outside it, as a
+/// plugin may make one, and those by the stable id at their top. Sorting
+/// these sorts nodes the same whatever order the world stores them in, and
+/// one stays put when a node elsewhere comes or goes.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Place {
+    /// The id at the top of a node outside the tree; empty for one with no
+    /// id, which is all this can say of it.
+    outside: Option<String>,
+    /// Its place among its siblings at each step down from the top.
+    path: Vec<u32>,
 }
 
-/// The nodes holding `Q`, in tree order, each with what `pick` took of it;
-/// one it answers `None` for is left out.
+impl Place {
+    #[must_use]
+    pub fn of(world: &World, entity: Entity) -> Self {
+        let mut path = Vec::new();
+        let mut at = entity;
+        while let Ok(parent) = world.get::<&Parent>(at).map(|parent| parent.0) {
+            let index = world
+                .get::<&Children>(parent)
+                .ok()
+                .and_then(|children| children.0.iter().position(|&child| child == at))
+                .unwrap_or(0);
+            path.push(u32::try_from(index).unwrap_or(u32::MAX));
+            at = parent;
+        }
+        path.reverse();
+        // The engine's root alone carries the counter ids come from.
+        let outside = world
+            .get::<&crate::ids::IdAllocator>(at)
+            .is_err()
+            .then(|| crate::ids::of(world, at).unwrap_or_default());
+        Self { outside, path }
+    }
+
+    /// The same place in an order that puts a node after its children, the
+    /// one scripts run in.
+    #[must_use]
+    pub fn children_first(mut self) -> Self {
+        self.path.push(u32::MAX);
+        self
+    }
+}
+
+/// The nodes holding `Q`, in [`Place`] order, the tree's, each with what
+/// `pick` took of it; one it answers `None` for is left out.
 ///
 /// A query hands nodes out in the order the world stores them, which a node
 /// freed anywhere else moves. A system that does to them what order shows in
@@ -155,7 +181,7 @@ pub fn query_in_tree_order<Q: hecs::Query, T>(
         }
     }
     if found.len() > 1 {
-        found.sort_by_cached_key(|(entity, _)| tree_place(world, *entity));
+        found.sort_by_cached_key(|(entity, _)| Place::of(world, *entity));
     }
     found
 }

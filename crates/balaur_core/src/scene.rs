@@ -21,7 +21,7 @@ pub use place::{
     Placement, appearance_written, overlay_under, placed_since, propagate_transforms,
     propagate_transforms_at, sync_globals,
 };
-pub use rank::{TreeRank, query_in_tree_order, tree_rank};
+pub use rank::{Place, TreeRank, query_in_tree_order, tree_rank};
 pub(crate) use unique::mark as mark_unique;
 pub use unique::{Owner, Unique, UniqueNames};
 
@@ -50,59 +50,64 @@ impl crate::relationships::Sources for Children {
     }
 }
 
-/// Bumped whenever the tree's shape changes: a node attached, detached, moved
-/// among its siblings, or renamed.
-///
-/// Presentation reads it to skip rebuilding what it walked last frame.
-/// Nothing in the simulation branches on it, so it is outside the digest —
-/// and being process-wide, a second engine in the same test only makes the
-/// number move more often, which costs a rebuild and never a wrong picture.
-static SHAPE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+thread_local! {
+    /// Bumped whenever the tree's shape changes: a node attached, detached, moved
+    /// among its siblings, or renamed.
+    ///
+    /// Presentation reads it to skip rebuilding what it walked last frame.
+    /// Nothing in the simulation branches on it, so it is outside the digest.
+    /// Per thread, since an engine stays on the one it was made on; a second
+    /// engine there only makes the number move more often, which costs a rebuild
+    /// and never a wrong picture.
+    static SHAPE: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
 
 /// What the tree's shape is at now. A reader that sees the same number twice
 /// saw no node added, freed, moved or renamed in between.
 #[must_use]
 pub fn shape_revision() -> u64 {
-    SHAPE.load(std::sync::atomic::Ordering::Relaxed)
+    SHAPE.get()
 }
 
 fn shape_changed() {
-    SHAPE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    SHAPE.set(SHAPE.get() + 1);
 }
 
-/// Bumped whenever a node takes another place in the tree: one given another
-/// parent, or moved among its siblings.
-///
-/// A list kept in tree order reads it to know when to sort again. The order
-/// is the tree's and the number only says when to read it, so like `SHAPE`
-/// it is outside the digest, and a second engine in the same process only
-/// makes it move more often, which costs a look at the list and never a
-/// wrong order.
-static ORDER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+thread_local! {
+    /// Bumped whenever a node takes another place in the tree: one given another
+    /// parent, or moved among its siblings.
+    ///
+    /// A list kept in tree order reads it to know when to sort again. The order
+    /// is the tree's and the number only says when to read it, so like `SHAPE`
+    /// it is outside the digest and per thread.
+    static ORDER: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
 
 /// What the order of the nodes in the tree is at now. While the number
 /// holds, the nodes in the tree stand in the same order relative to each
 /// other, however many were added or freed around them.
 #[must_use]
 pub fn order_revision() -> u64 {
-    ORDER.load(std::sync::atomic::Ordering::Relaxed)
+    ORDER.get()
 }
 
 fn order_changed() {
-    ORDER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    ORDER.set(ORDER.get() + 1);
 }
 
-/// Bumped whenever a node's world visibility, tint or overlay changes, so a
-/// layer that caches what it drew knows when the tree hid, showed or faded
-/// something.
-/// Outside the digest for the same reason [`SHAPE`] is.
-static APPEARANCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+thread_local! {
+    /// Bumped whenever a node's world visibility, tint or overlay changes, so a
+    /// layer that caches what it drew knows when the tree hid, showed or faded
+    /// something.
+    /// Outside the digest, and per thread, for the reasons [`SHAPE`] is.
+    static APPEARANCE: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
 
 /// What the tree's appearance is at now. The same number twice means no node
 /// was hidden, shown, re-tinted or overlaid in between.
 #[must_use]
 pub fn appearance_revision() -> u64 {
-    APPEARANCE.load(std::sync::atomic::Ordering::Relaxed)
+    APPEARANCE.get()
 }
 
 /// A parent's children by name, so a path segment is one lookup rather than
@@ -679,12 +684,12 @@ pub fn spawn_node_at(
 /// What makes a snapshot restore reproduce the tree order the digest walks
 /// rather than only the set.
 pub fn move_child_to(world: &World, parent: Entity, entity: Entity, index: usize) {
-    shape_changed();
     if world.get::<&Parent>(entity).map(|p| p.0) != Ok(parent)
         || !crate::relationships::place::<Parent>(world, entity, index)
     {
         return;
     }
+    shape_changed();
     order_changed();
     // Among siblings sharing its name, the earliest may now be another; a
     // unique name stays on its one holder wherever it moves.

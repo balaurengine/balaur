@@ -63,8 +63,62 @@ fn a_local_lives_between_runs() {
 }
 
 fn names(mut nodes: Query<'_, &Name>, mut seen: ResMut<'_, Seen>) {
-    seen.0 = nodes.borrow().iter().map(|name| name.0.clone()).collect();
+    seen.0 = nodes
+        .borrow_unordered()
+        .iter()
+        .map(|name| name.0.clone())
+        .collect();
     seen.0.sort();
+}
+
+fn names_in_order(mut nodes: Query<'_, &Name>, mut seen: ResMut<'_, Seen>) {
+    let found = nodes.in_tree_order(|_, name| Some(name.0.clone()));
+    seen.0 = found.into_iter().map(|(_, name)| name).collect();
+}
+
+#[test]
+fn a_query_in_tree_order_follows_the_tree_not_the_world() {
+    let mut app = app();
+    let root = app.engine.root();
+    let mast = app.engine.spawn_node("Mast", root);
+    let flag = app.engine.spawn_node("Flag", root);
+    // Made last, stored last, and the first of them in the tree.
+    app.engine.spawn_node("Sail", mast);
+    balaur_core::scene::move_child_to(&app.engine.world(), root, flag, 0);
+    app.add_typed(Stage::Update, names_in_order);
+    app.tick(0.0);
+    let seen = app.engine.resource::<Seen>();
+    let named = |name: &String| ["Mast", "Flag", "Sail"].contains(&name.as_str());
+    let seen: Vec<String> = seen
+        .borrow()
+        .0
+        .iter()
+        .filter(|n| named(n))
+        .cloned()
+        .collect();
+    assert_eq!(seen, ["Flag", "Mast", "Sail"]);
+}
+
+#[test]
+fn nodes_outside_the_tree_come_after_it_by_id_whatever_the_world_stores_first() {
+    let mut app = app();
+    let root = app.engine.root();
+    let loose = |id: &str| {
+        let id = id.to_owned();
+        let name = Name(id.clone());
+        app.engine
+            .spawn((name, balaur_core::components::StableId(id)))
+    };
+    loose("b");
+    loose("a");
+    app.engine.spawn_node("Mast", root);
+    app.add_typed(Stage::Update, names_in_order);
+    app.tick(0.0);
+    let seen = app.engine.resource::<Seen>();
+    assert_eq!(
+        seen.borrow().0.last_chunk(),
+        Some(&["Mast", "a", "b"].map(String::from))
+    );
 }
 
 #[test]
@@ -179,7 +233,7 @@ fn double_weights(mut weights: Query<'_, &mut Weight>) {
 }
 
 fn total_weights(mut weights: Query<'_, &Weight>, mut total: ResMut<'_, Total>) {
-    total.0 = weights.par_fold(64, || 0.0, |sum, weight| sum + weight.0, |a, b| a + b);
+    total.0 = weights.par_fold_unordered(64, || 0.0, |sum, weight| sum + weight.0, |a, b| a + b);
 }
 
 #[test]
@@ -214,7 +268,7 @@ fn batches_work_every_match_and_fold_the_same_every_run() {
 struct Pass(u32);
 
 fn write_timers(mut timers: Query<'_, Tracked<Timer>>, pass: Res<'_, Pass>) {
-    timers.for_each(|mut timer| match pass.0 {
+    timers.for_each_unordered(|mut timer| match pass.0 {
         // Read through the item only: nothing is written.
         0 => {
             black_box(timer.wait);
@@ -226,7 +280,7 @@ fn write_timers(mut timers: Query<'_, Tracked<Timer>>, pass: Res<'_, Pass>) {
 
 fn write_untracked(mut timers: Query<'_, &mut Timer>, pass: Res<'_, Pass>) {
     if pass.0 == 2 {
-        timers.for_each(|timer| timer.wait += 1.0);
+        timers.for_each_unordered(|timer| timer.wait += 1.0);
     }
 }
 

@@ -9,7 +9,7 @@
 //! reaches the simulation, and nothing records it.
 //!
 //! Once a script has read a stretch, each frame's parts are summed into the
-//! next one too ([`add_parts`]): the stages, the spans by name, the fixed
+//! next one too (`add_parts`): the stages, the spans by name, the fixed
 //! steps and the process's CPU, so what a frame is made of is read with the
 //! stretch and no script builds [`crate::timings::table`] every frame.
 

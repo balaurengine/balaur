@@ -158,7 +158,7 @@ runs:
         # Binaryen 132, the `wasm-opt` the bare template's budget was measured
         # with (docs/PLAN-build-size.md); the image's own is older and larger.
         binaryen=version_132
-        curl -fsSL "https://github.com/WebAssembly/binaryen/releases/download/$binaryen/binaryen-$binaryen-x86_64-linux.tar.gz" \
+        curl -fsSL --retry 5 "https://github.com/WebAssembly/binaryen/releases/download/$binaryen/binaryen-$binaryen-x86_64-linux.tar.gz" \
           | tar -xz -C "$RUNNER_TEMP"
         echo "$RUNNER_TEMP/binaryen-$binaryen/bin" >>"$GITHUB_PATH"
         want=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/[" ]/,""); sub(/version=/,""); print; exit}' Cargo.lock)

@@ -77,6 +77,16 @@ impl Reentry {
         self.inside(|rt| Ok(rt.get(obj, field))).ok().flatten()
     }
 
+    /// [`Runtime::fields`] from inside the file's engine call.
+    pub fn fields(
+        &self,
+        obj: &Object,
+        wanted: &dyn Fn(&str) -> bool,
+    ) -> Vec<(smol_str::SmolStr, Value)> {
+        self.inside(|rt| Ok(rt.fields(obj, wanted)))
+            .unwrap_or_default()
+    }
+
     /// [`Runtime::read_held`] from inside the file's engine call.
     pub fn read_held(&self, at: u32) -> Value {
         self.inside(|rt| Ok(rt.read_held(at)))

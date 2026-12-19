@@ -264,7 +264,7 @@ fn place_one(
             || slot.tint != appearance.tint
             || slot.overlay != appearance.overlay
         {
-            APPEARANCE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            APPEARANCE.set(APPEARANCE.get() + 1);
         }
         *slot = appearance;
     }

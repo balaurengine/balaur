@@ -107,12 +107,14 @@ pub trait ScriptHost<C: ?Sized> {
     /// here lands on the step it was meant for, on every machine.
     fn fixed_update(&self, dt: f32);
 
-    /// Every live instance's state, for a rollback snapshot.
+    /// The state of every live instance on a node `wanted` answers true for,
+    /// in the order the instances run: what a rollback snapshot keeps and a
+    /// digest hashes.
     ///
     /// The host captures the instance's plain fields: numbers, strings,
     /// booleans, nodes and tables of those. Functions and foreign userdata are
     /// skipped, because neither survives being put down and picked back up.
-    fn save_state(&self) -> Vec<(NodeId, Value)>;
+    fn save_state(&self, wanted: &dyn Fn(NodeId) -> bool) -> Vec<(NodeId, Value)>;
 
     /// Put instances back the way [`ScriptHost::save_state`] found them.
     fn load_state(&self, states: &[(NodeId, Value)]);

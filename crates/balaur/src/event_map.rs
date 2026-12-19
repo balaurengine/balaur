@@ -884,10 +884,10 @@ fn rows(read: &Read, found: &mut Vec<Finding>) {
                 if method.is_empty() || row.target == balaur_core::bindings::ABOVE {
                     continue;
                 }
-                let Leads::Node(called) = scene.leads(n, &row.target) else {
+                let Leads::Node(at_node) = scene.leads(n, &row.target) else {
                     continue;
                 };
-                let called = &scene.nodes[called];
+                let called = &scene.nodes[at_node];
                 let Some(script) = &called.script else {
                     // An instance's script is its prefab's to name, and a
                     // target's may be set as the game runs.
@@ -897,6 +897,15 @@ fn rows(read: &Read, found: &mut Vec<Finding>) {
                             rule::CALLS_NOTHING,
                             format!(
                                 "`{}` runs no script, so this row calls nothing",
+                                called.name
+                            ),
+                        ));
+                    } else if let Some(meant) = above_with(read, scene, at_node, &method) {
+                        found.push(at(
+                            row,
+                            rule::CALLS_NOTHING,
+                            format!(
+                                "`{}` runs no script, so this row calls nothing; `{method}` is on `{meant}`, above it",
                                 called.name
                             ),
                         ));
@@ -917,6 +926,25 @@ fn rows(read: &Read, found: &mut Vec<Finding>) {
             twice_by_listen(read, s, n, found);
         }
     }
+}
+
+/// The nearest node above `node` whose script has `method`: the one a target
+/// a step short of it meant.
+fn above_with<'a>(
+    read: &Read,
+    scene: &'a attachments::SceneFacts,
+    node: usize,
+    method: &str,
+) -> Option<&'a str> {
+    std::iter::successors(scene.nodes[node].parent, |&up| scene.nodes[up].parent)
+        .map(|up| &scene.nodes[up])
+        .find(|up| {
+            up.script
+                .as_ref()
+                .and_then(|script| read.names.get(script))
+                .is_some_and(|names| names.methods.iter().any(|(m, _)| m == method))
+        })
+        .map(|up| up.name.as_str())
 }
 
 /// A row and a listen in the node's own script hearing the same sender.

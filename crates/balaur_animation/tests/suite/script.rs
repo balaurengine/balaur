@@ -132,7 +132,7 @@ fn field(app: &App, entity: Entity, name: &str) -> Value {
         .engine
         .script_host()
         .unwrap()
-        .save_state()
+        .save_state(&|_| true)
         .into_iter()
         .find_map(|(node, state)| (node == id).then_some(state));
     let Some(Value::Map(fields)) = state else {

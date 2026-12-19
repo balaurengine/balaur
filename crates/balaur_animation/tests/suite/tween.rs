@@ -972,7 +972,7 @@ fn landed(app: &App, entity: Entity) -> Option<i64> {
     let state = app
         .engine
         .script_host()?
-        .save_state()
+        .save_state(&|_| true)
         .into_iter()
         .find_map(|(node, state)| (node == id).then_some(state))?;
     let balaur_script::Value::Map(fields) = state else {

@@ -56,8 +56,8 @@ impl BsHost {
     /// Put the instances in pass order, when a script was attached or a node
     /// took another place since the last ask: a reader of a list kept from
     /// this one asks first. Sorted by the tree's kept ranking; an instance
-    /// whose node is outside the tree comes last, in the order it was
-    /// attached.
+    /// whose node is outside the tree, as a plugin may make one, comes last,
+    /// where [`scene::Place`] puts it.
     pub(super) fn settle_order(&self) {
         let roster = &self.inner.instances;
         let now = scene::order_revision();
@@ -65,12 +65,14 @@ impl BsHost {
             return;
         }
         let engine = &self.inner.engine;
-        let rank = scene::tree_rank(&engine.world(), engine.root());
+        let world = engine.world();
+        let rank = scene::tree_rank(&world, engine.root());
         let place = |inst: &Rc<Instance>| {
-            balaur_core::entity_of(NodeId(inst.node))
-                .ok()
+            let entity = balaur_core::entity_of(NodeId(inst.node)).ok();
+            // `Ok` sorts before `Err`: the tree, then the nodes outside it.
+            entity
                 .and_then(|entity| rank.children_first(entity))
-                .unwrap_or(u32::MAX)
+                .ok_or_else(|| entity.map(|e| scene::Place::of(&world, e).children_first()))
         };
         let mut list = roster.list.borrow_mut();
         if !list.is_sorted_by_key(place) {

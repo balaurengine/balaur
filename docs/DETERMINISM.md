@@ -46,6 +46,15 @@ One `<tick> <digest>` per line. Two runs that differ parted at the first
 differing line, so `diff` them across machines. CI does this for five examples
 (`scripts/determinism_trace.sh` names them) on Linux, macOS and Windows.
 
+A digest covers the scene, what plugins add, the random stream and every
+script's variables, a variable as `scripts/n_ball/speed`. One is taken only
+while something compares it: `--trace-digest`, a recording with per-tick
+digests and its `--verify`, and a multiplayer match. A plain run takes none.
+
+A match compares no script variable: each machine calls `update` on its own
+frames, so `self.bob` above differs between two machines that agree. A wrong
+variable shows there once it moves a node.
+
 ## Recording
 
 ```bash
@@ -141,7 +150,7 @@ scenes standing are world state.
 | A shader's `time()` | Handled — it reads `time::elapsed()`, so a run at `--fixed-tick` and a replay draw the same frames |
 | Iterating a map's keys | Handled — a map keeps the order its keys were added |
 | Timers that run out on one step | Handled — each `timeout` goes out in tree order, whatever else the world holds |
-| The order scripts run in | Handled — a pass calls a node's children before it and siblings as the tree has them, whenever each script was attached |
+| The order scripts run in | Handled — a pass calls a node's children before it and siblings as the tree has them, whenever each script was attached. A node a plugin made outside the tree comes after them all, by its id |
 | A recording started part-way through a frame | Handled — the game holds through the rest of that frame, as a replay holds the frame it loads in |
 | A tween's handle | Handled — the editor's own tweens count apart from the game's, and the header carries where the game's start |
 | A plugin's own fixed-step accumulator | Handled for the animation player's playhead and springs — each drops its remainder when `Engine::step_restarts` moves, and under a hold only when `Engine::hold_keeps_remainder` says to, as the app does. A tool's own clips and tweens, outside the held subtree, step through a hold on a remainder apart from the game's |
@@ -176,8 +185,15 @@ reg.add_replay_resource::<WidgetInputSnapshot>("ui");
 // State a component does not report — `body3d` reports its kind, not velocity.
 reg.add_digest_source("physics", |eng, out| { /* push labelled entries */ });
 
+// State each machine keeps on its own frames: replays compare it, a match does not.
+reg.add_run_digest_source("trails", |eng, out| { /* push labelled entries */ });
+
 // The nodes holding a component, for doing to them what order shows in.
 let found = scene::query_in_tree_order::<&Timer, _>(&world, |node, timer| timer.running.then_some(()));
+
+// The same from a typed system's `Query`. Its `for_each_unordered` and
+// `borrow_unordered` take the world's own order, and `// order:` says why none shows.
+let found = ships.in_tree_order(|node, ship| ship.sinking.then_some(()));
 
 // Something a timeline should show. Free when nothing is recording.
 replay::event(eng, "net.request", format!("{method} {url}"), None);

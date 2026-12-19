@@ -290,7 +290,7 @@ stateDiagram-v2
 | `resimulating` | last tick run again | `clean` | Sets the flag off, then runs the next tick. |
 | `clean` | `advance` | `clean` | `run_tick(next)`, then adds 1 to `next`. |
 
-`run_tick` pushes a snapshot, sets the clock, decides inputs, records them in `used`, writes `TickInputs`, calls `App::tick`, stores the digest and prunes the journal.
+`run_tick` pushes a snapshot, sets the clock, decides inputs, records them in `used`, writes `TickInputs`, calls `App::tick`, stores the `peer_digest` and prunes the journal.
 
 Starts in `clean`. Never ends: its owner drops it, such as `NetSession` in `balaur_net`. A drop after a tick ran resets `Clock`.
 

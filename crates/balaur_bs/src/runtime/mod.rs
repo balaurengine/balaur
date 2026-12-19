@@ -444,14 +444,16 @@ impl Runtime {
             .collect()
     }
 
-    /// Every field of `obj`, by name.
-    pub fn fields(&mut self, obj: &Object) -> Vec<(smol_str::SmolStr, Value)> {
+    /// Each field of `obj` whose name `wanted` answers true for, by name. The
+    /// rest are not read: one may hold another object, and all it holds.
+    pub fn fields(
+        &mut self,
+        obj: &Object,
+        wanted: &dyn Fn(&str) -> bool,
+    ) -> Vec<(smol_str::SmolStr, Value)> {
         self.in_unit(obj.unit, |rt| {
-            let ty = Rc::clone(&obj.ty);
-            match decode(&rt.meta, &Live(&*rt.wasm), &ty, &obj.raw) {
-                Value::Struct(_, fields) => fields,
-                _ => vec![],
-            }
+            let at = obj.raw[0].i32() as u32 as usize;
+            values::read_fields(&rt.meta, &Live(&*rt.wasm), obj.type_name(), at, wanted)
         })
     }
 

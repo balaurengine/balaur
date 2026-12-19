@@ -153,17 +153,17 @@ fn drop_point(state: &mut editor::State) -> [float] {
     sceneedit::view_centre(state)
 }
 
-/// Add one node carrying `parts` under the scene's root, at the drop point.
-/// History is the caller's, and so is selecting what was placed.
-fn place(state: &mut editor::State, name: str, parts: any) -> Node {
+/// Add one node carrying `parts` under the scene's root, at the drop point, as
+/// the history step `label`. Selecting what was placed is the caller's.
+fn place(state: &mut editor::State, label: str, name: str, parts: any) -> Node {
+    let root = sceneedit::open_root(state, "place {name} in");
+    if root == nil {
+        return nil;
+    }
+    history::record(state, label);
     let entry: any = { components::TRANSFORM: { inspector_fields::POSITION: drop_point(state) } };
     for key in parts.keys() {
         entry[key] = parts[key];
-    }
-    let root = state.scene_root;
-    if root == nil {
-        log::warn("dropin: no scene open to place '{name}' in");
-        return nil;
     }
     sceneedit::spawn(state, root.unwrap(), name, entry)
 }
@@ -179,11 +179,11 @@ fn drop_image(state: &mut editor::State, path: str) -> Node {
 }
 
 fn place_image(state: &mut editor::State, rel: str, name: str) -> Node {
-    history::record(state, "drop " + rel);
+    let label = "drop " + rel;
     if model::is_2d(state) {
-        place(state, name, { component::SPRITE: { panel_keys::TEXTURE: rel } })
+        place(state, label, name, { component::SPRITE: { panel_keys::TEXTURE: rel } })
     } else {
-        place(state, name, {
+        place(state, label, name, {
             components::SHAPE3D: { schema_fields::SHAPE: { fields::KIND: render::SHAPE_BOX, layout_fields::SIZE: [1.0, 0.002, 1.0] } },
             components::MESH: { panel_keys::TEXTURE: rel },
         })
@@ -223,17 +223,17 @@ fn drop_sky(state: &mut editor::State, path: str) -> Node {
 /// a drop and a library placement both end in. Answers the node that holds
 /// the sky.
 pub fn name_sky(state: &mut editor::State, rel: str, label: str) -> Node {
-    history::record(state, label);
     // The last `environment` in tree order wins, so an existing one is
     // retargeted rather than joined by a second.
     for found in state.nodes {
         if found.is_valid() && found.has_component(ENVIRONMENT) {
+            history::record(state, label);
             found.environment.sky = rel;
             log::info("sky is now " + rel);
             return found;
         }
     }
-    place(state, "Environment", { ENVIRONMENT: { SKY: rel } })
+    place(state, label, "Environment", { ENVIRONMENT: { SKY: rel } })
 }
 
 /// A font is copied and nothing is placed: a font is named by a `text`
@@ -408,8 +408,7 @@ pub fn place_file(state: &mut editor::State, rel: str) -> bool {
     } else if kind == asset_kinds::SKY {
         name_sky(state, rel, "drop sky")
     } else if recipes::is_model(rel) && !model::is_2d(state) {
-        history::record(state, "drop " + rel);
-        place(state, stem_of(rel), { components::MESH: { inspector_fields::SOURCE: { inspector_fields::SOURCE: rel } } })
+        place(state, "drop " + rel, stem_of(rel), { components::MESH: { inspector_fields::SOURCE: { inspector_fields::SOURCE: rel } } })
     } else {
         log::warn("{file_name(rel)} is not a thing to place in the scene");
         nothing()

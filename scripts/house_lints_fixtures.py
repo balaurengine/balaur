@@ -98,6 +98,16 @@ fn ring_in_order(world: &hecs::World, root: Entity) {
     }
     late.sort();
 }
+
+fn steer(mut ships: Query<'_, &Ship>) {
+    ships.for_each_unordered(|ship| ring(ship)); // caught: storage-order
+    for ship in ships.borrow_unordered().iter() {} // caught: storage-order
+    let sum = ships.par_fold_unordered(64, || 0.0, add, add); // caught: storage-order
+    // order: a count, the same whatever the order.
+    ships.for_each_unordered(|_| count += 1);
+    for (node, ()) in ships.in_tree_order(|_, _| Some(())) {}
+    ships.par_for_each(64, |ship| ship.turn());
+}
 '''
 
 

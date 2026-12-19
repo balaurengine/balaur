@@ -133,7 +133,7 @@ fn field(app: &App, node: Entity, name: &str) -> i64 {
     let host = app.engine.script_host().expect("a script host");
     let id = balaur::node_id_of(node);
     let (_, state) = host
-        .save_state()
+        .save_state(&|_| true)
         .into_iter()
         .find(|(at, _)| *at == id)
         .expect("the node keeps an instance");

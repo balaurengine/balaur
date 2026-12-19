@@ -217,21 +217,24 @@ impl ScriptHost<Engine> for BsHost {
         );
     }
 
-    fn save_state(&self) -> Vec<(NodeId, Value)> {
+    fn save_state(&self, wanted: &dyn Fn(NodeId) -> bool) -> Vec<(NodeId, Value)> {
         let mut out = vec![];
         for inst in self.instances() {
+            if !wanted(NodeId(inst.node)) {
+                continue;
+            }
             let Some(file) = self.inner.files.borrow().get(&inst.path).map(Rc::clone) else {
                 continue;
             };
-            let fields = inst
-                .obj
-                .borrow()
+            let (held, lent) = (inst.obj.borrow(), inst.lent.borrow());
+            // A script asking from inside its own call has its object out, and
+            // its state is read off the second holder the call left.
+            let own = |name: &str| !self.is_link(inst.node, name);
+            let fields = held
                 .as_ref()
-                .map(|o| file.home.rt.borrow_mut().fields(o))
-                .unwrap_or_default()
-                .into_iter()
-                .filter(|(name, _)| !self.is_link(inst.node, name))
-                .collect::<Vec<_>>();
+                .or(lent.as_ref())
+                .map(|o| file.either(|rt| rt.fields(o, &own), |re| re.fields(o, &own)))
+                .unwrap_or_default();
             out.push((
                 NodeId(inst.node),
                 Value::Map(

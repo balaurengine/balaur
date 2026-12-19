@@ -84,7 +84,7 @@ pub fn relate<R: Relationship>(
 }
 
 /// Move `source` to place `at` among its target's sources, clamped to the
-/// end; answers whether it was there to move.
+/// end; answers whether that is another place than it had.
 pub fn place<R: Relationship>(world: &World, source: Entity, at: usize) -> bool {
     let Some(target) = target_of::<R>(world, source) else {
         return false;
@@ -97,8 +97,9 @@ pub fn place<R: Relationship>(world: &World, source: Entity, at: usize) -> bool 
         return false;
     };
     let moved = list.remove(from);
-    list.insert(at.min(list.len()), moved);
-    true
+    let to = at.min(list.len());
+    list.insert(to, moved);
+    to != from
 }
 
 /// Take every source in `gone` out of `target`'s sources in one pass,

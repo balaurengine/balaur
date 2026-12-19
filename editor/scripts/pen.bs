@@ -310,9 +310,8 @@ pub fn toggle_closed(state: &mut editor::State) {
 /// Make a node that strokes a fresh, empty `path2d`, so the Pen has something
 /// to draw into from a scene that has none.
 pub fn new_path(state: &mut editor::State) {
-    let root = state.scene_root;
+    let root = sceneedit::open_root(state, "add a path to");
     if root == nil {
-        log::warn("pen: no scene open to add a path to");
         return;
     }
     let scene_root = root.unwrap();

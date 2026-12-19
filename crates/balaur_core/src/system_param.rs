@@ -181,8 +181,13 @@ impl<T: 'static> SystemParam for Option<ResMut<'_, T>> {
     }
 }
 
-/// The entities matching `Q`: [`Query::for_each`], or [`Query::borrow`] and
-/// its `iter()`. Two queries writing one component clash when both are
+/// The entities matching `Q`.
+///
+/// [`Query::in_tree_order`] is for work whose order shows: an event, a script
+/// call, a sum. The `_unordered` ones hand matches out as the world stores
+/// them, which a node freed anywhere else moves, so each call says
+/// `// order:` why no order can be seen. [`Query::par_for_each`] works every
+/// match alone. Two queries writing one component clash when both are
 /// borrowed at once, which hecs refuses naming the component.
 pub struct Query<'w, Q: hecs::Query> {
     world: Ref<'w, hecs::World>,
@@ -190,16 +195,24 @@ pub struct Query<'w, Q: hecs::Query> {
 }
 
 impl<Q: hecs::Query> Query<'_, Q> {
+    /// Every match in tree order, each with what `pick` took of it: see
+    /// [`crate::scene::query_in_tree_order`].
+    pub fn in_tree_order<T>(
+        &mut self,
+        pick: impl FnMut(Entity, Q::Item<'_>) -> Option<T>,
+    ) -> Vec<(Entity, T)> {
+        crate::scene::query_in_tree_order::<Q, T>(&self.world, pick)
+    }
+
     /// Every match, borrowed for as long as the borrow lives.
-    pub fn borrow(&mut self) -> hecs::QueryBorrow<'_, Q> {
-        // order: the world's own, handed on; a system whose order shows asks
-        // `scene::query_in_tree_order`.
+    pub fn borrow_unordered(&mut self) -> hecs::QueryBorrow<'_, Q> {
+        // order: the caller says, as the name asks.
         self.world.query::<Q>()
     }
 
     /// Hand `each` every match.
-    pub fn for_each(&mut self, mut each: impl FnMut(Q::Item<'_>)) {
-        // order: the world's own, as `borrow` hands it on.
+    pub fn for_each_unordered(&mut self, mut each: impl FnMut(Q::Item<'_>)) {
+        // order: the caller says, as the name asks.
         for item in &mut self.world.query::<Q>() {
             each(item);
         }
@@ -212,14 +225,17 @@ impl<Q: hecs::Query> Query<'_, Q> {
     where
         for<'a> Q::Item<'a>: Send,
     {
-        self.par_fold(batch, || (), |(), item| each(item), |(), ()| ());
+        // order: each match is worked alone.
+        self.par_fold_unordered(batch, || (), |(), item| each(item), |(), ()| ());
     }
 
     /// Fold every match into one value: each batch of `batch` from `start()`
     /// with `fold`, on the thread pool natively, then the batches' values
-    /// combined in batch order, so the answer is the same on every run and
-    /// every target whatever the threads did.
-    pub fn par_fold<R: Send>(
+    /// combined in batch order, so the threads never show in the answer. Which
+    /// match is in which batch is the world's storage order, so a `fold` that
+    /// order shows in, as a sum of floats does, can answer otherwise after a
+    /// node elsewhere was freed.
+    pub fn par_fold_unordered<R: Send>(
         &mut self,
         batch: u32,
         start: impl Fn() -> R + Send + Sync,

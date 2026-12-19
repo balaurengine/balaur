@@ -1789,6 +1789,10 @@ asserts, what CI diffs, what a peer would exchange.
   dimensions. A soft body's entry hashes every piece's particle velocities and
   its topology version, so two machines that tore differently diverge on that
   step.
+- **Script variables are in a run's digest, not a match's.** They are an
+  `App::add_run_digest_source`, so a replay parts on the tick one goes wrong.
+  Peers compare `peer_digest`, which skips those sources: each machine calls
+  `update` on its own frames.
 - The walk is scene-tree order: peers that agree have the same tree, and a
   reparent is state worth catching.
 

@@ -281,6 +281,14 @@ fn landing(state: editor::State, parent: Node) -> [float] {
     [centre.x - origin.x, centre.y - origin.y, centre.z - origin.z]
 }
 
+/// The open scene's root, or nil with a line saying to open one to `purpose`.
+pub fn open_root(state: editor::State, purpose: str) -> Node? {
+    if state.scene_root == nil {
+        log::info("open a scene to " + purpose);
+    }
+    state.scene_root
+}
+
 /// Build one node from a scene file's node table under `parent`, last among
 /// its children, named `name` made unique and given a fresh id: how the
 /// editor makes every node, so each carries a scene's id across a save and a

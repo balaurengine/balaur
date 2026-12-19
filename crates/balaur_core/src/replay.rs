@@ -1165,9 +1165,9 @@ pub(crate) fn after_frame(eng: &Engine) {
                 eprintln!("PLAY {} {}", e.label, e.digest);
             }
         }
-        let live = crate::digest::digest(eng).0;
-        if live != expected && player.diverged.is_none() {
-            player.diverged = Some(Divergence {
+        if player.diverged.is_none() {
+            let live = crate::digest::digest(eng).0;
+            player.diverged = (live != expected).then_some(Divergence {
                 tick,
                 recorded: expected,
                 replayed: live,

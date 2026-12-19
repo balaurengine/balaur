@@ -183,6 +183,17 @@ impl<'a> Registry<'a> {
         self.app.add_digest_source(name, source);
     }
 
+    /// [`Registry::add_digest_source`] for state this machine keeps on its
+    /// own frames: a replay and a trace compare it, the machines of a match
+    /// do not.
+    pub fn add_run_digest_source(
+        &mut self,
+        name: &str,
+        source: fn(&Engine, &mut Vec<balaur_core::digest::Entry>),
+    ) {
+        self.app.add_run_digest_source(name, source);
+    }
+
     /// What this plugin saves and restores when a session rolls back.
     pub fn add_snapshot_source(
         &mut self,

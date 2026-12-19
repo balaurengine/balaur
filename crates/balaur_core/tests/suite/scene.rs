@@ -793,3 +793,17 @@ fn the_order_revision_moves_when_a_node_takes_another_place() {
     scene::reparent(&mut engine.world_mut(), d, b).unwrap();
     assert_ne!(scene::order_revision(), moved, "given another parent");
 }
+
+#[test]
+fn the_order_revision_stands_while_nodes_come_go_and_take_names() {
+    let (engine, a, b, _) = tree();
+    let at = scene::order_revision();
+    let d = scene::spawn_node(&mut engine.world_mut(), "D", a);
+    assert_eq!(scene::order_revision(), at, "spawned");
+    scene::rename(&engine.world(), d, "E");
+    assert_eq!(scene::order_revision(), at, "renamed");
+    scene::free_node(&engine, b);
+    assert_eq!(scene::order_revision(), at, "freed");
+    scene::move_child_to(&engine.world(), a, d, usize::MAX);
+    assert_eq!(scene::order_revision(), at, "moved to where it stands");
+}

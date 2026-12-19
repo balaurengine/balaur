@@ -74,9 +74,9 @@ runs:
         cd "$work"
         # Every asset is checked against the release's own SHA256SUMS, which is
         # what `balaur export` and `balaur update` verify downloads against too.
-        curl -fsSL -O "$base/SHA256SUMS"
+        curl -fsSL --retry 5 -O "$base/SHA256SUMS"
         fetch() {
-          curl -fsSL -o "$1" "$base/$1"
+          curl -fsSL --retry 5 -o "$1" "$base/$1"
           grep " \(\*\)\?$1\$" SHA256SUMS | sha256sum -c - >/dev/null \
             || { echo "::error::$1 does not match the release's SHA256SUMS"; exit 1; }
         }

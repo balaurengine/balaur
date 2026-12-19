@@ -373,7 +373,7 @@ impl Session {
             slot.borrow_mut().0 = inputs;
         }
         app.tick(dt);
-        self.digests.insert(tick, digest::digest(&app.engine));
+        self.digests.insert(tick, digest::peer_digest(&app.engine));
         // A tick the ring has dropped can never be re-run, so its digest can
         // never change and nobody can still be asking about it.
         if let Some(earliest) = self.ring.earliest() {

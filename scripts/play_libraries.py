@@ -41,6 +41,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -54,6 +55,8 @@ REPOSITORIES = {
     "google": "https://dl.google.com/android/maven2",
     "central": "https://repo1.maven.org/maven2",
 }
+# What a repository answers when it is asked too often or cannot serve now.
+BUSY = {408, 429, 500, 502, 503, 504}
 POM = "{http://maven.apache.org/POM/4.0.0}"
 ANDROID = "http://schemas.android.com/apk/res/android"
 TOOLS = "http://schemas.android.com/tools"
@@ -87,14 +90,26 @@ def requested(version: str) -> str:
 
 
 def fetch_bytes(url: str) -> bytes | None:
+    """The file at `url`, or None for a 404. A repository that is busy, or says
+    too many asked, is asked again: after as long as it names, else a wait
+    that doubles."""
     request = urllib.request.Request(url, headers={"User-Agent": "balaur-play-libraries"})
-    try:
-        with urllib.request.urlopen(request, timeout=60) as response:
-            return response.read()
-    except urllib.error.HTTPError as err:
-        if err.code == 404:
-            return None
-        raise
+    for wait in (2, 4, 8, 16, 32, None):
+        try:
+            with urllib.request.urlopen(request, timeout=60) as response:
+                return response.read()
+        except urllib.error.HTTPError as err:
+            if err.code == 404:
+                return None
+            if wait is None or err.code not in BUSY:
+                raise
+            named = err.headers.get("Retry-After", "")
+            time.sleep(min(int(named), 120) if named.isdigit() else wait)
+        except (urllib.error.URLError, TimeoutError):
+            if wait is None:
+                raise
+            time.sleep(wait)
+    raise AssertionError
 
 
 def artifact_path(group: str, name: str, version: str, ext: str) -> str:

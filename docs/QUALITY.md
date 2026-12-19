@@ -51,7 +51,7 @@ a limit. CI writes it to the house-rules job's summary, and gates on none of it.
 | --- | --- |
 | `platform-float-math` | `.sin()`, `f32::sin(x)`, `.powf()` and the rest of the inexact list |
 | `nondeterministic-iteration` | a walk over a `HashMap`/`HashSet`: a `for`, `iter`, `keys`, `values`, `drain`, `retain` and the like, on the type or on a name the file gives one. A name spelled bare or on `self` is read from the file's own declarations; a field reached through another value counts where the tree types that name as a hash map and as nothing else. `DetHashMap`/`DetHashSet` are the substitutes; a site says `// order:` where what it took is sorted, or why no order can be seen |
-| `storage-order` | a `world.query` outside the renderer that does not say `// order:` why no order can be seen; a system whose order shows finds its nodes with `scene::query_in_tree_order` |
+| `storage-order` | a `world.query`, or a typed `Query`'s `_unordered` call, outside the renderer that does not say `// order:` why no order can be seen; a system whose order shows finds its nodes with `scene::query_in_tree_order` or `Query::in_tree_order` |
 | `channel-outside-external-io` | an `mpsc` channel in a file naming neither `ExternalIo` nor `replay::suppressed` |
 | `world-write` | `.world_mut()` outside `balaur_core` and tests; `Engine`'s spawn, insert, remove, reparent and despawn are the door |
 | `borrow-across-reentry` | a `RefCell` borrow still held across a call that can re-enter the engine |

@@ -195,7 +195,8 @@ def hash_walks(names: frozenset[str], reached: bool) -> re.Pattern | None:
 
 # A world query hands nodes out in the order the world stores them, which a
 # node freed anywhere else moves. The renderer draws what it finds.
-WORLD_QUERY = re.compile(r"\.query(?:_mut)?::<")
+WORLD_QUERY = re.compile(
+    r"\.query(?:_mut)?::<|\.(?:borrow|for_each|par_fold)_unordered\(")
 STORAGE_ORDER_EXEMPT = {"balaur_render"}
 
 

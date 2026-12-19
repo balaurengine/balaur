@@ -30,6 +30,15 @@ impl Mark {
 }
 ";
 
+/// A mark outside the tree, where no path leads to the clock: it holds it.
+const LOOSE: &str = "pub class Loose { node: Node, pub clock: Node, at: int }
+impl Loose {
+    pub fn update(dt: float) {
+        self.at = self.clock.call(\"next\").as_int();
+    }
+}
+";
+
 const SCENE: &str = "[[nodes]]
 id = \"stage\"
 name = \"Stage\"
@@ -70,6 +79,7 @@ fn stage() -> (tempfile::TempDir, App) {
     std::fs::write(dir.path().join("main.toml"), SCENE).unwrap();
     std::fs::write(dir.path().join("scripts/clock.bs"), CLOCK).unwrap();
     std::fs::write(dir.path().join("scripts/mark.bs"), MARK).unwrap();
+    std::fs::write(dir.path().join("scripts/loose.bs"), LOOSE).unwrap();
     let app = booted(dir.path());
     (dir, app)
 }
@@ -162,4 +172,40 @@ fn a_script_freed_leaves_the_rest_in_their_order() {
     scene::free_node(&app.engine, node(&app, "Stage/A/B"));
     let marks = ["Stage/A", "Stage/C", "Stage/A/D"];
     assert_eq!(called(&mut app, &marks), ["D", "A", "C"]);
+}
+
+/// A plugin's node: an id and no parent, so it is in no tree.
+fn loose(app: &App, id: &str) -> Entity {
+    let made = app.engine.spawn((
+        scene::Name(id.to_string()),
+        balaur_core::components::StableId(id.to_string()),
+    ));
+    let host = app.engine.script_host().unwrap();
+    let clock = balaur_core::node_id_of(node(app, "Stage/Clock"));
+    host.attach_with_props(
+        balaur_core::node_id_of(made),
+        "scripts/loose.bs",
+        &[("clock".into(), balaur_script::Value::Node(clock.0))],
+    )
+    .unwrap();
+    made
+}
+
+#[test]
+fn scripts_outside_the_tree_run_after_it_by_id_however_they_were_attached() {
+    let orders = [["x", "y", "z"], ["z", "x", "y"]].map(|attached| {
+        let (_dir, mut app) = stage();
+        let mut made = attached.map(|id| (id, loose(&app, id)));
+        ticked(&mut app, 1);
+        let host = app.engine.script_host().unwrap();
+        let at = |node: Entity| match host.script_field(balaur_core::node_id_of(node), "at") {
+            Some(balaur_script::Value::Int(at)) => at,
+            other => panic!("no turn: {other:?}"),
+        };
+        made.sort_by_key(|(_, node)| at(*node));
+        let (first, last) = (at(made[0].1), at(node(&app, "Stage/C")));
+        assert!(first > last, "after the tree: {first} and {last}");
+        made.map(|(id, _)| id)
+    });
+    assert_eq!(orders, [["x", "y", "z"]; 2]);
 }

@@ -155,7 +155,7 @@ fn inits(app: &App, node: Entity) -> i64 {
         .engine
         .script_host()
         .unwrap()
-        .save_state()
+        .save_state(&|_| true)
         .into_iter()
         .find(|(at, _)| *at == id)
         .expect("the row keeps an instance");
