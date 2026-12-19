@@ -1028,3 +1028,28 @@ fn letter_spacing_leaves_joined_letters_together() {
     assert!((width("العربية", 3.0) - width("العربية", 0.0)).abs() < 0.01);
     assert!(width("Arabic", 3.0) > width("Arabic", 0.0));
 }
+
+#[test]
+fn a_texture_the_atlas_outgrew_outlives_the_pass_that_painted_with_it() {
+    let ctx = egui::Context::default();
+    let mut state = asking();
+    let freed = |state: &mut TextState, text: &str, sizes: std::ops::Range<u16>| {
+        ctx.begin_pass(egui::RawInput::default());
+        let first = state.shape_for_egui(&ctx, &Request::new(text, 20.0).as_ref());
+        assert!(!first.quads.is_empty());
+        let painted = state.texture().unwrap();
+        for size in sizes {
+            state.shape_for_egui(&ctx, &Request::new("Wide Glyphs", f32::from(size)).as_ref());
+        }
+        let mut out = ctx.end_pass();
+        let gone = out.textures_delta.free.contains(&painted);
+        let any = !out.textures_delta.free.is_empty();
+        out.textures_delta.clear();
+        (painted, state.texture().unwrap(), gone, any)
+    };
+    let (old, new, gone, _) = freed(&mut state, "a", 60..90);
+    assert_ne!(old, new, "the atlas grew within the pass");
+    assert!(!gone, "this pass's shapes still sample it");
+    let (_, _, _, any) = freed(&mut state, "a", 0..0);
+    assert!(any, "the next pass draws in its place, and frees it");
+}

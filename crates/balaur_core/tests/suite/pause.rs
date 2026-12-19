@@ -148,6 +148,28 @@ fn a_timer_is_held_by_a_pause_unless_its_node_runs_always() {
 }
 
 #[test]
+fn a_timer_in_a_scene_being_edited_does_not_count() {
+    let mut app = app();
+    let edited = spawn_node(&mut app.engine.world_mut(), "Edited", app.engine.root());
+    let wait = toml::toml! { wait_time = 1.0 autostart = true };
+    balaur_core::components::patch(&app.engine, edited, "timer", &toml::Value::Table(wait))
+        .unwrap();
+    let left = |app: &App| {
+        balaur_core::components::get(&app.engine, edited, "timer")
+            .and_then(|v| v.get("time_left").and_then(toml::Value::as_float))
+            .unwrap()
+    };
+
+    balaur_core::changes::keep_changes(&app.engine, Some(edited));
+    app.tick(fixed_dt() * 3.0);
+    assert!((left(&app) - 1.0).abs() < 1e-9, "nothing plays yet");
+
+    balaur_core::changes::keep_changes(&app.engine, None);
+    app.tick(fixed_dt() * 3.0);
+    assert!(left(&app) < 1.0, "play counts it");
+}
+
+#[test]
 fn a_time_scale_of_a_half_takes_half_the_steps_and_double_takes_twice() {
     let count_steps = |scale: f32, frames: u32| {
         let mut app = app();

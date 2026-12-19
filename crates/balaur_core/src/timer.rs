@@ -36,7 +36,7 @@ pub struct Timer {
     pub one_shot: bool,
     /// Whether it is counting; set true to start it from `wait_time`, false to stop it
     pub running: bool,
-    /// Seconds until the next `timeout` Read-only: engine output the inspector shows but never writes.
+    /// Seconds until the next `timeout`
     #[property(name = "time_left", min = 0.0)]
     pub left: f32,
 }
@@ -93,9 +93,16 @@ pub(crate) fn step_system(eng: &Engine, dt: f32) {
     let fired = {
         let paused = crate::process::pause(eng);
         let hosted = eng.debug_scope();
+        let edited = crate::changes::edited_root(eng);
         let world = eng.world();
         crate::scene::query_in_tree_order::<&mut Timer, _>(&world, |entity, timer| {
             if !timer.running || !crate::process::ticks(&world, entity, paused) {
+                return None;
+            }
+            // Play starts from the scene as edited, which holds what a timer
+            // has left: one counting meanwhile would start each play, and the
+            // replay of it, from another count.
+            if edited.is_some_and(|root| crate::scene::is_within(&world, entity, root)) {
                 return None;
             }
             timer.left -= dt;

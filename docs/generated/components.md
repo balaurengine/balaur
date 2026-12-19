@@ -1120,7 +1120,7 @@ How the node's `tile_collision` builds the tiles whose collision is polygons, th
 
 ### `tilemap`
 
-`2d` · `render` · 9 properties · 4 methods
+`2d` · `render` · 9 properties · 5 methods
 
 A grid of tiles from one `tileset` asset, centred on the node. `cells` holds rows of tile ids, or names the `.cells` file holding them; `pixels_per_unit` is tile pixels per world unit.
 
@@ -1146,6 +1146,7 @@ On a node carrying `tilemap`, as `node.tilemap.<method>`:
 <tbody>
 <tr><td><code>cell(int, int)</code></td><td><code>int</code></td><td>The tile at a column and row, or -1 for an empty cell or one past the edge.</td><td><code>render</code></td></tr>
 <tr><td><code>cell_terrain(int, int)</code></td><td><code>int</code></td><td>The terrain value painted at a column and row, or -1 where nothing was painted.</td><td><code>render</code></td></tr>
+<tr><td><code>reload_cells()</code></td><td>—</td><td>Lay the map out again from its `.cells` file, after something wrote the file: setting `cells` to the path it already holds changes nothing. A map holding its rows inline stays as it is.</td><td><code>render</code></td></tr>
 <tr><td><code>set_cell(int, int, int)</code></td><td>—</td><td>Put one tile at a column and row; a tile below zero clears the cell, and a cell outside the map grows it in that direction. The mesh rebuilds on the next frame.</td><td><code>render</code></td></tr>
 <tr><td><code>set_cell_terrain(int, int, int)</code></td><td>—</td><td>Paint a terrain value at a column and row and let the tileset&#x27;s rules pick the tiles, for that cell and the ring around it; below zero clears it.</td><td><code>render</code></td></tr>
 </tbody>
@@ -3198,7 +3199,7 @@ Counts `wait_time` seconds down and emits `timeout` from the node, which binding
 <tr><td><code>autostart</code></td><td>bool</td><td><code>false</code></td><td>Start counting as soon as the node is in the scene</td></tr>
 <tr><td><code>one_shot</code></td><td>bool</td><td><code>false</code></td><td>Stop after one `timeout`; off, count the next one at once</td></tr>
 <tr><td><code>running</code></td><td>bool</td><td><code>false</code></td><td>Whether it is counting; set true to start it from `wait_time`, false to stop it</td></tr>
-<tr><td><code>time_left</code></td><td>float</td><td><code>0.0</code></td><td>Seconds until the next `timeout` Read-only: engine output the inspector shows but never writes. At least 0.0.</td></tr>
+<tr><td><code>time_left</code></td><td>float</td><td><code>0.0</code></td><td>Seconds until the next `timeout` At least 0.0.</td></tr>
 </tbody>
 </table>
 

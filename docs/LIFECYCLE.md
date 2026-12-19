@@ -359,7 +359,7 @@ Counts simulation time down. Source: `balaur_core/src/timer.rs`, `Timer`.
 | true | `left` reaches 0, `one_shot` | false | `timeout` announced |
 | true | `left` reaches 0, not `one_shot` | true | `timeout` announced, the next wait counted on from where this one ended |
 
-Starts false. Held by a pause or a `process` mode: the count stands.
+Starts false. Held by a pause or a `process` mode, and under the scene an editor is editing (`scene::keep_changes`), so play and its replay start from the same count: the count stands.
 
 ## Script instances
 

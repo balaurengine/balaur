@@ -473,6 +473,12 @@ pub(crate) fn announced_leaving(eng: &Engine) {
     }
 }
 
+/// The scene open for editing, the subtree whose changes are kept: nothing
+/// under it is a game running. `None` while a game plays.
+pub(crate) fn edited_root(eng: &Engine) -> Option<Entity> {
+    eng.try_resource::<Changes>()?.borrow().keeping
+}
+
 /// Keep every change under `root` from now on, each with what it replaced;
 /// `None` stops. What was kept before is dropped.
 pub fn keep_changes(eng: &Engine, root: Option<Entity>) {

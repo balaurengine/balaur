@@ -6670,6 +6670,10 @@
         "least": 3,
         "signature": "(Node, int, int) -> int"
       },
+      "node.tilemap.reload_cells": {
+        "least": 1,
+        "signature": "(Node)"
+      },
       "node.tilemap.set_cell": {
         "least": 4,
         "signature": "(Node, int, int, int)"
@@ -25835,7 +25839,7 @@
       },
       "time_left": {
         "default": 0.0,
-        "description": "Seconds until the next `timeout` Read-only: engine output the inspector shows but never writes.",
+        "description": "Seconds until the next `timeout`",
         "min": 0.0,
         "type": "float"
       },
@@ -36961,6 +36965,9 @@
         "outline": [
           "occluder2d"
         ],
+        "reload_cells": [
+          "tilemap"
+        ],
         "set_cell": [
           "tilemap"
         ],
@@ -37174,6 +37181,7 @@
         "model_scene": "The scene and the clip library `balaur import` would write for a `.glb` or `.gltf` file, as their text, with nothing written: a bone node per joint, and the file's animations as clips keyed by node path, and the text files it would write beside them, the shader its materials draw with. What a model's preview plays its clips on. Nil for any other file.",
         "outline": "The outline this node blocks 2D light with, as its points in world space, with the first repeated at the end when the outline is closed. Empty on a node with no `occluder2d`.",
         "pick_ray_at": "The nearest node with a 3D shape that a world-space ray meets, from its origin along its direction, as `node` and `at`, how far along the ray it was met; nil when the ray meets nothing.",
+        "reload_cells": "Lay the map out again from its `.cells` file, after something wrote the file: setting `cells` to the path it already holds changes nothing. A map holding its rows inline stays as it is.",
         "screen_ray": "The ray through a window pixel, `input::mouse_position()`'s units, in world units: where it starts on the near plane and which way it goes. All zeros with no window.",
         "screen_to_world_2d": "The 2D world point a window pixel, `input::mouse_position()`'s units, shows; the camera's centre with no window.",
         "screenshot": "Save the next rendered frame as a PNG at a project-relative path. `screenshot_saved` goes to every listener with the path once it is on disk, and `screenshot_failed` with `{ path, error }` when it cannot be, a run with no renderer included.",
@@ -37228,6 +37236,7 @@
         "model_scene": "reads",
         "outline": "reads",
         "pick_ray_at": "reads",
+        "reload_cells": "changes",
         "screen_ray": "reads",
         "screen_to_world_2d": "reads",
         "screenshot": "external",
@@ -37281,6 +37290,7 @@
         "model_scene",
         "outline",
         "pick_ray_at",
+        "reload_cells",
         "screen_ray",
         "screen_to_world_2d",
         "screenshot",
@@ -37318,6 +37328,9 @@
         },
         "outline": {
           "occluder2d": "outline"
+        },
+        "reload_cells": {
+          "tilemap": "reload_cells"
         },
         "set_cell": {
           "tilemap": "set_cell"
@@ -37360,6 +37373,7 @@
         "model_scene": "(str) -> render::ModelScene?",
         "outline": "(Node) -> [Vec2]",
         "pick_ray_at": "(Vec3, Vec3) -> render::Hit?",
+        "reload_cells": "(Node)",
         "screen_ray": "(Vec2) -> render::Ray",
         "screen_to_world_2d": "(Vec2) -> Vec2",
         "screenshot": "(str)",

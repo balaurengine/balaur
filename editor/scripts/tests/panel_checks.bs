@@ -146,6 +146,9 @@ pub fn script_props(state: &mut editor::State) {
 // are read back from a backend that only keeps what its own kind uses, and a
 // test of the editors needs one whose value stays put.
 fn writable_list(state: &mut editor::State) -> selftest::WritableList? {
+    // The lists whose strings name something, where a made-up word is warned
+    // about: frame passes, class words, OpenType features.
+    let naming = ["post", "classes", "fit", "features", "font_features"];
     for index in 0..state.nodes.len() {
         let found = model::node(state, index);
         if !found.is_valid() {
@@ -162,10 +165,7 @@ fn writable_list(state: &mut editor::State) -> selftest::WritableList? {
                 if util::map_or_empty(spec["of"])["type"].as_str() != "string" {
                     continue;
                 }
-                // Not the camera's frame passes, whose names are material
-                // assets, nor a widget's classes, which `[ui] classes` declares:
-                // the schema says `string`, but any other word logs an error.
-                if property == "post" || property == "classes" {
+                if util::contains(naming, property) {
                     continue;
                 }
                 shell::choose(state, index);

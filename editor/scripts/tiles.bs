@@ -422,7 +422,7 @@ fn remember_cells(state: editor::State, path: str, rows: [[int]]) {
 }
 
 // Rows written to the map's `.cells` file, which the step open keeps as it
-// was; the map is handed back so it reads the file again.
+// was.
 fn write_cells_file(state: &mut editor::State, edited_component: any, rows: [[int]]) {
     let path = cells_path(state, edited_component);
     history::note_file(state, path, fs::read(path).or(""));
@@ -455,15 +455,10 @@ fn ids_of(rows: any) -> [[int]] {
 pub fn files_restored(state: &mut editor::State) {
     state.tiles.cells_file.path = "";
     for found in state.nodes {
-        if found.is_valid() && found.has_component(COMPONENT) {
-            let table = found.get_component(COMPONENT);
-            if file_backed(table) {
-                scene::set_components([scene::ComponentWrite { node: found, component: COMPONENT, values: table }]);
-            }
+        if found.is_valid() && found.has_component(COMPONENT) && file_backed(found.get_component(COMPONENT)) {
+            found.tilemap.reload_cells();
         }
     }
-    // Setting what each map already holds is no step of its own.
-    scene::take_changes();
 }
 
 /// Rows of tile ids as the `cells` property holds them in the scene.
@@ -716,6 +711,11 @@ pub fn write_cells(state: &mut editor::State, cells: [Cell], tile: int, label: s
     }
     edited_component[ORIGIN] = [low_x as float, low_y as float];
     apply(state);
+    if file_backed(edited_component) {
+        // The component still names the same file, so the write above may
+        // have changed nothing.
+        model::selected_node(state).tilemap.reload_cells();
+    }
     true
 }
 

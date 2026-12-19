@@ -179,12 +179,14 @@ fn restore(state: &mut editor::State, into: [Step], from: [Step]) -> str? {
         held.changes.push(change);
     }
     into.push(held);
-    // After the step is taken: a rebuilt preview makes scene changes of its own.
+    // After the step is taken: a rebuilt preview makes scene changes of its
+    // own, which are no step.
     if files.len() > 0 {
         geometry::files_restored(state);
         datadoc::files_restored(state);
         tiles::files_restored(state);
         importer::files_restored(state);
+        scene::take_changes();
     }
     if top.assets != nil && top.assets != state.scene_doc[project_fields::ASSETS] {
         state.scene_doc[project_fields::ASSETS] = top.assets;

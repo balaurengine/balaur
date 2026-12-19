@@ -17,6 +17,7 @@ pub(crate) use crate::tilemap_mesh::{TilemapSlot, sync_tilemaps};
 use crate::vocabulary::keys;
 
 const CELL: &str = "cell";
+const RELOAD_CELLS: &str = "reload_cells";
 const SET_CELL: &str = "set_cell";
 const SET_CELL_TERRAIN: &str = "set_cell_terrain";
 const CELL_TERRAIN: &str = "cell_terrain";
@@ -650,6 +651,7 @@ pub(crate) fn install_tilemap_terrain_api(m: &mut Module<Engine>) {
 pub(crate) fn install_tilemap_api(m: &mut Module<Engine>) {
     m.describe(&[
         (SET_CELL, &[keys::TILEMAP], "(x: int, y: int, tile: int)", "Put one tile at a column and row; a tile below zero clears the cell, and a cell outside the map grows it in that direction. The mesh rebuilds on the next frame."),
+        (RELOAD_CELLS, &[keys::TILEMAP], "()", "Lay the map out again from its `.cells` file, after something wrote the file: setting `cells` to the path it already holds changes nothing. A map holding its rows inline stays as it is."),
         (CELL, &[keys::TILEMAP], "(x: int, y: int) -> int", "The tile at a column and row, or -1 for an empty cell or one past the edge."),
     ]);
     m.function(
@@ -708,6 +710,18 @@ pub(crate) fn install_tilemap_api(m: &mut Module<Engine>) {
                 write_back(eng, entity);
             }
             Ok(())
+        },
+    )
+    .effect(Effect::Changes);
+    m.function(
+        RELOAD_CELLS,
+        |eng: &Engine, (node,): (balaur_script::NodeId,)| {
+            let entity = balaur_core::entity_of(node)?;
+            anyhow::ensure!(
+                eng.world().get::<&Tilemap>(entity).is_ok(),
+                "the node carries no tilemap"
+            );
+            tilemap_laid_out(eng, entity)
         },
     )
     .effect(Effect::Changes);

@@ -884,48 +884,45 @@ fn rows(read: &Read, found: &mut Vec<Finding>) {
                 if method.is_empty() || row.target == balaur_core::bindings::ABOVE {
                     continue;
                 }
-                let Leads::Node(at_node) = scene.leads(n, &row.target) else {
-                    continue;
-                };
-                let called = &scene.nodes[at_node];
-                let Some(script) = &called.script else {
-                    // An instance's script is its prefab's to name, and a
-                    // target's may be set as the game runs.
-                    if row.target.is_empty() && called.instance.is_none() {
-                        found.push(at(
-                            row,
-                            rule::CALLS_NOTHING,
-                            format!(
-                                "`{}` runs no script, so this row calls nothing",
-                                called.name
-                            ),
-                        ));
-                    } else if let Some(meant) = above_with(read, scene, at_node, &method) {
-                        found.push(at(
-                            row,
-                            rule::CALLS_NOTHING,
-                            format!(
-                                "`{}` runs no script, so this row calls nothing; `{method}` is on `{meant}`, above it",
-                                called.name
-                            ),
-                        ));
-                    }
-                    continue;
-                };
-                if let Some(names) = read.names.get(script)
-                    && !names.methods.iter().any(|(m, _)| *m == method)
-                    && !names.declared_methods.contains(&method)
+                if let Leads::Node(target) = scene.leads(n, &row.target)
+                    && let Some(message) = calls_nothing(read, scene, row, target, &method)
                 {
-                    found.push(at(
-                        row,
-                        rule::CALLS_NOTHING,
-                        format!("`{script}` has no method `{method}`, which this row calls"),
-                    ));
+                    found.push(at(row, rule::CALLS_NOTHING, message));
                 }
             }
             twice_by_listen(read, s, n, found);
         }
     }
+}
+
+/// Why `row` calling `method` on the node `target` reaches nothing; none when
+/// it does, or when this file cannot say.
+fn calls_nothing(
+    read: &Read,
+    scene: &attachments::SceneFacts,
+    row: &attachments::RowFacts,
+    target: usize,
+    method: &str,
+) -> Option<String> {
+    let called = &scene.nodes[target];
+    let Some(script) = &called.script else {
+        let name = &called.name;
+        // An instance's script is its prefab's to name, and a target's may be
+        // set as the game runs.
+        if row.target.is_empty() && called.instance.is_none() {
+            return Some(format!(
+                "`{name}` runs no script, so this row calls nothing"
+            ));
+        }
+        let meant = above_with(read, scene, target, method)?;
+        return Some(format!(
+            "`{name}` runs no script, so this row calls nothing; `{method}` is on `{meant}`, above it"
+        ));
+    };
+    let names = read.names.get(script)?;
+    let has = names.methods.iter().any(|(m, _)| *m == method)
+        || names.declared_methods.iter().any(|m| m == method);
+    (!has).then(|| format!("`{script}` has no method `{method}`, which this row calls"))
 }
 
 /// The nearest node above `node` whose script has `method`: the one a target

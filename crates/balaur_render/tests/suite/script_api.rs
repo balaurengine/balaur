@@ -698,6 +698,25 @@ log::info("cell {self.node.tilemap.cell(3, 1)} {self.node.tilemap.cell(0, 0)} {s
     drop(app);
 }
 
+#[test]
+fn a_map_reads_its_cells_file_again_when_asked() {
+    let (_app, errors, lines) = run_logged(
+        r#"fs::write("map.cells", "1 -1\n");
+let cells: any = { "cells": { "kind": "file", "path": "map.cells" } };
+scene::set_components([scene::ComponentWrite { node: self.node, component: "tilemap", values: cells }]);
+fs::write("map.cells", "1 5\n");
+scene::set_components([scene::ComponentWrite { node: self.node, component: "tilemap", values: cells }]);
+let held = self.node.tilemap.cell(1, 0);
+self.node.tilemap.reload_cells();
+log::info("cell {held} then {self.node.tilemap.cell(1, 0)}");"#,
+    );
+    assert!(errors.is_empty(), "{errors:#?}");
+    assert!(
+        lines.iter().any(|l| l.contains("cell -1 then 5")),
+        "expected the file's new row, got {lines:#?}"
+    );
+}
+
 // The scale a sprite that says 0 is drawn at: the image's own import
 // setting, else 100. A tool turning a sprite into a polygon traces at it.
 #[test]

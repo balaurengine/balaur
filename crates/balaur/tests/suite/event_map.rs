@@ -200,6 +200,8 @@ bindings = { rows = [
 
 #[test]
 fn a_row_whose_target_stops_short_of_the_script_that_has_the_method_is_a_warning() {
+    const HUSH: &str = "pub class Bell { node: Node }\nimpl Bell {\n    pub fn hush() {}\n}\n";
+
     let scene = |target: &str| {
         format!(
             r#"[[nodes]]
@@ -222,7 +224,6 @@ bindings = {{ rows = [
 "#
         )
     };
-    const HUSH: &str = "pub class Bell { node: Node }\nimpl Bell {\n    pub fn hush() {}\n}\n";
     let said =
         |target: &str| codes(project(&[("main.toml", &scene(target)), ("bell.bs", HUSH)]).path());
     assert_eq!(said(".."), ["main.toml:16 row-calls-nothing"]);

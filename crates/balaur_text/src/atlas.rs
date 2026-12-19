@@ -66,6 +66,11 @@ pub struct GlyphAtlas {
     /// The side the egui texture was allocated at, so a grown atlas knows to
     /// hand back the old one and take a bigger.
     texture_side: usize,
+    /// A texture a bigger one took over from, and the pass it did in. The
+    /// text painted earlier in that pass samples it, and a frame with no pass
+    /// of its own draws the last one's shapes again, so it is freed in a
+    /// later pass, whose shapes are drawn instead.
+    retired: Vec<(u64, TextureId)>,
     cursor: (usize, usize),
     row_height: usize,
     /// By the project whose font system rasterised the glyph: a cache key
@@ -95,6 +100,7 @@ impl Default for GlyphAtlas {
             side: SIDE_START,
             texture: None,
             texture_side: 0,
+            retired: Vec::new(),
             cursor: (0, 0),
             row_height: 0,
             slots: HashMap::new(),
@@ -117,7 +123,7 @@ impl GlyphAtlas {
             if self.texture_side == self.side {
                 return id;
             }
-            ctx.tex_manager().write().free(id);
+            self.retired.push((ctx.cumulative_pass_nr(), id));
             self.texture = None;
         }
         let blank = ColorImage::filled([self.side, self.side], Color32::TRANSPARENT);
@@ -312,8 +318,24 @@ impl GlyphAtlas {
         self.revision
     }
 
+    /// Free what an earlier pass than this one retired.
+    fn free_retired(&mut self, ctx: &egui::Context) {
+        if self.retired.is_empty() {
+            return;
+        }
+        let pass = ctx.cumulative_pass_nr();
+        self.retired.retain(|&(retired_in, id)| {
+            let keep = retired_in == pass;
+            if !keep {
+                ctx.tex_manager().write().free(id);
+            }
+            keep
+        });
+    }
+
     /// Hand egui whatever has been written since it last asked.
     pub(crate) fn flush_egui(&mut self, ctx: &egui::Context) {
+        self.free_retired(ctx);
         let Some([x0, y0, x1, y1]) = self.dirty.take() else {
             return;
         };
