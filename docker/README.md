@@ -117,9 +117,10 @@ scripts as native code (`[export] native_scripts`, `auto` by default): in the
 `libBalaurScripts.so`, `BalaurScripts.dll` beside the executable, and the two
 go out together in `game.zip`; on macOS `libBalaurScripts.dylib` is inside
 the `.app`. An iOS export puts them in the `.ipa`'s
-`BalaurScripts.framework`: with no Xcode here, lld links them against no SDK
-(they call nothing in one) and stamps the SDK the iOS template's executable
-was linked against, the framework's plist carrying that template's Xcode
+`BalaurScripts.framework`: with no Xcode here, lld links them against a
+stub of `libSystem` in place of an SDK (they call nothing in one, and dyld
+opens no library that loads none) and stamps the SDK the iOS template's
+executable was linked against, the framework's plist carrying that template's Xcode
 keys, as App Store Connect checks. A template with no such keys fails the
 export, naming `scripts/package_runtime.sh`.
 
