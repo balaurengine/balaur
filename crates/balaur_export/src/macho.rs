@@ -5,9 +5,9 @@
 //! will open a library at all.
 
 /// A universal binary's header, big-endian on disk.
-const FAT_MAGIC: u32 = 0xcafe_babe;
+pub(crate) const FAT_MAGIC: u32 = 0xcafe_babe;
 /// A 64-bit slice's header, little-endian on every architecture shipped.
-const MH_MAGIC_64: u32 = 0xfeed_facf;
+pub(crate) const MH_MAGIC_64: u32 = 0xfeed_facf;
 /// Where a slice's load commands start, after its header.
 const LOAD_COMMANDS: usize = 32;
 /// `fat_arch`: five words a slice, its offset the third.
@@ -15,7 +15,7 @@ const FAT_ARCH: usize = 20;
 const FAT_OFFSET: usize = 8;
 /// The command naming the platform and the minimum OS, and the older one
 /// a Mac binary built before it carried.
-const LC_BUILD_VERSION: u32 = 0x32;
+pub(crate) const LC_BUILD_VERSION: u32 = 0x32;
 const LC_VERSION_MIN_MACOSX: u32 = 0x24;
 const LC_VERSION_MIN_IPHONEOS: u32 = 0x25;
 /// The command naming a library the slice loads, its name's offset the third word.
@@ -104,7 +104,7 @@ fn versions(bin: &[u8]) -> Option<((u32, u32), (u32, u32))> {
 
 /// What `read` makes of the first load command of a 64-bit slice it answers
 /// for, given each one's kind and where it starts.
-fn command<T>(bin: &[u8], read: impl Fn(u32, usize) -> Option<T>) -> Option<T> {
+pub(crate) fn command<T>(bin: &[u8], read: impl Fn(u32, usize) -> Option<T>) -> Option<T> {
     if word(bin, 0)? != MH_MAGIC_64 {
         return None;
     }
@@ -119,7 +119,8 @@ fn command<T>(bin: &[u8], read: impl Fn(u32, usize) -> Option<T>) -> Option<T> {
     None
 }
 
-fn word(bin: &[u8], at: usize) -> Option<u32> {
+/// The little-endian word of a slice `at` a byte offset.
+pub(crate) fn word(bin: &[u8], at: usize) -> Option<u32> {
     Some(u32::from_le_bytes(bin.get(at..at + 4)?.try_into().ok()?))
 }
 
