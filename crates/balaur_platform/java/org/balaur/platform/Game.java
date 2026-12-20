@@ -3,6 +3,7 @@ package org.balaur.platform;
 import android.app.NativeActivity;
 import android.content.Intent;
 import android.os.Bundle;
+import android.view.Window;
 
 /**
  * The game's own activity: NativeActivity, declared {@code singleTop}, so a
@@ -16,6 +17,10 @@ import android.os.Bundle;
  * An export with a launch screen starts the activity in a style with no
  * action bar, which the system draws before the game, and writes
  * {@code balaur_game}, the style the game runs in.
+ *
+ * It has no title bar whatever its theme says: the game draws the whole
+ * window, and a bar under its picture would still push the content rect, the
+ * safe area the game pads by, down by the bar's height.
  */
 public class Game extends NativeActivity {
     @Override
@@ -24,6 +29,7 @@ public class Game extends NativeActivity {
         if (style != 0) {
             setTheme(style);
         }
+        requestWindowFeature(Window.FEATURE_NO_TITLE);
         super.onCreate(savedInstanceState);
     }
 

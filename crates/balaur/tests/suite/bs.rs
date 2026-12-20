@@ -167,6 +167,18 @@ fn an_exported_spinner_runs_as_native_code() {
     balaur_script::ScriptHost::set_profiling(&host, false);
     ticked(&mut app, 2);
     assert_eq!(host.runs_natively("scripts/spinner.bs"), Some(true));
+
+    // An export's units came without counters: asked for, the scripts stay on
+    // their native code rather than leave it and count nothing.
+    let mut app = standard_app(AppConfig::packed(pack)).unwrap();
+    app.load_project().unwrap();
+    let host = balaur::script_bs::BsHost::of(&app.engine).unwrap();
+    assert_eq!(host.runs_natively("scripts/spinner.bs"), Some(true));
+    balaur_script::ScriptHost::set_profiling(&host, true);
+    ticked(&mut app, FRAMES);
+    assert_eq!(host.runs_natively("scripts/spinner.bs"), Some(true));
+    assert!(balaur_script::ScriptHost::script_costs(&host).is_empty());
+    assert_eq!(spun(&app), module);
 }
 
 #[test]

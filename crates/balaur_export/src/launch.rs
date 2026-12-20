@@ -236,8 +236,8 @@ impl Launch {
             .as_bytes(),
         )?;
         // What the system draws before the game wears no action bar. The game
-        // itself wears the theme an activity naming none has, so the content
-        // rect it reports keeps its place (`Game.onCreate` sets it).
+        // itself wears the theme an activity naming none has, its bar taken
+        // off (`Game.onCreate` does both).
         let background = format!(
             "        <item name=\"android:windowBackground\">@drawable/{ANDROID_BACKGROUND}</item>\n"
         );
