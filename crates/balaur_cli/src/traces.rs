@@ -107,17 +107,7 @@ pub(super) fn replay_session(file: &Path, verify: bool, entries_at: Option<u64>)
     let session = balaur::replay::Session::read(file)?;
     let frames = session.frames.len();
     let checked = session.frames.iter().filter(|f| f.digest.is_some()).count();
-    let mut config = AppConfig::dev(&session.header.project);
-    config.watch = false;
-    let mut app = balaur::standard_app(config)?;
-    if let Some(scene) = &session.header.scene {
-        app.set_main_scene(scene.clone());
-    }
-    // Before load_project: a script's `init` can open a socket, and that must
-    // not reach the network either. It can also take an await token, and the
-    // recorded replies are keyed by the ids it took.
-    balaur::replay::begin(&app.engine, session);
-    app.load_project()?;
+    let mut app = replaying(session)?;
     balaur::keep_log(&app);
     // The lines logged past the last frame, however the replay ends.
     let _flush = FlushLog;
@@ -181,6 +171,23 @@ pub(super) fn replay_session(file: &Path, verify: bool, entries_at: Option<u64>)
         }
     }
     Ok(())
+}
+
+/// The session's project, booted with no window to play the session in.
+fn replaying(session: balaur::replay::Session) -> Result<balaur::App> {
+    let mut config = AppConfig::dev(&session.header.project);
+    config.watch = false;
+    let mut app = balaur::standard_app(config)?;
+    super::without_sound_device(&app);
+    if let Some(scene) = &session.header.scene {
+        app.set_main_scene(scene.clone());
+    }
+    // Before load_project: a script's `init` can open a socket, and that must
+    // not reach the network either. It can also take an await token, and the
+    // recorded replies are keyed by the ids it took.
+    balaur::replay::begin(&app.engine, session);
+    app.load_project()?;
+    Ok(app)
 }
 
 /// Writes the run log's held lines out when dropped.
@@ -285,6 +292,21 @@ impl Walker {
         let session = balaur::replay::Session::read(&file).unwrap();
         assert_eq!(session.header.scene.as_deref(), Some("walk.toml"));
         replay_session(&file, true, None).unwrap();
+    }
+
+    // A machine whose device does not open logs it, which its recording never did.
+    #[cfg(feature = "audio")]
+    #[test]
+    fn a_replay_opens_no_sound_device() {
+        let dir = tempfile::tempdir().unwrap();
+        walker_project(dir.path(), WALKER);
+        let file = recorded_from_its_scene(dir.path(), 5);
+        let app = replaying(balaur::replay::Session::read(&file).unwrap()).unwrap();
+        let state = app.engine.resource::<balaur::audio::AudioState>();
+        state
+            .borrow_mut()
+            .play(b"not audio".to_vec(), 1.0, 1.0, false);
+        assert!(!state.borrow().device_asked());
     }
 
     const ASKER: &str = "pub class Walker { node: Node, asked: bool }

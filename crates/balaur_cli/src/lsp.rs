@@ -38,6 +38,7 @@ fn serve(project_root: &Path) -> Result<()> {
         .canonicalize()
         .unwrap_or_else(|_| project_root.to_path_buf());
     let app = balaur::standard_app(balaur::AppConfig::export(&root))?;
+    super::without_sound_device(&app);
     let mut server = Server {
         root,
         scripts: app
