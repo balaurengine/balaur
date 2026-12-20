@@ -879,6 +879,7 @@ dependencies = [
 name = "balaur_android"
 version = "0.2.0"
 dependencies = [
+ "anyhow",
  "balaur",
  "kiss3d",
  "tracing",

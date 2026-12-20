@@ -264,6 +264,7 @@ pub fn builtins() -> Builtins {
             KERNEL_MODULES[4],
             KERNEL_MODULES[5],
             KERNEL_MODULES[6],
+            KERNEL_MODULES[7],
             ApiPart::Module(
                 "geometry2d",
                 balaur_geometry::geometry2d::install_geometry2d_api,
@@ -773,17 +774,17 @@ pub fn boot_project(project_root: &str) -> Result<()> {
 /// runs is the windowed one, drawing on the `<canvas>` named by `canvas_id`.
 #[cfg(feature = "window")]
 pub async fn boot_pack_on_canvas(bytes: &[u8], canvas_id: &str) -> Result<()> {
-    Box::pin(boot_packed_on_canvas(Pack::decode(bytes)?, canvas_id)).await
+    let config = AppConfig::packed(Pack::decode(bytes)?);
+    Box::pin(boot_packed_on_canvas(config, canvas_id)).await
 }
 
-/// [`boot_pack_on_canvas`], for a pack already decoded.
+/// [`boot_pack_on_canvas`], for a game already configured.
 ///
 /// # Errors
 /// As [`boot_pack_on_canvas`].
 #[cfg(feature = "window")]
-pub async fn boot_packed_on_canvas(pack: Pack, canvas_id: &str) -> Result<()> {
-    let mut app =
-        balaur_core::timings::boot(BOOT_ENGINE, || standard_app(AppConfig::packed(pack)))?;
+pub async fn boot_packed_on_canvas(config: AppConfig, canvas_id: &str) -> Result<()> {
+    let mut app = balaur_core::timings::boot(BOOT_ENGINE, || standard_app(config))?;
     seed_device(&app);
     balaur_core::timings::boot(BOOT_PROJECT, || app.load_project())?;
     keep_log(&app);
@@ -852,8 +853,13 @@ pub async fn boot_editor_on_canvas(
 /// Shipping mode: run a decoded pack. The caller lets the bytes it was
 /// decoded from go first, so the run holds the pack's files once.
 pub fn boot_pack(pack: Pack) -> Result<()> {
-    let mut app =
-        balaur_core::timings::boot(BOOT_ENGINE, || standard_app(AppConfig::packed(pack)))?;
+    boot_packed(AppConfig::packed(pack))
+}
+
+/// [`boot_pack`], for a game whose configuration says more: where its named
+/// packs are.
+pub fn boot_packed(config: AppConfig) -> Result<()> {
+    let mut app = balaur_core::timings::boot(BOOT_ENGINE, || standard_app(config))?;
     seed_device(&app);
     balaur_core::timings::boot(BOOT_PROJECT, || app.load_project())?;
     let title = app

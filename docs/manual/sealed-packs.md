@@ -14,6 +14,29 @@ are the default.
 seal = true
 ```
 
+## Leave a pack plain
+
+A sealed pack does not compress, so sealing large text costs download size.
+Put content you do not mind being read in a pack of its own and leave that
+one plain:
+
+```toml
+[export]
+seal = true
+
+[export.packs.words]
+files = ["packs/words/**"]
+seal = false
+```
+
+- `seal` on a pack decides for that pack. Without it the pack follows
+  `[export] seal`.
+- The default pack holds a digest of every other pack. A pack from another
+  export is refused when it opens. A changed file in a plain pack is refused
+  when the game reads it.
+- A plain pack's bytes do not depend on the key, so a new key changes the
+  default pack and the runtime and leaves a plain pack as it was.
+
 ## Generate the project key
 
 Run these examples from the Balaur checkout, with your project at
@@ -75,6 +98,9 @@ settings and choose pack encryption. Cloud supports Linux and Windows on x64 and
 ARM64, universal macOS, iOS, Android and web. Android APK and AAB builds
 use the same key when they belong to the same build. Off keeps exports plain. If the project explicitly
 requests sealing, select a key or remove that request.
+
+A key seals the default pack and every named pack that does not say
+`seal = false`.
 
 Custom key takes 128 hexadecimal digits. Leave the field blank to keep a
 saved key. Random key generates one key per build, shared by its targets.

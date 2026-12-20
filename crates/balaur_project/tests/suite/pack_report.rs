@@ -2,7 +2,11 @@
 //! the files nothing in it names. A file a scene still names must never be
 //! reported, or `strip` ships a game missing its art.
 
+use std::collections::BTreeMap;
+
 use balaur_core::Pack;
+use balaur_core::packs::{Load, PackConfig};
+use balaur_project::packing::split;
 
 /// A pack with a scene naming one texture and a second texture nothing names.
 fn two_textures() -> Pack {
@@ -251,28 +255,106 @@ fn with_a_later_scene() -> Pack {
     pack
 }
 
-#[test]
-fn a_split_moves_only_what_the_later_scenes_alone_name_into_the_tail() {
-    let mut pack = with_a_later_scene();
-    let later = ["levels/*".to_string()];
-    let tail = balaur_project::packing::split(&mut pack, &later, "game.bpak.tail")
-        .expect("the later scene names an asset nothing else does");
-    assert_eq!(tail.assets.keys().collect::<Vec<_>>(), ["art/spare.png"]);
-    assert!(pack.assets.contains_key("art/hero.png"));
-    let note = balaur_core::pack_tail::Tail::of(&pack).expect("the head names its tail");
-    assert_eq!(note.file, "game.bpak.tail");
-    assert!(note.waits.contains("levels/two.toml"));
+/// `[export.packs]` with the one pack `far`.
+fn one_pack(config: PackConfig) -> BTreeMap<String, PackConfig> {
+    [("far".to_string(), config)].into()
+}
+
+fn levels() -> PackConfig {
+    PackConfig {
+        scenes: vec!["levels/*".into()],
+        load: Load::Background,
+        ..PackConfig::default()
+    }
 }
 
 #[test]
-fn an_asset_a_head_scene_also_names_stays_in_the_head() {
+fn a_pack_of_scenes_takes_what_they_alone_name() {
+    let mut pack = with_a_later_scene();
+    let named = split(&mut pack, &one_pack(levels()), "game.bpak").unwrap();
+    let [far] = named.as_slice() else {
+        panic!("one pack, not {named:?}");
+    };
+    assert_eq!(
+        far.pack.assets.keys().collect::<Vec<_>>(),
+        ["art/spare.png"]
+    );
+    assert!(pack.assets.contains_key("art/hero.png"));
+    assert_eq!(far.listed.file, "game.bpak.far");
+    assert_eq!(far.listed.scenes, ["levels/two.toml".to_string()].into());
+    assert_eq!(far.listed.holds, ["art/spare.png"]);
+}
+
+#[test]
+fn an_asset_another_scene_names_stays_in_the_default_pack() {
     let mut pack = with_a_later_scene();
     pack.scenes.insert(
         "levels/two.toml".to_string(),
         "[[nodes]]\nid = \"far\"\ntexture = \"art/hero.png\"\n".to_string(),
     );
-    assert!(balaur_project::packing::split(&mut pack, &["levels/*".to_string()], "t").is_none());
-    assert!(!pack.assets.contains_key(balaur_core::pack_tail::TAIL));
+    let named = split(&mut pack, &one_pack(levels()), "game.bpak").unwrap();
+    assert!(named.is_empty());
+    assert!(pack.assets.contains_key("art/hero.png"));
+}
+
+#[test]
+fn a_pack_of_files_takes_them_whoever_names_them_and_every_such_scene_waits() {
+    let mut pack = with_a_later_scene();
+    pack.scenes.insert(
+        "levels/three.toml".to_string(),
+        "[[nodes]]\nid = \"a\"\ninstance = \"levels/two.toml\"\n".to_string(),
+    );
+    pack.scenes.insert(
+        "menu.toml".to_string(),
+        "[[nodes]]\nid = \"b\"\ngoes_to = \"levels/two.toml\"\n".to_string(),
+    );
+    let files = PackConfig {
+        files: vec!["art/spare.*".into()],
+        load: Load::Request,
+        ..PackConfig::default()
+    };
+    let named = split(&mut pack, &one_pack(files), "tide.bpak").unwrap();
+    assert!(!pack.assets.contains_key("art/spare.png"));
+    assert_eq!(named[0].listed.file, "tide.bpak.far");
+    assert_eq!(
+        named[0].listed.scenes,
+        ["levels/two.toml", "levels/three.toml"]
+            .map(String::from)
+            .into(),
+        "the scene, and the one that instances it, but not the one that goes to it"
+    );
+}
+
+#[test]
+fn a_split_refuses_two_owners_and_a_start_without_its_assets() {
+    let files = |glob: &str, load| PackConfig {
+        files: vec![glob.into()],
+        load,
+        ..PackConfig::default()
+    };
+    let two = [
+        ("near".to_string(), files("art/*", Load::Start)),
+        ("far".to_string(), files("art/spare.png", Load::Start)),
+    ]
+    .into();
+    let why = split(&mut with_a_later_scene(), &two, "g")
+        .unwrap_err()
+        .to_string();
+    assert!(
+        ["art/spare.png", "near", "far"]
+            .iter()
+            .all(|w| why.contains(w)),
+        "{why}"
+    );
+    let mut pack = with_a_later_scene();
+    pack.manifest = "[application]\nname = \"t\"\nmain_scene = \"levels/two.toml\"\n".to_string();
+    let why = split(&mut pack, &one_pack(levels()), "g")
+        .unwrap_err()
+        .to_string();
+    assert!(
+        why.contains("levels/two.toml") && why.contains("far"),
+        "{why}"
+    );
 }
 
 #[test]

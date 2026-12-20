@@ -373,13 +373,10 @@ pub(crate) fn reload_scripts(eng: &Engine, args: &[Value]) -> Result<Value> {
 pub(crate) fn fs_read(eng: &Engine, args: &[Value]) -> Result<Value> {
     let named = &*named(eng, args, 0)?;
     if let Some(project) = packed_files(eng, named) {
-        let project = project.borrow();
-        if project.packs(named)
-            && let Ok(bytes) = project.read(named)
-        {
+        let packed = project.borrow().packed_or_logged(named);
+        if let Some(bytes) = packed {
             return Ok(String::from_utf8(bytes).map_or(Value::Nil, Value::text));
         }
-        drop(project);
         if let Some(text) = packed_document(eng, named) {
             return Ok(Value::text(text));
         }

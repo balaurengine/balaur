@@ -149,6 +149,9 @@ pub struct AppConfig {
     pub extensions: Option<PathBuf>,
     /// What the app registers before any plugin, in order.
     pub builtins: Builtins,
+    /// Opens the files of the named packs the pack lists. A game whose pack
+    /// lists none needs none.
+    pub packs: Option<crate::packs::OpenFn>,
 }
 
 /// The engine's own registrations, in the order an app makes them, before
@@ -194,6 +197,7 @@ impl AppConfig {
             script_backend: None,
             extensions: None,
             builtins: Builtins::default(),
+            packs: None,
         }
     }
 
@@ -226,6 +230,13 @@ impl AppConfig {
                 .map(|exe| crate::standalone::extensions_beside(&exe)),
             ..Self::bare(".")
         }
+    }
+
+    /// The same game, its named packs opened by `open`.
+    #[must_use]
+    pub fn with_packs(mut self, open: crate::packs::OpenFn) -> Self {
+        self.packs = Some(open);
+        self
     }
 }
 
@@ -303,7 +314,6 @@ fn insert_core_resources(eng: &Engine, config: &mut AppConfig) {
         crate::settings::answer_to_built_tags(eng);
     }
     crate::pack::Documents::note(eng, config.pack.as_ref());
-    crate::pack_tail::note(eng, config.pack.as_ref());
     // A packed game serves its textures, sounds and fonts from the pack;
     // a dev run serves them from the source tree.
     eng.insert_resource(
@@ -444,7 +454,12 @@ pub fn register_scene_content(app: &mut App) {
 impl App {
     pub fn new(mut config: AppConfig) -> Result<Self> {
         let engine = Engine::new();
+        let named = match &config.pack {
+            Some(pack) => Some(crate::packs::NamedPacks::of(pack)?),
+            None => None,
+        };
         insert_core_resources(&engine, &mut config);
+        crate::packs::install(&engine, named, config.packs.take())?;
         let builtins = std::mem::take(&mut config.builtins);
         // The host keeps the pack; the app reads only its manifest and scenes.
         let shell = config.pack.as_ref().map(Pack::shell);
@@ -563,10 +578,11 @@ impl App {
         app.add_arrivals();
     }
 
-    /// What arrives after the start: a pack's tail, and files a backend
+    /// What arrives after the start: named packs, and files a backend
     /// answered `NotYet` for.
     fn add_arrivals(&mut self) {
-        self.add_system(Stage::First, crate::pack_tail::arrive_system);
+        crate::packs::add_replay_source(self);
+        self.add_system(Stage::First, crate::packs::arrive_system);
         self.add_system(Stage::First, crate::files::arrive_system);
     }
 

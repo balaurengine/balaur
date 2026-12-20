@@ -754,14 +754,15 @@ pub(crate) fn bundle(
 
     let module = work.join("base.zip");
     write_module(&module, &linked, layout)?;
-    // The pack stays uncompressed in the APKs Play builds, for the game to map.
+    // The packs stay uncompressed in the APKs Play builds, for the game to map.
     let bundle_config = work.join("BundleConfig.json");
     let stored = format!(
         "{}/{}",
         words::bundle::ASSETS,
         balaur::standalone::BUNDLED_PACK
     );
-    let compression = serde_json::json!({ "compression": { "uncompressedGlob": [stored] } });
+    let named = format!("{stored}.*");
+    let compression = serde_json::json!({ "compression": { "uncompressedGlob": [stored, named] } });
     balaur::whole::write_cached(&bundle_config, compression.to_string())?;
     let _ = std::fs::remove_file(&aab);
     run(
@@ -887,8 +888,8 @@ fn write_module(module: &Path, linked: &Path, layout: &Path) -> Result<()> {
 /// The native library, the template's Java and the pack, added to what aapt2
 /// linked.
 ///
-/// A `.so` and the pack go in uncompressed: the loader maps a library out of
-/// the APK and the game maps its pack, where a deflated one has to be
+/// A `.so` and the packs go in uncompressed: the loader maps a library out of
+/// the APK and the game maps its packs, where a deflated one has to be
 /// extracted or inflated into memory first.
 fn add_payload(apk: &Path, layout: &Path) -> Result<()> {
     let file = std::fs::OpenOptions::new() // whole: a linked APK appended to
@@ -900,7 +901,9 @@ fn add_payload(apk: &Path, layout: &Path) -> Result<()> {
         let stored = Path::new(&name)
             .extension()
             .is_some_and(|e| e.eq_ignore_ascii_case(words::artifacts::SO))
-            || Path::new(&name).file_name() == Some(balaur::standalone::BUNDLED_PACK.as_ref());
+            || Path::new(&name)
+                .file_name()
+                .is_some_and(|file| crate::bundle::is_pack(Path::new(file)));
         let options: zip::write::SimpleFileOptions = zip::write::SimpleFileOptions::default()
             .compression_method(if stored {
                 zip::CompressionMethod::Stored

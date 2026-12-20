@@ -45,6 +45,7 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`multimesh3d`](#multimesh3d) | 0 | 0 |
 | [`multiplayer`](#multiplayer) | 14 | 18 |
 | [`node`](#node) | 52 | 4 |
+| [`packs`](#packs) | 3 | 2 |
 | [`physics`](#physics) | 12 | 0 |
 | [`physics2d`](#physics2d) | 13 | 106 |
 | [`physics3d`](#physics3d) | 13 | 113 |
@@ -867,6 +868,23 @@ Called on a node's component: `states`, `transform`. See [components](components
 | `PROCESS_DISABLED` | `"disabled"` |
 | `PROCESS_INHERIT` | `"inherit"` |
 | `PROCESS_PAUSABLE` | `"pausable"` |
+
+## `packs`
+
+The export packs a project names under `[export.packs]`: the assets that come beside the game rather than inside its default pack. A run from the sources has every file, so each pack there is loaded.
+
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `load` | `(str) -> int` | external |
+| `loaded` | `(str) -> bool` | reads |
+| `progress` | `(str) -> packs::Progress` | reads |
+
+**Constants** (2):
+
+| Name | Value |
+| --- | --- |
+| `EVENT_ERROR` | `"error"` |
+| `EVENT_LOADED` | `"loaded"` |
 
 ## `physics`
 

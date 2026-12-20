@@ -62,6 +62,7 @@ PLURAL_ALLOW = {
     "events": "a keyed store of many things: subscribers by event name",
     "types": "a keyed store of many things: one word per kind of value",
     "secrets": "a keyed store of many things: one secret per key, kept by the OS",
+    "packs": "a keyed store of many things: one export pack per name in project.toml",
 }
 
 # Singular words that happen to end in `s`. D2 lists every module besides

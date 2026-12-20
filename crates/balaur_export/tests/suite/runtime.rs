@@ -1,7 +1,8 @@
 //! `[export] runtime`: which runtime a target puts the game on, and the games
 //! a one-world runtime refuses.
 
-use balaur_export::Options;
+use balaur::packs::{NamedPacks, PackConfig};
+use balaur_export::{ExportConfig, Options, seal};
 
 fn project(manifest: &str) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
@@ -197,33 +198,49 @@ fn sealed_export_generates_one_key_and_requires_its_template() {
 }
 
 #[test]
-fn a_sealed_web_head_rejects_a_tail_from_an_older_export() {
-    fn build(key: &balaur::pack::seal::Key, asset: u8) -> (Vec<u8>, Vec<u8>) {
+fn a_sealed_export_keeps_a_plain_pack_plain_and_tells_both_from_another_export() {
+    fn built(key: &balaur::pack::seal::Key, asset: u8) -> (NamedPacks, seal::Pieces) {
         let mut pack = balaur::Pack::default();
-        pack.scenes.insert(
-            "levels/two.toml".into(),
-            "[[nodes]]\nid = 'far'\ntexture = 'art/spare.png'\n".into(),
-        );
-        pack.assets.insert("art/spare.png".into(), vec![asset]);
-        let (head, tail) =
-            balaur_export::seal::web_pieces(&mut pack, &["levels/*".into()], Some(key)).unwrap();
-        (head, tail.unwrap())
+        for name in ["plain.bin", "secret.bin"] {
+            pack.assets.insert(format!("data/{name}"), vec![asset]);
+        }
+        let packs = [("plain", Some(false)), ("secret", None)].map(|(name, seal)| {
+            let files = vec![format!("data/{name}.*")];
+            let config = PackConfig {
+                files,
+                seal,
+                ..PackConfig::default()
+            };
+            (name.to_string(), config)
+        });
+        let config = ExportConfig {
+            seal: true,
+            packs: packs.into(),
+            ..ExportConfig::default()
+        };
+        let pieces = seal::pieces(&mut pack, &config, "game.bpak", Some(key)).unwrap();
+        let default = balaur::Pack::decode_sealed(&pieces.default, key).unwrap();
+        (NamedPacks::of(&default).unwrap(), pieces)
     }
 
     let key = [39; 64];
-    let (_, old_tail) = build(&key, 1);
-    let (head, tail) = build(&key, 2);
-    let head = balaur::Pack::decode_sealed(&head, &key).unwrap();
-    let expected = &head.assets[balaur::pack_tail::SEALED_TAIL_HASH];
-    assert_eq!(expected, balaur::pack::content_hash(&tail).as_bytes());
-    assert_eq!(
-        balaur::Pack::decode_sealed(&tail, &key).unwrap().assets["art/spare.png"],
-        [2]
-    );
-    assert!(
-        balaur::pack_tail::decode(&old_tail, Some(expected))
-            .unwrap_err()
-            .to_string()
-            .contains("does not match head")
-    );
+    let (list, pieces) = built(&key, 1);
+    let [plain, secret] = list.packs.as_slice() else {
+        panic!("two packs, not {list:?}");
+    };
+    assert!(!plain.sealed && secret.sealed);
+    assert_eq!(pieces.named[0].0, "game.bpak.plain");
+    let open = balaur::Pack::decode(&pieces.named[0].1).unwrap();
+    assert_eq!(open.digest(), plain.digest);
+    assert!(balaur::Pack::decode(&pieces.named[1].1).is_err());
+    let source: balaur::PackBytes = std::sync::Arc::new(pieces.named[1].1.clone());
+    let closed = balaur::Pack::decode_sealed_in_place(&source, &key).unwrap();
+    assert_eq!(closed.digest(), secret.digest);
+
+    let (again, same) = built(&key, 1);
+    assert_eq!((again, &same.default), (list.clone(), &pieces.default));
+    let (other, _) = built(&key, 2);
+    for (one, two) in list.packs.iter().zip(&other.packs) {
+        assert_ne!(one.digest, two.digest);
+    }
 }

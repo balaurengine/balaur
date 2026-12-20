@@ -11,13 +11,10 @@ use crate::files;
 pub(crate) fn fs_read_bytes(eng: &Engine, args: &[Value]) -> Result<Value> {
     let named = &*named(eng, args, 0)?;
     if let Some(project) = packed_files(eng, named) {
-        let project = project.borrow();
-        if project.packs(named)
-            && let Ok(bytes) = project.read(named)
-        {
+        let packed = project.borrow().packed_or_logged(named);
+        if let Some(bytes) = packed {
             return Ok(Value::Bytes(bytes));
         }
-        drop(project);
         if let Some(text) = packed_document(eng, named) {
             return Ok(Value::Bytes(text.into_bytes()));
         }

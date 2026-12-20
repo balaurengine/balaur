@@ -119,9 +119,17 @@ const SECURITY_DIRECTORY: usize = 4;
 
 /// Where a bundled game keeps its pack, next to the executable.
 pub const BUNDLED_PACK: &str = "game.bpak";
-/// The tail of a pack in pieces, beside the head: off the `*.bpak` a page or
-/// a script lists games by ([`crate::pack_tail`]).
-pub const BUNDLED_TAIL: &str = "game.bpak.tail";
+
+/// Where the running executable's named packs are: beside it, or in
+/// `Contents/Resources` when it is inside a `.app`, as the default pack is.
+#[cfg(not(target_family = "wasm"))]
+#[must_use]
+pub fn packs_beside(exe: &Path) -> PathBuf {
+    app_contents(exe).map_or_else(
+        || exe.parent().unwrap_or_else(|| Path::new("")).to_path_buf(),
+        |contents| contents.join("Resources"),
+    )
+}
 
 /// The pack carried by the running executable, if this is a shipped game.
 ///

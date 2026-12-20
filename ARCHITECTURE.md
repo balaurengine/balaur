@@ -1018,12 +1018,13 @@ game template, which has no compiler, checker or language tools.
   what it links. An export runs each one the game can draw with: the engine's
   in every variant, each material morphed or not, in the transparency pass or
   not. It writes the results to `.balaur/shaders.toml` in the export pack, which a template reads.
-- A web export may come in two pieces. `[export] later` names scenes whose
-  own assets go to `game.bpak.tail`; the head names it in
-  `.balaur/tail.toml` with those scenes. The page starts on the head and
-  fetches the tail, `pack_tail::deliver` hands it over, and a switch to one of
-  those scenes waits for it at the end of the tick. `balaur play` reads a tail
-  beside its pack before the first frame.
+- An export may come in several packs. `[export.packs.<name>]` names each by
+  the files it holds or the scenes whose own assets go in it
+  (`packing::split`), and `.balaur/packs.toml` in the default pack lists them:
+  the file, when it loads, the scenes that wait for it and the digest it must
+  have. `AppConfig::with_packs` says where the files are: beside the default
+  one, in an APK's assets, or at a URL. `balaur_core::packs` opens them, and a
+  switch to a scene that needs one waits for it at the end of the tick.
 - kiss3d's Tony McMapface LUT, 864 KiB, is in a build with `compile` alone.
   An export of a game whose scenes, assets or scripts name `tony_mcmapface`
   writes it deflated to `.balaur/tony_mcmapface.lut.deflate`, and a template

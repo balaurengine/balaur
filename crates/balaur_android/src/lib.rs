@@ -12,10 +12,13 @@
 //! Android means writing `game.bpak` into `assets/` and re-signing.
 #![cfg(target_os = "android")]
 
-use kiss3d::winit::platform::android::activity::AndroidApp;
+use std::ffi::CString;
+use std::rc::Rc;
+use std::sync::Arc;
 
-/// Where an exported game puts its pack inside the APK.
-const PACK_ASSET: &std::ffi::CStr = c"game.bpak";
+use anyhow::{Context, Result};
+use kiss3d::winit::platform::android::activity::AndroidApp;
+use kiss3d::winit::platform::android::activity::ndk::asset::AssetManager;
 
 #[allow(
     clippy::no_mangle_with_rust_abi,
@@ -27,7 +30,7 @@ fn android_main(app: AndroidApp) {
     balaur::timings::mark_start();
     balaur::logbuf::capture(tracing::level_filters::LevelFilter::INFO);
 
-    // Read the pack before handing the handle over: `init_android` takes the
+    // The assets before the handle goes: `init_android` takes the
     // `AndroidApp` by value, and the asset manager comes off it.
     let assets = app.asset_manager();
     if let Some(dir) = app.internal_data_path() {
@@ -36,31 +39,37 @@ fn android_main(app: AndroidApp) {
     balaur::render::keep_android_app(&app);
     kiss3d::window::init_android(app);
 
-    let Some(mut asset) = assets.open(PACK_ASSET) else {
-        tracing::error!(
-            "no {PACK_ASSET:?} in the APK assets: this is the bare template, \
-             not an exported game"
-        );
-        return;
-    };
-    // Mapped where the APK stores the pack uncompressed, so the game's files
-    // are read in place; a compressed one is inflated, decoded, and let go.
-    let pack = match asset.open_file_descriptor() {
-        Ok(opened) => {
-            let file = std::fs::File::from(opened.fd);
-            balaur::standalone::map_part(&file, opened.offset as u64, opened.size)
-                .and_then(|bytes| balaur::Pack::decode_in_place(&bytes))
-        }
-        Err(_) => match asset.buffer() {
-            Ok(bytes) => balaur::Pack::decode(bytes),
-            Err(err) => {
-                tracing::error!("reading {PACK_ASSET:?} from the APK: {err}");
-                return;
-            }
-        },
-    };
-    drop(asset);
-    if let Err(err) = pack.and_then(balaur::boot_pack) {
+    let booted = in_the_apk(&assets, balaur::standalone::BUNDLED_PACK)
+        .context("no game in this APK, as in the bare template")
+        .and_then(|bytes| balaur::Pack::decode_in_place(&bytes))
+        .and_then(|pack| {
+            let open = move |file: &str, delivery: balaur::packs::Delivery| {
+                delivery.done(in_the_apk(&assets, file));
+            };
+            balaur::boot_packed(balaur::AppConfig::packed(pack).with_packs(Rc::new(open)))
+        });
+    if let Err(err) = booted {
         tracing::error!("the game stopped: {err:#}");
     }
+}
+
+/// An asset's bytes: mapped where the APK stores it uncompressed, as the
+/// exporter does a pack, so the game's files are read in place; inflated
+/// where something compressed it since.
+fn in_the_apk(assets: &AssetManager, file: &str) -> Result<balaur::PackBytes> {
+    let mut asset = assets
+        .open(&CString::new(file)?)
+        .with_context(|| format!("no {file} in the APK's assets"))?;
+    if let Ok(opened) = asset.open_file_descriptor() {
+        return balaur::standalone::map_part(
+            &std::fs::File::from(opened.fd),
+            opened.offset as u64,
+            opened.size,
+        );
+    }
+    let bytes = asset
+        .buffer()
+        .with_context(|| format!("reading {file} from the APK"))?;
+    // copy: the asset's own buffer goes with it.
+    Ok(Arc::new(bytes.to_vec()))
 }

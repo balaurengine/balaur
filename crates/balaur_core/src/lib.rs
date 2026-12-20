@@ -55,7 +55,7 @@ pub mod node_api;
 pub mod node_meta;
 mod outside;
 pub mod pack;
-pub mod pack_tail;
+pub mod packs;
 pub mod plugins;
 pub mod preload;
 pub mod process;

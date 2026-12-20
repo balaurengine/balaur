@@ -1,24 +1,39 @@
 use crate::vocabulary::words;
-use anyhow::{Context, Result};
+use anyhow::Result;
 use balaur::{AppConfig, Pack};
 use std::path::Path;
 
+/// Seal the pack at `input` into `output`, and with it each named pack it
+/// marks: those are read beside `input` and written beside `output`, the
+/// plain ones copied as they are.
 pub(super) fn seal(input: &Path, output: &Path) -> Result<()> {
     use balaur::pack::seal;
     let key = seal::parse_key(&std::env::var(seal::KEY_ENV)?)?;
     let mut pack = prepared(input)?;
-    if let Some(tail) = balaur::pack_tail::Tail::of(&pack) {
+    let mut list = balaur::packs::NamedPacks::of(&pack)?;
+    for named in &mut list.packs {
+        let (from, to) = (
+            input.with_file_name(&named.file),
+            output.with_file_name(&named.file),
+        );
+        let part = prepared(&from)?;
         anyhow::ensure!(
-            tail.file == balaur::standalone::BUNDLED_TAIL,
-            "invalid tail path"
+            part.digest() == named.digest,
+            "{} is not from the export {} is",
+            from.display(),
+            input.display()
         );
-        let path = output.with_file_name(&tail.file);
-        publish(prepared(&input.with_file_name(tail.file))?, &path, &key)?;
-        let encrypted = balaur::standalone::map_pack(&path)?;
-        pack.assets.insert(
-            balaur::pack_tail::SEALED_TAIL_HASH.into(),
-            balaur::pack::content_hash((*encrypted).as_ref()).into_bytes(),
-        );
+        if named.sealed {
+            publish(part, &to, &key)?;
+            let sealed = balaur::standalone::map_pack(&to)?;
+            named.digest = Pack::decode_sealed_in_place(&sealed, &key)?.digest();
+        } else if from != to {
+            balaur::whole::write_cached(&to, (*balaur::standalone::map_pack(&from)?).as_ref())?;
+        }
+    }
+    if !list.packs.is_empty() {
+        pack.assets
+            .insert(balaur::packs::PACKS.into(), list.written()?);
     }
     publish(pack, output, &key)
 }
@@ -43,19 +58,9 @@ fn publish(pack: Pack, output: &Path, key: &balaur::pack::seal::Key) -> Result<(
 
 /// `balaur play`: an export pack, windowed, or headless for a frame budget.
 pub(super) fn play(pack: &Path, frames: Option<u64>) -> Result<()> {
-    let head = Pack::decode_in_place(&balaur::standalone::map_pack(pack)?)?;
-    // A pack in pieces has its tail beside it, on hand from the first frame.
-    if let Some(tail) = balaur::pack_tail::Tail::of(&head) {
-        let path = pack.with_file_name(&tail.file);
-        let bytes = std::fs::read(&path).with_context(|| format!("reading {}", path.display()))?;
-        balaur::pack_tail::deliver(balaur::pack_tail::decode(
-            &bytes,
-            head.assets
-                .get(balaur::pack_tail::SEALED_TAIL_HASH)
-                .map(Vec::as_slice),
-        )?);
-    }
-    let mut config = AppConfig::packed(head);
+    let default = Pack::decode_in_place(&balaur::standalone::map_pack(pack)?)?;
+    let beside = pack.parent().unwrap_or_else(|| Path::new("")).to_path_buf();
+    let mut config = AppConfig::packed(default).with_packs(balaur::packs::beside(beside));
     // Beside the pack: this executable is the CLI, not the game.
     config.extensions = Some(pack.with_file_name(balaur::standalone::EXTENSIONS_DIR));
     let mut app = balaur::standard_app(config)?;

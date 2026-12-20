@@ -55,7 +55,7 @@ In build order: cheapest and always on first, then the settings.
      entry kind and canonical project path using separately encoded associated
      data. Read the path from the sealed index. Include each asset's authentication
      tag in that index so swapping in an older asset at the same path also fails.
-     Apply the same binding to assets delivered in the web tail.
+     Apply the same binding to assets delivered in a named pack.
    - Authenticate the index at boot and mapped assets on first read. Return
      plaintext only after verification. Cover eager decode, mapped reads,
      virtual filesystem reads and web delivery. Rust embedders pass the key
@@ -183,7 +183,7 @@ this workflow.
    the runtime variant and describe the expected outputs. Skip key lookup
    and generation. No offset map or game key enters this sandbox.
 2. Expose pack sealing separately from runtime preparation. Reuse
-   AES-256-SIV in `seal-pack` for the index, assets and web tail.
+   AES-256-SIV in `seal-pack` for the index, assets and named packs.
    The private Forge worker calls this code and patches a runtime copy.
    Only Forge interprets the private manifest or writes the key regions.
 3. Assemble the verified pair with expected side files before compression,
@@ -227,7 +227,7 @@ runtime and browser export code compile for wasm32.
 - Boot the existing plain fixtures and both example games in plain and sealed
   form. A keyed template opens its own sealed export. Missing and wrong keys
   fail before filenames or scene data are returned.
-- Search the sealed export and web tail for known fixture filenames, scene
+- Search the sealed export and its sealed packs for known fixture filenames, scene
   text, asset signatures and key bytes. Corrupt the index and verify boot
   fails. Corrupt one asset and verify its first read fails. Swap entries and
   check that the runtime rejects them.

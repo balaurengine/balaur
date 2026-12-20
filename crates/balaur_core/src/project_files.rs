@@ -40,6 +40,9 @@ pub struct ProjectFiles {
     packed_index: Option<String>,
     /// Built from a pack: an exported game, not a run from the sources.
     from_pack: bool,
+    /// The named packs that are not in, each with the globs over what it
+    /// holds: a read that misses says which to load.
+    absent: Vec<(String, Vec<String>)>,
     /// `id → path`, parsed on the first `id:
     // ` and dropped by
     /// [`Self::reload_index`].
@@ -58,6 +61,7 @@ impl ProjectFiles {
             fs: crate::files::default_backend(),
             packed_index: None,
             from_pack: false,
+            absent: Vec::new(),
             index: std::cell::RefCell::new(None),
         }
     }
@@ -76,6 +80,7 @@ impl ProjectFiles {
             fs: crate::files::default_backend(),
             packed_index: None,
             from_pack: true,
+            absent: Vec::new(),
             index: std::cell::RefCell::new(None),
         }
     }
@@ -93,13 +98,30 @@ impl ProjectFiles {
         self
     }
 
-    /// Serve the files a pack's tail brought, beside the head's.
+    /// Serve the files a named pack brought, beside the default pack's.
     pub fn arrive<F: Into<crate::pack::PackedFile>>(
         &mut self,
         files: std::collections::BTreeMap<String, F>,
     ) {
         self.packed
             .extend(files.into_iter().map(|(k, v)| (k, v.into())));
+    }
+
+    /// Say which named packs are not in, and what each holds.
+    pub(crate) fn set_absent(&mut self, absent: Vec<(String, Vec<String>)>) {
+        self.absent = absent;
+    }
+
+    /// The named pack that holds `path` and is not in.
+    fn held_by(&self, path: &str) -> Option<&str> {
+        self.absent
+            .iter()
+            .find(|(_, holds)| {
+                holds
+                    .iter()
+                    .any(|glob| glob == path || crate::ignore::glob_matches(glob, path))
+            })
+            .map(|(name, _)| name.as_str())
     }
 
     /// Serve loose files from `fs` from now on: a dependency mounted after
@@ -240,6 +262,12 @@ impl ProjectFiles {
         if embedded && let Some(file) = self.packed.get(key.as_ref()) {
             return Ok(file.verified(&key)?.to_vec());
         }
+        if embedded && let Some(pack) = self.held_by(&key) {
+            return Err(anyhow!(
+                "no asset '{path}' yet: it is in the pack '{pack}', which is not \
+                 loaded. Await `packs::load(\"{pack}\")` first."
+            ));
+        }
         if self.source != AssetSource::Embedded {
             let full = self.root.join(p);
             match self.fs.read(&full) {
@@ -262,6 +290,17 @@ impl ProjectFiles {
              `[application]` in project.toml to also \
              read files beside the game."
         ))
+    }
+
+    /// A packed file for a script's read, whose nil cannot say why: that its
+    /// pack is not loaded, or that it is corrupt, is logged.
+    pub(crate) fn packed_or_logged(&self, path: &str) -> Option<Vec<u8>> {
+        if !self.packed.contains_key(path) && self.held_by(path).is_none() {
+            return None;
+        }
+        self.read(path)
+            .inspect_err(|why| tracing::error!("{why:#}"))
+            .ok()
     }
 
     /// Whether the pack holds a project-relative path, as a file or as a

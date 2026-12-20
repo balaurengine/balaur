@@ -168,6 +168,7 @@ precedent for the next.
 | `[apple] schemes` spelled as `[android] schemes` | The same list means the same on both, by Android's rule for a name; `associated_domains` keeps Apple's `applinks:host` whole, since the service is part of what it grants |
 | `platform.notify`, not `device.notify` | Notifications sit beside the store verbs a game reaches for on every platform, as Apple's did; `device` holds what a phone's hardware and sheets lend |
 | `steam_*` keeps Valve's names | Generated from Valve's `steam_api.json`: `SteamUser()->GetSteamID()` is `steam_user::get_steam_id()`, `get_`, plural modules and abbreviations kept, so Valve's documentation reads 1:1. A leading `B` on a bool reader is dropped |
+| `packs.load` and `[export.packs.<name>] load` | The words an author looks for. `packs` is a keyed store of export packs by name, so it is plural; `load` there makes a pack's files readable, not a live object |
 | `balaur_core`, `balaur_import`, `balaur_cli` words | N17 met in part: each keeps a `vocabulary.rs` for the words it compares, core keeps the rest in the module that owns them, and the importer spells the scene keys it writes |
 
 ## Glossary
@@ -175,12 +176,13 @@ precedent for the next.
 The words B fixes, one meaning each.
 
 `resource` = typemap entry. `asset` = game content from a file. `system` = a
-closure in a stage. `load` = produce a live object from a path. `source` = raw
-file text. `spawn` = one empty node. `instantiate` = a scene file. `duplicate` =
-a private copy of an asset. `export pack` = the `.bpak` an export writes,
-never a bare `pack`. `kind` = a tagged-union discriminant. `type` = a schema
-property's datatype. `prefab` = a scene used as a template. `binding` = an
-event row on a node. `recording` = a play run on disk, replayed.
+closure in a stage. `load` = produce a live object from a path, or, of an
+export pack, make its files readable. `source` = raw file text. `spawn` = one
+empty node. `instantiate` = a scene file. `duplicate` = a private copy of an
+asset. `export pack` = the `.bpak` an export writes, never a bare `pack` outside
+the `packs` module and `[export.packs]`. `kind` = a tagged-union discriminant.
+`type` = a schema property's datatype. `prefab` = a scene used as a template.
+`binding` = an event row on a node. `recording` = a play run on disk, replayed.
 
 `token` = a named colour or size in a theme. `source` in a theme = one of the
 seven colours or four sizes every other token is derived from. `role` = a named

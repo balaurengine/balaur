@@ -442,7 +442,7 @@ What a `scene.switch` is doing for one node: the tree's root, or the `under` it 
 stateDiagram-v2
     [*] --> idle
     idle --> asked: scene.switch
-    asked --> asked: the scene waits for the pack's tail
+    asked --> asked: the scene waits for a named pack
     asked --> idle: no fade, switched at the end of this tick
     asked --> fading_out: a fade asked
     fading_out --> fading_in: half the fade gone, switched
@@ -455,7 +455,7 @@ stateDiagram-v2
 | State | What is true |
 | --- | --- |
 | `idle` | No request and no crossing for the node. |
-| `asked` | A request holds the path. The last request for a node in a tick is the one that happens. A scene the head of a pack in pieces lists stays asked until its tail arrives (`balaur_core::pack_tail`). |
+| `asked` | A request holds the path. The last request for a node in a tick is the one that happens. A scene that needs a named pack asks for it and stays asked until it is in; if the pack fails, the request is dropped with an error and the standing scene stays (`balaur_core::packs`). |
 | `fading_out` | The crossing holds the path. The standing scene's root tint alpha falls to 0. |
 | `fading_in` | The crossing holds no scene. The new root's tint alpha rises to 1. |
 
@@ -488,3 +488,33 @@ stateDiagram-v2
 | `standing` | Switch elsewhere under its node | `warm` | Freed, `on_free` running |
 | `standing` | Switch to its own file | `standing` | Freed and built again, `init` running |
 | `warm` | `scene.unload` | `cold` | Parsed files dropped, pictures let go |
+
+### A named pack
+
+One `[export.packs.<name>]` in an exported game. Derived from `Stage` (`balaur_core/src/packs.rs`). A run from the sources has every file already: its packs are always loaded.
+
+```mermaid
+stateDiagram-v2
+    [*] --> absent
+    absent --> asked: the start, packs.load, or a switch to a scene that needs it
+    asked --> here: its file came in and is the one this export wrote
+    asked --> failed: no file, or another export's
+    failed --> absent: the next tick
+    here --> [*]: the app ends
+```
+
+| State | What is true |
+| --- | --- |
+| `absent` | Its assets are not served. A read of one gives an error that names the pack and `packs.load`. `load = "request"` starts here. |
+| `asked` | Its file is being opened or fetched, and `packs.progress` counts it. Everyone who asks meanwhile waits on the same file. |
+| `here` | Its assets are served like any other. It stays for the rest of the run. |
+| `failed` | For one tick, so a switch that waited on it is dropped with the reason. The next ask tries again. |
+
+| From | Trigger | To | What it does |
+| --- | --- | --- | --- |
+| `absent` | Boot, `load = "start"` | `here` | Opened before the first scene. A pack that does not open ends the boot with an error |
+| `absent` | Boot, `load = "background"` | `asked` | Asked for, and the game starts |
+| `asked` | Its file is in, at the start of a tick | `here` | Digest checked, files added, every `packs.load` answers `loaded` |
+| `asked` | Its file does not open | `failed` | Logged, every `packs.load` answers `error` |
+
+An arrival is recorded, and a replay adds the pack on the tick the recording did.

@@ -134,13 +134,24 @@ pub fn apply_system(eng: &Engine, dt: f32) {
     let asked: Vec<Request> = {
         let pending = eng.resource::<Pending>();
         let mut pending = pending.borrow_mut();
-        // A scene naming what the pack's tail holds waits for the tail.
-        let (waiting, ready): (Vec<Request>, Vec<Request>) = std::mem::take(&mut pending.asked)
-            .into_iter()
-            .partition(|asked| crate::pack_tail::waits(eng, &asked.scene));
-        pending.asked = waiting;
-        ready
+        std::mem::take(&mut pending.asked)
     };
+    // A scene naming what a named pack holds asks for the pack and waits.
+    let asked = asked
+        .into_iter()
+        .filter_map(|asked| match crate::packs::need(eng, &asked.scene) {
+            crate::packs::Need::Ready => Some(asked),
+            crate::packs::Need::Waiting => {
+                let pending = eng.resource::<Pending>();
+                pending.borrow_mut().asked.push(asked);
+                None
+            }
+            crate::packs::Need::Failed(why) => {
+                tracing::error!("scene.switch to '{}': {why}", asked.scene);
+                None
+            }
+        })
+        .collect::<Vec<Request>>();
     for request in asked {
         let under = request.under.unwrap_or_else(|| eng.root());
         let pending = eng.resource::<Pending>();

@@ -386,6 +386,8 @@ mod web;
 mod web_editor;
 #[cfg(all(target_arch = "wasm32", feature = "window", feature = "editor"))]
 mod web_export;
+#[cfg(all(target_arch = "wasm32", feature = "window"))]
+mod web_packs;
 #[cfg(not(target_arch = "wasm32"))]
 use traces::replay_session;
 use traces::{end_timings, log_timings, record_to, trace_digest_to};
@@ -433,7 +435,10 @@ fn main() -> Result<()> {
     // so boot it and never look at argv. A plain build finds nothing here and
     // carries on as the CLI.
     if let Some(bytes) = balaur::standalone::own_pack()? {
-        return boot_own_pack(Pack::decode_in_place(&bytes)?);
+        let packs = balaur::standalone::packs_beside(&std::env::current_exe()?);
+        let config = AppConfig::packed(Pack::decode_in_place(&bytes)?)
+            .with_packs(balaur::packs::beside(packs));
+        return boot_own_pack(config);
     }
     dispatch(Cli::parse_from(argv()).command)
 }
@@ -460,14 +465,14 @@ fn declare_game_input(app: &balaur::App, game: &Path) {
 
 /// The pack appended to this executable, booted as the game it is.
 #[cfg(not(target_arch = "wasm32"))]
-fn boot_own_pack(pack: Pack) -> Result<()> {
+fn boot_own_pack(config: AppConfig) -> Result<()> {
     // A shipped game has no command line to ask for a frame budget, and a
     // smoke test that never exits is not a smoke test. This is the seam CI
     // uses to prove an exported game actually boots and runs.
     let Some(frames) = frame_budget() else {
-        return balaur::boot_pack(pack);
+        return balaur::boot_packed(config);
     };
-    let mut app = balaur::standard_app(AppConfig::packed(pack))?;
+    let mut app = balaur::standard_app(config)?;
     without_sound_device(&app);
     app.load_project()?;
     for _ in 0..frames {

@@ -6,14 +6,14 @@
 #![no_main]
 
 use balaur_core::pack::{MAGIC, Pack};
-use balaur_core::pack_tail::Tail;
+use balaur_core::packs::NamedPacks;
 use libfuzzer_sys::fuzz_target;
 
 fn check(bytes: &[u8]) {
     let Ok(pack) = Pack::decode(bytes) else {
         return;
     };
-    let _ = Tail::of(&pack);
+    let _ = NamedPacks::of(&pack);
     let again = Pack::decode(&pack.encode()).expect("a pack reads back what it wrote");
     assert_eq!(
         pack.entries(),

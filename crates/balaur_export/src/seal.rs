@@ -13,7 +13,7 @@ pub fn encode(pack: &balaur::Pack, key: Option<&Key>) -> Result<Vec<u8>> {
 }
 
 pub fn key(config: &ExportConfig, root: &Path) -> Result<Option<Key>> {
-    if !config.seal {
+    if !config.seals_any() {
         return Ok(None);
     }
     if let Some(text) = std::env::var_os(KEY_ENV) {
@@ -145,23 +145,72 @@ pub fn project_key(project: &Path, target: Option<&str>) -> Result<Option<Key>> 
     let manifest = crate::config::manifest_for(project, target)?;
     key(&ExportConfig::from_manifest(&manifest, project)?, project)
 }
-/// Encode the startup pack and optional web tail.
-pub fn web_pieces(
-    pack: &mut balaur::Pack,
-    later: &[String],
-    key: Option<&balaur::pack::seal::Key>,
-) -> Result<(Vec<u8>, Option<Vec<u8>>)> {
-    let tail = balaur::packing::split(pack, later, balaur::standalone::BUNDLED_TAIL);
-    let tail = tail.map(|tail| encode(&tail, key)).transpose()?;
-    if key.is_some()
-        && let Some(bytes) = &tail
-    {
-        pack.assets.insert(
-            balaur::pack_tail::SEALED_TAIL_HASH.into(),
-            balaur::pack::content_hash(bytes).into_bytes(),
-        );
+
+/// What an export writes: the default pack, and each named one with the file
+/// beside it.
+pub struct Pieces {
+    pub default: Vec<u8>,
+    pub named: Vec<(String, Vec<u8>)>,
+}
+
+impl Pieces {
+    /// The named packs' files, in `dir`.
+    ///
+    /// # Errors
+    /// If one cannot be written.
+    pub fn write_named(&self, dir: &Path) -> Result<()> {
+        for (file, bytes) in &self.named {
+            let path = dir.join(file);
+            balaur::whole::write_cached(&path, bytes)
+                .with_context(|| format!("writing {}", path.display()))?;
+        }
+        Ok(())
     }
-    Ok((encode(pack, key)?, tail))
+}
+
+/// Cut `pack` as `[export.packs]` says and encode every part, each sealed
+/// with `key` where the settings ask. `file` is what the default pack is
+/// called, which names the others.
+///
+/// # Errors
+/// If the packs do not divide ([`balaur::packing::split`]), or one does not
+/// encode.
+pub fn pieces(
+    pack: &mut balaur::Pack,
+    config: &ExportConfig,
+    file: &str,
+    key: Option<&Key>,
+) -> Result<Pieces> {
+    let mut list = balaur::packs::NamedPacks::default();
+    let mut named = Vec::new();
+    for cut in balaur::packing::split(pack, &config.packs, file)? {
+        let mut listed = cut.listed;
+        listed.sealed = config.seals(&listed.name);
+        let key = key.filter(|_| listed.sealed);
+        let bytes = encode(&cut.pack, key)?;
+        listed.digest = if let Some(key) = key {
+            // A sealed pack is told apart by its tags, which its bytes hold.
+            let bytes = std::sync::Arc::new(bytes);
+            // copy: one more hold on the same bytes, let go with the pack.
+            let source: balaur::PackBytes = bytes.clone();
+            let digest = balaur::Pack::decode_sealed_in_place(&source, key)?.digest();
+            drop(source);
+            named.push((listed.file.clone(), std::sync::Arc::unwrap_or_clone(bytes)));
+            digest
+        } else {
+            named.push((listed.file.clone(), bytes));
+            cut.pack.digest()
+        };
+        list.packs.push(listed);
+    }
+    if !list.packs.is_empty() {
+        pack.assets
+            .insert(balaur::packs::PACKS.into(), list.written()?);
+    }
+    Ok(Pieces {
+        default: encode(pack, key.filter(|_| config.seal))?,
+        named,
+    })
 }
 
 pub fn web_config(project: &Path) -> Result<ExportConfig> {
@@ -174,7 +223,10 @@ pub(crate) fn export_key(config: &ExportConfig, root: &Path) -> Result<Option<Ke
     match std::env::var("BALAUR_CLOUD_PACK").as_deref() {
         Ok(cloud::PREPARE) => Ok(None),
         Ok(cloud::OFF) => {
-            ensure!(!config.seal, "select a Cloud key to seal this project");
+            ensure!(
+                !config.seals_any(),
+                "select a Cloud key to seal this project"
+            );
             Ok(None)
         }
         Err(std::env::VarError::NotPresent) => key(config, root),

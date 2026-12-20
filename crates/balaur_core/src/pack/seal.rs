@@ -37,6 +37,11 @@ pub(super) struct Asset {
 }
 
 impl Asset {
+    /// The tag, which no other content at this path has.
+    pub(super) fn mark(&self) -> String {
+        super::hex(&self.tag)
+    }
+
     pub(super) fn open(&self, bytes: &[u8]) -> Result<&[u8]> {
         self.plain
             .get_or_init(|| {

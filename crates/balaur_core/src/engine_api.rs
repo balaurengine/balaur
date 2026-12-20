@@ -530,7 +530,7 @@ pub fn kernel_api() -> Vec<ApiPart> {
 }
 
 /// The kernel's modules filled by an installer of their own, after its calls.
-pub const KERNEL_MODULES: [ApiPart; 7] = [
+pub const KERNEL_MODULES: [ApiPart; 8] = [
     ApiPart::Module(words::datatypes::NODE, crate::node_api::install_node_api),
     ApiPart::Module(
         "dependency",
@@ -541,6 +541,7 @@ pub const KERNEL_MODULES: [ApiPart; 7] = [
     ApiPart::Module("quat", crate::quat_api::install_quat_api),
     ApiPart::Module("settings", crate::settings_api::install_settings_api),
     ApiPart::Module("events", crate::events::install_events_api),
+    ApiPart::Module(words::PACKS, crate::packs::install_packs_api),
 ];
 
 /// Which plugins this build loaded, in load order.

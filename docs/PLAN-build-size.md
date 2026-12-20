@@ -29,7 +29,7 @@ Sizes are bytes over 1048576, as `scripts/package_runtime.sh` prints them.
 | Native templates shipped without their symbols, the editor binary keeping its own | `strip_template` in `scripts/package_runtime.sh` and `scripts/package.sh` |
 | No build machine's directory in a shipped binary | `remap_flags` in `scripts/features.sh` |
 | A size past which the `bare` web template warns | `budget_mb` in `scripts/package_runtime.sh` |
-| A web export in two pieces, the scenes that wait named by the author | `[export] later`, `balaur_core::pack_tail` |
+| An export in several packs, each loaded at the start, behind the game or when asked | `[export.packs.<name>]`, `balaur_core::packs` |
 | A pack that carries each script's unit, so a game template links no compiler | the `compile` feature puts the compiler, the checker and the language tools back |
 | A component's `#[property]` keys as a static table, one table builder per struct | `balaur_core::components::derived`, `field_spec` |
 | No physics world's state in a build without it | `state_3d`, `state_2d` in `balaur_physics` |

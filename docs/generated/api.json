@@ -1464,6 +1464,8 @@
       "node::PROCESS_DISABLED": "disabled",
       "node::PROCESS_INHERIT": "inherit",
       "node::PROCESS_PAUSABLE": "pausable",
+      "packs::EVENT_ERROR": "error",
+      "packs::EVENT_LOADED": "loaded",
       "physics2d::AXIS_ROTATION": "rotation",
       "physics2d::AXIS_X": "x",
       "physics2d::AXIS_Y": "y",
@@ -6762,6 +6764,18 @@
         "least": 1,
         "signature": "(Node) -> int"
       },
+      "packs::load": {
+        "least": 1,
+        "signature": "(str) -> int"
+      },
+      "packs::loaded": {
+        "least": 1,
+        "signature": "(str) -> bool"
+      },
+      "packs::progress": {
+        "least": 1,
+        "signature": "(str) -> packs::Progress"
+      },
       "physics2d::closest_point": {
         "least": 1,
         "signature": "(physics2d::PointQuery) -> physics2d::Closest?"
@@ -11813,6 +11827,10 @@
         "bytes_out": "int",
         "loss": "float",
         "rtt_ms": "float"
+      },
+      "packs::Progress": {
+        "received": "int",
+        "total": "int?"
       },
       "physics2d::Aabb": {
         "max": "Vec2",
@@ -33036,6 +33054,46 @@
         "visible": "(Node) -> bool",
         "visible_in_tree": "(Node) -> bool",
         "z_index": "(Node) -> int"
+      }
+    },
+    {
+      "acts_on": {},
+      "components": [],
+      "constants": [
+        {
+          "name": "EVENT_ERROR",
+          "value": "\"error\""
+        },
+        {
+          "name": "EVENT_LOADED",
+          "value": "\"loaded\""
+        }
+      ],
+      "doc": "The export packs a project names under `[export.packs]`: the assets that come beside the game rather than inside its default pack. A run from the sources has every file, so each pack there is loaded.",
+      "docs": {
+        "load": "Ask for a pack whose `load` is `\"request\"`, or wait for one on its way: `let r = await task::wait(packs::load(\"words\"));`. `r[\"kind\"]` is `EVENT_LOADED` once its files can be read, on the next step for a pack already there, or `EVENT_ERROR` with the `error`; asking again tries again. A name the project does not declare is an error. A replay adds the pack on the tick the recording did.",
+        "loaded": "Whether a pack's files can be read.",
+        "progress": "How far a pack on its way is."
+      },
+      "editor": [],
+      "effects": {
+        "load": "external",
+        "loaded": "reads",
+        "progress": "reads"
+      },
+      "functions": [
+        "load",
+        "loaded",
+        "progress"
+      ],
+      "live_receivers": [],
+      "live_results": [],
+      "methods": {},
+      "name": "packs",
+      "signatures": {
+        "load": "(str) -> int",
+        "loaded": "(str) -> bool",
+        "progress": "(str) -> packs::Progress"
       }
     },
     {
@@ -56479,21 +56537,6 @@
         "min": -0.1,
         "order": 10,
         "type": "float"
-      }
-    },
-    {
-      "host": false,
-      "path": "export/later",
-      "scope": "project",
-      "spec": {
-        "default": [],
-        "help": "Scenes, as globs, whose assets a web export ships in a second file the page fetches after the game starts. A switch to one waits until that file has arrived; no other scene may name what only these do.",
-        "of": {
-          "default": "",
-          "type": "string"
-        },
-        "order": 14,
-        "type": "list"
       }
     },
     {

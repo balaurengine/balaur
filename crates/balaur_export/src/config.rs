@@ -76,9 +76,8 @@ pub struct ExportConfig {
     pub runtime: Runtime,
     /// Whether the scripts ship as native code built from their C.
     pub native_scripts: NativeScripts,
-    /// Scenes, as globs, whose assets a web export ships in a tail the page
-    /// fetches after the game starts; a switch to one waits for it.
-    pub later: Vec<String>,
+    /// The packs cut out of the default one, by name.
+    pub packs: std::collections::BTreeMap<String, balaur::packs::PackConfig>,
 }
 
 /// `[export] native_scripts`: whether an export builds the scripts as native
@@ -145,7 +144,7 @@ impl Default for ExportConfig {
             audio_quality: crate::recode::DEFAULT_AUDIO_QUALITY,
             runtime: Runtime::Auto,
             native_scripts: NativeScripts::Auto,
-            later: Vec::new(),
+            packs: std::collections::BTreeMap::new(),
         }
     }
 }
@@ -308,7 +307,28 @@ impl ExportConfig {
     /// The table out of a manifest already resolved for a target, so the
     /// exporter reads the file once.
     pub(crate) fn from_manifest(manifest: &toml::Table, project: &Path) -> Result<Self> {
-        table_of(manifest, words::config::EXPORT, project)
+        let mut config: Self = table_of(manifest, words::config::EXPORT, project)?;
+        // What a pack claims by name ships, whether or not a scene names it.
+        config
+            .include
+            .extend(config.packs.values().flat_map(|pack| &pack.files).cloned());
+        Ok(config)
+    }
+
+    /// Whether the pack `name` is sealed. Cloud seals what does not say: it
+    /// is asked to seal before it holds a key.
+    #[must_use]
+    pub fn seals(&self, name: &str) -> bool {
+        self.packs
+            .get(name)
+            .and_then(|pack| pack.seal)
+            .unwrap_or_else(|| self.seal || crate::seal::preparing())
+    }
+
+    /// Whether this export needs a key.
+    #[must_use]
+    pub fn seals_any(&self) -> bool {
+        self.seal || self.packs.values().any(|pack| pack.seal == Some(true))
     }
 
     /// A path the project named, resolved against the project directory so a

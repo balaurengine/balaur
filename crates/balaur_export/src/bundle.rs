@@ -172,6 +172,13 @@ fn replace_export(dir: &Path, pack_inside: &Path) -> Result<()> {
     std::fs::remove_dir_all(dir).with_context(|| format!("replacing {}", dir.display()))
 }
 
+/// Whether a bundle's file called `file` is its default pack or a named one.
+pub(crate) fn is_pack(file: &Path) -> bool {
+    file.to_str()
+        .and_then(|file| file.strip_prefix(balaur::standalone::BUNDLED_PACK))
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+}
+
 /// Copy a bundle runtime and put the pack where that platform looks for it.
 #[allow(
     clippy::too_many_arguments,
@@ -180,7 +187,7 @@ fn replace_export(dir: &Path, pack_inside: &Path) -> Result<()> {
 pub(crate) fn export_bundle(
     kind: Bundle,
     runtime: &Path,
-    pack: &[u8],
+    pieces: &crate::seal::Pieces,
     name: &str,
     output: Option<PathBuf>,
     apple: &AppleConfig,
@@ -234,27 +241,22 @@ pub(crate) fn export_bundle(
         balaur::whole::write_cached(&path, xml)
             .with_context(|| format!("writing {}", path.display()))?;
     }
-    let pack_path = match kind {
-        Bundle::Ios | Bundle::Web => output.join(balaur::standalone::BUNDLED_PACK),
+    let packs = match kind {
+        Bundle::Ios | Bundle::Web => std::borrow::Cow::Borrowed(output.as_path()),
         Bundle::Android => {
             let assets = output.join(words::bundle::ASSETS);
             std::fs::create_dir_all(&assets)?;
-            assets.join(balaur::standalone::BUNDLED_PACK)
+            std::borrow::Cow::Owned(assets)
         }
     };
-    balaur::whole::write_cached(&pack_path, pack)
+    pieces.write_named(&packs)?;
+    let pack_path = packs.join(balaur::standalone::BUNDLED_PACK);
+    balaur::whole::write_cached(&pack_path, &pieces.default)
         .with_context(|| format!("writing {}", pack_path.display()))?;
     if kind == Bundle::Web {
         let page = crate::icon::web_page(shell, name, balaur::standalone::BUNDLED_PACK, icons);
         for (file, bytes) in web_assets {
-            if [
-                balaur::standalone::BUNDLED_PACK,
-                balaur::standalone::BUNDLED_TAIL,
-                WEB_MODULE,
-            ]
-            .iter()
-            .any(|reserved| file == Path::new(reserved))
-            {
+            if file == Path::new(WEB_MODULE) || is_pack(file) {
                 continue;
             }
             let path = output.join(file);
@@ -409,7 +411,7 @@ pub(crate) fn copy_dir(from: &Path, to: &Path) -> Result<()> {
 )]
 pub(crate) fn export_macos_app(
     runtime: &Path,
-    pack: &[u8],
+    pieces: &crate::seal::Pieces,
     name: &str,
     output: Option<PathBuf>,
     sign: Option<&str>,
@@ -485,7 +487,11 @@ pub(crate) fn export_macos_app(
         }
         None => false,
     };
-    balaur::whole::write_cached(resources.join(balaur::standalone::BUNDLED_PACK), pack)?;
+    balaur::whole::write_cached(
+        resources.join(balaur::standalone::BUNDLED_PACK),
+        &pieces.default,
+    )?;
+    pieces.write_named(&resources)?;
     let icon_keys = icons.write_macos(&app, &apple.min_macos)?;
     balaur::whole::write_cached(
         app.join("Contents").join("Info.plist"),
@@ -651,7 +657,10 @@ mod tests {
         export_bundle(
             Bundle::Web,
             &runtime,
-            b"pack",
+            &crate::seal::Pieces {
+                default: b"pack".to_vec(),
+                named: vec![("game.bpak.words".into(), b"words".to_vec())],
+            },
             "Tide",
             Some(out.clone()),
             &AppleConfig::default(),
@@ -670,6 +679,10 @@ mod tests {
         assert_eq!(
             std::fs::read(out.join(balaur::standalone::BUNDLED_PACK)).unwrap(),
             b"pack"
+        );
+        assert_eq!(
+            std::fs::read(out.join("game.bpak.words")).unwrap(),
+            b"words"
         );
         let page = std::fs::read_to_string(out.join("index.html")).unwrap();
         assert!(page.contains("<title>Tide</title>"), "{page}");

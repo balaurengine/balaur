@@ -106,6 +106,9 @@ pub(crate) mod words {
         pub(crate) const VULKAN: &str = "vulkan";
     }
 
+    /// The `packs` module, its replay source and the table under `[export]`.
+    pub(crate) const PACKS: &str = "packs";
+
     pub(crate) mod modules {
         pub(crate) const ASSETS: &str = "assets";
         pub(crate) const ENGINE: &str = "engine";
@@ -340,8 +343,6 @@ pub(crate) mod keys {
     pub(crate) const VALUE: &str = "value";
     pub(crate) const VALUES: &str = "values";
     pub(crate) const VARIANTS: &str = "variants";
-    pub(crate) const FILE: &str = "file";
-    pub(crate) const WAITS: &str = "waits";
     /// A `time::Date`'s fields.
     pub(crate) mod date {
         pub(crate) const YEAR: &str = "year";

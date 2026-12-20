@@ -148,12 +148,16 @@ pub(crate) fn warm_system(eng: &Engine, _dt: f32) {
         return;
     }
     let next = waiting.borrow_mut().0.pop_front();
-    // A scene the pack's tail holds the pictures of warms once they arrive.
-    if let Some(path) = next.as_deref()
-        && crate::pack_tail::waits(eng, path)
-    {
-        waiting.borrow_mut().0.extend(next);
-        return;
+    // A scene whose pictures are in a named pack warms once the pack is in.
+    if let Some(path) = next.as_deref() {
+        match crate::packs::warmth(eng, path) {
+            crate::packs::Warmth::Now => {}
+            crate::packs::Warmth::Later => {
+                waiting.borrow_mut().0.extend(next);
+                return;
+            }
+            crate::packs::Warmth::Never => return,
+        }
     }
     if let Some(path) = next
         && let Err(why) = scene(eng, &path)

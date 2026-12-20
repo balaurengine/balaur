@@ -9,6 +9,9 @@ use crate::vocabulary::words;
 use anyhow::{Context, Result, bail};
 use balaur_core::Pack;
 
+mod named;
+pub use named::{Named, split};
+
 const BYTES: &str = "bytes";
 const ENTRIES: &str = "entries";
 const EXPORT: &str = "export";
@@ -437,77 +440,6 @@ pub fn strip(pack: &mut Pack, keep: &[String]) -> Vec<String> {
         pack.assets.remove(key);
     }
     removed
-}
-
-/// Move the assets only the scenes `later` matches name into a tail, and
-/// note the tail in what is left, the head: its file name `file`, beside the
-/// head, and those scenes, which a switch to waits for
-/// ([`balaur_core::pack_tail`]). `later` holds globs. `None`, with `pack`
-/// untouched, when no asset is named by those scenes alone.
-pub fn split(pack: &mut Pack, later: &[String], file: &str) -> Option<Pack> {
-    let is_later = |key: &str| {
-        later
-            .iter()
-            .any(|pattern| balaur_core::ignore::glob_matches(pattern, key))
-    };
-    // The views hold the pack's own parts, handed back after each walk.
-    let (waits, now): (BTreeMap<_, _>, BTreeMap<_, _>) = std::mem::take(&mut pack.scenes)
-        .into_iter()
-        .partition(|(key, _)| is_later(key));
-    // The walk reads an asset only for a bitmap font's pages.
-    let fonts = pack
-        .assets
-        .iter()
-        .filter(|(key, _)| extension_of(key) == words::FNT)
-        // copy: the font pages stay in the pack too.
-        .map(|(k, v)| (k.clone(), v.clone()))
-        .collect();
-    let mut head_view = Pack {
-        manifest: std::mem::take(&mut pack.manifest),
-        scenes: now,
-        scripts: std::mem::take(&mut pack.scripts),
-        assets: fonts,
-        script_paths: std::mem::take(&mut pack.script_paths),
-        ..Pack::default()
-    };
-    let head = references(&head_view);
-    pack.manifest = std::mem::take(&mut head_view.manifest);
-    pack.scripts = std::mem::take(&mut head_view.scripts);
-    pack.script_paths = std::mem::take(&mut head_view.script_paths);
-    pack.scenes = std::mem::replace(&mut head_view.scenes, waits);
-    let tail_named = references(&head_view);
-    let mut waited = BTreeSet::new();
-    for (key, text) in head_view.scenes {
-        // copy: the note and the pack each keep the name.
-        waited.insert(key.clone());
-        pack.scenes.insert(key, text);
-    }
-    let moved: Vec<String> = pack
-        .assets
-        .keys()
-        .filter(|key| {
-            is_referenced(key, &tail_named)
-                && !is_referenced(key, &head)
-                && !LOADED_WHOLE.iter().any(|dir| key.starts_with(dir))
-        })
-        .cloned()
-        .collect();
-    if moved.is_empty() {
-        return None;
-    }
-    let mut tail = Pack::default();
-    for key in moved {
-        if let Some(bytes) = pack.assets.remove(&key) {
-            tail.assets.insert(key, bytes);
-        }
-    }
-    let note = balaur_core::pack_tail::Tail {
-        file: file.to_string(),
-        waits: waited,
-    };
-    pack.assets
-        .insert(balaur_core::pack_tail::TAIL.into(), note.written());
-    Some(tail)
 }
 
 /// Every path the pack's own files name, with any `#entry` cut off.

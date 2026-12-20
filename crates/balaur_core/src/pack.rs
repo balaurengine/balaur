@@ -27,8 +27,12 @@ pub fn content_hash(bytes: &[u8]) -> String {
     use sha2::{Digest, Sha256};
     let mut hasher = Sha256::new();
     hasher.update(bytes);
+    hex(&hasher.finalize())
+}
+
+fn hex(bytes: &[u8]) -> String {
     // Folded rather than mapped into Strings: one allocation, not one per byte.
-    hasher.finalize().iter().fold(String::new(), |mut out, b| {
+    bytes.iter().fold(String::new(), |mut out, b| {
         let _ = write!(out, "{b:02x}");
         out
     })
@@ -75,6 +79,19 @@ impl PackedFile {
             return Err(anyhow!("pack asset '{path}' is corrupt: expected {want}"));
         }
         Ok(bytes)
+    }
+}
+
+impl PackedFile {
+    /// What tells this file from another version of it, without reading it
+    /// where the pack says: its hash, or its tag in a sealed pack.
+    fn mark(&self) -> String {
+        match (&self.sealed, &self.hash) {
+            (Some(seal), _) => seal.mark(),
+            // copy: a digest is built of the marks.
+            (None, Some(hash)) => hash.clone(),
+            (None, None) => content_hash(self.bytes()),
+        }
     }
 }
 
@@ -174,6 +191,29 @@ impl Pack {
             out.push((path.clone(), file.verified(path)?.to_vec()));
         }
         Ok(out)
+    }
+
+    /// What tells this pack's assets from another export's: a hash over each
+    /// path and its file's hash, or its tag in a sealed pack. A pack decoded in
+    /// place answers without reading its files.
+    #[must_use]
+    pub fn digest(&self) -> String {
+        let marks: BTreeMap<&str, String> = self
+            .assets
+            .iter()
+            .map(|(path, bytes)| (path.as_str(), content_hash(bytes)))
+            .chain(
+                self.mapped
+                    .iter()
+                    .map(|(path, file)| (path.as_str(), file.mark())),
+            )
+            .collect();
+        let mut text = Vec::new();
+        for (path, mark) in marks {
+            write_bytes(&mut text, path.as_bytes());
+            write_bytes(&mut text, mark.as_bytes());
+        }
+        content_hash(&text)
     }
 
     /// The game's files, moved out for what serves them, with a copy of the

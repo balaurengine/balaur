@@ -522,13 +522,20 @@ fn prepare(
     Ok(())
 }
 
-/// The tail [`pieces`] cut, beside the pack in `dir`.
-fn write_tail(dir: &Path, tail: Option<Vec<u8>>) -> Result<()> {
-    let Some(tail) = tail else {
-        return Ok(());
-    };
-    let path = dir.join(balaur::standalone::BUNDLED_TAIL);
-    balaur::whole::write_cached(&path, tail).with_context(|| format!("writing {}", path.display()))
+/// What a flat export's packs are called for: the file it writes, less what
+/// its platform ends it with.
+fn flat_pack(opts: &Options<'_>, name: &str) -> String {
+    let file = opts
+        .output
+        .as_deref()
+        .and_then(Path::file_name)
+        .and_then(std::ffi::OsStr::to_str)
+        .unwrap_or(name);
+    let stem = [".exe", ".bpak"]
+        .iter()
+        .find_map(|end| file.strip_suffix(end))
+        .unwrap_or(file);
+    format!("{stem}.bpak")
 }
 
 /// Write a `.bpak`, or a standalone game when a runtime is in play.
@@ -576,6 +583,7 @@ fn exported(opts: &Options<'_>, cache: Option<&cache::Cache>) -> Result<()> {
     let key = seal::export_key(&config, &opts.path)?;
     let name = project_name(&opts.path);
     let native = native::request(opts, &config, &mut extra, &pack, &apple, cache)?;
+    let mut cut = |file: &str| seal::pieces(&mut pack, &config, file, key.as_ref());
     // Mobile and the web ship a bundle, not an executable: the pack goes
     // inside it as a resource rather than onto the end of a binary.
     if let Some((kind, target)) = bundle {
@@ -593,15 +601,11 @@ fn exported(opts: &Options<'_>, cache: Option<&cache::Cache>) -> Result<()> {
             kind.platform(),
             &bundle::bundle_name(kind, &name, &apple),
         );
-        let (head, tail) = if kind == Bundle::Web {
-            seal::web_pieces(&mut pack, &config.later, key.as_ref())?
-        } else {
-            (seal::encode(&pack, key.as_ref())?, None)
-        };
+        let pieces = cut(balaur::standalone::BUNDLED_PACK)?;
         let written = export_bundle(
             kind,
             &runtime,
-            &head,
+            &pieces,
             &name,
             output,
             &apple,
@@ -610,12 +614,10 @@ fn exported(opts: &Options<'_>, cache: Option<&cache::Cache>) -> Result<()> {
             &web_assets,
             icons.as_ref(),
         )?;
-        write_tail(&written, tail)?;
         native_scripts(kind, &written, native.as_ref(), &apple)?;
         return finish_bundle(kind, &written, opts, &apple, &android, &name);
     }
     let runtime = desktop_runtime(opts, runtime_name.as_deref(), full, key.as_ref())?;
-    let encoded = seal::encode(&pack, key.as_ref())?;
     let windows = target.is_some_and(|t| t.contains(words::native::WINDOWS))
         || runtime
             .as_ref()
@@ -625,24 +627,26 @@ fn exported(opts: &Options<'_>, cache: Option<&cache::Cache>) -> Result<()> {
     // exception, and records where it put itself.
     if opts.app || opts.pkg || opts.app_store || (opts.sign.is_some() && !windows) {
         let runtime = runtime.context("--bundle app needs --target or --runtime")?;
+        let pieces = cut(balaur::standalone::BUNDLED_PACK)?;
         return export_mac(
             opts,
             &config,
             &apple,
             &steam,
-            &encoded,
+            &pieces,
             &runtime,
             icons.as_ref(),
             native.as_ref(),
         );
     }
+    let pieces = cut(&flat_pack(opts, &name))?;
     export_desktop(
         opts,
         &config,
         &manifest,
         &steam,
         &pack,
-        &encoded,
+        &pieces,
         &name,
         runtime,
         target,
@@ -689,7 +693,7 @@ fn export_mac(
     config: &ExportConfig,
     apple: &AppleConfig,
     steam: &steam::Steam,
-    encoded: &[u8],
+    pieces: &seal::Pieces,
     runtime: &Path,
     icons: Option<&icon::Icons>,
     native: Option<&native::Request>,
@@ -728,7 +732,7 @@ fn export_mac(
     };
     let app = export_macos_app(
         runtime,
-        encoded,
+        pieces,
         &product,
         output,
         identity,
@@ -768,7 +772,7 @@ fn export_desktop(
     manifest: &toml::Table,
     steam: &steam::Steam,
     pack: &balaur::Pack,
-    encoded: &[u8],
+    pieces: &seal::Pieces,
     name: &str,
     runtime: Option<PathBuf>,
     target: Option<&str>,
@@ -784,7 +788,8 @@ fn export_desktop(
         if let Some(dir) = output.parent().filter(|d| !d.as_os_str().is_empty()) {
             std::fs::create_dir_all(dir)?;
         }
-        balaur::whole::write_cached(&output, encoded)?;
+        balaur::whole::write_cached(&output, &pieces.default)?;
+        pieces.write_named(output.parent().unwrap_or_else(|| Path::new("")))?;
         tracing::info!(
             "exported {} scripts, {} scenes -> {}",
             pack.scripts.len(),
@@ -819,8 +824,10 @@ fn export_desktop(
         Some(icons) if windows => std::borrow::Cow::Owned(icons.exe_with_icon(&bytes)?),
         _ => std::borrow::Cow::Borrowed(bytes.as_slice()),
     };
-    let game = balaur::standalone::build(&base, encoded);
+    let game = balaur::standalone::build(&base, &pieces.default);
     balaur::standalone::write_executable(&output, &game, &runtime)?;
+    let run_from = output.parent().unwrap_or_else(|| Path::new(""));
+    pieces.write_named(run_from)?;
     let linux = target.map_or_else(
         || runtime.to_string_lossy().contains(words::native::LINUX),
         |t| t.starts_with(words::native::LINUX),
@@ -828,7 +835,6 @@ fn export_desktop(
     if let Some(icons) = icons.filter(|_| linux) {
         icons.write_linux(&output, name)?;
     }
-    let run_from = output.parent().unwrap_or_else(|| Path::new(""));
     steam::ship_for(steam, target, &runtime, &bytes, &output, run_from)?;
     tracing::info!(
         "exported {} scripts, {} scenes onto {} -> {}",

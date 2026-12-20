@@ -149,6 +149,10 @@ web-sys = { version = "0.3.107", features = [
     # A pack's URL fixed against the page it was opened from (src/web.rs).
     "Url",
     "Response",
+    # A named pack as it comes in (src/web_packs.rs).
+    "Headers",
+    "ReadableStream",
+    "ReadableStreamDefaultReader",
     "Storage",
     # A project the editor keeps, in IndexedDB: bytes rather than text, and a
     # quota that fits a project's assets (src/web_store.rs).

@@ -303,16 +303,14 @@ async fn bundle(project: &Path, runtimes: &str) -> Result<(String, Vec<u8>)> {
         balaur_export::seal::check_template(&module, key, &runtime)?;
     }
     let config = balaur_export::seal::web_config(project)?;
-    let (head, tail) = balaur_export::seal::web_pieces(&mut pack, &config.later, key.as_ref())?;
+    let pieces = balaur_export::seal::pieces(&mut pack, &config, BUNDLED_PACK, key.as_ref())?;
     let mut files = vec![
         ("index.html".to_string(), shell.into_bytes()),
-        (BUNDLED_PACK.to_string(), head),
+        (BUNDLED_PACK.to_string(), pieces.default),
         ("balaur.js".to_string(), glue),
         ("balaur_bg.wasm".to_string(), module),
     ];
-    if let Some(tail) = tail {
-        files.push((balaur::standalone::BUNDLED_TAIL.into(), tail));
-    }
+    files.extend(pieces.named);
     files.extend(icons);
     Ok((format!("{name}-web.zip"), zip(&files)?))
 }

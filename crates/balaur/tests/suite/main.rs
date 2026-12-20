@@ -40,7 +40,7 @@ mod library_rigs;
 mod local_nodes;
 mod machine_map;
 mod node_props;
-mod pack_tail;
+mod packs;
 mod played_paths;
 mod presets;
 mod random_helpers;
