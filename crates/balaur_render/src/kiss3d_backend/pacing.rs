@@ -58,37 +58,66 @@ pub(super) async fn open_window(
 
 /// Wait out the frames nothing is owed under `[window] low_processor`: no
 /// input, no `balaur_core::wake`, no repaint due, and the simulation at rest
-/// (`balaur_core::rest`). A desktop blocks in the window system; a browser
-/// owns its loop, so a tab awaits a promise a wake, input or the repaint due
-/// settles, or turning hidden, which is the loop's own case.
+/// or only waiting (`balaur_core::rest`). A desktop blocks in the window
+/// system; a browser and UIKit own their loops, so there the loop's future
+/// yields until a wake, input or the repaint due settles it, or a tab turns
+/// hidden, which is the loop's own case. Each frame it lets through is
+/// counted under what asked for it (`rest::ask`).
 #[cfg_attr(
-    not(target_family = "wasm"),
-    allow(clippy::unused_async, reason = "only a tab's wait is awaited")
+    not(any(target_family = "wasm", target_os = "ios")),
+    allow(
+        clippy::unused_async,
+        reason = "only a tab's wait and UIKit's are awaited"
+    )
+)]
+#[allow(
+    clippy::disallowed_methods,
+    reason = "how long the loop slept, counted off the waits; a replay never sleeps on one"
 )]
 pub(super) async fn sleep_until_owed(running: &mut Running, window: &mut Window) {
+    use balaur_core::rest;
     // A frame run for a reason of its own: the step after it counts what it started.
-    let owed = |app: &App| balaur_core::rest::disturb(&app.engine);
+    let owed = |app: &App| rest::disturb(&app.engine);
     let repaint = loop {
         let engine = &running.app.engine;
-        let next = if balaur_core::wake::take() || window.has_unread_ui_input() {
+        let next = if balaur_core::wake::take() {
+            rest::ask(engine, rest::WAKE);
+            balaur_ui::NextFrame::Now
+        } else if window.has_unread_ui_input() {
+            rest::ask(engine, rest::INPUT);
             balaur_ui::NextFrame::Now
         } else {
             balaur_ui::next_frame(engine, window.egui_context())
         };
-        let wait = match next {
+        let (wait, counted) = match next {
             balaur_ui::NextFrame::Now => break true,
-            // Simulated time moves only on frames, so a timer counting is owed them.
-            balaur_ui::NextFrame::Sleep(_) if balaur_core::rest::busy(engine) => break false,
-            balaur_ui::NextFrame::Sleep(wait) => wait,
+            // Simulated time moves only on frames, so work under way is owed
+            // them; a wait is owed the one it runs out on.
+            balaur_ui::NextFrame::Sleep(wait) => match rest::owed(engine) {
+                rest::Owed::Frame => break false,
+                rest::Owed::Wait(until) => (Some(wait.map_or(until, |wait| wait.min(until))), true),
+                rest::Owed::Nothing => (wait, false),
+            },
         };
+        let began = Instant::now();
         #[cfg(target_family = "wasm")]
-        if crate::hidden_tab::rest(window, wait).await {
-            return owed(&running.app);
+        let arrived = crate::hidden_tab::rest(window, wait).await;
+        #[cfg(target_os = "ios")]
+        let arrived = rest_in_uikit(running, window, wait).await;
+        #[cfg(not(any(target_family = "wasm", target_os = "ios")))]
+        let arrived = running.pump(window, wait);
+        let engine = &running.app.engine;
+        if counted {
+            rest::slept(engine, began.elapsed());
         }
-        #[cfg(not(target_family = "wasm"))]
-        if running.pump(window, wait) {
+        if arrived {
             // The frame about to run serves a wake that came with the input.
-            balaur_core::wake::take();
+            let why = if balaur_core::wake::take() {
+                rest::WAKE
+            } else {
+                rest::INPUT
+            };
+            rest::ask(engine, why);
             return owed(&running.app);
         }
     };
@@ -97,6 +126,7 @@ pub(super) async fn sleep_until_owed(running: &mut Running, window: &mut Window)
     #[cfg(not(target_family = "wasm"))]
     let repaint = if running.pump(window, Some(std::time::Duration::ZERO)) {
         balaur_core::wake::take();
+        rest::ask(&running.app.engine, rest::INPUT);
         true
     } else {
         repaint
@@ -104,6 +134,22 @@ pub(super) async fn sleep_until_owed(running: &mut Running, window: &mut Window)
     if repaint {
         owed(&running.app);
     }
+}
+
+/// One wait of a loop UIKit owns: true when input is here already, else
+/// once the wait has ended. UIKit hands input over only between the turns of
+/// its loop, so the wait is one the loop's future yields in, never a block.
+#[cfg(target_os = "ios")]
+async fn rest_in_uikit(
+    running: &mut Running,
+    window: &mut Window,
+    due: Option<std::time::Duration>,
+) -> bool {
+    if running.pump(window, Some(std::time::Duration::ZERO)) {
+        return true;
+    }
+    window.rest(due).await;
+    false
 }
 
 /// Sleep out whatever is left of the frame's budget.

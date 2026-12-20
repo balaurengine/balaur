@@ -38,8 +38,13 @@ pub(crate) fn document_engine(m: &mut balaur_script::Module<Engine>) {
         ),
         (
             "FrameStats",
-            "{ frames: int, periods: int, seconds: float, total: float, longest: float, buckets: [int], bounds: [float], cpu: float, fixed_steps: int, stages: Stages, spans: [Span] }",
-            "The frames since the last read: how many, the `periods` of frames drawn back to back, the wall `seconds` the stretch covered, their `total` and `longest` cost in seconds, and how many fell into each bucket of `bounds`. Then what they were made of, each summed over the stretch as `timings` says it for one frame: the process's `cpu`, the `fixed_steps` run, every stage and every span by name. Those four count from the first read on, so the first stretch read has none.",
+            "{ frames: int, periods: int, seconds: float, total: float, longest: float, buckets: [int], bounds: [float], cpu: float, fixed_steps: int, stages: Stages, spans: [Span], asked: [Asked] }",
+            "The frames since the last read: how many, the `periods` of frames drawn back to back, the wall `seconds` the stretch covered, their `total` and `longest` cost in seconds, and how many fell into each bucket of `bounds`. Then what they were made of, each summed over the stretch as `timings` says it for one frame: the process's `cpu`, the `fixed_steps` run, every stage and every span by name. Those four count from the first read on, so the first stretch read has none. `asked` is why the frames ran, under `[window] low_processor`.",
+        ),
+        (
+            "Asked",
+            "{ name: string, frames: int }",
+            "How many frames of a stretch one reason asked for; a frame several asked for counts under each. `input` is the window's, `wake` work finished on another thread or a line logged, `always` a loop that never sleeps, `settle` the step after the last thing pending, a name starting `ui` the UI's (`ui request`, `ui written`, `ui theme`, `ui repaint`), and any other the subsystem with work only frames finish: `task`, `timer`, `animation`, `audio`, `physics`, `particles`, `multiplayer`, `replay`, `preload`.",
         ),
         (
             "BootPhase",

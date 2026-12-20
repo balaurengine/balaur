@@ -23,6 +23,14 @@ use crate::vocabulary::words;
 
 const REQUEST_REPAINT: &str = "request_repaint";
 
+/// Why the UI asked for a frame, as `balaur_core::rest::ask` counts them: a
+/// script's `request_repaint`, fonts or a theme still settling, a widget
+/// written, and a repaint egui or a script scheduled coming due.
+const ASKED_REQUEST: &str = "ui request";
+const ASKED_THEME: &str = "ui theme";
+const ASKED_WRITTEN: &str = "ui written";
+const ASKED_REPAINT: &str = "ui repaint";
+
 /// Seconds a caret blinks after the last input before it holds still, as
 /// GTK's `gtk-cursor-blink-timeout` does. Every blink is a pass, so a lazy UI
 /// left with a field focused would otherwise draw two a second for good.
@@ -116,11 +124,17 @@ pub fn next_frame(eng: &Engine, ctx: &egui::Context) -> NextFrame {
     };
     let mut pacing = pacing.borrow_mut();
     hear_egui(&mut pacing, ctx);
-    if std::mem::take(&mut pacing.owed)
-        || pacing.requested
-        || settling(eng)
-        || crate::widget::arena::has_dirty()
-    {
+    let why = if std::mem::take(&mut pacing.owed) || pacing.requested {
+        Some(ASKED_REQUEST)
+    } else if settling(eng) {
+        Some(ASKED_THEME)
+    } else if crate::widget::arena::has_dirty() {
+        Some(ASKED_WRITTEN)
+    } else {
+        None
+    };
+    if let Some(why) = why {
+        balaur_core::rest::ask(eng, why);
         return NextFrame::Now;
     }
     let due = pacing
@@ -133,7 +147,10 @@ pub fn next_frame(eng: &Engine, ctx: &egui::Context) -> NextFrame {
         None => NextFrame::Sleep(None),
         Some(at) => match at.checked_duration_since(Instant::now()) {
             Some(left) if !left.is_zero() => NextFrame::Sleep(Some(left)),
-            _ => NextFrame::Now,
+            _ => {
+                balaur_core::rest::ask(eng, ASKED_REPAINT);
+                NextFrame::Now
+            }
         },
     }
 }

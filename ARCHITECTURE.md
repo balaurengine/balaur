@@ -2307,7 +2307,9 @@ caller's business: once the level loaded, or after the hit lands. The
   for. The loop blocks in kiss3d's `Window::wait_events` until input, a
   `balaur_core::wake`, or a repaint egui or `ui.request_repaint` scheduled.
   A worker thread reports with `replay::report`, which wakes it; a browser tab
-  checks every 16 ms instead. The editor runs this way, so an idle editor runs
-  no script and draws nothing.
+  and iOS, which own their loops, yield to them until the same. A `task` wait
+  with nothing else pending is slept through and counted off on waking
+  (`rest::slept`). The editor runs this way, so an idle editor runs no script
+  and draws nothing.
 - Rendering stays a pure observer in every mode, which is what lets the three
   agree bit for bit.

@@ -533,10 +533,7 @@ pub async fn run_windowed_async(
     // `[window] max_fps`: vsync already paces a display running at the tick
     // rate, and this is what caps the loop where it does not.
     let budget = app.frame_budget();
-    // Not on iOS, where every frame runs: UIKit owns the loop there and hands
-    // input over only between frames, so a wait inside one would never hear
-    // the input it waits for.
-    let low_processor = window_settings.low_processor && cfg!(not(target_os = "ios"));
+    let low_processor = window_settings.low_processor;
     if low_processor && let Some(waker) = window.waker() {
         balaur_core::wake::set_hook(Some(Box::new(move || waker.wake())));
     }
@@ -557,6 +554,7 @@ pub async fn run_windowed_async(
         if low_processor {
             pacing::sleep_until_owed(&mut running, &mut window).await;
         } else {
+            balaur_core::rest::ask(&running.app.engine, balaur_core::rest::ALWAYS);
             #[cfg(not(any(target_family = "wasm", target_os = "ios")))]
             running.pump(&mut window, Some(std::time::Duration::ZERO));
         }
