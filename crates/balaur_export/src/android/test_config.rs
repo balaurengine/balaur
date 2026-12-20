@@ -56,7 +56,7 @@ android:versionName="1.0">
 <activity
     android:name="android.app.NativeActivity"
     android:exported="true"
-    android:configChanges="orientation|keyboardHidden|keyboard|navigation|screenSize|smallestScreenSize|screenLayout|uiMode|fontScale">
+    android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|density|layoutDirection|colorMode|fontScale|fontWeightAdjustment|grammaticalGender">
 </activity>
   </application>
 </manifest>

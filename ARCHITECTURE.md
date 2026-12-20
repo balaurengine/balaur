@@ -1538,6 +1538,16 @@ things are shared.
   which recreates a standard activity). NativeActivity drops a new intent;
   `Game` makes it the activity's own, which a shim reads as the activity
   resumes, as it reads a cold start's.
+  One game runs a process: winit builds one event loop in it and the engine's
+  statics are one game's, so `android_main` boots on its first call alone.
+  Android still makes a second `Game` when the launcher activity is started
+  over something else in its task with another intent than the task began
+  with, or into another task; that one hands the game its intent, brings the
+  game's task forward and closes. The game ends with its activity, since
+  NativeActivity's `onDestroy` waits on the main thread for a native thread
+  that has no reason to end: `Game` ends the process there, so the next start
+  is a new process, and its manifest entry takes every configuration change,
+  so none of them destroys it.
   `platform.web_sign_in` is a Custom Tab with no AndroidX: a VIEW intent with
   the protocol's session extra, in the default browser when it has Custom
   Tabs, else the first that does, else a plain browser. An unseen activity,

@@ -98,4 +98,45 @@ mod tests {
         }
         assert!(!xml.contains("android.app.NativeActivity"), "{xml}");
     }
+
+    // Android destroys an activity and makes it again on a configuration
+    // change it did not say it takes, and the game ends with its activity:
+    // the staged one takes them all.
+    #[test]
+    fn the_staged_game_activity_takes_every_configuration_change() {
+        let xml = staged_manifest();
+        let game = xml
+            .find(r#"android:name="org.balaur.platform.Game""#)
+            .unwrap_or_else(|| panic!("{xml}"));
+        let activity = &xml[game..game + xml[game..].find("</activity>").unwrap()];
+        let start = activity
+            .find(r#"android:configChanges=""#)
+            .unwrap_or_else(|| panic!("{activity}"))
+            + r#"android:configChanges=""#.len();
+        let taken: Vec<&str> = activity[start..start + activity[start..].find('"').unwrap()]
+            .split('|')
+            .collect();
+        for change in [
+            "mcc",
+            "mnc",
+            "locale",
+            "touchscreen",
+            "keyboard",
+            "keyboardHidden",
+            "navigation",
+            "orientation",
+            "screenLayout",
+            "uiMode",
+            "screenSize",
+            "smallestScreenSize",
+            "density",
+            "layoutDirection",
+            "colorMode",
+            "fontScale",
+            "fontWeightAdjustment",
+            "grammaticalGender",
+        ] {
+            assert!(taken.contains(&change), "{change}\n{activity}");
+        }
+    }
 }
