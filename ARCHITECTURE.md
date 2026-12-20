@@ -1543,11 +1543,13 @@ things are shared.
   Android still makes a second `Game` when the launcher activity is started
   over something else in its task with another intent than the task began
   with, or into another task; that one hands the game its intent, brings the
-  game's task forward and closes. The game ends with its activity, since
-  NativeActivity's `onDestroy` waits on the main thread for a native thread
-  that has no reason to end: `Game` ends the process there, so the next start
-  is a new process, and its manifest entry takes every configuration change,
-  so none of them destroys it.
+  game's task forward and closes, never shown. The game ends with its
+  activity, since NativeActivity's `onDestroy` waits on the main thread for a
+  native thread that has no reason to end: `Game` ends the process as the
+  activity is closed (the game quit) or destroyed, so the next start is a new
+  process, and its manifest entry takes every configuration change, so none of
+  them destroys it. `aapt2` reads those names off the platform it links
+  against, so an export asks for platform 34 or newer.
   `platform.web_sign_in` is a Custom Tab with no AndroidX: a VIEW intent with
   the protocol's session extra, in the default browser when it has Custom
   Tabs, else the first that does, else a plain browser. An unseen activity,

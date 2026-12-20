@@ -1,4 +1,4 @@
-use super::{Abi, AndroidConfig, payload_files, version_key};
+use super::{Abi, AndroidConfig, older_than_the_floor, payload_files, version_key};
 
 /// A layout carrying every ABI the template ships.
 fn layout(dir: &std::path::Path) -> &std::path::Path {
@@ -55,8 +55,7 @@ android:versionName="1.0">
   <application android:label="Balaur" android:hasCode="true">
 <activity
     android:name="android.app.NativeActivity"
-    android:exported="true"
-    android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|density|layoutDirection|colorMode|fontScale|fontWeightAdjustment|grammaticalGender">
+    android:exported="true">
 </activity>
   </application>
 </manifest>
@@ -389,6 +388,22 @@ fn build_tools_sort_by_version_and_not_by_string() {
     ];
     versions.sort();
     assert_eq!(versions.last().unwrap(), &version_key("34.0.0"));
+}
+
+#[test]
+fn a_platform_under_the_manifests_floor_is_told_apart() {
+    assert!(older_than_the_floor(std::path::Path::new(
+        "platforms/android-33"
+    )));
+    assert!(!older_than_the_floor(std::path::Path::new(
+        "platforms/android-34"
+    )));
+    assert!(!older_than_the_floor(std::path::Path::new(
+        "platforms/android-36.1"
+    )));
+    assert!(!older_than_the_floor(std::path::Path::new(
+        "platforms/android-Baklava"
+    )));
 }
 
 #[test]

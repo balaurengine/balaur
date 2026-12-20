@@ -11,15 +11,9 @@
 //! lives inside a zip. So the pack travels as an APK asset, and exporting for
 //! Android means writing `game.bpak` into `assets/` and re-signing.
 //!
-//! One game runs a process. Android calls `android_main` once for every
-//! `Game` activity it makes, each on a new thread of the same process, and it
-//! makes a second one when the launcher activity is started over something
-//! else in its task or into another task. winit builds one event loop a
-//! process and the engine's statics are one game's, so only the first call
-//! boots. `Game` (crates/balaur_platform's Java) closes a second activity in
-//! favour of the game's, and a later call here only sees that activity out.
-//! The same class ends the process when the game's own activity is destroyed,
-//! so the next launch is a new process and its first call.
+//! One game runs a process (ARCHITECTURE.md): Android calls `android_main`
+//! for every `Game` activity it makes, each on a new thread, and only the
+//! first call boots. A later one is a second activity's, which `Game` closes.
 #![cfg(target_os = "android")]
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -30,8 +24,8 @@ use kiss3d::winit::platform::android::activity::{AndroidApp, MainEvent, PollEven
 static GAME: AtomicBool = AtomicBool::new(false);
 
 /// Answer a second activity's callbacks until Android destroys it, which
-/// `Game` asked for as it was made: each one waits on the main thread for
-/// this thread to take it, and the handle has to outlive them all.
+/// `Game` asked for as it was made. Returning at once would drop the handle,
+/// and android-activity logs each later callback as an error.
 fn see_out(app: &AndroidApp) {
     let mut destroyed = false;
     while !destroyed {
