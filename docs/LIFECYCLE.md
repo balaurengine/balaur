@@ -402,7 +402,7 @@ A pass (`update`, `fixed_update`, a hook told to every script) calls a node's ch
 | `waiting_init` | Outermost `release_inits` | `running` | `init` runs, in attach order |
 | any | `detach` | `gone` | `on_free`, tasks cancelled |
 | any | A reload of its file | same | Fields carried across by name, tasks ended with a warning, `on_hot_reload` told. |
-| any | A rebuild for the debugger, breakpoints set or cleared | same | Fields carried across by name, tasks ended with a warning. The code did not change, so `on_hot_reload` is not told. |
+| any | A rebuild for the debugger or the profiler: breakpoints set or cleared, `set_script_profiling` | same | Fields carried across by name, tasks ended with a warning. The code did not change, so `on_hot_reload` is told only where a task was ended: what it was to do next is the script's to start again. |
 
 ### Tasks
 

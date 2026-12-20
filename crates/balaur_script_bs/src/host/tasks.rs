@@ -329,10 +329,16 @@ impl BsHost {
     }
 
     /// Drops what `key` was running: a reload replaces the memory it ran in.
+    /// Its instances are owed `on_hot_reload` for it, whatever rebuilt them:
+    /// what a task was to do next is theirs to start again.
     pub(super) fn forget(&self, key: &str) {
         let dropped = self.take_where(|p| p.path == key);
         if !dropped.is_empty() {
             tracing::warn!("{key}: a reload ended {} running task(s)", dropped.len());
+            let mut owed = self.inner.reload_owed.borrow_mut();
+            if !owed.iter().any(|owed| owed == key) {
+                owed.push(key.to_string());
+            }
         }
         for p in dropped {
             self.answer(p.done, Value::Nil);

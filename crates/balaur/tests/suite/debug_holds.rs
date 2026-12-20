@@ -112,6 +112,39 @@ fn a_rebuild_for_the_debugger_is_no_reload_to_the_script() {
     assert_eq!(field(&app, "game", "reloads"), 1, "the control: a reload");
 }
 
+const WAITER: &str = "pub class Game { node: Node, pub reloads: int }
+impl Game {
+    pub fn init() {
+        self.node.call(\"wait\");
+    }
+    pub async fn wait() {
+        await task::seconds(60.0);
+    }
+    pub fn on_hot_reload() {
+        self.reloads = self.reloads + 1;
+    }
+}
+";
+
+#[test]
+fn a_rebuild_that_ends_a_task_tells_the_script_it_ran_in() {
+    let (_dir, mut app) = booted_with(SHELL, WAITER);
+    let host = app.engine.script_host().unwrap();
+    app.tick(DEFAULT_FIXED_DT);
+    host.set_profiling(true);
+    app.tick(DEFAULT_FIXED_DT);
+    app.tick(DEFAULT_FIXED_DT);
+    assert_eq!(
+        field(&app, "game", "reloads"),
+        1,
+        "the wait ended with the rebuild, and the script may start it again"
+    );
+    host.set_profiling(false);
+    app.tick(DEFAULT_FIXED_DT);
+    app.tick(DEFAULT_FIXED_DT);
+    assert_eq!(field(&app, "game", "reloads"), 1, "no task ran this time");
+}
+
 // A stop's call lives in its instance's memory, so a reload of any file of
 // that instance waits until the call goes on, and its script hears it then.
 #[test]

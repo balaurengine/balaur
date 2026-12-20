@@ -28466,7 +28466,7 @@
     [
       "on_hot_reload",
       "()",
-      "After the script's file changed and it was rebuilt, with its state kept."
+      "After the script was rebuilt with its state kept: its file changed, or a rebuild for a debugger or a profiler ended a task it was running."
     ],
     [
       "on_pointer_enter",

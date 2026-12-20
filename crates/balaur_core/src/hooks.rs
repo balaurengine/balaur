@@ -128,7 +128,7 @@ pub const REFERENCE: &[(&str, &str, &str)] = &[
     (UPDATE, "(dt)", "Every frame, with the seconds since the last, a node's children before it; not while a pause or the node's `process` mode holds it."),
     (FIXED_UPDATE, "(dt)", "Every fixed step, with the step's length, a node's children before it; not while a pause or the node's `process` mode holds it."),
     (ON_FREE, "()", "Once, as the node is freed or its script detached."),
-    (ON_HOT_RELOAD, "()", "After the script's file changed and it was rebuilt, with its state kept."),
+    (ON_HOT_RELOAD, "()", "After the script was rebuilt with its state kept: its file changed, or a rebuild for a debugger or a profiler ended a task it was running."),
     ("on_pointer_enter", "(nil, source)", "The pointer came over the node."),
     ("on_pointer_exit", "(nil, source)", "The pointer left the node."),
     ("on_pointer_down", "(button, source)", "A button went down over the node, then over every other node unless one answers `true`."),
