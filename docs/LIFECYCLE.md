@@ -121,7 +121,7 @@ Each probe reads a count or a flag its subsystem's own step keeps:
 | `audio` | A sound that does not loop is playing, or a stopped one is fading out |
 | `multiplayer` | The machine hosts, joins or plays a match |
 
-Refused or ignored: `owed` answers nothing under a debugger stop, a held replay and a time scale of zero, since no fixed step runs. A loop without `low_processor`, an offscreen run and a headless run never ask. A looping sound is not pending: the device plays it on its own thread.
+Refused or ignored: `owed` answers nothing under a debugger stop, a held replay, a time scale of zero and while the device fact `suspended` is on (a covered or minimised window, an app in the background), since no fixed step runs. A loop without `low_processor`, an offscreen run and a headless run never ask. A looping sound is not pending: the device plays it on its own thread.
 
 Held by a pause or a `process` mode: a held node's timer, clip, tween, machine, emitter and sound are not pending. A paused game holds every body and every `task` wait, and so does `physics::set_paused` for the bodies. A node under `debug_scope`, the scene an editor has open, is never pending: the editor asks for the frames it plays on.
 

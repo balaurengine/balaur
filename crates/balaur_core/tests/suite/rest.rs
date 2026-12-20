@@ -182,6 +182,23 @@ fn a_wait_alone_is_slept_through_and_wakes_on_a_step_that_runs() {
 }
 
 #[test]
+fn an_app_out_of_sight_is_owed_no_frame_and_is_owed_them_again_in_sight() {
+    let mut app = app();
+    timers::after_frames(&app.engine, 60);
+    balaur_core::facts::update_device(&app.engine, |facts| facts.suspended = true);
+    assert_eq!(
+        rest::owed(&app.engine),
+        rest::Owed::Nothing,
+        "no step runs out of sight, so no frame would count the wait down"
+    );
+    app.tick(fixed_dt());
+    assert_eq!(rest::owed(&app.engine), rest::Owed::Nothing);
+
+    balaur_core::facts::update_device(&app.engine, |facts| facts.suspended = false);
+    assert_eq!(rest::owed(&app.engine), rest::Owed::Frame);
+}
+
+#[test]
 fn a_wait_beside_other_work_is_owed_every_frame() {
     let mut app = app();
     timers::after_frames(&app.engine, 60);

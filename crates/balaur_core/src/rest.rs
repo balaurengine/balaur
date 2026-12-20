@@ -174,10 +174,11 @@ pub fn owed(eng: &Engine) -> Owed {
     let Some(state) = eng.try_resource::<RestState>() else {
         return Owed::Nothing;
     };
-    // No step runs under a debugger stop, a held replay or a zero time scale,
-    // so nothing pending would finish however many frames were drawn.
+    // No step runs under a debugger stop, a held replay, a zero time scale
+    // or an app out of sight, so nothing pending would finish however many
+    // frames were drawn.
     let scale = eng.time_scale();
-    if eng.frozen_root().is_some() || scale <= 0.0 {
+    if eng.frozen_root().is_some() || scale <= 0.0 || crate::facts::device(eng).suspended {
         return Owed::Nothing;
     }
     let names = pending_names(eng);
