@@ -646,8 +646,8 @@ impl<'a> FnGen<'a> {
             }
             Ty::Float => (FLOAT, Some(I::I64ReinterpretF64)),
             Ty::Bool => (BOOL, Some(I::I64ExtendI32U)),
-            // A `fn` value is its table slot: an int, read back as the `fn` wanted.
-            Ty::Fn(..) => (INT, Some(I::I64ExtendI32U)),
+            // A `fn` value is its function's id: an int, read back as the `fn` wanted.
+            Ty::Fn(..) => (INT, Some(I::Call(self.g.imp.fn_id))),
             Ty::Str => (STR, Some(I::I64ExtendI32U)),
             Ty::Bytes => (BYTES, Some(I::I64ExtendI32U)),
             Ty::Array(et) if **et == Ty::Any => (LIST, Some(I::I64ExtendI32U)),
@@ -683,7 +683,7 @@ impl<'a> FnGen<'a> {
         if let Some(method) = read {
             self.call_prelude(&format!("any::{method}"));
             if matches!(want, Ty::Fn(..)) {
-                self.e(I::I32WrapI64);
+                self.e(I::Call(self.g.imp.fn_slot));
             }
             return true;
         }

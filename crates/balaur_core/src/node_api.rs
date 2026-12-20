@@ -756,6 +756,25 @@ pub fn patch_component(eng: &Engine, args: &[Value]) -> Result<Value> {
 /// # Errors
 /// What [`patch_component`] errors on.
 pub fn patch_component_of(eng: &Engine, e: Entity, name: &str, given: &Value) -> Result<bool> {
+    let Some(why) = try_patch_component_of(eng, e, name, given)? else {
+        return Ok(true);
+    };
+    let node = scene::node_path(&eng.world(), e);
+    tracing::warn!(node, "write refused: {why:#}");
+    Ok(false)
+}
+
+/// [`patch_component_of`] for a value a reader is still typing: what the
+/// component refused it for, which is the caller's to show and not logged.
+///
+/// # Errors
+/// What [`patch_component`] errors on.
+pub fn try_patch_component_of(
+    eng: &Engine,
+    e: Entity,
+    name: &str,
+    given: &Value,
+) -> Result<Option<anyhow::Error>> {
     // One key whose place is known is written there, with no table made.
     // Several are one write, so a component checks them together.
     let placed = match given {
@@ -772,14 +791,12 @@ pub fn patch_component_of(eng: &Engine, e: Entity, name: &str, given: &Value) ->
         None => patched(eng, e, name, &to_toml_in(eng, given)?),
     };
     let Err(why) = written else {
-        return Ok(true);
+        return Ok(None);
     };
     if names_nothing(eng, e, name, &to_toml_in(eng, given)?) {
         return Err(why);
     }
-    let node = scene::node_path(&eng.world(), e);
-    tracing::warn!(node, "write refused: {why:#}");
-    Ok(false)
+    Ok(Some(why))
 }
 
 /// A script's value written at a place: a value is built only for a kind

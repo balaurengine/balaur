@@ -44,6 +44,11 @@ pub(crate) trait Reader {
     fn bytes(&self, at: usize, len: usize) -> Vec<u8>;
     /// `out.len()` bytes at `at` into `out`, allocating nothing.
     fn fill(&self, at: usize, out: &mut [u8]);
+    /// The id of the function table slot `slot` holds: a copy has no table,
+    /// so it answers the slot.
+    fn fn_id(&self, slot: u32) -> i64 {
+        i64::from(slot)
+    }
 }
 
 impl Reader for [u8] {
@@ -156,8 +161,7 @@ pub(crate) fn read_value(meta: &Meta, m: &(impl Reader + ?Sized), ty: &Ty, at: u
         Ty::Node => Value::Node(rd64(m, at) as i64),
         Ty::Float => Value::Float(float(rd64(m, at))),
         Ty::Bool => Value::Bool(rd32(m, at) != 0),
-        // A `fn` shows as its table slot.
-        Ty::Fn(..) => Value::Int(i64::from(rd32(m, at))),
+        Ty::Fn(..) => Value::Int(m.fn_id(rd32(m, at))),
         Ty::Str => read_str(m, rd32(m, at) as usize),
         Ty::Bytes => read_bytes(m, rd32(m, at) as usize),
         Ty::Array(et) => read_array(meta, m, et, rd32(m, at) as usize),
@@ -404,7 +408,7 @@ pub(crate) fn decode(meta: &Meta, m: &(impl Reader + ?Sized), ty: &Ty, raw: &[Ra
             r => Value::Float(float(scalar(r))),
         },
         Ty::Bool => Value::Bool(raw[0].i32() != 0),
-        Ty::Fn(..) => Value::Int(i64::from(raw[0].i32())),
+        Ty::Fn(..) => Value::Int(m.fn_id(raw[0].i32().cast_unsigned())),
         Ty::Str => read_str(m, raw[0].i32() as u32 as usize),
         Ty::Bytes => read_bytes(m, raw[0].i32() as u32 as usize),
         Ty::Array(et) => read_array(meta, m, et, raw[0].i32() as u32 as usize),
@@ -441,7 +445,6 @@ pub(crate) fn encode_plain(meta: &Meta, ty: &Ty, v: &Value) -> Result<Vec<Raw>, 
         (Ty::Float, Value::Float(x)) => vec![Raw::F64(*x)],
         (Ty::Float, Value::Int(x)) => vec![Raw::F64(*x as f64)],
         (Ty::Bool, Value::Bool(b)) => vec![Raw::I32(i32::from(*b))],
-        (Ty::Fn(..), Value::Int(x)) => vec![Raw::I32(*x as i32)],
         (Ty::Struct(s), _) if meta.is_class(s) => {
             return Err(format!("a {s} is an object the module makes"));
         }

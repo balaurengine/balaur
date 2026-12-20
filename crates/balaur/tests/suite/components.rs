@@ -476,6 +476,55 @@ fn every_component_round_trips_through_get_and_apply() {
     }
 }
 
+// The inspector's "Add one" writes a list's entry at its spec's default,
+// which a component may refuse until it is filled in: the node then says
+// why, and nothing is logged.
+#[test]
+fn every_list_takes_its_blank_entry_or_says_why_on_the_node() {
+    let (_dir, app) = app_with_every_component();
+    let registry = app
+        .engine
+        .resource::<balaur::components::ComponentRegistry>();
+    let registry = registry.borrow();
+    let (mut lists, mut wrong) = (0, vec![]);
+    for (name, def) in &*registry {
+        for (property, spec) in def.schema.as_table().into_iter().flatten() {
+            if spec.get("type").and_then(toml::Value::as_str) != Some("list") {
+                continue;
+            }
+            let Some(entry) = spec.get("of").and_then(|of| of.get("default")) else {
+                continue;
+            };
+            lists += 1;
+            let entity = spawn(&app, name);
+            for seed in ["shape3d", "shape2d"] {
+                balaur::components::add(&app.engine, entity, seed, None).unwrap();
+            }
+            balaur::components::add(&app.engine, entity, name, None).unwrap();
+            let logged = logged_at("WARN").len();
+            let rows = toml::Value::Array(vec![entry.clone()]);
+            let blank = balaur_script::Value::Map(vec![(
+                property.clone(),
+                balaur_core::node_api::from_toml(&rows).unwrap(),
+            )]);
+            let refused =
+                balaur_core::node_api::try_patch_component_of(&app.engine, entity, name, &blank)
+                    .unwrap_or_else(|e| panic!("{name}.{property} ends the call: {e:#}"));
+            let said = balaur_core::warnings::warnings(&app.engine, entity)
+                .iter()
+                .any(|w| w.component == *name && w.warning.property.as_deref() == Some(property));
+            if refused.is_some() && !said {
+                wrong.push(format!("{name}.{property} is refused, with no word on it"));
+            }
+            for line in logged_at("WARN").split_off(logged) {
+                wrong.push(format!("{name}.{property} logs: {line}"));
+            }
+        }
+    }
+    assert!(lists > 10, "only {lists} lists were tried");
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
 #[test]
 fn every_enum_option_a_schema_offers_round_trips() {
     let (_dir, app) = app_with_every_component();

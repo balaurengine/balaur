@@ -58,7 +58,7 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`render`](#render) | 44 | 41 |
 | [`replay`](#replay) | 16 | 4 |
 | [`rollback`](#rollback) | 2 | 0 |
-| [`scene`](#scene) | 35 | 0 |
+| [`scene`](#scene) | 36 | 0 |
 | [`script`](#script) | 13 | 0 |
 | [`secrets`](#secrets) | 4 | 6 |
 | [`settings`](#settings) | 11 | 0 |
@@ -1308,6 +1308,7 @@ The node tree: its root, lookup by path and instancing, plus the component vocab
 | `take_changes` | `() -> [scene::Change]` | external |
 | `to_table` | `(Node, scene::ToTomlOptions?) -> any` | reads |
 | `to_toml` | `(Node, scene::ToTomlOptions?) -> str` | reads |
+| `try_patch_components` | `([scene::ComponentWrite]) -> bool` | changes |
 | `unload` | `(str)` | external |
 | `variable` | `(str) -> any` | reads |
 | `variables` | `() -> [scene::Variable]` | reads |

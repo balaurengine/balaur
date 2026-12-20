@@ -87,15 +87,16 @@ pub(crate) trait Wasm {
     fn make(&mut self, _unit: usize) -> Result<(), String> {
         Ok(())
     }
-    /// The function `fn` table slot `slot` holds, by its key: what a reload
-    /// finds a held `fn` again by. `None` off every made unit's slots, and on
-    /// a script not built as units, which names none.
-    fn fn_at(&self, _slot: u32) -> Option<String> {
-        None
+    /// The id of the function `fn` table slot `slot` holds
+    /// ([`crate::Unit::fn_ids`]): the slot itself off every made unit's, and
+    /// on a script not built as units, which names none.
+    fn fn_id(&self, slot: u32) -> i64 {
+        i64::from(slot)
     }
-    /// The slot that holds function `name`, its unit made now if it is not.
-    fn fn_value(&mut self, _name: &str) -> Option<u32> {
-        None
+    /// The slot that holds the function with id `id`, its unit made now if it
+    /// is not: 0, which holds none, when there is none.
+    fn fn_slot(&mut self, id: i64) -> u32 {
+        slot_itself(id)
     }
     fn set_fuel(&mut self, fuel: u64);
     /// What the engine's fuel has left, on one that meters it.
@@ -163,6 +164,14 @@ pub(crate) trait ImportCtx {
     fn make(&mut self, _unit: usize) -> Result<(), String> {
         Ok(())
     }
+    /// [`Wasm::fn_id`], as a host function sees the module.
+    fn fn_id(&self, slot: u32) -> i64 {
+        i64::from(slot)
+    }
+    /// [`Wasm::fn_slot`], as a host function sees the module.
+    fn fn_slot(&mut self, id: i64) -> u32 {
+        slot_itself(id)
+    }
     /// One of the module's own exports, called from inside a host function:
     /// how a host function allocates the string or array it hands back.
     fn call(&mut self, name: &str, args: &[Raw], results: usize) -> Result<Vec<Raw>, String>;
@@ -204,6 +213,11 @@ pub(crate) trait ImportCtx {
             .first()
             .map_or(0, |pointer| pointer.i32() as u32 as usize))
     }
+}
+
+/// The slot an id names where ids are the slots themselves, 0 past them.
+pub(crate) fn slot_itself(id: i64) -> u32 {
+    u32::try_from(id).unwrap_or(0)
 }
 
 /// `data[at..]` into `out`, or zeros where `data` ends first.

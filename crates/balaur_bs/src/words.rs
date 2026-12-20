@@ -30,6 +30,12 @@ pub const PARSE_F64: &str = "__parse_f64";
 /// `node.script` as a class: the node's script object when it runs that
 /// file's class in this instance, retained, else 0.
 pub const SCRIPT_OF: &str = "__script_of";
+/// A `fn` value going into an `any`: its table slot's function as an id,
+/// the same in every instance and after a reload ([`crate::Unit::fn_ids`]).
+pub const FN_ID: &str = "__fn_id";
+/// A `fn` value read out of an `any`: the slot of the function with that id,
+/// 0 for none.
+pub const FN_SLOT: &str = "__fn_slot";
 pub const MATH_PREFIX: &str = "__math_";
 pub const DBG_PROBE: &str = "__dbg_probe";
 /// Loop passes and calls left before a metered module traps.

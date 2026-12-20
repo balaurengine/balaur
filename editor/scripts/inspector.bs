@@ -1028,7 +1028,7 @@ fn write(state: &mut editor::State, component: str, property: str, value: any) {
         refill(state);
         return;
     }
-    let applied = sceneedit::set_component_property(state, component, property, value);
+    let applied = sceneedit::try_component_property(state, component, property, value);
     let form = state.inspect;
     let had_draft = rejected_edit(form, component, property) != nil;
     if had_draft {

@@ -77,6 +77,9 @@ impl Runtime {
                     None => Raws::from_vec(values::zero(&self.meta, ty)),
                 }
             }
+            (Ty::Fn(..), Value::Int(id)) => {
+                smallvec::smallvec![Raw::I32(self.wasm.fn_slot(*id).cast_signed())]
+            }
             (Ty::Optional(_), Value::Void) => Raws::from_vec(values::zero(&self.meta, ty)),
             (Ty::Optional(t), v) => {
                 let mut raw = self.encode(t, v)?;

@@ -57,9 +57,9 @@ struct LinkUnit {
     /// Where its static data goes.
     base: u32,
     inst: Option<Instance>,
-    /// The function each of its `fn` slots holds, and where those slots start
-    /// once it is made: what a held `fn` is found again by.
-    fns: Vec<String>,
+    /// The id of the function each of its `fn` slots holds, and where those
+    /// slots start once it is made.
+    fns: Vec<i64>,
     table: Option<u32>,
 }
 
@@ -105,37 +105,44 @@ fn shared(cx: impl wasmtime::AsContext<Data = Data>, name: &str) -> Option<Globa
     Some(links.globals[at])
 }
 
-fn unit_fns(meta: &crate::Meta) -> Vec<String> {
+fn unit_fns(meta: &crate::Meta) -> Vec<i64> {
     meta.unit
         .as_ref()
-        // copy: each link keeps its own table.
-        .map(|u| u.fns.clone())
+        .map(crate::Unit::fn_ids)
         .unwrap_or_default()
 }
 
-// The function `slot` holds, by its key, off the made unit whose slots it is in.
-fn fn_at(cx: impl wasmtime::AsContext<Data = Data>, slot: u32) -> Option<String> {
+// The id of the function `slot` holds, off the made unit whose slots it is in.
+fn fn_id(cx: impl wasmtime::AsContext<Data = Data>, slot: u32) -> i64 {
     let cx = cx.as_context();
-    let links = cx.data().links.as_ref()?.borrow();
+    let Some(links) = cx.data().links.as_ref() else {
+        return i64::from(slot);
+    };
     links
+        .borrow()
         .units
         .iter()
-        .find_map(|u| u.fns.get(slot.checked_sub(u.table?)? as usize).cloned())
+        .find_map(|u| u.fns.get(slot.checked_sub(u.table?)? as usize).copied())
+        .unwrap_or(i64::from(slot))
 }
 
-// The slot that holds function `name`, its unit made now if it is not.
-fn fn_value(mut cx: impl AsContextMut<Data = Data>, name: &str) -> Option<u32> {
-    let links = cx.as_context().data().links.clone()?;
+// The slot that holds the function with id `id`, its unit made now if it is not.
+fn fn_slot(mut cx: impl AsContextMut<Data = Data>, id: i64) -> u32 {
+    let Some(links) = cx.as_context().data().links.clone() else {
+        return super::engine::slot_itself(id);
+    };
     let found = links.borrow().units.iter().enumerate().find_map(|(i, u)| {
-        u.fns
-            .iter()
-            .position(|f| f == name)
-            .map(|at| (i, at as u32))
+        let at = u.fns.iter().position(|own| *own == id)?;
+        Some((i, at as u32))
     });
-    let (unit, at) = found?;
-    unit_instance(&mut cx, unit).ok()?;
-    let base = links.borrow().units[unit].table?;
-    Some(base + at)
+    let Some((unit, at)) = found else {
+        return 0;
+    };
+    if unit_instance(&mut cx, unit).is_err() {
+        return 0;
+    }
+    let base = links.borrow().units[unit].table;
+    base.map_or(0, |base| base + at)
 }
 
 // Global `name` of unit `unit`, when it is made: an export of its own.
@@ -202,6 +209,12 @@ impl ImportCtx for Ctx<'_, '_> {
     }
     fn make(&mut self, unit: usize) -> Result<(), String> {
         unit_instance(&mut *self.0, unit).map(|_| ())
+    }
+    fn fn_id(&self, slot: u32) -> i64 {
+        fn_id(&*self.0, slot)
+    }
+    fn fn_slot(&mut self, id: i64) -> u32 {
+        fn_slot(&mut *self.0, id)
     }
     fn lend_heap(&mut self, f: &mut dyn FnMut(&mut super::heap::Lent<'_>)) -> bool {
         let (Some(heap), Some(mem)) = (self.0.data().heap, self.0.data().mem) else {
@@ -1116,11 +1129,11 @@ impl Wasm for Wasmtime {
         }
         unit_instance(&mut self.store, unit).map(|_| ())
     }
-    fn fn_at(&self, slot: u32) -> Option<String> {
-        fn_at(&self.store, slot)
+    fn fn_id(&self, slot: u32) -> i64 {
+        fn_id(&self.store, slot)
     }
-    fn fn_value(&mut self, name: &str) -> Option<u32> {
-        fn_value(&mut self.store, name)
+    fn fn_slot(&mut self, id: i64) -> u32 {
+        fn_slot(&mut self.store, id)
     }
     fn set_fuel(&mut self, fuel: u64) {
         let _ = self.store.set_fuel(fuel);
