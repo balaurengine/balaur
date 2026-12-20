@@ -2007,7 +2007,7 @@ Source: `crates/balaur_core/src/facts.rs` and `crates/balaur_render/src/device.r
 
 | From | Trigger | To | What it does |
 |---|---|---|---|
-| any | `pump_input`, `WindowEvent::Iconify`, `set_suspended` | `suspended` as it says | kiss3d raises it for an occluded window and for an app's lifecycle. |
+| any | `pump_input`, `WindowEvent::Iconify`, `set_suspended` | `suspended` as it says | kiss3d raises it for an occluded window and for an app's lifecycle. A sleeping loop runs a frame for each, so the hook is heard and the run's log written before a phone may end the app. |
 | any | `WebEvent::Visibility` in `balaur_browser` | `suspended` when not visible | The page's visibility. |
 | any | `pump_input`, `WindowEvent::Focus`, `set_focused` | `focused` as it says | |
 | any | `announce_device_system` sees a change | same | Tells every script, a held one too, `on_suspended_changed(suspended)` or `on_focused_changed`. |
