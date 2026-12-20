@@ -185,6 +185,28 @@ pub(crate) fn pending(eng: &Engine) -> bool {
     })
 }
 
+/// The fewest fixed steps a counting wait has left, when counting is all the
+/// waits need: none where no wait counts, the pause holds them, or a result
+/// or a worker's answer is owed a step of its own.
+pub(crate) fn soonest(eng: &Engine) -> Option<u32> {
+    let timers = eng.try_resource::<Timers>()?;
+    let timers = timers.borrow();
+    if !timers.results.is_empty() || !timers.computing.is_empty() || eng.paused() {
+        return None;
+    }
+    timers.frames.iter().map(|(_, left)| *left).min()
+}
+
+/// Count `steps` off every wait at once, as that many fixed steps would,
+/// and never to a wait's last: the step that wakes it is one that runs.
+pub(crate) fn skip(eng: &Engine, steps: u32) {
+    if let Some(timers) = eng.try_resource::<Timers>() {
+        for (_, left) in &mut timers.borrow_mut().frames {
+            *left = left.saturating_sub(steps).max(1);
+        }
+    }
+}
+
 pub(crate) fn step_timers_system(eng: &Engine, _: f32) {
     // An awaited call's result is owed to its caller, not timed: it is
     // delivered through a pause, or a script that awaited one inside an

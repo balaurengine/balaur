@@ -71,6 +71,7 @@ pub(crate) fn api_value() -> Result<serde_json::Value> {
     )?;
 
     let mut app = balaur::standard_app(AppConfig::dev(dir.to_string_lossy().as_ref()))?;
+    super::without_sound_device(&app);
     // The editor's own modules are registered by this binary rather than by
     // the engine, so the probe loads them or the reference would list none.
     #[cfg(not(target_family = "wasm"))]

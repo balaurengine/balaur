@@ -36,7 +36,8 @@ pub fn table(k: int) -> int {
 ## Storing one
 
 A function value goes in a local, a list, a map, a field or an `any`. A call goes through a local, so
-take the value out first.
+take the value out first. In a field or an `any` it still answers after its script
+is reloaded, and holds none where the new code dropped the function.
 
 ```bs
 fn square(x: int) -> int { x * x }

@@ -7520,6 +7520,10 @@
         "least": 1,
         "signature": "(Node, scene::ToTomlOptions?) -> str"
       },
+      "scene::try_patch_components": {
+        "least": 1,
+        "signature": "([scene::ComponentWrite]) -> bool"
+      },
       "scene::unload": {
         "least": 1,
         "signature": "(str)"
@@ -11489,6 +11493,10 @@
         "text": "str?",
         "title": "str?"
       },
+      "engine::Asked": {
+        "frames": "int",
+        "name": "str"
+      },
       "engine::BootPhase": {
         "name": "str",
         "seconds": "float"
@@ -11509,6 +11517,7 @@
         "performance_cores": "int?"
       },
       "engine::FrameStats": {
+        "asked": "[engine::Asked]",
         "bounds": "[float]",
         "buckets": "[int]",
         "cpu": "float",
@@ -37616,6 +37625,7 @@
         "take_changes": "The changes kept since the last take, oldest first, emptying the list: `{ node, kind, id }` with `kind` one of `component` (`component`, `properties`, `was`: the table asked before), `attached`, `removed` (`was`), `added` (`parent`), `freed` (`parent`, `place`, `was`: the subtree as scene text), `renamed` (`was`), `moved` (`parent`, `was`: `{ parent, place }`), `script` (`was`: `{ source, props }`, nil for none) and `keys` (`was`: every one of the node's own keys, `visible` to `tags`). Parents are stable ids, so a change outlives the nodes it names.",
         "to_table": "What `to_toml` writes, as the table `instantiate` builds again, with no text written on the way.",
         "to_toml": "The scene under a node, that node its root, as a scene file's text: what `instantiate_text` builds again. Each component is what was asked of it, a prefab's nodes are their instance's `overrides`, and `root` writes every path under that project's root as it spells it.",
+        "try_patch_components": "`patch_components` for values a person is still typing: one a component refuses is not logged. Its reason is among the node's `warnings` until a write to that component lands, for the caller to show.",
         "unload": "Let go of what `preload`, or a pack warming its scenes, readied: the parsed text of the file and its prefabs, and the pictures they name. A scene standing stays where it is, and a picture something still draws is read again when it next asks.",
         "variable": "A scene variable's value, or nil for a name nothing declared. A scene declares them under `[variables]`.",
         "variables": "Every declared variable as `{ name, type, value }`, in name order.",
@@ -37654,6 +37664,7 @@
         "take_changes": "external",
         "to_table": "reads",
         "to_toml": "reads",
+        "try_patch_components": "changes",
         "unload": "external",
         "variable": "reads",
         "variables": "reads",
@@ -37691,6 +37702,7 @@
         "take_changes",
         "to_table",
         "to_toml",
+        "try_patch_components",
         "unload",
         "variable",
         "variables",
@@ -37734,6 +37746,7 @@
         "take_changes": "() -> [scene::Change]",
         "to_table": "(Node, scene::ToTomlOptions?) -> any",
         "to_toml": "(Node, scene::ToTomlOptions?) -> str",
+        "try_patch_components": "([scene::ComponentWrite]) -> bool",
         "unload": "(str)",
         "variable": "(str) -> any",
         "variables": "() -> [scene::Variable]",
@@ -53105,7 +53118,7 @@
       "spec": {
         "applies": "restart",
         "default": false,
-        "help": "Run a frame only while something asks for one: input, ui.request_repaint, a log line, a changed file, work finished on another thread, or simulation still under way. That is a timer or a task wait counting, a clip or a tween playing, a body awake, particles alive, a sound that will end, a replay or a match. With none of them the loop sleeps. What a tool or an app of still screens wants; a game that moves every frame gains nothing from it.",
+        "help": "Run a frame only while something asks for one: input, ui.request_repaint, a log line, a changed file, work finished on another thread, or simulation still under way. That is a timer counting, a clip or a tween playing, a body awake, particles alive, a sound that will end, a replay or a match. With none of them the loop sleeps, through a task wait too, which wakes it as it runs out. What a tool or an app of still screens wants; a game that moves every frame gains nothing from it.",
         "host": true,
         "order": 10,
         "type": "bool"

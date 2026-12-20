@@ -1931,7 +1931,7 @@ stateDiagram-v2
 |---|---|
 | Opening | `Window::new_with_setup` is making the window. |
 | Top | A new frame begins. |
-| Sleeping | `sleep_until_owed` under `[window] low_processor`, on desktop and browser. |
+| Sleeping | `sleep_until_owed` under `[window] low_processor`: a desktop blocks in the window system, a browser tab and iOS yield to the loop that owns them. |
 | Waiting visible | `hidden_tab::until_visible`, in a browser only. |
 | Stepping | `Frontend::step`: apply config, `pump_input`, `App::advance`, `sync` the scene into kiss3d, run the UI pass. |
 | Rendering | `render_chains`, then `shoot`, then `cap_frame_rate` on native. |
@@ -1940,7 +1940,7 @@ stateDiagram-v2
 | From | Trigger | To | What it does |
 |---|---|---|---|
 | Opening | Window ready | Top | Sets `set_ui_retained`, seeds `WindowConfig` from `[window] mode`, hooks `wake` under `low_processor`. |
-| Top | `low_processor` | Sleeping | Returns on a wake, unread UI input or `NextFrame::Now`. |
+| Top | `low_processor` | Sleeping | Returns on a wake, unread UI input, `NextFrame::Now` or `rest::Owed::Frame`, and counts why (`rest::ask`). A sleep on `rest::Owed::Wait` is counted off the waits, `rest::slept`. |
 | Top | `hidden_tab::is_hidden` | Waiting visible | No frame runs. |
 | Waiting visible | `visibilitychange` | Top | `last` restarts, so `dt` starts fresh. |
 | Top | Otherwise | Stepping | `dt` is the measured time, capped at 0.1 seconds. |
@@ -2007,7 +2007,7 @@ Source: `crates/balaur_core/src/facts.rs` and `crates/balaur_render/src/device.r
 
 | From | Trigger | To | What it does |
 |---|---|---|---|
-| any | `pump_input`, `WindowEvent::Iconify`, `set_suspended` | `suspended` as it says | kiss3d raises it for an occluded window and for an app's lifecycle. |
+| any | `pump_input`, `WindowEvent::Iconify`, `set_suspended` | `suspended` as it says | kiss3d raises it for an occluded window and for an app's lifecycle. A sleeping loop runs a frame for each, so the hook is heard and the run's log written before a phone may end the app. |
 | any | `WebEvent::Visibility` in `balaur_browser` | `suspended` when not visible | The page's visibility. |
 | any | `pump_input`, `WindowEvent::Focus`, `set_focused` | `focused` as it says | |
 | any | `announce_device_system` sees a change | same | Tells every script, a held one too, `on_suspended_changed(suspended)` or `on_focused_changed`. |

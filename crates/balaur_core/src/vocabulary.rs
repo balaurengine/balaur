@@ -193,6 +193,7 @@ pub(crate) mod words {
         pub(crate) const PATCH_FILE: &str = "patch_file";
         pub(crate) const PATCH_FILE_ASYNC: &str = "patch_file_async";
         pub(crate) const PATCH_COMPONENTS: &str = "patch_components";
+        pub(crate) const TRY_PATCH_COMPONENTS: &str = "try_patch_components";
         pub(crate) const SET_COMPONENTS: &str = "set_components";
         pub(crate) const SHA256_TEXT: &str = "sha256_text";
         pub(crate) const SHA256_TEXT_ASYNC: &str = "sha256_text_async";

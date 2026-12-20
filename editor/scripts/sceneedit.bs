@@ -350,13 +350,31 @@ pub fn remove_component(state: &mut editor::State, name: str) {
 /// The engine keeps what each write refused as a warning on the property,
 /// which the inspector marks its row with.
 pub fn set_component_property(state: &mut editor::State, name: str, property: str, value: any) -> bool {
+    write_property(state, name, property, value, patched)
+}
+
+/// `set_component_property` for a value still being typed: a refusal is the
+/// caller's to show beside its field, and is not logged.
+pub fn try_component_property(state: &mut editor::State, name: str, property: str, value: any) -> bool {
+    write_property(state, name, property, value, patched_quietly)
+}
+
+fn patched(write: scene::ComponentWrite) -> bool {
+    scene::patch_components([write])
+}
+
+fn patched_quietly(write: scene::ComponentWrite) -> bool {
+    scene::try_patch_components([write])
+}
+
+fn write_property(state: &mut editor::State, name: str, property: str, value: any, patch: fn(scene::ComponentWrite) -> bool) -> bool {
     history::take(state);
     let applied = false;
     let active_applied = false;
     for row in selection::all(state) {
         let found = model::node(state, row);
         if found.is_valid() && found.has_component(name) {
-            let wrote = scene::patch_components([scene::ComponentWrite { node: found, component: name, values: { property: value } }]);
+            let wrote = patch(scene::ComponentWrite { node: found, component: name, values: { property: value } });
             applied = applied || wrote;
             if row == state.selected {
                 active_applied = wrote;

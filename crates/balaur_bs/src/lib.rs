@@ -501,7 +501,7 @@ pub struct Unit {
     /// The bytes of static data it places at its memory base.
     pub data_len: u32,
     /// The function each of its `fn` table slots holds, from its table base,
-    /// by key: what a reload finds a held `fn` again by.
+    /// by key.
     pub fns: Vec<String>,
     /// Each function of another unit it calls, in link slot order.
     pub links: Vec<Link>,
@@ -526,6 +526,19 @@ impl Unit {
     #[must_use]
     pub fn refs(&self) -> u32 {
         self.fns.len() as u32
+    }
+
+    /// Each of its `fn` slots' function as an id made from its key, what a
+    /// `fn` value is outside the instance's table: a slot is where its unit
+    /// was made, so another instance, or a reload, has the function at
+    /// another. Past every slot, and exact as a float.
+    #[must_use]
+    pub fn fn_ids(&self) -> Vec<i64> {
+        const PAST_SLOTS: u64 = 1 << 52;
+        self.fns
+            .iter()
+            .map(|key| (PAST_SLOTS + fnv(key.as_bytes(), 0) % PAST_SLOTS).cast_signed())
+            .collect()
     }
 }
 

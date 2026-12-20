@@ -541,6 +541,10 @@ fn carried(lib: &Path) -> Vec<String> {
     names
 }
 
+/// The oldest platform that names every configuration change the template's
+/// manifest takes: `aapt2` reads the names off the platform it links against.
+const PLATFORM_FLOOR: u64 = 34;
+
 /// The Android SDK, and the newest build-tools and platform in it.
 pub(crate) struct Sdk {
     build_tools: PathBuf,
@@ -570,6 +574,13 @@ impl Sdk {
                 root.display()
             )
         })?;
+        anyhow::ensure!(
+            !older_than_the_floor(&platform),
+            "the newest platform under {} is {}, and the game's manifest needs \
+             android-{PLATFORM_FLOOR} or newer; install one from the SDK manager",
+            root.display(),
+            platform.file_name().unwrap_or_default().to_string_lossy()
+        );
         Ok(Self {
             build_tools,
             platform_jar: platform.join("android.jar"),
@@ -615,6 +626,15 @@ fn newest(dir: &Path) -> Option<PathBuf> {
         .collect();
     found.sort();
     found.pop().map(|(_, path)| path)
+}
+
+/// Whether a platform directory (`android-33`) is numbered under
+/// `PLATFORM_FLOOR`; one named for a preview carries no number and passes.
+fn older_than_the_floor(platform: &Path) -> bool {
+    let name = platform.file_name().unwrap_or_default().to_string_lossy();
+    version_key(&name)
+        .first()
+        .is_some_and(|level| *level < PLATFORM_FLOOR)
 }
 
 fn version_key(name: &str) -> Vec<u64> {

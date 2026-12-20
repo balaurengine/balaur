@@ -4,6 +4,7 @@
 use crate::apple::{AppleConfig, IosTemplate, store};
 use crate::cache::Cache;
 use crate::config::NativeScripts;
+use crate::macho::{self, FAT_MAGIC, LC_BUILD_VERSION, MH_MAGIC_64};
 use crate::vocabulary::words;
 use anyhow::{Context, Result, bail};
 use balaur::standalone::{native_scripts_beside, native_scripts_file};
@@ -389,6 +390,25 @@ struct AppleSlice<'a> {
     linked: Option<String>,
 }
 
+/// The library every Apple one loads: dyld opens none built against a
+/// current SDK that loads no other.
+const LIBSYSTEM: &str = "/usr/lib/libSystem.B.dylib";
+
+/// `LIBSYSTEM` as lld links it for `slice` where there is no SDK to hold it:
+/// a text stub naming no symbol, since the scripts call none.
+fn libsystem_stub(work: &Work, slice: &AppleSlice<'_>) -> Result<PathBuf> {
+    let target = format!("{}-{}", slice.arch, slice.platform);
+    let stub = work.file(&format!("{target}.tbd"));
+    let text = format!(
+        "--- !tapi-tbd\ntbd-version: 4\ntargets: [ {target} ]\ninstall-name: '{LIBSYSTEM}'\n...\n"
+    );
+    balaur::whole::write_cached(&stub, text)
+        .with_context(|| format!("writing {}", stub.display()))?;
+    Ok(stub)
+}
+
+/// `slice` linked at `out`, a library dyld opens: its bytes, or why nothing
+/// here builds it.
 fn apple_slice(
     llvm: &Llvm,
     work: &Work,
@@ -396,7 +416,7 @@ fn apple_slice(
     install: &str,
     out: &Path,
     cache: Option<&Cache>,
-) -> Result<Option<String>> {
+) -> Result<Result<Vec<u8>, String>> {
     if has_xcode(slice.sdk) {
         let cc = Cc::Xcode(slice.sdk);
         let objects = compile(&cc, work, &slice.triple, cache)?;
@@ -414,33 +434,50 @@ fn apple_slice(
                 .args(&objects),
             "linking the scripts with Xcode",
         )?;
-        return Ok(None);
+    } else {
+        let (clang, ld64) = match llvm.with(llvm.ld64.as_deref(), "ld64.lld") {
+            Ok(tools) => tools,
+            Err(why) => return Ok(Err(format!("no Xcode here, and {why}"))),
+        };
+        let objects = compile(&Cc::Clang(clang), work, &slice.triple, cache)?;
+        // lld 14 signs a macOS slice of its own accord and an iOS one only when
+        // asked, and the simulator loads nothing unsigned. It marks no
+        // `__DATA_CONST` read-only either, so the constants stay in `__DATA`.
+        run(
+            Command::new(ld64)
+                .args([
+                    "-dylib",
+                    "-adhoc_codesign",
+                    "-no_data_const",
+                    "-arch",
+                    slice.arch,
+                    "-platform_version",
+                    slice.platform,
+                    slice.min,
+                    slice.linked.as_deref().unwrap_or(slice.min),
+                ])
+                .args(["-install_name", install, "-o"])
+                .arg(out)
+                .args(&objects)
+                .arg(libsystem_stub(work, slice)?),
+            "linking the scripts",
+        )?;
     }
-    let (clang, ld64) = match llvm.with(llvm.ld64.as_deref(), "ld64.lld") {
-        Ok(tools) => tools,
-        Err(why) => return Ok(Some(format!("no Xcode here, and {why}"))),
+    let linked = std::fs::read(out).with_context(|| format!("reading {}", out.display()))?;
+    let refused = if !macho::loads(&linked, LIBSYSTEM) {
+        Some("loads no libSystem")
+    } else if macho::const_data_stays_writable(&linked) {
+        Some("keeps its __DATA_CONST writable")
+    } else {
+        None
     };
-    let objects = compile(&Cc::Clang(clang), work, &slice.triple, cache)?;
-    // lld 14 signs a macOS slice of its own accord and an iOS one only when
-    // asked, and the simulator loads nothing unsigned.
-    run(
-        Command::new(ld64)
-            .args([
-                "-dylib",
-                "-adhoc_codesign",
-                "-arch",
-                slice.arch,
-                "-platform_version",
-                slice.platform,
-                slice.min,
-                slice.linked.as_deref().unwrap_or(slice.min),
-            ])
-            .args(["-install_name", install, "-o"])
-            .arg(out)
-            .args(&objects),
-        "linking the scripts",
-    )?;
-    Ok(None)
+    if let Some(why) = refused {
+        bail!(
+            "the scripts' library for {} {why}, and dyld opens none that does",
+            slice.triple
+        );
+    }
+    Ok(Ok(linked))
 }
 
 fn has_xcode(sdk: &str) -> bool {
@@ -456,17 +493,12 @@ fn universal(slices: &[Vec<u8>]) -> Result<Vec<u8>> {
     const ALIGN: u32 = 14;
     let at = |n: usize| n.div_ceil(1 << ALIGN) * (1 << ALIGN);
     let mut out = Vec::new();
-    out.extend(0xcafe_babe_u32.to_be_bytes());
+    out.extend(FAT_MAGIC.to_be_bytes());
     out.extend(u32::try_from(slices.len())?.to_be_bytes());
     let mut offset = at(8 + 20 * slices.len());
     let mut placed = Vec::with_capacity(slices.len());
     for slice in slices {
-        let word = |i: usize| {
-            slice
-                .get(i..i + 4)
-                .and_then(|b| b.try_into().ok())
-                .map(u32::from_le_bytes)
-        };
+        let word = |at: usize| macho::word(slice, at);
         if word(0) != Some(MH_MAGIC_64) {
             bail!("a slice that is not a 64-bit Mach-O");
         }
@@ -547,10 +579,10 @@ pub(crate) fn build_desktop(
                     linked: None,
                 };
                 let file = work.file(&format!("{arch}.dylib"));
-                if let Some(why) = apple_slice(&llvm, &work, &slice, &install, &file, cache)? {
-                    return without(request.auto, &why).map(|()| None);
+                match apple_slice(&llvm, &work, &slice, &install, &file, cache)? {
+                    Ok(linked) => slices.push(linked),
+                    Err(why) => return without(request.auto, &why).map(|()| None),
                 }
-                slices.push(std::fs::read(&file)?);
             }
             if let Some(dir) = out.parent() {
                 std::fs::create_dir_all(dir)?;
@@ -621,10 +653,8 @@ struct Slice {
     simulator: bool,
 }
 
-const MH_MAGIC_64: u32 = 0xfeed_facf;
 const CPU_ARM64: u32 = 0x0100_000c;
 const CPU_X86_64: u32 = 0x0100_0007;
-const LC_BUILD_VERSION: u32 = 0x32;
 const PLATFORM_IOS_SIMULATOR: u32 = 7;
 
 /// Whether the iOS executable `bin` is the simulator's, which the bundle
@@ -634,27 +664,20 @@ pub(crate) fn built_for_simulator(bin: &[u8]) -> bool {
 }
 
 fn slice_of(bin: &[u8]) -> Option<Slice> {
-    let word = |at: usize| Some(u32::from_le_bytes(bin.get(at..at + 4)?.try_into().ok()?));
-    if word(0)? != MH_MAGIC_64 {
+    if macho::word(bin, 0)? != MH_MAGIC_64 {
         return None;
     }
-    let arch = match word(4)? {
+    let arch = match macho::word(bin, 4)? {
         CPU_ARM64 => ARM64,
         CPU_X86_64 => words::targets::X86_64,
         _ => return None,
     };
-    let mut at = 32;
-    for _ in 0..word(16)? {
-        let (cmd, size) = (word(at)?, word(at + 4)? as usize);
-        if cmd == LC_BUILD_VERSION {
-            let simulator = word(at + 8)? == PLATFORM_IOS_SIMULATOR;
-            return Some(Slice { arch, simulator });
-        }
-        at += size;
-    }
+    let platform = macho::command(bin, |kind, at| {
+        macho::word(bin, at + 8).filter(|_| kind == LC_BUILD_VERSION)
+    });
     Some(Slice {
         arch,
-        simulator: false,
+        simulator: platform == Some(PLATFORM_IOS_SIMULATOR),
     })
 }
 
@@ -705,9 +728,10 @@ pub(crate) fn build_framework(
     let ios = AppleSlice { linked, ..ios };
     let install = format!("@rpath/{}", native_scripts_file(words::targets::IOS));
     let cache = request.cache.as_ref();
-    if let Some(why) = apple_slice(&Llvm::find(), &work, &ios, &install, &staged, cache)? {
-        return missing(&why);
-    }
+    let library = match apple_slice(&Llvm::find(), &work, &ios, &install, &staged, cache)? {
+        Ok(library) => library,
+        Err(why) => return missing(&why),
+    };
     let toolchain = match (app_keys, xcode) {
         (Some(keys), _) => keys,
         (None, true) => match store::toolchain_here(sdk) {
@@ -720,7 +744,7 @@ pub(crate) fn build_framework(
     let plist = apple.framework_plist(name, plist_platform, &toolchain)?;
     let built = IosTemplate {
         simulator: slice.simulator,
-        sdk: crate::macho::sdk(&std::fs::read(&staged)?),
+        sdk: macho::sdk(&library),
         ..IosTemplate::default()
     };
     store::check(&plist, &built, store::Part::Framework)?;
@@ -743,7 +767,7 @@ fn app_toolchain(app: &Path, bin: &[u8]) -> Result<(String, Vec<(String, String)
     let text =
         std::fs::read_to_string(&plist).with_context(|| format!("reading {}", plist.display()))?;
     let keys = IosTemplate::read(&text)?.toolchain;
-    match crate::macho::sdk(bin) {
+    match macho::sdk(bin) {
         Some((major, minor)) if (major, minor) != (0, 0) && !keys.is_empty() => {
             Ok((format!("{major}.{minor}"), keys))
         }
@@ -1036,12 +1060,9 @@ mod tests {
             linked: None,
         };
         let linked = out.path().join("lld-ios");
+        let bin = apple_slice(&llvm, &work, &simulator, "@rpath/x", &linked, None).unwrap();
         assert_eq!(
-            apple_slice(&llvm, &work, &simulator, "@rpath/x", &linked, None).unwrap(),
-            None
-        );
-        assert_eq!(
-            slice_of(&std::fs::read(&linked).unwrap()),
+            slice_of(&bin.unwrap()),
             Some(Slice {
                 arch: "arm64",
                 simulator: true
@@ -1111,11 +1132,8 @@ mod tests {
             linked: Some("26.1".into()),
         };
         let linked = out.path().join("lld-ios-device");
-        assert_eq!(
-            apple_slice(&llvm, &work, &device, "@rpath/x", &linked, None).unwrap(),
-            None
-        );
-        let bin = std::fs::read(&linked).unwrap();
+        let bin = apple_slice(&llvm, &work, &device, "@rpath/x", &linked, None).unwrap();
+        let bin = bin.unwrap();
         assert_eq!(
             slice_of(&bin),
             Some(Slice {
@@ -1123,6 +1141,42 @@ mod tests {
                 simulator: false
             })
         );
-        assert_eq!(crate::macho::sdk(&bin), Some((26, 1)));
+        assert_eq!(macho::sdk(&bin), Some((26, 1)));
+        assert!(macho::loads(&bin, LIBSYSTEM));
+    }
+
+    // dyld refuses a library built against a current SDK that loads no
+    // other or keeps its constants writable: this Mac opens lld's.
+    #[test]
+    fn lld_links_scripts_a_mac_loads_when_stamped_with_a_current_sdk() {
+        let llvm = Llvm::find();
+        if !found(&llvm, llvm.ld64.as_deref(), "ld64.lld") {
+            return;
+        }
+        let out = tempfile::tempdir().unwrap();
+        let request = hello();
+        let work = Work::new(&request.scripts).unwrap();
+        let arch = if cfg!(target_arch = "aarch64") {
+            ARM64
+        } else {
+            words::targets::X86_64
+        };
+        let mac = AppleSlice {
+            arch,
+            triple: format!("{arch}-apple-macos11.0"),
+            sdk: "no-such-sdk",
+            platform: words::native::MACOS,
+            min: "11.0",
+            linked: Some("26.1".into()),
+        };
+        let linked = out.path().join("libBalaurScripts.dylib");
+        let built = apple_slice(&llvm, &work, &mac, "@rpath/x", &linked, None).unwrap();
+        assert!(built.is_ok(), "{built:?}");
+        if cfg!(target_os = "macos") {
+            assert_eq!(
+                balaur::script_bs::load_native(&linked).unwrap(),
+                request.scripts.files.len() - 1
+            );
+        }
     }
 }

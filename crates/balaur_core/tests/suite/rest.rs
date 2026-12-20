@@ -146,6 +146,93 @@ fn a_task_frames_wait_is_pending_until_its_step() {
     assert!(!pends(&app, rest::TASK));
 }
 
+/// The seconds of `steps` fixed steps.
+fn span(steps: u32) -> std::time::Duration {
+    std::time::Duration::from_secs_f64(f64::from(steps) * f64::from(fixed_dt()))
+}
+
+#[test]
+fn a_wait_alone_is_slept_through_and_wakes_on_a_step_that_runs() {
+    let mut app = app();
+    timers::after_frames(&app.engine, 60);
+    assert_eq!(
+        rest::owed(&app.engine),
+        rest::Owed::Frame,
+        "the step that counts what the last frame started comes first"
+    );
+    app.tick(fixed_dt());
+    assert_eq!(
+        rest::owed(&app.engine),
+        rest::Owed::Wait(span(58)),
+        "59 steps are left, and the last is a frame's"
+    );
+
+    rest::slept(&app.engine, span(30));
+    assert_eq!(rest::owed(&app.engine), rest::Owed::Wait(span(28)));
+
+    rest::slept(&app.engine, span(600));
+    assert_eq!(
+        rest::owed(&app.engine),
+        rest::Owed::Frame,
+        "a sleep however long leaves the wait its last step"
+    );
+    assert!(pends(&app, rest::TASK));
+    app.tick(fixed_dt());
+    assert!(!pends(&app, rest::TASK), "that step woke it");
+}
+
+#[test]
+fn an_app_out_of_sight_is_owed_no_frame_and_is_owed_them_again_in_sight() {
+    let mut app = app();
+    timers::after_frames(&app.engine, 60);
+    balaur_core::facts::update_device(&app.engine, |facts| facts.suspended = true);
+    assert_eq!(
+        rest::owed(&app.engine),
+        rest::Owed::Nothing,
+        "no step runs out of sight, so no frame would count the wait down"
+    );
+    app.tick(fixed_dt());
+    assert_eq!(rest::owed(&app.engine), rest::Owed::Nothing);
+
+    balaur_core::facts::update_device(&app.engine, |facts| facts.suspended = false);
+    assert_eq!(rest::owed(&app.engine), rest::Owed::Frame);
+}
+
+#[test]
+fn a_wait_beside_other_work_is_owed_every_frame() {
+    let mut app = app();
+    timers::after_frames(&app.engine, 60);
+    timer_on(&app, "Alarm", 10.0, false);
+    for _ in 0..3 {
+        app.tick(fixed_dt());
+        assert_eq!(rest::owed(&app.engine), rest::Owed::Frame);
+    }
+    rest::slept(&app.engine, span(30));
+    app.tick(fixed_dt());
+    assert_eq!(
+        rest::owed(&app.engine),
+        rest::Owed::Frame,
+        "nothing slept, so nothing was counted off"
+    );
+}
+
+#[test]
+fn a_wait_under_a_recording_counts_the_steps_that_ran() {
+    let mut app = app();
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("run.replay");
+    balaur_core::replay::start_recording(&app.engine, &file, ".", "", false).unwrap();
+    timers::after_frames(&app.engine, 60);
+    for _ in 0..3 {
+        app.tick(fixed_dt());
+        assert_eq!(
+            rest::owed(&app.engine),
+            rest::Owed::Frame,
+            "a replay runs the steps the recording did"
+        );
+    }
+}
+
 #[test]
 fn a_paused_game_holds_every_wait_at_rest() {
     let app = app();

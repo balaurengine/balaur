@@ -261,8 +261,8 @@ struct Unit {
     c: *mut CUnit,
     /// What the host numbers its engine calls by.
     numbered: usize,
-    /// The function each of its `fn` table slots holds, by key.
-    fns: Vec<String>,
+    /// The id of the function each of its `fn` table slots holds.
+    fns: Vec<i64>,
 }
 
 impl Drop for Unit {
@@ -468,7 +468,7 @@ fn make_unit(
         tables: Rc::new(Tables::of(module)),
         c,
         numbered,
-        fns: unit.fns.clone(),
+        fns: unit.fn_ids(),
     };
     if code != 0 {
         return Err(e(&message(code, None)));
@@ -634,6 +634,12 @@ impl ImportCtx for View {
             }
         }
     }
+    fn fn_id(&self, slot: u32) -> i64 {
+        fn_id(self.0, slot)
+    }
+    fn fn_slot(&mut self, id: i64) -> u32 {
+        fn_slot(self.0, id)
+    }
     fn lend_heap(&mut self, f: &mut dyn FnMut(&mut super::heap::Lent<'_>)) -> bool {
         let (Some(bump), Some(live)) = (
             self.global_slot(crate::words::BUMP),
@@ -712,27 +718,33 @@ impl ImportCtx for View {
     }
 }
 
-// The function `slot` holds, by its key, off the unit whose slots it is in.
-fn fn_at(ctx: *mut Ctx, slot: u32) -> Option<String> {
+// The id of the function `slot` holds, off the unit whose slots it is in.
+fn fn_id(ctx: *mut Ctx, slot: u32) -> i64 {
     // SAFETY: the `Ctx` is live, and each unit's bases live as long as it.
     unsafe {
         (*ctx).units.iter().find_map(|u| {
             u.fns
                 .get(slot.checked_sub((*u.c).base[1])? as usize)
-                .cloned()
+                .copied()
         })
     }
+    .unwrap_or(i64::from(slot))
 }
 
-// The slot that holds function `name`: every unit is made with the instance.
-fn fn_value(ctx: *mut Ctx, name: &str) -> Option<u32> {
-    // SAFETY: as in `fn_at`.
+// The slot that holds the function with id `id`: every unit is made with the
+// instance, and a whole module has none.
+fn fn_slot(ctx: *mut Ctx, id: i64) -> u32 {
+    // SAFETY: as in `fn_id`.
     unsafe {
+        if (*ctx).units.is_empty() {
+            return super::engine::slot_itself(id);
+        }
         (*ctx).units.iter().find_map(|u| {
-            let at = u.fns.iter().position(|f| f == name)?;
+            let at = u.fns.iter().position(|own| *own == id)?;
             Some((*u.c).base[1] + at as u32)
         })
     }
+    .unwrap_or(0)
 }
 
 fn message(code: i32, host: Option<String>) -> String {
@@ -834,11 +846,11 @@ impl Wasm for Native {
     fn set_global(&mut self, name: &str, value: i32) {
         view(self.ctx).set_global(name, value);
     }
-    fn fn_at(&self, slot: u32) -> Option<String> {
-        fn_at(self.ctx, slot)
+    fn fn_id(&self, slot: u32) -> i64 {
+        fn_id(self.ctx, slot)
     }
-    fn fn_value(&mut self, name: &str) -> Option<u32> {
-        fn_value(self.ctx, name)
+    fn fn_slot(&mut self, id: i64) -> u32 {
+        fn_slot(self.ctx, id)
     }
     // Native code counts no fuel; a module built to meter itself still does.
     fn set_fuel(&mut self, _fuel: u64) {}

@@ -38,8 +38,13 @@ pub(crate) fn document_engine(m: &mut balaur_script::Module<Engine>) {
         ),
         (
             "FrameStats",
-            "{ frames: int, periods: int, seconds: float, total: float, longest: float, buckets: [int], bounds: [float], cpu: float, fixed_steps: int, stages: Stages, spans: [Span] }",
-            "The frames since the last read: how many, the `periods` of frames drawn back to back, the wall `seconds` the stretch covered, their `total` and `longest` cost in seconds, and how many fell into each bucket of `bounds`. Then what they were made of, each summed over the stretch as `timings` says it for one frame: the process's `cpu`, the `fixed_steps` run, every stage and every span by name. Those four count from the first read on, so the first stretch read has none.",
+            "{ frames: int, periods: int, seconds: float, total: float, longest: float, buckets: [int], bounds: [float], cpu: float, fixed_steps: int, stages: Stages, spans: [Span], asked: [Asked] }",
+            "The frames since the last read: how many, the `periods` of frames drawn back to back, the wall `seconds` the stretch covered, their `total` and `longest` cost in seconds, and how many fell into each bucket of `bounds`. Then what they were made of, each summed over the stretch as `timings` says it for one frame: the process's `cpu`, the `fixed_steps` run, every stage and every span by name. Those four count from the first read on, so the first stretch read has none. `asked` is why the frames ran, under `[window] low_processor`.",
+        ),
+        (
+            "Asked",
+            "{ name: string, frames: int }",
+            "How many frames of a stretch one reason asked for; a frame several asked for counts under each. `input` is the window's, `wake` work finished on another thread or a line logged, `always` a loop that never sleeps, `settle` the step after the last thing pending, a name starting `ui` the UI's (`ui request`, `ui written`, `ui theme`, `ui repaint`), and any other the subsystem with work only frames finish: `task`, `timer`, `animation`, `audio`, `physics`, `particles`, `multiplayer`, `replay`, `preload`.",
         ),
         (
             "BootPhase",
@@ -157,7 +162,7 @@ pub(crate) fn document_scene(m: &mut balaur_script::Module<Engine>) {
         (
             "ComponentWrite",
             "{ node: node, component: string, values: any }",
-            "One write `set_components` or `patch_components` makes: the node, the component, and its values by property name.",
+            "One write `set_components`, `patch_components` or `try_patch_components` makes: the node, the component, and its values by property name.",
         ),
         (
             "InstantiateOptions",
@@ -200,6 +205,7 @@ pub(crate) fn document_scene(m: &mut balaur_script::Module<Engine>) {
         (words::functions::TO_TABLE, &[], "(root: node, opts: ToTomlOptions?) -> map", "What `to_toml` writes, as the table `instantiate` builds again, with no text written on the way."),
         (words::functions::SET_COMPONENTS, &[], "(writes: [ComponentWrite])", "Give each write's node its component whole, in the list's order: the values over the component's schema defaults, every property left out back at its default, the component added where the node lacks it. A component already holding all of it is left alone. A script keeping its list in a field changes the `values` maps in place and passes the same list again. A script hears every write to the scene with `events::listen(this.node, \"changed\")`, as `on_changed(entries)` at the top of the next frame."),
         (words::functions::PATCH_COMPONENTS, &[], "(writes: [ComponentWrite]) -> bool", "Change the properties each write names, in the list's order, and leave the rest where they were; a property already holding its value is left alone. On a node without the component this adds it, the schema defaults being what it holds. Answers whether every component took its values: one it refuses goes to the log with its reason, and the rest are still written. A component or property nothing has, or a node that is gone, is an error."),
+        (words::functions::TRY_PATCH_COMPONENTS, &[], "(writes: [ComponentWrite]) -> bool", "`patch_components` for values a person is still typing: one a component refuses is not logged. Its reason is among the node's `warnings` until a write to that component lands, for the caller to show."),
         (words::functions::REPEAT, &[], "(host: node, items: [RepeatItem]) -> [node]", "One instance of each item's scene file under `host`, in the items' order after the host's other children, and the instance's root for each. An instance is kept from call to call: the same key keeps its node, a new key takes a spare of the same scene, and an instance no item asks for is hidden, not freed, so a list asked for every pass builds only when it grows. Each root is named for its item's `key`, so a binding row handing over the node says which item it is; a spare is named `spare0`, `spare1` and on. An instance's stable ids are the file's under `<host id>/<n>/`, as a prefab instance's are. A scene file with more than one root is an error, as are two items sharing a key and a key that is empty or holds a `/`."),
         (words::functions::REPEAT_ASYNC, &[], "(host: node, items: [RepeatItem]) -> int", "`repeat` a slice a tick: the instances the host lacks are built hidden, as many a tick as fit in half of one, and `task::wait` on the token answers the nodes `repeat` answers once the last is built. A list `repeat` refuses is an error in the call; a replay builds as many each tick as the recording did."),
         ("attach_scripts", &[], "(root: node)", "Run every script the nodes under a node name, children first: what starts a scene built with `scripts: false`."),

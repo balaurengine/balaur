@@ -98,4 +98,38 @@ mod tests {
         }
         assert!(!xml.contains("android.app.NativeActivity"), "{xml}");
     }
+
+    // Android destroys an activity and makes it again on a configuration
+    // change it did not say it takes, and the game ends with its activity:
+    // the staged one, the only activity that names any, takes them all.
+    #[test]
+    fn the_staged_game_activity_takes_every_configuration_change() {
+        let xml = staged_manifest();
+        let taken = super::super::attr(&xml, "android:configChanges").unwrap();
+        for change in [
+            "mcc",
+            "mnc",
+            "locale",
+            "touchscreen",
+            "keyboard",
+            "keyboardHidden",
+            "navigation",
+            "orientation",
+            "screenLayout",
+            "uiMode",
+            "screenSize",
+            "smallestScreenSize",
+            "density",
+            "layoutDirection",
+            "colorMode",
+            "fontScale",
+            "fontWeightAdjustment",
+            "grammaticalGender",
+        ] {
+            assert!(
+                taken.split('|').any(|one| one == change),
+                "{change}: {taken}"
+            );
+        }
+    }
 }

@@ -57,7 +57,7 @@ use registry::{component_expects, component_schema, component_tags, component_ty
 pub(crate) use scene_calls::instantiate_options;
 use scene_calls::{
     attach_scripts, instantiate, instantiate_file, instantiate_text, keep_changes,
-    patch_components, set_components, take_changes, to_table, to_toml,
+    patch_components, set_components, take_changes, to_table, to_toml, try_patch_components,
 };
 use strings::{
     strings_date, strings_locale, strings_locales, strings_number, strings_percent,
@@ -226,6 +226,12 @@ pub const KERNEL_OPS: [&[EngineOp]; 4] = [
             functions::PATCH_COMPONENTS,
             Changes,
             patch_components,
+        ),
+        op(
+            modules::SCENE,
+            functions::TRY_PATCH_COMPONENTS,
+            Changes,
+            try_patch_components,
         ),
         op(modules::SCENE, functions::TO_TOML, Reads, to_toml),
         op(modules::SCENE, functions::TO_TABLE, Reads, to_table),

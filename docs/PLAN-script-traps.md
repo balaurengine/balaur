@@ -125,20 +125,12 @@ fallback, whether a write can be skipped, and which work a node owns.
 
 ### 4. Handle rejected inspector writes
 
-`scene::patch_components()` currently returns true when every change applies
-and false when a component refuses a value. The reason is logged. A stale node or
-unknown component or property can end the call. The single-property edit
-path checks the result and records only applied writes in undo history.
-
-If the field needs the reason, add a structured result for the editor.
-Proposed syntax follows.
-
-```rust
-match scene::try_patch_components([write]) {
-    Patch::Applied => record_undo(),
-    Patch::Rejected(error) => show_field_error(error),
-}
-```
+`scene::patch_components()` returns true when every change applies and false
+when a component refuses a value, which it logs. The inspector writes with
+`scene::try_patch_components()`, which logs nothing: a value being typed is
+not a mistake yet. A stale node or unknown component or property can end
+either call. The single-property edit path checks the result and records only
+applied writes in undo history.
 
 A rejected edit keeps the draft in the field and the last applied value on
 the node. The inspector reads the engine's recorded warning and shows it

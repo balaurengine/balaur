@@ -9,9 +9,16 @@ impl BsHost {
     /// On from off, or off from on: every instance is made again between
     /// frames with each file's unit built with counters or without, each
     /// compiled once, its objects carried across. On while on starts the tally
-    /// again, which is how a profiler reads one frame at a time.
+    /// again, which is how a profiler reads one frame at a time. Nothing
+    /// where no counter can be built, as in an exported game.
     pub(super) fn profile_set(&self, on: bool) {
         let inner = &self.inner;
+        if !self.can_count() {
+            if on {
+                tracing::info!("the scripts came compiled, without counters: none is profiled");
+            }
+            return;
+        }
         inner.tally.borrow_mut().clear();
         if inner.profiling.get() == on {
             if on {

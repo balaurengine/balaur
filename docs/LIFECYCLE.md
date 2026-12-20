@@ -83,28 +83,35 @@ Where a `balaur run` puts its frames, chosen once at start. Source: `balaur_cli/
 
 ### Rest
 
-Whether a windowed loop under `[window] low_processor` may sleep before its next frame. Simulated time moves only on frames, so the loop asks before it sleeps. Source: `balaur_core/src/rest.rs`, `RestState.quiet_at` and `ProbeRegistry`; `balaur_render/src/kiss3d_backend.rs`, `sleep_until_owed`.
+What a windowed loop under `[window] low_processor` owes the simulation before it sleeps. Simulated time moves only on frames, so the loop asks first. Source: `balaur_core/src/rest.rs`, `owed`, `RestState.quiet_at` and `ProbeRegistry`; `balaur_render/src/kiss3d_backend/pacing.rs`, `sleep_until_owed`.
 
 | State | What is true |
 | --- | --- |
 | Pending (`quiet_at` `None`) | A probe answers that its subsystem has work only frames finish, or the last frame ran for a reason of its own. Frames keep coming. |
-| Settling (`quiet_at` `Some`, no fixed step since) | No probe answers. Frames keep coming until one runs a fixed step, which counts what the frame before it started. |
+| Settling (`quiet_at` `Some`, no fixed step since) | No probe answers but for `task` waits. Frames keep coming until one runs a fixed step, which counts what the frame before it started. |
+| Waiting (`quiet_at` `Some`, a fixed step since, `task` waits counting) | The loop sleeps until the soonest wait is a step away, or input, `wake::wake` or a repaint falling due. |
 | At rest (`quiet_at` `Some`, a fixed step since) | The loop waits in the window system for input, `wake::wake` or a repaint falling due. |
 
 | From | Trigger | To | What it does |
 | --- | --- | --- | --- |
-| any | `busy` finds a probe pending | Pending | |
+| any | `owed` finds a probe pending other than `task`, or `task` with more than waits or a wait a step away | Pending | Counts the frame under each probe's name |
 | any | `disturb`: the loop runs a frame for input, a wake or a repaint | Pending | |
-| Pending | `busy` finds no probe pending | Settling | Keeps the count of fixed steps run |
-| Settling | `busy` finds none pending and the count moved | At rest | The loop sleeps |
+| Pending | `owed` finds no probe pending, or only `task` waits | Settling | Keeps the count of fixed steps run |
+| Settling | `owed` finds the same and the count moved, with a wait counting | Waiting | Answers how long the loop may sleep |
+| Settling | `owed` finds none pending and the count moved | At rest | The loop sleeps |
+| Waiting | the sleep ends, `slept` | Waiting | Counts the fixed steps the sleep spanned off every wait, short of the soonest one's last |
 
 Starts Pending. Never ends.
+
+A recording, a replay and a rollback session keep or share the steps that ran: under one a wait is pending like any other work, and nothing is slept through.
+
+Why each frame ran is counted, `rest::ask`: under the probe's name, `settle` for the step after the last thing pending, `input` and `wake` from the loop, `always` from a loop that never sleeps, and the UI's own (`ui request`, `ui written`, `ui theme`, `ui repaint`). `engine::frame_stats` reads the counts with a stretch's frames, as `asked`.
 
 Each probe reads a count or a flag its subsystem's own step keeps:
 
 | Probe | Pending while |
 | --- | --- |
-| `task` | A `task::seconds` or `task::frames` wait counts, an awaited call's result is owed, or a stepped job is parked |
+| `task` | A `task::seconds` or `task::frames` wait counts, an awaited call's result is owed, or a stepped job is parked. Waits alone are slept through |
 | `timer` | A `timer` component is running |
 | `replay` | The replay player has frames to feed |
 | `preload` | A pack's scene is still to warm |
@@ -114,7 +121,7 @@ Each probe reads a count or a flag its subsystem's own step keeps:
 | `audio` | A sound that does not loop is playing, or a stopped one is fading out |
 | `multiplayer` | The machine hosts, joins or plays a match |
 
-Refused or ignored: `busy` answers false under a debugger stop, a held replay and a time scale of zero, since no fixed step runs. A loop without `low_processor`, an offscreen run and a headless run never ask. A looping sound is not pending: the device plays it on its own thread.
+Refused or ignored: `owed` answers nothing under a debugger stop, a held replay, a time scale of zero and while the device fact `suspended` is on (a covered or minimised window, an app in the background), since no fixed step runs. A loop without `low_processor`, an offscreen run and a headless run never ask. A looping sound is not pending: the device plays it on its own thread.
 
 Held by a pause or a `process` mode: a held node's timer, clip, tween, machine, emitter and sound are not pending. A paused game holds every body and every `task` wait, and so does `physics::set_paused` for the bodies. A node under `debug_scope`, the scene an editor has open, is never pending: the editor asks for the frames it plays on.
 

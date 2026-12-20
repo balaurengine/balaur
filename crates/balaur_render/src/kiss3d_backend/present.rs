@@ -95,7 +95,12 @@ impl Present {
         if settings.vsync != window.vsync() {
             window.set_vsync(settings.vsync);
         }
+        let scale = window.render_scale();
         window.set_render_scale(f64::from(settings.render_scale));
+        if (window.render_scale() - scale).abs() > f64::EPSILON {
+            // The safe area and the keyboard are told in surface pixels.
+            crate::device::moved();
+        }
         TAKEN.set(window.stretches().then(|| window.render_scale()));
     }
 }

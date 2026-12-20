@@ -1539,6 +1539,18 @@ things are shared.
   which recreates a standard activity). NativeActivity drops a new intent;
   `Game` makes it the activity's own, which a shim reads as the activity
   resumes, as it reads a cold start's.
+  One game runs a process: winit builds one event loop in it and the engine's
+  statics are one game's, so `android_main` boots on its first call alone.
+  Android still makes a second `Game` when the launcher activity is started
+  over something else in its task with another intent than the task began
+  with, or into another task; that one hands the game its intent, brings the
+  game's task forward and closes, never shown. The game ends with its
+  activity, since NativeActivity's `onDestroy` waits on the main thread for a
+  native thread that has no reason to end: `Game` ends the process as the
+  activity is closed (the game quit) or destroyed, so the next start is a new
+  process, and its manifest entry takes every configuration change, so none of
+  them destroys it. `aapt2` reads those names off the platform it links
+  against, so an export asks for platform 34 or newer.
   `platform.web_sign_in` is a Custom Tab with no AndroidX: a VIEW intent with
   the protocol's session extra, in the default browser when it has Custom
   Tabs, else the first that does, else a plain browser. An unseen activity,
@@ -2298,7 +2310,9 @@ caller's business: once the level loaded, or after the hit lands. The
   for. The loop blocks in kiss3d's `Window::wait_events` until input, a
   `balaur_core::wake`, or a repaint egui or `ui.request_repaint` scheduled.
   A worker thread reports with `replay::report`, which wakes it; a browser tab
-  checks every 16 ms instead. The editor runs this way, so an idle editor runs
-  no script and draws nothing.
+  and iOS, which own their loops, yield to them until the same. A `task` wait
+  with nothing else pending is slept through and counted off on waking
+  (`rest::slept`). The editor runs this way, so an idle editor runs no script
+  and draws nothing.
 - Rendering stays a pure observer in every mode, which is what lets the three
   agree bit for bit.

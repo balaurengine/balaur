@@ -47,6 +47,7 @@ const CPU: &str = "cpu";
 const FIXED_STEPS: &str = "fixed_steps";
 const STAGES: &str = "stages";
 const SPANS: &str = "spans";
+const ASKED: &str = "asked";
 
 /// A count as a script reads it.
 fn count(n: u64) -> Value {
@@ -231,10 +232,28 @@ pub fn last(eng: &Engine) -> Duration {
         .map_or(Duration::ZERO, |stats| stats.borrow().last)
 }
 
-/// `engine::frame_stats`: the frames since the last read, then a fresh count.
+/// `engine::frame_stats`: the frames since the last read, then a fresh count,
+/// with the frames each reason asked for ([`crate::rest::ask`]).
 pub fn take(eng: &Engine) -> Value {
-    eng.try_resource::<FrameStats>()
-        .map_or(Value::Nil, |stats| stats.borrow_mut().take(Instant::now()))
+    let Some(stats) = eng.try_resource::<FrameStats>() else {
+        return Value::Nil;
+    };
+    let mut read = stats.borrow_mut().take(Instant::now());
+    let asked = crate::rest::take_asked(eng)
+        .into_iter()
+        .map(|(name, frames)| {
+            Value::Map(vec![
+                (
+                    crate::vocabulary::words::scene_toml::NAME.to_string(),
+                    Value::text(name),
+                ),
+                (FRAMES.to_string(), count(frames)),
+            ])
+        });
+    if let Value::Map(fields) = &mut read {
+        fields.push((ASKED.to_string(), Value::List(asked.collect())));
+    }
+    read
 }
 
 #[cfg(test)]
@@ -318,6 +337,27 @@ mod tests {
             Value::List(vec![span("ui", 0.006), span("render cpu", 0.01)])
         );
         assert_eq!(field(&take(&eng), SPANS), Value::List(vec![]));
+    }
+
+    #[test]
+    fn a_stretch_says_what_asked_for_its_frames_and_starts_the_count_over() {
+        let eng = Engine::default();
+        eng.insert_resource(FrameStats::default());
+        eng.insert_resource(crate::rest::RestState::default());
+        crate::rest::ask(&eng, crate::rest::INPUT);
+        crate::rest::ask(&eng, crate::rest::TASK);
+        crate::rest::ask(&eng, crate::rest::INPUT);
+        let asked = |name: &str, frames: i64| {
+            Value::Map(vec![
+                ("name".to_string(), Value::text(name)),
+                (FRAMES.to_string(), Value::Int(frames)),
+            ])
+        };
+        assert_eq!(
+            field(&take(&eng), ASKED),
+            Value::List(vec![asked("input", 2), asked("task", 1)])
+        );
+        assert_eq!(field(&take(&eng), ASKED), Value::List(vec![]));
     }
 
     #[test]

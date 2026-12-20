@@ -125,6 +125,8 @@ enum Kind {
     FmtF64,
     ParseF64,
     ScriptOf,
+    FnId,
+    FnSlot,
     AwaitI64,
     AwaitF64,
     AwaitI32,
@@ -350,6 +352,8 @@ impl HostState {
                     words::FMT_F64 => Kind::FmtF64,
                     words::PARSE_F64 => Kind::ParseF64,
                     words::SCRIPT_OF => Kind::ScriptOf,
+                    words::FN_ID => Kind::FnId,
+                    words::FN_SLOT => Kind::FnSlot,
                     words::AWAIT_I64 => Kind::AwaitI64,
                     words::AWAIT_F64 => Kind::AwaitF64,
                     words::AWAIT_I32 => Kind::AwaitI32,
@@ -373,6 +377,9 @@ impl Reader for CtxReader<'_> {
     }
     fn fill(&self, at: usize, out: &mut [u8]) {
         self.0.read_into(at, out);
+    }
+    fn fn_id(&self, slot: u32) -> i64 {
+        self.0.fn_id(slot)
     }
 }
 
@@ -435,6 +442,9 @@ pub(crate) fn encode_owned(
             let p = ctx.alloc(crate::anys::CELL as usize)?;
             ctx.write(p, &super::values::cell_bytes(tag, payload));
             smallvec::smallvec![Raw::I32(p as i32)]
+        }
+        (Ty::Fn(..), Value::Int(id)) => {
+            smallvec::smallvec![Raw::I32(ctx.fn_slot(*id).cast_signed())]
         }
         (Ty::Optional(_), Value::Void) => Raws::from_vec(super::values::zero(meta, ty)),
         (Ty::Optional(t), v) => {
@@ -612,6 +622,14 @@ fn failed(ctx: &dyn ImportCtx, args: &[Raw]) -> String {
     format!("assertion failed at {line}:{col}{message}")
 }
 
+/// The number a string holds: 0 for one that does not parse.
+fn parsed(ctx: &dyn ImportCtx, args: &[Raw]) -> f64 {
+    match super::values::read_str(&CtxReader(ctx), args[0].i32() as u32 as usize) {
+        Value::Str(text) => text.parse().unwrap_or(0.0),
+        _ => 0.0,
+    }
+}
+
 /// Runs import `index` of the module with `args`, returning its results;
 /// `unit` is a linked script's unit making the call, 0 for its own file.
 pub(crate) fn dispatch(
@@ -636,20 +654,21 @@ pub(crate) fn dispatch(
     match kind {
         // `{:?}` keeps the `.0` on whole floats, and is the shortest form that reads back exactly.
         Kind::FmtF64 => Ok(write_text(ctx, args[1].i32(), &format!("{:?}", f64_at(0)))),
-        // A number that does not parse is 0.
-        Kind::ParseF64 => {
-            let text = match super::values::read_str(&CtxReader(ctx), args[0].i32() as u32 as usize)
-            {
-                Value::Str(text) => text,
-                _ => String::new(),
-            };
-            Ok(smallvec::smallvec![Raw::F64(text.parse().unwrap_or(0.0))])
-        }
+        Kind::ParseF64 => Ok(smallvec::smallvec![Raw::F64(parsed(ctx, args))]),
         Kind::Fail => Err(failed(ctx, args)),
         Kind::ScriptOf => {
             let find = h.fns.script_of.clone();
             drop(h);
             Ok(script_of(ctx, find.as_deref(), i64_at(0), args))
+        }
+        Kind::FnId => Ok(smallvec::smallvec![Raw::I64(
+            ctx.fn_id(args[0].i32().cast_unsigned())
+        )]),
+        // It may make the unit that has the function, which binds its imports.
+        Kind::FnSlot => {
+            drop(h);
+            let slot = ctx.fn_slot(i64_at(0));
+            Ok(smallvec::smallvec![Raw::I32(slot.cast_signed())])
         }
         Kind::AwaitI64 => Ok(smallvec::smallvec![Raw::I64(match resolved(&h) {
             Value::Int(x) | Value::Node(x) => x,

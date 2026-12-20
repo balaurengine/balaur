@@ -60,9 +60,9 @@ struct LinkUnit {
     exports: Option<Object>,
     /// Its id for the engine's entry points, as a direct unit.
     direct: Option<usize>,
-    /// The function each of its `fn` slots holds, and where those slots start
-    /// once it is made: what a held `fn` is found again by.
-    fns: Vec<String>,
+    /// The id of the function each of its `fn` slots holds, and where those
+    /// slots start once it is made.
+    fns: Vec<i64>,
     table: Option<u32>,
 }
 
@@ -169,21 +169,25 @@ impl Links {
         Ok(())
     }
 
-    // The function `slot` holds, by its key, off the made unit whose slots it is in.
-    fn fn_at(&self, slot: u32) -> Option<String> {
+    // The id of the function `slot` holds, off the made unit whose slots it is in.
+    fn fn_id(&self, slot: u32) -> i64 {
         self.units
             .borrow()
             .iter()
-            .find_map(|u| u.fns.get(slot.checked_sub(u.table?)? as usize).cloned())
+            .find_map(|u| u.fns.get(slot.checked_sub(u.table?)? as usize).copied())
+            .unwrap_or(i64::from(slot))
     }
 
-    // The slot that holds function `name`, every linked unit made first.
-    fn fn_value(self: &Rc<Self>, name: &str) -> Option<u32> {
-        self.make_pending().ok()?;
+    // The slot that holds the function with id `id`, every linked unit made first.
+    fn fn_slot(self: &Rc<Self>, id: i64) -> u32 {
+        if self.make_pending().is_err() {
+            return 0;
+        }
         self.units
             .borrow()
             .iter()
-            .find_map(|u| Some(u.table? + u.fns.iter().position(|f| f == name)? as u32))
+            .find_map(|u| Some(u.table? + u.fns.iter().position(|own| *own == id)? as u32))
+            .unwrap_or(0)
     }
 
     // Instantiates unit `at` from `wasm`: its slots reserved, not yet filled.
@@ -196,7 +200,7 @@ impl Links {
             .map_err(|error| js_err(&error))?;
         {
             let mut units = self.units.borrow_mut();
-            units[at].fns.clone_from(&unit.fns);
+            units[at].fns = unit.fn_ids();
             units[at].table = Some(table_base);
         }
         let direct = meta.direct.then(|| {
@@ -292,6 +296,11 @@ impl Live {
             memory,
             links,
         }
+    }
+    fn fn_id(&self, slot: u32) -> i64 {
+        self.links
+            .as_ref()
+            .map_or(i64::from(slot), |links| links.fn_id(slot))
     }
     // The kept view, made again when it no longer reaches `end`: the memory grew.
     fn bytes_to(&self, end: usize) -> Uint8Array {
@@ -435,6 +444,15 @@ impl ImportCtx for Ctx<'_> {
         match &self.live.links {
             Some(links) => links.make_pending(),
             None => Ok(()),
+        }
+    }
+    fn fn_id(&self, slot: u32) -> i64 {
+        self.live.fn_id(slot)
+    }
+    fn fn_slot(&mut self, id: i64) -> u32 {
+        match &self.live.links {
+            Some(links) => links.fn_slot(id),
+            None => super::engine::slot_itself(id),
         }
     }
     // An export of the unit making the call, else of the script's own.
@@ -895,11 +913,14 @@ impl Wasm for Browser {
             None => Ok(()),
         }
     }
-    fn fn_at(&self, slot: u32) -> Option<String> {
-        self.with(|live| live.links.as_ref().and_then(|l| l.fn_at(slot)), None)
+    fn fn_id(&self, slot: u32) -> i64 {
+        self.with(|live| live.fn_id(slot), i64::from(slot))
     }
-    fn fn_value(&mut self, name: &str) -> Option<u32> {
-        self.with(|live| live.links.clone(), None)?.fn_value(name)
+    fn fn_slot(&mut self, id: i64) -> u32 {
+        match self.with(|live| live.links.clone(), None) {
+            Some(links) => links.fn_slot(id),
+            None => super::engine::slot_itself(id),
+        }
     }
     // The page's engine has no fuel; a runaway script is the tab's to stop.
     fn set_fuel(&mut self, _fuel: u64) {}

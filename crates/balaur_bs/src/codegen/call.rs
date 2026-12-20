@@ -104,7 +104,7 @@ impl FnGen<'_> {
 
     /// What the trap lint keeps across a call of the host's `key`.
     fn host_sites(&self, key: &str, pos: Pos) {
-        if key == crate::vocabulary::words::host_calls::PATCH_COMPONENTS {
+        if crate::vocabulary::words::host_calls::PATCHES.contains(&key) {
             self.trap_site(pos, crate::trap_lint::Site::CheckedResult);
         }
         if let Some(site) = self

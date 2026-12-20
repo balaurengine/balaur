@@ -116,6 +116,8 @@ on_every_engine!(
     a_script_calls_another_script_of_its_instance_as_its_class,
     a_function_a_field_holds_still_answers_after_a_reload,
     a_held_function_the_new_code_dropped_holds_none_after_a_reload,
+    a_function_in_an_any_still_answers_after_a_reload,
+    a_function_in_an_any_the_new_code_dropped_is_none_after_a_reload,
 );
 
 /// On the native engine, `units` built into a library and loaded first, as
@@ -1112,4 +1114,76 @@ fn a_held_function_the_new_code_dropped_holds_none_after_a_reload(engine: Engine
         "{engine:?}"
     );
     rt.drop_object(holder);
+}
+
+// `triple` sits one place further in the table than in `PICKS`.
+const PICKS_MOVED: &str = r"
+fn double(x: int) -> int { x * 2 }
+fn triple(x: int) -> int { x * 3 }
+pub fn other() -> fn(int) -> int { double }
+pub fn picked() -> fn(int) -> int { triple }
+";
+
+// A button's row: its handler in an `any`, held by the script and, as a
+// widget's data is, by the engine.
+const ROWS: &str = r#"
+use picks;
+pub class Rows { row: any }
+impl Rows {
+    pub fn made() -> any { { "line": 4, "fn": picks::picked() } }
+    pub fn keep() { self.row = self.made(); }
+    pub fn pressed(row: any, x: int) -> int { let f: fn(int) -> int = row["fn"]; f(x) }
+    pub fn press_kept(x: int) -> int { self.pressed(self.row, x) }
+}
+"#;
+
+// `Rows` with a row kept and one handed out, reloaded into `picks`.
+fn rows_reloaded(engine: EngineKind, picks: &str) -> (Runtime, Object, Value) {
+    let before = [("scripts/main.bs", ROWS), ("scripts/picks.bs", PICKS)];
+    let after = [("scripts/main.bs", ROWS), ("scripts/picks.bs", picks)];
+    let old = linked("scripts/main.bs", &before);
+    let new = linked("scripts/main.bs", &after);
+    let mut rt = runtime(&old, engine);
+    let mut rows = rt.object("Rows", &[]).unwrap();
+    rt.call_method(&rows, "keep", &[]).unwrap();
+    let row = rt.call_method(&rows, "made", &[]).unwrap();
+    assert_eq!(
+        rt.call_method(&rows, "pressed", &[row.clone(), Value::Int(2)]),
+        Ok(Value::Int(6)),
+        "{engine:?}: before the reload"
+    );
+    native(engine, with_uses(&new));
+    rt.reload(&new, HostFns::default(), &mut [&mut rows])
+        .unwrap();
+    (rt, rows, row)
+}
+
+fn a_function_in_an_any_still_answers_after_a_reload(engine: EngineKind) {
+    let (mut rt, rows, row) = rows_reloaded(engine, PICKS_MOVED);
+    assert_eq!(
+        rt.call_method(&rows, "press_kept", &[Value::Int(5)]),
+        Ok(Value::Int(15)),
+        "{engine:?}: the row the script kept"
+    );
+    assert_eq!(
+        rt.call_method(&rows, "pressed", &[row, Value::Int(5)]),
+        Ok(Value::Int(15)),
+        "{engine:?}: the row the engine held"
+    );
+    rt.drop_object(rows);
+}
+
+fn a_function_in_an_any_the_new_code_dropped_is_none_after_a_reload(engine: EngineKind) {
+    let (mut rt, rows, row) = rows_reloaded(engine, PICKS_LATER);
+    assert!(
+        rt.call_method(&rows, "press_kept", &[Value::Int(5)])
+            .is_err(),
+        "{engine:?}: the row the script kept"
+    );
+    assert!(
+        rt.call_method(&rows, "pressed", &[row, Value::Int(5)])
+            .is_err(),
+        "{engine:?}: the row the engine held"
+    );
+    rt.drop_object(rows);
 }

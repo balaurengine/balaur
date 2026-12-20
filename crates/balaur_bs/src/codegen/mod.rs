@@ -136,6 +136,8 @@ pub(crate) struct Builtins {
     pub await_heap: u32,
     pub parse_f64: u32,
     pub script_of: u32,
+    pub fn_id: u32,
+    pub fn_slot: u32,
     pub math: HashMap<&'static str, (u32, usize)>,
     pub fail: u32,
     pub dbg_probe: u32,
@@ -473,9 +475,9 @@ fn layout(prog: &Program, options: &Options) -> R<Gen> {
     let math = MATH
         .iter()
         .enumerate()
-        .map(|(slot, (name, arity))| (*name, (base + 7 + slot as u32, *arity)))
+        .map(|(slot, (name, arity))| (*name, (base + 9 + slot as u32, *arity)))
         .collect();
-    let fail = base + 7 + MATH.len() as u32;
+    let fail = base + 9 + MATH.len() as u32;
     let dbg = fail + 1;
     let pick = |k: u32| if debug { dbg + k } else { u32::MAX };
     let imp = Builtins {
@@ -486,6 +488,8 @@ fn layout(prog: &Program, options: &Options) -> R<Gen> {
         await_heap: base + 4,
         parse_f64: base + 5,
         script_of: base + 6,
+        fn_id: base + 7,
+        fn_slot: base + 8,
         math,
         fail,
         dbg_probe: pick(0),
@@ -679,6 +683,8 @@ fn imports(
         (words::AWAIT_HEAP.into(), vec![I64], vec![I32]),
         (words::PARSE_F64.into(), vec![I32], vec![F64]),
         (words::SCRIPT_OF.into(), vec![I64, I32, I32], vec![I32]),
+        (words::FN_ID.into(), vec![I32], vec![I64]),
+        (words::FN_SLOT.into(), vec![I64], vec![I32]),
     ];
     builtins.extend(MATH.iter().map(|(name, n)| {
         (

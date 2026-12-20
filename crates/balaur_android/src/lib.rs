@@ -10,15 +10,35 @@
 //! here `current_exe` is the app process, not this library, and the library
 //! lives inside a zip. So the pack travels as an APK asset, and exporting for
 //! Android means writing `game.bpak` into `assets/` and re-signing.
+//!
+//! One game runs a process (ARCHITECTURE.md): Android calls `android_main`
+//! for every `Game` activity it makes, each on a new thread, and only the
+//! first call boots. A later one is a second activity's, which `Game` closes.
 #![cfg(target_os = "android")]
 
 use std::ffi::CString;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use anyhow::{Context, Result};
-use kiss3d::winit::platform::android::activity::AndroidApp;
 use kiss3d::winit::platform::android::activity::ndk::asset::AssetManager;
+use kiss3d::winit::platform::android::activity::{AndroidApp, MainEvent, PollEvent};
+
+/// Whether this process has its game: set by the first `android_main`.
+static GAME: AtomicBool = AtomicBool::new(false);
+
+/// Answer a second activity's callbacks until Android destroys it, which
+/// `Game` asked for as it was made. Returning at once would drop the handle,
+/// and android-activity logs each later callback as an error.
+fn see_out(app: &AndroidApp) {
+    let mut destroyed = false;
+    while !destroyed {
+        app.poll_events(None, |event| {
+            destroyed |= matches!(event, PollEvent::Main(MainEvent::Destroy));
+        });
+    }
+}
 
 #[allow(
     clippy::no_mangle_with_rust_abi,
@@ -26,6 +46,11 @@ use kiss3d::winit::platform::android::activity::ndk::asset::AssetManager;
 )]
 #[unsafe(no_mangle)]
 fn android_main(app: AndroidApp) {
+    if GAME.swap(true, Ordering::SeqCst) {
+        tracing::info!("a second activity over the running game: it closes, the game goes on");
+        see_out(&app);
+        return;
+    }
     // The boot's clock, for its `to first frame` row, as a desktop's `main`.
     balaur::timings::mark_start();
     balaur::logbuf::capture(tracing::level_filters::LevelFilter::INFO);

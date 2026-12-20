@@ -117,7 +117,7 @@ trap, stale expectation, or count above its limit fails the check.
 | `list-bounds` | The index is in range or the list is nonempty for `pop()`. |
 | `integer-division` | The divisor is nonzero and the quotient fits in an int. |
 | `invalid-node` | The handle is not nil, and valid where the operation needs a live node. |
-| `ignored-failure-result` | The caller uses the result of `scene::patch_components`. |
+| `ignored-failure-result` | The caller uses the result of `scene::patch_components` or `scene::try_patch_components`. |
 | `plain-node-path` | A spelled node path steps by `%Name` alone, never by a plain name or `..`. |
 
 Each engine function declares what it does besides answering, shown as its

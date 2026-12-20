@@ -109,6 +109,8 @@ pub fn make_solid(node: Node) {
 `scene::set_components` gives each node its component whole, and `scene::patch_components` changes
 only the keys each write names. Both take a list, applied in order, and leave a value that is already
 held alone. `patch_components` answers `false`, and logs why, where a component refuses a value.
+`scene::try_patch_components` is the same write for a value someone is still typing: a refusal is not
+logged, and `scene::warnings(node)` has the reason to show beside the field.
 
 ## Other scripts
 

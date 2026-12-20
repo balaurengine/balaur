@@ -125,6 +125,14 @@ impl BsHost {
         }
     }
 
+    /// Whether a profiler's counters can be built into the project's files. A
+    /// pack's units run as they came, so counting there would take the scripts
+    /// off their native build and count nothing.
+    pub(super) fn can_count(&self) -> bool {
+        cfg!(feature = "compile")
+            && (self.inner.pack.as_ref()).is_none_or(|pack| pack.scripts.is_empty())
+    }
+
     /// Whether a native build may run the instance at `place`: it holds the
     /// plain units of the project's own files, and none built with probes or
     /// counters.

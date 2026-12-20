@@ -31,8 +31,9 @@ pub(crate) mod words {
     }
 
     pub(crate) mod host_calls {
-        /// The one engine call whose answer says a write was refused.
-        pub(crate) const PATCH_COMPONENTS: &str = "scene::patch_components";
+        /// The engine calls whose answer says a write was refused.
+        pub(crate) const PATCHES: [&str; 2] =
+            ["scene::patch_components", "scene::try_patch_components"];
         pub(crate) const CHILDREN: &str = "children";
         pub(crate) const COMPONENT_PROPERTY: &str = "component_property";
         pub(crate) const FREE: &str = "free";

@@ -68,11 +68,29 @@ pub(super) fn set_components(eng: &Engine, args: &[Value]) -> Result<Value> {
 /// `scene.patch_components(writes)`: each write's named values, in the
 /// list's order; false when a component refused one.
 pub(super) fn patch_components(eng: &Engine, args: &[Value]) -> Result<Value> {
+    patch_each(args, |e, name, values| {
+        crate::node_api::patch_component_of(eng, e, name, values)
+    })
+}
+
+/// `scene.try_patch_components(writes)`: as `patch_components`, with a
+/// refusal left on the node's warnings and not logged.
+pub(super) fn try_patch_components(eng: &Engine, args: &[Value]) -> Result<Value> {
+    patch_each(args, |e, name, values| {
+        let refused = crate::node_api::try_patch_component_of(eng, e, name, values)?;
+        Ok(refused.is_none())
+    })
+}
+
+fn patch_each(
+    args: &[Value],
+    patch: impl Fn(hecs::Entity, &str, &Value) -> Result<bool>,
+) -> Result<Value> {
     let mut took = true;
     for write in component_writes(args)? {
         let (e, name, values) = write?;
         let values = values.ok_or_else(|| anyhow!("a patch needs the properties to change"))?;
-        took &= crate::node_api::patch_component_of(eng, e, name, values)?;
+        took &= patch(e, name, values)?;
     }
     Ok(Value::Bool(took))
 }
