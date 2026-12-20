@@ -14,7 +14,7 @@ the component in [components.md](./components.md).
 <tr><td><code>update(dt)</code></td><td>Every frame, with the seconds since the last, a node&#x27;s children before it; not while a pause or the node&#x27;s <code>process</code> mode holds it.</td></tr>
 <tr><td><code>fixed_update(dt)</code></td><td>Every fixed step, with the step&#x27;s length, a node&#x27;s children before it; not while a pause or the node&#x27;s <code>process</code> mode holds it.</td></tr>
 <tr><td><code>on_free()</code></td><td>Once, as the node is freed or its script detached.</td></tr>
-<tr><td><code>on_hot_reload()</code></td><td>After the script&#x27;s file changed and it was rebuilt, with its state kept.</td></tr>
+<tr><td><code>on_hot_reload()</code></td><td>After the script was rebuilt with its state kept: its file changed, or a rebuild for a debugger or a profiler ended a task it was running.</td></tr>
 <tr><td><code>on_pointer_enter(nil, source)</code></td><td>The pointer came over the node.</td></tr>
 <tr><td><code>on_pointer_exit(nil, source)</code></td><td>The pointer left the node.</td></tr>
 <tr><td><code>on_pointer_down(button, source)</code></td><td>A button went down over the node, then over every other node unless one answers <code>true</code>.</td></tr>
