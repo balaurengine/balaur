@@ -498,7 +498,7 @@ stateDiagram-v2
 
 ### A named pack
 
-One `[export.packs.<name>]` in an exported game. Derived from `Stage` (`balaur_core/src/packs.rs`). A run from the sources has every file already: its packs are always loaded.
+One `[export.packs.<name>]` in an exported game. Derived from `Stage` (`balaur_core/src/packs.rs`). A run from the sources, and a target that leaves the pack out, has no pack to wait for: it is always loaded.
 
 ```mermaid
 stateDiagram-v2

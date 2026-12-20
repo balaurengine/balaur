@@ -103,16 +103,42 @@ pub(crate) fn err(e: anyhow::Error) -> JsValue {
 }
 
 pub(crate) async fn fetch_bytes(url: &str) -> Result<Vec<u8>, JsValue> {
+    let fetched = match request(url) {
+        Ok(request) => whole(request).await,
+        Err(why) => Err(why),
+    };
+    fetched.map_err(|why| JsValue::from_str(&refused(url, &why)))
+}
+
+/// Send for `url`. The request leaves now, whenever its answer is awaited.
+pub(crate) fn request(url: &str) -> Result<JsFuture, JsValue> {
     let window = web_sys::window().ok_or_else(|| JsValue::from_str("no window"))?;
-    let response: web_sys::Response = JsFuture::from(window.fetch_with_str(url))
-        .await?
-        .dyn_into()?;
-    if !response.ok() {
-        return Err(JsValue::from_str(&format!(
-            "{url}: HTTP {}",
-            response.status()
-        )));
+    Ok(JsFuture::from(window.fetch_with_str(url)))
+}
+
+/// The answer to a [`request`], unless it is an error's.
+pub(crate) async fn answer(request: JsFuture) -> Result<web_sys::Response, JsValue> {
+    let response: web_sys::Response = request.await?.dyn_into()?;
+    if response.ok() {
+        return Ok(response);
     }
-    let buffer = JsFuture::from(response.array_buffer()?).await?;
+    Err(JsValue::from_str(&format!("HTTP {}", response.status())))
+}
+
+/// Every byte a [`request`] brings.
+pub(crate) async fn whole(request: JsFuture) -> Result<Vec<u8>, JsValue> {
+    let buffer = JsFuture::from(answer(request).await?.array_buffer()?).await?;
     Ok(js_sys::Uint8Array::new(&buffer).to_vec())
+}
+
+/// What a page threw over `url`, as words.
+pub(crate) fn refused(url: &str, why: &JsValue) -> String {
+    let said = why
+        .as_string()
+        .or_else(|| {
+            why.dyn_ref::<js_sys::Error>()
+                .map(|e| String::from(e.message()))
+        })
+        .unwrap_or_else(|| format!("{why:?}"));
+    format!("{url}: {said}")
 }

@@ -37,7 +37,7 @@ const OPS: &[EngineOp] = &[
 
 pub(crate) fn install_packs_api(m: &mut Module<Engine>) {
     m.module_doc(
-        "The export packs a project names under `[export.packs]`: the assets that come beside the game rather than inside its default pack. A run from the sources has every file, so each pack there is loaded.",
+        "The export packs a project names under `[export.packs]`: the assets that come beside the game rather than inside its default pack. A run from the sources, and a target that leaves a pack out, has none to wait for: there it is loaded.",
     );
     m.records(&[(
         "Progress",

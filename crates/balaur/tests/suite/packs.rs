@@ -156,6 +156,21 @@ fn a_run_from_the_sources_has_the_packs_it_declares_and_no_others() {
     assert!(why.contains("'near'") && why.contains("far"), "{why}");
 }
 
+// `[override.web.export.packs.near]` can leave a pack out of one target, whose
+// scripts ask for it all the same.
+#[test]
+fn an_export_that_cut_no_such_pack_has_what_it_would_hold() {
+    let mut pack = game(Load::Request);
+    pack.manifest
+        .push_str("[export.packs.near]\n[export.packs.far]\nload = \"request\"\n");
+    let mut app = standard_app(AppConfig::packed(pack)).unwrap();
+    app.load_project().unwrap();
+    assert!(packs::loaded(&app.engine, "near").unwrap());
+    packs::load(&app.engine, "near").unwrap();
+    assert!(!packs::loaded(&app.engine, "far").unwrap());
+    assert!(packs::load(&app.engine, "other").is_err());
+}
+
 // The recording says the tick a pack came in on: a replay whose own file opens
 // at once still adds it there.
 #[test]

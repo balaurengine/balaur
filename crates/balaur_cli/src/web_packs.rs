@@ -9,7 +9,7 @@ use balaur::packs::{Delivery, Load, NamedPacks, OpenFn};
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::JsFuture;
 
-use crate::web::beside;
+use crate::web::{answer, beside, refused, request, whole};
 
 /// What opens the packs `default` lists, each beside the URL it came from.
 ///
@@ -26,7 +26,7 @@ pub(crate) async fn opener(default: &balaur::Pack, fetched_from: &str) -> Result
     }
     let mut at_start = BTreeMap::new();
     for (file, request, url) in started {
-        let bytes = body(request, |_, _| {})
+        let bytes = whole(request)
             .await
             .map_err(|why| JsValue::from_str(&refused(&url, &why)))?;
         at_start.insert(file, bytes);
@@ -55,30 +55,10 @@ pub(crate) async fn opener(default: &balaur::Pack, fetched_from: &str) -> Result
     }))
 }
 
-fn request(url: &str) -> Result<JsFuture, JsValue> {
-    let window = web_sys::window().ok_or_else(|| JsValue::from_str("no window"))?;
-    Ok(JsFuture::from(window.fetch_with_str(url)))
-}
-
-/// What a page threw over `url`, as words.
-fn refused(url: &str, why: &JsValue) -> String {
-    let said = why
-        .as_string()
-        .or_else(|| {
-            why.dyn_ref::<js_sys::Error>()
-                .map(|e| String::from(e.message()))
-        })
-        .unwrap_or_else(|| format!("{why:?}"));
-    format!("{url}: {said}")
-}
-
 /// A response's bytes, `progress` told of each part with what came so far and
 /// the whole.
 async fn body(request: JsFuture, progress: impl Fn(u64, Option<u64>)) -> Result<Vec<u8>, JsValue> {
-    let response: web_sys::Response = request.await?.dyn_into()?;
-    if !response.ok() {
-        return Err(JsValue::from_str(&format!("HTTP {}", response.status())));
-    }
+    let response = answer(request).await?;
     let headers = response.headers();
     // The length a server gives is of what it sends, compressed or not; the
     // parts are of what that unpacks to.
@@ -89,6 +69,9 @@ async fn body(request: JsFuture, progress: impl Fn(u64, Option<u64>)) -> Result<
             .and_then(|length| length.parse::<u64>().ok()),
     };
     let mut bytes = Vec::new();
+    // Room for it all at once, rather than a copy at each growth. A length no
+    // page has room for is a server's mistake, which the parts show.
+    let _ = bytes.try_reserve_exact(total.and_then(|n| usize::try_from(n).ok()).unwrap_or(0));
     let Some(stream) = response.body() else {
         return Ok(bytes);
     };

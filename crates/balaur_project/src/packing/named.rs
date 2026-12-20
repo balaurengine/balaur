@@ -7,7 +7,9 @@ use balaur_core::assets::INDEX_PATH;
 use balaur_core::packs::{Load, NamedPack, PackConfig};
 use balaur_core::{Pack, ignore};
 
-use super::{LOADED_WHOLE, extension_of, insert_reference, is_referenced, references};
+use super::{
+    LOADED_WHOLE, by_id, extension_of, id_index, insert_reference, is_referenced, references,
+};
 use crate::vocabulary::words;
 
 const INSTANCE: &str = "instance";
@@ -41,7 +43,11 @@ pub fn split(
              as it ends the name of a file"
         );
     }
+    if packs.is_empty() {
+        return Ok(Vec::new());
+    }
     let claims = claims(pack, packs)?;
+    let scenes = built(pack);
     let mut named: Vec<Named> = Vec::new();
     for (name, config) in packs {
         let mut cut = Pack::default();
@@ -72,7 +78,7 @@ pub fn split(
                 file: balaur_core::packs::file_of(default, name),
                 load: config.load,
                 holds,
-                scenes: waiting(pack, &claims, name, config),
+                scenes: waiting(&scenes, &cut, config),
                 ..NamedPack::default()
             },
             pack: cut,
@@ -91,7 +97,7 @@ fn claim<'p>(claims: &mut BTreeMap<String, &'p str>, key: &str, name: &'p str) -
     match claims.insert(key.to_string(), name) {
         Some(other) if other != name => Err(anyhow!(
             "'{key}' is in two packs, [export.packs.{other}] and [export.packs.{name}]: \
-             one of them has to leave it out"
+             put it in the `files` of one of them only"
         )),
         _ => Ok(()),
     }
@@ -195,65 +201,81 @@ fn without_exports(manifest: &str) -> String {
     doc.to_string()
 }
 
-/// The scenes a switch to needs the pack `name`: the ones its `scenes` match,
+/// The scenes a switch to needs the pack `cut`: the ones its `scenes` match,
 /// and every other that builds something it holds.
 fn waiting(
-    pack: &Pack,
-    claims: &BTreeMap<String, &str>,
-    name: &str,
+    scenes: &BTreeMap<String, BTreeSet<String>>,
+    cut: &Pack,
     config: &PackConfig,
 ) -> BTreeSet<String> {
-    let holds_one_of = |paths: &BTreeSet<String>| {
-        claims
-            .iter()
-            .any(|(key, owner)| *owner == name && is_referenced(key, paths))
-    };
-    pack.scenes
+    // Each asset and the directories over it: a scene may name either.
+    let held: BTreeSet<&str> = cut
+        .assets
+        .keys()
+        .flat_map(|key| {
+            key.match_indices('/')
+                .map(|(at, _)| &key[..at])
+                .chain([key.as_str()])
+        })
+        .collect();
+    scenes
         .iter()
-        .filter(|(key, text)| *key != INDEX_PATH && is_scene(text))
+        .filter(|(key, paths)| {
+            matches(&config.scenes, key) || paths.iter().any(|path| held.contains(path.as_str()))
+        })
         .map(|(key, _)| key)
-        .filter(|key| matches(&config.scenes, key) || holds_one_of(&built_by(pack, key)))
         .cloned()
         .collect()
 }
 
-fn is_scene(text: &str) -> bool {
-    toml::from_str::<toml::Table>(text).is_ok_and(|doc| doc.contains_key(NODES))
+/// A document's paths, each with whether an `instance` key holds it.
+struct Document {
+    is_scene: bool,
+    names: Vec<(String, bool)>,
+}
+
+/// Each scene a switch can go to, with every path building it reads.
+fn built(pack: &Pack) -> BTreeMap<String, BTreeSet<String>> {
+    let index = id_index(pack);
+    let documents: BTreeMap<&str, Document> = pack
+        .scenes
+        .iter()
+        .filter(|(key, _)| *key != INDEX_PATH)
+        .filter_map(|(key, text)| {
+            let doc = toml::from_str::<toml::Table>(text).ok()?;
+            let is_scene = doc.contains_key(NODES);
+            let mut names = Vec::new();
+            strings(&toml::Value::Table(doc), false, &mut names);
+            for (path, _) in &mut names {
+                if let Some(named) = by_id(&index, path) {
+                    path.clone_from(named);
+                }
+            }
+            Some((key.as_str(), Document { is_scene, names }))
+        })
+        .collect();
+    documents
+        .iter()
+        .filter(|(_, document)| document.is_scene)
+        .map(|(key, _)| ((*key).to_string(), built_by(&documents, key)))
+        .collect()
 }
 
 /// Every path building `scene` reads: its own, and those of the prefabs it
 /// instances and the documents it names, however deep. A scene named any
 /// other way is one it may switch to, which waits on its own.
-fn built_by(pack: &Pack, scene: &str) -> BTreeSet<String> {
-    let index = pack
-        .scenes
-        .get(INDEX_PATH)
-        .and_then(|text| balaur_core::asset_index::parse(text).ok());
-    let resolved = |path: &str| {
-        path.strip_prefix("id://")
-            .and_then(|id| index.as_ref()?.get(id).cloned())
-            .unwrap_or_else(|| path.to_string())
-    };
+fn built_by(documents: &BTreeMap<&str, Document>, scene: &str) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
-    let mut next = vec![scene.to_string()];
+    let mut followed = BTreeSet::from([scene]);
+    let mut next = vec![scene];
     while let Some(key) = next.pop() {
-        let Some(doc) = pack
-            .scenes
-            .get(&key)
-            .and_then(|text| toml::from_str::<toml::Value>(text).ok())
-        else {
-            continue;
-        };
-        let mut found = Vec::new();
-        strings(&doc, false, &mut found);
-        for (path, instanced) in found {
-            let path = resolved(&path);
-            let follow = instanced || pack.scenes.get(&path).is_some_and(|text| !is_scene(text));
-            if follow && !out.contains(&path) && path != scene {
-                // copy: the walk reads it, and the answer keeps it.
-                next.push(path.clone());
+        for (path, instanced) in documents.get(key).iter().flat_map(|doc| &doc.names) {
+            // copy: the answer outlives the documents.
+            out.insert(path.clone());
+            let builds = *instanced || documents.get(path.as_str()).is_some_and(|d| !d.is_scene);
+            if builds && followed.insert(path) {
+                next.push(path);
             }
-            out.insert(path);
         }
     }
     out

@@ -308,6 +308,12 @@ fn a_pack_of_files_takes_them_whoever_names_them_and_every_such_scene_waits() {
         "menu.toml".to_string(),
         "[[nodes]]\nid = \"b\"\ngoes_to = \"levels/two.toml\"\n".to_string(),
     );
+    pack.scenes.insert(
+        "levels/both.toml".to_string(),
+        "[[nodes]]\nid = \"c\"\ngoes_to = \"levels/two.toml\"\n\
+         [[nodes]]\nid = \"d\"\ninstance = \"levels/two.toml\"\n"
+            .to_string(),
+    );
     let files = PackConfig {
         files: vec!["art/spare.*".into()],
         load: Load::Request,
@@ -318,10 +324,45 @@ fn a_pack_of_files_takes_them_whoever_names_them_and_every_such_scene_waits() {
     assert_eq!(named[0].listed.file, "tide.bpak.far");
     assert_eq!(
         named[0].listed.scenes,
-        ["levels/two.toml", "levels/three.toml"]
+        ["levels/two.toml", "levels/three.toml", "levels/both.toml"]
             .map(String::from)
             .into(),
-        "the scene, and the one that instances it, but not the one that goes to it"
+        "the scene, and those that instance it, but not the one that only goes to it"
+    );
+}
+
+#[test]
+fn what_two_packs_scenes_share_goes_where_one_lists_it_and_both_wait_for_it() {
+    let mut pack = with_a_later_scene();
+    pack.scenes.insert(
+        "caves/one.toml".to_string(),
+        "[[nodes]]\nid = \"cave\"\ntexture = \"art/spare.png\"\n".to_string(),
+    );
+    let caves = PackConfig {
+        scenes: vec!["caves/*".into()],
+        ..levels()
+    };
+    let mut packs = one_pack(levels());
+    packs.insert("caves".into(), caves);
+    let why = split(&mut pack.clone(), &packs, "g")
+        .unwrap_err()
+        .to_string();
+    assert!(
+        why.contains("art/spare.png") && why.contains("`files`"),
+        "{why}"
+    );
+    if let Some(far) = packs.get_mut("far") {
+        far.files.push("art/spare.png".into());
+    }
+    let named = split(&mut pack, &packs, "g").unwrap();
+    let [far] = named.as_slice() else {
+        panic!("one pack, not {named:?}");
+    };
+    assert_eq!(
+        far.listed.scenes,
+        ["caves/one.toml", "levels/two.toml"]
+            .map(String::from)
+            .into()
     );
 }
 

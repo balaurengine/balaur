@@ -240,8 +240,7 @@ pub struct PacksState {
     slots: Slots,
     /// What a replay's recording has in and this run is still reading.
     owed: Vec<String>,
-    /// In a run from the sources, the names `project.toml` declares: every
-    /// file is there already.
+    /// The names `project.toml` declares, once one is asked about.
     declared: Option<BTreeSet<String>>,
 }
 
@@ -288,8 +287,6 @@ pub(crate) fn install(eng: &Engine, list: Option<NamedPacks>, open: Option<OpenF
             })
             .collect(),
         open,
-        // Not a run from the sources, whatever the pack lists.
-        declared: Some(BTreeSet::new()),
         ..PacksState::default()
     });
     note_absent(eng);
@@ -581,9 +578,10 @@ fn answered(name: &str) -> Value {
     ])
 }
 
-/// Whether this run is from the sources, where every file is there; an error
-/// for a name no pack has.
-fn from_sources(eng: &Engine, name: &str) -> Result<bool> {
+/// Whether the game has what `name` would hold and no pack to wait for: in a
+/// run from the sources, or an export whose target leaves the pack out. An
+/// error for a name the project does not declare.
+fn never_cut(eng: &Engine, name: &str) -> Result<bool> {
     let resource = eng.resource::<PacksState>();
     if resource.borrow().declared.is_none() {
         let declared = declared(eng);
@@ -634,7 +632,7 @@ fn declared(eng: &Engine) -> BTreeSet<String> {
 /// # Errors
 /// For a name no pack has.
 pub fn load(eng: &Engine, name: &str) -> Result<u64> {
-    let here = from_sources(eng, name)? || stage(eng, name) == Some(Stage::Here);
+    let here = never_cut(eng, name)? || stage(eng, name) == Some(Stage::Here);
     let token = eng.next_token();
     if here {
         crate::timers::wake_next_step(eng, token, answered(name));
@@ -656,16 +654,16 @@ pub fn load(eng: &Engine, name: &str) -> Result<u64> {
 /// # Errors
 /// For a name no pack has.
 pub fn loaded(eng: &Engine, name: &str) -> Result<bool> {
-    Ok(from_sources(eng, name)? || stage(eng, name) == Some(Stage::Here))
+    Ok(never_cut(eng, name)? || stage(eng, name) == Some(Stage::Here))
 }
 
 /// How many of a pack's bytes are in, and how many there are once that is
-/// known. A run from the sources has no pack to weigh: none of none.
+/// known. Where no pack was cut there is none to weigh: none of none.
 ///
 /// # Errors
 /// For a name no pack has.
 pub fn progress(eng: &Engine, name: &str) -> Result<(u64, Option<u64>)> {
-    if from_sources(eng, name)? {
+    if never_cut(eng, name)? {
         return Ok((0, Some(0)));
     }
     let state = eng.resource::<PacksState>();

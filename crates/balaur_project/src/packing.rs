@@ -491,18 +491,12 @@ fn references_with(pack: &Pack, mut out: BTreeSet<String>) -> BTreeSet<String> {
             }
         }
     }
-    if let Some(index) = pack
-        .scenes
-        .get(balaur_core::assets::INDEX_PATH)
-        .and_then(|text| balaur_core::asset_index::parse(text).ok())
-    {
-        let resolved: Vec<String> = out
-            .iter()
-            .filter_map(|reference| reference.strip_prefix("id://"))
-            .filter_map(|id| index.get(id).cloned())
-            .collect();
-        out.extend(resolved);
-    }
+    let index = id_index(pack);
+    let resolved: Vec<String> = out
+        .iter()
+        .filter_map(|reference| by_id(&index, reference).cloned())
+        .collect();
+    out.extend(resolved);
     for (key, bytes) in &pack.assets {
         if extension_of(key) == words::FNT
             && let Ok(text) = std::str::from_utf8(bytes)
@@ -654,6 +648,19 @@ fn extension_of(key: &str) -> String {
 
 /// Whether anything in `references` names `key`: the path itself, or a
 /// directory holding it. `#entry` was cut off when the reference was gathered.
+/// The pack's asset index, id to path; empty in a pack that has none.
+fn id_index(pack: &Pack) -> BTreeMap<String, String> {
+    pack.scenes
+        .get(balaur_core::assets::INDEX_PATH)
+        .and_then(|text| balaur_core::asset_index::parse(text).ok())
+        .unwrap_or_default()
+}
+
+/// The path an `id://` reference names.
+fn by_id<'i>(index: &'i BTreeMap<String, String>, reference: &str) -> Option<&'i String> {
+    index.get(reference.strip_prefix(balaur_core::assets::ID_PREFIX)?)
+}
+
 fn is_referenced(key: &str, references: &BTreeSet<String>) -> bool {
     references.contains(key)
         || key

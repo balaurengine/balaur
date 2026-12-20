@@ -33078,7 +33078,7 @@
           "value": "\"loaded\""
         }
       ],
-      "doc": "The export packs a project names under `[export.packs]`: the assets that come beside the game rather than inside its default pack. A run from the sources has every file, so each pack there is loaded.",
+      "doc": "The export packs a project names under `[export.packs]`: the assets that come beside the game rather than inside its default pack. A run from the sources, and a target that leaves a pack out, has none to wait for: there it is loaded.",
       "docs": {
         "load": "Ask for a pack whose `load` is `\"request\"`, or wait for one on its way: `let r = await task::wait(packs::load(\"words\"));`. `r[\"kind\"]` is `EVENT_LOADED` once its files can be read, on the next step for a pack already there, or `EVENT_ERROR` with the `error`; asking again tries again. A name the project does not declare is an error. A replay adds the pack on the tick the recording did.",
         "loaded": "Whether a pack's files can be read.",
