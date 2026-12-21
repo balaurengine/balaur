@@ -17,6 +17,8 @@ pub struct OutputSettings {
     pub buffer_frames: u32,
     /// The bit depth the mix is dithered to; 0 is off.
     pub dither_bits: u32,
+    /// Whether an iPhone's silent switch leaves the game heard.
+    pub play_when_silenced: bool,
 }
 
 impl OutputSettings {
@@ -48,6 +50,9 @@ impl OutputSettings {
             sample_rate_hz: whole(path::SAMPLE_RATE_HZ),
             buffer_frames: whole(path::BUFFER_FRAMES),
             dither_bits: whole(path::DITHER_BITS),
+            play_when_silenced: settings::get(eng, path::PLAY_WHEN_SILENCED)
+                .and_then(|value| value.as_bool())
+                .unwrap_or_default(),
         }
     }
 }
@@ -67,6 +72,7 @@ channels = { type = "int", default = 0, min = 0, max = 32, order = 2, applies = 
 sample_rate_hz = { type = "int", default = 0, min = 0, max = 384000, order = 3, applies = "restart", help = "Output sample rate. 0 takes the device's own." }
 buffer_frames = { type = "int", default = 0, min = 0, max = 65536, order = 4, applies = "restart", help = "Frames per output buffer. Fewer answers sooner and risks dropouts; 0 takes 50 ms of frames, rodio's default." }
 dither_bits = { type = "int", default = 0, min = 0, max = 32, order = 5, applies = "restart", help = "The bit depth the whole mix is dithered to before the device. 0 is off; a build without the `dither` feature leaves the mix alone." }
+play_when_silenced = { type = "bool", default = false, order = 6, applies = "restart", help = "Play on an iPhone or iPad whose silent mode is on, as a video does: for a game whose sound is its content, such as spoken words. Off, silent mode mutes the game. Other systems have no such switch." }
 "#,
         ),
     );

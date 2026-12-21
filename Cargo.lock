@@ -954,6 +954,7 @@ dependencies = [
  "balaur_script_bs",
  "getrandom 0.4.4",
  "libm",
+ "objc2-avf-audio",
  "rodio",
  "serde",
  "serde_json",

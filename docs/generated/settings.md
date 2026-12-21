@@ -91,6 +91,7 @@ question as an old one is a second way to say it.
 <tr><td><code>sample_rate_hz</code></td><td>int</td><td><code>0</code></td><td>on restart</td><td>Output sample rate. 0 takes the device&#x27;s own.</td></tr>
 <tr><td><code>buffer_frames</code></td><td>int</td><td><code>0</code></td><td>on restart</td><td>Frames per output buffer. Fewer answers sooner and risks dropouts; 0 takes 50 ms of frames, rodio&#x27;s default.</td></tr>
 <tr><td><code>dither_bits</code></td><td>int</td><td><code>0</code></td><td>on restart</td><td>The bit depth the whole mix is dithered to before the device. 0 is off; a build without the <code>dither</code> feature leaves the mix alone.</td></tr>
+<tr><td><code>play_when_silenced</code></td><td>bool</td><td><code>false</code></td><td>on restart</td><td>Play on an iPhone or iPad whose silent mode is on, as a video does: for a game whose sound is its content, such as spoken words. Off, silent mode mutes the game. Other systems have no such switch.</td></tr>
 </tbody>
 </table>
 

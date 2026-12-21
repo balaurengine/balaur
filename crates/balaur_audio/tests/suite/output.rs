@@ -31,7 +31,7 @@ fn an_empty_audio_table_asks_the_device_for_nothing() {
 #[test]
 fn the_audio_table_is_what_the_device_is_opened_with() {
     let (_dir, app) = app(
-        "[audio]\ndevice = \"Speakers\"\nchannels = 2\nsample_rate_hz = 48000\nbuffer_frames = 512\ndither_bits = 16\n",
+        "[audio]\ndevice = \"Speakers\"\nchannels = 2\nsample_rate_hz = 48000\nbuffer_frames = 512\ndither_bits = 16\nplay_when_silenced = true\n",
     );
     let output = OutputSettings::of(&app.engine);
     assert_eq!(
@@ -42,6 +42,7 @@ fn the_audio_table_is_what_the_device_is_opened_with() {
             sample_rate_hz: 48_000,
             buffer_frames: 512,
             dither_bits: 16,
+            play_when_silenced: true,
         }
     );
     assert!(!output.asks_for_nothing());
@@ -59,6 +60,14 @@ fn the_audio_table_is_what_the_device_is_opened_with() {
 fn dither_alone_opens_the_default_device() {
     let (_dir, app) = app("[audio]\ndither_bits = 16\n");
     assert!(OutputSettings::of(&app.engine).asks_for_nothing());
+}
+
+// Nor does silent mode: it is the app's audio session's, not the device's.
+#[test]
+fn playing_when_silenced_opens_the_default_device() {
+    let (_dir, app) = app("[audio]\nplay_when_silenced = true\n");
+    let output = OutputSettings::of(&app.engine);
+    assert!(output.play_when_silenced && output.asks_for_nothing());
 }
 
 #[test]

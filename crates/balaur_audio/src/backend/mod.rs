@@ -40,6 +40,10 @@ impl Device {
     pub(crate) fn open(output: &OutputSettings, routes: &[Route]) -> Result<Self> {
         #[cfg(windows)]
         keep_com_alive();
+        #[cfg(target_os = "ios")]
+        if output.play_when_silenced {
+            play_when_silenced();
+        }
         let sink = if output.asks_for_nothing() {
             DeviceSinkBuilder::open_default_sink()?
         } else {
@@ -204,6 +208,25 @@ fn keep_com_alive() {
             tracing::warn!("could not keep COM alive for audio: HRESULT {result:#x}");
         }
     });
+}
+
+/// Give the app's audio session the playback category, which silent mode does
+/// not mute. The session keeps it, so a device opened again after an
+/// interruption is heard too. Refused, the game stays muted by silent mode.
+#[cfg(target_os = "ios")]
+fn play_when_silenced() {
+    use objc2_avf_audio::{AVAudioSession, AVAudioSessionCategoryPlayback};
+
+    // SAFETY: a constant the framework exports, read once it is linked.
+    let Some(playback) = (unsafe { AVAudioSessionCategoryPlayback }) else {
+        tracing::warn!("this system has no playback audio category");
+        return;
+    };
+    // SAFETY: the shared session takes calls from any thread, and `playback`
+    // is one of the categories it knows.
+    if let Err(err) = unsafe { AVAudioSession::sharedInstance().setCategory_error(playback) } {
+        tracing::warn!("silent mode mutes the game: {err}");
+    }
 }
 
 /// How a sound sits on its player: its bus, gain, speed, whether it is held,

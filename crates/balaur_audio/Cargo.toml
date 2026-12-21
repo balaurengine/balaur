@@ -54,5 +54,9 @@ getrandom = { version = "0.4.4", features = ["wasm_js"] }
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.101", features = ["Win32_System_Com"] }
 
+# The audio session `[audio] play_when_silenced` sets; cpal links it already.
+[target.'cfg(target_os = "ios")'.dependencies]
+objc2-avf-audio = { version = "0.3.2", default-features = false, features = ["std", "AVAudioSession", "AVAudioSessionTypes"] }
+
 [lints]
 workspace = true

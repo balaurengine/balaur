@@ -53793,6 +53793,18 @@
     },
     {
       "host": false,
+      "path": "audio/play_when_silenced",
+      "scope": "project",
+      "spec": {
+        "applies": "restart",
+        "default": false,
+        "help": "Play on an iPhone or iPad whose silent mode is on, as a video does: for a game whose sound is its content, such as spoken words. Off, silent mode mutes the game. Other systems have no such switch.",
+        "order": 6,
+        "type": "bool"
+      }
+    },
+    {
+      "host": false,
       "path": "google/server_client_id",
       "scope": "project",
       "spec": {

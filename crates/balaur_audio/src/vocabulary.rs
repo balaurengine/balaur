@@ -46,6 +46,7 @@ pub(crate) mod settings {
     pub(crate) const CHANNELS: &str = "audio/channels";
     pub(crate) const DEVICE: &str = "audio/device";
     pub(crate) const DITHER_BITS: &str = "audio/dither_bits";
+    pub(crate) const PLAY_WHEN_SILENCED: &str = "audio/play_when_silenced";
     pub(crate) const SAMPLE_RATE_HZ: &str = "audio/sample_rate_hz";
 }
 
