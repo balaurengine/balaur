@@ -177,9 +177,17 @@ fn said(e: &libloading::Error) -> String {
 
 /// The native build of `wasm`, when a loaded one has it.
 pub(crate) fn find(wasm: &[u8]) -> Option<&'static Module> {
-    let hash = crate::module_hash(wasm);
+    named(&crate::module_hash(wasm))
+}
+
+/// The native build of `unit`, when a loaded one has it.
+pub(crate) fn find_unit(unit: &crate::Compiled) -> Option<&'static Module> {
+    named(unit.hash())
+}
+
+fn named(hash: &str) -> Option<&'static Module> {
     let loaded = LOADED.lock().ok()?;
-    loaded.0.iter().find(|(h, _)| *h == hash).map(|(_, m)| *m)
+    loaded.0.iter().find(|(h, _)| h == hash).map(|(_, m)| *m)
 }
 
 #[derive(Clone, Copy)]
@@ -347,7 +355,7 @@ pub(crate) fn instantiate(
 
 /// Whether a loaded build has the script's own unit and every unit it uses.
 pub(crate) fn has_units(setup: &Setup<'_>) -> bool {
-    find(setup.wasm).is_some() && setup.linked.iter().all(|(_, c)| find(&c.wasm).is_some())
+    find(setup.wasm).is_some() && setup.linked.iter().all(|(_, c)| find_unit(c).is_some())
 }
 
 /// A script built as units, run as native code: one instance its units
@@ -372,7 +380,7 @@ pub(crate) fn instantiate_linked(setup: Setup<'_>) -> Result<Box<dyn Wasm>, Stri
     let native = Native { ctx };
     make_unit(ctx, setup.key, root, unit, bases[0], 0)?;
     for (at, ((key, compiled), base)) in setup.linked.iter().zip(&bases[1..]).enumerate() {
-        let module = find(&compiled.wasm).ok_or_else(|| format!("{key}: no native build"))?;
+        let module = find_unit(compiled).ok_or_else(|| format!("{key}: no native build"))?;
         let unit = compiled
             .meta
             .unit
@@ -408,7 +416,7 @@ fn link_unit(
         return Ok(index);
     }
     let module =
-        find(&compiled.wasm).ok_or_else(|| format!("{key}: no native build of this unit"))?;
+        find_unit(compiled).ok_or_else(|| format!("{key}: no native build of this unit"))?;
     let unit = compiled
         .meta
         .unit

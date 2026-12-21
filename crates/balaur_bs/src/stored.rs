@@ -231,6 +231,7 @@ impl Compiled {
             meta: Arc::new(meta.indexed()),
             key,
             linked: vec![],
+            hash: std::sync::OnceLock::new(),
         })
     }
 }

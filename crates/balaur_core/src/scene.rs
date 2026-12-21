@@ -101,13 +101,28 @@ thread_local! {
     /// something.
     /// Outside the digest, and per thread, for the reasons [`SHAPE`] is.
     static APPEARANCE: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    /// Whether the layer reading [`APPEARANCE`] draws a node.
+    static DRAWS: std::cell::Cell<fn(Entity) -> bool> = const { std::cell::Cell::new(|_| true) };
 }
 
 /// What the tree's appearance is at now. The same number twice means no node
-/// was hidden, shown, re-tinted or overlaid in between.
+/// the reading layer draws ([`count_appearance_of`]) was hidden, shown,
+/// re-tinted or overlaid in between.
 #[must_use]
 pub fn appearance_revision() -> u64 {
     APPEARANCE.get()
+}
+
+/// Count in [`appearance_revision`] only the nodes `draws` answers for: a
+/// sprite fading every frame is not a reason to draw the UI again.
+pub fn count_appearance_of(draws: fn(Entity) -> bool) {
+    DRAWS.set(draws);
+}
+
+fn appearance_changed(entity: Entity) {
+    if DRAWS.get()(entity) {
+        APPEARANCE.set(APPEARANCE.get() + 1);
+    }
 }
 
 /// A parent's children by name, so a path segment is one lookup rather than

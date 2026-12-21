@@ -853,9 +853,7 @@ impl BsHost {
     // native only when a loaded build has every unit of `joining`.
     fn instance_runtime(&self, place: Place, joining: &[&Compiled]) -> Result<Runtime> {
         let root = self.project_unit()?;
-        let all_native = joining
-            .iter()
-            .all(|unit| crate::native::has_native(&unit.wasm));
+        let all_native = joining.iter().all(|unit| crate::native::has_native(unit));
         let limits = Limits {
             engine: self.engine_of(place),
             memory_bytes: Some(MEMORY_CAP),

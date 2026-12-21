@@ -3,6 +3,7 @@
 //! machine with none skips.
 
 use std::cell::RefCell;
+use std::fmt::Write as _;
 use std::rc::Rc;
 
 use balaur::{AppConfig, standard_app};
@@ -55,6 +56,49 @@ const SIDE: u32 = 320;
 
 fn shot() -> image::RgbaImage {
     shot_of(SCENE, None)
+}
+
+/// The window the frame `scene` is switched to, and the pipelines the run built
+/// after its first picture.
+fn shot_as_it_opens(scene: &str) -> (image::RgbaImage, u32) {
+    let dir = tempfile::tempdir().unwrap();
+    let write = |name: &str, text: &str| {
+        let path = dir.path().join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    };
+    write(
+        "project.toml",
+        "[application]\nname = \"view\"\nmain_scene = \"scenes/main.toml\"\n",
+    );
+    write(
+        "scenes/main.toml",
+        "[[nodes]]\nid = \"n_root\"\nname = \"Root\"\n",
+    );
+    write("scenes/view.toml", scene);
+    let mut config = AppConfig::dev(dir.path().to_string_lossy().as_ref());
+    config.watch = false;
+    let mut app = standard_app(config).unwrap();
+    app.load_project().unwrap();
+    let path = dir.path().join("view.png");
+    let mut frame = 0;
+    app.add_system(Stage::Update, {
+        let path = path.clone();
+        move |eng, _| {
+            frame += 1;
+            if frame == 5 {
+                balaur_core::scene_switch::request(eng, "scenes/view.toml");
+                balaur_render::request_screenshot(eng, path.clone());
+            }
+            if frame == 8 {
+                eng.request_quit();
+            }
+        }
+    });
+    let before = balaur_core::timings::later_pipelines();
+    balaur_render::kiss3d_backend::run_offscreen(app, "view", SIDE, SIDE).unwrap();
+    let built = balaur_core::timings::later_pipelines() - before;
+    (image::open(&path).unwrap().to_rgba8(), built)
 }
 
 /// The window at the sixth frame of `scene`; with `resized`, the view made taller at
@@ -157,6 +201,41 @@ fn a_view_resized_still_draws_the_frame_it_is_resized() {
         picture.enumerate_pixels().any(|(_, _, p)| red(*p)),
         "the view drew nothing the frame it was resized"
     );
+}
+
+#[test]
+fn a_scene_only_views_show_is_never_drawn_over_the_window() {
+    if !gpu_present() {
+        return;
+    }
+    // The scene is built after the frame's systems ran, its cameras among them.
+    let (picture, _) = shot_as_it_opens(SCENE);
+    let outside = picture
+        .enumerate_pixels()
+        .filter(|(x, y, p)| (*x >= 160 || *y >= 80) && red(**p))
+        .count();
+    assert_eq!(outside, 0, "the window drew the view's scene as it opened");
+}
+
+#[test]
+fn a_scene_of_many_polygons_compiles_what_one_does() {
+    if !gpu_present() {
+        return;
+    }
+    let polygons = |count: usize| {
+        let mut scene = SCENE.to_string();
+        for i in 0..count {
+            let _ = write!(
+                scene,
+                "\n[[nodes]]\nid = \"n_part{i}\"\nname = \"Part{i}\"\nparent = \"n_root\"\n\
+                 [nodes.polygon.mesh]\npositions = [[0, 0], [1, 0], [1, 1]]\n"
+            );
+        }
+        shot_as_it_opens(&scene).1
+    };
+    let (none, one, many) = (polygons(0), polygons(1), polygons(4));
+    assert!(one > none, "a polygon has a pipeline of its own");
+    assert_eq!(many, one, "each polygon compiled its own");
 }
 
 #[test]

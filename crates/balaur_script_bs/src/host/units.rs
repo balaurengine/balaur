@@ -163,13 +163,13 @@ impl BsHost {
         }
         let missing = std::iter::once((key, unit))
             .chain(linked.iter().map(|(k, u)| (k.as_str(), &**u)))
-            .find(|(_, u)| !crate::native::has_native(&u.wasm));
+            .find(|(_, u)| !crate::native::has_native(u));
         let Some((file, u)) = missing else {
             return true;
         };
         tracing::warn!(
             "{file}: the native build has no module {}; the project's scripts run on their engine",
-            balaur_bs::module_hash(&u.wasm)
+            u.hash()
         );
         self.inner.skip_native.set(true);
         if self.inner.project.borrow().is_none() {
@@ -194,7 +194,7 @@ impl BsHost {
         self.may_run_native(Place::Project)
             && self
                 .project_unit()
-                .is_ok_and(|root| crate::native::has_native(&root.wasm))
+                .is_ok_and(|root| crate::native::has_native(&root))
     }
 
     /// The unit the pack carries for the file at `key`, read over its project

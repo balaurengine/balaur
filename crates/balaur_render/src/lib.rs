@@ -187,6 +187,8 @@ mod frame_group;
 #[cfg(all(feature = "window", target_family = "wasm"))]
 mod hidden_tab;
 #[cfg(feature = "window")]
+mod kept_pipelines;
+#[cfg(feature = "window")]
 pub mod kiss3d_backend;
 #[cfg(feature = "window")]
 mod kiss3d_camera;

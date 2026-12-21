@@ -431,6 +431,17 @@ pub struct Compiled {
     /// A unit's: the units of every module it uses, by file key, which the
     /// runtime instantiates beside it on their first call.
     pub linked: Vec<(String, std::sync::Arc<Compiled>)>,
+    /// [`Compiled::hash`], once it is asked for.
+    pub(crate) hash: std::sync::OnceLock<String>,
+}
+
+impl Compiled {
+    /// [`module_hash`] of the build, read over its bytes once: a file joining
+    /// an instance asks for that of every unit it uses.
+    #[must_use]
+    pub fn hash(&self) -> &str {
+        self.hash.get_or_init(|| module_hash(&self.wasm))
+    }
 }
 
 /// One struct and its fields: held once however many units of a pack name

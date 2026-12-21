@@ -38,6 +38,7 @@ pub(crate) fn note_drawn(frame: u64) {
         builds.time,
     );
     timings::note_first_frame();
+    crate::kept_pipelines::keep();
 }
 
 /// Report the shaders built since the last frame. Before the first picture they are
@@ -52,4 +53,5 @@ pub(crate) fn report_shader_builds(app: &App, frame: u64) {
     }
     timings::record(&app.engine, "shader build", builds.time);
     timings::note_later_shaders(builds.modules, builds.pipelines, builds.time);
+    crate::kept_pipelines::keep();
 }

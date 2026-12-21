@@ -1524,6 +1524,14 @@ things are shared.
   `Stage::First`. What does not map is listed with why in
   `crates/balaur_steam/sdk/unmapped.md`, and leaves that list when the
   generator learns its shape, never by hand.
+- **Android's per-thread values share one key.** Android lends a process 128
+  `pthread` keys, the system's libraries and the graphics driver among those
+  who take them, and Rust takes one there for each `thread_local!` it reaches:
+  past the last the process aborts. `libmain.so` is linked with its four
+  `pthread` key calls wrapped (`balaur_android`'s `build.rs`), and every one
+  is a slot in a table behind a single key (`balaur_platform`'s
+  `thread_slots.rs`), a dependency's `thread_local!` included.
+  `package_runtime.sh` fails a library that is not linked so.
 - **Android's Java is a fixed dex, no Gradle.** The template carries one
   `classes.dex`, javac and d8 over every `crates/*/java` against the
   platform's `android.jar` (`package_runtime.sh`), with nothing from Maven. The

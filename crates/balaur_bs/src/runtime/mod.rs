@@ -69,11 +69,11 @@ pub fn load_native(path: &std::path::Path) -> Result<usize, String> {
     native_engine::load(path)
 }
 
-/// Whether a loaded native build has `wasm`.
+/// Whether a loaded native build has `unit`.
 #[cfg(native)]
 #[must_use]
-pub fn has_native(wasm: &[u8]) -> bool {
-    native_engine::find(wasm).is_some()
+pub fn has_native(unit: &crate::Compiled) -> bool {
+    native_engine::find_unit(unit).is_some()
 }
 
 /// A failure while running: a trap, with the script line when it is known.

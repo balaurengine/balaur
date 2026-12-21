@@ -263,6 +263,15 @@ pub(crate) fn widget_scrolled(entity: Entity) {
     SCROLLED.with(|s| s.borrow_mut().push(entity.to_bits().get()));
 }
 
+/// Whether the last pass held `entity` as a widget, hidden or shown; true
+/// before the first. One added since is written, which owes a pass by itself.
+pub(crate) fn holds(entity: Entity) -> bool {
+    ARENA.with(|held| {
+        let held = held.borrow();
+        held.stamp.is_none() || held.index_of.contains_key(&entity.to_bits().get())
+    })
+}
+
 /// Whether a widget was written since the last pass began, which owes one.
 pub(crate) fn has_dirty() -> bool {
     DIRTY.with(|d| !d.borrow().is_empty()) || LOOKED.with(|d| !d.borrow().is_empty())

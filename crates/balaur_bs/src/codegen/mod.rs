@@ -1030,6 +1030,7 @@ fn assemble(
         meta: std::sync::Arc::new(meta.indexed()),
         key: options.path.clone(),
         linked: vec![],
+        hash: std::sync::OnceLock::new(),
     })
 }
 

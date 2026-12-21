@@ -16,6 +16,8 @@
 //! first call boots. A later one is a second activity's, which `Game` closes.
 #![cfg(target_os = "android")]
 
+mod thread_slots;
+
 use std::ffi::CString;
 use std::rc::Rc;
 use std::sync::Arc;

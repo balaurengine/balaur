@@ -396,6 +396,7 @@ impl balaur_plugin::Plugin for UiPlugin {
         reg.insert_resource(UiState::default());
         reg.insert_resource(pictures::PictureTextures::default());
         reg.insert_resource(Pacing::default());
+        balaur_core::scene::count_appearance_of(widget::arena::holds);
         reg.insert_resource(WidgetLayerConfig::default());
         reg.insert_resource(UiFocus::default());
         reg.insert_resource(AccessTree::default());

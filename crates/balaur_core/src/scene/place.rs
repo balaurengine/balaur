@@ -8,7 +8,7 @@ use glamx::Vec4;
 use hecs::{Entity, World};
 
 use super::{
-    APPEARANCE, Appearance, Children, GlobalAppearance, GlobalTransform, Parent, Transform,
+    Appearance, Children, GlobalAppearance, GlobalTransform, Parent, Transform, appearance_changed,
 };
 use crate::engine::Engine;
 
@@ -264,7 +264,7 @@ fn place_one(
             || slot.tint != appearance.tint
             || slot.overlay != appearance.overlay
         {
-            APPEARANCE.set(APPEARANCE.get() + 1);
+            appearance_changed(entity);
         }
         *slot = appearance;
     }

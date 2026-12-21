@@ -18,6 +18,26 @@ variant=${VARIANT:-}
 
 step() { printf '\n\033[1m== %s ==\033[0m\n' "$1"; }
 
+# A library is linked to its own table of per-thread values, and fills no more
+# than half of it (ARCHITECTURE.md, "Android's per-thread values share one key").
+thread_locals_fit() { # thread_locals_fit <unstripped library> <nm>
+  local symbols held slots
+  symbols=$("$2" "$1")
+  slots=$(sed -nE 's/^pub const SLOTS: usize = ([0-9]+);$/\1/p' crates/balaur_platform/src/thread_slots.rs)
+  held=$(grep -c 'RUST_STD_INTERNAL_VAL' <<<"$symbols" || true)
+  [ -n "$slots" ] || { printf '::error::no SLOTS in balaur_platform/src/thread_slots.rs\n'; exit 1; }
+  [ "$held" -gt 0 ] || { printf '::error::no thread_local! found in %s\n' "$1"; exit 1; }
+  grep -q ' __wrap_pthread_key_create$' <<<"$symbols" || {
+    printf "::error::%s takes the system's thread keys: balaur_android/build.rs did not link its own\n" "$1"
+    exit 1
+  }
+  [ "$((held * 2))" -le "$slots" ] || {
+    printf '::error::%s thread_local!s in %s, over half of the %s SLOTS\n' "$held" "$1" "$slots"
+    exit 1
+  }
+  printf '%s thread_local!s, %s slots\n' "$held" "$slots"
+}
+
 case "$platform" in
 ios | ios-sim)
   # The simulator runs the host's own architecture, so its slice is a target
@@ -149,6 +169,11 @@ x86:i686-linux-android x86_64:x86_64-linux-android"
       ;;
     esac
 
+    # The host's nm reads its own ELF alone; the NDK's reads every ABI.
+    ndk_nm=$(compgen -G "${ANDROID_NDK_ROOT:-}/toolchains/llvm/prebuilt/*/bin/llvm-nm" | head -1 || true)
+    [ -n "$ndk_nm" ] || { printf '::error::no llvm-nm under ANDROID_NDK_ROOT\n'; exit 1; }
+    thread_locals_fit "$lib" "$ndk_nm"
+
     mkdir -p "$skeleton/lib/$abi"
     cp "$lib" "$skeleton/lib/$abi/libmain.so"
     # The host's strip reads its own ELF alone; the NDK's reads every ABI.
@@ -156,8 +181,6 @@ x86:i686-linux-android x86_64:x86_64-linux-android"
     [ -n "$ndk_strip" ] || { printf '::error::no llvm-strip under ANDROID_NDK_ROOT\n'; exit 1; }
     strip_template "$skeleton/lib/$abi/libmain.so" "$ndk_strip"
     if [ "$abi" = arm64-v8a ]; then
-      # The host's nm reads its own ELF alone; the NDK's reads every ABI.
-      ndk_nm=$(compgen -G "${ANDROID_NDK_ROOT:-}/toolchains/llvm/prebuilt/*/bin/llvm-nm" | head -1 || true)
       NM=$ndk_nm code_by_crate native_crates.py "$lib" "$name-$abi" "$dist"
     fi
   done

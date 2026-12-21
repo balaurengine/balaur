@@ -22,6 +22,7 @@ pub(super) async fn open_window(
         samples: present::samples_of(window_settings),
         accessible: true,
         graphics: present::graphics_of(window_settings),
+        pipelines_dir: Some(crate::kept_pipelines::dir(&app.engine)),
         ..CanvasSetup::default()
     };
     let phase = boot_cost::window_opening();
@@ -133,6 +134,28 @@ pub(super) async fn sleep_until_owed(running: &mut Running, window: &mut Window)
     };
     if repaint {
         owed(&running.app);
+    }
+}
+
+/// How long the loop waits between frames with no surface to draw into.
+#[cfg(not(any(target_family = "wasm", target_os = "ios")))]
+const OUT_OF_SIGHT: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// Wait [`OUT_OF_SIGHT`] from `last`, the start of the frame before, or until
+/// the app is back in front. No display paces a frame in the background, and
+/// what one queues wakes the next, so the loop would run flat out; one a
+/// second still hears what a server answers. UIKit stops the app itself.
+#[cfg(not(any(target_family = "wasm", target_os = "ios")))]
+#[allow(
+    clippy::disallowed_methods,
+    reason = "pacing the loop against a wall clock; nothing the tick reads"
+)]
+pub(super) fn wait_out_of_sight(running: &mut Running, window: &mut Window) {
+    while window.is_suspended()
+        && let Some(left) = OUT_OF_SIGHT.checked_sub(running.last.elapsed())
+        && !left.is_zero()
+    {
+        running.pump(window, Some(left));
     }
 }
 

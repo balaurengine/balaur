@@ -55,12 +55,12 @@ pub fn load_native(path: &std::path::Path) -> anyhow::Result<usize> {
     balaur_bs::runtime::load_native(path).map_err(|e| anyhow::anyhow!("{}: {e}", path.display()))
 }
 
-pub(crate) fn has_native(wasm: &[u8]) -> bool {
+pub(crate) fn has_native(unit: &balaur_bs::Compiled) -> bool {
     #[cfg(all(feature = "native", not(target_arch = "wasm32")))]
-    return balaur_bs::runtime::has_native(wasm);
+    return balaur_bs::runtime::has_native(unit);
     #[cfg(not(all(feature = "native", not(target_arch = "wasm32"))))]
     {
-        let _ = wasm;
+        let _ = unit;
         false
     }
 }

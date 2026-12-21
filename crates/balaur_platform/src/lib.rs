@@ -83,6 +83,8 @@ mod script_api;
 pub mod secrets;
 pub mod services;
 pub mod stand_ins;
+#[cfg(unix)]
+pub mod thread_slots;
 mod values;
 mod vocabulary;
 #[cfg(target_family = "wasm")]

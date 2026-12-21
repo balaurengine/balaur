@@ -717,6 +717,12 @@ def registration_documented(lines: list[str], idx: int) -> bool:
     return False
 
 
+# A per-thread cell of what was made on a GPU device.
+PER_THREAD_GPU = re.compile(
+    r"(?:pub(?:\([^)]*\))?\s+)?static\s+\w+\s*:\s*[\w:]*Cell<.*(?:\bwgpu::|\bMaterial[23]d\b|\w+Material\b|\bPipeline\w*"
+    r"|\bTexture\b|\bBindGroup|\bSceneNode[23]d\b|\bGpu\w+|\bShared\w*)")
+
+
 def check_file(path: Path, ctx: Context) -> list[Finding]:
     rel = path.relative_to(ROOT)
     crate = crate_of(path)
@@ -1001,6 +1007,12 @@ def check_file(path: Path, ctx: Context) -> list[Finding]:
             m = re.match(r"impl(?:<[^>]*>)?\s+(?:[A-Za-z0-9_:<>, ]+\s+for\s+)?([A-Za-z_][A-Za-z0-9_]*)", line)
             if m:
                 impl_name = m.group(1)
+            # The type may start on the line after the name.
+            if not is_comment and PER_THREAD_GPU.match(" ".join([line, *lines[i:i + 1]])):
+                findings.append(Finding(rel, i, "gpu-per-thread",
+                                        "what is made on a GPU device ends with it, and a thread's "
+                                        "cell outlives the last window; hold it with "
+                                        "`Context::shared`", "ERROR"))
             findings.extend(dimension_rules(rel, i, line, ctx))
             findings.extend(seam_rules(rel, i, line, lines, ctx, crate, impl_name))
             findings.extend(item_rules(rel, i, line))

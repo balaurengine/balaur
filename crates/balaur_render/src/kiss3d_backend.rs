@@ -570,6 +570,10 @@ pub async fn run_windowed_async(
         // A frame drawn inside the pump may have closed the window.
         if running.open {
             running.open = running.frame(&mut window).await;
+            #[cfg(not(any(target_family = "wasm", target_os = "ios")))]
+            if running.open {
+                pacing::wait_out_of_sight(&mut running, &mut window);
+            }
         }
     }
     Ok(())
@@ -606,14 +610,19 @@ impl Running {
         if !f.step(app, window, dt) {
             return false;
         }
-        f.views
-            .render(app, window, &mut f.scene_2d, &mut f.shadows)
-            .await;
+        // In the background nobody sees a view, and nothing presented holds
+        // the loop back until the GPU has drawn the ones before.
+        let in_sight = !window.is_suspended();
+        if in_sight {
+            f.views
+                .render(app, window, &mut f.scene_2d, &mut f.shadows)
+                .await;
+        }
         // The 2D pass is a full-screen load and store of the film whether or
         // not anything draws into it, and the renderer skips it for a scene
         // that is not there or that only views draw.
-        let draws_2d = !f.scene_2d.data().children().is_empty() && !views_only(app);
-        f.shadows_for_window(window, draws_2d).await;
+        let draws_2d = !f.scene_2d.data().children().is_empty() && !views_only(&app.engine);
+        f.shadows_for_window(window, draws_2d && in_sight).await;
         screenshot::keep_if_due(app, window, f.frame);
         let open = window
             .render_chains(
@@ -722,7 +731,7 @@ pub fn run_offscreen(mut app: App, title: &str, width: u32, height: u32) -> anyh
                 .await;
             // After the step, as the windowed loop draws: a capture of frame
             // N is then step N's shell rather than step N-1's.
-            let draws_2d = !f.scene_2d.data().children().is_empty() && !views_only(&app);
+            let draws_2d = !f.scene_2d.data().children().is_empty() && !views_only(&app.engine);
             f.shadows_for_window(&window, draws_2d).await;
             screenshot::keep_if_due(&app, &mut window, f.frame);
             let open = window
@@ -751,11 +760,14 @@ pub fn run_offscreen(mut app: App, title: &str, width: u32, height: u32) -> anyh
     Ok(())
 }
 
-/// Whether every 2D camera draws into a view widget.
-fn views_only(app: &App) -> bool {
-    app.engine
-        .try_resource::<crate::CameraConfig2d>()
-        .is_some_and(|config| config.borrow().views_only)
+/// Whether every 2D camera draws into a view widget, so the window draws no 2D
+/// of its own. Read off the scene as it is drawn: one opened since the frame's
+/// systems ran is drawn by this frame already.
+fn views_only(eng: &balaur_core::Engine) -> bool {
+    let world = eng.world();
+    let mut cameras = world.query::<&crate::Camera2d>();
+    let mut cameras = cameras.iter().peekable();
+    cameras.peek().is_some() && cameras.all(|cam| !cam.view.is_empty())
 }
 
 fn apply_clear_color(app: &App, window: &mut Window) {

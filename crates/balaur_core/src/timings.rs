@@ -190,6 +190,12 @@ pub fn draws_pictures() {
     DRAWS.set(true);
 }
 
+/// How many pipelines were built after the first picture so far.
+#[must_use]
+pub fn later_pipelines() -> u32 {
+    LATER_SHADERS.get().1
+}
+
 /// Add shaders built after the first picture to the boot table's last row. Each
 /// one was a stall on the frame that asked for it.
 pub fn note_later_shaders(modules: u32, pipelines: u32, time: Duration) {

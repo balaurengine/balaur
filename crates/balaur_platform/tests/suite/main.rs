@@ -11,4 +11,6 @@ mod purchases;
 mod replay;
 mod script_api;
 mod secrets;
+#[cfg(unix)]
+mod thread_slots;
 mod web_sign_in;

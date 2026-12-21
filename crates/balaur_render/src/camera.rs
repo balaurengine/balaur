@@ -146,14 +146,6 @@ pub(crate) fn drive_camera_system(eng: &Engine, _dt: f32) {
                 view.1 = Some((global.position, global.rotation * glamx::Vec3::X));
             }
         }
-        // Every 2D camera draws into a view: the window draws no 2D of its own.
-        let mut any = false;
-        let mut all_views = true;
-        for cam in &mut world.query::<&Camera2d>() {
-            any = true;
-            all_views &= !cam.view.is_empty();
-        }
-        eng.resource::<CameraConfig2d>().borrow_mut().views_only = any && all_views;
         (spatial, flat, post, winners, view.0.or(view.1))
     };
     if let Some((position, right)) = view {

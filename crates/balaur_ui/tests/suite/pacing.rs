@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use balaur_ui::NextFrame;
 
-use crate::pass::run_with;
+use crate::pass::{LAZY, Script, run, run_with};
 
 fn sleeps_at_most(next: &NextFrame, most: Duration) -> bool {
     matches!(next, NextFrame::Sleep(Some(left)) if *left <= most && *left > most.saturating_sub(Duration::from_secs(5)))
@@ -49,6 +49,45 @@ fn a_widget_written_owes_the_sleeping_loop_a_frame() {
         NextFrame::Sleep(None),
         "a written widget kept the loop awake ({passes} passes)"
     );
+}
+
+// The UI is drawn again for a widget the tree fades or hides, and not for a
+// sprite's fade, which a wind of streaks does every frame.
+#[test]
+fn a_fade_owes_a_pass_only_where_a_widget_draws() {
+    let (_dir, mut app, ctx, _) = run(&Script {
+        manifest: LAZY,
+        ..Script::default()
+    });
+    balaur_ui::honour_lazy(&app.engine);
+    let root = app.engine.root();
+    let (plain, holder) = {
+        let mut world = app.engine.world_mut();
+        let plain = balaur::scene::spawn_node(&mut world, "Streak", root);
+        let holder = balaur::scene::spawn_node(&mut world, "Holder", root);
+        (plain, holder)
+    };
+    let label = balaur::scene::spawn_node(&mut app.engine.world_mut(), "Label", holder);
+    let params = toml::toml! { kind = "label" text = "saved" };
+    balaur::components::add(&app.engine, label, "widget", Some(&params.into())).unwrap();
+    let step = |app: &mut balaur::App| {
+        app.advance(0.02);
+        let wanted = balaur_ui::wants_pass(&app.engine, &ctx, false);
+        if wanted {
+            crate::pass::feed(app, &ctx, Vec::new());
+        }
+        wanted
+    };
+    let settled = (0..20).any(|_| !step(&mut app));
+    assert!(settled, "the new widget's passes end");
+    // More than once: a log line another test writes meanwhile owes a pass too.
+    let quiet = (0..20).any(|turn| {
+        balaur::scene::set_visible(&app.engine, plain, turn % 2 == 1);
+        !step(&mut app)
+    });
+    assert!(quiet, "a node with no widget");
+    balaur::scene::set_visible(&app.engine, holder, false);
+    assert!(step(&mut app), "a node over a widget");
 }
 
 #[test]

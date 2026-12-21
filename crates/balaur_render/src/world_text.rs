@@ -345,11 +345,10 @@ mod backend {
     /// The 2D mask material, as kiss3d takes one on a node.
     type Shared2d = Rc<RefCell<Box<dyn kiss3d::resource::Material2d + 'static>>>;
 
-    thread_local! {
-        /// One mask material per cutoff: the value is baked into its uniform.
-        static MASKS: RefCell<std::collections::HashMap<u32, Shared2d>> =
-            RefCell::new(std::collections::HashMap::new());
-    }
+    /// One mask material per cutoff, the value being baked into its uniform; on
+    /// the GPU context they were made on.
+    #[derive(Default)]
+    struct Masks(RefCell<std::collections::HashMap<u32, Shared2d>>);
 
     /// Draw a 3D text node as a mask at `cutoff`, or blended at zero: kiss3d's
     /// own material reads the mode.
@@ -373,29 +372,28 @@ mod backend {
     }
 
     fn mask_material(cutoff: f32) -> Option<Shared2d> {
-        MASKS.with(|masks| {
-            if let Some(found) = masks.borrow().get(&cutoff.to_bits()) {
-                return Some(Rc::clone(found));
-            }
-            let material = crate::material::Material3d {
-                shader: "text_mask.wesl".into(),
-                features: Vec::new(),
-                params: vec![(CUTOFF_PARAM.into(), crate::material::Param::Float(cutoff))],
-                surface: crate::material::Surface::default(),
-                builtin: None,
-            };
-            let compiled =
-                crate::material::compile(&material, crate::shaders::TEXT_MASK, &[], false)
-                    .inspect_err(|why| tracing::error!("the text mask shader: {why:#}"))
-                    .ok()?;
-            let shared: Shared2d = Rc::new(RefCell::new(Box::new(
-                crate::shader_material::ShaderMaterial::new(&compiled, None, false, Vec::new()),
-            )));
-            masks
-                .borrow_mut()
-                .insert(cutoff.to_bits(), Rc::clone(&shared));
-            Some(shared)
-        })
+        let masks = kiss3d::context::Context::shared(Masks::default);
+        if let Some(found) = masks.0.borrow().get(&cutoff.to_bits()) {
+            return Some(Rc::clone(found));
+        }
+        let material = crate::material::Material3d {
+            shader: "text_mask.wesl".into(),
+            features: Vec::new(),
+            params: vec![(CUTOFF_PARAM.into(), crate::material::Param::Float(cutoff))],
+            surface: crate::material::Surface::default(),
+            builtin: None,
+        };
+        let compiled = crate::material::compile(&material, crate::shaders::TEXT_MASK, &[], false)
+            .inspect_err(|why| tracing::error!("the text mask shader: {why:#}"))
+            .ok()?;
+        let shared: Shared2d = Rc::new(RefCell::new(Box::new(
+            crate::shader_material::ShaderMaterial::new(&compiled, None, false, Vec::new()),
+        )));
+        masks
+            .0
+            .borrow_mut()
+            .insert(cutoff.to_bits(), Rc::clone(&shared));
+        Some(shared)
     }
 
     /// The atlas's name carries its side: a texture manager hands back what

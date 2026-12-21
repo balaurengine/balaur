@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The house lints' file-writing and ordering rules held to fixtures: each line a rule
+"""The house lints' file-writing, ordering and GPU cache rules held to fixtures: each line a rule
 must flag says so, `// caught: <rule>`, and every other line must pass.
 
 A fixture is the rule's memory of the spellings it was widened for; a
@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import house_lints as lints  # noqa: E402
 
 RULES = ("in-place-write", "hand-made-partial", "nondeterministic-iteration",
-         "storage-order")
+         "storage-order", "gpu-per-thread")
 
 FIXTURE = r'''
 use std::fs::{read, write as put};
@@ -57,6 +57,13 @@ fn keep(path: &std::path::Path, other: &std::path::Path) -> std::io::Result<()> 
     balaur_core::whole::write(path, b"x")?;
     balaur_core::whole::Batch::new().write(path, b"x")?;
     Ok(())
+}
+
+thread_local! {
+    static PIPELINE: RefCell<Option<wgpu::RenderPipeline>> = const { RefCell::new(None) }; // caught: gpu-per-thread
+    static MASKS: RefCell<HashMap<u32, Shared2d>> = RefCell::default(); // caught: gpu-per-thread
+    static DRAWN: OnceCell<Rc<ShaderMaterial>> = const { OnceCell::new() }; // caught: gpu-per-thread
+    static BUILT: Cell<u32> = const { Cell::new(0) };
 }
 
 struct Tally {

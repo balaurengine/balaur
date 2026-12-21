@@ -232,12 +232,48 @@ impl GpuData for SkinnedGpuData {
     }
 }
 
-struct SkinnedMaterial {
+/// What every polygon draws through, one for them all: a phone takes a tenth
+/// of a second to compile a pipeline, and a rig has a polygon for each part.
+struct Shared {
     pipeline: Pipelines2d,
-    frame_bind_group: wgpu::BindGroup,
-    frame_uniform: wgpu::Buffer,
+    frame_layout: wgpu::BindGroupLayout,
     object_layout: wgpu::BindGroupLayout,
     texture_layout: wgpu::BindGroupLayout,
+}
+
+impl Shared {
+    /// Made with the first polygon and kept as long as the GPU context: the next
+    /// scene with a polygon compiles nothing.
+    fn get() -> Rc<Self> {
+        Context::shared(Self::new)
+    }
+
+    fn new() -> Self {
+        let ctxt = Context::get();
+        let (frame_layout, object_layout, texture_layout) = bind_group_layouts(&ctxt);
+        let pipeline_layout = ctxt.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("polygon_pipeline_layout"),
+            bind_group_layouts: &[
+                Some(&frame_layout),
+                Some(&object_layout),
+                Some(&texture_layout),
+            ],
+            immediate_size: 0,
+        });
+        let shader = ctxt.create_shader_module(Some("polygon_shader"), &linked_shader());
+        Self {
+            pipeline: build_pipeline(pipeline_layout, shader),
+            frame_layout,
+            object_layout,
+            texture_layout,
+        }
+    }
+}
+
+struct SkinnedMaterial {
+    shared: Rc<Shared>,
+    frame_bind_group: wgpu::BindGroup,
+    frame_uniform: wgpu::Buffer,
     buffers: Buffers,
     palette: Rc<RefCell<Vec<Mat3>>>,
     deform: Rc<RefCell<Deformed>>,
@@ -380,18 +416,7 @@ impl SkinnedMaterial {
         deform: Rc<RefCell<Deformed>>,
     ) -> Self {
         let ctxt = Context::get();
-        let (frame_layout, object_layout, texture_layout) = bind_group_layouts(&ctxt);
-        let pipeline_layout = ctxt.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("polygon_pipeline_layout"),
-            bind_group_layouts: &[
-                Some(&frame_layout),
-                Some(&object_layout),
-                Some(&texture_layout),
-            ],
-            immediate_size: 0,
-        });
-        let shader = ctxt.create_shader_module(Some("polygon_shader"), &linked_shader());
-        let pipeline = build_pipeline(pipeline_layout, shader);
+        let shared = Shared::get();
         let frame_uniform = ctxt.create_buffer(&wgpu::BufferDescriptor {
             label: Some("polygon_frame_uniform"),
             size: std::mem::size_of::<FrameUniforms>() as u64,
@@ -400,18 +425,16 @@ impl SkinnedMaterial {
         });
         let frame_bind_group = ctxt.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("polygon_frame_bind_group"),
-            layout: &frame_layout,
+            layout: &shared.frame_layout,
             entries: &[wgpu::BindGroupEntry {
                 binding: 0,
                 resource: frame_uniform.as_entire_binding(),
             }],
         });
         Self {
-            pipeline,
+            shared,
             frame_bind_group,
             frame_uniform,
-            object_layout,
-            texture_layout,
             buffers,
             palette,
             deform,
@@ -503,7 +526,7 @@ impl Material2d for SkinnedMaterial {
         if gpu_data.object_bind_group.is_none() {
             gpu_data.object_bind_group = Some(ctxt.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("polygon_object_bind_group"),
-                layout: &self.object_layout,
+                layout: &self.shared.object_layout,
                 entries: &[wgpu::BindGroupEntry {
                     binding: 0,
                     resource: self.buffers.object_uniform.as_entire_binding(),
@@ -516,7 +539,7 @@ impl Material2d for SkinnedMaterial {
             gpu_data.texture_bind_group =
                 Some(ctxt.create_bind_group(&wgpu::BindGroupDescriptor {
                     label: Some("polygon_texture_bind_group"),
-                    layout: &self.texture_layout,
+                    layout: &self.shared.texture_layout,
                     entries: &[
                         wgpu::BindGroupEntry {
                             binding: 0,
@@ -566,7 +589,7 @@ impl Material2d for SkinnedMaterial {
             return;
         };
         let count = u32::try_from(instances.len()).unwrap_or(u32::MAX);
-        let pipeline = self.pipeline.get(
+        let pipeline = self.shared.pipeline.get(
             data.blend(),
             data.backface_culling_enabled(),
             context.sample_count,
