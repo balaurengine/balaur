@@ -527,37 +527,50 @@ fn a_fit_bar_gives_way_beside_the_window_s_buttons_before_it_drops_below_them() 
 
 // A name its last step cuts counts as what is left of it: the bar stays
 // beside the window's buttons with the name cut, not below them.
+/// A bar beside the window's buttons 20 short of what its boxes and `name`,
+/// put in it by `hold`, need at the last step: the name is cut, the bar stays.
+fn cuts_its_name_beside_the_buttons(hold: fn(&App, Entity) -> Entity) {
+    let cut = format!("{BOXES}[roles.name]\n[roles.name.wf_two]\ntruncate = true\n");
+    let laid = |wide: f64| {
+        let (dir, app) = app_with(&cut);
+        let (bar, _) = title_bar_row(&app, wide);
+        let name = add_child_widget(
+            &app,
+            hold(&app, bar),
+            "name",
+            &toml::toml! { kind = "label" text = "At the restaurant" role = "name" }.into(),
+        );
+        under_title_bar(&app);
+        settled(&app, &egui::Context::default());
+        let at = (rect(bar), rect(name));
+        drop(dir);
+        at
+    };
+    let whole = laid(400.0).1.width();
+    let (bar, name) = laid(f64::from(92.0 + 90.0 + whole - 20.0));
+    assert!(
+        name.min.y < 52.0,
+        "the bar went below the buttons: {name:?}"
+    );
+    assert!(name.width() < whole - 10.0, "the name is not cut: {name:?}");
+    assert!(close(bar.height(), 52.0), "{bar:?}");
+}
+
 #[test]
 fn a_fit_bar_cuts_its_name_before_it_drops_below_the_window_s_buttons() {
-    let cut = format!("{BOXES}[roles.name]\n[roles.name.wf_two]\ntruncate = true\n");
-    let (_dir, app) = app_with(&cut);
-    let (bar, _) = title_bar_row(&app, 400.0);
-    let name = add_child_widget(
-        &app,
-        bar,
-        "name",
-        &toml::toml! { kind = "label" text = "At the restaurant" role = "name" }.into(),
-    );
-    under_title_bar(&app);
-    let ctx = egui::Context::default();
-    settled(&app, &ctx);
-    let whole = rect(name).width();
-    // The boxes at their last step, the name whole: no room beside for it.
-    let (_dir, app) = app_with(&cut);
-    let (bar, _) = title_bar_row(&app, f64::from(92.0 + 90.0 + whole - 20.0));
-    let name = add_child_widget(
-        &app,
-        bar,
-        "name",
-        &toml::toml! { kind = "label" text = "At the restaurant" role = "name" }.into(),
-    );
-    under_title_bar(&app);
-    let ctx = egui::Context::default();
-    settled(&app, &ctx);
-    let at = rect(name);
-    assert!(at.min.y < 52.0, "the bar went below the buttons: {at:?}");
-    assert!(at.width() < whole - 10.0, "the name is not cut: {at:?}");
-    assert!(close(rect(bar).height(), 52.0), "{:?}", rect(bar));
+    cuts_its_name_beside_the_buttons(|_, bar| bar);
+}
+
+#[test]
+fn a_fit_bar_cuts_a_name_in_a_row_it_holds() {
+    cuts_its_name_beside_the_buttons(|app, bar| {
+        add_child_widget(
+            app,
+            bar,
+            "held",
+            &toml::toml! { kind = "row" shrink = 1 }.into(),
+        )
+    });
 }
 
 #[test]
