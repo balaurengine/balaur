@@ -525,6 +525,41 @@ fn a_fit_bar_gives_way_beside_the_window_s_buttons_before_it_drops_below_them() 
     assert!(close(rect(bar).height(), 104.0), "{:?}", rect(bar));
 }
 
+// A name its last step cuts counts as what is left of it: the bar stays
+// beside the window's buttons with the name cut, not below them.
+#[test]
+fn a_fit_bar_cuts_its_name_before_it_drops_below_the_window_s_buttons() {
+    let cut = format!("{BOXES}[roles.name]\n[roles.name.wf_two]\ntruncate = true\n");
+    let (_dir, app) = app_with(&cut);
+    let (bar, _) = title_bar_row(&app, 400.0);
+    let name = add_child_widget(
+        &app,
+        bar,
+        "name",
+        &toml::toml! { kind = "label" text = "At the restaurant" role = "name" }.into(),
+    );
+    under_title_bar(&app);
+    let ctx = egui::Context::default();
+    settled(&app, &ctx);
+    let whole = rect(name).width();
+    // The boxes at their last step, the name whole: no room beside for it.
+    let (_dir, app) = app_with(&cut);
+    let (bar, _) = title_bar_row(&app, f64::from(92.0 + 90.0 + whole - 20.0));
+    let name = add_child_widget(
+        &app,
+        bar,
+        "name",
+        &toml::toml! { kind = "label" text = "At the restaurant" role = "name" }.into(),
+    );
+    under_title_bar(&app);
+    let ctx = egui::Context::default();
+    settled(&app, &ctx);
+    let at = rect(name);
+    assert!(at.min.y < 52.0, "the bar went below the buttons: {at:?}");
+    assert!(at.width() < whole - 10.0, "the name is not cut: {at:?}");
+    assert!(close(rect(bar).height(), 52.0), "{:?}", rect(bar));
+}
+
 #[test]
 fn a_window_put_in_a_class_word_passes_it_to_what_it_holds() {
     let (_dir, app) =

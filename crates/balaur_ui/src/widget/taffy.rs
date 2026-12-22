@@ -1048,6 +1048,7 @@ fn settle_fits(
             measure,
         );
         let words = crate::widget::class_words::words_of(list);
+        crate::widget::class_words::note_cut(bits, measure.cuttable(*index, theme));
         moved |= crate::widget::class_words::settle(bits, &words, room, need);
     }
     moved

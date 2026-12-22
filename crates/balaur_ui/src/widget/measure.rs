@@ -897,6 +897,27 @@ impl<'a> Measure<'a> {
         }
     }
 
+    /// How much narrower the row at `index` can get by cutting the captions
+    /// it holds that `truncate`, each left some three letters and its
+    /// ellipsis: twice its line's height.
+    pub(crate) fn cuttable(&mut self, index: usize, theme: &Rc<WidgetTheme>) -> f32 {
+        let arena = self.arena;
+        if arena[index].widget.kind != w::ROW {
+            return 0.0;
+        }
+        let mut total = 0.0;
+        for &child in &arena[index].children {
+            let widget = &arena[child].widget;
+            let at = self.theme_at(child, theme);
+            let look = crate::widget::arena::look_of(arena, child, &at);
+            if widget.visible && crate::widget::text::cuts(widget, &look.style) {
+                let caption = self.text(child, widget, &at);
+                total += (caption.x - 2.0 * caption.y).max(0.0);
+            }
+        }
+        total
+    }
+
     fn text(&self, index: usize, widget: &Widget, theme: &Rc<WidgetTheme>) -> egui::Vec2 {
         let look = crate::widget::arena::look_of(self.arena, index, theme);
         let caption = crate::widget::text::shown_caption(self.eng, widget, &look.style);

@@ -193,12 +193,14 @@ fn unknown(text: &str) {
 /// box a hair short of what it was measured for.
 const SLACK: f32 = 0.5;
 
-/// One fit container's step: how many of its words are in force, and what
-/// each step needed where it was measured.
+/// One fit container's step: how many of its words are in force, what each
+/// step needed where it was measured, and how much of the last step's need
+/// is captions it can cut.
 struct Fit {
     list: Vec<&'static str>,
     step: usize,
     needs: Vec<Option<f32>>,
+    cut: f32,
 }
 
 thread_local! {
@@ -260,12 +262,14 @@ pub(crate) fn settle(bits: u64, list: &[&'static str], room: f32, need: f32) -> 
             list: list.to_vec(),
             step: 0,
             needs: vec![None; list.len() + 1],
+            cut: 0.0,
         });
         if fit.list != list {
             *fit = Fit {
                 list: list.to_vec(),
                 step: 0,
                 needs: vec![None; list.len() + 1],
+                cut: 0.0,
             };
         }
         let before = fit.step;
@@ -303,19 +307,33 @@ pub(crate) fn settle(bits: u64, list: &[&'static str], room: f32, need: f32) -> 
     })
 }
 
+/// Note that the captions of the container at `bits` can be cut by `cut`:
+/// kept only at its last step, the one a caption gives way in.
+pub(crate) fn note_cut(bits: u64, cut: f32) {
+    FITS.with(|fits| {
+        if let Some(fit) = fits.borrow_mut().get_mut(&bits)
+            && fit.step == fit.list.len()
+        {
+            fit.cut = cut;
+        }
+    });
+}
+
 /// How much narrower the fit container at `bits` can get than it is at the
 /// step in force: what that step needs less the least a later step was
-/// measured at. `None` while a later step has not been measured, or the
-/// container has settled none: it may give up all it holds.
+/// measured at, the last step's with its captions cut. `None` while a later
+/// step has not been measured, or the container has settled none: it may
+/// give up all it holds.
 pub(crate) fn gives(bits: u64) -> Option<f32> {
     FITS.with(|fits| {
         let fits = fits.borrow();
         let fit = fits.get(&bits)?;
         let now = fit.needs[fit.step]?;
-        fit.needs[fit.step + 1..]
+        let least = fit.needs[fit.step + 1..]
             .iter()
-            .try_fold(now, |least, need| need.map(|n| least.min(n)))
-            .map(|least| now - least)
+            .try_fold(now, |least, need| need.map(|n| least.min(n)))?;
+        let cut = fit.needs[fit.list.len()].map_or(least, |last| last - fit.cut);
+        Some(now - least.min(cut))
     })
 }
 
@@ -389,9 +407,13 @@ mod tests {
         assert!(settle(bits, &list, 200.0, 250.0));
         assert!(!settle(bits, &list, 200.0, 180.0), "the last fits");
         assert_eq!(gives(bits), Some(0.0), "the last step gives nothing");
-        // Wider: back to none, which can give way to the last step's 180.
+        note_cut(bits, 50.0);
+        assert_eq!(gives(bits), Some(50.0), "but what its captions cut");
+        // Wider: back to none, which can give way to the last step's 180
+        // and what is cut there; a cut at no step of its own is none.
         assert!(settle(bits, &list, 320.0, 180.0));
-        assert_eq!(gives(bits), Some(120.0));
+        note_cut(bits, 90.0);
+        assert_eq!(gives(bits), Some(170.0));
         forget(bits);
     }
 

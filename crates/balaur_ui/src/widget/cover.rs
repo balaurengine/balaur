@@ -111,14 +111,15 @@ impl Cover {
     /// screen's left, top, right and bottom, on the `edges` its
     /// `safe_padding` names: only what reaches the box where it stands.
     /// `spare` says how much wider than its content the box is without safe
-    /// padding, a `fit` container in it counted at its last step, asked only
-    /// under a title bar, `held` is the padding it has now and `own` the
-    /// padding its look gives it. Under a title bar a box as tall as the bar
-    /// keeps its content beside the window's buttons where it has that much
-    /// to spare, and below the bar where it does not. The buttons' reach
-    /// holds their margin already, so beside them the box's own padding is
-    /// counted in it rather than added after it, as CSS's
-    /// `max(padding, inset)`; what a notch or a bar covers is added to.
+    /// padding, a `fit` container in it counted at its last step with its
+    /// captions cut, asked only under a title bar, `held` is the padding it
+    /// has now and `own` the padding its look gives it. Under a title bar a
+    /// box as tall as the bar keeps its content beside the window's buttons
+    /// where it has that much to spare, and below the bar where it does
+    /// not. The buttons' reach holds their margin already, so beside them
+    /// the box's own padding is counted in it rather than added after it,
+    /// as CSS's `max(padding, inset)`; what a notch or a bar covers is
+    /// added to.
     pub(crate) fn padding(
         &self,
         rect: Rect,
