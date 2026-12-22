@@ -92,7 +92,9 @@ mod imp {
         if !mask.contains(NSWindowStyleMask::FullSizeContentView) || fullscreen {
             return [0.0; 3];
         }
-        let size = window.frame().size;
+        // Measured in the title bar's own view: a frame drawn inside a live
+        // resize runs before AppKit moves the bar to the window's new top.
+        let mut width = 0.0;
         let mut left = f64::INFINITY;
         let mut right = f64::NEG_INFINITY;
         let mut middle = 0.0;
@@ -108,10 +110,21 @@ mod imp {
             if button.isHidden() {
                 continue;
             }
-            let rect = button.convertRect_toView(button.bounds(), None);
+            // SAFETY: the bar is retained for as long as it is read here.
+            let Some(bar) = (unsafe { button.superview() }) else {
+                continue;
+            };
+            let rect = button.convertRect_toView(button.bounds(), Some(&bar));
+            let size = bar.bounds().size;
+            let centre = rect.origin.y + rect.size.height / 2.0;
+            width = size.width;
             left = left.min(rect.origin.x);
             right = right.max(rect.origin.x + rect.size.width);
-            middle += rect.origin.y + rect.size.height / 2.0;
+            middle += if bar.isFlipped() {
+                centre
+            } else {
+                size.height - centre
+            };
             count += 1.0;
         }
         if count == 0.0 {
@@ -119,12 +132,12 @@ mod imp {
         }
         // The bar is the band the buttons sit centred in. The unified
         // toolbar's own layout inset runs past it on macOS 27.
-        let height = 2.0 * (size.height - middle / count);
+        let height = 2.0 * middle / count;
         // The buttons' margin from their edge, kept again on their far side.
-        let (from_left, from_right) = if left <= size.width - right {
+        let (from_left, from_right) = if left <= width - right {
             (right + left, 0.0)
         } else {
-            (0.0, 2.0 * size.width - left - right)
+            (0.0, 2.0 * width - left - right)
         };
         let scale = window.backingScaleFactor();
         [height, from_left, from_right].map(|points| (points * scale) as f32)
