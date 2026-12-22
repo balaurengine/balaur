@@ -15,6 +15,7 @@ use crate::config::{ExportConfig, secret_or};
 use crate::sign::{run, tool};
 use crate::vocabulary::words;
 
+mod app_links;
 mod features;
 mod firebase;
 mod notification;
@@ -105,6 +106,10 @@ pub(crate) struct AndroidConfig {
     /// scheme a `platform.web_sign_in` page ends on, which its Custom Tab
     /// answers with.
     pub schemes: Vec<String>,
+    /// The site's pages that open the game, each a web address: that page
+    /// and every one under it, `*` any one segment. Android asks the site's
+    /// `assetlinks.json` whether the game speaks for it.
+    pub app_links: Vec<String>,
     /// The Google services the game uses, each keeping its libraries from
     /// the template's `play/`. None named: no Google library ships.
     pub capabilities: Vec<play::Capability>,
@@ -155,6 +160,7 @@ impl Default for AndroidConfig {
             bundletool: String::new(),
             permissions: vec![permissions::INTERNET.to_string()],
             schemes: Vec::new(),
+            app_links: Vec::new(),
             capabilities: Vec::new(),
             games_project_id: String::new(),
             google_services: String::new(),
@@ -293,6 +299,7 @@ impl AndroidConfig {
         xml = shims::name_files(&xml, id)?;
         xml = permissions::declare(&xml, &self.permissions)?;
         xml = schemes::declare(&xml, &self.schemes)?;
+        xml = app_links::declare(&xml, &self.app_links)?;
         xml = features::declare(&xml, &self.features, self.orientation)?;
         Ok(match self.orientation {
             balaur::project::Orientation::Any => xml,

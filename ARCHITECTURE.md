@@ -1678,8 +1678,13 @@ things are shared.
   link's `continueUserActivity`. The iOS launch URL also comes from the
   window layer's launch options, handed over on the first frame, and the two
   are told apart so it is heard once. On Android a link on one of
-  `[android] schemes` lands on `Redirect` and arrives the same way, the
-  launch link too, unless it ends an open `platform.web_sign_in` page.
+  `[android] schemes`, or on a page `[android] app_links` names, lands on
+  `Redirect` and arrives the same way, the launch link too, unless it ends an
+  open `platform.web_sign_in` page. `app_links` writes a filter a host with
+  `autoVerify`, which Android checks against the site's `assetlinks.json`; the
+  pages stand in the manifest, where Apple reads them off the site.
+  `engine.open_url` gives its intent a browser's selector on Android, so a
+  page the game opens never comes back to it as a link.
 - **A test answers from a file.** `BALAUR_STAND_INS` names a JSON object of
   `"<module>.<call>"` to the answer its waiter receives (`null`: never
   answers); such a call never reaches its backend, and its answer crosses the

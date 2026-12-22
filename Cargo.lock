@@ -1353,6 +1353,8 @@ dependencies = [
  "balaur_cfg",
  "balaur_core",
  "balaur_script",
+ "jni",
+ "ndk-context",
  "opener",
  "serde_json",
  "tempfile",

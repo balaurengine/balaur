@@ -56736,6 +56736,21 @@
     },
     {
       "host": false,
+      "path": "android/app_links",
+      "scope": "project",
+      "spec": {
+        "default": [],
+        "help": "The site's pages that open the game, each a web address: https://game.studio.com/invite is that page and every one under it, * any one segment (https://game.studio.com/*/invite), a host alone the whole site. A link tapped to one arrives as url_opened on platform_event once the site's /.well-known/assetlinks.json names the application_id and the SHA-256 of the certificate it is signed with.",
+        "of": {
+          "default": "",
+          "type": "string"
+        },
+        "order": 13,
+        "type": "list"
+      }
+    },
+    {
+      "host": false,
       "path": "android/capabilities",
       "scope": "project",
       "spec": {
@@ -56747,7 +56762,7 @@
           "in-app-review",
           "firebase-messaging"
         ],
-        "order": 13,
+        "order": 14,
         "type": "flags"
       }
     },
@@ -56758,7 +56773,7 @@
       "spec": {
         "default": "",
         "help": "The Play Games project id Play Console shows under Play Games Services, all digits. Required with play-games.",
-        "order": 14,
+        "order": 15,
         "type": "string"
       }
     },
@@ -56769,7 +56784,7 @@
       "spec": {
         "default": "",
         "help": "The project-relative google-services.json the Firebase console hands out, holding this application_id's app. Required with firebase-messaging, whose project, app id, API key and sender id it writes as the string resources Firebase starts from. The file itself stays out of the game's pack.",
-        "order": 15,
+        "order": 16,
         "type": "string"
       }
     },
@@ -56780,7 +56795,7 @@
       "spec": {
         "default": "",
         "help": "A project-relative square picture with transparency, the small icon Android draws in the status bar for the game's notifications, local and pushed. Only its alpha is read: the export writes it white at each density. Empty shows the system's reminder icon.",
-        "order": 16,
+        "order": 17,
         "type": "string"
       }
     },
@@ -56795,7 +56810,7 @@
           "default": "",
           "type": "string"
         },
-        "order": 17,
+        "order": 18,
         "type": "list"
       }
     },

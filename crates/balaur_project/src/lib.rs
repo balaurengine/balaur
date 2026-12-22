@@ -6,6 +6,8 @@
 
 // Opening a URL is a shell's job and a tab is one; revealing a folder is a
 // desktop's alone, so only that half is gated, inside.
+#[cfg(target_os = "android")]
+mod browser_android;
 pub mod desktop;
 pub mod desktop_api;
 pub mod packing;

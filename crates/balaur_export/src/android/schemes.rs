@@ -2,38 +2,51 @@
 //! each on the template's `org.balaur.platform.Redirect`, which is where a
 //! `platform.web_sign_in` page that ends on one lands.
 
+use std::fmt::Write as _;
+
 use anyhow::{Context, Result, bail};
 
 /// The activity a scheme's intent filter goes on.
 const REDIRECT: &str = "android:name=\"org.balaur.platform.Redirect\"";
 const ACTIVITY_END: &str = "</activity>";
-const SCHEME: &str = "{scheme}";
 /// The web's own schemes, which a game's page never ends on.
 const WEB: [&str; 2] = ["http", "https"];
-/// One scheme's filter, as a browser's link to it is matched.
-const FILTER: &str = r#"      <intent-filter>
-        <action android:name="android.intent.action.VIEW" />
+/// What a filter says to be matched by a browser's link.
+pub(super) const BROWSABLE: &str = r#"        <action android:name="android.intent.action.VIEW" />
         <category android:name="android.intent.category.DEFAULT" />
         <category android:name="android.intent.category.BROWSABLE" />
-        <data android:scheme="{scheme}" />
-      </intent-filter>
 "#;
 
 /// `xml` with an intent filter for each of `schemes` on the redirect activity;
 /// an error for a scheme no filter matches, or a template with no such activity.
 pub(super) fn declare(xml: &str, schemes: &[String]) -> Result<String> {
-    if schemes.is_empty() {
-        return Ok(xml.to_string());
-    }
     let mut filters = String::new();
     for scheme in schemes {
         check(scheme)?;
-        filters.push_str(&FILTER.replace(SCHEME, scheme));
+        let _ = write!(
+            filters,
+            "      <intent-filter>\n{BROWSABLE}        \
+             <data android:scheme=\"{scheme}\" />\n      </intent-filter>\n"
+        );
     }
-    let at = xml.find(REDIRECT).context(
-        "[android] schemes needs the template's org.balaur.platform.Redirect activity, \
-         which this template predates; scripts/package_runtime.sh writes it",
-    )?;
+    on_redirect(xml, &filters, "schemes")
+}
+
+/// `xml` with `filters` on the redirect activity, asked for by `[android]`
+/// `key`; as it stands for none.
+///
+/// # Errors
+/// When the template has no such activity.
+pub(super) fn on_redirect(xml: &str, filters: &str, key: &str) -> Result<String> {
+    if filters.is_empty() {
+        return Ok(xml.to_string());
+    }
+    let at = xml.find(REDIRECT).with_context(|| {
+        format!(
+            "[android] {key} needs the template's org.balaur.platform.Redirect activity, \
+             which this template predates; scripts/package_runtime.sh writes it"
+        )
+    })?;
     let end = at
         + xml[at..]
             .find(ACTIVITY_END)
@@ -65,13 +78,13 @@ fn check(scheme: &str) -> Result<()> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::super::AndroidConfig;
     use super::super::test_config::{TEMPLATE, named};
 
     /// The manifest scripts/package_runtime.sh stages, its redirect activity
     /// with no filter of its own.
-    const TEMPLATE_WITH_REDIRECT: &str = r#"<?xml version="1.0" encoding="utf-8"?>
+    pub(in crate::android) const TEMPLATE_WITH_REDIRECT: &str = r#"<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="org.balaur.template"
     android:versionCode="1"

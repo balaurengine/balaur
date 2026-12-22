@@ -2,8 +2,8 @@
 //! show in the file manager.
 //!
 //! Three shells, because each hands work over differently. A desktop asks the
-//! system's own handler (`opener`), a phone its browser (`webbrowser`), and a
-//! browser tab calls `window.open`.
+//! system's own handler (`opener`), a phone its browser (`webbrowser`, an intent
+//! on Android), and a browser tab calls `window.open`.
 //!
 //! Both are effects on the world outside the simulation and neither is
 //! recorded, the way rumble is not: a replay must not open a browser window,
@@ -63,11 +63,16 @@ pub fn open_url(url: &str) -> Result<()> {
     hand_over(url)
 }
 
-/// A phone's browser through `webbrowser`: `UIApplication.openURL:` on iOS,
-/// an `ACTION_VIEW` intent on Android.
-#[cfg(mobile)]
+/// An iPhone's browser through `webbrowser`: `UIApplication.openURL:`.
+#[cfg(target_os = "ios")]
 fn hand_over(url: &str) -> Result<()> {
     webbrowser::open(url).map_err(|e| anyhow::anyhow!("opening {url:?}: {e}"))
+}
+
+/// Android's browser, never the game itself on a link of its own.
+#[cfg(target_os = "android")]
+fn hand_over(url: &str) -> Result<()> {
+    crate::browser_android::open(url).map_err(|e| anyhow::anyhow!("opening {url:?}: {e}"))
 }
 
 /// A new tab, which is what a browser has instead of an opener. A popup
