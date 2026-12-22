@@ -57,6 +57,35 @@ pub(super) async fn open_window(
     window
 }
 
+impl Running {
+    /// Pump the window system, waiting up to `timeout`. A drag on the
+    /// window's edge holds the pump until the button comes up, and the frames
+    /// meanwhile are drawn from inside it, each presented with the resize.
+    /// Answers whether anything arrived.
+    #[cfg(not(target_family = "wasm"))]
+    pub(super) fn pump(
+        &mut self,
+        window: &mut Window,
+        timeout: Option<std::time::Duration>,
+    ) -> bool {
+        let mut resizing = false;
+        let arrived = window.wait_events_drawing(timeout, &mut |window| {
+            if !resizing {
+                resizing = true;
+                crate::live_resize::present_with_window(true);
+            }
+            if self.open {
+                // Boxed: a frame's future is too large for a stack this deep.
+                self.open = pollster::block_on(Box::pin(self.frame(window)));
+            }
+        });
+        if resizing {
+            crate::live_resize::present_with_window(false);
+        }
+        arrived
+    }
+}
+
 /// Wait out the frames nothing is owed under `[window] low_processor`: no
 /// input, no `balaur_core::wake`, no repaint due, and the simulation at rest
 /// or only waiting (`balaur_core::rest`). A desktop blocks in the window

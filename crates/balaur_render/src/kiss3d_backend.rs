@@ -660,19 +660,6 @@ impl Running {
         pacing::cap_frame_rate(self.budget, self.last);
         true
     }
-
-    /// Pump the window system, waiting up to `timeout`. A drag on the
-    /// window's edge holds the pump until the button comes up, and the frames
-    /// meanwhile are drawn from inside it. Answers whether anything arrived.
-    #[cfg(not(target_family = "wasm"))]
-    fn pump(&mut self, window: &mut Window, timeout: Option<std::time::Duration>) -> bool {
-        window.wait_events_drawing(timeout, &mut |window| {
-            if self.open {
-                // Boxed: a frame's future is too large for a stack this deep.
-                self.open = pollster::block_on(Box::pin(self.frame(window)));
-            }
-        })
-    }
 }
 
 /// Run the app against a hidden window: real GPU rendering, no OS window.

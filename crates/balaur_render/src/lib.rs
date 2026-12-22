@@ -170,6 +170,8 @@ mod display;
 mod image_api;
 #[cfg(feature = "window")]
 mod launch_ground;
+#[cfg(all(feature = "window", not(target_family = "wasm")))]
+mod live_resize;
 #[cfg(feature = "window")]
 mod motion;
 mod status_bar;
