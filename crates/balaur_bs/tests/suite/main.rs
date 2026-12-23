@@ -14,6 +14,7 @@ mod format;
 // The object is read with `nm`, and a Windows target refuses `-fPIC`.
 #[cfg(all(unix, feature = "c", feature = "native"))]
 mod freestanding;
+mod held_fns;
 mod lending;
 mod library;
 mod maps;
