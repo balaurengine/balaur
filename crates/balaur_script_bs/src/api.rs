@@ -366,7 +366,7 @@ pub(crate) fn build(eng: &Engine, registry: &Registry) -> HostApi {
         .iter()
         // copy: the declared table stays behind its cell.
         .filter_map(|(k, v)| Some((k.clone(), literal(v)?)))
-        .chain(crate::tool_verbs::KINDS.iter().map(|(name, word)| {
+        .chain(balaur_bs::KINDS.iter().map(|(name, word)| {
             (
                 format!("{}{name}", crate::tool_verbs::TYPES_MODULE),
                 Literal::Str((*word).to_string()),

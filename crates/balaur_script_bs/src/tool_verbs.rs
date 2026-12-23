@@ -12,19 +12,6 @@ pub(crate) const MODULE: &str = "script::";
 /// The module holding what a value's type is called.
 pub(crate) const TYPES_MODULE: &str = "types::";
 
-/// What `any.kind()` answers, as `types::KIND_*`. The prelude's `any.bs` spells
-/// the same eight, and a test holds the two together.
-pub(crate) const KINDS: &[(&str, &str)] = &[
-    ("KIND_NIL", "nil"),
-    ("KIND_BOOL", "bool"),
-    ("KIND_INT", "int"),
-    ("KIND_FLOAT", "float"),
-    ("KIND_STRING", "str"),
-    ("KIND_LIST", "list"),
-    ("KIND_MAP", "map"),
-    ("KIND_NODE", "node"),
-];
-
 /// What the module is for, as the reference opens it.
 const MODULE_DOC: &str = "What a tool asks about a script file. The editor and `balaur check` have it; a game's runtime does not.";
 

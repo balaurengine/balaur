@@ -34,6 +34,7 @@ pub mod words;
 pub use ast::{Pos, Ty};
 pub use modules::{EditorFiles, Find, Modules, Parsed};
 pub use names::{Event, NamedCall, Names, Pass, events, names};
+pub use prelude::KINDS;
 use rustc_hash::FxHashMap;
 pub use trap_lint::{
     EXPECT_LINT, PLAIN_NODE_PATH, SCRIPT_LINT_RULES, STALE_EXPECTATION, ScriptLint,

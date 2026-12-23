@@ -29,6 +29,19 @@ const METHODS: [(&str, &[&str]); 3] = [
     (words::keywords::BYTES, &[include_str!("prelude/bytes.bs")]),
 ];
 
+/// What `any.kind()` answers, as `types::KIND_*`. The prelude's `any.bs` spells
+/// the same eight, and a test holds the two together.
+pub const KINDS: &[(&str, &str)] = &[
+    ("KIND_NIL", "nil"),
+    ("KIND_BOOL", "bool"),
+    ("KIND_INT", "int"),
+    ("KIND_FLOAT", "float"),
+    ("KIND_STRING", "str"),
+    ("KIND_LIST", "list"),
+    ("KIND_MAP", "map"),
+    ("KIND_NODE", "node"),
+];
+
 /// The modules a script calls by name, `encoding::base64(..)`: each one's
 /// name and source. One may share its name with an engine module, as
 /// `random` does, and call that module's functions.
