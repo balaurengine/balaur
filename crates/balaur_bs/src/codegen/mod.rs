@@ -280,12 +280,13 @@ impl Gen {
         at as u32 + u32::from(!self.unit)
     }
     /// The function each `fn` slot holds, in table order, by key; taken out,
-    /// so it is the table's last read.
-    fn take_ref_names(&self) -> Vec<String> {
+    /// so it is the table's last read. A key opens with the unit's own `file`:
+    /// an id is made from it, and two files may each name a function alike.
+    fn take_ref_names(&self, file: &str) -> Vec<String> {
         self.fn_refs
             .take()
             .into_iter()
-            .map(|(_, name)| name)
+            .map(|(_, name)| format!("{file}::{name}"))
             .collect()
     }
     pub(crate) fn elem_size(&self, ty: &Ty) -> u32 {
@@ -1015,7 +1016,7 @@ fn assemble(
         defaults,
         unit: g.unit.then(|| crate::Unit {
             data_len,
-            fns: g.take_ref_names(),
+            fns: g.take_ref_names(&options.path),
             links: link_list(g, prog),
             breaks_at,
             rows_at,

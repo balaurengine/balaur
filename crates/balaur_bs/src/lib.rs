@@ -513,7 +513,7 @@ pub struct Unit {
     /// The bytes of static data it places at its memory base.
     pub data_len: u32,
     /// The function each of its `fn` table slots holds, from its table base,
-    /// by key.
+    /// by key: the unit's file, then the function as that file names it.
     pub fns: Vec<String>,
     /// Each function of another unit it calls, in link slot order.
     pub links: Vec<Link>,

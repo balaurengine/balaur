@@ -118,6 +118,7 @@ on_every_engine!(
     a_held_function_the_new_code_dropped_holds_none_after_a_reload,
     a_function_in_an_any_still_answers_after_a_reload,
     a_function_in_an_any_the_new_code_dropped_is_none_after_a_reload,
+    a_function_in_an_any_is_its_own_files_where_two_files_name_one_alike,
 );
 
 /// On the native engine, `units` built into a library and loaded first, as
@@ -1186,4 +1187,42 @@ fn a_function_in_an_any_the_new_code_dropped_is_none_after_a_reload(engine: Engi
         "{engine:?}: the row the engine held"
     );
     rt.drop_object(rows);
+}
+
+// Two files that each name a private `handler`, as two of an editor's panels
+// do: a row's function is its own file's, whichever unit was linked first.
+const ROWS_ALIKE: [(&str, &str); 3] = [
+    (
+        "scripts/main.bs",
+        "use first;\nuse second;\n\
+         pub fn first_pressed() -> int { first::pressed(first::row(), 1) }\n\
+         pub fn second_pressed() -> int { second::pressed(second::row(), 1) }",
+    ),
+    (
+        "scripts/first.bs",
+        "fn handler(x: int) -> int { x + 100 }\n\
+         pub fn row() -> any { { \"fn\": handler } }\n\
+         pub fn pressed(row: any, x: int) -> int { let f: fn(int) -> int = row[\"fn\"]; f(x) }",
+    ),
+    (
+        "scripts/second.bs",
+        "fn handler(x: int) -> int { x + 1 }\n\
+         pub fn row() -> any { { \"fn\": handler } }\n\
+         pub fn pressed(row: any, x: int) -> int { let f: fn(int) -> int = row[\"fn\"]; f(x) }",
+    ),
+];
+
+fn a_function_in_an_any_is_its_own_files_where_two_files_name_one_alike(engine: EngineKind) {
+    let units = linked("scripts/main.bs", &ROWS_ALIKE);
+    let mut rt = runtime(&units, engine);
+    assert_eq!(
+        rt.call("first_pressed", &[]),
+        Ok(Value::Int(101)),
+        "{engine:?}"
+    );
+    assert_eq!(
+        rt.call("second_pressed", &[]),
+        Ok(Value::Int(2)),
+        "{engine:?}"
+    );
 }
