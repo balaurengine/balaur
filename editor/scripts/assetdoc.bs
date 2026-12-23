@@ -87,7 +87,7 @@ pub fn reread(state: &mut editor::State) {
     let held = state.asset;
     if held.rel != "" {
         held.definition = read(state, held.rel);
-        signals::inspector(state);
+        signals::refill_inspector(state);
     }
 }
 
@@ -194,8 +194,7 @@ pub fn replace(state: &mut editor::State, whole: any, key: str?) {
 fn write(state: &mut editor::State) {
     let held = state.asset;
     assets::save(state.game_root + "/" + held.rel, held.definition);
-    signals::inspector(state);
-    signals::bars(state);
+    signals::refill_inspector(state);
 }
 
 /// Step back through the document's own edits, answering what moved or nil.
@@ -224,7 +223,7 @@ fn step(state: &mut editor::State, from: [any], to: [any]) -> str? {
 /// Show the part of the asset at `path` in the Inspector; empty is the whole.
 pub fn pick(state: &mut editor::State, path: [any]) {
     state.asset.focus = path;
-    signals::inspector(state);
+    signals::refill_inspector(state);
 }
 
 /// The definition as the Text chip shows it.

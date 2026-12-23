@@ -79,7 +79,7 @@ pub fn fill(state: &mut editor::State) {
 pub fn files_restored(state: &mut editor::State) {
     inputmap::reread(state);
     signals::changed(state, CHANGED);
-    signals::inspector(state);
+    signals::refill_inspector(state);
 }
 
 /// The inspector's rows for what is picked, or none.
@@ -93,7 +93,7 @@ pub fn rows(state: editor::State) -> [form::Row] {
 /// A row's or a head's control was used: the table and the inspector follow.
 pub fn moved(state: &mut editor::State) {
     signals::changed(state, CHANGED);
-    signals::inspector(state);
+    signals::refill_inspector(state);
 }
 
 /// A cell of the table: `controls` in a row `width` wide, or growing for 0.

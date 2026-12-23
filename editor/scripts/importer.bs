@@ -246,7 +246,7 @@ pub fn write(state: &mut editor::State, rel: str, key: str, value: any) {
 pub fn files_restored(state: &mut editor::State) {
     assets::invalidate();
     state.import_shipped = ImportShipped { rel: "", rows: [] };
-    signals::inspector(state);
+    signals::refill_inspector(state);
 }
 
 // One row: the label, the control, and where the value came from.

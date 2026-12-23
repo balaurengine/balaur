@@ -136,6 +136,10 @@ pub class Form {
     stacked: bool,
     /// Rows written, which is what a test counts.
     internal written: int,
+    /// Where a self-test last found the lines behind a walk, and the place it
+    /// failed on, so each is said once.
+    internal behind: str = "",
+    internal behind_said: str = "",
 }
 
 pub fn fresh() -> Form {
@@ -441,6 +445,16 @@ pub fn refill(state: &mut editor::State) {
     }
     inspectlines::walk(state);
     place(state, true);
+}
+
+/// Where the form parts from what a walk made now would hold, or "" where it
+/// holds the same or shows nothing: what a self-test asks of a frame.
+pub fn behind(state: &mut editor::State) -> str {
+    let filled = model::has_selection(state) || assetdoc::showing(state) || viewer::up(state) || viewer::model_up(state);
+    if !filled || !showing(state) {
+        return "";
+    }
+    inspectlines::behind(state)
 }
 
 /// The window again, when the view changed size: the rows that moved or came
@@ -1064,7 +1078,7 @@ fn asset_path(state: editor::State, property: str) -> [any] {
     path
 }
 
-fn read_now(state: editor::State, component: str, property: str, fallback: any) -> any {
+internal fn read_now(state: editor::State, component: str, property: str, fallback: any) -> any {
     if component == assetdoc::COMPONENT {
         let found = assetdoc::get(state, asset_path(state, property));
         return if found == nil { fallback } else { found };

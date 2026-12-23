@@ -4,10 +4,13 @@
 use editor;
 use gizmo;
 use history;
+use inspector;
 use model;
 use sceneedit;
 use shell;
+use signals;
 use tests::anim_checks;
+use tests::asset_row_checks;
 use tests::card_checks;
 use tests::machine_checks;
 use tests::viewport_checks;
@@ -156,6 +159,16 @@ pub class ControlsCheck {
     internal heard: [str],
 }
 
+/// A run of `test:asset_rows`: its stage, the frames it waited, the sheet and
+/// the material it made, and the mip level the picture opened at.
+pub class RowRun {
+    internal stage: int,
+    internal waited: int,
+    internal rel: str,
+    internal other: str = "",
+    internal level: str = "",
+}
+
 internal fn check(ok: bool, what: str) -> bool {
     if ok {
         log::info("selftest ok: {what}");
@@ -284,6 +297,27 @@ pub fn stepping(state: &mut editor::State, name: str) {
     }
 }
 
+/// A frame of a self-test run that told the Inspector nothing leaves its form
+/// as a walk made now would: a change nothing signalled fails here.
+pub fn form_followed(state: &mut editor::State) {
+    if state.suite == nil && state.stepping.len() == 0 {
+        return;
+    }
+    let form = state.inspect;
+    // A refill told or owed is on its way, and play reads the rows alone.
+    if state.playing || state.inspector_after > 0.0 || !signals::inspector_heard(state) {
+        form.behind = "";
+        return;
+    }
+    let behind = inspector::behind(state);
+    // The scene's own writes are heard a frame late, so once is not behind.
+    if behind != "" && behind == form.behind && behind != form.behind_said {
+        check(false, "the Inspector's form is what a walk made now gives ({behind})");
+        form.behind_said = behind;
+    }
+    form.behind = behind;
+}
+
 /// A step of every self-test under way; one that finished drops out. On the
 /// start screen only its own test steps, and the rest wait for a project.
 pub fn step_all(state: &mut editor::State, start_screen: bool) {
@@ -390,6 +424,9 @@ fn step_one(state: &mut editor::State, name: str) -> bool {
         card_checks::STEPPING => {
             card_checks::step(state);
         }
+        asset_row_checks::STEPPING => {
+            asset_row_checks::step(state);
+        }
         _ => {}
     }
     under_way(state, name)
@@ -423,6 +460,7 @@ fn under_way(state: editor::State, name: str) -> bool {
         "controls_check" => state.controls_check != nil,
         rig_checks::STEPPING => state.rig_run != nil,
         card_checks::STEPPING => state.assets.cards.check != nil,
+        asset_row_checks::STEPPING => state.asset_rows != nil,
         "form_check" => state.form_check != nil,
         "machine" => state.machine.demo >= 0,
         "machine_live" => state.machine.demo >= 0,

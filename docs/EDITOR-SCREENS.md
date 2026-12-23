@@ -340,7 +340,8 @@ the file is, and the part of an asset picked, is the Inspector's.
 
 An edit writes the file and is one step of the document's own undo
 (`assetdoc.bs`). New in the Assets dock lists `assets::types()`.
-`test:asset_docs` covers the table. The material strip, its Quad preview and
+`test:asset_docs` covers the table, and `test:asset_rows` an asset's rows
+through their own controls. The material strip, its Quad preview and
 the pass chips are in `target/asset-tools-shots/audit/`.
 
 Every editor above is one entry in `asseteditors.bs`: the types and

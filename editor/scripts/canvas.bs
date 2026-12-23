@@ -152,7 +152,7 @@ pub fn frame(state: &mut editor::State, host: Node, path: str, pixels: Vec2) {
     // Last: nothing above rests on where the frame went.
     let placed = scene::patch_components([scene::ComponentWrite { node: frame, component: components::WIDGET, values: { X: (space.width - width) / 2.0 + held.pan.x, Y: (space.height - height) / 2.0 + held.pan.y, layout_fields::WIDTH: width, layout_fields::HEIGHT: height } }]);
     if placed && scale != before {
-        signals::inspector(state);
+        signals::refill_inspector(state);
     }
 }
 

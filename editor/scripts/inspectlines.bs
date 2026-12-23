@@ -42,6 +42,7 @@ use words::tabs;
 const GROUPS: str = "groups";
 const KIND: str = "kind";
 const LOOSE: str = "loose";
+const NO_LINE: str = "no line";
 
 internal fn walk(state: &mut editor::State) {
     let form = state.inspect;
@@ -104,10 +105,91 @@ internal fn walk(state: &mut editor::State) {
     plugin_sections(state, node);
 }
 
+/// Where the form's lines part from a walk made now, or "" where they agree.
+/// The form is left as it was.
+internal fn behind(state: &mut editor::State) -> str {
+    let form = state.inspect;
+    let had = printed(form.lines);
+    let lines = form.lines;
+    let named = form.named;
+    let properties = form.properties;
+    let removing = form.removing;
+    let plugin_values = form.plugin_values;
+    let rejected = form.rejected;
+    let node = form.node;
+    let script_rel = form.script_rel;
+    let walks = form.walks;
+    let warnings = form.warnings;
+    let warned = form.warned;
+    let warned_whole = form.warned_whole;
+    let overridden = form.overridden;
+    walk(state);
+    let now = printed(form.lines);
+    form.lines = lines;
+    form.named = named;
+    form.properties = properties;
+    form.removing = removing;
+    form.plugin_values = plugin_values;
+    form.rejected = rejected;
+    form.node = node;
+    form.script_rel = script_rel;
+    form.walks = walks;
+    form.warnings = warnings;
+    form.warned = warned;
+    form.warned_whole = warned_whole;
+    form.overridden = overridden;
+    let longer = if had.len() > now.len() { had.len() } else { now.len() };
+    for at in 0..longer {
+        let was = had.get(at).or(NO_LINE);
+        let fresh = now.get(at).or(NO_LINE);
+        if was != fresh {
+            return "line {at} holds <{was}> where a walk gives <{fresh}>";
+        }
+    }
+    ""
+}
+
+// Each line as text: what it is, what an asset's row started from and what a
+// row built whole says. A node's own value is read as it is drawn, and is left out.
+fn printed(lines: [inspector::Line]) -> [str] {
+    let out: [str] = [];
+    for line in lines {
+        let text = "{line.kind} {line.key} {line.at.label}";
+        if line.at.component == assetdoc::COMPONENT {
+            text = text + " = {line.value}";
+        }
+        if line.row != nil {
+            let row = line.row.unwrap();
+            text = text + " " + row.label.or("") + said(row.controls);
+        }
+        out.push(text);
+    }
+    out
+}
+
+// What a row's controls show, the ones inside them too.
+fn said(controls: [ui::Control]) -> str {
+    let out = "";
+    for one in controls {
+        if one.text != nil {
+            out = out + " [{one.text.unwrap()}]";
+        }
+        if one.value != nil {
+            out = out + " [{one.value.unwrap()}]";
+        }
+        if one.checked != nil {
+            out = out + " [{one.checked.unwrap()}]";
+        }
+        if one.controls != nil {
+            out = out + said(one.controls.unwrap());
+        }
+    }
+    out
+}
+
 // The open asset's rows: what the part picked holds, by the type's schema
 // where it has one, else by what each value is.
 fn asset_section(state: &mut editor::State) {
-    let held = state.asset;
     let fields = assetdoc::fields_shown(state);
     if fields.keys().len() == 0 {
         note_line(state, inspector::row_height(state), roles::TEXT_NOTE, "nothing to set here: pick a part of it, or open its text");
@@ -118,15 +200,7 @@ fn asset_section(state: &mut editor::State) {
         if (query != "" && !property_matches(query, field)) || tilesetedit::drawn_here(state, field) {
             continue;
         }
-        let spec = util::map_or_empty(fields[field]);
-        let path: [any] = [];
-        for step in held.focus {
-            path.push(step);
-        }
-        path.push(field);
-        let found = assetdoc::get(state, path);
-        let value = if found == nil { spec[schema_fields::DEFAULT] } else { found };
-        walk_value(state, inspector::at_top(assetdoc::COMPONENT, field, value), spec, value);
+        walk_property(state, assetdoc::COMPONENT, field, util::map_or_empty(fields[field]));
     }
 }
 
@@ -548,7 +622,10 @@ fn fold_line(state: &mut editor::State, component: str, group: str, count: int, 
 internal fn walk_property(state: &mut editor::State, component: str, property: str, spec: any) {
     let form = state.inspect;
     let first = form.lines.len();
-    let value = if inspector::unfolds(spec) { read_property(state, component, property, spec) } else { nil };
+    // An asset's row keeps what it started from: a key its file leaves out
+    // shows the spec's default, which an edit of one channel builds on.
+    let read = inspector::unfolds(spec) || component == assetdoc::COMPONENT;
+    let value = if read { read_property(state, component, property, spec) } else { nil };
     walk_value(state, inspector::at_top(component, property, value), spec, value);
     if first < 0 || first >= form.lines.len() {
         log::warn("inspectlines: {component}.{property} walked no line");
@@ -807,6 +884,9 @@ pub fn read_property(state: editor::State, component: str, property: str, spec: 
     let draft = inspector::rejected_edit(form, component, property);
     if draft != nil {
         return draft.unwrap().value;
+    }
+    if component == assetdoc::COMPONENT {
+        return inspector::read_now(state, component, property, spec[schema_fields::DEFAULT]);
     }
     if component == inspector::SCRIPT {
         if property == inspector::SCRIPT_SOURCE {

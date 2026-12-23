@@ -327,8 +327,7 @@ pub class State {
     internal textedit: textedit::TexteditState,
     internal rig: rig::RigState,
     internal polygon: polygon::PolygonState,
-    // Where the Physics panel's pills drew this frame, for the selftest
-    // that presses them.
+    // Where the Physics panel's pills drew this frame, for the selftest that presses them.
     internal viewport_check: selftest::ViewportCheck?,
     internal fold_check: selftest::FoldCheck?,
     internal camera_check: selftest::CameraCheck?,
@@ -336,6 +335,7 @@ pub class State {
     internal picture_check: selftest::PictureCheck?,
     internal controls_check: selftest::ControlsCheck?,
     internal form_check: panel_checks::FormCheck?,
+    internal asset_rows: selftest::RowRun?,
     internal anim_check: anim_checks::PlayCheck?,
     internal reselect: selftest::Reselect?,
     internal empty_note: selftest::EmptyNote?,

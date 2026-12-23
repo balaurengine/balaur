@@ -451,8 +451,7 @@ pub fn facts(state: editor::State) -> [[str]] {
         let pixels = render::texture_size(path);
         out.push(["Pixels", "{pixels.x as int} × {pixels.y as int}"]);
         out.push(["Scale", if canvas::fitted(state) { "fit to the room" } else { "{math::round(canvas::shown_scale(state) * 100.0) as int} %" }]);
-        let under = state.viewer.canvas.pointer;
-        let pixel = if under == nil { nil } else { canvas::pixel_at(state, under.unwrap()) };
+        let pixel = pixel_under(state);
         out.push(["Pointer", if pixel == nil { "—" } else { "{pixel.unwrap().x as int}, {pixel.unwrap().y as int}" }]);
         out.push(["Pixels per unit", "{render::texture_pixels_per_unit(path)}"]);
         let filter = importer::setting(state, rel, FILTER);
@@ -563,7 +562,7 @@ pub fn strip_pressed(state: &mut editor::State, _group: str, key: str) {
         if levels > 0 {
             state.viewer.canvas.mip = (state.viewer.canvas.mip + 1) % levels;
         }
-        signals::inspector(state);
+        signals::refill_inspector(state);
     } else if key.starts_with(FEATURE_CHIP) {
         let tag = key.slice(FEATURE_CHIP.len(), key.len());
         let flipped: [str] = [];
@@ -690,11 +689,23 @@ pub fn canvas_pointer(state: &mut editor::State, said: any) {
         wave_pointer(state, said);
         return;
     }
+    let before = pixel_under(state);
     let moved = canvas::pointer(state, said, !assetdoc::showing(state));
     if moved {
         fill(state);
     }
-    signals::inspector(state);
+    if pixel_under(state) != before {
+        signals::refill_inspector(state);
+    }
+}
+
+// The picture's pixel under the pointer, or nil off it.
+fn pixel_under(state: editor::State) -> Vec2? {
+    let under = state.viewer.canvas.pointer;
+    if under == nil {
+        return nil;
+    }
+    canvas::pixel_at(state, under.unwrap())
 }
 
 /// The words a face is tried on; empty puts the sample text back.

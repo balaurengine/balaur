@@ -140,6 +140,7 @@ EXAMPLE_STATES=(
   test:disk_changed                         # a file changed under a code buffer
   test:cached_reads                         # a read kept until the watcher names its file
   test:nested_files                         # scenes and scripts in subfolders are listed
+  test:docs                                 # the centre's tabs, opened and closed
   test:scene_on_disk                        # the open scene follows its file, edits kept
   test:manifest_on_disk                     # project.toml edited by hand is taken up
   test:focus                                # the shell folds round the code
@@ -184,6 +185,11 @@ EDITOR_STATES=(
   test:drop test:events                     # drag-in; the Events view
   test:library test:rows test:controls test:camera_document test:warnings
   test:inspector_rows                       # a row's edit, its log, the window
+  test:asset_rows                           # an asset's rows, by their own controls
+  test:asset_docs test:game_theme           # each asset's editor; a game's theme file
+  test:plugin_asset_editor                  # a .csv in a plugin's own editor
+  test:card_pictures                        # a material's card, drawn and redrawn
+  test:manager                              # a project made, listed and forgotten
   test:pen                                  # anchors, a handle, its asset
   test:mesh_preview test:path3d             # a mesh definition previewed; the 3D Pen
   test:heightfield test:voxels              # the surface brush; cells on a face

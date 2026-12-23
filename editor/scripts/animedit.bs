@@ -78,7 +78,7 @@ pub fn show_clip(state: &mut editor::State, name: str) {
     anim::seek(state, 0.0);
     anim::arm(state);
     signals::changed(state, changes::TIMELINE);
-    signals::inspector(state);
+    signals::refill_inspector(state);
 }
 
 /// The library file at `rel` as a document: its clips in the Timeline, played
@@ -385,7 +385,7 @@ pub fn clear_picks(state: &mut editor::State) {
 
 fn picks_moved(state: &mut editor::State) {
     signals::changed(state, changes::TIMELINE);
-    signals::inspector(state);
+    signals::refill_inspector(state);
 }
 
 /// The picks that still name a key, after an edit the Timeline did not make.
@@ -461,7 +461,7 @@ pub fn finish_move(state: &mut editor::State) {
     }
     state.anim.picked = picked;
     anim::touch(state);
-    signals::inspector(state);
+    signals::refill_inspector(state);
 }
 
 // A mark a move leaves on the keys it carries while their tracks are sorted.
@@ -515,7 +515,7 @@ pub fn delete_picked(state: &mut editor::State) {
     clip_definition[TRACKS] = kept;
     state.anim.picked = [];
     anim::touch(state);
-    signals::inspector(state);
+    signals::refill_inspector(state);
 }
 
 /// The picked keys held for a paste, each by its track and its time after
@@ -586,7 +586,7 @@ pub fn paste(state: &mut editor::State) {
         }
     }
     anim::touch(state);
-    signals::inspector(state);
+    signals::refill_inspector(state);
 }
 
 /// One picked key's field set from the inspector: its `time`, its `value`
@@ -638,7 +638,7 @@ pub fn remove_track(state: &mut editor::State, track: int) {
     }
     state.anim.picked = [];
     anim::touch(state);
-    signals::inspector(state);
+    signals::refill_inspector(state);
 }
 
 /// The track at `track` moved one place up (`by` -1) or down (1).

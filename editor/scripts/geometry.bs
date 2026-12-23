@@ -183,7 +183,7 @@ pub fn files_restored(state: &mut editor::State) {
     }
     rebuild(state);
     history::mark_saved(state);
-    signals::inspector(state);
+    signals::refill_inspector(state);
 }
 
 /// Called before an edit to the table: the step that takes it back.
@@ -199,7 +199,7 @@ pub fn changed(state: &mut editor::State) {
     assets::reload(path);
     rebuild(state);
     history::mark_saved(state);
-    signals::inspector(state);
+    signals::refill_inspector(state);
 }
 
 // The scene a preview is: the asset's own node, under a light.
@@ -645,7 +645,7 @@ fn pick_bone(state: &mut editor::State, over: bool) {
 pub fn pick(state: &mut editor::State, at: int) {
     state.geo.pick = at;
     state.overlays_key = "";
-    signals::inspector(state);
+    signals::refill_inspector(state);
 }
 
 /// The inspector's rows while a geometry asset shows: what the file holds,

@@ -1,0 +1,177 @@
+// The Inspector beside an asset or a file, through the controls a hand uses:
+// what is entered in a field stays on it, and an undo, a pick on the canvas,
+// another document and a chip of the viewer each reach the form.
+
+use assetdoc;
+use center;
+use dock;
+use documents;
+use editor;
+use importer;
+use inspector;
+use selftest;
+use sheetedit;
+use shell;
+use strip;
+use tests::viewport_checks;
+use viewer;
+use words::asset_types;
+
+pub const STEPPING: str = "asset_rows";
+
+const PICTURE: str = "interface/assets/cursor.png";
+const COPIED: str = "selftest-rows.png";
+const SOUND: str = "sound/audio/thud.wav";
+const SOUND_COPY: str = "selftest-rows.wav";
+const TEXTURE: str = "texture";
+const FRAMES: str = "frames";
+const DURATION: str = "duration";
+const CUT_WIDTH: str = "cut_width";
+const CUT_HEIGHT: str = "cut_height";
+const FRICTION: str = "friction";
+const MIP_LEVEL: str = "Mip level";
+const LOOP: str = "loop";
+const CELL: float = 8.0;
+const HELD: float = 0.5;
+// A row's first control, under the row's node.
+const CONTROL: str = "C1/C0";
+const NO_ROW: str = "no row";
+
+// A field's own word for Enter, which no verb of `ui` presses.
+event submitted;
+
+/// `--state test:asset_rows`: a path entered in a new sprite sheet's Texture
+/// stays on its field, an undo empties it, a frame picked on the canvas shows
+/// its rows, and a number's row keeps what it wrote. A second asset and then
+/// a picture each take the form, the picture's Mip chip moves its row, and a
+/// click on a sound's loop box writes its sidecar.
+pub fn asset_rows(state: &mut editor::State) {
+    let examples = project::examples_directory();
+    if examples == nil {
+        log::info("script: asset_rows skip, no examples beside this build for the sheet's picture");
+        return;
+    }
+    fs::copy(examples.unwrap() + "/" + PICTURE, state.game_root + "/" + COPIED);
+    fs::copy(examples.unwrap() + "/" + SOUND, state.game_root + "/" + SOUND_COPY);
+    dock::new_asset(state, asset_types::SPRITE_SHEET);
+    center::modes(state);
+    state.asset_rows = selftest::RowRun { stage: 0, waited: 0, rel: state.file_rel };
+    selftest::stepping(state, STEPPING);
+}
+
+pub fn step(state: &mut editor::State) {
+    if state.asset_rows == nil {
+        return;
+    }
+    let run = state.asset_rows.unwrap();
+    run.waited += 1;
+    if run.waited < viewport_checks::SETTLE {
+        return;
+    }
+    run.waited = 0;
+    let stage = run.stage;
+    run.stage = stage + 1;
+    if stage == 0 {
+        let field = control(state, TEXTURE);
+        selftest::check(field.is_valid() && field.widget.kind == ui::WIDGET_TEXT_FIELD, "a new sprite sheet's Texture is a field on screen");
+        enter(field, COPIED);
+    } else if stage == 1 {
+        let held = inspector::as_text(assetdoc::get(state, [TEXTURE]));
+        let shown = text_of(control(state, TEXTURE));
+        selftest::check(held == COPIED, "a path entered in Texture is written ({held})");
+        selftest::check(shown == COPIED, "and stays on its field ({shown})");
+        shell::undo(state);
+    } else if stage == 2 {
+        let shown = text_of(control(state, TEXTURE));
+        selftest::check(shown == "", "an undo empties the field again ({shown})");
+        shell::redo(state);
+        sheetedit::option(state, CUT_WIDTH, CELL);
+        sheetedit::option(state, CUT_HEIGHT, CELL);
+        sheetedit::cut(state);
+        sheetedit::clicked(state, vec2(1.0, 1.0));
+    } else if stage == 3 {
+        let field = control(state, DURATION);
+        selftest::check(field.is_valid(), "a frame picked on the canvas shows its rows");
+        if field.is_valid() {
+            ui::edit(field, HELD);
+        }
+    } else if stage == 4 {
+        number_kept(state);
+        dock::new_asset(state, asset_types::PHYSICS_MATERIAL);
+        run.other = state.file_rel;
+    } else if stage == 5 {
+        selftest::check(!control(state, TEXTURE).is_valid() && control(state, FRICTION).is_valid(), "a second asset opened takes the form from the first");
+        documents::open_path(state, COPIED);
+    } else if stage == 6 {
+        run.level = fact(state, MIP_LEVEL);
+        selftest::check(run.level != NO_ROW, "a picture opened shows its facts ({run.level})");
+        viewer::strip_pressed(state, strip::VIEW, viewer::MIP_CHIP);
+    } else if stage == 7 {
+        let level = fact(state, MIP_LEVEL);
+        selftest::check(level != NO_ROW && level != run.level, "the Mip chip moves the picture's row ({level})");
+        documents::open_path(state, SOUND_COPY);
+    } else if stage == 8 {
+        let ticked = fixed(state, LOOP);
+        selftest::check(ticked.is_valid() && ui::click(ticked), "a sound's loop box takes a click");
+    } else {
+        let side = importer::sidecar_of(SOUND_COPY);
+        let written = toml::read(state.game_root + "/" + side);
+        selftest::check(written != nil && written[LOOP].as_bool(), "and the click writes loop to its sidecar");
+        for rel in [COPIED, SOUND_COPY, side, run.other, run.rel] {
+            documents::close(state, documents::file_id(rel));
+            if fs::exists(state.game_root + "/" + rel) {
+                fs::remove(state.game_root + "/" + rel);
+            }
+        }
+        state.asset_rows = nil;
+    }
+}
+
+fn number_kept(state: editor::State) {
+    let held = assetdoc::get(state, [FRAMES, 0, DURATION]);
+    selftest::check(held != nil && held.as_float() == HELD, "a number's row writes the frame picked ({held})");
+    let field = control(state, DURATION);
+    let shown = if field.is_valid() { field.widget_range.value } else { -1.0 };
+    selftest::check(shown == HELD, "and keeps what it wrote ({shown})");
+}
+
+// The first control of the open asset's row for `property`, nil off screen.
+fn control(state: editor::State, property: str) -> Node {
+    part(inspector::row_of_line(state, assetdoc::COMPONENT + "." + property))
+}
+
+// A row's first control, nil for a row off screen.
+fn part(row: Node) -> Node {
+    if !row.is_valid() {
+        return nil;
+    }
+    row.get_node(CONTROL)
+}
+
+// What the file's fact under `label` says on screen, or `NO_ROW`.
+fn fact(state: editor::State, label: str) -> str {
+    text_of(fixed(state, label))
+}
+
+// The first control of the file's row under `label`, nil off screen.
+fn fixed(state: editor::State, label: str) -> Node {
+    for line in state.inspect.lines {
+        if line.row != nil && line.row.unwrap().label.or("") == label {
+            return part(inspector::row_of_line(state, line.key));
+        }
+    }
+    nil
+}
+
+fn text_of(field: Node) -> str {
+    if field.is_valid() { field.widget.text } else { NO_ROW }
+}
+
+// What Enter does to a field: the text lands on it, and it says `submitted`.
+fn enter(field: Node, text: str) {
+    if !field.is_valid() {
+        return;
+    }
+    field.widget.text = text;
+    field.emit(ui::EVENT_SUBMITTED, text);
+}

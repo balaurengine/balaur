@@ -336,7 +336,8 @@ it; `scripts/precommit.sh --e2e` does.
 - **edit**: the editor booted headless against every example. The per-project
   self-test states (`EXAMPLE_STATES`) run on `angrynerds`, `hello`, `objects`
   and `rig`, which between them hold what every state needs. The editor's own
-  states run once.
+  states run once. Each frame of a state compares the Inspector's form with a
+  walk made then, so a change that told the Inspector nothing fails.
 - **render**, twice: the game and the editor surface-less on a real GPU, where
   a texture the backend cannot bind or a shader it rejects warns. The step
   reads the `rendering ... offscreen` line back, so a binary built with no

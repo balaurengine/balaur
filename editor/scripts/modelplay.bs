@@ -76,7 +76,7 @@ pub fn pick(state: &mut editor::State, name: str) {
     held.bar = idle(length);
     pose(state);
     fill(state);
-    signals::inspector(state);
+    signals::refill_inspector(state);
 }
 
 // The player posed at the bar's time on the clip picked.

@@ -156,14 +156,14 @@ pub fn selected(state: &mut editor::State) {
 }
 
 /// What the Inspector's form is built from beside the outline moved: the
-/// workspace, the tool, play, the polygon being edited, the clip, the doc tab
-/// or the screen's class. Called wherever one is written, so a write that
-/// leaves it as it was says nothing.
+/// workspace, the tool, play, the polygon being edited, the clip, the doc
+/// tab, the file shown or the screen's class. A write that leaves these as
+/// they were says nothing: what else the form shows says `refill_inspector`.
 pub fn inspector(state: &mut editor::State) {
     let polygon: any = state.polygon;
     let key: any = [
         state.workspace, state.tool, state.playing, polygon, "{state.clip}",
-        state.shader_rel, state.doctab, state.compact, state.touchscreen,
+        state.shader_rel, state.doctab, state.file_rel, state.compact, state.touchscreen,
     ];
     if key == state.inspector_key {
         return;
@@ -173,11 +173,22 @@ pub fn inspector(state: &mut editor::State) {
     bars(state);
 }
 
-/// The Inspector's whole form filled again, its key or not: a run of edits
-/// its rows followed alone has stopped (`model::follow_changes`).
+/// The Inspector's whole form filled again, its key or not: what it shows
+/// moved, or a run of edits its rows followed alone has stopped.
 pub fn refill_inspector(state: &mut editor::State) {
     tell(state, INSPECTOR);
     bars(state);
+}
+
+/// Whether nothing told is still on its way to the Inspector's panel.
+pub fn inspector_heard(state: editor::State) -> bool {
+    for name in [OUTLINE, INSPECTOR] {
+        let held = state.told[name];
+        if held != nil && held.as_bool() {
+            return false;
+        }
+    }
+    true
 }
 
 /// A frame of play: every live value the Inspector and the state machine
