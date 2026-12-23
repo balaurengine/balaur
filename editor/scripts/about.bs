@@ -95,17 +95,12 @@ fn fact(out: [form::Row], name: str, value: str) {
 }
 
 fn link(text: str, url: str) -> ui::Control {
-    ui::Control {
-        kind: ui::WIDGET_BUTTON,
-        role: roles::CHIP,
-        text: text,
-        tooltip: url,
-        on_click: "handle", target: form::editor(),
-        data: { fields::FN: on_link_clicked, URL: url },
-    }
+    let spec = form::chip(text, on_link_clicked, { URL: url });
+    spec.tooltip = url;
+    spec
 }
 
-fn on_link_clicked(state: any, data: any, _value: any) {
+fn on_link_clicked(_state: &mut editor::State, data: any, _value: any) {
     let url: str = data[URL].as_str();
     engine::open_url(url);
 }
