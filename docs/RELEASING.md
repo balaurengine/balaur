@@ -10,22 +10,21 @@ puts the files on a release.
 
 ## Creating a release
 
-1. `scripts/bump_version.sh [patch|minor|major]`, patch by default. It moves
-   every manifest and lockfile carrying the version; `--dry-run` shows the
-   move first, `--set 0.4.2` writes an exact one. A prerelease is moved by
-   hand (`--set 0.2.0-alpha.1`), and a part bump refuses to guess its way off
-   one.
-2. Rewrite the `docs/ROADMAP.md` rows the release finished as what landed, and
-   say the new version in its opening.
-3. `python3 scripts/gen_docs.py`, so `docs/generated/` matches what shipped.
-4. Retake the pictures the milestone changed:
+1. `scripts/precommit.sh --bump` moves the version, writes `docs/generated/`
+   and the notices, then runs every check. The move is a patch; `--bump=minor`,
+   `--bump=major` or `--bump=0.4.2` say otherwise, and `--files` after it runs
+   the quick checks alone. `scripts/bump_version.sh --dry-run` shows the move
+   first. A prerelease is moved by hand (`--bump=0.2.0-alpha.1`), and a part
+   bump refuses to guess its way off one.
+2. Rewrite the `docs/ROADMAP.md` rows the release finished as what landed.
+3. Retake the pictures the milestone changed:
    `scripts/showcase.sh --milestone <version> ../forge`. Every take is filed
    under a milestone, which `scripts/house_lints.py` holds the script to.
-5. Commit, push, and wait for CI to go green on `main`.
-6. On GitHub, **Releases → Draft a new release**: a new tag such as `v0.1.0`
+4. Commit, push, and wait for CI to go green on `main`.
+5. On GitHub, **Releases → Draft a new release**: a new tag such as `v0.1.0`
    on `main`, the notes, the pre-release box ticked for a suffixed version
    (`v0.2.0-alpha.1`), and **Publish**.
-7. Publishing runs `runner.yml`, which builds every platform from that tag and
+6. Publishing runs `runner.yml`, which builds every platform from that tag and
    attaches the files to the release about an hour later. Until then the
    release has no downloads.
 

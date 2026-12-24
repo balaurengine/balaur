@@ -44,8 +44,10 @@ times.
 | `scripts/e2e.sh target/e2e hello` | one project through check, run, export, play, edit and render | n/a | 8 m |
 | `node scripts/web_smoke.mjs dist/play` | every pack of a web bundle in headless Chrome, 8 s each | n/a | 2 m |
 
-`--fix` on any tier runs `cargo fmt --all` first. Each feature shape keeps its
-own target directory, so switching shapes is what rebuilds, not running again.
+`--fix` on any tier runs `cargo fmt --all` first, and `--bump` moves the
+version and writes `docs/generated/` (`docs/RELEASING.md`). Each feature shape
+keeps its own target directory, so switching shapes is what rebuilds, not
+running again.
 Warm, `cargo suite` alone ran in 132 to 221 s over four runs on that machine
 while other work shared it: 3,418 tests, a process each. The longest are the
 export tests that compile hello's scripts to C for one target each.

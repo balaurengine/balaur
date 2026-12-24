@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Move the workspace to its next version, the step docs/RELEASING.md opens
-# with. Writes the version and nothing else: the roadmap, the generated docs
-# and the tag stay yours.
+# with. Writes the version and nothing else: `precommit.sh --bump` runs this,
+# writes the generated docs and checks the lot. The tag stays yours.
 #
 # Usage: bump_version.sh [patch|minor|major]   patch by default
 #        bump_version.sh --set 0.4.2           an exact version
@@ -114,6 +114,14 @@ rewrite(
         rf'("name": "balaur",\n\s*"version": "){re.escape(base)}"', rf'\g<1>{next_base}"', t
     ),
 )
+
+# The pages that tell a reader which release to name.
+for page in ("docs/actions.md", "docker/README.md", ".github/actions/setup/action.yml"):
+    rewrite(page, lambda t: re.sub(rf"\bv{re.escape(current)}(?![-.\d])", f"v{next_}", t))
+rewrite(
+    "docs/ROADMAP.md",
+    lambda t: t.replace(f"The engine is at **{current}**", f"The engine is at **{next_}**"),
+)
 PY
 
 # Only the path dependencies move, so both of these are lockfile edits
@@ -124,12 +132,12 @@ for crate in balaur_plugin balaur_core balaur_script; do
 done
 
 printf '\nwrote Cargo.toml, Cargo.lock, editors/code/package{,-lock}.json,\n'
-printf 'and examples/extension_greeter/{Cargo.toml,Cargo.lock}\n'
+printf 'examples/extension_greeter/{Cargo.toml,Cargo.lock} and the pages naming it\n'
 cat <<EOF
 
 next, per docs/RELEASING.md:
   docs/ROADMAP.md            rewrite the rows this version finished
-  python3 scripts/gen_docs.py
+  python3 scripts/gen_docs.py   (precommit.sh --bump runs this one)
   git commit, push, wait for green
   publish a release on GitHub tagged v$next; CI attaches the files
 EOF

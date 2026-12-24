@@ -5,7 +5,7 @@
 # own, and the default shape stays in `target/` so a plain `cargo test` is
 # never cold.
 #
-# Usage: precommit.sh [--files|--lints|--full|--e2e] [--fix]
+# Usage: precommit.sh [--files|--lints|--full|--e2e] [--fix] [--bump[=minor|major|0.4.2]]
 set -uo pipefail
 cd "$(dirname "$0")/.."
 . scripts/features.sh
@@ -24,11 +24,14 @@ done
 
 mode=--full
 fix=0
+bump=""
 for arg in "$@"; do
   case $arg in
     --files|--lints|--full|--e2e) mode=$arg ;;
     --fix) fix=1 ;;
-    *) printf 'usage: precommit.sh [--files|--lints|--full|--e2e] [--fix]\n' >&2; exit 2 ;;
+    --bump) bump=patch ;;
+    --bump=?*) bump=${arg#--bump=} ;;
+    *) printf 'usage: precommit.sh [--files|--lints|--full|--e2e] [--fix] [--bump[=<to>]]\n' >&2; exit 2 ;;
   esac
 done
 
@@ -269,6 +272,17 @@ mobile_stream() {
 if [ $fix -eq 1 ]; then
   say "cargo fmt --all"
   cargo fmt --all || exit 1
+fi
+
+# Before the streams as well: they check the files this writes.
+if [ -n "$bump" ]; then
+  case $bump in
+    patch|minor|major) ./scripts/bump_version.sh "$bump" || exit 1 ;;
+    *) ./scripts/bump_version.sh --set "$bump" || exit 1 ;;
+  esac
+  python3 scripts/third_party_notices.py || exit 1
+  say "docs/generated, which builds the engine first"
+  python3 scripts/gen_docs.py || exit 1
 fi
 
 if [ "$mode" = "--files" ]; then
