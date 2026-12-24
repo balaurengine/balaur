@@ -2533,7 +2533,7 @@ Announced from a node carrying `shortcuts`:
 
 ### `widget`
 
-`ui` · 74 properties
+`ui` · 75 properties
 
 A HUD element drawn every frame: `kind` picks `label`, `button`, `panel` and more, `anchor` places it in design pixels. A click on one is its node's `pointer_click`, which a `bindings` row or its script's `on_pointer_click` answers; a `label`, a `panel` or an `image` senses a click only where one is heard.
 
@@ -2588,12 +2588,13 @@ A HUD element drawn every frame: `kind` picks `label`, `button`, `panel` and mor
 <tr><td><code>fill_over</code></td><td>color</td><td><code>[0.0, 0.0, 0.0, 0.0]</code></td><td>A colour laid over the fill or the gradient at its own alpha, in every state, as `#rrggbbaa` or channels: what a tween fades in or out, a row&#x27;s flash or a wrong answer&#x27;s red; fully transparent lays nothing</td></tr>
 <tr><td><code>stroke_over</code></td><td>color</td><td><code>[0.0, 0.0, 0.0, 0.0]</code></td><td>A colour laid over the edge at its own alpha, in every state, as `fill_over` over the fill: an edge held in red, then eased out by a tween; fully transparent lays nothing</td></tr>
 <tr><td><code>text_over</code></td><td>color</td><td><code>[0.0, 0.0, 0.0, 0.0]</code></td><td>A colour laid over the words&#x27; ink at its own alpha, in every state, as `fill_over` over the fill; fully transparent lays nothing</td></tr>
+<tr><td><code>text_glow</code></td><td>float</td><td><code>0.0</code></td><td>How strongly the words glow in their own ink, a soft light reaching half their size out: CSS&#x27;s `text-shadow: 0 0 0.5em currentColor` at this alpha, what a tween lights and lets go. Zero is none Range 0.0–1.0.</td></tr>
 <tr><td><code>shadow</code></td><td>vec4</td><td><code>[0.0, 0.0, 0.0, 0.0]</code></td><td>A shadow this one widget casts beside its role&#x27;s, in every state, `[x, y, blur, spread]` in design pixels, in `shadow_color`: what a tween grows, a ring opening out of an edge</td></tr>
 <tr><td><code>shadow_color</code></td><td>color</td><td><code>[0.0, 0.0, 0.0, 0.0]</code></td><td>The colour of the widget&#x27;s own `shadow`; fully transparent casts none</td></tr>
 <tr><td><code>stroke</code></td><td>string</td><td>—</td><td>The outline around this widget, as `#rrggbb` or a name from the theme&#x27;s `[colors]`; empty takes the theme&#x27;s own</td></tr>
 <tr><td><code>text_color</code></td><td>color</td><td><code>[0.0, 0.0, 0.0, 0.0]</code></td><td>Text color; fully transparent takes the theme&#x27;s colour for this widget&#x27;s role or kind, and failing that a near-white</td></tr>
 <tr><td><code>corner_radius</code></td><td>float</td><td><code>-1.0</code></td><td>Corner radius in design pixels, a `progress_bar`&#x27;s, an `image`&#x27;s and a `view`&#x27;s included; below zero takes the theme&#x27;s own, which for a button is as round as its text is tall</td></tr>
-<tr><td><code>dashed</code></td><td>bool</td><td><code>false</code></td><td>Draw the outline in dashes, as a guide over a picture is drawn, rather than whole; square at the corners</td></tr>
+<tr><td><code>dashed</code></td><td>bool</td><td><code>false</code></td><td>Draw the outline in dashes, as a guide over a picture is drawn, rather than whole; it follows the corners</td></tr>
 <tr><td><code>fade_in</code></td><td>bool</td><td><code>false</code></td><td>Fade a root in as it appears, over egui&#x27;s fade time</td></tr>
 <tr><td><code>state</code></td><td>enum</td><td><code>none</code></td><td>Drawn in its theme&#x27;s `hover`, `active` or `focus` table whatever the pointer and the keyboard do, as the web&#x27;s `btn-active` class: a UI page showing each state, a picture of one. `none` follows them. `enabled = false` still wins One of <code>none</code>, <code>hover</code>, <code>active</code>, <code>focus</code>.</td></tr>
 <tr><td><code>font</code></td><td>asset · <code>font</code></td><td>—</td><td>The face it draws in, and how: a face file such as `fonts/Inter.ttf`, or a `font` asset. Empty takes the theme&#x27;s default font</td></tr>

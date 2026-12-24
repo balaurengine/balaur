@@ -296,6 +296,35 @@ fn a_stroke_over_and_a_text_over_are_laid_on_the_edge_and_the_words() {
     );
 }
 
+// A pop: the words lit in their own ink, fainter copies of them under the
+// text, and none drawn at no glow.
+#[test]
+fn a_text_glow_draws_the_words_again_fainter_in_their_ink() {
+    let faint = |with: toml::Table| {
+        let (_dir, app) = app();
+        let mut asked = toml::toml! { kind = "button" text = "Go" x = 100.0 y = 100.0 width = 60.0 height = 40.0 fill = "#ffffff" text_color = [1.0, 0.0, 0.0, 1.0] };
+        asked.extend(with);
+        add_widget(&app, &asked.into());
+        let ctx = egui::Context::default();
+        settle(&app, &ctx);
+        let (_, inks) = edges_and_inks(&pass(&app, &ctx, vec![]));
+        assert!(
+            inks.iter().any(|c| c.r() == 255 && c.a() == 255),
+            "the words keep their ink: {inks:?}"
+        );
+        inks.into_iter()
+            .filter(|c| c.a() > 0 && c.a() < 255)
+            .collect::<Vec<_>>()
+    };
+    let lit = faint(toml::toml! { text_glow = 0.6 });
+    assert!(
+        lit.iter().any(|c| c.r() > 0 && c.g() == 0 && c.b() == 0),
+        "red words glow red: {lit:?}"
+    );
+    let plain = faint(toml::Table::new());
+    assert!(plain.is_empty(), "no glow asked, none drawn: {plain:?}");
+}
+
 #[test]
 fn a_widget_s_own_shadow_spreads_past_its_box() {
     let out = plain_with(

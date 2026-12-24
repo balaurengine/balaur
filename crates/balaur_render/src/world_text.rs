@@ -332,6 +332,7 @@ mod backend {
 
     use balaur_core::Engine;
     use balaur_text::Shaped;
+    use egui::Color32;
     use glamx::Vec2;
     use kiss3d::context::Context;
     use kiss3d::resource::{GpuMesh2d, GpuMesh3d, Texture, TextureManager};
@@ -551,10 +552,13 @@ mod backend {
     ) -> Vec<Layer> {
         let all: Vec<usize> = (0..shaped.quads.len() + shaped.lines.len()).collect();
         let mut out: Vec<Layer> = Vec::new();
+        let channel = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+        let [r, g, b, a] = style.color.map(channel);
+        let tint = Color32::from_rgba_unmultiplied(r, g, b, a);
         // The shadow, then the outline's ring: the copies a widget's label
         // draws too, a layer a colour.
         let mut held = None;
-        for (shift, colour) in look.effects.copies() {
+        for (shift, colour) in look.effects.copies(tint) {
             let Some(colour) = colour else {
                 continue;
             };

@@ -358,7 +358,10 @@ pub(crate) fn shaped_label(
         origin,
         color,
         linked,
-        &widget.text_look.effects,
+        &widget
+            .text_look
+            .effects
+            .glowing(widget.text_glow, font.size),
         at.eng.time(),
     );
     if let Some(color) = linked {

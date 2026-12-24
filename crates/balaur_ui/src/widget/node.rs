@@ -347,6 +347,8 @@ pub struct WidgetFields {
     pub fill_over: [f32; 4],
     pub stroke_over: [f32; 4],
     pub text_over: [f32; 4],
+    /// How strongly the words glow in their own ink, 0 to 1.
+    pub text_glow: f32,
     /// A shadow of its own, `[x, y, blur, spread]`, in `shadow_color`.
     pub shadow: [f32; 4],
     pub shadow_color: [f32; 4],

@@ -141,7 +141,10 @@ fn face_of(
         chip,
         size,
         gap,
-        effects: widget.text_look.effects,
+        effects: widget
+            .text_look
+            .effects
+            .glowing(widget.text_glow, font.size),
     }
 }
 

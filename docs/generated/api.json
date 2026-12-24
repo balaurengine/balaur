@@ -16390,6 +16390,7 @@
       "fill_over",
       "stroke_over",
       "text_over",
+      "text_glow",
       "shadow",
       "shadow_color",
       "stroke",
@@ -26421,7 +26422,7 @@
       },
       "dashed": {
         "default": false,
-        "description": "Draw the outline in dashes, as a guide over a picture is drawn, rather than whole; square at the corners",
+        "description": "Draw the outline in dashes, as a guide over a picture is drawn, rather than whole; it follows the corners",
         "group": "paint",
         "type": "bool"
       },
@@ -26858,6 +26859,14 @@
         "description": "Text color; fully transparent takes the theme's colour for this widget's role or kind, and failing that a near-white",
         "group": "paint",
         "type": "color"
+      },
+      "text_glow": {
+        "default": 0.0,
+        "description": "How strongly the words glow in their own ink, a soft light reaching half their size out: CSS's `text-shadow: 0 0 0.5em currentColor` at this alpha, what a tween lights and lets go. Zero is none",
+        "group": "paint",
+        "max": 1.0,
+        "min": 0.0,
+        "type": "float"
       },
       "text_key": {
         "default": "",

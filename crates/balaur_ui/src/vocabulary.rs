@@ -554,6 +554,7 @@ pub(crate) mod keys {
     pub(crate) const FILL_OVER: &str = "fill_over";
     pub(crate) const STROKE_OVER: &str = "stroke_over";
     pub(crate) const TEXT_OVER: &str = "text_over";
+    pub(crate) const TEXT_GLOW: &str = "text_glow";
     pub(crate) const SHADOW: &str = "shadow";
     pub(crate) const SHADOW_COLOR: &str = "shadow_color";
     pub(crate) const NEIGHBOUR_UP: &str = "neighbour_up";

@@ -210,6 +210,18 @@ fn ring(rect: Rect, radius: CornerRadius, by: f32) -> Vec<(Pos2, egui::Vec2)> {
     points
 }
 
+/// The middle of a `width` wide edge just inside `rect`, corner by corner
+/// from the top left one clockwise, each a run of points round it.
+pub(crate) fn edge_corners(rect: Rect, radius: CornerRadius, width: f32) -> [Vec<Pos2>; 4] {
+    let points = ring(rect.shrink(width / 2.0), radius, -width / 2.0);
+    std::array::from_fn(|corner| {
+        points[corner * CORNER_STEPS..(corner + 1) * CORNER_STEPS]
+            .iter()
+            .map(|(at, _)| *at)
+            .collect()
+    })
+}
+
 /// The strip between two rings of as many points, each ring in its colour.
 fn band(mesh: &mut egui::epaint::Mesh, from: (&[Pos2], Color32), to: (&[Pos2], Color32)) {
     #[allow(clippy::cast_possible_truncation, reason = "a ring of 32 points")]

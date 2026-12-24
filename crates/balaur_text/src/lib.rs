@@ -904,8 +904,8 @@ pub(crate) fn decorations(run: &cosmic_text::LayoutRun<'_>) -> Vec<(Rect, Option
     bars
 }
 
-/// An outline around a block's glyphs and a shadow behind them: the same
-/// quads drawn again, offset and tinted, under the text.
+/// An outline around a block's glyphs, a shadow behind them and a glow round
+/// them: the same quads drawn again, offset and tinted, under the text.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Effects {
     /// How far the outline reaches, in the block's pixels; zero draws none.
@@ -914,12 +914,52 @@ pub struct Effects {
     /// How far the shadow is moved; zero draws none.
     pub shadow_offset: Vec2,
     pub shadow_color: Color32,
+    /// How far a soft light round the glyphs reaches, in the text's own
+    /// colour, and how strong it is, 0 to 1; zero of either draws none.
+    pub glow_size: f32,
+    pub glow: f32,
+}
+
+/// The copies a soft light round a text is made of, `size` pixels out in
+/// `color`: rings of it, each fainter than the one inside it.
+fn glow_copies(size: f32, color: Color32) -> impl Iterator<Item = (Vec2, Color32)> + use<> {
+    // How far out each ring is and each of its copies' share of the colour.
+    const RINGS: [(f32, f32); 4] = [(0.2, 0.12), (0.45, 0.08), (0.7, 0.05), (1.0, 0.025)];
+    const ROUND: u8 = 12;
+    let rings = if size > 0.0 && color.a() > 0 {
+        RINGS.as_slice()
+    } else {
+        &[]
+    };
+    rings.iter().flat_map(move |&(out, share)| {
+        (0..ROUND).map(move |step| {
+            let turn = f32::from(step) / f32::from(ROUND) * std::f32::consts::TAU;
+            let reach = size * out;
+            (
+                vec2(libm::cosf(turn) * reach, libm::sinf(turn) * reach),
+                color.gamma_multiply(share),
+            )
+        })
+    })
 }
 
 impl Effects {
-    /// The offsets each copy is drawn at, back to front, with its colour:
-    /// the shadow, the outline's eight neighbours, then the text at none.
-    pub fn copies(&self) -> impl Iterator<Item = (Vec2, Option<Color32>)> + use<> {
+    /// These with a soft light round the glyphs, `strength` strong, reaching
+    /// half a letter `font_size` high.
+    #[must_use]
+    pub fn glowing(self, strength: f32, font_size: f32) -> Self {
+        Self {
+            glow_size: font_size / 2.0,
+            glow: strength.clamp(0.0, 1.0),
+            ..self
+        }
+    }
+
+    /// The offsets each copy is drawn at, back to front, with its colour,
+    /// the glow's from the text's `tint`:
+    /// the glow, the shadow, the outline's eight neighbours, then the text at
+    /// none.
+    pub fn copies(&self, tint: Color32) -> impl Iterator<Item = (Vec2, Option<Color32>)> + use<> {
         const AROUND: [(f32, f32); 8] = [
             (-1.0, -1.0),
             (0.0, -1.0),
@@ -934,8 +974,9 @@ impl Effects {
             .then_some((self.shadow_offset, Some(self.shadow_color)));
         let (radius, ring) = (self.outline_size, Some(self.outline_color));
         let outline = (radius > 0.0).then_some(AROUND).into_iter().flatten();
-        shadow
-            .into_iter()
+        glow_copies(self.glow_size, tint.gamma_multiply(self.glow))
+            .map(|(at, color)| (at, Some(color)))
+            .chain(shadow)
             .chain(outline.map(move |(x, y)| (vec2(x * radius, y * radius), ring)))
             .chain(std::iter::once((Vec2::ZERO, None)))
     }
@@ -964,10 +1005,10 @@ pub fn paint(
     };
     let mut mesh = Mesh::with_texture(texture);
     // Sized once: growing a mesh quad by quad was most of a caption's allocations.
-    let rects = effects.copies().count() * (shaped.quads.len() + shaped.lines.len());
+    let rects = effects.copies(tint).count() * (shaped.quads.len() + shaped.lines.len());
     mesh.reserve_triangles(rects * 2);
     mesh.reserve_vertices(rects * 4);
-    for (shift, flat) in effects.copies() {
+    for (shift, flat) in effects.copies(tint) {
         let at = origin.to_vec2() + shift;
         for quad in &shaped.quads {
             let mut rect = quad.rect.translate(at);
@@ -1137,3 +1178,22 @@ impl TextState {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod effects_tests {
+    use super::{Color32, Effects, Vec2};
+
+    #[test]
+    fn a_glow_is_rings_of_the_text_s_colour_under_it_and_none_at_no_strength() {
+        let ink = Color32::from_rgb(200, 40, 40);
+        let lit: Vec<_> = Effects::default().glowing(0.6, 16.0).copies(ink).collect();
+        let (last, rings) = lit.split_last().expect("the text itself");
+        assert_eq!(*last, (Vec2::ZERO, None), "the text is drawn last");
+        assert!(rings.len() > 8, "one ring is an outline, not a glow");
+        assert!(rings.iter().all(|(at, _)| at.length() <= 8.01));
+        let alpha = |at: usize| rings[at].1.map_or(0, |color| color.a());
+        assert!(alpha(0) > alpha(rings.len() - 1), "it fades outward");
+        let none = Effects::default().glowing(0.0, 16.0).copies(ink).count();
+        assert_eq!(none, 1);
+    }
+}

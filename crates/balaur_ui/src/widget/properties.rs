@@ -454,6 +454,9 @@ pub(crate) struct WidgetProperties {
     /// A colour laid over the words' ink at its own alpha, in every state, as `fill_over` over the fill; fully transparent lays nothing
     #[property(color, default = [0.0, 0.0, 0.0, 0.0], group = "paint")]
     pub(crate) text_over: [f32; 4],
+    /// How strongly the words glow in their own ink, a soft light reaching half their size out: CSS's `text-shadow: 0 0 0.5em currentColor` at this alpha, what a tween lights and lets go. Zero is none
+    #[property(default = 0.0, min = 0.0, max = 1.0, group = "paint")]
+    pub(crate) text_glow: f32,
     /// A shadow this one widget casts beside its role's, in every state, `[x, y, blur, spread]` in design pixels, in `shadow_color`: what a tween grows, a ring opening out of an edge
     #[property(default = [0.0, 0.0, 0.0, 0.0], group = "paint")]
     pub(crate) shadow: [f32; 4],
@@ -469,7 +472,7 @@ pub(crate) struct WidgetProperties {
     /// Corner radius in design pixels, a `progress_bar`'s, an `image`'s and a `view`'s included; below zero takes the theme's own, which for a button is as round as its text is tall
     #[property(default = -1.0, group = "paint")]
     pub(crate) corner_radius: f32,
-    /// Draw the outline in dashes, as a guide over a picture is drawn, rather than whole; square at the corners
+    /// Draw the outline in dashes, as a guide over a picture is drawn, rather than whole; it follows the corners
     #[property(group = "paint")]
     pub(crate) dashed: bool,
     /// Fade a root in as it appears, over egui's fade time

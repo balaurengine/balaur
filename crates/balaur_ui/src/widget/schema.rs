@@ -172,6 +172,7 @@ const PAINTED: &[&str] = &[
     k::STROKE,
     k::STROKE_OVER,
     k::TEXT_OVER,
+    k::TEXT_GLOW,
     k::SHADOW,
     k::SHADOW_COLOR,
     k::DASHED,
@@ -484,6 +485,7 @@ cache_fields! {
         k::FILL_OVER => widget.fill_over = asked.fill_over;
         k::STROKE_OVER => widget.stroke_over = asked.stroke_over;
         k::TEXT_OVER => widget.text_over = asked.text_over;
+        k::TEXT_GLOW => widget.text_glow = asked.text_glow;
         k::SHADOW => widget.shadow = asked.shadow;
         k::SHADOW_COLOR => widget.shadow_color = asked.shadow_color;
         k::STROKE => widget.stroke = asked.stroke.clone();

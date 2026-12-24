@@ -41,6 +41,7 @@ impl Default for TextStyle {
                 outline_color: Color32::BLACK,
                 shadow_offset: egui::Vec2::ZERO,
                 shadow_color: Color32::from_black_alpha(128),
+                ..crate::Effects::default()
             },
         }
     }
@@ -161,6 +162,7 @@ pub fn read(table: &toml::Value) -> TextStyle {
             outline_color: quad(k::OUTLINE_COLOR).map_or(base.effects.outline_color, colour),
             shadow_offset: vec2(number(k::SHADOW_OFFSET_X), number(k::SHADOW_OFFSET_Y)),
             shadow_color: quad(k::SHADOW_COLOR).map_or(base.effects.shadow_color, colour),
+            ..base.effects
         },
     }
 }
