@@ -656,6 +656,7 @@ transition = 0.2                 # seconds every state eases over, as CSS's tran
 
 [button.hover]                   # under the pointer; [button.active] while held, [button.focus] with
                                  # keyboard focus, [button.disabled] while off, [button.checked] while on
+                                 # (a widget off whose theme has no disabled table is drawn at half its opacity)
 fill = "primary_fill_hover"
 
 [button.active]

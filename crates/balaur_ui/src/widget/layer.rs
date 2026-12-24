@@ -920,7 +920,13 @@ fn draw_kind(ui: &mut egui::Ui, at: &mut Painting<'_>, index: usize) {
     };
     let through = widget.pointer_through || widget.kind == w::VIEWPORT;
     if widget.disabled {
+        let opacity = ui.opacity();
         ui.disable();
+        // egui fades what is off. A theme's `disabled` table is the whole of
+        // how it looks, its colours as written.
+        if look.style.disabled.is_some() {
+            ui.set_opacity(opacity);
+        }
     }
     match widget.kind.as_str() {
         w::BUTTON => {

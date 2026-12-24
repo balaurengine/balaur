@@ -85,6 +85,35 @@ fn a_role_aligns_a_label_s_caption() {
     );
 }
 
+// What is off is painted in its `disabled` table's colours as written, and
+// at half its opacity where the theme has no such table.
+#[test]
+fn a_disabled_table_s_colours_are_painted_as_written() {
+    let (dir, app) = app();
+    std::fs::create_dir_all(dir.path().join("themes")).unwrap();
+    std::fs::write(
+        dir.path().join("themes/off.toml"),
+        "type = \"widget_theme\"\n\n[roles.stated]\nfill = \"#ff0000\"\n\n[roles.stated.disabled]\nfill = \"#00ff00\"\n\n[roles.plain]\nfill = \"#0000ff\"\n",
+    )
+    .unwrap();
+    for role in ["stated", "plain"] {
+        let mut params = toml::toml! { kind = "panel" theme = "themes/off.toml" enabled = false x = 0.0 y = 0.0 width = 80.0 height = 40.0 };
+        params.insert("role".into(), role.into());
+        add_widget(&app, &params.into());
+    }
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let fills = fills(&pass(&app, &ctx, Vec::new()));
+    assert!(
+        fills.contains(&egui::Color32::from_rgb(0, 255, 0)),
+        "{fills:?}"
+    );
+    assert!(
+        !fills.contains(&egui::Color32::from_rgb(0, 0, 255)),
+        "{fills:?}"
+    );
+}
+
 // A node's `icon_color` tints its glyph and wins over the role's. The
 // inspector marks each component section in that component's own colour,
 // which no role can hold, and it drew itself for want of this.
