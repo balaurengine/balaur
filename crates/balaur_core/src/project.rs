@@ -845,16 +845,37 @@ fn attach_named(eng: &Engine, pending: &[PendingScript]) -> Result<()> {
         .script_host()
         .ok_or_else(|| anyhow!("the scene attaches scripts but no script backend is running"))?;
     host.hold_inits();
-    let attached = pending.iter().try_for_each(|(entity, script, props)| {
-        if let Some(why) = plugin_attached(eng, script) {
-            bail!(why);
-        }
-        host.attach_with_props(crate::node_id_of(*entity), script, props)?;
-        crate::interpolate::follow_script(eng, *entity, host.as_ref());
-        Ok(())
-    });
-    host.release_inits();
+    // The scene asked for names its two parts; one a script builds inside an
+    // `init` is that `init`'s cost.
+    let nested = ATTACHING.replace(true);
+    let attach = || {
+        pending.iter().try_for_each(|(entity, script, props)| {
+            if let Some(why) = plugin_attached(eng, script) {
+                bail!(why);
+            }
+            host.attach_with_props(crate::node_id_of(*entity), script, props)?;
+            crate::interpolate::follow_script(eng, *entity, host.as_ref());
+            Ok(())
+        })
+    };
+    let attached = if nested {
+        attach()
+    } else {
+        crate::timings::measure(eng, "scripts/attach", attach)
+    };
+    if nested {
+        host.release_inits();
+    } else {
+        crate::timings::measure(eng, "scripts/init", || host.release_inits());
+    }
+    ATTACHING.set(nested);
     attached
+}
+
+thread_local! {
+    /// Whether a scene's scripts are being attached: an attach inside one
+    /// is timed as part of it.
+    static ATTACHING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// Run every script a node under `root` names, the root's included, children

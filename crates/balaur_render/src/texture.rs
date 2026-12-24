@@ -440,8 +440,12 @@ mod windowed {
     }
 
     /// Whether the picture a value names is on the GPU: one naming none, or
-    /// one that does not resolve, has nothing to wait for.
+    /// one that does not resolve, has nothing to wait for, and neither has a
+    /// run with no window, which uploads none.
     fn ready_2d(eng: &Engine, value: &toml::Value) -> bool {
+        if eng.try_resource::<crate::WindowedBackend>().is_none() {
+            return true;
+        }
         let Some(reference) = texture_of(value) else {
             return true;
         };

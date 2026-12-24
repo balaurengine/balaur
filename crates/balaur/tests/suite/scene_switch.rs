@@ -443,6 +443,36 @@ fn unload_hands_what_preload_handed_to_the_same_plugin() {
     );
 }
 
+#[test]
+fn a_preloaded_scene_s_scripts_are_readied_before_the_switch_attaches_them() {
+    let dir = tempfile::tempdir().unwrap();
+    project(dir.path(), "");
+    let late = SCREEN.replace("Screen", "Late");
+    std::fs::write(dir.path().join("scripts/late.bs"), late).unwrap();
+    let scene = screen("D", "").replace("scripts/screen.bs", "scripts/late.bs");
+    std::fs::write(dir.path().join("d.toml"), scene).unwrap();
+    let mut app = booted(dir.path());
+    let host = app.engine.script_host().unwrap();
+    assert!(host.readied("scripts/screen.bs"), "the main scene's");
+    assert!(!host.readied("scripts/late.bs"), "no scene has asked");
+    balaur_core::preload::scene(&app.engine, "d.toml").unwrap();
+    assert!(
+        !balaur_core::preload::ready(&app.engine, "d.toml").unwrap(),
+        "not ready while its script is queued"
+    );
+    assert!(
+        balaur_core::preload::ready(&app.engine, "b.toml").unwrap(),
+        "a scene whose script is held waits for none"
+    );
+    tick(&mut app, 2);
+    assert!(host.readied("scripts/late.bs"), "readied off the switch");
+    assert!(balaur_core::preload::ready(&app.engine, "d.toml").unwrap());
+    assert!(live(&app, "D").is_none(), "no node built");
+    switch(&mut app, "d.toml");
+    let d = live(&app, "D").expect("the switch builds it");
+    assert_eq!(field(&app, d, "inits"), 1, "its init runs at the switch");
+}
+
 thread_local! {
     static UPLOADED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }

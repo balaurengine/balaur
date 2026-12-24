@@ -57,6 +57,22 @@ pub trait ScriptHost<C: ?Sized> {
     /// rather than having to ask for them.
     fn attach_with_props(&self, node: NodeId, path: &str, props: &[(String, Value)]) -> Result<()>;
 
+    /// Ready the script at `path` to attach: its file built or read, and
+    /// linked, now, so the first node that names it pays for neither.
+    /// Nothing of it runs.
+    ///
+    /// # Errors
+    /// If the file does not build: what attaching it would say.
+    fn ready(&self, _path: &str) -> Result<()> {
+        Ok(())
+    }
+
+    /// Whether the script at `path` is held, built or read: what
+    /// [`ScriptHost::ready`] and an attach leave.
+    fn readied(&self, _path: &str) -> bool {
+        true
+    }
+
     /// Hold every `init` the attaches from here would run, until the
     /// matching [`ScriptHost::release_inits`]: a scene attaches all its
     /// scripts before any `init` runs, so one may reach another's.

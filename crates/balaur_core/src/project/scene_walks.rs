@@ -9,10 +9,33 @@ use super::*;
 
 /// [`crate::preload::scene`]: the scene at `path` and every prefab under it
 /// parsed into [`SceneFiles`], each component value handed to its
-/// preloaders. A prefab instanced twice is walked once.
+/// preloaders, and each script file they attach queued to be readied. A
+/// prefab instanced twice is walked once.
 pub(crate) fn preload_scene(eng: &Engine, path: &str) -> Result<()> {
     let mut seen = Vec::new();
     preload_walk(eng, path, &mut seen)
+}
+
+/// The script file an override names for the node it retunes, if it names one.
+fn override_script(keys: &toml::Table) -> Option<&str> {
+    keys.get(keys::SCRIPT)?
+        .get(keys::SOURCE)?
+        .as_str()
+        .filter(|source| !source.is_empty())
+}
+
+/// The script files `node` attaches: its own, and each one an override gives
+/// a node of the prefab it instances.
+fn scripts_of(node: &SceneNode) -> impl Iterator<Item = &str> {
+    let own = node.script.as_ref().map(ScriptRef::source);
+    let overridden = node
+        .overrides
+        .values()
+        .filter_map(toml::Value::as_table)
+        .filter_map(override_script);
+    own.into_iter()
+        .chain(overridden)
+        .filter(|source| !source.is_empty())
 }
 
 fn preload_walk(eng: &Engine, path: &str, seen: &mut Vec<String>) -> Result<()> {
@@ -30,6 +53,9 @@ fn preload_walk(eng: &Engine, path: &str, seen: &mut Vec<String>) -> Result<()> 
                 crate::preload::feed(eng, key, value);
             }
         }
+        for source in scripts_of(node) {
+            crate::preload::queue_script(eng, source);
+        }
         if let Some(prefab) = &node.instance {
             preload_walk(eng, prefab, seen)?;
         }
@@ -38,7 +64,8 @@ fn preload_walk(eng: &Engine, path: &str, seen: &mut Vec<String>) -> Result<()> 
 }
 
 /// Whether the scene at `path` and every prefab under it have each component
-/// value ready ([`crate::preload::ready`]). Reads a file not read yet.
+/// value ready and no script file still queued ([`crate::preload::ready`]).
+/// Reads a file not read yet.
 pub(crate) fn scene_ready(eng: &Engine, path: &str) -> Result<bool> {
     let mut seen = Vec::new();
     ready_walk(eng, path, &mut seen)
@@ -61,6 +88,9 @@ fn ready_walk(eng: &Engine, path: &str, seen: &mut Vec<String>) -> Result<bool> 
             if !crate::preload::value_ready(eng, key, value) {
                 return Ok(false);
             }
+        }
+        if scripts_of(node).any(|source| crate::preload::script_queued(eng, source)) {
+            return Ok(false);
         }
         if let Some(prefab) = &node.instance
             && !ready_walk(eng, prefab, seen)?

@@ -30,8 +30,9 @@ name = "Later"
 texture = "art/later.png"
 "#;
 
-/// How many frames the scene took to be ready, and whether it was ever not.
-fn frames_to_ready() -> (Option<u64>, bool) {
+/// The project booted, with no window yet: a main scene, and one with a
+/// sprite that nothing instances.
+fn booted() -> (tempfile::TempDir, balaur::App) {
     let dir = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(dir.path().join("scenes")).unwrap();
     std::fs::create_dir_all(dir.path().join("art")).unwrap();
@@ -49,6 +50,12 @@ fn frames_to_ready() -> (Option<u64>, bool) {
     config.watch = false;
     let mut app = standard_app(config).unwrap();
     app.load_project().unwrap();
+    (dir, app)
+}
+
+/// How many frames the scene took to be ready, and whether it was ever not.
+fn frames_to_ready() -> (Option<u64>, bool) {
+    let (_dir, mut app) = booted();
     let seen = Rc::new(RefCell::new((0u64, None, false)));
     {
         let seen = seen.clone();
@@ -73,6 +80,16 @@ fn frames_to_ready() -> (Option<u64>, bool) {
     balaur_render::kiss3d_backend::run_offscreen(app, "preload", 64, 64).unwrap();
     let seen = seen.borrow();
     (seen.1, seen.2)
+}
+
+#[test]
+fn a_run_with_no_window_has_no_picture_to_wait_for() {
+    let (_dir, app) = booted();
+    balaur_core::preload::scene(&app.engine, "scenes/later.toml").unwrap();
+    assert!(
+        balaur_core::preload::ready(&app.engine, "scenes/later.toml").unwrap(),
+        "nothing uploads a picture here, so nothing is waited on"
+    );
 }
 
 #[test]

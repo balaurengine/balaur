@@ -27,8 +27,9 @@ impl TitleScreen {
 }
 ```
 
-- `scene::preload(path)` reads and parses a scene ahead of its switch, and starts its pictures decoding on a
-  worker thread. It builds no node, and a file that does not read ends the call.
+- `scene::preload(path)` reads and parses a scene ahead of its switch, starts its pictures decoding on a
+  worker thread and readies the script files it attaches, one a frame. It builds no node, and a file that
+  does not read ends the call.
 - `scene::switch` happens at the end of the tick. `fade` is the seconds the two scenes cross over in.
 - A switch to the scene already running builds it again, which is how a level resets.
 - `scene::unload(path)` lets go of what a preload readied.

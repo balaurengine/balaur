@@ -486,12 +486,12 @@ stateDiagram-v2
 | State | What is true |
 | --- | --- |
 | `cold` | Nothing kept. A switch reads and parses the file and decodes its pictures on the frame. |
-| `warm` | The file and its prefabs are parsed in `SceneFiles`, and pictures are decoding or uploaded. No node exists. An edited file is parsed again on its next read, its modified time moved. |
+| `warm` | The file and its prefabs are parsed in `SceneFiles`, pictures are decoding or uploaded, and the script files they attach are readied one a frame. No node exists. An edited file is parsed again on its next read, its modified time moved. |
 | `standing` | Its root hangs under the node a switch named, and `Scenes` lists the node, the file and the root. `scene.current(under)` answers the root. |
 
 | From | Trigger | To | What it does |
 | --- | --- | --- | --- |
-| `cold` | `scene.preload` | `warm` | Read and parsed, components handed to their preloaders. An error when a file does not read |
+| `cold` | `scene.preload` | `warm` | Read and parsed, components handed to their preloaders, script files queued to be readied. An error when a file does not read |
 | `standing` | Switch elsewhere under its node | `warm` | Freed, `on_free` running |
 | `standing` | Switch to its own file | `standing` | Freed and built again, `init` running |
 | `warm` | `scene.unload` | `cold` | Parsed files dropped, pictures let go |

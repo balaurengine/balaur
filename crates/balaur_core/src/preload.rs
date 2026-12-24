@@ -6,7 +6,9 @@
 //! boot for every screen an app has, and hands each node's component values
 //! to the plugins that asked ([`on_component`]), so a plugin can start its
 //! own slow part off the frame: the UI decodes a widget's picture on a worker
-//! thread and uploads it in a later pass.
+//! thread and uploads it in a later pass. The script files a readied scene
+//! attaches are built or read and linked too, one a frame
+//! (`ready_scripts_system`), so the switch attaches files it has.
 //!
 //! A packed game warms every scene it ships, one a frame, once its first
 //! frame is out (`warm_system`). A dev run reads the sources as it goes.
@@ -93,14 +95,70 @@ pub fn on_component(eng: &Engine, component: &str, warming: Warming) {
         .push(warming);
 }
 
-/// Read and parse the scene at `path` and every prefab under it, and hand
-/// each component value to its preloaders.
+/// Read and parse the scene at `path` and every prefab under it, hand each
+/// component value to its preloaders, and queue the script files they attach
+/// for [`ready_scripts_system`].
 ///
 /// # Errors
 /// If a file does not read or a document does not parse: what a switch to it
 /// would have said, said now.
 pub fn scene(eng: &Engine, path: &str) -> Result<()> {
     crate::project::preload_scene(eng, path)
+}
+
+/// The script files of readied scenes still to build or read.
+#[derive(Default)]
+pub struct ScriptsToReady(std::collections::VecDeque<String>);
+
+/// Queue the script at `path` to be readied, once; one the host holds
+/// already has nothing to wait for.
+pub(crate) fn queue_script(eng: &Engine, path: &str) {
+    if eng.script_host().is_none_or(|host| host.readied(path)) {
+        return;
+    }
+    if eng.try_resource::<ScriptsToReady>().is_none() {
+        eng.insert_resource(ScriptsToReady::default());
+    }
+    let waiting = eng.resource::<ScriptsToReady>();
+    let mut waiting = waiting.borrow_mut();
+    if !waiting.0.iter().any(|queued| queued == path) {
+        waiting.0.push_back(path.to_string());
+    }
+}
+
+/// Whether the script at `path` is queued, still to build or read.
+pub(crate) fn script_queued(eng: &Engine, path: &str) -> bool {
+    eng.try_resource::<ScriptsToReady>()
+        .is_some_and(|waiting| waiting.borrow().0.iter().any(|queued| queued == path))
+}
+
+/// The next queued script file, once the frame is drawn: one a frame, by
+/// count and not by the clock, so the same run readies the same file on the
+/// same frame. A file that does not build is left for the scene that
+/// attaches it to report. A device short of memory is readied nothing more,
+/// as it is warmed nothing more.
+pub(crate) fn ready_scripts_system(eng: &Engine, _dt: f32) {
+    let Some(waiting) = eng.try_resource::<ScriptsToReady>() else {
+        return;
+    };
+    if waiting.borrow().0.is_empty() {
+        return;
+    }
+    if crate::facts::device(eng).memory_warnings > 0 {
+        waiting.borrow_mut().0.clear();
+        return;
+    }
+    let Some(host) = eng.script_host() else {
+        return;
+    };
+    let next = waiting.borrow_mut().0.pop_front();
+    if let Some(path) = next {
+        crate::timings::measure(eng, "scripts/ready", || {
+            if let Err(why) = host.ready(&path) {
+                tracing::debug!("readying {path}: {why:#}");
+            }
+        });
+    }
 }
 
 /// Let go of what [`scene`] warmed: whatever the file and its prefabs have

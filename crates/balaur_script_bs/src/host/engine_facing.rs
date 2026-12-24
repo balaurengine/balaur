@@ -92,6 +92,14 @@ impl ScriptHost<Engine> for BsHost {
         Ok(Module::new(name, self.inner.registry.declared.clone()))
     }
 
+    fn ready(&self, path: &str) -> Result<()> {
+        self.file(path).map(|_| ())
+    }
+
+    fn readied(&self, path: &str) -> bool {
+        self.inner.files.borrow().contains_key(&key_of(path))
+    }
+
     fn attach_with_props(&self, node: NodeId, path: &str, props: &[(String, Value)]) -> Result<()> {
         let file = self.file(path)?;
         let mut init: Vec<(&str, L)> = vec![];

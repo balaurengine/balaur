@@ -575,6 +575,7 @@ impl App {
             }
         });
         app.add_system(Stage::Last, crate::preload::warm_system);
+        app.add_system(Stage::Last, crate::preload::ready_scripts_system);
         app.add_arrivals();
     }
 
