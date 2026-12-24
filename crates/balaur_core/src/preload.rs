@@ -97,7 +97,7 @@ pub fn on_component(eng: &Engine, component: &str, warming: Warming) {
 
 /// Read and parse the scene at `path` and every prefab under it, hand each
 /// component value to its preloaders, and queue the script files they attach
-/// for [`ready_scripts_system`].
+/// for `ready_scripts_system`.
 ///
 /// # Errors
 /// If a file does not read or a document does not parse: what a switch to it
