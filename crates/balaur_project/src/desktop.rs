@@ -1,9 +1,10 @@
 //! The shell around a running game: handing it a URL to open, or a file to
 //! show in the file manager.
 //!
-//! Three shells, because each hands work over differently. A desktop asks the
-//! system's own handler (`opener`), a phone its browser (`webbrowser`, an intent
-//! on Android), and a browser tab calls `window.open`.
+//! Each shell hands work over its own way. A Mac's workspace is asked in
+//! process, which a sandboxed app may do and a helper it runs may not; another
+//! desktop's own handler goes through `opener`, a phone's browser through
+//! `webbrowser` or an intent on Android, and a browser tab's is `window.open`.
 //!
 //! Both are effects on the world outside the simulation and neither is
 //! recorded, the way rumble is not: a replay must not open a browser window,
@@ -12,18 +13,17 @@
 
 use anyhow::{Result, bail};
 
-/// The desktop shell, through `opener`: the system's own handler for a URL,
-/// and the file manager. Gated once here rather than on each item inside,
-/// which a phone and a tab both lack.
+/// The desktop shell: the system's own handler for a URL, and the file
+/// manager. Gated once here rather than on each item inside, which a phone
+/// and a tab both lack.
 #[cfg(desktop)]
 mod shell {
     use std::path::Path;
 
     use anyhow::{Result, bail};
 
-    pub(super) fn hand_over(url: &str) -> Result<()> {
-        opener::open(url).map_err(|e| anyhow::anyhow!("opening {url:?}: {e}"))
-    }
+    #[cfg(target_os = "macos")]
+    use super::workspace as system;
 
     /// Show a file in the file manager, selected where the platform can.
     ///
@@ -33,7 +33,55 @@ mod shell {
         if !path.exists() {
             bail!("{} does not exist", path.display());
         }
-        opener::reveal(path).map_err(|e| anyhow::anyhow!("revealing {}: {e}", path.display()))
+        system::reveal(path)
+    }
+
+    pub(super) fn hand_over(url: &str) -> Result<()> {
+        system::open(url)
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    mod system {
+        use std::path::Path;
+
+        use anyhow::Result;
+
+        pub(super) fn open(url: &str) -> Result<()> {
+            opener::open(url).map_err(|e| anyhow::anyhow!("opening {url:?}: {e}"))
+        }
+
+        pub(super) fn reveal(path: &Path) -> Result<()> {
+            opener::reveal(path).map_err(|e| anyhow::anyhow!("revealing {}: {e}", path.display()))
+        }
+    }
+}
+
+/// A Mac's `NSWorkspace`.
+#[cfg(target_os = "macos")]
+mod workspace {
+    use std::path::Path;
+
+    use anyhow::{Context as _, Result, bail};
+    use objc2_app_kit::NSWorkspace;
+    use objc2_foundation::{NSArray, NSString, NSURL};
+
+    pub(super) fn open(url: &str) -> Result<()> {
+        let address = NSURL::URLWithString(&NSString::from_str(url))
+            .with_context(|| format!("opening {url:?}: not a URL the system reads"))?;
+        if !NSWorkspace::sharedWorkspace().openURL(&address) {
+            bail!("opening {url:?}: the system found nothing to open it with");
+        }
+        Ok(())
+    }
+
+    pub(super) fn reveal(path: &Path) -> Result<()> {
+        let whole = path
+            .canonicalize()
+            .with_context(|| format!("revealing {}", path.display()))?;
+        let file = NSURL::fileURLWithPath(&NSString::from_str(&whole.to_string_lossy()));
+        NSWorkspace::sharedWorkspace()
+            .activateFileViewerSelectingURLs(&NSArray::from_retained_slice(&[file]));
+        Ok(())
     }
 }
 

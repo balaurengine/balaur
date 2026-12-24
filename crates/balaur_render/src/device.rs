@@ -257,9 +257,9 @@ pub(crate) fn keep_awake(on: bool) {
 }
 
 /// What the on-screen keyboard covers: the part of the window the visual
-/// viewport no longer reaches. A window asks kiss3d, which asks UIKit or the
-/// Android activity and answers zero on a desktop; from Android 15 the
-/// system's own word comes first.
+/// viewport no longer reaches. A window asks kiss3d, which asks UIKit and
+/// answers zero on a desktop; on Android the window's own insets say it, and
+/// none is up until they do.
 #[cfg(target_family = "wasm")]
 fn keyboard_height(_window: &kiss3d::window::Window) -> f32 {
     let Some(window) = web_sys::window() else {
@@ -281,9 +281,12 @@ fn keyboard_height(_window: &kiss3d::window::Window) -> f32 {
 #[cfg(not(target_family = "wasm"))]
 fn keyboard_height(window: &kiss3d::window::Window) -> f32 {
     #[cfg(target_os = "android")]
-    if let Some(covered) = balaur_platform::covered() {
-        return covered.keyboard as f32 * window.render_scale() as f32;
+    {
+        balaur_platform::covered().map_or(0.0, |covered| {
+            covered.keyboard as f32 * window.render_scale() as f32
+        })
     }
+    #[cfg(not(target_os = "android"))]
     window.keyboard_height()
 }
 
@@ -301,7 +304,7 @@ fn previewed(app: &App, screen: [f32; 2], scale: f32) -> Option<([f32; 4], [f32;
 }
 
 /// The page reads its insets off the shell's CSS; a window asks kiss3d, and
-/// from Android 15 the system's own word comes first.
+/// on Android the window's own insets come first, once heard.
 #[cfg(target_family = "wasm")]
 fn safe_area(_window: &kiss3d::window::Window) -> [f32; 4] {
     web::safe_area()

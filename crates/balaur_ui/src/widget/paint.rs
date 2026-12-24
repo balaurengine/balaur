@@ -10,6 +10,72 @@ use std::sync::Arc;
 
 use egui::{Color32, CornerRadius, FontId, Galley, Pos2, Rect, Stroke, StrokeKind, TextureId};
 
+use crate::widget::round_cut;
+
+/// The outline a box with round corners cuts what it holds to.
+struct RoundCut {
+    outline: Vec<Pos2>,
+    /// The squares its corners are round in: a fill clear of all four is
+    /// left as it is.
+    corners: [Rect; 4],
+    pixels: f32,
+}
+
+impl RoundCut {
+    fn new(edge: Rect, radius: CornerRadius, pixels: f32) -> Self {
+        use egui::emath::GuiRounding as _;
+        let edge = edge.round_to_pixels(pixels);
+        let square = |at: Pos2, inward: egui::Vec2, radius: u8| {
+            Rect::from_two_pos(at, at + inward * f32::from(radius))
+        };
+        Self {
+            outline: outline(edge, radius),
+            corners: [
+                square(edge.left_top(), egui::vec2(1.0, 1.0), radius.nw),
+                square(edge.right_top(), egui::vec2(-1.0, 1.0), radius.ne),
+                square(edge.left_bottom(), egui::vec2(1.0, -1.0), radius.sw),
+                square(edge.right_bottom(), egui::vec2(-1.0, -1.0), radius.se),
+            ],
+            pixels,
+        }
+    }
+
+    fn apply(&self, shape: &mut Shape) {
+        use egui::emath::GuiRounding as _;
+        match shape {
+            egui::Shape::Vec(shapes) => shapes.iter_mut().for_each(|shape| self.apply(shape)),
+            egui::Shape::Rect(plain)
+                if plain.stroke.is_empty()
+                    && plain.brush.is_none()
+                    && plain.blur_width == 0.0
+                    && plain.angle == 0.0
+                    && self
+                        .corners
+                        .iter()
+                        .any(|corner| corner.intersect(plain.rect).is_positive()) =>
+            {
+                let filled = outline(plain.rect.round_to_pixels(self.pixels), plain.corner_radius);
+                let cut = round_cut::without_short_edges(
+                    round_cut::within(filled, &self.outline),
+                    round_cut::SHORTEST / self.pixels,
+                );
+                *shape = egui::Shape::convex_polygon(cut, plain.fill, Stroke::NONE);
+            }
+            _ => {}
+        }
+    }
+}
+
+/// The points round `rect` with its corners round, clockwise from its left.
+fn outline(rect: Rect, radius: CornerRadius) -> Vec<Pos2> {
+    let mut points = Vec::new();
+    egui::epaint::tessellator::path::rounded_rectangle(
+        &mut points,
+        egui::epaint::RoundedRect::new(rect, radius),
+    );
+    points
+}
+
 /// Several shapes painted as one, first to last.
 pub(crate) fn stack(shapes: Vec<Shape>) -> Shape {
     egui::Shape::Vec(shapes)
@@ -540,6 +606,26 @@ impl Brush {
             for at in mark.0.0..list.next_idx().0 {
                 list.mutate_shape(egui::layers::ShapeIdx(at), |clipped| {
                     stretch.apply(clipped);
+                });
+            }
+        });
+    }
+
+    /// Cut the plain fills painted since `mark` to `edge`'s round corners, as
+    /// CSS's `overflow: clip` does under a `border-radius`: egui's own clip is
+    /// a square one. A picture, a gradient, a line and text are cut square.
+    pub(crate) fn round_since(&self, mark: Mark, edge: Rect, radius: CornerRadius) {
+        if radius == CornerRadius::ZERO || !edge.is_positive() {
+            return;
+        }
+        let layer = self.0.layer_id();
+        let ctx = self.0.ctx();
+        let cut = RoundCut::new(edge, radius, ctx.pixels_per_point());
+        ctx.graphics_mut(|g| {
+            let list = g.entry(layer);
+            for at in mark.shapes.0.0..list.next_idx().0 {
+                list.mutate_shape(egui::layers::ShapeIdx(at), |clipped| {
+                    cut.apply(&mut clipped.shape);
                 });
             }
         });

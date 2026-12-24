@@ -363,3 +363,58 @@ fn a_turned_widget_keeps_the_clip_it_is_drawn_under() {
         "the column's clip, not one turned with the panel: {clip:?}"
     );
 }
+
+// CSS's `overflow: clip` follows a `border-radius`: a bar along a round
+// card's top edge starts where the corner is, and one clear of the corners
+// stays the rectangle it is.
+#[test]
+fn a_round_box_that_clips_cuts_a_fill_to_its_corners() {
+    let (_dir, app) = app();
+    let card = add_widget(
+        &app,
+        &toml::toml! { kind = "column" x = 0.0 y = 0.0 width = 100.0 height = 60.0 corner_radius = 12.0 padding = 0.0 widget_box = { overflow = "clip" } widget_layout = { align_items = "stretch", gap = [0.0, 30.0] } }
+            .into(),
+    );
+    for (name, fill) in [("Top", "#ff0000"), ("Middle", "#0000ff")] {
+        crate::support::add_child_widget(
+            &app,
+            card,
+            name,
+            &toml::toml! { kind = "panel" height = 4.0 padding = 0.0 corner_radius = 0.0 fill = (fill) }
+                .into(),
+        );
+    }
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let out = pass(&app, &ctx, vec![]);
+    let blue = egui::Color32::from_rgb(0, 0, 255);
+    assert!(
+        out.shapes
+            .iter()
+            .any(|s| matches!(&s.shape, egui::epaint::Shape::Rect(r) if r.fill == blue)),
+        "the bar clear of the corners is left alone"
+    );
+    let red = egui::Color32::from_rgb(255, 0, 0);
+    let bar = out
+        .shapes
+        .iter()
+        .find_map(|s| match &s.shape {
+            egui::epaint::Shape::Path(path) if path.fill == red => Some(path.points.clone()),
+            _ => None,
+        })
+        .expect("the bar along the edge is cut");
+    let least = |from: f32, to: f32| {
+        bar.iter()
+            .filter(|point| point.y >= from && point.y <= to)
+            .map(|point| point.x)
+            .fold(f32::INFINITY, f32::min)
+    };
+    assert!(least(-0.1, 0.1) > 8.0, "round at the top: {bar:?}");
+    // 12 - sqrt(12² - 8²) = 3.06 in, 4 down.
+    assert!((least(3.9, 4.1) - 3.06).abs() < 0.3, "4 down: {bar:?}");
+    // An edge shorter than the pixel it is feathered by folds over itself.
+    for (index, point) in bar.iter().enumerate() {
+        let next = bar[(index + 1) % bar.len()];
+        assert!(point.distance(next) >= 2.0, "short at {point:?}: {bar:?}");
+    }
+}

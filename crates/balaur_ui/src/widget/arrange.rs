@@ -903,11 +903,15 @@ pub(crate) fn lay_out_within(
     } else if crate::widget::node::clips_within(widget) {
         // What it holds is cut at its padding box, inside the border, as
         // CSS's `overflow: clip`.
-        let edge = padding_only(widget, &at.style(index)).around(viewport);
+        let style = at.style(index);
+        let edge = padding_only(widget, &style).around(viewport);
+        let corners = style.corners(edge, 0.0);
         let held = ui.clip_rect();
+        let mark = Brush::of(ui).mark();
         ui.set_clip_rect(held.intersect(edge));
         lay_out(ui, at, index, axis);
         ui.set_clip_rect(held);
+        Brush::of(ui).round_since(mark, edge, corners);
     } else {
         lay_out(ui, at, index, axis);
     }

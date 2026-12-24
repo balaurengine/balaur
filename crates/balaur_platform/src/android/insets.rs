@@ -27,8 +27,7 @@ pub struct Covered {
     pub keyboard: i32,
 }
 
-/// What covers the window, from Android 15 on, where its content rect leaves
-/// the bars out; `None` before, where the content rect says it.
+/// What covers the window, as its own insets say; `None` until they first do.
 pub fn covered() -> Option<Covered> {
     *COVERED.lock().unwrap_or_else(PoisonError::into_inner)
 }

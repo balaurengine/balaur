@@ -1355,6 +1355,8 @@ dependencies = [
  "balaur_script",
  "jni",
  "ndk-context",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
  "opener",
  "serde_json",
  "tempfile",
