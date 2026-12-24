@@ -8,7 +8,7 @@ inputs:
   version:
     description: >-
       The release tag to install. Defaults to the ref this action was called
-      at, so `@v0.2.0` installs v0.2.0 and the engine's own tag is the only
+      at, so `@v0.2.1` installs v0.2.1 and the engine's own tag is the only
       version number a game writes down. `nightly` follows the rolling build.
     required: false
     default: ""

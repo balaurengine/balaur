@@ -5,9 +5,9 @@ runtimes and the actions that know its flags from the same tag.
 
 | `uses:` | Produces |
 | --- | --- |
-| `balaurengine/balaur/.github/actions/setup@v0.2.0` | `balaur` on `PATH`, verified against the release's `SHA256SUMS`, with the templates you name |
-| `balaurengine/balaur/.github/actions/export-game@v0.2.0` | a signed build per target, uploaded as an artifact |
-| `balaurengine/balaur/.github/actions/build-engine@v0.2.0` | the editor and templates built from source, for features the published build lacks |
+| `balaurengine/balaur/.github/actions/setup@v0.2.1` | `balaur` on `PATH`, verified against the release's `SHA256SUMS`, with the templates you name |
+| `balaurengine/balaur/.github/actions/export-game@v0.2.1` | a signed build per target, uploaded as an artifact |
+| `balaurengine/balaur/.github/actions/build-engine@v0.2.1` | the editor and templates built from source, for features the published build lacks |
 
 `setup` installs the release its own ref names. `@main` and `nightly` follow the
 rolling nightly, which moves under a fixed name and is never cached.
@@ -25,10 +25,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: balaurengine/balaur/.github/actions/setup@v0.2.0
+      - uses: balaurengine/balaur/.github/actions/setup@v0.2.1
         with:
           targets: "linux-x64 windows-x64 web"
-      - uses: balaurengine/balaur/.github/actions/export-game@v0.2.0
+      - uses: balaurengine/balaur/.github/actions/export-game@v0.2.1
         with:
           targets: "linux-x64 windows-x64 web"
 ```
@@ -44,7 +44,7 @@ credential where that platform's tool looks and hand the exporter the identity's
 name.
 
 ```yaml
-      - uses: balaurengine/balaur/.github/actions/export-game@v0.2.0
+      - uses: balaurengine/balaur/.github/actions/export-game@v0.2.1
         with:
           targets: "macos-universal ios"
           macos-identity: "Developer ID Application: Studio (AB12CD34EF)"
@@ -93,7 +93,7 @@ one without networking:
       - uses: actions/checkout@v7
         with:
           repository: balaurengine/balaur
-          ref: v0.2.0
+          ref: v0.2.1
       - uses: ./.github/actions/build-engine
         with:
           target: linux-x64

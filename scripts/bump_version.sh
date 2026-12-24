@@ -107,6 +107,13 @@ rewrite(
     "editors/code/package.json",
     lambda t: t.replace(f'"version": "{base}"', f'"version": "{next_base}"', 1),
 )
+# Its lockfile names it twice, among packages with versions of their own.
+rewrite(
+    "editors/code/package-lock.json",
+    lambda t: re.sub(
+        rf'("name": "balaur",\n\s*"version": "){re.escape(base)}"', rf'\g<1>{next_base}"', t
+    ),
+)
 PY
 
 # Only the path dependencies move, so both of these are lockfile edits
@@ -116,7 +123,7 @@ for crate in balaur_plugin balaur_core balaur_script; do
   cargo update --quiet --manifest-path examples/extension_greeter/Cargo.toml -p "$crate"
 done
 
-printf '\nwrote Cargo.toml, Cargo.lock, editors/code/package.json,\n'
+printf '\nwrote Cargo.toml, Cargo.lock, editors/code/package{,-lock}.json,\n'
 printf 'and examples/extension_greeter/{Cargo.toml,Cargo.lock}\n'
 cat <<EOF
 

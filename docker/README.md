@@ -12,7 +12,7 @@ as useful in a GitHub Actions job as it is in a hosted builder.
 | Tag | What | Architectures |
 |---|---|---|
 | `:nightly` | follows `main`, once its `nightly` release is out | amd64, arm64 |
-| `:<version>` | a released engine, e.g. `:v0.2.0` | amd64, arm64 |
+| `:<version>` | a released engine, e.g. `:v0.2.1` | amd64, arm64 |
 | `:latest` | the newest release | amd64, arm64 |
 | `:nightly-android`, `:<version>-android` | the same, plus the Android SDK | amd64, arm64 |
 
@@ -46,8 +46,8 @@ downloaded; mount one and the export is fully offline:
 ```sh
 docker run --rm --network=none \
   -v "$PWD:/src:ro" -v "$PWD/out:/out" -v "$HOME/runtimes:/cache:ro" \
-  -e BALAUR_TARGET=linux-x64 -e BALAUR_VERSION=v0.2.0 \
-  ghcr.io/balaurengine/balaur:v0.2.0
+  -e BALAUR_TARGET=linux-x64 -e BALAUR_VERSION=v0.2.1 \
+  ghcr.io/balaurengine/balaur:v0.2.1
 ```
 
 `/cache` holds `runtimes/balaur/<version>/<target>`, which is the
