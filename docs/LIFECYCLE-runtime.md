@@ -1784,6 +1784,7 @@ Source: `crates/balaur_ui/src/widget/kinds.rs`, `dropdown`, `menu`, `dropped`, `
 | Up | A row clicked, `popup_rows` | Shut | Unless the row says `keep_open` or is a submenu. A pick reports `Edit::Choice`, which emits `value_changed`. |
 | Up | A click, as `close_on` says: `click_outside`, `click`, `never` | Shut, or Up for `never` | egui's `PopupCloseBehavior`. A `dropdown` uses `keep_open` to choose between the first two. |
 | Up | Escape | Shut | egui closes every kind. |
+| Up | Its button is not drawn: scrolled off, clipped or hidden | Shut | `shut::gone` writes `showing`. Next tick emits `closed`. |
 
 Starts Shut. Never ends.
 

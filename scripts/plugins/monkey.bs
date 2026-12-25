@@ -807,8 +807,10 @@ impl Monkey {
         }
         let widget = aimed.unwrap();
         // A dialog or menu that opened while it waited, or the widget gone
-        // off: no longer a press a reader could make.
-        if !holds(now.acting, widget.path()) {
+        // off: no longer a press a reader could make. An open menu's own
+        // button, which shuts it, is not among its rows.
+        let shuts = now.menu != nil && now.menu.unwrap().path() == widget.path();
+        if !shuts && !holds(now.acting, widget.path()) {
             return;
         }
         let rect = ui::widget_rect(widget);

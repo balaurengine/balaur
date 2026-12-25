@@ -176,3 +176,14 @@ pub(crate) fn held_up(
     ctx.data_mut(|d| d.insert_temp(held_id(entity), held));
     wrote.then_some(Edit::Showing(up))
 }
+
+/// The `showing` of a menu up last pass and not drawn this one: its button
+/// went off the clip or was hidden, so its rows are gone and it is shut. None
+/// for one whose own pass shut it, which [`held_up`] wrote.
+pub(crate) fn gone(ctx: &egui::Context, (entity, tick): (Entity, u64)) -> Option<Edit> {
+    let held = ctx.data(|d| d.get_temp::<Held>(held_id(entity)))?;
+    if !held.seen {
+        return None;
+    }
+    held_up(ctx, (entity, tick), true, false)
+}

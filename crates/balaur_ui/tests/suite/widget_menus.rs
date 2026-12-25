@@ -174,6 +174,47 @@ fn a_row_closes_its_menu_unless_it_keeps_it_open() {
     }
 }
 
+// Off the clip a menu's rows are not drawn, so nothing is up: left `showing`,
+// it could not be shut, and its rows read as seen.
+#[test]
+fn an_open_menu_pushed_out_of_view_or_hidden_is_shut() {
+    for hides in [false, true] {
+        let (_dir, mut app) = app();
+        let strip = toml::toml! {
+            kind = "scroll" x = 10.0 y = 10.0 width = 200.0 height = 40.0
+            widget_scroll = { axis = "horizontal" }
+        };
+        let strip = add_widget(&app, &strip.into());
+        let row = add_child_widget(&app, strip, "Row", &toml::toml! { kind = "row" }.into());
+        let wide = toml::toml! { kind = "panel" width = 600.0 height = 20.0 };
+        let wide = add_child_widget(&app, row, "Wide", &wide.into());
+        set_shown(&app, wide, false);
+        let menu =
+            toml::toml! { kind = "menu" text = "View" widget_menu = { options = ["One", "Two"] } };
+        let menu = add_child_widget(&app, row, "View", &menu.into());
+        let ctx = egui::Context::default();
+        settle(&app, &ctx);
+        let at = balaur_ui::widget_rect(menu)
+            .expect("the menu is drawn")
+            .center();
+        pass(&app, &ctx, press(at, true));
+        pass(&app, &ctx, press(at, false));
+        pass(&app, &ctx, vec![]);
+        consume_input(&mut app);
+        assert!(showing(&app, menu), "the menu did not open");
+        if hides {
+            set_shown(&app, menu, false);
+        } else {
+            set_shown(&app, wide, true);
+        }
+        for _ in 0..3 {
+            pass(&app, &ctx, vec![]);
+            consume_input(&mut app);
+        }
+        assert!(!showing(&app, menu), "hidden = {hides}: the menu stayed up");
+    }
+}
+
 // `showing` holds a menu's rows up with no click, which is the only way an
 // offscreen run or a tutorial can show one.
 #[test]

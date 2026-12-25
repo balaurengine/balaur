@@ -465,6 +465,12 @@ pub(crate) fn pass_edits(
             .filter(|e| !shown.contains(e))
             .map(|e| (*e, Edit::Closed)),
     );
+    let tick = eng.tick();
+    out.extend(
+        was.iter()
+            .filter(|e| !shown.contains(e))
+            .filter_map(|e| Some((*e, crate::widget::shut::gone(ctx, (*e, tick))?))),
+    );
     out
 }
 
