@@ -93,6 +93,7 @@ pub(crate) fn files_under(
     nested: bool,
     out: &mut BTreeMap<String, String>,
 ) {
+    let mut folders = balaur_core::files::Folders::new(fs, dir);
     let mut dirs = vec![(dir.to_path_buf(), prefix.to_string())];
     while let Some((dir, prefix)) = dirs.pop() {
         for (name, is_dir) in fs.list(&dir) {
@@ -104,6 +105,7 @@ pub(crate) fn files_under(
             };
             if is_dir {
                 if !name.starts_with('.')
+                    && folders.enters(&path)
                     && (nested || fs.read(&path.join(balaur_core::project::MANIFEST)).is_err())
                 {
                     dirs.push((path, rel));

@@ -504,6 +504,33 @@ bindings = { rows = [{ event = "pointer_click", target = "../Title" }] }
     );
 }
 
+// A link is another way to a folder, not another folder: two links to one
+// cache read it once, a link back into the project not at all, and one to the
+// project itself ends.
+#[cfg(unix)]
+#[test]
+fn a_linked_folder_is_read_once() {
+    let dir = project(&script("        let n = 1;"));
+    let cache = tempfile::tempdir().unwrap();
+    let scene = "[[nodes]]\nid = \"d\"\nname = \"Demo\"\n";
+    std::fs::write(cache.path().join("kept.toml"), scene).unwrap();
+    std::fs::create_dir_all(dir.path().join("scenes")).unwrap();
+    std::fs::write(dir.path().join("scenes/own.toml"), scene).unwrap();
+    for (to, name) in [
+        (cache.path().to_path_buf(), "first"),
+        (cache.path().to_path_buf(), "second"),
+        (dir.path().join("scenes"), "again"),
+        (dir.path().to_path_buf(), "whole"),
+    ] {
+        std::os::unix::fs::symlink(to, dir.path().join(name)).unwrap();
+    }
+    let files = balaur_core::attachments::scene_files(dir.path());
+    let named = |name: &str| files.iter().filter(|file| file.ends_with(name)).count();
+    assert_eq!(named("kept.toml"), 1, "{files:?}");
+    assert_eq!(named("own.toml"), 1, "{files:?}");
+    assert!(files.contains(&"scenes/own.toml".to_owned()), "{files:?}");
+}
+
 // A scene `[application] ignore` leaves out is not the game's: a broken one
 // in a scratch folder (`_build/`, a tool's output) is not the check's to
 // report, as an ignored script is not.

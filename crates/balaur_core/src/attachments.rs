@@ -342,6 +342,7 @@ pub fn scene_files(project_root: &std::path::Path) -> Vec<String> {
 fn scenes(project_root: &std::path::Path) -> Vec<(std::path::PathBuf, toml::Table)> {
     let mut out = Vec::new();
     let fs = crate::files::default_backend();
+    let mut folders = crate::files::Folders::new(&*fs, project_root);
     let mut dirs = vec![project_root.to_path_buf()];
     while let Some(dir) = dirs.pop() {
         for (name, is_dir) in fs.list(&dir) {
@@ -349,7 +350,10 @@ fn scenes(project_root: &std::path::Path) -> Vec<(std::path::PathBuf, toml::Tabl
             if is_dir {
                 // A directory holding a manifest is another project: its
                 // scenes name scripts from its own root, checked from there.
-                if fs.read(&path.join("project.toml")).is_err() {
+                if !name.starts_with('.')
+                    && folders.enters(&path)
+                    && fs.read(&path.join("project.toml")).is_err()
+                {
                     dirs.push(path);
                 }
                 continue;

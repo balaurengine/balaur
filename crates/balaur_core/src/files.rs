@@ -419,7 +419,9 @@ impl FileBackend for DiskFs {
         let mut at = lex.as_path();
         let mut tail: Vec<std::ffi::OsString> = Vec::new();
         loop {
-            if let Ok(real) = at.canonicalize() {
+            // The folder the process is in, written `.`, is lexically empty.
+            let here = at.as_os_str().is_empty();
+            if let Ok(real) = if here { Path::new(".") } else { at }.canonicalize() {
                 let mut out = real;
                 for part in tail.iter().rev() {
                     out.push(part);
@@ -706,6 +708,42 @@ impl FileBackend for MemoryFs {
     }
 }
 
+/// The folders of one walk over a tree, each real one entered once.
+///
+/// A link to a folder of the tree itself is left out, since the walk meets
+/// that folder in its own place, and one to a folder outside is followed the
+/// first time alone. Links to one shared cache cost one reading of it, and a
+/// link to a folder above it ends.
+pub struct Folders<'a> {
+    fs: &'a dyn FileBackend,
+    root: PathBuf,
+    outside: BTreeSet<PathBuf>,
+}
+
+impl<'a> Folders<'a> {
+    #[must_use]
+    pub fn new(fs: &'a dyn FileBackend, root: &Path) -> Self {
+        Self {
+            fs,
+            root: fs.canonicalize(root),
+            outside: BTreeSet::new(),
+        }
+    }
+
+    /// Whether the walk goes into the folder at `path`.
+    pub fn enters(&mut self, path: &Path) -> bool {
+        let real = self.fs.canonicalize(path);
+        if !real.starts_with(&self.root) {
+            return self.outside.insert(real);
+        }
+        // Its parent's own place and its name: anywhere else is a link.
+        match (path.parent(), path.file_name()) {
+            (Some(parent), Some(name)) => self.fs.canonicalize(parent).join(name) == real,
+            _ => true,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -791,6 +829,17 @@ mod tests {
         assert_eq!(
             fs.list(Path::new("/p/animations")),
             vec![("walk.toml".to_string(), false)]
+        );
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn the_folder_the_process_is_in_has_a_real_path() {
+        let here = std::env::current_dir().unwrap().canonicalize().unwrap();
+        assert_eq!(DiskFs.canonicalize(Path::new(".")), here);
+        assert_eq!(
+            DiskFs.canonicalize(Path::new("not_here")),
+            here.join("not_here")
         );
     }
 
