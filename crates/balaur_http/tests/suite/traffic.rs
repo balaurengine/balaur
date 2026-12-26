@@ -3,7 +3,7 @@
 
 use std::io::{Read, Write};
 use std::net::TcpListener;
-use std::sync::mpsc::{Receiver, channel};
+use std::sync::mpsc::{Receiver, Sender, channel};
 
 use balaur_core::{App, AppConfig};
 use balaur_http::{HttpCall, HttpPlugin, HttpSnapshot, HttpState};
@@ -20,9 +20,16 @@ fn app_with_http(dir: &std::path::Path) -> App {
 
 /// Serve one request with `response`, saying how many bytes the request took.
 fn serve_counted(response: &'static str) -> (String, Receiver<usize>) {
+    let (url, heard, _) = serve_held(response);
+    (url, heard)
+}
+
+/// The same, answering only once the sender is dropped.
+fn serve_held(response: &'static str) -> (String, Receiver<usize>, Sender<()>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let addr = listener.local_addr().unwrap();
     let (told, heard) = channel();
+    let (hold, go) = channel::<()>();
     std::thread::spawn(move || {
         let Ok((mut stream, _)) = listener.accept() else {
             return;
@@ -37,9 +44,10 @@ fn serve_counted(response: &'static str) -> (String, Receiver<usize>) {
             seen.extend_from_slice(&chunk[..n]);
         }
         let _ = told.send(seen.len());
+        let _ = go.recv();
         let _ = stream.write_all(response.as_bytes());
     });
-    (format!("http://{addr}"), heard)
+    (format!("http://{addr}"), heard, hold)
 }
 
 fn get(url: &str) -> HttpCall {
@@ -109,8 +117,11 @@ fn requests_one_after_another_make_the_longest_chain() {
         request(&app, &serve_counted(OK).0);
         settle(&mut app);
     }
+    // Held until both are sent, or a quick one ends before the next starts.
+    let (first, _, hold) = serve_held(OK);
+    request(&app, &first);
     request(&app, &serve_counted(OK).0);
-    request(&app, &serve_counted(OK).0);
+    drop(hold);
     settle(&mut app);
     let totals = &net(&app)["totals"];
     assert_eq!(totals["requests"], 4);
