@@ -33,8 +33,8 @@ pub(super) fn draw_multimesh(
         };
         crate::instancing::draw_multimesh_2d(object, &multimesh, global, drawn)
     };
-    // The shear cached with the old instance is gone with it.
-    slot.shear = f32::NAN;
+    // The copies are the node's instances, and lean with it already.
+    slot.shear = global.skew;
     // The companion sits at the node's origin, so the same copies in its own
     // space land where the node's do.
     if let Some(companion) = slot.companion.as_mut()

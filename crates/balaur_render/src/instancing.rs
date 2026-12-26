@@ -19,6 +19,28 @@ pub(crate) fn model_of(global: &GlobalTransform) -> Mat4 {
     Mat4::from_scale_rotation_translation(global.scale, global.rotation, global.position)
 }
 
+/// [`model_of`] with the lean of a 2D node, which no object uniform carries:
+/// what a copy's own transform goes through on its way to the world.
+#[must_use]
+pub(crate) fn leaning_model_of(global: &GlobalTransform) -> Mat4 {
+    if global.skew == 0.0 {
+        return model_of(global);
+    }
+    let (sin, cos) = (
+        balaur_core::libm::sinf(global.skew),
+        balaur_core::libm::cosf(global.skew),
+    );
+    let lean = Mat4::from_cols(
+        glamx::Vec4::X,
+        glamx::Vec4::new(-sin, cos, 0.0, 0.0),
+        glamx::Vec4::Z,
+        glamx::Vec4::W,
+    );
+    Mat4::from_rotation_translation(global.rotation, global.position)
+        * lean
+        * Mat4::from_scale(global.scale)
+}
+
 /// One copy, split into what the shader multiplies and what it adds.
 ///
 /// The shader computes `offset + turn * (deform * (scale * vertex)) +
