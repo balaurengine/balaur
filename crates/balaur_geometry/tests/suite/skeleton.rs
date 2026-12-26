@@ -368,29 +368,34 @@ fn an_imported_inverse_bind_replaces_the_rest_pose() {
 #[test]
 fn a_quaternion_at_the_pole_comes_back_as_the_same_turn() {
     let quarter = std::f32::consts::FRAC_PI_2;
-    for pitch in [
-        quarter,
-        -quarter,
-        quarter - 2e-4,
-        3e-4 - quarter,
-        quarter - 0.01,
-    ] {
-        for (x, z) in [
-            (0.0, 0.0),
-            (1.37, 0.0),
-            (0.0, -2.1),
-            (-0.8, 2.9),
-            (3.0, 3.0),
-        ] {
-            let there = skeleton::quat_from_euler(Vec3::new(x, pitch, z));
-            let back = skeleton::quat_from_euler(skeleton::euler_from_quat(there));
-            let chord = (there - back).length().min((there + back).length());
-            assert!(
-                chord < 1e-3,
-                "x {x} pitch {pitch} z {z}: {there:?} came back {back:?}"
-            );
+    for from_pole in [0.0, 1e-6, 2e-4, 3e-4, 1e-3, 0.01] {
+        for pitch in [quarter - from_pole, from_pole - quarter] {
+            for (x, z) in (-180..=180)
+                .step_by(15)
+                .flat_map(|x| (-180..=180).step_by(15).map(move |z| (x, z)))
+            {
+                let euler = Vec3::new((x as f32).to_radians(), pitch, (z as f32).to_radians());
+                let there = skeleton::quat_from_euler(euler);
+                let read = skeleton::euler_from_quat(there);
+                let back = skeleton::quat_from_euler(read);
+                let chord = (there - back).length().min((there + back).length());
+                assert!(
+                    chord < 1e-5,
+                    "x {x} pitch {pitch} z {z}: {there:?} came back {back:?}"
+                );
+                let half = std::f32::consts::PI;
+                assert!(read.x.abs() <= half && read.z.abs() <= half, "{read:?}");
+            }
         }
     }
+}
+
+#[test]
+fn a_quaternion_at_the_pole_puts_the_whole_turn_in_x() {
+    let turned = Vec3::new(30.0, 90.0, 0.0).map(f32::to_radians);
+    let read = skeleton::euler_from_quat(skeleton::quat_from_euler(turned));
+    assert!((read - turned).length() < 1e-5, "{read:?}");
+    assert!(read.z == 0.0, "{read:?}");
 }
 
 #[test]

@@ -512,9 +512,8 @@ pub fn quat_from_euler(euler: Vec3) -> Quat {
 ///
 /// This is what reads a node's *current* rotation when a tween captures its
 /// start value: a rotation track's keys are euler, so the value it starts
-/// from has to be one. Straight up or straight down the X and Z angles trade
-/// places, as they do in every euler convention; the rotation the pair
-/// describes is still the right one.
+/// from has to be one. Straight up or straight down X takes the turn of both X
+/// and Z, and Z is zero.
 #[must_use]
 pub fn euler_from_quat(q: Quat) -> Vec3 {
     balaur_geometry::skeleton::euler_from_quat(q)

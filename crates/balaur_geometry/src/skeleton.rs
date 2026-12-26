@@ -118,30 +118,46 @@ pub fn quat_from_euler(euler: Vec3) -> Quat {
     )
 }
 
+/// Below this a pair of [`euler_from_quat`]'s terms is rounding, not an angle.
+const NO_ANGLE: f32 = 1e-6;
+
 /// A quaternion back to the euler triple [`quat_from_euler`] would build it
-/// from, in the same convention and on the same `libm`. Straight up or down
-/// the X and Z angles trade places, as in every euler convention; the
-/// rotation the pair describes is still the right one.
+/// from, in the same convention and on the same `libm`. Straight up or down X
+/// and Z turn about one line: X takes the turn of both and Z is zero.
 #[must_use]
 pub fn euler_from_quat(q: Quat) -> Vec3 {
-    let sin_pitch = (2.0 * (q.w * q.y - q.z * q.x)).clamp(-1.0, 1.0);
-    if sin_pitch.abs() > 0.999_999_8 {
-        // Both arctangents below are of nothing over nothing here. X and Z turn
-        // about one line, so X takes the turn of both.
-        let turn = 2.0 * libm::atan2f(q.x, q.w);
-        return Vec3::new(turn, libm::asinf(sin_pitch), 0.0);
+    // Half of X - Z and half of X + Z. At a pole one pair vanishes and the
+    // other still holds the whole turn, so no angle is read off rounding.
+    let (diff_sin, diff_cos) = (q.x - q.z, q.w + q.y);
+    let (sum_sin, sum_cos) = (q.x + q.z, q.w - q.y);
+    let diff_len = libm::hypotf(diff_sin, diff_cos);
+    let sum_len = libm::hypotf(sum_sin, sum_cos);
+    let half_diff = libm::atan2f(diff_sin, diff_cos);
+    let half_sum = libm::atan2f(sum_sin, sum_cos);
+    let pitch = libm::atan2f(2.0 * (q.w * q.y - q.z * q.x), diff_len * sum_len);
+    if sum_len < NO_ANGLE {
+        return Vec3::new(half_turn(2.0 * half_diff), pitch, 0.0);
+    }
+    if diff_len < NO_ANGLE {
+        return Vec3::new(half_turn(2.0 * half_sum), pitch, 0.0);
     }
     Vec3::new(
-        libm::atan2f(
-            2.0 * (q.w * q.x + q.y * q.z),
-            1.0 - 2.0 * (q.x * q.x + q.y * q.y),
-        ),
-        libm::asinf(sin_pitch),
-        libm::atan2f(
-            2.0 * (q.w * q.z + q.x * q.y),
-            1.0 - 2.0 * (q.y * q.y + q.z * q.z),
-        ),
+        half_turn(half_sum + half_diff),
+        pitch,
+        half_turn(half_sum - half_diff),
     )
+}
+
+/// An angle within a turn of zero, brought within half a turn of it.
+fn half_turn(angle: f32) -> f32 {
+    use std::f32::consts::{PI, TAU};
+    if angle > PI {
+        angle - TAU
+    } else if angle < -PI {
+        angle + TAU
+    } else {
+        angle
+    }
 }
 
 /// A 3D affine matrix from a pose. Arithmetic only.
