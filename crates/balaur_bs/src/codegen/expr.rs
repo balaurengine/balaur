@@ -345,6 +345,8 @@ impl FnGen<'_> {
         let arr = self.local(ValType::I32);
         self.e(I::LocalSet(arr));
         let i = self.local(ValType::I32);
+        // In a loop the local still holds the last fill's count.
+        self.emit([I::I32Const(0), I::LocalSet(i)]);
         let brk = self.open(I::Block(BlockType::Empty));
         let top = self.open(I::Loop(BlockType::Empty));
         self.emit([
