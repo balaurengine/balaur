@@ -363,6 +363,36 @@ fn an_imported_inverse_bind_replaces_the_rest_pose() {
     assert!((p - Vec3::new(0.0, 2.0, 0.0)).length() < 1e-4, "{p:?}");
 }
 
+// Straight up and straight down X and Z cannot be told apart, so the angles
+// may differ from the ones that made the turn. The turn may not.
+#[test]
+fn a_quaternion_at_the_pole_comes_back_as_the_same_turn() {
+    let quarter = std::f32::consts::FRAC_PI_2;
+    for pitch in [
+        quarter,
+        -quarter,
+        quarter - 2e-4,
+        3e-4 - quarter,
+        quarter - 0.01,
+    ] {
+        for (x, z) in [
+            (0.0, 0.0),
+            (1.37, 0.0),
+            (0.0, -2.1),
+            (-0.8, 2.9),
+            (3.0, 3.0),
+        ] {
+            let there = skeleton::quat_from_euler(Vec3::new(x, pitch, z));
+            let back = skeleton::quat_from_euler(skeleton::euler_from_quat(there));
+            let chord = (there - back).length().min((there + back).length());
+            assert!(
+                chord < 1e-3,
+                "x {x} pitch {pitch} z {z}: {there:?} came back {back:?}"
+            );
+        }
+    }
+}
+
 #[test]
 fn euler_and_quaternion_round_trip_on_every_axis() {
     for euler in [

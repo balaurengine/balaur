@@ -125,6 +125,12 @@ pub fn quat_from_euler(euler: Vec3) -> Quat {
 #[must_use]
 pub fn euler_from_quat(q: Quat) -> Vec3 {
     let sin_pitch = (2.0 * (q.w * q.y - q.z * q.x)).clamp(-1.0, 1.0);
+    if sin_pitch.abs() > 0.999_999_8 {
+        // Both arctangents below are of nothing over nothing here. X and Z turn
+        // about one line, so X takes the turn of both.
+        let turn = 2.0 * libm::atan2f(q.x, q.w);
+        return Vec3::new(turn, libm::asinf(sin_pitch), 0.0);
+    }
     Vec3::new(
         libm::atan2f(
             2.0 * (q.w * q.x + q.y * q.z),
