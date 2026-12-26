@@ -32,6 +32,8 @@ mod mirror;
 mod morph_weights;
 mod multimesh;
 #[cfg(feature = "window")]
+mod multimesh_pixels;
+#[cfg(feature = "window")]
 mod no_present;
 mod notifier;
 #[cfg(feature = "window")]
