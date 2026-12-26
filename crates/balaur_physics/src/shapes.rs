@@ -272,7 +272,11 @@ pub(crate) fn heightfield_collider(
     )?;
     // The asset checked its own shape, so Array2's assert cannot fire. The
     // asset is f32; a f64 build widens each height here, once, on load.
-    let heights: Vec<Real> = field.heights.clone();
+    // The asset runs row after row; Array2 runs column after column.
+    let (rows, columns) = (field.rows, field.columns);
+    let heights: Vec<Real> = (0..rows * columns)
+        .map(|at| field.heights[at % rows * columns + at / rows])
+        .collect();
     let grid = crate::rapier3d::parry::utils::Array2::new(field.rows, field.columns, heights);
     // The flag a triangle_mesh gets by default, for the same reason: without it a
     // character catches on the seam between two cells of flat ground.
