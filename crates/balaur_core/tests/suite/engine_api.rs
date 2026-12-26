@@ -282,6 +282,22 @@ fn json_reads_a_whole_number_past_an_int_as_a_float_and_a_bad_document_as_nil() 
 }
 
 #[test]
+fn json_reads_back_every_float_it_wrote() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = app_in(dir.path());
+    let written = Value::List((1..997).map(|i| Value::Num(f64::from(i) / 997.0)).collect());
+    let text = call(
+        &app.engine,
+        "json",
+        "encode",
+        std::slice::from_ref(&written),
+    )
+    .unwrap();
+    let read = call(&app.engine, "json", "parse", &[text]).unwrap();
+    assert_eq!(read, written);
+}
+
+#[test]
 fn json_keeps_integers_and_floats_apart() {
     let dir = tempfile::tempdir().unwrap();
     let app = app_in(dir.path());
