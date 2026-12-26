@@ -65,6 +65,14 @@ pub(crate) fn has_native(unit: &balaur_bs::Compiled) -> bool {
     }
 }
 
+/// Whether the native build beside the executable was made with the game that
+/// runs: an export's is. The editor's download has its own scripts there and
+/// runs any project, whose files that build does not hold.
+pub(crate) fn is_the_games_own() -> bool {
+    cfg!(target_os = "android")
+        || balaur_core::standalone::own_pack().is_ok_and(|pack| pack.is_some())
+}
+
 /// Loads the native build beside the executable, once a process, when there
 /// is one; whether any is loaded.
 #[cfg(all(feature = "native", not(target_arch = "wasm32")))]

@@ -118,21 +118,14 @@ fn the_spinner_turns_about_y_by_its_speed() {
     );
 }
 
-// What an iOS export does with Xcode's compiler, here with this machine's:
-// the spinner's C, built and loaded, turns it to the same bits as the module.
+/// Builds the project at `dir` to native code as an export does, with this
+/// machine's compiler, and loads it; how many scripts it holds.
 #[cfg(all(feature = "bs", unix))]
-#[test]
-fn an_exported_spinner_runs_as_native_code() {
-    // Before the load: a loaded build runs every later copy of the module.
-    let module = run("spinner.bs");
-    let dir = project("spinner.bs");
-    let pack = balaur::build_pack(dir.path()).unwrap();
-    let scripts = balaur::native_scripts(dir.path(), &mut [], &pack)
+fn load_native_build(dir: &Path, pack: &balaur::Pack) -> usize {
+    let scripts = balaur::native_scripts(dir, &mut [], pack)
         .unwrap()
-        .expect("hello has a .bs script");
-    // hello's five scripts: the spinner, the ball, the ground, the menu and
-    // the platform.
-    assert_eq!((scripts.modules, scripts.framework), (5, "BalaurScripts"));
+        .expect("the project has a .bs script");
+    assert_eq!(scripts.framework, "BalaurScripts");
     let work = tempfile::tempdir().unwrap();
     let lib = work.path().join("s.lib");
     let sources: Vec<std::path::PathBuf> = (scripts.files.iter().enumerate())
@@ -154,6 +147,21 @@ fn an_exported_spinner_runs_as_native_code() {
         balaur::script_bs::load_native(&lib).unwrap(),
         scripts.files.len() - 1
     );
+    scripts.modules
+}
+
+// What an iOS export does with Xcode's compiler, here with this machine's:
+// the spinner's C, built and loaded, turns it to the same bits as the module.
+#[cfg(all(feature = "bs", unix))]
+#[test]
+fn an_exported_spinner_runs_as_native_code() {
+    // Before the load: a loaded build runs every later copy of the module.
+    let module = run("spinner.bs");
+    let dir = project("spinner.bs");
+    let pack = balaur::build_pack(dir.path()).unwrap();
+    // hello's five scripts: the spinner, the ball, the ground, the menu and
+    // the platform.
+    assert_eq!(load_native_build(dir.path(), &pack), 5);
 
     let mut app = booted(dir.path());
     let host = balaur::script_bs::BsHost::of(&app.engine).unwrap();
@@ -179,6 +187,33 @@ fn an_exported_spinner_runs_as_native_code() {
     assert_eq!(host.runs_natively("scripts/spinner.bs"), Some(true));
     assert!(balaur_script::ScriptHost::script_costs(&host).is_empty());
     assert_eq!(spun(&app), module);
+}
+
+// The editor's download has the editor's own scripts built beside it, and runs
+// any project: one they do not hold is no fault of the project's.
+#[cfg(all(feature = "bs", unix))]
+#[test]
+fn a_project_the_native_build_beside_is_not_of_runs_with_no_warning() {
+    balaur_core::logbuf::capture_for_test();
+    let script = |by: u32| {
+        format!(
+            "pub class Counter {{ count: int }}\nimpl Counter {{\n    pub fn update(dt: float) {{ self.count += {by}; }}\n}}\n"
+        )
+    };
+    let theirs = one_script("Counter", &script(7));
+    let pack = balaur::build_pack(theirs.path()).unwrap();
+    assert_eq!(load_native_build(theirs.path(), &pack), 1);
+
+    let ours = one_script("Counter", &script(9));
+    let mut app = booted(ours.path());
+    ticked(&mut app, 2);
+    let host = balaur::script_bs::BsHost::of(&app.engine).unwrap();
+    assert_eq!(host.runs_natively("scripts/counter.bs"), Some(false));
+    let said: Vec<_> = (balaur_core::logbuf::heard().into_iter())
+        .filter(|e| e.message.contains("the native build has no module"))
+        .map(|e| e.level)
+        .collect();
+    assert_eq!(said, ["info"]);
 }
 
 #[test]

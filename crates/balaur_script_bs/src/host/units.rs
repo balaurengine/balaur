@@ -167,10 +167,15 @@ impl BsHost {
         let Some((file, u)) = missing else {
             return true;
         };
-        tracing::warn!(
-            "{file}: the native build has no module {}; the project's scripts run on their engine",
-            u.hash()
+        let module = u.hash();
+        let said = format!(
+            "{file}: the native build has no module {module}; the project's scripts run on their engine"
         );
+        if crate::native::is_the_games_own() {
+            tracing::warn!("{said}");
+        } else {
+            tracing::info!("{said}");
+        }
         self.inner.skip_native.set(true);
         if self.inner.project.borrow().is_none() {
             return true;
