@@ -1,0 +1,11 @@
+pub fn filled() -> int {
+    let total = 0;
+    for round in 0..3 {
+        let xs = [round + 1; 4];
+        for x in xs { total += x; }
+        xs[0] = 100;
+    }
+    total
+}
+
+// expect: filled() == 24
