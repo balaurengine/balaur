@@ -350,6 +350,27 @@ fn a_2d_instance_turns_about_z_and_lands_in_the_plane() {
 }
 
 #[test]
+fn a_skewed_node_leans_its_2d_copies_and_not_its_3d_ones() {
+    let (_dir, mut app) = app();
+    let corner = std::f32::consts::SQRT_2;
+    let above = boxes("{ position = [0.0, 2.0, 0.0] }");
+    for (component, lands) in [
+        ("multimesh2d", Vec3::new(-corner, corner, 0.0)),
+        ("multimesh3d", Vec3::new(0.0, 2.0, 0.0)),
+    ] {
+        let owner = node(&app, component, app.engine.root());
+        add(&app, owner, component, &above);
+        if let Ok(mut transform) = app.engine.world().get::<&mut Transform>(owner) {
+            transform.skew = std::f32::consts::FRAC_PI_4;
+        }
+        balaur_core::transform::written(&app.engine, owner);
+        app.tick(1.0 / 60.0);
+        let at = placed(&app, owner);
+        assert!(near(at[0], lands), "{component}: {at:?}");
+    }
+}
+
+#[test]
 fn a_missing_asset_draws_nothing_rather_than_failing_the_node() {
     let (dir, mut app) = app();
     std::fs::create_dir_all(dir.path().join("multimeshes")).unwrap();

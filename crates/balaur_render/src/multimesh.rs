@@ -528,7 +528,12 @@ impl MultiMesh {
     /// custom data: what a backend turns into instance data.
     #[must_use]
     pub fn placed(&self, global: &GlobalTransform) -> Vec<Placed> {
-        let here = crate::instancing::leaning_model_of(global);
+        // Nothing else drawn in 3D leans, so its copies do not either.
+        let here = if self.flat {
+            crate::instancing::leaning_model_of(global)
+        } else {
+            crate::instancing::model_of(global)
+        };
         self.drawn()
             .iter()
             .map(|instance| Placed {
