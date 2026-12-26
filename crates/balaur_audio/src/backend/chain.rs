@@ -7,8 +7,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::Result;
-use rodio::Source;
-use rodio::source::AutomaticGainControlSettings;
+use rodio::source::{AutomaticGainControlSettings, SeekError};
+use rodio::{ChannelCount, Sample, SampleRate, Source};
 
 use super::live::{self, Echo, Live, PERIOD, Pass, Side};
 use crate::bus::{Effects, MAX_AUTO_GAIN_TIME, MAX_REVERB_TIME};
@@ -25,6 +25,53 @@ fn decoder(clip: &Clip, seekable: bool) -> Result<rodio::Decoder<Cursor<Arc<[u8]
         .with_gapless(clip.file.gapless)
         .with_seekable(seekable)
         .build()?)
+}
+
+/// A source already at its first sample. A Vorbis file's first packet holds none,
+/// and its decoder says until the next one that the span it is in is empty: to
+/// whatever buffers it, a loop among them, that is a source at its end.
+struct Begun<S> {
+    first: Option<Sample>,
+    rest: S,
+}
+
+impl<S: Source> Begun<S> {
+    fn new(mut rest: S) -> Self {
+        let first = rest.next();
+        Self { first, rest }
+    }
+}
+
+impl<S: Source> Iterator for Begun<S> {
+    type Item = Sample;
+
+    fn next(&mut self) -> Option<Sample> {
+        self.first.take().or_else(|| self.rest.next())
+    }
+}
+
+impl<S: Source> Source for Begun<S> {
+    fn current_span_len(&self) -> Option<usize> {
+        self.rest.current_span_len()
+    }
+
+    fn channels(&self) -> ChannelCount {
+        self.rest.channels()
+    }
+
+    fn sample_rate(&self) -> SampleRate {
+        self.rest.sample_rate()
+    }
+
+    fn total_duration(&self) -> Option<Duration> {
+        self.rest.total_duration()
+    }
+
+    fn try_seek(&mut self, to: Duration) -> Result<(), SeekError> {
+        self.rest.try_seek(to)?;
+        self.first = None;
+        Ok(())
+    }
 }
 
 /// How long a clip plays at speed 1, when its container says: found once
@@ -49,14 +96,14 @@ fn seconds(value: f64) -> Duration {
 fn decoded_from(clip: &Clip, at: f64) -> Result<Boxed> {
     let level = clip.file.level;
     if at <= 0.0 {
-        return Ok(Box::new(decoder(clip, false)?.amplify(level)));
+        return Ok(Box::new(Begun::new(decoder(clip, false)?).amplify(level)));
     }
     let mut seeking = decoder(clip, true)?;
     if seeking.try_seek(seconds(at)).is_ok() {
-        return Ok(Box::new(seeking.amplify(level)));
+        return Ok(Box::new(Begun::new(seeking).amplify(level)));
     }
     Ok(Box::new(
-        decoder(clip, false)?
+        Begun::new(decoder(clip, false)?)
             .skip_duration(seconds(at))
             .amplify(level),
     ))
@@ -210,4 +257,67 @@ pub(super) fn effects(source: Boxed, effects: &Effects, live: &Arc<Live>) -> Box
 fn coefficient(seconds: f32, rate: f32) -> f32 {
     let seconds = seconds.clamp(0.0, MAX_AUTO_GAIN_TIME);
     libm::expf(-1.0 / (seconds * rate))
+}
+
+#[cfg(test)]
+#[cfg(feature = "vorbis")]
+mod tests {
+    use super::*;
+    use crate::FileSettings;
+
+    /// Half a second of a 440 Hz tone, 22050 samples a second, in Ogg Vorbis.
+    const TONE: &[u8] = include_bytes!("../../tests/fixtures/tone.ogg");
+    const LENGTH: usize = 11025;
+
+    fn tone() -> Clip {
+        Clip::new(TONE.to_vec(), FileSettings::default())
+    }
+
+    /// The loudest sample of each stretch of a file's length, on one channel.
+    fn passes(program: &Program, at: f64, count: usize) -> Vec<f32> {
+        let from = From {
+            index: 0,
+            at,
+            fresh: false,
+        };
+        let live = Arc::new(Live::of_sound([1.0, 1.0]));
+        let made = source(program, from, &live, false).unwrap();
+        let channels = usize::from(made.channels().get());
+        let samples: Vec<f32> = made.step_by(channels).take(LENGTH * count).collect();
+        samples
+            .chunks(LENGTH)
+            .map(|pass| pass.iter().fold(0.0_f32, |peak, s| peak.max(s.abs())))
+            .collect()
+    }
+
+    #[test]
+    fn a_vorbis_file_is_heard_once_when_it_does_not_loop() {
+        let heard = passes(&Program::new(tone()), 0.0, 3);
+        assert!(heard[0] > 0.2, "{heard:?}");
+        assert!(heard.len() <= 2, "it plays on after its end: {heard:?}");
+    }
+
+    #[test]
+    fn a_looped_vorbis_file_is_heard_on_every_pass() {
+        let mut program = Program::new(tone());
+        program.looped = true;
+        for at in [0.0, 0.2] {
+            let heard = passes(&program, at, 4);
+            assert_eq!(heard.len(), 4, "from {at}");
+            assert!(heard.iter().all(|peak| *peak > 0.2), "from {at}: {heard:?}");
+        }
+    }
+
+    #[test]
+    fn a_looped_vorbis_file_with_a_stem_and_an_end_is_heard() {
+        let mut program = Program::new(tone());
+        program.looped = true;
+        program.stems.push(tone());
+        program.end_time = 0.25;
+        let heard = passes(&program, 0.0, 3);
+        assert!(
+            heard.len() == 3 && heard.iter().all(|peak| *peak > 0.4),
+            "{heard:?}"
+        );
+    }
 }
