@@ -485,6 +485,40 @@ holes = [[0, 1]]
 "#;
 
 #[test]
+fn a_heightfield_has_its_rows_along_z_and_its_columns_along_x() {
+    let mut b = boot::project(
+        &scene_of(
+            r#"[[assets]]
+id = "ground"
+type = "heightfield"
+rows = 2
+columns = 3
+heights = [0, 1, 2, 10, 11, 12]
+"#,
+            &[(
+                "Ground",
+                "collider3d = { shape = { kind = \"heightfield\", heightfield = \"#ground\" } }",
+            )],
+        ),
+        "",
+    );
+    b.tick(1);
+    let ground = b.node("World/Ground");
+    collider3d(&b.app, ground, |c| {
+        let shape = c.shape().as_heightfield().expect("a heightfield shape");
+        let heights = shape.heights();
+        assert_eq!((heights.nrows(), heights.ncols()), (2, 3));
+        for (at, height) in [((0, 2), 2.0), ((1, 0), 10.0)] {
+            assert!(
+                (heights[at] - height).abs() < 1e-6,
+                "{at:?} is {}, not {height}",
+                heights[at]
+            );
+        }
+    });
+}
+
+#[test]
 fn a_heightfield_loses_its_asset_holes_and_the_ones_a_script_cuts() {
     let mut b = boot::project(
         &(scene_of(
