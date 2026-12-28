@@ -811,7 +811,7 @@ fn sync(
     let look = crate::widget::arena::look_of(arena, index, &theme);
     // What it asks for, for `ui.natural_size`, on the walk that looks: a
     // hidden one keeps what it asked for when last shown.
-    if deep && widget.visible {
+    if deep && placed.visible {
         crate::widget::arrange::record_natural(placed.entity, measure.of(index, &theme));
     }
     // A kind that places its own children is measured as a leaf, and so is an
@@ -853,7 +853,7 @@ fn sync(
         },
         // A solve's root is laid out whatever its `visible` says, on a node
         // of its own: a menu with no button still opens its rows from a `context`.
-        shown: widget.visible || is_root,
+        shown: placed.visible || is_root,
         is_root,
         folded,
         spent: crate::widget::class_words::spent(placed.entity.to_bits().get()),
@@ -1023,7 +1023,7 @@ fn settle_fits(
             crate::widget::class_words::forget(bits);
             continue;
         }
-        if !placed.widget.visible {
+        if !placed.visible {
             continue;
         }
         let Some(node) = [(bits, false), (bits, true)]

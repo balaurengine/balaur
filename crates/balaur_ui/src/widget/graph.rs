@@ -397,7 +397,7 @@ pub(crate) fn graph(ui: &mut egui::Ui, at: &mut Painting<'_>, index: usize) {
         .children
         .iter()
         .copied()
-        .filter(|child| at.arena[*child].widget.visible)
+        .filter(|child| at.arena[*child].visible)
         .collect();
     let options = std::sync::Arc::clone(&widget.egui);
     let sizes = sizes_of(ui, at, &children);

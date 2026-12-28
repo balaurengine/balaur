@@ -41,6 +41,7 @@ pub(crate) mod pin;
 pub(crate) mod popups;
 pub(crate) mod properties;
 pub(crate) mod rects;
+pub(crate) mod resolved;
 pub(crate) mod round_cut;
 pub(crate) mod rows;
 #[cfg(test)]

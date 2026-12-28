@@ -369,7 +369,6 @@ pub(crate) fn for_classes(
 /// A [`Widget`] built from the properties, its text style not yet read.
 pub(crate) fn widget_of(asked: &WidgetProperties) -> WidgetFields {
     let mut widget = WidgetFields {
-        visible: true,
         scale: [1.0, 1.0],
         ..WidgetFields::default()
     };

@@ -78,9 +78,6 @@ impl From<WidgetFields> for Widget {
 pub struct WidgetFields {
     pub kind: SmolStr,
     pub text: SmolStr,
-    /// Whether it draws and takes clicks this pass: its node's `visible`,
-    /// folded in from the tree by the arena. Hidden widgets keep their state.
-    pub visible: bool,
     pub anchor: SmolStr,
     pub x: f32,
     pub y: f32,

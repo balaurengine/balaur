@@ -99,8 +99,7 @@ impl<'a> Measure<'a> {
         if let Some(size) = self.leaves.get(&index) {
             return *size;
         }
-        let widget = &self.arena[index].widget;
-        if !widget.visible {
+        if !self.arena[index].visible {
             return egui::Vec2::ZERO;
         }
         // The whole chain, not this widget's own `theme`: a measure caches the
@@ -145,7 +144,7 @@ impl<'a> Measure<'a> {
         // arena is built from one and a bad one should not hang the frame.
         self.seen.insert(index, egui::Vec2::ZERO);
         let widget = &self.arena[index].widget;
-        if !widget.visible {
+        if !self.arena[index].visible {
             return egui::Vec2::ZERO;
         }
         let theme = self.theme_at(index, theme);
@@ -910,7 +909,7 @@ impl<'a> Measure<'a> {
             let widget = &arena[child].widget;
             let at = self.theme_at(child, theme);
             let look = crate::widget::arena::look_of(arena, child, &at);
-            if !widget.visible {
+            if !arena[child].visible {
                 continue;
             }
             if widget.kind == w::ROW {
@@ -1036,7 +1035,7 @@ impl<'a> Measure<'a> {
             w::LABEL => widget.wrap,
             _ => false,
         };
-        if !may || !widget.visible || width <= 0.0 {
+        if !may || !arena[index].visible || width <= 0.0 {
             return None;
         }
         let key = (index, width.to_bits());

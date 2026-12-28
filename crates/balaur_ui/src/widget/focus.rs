@@ -15,8 +15,9 @@ use crate::widget::node::{Move, UiFocus, Widget};
 /// Derived rather than declared: focus exists to activate something, so a
 /// widget with nothing to activate is never a stop on the way to one. The
 /// `focusable` flag can only take a candidate out, never put one in.
-pub(crate) fn takes_focus(widget: &Widget) -> bool {
-    widget.visible
+pub(crate) fn takes_focus(placed: &Placed) -> bool {
+    let widget = &placed.widget;
+    placed.visible
         && !widget.disabled
         && widget.focusable
         && !widget.pointer_through
@@ -190,7 +191,7 @@ pub(super) fn reachable(
         .collect();
     while let Some(index) = stack.pop() {
         let one = &placed[index];
-        if !one.widget.visible {
+        if !one.visible {
             continue;
         }
         stops.push(index);
@@ -204,7 +205,7 @@ pub(super) fn reachable(
 pub(super) fn focus_stops(placed: &[Placed], shown: &[usize]) -> Vec<Entity> {
     shown
         .iter()
-        .filter(|&&index| takes_focus(&placed[index].widget))
+        .filter(|&&index| takes_focus(&placed[index]))
         .map(|&index| placed[index].entity)
         .collect()
 }

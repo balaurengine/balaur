@@ -66,7 +66,7 @@ fn paint_to_the_edge(ui: &mut egui::Ui, at: &mut Painting<'_>, root: usize, kept
 fn draw_roots(ctx: &egui::Context, painting: &mut Painting<'_>, roots: &[usize]) {
     let (placed, window) = (painting.arena, painting.surface);
     for &root in roots {
-        if !placed[root].widget.visible {
+        if !placed[root].visible {
             continue;
         }
         let area = match placed[root].screen {
@@ -761,7 +761,7 @@ pub(crate) enum Edit {
 pub(crate) fn draw_one(ui: &mut egui::Ui, at: &mut Painting<'_>, index: usize) {
     let placed = &at.arena[index];
     let widget = &placed.widget;
-    if !widget.visible || placed.alpha <= 0.0 {
+    if !placed.visible || placed.alpha <= 0.0 {
         return;
     }
     // The node's alpha over its widget parent's, which the parent already

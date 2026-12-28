@@ -57,13 +57,14 @@ pub(crate) fn sensor(ui: &egui::Ui, at: &Painting<'_>, index: usize) {
 /// Whether a widget under `index` that answers a press sits at `point`.
 fn child_takes(at: &Painting<'_>, index: usize, point: egui::Pos2) -> bool {
     at.arena[index].children.iter().any(|&child| {
-        let widget = &at.arena[child].widget;
+        let placed = &at.arena[child];
+        let widget = &placed.widget;
         let here = at
             .rects
             .get(&child)
             .is_some_and(|rect| rect.contains(point));
         let answers = !widget.pointer_through
-            && widget.visible
+            && placed.visible
             && (!crate::widget::arena::passive(widget) || widget.hears_click);
         here && (answers || child_takes(at, child, point))
     })

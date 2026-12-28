@@ -1513,12 +1513,12 @@ Starts as authored. Ends when the component is removed.
 
 The pass works out whether a widget draws: it has something of its own to draw, it fits its `hide_*` lines in the room it is laid out in, and its node shows.
 
-Source: `crates/balaur_ui/src/widget/arena.rs`, `shown_by_tree`, `fits` and `Placed.draws_itself`.
+Source: `crates/balaur_ui/src/widget/arena.rs`, `shown_by_tree`, `fits` and `Placed.visible`; `crates/balaur_ui/src/widget/resolved.rs`, `draws_itself`.
 
 | State | What is true |
 |---|---|
-| Shown: `Widget.visible=true` | Drawn. It can take focus and clicks. |
-| Hidden: `Widget.visible=false` | Draws nothing and takes no clicks. Its state stays. |
+| Shown: `Placed.visible=true` | Drawn. It can take focus and clicks. |
+| Hidden: `Placed.visible=false` | Draws nothing and takes no clicks. Its state stays. |
 
 | From | Trigger | To | What it does |
 |---|---|---|---|

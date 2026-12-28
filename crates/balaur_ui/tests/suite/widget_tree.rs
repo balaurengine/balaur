@@ -360,3 +360,67 @@ fn a_widget_shown_in_the_frame_its_offset_is_written_takes_its_room() {
         height(content)
     );
 }
+
+/// A column of three boxes 20 high, the middle one holding a label.
+fn a_stack_of_three(app: &balaur::App) -> [balaur_core::hecs::Entity; 4] {
+    let root = add_widget(
+        app,
+        &toml::toml! { kind = "column" width = 400.0 height = 200.0 padding = 0.0 x = 0.0 y = 0.0 widget_layout = { gap = [0.0, 0.0] } }
+            .into(),
+    );
+    let block = toml::toml! { kind = "column" padding = 0.0 width = 100.0 height = 20.0 }.into();
+    let [_, middle, last] =
+        ["first", "middle", "last"].map(|name| add_child_widget(app, root, name, &block));
+    let inner = add_child_widget(
+        app,
+        middle,
+        "inner",
+        &toml::toml! { kind = "label" text = "x" width = 10.0 height = 10.0 }.into(),
+    );
+    [root, middle, last, inner]
+}
+
+/// Where the widgets of `a_stack_of_three` draw once `patch` is written to the
+/// middle one, and again after a node added elsewhere walks the whole forest.
+fn drawn_after(patch: &toml::Value) -> [Vec<Option<egui::Rect>>; 2] {
+    let (_dir, app) = app();
+    let all = a_stack_of_three(&app);
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let drawn = || all.map(balaur_ui::widget_rect).to_vec();
+    let before = drawn();
+    balaur::components::patch(&app.engine, all[1], "widget", patch).unwrap();
+    settle(&app, &ctx);
+    let written = drawn();
+    assert_ne!(before, written, "the write moved nothing");
+    add_widget(
+        &app,
+        &toml::toml! { kind = "label" text = "" x = 390.0 y = 390.0 }.into(),
+    );
+    settle(&app, &ctx);
+    [written, drawn()]
+}
+
+#[test]
+fn a_widget_put_on_top_while_shown_leaves_its_column() {
+    let [written, walked] = drawn_after(&toml::toml! { on_top = true }.into());
+    assert_eq!(written, walked);
+}
+
+#[test]
+fn a_widget_made_a_dialog_while_shown_leaves_its_column() {
+    let [written, walked] = drawn_after(&toml::toml! { kind = "dialog" }.into());
+    assert_eq!(written, walked);
+}
+
+#[test]
+fn a_column_made_a_label_while_shown_lets_go_of_its_children() {
+    let [written, walked] = drawn_after(&toml::toml! { kind = "label" }.into());
+    assert_eq!(written, walked);
+}
+
+#[test]
+fn a_column_made_a_viewport_while_shown_is_its_children_s_screen() {
+    let [written, walked] = drawn_after(&toml::toml! { kind = "viewport" }.into());
+    assert_eq!(written, walked);
+}

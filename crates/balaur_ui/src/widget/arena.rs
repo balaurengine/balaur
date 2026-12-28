@@ -14,6 +14,7 @@ use smol_str::SmolStr;
 
 use crate::widget::class_words::{self, Words};
 use crate::widget::node::{Widget, lays_out};
+use crate::widget::resolved::{Resolved, ResolvedFields, is_screen, overlays};
 use crate::widget::theme::{Style, WidgetTheme, face, icon_family, icon_font, styled, theme_of};
 
 /// One widget and the widgets laid out inside it, as an arena so the draw can
@@ -27,17 +28,13 @@ pub(crate) struct Placed {
     /// The node's name: what a tab strip labels a page with when the page
     /// says nothing itself.
     pub(crate) name: SmolStr,
-    pub(crate) widget: Widget,
-    /// Whether the widget has anything of its own to draw, before the scene
-    /// tree has its say: `widget.visible` is folded from the two every pass.
-    pub(crate) draws_itself: bool,
+    /// What a write to the widget replaces; the rest is where the walk put it
+    /// and what the tree above says of it.
+    pub(crate) resolved: Resolved,
     pub(crate) children: Vec<usize>,
-    /// The look resolved for this widget, worked out once a frame.
-    ///
-    /// Both the measure and the draw ask for it, and each of them more than
-    /// once: without this the theme was walked, the role merged and the face
-    /// built five times a widget a frame.
-    pub(crate) look: RefCell<Looks>,
+    /// Whether it draws and takes clicks this pass (`shown_by_tree`). A hidden
+    /// widget keeps its state.
+    pub(crate) visible: bool,
     /// The alpha of the node's inherited tint: every ancestor's multiplied
     /// in, so a fade on a panel reaches what it lays out.
     pub(crate) alpha: f32,
@@ -47,9 +44,21 @@ pub(crate) struct Placed {
     /// The arena index of the `viewport` that is this widget's screen, or
     /// `None` where the window is.
     pub(crate) screen: Option<usize>,
-    /// The class words in force at the widget: its screen's, with what it
-    /// and the widgets above it put in force.
-    pub(crate) words: Words,
+}
+
+impl std::ops::Deref for Placed {
+    type Target = ResolvedFields;
+    fn deref(&self) -> &ResolvedFields {
+        &self.resolved
+    }
+}
+
+impl Placed {
+    /// The widget as written since; `None`, with nothing taken, where the walk
+    /// would now put it elsewhere.
+    fn take(&mut self, next: Resolved) -> Option<()> {
+        self.resolved.sits_as(&next).then(|| self.resolved = next)
+    }
 }
 
 /// A widget's resolved look: what to paint it with and what face to draw its
@@ -123,15 +132,6 @@ fn fits(widget: &Widget, width: f32, height: f32) -> bool {
         && (widget.hide_wider <= 0.0 || width < widget.hide_wider)
         && (widget.hide_shorter <= 0.0 || height >= widget.hide_shorter)
         && (widget.hide_taller <= 0.0 || height < widget.hide_taller)
-}
-
-/// One widget as this pass sees it: what the scene authored, with any class
-/// table the screen answers to folded over it.
-fn for_classes(eng: &Engine, entity: Entity, widget: &Widget, classes: &[&str]) -> Widget {
-    let mut read = crate::widget::schema::for_classes(eng, entity, widget, classes)
-        .unwrap_or_else(|| Widget::clone(widget));
-    crate::widget::scroll::fill_rows(&mut read);
-    read
 }
 
 /// The theme in force at one node, folded down its ancestors.
@@ -376,7 +376,8 @@ pub(crate) fn keep(
 ///
 /// `None` where the arena cannot answer for a change and the forest has to be
 /// walked again: a node that gained or lost its `widget` component is one the
-/// arena has no slot for, or a slot it should no longer hold.
+/// arena has no slot for, or a slot it should no longer hold, and one whose
+/// `kind` or `on_top` changed may sit elsewhere, with what is under it.
 fn patch(
     eng: &Engine,
     arena: &mut [Placed],
@@ -398,7 +399,8 @@ fn patch(
             continue;
         }
         let words = arena[index].words;
-        reread(eng, &mut arena[index], &widget, words);
+        let next = Resolved::of(eng, entity, &widget, words);
+        arena[index].take(next)?;
         touched.push(index);
     }
     // A write under a node whose words changed is read with the rest of it.
@@ -437,19 +439,8 @@ fn hands_down(above: Words, entity: Entity, widget: &Widget) -> Words {
         .with(class_words::fit_words(entity.to_bits().get()))
 }
 
-fn reread(eng: &Engine, placed: &mut Placed, widget: &Widget, words: Words) {
-    let mut widget = for_classes(eng, placed.entity, widget, &words.list());
-    placed.draws_itself = draws_itself(&widget);
-    // Whether the last pass showed it, which the authored `visible` would
-    // cover: `shown_by_tree` tells a widget shown since by it.
-    widget.visible = placed.widget.visible;
-    placed.widget = widget;
-    placed.words = words;
-    *placed.look.borrow_mut() = Looks::default();
-}
-
 /// `top` and every widget under it read again in place with the words that
-/// reach them now; `None` where one holds no slot.
+/// reach them now; `None` where one holds no slot, or no longer sits in it.
 fn reword(
     eng: &Engine,
     arena: &mut [Placed],
@@ -475,7 +466,8 @@ fn reword(
             let index = *index_of.get(&entity.to_bits().get())?;
             next_above = hands_down(above, entity, &widget);
             let own = crate::widget::screens::classes(eng, arena, arena[index].screen, classes);
-            reread(eng, &mut arena[index], &widget, next_above.with(own));
+            let next = Resolved::of(eng, entity, &widget, next_above.with(own));
+            arena[index].take(next)?;
             touched.push(index);
         }
         if let Ok(children) = world.get::<&Children>(entity) {
@@ -582,7 +574,7 @@ pub(crate) fn under(eng: &Engine, top: Entity) -> Option<(Vec<Placed>, usize)> {
     };
     // The walk lays the subtree out after `top`, in tree order.
     for one in &mut placed[index..] {
-        one.widget.visible = one.draws_itself && one.widget.visible && shown_below(one.entity);
+        one.visible = one.draws_itself && shown_below(one.entity);
     }
     Some((placed, index))
 }
@@ -646,41 +638,37 @@ fn walk(
                     && held.project == project
                     && written.is_some_and(|written| !written.contains(&bits))
             });
-            let (widget, look) = match kept {
-                Some(held) => (held.widget, held.look),
-                None => (
-                    for_classes(eng, entity, &widget, &words.list()),
-                    RefCell::default(),
-                ),
-            };
+            let resolved = kept.map_or_else(
+                || Resolved::of(eng, entity, &widget, words),
+                |held| held.resolved,
+            );
             let name = world
                 .get::<&balaur_core::scene::Name>(entity)
                 .map_or_else(|_| SmolStr::default(), |n| SmolStr::new(&n.0));
             // Only a container adopts what is under it; a label with nodes
-            // beneath it leaves them to be anchored on their own. Read before
-            // the widget moves, so the arena is built with one clone a node.
-            next_owner = lays_out(&widget.kind).then_some(index);
-            // What sits in a viewport is placed against it as against the
-            // window: each widget under it is a root of that screen.
-            if widget.kind == crate::vocabulary::words::VIEWPORT {
+            // beneath it leaves them to be anchored on their own.
+            next_owner = lays_out(&resolved.widget.kind).then_some(index);
+            if is_screen(&resolved.widget) {
                 next_screen = Some(index);
             }
             // A dialog, and a widget drawn `on_top`, opens over the screen
             // wherever the scene puts it: a screen authors its own confirm
             // and its own toast, and neither takes a place in its layout.
-            let owner = if overlays(&widget) { None } else { owner };
+            let owner = if overlays(&resolved.widget) {
+                None
+            } else {
+                owner
+            };
             arena.push(Placed {
                 entity,
                 parent: owner,
                 name,
-                draws_itself: draws_itself(&widget),
-                widget,
+                resolved,
                 children: Vec::new(),
-                look,
+                visible: true,
                 alpha: 1.0,
                 project,
                 screen,
-                words,
             });
             index_of.insert(entity.to_bits().get(), index);
             match owner {
@@ -698,13 +686,6 @@ fn walk(
         }
     }
     (arena, roots, index_of)
-}
-
-/// Whether a widget is a root wherever it sits: a `dialog`, or one drawn
-/// `on_top`. Anywhere else in the tree it would be laid out in its parent's
-/// box, where a dialog could neither dim the screen nor be shut.
-fn overlays(widget: &Widget) -> bool {
-    widget.kind == crate::vocabulary::words::DIALOG || widget.on_top
 }
 
 /// What a pass starts from, and whether the arena behind it is new.
@@ -759,7 +740,7 @@ pub(crate) fn begin(eng: &Engine, stamp: (u64, u64)) -> Begun {
             && let Ok(held) = world.get::<&Widget>(placed[index].entity)
         {
             let offset = held.egui.scroll_offset;
-            std::sync::Arc::make_mut(&mut placed[index].widget.egui).scroll_offset = offset;
+            placed[index].resolved.scroll_to(offset);
         }
     }
     shown_by_tree(eng, &mut placed, (fresh, &looked), &mut touched);
@@ -768,7 +749,7 @@ pub(crate) fn begin(eng: &Engine, stamp: (u64, u64)) -> Begun {
     let assets = balaur_core::assets::generation(eng);
     if LOOKS_AT.with(|at| at.replace(assets)) != assets {
         for placed in &placed {
-            *placed.look.borrow_mut() = Looks::default();
+            placed.look.take();
         }
     }
     Begun {
@@ -780,16 +761,6 @@ pub(crate) fn begin(eng: &Engine, stamp: (u64, u64)) -> Begun {
     }
 }
 
-/// A `menu` with no caption, icon or image has no button: it only opens from
-/// a `context`, whose rows are its children, drawn all the same.
-fn draws_itself(widget: &Widget) -> bool {
-    widget.kind != crate::vocabulary::words::MENU
-        || !widget.text.is_empty()
-        || !widget.text_key.is_empty()
-        || !widget.icon.is_empty()
-        || !widget.source.is_empty()
-}
-
 /// A widget draws only while its node does: `visible = false` on the node,
 /// or on any node above it, hides the widget and everything it lays out, as
 /// it hides a sprite; and it draws at its node's inherited tint's alpha, so a
@@ -797,7 +768,7 @@ fn draws_itself(widget: &Widget) -> bool {
 ///
 /// Read against the tree's appearance revision, so a pass in which nothing
 /// was hidden or shown costs nothing; a slot re-read from its component this
-/// pass is folded again either way, its class tables being read anew.
+/// pass is folded again either way, for the lines and the caption it now has.
 fn shown_by_tree(
     eng: &Engine,
     placed: &mut [Placed],
@@ -842,8 +813,8 @@ fn shown_by_tree(
         if shown && !laid {
             LINES_UNLAID.set(true);
         }
-        if one.widget.visible != visible {
-            one.widget.visible = visible;
+        if one.visible != visible {
+            one.visible = visible;
             if !fresh && !touched.contains(&index) {
                 touched.push(index);
             }
@@ -920,7 +891,7 @@ pub(crate) fn screen_of(
     viewport: usize,
     drawn: fn(balaur_core::hecs::Entity) -> Option<egui::Rect>,
 ) -> Option<egui::Rect> {
-    if !placed[viewport].widget.visible {
+    if !placed[viewport].visible {
         return None;
     }
     drawn(placed[viewport].entity)
@@ -943,7 +914,7 @@ pub(crate) fn takes_pointer(placed: &[Placed], root: usize) -> bool {
 /// not letting it through.
 fn reaches(placed: &[Placed], index: usize) -> bool {
     let held = &placed[index];
-    held.widget.visible
+    held.visible
         && (!held.widget.pointer_through
             || held.children.iter().any(|&child| reaches(placed, child)))
 }

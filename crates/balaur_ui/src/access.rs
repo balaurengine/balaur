@@ -127,7 +127,7 @@ pub(crate) fn written(
     built.insert(ROOT.0, root);
     for &index in shown {
         let one = &placed[index];
-        let mut node = node_of(eng, &one.widget, scale, one.entity);
+        let mut node = node_of(eng, one, scale);
         node.set_children(
             one.children
                 .iter()
@@ -253,7 +253,8 @@ fn role_of(widget: &Widget) -> Role {
 
 /// One widget as a node: its role and bounds, what it is called, what it
 /// holds, its states and what a reader may do to it.
-fn node_of(eng: &Engine, widget: &Widget, scale: f64, entity: Entity) -> Node {
+fn node_of(eng: &Engine, placed: &Placed, scale: f64) -> Node {
+    let (entity, widget) = (placed.entity, &placed.widget);
     let mut node = Node::new(role_of(widget));
     if let Some(rect) = crate::widget::arrange::drawn_at(entity) {
         node.set_bounds(Rect {
@@ -318,7 +319,7 @@ fn node_of(eng: &Engine, widget: &Widget, scale: f64, entity: Entity) -> Node {
     if widget.disabled {
         node.set_disabled();
     }
-    if crate::widget::focus::takes_focus(widget) {
+    if crate::widget::focus::takes_focus(placed) {
         node.add_action(Action::Focus);
         node.add_action(Action::Click);
     }
