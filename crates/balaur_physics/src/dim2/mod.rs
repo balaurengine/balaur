@@ -382,11 +382,13 @@ struct PhysicsFrame2d {
     tile_colliders: Vec<(crate::NodeKey, Vec<ColliderHandle2>)>,
     joint_params: Vec<(crate::NodeKey, toml::Value)>,
     surfaces: Vec<(ColliderHandle2, events::Surface)>,
+    gone: Vec<(ColliderHandle2, crate::GoneRow)>,
     follows: Vec<(crate::NodeKey, follow::FollowRef2d)>,
     beside: crate::shared::beside::Frame,
     shape_revision: u64,
     paused: bool,
     sleeping_allowed: bool,
+    queries_ready: bool,
 }
 
 #[derive(serde::Serialize)]
@@ -406,11 +408,13 @@ struct PhysicsFrameRef2d<'a> {
     tile_colliders: Vec<(crate::NodeKey, Vec<ColliderHandle2>)>,
     joint_params: Vec<(crate::NodeKey, toml::Value)>,
     surfaces: Vec<(ColliderHandle2, events::Surface)>,
+    gone: Vec<(ColliderHandle2, crate::GoneRow)>,
     follows: Vec<(crate::NodeKey, follow::FollowRef2d)>,
     beside: crate::shared::beside::Frame,
     shape_revision: u64,
     paused: bool,
     sleeping_allowed: bool,
+    queries_ready: bool,
 }
 
 /// Every component beside a 2D physics one, as a frame carries it.
@@ -437,20 +441,46 @@ const CARRIED: &[crate::shared::beside::Carried] = &[
 fn save_physics2d(eng: &Engine) -> serde_json::Value {
     let state = eng.resource::<PhysicsState2d>();
     let state = state.borrow();
+    // Every field by name, so a new one is saved or said to be left out.
+    let PhysicsState2d {
+        world: simulated,
+        bodies,
+        colliders,
+        body_authored,
+        gone,
+        queries_ready,
+        joints,
+        soft_bodies,
+        soft_params,
+        collider_params,
+        tile_params,
+        tile_built,
+        tile_colliders,
+        joint_params,
+        surfaces,
+        follows,
+        paused,
+        sleeping_allowed,
+        shape_revision,
+        // Worked out again from the restored world.
+        asleep: _,
+        awake: _,
+        // The project's files as last read, which no frame moves.
+        materials_read: _,
+    } = &*state;
     let world = eng.world();
     let frame = PhysicsFrameRef2d {
-        world: &state.world,
-        bodies: crate::keyed(&world, &state.bodies),
-        colliders: crate::keyed(&world, &state.colliders),
-        body_authored: crate::keyed(&world, &state.body_authored),
+        world: simulated,
+        bodies: crate::keyed(&world, bodies),
+        colliders: crate::keyed(&world, colliders),
+        body_authored: crate::keyed(&world, body_authored),
         body_params: crate::asked_rows::<body::Body2d>(eng, &world),
-        joints: crate::keyed(&world, &state.joints),
-        soft_bodies: crate::keyed(&world, &state.soft_bodies),
+        joints: crate::keyed(&world, joints),
+        soft_bodies: crate::keyed(&world, soft_bodies),
         soft_params: crate::authored(
             eng,
             &world,
-            &state
-                .soft_params
+            &soft_params
                 .iter()
                 .map(|(entity, asked)| (*entity, asked.to_table()))
                 .collect(),
@@ -459,8 +489,7 @@ fn save_physics2d(eng: &Engine) -> serde_json::Value {
         collider_params: crate::authored(
             eng,
             &world,
-            &state
-                .collider_params
+            &collider_params
                 .iter()
                 .map(|(entity, asked)| (*entity, asked.to_table()))
                 .collect(),
@@ -469,31 +498,31 @@ fn save_physics2d(eng: &Engine) -> serde_json::Value {
         tile_params: crate::authored(
             eng,
             &world,
-            &state
-                .tile_params
+            &tile_params
                 .iter()
                 .map(|(entity, asked)| (*entity, asked.to_table()))
                 .collect(),
             tiles::PARAMS,
         ),
-        tile_built: crate::keyed(&world, &state.tile_built),
-        tile_colliders: crate::keyed(&world, &state.tile_colliders),
+        tile_built: crate::keyed(&world, tile_built),
+        tile_colliders: crate::keyed(&world, tile_colliders),
         joint_params: crate::authored(
             eng,
             &world,
-            &state
-                .joint_params
+            &joint_params
                 .iter()
                 .map(|(entity, ask)| (*entity, ask.to_table()))
                 .collect(),
             joint::PARAMS,
         ),
-        surfaces: state.surfaces.iter().map(|(h, s)| (*h, *s)).collect(),
-        follows: crate::keyed(&world, &state.follows),
+        surfaces: surfaces.iter().map(|(h, s)| (*h, *s)).collect(),
+        follows: crate::keyed(&world, follows),
+        gone: crate::gone_rows(&world, gone),
         beside: crate::shared::beside::save(eng, &world, CARRIED),
-        shape_revision: state.shape_revision,
-        paused: state.paused,
-        sleeping_allowed: state.sleeping_allowed,
+        shape_revision: *shape_revision,
+        paused: *paused,
+        sleeping_allowed: *sleeping_allowed,
+        queries_ready: *queries_ready,
     };
     crate::frame_value(frame, "2D")
 }
@@ -522,6 +551,7 @@ fn load_physics2d(eng: &Engine, value: &serde_json::Value) {
     let tile_colliders = crate::resolved(eng, frame.tile_colliders);
     let joint_params = crate::resolved(eng, crate::filled(eng, frame.joint_params, joint::PARAMS));
     let follows = crate::resolved(eng, frame.follows);
+    let gone = crate::gone_owners(eng, frame.gone);
     crate::restore_asked::<body::Body2d>(eng, &body_params);
     crate::restore_asked::<collider::Collider2d>(eng, &collider_params);
     crate::restore_asked::<joint::Joint2d>(eng, &joint_params);
@@ -534,6 +564,8 @@ fn load_physics2d(eng: &Engine, value: &serde_json::Value) {
     state.shape_revision = frame.shape_revision;
     state.paused = frame.paused;
     state.sleeping_allowed = frame.sleeping_allowed;
+    state.queries_ready = frame.queries_ready;
+    state.gone = gone;
     state.bodies = bodies;
     state.colliders = colliders;
     state.body_authored = body_authored;

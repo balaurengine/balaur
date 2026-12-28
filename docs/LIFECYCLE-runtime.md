@@ -798,7 +798,7 @@ Source: `crates/balaur_physics/src/shared/events.rs`, `Event::Started` and `Even
 |---|---|---|---|
 | Apart | `handle_collision_event`, started | Touching | Announces `collision_enter` with `{ other, sensor, removed, points, normals }` to each side's collider node, then its body. |
 | Touching | `handle_collision_event`, stopped | Apart | Announces `collision_exit` with `{ other, sensor, removed }` the same way. |
-| Touching | The collider removed, `remove_colliders` | Apart, on the next step | `gone` names its owner so the stop can still be told, with `removed` true. |
+| Touching | The collider removed, `remove_colliders` | Apart, on the next step | `gone` names its owner so the stop can still be told, with `removed` true. A snapshot taken before that step carries it. |
 | Touching | The collider disabled, or its body, rapier | Apart, on the next step | Rapier treats it as removed, so the stop carries `removed` true. |
 | Touching | `handle_contact_force_event`, force over `contact_force_threshold` | Touching | Announces `contact_force` with `{ other, force, direction, total_force, max_force, started }`. `started` says the force just rose past the threshold. |
 
@@ -823,6 +823,7 @@ Source: `crates/balaur_physics/src/lib.rs` and `crates/balaur_physics/src/dim2/m
 |---|---|---|---|
 | any | `step_system`, `ensure_queries` | `true` | The step rebuilds the broad phase itself. |
 | `true` | A collider made or removed, a teleport, a move with no body, a voxel cell set | `false` | Written where each change lands. |
+| any | A snapshot restored | as the snapshot held it | The restored broad phase is the snapshot's too. |
 
 Starts false. Never ends.
 

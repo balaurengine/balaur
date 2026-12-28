@@ -57,8 +57,8 @@ mod shapes;
 mod shared;
 mod snapshot;
 pub(crate) use snapshot::{
-    NodeKey, asked_rows, authored, filled, frame_value, key_of, keyed, resolve_key, resolved,
-    restore_asked, world_bytes,
+    GoneRow, NodeKey, asked_rows, authored, filled, frame_value, gone_owners, gone_rows, key_of,
+    keyed, resolve_key, resolved, restore_asked, world_bytes,
 };
 mod soft_material;
 pub mod softbody;

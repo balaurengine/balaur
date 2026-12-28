@@ -10,6 +10,7 @@ use serde::Deserialize as _;
 
 use crate::rapier3d::pipeline::PhysicsWorld;
 use crate::rapier3d::prelude::{ColliderHandle, RigidBodyHandle};
+use crate::shared::events::Owner;
 use crate::vocabulary::component as c;
 use crate::vocabulary::words;
 use crate::{PhysicsState3d, collider, events, joint, softbody, vehicle};
@@ -34,6 +35,7 @@ struct PhysicsFrame3d {
     collider_params: Vec<(NodeKey, toml::Value)>,
     joint_params: Vec<(NodeKey, toml::Value)>,
     surfaces: Vec<(ColliderHandle, events::Surface)>,
+    gone: Vec<(ColliderHandle, GoneRow)>,
     wheel_inputs: Vec<(NodeKey, vehicle::WheelInput3d)>,
     vehicles: Vec<(NodeKey, vehicle::VehicleFrame3d)>,
     follows: Vec<(NodeKey, crate::follow::FollowRef3d)>,
@@ -41,6 +43,7 @@ struct PhysicsFrame3d {
     shape_revision: u64,
     paused: bool,
     sleeping_allowed: bool,
+    queries_ready: bool,
 }
 
 /// The save side borrows: a rollback ring holds many of these, and
@@ -59,6 +62,7 @@ struct PhysicsFrameRef3d<'a> {
     collider_params: Vec<(NodeKey, toml::Value)>,
     joint_params: Vec<(NodeKey, toml::Value)>,
     surfaces: Vec<(ColliderHandle, events::Surface)>,
+    gone: Vec<(ColliderHandle, GoneRow)>,
     wheel_inputs: Vec<(NodeKey, vehicle::WheelInput3d)>,
     vehicles: Vec<(NodeKey, vehicle::VehicleFrame3d)>,
     follows: Vec<(NodeKey, crate::follow::FollowRef3d)>,
@@ -66,6 +70,7 @@ struct PhysicsFrameRef3d<'a> {
     shape_revision: u64,
     paused: bool,
     sleeping_allowed: bool,
+    queries_ready: bool,
 }
 
 /// A rapier world inside a snapshot frame, as base64 postcard.
@@ -280,23 +285,84 @@ pub(crate) fn resolved<V>(eng: &Engine, rows: Vec<(NodeKey, V)>) -> DetHashMap<E
         .collect()
 }
 
+/// A removed collider's owner as a frame keeps it: its node, then its body's.
+pub(crate) type GoneRow = (NodeKey, Option<NodeKey>);
+
+pub(crate) fn gone_rows<H: Copy>(
+    world: &balaur_core::hecs::World,
+    gone: &DetHashMap<H, Owner>,
+) -> Vec<(H, GoneRow)> {
+    gone.iter()
+        .map(|(handle, owner)| {
+            let body = owner.body.map(|body| key_of(world, body));
+            (*handle, (key_of(world, owner.node), body))
+        })
+        .collect()
+}
+
+/// The owners `rows` name. One freed since keeps the entity it had, which is
+/// what the other side of its contact is told.
+pub(crate) fn gone_owners<H: std::hash::Hash + Eq>(
+    eng: &Engine,
+    rows: Vec<(H, GoneRow)>,
+) -> DetHashMap<H, Owner> {
+    let named = |key: &NodeKey| resolve_key(eng, key).or_else(|| Entity::from_bits(key.1));
+    rows.into_iter()
+        .filter_map(|(handle, (node, body))| {
+            let body = body.as_ref().and_then(named);
+            Some((
+                handle,
+                Owner {
+                    node: named(&node)?,
+                    body,
+                },
+            ))
+        })
+        .collect()
+}
+
 fn save_physics(eng: &Engine) -> serde_json::Value {
     let state = eng.resource::<PhysicsState3d>();
     let state = state.borrow();
+    // Every field by name, so a new one is saved or said to be left out.
+    let PhysicsState3d {
+        world: simulated,
+        bodies,
+        colliders,
+        body_authored,
+        gone,
+        joints,
+        soft_bodies,
+        soft_params,
+        collider_params,
+        joint_params,
+        surfaces,
+        paused,
+        wheel_inputs,
+        vehicles,
+        follows,
+        queries_ready,
+        shape_revision,
+        sleeping_allowed,
+        // Worked out again from the restored world.
+        asleep: _,
+        awake: _,
+        // The project's files as last read, which no frame moves.
+        materials_read: _,
+    } = &*state;
     let world = eng.world();
     let frame = PhysicsFrameRef3d {
-        world: &state.world,
-        bodies: keyed(&world, &state.bodies),
-        colliders: keyed(&world, &state.colliders),
-        body_authored: keyed(&world, &state.body_authored),
+        world: simulated,
+        bodies: keyed(&world, bodies),
+        colliders: keyed(&world, colliders),
+        body_authored: keyed(&world, body_authored),
         body_params: asked_rows::<crate::body::Body3d>(eng, &world),
-        joints: keyed(&world, &state.joints),
-        soft_bodies: keyed(&world, &state.soft_bodies),
+        joints: keyed(&world, joints),
+        soft_bodies: keyed(&world, soft_bodies),
         soft_params: authored(
             eng,
             &world,
-            &state
-                .soft_params
+            &soft_params
                 .iter()
                 .map(|(entity, asked)| (*entity, asked.to_table()))
                 .collect(),
@@ -305,8 +371,7 @@ fn save_physics(eng: &Engine) -> serde_json::Value {
         collider_params: authored(
             eng,
             &world,
-            &state
-                .collider_params
+            &collider_params
                 .iter()
                 .map(|(entity, asked)| (*entity, asked.to_table()))
                 .collect(),
@@ -315,21 +380,22 @@ fn save_physics(eng: &Engine) -> serde_json::Value {
         joint_params: authored(
             eng,
             &world,
-            &state
-                .joint_params
+            &joint_params
                 .iter()
                 .map(|(entity, ask)| (*entity, ask.to_table()))
                 .collect(),
             joint::PARAMS,
         ),
-        surfaces: state.surfaces.iter().map(|(h, s)| (*h, *s)).collect(),
-        wheel_inputs: keyed(&world, &state.wheel_inputs),
-        vehicles: vehicle::frame_rows(&world, &state.vehicles),
-        follows: keyed(&world, &state.follows),
+        surfaces: surfaces.iter().map(|(h, s)| (*h, *s)).collect(),
+        wheel_inputs: keyed(&world, wheel_inputs),
+        vehicles: vehicle::frame_rows(&world, vehicles),
+        follows: keyed(&world, follows),
+        gone: gone_rows(&world, gone),
         beside: crate::shared::beside::save(eng, &world, CARRIED),
-        shape_revision: state.shape_revision,
-        paused: state.paused,
-        sleeping_allowed: state.sleeping_allowed,
+        shape_revision: *shape_revision,
+        paused: *paused,
+        sleeping_allowed: *sleeping_allowed,
+        queries_ready: *queries_ready,
     };
     frame_value(frame, "3D")
 }
@@ -354,6 +420,7 @@ fn load_physics(eng: &Engine, value: &serde_json::Value) {
     let wheel_inputs = resolved(eng, frame.wheel_inputs);
     let vehicles = vehicle::resolved_rows(eng, frame.vehicles);
     let follows = resolved(eng, frame.follows);
+    let gone = gone_owners(eng, frame.gone);
     restore_asked::<crate::body::Body3d>(eng, &body_params);
     restore_asked::<crate::collider::Collider3d>(eng, &collider_params);
     restore_asked::<joint::Joint3d>(eng, &joint_params);
@@ -365,6 +432,8 @@ fn load_physics(eng: &Engine, value: &serde_json::Value) {
     state.shape_revision = frame.shape_revision;
     state.paused = frame.paused;
     state.sleeping_allowed = frame.sleeping_allowed;
+    state.queries_ready = frame.queries_ready;
+    state.gone = gone;
     state.bodies = bodies;
     state.colliders = colliders;
     state.body_authored = body_authored;

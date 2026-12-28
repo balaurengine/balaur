@@ -96,6 +96,27 @@ fn a_falling_2d_body_is_pending_until_it_lands_and_falls_asleep() {
     assert!(state.world.bodies[state.bodies[&ball]].is_sleeping());
 }
 
+#[test]
+fn a_restored_frame_with_a_body_falling_is_pending() {
+    for parts in [
+        [("body3d", DYNAMIC), ("collider3d", BALL_3D)],
+        [("body2d", DYNAMIC), ("collider2d", BALL_2D)],
+    ] {
+        let mut app = app();
+        let ball = node_with(&app, "Ball", 0.0, &parts);
+        app.tick(fixed_dt());
+        let falling = balaur_core::snapshot::capture(&app.engine);
+        components::remove(&app.engine, ball, parts[1].0).unwrap();
+        components::remove(&app.engine, ball, parts[0].0).unwrap();
+        for _ in 0..3 {
+            app.tick(fixed_dt());
+        }
+        assert!(!pends(&app), "nothing is left to fall");
+        balaur_core::snapshot::restore(&app.engine, &falling);
+        assert!(pends(&app), "{} is falling again", parts[0].0);
+    }
+}
+
 /// Whether the last tick ran rapier's step in either world.
 fn stepped(app: &App) -> bool {
     let timings = app.engine.resource::<balaur_core::timings::Timings>();

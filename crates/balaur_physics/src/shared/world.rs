@@ -87,6 +87,7 @@ macro_rules! functions {
             // only what changes after it.
             let asleep: Vec<Entity> = sleeping(state).collect();
             state.asleep = asleep.into_iter().collect();
+            state.awake = moving(state);
             // A soft body names its node the same way, and a tear reads it; so
             // does every piece torn off it.
             for (entity, &handle) in &state.soft_bodies {

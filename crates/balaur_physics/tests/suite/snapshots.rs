@@ -291,3 +291,96 @@ collider2d = { shape = { kind = "circle", radius = 0.25 } }
         "a restored table differs from the one taken"
     );
 }
+
+/// A crate resting on a ground box in each dimension, whose grounds count the
+/// collisions they heard end and look down at themselves.
+fn two_landings() -> crate::boot::Booted {
+    crate::boot::project(
+        r#"[[nodes]]
+id = "n_world"
+name = "World"
+
+[[nodes]]
+id = "n_ground"
+name = "Ground3"
+parent = "n_world"
+script = { source = "scripts/scenario.bs" }
+collider3d = { shape = { kind = "box", size = [10.0, 1.0, 10.0] } }
+
+[[nodes]]
+id = "n_crate"
+name = "Crate3"
+parent = "n_world"
+body3d = { kind = "dynamic" }
+collider3d = { shape = { kind = "box" } }
+transform = { position = [0.0, 1.5, 0.0] }
+
+[[nodes]]
+id = "n_ground_2d"
+name = "Ground2"
+parent = "n_world"
+script = { source = "scripts/scenario.bs" }
+collider2d = { shape = { kind = "rectangle", size = [10.0, 1.0] } }
+
+[[nodes]]
+id = "n_crate_2d"
+name = "Crate2"
+parent = "n_world"
+body2d = { kind = "dynamic" }
+collider2d = { shape = { kind = "rectangle", size = [1.0, 1.0] } }
+transform = { position = [0.0, 1.5, 0.0] }
+"#,
+        r"pub class Scenario { node: Node, left: int }
+impl Scenario {
+    pub fn on_collision_exit(collision: any) { self.left += 1; }
+    pub fn left() -> int { self.left }
+    pub fn seen3() -> bool {
+        physics3d::raycast(physics3d::RayQuery { origin: vec3(4.0, 8.0, 0.0), direction: vec3(0.0, -1.0, 0.0), max_distance: 100.0 }) != nil
+    }
+    pub fn seen2() -> bool {
+        physics2d::raycast(physics2d::RayQuery { origin: vec2(4.0, 8.0), direction: vec2(0.0, -1.0), max_distance: 100.0 }) != nil
+    }
+}
+",
+    )
+}
+
+// Rapier builds the tree a ray walks during a step, so this frame's is empty.
+#[test]
+fn a_ray_finds_the_ground_in_a_frame_taken_before_the_first_step() {
+    let mut b = two_landings();
+    let taken = balaur_core::snapshot::capture(&b.app.engine);
+    b.tick(2);
+    let seen = |b: &crate::boot::Booted| {
+        [("World/Ground3", "seen3"), ("World/Ground2", "seen2")]
+            .map(|(node, look)| b.call(b.node(node), look))
+    };
+    let both = [true, true].map(balaur_script::Value::Bool);
+    assert_eq!(seen(&b), both, "before the restore");
+    balaur_core::snapshot::restore(&b.app.engine, &taken);
+    assert_eq!(seen(&b), both, "after it");
+}
+
+// The step after a collider goes is the one that tells who it touched.
+#[test]
+fn a_frame_taken_as_a_collider_goes_still_tells_what_it_touched() {
+    let mut b = two_landings();
+    b.tick(40);
+    for (node, collider) in [
+        ("World/Crate3", "collider3d"),
+        ("World/Crate2", "collider2d"),
+    ] {
+        balaur_core::components::remove(&b.app.engine, b.node(node), collider).unwrap();
+    }
+    let left = |b: &crate::boot::Booted| {
+        ["World/Ground3", "World/Ground2"].map(|node| b.call(b.node(node), "left"))
+    };
+    let each = |heard| [heard, heard].map(balaur_script::Value::Int);
+    assert_eq!(left(&b), each(0), "told before the step");
+    let taken = balaur_core::snapshot::capture(&b.app.engine);
+    b.tick(1);
+    assert_eq!(left(&b), each(1), "straight on");
+    balaur_core::snapshot::restore(&b.app.engine, &taken);
+    b.tick(1);
+    assert_eq!(left(&b), each(1), "from the frame");
+}

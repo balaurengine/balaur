@@ -5,8 +5,8 @@ use balaur_core::rollback::{Input, PlayerId};
 use balaur_net::netsession;
 use serde::{Deserialize, Serialize};
 
-/// Bumped whenever a message below changes shape.
-pub const PROTOCOL: u32 = 1;
+/// Bumped whenever a message below changes shape, or the snapshot in `Start`.
+pub const PROTOCOL: u32 = 2;
 
 /// One slot in the lobby, as every machine is told it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
