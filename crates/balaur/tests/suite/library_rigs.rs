@@ -214,3 +214,49 @@ fn the_platformer_camera_trails_the_falling_player_and_settles_above_it() {
         "landed at {landed:?}, the camera settles one above it at its depth: {settled:?}"
     );
 }
+
+/// A body a `fixed_update` moves a tenth of a unit a step, on a display at
+/// `rate`, and how far from it the follower is drawn, a frame each.
+fn gaps_at(rate: f32, lag: f32) -> Vec<f32> {
+    let dir = tempfile::tempdir().unwrap();
+    let scene = subject("Target", Vec3::ZERO)
+        + &format!(
+            "[[nodes]]\nid = \"follower\"\nname = \"Follower\"\n\n[nodes.script]\nsource = \"scripts/follow.bs\"\n\n[nodes.script.props]\ntarget = \"../Target\"\nlag = {lag:?}\n"
+        );
+    let mut app = booted(dir.path(), &scene);
+    balaur_core::facts::update_device(&app.engine, |f| f.refresh_rate = rate);
+    let target = node(&app.engine.world(), &app, "Target");
+    balaur_core::interpolate::enable(&app.engine, target);
+    app.add_system(balaur_core::Stage::FixedUpdate, move |eng, _| {
+        eng.world()
+            .get::<&mut Transform>(target)
+            .unwrap()
+            .position
+            .x += 0.1;
+        balaur_core::transform::written(eng, target);
+    });
+    let off = [-0.0004, 0.0011, -0.0013, 0.0006];
+    (0..400)
+        .map(|n| {
+            app.advance(1.0 / rate + off[n % off.len()]);
+            global(&app, "Target").x - global(&app, "Follower").x
+        })
+        .collect()
+}
+
+#[test]
+fn a_followed_body_holds_still_on_the_screen_at_any_display_rate() {
+    for rate in [60.0, 75.0, 120.0, 144.0] {
+        for lag in [0.0, 0.2] {
+            let gaps = gaps_at(rate, lag);
+            let settled = &gaps[300..];
+            let most = settled.iter().copied().fold(f32::MIN, f32::max);
+            let least = settled.iter().copied().fold(f32::MAX, f32::min);
+            // A twentieth of what the body moves in a step.
+            assert!(
+                most - least < 0.005,
+                "at {rate} Hz with lag {lag} the body moves {least} to {most} from its follower"
+            );
+        }
+    }
+}

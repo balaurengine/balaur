@@ -1219,16 +1219,16 @@ On a node carrying `transform`, as `node.transform.<method>`:
 <table>
 <thead><tr><th>method</th><th>gives</th><th>description</th><th>module</th></tr></thead>
 <tbody>
-<tr><td><code>global_2d()</code></td><td><code>Transform2d</code></td><td>The node&#x27;s world transform in the plane, its shear and scale in the axes, as of the last transform sync.</td><td><code>node</code></td></tr>
-<tr><td><code>global_3d()</code></td><td><code>Transform3d</code></td><td>The node&#x27;s world transform, its rotation and scale in the axes, as of the last transform sync.</td><td><code>node</code></td></tr>
-<tr><td><code>global_position()</code></td><td><code>Vec3</code></td><td>The node&#x27;s position in world space, as of the last transform sync.</td><td><code>node</code></td></tr>
-<tr><td><code>global_rotation()</code></td><td><code>quat::Quat</code></td><td>The node&#x27;s rotation in world space, as of the last transform sync; `quat::to_euler` reads it as a `rotation_euler`.</td><td><code>node</code></td></tr>
-<tr><td><code>global_scale()</code></td><td><code>Vec3</code></td><td>The node&#x27;s scale in world space, as of the last transform sync.</td><td><code>node</code></td></tr>
-<tr><td><code>look_at(Vec3)</code></td><td>—</td><td>Turn the node so its -z, the way a camera and a light face, points at a world point, with +y up. It faces from where its `position` puts it now, under its parent&#x27;s pose as of the last transform sync.</td><td><code>node</code></td></tr>
-<tr><td><code>set_global_position(Vec3)</code></td><td>—</td><td>Put the node at a world point, Godot&#x27;s `global_position = point`: it writes the `position` that lands there under its parent&#x27;s pose as of the last transform sync, so `global_position` reads the point once the next sync has run. An axis a zero scale above flattens, or a point that is not finite, keeps the node&#x27;s own coordinate.</td><td><code>node</code></td></tr>
-<tr><td><code>set_global_rotation(quat::Quat)</code></td><td>—</td><td>Turn the node to a world rotation: it writes the `rotation_euler` that turns it so under its parent&#x27;s rotation as of the last transform sync.</td><td><code>node</code></td></tr>
-<tr><td><code>to_global(Vec3)</code></td><td><code>Vec3</code></td><td>A point in the node&#x27;s own space, where its children sit, as a world point, as of the last transform sync.</td><td><code>node</code></td></tr>
-<tr><td><code>to_local(Vec3)</code></td><td><code>Vec3</code></td><td>A world point in the node&#x27;s own space, the `position` a child would take to sit there, as of the last transform sync. An axis a zero scale flattens is not finite.</td><td><code>node</code></td></tr>
+<tr><td><code>global_2d()</code></td><td><code>Transform2d</code></td><td>The node&#x27;s world transform in the plane, its shear and scale in the axes, read as `global_position` is.</td><td><code>node</code></td></tr>
+<tr><td><code>global_3d()</code></td><td><code>Transform3d</code></td><td>The node&#x27;s world transform, its rotation and scale in the axes, read as `global_position` is.</td><td><code>node</code></td></tr>
+<tr><td><code>global_position()</code></td><td><code>Vec3</code></td><td>The node&#x27;s position in world space: where it is now in a `fixed_update`, and where it was last drawn in an `update`, so a camera following it does not shake.</td><td><code>node</code></td></tr>
+<tr><td><code>global_rotation()</code></td><td><code>quat::Quat</code></td><td>The node&#x27;s rotation in world space, read as `global_position` is; `quat::to_euler` reads it as a `rotation_euler`.</td><td><code>node</code></td></tr>
+<tr><td><code>global_scale()</code></td><td><code>Vec3</code></td><td>The node&#x27;s scale in world space, read as `global_position` is.</td><td><code>node</code></td></tr>
+<tr><td><code>look_at(Vec3)</code></td><td>—</td><td>Turn the node so its -z, the way a camera and a light face, points at a world point, with +y up. It faces from where its `position` puts it now, under its parent&#x27;s pose, read as `global_position` is.</td><td><code>node</code></td></tr>
+<tr><td><code>set_global_position(Vec3)</code></td><td>—</td><td>Put the node at a world point, Godot&#x27;s `global_position = point`: it writes the `position` that lands there under its parent&#x27;s pose, read as `global_position` is, so an `update` reads the point back once a frame has drawn it. An axis a zero scale above flattens, or a point that is not finite, keeps the node&#x27;s own coordinate.</td><td><code>node</code></td></tr>
+<tr><td><code>set_global_rotation(quat::Quat)</code></td><td>—</td><td>Turn the node to a world rotation: it writes the `rotation_euler` that turns it so under its parent&#x27;s rotation, read as `global_position` is.</td><td><code>node</code></td></tr>
+<tr><td><code>to_global(Vec3)</code></td><td><code>Vec3</code></td><td>A point in the node&#x27;s own space, where its children sit, as a world point, read as `global_position` is.</td><td><code>node</code></td></tr>
+<tr><td><code>to_local(Vec3)</code></td><td><code>Vec3</code></td><td>A world point in the node&#x27;s own space, the `position` a child would take to sit there, read as `global_position` is. An axis a zero scale flattens is not finite.</td><td><code>node</code></td></tr>
 </tbody>
 </table>
 

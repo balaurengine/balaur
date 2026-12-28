@@ -137,3 +137,37 @@ fn a_restored_pid_steps_as_if_it_never_stopped() {
         );
     }
 }
+
+#[test]
+fn a_follow_steers_the_same_on_any_display() {
+    let paths_at = |dim: &str, rate: f32| {
+        let (mut app, _dir, _guard) = boot(&scene(dim, "", 0.0));
+        balaur_core::facts::update_device(&app.engine, |f| f.refresh_rate = rate);
+        let (goal, body) = (node(&app, "World/Goal"), node(&app, "World/Body"));
+        balaur_core::interpolate::enable(&app.engine, goal);
+        let path = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        let into = path.clone();
+        app.add_system(balaur_core::Stage::FixedUpdate, move |eng, _| {
+            let world = eng.world();
+            into.borrow_mut()
+                .push(world.get::<&balaur_core::Transform>(body).unwrap().position);
+            world
+                .get::<&mut balaur_core::Transform>(goal)
+                .unwrap()
+                .position
+                .x += 0.05;
+            drop(world);
+            balaur_core::transform::written(eng, goal);
+        });
+        while path.borrow().len() < 40 {
+            app.advance(1.0 / rate);
+        }
+        let steps = path.borrow()[..40].to_vec();
+        steps
+    };
+    for dim in ["3d", "2d"] {
+        let (even, faster) = (paths_at(dim, 60.0), paths_at(dim, 144.0));
+        assert!(even[39].x > 0.5, "the {dim} body followed: {:?}", even[39]);
+        assert_eq!(even, faster, "{dim}");
+    }
+}

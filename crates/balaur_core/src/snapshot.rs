@@ -98,6 +98,9 @@ pub fn restore(eng: &Engine, snapshot: &Checkpoint) {
     // Past the restore, so a write after it is newer than what a reader that
     // ran at it covered.
     eng.advance_change_tick();
+    // World poses are not in a snapshot, and the next `update` reads them
+    // before a sync: left as they were, they are the abandoned tick's.
+    crate::scene::propagate_transforms(&mut eng.world_mut(), eng.root());
 }
 
 /// A bounded history of recent states, oldest dropped first.

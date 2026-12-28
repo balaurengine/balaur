@@ -47,13 +47,17 @@ rotation_euler = [0.2, 0, 0.3]
 "#;
 
 fn booted(dir: &std::path::Path) -> App {
+    booted_with(dir, PLACER)
+}
+
+fn booted_with(dir: &std::path::Path, script: &str) -> App {
     for (path, text) in [
         (
             "project.toml",
             "[application]\nname = \"fixture\"\nmain_scene = \"main.toml\"\n",
         ),
         ("main.toml", SCENE),
-        ("scripts/placer.bs", PLACER),
+        ("scripts/placer.bs", script),
     ] {
         let at = dir.join(path);
         std::fs::create_dir_all(at.parent().unwrap()).unwrap();
@@ -227,4 +231,48 @@ fn a_world_point_one_script_writes_is_read_by_another_from_the_next_frame() {
             "frame {frame}: the rider"
         );
     }
+}
+
+/// Reads where the mover is on every step, then moves it a unit along x.
+const READER: &str = r#"
+pub class Placer { node: Node, read: str }
+impl Placer {
+    pub fn fixed_update(dt: float) {
+        let mover = self.node.get_node("/Parent");
+        let at = mover.transform.global_position();
+        self.read += "{at.x} ";
+        mover.transform.position = vec3(at.x + 1.0, -2.0, 5.0);
+    }
+}
+"#;
+
+#[test]
+fn a_fixed_update_reads_the_same_positions_on_any_display() {
+    let read_at = |rate: f32| {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = booted_with(dir.path(), READER);
+        balaur_core::facts::update_device(&app.engine, |f| f.refresh_rate = rate);
+        let parent =
+            balaur_core::scene::find_node(&app.engine.world(), app.engine.root(), "Parent");
+        balaur_core::interpolate::enable(&app.engine, parent.unwrap());
+        // Two steps in one frame first: the second reads what the first left.
+        app.advance(2.0 * balaur_core::fixed_dt());
+        while words(&app).len() < 12 {
+            app.advance(1.0 / rate);
+        }
+        words(&app)[..12].to_vec()
+    };
+    let wanted: Vec<f64> = (0..12).map(|n| f64::from(3 + n)).collect();
+    for rate in [60.0, 75.0, 144.0] {
+        assert_eq!(read_at(rate), wanted, "at {rate} Hz");
+    }
+}
+
+fn words(app: &App) -> Vec<f64> {
+    let Value::Str(read) = field(app, "read") else {
+        panic!("the reader kept no text");
+    };
+    read.split_whitespace()
+        .map(|n| n.parse().unwrap())
+        .collect()
 }

@@ -794,6 +794,22 @@ pub fn composed_global(world: &World, entity: Entity) -> GlobalTransform {
     global
 }
 
+/// Where a node is for whoever asks now: the tick's own pose inside a fixed
+/// step, so the simulation never depends on a display, and the pose last drawn
+/// outside one, so a camera holds a body it follows still on the screen.
+///
+/// `None` for a node that is gone.
+#[must_use]
+pub fn world_pose(eng: &Engine, entity: Entity) -> Option<GlobalTransform> {
+    let world = eng.world();
+    if eng.in_fixed_step() {
+        return world
+            .contains(entity)
+            .then(|| composed_global(&world, entity));
+    }
+    world.get::<&GlobalTransform>(entity).ok().map(|g| *g)
+}
+
 /// Move `entity` under `new_parent`, keeping where it is in the world: the
 /// local transform is rewritten so nothing on screen moves. Refused when
 /// the new parent is the node itself or one of its descendants.

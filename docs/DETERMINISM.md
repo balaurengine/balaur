@@ -17,6 +17,7 @@ player rather than per object.
 | --- | --- | --- |
 | Runs | once per frame | 0–4 times per frame at 60 Hz, more at a faster tick |
 | `dt` | frame time, in whole display refreshes by default (`[time] frame_time`) | always `1/tick_hz`, `1/60` by default |
+| `global_position()` | where the node was last drawn | where it is on this step |
 | Before physics | no | yes |
 | Reproducible | no | yes |
 

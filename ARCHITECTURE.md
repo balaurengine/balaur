@@ -140,8 +140,10 @@ animation) → FixedUpdate (scripts, physics) → PostUpdate (audio) → SceneSy
   copies, levels of detail). A freed node reaches it, and physics and audio,
   through `scene::on_freed`.
 - `SceneSync` places a node that opted into interpolation between the two
-  poses the last fixed steps left it in. Render-side only: `Transform` and
-  `composed_global` answer the tick, so no script and no digest sees a blend.
+  poses the last fixed steps left it in. `GlobalTransform` is that drawn pose,
+  so a fixed step never reads it: `scene::world_pose` composes the tick's own
+  there, and answers the drawn one to an `update`, where a camera needs it. A
+  frame of exactly a step, a rollback tick, draws the tick.
 - `App::advance` rounds a measured frame to whole display refreshes, carrying
   the remainder (`frame_time`): a CPU clock cannot see when a frame was shown,
   and at 60/60 its jitter ran no step in one frame and two in the next.
