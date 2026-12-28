@@ -4,6 +4,7 @@
 
 #[allow(unused_imports, reason = "each suite uses part of the shared helpers")]
 use crate::support::*;
+use crate::widget_layout::{block, close};
 use egui::pos2;
 
 // A widget draws only while its node does, as a sprite does: a panel hidden
@@ -317,5 +318,45 @@ fn a_toggle_button_stays_down_and_lets_its_group_up() {
         (checked(&app, tabs[0]), checked(&app, tabs[1])),
         (Some(false), Some(true)),
         "the group keeps one down"
+    );
+}
+
+// A bar that slid away is shown again with its `offset` put back in the same
+// frame. The offset is only painted, but being shown takes room.
+#[test]
+fn a_widget_shown_in_the_frame_its_offset_is_written_takes_its_room() {
+    let (_dir, app) = app();
+    let page = add_widget(
+        &app,
+        &toml::toml! { kind = "column" width = 400.0 height = 100.0 padding = 0.0 x = 0.0 y = 0.0 widget_layout = { gap = [0.0, 0.0] } }
+            .into(),
+    );
+    let content = add_child_widget(
+        &app,
+        page,
+        "content",
+        &toml::toml! { kind = "column" width = 400.0 grow = 1.0 }.into(),
+    );
+    let bar = add_child_widget(&app, page, "bar", &block(400.0, 20.0));
+    let offset = |y: f64| {
+        let to = toml::toml! { offset = [0.0, y] };
+        balaur::components::patch(&app.engine, bar, "widget", &to.into()).unwrap();
+    };
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    offset(20.0);
+    set_shown(&app, bar, false);
+    settle(&app, &ctx);
+    let height = |e| balaur_ui::widget_rect(e).map_or(0.0, |rect| rect.height());
+    assert!(close(height(content), 100.0), "alone: {}", height(content));
+
+    offset(0.0);
+    set_shown(&app, bar, true);
+    settle(&app, &ctx);
+    assert!(close(height(bar), 20.0), "the bar: {}", height(bar));
+    assert!(
+        close(height(content), 80.0),
+        "above it: {}",
+        height(content)
     );
 }

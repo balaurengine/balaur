@@ -438,8 +438,11 @@ fn hands_down(above: Words, entity: Entity, widget: &Widget) -> Words {
 }
 
 fn reread(eng: &Engine, placed: &mut Placed, widget: &Widget, words: Words) {
-    let widget = for_classes(eng, placed.entity, widget, &words.list());
+    let mut widget = for_classes(eng, placed.entity, widget, &words.list());
     placed.draws_itself = draws_itself(&widget);
+    // Whether the last pass showed it, which the authored `visible` would
+    // cover: `shown_by_tree` tells a widget shown since by it.
+    widget.visible = placed.widget.visible;
     placed.widget = widget;
     placed.words = words;
     *placed.look.borrow_mut() = Looks::default();
@@ -794,7 +797,7 @@ fn draws_itself(widget: &Widget) -> bool {
 ///
 /// Read against the tree's appearance revision, so a pass in which nothing
 /// was hidden or shown costs nothing; a slot re-read from its component this
-/// pass has its own `visible` back and is folded again either way.
+/// pass is folded again either way, its class tables being read anew.
 fn shown_by_tree(
     eng: &Engine,
     placed: &mut [Placed],
