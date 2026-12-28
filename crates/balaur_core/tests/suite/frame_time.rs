@@ -181,7 +181,7 @@ fn a_replay_of_whole_steps_reads_what_the_recording_read() {
     while replay::is_running(&app.engine) {
         app.advance(0.011);
     }
-    assert_eq!(recorded.borrow()[5], 5.0, "{:?}", recorded.borrow());
+    assert_eq!(recorded.borrow().last(), Some(&5.0));
     let count = replayed.borrow().len().min(6);
     assert_eq!(recorded.borrow()[..count], replayed.borrow()[..count]);
 }

@@ -162,8 +162,7 @@ fn a_follow_steers_the_same_on_any_display() {
         while path.borrow().len() < 40 {
             app.advance(1.0 / rate);
         }
-        let steps = path.borrow()[..40].to_vec();
-        steps
+        path.borrow()[..40].to_vec()
     };
     for dim in ["3d", "2d"] {
         let (even, faster) = (paths_at(dim, 60.0), paths_at(dim, 144.0));
