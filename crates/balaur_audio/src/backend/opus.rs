@@ -125,7 +125,8 @@ impl Source for Opus {
     }
 }
 
-#[cfg(all(test, feature = "microphone"))]
+#[cfg(test)]
+#[cfg(feature = "microphone")]
 mod tests {
     use super::*;
     use crate::microphone::{Encoder, Options};

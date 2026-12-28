@@ -11,7 +11,7 @@ pub struct Take {
     channels: usize,
     max_seconds: Option<f64>,
     /// Interleaved samples the frame has not taken yet. Each side holds the
-    /// lock for a copy or a swap, never for work.
+    /// lock for a copy, never for work.
     samples: Mutex<Vec<f32>>,
     /// Frames the recording holds at most, at the device's rate.
     room: AtomicUsize,
@@ -130,9 +130,10 @@ impl Take {
         level.1
     }
 
-    /// Swap `into`, which is empty, for everything kept since the last call.
+    /// Move everything kept since the last call into `into`. Copied, so the
+    /// driver's thread keeps its room.
     pub(super) fn drain(&self, into: &mut Vec<f32>) {
-        std::mem::swap(&mut *held(&self.samples), into);
+        into.append(&mut held(&self.samples));
     }
 }
 

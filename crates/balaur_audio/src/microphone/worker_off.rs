@@ -27,7 +27,10 @@ impl Worker {
         Self { done: false }
     }
 
-    #[allow(clippy::unused_self, reason = "the shape a build with a microphone has")]
+    #[allow(
+        clippy::unused_self,
+        reason = "the shape a build with a microphone has"
+    )]
     pub(super) fn sound(&mut self, _: Vec<f32>) {}
 
     pub(super) fn end(&mut self, opened: Opened) {

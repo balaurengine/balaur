@@ -1,5 +1,8 @@
 //! Where a recording is written: a thread of its own, or on a page the frame
 //! itself. Closing a microphone waits for its driver, and is done there too.
+//!
+//! A replay starts none: `replay::suppressed` stops `start` before it, and the
+//! frame tells what this wrote through its `ExternalIo`.
 
 use std::sync::Arc;
 #[cfg(not(target_family = "wasm"))]

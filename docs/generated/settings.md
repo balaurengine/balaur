@@ -225,6 +225,15 @@ question as an old one is a second way to say it.
 </tbody>
 </table>
 
+## microphone
+
+<table>
+<thead><tr><th>key</th><th>type</th><th>default</th><th>notes</th><th>what it does</th></tr></thead>
+<tbody>
+<tr><td><code>usage</code></td><td>string</td><td><code>&quot;&quot;</code></td><td></td><td>Why the game wants the microphone, as the system&#x27;s question shows it. A game that calls <code>microphone::start</code> needs one; it also puts the microphone in the exported app&#x27;s permissions.</td></tr>
+</tbody>
+</table>
+
 ## multiplayer
 
 <table>
@@ -491,15 +500,6 @@ question as an old one is a second way to say it.
 <tr><td><code>theme</code></td><td>string</td><td><code>&quot;&quot;</code></td><td></td><td>A project-relative <code>widget_theme</code> every widget and egui&#x27;s own controls start from, as Godot&#x27;s project theme is. A widget that names its own <code>theme</code> still dresses its subtree with that one.</td></tr>
 <tr><td><code>theme_dark</code></td><td>string</td><td><code>&quot;&quot;</code></td><td></td><td>The theme&#x27;s form for a dark system, worn while <code>dark_mode()</code> is true. <code>ui.set_theme</code> goes over both.</td></tr>
 <tr><td><code>wide_from_pixels</code></td><td>float</td><td><code>840.0</code></td><td>host, on restart</td><td>From this many design pixels of width a layout reads <code>wide</code> and may spread out. Between the two lines it reads <code>medium</code>.</td></tr>
-</tbody>
-</table>
-
-## voice
-
-<table>
-<thead><tr><th>key</th><th>type</th><th>default</th><th>notes</th><th>what it does</th></tr></thead>
-<tbody>
-<tr><td><code>microphone_usage</code></td><td>string</td><td><code>&quot;&quot;</code></td><td></td><td>Why the game wants the microphone, as the system&#x27;s question shows it. A game that calls <code>voice::start</code> needs one; it also puts the microphone in the exported app&#x27;s permissions.</td></tr>
 </tbody>
 </table>
 

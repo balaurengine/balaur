@@ -11,6 +11,7 @@ use wasm_bindgen::prelude::*;
 
 use super::capture::Hardware;
 use super::{Capture, Opened, Permission, Refusal, Take};
+use crate::vocabulary::words::microphone as word;
 
 /// `NotAllowedError` is the person's no, or the page's own policy.
 const DENIED: &str = "NotAllowedError";
@@ -157,8 +158,8 @@ impl Drop for Held {
 impl Capture for Hardware {
     fn permission(&self) -> Permission {
         match bm_permission().as_str() {
-            "granted" => Permission::Granted,
-            "denied" => Permission::Denied,
+            word::GRANTED => Permission::Granted,
+            word::DENIED => Permission::Denied,
             _ => Permission::Unasked,
         }
     }

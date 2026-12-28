@@ -12,10 +12,9 @@ const PLAY: str = "Sheet/Buttons/Play";
 const RECORD: str = "Sheet/Buttons/Record";
 const SAYS: str = "Sheet/Says";
 
-// The A above middle C, and the notes from it down to the C below.
+// The note an orchestra tunes to, and where it sits among the twelve from C.
 const TUNING_HZ: float = 440.0;
-const NOTES: [str] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
-const A_IN_NOTES: int = 9;
+const TUNING_NOTE: int = 9;
 
 // How much of the bar's height is left after a second of quiet.
 const FALL: float = 0.05;
@@ -37,8 +36,9 @@ impl Recorder {
         let loud = math::sqrt(microphone::level());
         let bar = self.node.get_node(LEVEL);
         bar.widget_range.value = math::max(loud, bar.widget_range.value * math::pow(FALL, dt));
-        if microphone::pitch_hz() is float hz {
-            self.say("Listening: {note(hz)}.");
+        let hz = microphone::pitch_hz();
+        if hz != nil {
+            self.say("Listening: {note(hz.unwrap())}.");
         }
     }
 
@@ -96,4 +96,13 @@ impl Recorder {
     fn say(words: str) {
         self.node.get_node(SAYS).widget.text = words;
     }
+}
+
+// The name of the note nearest a pitch.
+fn note(hz: float) -> str {
+    let notes = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+    let count = notes.len();
+    let steps = math::log(hz / TUNING_HZ) / math::log(2.0) * (count as float);
+    let at = TUNING_NOTE + (math::round(steps) as int);
+    notes[((at % count) + count) % count]
 }
