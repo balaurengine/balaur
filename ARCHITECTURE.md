@@ -142,6 +142,10 @@ animation) → FixedUpdate (scripts, physics) → PostUpdate (audio) → SceneSy
 - `SceneSync` places a node that opted into interpolation between the two
   poses the last fixed steps left it in. Render-side only: `Transform` and
   `composed_global` answer the tick, so no script and no digest sees a blend.
+- `App::advance` rounds a measured frame to whole display refreshes, carrying
+  the remainder (`frame_time`): a CPU clock cannot see when a frame was shown,
+  and at 60/60 its jitter ran no step in one frame and two in the next.
+  `[time] frame_time` and `[time] interpolation` choose otherwise.
 
 ## Scripting
 

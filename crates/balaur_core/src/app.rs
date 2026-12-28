@@ -272,6 +272,7 @@ pub struct App {
     main_scene: Option<String>,
     fixed_dt: Option<f32>,
     accumulator: f32,
+    cadence: crate::frame_time::Cadence,
 }
 
 // The host holds the engine, which holds the host: kept, the pair outlives
@@ -488,6 +489,7 @@ impl App {
             main_scene: None,
             fixed_dt: None,
             accumulator: 0.0,
+            cadence: crate::frame_time::Cadence::default(),
         };
         // A test binary builds many apps on one thread, and the rate is that
         // thread's: each starts at the default until its project moves it.
@@ -845,8 +847,7 @@ impl App {
         Ok(self)
     }
 
-    /// Put `[time]` into effect: the rate this run ticks at and whether it
-    /// draws between steps.
+    /// Put `[time] tick_hz` into effect: the rate this run ticks at.
     fn apply_time_settings(&self) {
         // A replay steps at the rate its header names, which `begin` restored.
         if crate::replay::is_playing(&self.engine) {
@@ -896,6 +897,7 @@ impl App {
         match plan {
             crate::replay::Step::Live => {
                 self.engine.set_replay_hold(false);
+                let measured_dt = self.cadence.worth(&self.engine, measured_dt);
                 if self.drive(measured_dt) {
                     return;
                 }

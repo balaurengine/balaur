@@ -346,6 +346,8 @@ fn a_rollback_puts_a_jiggle_spring_back_mid_swing() {
 fn a_session_starts_the_playhead_step_from_a_frame_boundary() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = app();
+    // Off the tick's rate, or the first frame is evened out to a whole step.
+    balaur_core::facts::update_device(&app.engine, |f| f.refresh_rate = 144.0);
     let hero = playing(&app, "hero", &rise("linear"));
     // Just short of a step: nothing moves, and the remainder is nearly one.
     app.advance(0.0166);

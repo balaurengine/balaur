@@ -38,6 +38,7 @@ pub mod facts;
 pub mod file_api;
 pub mod files;
 pub mod frame_stats;
+pub mod frame_time;
 pub mod handler;
 pub mod hardware;
 pub mod hooks;
