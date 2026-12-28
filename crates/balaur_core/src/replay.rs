@@ -30,7 +30,7 @@ use crate::engine::Engine;
 use crate::vocabulary::words;
 
 /// Bumped when a change makes an older file unplayable.
-pub const FORMAT: u32 = 6;
+pub const FORMAT: u32 = 7;
 
 #[path = "replay_sent.rs"]
 mod sent;
@@ -346,6 +346,9 @@ pub struct Frame {
     /// step a tick the recording never took.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub frozen: bool,
+    /// The frame was handed exactly a step, [`Engine::whole_step`].
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub whole_step: bool,
     /// The digest at the end of the tick, when the session was recording
     /// them. Off by default: it walks every node and hashes every component,
     /// which is a real cost to pay on every frame of every play session.
@@ -778,6 +781,7 @@ pub(crate) fn record_frame_system(eng: &Engine, dt: f32) {
             dt: dt.to_bits(),
             sources: capture(eng),
             frozen: eng.is_frozen(),
+            whole_step: eng.whole_step(),
             digest: recorder
                 .per_tick_digest
                 .then(|| crate::digest::digest(eng).0),
@@ -1104,6 +1108,7 @@ pub fn end(eng: &Engine) {
 pub(crate) struct FedFrame {
     pub dt: f32,
     pub frozen: bool,
+    pub whole_step: bool,
 }
 
 /// Put the next recorded frame in the feed, and set the clock to the tick it
@@ -1122,6 +1127,7 @@ pub(crate) fn feed_next(eng: &Engine) -> Option<FedFrame> {
             FedFrame {
                 dt: frame.step(),
                 frozen: frame.frozen,
+                whole_step: frame.whole_step,
             },
             frame.tick,
         );

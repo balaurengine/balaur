@@ -4,8 +4,9 @@
 //! Render-side state and nothing else. A moving body and a node whose script
 //! has a `fixed_update` keep the pose the last two fixed steps left them in,
 //! and the scene sync draws `lerp(previous, current, alpha)`. `node.transform`
-//! and `node.global_position` answer the tick, never the blend, so no script
-//! sees a pose the simulation never held and no digest contains one.
+//! answers the tick, and so does `global_position` in a fixed step, so the
+//! simulation never reads a blend and no digest contains one. In an `update`
+//! `global_position` is the pose last drawn: [`crate::scene::world_pose`].
 //!
 //! The blend is one step behind real time, which is what buys the smoothness:
 //! there is no pose past `current` to draw. So a display at the tick's own rate

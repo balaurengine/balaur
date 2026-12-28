@@ -100,16 +100,16 @@ pub const NODE_OPS: &[NodeOp] = &[
     op("name", READS, &[], "() -> string", "The node's own name, empty when it carries none.", name),
     op("set_name", CHANGES_LIVE, &[], "(name: string)", "Rename the node, doing nothing when it carries no name.", set_name),
     op("path", READS, &[], "() -> string", "The node's slash-separated path, built by climbing parents from the node up to the root.", path),
-    op("global_position", READS_LIVE, &["transform"], "() -> vec3", "The node's position in world space, as of the last transform sync.", global_position),
-    op("global_rotation", READS_LIVE, &["transform"], "() -> quat::Quat", "The node's rotation in world space, as of the last transform sync; `quat::to_euler` reads it as a `rotation_euler`.", global_rotation),
-    op("set_global_rotation", CHANGES_LIVE, &["transform"], "(rotation: quat::Quat)", "Turn the node to a world rotation: it writes the `rotation_euler` that turns it so under its parent's rotation as of the last transform sync.", set_global_rotation),
-    op("global_transform_2d", READS_LIVE, &["transform"], "() -> Transform2d", "The node's world transform in the plane, its shear and scale in the axes, as of the last transform sync.", global_transform_2d),
-    op("global_transform_3d", READS_LIVE, &["transform"], "() -> Transform3d", "The node's world transform, its rotation and scale in the axes, as of the last transform sync.", global_transform_3d),
-    op("to_global", READS_LIVE, &["transform"], "(point: vec3) -> vec3", "A point in the node's own space, where its children sit, as a world point, as of the last transform sync.", to_global),
-    op("to_local", READS_LIVE, &["transform"], "(point: vec3) -> vec3", "A world point in the node's own space, the `position` a child would take to sit there, as of the last transform sync. An axis a zero scale flattens is not finite.", to_local),
-    op("global_scale", READS_LIVE, &["transform"], "() -> vec3", "The node's scale in world space, as of the last transform sync.", global_scale),
-    op("set_global_position", CHANGES_LIVE, &["transform"], "(point: vec3)", "Put the node at a world point, Godot's `global_position = point`: it writes the `position` that lands there under its parent's pose as of the last transform sync, so `global_position` reads the point once the next sync has run. An axis a zero scale above flattens, or a point that is not finite, keeps the node's own coordinate.", set_global_position),
-    op("look_at", CHANGES_LIVE, &["transform"], "(point: vec3)", "Turn the node so its -z, the way a camera and a light face, points at a world point, with +y up. It faces from where its `position` puts it now, under its parent's pose as of the last transform sync.", look_at),
+    op("global_position", READS_LIVE, &["transform"], "() -> vec3", "The node's position in world space: where it is now in a `fixed_update`, and where it was last drawn in an `update`, so a camera following it does not shake.", global_position),
+    op("global_rotation", READS_LIVE, &["transform"], "() -> quat::Quat", "The node's rotation in world space, read as `global_position` is; `quat::to_euler` reads it as a `rotation_euler`.", global_rotation),
+    op("set_global_rotation", CHANGES_LIVE, &["transform"], "(rotation: quat::Quat)", "Turn the node to a world rotation: it writes the `rotation_euler` that turns it so under its parent's rotation, read as `global_position` is.", set_global_rotation),
+    op("global_transform_2d", READS_LIVE, &["transform"], "() -> Transform2d", "The node's world transform in the plane, its shear and scale in the axes, read as `global_position` is.", global_transform_2d),
+    op("global_transform_3d", READS_LIVE, &["transform"], "() -> Transform3d", "The node's world transform, its rotation and scale in the axes, read as `global_position` is.", global_transform_3d),
+    op("to_global", READS_LIVE, &["transform"], "(point: vec3) -> vec3", "A point in the node's own space, where its children sit, as a world point, read as `global_position` is.", to_global),
+    op("to_local", READS_LIVE, &["transform"], "(point: vec3) -> vec3", "A world point in the node's own space, the `position` a child would take to sit there, read as `global_position` is. An axis a zero scale flattens is not finite.", to_local),
+    op("global_scale", READS_LIVE, &["transform"], "() -> vec3", "The node's scale in world space, read as `global_position` is.", global_scale),
+    op("set_global_position", CHANGES_LIVE, &["transform"], "(point: vec3)", "Put the node at a world point, Godot's `global_position = point`: it writes the `position` that lands there under its parent's pose, read as `global_position` is, so an `update` reads the point back once a frame has drawn it. An axis a zero scale above flattens, or a point that is not finite, keeps the node's own coordinate.", set_global_position),
+    op("look_at", CHANGES_LIVE, &["transform"], "(point: vec3)", "Turn the node so its -z, the way a camera and a light face, points at a world point, with +y up. It faces from where its `position` puts it now, under its parent's pose, read as `global_position` is.", look_at),
     op("get_node", READS, &[], "(path: string) -> node", "The node at an `A/B/C` path relative to this one, `..` climbing to the parent, a leading `/` starting from the root, `%Name` the node this one's scene marks `unique = true` as `Name` and a bare `%` the root of the scene holding it; nil when nothing matches.", get_node),
     op("add_child", CHANGES_ADDED, &[], "(name: string) -> node", "Create a named child node under this one and return it.", add_child),
     op("parent", READS, &[], "() -> node", "The node's parent, nil at the root.", parent),
@@ -476,13 +476,10 @@ fn path(eng: &Engine, args: &[Value]) -> Result<Value> {
     Ok(Value::Str(scene::node_path(&eng.world(), e)))
 }
 
-/// `f` over the node's world pose, as of the last transform sync.
+/// `f` over the node's world pose, as [`scene::world_pose`] answers it.
 fn global<R>(eng: &Engine, args: &[Value], f: impl FnOnce(&GlobalTransform) -> R) -> Result<R> {
     let e = node(args)?;
-    let world = eng.world();
-    let g = world
-        .get::<&GlobalTransform>(e)
-        .map_err(|_| anyhow!("node is dead"))?;
+    let g = scene::world_pose(eng, e).ok_or_else(|| anyhow!("node is dead"))?;
     Ok(f(&g))
 }
 
@@ -504,15 +501,14 @@ pub fn facing(ahead: Vec3) -> Option<Quat> {
     Some(Quat::from_mat3(&glamx::Mat3::from_cols(right, up, -ahead)).normalize())
 }
 
-/// The pose of the node's parent as of the last sync, and the node's own
+/// The pose of the node's parent, and the node's own
 /// local transform: what a world-space write is solved against.
 fn placed_under(eng: &Engine, e: Entity) -> (GlobalTransform, Transform) {
-    let world = eng.world();
-    let above = world
-        .get::<&Parent>(e)
-        .ok()
-        .and_then(|parent| world.get::<&GlobalTransform>(parent.0).ok().map(|g| *g))
+    let parent = eng.world().get::<&Parent>(e).ok().map(|parent| parent.0);
+    let above = parent
+        .and_then(|parent| scene::world_pose(eng, parent))
         .unwrap_or(GlobalTransform::identity());
+    let world = eng.world();
     let own = world.get::<&Transform>(e).map(|t| *t).unwrap_or_default();
     (above, own)
 }

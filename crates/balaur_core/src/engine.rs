@@ -70,6 +70,10 @@ pub(crate) struct EngineInner {
     /// Whether every frame runs at one set step (`--fixed-tick`, a scripted
     /// run), set by `App::set_fixed_dt`. See [`Engine::steps_fixed`].
     pub(crate) steps_fixed: Cell<bool>,
+    /// Whether this frame was handed exactly a step, not a measured time.
+    pub(crate) whole_step: Cell<bool>,
+    /// Whether a fixed step is running. See [`Engine::in_fixed_step`].
+    pub(crate) in_fixed_step: Cell<bool>,
 }
 
 impl Engine {
@@ -103,6 +107,8 @@ impl Engine {
                 time_scale: Cell::new(1.0),
                 frame_alpha: Cell::new(0.0),
                 steps_fixed: Cell::new(false),
+                whole_step: Cell::new(false),
+                in_fixed_step: Cell::new(false),
             }),
         }
     }
@@ -310,6 +316,21 @@ impl Engine {
     #[must_use]
     pub fn steps_fixed(&self) -> bool {
         self.inner.steps_fixed.get()
+    }
+
+    /// Whether this frame was handed exactly a step: a rollback tick, a
+    /// `--fixed-tick` run. It draws the tick, so what `update` reads off the
+    /// screen is the same on every peer's display.
+    #[must_use]
+    pub fn whole_step(&self) -> bool {
+        self.inner.whole_step.get()
+    }
+
+    /// Whether a fixed step is running, where a world pose is the tick's own
+    /// and never the one last drawn: `scene::world_pose`.
+    #[must_use]
+    pub fn in_fixed_step(&self) -> bool {
+        self.inner.in_fixed_step.get()
     }
 
     pub(crate) fn set_steps_fixed(&self, fixed: bool) {

@@ -10,7 +10,7 @@ use crate::rapier3d::dynamics::{AxesMask, RigidBodyVelocity};
 use crate::scalar::{self, Real};
 use balaur_core::components::derived::Component;
 use balaur_core::hecs::Entity;
-use balaur_core::{Engine, GlobalTransform, Stage, entity_of, fixed_dt};
+use balaur_core::{Engine, Stage, entity_of, fixed_dt};
 use balaur_plugin::Registry;
 use balaur_script::{Effect, Module, NodeId};
 
@@ -161,12 +161,7 @@ fn follow_system(eng: &Engine, _dt: f32) {
     };
     let dt: Real = fixed_dt();
     for (entity, (target, wanted, fresh)) in followers {
-        let Some(goal) = eng
-            .world()
-            .get::<&GlobalTransform>(target)
-            .ok()
-            .map(|g| scalar::pose_of(g.position, g.rotation))
-        else {
+        let Ok(goal) = crate::node_pose(eng, target) else {
             continue;
         };
         let state = eng.resource::<PhysicsState3d>();

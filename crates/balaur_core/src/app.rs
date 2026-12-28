@@ -543,7 +543,7 @@ impl App {
         app.add_system(Stage::SceneSync, |eng, _| {
             crate::timings::measure(eng, "scene/transforms", || {
                 // 1.0 is the tick's own pose for every node.
-                let alpha = if crate::interpolate::on(eng) {
+                let alpha = if crate::interpolate::on(eng) && !eng.whole_step() {
                     eng.frame_alpha()
                 } else {
                     1.0
@@ -904,10 +904,8 @@ impl App {
                 // The scale is a wall-clock matter: a run driving at a fixed
                 // step is reproducing a tick sequence, and scaling that would
                 // change the simulation rather than how fast it is watched.
-                self.tick(
-                    self.fixed_dt
-                        .unwrap_or(measured_dt * self.engine.time_scale()),
-                );
+                let scaled = measured_dt * self.engine.time_scale();
+                self.frame(self.fixed_dt.unwrap_or(scaled), self.fixed_dt.is_some());
             }
             crate::replay::Step::Hold => {
                 self.engine.set_replay_hold(true);
@@ -954,7 +952,7 @@ impl App {
             // recording never took.
             let debugging = self.engine.is_frozen();
             self.engine.set_frozen(debugging || fed.frozen);
-            self.tick(fed.dt);
+            self.frame(fed.dt, fed.whole_step);
             self.engine.set_frozen(debugging);
             crate::replay::after_frame(&self.engine);
             // A seek arrives mid-budget, and a script may pause from inside
@@ -986,6 +984,11 @@ impl App {
 
     /// Run one frame at exactly `dt`, whatever the fixed-step policy says.
     pub fn tick(&mut self, dt: f32) {
+        self.frame(dt, true);
+    }
+
+    fn frame(&mut self, dt: f32, whole_step: bool) {
+        self.engine.inner.whole_step.set(whole_step);
         self.engine.advance_time(dt);
         self.run_stages(dt);
     }
@@ -1069,6 +1072,7 @@ impl App {
         // cap would silently undo the scale.
         let budget = step * max_substeps() as f32 * self.engine.time_scale().max(1.0);
         self.accumulator = (self.accumulator + dt).min(budget);
+        self.engine.inner.in_fixed_step.set(true);
         while self.accumulator >= step {
             let fixed = Stage::FixedUpdate as usize;
             self.systems[fixed].run(STAGE_NAMES[fixed], &self.engine, step);
@@ -1080,6 +1084,7 @@ impl App {
             self.accumulator -= step;
             steps += 1;
         }
+        self.engine.inner.in_fixed_step.set(false);
         self.engine.set_frame_alpha(self.accumulator / step);
         steps
     }
