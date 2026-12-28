@@ -1,7 +1,9 @@
 //! Asking the person for the microphone, the way each system does.
 
+#[cfg(any(target_vendor = "apple", target_os = "android"))]
 use std::sync::mpsc::Sender;
 
+#[cfg(any(target_vendor = "apple", target_os = "android"))]
 use balaur_core::replay::report;
 
 use super::Permission;
@@ -20,12 +22,6 @@ pub(super) fn now() -> Permission {
     } else {
         Permission::Unasked
     }
-}
-
-/// Windows and Linux ask nothing: a refused microphone fails its open.
-#[cfg(not(any(target_vendor = "apple", target_os = "android")))]
-pub(super) fn ask(reply: Sender<bool>) {
-    report(&reply, true);
 }
 
 #[cfg(target_os = "android")]

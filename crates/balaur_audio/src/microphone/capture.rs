@@ -218,7 +218,12 @@ mod hardware {
         }
 
         fn ask(&self, reply: Sender<bool>) {
+            #[cfg(any(target_vendor = "apple", target_os = "android"))]
             super::super::permission::ask(reply);
+            // Windows and Linux ask nothing: a refused microphone fails its
+            // open.
+            #[cfg(not(any(target_vendor = "apple", target_os = "android")))]
+            replay::report(&reply, true);
         }
 
         fn open(&self, name: &str, take: &Arc<Take>, reply: Sender<Result<Opened, Refusal>>) {
