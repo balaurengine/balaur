@@ -923,10 +923,10 @@ Regenerate with `python3 scripts/third_party_notices.py`.
 | [yeslogic-fontconfig-sys](https://github.com/yeslogic/fontconfig-rs) | 6.0.2 | `MIT` |
 | [yoke](https://github.com/unicode-org/icu4x) | 0.8.4 | `Unicode-3.0` |
 | [yoke-derive](https://github.com/unicode-org/icu4x) | 0.8.4 | `Unicode-3.0` |
-| [zbus](https://github.com/z-galaxy/zbus/) | 5.19.0 | `MIT` |
+| [zbus](https://github.com/z-galaxy/zbus/) | 5.19.1 | `MIT` |
 | [zbus-lockstep](https://github.com/luukvanderduim/zbus-lockstep) | 0.5.2 | `MIT` |
 | [zbus-lockstep-macros](https://github.com/luukvanderduim/zbus-lockstep) | 0.5.2 | `MIT` |
-| [zbus_macros](https://github.com/z-galaxy/zbus/) | 5.19.0 | `MIT` |
+| [zbus_macros](https://github.com/z-galaxy/zbus/) | 5.19.1 | `MIT` |
 | [zbus_names](https://github.com/z-galaxy/zbus/) | 4.3.5 | `MIT` |
 | [zbus_xml](https://github.com/z-galaxy/zbus/) | 5.2.1 | `MIT` |
 | [zcheapstr](https://github.com/z-galaxy/zcheapstr/) | 1.4.0 | `MIT` |
@@ -4278,7 +4278,7 @@ published under these same licenses.
 <details>
 <summary>Which packages carry this exact file</summary>
 
-zbus 5.19.0, zbus_macros 5.19.0, zbus_names 4.3.5, zbus_xml 5.2.1, zvariant 5.15.1, zvariant_derive 5.15.1
+zbus 5.19.1, zbus_macros 5.19.1, zbus_names 4.3.5, zbus_xml 5.2.1, zvariant 5.15.1, zvariant_derive 5.15.1
 
 </details>
 
