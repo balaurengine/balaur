@@ -9,7 +9,7 @@ build only the plugin's own code; the two that matter there are `audio` and
 `window`.
 
 The web runtime (`scripts/package_runtime.sh web`) is built with
-`--no-default-features --features audio,flac,mp3,mp4,vorbis,wav,http,websocket,webtransport,multiplayer,browser,apple,google,physics2d,physics3d,bs-web,bs-jit,window` and links 303 crates.
+`--no-default-features --features audio,flac,mp3,mp4,vorbis,wav,voice,http,websocket,webtransport,multiplayer,browser,apple,google,physics2d,physics3d,bs-web,bs-jit,window` and links 303 crates.
 Override the set with `WEB_FEATURES=... scripts/package_runtime.sh web`.
 
 `WEB_THREADS=1` builds the second runtime, which adds `parallel` to that
@@ -40,6 +40,7 @@ atomics only that build has.
 | `parallel` | off | off | rapier's solver on rayon. Native builds want it; a browser can only take it with shared memory and atomics, which is the threaded web runtime alone. | nothing |
 | `physics2d` | off | on | The 2D physics world: `physics2d.*` and its components. | nothing |
 | `physics3d` | off | on | The 3D physics world: `physics3d.*` and its components. | nothing |
+| `voice` | off | on | The microphone, and Opus to write its clips in and play them. Off, and on a page, `voice.*` answers that no microphone opened. | nothing |
 | `vorbis` | off | on |  | nothing |
 | `wav` | off | on |  | nothing |
 | `webgl` | on | off | WebGL2 beside WebGPU in a browser, for a page without WebGPU. 1.0 MB of a web module, and nothing on any other target. | `glow`, `wgpu-core`, `wgpu-core-deps-wasm`, `wgpu-hal`, `wgpu-naga-bridge` |

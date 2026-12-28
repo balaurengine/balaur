@@ -48,6 +48,11 @@ const URL_TYPES: &str = "CFBundleURLTypes";
 /// identifiers Xcode writes from the team and the bundle id.
 const APP_SANDBOX: &str = "com.apple.security.app-sandbox";
 const NETWORK_CLIENT: &str = "com.apple.security.network.client";
+/// What a Mac build that asks for the microphone claims, sandboxed or under
+/// the hardened runtime. No profile has to grant it.
+const AUDIO_INPUT: &str = "com.apple.security.device.audio-input";
+/// The plist key iOS and macOS show the person when they ask.
+const MICROPHONE_USAGE: &str = "NSMicrophoneUsageDescription";
 use store::{APPLICATION_IDENTIFIER, TEAM_IDENTIFIER};
 /// The values `aps-environment` takes.
 const APS_DEVELOPMENT: &str = "development";
@@ -161,12 +166,7 @@ pub(crate) enum Build {
 impl Build {
     /// What `identity`, the one an export signs with, is for.
     pub(crate) fn of(identity: Option<&str>) -> Self {
-        const DEVELOPMENT: [&str; 4] = [
-            "Apple Development",
-            "iPhone Developer",
-            "Mac Developer",
-            "-",
-        ];
+        const DEVELOPMENT: [&str; 3] = ["Apple Development", "iPhone Developer", "Mac Developer"];
         match identity {
             None => Self::Development,
             Some(name) if DEVELOPMENT.iter().any(|kind| name.starts_with(kind)) => {
@@ -285,6 +285,10 @@ pub(crate) struct AppleConfig {
     /// `[apple]` either.
     #[serde(skip)]
     pub(crate) title: String,
+    /// `[voice] microphone_usage`, empty for a game that never asks for the
+    /// microphone. Not a key of `[apple]`: Android reads it too.
+    #[serde(skip)]
+    pub(crate) microphone_usage: String,
     /// A Mac App Store build (`--app-store`): sandboxed, with the
     /// identifiers the store checks, and none of the hardened runtime's
     /// exceptions. Not a key of `[apple]`: the same project is both builds.
@@ -326,6 +330,7 @@ impl Default for AppleConfig {
             plist: BTreeMap::new(),
             orientation: balaur::project::Orientation::Any,
             title: String::new(),
+            microphone_usage: String::new(),
             app_store: false,
             identity: Vec::new(),
         }
@@ -342,6 +347,7 @@ impl AppleConfig {
         Ok(Self {
             orientation: crate::config::orientation_of(manifest),
             title: crate::config::application_name(manifest),
+            microphone_usage: crate::config::microphone_usage(manifest),
             ..crate::config::table_of(manifest, "apple", project)?
         })
         .map(|mut config: Self| {
@@ -694,6 +700,9 @@ impl AppleConfig {
         steam: bool,
     ) -> Option<String> {
         let mut body = exceptions(jit, steam);
+        if platform == Platform::Macos {
+            body.push_str(&self.audio_input());
+        }
         for (key, value) in &self.identity {
             if let Some(value) = value.written() {
                 let _ = writeln!(body, "  <key>{key}</key>\n  {value}");
@@ -749,17 +758,27 @@ impl AppleConfig {
         Some(plist_document(&body))
     }
 
+    /// The entitlement a Mac game that asks for the microphone claims.
+    fn audio_input(&self) -> String {
+        if self.microphone_usage.is_empty() {
+            String::new()
+        } else {
+            format!("  <key>{AUDIO_INPUT}</key>\n  <true/>\n")
+        }
+    }
+
     /// What an ad-hoc signature may carry: the hardened runtime's exceptions
-    /// alone. A capability's entitlement is granted only by a profile, which
-    /// names the certificates it signs for, and an ad-hoc signature has none;
-    /// macOS kills a process claiming one at launch.
+    /// and the microphone. A capability's entitlement is granted only by a
+    /// profile, which names the certificates it signs for, and an ad-hoc
+    /// signature has none; macOS kills a process claiming one at launch.
     pub(crate) fn write_ad_hoc_entitlements(
+        &self,
         beside: &Path,
         name: &str,
         jit: bool,
         steam: bool,
     ) -> Result<Option<PathBuf>> {
-        let body = exceptions(jit, steam);
+        let body = exceptions(jit, steam) + &self.audio_input();
         if body.is_empty() {
             return Ok(None);
         }
@@ -886,6 +905,9 @@ impl AppleConfig {
                 escape(self.identifier()?),
                 string_array(&self.schemes)
             );
+        }
+        if !self.microphone_usage.is_empty() && !self.plist.contains_key(MICROPHONE_USAGE) {
+            string_key(&mut body, MICROPHONE_USAGE, &self.microphone_usage);
         }
         body.push_str(icon_keys);
         for (k, v) in &self.plist {

@@ -76,7 +76,17 @@ ios | ios-sim)
   # What Xcode writes into every bundle it builds, read off the SDK and the
   # Xcode this build linked with: App Store Connect refuses a bundle without
   # them, and an export keeps them as they are here.
-  if [ "$platform" = ios-sim ]; then sdk=iphonesimulator; else sdk=iphoneos; fi
+  if [ "$platform" = ios-sim ]; then sdk=iphonesimulator abi=-simulator; else sdk=iphoneos abi=; fi
+  # The question for the microphone, apart from the runtime: an export keeps it
+  # only for a game with `[voice]`, and writes its Info.plist.
+  arch=${target%%-*}
+  microphone=$app/Frameworks/BalaurMicrophone.framework
+  mkdir -p "$microphone"
+  xcrun --sdk "$sdk" clang -dynamiclib -Os -fobjc-arc -fvisibility=hidden \
+    -target "${arch/aarch64/arm64}-apple-ios$ios_min$abi" \
+    -install_name @rpath/BalaurMicrophone.framework/BalaurMicrophone \
+    -framework Foundation -framework AVFAudio \
+    scripts/ios/microphone.m -o "$microphone/BalaurMicrophone"
   sdk_version=$(xcrun --sdk "$sdk" --show-sdk-version)
   sdk_build=$(xcrun --sdk "$sdk" --show-sdk-build-version)
   xcode_version=$(xcodebuild -version | awk 'NR == 1 { print $2 }')

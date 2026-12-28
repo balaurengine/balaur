@@ -48,6 +48,9 @@ pub(crate) mod settings {
     pub(crate) const DITHER_BITS: &str = "audio/dither_bits";
     pub(crate) const PLAY_WHEN_SILENCED: &str = "audio/play_when_silenced";
     pub(crate) const SAMPLE_RATE_HZ: &str = "audio/sample_rate_hz";
+
+    /// `[voice]`, which `balaur_export` reads too.
+    pub(crate) const MICROPHONE_USAGE: &str = "voice/microphone_usage";
 }
 
 #[allow(dead_code, reason = "a word's only reader may sit behind a feature")]
@@ -55,10 +58,27 @@ pub(crate) mod words {
 
     pub(crate) mod general {
         pub(crate) const AUDIO: &str = "audio";
+        pub(crate) const VOICE: &str = "voice";
     }
 
     /// The names a recording files the crate's answers under.
     pub(crate) mod replay {
         pub(crate) const AUDIO_DEVICE: &str = "audio_device";
+        pub(crate) const VOICE: &str = "voice";
+    }
+
+    /// The `voice` event: its name, its kinds and what they carry.
+    pub(crate) mod voice {
+        pub(crate) const VOICE: &str = "voice";
+        pub(crate) const KIND: &str = "kind";
+        pub(crate) const STARTED: &str = "started";
+        pub(crate) const STOPPED: &str = "stopped";
+        pub(crate) const DENIED: &str = "denied";
+        pub(crate) const DEVICE_LOST: &str = "device_lost";
+        pub(crate) const BYTES: &str = "bytes";
+        pub(crate) const TYPE: &str = "type";
+        pub(crate) const SECONDS: &str = "seconds";
+        pub(crate) const MESSAGE: &str = "message";
+        pub(crate) const MAX_SECONDS: &str = "max_seconds";
     }
 }

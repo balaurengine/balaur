@@ -36,6 +36,7 @@ mod script_api;
 pub mod spatial;
 mod sweep;
 pub mod vocabulary;
+pub mod voice;
 
 use crate::vocabulary::keys as k;
 use crate::vocabulary::words;
@@ -1186,6 +1187,6 @@ impl balaur_plugin::Plugin for AudioPlugin {
 
         let mut m = reg.script_module(words::general::AUDIO)?;
         script_api::install_audio_api(&mut m);
-        Ok(())
+        voice::declare(reg)
     }
 }

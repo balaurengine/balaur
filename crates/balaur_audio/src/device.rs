@@ -146,3 +146,8 @@ pub fn without_device(eng: &Engine) {
     state.opening = None;
     state.device = None;
 }
+
+/// Whether this run has no window, and so opens no audio device of any kind.
+pub(crate) fn is_withheld(eng: &Engine) -> bool {
+    eng.resource::<AudioState>().borrow().access == crate::Access::Withheld
+}

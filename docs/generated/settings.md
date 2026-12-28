@@ -494,6 +494,15 @@ question as an old one is a second way to say it.
 </tbody>
 </table>
 
+## voice
+
+<table>
+<thead><tr><th>key</th><th>type</th><th>default</th><th>notes</th><th>what it does</th></tr></thead>
+<tbody>
+<tr><td><code>microphone_usage</code></td><td>string</td><td><code>&quot;&quot;</code></td><td></td><td>Why the game wants the microphone, as the system&#x27;s question shows it. A game that calls <code>voice::start</code> needs one; it also puts the microphone in the exported app&#x27;s permissions.</td></tr>
+</tbody>
+</table>
+
 ## websocket
 
 <table>

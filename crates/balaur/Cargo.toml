@@ -10,7 +10,7 @@ authors.workspace = true
 test = false
 
 [features]
-default = ["audio", "flac", "mp3", "mp4", "vorbis", "wav", "http", "websocket", "webtransport", "multiplayer", "browser", "parallel", "compile", "physics2d", "physics3d", "bs", "bs-jit", "env-filter"]
+default = ["audio", "flac", "mp3", "mp4", "vorbis", "wav", "voice", "http", "websocket", "webtransport", "multiplayer", "browser", "parallel", "compile", "physics2d", "physics3d", "bs", "bs-jit", "env-filter"]
 # rapier's solver on rayon. Native builds want it; a browser can only take it
 # with shared memory and atomics, which is the threaded web runtime alone.
 parallel = ["balaur_physics/parallel"]
@@ -31,6 +31,9 @@ mp3 = ["balaur_audio?/mp3"]
 mp4 = ["balaur_audio?/mp4"]
 vorbis = ["balaur_audio?/vorbis"]
 wav = ["balaur_audio?/wav"]
+# The microphone, and Opus to write its clips in and play them. Off, and on a
+# page, `voice.*` answers that no microphone opened.
+voice = ["balaur_audio?/voice"]
 # Load extensions from a project's extensions/ directory at run time.
 extensions = ["balaur_plugin/extensions"]
 # `http.*` for scripts. Off, a build drops ureq and its TLS stack.

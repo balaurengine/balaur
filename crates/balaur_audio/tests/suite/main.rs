@@ -14,3 +14,4 @@ mod rest;
 mod sound_component;
 mod sound_settings;
 mod timeline;
+mod voice;

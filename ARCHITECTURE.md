@@ -1411,6 +1411,25 @@ is placed by its `sound` component or per call.
   with no sound card, and `audio.distance_gain` / `audio.pan` give an overlay
   the numbers applied.
 
+**The microphone** is the `voice` module: `voice::start` records mono speech,
+`voice::level` says how loud it is, and `stopped` hands the clip over.
+
+- A clip is Ogg Opus at 32 kbps, some 4 KB a second, written and read by
+  `opus-pure` in Rust, so no target needs libopus. `audio::play_file` plays one.
+- The device's thread only copies samples and keeps the loudest. Opening,
+  closing and encoding run off the frame.
+- `[voice] microphone_usage` is the reason the system shows, and what makes a
+  build ask at all: `balaur export` writes `NSMicrophoneUsageDescription`, the
+  Mac's `audio-input` entitlement and `RECORD_AUDIO` from it, or none of them.
+- The App Store refuses a build that holds the asking call and gives no reason.
+  So on iOS the call is a framework of its own (`scripts/ios/microphone.m`),
+  which an export drops from a game with no `[voice]`.
+- An iPhone's audio session allows recording only while a microphone is open,
+  then goes back to what it was. Bluetooth headphones keep their music quality:
+  the phone's own microphone listens.
+- A `.blr` keeps the events and the level, never the voice: a replayed clip is
+  as long and holds zeros. A page opens no microphone yet.
+
 ## Localization
 
 `strings/<locale>.toml` per language, read with `strings.tr("menu.play")`.
@@ -1583,7 +1602,7 @@ things are shared.
   the intent it began with, which `Redirect` passes over.
   The device shims are unseen activities because NativeActivity forwards no
   permission result or activity result: `Permission` asks for
-  POST_NOTIFICATIONS, `Share` hears the chooser shut (`Chosen` hears what
+  POST_NOTIFICATIONS and RECORD_AUDIO, `Share` hears the chooser shut (`Chosen` hears what
   was picked), and `Opened` takes a notification's tap and brings the game
   forward. A tap that clears one of them off the game answers as it goes, so
   no call waits on an activity that is gone. The chooser's pick is a
@@ -1835,9 +1854,9 @@ external input, its step and its digest. Line-oriented so it greps and
 streams, flushed per frame so a crash leaves every tick. `docs/DETERMINISM.md`
 has the commands.
 
-- Twelve sources register: `input`, `gamepad`, `http`, `websocket`,
-  `platform`, `apple`, `multiplayer`, `device`, `wall_clock`, `ui`, `browser`
-  and `audio_device`. Setups carry into the header what `init` read: the
+- Thirteen sources register: `input`, `gamepad`, `http`, `websocket`,
+  `platform`, `apple`, `multiplayer`, `device`, `wall_clock`, `ui`, `browser`,
+  `audio_device` and `voice`. Setups carry into the header what `init` read: the
   bindings, the platform, the device, the physics world, the audio device and
   animation. Most serialize by derive; `Pad` needs a hand-written conversion
   because an axis name is a `&'static str`.

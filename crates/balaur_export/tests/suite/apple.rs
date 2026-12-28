@@ -295,6 +295,25 @@ fn an_ad_hoc_mac_build_needs_no_profile_and_writes_the_capabilities_beside_it() 
     }
 }
 
+// `-` is codesign's name for no certificate. Under the hardened runtime macOS
+// refuses the libraries of a bundle signed so, and the game dies as it opens.
+#[test]
+fn a_dash_signs_a_mac_build_as_no_identity_does() {
+    if !cfg!(target_os = "macos") {
+        return;
+    }
+    let dir = project("macos_identity = \"Developer ID Application: Studio (AB12CD34EF)\"\n");
+    let app = export_mac(dir.path(), Some("-"), None).unwrap();
+    let signature = std::process::Command::new("codesign")
+        .arg("-dv")
+        .arg(&app)
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&signature.stderr);
+    assert!(said.contains("Signature=adhoc"), "{said}");
+    assert!(!said.contains("runtime"), "{said}");
+}
+
 #[test]
 fn an_ios_bundle_embeds_the_profile_it_is_checked_against() {
     let dir = project("capabilities = [\"sign-in-with-apple\"]\n");
@@ -591,4 +610,80 @@ fn a_device_export_from_a_template_without_its_toolchain_keys_is_refused() {
         why.contains("DTPlatformName") && why.contains("package_runtime.sh"),
         "{why}"
     );
+}
+
+/// `[voice]` as a game writes it.
+const VOICE: &str = "\n[voice]\nmicrophone_usage = \"To hear you say it.\"\n";
+const MICROPHONE_KEY: &str =
+    "<key>NSMicrophoneUsageDescription</key><string>To hear you say it.</string>";
+
+fn claimed(app: &Path) -> String {
+    let signed = std::process::Command::new("codesign")
+        .args(["-d", "--entitlements", "-", "--xml"])
+        .arg(app)
+        .output()
+        .unwrap();
+    String::from_utf8_lossy(&signed.stdout).into_owned()
+}
+
+// An ad-hoc build claims the microphone too: without it the hardened runtime
+// or the sandbox answers no for the person.
+#[test]
+fn a_mac_game_asks_for_the_microphone_only_with_a_voice_table() {
+    for (table, asks) in [("", false), (VOICE, true)] {
+        let dir = project(table);
+        let app = export_mac(dir.path(), None, None).unwrap();
+        let plist = std::fs::read_to_string(app.join("Contents/Info.plist")).unwrap();
+        assert_eq!(plist.contains(MICROPHONE_KEY), asks, "{plist}");
+        let written = std::fs::read_to_string(entitlements_in(dir.path())).unwrap();
+        assert_eq!(written.contains("device.audio-input"), asks, "{written}");
+        if cfg!(target_os = "macos") {
+            let claimed = claimed(&app);
+            assert_eq!(claimed.contains("device.audio-input"), asks, "{claimed}");
+        }
+    }
+}
+
+// The App Store refuses a build that holds the call asking for the microphone
+// and says no reason for it, so a game without `[voice]` ships none of it.
+#[test]
+fn an_ios_game_carries_the_microphones_question_only_with_a_voice_table() {
+    for (table, asks) in [("", false), (VOICE, true)] {
+        let dir = project(table);
+        let template = dir
+            .path()
+            .join("Balaur.app/Frameworks/BalaurMicrophone.framework");
+        std::fs::create_dir_all(&template).unwrap();
+        std::fs::write(template.join("BalaurMicrophone"), b"\0library\0").unwrap();
+        let app = export_ios(dir.path(), None).unwrap();
+        let plist = std::fs::read_to_string(app.join("Info.plist")).unwrap();
+        assert_eq!(plist.contains(MICROPHONE_KEY), asks, "{plist}");
+        let framework = app.join("Frameworks/BalaurMicrophone.framework");
+        assert_eq!(framework.join("BalaurMicrophone").is_file(), asks);
+        assert_eq!(app.join("Frameworks").exists(), asks);
+        if asks {
+            let plist = std::fs::read_to_string(framework.join("Info.plist")).unwrap();
+            assert!(plist.contains("com.studio.t.balaurmicrophone"), "{plist}");
+        }
+    }
+}
+
+#[test]
+fn an_ios_template_with_no_microphone_framework_is_refused_a_voice() {
+    let dir = project(VOICE);
+    let why = format!("{:#}", export_ios(dir.path(), None).unwrap_err());
+    assert!(
+        why.contains("[voice]") && why.contains("package_runtime.sh"),
+        "{why}"
+    );
+}
+
+#[test]
+fn a_projects_own_words_for_the_microphone_win() {
+    let own = "[apple.plist]\nNSMicrophoneUsageDescription = \"Mine.\"\n";
+    let dir = project(&format!("{own}{VOICE}"));
+    let app = export_mac(dir.path(), None, None).unwrap();
+    let plist = std::fs::read_to_string(app.join("Contents/Info.plist")).unwrap();
+    assert_eq!(plist.matches("NSMicrophoneUsageDescription").count(), 1);
+    assert!(plist.contains("Mine."), "{plist}");
 }

@@ -14,17 +14,30 @@ use super::live::{self, Echo, Live, PERIOD, Pass, Side};
 use crate::bus::{Effects, MAX_AUTO_GAIN_TIME, MAX_REVERB_TIME};
 use crate::playback::{Clip, Program};
 
-pub(super) type Boxed = Box<dyn Source + Send>;
+pub(crate) type Boxed = Box<dyn Source + Send>;
 
-/// A decoder over a clip's bytes, with the file's decoder settings and level.
-fn decoder(clip: &Clip, seekable: bool) -> Result<rodio::Decoder<Cursor<Arc<[u8]>>>> {
-    let len = clip.bytes.len() as u64;
-    Ok(rodio::Decoder::builder()
-        .with_data(Cursor::new(clip.bytes.clone()))
-        .with_byte_len(len)
-        .with_gapless(clip.file.gapless)
-        .with_seekable(seekable)
-        .build()?)
+/// A decoder over a file's bytes: rodio's own, or Opus's.
+///
+/// # Errors
+/// When no decoder takes them.
+pub(crate) fn decoder(bytes: &Arc<[u8]>, gapless: bool, seekable: bool) -> Result<Boxed> {
+    #[cfg(all(feature = "voice", not(target_family = "wasm")))]
+    if super::opus::is_opus(bytes) {
+        return Ok(Box::new(super::opus::Opus::new(bytes.clone())?));
+    }
+    Ok(Box::new(
+        rodio::Decoder::builder()
+            .with_data(Cursor::new(bytes.clone()))
+            .with_byte_len(bytes.len() as u64)
+            .with_gapless(gapless)
+            .with_seekable(seekable)
+            .build()?,
+    ))
+}
+
+/// The same over a clip, with its file's decoder settings.
+fn decoder_of(clip: &Clip, seekable: bool) -> Result<Boxed> {
+    decoder(&clip.bytes, clip.file.gapless, seekable)
 }
 
 /// A source already at its first sample. A Vorbis file's first packet holds none,
@@ -78,7 +91,7 @@ impl<S: Source> Source for Begun<S> {
 /// per file, however many plays ask.
 pub(crate) fn length_of(clip: &Clip) -> Option<f64> {
     *clip.length.get_or_init(|| {
-        decoder(clip, false)
+        decoder_of(clip, false)
             .ok()?
             .total_duration()
             .map(|length| length.as_secs_f64())
@@ -96,14 +109,16 @@ fn seconds(value: f64) -> Duration {
 fn decoded_from(clip: &Clip, at: f64) -> Result<Boxed> {
     let level = clip.file.level;
     if at <= 0.0 {
-        return Ok(Box::new(Begun::new(decoder(clip, false)?).amplify(level)));
+        return Ok(Box::new(
+            Begun::new(decoder_of(clip, false)?).amplify(level),
+        ));
     }
-    let mut seeking = decoder(clip, true)?;
+    let mut seeking = decoder_of(clip, true)?;
     if seeking.try_seek(seconds(at)).is_ok() {
         return Ok(Box::new(Begun::new(seeking).amplify(level)));
     }
     Ok(Box::new(
-        Begun::new(decoder(clip, false)?)
+        Begun::new(decoder_of(clip, false)?)
             .skip_duration(seconds(at))
             .amplify(level),
     ))

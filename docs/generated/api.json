@@ -4302,6 +4302,10 @@
       "ui::WIDTH_MEDIUM": "medium",
       "ui::WIDTH_NARROW": "narrow",
       "ui::WIDTH_WIDE": "wide",
+      "voice::EVENT_DENIED": "denied",
+      "voice::EVENT_DEVICE_LOST": "device_lost",
+      "voice::EVENT_STARTED": "started",
+      "voice::EVENT_STOPPED": "stopped",
       "websocket::CAUSE_CONNECT_TIMEOUT": "connect_timeout",
       "websocket::CAUSE_DNS": "dns",
       "websocket::CAUSE_OFFLINE": "offline",
@@ -11244,6 +11248,26 @@
         "least": 0,
         "signature": "() -> Vec2"
       },
+      "voice::devices": {
+        "least": 0,
+        "signature": "() -> [str]"
+      },
+      "voice::level": {
+        "least": 0,
+        "signature": "() -> float"
+      },
+      "voice::set_device": {
+        "least": 1,
+        "signature": "(str)"
+      },
+      "voice::start": {
+        "least": 0,
+        "signature": "(voice::StartOptions?)"
+      },
+      "voice::stop": {
+        "least": 0,
+        "signature": "()"
+      },
       "websocket::close": {
         "least": 1,
         "signature": "(int) -> bool"
@@ -14844,6 +14868,9 @@
         "left": "float",
         "right": "float",
         "top": "float"
+      },
+      "voice::StartOptions": {
+        "max_seconds": "float?"
       },
       "websocket::ConnectOptions": {
         "compression": "bool?",
@@ -52404,6 +52431,62 @@
       "components": [],
       "constants": [
         {
+          "name": "EVENT_DENIED",
+          "value": "\"denied\""
+        },
+        {
+          "name": "EVENT_DEVICE_LOST",
+          "value": "\"device_lost\""
+        },
+        {
+          "name": "EVENT_STARTED",
+          "value": "\"started\""
+        },
+        {
+          "name": "EVENT_STOPPED",
+          "value": "\"stopped\""
+        }
+      ],
+      "doc": "The microphone: `start` records a short clip of speech, `level` says how loud it is while it does, and `stop` ends it. What happens is the `voice` event, `events::listen(node, \"voice\")`, whose `kind` is an `EVENT_*` constant: `started`, then `stopped` with the clip, `denied` or `device_lost`. The person is asked the first time `start` runs, with `[voice] microphone_usage` as the reason. A page opens no microphone yet, and answers `device_lost`.",
+      "docs": {
+        "devices": "Every microphone's name, as `set_device` takes it. Empty when the system lists none, and an iPhone's own is one name.",
+        "level": "The loudest the microphone heard since the last frame, 0 to 1, as the wave's height: speech close by is 0.1 to 0.5. 0 with none open.",
+        "set_device": "The microphone the next `start` opens, by a name `devices` lists. Empty, or one that is not connected, is the system's own.",
+        "start": "Open the microphone and record. The first call asks the person; `started` comes once it hears. Every call ends in one `stopped`, `denied` or `device_lost`. Nothing happens while one is already open. An error without `[voice] microphone_usage`.",
+        "stop": "Close the microphone. `stopped` follows with the clip as Ogg Opus, one channel, some 4 KB a second: `bytes`, `type` (`audio/ogg`) and `seconds`. `bytes` is nil when it heard nothing, as when the person was still being asked. A recording of the session keeps the clip's length and never the voice."
+      },
+      "editor": [],
+      "effects": {
+        "devices": "reads",
+        "level": "reads",
+        "set_device": "external",
+        "start": "external",
+        "stop": "external"
+      },
+      "functions": [
+        "devices",
+        "level",
+        "set_device",
+        "start",
+        "stop"
+      ],
+      "live_receivers": [],
+      "live_results": [],
+      "methods": {},
+      "name": "voice",
+      "signatures": {
+        "devices": "() -> [str]",
+        "level": "() -> float",
+        "set_device": "(str)",
+        "start": "(voice::StartOptions?)",
+        "stop": "()"
+      }
+    },
+    {
+      "acts_on": {},
+      "components": [],
+      "constants": [
+        {
           "name": "CAUSE_CONNECT_TIMEOUT",
           "value": "\"connect_timeout\""
         },
@@ -52742,6 +52825,11 @@
       "apple_event",
       "what arrived, carrying request 0",
       "Something nobody asked for arrived: an invite, an iCloud change. A link that opened the game, a push and its token are `platform_event`."
+    ],
+    [
+      "voice",
+      "what the microphone did",
+      "The microphone a `voice::start` asked for answered. `kind` is `started` once it hears; then one of `stopped`, with the clip's `bytes` (nil when nothing was heard), its `type` and `seconds`; `denied`, when the person or the system said no; or `device_lost`, with a `message`."
     ],
     [
       "browser_event",
@@ -53842,6 +53930,17 @@
         "help": "Play on an iPhone or iPad whose silent mode is on, as a video does: for a game whose sound is its content, such as spoken words. Off, silent mode mutes the game. Other systems have no such switch.",
         "order": 6,
         "type": "bool"
+      }
+    },
+    {
+      "host": false,
+      "path": "voice/microphone_usage",
+      "scope": "project",
+      "spec": {
+        "default": "",
+        "help": "Why the game wants the microphone, as the system's question shows it. A game that calls `voice::start` needs one; it also puts the microphone in the exported app's permissions.",
+        "order": 1,
+        "type": "string"
       }
     },
     {

@@ -71,6 +71,7 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`toml`](#toml) | 12 | 0 |
 | [`types`](#types) | 0 | 8 |
 | [`ui`](#ui) | 39 | 70 |
+| [`voice`](#voice) | 5 | 4 |
 | [`websocket`](#websocket) | 8 | 17 |
 | [`window`](#window) | 20 | 7 |
 
@@ -1611,6 +1612,27 @@ What a script asks of the UI and tells it: where a `widget` node drew, focus, th
 | `EVENT_VALUE_CHANGED` | `"value_changed"` |
 
 …and 46 more.
+
+## `voice`
+
+The microphone: `start` records a short clip of speech, `level` says how loud it is while it does, and `stop` ends it. What happens is the `voice` event, `events::listen(node, "voice")`, whose `kind` is an `EVENT_*` constant: `started`, then `stopped` with the clip, `denied` or `device_lost`. The person is asked the first time `start` runs, with `[voice] microphone_usage` as the reason. A page opens no microphone yet, and answers `device_lost`.
+
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `devices` | `() -> [str]` | reads |
+| `level` | `() -> float` | reads |
+| `set_device` | `(str)` | external |
+| `start` | `(voice::StartOptions?)` | external |
+| `stop` | `()` | external |
+
+**Constants** (4):
+
+| Name | Value |
+| --- | --- |
+| `EVENT_DENIED` | `"denied"` |
+| `EVENT_DEVICE_LOST` | `"device_lost"` |
+| `EVENT_STARTED` | `"started"` |
+| `EVENT_STOPPED` | `"stopped"` |
 
 ## `websocket`
 

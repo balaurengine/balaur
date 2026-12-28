@@ -315,7 +315,7 @@ fn a_mac_writes_push_under_its_own_key() {
         "{release}"
     );
     let ad_hoc = config
-        .entitlements(Platform::Macos, Build::of(Some("-")), false, false)
+        .entitlements(Platform::Macos, Build::of(None), false, false)
         .unwrap();
     assert!(ad_hoc.contains("<string>development</string>"), "{ad_hoc}");
     assert!(!ad_hoc.contains("<key>aps-environment</key>"), "{ad_hoc}");

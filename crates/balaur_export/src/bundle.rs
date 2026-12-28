@@ -330,13 +330,14 @@ fn write_ios_plist(
         Some(icons) => icons.write_ios(output, &apple.min_ios, template.simulator)?,
         None => String::new(),
     };
+    keep_microphone(output, apple, &template)?;
     let text = apple.ios_plist(&executable, &icon_keys, &template)?;
     crate::apple::store::check(&text, &template, crate::apple::store::Part::App)?;
     balaur::whole::write_cached(&plist, text)
         .with_context(|| format!("writing {}", plist.display()))?;
     // The identity the project declares, which `--sign` may replace; the
     // signing step writes this file again for the one it signs with.
-    let declared = (!apple.ios_identity.is_empty()).then_some(apple.ios_identity.as_str());
+    let declared = crate::identity(None, &apple.ios_identity);
     if let Some(path) = apple.write_entitlements(
         output,
         name,
@@ -351,6 +352,32 @@ fn write_ios_plist(
             path.display(),
             output.display()
         );
+    }
+    Ok(())
+}
+
+/// The template's framework that asks for the microphone, kept with a plist
+/// of its own for a game that asks and dropped from every other: the App
+/// Store refuses a build holding that call with no reason beside it.
+fn keep_microphone(output: &Path, apple: &AppleConfig, template: &IosTemplate) -> Result<()> {
+    let name = words::bundle::MICROPHONE;
+    let frameworks = output.join("Frameworks");
+    let dir = frameworks.join(format!("{name}.framework"));
+    if !apple.microphone_usage.is_empty() {
+        anyhow::ensure!(
+            dir.join(name).is_file(),
+            "[voice] asks for the microphone, and this iOS template carries no {name}.framework: \
+             build the template again with scripts/package_runtime.sh"
+        );
+        let plist = apple.framework_plist(name, template.platform(), &template.toolchain)?;
+        crate::apple::store::check(&plist, template, crate::apple::store::Part::Framework)?;
+        return balaur::whole::write_cached(dir.join("Info.plist"), plist)
+            .with_context(|| format!("writing {name}.framework's Info.plist"));
+    }
+    if dir.is_dir() {
+        std::fs::remove_dir_all(&dir).with_context(|| format!("dropping {}", dir.display()))?;
+        // The template's only one: an empty directory is left by no Xcode.
+        let _ = std::fs::remove_dir(&frameworks);
     }
     Ok(())
 }
@@ -521,8 +548,8 @@ pub(crate) fn export_macos_app(
 }
 
 /// Embed the profile, write the entitlements beside the bundle and sign it:
-/// ad hoc with the hardened runtime's exceptions alone when no identity
-/// does, and without the hardened runtime for the Mac App Store.
+/// ad hoc with the hardened runtime's exceptions and the microphone alone when
+/// no identity does, and without the hardened runtime for the Mac App Store.
 #[allow(
     clippy::too_many_arguments,
     reason = "what one signature reads, as `export_macos_app` holds it"
@@ -570,7 +597,7 @@ fn sign_mac_app(
         );
     }
     let signed_with = if ad_hoc {
-        AppleConfig::write_ad_hoc_entitlements(app, name, jit, steam)?
+        apple.write_ad_hoc_entitlements(app, name, jit, steam)?
     } else {
         entitlements
     };

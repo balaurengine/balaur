@@ -949,12 +949,16 @@ version = "0.2.1"
 dependencies = [
  "anyhow",
  "balaur_core",
+ "balaur_platform",
  "balaur_plugin",
  "balaur_script",
  "balaur_script_bs",
+ "block2 0.6.2",
  "getrandom 0.4.4",
  "libm",
+ "objc2 0.6.5",
  "objc2-avf-audio",
+ "opus-pure",
  "rodio",
  "serde",
  "serde_json",
@@ -5573,6 +5577,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
 
 [[package]]
+name = "opus-pure"
+version = "0.2.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2da4787754eb8715b77c17af519b5de1e1c37d8fdb009c5aac8ae4c14da8fa79"
+
+[[package]]
 name = "orbclient"
 version = "0.3.55"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6656,7 +6666,6 @@ dependencies = [
  "num-rational",
  "rand 0.10.4",
  "rand_distr",
- "rtrb",
  "symphonia 0.5.5",
  "thiserror 2.0.21",
 ]
@@ -6680,12 +6689,6 @@ dependencies = [
  "num-traits",
  "smallvec",
 ]
-
-[[package]]
-name = "rtrb"
-version = "0.3.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "342e1478a6e1c839e7405033eabfdc954d4d5dabd39f34e83420a43a95acfb04"
 
 [[package]]
 name = "rubato"
