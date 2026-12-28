@@ -104,5 +104,5 @@ fn note(hz: float) -> str {
     let count = notes.len();
     let steps = math::log(hz / TUNING_HZ) / math::log(2.0) * (count as float);
     let at = TUNING_NOTE + (math::round(steps) as int);
-    notes[((at % count) + count) % count]
+    notes.get(((at % count) + count) % count).or("")
 }
