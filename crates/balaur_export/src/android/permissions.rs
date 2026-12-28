@@ -4,7 +4,7 @@ use anyhow::{Result, bail};
 
 /// What a game that names none declares: without it no socket opens.
 pub(super) const INTERNET: &str = "INTERNET";
-/// What a game with `[voice]` declares beside its own.
+/// What a game with `[microphone]` declares beside its own.
 pub(super) const RECORD_AUDIO: &str = "RECORD_AUDIO";
 /// What a bare permission name is short for.
 const PERMISSION_PREFIX: &str = "android.permission.";
@@ -101,7 +101,7 @@ mod tests {
         let quiet = named().manifest(TEMPLATE).unwrap();
         assert!(!quiet.contains("RECORD_AUDIO"), "{quiet}");
         assert!(!quiet.contains("hardware.microphone"), "{quiet}");
-        let manifest = "[voice]\nmicrophone_usage = \"To hear you.\"\n";
+        let manifest = "[microphone]\nusage = \"To hear you.\"\n";
         let read = AndroidConfig::from_manifest(
             &toml::from_str(manifest).unwrap(),
             std::path::Path::new("."),

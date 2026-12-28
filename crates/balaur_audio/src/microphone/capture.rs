@@ -1,19 +1,26 @@
-//! The microphone itself: what it hears, mixed to one channel as it arrives.
+//! The microphone itself: what it hears, handed to the frame as it arrives.
 
-use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::mpsc::Sender;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
+
+use super::options::Options;
 
 /// What an open microphone fills, from its driver's own thread.
 pub struct Take {
-    max_seconds: f64,
-    /// Locked by the driver's thread alone until the stream is closed.
+    channels: usize,
+    max_seconds: Option<f64>,
+    /// Interleaved samples the frame has not taken yet. Each side holds the
+    /// lock for a copy or a swap, never for work.
     samples: Mutex<Vec<f32>>,
-    /// Samples the clip holds at most, at the device's rate.
+    /// Frames the recording holds at most, at the device's rate.
     room: AtomicUsize,
     rate: AtomicU32,
-    /// Samples heard, whether or not the clip had room.
+    /// Frames heard, kept or not.
     heard: AtomicUsize,
+    /// Frames kept for the recording.
+    kept: AtomicUsize,
+    paused: AtomicBool,
     /// The loudest sample since the last look, as bits: positive floats order
     /// as their bits do.
     peak: AtomicU32,
@@ -23,41 +30,59 @@ pub struct Take {
 }
 
 impl Take {
-    pub(super) fn new(max_seconds: f64) -> Self {
+    pub(super) fn new(options: &Options) -> Self {
         Self {
-            max_seconds,
+            channels: usize::from(options.channels),
+            max_seconds: options.max_seconds,
             samples: Mutex::default(),
             room: AtomicUsize::new(0),
             rate: AtomicU32::new(0),
             heard: AtomicUsize::new(0),
+            kept: AtomicUsize::new(0),
+            paused: AtomicBool::new(false),
             peak: AtomicU32::new(0),
             level: Mutex::default(),
             lost: Mutex::default(),
         }
     }
 
-    /// Take room for the whole clip at `rate`, so the driver's thread never
-    /// allocates. Called before the first [`Take::hear`].
+    /// The microphone hears at `rate`. Called before the first
+    /// [`Take::hear`]. Takes a second of room, so the driver's thread
+    /// allocates only while a frame lasts longer than that.
     pub fn begin(&self, rate: u32) {
-        let room = (self.max_seconds * f64::from(rate)).ceil() as usize;
-        held(&self.samples).reserve_exact(room);
+        held(&self.samples).reserve_exact(rate as usize * self.channels);
+        let room = self.max_seconds.map_or(usize::MAX, |seconds| {
+            (seconds * f64::from(rate)).ceil() as usize
+        });
         self.room.store(room, Ordering::Relaxed);
-        self.rate.store(rate, Ordering::Relaxed);
+        self.rate.store(rate, Ordering::Release);
     }
 
-    /// What the microphone heard next, one channel, -1 to 1.
-    pub fn hear(&self, heard: impl Iterator<Item = f32>) {
+    /// What the microphone heard next, left and right, -1 to 1; a microphone
+    /// with one channel gives it twice.
+    pub fn hear(&self, heard: impl Iterator<Item = [f32; 2]>) {
         let room = self.room.load(Ordering::Relaxed);
+        let paused = self.paused.load(Ordering::Relaxed);
+        let mut kept = self.kept.load(Ordering::Relaxed);
         let mut samples = held(&self.samples);
         let (mut count, mut peak) = (0, 0.0_f32);
-        for sample in heard {
+        for [left, right] in heard {
             count += 1;
-            peak = peak.max(sample.abs().min(1.0));
-            if samples.len() < room {
-                samples.push(sample);
+            if paused || kept >= room {
+                continue;
+            }
+            kept += 1;
+            peak = peak.max(left.abs()).max(right.abs());
+            if self.channels == 1 {
+                samples.push(f32::midpoint(left, right));
+            } else {
+                samples.extend([left, right]);
             }
         }
-        self.peak.fetch_max(peak.to_bits(), Ordering::Relaxed);
+        drop(samples);
+        self.kept.store(kept, Ordering::Release);
+        self.peak
+            .fetch_max(peak.min(1.0).to_bits(), Ordering::Relaxed);
         self.heard.fetch_add(count, Ordering::Release);
     }
 
@@ -74,9 +99,23 @@ impl Take {
         self.heard.load(Ordering::Acquire)
     }
 
+    pub(super) fn rate(&self) -> u32 {
+        self.rate.load(Ordering::Acquire)
+    }
+
     pub(super) fn is_full(&self) -> bool {
         let room = self.room.load(Ordering::Relaxed);
-        room > 0 && self.heard() >= room
+        room > 0 && self.kept.load(Ordering::Acquire) >= room
+    }
+
+    #[cfg(all(feature = "microphone", target_family = "wasm"))]
+    pub(super) fn channels(&self) -> u32 {
+        self.channels as u32
+    }
+
+    /// Keep nothing of what is heard until told otherwise.
+    pub(super) fn set_paused(&self, paused: bool) {
+        self.paused.store(paused, Ordering::Relaxed);
     }
 
     /// The loudest since the last look. A frame shorter than the device's
@@ -91,10 +130,9 @@ impl Take {
         level.1
     }
 
-    /// Every sample kept, and their rate.
-    pub(super) fn finish(&self) -> (Vec<f32>, u32) {
-        let samples = std::mem::take(&mut *held(&self.samples));
-        (samples, self.rate.load(Ordering::Relaxed))
+    /// Swap `into`, which is empty, for everything kept since the last call.
+    pub(super) fn drain(&self, into: &mut Vec<f32>) {
+        std::mem::swap(&mut *held(&self.samples), into);
     }
 }
 
@@ -111,18 +149,28 @@ pub enum Refusal {
     Lost(String),
 }
 
-/// Where the voice comes from: the machine's microphone, or a test's.
+/// Whether the game may record, as the system says without asking anyone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Permission {
+    Granted,
+    Denied,
+    /// Nobody was asked yet, or the system does not say.
+    Unasked,
+}
+
+/// Where the sound comes from: the machine's microphone, or a test's.
 pub trait Capture: Send + Sync {
+    /// What the system says without asking the person.
+    fn permission(&self) -> Permission;
+
     /// Ask the person for the microphone and answer on `reply`, at once when
     /// they have answered before. Dropped without an answer, it is a no.
     fn ask(&self, reply: Sender<bool>);
 
     /// Open the microphone called `device`, or the system's own when that is
-    /// empty, and fill `take` until the answer is dropped. Runs off the frame.
-    ///
-    /// # Errors
-    /// The [`Refusal`] a script is told.
-    fn open(&self, device: &str, take: &std::sync::Arc<Take>) -> Result<Opened, Refusal>;
+    /// empty, and fill `take` until the answer is dropped. Answers on `reply`
+    /// and holds no frame up.
+    fn open(&self, device: &str, take: &Arc<Take>, reply: Sender<Result<Opened, Refusal>>);
 
     /// Every microphone's name.
     fn devices(&self) -> Vec<String>;
@@ -131,14 +179,18 @@ pub trait Capture: Send + Sync {
 /// The machine's own microphone.
 pub(super) struct Hardware;
 
-#[cfg(not(all(feature = "voice", not(target_family = "wasm"))))]
+#[cfg(not(feature = "microphone"))]
 impl Capture for Hardware {
+    fn permission(&self) -> Permission {
+        Permission::Denied
+    }
+
     fn ask(&self, reply: Sender<bool>) {
         let _ = reply.send(true);
     }
 
-    fn open(&self, _: &str, _: &std::sync::Arc<Take>) -> Result<Opened, Refusal> {
-        Err(Refusal::Lost("this build opens no microphone".into()))
+    fn open(&self, _: &str, _: &Arc<Take>, reply: Sender<Result<Opened, Refusal>>) {
+        let _ = reply.send(Err(Refusal::Lost("this build opens no microphone".into())));
     }
 
     fn devices(&self) -> Vec<String> {
@@ -146,40 +198,34 @@ impl Capture for Hardware {
     }
 }
 
-#[cfg(all(feature = "voice", not(target_family = "wasm")))]
+#[cfg(all(feature = "microphone", not(target_family = "wasm")))]
 mod hardware {
     use std::sync::Arc;
     use std::sync::mpsc::Sender;
 
+    use balaur_core::replay;
     use rodio::cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
     use rodio::cpal::{
         self, Error, ErrorKind, FromSample, SampleFormat, SizedSample, SupportedStreamConfig,
     };
 
-    use super::{Capture, Hardware, Opened, Refusal, Take};
+    use super::{Capture, Hardware, Opened, Permission, Refusal, Take};
 
     impl Capture for Hardware {
+        fn permission(&self) -> Permission {
+            super::super::permission::now()
+        }
+
         fn ask(&self, reply: Sender<bool>) {
             super::super::permission::ask(reply);
         }
 
-        fn open(&self, name: &str, take: &Arc<Take>) -> Result<Opened, Refusal> {
-            #[cfg(windows)]
-            crate::backend::keep_com_alive();
-            // First, so a failed open gives the session back as a close does.
-            #[cfg(target_os = "ios")]
-            let session = super::super::ios::Session::record().map_err(Refusal::Lost)?;
-            let host = cpal::default_host();
-            let device = named(&host, name)
-                .or_else(|| host.default_input_device())
-                .ok_or_else(|| Refusal::Lost("no microphone is connected".into()))?;
-            let config = device.default_input_config().map_err(|err| refused(&err))?;
-            take.begin(config.sample_rate());
-            let stream = stream(&device, &config, take).map_err(|err| refused(&err))?;
-            stream.play().map_err(|err| refused(&err))?;
-            #[cfg(target_os = "ios")]
-            let stream = (stream, session);
-            Ok(Box::new(stream))
+        fn open(&self, name: &str, take: &Arc<Take>, reply: Sender<Result<Opened, Refusal>>) {
+            let (name, take) = (name.to_string(), take.clone());
+            // The answer goes to `reply`: this one says only that it is done.
+            drop(balaur_core::task::compute(move || {
+                replay::report(&reply, open(&name, &take));
+            }));
         }
 
         fn devices(&self) -> Vec<String> {
@@ -188,6 +234,25 @@ mod hardware {
             };
             devices.filter_map(|device| name_of(&device)).collect()
         }
+    }
+
+    fn open(name: &str, take: &Arc<Take>) -> Result<Opened, Refusal> {
+        #[cfg(windows)]
+        crate::backend::keep_com_alive();
+        // First, so a failed open gives the session back as a close does.
+        #[cfg(target_os = "ios")]
+        let session = super::super::ios::Session::record().map_err(Refusal::Lost)?;
+        let host = cpal::default_host();
+        let device = named(&host, name)
+            .or_else(|| host.default_input_device())
+            .ok_or_else(|| Refusal::Lost("no microphone is connected".into()))?;
+        let config = device.default_input_config().map_err(|err| refused(&err))?;
+        take.begin(config.sample_rate());
+        let stream = stream(&device, &config, take).map_err(|err| refused(&err))?;
+        stream.play().map_err(|err| refused(&err))?;
+        #[cfg(target_os = "ios")]
+        let stream = (stream, session);
+        Ok(Box::new(stream))
     }
 
     fn name_of(device: &cpal::Device) -> Option<String> {
@@ -245,16 +310,16 @@ mod hardware {
         f32: FromSample<T>,
     {
         let channels = usize::from(config.channels().max(1));
-        // An interface's further channels are other inputs, not this voice.
-        let mixed = channels.min(2);
+        // An interface's further channels are other inputs, not this one.
+        let right = usize::from(channels > 1);
         let (fill, lose) = (take.clone(), take.clone());
         device.build_input_stream(
             config.config(),
             move |data: &[T], _: &cpal::InputCallbackInfo| {
-                fill.hear(data.chunks_exact(channels).map(|frame| {
-                    let sum: f32 = frame[..mixed].iter().map(|s| f32::from_sample_(*s)).sum();
-                    sum / mixed as f32
-                }));
+                fill.hear(
+                    data.chunks_exact(channels)
+                        .map(|frame| [frame[0], frame[right]].map(f32::from_sample_)),
+                );
             },
             move |err| {
                 if ends(err.kind()) {

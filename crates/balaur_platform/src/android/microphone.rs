@@ -1,5 +1,5 @@
 //! The question for the microphone: `org.balaur.platform.Microphone` in the
-//! template's `classes.dex` (`java/`), asked for `voice.start`.
+//! template's `classes.dex` (`java/`), asked for `microphone.start`.
 
 use std::sync::{Mutex, OnceLock, PoisonError};
 
@@ -37,6 +37,22 @@ pub fn ask_microphone(answer: impl FnOnce(bool) + Send + 'static) {
         tracing::error!("asking for the microphone: {err}");
         tell(false);
     }
+}
+
+/// Whether the person said yes to `RECORD_AUDIO`, asking nobody.
+pub fn microphone_allowed() -> bool {
+    const GRANTED: i32 = 0;
+    let told = super::with_activity(|env, activity| {
+        let name = env.new_string("android.permission.RECORD_AUDIO")?;
+        env.call_method(
+            activity,
+            jni_str!("checkSelfPermission"),
+            jni_sig!("(Ljava/lang/String;)I"),
+            &[JValue::Object(&name)],
+        )?
+        .i()
+    });
+    told.is_ok_and(|told| told == GRANTED)
 }
 
 fn waiting() -> std::sync::MutexGuard<'static, Vec<Answer>> {

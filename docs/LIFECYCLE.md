@@ -119,7 +119,7 @@ Each probe reads a count or a flag its subsystem's own step keeps:
 | `physics` | A dynamic body is awake, a kinematic one moves, or a soft body is not asleep, in either world |
 | `particles` | An emitter emits, or the last particles it bore have lifetime left |
 | `audio` | A sound that does not loop is playing, or a stopped one is fading out |
-| `voice` | A microphone is opening, open or closing. The person being asked is not: their answer wakes the loop |
+| `microphone` | A microphone is opening, open or closing. The person being asked is not: their answer wakes the loop |
 | `multiplayer` | The machine hosts, joins or plays a match |
 
 Refused or ignored: `owed` answers nothing under a debugger stop, a held replay, a time scale of zero and while the device fact `suspended` is on (a covered or minimised window, an app in the background), since no fixed step runs. A loop without `low_processor`, an offscreen run and a headless run never ask. A looping sound is not pending: the device plays it on its own thread.

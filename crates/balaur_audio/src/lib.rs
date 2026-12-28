@@ -30,13 +30,13 @@ pub mod bus;
 pub mod cache;
 mod component;
 pub mod device;
+pub mod microphone;
 pub mod output;
 pub mod playback;
 mod script_api;
 pub mod spatial;
 mod sweep;
 pub mod vocabulary;
-pub mod voice;
 
 use crate::vocabulary::keys as k;
 use crate::vocabulary::words;
@@ -1187,6 +1187,6 @@ impl balaur_plugin::Plugin for AudioPlugin {
 
         let mut m = reg.script_module(words::general::AUDIO)?;
         script_api::install_audio_api(&mut m);
-        voice::declare(reg)
+        microphone::declare(reg)
     }
 }

@@ -18,14 +18,15 @@ path = "src/lib.rs"
 # scripts/package_runtime.sh builds the template from scripts/features.sh's
 # GAME_FEATURES; the default mirrors it, so a plain build is the template.
 [features]
-default = ["audio", "flac", "mp3", "mp4", "vorbis", "wav", "voice", "http", "websocket", "webtransport", "multiplayer", "browser", "apple", "google", "physics2d", "physics3d", "bs", "bs-jit", "env-filter"]
+default = ["audio", "flac", "mp3", "mp4", "vorbis", "wav", "opus", "microphone", "http", "websocket", "webtransport", "multiplayer", "browser", "apple", "google", "physics2d", "physics3d", "bs", "bs-jit", "env-filter"]
 audio = ["balaur/audio"]
 flac = ["balaur/flac"]
 mp3 = ["balaur/mp3"]
 mp4 = ["balaur/mp4"]
 vorbis = ["balaur/vorbis"]
 wav = ["balaur/wav"]
-voice = ["balaur/voice"]
+opus = ["balaur/opus"]
+microphone = ["balaur/microphone"]
 http = ["balaur/http"]
 websocket = ["balaur/websocket"]
 webtransport = ["balaur/webtransport"]

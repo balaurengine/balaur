@@ -25,7 +25,7 @@ use crate::device::DeviceCall;
 pub use bars::set_system_bars;
 pub use configuration::font_scale;
 pub use insets::{Covered, covered, listen_insets};
-pub use microphone::ask_microphone;
+pub use microphone::{ask_microphone, microphone_allowed};
 pub(crate) use task::move_to_back;
 pub use text_input::{TextEdit, hide_keyboard, show_keyboard, take_text_edits};
 

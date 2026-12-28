@@ -366,7 +366,7 @@ fn keep_microphone(output: &Path, apple: &AppleConfig, template: &IosTemplate) -
     if !apple.microphone_usage.is_empty() {
         anyhow::ensure!(
             dir.join(name).is_file(),
-            "[voice] asks for the microphone, and this iOS template carries no {name}.framework: \
+            "[microphone] asks for the microphone, and this iOS template carries no {name}.framework: \
              build the template again with scripts/package_runtime.sh"
         );
         let plist = apple.framework_plist(name, template.platform(), &template.toolchain)?;

@@ -135,7 +135,7 @@ pub(crate) struct AndroidConfig {
     /// `[application] name`, which `display_name` overrides.
     #[serde(skip)]
     pub(crate) title: String,
-    /// Whether `[voice] microphone_usage` says the game asks for the
+    /// Whether `[microphone] usage` says the game asks for the
     /// microphone. Android's own question shows no reason.
     #[serde(skip)]
     pub(crate) microphone: bool,

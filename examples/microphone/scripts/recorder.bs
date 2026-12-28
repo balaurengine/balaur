@@ -1,6 +1,7 @@
-// Record a few words, show how loud they are, then save and play the clip.
+// Record, show how loud it is and which note it holds, then save the recording
+// and play it.
 
-// What the `voice` event carries.
+// What the `microphone` event carries.
 const BYTES: str = "bytes";
 const KIND: str = "kind";
 const MESSAGE: str = "message";
@@ -11,7 +12,10 @@ const PLAY: str = "Sheet/Buttons/Play";
 const RECORD: str = "Sheet/Buttons/Record";
 const SAYS: str = "Sheet/Says";
 
-const LONGEST_SECONDS: float = 10.0;
+// The A above middle C, and the notes from it down to the C below.
+const TUNING_HZ: float = 440.0;
+const NOTES: [str] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+const A_IN_NOTES: int = 9;
 
 // How much of the bar's height is left after a second of quiet.
 const FALL: float = 0.05;
@@ -30,35 +34,38 @@ impl Recorder {
 
     pub fn update(dt: float) {
         // The ear hears loudness nearer the square root of the wave's height.
-        let loud = math::sqrt(voice::level());
+        let loud = math::sqrt(microphone::level());
         let bar = self.node.get_node(LEVEL);
         bar.widget_range.value = math::max(loud, bar.widget_range.value * math::pow(FALL, dt));
+        if microphone::pitch_hz() is float hz {
+            self.say("Listening: {note(hz)}.");
+        }
     }
 
     // The Record button: the first press opens the microphone, the next closes it.
     pub fn record(button: any) {
         if self.recording {
-            voice::stop();
+            microphone::stop();
         } else {
             self.recording = true;
             self.node.get_node(RECORD).widget.text = "Stop";
             self.say("One moment...");
-            voice::start(voice::StartOptions { max_seconds: LONGEST_SECONDS });
+            microphone::start();
         }
     }
 
-    // What the microphone did, by the `emitted:voice` row on this node.
-    pub fn on_voice(payload: any, source: any) {
-        if payload[KIND] == voice::EVENT_STARTED {
+    // What the microphone did, by the `emitted:microphone` row on this node.
+    pub fn on_microphone(payload: any, source: any) {
+        if payload[KIND] == microphone::EVENT_STARTED {
             self.say("Listening.");
             return;
         }
         self.recording = false;
         self.node.get_node(RECORD).widget.text = "Record";
         self.node.get_node(LEVEL).widget_range.value = 0.0;
-        if payload[KIND] == voice::EVENT_STOPPED {
+        if payload[KIND] == microphone::EVENT_STOPPED {
             self.keep(payload);
-        } else if payload[KIND] == voice::EVENT_DENIED {
+        } else if payload[KIND] == microphone::EVENT_DENIED {
             self.say("The microphone is off for this game: turn it on in the system's settings.");
         } else {
             self.say("No microphone: {payload[MESSAGE]}.");

@@ -69,7 +69,7 @@ cat >"$app/Contents/Info.plist" <<PLIST
   <key>CFBundleVersion</key><string>${BALAUR_BUILD:-$version}</string>
   <key>LSMinimumSystemVersion</key><string>12.0</string>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSMicrophoneUsageDescription</key><string>The game you are playing records your voice.</string>
+  <key>NSMicrophoneUsageDescription</key><string>The game you are playing listens to your microphone.</string>
 </dict>
 </plist>
 PLIST

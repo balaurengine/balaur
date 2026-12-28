@@ -4,6 +4,24 @@ use std::sync::mpsc::Sender;
 
 use balaur_core::replay::report;
 
+use super::Permission;
+
+/// Windows and Linux keep no such answer for a program.
+#[cfg(not(any(target_vendor = "apple", target_os = "android")))]
+pub(super) fn now() -> Permission {
+    Permission::Granted
+}
+
+/// Android says yes, or nothing: a no and never asked read the same.
+#[cfg(target_os = "android")]
+pub(super) fn now() -> Permission {
+    if balaur_platform::microphone_allowed() {
+        Permission::Granted
+    } else {
+        Permission::Unasked
+    }
+}
+
 /// Windows and Linux ask nothing: a refused microphone fails its open.
 #[cfg(not(any(target_vendor = "apple", target_os = "android")))]
 pub(super) fn ask(reply: Sender<bool>) {
@@ -14,6 +32,64 @@ pub(super) fn ask(reply: Sender<bool>) {
 pub(super) fn ask(reply: Sender<bool>) {
     balaur_platform::ask_microphone(move |allowed| report(&reply, allowed));
 }
+
+/// `AVAudioApplication` keeps the answer since macOS 14. An older one says
+/// nothing.
+#[cfg(target_os = "macos")]
+pub(super) fn now() -> Permission {
+    use objc2::msg_send;
+    use objc2::rc::Retained;
+    use objc2::runtime::{AnyClass, AnyObject};
+
+    // `AVAudioApplicationRecordPermission`: four letters each.
+    const GRANTED: isize = 0x6772_6e74;
+    const DENIED: isize = 0x6465_6e79;
+
+    let Some(class) = apple::load(c"/System/Library/Frameworks/AVFAudio.framework/AVFAudio")
+        .and_then(|_| AnyClass::get(c"AVAudioApplication"))
+    else {
+        return Permission::Unasked;
+    };
+    // SAFETY: macOS 14's shared application object, and its `NSInteger`
+    // property of this name.
+    let answer: isize = unsafe {
+        let app: Retained<AnyObject> = msg_send![class, sharedInstance];
+        msg_send![&*app, recordPermission]
+    };
+    match answer {
+        GRANTED => Permission::Granted,
+        DENIED => Permission::Denied,
+        _ => Permission::Unasked,
+    }
+}
+
+/// Through the framework [`ask`] asks through: one that is not there may not
+/// record.
+#[cfg(target_os = "ios")]
+pub(super) fn now() -> Permission {
+    use std::ffi::{c_int, c_void};
+
+    let Some(told) = apple::load(MICROPHONE)
+        .and_then(|library| apple::symbol(library, c"balaur_microphone_permission"))
+    else {
+        return Permission::Denied;
+    };
+    // SAFETY: the symbol is `scripts/ios/microphone.m`'s, of this signature.
+    let answer = unsafe {
+        let told =
+            std::mem::transmute::<*mut c_void, unsafe extern "C" fn() -> c_int>(told.as_ptr());
+        told()
+    };
+    match answer {
+        1 => Permission::Granted,
+        -1 => Permission::Denied,
+        _ => Permission::Unasked,
+    }
+}
+
+#[cfg(target_os = "ios")]
+const MICROPHONE: &std::ffi::CStr =
+    c"@executable_path/Frameworks/BalaurMicrophone.framework/BalaurMicrophone";
 
 /// macOS 14 answers for the app through `AVAudioApplication`. An older one
 /// asks by itself as the microphone opens, and hears silence until then.
@@ -39,7 +115,7 @@ pub(super) fn ask(reply: Sender<bool>) {
 }
 
 /// iOS answers through `BalaurMicrophone.framework`, which only an app with
-/// `[voice]` carries: the App Store reads a game's own binary for the call
+/// `[microphone]` carries: the App Store reads a game's own binary for the call
 /// that asks, and refuses one that says no reason for it.
 #[cfg(target_os = "ios")]
 pub(super) fn ask(reply: Sender<bool>) {
@@ -54,13 +130,12 @@ pub(super) fn ask(reply: Sender<bool>) {
         report(&reply, allowed);
     }
 
-    let asks =
-        apple::load(c"@executable_path/Frameworks/BalaurMicrophone.framework/BalaurMicrophone")
-            .and_then(|library| apple::symbol(library, c"balaur_ask_microphone"));
+    let asks = apple::load(MICROPHONE)
+        .and_then(|library| apple::symbol(library, c"balaur_ask_microphone"));
     let Some(asks) = asks else {
         // Dropping `reply` is a no.
         tracing::error!(
-            "this app was exported without `[voice]`: it cannot ask for the microphone"
+            "this app was exported without `[microphone]`: it cannot ask for the microphone"
         );
         return;
     };

@@ -491,36 +491,39 @@ Refused or ignored: `open_if_needed` and `begin_open` do nothing while Awaiting.
 
 ### Microphone
 
-Where the one microphone is, between `voice::start` and the event that ends it.
+Where the one microphone is, between `microphone::start` and the event that ends it.
 
-Source: `crates/balaur_audio/src/voice/mod.rs`, `VoiceState.step`.
+Source: `crates/balaur_audio/src/microphone/mod.rs`, `MicrophoneState.step`.
 
 | State | What is true |
 |---|---|
-| Idle | No microphone is open. `voice::level` reads 0. |
+| Idle | No microphone is open. `microphone::level` reads 0. |
 | Asking | The person is being asked. Their answer wakes the loop. |
-| Opening | A worker opens the device. |
-| Recording | Samples arrive, and `voice::level` reads the loudest since the last frame. |
-| Closing | A worker closes the device and encodes the clip. |
+| Opening | The device opens, off the frame. |
+| Recording | Samples arrive, and `microphone::level` reads the loudest since the last frame. |
+| Closing | The device closes and the file ends, off the frame. |
 
 | From | Trigger | To | What it does |
 |---|---|---|---|
-| Idle | `start`, script `voice::start()` | Asking | Asks through `Capture::ask`, which answers at once when the person already did. |
-| Asking | Yes | Opening | Starts `Capture::open` on a worker. |
+| Idle | `start`, script `microphone::start()` | Asking | Asks through `Capture::ask`, which answers at once when the person already did. |
+| Asking | Yes | Opening | Starts `Capture::open`. |
 | Asking | No, or the question went away | Idle | Says `denied`. |
-| Asking | `stop` | Idle | Says `stopped` with no `bytes`. |
+| Asking | `stop` or `cancel` | Idle | Says `stopped` with no `bytes`. |
 | Opening | The device opened | Recording, or Closing when `stop` came first | Holds the open stream. |
 | Opening | It did not | Idle | Says `device_lost` with the reason, or `denied`. |
 | Recording | The first samples | same | Says `started`. |
-| Recording | `stop`, or the clip reached `max_seconds` | Closing | Keeps the clip. |
-| Recording | The device went, the game went to the background, or 5 seconds brought no samples | Closing | Drops the clip. |
-| Closing | The worker is done | Idle, or Asking when `start` came meanwhile | Says `stopped` with the clip, or `device_lost`. |
+| Recording | `chunk_seconds` more were recorded | same | Says `chunk` with that part of the file. |
+| Recording | `pause` or `resume` | same | Leaves out what is heard, or no longer does. |
+| Recording | `stop`, `max_seconds`, or `silence_seconds` of quiet after a sound | Closing | Ends the file. |
+| Recording | `cancel` | Closing | Drops the recording. |
+| Recording | The device went, the game went to the background, or 5 seconds brought no samples | Closing | Ends the file with what was heard. |
+| Closing | The file is whole | Idle, or Asking when `start` came meanwhile | Says `stopped` or `device_lost`, each with the recording. |
 
 Starts in Idle. Never ends.
 
-Refused or ignored: `start` errors without `[voice] microphone_usage`, and does nothing while the microphone is on its way or open. A run with no window, a page and a build without the `voice` feature say `device_lost`; a monkey run says `denied`. A replay opens nothing and says what the recording says.
+Refused or ignored: `start` errors without `[microphone] usage`, and does nothing while the microphone is on its way or open. A run with no window and a build without the `microphone` feature say `device_lost`; a monkey run says `denied`. A replay opens nothing and says what the recording says.
 
-Held by a pause or a `process` mode: `voice_system` runs every frame in `Stage::First`, so a pause does not close it.
+Held by a pause or a `process` mode: `microphone_system` runs every frame in `Stage::First`, so a pause does not close it.
 
 ### Listener
 

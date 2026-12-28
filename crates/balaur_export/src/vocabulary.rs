@@ -84,9 +84,9 @@ pub(crate) mod keys {
     pub(crate) const APPLICATION: &str = "application";
     pub(crate) const NAME: &str = "name";
     pub(crate) const VERSION: &str = "version";
-    /// The `[voice]` table.
-    pub(crate) const VOICE: &str = "voice";
-    pub(crate) const MICROPHONE_USAGE: &str = "microphone_usage";
+    /// The `[microphone]` table.
+    pub(crate) const MICROPHONE: &str = "microphone";
+    pub(crate) const USAGE: &str = "usage";
     /// The setting `--scene` writes.
     pub(crate) const MAIN_SCENE: &str = "application/main_scene";
 }

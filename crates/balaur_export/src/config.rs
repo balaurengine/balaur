@@ -223,12 +223,12 @@ pub(crate) fn application_name(manifest: &toml::Table) -> String {
         .to_string()
 }
 
-/// `[voice] microphone_usage`: why the game asks for the microphone, and so
+/// `[microphone] usage`: why the game asks for the microphone, and so
 /// whether it does. Empty, no build declares it.
 pub(crate) fn microphone_usage(manifest: &toml::Table) -> String {
     manifest
-        .get(keys::VOICE)
-        .and_then(|voice| voice.get(keys::MICROPHONE_USAGE))
+        .get(keys::MICROPHONE)
+        .and_then(|microphone| microphone.get(keys::USAGE))
         .and_then(toml::Value::as_str)
         .unwrap_or_default()
         .trim()

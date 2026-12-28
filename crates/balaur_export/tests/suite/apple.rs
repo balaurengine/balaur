@@ -612,8 +612,8 @@ fn a_device_export_from_a_template_without_its_toolchain_keys_is_refused() {
     );
 }
 
-/// `[voice]` as a game writes it.
-const VOICE: &str = "\n[voice]\nmicrophone_usage = \"To hear you say it.\"\n";
+/// `[microphone]` as a game writes it.
+const MICROPHONE: &str = "\n[microphone]\nusage = \"To hear you say it.\"\n";
 const MICROPHONE_KEY: &str =
     "<key>NSMicrophoneUsageDescription</key><string>To hear you say it.</string>";
 
@@ -629,8 +629,8 @@ fn claimed(app: &Path) -> String {
 // An ad-hoc build claims the microphone too: without it the hardened runtime
 // or the sandbox answers no for the person.
 #[test]
-fn a_mac_game_asks_for_the_microphone_only_with_a_voice_table() {
-    for (table, asks) in [("", false), (VOICE, true)] {
+fn a_mac_game_asks_for_the_microphone_only_with_its_table() {
+    for (table, asks) in [("", false), (MICROPHONE, true)] {
         let dir = project(table);
         let app = export_mac(dir.path(), None, None).unwrap();
         let plist = std::fs::read_to_string(app.join("Contents/Info.plist")).unwrap();
@@ -645,10 +645,10 @@ fn a_mac_game_asks_for_the_microphone_only_with_a_voice_table() {
 }
 
 // The App Store refuses a build that holds the call asking for the microphone
-// and says no reason for it, so a game without `[voice]` ships none of it.
+// and says no reason for it, so a game without `[microphone]` ships none of it.
 #[test]
-fn an_ios_game_carries_the_microphones_question_only_with_a_voice_table() {
-    for (table, asks) in [("", false), (VOICE, true)] {
+fn an_ios_game_carries_the_microphones_question_only_with_its_table() {
+    for (table, asks) in [("", false), (MICROPHONE, true)] {
         let dir = project(table);
         let template = dir
             .path()
@@ -669,11 +669,11 @@ fn an_ios_game_carries_the_microphones_question_only_with_a_voice_table() {
 }
 
 #[test]
-fn an_ios_template_with_no_microphone_framework_is_refused_a_voice() {
-    let dir = project(VOICE);
+fn an_ios_template_with_no_microphone_framework_is_refused_a_microphone() {
+    let dir = project(MICROPHONE);
     let why = format!("{:#}", export_ios(dir.path(), None).unwrap_err());
     assert!(
-        why.contains("[voice]") && why.contains("package_runtime.sh"),
+        why.contains("[microphone]") && why.contains("package_runtime.sh"),
         "{why}"
     );
 }
@@ -681,7 +681,7 @@ fn an_ios_template_with_no_microphone_framework_is_refused_a_voice() {
 #[test]
 fn a_projects_own_words_for_the_microphone_win() {
     let own = "[apple.plist]\nNSMicrophoneUsageDescription = \"Mine.\"\n";
-    let dir = project(&format!("{own}{VOICE}"));
+    let dir = project(&format!("{own}{MICROPHONE}"));
     let app = export_mac(dir.path(), None, None).unwrap();
     let plist = std::fs::read_to_string(app.join("Contents/Info.plist")).unwrap();
     assert_eq!(plist.matches("NSMicrophoneUsageDescription").count(), 1);

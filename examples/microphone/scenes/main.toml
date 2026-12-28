@@ -1,10 +1,10 @@
-# The microphone: Record opens it, the bar moves with the voice, and the clip
-# is saved in the player's data directory and played back.
+# The microphone: Record opens it, the bar moves with the sound, and the
+# recording is saved in the player's data directory and played back.
 
 [[nodes]]
 id = "n_screen"
 name = "Screen"
-bindings = { rows = [{ event = "emitted:voice", from = "*" }] }
+bindings = { rows = [{ event = "emitted:microphone", from = "*" }] }
 
 [nodes.script]
 source = "scripts/recorder.bs"

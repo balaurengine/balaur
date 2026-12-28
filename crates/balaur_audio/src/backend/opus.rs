@@ -1,5 +1,5 @@
 //! Ogg Opus files, which rodio's own decoders do not take: what the
-//! microphone's clips are written in.
+//! microphone records in.
 
 use std::io::Cursor;
 use std::num::NonZero;
@@ -125,10 +125,16 @@ impl Source for Opus {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "microphone"))]
 mod tests {
     use super::*;
-    use crate::voice::encode;
+    use crate::microphone::{Encoder, Options};
+
+    fn encode(samples: &[f32], rate: u32) -> Vec<u8> {
+        let mut encoder = Encoder::new(&Options::default(), rate).unwrap();
+        encoder.push(samples).unwrap();
+        encoder.finish().unwrap()
+    }
 
     fn tone(seconds: f64, rate: u32) -> Vec<f32> {
         let count = (seconds * f64::from(rate)) as u32;
@@ -151,7 +157,7 @@ mod tests {
     fn a_clip_plays_back_as_long_and_as_loud_as_it_was_said() {
         // A rate Opus takes, one it does not, and a headset's.
         for rate in [48_000, 44_100, 16_000] {
-            let clip: Arc<[u8]> = encode(tone(1.0, rate), rate).into();
+            let clip: Arc<[u8]> = encode(&tone(1.0, rate), rate).into();
             assert!(is_opus(&clip));
             let made = Opus::new(clip).unwrap();
             let told = made.total_duration().unwrap().as_secs_f64();
@@ -175,7 +181,7 @@ mod tests {
 
     #[test]
     fn a_file_cut_short_ends_rather_than_failing() {
-        let clip = encode(tone(1.0, RATE), RATE);
+        let clip = encode(&tone(1.0, RATE), RATE);
         let cut: Arc<[u8]> = clip[..clip.len() / 2].into();
         if let Ok(made) = Opus::new(cut) {
             assert!(made.count() <= RATE as usize);

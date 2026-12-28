@@ -5,7 +5,7 @@ import android.app.Activity;
 import android.content.pm.PackageManager;
 
 /**
- * The question for the microphone, asked as {@code voice.start} first runs.
+ * The question for the microphone, asked as {@code microphone.start} first runs.
  * {@code balaur_platform} calls {@link #request} from the game's thread and
  * registers {@link #answered}.
  */

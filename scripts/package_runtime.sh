@@ -78,7 +78,7 @@ ios | ios-sim)
   # them, and an export keeps them as they are here.
   if [ "$platform" = ios-sim ]; then sdk=iphonesimulator abi=-simulator; else sdk=iphoneos abi=; fi
   # The question for the microphone, apart from the runtime: an export keeps it
-  # only for a game with `[voice]`, and writes its Info.plist.
+  # only for a game with `[microphone]`, and writes its Info.plist.
   arch=${target%%-*}
   microphone=$app/Frameworks/BalaurMicrophone.framework
   mkdir -p "$microphone"

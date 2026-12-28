@@ -140,7 +140,7 @@ being built, marked `done`, never back in the shipped one.
 | **One way to hear every event** — `events::announce` reaches hooks, rows, listeners and awaits alike, for physics, animation, widgets, the tree, the app and the network. | 0.2 done | [PLAN-events.md](PLAN-events.md) |
 | **Event map** — `balaur events` and the editor's Event map dock show who sends and hears each event, flagging unheard, unsent and looping ones. | 0.2 done | [PLAN-events.md](PLAN-events.md) |
 | **Navigation** — a `navmesh` asset, paths over it, and `agent2d` and `agent3d` with avoidance, all on the fixed step and in the digest. | 0.5 | [PLAN-navigation.md](PLAN-navigation.md) |
-| **Microphone** — `voice::start` records a short clip of speech as Ogg Opus, with a live level, on desktop, iOS and Android. | 0.3 done | [PLAN-voice.md](PLAN-voice.md) |
+| **Microphone** — `microphone::start` records Ogg Opus or WAV, whole or in chunks, with a live level, pitch and samples, on desktop, web, iOS and Android. | 0.3 done | [PLAN-voice.md](PLAN-voice.md) |
 | **Voice in a match** — Opus over the match's link, a jitter buffer, push-to-talk, echo cancellation and positional voice, never entering the simulation or the digest. | 0.5 | [PLAN-voice.md](PLAN-voice.md) |
 | **Motion and haptics beyond one pad** — Switch Pro and Joy-Con gyro, sensor calibration, adaptive triggers, waveform haptics, device motion, and pads on iOS and Android. | 0.8 | [PLAN-input.md](PLAN-input.md) |
 | **Behaviour trees** — a tree asset ticked on the fixed step and in the digest, with the navigation agents and the script API as its leaves. | 1.0 | no plan |

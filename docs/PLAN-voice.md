@@ -8,11 +8,11 @@ snapshot restores it, and a `.blr` does not carry it.
 ## Steps
 
 1. **Capture, a meter and a clip: done.** `ARCHITECTURE.md`, *Audio*, says
-   how. The `voice` module records mono speech on desktop, iOS and Android and
-   hands it to the script as Ogg Opus. `balaur export` writes the permission
-   entries only for a game with `[voice] microphone_usage`.
+   how. The `microphone` module records on desktop, web, iOS and Android and hands
+   the script the file, its chunks or its samples. `balaur export` writes the
+   permission entries only for a game with `[microphone] usage`.
 2. **Loopback voice.** Mono at 48 kHz in 20 ms frames, Opus through the
-   `opus-pure` the clips use. Frames go as their own message kind on the
+   `opus-pure` the recordings use. Frames go as their own message kind on the
    match's link, never journaled. The receiver runs a jitter buffer and loss
    concealment into a rodio `Source` per speaker on the `voice` bus.
    `set_transmit` for push-to-talk, an energy gate, and `speaking(player)`.

@@ -285,7 +285,7 @@ pub(crate) struct AppleConfig {
     /// `[apple]` either.
     #[serde(skip)]
     pub(crate) title: String,
-    /// `[voice] microphone_usage`, empty for a game that never asks for the
+    /// `[microphone] usage`, empty for a game that never asks for the
     /// microphone. Not a key of `[apple]`: Android reads it too.
     #[serde(skip)]
     pub(crate) microphone_usage: String,

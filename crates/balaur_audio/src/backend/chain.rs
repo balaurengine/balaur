@@ -21,7 +21,7 @@ pub(crate) type Boxed = Box<dyn Source + Send>;
 /// # Errors
 /// When no decoder takes them.
 pub(crate) fn decoder(bytes: &Arc<[u8]>, gapless: bool, seekable: bool) -> Result<Boxed> {
-    #[cfg(all(feature = "voice", not(target_family = "wasm")))]
+    #[cfg(feature = "opus")]
     if super::opus::is_opus(bytes) {
         return Ok(Box::new(super::opus::Opus::new(bytes.clone())?));
     }

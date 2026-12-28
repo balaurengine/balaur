@@ -6,6 +6,7 @@
 
 mod api;
 mod buses;
+mod microphone;
 mod output;
 mod play_file;
 mod positional;
@@ -14,4 +15,3 @@ mod rest;
 mod sound_component;
 mod sound_settings;
 mod timeline;
-mod voice;

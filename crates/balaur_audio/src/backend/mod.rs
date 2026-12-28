@@ -17,7 +17,7 @@ use rodio::{DeviceSinkBuilder, MixerDeviceSink, Player};
 
 mod chain;
 mod live;
-#[cfg(all(feature = "voice", not(target_family = "wasm")))]
+#[cfg(feature = "opus")]
 mod opus;
 
 use chain::Boxed;

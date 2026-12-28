@@ -8,8 +8,8 @@ height = 540
 
 # What the system shows as it asks for the microphone, the first time Record is
 # pressed. It is also what puts the microphone in the exported app's permissions.
-[voice]
-microphone_usage = "Records what you say, to play it back to you."
+[microphone]
+usage = "Records what you say, to play it back to you."
 
 # What a phone export names the game by and numbers it as: each is required
 # to export for iOS or Android.

@@ -17,7 +17,7 @@ path = "src/main.rs"
 default = ["window", "headless", "webgl"]
 # Every default but the window: a tool that opens none, on a machine that may
 # have no display. Its runs are headless.
-headless = ["audio", "flac", "mp3", "mp4", "vorbis", "wav", "voice", "http", "websocket", "webtransport", "multiplayer", "browser", "apple", "google", "parallel", "physics2d", "physics3d", "import", "compile", "editor", "bs", "bs-jit", "env-filter"]
+headless = ["audio", "flac", "mp3", "mp4", "vorbis", "wav", "opus", "microphone", "http", "websocket", "webtransport", "multiplayer", "browser", "apple", "google", "parallel", "physics2d", "physics3d", "import", "compile", "editor", "bs", "bs-jit", "env-filter"]
 # WebGL2 beside WebGPU in a browser, for a page without WebGPU. 1.0 MB of a web
 # module; the web game template leaves it off, and a native build has no use for it.
 webgl = ["balaur/webgl"]
@@ -49,9 +49,11 @@ mp4 = ["balaur/mp4"]
 vorbis = ["balaur/vorbis"]
 # WAV files for `audio`. 0.03 MB of a web build.
 wav = ["balaur/wav"]
-# The microphone (`voice.*`) and Opus files for `audio`. Nothing of it is in a
-# web build, where `voice.*` answers that no microphone opened.
-voice = ["balaur/voice"]
+# Ogg Opus files for `audio`.
+opus = ["balaur/opus"]
+# The microphone (`microphone.*`), which records Opus and WAV. With `opus`,
+# 0.4 MB of a web build.
+microphone = ["balaur/microphone"]
 # Load extensions from a project's extensions/ directory.
 extensions = ["balaur/extensions"]
 # `balaur import`, `import.*` for the editor and SVGs read in place. The web
