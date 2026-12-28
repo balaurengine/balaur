@@ -3,7 +3,7 @@
 
 use balaur_core::interpolate;
 use balaur_core::scene::{self, GlobalTransform, Transform, spawn_node};
-use balaur_core::{App, AppConfig, facts};
+use balaur_core::{App, AppConfig, facts, settings};
 
 /// An app on a display faster than the tick, and one node under the root.
 fn app() -> (App, hecs::Entity) {
@@ -112,4 +112,16 @@ fn a_node_keeping_no_poses_is_drawn_where_the_frame_left_it() {
         (world.get::<&GlobalTransform>(node).unwrap().position.x - 7.0).abs() < 1e-5,
         "a node moved in update must not be dragged a step behind"
     );
+}
+
+#[test]
+fn a_project_can_draw_between_steps_always_or_never() {
+    let app = App::new(AppConfig::bare(".")).unwrap();
+    for (word, blends) in [("always", true), ("never", false)] {
+        settings::set(&app.engine, "time/interpolation", word.into());
+        for rate in [60.0, 144.0] {
+            facts::update_device(&app.engine, |f| f.refresh_rate = rate);
+            assert_eq!(interpolate::on(&app.engine), blends, "{word} at {rate} Hz");
+        }
+    }
 }

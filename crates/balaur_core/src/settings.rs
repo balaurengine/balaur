@@ -905,6 +905,8 @@ fn build_time_settings(eng: &Engine, parse: &impl Fn(&str, &str) -> std::rc::Rc<
             "settings.time",
             r#"
 tick_hz = { type = "int", default = 60, min = 1, max = 480, order = 1, applies = "restart", overridable = false, help = "How many fixed steps a second the simulation takes, the same on every platform: a recording replays and a match steps at one rate. Sixty is the rate the cross-platform digest job runs." }
+frame_time = { type = "enum", default = "refresh", options = ["refresh", "measured", "fixed"], order = 2, help = "How much time a frame hands the game. `refresh` is the whole display refreshes it was shown for, the remainder carried, so motion is even and keeps to the clock; a loop off the display's beat gets what was measured. `measured` is the clock's own reading, which wanders, and can run no step in one frame and two in the next. `fixed` is one step a frame however long it took: a slow device plays in slow motion, and a 120 Hz display at double speed unless `[window] max_fps` holds it to the tick." }
+interpolation = { type = "enum", default = "auto", options = ["auto", "always", "never"], order = 3, help = "Whether a body, or a node with a `fixed_update`, is drawn between its last two steps, which puts it one step behind. `auto` does where the display runs at another rate than the tick. `always` also evens a loop that misses the display's beat, with vsync off or a frame cap between rates. `never` draws the newest step." }
 "#,
         ),
     );

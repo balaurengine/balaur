@@ -44,6 +44,7 @@ pub mod hooks;
 pub mod ids;
 pub mod ignore;
 pub mod import;
+pub mod frame_time;
 pub mod interpolate;
 pub mod layers;
 mod locale_formats;

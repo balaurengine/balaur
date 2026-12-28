@@ -100,10 +100,20 @@ pub(crate) mod words {
         pub(crate) const ZH: &str = "zh";
     }
 
+    pub(crate) mod frame_times {
+        pub(crate) const FIXED: &str = "fixed";
+        pub(crate) const MEASURED: &str = "measured";
+    }
+
     pub(crate) mod graphics_apis {
         pub(crate) const AUTO: &str = "auto";
         pub(crate) const OPENGL: &str = "opengl";
         pub(crate) const VULKAN: &str = "vulkan";
+    }
+
+    pub(crate) mod interpolations {
+        pub(crate) const ALWAYS: &str = "always";
+        pub(crate) const NEVER: &str = "never";
     }
 
     /// The `packs` module, its replay source and the table under `[export]`.

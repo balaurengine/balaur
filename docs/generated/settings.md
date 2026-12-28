@@ -471,6 +471,8 @@ question as an old one is a second way to say it.
 <thead><tr><th>key</th><th>type</th><th>default</th><th>notes</th><th>what it does</th></tr></thead>
 <tbody>
 <tr><td><code>tick_hz</code></td><td>int</td><td><code>60</code></td><td>on restart</td><td>How many fixed steps a second the simulation takes, the same on every platform: a recording replays and a match steps at one rate. Sixty is the rate the cross-platform digest job runs.</td></tr>
+<tr><td><code>frame_time</code></td><td>enum</td><td><code>&quot;refresh&quot;</code></td><td></td><td>How much time a frame hands the game. <code>refresh</code> is the whole display refreshes it was shown for, the remainder carried, so motion is even and keeps to the clock; a loop off the display&#x27;s beat gets what was measured. <code>measured</code> is the clock&#x27;s own reading, which wanders, and can run no step in one frame and two in the next. <code>fixed</code> is one step a frame however long it took: a slow device plays in slow motion, and a 120 Hz display at double speed unless <code>[window] max_fps</code> holds it to the tick.</td></tr>
+<tr><td><code>interpolation</code></td><td>enum</td><td><code>&quot;auto&quot;</code></td><td></td><td>Whether a body, or a node with a <code>fixed_update</code>, is drawn between its last two steps, which puts it one step behind. <code>auto</code> does where the display runs at another rate than the tick. <code>always</code> also evens a loop that misses the display&#x27;s beat, with vsync off or a frame cap between rates. <code>never</code> draws the newest step.</td></tr>
 </tbody>
 </table>
 

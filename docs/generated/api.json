@@ -53323,6 +53323,38 @@
       }
     },
     {
+      "host": false,
+      "path": "time/frame_time",
+      "scope": "project",
+      "spec": {
+        "default": "refresh",
+        "help": "How much time a frame hands the game. `refresh` is the whole display refreshes it was shown for, the remainder carried, so motion is even and keeps to the clock; a loop off the display's beat gets what was measured. `measured` is the clock's own reading, which wanders, and can run no step in one frame and two in the next. `fixed` is one step a frame however long it took: a slow device plays in slow motion, and a 120 Hz display at double speed unless `[window] max_fps` holds it to the tick.",
+        "options": [
+          "refresh",
+          "measured",
+          "fixed"
+        ],
+        "order": 2,
+        "type": "enum"
+      }
+    },
+    {
+      "host": false,
+      "path": "time/interpolation",
+      "scope": "project",
+      "spec": {
+        "default": "auto",
+        "help": "Whether a body, or a node with a `fixed_update`, is drawn between its last two steps, which puts it one step behind. `auto` does where the display runs at another rate than the tick. `always` also evens a loop that misses the display's beat, with vsync off or a frame cap between rates. `never` draws the newest step.",
+        "options": [
+          "auto",
+          "always",
+          "never"
+        ],
+        "order": 3,
+        "type": "enum"
+      }
+    },
+    {
       "host": true,
       "path": "check/strict",
       "scope": "project",

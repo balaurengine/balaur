@@ -19,6 +19,7 @@ mod engine;
 mod engine_api;
 mod expectations;
 mod fixed_update;
+mod frame_time;
 mod frozen;
 mod ignore_patterns;
 mod interpolation;

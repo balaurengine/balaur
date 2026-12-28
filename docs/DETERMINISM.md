@@ -16,7 +16,7 @@ player rather than per object.
 | | `update(dt)` | `fixed_update(dt)` |
 | --- | --- | --- |
 | Runs | once per frame | 0–4 times per frame at 60 Hz, more at a faster tick |
-| `dt` | measured frame time | always `1/tick_hz`, `1/60` by default |
+| `dt` | frame time, in whole display refreshes by default (`[time] frame_time`) | always `1/tick_hz`, `1/60` by default |
 | Before physics | no | yes |
 | Reproducible | no | yes |
 

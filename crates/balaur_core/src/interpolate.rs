@@ -9,17 +9,14 @@
 //!
 //! The blend is one step behind real time, which is what buys the smoothness:
 //! there is no pose past `current` to draw. So a display at the tick's own rate
-//! draws the tick, and pays neither the latency nor the per-node lookup.
+//! draws the tick, and pays neither the latency nor the per-node lookup:
+//! [`crate::frame_time`] gives each of its frames one step.
 
 use hecs::Entity;
 
 use crate::engine::Engine;
+use crate::frame_time::{FramePacing, Interpolate};
 use crate::scene::Transform;
-
-/// How far apart the display and the tick have to be before a blend beats
-/// drawing the tick. A 59.94 Hz panel under a 60 Hz tick slips one step in
-/// seventeen seconds, which is not worth a tick of latency on every frame.
-const SAME_RATE_HZ: f32 = 1.0;
 
 /// The two poses a node is drawn between, both local to its parent.
 #[derive(Clone, Copy)]
@@ -54,13 +51,15 @@ impl Interpolation {
     }
 }
 
-/// Whether this frame draws between steps: the display's rate, as measured,
-/// differs from the tick's.
+/// Whether this frame draws between steps: as `[time] interpolation` says, or
+/// where the display's rate, as measured, differs from the tick's.
 #[must_use]
 pub fn on(eng: &Engine) -> bool {
-    #[allow(clippy::cast_precision_loss, reason = "a rate bounded at 1..=480")]
-    let tick = crate::app::tick_hz() as f32;
-    (crate::facts::device(eng).refresh_rate - tick).abs() >= SAME_RATE_HZ
+    match FramePacing::of(eng).interpolate {
+        Interpolate::Always => true,
+        Interpolate::Never => false,
+        Interpolate::Auto => !crate::frame_time::display_runs_at_the_tick(eng),
+    }
 }
 
 /// Keep this node's poses from now on: what a dynamic or kinematic body and a
