@@ -112,6 +112,9 @@ fn nested_code(bundle: &Path) -> Vec<PathBuf> {
     found
 }
 
+/// The identity `codesign` signs with when there is no certificate.
+pub(crate) const AD_HOC: &str = "-";
+
 fn sign_one(
     path: &Path,
     identity: Option<&str>,
@@ -119,7 +122,7 @@ fn sign_one(
     hardened: bool,
 ) -> Result<()> {
     let mut command = Command::new(CODESIGN);
-    command.args(["--force", "--sign", identity.unwrap_or("-")]);
+    command.args(["--force", "--sign", identity.unwrap_or(AD_HOC)]);
     // Notarization refuses anything without them, and both are free on a
     // build that is never submitted.
     if hardened && identity.is_some() {

@@ -48,6 +48,9 @@ pub(crate) mod words {
         pub(crate) const ASSETS: &str = "assets";
         /// A game's file name where nothing else names one.
         pub(crate) const GAME: &str = "game";
+        /// The iOS framework that asks for the microphone
+        /// (`scripts/ios/microphone.m`), which `balaur_audio` opens by name.
+        pub(crate) const MICROPHONE: &str = "BalaurMicrophone";
     }
 
     pub(crate) mod config {
@@ -81,6 +84,9 @@ pub(crate) mod keys {
     pub(crate) const APPLICATION: &str = "application";
     pub(crate) const NAME: &str = "name";
     pub(crate) const VERSION: &str = "version";
+    /// The `[microphone]` table.
+    pub(crate) const MICROPHONE: &str = "microphone";
+    pub(crate) const USAGE: &str = "usage";
     /// The setting `--scene` writes.
     pub(crate) const MAIN_SCENE: &str = "application/main_scene";
 }

@@ -1,0 +1,24 @@
+[application]
+name = "microphone"
+main_scene = "scenes/main.toml"
+
+[window]
+width = 960
+height = 540
+
+# What the system shows as it asks for the microphone, the first time Record is
+# pressed. It is also what puts the microphone in the exported app's permissions.
+[microphone]
+usage = "Records what you say, to play it back to you."
+
+# What a phone export names the game by and numbers it as: each is required
+# to export for iOS or Android.
+[apple]
+bundle_id = "org.balaurengine.microphone"
+version = "0.1.0"
+build_number = "1"
+
+[android]
+application_id = "org.balaurengine.microphone"
+version = "0.1.0"
+version_code = 1

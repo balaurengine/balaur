@@ -41,6 +41,7 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`json`](#json) | 9 | 0 |
 | [`log`](#log) | 7 | 0 |
 | [`math`](#math) | 24 | 3 |
+| [`microphone`](#microphone) | 12 | 11 |
 | [`multimesh2d`](#multimesh2d) | 0 | 0 |
 | [`multimesh3d`](#multimesh3d) | 0 | 0 |
 | [`multiplayer`](#multiplayer) | 14 | 18 |
@@ -742,6 +743,41 @@ Deterministic float maths backed by pure-Rust `libm`: the same inputs give the s
 | `INFINITY` | `inf` |
 | `PI` | `3.141592653589793` |
 | `TAU` | `6.283185307179586` |
+
+## `microphone`
+
+The microphone: `start` opens it and records until `stop`, a longest length or a silence, and `level`, `pitch_hz` and `samples` say what it hears meanwhile. A recording is Ogg Opus or WAV, whole at the end or in chunks as it grows, or nothing at all for a game that only listens. What happens is the `microphone` event, `events::listen(node, "microphone")`, whose `kind` is an `EVENT_*` constant: `started`, a `chunk` for each part, then `stopped`, `denied` or `device_lost`. The person is asked the first time `start` runs, with `[microphone] usage` as the reason. A session recorded for replay keeps what the script was told and never the sound.
+
+| Function | Signature | Effect |
+| --- | --- | --- |
+| `cancel` | `()` | external |
+| `devices` | `() -> [str]` | reads |
+| `level` | `() -> float` | reads |
+| `pause` | `()` | external |
+| `permission` | `() -> str` | reads |
+| `pitch_hz` | `() -> float?` | reads |
+| `resume` | `()` | external |
+| `sample_rate` | `() -> int` | reads |
+| `samples` | `(int) -> [float]` | reads |
+| `set_device` | `(str)` | external |
+| `start` | `(microphone::StartOptions?)` | external |
+| `stop` | `()` | external |
+
+**Constants** (11):
+
+| Name | Value |
+| --- | --- |
+| `EVENT_CHUNK` | `"chunk"` |
+| `EVENT_DENIED` | `"denied"` |
+| `EVENT_DEVICE_LOST` | `"device_lost"` |
+| `EVENT_STARTED` | `"started"` |
+| `EVENT_STOPPED` | `"stopped"` |
+| `FORMAT_NONE` | `"none"` |
+| `FORMAT_OPUS` | `"opus"` |
+| `FORMAT_WAV` | `"wav"` |
+| `PERMISSION_DENIED` | `"denied"` |
+| `PERMISSION_GRANTED` | `"granted"` |
+| `PERMISSION_UNASKED` | `"unasked"` |
 
 ## `multimesh2d`
 

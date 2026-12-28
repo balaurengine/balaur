@@ -1,0 +1,108 @@
+// Record, show how loud it is and which note it holds, then save the recording
+// and play it.
+
+// What the `microphone` event carries.
+const BYTES: str = "bytes";
+const KIND: str = "kind";
+const MESSAGE: str = "message";
+const SECONDS: str = "seconds";
+
+const LEVEL: str = "Sheet/Level";
+const PLAY: str = "Sheet/Buttons/Play";
+const RECORD: str = "Sheet/Buttons/Record";
+const SAYS: str = "Sheet/Says";
+
+// The note an orchestra tunes to, and where it sits among the twelve from C.
+const TUNING_HZ: float = 440.0;
+const TUNING_NOTE: int = 9;
+
+// How much of the bar's height is left after a second of quiet.
+const FALL: float = 0.05;
+
+pub class Recorder {
+    node: Node,
+    recording: bool,
+    clip: str,
+}
+
+impl Recorder {
+    pub fn init() {
+        self.clip = "{engine::user_data_directory()}/clip.ogg";
+        self.node.get_node(PLAY).widget.enabled = fs::exists(self.clip);
+    }
+
+    pub fn update(dt: float) {
+        // The ear hears loudness nearer the square root of the wave's height.
+        let loud = math::sqrt(microphone::level());
+        let bar = self.node.get_node(LEVEL);
+        bar.widget_range.value = math::max(loud, bar.widget_range.value * math::pow(FALL, dt));
+        let hz = microphone::pitch_hz();
+        if hz != nil {
+            self.say("Listening: {note(hz.unwrap())}.");
+        }
+    }
+
+    // The Record button: the first press opens the microphone, the next closes it.
+    pub fn record(button: any) {
+        if self.recording {
+            microphone::stop();
+        } else {
+            self.recording = true;
+            self.node.get_node(RECORD).widget.text = "Stop";
+            self.say("One moment...");
+            microphone::start();
+        }
+    }
+
+    // What the microphone did, by the `emitted:microphone` row on this node.
+    pub fn on_microphone(payload: any, source: any) {
+        if payload[KIND] == microphone::EVENT_STARTED {
+            self.say("Listening.");
+            return;
+        }
+        self.recording = false;
+        self.node.get_node(RECORD).widget.text = "Record";
+        self.node.get_node(LEVEL).widget_range.value = 0.0;
+        if payload[KIND] == microphone::EVENT_STOPPED {
+            self.keep(payload);
+        } else if payload[KIND] == microphone::EVENT_DENIED {
+            self.say("The microphone is off for this game: turn it on in the system's settings.");
+        } else {
+            self.say("No microphone: {payload[MESSAGE]}.");
+        }
+    }
+
+    // The Play button.
+    pub fn play(button: any) {
+        audio::play_file(self.clip);
+    }
+
+    fn keep(stopped: any) {
+        if stopped[BYTES] == nil {
+            self.say("Nothing was heard.");
+            return;
+        }
+        let bytes = stopped[BYTES].as_bytes();
+        fs::write_bytes(self.clip, bytes);
+        let play = self.node.get_node(PLAY);
+        if play.is_valid() {
+            play.widget.enabled = true;
+        }
+        let tenths = math::round(stopped[SECONDS].as_float() * 10.0);
+        self.say("{tenths / 10.0} seconds, {bytes.len()} bytes.");
+        audio::play_file(self.clip);
+    }
+
+    fn say(words: str) {
+        self.node.get_node(SAYS).widget.text = words;
+    }
+}
+
+// The name of the note nearest a pitch.
+fn note(hz: float) -> str {
+    let notes = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+    let count = notes.len();
+    let steps = math::log(hz / TUNING_HZ) / math::log(2.0) * (count as float);
+    let at = TUNING_NOTE + (math::round(steps) as int);
+    notes.get(((at % count) + count) % count).or("")
+}

@@ -889,9 +889,11 @@ fn native_scripts(
 }
 
 /// What a signed export uses: the flag when one was passed, else what the
-/// project declared, and `None` for an ad-hoc signature.
+/// project declared, and `None` for an ad-hoc signature, which `codesign`
+/// names `-`. It holds no Team ID, so under the hardened runtime macOS refuses
+/// the bundle's own libraries and kills the game.
 fn identity<'a>(flag: Option<&'a str>, declared: &'a str) -> Option<&'a str> {
-    flag.or_else(|| (!declared.is_empty()).then_some(declared))
+    Some(flag.unwrap_or(declared)).filter(|name| !name.is_empty() && *name != sign::AD_HOC)
 }
 
 /// Where a bundle goes when `-o` names nothing: what `[export]` declares, or

@@ -48,6 +48,9 @@ pub(crate) mod settings {
     pub(crate) const DITHER_BITS: &str = "audio/dither_bits";
     pub(crate) const PLAY_WHEN_SILENCED: &str = "audio/play_when_silenced";
     pub(crate) const SAMPLE_RATE_HZ: &str = "audio/sample_rate_hz";
+
+    /// `[microphone]`, which `balaur_export` reads too.
+    pub(crate) const MICROPHONE_USAGE: &str = "microphone/usage";
 }
 
 #[allow(dead_code, reason = "a word's only reader may sit behind a feature")]
@@ -55,10 +58,44 @@ pub(crate) mod words {
 
     pub(crate) mod general {
         pub(crate) const AUDIO: &str = "audio";
+        pub(crate) const MICROPHONE: &str = "microphone";
     }
 
     /// The names a recording files the crate's answers under.
     pub(crate) mod replay {
         pub(crate) const AUDIO_DEVICE: &str = "audio_device";
+        pub(crate) const MICROPHONE: &str = "microphone";
+    }
+
+    /// The `microphone` module: its event, what that carries, and what
+    /// `start` takes.
+    pub(crate) mod microphone {
+        pub(crate) const MICROPHONE: &str = "microphone";
+        pub(crate) const KIND: &str = "kind";
+        pub(crate) const STARTED: &str = "started";
+        pub(crate) const CHUNK: &str = "chunk";
+        pub(crate) const STOPPED: &str = "stopped";
+        pub(crate) const DENIED: &str = "denied";
+        pub(crate) const DEVICE_LOST: &str = "device_lost";
+        pub(crate) const BYTES: &str = "bytes";
+        pub(crate) const TYPE: &str = "type";
+        pub(crate) const SECONDS: &str = "seconds";
+        pub(crate) const MESSAGE: &str = "message";
+
+        pub(crate) const FORMAT: &str = "format";
+        pub(crate) const OPUS: &str = "opus";
+        pub(crate) const WAV: &str = "wav";
+        pub(crate) const NONE: &str = "none";
+        pub(crate) const MAX_SECONDS: &str = "max_seconds";
+        pub(crate) const CHUNK_SECONDS: &str = "chunk_seconds";
+        pub(crate) const SILENCE_SECONDS: &str = "silence_seconds";
+        pub(crate) const SILENCE_LEVEL: &str = "silence_level";
+        pub(crate) const CHANNELS: &str = "channels";
+        pub(crate) const SAMPLE_RATE_HZ: &str = "sample_rate_hz";
+        pub(crate) const BITS_PER_SECOND: &str = "bits_per_second";
+
+        /// `permission`'s answers, beside `DENIED`.
+        pub(crate) const GRANTED: &str = "granted";
+        pub(crate) const UNASKED: &str = "unasked";
     }
 }

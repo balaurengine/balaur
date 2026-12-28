@@ -4,6 +4,8 @@ use anyhow::{Result, bail};
 
 /// What a game that names none declares: without it no socket opens.
 pub(super) const INTERNET: &str = "INTERNET";
+/// What a game with `[microphone]` declares beside its own.
+pub(super) const RECORD_AUDIO: &str = "RECORD_AUDIO";
 /// What a bare permission name is short for.
 const PERMISSION_PREFIX: &str = "android.permission.";
 
@@ -90,5 +92,33 @@ mod tests {
             let err = config.manifest(TEMPLATE).unwrap_err().to_string();
             assert!(err.contains("not an Android permission"), "{wrong}: {err}");
         }
+    }
+
+    // Play takes RECORD_AUDIO as needing a microphone, which a TV has none of:
+    // the hardware is declared optional beside it.
+    #[test]
+    fn the_microphone_is_declared_only_for_a_game_that_asks_for_it() {
+        let quiet = named().manifest(TEMPLATE).unwrap();
+        assert!(!quiet.contains("RECORD_AUDIO"), "{quiet}");
+        assert!(!quiet.contains("hardware.microphone"), "{quiet}");
+        let manifest = "[microphone]\nusage = \"To hear you.\"\n";
+        let read = AndroidConfig::from_manifest(
+            &toml::from_str(manifest).unwrap(),
+            std::path::Path::new("."),
+        );
+        let config = AndroidConfig {
+            microphone: read.unwrap().microphone,
+            // Named by the project too, it is declared once.
+            permissions: vec!["RECORD_AUDIO".into()],
+            ..named()
+        };
+        let xml = config.manifest(TEMPLATE).unwrap();
+        assert_eq!(xml.matches("android.permission.RECORD_AUDIO").count(), 1);
+        assert!(
+            xml.contains(
+                r#"<uses-feature android:name="android.hardware.microphone" android:required="false" />"#
+            ),
+            "{xml}"
+        );
     }
 }

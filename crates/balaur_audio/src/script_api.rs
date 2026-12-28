@@ -156,12 +156,7 @@ fn install_mixing_api(m: &mut Module<Engine>) {
         let Ok(sound) = crate::cache::read(eng, path) else {
             return Ok(Value::Nil);
         };
-        let len = sound.bytes.len() as u64;
-        let opened = rodio::Decoder::builder()
-            .with_data(std::io::Cursor::new(sound.bytes))
-            .with_byte_len(len)
-            .build();
-        let Ok(decoder) = opened else {
+        let Ok(decoder) = crate::backend::decoder(&sound.bytes, true, false) else {
             return Ok(Value::Nil);
         };
         let channels = usize::from(decoder.channels().get());
@@ -199,12 +194,7 @@ fn install_file_info(m: &mut Module<Engine>) {
         let Ok(sound) = crate::cache::read(eng, path) else {
             return Ok(Value::Nil);
         };
-        let len = sound.bytes.len() as u64;
-        let opened = rodio::Decoder::builder()
-            .with_data(std::io::Cursor::new(sound.bytes))
-            .with_byte_len(len)
-            .build();
-        let Ok(decoder) = opened else {
+        let Ok(decoder) = crate::backend::decoder(&sound.bytes, true, false) else {
             return Ok(Value::Nil);
         };
         let seconds = decoder

@@ -223,6 +223,18 @@ pub(crate) fn application_name(manifest: &toml::Table) -> String {
         .to_string()
 }
 
+/// `[microphone] usage`: why the game asks for the microphone, and so
+/// whether it does. Empty, no build declares it.
+pub(crate) fn microphone_usage(manifest: &toml::Table) -> String {
+    manifest
+        .get(keys::MICROPHONE)
+        .and_then(|microphone| microphone.get(keys::USAGE))
+        .and_then(toml::Value::as_str)
+        .unwrap_or_default()
+        .trim()
+        .to_string()
+}
+
 /// `version` when a store's table names one, else `[application] version`.
 pub(crate) fn version_or_application(version: String, manifest: &toml::Table) -> String {
     if !version.is_empty() {

@@ -489,6 +489,42 @@ Starts in Untouched, or Awaiting on wasm. Ends in Open. Disabled lasts until a r
 
 Refused or ignored: `open_if_needed` and `begin_open` do nothing while Awaiting. Script `device_ready` asks the machine once a tick, and a replay answers it from the recording without opening the device.
 
+### Microphone
+
+Where the one microphone is, between `microphone::start` and the event that ends it.
+
+Source: `crates/balaur_audio/src/microphone/mod.rs`, `MicrophoneState.step`.
+
+| State | What is true |
+|---|---|
+| Idle | No microphone is open. `microphone::level` reads 0. |
+| Asking | The person is being asked. Their answer wakes the loop. |
+| Opening | The device opens, off the frame. |
+| Recording | Samples arrive, and `microphone::level` reads the loudest since the last frame. |
+| Closing | The device closes and the file ends, off the frame. |
+
+| From | Trigger | To | What it does |
+|---|---|---|---|
+| Idle | `start`, script `microphone::start()` | Asking | Asks through `Capture::ask`, which answers at once when the person already did. |
+| Asking | Yes | Opening | Starts `Capture::open`. |
+| Asking | No, or the question went away | Idle | Says `denied`. |
+| Asking | `stop` or `cancel` | Idle | Says `stopped` with no `bytes`. |
+| Opening | The device opened | Recording, or Closing when `stop` came first | Holds the open stream. |
+| Opening | It did not | Idle | Says `device_lost` with the reason, or `denied`. |
+| Recording | The first samples | same | Says `started`. |
+| Recording | `chunk_seconds` more were recorded | same | Says `chunk` with that part of the file. |
+| Recording | `pause` or `resume` | same | Leaves out what is heard, or no longer does. |
+| Recording | `stop`, `max_seconds`, or `silence_seconds` of quiet after a sound | Closing | Ends the file. |
+| Recording | `cancel` | Closing | Drops the recording. |
+| Recording | The device went, the game went to the background, or 5 seconds brought no samples | Closing | Ends the file with what was heard. |
+| Closing | The file is whole | Idle, or Asking when `start` came meanwhile | Says `stopped` or `device_lost`, each with the recording. |
+
+Starts in Idle. Never ends.
+
+Refused or ignored: `start` errors without `[microphone] usage`, and does nothing while the microphone is on its way or open. A run with no window and a build without the `microphone` feature say `device_lost`; a monkey run says `denied`. A replay opens nothing and says what the recording says.
+
+Held by a pause or a `process` mode: `microphone_system` runs every frame in `Stage::First`, so a pause does not close it.
+
 ### Listener
 
 A `listener` component says whether the mix may be heard from its node.

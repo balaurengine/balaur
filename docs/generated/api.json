@@ -1442,6 +1442,17 @@
       "math::INFINITY": null,
       "math::PI": 3.141592653589793,
       "math::TAU": 6.283185307179586,
+      "microphone::EVENT_CHUNK": "chunk",
+      "microphone::EVENT_DENIED": "denied",
+      "microphone::EVENT_DEVICE_LOST": "device_lost",
+      "microphone::EVENT_STARTED": "started",
+      "microphone::EVENT_STOPPED": "stopped",
+      "microphone::FORMAT_NONE": "none",
+      "microphone::FORMAT_OPUS": "opus",
+      "microphone::FORMAT_WAV": "wav",
+      "microphone::PERMISSION_DENIED": "denied",
+      "microphone::PERMISSION_GRANTED": "granted",
+      "microphone::PERMISSION_UNASKED": "unasked",
       "multiplayer::EVENT_CLOSED": "closed",
       "multiplayer::EVENT_CONNECTED": "connected",
       "multiplayer::EVENT_DESYNC": "desync",
@@ -5371,6 +5382,54 @@
       "math::to_radians": {
         "least": 1,
         "signature": "(float) -> float"
+      },
+      "microphone::cancel": {
+        "least": 0,
+        "signature": "()"
+      },
+      "microphone::devices": {
+        "least": 0,
+        "signature": "() -> [str]"
+      },
+      "microphone::level": {
+        "least": 0,
+        "signature": "() -> float"
+      },
+      "microphone::pause": {
+        "least": 0,
+        "signature": "()"
+      },
+      "microphone::permission": {
+        "least": 0,
+        "signature": "() -> str"
+      },
+      "microphone::pitch_hz": {
+        "least": 0,
+        "signature": "() -> float?"
+      },
+      "microphone::resume": {
+        "least": 0,
+        "signature": "()"
+      },
+      "microphone::sample_rate": {
+        "least": 0,
+        "signature": "() -> int"
+      },
+      "microphone::samples": {
+        "least": 1,
+        "signature": "(int) -> [float]"
+      },
+      "microphone::set_device": {
+        "least": 1,
+        "signature": "(str)"
+      },
+      "microphone::start": {
+        "least": 0,
+        "signature": "(microphone::StartOptions?)"
+      },
+      "microphone::stop": {
+        "least": 0,
+        "signature": "()"
       },
       "multiplayer::add_bot": {
         "least": 0,
@@ -11802,6 +11861,16 @@
       "log::Field": {
         "name": "str",
         "value": "str"
+      },
+      "microphone::StartOptions": {
+        "bits_per_second": "int?",
+        "channels": "int?",
+        "chunk_seconds": "float?",
+        "format": "str?",
+        "max_seconds": "float?",
+        "sample_rate_hz": "int?",
+        "silence_level": "float?",
+        "silence_seconds": "float?"
       },
       "multiplayer::HostOptions": {
         "address": "str?",
@@ -32242,6 +32311,118 @@
         "tanh": "(float) -> float",
         "to_degrees": "(float) -> float",
         "to_radians": "(float) -> float"
+      }
+    },
+    {
+      "acts_on": {},
+      "components": [],
+      "constants": [
+        {
+          "name": "EVENT_CHUNK",
+          "value": "\"chunk\""
+        },
+        {
+          "name": "EVENT_DENIED",
+          "value": "\"denied\""
+        },
+        {
+          "name": "EVENT_DEVICE_LOST",
+          "value": "\"device_lost\""
+        },
+        {
+          "name": "EVENT_STARTED",
+          "value": "\"started\""
+        },
+        {
+          "name": "EVENT_STOPPED",
+          "value": "\"stopped\""
+        },
+        {
+          "name": "FORMAT_NONE",
+          "value": "\"none\""
+        },
+        {
+          "name": "FORMAT_OPUS",
+          "value": "\"opus\""
+        },
+        {
+          "name": "FORMAT_WAV",
+          "value": "\"wav\""
+        },
+        {
+          "name": "PERMISSION_DENIED",
+          "value": "\"denied\""
+        },
+        {
+          "name": "PERMISSION_GRANTED",
+          "value": "\"granted\""
+        },
+        {
+          "name": "PERMISSION_UNASKED",
+          "value": "\"unasked\""
+        }
+      ],
+      "doc": "The microphone: `start` opens it and records until `stop`, a longest length or a silence, and `level`, `pitch_hz` and `samples` say what it hears meanwhile. A recording is Ogg Opus or WAV, whole at the end or in chunks as it grows, or nothing at all for a game that only listens. What happens is the `microphone` event, `events::listen(node, \"microphone\")`, whose `kind` is an `EVENT_*` constant: `started`, a `chunk` for each part, then `stopped`, `denied` or `device_lost`. The person is asked the first time `start` runs, with `[microphone] usage` as the reason. A session recorded for replay keeps what the script was told and never the sound.",
+      "docs": {
+        "cancel": "Close the microphone and forget the recording. `stopped` follows with no `bytes`.",
+        "devices": "Every microphone's name, as `set_device` takes it. Empty when the system lists none, and an iPhone's own is one name. A page lists them once the person said yes.",
+        "level": "The loudest the microphone heard since the last frame, 0 to 1, as the wave's height: speech close by is 0.1 to 0.5. 0 with none open.",
+        "pause": "Leave out what the microphone hears until `resume`. It stays open, and `level` reads 0.",
+        "permission": "Whether the game may record, as a `PERMISSION_*` constant, asking nobody. `unasked` also stands for a system that does not say: Android before a yes, and a page's first call.",
+        "pitch_hz": "The note being sung, hummed or played, 60 to 1600 hertz: 440 is the A above middle C. Nil for quiet, noise and a voice with no tone.",
+        "resume": "Go on with a recording `pause` held.",
+        "sample_rate": "How many of `samples` are a second: the microphone's own rate. 0 with none open.",
+        "samples": "The newest `count` samples heard, oldest first, -1 to 1, one channel, a second of them at most: what a waveform is drawn from. A replay reads zeros, so a rule goes by `level` or `pitch_hz`.",
+        "set_device": "The microphone the next `start` opens, by a name `devices` lists. Empty, or one that is not connected, is the system's own.",
+        "start": "Open the microphone and record. The first call asks the person; `started` comes once it hears. Every call ends in one `stopped`, `denied` or `device_lost`. Nothing happens while one is already open. An error without `[microphone] usage`.",
+        "stop": "Close the microphone. `stopped` follows with the recording: its `bytes`, their media `type` and its `seconds`. `bytes` is nil when it heard nothing, when nothing is kept, and when the chunks had it all."
+      },
+      "editor": [],
+      "effects": {
+        "cancel": "external",
+        "devices": "reads",
+        "level": "reads",
+        "pause": "external",
+        "permission": "reads",
+        "pitch_hz": "reads",
+        "resume": "external",
+        "sample_rate": "reads",
+        "samples": "reads",
+        "set_device": "external",
+        "start": "external",
+        "stop": "external"
+      },
+      "functions": [
+        "cancel",
+        "devices",
+        "level",
+        "pause",
+        "permission",
+        "pitch_hz",
+        "resume",
+        "sample_rate",
+        "samples",
+        "set_device",
+        "start",
+        "stop"
+      ],
+      "live_receivers": [],
+      "live_results": [],
+      "methods": {},
+      "name": "microphone",
+      "signatures": {
+        "cancel": "()",
+        "devices": "() -> [str]",
+        "level": "() -> float",
+        "pause": "()",
+        "permission": "() -> str",
+        "pitch_hz": "() -> float?",
+        "resume": "()",
+        "sample_rate": "() -> int",
+        "samples": "(int) -> [float]",
+        "set_device": "(str)",
+        "start": "(microphone::StartOptions?)",
+        "stop": "()"
       }
     },
     {
@@ -52744,6 +52925,11 @@
       "Something nobody asked for arrived: an invite, an iCloud change. A link that opened the game, a push and its token are `platform_event`."
     ],
     [
+      "microphone",
+      "what the microphone did",
+      "The microphone a `microphone::start` asked for answered. `kind` is `started` once it hears; `chunk` for each part of a recording asked for in parts; then one of `stopped`, with the recording; `denied`, when the person or the system said no; or `device_lost`, with a `message` and what was recorded until then. A recording is its `bytes` (nil when nothing was heard or kept, or when the chunks had it all), their media `type` and its `seconds`."
+    ],
+    [
       "browser_event",
       "the message, as the parent frame posted it",
       "The page's parent frame posted a message."
@@ -53842,6 +54028,17 @@
         "help": "Play on an iPhone or iPad whose silent mode is on, as a video does: for a game whose sound is its content, such as spoken words. Off, silent mode mutes the game. Other systems have no such switch.",
         "order": 6,
         "type": "bool"
+      }
+    },
+    {
+      "host": false,
+      "path": "microphone/usage",
+      "scope": "project",
+      "spec": {
+        "default": "",
+        "help": "Why the game wants the microphone, as the system's question shows it. A game that calls `microphone::start` needs one; it also puts the microphone in the exported app's permissions.",
+        "order": 1,
+        "type": "string"
       }
     },
     {

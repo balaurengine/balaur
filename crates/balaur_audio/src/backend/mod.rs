@@ -17,9 +17,11 @@ use rodio::{DeviceSinkBuilder, MixerDeviceSink, Player};
 
 mod chain;
 mod live;
+#[cfg(feature = "opus")]
+mod opus;
 
 use chain::Boxed;
-pub(crate) use chain::{From, length_of};
+pub(crate) use chain::{From, decoder, length_of};
 use live::Live;
 
 use crate::bus::{Limiter, MASTER, Route};
@@ -196,7 +198,7 @@ pub(crate) fn devices() -> Vec<String> {
 /// enumerator dangles: the next open crashes with an access violation.
 /// Holding an MTA reference for the life of the process keeps COM up.
 #[cfg(windows)]
-fn keep_com_alive() {
+pub(crate) fn keep_com_alive() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
         let mut cookie = std::ptr::null_mut();

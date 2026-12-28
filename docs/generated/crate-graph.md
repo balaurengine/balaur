@@ -78,6 +78,7 @@ graph TD
   balaur_asset --> balaur_core
   balaur_asset --> balaur_geometry
   balaur_audio --> balaur_core
+  balaur_audio --> balaur_platform
   balaur_audio --> balaur_plugin
   balaur_audio --> balaur_script
   balaur_bench --> balaur

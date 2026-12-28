@@ -6,7 +6,6 @@ import android.app.AlarmManager;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
-import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -71,9 +70,7 @@ public final class Notifications {
                 allowed(request, manager(game).areNotificationsEnabled());
                 return;
             }
-            try {
-                game.startActivity(new Intent(game, Permission.class).putExtra(REQUEST, request));
-            } catch (ActivityNotFoundException e) {
+            if (!Permission.ask(game, Manifest.permission.POST_NOTIFICATIONS, request)) {
                 answer(request, Device.failed("the template's manifest has no Permission activity").toString());
             }
         });

@@ -69,6 +69,7 @@ cat >"$app/Contents/Info.plist" <<PLIST
   <key>CFBundleVersion</key><string>${BALAUR_BUILD:-$version}</string>
   <key>LSMinimumSystemVersion</key><string>12.0</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSMicrophoneUsageDescription</key><string>The game you are playing listens to your microphone.</string>
 </dict>
 </plist>
 PLIST
@@ -124,16 +125,18 @@ if [ -n "$identity" ]; then
       printf '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n'
       printf '<plist version="1.0">\n<dict>\n'
       for key in "$@"; do
-        printf '  <key>com.apple.security.cs.%s</key>\n  <true/>\n' "$key"
+        printf '  <key>com.apple.security.%s</key>\n  <true/>\n' "$key"
       done
       printf '</dict>\n</plist>\n'
     } >"$file"
   }
   runtime_entitlements=$dist/.runtime.entitlements
   editor_entitlements=$dist/.editor.entitlements
-  entitled "$runtime_entitlements" allow-unsigned-executable-memory
+  entitled "$runtime_entitlements" cs.allow-unsigned-executable-memory
   # The editor also loads the extensions a user built, which carry no Team ID of ours.
-  entitled "$editor_entitlements" allow-unsigned-executable-memory disable-library-validation
+  # A game played in it may ask for the microphone.
+  entitled "$editor_entitlements" cs.allow-unsigned-executable-memory cs.disable-library-validation \
+    device.audio-input
   codesign --force --sign "$identity" --options runtime --timestamp \
     --entitlements "$runtime_entitlements" ${from[@]+"${from[@]}"} \
     "$app/Contents/Resources/runtimes/balaur-runtime-macos-universal"

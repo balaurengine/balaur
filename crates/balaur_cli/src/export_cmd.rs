@@ -43,10 +43,11 @@ pub(crate) struct ExportArgs {
     #[arg(long, value_enum)]
     pub(crate) bundle: Vec<BundleKind>,
     /// Sign with this identity, overriding the platform's table: a
-    /// certificate name on Apple platforms, a certificate file on
-    /// Windows, `debug` on Android for its public debug key (installs on
-    /// a device, ships nowhere). On macOS it implies `--bundle app`,
-    /// since a flat binary cannot be signed.
+    /// certificate name on Apple platforms (`-` for none, an ad-hoc
+    /// signature that runs on this Mac), a certificate file on Windows,
+    /// `debug` on Android for its public debug key (installs on a device,
+    /// ships nowhere). On macOS it implies `--bundle app`, since a flat
+    /// binary cannot be signed.
     #[arg(long)]
     pub(crate) sign: Option<String>,
     /// Submit the signed macOS bundle to Apple's notary service and

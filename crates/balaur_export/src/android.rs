@@ -135,6 +135,10 @@ pub(crate) struct AndroidConfig {
     /// `[application] name`, which `display_name` overrides.
     #[serde(skip)]
     pub(crate) title: String,
+    /// Whether `[microphone] usage` says the game asks for the
+    /// microphone. Android's own question shows no reason.
+    #[serde(skip)]
+    pub(crate) microphone: bool,
     /// `--sign debug`: the debug key asked for by name, never taken because
     /// no keystore was set.
     #[serde(skip)]
@@ -168,6 +172,7 @@ impl Default for AndroidConfig {
             features: Vec::new(),
             orientation: balaur::project::Orientation::Any,
             title: String::new(),
+            microphone: false,
             debug_key: false,
             project: PathBuf::new(),
         }
@@ -181,6 +186,7 @@ impl AndroidConfig {
         Ok(Self {
             orientation: crate::config::orientation_of(manifest),
             title: crate::config::application_name(manifest),
+            microphone: !crate::config::microphone_usage(manifest).is_empty(),
             project: project.to_path_buf(),
             ..crate::config::table_of(manifest, words::targets::ANDROID, project)?
         })
@@ -298,9 +304,12 @@ impl AndroidConfig {
         xml = set_attr(&xml, "android:label", &escape(label))?;
         xml = shims::name_files(&xml, id)?;
         xml = permissions::declare(&xml, &self.permissions)?;
+        if self.microphone {
+            xml = permissions::declare(&xml, &[permissions::RECORD_AUDIO.to_string()])?;
+        }
         xml = schemes::declare(&xml, &self.schemes)?;
         xml = app_links::declare(&xml, &self.app_links)?;
-        xml = features::declare(&xml, &self.features, self.orientation)?;
+        xml = features::declare(&xml, &self.features, self.orientation, self.microphone)?;
         Ok(match self.orientation {
             balaur::project::Orientation::Any => xml,
             held => set_or_add_attr(

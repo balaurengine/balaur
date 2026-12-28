@@ -12,12 +12,15 @@ const TOUCHSCREEN: &str = "android.hardware.touchscreen";
 const FAKETOUCH: &str = "android.hardware.faketouch";
 const PORTRAIT: &str = "android.hardware.screen.portrait";
 const LANDSCAPE: &str = "android.hardware.screen.landscape";
+/// What `RECORD_AUDIO` makes Play require, which a tablet or a TV may lack.
+const MICROPHONE: &str = "android.hardware.microphone";
 /// What a bare feature name is short for.
 const HARDWARE_PREFIX: &str = "android.hardware.";
 
 /// `xml` with a `uses-feature` before its `<application>` for each feature
 /// `required` names, and each the game could be taken to need and does not:
-/// touch, and a held orientation's screen. A feature the template already
+/// touch, a held orientation's screen, and the `microphone` of a game that
+/// asks for one. A feature the template already
 /// declares is left as it says.
 ///
 /// # Errors
@@ -26,6 +29,7 @@ pub(super) fn declare(
     xml: &str,
     required: &[String],
     orientation: balaur::project::Orientation,
+    microphone: bool,
 ) -> Result<String> {
     let mut features: Vec<(String, bool)> = Vec::new();
     for name in required {
@@ -52,6 +56,9 @@ pub(super) fn declare(
         balaur::project::Orientation::Any => {}
         balaur::project::Orientation::Portrait => optional(PORTRAIT),
         balaur::project::Orientation::Landscape => optional(LANDSCAPE),
+    }
+    if microphone {
+        optional(MICROPHONE);
     }
     let mut lines = String::new();
     for (name, required) in features {

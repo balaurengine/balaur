@@ -5,7 +5,7 @@
 # every template's: off Apple, or off Android, they answer `unsupported`, as
 # `browser` answers nil off the web, so a game's one script runs on every
 # template.
-GAME_FEATURES=audio,flac,mp3,mp4,vorbis,wav,http,websocket,webtransport,multiplayer,browser,apple,google,physics2d,physics3d,bs,bs-jit,env-filter
+GAME_FEATURES=audio,flac,mp3,mp4,vorbis,wav,opus,microphone,http,websocket,webtransport,multiplayer,browser,apple,google,physics2d,physics3d,bs,bs-jit,env-filter
 # The threaded web module needs `-Z build-std`, which only a nightly has. Named
 # by date: 2026-10-31's stopped compiling wesl 0.5.0 (a query cycle at async
 # drop), and an unnamed nightly takes every such day with it.

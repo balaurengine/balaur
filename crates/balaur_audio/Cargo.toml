@@ -9,15 +9,17 @@ authors.workspace = true
 [features]
 # One feature per container rodio decodes. All on: a project picks its own
 # formats, and dropping one only pays off in a build that ships none of it.
-default = ["flac", "mp3", "mp4", "vorbis", "wav", "dither"]
+default = ["flac", "mp3", "mp4", "vorbis", "wav", "opus", "dither", "microphone"]
 flac = ["rodio/flac"]
 mp3 = ["rodio/mp3"]
 mp4 = ["rodio/mp4"]
 vorbis = ["rodio/vorbis"]
 wav = ["rodio/wav"]
-# Microphone capture. Off, because nothing in the engine records, and rodio's
-# default turns it on: it links cpal's input path and rtrb for nothing.
-recording = ["rodio/recording"]
+# Opus in Rust alone, so no target needs cmake and libopus. rodio decodes none.
+opus = ["dep:opus-pure"]
+# The microphone (`microphone.*`), which writes Opus. cpal, which rodio plays
+# through, opens it, so `rodio/recording` stays off; a page opens its own.
+microphone = ["opus", "dep:balaur_platform", "dep:block2", "dep:objc2", "dep:wasm-bindgen"]
 # `[audio] dither_bits`, rodio's dither on the mix. It links rand and
 # rand_distr; a build without it reads the setting and leaves the mix alone.
 dither = ["rodio/dither"]
@@ -33,6 +35,7 @@ serde_json.workspace = true
 toml.workspace = true
 tracing.workspace = true
 libm.workspace = true
+opus-pure = { version = "0.2.7", optional = true }
 # `experimental` lists output devices and opens automatic gain control's knobs
 # to a live change.
 rodio = { version = "0.23", default-features = false, features = ["playback", "experimental"] }
@@ -49,10 +52,21 @@ rodio = { version = "0.23", default-features = false, features = ["playback", "e
 # The dither's noise is seeded from the system: in a browser that is
 # `crypto.getRandomValues`, which getrandom reaches only with this feature.
 getrandom = { version = "0.4.4", features = ["wasm_js"] }
+# A page's microphone, through a few lines of script.
+wasm-bindgen = { version = "0.2.130", optional = true }
 
 # For the COM keep-alive in the backend; see `keep_com_alive` in lib.rs.
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.101", features = ["Win32_System_Com"] }
+
+# The question Android asks for the microphone, a Java shim's.
+[target.'cfg(target_os = "android")'.dependencies]
+balaur_platform = { workspace = true, optional = true }
+
+# The question macOS asks for it, and the session iOS records in.
+[target.'cfg(target_vendor = "apple")'.dependencies]
+block2 = { version = "0.6.2", optional = true }
+objc2 = { version = "0.6.5", optional = true }
 
 # The audio session `[audio] play_when_silenced` sets; cpal links it already.
 [target.'cfg(target_os = "ios")'.dependencies]

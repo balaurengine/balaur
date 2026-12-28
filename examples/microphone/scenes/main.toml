@@ -1,0 +1,81 @@
+# The microphone: Record opens it, the bar moves with the sound, and the
+# recording is saved in the player's data directory and played back.
+
+[[nodes]]
+id = "n_screen"
+name = "Screen"
+bindings = { rows = [{ event = "emitted:microphone", from = "*" }] }
+
+[nodes.script]
+source = "scripts/recorder.bs"
+
+[[nodes]]
+id = "n_sheet"
+name = "Sheet"
+parent = "n_screen"
+
+[nodes.widget]
+kind = "column"
+anchor = "center"
+width = 340
+
+[nodes.widget_layout]
+gap = [16, 16]
+
+[[nodes]]
+id = "n_says"
+name = "Says"
+parent = "n_sheet"
+
+[nodes.widget]
+kind = "label"
+text = "Press Record and speak."
+
+[nodes.widget_text]
+wrap = true
+
+[[nodes]]
+id = "n_level"
+name = "Level"
+parent = "n_sheet"
+
+[nodes.widget]
+kind = "progress_bar"
+height = 24
+
+[[nodes]]
+id = "n_buttons"
+name = "Buttons"
+parent = "n_sheet"
+
+[nodes.widget]
+kind = "row"
+height = 44
+
+[nodes.widget_layout]
+gap = [12, 12]
+
+[[nodes]]
+id = "n_record"
+name = "Record"
+parent = "n_buttons"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../..", value = "record" }] }
+
+[nodes.widget]
+kind = "button"
+text = "Record"
+width = 164
+height = 44
+
+[[nodes]]
+id = "n_play"
+name = "Play"
+parent = "n_buttons"
+bindings = { rows = [{ event = "pointer_click", action = "call", target = "../../..", value = "play" }] }
+
+[nodes.widget]
+kind = "button"
+text = "Play"
+width = 164
+height = 44
+enabled = false

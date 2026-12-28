@@ -30,6 +30,7 @@ pub mod bus;
 pub mod cache;
 mod component;
 pub mod device;
+pub mod microphone;
 pub mod output;
 pub mod playback;
 mod script_api;
@@ -1186,6 +1187,6 @@ impl balaur_plugin::Plugin for AudioPlugin {
 
         let mut m = reg.script_module(words::general::AUDIO)?;
         script_api::install_audio_api(&mut m);
-        Ok(())
+        microphone::declare(reg)
     }
 }
