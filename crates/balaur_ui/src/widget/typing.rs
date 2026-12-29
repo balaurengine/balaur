@@ -579,7 +579,7 @@ impl Typing<'_> {
                 across(lead, icon.size().x),
                 rect.center().y - icon.size().y / 2.0,
             );
-            brush.galley(at, std::sync::Arc::clone(icon), *tint);
+            brush.galley_inked(at, std::sync::Arc::clone(icon), *tint);
             lead += icon.size().x + AFFIX_GAP;
         }
         if let Some(prefix) = &self.prefix {
