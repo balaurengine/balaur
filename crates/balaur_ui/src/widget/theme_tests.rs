@@ -1,4 +1,5 @@
 use super::{Pointer, WidgetState, parse, parse_color};
+use crate::widget::arrange::{Pad, style_padding};
 
 const CARDS: &str = "type = \"widget_theme\"\n\n[colors]\nprimary = \"#994f7d\"\n\n[roles.card]\nfill = \"#ffffff\"\ngradient = { stops = [\"#000000\", \"#ffffff\"], angle = 0 }\nshadows = [{ y = 2, blur = 8, color = \"#00000040\" }]\n\n[roles.card.hover]\ngradient = { stops = [\"#ff0000\", \"#0000ff\"], angle = 90 }\n\n[roles.half]\ngradient = { stops = [\"#ffffff\"] }\n\n[roles.glow]\ngradient = { kind = \"radial\", stops = [\"primary\", \"#00ff00\", \"#000000\"], at = [0, 0.25, 1], center = [0.5, 0.25], radius = 0.75 }\n";
 
@@ -447,12 +448,8 @@ fn a_role_s_own_padding_wins_over_the_kind_s_padding_x() {
         padding_x = 12
     ";
     let theme = parse(&toml::from_str::<toml::Value>(text).unwrap());
-    let sides = |role: &str| {
-        let style = theme.resolved("button", role);
-        let pad = crate::widget::arrange::style_padding(&style, egui::Vec2::ZERO);
-        [pad.left, pad.top, pad.right, pad.bottom]
-    };
-    assert_eq!(sides("corner"), [8.0, 4.0, 28.0, 2.0]);
-    assert_eq!(sides("tight"), [0.0; 4]);
-    assert_eq!(sides("wide"), [12.0, 4.0, 12.0, 2.0]);
+    let pad = |role: &str| style_padding(&theme.resolved("button", role), egui::Vec2::ZERO);
+    assert_eq!(pad("corner"), Pad::of([8.0, 4.0, 28.0, 2.0]));
+    assert_eq!(pad("tight"), Pad::default());
+    assert_eq!(pad("wide"), Pad::of([12.0, 4.0, 12.0, 2.0]));
 }

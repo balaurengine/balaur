@@ -320,7 +320,7 @@ pub(crate) fn style_padding(style: &crate::widget::theme::Style, fallback: egui:
 }
 
 /// The space inside a container's edge, per side.
-#[derive(Clone, Copy, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct Pad {
     pub(crate) left: f32,
     pub(crate) top: f32,
