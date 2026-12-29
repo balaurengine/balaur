@@ -828,14 +828,15 @@ fn lit_and_layered(node: &mut SceneNode3d, renderable: &Renderable3d) {
 
 /// What a node draws with beyond its geometry: the material's `[surface]`,
 /// the renderable's overlay and a shader-less material's values, each pushed
-/// only when it moved.
+/// only when it moved. Answers whether the overlay was, which may have made
+/// the node a new companion.
 fn dress(
     app: &App,
     slot: &mut Slot,
     renderable: &Renderable3d,
     debug: &crate::debug_draw::DebugDraw,
     reference: &str,
-) {
+) -> bool {
     let mut surface = crate::material::surface_of(&app.engine, reference);
     // A solver's surface can be an open sheet, and a cloth has no inside
     // to cull away; without a material of its own it draws both sides.
@@ -847,7 +848,8 @@ fn dress(
         slot.surface = Some(surface);
     }
     let builtin = crate::material::builtin_of(&app.engine, reference);
-    if slot.overlay != Some((renderable.overlay, *debug)) {
+    let redressed = slot.overlay != Some((renderable.overlay, *debug));
+    if redressed {
         crate::overlay::apply_3d(&mut slot.node, renderable.overlay, debug);
         // A skinned mesh is posed in Balaur's vertex stage, and a companion
         // sharing its rest geometry would draw the lines where it stood.
@@ -870,6 +872,7 @@ fn dress(
         );
         slot.builtin = builtin;
     }
+    redressed
 }
 
 /// Hand a node to the group that now draws it. A slot from before it joined

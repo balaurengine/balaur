@@ -372,8 +372,7 @@ pub(crate) struct Batches {
     /// Each drawing node's run key at the last cut, and the run it is in.
     keys: HashMap<Entity, Option<crate::batch_2d::BatchKey>>,
     member_of: HashMap<Entity, usize>,
-    /// The nodes drawn again every frame: a rig, a deform, copies, or a build
-    /// that failed and is tried again.
+    /// The nodes drawn again every frame: a rig, a deform, or a failed build.
     live: std::collections::HashSet<Entity>,
     /// Whether the scene's 2D order has to be laid out again, and what was
     /// around it when it last was.
@@ -793,11 +792,6 @@ pub(crate) fn sync_2d(
     let relinked = materials.refresh(app);
     let channel_changed = materials.channel_changed(&channel);
     materials.answer_probe(app);
-    let frame = Frame2d {
-        app,
-        channel: &channel,
-        rebuild: (channel_changed, relinked, reloaded),
-    };
     let shape = balaur_core::scene::shape_revision();
     let everything = dirty.all
         || crate::drop_shadow::shadow_roots(&world) != batches.shadowed
@@ -809,6 +803,12 @@ pub(crate) fn sync_2d(
             .nodes
             .iter()
             .any(|&entity| recut(app, &world, entity, batches));
+    let frame = Frame2d {
+        app,
+        channel: &channel,
+        rebuild: (channel_changed, relinked, reloaded),
+        named: (!everything).then_some(&dirty.nodes),
+    };
     let rescaled = rescaled(app, &world, batches);
     if !everything {
         let mut visit: Vec<Entity> = dirty
@@ -918,12 +918,13 @@ struct Frame2d<'a> {
     channel: &'a str,
     /// The channel view changed, a material relinked, an asset reloaded.
     rebuild: (bool, bool, bool),
+    /// The nodes something changed on; `None` is every one.
+    named: Option<&'a HashSet<Entity>>,
 }
 
 /// One renderable onto its slot, built when it has none or must be built
 /// again; answers whether it was. Noted `live` when what it draws moves
-/// without a write: a rig, a deform, copies, or a build that failed and is
-/// tried again.
+/// without a write: a rig, a deform, or a build that failed and is tried again.
 fn sync_one_2d(
     frame: &Frame2d<'_>,
     scene: &mut SceneNode2d,
@@ -1001,16 +1002,18 @@ fn sync_one_2d(
         &renderable.material
     };
     let surface = crate::material::flat_surface_of(&app.engine, reference);
-    if slot.overlay != Some((surface, debug)) {
+    let redressed = slot.overlay != Some((surface, debug));
+    if redressed {
         crate::overlay::apply_2d(&mut slot.node, &surface, &debug);
         let mesh = overlay_mesh(app, &slot.node, renderable, appearance.material);
         crate::overlay::companion_2d(&mut slot.node, &mut slot.companion, &debug, mesh);
         slot.overlay = Some((surface, debug));
     }
     let (angle, _, _) = global.rotation.to_euler(glamx::EulerRot::ZYX);
+    let changed = rebuild || redressed || frame.named.is_none_or(|named| named.contains(&entity));
     let visible = appearance.visible
         && draws(renderable, appearance.material)
-        && draw_multimesh(app, world, entity, slot, renderable, global);
+        && draw_multimesh(app, world, entity, slot, (renderable, global), changed);
     let held = if renderable.on_screen {
         crate::on_screen_scale(&app.engine)
     } else {
@@ -1026,10 +1029,7 @@ fn sync_one_2d(
         )
         .set_color(color)
         .set_visible(visible);
-    let moving = slot.skin.is_some()
-        || slot.deform.is_some()
-        || world.get::<&crate::MultiMesh>(entity).is_ok();
-    if moving {
+    if slot.skin.is_some() || slot.deform.is_some() {
         live.insert(entity);
     } else {
         live.remove(&entity);

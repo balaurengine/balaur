@@ -349,6 +349,12 @@ web)
   if [ "${WEB_STD:-$web_std}" = size ]; then
     size_std=(-Z build-std-features=optimize_for_size)
   fi
+  # Physics solves four lanes at once with it, as native targets do unasked.
+  # WEB_SIMD=off builds for a browser older than Chrome 91 or Safari 16.4.
+  simd=()
+  if [ "${WEB_SIMD:-on}" != off ]; then
+    simd=(-Ctarget-feature=+simd128)
+  fi
   # wasm-bindgen's target: kiss3d declares its web dependencies under
   # [target.wasm32-unknown-unknown] and wgpu reaches WebGPU only through web-sys.
   if [ -n "$threads" ]; then
@@ -369,7 +375,7 @@ web)
     for sym in __wasm_init_tls __tls_size __tls_align __tls_base; do
       flags="$flags -C link-arg=--export=$sym"
     done
-    RUSTFLAGS="${RUSTFLAGS:-} $flags $(remap_flags)" \
+    RUSTFLAGS="${RUSTFLAGS:-} $flags ${simd[*]-} $(remap_flags)" \
       cargo "+$toolchain" build --profile "$profile" --target "$target" -p balaur_cli \
       --no-default-features --features "$features" \
       -Z build-std=std,panic_abort ${size_std[@]+"${size_std[@]}"}
@@ -378,11 +384,11 @@ web)
     # compiler; std's sources are a component of it.
     rustup component add rust-src
     RUSTC_BOOTSTRAP=1 cargo build --profile "$profile" --target "$target" -p balaur_cli \
-      --no-default-features --features "$features" --config "$(short_paths)" \
+      --no-default-features --features "$features" --config "$(short_paths ${simd[@]+"${simd[@]}"})" \
       -Z build-std=std,panic_abort "${size_std[@]}"
   else
     cargo build --profile "$profile" --target "$target" -p balaur_cli \
-      --no-default-features --features "$features" --config "$(short_paths)"
+      --no-default-features --features "$features" --config "$(short_paths ${simd[@]+"${simd[@]}"})"
   fi
 
   wasm="${CARGO_TARGET_DIR:-target}/$target/$profile/balaur.wasm"
@@ -404,7 +410,8 @@ web)
   # wasm-opt rejects input using one it was not told about.
   step "wasm-opt"
   enable=(--enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext
-    --enable-mutable-globals --enable-reference-types ${threads:+--enable-threads})
+    --enable-mutable-globals --enable-reference-types ${threads:+--enable-threads}
+    ${simd[@]+--enable-simd})
   named="$dist/$name.named.wasm"
   # std's DWARF goes in a run of its own: present while wasm-opt plans, it
   # leaves the module 5% larger.

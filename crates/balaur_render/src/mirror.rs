@@ -22,11 +22,16 @@ use balaur_core::hecs::Entity;
 #[derive(Default)]
 pub(crate) struct Unseen(Vec<Entity>);
 
-/// `node`'s renderable was rewritten past the registry, by a system rather
-/// than a component's write: the mirror draws it again.
-pub(crate) fn look_again(eng: &Engine, node: Entity) {
+/// `node`'s renderable or its [`MultiMesh`](crate::MultiMesh) was rewritten
+/// past the registry, by code rather than a component's write: the mirror
+/// draws it again.
+pub fn look_again(eng: &Engine, node: Entity) {
     if let Some(unseen) = eng.try_resource::<Unseen>() {
-        unseen.borrow_mut().0.push(node);
+        let nodes = &mut unseen.borrow_mut().0;
+        // A script placing a node's instances one by one names it each time.
+        if nodes.last() != Some(&node) {
+            nodes.push(node);
+        }
     }
 }
 

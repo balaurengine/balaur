@@ -37,17 +37,18 @@ pub(super) fn sync(
     if relinked || channel_changed || reloaded {
         batches.reconsider();
     }
-    let frame = Frame3d {
-        app,
-        channel: &channel,
-        rebuild: (channel_changed, relinked, reloaded),
-        eye,
-    };
     let everything = dirty.all
         || relinked
         || channel_changed
         || reloaded
         || batches.keys_moved(&world, &dirty.nodes);
+    let frame = Frame3d {
+        app,
+        channel: &channel,
+        rebuild: (channel_changed, relinked, reloaded),
+        named: (!everything).then_some(&dirty.nodes),
+        eye,
+    };
     if !everything {
         // order: sorted on the next line.
         let mut visit: Vec<Entity> = dirty.nodes.iter().chain(live.iter()).copied().collect();
@@ -105,13 +106,16 @@ struct Frame3d<'a> {
     channel: &'a str,
     /// The channel view changed, a material relinked, an asset reloaded.
     rebuild: (bool, bool, bool),
+    /// The nodes something changed on, `None` when that is every one: a node
+    /// visited and not among them is a `live` one.
+    named: Option<&'a HashSet<Entity>>,
     eye: Vec3,
 }
 
 /// One renderable onto its slot, built when it has none or must be built
 /// again; noted `live` when what it draws moves without a write: a rig, a
-/// solver, levels of detail, copies, particles, morphs, or a build that failed
-/// and is tried again.
+/// solver, levels of detail, particles, morphs, or a build that failed and is
+/// tried again.
 fn sync_one(
     frame: &Frame3d<'_>,
     scene: &mut SceneNode3d,
@@ -206,15 +210,16 @@ fn sync_one(
         .set_visible(visible);
     lit_and_layered(&mut slot.node, renderable);
     let debug = crate::debug_draw::DebugDraw::of(world, entity);
-    dress(app, slot, renderable, &debug, reference);
+    let redressed = dress(app, slot, renderable, &debug, reference);
     crate::overlay::follow_3d(slot.companion.as_mut(), color, scale);
-    instances::draw(app, world, entity, slot, (global, frame.eye, visible));
+    let changed = rebuild || redressed || frame.named.is_none_or(|named| named.contains(&entity));
+    let place = (global, frame.eye, visible);
+    instances::draw(app, world, entity, slot, place, changed);
     let moving = slot.skin.is_some()
         || slot.solved.is_some()
         || slot.lods.is_some()
         || slot.particles.is_some()
         || world.get::<&crate::MorphWeights>(entity).is_ok()
-        || world.get::<&crate::MultiMesh>(entity).is_ok()
         || world.get::<&crate::particles_3d::Emitter3d>(entity).is_ok()
         || world
             .get::<&balaur_geometry::mesh::SolvedMesh>(entity)

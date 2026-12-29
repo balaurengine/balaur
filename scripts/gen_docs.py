@@ -189,6 +189,8 @@ def gen_features(crates):
         "`WEB_THREADS=1` builds the second runtime, which adds `parallel` to that\n"
         "set: rapier's solver threads on rayon, which needs the shared memory and\n"
         "atomics only that build has.\n\n"
+        "Every web module is built with WebAssembly SIMD, which Chrome 91, Firefox 89\n"
+        "and Safari 16.4 added. `WEB_SIMD=off` builds one for a browser older than that.\n\n"
         "| Feature | Default | Web runtime | What it is | Adds to a web build |\n"
         "| --- | --- | --- | --- | --- |\n"
     )

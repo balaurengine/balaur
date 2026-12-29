@@ -16,6 +16,9 @@ Override the set with `WEB_FEATURES=... scripts/package_runtime.sh web`.
 set: rapier's solver threads on rayon, which needs the shared memory and
 atomics only that build has.
 
+Every web module is built with WebAssembly SIMD, which Chrome 91, Firefox 89
+and Safari 16.4 added. `WEB_SIMD=off` builds one for a browser older than that.
+
 | Feature | Default | Web runtime | What it is | Adds to a web build |
 | --- | --- | --- | --- | --- |
 | `apple` | off | on | `apple.*` for scripts, and Game Center and iCloud under `platform.*`. Off, a build drops GameKit and the objc2 bindings to it. `platform.*` is always there; with no store behind it every call answers `unsupported`. | nothing |

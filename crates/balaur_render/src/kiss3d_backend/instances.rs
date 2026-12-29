@@ -9,18 +9,21 @@ use balaur_core::scene::GlobalTransform;
 
 use super::Slot;
 
+/// `changed` says whether the node was named, built or dressed again since the
+/// last frame: a multimesh keeps the copies it was handed until it is.
 pub(super) fn draw(
     app: &App,
     world: &World,
     entity: Entity,
     slot: &mut Slot,
     (global, eye, visible): (&GlobalTransform, glamx::Vec3, bool),
+    changed: bool,
 ) {
     // How far the mesh is blended towards each of its shapes, this tick.
     if let Ok(morphs) = world.get::<&crate::MorphWeights>(entity) {
         slot.node.set_morph_weights(&morphs.weights);
     }
-    if let Ok(multimesh) = world.get::<&crate::MultiMesh>(entity) {
+    if changed && let Ok(multimesh) = world.get::<&crate::MultiMesh>(entity) {
         crate::instancing::draw_multimesh_3d(&mut slot.node, &multimesh, global);
         // The companion sits at the node's origin, so the same copies in its
         // own space land where the node's do.

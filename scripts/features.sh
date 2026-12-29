@@ -70,11 +70,12 @@ strip_template() {
   fi
 }
 
-# remap_flags as a `--config` value: joined to the flags `.cargo/config.toml`
-# gives a target, which RUSTFLAGS would replace.
+# short_paths [flag...]: remap_flags and any flags named as a `--config` value,
+# joined to the flags `.cargo/config.toml` gives a target, which RUSTFLAGS
+# would replace.
 short_paths() {
   local flag list=""
-  for flag in $(remap_flags); do
+  for flag in $(remap_flags) "$@"; do
     list+="'$flag',"
   done
   printf "target.'cfg(all())'.rustflags=[%s]" "${list%,}"

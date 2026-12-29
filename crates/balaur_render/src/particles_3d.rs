@@ -342,7 +342,7 @@ pub(crate) fn draw(
     use glamx::{Mat4, Vec3};
 
     live.step(emitter, global.position, dt);
-    let here = crate::instancing::model_of(global);
+    let frame = crate::instancing::Frame::of(crate::instancing::model_of(global), global.rotation);
     let end = if emitter.size_end < 0.0 {
         emitter.size
     } else {
@@ -375,7 +375,7 @@ pub(crate) fn draw(
                 facing * turn,
                 particle.position,
             );
-            let (deformation, position) = crate::instancing::split(here, placed, global.rotation)?;
+            let (deformation, position) = frame.as_ref()?.split(placed);
             let color = crate::particles::blend(emitter.color, emitter.color_end, t);
             Some(kiss3d::scene::InstanceData3d {
                 position,

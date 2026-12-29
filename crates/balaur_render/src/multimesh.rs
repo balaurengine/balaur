@@ -499,7 +499,8 @@ instances = [                      # a 2D instance writes [x, y] and turns about
 
 A 2D instance also takes `region_origin` and `region_size`, the rectangle of the texture it draws in pixels. `multimesh2d` draws through Balaur's own pipeline, which reads neither the rectangle nor the four overrides yet."##;
 
-/// A node's multimesh: its own copy of an asset's instances.
+/// A node's multimesh: its own copy of an asset's instances. Rust that writes
+/// one in place calls [`look_again`](crate::look_again), or it draws as it was.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MultiMesh {
     /// The asset reference the component was given.

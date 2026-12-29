@@ -35,6 +35,7 @@ Sizes are bytes over 1048576, as `scripts/package_runtime.sh` prints them.
 | No physics world's state in a build without it | `state_3d`, `state_2d` in `balaur_physics` |
 | kiss3d's tonemapping table only where a game names `tony_mcmapface` | kiss3d's `tony-lut` feature, on with `compile` |
 | The web template's three switches | std built for size (`WEB_STD=stock` keeps rustup's), `webgl` off, `env-filter` off |
+| WebAssembly SIMD in every web module | `simd128`, off with `WEB_SIMD=off` in `scripts/package_runtime.sh` |
 | Every engine function a compiled script calls, listed in its unit | `balaur_bs::Meta::imports` |
 
 Missing:

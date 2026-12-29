@@ -25,18 +25,40 @@ const SET_INSTANCE_TRANSFORM: &str = "set_instance_transform";
 const SET_INSTANCES: &str = "set_instances";
 const SET_VISIBLE_INSTANCE_COUNT: &str = "set_visible_instance_count";
 
-/// The node's multimesh, for a handle method to read or write.
-fn with_multimesh<R>(
+fn no_multimesh() -> anyhow::Error {
+    anyhow!("the node carries no {MULTIMESH_3D} or {MULTIMESH_2D}")
+}
+
+/// The node's multimesh, for a handle method to read.
+fn read_multimesh<R>(
     eng: &Engine,
     node: NodeId,
-    f: impl FnOnce(&mut MultiMesh) -> Result<R>,
+    f: impl FnOnce(&MultiMesh) -> Result<R>,
 ) -> Result<R> {
-    let entity = entity_of(node)?;
     let world = eng.world();
-    let mut multimesh = world
-        .get::<&mut MultiMesh>(entity)
-        .map_err(|_| anyhow!("the node carries no {MULTIMESH_3D} or {MULTIMESH_2D}"))?;
-    f(&mut multimesh)
+    let multimesh = world
+        .get::<&MultiMesh>(entity_of(node)?)
+        .map_err(|_| no_multimesh())?;
+    f(&multimesh)
+}
+
+/// The node's multimesh, for a handle method to write. The mirror is told:
+/// it draws a multimesh again only when its node is named.
+fn write_multimesh(
+    eng: &Engine,
+    node: NodeId,
+    f: impl FnOnce(&mut MultiMesh) -> Result<()>,
+) -> Result<()> {
+    let entity = entity_of(node)?;
+    {
+        let world = eng.world();
+        let mut multimesh = world
+            .get::<&mut MultiMesh>(entity)
+            .map_err(|_| no_multimesh())?;
+        f(&mut multimesh)?;
+    }
+    crate::mirror::look_again(eng, entity);
+    Ok(())
 }
 
 /// An index into the node's instances, or an error naming how many it holds.
@@ -188,7 +210,7 @@ pub(crate) fn install_multimesh_api(m: &mut Module<Engine>, handle: &Handle) {
     m.function(
         SET_INSTANCE_TRANSFORM,
         |eng: &Engine, (node, index, transform): (NodeId, i64, Value)| {
-            with_multimesh(eng, node, |multimesh| {
+            write_multimesh(eng, node, |multimesh| {
                 let at = slot(multimesh, index)?;
                 place(&mut multimesh.instances[at], &transform)
             })
@@ -198,7 +220,7 @@ pub(crate) fn install_multimesh_api(m: &mut Module<Engine>, handle: &Handle) {
     m.function(
         INSTANCE_REGION,
         |eng: &Engine, (node, index): (NodeId, i64)| {
-            with_multimesh(eng, node, |multimesh| {
+            read_multimesh(eng, node, |multimesh| {
                 let at = slot(multimesh, index)?;
                 Ok(multimesh.instances[at]
                     .region
@@ -215,7 +237,7 @@ pub(crate) fn install_multimesh_api(m: &mut Module<Engine>, handle: &Handle) {
     m.function(
         INSTANCE_TRANSFORM,
         |eng: &Engine, (node, index): (NodeId, i64)| {
-            with_multimesh(eng, node, |multimesh| {
+            read_multimesh(eng, node, |multimesh| {
                 let at = slot(multimesh, index)?;
                 Ok(transform_of(&multimesh.instances[at], multimesh.flat))
             })
@@ -226,7 +248,7 @@ pub(crate) fn install_multimesh_api(m: &mut Module<Engine>, handle: &Handle) {
         SET_INSTANCE_COLOR,
         |eng: &Engine, (node, index, color): (NodeId, i64, Value)| {
             let color = four(&color, "an instance's colour")?;
-            with_multimesh(eng, node, |multimesh| {
+            write_multimesh(eng, node, |multimesh| {
                 let at = slot(multimesh, index)?;
                 multimesh.instances[at].color = color;
                 Ok(())
@@ -237,7 +259,7 @@ pub(crate) fn install_multimesh_api(m: &mut Module<Engine>, handle: &Handle) {
     m.function(
         INSTANCE_COLOR,
         |eng: &Engine, (node, index): (NodeId, i64)| {
-            with_multimesh(eng, node, |multimesh| {
+            read_multimesh(eng, node, |multimesh| {
                 let at = slot(multimesh, index)?;
                 Ok(Value::Color(multimesh.instances[at].color))
             })
@@ -248,7 +270,7 @@ pub(crate) fn install_multimesh_api(m: &mut Module<Engine>, handle: &Handle) {
         SET_INSTANCE_CUSTOM_DATA,
         |eng: &Engine, (node, index, data): (NodeId, i64, Value)| {
             let data = four(&data, "an instance's custom data")?;
-            with_multimesh(eng, node, |multimesh| {
+            write_multimesh(eng, node, |multimesh| {
                 let at = slot(multimesh, index)?;
                 multimesh.instances[at].custom = data;
                 Ok(())
@@ -259,7 +281,7 @@ pub(crate) fn install_multimesh_api(m: &mut Module<Engine>, handle: &Handle) {
     m.function(
         INSTANCE_CUSTOM_DATA,
         |eng: &Engine, (node, index): (NodeId, i64)| {
-            with_multimesh(eng, node, |multimesh| {
+            read_multimesh(eng, node, |multimesh| {
                 let at = slot(multimesh, index)?;
                 Ok(Value::Color(multimesh.instances[at].custom))
             })
@@ -283,7 +305,7 @@ pub(crate) fn install_multimesh_list_api(m: &mut Module<Engine>, handle: &Handle
         SET_INSTANCE_COUNT,
         |eng: &Engine, (node, count): (NodeId, i64)| {
             let count = count_of(count)?;
-            with_multimesh(eng, node, |multimesh| {
+            write_multimesh(eng, node, |multimesh| {
                 multimesh.instances.resize(count, Instance::default());
                 Ok(())
             })
@@ -291,7 +313,7 @@ pub(crate) fn install_multimesh_list_api(m: &mut Module<Engine>, handle: &Handle
     )
     .effect(Effect::Draws);
     m.function(INSTANCE_COUNT, |eng: &Engine, node: NodeId| {
-        with_multimesh(eng, node, |multimesh| {
+        read_multimesh(eng, node, |multimesh| {
             Ok(i64::try_from(multimesh.instances.len()).unwrap_or(i64::MAX))
         })
     })
@@ -299,7 +321,7 @@ pub(crate) fn install_multimesh_list_api(m: &mut Module<Engine>, handle: &Handle
     m.function(
         SET_VISIBLE_INSTANCE_COUNT,
         |eng: &Engine, (node, count): (NodeId, i64)| {
-            with_multimesh(eng, node, |multimesh| {
+            write_multimesh(eng, node, |multimesh| {
                 multimesh.visible_instance_count = count.max(-1);
                 Ok(())
             })
@@ -307,11 +329,11 @@ pub(crate) fn install_multimesh_list_api(m: &mut Module<Engine>, handle: &Handle
     )
     .effect(Effect::Draws);
     m.function(k::VISIBLE_INSTANCE_COUNT, |eng: &Engine, node: NodeId| {
-        with_multimesh(eng, node, |multimesh| Ok(multimesh.visible_instance_count))
+        read_multimesh(eng, node, |multimesh| Ok(multimesh.visible_instance_count))
     })
     .effect(Effect::Reads);
     m.function(INSTANCES, |eng: &Engine, node: NodeId| {
-        with_multimesh(eng, node, |multimesh| {
+        read_multimesh(eng, node, |multimesh| {
             Ok(Value::List(
                 multimesh.instances.iter().map(instance_value).collect(),
             ))
@@ -332,11 +354,47 @@ pub(crate) fn install_multimesh_list_api(m: &mut Module<Engine>, handle: &Handle
                     Instance::from_table(index, &balaur_core::node_api::to_toml(row)?)
                 })
                 .collect::<Result<Vec<_>>>()?;
-            with_multimesh(eng, node, |multimesh| {
+            write_multimesh(eng, node, |multimesh| {
                 multimesh.instances = instances;
                 Ok(())
             })
         },
     )
     .effect(Effect::Draws);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::mirror::Since;
+    use balaur_core::{App, AppConfig, node_id_of};
+
+    // The mirror draws a multimesh again only when its node is named, so a
+    // write names it and a read, which a script does every frame, does not.
+    #[test]
+    fn writing_an_instance_names_its_node_and_reading_one_does_not() {
+        let mut app = App::new(AppConfig::bare(std::path::PathBuf::from("."))).unwrap();
+        balaur_plugin::load(&mut app, &mut crate::RenderPlugin).unwrap();
+        let eng = &app.engine;
+        let node = eng.spawn_node("Row", eng.root());
+        let params: toml::Value = toml::from_str(
+            r#"source = { type = "multimesh", mesh = { type = "mesh", kind = "box" }, instances = [{}] }"#,
+        )
+        .unwrap();
+        balaur_core::components::add(eng, node, MULTIMESH_3D, Some(&params)).unwrap();
+        let mut since = Since::default();
+        assert!(since.read(eng).all, "the first read is of everything");
+        let id = node_id_of(node);
+
+        let color = read_multimesh(eng, id, |held| Ok(held.instances[0].color)).unwrap();
+        assert!(!since.read(eng).nodes.contains(&node), "a read named it");
+
+        write_multimesh(eng, id, |held| {
+            held.instances[0].color = color.map(|c| c * 0.5);
+            Ok(())
+        })
+        .unwrap();
+        assert!(since.read(eng).nodes.contains(&node), "a write did not");
+        assert!(!since.read(eng).nodes.contains(&node), "one write, once");
+    }
 }

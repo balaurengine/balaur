@@ -9,30 +9,35 @@ use kiss3d::scene::SceneNode2d;
 use crate::kiss3d_backend::Slot2d;
 use crate::{Renderable2d, Shape2d, SpriteTexture};
 
-/// A `multimesh2d`'s copies onto the node and its overlay companion; answers
-/// whether any is drawn, and `true` for a node that carries none.
+/// A `multimesh2d`'s copies onto the node and its overlay companion, handed
+/// over again only when `changed`; answers whether any is drawn, and `true`
+/// for a node that carries none.
 pub(super) fn draw_multimesh(
     app: &App,
     world: &balaur_core::hecs::World,
     entity: Entity,
     slot: &mut Slot2d,
-    renderable: &Renderable2d,
-    global: &GlobalTransform,
+    (renderable, global): (&Renderable2d, &GlobalTransform),
+    changed: bool,
 ) -> bool {
     let Ok(multimesh) = world.get::<&crate::MultiMesh>(entity) else {
         return true;
     };
+    let any = !multimesh.drawn().is_empty();
+    if !changed {
+        return any;
+    }
     let drawn = renderable
         .polygon
         .as_ref()
         .and_then(|polygon| crate::texture::size_of(&app.engine, &polygon.texture).ok());
-    let any = {
+    {
         let mut data = slot.node.data_mut();
         let Some(object) = data.object_mut() else {
             return true;
         };
-        crate::instancing::draw_multimesh_2d(object, &multimesh, global, drawn)
-    };
+        crate::instancing::draw_multimesh_2d(object, &multimesh, global, drawn);
+    }
     // The copies are the node's instances, and lean with it already.
     slot.shear = global.skew;
     // The companion sits at the node's origin, so the same copies in its own

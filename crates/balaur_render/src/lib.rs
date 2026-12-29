@@ -113,6 +113,7 @@ pub use drop_shadow::DropShadow2d;
 pub use framing::{drawn_box, frame_scene};
 pub use lens::{Lens3d, Projection};
 pub use light::{Light2d, LightKind2d, LitLight2d, Occluder2d, Outline2d};
+pub use mirror::look_again;
 pub use multimesh::{
     Instance, MAX_INSTANCES, MULTIMESH_2D, MULTIMESH_3D, MULTIMESH_ASSET_TYPE, MeshSource,
     MultiMesh, MultiMesh2d, MultiMesh3d, MultiMeshAsset, Placed, buffer_of, buffer_stride,

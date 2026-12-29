@@ -136,9 +136,11 @@ animation) → FixedUpdate (scripts, physics) → PostUpdate (audio) → SceneSy
   appearance written (`scene::appearance_written`); a restore places all. A
   write past the registry stamps with `transform::written`.
 - The backend's mirror redraws the renderables that pass placed and those a
-  component was written on, plus the few that move every frame (a rig,
-  copies, levels of detail). A freed node reaches it, and physics and audio,
-  through `scene::on_freed`.
+  component was written on, plus the few that move every frame (a rig, levels
+  of detail, particles). A multimesh's copies are handed over again only when
+  its node is among the first two; a write past the registry names it with
+  `balaur_render::look_again`. A freed node reaches the mirror, and physics and
+  audio, through `scene::on_freed`.
 - `SceneSync` places a node that opted into interpolation between the two
   poses the last fixed steps left it in. `GlobalTransform` is that drawn pose,
   so a fixed step never reads it: `scene::world_pose` composes the tick's own
@@ -1017,6 +1019,9 @@ game template, which has no compiler, checker or language tools.
   without WebGPU would draw with, and `env-filter`, `RUST_LOG`'s regex, and
   builds std with `optimize_for_size` (`WEB_STD=stock` keeps rustup's). Each
   is a switch, so a template for an old browser builds with `webgl` back on.
+- Every web module is built with `simd128`, which rapier's four-lane solver
+  needs to run its lanes at once. `WEB_SIMD=off` builds one without it, for a
+  browser older than Chrome 91, Firefox 89 or Safari 16.4.
 - `compile` off drops the `.bs` compiler, the C translator an iOS export uses,
   `balaur check`, `lsp` and `fmt`, and the WESL linker. A unit runs plain, so
   a template's scripts take no debugger's probes or profiler's counters.

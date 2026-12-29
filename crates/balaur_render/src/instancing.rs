@@ -41,52 +41,88 @@ pub(crate) fn leaning_model_of(global: &GlobalTransform) -> Mat4 {
         * Mat4::from_scale(global.scale)
 }
 
-/// One copy, split into what the shader multiplies and what it adds.
+/// A 3D node's own frame, divided out of each copy's world matrix: worked out
+/// once a node, since every copy shares it.
 ///
 /// The shader computes `offset + turn * (deform * (scale * vertex)) +
-/// position`, so a copy's world matrix `placed` has to be divided by the
-/// node's own before it can be handed over. `None` when the node is squashed
-/// flat and has no inverse to divide by.
-#[must_use]
-pub(crate) fn split(here: Mat4, placed: Mat4, rotation: glamx::Quat) -> Option<(Mat3, Vec3)> {
-    let model = Mat3::from_mat4(here);
-    if model.determinant().abs() < 1e-12 {
-        return None;
-    }
-    let turn = Mat3::from_quat(rotation);
-    // What the copy does to the node's whole frame, with the node's own
-    // rotation and scale divided out.
-    let world_linear = Mat3::from_mat4(placed) * model.inverse();
-    Some((
-        turn.transpose() * world_linear * turn,
-        placed.w_axis.truncate() - here.w_axis.truncate(),
-    ))
+/// position`, so a copy's world matrix has to be divided by the node's own
+/// before it can be handed over.
+pub(crate) struct Frame {
+    origin: Vec3,
+    /// The node's turn undone, and its whole linear part undone up to it.
+    unturn: Mat3,
+    undo: Mat3,
 }
 
-/// One 2D copy, split as `object2d.wgsl` reads it: the vertex is scaled by
-/// the object, deformed by the instance, placed by the node's model, then
-/// offset by the instance. `angle` is the node's own turn.
+impl Frame {
+    /// The frame of a node at `here`, turned by `rotation`. `None` when the
+    /// node is squashed flat and has no inverse to divide by.
+    #[must_use]
+    pub(crate) fn of(here: Mat4, rotation: glamx::Quat) -> Option<Self> {
+        let turn = Mat3::from_quat(rotation);
+        Some(Self {
+            origin: here.w_axis.truncate(),
+            unturn: turn.transpose(),
+            undo: inverse_of(here)? * turn,
+        })
+    }
+
+    /// One copy, split into what the shader multiplies and what it adds.
+    #[must_use]
+    pub(crate) fn split(&self, placed: Mat4) -> (Mat3, Vec3) {
+        (
+            self.unturn * Mat3::from_mat4(placed) * self.undo,
+            placed.w_axis.truncate() - self.origin,
+        )
+    }
+}
+
+fn inverse_of(here: Mat4) -> Option<Mat3> {
+    let model = Mat3::from_mat4(here);
+    (model.determinant().abs() >= 1e-12).then(|| model.inverse())
+}
+
+/// [`Frame`] for a 2D node, as `object2d.wgsl` reads a copy: the vertex is
+/// scaled by the object, deformed by the instance, placed by the node's model,
+/// then offset by the instance.
 ///
 /// The copy does `a` to the node's frame, so the deformation is `a` seen from
 /// inside the node's turn, and the offset is where the copy moved the origin.
-#[must_use]
-pub(crate) fn split_2d(here: Mat4, placed: Mat4, angle: f32) -> Option<(Mat2, Vec2)> {
-    let model = Mat3::from_mat4(here);
-    if model.determinant().abs() < 1e-12 {
-        return None;
+pub(crate) struct Frame2d {
+    origin: Vec2,
+    inverse: Mat3,
+    turn: Mat2,
+}
+
+impl Frame2d {
+    /// The frame of a node at `here`, `angle` its own turn. `None` when the
+    /// node is squashed flat.
+    #[must_use]
+    pub(crate) fn of(here: Mat4, angle: f32) -> Option<Self> {
+        let (sin, cos) = (
+            balaur_core::libm::sinf(angle),
+            balaur_core::libm::cosf(angle),
+        );
+        Some(Self {
+            origin: here.w_axis.truncate().truncate(),
+            inverse: inverse_of(here)?,
+            turn: Mat2::from_cols(Vec2::new(cos, sin), Vec2::new(-sin, cos)),
+        })
     }
-    let world_linear = Mat3::from_mat4(placed) * model.inverse();
-    let a = Mat2::from_cols(
-        world_linear.x_axis.truncate(),
-        world_linear.y_axis.truncate(),
-    );
-    let (sin, cos) = (
-        balaur_core::libm::sinf(angle),
-        balaur_core::libm::cosf(angle),
-    );
-    let turn = Mat2::from_cols(Vec2::new(cos, sin), Vec2::new(-sin, cos));
-    let offset = placed.w_axis.truncate().truncate() - here.w_axis.truncate().truncate();
-    Some((turn.transpose() * a * turn, offset))
+
+    /// One 2D copy, split into its deformation and its offset.
+    #[must_use]
+    pub(crate) fn split(&self, placed: Mat4) -> (Mat2, Vec2) {
+        let world_linear = Mat3::from_mat4(placed) * self.inverse;
+        let a = Mat2::from_cols(
+            world_linear.x_axis.truncate(),
+            world_linear.y_axis.truncate(),
+        );
+        (
+            self.turn.transpose() * a * self.turn,
+            placed.w_axis.truncate().truncate() - self.origin,
+        )
+    }
 }
 
 /// An instance's texture rectangle as the UV corners an instance carries,
@@ -109,15 +145,17 @@ fn instances_2d(
     global: &GlobalTransform,
     drawn: Option<(u32, u32)>,
 ) -> Vec<kiss3d::scene::InstanceData2d> {
-    let here = model_of(global);
     let (angle, _, _) = global.rotation.to_euler(glamx::EulerRot::ZYX);
+    let Some(frame) = Frame2d::of(model_of(global), angle) else {
+        return Vec::new();
+    };
     multimesh
         .placed(global)
         .iter()
-        .filter_map(|placed| {
-            let (deformation, position) = split_2d(here, placed.at, angle)?;
+        .map(|placed| {
+            let (deformation, position) = frame.split(placed.at);
             let instance = &placed.instance;
-            Some(kiss3d::scene::InstanceData2d {
+            kiss3d::scene::InstanceData2d {
                 position,
                 deformation,
                 color: crate::film::rgba(placed.color),
@@ -126,7 +164,7 @@ fn instances_2d(
                 points_color: instance.point_color.map(crate::film::rgba),
                 points_size: instance.point_size,
                 uv: region_uv(instance.region, drawn),
-            })
+            }
         })
         .collect()
 }
@@ -144,15 +182,13 @@ pub(crate) fn draw_multimesh_3d(
     if multimesh.drawn().is_empty() {
         return;
     }
-    let here = model_of(global);
-    let instances: Vec<InstanceData3d> = multimesh
-        .placed(global)
-        .iter()
-        .filter_map(|placed| {
-            let (deformation, position) = split(here, placed.at, global.rotation)?;
+    let place = |frame: Frame| -> Vec<InstanceData3d> {
+        let placed = multimesh.placed(global);
+        let copies = placed.iter().map(|placed| {
+            let (deformation, position) = frame.split(placed.at);
             let instance = &placed.instance;
             let colour = |c: Option<[f32; 4]>| c.map(crate::film::color);
-            Some(InstanceData3d {
+            InstanceData3d {
                 position,
                 deformation,
                 // An instance's colour multiplies the node's own.
@@ -161,27 +197,27 @@ pub(crate) fn draw_multimesh_3d(
                 lines_width: instance.wireframe_width,
                 points_color: colour(instance.point_color),
                 points_size: instance.point_size,
-            })
-        })
-        .collect();
+            }
+        });
+        copies.collect()
+    };
+    let instances = Frame::of(model_of(global), global.rotation).map_or_else(Vec::new, place);
     node.set_instances(&instances);
     if let Some(object) = node.data_mut().object_mut() {
         object.set_user_data(Box::new(custom_of(multimesh)));
     }
 }
 
-/// Put a 2D node's instances on its object, and answer whether it has any to
-/// draw.
+/// Put a 2D node's instances on its object.
 #[cfg(feature = "window")]
 pub(crate) fn draw_multimesh_2d(
     object: &mut kiss3d::scene::Object2d,
     multimesh: &crate::MultiMesh,
     global: &GlobalTransform,
     drawn: Option<(u32, u32)>,
-) -> bool {
+) {
     object.set_instances(&instances_2d(multimesh, global, drawn));
     crate::laid_over::set_custom(object, custom_of(multimesh).0);
-    !multimesh.drawn().is_empty()
 }
 
 #[cfg(feature = "window")]
@@ -226,7 +262,9 @@ mod tests {
     fn round_trips(here: GlobalTransform, copy: Mat4) {
         let model = model_of(&here);
         let placed = copy * model;
-        let (deform, offset) = split(model, placed, here.rotation).expect("a node with an inverse");
+        let (deform, offset) = Frame::of(model, here.rotation)
+            .expect("a node with an inverse")
+            .split(placed);
         for vertex in [Vec3::ZERO, Vec3::X, Vec3::new(0.3, -0.7, 1.9)] {
             let want = placed.transform_point3(vertex);
             let got = shaded(&here, deform, offset, vertex);
@@ -295,7 +333,9 @@ mod tests {
             Vec3::new(3.0, -1.0, 0.0),
         );
         let placed = copy * model;
-        let (deform, offset) = split_2d(model, placed, 0.6).expect("a node with an inverse");
+        let (deform, offset) = Frame2d::of(model, 0.6)
+            .expect("a node with an inverse")
+            .split(placed);
         for vertex in [Vec2::ZERO, Vec2::X, Vec2::new(0.4, -1.3)] {
             let want = placed.transform_point3(vertex.extend(0.0)).truncate();
             let got = shaded_2d(&here, deform, offset, vertex);
@@ -309,6 +349,6 @@ mod tests {
     #[test]
     fn a_node_squashed_flat_has_no_copies_to_place() {
         let here = pose(Vec3::ZERO, Quat::IDENTITY, Vec3::new(1.0, 0.0, 1.0));
-        assert!(split(model_of(&here), Mat4::IDENTITY, here.rotation).is_none());
+        assert!(Frame::of(model_of(&here), here.rotation).is_none());
     }
 }
