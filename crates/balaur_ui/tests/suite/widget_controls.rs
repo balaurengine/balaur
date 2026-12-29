@@ -478,6 +478,41 @@ fn a_trailing_role_wears_the_trailing_part_as_a_chip() {
     assert!(words, "the price is drawn on the chip in the role's ink");
 }
 
+// An outlined badge at a button's end: the role's stroke round the chip,
+// inside its box.
+#[test]
+fn a_trailing_chip_is_outlined_in_its_roles_stroke() {
+    let (dir, app) = app_with_editor_fonts();
+    std::fs::create_dir_all(dir.path().join("themes")).unwrap();
+    std::fs::write(
+        dir.path().join("themes/tag.toml"),
+        "type = \"widget_theme\"\n\n[roles.tag]\nstroke = \"#ffcc00\"\nstroke_width = 1.5\npadding_x = 6\npadding_y = 2\n",
+    )
+    .unwrap();
+    let button = add_widget(
+        &app,
+        &toml::toml! { kind = "button" text = "Download" theme = "themes/tag.toml" x = 20.0 y = 20.0 widget_button = { trailing = "Free account", trailing_role = "tag" } }
+            .into(),
+    );
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let out = pass(&app, &ctx, vec![]);
+    let button = balaur_ui::widget_rect(button).expect("it drew");
+    let gold = egui::Color32::from_rgb(0xff, 0xcc, 0x00);
+    let edge = out
+        .shapes
+        .iter()
+        .find_map(|s| match &s.shape {
+            egui::epaint::Shape::Rect(r) if r.stroke.color == gold => {
+                Some((r.rect, r.stroke.width))
+            }
+            _ => None,
+        })
+        .expect("the chip's edge is drawn");
+    assert!(button.contains_rect(edge.0), "{edge:?} inside {button:?}");
+    assert!((edge.1 - 1.5).abs() < 0.01, "as wide as the role says");
+}
+
 // A button that is its trailing chip alone, a level's badge, wears it
 // centred: no gap is kept before it with nothing there.
 #[test]

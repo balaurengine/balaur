@@ -27109,7 +27109,7 @@
       },
       "trailing_role": {
         "default": "",
-        "description": "A role from the theme the trailing part wears as a chip, as a count on a Buy button (daisyUI's badge inside a `btn`): `trailing_icon` then `trailing` side by side, `gap` from the caption, inside the role's padding on its `fill` and `radius` (half the chip's height where it names none), the glyph in its `icon_color` and the words in its `text_color` at its `font_size`. Empty draws the trailing part bare",
+        "description": "A role from the theme the trailing part wears as a chip, as a count on a Buy button (daisyUI's badge inside a `btn`): `trailing_icon` then `trailing` side by side, `gap` from the caption, inside the role's padding on its `fill`, `stroke` and `radius` (half the chip's height where it names none), the glyph in its `icon_color` and the words in its `text_color` at its `font_size`. Empty draws the trailing part bare",
         "type": "string"
       }
     },

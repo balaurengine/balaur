@@ -203,7 +203,8 @@ fn tail_glyph(
 
 /// A button's trailing part worn as a chip (`trailing_role`): its glyph
 /// (`trailing_icon`) and its words (`trailing`) side by side inside the
-/// role's padding, on its `fill`: a count on a Buy button.
+/// role's padding, on its `fill` and inside its `stroke`: a count on a Buy
+/// button.
 pub(crate) struct Chip {
     glyph: Option<std::sync::Arc<egui::Galley>>,
     words: Option<std::sync::Arc<egui::Galley>>,
@@ -276,8 +277,13 @@ impl Chip {
     /// words, each in the role's ink, else the button's.
     fn paint(&self, painter: &Brush, min: egui::Pos2, ink: Color32) {
         let rect = egui::Rect::from_min_size(min, self.size);
+        let radius = self.style.radius.unwrap_or(rect.height() / 2.0);
         if let Some(fill) = self.style.fill {
-            painter.fill(rect, self.style.radius.unwrap_or(rect.height() / 2.0), fill);
+            painter.fill(rect, radius, fill);
+        }
+        if let Some(edge) = self.style.stroke {
+            let stroke = egui::Stroke::new(self.style.stroke_px(), edge);
+            painter.outline(rect, radius, stroke, egui::StrokeKind::Inside);
         }
         let middle = rect.center().y;
         let mut x = rect.min.x + self.pad.x;
