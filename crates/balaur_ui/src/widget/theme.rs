@@ -153,7 +153,8 @@ pub struct Style {
     pub direction: Option<SmolStr>,
     /// A control's picture and icon a gap before its caption (`beside`,
     /// unset), or against its start edge with the trailing part against its
-    /// end and the caption centred in the whole control (`edge`).
+    /// end, the caption and the chip after it centred in the whole control
+    /// (`edge`).
     pub icon_align: Option<SmolStr>,
     /// A control's icon's size apart from its caption's: a tab's 24 over its
     /// 10 words. A widget's own `icon_size` wins.

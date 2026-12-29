@@ -755,7 +755,8 @@ impl<'a> Measure<'a> {
         let lead = if parts == 0 { 0.0 } else { tail_gap };
         let floor = vec2(style.width.unwrap_or(0.0), style.height.unwrap_or(0.0));
         let face = if style.stacked() {
-            crate::widget::button::stacked_size(&[pic, mark, text], gap)
+            let under = chip.as_ref().map_or(egui::Vec2::ZERO, |chip| chip.size);
+            crate::widget::button::stacked_size(&[pic, mark, text, under], gap)
         } else {
             vec2(
                 pic.x + mark.x + text.x + between + lead + tail.x,

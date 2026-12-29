@@ -260,7 +260,8 @@ impl<'p> Marked<'p> {
     /// The em a span is drawn at: its `[size]` in the font's scale, else the
     /// block's.
     fn em_of(&self, span: &markup::Span) -> f32 {
-        span.size.map_or(self.em, |size| size * self.font_scale)
+        span.size
+            .map_or(self.em, |size| size.in_text(self.em, self.font_scale))
     }
 
     /// One piece's attributes over the block's own. Spans are told apart by
@@ -340,7 +341,9 @@ fn rescaled(
         let start = lines.get(run.line_i).copied().unwrap_or(0);
         for glyph in run.glyphs {
             let span = parsed.spans.get(glyph.metadata);
-            let nominal = span.and_then(|s| s.size).unwrap_or(size);
+            let nominal = span
+                .and_then(|s| s.size)
+                .map_or(size, |s| s.in_text(size, 1.0));
             let em = span.map_or(marked.em, |s| marked.em_of(s));
             let at = nominal * tweaks.of(glyph.font_id).scale;
             if (at - em).abs() <= f32::EPSILON * em {

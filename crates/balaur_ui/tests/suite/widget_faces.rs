@@ -14,6 +14,21 @@ fn face_theme(dir: &std::path::Path) {
     .unwrap();
 }
 
+/// The parts of a button's face drawn in `within`, in the order they are
+/// painted: a picture a textured box, a caption a mesh or a galley.
+fn face_parts(out: &egui::FullOutput, within: egui::Rect) -> Vec<egui::Rect> {
+    out.shapes
+        .iter()
+        .filter_map(|s| match &s.shape {
+            egui::epaint::Shape::Rect(r) if r.brush.is_some() => Some(r.rect),
+            egui::epaint::Shape::Mesh(m) => Some(m.calc_bounds()),
+            egui::epaint::Shape::Text(t) => Some(t.visual_bounding_rect()),
+            _ => None,
+        })
+        .filter(|rect| rect.is_positive() && within.contains_rect(*rect))
+        .collect()
+}
+
 // A scroll is solved as a tree of its own; measuring a leaf in it must resolve the ancestor's
 // theme, or the themeless look is cached and drawn.
 #[test]
@@ -235,21 +250,8 @@ fn a_role_keeps_a_button_s_picture_at_its_edge() {
     settle(&app, &ctx);
     let out = pass(&app, &ctx, vec![]);
     let within = root_rect(&ctx, button);
-    // The picture, then the caption, each as it is drawn: a textured box, a
-    // mesh or a galley.
-    let drawn: Vec<egui::Rect> = out
-        .shapes
-        .iter()
-        .filter_map(|s| match &s.shape {
-            egui::epaint::Shape::Rect(r) if r.brush.is_some() => Some(r.rect),
-            egui::epaint::Shape::Mesh(m) => Some(m.calc_bounds()),
-            egui::epaint::Shape::Text(t) => Some(t.visual_bounding_rect()),
-            _ => None,
-        })
-        .filter(|rect| rect.is_positive() && within.contains_rect(*rect))
-        .collect();
-    let [picture, caption] = drawn[..] else {
-        panic!("a picture and a caption: {drawn:?}");
+    let [picture, caption] = face_parts(&out, within)[..] else {
+        panic!("a picture and a caption in {within:?}");
     };
     assert!(
         (picture.min.x - within.min.x - 10.0).abs() <= 1.0,
@@ -258,6 +260,38 @@ fn a_role_keeps_a_button_s_picture_at_its_edge() {
     assert!(
         (caption.center().x - within.center().x).abs() <= 2.0,
         "in the middle: {caption:?} in {within:?}"
+    );
+}
+
+// A stacked button's picture stands over its caption, both in the middle.
+#[test]
+fn a_stacked_button_draws_its_picture_over_its_caption() {
+    let (dir, app) = app();
+    std::fs::create_dir_all(dir.path().join("themes")).unwrap();
+    std::fs::write(
+        dir.path().join("themes/tile.toml"),
+        "type = \"widget_theme\"\n\n[roles.tile]\nflex_direction = \"column\"\nicon_size = 40\n",
+    )
+    .unwrap();
+    image::RgbaImage::from_pixel(8, 8, image::Rgba([200, 40, 120, 255]))
+        .save(dir.path().join("icon.png"))
+        .unwrap();
+    let params = toml::toml! { kind = "button" text = "B" role = "tile" theme = "themes/tile.toml" x = 0.0 y = 0.0 width = 120.0 height = 120.0 widget_button = { image = "icon.png" } };
+    let button = add_widget(&app, &params.into());
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let out = pass(&app, &ctx, vec![]);
+    let within = root_rect(&ctx, button);
+    let [picture, caption] = face_parts(&out, within)[..] else {
+        panic!("a picture and a caption in {within:?}");
+    };
+    assert!(
+        (picture.center().x - within.center().x).abs() <= 1.0,
+        "in the middle: {picture:?} in {within:?}"
+    );
+    assert!(
+        caption.min.y >= picture.max.y - 1.0,
+        "under the picture: {caption:?} under {picture:?}"
     );
 }
 

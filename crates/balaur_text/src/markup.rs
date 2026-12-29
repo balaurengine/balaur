@@ -22,7 +22,7 @@ pub(crate) struct Span {
     pub(crate) lines: Lines,
     pub(crate) color: Option<Color32>,
     /// A size in the request's pixels, over the block's.
-    pub(crate) size: Option<f32>,
+    pub(crate) size: Option<SpanSize>,
     /// A font, as a text's `font` row names one, over the block's.
     pub(crate) font: Option<String>,
     /// Amplitude in pixels and frequency in cycles per second.
@@ -92,6 +92,38 @@ impl Align {
     }
 }
 
+/// What a `[size]` asks: design pixels (`[size=30]`), or a share of the
+/// text's own size (`[size=75%]`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum SpanSize {
+    Px(f32),
+    Share(f32),
+}
+
+impl SpanSize {
+    fn of(word: &str) -> Option<Self> {
+        let (number, percent) = match word.strip_suffix('%') {
+            Some(number) => (number, true),
+            None => (word, false),
+        };
+        let size = number.parse::<f32>().ok().filter(|size| *size > 0.0)?;
+        Some(if percent {
+            Self::Share(size / 100.0)
+        } else {
+            Self::Px(size)
+        })
+    }
+
+    /// In the unit `text`, the size of the text round it, is in; `scale` is
+    /// a design pixel in that unit.
+    pub(crate) fn in_text(self, text: f32, scale: f32) -> f32 {
+        match self {
+            Self::Px(size) => size * scale,
+            Self::Share(share) => text * share,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Markup {
     pub(crate) spans: Vec<Span>,
@@ -110,7 +142,7 @@ struct Style {
     strikethrough: u32,
     overline: u32,
     colors: Vec<Color32>,
-    sizes: Vec<f32>,
+    sizes: Vec<SpanSize>,
     fonts: Vec<String>,
     waves: Vec<(f32, f32)>,
     links: Vec<u16>,
@@ -271,7 +303,7 @@ enum Tag {
     Toggle(Mark, bool),
     Color(Option<Color32>),
     /// A size in the request's pixels; `None` closes.
-    Size(Option<f32>),
+    Size(Option<SpanSize>),
     /// A font, by the reference a `font` row takes; `None` closes.
     Font(Option<String>),
     Wave(Option<(f32, f32)>),
@@ -297,12 +329,7 @@ fn tag_of(tag: &str) -> Option<Tag> {
         ("s", on) => Some(Tag::Toggle(Mark::Strikethrough, !on)),
         ("o", on) => Some(Tag::Toggle(Mark::Overline, !on)),
         (vocab::markup::SIZE, true) => Some(Tag::Size(None)),
-        (vocab::markup::SIZE, false) => args
-            .trim()
-            .parse::<f32>()
-            .ok()
-            .filter(|size| *size > 0.0)
-            .map(|size| Tag::Size(Some(size))),
+        (vocab::markup::SIZE, false) => SpanSize::of(args.trim()).map(|size| Tag::Size(Some(size))),
         (vocab::markup::FONT, true) => Some(Tag::Font(None)),
         (vocab::markup::FONT, false) => {
             let font = args.trim();
@@ -458,11 +485,20 @@ mod tests {
     fn a_size_and_a_font_nest_and_pop_back() {
         let parsed = parse("[size=30]big [font=mono]code[/font][/size] [size=x]plain");
         assert_eq!(texts(&parsed), ["big ", "code", " [size=x]plain"]);
-        assert_eq!(parsed.spans[0].size, Some(30.0));
+        assert_eq!(parsed.spans[0].size, Some(SpanSize::Px(30.0)));
         assert_eq!(parsed.spans[1].font.as_deref(), Some("mono"));
-        assert_eq!(parsed.spans[1].size, Some(30.0));
+        assert_eq!(parsed.spans[1].size, Some(SpanSize::Px(30.0)));
         assert_eq!(parsed.spans[2].size, None);
         assert_eq!(parsed.spans[2].font, None);
+    }
+
+    #[test]
+    fn a_size_in_percent_is_a_share_of_the_text_s_own() {
+        let parsed = parse("[size=75%]el[/size] [b]vaso[/b]");
+        assert_eq!(parsed.spans[0].size, Some(SpanSize::Share(0.75)));
+        assert!((SpanSize::Share(0.75).in_text(20.0, 2.0) - 15.0).abs() < 1e-6);
+        assert!((SpanSize::Px(30.0).in_text(20.0, 2.0) - 60.0).abs() < 1e-6);
+        assert_eq!(texts(&parse("[size=0%]x")), ["[size=0%]x"]);
     }
 
     #[test]

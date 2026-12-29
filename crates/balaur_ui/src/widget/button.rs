@@ -36,24 +36,33 @@ struct Face {
 }
 
 impl Face {
-    /// Where the caption starts with the other parts at the box's edges:
-    /// centred in the whole of `inner`, moved only as far as keeps it past
-    /// the icon, which ends at `from`, and a gap before the trailing part.
-    fn caption_x(&self, inner: egui::Rect, from: f32) -> f32 {
+    /// Where the caption starts, and where the chip after it ends, with the
+    /// other parts at `inner`'s edges: the two centred in the whole of it,
+    /// moved only as far as keeps them past the picture and the icon and a
+    /// gap before the trailing part.
+    fn between_edges(&self, inner: egui::Rect) -> (f32, f32) {
+        let part = |width: f32| if width > 0.0 { width + self.gap } else { 0.0 };
+        let picture = self
+            .picture
+            .map_or(0.0, |(_, size)| size.x + self.plate * 2.0);
+        let icon = self.icon.as_ref().map_or(0.0, |icon| icon.size().x);
+        let from = inner.min.x + part(picture) + part(self.spinner) + part(icon);
+        let tail = self.trailing.as_ref().map_or(0.0, |tail| tail.size().x);
         let caption = match (&self.shaped, &self.plain) {
             (Some((shaped, _)), _) => shaped.size.x,
             (None, Some(plain)) => plain.size().x,
-            (None, None) => return from,
+            (None, None) => 0.0,
         };
-        let tail = self
-            .chip
-            .as_ref()
-            .map(|chip| chip.size.x)
-            .or_else(|| self.trailing.as_ref().map(|part| part.size().x));
-        let end = inner.max.x - tail.map_or(0.0, |width| width + self.gap);
-        (inner.center().x - caption / 2.0)
-            .min(end - caption)
-            .max(from)
+        let chip = self.chip.as_ref().map_or(0.0, |chip| chip.size.x);
+        let whole = if chip > 0.0 {
+            part(caption) + chip
+        } else {
+            caption
+        };
+        let start = (inner.center().x - whole / 2.0)
+            .min(inner.max.x - part(tail) - whole)
+            .max(from);
+        (start, start + whole)
     }
 }
 
@@ -144,7 +153,8 @@ fn face_of(
     // A trailing part alone has no gap before it, so it stands centred.
     let lead = if parts == 0 { 0.0 } else { tail_gap };
     let size = if style.stacked() {
-        stacked_size(&[pic, mark, text], gap)
+        let under = chip.as_ref().map_or(egui::Vec2::ZERO, |chip| chip.size);
+        stacked_size(&[pic, mark, text, under], gap)
     } else {
         vec2(
             pic.x + mark.x + text.x + between + lead + tail.x,
@@ -479,8 +489,8 @@ pub(crate) fn stacked_size(parts: &[egui::Vec2], gap: f32) -> egui::Vec2 {
     )
 }
 
-/// A stacked face: the icon centred over the caption, the pair in the middle
-/// of the box.
+/// A stacked face: the picture, the icon, the caption and the chip centred
+/// one over the next, all of them in the middle of the box.
 fn paint_stacked(
     painter: &Brush,
     at: &Painting<'_>,
@@ -491,6 +501,12 @@ fn paint_stacked(
 ) {
     let mut y = inner.center().y - face.size.y / 2.0;
     let middle = inner.center().x;
+    if let Some(picture) = face.picture {
+        let side = picture.1 + egui::Vec2::splat(face.plate * 2.0);
+        let place = (middle - side.x / 2.0, y + side.y / 2.0);
+        paint_picture(painter, picture, face, place, (inner, false), style);
+        y += side.y + face.gap;
+    }
     if let Some(icon) = &face.icon {
         let tint = style.icon_color.unwrap_or(ink);
         painter.galley(
@@ -511,12 +527,17 @@ fn paint_stacked(
             &face.effects,
             at.eng.time(),
         );
+        y += shaped.size.y + face.gap;
     } else if let Some(plain) = &face.plain {
         painter.galley(
             pos2(middle - plain.size().x / 2.0, y),
             std::sync::Arc::clone(plain),
             ink,
         );
+        y += plain.size().y + face.gap;
+    }
+    if let Some(chip) = &face.chip {
+        chip.paint(painter, pos2(middle - chip.size.x / 2.0, y), ink);
     }
 }
 
@@ -583,8 +604,13 @@ fn paint_face(
         let x = across(end - trailing.size().x, trailing.size().x);
         painter.icon(pos2(x, y), trailing, tint, turns(named));
     }
+    let (caption_at, chip_end) = if edge {
+        face.between_edges(inner)
+    } else {
+        (at_x, end)
+    };
     if let Some(chip) = &face.chip {
-        let x = across(end - chip.size.x, chip.size.x);
+        let x = across(chip_end - chip.size.x, chip.size.x);
         chip.paint(&painter, pos2(x, middle - chip.size.y / 2.0), ink);
     }
     if let Some(picture) = face.picture {
@@ -618,7 +644,7 @@ fn paint_face(
         at_x += icon.size().x + face.gap;
     }
     if edge {
-        at_x = face.caption_x(inner, at_x);
+        at_x = caption_at;
     }
     if let Some((shaped, texture)) = &face.shaped {
         let origin = pos2(across(at_x, shaped.size.x), middle - shaped.size.y / 2.0);
