@@ -431,3 +431,28 @@ fn a_role_s_least_and_greatest_size_and_a_checked_weight_read_as_written() {
         "a pointer's state still only paints: {warned:#?}"
     );
 }
+
+#[test]
+fn a_role_s_own_padding_wins_over_the_kind_s_padding_x() {
+    let text = r"
+        [button]
+        padding_x = 8
+        padding_y = 6
+        [roles.corner]
+        padding = [8, 4, 28, 2]
+        [roles.tight]
+        padding = 0
+        [roles.wide]
+        padding = [8, 4, 28, 2]
+        padding_x = 12
+    ";
+    let theme = parse(&toml::from_str::<toml::Value>(text).unwrap());
+    let sides = |role: &str| {
+        let style = theme.resolved("button", role);
+        let pad = crate::widget::arrange::style_padding(&style, egui::Vec2::ZERO);
+        [pad.left, pad.top, pad.right, pad.bottom]
+    };
+    assert_eq!(sides("corner"), [8.0, 4.0, 28.0, 2.0]);
+    assert_eq!(sides("tight"), [0.0; 4]);
+    assert_eq!(sides("wide"), [12.0, 4.0, 12.0, 2.0]);
+}

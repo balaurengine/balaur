@@ -357,6 +357,11 @@ impl Style {
         } else {
             self.slice
         };
+        // A `padding` stated here is every side's, over whatever the base
+        // says of any of them; `padding_x` and `padding_y` beside it still
+        // win on their axis.
+        let padded = self.padding.is_some() || self.padding_sides.is_some();
+        let under = |side: Option<f32>| side.filter(|_| !padded);
         Self {
             fill: self.fill.or(base.fill),
             stroke: self.stroke.or(base.stroke),
@@ -366,8 +371,10 @@ impl Style {
             duration: self.duration.or(base.duration),
             row_height: self.row_height.or(base.row_height),
             radius: self.radius.or(base.radius),
-            padding: self.padding.or(base.padding),
-            padding_sides: self.padding_sides.or(base.padding_sides),
+            padding: self.padding.or_else(|| under(base.padding)),
+            padding_sides: self
+                .padding_sides
+                .or(base.padding_sides.filter(|_| !padded)),
             stroke_width: self.stroke_width.or(base.stroke_width),
             dashed: self.dashed.or(base.dashed),
             image: self.image.clone().or_else(|| base.image.clone()),
@@ -389,8 +396,8 @@ impl Style {
             max_width: self.max_width.or(base.max_width),
             min_height: self.min_height.or(base.min_height),
             max_height: self.max_height.or(base.max_height),
-            padding_x: self.padding_x.or(base.padding_x),
-            padding_y: self.padding_y.or(base.padding_y),
+            padding_x: self.padding_x.or_else(|| under(base.padding_x)),
+            padding_y: self.padding_y.or_else(|| under(base.padding_y)),
             gap: self.gap.or(base.gap),
             icon_color: self.icon_color.or(base.icon_color),
             round: self.round.or(base.round),
