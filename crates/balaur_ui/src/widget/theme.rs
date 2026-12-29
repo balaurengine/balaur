@@ -151,6 +151,10 @@ pub struct Style {
     /// A control's picture, icon and caption side by side (`row`, unset) or
     /// stacked with the caption under them (`column`), as a tab bar's tabs.
     pub direction: Option<SmolStr>,
+    /// A control's picture and icon a gap before its caption (`beside`,
+    /// unset), or against its start edge with the trailing part against its
+    /// end and the caption centred in the whole control (`edge`).
+    pub icon_align: Option<SmolStr>,
     /// A control's icon's size apart from its caption's: a tab's 24 over its
     /// 10 words. A widget's own `icon_size` wins.
     pub icon_size: Option<IconSize>,
@@ -283,6 +287,11 @@ impl Style {
         self.direction.as_deref() == Some(crate::vocabulary::words::COLUMN)
     }
 
+    /// Whether a control's icon and trailing part keep to its edges.
+    pub(crate) fn icon_at_edge(&self) -> bool {
+        self.icon_align.as_deref() == Some(crate::vocabulary::words::EDGE)
+    }
+
     /// The outline width to draw, once a style has said whether it wants one.
     pub fn stroke_px(&self) -> f32 {
         self.stroke_width.unwrap_or(1.0)
@@ -385,6 +394,7 @@ impl Style {
             backdrop: self.backdrop.or(base.backdrop),
             align: self.align.clone().or_else(|| base.align.clone()),
             direction: self.direction.clone().or_else(|| base.direction.clone()),
+            icon_align: self.icon_align.clone().or_else(|| base.icon_align.clone()),
             icon_size: self.icon_size.or(base.icon_size),
             cursor: self.cursor.clone().or_else(|| base.cursor.clone()),
             font_size: self.font_size.or(base.font_size),
@@ -719,6 +729,7 @@ fn style_of(body: &toml::Table, tokens: &Tokens) -> Style {
         picture_radius: picture_radius(body, tokens),
         align: word(body, k::TEXT_ALIGN),
         direction: word(body, k::FLEX_DIRECTION),
+        icon_align: word(body, k::ICON_ALIGN),
         icon_size: number(k::ICON_SIZE)
             .filter(|size| *size > 0.0)
             .map(IconSize::Px)

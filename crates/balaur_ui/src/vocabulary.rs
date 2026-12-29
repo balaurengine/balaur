@@ -146,6 +146,11 @@ pub(crate) mod words {
     pub(crate) const ALIGNS: &[&str] = &[START, CENTER, END];
     /// Which way a theme lays a caption and its icon, as a tab's under it.
     pub(crate) const FLEX_DIRECTIONS: &[&str] = &[ROW, COLUMN];
+    /// Where a theme puts a control's icon beside a centred caption: a gap
+    /// before it, or against the control's edge.
+    pub(crate) const BESIDE: &str = "beside";
+    pub(crate) const EDGE: &str = "edge";
+    pub(crate) const ICON_ALIGNS: &[&str] = &[BESIDE, EDGE];
     /// A child as wide (or tall) as its container across the container's
     /// direction.
     pub(crate) const STRETCH: &str = "stretch";
@@ -689,6 +694,7 @@ pub(crate) mod keys {
     pub(crate) const DURATION: &str = "duration";
     pub(crate) const ROW_HEIGHT: &str = "row_height";
     pub(crate) const ICON_FILL: &str = "icon_fill";
+    pub(crate) const ICON_ALIGN: &str = "icon_align";
     pub(crate) const ICON_CORNER_RADIUS: &str = "icon_corner_radius";
     pub(crate) const VALUE: &str = "value";
     pub(crate) const SCROLL_OFFSET: &str = "scroll_offset";

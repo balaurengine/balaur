@@ -96,6 +96,7 @@ const KEYS: &[(&str, Shape)] = &[
     (k::SCALE, Shape::Pair),
     (k::TEXT_ALIGN, Shape::Words(w::ALIGNS)),
     (k::FLEX_DIRECTION, Shape::Words(w::FLEX_DIRECTIONS)),
+    (k::ICON_ALIGN, Shape::Words(w::ICON_ALIGNS)),
     (k::CURSOR, Shape::Words(w::cursor::ALL)),
     (k::TEXT_TRANSFORM, Shape::Words(tw::CASES)),
     (k::FIT, Shape::TextList),

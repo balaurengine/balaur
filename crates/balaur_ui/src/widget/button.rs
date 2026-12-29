@@ -35,6 +35,28 @@ struct Face {
     effects: balaur_text::Effects,
 }
 
+impl Face {
+    /// Where the caption starts with the other parts at the box's edges:
+    /// centred in the whole of `inner`, moved only as far as keeps it past
+    /// the icon, which ends at `from`, and a gap before the trailing part.
+    fn caption_x(&self, inner: egui::Rect, from: f32) -> f32 {
+        let caption = match (&self.shaped, &self.plain) {
+            (Some((shaped, _)), _) => shaped.size.x,
+            (None, Some(plain)) => plain.size().x,
+            (None, None) => return from,
+        };
+        let tail = self
+            .chip
+            .as_ref()
+            .map(|chip| chip.size.x)
+            .or_else(|| self.trailing.as_ref().map(|part| part.size().x));
+        let end = inner.max.x - tail.map_or(0.0, |width| width + self.gap);
+        (inner.center().x - caption / 2.0)
+            .min(end - caption)
+            .max(from)
+    }
+}
+
 /// The icon and the caption, measured but not yet painted. `width` is the
 /// box the layout gave the button, inside its padding: a `wrap` or `truncate`
 /// caption is shaped to what the other parts leave of it.
@@ -532,8 +554,10 @@ fn paint_face(
         return;
     }
     let align = style.align.as_deref();
-    let left = align == Some(w::START);
+    let edge = style.icon_at_edge();
+    let left = align == Some(w::START) || edge;
     let mut at_x = match align {
+        _ if edge => inner.min.x,
         Some(w::START) => inner.min.x,
         Some(w::END) => inner.max.x - face.size.x,
         _ => inner.center().x - face.size.x / 2.0,
@@ -592,6 +616,9 @@ fn paint_face(
         let place = pos2(across(at_x, icon.size().x), y);
         painter.icon(place, icon, tint, turns(&widget.icon));
         at_x += icon.size().x + face.gap;
+    }
+    if edge {
+        at_x = face.caption_x(inner, at_x);
     }
     if let Some((shaped, texture)) = &face.shaped {
         let origin = pos2(across(at_x, shaped.size.x), middle - shaped.size.y / 2.0);
