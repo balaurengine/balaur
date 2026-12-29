@@ -13,9 +13,10 @@ use egui::Color32;
 use smol_str::SmolStr;
 
 use crate::widget::class_words::{self, Words};
+use crate::widget::icons::{icon_family, icon_font};
 use crate::widget::node::{Widget, lays_out};
 use crate::widget::resolved::{Resolved, ResolvedFields, is_screen, overlays};
-use crate::widget::theme::{Style, WidgetTheme, face, icon_family, icon_font, styled, theme_of};
+use crate::widget::theme::{Style, WidgetTheme, face, styled, theme_of};
 
 /// One widget and the widgets laid out inside it, as an arena so the draw can
 /// recurse without holding a borrow of the world.

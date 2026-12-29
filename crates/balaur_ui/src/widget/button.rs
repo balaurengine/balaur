@@ -646,6 +646,19 @@ fn paint_face(
     if edge {
         at_x = caption_at;
     }
+    paint_caption(&painter, at, face, (at_x, middle), across, ink);
+}
+
+/// A face's caption, its left edge at `at_x` before `across` places it, about
+/// the line `middle`: shaped with its effects, else plain.
+fn paint_caption(
+    painter: &Brush,
+    at: &Painting<'_>,
+    face: &Face,
+    (at_x, middle): (f32, f32),
+    across: impl Fn(f32, f32) -> f32,
+    ink: Color32,
+) {
     if let Some((shaped, texture)) = &face.shaped {
         let origin = pos2(across(at_x, shaped.size.x), middle - shaped.size.y / 2.0);
         painter.glyphs(

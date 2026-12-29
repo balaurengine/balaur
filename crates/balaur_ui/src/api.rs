@@ -261,7 +261,7 @@ fn install_theme(m: &mut Module<Engine>) {
             &theme::for_widgets(eng),
             &std::rc::Rc::new(crate::widget::theme::WidgetTheme::default()),
         );
-        let font = crate::widget::theme::icon_font(&theme);
+        let font = crate::widget::icons::icon_font(&theme);
         let names = balaur_text::glyph_names(eng, balaur_text::FontProject::Host, font);
         Ok(names.get(name).map(String::from).unwrap_or_default())
     })

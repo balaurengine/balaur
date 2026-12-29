@@ -7,7 +7,9 @@ use std::rc::Rc;
 use balaur_core::Engine;
 use smol_str::SmolStr;
 
+use crate::vocabulary::tokens as t;
 use crate::widget::arena::Look;
+use crate::widget::theme::WidgetTheme;
 
 /// The glyph names of the icon font a look draws its icons in.
 pub(crate) struct Icons {
@@ -39,5 +41,25 @@ impl Icons {
             );
         }
         found.map(String::from)
+    }
+}
+
+/// The family a theme's icons draw in: its `[fonts]` `icon`, else its
+/// default.
+pub(crate) fn icon_family(
+    theme: &WidgetTheme,
+    project: balaur_text::FontProject,
+) -> egui::FontFamily {
+    crate::theme::weighted(project, icon_font(theme), 400.0, false)
+}
+
+/// The font a theme's icons are drawn in and named by: its `icon` font, or
+/// its default.
+pub(crate) fn icon_font(theme: &WidgetTheme) -> &str {
+    let icon = theme.font(t::FONT_ICON);
+    if icon.is_empty() {
+        theme.font(t::FONT_DEFAULT)
+    } else {
+        icon
     }
 }
