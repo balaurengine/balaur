@@ -239,7 +239,7 @@ fn check_class_tables(params: &toml::Value) -> Result<()> {
     }
     let named = params.get(k::CLASSES).and_then(toml::Value::as_array);
     for word in named.into_iter().flatten().filter_map(toml::Value::as_str) {
-        if class_words::word(word).is_none() {
+        if !word.is_empty() && class_words::word(word).is_none() {
             bail!("widget: `classes` names `{word}`, which `[ui] classes` does not declare");
         }
     }

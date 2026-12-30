@@ -163,10 +163,11 @@ impl Words {
 }
 
 /// The words `named` spells, in its order; a word no project declared is
-/// said once and left out.
+/// said once and left out. An empty one is a row not typed yet.
 pub(crate) fn words_of(named: &[smol_str::SmolStr]) -> Vec<&'static str> {
     named
         .iter()
+        .filter(|text| !text.is_empty())
         .filter_map(|text| {
             let found = word(text);
             if found.is_none() {
@@ -376,6 +377,12 @@ mod tests {
         let set = Words::of([second, balaur_core::facts::NARROW, first]);
         assert_eq!(&*set.list(), &[balaur_core::facts::NARROW, first, second]);
         assert!(word("zz_never").is_none());
+    }
+
+    #[test]
+    fn an_empty_word_is_a_row_not_typed_yet() {
+        let named = ["".into(), balaur_core::facts::WIDE.into(), "".into()];
+        assert_eq!(words_of(&named), [balaur_core::facts::WIDE]);
     }
 
     #[test]
