@@ -622,6 +622,22 @@ fn strikethrough_crosses_the_middle_and_overline_sits_on_top() {
 }
 
 #[test]
+fn a_background_is_one_box_behind_its_own_words() {
+    let (_, plain) = shaped_with("ab", |r| r.markup = true);
+    assert!(plain.behind.is_empty());
+    let marked = "a[background=#ff0000][u=#0000ff]b[/u][b]c[/b][/background]";
+    let (_, shaped) = shaped_with(marked, |r| r.markup = true);
+    assert_eq!(shaped.behind.len(), 1, "one box over two weights");
+    let fill = shaped.behind[0];
+    assert_eq!(fill.color, Some(Color32::from_rgb(255, 0, 0)));
+    assert!(fill.rect.min.x >= shaped.quads[0].rect.max.x - 2.0);
+    assert!(fill.rect.contains(shaped.quads[2].rect.center()));
+    assert_eq!(shaped.lines[0].color, Some(Color32::from_rgb(0, 0, 255)));
+    let first = shaped.pieces().next().unwrap();
+    assert_eq!(first.rect, fill.rect, "drawn under the glyphs");
+}
+
+#[test]
 fn a_marked_underline_runs_under_its_own_words_only() {
     let (_, shaped) = shaped_with("plain [u]marked[/u] plain", |r| r.markup = true);
     assert_eq!(shaped.lines.len(), 1);

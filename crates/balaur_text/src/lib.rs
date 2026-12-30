@@ -30,9 +30,11 @@ pub mod text_style;
 pub mod vocabulary;
 
 pub mod atlas;
+mod bars;
 mod shape;
 
 use atlas::GlyphAtlas;
+use bars::{backgrounds, decorations};
 pub use font::{Font, FontSettings};
 pub use fonts::{FaceFacts, FontProject, GlyphNames, LoadedFont, ProjectFonts, content_apart};
 pub use markup::Align;
@@ -295,6 +297,8 @@ pub struct Piece {
 
 pub struct Shaped {
     pub size: Vec2,
+    /// What `[background]` fills, drawn under the glyphs.
+    pub behind: Vec<Line>,
     pub quads: Vec<Quad>,
     /// Drawn over the glyphs, in the order cosmic-text lays them.
     pub lines: Vec<Line>,
@@ -311,7 +315,7 @@ pub struct Shaped {
 }
 
 impl Shaped {
-    /// Every glyph, then every line, in drawing order.
+    /// Every background, then every glyph, then every line, in drawing order.
     pub fn pieces(&self) -> impl Iterator<Item = Piece> + '_ {
         let glyphs = self.quads.iter().map(|quad| Piece {
             rect: quad.rect,
@@ -319,13 +323,14 @@ impl Shaped {
             color: quad.color,
             colored: quad.colored,
         });
-        let lines = self.lines.iter().map(|line| Piece {
+        let flat = |line: &Line| Piece {
             rect: line.rect,
             uv: line.uv,
             color: line.color,
             colored: false,
-        });
-        glyphs.chain(lines)
+        };
+        let behind = self.behind.iter().map(flat);
+        behind.chain(glyphs).chain(self.lines.iter().map(flat))
     }
 }
 
@@ -768,12 +773,14 @@ fn place_once(
     let mut quads = Vec::new();
     let mut pictures = Vec::new();
     let mut bars = Vec::new();
+    let mut boxes = Vec::new();
     let mut elided = false;
     let mut extent = Vec2::ZERO;
     for run in runs(buffer, options) {
         extent.x = extent.x.max(shape::line_width(&run, font.monospace_width));
         extent.y = extent.y.max(run.line_top + run.line_height);
         bars.extend(decorations(&run));
+        boxes.extend(backgrounds(&run, parsed));
         for glyph in run.glyphs {
             // cosmic-text's ellipsis covers no text, so its cluster is empty.
             elided |= glyph.start == glyph.end;
@@ -830,15 +837,18 @@ fn place_once(
     if let Some(width) = request.width {
         extent.x = width;
     }
-    let lines = match atlas.solid() {
+    let mut solid = |bars: Vec<(Rect, Option<Color32>)>| match atlas.solid() {
         Some(uv) if !bars.is_empty() => bars
             .into_iter()
             .map(|(rect, color)| Line { rect, uv, color })
             .collect(),
         _ => Vec::new(),
     };
+    let behind = solid(boxes);
+    let lines = solid(bars);
     Shaped {
         size: extent,
+        behind,
         quads,
         lines,
         elided,
@@ -847,61 +857,6 @@ fn place_once(
         hints: parsed.hints.clone(),
         text: parsed.spans.iter().map(|span| span.text.as_str()).collect(),
     }
-}
-
-/// The underline, strikethrough and overline bars of one laid-out line, with
-/// the colour each names: placed the way cosmic-text's own renderer places
-/// them (`render.rs`), from the face's metrics.
-pub(crate) fn decorations(run: &cosmic_text::LayoutRun<'_>) -> Vec<(Rect, Option<Color32>)> {
-    let colour = |c: Option<cosmic_text::Color>| {
-        c.map(|c| Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), c.a()))
-    };
-    let mut bars = Vec::new();
-    for span in run.decorations {
-        let glyphs = &run.glyphs[span.glyph_range.clone()];
-        // Min and max over every glyph, since a right-to-left run is stored
-        // right to left.
-        let (left, right) = glyphs
-            .iter()
-            .fold((f32::INFINITY, f32::NEG_INFINITY), |(l, r), g| {
-                (l.min(g.x), r.max(g.x + g.w))
-            });
-        if right <= left {
-            continue;
-        }
-        let data = &span.data;
-        let lines = &data.text_decoration;
-        let size = span.font_size;
-        let thick = |metrics: &cosmic_text::DecorationMetrics| (metrics.thickness * size).max(1.0);
-        let bar = |y: f32, height: f32| Rect::from_min_max(pos2(left, y), pos2(right, y + height));
-        let under = thick(&data.underline_metrics);
-        let under_y = run.line_y - data.underline_metrics.offset * size;
-        let under_colour = colour(lines.underline_color_opt.or(span.color_opt));
-        match lines.underline {
-            cosmic_text::UnderlineStyle::None => {}
-            cosmic_text::UnderlineStyle::Single => bars.push((bar(under_y, under), under_colour)),
-            cosmic_text::UnderlineStyle::Double => {
-                bars.push((bar(under_y, under), under_colour));
-                bars.push((bar(under_y + under * 2.0, under), under_colour));
-            }
-        }
-        if lines.strikethrough {
-            let height = thick(&data.strikethrough_metrics);
-            let y = run.line_y - data.strikethrough_metrics.offset * size;
-            bars.push((
-                bar(y, height),
-                colour(lines.strikethrough_color_opt.or(span.color_opt)),
-            ));
-        }
-        if lines.overline {
-            let y = (run.line_y - data.ascent * size).max(run.line_top);
-            bars.push((
-                bar(y, under),
-                colour(lines.overline_color_opt.or(span.color_opt)),
-            ));
-        }
-    }
-    bars
 }
 
 /// An outline around a block's glyphs, a shadow behind them and a glow round
@@ -1005,9 +960,14 @@ pub fn paint(
     };
     let mut mesh = Mesh::with_texture(texture);
     // Sized once: growing a mesh quad by quad was most of a caption's allocations.
-    let rects = effects.copies(tint).count() * (shaped.quads.len() + shaped.lines.len());
+    let rects = shaped.behind.len()
+        + effects.copies(tint).count() * (shaped.quads.len() + shaped.lines.len());
     mesh.reserve_triangles(rects * 2);
     mesh.reserve_vertices(rects * 4);
+    for back in &shaped.behind {
+        let color = back.color.unwrap_or(tint);
+        mesh.add_rect_with_uv(back.rect.translate(origin.to_vec2()), back.uv, color);
+    }
     for (shift, flat) in effects.copies(tint) {
         let at = origin.to_vec2() + shift;
         for quad in &shaped.quads {

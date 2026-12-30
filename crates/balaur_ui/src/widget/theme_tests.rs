@@ -470,4 +470,8 @@ fn a_colour_a_mark_names_is_the_theme_s() {
     );
     assert_eq!(said("[color=nobody]text"), "[color=nobody]text");
     assert_eq!(said("[color=quiet"), "[color=#102030ff");
+    assert_eq!(
+        said("[background=quiet][u=quiet]gap[/u][/background] [color=quiet]x[/color]"),
+        "[background=#102030ff][u=#102030ff]gap[/u][/background] [color=#102030ff]x[/color]"
+    );
 }

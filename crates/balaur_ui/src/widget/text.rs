@@ -657,22 +657,27 @@ pub(crate) fn shown_caption(
         return smol_str::SmolStr::default();
     }
     let caption = caption(eng, widget);
-    if widget.markup && caption.contains(COLOR_MARK) {
+    if widget.markup && COLOR_MARKS.iter().any(|mark| caption.contains(mark)) {
         return in_theme(&caption, theme);
     }
     caption
 }
 
-const COLOR_MARK: &str = "[color=";
+/// The marks that take a colour.
+const COLOR_MARKS: [&str; 3] = ["[color=", "[background=", "[u="];
 
-/// `text` with each `[color=name]` the theme has a colour by spelled as its
-/// hex, which is what the shaper reads; a name it has none by stays text.
+/// `text` with each colour a mark names spelled as the theme's hex, which is
+/// what the shaper reads; a name the theme has no colour by stays text.
 pub(crate) fn in_theme(text: &str, theme: &crate::widget::theme::WidgetTheme) -> smol_str::SmolStr {
     use std::fmt::Write as _;
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
-    while let Some(at) = rest.find(COLOR_MARK) {
-        let (before, mark) = rest.split_at(at + COLOR_MARK.len());
+    let next = |rest: &str| {
+        let ends = COLOR_MARKS.map(|mark| rest.find(mark).map(|at| at + mark.len()));
+        ends.into_iter().flatten().min()
+    };
+    while let Some(at) = next(rest) {
+        let (before, mark) = rest.split_at(at);
         out.push_str(before);
         let end = mark.find(']').unwrap_or(mark.len());
         let (name, after) = mark.split_at(end);

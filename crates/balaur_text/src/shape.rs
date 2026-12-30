@@ -300,6 +300,9 @@ impl<'p> Marked<'p> {
         {
             attrs = attrs.underline(cosmic_text::UnderlineStyle::Single);
         }
+        if let Some(color) = span.lines.underline_color {
+            attrs = attrs.underline_color(cosmic_color(color));
+        }
         if span.lines.strikethrough {
             attrs = attrs.strikethrough();
         }
@@ -421,6 +424,7 @@ pub(crate) fn spans_of(request: &RequestRef<'_>) -> markup::Markup {
             italic: false,
             lines: crate::markup::Lines::default(),
             color: None,
+            background: None,
             size: None,
             font: None,
             wave: None,

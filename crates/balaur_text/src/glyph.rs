@@ -155,7 +155,7 @@ impl GlyphMesher {
                         origin,
                     ));
                 }
-                for (bar, _) in crate::decorations(&run) {
+                for (bar, _) in crate::bars::decorations(&run) {
                     let (top, bottom) = (base - bar.min.y, base - bar.max.y);
                     bars.push([
                         [bar.min.x, bottom],

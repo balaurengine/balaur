@@ -216,6 +216,7 @@ impl BitmapFont {
         super::Shaped {
             size: vec2(widest, top + self.line_height * scale),
             quads,
+            behind: Vec::new(),
             lines: Vec::new(),
             elided: false,
             pictures: Vec::new(),

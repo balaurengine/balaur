@@ -28400,7 +28400,7 @@
       },
       "markup": {
         "default": false,
-        "description": "Read inline marks in the text: `[b]`, `[i]`, `[color=#hex]` or a colour of the theme by its name, `[center]`, `[right]`, `[wave amp=N freq=N]` and `[img=path width=N]`; off, brackets are text",
+        "description": "Read inline marks in the text: `[b]`, `[i]`, `[color=#hex]` or a colour of the theme by its name, `[background=color]`, `[u=color]`, `[center]`, `[right]`, `[wave amp=N freq=N]` and `[img=path width=N]`; off, brackets are text",
         "type": "bool"
       },
       "max_lines": {

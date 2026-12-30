@@ -1,8 +1,8 @@
 //! Inline marks in a string: the small tag set a localized string carries.
 //!
-//! `[b]`, `[i]`, `[u]`, `[s]`, `[o]`, `[color=#rrggbb]`, `[size=24]`,
-//! `[font=fonts/Mono.ttf]`, `[wave amp=8 freq=4]`, `[url=target]` and `[hint=text]` wrap
-//! text; `[center]`, `[left]` and `[right]` set the block's alignment;
+//! `[b]`, `[i]`, `[u]`, `[u=#rrggbb]`, `[s]`, `[o]`, `[color=#rrggbb]`,
+//! `[background=#rrggbb]`, `[size=24]`, `[font=fonts/Mono.ttf]`,
+//! `[wave amp=8 freq=4]`, `[url=target]` and `[hint=text]` wrap text; `[center]`, `[left]` and `[right]` set the block's alignment;
 //! `[img=path width=32 height=32]` stands alone. Anything else in brackets is
 //! text, so a string that was never markup still reads as it was written.
 
@@ -10,7 +10,9 @@ use crate::vocabulary::words as vocab;
 use egui::Color32;
 
 const COLOR: &str = "color";
+const BACKGROUND: &str = "background";
 const HINT: &str = "hint";
+const UNDERLINE: &str = "u";
 const URL: &str = "url";
 const WAVE: &str = "wave";
 
@@ -21,6 +23,8 @@ pub(crate) struct Span {
     pub(crate) italic: bool,
     pub(crate) lines: Lines,
     pub(crate) color: Option<Color32>,
+    /// What is filled behind the run, line by line.
+    pub(crate) background: Option<Color32>,
     /// A size in the request's pixels, over the block's.
     pub(crate) size: Option<SpanSize>,
     /// A font, as a text's `font` row names one, over the block's.
@@ -39,6 +43,8 @@ pub(crate) struct Span {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Lines {
     pub(crate) underline: bool,
+    /// The underline's colour; `None` takes the block's, else the text's.
+    pub(crate) underline_color: Option<Color32>,
     pub(crate) strikethrough: bool,
     pub(crate) overline: bool,
 }
@@ -134,14 +140,22 @@ pub(crate) struct Markup {
     pub(crate) hints: Vec<String>,
 }
 
+/// What an underline is drawn in: the text's own colour or one its mark names.
+#[derive(Clone, Copy)]
+enum LineInk {
+    Text,
+    Named(Color32),
+}
+
 #[derive(Clone, Default)]
 struct Style {
     bold: u32,
     italic: u32,
-    underline: u32,
     strikethrough: u32,
     overline: u32,
     colors: Vec<Color32>,
+    backgrounds: Vec<Color32>,
+    underlines: Vec<LineInk>,
     sizes: Vec<SpanSize>,
     fonts: Vec<String>,
     waves: Vec<(f32, f32)>,
@@ -156,11 +170,16 @@ impl Style {
             bold: self.bold > 0,
             italic: self.italic > 0,
             lines: Lines {
-                underline: self.underline > 0,
+                underline: !self.underlines.is_empty(),
+                underline_color: match self.underlines.last() {
+                    Some(LineInk::Named(color)) => Some(*color),
+                    _ => None,
+                },
                 strikethrough: self.strikethrough > 0,
                 overline: self.overline > 0,
             },
             color: self.colors.last().copied(),
+            background: self.backgrounds.last().copied(),
             size: self.sizes.last().copied(),
             font: self.fonts.last().cloned(),
             wave: self.waves.last().copied(),
@@ -181,7 +200,6 @@ impl Style {
                 let count = match mark {
                     Mark::Bold => &mut self.bold,
                     Mark::Italic => &mut self.italic,
-                    Mark::Underline => &mut self.underline,
                     Mark::Strikethrough => &mut self.strikethrough,
                     Mark::Overline => &mut self.overline,
                 };
@@ -194,6 +212,8 @@ impl Style {
             Tag::Size(size) => push_or_pop(&mut self.sizes, size),
             Tag::Font(font) => push_or_pop(&mut self.fonts, font),
             Tag::Color(color) => push_or_pop(&mut self.colors, color),
+            Tag::Background(color) => push_or_pop(&mut self.backgrounds, color),
+            Tag::Underline(line) => push_or_pop(&mut self.underlines, line),
             Tag::Wave(wave) => push_or_pop(&mut self.waves, wave),
             Tag::Link(target) => scoped(links, &mut self.links, target),
             Tag::Hint(said) => scoped(hints, &mut self.hints, said),
@@ -283,7 +303,6 @@ pub(crate) fn parse(source: &str) -> Markup {
 enum Mark {
     Bold,
     Italic,
-    Underline,
     Strikethrough,
     Overline,
 }
@@ -302,6 +321,10 @@ enum Tag {
     /// A mark, and whether this tag opens it.
     Toggle(Mark, bool),
     Color(Option<Color32>),
+    /// A colour behind the text; `None` closes.
+    Background(Option<Color32>),
+    /// A line under the text; `None` closes.
+    Underline(Option<LineInk>),
     /// A size in the request's pixels; `None` closes.
     Size(Option<SpanSize>),
     /// A font, by the reference a `font` row takes; `None` closes.
@@ -325,7 +348,11 @@ fn tag_of(tag: &str) -> Option<Tag> {
     match (name, closing) {
         ("b", on) => Some(Tag::Toggle(Mark::Bold, !on)),
         ("i", on) => Some(Tag::Toggle(Mark::Italic, !on)),
-        ("u", on) => Some(Tag::Toggle(Mark::Underline, !on)),
+        (UNDERLINE, true) => Some(Tag::Underline(None)),
+        (UNDERLINE, false) if args.is_empty() => Some(Tag::Underline(Some(LineInk::Text))),
+        (UNDERLINE, false) => {
+            color_of(args.trim()).map(|c| Tag::Underline(Some(LineInk::Named(c))))
+        }
         ("s", on) => Some(Tag::Toggle(Mark::Strikethrough, !on)),
         ("o", on) => Some(Tag::Toggle(Mark::Overline, !on)),
         (vocab::markup::SIZE, true) => Some(Tag::Size(None)),
@@ -337,6 +364,8 @@ fn tag_of(tag: &str) -> Option<Tag> {
         }
         (COLOR, true) => Some(Tag::Color(None)),
         (COLOR, false) => color_of(args.trim()).map(|c| Tag::Color(Some(c))),
+        (BACKGROUND, true) => Some(Tag::Background(None)),
+        (BACKGROUND, false) => color_of(args.trim()).map(|c| Tag::Background(Some(c))),
         (WAVE, true) => Some(Tag::Wave(None)),
         (WAVE, false) => {
             let amp = number_arg(args, "amp").unwrap_or(4.0);
@@ -434,6 +463,27 @@ mod tests {
         assert_eq!(parsed.spans[1].color, Some(Color32::from_rgb(0, 255, 0)));
         assert_eq!(parsed.spans[2].color, Some(Color32::from_rgb(255, 0, 0)));
         assert_eq!(parsed.spans[3].color, None);
+    }
+
+    #[test]
+    fn a_background_and_an_underline_colour_ride_on_their_run() {
+        let parsed = parse("a [background=#ff0000][u=#0000ff]b[/u] c[/background] [u]d[/u]");
+        assert_eq!(texts(&parsed), ["a ", "b", " c", " ", "d"]);
+        let red = Some(Color32::from_rgb(255, 0, 0));
+        let [plain, both, filled, _, lined] = parsed.spans.as_slice() else {
+            panic!("five runs, not {}", parsed.spans.len());
+        };
+        assert_eq!((plain.background, plain.lines.underline), (None, false));
+        assert_eq!(both.background, red);
+        assert!(both.lines.underline);
+        assert_eq!(
+            both.lines.underline_color,
+            Some(Color32::from_rgb(0, 0, 255))
+        );
+        assert_eq!((filled.background, filled.lines.underline), (red, false));
+        assert!(lined.lines.underline);
+        assert_eq!(lined.lines.underline_color, None);
+        assert_eq!(texts(&parse("[u=nobody]x")), ["[u=nobody]x"]);
     }
 
     #[test]
