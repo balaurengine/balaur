@@ -425,8 +425,9 @@ pub fn heard(state: &mut editor::State, event: any) {
             log::info("added deps/{alias}");
         }
     } else if kind == statuses::FAILED && event[log_fields::JOB].as_str() != command::COPY {
+        // The panel says it: a site that is down is no fault of the editor's.
         state.library.forge_says = event[log_fields::MESSAGE].as_str();
-        log::warn("Forge: " + event[log_fields::MESSAGE].as_str());
+        log::info("Forge: " + event[log_fields::MESSAGE].as_str());
     } else {
         return;
     }

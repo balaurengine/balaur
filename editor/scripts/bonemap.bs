@@ -252,7 +252,7 @@ pub fn save(state: &mut editor::State) {
         }
     }
     if mapped.len() == 0 {
-        log::warn("nothing to save: fill some rows first");
+        log::info("nothing to save: fill some rows first");
         return;
     }
     let path = if state.bonemap.path == "" { default_path(state) } else { state.bonemap.path };

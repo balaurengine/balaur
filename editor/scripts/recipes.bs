@@ -635,7 +635,7 @@ fn soft_parts_2d(state: editor::State, node: any) -> any {
     if node.has(POLYGON) {
         let mesh = node[POLYGON][MESH];
         if !names_mesh(mesh) {
-            log::warn("{node["name"]}'s polygon has no mesh yet: trace or draw it first");
+            log::info("{node["name"]}'s polygon has no mesh yet: trace or draw it first");
             return nil;
         }
         let body: any = { fields::KIND: physics2d::SOFT_VOLUMETRIC, MESH: util::copy(mesh) };

@@ -377,7 +377,7 @@ pub fn option(state: &mut editor::State, key: str, value: float) -> bool {
 pub fn cut(state: &mut editor::State) {
     let path = assetdoc::file_at(state, [TEXTURE]);
     if path == "" {
-        log::warn("the sheet names no texture to cut: set its texture first");
+        log::info("the sheet names no texture to cut: set its texture first");
         return;
     }
     let held = state.viewer.sheet;
@@ -439,7 +439,7 @@ const TRACE_SCALE: float = 1.0;
 pub fn cut_islands(state: &mut editor::State) {
     let path = assetdoc::file_at(state, [TEXTURE]);
     if path == "" {
-        log::warn("the sheet names no texture to cut: set its texture first");
+        log::info("the sheet names no texture to cut: set its texture first");
         return;
     }
     let pixels = render::texture_size(path);
