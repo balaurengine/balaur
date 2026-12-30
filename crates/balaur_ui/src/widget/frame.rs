@@ -165,7 +165,13 @@ fn outlined(
     if let Some((width, runs)) = edge_runs(rect, radius, [left, top, right, bottom]) {
         let mut shapes = vec![paint::filled(rect, radius, fill)];
         let stroke = egui::Stroke::new(width, color);
-        shapes.extend(runs.into_iter().map(|run| paint::line(run, stroke)));
+        for run in runs {
+            if style.dashed == Some(true) {
+                shapes.extend(paint::dashed(&run, stroke, 6.0, 5.0));
+            } else {
+                shapes.push(paint::line(run, stroke));
+            }
+        }
         return paint::group(shapes);
     }
     // Sides of different widths: egui strokes all four alike, so each band is
@@ -188,7 +194,10 @@ fn outlined(
 
 #[cfg(test)]
 mod tests {
-    use super::edge_runs;
+    use egui::Color32;
+
+    use super::{edge_runs, outlined};
+    use crate::widget::theme::Style;
 
     fn runs(sides: [f32; 4]) -> Option<(f32, Vec<Vec<egui::Pos2>>)> {
         let rect = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(100.0, 40.0));
@@ -214,6 +223,26 @@ mod tests {
     fn two_sides_apart_are_two_straight_runs() {
         let (_, found) = runs([2.0, 0.0, 2.0, 0.0]).expect("one width");
         assert_eq!(found.iter().map(Vec::len).collect::<Vec<_>>(), [2, 2]);
+    }
+
+    #[test]
+    fn a_dashed_edge_on_one_side_draws_its_dashes() {
+        let rect = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(26.0, 40.0));
+        let lines = |dashed| {
+            let style = Style {
+                stroke: Some(Color32::RED),
+                border: Some([0.0, 0.0, 0.0, 2.0]),
+                dashed: Some(dashed),
+                ..Style::default()
+            };
+            let shape = outlined(rect, egui::CornerRadius::ZERO, Color32::TRANSPARENT, &style);
+            let egui::Shape::Vec(shapes) = shape else {
+                panic!("a fill and its edge");
+            };
+            shapes.len() - 1
+        };
+        assert_eq!(lines(false), 1);
+        assert_eq!(lines(true), 3, "6 on, 5 off along 26");
     }
 
     #[test]
