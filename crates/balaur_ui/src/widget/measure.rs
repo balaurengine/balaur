@@ -746,7 +746,7 @@ impl<'a> Measure<'a> {
             if let Some(room) =
                 crate::widget::text::caption_room((widget, style), text.x, inside, taken)
             {
-                let caption = caption(self.eng, widget);
+                let caption = crate::widget::text::shown_caption(self.eng, widget, style, theme);
                 text = self.caption_in(index, &caption, widget, theme, room);
             }
         }
@@ -1064,7 +1064,8 @@ impl<'a> Measure<'a> {
             let boxed = self.button_in(index, widget, &at, width);
             vec2(width, boxed.y) - inset
         } else {
-            let caption = caption(self.eng, widget);
+            let look = crate::widget::arena::look_of(arena, index, &at);
+            let caption = crate::widget::text::shown_caption(self.eng, widget, &look.style, &at);
             if caption.is_empty() {
                 return None;
             }

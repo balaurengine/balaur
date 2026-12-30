@@ -319,3 +319,34 @@ fn a_wrapping_label_in_a_box_a_hair_short_draws_on_one_line() {
         natural.x
     );
 }
+
+// A mark's colour named by the theme takes no room: a wrapping label and a
+// wrapping button stand one line tall with it, as without.
+#[test]
+fn a_theme_colour_in_a_mark_takes_no_room() {
+    let (dir, app) = app_with_editor_fonts();
+    std::fs::create_dir_all(dir.path().join("themes")).unwrap();
+    std::fs::write(
+        dir.path().join("themes/game.toml"),
+        "type = \"widget_theme\"\n\n[colors]\nquiet = \"#808080\"\n",
+    )
+    .unwrap();
+    let ctx = egui::Context::default();
+    for kind in ["label", "button"] {
+        let height = |text: &str| {
+            let row = toml::toml! { kind = "row" x = 0.0 y = 0.0 width = 300.0 theme = "themes/game.toml" };
+            let row = add_widget(&app, &row.into());
+            let said = toml::toml! { kind = kind text = text shrink = 1.0 widget_text = { wrap = true, markup = true } };
+            let said = add_child_widget(&app, row, "Said", &said.into());
+            settle(&app, &ctx);
+            settle(&app, &ctx);
+            balaur_ui::widget_rect(said).expect("it drew").height()
+        };
+        let plain = height("the bottle (7)");
+        let marked = height("[color=quiet]the[/color] bottle [color=quiet](7)[/color]");
+        assert!(
+            (marked - plain).abs() < 0.01,
+            "{kind}: {marked} for {plain}"
+        );
+    }
+}
