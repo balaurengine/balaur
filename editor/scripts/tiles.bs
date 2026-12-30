@@ -540,7 +540,7 @@ pub fn tile_count(state: &mut editor::State) -> int {
         if size.y > 0.0 {
             height = size.y;
         } else {
-            log::warn("tile set texture {set.texture}: no size");
+            log::warn("tiles: tile set texture {set.texture}: no size");
         }
         sheet = Sheet { path: set.texture, height: height };
         state.tiles.sheet = sheet;
@@ -752,7 +752,7 @@ pub fn add_layer(state: &mut editor::State) -> bool {
         return false;
     }
     if !editable(state) {
-        log::warn("select a tilemap to add a layer beside it");
+        log::info("select a tilemap to add a layer beside it");
         return false;
     }
     sceneedit::duplicate_selected(state);
@@ -953,13 +953,13 @@ fn tileset_file(state: editor::State) -> str? {
 fn edit_tile(state: &mut editor::State, key: str, value: any) -> bool {
     let relative_path = tileset_file(state);
     if relative_path == nil {
-        log::warn("this map's tile set is written on the node, so there is no file to edit");
+        log::info("this map's tile set is written on the node, so there is no file to edit");
         return false;
     }
     let path = util::engine_path(state.game_root, relative_path.unwrap());
     let definition = assets::load(path);
     if definition.kind() != types::KIND_MAP {
-        log::warn("the tile set will not load: {definition}");
+        log::warn("tiles: the tile set will not load: {definition}");
         return false;
     }
     let tiles: any = if definition[panel_keys::TILES].kind() == types::KIND_MAP { definition[panel_keys::TILES] } else { {} };

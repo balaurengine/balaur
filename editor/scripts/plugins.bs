@@ -133,17 +133,17 @@ pub fn load(state: &mut editor::State) {
 fn load_one(state: &mut editor::State, host: Node, path: str, id: str) {
     // A plugin loaded before this one may have freed the host.
     if !host.is_valid() {
-        log::warn("{path}: the plugins' host is gone; skipped");
+        log::warn("plugins: {path}: the plugins' host is gone; skipped");
         return;
     }
     let node = host.add_child(id);
     node.attach_script(path);
     if !node.is_valid() {
-        log::warn("{path}: its script freed its own node; skipped");
+        log::warn("plugins: {path}: its script freed its own node; skipped");
         return;
     }
     if !node.has_method("register") {
-        log::warn("{path}: no register(); skipped");
+        log::warn("plugins: {path}: no register(); skipped");
         node.queue_free();
         return;
     }

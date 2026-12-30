@@ -250,7 +250,7 @@ fn texture_size(state: &mut editor::State) -> Size? {
     if size.x > 0.0 && size.y > 0.0 {
         found = Size { width: size.x, height: size.y };
     } else {
-        log::warn("texture {texture}: no size");
+        log::warn("polygon: texture {texture}: no size");
     }
     state.polygon.texture = Texture { path: texture, size: found };
     signals::inspector(state);
@@ -302,7 +302,7 @@ fn ensure_mesh(state: editor::State) -> any {
         return found;
     }
     if !editable(state) {
-        log::warn("this polygon's mesh is a file; embed it to edit it here");
+        log::info("this polygon's mesh is a file; embed it to edit it here");
         return nil;
     }
     let edited_component = component(state, model::selected_node(state));
@@ -430,7 +430,7 @@ pub fn fill(state: &mut editor::State) {
     }
     let triangles = polyfill::triangulate(mesh);
     if triangles.len() == 0 {
-        log::warn("triangulate needs an outline of three points or more");
+        log::info("triangulate needs an outline of three points or more");
         return;
     }
     begin(state, "triangulate polygon");
@@ -597,7 +597,7 @@ fn rig_bone_paths(state: editor::State) -> [str]? {
     }
     let rig = rig_root(state);
     if !rig.is_valid() {
-        log::warn("polygon rig '{edited_component["skeleton"].as_str()}' names no node");
+        log::warn("polygon: polygon rig '{edited_component["skeleton"].as_str()}' names no node");
         return nil;
     }
     let base = rig.path();
@@ -745,11 +745,11 @@ pub fn trace(state: &mut editor::State) {
     }
     let texture = edited_component[panel_keys::TEXTURE].as_str();
     if texture == "" {
-        log::warn("this polygon has no texture to trace");
+        log::info("this polygon has no texture to trace");
         return;
     }
     if !editable(state) {
-        log::warn("this polygon's mesh is a file; embed it to trace into it");
+        log::info("this polygon's mesh is a file; embed it to trace into it");
         return;
     }
     let options: any = {
@@ -759,7 +759,7 @@ pub fn trace(state: &mut editor::State) {
     };
     let loops = render::trace_texture(state.game_root + "/" + texture, options);
     if loops.len() == 0 || loops[0].len() < 3 {
-        log::warn("{texture} has no opaque pixels at this threshold");
+        log::info("{texture} has no opaque pixels at this threshold");
         return;
     }
     let outline = loops[0];

@@ -255,7 +255,7 @@ fn row(state: editor::State, name: str, mine: str) -> Row {
 pub fn export(state: editor::State, name: str) {
     let text = fs::read(directory(state) + "/" + name);
     if text == nil {
-        log::warn("{name} could not be read");
+        log::warn("session: {name} could not be read");
         return;
     }
     let text = text.unwrap();
@@ -311,7 +311,7 @@ pub fn open(state: &mut editor::State, name: str) {
 fn warn_if_stale(state: editor::State, name: str) {
     let recorded = util::map_or_empty(state.session.header)[SCRIPTS].as_str();
     if recorded != "" && recorded != fingerprint(state) {
-        log::warn("{name}: the scripts have changed since this was recorded");
+        log::warn("session: {name}: the scripts have changed since this was recorded");
     }
 }
 

@@ -554,10 +554,8 @@ pub fn instances(state: &mut editor::State) {
     }
     // Structure is the prefab's.
     let before = state.nodes.len();
-    selftest::expect_warning("cannot add a node inside a prefab");
     sceneedit::add_child(state);
     selftest::check(state.nodes.len() == before, "adding a node inside an instance is refused");
-    selftest::expect_warning("cannot delete a node inside a prefab");
     sceneedit::delete_selected(state);
     selftest::check(state.nodes.len() == before, "deleting a node inside an instance is refused");
     selftest::check(selftest::mirror_resolves(state), "every row still resolves, instanced ones included");
@@ -611,7 +609,6 @@ pub fn placing(state: &mut editor::State) {
     selftest::check(selftest::mirror_resolves(state), "every row resolves, the new prefab's included");
     // A scene that instanced itself would recurse; the command refuses.
     let held = state.nodes.len();
-    selftest::expect_warning("a scene cannot instantiate itself");
     sceneedit::instance_scene(state, state.scene_rel);
     selftest::check(state.nodes.len() == held, "a scene refuses to instance itself");
     shell::undo(state);

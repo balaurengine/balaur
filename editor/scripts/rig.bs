@@ -593,7 +593,7 @@ pub fn mirror(state: &mut editor::State, axis: str) {
     }
     let bones = util::list_or_empty(skeleton::bones(root));
     if bones.len() == 0 {
-        log::warn("nothing to mirror: this node carries no bones");
+        log::info("nothing to mirror: this node carries no bones");
         return;
     }
     let base = root.path();
@@ -941,7 +941,7 @@ pub fn physical_bones(state: &mut editor::State) {
     let root = held.unwrap();
     let segments = ragdoll::segments(found);
     if segments.len() == 0 {
-        log::warn("no physical skeleton: this node carries no bones long enough to hold a shape, and a tip bone needs a `length`");
+        log::info("no physical skeleton: this node carries no bones long enough to hold a shape, and a tip bone needs a `length`");
         return;
     }
     history::record(state, "create physical skeleton");

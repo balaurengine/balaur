@@ -72,7 +72,7 @@ pub fn mirror(state: &mut editor::State, axis: str) {
         return;
     }
     if !polygon::editable(state) {
-        log::warn("this polygon's mesh is a file; embed it to mirror it");
+        log::info("this polygon's mesh is a file; embed it to mirror it");
         return;
     }
     let at = polygon::picked(state);

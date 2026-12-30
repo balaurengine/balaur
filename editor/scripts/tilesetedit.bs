@@ -983,7 +983,7 @@ fn fit_columns(state: &mut editor::State) {
     let path = assetdoc::file_at(state, [TEXTURE]);
     let found = tiles::set_of(util::map_or_empty(assetdoc::definition(state)));
     if path == "" || found == nil {
-        log::warn("the set needs a texture and a tile size before its columns fit");
+        log::info("the set needs a texture and a tile size before its columns fit");
         return;
     }
     let set = found.unwrap();

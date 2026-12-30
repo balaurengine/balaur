@@ -382,7 +382,7 @@ pub fn new_folder(state: &mut editor::State) {
 pub fn rename_asset(state: &mut editor::State, name: str) {
     state.assets.renaming = false;
     if name == "" || name.contains("/") {
-        log::warn("a name cannot be empty or contain a slash");
+        log::info("a name cannot be empty or contain a slash");
         return;
     }
     let from = state.assets.selected;
@@ -391,7 +391,7 @@ pub fn rename_asset(state: &mut editor::State, name: str) {
         return;
     }
     if fs::exists(asset_path(state, to)) {
-        log::warn("res://{to} already exists");
+        log::info("res://{to} already exists");
         return;
     }
     // The engine moves the file and rewrites every `.toml` naming it.
@@ -407,7 +407,7 @@ pub fn delete_asset(state: &mut editor::State) {
     if fs::remove(asset_path(state, relative_path)) {
         log::info("deleted res://{relative_path}");
     } else {
-        log::warn("res://{relative_path} was not there");
+        log::info("res://{relative_path} was not there");
     }
     model::forget(state);
     state.assets.selected = "";
@@ -470,7 +470,7 @@ fn refuse_in_dependency(state: editor::State, relative_path: str) -> bool {
     if dependency_entry == nil {
         return false;
     }
-    log::warn("res://{relative_path} is in the dependency {dependency_entry.unwrap().alias}, which is read-only here: make it local to change it, or edit the dependency");
+    log::info("res://{relative_path} is in the dependency {dependency_entry.unwrap().alias}, which is read-only here: make it local to change it, or edit the dependency");
     true
 }
 
@@ -525,7 +525,7 @@ fn edit_dependency(state: editor::State) {
     if dependency_entry.kind == general::PATH {
         let opened = util::map_or_empty(project::open_beside(state.game_root + "/" + dependency_entry.path));
         if opened[log_fields::ERROR] != nil {
-            log::warn(opened[log_fields::ERROR].as_str());
+            log::warn("dock: " + opened[log_fields::ERROR].as_str());
         }
         return;
     }

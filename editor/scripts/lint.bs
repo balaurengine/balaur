@@ -307,7 +307,7 @@ pub fn mapped(state: &mut editor::State, event: any) {
         merge(state);
         signals::changed(state, changes::EVENT_MAP);
     } else {
-        log::warn("no event map: " + event[log_fields::MESSAGE].as_str());
+        log::warn("lint: no event map: " + event[log_fields::MESSAGE].as_str());
     }
     if state.lint.again {
         state.lint.again = false;

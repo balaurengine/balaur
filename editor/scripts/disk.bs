@@ -129,13 +129,13 @@ pub fn scene_heard(state: &mut editor::State, paths: [any]) -> Reread? {
             state.scene_disk = text;
             let doc = toml::parse(text);
             if doc == nil {
-                log::warn("{state.scene_rel} on disk is not TOML; the scene stays as it was");
+                log::warn("disk: {state.scene_rel} on disk is not TOML; the scene stays as it was");
                 return nil;
             }
             if !history::dirty(state) {
                 return Reread { doc: doc, fresh: true };
             }
-            log::warn("{state.scene_rel} changed on disk; the unsaved edits here stay, and saving writes over it");
+            log::warn("disk: {state.scene_rel} changed on disk; the unsaved edits here stay, and saving writes over it");
         }
     }
     if prefab { Reread { doc: model::scene_table(state), fresh: false } } else { nil }

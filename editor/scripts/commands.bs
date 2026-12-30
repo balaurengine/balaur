@@ -529,7 +529,7 @@ fn run_with_argument(state: &mut editor::State, id: str) {
     } else if id.starts_with("distribute:") {
         arrange::distribute(state, id.slice(11, id.len()).parse_int());
     } else {
-        log::warn("no command named {id}");
+        log::warn("commands: no command named {id}");
     }
 }
 

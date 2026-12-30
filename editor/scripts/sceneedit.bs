@@ -101,7 +101,7 @@ fn refuse_structure(state: editor::State, what: str) -> bool {
     if !model::is_instanced(found) {
         return false;
     }
-    log::warn("cannot " + what + " inside a prefab; open " + prefab_of(found) + " to change its structure");
+    log::info("cannot " + what + " inside a prefab; open " + prefab_of(found) + " to change its structure");
     true
 }
 
@@ -118,7 +118,7 @@ pub fn instance_scene(state: &mut editor::State, rel: str) {
         return;
     }
     if rel == state.scene_rel {
-        log::warn("a scene cannot instantiate itself");
+        log::info("a scene cannot instantiate itself");
         return;
     }
     history::record(state, "instance " + rel);
@@ -520,7 +520,7 @@ pub fn delete_selected(state: &mut editor::State) {
     let rows = selection::roots(state);
     for row in rows {
         if model::is_scene_root(state, model::node(state, row)) {
-            log::warn("the scene's root stays: a scene has one");
+            log::info("the scene's root stays: a scene has one");
             return;
         }
     }

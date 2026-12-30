@@ -208,7 +208,7 @@ pub fn heard(state: &mut editor::State, paths: [any]) {
         listed = if listed == "" { one } else { listed + ", " + one };
     }
     if listed != "" {
-        log::warn("project.toml: {listed} takes effect once the project is opened again; the rest applies now");
+        log::info("project.toml: {listed} takes effect once the project is opened again; the rest applies now");
     }
 }
 

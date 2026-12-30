@@ -36,7 +36,7 @@ pub fn all(state: editor::State) -> [Preset] {
         }
         let table = toml::parse(text.unwrap());
         if table.kind() != types::KIND_MAP {
-            log::warn("{path} does not parse");
+            log::warn("presets: {path} does not parse");
             continue;
         }
         for name in table.keys() {
@@ -90,7 +90,7 @@ fn read(name: str, body: any) -> Preset? {
     let source = data.unwrap();
     let entries = source.components;
     if entries.len() == 0 {
-        log::warn("preset {name} needs a `components` list");
+        log::warn("presets: preset {name} needs a `components` list");
         return nil;
     }
     let components: [str] = [];
@@ -120,6 +120,6 @@ fn read(name: str, body: any) -> Preset? {
 
 fn bad_preset(name: str, errors: [DecodeError]) {
     for error in errors {
-        log::warn("preset {name}: {error.path} expects {error.expected}, got {error.received}");
+        log::warn("presets: preset {name}: {error.path} expects {error.expected}, got {error.received}");
     }
 }

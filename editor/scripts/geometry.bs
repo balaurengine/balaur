@@ -122,7 +122,7 @@ fn absolute(state: editor::State) -> str {
 pub fn open(state: &mut editor::State, rel: str) {
     let parsed = toml::read(state.game_root + "/" + rel);
     if parsed == nil || parsed.kind() != types::KIND_MAP {
-        log::warn("{rel} does not read as TOML");
+        log::warn("geometry: {rel} does not read as TOML");
         return;
     }
     let kind = parsed[fields::TYPE].as_str();

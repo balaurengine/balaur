@@ -57,7 +57,6 @@ pub fn assets(state: &mut editor::State) {
     selftest::check(state.assets.selected == "renamed-folder", "the selection followed the rename");
     let user = fs::read(root + "renamed-folder/user.toml").or("");
     selftest::check(user.contains("\"renamed-folder/thing.toml\" # kept"), "the rename rewrote the reference and kept the comment");
-    selftest::expect_warning("a name cannot be empty or contain a slash");
     dock::rename_asset(state, "with/slash");
     selftest::check(fs::exists(root + "renamed-folder"), "a name with a slash is refused");
     dock::delete_asset(state);

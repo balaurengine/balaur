@@ -252,7 +252,7 @@ pub fn toggle_focus(state: &mut editor::State) {
         return;
     }
     if !focus_target(state) {
-        log::warn("nothing to focus: the selection has no script");
+        log::info("nothing to focus: the selection has no script");
         return;
     }
     let was: any = {};
@@ -968,7 +968,7 @@ pub fn write_picture(state: &mut editor::State) {
     model::write(state);
     let output = picture::write(state.game_root, state.scene_rel);
     if output == nil {
-        log::warn("a picture is drawn by a second run of the game, which a browser tab cannot start");
+        log::info("a picture is drawn by a second run of the game, which a browser tab cannot start");
         return;
     }
     log::info("drawing a picture of {state.scene_rel}");
@@ -983,7 +983,7 @@ pub fn picture_done(state: &mut editor::State, event: any) {
     if event[fields::KIND] == WRITTEN {
         log::info("wrote " + event[project_fields::PATH].as_str());
     } else {
-        log::warn("no picture: " + event[log_fields::MESSAGE].as_str());
+        log::warn("shell: no picture: " + event[log_fields::MESSAGE].as_str());
     }
 }
 

@@ -265,7 +265,7 @@ pub fn answered(state: &mut editor::State, reply: any) {
             state.font_families = nil;
             window::picker_changed(state);
         }
-        log::warn("the font catalogue did not answer ({purpose}): {reply["status"]}");
+        log::warn("fonts: the font catalogue did not answer ({purpose}): {reply["status"]}");
         return;
     }
     if purpose == FAMILIES {
@@ -288,7 +288,7 @@ fn read_families(text: str) -> [Family]? {
     let parsed = json::parse_checked(text);
     let issue = parsed.message;
     if issue != nil {
-        log::warn("font catalogue JSON: {issue.unwrap()}");
+        log::warn("fonts: font catalogue JSON: {issue.unwrap()}");
         return nil;
     }
     let decoded = types::decode(Catalogue, { FAMILIES: parsed.value });
@@ -301,7 +301,7 @@ fn bad_catalogue(errors: [DecodeError]) {
     for error in errors {
         let site = if error.path == "" { "JSON" } else { error.path };
         let message = error.message.or("expected {error.expected}, got {error.received}");
-        log::warn("font catalogue {site}: {message}");
+        log::warn("fonts: font catalogue {site}: {message}");
     }
 }
 
@@ -315,7 +315,7 @@ fn fetch_face(state: &mut editor::State, waiting: Waiting, faces: Faces) {
     let selected = family.unwrap();
     let first = faces.files.get(0);
     if first == nil {
-        log::warn("{selected.family} names no face");
+        log::warn("fonts: {selected.family} names no face");
         return;
     }
     let face = first.unwrap();

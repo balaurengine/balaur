@@ -100,12 +100,12 @@ pub fn set(state: &mut editor::State, locale: str, key: str, text: str) {
 pub fn add_key(state: &mut editor::State, key: str) {
     let names = locales(state);
     if key == "" || key.contains(" ") || names.len() == 0 {
-        log::warn("a key is one word, dotted, and needs a locale to live in");
+        log::info("a key is one word, dotted, and needs a locale to live in");
         return;
     }
     let first = names[0];
     if strings_of(state, first)[key] != nil {
-        log::warn("{key} is already in {first}");
+        log::info("{key} is already in {first}");
         return;
     }
     set(state, first, key, key);
@@ -118,12 +118,12 @@ pub fn add_key(state: &mut editor::State, key: str) {
 /// A locale of its own, an empty file under `strings/`.
 pub fn add_locale(state: &mut editor::State, locale: str) {
     if locale == "" || locale.contains("/") || locale.contains(" ") {
-        log::warn("a locale is a code such as fr or pt-BR");
+        log::info("a locale is a code such as fr or pt-BR");
         return;
     }
     let path = path_of(state, locale);
     if fs::exists(path) {
-        log::warn("{locale} is there already");
+        log::info("{locale} is there already");
         return;
     }
     history::record(state, "add locale {locale}");

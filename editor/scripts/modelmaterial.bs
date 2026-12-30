@@ -68,14 +68,14 @@ pub fn open(state: &mut editor::State, rel: str, name: str) -> bool {
 fn extract(state: &mut editor::State, rel: str, name: str, target: str) -> bool {
     let made = render::model_scene(state.game_root + "/" + rel);
     if made == nil {
-        log::warn("{rel} could not be read for its material {name}");
+        log::warn("modelmaterial: {rel} could not be read for its material {name}");
         return false;
     }
     let model = made.unwrap();
     let scene = toml::parse(model.scene);
     let block = block_of(scene, name);
     if block == nil {
-        log::warn("{rel} draws nothing with the material {name}");
+        log::info("{rel} draws nothing with the material {name}");
         return false;
     }
     let definition = block.deep_copy();

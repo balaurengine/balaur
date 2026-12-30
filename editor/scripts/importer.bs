@@ -164,7 +164,7 @@ fn table_at(path: str) -> any {
     }
     let value = toml::parse(text.unwrap());
     if value.kind() != types::KIND_MAP {
-        log::warn("{path} is not a settings file");
+        log::warn("importer: {path} is not a settings file");
         return {};
     }
     value

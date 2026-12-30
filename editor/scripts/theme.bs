@@ -198,7 +198,7 @@ pub fn resolve(name: str, half: str) -> Resolve {
         return Resolve { name: name, doc: bundled(name, half) };
     }
     if !fs::exists(folder_of(name)) {
-        log::warn("theme '{name}' is not at {folder_of(name)}; using {DEFAULT}");
+        log::warn("theme: '{name}' is not at {folder_of(name)}; using {DEFAULT}");
         return Resolve { name: DEFAULT, doc: bundled(DEFAULT, half) };
     }
     let own = own_half(name, half);

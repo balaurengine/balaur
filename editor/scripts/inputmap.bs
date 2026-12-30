@@ -75,12 +75,12 @@ fn write(state: &mut editor::State, label: str, held: any) {
 pub fn add_action(state: &mut editor::State, name: str) {
     let clean = name;
     if clean == "" || clean.contains(" ") || clean.contains(".") {
-        log::warn("an action's name is one word, with no spaces or dots");
+        log::info("an action's name is one word, with no spaces or dots");
         return;
     }
     let held = util::copy(actions(state));
     if held[clean] != nil {
-        log::warn("there is already an action called {clean}");
+        log::info("there is already an action called {clean}");
         return;
     }
     held[clean] = [];

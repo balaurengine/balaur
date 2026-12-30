@@ -151,7 +151,7 @@ pub fn group(state: &mut editor::State) {
             return;
         }
         if model::is_instanced(found) || model::is_scene_root(state, found) {
-            log::warn("cannot group the scene's root or inside a prefab");
+            log::info("cannot group the scene's root or inside a prefab");
             return;
         }
         members.push(found);
@@ -214,7 +214,7 @@ pub fn group(state: &mut editor::State) {
 pub fn ungroup(state: &mut editor::State) {
     let found = model::selected_node(state);
     if !found.is_valid() || model::is_scene_root(state, found) || model::is_instanced(found) {
-        log::warn("cannot ungroup the scene's root or inside a prefab");
+        log::info("cannot ungroup the scene's root or inside a prefab");
         return;
     }
     let children = found.children();

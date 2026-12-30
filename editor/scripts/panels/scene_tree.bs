@@ -22,7 +22,7 @@ impl SceneTree {
         self.drawn = "";
         self.editor = scene::root().get_node("Editor").script;
         if self.editor == nil {
-            log::warn("scene tree: the Editor node has no script");
+            log::warn("scene_tree: the Editor node has no script");
         }
     }
 

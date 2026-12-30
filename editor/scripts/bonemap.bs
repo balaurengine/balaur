@@ -213,7 +213,7 @@ fn squash(name: str) -> str {
 pub fn autofill(state: &mut editor::State) {
     let paths = bone_paths(state);
     if paths.len() == 0 {
-        log::warn("select a rig — a node with bones under it — before filling a bone map");
+        log::info("select a rig — a node with bones under it — before filling a bone map");
         return;
     }
     let found = 0;

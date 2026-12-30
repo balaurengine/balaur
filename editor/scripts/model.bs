@@ -1046,7 +1046,7 @@ pub fn save(state: &mut editor::State) {
     }
     let owner = dependency::of(state.scene_path);
     if owner != nil {
-        log::warn("{state.scene_rel} is in the dependency {owner.unwrap()}, which is read-only here: make it local in Assets to change it, or edit the dependency");
+        log::info("{state.scene_rel} is in the dependency {owner.unwrap()}, which is read-only here: make it local in Assets to change it, or edit the dependency");
         return;
     }
     write(state);

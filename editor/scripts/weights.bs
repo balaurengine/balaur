@@ -97,7 +97,7 @@ pub fn set_vertex(state: &mut editor::State, at: int, values: [float]) {
 // edit in this dock takes: `begin` before the change, `done` after it.
 fn begin(state: &mut editor::State, label: str) -> bool {
     if !polygon::editable(state) {
-        log::warn("this polygon's mesh is a file; embed it to edit its weights");
+        log::info("this polygon's mesh is a file; embed it to edit its weights");
         return false;
     }
     history::record(state, label);
@@ -117,7 +117,7 @@ pub fn bind(state: &mut editor::State) {
     }
     let listing = maybe_listing.unwrap();
     if state.polygon.bone == nil {
-        log::warn("pick a bone in the inspector before binding to it");
+        log::info("pick a bone in the inspector before binding to it");
         return;
     }
     let active = state.polygon.bone.unwrap();
@@ -191,7 +191,7 @@ pub fn auto(state: &mut editor::State) {
     let listing = maybe_listing.unwrap();
     let segments = bone_segments(state, listing.bones);
     if segments.len() == 0 {
-        log::warn("none of the polygon's bones resolve to a node to measure from");
+        log::info("none of the polygon's bones resolve to a node to measure from");
         return;
     }
     let frame = polygon::world_frame(state);

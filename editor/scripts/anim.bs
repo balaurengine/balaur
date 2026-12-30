@@ -304,7 +304,7 @@ pub fn document(state: &mut editor::State) -> any {
         let path = library.as_str();
         let loaded = assets::load(util::engine_path(state.game_root, path));
         if loaded.kind() != types::KIND_MAP {
-            log::warn("clip {path}: {loaded}");
+            log::warn("anim: clip {path}: {loaded}");
             // Cached as a failure so the warning is printed once rather than
             // once a frame.
             cache(state, owner.index, library, nil, path);
@@ -326,7 +326,7 @@ fn library_document(state: &mut editor::State) -> any {
     let loaded = assets::load(util::engine_path(state.game_root, path));
     let doc = if loaded.kind() == types::KIND_MAP { loaded } else { nil };
     if doc == nil {
-        log::warn("clip {path}: {loaded}");
+        log::warn("anim: clip {path}: {loaded}");
     }
     cache(state, LIBRARY_INDEX, path, doc, path);
     doc
@@ -629,7 +629,7 @@ pub fn add_key(state: &mut editor::State, time: float) {
     }
     let player_node_index = player_index(state);
     if clip_definition == nil {
-        log::warn("{found.name()}: the library has no clip called '{clip_name(state, model::node(state, player_node_index))}'");
+        log::info("{found.name()}: the library has no clip called '{clip_name(state, model::node(state, player_node_index))}'");
         return;
     }
     let rotation = util::xyz(found.transform.rotation_euler);
@@ -666,7 +666,7 @@ pub fn key_property(state: &mut editor::State, time: float, property: str, value
     let clip_definition = ensure_clip(state);
     let player_node_index = player_index(state);
     if clip_definition == nil {
-        log::warn("the library has no clip called '{clip_name(state, model::node(state, player_node_index))}'");
+        log::info("the library has no clip called '{clip_name(state, model::node(state, player_node_index))}'");
         return;
     }
     record(state, "key {property}");
@@ -744,7 +744,7 @@ pub fn promote(state: &mut editor::State) {
     let name = owner.found.name().to_lower();
     history::record(state, "save clip as file");
     if library_of(animation_component).kind() != types::KIND_MAP {
-        log::warn("this clip is already a file");
+        log::info("this clip is already a file");
         return;
     }
     let rel = "animations/" + name + ".toml";
@@ -764,7 +764,7 @@ pub fn make_inline(state: &mut editor::State) {
     let animation_component = component(state, owner.found);
     let rel = library_path(state, owner.found);
     if animation_component == nil || rel == nil || !owner.found.is_valid() {
-        log::warn("this clip is already embedded");
+        log::info("this clip is already embedded");
         return;
     }
     let owner_name = owner.found.name();
@@ -774,7 +774,7 @@ pub fn make_inline(state: &mut editor::State) {
     assets::reload(file);
     let copy = assets::load(file);
     if copy.kind() != types::KIND_MAP {
-        log::warn("cannot embed {path}: {copy}");
+        log::warn("anim: cannot embed {path}: {copy}");
         return;
     }
     // A reference to one entry brings back that entry alone, so it is wrapped

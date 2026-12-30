@@ -386,6 +386,11 @@ def rust_files() -> list[Path]:
             if not GENERATED.search(p.read_text(encoding="utf-8", errors="replace")[:400])]
 
 
+# A fault the editor warns of says which script met it. A press that can't do
+# anything is answered with `log::info`, in a sentence to the person.
+EDITOR_WARNING = re.compile(r'\blog::warn\("(?!\w+: )')
+
+
 def check_script(path: Path) -> list[Finding]:
     """The size rules, for Balaur Script: no clippy reads it."""
     rel = path.relative_to(ROOT)
@@ -401,6 +406,10 @@ def check_script(path: Path) -> list[Finding]:
         line = raw.strip()
         if line.startswith("//"):
             continue
+        if rel.as_posix().startswith("editor/scripts/") and EDITOR_WARNING.search(raw):
+            findings.append(Finding(rel, i, "editor-warning",
+                                    "a warning opens with its script's name (`disk: ..`); "
+                                    "a press that can't do anything is a `log::info`", "ERROR"))
         code = LITERAL.sub("", raw)
         if open_fn is None and BS_FN.match(line):
             open_fn = OpenFn(i, depth)

@@ -103,7 +103,7 @@ pub fn stem_of(path: str) -> str {
 pub fn copy_in(state: &mut editor::State, path: str, directory: str) -> str? {
     let target = landing(state, path, directory);
     if !fs::exists(path) {
-        log::warn("could not read " + path);
+        log::warn("dropin: could not read " + path);
         return nil;
     }
     fs::copy(path, state.game_root + "/" + target);
@@ -135,7 +135,7 @@ fn landing(state: &mut editor::State, path: str, directory: str) -> str {
 pub fn copy_system_font(state: &mut editor::State, path: str) -> str? {
     let target = landing(state, path, HOMES().font);
     if !project::copy_system_font(path, state.game_root + "/" + target) {
-        log::warn("could not copy " + path);
+        log::warn("dropin: could not copy " + path);
         return nil;
     }
     model::forget(state);
@@ -272,7 +272,7 @@ fn drop_import(state: editor::State, path: str) {
     if !import::start(path) {
         // Refused: a recording is playing, and an import writing files into
         // the project mid-replay is not something to do quietly.
-        log::warn("not importing " + file_name(path) + " while a recording plays");
+        log::info("not importing " + file_name(path) + " while a recording plays");
     }
 }
 
@@ -413,7 +413,7 @@ pub fn place_file(state: &mut editor::State, rel: str) -> bool {
     } else if recipes::is_model(rel) && !model::is_2d(state) {
         place(state, "drop " + rel, stem_of(rel), { components::MESH: { inspector_fields::SOURCE: { inspector_fields::SOURCE: rel } } })
     } else {
-        log::warn("{file_name(rel)} is not a thing to place in the scene");
+        log::info("{file_name(rel)} is not a thing to place in the scene");
         nothing()
     };
     select_placed(state, placed.as_node());
@@ -451,7 +451,7 @@ fn select_placed(state: &mut editor::State, placed: Node) {
 pub fn take(state: &mut editor::State, path: str) {
     let kind = kind_of(path);
     if kind == "" {
-        log::warn("nothing to do with " + file_name(path));
+        log::info("nothing to do with " + file_name(path));
         return;
     }
     let placed = if kind == asset_kinds::IMAGE {

@@ -70,7 +70,7 @@ pub fn report(state: &mut editor::State, event: any) {
     } else if kind == statuses::FAILED {
         let why = export_event[log_fields::MESSAGE].as_str();
         said[target] = why;
-        log::warn("{target}: {why}");
+        log::info("{target}: {why}");
     } else {
         said[target] = "";
     }

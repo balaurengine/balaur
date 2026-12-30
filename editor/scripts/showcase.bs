@@ -134,7 +134,7 @@ pub fn start(state: &mut editor::State, name: str) {
     } else if name == "theme_editor" {
         theme_editor(state, sequence);
     } else {
-        log::warn("show:{name}: no such showcase");
+        log::warn("showcase: no such showcase as {name}");
         return;
     }
     state.show_input = true;

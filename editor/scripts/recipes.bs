@@ -157,7 +157,7 @@ pub fn soft_body(state: &mut editor::State, index: int) -> bool {
 // draws nothing to build one from.
 fn soft_parts(state: editor::State, index: int) -> any {
     if soft_body_source(state, index) == nil {
-        log::warn("{name_of(state, index)} draws nothing a soft body can be made of: give it a sprite, a polygon, a shape or a mesh");
+        log::info("{name_of(state, index)} draws nothing a soft body can be made of: give it a sprite, a polygon, a shape or a mesh");
         return nil;
     }
     let node = model::row_of(model::node(state, index));
@@ -220,7 +220,7 @@ pub fn change_type(state: &mut editor::State, index: int, name: str) -> bool {
     }
     let preset = presets::find(state, name);
     if preset == nil {
-        log::warn("no preset named {name}");
+        log::warn("recipes: no preset named {name}");
         return false;
     }
     let parts = preset.unwrap().parts;
@@ -697,7 +697,7 @@ fn sprite_convertible(sprite: any) -> bool {
 // there is nothing to trace.
 fn sprite_polygon(state: editor::State, sprite: any) -> any {
     if !sprite_convertible(sprite) {
-        log::warn("only a sprite drawing one whole image can be traced, not a sheet's frame or a region");
+        log::info("only a sprite drawing one whole image can be traced, not a sheet's frame or a region");
         return nil;
     }
     let texture = sprite[TEXTURE].as_str();
@@ -706,7 +706,7 @@ fn sprite_polygon(state: editor::State, sprite: any) -> any {
     let options: any = { PIXELS_PER_UNIT: pixels_per_unit, "threshold": 0.5, "tolerance": 2.0, "holes": true };
     let mesh = islands(sprite, render::trace_texture(state.game_root + "/" + texture, options));
     if mesh[INDICES].len() == 0 {
-        log::warn("{texture} has no opaque pixels to trace");
+        log::info("{texture} has no opaque pixels to trace");
         return nil;
     }
     let color = sprite[COLOR];

@@ -96,9 +96,9 @@ fn catalogue(state: &mut editor::State) -> Catalogue {
     let text = fs::read(ROOT + "/catalog.toml");
     let table: any = if text != nil { util::map_or_empty(toml::parse(text.unwrap())) } else { {} };
     if text == nil {
-        log::warn("no library manifest at " + ROOT);
+        log::warn("library: no library manifest at " + ROOT);
     } else if table.len() == 0 {
-        log::warn("the library manifest does not parse");
+        log::warn("library: the library manifest does not parse");
     }
     let known = Catalogue { entries: util::list_or_empty(table[ENTRIES]), templates: util::list_or_empty(table["templates"]) };
     state.library.catalogue = known;
@@ -112,7 +112,7 @@ fn catalogue(state: &mut editor::State) -> Catalogue {
 fn install(state: &mut editor::State, rel: str) -> str? {
     let from = ROOT + "/" + rel;
     if !fs::exists(from) {
-        log::warn("the library has no " + rel);
+        log::warn("library: the library has no " + rel);
         return nil;
     }
     // The directory is everything up to the last separator.
@@ -131,7 +131,7 @@ fn install(state: &mut editor::State, rel: str) -> str? {
 fn install_tree(state: &mut editor::State, rel: str) {
     let from = ROOT + "/" + rel;
     if !fs::exists(from) {
-        log::warn("the library has no " + rel);
+        log::warn("library: the library has no " + rel);
         return;
     }
     let to = state.game_root + "/" + rel;

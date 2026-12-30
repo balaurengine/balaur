@@ -211,7 +211,7 @@ pub fn new_clip(state: &mut editor::State) {
     }
     let group = clip_group(doc);
     if group == nil {
-        log::warn("this file is one clip: a second needs a library, `[clips.<name>]`");
+        log::info("this file is one clip: a second needs a library, `[clips.<name>]`");
         return;
     }
     anim::record(state, "new clip");
@@ -247,7 +247,7 @@ pub fn rename_clip(state: &mut editor::State, name: str) {
         return;
     }
     if group[wanted] != nil {
-        log::warn("a clip called '{wanted}' is in this library already");
+        log::info("a clip called '{wanted}' is in this library already");
         return;
     }
     anim::record(state, "rename clip");
@@ -280,7 +280,7 @@ pub fn delete_clip(state: &mut editor::State) {
     }
     let names = group.keys();
     if names.len() < 2 {
-        log::warn("'{old}' is the library's only clip");
+        log::info("'{old}' is the library's only clip");
         return;
     }
     let next = "";
@@ -767,7 +767,7 @@ pub fn key_property(state: &mut editor::State, property: str) {
     }
     let value = current_value(found, property);
     if value == nil {
-        log::warn("{found.name()} has no {property} to key");
+        log::info("{found.name()} has no {property} to key");
         return;
     }
     anim::key_property(state, state.anim.time, property, value);
