@@ -492,11 +492,8 @@ fn a_player_leaving_is_played_as_absent() {
 fn starting_outside_a_lobby_leaves_a_machine_where_it_is() {
     let dir = project();
     let mut app = boot(&dir);
-    let port = {
-        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        listener.local_addr().unwrap().port()
-    };
-    let url = Value::Str(format!("ws://127.0.0.1:{port}"));
+    // Nothing listens on port 1.
+    let url = Value::Str("ws://127.0.0.1:1".into());
     call(&app, "join_match", &[url, Value::Nil]);
     let joining = state(&app).borrow().state();
     assert_eq!(joining, State::Connecting, "the control: it is dialing");

@@ -139,16 +139,11 @@ fn sending_before_the_connection_opens_is_an_error() {
 
 #[test]
 fn an_unreachable_address_fails_with_no_status() {
-    // Bound, then dropped: nothing listens there now.
-    let port = TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port();
     let b = app();
     let mut client = Connection::connect(
         &b.engine,
-        &format!("ws://127.0.0.1:{port}"),
+        // Nothing listens on port 1.
+        "ws://127.0.0.1:1",
         SocketOptions::default(),
     );
     let got = receive_until(&mut client, |got| !got.is_empty());

@@ -65,6 +65,14 @@ VOCABULARY_LITERAL = re.compile(
     r'|\b(?:params|opts|table)\.get\("'
 )
 
+# A port bound and let go, for an address nobody answers: the next listener to
+# ask for one can be given the same port.
+_GAP = r"(?:\s|//[^\n]*)*"
+FREED_PORT = re.compile(
+    rf'\bbind\("127\.0\.0\.1:0"\){_GAP}(?:\.(?:unwrap|expect)\([^)]*\){_GAP})?\.local_addr\('
+    rf'|=\s*\{{{_GAP}let (\w+) = [\w:]*\bbind\("127\.0\.0\.1:0"\)[^;]*;{_GAP}\1\.local_addr\([^;}}]*\}}'
+)
+
 # A file written over where it stands, which a crash mid-write cuts short.
 IN_PLACE_WRITE = re.compile(
     r'(?<![\w.])fs::(?:write|copy)\s*\(|\bFile::create\s*\(|\.write_in_place\s*\('
@@ -757,6 +765,10 @@ def check_file(path: Path, ctx: Context) -> list[Finding]:
     )
 
     text = "\n".join(lines)
+    for freed in FREED_PORT.finditer(text):
+        findings.append(Finding(rel, text.count("\n", 0, freed.start()) + 1, "freed-port",
+                                "a port bound and let go goes to the next listener that asks: "
+                                "an address nobody answers is `127.0.0.1:1`", "ERROR"))
     placement_answered = {
         kind: any(answer in text for answer in answers)
         for kind, answers in PLACEMENT_ANSWERS.items()

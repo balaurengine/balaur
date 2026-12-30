@@ -310,11 +310,8 @@ impl Scenario {{
 
 #[test]
 fn a_failed_request_names_its_cause() {
-    // A port bound and let go: nothing listens there, so the connect is refused.
-    let closed = TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap();
+    // Nothing listens on port 1, so the connect is refused.
+    let closed = "127.0.0.1:1";
     let slow = TcpListener::bind("127.0.0.1:0").unwrap();
     let silent = slow.local_addr().unwrap();
     let source = format!(

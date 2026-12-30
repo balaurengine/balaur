@@ -102,11 +102,6 @@ fn an_http_error_status_is_a_response_not_an_error() {
 
 #[test]
 fn a_failed_transfer_reports_an_error_event() {
-    // Bind a port and drop the listener: connecting to it must fail fast.
-    let port = {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        listener.local_addr().unwrap().port()
-    };
     let dir = tempfile::tempdir().unwrap();
     let mut app = app_with_http(dir.path());
     {
@@ -115,7 +110,8 @@ fn a_failed_transfer_reports_an_error_event() {
         state.borrow_mut().request(
             &app.engine,
             id,
-            get_call(&format!("http://127.0.0.1:{port}")),
+            // Nothing listens on port 1, so the connect is refused.
+            get_call("http://127.0.0.1:1"),
         );
     }
     let response = wait_for(&mut app, |snapshot| snapshot.responses.first().cloned());

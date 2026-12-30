@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import house_lints as lints  # noqa: E402
 
 RULES = ("in-place-write", "hand-made-partial", "nondeterministic-iteration",
-         "storage-order", "gpu-per-thread")
+         "storage-order", "gpu-per-thread", "freed-port")
 
 FIXTURE = r'''
 use std::fs::{read, write as put};
@@ -114,6 +114,22 @@ fn steer(mut ships: Query<'_, &Ship>) {
     ships.for_each_unordered(|_| count += 1);
     for (node, ()) in ships.in_tree_order(|_, _| Some(())) {}
     ships.par_for_each(64, |ship| ship.turn());
+}
+
+fn nobody_answers() {
+    let port = { // caught: freed-port
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.local_addr().unwrap().port()
+    };
+    let closed = TcpListener::bind("127.0.0.1:0") // caught: freed-port
+        .unwrap()
+        .local_addr()
+        .unwrap();
+    let held = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = {
+        let addr = held.local_addr().unwrap();
+        format!("http://{addr}")
+    };
 }
 '''
 
