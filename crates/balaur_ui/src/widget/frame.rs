@@ -197,6 +197,7 @@ mod tests {
     use egui::Color32;
 
     use super::{edge_runs, outlined};
+    use crate::widget::paint;
     use crate::widget::theme::Style;
 
     fn runs(sides: [f32; 4]) -> Option<(f32, Vec<Vec<egui::Pos2>>)> {
@@ -236,7 +237,7 @@ mod tests {
                 ..Style::default()
             };
             let shape = outlined(rect, egui::CornerRadius::ZERO, Color32::TRANSPARENT, &style);
-            let egui::Shape::Vec(shapes) = shape else {
+            let paint::Shape::Vec(shapes) = shape else {
                 panic!("a fill and its edge");
             };
             shapes.len() - 1
