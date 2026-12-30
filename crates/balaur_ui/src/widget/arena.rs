@@ -78,6 +78,13 @@ pub(crate) struct Look {
     pub(crate) under: Under,
 }
 
+impl Look {
+    /// The class words it was worked out under.
+    pub(crate) fn words(&self) -> Words {
+        self.under.words
+    }
+}
+
 /// What a look depends on besides its widget, which a write to it clears.
 #[derive(Clone)]
 pub(crate) struct Under {

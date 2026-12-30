@@ -58,9 +58,9 @@ const BOXES: &str = "[roles.x]\nwidth = 100.0\nheight = 10.0\n\
     [roles.x.wf_two]\nwidth = 30.0\n\
     [roles.bar]\nfit = [\"wf_one\", \"wf_two\"]\n";
 
-/// A row of role `bar` holding three boxes, the whole width of a column
-/// `width` wide, as a page's heading is.
-fn bar_of(app: &App, width: f64, padding: toml::Value) -> (Entity, Entity, Vec<Entity>) {
+/// A row of role `role`, the whole width of a column `width` wide, as a
+/// page's heading is.
+fn line_of(app: &App, width: f64, role: &str, padding: toml::Value) -> (Entity, Entity) {
     let page = add_widget(
         app,
         &toml::toml! {
@@ -72,14 +72,19 @@ fn bar_of(app: &App, width: f64, padding: toml::Value) -> (Entity, Entity, Vec<E
     let row = add_child_widget(
         app,
         page,
-        "bar",
+        "line",
         &toml::toml! {
-            kind = "row" role = "bar" width_percent = 100.0 padding = padding
+            kind = "row" role = role width_percent = 100.0 padding = padding
             widget_layout = { gap = [0.0, 0.0], align_items = "start" }
         }
         .into(),
     );
-    let boxes = (0..3)
+    (page, row)
+}
+
+/// Three boxes of role `x` in `row`.
+fn boxes_in(app: &App, row: Entity) -> Vec<Entity> {
+    (0..3)
         .map(|i| {
             add_child_widget(
                 app,
@@ -88,7 +93,13 @@ fn bar_of(app: &App, width: f64, padding: toml::Value) -> (Entity, Entity, Vec<E
                 &toml::toml! { kind = "label" text = "" role = "x" }.into(),
             )
         })
-        .collect();
+        .collect()
+}
+
+/// A line of role `bar` holding three boxes.
+fn bar_of(app: &App, width: f64, padding: toml::Value) -> (Entity, Entity, Vec<Entity>) {
+    let (page, row) = line_of(app, width, "bar", padding);
+    let boxes = boxes_in(app, row);
     (page, row, boxes)
 }
 
@@ -652,4 +663,92 @@ fn a_fit_row_that_wraps_wraps_once_its_words_are_spent() {
         drawn.iter().all(|r| r.max.x <= 80.5),
         "nothing runs past the row's end: {drawn:?}"
     );
+}
+
+/// A page `width` wide with a line of role `line` across it: a fit row of
+/// role `bar` holding the three boxes of `BOXES`, taking the room left, and
+/// a box of role `end` after it.
+fn fit_in_a_fit(app: &App, width: f64) -> (Entity, Vec<Entity>, Entity) {
+    let (page, line) = line_of(app, width, "line", toml::Value::Float(0.0));
+    let inner = add_child_widget(
+        app,
+        line,
+        "inner",
+        &toml::toml! {
+            kind = "row" role = "bar" grow = 1.0 padding = 0.0
+            widget_layout = { gap = [0.0, 0.0], align_items = "start" }
+        }
+        .into(),
+    );
+    let boxes = boxes_in(app, inner);
+    let end = add_child_widget(
+        app,
+        line,
+        "end",
+        &toml::toml! { kind = "label" text = "" role = "end" }.into(),
+    );
+    (page, boxes, end)
+}
+
+// The row inside takes every word it has before the one holding it takes
+// its first, and takes them back into the room that word made.
+#[test]
+fn a_fit_row_inside_another_gives_way_first() {
+    let theme = format!(
+        "{BOXES}[roles.line]\nfit = [\"wf_compact\"]\n\
+         [roles.end]\nwidth = 100.0\nheight = 10.0\n\
+         [roles.end.wf_compact]\nwidth = 5.0\n"
+    );
+    let (_dir, app) = app_with(&theme);
+    let (page, boxes, end) = fit_in_a_fit(&app, 420.0);
+    let ctx = egui::Context::default();
+    // The line's width, then a box's and the end's.
+    for (width, inside, after) in [
+        (420.0, 100.0, 100.0),
+        (300.0, 60.0, 100.0),
+        (195.0, 30.0, 100.0),
+        // 30 a box and 100 are 190: the end gives way, and 184 hold 60 a box.
+        (189.0, 60.0, 5.0),
+        (120.0, 30.0, 5.0),
+        (195.0, 30.0, 100.0),
+        (420.0, 100.0, 100.0),
+    ] {
+        let sized = toml::toml! { width = width };
+        balaur::components::patch(&app.engine, page, "widget", &sized.into()).unwrap();
+        settled(&app, &ctx);
+        assert!(
+            close(rect(boxes[0]).width(), inside) && close(rect(end).width(), after),
+            "at {width}: a box {:?}, the end {:?}",
+            rect(boxes[0]),
+            rect(end)
+        );
+    }
+}
+
+#[test]
+fn a_button_s_trailing_chip_answers_the_words_in_force() {
+    let (_dir, app) =
+        app_with("[roles.tag]\nfont_size = 40.0\n[roles.tag.wf_compact]\nfont_size = 10.0\n");
+    let page = add_widget(
+        &app,
+        &toml::toml! {
+            kind = "column" theme = "themes/t.toml" x = 0.0 y = 0.0 padding = 0.0
+            widget_layout = { align_items = "start" }
+        }
+        .into(),
+    );
+    let chip = |name: &str, classes: &[&str]| {
+        let classes: Vec<toml::Value> = classes.iter().map(|word| (*word).into()).collect();
+        let button = toml::toml! {
+            kind = "button" text = "a" classes = classes
+            widget_button = { trailing = "888888", trailing_role = "tag" }
+        };
+        add_child_widget(&app, page, name, &button.into())
+    };
+    let plain = chip("plain", &[]);
+    let compact = chip("compact", &["wf_compact"]);
+    let ctx = egui::Context::default();
+    settled(&app, &ctx);
+    let (plain, compact) = (rect(plain).width(), rect(compact).width());
+    assert!(compact + 40.0 < plain, "{compact} beside {plain}");
 }

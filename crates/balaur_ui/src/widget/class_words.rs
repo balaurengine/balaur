@@ -8,7 +8,8 @@
 //! resolved under one is kept by it, and a look knows when it moved.
 //!
 //! A `fit` container takes its list's words in order until what it holds
-//! fits on one line along its direction. The step it settled on is kept here
+//! fits on one line along its direction, one inside it giving way first
+//! (`taffy::settle_fits`). The step it settled on is kept here
 //! by its node, with what each step needed, so a still screen measures once
 //! and a wider one steps back at once.
 

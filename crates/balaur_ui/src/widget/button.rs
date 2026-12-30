@@ -247,8 +247,8 @@ pub(crate) struct Chip {
     pub(crate) size: egui::Vec2,
 }
 
-/// The chip a button's `trailing_role` dresses its trailing part in,
-/// measured; `None` where it names no role or there is nothing to wear it.
+/// The chip a button's `trailing_role` dresses its trailing part in, in the
+/// class words in force at the button, measured; `None` where it names no role or there is nothing to wear it.
 pub(crate) fn chip_of(
     brush: &Brush,
     icons: &crate::widget::icons::Icons,
@@ -259,7 +259,7 @@ pub(crate) fn chip_of(
     if widget.trailing_role.is_empty() {
         return None;
     }
-    let style = theme.resolved(w::LABEL, &widget.trailing_role);
+    let style = theme.resolved_in(w::LABEL, &widget.trailing_role, look.words());
     let size = style.font_size.unwrap_or(look.font.size);
     // A chip is as wide as its words, so a share has nothing to be of.
     let px = match style.icon_size {
