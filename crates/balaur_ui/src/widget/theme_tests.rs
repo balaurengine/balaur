@@ -453,3 +453,21 @@ fn a_role_s_own_padding_wins_over_the_kind_s_padding_x() {
     assert_eq!(pad("tight"), Pad::default());
     assert_eq!(pad("wide"), Pad::of([12.0, 4.0, 12.0, 2.0]));
 }
+
+#[test]
+fn a_colour_a_mark_names_is_the_theme_s() {
+    let said = |text: &str| {
+        let doc: toml::Value = toml::from_str("[colors]\nquiet = \"#102030\"\n").unwrap();
+        crate::widget::text::in_theme(text, &parse(&doc))
+    };
+    assert_eq!(
+        said("[color=quiet]the[/color] [b]bag[/b] [color=quiet](5)[/color]"),
+        "[color=#102030ff]the[/color] [b]bag[/b] [color=#102030ff](5)[/color]"
+    );
+    assert_eq!(
+        said("[color=#ff0000]red[/color]"),
+        "[color=#ff0000]red[/color]"
+    );
+    assert_eq!(said("[color=nobody]text"), "[color=nobody]text");
+    assert_eq!(said("[color=quiet"), "[color=#102030ff");
+}

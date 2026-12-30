@@ -127,7 +127,7 @@ pub(crate) struct WidgetText {
     /// Where text sits in the width the widget was given
     #[property(default = TextAlign::new(w::START))]
     pub(crate) text_align: TextAlign,
-    /// Read inline marks in the text: `[b]`, `[i]`, `[color=#hex]`, `[center]`, `[right]`, `[wave amp=N freq=N]` and `[img=path width=N]`; off, brackets are text
+    /// Read inline marks in the text: `[b]`, `[i]`, `[color=#hex]` or a colour of the theme by its name, `[center]`, `[right]`, `[wave amp=N freq=N]` and `[img=path width=N]`; off, brackets are text
     pub(crate) markup: bool,
     /// Break text to the width the widget was given instead of running past it on one line; a `dropdown` breaks its picked text
     pub(crate) wrap: bool,

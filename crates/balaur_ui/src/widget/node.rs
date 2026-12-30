@@ -203,8 +203,8 @@ pub struct WidgetFields {
     /// `fill` or `none`. Empty is the picture's own size, which then decides
     /// the box rather than the other way round.
     pub fit: SmolStr,
-    /// Whether the text carries inline marks: `[b]`, `[i]`, `[color=#hex]`,
-    /// `[center]`, `[wave]`, `[img=path width=N]`.
+    /// Whether the text carries inline marks: `[b]`, `[i]`, `[color=#hex]`
+    /// or a colour of the theme by its name, `[center]`, `[wave]`, `[img=path width=N]`.
     pub markup: bool,
     /// Weight on the CSS scale, 100 to 900; 400 is regular, 700 bold.
     pub font_weight: f32,

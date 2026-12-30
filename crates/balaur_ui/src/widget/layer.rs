@@ -903,7 +903,7 @@ fn draw_kind(ui: &mut egui::Ui, at: &mut Painting<'_>, index: usize) {
     let placed = &at.arena[index];
     let widget = &placed.widget;
     let look = at.look(index);
-    let caption = crate::widget::text::shown_caption(at.eng, widget, &look.style);
+    let caption = crate::widget::text::shown_caption(at.eng, widget, &look.style, &at.theme);
     let (color, font) = (look.ink, look.font.clone());
     // A caption the theme hides is the tooltip, where none is stated.
     let mut tooltip = crate::widget::text::tooltip_of(at.eng, widget);

@@ -645,16 +645,48 @@ pub(crate) fn tooltip_of(eng: &balaur_core::Engine, widget: &Widget) -> smol_str
 }
 
 /// What a widget's caption draws as: nothing where its theme shows its icon
-/// alone (`show_text = false`), the caption then being its tooltip.
+/// alone (`show_text = false`), the caption then being its tooltip. A colour
+/// its marks name is the theme's.
 pub(crate) fn shown_caption(
     eng: &balaur_core::Engine,
     widget: &Widget,
     style: &crate::widget::theme::Style,
+    theme: &crate::widget::theme::WidgetTheme,
 ) -> smol_str::SmolStr {
     if style.show_text == Some(false) {
         return smol_str::SmolStr::default();
     }
-    caption(eng, widget)
+    let caption = caption(eng, widget);
+    if widget.markup && caption.contains(COLOR_MARK) {
+        return in_theme(&caption, theme);
+    }
+    caption
+}
+
+const COLOR_MARK: &str = "[color=";
+
+/// `text` with each `[color=name]` the theme has a colour by spelled as its
+/// hex, which is what the shaper reads; a name it has none by stays text.
+pub(crate) fn in_theme(text: &str, theme: &crate::widget::theme::WidgetTheme) -> smol_str::SmolStr {
+    use std::fmt::Write as _;
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find(COLOR_MARK) {
+        let (before, mark) = rest.split_at(at + COLOR_MARK.len());
+        out.push_str(before);
+        let end = mark.find(']').unwrap_or(mark.len());
+        let (name, after) = mark.split_at(end);
+        match theme.token(name) {
+            Some(ink) if !name.starts_with('#') => {
+                let [r, g, b, a] = ink.to_srgba_unmultiplied();
+                let _ = write!(out, "#{r:02x}{g:02x}{b:02x}{a:02x}");
+            }
+            _ => out.push_str(name),
+        }
+        rest = after;
+    }
+    out.push_str(rest);
+    out.into()
 }
 
 /// Whether a widget's theme draws its icon (`show_icon`, unset draws it).

@@ -280,7 +280,7 @@ impl<'a> Measure<'a> {
         let look = crate::widget::arena::look_of(self.arena, index, theme);
         let slant = crate::widget::theme::slanted(&look.style, (widget, look.project));
         let face = (&look.font, look.ink, slant);
-        let caption = crate::widget::text::shown_caption(self.eng, widget, &look.style);
+        let caption = crate::widget::text::shown_caption(self.eng, widget, &look.style, theme);
         match widget.kind.as_str() {
             w::CHECKBOX | w::SWITCH => {
                 let text = (!caption.is_empty()).then(|| {
@@ -925,7 +925,7 @@ impl<'a> Measure<'a> {
 
     fn text(&self, index: usize, widget: &Widget, theme: &Rc<WidgetTheme>) -> egui::Vec2 {
         let look = crate::widget::arena::look_of(self.arena, index, theme);
-        let caption = crate::widget::text::shown_caption(self.eng, widget, &look.style);
+        let caption = crate::widget::text::shown_caption(self.eng, widget, &look.style, theme);
         if caption.is_empty() {
             return egui::Vec2::ZERO;
         }
