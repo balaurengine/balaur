@@ -16614,6 +16614,7 @@
       "placement",
       "placement_fallbacks",
       "popup_gap",
+      "popup_margin",
       "popup_width",
       "close_on",
       "backdrop_color",
@@ -27848,6 +27849,12 @@
       "popup_gap": {
         "default": -1.0,
         "description": "The space between a `menu`'s button and its popup, in design pixels; below zero takes egui's",
+        "type": "float"
+      },
+      "popup_margin": {
+        "default": 0.0,
+        "description": "The least space a `menu`'s popup keeps from the screen's edges, in design pixels: one that would reach nearer slides in",
+        "min": 0.0,
         "type": "float"
       },
       "popup_width": {

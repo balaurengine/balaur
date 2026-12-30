@@ -255,3 +255,29 @@ fn hide_narrower_reads_the_viewport_a_widget_sits_in() {
         "the label in a viewport narrower than its line still draws"
     );
 }
+
+// A menu told to keep 40 from the screen's edges slides in by them, its
+// frame ending there and no further in.
+#[test]
+fn a_menu_keeps_its_margin_from_the_screens_edge() {
+    let (_dir, app) = app();
+    let params = toml::toml! {
+        kind = "menu" text = "Me" x = 590.0 y = 10.0 width = 40.0
+        widget_menu = { placement = "below_end", popup_margin = 40.0 }
+    };
+    let host = add_widget(&app, &params.into());
+    let row = toml::toml! { kind = "button" text = "row" width = 173.0 height = 22.0 };
+    add_child_widget(&app, host, "R0", &row.into());
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let at = root_rect(&ctx, host).center();
+    pass(&app, &ctx, press(at, true));
+    pass(&app, &ctx, press(at, false));
+    pass(&app, &ctx, vec![]);
+    let open = pass(&app, &ctx, vec![]);
+    let rows = crate::widget_menus::rows_drawn(&open, 173.0).expect("the menu did not open");
+    assert!(
+        (580.0..=600.5).contains(&rows.max.x),
+        "the rows at {rows:?} do not end at the margin, 600"
+    );
+}

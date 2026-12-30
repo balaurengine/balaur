@@ -2920,7 +2920,7 @@ The rows a `list` or `tree` reads: how its cards are laid out, and what a drag o
 
 ### `widget_menu`
 
-`ui` · 8 properties
+`ui` · 9 properties
 
 The rows a `menu` reads: where its popup opens and what shuts it.
 
@@ -2930,6 +2930,7 @@ The rows a `menu` reads: where its popup opens and what shuts it.
 <tr><td><code>placement</code></td><td>enum</td><td><code>below</code></td><td>Where a `menu` opens: under its button, above it, to its right or to its left, each from the side&#x27;s start (`below` starts at the button&#x27;s left edge, `right` at its top) or at `_center` or `_end`; at the pointer; centred on the screen; or as a `sheet` along the screen&#x27;s foot over a dim, as wide as the screen, which a `[narrow]` table asks for on a phone (daisyUI&#x27;s `max-sm:modal-bottom`) One of <code>below</code>, <code>below_center</code>, <code>below_end</code>, <code>above</code>, <code>above_center</code>, <code>above_end</code>, <code>right</code>, <code>right_center</code>, <code>right_end</code>, <code>left</code>, <code>left_center</code>, <code>left_end</code>, <code>pointer</code>, <code>center</code>, <code>sheet</code>.</td></tr>
 <tr><td><code>placement_fallbacks</code></td><td>list of enum</td><td><code>[]</code></td><td>The placements a `menu`&#x27;s popup tries, in order, where its own does not fit the screen; empty tries egui&#x27;s, and naming the placement alone keeps it where it is</td></tr>
 <tr><td><code>popup_gap</code></td><td>float</td><td><code>-1.0</code></td><td>The space between a `menu`&#x27;s button and its popup, in design pixels; below zero takes egui&#x27;s</td></tr>
+<tr><td><code>popup_margin</code></td><td>float</td><td><code>0.0</code></td><td>The least space a `menu`&#x27;s popup keeps from the screen&#x27;s edges, in design pixels: one that would reach nearer slides in At least 0.0.</td></tr>
 <tr><td><code>popup_width</code></td><td>float</td><td><code>0.0</code></td><td>How wide a `menu`&#x27;s popup starts, in design pixels; 0 sizes it to its rows At least 0.0.</td></tr>
 <tr><td><code>close_on</code></td><td>enum</td><td><code>click_outside</code></td><td>What shuts a `menu`&#x27;s popup besides a row: a click outside it, any click at all, or nothing but Escape One of <code>click_outside</code>, <code>click</code>, <code>never</code>.</td></tr>
 <tr><td><code>backdrop_color</code></td><td>color</td><td><code>[0.0, 0.0, 0.0, -1.0]</code></td><td>What a `menu`&#x27;s open popup dims the screen under it with, clear for no dim; unset (the default, a negative alpha) takes its theme&#x27;s `backdrop`, its role&#x27;s or else the `menu` table&#x27;s, and none where neither names one. The dim takes the clicks on what it covers</td></tr>

@@ -251,6 +251,9 @@ pub(crate) struct WidgetMenu {
     /// The space between a `menu`'s button and its popup, in design pixels; below zero takes egui's
     #[property(default = -1.0)]
     pub(crate) popup_gap: f32,
+    /// The least space a `menu`'s popup keeps from the screen's edges, in design pixels: one that would reach nearer slides in
+    #[property(min = 0.0)]
+    pub(crate) popup_margin: f32,
     /// How wide a `menu`'s popup starts, in design pixels; 0 sizes it to its rows
     #[property(min = 0.0)]
     pub(crate) popup_width: f32,
@@ -277,6 +280,7 @@ impl Beside for WidgetMenu {
             // copy: the widget keeps its own sides.
             held.placement_fallbacks.iter().map(|side| side.0.clone()).collect();
         popup_gap => egui(widget).popup_gap = held.popup_gap;
+        popup_margin => egui(widget).popup_margin = held.popup_margin;
         popup_width => egui(widget).popup_width = held.popup_width;
         close_on => egui(widget).close_on = held.close_on.0.clone();
         backdrop_color => egui(widget).backdrop_color = held.backdrop_color;

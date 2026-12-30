@@ -32,28 +32,33 @@ pub(crate) fn screen() -> Option<Rect> {
 /// `popup` on the first side of `asked`, then of `alternatives` or egui's own
 /// where those are none, that keeps it inside the viewport being drawn; as
 /// it is on the window. `gap` is the room the popup keeps from what it hangs
-/// off, as it was built with.
+/// off, as it was built with, and `margin` what it keeps from the edges of
+/// the viewport, or of the window.
 pub(crate) fn kept_inside<'a>(
     popup: egui::Popup<'a>,
     asked: RectAlign,
     alternatives: &[RectAlign],
-    gap: f32,
+    (gap, margin): (f32, f32),
 ) -> egui::Popup<'a> {
-    ANCHOR.set(popup.get_anchor_rect().map(|anchor| (anchor, gap)));
+    let room = gap + margin;
+    ANCHOR.set(popup.get_anchor_rect().map(|anchor| (anchor, room)));
     let size = popup.get_expected_size();
-    sized_inside(popup, (asked, alternatives, gap), size)
+    sized_inside(popup, (asked, alternatives, gap, margin), size)
 }
 
 // The same with the size it last drew at, which a tooltip keeps under an id
 // of its own.
 fn sized_inside<'a>(
     popup: egui::Popup<'a>,
-    (asked, alternatives, gap): (RectAlign, &[RectAlign], f32),
+    (asked, alternatives, gap, margin): (RectAlign, &[RectAlign], f32, f32),
     size: Option<Vec2>,
 ) -> egui::Popup<'a> {
-    let Some(screen) = SCREEN.get() else {
+    // On the window egui keeps it inside itself, but for a margin.
+    let window = || (margin > 0.0).then(|| popup.ctx().viewport_rect());
+    let Some(screen) = SCREEN.get().or_else(window) else {
         return popup;
     };
+    let screen = screen.shrink(margin);
     // Its first frame has no size yet: egui measures it, and the next one fits.
     let (Some(anchor), Some(size)) = (popup.get_anchor_rect(), size) else {
         return popup;
@@ -164,7 +169,11 @@ fn show(response: &egui::Response, mut tip: Tooltip<'_>, text: &str) {
         .ctx
         .memory(|m| m.area_rect(Tooltip::tooltip_id(response.id, 0)))
         .map(|rect| rect.size());
-    tip.popup = sized_inside(tip.popup, (RectAlign::BOTTOM_START, &[], TOOLTIP_GAP), drew);
+    tip.popup = sized_inside(
+        tip.popup,
+        (RectAlign::BOTTOM_START, &[], TOOLTIP_GAP, 0.0),
+        drew,
+    );
     let width = response.ctx.global_style().spacing.tooltip_width;
     tip.show(|ui| {
         ui.set_max_width(width);

@@ -71,26 +71,27 @@ pub(crate) fn dropdown(
         .id(popup)
         .width(button.rect.width())
         .close_behavior(closing(&widget.egui.close_on));
-    let up = crate::widget::popups::kept_inside(list, egui::RectAlign::BOTTOM_START, &[], 0.0)
-        .show(|ui| {
-            ui.set_min_width(ui.available_width());
-            egui::ScrollArea::vertical()
-                .max_height(height)
-                .show(ui, |ui| {
-                    let face = (font, color, slant, &*widget.text_look);
-                    let picked_row = |row: usize| widget.options[row] == chosen;
-                    let offered = (
-                        widget.options.as_slice(),
-                        widget.egui.option_notes.as_slice(),
-                    );
-                    let rows =
-                        crate::widget::option_rows::option_rows(ui, offered, face, picked_row);
-                    if let Some(row) = rows.clicked {
-                        chosen = widget.options[row].clone();
-                    }
-                });
-        })
-        .is_some();
+    let up =
+        crate::widget::popups::kept_inside(list, egui::RectAlign::BOTTOM_START, &[], (0.0, 0.0))
+            .show(|ui| {
+                ui.set_min_width(ui.available_width());
+                egui::ScrollArea::vertical()
+                    .max_height(height)
+                    .show(ui, |ui| {
+                        let face = (font, color, slant, &*widget.text_look);
+                        let picked_row = |row: usize| widget.options[row] == chosen;
+                        let offered = (
+                            widget.options.as_slice(),
+                            widget.egui.option_notes.as_slice(),
+                        );
+                        let rows =
+                            crate::widget::option_rows::option_rows(ui, offered, face, picked_row);
+                        if let Some(row) = rows.clicked {
+                            chosen = widget.options[row].clone();
+                        }
+                    });
+            })
+            .is_some();
     if up {
         at.shown.push(entity);
     }
@@ -447,19 +448,15 @@ fn dropped<'a>(
     }
     let placement = widget.placement.as_str();
     let start = crate::widget::direction::flip_side(egui::RectAlign::BOTTOM_START, flip);
+    let room = (o.popup_gap.max(0.0), o.popup_margin);
     popup = match placement {
-        w::BELOW => {
-            crate::widget::popups::kept_inside(popup, start, fallbacks, o.popup_gap.max(0.0))
-        }
+        w::BELOW => crate::widget::popups::kept_inside(popup, start, fallbacks, room),
         // Where the pointer was when the menu opened, not where it is now:
         // egui only remembers that for a popup told to open, so the click
         // says so itself rather than leaving it to the toggle.
-        w::POINTER => crate::widget::popups::kept_inside(
-            popup.at_pointer_fixed(),
-            start,
-            fallbacks,
-            o.popup_gap.max(0.0),
-        ),
+        w::POINTER => {
+            crate::widget::popups::kept_inside(popup.at_pointer_fixed(), start, fallbacks, room)
+        }
         // Over the middle of the screen, the viewport's where it sits in one,
         // and staying there: a menu the game put in the centre is not one
         // egui may nudge to fit.
@@ -473,8 +470,7 @@ fn dropped<'a>(
             .align_alternatives(&[]),
         side => {
             let asked = side_of(side, flip).unwrap_or(start);
-            let gap = o.popup_gap.max(0.0);
-            crate::widget::popups::kept_inside(popup.align(asked), asked, fallbacks, gap)
+            crate::widget::popups::kept_inside(popup.align(asked), asked, fallbacks, room)
         }
     };
     // Told only when it turns over, so a popup at the pointer stays where
@@ -1162,7 +1158,8 @@ pub(crate) fn context_menu(ui: &mut egui::Ui, at: &mut Painting<'_>, index: usiz
     if body.is_some() {
         popup = popup.frame(egui::Frame::NONE);
     }
-    let popup = crate::widget::popups::kept_inside(popup, egui::RectAlign::BOTTOM_START, &[], 0.0);
+    let popup =
+        crate::widget::popups::kept_inside(popup, egui::RectAlign::BOTTOM_START, &[], (0.0, 0.0));
     popup.show(|ui| {
         let eng = at.eng;
         on_plate(ui, eng, body.as_deref(), None, |ui| {

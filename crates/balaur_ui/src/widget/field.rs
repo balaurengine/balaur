@@ -419,30 +419,35 @@ fn hang_options(
         popup = popup.frame(egui::Frame::NONE);
     }
     let mut met = None;
-    let shown = crate::widget::popups::kept_inside(popup, egui::RectAlign::BOTTOM_START, &[], 0.0)
-        .show(|ui| {
-            ui.set_min_width(rect.width());
-            crate::widget::sheet::on_plate(ui, at.eng, body, None, |ui| {
-                let height = crate::widget::kinds::list_height(widget, ui);
-                egui::ScrollArea::vertical()
-                    .max_height(height)
-                    .show(ui, |ui| {
-                        let face = (font, ink, slant, &*widget.text_look);
-                        if widget.options.is_empty() {
-                            crate::widget::option_rows::note_row(ui, &widget.egui.empty_note, face);
-                            return;
-                        }
-                        let walked = offered.walked.or(widget.egui.lit_option);
-                        let lit = |row| walked == Some(row);
-                        met = Some(crate::widget::option_rows::option_rows(
-                            ui,
-                            (&widget.options, &widget.egui.option_notes),
-                            face,
-                            lit,
-                        ));
-                    });
+    let shown =
+        crate::widget::popups::kept_inside(popup, egui::RectAlign::BOTTOM_START, &[], (0.0, 0.0))
+            .show(|ui| {
+                ui.set_min_width(rect.width());
+                crate::widget::sheet::on_plate(ui, at.eng, body, None, |ui| {
+                    let height = crate::widget::kinds::list_height(widget, ui);
+                    egui::ScrollArea::vertical()
+                        .max_height(height)
+                        .show(ui, |ui| {
+                            let face = (font, ink, slant, &*widget.text_look);
+                            if widget.options.is_empty() {
+                                crate::widget::option_rows::note_row(
+                                    ui,
+                                    &widget.egui.empty_note,
+                                    face,
+                                );
+                                return;
+                            }
+                            let walked = offered.walked.or(widget.egui.lit_option);
+                            let lit = |row| walked == Some(row);
+                            met = Some(crate::widget::option_rows::option_rows(
+                                ui,
+                                (&widget.options, &widget.egui.option_notes),
+                                face,
+                                lit,
+                            ));
+                        });
+                });
             });
-        });
     if let Some(shown) = shown {
         offered.menu = Some(shown.response.rect);
         at.shown.push(entity);
