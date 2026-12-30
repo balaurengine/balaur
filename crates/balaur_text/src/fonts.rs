@@ -382,6 +382,7 @@ pub struct LoadedFont {
 impl LoadedFont {
     /// The weight this font is asked for at `asked`: one its family has a
     /// face for, since the shaper takes no other and falls to the next family.
+    /// A family of a single face leaves another weight to that next family.
     #[must_use]
     pub fn weight_for(&self, asked: u16) -> u16 {
         if asked == 400 {
@@ -397,9 +398,10 @@ impl LoadedFont {
 /// under 400 the other way round; from 400 to 500, up to 500 first, then the
 /// lighter, then the heavier.
 fn nearest_weight(faces: &[(u16, u16)], asked: u16) -> u16 {
-    if faces
-        .iter()
-        .any(|(from, to)| (*from..=*to).contains(&asked))
+    if faces.len() < 2
+        || faces
+            .iter()
+            .any(|(from, to)| (*from..=*to).contains(&asked))
     {
         return asked;
     }
@@ -1059,8 +1061,9 @@ mod tests {
             assert_eq!(nearest_weight(&faces, asked), drawn, "at {asked}");
         }
         // A face with a weight axis draws every weight along it.
-        assert_eq!(nearest_weight(&[(100, 900)], 800), 800);
-        assert_eq!(nearest_weight(&[], 800), 800);
+        assert_eq!(nearest_weight(&[(100, 300), (400, 900)], 800), 800);
+        // One face alone leaves the weight to the next font that has it.
+        assert_eq!(nearest_weight(&[(400, 400)], 700), 700);
     }
 
     // A desktop lists the faces it has installed, each a file a picker can
