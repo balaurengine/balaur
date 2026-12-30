@@ -73,11 +73,7 @@ pub fn editable(state: editor::State) -> bool {
 /// editor's own asset resolver reads against the editor's project, so every
 /// read and write here goes through the game's root.
 fn asset_path(state: editor::State, found: str) -> str {
-    if found.starts_with("#") || found.starts_with("/") {
-        found
-    } else {
-        state.game_root + "/" + found
-    }
+    util::engine_path(state.game_root, found)
 }
 
 fn is_path(state: editor::State, found: str) -> bool {

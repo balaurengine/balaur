@@ -674,7 +674,7 @@ fn asset_row(state: &mut editor::State, line: inspector::Line, spec: any, value:
             } else if empty {
                 "A new {asset_type} on this node"
             } else {
-                "Copy this file's definition onto the node"
+                "Copy this {asset_type}'s definition onto the node"
             },
             on_click: "inspector_edit", target: form::editor(),
             data: { layout_fields::LINE: line.key, fields::FN: on_asset_embed_or_save, INLINE: inline, inspector_fields::REFERENCE: reference },
@@ -729,13 +729,13 @@ fn on_asset_embed_or_save(state: &mut editor::State, line: inspector::Line, data
 fn promote_asset(state: &mut editor::State, at: inspector::AtTop, asset_type: str, directory: str, reference: str) {
     let node = model::selected_node(state);
     if !node.is_valid() {
-        log::warn("no node selected to name the {asset_type} after");
+        log::info("no node selected to name the {asset_type} after");
         return;
     }
     let stem = node.name().to_lower();
     let definition = assets::load(reference);
     if definition.kind() != types::KIND_MAP {
-        log::warn("cannot read the embedded {asset_type}: {definition}");
+        log::warn("drawers: cannot read the embedded {asset_type}: {definition}");
         return;
     }
     definition[fields::TYPE] = asset_type;
@@ -753,12 +753,14 @@ fn selected_name(state: editor::State) -> str {
 
 // Copy a file's definition onto the node, so the scene owns it outright: the
 // file as it is now, which the cache may be behind.
-fn inline_asset(state: &mut editor::State, at: inspector::AtTop, reference: str) {
-    let path = state.game_root + "/" + reference;
-    assets::reload(path);
+internal fn inline_asset(state: &mut editor::State, at: inspector::AtTop, reference: str) {
+    let path = util::engine_path(state.game_root, reference);
+    if !reference.starts_with("#") {
+        assets::reload(path);
+    }
     let copy = assets::load(path);
     if copy.kind() != types::KIND_MAP {
-        log::warn("cannot embed {reference}: {copy}");
+        log::warn("drawers: cannot embed {reference}: {copy}");
         return;
     }
     inspector::write_at(state, at, copy);
@@ -891,7 +893,7 @@ fn on_shader_picked(state: &mut editor::State, line: inspector::Line, data: any,
     }
     let definition = assets::load(line.spec[inspector_fields::REFERENCE].as_str());
     if definition.kind() != types::KIND_MAP {
-        log::warn("cannot read the material {line.spec["reference"].as_str()}");
+        log::warn("drawers: cannot read the material {line.spec["reference"].as_str()}");
         return;
     }
     definition["shader"] = "shaders/" + picked.as_str();
@@ -933,7 +935,7 @@ fn write_parameter(state: &mut editor::State, line: inspector::Line, value: any)
     let name = line.spec[fields::NAME].as_str();
     let definition = assets::load(reference);
     if definition.kind() != types::KIND_MAP {
-        log::warn("cannot read the material {reference}: {definition}");
+        log::warn("drawers: cannot read the material {reference}: {definition}");
         return;
     }
     let parameters: any = if definition[PARAMS].kind() == types::KIND_MAP { definition[PARAMS] } else { {} };

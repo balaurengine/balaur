@@ -2,6 +2,7 @@
 // panel, script and composite properties, recorded assets, recipes, type
 // changes, warnings, the form kit's rows and their forms.
 
+use drawers;
 use editor;
 use events;
 use inspector;
@@ -295,7 +296,29 @@ pub fn record_assets(state: &mut editor::State) {
     selftest::check(both["restitution"].as_float() == 0.5, "and takes its own");
     selftest::undo_all(state);
     selftest::check(selftest::mirror_resolves(state), "the mirror still resolves after editing a material");
+    scene_asset_embedded(state);
     log::info("selftest record assets: done");
+}
+
+// A field naming one of the scene's own assets takes a copy of it: the block
+// is the scene's, and no file of the project.
+fn scene_asset_embedded(state: &mut editor::State) {
+    for index in 0..state.nodes.len() {
+        let found = model::node(state, index);
+        if !found.is_valid() || !found.has_component("mesh") {
+            continue;
+        }
+        let named = found.mesh.source;
+        if !named.starts_with("#") || named.starts_with("#!") {
+            continue;
+        }
+        shell::choose(state, index);
+        drawers::inline_asset(state, inspector::at_top("mesh", "source", named), named);
+        let now = found.mesh.source;
+        selftest::check(now.starts_with("#!"), "a scene's own asset is copied onto the node ({now})");
+        selftest::undo_all(state);
+        return;
+    }
 }
 
 /// A node made a soft body from what it draws, in one undo step: a sprite is
@@ -912,7 +935,7 @@ fn rows_menu(widget: any) {
         let handler = events::click_method(row);
         if handler == "" || !editor.has_method(handler) {
             missing += 1;
-            log::warn("tree menu row {row.name()} calls nothing");
+            log::warn("panel_checks: tree menu row {row.name()} calls nothing");
         }
     }
     selftest::check(missing == 0, "and every row calls a method the editor declares");

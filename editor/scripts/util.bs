@@ -669,10 +669,10 @@ pub fn application_text(root: str, key: str) -> str {
 
 /// A project path where the engine wants one. The editor's engine resolves a
 /// relative path against the *editor's* root, so a reference handed to it is
-/// made absolute against `root`, the game's; one that already is comes back
-/// as it is, never prefixed a second time.
+/// made absolute against `root`, the game's; one that already is, and a
+/// `#id` the scene holds, comes back as it is.
 pub fn engine_path(root: str, rel: str) -> str {
-    if rel.starts_with("/") {
+    if rel.starts_with("/") || rel.starts_with("#") {
         return rel;
     }
     root + "/" + rel
