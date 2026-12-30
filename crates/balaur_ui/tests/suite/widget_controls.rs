@@ -478,6 +478,40 @@ fn a_trailing_role_wears_the_trailing_part_as_a_chip() {
     assert!(words, "the price is drawn on the chip in the role's ink");
 }
 
+// The words of a chip in its role's own weight, whatever the button's.
+#[test]
+fn a_trailing_chips_words_draw_in_its_roles_weight() {
+    let (dir, app) = app_with_editor_fonts();
+    std::fs::create_dir_all(dir.path().join("themes")).unwrap();
+    std::fs::write(
+        dir.path().join("themes/price.toml"),
+        "type = \"widget_theme\"\n\n[roles.plain]\nfont_size = 12\n\n[roles.bold]\nfont_size = 12\nfont_weight = 700\n",
+    )
+    .unwrap();
+    for (role, words, y) in [("plain", "100", 20.0), ("bold", "200", 80.0)] {
+        add_widget(
+            &app,
+            &toml::toml! { kind = "button" text = "Buy" theme = "themes/price.toml" x = 20.0 y = y widget_button = { trailing = words, trailing_role = role } }
+                .into(),
+        );
+    }
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let out = pass(&app, &ctx, vec![]);
+    let face = |words: &str| {
+        out.shapes
+            .iter()
+            .find_map(|s| match &s.shape {
+                egui::epaint::Shape::Text(t) if t.galley.text() == words => {
+                    Some(t.galley.job.sections[0].format.font_id.family.clone())
+                }
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("no {words} in {:?}", texts(&out)))
+    };
+    assert_ne!(face("200"), face("100"), "700 is another face than regular");
+}
+
 // An outlined badge at a button's end: the role's stroke round the chip,
 // inside its box.
 #[test]

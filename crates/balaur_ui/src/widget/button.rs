@@ -272,7 +272,7 @@ pub(crate) fn chip_of(
         .flatten()
         .map(|glyph| brush.line_of(glyph, mark, Color32::PLACEHOLDER));
     let words = (!widget.trailing.is_empty()).then(|| {
-        let font = egui::FontId::new(size, look.font.family.clone());
+        let font = egui::FontId::new(size, chip_family(&style, look, widget));
         brush.line_of(widget.trailing.to_string(), font, Color32::PLACEHOLDER)
     });
     if glyph.is_none() && words.is_none() {
@@ -302,6 +302,28 @@ pub(crate) fn chip_of(
         gap,
         size,
     })
+}
+
+/// The face a chip's words draw in: its role's `font` and `font_weight`,
+/// each the button's where the role names none.
+fn chip_family(
+    style: &Style,
+    look: &crate::widget::arena::Look,
+    widget: &Widget,
+) -> egui::FontFamily {
+    use crate::widget::theme::{font_of, weight_of};
+    if style.font.is_none() && style.weight.is_none() {
+        return look.font.family.clone();
+    }
+    let font = style.font.as_deref();
+    crate::theme::weighted(
+        look.project,
+        font.unwrap_or_else(|| font_of(&look.style, widget)),
+        style
+            .weight
+            .unwrap_or_else(|| weight_of(&look.style, widget)),
+        widget.font_style == w::ITALIC,
+    )
 }
 
 impl Chip {
