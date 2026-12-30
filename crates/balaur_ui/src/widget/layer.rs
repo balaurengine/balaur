@@ -1152,6 +1152,8 @@ fn panel(
         .children
         .iter()
         .filter_map(|child| at.rects.get(child).copied())
+        // A hidden child is an empty rect at the box's own corner.
+        .filter(egui::Rect::is_positive)
         .reduce(egui::Rect::union)
         .filter(|_| caption.is_empty() && box_size == egui::Vec2::ZERO);
     let background = pad.around(content.unwrap_or_else(|| inner.min_rect()));

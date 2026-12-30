@@ -214,3 +214,42 @@ fn escape_shuts_a_viewport_dialog_only_with_the_pointer_over_the_viewport() {
         assert_eq!(open(&app), Some(!shut), "Escape with the pointer at {at:?}");
     }
 }
+
+// A dialog as tall as what it holds is drawn round its padding: a hidden
+// child, which stands nowhere, adds none of it a second time.
+#[test]
+fn a_hidden_child_leaves_a_dialog_its_size() {
+    let plate = |hidden: bool| {
+        let (_dir, app) = app();
+        let dialog = add_widget(
+            &app,
+            &toml::toml! { kind = "dialog" width_percent = 40.0 padding = 16.0 widget_window = { open = true } }
+                .into(),
+        );
+        add_child_widget(
+            &app,
+            dialog,
+            "Shown",
+            &toml::toml! { kind = "button" text = "Yes" height = 24.0 }.into(),
+        );
+        let ctx = egui::Context::default();
+        if hidden {
+            let away = add_child_widget(
+                &app,
+                dialog,
+                "Away",
+                &toml::toml! { kind = "label" text = "Away" }.into(),
+            );
+            settle(&app, &ctx);
+            set_shown(&app, away, false);
+        }
+        settle(&app, &ctx);
+        let out = pass(&app, &ctx, vec![]);
+        rects(&out)
+            .iter()
+            .find(|(rect, fill)| rect.width() < 640.0 && fill.a() > 0)
+            .map(|(rect, _)| *rect)
+            .expect("a dialog drawn")
+    };
+    assert_eq!(plate(true), plate(false));
+}
