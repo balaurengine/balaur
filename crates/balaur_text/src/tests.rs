@@ -971,6 +971,28 @@ fn a_font_at_the_regular_weight_draws_in_its_own_face() {
     assert!((width(SEMIBOLD, 400) - semibold).abs() < 0.5);
 }
 
+// The shaper takes no face of another weight, so a weight between two of a
+// family's faces, or past them all, drew in the regular.
+#[test]
+fn a_weight_no_face_has_draws_in_the_nearest_heavier() {
+    let width = |text: &str, weight: u16| {
+        shaped_in(text, 0, FontSettings::default(), |r| {
+            r.weight = weight;
+            r.markup = true;
+        })
+        .1
+        .size
+        .x
+    };
+    let semibold = width("Heading", 600);
+    assert!(
+        semibold > width("Heading", 400),
+        "the two faces measure alike"
+    );
+    assert!((width("Heading", 800) - semibold).abs() < 0.5);
+    assert!((width("[b]Heading[/b]", 400) - semibold).abs() < 0.5);
+}
+
 #[test]
 fn a_case_names_its_words_and_cases_letters_as_css_does() {
     use crate::Case;

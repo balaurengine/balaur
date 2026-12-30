@@ -191,6 +191,8 @@ pub(crate) fn shape_into(
         .collect();
     let marked = Marked {
         parsed: &parsed,
+        font,
+        weight: request.weight,
         table,
         font_scale,
         em,
@@ -244,10 +246,16 @@ struct Piece {
     size: Option<f32>,
 }
 
+/// The weight a `[b]` span asks for.
+const BOLD: u16 = 700;
+
 /// What every piece's attributes are worked out from: the marks, the fonts
 /// a `[font]` names, and the block's own size and spacing.
 struct Marked<'p> {
     parsed: &'p markup::Markup,
+    /// The block's own font, and the weight it is asked for.
+    font: &'p LoadedFont,
+    weight: u16,
     table: &'p FontTable,
     font_scale: f32,
     em: f32,
@@ -286,11 +294,13 @@ impl<'p> Marked<'p> {
             attrs = attrs.letter_spacing(self.letter_spacing / size);
         }
         let table: &'p FontTable = self.table;
-        if let Some(reference) = span.font.as_deref() {
-            attrs = attrs.family(family_of(table.of(reference)));
+        let named = span.font.as_deref().map(|name| table.of(name));
+        if let Some(font) = named {
+            attrs = attrs.family(family_of(font));
         }
-        if span.bold {
-            attrs = attrs.weight(Weight::BOLD);
+        if span.bold || named.is_some() {
+            let asked = if span.bold { BOLD } else { self.weight };
+            attrs = attrs.weight(Weight(named.unwrap_or(self.font).weight_for(asked)));
         }
         if span.italic {
             attrs = attrs.style(cosmic_text::Style::Italic);

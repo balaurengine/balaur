@@ -371,17 +371,70 @@ pub struct LoadedFont {
     /// The face's own weight: what 400, the regular a scene leaves unsaid,
     /// draws in this font, so a font naming a Semibold face draws Semibold.
     pub weight: u16,
+    /// The weights its family's faces draw, each from its lightest to its
+    /// heaviest: one weight twice for a face with no weight axis.
+    weights: Vec<(u16, u16)>,
     pub settings: FontSettings,
     /// The `.fnt` a bitmap font lays out with; `None` for an outline face.
     pub bitmap: Option<String>,
 }
 
 impl LoadedFont {
-    /// The weight this font is asked for at `asked`.
+    /// The weight this font is asked for at `asked`: one its family has a
+    /// face for, since the shaper takes no other and falls to the next family.
     #[must_use]
     pub fn weight_for(&self, asked: u16) -> u16 {
-        if asked == 400 { self.weight } else { asked }
+        if asked == 400 {
+            self.weight
+        } else {
+            nearest_weight(&self.weights, asked)
+        }
     }
+}
+
+/// The weight among `faces` that CSS font matching draws `asked` in: its own
+/// where a face has it; past 500 the next heavier, then the next lighter;
+/// under 400 the other way round; from 400 to 500, up to 500 first, then the
+/// lighter, then the heavier.
+fn nearest_weight(faces: &[(u16, u16)], asked: u16) -> u16 {
+    if faces
+        .iter()
+        .any(|(from, to)| (*from..=*to).contains(&asked))
+    {
+        return asked;
+    }
+    let heavier = |most: u16| {
+        let above = faces.iter().map(|(from, _)| *from);
+        above.filter(|weight| (asked..=most).contains(weight)).min()
+    };
+    let lighter = faces
+        .iter()
+        .map(|(_, to)| *to)
+        .filter(|weight| *weight < asked)
+        .max();
+    let nearest = match asked {
+        ..400 => lighter.or_else(|| heavier(u16::MAX)),
+        400..=500 => heavier(500).or(lighter).or_else(|| heavier(u16::MAX)),
+        501.. => heavier(u16::MAX).or(lighter),
+    };
+    nearest.unwrap_or(asked)
+}
+
+/// The weights the faces of `family` in `db` draw, as [`LoadedFont`] keeps
+/// them.
+fn weights_of(db: &fontdb::Database, family: &str) -> Vec<(u16, u16)> {
+    use skrifa::MetadataProvider as _;
+    db.faces()
+        .filter(|face| face.families.iter().any(|(name, _)| name == family))
+        .map(|face| {
+            let axis = db.with_face_data(face.id, |data, index| {
+                let font = skrifa::FontRef::from_index(data, index).ok()?;
+                let axis = font.axes().get_by_tag(skrifa::Tag::new(b"wght"))?;
+                Some((axis.min_value() as u16, axis.max_value() as u16))
+            });
+            axis.flatten().unwrap_or((face.weight.0, face.weight.0))
+        })
+        .collect()
 }
 
 /// The fonts a project's texts have named, by reference, and the ones named
@@ -416,6 +469,7 @@ impl FontTable {
                     family: String::new(),
                     scale: 1.0,
                     weight: 400,
+                    weights: Vec::new(),
                     settings: FontSettings::default(),
                     bitmap: None,
                 })
@@ -703,6 +757,7 @@ impl ProjectFonts {
                 family: String::new(),
                 scale: 1.0,
                 weight: 400,
+                weights: Vec::new(),
                 settings: font.settings.clone(),
                 bitmap: Some(font.source.clone()),
             });
@@ -746,6 +801,14 @@ impl ProjectFonts {
             self.face_of_id.insert(id, index);
         }
         self.faces.push(face);
+        // A family it joined has its weight too.
+        let db = self.drawing.db();
+        for font in self.table.loaded.values_mut() {
+            let weights = weights_of(db, &font.family);
+            if weights != font.weights {
+                Rc::make_mut(font).weights = weights;
+            }
+        }
         // A run shaped before it holds the tofu it found then.
         self.drawing.shape_run_cache = cosmic_text::ShapeRunCache::default();
         Some(index)
@@ -807,6 +870,7 @@ impl ProjectFonts {
             family: family.clone(),
             scale: face.tweak.scale,
             weight: info.weight.0,
+            weights: weights_of(self.drawing.db(), family),
             settings,
             bitmap: None,
         })
@@ -981,8 +1045,22 @@ mod tests {
         // 400 is the font's own face, which egui draws it in.
         assert_eq!(fonts.face_for(&semibold, 400, false), Some((1, false)));
         assert_eq!(fonts.face_for(&mono, 700, false), Some((2, false)));
+        // Past the heaviest, the heaviest; at 500 the regular.
+        assert_eq!(fonts.face_for(&regular, 900, false), Some((1, false)));
+        assert_eq!(fonts.face_for(&regular, 500, false), Some((0, false)));
         // No italic face ships, so the upright one answers and says so.
         assert_eq!(fonts.face_for(&regular, 400, true), Some((0, false)));
+    }
+
+    #[test]
+    fn a_weight_with_no_face_draws_in_the_nearest() {
+        let faces = [(400, 400), (600, 600), (700, 700), (900, 900)];
+        for (asked, drawn) in [(100, 400), (500, 400), (600, 600), (800, 900), (950, 900)] {
+            assert_eq!(nearest_weight(&faces, asked), drawn, "at {asked}");
+        }
+        // A face with a weight axis draws every weight along it.
+        assert_eq!(nearest_weight(&[(100, 900)], 800), 800);
+        assert_eq!(nearest_weight(&[], 800), 800);
     }
 
     // A desktop lists the faces it has installed, each a file a picker can
