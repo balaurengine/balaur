@@ -314,7 +314,7 @@ fn scene_asset_embedded(state: &mut editor::State) {
         }
         shell::choose(state, index);
         drawers::inline_asset(state, inspector::at_top("mesh", "source", named), named);
-        let now = found.mesh.source;
+        let now = if found.is_valid() { found.mesh.source } else { "" };
         selftest::check(now.starts_with("#!"), "a scene's own asset is copied onto the node ({now})");
         selftest::undo_all(state);
         return;
