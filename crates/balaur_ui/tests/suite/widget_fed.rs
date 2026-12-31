@@ -291,6 +291,19 @@ fn a_button_held_for_long_and_let_go_is_pressed() {
     }
 }
 
+// A button shows its cut caption nowhere else, so a hold has nothing to open.
+#[test]
+fn a_button_that_cuts_its_caption_is_pressed_by_a_long_hold() {
+    let (_dir, mut app, finger) = app_with_finger();
+    let button = add_widget(
+        &app,
+        &toml::toml! { kind = "button" text = "Go" x = 0.0 y = 0.0 width = 80.0 }.into(),
+    );
+    let cut = toml::toml! { truncate = true };
+    balaur::components::patch(&app.engine, button, "widget_text", &cut.into()).unwrap();
+    assert!(held_for_two_seconds(&mut app, finger, button, button));
+}
+
 // Whoever taps while a frame takes a second lets go long before the app hears
 // of it.
 #[test]

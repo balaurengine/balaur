@@ -644,6 +644,20 @@ pub(crate) fn tooltip_of(eng: &balaur_core::Engine, widget: &Widget) -> smol_str
     balaur_core::strings::plain(eng, &widget.tooltip_key)
 }
 
+/// What a rest or a hold on a widget opens: its [`tooltip_of`], else the
+/// caption its theme hides.
+pub(crate) fn tooltip_shown(
+    eng: &balaur_core::Engine,
+    widget: &Widget,
+    style: &crate::widget::theme::Style,
+) -> smol_str::SmolStr {
+    let stated = tooltip_of(eng, widget);
+    if stated.is_empty() && style.show_text == Some(false) {
+        return caption(eng, widget);
+    }
+    stated
+}
+
 /// What a widget's caption draws as: nothing where its theme shows its icon
 /// alone (`show_text = false`), the caption then being its tooltip. A colour
 /// its marks name is the theme's.

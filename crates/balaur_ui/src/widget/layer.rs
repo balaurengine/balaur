@@ -910,11 +910,7 @@ fn draw_kind(ui: &mut egui::Ui, at: &mut Painting<'_>, index: usize) {
     let look = at.look(index);
     let caption = crate::widget::text::shown_caption(at.eng, widget, &look.style, &at.theme);
     let (color, font) = (look.ink, look.font.clone());
-    // A caption the theme hides is the tooltip, where none is stated.
-    let mut tooltip = crate::widget::text::tooltip_of(at.eng, widget);
-    if tooltip.is_empty() && look.style.show_text == Some(false) {
-        tooltip = crate::widget::text::caption(at.eng, widget);
-    }
+    let tooltip = crate::widget::text::tooltip_shown(at.eng, widget, &look.style);
     let entity = placed.entity;
     // The pointer over it: the node's own word, else the theme's, none off.
     let themed = look.style.cursor.as_deref();

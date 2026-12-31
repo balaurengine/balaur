@@ -283,6 +283,33 @@ fn a_column_fits_by_its_height_and_a_widget_s_own_fit_wins() {
 }
 
 #[test]
+fn a_hold_on_a_button_whose_theme_hides_its_caption_shows_it() {
+    let (_dir, app) = app_with("[roles.bare]\nshow_text = false\n");
+    crate::widget_scrolling::as_touchscreen(&app);
+    add_widget(
+        &app,
+        &toml::toml! {
+            kind = "button" text = "Settings" role = "bare" theme = "themes/t.toml"
+            x = 0.0 y = 0.0 width = 80.0 height = 40.0
+        }
+        .into(),
+    );
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let says = |out: &egui::FullOutput| {
+        out.shapes.iter().any(|s| match &s.shape {
+            egui::epaint::Shape::Text(text) => text.galley.text().contains("Settings"),
+            _ => false,
+        })
+    };
+    let down = pass_at(&app, &ctx, touch(egui::pos2(40.0, 20.0), true), Some(0.0));
+    assert!(!says(&down), "the caption showed before the hold");
+    pass_at(&app, &ctx, vec![], Some(1.0));
+    let held = pass_at(&app, &ctx, vec![], Some(1.1));
+    assert!(says(&held), "holding the button did not show its caption");
+}
+
+#[test]
 fn a_theme_s_show_text_draws_a_button_without_its_caption() {
     let (_dir, app) = app_with("[roles.bare]\nshow_text = false\n");
     let row = add_widget(

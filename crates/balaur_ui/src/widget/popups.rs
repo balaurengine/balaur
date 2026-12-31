@@ -238,8 +238,9 @@ pub(crate) fn holds_a_button(
     let Some(at) = ctx.input(|input| input.pointer.press_origin()) else {
         return false;
     };
+    let root = crate::widget::theme_files::theme_root(eng);
     let mut button = false;
-    for one in placed {
+    for (index, one) in placed.iter().enumerate() {
         if !one.visible
             || !crate::widget::arrange::drawn_at(one.entity).is_some_and(|rect| rect.contains(at))
             || crate::routing::covered_by(eng, one.entity).is_some()
@@ -247,14 +248,20 @@ pub(crate) fn holds_a_button(
             continue;
         }
         let widget = &one.widget;
-        if widget.truncate
-            || !(widget.context.is_empty()
-                && widget.tooltip.is_empty()
-                && widget.tooltip_key.is_empty())
+        let theme = crate::widget::arena::theme_at(eng, placed, index, &root);
+        let look = crate::widget::arena::look_of(placed, index, &theme);
+        let presses = matches!(widget.kind.as_str(), w::BUTTON | w::CHECKBOX | w::SWITCH);
+        // Of what cuts its caption, only a label shows it whole for a hold.
+        let shows_whole = widget.kind == w::LABEL
+            && widget.egui.show_tooltip_when_elided
+            && crate::widget::text::cuts(widget, &look.style);
+        if shows_whole
+            || !widget.context.is_empty()
+            || !crate::widget::text::tooltip_shown(eng, widget, &look.style).is_empty()
         {
             return false;
         }
-        button |= matches!(widget.kind.as_str(), w::BUTTON | w::CHECKBOX | w::SWITCH);
+        button |= presses;
     }
     button
 }
