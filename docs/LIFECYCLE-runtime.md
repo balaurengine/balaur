@@ -1871,16 +1871,16 @@ Held by a pause or a `process` mode: engine time runs on through a pause, so the
 
 The `Pacing` resource holds whether a frame runs the UI pass. `NextFrame` is what it answers a sleeping loop.
 
-Source: `crates/balaur_ui/src/pacing.rs`, `Pacing.lazy`, `honoured`, `requested`, `owed` and `due`.
+Source: `crates/balaur_ui/src/pacing.rs`, `Pacing.lazy`, `shows_log`, `honoured`, `laid_by`, `requested`, `owed` and `due`.
 
 | State | What is true |
 |---|---|
 | Per frame: `lazy` or `honoured` false | Every frame runs a pass. |
-| Lazy: `lazy` and `honoured` true | A pass runs only on input, a widget written, a request, a log line, an asset reload, settling or a repaint due. The last pass's shapes are drawn again in between. |
+| Lazy: `lazy` and `honoured` true | A pass runs only on input, a widget written, hidden or moved in the tree, a request, an asset reload, another locale or `DeviceFacts`, settling, a repaint due, a touch control in the scene or, with `shows_log`, a log line. The last pass's shapes are drawn again in between. |
 
 | From | Trigger | To | What it does |
 |---|---|---|---|
-| none | `honour_lazy`, by the windowed loop, reading `[window] low_processor` | `lazy` and `honoured` true | An offscreen run stays per frame. |
+| none | `honour_lazy`, by the windowed loop, reading `[ui] lazy` and `[window] low_processor` | `lazy` and `honoured` true | `low_processor` sets `shows_log` too. An offscreen run stays per frame. |
 | any | Script `request_repaint` with no delay, `ask` | same | Sets `requested` and `owed` for one frame. |
 | any | Script `request_repaint` with `after`, or an egui request | same | Adds a time to `due`. |
 | any | `wants_pass`, each frame | same | Spends `requested` and drops `due` times passed. |

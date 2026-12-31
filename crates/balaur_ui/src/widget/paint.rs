@@ -432,6 +432,10 @@ impl Brush {
         effects: &balaur_text::Effects,
         time: f64,
     ) {
+        // Time alone moves a wave, and a lazy UI is told of nothing else.
+        if shaped.waves() {
+            self.0.ctx().request_repaint();
+        }
         balaur_text::paint(
             &self.0, texture, shaped, origin, tint, linked, effects, time,
         );

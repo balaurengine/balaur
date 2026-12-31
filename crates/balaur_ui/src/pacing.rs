@@ -1,12 +1,14 @@
 //! When the UI pass runs.
 //!
-//! Every frame by default: a HUD reads live state each pass. Under `[window]
-//! low_processor` a pass runs only when something asks for one: input, a widget
-//! node written or hidden, `ui.request_repaint`, a log line, an asset reload or an egui
-//! animation, and the frames between re-present the last pass's shapes. Nothing
-//! is polled: an untouched UI draws nothing. The editor asks for it: on the web
-//! its shell is most of the frame, and nothing in it moves while nobody touches
-//! it. A focused field's caret blinks for [`BLINK_FOR`] after the last input
+//! Every frame by default: a HUD reads live state each pass. Lazily, a pass runs
+//! only when something asks for one: input, a widget node written or hidden,
+//! `ui.request_repaint`, an asset reload, another locale or screen, or an egui
+//! animation, and the frames between re-present the last pass's shapes: an
+//! untouched UI draws nothing. `[ui] lazy` asks for that in a game, whose world
+//! moves every frame under a HUD that does not. `[window] low_processor` asks for
+//! it and stops the frames too, as the editor does: on the web its shell is most
+//! of the frame, and nothing in it moves while nobody touches it; a log line owes
+//! a pass there, for its console. A focused field's caret blinks for [`BLINK_FOR`] after the last input
 //! and then holds still: egui owes a pass for every blink, for as long as the
 //! field keeps focus.
 
@@ -50,6 +52,9 @@ const RERUN: &str = "ui rerun";
 )]
 pub struct Pacing {
     lazy: bool,
+    /// Whether a log line owes a pass: under `[window] low_processor`, whose
+    /// UI may show the log. A game's does not, and a game may log every frame.
+    shows_log: bool,
     /// Set by the windowed loop. Offscreen runs stay per frame, so a capture
     /// never shows a stale shell.
     honoured: bool,
@@ -63,6 +68,8 @@ pub struct Pacing {
     logs_seen: u64,
     assets_seen: u64,
     shown_seen: u64,
+    /// What else the last pass was laid out by; `None` before the first.
+    laid_by: Option<LaidBy>,
     /// When passes are owed: egui's delayed requests, which it reports from
     /// any thread, and a script's `request_repaint({ after })`. Every one is
     /// kept, so one asked for as another comes due is not lost behind it.
@@ -72,6 +79,27 @@ pub struct Pacing {
     /// The egui time of the pass that answered the last input; `None` while
     /// that pass has yet to run, which blinks.
     input_at: Option<f64>,
+}
+
+/// What a pass lays out by that no widget is written for.
+#[derive(PartialEq)]
+struct LaidBy {
+    order: u64,
+    locale: String,
+    device: balaur_core::facts::DeviceFacts,
+}
+
+impl LaidBy {
+    fn now(eng: &Engine) -> Self {
+        let mut device = balaur_core::facts::device(eng);
+        // Measured, so it wavers from frame to frame, and lays nothing out.
+        device.refresh_rate = 0.0;
+        Self {
+            order: balaur_core::scene::order_revision(),
+            locale: balaur_core::strings::locale(eng),
+            device,
+        }
+    }
 }
 
 /// What a low-processor loop does before its next frame.
@@ -175,13 +203,15 @@ fn take_due(pacing: &Pacing) -> bool {
     due.len() < before
 }
 
-/// Let `[window] low_processor` take effect: the loop calling this re-presents
-/// the last pass's shapes on a frame that skips one.
+/// Let `[ui] lazy` and `[window] low_processor` take effect: the loop calling
+/// this re-presents the last pass's shapes on a frame that skips one.
 pub fn honour_lazy(eng: &Engine) {
     if let Some(pacing) = eng.try_resource::<Pacing>() {
         let mut pacing = pacing.borrow_mut();
         pacing.honoured = true;
-        pacing.lazy = balaur_core::project::WindowSettings::of(eng).low_processor;
+        pacing.shows_log = balaur_core::project::WindowSettings::of(eng).low_processor;
+        pacing.lazy = pacing.shows_log
+            || balaur_core::settings::get(eng, "ui/lazy") == Some(toml::Value::Boolean(true));
     }
 }
 
@@ -201,15 +231,23 @@ pub fn wants_pass(eng: &Engine, ctx: &egui::Context, input_seen: bool) -> bool {
     let input_seen = input_seen || crate::fed::waiting(eng);
     hear_egui(&mut pacing, ctx);
     hold_caret(&mut pacing, ctx, input_seen);
-    let logs = balaur_core::logbuf::total();
+    let logs = if pacing.shows_log {
+        balaur_core::logbuf::total()
+    } else {
+        0
+    };
     let assets = balaur_core::assets::generation(eng);
     let shown = balaur_core::scene::appearance_revision();
-    let changed =
-        logs != pacing.logs_seen || assets != pacing.assets_seen || shown != pacing.shown_seen;
+    let laid_by = Some(LaidBy::now(eng));
+    let changed = logs != pacing.logs_seen
+        || assets != pacing.assets_seen
+        || shown != pacing.shown_seen
+        || laid_by != pacing.laid_by;
     pacing.logs_seen = logs;
     pacing.assets_seen = assets;
     pacing.shown_seen = shown;
-    let written = crate::widget::arena::has_dirty();
+    pacing.laid_by = laid_by;
+    let written = crate::widget::arena::has_dirty() || crate::touch::any_control(eng);
     input_seen || written || requested || changed || settling(eng) || due
 }
 
@@ -257,7 +295,7 @@ fn later(seconds: f64) -> Instant {
 /// `ui.*` bindings: pacing.
 pub(crate) fn install(m: &mut Module<Engine>) {
     m.describe(&[
-        (REQUEST_REPAINT, &[], "(opts: RepaintOptions?)", "Run the frame and its UI pass under `[window] low_processor`; call it every frame something on screen moves without input, such as while the scene plays. `after` seconds asks for one that far ahead instead."),
+        (REQUEST_REPAINT, &[], "(opts: RepaintOptions?)", "Run the frame and its UI pass under `[window] low_processor`, and the pass under `[ui] lazy`; call it every frame something on screen moves without input, such as while the scene plays. `after` seconds asks for one that far ahead instead."),
     ]);
     m.records(&[(
         "RepaintOptions",

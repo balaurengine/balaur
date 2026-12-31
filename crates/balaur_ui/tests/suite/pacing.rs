@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use balaur_ui::NextFrame;
 
-use crate::pass::{LAZY, Script, run, run_with};
+use crate::pass::{LAZY, LAZY_UI, Script, run, run_with};
 
 fn sleeps_at_most(next: &NextFrame, most: Duration) -> bool {
     matches!(next, NextFrame::Sleep(Some(left)) if *left <= most && *left > most.saturating_sub(Duration::from_secs(5)))
@@ -233,4 +233,107 @@ fn a_hover_repaints_and_lays_nothing_out_again() {
         NextFrame::Sleep(None),
         "a hover kept the loop awake ({passes} passes)"
     );
+}
+
+/// A game under `[ui] lazy`, its scene `scene`, stepped until its UI is still.
+fn still_game(scene: &str) -> (tempfile::TempDir, balaur::App, egui::Context) {
+    let (dir, mut app, ctx, errors) = run(&Script {
+        scene,
+        manifest: LAZY_UI,
+        ..Script::default()
+    });
+    assert!(errors.is_empty(), "{errors:?}");
+    balaur_ui::honour_lazy(&app.engine);
+    assert!(
+        (0..20).any(|_| !game_step(&mut app, &ctx)),
+        "a UI nobody touched never came to rest"
+    );
+    (dir, app, ctx)
+}
+
+/// One frame as the windowed loop runs it; whether it ran the UI pass.
+fn game_step(app: &mut balaur::App, ctx: &egui::Context) -> bool {
+    app.advance(0.02);
+    let wanted = balaur_ui::wants_pass(&app.engine, ctx, false);
+    if wanted {
+        crate::pass::feed(app, ctx, Vec::new());
+    }
+    wanted
+}
+
+const HUD: &str = "[[nodes]]\nid = \"score\"\nname = \"Score\"\nparent = \"root\"\n\
+     widget = { kind = \"label\", text = \"0\", x = 0.0, y = 0.0 }\n";
+
+fn named(app: &balaur::App, name: &str) -> balaur_core::hecs::Entity {
+    app.engine
+        .world()
+        .query::<(balaur_core::hecs::Entity, &balaur::scene::Name)>()
+        .iter()
+        .find(|(_, at)| at.0 == name)
+        .map(|(entity, _)| entity)
+        .expect("the node")
+}
+
+// What a game does on every frame, and none of it reaches the HUD.
+#[test]
+fn a_game_that_moves_lays_its_still_hud_out_once() {
+    let (_dir, mut app, ctx) = still_game(HUD);
+    let root = app.engine.root();
+    for turn in 0..10 {
+        let shot = balaur::scene::spawn_node(&mut app.engine.world_mut(), "Shot", root);
+        tracing::info!("frame {turn}");
+        assert!(!game_step(&mut app, &ctx), "frame {turn} ran a pass");
+        balaur::scene::free_node(&app.engine, shot);
+    }
+    let score = named(&app, "Score");
+    let text = toml::toml! { text = "1" };
+    balaur::components::patch(&app.engine, score, "widget", &text.into()).unwrap();
+    assert!(game_step(&mut app, &ctx), "the score was written");
+}
+
+#[test]
+fn a_freed_widget_owes_a_lazy_game_a_pass() {
+    let (_dir, mut app, ctx) = still_game(HUD);
+    let score = named(&app, "Score");
+    balaur::scene::free_node(&app.engine, score);
+    assert!(game_step(&mut app, &ctx));
+}
+
+#[test]
+fn another_locale_owes_a_lazy_ui_a_pass() {
+    let (_dir, mut app, ctx) = still_game(HUD);
+    balaur_core::strings::set_locale(&app.engine, "ko");
+    assert!(game_step(&mut app, &ctx));
+}
+
+#[test]
+fn another_safe_area_owes_a_lazy_ui_a_pass_and_another_refresh_rate_none() {
+    let (_dir, mut app, ctx) = still_game(HUD);
+    balaur_core::facts::update_device(&app.engine, |device| device.refresh_rate += 0.5);
+    assert!(!game_step(&mut app, &ctx), "a refresh rate");
+    balaur_core::facts::update_device(&app.engine, |device| device.safe_area[1] = 90.0);
+    assert!(game_step(&mut app, &ctx), "a safe area");
+}
+
+// Both are drawn from what nobody writes a widget for.
+#[test]
+fn a_wave_and_a_touch_control_are_drawn_every_frame() {
+    for scene in [
+        "[[nodes]]\nid = \"wave\"\nname = \"Wave\"\nparent = \"root\"\n\
+         widget = { kind = \"label\", text = \"[wave]go[/wave]\", x = 0.0, y = 0.0 }\n\
+         widget_text = { markup = true }\n",
+        "[[nodes]]\nid = \"stick\"\nname = \"Stick\"\nparent = \"root\"\n\
+         touch_stick = { visibility = \"always\" }\n",
+    ] {
+        let (_dir, mut app, ctx, errors) = run(&Script {
+            scene,
+            manifest: LAZY_UI,
+            ..Script::default()
+        });
+        assert!(errors.is_empty(), "{errors:?}");
+        balaur_ui::honour_lazy(&app.engine);
+        for _ in 0..20 {
+            assert!(game_step(&mut app, &ctx), "a frame stood still: {scene}");
+        }
+    }
 }

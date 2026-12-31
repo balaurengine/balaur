@@ -24,6 +24,16 @@ fn color(channels: [f32; 4]) -> Color32 {
     )
 }
 
+/// Whether the scene has a control. Its picture is of the state the tick left
+/// it in, and nothing says that moved, so a lazy UI draws one every frame.
+pub(crate) fn any_control(eng: &Engine) -> bool {
+    let world = eng.world();
+    // order: only whether there is one.
+    let button = world.query::<&TouchButton>().iter().next().is_some();
+    // order: as above.
+    button || world.query::<&TouchStick>().iter().next().is_some()
+}
+
 /// Paint every control in the scene. Called by the windowed backend after the
 /// widget pass, on the layer below it.
 pub fn draw_touch_controls(eng: &Engine, ctx: &egui::Context) {
