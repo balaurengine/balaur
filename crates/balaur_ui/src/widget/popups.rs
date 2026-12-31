@@ -8,6 +8,9 @@ use std::cell::Cell;
 use egui::containers::Tooltip;
 use egui::{Rect, RectAlign, Vec2};
 
+use crate::vocabulary::words as w;
+use crate::widget::arena::Placed;
+
 thread_local! {
     /// The viewport the root being drawn sits in; none for one on the window.
     static SCREEN: Cell<Option<Rect>> = const { Cell::new(None) };
@@ -223,6 +226,37 @@ pub(crate) fn tip(response: &egui::Response, text: &str) {
             held_text(response, text);
         }
     });
+}
+
+/// Whether the pointer is down on a button and nothing drawn there opens for
+/// a hold: a menu, a tooltip, or the whole of a line cut short.
+pub(crate) fn holds_a_button(
+    eng: &balaur_core::Engine,
+    ctx: &egui::Context,
+    placed: &[Placed],
+) -> bool {
+    let Some(at) = ctx.input(|input| input.pointer.press_origin()) else {
+        return false;
+    };
+    let mut button = false;
+    for one in placed {
+        if !one.visible
+            || !crate::widget::arrange::drawn_at(one.entity).is_some_and(|rect| rect.contains(at))
+            || crate::routing::covered_by(eng, one.entity).is_some()
+        {
+            continue;
+        }
+        let widget = &one.widget;
+        if widget.truncate
+            || !(widget.context.is_empty()
+                && widget.tooltip.is_empty()
+                && widget.tooltip_key.is_empty())
+        {
+            return false;
+        }
+        button |= matches!(widget.kind.as_str(), w::BUTTON | w::CHECKBOX | w::SWITCH);
+    }
+    button
 }
 
 thread_local! {

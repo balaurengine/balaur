@@ -97,6 +97,11 @@ pub(crate) fn draw(eng: &Engine, ctx: &egui::Context) {
         touched,
     } = begin(eng, stamp);
     crate::widget::measured::begin_pass(eng, ctx, (&placed, fresh), &touched);
+    crate::apply_long_press(
+        eng,
+        ctx,
+        crate::widget::popups::holds_a_button(eng, ctx, &placed),
+    );
     // Nothing to draw and nothing to focus: a scene with no widgets pays for
     // the resource lookup and no more, and a reader hears an empty window.
     if placed.is_empty() {

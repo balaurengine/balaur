@@ -260,3 +260,102 @@ fn a_click_on_a_view_says_where_it_landed() {
         vec![Value::Vec2([5.0, 6.0])]
     );
 }
+
+/// A finger down in the middle of `on` for two seconds, a frame each tenth,
+/// and up again: whether `button` was clicked.
+fn held_for_two_seconds(app: &mut App, finger: Entity, on: Entity, button: Entity) -> bool {
+    let ctx = egui::Context::default();
+    settle(app, &ctx);
+    let at = balaur_ui::widget_rect(on).expect("it drew").center();
+    feed(app, finger, at, "start");
+    for tenth in 0..20 {
+        frame(app, &ctx, Some(1.0 + f64::from(tenth) * 0.1));
+    }
+    feed(app, finger, at, "end");
+    frame(app, &ctx, Some(3.0));
+    clicked(app, button)
+}
+
+#[test]
+fn a_button_held_for_long_and_let_go_is_pressed() {
+    for kind in ["button", "checkbox", "switch"] {
+        let (_dir, mut app, finger) = app_with_finger();
+        let button = add_widget(
+            &app,
+            &toml::toml! { kind = kind text = "Go" x = 0.0 y = 0.0 }.into(),
+        );
+        assert!(
+            held_for_two_seconds(&mut app, finger, button, button),
+            "{kind}"
+        );
+    }
+}
+
+// Whoever taps while a frame takes a second lets go long before the app hears
+// of it.
+#[test]
+fn a_tap_on_a_button_that_meets_a_slow_frame_clicks_it() {
+    let (_dir, mut app, finger) = app_with_finger();
+    let button = add_widget(
+        &app,
+        &toml::toml! { kind = "button" text = "Go" x = 0.0 y = 0.0 }.into(),
+    );
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let at = balaur_ui::widget_rect(button).expect("it drew").center();
+    feed(&app, finger, at, "start");
+    frame(&mut app, &ctx, Some(1.0));
+    feed(&app, finger, at, "end");
+    frame(&mut app, &ctx, Some(2.5));
+    assert!(clicked(&app, button));
+}
+
+// The hold is the tooltip's, or the menu's of what the button stands in.
+#[test]
+fn a_hold_that_opens_something_presses_no_button() {
+    let (_dir, mut app, finger) = app_with_finger();
+    let told = add_widget(
+        &app,
+        &toml::toml! { kind = "button" text = "Go" tooltip = "Away" x = 0.0 y = 0.0 }.into(),
+    );
+    assert!(!held_for_two_seconds(&mut app, finger, told, told));
+
+    let (_dir, mut app, finger) = app_with_finger();
+    let panel = add_widget(
+        &app,
+        &toml::toml! { kind = "column" context = "Menu" x = 0.0 y = 0.0 }.into(),
+    );
+    let button = add_child_widget(
+        &app,
+        panel,
+        "Button",
+        &toml::toml! { kind = "button" text = "Go" }.into(),
+    );
+    assert!(!held_for_two_seconds(&mut app, finger, button, button));
+}
+
+// The press after a long one is measured again.
+#[test]
+fn a_menu_still_opens_for_a_hold_after_a_button_was_held() {
+    let (_dir, mut app, finger) = app_with_finger();
+    let button = add_widget(
+        &app,
+        &toml::toml! { kind = "button" text = "Go" x = 300.0 y = 300.0 }.into(),
+    );
+    let target = context_scene(&app, "label");
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let at = balaur_ui::widget_rect(button).expect("it drew").center();
+    feed(&app, finger, at, "start");
+    frame(&mut app, &ctx, Some(1.0));
+    frame(&mut app, &ctx, Some(3.0));
+    feed(&app, finger, at, "end");
+    frame(&mut app, &ctx, Some(3.1));
+    assert!(clicked(&app, button));
+    let at = root_rect(&ctx, target).center();
+    feed(&app, finger, at, "start");
+    frame(&mut app, &ctx, Some(4.0));
+    frame(&mut app, &ctx, Some(5.5));
+    let held = frame(&mut app, &ctx, Some(5.6));
+    assert!(rows_drawn(&held, 173.0).is_some(), "no menu opened");
+}
