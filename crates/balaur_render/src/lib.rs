@@ -600,12 +600,16 @@ impl Renderable2d {
     }
 }
 
-/// What a size held on the screen is drawn at: one camera pixel a unit, 1
-/// before the camera's zoom is known.
-pub(crate) fn on_screen_scale(eng: &Engine) -> f32 {
+/// What `entity`'s size held on the screen is drawn at: one pixel a unit of
+/// the camera that draws it, 1 before the camera's zoom is known.
+pub(crate) fn on_screen_scale(
+    eng: &Engine,
+    world: &balaur_core::hecs::World,
+    entity: Entity,
+) -> f32 {
     let zoom = eng
         .try_resource::<crate::ScreenZoom2d>()
-        .map_or(0.0, |zoom| zoom.borrow().0);
+        .map_or(0.0, |zoom| zoom.borrow().of(world, entity));
     if zoom > 0.0 { 1.0 / zoom } else { 1.0 }
 }
 

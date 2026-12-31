@@ -417,7 +417,7 @@ fn a_line_s_width_held_on_the_screen_is_its_pixels_over_the_zoom() {
     app.engine
         .resource::<balaur_render::ScreenZoom2d>()
         .borrow_mut()
-        .0 = 20.0;
+        .scene = 20.0;
     let e = node(&app);
     let params: toml::Value =
         toml::from_str("mesh = \"outline\"\nwidth = 4.0\nwidth_on_screen = true").unwrap();
@@ -432,6 +432,36 @@ fn a_line_s_width_held_on_the_screen_is_its_pixels_over_the_zoom() {
     assert!((stroke.width - 0.2).abs() < 1e-6, "{}", stroke.width);
 }
 
+// Two cameras each drawing a part of the scene into a view of its own: a
+// size held on the screen is its own camera's pixels.
+#[test]
+fn a_size_held_on_the_screen_is_the_camera_s_that_draws_its_subtree() {
+    let app = app();
+    let map = node(&app);
+    let pin = node(&app);
+    app.engine.reparent(pin, map).unwrap();
+    let elsewhere = node(&app);
+    {
+        let zoom = app.engine.resource::<balaur_render::ScreenZoom2d>();
+        let mut zoom = zoom.borrow_mut();
+        zoom.scene = 20.0;
+        zoom.subtrees.insert(map, 4.0);
+    }
+    let params: toml::Value =
+        toml::from_str("mesh = \"outline\"\nwidth = 4.0\nwidth_on_screen = true").unwrap();
+    for (entity, width) in [(pin, 1.0), (elsewhere, 0.2)] {
+        components::add(&app.engine, entity, "line2d", Some(&params)).unwrap();
+        let world = app.engine.world();
+        let drawn = world
+            .get::<&balaur_render::Renderable2d>(entity)
+            .expect("it draws");
+        let balaur_render::Shape2d::Polyline(stroke) = &drawn.shape else {
+            panic!("a line2d draws a polyline");
+        };
+        assert!((stroke.width - width).abs() < 1e-6, "{}", stroke.width);
+    }
+}
+
 // A line held on the screen holds its dashes there too, as SVG's
 // non-scaling stroke does.
 #[test]
@@ -440,7 +470,7 @@ fn a_line_s_dashes_held_on_the_screen_are_its_pixels_over_the_zoom() {
     app.engine
         .resource::<balaur_render::ScreenZoom2d>()
         .borrow_mut()
-        .0 = 20.0;
+        .scene = 20.0;
     let e = node(&app);
     let params: toml::Value = toml::from_str(
         "mesh = \"outline\"\nwidth = 4.0\nwidth_on_screen = true\ndashes = [8.0, 4.0]",

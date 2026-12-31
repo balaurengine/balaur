@@ -380,7 +380,7 @@ pub(crate) struct Batches {
     around: Around,
     /// The scale a size held on the screen was last drawn at: a move draws
     /// every one of them again.
-    held_at: f32,
+    held_at: crate::ScreenZoom2d,
     /// The nodes carrying a `drop_shadow2d` at the last cut: what is under
     /// one draws alone, so a shadow added or taken away cuts again.
     shadowed: Vec<Entity>,
@@ -709,7 +709,7 @@ fn instance(
     }
     let (mut at, mut deformation) = crate::batch_2d::pose(&renderable, &global);
     let held = if renderable.on_screen {
-        crate::on_screen_scale(&app.engine)
+        crate::on_screen_scale(&app.engine, world, entity)
     } else {
         1.0
     };
@@ -892,18 +892,16 @@ pub(crate) fn sync_2d(
     flush(batches, slots, Some(&seen));
 }
 
-/// Every node held on the screen when the scale they are drawn at moved since
+/// Every node held on the screen when a zoom they are drawn at moved since
 /// the last sync, which draws each of them again; none otherwise.
 fn rescaled(app: &App, world: &balaur_core::hecs::World, batches: &mut Batches) -> Vec<Entity> {
-    let held_at = crate::on_screen_scale(&app.engine);
-    #[allow(
-        clippy::float_cmp,
-        reason = "the same reading of the same zoom, or a new one"
-    )]
-    if held_at == batches.held_at {
+    let Some(zoom) = app.engine.try_resource::<crate::ScreenZoom2d>() else {
+        return Vec::new();
+    };
+    if *zoom.borrow() == batches.held_at {
         return Vec::new();
     }
-    batches.held_at = held_at;
+    batches.held_at.clone_from(&zoom.borrow());
     world
         .query::<(Entity, &Renderable2d)>()
         .iter()
@@ -1015,7 +1013,7 @@ fn sync_one_2d(
         && draws(renderable, appearance.material)
         && draw_multimesh(app, world, entity, slot, (renderable, global), changed);
     let held = if renderable.on_screen {
-        crate::on_screen_scale(&app.engine)
+        crate::on_screen_scale(&app.engine, world, entity)
     } else {
         1.0
     };

@@ -241,9 +241,37 @@ impl Default for CameraConfig3d {
     }
 }
 
-/// How many of its own pixels the 2D scene's camera gives a world unit this
-/// frame: a camera drawing into a `view` that is drawn, in the view's design
-/// pixels, else the window's 2D camera, in logical pixels. What a size held on the screen
-/// (`on_screen`, `width_on_screen`) is divided by; 0 before a frame is drawn.
-#[derive(Default)]
-pub struct ScreenZoom2d(pub f32);
+/// How many of its own pixels each 2D camera gives a world unit this frame,
+/// what a size held on the screen (`on_screen`, `width_on_screen`) is divided
+/// by; 0 before a frame is drawn.
+#[derive(Clone, Default, PartialEq)]
+pub struct ScreenZoom2d {
+    /// The whole scene's: a camera drawing all of it into a `view` that is
+    /// drawn, in the view's design pixels, else the window's 2D camera, in
+    /// logical pixels.
+    pub scene: f32,
+    /// A camera's that draws one `subtree` alone into its `view`, by that
+    /// subtree's root, for the nodes in it.
+    pub subtrees: std::collections::HashMap<balaur_core::hecs::Entity, f32>,
+}
+
+impl ScreenZoom2d {
+    /// The zoom `entity` is drawn at: the nearest subtree's it is in, else
+    /// the scene's.
+    #[must_use]
+    pub fn of(&self, world: &balaur_core::hecs::World, entity: balaur_core::hecs::Entity) -> f32 {
+        if self.subtrees.is_empty() {
+            return self.scene;
+        }
+        let mut at = entity;
+        loop {
+            if let Some(zoom) = self.subtrees.get(&at) {
+                return *zoom;
+            }
+            match world.get::<&balaur_core::Parent>(at) {
+                Ok(parent) => at = parent.0,
+                Err(_) => return self.scene,
+            }
+        }
+    }
+}

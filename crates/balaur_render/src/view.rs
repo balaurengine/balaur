@@ -314,17 +314,16 @@ pub(crate) fn place_pins(eng: &balaur_core::Engine) {
 
 /// The camera's pixels a world unit takes this frame ([`crate::ScreenZoom2d`]):
 /// a camera drawing into a `view` that is drawn, in the view's design pixels,
-/// else the window's 2D camera, `window_zoom` logical pixels. One zoom for the
-/// whole 2D scene: where the window and a view both draw it, a held size is
-/// the view's. A move lays out again every line whose width is held.
+/// else the window's 2D camera, `window_zoom` logical pixels. A camera naming
+/// a `subtree` holds that subtree's sizes, the rest are one zoom's: where the
+/// window and a view both draw the scene, a held size is the view's. A move
+/// lays out again every line whose width is held.
 pub(crate) fn follow_screen_zoom(app: &App, window: &Window, window_zoom: f32) {
     let scale = window.egui_pixels_per_point();
-    // Of several views drawn, the camera with the lowest id, so the choice
-    // is the same every frame.
-    let in_view = {
+    let zoom = {
         let world = app.engine.world();
-        world
-            .query::<(Entity, &Camera2d)>()
+        let mut drawn = world.query::<(Entity, &Camera2d)>();
+        let mut cameras: Vec<_> = drawn
             .iter()
             .filter(|(camera, cam)| {
                 cam.current
@@ -333,15 +332,29 @@ pub(crate) fn follow_screen_zoom(app: &App, window: &Window, window_zoom: f32) {
                         .and_then(balaur_ui::widget_rect)
                         .is_some_and(|rect| rect.area() > 0.0)
             })
-            .min_by_key(|(camera, _)| camera.id())
-            .map(|(_, cam)| design_zoom(cam, scale))
+            .collect();
+        // Of several drawing the same nodes, the camera with the lowest id,
+        // so the choice is the same every frame.
+        cameras.sort_by_key(|(camera, _)| std::cmp::Reverse(camera.id()));
+        let mut zoom = crate::ScreenZoom2d {
+            scene: window_zoom,
+            ..Default::default()
+        };
+        for (camera, cam) in cameras {
+            let here = design_zoom(cam, scale);
+            if cam.subtree.is_empty() {
+                zoom.scene = here;
+            } else if let Some(root) = scene::find_node(&world, camera, &cam.subtree) {
+                zoom.subtrees.insert(root, here);
+            }
+        }
+        zoom
     };
-    let zoom = in_view.unwrap_or(window_zoom);
     let Some(held) = app.engine.try_resource::<crate::ScreenZoom2d>() else {
         return;
     };
-    let was = std::mem::replace(&mut held.borrow_mut().0, zoom);
-    if (was - zoom).abs() > f32::EPSILON * zoom.abs().max(1.0) {
+    if *held.borrow() != zoom {
+        *held.borrow_mut() = zoom;
         crate::shape::lay_out_lines_on_screen(&app.engine);
     }
 }

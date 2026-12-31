@@ -683,7 +683,7 @@ fn place(
         let (angle, _, _) = global.rotation.to_euler(glamx::EulerRot::ZYX);
         // Laid out at `pixels_per_unit`; held on the screen, at the camera's.
         let held = if text.on_screen {
-            text.pixels_per_unit * crate::on_screen_scale(&app.engine)
+            text.pixels_per_unit * crate::on_screen_scale(&app.engine, &world, *entity)
         } else {
             1.0
         };

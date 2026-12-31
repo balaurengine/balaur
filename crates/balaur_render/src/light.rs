@@ -431,7 +431,7 @@ fn shape_outline(eng: &Engine, entity: Entity) -> Vec<Vec2> {
         return Vec::new();
     };
     let held = if renderable.on_screen {
-        crate::on_screen_scale(eng)
+        crate::on_screen_scale(eng, &world, entity)
     } else {
         1.0
     };

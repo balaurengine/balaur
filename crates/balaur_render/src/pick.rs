@@ -275,11 +275,11 @@ fn under_pointer_2d(eng: &Engine) -> Option<hecs::Entity> {
         if !visible {
             continue;
         }
-        let Some((hx, hy)) = half_extents_2d(eng, renderable) else {
+        let Some((hx, hy)) = half_extents_2d(eng, &world, entity, renderable) else {
             continue;
         };
         let held = if renderable.on_screen {
-            crate::on_screen_scale(eng)
+            crate::on_screen_scale(eng, &world, entity)
         } else {
             1.0
         };
@@ -307,11 +307,13 @@ fn under_pointer_2d(eng: &Engine) -> Option<hecs::Entity> {
 /// a polyline and a polygon carry their points in a mesh asset.
 pub(crate) fn half_extents_2d(
     eng: &balaur_core::Engine,
+    world: &balaur_core::hecs::World,
+    entity: balaur_core::hecs::Entity,
     renderable: &crate::Renderable2d,
 ) -> Option<(f32, f32)> {
     // One held on the screen is drawn at its size over the camera's zoom.
     let held = if renderable.on_screen {
-        crate::on_screen_scale(eng)
+        crate::on_screen_scale(eng, world, entity)
     } else {
         1.0
     };
