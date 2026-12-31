@@ -66,6 +66,8 @@ the background runs no fixed step and holds its sounds until it comes back
 5. **Full frame rate on phones.** Polyglot Pirates 2.0.1 draws at 8 to 14
    frames a second on an old Android phone, whose vitals report `gpu_ms` 0
    at 360x760, likely the GLES backend. On an iPhone a tap is not answered
-   at once, and the run sends none of its event rows. Done: the same build
+   at once, and the run sends none of its event rows. Since then 2D views
+   draw faster, OpenGL draws on old Android phones, and compiled pipelines are
+   kept between launches; none is measured on either phone. Done: the same build
    holds the display's rate on that phone and an iPhone, with the frame's
    cost and the backend read from the game's vitals.

@@ -13,8 +13,7 @@ Forge already opens, saves and syncs from a tab (forge's
 2. **Native targets from the tab.** The tab's Export sheet builds an export
    pack and a web bundle (`crates/balaur_cli/src/web_export.rs`) and nothing
    native, since a browser cannot link. Hand a native target to a Forge build
-   and give the artifact back, and add the Deploy button over
-   [PLAN-deploy.md](PLAN-deploy.md). Done when a tab exports a desktop build
+   and give the artifact back. Done when a tab exports a desktop build
    it did not compile itself.
 3. **A real directory.** A `files::FileBackend` over the File System
    Access API, so a checked-out repo is edited in place in Chromium. A folder

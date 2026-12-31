@@ -30,9 +30,10 @@ Auto-Cloud pattern, and the engine seams Steam fills beside `platform`.
    snapshot, with action sets generated from `[input.actions]` and glyphs
    for on-screen hints. Done: a pad remapped in Steam drives the game, and a
    recording of it replays to the same digest.
-6. **Shipping.** SteamPipe through `balaur deploy` (`docs/PLAN-deploy.md`),
-   and the Deck Verified checklist with suspend and resume run on a Deck.
-   Done: a build reaches a Steam branch from `balaur deploy`.
+6. **Shipping.** Forge builds the `--steam` export and uploads it to a depot
+   and a branch with `steamcmd`, and has never run against Steam. Then the
+   Deck Verified checklist with suspend and resume run on a Deck.
+   Done: a build reaches a Steam branch from Forge, and passes the checklist.
 7. **The rest of the API in scripts.** The 166 functions the `steam_*`
    modules leave out are in `crates/balaur_steam/sdk/unmapped.md` with why.
    Each comes in by teaching `scripts/gen_steam.py` its shape, never by a

@@ -5,6 +5,9 @@ the window stays blank for seconds and the first switch to a new kind of
 scene freezes. The goal is no blank window and no freeze, with nothing for a
 game author to write or set.
 
+A phone's compiled pipelines are kept between launches
+(`crates/balaur_render/src/kept_pipelines.rs`), so what is left is the first.
+
 ## Steps
 
 Each step ends with the first-launch numbers measured again. Stop once what
@@ -14,7 +17,7 @@ is left is acceptable.
    machine. Try kiss3d asking only the platform's backend, the one cheap test
    of `device`, the largest boot row. Time a worker against the main thread
    on Metal, at default and user-initiated priority, on a real material
-   shader. Make one run on Android. Ends with: the numbers steps 2 to 5
+   shader. Make one run on Android. Ends with: the numbers steps 2 to 4
    decide on.
 2. **Build off the frame.** In kiss3d, on `object_material` alone. A draw
    that misses a pipeline queues it once and skips that object this frame.
@@ -29,9 +32,6 @@ is left is acceptable.
    `--trace-digest` trace as one that does not.
 4. **More draw sites,** `material3d` and `skinned3d` first, only as
    `--timings` names them.
-5. **Vulkan's disk cache,** only if step 1 shows Android compiling on every
-   launch: a `PipelineCache` loaded from user data and saved after the first
-   frames.
 
 ## Open questions
 

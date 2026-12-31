@@ -59,16 +59,19 @@ fi
 # A sibling is pinned by version as well as by path, for publishing, and cargo
 # refuses the tree when the two disagree. extension_greeter and the VS Code
 # extension sit outside the workspace and pin this engine's version too.
-python3 - "$current" "$next" <<'PY'
+released=""
+if git rev-parse -q --verify "refs/tags/v$current" >/dev/null; then released=yes; fi
+python3 - "$current" "$next" "$released" <<'PY'
 import re
 import sys
 
-current, next_ = sys.argv[1], sys.argv[2]
+current, next_, released = sys.argv[1:4]
 
 
 def rewrite(path, fn):
-    text = open(path).read()
-    open(path, "w").write(fn(text))
+    # Worked out before the file is opened to write, which empties it.
+    text = fn(open(path).read())
+    open(path, "w").write(text)
 
 
 def in_section(text, header, fn):
@@ -118,21 +121,50 @@ rewrite(
 # The pages that tell a reader which release to name.
 for page in ("docs/actions.md", "docker/README.md", ".github/actions/setup/action.yml"):
     rewrite(page, lambda t: re.sub(rf"\bv{re.escape(current)}(?![-.\d])", f"v{next_}", t))
-rewrite(
-    "docs/ROADMAP.md",
-    lambda t: t.replace(f"The engine is at **{current}**", f"The engine is at **{next_}**"),
-)
+
+
+def roadmap(text):
+    text = text.replace(f"The engine is at **{current}**", f"The engine is at **{next_}**")
+    # A version is published once it has its tag, so the one left behind joins
+    # the list then and not before.
+    if not released or f"`v{current}`" in text:
+        return text
+    text, found = re.subn(
+        r"(`v[^`]+`) and (`v[^`]+`) are published",
+        rf"\g<1>, \g<2> and `v{current}` are published",
+        text,
+        count=1,
+    )
+    if not found:
+        sys.exit("docs/ROADMAP.md: no line saying which versions are published")
+    return text
+
+
+rewrite("docs/ROADMAP.md", roadmap)
 PY
 
-# Only the path dependencies move, so both of these are lockfile edits
-# rather than dependency updates.
+# Only the path dependencies move, so these are lockfile edits rather than
+# dependency updates.
 cargo update -w --quiet
-for crate in balaur_plugin balaur_core balaur_script; do
-  cargo update --quiet --manifest-path examples/extension_greeter/Cargo.toml -p "$crate"
+# fuzz and extension_greeter are workspaces of their own, whose lockfiles name
+# whichever of our crates they reach: the ones with no `source`.
+for dir in examples/extension_greeter fuzz; do
+  specs=()
+  while IFS= read -r crate; do
+    specs+=(-p "$crate")
+  done < <(awk -v RS= '/name = "balaur/ && !/\nsource = / {gsub(/"/, "", $4); print $4}' "$dir/Cargo.lock")
+  cargo update --quiet --manifest-path "$dir/Cargo.toml" "${specs[@]}"
 done
 
+# A lockfile added later, or one cargo left alone, fails here and not in CI.
+stale=$(git ls-files '*Cargo.lock' | while IFS= read -r lock; do
+  awk -v RS= -v lock="$lock" -v old="version = \"$current\"" \
+    '/name = "balaur/ && !/\nsource = / && index($0, old) {gsub(/"/, "", $4); print lock ": " $4}' "$lock"
+done)
+[ -z "$stale" ] || { printf 'still at %s:\n%s\n' "$current" "$stale" >&2; exit 1; }
+
 printf '\nwrote Cargo.toml, Cargo.lock, editors/code/package{,-lock}.json,\n'
-printf 'examples/extension_greeter/{Cargo.toml,Cargo.lock} and the pages naming it\n'
+printf 'examples/extension_greeter/{Cargo.toml,Cargo.lock}, fuzz/Cargo.lock and the\npages naming it\n'
 cat <<EOF
 
 next, per docs/RELEASING.md:

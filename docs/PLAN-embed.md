@@ -7,7 +7,7 @@ is still to build is the shape of the thing on someone else's page: an
 element to drop in, a package to import, an API the page calls, an install
 that opens offline, and the exports a designer expects from an Export sheet.
 The protocol comes first, because the element and the package are both faces
-over it. `docs/PLAN-deploy.md` puts the result at a URL, and
+over it. Forge's web hosting puts the result at a URL, and
 `docs/PLAN-build-size.md` owns what the module weighs.
 
 ## Steps
@@ -61,8 +61,8 @@ from the cached module and export pack.
 Next.js is that with a dynamic import. Vue, Svelte and Angular take the
 element as it is, with no package of their own.
 
-**An iframe is the same protocol across a frame.** A hosted URL from
-`docs/PLAN-deploy.md` embeds in Notion, Webflow, Framer and an `<iframe>`
+**An iframe is the same protocol across a frame.** A URL Forge
+hosts embeds in Notion, Webflow, Framer and an `<iframe>`
 anywhere; `postMessage` to the frame reaches `on_browser_event`, and the
 protocol above is what it carries. It has no work of its own.
 
