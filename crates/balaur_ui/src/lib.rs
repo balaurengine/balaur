@@ -214,18 +214,23 @@ impl Default for UiProject {
 /// length and calls it a secondary click, which is what opens a context menu;
 /// the tick derives `input.long_press()` from `[input] long_press_seconds`.
 /// Reading that one setting into egui is what keeps the two agreeing.
-fn apply_long_press(eng: &balaur_core::Engine, ctx: &egui::Context) {
-    let Some(seconds) = balaur_core::settings::get(eng, "input/long_press_seconds")
-        .as_ref()
-        .and_then(toml::Value::as_float)
-    else {
-        return;
+///
+/// `on_button` is a press that nothing answers for being long: it has no
+/// length, so a button held for a second and let go is pressed, as the
+/// system's own is.
+pub(crate) fn apply_long_press(eng: &balaur_core::Engine, ctx: &egui::Context, on_button: bool) {
+    let seconds = if on_button {
+        f64::INFINITY
+    } else {
+        balaur_core::settings::get(eng, "input/long_press_seconds")
+            .as_ref()
+            .and_then(toml::Value::as_float)
+            .unwrap_or_else(|| egui::InputOptions::default().max_click_duration)
     };
-    ctx.options_mut(|options| {
-        if (options.input_options.max_click_duration - seconds).abs() > f64::EPSILON {
-            options.input_options.max_click_duration = seconds;
-        }
-    });
+    let kept = ctx.options(|options| options.input_options.max_click_duration);
+    if kept.total_cmp(&seconds).is_ne() {
+        ctx.options_mut(|options| options.input_options.max_click_duration = seconds);
+    }
 }
 
 /// Whether this project lets the reader's own preferred text size grow its
@@ -587,7 +592,6 @@ fn pass(eng: &Engine, ctx: &egui::Context) {
     // Which way the locale runs the UI, before anything is laid out by it.
     widget::direction::begin_pass(eng);
     widget::scroll::begin_pass(eng, ctx);
-    apply_long_press(eng, ctx);
     bridge::enter_pass(ctx);
     routing::pass_begins(eng);
     clipboard::read_paste(ctx);
