@@ -46,6 +46,7 @@ pub use routing::{covered_by, pointer_is_ui, takes_point};
 pub use splash::ground as splash_ground;
 pub use theme::ThemeTokens;
 pub use touch::draw_touch_controls;
+pub use widget::focus::move_focus;
 pub use widget::input::{
     ACTIVATED_EVENT, CARET_CHANGED_EVENT, CLOSE_REQUESTED_EVENT, CLOSED_EVENT, COMMITTED_EVENT,
     DOUBLE_CLICKED_EVENT, DROPPED_EVENT, ENTER_PRESSED_EVENT, FOCUS_ENTERED_EVENT,

@@ -237,11 +237,16 @@ fn a_hover_repaints_and_lays_nothing_out_again() {
 
 /// A game under `[ui] lazy`, its scene `scene`, stepped until its UI is still.
 fn still_game(scene: &str) -> (tempfile::TempDir, balaur::App, egui::Context) {
-    let (dir, mut app, ctx, errors) = run(&Script {
+    still(&Script {
         scene,
         manifest: LAZY_UI,
         ..Script::default()
-    });
+    })
+}
+
+/// `script` run lazily, stepped until its UI is still.
+fn still(script: &Script<'_>) -> (tempfile::TempDir, balaur::App, egui::Context) {
+    let (dir, mut app, ctx, errors) = run(script);
     assert!(errors.is_empty(), "{errors:?}");
     balaur_ui::honour_lazy(&app.engine);
     assert!(
@@ -335,5 +340,66 @@ fn a_wave_and_a_touch_control_are_drawn_every_frame() {
         for _ in 0..20 {
             assert!(game_step(&mut app, &ctx), "a frame stood still: {scene}");
         }
+    }
+}
+
+const BUTTONS: &str = "[[nodes]]\nid = \"play\"\nname = \"Play\"\nparent = \"root\"\n\
+     widget = { kind = \"button\", text = \"Play\", x = 0.0, y = 0.0 }\n\n\
+     [[nodes]]\nid = \"quit\"\nname = \"Quit\"\nparent = \"root\"\n\
+     widget = { kind = \"button\", text = \"Quit\", x = 0.0, y = 50.0 }\n";
+
+fn focused(app: &balaur::App) -> Option<balaur_core::hecs::Entity> {
+    app.engine.resource::<balaur_ui::UiFocus>().borrow().focused
+}
+
+// A pad's press is no event of the window's: the action alone owes the pass.
+#[test]
+fn a_menu_s_actions_reach_a_lazy_ui() {
+    let (_dir, mut app, ctx) = still(&Script {
+        scene: BUTTONS,
+        manifest: "[ui]\nlazy = true\n\n[input.actions]\nui_next = [\"KeyN\"]\nui_accept = [\"KeyA\"]\n",
+        ..Script::default()
+    });
+    let press = |app: &mut balaur::App, key: &str| {
+        app.engine
+            .resource::<balaur_input::InputSnapshot>()
+            .borrow_mut()
+            .key_event(key, true);
+        game_step(app, &ctx)
+    };
+    assert!(press(&mut app, "KeyN"), "ui_next ran no pass");
+    let play = named(&app, "Play");
+    assert_eq!(focused(&app), Some(play));
+    assert!(press(&mut app, "KeyA"), "ui_accept ran no pass");
+    app.advance(0.02);
+    assert!(
+        crate::support::clicked(&app, play),
+        "the button heard nothing"
+    );
+}
+
+#[test]
+fn a_script_s_focus_call_owes_a_lazy_ui_one_pass() {
+    let (_dir, mut app, ctx) = still(&Script {
+        scene: BUTTONS,
+        manifest: LAZY_UI,
+        methods: "pub fn put() { ui::set_focus(self.node.get_node(\"Quit\")); }\n\
+                  pub fn next() { ui::focus_next(); }",
+        ..Script::default()
+    });
+    let root = balaur_core::scene::find_node(&app.engine.world(), app.engine.root(), "Root")
+        .expect("the scripted node");
+    for (method, lands) in [("put", "Quit"), ("next", "Play")] {
+        let host = app.engine.script_host().unwrap();
+        assert!(
+            host.call_on(balaur::node_id_of(root), method, &[])
+                .is_some()
+        );
+        assert!(game_step(&mut app, &ctx), "{method} ran no pass");
+        assert_eq!(focused(&app), Some(named(&app, lands)), "{method}");
+        assert!(
+            (0..20).any(|_| !game_step(&mut app, &ctx)),
+            "{method} kept the UI drawing"
+        );
     }
 }

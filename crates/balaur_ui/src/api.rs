@@ -360,13 +360,7 @@ fn install_focus(m: &mut Module<Engine>) {
     })
     .effect(Effect::Reads);
     m.function(SET_FOCUS, |eng: &Engine, node: balaur_script::NodeId| {
-        let entity = balaur_core::entity_of(node)?;
-        let focus = eng.resource::<crate::UiFocus>();
-        let mut focus = focus.borrow_mut();
-        focus.focused = Some(entity);
-        // Taken, not merely resting there: the next draw puts the caret in a
-        // field and tells the node focus arrived.
-        focus.taking = true;
+        crate::widget::focus::put_focus(eng, balaur_core::entity_of(node)?);
         Ok(())
     })
     .effect(Effect::Draws);
@@ -380,7 +374,7 @@ fn install_focus(m: &mut Module<Engine>) {
         (CLEAR_FOCUS, Move::Leave),
     ] {
         m.function(name, move |eng: &Engine, ()| {
-            eng.resource::<crate::UiFocus>().borrow_mut().pending = Some(asked);
+            crate::move_focus(eng, asked);
             Ok(())
         })
         .effect(Effect::Draws);

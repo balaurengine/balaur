@@ -597,7 +597,7 @@ fn refuse_absent(app: &App, asked: &Selection) -> Result<()> {
 /// an action binding one, or a script reading one. Declaring one of these
 /// three actions says a menu is wanted, which keeps the keyboard's focus on.
 fn drive_ui_focus(app: &mut App) {
-    use balaur_ui::{Move, UiFocus};
+    use balaur_ui::Move;
     app.add_system(
         balaur_core::Stage::First,
         move |eng: &balaur_core::Engine, _| {
@@ -634,7 +634,7 @@ fn drive_ui_focus(app: &mut App) {
                 }
             };
             if let Some(asked) = asked {
-                eng.resource::<UiFocus>().borrow_mut().pending = Some(asked);
+                balaur_ui::move_focus(eng, asked);
             }
         },
     );

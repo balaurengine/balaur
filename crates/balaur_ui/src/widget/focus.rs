@@ -40,6 +40,26 @@ pub(crate) fn typed_into(kind: &str) -> bool {
     matches!(kind, w::TEXT_FIELD | w::TEXT_AREA | w::NUMBER_FIELD)
 }
 
+/// Ask focus to move, or to press what it is on, in the next pass, which a
+/// lazy UI owes for it: a pad's press reaches egui no other way.
+pub fn move_focus(eng: &Engine, asked: Move) {
+    if let Some(focus) = eng.try_resource::<UiFocus>() {
+        focus.borrow_mut().pending = Some(asked);
+        crate::pacing::ask(eng);
+    }
+}
+
+/// Put focus on a widget, taken rather than merely resting there: the next
+/// pass puts the caret in a field and tells the node focus arrived.
+pub(crate) fn put_focus(eng: &Engine, entity: Entity) {
+    if let Some(focus) = eng.try_resource::<UiFocus>() {
+        let mut focus = focus.borrow_mut();
+        focus.focused = Some(entity);
+        focus.taking = true;
+        crate::pacing::ask(eng);
+    }
+}
+
 /// A typed-into widget's egui response told to focus: the pointer opening
 /// it for typing is focus arriving there, and its being left lets focus go,
 /// whichever kind draws it.

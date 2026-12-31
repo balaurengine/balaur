@@ -1876,7 +1876,7 @@ Source: `crates/balaur_ui/src/pacing.rs`, `Pacing.lazy`, `shows_log`, `honoured`
 | State | What is true |
 |---|---|
 | Per frame: `lazy` or `honoured` false | Every frame runs a pass. |
-| Lazy: `lazy` and `honoured` true | A pass runs only on input, a widget written, hidden or moved in the tree, a request, an asset reload, another locale or `DeviceFacts`, settling, a repaint due, a touch control in the scene or, with `shows_log`, a log line. The last pass's shapes are drawn again in between. |
+| Lazy: `lazy` and `honoured` true | A pass runs only on input, a widget written, hidden or moved in the tree, focus asked to move, a request, an asset reload, another locale or `DeviceFacts`, settling, a repaint due, a touch control in the scene or, with `shows_log`, a log line. The last pass's shapes are drawn again in between. |
 
 | From | Trigger | To | What it does |
 |---|---|---|---|

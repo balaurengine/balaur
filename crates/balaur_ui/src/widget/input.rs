@@ -210,13 +210,8 @@ fn take_caret(eng: &Engine, entity: Entity) {
         .world()
         .get::<&Widget>(entity)
         .is_ok_and(|widget| crate::widget::focus::typed_into(&widget.kind));
-    if !types {
-        return;
-    }
-    if let Some(focus) = eng.try_resource::<crate::UiFocus>() {
-        let mut focus = focus.borrow_mut();
-        focus.focused = Some(entity);
-        focus.taking = true;
+    if types {
+        crate::widget::focus::put_focus(eng, entity);
     }
 }
 
