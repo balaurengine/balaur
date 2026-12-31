@@ -44,6 +44,9 @@ impl Script<'_> {
 /// A manifest table that makes the window lazy, read as the window opens.
 pub(crate) const LAZY: &str = "[window]\nlow_processor = true\n";
 
+/// The same of the UI alone: the window draws every frame.
+pub(crate) const LAZY_UI: &str = "[ui]\nlazy = true\n";
+
 /// A label under `Root`, so a pass has something to draw.
 const LABEL: &str = "[[nodes]]\nid = \"label\"\nname = \"Label\"\nparent = \"root\"\n\
      widget = { kind = \"label\", text = \"x\", x = 0.0, y = 0.0 }\n";

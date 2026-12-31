@@ -315,6 +315,12 @@ pub struct Shaped {
 }
 
 impl Shaped {
+    /// Whether a `[wave]` moves any of it, which every frame draws elsewhere.
+    #[must_use]
+    pub fn waves(&self) -> bool {
+        self.quads.iter().any(|quad| quad.wave.is_some())
+    }
+
     /// Every background, then every glyph, then every line, in drawing order.
     pub fn pieces(&self) -> impl Iterator<Item = Piece> + '_ {
         let glyphs = self.quads.iter().map(|quad| Piece {
