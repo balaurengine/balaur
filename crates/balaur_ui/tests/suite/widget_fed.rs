@@ -53,8 +53,13 @@ fn app_feeding(source: &str) -> (tempfile::TempDir, App, Entity) {
 
 /// Finger 0 at `at`, in window pixels, through `input::set_touch`.
 fn feed(app: &App, finger: Entity, at: egui::Pos2, phase: &str) {
+    feed_finger(app, finger, 0, at, phase);
+}
+
+/// Finger `id` at `at`, as [`feed`] does finger 0.
+fn feed_finger(app: &App, finger: Entity, id: i64, at: egui::Pos2, phase: &str) {
     let args = [
-        Value::Int(0),
+        Value::Int(id),
         Value::Num(f64::from(at.x)),
         Value::Num(f64::from(at.y)),
         Value::Str(phase.into()),
@@ -371,4 +376,167 @@ fn a_menu_still_opens_for_a_hold_after_a_button_was_held() {
     frame(&mut app, &ctx, Some(5.5));
     let held = frame(&mut app, &ctx, Some(5.6));
     assert!(rows_drawn(&held, 173.0).is_some(), "no menu opened");
+}
+
+/// A finger on one of two buttons: its id, the button, how far right of its
+/// middle, and the phase.
+type Touch = (i64, usize, f32, &'static str);
+
+/// The buttons clicked, in order, by the touches each frame feeds, and by the
+/// frames after that something is still owed.
+fn clicked_by(frames: &[&[Touch]]) -> Vec<usize> {
+    let (_dir, mut app, finger) = app_with_finger();
+    let buttons = [
+        toml::toml! { kind = "button" text = "A" x = 0.0 y = 0.0 width = 100.0 },
+        toml::toml! { kind = "button" text = "B" x = 200.0 y = 0.0 width = 100.0 },
+    ]
+    .map(|row| add_widget(&app, &row.into()));
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let mut order = Vec::new();
+    for touches in frames.iter().copied().chain([[].as_slice(); 3]) {
+        for &(id, on, right, phase) in touches {
+            let at = balaur_ui::widget_rect(buttons[on])
+                .expect("it drew")
+                .center();
+            feed_finger(&app, finger, id, at + egui::vec2(right, 0.0), phase);
+        }
+        frame(&mut app, &ctx, None);
+        for (place, button) in buttons.iter().enumerate() {
+            order.extend(heard(&app, *button, "pointer_click").iter().map(|_| place));
+        }
+    }
+    order
+}
+
+const DOWN: &str = "start";
+const MOVED: &str = "move";
+const UP: &str = "end";
+const GONE: &str = "cancel";
+
+#[test]
+fn a_finger_that_lands_before_the_other_lifts_clicks_too() {
+    let first_lifts_first: &[&[Touch]] = &[
+        &[(0, 0, 0.0, DOWN)],
+        &[(1, 1, 0.0, DOWN)],
+        &[(0, 0, 0.0, UP)],
+        &[(1, 1, 0.0, UP)],
+    ];
+    assert_eq!(clicked_by(first_lifts_first), [0, 1]);
+    let second_lifts_first: &[&[Touch]] = &[
+        &[(0, 0, 0.0, DOWN)],
+        &[(1, 1, 0.0, DOWN)],
+        &[(1, 1, 0.0, UP)],
+        &[(0, 0, 0.0, UP)],
+    ];
+    assert_eq!(clicked_by(second_lifts_first), [0, 1]);
+}
+
+#[test]
+fn thumbs_typing_over_each_other_are_heard_in_the_order_they_landed() {
+    let frames: &[&[Touch]] = &[
+        &[(0, 0, 0.0, DOWN)],
+        &[(1, 1, 0.0, DOWN)],
+        &[(0, 0, 0.0, UP), (2, 0, 0.0, DOWN)],
+        &[(1, 1, 0.0, UP), (3, 1, 0.0, DOWN)],
+        &[(2, 0, 0.0, UP)],
+        &[(3, 1, 0.0, UP)],
+    ];
+    assert_eq!(clicked_by(frames), [0, 1, 0, 1]);
+}
+
+#[test]
+fn taps_met_by_one_slow_frame_all_click() {
+    let apart: &[&[Touch]] = &[&[
+        (0, 0, 0.0, DOWN),
+        (0, 0, 0.0, UP),
+        (1, 1, 0.0, DOWN),
+        (1, 1, 0.0, UP),
+    ]];
+    assert_eq!(clicked_by(apart), [0, 1]);
+    let same: &[&[Touch]] = &[&[
+        (0, 0, 0.0, DOWN),
+        (0, 0, 0.0, UP),
+        (1, 0, 0.0, DOWN),
+        (1, 0, 0.0, UP),
+    ]];
+    assert_eq!(clicked_by(same), [0, 0]);
+}
+
+#[test]
+fn a_pinch_and_a_canceled_finger_click_nothing() {
+    let pinch: &[&[Touch]] = &[
+        &[(0, 0, 0.0, DOWN)],
+        &[(1, 1, 0.0, DOWN)],
+        &[(0, 0, 30.0, MOVED), (1, 1, -30.0, MOVED)],
+        &[(1, 1, -30.0, UP)],
+        &[(0, 0, 30.0, UP)],
+    ];
+    assert_eq!(clicked_by(pinch), [0; 0]);
+    let canceled: &[&[Touch]] = &[
+        &[(0, 0, 0.0, DOWN)],
+        &[(1, 1, 0.0, DOWN)],
+        &[(0, 0, 0.0, GONE), (1, 1, 0.0, GONE)],
+    ];
+    assert_eq!(clicked_by(canceled), [0; 0]);
+}
+
+/// A finger as the window reports it: the touch, then the pointer events it
+/// makes of the first finger down.
+fn windowed(id: u64, pos: egui::Pos2, phase: egui::TouchPhase, first: bool) -> Vec<egui::Event> {
+    let mut events = vec![egui::Event::Touch {
+        device_id: egui::TouchDeviceId(0),
+        id: egui::TouchId(id),
+        phase,
+        pos,
+        force: None,
+    }];
+    if first && phase == egui::TouchPhase::Start {
+        events.push(egui::Event::PointerMoved(pos));
+        events.extend(
+            crate::support::press(pos, true)
+                .into_iter()
+                .filter(is_button),
+        );
+    } else if first && phase == egui::TouchPhase::End {
+        events.extend(
+            crate::support::press(pos, false)
+                .into_iter()
+                .filter(is_button),
+        );
+        events.push(egui::Event::PointerGone);
+    }
+    events
+}
+
+fn is_button(event: &egui::Event) -> bool {
+    matches!(event, egui::Event::PointerButton { .. })
+}
+
+#[test]
+fn the_window_s_second_finger_clicks_and_its_first_clicks_once() {
+    let (_dir, mut app, _finger) = app_with_finger();
+    let [a, b] = [0.0, 200.0].map(|x| {
+        let mut row = toml::toml! { kind = "button" text = "Go" y = 0.0 };
+        row.insert("x".into(), toml::Value::Float(x));
+        add_widget(&app, &row.into())
+    });
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    let [at_a, at_b] = [a, b].map(|on| balaur_ui::widget_rect(on).expect("it drew").center());
+    let mut clicks = [0, 0];
+    for events in [
+        windowed(7, at_a, egui::TouchPhase::Start, true),
+        windowed(8, at_b, egui::TouchPhase::Start, false),
+        windowed(7, at_a, egui::TouchPhase::End, true),
+        windowed(8, at_b, egui::TouchPhase::End, false),
+        vec![],
+    ] {
+        consume_input(&mut app);
+        pass_at(&app, &ctx, events, None);
+        consume_input(&mut app);
+        clicks[0] += heard(&app, a, "pointer_click").len();
+        clicks[1] += heard(&app, b, "pointer_click").len();
+    }
+    assert_eq!(clicks, [1, 1]);
 }

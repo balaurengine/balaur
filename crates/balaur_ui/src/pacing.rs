@@ -152,7 +152,7 @@ pub fn next_frame(eng: &Engine, ctx: &egui::Context) -> NextFrame {
     };
     let mut pacing = pacing.borrow_mut();
     hear_egui(&mut pacing, ctx);
-    let why = if std::mem::take(&mut pacing.owed) || pacing.requested {
+    let why = if std::mem::take(&mut pacing.owed) || pacing.requested || crate::fed::waiting(eng) {
         Some(ASKED_REQUEST)
     } else if settling(eng) {
         Some(ASKED_THEME)

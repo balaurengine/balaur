@@ -17,6 +17,7 @@ mod chord;
 mod clipboard;
 pub mod contrast;
 mod fed;
+mod fingers;
 mod images;
 mod keyboard;
 mod loading;

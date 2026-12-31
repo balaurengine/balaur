@@ -945,6 +945,34 @@ Starts in Absent. Never ends.
 
 Refused or ignored: `Start` on a finger already down and `Move` on an unknown one do nothing. `End` on an unknown one still lands in `touches_ended`. `input.set_touch` lands on the next frame. A fed finger, mouse move, button or wheel turn reaches the widgets in that frame's UI pass, through `InputSnapshot::fed_pointer` and `balaur_ui`'s egui plugin.
 
+### Fingers on widgets
+
+`Fingers` holds which finger is egui's one pointer, and the ones waiting to be, in the order they landed. The window's fingers and the fed ones go through it as each UI pass begins.
+
+Source: `crates/balaur_ui/src/fingers.rs`, `Fingers.down`, `Fingers.dragging` and `Fingers.unsaid`.
+
+| State | What is true |
+|---|---|
+| Unheard: not in `down` | Presses no widget. |
+| Pressing: first in `down`, `dragging` false | Is the pointer. May still tap. |
+| Waiting: later in `down` | Down beside the first, and has pressed nothing yet. |
+| Dragging: first in `down`, `dragging` true | Is the pointer, moved further than a tap may wobble. |
+
+| From | Trigger | To | What it does |
+|---|---|---|---|
+| Unheard | `Start`, none in `down` | Pressing | Presses. |
+| Unheard | `Start`, the first Pressing | Waiting | Nothing yet. |
+| Pressing | `Move` past the wobble | Dragging | Every Waiting finger is Unheard. |
+| Pressing, Dragging | `End` | Unheard | Releases. The next in `down` is Pressing. |
+| Waiting | `End` | Unheard | Each finger before it releases, then it presses and releases. |
+| Waiting | `Move` past the wobble | Unheard | Nothing: it is half of a pinch. |
+| Pressing, Dragging | `Cancel` | Unheard | The pointer goes with no release. The next in `down` is Pressing. |
+| Waiting | `Cancel` | Unheard | Nothing. |
+
+Starts in Unheard. Never ends.
+
+Refused or ignored: `Start` while the first is Dragging. A pass is told of one lift; what follows it stays in `unsaid` for the next pass, which a lazy UI and a sleeping loop run for.
+
 ### Emulated pointer
 
 `InputSnapshot` holds which finger the mouse is following.
