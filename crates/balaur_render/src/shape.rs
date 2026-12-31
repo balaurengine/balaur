@@ -496,7 +496,7 @@ pub(crate) fn line2d_laid_out(eng: &Engine, entity: Entity) -> Result<()> {
         // A width held on the screen, and its dashes, are the camera's pixels
         // over its zoom.
         let held = if asked.width_on_screen {
-            crate::on_screen_scale(eng, &world, entity)
+            crate::config::on_screen_scale(eng, &world, entity)
         } else {
             1.0
         };

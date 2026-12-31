@@ -709,7 +709,7 @@ fn instance(
     }
     let (mut at, mut deformation) = crate::batch_2d::pose(&renderable, &global);
     let held = if renderable.on_screen {
-        crate::on_screen_scale(&app.engine, world, entity)
+        crate::config::on_screen_scale(&app.engine, world, entity)
     } else {
         1.0
     };
@@ -1013,7 +1013,7 @@ fn sync_one_2d(
         && draws(renderable, appearance.material)
         && draw_multimesh(app, world, entity, slot, (renderable, global), changed);
     let held = if renderable.on_screen {
-        crate::on_screen_scale(&app.engine, world, entity)
+        crate::config::on_screen_scale(&app.engine, world, entity)
     } else {
         1.0
     };

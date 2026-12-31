@@ -275,3 +275,16 @@ impl ScreenZoom2d {
         }
     }
 }
+
+/// What `entity`'s size held on the screen is drawn at: one pixel a unit of
+/// the camera that draws it, 1 before the camera's zoom is known.
+pub(crate) fn on_screen_scale(
+    eng: &balaur_core::Engine,
+    world: &balaur_core::hecs::World,
+    entity: balaur_core::hecs::Entity,
+) -> f32 {
+    let zoom = eng
+        .try_resource::<ScreenZoom2d>()
+        .map_or(0.0, |zoom| zoom.borrow().of(world, entity));
+    if zoom > 0.0 { 1.0 / zoom } else { 1.0 }
+}

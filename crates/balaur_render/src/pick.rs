@@ -279,7 +279,7 @@ fn under_pointer_2d(eng: &Engine) -> Option<hecs::Entity> {
             continue;
         };
         let held = if renderable.on_screen {
-            crate::on_screen_scale(eng, &world, entity)
+            crate::config::on_screen_scale(eng, &world, entity)
         } else {
             1.0
         };
@@ -313,7 +313,7 @@ pub(crate) fn half_extents_2d(
 ) -> Option<(f32, f32)> {
     // One held on the screen is drawn at its size over the camera's zoom.
     let held = if renderable.on_screen {
-        crate::on_screen_scale(eng, world, entity)
+        crate::config::on_screen_scale(eng, world, entity)
     } else {
         1.0
     };
