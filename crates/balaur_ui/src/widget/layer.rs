@@ -824,8 +824,9 @@ fn draw_themed(ui: &mut egui::Ui, at: &mut Painting<'_>, index: usize) {
     let brush = Brush::of(ui);
     let mark = brush.mark();
     crate::widget::kinds::context_sensor(ui, at, index);
-    click_sensor(ui, at, index);
+    // Under the click, which senses no drag and so leaves the drag to this.
     crate::window_gesture::sensor(ui, at, index);
+    click_sensor(ui, at, index);
     draw_kind(ui, at, index);
     let look = at.look(index);
     // A state's own `outline` rings it as focus does: a picked card's.

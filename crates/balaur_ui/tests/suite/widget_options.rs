@@ -760,6 +760,32 @@ fn a_drag_on_a_bar_that_drags_the_window_asks_the_window_to_follow() {
 }
 
 #[test]
+fn a_bar_that_drags_the_window_still_hears_its_own_click() {
+    let (_dir, mut app) = app();
+    let bar = add_widget(
+        &app,
+        &toml::toml! {
+            kind = "row" drags_window = true x = 0.0 y = 0.0 width = 400.0 height = 52.0
+            bindings = { rows = [{ event = "pointer_click", action = "call", target = "..", value = "on_go" }] }
+        }
+        .into(),
+    );
+    let ctx = egui::Context::default();
+    settle(&app, &ctx);
+    pass(&app, &ctx, press(pos2(20.0, 20.0), true));
+    pass(&app, &ctx, press(pos2(20.0, 20.0), false));
+    consume_input(&mut app);
+    assert!(clicked(&app, bar), "the bar's click is its own");
+    drag(&app, &ctx, pos2(300.0, 26.0), egui::vec2(30.0, 10.0));
+    consume_input(&mut app);
+    assert_eq!(
+        balaur_ui::take_window_gesture(&app.engine),
+        Some(balaur_ui::WindowGesture::Drag),
+        "and a drag still moves the window"
+    );
+}
+
+#[test]
 fn a_none_cursor_hides_the_pointer_over_the_widget() {
     let (_dir, app, _, ctx, _) =
         drawn(&toml::toml! { kind = "button" text = "go" cursor = "none" x = 0.0 y = 0.0 }.into());
