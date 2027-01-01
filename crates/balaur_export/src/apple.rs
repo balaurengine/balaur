@@ -51,6 +51,8 @@ const NETWORK_CLIENT: &str = "com.apple.security.network.client";
 /// What a Mac build that asks for the microphone claims, sandboxed or under
 /// the hardened runtime. No profile has to grant it.
 const AUDIO_INPUT: &str = "com.apple.security.device.audio-input";
+/// The most characters Apple gives `CFBundleName`.
+const SHORT_NAME_LONGEST: usize = 15;
 /// The plist key iOS and macOS show the person when they ask.
 const MICROPHONE_USAGE: &str = "NSMicrophoneUsageDescription";
 use store::{APPLICATION_IDENTIFIER, TEAM_IDENTIFIER};
@@ -236,6 +238,9 @@ pub(crate) struct AppleConfig {
     pub team_id: String,
     /// The name under the icon; `[application] name` when empty.
     pub display_name: String,
+    /// `CFBundleName`, the game's name in a Mac's menu bar; the one under the
+    /// icon when empty.
+    pub short_name: String,
     /// Required, as is `build_number`; `[application] version` when empty.
     pub version: String,
     pub build_number: String,
@@ -307,6 +312,7 @@ impl Default for AppleConfig {
             bundle_id: String::new(),
             team_id: String::new(),
             display_name: String::new(),
+            short_name: String::new(),
             version: String::new(),
             build_number: String::new(),
             // The templates are built for these (scripts/package_runtime.sh,
@@ -374,6 +380,31 @@ impl AppleConfig {
         } else {
             &self.display_name
         }
+    }
+
+    /// The name in a Mac's menu bar: `short_name`, else the one under the icon.
+    fn short(&self) -> &str {
+        if self.short_name.is_empty() {
+            self.display()
+        } else {
+            &self.short_name
+        }
+    }
+
+    /// What to say of the name `platform` has too little room for: an iPhone
+    /// under its icon, a Mac in its menu bar.
+    pub(crate) fn long_name(&self, platform: Platform) -> Option<String> {
+        if platform == Platform::Ios {
+            return crate::config::cut_on_a_phone(self.display(), "[override.ios.apple]");
+        }
+        let name = self.short();
+        let letters = name.chars().count();
+        (letters > SHORT_NAME_LONGEST).then(|| {
+            format!(
+                "\"{name}\" is {letters} characters, and Apple gives CFBundleName, the name in a \
+                 Mac's menu bar, {SHORT_NAME_LONGEST}: set a shorter [apple] short_name"
+            )
+        })
     }
 
     /// What the bundle and its executable are named, as Xcode names both
@@ -889,7 +920,7 @@ impl AppleConfig {
         let mut body = String::new();
         string_key(&mut body, store::EXECUTABLE, executable);
         string_key(&mut body, "CFBundleIdentifier", self.identifier()?);
-        string_key(&mut body, "CFBundleName", self.display());
+        string_key(&mut body, "CFBundleName", self.short());
         string_key(&mut body, "CFBundleDisplayName", self.display());
         string_key(&mut body, "CFBundlePackageType", "APPL");
         string_key(&mut body, "CFBundleShortVersionString", &self.version);

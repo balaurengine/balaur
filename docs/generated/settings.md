@@ -59,6 +59,7 @@ question as an old one is a second way to say it.
 <tr><td><code>associated_domains</code></td><td>list of string</td><td><code>[]</code></td><td></td><td>com.apple.developer.associated-domains, each as Apple writes it (applinks:game.studio.com): a universal link to one opens the game, arriving as url_opened. Granted by the provisioning profile only, which the export checks, and the domain serves apple-app-site-association naming the app.</td></tr>
 <tr><td><code>macos_installer_identity</code></td><td>string</td><td><code>&quot;&quot;</code></td><td></td><td>The identity a Mac App Store .pkg is signed with, 3rd Party Mac Developer Installer: …. Empty derives it from an Apple Distribution macos_identity.</td></tr>
 <tr><td><code>devices</code></td><td>flags</td><td><code>[&quot;iphone&quot;, &quot;ipad&quot;]</code></td><td></td><td>UIDeviceFamily: the devices an iOS build installs on, every one by default. With ipad the bundle multitasks there, turning to every orientation, or takes the whole screen where its orientations hold fewer. Either one is offered on Apple silicon Macs and Vision Pro as well. App Store Connect refuses an update that drops a device the last one ran on.</td></tr>
+<tr><td><code>short_name</code></td><td>string</td><td><code>&quot;&quot;</code></td><td></td><td>CFBundleName: the game&#x27;s name in a Mac&#x27;s menu bar, 15 characters at most. Empty takes the name under the icon.</td></tr>
 </tbody>
 </table>
 

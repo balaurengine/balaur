@@ -257,6 +257,23 @@ pub(crate) fn required_name(manifest: &toml::Table) -> Result<String> {
     Ok(name)
 }
 
+/// The widest name a phone shows whole under an icon, in letters. Neither
+/// Apple nor Google gives a number: the longest names Apple gives its own
+/// apps stop here.
+const PHONE_NAME_WIDEST: usize = 12;
+
+/// What to say of `name` when a phone would cut it under the icon, `table`
+/// being where a `display_name` shortens it there.
+pub(crate) fn cut_on_a_phone(name: &str, table: &str) -> Option<String> {
+    let letters = unicode_width::UnicodeWidthStr::width(name);
+    (letters > PHONE_NAME_WIDEST).then(|| {
+        format!(
+            "\"{name}\" is {letters} letters wide, and a phone may cut a name past \
+             {PHONE_NAME_WIDEST} under its icon: set a shorter {table} display_name"
+        )
+    })
+}
+
 pub(crate) const NAME_MISSING: &str = "[application] name is not set: the name a home screen, \
      a dock and a page title show, e.g. name = \"My Game\"";
 

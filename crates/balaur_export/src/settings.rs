@@ -83,6 +83,7 @@ features = { type = "list", of = { type = "string" }, default = [], order = 18, 
 bundle_id = { type = "string", default = "", order = 1, help = "The identifier registered in App Store Connect. Required to export." }
 team_id = { type = "string", default = "", order = 2, help = "The ten-character team identifier. Nothing expands it, so an entitlement carrying the prefix needs the real value." }
 display_name = { type = "string", default = "", order = 3, help = "The name under the icon. Empty means [application] name." }
+short_name = { type = "string", default = "", order = 19, help = "CFBundleName: the game's name in a Mac's menu bar, 15 characters at most. Empty takes the name under the icon." }
 version = { type = "string", default = "", order = 4, help = "CFBundleShortVersionString: what a player is shown. Empty takes [application] version; one of the two is required to export." }
 build_number = { type = "string", default = "", order = 5, help = "CFBundleVersion: what the store orders uploads by. Required to export." }
 min_ios = { type = "string", default = "15.0", order = 6, help = "MinimumOSVersion on iOS. A plist may not claim less than the binary was built for." }

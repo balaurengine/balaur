@@ -1155,6 +1155,7 @@ dependencies = [
  "tempfile",
  "toml",
  "tracing",
+ "unicode-width",
  "vorbis_rs",
  "which",
  "zip",

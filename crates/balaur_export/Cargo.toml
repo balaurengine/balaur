@@ -29,6 +29,8 @@ tracing.workspace = true
 zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 # A provisioning profile's plist, read for the entitlements it grants.
 roxmltree = "0.21.2"
+# How wide a name is under a phone's icon: a kanji takes two letters' room.
+unicode-width = "0.2.3"
 # A tool found on PATH as the shell finds it, `.exe` and PATHEXT included.
 which = "8.0.7"
 # The user's home and local data folders, where the Android SDK and its debug

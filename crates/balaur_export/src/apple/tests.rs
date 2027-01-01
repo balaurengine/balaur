@@ -205,6 +205,45 @@ fn the_plist_carries_the_projects_identifier_and_its_own_keys() {
 }
 
 #[test]
+fn a_short_name_is_the_menu_bars_and_leaves_the_icons() {
+    let plist = |names: &str| {
+        config(&format!(
+            "[apple]\nbundle_id = \"com.studio.game\"\n{names}"
+        ))
+        .macos_plist("game", "")
+        .unwrap()
+    };
+    let both = plist("display_name = \"My Long Game\"\nshort_name = \"Long\"\n");
+    assert!(both.contains("<key>CFBundleName</key><string>Long</string>"));
+    assert!(both.contains("<key>CFBundleDisplayName</key><string>My Long Game</string>"));
+    let one = plist("display_name = \"My Long Game\"\n");
+    assert!(one.contains("<key>CFBundleName</key><string>My Long Game</string>"));
+}
+
+#[test]
+fn a_name_too_long_for_its_place_is_said_with_the_key_that_shortens_it() {
+    let said = |names: &str, platform| {
+        AppleConfig {
+            title: "Sixteen Letters!".into(),
+            ..config(&format!("[apple]\n{names}"))
+        }
+        .long_name(platform)
+    };
+    let phone = said("", Platform::Ios).expect("a phone cuts sixteen letters");
+    assert!(
+        phone.contains("[override.ios.apple] display_name"),
+        "{phone}"
+    );
+    let mac = said("", Platform::Macos).expect("Apple gives CFBundleName fifteen");
+    assert!(mac.contains("[apple] short_name"), "{mac}");
+    assert_eq!(said("display_name = \"Sixteen\"\n", Platform::Ios), None);
+    assert_eq!(
+        said("short_name = \"Fifteen Letters\"\n", Platform::Macos),
+        None
+    );
+}
+
+#[test]
 fn a_macos_plist_declares_its_own_minimum_and_no_iphone_keys() {
     let config = config("[apple]\nbundle_id = \"com.studio.game\"\nmin_macos = \"13.0\"\n");
     let text = config.macos_plist("game", "").unwrap();

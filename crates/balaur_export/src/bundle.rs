@@ -209,6 +209,14 @@ pub(crate) fn export_bundle(
             apple.check_floor(Platform::Ios, floor)?;
         }
     }
+    let long_name = match kind {
+        Bundle::Ios => apple.long_name(Platform::Ios),
+        Bundle::Android => android.long_name(),
+        Bundle::Web => None,
+    };
+    if let Some(why) = long_name {
+        tracing::warn!("{why}");
+    }
     let output = output.unwrap_or_else(|| PathBuf::from(bundle_name(kind, name, apple)));
     let inside = match kind {
         Bundle::Ios | Bundle::Web => PathBuf::from(balaur::standalone::BUNDLED_PACK),
@@ -451,6 +459,9 @@ pub(crate) fn export_macos_app(
 ) -> Result<PathBuf> {
     let icons = crate::icon_or_mark(icons, words::native::MACOS)?;
     apple.check(Platform::Macos)?;
+    if let Some(why) = apple.long_name(Platform::Macos) {
+        tracing::warn!("{why}");
+    }
     let bytes =
         std::fs::read(runtime).with_context(|| format!("reading runtime {}", runtime.display()))?;
     // A flat runtime has no plist to say what it was built for; its binary does.

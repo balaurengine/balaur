@@ -247,6 +247,11 @@ impl AndroidConfig {
         }
     }
 
+    /// What to say of a name a phone would cut under the icon.
+    pub(crate) fn long_name(&self) -> Option<String> {
+        crate::config::cut_on_a_phone(self.label(), "[android]")
+    }
+
     /// The template's manifest, rewritten to name this game.
     ///
     /// # Errors

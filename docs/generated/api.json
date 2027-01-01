@@ -57105,6 +57105,17 @@
     },
     {
       "host": false,
+      "path": "apple/short_name",
+      "scope": "project",
+      "spec": {
+        "default": "",
+        "help": "CFBundleName: the game's name in a Mac's menu bar, 15 characters at most. Empty takes the name under the icon.",
+        "order": 19,
+        "type": "string"
+      }
+    },
+    {
+      "host": false,
       "path": "apple/version",
       "scope": "project",
       "spec": {

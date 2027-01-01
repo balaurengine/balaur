@@ -295,6 +295,22 @@ fn the_project_names_the_id_the_version_and_the_label() {
 }
 
 #[test]
+fn a_label_a_phone_would_cut_is_said_by_its_width() {
+    let said = |display_name: &str| {
+        AndroidConfig {
+            display_name: display_name.into(),
+            ..named()
+        }
+        .long_name()
+    };
+    assert_eq!(said("Twelve Chars"), None);
+    let long = said("Thirteen Char").expect("a phone cuts thirteen letters");
+    assert!(long.contains("[android] display_name"), "{long}");
+    // Seven kanji take the room of fourteen letters.
+    assert!(said("\u{5358}\u{8a9e}\u{5b66}\u{7fd2}\u{6d77}\u{8cca}\u{8239}").is_some());
+}
+
+#[test]
 fn an_id_play_would_refuse_is_refused_here() {
     for id in ["tide", "com.2studio.tide", "com..tide"] {
         let config = AndroidConfig {
