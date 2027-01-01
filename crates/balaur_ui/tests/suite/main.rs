@@ -36,6 +36,7 @@ mod widget_menus;
 mod widget_options;
 mod widget_pin;
 mod widget_pointer;
+mod widget_popups;
 mod widget_reader;
 mod widget_replay;
 mod widget_roles;

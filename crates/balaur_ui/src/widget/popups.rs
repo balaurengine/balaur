@@ -108,16 +108,21 @@ pub(crate) fn scrolled<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> 
         }
         None => screen.bottom() - ui.cursor().top(),
     };
-    // The frame round the rows, top and bottom, as the popup last drew it.
+    // The frame round the rows, top and bottom, from where the popup stands
+    // this pass: where it last drew is elsewhere once it moves.
     let frame = ui
-        .ctx()
-        .memory(|m| m.area_rect(ui.layer_id().id))
+        .stack()
+        .iter()
+        .find(|level| level.is_area_ui())
         .map_or(ui.spacing().menu_margin.sum().y, |area| {
-            2.0 * (ui.cursor().top() - area.top()).max(0.0)
+            2.0 * (ui.cursor().top() - area.max_rect.top()).max(0.0)
         });
-    let room = room - frame;
+    let room = (room - frame).max(ui.spacing().interact_size.y);
+    // egui hands an open popup the size it last drew at, which would hold the
+    // rows that come to it later at the height it opened with.
+    ui.set_max_height(room);
     egui::ScrollArea::vertical()
-        .max_height(room.max(ui.spacing().interact_size.y))
+        .max_height(room)
         .show(ui, add)
         .inner
 }
