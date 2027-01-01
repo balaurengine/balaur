@@ -538,8 +538,8 @@ mod backend {
     /// from, and the 3D one lifts into its plane.
     type Geometry = (Vec<Vec2>, Vec<[u32; 3]>, Vec<Vec2>);
 
-    /// The copies of a block that draw together, back to front: the shadow,
-    /// the outline's ring, then the text. Each is one mesh under one colour,
+    /// The copies of a block that draw together, back to front: what a
+    /// `[background]` fills, the shadow, the outline's ring, then the text. Each is one mesh under one colour,
     /// because a mesh carries no per-vertex tint.
     /// One drawn copy of a block: where its quads are offset to, the colour
     /// it draws in, and which of the block's quads it covers.
@@ -550,8 +550,14 @@ mod backend {
         style: &super::TextStyle,
         look: &balaur_text::text_style::TextStyle,
     ) -> Vec<Layer> {
-        let all: Vec<usize> = (0..shaped.quads.len() + shaped.lines.len()).collect();
+        // `pieces` numbers the backgrounds first: under every copy, and
+        // in none of them.
+        let (under, count) = (shaped.behind.len(), shaped.pieces().count());
+        let all: Vec<usize> = (under..count).collect();
         let mut out: Vec<Layer> = Vec::new();
+        for (color, picks) in colour_groups(shaped, style.color, 0..under) {
+            out.push((vec![[0.0, 0.0]], color, picks));
+        }
         let channel = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
         let [r, g, b, a] = style.color.map(channel);
         let tint = Color32::from_rgba_unmultiplied(r, g, b, a);
@@ -573,17 +579,21 @@ mod backend {
         }
         // The text itself, one layer per colour the markup asked for: a mesh
         // carries one colour, so a coloured word is its own draw.
-        for (color, picks) in colour_groups(shaped, style.color) {
+        for (color, picks) in colour_groups(shaped, style.color, under..count) {
             out.push((vec![[0.0, 0.0]], color, picks));
         }
         out
     }
 
-    /// The quads grouped by the colour they draw in: the markup's where it set
-    /// one, the block's otherwise.
-    fn colour_groups(shaped: &Shaped, base: [f32; 4]) -> Vec<([f32; 4], Vec<usize>)> {
+    /// The pieces `of` a block grouped by the colour they draw in: the
+    /// markup's where it set one, the block's otherwise.
+    fn colour_groups(
+        shaped: &Shaped,
+        base: [f32; 4],
+        of: std::ops::Range<usize>,
+    ) -> Vec<([f32; 4], Vec<usize>)> {
         let mut groups: Vec<([f32; 4], Vec<usize>)> = Vec::new();
-        for (index, quad) in shaped.pieces().enumerate() {
+        for (index, quad) in shaped.pieces().enumerate().take(of.end).skip(of.start) {
             let color = match quad.color {
                 // A colour bitmap carries its own; tinting would wash it out.
                 Some(_) | None if quad.colored => [1.0, 1.0, 1.0, base[3]],
@@ -620,7 +630,7 @@ mod backend {
             return None;
         }
         let at = origin(shaped, align);
-        // Glyphs then decoration lines, the order `layers` indexes them in.
+        // In the order `layers` indexes them in.
         let pieces: Vec<balaur_text::Piece> = shaped.pieces().collect();
         let room = picks.len() * 4 * shifts.len();
         let mut coords = Vec::with_capacity(room);
@@ -940,5 +950,40 @@ fn flush(
                 transients.two_d.push(node);
             }
         }
+    }
+}
+
+#[cfg(all(test, feature = "window"))]
+mod tests {
+    use super::*;
+    use egui::{Color32, Rect, Vec2};
+
+    // A `[background]` is filled once, under everything: no copy of the
+    // outline draws it, and the line over the glyphs keeps its outline.
+    #[test]
+    fn an_outline_rings_the_glyphs_and_lines_and_not_the_background() {
+        let bar = |color| balaur_text::Line {
+            rect: Rect::from_min_size(egui::Pos2::ZERO, Vec2::splat(4.0)),
+            uv: Rect::ZERO,
+            color,
+        };
+        let shaped = balaur_text::Shaped {
+            size: Vec2::splat(4.0),
+            behind: vec![bar(Some(Color32::RED))],
+            quads: Vec::new(),
+            lines: vec![bar(None)],
+            elided: false,
+            pictures: Vec::new(),
+            links: Vec::new(),
+            hints: Vec::new(),
+            text: String::new(),
+        };
+        let mut look = balaur_text::text_style::TextStyle::default();
+        look.effects.outline_size = 1.0;
+        let drawn: Vec<Vec<usize>> = backend::layers(&shaped, &TextStyle::default(), &look)
+            .into_iter()
+            .map(|(_, _, picks)| picks)
+            .collect();
+        assert_eq!(drawn, [vec![0], vec![1], vec![1]]);
     }
 }
