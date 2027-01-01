@@ -84,6 +84,7 @@ flex_direction = "column"        # the caption under the icon, as a tab bar's; `
 icon_size = 24                   # the icon apart from the caption's size; a widget's own wins
                                  # "50%" is a share of the width inside the padding, as CSS's w-1/2;
                                  # a trailing_role chip's takes its words' size
+icon_align = "edge"              # the icon at the start edge, the caption centred; beside the caption unset
 
 [roles.bar]
 stroke = "border_default"

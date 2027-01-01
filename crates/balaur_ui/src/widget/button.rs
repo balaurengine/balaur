@@ -6,7 +6,7 @@
 use egui::{Color32, Stroke, pos2, vec2};
 
 use crate::vocabulary::words as w;
-use crate::widget::arrange::{Pad, padding_of};
+use crate::widget::arrange::{Pad, padding_of, style_padding};
 use crate::widget::layer::Painting;
 use crate::widget::node::Widget;
 use crate::widget::paint::{self, Brush};
@@ -241,7 +241,7 @@ pub(crate) struct Chip {
     glyph: Option<std::sync::Arc<egui::Galley>>,
     words: Option<std::sync::Arc<egui::Galley>>,
     style: std::rc::Rc<Style>,
-    pad: egui::Vec2,
+    pad: Pad,
     gap: f32,
     /// Its box, padding included.
     pub(crate) size: egui::Vec2,
@@ -278,10 +278,8 @@ pub(crate) fn chip_of(
     if glyph.is_none() && words.is_none() {
         return None;
     }
-    let pad = vec2(
-        style.padding_x.or(style.padding).unwrap_or(0.0),
-        style.padding_y.or(style.padding).unwrap_or(0.0),
-    );
+    let pad = style_padding(&style, egui::Vec2::ZERO);
+    let edge = pad.taken();
     let gap = style.gap.unwrap_or(size / 4.0);
     let mark = glyph.as_ref().map_or(egui::Vec2::ZERO, |g| g.size());
     let text = words.as_ref().map_or(egui::Vec2::ZERO, |g| g.size());
@@ -291,8 +289,8 @@ pub(crate) fn chip_of(
         0.0
     };
     let size = vec2(
-        mark.x + between + text.x + pad.x * 2.0,
-        mark.y.max(text.y) + pad.y * 2.0,
+        mark.x + between + text.x + edge.x,
+        mark.y.max(text.y) + edge.y,
     );
     Some(Chip {
         glyph,
@@ -339,8 +337,8 @@ impl Chip {
             let stroke = egui::Stroke::new(self.style.stroke_px(), edge);
             painter.outline(rect, radius, stroke, egui::StrokeKind::Inside);
         }
-        let middle = rect.center().y;
-        let mut x = rect.min.x + self.pad.x;
+        let middle = self.pad.inside(rect).center().y;
+        let mut x = rect.min.x + self.pad.left;
         if let Some(glyph) = &self.glyph {
             let y = middle - glyph.size().y / 2.0;
             let tint = self.style.icon_color.unwrap_or(ink);

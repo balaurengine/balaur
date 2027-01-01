@@ -123,16 +123,16 @@ fn picker(
     metrics: &crate::widget::sizing::Metrics,
 ) -> egui::Response {
     let plate = Brush::of(ui).slot();
-    let margin = metrics.padding;
+    let margin = metrics.padding.turned(flip);
     let mut outer = ui.available_rect_before_wrap();
     outer.set_height(size.y);
     let mut inner_ui = ui.new_child(
         egui::UiBuilder::new()
-            .max_rect(outer.shrink2(margin))
+            .max_rect(margin.inside(outer))
             .layout(egui::Layout::left_to_right(egui::Align::Center)),
     );
     let mark = egui::Vec2::splat(metrics.mark);
-    let least = size.x - 2.0 * margin.x;
+    let least = size.x - margin.taken().x;
     let room = if fold == egui::TextWrapMode::Extend {
         f32::INFINITY
     } else {
@@ -147,7 +147,7 @@ fn picker(
     let wide = (galley.size().x + metrics.gap + mark.x).max(least);
     let tall = galley.size().y.max(mark.y);
     let (_, slot) = inner_ui.allocate_space(vec2(wide, tall));
-    let words = inner_ui.min_rect().expand2(margin);
+    let words = margin.around(inner_ui.min_rect());
     let rect = words.union(Rect::from_x_y_ranges(words.x_range(), outer.y_range()));
     let response = ui.interact(rect, id, Sense::click());
     if ui.is_rect_visible(rect) {

@@ -4,6 +4,7 @@
 use egui::{Color32, vec2};
 
 use crate::vocabulary::words as w;
+use crate::widget::arrange::{Pad, style_padding};
 use crate::widget::node::Widget;
 use crate::widget::theme::{Style, rich};
 
@@ -42,8 +43,8 @@ pub(crate) fn tick_box_size(metrics: &Metrics, text: Option<egui::Vec2>) -> egui
 pub(crate) struct Metrics {
     /// The least height: the role's `height`, else a control's.
     pub(crate) height: f32,
-    /// Inside the edge, across and down: `padding_x` and `padding_y`.
-    pub(crate) padding: egui::Vec2,
+    /// Inside the edge, side by side.
+    pub(crate) padding: Pad,
     /// Between the mark and the words: `gap`.
     pub(crate) gap: f32,
     /// The mark: a checkbox's box, a dropdown's chevron. A checkbox's box is
@@ -53,19 +54,9 @@ pub(crate) struct Metrics {
 
 impl Metrics {
     pub(crate) fn of(style: &Style, spacing: &egui::style::Spacing) -> Self {
-        let padding = vec2(
-            style
-                .padding_x
-                .or(style.padding)
-                .unwrap_or(spacing.button_padding.x),
-            style
-                .padding_y
-                .or(style.padding)
-                .unwrap_or(spacing.button_padding.y),
-        );
         Self {
             height: style.height.unwrap_or(spacing.interact_size.y),
-            padding,
+            padding: style_padding(style, spacing.button_padding),
             gap: style.gap.unwrap_or(spacing.icon_spacing),
             mark: spacing.icon_width,
         }
@@ -116,7 +107,7 @@ pub(crate) fn dropdown_size(
     metrics: &Metrics,
 ) -> egui::Vec2 {
     let spacing = &style.spacing;
-    let margin = metrics.padding;
+    let margin = metrics.padding.taken();
     let widest = std::iter::once(widget.text.as_str())
         .chain(widget.options.iter().map(smol_str::SmolStr::as_str))
         .map(|text| {
@@ -125,12 +116,9 @@ pub(crate) fn dropdown_size(
         })
         .fold(egui::Vec2::ZERO, egui::Vec2::max);
     let mark = metrics.mark;
-    let wide = (widest.x + metrics.gap + mark).max(spacing.combo_width - 2.0 * margin.x);
+    let wide = (widest.x + metrics.gap + mark).max(spacing.combo_width - margin.x);
     let tall = widest.y.max(mark);
-    vec2(
-        wide + 2.0 * margin.x,
-        (tall + 2.0 * margin.y).max(metrics.height),
-    )
+    vec2(wide + margin.x, (tall + margin.y).max(metrics.height))
 }
 
 /// The box a menu of strings asks for: its caption as egui's button lays it

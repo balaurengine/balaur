@@ -456,9 +456,9 @@ impl balaur_plugin::Plugin for UiPlugin {
 /// The passes a frame may take before it draws. A root's first only
 /// measures, and every step a fit container climbs (`widget::class_words`)
 /// asks for one more, so a heading draws its first frame on the step it
-/// fits rather than climbing over the frames after: room for a ladder of
-/// ten words.
-const FRAME_PASSES: usize = 12;
+/// fits rather than climbing over the frames after: room for two
+/// ladders of ten words, one inside the other.
+const FRAME_PASSES: usize = 24;
 
 /// Run one UI pass: apply pending theme changes, then let scripts draw.
 /// Called by a windowed backend once per frame with the frame's egui

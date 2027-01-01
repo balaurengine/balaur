@@ -616,7 +616,7 @@ pub(crate) fn keep_clear(
             // stated width grew by what it holds, a stretched one did not.
             // A `fit` container in it gives way first, down to its last step.
             let spare = || {
-                let Some(gives) = fits_give(arena, index, rects) else {
+                let Some(gives) = fits_give(arena, index, rects, true) else {
                     return f32::INFINITY;
                 };
                 let grew = crate::widget::arrange::size_of(widget, &look.style).x > 0.0

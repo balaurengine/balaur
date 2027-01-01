@@ -5,15 +5,17 @@ use std::rc::Rc;
 
 use taffy::prelude::*;
 
+use crate::vocabulary::words as w;
 use crate::widget::arena::Placed;
 use crate::widget::class_words::fit_list;
 use crate::widget::measure::Measure;
 use crate::widget::taffy::{Held, Rects};
 use crate::widget::theme::WidgetTheme;
 
-/// How much narrower the outermost `fit` containers shown in the box at `index`
-/// can get: `None` while one has a step not yet measured.
-pub(super) fn fits_give(arena: &[Placed], index: usize, rects: &Rects) -> Option<f32> {
+/// How much less room along `row`'s axis the outermost `fit` containers
+/// running that way in the box at `index` can take: `None` while one has a
+/// step not yet measured. One running across gives no room this way.
+pub(super) fn fits_give(arena: &[Placed], index: usize, rects: &Rects, row: bool) -> Option<f32> {
     let mut total = 0.0;
     let mut stack = vec![index];
     while let Some(at) = stack.pop() {
@@ -21,11 +23,13 @@ pub(super) fn fits_give(arena: &[Placed], index: usize, rects: &Rects) -> Option
             continue;
         }
         let placed = &arena[at];
-        let fits = placed
-            .look
-            .borrow()
-            .resting_style()
-            .is_some_and(|style| !fit_list(&placed.widget, &style).is_empty());
+        let along = (placed.widget.kind == w::ROW) == row;
+        let fits = along
+            && placed
+                .look
+                .borrow()
+                .resting_style()
+                .is_some_and(|style| !fit_list(&placed.widget, &style).is_empty());
         if fits {
             total += crate::widget::class_words::gives(placed.entity.to_bits().get())?;
             continue;
@@ -95,7 +99,7 @@ pub(super) fn settle_fits(
             .children
             .iter()
             .try_fold(0.0, |total, child| {
-                Some(total + fits_give(arena, *child, rects)?)
+                Some(total + fits_give(arena, *child, rects, row)?)
             })
             .unwrap_or(0.0);
         let words = crate::widget::class_words::words_of(list);

@@ -10,7 +10,8 @@ use balaur::{AppConfig, standard_app};
 use balaur_core::App;
 use balaur_core::hecs::Entity;
 
-const WORDS: &str = r#"["wf_compact", "wf_one", "wf_two"]"#;
+const WORDS: &str = r#"["wf_compact", "wf_one", "wf_two", "wf_three", "wf_four", "wf_five", "wf_six",
+    "wf_seven", "wf_eight", "wf_nine", "wf_ten", "wf_eleven", "wf_twelve"]"#;
 
 /// An app whose project declares `WORDS`, with `theme` at `themes/t.toml`.
 fn app_with(theme: &str) -> (tempfile::TempDir, App) {
@@ -395,14 +396,8 @@ const LADDER: &str = "[roles.x]\nwidth = 100.0\nheight = 10.0\n\
     [roles.x.wf_two]\nwidth = 30.0\n\
     [roles.bar]\nfit = [\"wf_compact\", \"wf_one\", \"wf_two\"]\n";
 
-#[test]
-fn a_fit_row_settles_every_step_before_its_frame_draws() {
-    let (_dir, app) = app_with(LADDER);
-    let (_page, _row, boxes) = bar_of(&app, 100.0, toml::Value::Float(0.0));
-    let ctx = egui::Context::default();
-    // The first frame installs the fonts.
-    pass(&app, &ctx, vec![]);
-    // One frame as a host runs it: egui reruns the pass while one asks.
+/// One frame as a host runs it: egui reruns the pass while one asks.
+fn frame(app: &App, ctx: &egui::Context) {
     let input = egui::RawInput {
         screen_rect: Some(egui::Rect::from_min_size(
             egui::pos2(0.0, 0.0),
@@ -413,6 +408,16 @@ fn a_fit_row_settles_every_step_before_its_frame_draws() {
     let mut out = ctx.run_pass(input, |ctx| balaur_ui::run_pass(&app.engine, ctx));
     // A renderer uploads these; unapplied, dropping them panics.
     out.textures_delta.clear();
+}
+
+#[test]
+fn a_fit_row_settles_every_step_before_its_frame_draws() {
+    let (_dir, app) = app_with(LADDER);
+    let (_page, _row, boxes) = bar_of(&app, 100.0, toml::Value::Float(0.0));
+    let ctx = egui::Context::default();
+    // The first frame installs the fonts.
+    pass(&app, &ctx, vec![]);
+    frame(&app, &ctx);
     assert!(
         close(rect(boxes[2]).width(), 30.0),
         "the last word, in the frame that drew: {:?}",
@@ -752,6 +757,68 @@ fn a_fit_row_inside_another_gives_way_first() {
     }
 }
 
+// Eleven words over the two inside are more passes than one ladder takes.
+#[test]
+fn a_fit_row_inside_another_settles_before_its_frame_draws() {
+    let theme = format!(
+        "{BOXES}[roles.line]\nfit = [\"wf_compact\", \"wf_three\", \"wf_four\", \"wf_five\", \"wf_six\", \"wf_seven\", \"wf_eight\", \"wf_nine\", \"wf_ten\", \"wf_eleven\", \"wf_twelve\"]\n\
+         [roles.end]\nwidth = 100.0\nheight = 10.0\n\
+         [roles.end.wf_twelve]\nwidth = 5.0\n"
+    );
+    let (_dir, app) = app_with(&theme);
+    let (_page, _boxes, end) = fit_in_a_fit(&app, 120.0);
+    let ctx = egui::Context::default();
+    // The first frame installs the fonts.
+    pass(&app, &ctx, vec![]);
+    frame(&app, &ctx);
+    assert!(
+        close(rect(end).width(), 5.0),
+        "the last word, in the frame that drew: {:?}",
+        rect(end)
+    );
+}
+
+// What a row can give up of its width is none of a column's height: the
+// column takes its own word however narrow the row in it could get.
+#[test]
+fn a_fit_column_counts_no_width_a_row_in_it_gives() {
+    let theme = format!(
+        "{BOXES}[roles.tall]\nfit = [\"wf_compact\"]\n\
+         [roles.foot]\nwidth = 10.0\nheight = 60.0\n\
+         [roles.foot.wf_compact]\nheight = 20.0\n"
+    );
+    let (_dir, app) = app_with(&theme);
+    let page = add_widget(
+        &app,
+        &toml::toml! {
+            kind = "column" role = "tall" theme = "themes/t.toml" x = 0.0 y = 0.0
+            width = 200.0 height = 50.0 padding = 0.0
+            widget_layout = { gap = [0.0, 0.0] }
+        }
+        .into(),
+    );
+    let bar = toml::toml! {
+        kind = "row" role = "bar" padding = 0.0
+        widget_layout = { gap = [0.0, 0.0], align_items = "start" }
+    };
+    let row = add_child_widget(&app, page, "row", &bar.into());
+    boxes_in(&app, row);
+    let foot = toml::toml! { kind = "label" text = "" role = "foot" };
+    let foot = add_child_widget(&app, page, "foot", &foot.into());
+    let ctx = egui::Context::default();
+    // Wide and back, so the row has every step of its own measured.
+    for width in [60.0, 200.0] {
+        let sized = toml::toml! { width = width };
+        balaur::components::patch(&app.engine, page, "widget", &sized.into()).unwrap();
+        settled(&app, &ctx);
+    }
+    assert!(
+        close(rect(foot).height(), 20.0),
+        "70 do not fit 50: {:?}",
+        rect(foot)
+    );
+}
+
 #[test]
 fn a_button_s_trailing_chip_answers_the_words_in_force() {
     let (_dir, app) =
@@ -778,4 +845,42 @@ fn a_button_s_trailing_chip_answers_the_words_in_force() {
     settled(&app, &ctx);
     let (plain, compact) = (rect(plain).width(), rect(compact).width());
     assert!(compact + 40.0 < plain, "{compact} beside {plain}");
+}
+
+// A role's four sides are a dropdown's and a chip's too, over what the kind
+// pads them by.
+#[test]
+fn a_role_s_four_sides_pad_a_dropdown_and_a_chip() {
+    let (_dir, app) = app_with(
+        "[dropdown]\npadding_x = 12.0\npadding_y = 2.0\n[roles.even]\npadding = 0.0\n\
+         [roles.sides]\npadding = [8.0, 4.0, 28.0, 2.0]\n",
+    );
+    let page = add_widget(
+        &app,
+        &toml::toml! {
+            kind = "column" theme = "themes/t.toml" x = 0.0 y = 0.0 padding = 0.0
+            widget_layout = { align_items = "start" }
+        }
+        .into(),
+    );
+    let words = "a caption wider than the least box";
+    let made = ["even", "sides"].map(|role| {
+        let dropdown = toml::toml! { kind = "dropdown" text = words role = role widget_dropdown = { options = ["a"] } };
+        let button = toml::toml! { kind = "button" text = "a" widget_button = { trailing = "8", trailing_role = role } };
+        (
+            add_child_widget(&app, page, &format!("d_{role}"), &dropdown.into()),
+            add_child_widget(&app, page, &format!("b_{role}"), &button.into()),
+        )
+    });
+    let ctx = egui::Context::default();
+    settled(&app, &ctx);
+    let [even, sides] = made.map(|(dropdown, button)| (rect(dropdown), rect(button)));
+    assert!(
+        close(sides.0.width() - even.0.width(), 36.0),
+        "a dropdown: {sides:?} beside {even:?}"
+    );
+    assert!(
+        close(sides.1.width() - even.1.width(), 36.0),
+        "a chip: {sides:?} beside {even:?}"
+    );
 }

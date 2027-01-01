@@ -205,7 +205,7 @@ pub struct WidgetFields {
     pub fit: SmolStr,
     /// Whether the text carries inline marks: `[b]`, `[i]`, `[color=#hex]`
     /// or a colour of the theme by its name, `[background=color]`, `[u=color]`,
-    /// `[center]`, `[wave]`, `[img=path width=N]`.
+    /// `[size=24]` or `[size=75%]` of the text's own, `[center]`, `[wave]`, `[img=path width=N]`.
     pub markup: bool,
     /// Weight on the CSS scale, 100 to 900; 400 is regular, 700 bold.
     pub font_weight: f32,
