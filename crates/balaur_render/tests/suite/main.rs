@@ -20,10 +20,13 @@ mod camera;
 #[cfg(feature = "window")]
 mod camera_frame;
 #[cfg(feature = "window")]
+mod display_scale;
+#[cfg(feature = "window")]
 mod drop_shadow;
 #[cfg(feature = "window")]
 mod film;
 mod framing;
+mod gpu_filter;
 mod light;
 mod material;
 mod mesh;

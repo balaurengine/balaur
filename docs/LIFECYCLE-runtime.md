@@ -1975,7 +1975,7 @@ Starts as its first pass draws it. Ends when the node is freed.
 
 The windowed backend's loop owns the frame. It has no variable, and the state is where `run_windowed_async` is. `run_offscreen` runs the same step with neither wait, at `fixed_dt`, and `run_ios` polls the same future and never returns.
 
-Source: `crates/balaur_render/src/kiss3d_backend.rs`, `run_windowed_async`, `run_offscreen` and `Frontend::step`.
+Source: `crates/balaur_render/src/kiss3d_backend.rs`, `run_windowed_async` and `Frontend::step`, and `kiss3d_backend/offscreen.rs`, `run_offscreen`.
 
 ```mermaid
 stateDiagram-v2

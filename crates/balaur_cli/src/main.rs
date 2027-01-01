@@ -56,6 +56,7 @@ mod project_tests;
 #[cfg(all(target_family = "wasm", feature = "editor"))]
 mod project_web;
 mod runtimes;
+mod screen;
 mod update;
 mod version;
 // IndexedDB behind a tab's files. No window needed: `project_web` forgets
@@ -174,19 +175,8 @@ enum Command {
         /// game's own screen, with nothing of the editor over it.
         #[arg(long, value_name = "PATH", requires = "frames")]
         shot: Option<PathBuf>,
-        /// The offscreen framebuffer as `WIDTHxHEIGHT` in physical pixels, in
-        /// place of the project's `[window]` size: a poster or a showcase
-        /// shot framed as the picture wants rather than as the game's screen
-        /// is. Only an `--offscreen` run reads it.
-        #[arg(long, value_name = "WIDTHxHEIGHT")]
-        size: Option<String>,
-        /// Preview the game as a device: `iphone`, `android`, `ipad` or
-        /// `mac`. The window takes its size, unless `--size` says another
-        /// (wider than tall is the device held sideways), what its screen
-        /// covers is the safe area, and its notch, bars or window buttons
-        /// are drawn over the game.
-        #[arg(long, value_name = "NAME")]
-        device: Option<String>,
+        #[command(flatten)]
+        screen: screen::ScreenArgs,
         /// Aim the current 3D camera at everything the scene draws, every
         /// frame: a picture of a model or a material nobody placed a camera for.
         #[arg(long)]
@@ -541,8 +531,7 @@ fn dispatch(command: Command) -> Result<()> {
             watch,
             touch,
             shot,
-            size,
-            device,
+            screen,
             frame,
             trace_digest,
             timings,
@@ -558,8 +547,7 @@ fn dispatch(command: Command) -> Result<()> {
             display: Display::of(headless, offscreen),
             frames,
             shot,
-            size,
-            device,
+            screen,
             frame,
             fixed_tick,
             watch,
@@ -684,10 +672,8 @@ struct RunOpts {
     frames: Option<u64>,
     /// Where to write a picture of the run, taken on the frame before it ends.
     shot: Option<PathBuf>,
-    /// An offscreen run's framebuffer, `WIDTHxHEIGHT`, over the project's window size.
-    size: Option<String>,
-    /// The device the run previews the game as, `--device`.
-    device: Option<String>,
+    /// The screen the run is drawn on: `--size`, `--scale` and `--device`.
+    screen: screen::ScreenArgs,
     frame: bool,
     fixed_tick: bool,
     /// A run with no window follows its files only when asked.
@@ -798,8 +784,7 @@ fn run_project(opts: &RunOpts) -> Result<()> {
         display,
         frames,
         shot,
-        size,
-        device,
+        screen,
         frame,
         fixed_tick,
         watch,
@@ -815,7 +800,7 @@ fn run_project(opts: &RunOpts) -> Result<()> {
     } = opts;
     let (display, frames) = (*display, *frames);
     // Parsed before the engine boots, so a typo fails in a millisecond.
-    let (size, device) = asked_screen(size.as_deref(), device.as_deref())?;
+    let screen = screen.asked(display)?;
     engine_pin::say_if_other(path);
     let mut config = AppConfig::dev(path.to_string_lossy().as_ref());
     config.script_args.clone_from(args);
@@ -842,7 +827,7 @@ fn run_project(opts: &RunOpts) -> Result<()> {
         pretend_touchscreen(&app);
     }
     balaur::timings::boot(keys::PROJECT, || app.load_project())?;
-    preview_device(&app, device, size);
+    screen.preview(&app);
     fix_tick_and_trace(&mut app, *fixed_tick, trace_digest.as_deref())?;
     let title = app
         .manifest()
@@ -880,12 +865,8 @@ fn run_project(opts: &RunOpts) -> Result<()> {
         });
     }
     let ran = if display == Display::Offscreen {
-        // The game's own window size, so a shot is framed as a player sees it:
-        // a portrait phone game rendered 16:9 is a picture of the wrong game.
-        // `--size` is for the shot that is not the game's screen: a poster.
-        let window = balaur_core::project::WindowSettings::of(&app.engine);
-        let (width, height) = size.unwrap_or((window.width, window.height));
-        balaur::run_offscreen(app, &title, width, height)
+        let (width, height) = screen.framebuffer(&app.engine);
+        balaur::run_offscreen_at(app, &title, width, height, screen.scale)
     } else {
         balaur::run(app, &title)
     };
@@ -921,7 +902,7 @@ fn exit_with(code: i32) {
 /// The editor's offscreen framebuffer: 16:9, which is what every screen a
 /// showcase image or clip is watched on happens to be, and what a video site
 /// expects uploaded to it. A *game* renders offscreen at its own
-/// `window/width` and `window/height` instead.
+/// `window/width` and `window/height` instead, drawn at its `--scale`.
 const OFFSCREEN_SIZE: (u32, u32) = (1920, 1080);
 
 /// Answer as a screen a finger reaches, on a machine with no such screen.
@@ -941,46 +922,6 @@ fn pretend_touchscreen(app: &balaur_core::App) {
         .resource::<balaur_core::tags::Tags>()
         .borrow_mut()
         .set_input_class(true);
-}
-
-/// A device the run previews the game as.
-type Previewed = &'static balaur_core::devices::Device;
-
-/// The framebuffer `--size` asks for, and the device `--device` does.
-type AskedScreen = (Option<(u32, u32)>, Option<Previewed>);
-
-/// What `--size` and `--device` ask for: the framebuffer, and the device the
-/// run previews the game as, or what `--device` could have named.
-fn asked_screen(size: Option<&str>, device: Option<&str>) -> Result<AskedScreen> {
-    let size = size.map(|text| offscreen_size(Some(text))).transpose()?;
-    let device = device
-        .map(|name| {
-            balaur_core::devices::Device::named(name).ok_or_else(|| {
-                anyhow::anyhow!(
-                    "--device {name}: not a device; one of {}",
-                    balaur_core::devices::Device::names()
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                )
-            })
-        })
-        .transpose()?;
-    Ok((size, device))
-}
-
-/// Run as `device`, where one was asked for: the window its size, unless
-/// `--size` asked for another, and the facts and the drawing
-/// that follow the preview. After the project loads, whose `[window]` size it
-/// stands in for.
-fn preview_device(app: &balaur_core::App, device: Option<Previewed>, size: Option<(u32, u32)>) {
-    let Some(device) = device else {
-        return;
-    };
-    balaur_core::devices::preview(&app.engine, device);
-    let (width, height) = size.unwrap_or_else(|| (device.size[0] as u32, device.size[1] as u32));
-    for (key, length) in [("window/width", width), ("window/height", height)] {
-        balaur_core::settings::set(&app.engine, key, toml::Value::Integer(length.into()));
-    }
 }
 
 /// `WIDTHxHEIGHT` as the framebuffer to render offscreen into, or the

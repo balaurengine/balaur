@@ -735,12 +735,28 @@ pub fn keep_log(app: &App) {
 /// # Errors
 /// If this build has no renderer (the `window` feature is off), or no GPU
 /// adapter is available.
-#[allow(unused_variables, unused_mut)] // Both are used only by the windowed build.
-pub fn run_offscreen(mut app: App, title: &str, width: u32, height: u32) -> Result<()> {
+pub fn run_offscreen(app: App, title: &str, width: u32, height: u32) -> Result<()> {
+    run_offscreen_at(app, title, width, height, 1.0)
+}
+
+/// [`run_offscreen`] on a display that draws `scale` pixels a design pixel:
+/// 2 or 3 for a picture at a phone's density, laid out as on the phone.
+/// `width` by `height` stay the picture's pixels.
+///
+/// # Errors
+/// As [`run_offscreen`].
+#[allow(unused_variables, unused_mut)] // Used only by the windowed build.
+pub fn run_offscreen_at(
+    mut app: App,
+    title: &str,
+    width: u32,
+    height: u32,
+    scale: f32,
+) -> Result<()> {
     keep_log(&app);
     #[cfg(feature = "window")]
     {
-        let ran = balaur_render::kiss3d_backend::run_offscreen(app, title, width, height);
+        let ran = balaur_render::kiss3d_backend::run_offscreen_at(app, title, width, height, scale);
         balaur_core::logbuf::flush_file();
         return ran;
     }

@@ -870,7 +870,7 @@ stateDiagram-v2
 | State | What is true |
 |---|---|
 | `dispatch` | `mark_start` and log capture ran. `own_pack` finds a pack on the executable and boots it instead, without reading argv. |
-| `boot` | `--size` is parsed, then `standard_app` builds the engine and its plugins. |
+| `boot` | `--size` and `--scale` are parsed, then `standard_app` builds the engine and its plugins. |
 | `debugger_up` | `--debug` binds the adapter. `--debug-wait` blocks until a client configures or 120 s pass. |
 | `before_load` | `--record` opens its recording. `--scene`, the dark mode fact and `--touch` are set, all before any script runs. |
 | `loaded` | `load_project` ran each script's `init`. Then `--fixed-tick`, `--trace-digest` and `--timings` or `--timings-json` are applied. |
@@ -890,11 +890,11 @@ stateDiagram-v2
 | `frame_loop` | window Close event | `ending` | `pump_input` announces `on_quit_requested`, then `request_quit`. |
 | `frame_loop` | `engine.quit`, DAP `terminate` | `ending` | The frame in flight finishes. |
 | `frame_loop` | `render_chains` answers not open | `ending` | The loop breaks. |
-| `boot`, `debugger_up`, `before_load` | a bad `--size`, a bind failure, an attach timeout, a load failure | `failed` | `main` returns the error. |
+| `boot`, `debugger_up`, `before_load` | a bad `--size` or `--scale`, a bind failure, an attach timeout, a load failure | `failed` | `main` returns the error. |
 
 Starts in `dispatch`. Ends in `ending` or `failed`.
 
-Refused or ignored: `--shot` and `--size` do nothing in a headless run.
+Refused or ignored: `--shot` and `--size` do nothing in a headless run, and `--scale` nothing outside an offscreen one.
 
 ### A `balaur replay`
 

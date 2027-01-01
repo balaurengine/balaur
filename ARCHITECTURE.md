@@ -2265,7 +2265,10 @@ fire = ["mouse:left"]
   place; a `viewport`'s `device` makes the viewport that device's screen, as
   large as fits, its roots covered as the device covers them (`widget::cover`),
   the device's shape and its safe area drawn over it. The editor's Interface
-  workspace steps its game screen through them.
+  workspace steps its game screen through them. An offscreen run's `--scale`
+  is the pixels its hidden display draws a design pixel (a headless kiss3d
+  window's `set_display_scale`), so a picture comes at the device's own
+  density, laid out as on the device.
 
 ## Showcase: the manual's pictures are a test
 

@@ -132,7 +132,7 @@ Held by a pause or a `process` mode: a held node's timer, clip, tween, machine, 
 | --- | --- |
 | 0 | A clean end, or `engine.quit` with no code |
 | N | `engine.quit(N)`. Only `balaur run` applies it. |
-| 1 | `engine.quit` with an integer outside 32 bits, or any error returned from `main`: a bad `--size`, a port in use, a project that does not load |
+| 1 | `engine.quit` with an integer outside 32 bits, or any error returned from `main`: a bad `--size` or `--scale`, a port in use, a project that does not load |
 | 2 | A command line clap cannot parse |
 
 ## A frame

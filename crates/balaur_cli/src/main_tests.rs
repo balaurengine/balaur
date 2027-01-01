@@ -1,6 +1,8 @@
 //! The command line's own helpers, tested apart from a run.
 
-use crate::joinable;
+use crate::screen::{Screen, asked_scale, pixels, points};
+use crate::{Display, joinable};
+use balaur_core::devices::Device;
 use std::path::{Path, PathBuf};
 
 // The log buffer is the process's: one test's `clear` would wipe the error
@@ -20,6 +22,54 @@ fn a_canonical_windows_path_is_made_joinable() {
         joinable(Path::new(r"\\?\D:\a\balaur\examples\hello")),
         PathBuf::from(r"D:\a\balaur\examples\hello")
     );
+}
+
+// `--scale` is the hidden display's to take: a window's display has its own.
+#[test]
+fn a_scale_is_an_offscreen_runs_alone() {
+    let asked = |scale, display| asked_scale(scale, display).unwrap();
+    assert!((asked(Some(3.0), Display::Offscreen) - 3.0).abs() < f32::EPSILON);
+    assert!((asked(Some(3.0), Display::Windowed) - 1.0).abs() < f32::EPSILON);
+    assert!((asked(Some(3.0), Display::Headless) - 1.0).abs() < f32::EPSILON);
+    assert!((asked(None, Display::Offscreen) - 1.0).abs() < f32::EPSILON);
+}
+
+#[test]
+fn a_scale_of_nothing_or_past_any_screen_is_refused() {
+    for bad in [0.0, -2.0, 8.5, 1e9, f32::NAN, f32::INFINITY] {
+        assert!(asked_scale(Some(bad), Display::Windowed).is_err(), "{bad}");
+    }
+}
+
+// 1320 by 2868 pixels at three a point is a picture of a screen 440 by 956,
+// and a side that does not divide is cut as the window cuts it.
+#[test]
+fn a_picture_is_of_a_screen_its_pixels_over_the_scale() {
+    assert_eq!(points((1320, 2868), 3.0), (440, 956));
+    assert_eq!(points((1001, 2001), 2.0), (500, 1000));
+    assert_eq!(points((1, 1), 4.0), (1, 1));
+    assert_eq!(pixels((393, 852), 3.0), (1179, 2556));
+}
+
+// `--size` is the picture whatever the window; with none the window is drawn
+// at the scale, and a device previewed is as large as the picture shows it.
+#[test]
+fn a_screen_asked_for_is_the_picture_and_the_window_under_it() {
+    let iphone = Device::named("iphone").unwrap();
+    let poster = Screen {
+        size: Some((1320, 2868)),
+        device: Some(iphone),
+        scale: 3.0,
+    };
+    assert_eq!(poster.window(iphone), (440, 956));
+    assert_eq!(poster.framebuffer_of((393, 852)), (1320, 2868));
+    let dense = Screen {
+        size: None,
+        device: Some(iphone),
+        scale: 3.0,
+    };
+    assert_eq!(dense.window(iphone), (393, 852));
+    assert_eq!(dense.framebuffer_of((393, 852)), (1179, 2556));
 }
 
 #[test]
