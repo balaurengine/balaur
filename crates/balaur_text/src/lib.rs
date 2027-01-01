@@ -297,6 +297,8 @@ pub struct Piece {
 
 pub struct Shaped {
     pub size: Vec2,
+    /// How far under the block's top the letters of its first line stand.
+    pub baseline: f32,
     /// What `[background]` fills, drawn under the glyphs.
     pub behind: Vec<Line>,
     pub quads: Vec<Quad>,
@@ -782,7 +784,9 @@ fn place_once(
     let mut boxes = Vec::new();
     let mut elided = false;
     let mut extent = Vec2::ZERO;
+    let mut baseline = None;
     for run in runs(buffer, options) {
+        baseline.get_or_insert(run.line_y);
         extent.x = extent.x.max(shape::line_width(&run, font.monospace_width));
         extent.y = extent.y.max(run.line_top + run.line_height);
         bars.extend(decorations(&run));
@@ -854,6 +858,7 @@ fn place_once(
     let lines = solid(bars);
     Shaped {
         size: extent,
+        baseline: baseline.unwrap_or(extent.y),
         behind,
         quads,
         lines,

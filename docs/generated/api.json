@@ -27668,7 +27668,7 @@
       },
       "align_items": {
         "default": "stretch",
-        "description": "Where a container puts its children across its own direction, and a `grid` each child in its cell down: `stretch` makes each as wide (or tall) as the container, `baseline` lines up their first lines of text, the others keep each child's own size",
+        "description": "Where a container puts its children across its own direction, and a `grid` each child in its cell down: `stretch` makes each as wide (or tall) as the container, `baseline` stands the first line of each on one line, the letters of a `label` or a `button` whatever their sizes and the bottom edge of a child with no text, the others keep each child's own size",
         "options": [
           "start",
           "center",

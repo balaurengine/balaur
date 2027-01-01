@@ -969,6 +969,7 @@ mod tests {
         };
         let shaped = balaur_text::Shaped {
             size: Vec2::splat(4.0),
+            baseline: 4.0,
             behind: vec![bar(Some(Color32::RED))],
             quads: Vec::new(),
             lines: vec![bar(None)],

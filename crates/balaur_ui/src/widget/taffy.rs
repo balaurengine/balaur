@@ -526,12 +526,21 @@ pub(crate) fn solve(
             space.space,
             |inputs, _node, context, style| {
                 let index = context.copied();
-                compute_leaf_layout(
+                let mut laid = compute_leaf_layout(
                     inputs,
                     style,
                     |_, _| 0.0,
                     |known, _available| leaf(index, known, theme, &mut measure),
-                )
+                );
+                // taffy's leaf has no baseline, and a row that lines its
+                // children up by theirs would take its bottom edge.
+                if inputs.run_mode == taffy::RunMode::PerformLayout
+                    && let Some(index) = index
+                {
+                    let size = egui::vec2(laid.size.width, laid.size.height);
+                    laid.baselines.first = measure.baseline(index, size, theme);
+                }
+                laid
             },
         );
         if let Err(err) = solved {

@@ -18,6 +18,7 @@ mod pictures;
 mod shortcuts;
 mod splash;
 mod widget_anchor;
+mod widget_baseline;
 mod widget_beside;
 mod widget_cells;
 mod widget_code;

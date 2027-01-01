@@ -48,6 +48,23 @@ pub(crate) struct Measure<'a> {
     themes: FxHashMap<usize, (Rc<WidgetTheme>, Rc<WidgetTheme>)>,
 }
 
+/// Text as it was shaped: its box, and how far under its top the letters of
+/// its first line stand.
+#[derive(Clone, Copy, Default)]
+struct Block {
+    size: egui::Vec2,
+    baseline: f32,
+}
+
+/// A button's whole box, and the face in the middle of it: how tall the face
+/// is, its caption, and how far under the face's top the caption starts.
+struct ButtonBox {
+    size: egui::Vec2,
+    face: f32,
+    caption: Block,
+    caption_top: f32,
+}
+
 impl<'a> Measure<'a> {
     pub(crate) fn new(eng: &'a Engine, arena: &'a [Placed], ui: &egui::Ui) -> Self {
         Self::with(eng, arena, Brush::of(ui), ui.spacing().button_padding * 2.0)
@@ -672,7 +689,7 @@ impl<'a> Measure<'a> {
     /// role carries. The same arithmetic the draw does, or a strip of buttons
     /// is handed less room than it paints into.
     fn button(&self, index: usize, widget: &Widget, theme: &Rc<WidgetTheme>) -> egui::Vec2 {
-        self.button_in(index, widget, theme, 0.0)
+        self.button_in(index, widget, theme, 0.0).size
     }
 
     /// The same box at a `width` the layout settled on, padding included,
@@ -684,7 +701,7 @@ impl<'a> Measure<'a> {
         widget: &Widget,
         theme: &Rc<WidgetTheme>,
         width: f32,
-    ) -> egui::Vec2 {
+    ) -> ButtonBox {
         let look = crate::widget::arena::look_of(self.arena, index, theme);
         let (style, font) = (&look.style, look.font.clone());
         let pad = padding_of(widget, style).taken();
@@ -692,7 +709,7 @@ impl<'a> Measure<'a> {
         // where no width settled.
         let inside = (width - pad.x).max(0.0);
         let icon = crate::widget::text::icon_px(widget, style, font.size, inside);
-        let mut text = self.text(index, widget, theme);
+        let mut block = self.block(index, widget, theme);
         let spinner = widget.loading.then(|| egui::Vec2::splat(icon));
         let icons = crate::widget::icons::Icons::of(self.eng, &look);
         let mark =
@@ -735,7 +752,7 @@ impl<'a> Measure<'a> {
         // there, and before the trailing part its own.
         let gap = crate::widget::button::gap_of(widget, style, font.size);
         let tail_gap = crate::widget::button::tail_gap_of(tail.x, tail_mark, gap, font.size);
-        if text.x > 0.0 {
+        if block.size.x > 0.0 {
             let before = [pic.x, mark.x].iter().filter(|w| **w > 0.0).count() as f32;
             // Stacked, the caption has the whole width under the icon.
             let taken = if style.stacked() {
@@ -744,12 +761,13 @@ impl<'a> Measure<'a> {
                 pic.x + mark.x + gap * before + tail_gap + tail.x
             };
             if let Some(room) =
-                crate::widget::text::caption_room((widget, style), text.x, inside, taken)
+                crate::widget::text::caption_room((widget, style), block.size.x, inside, taken)
             {
                 let caption = crate::widget::text::shown_caption(self.eng, widget, style, theme);
-                text = self.caption_in(index, &caption, widget, theme, room);
+                block = self.caption_in(index, &caption, widget, theme, room);
             }
         }
+        let text = block.size;
         let parts = [pic.x, mark.x, text.x].iter().filter(|w| **w > 0.0).count();
         let between = gap * parts.saturating_sub(1) as f32;
         let lead = if parts == 0 { 0.0 } else { tail_gap };
@@ -763,15 +781,27 @@ impl<'a> Measure<'a> {
                 pic.y.max(mark.y).max(text.y).max(tail.y),
             )
         };
+        let caption_top = if style.stacked() {
+            let over = [pic, mark].into_iter().filter(|part| part.x > 0.0);
+            over.map(|part| part.y + gap).sum()
+        } else {
+            (face.y - text.y) / 2.0
+        };
+        let boxed = |size| ButtonBox {
+            size,
+            face: face.y,
+            caption: block,
+            caption_top,
+        };
         let sized = (face + pad).max(floor);
         // One glyph and nothing else is square, as a toolbar's buttons are:
         // the side padding is a caption's air, so the box is as wide as it is
         // tall, unless the role states a width or the glyph is wider still.
         let one_glyph = mark.x > 0.0 && text.x <= 0.0 && pic.x <= 0.0 && tail.x <= 0.0;
         if one_glyph && style.width.is_none() {
-            return egui::Vec2::splat(sized.y.max(mark.x));
+            return boxed(egui::Vec2::splat(sized.y.max(mark.x)));
         }
-        sized
+        boxed(sized)
     }
 
     /// A button's picture at its icon's size (`icon_size` or its share,
@@ -923,13 +953,58 @@ impl<'a> Measure<'a> {
         total
     }
 
+    /// How far under the top of its box, `size` large, the letters of the
+    /// first line of the widget at `index` stand, where its draw puts them:
+    /// `None` for one that draws no text of its own.
+    pub(crate) fn baseline(
+        &mut self,
+        index: usize,
+        size: egui::Vec2,
+        theme: &Rc<WidgetTheme>,
+    ) -> Option<f32> {
+        let placed = &self.arena[index];
+        let widget = &placed.widget;
+        let in_button = match widget.kind.as_str() {
+            w::LABEL => false,
+            w::BUTTON => true,
+            w::MENU if !placed.children.is_empty() => true,
+            _ => return None,
+        };
+        if !placed.visible {
+            return None;
+        }
+        let theme = self.theme_at(index, theme);
+        let pad = self.pad(index, &theme);
+        if in_button {
+            let boxed = self.button_in(index, widget, &theme, size.x);
+            let middle = pad.top + (size.y - pad.taken().y) / 2.0;
+            let top = middle - boxed.face / 2.0 + boxed.caption_top;
+            return (boxed.caption.size.x > 0.0).then_some(top + boxed.caption.baseline);
+        }
+        let look = crate::widget::arena::look_of(self.arena, index, &theme);
+        let caption = crate::widget::text::shown_caption(self.eng, widget, &look.style, &theme);
+        let room = (size.x - pad.taken().x).max(1.0) + crate::widget::text::SLACK;
+        let room = widget.wrap.then_some(room);
+        (!caption.is_empty()).then(|| {
+            pad.top
+                + self
+                    .galley_in(index, &caption, widget, &theme, room)
+                    .baseline
+        })
+    }
+
     fn text(&self, index: usize, widget: &Widget, theme: &Rc<WidgetTheme>) -> egui::Vec2 {
+        self.block(index, widget, theme).size
+    }
+
+    /// The widget's caption on one line; nothing for one with none.
+    fn block(&self, index: usize, widget: &Widget, theme: &Rc<WidgetTheme>) -> Block {
         let look = crate::widget::arena::look_of(self.arena, index, theme);
         let caption = crate::widget::text::shown_caption(self.eng, widget, &look.style, theme);
         if caption.is_empty() {
-            return egui::Vec2::ZERO;
+            return Block::default();
         }
-        self.galley(index, &caption, widget, theme)
+        self.galley_in(index, &caption, widget, theme, None)
     }
 
     /// One line of text, unwrapped: what the widget needs to show it whole.
@@ -944,7 +1019,7 @@ impl<'a> Measure<'a> {
         widget: &Widget,
         theme: &Rc<WidgetTheme>,
     ) -> egui::Vec2 {
-        self.galley_in(index, text, widget, theme, None)
+        self.galley_in(index, text, widget, theme, None).size
     }
 
     /// The same line inside a box: `None` is no box, which is what everything
@@ -956,7 +1031,7 @@ impl<'a> Measure<'a> {
         widget: &Widget,
         theme: &Rc<WidgetTheme>,
         width: Option<f32>,
-    ) -> egui::Vec2 {
+    ) -> Block {
         let look = crate::widget::arena::look_of(self.arena, index, theme);
         let (style, font) = (&look.style, look.font.clone());
         if let Some(state) = balaur_text::state(self.eng) {
@@ -967,12 +1042,13 @@ impl<'a> Measure<'a> {
                 &font,
                 style,
             );
-            return state
-                .borrow_mut()
-                .shape_for_egui(self.painter.ctx(), &request)
-                .size;
+            return block_of(
+                &state
+                    .borrow_mut()
+                    .shape_for_egui(self.painter.ctx(), &request),
+            );
         }
-        match width {
+        let size = match width {
             Some(width) => self
                 .painter
                 .wrapped(text.to_owned(), font, egui::Color32::WHITE, width)
@@ -981,6 +1057,10 @@ impl<'a> Measure<'a> {
                 .painter
                 .line_of(text.to_owned(), font, egui::Color32::WHITE)
                 .size(),
+        };
+        Block {
+            size,
+            baseline: size.y,
         }
     }
 
@@ -992,7 +1072,7 @@ impl<'a> Measure<'a> {
         widget: &Widget,
         theme: &Rc<WidgetTheme>,
         room: f32,
-    ) -> egui::Vec2 {
+    ) -> Block {
         let look = crate::widget::arena::look_of(self.arena, index, theme);
         let Some(state) = balaur_text::state(self.eng) else {
             return self.galley_in(index, text, widget, theme, Some(room));
@@ -1004,10 +1084,11 @@ impl<'a> Measure<'a> {
             &look.font,
             &look.style,
         );
-        state
-            .borrow_mut()
-            .shape_for_egui(self.painter.ctx(), &request)
-            .size
+        block_of(
+            &state
+                .borrow_mut()
+                .shape_for_egui(self.painter.ctx(), &request),
+        )
     }
 
     /// What a wrapping block's content needs in a box of `width`, padding
@@ -1062,7 +1143,7 @@ impl<'a> Measure<'a> {
         let inset = self.inset(index, &at);
         let size = if kind == w::BUTTON {
             let boxed = self.button_in(index, widget, &at, width);
-            vec2(width, boxed.y) - inset
+            vec2(width, boxed.size.y) - inset
         } else {
             let look = crate::widget::arena::look_of(arena, index, &at);
             let caption = crate::widget::text::shown_caption(self.eng, widget, &look.style, &at);
@@ -1078,9 +1159,17 @@ impl<'a> Measure<'a> {
                 &at,
                 Some((width - inset.x).max(1.0) + crate::widget::text::SLACK),
             )
+            .size
         };
         let size = size.max(egui::Vec2::ZERO);
         self.wraps.insert(key, size);
         Some(size)
+    }
+}
+
+fn block_of(shaped: &balaur_text::Shaped) -> Block {
+    Block {
+        size: shaped.size,
+        baseline: shaped.baseline,
     }
 }

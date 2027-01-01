@@ -21,7 +21,7 @@ pub(crate) struct WidgetLayout {
     /// Space between a container's children, across and down, in design pixels: a row puts the first between its children and the second between the lines it wraps onto, a column the second between its children, and a grid the first between its columns and the second between its rows. Below zero on an axis takes the theme's own, which is 8 where it says nothing, and a stated zero puts them edge to edge
     #[property(default = [-1.0, -1.0])]
     pub(crate) gap: [f32; 2],
-    /// Where a container puts its children across its own direction, and a `grid` each child in its cell down: `stretch` makes each as wide (or tall) as the container, `baseline` lines up their first lines of text, the others keep each child's own size
+    /// Where a container puts its children across its own direction, and a `grid` each child in its cell down: `stretch` makes each as wide (or tall) as the container, `baseline` stands the first line of each on one line, the letters of a `label` or a `button` whatever their sizes and the bottom edge of a child with no text, the others keep each child's own size
     #[property(default = ItemAlign::new(w::STRETCH))]
     pub(crate) align_items: ItemAlign,
     /// How a container spreads its children along its own direction once they have their sizes, and a `grid` its columns: `stretch` grows a grid's `auto` columns into the room, and in a row or a column is `start`

@@ -34,6 +34,8 @@ pub struct BitmapFont {
     pub size: f32,
     /// Distance between baselines, in page pixels.
     pub line_height: f32,
+    /// From a line's top down to its baseline, in page pixels.
+    pub base: f32,
     pub(crate) glyphs: HashMap<char, Glyph>,
     pub(crate) kerning: HashMap<(char, char), f32>,
 }
@@ -77,6 +79,7 @@ pub fn parse(source: &str) -> anyhow::Result<BitmapFont> {
             }
             words::COMMON => {
                 font.line_height = number(line, "lineHeight").unwrap_or(font.size);
+                font.base = number(line, "base").unwrap_or(0.0);
             }
             // Only the first page: a font spread over several is a font whose
             // glyphs cannot share one atlas region, and none of ours are.
@@ -132,6 +135,9 @@ pub fn parse(source: &str) -> anyhow::Result<BitmapFont> {
     }
     if font.line_height <= 0.0 {
         font.line_height = font.size;
+    }
+    if font.base <= 0.0 {
+        font.base = font.line_height;
     }
     Ok(font)
 }
@@ -215,6 +221,7 @@ impl BitmapFont {
         widest = widest.max(pen);
         super::Shaped {
             size: vec2(widest, top + self.line_height * scale),
+            baseline: self.base * scale,
             quads,
             behind: Vec::new(),
             lines: Vec::new(),
@@ -284,5 +291,6 @@ mod tests {
         let small = font.layout("A", 16.0, region, page);
         let large = font.layout("A", 32.0, region, page);
         assert!((large.size.x - small.size.x * 2.0).abs() < 0.01);
+        assert!((large.baseline - 28.0).abs() < 0.01, "its `base`, twice");
     }
 }
