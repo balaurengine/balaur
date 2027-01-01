@@ -412,7 +412,8 @@ fn number_arg(args: &str, name: &str) -> Option<f32> {
 
 /// `#rgb`, `#rrggbb` or `#rrggbbaa`.
 fn color_of(text: &str) -> Option<Color32> {
-    let hex = text.strip_prefix('#')?;
+    // Cut by bytes below, so every character has to be one.
+    let hex = text.strip_prefix('#').filter(|hex| hex.is_ascii())?;
     let channel = |i: usize| u8::from_str_radix(&hex[i..i + 2], 16).ok();
     match hex.len() {
         3 => {
@@ -568,5 +569,15 @@ mod tests {
             Some(Color32::from_rgba_unmultiplied(16, 32, 48, 64))
         );
         assert_eq!(color_of("red"), None);
+    }
+
+    #[test]
+    fn a_colour_with_a_wide_letter_in_it_is_no_colour() {
+        for hex in ["#\u{e9}1", "#a\u{e9}123", "#a\u{e9}12345"] {
+            for mark in ["color", "background", "u"] {
+                let text = format!("[{mark}={hex}]x");
+                assert_eq!(texts(&parse(&text)), [text.as_str()]);
+            }
+        }
     }
 }

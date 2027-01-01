@@ -972,7 +972,7 @@ fn a_font_at_the_regular_weight_draws_in_its_own_face() {
 }
 
 // The shaper takes no face of another weight, so a weight between two of a
-// family's faces, or past them all, drew in the regular.
+// family's faces, or past them all, is asked for as one the family has.
 #[test]
 fn a_weight_no_face_has_draws_in_the_nearest_heavier() {
     let width = |text: &str, weight: u16| {
