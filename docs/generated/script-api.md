@@ -51,7 +51,7 @@ Valve's Steamworks interfaces, 32 `steam_*` modules and 815 functions beside `st
 | [`physics2d`](#physics2d) | 13 | 106 |
 | [`physics3d`](#physics3d) | 13 | 113 |
 | [`picture`](#picture) | 1 | 0 |
-| [`platform`](#platform) | 24 | 46 |
+| [`platform`](#platform) | 25 | 48 |
 | [`project`](#project) | 15 | 0 |
 | [`quat`](#quat) | 8 | 0 |
 | [`random`](#random) | 8 | 0 |
@@ -1059,7 +1059,7 @@ Every function here is the editor's, called only from a script of the editor, or
 
 ## `platform`
 
-Store services every platform shares: sign-in, achievements, leaderboards, cloud saves, purchases, a sign-in page in the OS's own sheet, local notifications and push. A call answers `task::wait` later with a map whose `kind` is `signed_in`, `signed_out`, `done`, `scores`, `read`, `identity`, `web_sign_in`, `notifications`, `scheduled`, `push_registered`, `push_failed`, `products`, `purchased`, `pending`, `entitlements`, `restored`, `finished`, `cancelled`, `error` or `unsupported`, each an `EVENT_*` constant. What arrives unasked is the `platform_event` event, `events::listen(node, "platform_event")`: a sign-in or sign-out, a notification or a push tapped (`notification_opened`), one shown in front (`notification_received`) or a push that reached the game in front (`push_received`), a push token the OS replaced (`push_token_changed`), and a purchase that landed with nobody asking (`transaction`). `is_available` says whether a service works here. A test answers calls from the file `BALAUR_STAND_INS` names.
+Store services every platform shares: sign-in, achievements, leaderboards, cloud saves, purchases, a sign-in page in the OS's own sheet, local notifications and push. A call answers `task::wait` later with a map whose `kind` is `signed_in`, `signed_out`, `done`, `scores`, `read`, `identity`, `web_sign_in`, `notifications`, `scheduled`, `push_registered`, `push_failed`, `products`, `purchased`, `pending`, `entitlements`, `unfinished_purchases`, `restored`, `finished`, `cancelled`, `error` or `unsupported`, each an `EVENT_*` constant. What arrives unasked is the `platform_event` event, `events::listen(node, "platform_event")`: a sign-in or sign-out, a notification or a push tapped (`notification_opened`), one shown in front (`notification_received`) or a push that reached the game in front (`push_received`), a push token the OS replaced (`push_token_changed`), and a purchase that landed with nobody asking (`transaction`). `is_available` says whether a service works here. A test answers calls from the file `BALAUR_STAND_INS` names.
 
 | Function | Signature | Effect |
 | --- | --- | --- |
@@ -1084,11 +1084,12 @@ Store services every platform shares: sign-in, achievements, leaderboards, cloud
 | `set_presence` | `(str) -> int` | external |
 | `sign_in` | `() -> int` | external |
 | `submit_score` | `(str, int) -> int` | external |
+| `unfinished_purchases` | `() -> int` | external |
 | `unlock` | `(str) -> int` | external |
 | `web_sign_in` | `(str, platform::WebSignInOptions?) -> int` | external |
 | `web_sign_in_state` | `() -> str` | reads |
 
-**Constants** (46):
+**Constants** (48):
 
 | Name | Value |
 | --- | --- |
@@ -1115,9 +1116,9 @@ Store services every platform shares: sign-in, achievements, leaderboards, cloud
 | `EVENT_SIGNED_IN` | `"signed_in"` |
 | `EVENT_SIGNED_OUT` | `"signed_out"` |
 | `EVENT_TRANSACTION` | `"transaction"` |
-| `EVENT_UNSUPPORTED` | `"unsupported"` |
+| `EVENT_UNFINISHED_PURCHASES` | `"unfinished_purchases"` |
 
-…and 22 more.
+…and 24 more.
 
 ## `project`
 

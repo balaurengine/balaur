@@ -44,6 +44,9 @@ impl PlatformBackend for Shimmed {
             }
             Call::RestorePurchases => json!({ "kind": "restored" }),
             Call::Entitlements => json!({ "kind": "entitlements", "items": [] }),
+            Call::UnfinishedPurchases => json!({ "kind": "unfinished_purchases", "items": [
+                { "id": "tok-9", "product": "gift", "token": "tok-9" }
+            ] }),
             Call::Identity => json!({ "kind": "identity", "code": "4/one-time" }),
             other => json!({ "kind": "done", "call": other.name() }),
         };
@@ -103,6 +106,7 @@ fn every_purchase_call() -> Vec<Call> {
         },
         Call::RestorePurchases,
         Call::Entitlements,
+        Call::UnfinishedPurchases,
     ]
 }
 
@@ -118,7 +122,8 @@ fn every_purchase_call_answers_unsupported_with_no_store() {
             "purchase",
             "finish_purchase",
             "restore_purchases",
-            "entitlements"
+            "entitlements",
+            "unfinished_purchases"
         ]
     );
     for (n, call) in calls.into_iter().enumerate() {
@@ -126,7 +131,7 @@ fn every_purchase_call_answers_unsupported_with_no_store() {
     }
     app.tick(1.0 / 60.0);
     let answered = events(&app);
-    assert_eq!(answered.len(), 5);
+    assert_eq!(answered.len(), 6);
     for (event, name) in answered.iter().zip(names) {
         assert_eq!(field(event, "kind"), Some(text("unsupported")));
         assert_eq!(field(event, "call"), Some(text(name)));
@@ -272,6 +277,7 @@ fn recorded_shim_answers_replay_with_no_store_behind_them() {
             "finished",
             "restored",
             "entitlements",
+            "unfinished_purchases",
             "signed_in",
             "identity"
         ]

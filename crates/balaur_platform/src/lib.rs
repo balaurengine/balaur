@@ -168,6 +168,8 @@ pub enum Call {
     RestorePurchases,
     /// What this player owns now.
     Entitlements,
+    /// What this player bought and nobody finished: a purchase cut short.
+    UnfinishedPurchases,
 }
 
 impl Call {
@@ -190,6 +192,7 @@ impl Call {
             Self::FinishPurchase { .. } => purchases::FINISH_PURCHASE,
             Self::RestorePurchases => purchases::RESTORE_PURCHASES,
             Self::Entitlements => kind::ENTITLEMENTS,
+            Self::UnfinishedPurchases => kind::UNFINISHED_PURCHASES,
         }
     }
 
@@ -941,6 +944,7 @@ pub mod kind {
     pub const PURCHASED: &str = "purchased";
     pub const PENDING: &str = "pending";
     pub const ENTITLEMENTS: &str = "entitlements";
+    pub const UNFINISHED_PURCHASES: &str = "unfinished_purchases";
     pub const RESTORED: &str = "restored";
     pub const FINISHED: &str = "finished";
     pub const TRANSACTION: &str = "transaction";
@@ -968,6 +972,7 @@ pub mod kind {
         PURCHASED,
         PENDING,
         ENTITLEMENTS,
+        UNFINISHED_PURCHASES,
         RESTORED,
         FINISHED,
         TRANSACTION,

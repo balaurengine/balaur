@@ -69,6 +69,7 @@ pub(crate) mod words {
         pub(crate) const APPLE_SIGN_IN: &str = "apple_sign_in";
         pub(crate) const GOOGLE_SIGN_IN: &str = "google_sign_in";
         pub(crate) const PUSH: &str = "push";
+        pub(crate) const STORE: &str = "store";
         pub(crate) const PURCHASES: &str = "purchases";
         pub(crate) const HAPTICS: &str = "haptics";
         pub(crate) const SHARE: &str = "share";

@@ -242,9 +242,11 @@ fn play_backend(eng: &Engine) -> Result<()> {
     provide(eng, Service::PlayGames, |_| {
         capability_available(play::GAMES)
     })?;
-    provide(eng, Service::Purchases, |_| {
-        capability_available(play::BILLING)
-    })
+    // Play bills whoever the Play Store is there for, so the two are one.
+    for service in [Service::Store, Service::Purchases] {
+        provide(eng, service, |_| capability_available(play::BILLING))?;
+    }
+    Ok(())
 }
 
 #[cfg(not(target_os = "android"))]

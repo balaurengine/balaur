@@ -37,7 +37,6 @@ pub(crate) fn watch() {
             // SAFETY: the monitor hands its handler a path alive for the call.
             let online = unsafe { nw_path_get_status(path) } == SATISFIED;
             crate::queue::push_device(balaur_platform::network::arrival(online));
-            balaur_core::wake::wake();
         });
         // SAFETY: the monitor copies the handler and keeps it; the global
         // queue is the system's own; the monitor is never released, as it

@@ -116,6 +116,19 @@ public func balaurStoreKitEntitlements(_ request: UInt64) {
     }
 }
 
+/// What was bought and never finished, a consumable too, which
+/// `currentEntitlements` leaves out.
+@_cdecl("balaur_storekit_unfinished")
+public func balaurStoreKitUnfinished(_ request: UInt64) {
+    Task {
+        var items: [[String: Any]] = []
+        for await transaction in Transaction.unfinished {
+            items.append(describe(transaction))
+        }
+        send(request, ["kind": "unfinished_purchases", "items": items])
+    }
+}
+
 @_cdecl("balaur_storekit_restore")
 public func balaurStoreKitRestore(_ request: UInt64) {
     Task {

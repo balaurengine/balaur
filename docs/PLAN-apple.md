@@ -26,7 +26,8 @@ step 1 of `PLAN-google.md` and of `PLAN-steam.md`.
    `secrets.*` are compiled for iOS and macOS and tested through a canned OS
    only. `platform.is_available` answers Game
    Center, Sign in with Apple, notifications and push from the bundle id,
-   iCloud from `ubiquityIdentityToken`, purchases from `canMakePayments`.
+   iCloud from `ubiquityIdentityToken`, the store from a Mac build's sandbox,
+   purchases from `canMakePayments` besides.
    Done: a notification scheduled, tapped and heard, a file shared and a
    haptic felt on an iPhone.
 
@@ -91,8 +92,8 @@ step 1 of `PLAN-google.md` and of `PLAN-steam.md`.
 ## Open questions
 
 - Buying is portable: `platform.products`, `purchase`,
-  `finish_purchase`, `restore_purchases` and `entitlements` over StoreKit and
-  Play Billing, with Steam answering `unsupported`. A transaction's `token`
+  `finish_purchase`, `restore_purchases`, `entitlements` and
+  `unfinished_purchases` over StoreKit and Play Billing, with Steam answering `unsupported`. A transaction's `token`
   is StoreKit's JWS. Left open: whether `finish_purchase` should refuse a
   transaction StoreKit could not verify, rather than leave that to the server.
   Today it finishes only a verified one, and an unverified one fails as

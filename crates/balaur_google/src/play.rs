@@ -55,7 +55,9 @@ pub fn route(call: &Call, server_client_id: &str) -> Option<(&'static str, serde
             transaction,
             consume,
         } => billing(json!({ "transaction": transaction, "consume": consume })),
-        Call::RestorePurchases | Call::Entitlements => billing(json!({})),
+        Call::RestorePurchases | Call::Entitlements | Call::UnfinishedPurchases => {
+            billing(json!({}))
+        }
         Call::SetPresence { .. } | Call::WebSignIn { .. } => None,
     }
 }

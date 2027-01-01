@@ -1654,12 +1654,19 @@ things are shared.
   platform's own native `answer`; a class the export left out answers
   `unsupported` naming the capability to add.
 - **One purchase API over every store.** `platform.products`, `purchase`,
-  `finish_purchase`, `restore_purchases` and `entitlements` answer in one
+  `finish_purchase`, `restore_purchases`, `entitlements` and
+  `unfinished_purchases` answer in one
   shape, `platform::Product` and `platform::Transaction`, which each store's
   shim writes (StoreKit's Swift, Play's Java), so the Rust between them passes
   a map through. A transaction's `token` is what a server verifies (the App
   Store's JWS, Play's purchase token); `finish_purchase` waits for the game
-  to say so, since a store keeps an unfinished one coming back. A purchase
+  to say so, since a store keeps an unfinished one coming back.
+  `unfinished_purchases` lists those, so a game settles a purchase it quit in
+  the middle of once the player is signed in: StoreKit's own listener is up
+  from the first frame, before any player is. Whether the build sells through
+  a store is `SERVICE_STORE`, and whether this device may buy now is
+  `SERVICE_PURCHASES`, which Screen Time or a managed device turns off while
+  what was bought still restores. A purchase
   opens the store's sheet, so it is a write and waits for its tick to
   settle. Steam answers `unsupported`: its microtransactions are a Web API a
   server calls.

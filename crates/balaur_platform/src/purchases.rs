@@ -1,6 +1,6 @@
 //! The store's purchases, one set of verbs over StoreKit and Play Billing:
-//! `products`, `purchase`, `finish_purchase`, `restore_purchases` and
-//! `entitlements`.
+//! `products`, `purchase`, `finish_purchase`, `restore_purchases`,
+//! `entitlements` and `unfinished_purchases`.
 //!
 //! A store answers in its own words, mapped once into these shapes by its
 //! shim (StoreKit's Swift, Play's Java), so a field a store adds reaches a
@@ -24,6 +24,12 @@ pub(crate) const RESTORE_PURCHASES: &str = "restore_purchases";
 const CONSUME: &str = "consume";
 
 pub(crate) fn install(m: &mut Module<Engine>) {
+    describe(m);
+    install_calls(m);
+}
+
+/// What a script's editor and the manual say of the calls and their shapes.
+fn describe(m: &mut Module<Engine>) {
     m.records(&[
         (
             "Product",
@@ -33,7 +39,7 @@ pub(crate) fn install(m: &mut Module<Engine>) {
         (
             "Transaction",
             "{ id: string, product: string, purchased_at: float, quantity: int, revoked: bool, token: string, verified: bool }",
-            "A purchase the store holds: a `purchased` answer and a `transaction` arrival carry its fields, and an `entitlements` answer's `items` are each one. `id` is what `finish_purchase` takes. `token` is what a server verifies: the App Store's signed JWS, Play's purchase token. `verified` says the device checked the store's signature, which StoreKit does and Play leaves to a server. `purchased_at` is seconds since 1970.",
+            "A purchase the store holds: a `purchased` answer and a `transaction` arrival carry its fields, and the `items` of an `entitlements` or an `unfinished_purchases` answer are each one. `id` is what `finish_purchase` takes. `token` is what a server verifies: the App Store's signed JWS, Play's purchase token. `verified` says the device checked the store's signature, which StoreKit does and Play leaves to a server. `purchased_at` is seconds since 1970.",
         ),
         (
             "FinishPurchaseOptions",
@@ -70,9 +76,18 @@ pub(crate) fn install(m: &mut Module<Engine>) {
             kind::ENTITLEMENTS,
             &[],
             "() -> int",
-            "What this player owns now: return the id whose `entitlements` answer holds them as `items`, each a `Transaction`.",
+            "What this player owns now: return the id whose `entitlements` answer holds them as `items`, each a `Transaction`. A consumable is never among the App Store's.",
+        ),
+        (
+            kind::UNFINISHED_PURCHASES,
+            &[],
+            "() -> int",
+            "What this player bought and `finish_purchase` was never told of, a consumable too: return the id whose `unfinished_purchases` answer holds them as `items`, each a `Transaction`. Read it once the player is signed in to the server that checks a `token`, for a purchase the game quit in the middle of. Play lists one until it is acknowledged.",
         ),
     ]);
+}
+
+fn install_calls(m: &mut Module<Engine>) {
     m.function(kind::PRODUCTS, |eng: &Engine, ids: Value| {
         let Value::List(ids) = ids else {
             return Err(anyhow!("the product ids should be a list, got {ids:?}"));
@@ -119,6 +134,10 @@ pub(crate) fn install(m: &mut Module<Engine>) {
     .effect(Effect::External);
     m.function(kind::ENTITLEMENTS, |eng: &Engine, ()| {
         Ok(start_call(eng, Call::Entitlements))
+    })
+    .effect(Effect::External);
+    m.function(kind::UNFINISHED_PURCHASES, |eng: &Engine, ()| {
+        Ok(start_call(eng, Call::UnfinishedPurchases))
     })
     .effect(Effect::External);
 }

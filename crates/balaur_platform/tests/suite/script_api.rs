@@ -106,14 +106,15 @@ impl Scenario {
         let finished = await task::wait(platform::finish_purchase("t1", finish));
         let restored = await task::wait(platform::restore_purchases());
         let owned = await task::wait(platform::entitlements());
-        let said: [any] = [products, bought, finished, restored, owned];
+        let unfinished = await task::wait(platform::unfinished_purchases());
+        let said: [any] = [products, bought, finished, restored, owned, unfinished];
         for answer in said {
             log::info("platform-buy {answer["call"].text()} {answer["kind"].text()}");
         }
         let rows: any = [{ "id": "t1", "product": "gold", "purchased_at": 1.0, "quantity": 1, "revoked": false, "token": "jws", "verified": true }];
         let items: [platform::Transaction] = rows;
         log::info("platform-owned {items[0].product} {items[0].token}");
-        log::info("platform-purchases {platform::is_available(platform::SERVICE_PURCHASES)}");
+        log::info("platform-purchases {platform::is_available(platform::SERVICE_PURCHASES)} {platform::is_available(platform::SERVICE_STORE)}");
     }
 }
 "#,
@@ -123,8 +124,9 @@ impl Scenario {
             "platform-buy finish_purchase unsupported",
             "platform-buy restore_purchases unsupported",
             "platform-buy entitlements unsupported",
+            "platform-buy unfinished_purchases unsupported",
             "platform-owned gold jws",
-            "platform-purchases false",
+            "platform-purchases false false",
         ],
     );
 }

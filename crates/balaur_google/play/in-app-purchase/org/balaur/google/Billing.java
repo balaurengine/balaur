@@ -26,8 +26,8 @@ import org.json.JSONObject;
 
 /**
  * Play Billing behind {@code platform.products}, {@code purchase},
- * {@code finish_purchase}, {@code restore_purchases} and
- * {@code entitlements}, in the shapes StoreKit's shim answers with.
+ * {@code finish_purchase}, {@code restore_purchases}, {@code entitlements}
+ * and {@code unfinished_purchases}, in the shapes StoreKit's shim answers with.
  *
  * {@code balaur_google} calls {@link #start} from the game's thread with a
  * call's name and its arguments as JSON. Everything runs on the UI thread,
@@ -92,10 +92,13 @@ public final class Billing {
                 purchase(game, request, args.getString(PRODUCT));
                 break;
             case "entitlements":
-                owned(request, "entitlements");
+                owned(request, "entitlements", false);
+                break;
+            case "unfinished_purchases":
+                owned(request, "unfinished_purchases", true);
                 break;
             case "restore_purchases":
-                owned(request, "restored");
+                owned(request, "restored", false);
                 break;
             case "finish_purchase":
                 finish(request, args.getString("transaction"), args.getBoolean("consume"));
@@ -308,17 +311,20 @@ public final class Billing {
         }
     }
 
-    /** The purchases Play holds for this player, both types. */
-    private static void owned(long request, String kind) {
+    /**
+     * The purchases Play holds for this player, both types; with
+     * {@code unfinished}, only those nobody acknowledged.
+     */
+    private static void owned(long request, String kind, boolean unfinished) {
         final JSONArray items = new JSONArray();
         client.queryPurchasesAsync(
                 QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.INAPP).build(),
                 (once, inapp) -> {
-                    collect(inapp, items);
+                    collect(inapp, unfinished, items);
                     client.queryPurchasesAsync(
                             QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.SUBS).build(),
                             (again, subs) -> {
-                                collect(subs, items);
+                                collect(subs, unfinished, items);
                                 if (once.getResponseCode() != BillingClient.BillingResponseCode.OK) {
                                     answer(request, failed("Play Billing: " + once.getDebugMessage()).toString());
                                     return;
@@ -336,9 +342,10 @@ public final class Billing {
                 });
     }
 
-    private static void collect(List<Purchase> purchases, JSONArray into) {
+    private static void collect(List<Purchase> purchases, boolean unfinished, JSONArray into) {
         for (Purchase purchase : purchases) {
-            if (purchase.getPurchaseState() == Purchase.PurchaseState.PURCHASED) {
+            if (purchase.getPurchaseState() == Purchase.PurchaseState.PURCHASED
+                    && !(unfinished && purchase.isAcknowledged())) {
                 into.put(transaction(purchase, null));
             }
         }

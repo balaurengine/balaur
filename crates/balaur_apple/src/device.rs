@@ -129,11 +129,9 @@ pub(crate) fn provide(eng: &balaur_core::Engine) -> anyhow::Result<()> {
         crate::gamekit::bundled() && is_store(eng) && signed_in_to_icloud()
     })?;
     provide(eng, Service::WebSignIn, is_store)?;
-    // A Mac sells only through the Mac App Store's build, the sandboxed one.
+    provide(eng, Service::Store, |_| crate::storekit::sells())?;
     provide(eng, Service::Purchases, |_| {
-        crate::gamekit::bundled()
-            && crate::entitlement::granted(crate::entitlement::APP_SANDBOX)
-            && can_pay()
+        crate::storekit::sells() && can_pay()
     })?;
     provide(eng, Service::Haptics, |_| has_motor())?;
     provide(eng, Service::Share, |_| {
@@ -167,7 +165,8 @@ fn signed_in_to_icloud() -> bool {
     }
 }
 
-/// Whether this account may buy: parental controls can say no.
+/// Whether this account may buy: Screen Time and a managed device can say no,
+/// and what it already bought still restores.
 fn can_pay() -> bool {
     AnyClass::get(c"SKPaymentQueue").is_some_and(|class| unsafe {
         let allowed: Bool = objc2::msg_send![class, canMakePayments];

@@ -159,6 +159,7 @@ precedent for the next.
 | `scale`, four times | `node.transform.scale`, `ui.scale()`, a viewport's `scale_factor` and a 2D camera's `zoom` are four scopes, not one (N1) |
 | `node.add_child` and `scene.instantiate` | Not synonyms: one empty node against a whole scene file |
 | `platform.purchase`, not `apple.purchase` or `google.purchase` | Two stores sell the same things, so the verbs are the portable module's (B: one way to buy). A transaction's proof is `token` on every store, never StoreKit's `jws` |
+| `SERVICE_STORE` beside `SERVICE_PURCHASES` | Two questions: a store sells in this build, and a purchase can be made now. A device that forbids buying is still the store's build |
 | `[android] capabilities` spelled as `[apple]`'s | Kebab-case, and the same word where the thing is the same: `in-app-purchase` on both; `play-games` beside `game-center` |
 | `platform.register_for_push`, not `apple.register_for_push` | APNs and FCM hand out the same thing, a token a server sends to, so the verb is portable beside `platform.notify`. Its answer spells `token`, `provider` and `platform` as Gamend's `push_tokens` does, and a replaced token is `push_token_changed`, past tense as `visibility_changed` |
 | `[android] notification_icon`, not `[application] icon_notification` | The `icon_*` keys are forms of the app icon every platform shows; a status-bar silhouette is Android's alone, and Firebase's `default_notification_icon` names it the same way round |

@@ -1719,6 +1719,7 @@
       "platform::EVENT_SIGNED_IN": "signed_in",
       "platform::EVENT_SIGNED_OUT": "signed_out",
       "platform::EVENT_TRANSACTION": "transaction",
+      "platform::EVENT_UNFINISHED_PURCHASES": "unfinished_purchases",
       "platform::EVENT_UNSUPPORTED": "unsupported",
       "platform::EVENT_URL_OPENED": "url_opened",
       "platform::EVENT_WEB_SIGN_IN": "web_sign_in",
@@ -1741,6 +1742,7 @@
       "platform::SERVICE_REVIEW": "review",
       "platform::SERVICE_SHARE": "share",
       "platform::SERVICE_STEAM": "steam",
+      "platform::SERVICE_STORE": "store",
       "platform::SERVICE_WEB_SIGN_IN": "web_sign_in",
       "render::ALIGN_CENTER": "center",
       "render::ALIGN_END": "end",
@@ -7074,6 +7076,10 @@
       "platform::submit_score": {
         "least": 2,
         "signature": "(str, int) -> int"
+      },
+      "platform::unfinished_purchases": {
+        "least": 0,
+        "signature": "() -> int"
       },
       "platform::unlock": {
         "least": 1,
@@ -36721,6 +36727,10 @@
           "value": "\"transaction\""
         },
         {
+          "name": "EVENT_UNFINISHED_PURCHASES",
+          "value": "\"unfinished_purchases\""
+        },
+        {
           "name": "EVENT_UNSUPPORTED",
           "value": "\"unsupported\""
         },
@@ -36809,18 +36819,22 @@
           "value": "\"steam\""
         },
         {
+          "name": "SERVICE_STORE",
+          "value": "\"store\""
+        },
+        {
           "name": "SERVICE_WEB_SIGN_IN",
           "value": "\"web_sign_in\""
         }
       ],
-      "doc": "Store services every platform shares: sign-in, achievements, leaderboards, cloud saves, purchases, a sign-in page in the OS's own sheet, local notifications and push. A call answers `task::wait` later with a map whose `kind` is `signed_in`, `signed_out`, `done`, `scores`, `read`, `identity`, `web_sign_in`, `notifications`, `scheduled`, `push_registered`, `push_failed`, `products`, `purchased`, `pending`, `entitlements`, `restored`, `finished`, `cancelled`, `error` or `unsupported`, each an `EVENT_*` constant. What arrives unasked is the `platform_event` event, `events::listen(node, \"platform_event\")`: a sign-in or sign-out, a notification or a push tapped (`notification_opened`), one shown in front (`notification_received`) or a push that reached the game in front (`push_received`), a push token the OS replaced (`push_token_changed`), and a purchase that landed with nobody asking (`transaction`). `is_available` says whether a service works here. A test answers calls from the file `BALAUR_STAND_INS` names.",
+      "doc": "Store services every platform shares: sign-in, achievements, leaderboards, cloud saves, purchases, a sign-in page in the OS's own sheet, local notifications and push. A call answers `task::wait` later with a map whose `kind` is `signed_in`, `signed_out`, `done`, `scores`, `read`, `identity`, `web_sign_in`, `notifications`, `scheduled`, `push_registered`, `push_failed`, `products`, `purchased`, `pending`, `entitlements`, `unfinished_purchases`, `restored`, `finished`, `cancelled`, `error` or `unsupported`, each an `EVENT_*` constant. What arrives unasked is the `platform_event` event, `events::listen(node, \"platform_event\")`: a sign-in or sign-out, a notification or a push tapped (`notification_opened`), one shown in front (`notification_received`) or a push that reached the game in front (`push_received`), a push token the OS replaced (`push_token_changed`), and a purchase that landed with nobody asking (`transaction`). `is_available` says whether a service works here. A test answers calls from the file `BALAUR_STAND_INS` names.",
       "docs": {
         "backend": "The name of the loaded store, or \"none\".",
         "cancel_notification": "Drop a scheduled notification, and take a delivered one out of the shade.",
         "close_web_sign_in": "Shut the sign-in page `web_sign_in` opened, once the game has what it opened it for: its call answers `cancelled`, and on Android the game comes back to the front over the tab.",
         "cloud_read": "Read a value the store syncs between the player's devices, and return the id whose `read` answer holds it as `value`: a string, or nil when the key holds nothing. On Play Games it is a saved game named `key`, and a conflict between two devices' saves resolves to the one modified last.",
         "cloud_write": "Write a value for the store to sync between the player's devices, and return the id its answer carries. On Play Games it is a saved game named `key` (letters, digits and `-._~`, up to 100), and a save another device made that Play has not reconciled with this one's is refused with `error`, never overwritten: read it, then write again.",
-        "entitlements": "What this player owns now: return the id whose `entitlements` answer holds them as `items`, each a `Transaction`.",
+        "entitlements": "What this player owns now: return the id whose `entitlements` answer holds them as `items`, each a `Transaction`. A consumable is never among the App Store's.",
         "finish_purchase": "Tell the store a purchase is dealt with, once a server has checked its `token`, and return the id its `finished` answer carries. One never finished comes back on every launch, and Play refunds one unacknowledged after three days.",
         "identity": "Ask the store for a proof of who is playing that a server checks with it, and return the id whose `identity` answer carries it: Steam's Web API ticket as `ticket`, hex, for `ISteamUserAuth/AuthenticateUserTicket`; Play Games' one-time server code as `code`, for `[google] server_client_id`, which the server exchanges with Google.",
         "is_available": "Whether a service works on this device in this run, named by a `SERVICE_*` constant: the store or OS answers, a recording's answer in a replay, false where nothing reaches it.",
@@ -36836,6 +36850,7 @@
         "set_presence": "Say what the player is doing, where the store shows it, and return the id its answer carries.",
         "sign_in": "Ask the store who is playing, and return the id its answer carries. A later sign-out is the `platform_event` event.",
         "submit_score": "Post a score to a leaderboard, and return the id its answer carries.",
+        "unfinished_purchases": "What this player bought and `finish_purchase` was never told of, a consumable too: return the id whose `unfinished_purchases` answer holds them as `items`, each a `Transaction`. Read it once the player is signed in to the server that checks a `token`, for a purchase the game quit in the middle of. Play lists one until it is acknowledged.",
         "unlock": "Award an achievement whole, and return the id its answer carries.",
         "web_sign_in": "Open a sign-in page in the OS's own sheet over the game (a Custom Tab on Android), and return the id its answer carries: `web_sign_in` with the `url` it ended on when it reached `opts.scheme`, `cancelled` when shut, `unsupported` where the platform has no such sheet (open the page with `engine::open_url` there).",
         "web_sign_in_state": "How the page `web_sign_in` opened last stands, without waiting: `PAGE_NONE` before any, `PAGE_OPEN` while it has not answered, else the `kind` it answered. A game polling a server meanwhile reads it to hear the player shut the page."
@@ -36863,6 +36878,7 @@
         "set_presence": "external",
         "sign_in": "external",
         "submit_score": "external",
+        "unfinished_purchases": "external",
         "unlock": "external",
         "web_sign_in": "external",
         "web_sign_in_state": "reads"
@@ -36889,6 +36905,7 @@
         "set_presence",
         "sign_in",
         "submit_score",
+        "unfinished_purchases",
         "unlock",
         "web_sign_in",
         "web_sign_in_state"
@@ -36919,6 +36936,7 @@
         "set_presence": "(str) -> int",
         "sign_in": "() -> int",
         "submit_score": "(str, int) -> int",
+        "unfinished_purchases": "() -> int",
         "unlock": "(str) -> int",
         "web_sign_in": "(str, platform::WebSignInOptions?) -> int",
         "web_sign_in_state": "() -> str"

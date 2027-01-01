@@ -83,6 +83,7 @@ mod websignin;
 mod backend {
     pub(crate) use crate::gamekit::{apple_call, platform_call, watch_invites};
     pub(crate) use crate::icloud::watch_changes as watch_cloud;
+    pub(crate) use crate::storekit::watch as watch_store;
     pub(crate) use crate::ui::access_point;
     pub(crate) use crate::websignin::close as close_web_sign_in;
 
@@ -127,6 +128,8 @@ mod backend {
     pub(crate) const fn watch_cloud() -> bool {
         false
     }
+
+    pub(crate) const fn watch_store() {}
 
     pub(crate) const fn close_web_sign_in() {}
 }
@@ -267,6 +270,7 @@ impl PlatformBackend for AppleBackend {
     }
 
     fn pump(&mut self, report: &std::sync::mpsc::Sender<PlatformEvent>) {
+        backend::watch_store();
         queue::drain_store(report);
     }
 

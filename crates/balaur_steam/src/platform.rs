@@ -799,7 +799,8 @@ impl PlatformBackend for SteamBackend {
             | Call::Purchase { .. }
             | Call::FinishPurchase { .. }
             | Call::RestorePurchases
-            | Call::Entitlements => send(
+            | Call::Entitlements
+            | Call::UnfinishedPurchases => send(
                 report,
                 PlatformEvent::Unsupported {
                     request,

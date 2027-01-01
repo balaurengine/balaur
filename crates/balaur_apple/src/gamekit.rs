@@ -67,7 +67,8 @@ pub(crate) fn platform_call(request: u64, call: &Call, report: &Sender<PlatformE
         | Call::Purchase { .. }
         | Call::FinishPurchase { .. }
         | Call::RestorePurchases
-        | Call::Entitlements => crate::storekit::call(request, call, report),
+        | Call::Entitlements
+        | Call::UnfinishedPurchases => crate::storekit::call(request, call, report),
         // Game Center has no presence, and answering `done` to a call that
         // did nothing is worse than saying so. Its proof of a player is
         // `apple.identity`'s four items, not one the portable verb carries.

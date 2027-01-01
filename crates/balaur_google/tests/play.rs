@@ -108,6 +108,10 @@ fn purchases_reach_billing() {
         Some((BILLING, json!({})))
     );
     assert_eq!(route(&Call::Entitlements, ""), Some((BILLING, json!({}))));
+    assert_eq!(
+        route(&Call::UnfinishedPurchases, ""),
+        Some((BILLING, json!({})))
+    );
 }
 
 // Play has no presence, and a sign-in page is the Custom Tab's.

@@ -43,8 +43,11 @@ pub enum Service {
     Notifications,
     /// A push token, `platform.register_for_push`.
     Push,
-    /// The store's purchases, `platform.purchase` and the rest: StoreKit, or
-    /// Play Billing.
+    /// A store sells in this build, StoreKit or Play Billing: what it bought
+    /// is read and restored, whether or not it may buy more.
+    Store,
+    /// A purchase can be made now, `platform.purchase`: the build has a store,
+    /// and whoever runs the device has not turned purchases off.
     Purchases,
     /// The device's own motor, `device.vibrate` and `device.haptic`.
     Haptics,
@@ -57,7 +60,7 @@ pub enum Service {
 }
 
 impl Service {
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 15] = [
         Self::Steam,
         Self::GameCenter,
         Self::PlayGames,
@@ -67,6 +70,7 @@ impl Service {
         Self::WebSignIn,
         Self::Notifications,
         Self::Push,
+        Self::Store,
         Self::Purchases,
         Self::Haptics,
         Self::Share,
@@ -87,6 +91,7 @@ impl Service {
             Self::WebSignIn => kind::WEB_SIGN_IN,
             Self::Notifications => kind::NOTIFICATIONS,
             Self::Push => services::PUSH,
+            Self::Store => services::STORE,
             Self::Purchases => services::PURCHASES,
             Self::Haptics => services::HAPTICS,
             Self::Share => services::SHARE,

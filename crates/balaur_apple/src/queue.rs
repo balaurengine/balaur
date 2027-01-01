@@ -7,6 +7,9 @@
 //! that is allowed to touch the outside world moves them across, and are
 //! thrown away by one that is not. Every one of them carries request 0,
 //! which no call is ever given: `Engine::next_token` starts at 1.
+//!
+//! They land on whichever thread the OS answers on, so each wakes a loop
+//! asleep under `[window] low_processor`.
 
 use std::sync::Mutex;
 use std::sync::mpsc::Sender;
@@ -57,25 +60,28 @@ static APPLE: Mutex<Vec<AppleEvent>> = Mutex::new(Vec::new());
 #[cfg(target_vendor = "apple")]
 static DEVICE: Mutex<Vec<PlatformEvent>> = Mutex::new(Vec::new());
 
-#[cfg(target_vendor = "apple")]
-pub(crate) fn push_store(event: PlatformEvent) {
-    if let Ok(mut queue) = STORE.lock() {
+/// Queue `event`, and wake the loop that drains it.
+#[cfg(any(target_vendor = "apple", test))]
+fn push<T>(queue: &Mutex<Vec<T>>, event: T) {
+    if let Ok(mut queue) = queue.lock() {
         queue.push(event);
     }
+    balaur_core::wake::wake();
+}
+
+#[cfg(target_vendor = "apple")]
+pub(crate) fn push_store(event: PlatformEvent) {
+    push(&STORE, event);
 }
 
 #[cfg(target_vendor = "apple")]
 pub(crate) fn push_apple(event: AppleEvent) {
-    if let Ok(mut queue) = APPLE.lock() {
-        queue.push(event);
-    }
+    push(&APPLE, event);
 }
 
 #[cfg(target_vendor = "apple")]
 pub(crate) fn push_device(event: PlatformEvent) {
-    if let Ok(mut queue) = DEVICE.lock() {
-        queue.push(event);
-    }
+    push(&DEVICE, event);
 }
 
 #[cfg(target_vendor = "apple")]
@@ -126,9 +132,22 @@ pub(crate) fn discard_apple() {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Mutex;
+
     use balaur_platform::PlatformEvent;
 
-    use super::Waiters;
+    use super::{Waiters, push};
+
+    // StoreKit answers on a thread of its own while the window sleeps: left
+    // asleep, the price it asked for waits for the mouse to move.
+    #[test]
+    fn what_the_os_queues_wakes_a_sleeping_loop() {
+        static QUEUE: Mutex<Vec<u64>> = Mutex::new(Vec::new());
+        balaur_core::wake::take();
+        push(&QUEUE, 7);
+        assert!(balaur_core::wake::take());
+        assert_eq!(*QUEUE.lock().unwrap(), [7]);
+    }
 
     // Two calls made before the OS answers both hear its one answer, and an
     // answer with nobody waiting reaches nobody.

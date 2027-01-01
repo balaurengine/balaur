@@ -8,7 +8,10 @@
 //! A purchase is not finished when it lands. `platform.finish_purchase` is a
 //! call of its own, because the thing that decides a purchase counts is the
 //! server that verified its `token` — and a transaction nobody finishes comes
-//! back on every launch, which is StoreKit's way of not losing one.
+//! back on every launch, which is StoreKit's way of not losing one. It says so
+//! once, as the app launches, so the listener is up from the first frame
+//! ([`watch`]); `platform.unfinished_purchases` reads them whenever the game
+//! can settle one.
 
 use std::sync::mpsc::Sender;
 
@@ -22,9 +25,33 @@ unsafe extern "C" {
     fn balaur_storekit_products(request: u64, ids: *const c_char);
     fn balaur_storekit_purchase(request: u64, product: *const c_char);
     fn balaur_storekit_entitlements(request: u64);
+    fn balaur_storekit_unfinished(request: u64);
     fn balaur_storekit_restore(request: u64);
     fn balaur_storekit_finish(request: u64, transaction: *const c_char);
     fn balaur_storekit_listen();
+}
+
+/// Whether StoreKit sells in this build: on a Mac only in the Mac App Store's,
+/// the sandboxed one.
+pub(crate) fn sells() -> bool {
+    crate::gamekit::bundled() && crate::entitlement::granted(crate::entitlement::APP_SANDBOX)
+}
+
+/// Hear what lands without being asked for (another device, a renewal, a
+/// parent approving a request, a purchase the game quit in the middle of),
+/// once for the process.
+pub(crate) fn watch() {
+    #[cfg(swift_shim)]
+    {
+        static WATCHING: std::sync::Once = std::sync::Once::new();
+        WATCHING.call_once(|| {
+            if sells() {
+                // SAFETY: starts one Swift task that reports through
+                // `balaur_storekit_report`; it takes nothing from here.
+                unsafe { balaur_storekit_listen() };
+            }
+        });
+    }
 }
 
 /// Where the Swift side reports, from whichever task StoreKit answered on.
@@ -56,10 +83,6 @@ pub(crate) extern "C" fn balaur_storekit_report(request: u64, json: *const c_cha
 
 #[cfg(swift_shim)]
 pub(crate) fn call(request: u64, call: &Call, report: &Sender<PlatformEvent>) {
-    // Transactions land without being asked for — another device, a renewal,
-    // a parent approving a request — so the listener goes up on the first
-    // call of any kind.
-    unsafe { balaur_storekit_listen() };
     let fail = |message: &str| {
         let _ = report.send(PlatformEvent::Failed {
             request,
@@ -83,6 +106,7 @@ pub(crate) fn call(request: u64, call: &Call, report: &Sender<PlatformEvent>) {
             Err(_) => fail("that product id has a NUL in it"),
         },
         Call::Entitlements => unsafe { balaur_storekit_entitlements(request) },
+        Call::UnfinishedPurchases => unsafe { balaur_storekit_unfinished(request) },
         Call::RestorePurchases => unsafe { balaur_storekit_restore(request) },
         // StoreKit finishes a consumable as it finishes anything else.
         Call::FinishPurchase { transaction, .. } => match CString::new(transaction.as_str()) {

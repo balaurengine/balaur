@@ -33,7 +33,8 @@ pub(crate) const fn needed_for(call: &balaur_platform::Call) -> Option<&'static 
         | Call::Purchase { .. }
         | Call::FinishPurchase { .. }
         | Call::RestorePurchases
-        | Call::Entitlements => Some(APP_SANDBOX),
+        | Call::Entitlements
+        | Call::UnfinishedPurchases => Some(APP_SANDBOX),
         _ => None,
     }
 }
@@ -113,6 +114,7 @@ mod tests {
         assert_eq!(needed_for(&Call::SignIn), Some(GAME_CENTER));
         assert_eq!(needed_for(&Call::RestorePurchases), Some(APP_SANDBOX));
         assert!(!serves(&Call::RestorePurchases));
+        assert!(!serves(&Call::UnfinishedPurchases));
         assert!(!serves(&Call::SignIn));
         assert!(serves(&Call::Identity));
     }
