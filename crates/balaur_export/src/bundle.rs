@@ -306,9 +306,9 @@ pub(crate) fn bundle_name(kind: Bundle, name: &str, apple: &AppleConfig) -> Stri
 }
 
 /// An iOS bundle's own `Info.plist` over the template's, its executable
-/// named for the product, and the entitlements beside it for the identity
-/// the project declares. A device bundle App Store Connect would refuse
-/// fails here, naming the keys.
+/// named for the product, its privacy manifest, and the entitlements beside
+/// it for the identity the project declares. A device bundle App Store
+/// Connect would refuse fails here, naming the keys.
 fn write_ios_plist(
     output: &Path,
     name: &str,
@@ -321,8 +321,9 @@ fn write_ios_plist(
     let template = IosTemplate::read(&staged)
         .with_context(|| format!("reading the template's {}", plist.display()))?;
     let runtime = output.join(template.executable.as_deref().unwrap_or("Balaur"));
-    let template = template
-        .built(&std::fs::read(&runtime).with_context(|| format!("reading {}", runtime.display()))?);
+    let binary =
+        std::fs::read(&runtime).with_context(|| format!("reading {}", runtime.display()))?;
+    let template = template.built(&binary);
     let executable = apple.product_name();
     let named = output.join(&executable);
     if named != runtime {
@@ -339,6 +340,7 @@ fn write_ios_plist(
         None => String::new(),
     };
     keep_microphone(output, apple, &template)?;
+    crate::apple::privacy::write(output, Platform::Ios, apple, &binary)?;
     let text = apple.ios_plist(&executable, &icon_keys, &template)?;
     crate::apple::store::check(&text, &template, crate::apple::store::Part::App)?;
     balaur::whole::write_cached(&plist, text)
@@ -535,6 +537,7 @@ pub(crate) fn export_macos_app(
         app.join("Contents").join("Info.plist"),
         apple.macos_plist(name, &icon_keys)?,
     )?;
+    crate::apple::privacy::write(&app, Platform::Macos, apple, &bytes)?;
     sign_mac_app(
         &app,
         name,

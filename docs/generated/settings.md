@@ -60,6 +60,7 @@ question as an old one is a second way to say it.
 <tr><td><code>macos_installer_identity</code></td><td>string</td><td><code>&quot;&quot;</code></td><td></td><td>The identity a Mac App Store .pkg is signed with, 3rd Party Mac Developer Installer: …. Empty derives it from an Apple Distribution macos_identity.</td></tr>
 <tr><td><code>devices</code></td><td>flags</td><td><code>[&quot;iphone&quot;, &quot;ipad&quot;]</code></td><td></td><td>UIDeviceFamily: the devices an iOS build installs on, every one by default. With ipad the bundle multitasks there, turning to every orientation, or takes the whole screen where its orientations hold fewer. Either one is offered on Apple silicon Macs and Vision Pro as well. App Store Connect refuses an update that drops a device the last one ran on.</td></tr>
 <tr><td><code>short_name</code></td><td>string</td><td><code>&quot;&quot;</code></td><td></td><td>CFBundleName: the game&#x27;s name in a Mac&#x27;s menu bar, 15 characters at most. Empty takes the name under the icon.</td></tr>
+<tr><td><code>tracking_domains</code></td><td>list of string</td><td><code>[]</code></td><td></td><td>The domains that follow a player across other companies&#x27; apps and sites, as PrivacyInfo.xcprivacy names them: iOS blocks each until the player allows tracking. What is sent to them is an [apple.collected_data] entry with tracking = true. Empty for a game that does not track.</td></tr>
 </tbody>
 </table>
 

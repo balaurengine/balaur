@@ -1740,6 +1740,17 @@ things are shared.
   template's `MinimumOSVersion`, the macOS binary's `LC_BUILD_VERSION`, since
   a flat runtime has no plist. Frameworks link into Apple templates
   unconditionally, since a prebuilt template cannot add one later.
+- **Every Apple bundle carries a privacy manifest.** `PrivacyInfo.xcprivacy`
+  stands at the root of an iOS `.app` and in a Mac's `Contents/Resources`.
+  The engine's half is the same for every game: why it reads file times
+  (`C617.1`) and the boot clock (`35F9.1`), the two of Apple's listed kinds of
+  call an iOS build makes. The export looks for the others in the executable
+  and refuses one that names a call with no reason (`apple/privacy.rs`), since
+  App Store Connect refuses the upload. The game's half is what it answers on
+  the App Privacy page: `[apple.collected_data]`, a kind of data to its
+  `purposes`, `linked` (true unless said otherwise) and `tracking`, and
+  `[apple] tracking_domains`. Saying nothing declares nothing collected. Apple
+  asks a Mac app for the data and not for the reasons.
 - **What only a profile grants is checked against one.** Every capability but
   `in-app-purchase` writes an entitlement Apple grants through a
   provisioning profile alone, so a bundle embeds the one it is signed

@@ -57321,6 +57321,21 @@
     },
     {
       "host": false,
+      "path": "apple/tracking_domains",
+      "scope": "project",
+      "spec": {
+        "default": [],
+        "help": "The domains that follow a player across other companies' apps and sites, as PrivacyInfo.xcprivacy names them: iOS blocks each until the player allows tracking. What is sent to them is an [apple.collected_data] entry with tracking = true. Empty for a game that does not track.",
+        "of": {
+          "default": "",
+          "type": "string"
+        },
+        "order": 20,
+        "type": "list"
+      }
+    },
+    {
+      "host": false,
       "path": "windows/certificate",
       "scope": "project",
       "spec": {

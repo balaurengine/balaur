@@ -12,10 +12,14 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
 
+use crate::plist::escape;
 use crate::profile::Profile;
 
+mod markup;
+pub(crate) mod privacy;
 pub(crate) mod store;
 
+use markup::{array_key, plist_document, plist_value, string_array, string_key};
 pub(crate) use store::IosTemplate;
 
 /// The entitlements a capability writes. Each is one Apple grants only
@@ -223,6 +227,10 @@ pub(crate) enum PlistValue {
 /// schemes = ["com.studio.game"]
 /// associated_domains = ["applinks:game.studio.com"]
 ///
+/// [apple.collected_data]
+/// email-address = { purposes = ["app-functionality"] }
+/// crash-data = { purposes = ["analytics"], linked = false }
+///
 /// [apple.plist]
 /// ITSAppUsesNonExemptEncryption = false
 /// ```
@@ -277,6 +285,13 @@ pub(crate) struct AppleConfig {
     pub ios_identity: String,
     /// A project-relative `.mobileprovision`, copied into the bundle.
     pub ios_provisioning_profile: String,
+    /// What the game collects about its players, as it answers App Store
+    /// Connect's App Privacy page: `PrivacyInfo.xcprivacy` carries it. Empty
+    /// for a game that collects nothing.
+    pub collected_data: BTreeMap<privacy::DataType, privacy::Collected>,
+    /// The domains data that follows a player across other companies' apps
+    /// and sites is sent to, which iOS blocks until the player allows it.
+    pub tracking_domains: Vec<String>,
     /// Keys merged into `Info.plist` as written. The exporter writes the
     /// plist whole, so a key it does not know goes here rather than into the
     /// template.
@@ -333,6 +348,8 @@ impl Default for AppleConfig {
             macos_provisioning_profile: String::new(),
             ios_identity: String::new(),
             ios_provisioning_profile: String::new(),
+            collected_data: BTreeMap::new(),
+            tracking_domains: Vec::new(),
             plist: BTreeMap::new(),
             orientation: balaur::project::Orientation::Any,
             title: String::new(),
@@ -473,6 +490,7 @@ impl AppleConfig {
                  {APPLICATION_IDENTIFIER} as <team>.<bundle_id>"
             );
         }
+        privacy::check(self)?;
         self.schemes
             .iter()
             .try_for_each(|scheme| check_scheme(scheme))?;
@@ -1037,16 +1055,6 @@ fn check_domain(domain: &str) -> Result<()> {
     Ok(())
 }
 
-/// A plist array of strings, on one line.
-fn string_array(items: &[impl AsRef<str>]) -> String {
-    let mut out = String::from("<array>");
-    for item in items {
-        let _ = write!(out, "<string>{}</string>", escape(item.as_ref()));
-    }
-    out.push_str("</array>");
-    out
-}
-
 /// The hardened runtime's exceptions a Mac build asks for: `jit` for scripts
 /// on wasmtime, `steam` for the overlay Valve injects.
 fn exceptions(jit: bool, steam: bool) -> String {
@@ -1148,52 +1156,6 @@ fn orientations(body: &mut String, held: balaur::project::Orientation) {
         balaur::project::Orientation::Landscape => [left, right],
     };
     array_key(body, ORIENTATIONS, &faces);
-}
-
-/// `key` and an array of strings, on one line.
-fn array_key(body: &mut String, key: &str, items: &[impl AsRef<str>]) {
-    let _ = writeln!(body, "  <key>{key}</key>{}", string_array(items));
-}
-
-fn string_key(body: &mut String, key: &str, value: &str) {
-    let _ = writeln!(body, "  <key>{key}</key><string>{}</string>", escape(value));
-}
-
-fn plist_document(body: &str) -> String {
-    format!(
-        r#"<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
-  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-{body}</dict>
-</plist>
-"#
-    )
-}
-
-fn plist_value(value: &PlistValue, depth: usize) -> String {
-    let pad = "  ".repeat(depth);
-    match value {
-        PlistValue::Bool(true) => "<true/>".into(),
-        PlistValue::Bool(false) => "<false/>".into(),
-        PlistValue::Int(n) => format!("<integer>{n}</integer>"),
-        PlistValue::Float(n) => format!("<real>{n}</real>"),
-        PlistValue::Str(s) => format!("<string>{}</string>", escape(s)),
-        PlistValue::List(items) => {
-            let mut out = String::from("<array>\n");
-            for item in items {
-                let _ = writeln!(out, "{pad}  {}", plist_value(item, depth + 1));
-            }
-            out.push_str(&pad);
-            out.push_str("</array>");
-            out
-        }
-    }
-}
-
-fn escape(text: &str) -> String {
-    crate::plist::escape(text)
 }
 
 #[cfg(test)]

@@ -74,6 +74,9 @@ capabilities = ["sign-in-with-apple", "game-center", "icloud-kv", "in-app-purcha
 
 [apple.plist]
 ITSAppUsesNonExemptEncryption = false
+
+[apple.collected_data]
+user-id = { purposes = ["app-functionality"] }
 TOML
 fi
 # `--bundle apk` and `--bundle aab` on Android: the exporter assembles and signs both, so a
@@ -135,6 +138,11 @@ ios | ios-sim)
     fail "Info.plist does not carry the project's own bundle identifier"
   grep -q 'ITSAppUsesNonExemptEncryption' "$app/Info.plist" ||
     fail "Info.plist dropped the keys the project declared"
+  privacy="$app/PrivacyInfo.xcprivacy"
+  [ -f "$privacy" ] || fail "the .app carries no privacy manifest"
+  for key in NSPrivacyAccessedAPICategoryFileTimestamp NSPrivacyCollectedDataTypeUserID; do
+    grep -q "$key" "$privacy" || fail "the privacy manifest is missing $key"
+  done
   # A Mac with Xcode compiles an asset catalog; anywhere else the icon is loose.
   [ -f "$app/Assets.car" ] || [ -f "$app/AppIcon60x60@2x.png" ] ||
     fail "the .app carries no icon"
