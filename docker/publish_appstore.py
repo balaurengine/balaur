@@ -103,12 +103,12 @@ class Session:
         return self.jwt
 
     def call(self, method, path, body=None):
-        headers = {"Authorization": f"Bearer {self.bearer()}", "Accept": "application/json"}
+        headers = {"Accept": "application/json"}
         data = None
         if body is not None:
             data = json.dumps(body).encode()
             headers["Content-Type"] = "application/json"
-        return http(method, API + path, data, headers, "Apple")
+        return http(method, API + path, data, headers, "Apple", self.bearer)
 
 
 def message_from(raw):
@@ -126,13 +126,16 @@ def message_from(raw):
     return raw.decode(errors="replace").strip() or "no detail"
 
 
-def http(method, url, data, headers, who):
+def http(method, url, data, headers, who, bearer=None):
     """One HTTP call; anything but 2xx ends the run with the server's message.
-    A 429, the calls of an hour used up, is asked again until they are back."""
-    request = urllib.request.Request(url, data=data, method=method, headers=headers)
+    A 429, the calls of an hour used up, is asked again until they are back.
+    `bearer` is asked for the token at each try: the wait outlives a token."""
     waited = 0
     try:
         while True:
+            request = urllib.request.Request(url, data=data, method=method, headers=headers)
+            if bearer:
+                request.add_header("Authorization", f"Bearer {bearer()}")
             try:
                 with urllib.request.urlopen(request, timeout=TIMEOUT_S) as response:
                     raw = response.read()

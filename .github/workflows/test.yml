@@ -107,6 +107,11 @@ jobs:
         if: ${{ !cancelled() && runner.os != 'Windows' }}
         shell: bash
         run: python3 -I docker/pkg_test.py
+      # Apple's hourly limit waited out, against a stand-in Apple and clock.
+      - name: The App Store publisher's calls
+        if: ${{ !cancelled() && runner.os != 'Windows' }}
+        shell: bash
+        run: python3 -I docker/publish_appstore_test.py
       # Every script the editor, its library, the templates and the examples
       # hold, with a baseline for existing script lint findings. Scripts
       # compile the same on every platform, so one runner is enough.
