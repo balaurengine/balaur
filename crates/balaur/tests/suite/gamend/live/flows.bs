@@ -42,6 +42,8 @@ const B_TOKEN: str = "@B_TOKEN@";
 const LIMITED_WAIT: float = 15.0;
 const LIMITED_TRIES: int = 6;
 const HEARD_WAIT: float = 5.0;
+/// The node `connect` runs the socket on, under the node it was given.
+const SOCKET_NODE: str = "gamend_socket";
 
 /// One flow's record: what it reported, and what the socket delivered. A
 /// class, so the socket's handlers, called while the flow awaits, write the
@@ -168,8 +170,8 @@ async fn profile(r: Run, me: str) {
     let token = access_token();
     check(r, "renewed", token != "" && token != "stale");
     auth::restore(stale);
-    r.socket = client::connect(r.node);
-    let opened = await task::wait(r.socket);
+    let opened = await client::connect(r.node);
+    r.socket = opened["socket"].as_int();
     check(r, "socket_healed", same(opened["kind"], "open"));
     client::close(r.socket);
     // A refused token with nothing to renew it with leaves the socket shut.
@@ -179,7 +181,7 @@ async fn profile(r: Run, me: str) {
     spoiled["refresh_token"] = "not-a-refresh-token";
     spoiled["expires_at"] = (time::unix_time() as int) + 900;
     auth::restore(spoiled);
-    let refused = await task::wait(client::connect(r.node));
+    let refused = await client::connect(r.node);
     check(r, "socket_refused", same(refused["kind"], "error"));
     auth::restore(good);
 
@@ -231,8 +233,8 @@ async fn hosting(r: Run, me: str) {
     let created = await lobbies::create_lobby({ "title": title, "max_users": 4, "metadata": { "mode": "duel" } });
     let made = note(r, "create", created);
     let id = made["id"].text();
-    r.socket = client::connect(r.node);
-    let opened = await task::wait(r.socket);
+    let opened = await client::connect(r.node);
+    r.socket = opened["socket"].as_int();
     check(r, "socket_open", same(opened["kind"], "open"));
     let joined = await task::wait(client::join(r.socket, "lobby:" + id));
     check(r, "channel_joined", same(joined["status"], "ok"));
@@ -552,13 +554,14 @@ async fn realtime(r: Run, me: str) {
     let created = await lobbies::create_lobby({ "title": "live {TAG}", "max_users": 2 });
     let made = note(r, "create", created);
     let id = made["id"].text();
-    r.socket = client::connect(r.node);
+    let connected = await client::connect(r.node);
+    r.socket = connected["socket"].as_int();
     let opened = await heard(r, "routed_socket_open");
     check(r, "open", opened);
     let joined = await task::wait(client::join(r.socket, "lobby:" + id));
     check(r, "channel_joined", same(joined["status"], "ok"));
     check(r, "listed_topic", holds_topic("lobby:" + id));
-    check(r, "interrupted", client::retry_network(r.socket));
+    check(r, "interrupted", interrupted(r));
     let reconnecting = await heard(r, "routed_socket_reconnecting");
     check(r, "reconnecting", reconnecting);
     let reopened = await heard(r, "routed_socket_reopened");
@@ -586,6 +589,13 @@ async fn realtime(r: Run, me: str) {
     let left = await lobbies::leave_lobby();
     note(r, "leave", left);
     await goodbye(r, me);
+}
+
+/// Cuts the run's socket as a network failure would, so it comes back by
+/// itself; false when it is already gone.
+fn interrupted(r: Run) -> bool {
+    let held = r.node.get_node(SOCKET_NODE);
+    held.is_valid() && held.call("interrupt").as_bool()
 }
 
 /// Whether an open socket of this run lists `topic` among those it joined.
@@ -629,7 +639,8 @@ async fn kicked(r: Run, me: str) {
     let id = made["id"].text();
     let entered = await lobbies::join_lobby(id, {});
     note(r, "join", entered);
-    r.socket = client::connect(r.node);
+    let connected = await client::connect(r.node);
+    r.socket = connected["socket"].as_int();
     let opened = await heard(r, "routed_socket_open");
     check(r, "open", opened);
     let joined = await task::wait(client::join(r.socket, "lobby:" + id));
@@ -639,7 +650,7 @@ async fn kicked(r: Run, me: str) {
     check(r, "kicked", kicked);
     let closed = await heard(r, "phx_close");
     check(r, "channel_closed", closed);
-    check(r, "interrupted", client::retry_network(r.socket));
+    check(r, "interrupted", interrupted(r));
     let reopened = await heard(r, "routed_socket_reopened");
     check(r, "reopened", reopened);
     // The server lets anyone watch a lobby, so a rejoin would be let in and

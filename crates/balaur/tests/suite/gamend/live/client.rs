@@ -52,7 +52,7 @@ fn a_script_signs_in_connects_calls_a_hook_and_deletes_its_account() {
 use addons::gamend::client;
 use addons::gamend::users;
 
-pub class Scenario {{ node: Node, socket: int }}
+pub class Scenario {{ node: Node }}
 impl Scenario {{
     pub async fn init() {{
         client::configure("{url}", "sdk_probe");
@@ -68,16 +68,15 @@ impl Scenario {{
             log::info("gamend-live login failed: {{login}}");
             return;
         }}
-        self.socket = client::connect(self.node);
-    }}
-
-    pub async fn on_gamend_event(e: any) {{
-        if e["kind"].as_str() != "open" {{
+        let opened = await client::connect(self.node);
+        if opened["kind"].as_str() != "open" {{
+            log::info("gamend-live connect failed: {{opened}}");
             return;
         }}
+        let socket = opened["socket"].as_int();
         let me = await users::get_current_user();
-        let hook = await client::call(self.socket, "echo", ["hi"]);
-        client::close(self.socket);
+        let hook = await client::call(socket, "echo", ["hi"]);
+        client::close(socket);
         let gone = await users::delete_current_user();
         log::info("gamend-live {{me["status"]}} {{hook.ok}} {{gone["status"]}}");
     }}

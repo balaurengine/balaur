@@ -36,8 +36,8 @@ impl Probe {
         let me = await users::get_current_user();
         let lobby = await lobbies::create_lobby({ "title": "replay @TAG@", "max_users": 2 });
         let id = lobby["body"]["data"]["id"].text();
-        self.socket = client::connect(self.node);
-        let opened = await task::wait(self.socket);
+        let opened = await client::connect(self.node);
+        self.socket = opened["socket"].as_int();
         let joined = await task::wait(client::join(self.socket, "lobby:" + id));
         let user = "user:" + login["user_id"].text();
         let hook = await task::wait(core::push(self.socket, user, "call_hook", { "plugin": "sdk_probe", "fn": "echo", "args": [] }));
