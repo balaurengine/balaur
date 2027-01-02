@@ -3,9 +3,11 @@
 // clients/generate_balaur.sh.
 use account_ban;
 use linked_providers;
+use player_card;
 
 pub struct CurrentUser {
     pub required ban: account_ban::AccountBan?,
+    pub card: player_card::PlayerCard,
     pub display_name: str,
     pub email: str,
     pub has_password: bool,

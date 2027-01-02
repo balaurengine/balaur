@@ -207,8 +207,8 @@ use addons::gamend::client;
 pub class Scenario { node: Node, heard: int }
 impl Scenario {
     pub async fn init() {
-        let first = await task::wait(client::connect(self.node));
-        let second = await task::wait(client::connect(self.node));
+        let first = await client::connect(self.node);
+        let second = await client::connect(self.node);
         await task::frames(2);
         log::info("awaited {first["kind"]} {second["kind"]} {self.heard} {first["reason"]}");
     }
@@ -234,7 +234,7 @@ pub class Scenario { node: Node }
 impl Scenario {
     pub fn init() {
         let waits = "";
-        for attempt in 1..socket::RECONNECT_TRIES + 1 {
+        for attempt in 1..9 {
             waits = waits + " {socket::backoff(attempt)}";
         }
         log::info("waits{waits}");

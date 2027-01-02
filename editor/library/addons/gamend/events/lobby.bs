@@ -18,6 +18,7 @@ pub const MEMBER_UPDATED: str = "lobby_member_updated";
 pub const RESULT_ENDED: str = "lobby_result_ended";
 pub const RESULT_EVENT: str = "lobby_result_event";
 pub const RESULT_STARTED: str = "lobby_result_started";
+pub const RESULT_UPDATED: str = "lobby_result_updated";
 pub const STATE_CHANGED: str = "lobby_state_changed";
 pub const UPDATED: str = "lobby_updated";
 pub const READY_CHECK_FAILED: str = "ready_check_failed";

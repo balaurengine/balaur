@@ -16,9 +16,12 @@ const ERROR: str = "error";
 const REASON: str = "reason";
 const MESSAGE: str = "message";
 const OPEN: str = "open";
+/// The method a socket's node hears it with.
+const HANDLER: str = "on_gamend_event";
 const RECONNECTING: str = "reconnecting";
 const REOPENED: str = "reopened";
-const FAILED: str = "failed";
+/// The most rows one `kv:subscribe_many` carries, as the server takes them.
+const SUBSCRIBE_BATCH: int = 64;
 const KEY: str = "key";
 const LOGIN: str = "login";
 const PASSWORD: str = "password";
@@ -33,6 +36,15 @@ const USER_ID: str = "user_id";
 const LOBBY_ID: str = "lobby_id";
 const VALUE: str = "value";
 const DATA: str = "data";
+const OK: str = "ok";
+const RESPONSE: str = "response";
+const ROWS: str = "rows";
+const SUBSCRIBED: str = "subscribed";
+const MISSING: str = "missing";
+/// What a hook's answer over the socket says, as a REST call's would: the
+/// server answered, or refused.
+const ANSWERED: int = 200;
+const REFUSED: int = 400;
 /// Between a key and its scope in a row's id, which no key holds: the unit
 /// separator. A global row's id is its key alone.
 const SCOPE_MARK: str = "\u{1f}";
@@ -72,12 +84,23 @@ pub struct SocketRow {
     pub reason: str?,
 }
 
-/// The server, who is signed in and each socket.
+/// The server, who is signed in, each socket, and the connection's state:
+/// `open`, `reconnecting`, `offline`, `server_down`, `starting` or `ended`
+/// (the `service::` constants), since when, the try it is on and when the
+/// next goes (unix seconds, 0 for none), the engine's `cause` for the last
+/// failure, and the seconds a starting server asked to wait. The same map,
+/// without the first four, is said as `gamend_connection` on every change.
 pub struct Connection {
     pub url: str,
     pub user_id: str?,
     pub username: str?,
     pub sockets: [SocketRow],
+    pub state: str,
+    pub since: float,
+    pub attempt: int,
+    pub next_try_at: float,
+    pub cause: str,
+    pub retry_after: float,
 }
 
 /// Point every call at another server, and name the server plugin `call`
@@ -108,7 +131,9 @@ pub fn server() -> core::Server {
     core::target()
 }
 
-/// The configured server, who is signed in, and each socket.
+/// The configured server, who is signed in, each socket, and the state of
+/// the connection. A game hears its changes with
+/// `events::listen(node, service::CONNECTION_EVENT)`, never by asking.
 pub fn connection() -> Connection {
     let held = core::held();
     let rows: [SocketRow] = [];
@@ -127,7 +152,35 @@ pub fn connection() -> Connection {
         user_id = held[core::USER_ID].as_str();
         username = held[USERNAME].as_str();
     }
-    Connection { url: core::url(), user_id: user_id, username: username, sockets: rows }
+    let link = service::link();
+    Connection {
+        url: core::url(),
+        user_id: user_id,
+        username: username,
+        sockets: rows,
+        state: link[service::STATE].text(),
+        since: link[service::SINCE].as_float(),
+        attempt: link[service::ATTEMPT].as_int(),
+        next_try_at: link[service::NEXT_TRY_AT].as_float(),
+        cause: link[service::CAUSE].text(),
+        retry_after: link[service::RETRY_AFTER].as_float(),
+    }
+}
+
+/// Try again now: every socket waiting to come back dials at once, from
+/// its first wait again; the player's Retry. No dial goes while the device
+/// says offline. Answers whether a socket is still there to try; with
+/// none, the game's next call is the try.
+pub fn retry() -> bool {
+    let all = core::sockets();
+    let trying = false;
+    for key in all.keys() {
+        let held = all[key].as_node();
+        if held.is_valid() && held.call("retry").as_bool() {
+            trying = true;
+        }
+    }
+    trying
 }
 
 /// The server plugin this game's hooks live in.
@@ -191,7 +244,7 @@ async fn signed(path: str, body: any, who: str) -> any {
         await core::renew_session();
     }
     let row = activity::started(LOGIN, who);
-    let asked = core::request(core::POST, path, body, true);
+    let asked = core::request(core::POST, path, body, true, "");
     let sent = time::unix_time();
     let reply = await task::wait(http::request(asked[core::URL].as_str(), asked[core::OPTIONS]));
     let answer = core::opened(core::received(reply, sent), LOGIN);
@@ -254,15 +307,56 @@ pub async fn confirm_email_change(code: str) -> any {
     reply
 }
 
-/// Open the realtime socket, on a node of its own under `node`, and answer
-/// the id the other socket calls take. `task::wait` on it resumes with the
-/// `open` event once the session's own `user:<id>` topic is joined, so hooks
-/// work as soon as it does, or with the `error` that kept it shut. What the
-/// socket says reaches `node`'s `on_gamend_event`: `open`, `message`,
-/// `reconnecting` and `reopened` as a drop comes back on its own, `closed`
-/// and `error`. `route` hands each on to its own handler.
-pub fn connect(node: Node) -> int {
-    core::connect(node)
+/// The session's realtime socket, open: one a session, however many places
+/// ask at once. The first call makes it on a node of its own under `node`;
+/// a later one shares it. Resumes with `{ socket, kind: "open" }` once the
+/// session's own `user:<id>` topic is joined, so hooks work as soon as it
+/// does, or with the `error` that kept it shut; `socket` is the id the other
+/// socket calls take. One that opened and is coming back from a drop counts
+/// as open. One that never opened and is waiting to try again answers its
+/// last failure at once, `{ socket, kind: "error", reason }`: `retry` makes
+/// it dial now, and the next `connect` waits for that try. What the socket
+/// says reaches the first node's `on_gamend_event`: `open`, `message`,
+/// `reconnecting` (each failed try, before the first open too) and
+/// `reopened`, `closed` and `error` (closed for good). `route` hands each on
+/// to its own handler. A `closed` whose `reason` is `connection_replaced` is
+/// the account connecting elsewhere where the server keeps only the newest
+/// socket: `connect` again takes the place back.
+pub async fn connect(node: Node) -> any {
+    let socket = core::session_socket();
+    if socket == 0 {
+        socket = core::connect(node);
+        if socket == 0 {
+            return core::refusal("no node to hold a socket");
+        }
+        let opened = await task::wait(socket);
+        return opened;
+    }
+    let held = core::socket_node(socket);
+    if !held.is_valid() {
+        return core::refusal("the socket lost its node");
+    }
+    let row = held.call("row");
+    if row[core::OPENED_ONCE].as_bool() {
+        return { SOCKET: socket, KIND: OPEN };
+    }
+    if row["waiting"].as_bool() {
+        return { SOCKET: socket, KIND: ERROR, REASON: row[REASON] };
+    }
+    let opened = await task::wait(core::first_answer(held));
+    opened
+}
+
+/// The server's clock minus this device's, in seconds: add it to the
+/// device's clock for the server's. The session's channel says the server's
+/// clock as it joins, and half that trip is taken off, so no call reads it.
+/// Nil before the socket opened, and from a server that does not say.
+pub fn clock_skew(socket: int) -> any {
+    let held = core::socket_node(socket);
+    if !held.is_valid() {
+        return nil;
+    }
+    held.call("skew")
 }
 
 /// Hand an event to the node's own handler for it. A server message goes to
@@ -270,15 +364,16 @@ pub fn connect(node: Node) -> int {
 /// with the decoded event; the socket's own to `on_socket_<kind>` (`open`,
 /// `reconnecting`, `reopened`, `closed`, `error`). Call it from
 /// `on_gamend_event`; answers whether a handler took the event. What it
-/// routes is kept in the activity log.
+/// routes is kept in the activity log. A socket that reopened is asked for
+/// its rows again, and each that moved while it was down reaches the node as
+/// the `kv_updated` or `kv_deleted` it missed.
 pub fn route(node: Node, e: any) -> bool {
     let kind = e[KIND].text();
     let socket = e.has(SOCKET);
     if socket {
-        note_socket(kind);
         keep_socket_event(kind, e);
         if kind == REOPENED {
-            subscribe_again(e[SOCKET].as_int());
+            subscribe_again(node, e[SOCKET].as_int());
         }
     }
     let event = e;
@@ -292,7 +387,7 @@ pub fn route(node: Node, e: any) -> bool {
         event = message;
         method = "on_" + message.kind;
     }
-    if !node.has_method(method) {
+    if !node.is_valid() || !node.has_method(method) {
         return false;
     }
     node.call(method, event);
@@ -336,22 +431,61 @@ pub fn joined() -> [str] {
 
 /// Call a server hook and await the reply. The caller decides what to say
 /// about a failure, which is what the Godot client did.
-pub async fn call(socket: int, name: str, args: any) -> HookReply {
+///
+/// With an `idempotency_key` the call is safe to send again: the server
+/// runs the function once for the key, and a call with the same key and
+/// `args`, over the socket or HTTP, answers what the first one answered.
+/// Make a key per action and keep it until the reply is in hand; left out,
+/// every call runs. `call_in`, `call_unpacked` and `send` take one too.
+pub async fn call(socket: int, name: str, args: any, idempotency_key: any) -> HookReply {
     if socket <= 0 {
         return HookReply { ok: false, data: nil, error: "gamend: {name} needs a connection" };
     }
-    let reply = await task::wait(core::call_hook(socket, plugin(), name, args));
+    let reply = await task::wait(core::call_hook(socket, plugin(), name, args, idempotency_key));
     unpack_hook(name, reply)
+}
+
+/// A host module's function over the socket, `plugin` the module
+/// (`call_in(socket, "sea", "away", …)`), awaited as `call`: for a function
+/// that needs the caller's socket, which an HTTP call has not.
+pub async fn call_in(socket: int, plugin: str, name: str, args: any, idempotency_key: any) -> HookReply {
+    if socket <= 0 {
+        return HookReply { ok: false, data: nil, error: "gamend: {name} needs a connection" };
+    }
+    let reply = await task::wait(core::call_hook(socket, plugin, name, args, idempotency_key));
+    unpack_hook(name, reply)
+}
+
+/// A host module's function over the socket, answered as a REST call's
+/// `core::unpack` is, `{ ok, data, error, status }`: status 200 where the
+/// server answered, 400 where it refused, none where the call never reached
+/// it. What a game that calls its hooks over HTTP and over the socket alike
+/// reads one way.
+pub async fn call_unpacked(socket: int, plugin: str, name: str, args: any, idempotency_key: any) -> any {
+    if socket <= 0 {
+        return { OK: false, DATA: nil, ERROR: "gamend: {name} needs a connection" };
+    }
+    let reply = await task::wait(core::call_hook(socket, plugin, name, args, idempotency_key));
+    if reply == nil || reply[KIND].text() == ERROR {
+        let why = if reply == nil { "gamend: {name} sent no reply" } else { reply[ERROR].text() };
+        return { OK: false, DATA: nil, ERROR: why };
+    }
+    let response = reply[RESPONSE];
+    if response != nil && response.has(core::ERROR) {
+        return { OK: false, DATA: nil, ERROR: response[core::ERROR].text(), core::STATUS: REFUSED };
+    }
+    let data = if response == nil { nil } else { response[core::DATA] };
+    { OK: true, DATA: data, ERROR: "", core::STATUS: ANSWERED }
 }
 
 /// Fire a hook and do not wait. The push leaves in the frame it is made,
 /// which is the only transport that escapes a process about to stop
 /// ticking; the caller reconciles from a later payload.
-pub fn send(socket: int, name: str, args: any) -> bool {
+pub fn send(socket: int, name: str, args: any, idempotency_key: any) -> bool {
     if socket <= 0 {
         return false;
     }
-    core::call_hook(socket, plugin(), name, args) > 0
+    core::call_hook(socket, plugin(), name, args, idempotency_key) > 0
 }
 
 /// A nil reply, a call the socket could not send, or a server error is
@@ -364,7 +498,7 @@ pub fn unpack_hook(name: str, reply: any) -> HookReply {
     if reply[KIND].text() == ERROR {
         return HookReply { ok: false, data: nil, error: reply[ERROR].text() };
     }
-    let response = reply["response"];
+    let response = reply[RESPONSE];
     if response.has(core::ERROR) {
         let message = response[core::ERROR].text();
         log::warn("gamend: hook {name}: {message}");
@@ -394,15 +528,17 @@ pub fn lobby_row(lobby_id: str) -> RowScope {
 }
 
 /// What the cache and the subscription list file a row under: its key for a
-/// global row, else its key and whose it is.
+/// global row, else its key and whose it is: a user's, a lobby's, or a
+/// user's in a lobby (a member's row of that lobby).
 pub fn row_id(key: str, scope: RowScope) -> str {
+    let id = key;
     if scope.user_id != "" {
-        return key + SCOPE_MARK + USER_MARK + SCOPE_MARK + scope.user_id;
+        id = id + SCOPE_MARK + USER_MARK + SCOPE_MARK + scope.user_id;
     }
     if scope.lobby_id != "" {
-        return key + SCOPE_MARK + LOBBY_MARK + SCOPE_MARK + scope.lobby_id;
+        id = id + SCOPE_MARK + LOBBY_MARK + SCOPE_MARK + scope.lobby_id;
     }
-    key
+    id
 }
 
 /// The key a row id names.
@@ -413,13 +549,25 @@ pub fn row_key(id: str) -> str {
 /// Whose row a row id names.
 pub fn row_scope(id: str) -> RowScope {
     let parts = id.split(SCOPE_MARK);
-    if parts.len() == 3 && parts[1] == USER_MARK {
-        return user_row(parts[2]);
+    let scope = global_row();
+    if parts.len() >= 3 {
+        scope = marked(scope, parts[1], parts[2]);
     }
-    if parts.len() == 3 && parts[1] == LOBBY_MARK {
-        return lobby_row(parts[2]);
+    if parts.len() >= 5 {
+        scope = marked(scope, parts[3], parts[4]);
     }
-    global_row()
+    scope
+}
+
+// `scope` with one of a row id's marks read into it: whose, or which lobby's.
+fn marked(scope: RowScope, mark: str, id: str) -> RowScope {
+    if mark == USER_MARK {
+        return RowScope { user_id: id, lobby_id: scope.lobby_id };
+    }
+    if mark == LOBBY_MARK {
+        return RowScope { user_id: scope.user_id, lobby_id: id };
+    }
+    scope
 }
 
 /// Subscribe to a global key-value row and keep it: `register_row` with
@@ -460,6 +608,87 @@ pub fn unregister_row(socket: int, key: str, scope: RowScope) -> bool {
     core::push(socket, user_topic(), "kv:unsubscribe", subscription(key, scope)) > 0
 }
 
+/// A row to subscribe to (`watch_rows`): its key and whose it is. A row of a
+/// user in a lobby names both.
+pub class RowAsk {
+    pub key: str,
+    pub scope: RowScope,
+}
+
+/// Subscribe to rows in as few messages as the server takes
+/// (`kv:subscribe_many`, `SUBSCRIBE_BATCH` rows a message), and keep each as
+/// the server answered it, as `fetch_row_in` keeps a read: its value, or an
+/// empty map where the server has no row. No read follows: the answer
+/// carries the row. Answers the ids (`row_id`) the server subscribed; one
+/// it refused stays unfilled, and is asked for again on a reconnect, as
+/// `register_row`'s is.
+pub async fn watch_rows(socket: int, asked: [RowAsk]) -> [str] {
+    let subscribed: [str] = [];
+    if socket <= 0 || asked.len() == 0 {
+        return subscribed;
+    }
+    let held = registered();
+    for each in asked {
+        let id = row_id(each.key, each.scope);
+        if !contains(held, id) {
+            held.push(id);
+        }
+    }
+    let state = service::get();
+    state.keys = held;
+    let batch: [any] = [];
+    for each in asked {
+        batch.push(subscription(each.key, each.scope));
+        if batch.len() == SUBSCRIBE_BATCH {
+            let kept = await subscribe_kept(socket, batch);
+            for one in kept {
+                subscribed.push(one);
+            }
+            batch = [];
+        }
+    }
+    if batch.len() > 0 {
+        let kept = await subscribe_kept(socket, batch);
+        for one in kept {
+            subscribed.push(one);
+        }
+    }
+    subscribed
+}
+
+/// One `kv:subscribe_many` of `watch_rows`: the ids of the rows the server
+/// subscribed, each kept as it answered.
+async fn subscribe_kept(socket: int, batch: [any]) -> [str] {
+    let kept: [str] = [];
+    let answered = await subscribe_rows(socket, batch);
+    for row in answered {
+        kept.push(row_id(row[KEY].text(), RowScope { user_id: given_text(row, USER_ID), lobby_id: given_text(row, LOBBY_ID) }));
+    }
+    kept
+}
+
+/// One `kv:subscribe_many`, each row the server subscribed kept as it
+/// answered: those answers. Each names its row.
+async fn subscribe_rows(socket: int, batch: [any]) -> [any] {
+    let kept: [any] = [];
+    let reply = await task::wait(core::push(socket, user_topic(), "kv:subscribe_many", { ROWS: batch }));
+    let answers = if reply == nil || reply[RESPONSE] == nil { nil } else { reply[RESPONSE][ROWS] };
+    if answers == nil || answers.kind() != types::KIND_LIST {
+        log::info("gamend: {batch.len()} rows not subscribed, {if reply == nil { "no reply" } else { reply[ERROR].text() }}");
+        return kept;
+    }
+    for answer in answers {
+        if answer != nil && answer.kind() == types::KIND_MAP && answer[SUBSCRIBED].as_bool() {
+            let key = answer[KEY].text();
+            let scope = RowScope { user_id: given_text(answer, USER_ID), lobby_id: given_text(answer, LOBBY_ID) };
+            let none: any = {};
+            keep_row_in(key, scope, if answer[MISSING].as_bool() || answer[DATA] == nil { none } else { answer[DATA] });
+            kept.push(answer);
+        }
+    }
+    kept
+}
+
 /// Every row this session subscribed, by row id, in the order it asked for
 /// them. A global row's id is its key.
 pub fn registered() -> [str] {
@@ -497,7 +726,8 @@ pub fn absorb(event: any) -> bool {
     if kind == user::KV_DELETED {
         clear_row_in(key, scope);
     } else {
-        keep_row_in(key, scope, payload[VALUE]);
+        // The server names the row's value `data`, as a read does.
+        keep_row_in(key, scope, if payload.has(DATA) { payload[DATA] } else { payload[VALUE] });
     }
     true
 }
@@ -543,13 +773,20 @@ pub async fn fetch_row_in(key: str, scope: RowScope, force: bool) -> any {
             keep_row_in(key, scope, {});
             return {};
         }
-        // A 401 that renewing did not heal: the session ended under the
-        // read (a log-out, or a guest's merged into the account it signed
-        // in to), which is no fault. Anything else is one.
-        if reply[core::STATUS].as_int() == 401 {
-            log::info("gamend: {key} not read, the session ended");
+        // The row is named by its kind alone: what follows it in the key can
+        // be a code that opens the row, and a log may leave the device.
+        let kind = key.split(":")[0];
+        let status = reply[core::STATUS].as_int();
+        if status == 401 {
+            // Renewing did not heal it: the session ended under the read (a
+            // log-out, a guest's merged into its account), which is no fault.
+            log::info("gamend: {kind} not read, the session ended");
+        } else if status == 0 || status == 503 {
+            // Never reached the server, or put off by one starting: no fault
+            // either, and the connection's state says it.
+            log::info("gamend: {kind} not read, {core::error_of(reply)}");
         } else {
-            log::warn(core::error_of(reply));
+            log::warn("gamend: {kind} not read, {reply[core::STATUS].text()} {core::error_of(reply)}");
         }
         return nil;
     }
@@ -646,44 +883,66 @@ pub fn clear_rows() {
     state.rows = nil;
 }
 
-/// `"open"`, `"reconnecting"` or `"failed"`. The socket's own events move the
-/// first two as `route` sees them; `fail_network` is what moves it to the
-/// third.
-pub fn network_state() -> str {
-    let held = service::get().network;
-    if held != "" { held } else { OPEN }
-}
-
-/// Say the connection is gone: what a game calls when a request it needed
-/// failed and it wants its offline screen. `retry_network` is the way back.
-pub fn fail_network() {
-    let state = service::get();
-    state.network = FAILED;
-}
-
-/// Cut the socket as a network failure would, so it opens again and joins
-/// its topics, and report reconnecting until it does: a game's way back
-/// from `fail_network`, and a test's way to try the reconnect path. False
-/// when the socket was already gone, which is when a caller opens a new one
-/// with `connect`.
-pub fn retry_network(socket: int) -> bool {
-    let state = service::get();
-    state.network = RECONNECTING;
-    let held = core::socket_node(socket);
-    held.is_valid() && held.call("interrupt").as_bool()
-}
-
 /// The session's own channel, which `connect` joins before reporting `open`.
 fn user_topic() -> str {
     "user:" + auth::user_id()
 }
 
 /// A channel the server brought back holds none of the last one's
-/// subscriptions, so every row is asked for again, with whose it is.
-fn subscribe_again(socket: int) {
+/// subscriptions, so every row is asked for again, with whose it is, in as
+/// few messages as the server takes: one for up to `SUBSCRIBE_BATCH` rows.
+/// What it kept of each goes, as a row may have moved while the connection
+/// was down: a read before the answer asks the server. Each row the answer
+/// moved is said to `node` (`missed`), as no push will say it.
+fn subscribe_again(node: Node, socket: int) {
+    let client = service::get();
+    let before: any = {};
+    let batch: [any] = [];
     for id in registered() {
-        core::push(socket, user_topic(), "kv:subscribe", subscription(row_key(id), row_scope(id)));
+        let key = row_key(id);
+        let scope = row_scope(id);
+        if has_row_in(key, scope) {
+            before[id] = row_in(key, scope);
+        }
+        clear_row_in(key, scope);
+        batch.push(subscription(key, scope));
+        if batch.len() == SUBSCRIBE_BATCH {
+            client.reask(node, socket, batch, before);
+            batch = [];
+        }
     }
+    if batch.len() > 0 {
+        client.reask(node, socket, batch, before);
+    }
+}
+
+/// One batch of `subscribe_again`: its rows kept as the server answered,
+/// and those that differ from `before`, what was kept of each when the
+/// connection dropped, said to `node`. Run on the client's node
+/// (`Service.keep_again`), since the event that starts it waits for nothing.
+internal async fn keep_again(node: Node, socket: int, batch: [any], before: any) {
+    let answered = await subscribe_rows(socket, batch);
+    for row in answered {
+        if !node.is_valid() {
+            return;
+        }
+        let scope = RowScope { user_id: given_text(row, USER_ID), lobby_id: given_text(row, LOBBY_ID) };
+        let id = row_id(row[KEY].text(), scope);
+        if !before.has(id) || before[id] != row_in(row[KEY].text(), scope) {
+            node.call(HANDLER, missed(socket, row));
+        }
+    }
+}
+
+/// The server's push of `row`, a `kv:subscribe_many` answer's, as the socket
+/// would have said it.
+fn missed(socket: int, row: any) -> any {
+    let gone = row[MISSING].as_bool() || row[DATA] == nil;
+    let payload = subscription(row[KEY].text(), RowScope { user_id: given_text(row, USER_ID), lobby_id: given_text(row, LOBBY_ID) });
+    if !gone {
+        payload[DATA] = row[DATA];
+    }
+    { SOCKET: socket, KIND: MESSAGE, TOPIC: user_topic(), EVENT: if gone { user::KV_DELETED } else { user::KV_UPDATED }, PAYLOAD: payload }
 }
 
 /// What `kv:subscribe` and `kv:unsubscribe` send for a row: its key, and
@@ -730,17 +989,6 @@ fn keep_socket_event(kind: str, e: any) {
         activity::noted(kind, what);
     } else if kind == CLOSED || kind == ERROR {
         activity::noted(kind, e[REASON].text());
-    }
-}
-
-fn note_socket(kind: str) {
-    let state = service::get();
-    if kind == RECONNECTING {
-        state.network = RECONNECTING;
-    } else if kind == OPEN || kind == REOPENED {
-        state.network = OPEN;
-    } else if kind == CLOSED {
-        state.network = FAILED;
     }
 }
 

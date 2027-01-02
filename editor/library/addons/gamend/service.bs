@@ -1,10 +1,39 @@
 // The node the client keeps its state on, one per app, made beside the scene
 // on first use. Tagged `local`: no snapshot or multiplayer join writes it.
 
+use client;
+
 const NAME: str = "GamendClient";
 const SCRIPT: str = "addons/gamend/service.bs";
+const KEEP_AGAIN: str = "keep_again";
 const LOCAL: str = "local";
 const SERVICE_TAG: str = "gamend_service";
+
+/// What the client says from no node on every change of its connection:
+/// `{ state, since, attempt, next_try_at, cause, retry_after }`, as
+/// `client::connection()` carries them.
+event gamend_connection;
+pub const CONNECTION_EVENT: str = "gamend_connection";
+/// The connection's states: the last call or heartbeat reached the server; a
+/// drop the socket is bringing back; the device says it has no network; the
+/// network is up and the server does not answer, or answers 502 to 504; the
+/// server is starting (a 503 with `Retry-After`); signed out, or closed on
+/// purpose.
+pub const OPEN: str = "open";
+pub const RECONNECTING: str = "reconnecting";
+pub const OFFLINE: str = "offline";
+pub const SERVER_DOWN: str = "server_down";
+pub const STARTING: str = "starting";
+pub const ENDED: str = "ended";
+internal const STATE: str = "state";
+internal const SINCE: str = "since";
+internal const ATTEMPT: str = "attempt";
+internal const NEXT_TRY_AT: str = "next_try_at";
+internal const CAUSE: str = "cause";
+internal const RETRY_AFTER: str = "retry_after";
+/// What the device says when its network comes or goes, with `{ online }`.
+internal const NETWORK_CHANGED: str = "network_changed";
+internal const ONLINE: str = "online";
 
 pub class Service {
     node: Node,
@@ -30,8 +59,9 @@ pub class Service {
     internal keys: any,
     internal topics: any,
     internal writes: any,
-    /// `open`, `reconnecting` or `failed`; empty until a socket says.
-    internal network: str,
+    /// The connection, `{ state, since, attempt, next_try_at, cause,
+    /// retry_after }`; nil until something moved it.
+    internal link: any,
     /// Every user this client has seen, by id.
     internal roster: any,
     /// What `log_sink.bs` last reported (in the editor), and its node, which
@@ -43,6 +73,10 @@ pub class Service {
     internal log_policy: any,
     /// Events said (`logs::event`) that the sink has not read yet.
     internal log_events: any,
+    /// Where the sink's reading of the engine's log has come to, and the
+    /// last number it gave a line: a sink made again in the run reads on.
+    internal log_cursor: int,
+    internal log_seq: int,
     /// What the game says about its run (`logs::describe`), and the screen it
     /// shows (`logs::at_screen`).
     internal described: any,
@@ -52,6 +86,77 @@ pub class Service {
     internal activity: any,
     internal activity_from: int,
     internal activity_count: int,
+}
+
+impl Service {
+    pub fn init() {
+        events::listen(self.node, NETWORK_CHANGED);
+    }
+
+    /// One batch of a reopened socket's rows asked for again
+    /// (`client::keep_again`), not waited for.
+    internal fn reask(node: Node, socket: int, batch: [any], before: any) {
+        self.node.call(KEEP_AGAIN, node, socket, batch, before);
+    }
+
+    pub async fn keep_again(node: Node, socket: int, batch: [any], before: any) {
+        await client::keep_again(node, socket, batch, before);
+    }
+
+    /// The device's word. Offline wins over anything a call said; back
+    /// online, a socket coming back says reconnecting until it opens, and
+    /// with none the next call tells.
+    pub fn on_network_changed(e: any) {
+        if !e[ONLINE].as_bool() {
+            move_link(OFFLINE, OFFLINE, 0, 0.0, 0.0);
+            return;
+        }
+        if link()[STATE].text() != OFFLINE {
+            return;
+        }
+        let state = if self.sockets.kind() == types::KIND_MAP && self.sockets.len() > 0 { RECONNECTING } else { OPEN };
+        move_link(state, "", 0, 0.0, 0.0);
+    }
+}
+
+/// Whether the device says it has no network: what stops every send.
+internal fn device_offline() -> bool {
+    device::network() == device::NETWORK_OFFLINE
+}
+
+/// The connection as last moved; open before anything moved it. A device
+/// that went offline before the client's node was made is heard here.
+internal fn link() -> any {
+    let held = get().link;
+    if held.kind() != types::KIND_MAP {
+        if device_offline() {
+            move_link(OFFLINE, OFFLINE, 0, 0.0, 0.0);
+            return get().link;
+        }
+        return { STATE: OPEN, SINCE: 0.0, ATTEMPT: 0, NEXT_TRY_AT: 0.0, CAUSE: "", RETRY_AFTER: 0.0 };
+    }
+    held
+}
+
+/// Move the connection and say so when anything changed. While the device
+/// says offline the state is offline, whatever a call said, unless it ended.
+internal fn move_link(state: str, cause: str, attempt: int, next_try_at: float, retry_after: float) {
+    let to = state;
+    let why = cause;
+    if to != ENDED && device_offline() {
+        to = OFFLINE;
+        why = OFFLINE;
+    }
+    let service = get();
+    let held = service.link;
+    let was = if held.kind() == types::KIND_MAP { held[STATE].text() } else { "" };
+    let since = if was == to { held[SINCE].as_float() } else { time::unix_time() };
+    let next: any = { STATE: to, SINCE: since, ATTEMPT: attempt, NEXT_TRY_AT: next_try_at, CAUSE: why, RETRY_AFTER: retry_after };
+    if was == to && held[ATTEMPT].as_int() == attempt && held[NEXT_TRY_AT].as_float() == next_try_at && held[CAUSE].text() == why && held[RETRY_AFTER].as_float() == retry_after {
+        return;
+    }
+    service.link = next;
+    events::emit(CONNECTION_EVENT, next);
 }
 
 /// The client's state.

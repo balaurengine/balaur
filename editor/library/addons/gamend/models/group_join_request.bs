@@ -4,6 +4,7 @@
 pub struct GroupJoinRequest {
     pub display_name: str,
     pub group_id: str,
+    pub group_title: str,
     pub id: str,
     pub inserted_at: str,
     pub status: str,

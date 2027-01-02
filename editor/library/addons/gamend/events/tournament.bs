@@ -1,0 +1,10 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+
+// What arrives on `tournament` topics, as `events::decode` names it:
+// `use addons::gamend::events::tournament;`, then `tournament::<NAME>`.
+
+pub const WATCHED_TOURNAMENT_DELETED: str = "watched_tournament_deleted";
+pub const WATCHED_TOURNAMENT_MATCH_RESOLVED: str = "watched_tournament_match_resolved";
+pub const WATCHED_TOURNAMENT_UPDATED: str = "watched_tournament_updated";

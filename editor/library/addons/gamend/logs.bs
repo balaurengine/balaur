@@ -81,9 +81,12 @@ const TAIL: int = 200;
 /// The longest `[category@screen]` read as one.
 const TAG_MAX: int = 64;
 
-/// The server's answers that say the run is another account's, and that
-/// collection is off.
+/// The server's answers that say the token sent is not one it takes, the run
+/// is another account's, too many batches came at once, and collection is
+/// off.
+const UNAUTHORIZED: int = 401;
 const FORBIDDEN: int = 403;
+const TOO_MANY: int = 429;
 const DISABLED: int = 503;
 
 /// One line as the server takes it.
@@ -131,6 +134,12 @@ pub struct Sink {
     /// server has it.
     session: any,
     registered: bool,
+    /// The token the last call that had one went with, and the one the
+    /// server answered 401 to, left out of every call since.
+    carried: str,
+    refused: str,
+    /// Until when nothing is sent, after the server said too many came.
+    held_until: float,
     started_at: float,
     /// Whether the window closed, or the app is put away (where a phone
     /// may end it): a run that did neither was cut short.
@@ -165,6 +174,9 @@ pub fn setup(url: str, flush_at: int, flush_every: float) -> Sink {
         waiting: false,
         session: nil,
         registered: false,
+        carried: "",
+        refused: "",
+        held_until: 0.0,
         started_at: 0.0,
         ended: false,
         last_flush: "never",
@@ -188,7 +200,9 @@ pub fn server_url() -> str {
 /// What the game says about its run beyond what the engine does, sent when
 /// the run is first described to the server: `app_version`, `locale`, and
 /// `meta` facts (merged over the engine's). Said before the sink begins
-/// (in `init`); the server keeps the first description it gets.
+/// (in `init`), and again as the game learns more (its GPU, once the window
+/// draws): each batch reads it anew until the server has the run, and the
+/// server keeps the first description it gets.
 pub fn describe(extra: any) {
     let state = service::get();
     state.described = extra;
@@ -247,13 +261,21 @@ pub fn flush_asked() {
 
 /// The run begins, once the clock reads: its id, the earlier runs' batches
 /// and a crashed run's tail read, this run written down, the policy asked.
+/// A sink made again in a run (the game building its scenes again) reads on
+/// from where the one before it stopped, under the same numbers: the log is
+/// the run's, and read from its start it would all go again.
 pub fn begin(sink: &mut Sink, node: Node) {
     let state = service::get();
     state.log_sink = node;
     sink.started_at = time::unix_time();
     sink.run = core::run_id();
+    if state.log_cursor > 0 {
+        sink.cursor = state.log_cursor;
+        sink.seq = state.log_seq;
+    }
     sink.session = description(sink);
-    sink.earlier = earlier_runs(sink.started_at);
+    let earlier = earlier_runs(sink, sink.started_at);
+    sink.earlier = earlier;
     spool(sink);
     ask_policy(sink, node);
 }
@@ -292,16 +314,62 @@ pub fn waited(sink: &mut Sink, node: Node) {
     wait_for_batch(sink, node);
 }
 
+/// A reload ended the sink's node's waits (`on_hot_reload`): none is counted
+/// as running and no reply as on its way. A batch that was out is held again
+/// before what came since, as one that failed is; the policy is asked again
+/// where it was being asked, and what is held goes within `flush_every`.
+/// False when the run had not begun, which is the node's to begin again.
+pub fn reloaded(sink: &mut Sink, node: Node) -> bool {
+    if sink.started_at <= 0.0 {
+        return false;
+    }
+    sink.waiting = false;
+    sink.earlier_out = 0;
+    if sink.in_flight != 0 {
+        sink.in_flight = 0;
+        let batch = sink.sending;
+        sink.sending = [];
+        hold_back(sink, batch);
+        sink.last_flush = "cut short by a reload: kept for the next try";
+    }
+    if sink.policy != 0 {
+        sink.policy = 0;
+        ask_policy(sink, node);
+    }
+    wait_for_batch(sink, node);
+    send_earlier(sink, node);
+    true
+}
+
 /// What is held goes within `flush_every`: one wait at a time, only while
 /// lines are held.
 fn wait_for_batch(sink: &mut Sink, node: Node) {
     if !node.is_valid() {
         return;
     }
-    if sink.status == SHIPPING && sink.pending.len() > 0 && !sink.waiting {
+    // Offline nothing waits on a clock: the network coming back sends it.
+    if sink.status == SHIPPING && sink.pending.len() > 0 && !sink.waiting && !service::device_offline() {
         sink.waiting = true;
         node.call(FLUSH_LATER);
     }
+}
+
+/// The device's network came or went (`{ online }`): back online, what
+/// waited goes now, or the policy is asked when it never answered.
+pub fn network_changed(sink: &mut Sink, node: Node, e: any) {
+    if !e[service::ONLINE].as_bool() || sink.url == "" || sink.started_at <= 0.0 {
+        return;
+    }
+    if sink.status != SHIPPING {
+        if sink.policy == 0 && sink.status != STOPPED {
+            ask_policy(sink, node);
+        }
+        return;
+    }
+    take(sink);
+    flush(sink, node);
+    wait_for_batch(sink, node);
+    send_earlier(sink, node);
 }
 
 /// Put away, what is held is sent and written down, as a phone may end the
@@ -335,10 +403,28 @@ pub fn quitting(sink: &mut Sink) {
     spool(sink);
 }
 
+/// The sink's node going while the run goes on (the game building its scenes
+/// again): the lines logged so far read and written down, which the sink
+/// made next sends under this run.
+pub fn freed(sink: &mut Sink) {
+    // A window closing wrote it all down already (`quitting`).
+    if sink.started_at <= 0.0 || sink.ended {
+        return;
+    }
+    // A batch out is on its way, though its answer finds no one: held
+    // again, the sink made next would send it a second time.
+    sink.sending = [];
+    sink.in_flight = 0;
+    if sink.status == SHIPPING {
+        take(sink);
+    }
+    spool(sink);
+}
+
 /// Send what is held now, unless a batch is already out: batches go in
 /// order, and two at once would interleave.
 pub fn flush(sink: &mut Sink, node: Node) -> bool {
-    if sink.status != SHIPPING || sink.in_flight != 0 || sink.pending.len() == 0 {
+    if sink.status != SHIPPING || sink.in_flight != 0 || sink.pending.len() == 0 || time::unix_time() < sink.held_until {
         return false;
     }
     let batch: [Line] = [];
@@ -349,6 +435,9 @@ pub fn flush(sink: &mut Sink, node: Node) -> bool {
         } else {
             rest.push(line);
         }
+    }
+    if !sink.registered {
+        sink.session = description(sink);
     }
     let session = if sink.registered { { CLIENT_SESSION_ID: sink.run } } else { sink.session };
     let id = send(sink, node, session, rendered(batch));
@@ -406,10 +495,19 @@ pub fn settle(sink: &mut Sink, node: Node, reply: any) -> bool {
             line.seq = sink.seq;
             sink.pending.push(line);
         }
+        keep_place(sink);
         sink.last_flush = "{status} · the run was another account's: a new run";
     } else if status == DISABLED {
         hold_back(sink, batch);
         collection_off(sink, node);
+    } else if token_refused(sink, status) {
+        hold_back(sink, batch);
+        sink.last_flush = "{status} · the token was refused: sent again without it";
+        flush(sink, node);
+    } else if status == TOO_MANY {
+        hold_back(sink, batch);
+        sink.held_until = time::unix_time() + RETRY;
+        sink.last_flush = "{status} · too many at once: kept for the next try";
     } else if status >= 400 && status < 500 {
         // Refused for good: retrying would pin the buffer full.
         sink.dropped += batch.len();
@@ -450,17 +548,34 @@ pub fn reported(sink: Sink) {
 }
 
 /// The headers every call carries: the run's id, and the player's token
-/// once there is one, so an early line is adopted when the run signs in.
+/// while the server takes it, so an early line is adopted when the run signs
+/// in. A token past its expiry (the last run's, before the session is
+/// renewed, or one an idle stretch outlasted) or one the server refused is
+/// left out: a bad token is answered 401 and nothing is taken, where lines
+/// sent with none are the run's all the same.
 pub fn headers(sink: Sink) -> [http::Header] {
     let out = [
         http::Header { name: core::CONTENT_TYPE, value: "application/json" },
         http::Header { name: "x-gamend-session", value: sink.run },
     ];
-    let token = core::access_token();
+    let token = token_now(sink);
     if token != "" {
         out.push(http::Header { name: core::AUTHORIZATION, value: "Bearer " + token });
     }
     out
+}
+
+/// The token a call made now carries, or "" for none.
+fn token_now(sink: Sink) -> str {
+    let token = core::access_token();
+    if token != "" && token != sink.refused && !core::stale(0.0) { token } else { "" }
+}
+
+/// The token a 401 would refuse, for a call going out now: the one it
+/// carries, else the last one a call carried.
+fn carried_now(sink: Sink) -> str {
+    let token = token_now(sink);
+    if token != "" { token } else { sink.carried }
 }
 
 /// What the server asked for: on or off, a level floor, per-category floors,
@@ -560,8 +675,14 @@ fn ask_policy(sink: &mut Sink, node: Node) {
     if !node.is_valid() {
         return;
     }
+    // Offline asks nothing: the first line logged back online asks.
+    if service::device_offline() {
+        sink.last_flush = "offline: the policy is asked when the network is back";
+        return;
+    }
     sink.asked_at = time::unix_time();
     let url = sink.url + POLICY_PATH;
+    sink.carried = carried_now(sink);
     let opts: any = { HEADERS: headers(sink), TIMEOUT_SECONDS: 10.0 };
     sink.policy = http::request(url, opts);
     node.call(SETTLE_REPLY, sink.policy);
@@ -571,6 +692,9 @@ fn policy_came(sink: &mut Sink, node: Node, reply: any) {
     let policy = if reply[core::STATUS].as_int() == 200 { parsed(reply[core::BODY]) } else { nil };
     if policy.kind() != types::KIND_MAP {
         sink.last_flush = "no policy ({describe_reply(reply)}): asking again";
+        if token_refused(sink, reply[core::STATUS].as_int()) {
+            ask_policy(sink, node);
+        }
         return;
     }
     apply_policy(sink, unwrap(policy));
@@ -601,6 +725,14 @@ fn earlier_came(sink: &mut Sink, node: Node, reply: any) {
         collection_off(sink, node);
         return;
     }
+    if token_refused(sink, status) {
+        send_earlier(sink, node);
+        return;
+    }
+    if status == TOO_MANY {
+        sink.held_until = time::unix_time() + RETRY;
+        return;
+    }
     if (core::ok(reply) || (status >= 400 && status < 500)) && sink.earlier.len() > 0 {
         sink.earlier.remove(0);
         spool(sink);
@@ -608,8 +740,20 @@ fn earlier_came(sink: &mut Sink, node: Node, reply: any) {
     }
 }
 
+/// Whether `status` refuses the token the sink's calls carried (401), which
+/// is then left out until the session has another: the call is worth making
+/// again without it. False for a 401 no token was in, which is an answer for
+/// good.
+fn token_refused(sink: &mut Sink, status: int) -> bool {
+    if status != UNAUTHORIZED || sink.carried == "" || sink.carried == sink.refused {
+        return false;
+    }
+    sink.refused = sink.carried;
+    true
+}
+
 fn send_earlier(sink: &mut Sink, node: Node) {
-    if sink.status != SHIPPING || sink.earlier_out != 0 || sink.earlier.len() == 0 {
+    if sink.status != SHIPPING || sink.earlier_out != 0 || sink.earlier.len() == 0 || time::unix_time() < sink.held_until {
         return;
     }
     let batch = sink.earlier[0];
@@ -629,6 +773,20 @@ fn unwrap(body: any) -> any {
 /// The lines logged since the last read that the policy wants; true when
 /// one of them is an error, which flushes at once.
 fn take(sink: &mut Sink) -> bool {
+    let urgent = read_lines(sink);
+    keep_place(sink);
+    urgent
+}
+
+/// Where the reading has come to and the last number given, kept on the
+/// service, which outlives the sink's node: the sink made next reads on.
+fn keep_place(sink: Sink) {
+    let state = service::get();
+    state.log_cursor = sink.cursor;
+    state.log_seq = sink.seq;
+}
+
+fn read_lines(sink: &mut Sink) -> bool {
     let read = log::since(sink.cursor);
     sink.cursor = read.cursor;
     // Numbered here, not by the engine: a gap then means lines really lost
@@ -768,12 +926,19 @@ fn trim(sink: &mut Sink) {
 }
 
 /// Post a batch under a run: the request's id, or 0 when none went out.
-fn send(sink: Sink, node: Node, session: any, entries: any) -> int {
+fn send(sink: &mut Sink, node: Node, session: any, entries: any) -> int {
     if !node.is_valid() {
+        return 0;
+    }
+    // Offline sends nothing: the lines wait, held and spooled, for the
+    // network, whose first line logged sends them.
+    if service::device_offline() {
+        sink.last_flush = "offline: kept until the network is back";
         return 0;
     }
     let body = json::encode({ SESSION: session, ENTRIES: entries });
     let url = sink.url + INGEST_PATH;
+    sink.carried = carried_now(sink);
     let opts: any = {
         METHOD: "POST",
         HEADERS: headers(sink),
@@ -876,8 +1041,10 @@ fn forget_spool() {
 /// The batches earlier runs left unsent; the last is the run before this
 /// one, which wrote itself down first: where it was cut short (a crash, a
 /// panic) it takes its log's tail, so that run is the one marked. A run
-/// with nothing left is dropped.
-fn earlier_runs(now: float) -> [any] {
+/// with nothing left is dropped. A batch of this run itself is what its
+/// sink before this one left: held again here, before what is read next,
+/// so its lines go in their order.
+fn earlier_runs(sink: &mut Sink, now: float) -> [any] {
     let out: [any] = [];
     let spool = save::read(SPOOL);
     let batches = if spool.kind() == types::KIND_MAP { spool[BATCHES] } else { nil };
@@ -888,6 +1055,12 @@ fn earlier_runs(now: float) -> [any] {
     for i in 0..count {
         let batch = batches[i];
         if batch[SESSION][CLIENT_SESSION_ID].kind() != types::KIND_STRING || batch[ENTRIES].kind() != types::KIND_LIST {
+            continue;
+        }
+        if batch[SESSION][CLIENT_SESSION_ID].as_str() == sink.run {
+            for entry in batch[ENTRIES] {
+                sink.pending.push(held_line(entry));
+            }
             continue;
         }
         if i == count - 1 && !batch[ENDED].as_bool() && !engine::target().editor {
@@ -906,6 +1079,23 @@ fn earlier_runs(now: float) -> [any] {
         }
     }
     out
+}
+
+/// A line as the spool kept it, held again: its repeat is in its message.
+fn held_line(entry: any) -> Line {
+    let at = entry[AT];
+    Line {
+        seq: entry[SEQ].as_int(),
+        at: if at.kind() == types::KIND_INT { at.as_int() as float } else { at.as_float() },
+        level: entry[LEVEL].text(),
+        category: entry[CATEGORY].text(),
+        message: entry[core::MESSAGE].text(),
+        lobby_id: entry[LOBBY_ID].text(),
+        screen: entry[SCREEN].text(),
+        repeat: 1,
+        name: if entry.has(NAME) { entry[NAME].text() } else { "" },
+        data: if entry.has(DATA) { entry[DATA] } else { nil },
+    }
 }
 
 /// The tail of the last run's log file, when it recorded an error or a panic.

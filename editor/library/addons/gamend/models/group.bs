@@ -11,6 +11,8 @@ pub struct Group {
     pub max_members: int,
     pub member_count: int?,
     pub metadata: { str: any },
+    pub my_permissions: [str]?,
+    pub my_role: str?,
     pub slowdown: int?,
     pub slug: str,
     pub title: str,

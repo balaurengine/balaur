@@ -18,6 +18,9 @@ use addons::gamend::models::ok_response;
 // `options` for the query where the operation has them; either may be
 // left out when the call has nothing to put in it. It is async, and
 // answers what `core::rest` answers: `await lobbies::get_lobby(id)`.
+// A call that writes takes an `idempotency_key` last, left out too: the
+// server runs a write once for a key, and answers a retry with the
+// first reply (`core::rest`).
 // With a path parameter empty or a required field left out it sends
 // nothing and logs which, and answers an `error` naming it.
 
@@ -43,11 +46,11 @@ pub async fn unread_count(options: any) -> any {
 
 /// Delete your own chat message
 /// `DELETE /api/v1/chat/messages/{id}`
-pub async fn delete_chat_message(id: str) -> any {
+pub async fn delete_chat_message(id: str, idempotency_key: any) -> any {
     if id == "" {
         return core::missing("gamend::chat::delete_chat_message", "id");
     }
-    let reply = await core::rest("DELETE", "/api/v1/chat/messages/{id}");
+    let reply = await core::rest("DELETE", "/api/v1/chat/messages/{id}", nil, idempotency_key);
     if core::response_is(reply, 200) {
         let result = types::decode(ok_response::OkResponse, core::body(reply));
         return core::checked_reply(reply, result.errors);
@@ -128,7 +131,7 @@ pub async fn list_party_mutes(options: any) -> any {
 
 /// Mark chat as read
 /// `POST /api/v1/chat/read`
-pub async fn mark_chat_read(params: any) -> any {
+pub async fn mark_chat_read(params: any, idempotency_key: any) -> any {
     if !core::given(params, "chat_type") {
         return core::missing("gamend::chat::mark_chat_read", "chat_type");
     }
@@ -138,7 +141,7 @@ pub async fn mark_chat_read(params: any) -> any {
     if !core::given(params, "message_id") {
         return core::missing("gamend::chat::mark_chat_read", "message_id");
     }
-    let reply = await core::rest("POST", "/api/v1/chat/read", params);
+    let reply = await core::rest("POST", "/api/v1/chat/read", params, idempotency_key);
     if core::response_is(reply, 200) {
         let result = types::decode(chat_read_cursor_response::ChatReadCursorResponse, core::body(reply));
         return core::checked_reply(reply, result.errors);
@@ -148,14 +151,14 @@ pub async fn mark_chat_read(params: any) -> any {
 
 /// Mute a player in a group
 /// `POST /api/v1/groups/{id}/mute`
-pub async fn mute_group_member(id: str, params: any) -> any {
+pub async fn mute_group_member(id: str, params: any, idempotency_key: any) -> any {
     if id == "" {
         return core::missing("gamend::chat::mute_group_member", "id");
     }
     if !core::given(params, "target_user_id") {
         return core::missing("gamend::chat::mute_group_member", "target_user_id");
     }
-    let reply = await core::rest("POST", "/api/v1/groups/{id}/mute", params);
+    let reply = await core::rest("POST", "/api/v1/groups/{id}/mute", params, idempotency_key);
     if core::response_is(reply, 200) {
         let result = types::decode(chat_mute_record_response::ChatMuteRecordResponse, core::body(reply));
         return core::checked_reply(reply, result.errors);
@@ -165,11 +168,11 @@ pub async fn mute_group_member(id: str, params: any) -> any {
 
 /// Mute a player in your lobby
 /// `POST /api/v1/lobbies/mute`
-pub async fn mute_lobby_member(params: any) -> any {
+pub async fn mute_lobby_member(params: any, idempotency_key: any) -> any {
     if !core::given(params, "target_user_id") {
         return core::missing("gamend::chat::mute_lobby_member", "target_user_id");
     }
-    let reply = await core::rest("POST", "/api/v1/lobbies/mute", params);
+    let reply = await core::rest("POST", "/api/v1/lobbies/mute", params, idempotency_key);
     if core::response_is(reply, 200) {
         let result = types::decode(chat_mute_record_response::ChatMuteRecordResponse, core::body(reply));
         return core::checked_reply(reply, result.errors);
@@ -179,11 +182,11 @@ pub async fn mute_lobby_member(params: any) -> any {
 
 /// Mute a player in your party
 /// `POST /api/v1/parties/mute`
-pub async fn mute_party_member(params: any) -> any {
+pub async fn mute_party_member(params: any, idempotency_key: any) -> any {
     if !core::given(params, "target_user_id") {
         return core::missing("gamend::chat::mute_party_member", "target_user_id");
     }
-    let reply = await core::rest("POST", "/api/v1/parties/mute", params);
+    let reply = await core::rest("POST", "/api/v1/parties/mute", params, idempotency_key);
     if core::response_is(reply, 200) {
         let result = types::decode(chat_mute_record_response::ChatMuteRecordResponse, core::body(reply));
         return core::checked_reply(reply, result.errors);
@@ -193,11 +196,11 @@ pub async fn mute_party_member(params: any) -> any {
 
 /// Report a chat message
 /// `POST /api/v1/chat/messages/{id}/report`
-pub async fn report_chat_message(id: str, params: any) -> any {
+pub async fn report_chat_message(id: str, params: any, idempotency_key: any) -> any {
     if id == "" {
         return core::missing("gamend::chat::report_chat_message", "id");
     }
-    let reply = await core::rest("POST", "/api/v1/chat/messages/{id}/report", params);
+    let reply = await core::rest("POST", "/api/v1/chat/messages/{id}/report", params, idempotency_key);
     if core::response_is(reply, 200) {
         let result = types::decode(ok_response::OkResponse, core::body(reply));
         return core::checked_reply(reply, result.errors);
@@ -207,7 +210,7 @@ pub async fn report_chat_message(id: str, params: any) -> any {
 
 /// Send a chat message
 /// `POST /api/v1/chat/messages`
-pub async fn send_chat_message(params: any) -> any {
+pub async fn send_chat_message(params: any, idempotency_key: any) -> any {
     if !core::given(params, "chat_type") {
         return core::missing("gamend::chat::send_chat_message", "chat_type");
     }
@@ -217,7 +220,7 @@ pub async fn send_chat_message(params: any) -> any {
     if !core::given(params, "content") {
         return core::missing("gamend::chat::send_chat_message", "content");
     }
-    let reply = await core::rest("POST", "/api/v1/chat/messages", params);
+    let reply = await core::rest("POST", "/api/v1/chat/messages", params, idempotency_key);
     if core::response_is(reply, 201) {
         let result = types::decode(chat_message_response::ChatMessageResponse, core::body(reply));
         return core::checked_reply(reply, result.errors);
@@ -227,14 +230,14 @@ pub async fn send_chat_message(params: any) -> any {
 
 /// Lift a mute in a group
 /// `POST /api/v1/groups/{id}/unmute`
-pub async fn unmute_group_member(id: str, params: any) -> any {
+pub async fn unmute_group_member(id: str, params: any, idempotency_key: any) -> any {
     if id == "" {
         return core::missing("gamend::chat::unmute_group_member", "id");
     }
     if !core::given(params, "target_user_id") {
         return core::missing("gamend::chat::unmute_group_member", "target_user_id");
     }
-    let reply = await core::rest("POST", "/api/v1/groups/{id}/unmute", params);
+    let reply = await core::rest("POST", "/api/v1/groups/{id}/unmute", params, idempotency_key);
     if core::response_is(reply, 200) {
         let result = types::decode(deleted_count_response::DeletedCountResponse, core::body(reply));
         return core::checked_reply(reply, result.errors);
@@ -244,11 +247,11 @@ pub async fn unmute_group_member(id: str, params: any) -> any {
 
 /// Lift a mute in your lobby
 /// `POST /api/v1/lobbies/unmute`
-pub async fn unmute_lobby_member(params: any) -> any {
+pub async fn unmute_lobby_member(params: any, idempotency_key: any) -> any {
     if !core::given(params, "target_user_id") {
         return core::missing("gamend::chat::unmute_lobby_member", "target_user_id");
     }
-    let reply = await core::rest("POST", "/api/v1/lobbies/unmute", params);
+    let reply = await core::rest("POST", "/api/v1/lobbies/unmute", params, idempotency_key);
     if core::response_is(reply, 200) {
         let result = types::decode(deleted_count_response::DeletedCountResponse, core::body(reply));
         return core::checked_reply(reply, result.errors);
@@ -258,11 +261,11 @@ pub async fn unmute_lobby_member(params: any) -> any {
 
 /// Lift a mute in your party
 /// `POST /api/v1/parties/unmute`
-pub async fn unmute_party_member(params: any) -> any {
+pub async fn unmute_party_member(params: any, idempotency_key: any) -> any {
     if !core::given(params, "target_user_id") {
         return core::missing("gamend::chat::unmute_party_member", "target_user_id");
     }
-    let reply = await core::rest("POST", "/api/v1/parties/unmute", params);
+    let reply = await core::rest("POST", "/api/v1/parties/unmute", params, idempotency_key);
     if core::response_is(reply, 200) {
         let result = types::decode(deleted_count_response::DeletedCountResponse, core::body(reply));
         return core::checked_reply(reply, result.errors);
@@ -272,11 +275,11 @@ pub async fn unmute_party_member(params: any) -> any {
 
 /// Update your own chat message
 /// `PATCH /api/v1/chat/messages/{id}`
-pub async fn update_chat_message(id: str, params: any) -> any {
+pub async fn update_chat_message(id: str, params: any, idempotency_key: any) -> any {
     if id == "" {
         return core::missing("gamend::chat::update_chat_message", "id");
     }
-    let reply = await core::rest("PATCH", "/api/v1/chat/messages/{id}", params);
+    let reply = await core::rest("PATCH", "/api/v1/chat/messages/{id}", params, idempotency_key);
     if core::response_is(reply, 200) {
         let result = types::decode(chat_message_response::ChatMessageResponse, core::body(reply));
         return core::checked_reply(reply, result.errors);

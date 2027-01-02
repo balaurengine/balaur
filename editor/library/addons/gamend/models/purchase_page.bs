@@ -1,0 +1,10 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+use page_meta;
+use purchase;
+
+pub struct PurchasePage {
+    pub data: [purchase::Purchase],
+    pub meta: page_meta::PageMeta,
+}

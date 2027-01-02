@@ -8,6 +8,7 @@ pub struct GroupMember {
     pub inserted_at: str,
     pub is_online: bool,
     pub last_seen_at: str,
+    pub permissions: [str],
     pub profile_url: str,
     pub role: str,
     pub user_id: str,

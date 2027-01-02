@@ -1,0 +1,10 @@
+// Written by clients/sdkgen (balaur) from the OpenAPI document.
+// Do not edit; edit the generator or the spec and run
+// clients/generate_balaur.sh.
+
+// What arrives on `leaderboard` topics, as `events::decode` names it:
+// `use addons::gamend::events::leaderboard;`, then `leaderboard::<NAME>`.
+
+pub const DELETED: str = "leaderboard_deleted";
+pub const RECORDS_CHANGED: str = "leaderboard_records_changed";
+pub const UPDATED: str = "leaderboard_updated";

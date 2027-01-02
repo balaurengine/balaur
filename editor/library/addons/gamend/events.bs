@@ -22,7 +22,7 @@ pub struct Message {
     pub payload: any,
 }
 
-fn names() -> [SocketEvent] {
+fn user_names() -> [SocketEvent] {
     [
         SocketEvent { channel: "user", name: "updated", signal: "user_updated" },
         SocketEvent { channel: "user", name: "notification_created", signal: "notification_emitted" },
@@ -35,11 +35,13 @@ fn names() -> [SocketEvent] {
         SocketEvent { channel: "user", name: "purchase_updated", signal: "purchase_updated" },
         SocketEvent { channel: "user", name: "entitlement_changed", signal: "entitlement_changed" },
         SocketEvent { channel: "user", name: "result_started", signal: "result_started" },
+        SocketEvent { channel: "user", name: "result_updated", signal: "result_updated" },
         SocketEvent { channel: "user", name: "result_event", signal: "result_event" },
         SocketEvent { channel: "user", name: "result_ended", signal: "result_ended" },
         SocketEvent { channel: "user", name: "chat_message_created", signal: "friend_chat_message" },
         SocketEvent { channel: "user", name: "chat_message_updated", signal: "friend_chat_message_updated" },
         SocketEvent { channel: "user", name: "chat_message_deleted", signal: "friend_chat_message_deleted" },
+        SocketEvent { channel: "user", name: "chat_read", signal: "chat_read" },
         SocketEvent { channel: "user", name: "chat_muted", signal: "chat_muted" },
         SocketEvent { channel: "user", name: "chat_unmuted", signal: "chat_unmuted" },
         SocketEvent { channel: "user", name: "account_banned", signal: "account_banned" },
@@ -48,6 +50,7 @@ fn names() -> [SocketEvent] {
         SocketEvent { channel: "user", name: "quest_completed", signal: "quest_completed" },
         SocketEvent { channel: "user", name: "quest_claimed", signal: "quest_claimed" },
         SocketEvent { channel: "user", name: "group_invite_accepted", signal: "group_invite_accepted" },
+        SocketEvent { channel: "user", name: "group_invite_declined", signal: "group_invite_declined" },
         SocketEvent { channel: "user", name: "group_invite_cancelled", signal: "group_invite_cancelled" },
         SocketEvent { channel: "user", name: "group_join_request_approved", signal: "group_join_request_approved" },
         SocketEvent { channel: "user", name: "group_join_request_rejected", signal: "group_join_request_rejected" },
@@ -78,6 +81,11 @@ fn names() -> [SocketEvent] {
         SocketEvent { channel: "user", name: "webrtc:channel_open", signal: "webrtc_channel_open" },
         SocketEvent { channel: "user", name: "webrtc:channel_closed", signal: "webrtc_channel_closed" },
         SocketEvent { channel: "user", name: "webrtc:state", signal: "webrtc_state" },
+    ]
+}
+
+fn lobby_names() -> [SocketEvent] {
+    [
         SocketEvent { channel: "lobby", name: "updated", signal: "lobby_updated" },
         SocketEvent { channel: "lobby", name: "user_joined", signal: "lobby_member_joined" },
         SocketEvent { channel: "lobby", name: "user_left", signal: "lobby_member_left" },
@@ -95,29 +103,54 @@ fn names() -> [SocketEvent] {
         SocketEvent { channel: "lobby", name: "chat_message_updated", signal: "lobby_chat_message_updated" },
         SocketEvent { channel: "lobby", name: "chat_message_deleted", signal: "lobby_chat_message_deleted" },
         SocketEvent { channel: "lobby", name: "result_started", signal: "lobby_result_started" },
+        SocketEvent { channel: "lobby", name: "result_updated", signal: "lobby_result_updated" },
         SocketEvent { channel: "lobby", name: "result_event", signal: "lobby_result_event" },
         SocketEvent { channel: "lobby", name: "result_ended", signal: "lobby_result_ended" },
+    ]
+}
+
+fn lobbies_names() -> [SocketEvent] {
+    [
         SocketEvent { channel: "lobbies", name: "lobby_created", signal: "lobby_created" },
         SocketEvent { channel: "lobbies", name: "lobby_updated", signal: "lobby_list_updated" },
         SocketEvent { channel: "lobbies", name: "lobby_deleted", signal: "lobby_deleted" },
         SocketEvent { channel: "lobbies", name: "lobby_membership_changed", signal: "lobby_membership_changed" },
+    ]
+}
+
+fn group_names() -> [SocketEvent] {
+    [
         SocketEvent { channel: "group", name: "updated", signal: "group_updated" },
         SocketEvent { channel: "group", name: "member_joined", signal: "group_member_joined" },
         SocketEvent { channel: "group", name: "member_left", signal: "group_member_left" },
         SocketEvent { channel: "group", name: "member_kicked", signal: "group_member_kicked" },
         SocketEvent { channel: "group", name: "member_promoted", signal: "group_member_promoted" },
         SocketEvent { channel: "group", name: "member_demoted", signal: "group_member_demoted" },
+        SocketEvent { channel: "group", name: "member_role_changed", signal: "group_member_role_changed" },
         SocketEvent { channel: "group", name: "member_online", signal: "group_member_online" },
         SocketEvent { channel: "group", name: "member_offline", signal: "group_member_offline" },
         SocketEvent { channel: "group", name: "member_updated", signal: "group_member_updated" },
+        SocketEvent { channel: "group", name: "join_request_created", signal: "group_join_request_created" },
+        SocketEvent { channel: "group", name: "join_request_cancelled", signal: "group_join_request_cancelled" },
         SocketEvent { channel: "group", name: "join_request_approved", signal: "group_join_request_approved" },
         SocketEvent { channel: "group", name: "join_request_rejected", signal: "group_join_request_rejected" },
+        SocketEvent { channel: "group", name: "deleted", signal: "joined_group_deleted" },
         SocketEvent { channel: "group", name: "chat_message_created", signal: "group_chat_message" },
         SocketEvent { channel: "group", name: "chat_message_updated", signal: "group_chat_message_updated" },
         SocketEvent { channel: "group", name: "chat_message_deleted", signal: "group_chat_message_deleted" },
+    ]
+}
+
+fn groups_names() -> [SocketEvent] {
+    [
         SocketEvent { channel: "groups", name: "group_created", signal: "group_created" },
         SocketEvent { channel: "groups", name: "group_updated", signal: "group_list_updated" },
         SocketEvent { channel: "groups", name: "group_deleted", signal: "group_deleted" },
+    ]
+}
+
+fn party_names() -> [SocketEvent] {
+    [
         SocketEvent { channel: "party", name: "updated", signal: "party_updated" },
         SocketEvent { channel: "party", name: "member_joined", signal: "party_member_joined" },
         SocketEvent { channel: "party", name: "member_left", signal: "party_member_left" },
@@ -132,6 +165,33 @@ fn names() -> [SocketEvent] {
         SocketEvent { channel: "party", name: "chat_message_created", signal: "party_chat_message" },
         SocketEvent { channel: "party", name: "chat_message_updated", signal: "party_chat_message_updated" },
         SocketEvent { channel: "party", name: "chat_message_deleted", signal: "party_chat_message_deleted" },
+    ]
+}
+
+fn tournament_names() -> [SocketEvent] {
+    [
+        SocketEvent { channel: "tournament", name: "updated", signal: "watched_tournament_updated" },
+        SocketEvent { channel: "tournament", name: "match_resolved", signal: "watched_tournament_match_resolved" },
+        SocketEvent { channel: "tournament", name: "deleted", signal: "watched_tournament_deleted" },
+    ]
+}
+
+fn leaderboard_names() -> [SocketEvent] {
+    [
+        SocketEvent { channel: "leaderboard", name: "records_changed", signal: "leaderboard_records_changed" },
+        SocketEvent { channel: "leaderboard", name: "updated", signal: "leaderboard_updated" },
+        SocketEvent { channel: "leaderboard", name: "deleted", signal: "leaderboard_deleted" },
+    ]
+}
+
+fn quests_names() -> [SocketEvent] {
+    [
+        SocketEvent { channel: "quests", name: "quests_changed", signal: "quests_changed" },
+    ]
+}
+
+fn signaling_names() -> [SocketEvent] {
+    [
         SocketEvent { channel: "signaling", name: "user_joined", signal: "signaling_user_joined" },
         SocketEvent { channel: "signaling", name: "user_rejoined", signal: "signaling_user_rejoined" },
         SocketEvent { channel: "signaling", name: "user_left", signal: "signaling_user_left" },
@@ -140,6 +200,17 @@ fn names() -> [SocketEvent] {
         SocketEvent { channel: "signaling", name: "ice", signal: "signaling_ice" },
         SocketEvent { channel: "signaling", name: "room_closed", signal: "signaling_room_closed" },
     ]
+}
+
+/// Every channel's rows, in the table's order.
+fn names() -> [SocketEvent] {
+    let all: [SocketEvent] = [];
+    for rows in [user_names(), lobby_names(), lobbies_names(), group_names(), groups_names(), party_names(), tournament_names(), leaderboard_names(), quests_names(), signaling_names()] {
+        for row in rows {
+            all.push(row);
+        }
+    }
+    all
 }
 
 /// Every row of the table: the channel a topic belongs to, the event the

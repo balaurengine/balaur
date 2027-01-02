@@ -5,6 +5,7 @@
 
 mod client;
 mod live;
+mod logs;
 mod replay;
 
 use std::time::Duration;

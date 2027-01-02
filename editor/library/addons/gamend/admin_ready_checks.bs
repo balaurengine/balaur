@@ -13,6 +13,9 @@ use addons::gamend::models::ready_check_outcomes_response;
 // `options` for the query where the operation has them; either may be
 // left out when the call has nothing to put in it. It is async, and
 // answers what `core::rest` answers: `await lobbies::get_lobby(id)`.
+// A call that writes takes an `idempotency_key` last, left out too: the
+// server runs a write once for a key, and answers a retry with the
+// first reply (`core::rest`).
 // With a path parameter empty or a required field left out it sends
 // nothing and logs which, and answers an `error` naming it.
 
@@ -20,11 +23,11 @@ use core;
 
 /// Force-cancel a pending ready check (admin)
 /// `DELETE /api/v1/admin/ready_checks/{id}`
-pub async fn cancel_ready_check(id: str) -> any {
+pub async fn cancel_ready_check(id: str, idempotency_key: any) -> any {
     if id == "" {
         return core::missing("gamend::admin_ready_checks::cancel_ready_check", "id");
     }
-    let reply = await core::rest("DELETE", "/api/v1/admin/ready_checks/{id}");
+    let reply = await core::rest("DELETE", "/api/v1/admin/ready_checks/{id}", nil, idempotency_key);
     if core::response_is(reply, 200) {
         let result = types::decode(admin_ready_check_response::AdminReadyCheckResponse, core::body(reply));
         return core::checked_reply(reply, result.errors);

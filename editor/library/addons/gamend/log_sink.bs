@@ -4,6 +4,7 @@
 
 use core;
 use logs;
+use service;
 
 pub class LogSink {
     /// Lines held before a batch goes, and the most seconds one waits; an
@@ -18,6 +19,7 @@ impl LogSink {
     pub fn init() {
         self.sink = logs::setup("", self.flush_at, self.flush_every);
         events::listen(self.node, logs::LOGGED);
+        events::listen(self.node, service::NETWORK_CHANGED);
         self.node.call("begin");
     }
 
@@ -28,8 +30,24 @@ impl LogSink {
         logs::reported(self.sink);
     }
 
+    /// A reload ended this node's waits: the sink starts them again, or the
+    /// run where it had not begun.
+    pub fn on_hot_reload() {
+        if logs::reloaded(self.sink, self.node) {
+            logs::reported(self.sink);
+        } else {
+            self.node.call("begin");
+        }
+    }
+
     pub fn on_logged(_total: any) {
         logs::heard(self.sink, self.node);
+        logs::reported(self.sink);
+    }
+
+    /// Offline the sink sends nothing; back online it sends what waited.
+    pub fn on_network_changed(e: any) {
+        logs::network_changed(self.sink, self.node, e);
         logs::reported(self.sink);
     }
 
@@ -39,6 +57,11 @@ impl LogSink {
 
     pub fn on_quit_requested() {
         logs::quitting(self.sink);
+    }
+
+    /// The node going: what is held is written down for the sink made next.
+    pub fn on_free() {
+        logs::freed(self.sink);
     }
 
     /// What is held sent now, as the Gamend dock asks (`logs::flush_asked`).

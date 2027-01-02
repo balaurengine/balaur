@@ -15,6 +15,9 @@ use addons::gamend::models::party_stats_response;
 // `options` for the query where the operation has them; either may be
 // left out when the call has nothing to put in it. It is async, and
 // answers what `core::rest` answers: `await lobbies::get_lobby(id)`.
+// A call that writes takes an `idempotency_key` last, left out too: the
+// server runs a write once for a key, and answers a retry with the
+// first reply (`core::rest`).
 // With a path parameter empty or a required field left out it sends
 // nothing and logs which, and answers an `error` naming it.
 
@@ -22,11 +25,11 @@ use core;
 
 /// Accept a party invite
 /// `POST /api/v1/parties/invite/accept`
-pub async fn accept_party_invite(params: any) -> any {
+pub async fn accept_party_invite(params: any, idempotency_key: any) -> any {
     if !core::given(params, "party_id") {
         return core::missing("gamend::parties::accept_party_invite", "party_id");
     }
-    let reply = await core::rest("POST", "/api/v1/parties/invite/accept", params);
+    let reply = await core::rest("POST", "/api/v1/parties/invite/accept", params, idempotency_key);
     if core::response_is(reply, 200) {
         let result = types::decode(party_response::PartyResponse, core::body(reply));
         return core::checked_reply(reply, result.errors);
@@ -36,11 +39,11 @@ pub async fn accept_party_invite(params: any) -> any {
 
 /// Cancel a pending party invite (leader only)
 /// `POST /api/v1/parties/invite/cancel`
-pub async fn cancel_party_invite(params: any) -> any {
+pub async fn cancel_party_invite(params: any, idempotency_key: any) -> any {
     if !core::given(params, "target_user_id") {
         return core::missing("gamend::parties::cancel_party_invite", "target_user_id");
     }
-    let reply = await core::rest("POST", "/api/v1/parties/invite/cancel", params);
+    let reply = await core::rest("POST", "/api/v1/parties/invite/cancel", params, idempotency_key);
     if core::response_is(reply, 200) {
         let result = types::decode(ok_response::OkResponse, core::body(reply));
         return core::checked_reply(reply, result.errors);
@@ -50,8 +53,8 @@ pub async fn cancel_party_invite(params: any) -> any {
 
 /// Create a party
 /// `POST /api/v1/parties`
-pub async fn create_party(params: any) -> any {
-    let reply = await core::rest("POST", "/api/v1/parties", params);
+pub async fn create_party(params: any, idempotency_key: any) -> any {
+    let reply = await core::rest("POST", "/api/v1/parties", params, idempotency_key);
     if core::response_is(reply, 201) {
         let result = types::decode(party_response::PartyResponse, core::body(reply));
         return core::checked_reply(reply, result.errors);
@@ -61,11 +64,11 @@ pub async fn create_party(params: any) -> any {
 
 /// Decline a party invite
 /// `POST /api/v1/parties/invite/decline`
-pub async fn decline_party_invite(params: any) -> any {
+pub async fn decline_party_invite(params: any, idempotency_key: any) -> any {
     if !core::given(params, "party_id") {
         return core::missing("gamend::parties::decline_party_invite", "party_id");
     }
-    let reply = await core::rest("POST", "/api/v1/parties/invite/decline", params);
+    let reply = await core::rest("POST", "/api/v1/parties/invite/decline", params, idempotency_key);
     if core::response_is(reply, 200) {
         let result = types::decode(ok_response::OkResponse, core::body(reply));
         return core::checked_reply(reply, result.errors);
@@ -75,8 +78,8 @@ pub async fn decline_party_invite(params: any) -> any {
 
 /// Disband the current party (leader only)
 /// `POST /api/v1/parties/disband`
-pub async fn disband_party() -> any {
-    let reply = await core::rest("POST", "/api/v1/parties/disband");
+pub async fn disband_party(idempotency_key: any) -> any {
+    let reply = await core::rest("POST", "/api/v1/parties/disband", nil, idempotency_key);
     if core::response_is(reply, 200) {
         let result = types::decode(ok_response::OkResponse, core::body(reply));
         return core::checked_reply(reply, result.errors);
@@ -86,11 +89,11 @@ pub async fn disband_party() -> any {
 
 /// Invite a user to the party (leader only)
 /// `POST /api/v1/parties/invite`
-pub async fn invite_to_party(params: any) -> any {
+pub async fn invite_to_party(params: any, idempotency_key: any) -> any {
     if !core::given(params, "target_user_id") {
         return core::missing("gamend::parties::invite_to_party", "target_user_id");
     }
-    let reply = await core::rest("POST", "/api/v1/parties/invite", params);
+    let reply = await core::rest("POST", "/api/v1/parties/invite", params, idempotency_key);
     if core::response_is(reply, 200) {
         let result = types::decode(ok_response::OkResponse, core::body(reply));
         return core::checked_reply(reply, result.errors);
@@ -100,11 +103,11 @@ pub async fn invite_to_party(params: any) -> any {
 
 /// Kick a member from the party (leader only)
 /// `POST /api/v1/parties/kick`
-pub async fn kick_party_member(params: any) -> any {
+pub async fn kick_party_member(params: any, idempotency_key: any) -> any {
     if !core::given(params, "target_user_id") {
         return core::missing("gamend::parties::kick_party_member", "target_user_id");
     }
-    let reply = await core::rest("POST", "/api/v1/parties/kick", params);
+    let reply = await core::rest("POST", "/api/v1/parties/kick", params, idempotency_key);
     if core::response_is(reply, 200) {
         let result = types::decode(ok_response::OkResponse, core::body(reply));
         return core::checked_reply(reply, result.errors);
@@ -114,8 +117,8 @@ pub async fn kick_party_member(params: any) -> any {
 
 /// Leave the current party
 /// `POST /api/v1/parties/leave`
-pub async fn leave_party() -> any {
-    let reply = await core::rest("POST", "/api/v1/parties/leave");
+pub async fn leave_party(idempotency_key: any) -> any {
+    let reply = await core::rest("POST", "/api/v1/parties/leave", nil, idempotency_key);
     if core::response_is(reply, 200) {
         let result = types::decode(ok_response::OkResponse, core::body(reply));
         return core::checked_reply(reply, result.errors);
@@ -149,8 +152,8 @@ pub async fn list_sent_party_invitations(options: any) -> any {
 
 /// Create a lobby with the party (leader only)
 /// `POST /api/v1/parties/create_lobby`
-pub async fn party_create_lobby(params: any) -> any {
-    let reply = await core::rest("POST", "/api/v1/parties/create_lobby", params);
+pub async fn party_create_lobby(params: any, idempotency_key: any) -> any {
+    let reply = await core::rest("POST", "/api/v1/parties/create_lobby", params, idempotency_key);
     if core::response_is(reply, 201) {
         let result = types::decode(lobby_response::LobbyResponse, core::body(reply));
         return core::checked_reply(reply, result.errors);
@@ -160,11 +163,11 @@ pub async fn party_create_lobby(params: any) -> any {
 
 /// Join a lobby with the party (leader only)
 /// `POST /api/v1/parties/join_lobby/{id}`
-pub async fn party_join_lobby(id: str, params: any) -> any {
+pub async fn party_join_lobby(id: str, params: any, idempotency_key: any) -> any {
     if id == "" {
         return core::missing("gamend::parties::party_join_lobby", "id");
     }
-    let reply = await core::rest("POST", "/api/v1/parties/join_lobby/{id}", params);
+    let reply = await core::rest("POST", "/api/v1/parties/join_lobby/{id}", params, idempotency_key);
     if core::response_is(reply, 200) {
         let result = types::decode(lobby_response::LobbyResponse, core::body(reply));
         return core::checked_reply(reply, result.errors);
@@ -185,11 +188,11 @@ pub async fn party_stats() -> any {
 
 /// Replace a party (leader only)
 /// `POST /api/v1/parties/{id}/replace`
-pub async fn replace_party(id: str, params: any) -> any {
+pub async fn replace_party(id: str, params: any, idempotency_key: any) -> any {
     if id == "" {
         return core::missing("gamend::parties::replace_party", "id");
     }
-    let reply = await core::rest("POST", "/api/v1/parties/{id}/replace", params);
+    let reply = await core::rest("POST", "/api/v1/parties/{id}/replace", params, idempotency_key);
     if core::response_is(reply, 201) {
         let result = types::decode(party_response::PartyResponse, core::body(reply));
         return core::checked_reply(reply, result.errors);
@@ -210,8 +213,8 @@ pub async fn show_party() -> any {
 
 /// Update party settings (leader only)
 /// `PATCH /api/v1/parties`
-pub async fn update_party(params: any) -> any {
-    let reply = await core::rest("PATCH", "/api/v1/parties", params);
+pub async fn update_party(params: any, idempotency_key: any) -> any {
+    let reply = await core::rest("PATCH", "/api/v1/parties", params, idempotency_key);
     if core::response_is(reply, 200) {
         let result = types::decode(party_response::PartyResponse, core::body(reply));
         return core::checked_reply(reply, result.errors);
