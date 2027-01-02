@@ -342,3 +342,82 @@ fn a_file_written_read_and_patched_off_the_frame_answers_what_the_frame_calls_wo
     );
     assert_eq!(field(&app, "Filer", "name"), Some(Str("café".into())));
 }
+
+const LEAVER_BS: &str = "pub class Leaver { node: Node }
+
+impl Leaver {
+    pub async fn init() {
+        await task::frames(600);
+    }
+
+    pub async fn slow() -> any {
+        await task::frames(600);
+        7
+    }
+}
+";
+
+// `Before` parked its waits ahead of the ender's own and `After` one behind
+// it, so the pass that wakes the ender has polled some of the tasks it ends
+// and has the rest still to reach.
+const ENDER_BS: &str =
+    "pub class Ender { node: Node, ended: int, before_nil: bool, after_nil: bool }
+
+impl Ender {
+    pub async fn init() {
+        let root = self.node.parent();
+        let before = root.get_node(\"Before\").call_async(\"slow\", nil);
+        let after = root.get_node(\"After\").call_async(\"slow\", nil);
+        await task::frames(3);
+        root.get_node(\"Before\").detach_script();
+        root.get_node(\"After\").free();
+        self.ended = 1;
+        let first = await task::wait(before);
+        self.before_nil = first == nil;
+        let second = await task::wait(after);
+        self.after_nil = second == nil;
+    }
+}
+";
+
+#[test]
+fn the_tasks_of_a_node_a_task_frees_end_in_the_pass_that_frees_it() {
+    use balaur_script::Value::{Bool, Int};
+    balaur_core::logbuf::capture_for_test();
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(dir.path().join("scripts")).unwrap();
+    std::fs::write(
+        dir.path().join("project.toml"),
+        "[application]\nname = \"fixture\"\nmain_scene = \"main.toml\"\n",
+    )
+    .unwrap();
+    let scene = "[[nodes]]\nid = \"root\"\nname = \"Root\"\n\n\
+                 [[nodes]]\nid = \"before\"\nname = \"Before\"\nparent = \"root\"\nscript = { source = \"scripts/leaver.bs\" }\n\n\
+                 [[nodes]]\nid = \"ender\"\nname = \"Ender\"\nparent = \"root\"\nscript = { source = \"scripts/ender.bs\" }\n\n\
+                 [[nodes]]\nid = \"after\"\nname = \"After\"\nparent = \"root\"\nscript = { source = \"scripts/leaver.bs\" }\n";
+    std::fs::write(dir.path().join("main.toml"), scene).unwrap();
+    std::fs::write(dir.path().join("scripts/leaver.bs"), LEAVER_BS).unwrap();
+    std::fs::write(dir.path().join("scripts/ender.bs"), ENDER_BS).unwrap();
+    let mut app = booted(dir.path());
+    ticked(&mut app, 12);
+    let errors: Vec<_> = balaur_core::logbuf::heard()
+        .into_iter()
+        .filter(|e| e.level == "error")
+        .collect();
+    assert!(errors.is_empty(), "{errors:#?}");
+    assert_eq!(
+        field(&app, "Root/Ender", "ended"),
+        Some(Int(1)),
+        "the control: the ender ran"
+    );
+    assert_eq!(
+        field(&app, "Root/Ender", "before_nil"),
+        Some(Bool(true)),
+        "a wait on a task the pass had polled"
+    );
+    assert_eq!(
+        field(&app, "Root/Ender", "after_nil"),
+        Some(Bool(true)),
+        "a wait on a task the pass had yet to reach"
+    );
+}

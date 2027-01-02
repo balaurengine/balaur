@@ -9,6 +9,7 @@ use balaur_bs::runtime::{Object, RunError, Runtime, Step, Task, Value as L};
 use balaur_core::timers::Settled;
 use balaur_script::Value;
 use std::borrow::Cow;
+use std::collections::VecDeque;
 use std::rc::Rc;
 
 /// An answer woken before anything awaited its token, kept for the node
@@ -50,13 +51,78 @@ pub(super) struct Pending {
     pub(super) done: Option<u64>,
 }
 
+/// Every task waiting on the engine. A pass takes them up one at a time and
+/// the rest stay here, so what ends a node's or a file's tasks from inside
+/// a pass reaches each of them.
+#[derive(Default)]
+pub(super) struct Parked {
+    /// In no pass: parked, or started since the innermost pass began.
+    idle: Vec<Pending>,
+    /// The passes under way, the innermost last.
+    passes: Vec<Pass>,
+}
+
+/// One pass over the tasks that were parked when it began.
+struct Pass {
+    ahead: VecDeque<Pending>,
+    polled: Vec<Pending>,
+}
+
+impl Parked {
+    pub(super) fn push(&mut self, p: Pending) {
+        self.idle.push(p);
+    }
+
+    fn begin(&mut self) {
+        let ahead = VecDeque::from(std::mem::take(&mut self.idle));
+        let polled = Vec::with_capacity(ahead.len());
+        self.passes.push(Pass { ahead, polled });
+    }
+
+    fn next(&mut self) -> Option<Pending> {
+        self.passes.last_mut()?.ahead.pop_front()
+    }
+
+    fn keep(&mut self, p: Pending) {
+        match self.passes.last_mut() {
+            Some(pass) => pass.polled.push(p),
+            None => self.idle.push(p),
+        }
+    }
+
+    // A task started meanwhile is filed behind those the pass went through.
+    fn end(&mut self) {
+        if let Some(mut pass) = self.passes.pop() {
+            pass.polled.append(&mut self.idle);
+            self.idle = pass.polled;
+        }
+    }
+
+    fn take_where(&mut self, pick: impl Fn(&Pending) -> bool) -> Vec<Pending> {
+        let mut taken = vec![];
+        for pass in &mut self.passes {
+            taken.extend(pass.polled.extract_if(.., |p| pick(p)));
+            // Each comes off the front once, and one that stays goes behind.
+            for _ in 0..pass.ahead.len() {
+                match pass.ahead.pop_front() {
+                    Some(p) if pick(&p) => taken.push(p),
+                    Some(p) => pass.ahead.push_back(p),
+                    None => break,
+                }
+            }
+        }
+        taken.extend(self.idle.extract_if(.., |p| pick(p)));
+        taken
+    }
+}
+
 impl BsHost {
     /// Starts async `method` and runs it to its first await; `Some` when it
     /// finished there.
     pub(super) fn start(
         &self,
         file: &File,
-        inst: &Instance,
+        inst: &Rc<Instance>,
         method: &str,
         args: &[L],
         done: Option<u64>,
@@ -205,19 +271,19 @@ impl BsHost {
 
     /// Polls every parked task; one that finishes answers its caller. A
     /// stop freezes the game, and the tasks behind it wait with it, as a task
-    /// waits with a node anything else holds.
+    /// waits with a node anything else holds. A task one of them ends, its
+    /// node freed or its file reloaded, is not polled.
     pub(super) fn run_tasks(&self) {
         let holds = self.holds();
-        let parked = std::mem::take(&mut *self.inner.tasks.borrow_mut());
-        let mut kept = Vec::with_capacity(parked.len());
-        for p in parked {
+        self.inner.tasks.borrow_mut().begin();
+        while let Some(p) = self.next_task() {
             if !self.ticks(p.node, holds) || self.stopped_in(&p.path) {
-                kept.push(p);
+                self.inner.tasks.borrow_mut().keep(p);
                 continue;
             }
             let done = p.done;
             match self.step(p) {
-                Ok(Polled::Waiting(p)) => kept.push(p),
+                Ok(Polled::Waiting(p)) => self.inner.tasks.borrow_mut().keep(p),
                 Ok(Polled::Done(v, done)) => self.answer(done, v),
                 Ok(Polled::Stopped) => {}
                 Err(e) => {
@@ -226,14 +292,17 @@ impl BsHost {
                 }
             }
         }
-        // A task these started meanwhile was filed behind them.
-        let mut tasks = self.inner.tasks.borrow_mut();
-        kept.append(&mut tasks);
-        *tasks = kept;
+        self.inner.tasks.borrow_mut().end();
     }
 
-    // Ends `p`; a caller awaiting it hears nil.
-    fn end(&self, file: &File, p: Pending) {
+    // The task whose turn it is in the pass; the list is let go of before it
+    // runs.
+    fn next_task(&self) -> Option<Pending> {
+        self.inner.tasks.borrow_mut().next()
+    }
+
+    /// Ends `p`; a caller awaiting it hears nil.
+    pub(super) fn end(&self, file: &File, p: Pending) {
         self.answer(p.done, Value::Nil);
         let ended = match file.home.rt.try_borrow_mut() {
             Ok(mut rt) => rt.cancel(p.task),
@@ -266,7 +335,7 @@ impl BsHost {
 
     // One poll of `p` with its instance's object; in an instance with probes a
     // stop holds both, and a trap may hold its stack.
-    fn poll_held(&self, rt: &mut Runtime, inst: &Instance, mut p: Pending) -> Result<Polled> {
+    fn poll_held(&self, rt: &mut Runtime, inst: &Rc<Instance>, mut p: Pending) -> Result<Polled> {
         let Some(mut obj) = inst.obj.borrow_mut().take() else {
             return Ok(Polled::Waiting(p));
         };
@@ -283,7 +352,7 @@ impl BsHost {
         self.charge(&p.path, before, rt.steps());
         let step = match step {
             Ok(Step::Paused(paused)) => {
-                self.hold_task(obj, p, paused);
+                self.hold(inst, obj, Some(p), paused);
                 return Ok(Polled::Stopped);
             }
             other => other,
@@ -313,12 +382,12 @@ impl BsHost {
     }
 
     pub(super) fn has_tasks(&self) -> bool {
-        !self.inner.tasks.borrow().is_empty()
+        !self.inner.tasks.borrow().idle.is_empty()
     }
 
     /// Ends what `node` was running; a caller awaiting one hears nil.
     pub(super) fn cancel(&self, node: u64) {
-        let ended = self.take_where(|p| p.node == node);
+        let ended = self.inner.tasks.borrow_mut().take_where(|p| p.node == node);
         for p in ended {
             let file = self.inner.files.borrow().get(&p.path).map(Rc::clone);
             match file {
@@ -332,7 +401,7 @@ impl BsHost {
     /// Its instances are owed `on_hot_reload` for it, whatever rebuilt them:
     /// what a task was to do next is theirs to start again.
     pub(super) fn forget(&self, key: &str) {
-        let dropped = self.take_where(|p| p.path == key);
+        let dropped = self.inner.tasks.borrow_mut().take_where(|p| p.path == key);
         if !dropped.is_empty() {
             tracing::warn!("{key}: a reload ended {} running task(s)", dropped.len());
             let mut owed = self.inner.reload_owed.borrow_mut();
@@ -343,13 +412,6 @@ impl BsHost {
         for p in dropped {
             self.answer(p.done, Value::Nil);
         }
-    }
-
-    fn take_where(&self, pick: impl Fn(&Pending) -> bool) -> Vec<Pending> {
-        let mut tasks = self.inner.tasks.borrow_mut();
-        let (taken, kept): (Vec<_>, _) = std::mem::take(&mut *tasks).into_iter().partition(&pick);
-        *tasks = kept;
-        taken
     }
 }
 

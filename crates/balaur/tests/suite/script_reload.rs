@@ -124,6 +124,101 @@ fn a_node_held_in_an_any_survives_a_reload_in_a_map_a_list_and_a_nested_map() {
     );
 }
 
+const PARKED: &str = "pub class Parked { node: Node, woke: int, reloads: int, again: int }
+impl Parked {
+    pub async fn init() {
+        await task::frames(600);
+        self.woke = 1;
+    }
+    pub fn on_hot_reload() {
+        self.reloads += 1;
+        self.node.call(\"wait_again\");
+    }
+    pub async fn wait_again() {
+        await task::frames(2);
+        self.again = 1;
+    }
+}
+";
+
+const RELOADER: &str = "pub class Reloader { node: Node, asked: int, failure: str }
+impl Reloader {
+    pub async fn reload_soon(path: str) {
+        await task::frames(2);
+        self.failure = engine::reload_scripts([path]);
+        self.asked = 1;
+    }
+}
+";
+
+// A project task's reload of a file from outside swaps that file's instance
+// at once, mid-pass. A wait left from the memory that went would take the
+// answer meant for the first wait started in the new one.
+#[test]
+fn a_reload_a_task_asks_for_ends_the_tasks_its_pass_holds() {
+    use balaur_script::Value::{Int, Str};
+    balaur_core::logbuf::capture_for_test();
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(dir.path().join("scripts")).unwrap();
+    fixture_project(dir.path());
+    std::fs::write(
+        dir.path().join("main.toml"),
+        "[[nodes]]\nid = \"r\"\nname = \"Reloader\"\nscript = { source = \"scripts/reloader.bs\" }\n\n\
+         [[nodes]]\nid = \"a\"\nname = \"A\"\nparent = \"r\"\n\n\
+         [[nodes]]\nid = \"b\"\nname = \"B\"\nparent = \"r\"\n",
+    )
+    .unwrap();
+    std::fs::write(dir.path().join("scripts/reloader.bs"), RELOADER).unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let root = outside.path().canonicalize().unwrap();
+    std::fs::create_dir_all(root.join("scripts")).unwrap();
+    let parked = root.join("scripts/parked.bs");
+    std::fs::write(&parked, PARKED).unwrap();
+    let mut app = super::tool_modules::booted(dir.path());
+    balaur::file_api::add_root(&app.engine, &root);
+    let path = parked.to_string_lossy().into_owned();
+    let host = app.engine.script_host().unwrap();
+    let [r, a, b] = ["r", "a", "b"].map(|name| {
+        let world = app.engine.world();
+        balaur::node_id_of(balaur_core::ids::find(&world, app.engine.root(), name).unwrap())
+    });
+    // One wait parked ahead of the reloader's own, and one behind it.
+    host.attach_with_props(a, &path, &[]).unwrap();
+    host.call_on(r, "reload_soon", &[Str(path.as_str().into())]);
+    host.attach_with_props(b, &path, &[]).unwrap();
+    for _ in 0..10 {
+        app.tick(1.0 / 60.0);
+    }
+    let errors: Vec<_> = balaur_core::logbuf::heard()
+        .into_iter()
+        .filter(|e| e.level == "error")
+        .collect();
+    assert!(errors.is_empty(), "{errors:#?}");
+    assert_eq!(
+        host.script_field(r, "asked"),
+        Some(Int(1)),
+        "the control: the task asked"
+    );
+    assert_eq!(host.script_field(r, "failure"), Some(Str(String::new())));
+    for (name, held) in [("a", a), ("b", b)] {
+        assert_eq!(
+            host.script_field(held, "reloads"),
+            Some(Int(1)),
+            "{name} hears the reload that ended its wait"
+        );
+        assert_eq!(
+            host.script_field(held, "woke"),
+            Some(Int(0)),
+            "{name}'s wait ran on in memory that is gone"
+        );
+        assert_eq!(
+            host.script_field(held, "again"),
+            Some(Int(1)),
+            "{name}'s wait started by the reload was answered"
+        );
+    }
+}
+
 fn fixture_project(dir: &std::path::Path) {
     std::fs::write(
         dir.join("project.toml"),

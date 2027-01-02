@@ -21,9 +21,10 @@ pub(super) struct Held {
 }
 
 enum Stop {
-    /// A call parked at a line with the object it took, the task when it is
-    /// an async method's poll, and where it stands.
+    /// A call parked at a line: the instance it runs in with the object it
+    /// took, the task when it is an async method's poll, and where it stands.
     Parked {
+        inst: Rc<Instance>,
         obj: Object,
         task: Option<Pending>,
         paused: Paused,
@@ -121,16 +122,25 @@ impl BsHost {
         self.inner.engine.set_frozen(true);
     }
 
-    /// An async method's poll parked at a stop.
-    pub(super) fn hold_task(&self, obj: Object, p: Pending, paused: Paused) {
-        self.hold(p.node, p.path.clone(), obj, Some(p), paused);
-    }
-
-    fn hold(&self, node: u64, path: String, obj: Object, task: Option<Pending>, paused: Paused) {
+    /// A call of `inst` parked at a stop; `task` when it is an async
+    /// method's poll.
+    pub(super) fn hold(
+        &self,
+        inst: &Rc<Instance>,
+        obj: Object,
+        task: Option<Pending>,
+        paused: Paused,
+    ) {
         *self.inner.stopped.borrow_mut() = Some(Held {
-            node,
-            path,
-            stop: Stop::Parked { obj, task, paused },
+            node: inst.node,
+            // copy: the stop outlives the call that reached it.
+            path: inst.path.clone(),
+            stop: Stop::Parked {
+                inst: Rc::clone(inst),
+                obj,
+                task,
+                paused,
+            },
         });
         self.inner.engine.set_frozen(true);
     }
@@ -168,7 +178,7 @@ impl BsHost {
     pub(super) fn run_steppable(
         &self,
         file: &File,
-        inst: &Instance,
+        inst: &Rc<Instance>,
         method: &str,
         args: &[L],
     ) -> Result<Option<Value>> {
@@ -187,7 +197,7 @@ impl BsHost {
         *inst.lent.borrow_mut() = rt.share(&obj);
         let step = match rt.call_method_steppable(&obj, method, args) {
             Ok(Step::Paused(paused)) => {
-                self.hold(inst.node, inst.path.clone(), obj, None, paused);
+                self.hold(inst, obj, None, paused);
                 return Ok(None);
             }
             other => other,
@@ -312,6 +322,7 @@ impl BsHost {
             return;
         };
         let Stop::Parked {
+            inst,
             obj,
             mut task,
             paused,
@@ -330,7 +341,12 @@ impl BsHost {
             *self.inner.stopped.borrow_mut() = Some(Held {
                 node,
                 path,
-                stop: Stop::Parked { obj, task, paused },
+                stop: Stop::Parked {
+                    inst,
+                    obj,
+                    task,
+                    paused,
+                },
             });
             self.inner.resume_owed.set(Some(mode));
             return;
@@ -339,10 +355,11 @@ impl BsHost {
             Some(p) => rt.resume_task(command(mode), &mut p.task),
             None => rt.resume(command(mode)),
         };
+        let mut waiting = None;
         match step {
             Ok(Step::Paused(paused)) => {
                 drop(rt);
-                self.hold(node, path, obj, task, paused);
+                self.hold(&inst, obj, task, paused);
                 return;
             }
             Ok(Step::Done(v)) => {
@@ -350,9 +367,7 @@ impl BsHost {
                     self.answer(p.done, into_neutral(v));
                 }
             }
-            Ok(Step::Waiting) => {
-                self.inner.tasks.borrow_mut().extend(task);
-            }
+            Ok(Step::Waiting) => waiting = task,
             Err(e) => {
                 let e = anyhow!("[{path}] {e}");
                 self.failed(&e);
@@ -360,29 +375,24 @@ impl BsHost {
             }
         }
         drop(rt);
-        self.release_held(&file, node, &path, obj);
+        if let Some(lent) = inst.lent.borrow_mut().take() {
+            file.drop_object(lent);
+        }
+        // Its script left the node under the stop, where `cancel` had no
+        // task to end: the task ends here and the object is freed.
+        let gone = inst.gone.get();
+        match waiting {
+            Some(p) if gone => self.end(&file, p),
+            Some(p) => self.inner.tasks.borrow_mut().push(p),
+            None => {}
+        }
+        if gone {
+            file.drop_object(obj);
+        } else {
+            *inst.obj.borrow_mut() = Some(obj);
+        }
         if !self.is_held() {
             self.inner.engine.set_frozen(false);
-        }
-    }
-
-    // The object goes back to its instance, or is freed if the node went.
-    fn release_held(&self, file: &Rc<File>, node: u64, path: &str, obj: Object) {
-        let inst = self
-            .inner
-            .by_node
-            .borrow()
-            .get(&node)
-            .filter(|i| i.path == path)
-            .cloned();
-        match inst {
-            Some(inst) => {
-                *inst.obj.borrow_mut() = Some(obj);
-                if let Some(lent) = inst.lent.borrow_mut().take() {
-                    file.drop_object(lent);
-                }
-            }
-            None => file.drop_object(obj),
         }
     }
 }

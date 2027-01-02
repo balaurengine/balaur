@@ -16,7 +16,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
-use tasks::{Pending, Unclaimed};
+use tasks::{Parked, Unclaimed};
 
 mod burst;
 mod debug;
@@ -239,7 +239,7 @@ struct Inner {
     /// Every engine function a script compiled for export calls, as
     /// [`api::line`]: what the pack records.
     called: RefCell<std::collections::BTreeSet<String>>,
-    tasks: RefCell<Vec<Pending>>,
+    tasks: RefCell<Parked>,
     /// Answers woken before anything awaited them, by token.
     unclaimed: RefCell<balaur_core::collections::DetHashMap<u64, Unclaimed>>,
     /// Files built with probes, their instance on an engine that can hold a
@@ -1005,7 +1005,7 @@ impl BsHost {
     fn run(
         &self,
         file: &File,
-        inst: &Instance,
+        inst: &Rc<Instance>,
         method: &str,
         args: &[Value],
         done: Option<u64>,
@@ -1020,7 +1020,7 @@ impl BsHost {
     fn run_typed(
         &self,
         file: &File,
-        inst: &Instance,
+        inst: &Rc<Instance>,
         method: &str,
         args: &[L],
         done: Option<u64>,

@@ -218,6 +218,74 @@ fn a_file_from_outside_the_project_stops_beside_it() {
     assert_eq!(field(&app, "game", "frames"), 4);
 }
 
+const STOPPED: &str = "pub class Game { node: Node, pub frames: int }
+impl Game {
+    pub async fn begin() {
+        await task::frames(1);
+        self.frames = 1;
+        await task::frames(600);
+        self.frames = 2;
+    }
+}
+";
+
+/// `STOPPED` loaded, with its `begin` parked at the line after its first wait.
+fn stopped_in_a_task() -> (tempfile::TempDir, App) {
+    let (dir, mut app) = booted_with(SHELL, STOPPED);
+    let game = node(&app, "game");
+    app.engine.set_debug_scope(Some(game));
+    let host = app.engine.script_host().unwrap();
+    host.set_breakpoints("scripts/game.bs", &[5]).unwrap();
+    host.call_on(balaur::node_id_of(game), "begin", &[]);
+    for _ in 0..3 {
+        app.tick(DEFAULT_FIXED_DT);
+    }
+    let stop = host.paused().expect("the control: it stopped in the task");
+    assert_eq!(stop.line, 5);
+    (dir, app)
+}
+
+// A stop holds the task it is in, so a script taken off its node meanwhile
+// finds no task to end: the task ends as the stop lets it go.
+#[test]
+fn a_task_whose_script_left_its_node_under_a_stop_ends_as_it_goes_on() {
+    balaur_core::logbuf::capture_for_test();
+    let (_dir, mut app) = stopped_in_a_task();
+    let host = app.engine.script_host().unwrap();
+    host.detach(balaur::node_id_of(node(&app, "game")));
+    host.resume(StepMode::Continue);
+    for _ in 0..3 {
+        app.tick(DEFAULT_FIXED_DT);
+    }
+    let errors: Vec<_> = balaur_core::logbuf::heard()
+        .into_iter()
+        .filter(|e| e.level == "error")
+        .collect();
+    assert!(errors.is_empty(), "{errors:#?}");
+    assert!(host.paused().is_none());
+}
+
+// The same script put on the node again under the stop is another instance:
+// what the stop held of the first neither runs in it nor becomes its state.
+#[test]
+fn a_script_attached_again_under_a_stop_keeps_nothing_of_the_stopped_call() {
+    let (_dir, mut app) = stopped_in_a_task();
+    let host = app.engine.script_host().unwrap();
+    host.attach_with_props(
+        balaur::node_id_of(node(&app, "game")),
+        "scripts/game.bs",
+        &[],
+    )
+    .unwrap();
+    host.set_breakpoints("scripts/game.bs", &[]).unwrap();
+    host.resume(StepMode::Continue);
+    for _ in 0..3 {
+        app.tick(DEFAULT_FIXED_DT);
+    }
+    assert!(host.paused().is_none());
+    assert_eq!(field(&app, "game", "frames"), 0);
+}
+
 // A stop is said with where it is, and the script going on is said once,
 // with nil, under a name of its own.
 #[test]
