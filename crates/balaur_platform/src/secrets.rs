@@ -167,7 +167,7 @@ pub fn install(m: &mut Module<Engine>) {
     .effect(Effect::Reads);
     m.function(SET, |eng: &Engine, (key, value): (&str, &str)| {
         let place = place(eng, key)?;
-        let kept = Store::of(eng).set(&place, value);
+        let kept = timed("keeping", key, || Store::of(eng).set(&place, value));
         Ok(Value::Bool(match kept {
             Ok(()) => true,
             Err(err) => {
@@ -179,7 +179,7 @@ pub fn install(m: &mut Module<Engine>) {
     .effect(Effect::External);
     m.function(GET, |eng: &Engine, key: &str| {
         let place = place(eng, key)?;
-        let held = Store::of(eng).get(&place);
+        let held = timed("reading", key, || Store::of(eng).get(&place));
         Ok(match held {
             Ok(held) => held.map_or(Value::Nil, Value::Str),
             Err(err) => {
@@ -191,13 +191,31 @@ pub fn install(m: &mut Module<Engine>) {
     .effect(Effect::External);
     m.function(REMOVE, |eng: &Engine, key: &str| {
         let place = place(eng, key)?;
-        let removed = Store::of(eng).remove(&place);
+        let removed = timed("removing", key, || Store::of(eng).remove(&place));
         Ok(Value::Bool(removed.unwrap_or_else(|err| {
             tracing::warn!("secrets: removing {key}: {err:#}");
             false
         })))
     })
     .effect(Effect::External);
+}
+
+/// A call on the store, said where it held the caller this long: the OS may
+/// ask the user before it answers (a keychain item another program made), and
+/// the frame waits with the call.
+const SLOW: std::time::Duration = std::time::Duration::from_secs(1);
+
+fn timed<T>(doing: &str, key: &str, call: impl FnOnce() -> T) -> T {
+    let began = balaur_core::timings::Phase::start();
+    let out = call();
+    let took = began.elapsed();
+    if took >= SLOW {
+        tracing::warn!(
+            "secrets: {doing} {key} took {:.1} s: the store held the call",
+            took.as_secs_f64()
+        );
+    }
+    out
 }
 
 /// A JSON object of key to value, written whole, readable by this user alone.

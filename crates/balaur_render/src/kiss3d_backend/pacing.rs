@@ -29,11 +29,16 @@ pub(super) async fn open_window(
     let mut window =
         Window::new_with_setup(title, window_settings.width, window_settings.height, setup).await;
     boot_cost::note_window_opened(&phase);
-    let (min_width, min_height) = (window_settings.min_width, window_settings.min_height);
-    if min_width > 0 || min_height > 0 {
-        // A side left free is held at one pixel: the window system takes a
-        // limit on both sides or none.
-        window.set_min_inner_size(f64::from(min_width.max(1)), f64::from(min_height.max(1)));
+    // A phone's window is its screen: it has no smallest size to hold, and
+    // its window system warns when given one.
+    #[cfg(not(mobile))]
+    {
+        let (min_width, min_height) = (window_settings.min_width, window_settings.min_height);
+        if min_width > 0 || min_height > 0 {
+            // A side left free is held at one pixel: the window system takes a
+            // limit on both sides or none.
+            window.set_min_inner_size(f64::from(min_width.max(1)), f64::from(min_height.max(1)));
+        }
     }
     crate::launch_ground::fill(app);
     crate::titlebar::apply(window_settings.titlebar);

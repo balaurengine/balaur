@@ -43,6 +43,8 @@ public final class Billing {
     // What Billing binds to, which its manifest's <queries> lets this see.
     private static final String BIND = "com.android.vending.billing.InAppBillingService.BIND";
     private static final String PLAY_STORE = "com.android.vending";
+    /** The types a product id may be of. */
+    private static final String[] TYPES = {BillingClient.ProductType.INAPP, BillingClient.ProductType.SUBS};
 
     private static BillingClient client;
     /** The request the open purchase flow answers, 0 when none is open. */
@@ -153,44 +155,58 @@ public final class Billing {
         });
     }
 
-    /** Both product types asked for each id, since an id says nothing of its type. */
+    /**
+     * Each id asked for as every product type, since an id says nothing of
+     * its own: one query a type, as Billing takes a list of one type only.
+     */
     private static void products(long request, JSONArray ids, boolean thenBuy, Activity game) throws JSONException {
-        List<QueryProductDetailsParams.Product> wanted = new ArrayList<>();
+        List<String> wanted = new ArrayList<>();
         for (int i = 0; i < ids.length(); i++) {
-            for (String type : new String[] {BillingClient.ProductType.INAPP, BillingClient.ProductType.SUBS}) {
-                wanted.add(QueryProductDetailsParams.Product.newBuilder()
-                        .setProductId(ids.getString(i)).setProductType(type).build());
-            }
+            wanted.add(ids.getString(i));
         }
-        if (wanted.isEmpty()) {
+        query(request, wanted, 0, new JSONArray(), thenBuy, game);
+    }
+
+    /**
+     * The query of {@code ids} as {@code TYPES[type]}, what Play has of them
+     * added to {@code rows}, then the next type's; past the last, the answer.
+     */
+    private static void query(long request, List<String> ids, int type, JSONArray rows, boolean thenBuy,
+            Activity game) {
+        if (type == TYPES.length || ids.isEmpty()) {
+            if (thenBuy) {
+                launch(game, request, flowProduct);
+                return;
+            }
             JSONObject out = kind("products");
-            out.put("products", new JSONArray());
+            try {
+                out.put("products", rows);
+            } catch (JSONException e) {
+                // A string key and an array never fail.
+            }
             answer(request, out.toString());
             return;
+        }
+        List<QueryProductDetailsParams.Product> wanted = new ArrayList<>();
+        for (String id : ids) {
+            wanted.add(QueryProductDetailsParams.Product.newBuilder()
+                    .setProductId(id).setProductType(TYPES[type]).build());
         }
         client.queryProductDetailsAsync(
                 QueryProductDetailsParams.newBuilder().setProductList(wanted).build(),
                 (result, details) -> game.runOnUiThread(() -> {
                     if (result.getResponseCode() != BillingClient.BillingResponseCode.OK) {
+                        if (thenBuy) {
+                            flow = 0;
+                        }
                         answer(request, failed("Play Billing: " + result.getDebugMessage()).toString());
                         return;
                     }
-                    JSONArray rows = new JSONArray();
                     for (ProductDetails product : details.getProductDetailsList()) {
                         KNOWN.put(product.getProductId(), product);
                         rows.put(describe(product));
                     }
-                    if (thenBuy) {
-                        launch(game, request, flowProduct);
-                        return;
-                    }
-                    JSONObject out = kind("products");
-                    try {
-                        out.put("products", rows);
-                    } catch (JSONException e) {
-                        // A string key and an array never fail.
-                    }
-                    answer(request, out.toString());
+                    query(request, ids, type + 1, rows, thenBuy, game);
                 }));
     }
 
