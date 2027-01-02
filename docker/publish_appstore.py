@@ -43,6 +43,11 @@ TOKEN_LIFE_S = 1200
 TOKEN_REUSE_S = 900
 POLL_S = 30
 TIMEOUT_S = 600
+# Apple takes so many calls an hour: how often one refused for it is asked
+# again, and for how long.
+TOO_MANY = 429
+LIMIT_POLL_S = 60
+LIMIT_S = 3900
 
 
 def fail(message):
@@ -122,11 +127,22 @@ def message_from(raw):
 
 
 def http(method, url, data, headers, who):
-    """One HTTP call; anything but 2xx ends the run with the server's message."""
+    """One HTTP call; anything but 2xx ends the run with the server's message.
+    A 429, the calls of an hour used up, is asked again until they are back."""
     request = urllib.request.Request(url, data=data, method=method, headers=headers)
+    waited = 0
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT_S) as response:
-            raw = response.read()
+        while True:
+            try:
+                with urllib.request.urlopen(request, timeout=TIMEOUT_S) as response:
+                    raw = response.read()
+                break
+            except urllib.error.HTTPError as error:
+                if error.code != TOO_MANY or waited >= LIMIT_S:
+                    raise
+            log(f"    {who} takes no more calls for now, asked again in {LIMIT_POLL_S} s")
+            time.sleep(LIMIT_POLL_S)
+            waited += LIMIT_POLL_S
     except urllib.error.HTTPError as error:
         where = urllib.parse.urlparse(url).path
         fail(f"{who} answered {error.code} to {method} {where}: {message_from(error.read())}")
